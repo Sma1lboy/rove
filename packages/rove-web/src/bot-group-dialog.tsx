@@ -1,5 +1,4 @@
 import { type BotGroup, GROUP_LIMIT } from "@sma1lboy/rove-core/bots/group.ts"
-import { IconPlus } from "@tabler/icons-react"
 import { useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
@@ -25,6 +24,7 @@ import { Button } from "./ui/button.tsx"
 import { CheckRow } from "./ui/check-row.tsx"
 import { ConfirmDialog, DialogActions, DialogShell, useSubmit } from "./ui/dialogs.tsx"
 import { ErrorLine } from "./ui/error-line.tsx"
+import { Icon } from "./ui/icon.tsx"
 import { SectionPending } from "./ui/stale.tsx"
 import { INPUT } from "./ui/text.ts"
 
@@ -33,7 +33,7 @@ function NeedAnotherBot({ addBot }: { addBot: () => void }) {
     <div className="flex flex-col items-start gap-2">
       <p className="text-muted-foreground">{t("bots.needAnother")}</p>
       <Button tone="primary" className="gap-1.5" onClick={addBot}>
-        <IconPlus className="size-3.5" aria-hidden="true" />
+        <Icon name="add" />
         {t("bots.fresh")}
       </Button>
     </div>
@@ -235,7 +235,7 @@ function InviteDialog({ model, task }: { model: AppModel; task: TaskRow }) {
         )}
         {open.length > 0 && <p className="text-muted-foreground">{t("bots.joinNote", { name: task.label })}</p>}
         <Button className="gap-1.5 self-start" onClick={() => newGroup(model, [task.id])}>
-          <IconPlus className="size-3.5" aria-hidden="true" />
+          <Icon name="add" />
           {t("bots.newGroupWith", { name: task.label })}
         </Button>
         <ErrorLine>{error && t("bots.groupSaveError")}</ErrorLine>

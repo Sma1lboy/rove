@@ -1,4 +1,4 @@
-import { IconCheck, IconDeviceLaptop, IconHeartFilled, IconQuestionMark } from "@tabler/icons-react"
+import { IconCheck, IconDeviceLaptop, IconQuestionMark } from "@tabler/icons-react"
 import { type ReactNode, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import {
@@ -44,6 +44,7 @@ import {
   botFaceMotion,
 } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
+import { Icon } from "./ui/icon.tsx"
 
 const PAT_SQUASH = { scale: ["1 1", "1.08 0.84", "0.97 1.04", "1.04 0.92", "1 1"] }
 
@@ -61,7 +62,7 @@ export function BotPat({ children }: { children: ReactNode }) {
       <span ref={body} className={BOT_PAT_BODY}>
         {children}
       </span>
-      {pats > 0 && <IconHeartFilled key={pats} className={BOT_PAT_HEART} aria-hidden="true" />}
+      {pats > 0 && <Icon name="heart-filled" key={pats} size="md" className={BOT_PAT_HEART} />}
     </Button>
   )
 }

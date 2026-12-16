@@ -1,4 +1,3 @@
-import { IconBolt, IconHandStop, IconListCheck, IconPencilCheck, IconShieldOff } from "@tabler/icons-react"
 import { type KeyboardEvent, type RefObject, useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { isBot } from "./bots.ts"
@@ -27,6 +26,7 @@ import { parseNotice } from "./transcript-data.ts"
 import { useNoticeLabel } from "./transcript-parts.tsx"
 import { toast } from "./ui.ts"
 import { ChatChip, ContextRing, PickerMenu, QueueRows, pickerOptionId } from "./ui/chat-composer.tsx"
+import { Icon } from "./ui/icon.tsx"
 import { requireChunk } from "./version-reload.ts"
 
 const QUEUE_POLL_MS = 4_000
@@ -147,11 +147,11 @@ export async function reclaimStopped(model: AppModel, taskId: string, tabId: str
 }
 
 const MODE_ICON = {
-  ask: IconHandStop,
-  acceptEdits: IconPencilCheck,
-  plan: IconListCheck,
-  auto: IconBolt,
-  bypass: IconShieldOff,
+  ask: "hand-stop",
+  acceptEdits: "pencil-check",
+  plan: "list-check",
+  auto: "bolt",
+  bypass: "shield-off",
 } as const
 
 const MODE_REPLY_MS = 6_000
@@ -182,10 +182,9 @@ export function ModeChip({ model, task, tabId }: { model: AppModel; task: TaskRo
   const mode = live?.mode ? modeName(want?.mode ?? live.mode) : seen
   if (!mode) return null
   const modeLabel = t(`chatbar.mode.${mode}`)
-  const ModeIcon = MODE_ICON[mode]
   const title = t("chatbar.modeSwitch", { mode: modeLabel })
   const part = `composer-mode-${mode}`
-  const icon = <ModeIcon stroke={1.75} aria-hidden="true" />
+  const icon = <Icon name={MODE_ICON[mode]} size="md" />
   if (!live?.mode)
     return (
       <ChatChip
@@ -221,13 +220,12 @@ export function ModeChip({ model, task, tabId }: { model: AppModel; task: TaskRo
           digits
           options={live.modes.map((id) => {
             const name = modeName(id)
-            const Icon = MODE_ICON[name]
             const locked = id !== live.mode && (live.lockedModes ?? []).includes(id)
             return {
               id,
               label: t(`chatbar.mode.${name}`),
               detail: locked ? t("chatbar.modeLocked") : t(`chatbar.modeNote.${name}`),
-              mark: <Icon className="block size-4" stroke={1.75} aria-hidden="true" />,
+              mark: <Icon name={MODE_ICON[name]} size="md" className="block" />,
               disabled: locked,
             }
           })}

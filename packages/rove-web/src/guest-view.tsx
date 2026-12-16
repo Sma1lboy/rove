@@ -1,4 +1,3 @@
-import { IconArrowUp } from "@tabler/icons-react"
 import { useEffect, useMemo, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BridgeRequestError } from "./bridge.ts"
@@ -9,6 +8,7 @@ import { TranscriptView } from "./transcript-view.tsx"
 import { Button } from "./ui/button.tsx"
 import { errorText } from "./ui/dialogs.tsx"
 import { GUEST_ASK_CARD, GUEST_ASK_FIELD, GUEST_DOT, GUEST_HEAD, GUEST_THREAD, GUEST_TITLE } from "./ui/guest.ts"
+import { Icon } from "./ui/icon.tsx"
 import { RoveWordmark } from "./ui/rove-mark.tsx"
 import { CONNECT, CONNECT_CARD } from "./ui/shell.ts"
 import { KICKER } from "./ui/text.ts"
@@ -106,7 +106,7 @@ function AskBox({ model }: { model: AppModel }) {
             aria-label={t("guest.send")}
             title={t("guest.send")}
           >
-            <IconArrowUp aria-hidden="true" size={18} />
+            <Icon name="arrow-up" size="md" />
           </Button>
         </div>
       </div>

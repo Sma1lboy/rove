@@ -1,4 +1,3 @@
-import { IconChevronLeft, IconChevronRight, IconExternalLink, IconPencil, IconRefresh } from "@tabler/icons-react"
 import { useEffect, useRef, useState } from "react"
 import { BrowserAnnotate } from "./browser-annotate.tsx"
 import { canCapture } from "./browser-capture.ts"
@@ -26,6 +25,7 @@ import { usePagePorts } from "./ports-strip.tsx"
 import { PreviewHost } from "./preview-host.tsx"
 import { useStore } from "./store.ts"
 import { Button } from "./ui/button.tsx"
+import { Icon } from "./ui/icon.tsx"
 import {
   BROWSER,
   BROWSER_BAR,
@@ -219,7 +219,7 @@ export function BrowserView({
           aria-label={t("browser.back")}
           onClick={() => (native && path === null ? native.goBack() : onStep(tab.at - 1))}
         >
-          <IconChevronLeft aria-hidden="true" />
+          <Icon name="chevron-left" />
         </button>
         <button
           type="button"
@@ -229,7 +229,7 @@ export function BrowserView({
           aria-label={t("browser.forward")}
           onClick={() => (native && path === null ? native.goForward() : onStep(tab.at + 1))}
         >
-          <IconChevronRight aria-hidden="true" />
+          <Icon name="chevron-right" />
         </button>
         <button
           type="button"
@@ -243,11 +243,7 @@ export function BrowserView({
             else setReloads(reloads + 1)
           }}
         >
-          <IconRefresh
-            key={spins}
-            className={spins > 0 ? "motion-safe:animate-spin-once" : undefined}
-            aria-hidden="true"
-          />
+          <Icon name="refresh" key={spins} className={spins > 0 ? "motion-safe:animate-spin-once" : undefined} />
         </button>
         <input
           ref={bar}
@@ -286,7 +282,7 @@ export function BrowserView({
             aria-pressed={annotating && framed}
             onClick={toggleAnnotate}
           >
-            <IconPencil aria-hidden="true" />
+            <Icon name="edit" />
           </Button>
         )}
         {path === null && (
@@ -309,11 +305,11 @@ export function BrowserView({
             title={t("browser.openTab")}
             aria-label={t("browser.openTab")}
           >
-            <IconExternalLink aria-hidden="true" />
+            <Icon name="external" />
           </a>
         ) : (
           <button type="button" className={iconButton({ small: true })} disabled aria-label={t("browser.openTab")}>
-            <IconExternalLink aria-hidden="true" />
+            <Icon name="external" />
           </button>
         )}
       </form>

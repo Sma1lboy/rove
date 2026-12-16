@@ -1,5 +1,4 @@
 import { en as modsEn, zh as modsZh } from "@sma1lboy/rove-core/i18n/messages/mods.ts"
-import { IconTrash } from "@tabler/icons-react"
 import { type ReactNode, useState } from "react"
 import { t, useLocale } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
@@ -10,6 +9,7 @@ import { InstallForm, type ModRow, askInstall, askRemove, setModEnabled, useBuil
 import { page } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { codeText } from "./ui/code-text.tsx"
+import { Icon } from "./ui/icon.tsx"
 import {
   MODS_MANAGER,
   MOD_CARD,
@@ -388,7 +388,7 @@ export function ModsManager({ model }: { model: AppModel }) {
                           aria-label={t("mods.manage.removeTitle", { name: p.name ?? p.id })}
                           onClick={() => askRemove(model, p, reload)}
                         >
-                          <IconTrash aria-hidden="true" />
+                          <Icon name="delete" />
                         </Button>
                       </>
                     }

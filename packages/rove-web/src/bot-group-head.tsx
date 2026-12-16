@@ -1,5 +1,4 @@
 import type { BotGroup } from "@sma1lboy/rove-core/bots/group.ts"
-import { IconChecklist, IconDots, IconLayoutSidebarRight, IconSearch } from "@tabler/icons-react"
 import { GroupDialog, dissolveGroup } from "./bot-group-dialog.tsx"
 import { FaceStack } from "./bot-group-rows.tsx"
 import { t } from "./i18n/index.ts"
@@ -11,6 +10,7 @@ import { type MenuItem, botGroupFrom, dialog, menu } from "./ui.ts"
 import { BOT_ROW_SUB, BOT_ROW_TEXT } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
 import { Mark } from "./ui/glyph.tsx"
+import { Icon } from "./ui/icon.tsx"
 import { EASE_COLORS } from "./ui/motion.tsx"
 import { GlassButton } from "./ui/nav-button.tsx"
 import { PhoneBar } from "./ui/phone.tsx"
@@ -92,7 +92,7 @@ export function GroupHead(props: {
           label={t("bots.groupActions")}
           onClick={() => menu.set({ x: 0, y: 0, items, fromKeyboard: true })}
         >
-          <IconDots className="size-5" aria-hidden="true" />
+          <Icon name="more" size="lg" />
         </GlassButton>
       </PhoneBar>
     )
@@ -112,7 +112,7 @@ export function GroupHead(props: {
           className={`flex h-7 flex-none items-center gap-1 rounded-sm px-1.5 font-sans text-meta text-muted-foreground hover:bg-accent hover:text-foreground motion-safe:animate-fade-in ${EASE_COLORS}`}
           onClick={() => props.side("board")}
         >
-          <IconChecklist className="size-4" aria-hidden="true" />
+          <Icon name="checklist" size="md" />
           {props.board.todo > 0
             ? t("bots.boardTodoCount", { count: props.board.todo })
             : t("bots.boardNoted", { count: props.board.open })}
@@ -125,7 +125,7 @@ export function GroupHead(props: {
         data-group-search-open=""
         onClick={() => props.side("search")}
       >
-        <IconSearch className="size-4" aria-hidden="true" />
+        <Icon name="search" size="md" />
       </Button>
       <Button
         variant="icon"
@@ -135,7 +135,7 @@ export function GroupHead(props: {
         data-group-side-toggle=""
         onClick={() => props.side()}
       >
-        <IconLayoutSidebarRight className="size-4" aria-hidden="true" />
+        <Icon name="layout-sidebar-right" size="md" />
       </Button>
       <Button
         variant="icon"
@@ -144,7 +144,7 @@ export function GroupHead(props: {
         aria-haspopup="menu"
         onClick={(e) => openMenu(e, items)}
       >
-        <IconDots className="size-4" aria-hidden="true" />
+        <Icon name="more" size="md" />
       </Button>
     </div>
   )

@@ -10,7 +10,6 @@ import {
   type GroupThread,
   groupBusy,
 } from "@sma1lboy/rove-core/bots/group.ts"
-import { IconArrowBackUp, IconAt, IconUsersGroup, IconX } from "@tabler/icons-react"
 import { type RefObject, useRef, useState, useSyncExternalStore } from "react"
 import { AttachPicker, type Attachment, AttachmentThumbs, useAttachments, useFileDrop } from "./attachments.tsx"
 import { BotAvatar } from "./bot-avatar.tsx"
@@ -26,6 +25,7 @@ import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { ChatChip, QueueRows, SendOrStop, chatTool } from "./ui/chat-composer.tsx"
 import { ErrorLine } from "./ui/error-line.tsx"
+import { Icon } from "./ui/icon.tsx"
 import { StatusGlyph } from "./ui/status-orb.tsx"
 import { COMPOSER_LAYER, ClipGlyph, TermComposerBar } from "./ui/term-composer.tsx"
 import { HINT } from "./ui/text.ts"
@@ -70,13 +70,13 @@ function ReplyPreview({ m, cancel }: { m: GroupMsg; cancel: () => void }) {
       className="mx-1 mb-1 flex min-w-0 items-center gap-2 rounded-md border-l-2 border-primary bg-accent/50 py-1 pr-1 pl-2 font-sans text-meta text-muted-foreground motion-safe:animate-fade-in"
       data-group-replying={m.ref}
     >
-      <IconArrowBackUp className="size-3.5 flex-none" aria-hidden="true" />
+      <Icon name="reply" />
       <span className="flex-none font-medium text-foreground">
         {t("bots.replyingTo", { name: m.who?.name ?? t("bots.you") })}
       </span>
       <span className="min-w-0 flex-1 truncate">{m.text}</span>
       <Button variant="icon" aria-label={t("bots.cancelReply")} title={t("bots.cancelReply")} onClick={cancel}>
-        <IconX className="size-3.5" aria-hidden="true" />
+        <Icon name="close" />
       </Button>
     </div>
   )
@@ -168,7 +168,11 @@ export function GroupComposer({
         name: "everyone",
         note: t("bots.everyone"),
         insert: "@everyone ",
-        lead: <IconUsersGroup className={MENU_FACE} aria-hidden="true" />,
+        lead: (
+          <span className="grid size-5 flex-none place-items-center text-muted-foreground">
+            <Icon name="users-group" size="md" />
+          </span>
+        ),
       },
     ],
     insert: (item) => {
@@ -287,7 +291,7 @@ export function GroupComposer({
             </AttachPicker>
             <ChatChip
               part="group-mention"
-              icon={<IconAt />}
+              icon={<Icon name="at" size="md" />}
               label={t("bots.mention")}
               title={t("bots.mention")}
               onClick={() => {

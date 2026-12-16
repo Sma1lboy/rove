@@ -1,4 +1,3 @@
-import { IconPencil, IconSparkles } from "@tabler/icons-react"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { botTab } from "./bots.ts"
 import { t } from "./i18n/index.ts"
@@ -23,6 +22,7 @@ import {
 } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
+import { Icon } from "./ui/icon.tsx"
 import { Fold, Swap } from "./ui/motion.tsx"
 import { ToolbarSearch } from "./ui/toolbar-search.tsx"
 
@@ -138,7 +138,7 @@ export function BotFile(props: FileTarget & { text: string }) {
               title={t("bots.fileAsk", { name })}
               onClick={() => setAsk("")}
             >
-              <IconSparkles aria-hidden="true" />
+              <Icon name="sparkles" />
             </Button>
             <Button
               variant="icon"
@@ -147,7 +147,7 @@ export function BotFile(props: FileTarget & { text: string }) {
               disabled={busy}
               onClick={() => void edit()}
             >
-              <IconPencil aria-hidden="true" />
+              <Icon name="edit" />
             </Button>
           </span>
         )}

@@ -1,14 +1,14 @@
 import type { BoardKind, GroupTurn } from "@sma1lboy/rove-core/bots/group.ts"
-import { IconFlag, IconLink, IconPointFilled } from "@tabler/icons-react"
 import { useState } from "react"
 import type { GroupMsg } from "./bot-group-messages.ts"
 import { t } from "./i18n/index.ts"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { CheckRow } from "./ui/check-row.tsx"
+import { Icon } from "./ui/icon.tsx"
 import { HINT } from "./ui/text.ts"
 
-const LEAD = { decision: IconFlag, point: IconPointFilled, link: IconLink } as const
+const LEAD = { decision: "flag", point: "point-filled", link: "link" } as const
 const KIND = {
   point: "bots.boardPoint",
   todo: "bots.boardTodo",
@@ -36,11 +36,11 @@ export function OfferCard(props: { m: GroupMsg; room?: number; take: (picks: rea
         {t(offer.full ? "bots.offerFull" : "bots.offerTitle", { name: props.m.who?.name ?? "" })}
       </p>
       {offer.items.map((item, i) => {
-        const Lead = item.kind === "todo" ? null : LEAD[item.kind]
+        const lead = item.kind === "todo" ? null : LEAD[item.kind]
         return (
           <CheckRow
             key={`${item.kind}:${item.text}`}
-            icon={Lead && <Lead className="size-3.5 flex-none text-subtle-foreground" aria-hidden="true" />}
+            icon={lead && <Icon name={lead} className="text-subtle-foreground" />}
             name={item.text}
             subtitle={t(KIND[item.kind])}
             checked={!off.has(i)}

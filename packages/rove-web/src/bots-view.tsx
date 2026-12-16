@@ -1,4 +1,3 @@
-import { IconDots, IconPlus } from "@tabler/icons-react"
 import { type ReactNode, useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
@@ -23,6 +22,7 @@ import { tc } from "./tui-copy.ts"
 import { botGroupFocus, botGroupFrom, dialog, page } from "./ui.ts"
 import { BOT_AVATAR, BOT_AVATAR_HERO, BOT_ROW_TEXT } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
+import { Icon } from "./ui/icon.tsx"
 import { EASE_COLORS } from "./ui/motion.tsx"
 import { PAGE_SCROLL, PAGE_TITLE, PG_ACTIONS, PG_PENDING, PG_TOOLBAR, PG_TOP } from "./ui/page.ts"
 import { Pending, SectionPending, staleClass } from "./ui/stale.tsx"
@@ -103,7 +103,7 @@ function BotRow({ model, task, asks }: { model: AppModel; task: TaskRow; asks: n
             aria-haspopup="menu"
             onClick={(e) => openMenu(e, botManagementItems(model, task))}
           >
-            <IconDots aria-hidden="true" />
+            <Icon name="more" />
           </Button>
         )
       }
@@ -143,7 +143,7 @@ function GroupRows({ model, term, open }: { model: AppModel; term: string; open:
               data-group-menu={group.id}
               onClick={(e) => openMenu(e, groupMenu(model, group))}
             >
-              <IconDots aria-hidden="true" />
+              <Icon name="more" />
             </Button>
           }
         >
@@ -200,7 +200,7 @@ export function BotsView({ model }: { model: AppModel }) {
               </Button>
             )}
             <Button tone="primary" className="gap-1.5" onClick={() => openNewBot(model)}>
-              <IconPlus className="size-3.5" aria-hidden="true" />
+              <Icon name="add" />
               {t("bots.fresh")}
             </Button>
           </div>
@@ -215,7 +215,7 @@ export function BotsView({ model }: { model: AppModel }) {
                 <strong>{t("bots.introHead")}</strong>
                 <span className="max-w-72 text-muted-foreground">{t("bots.intro")}</span>
                 <Button tone="primary" className="mt-1 gap-1.5" onClick={() => openNewBot(model)}>
-                  <IconPlus className="size-3.5" aria-hidden="true" />
+                  <Icon name="add" />
                   {t("bots.first")}
                 </Button>
               </div>

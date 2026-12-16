@@ -34,7 +34,6 @@ export const PR_LIST_META = "overflow-hidden text-ellipsis whitespace-pre text-m
 export const PR_LIST_STATS = "ml-auto flex gap-1.5 pl-3 tabular-nums"
 
 export const CLOUD_MARK = "inline-flex flex-none items-center text-subtle-foreground"
-export const CLOUD_ICON = "size-3.5 flex-none"
 
 export const railClass = (flushTop = false): string =>
   `group/rail rail @container row-1 flex min-h-0 flex-col focus:outline-none ${railFrame(flushTop)}`

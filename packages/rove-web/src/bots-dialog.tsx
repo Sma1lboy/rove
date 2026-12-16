@@ -1,4 +1,3 @@
-import { IconPencil } from "@tabler/icons-react"
 import { type ReactNode, useEffect, useId, useRef, useState } from "react"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { useNewBotEngine } from "./bot-engine-picker.tsx"
@@ -43,6 +42,7 @@ import { Button } from "./ui/button.tsx"
 import { DialogActions, DialogShell, useSubmit } from "./ui/dialogs.tsx"
 import { ErrorLine } from "./ui/error-line.tsx"
 import { TEXTAREA } from "./ui/form.ts"
+import { Icon } from "./ui/icon.tsx"
 import { MenuBackRow } from "./ui/menu-back.tsx"
 import { Swap } from "./ui/motion.tsx"
 import { DIALOG_BODY } from "./ui/overlay.ts"
@@ -258,7 +258,7 @@ function NewBotDialog({ model, back }: { model: AppModel; back?: BotReturn }) {
                   title={t("bots.roleEdit", { name: role.name })}
                   onClick={() => dialog.set(<RoleDialog model={model} role={role} onDone={reopen} />)}
                 >
-                  <IconPencil className="size-4" aria-hidden="true" />
+                  <Icon name="edit" size="md" />
                 </Button>
               </div>
             ))}

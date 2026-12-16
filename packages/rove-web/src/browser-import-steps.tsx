@@ -1,4 +1,3 @@
-import { IconAlertTriangle, IconCheck, IconShieldLock } from "@tabler/icons-react"
 import { formatCookieDomainsPreview } from "./browser-import-helpers.ts"
 import {
   type DesktopBrowserImportSourceId,
@@ -11,6 +10,7 @@ import { BROWSER_PICK_LIST } from "./ui/browser-picker-row.tsx"
 import { Button } from "./ui/button.tsx"
 import { DialogShell } from "./ui/dialogs.tsx"
 import { ErrorLine } from "./ui/error-line.tsx"
+import { Icon } from "./ui/icon.tsx"
 import { DIALOG_BODY } from "./ui/overlay.ts"
 import { ACTIONS, HINT } from "./ui/text.ts"
 
@@ -44,7 +44,7 @@ export function BrowserImportFdaStep({
     <DialogShell title={t("browserImport.fdaTitle")} onClose={onClose}>
       <div className={DIALOG_BODY}>
         <div className="flex items-start gap-2.5 text-muted-foreground">
-          <IconShieldLock className="mt-0.5 size-5 flex-none text-primary" aria-hidden="true" />
+          <Icon name="shield-lock" size="lg" className="mt-0.5 text-primary" />
           <p className="text-body text-ink">{t("browserImport.fdaBody")}</p>
         </div>
         {stillDenied && <ErrorLine className="text-meta">{t("browserImport.fdaStillDenied")}</ErrorLine>}
@@ -144,7 +144,7 @@ export function BrowserImportDoneStep({
               <div className="flex flex-none items-center gap-1.5 font-sans text-meta">
                 {item.ok ? (
                   <>
-                    <IconCheck className="size-4 text-primary" aria-hidden="true" />
+                    <Icon name="check" size="md" className="text-primary" />
                     <span className="text-ink">
                       {item.imported > 0
                         ? t("browserImport.doneItemImported", { count: item.imported })
@@ -152,7 +152,7 @@ export function BrowserImportDoneStep({
                     </span>
                   </>
                 ) : (
-                  <IconAlertTriangle className="size-4 text-error" aria-hidden="true" />
+                  <Icon name="alert-triangle" size="md" className="text-error" />
                 )}
               </div>
             </div>

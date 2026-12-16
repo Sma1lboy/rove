@@ -1,4 +1,3 @@
-import { IconArrowUp } from "@tabler/icons-react"
 import { useEffect, useRef, useState } from "react"
 import type { GateRow } from "rove-bridge/protocol"
 import { GateChoices, GateStepTabs, useGateSteps } from "./gate-asks.tsx"
@@ -8,6 +7,7 @@ import { PEEK_LINES, type PeekTail, nextPeekTail } from "./inbox.ts"
 import type { AppModel } from "./model.ts"
 import { MENU_KEYS } from "./term-keys.ts"
 import { Button } from "./ui/button.tsx"
+import { Icon } from "./ui/icon.tsx"
 import { PEEK, PEEK_CHOICES, PEEK_CONTEXT, PEEK_FIELD, PEEK_QUESTION, PEEK_REPLY, PEEK_TAIL } from "./ui/inbox-peek.ts"
 
 const REFRESH_MS = 2000
@@ -168,7 +168,7 @@ export function InboxPeek(props: {
             aria-label={t("inbox.send")}
             title={t("inbox.send")}
           >
-            <IconArrowUp aria-hidden="true" />
+            <Icon name="arrow-up" />
           </Button>
         </form>
       )}

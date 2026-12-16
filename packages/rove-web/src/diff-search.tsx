@@ -1,4 +1,3 @@
-import { IconChevronDown, IconChevronUp } from "@tabler/icons-react"
 import { type KeyboardEvent, useMemo, useRef, useState } from "react"
 import { searchHits } from "./diff-paint.ts"
 import type { DiffRow } from "./diff.ts"
@@ -6,6 +5,7 @@ import { t } from "./i18n/index.ts"
 import { composing } from "./ime.ts"
 import { isTouch } from "./key-hints.ts"
 import { Button } from "./ui/button.tsx"
+import { Icon } from "./ui/icon.tsx"
 import { TextField } from "./ui/text-field.tsx"
 
 export function useDiffSearch(rows: readonly DiffRow[], cursor: number, goto: (row: number) => void) {
@@ -77,10 +77,10 @@ export function DiffSearchField({ search, onDone }: { search: DiffSearch; onDone
               : t("review.searchNone")}
           </span>
           <Button size="lg" aria-label={t("review.searchPrev")} onClick={() => search.step(-1)}>
-            <IconChevronUp className="size-3.5" aria-hidden="true" />
+            <Icon name="chevron-up" />
           </Button>
           <Button size="lg" aria-label={t("review.searchNext")} onClick={() => search.step(1)}>
-            <IconChevronDown className="size-3.5" aria-hidden="true" />
+            <Icon name="chevron-down" />
           </Button>
         </>
       )}
