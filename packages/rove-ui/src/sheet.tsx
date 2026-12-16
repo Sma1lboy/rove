@@ -1,8 +1,8 @@
-import { IconCheck } from "@tabler/icons-react"
 import { bindLayer } from "@ui-sdk/core"
 import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { haptic } from "./haptic"
+import { Icon } from "./icon"
 import { usePullDown } from "./pull-down"
 
 const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -26,7 +26,6 @@ const ROW_TONE = {
 const STACK =
   "flex min-h-11 w-full flex-none flex-col justify-center gap-1 rounded-sm px-2 py-2 text-left font-sans text-foreground hover:bg-accent active:bg-accent focus-visible:bg-accent focus-visible:outline-none disabled:opacity-60"
 export const SHEET_SEP = "mx-2 my-1 h-px flex-none border-none bg-border"
-const CHECK = "ml-auto size-4 flex-none text-primary"
 
 export function Sheet(props: {
   label: string
@@ -103,7 +102,7 @@ export function SheetRow(
 }
 
 export function SheetCheck() {
-  return <IconCheck className={CHECK} aria-hidden="true" />
+  return <Icon name="check" size="md" className="ml-auto text-primary" />
 }
 
 export function PickSheet<T extends string | number>(props: {

@@ -1,7 +1,7 @@
-import { IconCamera, IconFileUpload, IconPhoto } from "@tabler/icons-react"
 import { type ChangeEvent, useState } from "react"
 import { Mark } from "./glyph"
 import { haptic } from "./haptic"
+import { Icon } from "./icon"
 import { NavButton, PhoneGroup } from "./phone"
 import { Sheet } from "./sheet"
 
@@ -92,7 +92,6 @@ const HEADING = "m-0 truncate text-center font-sans text-title font-semibold tex
 const BODY = "flex flex-col gap-3 px-4 pb-2"
 const ROW =
   "flex min-h-13 cursor-pointer select-none items-center gap-3.5 px-4 py-2 text-left font-sans text-body font-medium text-foreground hover:bg-accent active:bg-accent focus-within:bg-accent focus-within:outline focus-within:outline-1 focus-within:-outline-offset-1 focus-within:outline-ring"
-const ICON = "size-5.5 flex-none text-foreground"
 
 export function AttachSheet({
   title = "Attach",
@@ -134,17 +133,17 @@ export function AttachSheet({
         <div className={BODY} data-attach-sheet>
           <PhoneGroup inset>
             <label className={ROW} data-attach-action="photos" onPointerDown={() => haptic()}>
-              <IconPhoto className={ICON} stroke={1.75} aria-hidden="true" />
+              <Icon name="photo" size="lg" className="text-foreground" />
               <span className="min-w-0 truncate">{photosLabel}</span>
               <input type="file" accept="image/*,video/*" multiple className="sr-only" onChange={pick(close)} />
             </label>
             <label className={ROW} data-attach-action="camera" onPointerDown={() => haptic()}>
-              <IconCamera className={ICON} stroke={1.75} aria-hidden="true" />
+              <Icon name="camera" size="lg" className="text-foreground" />
               <span className="min-w-0 truncate">{cameraLabel}</span>
               <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={pick(close)} />
             </label>
             <label className={ROW} data-attach-action="files" onPointerDown={() => haptic()}>
-              <IconFileUpload className={ICON} stroke={1.75} aria-hidden="true" />
+              <Icon name="file-upload" size="lg" className="text-foreground" />
               <span className="min-w-0 truncate">{filesLabel}</span>
               <input type="file" multiple className="sr-only" onChange={pick(close)} />
             </label>

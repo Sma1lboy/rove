@@ -1,11 +1,10 @@
 import { NavRow } from "@sma1lboy/rove-ui/nav-row.tsx"
-import { IconClock, IconColumns3, IconMessage } from "@tabler/icons-react"
 import { useState } from "react"
 
 const PAGES = [
-  ["Sessions", IconMessage],
-  ["Kanban", IconColumns3],
-  ["Routines", IconClock],
+  ["Sessions", "message"],
+  ["Kanban", "layout-kanban"],
+  ["Routines", "clock"],
 ] as const
 
 export default function NavRowDemo() {

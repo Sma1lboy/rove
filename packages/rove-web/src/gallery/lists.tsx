@@ -1,4 +1,3 @@
-import { IconClock, IconLayoutKanban, IconRobot } from "@tabler/icons-react"
 import { useState } from "react"
 import type { RowStatus, TaskRow } from "rove-bridge/protocol"
 import { Button } from "../ui/button.tsx"
@@ -34,10 +33,10 @@ const SESSIONS: readonly { id: string; title: string; status: RowStatus; added?:
   { id: "s5", title: "Write the release notes", status: st("idle") },
 ]
 const NAV = [
-  { id: "bots", label: "Bots", icon: IconRobot },
-  { id: "routines", label: "Routines", icon: IconClock },
-  { id: "kanban", label: "Kanban", icon: IconLayoutKanban },
-]
+  { id: "bots", label: "Bots", icon: "robot" },
+  { id: "routines", label: "Routines", icon: "clock" },
+  { id: "kanban", label: "Kanban", icon: "layout-kanban" },
+] as const
 const ENGINES: readonly Option[] = [
   { id: "claude", label: "Claude Code", detail: "Opus 5.5" },
   { id: "codex", label: "Codex" },

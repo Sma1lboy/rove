@@ -1,5 +1,5 @@
-import { IconArrowDown, IconArrowUp, IconAt, IconPencil, IconPlayerStopFilled, IconX } from "@tabler/icons-react"
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react"
+import { Icon } from "./icon"
 
 const BAR_INSET = "px-1"
 export const CHAT_BAR = `@container/chatbar flex min-w-0 basis-full items-center gap-0.5 ${BAR_INSET} pb-1`
@@ -49,7 +49,7 @@ export function SendOrStop(props: {
         disabled={props.busy}
         onClick={props.onStop}
       >
-        <IconPlayerStopFilled aria-hidden="true" />
+        <Icon name="stop" size="md" />
       </button>
     )
   return (
@@ -60,7 +60,7 @@ export function SendOrStop(props: {
       aria-label={props.sendLabel}
       disabled={!props.ready || props.busy}
     >
-      <IconArrowUp aria-hidden="true" />
+      <Icon name="arrow-up" size="md" />
     </button>
   )
 }
@@ -188,7 +188,7 @@ export function PickerMenu(props: {
             }}
             onClick={() => props.onPick(i)}
           >
-            {row.lead ?? (row.session && <IconAt className="size-3.5 flex-none" aria-hidden="true" />)}
+            {row.lead ?? (row.session && <Icon name="at" />)}
             <span className="min-w-0 max-w-[60%] flex-none truncate text-foreground">{row.name}</span>
             <span className="min-w-0 flex-auto truncate text-meta text-subtle-foreground">{row.note}</span>
             {row.trail}
@@ -239,7 +239,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
               data-tp-part="queue-send-now"
               onClick={() => onNow(item)}
             >
-              <IconArrowUp aria-hidden="true" />
+              <Icon name="arrow-up" size="md" />
             </button>
           )}
           {onRemove && !props.fixed?.(item) && (
@@ -252,7 +252,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
                   aria-label={props.editLabel}
                   onClick={() => onEdit(item)}
                 >
-                  <IconPencil aria-hidden="true" />
+                  <Icon name="edit" size="md" />
                 </button>
               )}
               <button
@@ -262,7 +262,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
                 aria-label={props.removeLabel}
                 onClick={() => onRemove(item)}
               >
-                <IconX aria-hidden="true" />
+                <Icon name="close" size="md" />
               </button>
             </>
           )}
@@ -279,7 +279,7 @@ export function JumpToLatest(props: { label: string; onClick: () => void }) {
       className="mx-auto mb-1.5 flex h-7 cursor-pointer items-center gap-1 rounded-full border-hairline border-border bg-popover px-2.5 font-sans text-meta text-muted-foreground shadow-popover hover:text-foreground motion-safe:animate-fade-in [&_svg]:size-3.5"
       onClick={props.onClick}
     >
-      <IconArrowDown aria-hidden="true" />
+      <Icon name="arrow-down" />
       {props.label}
     </button>
   )

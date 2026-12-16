@@ -1,4 +1,3 @@
-import { IconArrowUp, IconCheck, IconMicrophone, IconPaperclip, IconX } from "@tabler/icons-react"
 import {
   type ChangeEvent,
   type ClipboardEvent,
@@ -18,6 +17,7 @@ import { cardKey } from "./composer.ts"
 import { Dots } from "./dots.tsx"
 import { PRESS, SQUARE, glassSurface } from "./glass.ts"
 import { GROW, useGrow } from "./grow.ts"
+import { Icon } from "./icon.tsx"
 
 const BAR = "relative z-5 hidden h-[calc(60px+2*var(--hairline))] items-end px-0.5 py-1.5 touch:flex"
 const BAR_JOINED =
@@ -44,7 +44,6 @@ export function DropHint({ label }: { label: string }) {
 const KEY = `flex size-11 shrink-0 cursor-pointer items-center justify-center ${SQUARE} touch-manipulation active:bg-[color-mix(in_srgb,var(--ink)_14%,transparent)] disabled:opacity-60 has-[:disabled]:opacity-60 ${PRESS}`
 const send = (ready: boolean): string =>
   `flex size-11 shrink-0 items-center justify-center ${SQUARE} touch-manipulation transition-[scale,background-color,color] duration-120 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-none ${ready ? "bg-primary text-primary-foreground" : "bg-accent text-muted-foreground"}`
-const GLYPH = "size-4.5 narrow:size-5.5 flex-none"
 
 export const composerAttach = (on = false): string => `${KEY} ${on ? "text-primary" : "text-muted-foreground"}`
 export const composerMic = (recording: boolean): string =>
@@ -59,7 +58,7 @@ export const composerHoldInBar = (recording: boolean): string =>
   `${HOLD} ${recording ? "text-primary" : "text-muted-foreground"}`
 
 export function ClipGlyph() {
-  return <IconPaperclip className={GLYPH} aria-hidden="true" />
+  return <Icon name="paperclip" size="md" narrow="lg" />
 }
 
 const CARD_SEND =
@@ -74,7 +73,7 @@ export function SendButton(props: { label: string; disabled: boolean; card?: boo
       disabled={props.disabled}
     >
       <span className="sr-only">{props.label}</span>
-      <IconArrowUp className={GLYPH} aria-hidden="true" />
+      <Icon name="arrow-up" size="md" narrow="lg" />
     </button>
   )
 }
@@ -200,7 +199,7 @@ export function HoldFace(props: { state: DictationFace; idle: string; working: s
         {bubble}
         <span key="idle" className={`${FACE} justify-center gap-2 text-body`}>
           <span className="flex text-muted-foreground">
-            <IconMicrophone className={GLYPH} aria-hidden="true" />
+            <Icon name="microphone" size="md" narrow="lg" />
           </span>
           {props.idle}
         </span>
@@ -232,14 +231,14 @@ export function HoldFace(props: { state: DictationFace; idle: string; working: s
 export function MicFace({ state }: { state: DictationFace }) {
   if (state.phase === "recording") return <span className="font-mono text-meta normal-nums">{state.time}</span>
   if (state.phase === "transcribing") return <span className="font-mono text-meta">…</span>
-  return <IconMicrophone className={GLYPH} aria-hidden="true" />
+  return <Icon name="microphone" size="md" narrow="lg" />
 }
 
 export function CardMicFace(props: { state: DictationFace; hold: boolean; idle: string; working: string }) {
   if (props.hold) return <HoldFace state={props.state} idle={props.idle} working={props.working} />
-  if (props.state.phase === "recording") return <IconCheck className={GLYPH} aria-hidden="true" />
+  if (props.state.phase === "recording") return <Icon name="check" size="md" narrow="lg" />
   if (props.state.phase === "transcribing") return <Dots />
-  return <IconMicrophone className={GLYPH} aria-hidden="true" />
+  return <Icon name="microphone" size="md" narrow="lg" />
 }
 
 export function CardTake(props: { state: DictationFace; cancel: string; onCancel: () => void }) {
@@ -252,7 +251,7 @@ export function CardTake(props: { state: DictationFace; cancel: string; onCancel
       {!props.state.held && (
         <button type="button" className={cardKey()} title={props.cancel} onClick={props.onCancel}>
           <span className="sr-only">{props.cancel}</span>
-          <IconX className={GLYPH} aria-hidden="true" />
+          <Icon name="close" size="md" narrow="lg" />
         </button>
       )}
     </>
