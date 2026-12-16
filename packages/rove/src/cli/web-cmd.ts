@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
+import { resolveModBinPath } from "./mod/mod-bin-path.ts"
 
 function webRoot(): string | null {
   const candidates = [join(import.meta.dir, "..", "web"), join(import.meta.dir, "..", "..", "..", "rove-web", "dist")]
@@ -23,5 +24,5 @@ export async function runWebSubcommand(args: readonly string[]): Promise<void> {
     process.exit(1)
   }
   const { runBridge } = await import("rove-bridge")
-  await runBridge(args, { name: `${ROVE_PRODUCT_NAME} --web`, web: { root } })
+  await runBridge(args, { name: `${ROVE_PRODUCT_NAME} --web`, web: { root }, modBinPath: resolveModBinPath() })
 }

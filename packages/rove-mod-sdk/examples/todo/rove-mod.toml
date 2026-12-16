@@ -3,7 +3,7 @@
 id = "examples.todo"
 name = "My to-do"
 version = "0.1.0"
-min_rove_version = "0.9.340"
+min_rove_version = "0.9.339"
 description = "What is left on a Markdown checklist, on your iPhone's Home Screen and Lock Screen"
 platforms = ["macos", "linux", "windows"]
 
@@ -19,4 +19,4 @@ layout = "layout.json"
 total = { type = "number", visibility = "lock" }
 done = { type = "number", visibility = "lock" }
 remaining = { type = "number", visibility = "lock" }
-items = { type = "list", visibility = "ask", label = "To-do titles" }
+items = { type = "list", visibility = "ask", label = "to-do titles" }

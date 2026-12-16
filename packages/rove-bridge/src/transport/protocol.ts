@@ -2,6 +2,7 @@ import type { RowStatus, TabStatus } from "@sma1lboy/rove-daemon/daemon/row-stat
 
 export type { RowStatus, TabStatus }
 export type { DispatchRow, DispatchSnapshot } from "@sma1lboy/rove-daemon/daemon/dispatch-ledger"
+export type { WidgetRow, WidgetsPayload } from "../widgets/row.ts"
 
 export const BRIDGE_PROTOCOL_VERSION = 1
 
@@ -50,6 +51,11 @@ export const OPS = [
   "guest.share",
   "guest.stop",
   "guest.list",
+  "widgets.subscribe",
+  "widgets.unsubscribe",
+  "widgets.allow",
+  "widgets.stop",
+  "widgets.refresh",
 ] as const
 
 export type Op = (typeof OPS)[number]

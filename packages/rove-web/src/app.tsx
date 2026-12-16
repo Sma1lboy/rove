@@ -82,6 +82,7 @@ import {
 import { PhoneBarHost } from "./ui/phone.tsx"
 import { APP_SHELL, RAIL_PEEK_EDGE, appClass } from "./ui/shell.ts"
 import { tpShellClass } from "./ui/theme-package.ts"
+import { followIosWidgets } from "./widgets/widget-feed.ts"
 
 export function App({ model }: { model: AppModel }) {
   useLocale()
@@ -150,6 +151,7 @@ function Shell({ model }: { model: AppModel }) {
   }, [model])
   useEffect(() => followTaskLinks(model), [model])
   useEffect(() => followIosShell(model), [model])
+  useEffect(() => followIosWidgets(model.client, (id) => openSettings(model, "widgets", id)), [model])
   const selection = useStore(model.selection)
   const payload = useStore(model.tasks)
   const remote = useStore(model.remote)

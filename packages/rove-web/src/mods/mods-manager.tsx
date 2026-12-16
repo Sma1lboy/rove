@@ -5,7 +5,8 @@ import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { type ModRow, askRemove, setModEnabled, useBuiltinMods } from "../settings/settings-mods.tsx"
 import { useNarrow } from "../shell/layout.ts"
-import { openMenu, page } from "../ui.ts"
+import { openSettings } from "../shell/lazy-views.tsx"
+import { dialog, openMenu, page } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
 import { codeText } from "../ui/code-text.tsx"
 import { ConnectorHead } from "../ui/connector-head.tsx"
@@ -19,6 +20,8 @@ import { SectionPending, staleClass } from "../ui/stale.tsx"
 import { Switch } from "../ui/switch.tsx"
 import { Tabs } from "../ui/tabs.tsx"
 import { TOOLBAR_HEIGHT } from "../ui/toolbar.ts"
+import { hasIosWidgets } from "../widgets/widget-feed.ts"
+import { WidgetsDialog } from "../widgets/widgets-section.tsx"
 import {
   BUILTIN_GLYPH,
   type Featured,
@@ -39,6 +42,13 @@ function modMeta(p: ModRow): string {
   ]
     .filter(Boolean)
     .join(" · ")
+}
+
+const widgetCount = (p: ModRow): number => (p.enabled && p.declares?.widgets) || 0
+
+function openWidgets(model: AppModel, p: ModRow): void {
+  if (hasIosWidgets()) openSettings(model, "widgets")
+  else dialog.set(<WidgetsDialog client={model.client} modId={p.id} />)
 }
 
 const about = (p: ModRow): string => (p.declares === null ? t("mods.manage.unreadable") : (p.description ?? ""))
@@ -128,6 +138,16 @@ function PhoneInstalled({ model, mods, stale, builtin, reload }: InstalledProps)
                 {[shown.id, modMeta(shown)].filter(Boolean).join(" · ")}
               </p>
               <hr className={SHEET_SEP} />
+              {widgetCount(shown) > 0 && (
+                <SheetRow
+                  onClick={() => {
+                    close()
+                    openWidgets(model, shown)
+                  }}
+                >
+                  {t("settings.widgets.dialog")}
+                </SheetRow>
+              )}
               <SheetRow
                 tone="danger"
                 onClick={() => {
@@ -171,6 +191,9 @@ function Installed({ model, mods, stale, builtin, reload }: InstalledProps) {
                       aria-haspopup="menu"
                       onClick={(e) =>
                         openMenu(e, [
+                          ...(widgetCount(p) > 0
+                            ? [{ label: t("settings.widgets.dialog"), run: () => openWidgets(model, p) }]
+                            : []),
                           {
                             label: t("mods.manage.remove"),
                             danger: true,

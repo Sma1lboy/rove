@@ -242,7 +242,7 @@ export const MANIFEST: readonly Entry[] = [
   },
 
   ...SECTION_GROUPS.flatMap((group) =>
-    group.sections.map(
+    group.sections.filter((section) => section !== "widgets").map(
       (section): Entry => ({
         id: `settings-${section}`,
         caption: `Settings › ${section}`,

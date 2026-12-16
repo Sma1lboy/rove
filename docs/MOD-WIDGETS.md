@@ -2,7 +2,7 @@
 
 A mod can draw a Home Screen or Lock Screen widget on your iPhone. The content can have nothing to do with Rove: a checklist, a birthday, the plants that need water. A mod may be only a widget, with no page, pane or session.
 
-> The declaration and `rove mod widget` work today. Putting the widget on a phone needs the next Rove app for iPhone.
+> Declaring a widget, testing it and seeing it on your computer work today. Putting it on a phone needs the next Rove app for iPhone.
 
 You write three files. `rove-mod.toml` declares the widget, a command prints its data, and `layout.json` says how each size looks. The command runs on your computer. The phone only receives the fields you allowed and the layout.
 
@@ -16,6 +16,8 @@ rove mod widget examples.todo.today
 ```
 
 The last command runs the widget once, checks its layout and its output, and prints the values. When something is wrong it names the file and the place. `examples/days-left` is a second one, a countdown.
+
+To see it drawn, run `rove --web` and open Mods → Installed → ⋯ → iPhone widget. The preview follows your edits to the list, the layout and the script.
 
 ## Declare it
 
@@ -31,7 +33,7 @@ max_age_minutes = 60
 [widgets.fields]
 done = { type = "number", visibility = "lock" }
 total = { type = "number", visibility = "lock" }
-items = { type = "list", visibility = "ask", label = "To-do titles" }
+items = { type = "list", visibility = "ask", label = "to-do titles" }
 ```
 
 | Key | Meaning |
@@ -97,6 +99,15 @@ Exit non-zero when you could not read the source. "The file is missing" and "not
 - `empty` replaces a size while its `when` field is 0 or empty.
 - A piece whose field is not allowed is left out, so each size needs something that shows without the `ask` fields.
 - Rove adds the sync time under every widget and draws the out-of-date state itself.
+
+## What leaves your computer
+
+You choose per phone, in Settings → Widgets of the Rove app: whether it keeps the widget, each `ask` field, and the Lock Screen. A field you did not allow is never sent. The rest travels over the connection Rove already uses for that phone.
+
+- The command runs only while a phone that keeps the widget is connected, or while somebody has the preview open.
+- If an update changes `command`, `watch` or the fields that need no asking, syncing stops until you turn it on again.
+- Turning the switch off or removing the mod takes the content off the phone the next time it connects.
+- Choices are stored in `~/.rove/bridge/widgets.json`, without any of the values.
 
 ## See also
 

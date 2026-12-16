@@ -7,6 +7,7 @@ const ICON: Readonly<Record<SettingsSection, IconName>> = {
   appearance: "palette",
   browser: "world",
   notifications: "bell",
+  widgets: "apps",
   keys: "keyboard",
   engines: "terminal",
   autoRouting: "arrows-split",

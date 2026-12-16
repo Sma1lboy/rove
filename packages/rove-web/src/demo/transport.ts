@@ -7,6 +7,7 @@ import { demoGroups } from "./groups.ts"
 import { LONG_CHAT, longChatRead, longChatSay } from "./long-chat.ts"
 import { demoUsageStats } from "./usage-stats.ts"
 import extras from "./web-fixture.json"
+import { demoWidgets } from "./widgets.ts"
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
 type Obj = { [key: string]: Json }
@@ -158,6 +159,7 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     return demoGroups(op, args) as unknown as Json
   if (query.has("archive") && ["builtinMods.list", "repos.list", "issue.repos", "issue.list"].includes(op))
     return demoKanban(op, args) as unknown as Json
+  if (op.startsWith("widgets.")) return demoWidgets(op, args) as unknown as Json
   if (op === "usage.stats") return demoUsageStats(now) as unknown as Json
   if (op === "tasks.tabs" && Array.isArray(args.taskIds)) {
     const tabsByTask: Obj = {}

@@ -17,6 +17,7 @@ import { oneOf } from "../ops/args.ts"
 import { AREA_OPS, servedOp } from "../ops/index.ts"
 import { preferredOfferableEngine } from "../ops/settings/settings-engines.ts"
 import { taskOpDeps } from "../ops/tasks/tasks-shared.ts"
+import { widgetOp } from "../widgets/widget-ops.ts"
 import type { LocalPortProxy } from "./local-proxy.ts"
 import { sendFrame, viewingFields } from "./peer.ts"
 import {
@@ -335,6 +336,12 @@ export async function handleRequest(
     case "live.subscribe":
     case "live.unsubscribe":
       return subscription(deps, ws, req.op, a)
+    case "widgets.subscribe":
+    case "widgets.unsubscribe":
+    case "widgets.allow":
+    case "widgets.stop":
+    case "widgets.refresh":
+      return widgetOp(deps, ws, req.op, a)
     default:
       return handleAreaOp(deps, ws, req)
   }

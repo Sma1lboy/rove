@@ -2,7 +2,7 @@
 id = "examples.days-left"
 name = "Days left"
 version = "0.1.0"
-min_rove_version = "0.9.340"
+min_rove_version = "0.9.339"
 description = "Counts the days to a date you pick, on your iPhone"
 platforms = ["macos", "linux", "windows"]
 

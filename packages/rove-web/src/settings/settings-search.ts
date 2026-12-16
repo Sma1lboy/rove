@@ -3,6 +3,7 @@ import { type SettingsSearchEntry, filterSettingsEntries } from "@sma1lboy/rove-
 import { hasDesktopBrowser } from "../browser/desktop-browser.ts"
 import { t } from "../i18n/index.ts"
 import { actionDesc, categoryName } from "../keys/keymap-text.ts"
+import { hasIosWidgets } from "../widgets/widget-feed.ts"
 import { ts, tt } from "./settings-copy.ts"
 import { sectionLabel } from "./settings-label.ts"
 import type { SettingsSection } from "./settings-sections.ts"
@@ -239,6 +240,14 @@ function browserAndNotificationSettings(): WebSettingHit[] {
             groupLabel: t("browserImport.groupData"),
             hint: t("browserImport.clearHint"),
             keywords: ["browser", "cookie", "clear", "logout", "sign out", "清除", "退出登录"],
+          }),
+        ]
+      : []),
+    ...(hasIosWidgets()
+      ? [
+          item("widgets", "widgets", sectionLabel("widgets"), {
+            hint: t("settings.pages.widgets"),
+            keywords: ["widget", "home screen", "lock screen", "iphone", "小组件", "主屏", "锁屏"],
           }),
         ]
       : []),
