@@ -408,6 +408,10 @@
 #dispatch[data-pbeat="1"] .ho-steps li:nth-child(1) i,#dispatch[data-pbeat="2"] .ho-steps li:nth-child(2) i,
 #dispatch[data-pbeat="3"] .ho-steps li:nth-child(3) i,#dispatch[data-pbeat="4"] .ho-steps li:nth-child(4) i{background:var(--accent);border-color:var(--accent);color:#fff}
 .dp-task{font-size:14px;color:var(--ink-2)}
+.dp-role{margin:22px 0 10px;font-size:14px;line-height:1.6;color:var(--ink-2);max-width:52ch}
+.dp-role a{color:var(--accent);white-space:nowrap}
+.dp-cmd{margin:0;padding:10px 12px;border:1px solid var(--rule);border-radius:8px;font:12px/1.6 var(--font-mono);color:var(--ink-2);overflow-x:auto;max-width:100%;text-align:left}
+.dp-cmd span{color:var(--ink-3)}
 .dp-kids{list-style:none;margin:8px 0 0 37px;padding:18px 0 4px;border-left:2px dashed var(--rule);display:flex;flex-direction:column;gap:20px}
 .dp-kids li{position:relative;display:grid;grid-template-columns:48px minmax(0,1fr);gap:14px;align-items:center;padding-left:36px;opacity:0}
 .dp-kids li::before{content:"";position:absolute;left:0;top:50%;width:28px;border-top:2px dashed var(--rule)}

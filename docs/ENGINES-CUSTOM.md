@@ -22,6 +22,21 @@ Register any CLI under Settings → Engines → **+ Add engine**, or in `state.j
 - Omit `engineProtocol.<id>` to run with the **generic** protocol (paste delivery, no history or trust pre-answer).
 - Press `x` on an engine row in Settings to reset overrides or remove a custom engine.
 
+## One CLI, several roles
+
+Register the same CLI twice to give it a role only when you pick it. A Codex that only plans and dispatches:
+
+```json
+{
+  "customEngineIds": ["codex-orchestrator"],
+  "engineName.codex-orchestrator": "Codex orchestrator",
+  "engineCommand.codex-orchestrator": "codex -c 'developer_instructions=\"Plan, dispatch with rove api add, review the reports. Do not edit files.\"'",
+  "engineProtocol.codex-orchestrator": "codex"
+}
+```
+
+Start a session with **Codex orchestrator** when you want it to run the job; plain **Codex** keeps its default command. The role lives in the engine, so nothing goes into the repo's `AGENTS.md` or your global instructions. Don't put the role into the built-in Codex command, or every Codex session gets it.
+
 ## Engine presets and protocols
 
 Rove separates **command** (what runs, such as `claude` or `codex --search`) from **protocol** (which adapter handles history, trust, and delivery).
