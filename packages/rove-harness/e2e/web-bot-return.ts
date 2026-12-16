@@ -272,6 +272,22 @@ try {
     const box = await head.boundingBox()
     const face = await head.locator("img, [aria-hidden]").first().boundingBox()
     check(!!face && face.width >= 44, "the top bar's face is smaller than a button")
+    const shape = await head.evaluate((el) => {
+      const [disc, name] = [...el.children].map((c) => c.getBoundingClientRect())
+      const look = getComputedStyle(el)
+      return {
+        disc: disc ? [disc.width, disc.height] : [0, 0],
+        round: !!el.children[0] && Number.parseFloat(getComputedStyle(el.children[0]).borderTopLeftRadius) >= (disc?.width ?? 0) / 2,
+        overlap: disc && name ? disc.bottom - name.top : -1,
+        bare: look.backgroundColor === "rgba(0, 0, 0, 0)" && look.boxShadow === "none" && look.borderTopWidth === "0px",
+      }
+    })
+    check(
+      shape.round && shape.disc[0] === shape.disc[1] && shape.disc[0] >= 56,
+      `the top bar's face is not a round disc of at least 56px (${shape.disc.join("x")})`,
+    )
+    check(shape.overlap > 0 && shape.overlap <= 6, `the bot's name is not its own pill just under the face (${shape.overlap}px)`)
+    check(shape.bare, "the face and name still sit on one shared card")
     check(!!box && Math.abs(box.x + box.width / 2 - 195) <= 2, "the top bar's face is not centred")
     const thread = page.locator('[data-tp-part="transcript-thread"]').filter({ visible: true }).first()
     const threadBox = await thread.boundingBox()
@@ -312,7 +328,11 @@ try {
     check(await becomes("waiting"), "the top bar's face did not wait when the bot asked for permission")
     const text = (await page.locator("[data-bot-head]").first().getAttribute("aria-label")) ?? ""
     check(!/\b(agent|idle|done)\b/i.test(text), `the top bar's face is labelled "${text}"`)
-    await head.click()
+    await head.locator(":scope > span").nth(1).click()
+    check(await shown(page.locator("[data-bot-panel]")), "tapping the name did not open the bot's panel")
+    await page.keyboard.press("Escape")
+    check(await hidden(page.locator("[data-bot-panel]")), "the bot's panel did not close")
+    await head.locator(":scope > span").first().click()
     check(await shown(page.locator("[data-bot-panel]")), "tapping the face did not open the bot's panel")
     await page.keyboard.press("Escape")
     check(await hidden(page.locator("[data-bot-panel]")), "the bot's panel did not close")
@@ -354,5 +374,5 @@ if (failures.length) {
   process.exit(1)
 }
 console.log(
-  "bot return on a phone: a reload inside a group or a bot's chat stays there with the draft; after leaving by hand a reload stays on the list and Recent names and opens the last chat, group or bot; a dissolved group shows the unsent draft, none of its old messages, and leaves Recent; a read that fails keeps the messages and offers a retry; a bot that is gone falls back to the list; an ordinary session still reloads to the list; a bot's chat shows that bot's face centred in the top bar, acting out its state and opening its panel; the desktop keeps the group and has no Recent row",
+  "bot return on a phone: a reload inside a group or a bot's chat stays there with the draft; after leaving by hand a reload stays on the list and Recent names and opens the last chat, group or bot; a dissolved group shows the unsent draft, none of its old messages, and leaves Recent; a read that fails keeps the messages and offers a retry; a bot that is gone falls back to the list; an ordinary session still reloads to the list; a bot's chat shows that bot's face in a round disc centred in the top bar with its name in a pill under it, acting out its state and opening its panel; the desktop keeps the group and has no Recent row",
 )

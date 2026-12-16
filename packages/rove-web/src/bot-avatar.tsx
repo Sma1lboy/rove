@@ -75,8 +75,9 @@ export function BotAvatar(props: {
   className: string
   face?: BotFace
   followEyes?: boolean
+  photoClass?: string
 }) {
-  const { task, className, followEyes = false } = props
+  const { task, className, followEyes = false, photoClass = "" } = props
   const action = props.action ?? "idle"
   const kept = useSelector(botFaces, (faces) => (task.id ? faces[task.id] : undefined))
   const face = props.face ?? kept
@@ -95,7 +96,7 @@ export function BotAvatar(props: {
     trackBuiltin || trackBuilt,
     builtin ? BUILTIN_EYE_SPECS[builtinIndex] : BUILT_EYE_SPEC,
   )
-  if (own) return <img className={className} src={own} alt="" />
+  if (own) return <img className={`${className} ${photoClass}`} src={own} alt="" />
   if (unknown) return <span className={`${BOT_FACE_UNKNOWN} ${className}`} />
   const still = action === "working" ? "workingStill" : action
   if (builtin && !followEyes && action !== "working")
@@ -117,7 +118,7 @@ export function BotAvatar(props: {
             {trackBuiltin && <BuiltinEyeOverlay index={builtinIndex} gaze={gaze} />}
           </>
         ) : one ? (
-          <img className={BOT_FACE_LAYER} src={one} alt="" />
+          <img className={`${BOT_FACE_LAYER} ${photoClass}`} src={one} alt="" />
         ) : (
           <>
             {helmet ? (
