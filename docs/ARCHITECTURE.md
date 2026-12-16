@@ -296,6 +296,13 @@ this capability refuse capped launches rather than opening without admission.
 - A package reaches another only through its package name, never a relative
   `../other-package/` path (`test/architecture/no-relative-package-crossing.test.ts`,
   shrink-only list of older offenders).
+- Directory density: layered roots stay at their shrink-only direct-file caps
+  and other `packages/*/src/**` directories cap at 25 direct source files
+  (`test/architecture/dir-density.test.ts`, shrink-only list of older dense
+  directories) so code stays filed by domain and new sessions find files fast.
+- Zero static runtime import cycles across `packages/*/src`
+  (`test/architecture/no-static-cycles.test.ts`); break cycles by extracting
+  shared types or pure helpers into a leaf module (or using `import type`).
 
 ## 6. State
 
