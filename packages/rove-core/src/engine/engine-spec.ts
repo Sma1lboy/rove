@@ -74,6 +74,7 @@ export type EngineAdapterKey =
   | "createTurnDetector"
   | "quotaUsage"
   | "readTurns"
+  | "usageLog"
 
 export type EngineSpec = Omit<EngineRegistryEntry, EngineAdapterKey>
 

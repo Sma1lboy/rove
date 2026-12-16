@@ -8,6 +8,7 @@ import type {
   Message,
 } from "@sma1lboy/rove-core/types/engine.ts"
 import { type VendorId, isBuiltinVendor } from "@sma1lboy/rove-core/types/vendor.ts"
+import type { EngineUsageLog } from "../usage-stats/types.ts"
 import type {
   BobAccount,
   ClaudeAccount,
@@ -110,6 +111,7 @@ export interface EngineRegistryEntry {
   readonly trustWorktree?: (worktreePath: string) => void
   readonly trustWorktreeArgv?: (worktrees: readonly string[]) => readonly string[]
   readonly readTurns?: EngineTurnReader
+  readonly usageLog?: EngineUsageLog
   readonly backgroundCommands?: (messages: readonly Message[]) => readonly BackgroundCommand[]
   readonly screenManifest?: EngineScreenManifest
   readonly errorLine?: RegExp
@@ -169,6 +171,15 @@ export function vendorsWithQuotaProbe(): readonly VendorId[] {
   return Object.values(BUILTIN_ENGINES)
     .filter((entry) => entry.quotaUsage)
     .map((entry) => entry.vendor)
+}
+
+export function engineUsageLogs(): ReadonlyMap<VendorId, EngineUsageLog> {
+  const out = new Map<VendorId, EngineUsageLog>()
+  for (const vendor of [...Object.keys(BUILTIN_ENGINES), ...Object.keys(CONTRIB_ENGINE_SPECS)]) {
+    const log = engineEntry(vendor).usageLog
+    if (log) out.set(vendor, log)
+  }
+  return out
 }
 
 export function vendorsWithTurnReader(): readonly VendorId[] {

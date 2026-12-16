@@ -19,6 +19,7 @@ export interface OpContext {
 export interface OpSpec {
   readonly kind: "read" | "write"
   readonly destructive: boolean
+  readonly localOnly?: true
   readonly wraps: string
   run(args: Args, ctx: OpContext): Promise<unknown>
 }

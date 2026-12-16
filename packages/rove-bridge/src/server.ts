@@ -285,6 +285,8 @@ async function handle(
     default: {
       const spec = (deps.areaOps ?? AREA_OPS)[req.op]
       if (!spec) throw new BridgeError("UNKNOWN_OP", `unknown op: ${req.op}`)
+      if (spec.localOnly && !conn.peer.local)
+        throw new BridgeError("LOCAL_ONLY", `${req.op} is only served on this machine`)
       if (spec.destructive) logDestructive({ log: deps.log, who: conn.who }, req)
       if (req.op === "tab.send") return runTabSend(deps, a, conn.streamOwner)
       const result = await spec.run(a, {

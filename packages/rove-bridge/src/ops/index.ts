@@ -36,6 +36,7 @@ import { themePackageOps } from "./theme-packages.ts"
 import { terminalThemeOps } from "./theme-terminals.ts"
 import type { OpTable } from "./types.ts"
 import { updateOps } from "./update.ts"
+import { usageStatsOps } from "./usage-stats.ts"
 import { voiceSetupOps } from "./voice-setup.ts"
 import { voiceOps } from "./voice.ts"
 import { welcomeOps } from "./welcome.ts"
@@ -61,6 +62,7 @@ export const AREA_OPS: OpTable = mergeOpTables(
   settingsOps,
   engineOps,
   insightOps,
+  usageStatsOps,
   updateOps,
   machineOps,
   devOps,

@@ -59,3 +59,15 @@ export const USG_SPENT = "opacity-55"
 export const USG_BARCODE = "flex h-9 flex-none items-stretch text-foreground"
 export const USG_STRIPE = "flex-none bg-current"
 export const USG_FOOT = "flex flex-wrap items-baseline justify-between gap-x-[4ch] gap-y-1 text-subtle-foreground"
+
+export const USG_TABS = "mb-4"
+export const USG_FIGURES = "grid grid-cols-[repeat(auto-fit,minmax(min(100%,16ch),1fr))] gap-x-[4ch] gap-y-3"
+export const USG_FIGURE = "text-display leading-tight font-bold tracking-[-0.01em] text-foreground"
+export const USG_NOTE = "mt-1.5 text-subtle-foreground"
+export const USG_HEAT = "grid grid-cols-21 gap-0.75"
+const USG_HEAT_LEVELS = ["bg-secondary", "bg-primary/25", "bg-primary/50", "bg-primary/75", "bg-primary"] as const
+export const usgHeatCell = (level: number): string =>
+  `aspect-square rounded-[2px] ${USG_HEAT_LEVELS[level] ?? USG_HEAT_LEVELS[0]}`
+export const USG_HEAT_SCALE = "mt-2 flex items-center gap-1 text-subtle-foreground"
+export const USG_DAY_ROW = `${USG_ROW_OPEN} grid grid-cols-[auto_minmax(0,1fr)_9ch] flex-nowrap gap-x-[1ch]`
+export const USG_BREAKDOWN = "grid gap-y-1 pt-0.5 pb-2 pl-[calc(0.625rem+1ch)]"

@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react"
+import { type CSSProperties, type ReactNode, useState } from "react"
 import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { fill, usePageFocus, useReload } from "./pages-kit.ts"
@@ -10,6 +10,8 @@ import { Button } from "./ui/button.tsx"
 import { PAGE_SCROLL } from "./ui/page.ts"
 import { RoveWordmark } from "./ui/rove-mark.tsx"
 import { Pending, Stale } from "./ui/stale.tsx"
+import { Tabs } from "./ui/tabs.tsx"
+import { UsageLine, UsageRule } from "./ui/usage-parts.tsx"
 import {
   USG_BAR,
   USG_BARCODE,
@@ -25,23 +27,21 @@ import {
   USG_ITEM,
   USG_ITEM_OPEN,
   USG_LEAD,
-  USG_LEADER,
   USG_LEAD_CHART,
   USG_LEGEND,
-  USG_LINE,
   USG_MARK,
-  USG_NAME,
   USG_PAGE,
-  USG_RULE,
   USG_SEG,
   USG_STRIPE,
   USG_SUB,
   USG_SWATCH,
+  USG_TABS,
   USG_TOP,
   USG_TOTAL,
 } from "./ui/usage.ts"
 import { type Sum, type TurnRecord, byEngineModel, compactTokens, lastDays, topTasks } from "./usage-data.ts"
 import { Quota } from "./usage-quota.tsx"
+import { UsageStats } from "./usage-stats.tsx"
 import type { UsageRow } from "./usage-view.tsx"
 
 const DAYS = 14
@@ -63,8 +63,6 @@ interface UsageReply {
   readonly usage: readonly UsageRow[] | null
 }
 
-const Rule = () => <div className={USG_RULE} />
-
 function Item({
   name,
   title,
@@ -74,13 +72,7 @@ function Item({
 }: { name: ReactNode; title: string; sum: Sum; sub?: string; open?: (() => void) | null }) {
   const lines = (
     <>
-      <span className={USG_LINE}>
-        <span className={USG_NAME} title={title}>
-          {name}
-        </span>
-        <span className={USG_LEADER} />
-        <span>{compactTokens(sum.tokens)}</span>
-      </span>
+      <UsageLine name={name} title={title} value={compactTokens(sum.tokens)} />
       <span className={`block truncate ${USG_SUB}`}>
         {[sub, `${sum.turns}t`, formatDuration(sum.ms)].filter(Boolean).join(" · ")}
       </span>
@@ -114,6 +106,7 @@ function Barcode({ sum }: { sum: Sum }) {
 export function UsageView({ model }: { model: AppModel }) {
   useLocale()
   const root = usePageFocus()
+  const [view, setView] = useState<"receipt" | "stats">("receipt")
   const [tick] = useReload(POLL_MS)
   const turns = useRemembered<TurnsReply>(model, "turns.list", { sinceDays: DAYS, limit: LIMIT }, { cue: tick })
   const engines = useRemembered<{ engines: readonly EngineRow[] }>(model, "engines.list", { all: true }, { cue: tick })
@@ -181,11 +174,11 @@ export function UsageView({ model }: { model: AppModel }) {
           </div>
           {records.length > 0 && <Barcode sum={total} />}
         </div>
-        <Rule />
+        <UsageRule />
         {records.length === 0 ? (
           <>
             <p className={`m-0 ${USG_DIM}`}>{t("usage.empty")}</p>
-            {quotaBlock && <Rule />}
+            {quotaBlock && <UsageRule />}
             {quotaBlock}
           </>
         ) : (
@@ -246,7 +239,7 @@ export function UsageView({ model }: { model: AppModel }) {
               </section>
             </div>
 
-            <Rule />
+            <UsageRule />
             <div className={USG_COLS}>
               <section>
                 <h2 className={USG_HEAD}>{t("usage.byModel")}</h2>
@@ -284,12 +277,12 @@ export function UsageView({ model }: { model: AppModel }) {
                 })}
               </section>
             </div>
-            {quotaBlock && <Rule />}
+            {quotaBlock && <UsageRule />}
             {quotaBlock}
           </>
         )}
 
-        <Rule />
+        <UsageRule />
         <div className={USG_FOOT}>
           <span>{fill(t("usage.range"), { days: DAYS })}</span>
           {window.cutoff && (
@@ -316,7 +309,20 @@ export function UsageView({ model }: { model: AppModel }) {
         page.set(null)
       }}
     >
-      <div className={USG_PAGE}>{body()}</div>
+      <div className={USG_PAGE}>
+        <Tabs
+          boxed
+          className={USG_TABS}
+          label={t("usage.view")}
+          value={view}
+          onChange={setView}
+          tabs={[
+            { id: "receipt", label: t("usage.tabReceipt") },
+            { id: "stats", label: t("usage.tabStats") },
+          ]}
+        />
+        {view === "receipt" ? body() : <UsageStats model={model} nameOf={nameOf} />}
+      </div>
     </div>
   )
 }

@@ -15,9 +15,11 @@ import { ClaudeHookAdapter } from "./claude-code-local/hook-adapter.ts"
 import { isRovePluginEnabled } from "./claude-code-local/plugin-migration.ts"
 import { fetchClaudeQuotaUsage } from "./claude-code-local/quota.ts"
 import { readClaudeTurns } from "./claude-code-local/turns.ts"
+import { claudeUsageLog } from "./claude-code-local/usage-log.ts"
 import { CodexHookAdapter } from "./codex-local/hook-adapter.ts"
 import { codexProfileQuotaDeps, fetchCodexQuotaUsage } from "./codex-local/quota.ts"
 import { readCodexTurns } from "./codex-local/turns.ts"
+import { codexUsageLog } from "./codex-local/usage-log.ts"
 import { CopilotHookAdapter } from "./copilot-local/hook-adapter.ts"
 import { BOB_ICON, CLAUDE_ICON, CODEX_ICON, COPILOT_ICON, KIMI_ICON, OMP_ICON, PI_ICON } from "./engine-icons.ts"
 import { BUILTIN_ENGINE_SPECS } from "./engine-spec.ts"
@@ -33,6 +35,7 @@ import {
 import { NoopHookAdapter } from "./hook-adapter.ts"
 import { KimiHookAdapter } from "./kimi-local/hook-adapter.ts"
 import { PiFamilyHookAdapter } from "./pi-local/hook-adapter.ts"
+import { piUsageLog } from "./pi-local/usage-log.ts"
 import type { EngineRegistryEntry } from "./registry.ts"
 import { ClaudeTurnDetector, CodexTurnDetector, UnknownTurnDetector } from "./turn-detector.ts"
 import { bobHome, skillsDirUnder, userHome, vendorAgentDir, vendorConfigHome } from "./vendor-home.ts"
@@ -48,6 +51,7 @@ export const BUILTIN_ENGINES: Record<BuiltinVendorId, EngineRegistryEntry> = {
     createTurnDetector: () => new ClaudeTurnDetector(),
     quotaUsage: (configDir) => fetchClaudeQuotaUsage(Date.now, configDir),
     readTurns: readClaudeTurns,
+    usageLog: claudeUsageLog,
     backgroundCommands: claudeBackgroundCommands,
   },
   codex: {
@@ -59,6 +63,7 @@ export const BUILTIN_ENGINES: Record<BuiltinVendorId, EngineRegistryEntry> = {
     skillsDir: () => skillsDirUnder(vendorConfigHome("codex")),
     createTurnDetector: () => new CodexTurnDetector(),
     readTurns: readCodexTurns,
+    usageLog: codexUsageLog,
     quotaUsage: (configDir) => fetchCodexQuotaUsage(Date.now, configDir ? codexProfileQuotaDeps(configDir) : undefined),
   },
   bob: {
@@ -93,6 +98,7 @@ export const BUILTIN_ENGINES: Record<BuiltinVendorId, EngineRegistryEntry> = {
     icon: PI_ICON,
     history: piHistoryReader,
     createHookAdapter: () => new PiFamilyHookAdapter("pi"),
+    usageLog: piUsageLog("pi"),
     skillsDir: () => skillsDirUnder(vendorAgentDir("pi")),
     createTurnDetector: () => new UnknownTurnDetector("pi"),
   },
@@ -101,6 +107,7 @@ export const BUILTIN_ENGINES: Record<BuiltinVendorId, EngineRegistryEntry> = {
     icon: OMP_ICON,
     history: ompHistoryReader,
     createHookAdapter: () => new PiFamilyHookAdapter("omp"),
+    usageLog: piUsageLog("omp"),
     createTurnDetector: () => new UnknownTurnDetector("omp"),
   },
 }
