@@ -39,7 +39,7 @@ The fix is mechanical: cherry-pick the work commits onto a fresh worktree cut fr
 
 ## Check new logic for overlap and placement
 
-Before merging a PR (and in pre-merge self-review), check whether newly added functions or methods duplicate or overlap existing logic elsewhere in the repo. When they do, consolidate them into one shared source of truth and file them in the right domain directory rather than keeping parallel copies. Small-scope opportunistic refactors while touching an area—filing loose code into its domain subdirectory, splitting near-cap files into focused siblings, or consolidating overlapping helpers—are allowed and encouraged.
+Before merging a PR (and in pre-merge self-review), check whether newly added functions or methods overlap existing logic elsewhere in the repo; when they do, consolidate and categorize them into one source of truth in the right domain directory rather than keeping parallel copies. Refactoring is encouraged whenever it pays off—better performance, a cleaner single source of truth, or clearer context for future sessions.
 
 ## When a test is in doubt, prove it would fail
 
