@@ -129,6 +129,7 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
       statusPrefixes: ["✳", "⠂", "⠐", "◐", "◑"],
       workingPrefixes: ["⠂", "⠐", "◐", "◑"],
     },
+    programStatus: { app: "claude-code", turnOverWhileWorking: /^\d+ [\w ,]+ still running$/ },
     sessionIdentity: {
       pinFlag: "--session-id",
       sessionControlFlags: ["--session-id", "--resume", "-r", "--continue", "-c", "--from-pr"],
@@ -479,6 +480,13 @@ export function stripEngineStatusPrefix(title: string, vendor: VendorId | null |
 
 export function engineTitleTurnHint(vendor: VendorId, title: string): "working" | "rest" | null {
   return titleTurnHint(engineSpec(vendor).terminalTitle, title)
+}
+
+export function programStatusTurnOver(app: string | undefined, msg: string | undefined): boolean {
+  if (!app || !msg) return false
+  return Object.values(BUILTIN_ENGINE_SPECS).some(
+    (spec) => spec.programStatus?.app === app && spec.programStatus.turnOverWhileWorking.test(msg),
+  )
 }
 
 export function engineSessionIdFromTitle(vendor: VendorId, title: string): string | null {

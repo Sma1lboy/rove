@@ -81,6 +81,7 @@ export interface DaemonRuntimeAdapter {
   affectsActivityState(value: string): boolean
   foregroundEngines(pids: readonly number[]): Promise<ReadonlyMap<number, { vendor: VendorId; pid: number } | null>>
   titleTurnHint(vendor: VendorId, title: string): "working" | "rest" | null
+  programStatusTurnOver?(app: string | undefined, msg: string | undefined): boolean
   requiresTaskSession?(vendor: VendorId): boolean
   matchLaunchedSession?(task: DaemonTask, vendor: VendorId): Promise<string | null> | undefined
   canResumeEngine?(vendor: VendorId | undefined): boolean

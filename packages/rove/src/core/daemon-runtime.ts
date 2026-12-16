@@ -12,7 +12,12 @@ import {
 } from "@sma1lboy/rove-core/engine/protocol-sniff.ts"
 import { collectQuotaUsage, quotaEnabled } from "@sma1lboy/rove-core/engine/quota-pool.ts"
 import { protocolEntry } from "@sma1lboy/rove-core/engine/registry.ts"
-import { engineEntry, engineTitleTurnHint, vendorsWithQuotaProbe } from "@sma1lboy/rove-core/engine/registry.ts"
+import {
+  engineEntry,
+  engineTitleTurnHint,
+  programStatusTurnOver,
+  vendorsWithQuotaProbe,
+} from "@sma1lboy/rove-core/engine/registry.ts"
 import { createEngineTurnDetector } from "@sma1lboy/rove-core/engine/turn-detector.ts"
 import { buildCIPromptForWorktree } from "@sma1lboy/rove-core/github/ci-prompt.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
@@ -222,6 +227,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     return out
   },
   titleTurnHint: (vendor, title) => engineTitleTurnHint(sessionProtocol(vendor), title),
+  programStatusTurnOver,
   requiresTaskSession: (vendor) => !!protocolEntry(vendor).history.matchSession,
   matchLaunchedSession(task, vendor) {
     if (!task.worktreePath || !task.prompt || sessionProtocol(vendor) !== "antigravity") return

@@ -106,6 +106,7 @@ export interface EngineRegistryEntry {
   readonly capabilities?: EngineCapabilities
   readonly identity?: EngineIdentity
   readonly terminalTitle?: EngineTerminalTitle
+  readonly programStatus?: { readonly app: string; readonly turnOverWhileWorking: RegExp }
   readonly sessionIdentity?: EngineSessionIdentity
   readonly quotaUsage?: (configDir?: string) => Promise<EngineQuotaUsage | null>
   readonly firstMessageDelivery?: "argv" | "paste"
@@ -133,6 +134,7 @@ export {
   engineStatusPrefixes,
   engineTitleTurnHint,
   getCapabilities,
+  programStatusTurnOver,
   identifiableEngineIds,
   isEnginePlaceholderTitle,
   remoteNotesFiles,

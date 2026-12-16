@@ -162,7 +162,9 @@ export function startDaemonCollectors(
   const ownerOf: PtyOwnerResolver =
     options.ownerOf ?? ((taskId, tabId) => resolvePtyOwner(orch.listTasks(), taskId, tabId))
   const receiveStatus = activity
-    ? programStatusActivity(activity, (id) => !!orch.getTask(id), inbox, automations?.deliveryDeps, ownerOf)
+    ? programStatusActivity(activity, (id) => !!orch.getTask(id), inbox, automations?.deliveryDeps, ownerOf, {
+        turnOver: runtime.programStatusTurnOver?.bind(runtime),
+      })
     : undefined
   const stopStatusWatch = receiveStatus
     ? watchProgramStatus(receiveStatus, { homeDir: options.homeDir })

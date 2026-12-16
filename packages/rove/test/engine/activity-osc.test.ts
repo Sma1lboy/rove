@@ -1,6 +1,7 @@
 import { mkdtemp } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { programStatusTurnOver } from "@sma1lboy/rove-core/engine/registry.ts"
 import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity-registry"
 import { AttentionInboxStore } from "@sma1lboy/rove-daemon/daemon/attention-inbox"
 import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
@@ -227,5 +228,38 @@ it("holds transient auth-blocked statuses during startup grace and surfaces them
   } finally {
     activity.close()
     vi.useRealTimers()
+  }
+})
+
+it("a Claude turn that ends with a background shell still running reads as done, not working", async () => {
+  let now = 1000
+  const activity = new DaemonActivityRegistry(new DaemonEventBus(), 60_000, () => now)
+  const accept = programStatusActivity(activity, () => true, undefined, undefined, undefined, {
+    turnOver: programStatusTurnOver,
+  })
+  const working = (revision: number, msg?: string): ProgramStatusEvent => ({
+    key: "task::tab-1",
+    generation: "one",
+    revision,
+    at: now,
+    status: { id: "", state: "working", at: now, app: "claude-code", ...(msg ? { msg } : {}) },
+  })
+  const state = () => activity.replaySnapshot().find((s) => s.tabId === "tab-1")
+  try {
+    activity.report("task", "turn-start", undefined, "tab-1")
+    activity.report("task", "turn-complete", undefined, "tab-1")
+    now++
+    await accept(working(1, "2 shells still running"))
+    expect(state()?.state).toBe("turn_complete")
+    now++
+    await accept(working(2, "Sleeping 40 seconds"))
+    expect(state()?.state).toBe("running")
+    await accept({
+      ...working(3, "1 shell still running"),
+      status: { id: "", state: "working", at: now, msg: "1 shell still running" },
+    })
+    expect(state()?.state).toBe("running")
+  } finally {
+    activity.close()
   }
 })

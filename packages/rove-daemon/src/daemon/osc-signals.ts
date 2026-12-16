@@ -173,10 +173,15 @@ export function scanOscSignals(
   return queries
 }
 
-export function statusActivity(status: ProgramStatus): { kind: EngineActivityKind; detail?: EngineActivityDetail } {
+export function statusActivity(
+  status: ProgramStatus,
+  turnOver = false,
+): { kind: EngineActivityKind; detail?: EngineActivityDetail } {
   const kind: EngineActivityKind =
     status.state === "working"
-      ? "turn-start"
+      ? turnOver
+        ? "turn-complete"
+        : "turn-start"
       : status.state === "done"
         ? "turn-complete"
         : status.state === "blocked"
