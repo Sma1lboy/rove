@@ -373,6 +373,7 @@
       },
       "devDependencies": {
         "@hsinsekai-nanami/client": "0.2.4",
+        "@sma1lboy/rove-api": "workspace:*",
         "@sma1lboy/rove-core": "workspace:*",
         "@sma1lboy/rove-mod-sdk": "workspace:*",
         "@sma1lboy/rove-ui-docs": "workspace:*",
