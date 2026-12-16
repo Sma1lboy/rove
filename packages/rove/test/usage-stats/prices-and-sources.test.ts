@@ -39,7 +39,10 @@ describe("price table", () => {
     const long = entryCost({ ...base, model: "gpt-6.3-astra", input: 200_000, cacheRead: 72_001, output: 1000 })
     expect(short).toBeCloseTo((200_000 * 8 + 72_000 * 0.4 + 1000 * 40) / 1e6, 9)
     expect(long).toBeCloseTo((2 * (200_000 * 8 + 72_001 * 0.4) + 1.5 * 1000 * 40) / 1e6, 9)
-    expect(entryCost({ ...base, model: "gpt-6-astra", input: 200_000, output: 1000 })).toBeCloseTo((200_000 * 10 + 1000 * 50) / 1e6, 9)
+    expect(entryCost({ ...base, model: "gpt-6-astra", input: 200_000, output: 1000 })).toBeCloseTo(
+      (200_000 * 10 + 1000 * 50) / 1e6,
+      9,
+    )
     expect(entryCost({ ...base, model: "gpt-6-astra", input: 272_001, output: 1000 })).toBeCloseTo(
       (2 * 272_001 * 10 + 1.5 * 1000 * 50) / 1e6,
       9,
