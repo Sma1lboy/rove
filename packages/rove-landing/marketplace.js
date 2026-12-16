@@ -1,19 +1,21 @@
 (function () {
   var grid = document.getElementById('grid');
-  var countEl = document.getElementById('count');
-  var qEl = document.getElementById('q');
-  var sortEl = document.getElementById('sort');
   var headSec = document.getElementById('top');
   var listSec = document.getElementById('marketplace');
-  var pubSec = document.getElementById('publish');
   var detailSec = document.getElementById('detail');
+  var pickEl = document.getElementById('pick');
+  var board = document.getElementById('board');
+  var makePane = document.getElementById('makePane');
   if (!grid) return;
 
   var buildSec = document.getElementById('build');
   var OFFICIAL = 'Sma1lboy';
   var KIND = { process: 'page', pages: 'page', panes: 'tab', actions: 'actions', events: 'events', engines: 'agent' };
 
+  var FEATURED = 'Sma1lboy/rove-mods/github-flow';
+
   var items = [];
+  var state = 'loading';
   var readmes = {};
 
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -40,7 +42,7 @@
 
   function fromScan(m) {
     var parts = m.ref.split('/');
-    return { ref: m.ref, name: m.name || parts[parts.length - 1], owner: parts[0], desc: m.description || '', needs: m.minRove, icon: m.icon, kinds: m.kinds || [], firstParty: parts[0] === OFFICIAL };
+    return { ref: m.ref, name: m.name || parts[parts.length - 1], desc: m.description || '', needs: m.minRove, icon: m.icon, kinds: m.kinds || [], firstParty: parts[0] === OFFICIAL };
   }
 
   function ratingHtml(it) {
@@ -55,65 +57,54 @@
       .map(function (k) { return ROVE_I18N.t('kind.' + k); });
   }
 
-  var PATTERNS = ['ripple', 'scan', 'orbit'];
-  function patternOf(ref) {
-    var n = 0;
-    for (var i = 0; i < ref.length; i++) n += ref.charCodeAt(i);
-    return PATTERNS[n % PATTERNS.length];
+  var DRAW = {
+    play: 'M7 4v16l13-8z',
+    bell: 'M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3H4a4 4 0 0 0 2-3v-3a7 7 0 0 1 4-6M9 17v1a3 3 0 0 0 6 0v-1',
+    book: 'M19 4v16H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM19 16H7a2 2 0 0 0-2 2M9 8h6',
+    go: 'M17 7L7 17M8 7h9v9',
+  };
+  function svg(name, cls) {
+    return '<svg' + (cls ? ' class="' + cls + '"' : '') + ' viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + DRAW[name] + '"/></svg>';
+  }
+  function copyBtn(cmd, label) {
+    return '<button class="copy" type="button" data-cmd="' + esc(cmd) + '"><span class="cmd">' + cmd.split(' ').map(function (w) { return '<span>' + esc(w) + '</span>'; }).join(' ') + '</span><span class="hint" data-hint>' + esc(label || ROVE_I18N.t('hero.hint')) + '</span></button>';
+  }
+  function mini(href, art, name, sub) {
+    return '<a class="mk-card mk-mini" data-glow href="' + esc(href) + '"><span class="mini-in">' + art +
+      '<span><b>' + esc(name) + '</b><small>' + esc(sub) + '</small></span>' + svg('go', 'go') + '</span></a>';
+  }
+  function featured() { return items.filter(function (it) { return it.ref === FEATURED; })[0]; }
+
+  function renderPick() {
+    var t = ROVE_I18N.t;
+    var it = featured();
+    board.hidden = state !== 'loading' && !it;
+    makePane.hidden = !board.hidden;
+    if (it) {
+      pickEl.innerHTML = '<div class="pick-name">' + (it.icon ? '<img src="' + esc(it.icon) + '" width="36" height="36" alt="">' : svg('play')) +
+        '<div><h2>' + esc(it.name) + '</h2><p>' + esc(t('feat.d')) + '</p></div></div>' +
+        '<p class="pick-trust"><a href="' + esc('https://github.com/' + repoOf(it) + '/blob/HEAD/' + subdirOf(it) + '/rove-mod.toml') + '" target="_blank" rel="noopener">' + esc(t('feat.manifest')) + '</a><span>' + esc(t('feat.risk')) + '</span></p>' +
+        copyBtn('rove mod install ' + it.ref) +
+        '<p class="pick-after">' + (it.needs ? 'Rove ≥ ' + esc(it.needs) + ' · ' : '') + esc(t('feat.needs')) + ' · <a href="#' + esc(it.ref) + '">' + esc(t('feat.gh')) + '</a></p>';
+      return;
+    }
+    if (state === 'loading') { pickEl.innerHTML = ''; return; }
+    pickEl.innerHTML = (state === 'failed' ? '<p class="pick-err" role="alert">' + esc(t('pick.offline')) + ' <button class="linkish" type="button" data-retry>' + esc(t('pick.retry')) + '</button></p>' : '') +
+      '<div class="pick-name">' + svg('bell') + '<div><h2>' + esc(t('pick.make')) + '</h2><p>' + esc(t('pick.maked')) + '</p></div></div>' +
+      copyBtn(t('make.e2'), t('pick.copy')) +
+      '<p class="pick-after"><a href="#make">' + esc(t('pick.go')) + '</a></p>';
   }
 
-  function capOf(it) {
-    var parts = [];
-    if (it.stars) parts.push('★' + starsOf(it));
-    if (it.needs) parts.push(ROVE_I18N.t('mk.needs') + ' ' + it.needs + '+');
-    return parts.join(' · ');
-  }
-
-  function card(it) {
-    var cmd = 'rove mod install ' + it.ref;
-    var pattern = patternOf(it.ref);
-    var chips = kindsOf(it).map(function (k) {
-      return '<span class="mk-chip"><canvas data-fx data-grid="3" data-pattern="' + pattern + '" aria-hidden="true"></canvas>' + esc(k) + '</span>';
-    }).join('');
-    return '<article class="mk-card is-link" data-glow data-ref="' + esc(it.ref) + '">' +
-      '<div class="mk-art">' +
-        '<span class="mk-kind' + (it.firstParty ? ' is-own' : '') + '">' + esc(ROVE_I18N.t(it.firstParty ? 'mk.firstParty' : 'mk.community')) + '</span>' +
-        '<canvas class="mk-dots" data-fx data-pattern="' + pattern + '" data-icon="plug"' + (it.icon ? ' data-img="' + esc(it.icon) + '"' : '') + ' aria-hidden="true"></canvas>' +
-        (chips ? '<div class="mk-chips">' + chips + '</div>' : '') +
-        '<p class="card-desc">' + esc(descOf(it)) + '</p>' +
-        '<button class="card-install" type="button" data-install="' + esc(cmd) + '" title="' + esc(ROVE_I18N.t('mk.copy')) + '">' +
-          '<span class="ps" aria-hidden="true">$</span><span class="cmd">' + esc(cmd) + '</span></button>' +
-      '</div>' +
-      '<div class="mk-foot"><a class="mk-title" href="#' + esc(it.ref) + '">' + esc(it.name) + '</a><span class="mk-cap">' + esc(capOf(it)) + '</span></div>' +
-      '</article>';
-  }
-
-  function makeCard() {
-    return '<a class="mk-card is-make" data-glow href="#make">' +
-      '<div class="mk-art"><canvas class="mk-dots" data-fx data-pattern="orbit" data-icon="spark" aria-hidden="true"></canvas>' +
-        '<p class="card-desc">' + esc(ROVE_I18N.t('make.card.d')) + '</p>' +
-        '<p class="mk-say">' + esc(ROVE_I18N.t('make.e2')) + '</p>' +
-        '<span class="mk-go">' + esc(ROVE_I18N.t('make.card.go')) + '</span></div>' +
-      '<div class="mk-foot"><span class="mk-title">' + esc(ROVE_I18N.t('make.card.t')) + '</span></div></a>';
-  }
-
-  var painted = false;
   function renderList() {
-    var q = (qEl.value || '').trim().toLowerCase();
-    var mode = sortEl.value;
-    var list = items.filter(function (it) {
-      return !q || (it.ref + ' ' + descOf(it)).toLowerCase().indexOf(q) !== -1;
+    var t = ROVE_I18N.t;
+    renderPick();
+    var rest = items.filter(function (it) { return it.ref !== FEATURED; });
+    rest.sort(function (a, b) {
+      return (b.firstParty ? 1 : 0) - (a.firstParty ? 1 : 0) || (b.stars || 0) - (a.stars || 0) || a.ref.localeCompare(b.ref);
     });
-    var key = mode === 'pushed' ? 'pushed' : mode === 'newest' ? 'created' : 'stars';
-    list.sort(function (a, b) {
-      var av = key === 'stars' ? (a.stars || 0) : Date.parse(a[key] || 0) || 0;
-      var bv = key === 'stars' ? (b.stars || 0) : Date.parse(b[key] || 0) || 0;
-      return (b.firstParty ? 1 : 0) - (a.firstParty ? 1 : 0) || bv - av || a.ref.localeCompare(b.ref);
-    });
-    countEl.textContent = list.length + ' ' + ROVE_I18N.t(list.length === 1 ? 'mk.count1' : 'mk.count');
-    grid.innerHTML = (list.length ? list.map(card).join('') : '<p class="empty">' + esc(ROVE_I18N.t('mk.none')) + '</p>') + makeCard();
-    window.RoveFx.scan(grid, painted);
-    painted = true;
+    grid.innerHTML = rest.map(function (it) {
+      return mini('#' + it.ref, it.icon ? '<img src="' + esc(it.icon) + '" width="52" height="52" alt="" loading="lazy">' : svg('play'), it.name, t(it.firstParty ? 'mk.firstParty' : 'mk.community') + ' · ' + descOf(it));
+    }).join('') + mini('#make', svg('bell'), t('more.make'), t('more.maked')) + mini('#publish', svg('book'), t('more.pub'), t('more.pubd'));
   }
 
   function mdInline(src) {
@@ -206,8 +197,7 @@
       '<h2 class="det-name">' + esc(it.name) + '</h2>' +
       '<p class="det-desc">' + esc(descOf(it)) + '</p>' +
       '<div class="det-facts">' + facts.join('') + '</div>' +
-      '<button class="card-install det-install" type="button" data-install="' + esc(cmd) + '" title="' + esc(ROVE_I18N.t('mk.copy')) + '">' +
-        '<span class="ps" aria-hidden="true">$</span><span class="cmd">' + esc(cmd) + '</span></button>' +
+      '<div class="pick det-install">' + copyBtn(cmd) + '<p class="pick-after">' + esc(ROVE_I18N.t('feat.risk')) + '</p></div>' +
       '<div class="det-readme"><div class="det-readme-body md"><p class="md-fail">' + esc(ROVE_I18N.t('det.readmeLoading')) + '</p></div></div>';
   }
 
@@ -215,13 +205,13 @@
 
   function showList() {
     detailSec.hidden = true;
-    headSec.hidden = false; listSec.hidden = false; pubSec.hidden = false; buildSec.hidden = false;
+    headSec.hidden = false; listSec.hidden = false; buildSec.hidden = false;
     document.title = ROVE_I18N.t('meta.title');
     renderList();
   }
 
   function showDetail(it) {
-    headSec.hidden = true; listSec.hidden = true; pubSec.hidden = true; buildSec.hidden = true;
+    headSec.hidden = true; listSec.hidden = true; buildSec.hidden = true;
     detailSec.hidden = false;
     detailSec.innerHTML = detailHtml(it);
     document.title = it.name + ' | Rove';
@@ -231,39 +221,36 @@
   function route(scroll) {
     var ref = currentRef();
     var it = ref && items.filter(function (x) { return x.ref === ref; })[0];
-    if (it) { showDetail(it); if (scroll) window.scrollTo(0, 0); }
-    else showList();
+    if (it) { showDetail(it); if (scroll) window.scrollTo(0, 0); return; }
+    var back = !detailSec.hidden;
+    showList();
+    var at = /^[a-z]+$/.test(ref) && document.getElementById(ref);
+    if (scroll && back && at) at.scrollIntoView();
   }
 
-  qEl.addEventListener('input', renderList);
-  sortEl.addEventListener('change', renderList);
-  ROVE_I18N.onChange(function () { if (items.length) route(false); });
+  ROVE_I18N.onChange(function () { route(false); paintBoard(); });
   window.addEventListener('hashchange', function () { route(true); });
 
-  grid.addEventListener('click', function (e) {
-    if (!e.target.closest || e.target.closest('.card-install') || e.target.closest('a')) return;
-    var art = e.target.closest('.mk-card[data-ref]');
-    if (art) location.hash = art.getAttribute('data-ref');
-  });
-
-  document.addEventListener('click', function (e) {
-    var btn = e.target.closest && e.target.closest('.card-install');
-    if (!btn) return;
-    var cmd = btn.getAttribute('data-install');
-    try { if (navigator.clipboard) navigator.clipboard.writeText(cmd); } catch (err) {}
-    var label = btn.querySelector('.cmd');
-    label.textContent = ROVE_I18N.t('mk.copied');
-    setTimeout(function () { label.textContent = cmd; }, 1500);
-  });
-
-  function notice(key) {
-    var n = document.createElement('p');
-    n.className = 'notice err';
-    function say() { n.textContent = ROVE_I18N.t(key); }
-    say();
-    ROVE_I18N.onChange(say);
-    grid.insertAdjacentElement('beforebegin', n);
+  var cards = Array.prototype.slice.call(board.querySelectorAll('[data-next]'));
+  var next = document.getElementById('boardNext');
+  function paintBoard() {
+    var on = cards.filter(function (c) { return c.getAttribute('aria-pressed') === 'true'; })[0];
+    next.textContent = ROVE_I18N.t(on ? on.getAttribute('data-next') : 'ex.n0');
   }
+  cards.forEach(function (card) {
+    card.addEventListener('click', function () {
+      var was = card.getAttribute('aria-pressed') === 'true';
+      cards.forEach(function (c) { c.setAttribute('aria-pressed', String(c === card && !was)); });
+      next.classList.remove('swap');
+      paintBoard();
+      void next.offsetWidth;
+      next.classList.add('swap');
+    });
+  });
+
+  pickEl.addEventListener('click', function (e) {
+    if (e.target.closest('[data-retry]')) load();
+  });
 
   function searchTopic(topic) {
     return fetch('https://api.github.com/search/repositories?q=topic:' + topic + '&sort=stars&order=desc&per_page=100')
@@ -272,23 +259,29 @@
       .catch(function () { return null; });
   }
 
-  fetch('/mods.json')
-    .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
-    .then(function (mods) {
-      items = mods.map(fromScan);
-      route(false);
-      return searchTopic('rove-mod');
-    })
-    .then(function (found) {
-      if (!found) return;
-      found.forEach(function (r) {
-        var repo = String(r.full_name || '').toLowerCase();
-        items.forEach(function (it) {
-          if ((it.ref.toLowerCase() + '/').indexOf(repo + '/') !== 0) return;
-          it.stars = r.stargazers_count; it.pushed = r.pushed_at; it.created = r.created_at;
+  function load() {
+    state = 'loading';
+    route(false);
+    fetch('/mods.json')
+      .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+      .then(function (mods) {
+        items = mods.map(fromScan);
+        state = 'ready';
+        route(false);
+        return searchTopic('rove-mod');
+      })
+      .then(function (found) {
+        if (!found) return;
+        found.forEach(function (r) {
+          var repo = String(r.full_name || '').toLowerCase();
+          items.forEach(function (it) {
+            if ((it.ref.toLowerCase() + '/').indexOf(repo + '/') !== 0) return;
+            it.stars = r.stargazers_count; it.pushed = r.pushed_at;
+          });
         });
-      });
-      route(false);
-    })
-    .catch(function () { notice('mk.offline'); route(false); });
+        route(false);
+      })
+      .catch(function () { if (state === 'ready') return; state = 'failed'; route(false); });
+  }
+  load();
 })();

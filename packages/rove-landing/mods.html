@@ -21,46 +21,17 @@
 <link rel="stylesheet" href="/base.css">
 <link rel="stylesheet" href="/market.css">
 <style>
-.alts{flex-direction:column;align-items:flex-start;gap:6px}
-.alt-row{display:flex;gap:4px 12px;flex-wrap:wrap;align-items:baseline}
 .t-cmd{overflow-wrap:anywhere}
 .steps{margin:0 0 16px;padding-left:24px;max-width:56ch}
 .steps li{margin-bottom:12px}
-
-/* catalogue: notices, controls, list */
-.caution{margin:0;max-width:60ch}
-.caution[hidden]{display:none}
-.caution p{margin:0 0 8px}
-.notice{margin:32px 0 0;max-width:60ch;color:var(--ink-2)}
-.notice.err{color:var(--accent-text)}
-.controls{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;margin:0 0 24px}
-.sort{display:flex;align-items:center;gap:8px}
-#q{width:min(100%,280px);padding:8px 12px;border:var(--hair) solid var(--rule);border-radius:var(--radius);background:var(--paper);-webkit-appearance:none;appearance:none}
-#q::placeholder{color:var(--ink-3)}
-.count{margin-left:auto;font-size:var(--fs-s);color:var(--ink-2);white-space:nowrap}
-.card-top{display:flex;align-items:baseline;gap:12px}
-.rating{flex:none;font-size:var(--fs-s);color:var(--ink-3)}
-.card-desc{flex:1 1 auto;margin:0;color:var(--ink-2);overflow-wrap:anywhere}
-.card-meta{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:var(--fs-s);color:var(--ink-3)}
-.card-install{
-  display:flex;align-items:flex-start;gap:8px;margin-top:4px;padding:8px 10px;
-  background:var(--paper-2);border:var(--hair) solid var(--rule);border-radius:8px;text-align:left;
-  font-family:var(--font-mono);font-size:var(--fs-s);line-height:1.5;color:var(--ink-2);
-  transition:color .15s var(--ease),border-color .15s var(--ease);
-}
-.card-install:hover{border-color:var(--accent-line);color:var(--ink)}
-.card-install .ps{flex:none;color:var(--ink-3)}
-.card-install .cmd{min-width:0;overflow-wrap:anywhere}
-.empty{grid-column:1/-1;margin:0;color:var(--ink-2)}
 
 /* detail view */
 #detail{padding:24px 0 0;min-width:0}
 #detail[hidden]{display:none}
 .det-name{margin:24px 0 0;font-family:var(--font-mono);font-size:var(--fs-l);font-weight:600;overflow-wrap:anywhere}
-.det-name .owner{color:var(--ink-3);font-weight:400}
 .det-desc{margin:12px 0 0;max-width:62ch;color:var(--ink-2);overflow-wrap:anywhere}
 .det-facts{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 20px;margin:16px 0 0;font-size:var(--fs-s);color:var(--ink-2)}
-.det-install{width:auto;max-width:100%;margin-top:24px}
+.det-install{max-width:600px;min-height:0;margin-top:24px}
 .det-readme{margin-top:40px;max-width:76ch}
 
 /* rendered README */
@@ -76,11 +47,6 @@
 .md .md-hr{height:0;margin:24px 0;border:0}
 .md .md-pre{margin:0 0 16px;padding:12px 16px;overflow-x:auto;background:var(--paper-2);font-family:var(--font-mono);font-size:var(--fs-s);line-height:1.6;color:var(--ink)}
 .md .md-pre code{background:transparent;padding:0}
-
-@media (max-width:620px){
-  #q{width:100%}
-  .count{margin-left:0;flex:1 1 100%}
-}
 </style>
 </head>
 <body>
@@ -106,53 +72,35 @@
 
   <main id="main">
 
-  <section id="top">
-  <section class="hero mk-hero" data-glow>
+  <section class="hero pick-hero" id="top">
     <div class="hero-l">
-      <h1 data-i18n-html="hero.h1">Mods <span class="thin">add what Rove does not have</span></h1>
-      <p class="lede" data-i18n="hero.lede">Add a page, a tab, a notification or another coding agent. Install with one command, or have your agent write one.</p>
-
-      <div class="install-wrap">
-        <button class="copy" type="button" data-cmd="rove mod install owner/repo" aria-label="Copy command: rove mod install owner/repo">
-          <span class="cmd">rove mod install owner/repo</span>
-          <span class="hint" data-hint data-i18n="hero.hint">click to copy</span>
-        </button>
-      </div>
-      <p class="alts">
-        <span class="alt-row"><span data-i18n="hero.altSubdir">From a subdirectory</span> <button class="alt" type="button" data-cmd="rove mod install owner/repo/subdir">rove mod install owner/repo/subdir</button></span>
-        <span class="alt-row"><span data-i18n="hero.altList">List installed</span> <button class="alt" type="button" data-cmd="rove mod list">rove mod list</button></span>
-      </p>
+      <h1 data-i18n-html="hero.h1">Mods <span class="thin">add tools to Rove.</span></h1>
+      <p class="lede" data-i18n="hero.lede">Add a page, a tab or an action without leaving your workspace.</p>
+      <div class="pick" id="pick" aria-live="polite"></div>
     </div>
-    <canvas class="mk-sculpt" data-fx data-text="[ mods ]" aria-hidden="true"></canvas>
+    <div class="pane" id="board">
+      <div class="pane-in">
+        <div class="pane-top"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6M14 4h6"/><rect x="4" y="8" width="6" height="12" rx="2"/><rect x="14" y="8" width="6" height="6" rx="2"/></svg>GitHub Flow</b><span data-i18n="ex.tag">storefront · Example</span></div>
+        <div class="board" role="group" data-i18n-label="ex.label" aria-label="Example board">
+          <div><span class="col" data-i18n="ex.c1">Issue · To dispatch</span><button type="button" aria-pressed="false" data-next="ex.n1"><b data-i18n="ex.t1">Wishlist shows stale prices</b><span class="meta"><span>#231</span><em data-i18n="ex.s1">Dispatch</em></span></button></div>
+          <div><span class="col" data-i18n="ex.c2">PR · Needs work</span><button type="button" aria-pressed="false" data-next="ex.n2"><b data-i18n="ex.t2">Clamp coupon percentages</b><span class="meta"><span>#228</span><em class="bad" data-i18n="ex.s2">Checks failed</em></span></button></div>
+          <div><span class="col" data-i18n="ex.c3">PR · Ready to merge</span><button type="button" aria-pressed="false" data-next="ex.n3"><b data-i18n="ex.t3">Refund flow</b><span class="meta"><span>#226</span><em class="ok" data-i18n="ex.s3">Checks passed</em></span></button></div>
+        </div>
+        <p class="board-next" id="boardNext" aria-live="polite" data-i18n="ex.n0">Select a card to see what happens next.</p>
+      </div>
+    </div>
+    <div class="pane" id="makePane" hidden>
+      <div class="pane-in">
+        <div class="pane-top"><span data-i18n="ex.sample">Sample chat</span></div>
+        <p class="say" data-i18n="make.e2">Make a mod that plays a sound when an agent finishes.</p>
+        <p data-i18n="make.reply">The agent writes the mod, installs it, and tells you how to turn it off.</p>
+      </div>
+    </div>
   </section>
-  </section>
 
-  <section id="marketplace" class="note wide">
-    <h2 data-i18n="cat.h">Ready to install</h2>
-
-    <div class="controls">
-      <input id="q" type="search" autocomplete="off" placeholder="Search mods…" aria-label="Search mods">
-      <div class="sort">
-        <label for="sort" data-i18n="mk.sortLabel">Sort by</label>
-        <select id="sort">
-          <option value="stars" data-i18n="mk.sortStars">Stars</option>
-          <option value="pushed" data-i18n="mk.sortPushed">Recently pushed</option>
-          <option value="newest" data-i18n="mk.sortNewest">Newest</option>
-        </select>
-      </div>
-      <span class="count" id="count"></span>
-    </div>
-
-    <div class="mk-grid" id="grid" aria-live="polite">
-      <div class="mk-skel"></div><div class="mk-skel"></div><div class="mk-skel"></div>
-    </div>
-
-    <div class="txt-col">
-      <p data-i18n-html="cat.p1">The list is scanned once a day from every public repository with the GitHub topic <span class="mono">rove-mod</span>.</p>
-      <div class="caution" id="disclaimer">
-        <p><b data-i18n="caut.h">Read the manifest before you install.</b> <span data-i18n="mk.disclaimer">Nobody reviews a mod, it is not sandboxed, and it runs with your shell's privileges.</span></p>
-      </div>
-    </div>
+  <section id="marketplace">
+    <div class="more-head"><h2 data-i18n="cat.h">More ways to extend Rove</h2></div>
+    <div class="mk-grid is-mini" id="grid" aria-live="polite"></div>
   </section>
 
   <div id="build">
@@ -170,6 +118,23 @@
     <div class="txt-col">
       <p data-i18n="make.p1">In any Rove session, tell the agent what you want. It writes and installs the mod while Rove keeps running. To change it, say another sentence.</p>
       <p data-i18n="make.p2">Needs Rove 0.9.317 or newer.</p>
+    </div>
+  </section>
+
+  <section id="publish" class="note">
+    <h2 data-i18n="pub.title">Publish a mod</h2>
+
+    <div class="fig-col">
+      <ol class="steps">
+        <li data-i18n-html="pub.s1"><b>Put a manifest in a public repository.</b> A <span class="mono">rove-mod.toml</span> at the repo root, or in a subdirectory if you keep several mods in one repo.</li>
+        <li data-i18n-html="pub.s2"><b>Add the GitHub topic <span class="mono">rove-mod</span>.</b> On the repository page, open the gear next to About, then Topics.</li>
+        <li data-i18n-html="pub.s3"><b>That is all.</b> After the next daily scan it shows up on this page, and anyone can run <span class="mono">rove mod install you/your-repo</span>.</li>
+      </ol>
+    </div>
+
+    <div class="txt-col">
+      <p data-i18n="pub.p1">No submission form, no review, no registry. The topic on your repository is the only thing that lists a mod.</p>
+      <p data-i18n-html="pub.p2">The event catalogue and pane rules are at <a href="https://docs.rove.run/mods/authoring">docs.rove.run</a></p>
     </div>
   </section>
 
@@ -250,23 +215,6 @@ command = [<span class="k">"lazygit"</span>]   <span class="c"># cwd = the task 
   <!-- one mod, hash-routed (#owner/repo[/subdir]) -->
   <section id="detail" hidden aria-live="polite"></section>
 
-  <section id="publish" class="note">
-    <h2 data-i18n="pub.title">Publish a mod</h2>
-
-    <div class="fig-col">
-      <ol class="steps">
-        <li data-i18n-html="pub.s1"><b>Put a manifest in a public repository.</b> A <span class="mono">rove-mod.toml</span> at the repo root, or in a subdirectory if you keep several mods in one repo.</li>
-        <li data-i18n-html="pub.s2"><b>Add the GitHub topic <span class="mono">rove-mod</span>.</b> On the repository page, open the gear next to About, then Topics.</li>
-        <li data-i18n-html="pub.s3"><b>That is all.</b> After the next daily scan it shows up above, and anyone can run <span class="mono">rove mod install you/your-repo</span>.</li>
-      </ol>
-    </div>
-
-    <div class="txt-col">
-      <p data-i18n="pub.p1">No submission form, no review, no registry. The topic on your repository is the only thing that lists a mod.</p>
-      <p data-i18n-html="pub.p2">The event catalogue and pane rules are at <a href="https://docs.rove.run/mods/authoring">docs.rove.run</a></p>
-    </div>
-  </section>
-
   </main>
 
   <footer>
@@ -292,9 +240,9 @@ command = [<span class="k">"lazygit"</span>]   <span class="c"># cwd = the task 
       'meta.desc': 'Rove 模组市场：给 Rove 加页面、标签页、通知或新的 coding agent。一条命令安装，也可以让 agent 按你的一句话写一个。',
       'sheet.skip': '跳到正文',
       'sheet.nav.docs': '文档', 'sheet.nav.bots': 'Bots', 'sheet.nav.mods': '模组', 'sheet.nav.themes': '主题', 'sheet.nav.changelog': '更新日志', 'sheet.nav.github': 'GitHub',
-      'hero.h1': '模组 <span class="thin">给 Rove 加上它没有的东西</span>',
-      'hero.lede': '给 Rove 加页面、标签页、通知，或再接一个 coding agent。一条命令装上，也可以让 agent 当场写一个。',
-      'hero.hint': '点击复制',
+      'hero.h1': '模组 <span class="thin">给 Rove 加上<span class="nb">新工具</span></span>',
+      'hero.lede': '不用离开工作台，就能多一个页面、一个标签页或一个动作。',
+      'hero.hint': '复制命令',
       'mk.community': '社区',
       'mk.needs': '需要 Rove',
       'kind.page': '页面',
@@ -309,11 +257,6 @@ command = [<span class="k">"lazygit"</span>]   <span class="c"># cwd = the task 
       'make.e2': '做个模组：agent 跑完的时候响一声。',
       'make.p1': '在任意 Rove 会话里把想要的告诉 agent。它写好并装上，Rove 不用重启；想改就再说一句。',
       'make.p2': '需要 Rove 0.9.317 或更新的版本。',
-      'make.card.t': '说一句，做一个',
-      'make.card.d': '把想要的告诉 agent，它当场写好装上。',
-      'make.card.go': '看怎么做 ↓',
-      'hero.altSubdir': '从子目录安装',
-      'hero.altList': '列出已安装的',
       's1.h': '清单字段',
       's1.th1': '字段', 's1.th2': '状态', 's1.th3': '作用',
       's1.req': '必填', 's1.opt': '可选',
@@ -334,15 +277,7 @@ command = [<span class="k">"lazygit"</span>]   <span class="c"># cwd = the task 
       's4.h': '清单示例',
       's4.note': '一份完整的 <span class="mono">rove-mod.toml</span>。前四行必填，空行之后都是可选。',
       's4.p2': '<span class="mono">command</span> 是 argv，不是 shell 字符串。Rove 直接启动它。',
-      'cat.h': '现在就能装的',
-      'cat.p1': '列表每天自动扫描一次，收录所有带 GitHub 话题 <span class="mono">rove-mod</span> 的公开仓库。',
-      'caut.h': '安装前先读清单。',
-      'mk.disclaimer': '模组没人审核，没有沙箱，以你 shell 的权限运行。',
-      'mk.sortLabel': '排序方式', 'mk.sortStars': '星标', 'mk.sortPushed': '最近推送', 'mk.sortNewest': '最新创建',
-      'mk.filterPlaceholder': '搜索模组…',
-      'mk.offline': '模组列表暂时读不到，刷新页面再试一次。',
-      'mk.copy': '复制安装命令', 'mk.copied': '已复制',
-      'mk.count': '个模组', 'mk.count1': '个模组', 'mk.none': '没有匹配的模组。',
+      'cat.h': '还能怎么扩展 Rove',
       'mk.firstParty': 'Rove 官方', 'mk.stars': '星标',
       'det.back': '← 返回全部模组',
       'det.pushed': '最近推送',
@@ -352,20 +287,51 @@ command = [<span class="k">"lazygit"</span>]   <span class="c"># cwd = the task 
       'pub.title': '发布一个模组',
       'pub.s1': '<b>把清单放进一个公开仓库。</b>仓库根目录放一份 <span class="mono">rove-mod.toml</span>，如果一个仓库里放好几个模组，也可以放在子目录里。',
       'pub.s2': '<b>加上 GitHub 话题 <span class="mono">rove-mod</span>。</b>在仓库页点 About 旁边的齿轮，然后选 Topics。',
-      'pub.s3': '<b>就这样。</b>下一次每日扫描之后它就出现在上面，任何人都能跑 <span class="mono">rove mod install you/your-repo</span>。',
+      'pub.s3': '<b>就这样。</b>下一次每日扫描之后它就出现在这个页面上，任何人都能跑 <span class="mono">rove mod install you/your-repo</span>。',
       'pub.p1': '没有投稿表单，没有审核，也没有注册表。上榜只看你仓库上的那个话题。',
       'pub.p2': '事件目录和面板规则见 <a href="https://docs.rove.run/mods/authoring">docs.rove.run</a>',
       'footer.bots': 'Bots', 'footer.mods': '模组', 'footer.themesLink': '主题', 'footer.changelog': '更新日志', 'footer.docs': '文档', 'footer.keybindings': '快捷键',
       'ga.copyright': '© 2026 Sma1lboy。MIT 许可。',
+      'feat.d': '把 issue 变成一个会话 · Rove 官方',
+      'feat.manifest': '查看清单 ↗',
+      'feat.risk': '以你的身份运行，没有沙箱。',
+      'feat.needs': 'macOS 或 Linux · Node.js',
+      'feat.gh': 'GitHub CLI',
+      'pick.make': '自己做一个',
+      'pick.maked': '说一句话，让 agent 写',
+      'pick.go': '看怎么做 ↓', 'pick.copy': '复制这句话',
+      'pick.offline': '模组列表没读到。',
+      'pick.retry': '重试',
+      'ex.tag': 'storefront · 示例',
+      'ex.label': '示例看板',
+      'ex.sample': '示例对话',
+      'ex.c1': 'Issue · 待派发',
+      'ex.t1': '心愿单显示旧价格',
+      'ex.s1': '派发',
+      'ex.n1': '点「派发」，Rove 会为 issue #231 开一个会话。',
+      'ex.c2': 'PR · 要返工',
+      'ex.t2': '限制优惠券折扣比例',
+      'ex.s2': '检查没过',
+      'ex.n2': '#228 还要改，点开就是正在改它的会话。',
+      'ex.c3': 'PR · 可以合并',
+      'ex.t3': '退款流程',
+      'ex.s3': '检查通过',
+      'ex.n3': '#226 的检查都过了，看一遍 PR 再合并。',
+      'ex.n0': '点一张卡片，看接下来会发生什么。',
+      'make.reply': 'agent 会写好模组并装上，再告诉你怎么关掉它。',
+      'more.make': '自己做一个',
+      'more.maked': '「agent 跑完的时候响一声。」',
+      'more.pub': '发布一个模组',
+      'more.pubd': '把你的工具分享给其他 Rove 用户。',
     };
     var en = {
       'meta.title': 'Rove mods: add pages, tabs and agents to Rove',
       'meta.desc': 'The Rove mod market: add a page, a tab, a notification or another coding agent to Rove. Install with one command, or have your agent write one from a sentence.',
       'sheet.skip': 'Skip to content',
       'sheet.nav.docs': 'Docs', 'sheet.nav.bots': 'Bots', 'sheet.nav.mods': 'Mods', 'sheet.nav.themes': 'Themes', 'sheet.nav.changelog': 'Changelog', 'sheet.nav.github': 'GitHub',
-      'hero.h1': 'Mods <span class="thin">add what Rove does not have</span>',
-      'hero.lede': 'Add a page, a tab, a notification or another coding agent. Install with one command, or have your agent write one.',
-      'hero.hint': 'click to copy',
+      'hero.h1': 'Mods <span class="thin">add tools to Rove.</span>',
+      'hero.lede': 'Add a page, a tab or an action without leaving your workspace.',
+      'hero.hint': 'Copy command',
       'mk.community': 'Community',
       'mk.needs': 'Needs Rove',
       'kind.page': 'Page',
@@ -380,11 +346,6 @@ command = [<span class="k">"lazygit"</span>]   <span class="c"># cwd = the task 
       'make.e2': 'Make a mod that plays a sound when an agent finishes.',
       'make.p1': 'In any Rove session, tell the agent what you want. It writes and installs the mod while Rove keeps running. To change it, say another sentence.',
       'make.p2': 'Needs Rove 0.9.317 or newer.',
-      'make.card.t': 'Describe your own',
-      'make.card.d': 'Tell your agent what you want. It writes and installs it.',
-      'make.card.go': 'See how ↓',
-      'hero.altSubdir': 'From a subdirectory',
-      'hero.altList': 'List installed',
       's1.h': 'Manifest fields',
       's1.th1': 'Field', 's1.th2': 'Status', 's1.th3': 'What it does',
       's1.req': 'Required', 's1.opt': 'Optional',
@@ -405,15 +366,7 @@ command = [<span class="k">"lazygit"</span>]   <span class="c"># cwd = the task 
       's4.h': 'Manifest example',
       's4.note': 'A complete <span class="mono">rove-mod.toml</span>. The first four lines are required; everything after the blank line is optional.',
       's4.p2': '<span class="mono">command</span> is argv, not a shell string. Rove launches it directly.',
-      'cat.h': 'Ready to install',
-      'cat.p1': 'The list is scanned once a day from every public repository with the GitHub topic <span class="mono">rove-mod</span>.',
-      'caut.h': 'Read the manifest before you install.',
-      'mk.disclaimer': 'Nobody reviews a mod, it is not sandboxed, and it runs with your shell\'s privileges.',
-      'mk.sortLabel': 'Sort by', 'mk.sortStars': 'Stars', 'mk.sortPushed': 'Recently pushed', 'mk.sortNewest': 'Newest',
-      'mk.filterPlaceholder': 'Search mods…',
-      'mk.offline': 'The list of mods could not be loaded. Reload the page to try again.',
-      'mk.copy': 'Copy install command', 'mk.copied': 'Copied',
-      'mk.count': 'mods', 'mk.count1': 'mod', 'mk.none': 'No mods match that filter.',
+      'cat.h': 'More ways to extend Rove',
       'mk.firstParty': 'By Rove', 'mk.stars': 'stars',
       'det.back': '← All mods',
       'det.pushed': 'Pushed',
@@ -423,11 +376,42 @@ command = [<span class="k">"lazygit"</span>]   <span class="c"># cwd = the task 
       'pub.title': 'Publish a mod',
       'pub.s1': '<b>Put a manifest in a public repository.</b> A <span class="mono">rove-mod.toml</span> at the repo root, or in a subdirectory if you keep several mods in one repo.',
       'pub.s2': '<b>Add the GitHub topic <span class="mono">rove-mod</span>.</b> On the repository page, open the gear next to About, then Topics.',
-      'pub.s3': '<b>That is all.</b> After the next daily scan it shows up above, and anyone can run <span class="mono">rove mod install you/your-repo</span>.',
+      'pub.s3': '<b>That is all.</b> After the next daily scan it shows up on this page, and anyone can run <span class="mono">rove mod install you/your-repo</span>.',
       'pub.p1': 'No submission form, no review, no registry. The topic on your repository is the only thing that lists a mod.',
       'pub.p2': 'The event catalogue and pane rules are at <a href="https://docs.rove.run/mods/authoring">docs.rove.run</a>',
       'footer.bots': 'Bots', 'footer.mods': 'Mods', 'footer.themesLink': 'Themes', 'footer.changelog': 'Changelog', 'footer.docs': 'Docs', 'footer.keybindings': 'Keybindings',
       'ga.copyright': '© 2026 Sma1lboy. MIT license.',
+      'feat.d': 'Turn an issue into a session · By Rove',
+      'feat.manifest': 'Read manifest ↗',
+      'feat.risk': 'Runs as you, without a sandbox.',
+      'feat.needs': 'macOS or Linux · Node.js',
+      'feat.gh': 'GitHub CLI',
+      'pick.make': 'Make your own',
+      'pick.maked': 'Say it in one sentence and your agent writes it',
+      'pick.go': 'See how ↓', 'pick.copy': 'Copy this request',
+      'pick.offline': 'The list of mods could not be loaded.',
+      'pick.retry': 'Retry',
+      'ex.tag': 'storefront · Example',
+      'ex.label': 'Example board',
+      'ex.sample': 'Sample chat',
+      'ex.c1': 'Issue · To dispatch',
+      'ex.t1': 'Wishlist shows stale prices',
+      'ex.s1': 'Dispatch',
+      'ex.n1': 'Dispatch starts a session for issue #231.',
+      'ex.c2': 'PR · Needs work',
+      'ex.t2': 'Clamp coupon percentages',
+      'ex.s2': 'Checks failed',
+      'ex.n2': '#228 needs a fix. Open the session working on it.',
+      'ex.c3': 'PR · Ready to merge',
+      'ex.t3': 'Refund flow',
+      'ex.s3': 'Checks passed',
+      'ex.n3': '#226 passed its checks. Review the PR before merging.',
+      'ex.n0': 'Select a card to see what happens next.',
+      'make.reply': 'The agent writes the mod, installs it, and tells you how to turn it off.',
+      'more.make': 'Make your own',
+      'more.maked': '“Play a sound when my agent finishes.”',
+      'more.pub': 'Publish a mod',
+      'more.pubd': 'Share a tool with other Rove users.',
     };
     var dicts = { en: en, zh: zh };
     var lang = 'en';
@@ -454,8 +438,7 @@ command = [<span class="k">"lazygit"</span>]   <span class="c"># cwd = the task 
         var v = t(el.getAttribute('data-i18n-html'));
         if (v) el.innerHTML = v;
       });
-      var q = document.getElementById('q');
-      if (q) { q.placeholder = t('mk.filterPlaceholder'); q.setAttribute('aria-label', t('mk.filterPlaceholder')); }
+      document.querySelectorAll('[data-i18n-label]').forEach(function (el) { el.setAttribute('aria-label', t(el.getAttribute('data-i18n-label'))); });
       var toggle = document.getElementById('langToggle');
       if (toggle) toggle.textContent = lang === 'zh' ? 'EN' : '中文';
       listeners.forEach(function (fn) { fn(); });

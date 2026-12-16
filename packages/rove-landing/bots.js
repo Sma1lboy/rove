@@ -4,28 +4,14 @@ var ROVE_I18N = (function () {
     'meta.desc': 'Rove Bot 市场：跑在你自己电脑上的个人助手，有独立目录、SOUL.md 和 MEMORY.md。一条命令安装，也可以把别家的助手搬过来。',
     'sheet.skip': '跳到正文',
     'sheet.nav.docs': '文档', 'sheet.nav.bots': 'Bots', 'sheet.nav.mods': '模组', 'sheet.nav.themes': '主题', 'sheet.nav.changelog': '更新日志', 'sheet.nav.github': 'GitHub',
-    'hero.h1': 'Bots <span class="thin">常驻你电脑的<span class="nb">个人助手</span></span>',
-    'hero.lede': '每个 bot 有自己的目录、SOUL.md 和 MEMORY.md，直接用你已有的引擎和订阅跑在本机。一条命令装好，它会自动开口跟你打招呼。',
-    'hero.hint': '点击复制',
-    'hero.altRove': '添加 Rove bot',
-    'hero.altList': '列出已安装的',
-    'cat.h': '现在就能装的',
-    'cat.p1': '安装时会把 <span class="mono">SOUL.md</span> 写进 <span class="mono">~/.rove/bots/&lt;id&gt;/</span> 并打开它的固定会话，bot 会自己开口打招呼。遇到要改代码的事，它会开一个普通的 Rove 会话，做完再把结果带回来。',
-    'caut.h': '安装前先看清提示词。',
-    'caut.p': '点开任意一张卡片都能看到写进 SOUL.md 的完整内容。Bot 跑在你自己的电脑上，用的是你本机的引擎和工具。',
-    'mk.filterPlaceholder': '搜索 Bots…',
-    'mk.offline': 'Bot 列表暂时读不到，刷新页面再试一次。',
-    'mk.copy': '复制安装命令',
-    'mk.copied': '已复制',
-    'mk.count': '个 Bot',
-    'mk.count1': '个 Bot',
-    'mk.none': '没有匹配的 Bot。',
+    'hero.h1': 'Bots <span class="thin">记得你的工作。</span>',
+    'hero.lede': '把每天要做的一件事交给它。它跑在你的电脑上，有自己的对话和记忆。',
+    'hero.hint': '复制命令',
+    'cat.h': '挑一件事',
     'mk.firstParty': 'Rove 官方',
     'mk.community': '社区',
     'mk.by': '作者',
-    'det.back': '← 返回全部 Bots',
-    'det.viewJson': '查看包文件 JSON',
-    'det.promptH': '将写入 SOUL.md 的内容',
+    'det.viewJson': '包文件 JSON ↗',
     'det.promptLoading': '正在读取包文件…',
     'det.promptFail': '暂时读不到这个包文件。',
     'det.routinesH': '它会建的定时任务',
@@ -33,13 +19,6 @@ var ROVE_I18N = (function () {
     'det.events': '事件',
     'det.fireOn': '触发条件',
     'det.needsH': '安装前需要',
-    'det.afterInstall': '装完之后 bot 会自动打开它的固定会话并先开口打招呼，不需要你再发第一条消息。',
-    'bot.desc.rove': '管好本机的 Rove 会话、定时任务和模组，也能教你怎么用。',
-    'bot.desc.morning-brief': '每天早上汇总等你回复的会话、可合并 PR 和停住的任务。',
-    'bot.desc.pr-watch': '盯着打开的 PR、CI 和评审评论，要改代码时开会话去修。',
-    'bot.desc.session-digest': '整理各项目的会话进展，傍晚给你一份简短小结。',
-    'bot.desc.lark-desk': '核对同事在飞书里的代码和进度提问，起草回复等你确认。',
-    'bot.desc.routine-keeper': '帮你建定时任务，把失败或停止触发的任务拎出来提醒你。',
     'fmt.h': '一个 Bot 就是一个 JSON 文件。',
     'fmt.note': '<span class="mono">id</span>、<span class="mono">name</span>、<span class="mono">description</span> 必填，<span class="mono">prompt</span> 和 <span class="mono">soul</span> 至少填一个；<span class="mono">avatar</span> 和 <span class="mono">by</span> 可选。',
     'fmt.th1': '字段', 'fmt.th2': '状态', 'fmt.th3': '作用',
@@ -68,34 +47,52 @@ var ROVE_I18N = (function () {
     'bring.p3': '想让更多人在这里看到？给公开的 GitHub 仓库加上 <span class="mono">rove-bot</span> topic，在根目录或每个子文件夹放一个 <span class="mono">rove-bot.json</span>；也可以提 PR 往 <a href="https://github.com/Sma1lboy/rove-bots">Sma1lboy/rove-bots</a> 加一个文件夹。下一次每日扫描后就会出现在这里，不符合上面格式的会被跳过。更多用法见 <a href="https://docs.rove.run/rove/bots">docs.rove.run/rove/bots</a>。',
     'footer.docs': '文档', 'footer.bots': 'Bots', 'footer.mods': '模组', 'footer.themesLink': '主题', 'footer.changelog': '更新日志', 'footer.keybindings': '快捷键',
     'ga.copyright': '© 2026 Sma1lboy。MIT 许可。',
+    'cat.bring': '搬来你自己的 ↓',
+    'pick.read': '查看指令 ↓',
+    'pick.hide': '收起指令 ↑',
+    'pick.risk': '用你本机的引擎和工具。',
+    'pick.after': '在终端里运行，装好后打开它的固定会话。',
+    'pick.offline': 'Bot 列表没读到。',
+    'pick.retry': '重试',
+    'pick.gone': '这个包文件已经不在了，装不了。',
+    'pick.own': '搬来你自己的助手',
+    'pick.ownd': '把写好的指令放进一个 JSON 文件',
+    'pick.ownafter': '把 &lt;url&gt; 换成你的文件地址。<a href="#bring">看怎么做 ↓</a>',
+    'ex.sample': '示例对话',
+    'ex.what': '它做什么',
+    'ex.other': '看看别的',
+    'bot.tag.rove': '照看你的 Rove。',
+    'bot.q.rove': '手机怎么配对？',
+    'bot.a.rove': '在电脑上打开「连接器」，选「其他设备」，再点「配对设备」。',
+    'bot.tag.morning-brief': '看看哪些事等你决定。',
+    'bot.q.morning-brief': '今天有什么要我处理？',
+    'bot.a.morning-brief': '退款那个会话在等你回答。PR #228 有一项检查没过，PR #226 可以审了。',
+    'bot.tag.pr-watch': '找出卡住的 PR。',
+    'bot.q.pr-watch': '哪个 PR 卡住了？',
+    'bot.a.pr-watch': '#228 的优惠券测试没过。要我开一个会话去修吗？',
+    'bot.tag.lark-desk': '起草回复，等你确认。',
+    'bot.q.lark-desk': '帮我回一下飞书？',
+    'bot.a.lark-desk': '「优惠券的修复在审了，检查过了我再来更新。」就这样发吗？',
+    'bot.tag.routine-keeper': '检查定时任务。',
+    'bot.q.routine-keeper': '有没有漏跑的？',
+    'bot.a.routine-keeper': '昨晚的测试没有启动。要我看一下它的时间设置吗？',
+    'bot.tag.session-digest': '给一天收个尾。',
+    'bot.q.session-digest': '今天做完了什么？',
+    'bot.a.session-digest': '退款通过了评审，旧价格也修好了。优惠券测试还要再改。',
   };
   var en = {
     'meta.title': 'Rove bots: personal assistants on your own machine',
     'meta.desc': 'Personal bots for Rove that run on your machine with your own engine. Install one with a single command or bring one from another tool.',
     'sheet.skip': 'Skip to content',
     'sheet.nav.docs': 'Docs', 'sheet.nav.bots': 'Bots', 'sheet.nav.mods': 'Mods', 'sheet.nav.themes': 'Themes', 'sheet.nav.changelog': 'Changelog', 'sheet.nav.github': 'GitHub',
-    'hero.h1': 'Bots <span class="thin">that stay around on your machine</span>',
-    'hero.lede': 'Personal assistants with their own folder, SOUL.md and MEMORY.md, running on the engine and subscription you already use. Install one with a single command and it greets you on its own.',
-    'hero.hint': 'click to copy',
-    'hero.altRove': 'Add the Rove bot',
-    'hero.altList': 'List installed',
-    'cat.h': 'Ready to install',
-    'cat.p1': 'Installing writes the bot\'s <span class="mono">SOUL.md</span> into <span class="mono">~/.rove/bots/&lt;id&gt;/</span> and opens its pinned session, where it greets you on its own. When a request needs code changed, it starts a normal Rove session and brings the result back.',
-    'caut.h': 'Read the prompt before you install.',
-    'caut.p': 'Click any card to inspect what goes into SOUL.md. A bot runs on your machine using your local engine and tools.',
-    'mk.filterPlaceholder': 'Search bots…',
-    'mk.offline': 'The list of bots could not be loaded. Reload the page to try again.',
-    'mk.copy': 'Copy install command',
-    'mk.copied': 'Copied',
-    'mk.count': 'bots',
-    'mk.count1': 'bot',
-    'mk.none': 'No bots match that filter.',
+    'hero.h1': 'Bots <span class="thin">that remember your work.</span>',
+    'hero.lede': 'Give a recurring job to a local assistant with its own chat and memory.',
+    'hero.hint': 'Copy command',
+    'cat.h': 'Choose a job',
     'mk.firstParty': 'By Rove',
     'mk.community': 'Community',
     'mk.by': 'By',
-    'det.back': '← All bots',
-    'det.viewJson': 'View package JSON',
-    'det.promptH': 'What gets written to SOUL.md',
+    'det.viewJson': 'Package JSON ↗',
     'det.promptLoading': 'Loading package…',
     'det.promptFail': 'Could not load this bot package.',
     'det.routinesH': 'Routines it sets up',
@@ -103,7 +100,6 @@ var ROVE_I18N = (function () {
     'det.events': 'on',
     'det.fireOn': 'fires on',
     'det.needsH': 'It needs',
-    'det.afterInstall': 'Once installed, the bot opens its pinned session and greets you on its own, with no first message needed.',
     'fmt.h': 'A bot is one JSON file.',
     'fmt.note': '<span class="mono">id</span>, <span class="mono">name</span> and <span class="mono">description</span> are required, plus <span class="mono">prompt</span> or <span class="mono">soul</span>. <span class="mono">avatar</span> and <span class="mono">by</span> are optional.',
     'fmt.th1': 'Field', 'fmt.th2': 'Status', 'fmt.th3': 'What it does',
@@ -132,6 +128,38 @@ var ROVE_I18N = (function () {
     'bring.p3': 'Want your bot listed here? Add the <span class="mono">rove-bot</span> topic to a public GitHub repo with a <span class="mono">rove-bot.json</span> at its root or in each folder, or open a PR adding a folder to <a href="https://github.com/Sma1lboy/rove-bots">Sma1lboy/rove-bots</a>. It shows up after the next daily scan; a package that breaks the format above is skipped. More on how bots work: <a href="https://docs.rove.run/rove/bots">docs.rove.run/rove/bots</a>.',
     'footer.docs': 'Docs', 'footer.bots': 'Bots', 'footer.mods': 'Mods', 'footer.themesLink': 'Themes', 'footer.changelog': 'Changelog', 'footer.keybindings': 'Keybindings',
     'ga.copyright': '© 2026 Sma1lboy. MIT license.',
+    'cat.bring': 'Bring your own ↓',
+    'pick.read': 'Read instructions ↓',
+    'pick.hide': 'Hide instructions ↑',
+    'pick.risk': 'Uses your local engine and tools.',
+    'pick.after': 'Run in your terminal. Then open the pinned chat.',
+    'pick.offline': 'The list of bots could not be loaded.',
+    'pick.retry': 'Retry',
+    'pick.gone': 'This package is gone, so it cannot be installed.',
+    'pick.own': 'Bring your own',
+    'pick.ownd': 'Put the instructions you already wrote in one JSON file',
+    'pick.ownafter': 'Replace &lt;url&gt; with your file’s address. <a href="#bring">See how ↓</a>',
+    'ex.sample': 'Sample chat',
+    'ex.what': 'What it does',
+    'ex.other': 'Try another',
+    'bot.tag.rove': 'Manage your workspace.',
+    'bot.q.rove': 'How do I pair my phone?',
+    'bot.a.rove': 'Open Connectors on your computer, choose Other devices, then click Pair a device.',
+    'bot.tag.morning-brief': 'See what needs a decision.',
+    'bot.q.morning-brief': 'What needs my attention?',
+    'bot.a.morning-brief': 'The refund session needs your answer. PR #228 failed a check. PR #226 is ready for review.',
+    'bot.tag.pr-watch': 'Find stalled pull requests.',
+    'bot.q.pr-watch': 'Which PR is blocked?',
+    'bot.a.pr-watch': '#228 failed the coupon test. Want me to start a session to fix it?',
+    'bot.tag.lark-desk': 'Draft replies for approval.',
+    'bot.q.lark-desk': 'Can you draft a reply for Lark?',
+    'bot.a.lark-desk': '“The coupon fix is in review. I’ll update this thread after checks pass.” Send this draft?',
+    'bot.tag.routine-keeper': 'Check scheduled work.',
+    'bot.q.routine-keeper': 'Did anything miss a run?',
+    'bot.a.routine-keeper': 'The nightly test run didn’t start. Should I check the schedule?',
+    'bot.tag.session-digest': 'Wrap up the day.',
+    'bot.q.session-digest': 'What did we finish today?',
+    'bot.a.session-digest': 'Refunds passed review. We fixed stale prices. The coupon test still needs work.',
   };
   var dicts = { en: en, zh: zh };
   var lang = 'en';
@@ -158,8 +186,6 @@ var ROVE_I18N = (function () {
       var v = t(el.getAttribute('data-i18n-html'));
       if (v) el.innerHTML = v;
     });
-    var q = document.getElementById('q');
-    if (q) { q.placeholder = t('mk.filterPlaceholder'); q.setAttribute('aria-label', t('mk.filterPlaceholder')); }
     var toggle = document.getElementById('langToggle');
     if (toggle) {
       toggle.textContent = lang === 'zh' ? 'EN' : '中文';
@@ -193,221 +219,163 @@ var ROVE_I18N = (function () {
 
 (function () {
   var grid = document.getElementById('grid');
-  var countEl = document.getElementById('count');
-  var qEl = document.getElementById('q');
-  var headSec = document.getElementById('top');
-  var listSec = document.getElementById('marketplace');
-  var guidesSec = document.getElementById('guides');
-  var detailSec = document.getElementById('detail');
+  var pickEl = document.getElementById('pick');
+  var sampleEl = document.getElementById('sample');
   if (!grid) return;
 
+  var FIRST = 'morning-brief';
+  var GO = '<svg class="go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6l-6 6"/></svg>';
+  var t = ROVE_I18N.t;
+
   var items = [];
+  var state = 'loading';
   var packages = {};
-  var timers = new WeakMap();
+  var picked = '';
+  var open = false;
 
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-
-  function legacyCopy(text) {
-    var ta = document.createElement('textarea');
-    ta.value = text;
-    ta.setAttribute('readonly', '');
-    ta.style.cssText = 'position:fixed;top:0;opacity:0';
-    document.body.appendChild(ta);
-    ta.select();
-    var ok = false;
-    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
-    document.body.removeChild(ta);
-    return ok;
-  }
-
-  function copyText(text) {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      return navigator.clipboard.writeText(text).catch(function () {
-        return legacyCopy(text) ? Promise.resolve() : Promise.reject();
-      });
-    }
-    return legacyCopy(text) ? Promise.resolve() : Promise.reject();
-  }
 
   function installCmd(it) {
     if (it.id === 'rove') return 'rove api bot-create --template rove';
     return 'rove bot install ' + (it.package.charAt(0) === '/' ? 'https://rove.run' + it.package : it.package);
   }
+  function tagOf(it) { return t('bot.tag.' + it.id) || it.description || ''; }
+  function byOf(it) { return it.official === true ? t('mk.firstParty') : it.by ? t('mk.by') + ' ' + it.by : t('mk.community'); }
+  function face(it, cls) { return '<img class="' + cls + '" src="' + esc(it.avatar || '/assets/bots/rove.png') + '" width="128" height="128" alt="" decoding="async">'; }
+  function current() { return items.filter(function (it) { return it.id === picked; })[0]; }
 
-  function descOf(it) {
-    if (ROVE_I18N.lang() === 'zh') {
-      var localized = ROVE_I18N.t('bot.desc.' + it.id);
-      if (localized) return localized;
-    }
-    return it.description || '';
+  function copyBtn(cmd, off) {
+    var at = cmd.lastIndexOf(' ') + 1;
+    return '<button class="copy" type="button" data-cmd="' + esc(cmd) + '"' + (off ? ' disabled' : '') + '><span class="cmd">' + esc(cmd.slice(0, at)) + '<span>' + esc(cmd.slice(at)) + '</span></span><span class="hint" data-hint>' + esc(t('hero.hint')) + '</span></button>';
   }
 
-  function isOfficial(it) {
-    return it.official === true;
+  function routineText(r) {
+    var on = Array.isArray(r.events) ? r.events : [];
+    var f = r.eventFilter || {};
+    var filter = ['branch', 'name', 'action'].filter(function (k) { return f[k]; }).map(function (k) { return k + '=' + f[k]; });
+    return (r.schedule ? r.schedule + '  ' : '') + r.name +
+      (on.length ? '\n  ' + t('det.events') + ': ' + on.join(', ') + (filter.length ? ' (' + filter.join(', ') + ')' : '') : '') +
+      '\n  ' + r.prompt +
+      (r.precheck ? '\n  ' + t('det.precheck') + ': ' + r.precheck : '') +
+      (r.fireOn ? '\n  ' + t('det.fireOn') + ': ' + r.fireOn : '');
   }
 
-  function avatarHtml(it) {
-    var src = it.avatar || '/assets/bots/rove.png';
-    return '<span class="bot-face"><img src="' + esc(src) + '" width="128" height="128" alt="" loading="lazy" decoding="async"></span>';
-  }
-
-  function card(it) {
-    var cmd = installCmd(it);
-    var own = isOfficial(it);
-    var cap = it.by ? ROVE_I18N.t('mk.by') + ' ' + it.by : '';
-    return '<article class="mk-card is-link" data-glow data-id="' + esc(it.id) + '">' +
-      '<div class="mk-art">' +
-        '<span class="mk-kind' + (own ? ' is-own' : '') + '">' + esc(ROVE_I18N.t(own ? 'mk.firstParty' : 'mk.community')) + '</span>' +
-        avatarHtml(it) +
-        '<p class="card-desc">' + esc(descOf(it)) + '</p>' +
-        '<button class="card-install" type="button" data-install="' + esc(cmd) + '" title="' + esc(ROVE_I18N.t('mk.copy')) + '">' +
-          '<span class="ps" aria-hidden="true">$</span><span class="cmd">' + esc(cmd) + '</span></button>' +
-      '</div>' +
-      '<div class="mk-foot"><a class="mk-title" href="#' + esc(it.id) + '">' + esc(it.name) + '</a><span class="mk-cap">' + esc(cap) + '</span></div>' +
-      '</article>';
-  }
-
-  function renderList() {
-    var q = (qEl.value || '').trim().toLowerCase();
-    var list = items.filter(function (it) {
-      if (!q) return true;
-      return (it.id + ' ' + it.name + ' ' + (it.description || '') + ' ' + descOf(it) + ' ' + (it.by || '')).toLowerCase().indexOf(q) !== -1;
-    });
-    countEl.textContent = list.length + ' ' + ROVE_I18N.t(list.length === 1 ? 'mk.count1' : 'mk.count');
-    grid.innerHTML = list.length ? list.map(card).join('') : '<p class="empty">' + esc(ROVE_I18N.t('mk.none')) + '</p>';
-  }
-
-  function loadPackage(it) {
-    var host = detailSec.querySelector('.det-prompt-body');
-    if (!host) return;
-    if (packages[it.id] !== undefined) {
-      host.textContent = packages[it.id] ? packages[it.id].soul || packages[it.id].prompt : ROVE_I18N.t('det.promptFail');
-      showExtra(packages[it.id]);
-      return;
-    }
-    fetch(it.package)
-      .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
-      .then(function (pkg) {
-        packages[it.id] = pkg;
-        if (currentId() !== it.id) return;
-        host.textContent = pkg.soul || pkg.prompt || '';
-        showExtra(pkg);
-      })
-      .catch(function () {
-        packages[it.id] = false;
-        if (currentId() === it.id) host.textContent = ROVE_I18N.t('det.promptFail');
-      });
-  }
-
-  function showExtra(pkg) {
-    var box = detailSec.querySelector('.det-extra');
-    if (!box || !pkg) return;
+  function instructions(it) {
+    var pkg = packages[it.id];
+    if (pkg === undefined) return '<p>' + esc(t('det.promptLoading')) + '</p>';
+    if (pkg === 'gone') return '<p role="alert">' + esc(t('pick.gone')) + '</p>';
+    if (pkg === 'failed') return '<p role="alert">' + esc(t('det.promptFail')) + ' <button class="linkish" type="button" data-again>' + esc(t('pick.retry')) + '</button></p>';
     var jobs = Array.isArray(pkg.routines) ? pkg.routines : [];
     var req = pkg.requires || {};
     var needs = [].concat(req.connectors || [], req.mods || [], req.cli || []);
-    var html = '';
-    if (jobs.length) {
-      html += '<h3>' + esc(ROVE_I18N.t('det.routinesH')) + '</h3><pre>' + jobs.map(function (r) {
-        var on = Array.isArray(r.events) ? r.events : [];
-        var f = r.eventFilter || {};
-        var filter = ['branch', 'name', 'action'].filter(function (k) { return f[k]; }).map(function (k) { return k + '=' + f[k]; });
-        return esc(r.schedule || '') + (r.schedule ? '  ' : '') + esc(r.name) +
-          (on.length ? '\n  ' + esc(ROVE_I18N.t('det.events')) + ': ' + esc(on.join(', ')) + (filter.length ? ' (' + esc(filter.join(', ')) + ')' : '') : '') +
-          '\n  ' + esc(r.prompt) +
-          (r.precheck ? '\n  ' + esc(ROVE_I18N.t('det.precheck')) + ': ' + esc(r.precheck) : '') +
-          (r.fireOn ? '\n  ' + esc(ROVE_I18N.t('det.fireOn')) + ': ' + esc(r.fireOn) : '');
-      }).join('\n\n') + '</pre>';
+    return '<pre>' + esc(pkg.soul || pkg.prompt || '') + '</pre>' +
+      (jobs.length ? '<h3>' + esc(t('det.routinesH')) + '</h3><pre>' + esc(jobs.map(routineText).join('\n\n')) + '</pre>' : '') +
+      (needs.length ? '<h3>' + esc(t('det.needsH')) + '</h3><p>' + esc(needs.join(', ')) + '</p>' : '') +
+      '<p>' + esc(byOf(it)) + ' · <a href="' + esc(it.package) + '" target="_blank" rel="noopener">' + esc(t('det.viewJson')) + '</a></p>';
+  }
+
+  function renderPick() {
+    var it = current();
+    if (!it) {
+      pickEl.innerHTML = state === 'loading' ? '' :
+        (state === 'failed' ? '<p class="pick-err" role="alert">' + esc(t('pick.offline')) + ' <button class="linkish" type="button" data-retry>' + esc(t('pick.retry')) + '</button></p>' : '') +
+        '<div class="pick-name"><div><h2>' + esc(t('pick.own')) + '</h2><p>' + esc(t('pick.ownd')) + '</p></div></div>' +
+        copyBtn('rove bot install <url>') + '<p class="pick-after">' + t('pick.ownafter') + '</p>';
+      return;
     }
-    if (needs.length) html += '<h3>' + esc(ROVE_I18N.t('det.needsH')) + '</h3><p class="det-note">' + needs.map(esc).join(', ') + '</p>';
-    box.innerHTML = html;
-    box.hidden = !html;
+    var gone = it.id !== 'rove' && (!it.package || packages[it.id] === 'gone');
+    pickEl.innerHTML = '<div class="pick-name">' + face(it, 'face') + '<div><h2>' + esc(it.name) + '</h2><p>' + esc(tagOf(it).replace(/[.。]$/, '') + ' · ' + byOf(it)) + '</p></div></div>' +
+      '<p class="pick-trust">' + (it.package ? '<button class="linkish" type="button" data-read aria-expanded="' + open + '" aria-controls="instr">' + esc(t(open ? 'pick.hide' : 'pick.read')) + '</button>' : '') + '<span>' + esc(t('pick.risk')) + '</span></p>' +
+      (open ? '<div class="instr" id="instr" tabindex="0">' + instructions(it) + '</div>' : '') +
+      copyBtn(installCmd(it), gone) +
+      '<p class="pick-after">' + esc(t(gone ? 'pick.gone' : 'pick.after')) + '</p>';
   }
 
-  function detailHtml(it) {
-    var cmd = installCmd(it);
-    var own = isOfficial(it);
-    var facts = ['<span>' + esc(ROVE_I18N.t(own ? 'mk.firstParty' : 'mk.community')) + '</span>'];
-    if (it.by && !own) facts.push('<span>' + esc(ROVE_I18N.t('mk.by') + ' ' + it.by) + '</span>');
-    facts.push('<a href="' + esc(it.package) + '" target="_blank" rel="noopener">' + esc(ROVE_I18N.t('det.viewJson')) + ' ↗</a>');
-    return '<a class="det-back" href="#">' + esc(ROVE_I18N.t('det.back')) + '</a>' +
-      '<div class="det-head">' +
-        avatarHtml(it) +
-        '<div><h2 class="det-name">' + esc(it.name) + '</h2><span class="det-id">' + esc(it.id) + '</span></div>' +
-      '</div>' +
-      '<p class="det-desc">' + esc(descOf(it)) + '</p>' +
-      '<div class="det-facts">' + facts.join('') + '</div>' +
-      '<button class="card-install det-install" type="button" data-install="' + esc(cmd) + '" title="' + esc(ROVE_I18N.t('mk.copy')) + '">' +
-        '<span class="ps" aria-hidden="true">$</span><span class="cmd">' + esc(cmd) + '</span></button>' +
-      '<p class="det-note">' + esc(ROVE_I18N.t('det.afterInstall')) + '</p>' +
-      '<div class="det-prompt"><h3>' + esc(ROVE_I18N.t('det.promptH')) + '</h3>' +
-        '<pre class="det-prompt-body">' + esc(ROVE_I18N.t('det.promptLoading')) + '</pre></div>' +
-      '<div class="det-prompt det-extra" hidden></div>';
+  function renderSample() {
+    var it = current() || { id: FIRST, name: 'Morning Brief', avatar: '/assets/bots/morning-brief.png' };
+    var q = t('bot.q.' + it.id);
+    var others = items.filter(function (x) { return x.id !== it.id && x.id !== 'rove' && t('bot.q.' + x.id); });
+    others = [FIRST, 'pr-watch', 'lark-desk'].map(function (id) { return others.filter(function (x) { return x.id === id; })[0]; }).filter(Boolean).slice(0, 2);
+    sampleEl.innerHTML = '<div class="pane-top"><span>' + esc(t(q ? 'ex.sample' : 'ex.what')) + '</span></div>' +
+      '<div class="swap">' + (q ? '<p class="say">' + esc(q) + '</p>' : '<br>') +
+      '<div class="reply">' + face(it, '') + '<div><b>' + esc(it.name) + '</b><p>' + esc(q ? t('bot.a.' + it.id) : it.description) + '</p></div></div></div>' +
+      (others.length ? '<div class="pane-foot"><span>' + esc(t('ex.other')) + '</span><span class="sp"></span>' + others.map(function (x) { return '<button class="linkish" type="button" data-id="' + esc(x.id) + '">' + esc(x.name) + ' →</button>'; }).join('') + '</div>' : '');
   }
 
-  function currentId() { try { return decodeURIComponent((location.hash || '').slice(1)); } catch (e) { return ''; } }
-
-  function showList() {
-    detailSec.hidden = true;
-    headSec.hidden = false; listSec.hidden = false; guidesSec.hidden = false;
-    document.title = ROVE_I18N.t('meta.title');
-    renderList();
+  function renderGrid() {
+    if (state === 'loading') return;
+    grid.hidden = !items.length;
+    grid.innerHTML = items.map(function (it) {
+      return '<button class="mk-card mk-mini" type="button" data-glow data-id="' + esc(it.id) + '" aria-pressed="' + (it.id === picked) + '"><span class="mini-in">' + face(it, '') +
+        '<span><b>' + esc(it.name) + '</b><small>' + esc(tagOf(it)) + '</small></span>' + GO + '</span></button>';
+    }).join('');
   }
 
-  function showDetail(it) {
-    headSec.hidden = true; listSec.hidden = true; guidesSec.hidden = true;
-    detailSec.hidden = false;
-    detailSec.innerHTML = detailHtml(it);
-    document.title = it.name + ' | Rove';
-    loadPackage(it);
+  function render() { renderPick(); renderSample(); renderGrid(); }
+
+  function pick(id) {
+    picked = id;
+    open = false;
+    renderPick();
+    renderSample();
+    Array.prototype.forEach.call(grid.children, function (c) { c.setAttribute('aria-pressed', String(c.getAttribute('data-id') === id)); });
   }
 
-  function route(scroll) {
-    var id = currentId();
-    var it = id && items.filter(function (x) { return x.id === id; })[0];
-    if (it) { showDetail(it); if (scroll) window.scrollTo(0, 0); }
-    else showList();
+  function fromHash() {
+    var id = '';
+    try { id = decodeURIComponent(location.hash.slice(1)); } catch (e) {}
+    return items.some(function (it) { return it.id === id; }) ? id : '';
   }
 
-  qEl.addEventListener('input', renderList);
-  ROVE_I18N.onChange(function () { if (items.length) route(false); });
-  window.addEventListener('hashchange', function () { route(true); });
-
-  grid.addEventListener('click', function (e) {
-    if (!e.target.closest || e.target.closest('.card-install') || e.target.closest('a')) return;
-    var art = e.target.closest('.mk-card[data-id]');
-    if (art) location.hash = art.getAttribute('data-id');
-  });
+  function loadPackage(it) {
+    fetch(it.package)
+      .then(function (r) {
+        if (r.status === 404 || r.status === 410) return 'gone';
+        if (!r.ok) throw new Error('http ' + r.status);
+        return r.json();
+      })
+      .catch(function () { return 'failed'; })
+      .then(function (pkg) {
+        packages[it.id] = pkg;
+        if (picked === it.id) renderPick();
+      });
+  }
 
   document.addEventListener('click', function (e) {
-    var btn = e.target.closest && e.target.closest('.card-install');
+    var btn = e.target.closest && e.target.closest('button');
     if (!btn) return;
-    var cmd = btn.getAttribute('data-install');
-    var label = btn.querySelector('.cmd');
-    copyText(cmd).then(function () {
-      btn.classList.add('is-copied');
-      label.textContent = ROVE_I18N.t('mk.copied');
-      clearTimeout(timers.get(btn));
-      timers.set(btn, setTimeout(function () {
-        btn.classList.remove('is-copied');
-        label.textContent = cmd;
-      }, 1500));
-    }).catch(function () {});
+    if (btn.hasAttribute('data-id')) {
+      var id = btn.getAttribute('data-id');
+      history.replaceState(null, '', '#' + id);
+      pick(id);
+      if (window.scrollY > document.getElementById('top').offsetTop) {
+        document.getElementById('top').scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }
+    } else if (btn.hasAttribute('data-read') || btn.hasAttribute('data-again')) {
+      var it = current();
+      open = btn.hasAttribute('data-again') || !open;
+      if (packages[it.id] === 'failed') delete packages[it.id];
+      var fetchIt = open && packages[it.id] === undefined;
+      renderPick();
+      pickEl.querySelector('[data-read]').focus();
+      if (fetchIt) loadPackage(it);
+    } else if (btn.hasAttribute('data-retry')) load();
   });
+  ROVE_I18N.onChange(render);
+  window.addEventListener('hashchange', function () { var id = fromHash(); if (id) { pick(id); window.scrollTo(0, 0); } });
 
-  function notice(key) {
-    var n = document.createElement('p');
-    n.className = 'notice err';
-    function say() { n.textContent = ROVE_I18N.t(key); }
-    say();
-    ROVE_I18N.onChange(say);
-    grid.insertAdjacentElement('beforebegin', n);
+  function load() {
+    state = 'loading';
+    render();
+    fetch('/bots.json')
+      .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+      .then(function (list) {
+        items = Array.isArray(list) ? list : [];
+        state = 'ready';
+        picked = fromHash() || (items.some(function (it) { return it.id === FIRST; }) ? FIRST : items.length ? items[0].id : '');
+      })
+      .catch(function () { state = 'failed'; })
+      .then(render);
   }
-
-  fetch('/bots.json')
-    .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
-    .then(function (list) {
-      items = Array.isArray(list) ? list : [];
-      route(false);
-    })
-    .catch(function () { notice('mk.offline'); route(false); });
+  load();
 })();
