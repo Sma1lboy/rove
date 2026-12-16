@@ -6,6 +6,8 @@ Run several agents in parallel from a shell or from inside a Rove session. When 
 
 ## Pick the right isolation level
 
+To make one engine the orchestrator without changing its default, register it twice ([One CLI, several roles](./ENGINES-CUSTOM.md#one-cli-several-roles)).
+
 ![Spawning work chooses an isolation level from a fresh worktree off main, a child worktree off the current branch, a shared-directory child conversation, or a split pane](assets/automation/orchestration-isolation.svg)
 
 | Goal | Use | Why |

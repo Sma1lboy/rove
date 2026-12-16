@@ -487,19 +487,24 @@
       <div class="mobile-copy">
         <span class="story-eyebrow"><i aria-hidden="true">03</i><span data-i18n="disp.eyebrow">Agent dispatch</span></span>
         <h2 id="dispHeading" data-i18n="disp.h">Big job? Your agent brings in other agents.</h2>
-        <p class="m-lede" data-i18n="disp.sub">Claude can hand pieces to Gemini and Codex, not only to more Claudes. They report back to it, so you do not relay messages.</p>
+        <p class="m-lede" data-i18n="disp.sub">The orchestrator can hand pieces to Claude, Gemini and Codex, not only to its own kind. They report back to it, so you do not relay messages.</p>
         <ol class="ho-steps">
-          <li><i>1</i><span data-i18n="disp.s1">You give Claude one big task.</span></li>
-          <li><i>2</i><span data-i18n="disp.s2">Claude splits it into three and hands them to three other agents.</span></li>
+          <li><i>1</i><span data-i18n="disp.s1">You give the orchestrator one big task.</span></li>
+          <li><i>2</i><span data-i18n="disp.s2">It splits the task into three and hands them to three agents.</span></li>
           <li><i>3</i><span data-i18n="disp.s3">The three work at the same time, each on its own branch.</span></li>
-          <li><i>4</i><span data-i18n="disp.s4">Each reports back to Claude, and Claude puts the results together.</span></li>
+          <li><i>4</i><span data-i18n="disp.s4">Each reports back to the orchestrator, and it puts the results together.</span></li>
         </ol>
+        <p class="dp-role"><span data-i18n="disp.role">The orchestrator is just an engine you add: the same Codex, launched with a prompt that tells it to plan, dispatch and check. Plain Codex stays as it was, and nothing goes into your repo or global config.</span> <a href="https://docs.rove.run/rove/engines/custom" data-i18n="disp.roleLink">How to set it up ↗</a></p>
+        <pre class="dp-cmd"><code><span># Codex</span>
+codex
+<span># Codex orchestrator</span>
+codex -c 'developer_instructions="Only plan, dispatch, review."'</code></pre>
       </div>
       <div class="handoff dispatch" data-focus aria-hidden="true">
         <div class="ho-agent">
-          <span class="ho-av"><svg viewBox="0 0 24 24" fill="#D97757"><use href="#ic-claude"/></svg></span>
+          <span class="ho-av"><svg viewBox="0 0 24 24" fill="#5B7CFF"><use href="#ic-codex"/></svg></span>
           <div>
-            <b>Claude Code</b>
+            <b data-i18n="disp.orch">Codex orchestrator</b>
             <span class="dp-task" data-i18n="dist.prompt">Redesign checkout &amp; verify E2E</span>
             <span class="ho-state"><span class="dp-s dp-s1" data-i18n="disp.pIdle">Got the task</span><span class="dp-s dp-s2" data-i18n="disp.pWait">Waiting on 3 agents</span><span class="dp-s dp-s3" data-i18n="disp.pDone">3 reports received</span></span>
           </div>
