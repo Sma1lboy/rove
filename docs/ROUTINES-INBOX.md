@@ -19,7 +19,7 @@ This prints the inbox URL, public key, one-time token, a test command, and a rea
 
 ## Send a channel to a bot
 
-A token can go to one bot instead. Every message becomes a turn in that bot's own chat, shown with the channel's name and an External message badge, never as you. The bot reads it fenced as untrusted, gets no way to reply on the channel, and nothing in the message can approve a question, answer one for you, or make, bind or hand out a channel.
+A token can go to one bot instead. Every message becomes a turn in that bot's own chat, shown on the bot's side with the channel's name and an External message badge, never as you. The bot reads it fenced as untrusted, gets no way to reply on the channel, and nothing in the message can approve a question, answer one for you, or make, bind or hand out a channel.
 
 ```bash
 rove inbox token add --name "CI" --bot scout      # bound at birth

@@ -32,7 +32,7 @@ import { DispatchFeed } from "./dispatch-feed.ts"
 import { EngineEventFeed } from "./engine-events.ts"
 import { TaskFeed } from "./feed.ts"
 import { guestDeps } from "./guest.ts"
-import { startInboxAgent } from "./inbox-agent.ts"
+import { startInboxAgent, withInboxBotRows } from "./inbox-agent.ts"
 import { LOCAL_CREDENTIAL, plainLocalRun } from "./local-access.ts"
 import { LocalPortProxy } from "./local-proxy.ts"
 import { NoticeFeed } from "./notices.ts"
@@ -252,7 +252,6 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
   const transcripts = createBridgeTranscriptFeed({ api, machineOf })
   statusClient.onChannel("engine-state", (ev) => transcripts.poke(ev.taskId))
   statusClient.onChannel("engine.lifecycle", (ev) => transcripts.poke(ev.taskId))
-  let inboxStamp = 0
   const ops = createRoveOps(
     verbClient,
     {
@@ -268,20 +267,10 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
       remoteLive: () => hub.liveSignal().get(),
       rowStatus: () => rowStatus.current(),
       local: () => orchestrator.serializedTasks(),
-      inboxStamp: () => inboxStamp,
     },
     api,
   )
-  const feed = new TaskFeed(() => ops.tasks())
-  startFileWatchTrigger({
-    filePath: join(bridgeDir, "inbox.json"),
-    debounceMs: TABS_DEBOUNCE_MS,
-    onTrigger: () => {
-      inboxStamp++
-      feed.poke()
-    },
-    onError: () => {},
-  })
+  const feed: TaskFeed = new TaskFeed(withInboxBotRows(ops, verbClient, bridgeDir, () => feed.poke()))
   for (const signal of [
     orchestrator.tasksSignal(),
     rowStatus,

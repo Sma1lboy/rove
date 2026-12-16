@@ -1,4 +1,9 @@
+import { join } from "node:path"
+import { listBots } from "@sma1lboy/rove-core/bots/store.ts"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
+import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/file-watch-trigger"
 import type { BridgeApi } from "./ops/types.ts"
+import type { TasksPayload } from "./protocol.ts"
 
 const CHECK_MS = 30_000
 const MAX_BACKOFF_MS = 60_000
@@ -109,5 +114,41 @@ export function startInboxAgent(
     clearInterval(timer)
     if (retry) clearTimeout(retry)
     socket?.close()
+  }
+}
+
+export function withInboxBotRows(
+  ops: { tasks(): Promise<TasksPayload> },
+  client: Pick<RoveDaemonClient, "request">,
+  bridgeDir: string,
+  changed: () => void,
+): () => Promise<TasksPayload> {
+  let stamp = 0
+  let cache: { key: string; rows: ReadonlySet<string> } | null = null
+  startFileWatchTrigger({
+    filePath: join(bridgeDir, "inbox.json"),
+    debounceMs: 200,
+    onTrigger: () => {
+      stamp++
+      changed()
+    },
+    onError: () => {},
+  })
+  return async () => {
+    const payload = await ops.tasks()
+    const inbox = payload.tasks.filter((row) => row.connector === "inbox").map((row) => row.id)
+    if (inbox.length === 0) return payload
+    const bots = listBots().map((bot) => `${bot.id}:${bot.createdAt}:${bot.paused === true}`)
+    const key = [stamp, inbox.join(","), bots.join(",")].join("|")
+    if (cache?.key !== key) {
+      const reply = await client.request<{ rows: string[] }>("inbox.botRows").catch(() => null)
+      cache = { key, rows: new Set(reply?.rows ?? []) }
+    }
+    const rows = cache.rows
+    if (rows.size === 0) return payload
+    return {
+      ...payload,
+      tasks: payload.tasks.map((row) => (rows.has(row.id) ? { ...row, inboxBot: true as const } : row)),
+    }
   }
 }

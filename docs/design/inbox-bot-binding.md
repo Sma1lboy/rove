@@ -87,8 +87,9 @@ cannot know whether the bot then finished the turn; a bot whose engine dies show
 - Web Connectors → Inbox and the External messages rail group's `+`: the New channel dialog's "Messages go to"
   list adds each bot. A channel card shows where messages go, a Change button (bot, notify only), and Issue
   token on a pending one.
-- Bot chat: `ViaLabel` draws `channel name · inbox icon · External message` over a grey bubble on the right,
-  the style WeChat from someone else already uses, never the owner's coloured bubble. It comes from the inbound log, so it survives a reload.
+- Bot chat: the message sits on the bot's side, in the bot's own column and text style, under a `ViaLabel` reading
+  `channel name · inbox icon · External message`; never the owner's bubble on the right. It comes from the inbound log,
+  so it survives a reload. Groups get no inbound path: a channel reaches only its bot's own chat.
 - Sidebar: `inbox.botRows` lists the notify rows whose every stored message came from a channel bound to a ready bot,
   after that channel's `createdAt`, its name unique among channels, the row without tabs. The bridge asks only while
   External messages rows exist, again when `bridge/inbox.json`, the row set or the bot list changes, and marks those
