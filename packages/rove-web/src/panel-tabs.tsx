@@ -1,13 +1,3 @@
-import {
-  IconFileDiff,
-  IconFolder,
-  IconGauge,
-  IconMessageCircle,
-  IconMoodSmile,
-  IconPlus,
-  IconWorld,
-  type Icon as TablerIcon,
-} from "@tabler/icons-react"
 import { useEffect, useRef, useState } from "react"
 import {
   type BrowserColumn,
@@ -24,15 +14,16 @@ import { closeBrowserTab, editBrowserColumn } from "./panel-state.ts"
 import { openMenu } from "./rail-view.tsx"
 import type { MenuItem } from "./ui.ts"
 import { Mark } from "./ui/glyph.tsx"
+import { Icon, type IconName } from "./ui/icon.tsx"
 import { PTABS, PTABS_BOX, PTAB_LABEL, iconButton, ptabClass, ptabCloseClass, ptabMainClass } from "./ui/panel.ts"
 
-export const ICONS: Record<PanelKind, TablerIcon> = {
-  chat: IconMessageCircle,
-  files: IconFolder,
-  diff: IconFileDiff,
-  browser: IconWorld,
-  quota: IconGauge,
-  bot: IconMoodSmile,
+export const ICONS: Record<PanelKind, IconName> = {
+  chat: "message-circle",
+  files: "folder",
+  diff: "file-diff",
+  browser: "world",
+  quota: "gauge",
+  bot: "mood-smile",
 }
 
 function label(tab: BrowserTab): string {
@@ -136,7 +127,7 @@ export function BrowserTabStrip({ taskId, column }: { taskId: string; column: Br
         aria-label={t("panel.new")}
         onClick={() => editBrowserColumn(taskId, newTab)}
       >
-        <IconPlus aria-hidden="true" />
+        <Icon name="add" />
       </button>
     </div>
   )

@@ -5,16 +5,7 @@ import {
   type GroupBoard,
   type GroupHandoff,
 } from "@sma1lboy/rove-core/bots/group.ts"
-import {
-  IconArrowBackUp,
-  IconArrowForwardUp,
-  IconCheck,
-  IconFlag,
-  IconLink,
-  IconPlus,
-  IconPointFilled,
-  IconTrash,
-} from "@tabler/icons-react"
+import { IconCheck, IconFlag, IconLink, IconPointFilled } from "@tabler/icons-react"
 import { type FormEvent, useEffect, useRef, useState } from "react"
 import { SentLinks } from "./bot-group-handoff.tsx"
 import { t } from "./i18n/index.ts"
@@ -24,6 +15,7 @@ import { toast } from "./ui.ts"
 import { BOT_SECTION as SECTION, BOT_HEAD as SECTION_HEAD } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
+import { Icon } from "./ui/icon.tsx"
 import { EASE_COLORS, Fold } from "./ui/motion.tsx"
 import { Segmented } from "./ui/segmented.tsx"
 import { SectionPending } from "./ui/stale.tsx"
@@ -80,7 +72,7 @@ function Item(props: {
             aria-hidden="true"
             className={`grid size-4 place-items-center rounded-sm border-hairline transition-colors peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring ${done ? "border-primary bg-primary text-primary-foreground" : "border-border-strong bg-card text-transparent"}`}
           >
-            <IconCheck className="size-3" stroke={3} aria-hidden="true" />
+            <Icon name="check" size="xs" />
           </span>
         </label>
       ) : (
@@ -119,7 +111,7 @@ function Item(props: {
             data-board-source={item.from}
             onClick={() => props.reveal(item.from ?? "")}
           >
-            <IconArrowBackUp className="size-4" aria-hidden="true" />
+            <Icon name="reply" size="md" />
           </Button>
         )}
         {props.hand && !done && (
@@ -130,7 +122,7 @@ function Item(props: {
             data-board-hand={item.id}
             onClick={() => props.hand?.(item)}
           >
-            <IconArrowForwardUp className="size-4" aria-hidden="true" />
+            <Icon name="forward" size="md" />
           </Button>
         )}
         <Button
@@ -139,7 +131,7 @@ function Item(props: {
           title={t("bots.boardRemove")}
           onClick={() => props.run("bots.boardRemove", { item: item.id })}
         >
-          <IconTrash className="size-4" aria-hidden="true" />
+          <Icon name="delete" size="md" />
         </Button>
       </span>
     </li>
@@ -228,10 +220,7 @@ export function BoardPane(props: {
           data-board-new=""
           onClick={() => setAdding(!adding)}
         >
-          <IconPlus
-            className={`size-4 transition-transform duration-180 ${adding ? "rotate-45" : ""}`}
-            aria-hidden="true"
-          />
+          <Icon name="add" size="md" className={`transition-transform duration-180 ${adding ? "rotate-45" : ""}`} />
         </Button>
       </h3>
       {adding && (

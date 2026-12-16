@@ -1,8 +1,8 @@
-import { IconChevronLeft, IconFilter2, IconPlus, IconUsersPlus, IconX } from "@tabler/icons-react"
 import type { ComponentProps, MouseEvent, ReactNode } from "react"
 import { Chevron } from "./chevron"
 import { GLASS_HOVER, PRESS, SQUARE, SQUARE_BAR, glass } from "./glass"
 import { haptic } from "./haptic"
+import { Icon } from "./icon"
 
 export function GlassButton(props: { label: string; onClick: () => void; kind?: string; children: ReactNode }) {
   return (
@@ -19,13 +19,12 @@ export function GlassButton(props: { label: string; onClick: () => void; kind?: 
   )
 }
 
-const ICONS = { back: IconChevronLeft, close: IconX } as const
+const ICONS = { back: "chevron-left", close: "close" } as const
 
 export function NavButton(props: { kind: keyof typeof ICONS; label: string; onClick: () => void }) {
-  const KindIcon = ICONS[props.kind]
   return (
     <GlassButton kind={props.kind} label={props.label} onClick={props.onClick}>
-      <KindIcon className="size-5.5" aria-hidden="true" />
+      <Icon name={ICONS[props.kind]} size="lg" />
     </GlassButton>
   )
 }
@@ -262,7 +261,7 @@ export function PhoneGroupHead(props: {
               data-group-view
               onClick={props.view.onClick}
             >
-              <IconFilter2 className="size-4" stroke={2} aria-hidden="true" />
+              <Icon name="filter" size="md" />
             </button>
           )}
           {props.addGroup && (
@@ -274,7 +273,7 @@ export function PhoneGroupHead(props: {
               data-group-add-group
               onClick={props.addGroup.onClick}
             >
-              <IconUsersPlus className="size-4" stroke={2} aria-hidden="true" />
+              <Icon name="users-plus" size="md" />
             </button>
           )}
           {props.add && (
@@ -285,7 +284,7 @@ export function PhoneGroupHead(props: {
               data-group-add
               onClick={props.add.onClick}
             >
-              <IconPlus className="size-4" stroke={2} aria-hidden="true" />
+              <Icon name="add" size="md" />
             </button>
           )}
         </span>

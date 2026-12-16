@@ -30,7 +30,7 @@ import { runTypecheck } from "./pre-pr-typecheck.mjs"
 import { cacheSummary, watchPrePr } from "./pre-pr-watch.mjs"
 import { wslDistro, wslScript } from "./pre-pr-wsl.mjs"
 import { validateUiEvidence } from "./ui-evidence.mjs"
-import { check as checkWebUi } from "./web-ui-gate.mjs"
+import { gate as webUiGate } from "./web-ui-gate.mjs"
 
 export {
   aiAttribution,
@@ -435,16 +435,8 @@ async function main() {
     ]),
   )
   check("web ui rules", () => {
-    if (!touched.some((f) => f.startsWith("packages/rove-web/src/"))) return true
-    const sheets = git(["ls-tree", "-r", "--name-only", "HEAD", "--", "packages/rove-web/src/"]).filter((f) =>
-      f.endsWith(".css"),
-    )
-    const r = spawnSync("git", ["diff", "-U0", range, "--", "packages/rove-web/src/"], {
-      cwd: ROOT,
-      encoding: "utf8",
-      maxBuffer: 64 << 20,
-    })
-    const errors = checkWebUi(r.stdout ?? "", sheets)
+    if (!touched.some((f) => /^packages\/rove-(web|ui)\/src\//.test(f))) return true
+    const errors = webUiGate(range)
     for (const e of errors) console.error(e)
     return errors.length === 0
   })

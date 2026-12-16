@@ -1,4 +1,3 @@
-import { IconUsersPlus } from "@tabler/icons-react"
 import { inviteBot } from "./bot-group-dialog.tsx"
 import { canGroup } from "./bot-groups.ts"
 import { isBot } from "./bots.ts"
@@ -14,6 +13,7 @@ import { useChatReadable } from "./screen-chat.ts"
 import { useStore } from "./store.ts"
 import { Button } from "./ui/button.tsx"
 import { ContextWedge } from "./ui/chat-composer.tsx"
+import { Icon } from "./ui/icon.tsx"
 import { PANEL_LAUNCH, iconButton } from "./ui/panel.ts"
 
 export function PanelLauncher({ model, taskId }: { model: AppModel; taskId: string }) {
@@ -37,7 +37,6 @@ export function PanelLauncher({ model, taskId }: { model: AppModel; taskId: stri
       ).map((kind) => {
         const inMain = kind === "chat" && !sidebar
         const on = inMain ? mode : shown && !!columnOf(panel, kind)
-        const KindIcon = ICONS[kind]
         const ring = kind === "quota" && percent !== null
         const label = ring ? t("chatbar.context", { percent: Math.round(percent) }) : t(`panel.${kind}`)
         return (
@@ -50,7 +49,7 @@ export function PanelLauncher({ model, taskId }: { model: AppModel; taskId: stri
             aria-pressed={on}
             onClick={() => (inMain ? setChatMode(taskId, !mode) : launchPanel(taskId, kind))}
           >
-            {ring ? <ContextWedge percent={percent} /> : <KindIcon aria-hidden="true" />}
+            {ring ? <ContextWedge percent={percent} /> : <Icon name={ICONS[kind]} size="md" />}
           </button>
         )
       })}
@@ -63,7 +62,7 @@ export function PanelLauncher({ model, taskId }: { model: AppModel; taskId: stri
           aria-haspopup="dialog"
           onClick={() => inviteBot(model, task)}
         >
-          <IconUsersPlus aria-hidden="true" />
+          <Icon name="users-plus" size="md" />
         </Button>
       )}
     </div>

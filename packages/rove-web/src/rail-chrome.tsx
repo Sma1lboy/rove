@@ -1,4 +1,4 @@
-import { IconChevronLeft, IconChevronRight, IconLayoutSidebar, IconTerminal2 } from "@tabler/icons-react"
+import { IconChevronLeft, IconChevronRight, IconLayoutSidebar } from "@tabler/icons-react"
 import { type ReactNode, memo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { openGroup, useGroups } from "./bot-groups.ts"
@@ -26,6 +26,7 @@ import {
 import { useSelector, useStore } from "./store.ts"
 import { dragLayout } from "./ui.ts"
 import { Mark } from "./ui/glyph.tsx"
+import { Icon } from "./ui/icon.tsx"
 import { GlassButton } from "./ui/nav-button.tsx"
 import { ICON_BUTTON_DOT, RAIL_BAR, iconButton } from "./ui/panel.ts"
 import { PhoneBar } from "./ui/phone.tsx"
@@ -33,7 +34,6 @@ import { RefreshRoveButton } from "./ui/refresh-rove-button.tsx"
 import { ResizeGrip } from "./ui/resize-grip.tsx"
 import { GLYPH, ROW_TITLE, rowClass } from "./ui/row.ts"
 import { PickSheet } from "./ui/sheet.tsx"
-import { NARROW_VIEW_ICON } from "./ui/shell.ts"
 
 const DOUBLE_CLICK_MS = 400
 
@@ -154,7 +154,7 @@ export function NarrowBackBar({
   useLocale()
   const view = useStore(narrowView)
   const [picking, setPicking] = useState(false)
-  const ViewIcon = view === "terminal" ? IconTerminal2 : ICONS[view]
+  const viewIcon = view === "terminal" ? "terminal" : ICONS[view]
   return (
     <PhoneBar back={{ label: workspaceText("narrowBack"), onClick: backToTasks }} title={title}>
       {action}
@@ -164,7 +164,7 @@ export function NarrowBackBar({
           label={`${t("layout.narrowViews")}: ${viewName(view)}`}
           onClick={() => setPicking(true)}
         >
-          <ViewIcon className={NARROW_VIEW_ICON} aria-hidden="true" />
+          <Icon name={viewIcon} size="lg" />
         </GlassButton>
       )}
       {taskId && picking && (

@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import { type Page, chromium } from "@playwright/test"
-import { type AlignFinding, measureAlignment, measureOverflow, measureRowInk } from "./web-align-page.ts"
+import { type AlignFinding, measureAlignment, measureIconInk, measureOverflow, measureRowInk } from "./web-align-page.ts"
 
 const WEB = resolve(import.meta.dirname, "../../rove-web")
 const AUDIT = process.argv.includes("--audit")
@@ -418,6 +418,7 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
     const findings = [
       ...(await page.evaluate(measureAlignment, { min: 0.5, max: AUDIT ? 6 : 3, wide: AUDIT ? 40 : 12 })),
       ...(await page.evaluate(measureOverflow)),
+      ...(await page.evaluate(measureIconInk, { ratio: 2 })),
     ]
     const shot = join(OUT, `${id}.png`)
     await page.screenshot({ path: shot })
@@ -482,7 +483,7 @@ for (const { scene, size, scheme, findings } of report) {
     if (old) known++
     else total++
     console.log(
-      `${old ? "known" : "✗"} ${scene} @${size} ${scheme}: ${f.rule === "overflow" ? "content runs" : `${f.rule} off by`} ${f.delta.toFixed(2)}px ${f.rule === "overflow" ? "past the right edge of" : "in"} ${f.region}\n    ${f.a.what}\n    ${f.b.what}${old ? `\n    (${old.why})` : ""}`,
+      `${old ? "known" : "✗"} ${scene} @${size} ${scheme}: ${f.rule === "ink" ? `one icon carries ${f.delta.toFixed(2)}× the ink of another in ${f.region}; give the heavier one a FIT entry in packages/rove-ui/src/icon.tsx or pick a lighter icon` : `${f.rule === "overflow" ? "content runs" : `${f.rule} off by`} ${f.delta.toFixed(2)}px ${f.rule === "overflow" ? "past the right edge of" : "in"} ${f.region}`}\n    ${f.a.what}\n    ${f.b.what}${old ? `\n    (${old.why})` : ""}`,
     )
   }
 }

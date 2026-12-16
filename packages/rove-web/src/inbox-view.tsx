@@ -1,4 +1,3 @@
-import { IconArrowBackUp, IconCheck, IconClock, IconCornerUpLeft } from "@tabler/icons-react"
 import { useEffect, useRef, useState } from "react"
 import { BotAvatar } from "./bot-avatar.tsx"
 import { t, useLocale } from "./i18n/index.ts"
@@ -13,6 +12,7 @@ import { BOT_AVATAR_INLINE } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
 import { DialogShell } from "./ui/dialogs.tsx"
 import { Mark } from "./ui/glyph.tsx"
+import { Icon } from "./ui/icon.tsx"
 import { Legend } from "./ui/legend.tsx"
 import {
   DIALOG_BODY,
@@ -160,7 +160,7 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
                   aria-expanded={peeking}
                   onClick={() => togglePeek(card)}
                 >
-                  <IconCornerUpLeft aria-hidden="true" />
+                  <Icon name="corner-up-left" />
                 </Button>
               )}
               {canHandle(card) && (
@@ -170,7 +170,7 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
                   title={laterLabel(card)}
                   onClick={() => later(card)}
                 >
-                  {card.attention?.later ? <IconArrowBackUp aria-hidden="true" /> : <IconClock aria-hidden="true" />}
+                  {card.attention?.later ? <Icon name="undo" /> : <Icon name="clock" />}
                 </Button>
               )}
               {canHandle(card) && (
@@ -180,7 +180,7 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
                   title={t("inbox.phone.ack")}
                   onClick={() => ack(card)}
                 >
-                  <IconCheck aria-hidden="true" />
+                  <Icon name="check" />
                 </Button>
               )}
             </span>

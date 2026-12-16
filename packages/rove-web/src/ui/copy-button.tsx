@@ -1,8 +1,8 @@
-import { IconCheck, IconCopy } from "@tabler/icons-react"
 import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { toast } from "../ui.ts"
 import { Button } from "./button.tsx"
+import { Icon, type IconSize } from "./icon.tsx"
 import { Swap } from "./motion.tsx"
 
 export const COPIED_MS = 1500
@@ -21,7 +21,7 @@ export async function writeClipboard(text: string): Promise<boolean> {
 type Props = {
   text: string | (() => string | Promise<string | null> | null)
   label: string
-  icon?: string
+  icon?: IconSize
   children?: ReactNode
 } & Omit<ComponentProps<typeof Button>, "onClick" | "children">
 
@@ -52,7 +52,7 @@ export function useCopied(): { done: boolean; copy: (text: Props["text"]) => Pro
 export function CopiedLabel({ done, children }: { done: boolean; children: ReactNode }) {
   const moved = useRef(false)
   if (done) moved.current = true
-  const tick = <IconCheck className="size-3.5" aria-hidden="true" />
+  const tick = <Icon name="check" />
   return (
     <span className="grid *:col-start-1 *:row-start-1">
       <span className={`${CAP} ${done ? "opacity-0" : ""}`}>{children}</span>
@@ -73,15 +73,11 @@ export function CopiedLabel({ done, children }: { done: boolean; children: React
   )
 }
 
-export function CopyButton({ text, label, icon = "", children, variant, ...rest }: Props) {
+export function CopyButton({ text, label, icon, children, variant, ...rest }: Props) {
   const { done, copy } = useCopied()
   const moved = useRef(false)
   if (done) moved.current = true
-  const glyph = done ? (
-    <IconCheck className={icon} aria-hidden="true" />
-  ) : (
-    <IconCopy className={icon} aria-hidden="true" />
-  )
+  const glyph = <Icon name={done ? "check" : "copy"} size={icon} />
   return (
     <>
       <Button
