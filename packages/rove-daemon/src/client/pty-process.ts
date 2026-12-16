@@ -122,6 +122,7 @@ export async function resolveNodePtyHostSpawn(deps: NodePtyHostResolution = {}):
 }
 
 const BUSY_PTY_HOST_GRACE_MS = 15_000
+const SPAWNED_PTY_HOST_BOOT_WAIT_MS = 20_000
 
 const CHILD_PROBE_TIMEOUT_MS = 5_000
 
@@ -235,7 +236,7 @@ export async function ensurePtyHostReachable(): Promise<string> {
   const [command, ...args] = (await resolveNodePtyHostSpawn()) ?? resolveRoveSpawn(PTY_HOST_START_ARGS)
   spawnDetachedDaemon(command ?? "", args, process.env, defaultPtyHostLogPath())
 
-  const deadline = Date.now() + 5000
+  const deadline = Date.now() + SPAWNED_PTY_HOST_BOOT_WAIT_MS
   while (Date.now() < deadline) {
     if (await testDaemonResponds(socketPath)) return socketPath
     await new Promise((resolveTimer) => setTimeout(resolveTimer, 50))

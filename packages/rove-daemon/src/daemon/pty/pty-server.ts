@@ -52,6 +52,7 @@ export interface PtyHostServerOptions {
   readonly socketWatchMs?: number
   readonly maxLifetimeMs?: number | null
   readonly driver?: PtyDriver
+  readonly prepareSpawn?: () => Promise<void> | undefined
   readonly freezeDir?: string
   readonly onStop?: () => void
   readonly log?: (event: string, message: string) => void
@@ -353,6 +354,7 @@ export async function startPtyHostServer(options: PtyHostServerOptions = {}): Pr
     ...(handoffCommand
       ? { handoff: () => runPtyHandoff(ptys, handoffCommand, pipeSocket, state, requestStop, log) }
       : {}),
+    ...(options.prepareSpawn ? { prepareSpawn: options.prepareSpawn } : {}),
     ...(options.version ? { version: options.version } : {}),
   }
   const server = createPtySocketServer(clients, ptys, log, (client, line) =>

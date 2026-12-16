@@ -83,6 +83,27 @@ jobs:
         env:
           ROVE_DESKTOP_SMOKE: ${{ runner.temp }}/desktop-smoke.png
         run: |
+          dump_rove_logs() {
+            local dir="${ROVE_HOME_DIR:-}"
+            if [ -z "$dir" ]; then
+              if [ "$RUNNER_OS" = Windows ] && [ -n "${USERPROFILE:-}" ]; then
+                dir="$(cygpath -u "$USERPROFILE" 2>/dev/null || printf '%s' "$USERPROFILE")"
+              else
+                dir="${HOME:-}"
+              fi
+            fi
+            [ -n "$dir" ] || return 0
+            for name in pty.log daemon.log; do
+              local file="$dir/.rove/$name"
+              if [ -f "$file" ]; then
+                echo "=== $file ==="
+                tail -n 200 "$file" || true
+              else
+                echo "=== $file (missing) ==="
+              fi
+            done
+          }
+          trap 'rc=$?; if [ "$rc" -ne 0 ]; then dump_rove_logs; fi' EXIT
           if [ "$RUNNER_OS" = Linux ]; then
             # Hosted Ubuntu blocks the unprivileged user namespaces Chromium's sandbox needs.
             timeout 180 xvfb-run -a "${{ matrix.app }}" --no-sandbox 2>&1 | tee smoke.log || true

@@ -101,6 +101,22 @@ describe("nodePtyDriver", () => {
     expect("ROVE_PTY_JOB_OWNER" in env).toBe(false)
   })
 
+  test("resolves a dynamic job getter at spawn time", async () => {
+    const pty = fakeNodePty()
+    const jobRef: { current?: { launcher: string; owner: string } } = {}
+    const driver = await nodePtyDriver(pty.spawn, undefined, () => jobRef.current)
+    driver(request())
+    expect(pty.spawnArgs?.file).toBe("C:\\Program Files\\Git\\bin\\bash.exe")
+
+    jobRef.current = {
+      launcher: "C:\\home\\.rove\\bin\\rove-pty-job-late.exe",
+      owner: "C:\\home\\.rove\\daemon.sock",
+    }
+    driver(request())
+    expect(pty.spawnArgs?.file).toBe(jobRef.current.launcher)
+    expect(pty.spawnArgs?.args).toEqual(["C:\\Program Files\\Git\\bin\\bash.exe", "-ilc", "claude"])
+  })
+
   test("drops undefined env entries — node-pty's env takes strings only", async () => {
     const pty = fakeNodePty()
     const driver = await nodePtyDriver(pty.spawn)
