@@ -59,7 +59,7 @@ import {
   botAction,
   botFaces,
   botPanelWorkers,
-  botStatusLabel,
+  botStateLabel,
   botTab,
   loadBotFace,
   openAsks,
@@ -172,10 +172,13 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   const runtime = useBotRuntime(model, runtimeTask, tabId, tab?.engineName ?? undefined)
   const engineIcon = useEngineIcons(model).get(runtimeTask.engine?.id ?? "")
   const live = runtime.live
-  const state = botAction(
+  const action = botAction(
     live?.compacting && task.rowStatus?.kind !== "needs-input" ? "running" : task.rowStatus?.kind,
     needsCount,
   )
+  const state =
+    action === "done" || (action === "working" && task.botSaid?.quiet && !live?.compacting) ? "idle" : action
+  const stateLabel = state === "working" || state === "waiting" ? t(`bots.${state}`) : botStateLabel(task, needsCount)
   const working = live
     ? (live.working || live.compacting === true) && !live.ask
     : (turn ?? task.rowStatus?.kind) === "running"
@@ -249,12 +252,16 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
         </BotPat>
         <div className="min-w-0">
           <h2 className={BOT_NAME}>{task.label}</h2>
-          <div className={BOT_STATE}>
-            <span className={BOT_STATE_LEAD}>
-              <StatusGlyph status={task.rowStatus} />
-            </span>
-            {botStatusLabel(task, state)}
-          </div>
+          {stateLabel && (
+            <div className={BOT_STATE}>
+              {(state === "working" || state === "waiting") && (
+                <span className={BOT_STATE_LEAD}>
+                  <StatusGlyph status={task.rowStatus} />
+                </span>
+              )}
+              {stateLabel}
+            </div>
+          )}
           {runtime.summary && (
             <div className={BOT_RUNTIME} title={runtime.title || undefined} data-bot-runtime="">
               {engineIcon ? (

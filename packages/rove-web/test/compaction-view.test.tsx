@@ -101,7 +101,7 @@ test("compacting in progress renders a pulsing/shimmering row in chat, live stat
     expect(zhLive).toContain("animate-shimmer")
 
     const zhPanel = renderToStaticMarkup(<BotPanel model={model} task={bot} />)
-    expect(zhPanel).toContain("正在处理")
+    expect(zhPanel).toContain("正在回复…")
     expect(zhPanel).toContain("正在压缩上下文…")
     expect(zhPanel).not.toContain("现在没有在跑的活。")
 
@@ -109,7 +109,7 @@ test("compacting in progress renders a pulsing/shimmering row in chat, live stat
     const enLive = renderToStaticMarkup(<LiveProbe model={model} task={bot} />)
     expect(enLive).toContain("Compacting context…")
     const enPanel = renderToStaticMarkup(<BotPanel model={model} task={bot} />)
-    expect(enPanel).toContain("Working")
+    expect(enPanel).toContain("Replying…")
     expect(enPanel).toContain("Compacting context…")
   } finally {
     headlessLive.set({})

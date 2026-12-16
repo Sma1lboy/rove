@@ -56,7 +56,10 @@
       },
       "prChip": null,
       "prChipStale": false,
-      "connector": "bot"
+      "connector": "bot",
+      "botSaid": {
+        "text": "The refund webhook test is flaky because two retries share one idempotency key."
+      }
     },
     {
       "id": "B-MOMO",
@@ -114,7 +117,10 @@
       },
       "prChip": null,
       "prChipStale": false,
-      "connector": "bot"
+      "connector": "bot",
+      "botSaid": {
+        "text": "要推荐附近的店,我得先知道你在哪。"
+      }
     },
     {
       "id": "B-W1",

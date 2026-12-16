@@ -120,6 +120,13 @@ export interface TaskRowPr {
   readonly mergeable?: string
 }
 
+export interface BotSaid {
+  readonly text?: string
+  readonly from?: "you"
+  readonly fresh?: true
+  readonly quiet?: true
+}
+
 export interface TaskRow {
   readonly id: string
   readonly title: string
@@ -151,6 +158,7 @@ export interface TaskRow {
   readonly noProject?: boolean
   readonly connector?: string
   readonly inboxBot?: true
+  readonly botSaid?: BotSaid
   readonly order?: number
   readonly createdAt?: string
   readonly updatedAt?: string

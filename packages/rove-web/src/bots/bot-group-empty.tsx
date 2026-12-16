@@ -28,9 +28,7 @@ export function EmptyGroup(props: {
                 className={`block size-10 object-contain ${task ? "" : "opacity-50 grayscale"}`}
               />
               <span className="w-full truncate text-meta text-foreground">{m.name}</span>
-              <span className="text-meta text-subtle-foreground">
-                {t(task ? "bots.memberIdle" : "bots.memberUnavailable")}
-              </span>
+              {!task && <span className="text-meta text-subtle-foreground">{t("bots.memberUnavailable")}</span>}
             </li>
           )
         })}

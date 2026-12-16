@@ -337,12 +337,12 @@ test("the bot panel reports an interrupted engine and only promises automatic re
   }
   try {
     locale.set("en")
-    expect(panel("dead")).toContain("Engine exited")
-    expect(panel("rate_limited")).toContain("Rate limited")
-    expect(panel("rate_limited")).not.toContain("auto-resume")
-    expect(panel("rate_limited", true)).toContain("Rate limited · auto-resume")
+    expect(panel("dead")).toContain("It stopped. A new message starts it again.")
+    expect(panel("rate_limited")).toContain("reply right now. Try again later.")
+    expect(panel("rate_limited")).not.toContain("resumes on its own")
+    expect(panel("rate_limited", true)).toContain("reply right now. It resumes on its own.")
     locale.set("zh")
-    expect(panel("rate_limited", true)).toContain("限流，稍后自动继续")
+    expect(panel("rate_limited", true)).toContain("暂时无法回复，稍后自动继续。")
   } finally {
     locale.set(previous)
   }

@@ -92,7 +92,17 @@ if (query.has("bots")) {
     const yuzu = extra.tasks.find((task) => isObj(task) && task.id === "B-MOMO")
     const first = bots.tabs["B-MOMO"].tabs[0]
     if (isObj(yuzu) && first) {
-      also("tasks.subscribe", "tasks", [{ ...yuzu, id: "B-IRIS", repo: "/bots/iris", title: "Iris", label: "Iris" }])
+      also("tasks.subscribe", "tasks", [
+        {
+          ...yuzu,
+          id: "B-IRIS",
+          repo: "/bots/iris",
+          title: "Iris",
+          label: "Iris",
+          rowStatus: { kind: "unseen", state: "turn_complete", since: { $ago_min: 1, $as: "ms" } },
+          botSaid: { text: "Rain starts at noon.", fresh: true },
+        },
+      ])
       also("tasks.subscribe", "attention", botTurns)
       ops["task.tabs"]["B-MOMO"] = { tabs: [first, { ...first, id: "tab-2", title: "Coffee" }] }
       ops["task.tabs"]["B-IRIS"] = { tabs: [first] }
