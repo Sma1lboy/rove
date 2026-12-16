@@ -48,7 +48,7 @@ const PIECES = new RegExp(
 )
 export const risePieces = (text: string): string[] => text.match(PIECES) ?? []
 
-function riseText(text: string): ReactNode {
+export function riseText(text: string): ReactNode {
   return risePieces(text).map((piece, i) =>
     piece.trim() === "" ? (
       piece

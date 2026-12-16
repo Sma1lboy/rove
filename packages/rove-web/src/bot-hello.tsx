@@ -1,15 +1,20 @@
 import { useRef } from "react"
-import { TypedMarkdown } from "./decode-text.tsx"
+import { useTyped } from "./decode-text.tsx"
 import { t } from "./i18n/index.ts"
-import { MarkdownView } from "./markdown-view.tsx"
-import { CHAT_HELLO, CHAT_SAID } from "./ui/transcript.ts"
+import { riseText } from "./markdown-view.tsx"
+import { CHAT_HELLO, CHAT_SAID, MD, MD_P } from "./ui/transcript.ts"
 
-export function BotHello({ typed }: { typed: boolean }) {
+export function BotHello({ name, typed }: { name: string; typed: boolean }) {
   const type = useRef(typed).current
+  const full = t("bots.hello", { name })
+  const typing = useTyped(full, type)
+  const text = type ? typing : full
   return (
     <article className={CHAT_HELLO} data-tp-part="hello">
       <div className={CHAT_SAID}>
-        {type ? <TypedMarkdown fromStart source={t("bots.hello")} /> : <MarkdownView source={t("bots.hello")} />}
+        <div className={MD}>
+          <p className={MD_P}>{type ? riseText(text) : text}</p>
+        </div>
       </div>
     </article>
   )

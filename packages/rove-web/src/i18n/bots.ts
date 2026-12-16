@@ -195,8 +195,7 @@ export const en = {
     noHidden: "No hidden bots.",
     noVisible: "All bots are hidden.",
     beta: "Beta",
-    hello:
-      "OK, starting over. I no longer remember what we just talked about, but I still know who I am and what I have learned from you. What would you like to do next?",
+    hello: "Hi! I'm {name}. What would you like to talk about today?",
     endpoint: "Claude bots",
     endpointHint: "Where Claude bots send their requests. Empty uses Claude Code's account.",
     endpointUrl: "Endpoint",
@@ -443,7 +442,7 @@ export const zh: typeof en = {
     noHidden: "没有隐藏的 Bot。",
     noVisible: "所有 Bot 都已隐藏。",
     beta: "Beta",
-    hello: "好，从头开始。刚才聊的内容我不记得了，但我是谁、跟你学到过什么，都还在。接下来想做点什么？",
+    hello: "嗨！我是{name}。今天想聊点什么？",
     endpoint: "Claude Bot",
     endpointHint: "Claude Bot 的请求发到这里。留空就用 Claude Code 登录的账号。",
     endpointUrl: "端点",

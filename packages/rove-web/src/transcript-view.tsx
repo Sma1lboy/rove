@@ -450,7 +450,7 @@ export function TranscriptView({
                   </p>
                 )}
                 {startedOver && !ready?.older && entries.find((e) => e.role !== "system")?.role !== "assistant" ? (
-                  <BotHello typed={hello} />
+                  <BotHello name={task.label} typed={hello} />
                 ) : (
                   blank && <p className={s.CHAT_NOTE}>{t(live ? "transcript.started" : "transcript.empty")}</p>
                 )}
