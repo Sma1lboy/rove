@@ -4,8 +4,10 @@ import { t } from "./i18n/index.ts"
 import { appendAndFocus } from "./term-drafts.ts"
 import { type Entry, entryCopyText } from "./transcript-data.ts"
 import { menu, toast } from "./ui.ts"
+import { writeClipboard } from "./ui/copy-button.tsx"
 
 export type EntryActs = {
+  text: (entry: Entry) => string
   copy: (entry: Entry) => void
   quote?: (entry: Entry) => void
   menu?: (e: MouseEvent, entry: Entry) => void
@@ -19,13 +21,13 @@ export function useEntryActs(o: {
 }): EntryActs {
   const { draft, remembers, failed, declined } = o
   return useMemo(() => {
-    const said = (entry: Entry) => entryCopyText(entry, failed, declined).trim()
+    const text = (entry: Entry) => entryCopyText(entry, failed, declined)
+    const said = (entry: Entry) => text(entry).trim()
     const copy = (entry: Entry) =>
-      void navigator.clipboard.writeText(entryCopyText(entry, failed, declined)).then(
-        () => toast(t("transcript.copied")),
-        () => toast(t("menu.copyFailed"), "error"),
+      void writeClipboard(text(entry)).then((ok) =>
+        ok ? toast(t("transcript.copied")) : toast(t("menu.copyFailed"), "error"),
       )
-    if (!draft) return { copy }
+    if (!draft) return { text, copy }
     const draftIn = (text: string | null) => text && appendAndFocus(draft, text)
     const quote = (entry: Entry) => draftIn(replyQuote(said(entry)))
     const openMenu = (e: MouseEvent, entry: Entry) => {
@@ -38,7 +40,7 @@ export function useEntryActs(o: {
       ]
       menu.set({ x: e.clientX, y: e.clientY, target: e.currentTarget as HTMLElement, items })
     }
-    return { copy, quote, menu: remembers ? openMenu : undefined }
+    return { text, copy, quote, menu: remembers ? openMenu : undefined }
   }, [draft, remembers, failed, declined])
 }
 

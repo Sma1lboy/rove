@@ -1,8 +1,8 @@
 import type { DraftCard } from "@sma1lboy/rove-core/cards/cards.ts"
 import { useState } from "react"
 import { t } from "../i18n/index.ts"
-import { toast } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
+import { CopyButton } from "../ui/copy-button.tsx"
 import { Swap } from "../ui/motion.tsx"
 import { Segmented } from "../ui/segmented.tsx"
 import * as s from "../ui/transcript.ts"
@@ -19,11 +19,6 @@ export function DraftCardView({ card, live }: { card: DraftCard | null; live: bo
   const draft = variants[index]
   const whole = draft ? `${draft.subject ? `${draft.subject}\n\n` : ""}${draft.text}` : ""
   const via = card?.send && host?.connected(card.send.via) ? card.send : null
-  const copy = () =>
-    void navigator.clipboard.writeText(whole).then(
-      () => toast(t("transcript.copied")),
-      () => toast(t("menu.copyFailed"), "error"),
-    )
   const send = () => {
     if (!via || !host || !draft) return
     setSent("sending")
@@ -59,9 +54,9 @@ export function DraftCardView({ card, live }: { card: DraftCard | null; live: bo
       </Swap>
       {card?.more ? <p className={s.CARD_NOTE}>{t("transcript.cardMoreVersions", { n: card.more })}</p> : null}
       <div className={s.CARD_FOOT}>
-        <Button disabled={!draft || live} onClick={copy}>
+        <CopyButton disabled={!draft || live} label={t("transcript.copy")} text={whole}>
           {t("transcript.copy")}
-        </Button>
+        </CopyButton>
         {via ? (
           <Button tone="primary" disabled={live || sent === "sending" || sent === "asked"} onClick={send}>
             {sent === "asked"

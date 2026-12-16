@@ -1,4 +1,4 @@
-import { IconArrowBackUp, IconCopy } from "@tabler/icons-react"
+import { IconArrowBackUp } from "@tabler/icons-react"
 import { type ReactNode, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotHello, flyFromComposer } from "./bot-hello.tsx"
@@ -43,6 +43,7 @@ import { useReadingPlace } from "./transcript-place.ts"
 import { FileThumbs, SentReplies, ViaLabel } from "./transcript-via.tsx"
 import { Button } from "./ui/button.tsx"
 import { JumpToLatest } from "./ui/chat-composer.tsx"
+import { CopyButton } from "./ui/copy-button.tsx"
 import { Dots } from "./ui/dots.tsx"
 import * as s from "./ui/transcript.ts"
 import { clock } from "./when.ts"
@@ -178,15 +179,12 @@ const EntryView = memo(function EntryView(props: {
       )}
       {(said.text !== "" || sent.length > 0) && entry.role !== "user" && (
         <footer className={s.CHAT_FOOT} data-tp-part="entry-head">
-          <Button
-            variant="icon"
-            aria-label={t("transcript.copy")}
+          <CopyButton
+            label={t("transcript.copy")}
             title={`${t("transcript.copy")} · ${timeOf(entry.at)}`}
             data-tp-part="entry-copy"
-            onClick={() => acts.copy(entry)}
-          >
-            <IconCopy aria-hidden="true" />
-          </Button>
+            text={() => acts.text(entry)}
+          />
           {acts.quote && (
             <Button
               variant="icon"

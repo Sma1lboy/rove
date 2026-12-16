@@ -5113,6 +5113,12 @@
     }
   },
   "phone.list": { "phones": [] },
+  "phone.pair": {
+    "link": "https://relay.example.com/pair#demo-link",
+    "code": "48213907",
+    "server": "https://relay.example.com",
+    "device": "demo-mac"
+  },
   "guest.list": { "links": [] },
   "mcp.status": {
     "enabled": false,

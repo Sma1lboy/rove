@@ -38,11 +38,13 @@ const ENTRIES: readonly { from: string; reach: (page: Page) => Promise<string | 
     from: "a message in a thread",
     reach: async (page) => {
       await page.locator(`[data-group-chat] ${MSG}`).first().tap()
-      await page.locator('[data-group-chat] [data-msg-action="thread"]').first().tap()
+      await page.locator('[data-group-chat] [data-msg-action="more"]').first().tap()
+      await page.getByRole("menuitem", { name: "Thread" }).tap()
       const row = page.locator(`[data-group-thread] ${MSG}`).first()
       const text = await row.locator(".msg-tail").innerText()
       await row.tap()
-      await row.locator('[data-msg-action="hand"]').tap()
+      await row.locator('[data-msg-action="more"]').tap()
+      await page.getByRole("menuitem", { name: "Hand off…" }).tap()
       return text
     },
     lands: "[data-group-thread] [data-sent]",
@@ -53,7 +55,8 @@ const ENTRIES: readonly { from: string; reach: (page: Page) => Promise<string | 
       const row = page.locator(`[data-group-chat] ${MSG}`).first()
       const text = await row.locator(".msg-tail").innerText()
       await row.tap()
-      await row.locator('[data-msg-action="hand"]').tap()
+      await row.locator('[data-msg-action="more"]').tap()
+      await page.getByRole("menuitem", { name: "Hand off…" }).tap()
       return text
     },
     lands: "[data-group-chat] [data-sent]",

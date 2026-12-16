@@ -25,6 +25,7 @@ import {
   PhoneConnectorSection,
   PhoneConnectorStackRow,
 } from "./ui/connectors-phone.tsx"
+import { writeClipboard } from "./ui/copy-button.tsx"
 import { PhoneGroup } from "./ui/phone.tsx"
 import {
   MACHINE_DETAIL,
@@ -93,10 +94,7 @@ function GithubMark() {
 }
 
 function copyCode(code: string): void {
-  navigator.clipboard.writeText(code).then(
-    () => toast(c("codeCopied")),
-    () => {},
-  )
+  void writeClipboard(code).then((ok) => (ok ? toast(c("codeCopied")) : toast(t("menu.copyFailed"), "error")))
 }
 
 function DeviceFlow({ login, onCancel }: { login: LoginState; onCancel: () => void }) {

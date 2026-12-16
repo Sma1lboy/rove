@@ -15,6 +15,7 @@ import {
   PhoneConnectorHeader,
   PhoneConnectorSection,
 } from "./ui/connectors-phone.tsx"
+import { CopiedLabel, CopiedNote, CopyButton, useCopied } from "./ui/copy-button.tsx"
 import { errorText } from "./ui/dialogs.tsx"
 import { Fact } from "./ui/fact.tsx"
 import { PhoneGroup } from "./ui/phone.tsx"
@@ -43,13 +44,6 @@ interface McpTokenReply {
 }
 
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
-
-function copyText(text: string): void {
-  navigator.clipboard.writeText(text).then(
-    () => toast(c("mcpCopied")),
-    () => {},
-  )
-}
 
 function clientJsonSnippet(status: McpStatus, token: string | null): string {
   if (status.enabled && status.endpointUrl) {
@@ -153,11 +147,9 @@ export function McpConnector({ model }: { model: AppModel }) {
     }
   }
 
-  const copyConfig = async () => {
-    if (!status) return
-    const activeToken = status.enabled ? (token ?? (await fetchToken())) : null
-    copyText(clientJsonSnippet(status, activeToken))
-  }
+  const config = async () =>
+    status && clientJsonSnippet(status, status.enabled ? (token ?? (await fetchToken())) : null)
+  const configCopy = useCopied()
 
   const modePicks = [
     { value: "full", label: c("mcpModeFull") },
@@ -225,9 +217,10 @@ export function McpConnector({ model }: { model: AppModel }) {
                       <p className="m-0 text-meta text-error">{status.lastError}</p>
                     </div>
                   )}
-                  <PhoneConnectorActionRow tone="accent" disabled={busy} onClick={() => void copyConfig()}>
-                    {c("mcpCopyConfig")}
+                  <PhoneConnectorActionRow tone="accent" disabled={busy} onClick={() => void configCopy.copy(config)}>
+                    <CopiedLabel done={configCopy.done}>{c("mcpCopyConfig")}</CopiedLabel>
                   </PhoneConnectorActionRow>
+                  <CopiedNote done={configCopy.done} />
                   {status.enabled && (
                     <PhoneConnectorActionRow tone="danger" disabled={busy} onClick={() => setConfirmRotate(true)}>
                       {c("mcpRotate")}
@@ -285,7 +278,9 @@ export function McpConnector({ model }: { model: AppModel }) {
               </Fact>
               <Fact term={c("mcpStdio")}>
                 <code className="min-w-0 select-all break-all">{stdioCommand(status.mode)}</code>
-                <Button onClick={() => copyText(stdioCommand(status.mode))}>{c("inboxCopy")}</Button>
+                <CopyButton label={c("inboxCopy")} text={stdioCommand(status.mode)}>
+                  {c("inboxCopy")}
+                </CopyButton>
               </Fact>
               {status.enabled && (
                 <>
@@ -294,7 +289,9 @@ export function McpConnector({ model }: { model: AppModel }) {
                       {status.endpointUrl ?? `http://${status.host}:${status.configuredPort}/mcp`}
                     </code>
                     {status.endpointUrl && (
-                      <Button onClick={() => copyText(status.endpointUrl as string)}>{c("inboxCopy")}</Button>
+                      <CopyButton label={c("inboxCopy")} text={status.endpointUrl}>
+                        {c("inboxCopy")}
+                      </CopyButton>
                     )}
                   </Fact>
                   <Fact term={c("mcpToken")}>
@@ -309,9 +306,9 @@ export function McpConnector({ model }: { model: AppModel }) {
                 </>
               )}
               <Fact term={c("mcpSnippet")}>
-                <Button disabled={busy} onClick={() => void copyConfig()}>
+                <CopyButton disabled={busy} label={c("mcpCopyConfig")} text={config}>
                   {c("mcpCopyConfig")}
-                </Button>
+                </CopyButton>
               </Fact>
             </dl>
           )}

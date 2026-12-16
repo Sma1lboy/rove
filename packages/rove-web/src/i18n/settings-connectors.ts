@@ -34,7 +34,6 @@ export const connectorsEn = {
   phoneDevice:
     "Both last 15 minutes. A scanned phone pairs as {device}; every device shows in the list below once it connects, where you can forget it.",
   phoneCopy: "Copy link",
-  phoneCopied: "Link copied",
   phoneCodeCopy: "Copy code",
   phoneCodeCopied: "Code copied",
   phoneFailed: "Couldn't make a pairing code: {error}",
@@ -164,7 +163,6 @@ export const connectorsEn = {
   inboxCreated: "This is the only time the token is shown. Copy what you need before you close this.",
   inboxCommand: "Try it",
   inboxCopy: "Copy",
-  inboxCopied: "Copied",
   inboxCopyPrompt: "Copy prompt for the agent",
   inboxCopyPromptNote:
     "The prompt has everything the agent needs to send: installing age, the envelope, the limits and how to retry.",
@@ -191,7 +189,6 @@ export const connectorsEn = {
   mcpStdio: "Stdio command",
   mcpSnippet: "Client config",
   mcpCopyConfig: "Copy JSON config",
-  mcpCopied: "Copied",
 }
 
 export const connectorsZh: typeof connectorsEn = {
@@ -229,7 +226,6 @@ export const connectorsZh: typeof connectorsEn = {
   phoneDevice:
     "两种方式都是 15 分钟内有效。扫码的手机会以 {device} 的名字配对；设备连上之后都出现在下方列表里，可以在那里移除。",
   phoneCopy: "复制链接",
-  phoneCopied: "链接已复制",
   phoneCodeCopy: "复制配对码",
   phoneCodeCopied: "配对码已复制",
   phoneFailed: "生成配对码失败：{error}",
@@ -355,7 +351,6 @@ export const connectorsZh: typeof connectorsEn = {
   inboxCreated: "token 只在这里显示这一次。关掉之前把需要的都复制下来。",
   inboxCommand: "试一下",
   inboxCopy: "复制",
-  inboxCopied: "已复制",
   inboxCopyPrompt: "复制给 agent 的提示词",
   inboxCopyPromptNote: "提示词里有对方发送所需的一切：安装 age、信封格式、频率限制和重试方式。",
   inboxDone: "完成",
@@ -381,5 +376,4 @@ export const connectorsZh: typeof connectorsEn = {
   mcpStdio: "Stdio 命令",
   mcpSnippet: "客户端配置",
   mcpCopyConfig: "复制 JSON 配置",
-  mcpCopied: "已复制",
 }
