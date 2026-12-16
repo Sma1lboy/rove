@@ -1,41 +1,11 @@
-import { spawn } from "node:child_process"
 import path from "node:path"
 import type { BinaryStatus } from "@sma1lboy/rove-core/engine/account-detect.ts"
 import type { EngineStatus } from "@sma1lboy/rove-core/engine/engine-status.ts"
 import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
+import { type VersionRunner, parseVersionOutput, runVersionCommand } from "./version-command.ts"
 
-const VERSION_PROBE_MS = 3000
-const MAX_OUTPUT = 4096
-
-export type VersionRunner = (bin: string, args: readonly string[]) => Promise<string | null>
-
-export function parseVersionOutput(output: string): string | null {
-  return /\b\d+(?:\.\d+)+(?:-[0-9A-Za-z.]+)?\b/.exec(output)?.[0] ?? null
-}
-
-export const runVersionCommand: VersionRunner = (bin, args) =>
-  new Promise((resolve) => {
-    let out = ""
-    let child: ReturnType<typeof spawn>
-    try {
-      child = spawn(bin, [...args], { stdio: ["ignore", "pipe", "ignore"] })
-    } catch {
-      return resolve(null)
-    }
-    const timer = setTimeout(() => child.kill("SIGKILL"), VERSION_PROBE_MS)
-    child.stdout?.on("data", (b: Buffer) => {
-      if (out.length < MAX_OUTPUT) out += b.toString()
-    })
-    child.on("error", () => {
-      clearTimeout(timer)
-      resolve(null)
-    })
-    child.on("close", (code) => {
-      clearTimeout(timer)
-      resolve(code === 0 ? out : null)
-    })
-  })
+export { type VersionRunner, parseVersionOutput, runVersionCommand }
 
 export async function readEngineVersion(
   vendor: VendorId,

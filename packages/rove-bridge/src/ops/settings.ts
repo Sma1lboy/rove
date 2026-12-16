@@ -20,7 +20,7 @@ import { loadModRegistry, removeModEntry } from "@sma1lboy/rove-daemon/mods/regi
 import { BridgeError } from "../protocol.ts"
 import { type UsageStore, usageStore } from "../usage-store.ts"
 import { bool, flag, optText, tabId, taskId, text } from "./args.ts"
-import type { OpTable } from "./types.ts"
+import type { Args, BridgeApi, OpTable } from "./types.ts"
 
 const MOD_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
 const MOD_SPEC = /^[A-Za-z0-9][\w.-]*\/[\w.-]+(\/[\w.-]+)*$/
@@ -94,6 +94,102 @@ interface DaemonStatus {
   readonly taskCount?: number
 }
 
+async function runDaemonInfo(deps: SettingsDeps, api: BridgeApi) {
+  const status = await api.rpc<DaemonStatus>("daemon.status", {})
+  return {
+    daemonVersion: status.roveVersion ?? null,
+    bridgeVersion: deps.bridgeVersion,
+    stale: isDaemonVersionStale(status.roveVersion, deps.bridgeVersion),
+    ...(status.uptimeMs !== undefined ? { uptimeMs: status.uptimeMs } : {}),
+    ...(status.startedAt !== undefined ? { startedAt: status.startedAt } : {}),
+    ...(status.taskCount !== undefined ? { taskCount: status.taskCount } : {}),
+    ...(status.attachedClients !== undefined ? { attachedClients: status.attachedClients } : {}),
+    ...(status.automationHold !== undefined ? { automationHold: status.automationHold } : {}),
+  }
+}
+
+function listPlugins(deps: SettingsDeps) {
+  return {
+    plugins: deps.listMods().map((p) => ({
+      id: p.id,
+      name: p.name,
+      description: p.description,
+      icon: p.icon,
+      version: p.version,
+      enabled: p.enabled,
+      linked: p.linked,
+      platformOk: p.platformOk,
+      hooksDeclared: p.hooksDeclared,
+      updateAvailable: p.updateAvailable,
+      declares: p.declares,
+      lastRun: p.lastRun
+        ? { at: p.lastRun.at, label: p.lastRun.label, ok: p.lastRun.ok, running: p.lastRun.running }
+        : null,
+    })),
+  }
+}
+
+async function runPluginsMarket(deps: SettingsDeps, args: Args) {
+  const query = typeof args.query === "string" ? args.query.trim().slice(0, 80) : ""
+  const { entries, offline } = await deps.market(query || undefined)
+  const installed = new Set(
+    deps
+      .listMods()
+      .filter((p) => !p.linked)
+      .map((p) => p.source.toLowerCase()),
+  )
+  return {
+    offline,
+    entries: entries.map((e) => ({
+      ref: e.ref,
+      desc: e.desc,
+      stars: e.stars ?? null,
+      firstParty: e.firstParty === true,
+      installed: installed.has(e.ref.toLowerCase()),
+    })),
+  }
+}
+
+function runFeedbackSend(args: Args, api: BridgeApi) {
+  const argv = [flag("title", text(args, "title", 200).trim()), flag("body", text(args, "body", 10_000))]
+  const kind = optText(args, "kind", 16)
+  if (kind !== undefined) {
+    if (!isFeedbackKind(kind)) throw new BridgeError("BAD_ARGS", `kind must be one of ${FEEDBACK_KINDS.join(", ")}`)
+    argv.push(flag("kind", kind))
+  }
+  return api.verb("feedback", argv)
+}
+
+function runPluginSetEnabled(deps: SettingsDeps, args: Args) {
+  const id = text(args, "id", 64)
+  if (!MOD_ID.test(id) || !deps.modIds().includes(id)) {
+    throw new BridgeError("BAD_ARGS", `${id} is not an installed mod`)
+  }
+  const enabled = bool(args, "enabled")
+  deps.setModEnabled(id, enabled)
+  return { id, enabled }
+}
+
+function runPluginRemove(deps: SettingsDeps, args: Args) {
+  const id = text(args, "id", 64)
+  if (!MOD_ID.test(id) || !deps.modIds().includes(id)) {
+    throw new BridgeError("BAD_ARGS", `${id} is not an installed mod`)
+  }
+  return { id, ...deps.removeMod(id) }
+}
+
+function listBuiltinMods(deps: SettingsDeps) {
+  const installed = new Set(deps.installedMods())
+  return {
+    mods: BUILTIN_MODS.map((mod) => ({
+      id: mod.id,
+      name: mod.name,
+      description: mod.description,
+      installed: installed.has(mod.id),
+    })),
+  }
+}
+
 export function createSettingsOps(deps: SettingsDeps): OpTable {
   return {
     "usage.get": {
@@ -112,43 +208,14 @@ export function createSettingsOps(deps: SettingsDeps): OpTable {
       kind: "read",
       destructive: false,
       wraps: "daemon RPC daemon.status, compared with the bridge's own Rove build (isDaemonVersionStale)",
-      async run(_args, { api }) {
-        const status = await api.rpc<DaemonStatus>("daemon.status", {})
-        return {
-          daemonVersion: status.roveVersion ?? null,
-          bridgeVersion: deps.bridgeVersion,
-          stale: isDaemonVersionStale(status.roveVersion, deps.bridgeVersion),
-          ...(status.uptimeMs !== undefined ? { uptimeMs: status.uptimeMs } : {}),
-          ...(status.startedAt !== undefined ? { startedAt: status.startedAt } : {}),
-          ...(status.taskCount !== undefined ? { taskCount: status.taskCount } : {}),
-          ...(status.attachedClients !== undefined ? { attachedClients: status.attachedClients } : {}),
-          ...(status.automationHold !== undefined ? { automationHold: status.automationHold } : {}),
-        }
-      },
+      run: (_args, { api }) => runDaemonInfo(deps, api),
     },
     "plugins.list": {
       kind: "read",
       destructive: false,
       wraps: "settings Mods section's readModRows (registry + manifest + last run)",
       async run() {
-        return {
-          plugins: deps.listMods().map((p) => ({
-            id: p.id,
-            name: p.name,
-            description: p.description,
-            icon: p.icon,
-            version: p.version,
-            enabled: p.enabled,
-            linked: p.linked,
-            platformOk: p.platformOk,
-            hooksDeclared: p.hooksDeclared,
-            updateAvailable: p.updateAvailable,
-            declares: p.declares,
-            lastRun: p.lastRun
-              ? { at: p.lastRun.at, label: p.lastRun.label, ok: p.lastRun.ok, running: p.lastRun.running }
-              : null,
-          })),
-        }
+        return listPlugins(deps)
       },
     },
     "plugin.setEnabled": {
@@ -156,39 +223,14 @@ export function createSettingsOps(deps: SettingsDeps): OpTable {
       destructive: true,
       wraps: "settings Mods section's setModEnabled (mods.json; the daemon file-watches it)",
       async run(args) {
-        const id = text(args, "id", 64)
-        if (!MOD_ID.test(id) || !deps.modIds().includes(id)) {
-          throw new BridgeError("BAD_ARGS", `${id} is not an installed mod`)
-        }
-        const enabled = bool(args, "enabled")
-        deps.setModEnabled(id, enabled)
-        return { id, enabled }
+        return runPluginSetEnabled(deps, args)
       },
     },
     "plugins.market": {
       kind: "read",
       destructive: false,
       wraps: "`rove mod search`: Rove's own mods plus GitHub repositories tagged rove-mod",
-      async run(args) {
-        const query = typeof args.query === "string" ? args.query.trim().slice(0, 80) : ""
-        const { entries, offline } = await deps.market(query || undefined)
-        const installed = new Set(
-          deps
-            .listMods()
-            .filter((p) => !p.linked)
-            .map((p) => p.source.toLowerCase()),
-        )
-        return {
-          offline,
-          entries: entries.map((e) => ({
-            ref: e.ref,
-            desc: e.desc,
-            stars: e.stars ?? null,
-            firstParty: e.firstParty === true,
-            installed: installed.has(e.ref.toLowerCase()),
-          })),
-        }
-      },
+      run: (args) => runPluginsMarket(deps, args),
     },
     "plugin.install": {
       kind: "write",
@@ -206,11 +248,7 @@ export function createSettingsOps(deps: SettingsDeps): OpTable {
       destructive: true,
       wraps: "`rove mod unlink` for a linked mod (files stay), `rove mod uninstall` for an installed one",
       async run(args) {
-        const id = text(args, "id", 64)
-        if (!MOD_ID.test(id) || !deps.modIds().includes(id)) {
-          throw new BridgeError("BAD_ARGS", `${id} is not an installed mod`)
-        }
-        return { id, ...deps.removeMod(id) }
+        return runPluginRemove(deps, args)
       },
     },
     "builtinMods.list": {
@@ -218,15 +256,7 @@ export function createSettingsOps(deps: SettingsDeps): OpTable {
       destructive: false,
       wraps: "builtin-mods.json: the first-party mods (Kanban, Issues) and which are installed",
       async run() {
-        const installed = new Set(deps.installedMods())
-        return {
-          mods: BUILTIN_MODS.map((mod) => ({
-            id: mod.id,
-            name: mod.name,
-            description: mod.description,
-            installed: installed.has(mod.id),
-          })),
-        }
+        return listBuiltinMods(deps)
       },
     },
     "builtinMod.setInstalled": {
@@ -245,16 +275,7 @@ export function createSettingsOps(deps: SettingsDeps): OpTable {
       kind: "write",
       destructive: true,
       wraps: "rove api feedback (GitHub issue on the Rove repo via gh; a prefilled new-issue link when gh cannot file)",
-      run(args, { api }) {
-        const argv = [flag("title", text(args, "title", 200).trim()), flag("body", text(args, "body", 10_000))]
-        const kind = optText(args, "kind", 16)
-        if (kind !== undefined) {
-          if (!isFeedbackKind(kind))
-            throw new BridgeError("BAD_ARGS", `kind must be one of ${FEEDBACK_KINDS.join(", ")}`)
-          argv.push(flag("kind", kind))
-        }
-        return api.verb("feedback", argv)
-      },
+      run: (args, { api }) => runFeedbackSend(args, api),
     },
   }
 }

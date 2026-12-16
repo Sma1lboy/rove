@@ -1,13 +1,8 @@
 import { basename, dirname } from "node:path"
-import { argvToParams } from "@sma1lboy/rove-api/cli/api/invoke.ts"
-import { AUTO_MACHINE } from "@sma1lboy/rove-core/machines/forward.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
-import { MULTI_REPO_CAP } from "@sma1lboy/rove-daemon/task-tree"
 import { BridgeError, optBool, optInt, optStr } from "../protocol.ts"
-import { absPath, bool, flag, isAbsPath, oneOf, optOneOf, optShellLine, optText, taskId, text } from "./args.ts"
-import { commandFromTask } from "./tasks-command-from.ts"
+import { absPath, bool, flag, oneOf, optText, taskId, text } from "./args.ts"
 import {
-  checkAgentEngines,
   cloneFolder,
   cloneSource,
   cloneTargets,
@@ -18,39 +13,16 @@ import {
   model,
   optGitRef,
   optModel,
-  parseAgents,
-  promptOn,
-  remoteRepoRef,
   taskOpDeps,
   waitingClones,
 } from "./tasks-shared.ts"
+import { SPAWN_PROMPT_MAX, SPAWN_STATUSES, scheduledStart, spawnTask } from "./tasks-spawn.ts"
 import type { Args, OpContext, OpSpec, OpTable } from "./types.ts"
 
-const STATUSES = ["backlog", "in_progress", "in_review", "done", "canceled", "error"] as const
+const STATUSES = SPAWN_STATUSES
 const DIRECTIONS = ["up", "down", "top"] as const
 const SIDES = ["before", "after"] as const
-const PROMPT_MAX = 100_000
-
-function extraRepos(args: Args): Array<{ repo: string; baseRef?: string }> {
-  const raw = args.extraRepos
-  if (raw === undefined || raw === null) return []
-  if (!Array.isArray(raw)) throw new BridgeError("BAD_ARGS", "extraRepos must be an array")
-  if (raw.length + 1 > MULTI_REPO_CAP) throw new BridgeError("BAD_ARGS", `a task spans at most ${MULTI_REPO_CAP} repos`)
-  return raw.map((entry, i) => {
-    const item: Args = typeof entry === "object" && entry !== null ? (entry as Args) : {}
-    const repo = absPath(item, "repo")
-    const baseRef = optGitRef(item, "baseRef")
-    if (!repo) throw new BridgeError("BAD_ARGS", `extraRepos[${i}].repo is required`)
-    return { repo, ...(baseRef ? { baseRef } : {}) }
-  })
-}
-
-function scheduledStart(args: Args): { at: string; prompt: string } | undefined {
-  if (args.scheduleAt === undefined || args.scheduleAt === null || args.scheduleAt === "") return undefined
-  const at = text(args, "scheduleAt", 40)
-  if (!Number.isFinite(Date.parse(at))) throw new BridgeError("BAD_ARGS", "scheduleAt must be an ISO-8601 time")
-  return { at, prompt: text(args, "schedulePrompt", PROMPT_MAX) }
-}
+const PROMPT_MAX = SPAWN_PROMPT_MAX
 
 function write(wraps: string, run: OpSpec["run"], destructive = false): OpSpec {
   return { kind: "write", destructive, wraps, run: async (args, ctx) => run(args, ctx) }
@@ -59,159 +31,6 @@ function write(wraps: string, run: OpSpec["run"], destructive = false): OpSpec {
 async function done(call: Promise<unknown>): Promise<Record<string, never>> {
   await call
   return {}
-}
-
-function withClones(args: Args, targets: readonly { dir: string }[]): Args {
-  if (targets.length === 0) return args
-  if (args.machine || args.sandbox || optBool(args, "shell")) {
-    throw new BridgeError("BAD_ARGS", "clones are made on this machine: no machine, sandbox or shell")
-  }
-  const given = Array.isArray(args.extraRepos) ? args.extraRepos : []
-  const all = [...(args.repo ? [{ repo: args.repo }] : []), ...given, ...targets.map((c) => ({ repo: c.dir }))]
-  const [first, ...rest] = all as Args[]
-  return { ...args, repo: first?.repo, extraRepos: rest }
-}
-
-async function spawn(raw: Args, ctx: OpContext): Promise<unknown> {
-  const targets = await cloneTargets(raw, MULTI_REPO_CAP)
-  const clones = waitingClones(targets)
-  const args = withClones(raw, targets)
-  const asked = optText(args, "machine", 64)
-  const auto = asked === AUTO_MACHINE
-  const sandbox = optOneOf(args, "sandbox", ["e2b"])
-  const repo = (asked && !auto) || sandbox ? remoteRepoRef(args, "repo") : absPath(args, "repo")
-  const title = optText(args, "title", 200)
-  const prompt = optText(args, "prompt", PROMPT_MAX)
-  const branch = optGitRef(args, "branch")
-  const baseBranch = optGitRef(args, "baseBranch")
-  const mdl = optModel(args)
-  const effort =
-    args.effort === undefined || args.effort === null || args.effort === "" ? undefined : effortLevel(args, "effort")
-  const count = optInt(args, "count", 1, 10)
-  const agentsGiven = args.agents !== undefined && args.agents !== null && args.agents !== ""
-  const status = optOneOf(args, "status", STATUSES)
-  const pin = optBool(args, "pin")
-  const engineGiven = args.engine !== undefined && args.engine !== null && args.engine !== ""
-  const extras = extraRepos(args)
-  const clone = optBool(args, "clone")
-  const hereOnly =
-    extras.length > 0 || count !== undefined || agentsGiven || args.commandFrom || args.scheduleAt || args.start
-  if (sandbox && (asked || hereOnly || clone || optBool(args, "noWorktree") || optBool(args, "shell"))) {
-    throw new BridgeError(
-      "BAD_ARGS",
-      "sandbox takes one repo here and a prompt: no machine, clone, count, agents, start, schedule, shell or noWorktree",
-    )
-  }
-  const machine = !auto ? asked : hereOnly ? undefined : await taskOpDeps.autoMachine(repo, baseBranch)
-  if (clone && !machine) throw new BridgeError("BAD_ARGS", "clone needs a machine")
-  if (clone && isAbsPath(repo, "win32")) throw new BridgeError("BAD_ARGS", "clone needs a repo id, not a path")
-  if (extras.length > 0 && machine)
-    throw new BridgeError("BAD_ARGS", "a multi-repo task must keep every repo on this machine")
-
-  const parallel = count !== undefined || agentsGiven
-  const there = machine !== undefined && (optBool(args, "engineThere") === true || parallel) ? machine : undefined
-  if (count !== undefined && agentsGiven) throw new BridgeError("BAD_ARGS", "count and agents are exclusive")
-  const noWorktree = optBool(args, "noWorktree") === true
-  if (noWorktree && (!machine || there || clone || branch || baseBranch)) {
-    throw new BridgeError(
-      "BAD_ARGS",
-      "noWorktree takes a machine with the agent here, and no clone, branch or baseBranch",
-    )
-  }
-  if (parallel && !prompt) throw new BridgeError("BAD_ARGS", "count/agents need a prompt")
-  const later = scheduledStart(args)
-  const start = optBool(args, "start")
-  if ((later || start) && (parallel || prompt || machine || (later && start))) {
-    throw new BridgeError(
-      "BAD_ARGS",
-      "start and a scheduled start each take no prompt, count, agents, machine or each other",
-    )
-  }
-  const shell = optBool(args, "shell")
-  const shellLine = shell ? optShellLine(args, "type") : undefined
-  if (shell && (parallel || prompt || machine || later || start || engineGiven || mdl || effort)) {
-    throw new BridgeError("BAD_ARGS", "shell takes no prompt, engine, model, effort, machine or scheduled start")
-  }
-  if (parallel && branch) throw new BridgeError("BAD_ARGS", "branch cannot be shared by parallel tasks")
-  if (agentsGiven && engineGiven) throw new BridgeError("BAD_ARGS", "engine conflicts with agents")
-  const plan = agentsGiven ? parseAgents(args) : undefined
-  if (plan && !machine) await checkAgentEngines(plan, ctx)
-  const engine = !engineGiven ? undefined : there ? text(args, "engine", 64) : await engineId(args, "engine", ctx)
-
-  const carried = await commandFromTask(args, ctx, { engine, machine, parallel })
-
-  const argv = [flag("repo", repo)]
-  if (machine && !there) argv.push(flag("workspace-on", machine))
-  if (clone) argv.push(flag("clone", "true"))
-  if (sandbox) argv.push(flag("sandbox", sandbox))
-  for (const extra of extras) argv.push(flag("repo", extra.repo))
-  for (const extra of extras) if (extra.baseRef) argv.push(flag("base-for", `${extra.repo}=${extra.baseRef}`))
-  if (title) argv.push(flag("title", title))
-  if (branch) argv.push(flag("branch", branch))
-  if (baseBranch) argv.push(flag("base-branch", baseBranch))
-  if (noWorktree) argv.push(flag("no-worktree", "true"))
-  if (engine) argv.push(flag("command", carried ?? engine))
-  if (effort) argv.push(flag("effort", effort))
-  if (mdl) argv.push(flag("model", mdl))
-  if (count !== undefined) argv.push(flag("count", count))
-  if (plan) argv.push(flag("agents", plan.map((p) => `${p.id}:${p.n}`).join(",")))
-  if (status) argv.push(flag("status", status))
-  if (pin) argv.push(flag("pin", "true"))
-  if (prompt) argv.push(flag("prompt", there ? await promptOn(there, prompt) : prompt))
-  if (start) argv.push(flag("start", "true"))
-  if (shell) {
-    const cut = await ctx.api.verb<{ taskId?: string }>("add", [...argv, flag("worktree-only", "true")])
-    if (typeof cut.taskId !== "string") throw new BridgeError("BAD_RESULT", "add returned no task id")
-    await ctx.api.rpc("task.worktreeOnly", { taskId: cut.taskId, on: false })
-    const line = shellLine ? [flag("type", shellLine)] : []
-    await ctx.api.verb("tab-new", [flag("task-id", cut.taskId), flag("kind", "shell"), "--own", ...line])
-    return { taskIds: [cut.taskId] }
-  }
-  if (later) {
-    const pending = await ctx.api.rpc<{ id: string }>("pendingStart.add", {
-      ...later,
-      title: title ?? deriveTitleFromPrompt(later.prompt),
-      repo: targets.find((c) => c.dir === repo)?.url ?? repo,
-      create: { via: "add", params: argvToParams("add", argv) },
-      ...(clones.length > 0 ? { clones } : {}),
-    })
-    if (engine) taskOpDeps.rememberEngine(engine)
-    return { taskIds: [], pendingStartId: pending.id }
-  }
-
-  if (optBool(args, "background") || clones.length > 0) {
-    if (!prompt || there || !(sandbox || clone || targets.length > 0)) {
-      throw new BridgeError(
-        "BAD_ARGS",
-        "background takes a prompt and a new sandbox, a repo to clone, or a clone on another machine",
-      )
-    }
-    const { prompt: _prompt, ...params } = argvToParams("add", argv)
-    const pending = await ctx.api.rpc<{ id: string }>("pendingStart.add", {
-      at: new Date().toISOString(),
-      prompt,
-      title: title ?? deriveTitleFromPrompt(prompt),
-      repo: targets.find((c) => c.dir === repo)?.url ?? repo,
-      launch: true,
-      create: { via: "add", params },
-      ...(clones.length > 0 ? { clones } : {}),
-    })
-    if (engine && !there) taskOpDeps.rememberEngine(engine)
-    return { taskIds: [], pendingStartId: pending.id }
-  }
-
-  const res = await ctx.api.verb<{
-    taskId?: string
-    groupId?: string
-    tasks?: ReadonlyArray<{ taskId?: string }>
-  }>("add", argv, there)
-  if (engine && !there) taskOpDeps.rememberEngine(engine)
-  if (Array.isArray(res.tasks)) {
-    const taskIds = res.tasks.flatMap((t) => (typeof t.taskId === "string" ? [t.taskId] : []))
-    return { taskIds, ...(res.groupId ? { groupId: res.groupId } : {}) }
-  }
-  if (typeof res.taskId !== "string") throw new BridgeError("BAD_RESULT", "add returned no task id")
-  return { taskIds: [res.taskId], ...(auto && machine ? { machine } : {}) }
 }
 
 const PROGRESS_GAP_MS = 150
@@ -297,7 +116,7 @@ async function archive(args: Args, ctx: OpContext): Promise<unknown> {
 export const TASK_WRITE_OPS: OpTable = {
   "task.spawn": write(
     "verb add (`shell`: add --worktree-only + rpc task.worktreeOnly off + tab-new --kind shell --own)",
-    spawn,
+    spawnTask,
   ),
   "task.rename": write("verb update --task-id --title", (a, c) =>
     done(c.api.verb("update", [flag("task-id", taskId(a)), flag("title", text(a, "title", 200))])),

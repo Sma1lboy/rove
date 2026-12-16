@@ -72,6 +72,35 @@ export function ansi256ToRgb(index: number): RGB {
   return ANSI_256_PALETTE[index] ?? BLACK
 }
 
+const SGR_SET_ATTR: Readonly<Record<number, number>> = {
+  1: ATTR.BOLD,
+  2: ATTR.DIM,
+  3: ATTR.ITALIC,
+  4: ATTR.UNDERLINE,
+  5: ATTR.BLINK,
+  6: ATTR.BLINK,
+  7: ATTR.INVERSE,
+  8: ATTR.HIDDEN,
+  9: ATTR.STRIKETHROUGH,
+}
+
+const SGR_CLEAR_ATTR: Readonly<Record<number, number>> = {
+  22: ATTR.BOLD | ATTR.DIM,
+  23: ATTR.ITALIC,
+  24: ATTR.UNDERLINE,
+  25: ATTR.BLINK,
+  27: ATTR.INVERSE,
+  28: ATTR.HIDDEN,
+  29: ATTR.STRIKETHROUGH,
+}
+
+function parseExtendedColor(params: readonly number[], i: number): { color?: RGB; step: number } {
+  const sub = params[i + 1]
+  if (sub === 5) return { color: ansi256ToRgb(params[i + 2] ?? 0), step: 3 }
+  if (sub === 2) return { color: [params[i + 2] ?? 0, params[i + 3] ?? 0, params[i + 4] ?? 0], step: 5 }
+  return { step: 1 }
+}
+
 function applySgr(prev: Style, rawParams: readonly string[]): Style {
   const params: number[] =
     rawParams.length === 0 ? [0] : rawParams.map((p) => (p === "" ? 0 : Number.parseInt(p, 10) || 0))
@@ -86,150 +115,29 @@ function applySgr(prev: Style, rawParams: readonly string[]): Style {
       fg = undefined
       bg = undefined
       attr = 0
-      i += 1
-      continue
-    }
-    if (p === 1) {
-      attr |= ATTR.BOLD
-      i += 1
-      continue
-    }
-    if (p === 2) {
-      attr |= ATTR.DIM
-      i += 1
-      continue
-    }
-    if (p === 3) {
-      attr |= ATTR.ITALIC
-      i += 1
-      continue
-    }
-    if (p === 4) {
-      attr |= ATTR.UNDERLINE
-      i += 1
-      continue
-    }
-    if (p === 5 || p === 6) {
-      attr |= ATTR.BLINK
-      i += 1
-      continue
-    }
-    if (p === 7) {
-      attr |= ATTR.INVERSE
-      i += 1
-      continue
-    }
-    if (p === 8) {
-      attr |= ATTR.HIDDEN
-      i += 1
-      continue
-    }
-    if (p === 9) {
-      attr |= ATTR.STRIKETHROUGH
-      i += 1
-      continue
-    }
-    if (p === 22) {
-      attr &= ~(ATTR.BOLD | ATTR.DIM)
-      i += 1
-      continue
-    }
-    if (p === 23) {
-      attr &= ~ATTR.ITALIC
-      i += 1
-      continue
-    }
-    if (p === 24) {
-      attr &= ~ATTR.UNDERLINE
-      i += 1
-      continue
-    }
-    if (p === 25) {
-      attr &= ~ATTR.BLINK
-      i += 1
-      continue
-    }
-    if (p === 27) {
-      attr &= ~ATTR.INVERSE
-      i += 1
-      continue
-    }
-    if (p === 28) {
-      attr &= ~ATTR.HIDDEN
-      i += 1
-      continue
-    }
-    if (p === 29) {
-      attr &= ~ATTR.STRIKETHROUGH
-      i += 1
-      continue
-    }
-    if (p >= 30 && p <= 37) {
+    } else if (SGR_SET_ATTR[p] !== undefined) {
+      attr |= SGR_SET_ATTR[p]
+    } else if (SGR_CLEAR_ATTR[p] !== undefined) {
+      attr &= ~SGR_CLEAR_ATTR[p]
+    } else if (p >= 30 && p <= 37) {
       fg = ansi256ToRgb(p - 30)
-      i += 1
-      continue
-    }
-    if (p >= 90 && p <= 97) {
+    } else if (p >= 90 && p <= 97) {
       fg = ansi256ToRgb(p - 90 + 8)
-      i += 1
-      continue
-    }
-    if (p === 39) {
+    } else if (p === 39) {
       fg = undefined
-      i += 1
-      continue
-    }
-    if (p >= 40 && p <= 47) {
+    } else if (p >= 40 && p <= 47) {
       bg = ansi256ToRgb(p - 40)
-      i += 1
-      continue
-    }
-    if (p >= 100 && p <= 107) {
+    } else if (p >= 100 && p <= 107) {
       bg = ansi256ToRgb(p - 100 + 8)
-      i += 1
-      continue
-    }
-    if (p === 49) {
+    } else if (p === 49) {
       bg = undefined
-      i += 1
-      continue
-    }
-    if (p === 38) {
-      const sub = params[i + 1]
-      if (sub === 5) {
-        const idx = params[i + 2] ?? 0
-        fg = ansi256ToRgb(idx)
-        i += 3
-        continue
+    } else if (p === 38 || p === 48) {
+      const ext = parseExtendedColor(params, i)
+      if (ext.color !== undefined) {
+        if (p === 38) fg = ext.color
+        else bg = ext.color
       }
-      if (sub === 2) {
-        const r = params[i + 2] ?? 0
-        const g = params[i + 3] ?? 0
-        const b = params[i + 4] ?? 0
-        fg = [r, g, b]
-        i += 5
-        continue
-      }
-      i += 1
-      continue
-    }
-    if (p === 48) {
-      const sub = params[i + 1]
-      if (sub === 5) {
-        const idx = params[i + 2] ?? 0
-        bg = ansi256ToRgb(idx)
-        i += 3
-        continue
-      }
-      if (sub === 2) {
-        const r = params[i + 2] ?? 0
-        const g = params[i + 3] ?? 0
-        const b = params[i + 4] ?? 0
-        bg = [r, g, b]
-        i += 5
-        continue
-      }
-      i += 1
+      i += ext.step
       continue
     }
     i += 1

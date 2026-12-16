@@ -119,3 +119,30 @@ export function resolveArgv(opts: TaskPtyOpts): string[] {
   if (opts.command && opts.command.length > 0) return [...opts.command]
   return [opts.shell ?? defaultShell()]
 }
+
+export function subscribePtyExit(killed: boolean, listeners: Set<() => void>, cb: () => void): () => void {
+  if (killed) {
+    cb()
+    return () => {}
+  }
+  listeners.add(cb)
+  return () => {
+    listeners.delete(cb)
+  }
+}
+
+export function subscribePtyTitle(
+  currentTitle: string | null,
+  listeners: Set<(title: string) => void>,
+  cb: (title: string) => void,
+): () => void {
+  listeners.add(cb)
+  if (currentTitle) {
+    try {
+      cb(currentTitle)
+    } catch {}
+  }
+  return () => {
+    listeners.delete(cb)
+  }
+}

@@ -11,7 +11,7 @@ import { GuestShareDialog } from "./guest-share-dialog.tsx"
 import { t } from "./i18n/index.ts"
 import { openCompare, openSessions } from "./layout.ts"
 import type { AppModel } from "./model.ts"
-import { moveMode, setMoveMode } from "./move-mode.ts"
+import { toggleMoveMode } from "./move-mode.ts"
 import { isNoProject } from "./rail.ts"
 import { openRetry } from "./retry.tsx"
 import { splitMenu } from "./split-actions.tsx"
@@ -27,8 +27,7 @@ import {
 } from "./task-flows.tsx"
 import { FieldNotesDialog } from "./taskops-dialogs.tsx"
 import { tc } from "./tui-copy.ts"
-import { startNewTask, startNewUngrouped } from "./ui.ts"
-import { type MenuItem, dialog, openNewSessionFrom, toast } from "./ui.ts"
+import { type MenuItem, dialog, openNewSessionFrom, startNewTask, startNewUngrouped, toast } from "./ui.ts"
 import { ChoiceDialog, ConfirmDialog, TextDialog } from "./ui/dialogs.tsx"
 import type { SwipeAction } from "./ui/swipe-row.tsx"
 import { prefixHint } from "./user-keys.ts"
@@ -111,11 +110,6 @@ export function ungroupedMenu(model: AppModel): MenuItem[] {
       run: () => void openScratchShell(model).catch((e) => toast(String(e), "error")),
     },
   ]
-}
-
-function enterMoveMode(): void {
-  setMoveMode(!moveMode.get())
-  document.querySelector<HTMLElement>(".rail")?.focus()
 }
 
 function moveToProjectDialog(model: AppModel, task: TaskRow, saved: readonly string[]) {
@@ -233,11 +227,9 @@ function botMenu(model: AppModel, task: TaskRow): MenuItem[] {
   return items
 }
 
-export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): MenuItem[] {
-  const c = model.client
-  const items: MenuItem[] = []
-  if (tab) {
-    items.push({
+function tabMenuItems(model: AppModel, task: TaskRow, tab: TabRow): MenuItem[] {
+  return [
+    {
       label: t("menu.closeTab"),
       section: "tab",
       run: () =>
@@ -251,16 +243,13 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
             }}
           />,
         ),
-    })
-    items.push(...splitMenu(model, task.id, tab))
-  }
+    },
+    ...splitMenu(model, task.id, tab),
+  ]
+}
 
-  if (isBot(task)) return [...items, ...botMenu(model, task)]
-  items.push({
-    label: t("menu.newChat"),
-    section: "open",
-    run: () => void newChatHere(model, task.id),
-  })
+function openMenuItems(model: AppModel, task: TaskRow, tab: TabRow | null, local: boolean): MenuItem[] {
+  const items: MenuItem[] = [{ label: t("menu.newChat"), section: "open", run: () => void newChatHere(model, task.id) }]
   if (!tab || tab.kind === "engine")
     items.push({
       label: t("menu.continueEngine"),
@@ -328,7 +317,6 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
       run: () => void openRetry(model, task),
     })
   }
-  const local = !task.machine
   if (local) {
     items.push({
       label: tc("tasks", "menu.openEditor"),
@@ -337,7 +325,11 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
       run: () => void openEditorFlow(model, task.id),
     })
   }
+  return items
+}
 
+function editMenuItems(model: AppModel, task: TaskRow, local: boolean): MenuItem[] {
+  const items: MenuItem[] = []
   if (task.groupTitle) {
     items.push({
       label: t("menu.ungroup"),
@@ -348,7 +340,6 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
     const groupId = task.groupId
     items.push({ label: t("compare.menu"), section: "open", run: () => openCompare(groupId) })
   }
-
   items.push(renameItem(model, task), pinItem(model, task))
   if (local && !task.archived) {
     items.push({
@@ -356,7 +347,7 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
       section: "edit",
       rare: true,
       ...bound("sidebar.localMerge"),
-      run: () => enterMoveMode(),
+      run: () => toggleMoveMode(),
     })
   }
   items.push({
@@ -396,7 +387,12 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
       run: () => openChangeEngine(model, task.id),
     })
   }
+  return items
+}
 
+function gitAndTailMenuItems(model: AppModel, task: TaskRow, local: boolean): MenuItem[] {
+  const c = model.client
+  const items: MenuItem[] = []
   if (task.pr?.checkState === "failing") {
     items.push({
       label: tc("tasks", "menu.fixChecks"),
@@ -434,7 +430,6 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
   if (task.kind === "task" && task.branch) {
     items.push({ label: t("menu.land"), section: "git", run: () => void landFlow(model, task) })
   }
-
   const copies: MenuItem[] = [{ label: t("menu.copyWhat.id"), run: () => void copy(task.id, t("menu.what.id")) }]
   if (task.branch)
     copies.push({ label: t("menu.copyWhat.branch"), run: () => void copy(task.branch, t("menu.what.branch")) })
@@ -448,7 +443,6 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
       run: () => dialog.set(<GuestShareDialog model={model} task={task} />),
     })
   }
-
   items.push({
     label: tc("tasks", task.archived ? "menu.unarchive" : "menu.archive"),
     section: "danger",
@@ -462,4 +456,16 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
     run: () => dialog.set(deleteTaskDialog(model, task)),
   })
   return items
+}
+
+export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): MenuItem[] {
+  const items = tab ? tabMenuItems(model, task, tab) : []
+  if (isBot(task)) return [...items, ...botMenu(model, task)]
+  const local = !task.machine
+  return [
+    ...items,
+    ...openMenuItems(model, task, tab, local),
+    ...editMenuItems(model, task, local),
+    ...gitAndTailMenuItems(model, task, local),
+  ]
 }

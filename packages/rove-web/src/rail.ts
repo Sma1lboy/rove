@@ -1,3 +1,4 @@
+import { descendantIds, loopsBack } from "@sma1lboy/rove-client/sidebar/tree-relations.ts"
 import { fuzzyMatch } from "@sma1lboy/rove-core/lib/fuzzy.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
@@ -162,15 +163,6 @@ const headFirst =
 
 export const MAX_ROW_DEPTH = 3
 
-function loopsBack(task: TaskRow, byId: ReadonlyMap<string, TaskRow>): boolean {
-  const seen = new Set<string>([task.id])
-  for (let at = task.parentTaskId; at !== undefined; at = byId.get(at)?.parentTaskId) {
-    if (seen.has(at)) return at === task.id
-    seen.add(at)
-  }
-  return false
-}
-
 export function indexChildren(groups: readonly ProjectGroup[]): {
   children: ReadonlyMap<string, readonly TaskRow[]>
   nested: ReadonlySet<string>
@@ -188,14 +180,6 @@ export function indexChildren(groups: readonly ProjectGroup[]): {
     else children.set(parent, [task])
   }
   return { children, nested }
-}
-
-function descendantIds(children: ReadonlyMap<string, readonly TaskRow[]>, id: string, out: string[] = []): string[] {
-  for (const child of children.get(id) ?? []) {
-    out.push(child.id)
-    descendantIds(children, child.id, out)
-  }
-  return out
 }
 
 function isFolded(id: string, childCount: number, descendants: readonly string[], fold: FoldState): boolean {

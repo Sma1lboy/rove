@@ -18,7 +18,7 @@ import { WorkspaceCheckpoints } from "./checkpoints.ts"
 import { type OpenDirectoryTaskInput, openDirectoryTaskRow } from "./core-create.ts"
 import { canonPath } from "./core-helpers.ts"
 import type { CreateTaskInput } from "./create-task-input.ts"
-import { TaskDeletingError, TaskNotFoundError } from "./errors.ts"
+import { TaskDeletingError, requireTask } from "./errors.ts"
 import { createOrForkTask } from "./fork-task.ts"
 import type { TaskIndexStore, TaskIndexUnsubscribe } from "./index/store.ts"
 import { landPreflightAll } from "./land-multi.ts"
@@ -370,8 +370,6 @@ export class Orchestrator {
   }
 
   private requireTask(id: TaskId | string): Task {
-    const task = this.store.get(id)
-    if (!task) throw new TaskNotFoundError(String(id))
-    return task
+    return requireTask(this.store, id)
   }
 }

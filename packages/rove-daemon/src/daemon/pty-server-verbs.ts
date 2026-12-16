@@ -40,153 +40,165 @@ export interface PtyVerbDeps {
 
 const ADMISSION_VERBS = new Set(["pty.open", "pty.openChecked", "pty.warm"])
 
+type PtyVerbHandler = (req: PtyRequest, client: PtyClientState, deps: PtyVerbDeps) => unknown
+
+function handlePtyOpenRequest(req: PtyRequest, client: PtyClientState, deps: PtyVerbDeps): unknown {
+  const payload = objectPayload(req.payload)
+  const key = requireString(payload, "key")
+  const session = deps.ptys.list().find((s) => s.key === key)
+  if (req.name === "pty.open" && !session?.alive && session?.restored && deps.restoreGate) {
+    return deps.restoreGate.admit(key, payload.answersQueries === true).then(() => openPty(req, client, deps))
+  }
+  return openPty(req, client, deps)
+}
+
+function handlePtyKill(req: PtyRequest, _client: PtyClientState, deps: PtyVerbDeps): unknown {
+  const payload = objectPayload(req.payload)
+  const key = requireString(payload, "key")
+  if ("expectedGeneration" in payload) {
+    return deps.ptys.killIfGeneration(key, requireString(payload, "expectedGeneration"))
+  }
+  if (optionalBoolean(payload, "wait") === true) {
+    return deps.ptys.kill(key).then(
+      () => ({ accepted: true, ended: true }),
+      (err) => {
+        logDaemonError("pty-kill", err)
+        return { accepted: true, ended: false }
+      },
+    )
+  }
+  void deps.ptys.kill(key).catch((err) => logDaemonError("pty-kill", err))
+  return { accepted: true }
+}
+
+function handleSpawnDetached(req: PtyRequest): unknown {
+  if (process.platform !== "win32") throw new Error("spawn.detached is Windows-only")
+  const payload = objectPayload(req.payload)
+  const env = objectPayload(payload.env)
+  spawnDetachedDaemon(
+    requireString(payload, "command"),
+    Array.isArray(payload.args) ? payload.args.filter((a): a is string => typeof a === "string") : [],
+    withoutPtyJob(
+      Object.fromEntries(Object.entries(env).filter((e): e is [string, string] => typeof e[1] === "string")),
+    ),
+    requireString(payload, "logPath"),
+  )
+  return {}
+}
+
+function handleDaemonStop(req: PtyRequest, _client: PtyClientState, deps: PtyVerbDeps): unknown {
+  const live = deps.ptys.liveCount()
+  if (live > 0 && optionalBoolean(objectPayload(req.payload), "force") !== true) {
+    throw Object.assign(new Error(`pty host holds ${live} live session(s); daemon.stop needs force to end them`), {
+      name: PTY_STOP_REFUSED,
+    })
+  }
+  deps.requestStop()
+  return {}
+}
+
+const PTY_VERB_HANDLERS: Record<string, PtyVerbHandler> = {
+  hello: () => ({ protocolVersion: DAEMON_PROTOCOL_VERSION, ptyHost: true, pid: process.pid }),
+  "pty.openChecked": handlePtyOpenRequest,
+  "pty.open": handlePtyOpenRequest,
+  "pty.evict": (req, _client, deps) => {
+    const payload = objectPayload(req.payload)
+    return deps.ptys.evict(requireString(payload, "key"), requireString(payload, "expectedGeneration"))
+  },
+  "pty.write": (req, _client, deps) => {
+    const payload = objectPayload(req.payload)
+    const key = requireString(payload, "key")
+    if (!deps.ptys.write(key, typeof payload.data === "string" ? payload.data : "")) {
+      throw Object.assign(new Error(`pty write failed on ${key}`), { name: PTY_WRITE_FAILED })
+    }
+    return {}
+  },
+  "pty.resize": (req, _client, deps) => {
+    const payload = objectPayload(req.payload)
+    deps.ptys.resize(
+      requireString(payload, "key"),
+      typeof payload.cols === "number" ? payload.cols : 80,
+      typeof payload.rows === "number" ? payload.rows : 24,
+    )
+    return {}
+  },
+  "pty.colors": (req, _client, deps) => {
+    const payload = objectPayload(req.payload)
+    const colors = parseTerminalDefaultColors(payload.defaultColors)
+    if (colors) deps.ptys.setColors(requireString(payload, "key"), colors)
+    return {}
+  },
+  "pty.kill": handlePtyKill,
+  "pty.rename": (req, _client, deps) => {
+    const payload = objectPayload(req.payload)
+    return { renamed: deps.ptys.rename(requireString(payload, "from"), requireString(payload, "to")) }
+  },
+  "pty.detach": (req, client, deps) => {
+    const payload = objectPayload(req.payload)
+    deps.ptys.detach(
+      requireString(payload, "key"),
+      client,
+      payload.parked === true,
+      typeof payload.parkedScreenBytes === "number" ? payload.parkedScreenBytes : 0,
+    )
+    return {}
+  },
+  "pty.watchStatus": (_req, client, deps) => {
+    client.watchProgramStatus = true
+    for (const session of deps.ptys.list()) {
+      if (session.programStatusEvent) {
+        deps.writeFrame(client, { type: "event", name: "pty.programStatus", payload: session.programStatusEvent })
+      }
+    }
+    return { supported: true }
+  },
+  "pty.list": (_req, _client, deps) => ({
+    pid: process.pid,
+    rssBytes: process.memoryUsage().rss,
+    sessions: deps.ptys.list(),
+    admissionToken: admissionToken(deps.ptys),
+    stats: deps.ptys.stats(),
+    ...(deps.version ? { version: deps.version } : {}),
+  }),
+  "pty.peek": (req, _client, deps) => {
+    const payload = objectPayload(req.payload)
+    return deps.ptys.peek(
+      requireString(payload, "key"),
+      typeof payload.sinceOffset === "number" ? payload.sinceOffset : undefined,
+      payload.preamble === true,
+    )
+  },
+  "pty.warm": (req, _client, deps) => {
+    const payload = objectPayload(req.payload)
+    deps.ptys.warm(
+      requireString(payload, "cwd"),
+      typeof payload.shell === "string" ? payload.shell : undefined,
+      typeof payload.cols === "number" ? payload.cols : undefined,
+      typeof payload.rows === "number" ? payload.rows : undefined,
+    )
+    return {}
+  },
+  "pty.handoff": (_req, _client, deps) => {
+    if (!deps.handoff) {
+      throw Object.assign(new Error(`${HANDOFF_UNSUPPORTED}: this pty host cannot hand off live sessions`), {
+        name: HANDOFF_UNSUPPORTED,
+      })
+    }
+    return deps.handoff()
+  },
+  "spawn.detached": handleSpawnDetached,
+  "daemon.stop": handleDaemonStop,
+}
+
 export function dispatchPtyRequest(req: PtyRequest, client: PtyClientState, deps: PtyVerbDeps): unknown {
-  const { ptys } = deps
   if (ADMISSION_VERBS.has(req.name) && deps.handingOff?.()) {
     throw Object.assign(new Error(`${HANDOFF_IN_PROGRESS}: pty host is handing off; retry on the new host`), {
       name: HANDOFF_IN_PROGRESS,
     })
   }
-  switch (req.name) {
-    case "hello":
-      return { protocolVersion: DAEMON_PROTOCOL_VERSION, ptyHost: true, pid: process.pid }
-    case "pty.openChecked":
-    case "pty.open": {
-      const payload = objectPayload(req.payload)
-      const key = requireString(payload, "key")
-      const session = ptys.list().find((s) => s.key === key)
-      if (req.name === "pty.open" && !session?.alive && session?.restored && deps.restoreGate) {
-        return deps.restoreGate.admit(key, payload.answersQueries === true).then(() => openPty(req, client, deps))
-      }
-      return openPty(req, client, deps)
-    }
-    case "pty.evict": {
-      const payload = objectPayload(req.payload)
-      return ptys.evict(requireString(payload, "key"), requireString(payload, "expectedGeneration"))
-    }
-    case "pty.write": {
-      const payload = objectPayload(req.payload)
-      const key = requireString(payload, "key")
-      if (!ptys.write(key, typeof payload.data === "string" ? payload.data : "")) {
-        throw Object.assign(new Error(`pty write failed on ${key}`), { name: PTY_WRITE_FAILED })
-      }
-      return {}
-    }
-    case "pty.resize": {
-      const payload = objectPayload(req.payload)
-      ptys.resize(
-        requireString(payload, "key"),
-        typeof payload.cols === "number" ? payload.cols : 80,
-        typeof payload.rows === "number" ? payload.rows : 24,
-      )
-      return {}
-    }
-    case "pty.colors": {
-      const payload = objectPayload(req.payload)
-      const colors = parseTerminalDefaultColors(payload.defaultColors)
-      if (colors) ptys.setColors(requireString(payload, "key"), colors)
-      return {}
-    }
-    case "pty.kill": {
-      const payload = objectPayload(req.payload)
-      const key = requireString(payload, "key")
-      if ("expectedGeneration" in payload)
-        return ptys.killIfGeneration(key, requireString(payload, "expectedGeneration"))
-      if (optionalBoolean(payload, "wait") === true) {
-        return ptys.kill(key).then(
-          () => ({ accepted: true, ended: true }),
-          (err) => {
-            logDaemonError("pty-kill", err)
-            return { accepted: true, ended: false }
-          },
-        )
-      }
-      void ptys.kill(key).catch((err) => logDaemonError("pty-kill", err))
-      return { accepted: true }
-    }
-    case "pty.rename": {
-      const payload = objectPayload(req.payload)
-      return { renamed: ptys.rename(requireString(payload, "from"), requireString(payload, "to")) }
-    }
-    case "pty.detach":
-      {
-        const payload = objectPayload(req.payload)
-        ptys.detach(
-          requireString(payload, "key"),
-          client,
-          payload.parked === true,
-          typeof payload.parkedScreenBytes === "number" ? payload.parkedScreenBytes : 0,
-        )
-      }
-      return {}
-    case "pty.watchStatus":
-      client.watchProgramStatus = true
-      for (const session of ptys.list()) {
-        if (session.programStatusEvent)
-          deps.writeFrame(client, { type: "event", name: "pty.programStatus", payload: session.programStatusEvent })
-      }
-      return { supported: true }
-    case "pty.list":
-      return {
-        pid: process.pid,
-        rssBytes: process.memoryUsage().rss,
-        sessions: ptys.list(),
-        admissionToken: admissionToken(ptys),
-        stats: ptys.stats(),
-        ...(deps.version ? { version: deps.version } : {}),
-      }
-    case "pty.peek": {
-      const payload = objectPayload(req.payload)
-      return ptys.peek(
-        requireString(payload, "key"),
-        typeof payload.sinceOffset === "number" ? payload.sinceOffset : undefined,
-        payload.preamble === true,
-      )
-    }
-    case "pty.warm": {
-      const payload = objectPayload(req.payload)
-      ptys.warm(
-        requireString(payload, "cwd"),
-        typeof payload.shell === "string" ? payload.shell : undefined,
-        typeof payload.cols === "number" ? payload.cols : undefined,
-        typeof payload.rows === "number" ? payload.rows : undefined,
-      )
-      return {}
-    }
-    case "pty.handoff":
-      if (!deps.handoff) {
-        throw Object.assign(new Error(`${HANDOFF_UNSUPPORTED}: this pty host cannot hand off live sessions`), {
-          name: HANDOFF_UNSUPPORTED,
-        })
-      }
-      return deps.handoff()
-    case "spawn.detached": {
-      if (process.platform !== "win32") throw new Error("spawn.detached is Windows-only")
-      const payload = objectPayload(req.payload)
-      const env = objectPayload(payload.env)
-      spawnDetachedDaemon(
-        requireString(payload, "command"),
-        Array.isArray(payload.args) ? payload.args.filter((a): a is string => typeof a === "string") : [],
-        withoutPtyJob(
-          Object.fromEntries(Object.entries(env).filter((e): e is [string, string] => typeof e[1] === "string")),
-        ),
-        requireString(payload, "logPath"),
-      )
-      return {}
-    }
-    case "daemon.stop": {
-      const live = ptys.liveCount()
-      if (live > 0 && optionalBoolean(objectPayload(req.payload), "force") !== true) {
-        throw Object.assign(new Error(`pty host holds ${live} live session(s); daemon.stop needs force to end them`), {
-          name: PTY_STOP_REFUSED,
-        })
-      }
-      deps.requestStop()
-      return {}
-    }
-    default:
-      throw new Error(`unknown pty-host request: ${req.name}`)
-  }
+  const handler = Object.hasOwn(PTY_VERB_HANDLERS, req.name) ? PTY_VERB_HANDLERS[req.name] : undefined
+  if (!handler) throw new Error(`unknown pty-host request: ${req.name}`)
+  return handler(req, client, deps)
 }
 
 function openPty(req: PtyRequest, client: PtyClientState, deps: PtyVerbDeps): unknown {

@@ -1,6 +1,7 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import {
   type DesktopBrowserBounds,
+  type DesktopBrowserBridge,
   type DesktopBrowserTabInfo,
   browserPanelKey,
   desktopBrowser,
@@ -19,6 +20,124 @@ export interface NativeBrowserHandle {
   reload(): void
   toggleHandoff(): void
   captureDataUrl(): Promise<string>
+}
+
+function observeStageBounds(bridge: DesktopBrowserBridge, tabId: string, el: HTMLDivElement): () => void {
+  let frame = 0
+  let prev: DesktopBrowserBounds | null = null
+  const sync = () => {
+    const r = el.getBoundingClientRect()
+    const next: DesktopBrowserBounds = {
+      x: Math.round(r.left),
+      y: Math.round(r.top),
+      width: Math.round(r.width),
+      height: Math.round(r.height),
+    }
+    if (next.width <= 0 || next.height <= 0) {
+      if (prev !== null) {
+        prev = null
+        void bridge.setVisible(tabId, false).catch(() => {})
+      }
+      return
+    }
+    if (prev && prev.x === next.x && prev.y === next.y && prev.width === next.width && prev.height === next.height) {
+      return
+    }
+    prev = next
+    void bridge.setBounds(tabId, next).catch(() => {})
+  }
+  const schedule = () => {
+    cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(sync)
+  }
+  sync()
+  const resize = new ResizeObserver(schedule)
+  resize.observe(el)
+  if (el.parentElement) resize.observe(el.parentElement)
+  const appEl = el.closest(".app")
+  if (appEl) resize.observe(appEl)
+  const offWidth = railWidth.subscribe(schedule)
+  const offFolded = railFolded.subscribe(schedule)
+  appEl?.addEventListener("transitionend", schedule)
+  window.addEventListener("resize", schedule)
+  return () => {
+    cancelAnimationFrame(frame)
+    resize.disconnect()
+    offWidth()
+    offFolded()
+    appEl?.removeEventListener("transitionend", schedule)
+    window.removeEventListener("resize", schedule)
+    void bridge.setVisible(tabId, false).catch(() => {})
+  }
+}
+
+function useNativeBrowserActions(
+  bridge: DesktopBrowserBridge | null,
+  idRef: RefObject<string | null>,
+  lastNativeUrlRef: { current: string | null },
+  owner: DesktopBrowserTabInfo["owner"] | undefined,
+  setState: (info: DesktopBrowserTabInfo) => void,
+) {
+  const navigate = useCallback(
+    (nextUrl: string) => {
+      const id = idRef.current
+      if (!bridge || !id) return
+      lastNativeUrlRef.current = nextUrl
+      void bridge
+        .navigate(id, nextUrl)
+        .then((info) => setState(info))
+        .catch(() => {})
+    },
+    [bridge, idRef, lastNativeUrlRef, setState],
+  )
+
+  const goBack = useCallback(() => {
+    const id = idRef.current
+    if (!bridge || !id) return
+    void bridge
+      .goBack(id)
+      .then((info) => setState(info))
+      .catch(() => {})
+  }, [bridge, idRef, setState])
+
+  const goForward = useCallback(() => {
+    const id = idRef.current
+    if (!bridge || !id) return
+    void bridge
+      .goForward(id)
+      .then((info) => setState(info))
+      .catch(() => {})
+  }, [bridge, idRef, setState])
+
+  const reload = useCallback(() => {
+    const id = idRef.current
+    if (!bridge || !id) return
+    void bridge
+      .reload(id)
+      .then((info) => setState(info))
+      .catch(() => {})
+  }, [bridge, idRef, setState])
+
+  const toggleHandoff = useCallback(() => {
+    const id = idRef.current
+    if (!bridge || !id) return
+    const nextOwner = owner === "agent" ? "human" : "agent"
+    void bridge
+      .handoff(id, nextOwner)
+      .then((event) => {
+        toast(t(event.owner === "agent" ? "browser.handedToAgent" : "browser.handedToHuman", { id: event.id }), "info")
+      })
+      .catch(() => {})
+  }, [bridge, idRef, owner])
+
+  const captureDataUrl = useCallback(async () => {
+    const id = idRef.current
+    if (!bridge || !id) throw new Error("native browser tab is not ready")
+    const base64 = await bridge.capture(id)
+    return `data:image/png;base64,${base64}`
+  }, [bridge, idRef])
+
+  return { navigate, goBack, goForward, reload, toggleHandoff, captureDataUrl }
 }
 
 export function useNativeBrowser(opts: {
@@ -106,113 +225,10 @@ export function useNativeBrowser(opts: {
       void bridge.setVisible(tabId, false).catch(() => {})
       return
     }
-    let frame = 0
-    let prev: DesktopBrowserBounds | null = null
-    const sync = () => {
-      const r = el.getBoundingClientRect()
-      const next: DesktopBrowserBounds = {
-        x: Math.round(r.left),
-        y: Math.round(r.top),
-        width: Math.round(r.width),
-        height: Math.round(r.height),
-      }
-      if (next.width <= 0 || next.height <= 0) {
-        if (prev !== null) {
-          prev = null
-          void bridge.setVisible(tabId, false).catch(() => {})
-        }
-        return
-      }
-      if (prev && prev.x === next.x && prev.y === next.y && prev.width === next.width && prev.height === next.height) {
-        return
-      }
-      prev = next
-      void bridge.setBounds(tabId, next).catch(() => {})
-    }
-    const schedule = () => {
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(sync)
-    }
-    sync()
-    const resize = new ResizeObserver(schedule)
-    resize.observe(el)
-    if (el.parentElement) resize.observe(el.parentElement)
-    const appEl = el.closest(".app")
-    if (appEl) resize.observe(appEl)
-    const offWidth = railWidth.subscribe(schedule)
-    const offFolded = railFolded.subscribe(schedule)
-    appEl?.addEventListener("transitionend", schedule)
-    window.addEventListener("resize", schedule)
-    return () => {
-      cancelAnimationFrame(frame)
-      resize.disconnect()
-      offWidth()
-      offFolded()
-      appEl?.removeEventListener("transitionend", schedule)
-      window.removeEventListener("resize", schedule)
-      void bridge.setVisible(tabId, false).catch(() => {})
-    }
+    return observeStageBounds(bridge, tabId, el)
   }, [bridge, tabId, shouldShow, opts.stage])
 
-  const navigate = useCallback(
-    (nextUrl: string) => {
-      const id = idRef.current
-      if (!bridge || !id) return
-      lastNativeUrlRef.current = nextUrl
-      void bridge
-        .navigate(id, nextUrl)
-        .then((info) => setState(info))
-        .catch(() => {})
-    },
-    [bridge],
-  )
-
-  const goBack = useCallback(() => {
-    const id = idRef.current
-    if (!bridge || !id) return
-    void bridge
-      .goBack(id)
-      .then((info) => setState(info))
-      .catch(() => {})
-  }, [bridge])
-
-  const goForward = useCallback(() => {
-    const id = idRef.current
-    if (!bridge || !id) return
-    void bridge
-      .goForward(id)
-      .then((info) => setState(info))
-      .catch(() => {})
-  }, [bridge])
-
-  const reload = useCallback(() => {
-    const id = idRef.current
-    if (!bridge || !id) return
-    void bridge
-      .reload(id)
-      .then((info) => setState(info))
-      .catch(() => {})
-  }, [bridge])
-
-  const toggleHandoff = useCallback(() => {
-    const id = idRef.current
-    if (!bridge || !id) return
-    const nextOwner = state?.owner === "agent" ? "human" : "agent"
-    void bridge
-      .handoff(id, nextOwner)
-      .then((event) => {
-        toast(t(event.owner === "agent" ? "browser.handedToAgent" : "browser.handedToHuman", { id: event.id }), "info")
-      })
-      .catch(() => {})
-  }, [bridge, state?.owner])
-
-  const captureDataUrl = useCallback(async () => {
-    const id = idRef.current
-    if (!bridge || !id) throw new Error("native browser tab is not ready")
-    const base64 = await bridge.capture(id)
-    return `data:image/png;base64,${base64}`
-  }, [bridge])
-
+  const actions = useNativeBrowserActions(bridge, idRef, lastNativeUrlRef, state?.owner, setState)
   if (!bridge) return null
-  return { state, navigate, goBack, goForward, reload, toggleHandoff, captureDataUrl }
+  return { state, ...actions }
 }

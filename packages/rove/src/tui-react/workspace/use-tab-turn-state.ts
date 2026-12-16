@@ -20,6 +20,30 @@ import { useRowStatusMap } from "./row-status-sync"
 import { tabTitle } from "./tab-strip"
 import { useTurnPolls } from "./use-turn-polls"
 
+function reconcileLiveTabTitles(
+  taskId: string,
+  current: TabsState,
+  liveTitles: ReadonlyMap<string, string>,
+  engines: ReturnType<typeof getDefaultLiveEngines>,
+  observer: ReturnType<typeof createTabIdentityObserver> | null,
+): TabsState {
+  let next = current
+  for (const [tabId, title] of liveTitles) {
+    const tab = next.tabs.find((t) => t.id === tabId)
+    if (!tab) continue
+    const key = soloKey(taskId, tab)
+    const live = key ? engines.resolve(key) : undefined
+    const demoted = observer?.(tab, live, [defaultShell()])
+    if (demoted && demoted !== tab) {
+      next = { ...next, tabs: next.tabs.map((t) => (t.id === tabId ? demoted : t)) }
+      continue
+    }
+    next = setTabLastTitle(next, tabId, title)
+    if (live !== undefined) next = setTabLiveVendor(next, tabId, live)
+  }
+  return next
+}
+
 export function useTabTurnState(deps: {
   taskId: string
   worktree: string
@@ -77,20 +101,7 @@ export function useTabTurnState(deps: {
     const engines = getDefaultLiveEngines()
     const record = () => {
       const current = titleStateRef.current
-      let next = current
-      for (const [tabId, title] of liveTitles) {
-        const tab = next.tabs.find((t) => t.id === tabId)
-        if (!tab) continue
-        const key = soloKey(deps.taskId, tab)
-        const live = key ? engines.resolve(key) : undefined
-        const demoted = identityObserver.current?.(tab, live, [defaultShell()])
-        if (demoted && demoted !== tab) {
-          next = { ...next, tabs: next.tabs.map((t) => (t.id === tabId ? demoted : t)) }
-          continue
-        }
-        next = setTabLastTitle(next, tabId, title)
-        if (live !== undefined) next = setTabLiveVendor(next, tabId, live)
-      }
+      const next = reconcileLiveTabTitles(deps.taskId, current, liveTitles, engines, identityObserver.current)
       if (next !== current) apply(next)
     }
     record()

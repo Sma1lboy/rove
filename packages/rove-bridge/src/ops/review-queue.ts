@@ -1,5 +1,4 @@
-import { BridgeError, optInt } from "../protocol.ts"
-import { optBool } from "../protocol.ts"
+import { BridgeError, optBool, optInt } from "../protocol.ts"
 import { knownRepo, taskOpDeps } from "./tasks-shared.ts"
 import type { OpTable } from "./types.ts"
 

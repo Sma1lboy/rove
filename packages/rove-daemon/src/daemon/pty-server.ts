@@ -28,7 +28,6 @@ import { type PtyClientState, type PtyVerbDeps, dispatchPtyRequest } from "./pty
 import { createSocketOwnershipGuard, listenOnUnixSocket } from "./socket-guard.ts"
 
 const DEFAULT_IDLE_EXIT_MS = 60_000
-
 const DEFAULT_ORPHAN_CHECK_MS = 30_000
 
 function resolveMaxLifetimeMs(): number | null {
@@ -66,61 +65,35 @@ export interface PtyHostServer {
   close(): Promise<void>
 }
 
-export async function startPtyHostServer(options: PtyHostServerOptions = {}): Promise<PtyHostServer> {
-  migrateLegacyPtyHostData()
-  const socketPath = options.socketPath ?? defaultPtyHostSocketPath()
-  const pidPath = options.pidPath ?? defaultPtyHostPidPath()
-  const freezeDir = options.freezeDir ?? defaultPtyFreezeDir()
-  const idleExitMs = options.idleExitMs || resolveIdleExitMs()
-  const orphanCheckMs = options.orphanCheckMs || DEFAULT_ORPHAN_CHECK_MS
-  const maxLifetimeMs = options.maxLifetimeMs ?? resolveMaxLifetimeMs()
-  const bootedAtMs = Date.now()
-  const log = options.log ?? (() => {})
-  const clients = new Set<PtyClientState>()
-  const incoming = takeIncomingHandoff()
-  let handingOff = false
-  let stopping = false
-  let closing: Promise<void> | null = null
-  let idleTimer: ReturnType<typeof setTimeout> | null = null
-
-  const cancelIdle = (): void => {
-    if (idleTimer) clearTimeout(idleTimer)
-    idleTimer = null
+function checkPtyHostOrphaned(pidPath: string, bootedAtMs: number, maxLifetimeMs: number | null): string | null {
+  if (maxLifetimeMs !== null && Date.now() - bootedAtMs >= maxLifetimeMs) {
+    return `exceeded its ${maxLifetimeMs}ms lifetime ceiling`
   }
-  const armIdle = (): void => {
-    if (stopping) return
-    cancelIdle()
-    idleTimer = setTimeout(() => {
-      if (stopping || ptys.liveCount() > 0) return
-      log("idle", `no live sessions for ${idleExitMs}ms — exiting`)
-      void stop()
-    }, idleExitMs)
+  let owner: string
+  try {
+    owner = readFileSync(pidPath, "utf8").trim()
+  } catch {
+    return `pidfile ${pidPath} is gone`
   }
+  const pid = Number.parseInt(owner, 10)
+  if (pid === process.pid) return null
+  return Number.isInteger(pid) ? `pidfile ${pidPath} now names pid ${pid}` : `pidfile ${pidPath} is unreadable`
+}
 
-  const orphaned = (): string | null => {
-    if (maxLifetimeMs !== null && Date.now() - bootedAtMs >= maxLifetimeMs) {
-      return `exceeded its ${maxLifetimeMs}ms lifetime ceiling`
-    }
-    let owner: string
-    try {
-      owner = readFileSync(pidPath, "utf8").trim()
-    } catch {
-      return `pidfile ${pidPath} is gone`
-    }
-    const pid = Number.parseInt(owner, 10)
-    if (pid === process.pid) return null
-    return Number.isInteger(pid) ? `pidfile ${pidPath} now names pid ${pid}` : `pidfile ${pidPath} is unreadable`
-  }
-
-  let orphanTimer: ReturnType<typeof setInterval> | null = null
-
+function createPtyHostInstance(
+  options: PtyHostServerOptions,
+  freezeDir: string,
+  clients: Set<PtyClientState>,
+  log: (event: string, message: string) => void,
+  hooks: { cancelIdle: () => void; onEmpty: () => void },
+): PtyHost {
   const ptys = new PtyHost({
     onProgramStatus: (event) => {
       for (const client of clients) {
         if (client.watchProgramStatus) writeFrame(client, { type: "event", name: "pty.programStatus", payload: event })
       }
     },
-    onSessionStart: cancelIdle,
+    onSessionStart: hooks.cancelIdle,
     onSessionSpawned: (key) => {
       try {
         forgetPtyExit(key)
@@ -129,7 +102,7 @@ export async function startPtyHostServer(options: PtyHostServerOptions = {}): Pr
       }
     },
     onSessionEnd: () => {
-      if (ptys.liveCount() === 0) armIdle()
+      if (ptys.liveCount() === 0) hooks.onEmpty()
     },
     onSessionExit: (info) => {
       try {
@@ -152,21 +125,51 @@ export async function startPtyHostServer(options: PtyHostServerOptions = {}): Pr
       log("freeze", notes.join(", "))
     }),
   )
-  if (incoming) {
-    try {
-      ptys.adoptHandedOff(await incoming.receive())
-    } catch (err) {
-      incoming.fail(err)
-      throw err
-    }
+  return ptys
+}
+
+function handlePtyClientLine(client: PtyClientState, line: string, verbDeps: PtyVerbDeps): void {
+  if (line.trim().length === 0) return
+  let frame: DaemonFrame | null = null
+  try {
+    frame = JSON.parse(line) as DaemonFrame
+  } catch {
+    writeFrame(client, { type: "response", id: "parse-error", error: { message: "malformed frame" } })
   }
+  if (!frame) return
+  if (frame.type !== "request") {
+    writeFrame(client, { type: "response", id: "parse-error", error: { message: "requests only" } })
+    return
+  }
+  const req = frame
+  const reply = (payload: unknown): void =>
+    writeFrame(client, { type: "response", id: req.id, name: req.name, payload })
+  const fail = (err: unknown): void =>
+    writeFrame(client, {
+      type: "response",
+      id: req.id,
+      name: req.name,
+      error: {
+        message: err instanceof Error ? err.message : String(err),
+        ...(err instanceof Error && err.name !== "Error" ? { name: err.name } : {}),
+      },
+    })
+  try {
+    const payload = dispatchPtyRequest(req, client, verbDeps)
+    if (payload instanceof Promise) payload.then(reply, fail)
+    else reply(payload)
+  } catch (err) {
+    fail(err)
+  }
+}
 
-  const pipeSocket = isWindowsPipePath(socketPath)
-  await ensureOwnerOnlyStateDir(resolveDaemonHomeDir())
-  if (!pipeSocket) await mkdir(dirname(socketPath), { recursive: true })
-  await mkdir(dirname(pidPath), { recursive: true })
-
-  const server: Server = createServer((socket) => {
+function createPtySocketServer(
+  clients: Set<PtyClientState>,
+  ptys: PtyHost,
+  log: (event: string, message: string) => void,
+  onLine: (client: PtyClientState, line: string) => void,
+): Server {
+  return createServer((socket) => {
     const client: PtyClientState = {
       socket,
       writer: new ClientWriter(socket, {
@@ -179,7 +182,7 @@ export async function startPtyHostServer(options: PtyHostServerOptions = {}): Pr
     clients.add(client)
     const receiver = new LineReceiver()
     socket.on("data", (chunk: Buffer) => {
-      if (!receiver.push(chunk, (line) => handleLine(client, line))) {
+      if (!receiver.push(chunk, (line) => onLine(client, line))) {
         log("framing", "disconnecting PTY client whose request exceeded 8MiB")
         socket.destroy()
       }
@@ -190,13 +193,177 @@ export async function startPtyHostServer(options: PtyHostServerOptions = {}): Pr
       ptys.detachClient(client)
     })
   })
+}
 
+async function runPtyHandoff(
+  ptys: PtyHost,
+  command: () => readonly string[],
+  pipeSocket: boolean,
+  state: { handingOff: boolean },
+  requestStop: () => void,
+  log: (event: string, message: string) => void,
+): Promise<unknown> {
+  if (state.handingOff) throw handoffError(HANDOFF_IN_PROGRESS, "a handoff is already running")
+  if (pipeSocket) throw handoffError(HANDOFF_UNSUPPORTED, "live handoff needs POSIX PTYs")
+  const candidates = ptys.handoffCandidates()
+  state.handingOff = true
+  try {
+    await ptys.endWarmSpare()
+    ptys.flushFrozen()
+    const result = await handOffToSuccessor({
+      command: command(),
+      candidates,
+      commit: () => ptys.releaseForHandoff(candidates),
+      log,
+    })
+    requestStop()
+    return { handedOff: true, pid: result.pid, sessions: result.sessions }
+  } catch (err) {
+    if ((err as { committed?: boolean }).committed) requestStop()
+    else state.handingOff = false
+    throw err
+  }
+}
+
+function createIdleExitController(
+  idleExitMs: number,
+  isStopping: () => boolean,
+  liveCount: () => number,
+  onIdleExit: () => void,
+  log: (event: string, message: string) => void,
+): { cancel: () => void; arm: () => void } {
+  let idleTimer: ReturnType<typeof setTimeout> | null = null
+  const cancel = (): void => {
+    if (idleTimer) clearTimeout(idleTimer)
+    idleTimer = null
+  }
+  const arm = (): void => {
+    if (isStopping()) return
+    cancel()
+    idleTimer = setTimeout(() => {
+      if (isStopping() || liveCount() > 0) return
+      log("idle", `no live sessions for ${idleExitMs}ms — exiting`)
+      onIdleExit()
+    }, idleExitMs)
+  }
+  return { cancel, arm }
+}
+
+async function bindPtyHostSocket(deps: {
+  readonly server: Server
+  readonly sockGuard: ReturnType<typeof createSocketOwnershipGuard>
+  readonly api: PtyHostServer
+  readonly incoming: ReturnType<typeof takeIncomingHandoff>
+  readonly socketPath: string
+  readonly pidPath: string
+  readonly pipeSocket: boolean
+}): Promise<void> {
+  try {
+    await listenOnUnixSocket(deps.server, deps.socketPath, { replaceLive: deps.incoming !== null })
+    await deps.sockGuard.arm(deps.server)
+    await writeTextAtomic(deps.pidPath, `${process.pid}\n`)
+    if (!deps.pipeSocket) await writeTextAtomic(endpointPathFor(deps.pidPath), `${deps.socketPath}\n`)
+    deps.incoming?.ready()
+  } catch (err) {
+    deps.incoming?.fail(err)
+    await deps.api.close()
+    throw err
+  }
+}
+
+function startPtyOrphanWatch(deps: {
+  readonly pidPath: string
+  readonly bootedAtMs: number
+  readonly maxLifetimeMs: number | null
+  readonly orphanCheckMs: number
+  readonly shouldSkip: () => boolean
+  readonly onOrphan: () => void
+  readonly log: (event: string, message: string) => void
+}): ReturnType<typeof setInterval> {
+  const timer = setInterval(() => {
+    if (deps.shouldSkip()) return
+    const reason = checkPtyHostOrphaned(deps.pidPath, deps.bootedAtMs, deps.maxLifetimeMs)
+    if (!reason) return
+    deps.log("orphan", `${reason} — exiting rather than outliving my owner`)
+    deps.onOrphan()
+  }, deps.orphanCheckMs)
+  timer.unref?.()
+  return timer
+}
+
+async function preparePtyHostStateDirs(socketPath: string, pidPath: string, pipeSocket: boolean): Promise<void> {
+  await ensureOwnerOnlyStateDir(resolveDaemonHomeDir())
+  if (!pipeSocket) await mkdir(dirname(socketPath), { recursive: true })
+  await mkdir(dirname(pidPath), { recursive: true })
+}
+
+async function adoptIncomingHandoffIfPresent(
+  ptys: PtyHost,
+  incoming: ReturnType<typeof takeIncomingHandoff>,
+): Promise<void> {
+  if (!incoming) return
+  try {
+    ptys.adoptHandedOff(await incoming.receive())
+  } catch (err) {
+    incoming.fail(err)
+    throw err
+  }
+}
+
+export async function startPtyHostServer(options: PtyHostServerOptions = {}): Promise<PtyHostServer> {
+  migrateLegacyPtyHostData()
+  const socketPath = options.socketPath ?? defaultPtyHostSocketPath()
+  const pidPath = options.pidPath ?? defaultPtyHostPidPath()
+  const freezeDir = options.freezeDir ?? defaultPtyFreezeDir()
+  const idleExitMs = options.idleExitMs || resolveIdleExitMs()
+  const orphanCheckMs = options.orphanCheckMs || DEFAULT_ORPHAN_CHECK_MS
+  const maxLifetimeMs = options.maxLifetimeMs ?? resolveMaxLifetimeMs()
+  const bootedAtMs = Date.now()
+  const log = options.log ?? (() => {})
+  const clients = new Set<PtyClientState>()
+  const incoming = takeIncomingHandoff()
+  const state = { handingOff: false }
+  let stopping = false
+  let closing: Promise<void> | null = null
+  let orphanTimer: ReturnType<typeof setInterval> | null = null
+
+  const idle = createIdleExitController(
+    idleExitMs,
+    () => stopping,
+    () => ptys.liveCount(),
+    () => void stop(),
+    log,
+  )
+  const ptys = createPtyHostInstance(options, freezeDir, clients, log, { cancelIdle: idle.cancel, onEmpty: idle.arm })
+  await adoptIncomingHandoffIfPresent(ptys, incoming)
+
+  const pipeSocket = isWindowsPipePath(socketPath)
+  await preparePtyHostStateDirs(socketPath, pidPath, pipeSocket)
+
+  const requestStop = (): void => {
+    setTimeout(() => void stop(), 0).unref()
+  }
+  const handoffCommand = options.handoffCommand
+  const verbDeps: PtyVerbDeps = {
+    ptys,
+    writeFrame,
+    restoreGate: new RestoreGate(restoreGatePolicy()),
+    requestStop,
+    handingOff: () => state.handingOff,
+    ...(handoffCommand
+      ? { handoff: () => runPtyHandoff(ptys, handoffCommand, pipeSocket, state, requestStop, log) }
+      : {}),
+    ...(options.version ? { version: options.version } : {}),
+  }
+  const server = createPtySocketServer(clients, ptys, log, (client, line) =>
+    handlePtyClientLine(client, line, verbDeps),
+  )
   const sockGuard = createSocketOwnershipGuard({
     socketPath,
     pidPath,
     ...(options.socketWatchMs !== undefined ? { watchMs: options.socketWatchMs } : {}),
     onLost: () => {
-      if (handingOff) return
+      if (state.handingOff) return
       log("sock", "socket path was taken over or removed — exiting")
       void stop()
     },
@@ -208,7 +375,7 @@ export async function startPtyHostServer(options: PtyHostServerOptions = {}): Pr
     close() {
       closing ??= (async () => {
         stopping = true
-        cancelIdle()
+        idle.cancel()
         if (orphanTimer) clearInterval(orphanTimer)
         await ptys.shutdown()
         for (const client of Array.from(clients)) client.socket.destroy()
@@ -217,109 +384,24 @@ export async function startPtyHostServer(options: PtyHostServerOptions = {}): Pr
       return closing
     },
   }
-
   async function stop(): Promise<void> {
     await api.close().catch((err) => logDaemonError("pty-host-shutdown", err))
     options.onStop?.()
   }
 
-  const requestStop = (): void => {
-    setTimeout(() => void stop(), 0).unref()
-  }
-
-  const handoffCommand = options.handoffCommand
-  const handoff = async (command: () => readonly string[]): Promise<unknown> => {
-    if (handingOff) throw handoffError(HANDOFF_IN_PROGRESS, "a handoff is already running")
-    if (pipeSocket) throw handoffError(HANDOFF_UNSUPPORTED, "live handoff needs POSIX PTYs")
-    const candidates = ptys.handoffCandidates()
-    handingOff = true
-    try {
-      await ptys.endWarmSpare()
-      ptys.flushFrozen()
-      const result = await handOffToSuccessor({
-        command: command(),
-        candidates,
-        commit: () => ptys.releaseForHandoff(candidates),
-        log,
-      })
-      requestStop()
-      return { handedOff: true, pid: result.pid, sessions: result.sessions }
-    } catch (err) {
-      if ((err as { committed?: boolean }).committed) requestStop()
-      else handingOff = false
-      throw err
-    }
-  }
-
-  const verbDeps: PtyVerbDeps = {
-    ptys,
-    writeFrame,
-    restoreGate: new RestoreGate(restoreGatePolicy()),
-    requestStop,
-    handingOff: () => handingOff,
-    ...(handoffCommand ? { handoff: () => handoff(handoffCommand) } : {}),
-    ...(options.version ? { version: options.version } : {}),
-  }
-
-  function handleLine(client: PtyClientState, line: string): void {
-    if (line.trim().length > 0) {
-      let frame: DaemonFrame | null = null
-      try {
-        frame = JSON.parse(line) as DaemonFrame
-      } catch {
-        writeFrame(client, { type: "response", id: "parse-error", error: { message: "malformed frame" } })
-      }
-      if (frame) {
-        if (frame.type !== "request") {
-          writeFrame(client, { type: "response", id: "parse-error", error: { message: "requests only" } })
-        } else {
-          const req = frame
-          const reply = (payload: unknown): void =>
-            writeFrame(client, { type: "response", id: req.id, name: req.name, payload })
-          const fail = (err: unknown): void =>
-            writeFrame(client, {
-              type: "response",
-              id: req.id,
-              name: req.name,
-              error: {
-                message: err instanceof Error ? err.message : String(err),
-                ...(err instanceof Error && err.name !== "Error" ? { name: err.name } : {}),
-              },
-            })
-          try {
-            const payload = dispatchPtyRequest(req, client, verbDeps)
-            if (payload instanceof Promise) payload.then(reply, fail)
-            else reply(payload)
-          } catch (err) {
-            fail(err)
-          }
-        }
-      }
-    }
-  }
-
-  try {
-    await listenOnUnixSocket(server, socketPath, { replaceLive: incoming !== null })
-    await sockGuard.arm(server)
-    await writeTextAtomic(pidPath, `${process.pid}\n`)
-    if (!pipeSocket) await writeTextAtomic(endpointPathFor(pidPath), `${socketPath}\n`)
-    incoming?.ready()
-  } catch (err) {
-    incoming?.fail(err)
-    await api.close()
-    throw err
-  }
+  await bindPtyHostSocket({ server, sockGuard, api, incoming, socketPath, pidPath, pipeSocket })
   if (!stopping) {
-    orphanTimer = setInterval(() => {
-      if (stopping || handingOff) return
-      const reason = orphaned()
-      if (!reason) return
-      log("orphan", `${reason} — exiting rather than outliving my owner`)
-      void stop()
-    }, orphanCheckMs)
-    orphanTimer.unref?.()
+    orphanTimer = startPtyOrphanWatch({
+      pidPath,
+      bootedAtMs,
+      maxLifetimeMs,
+      orphanCheckMs,
+      shouldSkip: () => stopping || state.handingOff,
+      onOrphan: () => void stop(),
+      log,
+    })
   }
-  armIdle()
+  idle.arm()
   log("boot", `pty host listening on ${socketPath}`)
   return api
 }

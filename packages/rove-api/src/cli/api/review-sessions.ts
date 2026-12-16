@@ -51,6 +51,15 @@ interface Context {
   onChild?: (session: ReviewSession) => void
 }
 
+interface ReviewRunner {
+  readonly ctx: Context
+  readonly input: VerifierRunInput
+  readonly command: string
+  readonly sessions: ReviewSession[]
+  readonly usage: { inputTokens: number; cachedInputTokens: number; outputTokens: number }
+  readonly invoke: (verb: string, params: Record<string, string | boolean>) => Promise<unknown>
+}
+
 export function reviewerCommand(bin: string, engine: VerifierRunInput["engine"], model?: string) {
   const argv =
     engine === "claude"
@@ -61,85 +70,108 @@ export function reviewerCommand(bin: string, engine: VerifierRunInput["engine"],
   return quoteShellArgv(withEngineHostedArgs(withEngineModel(argv, engine, model), engine), { bareSafe: true })
 }
 
+async function pollReviewReply(
+  runner: ReviewRunner,
+  taskId: string,
+  title: string,
+  token: string,
+  deadline: number,
+): Promise<{ raw: unknown; usage: Message["usage"] }> {
+  let titled = false
+  while (Date.now() < deadline) {
+    let page: ReadOutputEnvelope | undefined
+    try {
+      page = (await runner.invoke("read-output", {
+        "task-id": taskId,
+        source: "history",
+        limit: "8",
+      })) as ReadOutputEnvelope
+    } catch (e) {
+      if (!(e instanceof ApiError && e.code === "HISTORY_REQUIRED")) throw e
+    }
+    if (page?.history) {
+      if (!titled && page.history.messages.some((m) => (m as Message).role === "assistant")) {
+        await runner.ctx.client.request("task.rename", { taskId, title })
+        titled = true
+      }
+      const reply = assistantReply(page.history.messages as Message[], token)
+      if (reply) return reply
+    }
+    await delay(Math.min(1500, Math.max(0, deadline - Date.now())))
+  }
+  await runner.invoke("interrupt", { "task-id": taskId }).catch(() => undefined)
+  throw Error("Review timed out")
+}
+
+async function runReviewSession<T>(
+  runner: ReviewRunner,
+  role: string,
+  prompt: string,
+  parse: (value: unknown) => T,
+  label: (result: T) => string,
+): Promise<T> {
+  const { ctx, input, command, sessions, usage, invoke } = runner
+  const engine = input.engine
+  const title = `${ctx.followup ? "Re-review · " : ""}${ctx.followup && role === "Review" ? "Combined" : role} · ${engine} · ${ctx.head.slice(0, 8)}`
+  const token = `RESULT-${randomUUID()}`
+  const text = [
+    `Independent ${role} review of ${ctx.head}. Read only. Repository: ${input.cwd}`,
+    prompt,
+    `First give the user a short human-readable conclusion in the language of the task. End your final assistant text block with the literal marker ${token} then the requested JSON object. No markdown, no commentary after JSON. Use fewer than 10000 characters. Do not use any reporting tool.`,
+  ].join("\n")
+  const { taskId } = await ctx.client.request<{ taskId: string }>("task.spawn", {
+    parentTaskId: ctx.parent,
+    worktree: false,
+    prompt: text,
+    title,
+    vendor: engine,
+    command,
+    ...(input.model ? { model: input.model } : {}),
+  })
+  const session = { role, engine, taskId, verdict: "Running" }
+  sessions.push(session)
+  ctx.onChild?.(session)
+  const deadline = Date.now() + (input.timeoutMs ?? 180000)
+  try {
+    const sent = (await invoke("send", { "task-id": taskId, plain: true, prompt: text })) as { delivered?: boolean }
+    if (!sent.delivered) throw Error("Review prompt was not delivered")
+    const reply = await pollReviewReply(runner, taskId, title, token, deadline)
+    const result = parse(reply.raw)
+    session.verdict = label(result)
+    usage.inputTokens += reply.usage?.input_tokens ?? 0
+    usage.outputTokens += reply.usage?.output_tokens ?? 0
+    usage.cachedInputTokens += reply.usage?.cache_read_input_tokens ?? 0
+    return result
+  } catch (e) {
+    session.verdict = "Error"
+    throw Error(`${role} session ${taskId}: ${e instanceof Error ? e.message : String(e)}`)
+  } finally {
+    await ctx.client.request("task.rename", { taskId, title: `${session.verdict} · ${title}` })
+  }
+}
+
 export async function visibleReview(ctx: Context, input: VerifierRunInput): Promise<VerifierRunResult> {
-  const { client, parent } = ctx
   const start = Date.now()
-  const sessions: ReviewSession[] = []
-  const usage = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 }
   const priorities = projectPriorities(input.cwd)
   const engine = input.engine
   const bin = Bun.which(engine)
   if (!bin) throw Error(`Review engine missing: ${engine}`)
   const command = reviewerCommand(bin, engine, input.model)
   const { runVerb } = await import("./invoke.ts")
-  const invoke = (verb: string, params: Record<string, string | boolean>) => runVerb(verb, { params }, { client })
-
-  async function ask<T>(role: string, prompt: string, parse: (value: unknown) => T, label: (result: T) => string) {
-    const title = `${ctx.followup ? "Re-review · " : ""}${ctx.followup && role === "Review" ? "Combined" : role} · ${engine} · ${ctx.head.slice(0, 8)}`
-    const token = `RESULT-${randomUUID()}`
-    const text = [
-      `Independent ${role} review of ${ctx.head}. Read only. Repository: ${input.cwd}`,
-      prompt,
-      `First give the user a short human-readable conclusion in the language of the task. End your final assistant text block with the literal marker ${token} then the requested JSON object. No markdown, no commentary after JSON. Use fewer than 10000 characters. Do not use any reporting tool.`,
-    ].join("\n")
-    const { taskId } = await client.request<{ taskId: string }>("task.spawn", {
-      parentTaskId: parent,
-      worktree: false,
-      prompt: text,
-      title,
-      vendor: engine,
-      command,
-      ...(input.model ? { model: input.model } : {}),
-    })
-    const session = { role, engine, taskId, verdict: "Running" }
-    sessions.push(session)
-    ctx.onChild?.(session)
-    const deadline = Date.now() + (input.timeoutMs ?? 180000)
-    try {
-      const sent = (await invoke("send", { "task-id": taskId, plain: true, prompt: text })) as { delivered?: boolean }
-      if (!sent.delivered) throw Error("Review prompt was not delivered")
-      let titled = false
-      while (Date.now() < deadline) {
-        let page: ReadOutputEnvelope | undefined
-        try {
-          page = (await invoke("read-output", {
-            "task-id": taskId,
-            source: "history",
-            limit: "8",
-          })) as ReadOutputEnvelope
-        } catch (e) {
-          if (!(e instanceof ApiError && e.code === "HISTORY_REQUIRED")) throw e
-        }
-        if (page?.history) {
-          if (!titled && page.history.messages.some((m) => (m as Message).role === "assistant")) {
-            await client.request("task.rename", { taskId, title })
-            titled = true
-          }
-          const reply = assistantReply(page.history.messages as Message[], token)
-          if (reply) {
-            const result = parse(reply.raw)
-            session.verdict = label(result)
-            usage.inputTokens += reply.usage?.input_tokens ?? 0
-            usage.outputTokens += reply.usage?.output_tokens ?? 0
-            usage.cachedInputTokens += reply.usage?.cache_read_input_tokens ?? 0
-            return result
-          }
-        }
-        await delay(Math.min(1500, Math.max(0, deadline - Date.now())))
-      }
-      await invoke("interrupt", { "task-id": taskId }).catch(() => undefined)
-      throw Error("Review timed out")
-    } catch (e) {
-      session.verdict = "Error"
-      throw Error(`${role} session ${taskId}: ${e instanceof Error ? e.message : String(e)}`)
-    } finally {
-      await client.request("task.rename", { taskId, title: `${session.verdict} · ${title}` })
-    }
+  const runner: ReviewRunner = {
+    ctx,
+    input,
+    command,
+    sessions: [],
+    usage: { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0 },
+    invoke: (verb, params) => runVerb(verb, { params }, { client: ctx.client }),
   }
+
   const tracks: readonly ReviewTrack[] = ctx.level === "L2" ? reviewTracks : ["Review"]
   const reports = await Promise.allSettled(
     tracks.map((track) =>
-      ask(
+      runReviewSession(
+        runner,
         track,
         [
           reviewerPolicy(track, priorities),
@@ -157,7 +189,8 @@ export async function visibleReview(ctx: Context, input: VerifierRunInput): Prom
   })
   const candidates = outputs.flatMap((o) => o.findings)
   const decisions = candidates.length
-    ? await ask(
+    ? await runReviewSession(
+        runner,
         "Validate",
         [
           reviewerPolicy("Review", priorities),
@@ -174,9 +207,9 @@ export async function visibleReview(ctx: Context, input: VerifierRunInput): Prom
   return {
     model: input.model ?? null,
     elapsedMs: Date.now() - start,
-    usage,
+    usage: runner.usage,
     output: mergeReviews(outputs, decisions),
-    sessions,
+    sessions: runner.sessions,
     decisions,
     candidates,
   }

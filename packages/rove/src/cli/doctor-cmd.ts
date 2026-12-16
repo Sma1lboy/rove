@@ -1,6 +1,6 @@
 import { preRenameStateDir } from "@sma1lboy/rove-daemon/daemon/pre-rename-runtime"
 
-import { existsSync, readFileSync, statSync } from "node:fs"
+import { existsSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { hookConfigIssues } from "@sma1lboy/rove-core/engine/hook-config-check.ts"
 import { homeDir, kvStatePath, roveStateDir } from "@sma1lboy/rove-core/env.ts"
@@ -17,6 +17,7 @@ import {
   defaultPtyHostLogPath,
   defaultPtyHostPidPath,
   defaultPtyHostSocketPath,
+  isProcessAlive,
 } from "@sma1lboy/rove-daemon/daemon/paths"
 import { isForeignDaemonHome } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { readPidFile } from "@sma1lboy/rove-daemon/daemon/server"
@@ -45,6 +46,7 @@ import { type Orphan, collectOrphans, killOrphanGroups, orphanDoctorLines } from
 import { terminalDoctorLines } from "./doctor-terminal.ts"
 import { probeEngines, probeGit } from "./env-checks.ts"
 import { inspectLegacyTmux, legacyTmuxDoctorLines } from "./legacy-tmux.ts"
+import { tailNonEmptyLines, taskCount } from "./state-file-peek.ts"
 
 const CLI_NAME = ROVE_PRODUCT_NAME
 
@@ -66,15 +68,6 @@ type PtyInventory = {
     parkedScreenBytes?: number
     parkRestoreDeltas?: number
     parkRestoreFallbacks?: number
-  }
-}
-
-function isProcessAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code === "EPERM"
   }
 }
 
@@ -106,27 +99,6 @@ function describeFile(path: string): string {
     return `present (${formatBytes(stat.size)}, modified ${stat.mtime.toISOString()})`
   } catch {
     return "absent"
-  }
-}
-
-function taskCount(path: string): number | null {
-  try {
-    const parsed = JSON.parse(readFileSync(path, "utf8")) as { tasks?: unknown[] }
-    return Array.isArray(parsed.tasks) ? parsed.tasks.length : null
-  } catch {
-    return null
-  }
-}
-
-function tailFile(path: string, count: number): string {
-  try {
-    return readFileSync(path, "utf8")
-      .split("\n")
-      .filter((line) => line.trim().length > 0)
-      .slice(-count)
-      .join("\n")
-  } catch {
-    return ""
   }
 }
 
@@ -162,43 +134,12 @@ async function appendUnavailableProcess(
   return wedged ? "wedged" : "down"
 }
 
-async function collectDoctor(): Promise<{ lines: string[]; fixes: DoctorFix[]; orphans: Orphan[] }> {
-  const daemonSocket = defaultDaemonSocketPath()
-  const daemonLog = defaultDaemonLogPath()
-  const ptySocket = defaultPtyHostSocketPath()
-  const ptyLog = defaultPtyHostLogPath()
-  const canonicalTasks = join(roveStateDir(), "tasks.json")
-  const legacyTasks = join(preRenameStateDir(homeDir()), "tasks.json")
-  const readableLegacy = readableLegacyIndexPath(canonicalTasks, legacyTasks)
-  const usingLegacyTasks = !existsSync(canonicalTasks) && readableLegacy !== undefined && existsSync(readableLegacy)
-  const tasksPath = usingLegacyTasks ? legacyTasks : canonicalTasks
-  const statePath = kvStatePath()
-  const fixes: DoctorFix[] = []
-  const git = await probeGit()
-  if (!git.found) fixes.push(humanOnlyFix("git"))
-  const engines = await probeEngines()
-  if (!engines.anyUsable) fixes.push(noEngineFix(engines.signedOut))
-  const install = describeInstall()
-  if (!install.ok) fixes.push(reinstallManualFix())
-  const staleBun = !isBunAtLeast(Bun.version)
-  if (staleBun) fixes.push(humanOnlyFix("staleBun"))
-  const out = [
-    "Rove doctor",
-    `  build:  v${CURRENT_VERSION} (${process.platform} ${process.arch}, bun ${Bun.version})`,
-    ...(staleBun
-      ? [`          ⚠ bun ${Bun.version} is below the ${MIN_BUN_VERSION} Rove needs — terminals will not paint`]
-      : []),
-    `  home:   ${homeDir()}`,
-    "",
-    ...(await terminalDoctorLines()),
-    git.line,
-    "",
-    ...engines.lines,
-    "",
-    install.line,
-    "",
-  ]
-
+async function appendDaemonDoctor(
+  out: string[],
+  fixes: DoctorFix[],
+  daemonSocket: string,
+  daemonLog: string,
+): Promise<void> {
   const daemon = await requestIfReachable<Record<string, unknown>>(daemonSocket, "daemon.status")
   if (daemon) {
     const pid = typeof daemon.daemonPid === "number" ? daemon.daemonPid : "?"
@@ -232,14 +173,16 @@ async function collectDoctor(): Promise<{ lines: string[]; fixes: DoctorFix[]; o
     fixes.push(
       state === "wedged" ? resetManualFix(CLI_NAME, "resetDaemonWedged") : daemonRestartFix(CLI_NAME, "daemonDown"),
     )
-    const tail = tailFile(daemonLog, 8)
+    const tail = tailNonEmptyLines(daemonLog, 8)
     if (tail) {
       out.push("         last lines of daemon.log:")
       for (const line of tail.split("\n")) out.push(`         │ ${line}`)
     }
   }
   out.push("")
+}
 
+async function appendPtyHostDoctor(out: string[], fixes: DoctorFix[], ptySocket: string): Promise<PtyInventory | null> {
   const inventory = await requestIfReachable<PtyInventory>(ptySocket, "pty.list")
   if (inventory) {
     const sessions = inventory.sessions ?? []
@@ -291,19 +234,10 @@ async function collectDoctor(): Promise<{ lines: string[]; fixes: DoctorFix[]; o
     if (helpers.broken.length > 0) fixes.push(spawnHelperFix(helpers.broken))
   }
   out.push("")
+  return inventory
+}
 
-  const liveSessionPids = new Set<number>()
-  for (const session of inventory?.sessions ?? []) {
-    if (session.alive && typeof session.pid === "number") liveSessionPids.add(session.pid)
-  }
-  const orphaned = await collectOrphans(liveSessionPids)
-  out.push(...orphanDoctorLines(orphaned.orphans, orphaned.error, CLI_NAME), "")
-  if (orphaned.orphans.length > 0) fixes.push(killOrphansManualFix(CLI_NAME, orphaned.orphans.length))
-
-  const legacy = await inspectLegacyTmux()
-  out.push(...legacyTmuxDoctorLines(legacy), "")
-  if (legacy.sessions.length > 0) fixes.push(resetManualFix(CLI_NAME, "resetLegacy"))
-
+function appendSkillDoctor(out: string[], fixes: DoctorFix[]): void {
   const skill = skillOverview()
   const installCommand = `${CLI_NAME} skill install`
   if (skill.targets.length === 0) {
@@ -319,6 +253,61 @@ async function collectDoctor(): Promise<{ lines: string[]; fixes: DoctorFix[]; o
     fixes.push(skillInstallFix(installCommand, true))
   } else out.push("skill:   ✓ Rove agent skill installed")
   out.push("")
+}
+
+async function collectDoctor(): Promise<{ lines: string[]; fixes: DoctorFix[]; orphans: Orphan[] }> {
+  const daemonSocket = defaultDaemonSocketPath()
+  const daemonLog = defaultDaemonLogPath()
+  const ptySocket = defaultPtyHostSocketPath()
+  const ptyLog = defaultPtyHostLogPath()
+  const canonicalTasks = join(roveStateDir(), "tasks.json")
+  const legacyTasks = join(preRenameStateDir(homeDir()), "tasks.json")
+  const readableLegacy = readableLegacyIndexPath(canonicalTasks, legacyTasks)
+  const usingLegacyTasks = !existsSync(canonicalTasks) && readableLegacy !== undefined && existsSync(readableLegacy)
+  const tasksPath = usingLegacyTasks ? legacyTasks : canonicalTasks
+  const statePath = kvStatePath()
+  const fixes: DoctorFix[] = []
+  const git = await probeGit()
+  if (!git.found) fixes.push(humanOnlyFix("git"))
+  const engines = await probeEngines()
+  if (!engines.anyUsable) fixes.push(noEngineFix(engines.signedOut))
+  const install = describeInstall()
+  if (!install.ok) fixes.push(reinstallManualFix())
+  const staleBun = !isBunAtLeast(Bun.version)
+  if (staleBun) fixes.push(humanOnlyFix("staleBun"))
+  const out = [
+    "Rove doctor",
+    `  build:  v${CURRENT_VERSION} (${process.platform} ${process.arch}, bun ${Bun.version})`,
+    ...(staleBun
+      ? [`          ⚠ bun ${Bun.version} is below the ${MIN_BUN_VERSION} Rove needs — terminals will not paint`]
+      : []),
+    `  home:   ${homeDir()}`,
+    "",
+    ...(await terminalDoctorLines()),
+    git.line,
+    "",
+    ...engines.lines,
+    "",
+    install.line,
+    "",
+  ]
+
+  await appendDaemonDoctor(out, fixes, daemonSocket, daemonLog)
+  const inventory = await appendPtyHostDoctor(out, fixes, ptySocket)
+
+  const liveSessionPids = new Set<number>()
+  for (const session of inventory?.sessions ?? []) {
+    if (session.alive && typeof session.pid === "number") liveSessionPids.add(session.pid)
+  }
+  const orphaned = await collectOrphans(liveSessionPids)
+  out.push(...orphanDoctorLines(orphaned.orphans, orphaned.error, CLI_NAME), "")
+  if (orphaned.orphans.length > 0) fixes.push(killOrphansManualFix(CLI_NAME, orphaned.orphans.length))
+
+  const legacy = await inspectLegacyTmux()
+  out.push(...legacyTmuxDoctorLines(legacy), "")
+  if (legacy.sessions.length > 0) fixes.push(resetManualFix(CLI_NAME, "resetLegacy"))
+
+  appendSkillDoctor(out, fixes)
 
   const count = taskCount(tasksPath)
   out.push(

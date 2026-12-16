@@ -1,4 +1,4 @@
-import { loadStateFile } from "../state/store.ts"
+import { loadStateFile, nonEmptyStrings } from "../state/store.ts"
 
 export const CONTRIB_ENGINE_IDS: readonly string[] = [
   "gemini",
@@ -26,12 +26,6 @@ export function modEngineIds(): readonly string[] {
   return [...modEngineMap.keys()]
 }
 
-function customEngineIds(): readonly string[] {
-  const raw = loadStateFile().customEngineIds
-  if (!Array.isArray(raw)) return []
-  return raw.filter((s): s is string => typeof s === "string" && s.trim().length > 0)
-}
-
 export function knownRegisteredEngineIds(): readonly string[] {
-  return [...new Set([...CONTRIB_ENGINE_IDS, ...customEngineIds(), ...modEngineIds()])]
+  return [...new Set([...CONTRIB_ENGINE_IDS, ...nonEmptyStrings(loadStateFile().customEngineIds), ...modEngineIds()])]
 }

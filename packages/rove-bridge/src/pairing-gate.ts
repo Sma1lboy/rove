@@ -34,6 +34,23 @@ interface Entry extends PairingRequest {
   outcome?: ClaimReply
 }
 
+interface PairingGateOpts {
+  devicesPath: string
+  pairWithinMs: number
+  newDeviceName: () => string
+  interactive: boolean
+  log: (line: string) => void
+  now?: () => Date
+}
+
+interface GateState {
+  readonly opts: PairingGateOpts
+  readonly now: () => Date
+  readonly entries: Map<string, Entry>
+  readonly prompts: Map<string, AbortController>
+  queue: Promise<void>
+}
+
 const MAX_WAITING = 4
 const CLAIM_PREFIX = "code:"
 
@@ -68,132 +85,139 @@ export function requestBox(request: PairingRequest): string[] {
   ]
 }
 
-export function createPairingGate(opts: {
-  devicesPath: string
-  pairWithinMs: number
-  newDeviceName: () => string
-  interactive: boolean
-  log: (line: string) => void
-  now?: () => Date
-}): PairingGate {
-  const now = opts.now ?? (() => new Date())
-  const entries = new Map<string, Entry>()
-  const prompts = new Map<string, AbortController>()
-  let queue: Promise<void> = Promise.resolve()
+function isAwaiting(state: GateState, device: string): boolean {
+  const record = listDevices(state.opts.devicesPath).find((d) => d.name === device)
+  return record !== undefined && awaitingApproval(record, state.now())
+}
 
-  const awaiting = (device: string): boolean => {
-    const record = listDevices(opts.devicesPath).find((d) => d.name === device)
-    return record !== undefined && awaitingApproval(record, now())
-  }
-  const live = (entry: Entry): boolean =>
+function isLive(state: GateState, entry: Entry): boolean {
+  return (
     entry.outcome === undefined &&
-    Date.parse(entry.requestedAt) + opts.pairWithinMs > now().getTime() &&
-    (entry.device === undefined || awaiting(entry.device))
-  const prune = (): void => {
-    for (const [id, entry] of entries) {
-      const stale = Date.parse(entry.requestedAt) + opts.pairWithinMs <= now().getTime()
-      if (stale || (entry.outcome === undefined && !live(entry))) entries.delete(id)
-    }
-  }
+    Date.parse(entry.requestedAt) + state.opts.pairWithinMs > state.now().getTime() &&
+    (entry.device === undefined || isAwaiting(state, entry.device))
+  )
+}
 
-  const decide = (id: string, allow: boolean): boolean => {
-    const entry = entries.get(id)
-    if (!entry || !live(entry)) return false
-    if (entry.device !== undefined) {
-      if (allow) approveDevice(opts.devicesPath, entry.device, now())
-      else revokeDevice(opts.devicesPath, entry.device)
-      entries.delete(id)
-    } else if (allow) {
-      const device = opts.newDeviceName()
-      const token = addDevice(opts.devicesPath, device, now(), opts.pairWithinMs)
-      approveDevice(opts.devicesPath, device, now())
-      entry.outcome = { state: "approved", token, device }
-    } else {
-      entry.outcome = { state: "denied" }
-    }
-    prompts.get(id)?.abort()
-    opts.log(allow ? "  ✓ allowed" : "  ✗ not allowed")
-    return true
+function pruneEntries(state: GateState): void {
+  for (const [id, entry] of state.entries) {
+    const stale = Date.parse(entry.requestedAt) + state.opts.pairWithinMs <= state.now().getTime()
+    if (stale || (entry.outcome === undefined && !isLive(state, entry))) state.entries.delete(id)
   }
+}
 
-  const ask = async (id: string): Promise<void> => {
-    const entry = entries.get(id)
-    await entry?.located
-    if (!entry || !live(entry)) return
-    for (const line of requestBox(entry)) opts.log(line)
-    if (!opts.interactive) {
-      opts.log("  Answer in the Rove page on this computer.")
-      return
-    }
-    const abort = new AbortController()
-    prompts.set(id, abort)
-    const rl = createInterface({ input: process.stdin, output: process.stdout })
-    rl.on("SIGINT", () => process.kill(process.pid, "SIGINT"))
-    try {
-      const answer = await rl.question("  Allow? [y/N] ", { signal: abort.signal })
-      decide(id, /^y(es)?$/i.test(answer.trim()))
-    } catch {
-      // silent-catch-ok: the page answered first and aborted the question
-    } finally {
-      rl.close()
-      prompts.delete(id)
-    }
+function decideEntry(state: GateState, id: string, allow: boolean): boolean {
+  const entry = state.entries.get(id)
+  if (!entry || !isLive(state, entry)) return false
+  if (entry.device !== undefined) {
+    if (allow) approveDevice(state.opts.devicesPath, entry.device, state.now())
+    else revokeDevice(state.opts.devicesPath, entry.device)
+    state.entries.delete(id)
+  } else if (allow) {
+    const device = state.opts.newDeviceName()
+    const token = addDevice(state.opts.devicesPath, device, state.now(), state.opts.pairWithinMs)
+    approveDevice(state.opts.devicesPath, device, state.now())
+    entry.outcome = { state: "approved", token, device }
+  } else {
+    entry.outcome = { state: "denied" }
   }
+  state.prompts.get(id)?.abort()
+  state.opts.log(allow ? "  ✓ allowed" : "  ✗ not allowed")
+  return true
+}
 
-  const open = (
-    id: string,
-    seed: string,
-    info: PairingInfo,
-    device?: string,
-    where?: () => Promise<Where>,
-  ): Entry | null => {
-    prune()
-    const known = entries.get(id)
-    if (known) return known
-    if ([...entries.values()].filter(live).length >= MAX_WAITING) return null
-    const name = clean(info.name, 60)
-    const entry: Entry = {
-      id,
-      userAgent: clean(info.userAgent, 300),
-      ...(name ? { name } : {}),
-      requestedAt: now().toISOString(),
-      verify: verifyDigits(seed),
-      ...(device ? { device } : {}),
-    }
-    entry.located = where?.().then((at) => {
-      entry.ip = clean(at.ip, 45)
-      entry.place = clean(at.place, 60)
-    })
-    entries.set(id, entry)
-    queue = queue.then(() => ask(id)).catch(() => {})
-    return entry
+async function askEntry(state: GateState, id: string): Promise<void> {
+  const entry = state.entries.get(id)
+  await entry?.located
+  if (!entry || !isLive(state, entry)) return
+  for (const line of requestBox(entry)) state.opts.log(line)
+  if (!state.opts.interactive) {
+    state.opts.log("  Answer in the Rove page on this computer.")
+    return
+  }
+  const abort = new AbortController()
+  state.prompts.set(id, abort)
+  const rl = createInterface({ input: process.stdin, output: process.stdout })
+  rl.on("SIGINT", () => process.kill(process.pid, "SIGINT"))
+  try {
+    const answer = await rl.question("  Allow? [y/N] ", { signal: abort.signal })
+    decideEntry(state, id, /^y(es)?$/i.test(answer.trim()))
+  } catch {
+    // silent-catch-ok: the page answered first and aborted the question
+  } finally {
+    rl.close()
+    state.prompts.delete(id)
+  }
+}
+
+function openEntry(
+  state: GateState,
+  id: string,
+  seed: string,
+  info: PairingInfo,
+  device?: string,
+  where?: () => Promise<Where>,
+): Entry | null {
+  pruneEntries(state)
+  const known = state.entries.get(id)
+  if (known) return known
+  if ([...state.entries.values()].filter((e) => isLive(state, e)).length >= MAX_WAITING) return null
+  const name = clean(info.name, 60)
+  const entry: Entry = {
+    id,
+    userAgent: clean(info.userAgent, 300),
+    ...(name ? { name } : {}),
+    requestedAt: state.now().toISOString(),
+    verify: verifyDigits(seed),
+    ...(device ? { device } : {}),
+  }
+  entry.located = where?.().then((at) => {
+    entry.ip = clean(at.ip, 45)
+    entry.place = clean(at.place, 60)
+  })
+  state.entries.set(id, entry)
+  state.queue = state.queue.then(() => askEntry(state, id)).catch(() => {})
+  return entry
+}
+
+export function createPairingGate(opts: PairingGateOpts): PairingGate {
+  const state: GateState = {
+    opts,
+    now: opts.now ?? (() => new Date()),
+    entries: new Map(),
+    prompts: new Map(),
+    queue: Promise.resolve(),
   }
 
   return {
-    awaiting,
+    awaiting: (device) => isAwaiting(state, device),
     hello: (device, info, where) => {
       const sha = listDevices(opts.devicesPath).find((d) => d.name === device)?.sha256 ?? device
-      return { state: "pending", verify: open(device, sha, info, device, where)?.verify ?? verifyDigits(sha) }
+      return {
+        state: "pending",
+        verify: openEntry(state, device, sha, info, device, where)?.verify ?? verifyDigits(sha),
+      }
     },
     claim: (id, info, where) => {
-      const entry = open(`${CLAIM_PREFIX}${id}`, id, info, undefined, where)
+      const entry = openEntry(state, `${CLAIM_PREFIX}${id}`, id, info, undefined, where)
       if (!entry) return { state: "denied" }
       if (!entry.outcome) return { state: "pending", verify: entry.verify }
-      entries.delete(entry.id)
+      state.entries.delete(entry.id)
       return entry.outcome
     },
     list: () => {
-      prune()
-      return [...entries.values()].filter(live).map(({ id, userAgent, name, ip, place, requestedAt, verify }) => ({
-        id,
-        userAgent,
-        ...(name ? { name } : {}),
-        ...(ip ? { ip } : {}),
-        ...(place ? { place } : {}),
-        requestedAt,
-        verify,
-      }))
+      pruneEntries(state)
+      return [...state.entries.values()]
+        .filter((e) => isLive(state, e))
+        .map(({ id, userAgent, name, ip, place, requestedAt, verify }) => ({
+          id,
+          userAgent,
+          ...(name ? { name } : {}),
+          ...(ip ? { ip } : {}),
+          ...(place ? { place } : {}),
+          requestedAt,
+          verify,
+        }))
     },
-    decide,
+    decide: (id, allow) => decideEntry(state, id, allow),
   }
 }

@@ -45,6 +45,100 @@ function acceptableEndpoint(url: string): boolean {
   return parsed.protocol === "http:" && LOOPBACK.test(parsed.hostname)
 }
 
+async function editClassifierEndpoint(
+  kv: KVContext,
+  dialog: DialogContext,
+  t: ReturnType<typeof useT>,
+  endpoint: string,
+  mode: ClassifierMode,
+): Promise<void> {
+  const next = await RenameTaskDialog.show(dialog, endpoint, {
+    dialogTitle: t("settings.autoRouting.endpointTitle"),
+    fieldLabel: t("settings.autoRouting.endpointField"),
+    submitLabel: t("settings.action.save"),
+    placeholder: "https://tiers.internal/pick",
+    allowEmpty: true,
+  })
+  if (next === undefined) return
+  const url = next.trim()
+  if (!url) {
+    kv.set(ENDPOINT_KEY, "")
+    if (mode === "custom") kv.set(MODE_KEY, "off")
+    return
+  }
+  if (!acceptableEndpoint(url)) {
+    await DialogConfirm.show(
+      dialog,
+      t("settings.autoRouting.endpointInvalidTitle"),
+      t("settings.autoRouting.endpointInvalidBody"),
+      "cancel",
+    )
+    return
+  }
+  kv.set(ENDPOINT_KEY, url)
+  if (mode === "custom") kv.set(MODE_KEY, url)
+}
+
+async function editClassifierThreshold(
+  kv: KVContext,
+  dialog: DialogContext,
+  t: ReturnType<typeof useT>,
+  threshold: number,
+): Promise<void> {
+  const next = await RenameTaskDialog.show(dialog, threshold.toFixed(2), {
+    dialogTitle: t("settings.autoRouting.thresholdTitle"),
+    fieldLabel: t("settings.autoRouting.thresholdField"),
+    submitLabel: t("settings.action.save"),
+    placeholder: "0.50",
+  })
+  if (next === undefined) return
+  const n = Number.parseFloat(next.trim())
+  if (!Number.isFinite(n) || n < 0 || n > 1) {
+    await DialogConfirm.show(
+      dialog,
+      t("settings.autoRouting.thresholdInvalidTitle"),
+      t("settings.autoRouting.thresholdInvalidBody"),
+      "cancel",
+    )
+    return
+  }
+  kv.set(THRESHOLD_KEY, n)
+}
+
+async function editClassifierKey(
+  dialog: DialogContext,
+  t: ReturnType<typeof useT>,
+  keyEnv: string | undefined,
+): Promise<void> {
+  if (!keyEnv) {
+    await DialogConfirm.show(
+      dialog,
+      t("settings.autoRouting.keyNoVariableTitle"),
+      t("settings.autoRouting.keyNoVariableBody"),
+      "cancel",
+    )
+    return
+  }
+  const next = await RenameTaskDialog.show(dialog, "", {
+    dialogTitle: t("settings.autoRouting.keyTitle", { env: keyEnv }),
+    fieldLabel: keyEnv,
+    submitLabel: t("settings.action.save"),
+    placeholder: t("settings.autoRouting.keyPlaceholder"),
+    allowEmpty: true,
+  })
+  if (next === undefined) return
+  try {
+    writeSecret(keyEnv, next.trim())
+  } catch (err) {
+    await DialogConfirm.show(
+      dialog,
+      t("settings.autoRouting.keyWriteFailedTitle"),
+      t("settings.autoRouting.keyWriteFailedBody", { reason: err instanceof Error ? err.message : String(err) }),
+      "cancel",
+    )
+  }
+}
+
 export function useClassifierSettings(
   kv: KVContext,
   dialog: DialogContext,
@@ -70,85 +164,6 @@ export function useClassifierSettings(
     kv.set(MODE_KEY, "off")
   }
 
-  async function editEndpoint(): Promise<void> {
-    const next = await RenameTaskDialog.show(dialog, endpoint, {
-      dialogTitle: t("settings.autoRouting.endpointTitle"),
-      fieldLabel: t("settings.autoRouting.endpointField"),
-      submitLabel: t("settings.action.save"),
-      placeholder: "https://tiers.internal/pick",
-      allowEmpty: true,
-    })
-    if (next === undefined) return
-    const url = next.trim()
-    if (!url) {
-      kv.set(ENDPOINT_KEY, "")
-      if (mode === "custom") kv.set(MODE_KEY, "off")
-      return
-    }
-    if (!acceptableEndpoint(url)) {
-      await DialogConfirm.show(
-        dialog,
-        t("settings.autoRouting.endpointInvalidTitle"),
-        t("settings.autoRouting.endpointInvalidBody"),
-        "cancel",
-      )
-      return
-    }
-    kv.set(ENDPOINT_KEY, url)
-    if (mode === "custom") kv.set(MODE_KEY, url)
-  }
-
-  async function editThreshold(): Promise<void> {
-    const next = await RenameTaskDialog.show(dialog, config.threshold.toFixed(2), {
-      dialogTitle: t("settings.autoRouting.thresholdTitle"),
-      fieldLabel: t("settings.autoRouting.thresholdField"),
-      submitLabel: t("settings.action.save"),
-      placeholder: "0.50",
-    })
-    if (next === undefined) return
-    const n = Number.parseFloat(next.trim())
-    if (!Number.isFinite(n) || n < 0 || n > 1) {
-      await DialogConfirm.show(
-        dialog,
-        t("settings.autoRouting.thresholdInvalidTitle"),
-        t("settings.autoRouting.thresholdInvalidBody"),
-        "cancel",
-      )
-      return
-    }
-    kv.set(THRESHOLD_KEY, n)
-  }
-
-  async function editKey(): Promise<void> {
-    if (!config.keyEnv) {
-      await DialogConfirm.show(
-        dialog,
-        t("settings.autoRouting.keyNoVariableTitle"),
-        t("settings.autoRouting.keyNoVariableBody"),
-        "cancel",
-      )
-      return
-    }
-    const next = await RenameTaskDialog.show(dialog, "", {
-      dialogTitle: t("settings.autoRouting.keyTitle", { env: config.keyEnv }),
-      fieldLabel: config.keyEnv,
-      submitLabel: t("settings.action.save"),
-      placeholder: t("settings.autoRouting.keyPlaceholder"),
-      allowEmpty: true,
-    })
-    if (next === undefined) return
-    try {
-      writeSecret(config.keyEnv, next.trim())
-    } catch (err) {
-      await DialogConfirm.show(
-        dialog,
-        t("settings.autoRouting.keyWriteFailedTitle"),
-        t("settings.autoRouting.keyWriteFailedBody", { reason: err instanceof Error ? err.message : String(err) }),
-        "cancel",
-      )
-    }
-  }
-
   const key = visible && config.keyEnv ? secretStatus(config.keyEnv, env) : { source: "none" as const, hint: "" }
   return {
     mode,
@@ -159,8 +174,8 @@ export function useClassifierSettings(
     keyHint: key.hint,
     keyConfigured: config.keyEnv !== undefined,
     cycle,
-    editEndpoint,
-    editThreshold,
-    editKey,
+    editEndpoint: () => editClassifierEndpoint(kv, dialog, t, endpoint, mode),
+    editThreshold: () => editClassifierThreshold(kv, dialog, t, config.threshold),
+    editKey: () => editClassifierKey(dialog, t, config.keyEnv),
   }
 }

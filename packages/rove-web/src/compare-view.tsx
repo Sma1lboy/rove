@@ -12,13 +12,13 @@ import { keepAttempt, unkeepAttempt } from "./compare-keep.tsx"
 import { useEngineIcons } from "./engine-icons.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
-import { usePageFocus } from "./pages-kit.ts"
+import { closePageOnKey, usePageFocus } from "./pages-kit.ts"
 import { openDiff } from "./panel-state.ts"
 import { agentless, statusMark } from "./rail-glyphs.ts"
 import { useRemembered } from "./remembered.ts"
 import { useStatusMarkStyle } from "./status-mark.ts"
 import { useStore } from "./store.ts"
-import { compareGroup, page } from "./ui.ts"
+import { compareGroup } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { Chip } from "./ui/chip.tsx"
 import {
@@ -196,11 +196,7 @@ export function CompareView({ model }: { model: AppModel }) {
       // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
       tabIndex={0}
       ref={root}
-      onKeyDown={(e) => {
-        if (e.metaKey || e.ctrlKey || e.altKey || (e.key !== "q" && e.key !== "Escape")) return
-        e.preventDefault()
-        page.set(null)
-      }}
+      onKeyDown={closePageOnKey}
     >
       <div className={PG_TOP}>
         <h1 className={PAGE_TITLE}>{t("compare.title")}</h1>

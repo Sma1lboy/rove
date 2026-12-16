@@ -359,6 +359,45 @@ export interface SocketOwnershipGuard {
   release(server: Server): Promise<void>
 }
 
+async function readSocketStamp(socketPath: string): Promise<OwnershipStamp | null | "error"> {
+  try {
+    const s = await stat(socketPath)
+    return { dev: s.dev, ino: s.ino }
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === "ENOENT" ? null : "error"
+  }
+}
+
+async function unlinkOwnedUnixSocket(
+  socketPath: string,
+  pidPath: string,
+  ownedStamp: OwnershipStamp,
+  boundByGuard: boolean,
+): Promise<boolean> {
+  try {
+    let lost = false
+    await withSocketTakeoverLock(socketPath, async () => {
+      const now = await readSocketStamp(socketPath)
+      if (now === "error") return
+      if (now !== null && now.dev === ownedStamp.dev && now.ino === ownedStamp.ino) {
+        await unlink(socketPath).catch(() => {})
+        await unlinkPidIfUnowned(pidPath)
+        return
+      }
+      if (now === null && !boundByGuard) {
+        await unlinkPidIfUnowned(pidPath)
+        return
+      }
+      lost = true
+    })
+    return lost
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code
+    if (code === "ENOENT" || code === "ENOTDIR") return false
+    throw err
+  }
+}
+
 export function createSocketOwnershipGuard(options: {
   readonly socketPath: string
   readonly pidPath: string
@@ -373,27 +412,16 @@ export function createSocketOwnershipGuard(options: {
   let timer: ReturnType<typeof setInterval> | null = null
   let released: Promise<void> | undefined
 
-  const currentStamp = async (): Promise<OwnershipStamp | null | "error"> => {
-    try {
-      const s = await stat(options.socketPath)
-      return { dev: s.dev, ino: s.ino }
-    } catch (err) {
-      return (err as NodeJS.ErrnoException).code === "ENOENT" ? null : "error"
-    }
-  }
-
   const stopTimer = (): void => {
     if (timer) clearInterval(timer)
     timer = null
   }
-
   const verify = async (): Promise<void> => {
     if (stamp === null || lost) return
-    const now = await currentStamp()
+    const now = await readSocketStamp(options.socketPath)
     if (now === "error") return
     if (now === null || now.dev !== stamp.dev || now.ino !== stamp.ino) lost = true
   }
-
   const check = async (): Promise<void> => {
     if (stamp === null || lost) return
     await verify()
@@ -401,7 +429,6 @@ export function createSocketOwnershipGuard(options: {
     stopTimer()
     options.onLost()
   }
-
   const doRelease = async (server: Server): Promise<void> => {
     stopTimer()
     if (pipeSocket) {
@@ -421,26 +448,7 @@ export function createSocketOwnershipGuard(options: {
     const ownedStamp = stamp
     const boundByGuard = boundStamps.has(server)
     await closeServer(server)
-    try {
-      await withSocketTakeoverLock(options.socketPath, async () => {
-        const now = await currentStamp()
-        if (now === "error") return
-        if (now !== null && now.dev === ownedStamp.dev && now.ino === ownedStamp.ino) {
-          await unlink(options.socketPath).catch(() => {})
-          await unlinkPidIfUnowned(options.pidPath)
-          return
-        }
-        if (now === null && !boundByGuard) {
-          await unlinkPidIfUnowned(options.pidPath)
-          return
-        }
-        lost = true
-      })
-    } catch (err) {
-      const code = (err as NodeJS.ErrnoException).code
-      if (code === "ENOENT" || code === "ENOTDIR") return
-      throw err
-    }
+    if (await unlinkOwnedUnixSocket(options.socketPath, options.pidPath, ownedStamp, boundByGuard)) lost = true
   }
 
   return {
@@ -453,7 +461,7 @@ export function createSocketOwnershipGuard(options: {
       if (bound) {
         stamp = bound
       } else {
-        const now = await currentStamp()
+        const now = await readSocketStamp(options.socketPath)
         if (now === null || now === "error") return
         stamp = now
       }

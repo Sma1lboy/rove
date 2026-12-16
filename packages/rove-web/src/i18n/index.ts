@@ -97,7 +97,7 @@ function syncDocumentLang(): void {
 syncDocumentLang()
 locale.subscribe(syncDocumentLang)
 
-function lookup(tree: unknown, key: string): string | undefined {
+export function lookup(tree: unknown, key: string): string | undefined {
   let node = tree
   for (const part of key.split(".")) {
     if (!node || typeof node !== "object" || !(part in node)) return undefined

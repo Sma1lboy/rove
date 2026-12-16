@@ -89,6 +89,12 @@ export const ContextView = view(panels, "ContextView")
 export const ArchivedPane = view(panels, "ArchivedPane")
 export const ExternalMessage = view(panels, "ExternalMessage")
 
+export function openNewChannel(model: AppModel): void {
+  void import("./settings-inbox-connector.tsx").then(({ NewTokenDialog }) =>
+    dialog.set(<NewTokenDialog model={model} />),
+  )
+}
+
 export function openSettings(model: AppModel, section?: SettingsSection, focus?: string): void {
   dismissSessionAction()
   preloadSettings()

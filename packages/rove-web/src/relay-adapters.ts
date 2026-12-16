@@ -11,7 +11,7 @@ function up(tunnel: Tunnel): Promise<void> {
   return tunnel.state === "ready" ? Promise.resolve() : tunnel.connect()
 }
 
-export function relayTransport(tunnel: Tunnel): RelayTransport {
+function createRelaySocketClass(tunnel: Tunnel): RelayTransport["WebSocket"] {
   class RelaySocket {
     static readonly OPEN = 1
     readyState = 0
@@ -61,54 +61,61 @@ export function relayTransport(tunnel: Tunnel): RelayTransport {
       this.onclose?.(new Event("close"))
     }
   }
+  return RelaySocket as unknown as RelayTransport["WebSocket"]
+}
 
+async function relayFetch(tunnel: Tunnel, path: string, init: RequestInit = {}): Promise<Response> {
+  await up(tunnel)
+  const body =
+    typeof init.body === "string"
+      ? init.body
+      : init.body instanceof Uint8Array
+        ? init.body
+        : init.body instanceof ArrayBuffer
+          ? new Uint8Array(init.body)
+          : undefined
+  const res = await tunnel.fetch(path, {
+    method: init.method,
+    headers: Object.fromEntries(new Headers(init.headers).entries()),
+    body,
+  })
+  return new Response(NO_BODY.has(res.status) ? null : (res.bytes() as BodyInit), {
+    status: res.status,
+    headers: res.headers,
+  })
+}
+
+async function relayFetchStream(tunnel: Tunnel, path: string, init: RelayStreamInit): Promise<void> {
+  const bodyBytes =
+    typeof init.body === "string"
+      ? new TextEncoder().encode(init.body).byteLength
+      : init.body instanceof Uint8Array
+        ? init.body.byteLength
+        : 0
+  if (bodyBytes > MAX_RELAY_PROXY_BODY_BYTES) {
+    init.onHeaders?.(413, { "content-type": "text/plain; charset=utf-8" })
+    init.onChunk?.(new TextEncoder().encode("request body exceeds relay proxy limit"))
+    return
+  }
+  await up(tunnel)
+  await tunnel.fetch(path, {
+    method: init.method,
+    headers: init.headers,
+    body: init.body,
+    signal: init.signal,
+    onHeaders: init.onHeaders,
+    onChunk: init.onChunk,
+  })
+}
+
+export function relayTransport(tunnel: Tunnel): RelayTransport {
   return {
-    async fetch(path, init = {}) {
-      await up(tunnel)
-      const body =
-        typeof init.body === "string"
-          ? init.body
-          : init.body instanceof Uint8Array
-            ? init.body
-            : init.body instanceof ArrayBuffer
-              ? new Uint8Array(init.body)
-              : undefined
-      const res = await tunnel.fetch(path, {
-        method: init.method,
-        headers: Object.fromEntries(new Headers(init.headers).entries()),
-        body,
-      })
-      return new Response(NO_BODY.has(res.status) ? null : (res.bytes() as BodyInit), {
-        status: res.status,
-        headers: res.headers,
-      })
-    },
-    async fetchStream(path: string, init: RelayStreamInit) {
-      const bodyBytes =
-        typeof init.body === "string"
-          ? new TextEncoder().encode(init.body).byteLength
-          : init.body instanceof Uint8Array
-            ? init.body.byteLength
-            : 0
-      if (bodyBytes > MAX_RELAY_PROXY_BODY_BYTES) {
-        init.onHeaders?.(413, { "content-type": "text/plain; charset=utf-8" })
-        init.onChunk?.(new TextEncoder().encode("request body exceeds relay proxy limit"))
-        return
-      }
-      await up(tunnel)
-      await tunnel.fetch(path, {
-        method: init.method,
-        headers: init.headers,
-        body: init.body,
-        signal: init.signal,
-        onHeaders: init.onHeaders,
-        onChunk: init.onChunk,
-      })
-    },
+    fetch: (path, init) => relayFetch(tunnel, path, init),
+    fetchStream: (path, init) => relayFetchStream(tunnel, path, init),
     async openProxySocket(path: string): Promise<RelayProxySocket> {
       await up(tunnel)
       return tunnel.openSocket(path)
     },
-    WebSocket: RelaySocket as unknown as RelayTransport["WebSocket"],
+    WebSocket: createRelaySocketClass(tunnel),
   }
 }

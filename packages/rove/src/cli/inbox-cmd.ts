@@ -106,6 +106,135 @@ const rateText = (perSecond: number): string =>
       ? `${+(perSecond * 60).toFixed(2)}/m`
       : `${+(perSecond * 3600).toFixed(2)}/h`
 
+async function tokenAddCmd(rest: string[]): Promise<void> {
+  const { values } = parseArgs({
+    args: rest,
+    options: {
+      name: { type: "string" },
+      id: { type: "string" },
+      agent: { type: "boolean" },
+      to: { type: "string" },
+      rate: { type: "string" },
+      burst: { type: "string" },
+      daily: { type: "string" },
+      expires: { type: "string" },
+      server: { type: "string" },
+      bot: { type: "string" },
+      json: { type: "boolean" },
+    },
+  })
+  if (!values.name) throw new UsageError("token add needs --name")
+  if (values.bot !== undefined && (values.agent || values.to))
+    throw new UsageError("a channel goes to one place: --bot, --agent and --to do not mix")
+  let burst: number | undefined
+  if (values.burst !== undefined) {
+    burst = parseStrictInt(values.burst, { min: 1 })
+    if (burst === undefined) throw new UsageError(`--burst must be a positive integer (got "${values.burst}")`)
+  }
+  let daily: number | undefined
+  if (values.daily !== undefined) {
+    daily = parseStrictInt(values.daily, { min: 1 })
+    if (daily === undefined) throw new UsageError(`--daily must be a positive integer (got "${values.daily}")`)
+  }
+  const bot = values.bot === undefined ? undefined : await botTarget(values.bot)
+  const pending = bot !== undefined && selfBot() !== null
+  const res = await rpc<Secret & { pending?: true; claim?: string; bot?: { id: string } | null }>("inbox.tokenAdd", {
+    name: values.name,
+    ...(bot ? { bot } : {}),
+    ...(pending ? { pending: true } : {}),
+    ...(values.id ? { id: values.id } : {}),
+    ...(values.agent ? { agent: true } : {}),
+    ...(values.to ? { to: values.to } : {}),
+    ...(values.rate ? { rate: values.rate } : {}),
+    ...(burst !== undefined ? { burst } : {}),
+    ...(daily !== undefined ? { daily } : {}),
+    ...(values.expires ? { expires: values.expires } : {}),
+    ...(values.server ? { server: values.server } : {}),
+  })
+  if (bot && res.bot?.id !== bot)
+    throw new Error("the daemon did not bind the channel; restart it and check `token list`")
+  if (res.pending) {
+    const link = `[Get the token for ${values.name}](rove://inbox/${res.id}.${res.claim})`
+    if (values.json)
+      return void console.log(JSON.stringify({ id: res.id, name: res.name, pending: true, link }, null, 2))
+    console.log(
+      `Channel "${values.name}" (id ${res.id}) made; it goes to you and has no token yet, so nothing can send on it.
+Put this link in your reply as it is. The owner presses it in this chat to get the address, key and token, once;
+you never see them. Do not ask for them or repeat them if the owner pastes them.
+
+${link}`,
+    )
+    return
+  }
+  printSecret(values.name, res, values.json)
+}
+
+async function tokenListCmd(rest: string[]): Promise<void> {
+  const json = parseArgs({ args: rest, options: { json: { type: "boolean" } } }).values.json === true
+  const res = await rpc<{ address: { url: string; recipient: string } | null; tokens: TokenRow[] }>("inbox.status")
+  if (json) return void console.log(JSON.stringify(res, null, 2))
+  if (!res.address) return void console.log(`No inbox yet: \`${CLI} token add\` makes one.`)
+  console.log(`URL: ${res.address.url}\nKey: ${res.address.recipient}\n`)
+  if (res.tokens.length === 0) console.log("No tokens.")
+  for (const t of res.tokens) {
+    const limits = [
+      `${rateText(t.rate)} burst ${t.burst}`,
+      t.daily ? `${t.daily}/day` : "",
+      t.expiresAt ? `expires ${t.expiresAt}` : "",
+    ]
+    const target = t.bot
+      ? `bot ${t.bot.ready ? t.bot.name : "(gone: messages are refused)"} (${t.bot.id})`
+      : t.routineId
+        ? `routine ${t.routineName ?? "(missing)"} (${t.routineId})`
+        : t.agent
+          ? "may start an agent"
+          : "notify only"
+    console.log(
+      `${t.id}  ${t.name === t.id ? "" : `"${t.name}"  `}→ ${target}${t.pending ? "  (no token yet)" : ""}  ${limits.filter(Boolean).join(", ")}\n` +
+        `  last used ${t.lastUsedAt ?? "never"}; 24h: ${t.last24h.accepted} accepted, ${t.last24h.rejected} refused`,
+    )
+    for (const d of t.recent.slice(0, 5))
+      console.log(
+        `    ${d.at}  ${d.accepted ? (d.reason === "sent_to_bot" ? "handed to the bot's session" : "accepted") : `refused: ${d.reason}`}`,
+      )
+  }
+}
+
+async function tokenBindCmd(verb: "bind" | "unbind", rest: string[]): Promise<void> {
+  const { values, positionals } = parseArgs({
+    args: rest,
+    allowPositionals: true,
+    options: { bot: { type: "string" } },
+  })
+  if (positionals.length === 0)
+    throw new UsageError(`token ${verb} needs channel ids or names (\`token list\` shows them)`)
+  if (verb === "bind" && !values.bot) throw new UsageError("token bind needs --bot BOT")
+  const me = selfBot()
+  const bot = verb === "bind" ? await botTarget(values.bot as string) : null
+  if (me && bot && bot !== me.id)
+    throw new Error("a bot binds channels only to itself (--bot self); another bot's routes are the owner's to change")
+  const res = await rpc<{
+    bot: { id: string; name: string | null } | null
+    changed: { id: string; name: string }[]
+    unchanged: { id: string; name: string }[]
+  }>("inbox.tokenBind", {
+    ids: positionals,
+    bot,
+    ...(me ? { asBot: me.id, botTask: process.env.ROVE_TASK_ID } : {}),
+  })
+  const names = (rows: { name: string }[]) => rows.map((r) => `"${r.name}"`).join(", ")
+  const where = res.bot ? (me ? "you" : (res.bot.name ?? res.bot.id)) : "notify only"
+  if (res.unchanged.length)
+    console.log(`Already ${res.bot ? `going to ${where}` : "notify only"}: ${names(res.unchanged)}.`)
+  if (!res.changed.length) return
+  console.log(
+    res.bot
+      ? `${names(res.changed)} now go${res.changed.length === 1 ? "es" : ""} to ${where}. Whoever already holds a token can start turns there and spend its engine quota; messages already received stay where they are.`
+      : `${names(res.changed)} ${res.changed.length === 1 ? "is" : "are"} notify only again. ${me ? "You get" : "The bot gets"} nothing more from ${res.changed.length === 1 ? "it" : "them"}.`,
+  )
+  if (me) console.log("Tell the owner in one line what you bound or unbound, by name.")
+}
+
 async function tokenCmd(argv: string[]): Promise<void> {
   const [verb, ...rest] = argv
   if (!verb || verb === "--help" || verb === "-h" || verb === "help") {
@@ -117,137 +246,9 @@ async function tokenCmd(argv: string[]): Promise<void> {
     console.log(USAGE)
     return
   }
-  if (verb === "add") {
-    const { values } = parseArgs({
-      args: rest,
-      options: {
-        name: { type: "string" },
-        id: { type: "string" },
-        agent: { type: "boolean" },
-        to: { type: "string" },
-        rate: { type: "string" },
-        burst: { type: "string" },
-        daily: { type: "string" },
-        expires: { type: "string" },
-        server: { type: "string" },
-        bot: { type: "string" },
-        json: { type: "boolean" },
-      },
-    })
-    if (!values.name) throw new UsageError("token add needs --name")
-    if (values.bot !== undefined && (values.agent || values.to))
-      throw new UsageError("a channel goes to one place: --bot, --agent and --to do not mix")
-    let burst: number | undefined
-    if (values.burst !== undefined) {
-      burst = parseStrictInt(values.burst, { min: 1 })
-      if (burst === undefined) throw new UsageError(`--burst must be a positive integer (got "${values.burst}")`)
-    }
-    let daily: number | undefined
-    if (values.daily !== undefined) {
-      daily = parseStrictInt(values.daily, { min: 1 })
-      if (daily === undefined) throw new UsageError(`--daily must be a positive integer (got "${values.daily}")`)
-    }
-    const bot = values.bot === undefined ? undefined : await botTarget(values.bot)
-    const pending = bot !== undefined && selfBot() !== null
-    const res = await rpc<Secret & { pending?: true; claim?: string; bot?: { id: string } | null }>("inbox.tokenAdd", {
-      name: values.name,
-      ...(bot ? { bot } : {}),
-      ...(pending ? { pending: true } : {}),
-      ...(values.id ? { id: values.id } : {}),
-      ...(values.agent ? { agent: true } : {}),
-      ...(values.to ? { to: values.to } : {}),
-      ...(values.rate ? { rate: values.rate } : {}),
-      ...(burst !== undefined ? { burst } : {}),
-      ...(daily !== undefined ? { daily } : {}),
-      ...(values.expires ? { expires: values.expires } : {}),
-      ...(values.server ? { server: values.server } : {}),
-    })
-    if (bot && res.bot?.id !== bot)
-      throw new Error("the daemon did not bind the channel; restart it and check `token list`")
-    if (res.pending) {
-      const link = `[Get the token for ${values.name}](rove://inbox/${res.id}.${res.claim})`
-      if (values.json)
-        return void console.log(JSON.stringify({ id: res.id, name: res.name, pending: true, link }, null, 2))
-      console.log(
-        `Channel "${values.name}" (id ${res.id}) made; it goes to you and has no token yet, so nothing can send on it.
-Put this link in your reply as it is. The owner presses it in this chat to get the address, key and token, once;
-you never see them. Do not ask for them or repeat them if the owner pastes them.
-
-${link}`,
-      )
-      return
-    }
-    printSecret(values.name, res, values.json)
-    return
-  }
-  if (verb === "list") {
-    const json = parseArgs({ args: rest, options: { json: { type: "boolean" } } }).values.json === true
-    const res = await rpc<{ address: { url: string; recipient: string } | null; tokens: TokenRow[] }>("inbox.status")
-    if (json) return void console.log(JSON.stringify(res, null, 2))
-    if (!res.address) return void console.log(`No inbox yet: \`${CLI} token add\` makes one.`)
-    console.log(`URL: ${res.address.url}\nKey: ${res.address.recipient}\n`)
-    if (res.tokens.length === 0) console.log("No tokens.")
-    for (const t of res.tokens) {
-      const limits = [
-        `${rateText(t.rate)} burst ${t.burst}`,
-        t.daily ? `${t.daily}/day` : "",
-        t.expiresAt ? `expires ${t.expiresAt}` : "",
-      ]
-      const target = t.bot
-        ? `bot ${t.bot.ready ? t.bot.name : "(gone: messages are refused)"} (${t.bot.id})`
-        : t.routineId
-          ? `routine ${t.routineName ?? "(missing)"} (${t.routineId})`
-          : t.agent
-            ? "may start an agent"
-            : "notify only"
-      console.log(
-        `${t.id}  ${t.name === t.id ? "" : `"${t.name}"  `}→ ${target}${t.pending ? "  (no token yet)" : ""}  ${limits.filter(Boolean).join(", ")}\n` +
-          `  last used ${t.lastUsedAt ?? "never"}; 24h: ${t.last24h.accepted} accepted, ${t.last24h.rejected} refused`,
-      )
-      for (const d of t.recent.slice(0, 5))
-        console.log(
-          `    ${d.at}  ${d.accepted ? (d.reason === "sent_to_bot" ? "handed to the bot's session" : "accepted") : `refused: ${d.reason}`}`,
-        )
-    }
-    return
-  }
-  if (verb === "bind" || verb === "unbind") {
-    const { values, positionals } = parseArgs({
-      args: rest,
-      allowPositionals: true,
-      options: { bot: { type: "string" } },
-    })
-    if (positionals.length === 0)
-      throw new UsageError(`token ${verb} needs channel ids or names (\`token list\` shows them)`)
-    if (verb === "bind" && !values.bot) throw new UsageError("token bind needs --bot BOT")
-    const me = selfBot()
-    const bot = verb === "bind" ? await botTarget(values.bot as string) : null
-    if (me && bot && bot !== me.id)
-      throw new Error(
-        "a bot binds channels only to itself (--bot self); another bot's routes are the owner's to change",
-      )
-    const res = await rpc<{
-      bot: { id: string; name: string | null } | null
-      changed: { id: string; name: string }[]
-      unchanged: { id: string; name: string }[]
-    }>("inbox.tokenBind", {
-      ids: positionals,
-      bot,
-      ...(me ? { asBot: me.id, botTask: process.env.ROVE_TASK_ID } : {}),
-    })
-    const names = (rows: { name: string }[]) => rows.map((r) => `"${r.name}"`).join(", ")
-    const where = res.bot ? (me ? "you" : (res.bot.name ?? res.bot.id)) : "notify only"
-    if (res.unchanged.length)
-      console.log(`Already ${res.bot ? `going to ${where}` : "notify only"}: ${names(res.unchanged)}.`)
-    if (!res.changed.length) return
-    console.log(
-      res.bot
-        ? `${names(res.changed)} now go${res.changed.length === 1 ? "es" : ""} to ${where}. Whoever already holds a token can start turns there and spend its engine quota; messages already received stay where they are.`
-        : `${names(res.changed)} ${res.changed.length === 1 ? "is" : "are"} notify only again. ${me ? "You get" : "The bot gets"} nothing more from ${res.changed.length === 1 ? "it" : "them"}.`,
-    )
-    if (me) console.log("Tell the owner in one line what you bound or unbound, by name.")
-    return
-  }
+  if (verb === "add") return tokenAddCmd(rest)
+  if (verb === "list") return tokenListCmd(rest)
+  if (verb === "bind" || verb === "unbind") return tokenBindCmd(verb, rest)
   if (verb === "issue") {
     if (rest.length !== 1 || rest[0]?.startsWith("-")) throw new UsageError("token issue needs an id")
     ownerOnly("Handing out a token")

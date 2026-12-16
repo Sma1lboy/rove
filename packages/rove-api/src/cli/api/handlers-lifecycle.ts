@@ -14,6 +14,7 @@ import { DEFAULT_BATCH_CONCURRENCY, batchFailureRow, mapConcurrent, parseTaskIds
 import { reportBranchDeletion } from "./delete-branch-report.ts"
 import { type Dispatcher, ownSession } from "./dispatcher.ts"
 import { daemonOf } from "./handler-helpers.ts"
+import { commitRecovery } from "./lifecycle-recovery.ts"
 import { ApiError, type VerbContext, splitDaemonCode } from "./types.ts"
 
 const DELETE_WAIT_TIMEOUT_MS = 60_000
@@ -273,19 +274,7 @@ function landRecoveryError(err: unknown, taskId: string): unknown {
   )
 }
 
-export function commitRecovery(taskId: string, branch: string) {
-  return {
-    hint: "the worker wrote files but never committed them — send it back to commit its own work, then land again",
-    nextCommandArgs: [
-      "api",
-      "send",
-      "--task-id",
-      taskId,
-      "--prompt",
-      `your work is uncommitted on ${branch} — commit it yourself with a proper message, then report back`,
-    ],
-  }
-}
+export { commitRecovery }
 
 function deleteRecoveryError(err: unknown, taskId: string): unknown {
   const message = errorMessage(err)

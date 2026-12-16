@@ -1,40 +1,18 @@
-import { join } from "node:path"
 import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
-import type { EngineSessionRef } from "../hook-adapter.ts"
+import { type EngineSessionRef, sessionRefFromPayload } from "../hook-adapter-base.ts"
 import { JsonHookAdapter, editJsonSettings } from "../json-hook-adapter.ts"
 import {
-  type HookEventSpec,
   buildActivityHooks,
   mergeActivityHooks as mergeActivityHooksCore,
   removeRoveHooks,
   removeWorktreeWatchHook,
 } from "../json-hooks.ts"
-import { vendorConfigHome } from "../vendor-home.ts"
+import { CLAUDE_HOOK_EVENT_MAP, claudeSettingsPath, claudeVerbForHookEvent } from "./hook-config.ts"
+import { detectLegacyInstalls, isRovePluginEnabled, migrationHint } from "./plugin-migration.ts"
 
-export { removeWorktreeWatchHook }
-
-export const CLAUDE_HOOK_EVENT_MAP: readonly HookEventSpec[] = [
-  { event: "SessionStart", verb: "session-start" },
-  { event: "UserPromptSubmit", verb: "turn-start" },
-  { event: "Stop", verb: "turn-complete" },
-  { event: "StopFailure", verb: "turn-failed" },
-  { event: "Notification", matcher: "permission_prompt", verb: "awaiting-input" },
-  { event: "Notification", matcher: "elicitation_dialog", verb: "awaiting-input" },
-  { event: "SessionEnd", verb: "session-end" },
-  { event: "PreCompact", verb: "pre-compact" },
-  { event: "PostCompact", verb: "post-compact" },
-  { event: "SubagentStart", verb: "subagent-start" },
-  { event: "SubagentStop", verb: "subagent-stop" },
-  { event: "PreToolUse", verb: "tool-pre" },
-  { event: "PostToolUse", verb: "tool-post" },
-  { event: "PostToolUseFailure", verb: "tool-failed" },
-]
-
-export function claudeVerbForHookEvent(event: string): EngineActivityKind | undefined {
-  return CLAUDE_HOOK_EVENT_MAP.find((e) => e.event === event)?.verb
-}
+export { CLAUDE_HOOK_EVENT_MAP, claudeSettingsPath, claudeVerbForHookEvent, removeWorktreeWatchHook }
 
 function failureFromErrorType(errorType: unknown): EngineActivityDetail["failure"] {
   if (typeof errorType !== "string") return "other"
@@ -43,10 +21,6 @@ function failureFromErrorType(errorType: unknown): EngineActivityDetail["failure
   if (errorType === "billing_error") return "billing"
   if (errorType === "server_error") return "transient"
   return "other"
-}
-
-export function claudeSettingsPath(): string {
-  return join(vendorConfigHome("claude"), "settings.json")
 }
 
 const WORKTREE_SYNC_VERB = "worktree-created"
@@ -124,13 +98,7 @@ export class ClaudeHookAdapter extends JsonHookAdapter {
   }
 
   override sessionFromPayload(payload: Record<string, unknown>): EngineSessionRef | undefined {
-    if (typeof payload.session_id !== "string" || !payload.session_id) return undefined
-    return {
-      sessionId: payload.session_id,
-      ...(typeof payload.transcript_path === "string" && payload.transcript_path
-        ? { transcriptPath: payload.transcript_path }
-        : {}),
-    }
+    return sessionRefFromPayload(payload)
   }
 
   isUnattendedSession(env: NodeJS.ProcessEnv): boolean {
@@ -138,7 +106,6 @@ export class ClaudeHookAdapter extends JsonHookAdapter {
   }
 
   async externallyManagedHooks(): Promise<{ readonly notice?: string } | undefined> {
-    const { isRovePluginEnabled, detectLegacyInstalls, migrationHint } = await import("./plugin-migration.ts")
     if (!isRovePluginEnabled()) return undefined
     const notice = migrationHint(detectLegacyInstalls(), ROVE_PRODUCT_NAME)
     return notice ? { notice } : {}

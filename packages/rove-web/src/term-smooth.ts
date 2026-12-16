@@ -25,137 +25,147 @@ export interface SmoothScroll {
   dispose(): void
 }
 
-export function createSmoothScroll(term: Terminal, onMove: () => void): SmoothScroll {
-  let carry = 0
-  let pending = 0
-  let glideFrame = 0
-  let glideAt = 0
-  let settleTimer: number | null = null
-  let transitionTimer: number | null = null
-  let dirty = false
+class SmoothScroller implements SmoothScroll {
+  private carry = 0
+  private pending = 0
+  private glideFrame = 0
+  private glideAt = 0
+  private settleTimer: number | null = null
+  private transitionTimer: number | null = null
+  private dirty = false
+  private readonly edge
+  private readonly rendered
 
-  const screen = () => term.element?.querySelector<HTMLElement>(".xterm-screen") ?? null
-  const rowPx = () => {
-    const el = screen()
-    return el && term.rows > 0 ? el.clientHeight / term.rows || FALLBACK_ROW_PX : FALLBACK_ROW_PX
-  }
-
-  const edge = createEdgeStrips(term)
-  const paint = () => {
-    dirty = false
-    const el = screen()
-    if (!el) return
-    const row = rowPx()
-    el.style.transform = carry === 0 ? "" : `translateY(${-carry * row}px)`
-    if (carry !== 0) edge.show(-carry * row, row)
-    else if (el.style.transition !== "") edge.show(0, row)
-    else edge.hide()
-  }
-  const rendered = term.onRender(() => {
-    if (dirty) paint()
-    else edge.refresh()
-  })
-  const request = () => {
-    dirty = true
-    requestAnimationFrame(() => {
-      if (dirty) paint()
+  constructor(
+    private readonly term: Terminal,
+    private readonly onMove: () => void,
+  ) {
+    this.edge = createEdgeStrips(term)
+    this.rendered = term.onRender(() => {
+      if (this.dirty) this.paint()
+      else this.edge.refresh()
     })
   }
 
-  const endTransition = () => {
-    if (transitionTimer !== null) window.clearTimeout(transitionTimer)
-    transitionTimer = null
-    const el = screen()
-    if (el) el.style.transition = ""
-    edge.transition("")
-    if (carry === 0) edge.hide()
+  private screen(): HTMLElement | null {
+    return this.term.element?.querySelector<HTMLElement>(".xterm-screen") ?? null
   }
-  const takeOverTransition = () => {
-    if (transitionTimer === null) return
-    const el = screen()
+
+  private rowPx(): number {
+    const el = this.screen()
+    return el && this.term.rows > 0 ? el.clientHeight / this.term.rows || FALLBACK_ROW_PX : FALLBACK_ROW_PX
+  }
+
+  private paint(): void {
+    this.dirty = false
+    const el = this.screen()
+    if (!el) return
+    const row = this.rowPx()
+    el.style.transform = this.carry === 0 ? "" : `translateY(${-this.carry * row}px)`
+    if (this.carry !== 0) this.edge.show(-this.carry * row, row)
+    else if (el.style.transition !== "") this.edge.show(0, row)
+    else this.edge.hide()
+  }
+
+  private request(): void {
+    this.dirty = true
+    requestAnimationFrame(() => {
+      if (this.dirty) this.paint()
+    })
+  }
+
+  private endTransition = (): void => {
+    if (this.transitionTimer !== null) window.clearTimeout(this.transitionTimer)
+    this.transitionTimer = null
+    const el = this.screen()
+    if (el) el.style.transition = ""
+    this.edge.transition("")
+    if (this.carry === 0) this.edge.hide()
+  }
+
+  private takeOverTransition(): void {
+    if (this.transitionTimer === null) return
+    const el = this.screen()
     if (el) {
       const shown = new DOMMatrix(getComputedStyle(el).transform).m42
-      carry = -shown / rowPx()
+      this.carry = -shown / this.rowPx()
     }
-    endTransition()
+    this.endTransition()
   }
 
-  const armSettle = () => {
-    if (settleTimer !== null) window.clearTimeout(settleTimer)
-    settleTimer = window.setTimeout(settle, SETTLE_AFTER_MS)
+  private armSettle(): void {
+    if (this.settleTimer !== null) window.clearTimeout(this.settleTimer)
+    this.settleTimer = window.setTimeout(this.settle, SETTLE_AFTER_MS)
   }
-  function settle(): void {
-    if (settleTimer !== null) window.clearTimeout(settleTimer)
-    settleTimer = null
-    if (carry === 0) return
-    const el = screen()
-    carry = 0
+
+  settle = (): void => {
+    if (this.settleTimer !== null) window.clearTimeout(this.settleTimer)
+    this.settleTimer = null
+    if (this.carry === 0) return
+    const el = this.screen()
+    this.carry = 0
     if (!el) return
     el.style.transition = `transform ${SETTLE_MS}ms ease-out`
-    edge.transition(`clip-path ${SETTLE_MS}ms ease-out`)
-    paint()
-    transitionTimer = window.setTimeout(endTransition, SETTLE_MS + 40)
+    this.edge.transition(`clip-path ${SETTLE_MS}ms ease-out`)
+    this.paint()
+    this.transitionTimer = window.setTimeout(this.endTransition, SETTLE_MS + 40)
   }
 
-  const by = (lines: number): boolean => {
+  by = (lines: number): boolean => {
     if (lines === 0) return true
-    takeOverTransition()
-    const step = scrollStep(carry, lines)
-    const buffer = term.buffer.active
+    this.takeOverTransition()
+    const step = scrollStep(this.carry, lines)
+    const buffer = this.term.buffer.active
     const from = buffer.viewportY
     if (step.lines !== 0) {
-      onMove()
-      term.scrollLines(step.lines)
+      this.onMove()
+      this.term.scrollLines(step.lines)
     }
     const blocked = step.lines !== 0 && buffer.viewportY - from !== step.lines
-    carry = blocked ? 0 : edgeCarry(step.carry, buffer)
-    request()
-    armSettle()
-    return !blocked && carry === step.carry
+    this.carry = blocked ? 0 : edgeCarry(step.carry, buffer)
+    this.request()
+    this.armSettle()
+    return !blocked && this.carry === step.carry
   }
 
-  const glideFrameTick = (now: number) => {
-    glideFrame = 0
-    const part = glideStep(pending, now - glideAt)
-    glideAt = now
-    pending -= part
-    if (!by(part)) pending = 0
-    if (pending !== 0) glideFrame = requestAnimationFrame(glideFrameTick)
+  private glideFrameTick = (now: number): void => {
+    this.glideFrame = 0
+    const part = glideStep(this.pending, now - this.glideAt)
+    this.glideAt = now
+    this.pending -= part
+    if (!this.by(part)) this.pending = 0
+    if (this.pending !== 0) this.glideFrame = requestAnimationFrame(this.glideFrameTick)
   }
 
-  const stopGlide = () => {
-    pending = 0
-    if (glideFrame) cancelAnimationFrame(glideFrame)
-    glideFrame = 0
+  glide(lines: number): void {
+    if (Math.sign(lines) !== Math.sign(this.pending)) this.pending = 0
+    this.pending += lines
+    if (!this.glideFrame) {
+      this.glideAt = performance.now()
+      this.glideFrame = requestAnimationFrame(this.glideFrameTick)
+    }
   }
 
-  const reset = () => {
-    stopGlide()
-    if (settleTimer !== null) window.clearTimeout(settleTimer)
-    settleTimer = null
-    endTransition()
-    carry = 0
-    paint()
+  reset = (): void => {
+    this.pending = 0
+    if (this.glideFrame) cancelAnimationFrame(this.glideFrame)
+    this.glideFrame = 0
+    if (this.settleTimer !== null) window.clearTimeout(this.settleTimer)
+    this.settleTimer = null
+    this.endTransition()
+    this.carry = 0
+    this.paint()
   }
 
-  return {
-    by,
-    glide(lines) {
-      if (Math.sign(lines) !== Math.sign(pending)) pending = 0
-      pending += lines
-      if (!glideFrame) {
-        glideAt = performance.now()
-        glideFrame = requestAnimationFrame(glideFrameTick)
-      }
-    },
-    settle,
-    reset,
-    dispose() {
-      rendered.dispose()
-      reset()
-      edge.dispose()
-    },
+  dispose(): void {
+    this.rendered.dispose()
+    this.reset()
+    this.edge.dispose()
   }
+}
+
+export function createSmoothScroll(term: Terminal, onMove: () => void): SmoothScroll {
+  return new SmoothScroller(term, onMove)
 }
 
 const NOTCH_ROWS = 3

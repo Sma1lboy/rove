@@ -1,25 +1,16 @@
 import { useState } from "react"
+import { readStoredMap } from "./diff-viewed.ts"
 import { openDiff } from "./panel-state.ts"
 import type { Preview } from "./ui.ts"
 
 const KEY = "rove.diffBase"
 
-function loadAll(): Record<string, string> {
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? "{}")
-    if (!saved || typeof saved !== "object" || Array.isArray(saved)) return {}
-    return Object.fromEntries(Object.entries(saved).filter((e): e is [string, string] => typeof e[1] === "string"))
-  } catch {
-    return {}
-  }
-}
-
 export function loadBase(taskId: string): string | null {
-  return loadAll()[taskId] ?? null
+  return readStoredMap(KEY)[taskId] ?? null
 }
 
 export function saveBase(taskId: string, ref: string | null): void {
-  const all = loadAll()
+  const all = readStoredMap(KEY)
   if (ref === null) delete all[taskId]
   else all[taskId] = ref
   try {

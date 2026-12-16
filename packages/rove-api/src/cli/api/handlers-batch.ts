@@ -1,5 +1,7 @@
+import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import type { ApiErrorBody, ApiParams } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { DEFAULT_BATCH_CONCURRENCY, MAX_BATCH_CONCURRENCY, mapConcurrent, readBatchSource } from "./batch-helpers.ts"
+import { errorBody, toApiError } from "./invoke-core.ts"
 import { ApiError, type VerbContext, type VerbSpec, helpStep } from "./types.ts"
 
 export const MAX_BATCH_OPS = 100
@@ -29,12 +31,8 @@ type BatchOpResult =
       readonly skipped: true
     }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-}
-
 function parseOpObject(raw: unknown, index: number, canonicalName?: (name: string) => string | undefined): BatchOp {
-  if (!isPlainObject(raw)) {
+  if (!isObject(raw)) {
     throw new ApiError(`batch op #${index} must be a JSON object`, "BAD_FLAG", helpStep("batch"))
   }
   if (typeof raw.verb !== "string" || raw.verb.trim() === "") {
@@ -50,7 +48,7 @@ function parseOpObject(raw: unknown, index: number, canonicalName?: (name: strin
   if (raw.params !== undefined && raw.argv !== undefined) {
     throw new ApiError(`batch op #${index} cannot set both "params" and "argv"`, "BAD_FLAG", helpStep("batch"))
   }
-  if (raw.params !== undefined && !isPlainObject(raw.params)) {
+  if (raw.params !== undefined && !isObject(raw.params)) {
     throw new ApiError(`batch op #${index} "params" must be a JSON object`, "BAD_FLAG", helpStep("batch"))
   }
   if (raw.argv !== undefined && (!Array.isArray(raw.argv) || !raw.argv.every((item) => typeof item === "string"))) {
@@ -125,10 +123,7 @@ export async function handleBatch(ctx: VerbContext): Promise<unknown> {
     throw new ApiError(`--concurrency cannot exceed ${MAX_BATCH_CONCURRENCY}`, "BAD_FLAG", helpStep("batch"))
   }
 
-  const [{ errorBody, runVerb, toApiError }, { findVerb }] = await Promise.all([
-    import("./invoke.ts"),
-    import("./verbs.ts"),
-  ])
+  const { findVerb, runVerb } = await import("./invoke.ts")
   const raw = opsFlag ?? readBatchSource(fileFlag, ctx.caller.cwd, ctx.caller.cli)
   const ops = parseBatchOps(raw, (name) => findVerb(name)?.name)
   const concurrency = sequential || stopOnError ? 1 : (concurrencyFlag ?? DEFAULT_BATCH_CONCURRENCY)

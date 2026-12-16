@@ -3,7 +3,7 @@ import { rm } from "node:fs/promises"
 import path from "node:path"
 import type { EngineActivityDetail } from "@sma1lboy/rove-core/engine/hook-events.ts"
 import { roveHookInvocation } from "@sma1lboy/rove-core/lib/invocation.ts"
-import type { EngineHookAdapter, EngineSessionRef } from "../hook-adapter.ts"
+import { type EngineHookAdapter, type EngineSessionRef, sessionIdRefFromPayload } from "../hook-adapter-base.ts"
 import type { HookEditOutcome } from "../json-hooks.ts"
 import { updateSharedJson } from "../shared-config-write.ts"
 import { userHome } from "../vendor-home.ts"
@@ -39,8 +39,7 @@ export class HermesHookAdapter implements EngineHookAdapter {
   }
 
   sessionFromPayload(payload: Record<string, unknown>): EngineSessionRef | undefined {
-    const sessionId = typeof payload.session_id === "string" ? payload.session_id : undefined
-    return sessionId ? { sessionId } : undefined
+    return sessionIdRefFromPayload(payload)
   }
 
   async installActivityHooks(settingsFilePath: string, opts: { quiet?: boolean } = {}): Promise<HookEditOutcome> {

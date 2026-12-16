@@ -12,14 +12,7 @@ import { FONT_FAMILY, XTERM_THEME, termFontSize, termLook } from "./term-look.ts
 import { withExtendedAnsi } from "./term-palette.ts"
 import { preloadWorkerFonts, syncWorkerFonts } from "./term-worker-fonts.ts"
 
-const RIS = new Uint8Array([0x1b, 0x63])
-
-export function withReset(bytes: Uint8Array): Uint8Array {
-  const out = new Uint8Array(RIS.length + bytes.length)
-  out.set(RIS)
-  out.set(bytes, RIS.length)
-  return out
-}
+export { withReset } from "./term-wire.ts"
 
 export function toGhosttyTheme(theme: typeof XTERM_THEME): TerminalTheme {
   return withExtendedAnsi({

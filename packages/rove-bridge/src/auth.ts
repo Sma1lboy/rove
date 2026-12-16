@@ -2,6 +2,9 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto"
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
 import { acquireSync, releaseSync } from "@sma1lboy/rove-daemon/daemon/lockfile"
+import { mcpTokenMatches } from "@sma1lboy/rove-daemon/mcp/token"
+
+export { mcpTokenMatches as tokenMatches }
 
 export function loadOrCreateToken(path: string, rotate = false): string {
   if (!rotate && existsSync(path)) {
@@ -13,14 +16,6 @@ export function loadOrCreateToken(path: string, rotate = false): string {
   writeFileSync(path, `${token}\n`, { mode: 0o600 })
   chmodSync(path, 0o600)
   return token
-}
-
-export function tokenMatches(expected: string, presented: string | null | undefined): boolean {
-  if (!presented) return false
-  const a = Buffer.from(expected)
-  const b = Buffer.from(presented)
-  if (a.length !== b.length) return false
-  return timingSafeEqual(a, b)
 }
 
 export const WEB_SUBPROTOCOL = "rove.v1"

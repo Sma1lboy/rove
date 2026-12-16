@@ -27,7 +27,7 @@ export function compareName(a: Task, b: Task): number {
   return String(a.id).localeCompare(String(b.id))
 }
 
-function taskTime(task: Task): number {
+export function taskTime(task: Task): number {
   const parsed = Date.parse(task.updatedAt || task.createdAt)
   return Number.isFinite(parsed) ? parsed : 0
 }

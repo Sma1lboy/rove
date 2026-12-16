@@ -1,6 +1,5 @@
 import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { protocolEntry } from "@sma1lboy/rove-core/engine/registry.ts"
-import { supportsStructuredHistory } from "@sma1lboy/rove-core/engine/registry.ts"
+import { protocolEntry, supportsStructuredHistory } from "@sma1lboy/rove-core/engine/registry.ts"
 import { taskSessionId } from "@sma1lboy/rove-core/engine/task-transcript.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
@@ -216,62 +215,68 @@ export class TranscriptFeed {
     }
   }
 
+  private emitHistory(
+    target: WatchedTarget,
+    sub: Subscriber,
+    history: NonNullable<TranscriptReadResult["history"]>,
+    messages: readonly unknown[],
+    cursor: string | null,
+    extra: { reset?: boolean; olderCursor?: string | null; startedOver?: boolean } = {},
+  ): void {
+    sub.emit({
+      taskId: target.taskId,
+      ...(target.tab ? { tab: target.tab } : {}),
+      ...(extra.reset ? { reset: true } : {}),
+      source: "history",
+      history: {
+        ...(history.sessionId ? { sessionId: history.sessionId } : {}),
+        messages,
+        firstIndex: history.firstIndex ?? 0,
+        ...(history.totalMessages !== undefined ? { totalMessages: history.totalMessages } : {}),
+      },
+      cursor,
+      ...(extra.olderCursor !== undefined ? { olderCursor: extra.olderCursor } : {}),
+      ...(extra.startedOver ? { startedOver: true } : {}),
+    })
+  }
+
+  private async readIncremental(target: WatchedTarget, sub: Subscriber, base: TranscriptReadArgs): Promise<boolean> {
+    if (!sub.cursor) return false
+    try {
+      const res = await this.deps.readOutput({ ...base, cursor: sub.cursor, source: "history" })
+      if (!sub.active || res.source !== "history" || !res.history) return true
+      const messages = res.history.messages ?? []
+      const nextCursor = res.cursor ?? sub.cursor
+      if (messages.length > 0 || nextCursor !== sub.cursor) {
+        sub.cursor = nextCursor
+        if (messages.length > 0) sub.lastHistoryTailSig = JSON.stringify(messages[messages.length - 1])
+        this.emitHistory(target, sub, res.history, messages, nextCursor, { olderCursor: res.olderCursor })
+        return true
+      }
+      const tailRes = await this.deps.readOutput({ ...base, source: "history", limit: 1 })
+      if (!sub.active || tailRes.source !== "history" || !tailRes.history) return true
+      const tailMsgs = tailRes.history.messages ?? []
+      if (tailMsgs.length === 0) return true
+      const sig = JSON.stringify(tailMsgs[tailMsgs.length - 1])
+      if (sig === sub.lastHistoryTailSig) return true
+      sub.lastHistoryTailSig = sig
+      sub.pendingAgain = true
+      this.emitHistory(target, sub, tailRes.history, tailMsgs, sub.cursor)
+      return true
+    } catch (err) {
+      if (!isSourceChanged(err)) return true
+      void this.ensureWatch(target, true)
+      return false
+    }
+  }
+
   private async readAndEmit(target: WatchedTarget, sub: Subscriber): Promise<void> {
-    const base = {
+    const base: TranscriptReadArgs = {
       taskId: target.taskId,
       ...(target.tab ? { tab: target.tab } : {}),
       limit: PAGE_LIMIT,
     }
-    if (sub.cursor) {
-      try {
-        const res = await this.deps.readOutput({ ...base, cursor: sub.cursor, source: "history" })
-        if (!sub.active || res.source !== "history" || !res.history) return
-        const messages = res.history.messages ?? []
-        const nextCursor = res.cursor ?? sub.cursor
-        if (messages.length > 0 || nextCursor !== sub.cursor) {
-          sub.cursor = nextCursor
-          if (messages.length > 0) sub.lastHistoryTailSig = JSON.stringify(messages[messages.length - 1])
-          sub.emit({
-            taskId: target.taskId,
-            ...(target.tab ? { tab: target.tab } : {}),
-            source: "history",
-            history: {
-              ...(res.history.sessionId ? { sessionId: res.history.sessionId } : {}),
-              messages,
-              firstIndex: res.history.firstIndex ?? 0,
-              ...(res.history.totalMessages !== undefined ? { totalMessages: res.history.totalMessages } : {}),
-            },
-            cursor: nextCursor,
-            ...(res.olderCursor !== undefined ? { olderCursor: res.olderCursor } : {}),
-          })
-          return
-        }
-        const tailRes = await this.deps.readOutput({ ...base, source: "history", limit: 1 })
-        if (!sub.active || tailRes.source !== "history" || !tailRes.history) return
-        const tailMsgs = tailRes.history.messages ?? []
-        if (tailMsgs.length === 0) return
-        const sig = JSON.stringify(tailMsgs[tailMsgs.length - 1])
-        if (sig === sub.lastHistoryTailSig) return
-        sub.lastHistoryTailSig = sig
-        sub.pendingAgain = true
-        sub.emit({
-          taskId: target.taskId,
-          ...(target.tab ? { tab: target.tab } : {}),
-          source: "history",
-          history: {
-            ...(tailRes.history.sessionId ? { sessionId: tailRes.history.sessionId } : {}),
-            messages: tailMsgs,
-            firstIndex: tailRes.history.firstIndex ?? 0,
-            ...(tailRes.history.totalMessages !== undefined ? { totalMessages: tailRes.history.totalMessages } : {}),
-          },
-          cursor: sub.cursor,
-        })
-        return
-      } catch (err) {
-        if (!isSourceChanged(err)) return
-        void this.ensureWatch(target, true)
-      }
-    }
+    if (await this.readIncremental(target, sub, base)) return
 
     let fresh: TranscriptReadResult
     try {
@@ -286,20 +291,10 @@ export class TranscriptFeed {
       sub.lastTailKey = null
       sub.lastHistoryTailSig = freshMsgs.length > 0 ? JSON.stringify(freshMsgs[freshMsgs.length - 1]) : null
       void this.ensureWatch(target, true)
-      sub.emit({
-        taskId: target.taskId,
-        ...(target.tab ? { tab: target.tab } : {}),
+      this.emitHistory(target, sub, fresh.history, freshMsgs, sub.cursor, {
         reset: true,
-        source: "history",
-        history: {
-          ...(fresh.history.sessionId ? { sessionId: fresh.history.sessionId } : {}),
-          messages: freshMsgs,
-          firstIndex: fresh.history.firstIndex ?? 0,
-          ...(fresh.history.totalMessages !== undefined ? { totalMessages: fresh.history.totalMessages } : {}),
-        },
-        cursor: sub.cursor,
-        ...(fresh.olderCursor !== undefined ? { olderCursor: fresh.olderCursor } : {}),
-        ...(fresh.startedOver ? { startedOver: true } : {}),
+        olderCursor: fresh.olderCursor,
+        startedOver: fresh.startedOver,
       })
       return
     }

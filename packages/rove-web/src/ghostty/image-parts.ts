@@ -1,6 +1,8 @@
 import type { RenderCell, ViewportSnapshot } from "@gespenst/core/headless"
 import { type PlaceholderCell, placeholderDiacritics, resolvePlaceholder } from "../term-kitty.ts"
 
+export { inflate, parseKeys } from "../term-kitty.ts"
+
 export interface ImageBox {
   readonly cols: number
   readonly rows: number
@@ -41,15 +43,6 @@ export interface ImageHost {
   reply(text: string): void
   emit(event: ImageEvent): void
   pixels(key: string, source: PixelSource): void
-}
-
-export function parseKeys(control: string): Map<string, string> {
-  const keys = new Map<string, string>()
-  for (const pair of control.split(",")) {
-    const eq = pair.indexOf("=")
-    if (eq > 0) keys.set(pair.slice(0, eq), pair.slice(eq + 1))
-  }
-  return keys
 }
 
 const be32 = (b: Uint8Array, o: number) =>
@@ -167,11 +160,6 @@ export function intro(b: Uint8Array, at: number): { kind: Kind; body: number } |
     return { kind: "iterm", body: at + ITERM.length }
   }
   return "no"
-}
-
-export async function inflate(bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"))
-  return new Uint8Array(await new Response(stream).arrayBuffer())
 }
 
 export function itermCells(raw: string | undefined, cell: number, total: number, natural: number): number {

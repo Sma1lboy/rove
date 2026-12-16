@@ -131,6 +131,140 @@ export function openTaskRow(model: AppModel, taskId: string): void {
   if (open && !talksFirst(model.client)) focusActiveTerminal()
 }
 
+async function cycleTaskEngine(model: AppModel, row: Stop | undefined): Promise<void> {
+  if (row?.kind !== "task" || row.machine !== undefined || isBot(row.task)) return
+  try {
+    const { engines } = await model.client.request<{
+      engines: Array<{ id: string; name: string; ready?: boolean; enabled?: boolean }>
+    }>("engines.list")
+    const usable = offeredEngines(engines).filter((e) => e.ready !== false)
+    const i = usable.findIndex((e) => e.id === row.task.engine?.id)
+    const next = usable[(i + 1) % usable.length]
+    if (!next || next.id === row.task.engine?.id) return
+    await model.client.request("task.setCommand", { taskId: row.task.id, engine: next.id })
+    toast(t("rail.engineSwitched", { engine: next.name }))
+  } catch (e) {
+    toast(t("rail.engineSwitchFailed", { error: e instanceof Error ? e.message : String(e) }), "error")
+  }
+}
+
+function openRailStop(model: AppModel, row: Stop | undefined): void {
+  if (row?.kind === "task") model.select(row.task.id)
+  if (row?.kind === "round" && !row.tasks[0]?.groupTitle) openCompare(row.groupId)
+  if (row?.kind === "pane") openPane(model, row)
+  if (row) enterWorkspace()
+}
+
+function handleSearchKey(
+  e: KeyboardEvent,
+  row: Stop | undefined,
+  at: number,
+  setSearch: RailFilters["setSearch"],
+  open: (row: Stop | undefined) => void,
+  move: (to: number) => void,
+): void {
+  const typing = e.target instanceof HTMLInputElement
+  if (e.metaKey || e.ctrlKey || e.altKey) return
+  if (e.key === "Escape") setSearch({ active: false, query: "" })
+  else if (e.key === "Enter") {
+    open(row)
+    setSearch({ active: false, query: "" })
+  } else if (e.key === "ArrowDown") move(at + 1)
+  else if (e.key === "ArrowUp") move(at - 1)
+  else if (e.key === "Backspace" && !typing) setSearch((s) => ({ ...s, query: s.query.slice(0, -1) }))
+  else if (e.key.length === 1 && !typing) setSearch((s) => ({ ...s, query: s.query + e.key }))
+  else return
+  e.preventDefault()
+}
+
+function handleMoveModeKey(
+  e: KeyboardEvent,
+  model: AppModel,
+  row: Stop | undefined,
+  hit: ReturnType<typeof railAction>,
+): void {
+  const movable = row?.kind === "task" && row.machine === undefined
+  if (hit?.id === "sidebar.nav") {
+    if (movable) void moveRow(model, row, hit.slot % 2 === 0 ? 1 : -1)
+  } else if (hit?.id === "sidebar.localMerge" || e.key === "Enter" || e.key === "Escape") setMoveMode(false)
+  else return
+  e.preventDefault()
+}
+
+function dispatchRailAction(ctx: {
+  e: KeyboardEvent
+  hit: ReturnType<typeof railAction>
+  model: AppModel
+  row: Stop | undefined
+  at: number
+  rowsLen: number
+  gAt: { current: number }
+  filters: RailFilters
+  opts: { onNewTask: (repo?: string, machine?: string) => void; onSettings: () => void }
+  move: (to: number) => void
+  open: (row: Stop | undefined) => void
+  verb: (row: Stop | undefined, id: RailId) => void
+}): void {
+  const { e, hit, model, row, at, rowsLen, gAt, filters, opts, move, open, verb } = ctx
+  switch (hit?.id) {
+    case "sidebar.nav":
+      move(hit.slot % 2 === 0 ? at + 1 : at - 1)
+      break
+    case "sidebar.goto":
+      if (hit.slot % 2 === 1) move(rowsLen - 1)
+      else if (Date.now() - gAt.current < GG_MS) {
+        move(0)
+        gAt.current = 0
+      } else gAt.current = Date.now()
+      break
+    case "sidebar.select":
+    case "sidebar.tree.open":
+      open(row)
+      break
+    case "tasks.focusEngine":
+      focusActiveTerminal()
+      break
+    case "sidebar.rename":
+    case "sidebar.pin":
+    case "sidebar.delete":
+    case "tasks.renameBranch":
+    case "tasks.openWorktree":
+      verb(row, hit.id)
+      break
+    case "tasks.cycleEngine":
+      void cycleTaskEngine(model, row)
+      break
+    case "sidebar.localMerge":
+      if (row?.machine === undefined) setMoveMode(true)
+      break
+    case "sidebar.sort":
+      filters.cycleSort()
+      toast(tc("tasks", "sort.label", { mode: tc("tasks", `sort.modes.${railSort.get()}`) }))
+      break
+    case "sidebar.search.enter":
+      filters.setSearch({ active: true, query: "" })
+      break
+    case "task.new":
+      opts.onNewTask(
+        (row?.kind === "task" || row?.kind === "pane") && !isBot(row.task) ? row.task.repo : undefined,
+        row?.machine,
+      )
+      break
+    case "settings.open.sidebar":
+      opts.onSettings()
+      break
+    case "worktrees.open.sidebar":
+      openPage("worktrees")
+      break
+    case "tasks.update":
+      openPage("update")
+      break
+    default:
+      return
+  }
+  e.preventDefault()
+}
+
 export function useRailKeys(
   model: AppModel,
   allRows: readonly NavRow[],
@@ -168,117 +302,18 @@ export function useRailKeys(
     if (row.id !== cursor)
       announce(row.kind === "task" ? (row.attempt ?? row.task.label) : row.kind === "round" ? row.title : row.label)
   }
-  const open = (row: Stop | undefined) => {
-    if (row?.kind === "task") model.select(row.task.id)
-    if (row?.kind === "round" && !row.tasks[0]?.groupTitle) openCompare(row.groupId)
-    if (row?.kind === "pane") openPane(model, row)
-    if (row) enterWorkspace()
-  }
+  const open = (row: Stop | undefined) => openRailStop(model, row)
   const verb = (row: Stop | undefined, id: RailId) => {
     if (row?.kind !== "task") return
     findBinding(taskMenu(model, row.task, null), id)?.run?.()
   }
-  const cycleEngine = async (row: Stop | undefined) => {
-    if (row?.kind !== "task" || row.machine !== undefined || isBot(row.task)) return
-    try {
-      const { engines } = await model.client.request<{
-        engines: Array<{ id: string; name: string; ready?: boolean; enabled?: boolean }>
-      }>("engines.list")
-      const usable = offeredEngines(engines).filter((e) => e.ready !== false)
-      const i = usable.findIndex((e) => e.id === row.task.engine?.id)
-      const next = usable[(i + 1) % usable.length]
-      if (!next || next.id === row.task.engine?.id) return
-      await model.client.request("task.setCommand", { taskId: row.task.id, engine: next.id })
-      toast(t("rail.engineSwitched", { engine: next.name }))
-    } catch (e) {
-      toast(t("rail.engineSwitchFailed", { error: e instanceof Error ? e.message : String(e) }), "error")
-    }
-  }
 
   const onKeyDown = (e: KeyboardEvent) => {
     const row = rows[at]
-    const typing = e.target instanceof HTMLInputElement
-    if (search.active) {
-      if (e.metaKey || e.ctrlKey || e.altKey) return
-      if (e.key === "Escape") setSearch({ active: false, query: "" })
-      else if (e.key === "Enter") {
-        open(row)
-        setSearch({ active: false, query: "" })
-      } else if (e.key === "ArrowDown") move(at + 1)
-      else if (e.key === "ArrowUp") move(at - 1)
-      else if (e.key === "Backspace" && !typing) setSearch((s) => ({ ...s, query: s.query.slice(0, -1) }))
-      else if (e.key.length === 1 && !typing) setSearch((s) => ({ ...s, query: s.query + e.key }))
-      else return
-      e.preventDefault()
-      return
-    }
+    if (search.active) return handleSearchKey(e, row, at, setSearch, open, move)
     const hit = railAction(chordCandidates(e))
-    if (moveMode.get()) {
-      const movable = row?.kind === "task" && row.machine === undefined
-      if (hit?.id === "sidebar.nav") {
-        if (movable) void moveRow(model, row, hit.slot % 2 === 0 ? 1 : -1)
-      } else if (hit?.id === "sidebar.localMerge" || e.key === "Enter" || e.key === "Escape") setMoveMode(false)
-      else return
-      e.preventDefault()
-      return
-    }
-    switch (hit?.id) {
-      case "sidebar.nav":
-        move(hit.slot % 2 === 0 ? at + 1 : at - 1)
-        break
-      case "sidebar.goto":
-        if (hit.slot % 2 === 1) move(rows.length - 1)
-        else if (Date.now() - gAt.current < GG_MS) {
-          move(0)
-          gAt.current = 0
-        } else gAt.current = Date.now()
-        break
-      case "sidebar.select":
-      case "sidebar.tree.open":
-        open(row)
-        break
-      case "tasks.focusEngine":
-        focusActiveTerminal()
-        break
-      case "sidebar.rename":
-      case "sidebar.pin":
-      case "sidebar.delete":
-      case "tasks.renameBranch":
-      case "tasks.openWorktree":
-        verb(row, hit.id)
-        break
-      case "tasks.cycleEngine":
-        void cycleEngine(row)
-        break
-      case "sidebar.localMerge":
-        if (row?.machine === undefined) setMoveMode(true)
-        break
-      case "sidebar.sort":
-        filters.cycleSort()
-        toast(tc("tasks", "sort.label", { mode: tc("tasks", `sort.modes.${railSort.get()}`) }))
-        break
-      case "sidebar.search.enter":
-        setSearch({ active: true, query: "" })
-        break
-      case "task.new":
-        opts.onNewTask(
-          (row?.kind === "task" || row?.kind === "pane") && !isBot(row.task) ? row.task.repo : undefined,
-          row?.machine,
-        )
-        break
-      case "settings.open.sidebar":
-        opts.onSettings()
-        break
-      case "worktrees.open.sidebar":
-        openPage("worktrees")
-        break
-      case "tasks.update":
-        openPage("update")
-        break
-      default:
-        return
-    }
-    e.preventDefault()
+    if (moveMode.get()) return handleMoveModeKey(e, model, row, hit)
+    dispatchRailAction({ e, hit, model, row, at, rowsLen: rows.length, gAt, filters, opts, move, open, verb })
   }
 
   const onPress = (e: PointerEvent) => {

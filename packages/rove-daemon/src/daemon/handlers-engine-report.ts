@@ -31,18 +31,95 @@ async function markCompacted(ctx: DaemonHandlerContext, taskId: string, tabId: s
     .catch((err: unknown) => logDaemonError("automation-compacted", err))
 }
 
+async function handleScreenReport(
+  payload: Record<string, unknown>,
+  ctx: DaemonHandlerContext,
+): Promise<Record<string, never>> {
+  const tabId = requireString(payload, "tabId")
+  const taskId = resolvePtyOwner(ctx.orch.listTasks(), requireString(payload, "taskId"), tabId)
+  if (typeof payload.blocked !== "boolean") throw new Error("blocked must be a boolean")
+  if (ctx.activity.reportScreen(taskId, tabId, payload.blocked)) {
+    await ctx.inbox.record(taskId, payload.blocked ? "awaiting-input" : "turn-start", undefined, tabId)
+  }
+  return {}
+}
+
+async function syncReportedTabSession(
+  ctx: DaemonHandlerContext,
+  taskId: string,
+  tabId: string,
+  sessionId: string,
+  vendor: string,
+): Promise<void> {
+  const row = ctx.tabs?.get(taskId).state?.tabs.find((t) => t.id === tabId)
+  if (row?.kind !== "engine" || (row.sessionId === sessionId && row.spawned === true)) return
+  if (row.sessionId && row.sessionId !== sessionId) await markCompacted(ctx, taskId, tabId)
+  const owner = row.vendor ?? ctx.orch.getTask(taskId)?.vendor
+  if (
+    ctx.runtime.sessionProtocol(vendor) === ctx.runtime.sessionProtocol(typeof owner === "string" ? owner : undefined)
+  ) {
+    ctx.tabs?.apply(taskId, [{ op: "patch", id: tabId, set: { sessionId, spawned: true } }])
+  }
+}
+
+function handleTurnStartEffects(ctx: DaemonHandlerContext, taskId: string, tabId: string | undefined): void {
+  ctx.sessionFallback?.turnStarted(ctx, taskId, tabId ?? "tab-1")
+  if (ctx.orch.getTask(taskId)?.worktreeOnly) {
+    ctx.orch.setWorktreeOnly(taskId, false).catch(() => {})
+  }
+  ctx.runtime
+    .maybeAutoStart(ctx.orch, taskId)
+    .then((result) => {
+      if (result === "moved") {
+        console.log(`[status-rules] task ${taskId} auto-moved backlog → in_progress`)
+      }
+    })
+    .catch((err) => logDaemonError("status-rules", err))
+  if (ctx.orch.getTask(taskId)?.quotaResume) {
+    void ctx.orch.setQuotaResume(taskId, null).catch((err) => logDaemonError("quota-resume", err))
+  }
+}
+
+function triggerQuotaWallRecovery(
+  ctx: DaemonHandlerContext,
+  taskId: string,
+  tabId: string | undefined,
+  failure: "rate_limit" | "billing",
+  detail: ReturnType<typeof optionalActivityDetail>,
+  explicitId: string | undefined,
+  routineTurn: boolean,
+  alreadyWalled: boolean,
+): void {
+  if (alreadyWalled && (failure === "billing" || !detail?.note || ctx.orch.getTask(taskId)?.quotaResume)) return
+  const attempt =
+    failure === "rate_limit" && !routineTurn && explicitId
+      ? alreadyWalled
+        ? ctx.sessionFallback?.previous(ctx, taskId, tabId ?? "tab-1")
+        : ctx.sessionFallback?.continue(ctx, taskId, tabId ?? "tab-1", "quota", detail?.note)
+      : undefined
+  const recover = async () => {
+    if (attempt && ((await attempt) || ctx.activity.stateOf(taskId, tabId ?? null) !== "rate_limited")) return
+    if (failure === "rate_limit") {
+      if (hasRoutineBackup(ctx, taskId)) return
+      await scheduleQuotaResume(
+        ctx.orch,
+        ctx.runtime,
+        ctx.quotaUsage,
+        taskId,
+        undefined,
+        () => ctx.mods ?? null,
+        detail?.note,
+      ).catch((err) => logDaemonError("quota-resume", err))
+    }
+    if (explicitId && !alreadyWalled) await tellDispatcherQuotaWall(ctx, taskId, failure)
+  }
+  void recover().catch((error) => logDaemonError("dispatcher-notify", error))
+}
+
 export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
   name: "engine.reportEvent",
   async handle(payload, ctx) {
-    if (payload.source === "screen") {
-      const tabId = requireString(payload, "tabId")
-      const taskId = resolvePtyOwner(ctx.orch.listTasks(), requireString(payload, "taskId"), tabId)
-      if (typeof payload.blocked !== "boolean") throw new Error("blocked must be a boolean")
-      if (ctx.activity.reportScreen(taskId, tabId, payload.blocked)) {
-        await ctx.inbox.record(taskId, payload.blocked ? "awaiting-input" : "turn-start", undefined, tabId)
-      }
-      return {}
-    }
+    if (payload.source === "screen") return await handleScreenReport(payload, ctx)
     const kind = requireString(payload, "kind")
     if (!ctx.runtime.isEngineActivityKind(kind)) throw new Error(`BAD_EVENT_KIND: unknown engine event kind: ${kind}`)
     const tabId = optionalString(payload, "tabId")
@@ -57,25 +134,15 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
     const transcriptPath = optionalString(payload, "transcriptPath")
     const vendor = optionalString(payload, "engine")
     if (explicitId && tabId && sessionId && vendor) {
-      const row = ctx.tabs?.get(taskId).state?.tabs.find((t) => t.id === tabId)
-      if (row?.kind === "engine" && (row.sessionId !== sessionId || row.spawned !== true)) {
-        if (row.sessionId && row.sessionId !== sessionId) await markCompacted(ctx, taskId, tabId)
-        const owner = row.vendor ?? ctx.orch.getTask(taskId)?.vendor
-        if (
-          ctx.runtime.sessionProtocol(vendor) ===
-          ctx.runtime.sessionProtocol(typeof owner === "string" ? owner : undefined)
-        ) {
-          ctx.tabs?.apply(taskId, [{ op: "patch", id: tabId, set: { sessionId, spawned: true } }])
-        }
-      }
+      await syncReportedTabSession(ctx, taskId, tabId, sessionId, vendor)
     }
     const session = sessionId ? { id: sessionId, transcriptPath } : undefined
-    const isStateKind = ctx.runtime.affectsActivityState(kind)
     const failure = kind === "turn-failed" ? detail?.failure : undefined
-    const limitHit = failure === "rate_limit" || failure === "billing"
-    const alreadyWalled = limitHit && ctx.activity.stateOf(taskId, tabId ?? null) === "rate_limited"
+    const alreadyWalled =
+      (failure === "rate_limit" || failure === "billing") &&
+      ctx.activity.stateOf(taskId, tabId ?? null) === "rate_limited"
     let routineTurn = false
-    if (isStateKind) {
+    if (ctx.runtime.affectsActivityState(kind)) {
       ctx.activity.report(taskId, kind, detail, tabId, session, vendor)
       if (kind === "session-start" && tabId) ctx.rowStatus?.setAnswered(taskId, tabId)
       if (explicitId) {
@@ -132,54 +199,15 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
             latest ? { ...modReport, detail: { ...(modReport.detail ?? {}), turn: latest } } : modReport,
           ),
       )
-    }
-    if (kind === "turn-complete" && ctx.orch.canCheckpoint(taskId)) {
-      ctx.checkpoints.schedule(ctx.orch.checkpointScope(taskId).ownerId, () =>
-        ctx.orch.takeCheckpoint(taskId, tabId ? { tabId } : undefined),
-      )
-    }
-    if (kind === "turn-start") {
-      ctx.sessionFallback?.turnStarted(ctx, taskId, tabId ?? "tab-1")
-      if (ctx.orch.getTask(taskId)?.worktreeOnly) {
-        ctx.orch.setWorktreeOnly(taskId, false).catch(() => {})
-      }
-      ctx.runtime
-        .maybeAutoStart(ctx.orch, taskId)
-        .then((result) => {
-          if (result === "moved") {
-            console.log(`[status-rules] task ${taskId} auto-moved backlog → in_progress`)
-          }
-        })
-        .catch((err) => logDaemonError("status-rules", err))
-      if (ctx.orch.getTask(taskId)?.quotaResume) {
-        void ctx.orch.setQuotaResume(taskId, null).catch((err) => logDaemonError("quota-resume", err))
+      if (ctx.orch.canCheckpoint(taskId)) {
+        ctx.checkpoints.schedule(ctx.orch.checkpointScope(taskId).ownerId, () =>
+          ctx.orch.takeCheckpoint(taskId, tabId ? { tabId } : undefined),
+        )
       }
     }
+    if (kind === "turn-start") handleTurnStartEffects(ctx, taskId, tabId)
     if (failure === "rate_limit" || failure === "billing") {
-      if (alreadyWalled && (failure === "billing" || !detail?.note || ctx.orch.getTask(taskId)?.quotaResume)) return {}
-      const attempt =
-        failure === "rate_limit" && !routineTurn && explicitId
-          ? alreadyWalled
-            ? ctx.sessionFallback?.previous(ctx, taskId, tabId ?? "tab-1")
-            : ctx.sessionFallback?.continue(ctx, taskId, tabId ?? "tab-1", "quota", detail?.note)
-          : undefined
-      const recover = async () => {
-        if (attempt && ((await attempt) || ctx.activity.stateOf(taskId, tabId ?? null) !== "rate_limited")) return
-        if (failure === "rate_limit") {
-          if (hasRoutineBackup(ctx, taskId)) return
-          await scheduleQuotaResume(
-            ctx.orch,
-            ctx.runtime,
-            ctx.quotaUsage,
-            taskId,
-            undefined,
-            () => ctx.mods ?? null,
-            detail?.note,
-          ).catch((err) => logDaemonError("quota-resume", err))
-        }
-        if (explicitId && !alreadyWalled) await tellDispatcherQuotaWall(ctx, taskId, failure)
-      }
-      void recover().catch((error) => logDaemonError("dispatcher-notify", error))
+      triggerQuotaWallRecovery(ctx, taskId, tabId, failure, detail, explicitId, routineTurn, alreadyWalled)
     }
     return {}
   },

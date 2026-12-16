@@ -57,6 +57,50 @@ function rebase(el: HTMLElement, hold: Hold): void {
   hold.top = el.scrollTop
 }
 
+function restoreReadingPlace(
+  el: HTMLDivElement,
+  key: string,
+  yields: boolean,
+  pinned: RefObject<boolean>,
+  seen: RefObject<number>,
+  open: RefObject<readonly string[]>,
+  held: RefObject<Hold | null>,
+): void {
+  const place = places.get(key)
+  open.current = yields ? [] : (place?.open ?? [])
+  const folds = open.current.flatMap((index) => el.querySelector(`[data-index="${index}"] ${FOLD}`) ?? [])
+  for (const fold of folds) {
+    fold.classList.add(CHAT_FOLD_STILL)
+    fold.setAttribute("open", "")
+  }
+  setTimeout(() => {
+    for (const fold of folds) fold.classList.remove(CHAT_FOLD_STILL)
+  }, 100)
+  const row = place && !yields ? el.querySelector(`[data-index="${place.index}"]`) : null
+  if (place && row) {
+    pinned.current = false
+    seen.current = place.seen
+    const align = () => {
+      const hold = held.current
+      if (!hold?.row.isConnected) held.current = null
+      else if (Math.abs(el.scrollTop - hold.top) > 1) rebase(el, hold)
+      else {
+        el.scrollTop += hold.row.getBoundingClientRect().top - el.getBoundingClientRect().top - hold.offset
+        hold.top = el.scrollTop
+      }
+      if (!held.current) watch.disconnect()
+    }
+    const watch = new ResizeObserver(align)
+    held.current = { row, offset: place.offset, top: el.scrollTop }
+    align()
+    if (el.firstElementChild) watch.observe(el.firstElementChild)
+    setTimeout(() => {
+      held.current = null
+      watch.disconnect()
+    }, HOLD_MS)
+  } else places.delete(key)
+}
+
 export function useReadingPlace(
   key: string | null,
   thread: RefObject<HTMLDivElement | null>,
@@ -103,39 +147,7 @@ export function useReadingPlace(
     if (!key || !el || newest < 0) return
     if (tried.current !== key) {
       tried.current = key
-      const place = places.get(key)
-      open.current = yields ? [] : (place?.open ?? [])
-      const folds = open.current.flatMap((index) => el.querySelector(`[data-index="${index}"] ${FOLD}`) ?? [])
-      for (const fold of folds) {
-        fold.classList.add(CHAT_FOLD_STILL)
-        fold.setAttribute("open", "")
-      }
-      setTimeout(() => {
-        for (const fold of folds) fold.classList.remove(CHAT_FOLD_STILL)
-      }, 100)
-      const row = place && !yields ? el.querySelector(`[data-index="${place.index}"]`) : null
-      if (place && row) {
-        pinned.current = false
-        seen.current = place.seen
-        const align = () => {
-          const hold = held.current
-          if (!hold?.row.isConnected) held.current = null
-          else if (Math.abs(el.scrollTop - hold.top) > 1) rebase(el, hold)
-          else {
-            el.scrollTop += hold.row.getBoundingClientRect().top - el.getBoundingClientRect().top - hold.offset
-            hold.top = el.scrollTop
-          }
-          if (!held.current) watch.disconnect()
-        }
-        const watch = new ResizeObserver(align)
-        held.current = { row, offset: place.offset, top: el.scrollTop }
-        align()
-        if (el.firstElementChild) watch.observe(el.firstElementChild)
-        setTimeout(() => {
-          held.current = null
-          watch.disconnect()
-        }, HOLD_MS)
-      } else places.delete(key)
+      restoreReadingPlace(el, key, yields, pinned, seen, open, held)
     }
     if (pinned.current) seen.current = newest
     setUnread(newest > seen.current)

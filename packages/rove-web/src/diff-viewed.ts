@@ -37,14 +37,18 @@ export function fileHashes(rows: readonly DiffRow[]): Map<string, string> {
   return out
 }
 
-export function loadMarks(): ViewedMarks {
+export function readStoredMap(key: string): Record<string, string> {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? "{}")
+    const saved: unknown = JSON.parse(localStorage.getItem(key) ?? "{}")
     if (!saved || typeof saved !== "object" || Array.isArray(saved)) return {}
     return Object.fromEntries(Object.entries(saved).filter((e): e is [string, string] => typeof e[1] === "string"))
   } catch {
     return {}
   }
+}
+
+export function loadMarks(): ViewedMarks {
+  return readStoredMap(KEY)
 }
 
 export function saveMarks(marks: ViewedMarks): void {

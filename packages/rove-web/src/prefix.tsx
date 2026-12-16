@@ -10,15 +10,14 @@ import { t } from "./i18n/index.ts"
 import { openPage } from "./layout.ts"
 import { InboxDialog, openSettings } from "./lazy-views.tsx"
 import type { AppModel } from "./model.ts"
-import { moveMode, setMoveMode } from "./move-mode.ts"
+import { toggleMoveMode } from "./move-mode.ts"
 import { focusPane } from "./pane-focus.ts"
 import { launchPanel } from "./panel-state.ts"
 import { hud, hudPush } from "./prefix-state.ts"
 import { aimedTask } from "./rail-aim.ts"
 import { isSplit } from "./split-model.ts"
 import { fixChecksFlow, openEditorFlow, syncBaseFlow } from "./task-flows.tsx"
-import { startNewTask } from "./ui.ts"
-import { dialog, openNewSessionFrom, toast } from "./ui.ts"
+import { dialog, openNewSessionFrom, startNewTask, toast } from "./ui.ts"
 import { defaultPrefixKeys, prefixKey, userKeys } from "./user-keys.ts"
 import { requireChunk } from "./version-reload.ts"
 import { dictateCode } from "./voice/dictate-key.ts"
@@ -120,10 +119,7 @@ export const ACTIONS: readonly PrefixAction[] = [
   {
     id: "task.moveMode",
     live: (m) => !!aimedTask(m),
-    run: () => {
-      setMoveMode(!moveMode.get())
-      document.querySelector<HTMLElement>(".rail")?.focus()
-    },
+    run: () => toggleMoveMode(),
   },
   {
     id: "files.syncBase",

@@ -1,5 +1,6 @@
 import { constants, closeSync, fstatSync, openSync, readSync } from "node:fs"
 import { open } from "node:fs/promises"
+import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 
 export const MAX_ENGINE_FILE_BYTES = 100 * 1024 * 1024
 export const MAX_JSONL_LINE_CHARS = 8 * 1024 * 1024
@@ -96,4 +97,16 @@ export function readTextFileIfRegularSync(p: string, maxBytes = MAX_ENGINE_FILE_
 
 export function isJsonlLineWithinBound(line: string, maxChars = MAX_JSONL_LINE_CHARS): boolean {
   return line.length <= maxChars
+}
+
+export function parseJsonLine(line: string): Record<string, unknown> | null {
+  if (!isJsonlLineWithinBound(line)) return null
+  const trimmed = line.trim()
+  if (!trimmed) return null
+  try {
+    const parsed = JSON.parse(trimmed) as unknown
+    return isObject(parsed) ? parsed : null
+  } catch {
+    return null
+  }
 }

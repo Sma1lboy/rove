@@ -3,7 +3,7 @@ import { dirname, join } from "node:path"
 import type { EngineActivityDetail } from "@sma1lboy/rove-core/engine/hook-events.ts"
 import { roveHookInvocation } from "@sma1lboy/rove-core/lib/invocation.ts"
 import { type FlatHookFormat, mergeFlatHooks, parseFlatHooks } from "../flat-hooks.ts"
-import type { EngineHookAdapter, EngineSessionRef } from "../hook-adapter.ts"
+import { type EngineHookAdapter, type EngineSessionRef, firstNonEmptyString } from "../hook-adapter-base.ts"
 import { editJsonSettings } from "../json-hook-adapter.ts"
 import type { HookEditOutcome, HookEventSpec, HookSettingsParse } from "../json-hooks.ts"
 import { userHome } from "../vendor-home.ts"
@@ -46,13 +46,13 @@ export class CursorHookAdapter implements EngineHookAdapter {
 
   cwdFromPayload(payload: Record<string, unknown>): string | undefined {
     const roots = payload.workspace_roots
-    return Array.isArray(roots) ? firstString(...roots) : undefined
+    return Array.isArray(roots) ? firstNonEmptyString(...roots) : undefined
   }
 
   sessionFromPayload(payload: Record<string, unknown>): EngineSessionRef | undefined {
-    const sessionId = firstString(payload.session_id, payload.conversation_id)
+    const sessionId = firstNonEmptyString(payload.session_id, payload.conversation_id)
     if (!sessionId) return undefined
-    const transcriptPath = firstString(payload.transcript_path)
+    const transcriptPath = firstNonEmptyString(payload.transcript_path)
     return { sessionId, ...(transcriptPath ? { transcriptPath } : {}) }
   }
 
@@ -82,9 +82,4 @@ export class CursorHookAdapter implements EngineHookAdapter {
   async removeWorktreeSyncHook(): Promise<void> {}
 
   async removeWorktreeWatchHook(): Promise<void> {}
-}
-
-function firstString(...values: readonly unknown[]): string | undefined {
-  for (const value of values) if (typeof value === "string" && value) return value
-  return undefined
 }

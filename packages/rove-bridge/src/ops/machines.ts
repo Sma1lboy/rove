@@ -15,7 +15,7 @@ import { CURRENT_VERSION, isNewerSemver } from "@sma1lboy/rove-core/version.ts"
 import { BridgeError } from "../protocol.ts"
 import { flag } from "./args.ts"
 import { attempt, machineOf } from "./machine-outcome.ts"
-import type { OpTable } from "./types.ts"
+import type { Args, OpContext, OpTable } from "./types.ts"
 
 interface MachineRepo {
   readonly id: string
@@ -127,6 +127,78 @@ function pruneSoon(): void {
 
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 
+function runMachinesList(store: MachineStore) {
+  pruneSoon()
+  const boxes = new Map(listMachines().flatMap((m) => (m.sandbox ? [[m.alias, m.sandbox] as const] : [])))
+  const machines = store.get().map((row) => {
+    const box = boxes.get(row.alias)
+    if (!box) return row
+    const unanswered =
+      (row.state !== "online" && row.state !== "mismatch" && Boolean(row.reason)) ||
+      (silent.has(row.alias) && row.state === "online")
+    return {
+      ...row,
+      hostLabel: row.alias,
+      sandbox: true,
+      ...(box.owner ? { sandboxOwner: box.owner } : {}),
+      ...(unanswered ? { state: "offline" as const, reason: "sandbox-silent" } : {}),
+      ...(box.closeFailed ? { closeFailed: box.closeFailed } : {}),
+    }
+  })
+  return { machines, sandboxes: e2bApiKey() ? ["e2b"] : [] }
+}
+
+async function runMachinesRepos(store: MachineStore, args: Args, ctx: OpContext) {
+  const machine = machineOf(args)
+  if (!machine && args.machine !== "local")
+    throw new BridgeError("BAD_ARGS", "machine must name a registered machine, or `local`")
+  const state = store.get().find((row) => row.alias === machine)?.state
+  if (state !== undefined && state !== "online") {
+    const reason = state === "mismatch" || state === "unsupported" ? "outdated" : "offline"
+    return { repos: [], reason, message: `machine "${machine}" is ${state}` }
+  }
+  const out = await attempt(ctx.api.verb<unknown>("repo-list", [], machine))
+  return out.ok ? { repos: repoRows(out.result) } : { repos: [], reason: out.reason, message: out.message }
+}
+
+async function runSandboxNew(args: Args, ctx: OpContext) {
+  if (args.provider !== "e2b") throw new BridgeError("BAD_ARGS", "provider must be e2b")
+  if (!e2bApiKey()) throw new BridgeError("E2B_UNAVAILABLE", "no E2B key: add one in Connectors → E2B")
+  try {
+    const entry = await createSandboxMachine({ ...(ctx.progress ? { onProgress: ctx.progress } : {}) })
+    return { alias: entry.alias }
+  } catch (err) {
+    throw new BridgeError("SANDBOX_FAILED", message(err))
+  }
+}
+
+async function runE2bConnect(args: Args) {
+  if (typeof args.apiKey !== "string") throw new BridgeError("BAD_ARGS", "apiKey must be a string")
+  try {
+    await saveE2bKey(args.apiKey)
+  } catch (err) {
+    throw new BridgeError("E2B_KEY_REJECTED", message(err))
+  }
+  return e2bStatus()
+}
+
+async function runMachinesEngines(store: MachineStore, args: Args, ctx: OpContext) {
+  const machine = machineOf(args)
+  if (!machine) throw new BridgeError("BAD_ARGS", "machine must name a registered machine")
+  if (store.get().find((row) => row.alias === machine)?.state !== "online") return { engines: [] }
+  const out = await attempt(ctx.api.verb<unknown>("engine-list", ["--status"], machine))
+  return { engines: out.ok ? engineRows(out.result) : [] }
+}
+
+async function runSandboxClose(args: Args) {
+  const machine = machineOf(args)
+  if (!machine || !listMachines().some((m) => m.alias === machine && m.sandbox))
+    throw new BridgeError("BAD_ARGS", "machine must name a sandbox machine")
+  await disposeSandboxMachine(machine)
+  silent.delete(machine)
+  return { ok: true }
+}
+
 export function createMachineOps(store: MachineStore = machineStore): OpTable {
   return {
     "machines.list": {
@@ -135,42 +207,14 @@ export function createMachineOps(store: MachineStore = machineStore): OpTable {
       wraps:
         "MachineFeed.machinesSignal (the daemon's machines channel, as the TUI sidebar shows it), and the sandbox providers with a key here",
       async run() {
-        pruneSoon()
-        const boxes = new Map(listMachines().flatMap((m) => (m.sandbox ? [[m.alias, m.sandbox] as const] : [])))
-        const machines = store.get().map((row) => {
-          const box = boxes.get(row.alias)
-          if (!box) return row
-          const unanswered =
-            (row.state !== "online" && row.state !== "mismatch" && Boolean(row.reason)) ||
-            (silent.has(row.alias) && row.state === "online")
-          return {
-            ...row,
-            hostLabel: row.alias,
-            sandbox: true,
-            ...(box.owner ? { sandboxOwner: box.owner } : {}),
-            ...(unanswered ? { state: "offline" as const, reason: "sandbox-silent" } : {}),
-            ...(box.closeFailed ? { closeFailed: box.closeFailed } : {}),
-          }
-        })
-        return { machines, sandboxes: e2bApiKey() ? ["e2b"] : [] }
+        return runMachinesList(store)
       },
     },
     "machines.repos": {
       kind: "read",
       destructive: false,
       wraps: "repo-list (on `machine`, or here for `local`): that machine's repos by id, with their checkouts",
-      async run(args, ctx) {
-        const machine = machineOf(args)
-        if (!machine && args.machine !== "local")
-          throw new BridgeError("BAD_ARGS", "machine must name a registered machine, or `local`")
-        const state = store.get().find((row) => row.alias === machine)?.state
-        if (state !== undefined && state !== "online") {
-          const reason = state === "mismatch" || state === "unsupported" ? "outdated" : "offline"
-          return { repos: [], reason, message: `machine "${machine}" is ${state}` }
-        }
-        const out = await attempt(ctx.api.verb<unknown>("repo-list", [], machine))
-        return out.ok ? { repos: repoRows(out.result) } : { repos: [], reason: out.reason, message: out.message }
-      },
+      run: (args, ctx) => runMachinesRepos(store, args, ctx),
     },
     "machines.update": {
       kind: "write",
@@ -186,42 +230,20 @@ export function createMachineOps(store: MachineStore = machineStore): OpTable {
       kind: "read",
       destructive: false,
       wraps: "engine-list --status (on `machine`): the engines that machine lists, and whether each one's CLI is there",
-      async run(args, ctx) {
-        const machine = machineOf(args)
-        if (!machine) throw new BridgeError("BAD_ARGS", "machine must name a registered machine")
-        if (store.get().find((row) => row.alias === machine)?.state !== "online") return { engines: [] }
-        const out = await attempt(ctx.api.verb<unknown>("engine-list", ["--status"], machine))
-        return { engines: out.ok ? engineRows(out.result) : [] }
-      },
+      run: (args, ctx) => runMachinesEngines(store, args, ctx),
     },
     "machines.sandboxNew": {
       kind: "write",
       destructive: false,
       wraps:
         "rove machine sandbox new e2b: opens an E2B sandbox, installs Rove there and registers it as a machine (about 30 s)",
-      async run(args, ctx) {
-        if (args.provider !== "e2b") throw new BridgeError("BAD_ARGS", "provider must be e2b")
-        if (!e2bApiKey()) throw new BridgeError("E2B_UNAVAILABLE", "no E2B key: add one in Connectors → E2B")
-        try {
-          const entry = await createSandboxMachine({ ...(ctx.progress ? { onProgress: ctx.progress } : {}) })
-          return { alias: entry.alias }
-        } catch (err) {
-          throw new BridgeError("SANDBOX_FAILED", message(err))
-        }
-      },
+      run: (args, ctx) => runSandboxNew(args, ctx),
     },
     "machines.sandboxClose": {
       kind: "write",
       destructive: true,
       wraps: "rove machine sandbox close `machine`: kills the sandbox and forgets its machine",
-      async run(args) {
-        const machine = machineOf(args)
-        if (!machine || !listMachines().some((m) => m.alias === machine && m.sandbox))
-          throw new BridgeError("BAD_ARGS", "machine must name a sandbox machine")
-        await disposeSandboxMachine(machine)
-        silent.delete(machine)
-        return { ok: true }
-      },
+      run: (args) => runSandboxClose(args),
     },
     "e2b.status": {
       kind: "read",
@@ -236,15 +258,7 @@ export function createMachineOps(store: MachineStore = machineStore): OpTable {
       kind: "write",
       destructive: false,
       wraps: "rove machine sandbox login e2b: checks `apiKey` with E2B, then saves it for this user only (0600)",
-      async run(args) {
-        if (typeof args.apiKey !== "string") throw new BridgeError("BAD_ARGS", "apiKey must be a string")
-        try {
-          await saveE2bKey(args.apiKey)
-        } catch (err) {
-          throw new BridgeError("E2B_KEY_REJECTED", message(err))
-        }
-        return e2bStatus()
-      },
+      run: (args) => runE2bConnect(args),
     },
     "e2b.disconnect": {
       kind: "write",

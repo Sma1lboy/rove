@@ -14,30 +14,14 @@ import { t } from "../../i18n"
 import { useTerminalSize } from "../../lib/use-terminal-size"
 import { toggleInSet, toggleSelectAll } from "./pure"
 
-export function useAdoptState(args: {
-  active: boolean
-  expandedRepo: string
-  vendor: VendorId
-  discoverAdoptable: ((repo: string) => Promise<readonly AdoptableWorktree[]>) | undefined
-  onSubmit: (v: NewTaskInput) => void
-  setSubmitError: (e: string | null) => void
-}) {
-  const [adoptFilter, setAdoptFilter] = useState("")
-  const [adoptCursor, setAdoptCursor] = useState(0)
-  const [adoptSelected, setAdoptSelected] = useState<ReadonlySet<string>>(new Set())
+function useAdoptableDiscovery(
+  active: boolean,
+  expandedRepo: string,
+  discoverAdoptable: ((repo: string) => Promise<readonly AdoptableWorktree[]>) | undefined,
+): { adoptable: readonly AdoptableWorktree[] | undefined; adoptLoading: boolean } {
   const [adoptable, setAdoptable] = useState<readonly AdoptableWorktree[] | undefined>(undefined)
   const [adoptLoading, setAdoptLoading] = useState(false)
 
-  const adoptList = useMemo(() => filterAdoptableByGlob(adoptable ?? [], adoptFilter), [adoptable, adoptFilter])
-  const adoptWindow: PickerWindow = windowAround(
-    adoptList.map((w) => w.path),
-    adoptCursor,
-    pickerVisibleRows(useTerminalSize().height),
-  )
-  const adoptVisible = adoptList.slice(adoptWindow.start, adoptWindow.start + adoptWindow.items.length)
-  const adoptDiscoveredCount = (adoptable ?? []).length
-
-  const { active, expandedRepo, discoverAdoptable } = args
   useEffect(() => {
     if (!active) return
     let disposed = false
@@ -58,47 +42,45 @@ export function useAdoptState(args: {
     }
   }, [active, expandedRepo, discoverAdoptable])
 
+  return { adoptable, adoptLoading }
+}
+
+export function useAdoptState(args: {
+  active: boolean
+  expandedRepo: string
+  vendor: VendorId
+  discoverAdoptable: ((repo: string) => Promise<readonly AdoptableWorktree[]>) | undefined
+  onSubmit: (v: NewTaskInput) => void
+  setSubmitError: (e: string | null) => void
+}) {
+  const [adoptFilter, setAdoptFilter] = useState("")
+  const [adoptCursor, setAdoptCursor] = useState(0)
+  const [adoptSelected, setAdoptSelected] = useState<ReadonlySet<string>>(new Set())
+  const { adoptable, adoptLoading } = useAdoptableDiscovery(args.active, args.expandedRepo, args.discoverAdoptable)
+
+  const adoptList = useMemo(() => filterAdoptableByGlob(adoptable ?? [], adoptFilter), [adoptable, adoptFilter])
+  const adoptWindow: PickerWindow = windowAround(
+    adoptList.map((w) => w.path),
+    adoptCursor,
+    pickerVisibleRows(useTerminalSize().height),
+  )
+  const adoptVisible = adoptList.slice(adoptWindow.start, adoptWindow.start + adoptWindow.items.length)
+  const adoptDiscoveredCount = (adoptable ?? []).length
+
   useEffect(() => {
     setAdoptCursor((c) => clampCursor(c, adoptList.length))
   }, [adoptList])
 
   const prevRepo = useRef<string | undefined>(undefined)
   useEffect(() => {
-    if (prevRepo.current !== undefined && prevRepo.current !== expandedRepo) {
+    if (prevRepo.current !== undefined && prevRepo.current !== args.expandedRepo) {
       setAdoptSelected(new Set<string>())
       setAdoptCursor(0)
     }
-    prevRepo.current = expandedRepo
-  }, [expandedRepo])
+    prevRepo.current = args.expandedRepo
+  }, [args.expandedRepo])
 
-  function setAdoptFilterText(v: string): void {
-    setAdoptFilter(stripNewlines(v))
-  }
-  function toggleAdopt(path: string): void {
-    setAdoptSelected((prev) => toggleInSet(prev, path))
-  }
-  function toggleAdoptCursor(): void {
-    const w = adoptList[adoptCursor]
-    if (w) toggleAdopt(w.path)
-  }
-  function pickAdoptAt(absoluteIndex: number): void {
-    const w = adoptList[absoluteIndex]
-    if (!w) return
-    setAdoptCursor(absoluteIndex)
-    toggleAdopt(w.path)
-  }
-  function adoptSelectAll(): void {
-    setAdoptSelected((prev) =>
-      toggleSelectAll(
-        prev,
-        adoptList.map((w) => w.path),
-      ),
-    )
-  }
-  function moveAdoptCursor(delta: 1 | -1): void {
-    if (adoptList.length === 0) return
-    setAdoptCursor((c) => clampCursor(c + delta, adoptList.length))
-  }
+  const toggleAdopt = (path: string): void => setAdoptSelected((prev) => toggleInSet(prev, path))
 
   function commitAdopt(): void {
     if (adoptList.length === 0) {
@@ -112,7 +94,7 @@ export function useAdoptState(args: {
     if (chosen.length === 0) return
     args.onSubmit({
       mode: "adopt",
-      repo: expandedRepo,
+      repo: args.expandedRepo,
       vendor: args.vendor,
       adopt: chosen.map((w) => ({ worktreePath: w.path, branch: w.branch })),
     })
@@ -127,11 +109,28 @@ export function useAdoptState(args: {
     adoptVisible,
     adoptCursor,
     adoptSelected,
-    setAdoptFilterText,
-    toggleAdoptCursor,
-    pickAdoptAt,
-    adoptSelectAll,
-    moveAdoptCursor,
+    setAdoptFilterText: (v: string) => setAdoptFilter(stripNewlines(v)),
+    toggleAdoptCursor: () => {
+      const w = adoptList[adoptCursor]
+      if (w) toggleAdopt(w.path)
+    },
+    pickAdoptAt: (absoluteIndex: number) => {
+      const w = adoptList[absoluteIndex]
+      if (!w) return
+      setAdoptCursor(absoluteIndex)
+      toggleAdopt(w.path)
+    },
+    adoptSelectAll: () =>
+      setAdoptSelected((prev) =>
+        toggleSelectAll(
+          prev,
+          adoptList.map((w) => w.path),
+        ),
+      ),
+    moveAdoptCursor: (delta: 1 | -1) => {
+      if (adoptList.length === 0) return
+      setAdoptCursor((c) => clampCursor(c + delta, adoptList.length))
+    },
     commitAdopt,
   }
 }

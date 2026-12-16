@@ -241,23 +241,15 @@ export function isTap(
   return Math.abs(up.x - down.x) < TAP_SLOP_PX && Math.abs(up.y - down.y) < TAP_SLOP_PX
 }
 
-export function bindTerminalDom(dom: DomParts, cb: DomCallbacks): () => void {
-  const { root, input } = dom
-  const cleanups: Array<() => void> = []
+type DomListener = <K extends keyof HTMLElementEventMap>(
+  el: HTMLElement,
+  type: K,
+  fn: (ev: HTMLElementEventMap[K]) => void,
+  opts?: AddEventListenerOptions,
+) => void
+
+function bindPointerAndWheel(root: HTMLElement, cb: DomCallbacks, on: DomListener): void {
   let wheelRem = 0
-  let composing = false
-  let committed = ""
-
-  const on = <K extends keyof HTMLElementEventMap>(
-    el: HTMLElement,
-    type: K,
-    fn: (ev: HTMLElementEventMap[K]) => void,
-    opts?: AddEventListenerOptions,
-  ) => {
-    el.addEventListener(type, fn, opts)
-    cleanups.push(() => el.removeEventListener(type, fn, opts))
-  }
-
   let touchDown: { readonly id: number; readonly x: number; readonly y: number } | null = null
   on(root, "pointerdown", (e) => {
     if (e.pointerType === "touch") touchDown = { id: e.pointerId, x: e.clientX, y: e.clientY }
@@ -295,7 +287,11 @@ export function bindTerminalDom(dom: DomParts, cb: DomCallbacks): () => void {
     },
     { passive: false },
   )
+}
 
+function bindKeyboardAndIme(input: HTMLTextAreaElement, cb: DomCallbacks, on: DomListener): void {
+  let composing = false
+  let committed = ""
   on(input, "focus", () => cb.onFocus(true))
   on(input, "blur", () => cb.onFocus(false))
   on(input, "compositionstart", () => {
@@ -343,7 +339,16 @@ export function bindTerminalDom(dom: DomParts, cb: DomCallbacks): () => void {
     )
     e.preventDefault()
   })
+}
 
+export function bindTerminalDom(dom: DomParts, cb: DomCallbacks): () => void {
+  const cleanups: Array<() => void> = []
+  const on: DomListener = (el, type, fn, opts) => {
+    el.addEventListener(type, fn, opts)
+    cleanups.push(() => el.removeEventListener(type, fn, opts))
+  }
+  bindPointerAndWheel(dom.root, cb, on)
+  bindKeyboardAndIme(dom.input, cb, on)
   return () => {
     for (const fn of cleanups.splice(0)) fn()
   }

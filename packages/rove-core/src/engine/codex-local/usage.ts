@@ -22,7 +22,7 @@ export function codexUsageToSnapshot(
   }
 }
 
-function numberOr(v: unknown, fallback: number): number {
+export function numberOr(v: unknown, fallback = 0): number {
   return typeof v === "number" && Number.isFinite(v) ? v : fallback
 }
 

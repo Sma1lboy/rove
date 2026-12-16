@@ -95,7 +95,7 @@ export interface TunnelInstallResult {
   readonly detail: string
 }
 
-function run(cmd: string, args: readonly string[]): { ok: boolean; out: string } {
+export function runServiceCommand(cmd: string, args: readonly string[]): { ok: boolean; out: string } {
   const res = spawnSync(cmd, args, { encoding: "utf8" })
   return { ok: res.status === 0, out: `${res.stdout ?? ""}${res.stderr ?? ""}`.trim() }
 }
@@ -114,14 +114,14 @@ export function installReverseTunnel(
   mkdirSync(dirname(path), { recursive: true })
   if (process.platform === "linux") {
     writeFileSync(path, systemdUnit(alias, argv))
-    const reload = run("systemctl", ["--user", "daemon-reload"])
+    const reload = runServiceCommand("systemctl", ["--user", "daemon-reload"])
     if (!reload.ok) return { path, started: false, detail: `systemd user manager unavailable: ${reload.out}` }
-    const start = run("systemctl", ["--user", "enable", "--now", `${unitName(alias)}.service`])
+    const start = runServiceCommand("systemctl", ["--user", "enable", "--now", `${unitName(alias)}.service`])
     return { path, started: start.ok, detail: start.out }
   }
   writeFileSync(path, launchdPlist(alias, argv))
-  run("launchctl", ["unload", path])
-  const load = run("launchctl", ["load", "-w", path])
+  runServiceCommand("launchctl", ["unload", path])
+  const load = runServiceCommand("launchctl", ["load", "-w", path])
   return { path, started: load.ok, detail: load.out }
 }
 
@@ -129,11 +129,11 @@ export function uninstallReverseTunnel(alias: string): string | null {
   const path = tunnelServicePath(alias)
   if (!path || !existsSync(path)) return null
   if (process.platform === "linux") {
-    run("systemctl", ["--user", "disable", "--now", `${unitName(alias)}.service`])
+    runServiceCommand("systemctl", ["--user", "disable", "--now", `${unitName(alias)}.service`])
     rmSync(path)
-    run("systemctl", ["--user", "daemon-reload"])
+    runServiceCommand("systemctl", ["--user", "daemon-reload"])
   } else {
-    run("launchctl", ["unload", "-w", path])
+    runServiceCommand("launchctl", ["unload", "-w", path])
     rmSync(path)
   }
   return path

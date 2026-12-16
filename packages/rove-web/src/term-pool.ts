@@ -145,62 +145,46 @@ export function hasParked(
   return entry?.slot.parkedAt != null && entry.engine === engine
 }
 
-export async function leaseTerminal(
-  o: Omit<MountOpts, keyof TermBinding | "el" | "snapshot" | "onPainted"> & {
-    readonly host: HTMLElement
-    readonly engine?: TermEngine
-    readonly cancelled?: () => boolean
-    readonly shown?: () => boolean
-  },
-  binding: TermBinding,
-): Promise<Leased> {
-  const pool = poolOf(o.client)
-  const key = streamKey(o.taskId, o.tabId, o.leafId)
-  const engine = o.engine ?? activeTermEngine()
-  const existing = pool.entries.get(key)
-  if (
-    existing &&
-    existing.slot.parkedAt !== null &&
-    (existing.engine !== engine || existing.engineProtocol !== o.engineProtocol)
-  ) {
-    drop(pool, existing, false)
-  }
-  const parked = pool.entries.get(key)
-  if (parked && parked.slot.parkedAt !== null) {
-    const { slot, handle, box } = parked
-    slot.parkedAt = null
-    slot.binding = binding
-    slot.shown = o.shown ?? always
-    parked.resting = false
-    clearParkTimers(parked)
-    if (parked.leaving !== null) {
-      window.clearTimeout(parked.leaving)
-      parked.leaving = null
-      box.classList.remove("is-leaving")
-    }
-    pool.left = null
-    settleLeaving(pool)
-    o.host.append(box)
-    handle.wake()
-    binding.setNotice(slot.notice)
-    binding.onScrolled(slot.scrolled)
-    handle.term.refresh(0, handle.term.rows - 1)
-    if (o.focusOnMount) handle.term.focus()
-    return { handle, release: () => park(pool, parked) }
-  }
+type LeaseOpts = Omit<MountOpts, keyof TermBinding | "el" | "snapshot" | "onPainted"> & {
+  readonly host: HTMLElement
+  readonly engine?: TermEngine
+  readonly cancelled?: () => boolean
+  readonly shown?: () => boolean
+}
 
-  const box = document.createElement("div")
-  box.className = TERM_BOX
+function wakeParked(pool: Pool, parked: Entry, o: LeaseOpts, binding: TermBinding): Leased {
+  const { slot, handle, box } = parked
+  slot.parkedAt = null
+  slot.binding = binding
+  slot.shown = o.shown ?? always
+  parked.resting = false
+  clearParkTimers(parked)
+  if (parked.leaving !== null) {
+    window.clearTimeout(parked.leaving)
+    parked.leaving = null
+    box.classList.remove("is-leaving")
+  }
+  pool.left = null
+  settleLeaving(pool)
   o.host.append(box)
-  adoptLeft(pool, o.host)
-  const pooled = !parked
-  const slot: Slot = { binding, shown: o.shown ?? always, notice: { kind: "none" }, scrolled: 0, parkedAt: null }
-  let entry: Entry | null = null
-  const snapshot = pooled ? pool.snapshots.get(key) : undefined
-  if (snapshot) pool.snapshots.delete(key)
-  evict(pool)
-  trimWarm(pool, 1)
-  const mountOpts: MountOpts = {
+  handle.wake()
+  binding.setNotice(slot.notice)
+  binding.onScrolled(slot.scrolled)
+  handle.term.refresh(0, handle.term.rows - 1)
+  if (o.focusOnMount) handle.term.focus()
+  return { handle, release: () => park(pool, parked) }
+}
+
+function buildMountOpts(
+  pool: Pool,
+  key: string,
+  box: HTMLElement,
+  snapshot: string | undefined,
+  slot: Slot,
+  o: LeaseOpts,
+  getEntry: () => Entry | null,
+): MountOpts {
+  return {
     ...o,
     el: box,
     snapshot,
@@ -218,12 +202,42 @@ export async function leaseTerminal(
     },
     onFocusChange: (focused) => slot.binding?.onFocusChange(focused),
     onExit: (code) => {
+      const entry = getEntry()
       if (slot.binding) slot.binding.onExit(code)
       else if (entry && pool.entries.get(key) === entry) drop(pool, entry, false)
     },
     copyText: (text) => slot.binding?.copyText(text) ?? Promise.resolve(false),
     pasteImage: () => slot.binding?.pasteImage() ?? Promise.resolve(),
   }
+}
+
+export async function leaseTerminal(o: LeaseOpts, binding: TermBinding): Promise<Leased> {
+  const pool = poolOf(o.client)
+  const key = streamKey(o.taskId, o.tabId, o.leafId)
+  const engine = o.engine ?? activeTermEngine()
+  const existing = pool.entries.get(key)
+  if (
+    existing &&
+    existing.slot.parkedAt !== null &&
+    (existing.engine !== engine || existing.engineProtocol !== o.engineProtocol)
+  ) {
+    drop(pool, existing, false)
+  }
+  const parked = pool.entries.get(key)
+  if (parked && parked.slot.parkedAt !== null) return wakeParked(pool, parked, o, binding)
+
+  const box = document.createElement("div")
+  box.className = TERM_BOX
+  o.host.append(box)
+  adoptLeft(pool, o.host)
+  const pooled = !parked
+  const slot: Slot = { binding, shown: o.shown ?? always, notice: { kind: "none" }, scrolled: 0, parkedAt: null }
+  let entry: Entry | null = null
+  const snapshot = pooled ? pool.snapshots.get(key) : undefined
+  if (snapshot) pool.snapshots.delete(key)
+  evict(pool)
+  trimWarm(pool, 1)
+  const mountOpts = buildMountOpts(pool, key, box, snapshot, slot, o, () => entry)
   let handle: TermHandle
   try {
     handle =

@@ -3,6 +3,7 @@ import { constants, type Stats } from "node:fs"
 import { mkdir, open, readFile, readdir, realpath, rename, stat, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import { MAX_JSONL_LINE_CHARS } from "../engine/file-bounds.ts"
+import { localDay } from "../lib/local-day.ts"
 import { entryCost } from "./prices.ts"
 import type { EngineUsageLog, JsonlUsageLog, ParseState, UsageEntry } from "./types.ts"
 
@@ -65,11 +66,7 @@ export interface UsageLedgerSnapshot {
   readonly rows: readonly UsageRow[]
 }
 
-export function localDay(at: number): string {
-  const d = new Date(at)
-  const pad = (n: number) => String(n).padStart(2, "0")
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
+export { localDay }
 
 export function windowStart(now: number, days = WINDOW_DAYS): number {
   const d = new Date(now)

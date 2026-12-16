@@ -148,30 +148,178 @@ function commentsPrompt(pr: string): string {
 const COMMIT_PROMPT =
   "Commit the uncommitted changes in this worktree. Review them with `git status` and `git diff`, split them into logical commits when they are unrelated, write each message in the style of this repo's recent `git log`, and do not push."
 
-export function taskOps(deps: TaskOpsDeps = realDeps): OpTable {
-  async function confined(a: Args, api: BridgeApi): Promise<string> {
-    const rel = optStr(a, "path") ?? ""
-    if (
-      !rel ||
-      rel.length > PATH_MAX ||
-      rel.startsWith("/") ||
-      rel.includes("\0") ||
-      rel.split(/[\\/]/).includes("..")
-    ) {
-      throw new BridgeError("BAD_ARGS", "path must be relative to the worktree")
-    }
-    const got = await api.verb<{ task: { worktreePath?: string | null } }>("get-task", [flag("task-id", taskId(a))])
-    const worktree = got.task.worktreePath
-    if (!worktree) throw new BridgeError("NO_WORKTREE", "this task has no worktree yet")
-    const root = deps.canonical(worktree)
-    const abs = deps.canonical(join(worktree, rel))
-    if (!root || !abs) throw new BridgeError("NOT_FOUND", `${rel} does not exist`)
-    if (abs !== root && !abs.startsWith(root.endsWith(sep) ? root : root + sep)) {
-      throw new BridgeError("BAD_ARGS", "path is outside the worktree")
-    }
-    return abs
+async function confinedPath(deps: TaskOpsDeps, a: Args, api: BridgeApi): Promise<string> {
+  const rel = optStr(a, "path") ?? ""
+  if (!rel || rel.length > PATH_MAX || rel.startsWith("/") || rel.includes("\0") || rel.split(/[\\/]/).includes("..")) {
+    throw new BridgeError("BAD_ARGS", "path must be relative to the worktree")
   }
+  const got = await api.verb<{ task: { worktreePath?: string | null } }>("get-task", [flag("task-id", taskId(a))])
+  const worktree = got.task.worktreePath
+  if (!worktree) throw new BridgeError("NO_WORKTREE", "this task has no worktree yet")
+  const root = deps.canonical(worktree)
+  const abs = deps.canonical(join(worktree, rel))
+  if (!root || !abs) throw new BridgeError("NOT_FOUND", `${rel} does not exist`)
+  if (abs !== root && !abs.startsWith(root.endsWith(sep) ? root : root + sep)) {
+    throw new BridgeError("BAD_ARGS", "path is outside the worktree")
+  }
+  return abs
+}
 
+async function readFailingChecksPrompt(
+  deps: TaskOpsDeps,
+  ctx: OpContext,
+  id: string,
+  worktree: string,
+  branch: string,
+  prNumber: number | undefined,
+) {
+  const read = await ctx.api.rpc<{
+    checks?: readonly CIFailingCheck[]
+    totalFailing?: number
+    unavailable?: { reason: string; detail: string }
+  }>("pr.failingChecks", { taskId: id })
+  const checks = read.checks ?? []
+  if (read.unavailable) return { outcome: "unavailable" as const, detail: read.unavailable.detail }
+  if (checks.length === 0) return { outcome: "none" as const }
+  const state: CIFailingChecksRead = { checks, totalFailing: read.totalFailing ?? checks.length }
+  const prompt = await deps.buildCIPrompt(worktree, {
+    branch: branch || "HEAD",
+    ...(prNumber === undefined ? {} : { prNumber }),
+    ...state,
+  })
+  return { outcome: "ok" as const, prompt }
+}
+
+async function runTaskFixChecks(deps: TaskOpsDeps, a: Args, ctx: OpContext) {
+  const id = taskId(a)
+  const { worktree, branch, prNumber } = await worktreeAndBranch(ctx, id)
+  const built = await readFailingChecksPrompt(deps, ctx, id, worktree, branch, prNumber)
+  if (built.outcome !== "ok") return built
+  const argv = [flag("task-id", id), "--plain", flag("prompt", built.prompt)]
+  if (a.tabId !== undefined && a.tabId !== null) argv.push(flag("tab", tabId(a)))
+  await ctx.api.verb("send", argv)
+  return { outcome: "sent" }
+}
+
+async function runTaskPrompt(deps: TaskOpsDeps, a: Args, ctx: OpContext) {
+  const id = taskId(a)
+  const kind = oneOf(a, "kind", PR_PROMPT_KINDS)
+  const { worktree, branch, prNumber, baseRef } = await worktreeAndBranch(ctx, id)
+  const pr = prNumber === undefined ? "This task's PR" : `PR #${prNumber}`
+  if (kind === "createPR") return { outcome: "ok", prompt: await deps.prPrompt(worktree) }
+  if (kind === "commit") return { outcome: "ok", prompt: COMMIT_PROMPT }
+  if (kind === "conflicts") return { outcome: "ok", prompt: conflictsPrompt(pr, baseRef || "its base branch") }
+  if (kind === "comments") return { outcome: "ok", prompt: commentsPrompt(pr) }
+  return readFailingChecksPrompt(deps, ctx, id, worktree, branch, prNumber)
+}
+
+async function runTaskOpenEditor(deps: TaskOpsDeps, a: Args, api: BridgeApi) {
+  const id = taskId(a)
+  const got = await api.verb<{ task: { worktreePath?: string | null } }>("get-task", [flag("task-id", id)])
+  let path = got.task.worktreePath ?? ""
+  if (!path || !deps.exists(path)) {
+    const made = await api.verb<{ worktreePath?: string }>("ensure-worktree", [flag("task-id", id)])
+    path = made.worktreePath ?? ""
+  }
+  if (!path || !deps.exists(path)) throw new BridgeError("NO_WORKTREE", "this task has no worktree on disk")
+  const opener = deps.detectOpener()
+  if (!opener) return { outcome: "noEditor" }
+  if (!deps.openWorktree(path, opener)) return { outcome: "failed", label: opener.label }
+  return { outcome: "opened", label: opener.label }
+}
+
+async function runTaskOpenScratch(deps: TaskOpsDeps, a: Args, ctx: OpContext) {
+  const home = deps.homeDir()
+  const picked = optStr(a, "engine") === undefined ? undefined : await engineId(a, "engine", ctx)
+  const mdl = optModel(a)
+  const title = optStr(a, "title")
+  const res = await ctx.api.rpc<{ taskId: string }>("task.openDir", {
+    dir: home,
+    noProject: true,
+    vendor: picked ?? taskOpDeps.preferredEngine(),
+    ...(mdl ? { model: mdl } : {}),
+    ...(title ? { title } : {}),
+  })
+  if (picked) taskOpDeps.rememberEngine(picked)
+  return { taskId: res.taskId }
+}
+
+async function runFileOpenTerminal(deps: TaskOpsDeps, a: Args, api: BridgeApi) {
+  const id = taskId(a)
+  const rel = (optStr(a, "path") ?? "").replace(/\/+$/, "")
+  if ([...rel].some((ch) => ch < " " || ch === "\x7f"))
+    throw new BridgeError("BAD_ARGS", "path has a control character")
+  const abs = await confinedPath(deps, { ...a, path: rel }, api)
+  const dir = deps.isDir(abs) ? rel : dirname(rel)
+  const extra = dir === "." ? [] : [flag("type", `cd -- '${dir.replaceAll("'", "'\\''")}'`)]
+  const opened = await api.verb<{ tabId?: string }>("tab-new", [flag("task-id", id), flag("kind", "shell"), ...extra])
+  if (!opened.tabId) throw new BridgeError("SESSION_FAILED", "the shell tab did not open")
+  return { tabId: opened.tabId }
+}
+
+async function runRepoProbe(a: Args, api: BridgeApi) {
+  const machine = machineOf(a)
+  if (machine) return probeThere(api, machine, a)
+  const repo = stripTrailingSlash(expandHome(typedPath(a, "path")))
+  const reason = await taskOpDeps.validateRepoPath(repo)
+  if (reason && taskOpDeps.isDirectory(repo)) return { ok: true, repo, git: false, branches: [], current: null }
+  if (reason) return { ok: false, repo, reason }
+  const [branches, current] = await Promise.all([taskOpDeps.listLocalBranches(repo), taskOpDeps.getCurrentBranch(repo)])
+  const out: Record<string, unknown> = { ok: true, repo, branches, current }
+  if (a.adoptable === true) {
+    const found = await api.rpc<{ worktrees?: readonly unknown[] }>("worktree.discoverAdoptable", { repo })
+    out.worktrees = found.worktrees ?? []
+  }
+  return out
+}
+
+async function runTaskSyncBase(a: Args, api: BridgeApi) {
+  const res = await api.rpc<{
+    result: { baseRef: string; alreadyCurrent: boolean; repos?: readonly { ok: boolean; error?: string }[] }
+  }>("task.syncBase", { taskId: taskId(a) })
+  const failed = res.result.repos?.find((r) => !r.ok)
+  if (failed) throw new Error(failed.error ?? "sync failed")
+  return { baseRef: res.result.baseRef, alreadyCurrent: res.result.alreadyCurrent === true }
+}
+
+async function runTaskSetEngine(a: Args, ctx: OpContext) {
+  const id = taskId(a)
+  const vendor = await engineId(a, "engine", ctx)
+  const effort = clearable(a, "effort", (args, n) => effortLevel(args, n))
+  const mdl = clearable(a, "model", (args, n) => model(args, n))
+  await ctx.api.rpc("task.setVendor", {
+    taskId: id,
+    vendor,
+    ...(effort === undefined ? {} : { effort }),
+    ...(mdl === undefined ? {} : { model: mdl }),
+  })
+  return {}
+}
+
+async function runFileOpenExternal(deps: TaskOpsDeps, a: Args, api: BridgeApi) {
+  const abs = await confinedPath(deps, a, api)
+  if (!OPENABLE.has(extname(abs).slice(1).toLowerCase()) || deps.runnable(abs)) {
+    throw new BridgeError("NOT_OPENABLE", "only images, audio, video, PDFs and fonts open in the system app")
+  }
+  deps.openExternal(abs)
+  return {}
+}
+
+function runFsSubdirs(deps: TaskOpsDeps, a: Args) {
+  const path = typedPath({ ...a, path: typeof a.path === "string" ? normalizePastedPath(a.path) : a.path }, "path")
+  const split = splitPathForDirSuggest(path)
+  const names = filterSubdirs(listSubdirs(split.base), split.filter).slice(0, SUBDIR_CAP)
+  const whole = stripTrailingSlash(expandHome(path))
+  return {
+    base: split.base,
+    home: deps.homeDir(),
+    names,
+    git: names.filter((name) => isGitDir(split.base + name)),
+    dir: isExistingDir(whole) ? whole : null,
+  }
+}
+
+export function taskOps(deps: TaskOpsDeps = realDeps): OpTable {
   return {
     "task.landPreflight": {
       kind: "read",
@@ -182,141 +330,43 @@ export function taskOps(deps: TaskOpsDeps = realDeps): OpTable {
         return res.result
       },
     },
-
     "task.syncBase": {
       kind: "write",
       destructive: false,
       wraps: "rpc task.syncBase (merge base into the worktree)",
-      async run(a, { api }) {
-        const res = await api.rpc<{
-          result: { baseRef: string; alreadyCurrent: boolean; repos?: readonly { ok: boolean; error?: string }[] }
-        }>("task.syncBase", { taskId: taskId(a) })
-        const failed = res.result.repos?.find((r) => !r.ok)
-        if (failed) throw new Error(failed.error ?? "sync failed")
-        return { baseRef: res.result.baseRef, alreadyCurrent: res.result.alreadyCurrent === true }
-      },
+      run: (a, { api }) => runTaskSyncBase(a, api),
     },
-
     "task.fixChecks": {
       kind: "write",
       destructive: false,
       wraps: "rpc pr.failingChecks + buildCIPromptForWorktree + rove api send --plain",
-      async run(a, ctx) {
-        const id = taskId(a)
-        const { worktree, branch, prNumber } = await worktreeAndBranch(ctx, id)
-        const read = await ctx.api.rpc<{
-          checks?: readonly CIFailingCheck[]
-          totalFailing?: number
-          unavailable?: { reason: string; detail: string }
-        }>("pr.failingChecks", { taskId: id })
-        const checks = read.checks ?? []
-        if (read.unavailable) return { outcome: "unavailable", detail: read.unavailable.detail }
-        if (checks.length === 0) return { outcome: "none" }
-        const state: CIFailingChecksRead = { checks, totalFailing: read.totalFailing ?? checks.length }
-        const prompt = await deps.buildCIPrompt(worktree, {
-          branch: branch || "HEAD",
-          ...(prNumber === undefined ? {} : { prNumber }),
-          ...state,
-        })
-        const argv = [flag("task-id", id), "--plain", flag("prompt", prompt)]
-        if (a.tabId !== undefined && a.tabId !== null) argv.push(flag("tab", tabId(a)))
-        await ctx.api.verb("send", argv)
-        return { outcome: "sent" }
-      },
+      run: (a, ctx) => runTaskFixChecks(deps, a, ctx),
     },
-
     "task.prompt": {
       kind: "read",
       destructive: false,
       wraps:
         "buildPRPrompt | rpc pr.failingChecks + buildCIPromptForWorktree | fixed text (commit, conflicts, comments); returns the prompt, sends nothing",
-      async run(a, ctx) {
-        const id = taskId(a)
-        const kind = oneOf(a, "kind", PR_PROMPT_KINDS)
-        const { worktree, branch, prNumber, baseRef } = await worktreeAndBranch(ctx, id)
-        const pr = prNumber === undefined ? "This task's PR" : `PR #${prNumber}`
-        if (kind === "createPR") return { outcome: "ok", prompt: await deps.prPrompt(worktree) }
-        if (kind === "commit") return { outcome: "ok", prompt: COMMIT_PROMPT }
-        if (kind === "conflicts") return { outcome: "ok", prompt: conflictsPrompt(pr, baseRef || "its base branch") }
-        if (kind === "comments") return { outcome: "ok", prompt: commentsPrompt(pr) }
-        const read = await ctx.api.rpc<{
-          checks?: readonly CIFailingCheck[]
-          totalFailing?: number
-          unavailable?: { reason: string; detail: string }
-        }>("pr.failingChecks", { taskId: id })
-        const checks = read.checks ?? []
-        if (read.unavailable) return { outcome: "unavailable", detail: read.unavailable.detail }
-        if (checks.length === 0) return { outcome: "none" }
-        const prompt = await deps.buildCIPrompt(worktree, {
-          branch: branch || "HEAD",
-          ...(prNumber === undefined ? {} : { prNumber }),
-          checks,
-          totalFailing: read.totalFailing ?? checks.length,
-        })
-        return { outcome: "ok", prompt }
-      },
+      run: (a, ctx) => runTaskPrompt(deps, a, ctx),
     },
-
     "task.openEditor": {
       kind: "write",
       destructive: false,
       wraps: "helpers detectWorktreeOpener + openWorktree (the TUI's `o`) on the task's worktree, via ensure-worktree",
-      async run(a, { api }) {
-        const id = taskId(a)
-        const got = await api.verb<{ task: { worktreePath?: string | null } }>("get-task", [flag("task-id", id)])
-        let path = got.task.worktreePath ?? ""
-        if (!path || !deps.exists(path)) {
-          const made = await api.verb<{ worktreePath?: string }>("ensure-worktree", [flag("task-id", id)])
-          path = made.worktreePath ?? ""
-        }
-        if (!path || !deps.exists(path)) throw new BridgeError("NO_WORKTREE", "this task has no worktree on disk")
-        const opener = deps.detectOpener()
-        if (!opener) return { outcome: "noEditor" }
-        if (!deps.openWorktree(path, opener)) return { outcome: "failed", label: opener.label }
-        return { outcome: "opened", label: opener.label }
-      },
+      run: (a, { api }) => runTaskOpenEditor(deps, a, api),
     },
-
     "task.openScratch": {
       kind: "write",
       destructive: false,
       wraps: "rpc task.openDir {dir: $HOME, noProject: true}",
-      async run(a, ctx) {
-        const home = deps.homeDir()
-        const picked = optStr(a, "engine") === undefined ? undefined : await engineId(a, "engine", ctx)
-        const mdl = optModel(a)
-        const title = optStr(a, "title")
-        const res = await ctx.api.rpc<{ taskId: string }>("task.openDir", {
-          dir: home,
-          noProject: true,
-          vendor: picked ?? taskOpDeps.preferredEngine(),
-          ...(mdl ? { model: mdl } : {}),
-          ...(title ? { title } : {}),
-        })
-        if (picked) taskOpDeps.rememberEngine(picked)
-        return { taskId: res.taskId }
-      },
+      run: (a, ctx) => runTaskOpenScratch(deps, a, ctx),
     },
-
     "task.setEngine": {
       kind: "write",
       destructive: false,
       wraps: "rpc task.setVendor (engine + reasoning level + model; '' clears)",
-      async run(a, ctx) {
-        const id = taskId(a)
-        const vendor = await engineId(a, "engine", ctx)
-        const effort = clearable(a, "effort", (args, n) => effortLevel(args, n))
-        const mdl = clearable(a, "model", (args, n) => model(args, n))
-        await ctx.api.rpc("task.setVendor", {
-          taskId: id,
-          vendor,
-          ...(effort === undefined ? {} : { effort }),
-          ...(mdl === undefined ? {} : { model: mdl }),
-        })
-        return {}
-      },
+      run: (a, ctx) => runTaskSetEngine(a, ctx),
     },
-
     "tab.move": {
       kind: "write",
       destructive: false,
@@ -326,99 +376,42 @@ export function taskOps(deps: TaskOpsDeps = realDeps): OpTable {
         return { moved: await deps.reorderTab(taskId(a), tabId(a), direction === "up" ? -1 : 1, api) }
       },
     },
-
     "file.openExternal": {
       kind: "write",
       destructive: false,
       wraps: "helper openExternally (the Mac's `open`) on a media/document file inside the task's worktree",
-      async run(a, { api }) {
-        const abs = await confined(a, api)
-        if (!OPENABLE.has(extname(abs).slice(1).toLowerCase()) || deps.runnable(abs)) {
-          throw new BridgeError("NOT_OPENABLE", "only images, audio, video, PDFs and fonts open in the system app")
-        }
-        deps.openExternal(abs)
-        return {}
-      },
+      run: (a, { api }) => runFileOpenExternal(deps, a, api),
     },
-
     "file.reveal": {
       kind: "write",
       destructive: false,
       wraps: "helper revealInFileManager (the Mac's `open -R`) on a file or folder inside the task's worktree",
       async run(a, { api }) {
-        deps.reveal(await confined(a, api))
+        deps.reveal(await confinedPath(deps, a, api))
         return {}
       },
     },
-
     "file.openTerminal": {
       kind: "write",
       destructive: false,
       wraps:
         "rove api tab-new --kind shell --type `cd -- '<dir>'`: a shell tab in a folder of the task's worktree (a file's own folder); the line is built here, the client names only the path",
-      async run(a, { api }) {
-        const id = taskId(a)
-        const rel = (optStr(a, "path") ?? "").replace(/\/+$/, "")
-        if ([...rel].some((ch) => ch < " " || ch === "\x7f"))
-          throw new BridgeError("BAD_ARGS", "path has a control character")
-        const abs = await confined({ ...a, path: rel }, api)
-        const dir = deps.isDir(abs) ? rel : dirname(rel)
-        const extra = dir === "." ? [] : [flag("type", `cd -- '${dir.replaceAll("'", "'\\''")}'`)]
-        const opened = await api.verb<{ tabId?: string }>("tab-new", [
-          flag("task-id", id),
-          flag("kind", "shell"),
-          ...extra,
-        ])
-        if (!opened.tabId) throw new BridgeError("SESSION_FAILED", "the shell tab did not open")
-        return { tabId: opened.tabId }
-      },
+      run: (a, { api }) => runFileOpenTerminal(deps, a, api),
     },
-
     "fs.subdirs": {
       kind: "read",
       destructive: false,
       wraps: "helpers normalizePastedPath + splitPathForDirSuggest + listSubdirs + filterSubdirs + isGitDir",
       async run(a) {
-        const path = typedPath(
-          { ...a, path: typeof a.path === "string" ? normalizePastedPath(a.path) : a.path },
-          "path",
-        )
-        const split = splitPathForDirSuggest(path)
-        const names = filterSubdirs(listSubdirs(split.base), split.filter).slice(0, SUBDIR_CAP)
-        const whole = stripTrailingSlash(expandHome(path))
-        return {
-          base: split.base,
-          home: deps.homeDir(),
-          names,
-          git: names.filter((name) => isGitDir(split.base + name)),
-          dir: isExistingDir(whole) ? whole : null,
-        }
+        return runFsSubdirs(deps, a)
       },
     },
-
     "repo.probe": {
       kind: "read",
       destructive: false,
       wraps:
         "helpers validateRepoPath + listLocalBranches + getCurrentBranch (+ rpc worktree.discoverAdoptable); with `machine`, repo-match --path there",
-      async run(a, { api }) {
-        const machine = machineOf(a)
-        if (machine) return probeThere(api, machine, a)
-        const repo = stripTrailingSlash(expandHome(typedPath(a, "path")))
-        const reason = await taskOpDeps.validateRepoPath(repo)
-        if (reason && taskOpDeps.isDirectory(repo)) return { ok: true, repo, git: false, branches: [], current: null }
-        if (reason) return { ok: false, repo, reason }
-        const [branches, current] = await Promise.all([
-          taskOpDeps.listLocalBranches(repo),
-          taskOpDeps.getCurrentBranch(repo),
-        ])
-        const out: Record<string, unknown> = { ok: true, repo, branches, current }
-        if (a.adoptable === true) {
-          const found = await api.rpc<{ worktrees?: readonly unknown[] }>("worktree.discoverAdoptable", { repo })
-          out.worktrees = found.worktrees ?? []
-        }
-        return out
-      },
+      run: (a, { api }) => runRepoProbe(a, api),
     },
   }
 }

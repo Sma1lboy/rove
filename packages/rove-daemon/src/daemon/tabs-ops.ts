@@ -52,6 +52,64 @@ function insertAfter(tabs: readonly TabRow[], row: TabRow, after: string | null 
   return i < 0 ? [...tabs, row] : [...tabs.slice(0, i + 1), row, ...tabs.slice(i + 1)]
 }
 
+function applyOpenOp(
+  state: SharedTabs | null,
+  op: Extract<TabOp, { op: "open" }>,
+  tombstones: Set<string>,
+): { next: SharedTabs | null; openedId: string | null } {
+  const base = state ?? { tabs: [], nextOrdinal: 1 }
+  const wanted = op.row.id
+  if (wanted !== undefined && (base.tabs.some((t) => t.id === wanted) || tombstones.has(wanted))) {
+    return { next: null, openedId: null }
+  }
+  const ordinal = wanted !== undefined ? (tabOrdinalOf(wanted) ?? op.row.ordinal ?? base.nextOrdinal) : base.nextOrdinal
+  const id = wanted ?? `tab-${ordinal}`
+  const row = { ...op.row, id, ordinal } as TabRow
+  return {
+    next: {
+      ...base,
+      tabs: insertAfter(base.tabs, row, op.after),
+      nextOrdinal: Math.max(base.nextOrdinal, ordinal + 1),
+    },
+    openedId: id,
+  }
+}
+
+function applyPatchOp(state: SharedTabs, op: Extract<TabOp, { op: "patch" }>): SharedTabs | null {
+  const i = state.tabs.findIndex((t) => t.id === op.id)
+  const row = state.tabs[i]
+  if (!row) return null
+  const next: Record<string, unknown> = { ...row }
+  let rowChanged = false
+  for (const [key, value] of Object.entries(op.set ?? {})) {
+    if (key === "id" || key === "ordinal" || sameValue(next[key], value)) continue
+    next[key] = value
+    rowChanged = true
+  }
+  for (const key of op.unset ?? []) {
+    if (key === "id" || key === "ordinal" || key === "kind" || !(key in next)) continue
+    delete next[key]
+    rowChanged = true
+  }
+  if (!rowChanged) return null
+  const tabs = [...state.tabs]
+  tabs[i] = next as TabRow
+  return { ...state, tabs }
+}
+
+function applyOrderOp(state: SharedTabs, op: Extract<TabOp, { op: "order" }>): SharedTabs | null {
+  const byId = new Map(state.tabs.map((t) => [t.id, t]))
+  const first = op.ids.flatMap((id) => {
+    const row = byId.get(id)
+    if (!row) return []
+    byId.delete(id)
+    return [row]
+  })
+  const tabs = [...first, ...state.tabs.filter((t) => byId.has(t.id))]
+  if (tabs.every((t, i) => t === state.tabs[i])) return null
+  return { ...state, tabs }
+}
+
 export function applyTabOps(
   current: SharedTabs | null,
   ops: readonly TabOp[],
@@ -78,45 +136,14 @@ export function applyTabOps(
         break
       }
       case "open": {
-        const base = state ?? { tabs: [], nextOrdinal: 1 }
-        const wanted = op.row.id
-        if (wanted !== undefined && (base.tabs.some((t) => t.id === wanted) || tombstones.has(wanted))) {
-          opened.push(null)
-          break
-        }
-        const ordinal =
-          wanted !== undefined ? (tabOrdinalOf(wanted) ?? op.row.ordinal ?? base.nextOrdinal) : base.nextOrdinal
-        const id = wanted ?? `tab-${ordinal}`
-        const row = { ...op.row, id, ordinal } as TabRow
-        set({
-          ...base,
-          tabs: insertAfter(base.tabs, row, op.after),
-          nextOrdinal: Math.max(base.nextOrdinal, ordinal + 1),
-        })
-        opened.push(id)
+        const res = applyOpenOp(state, op, tombstones)
+        if (res.next) set(res.next)
+        opened.push(res.openedId)
         break
       }
       case "patch": {
-        if (!state) break
-        const i = state.tabs.findIndex((t) => t.id === op.id)
-        const row = state.tabs[i]
-        if (!row) break
-        const next: Record<string, unknown> = { ...row }
-        let rowChanged = false
-        for (const [key, value] of Object.entries(op.set ?? {})) {
-          if (key === "id" || key === "ordinal" || sameValue(next[key], value)) continue
-          next[key] = value
-          rowChanged = true
-        }
-        for (const key of op.unset ?? []) {
-          if (key === "id" || key === "ordinal" || key === "kind" || !(key in next)) continue
-          delete next[key]
-          rowChanged = true
-        }
-        if (!rowChanged) break
-        const tabs = [...state.tabs]
-        tabs[i] = next as TabRow
-        set({ ...state, tabs })
+        const next = state ? applyPatchOp(state, op) : null
+        if (next) set(next)
         break
       }
       case "close": {
@@ -129,17 +156,8 @@ export function applyTabOps(
         break
       }
       case "order": {
-        if (!state) break
-        const byId = new Map(state.tabs.map((t) => [t.id, t]))
-        const first = op.ids.flatMap((id) => {
-          const row = byId.get(id)
-          if (!row) return []
-          byId.delete(id)
-          return [row]
-        })
-        const tabs = [...first, ...state.tabs.filter((t) => byId.has(t.id))]
-        if (tabs.every((t, i) => t === state?.tabs[i])) break
-        set({ ...state, tabs })
+        const next = state ? applyOrderOp(state, op) : null
+        if (next) set(next)
         break
       }
       case "focus": {

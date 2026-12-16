@@ -27,6 +27,7 @@ export {
   callVerb,
   errorBody,
   errorEnvelope,
+  findVerb,
   isDaemonUnreachable,
   knownFlagsOf,
   paramsToFlags,

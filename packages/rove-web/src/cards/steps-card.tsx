@@ -1,7 +1,7 @@
 import type { StepsCard } from "@sma1lboy/rove-core/cards/cards.ts"
 import { useState } from "react"
 import { t } from "../i18n/index.ts"
-import { MarkdownView } from "../markdown-view.tsx"
+import { MarkdownBody } from "../markdown-body.tsx"
 import { Button } from "../ui/button.tsx"
 import { Swap } from "../ui/motion.tsx"
 import { Segmented } from "../ui/segmented.tsx"
@@ -16,7 +16,7 @@ function Step({ step, n }: { step: StepsCard["steps"][number]; n?: number }) {
           {step.title}
         </p>
       ) : null}
-      {step.text ? <MarkdownView source={step.text} /> : null}
+      {step.text ? <MarkdownBody source={step.text} /> : null}
     </div>
   )
 }

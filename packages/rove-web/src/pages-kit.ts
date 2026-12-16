@@ -12,7 +12,7 @@ import { pathParts } from "./rail-labels.ts"
 import { isNoProject } from "./rail.ts"
 import { useStore } from "./store.ts"
 import { TERMINAL } from "./term-focus.ts"
-import { dialog, menu } from "./ui.ts"
+import { dialog, menu, page } from "./ui.ts"
 
 export const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 export const capitalOr = <T>(text: T): T => (typeof text === "string" ? (capital(text) as T) : text)
@@ -132,4 +132,16 @@ export function usePageFocus() {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => ref.current?.focus({ preventScroll: true }), [])
   return ref
+}
+
+export function closePageOnKey(e: {
+  readonly metaKey: boolean
+  readonly ctrlKey: boolean
+  readonly altKey: boolean
+  readonly key: string
+  preventDefault(): void
+}): void {
+  if (e.metaKey || e.ctrlKey || e.altKey || (e.key !== "q" && e.key !== "Escape")) return
+  e.preventDefault()
+  page.set(null)
 }

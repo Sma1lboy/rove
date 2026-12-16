@@ -94,6 +94,69 @@ function browserRowSubtitle(source: DesktopBrowserSource, selectedProfileId: str
   return parts.join(" · ")
 }
 
+async function importSingleSource(
+  bridge: NonNullable<ReturnType<typeof desktopBrowser>>,
+  source: DesktopBrowserSource,
+  profileId: string,
+  profileName: string,
+  trimmedDomains: string,
+  tabId: string | undefined,
+): Promise<{ outcome: SourceOutcome; domains: readonly string[]; totalDomains: number }> {
+  try {
+    const res = await bridge.importBrowserCookies!({
+      sourceId: source.id,
+      profileId,
+      ...(trimmedDomains ? { domains: trimmedDomains } : {}),
+      ...(tabId ? { tabId } : {}),
+    })
+    if (!res.ok) {
+      return {
+        outcome: {
+          sourceId: source.id,
+          sourceName: source.name,
+          profileId,
+          profileName,
+          ok: false,
+          imported: 0,
+          skipped: 0,
+          code: res.code,
+          error: formatBrowserImportError(res.code, res.message),
+        },
+        domains: [],
+        totalDomains: 0,
+      }
+    }
+    return {
+      outcome: {
+        sourceId: source.id,
+        sourceName: source.name,
+        profileId,
+        profileName,
+        ok: true,
+        imported: res.imported,
+        skipped: res.skipped,
+      },
+      domains: res.domains,
+      totalDomains: res.totalDomains ?? res.domains.length,
+    }
+  } catch (err) {
+    return {
+      outcome: {
+        sourceId: source.id,
+        sourceName: source.name,
+        profileId,
+        profileName,
+        ok: false,
+        imported: 0,
+        skipped: 0,
+        error: t("browser.cookieErrFailed", { error: err instanceof Error ? err.message : String(err) }),
+      },
+      domains: [],
+      totalDomains: 0,
+    }
+  }
+}
+
 export function BrowserImportWizard({
   sources: initialSources,
   initialSelection,
@@ -165,51 +228,20 @@ export function BrowserImportWizard({
         sourceId: source.id,
         sourceName: source.name,
       })
-      try {
-        const res = await bridge.importBrowserCookies({
-          sourceId: source.id,
-          profileId,
-          ...(trimmedDomains ? { domains: trimmedDomains } : {}),
-          ...(tabId && i === targets.length - 1 ? { tabId } : {}),
-        })
-        if (!res.ok) {
-          outcomes.push({
-            sourceId: source.id,
-            sourceName: source.name,
-            profileId,
-            profileName,
-            ok: false,
-            imported: 0,
-            skipped: 0,
-            code: res.code,
-            error: formatBrowserImportError(res.code, res.message),
-          })
-          continue
-        }
-        totalImported += res.imported
-        totalSkipped += res.skipped
-        for (const domain of res.domains) allDomains.add(domain)
-        maxTotalDomains = Math.max(maxTotalDomains, res.totalDomains ?? res.domains.length)
-        outcomes.push({
-          sourceId: source.id,
-          sourceName: source.name,
-          profileId,
-          profileName,
-          ok: true,
-          imported: res.imported,
-          skipped: res.skipped,
-        })
-      } catch (err) {
-        outcomes.push({
-          sourceId: source.id,
-          sourceName: source.name,
-          profileId,
-          profileName,
-          ok: false,
-          imported: 0,
-          skipped: 0,
-          error: t("browser.cookieErrFailed", { error: err instanceof Error ? err.message : String(err) }),
-        })
+      const one = await importSingleSource(
+        bridge,
+        source,
+        profileId,
+        profileName,
+        trimmedDomains,
+        tabId && i === targets.length - 1 ? tabId : undefined,
+      )
+      outcomes.push(one.outcome)
+      if (one.outcome.ok) {
+        totalImported += one.outcome.imported
+        totalSkipped += one.outcome.skipped
+        for (const domain of one.domains) allDomains.add(domain)
+        maxTotalDomains = Math.max(maxTotalDomains, one.totalDomains)
       }
     }
 

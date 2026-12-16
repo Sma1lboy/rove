@@ -50,8 +50,7 @@ import {
   supportsStructuredHistory,
 } from "@sma1lboy/rove-core/engine/registry.ts"
 import { slashCommands } from "@sma1lboy/rove-core/engine/slash-commands.ts"
-import { taskSessionId } from "@sma1lboy/rove-core/engine/task-transcript.ts"
-import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/task-transcript.ts"
+import { type TranscriptOrigin, taskSessionId } from "@sma1lboy/rove-core/engine/task-transcript.ts"
 import { isRemoteWorkspace } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"

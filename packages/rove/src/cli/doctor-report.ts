@@ -1,6 +1,7 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { defaultDaemonLogPath, defaultPtyHostLogPath } from "@sma1lboy/rove-daemon/daemon/paths"
+import { tailNonEmptyLines } from "./state-file-peek.ts"
 
 const REPORT_ENV_SUFFIXES = [
   "HOME_DIR",
@@ -30,18 +31,6 @@ const REPORT_ENV_KEYS: readonly string[] = [
 ]
 
 const LOG_TAIL_LINES = 200
-
-function logTail(path: string, count: number): string {
-  try {
-    return readFileSync(path, "utf8")
-      .split("\n")
-      .filter((line) => line.trim().length > 0)
-      .slice(-count)
-      .join("\n")
-  } catch {
-    return ""
-  }
-}
 
 export function reportEnvLines(env: NodeJS.ProcessEnv): string[] {
   const shown = new Set<string>(REPORT_ENV_KEYS)
@@ -86,8 +75,8 @@ export function writeReportBundle(doctorLines: readonly string[]): string {
     buildReportBundle(doctorLines, {
       generatedAt: new Date().toISOString(),
       env: process.env,
-      daemonLog: logTail(defaultDaemonLogPath(), LOG_TAIL_LINES),
-      ptyLog: logTail(defaultPtyHostLogPath(), LOG_TAIL_LINES),
+      daemonLog: tailNonEmptyLines(defaultDaemonLogPath(), LOG_TAIL_LINES),
+      ptyLog: tailNonEmptyLines(defaultPtyHostLogPath(), LOG_TAIL_LINES),
     }),
   )
   return path

@@ -4,11 +4,11 @@ import path from "node:path"
 import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
 import { roveHookInvocation } from "@sma1lboy/rove-core/lib/invocation.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import { type VersionRunner, runVersionCommand } from "../engine-version.ts"
-import { isTransientFailureText } from "../failure-text.ts"
-import type { EngineHookAdapter, EngineSessionRef } from "../hook-adapter.ts"
+import { failureDetailFromPayload } from "../failure-text.ts"
+import { type EngineHookAdapter, type EngineSessionRef, sessionIdRefFromPayload } from "../hook-adapter-base.ts"
 import type { HookEditOutcome } from "../json-hooks.ts"
 import { userHome } from "../vendor-home.ts"
+import { type VersionRunner, runVersionCommand } from "../version-command.ts"
 import { writeIfChanged } from "../write-if-changed.ts"
 import { renderOpencodePluginSource } from "./plugin-source.ts"
 
@@ -28,21 +28,6 @@ export function opencodeFamilyConfigDir(vendor: OpencodeFamilyVendor, home: stri
 
 export function opencodeFamilyPluginPath(vendor: OpencodeFamilyVendor, home: string = userHome()): string {
   return path.join(opencodeFamilyConfigDir(vendor, home), FAMILY_DIRS[vendor].pluginDir, ACTIVITY_PLUGIN_FILE)
-}
-
-function opencodeFailureDetail(payload: Record<string, unknown>): EngineActivityDetail {
-  const raw = typeof payload.error_message === "string" ? payload.error_message : ""
-  const message = raw.toLowerCase()
-  const note = raw ? raw.slice(0, 200) : undefined
-  const failure: NonNullable<EngineActivityDetail["failure"]> = (() => {
-    if (/insufficient|credit|billing|payment required|\b402\b|quota exceeded|out of credits/.test(message)) {
-      return "billing"
-    }
-    if (/rate.?limit|too many requests|\b429\b|overloaded|capacity/.test(message)) return "rate_limit"
-    if (isTransientFailureText(message)) return "transient"
-    return "other"
-  })()
-  return { failure, ...(note ? { note } : {}) }
 }
 
 export function opencodeTakesDefinition(versionOutput: string | null): boolean {
@@ -74,14 +59,13 @@ export class OpencodeFamilyHookAdapter implements EngineHookAdapter {
     kind: EngineActivityKind,
     payload: Record<string, unknown>,
   ): EngineActivityDetail | undefined {
-    if (kind === "turn-failed") return opencodeFailureDetail(payload)
+    if (kind === "turn-failed") return failureDetailFromPayload(payload)
     if (kind === "awaiting-input") return { waiting: payload.waiting === "input" ? "input" : "permission" }
     return undefined
   }
 
   sessionFromPayload(payload: Record<string, unknown>): EngineSessionRef | undefined {
-    const sessionId = typeof payload.session_id === "string" ? payload.session_id : undefined
-    return sessionId ? { sessionId } : undefined
+    return sessionIdRefFromPayload(payload)
   }
 
   async installActivityHooks(settingsFilePath: string): Promise<HookEditOutcome> {

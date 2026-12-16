@@ -110,6 +110,125 @@ function readBatchSteps(ctx: VerbContext): unknown[] {
   return parsed
 }
 
+function handleWebTab(
+  ctx: VerbContext,
+  id: string | undefined,
+  taskId: string | undefined,
+  timeoutMs: number | undefined,
+  rpcOpts: { timeoutMs: number } | undefined,
+): Promise<unknown> {
+  const sub = (ctx.args.str("tab-action") ?? "list") as TabAction
+  if (sub === "list") return requestDesktopBrowser("tab.list", { taskId }, rpcOpts)
+  if (sub === "new") {
+    return requestDesktopBrowser(
+      "tab.new",
+      {
+        url: ctx.args.str("url"),
+        taskId,
+        owner: ctx.args.str("owner"),
+        waitUntil: ctx.args.str("wait-until"),
+        timeoutMs,
+      },
+      rpcOpts,
+    )
+  }
+  if (sub === "close") {
+    if (!id) throw new ApiError("tab close requires --id", "MISSING_FLAG", helpStep("web"))
+    return requestDesktopBrowser("tab.close", { id, taskId }, rpcOpts)
+  }
+  if (sub === "focus") {
+    if (!id) throw new ApiError("tab focus requires --id", "MISSING_FLAG", helpStep("web"))
+    return requestDesktopBrowser("tab.focus", { id, taskId }, rpcOpts)
+  }
+  return requestDesktopBrowser(
+    "tab.handoff",
+    { id, taskId, owner: ctx.args.str("owner"), reason: ctx.args.str("reason") },
+    rpcOpts,
+  )
+}
+
+function handleWebFetch(
+  ctx: VerbContext,
+  id: string | undefined,
+  taskId: string | undefined,
+  rpcOpts: { timeoutMs: number } | undefined,
+): Promise<unknown> {
+  const url = ctx.args.str("url")
+  if (!url) throw new ApiError("fetch requires --url", "MISSING_FLAG", helpStep("web"))
+  const headersRaw = ctx.args.str("headers")
+  const headers = headersRaw ? parseJsonFlag<unknown>(headersRaw, "headers") : undefined
+  if (headers !== undefined && (typeof headers !== "object" || headers === null || Array.isArray(headers))) {
+    throw new ApiError("--headers must be a JSON object", "BAD_FLAG", helpStep("web"))
+  }
+  return requestDesktopBrowser(
+    "fetch",
+    {
+      id,
+      taskId,
+      url,
+      method: ctx.args.str("method"),
+      ...(headers ? { headers } : {}),
+      ...(ctx.args.str("body") !== undefined ? { body: ctx.args.str("body") } : {}),
+    },
+    rpcOpts,
+  )
+}
+
+async function handleWeb(ctx: VerbContext): Promise<unknown> {
+  const action = ctx.args.requireEnum<WebAction>("action")
+  const id = ctx.args.str("id")
+  const taskId = ctx.args.str("task-id") ?? process.env.ROVE_TASK_ID
+  const timeoutMs = ctx.args.int("timeout")
+  const rpcOpts = timeoutMs !== undefined ? { timeoutMs: Math.max(timeoutMs + 2_000, 5_000) } : undefined
+
+  switch (action) {
+    case "tab":
+      return handleWebTab(ctx, id, taskId, timeoutMs, rpcOpts)
+    case "handoff":
+      return requestDesktopBrowser(
+        "tab.handoff",
+        { id, taskId, owner: ctx.args.str("owner"), reason: ctx.args.str("reason") },
+        rpcOpts,
+      )
+    case "nav": {
+      const url = ctx.args.str("url")
+      const go = ctx.args.str("go")
+      if (!url && !go)
+        throw new ApiError("nav requires --url or --go back|forward|reload", "MISSING_FLAG", helpStep("web"))
+      return requestDesktopBrowser(
+        "nav",
+        { id, taskId, url, go, waitUntil: ctx.args.str("wait-until"), timeoutMs },
+        rpcOpts,
+      )
+    }
+    case "snap":
+      return requestDesktopBrowser(
+        "snap",
+        {
+          id,
+          taskId,
+          interactive: ctx.args.bool("interactive") === true,
+          root: ctx.args.str("root"),
+          maxNodes: ctx.args.int("max-nodes"),
+        },
+        rpcOpts,
+      )
+    case "eval": {
+      const expr = ctx.args.str("expr")
+      if (!expr) throw new ApiError("eval requires --expr", "MISSING_FLAG", helpStep("web"))
+      return requestDesktopBrowser(
+        "eval",
+        { id, taskId, expr, awaitPromise: ctx.args.bool("await") !== false },
+        rpcOpts,
+      )
+    }
+    case "batch":
+      return requestDesktopBrowser("batch", { id, taskId, steps: readBatchSteps(ctx) }, rpcOpts)
+    case "fetch":
+      return handleWebFetch(ctx, id, taskId, rpcOpts)
+  }
+}
+
 export const WEB_VERB: VerbSpec = {
   name: "web",
   group: "drive",
@@ -238,105 +357,5 @@ export const WEB_VERB: VerbSpec = {
       description: "Timeout in milliseconds for navigation or IPC calls.",
     },
   ],
-  handler: async (ctx) => {
-    const action = ctx.args.requireEnum<WebAction>("action")
-    const id = ctx.args.str("id")
-    const taskId = ctx.args.str("task-id") ?? process.env.ROVE_TASK_ID
-    const timeoutMs = ctx.args.int("timeout")
-    const rpcOpts = timeoutMs !== undefined ? { timeoutMs: Math.max(timeoutMs + 2_000, 5_000) } : undefined
-
-    switch (action) {
-      case "tab": {
-        const sub = (ctx.args.str("tab-action") ?? "list") as TabAction
-        if (sub === "list") return requestDesktopBrowser("tab.list", { taskId }, rpcOpts)
-        if (sub === "new") {
-          return requestDesktopBrowser(
-            "tab.new",
-            {
-              url: ctx.args.str("url"),
-              taskId,
-              owner: ctx.args.str("owner"),
-              waitUntil: ctx.args.str("wait-until"),
-              timeoutMs,
-            },
-            rpcOpts,
-          )
-        }
-        if (sub === "close") {
-          if (!id) throw new ApiError("tab close requires --id", "MISSING_FLAG", helpStep("web"))
-          return requestDesktopBrowser("tab.close", { id, taskId }, rpcOpts)
-        }
-        if (sub === "focus") {
-          if (!id) throw new ApiError("tab focus requires --id", "MISSING_FLAG", helpStep("web"))
-          return requestDesktopBrowser("tab.focus", { id, taskId }, rpcOpts)
-        }
-        return requestDesktopBrowser(
-          "tab.handoff",
-          { id, taskId, owner: ctx.args.str("owner"), reason: ctx.args.str("reason") },
-          rpcOpts,
-        )
-      }
-      case "handoff":
-        return requestDesktopBrowser(
-          "tab.handoff",
-          { id, taskId, owner: ctx.args.str("owner"), reason: ctx.args.str("reason") },
-          rpcOpts,
-        )
-      case "nav": {
-        const url = ctx.args.str("url")
-        const go = ctx.args.str("go")
-        if (!url && !go)
-          throw new ApiError("nav requires --url or --go back|forward|reload", "MISSING_FLAG", helpStep("web"))
-        return requestDesktopBrowser(
-          "nav",
-          { id, taskId, url, go, waitUntil: ctx.args.str("wait-until"), timeoutMs },
-          rpcOpts,
-        )
-      }
-      case "snap":
-        return requestDesktopBrowser(
-          "snap",
-          {
-            id,
-            taskId,
-            interactive: ctx.args.bool("interactive") === true,
-            root: ctx.args.str("root"),
-            maxNodes: ctx.args.int("max-nodes"),
-          },
-          rpcOpts,
-        )
-      case "eval": {
-        const expr = ctx.args.str("expr")
-        if (!expr) throw new ApiError("eval requires --expr", "MISSING_FLAG", helpStep("web"))
-        return requestDesktopBrowser(
-          "eval",
-          { id, taskId, expr, awaitPromise: ctx.args.bool("await") !== false },
-          rpcOpts,
-        )
-      }
-      case "batch":
-        return requestDesktopBrowser("batch", { id, taskId, steps: readBatchSteps(ctx) }, rpcOpts)
-      case "fetch": {
-        const url = ctx.args.str("url")
-        if (!url) throw new ApiError("fetch requires --url", "MISSING_FLAG", helpStep("web"))
-        const headersRaw = ctx.args.str("headers")
-        const headers = headersRaw ? parseJsonFlag<unknown>(headersRaw, "headers") : undefined
-        if (headers !== undefined && (typeof headers !== "object" || headers === null || Array.isArray(headers))) {
-          throw new ApiError("--headers must be a JSON object", "BAD_FLAG", helpStep("web"))
-        }
-        return requestDesktopBrowser(
-          "fetch",
-          {
-            id,
-            taskId,
-            url,
-            method: ctx.args.str("method"),
-            ...(headers ? { headers } : {}),
-            ...(ctx.args.str("body") !== undefined ? { body: ctx.args.str("body") } : {}),
-          },
-          rpcOpts,
-        )
-      }
-    }
-  },
+  handler: handleWeb,
 }

@@ -5,9 +5,8 @@ import { ENGINE_LIST_VERB } from "./handlers-engines.ts"
 import { ATTENTION_DISMISS_VERB, SHOULD_RUN_VERB } from "./handlers-runnability.ts"
 import { THEME_IMPORT_VERB } from "./handlers-theme.ts"
 import { TODO_VERB } from "./handlers-todo.ts"
-import { fullSchema, groupSchema, schemaIndex, verbSchema } from "./schema.ts"
-import { ApiError, VERB_GROUP_IDS, type VerbContext, type VerbGroup, type VerbSpec } from "./types.ts"
-import { VERB_ALIASES } from "./verb-loader.ts"
+import { formatFullSchema, formatGroupSchema, formatSchemaIndex, verbSchema } from "./schema-format.ts"
+import { ApiError, VERB_ALIASES, VERB_GROUP_IDS, type VerbContext, type VerbGroup, type VerbSpec } from "./types.ts"
 import { ROUTINE_VERBS } from "./verbs-automations.ts"
 import { CREATE_VERBS } from "./verbs-create.ts"
 import { DRIVE_VERBS } from "./verbs-drive.ts"
@@ -36,9 +35,9 @@ async function handleSchema(ctx: VerbContext): Promise<unknown> {
     return verbSchema(v)
   }
   const group = ctx.args.str("group")
-  if (group) return groupSchema(group)
-  if (ctx.args.bool("all")) return fullSchema()
-  return schemaIndex()
+  if (group) return formatGroupSchema(group, VERBS, VERB_GROUPS)
+  if (ctx.args.bool("all")) return formatFullSchema(VERBS, VERB_GROUPS)
+  return formatSchemaIndex(VERBS, VERB_GROUPS)
 }
 
 export { VERB_ALIASES }

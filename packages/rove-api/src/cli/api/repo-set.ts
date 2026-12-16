@@ -39,36 +39,12 @@ export async function resolveRepoFlag(ctx: VerbContext, raw: string): Promise<st
   }
 }
 
-export async function resolveRepoSet(
+async function resolveExtraRepos(
   ctx: VerbContext,
   primary: string,
   extraRefs: readonly string[],
-): Promise<RepoSetFields> {
-  const { args, runtime } = ctx
-  const baseFor = args.list("base-for")
-  if (extraRefs.length === 0) {
-    if (baseFor.length > 0) {
-      throw new ApiError(
-        "--base-for names a repo of a multi-repo task — pass --repo more than once",
-        "BAD_FLAG",
-        helpStep("add"),
-      )
-    }
-    return { extraRepos: [] }
-  }
-  if (1 + extraRefs.length > MULTI_REPO_CAP) {
-    throw new ApiError(
-      `${1 + extraRefs.length} repos exceed the cap of ${MULTI_REPO_CAP} per task (the first --repo is the primary)`,
-      "TOO_MANY_REPOS",
-      helpStep("add"),
-    )
-  }
-  if (isRemoteRepoKey(primary)) {
-    throw new ApiError(
-      `--repo ${primary} is a remote project; a multi-repo task must keep every repo local`,
-      "REMOTE_EXTRA_UNSUPPORTED",
-    )
-  }
+): Promise<{ name: string; repo: string }[]> {
+  const { runtime } = ctx
   const names = new Set([repoNameOf(primary)])
   const repos: { name: string; repo: string }[] = [{ name: repoNameOf(primary), repo: primary }]
   for (const raw of extraRefs) {
@@ -99,7 +75,15 @@ export async function resolveRepoSet(
     names.add(name)
     repos.push({ name, repo: root })
   }
+  return repos
+}
 
+async function parseBaseForFlags(
+  ctx: VerbContext,
+  repos: readonly { name: string; repo: string }[],
+  baseFor: readonly string[],
+): Promise<Map<string, string>> {
+  const { args, runtime } = ctx
   const baseRefs = new Map<string, string>()
   for (const spec of baseFor) {
     const eq = spec.indexOf("=")
@@ -125,6 +109,41 @@ export async function resolveRepoSet(
     if (baseRefs.has(target.name)) throw new ApiError(`--base-for ${key} given twice`, "BAD_FLAG", helpStep("add"))
     baseRefs.set(target.name, ref)
   }
+  return baseRefs
+}
+
+export async function resolveRepoSet(
+  ctx: VerbContext,
+  primary: string,
+  extraRefs: readonly string[],
+): Promise<RepoSetFields> {
+  const { args } = ctx
+  const baseFor = args.list("base-for")
+  if (extraRefs.length === 0) {
+    if (baseFor.length > 0) {
+      throw new ApiError(
+        "--base-for names a repo of a multi-repo task — pass --repo more than once",
+        "BAD_FLAG",
+        helpStep("add"),
+      )
+    }
+    return { extraRepos: [] }
+  }
+  if (1 + extraRefs.length > MULTI_REPO_CAP) {
+    throw new ApiError(
+      `${1 + extraRefs.length} repos exceed the cap of ${MULTI_REPO_CAP} per task (the first --repo is the primary)`,
+      "TOO_MANY_REPOS",
+      helpStep("add"),
+    )
+  }
+  if (isRemoteRepoKey(primary)) {
+    throw new ApiError(
+      `--repo ${primary} is a remote project; a multi-repo task must keep every repo local`,
+      "REMOTE_EXTRA_UNSUPPORTED",
+    )
+  }
+  const repos = await resolveExtraRepos(ctx, primary, extraRefs)
+  const baseRefs = await parseBaseForFlags(ctx, repos, baseFor)
   const primaryBaseRef = baseRefs.get(repos[0]?.name ?? "")
   const explicit = args.str("base-branch")
   if (primaryBaseRef && explicit && primaryBaseRef !== explicit) {

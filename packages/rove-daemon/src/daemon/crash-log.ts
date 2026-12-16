@@ -1,12 +1,8 @@
+import { createProcessCrashRegistrar, describeUnknownError } from "./process-crash-handlers.ts"
+
 function toError(err: unknown): Error {
   if (err instanceof Error) return err
-  let text: string
-  try {
-    text = typeof err === "string" ? err : JSON.stringify(err)
-  } catch {
-    text = String(err)
-  }
-  return new Error(text)
+  return new Error(describeUnknownError(err))
 }
 
 export function formatCrashEntry(
@@ -35,20 +31,15 @@ export function logDaemonInfo(subsystem: string, message: string): void {
   process.stderr.write(formatDaemonInfo(subsystem, message))
 }
 
-let onRejection: ((reason: unknown) => void) | undefined
-let onException: ((err: Error) => void) | undefined
+const crashHandlers = createProcessCrashRegistrar()
 
 export function installDaemonCrashHandlers(log: (line: string) => void = (l) => process.stderr.write(l)): void {
-  if (onRejection || onException) return
-  onRejection = (reason) => log(formatCrashEntry("unhandledRejection", reason))
-  onException = (err) => log(formatCrashEntry("uncaughtException", err))
-  process.on("unhandledRejection", onRejection)
-  process.on("uncaughtException", onException)
+  crashHandlers.install(
+    (reason) => log(formatCrashEntry("unhandledRejection", reason)),
+    (err) => log(formatCrashEntry("uncaughtException", err)),
+  )
 }
 
 export function resetDaemonCrashHandlersForTest(): void {
-  if (onRejection) process.off("unhandledRejection", onRejection)
-  if (onException) process.off("uncaughtException", onException)
-  onRejection = undefined
-  onException = undefined
+  crashHandlers.reset()
 }

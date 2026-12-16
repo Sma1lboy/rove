@@ -92,9 +92,18 @@ export async function send(ctx: VerbContext): Promise<unknown> {
   }
 }
 
-async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unknown> {
-  const daemon = daemonOf(ctx)
-  let tab = ctx.args.str("tab")
+interface SendOptions {
+  readonly tab: string | undefined
+  readonly replace: boolean
+  readonly tabCommand: string | undefined
+  readonly prompt: string
+  readonly reviewed: boolean | undefined
+  readonly respawn: boolean | undefined
+  readonly viaProject: string | undefined
+}
+
+function parseSendOptions(ctx: VerbContext): SendOptions {
+  const tab = ctx.args.str("tab")
   if (tab === "new") {
     const parent = ctx.args.str("task-id")
     const command = ctx.args.str("command")
@@ -130,7 +139,7 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
       helpStep("send"),
     )
   }
-  let prompt = replace ? (ctx.args.promptText() ?? "") : requirePromptText(ctx, "send")
+  const prompt = replace ? (ctx.args.promptText() ?? "") : requirePromptText(ctx, "send")
   const reviewed = ctx.args.bool("reviewed-handoff")
   if (reviewed && (!replace || !prompt.trim())) {
     throw new ApiError("--reviewed-handoff needs --replace and a nonempty prompt", "BAD_FLAG", helpStep("send"))
@@ -153,53 +162,45 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
       helpStep("send"),
     )
   }
-  let taskId: string
-  let res: { task: SerializedTask }
-  if (viaProject) {
-    await assertNotEmptySuccess(daemon, ctx, prompt)
-    const saved = await daemon.request<{ repo: string }>("project.ensure", { repo: viaProject })
-    res = await daemon.request<{ task: SerializedTask }>("task.openDir", {
+  return { tab, replace, tabCommand, prompt, reviewed, respawn, viaProject }
+}
+
+async function resolveSendTarget(
+  ctx: VerbContext,
+  daemon: DaemonRpc,
+  opts: SendOptions,
+): Promise<{ taskId: string; tab: string | undefined; task: SerializedTask; prompt: string }> {
+  if (opts.viaProject) {
+    await assertNotEmptySuccess(daemon, ctx, opts.prompt)
+    const saved = await daemon.request<{ repo: string }>("project.ensure", { repo: opts.viaProject })
+    const res = await daemon.request<{ task: SerializedTask }>("task.openDir", {
       dir: saved.repo,
-      title: deriveTitleFromPrompt(prompt),
+      title: deriveTitleFromPrompt(opts.prompt),
     })
-    taskId = res.task.id
-  } else {
-    const sendTo = await resolveSendTask(ctx, daemon, tab)
-    taskId = sendTo.taskId
-    tab = sendTo.tab
-    res = { task: await taskToActOn(daemon, taskId) }
-    if (replace && tab && !reviewed)
-      prompt = [await handoffBrief(ctx, res.task, tab, "send"), prompt].filter(Boolean).join("\n\n")
-    await assertNotEmptySuccess(daemon, ctx, prompt)
+    return { taskId: res.task.id, tab: opts.tab, task: res.task, prompt: opts.prompt }
   }
-  let replacedTab: string | undefined
-  if (replace && tab) {
-    rollback.undo = await replaceDeadTab({ runtime: ctx.runtime, daemon }, res.task, tab, tabCommand)
-    replacedTab = tab
-  }
-  const alias = res.task.ptyAlias
-  if (alias && tab === undefined) tab = alias.tabId
-  if (tab && hostedKeyFor(taskId, tab, await ptyScopeOf(daemon, res.task)) === null) {
-    throw new ApiError(`tab ${tab} on task ${taskId} belongs to a child task's conversation`, "TAB_NOT_FOUND", {
-      taskId,
-      tabId: tab,
-      hint: "address the child itself with its own --task-id (`list` shows the lineage)",
-      nextCommandArgs: ["api", "get-task", "--task-id", taskId],
-    })
-  }
-  const woke = await wakeExitedBot(daemon, ctx.runtime, res.task, tab)
-  const plain = ctx.args.bool("plain") ? prompt : modPrompt(await withPeerProvenance(daemon, taskId, prompt))
-  const card = openCardTab(ctx, res.task, tab)
-  const held = card ? null : await queueIfBusy(ctx, daemon, res.task, tab, plain)
-  if (held) return held
-  const target = await activityView(await readActivityRegistry(daemon), res.task, tab)
-  const waiting = card ? null : await tabsAwaitingChoice(daemon, taskId, tab, target)
-  if (waiting) throw awaitingChoiceError(taskId, waiting)
-  const owed = reviewed ? undefined : await takeOwedGateAnswers(daemon, taskId, tab)
-  const withAnswers = owed ? `${owed.text}\n\n${plain}` : plain
+  const sendTo = await resolveSendTask(ctx, daemon, opts.tab)
+  const task = await taskToActOn(daemon, sendTo.taskId)
+  const prompt =
+    opts.replace && sendTo.tab && !opts.reviewed
+      ? [await handoffBrief(ctx, task, sendTo.tab, "send"), opts.prompt].filter(Boolean).join("\n\n")
+      : opts.prompt
+  await assertNotEmptySuccess(daemon, ctx, prompt)
+  return { taskId: sendTo.taskId, tab: sendTo.tab, task, prompt }
+}
+
+async function admitAndArmDelivery(
+  ctx: VerbContext,
+  daemon: DaemonRpc,
+  taskId: string,
+  tab: string | undefined,
+  respawn: boolean | undefined,
+  prompt: string,
+  task: SerializedTask,
+): Promise<{ claimId: string | undefined; deliveryId: string | undefined }> {
   const expectReport = ctx.args.bool("expect-report") === true
   const pinnedTab = tab ? { tabId: tab } : {}
-  const armed = expectReport || res.task.requireReport === true
+  const armed = expectReport || task.requireReport === true
   const self = armed ? await ownSession(daemon).catch(() => null) : null
   const sender = self ? { fromTaskId: self.taskId, fromTabId: self.tabId } : {}
   const admit = ctx.args.bool("if-runnable")
@@ -219,7 +220,6 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
       ...(admit.deliveryId ? { deliveryId: admit.deliveryId } : {}),
     })
   }
-  const claimId = admit?.claimId
   const deliveryId = admit
     ? admit.deliveryId
     : armed
@@ -232,6 +232,73 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
           })
         ).deliveryId
       : undefined
+  return { claimId: admit?.claimId, deliveryId }
+}
+
+async function deliverSendPrompt(
+  ctx: VerbContext,
+  daemon: DaemonRpc,
+  taskId: string,
+  task: SerializedTask,
+  tab: string | undefined,
+  respawn: boolean | undefined,
+  card: ReturnType<typeof openCardTab>,
+  text: string,
+): Promise<Awaited<ReturnType<typeof ctx.runtime.deliverPrompt>>> {
+  if (card) return replyPastCard(task.id, card, text)
+  const alias = task.ptyAlias
+  return ctx.runtime.deliverPrompt(
+    daemon,
+    {
+      id: alias && tab === alias.tabId ? alias.taskId : taskId,
+      worktreePath: taskCwd(task),
+      kind: task.kind,
+      vendor: task.vendor as VendorId | undefined,
+      command: task.command,
+      modelEffort: task.modelEffort,
+      model: task.model,
+      ...(task.profile ? { profile: task.profile } : {}),
+      repo: task.repo,
+      ...(task.extraRepos?.length || task.sharesWorkspaceOf ? { multiRepo: true } : {}),
+      tab,
+      respawn,
+    },
+    text,
+  )
+}
+
+async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unknown> {
+  const daemon = daemonOf(ctx)
+  const opts = parseSendOptions(ctx)
+  const resolved = await resolveSendTarget(ctx, daemon, opts)
+  const { taskId, task, prompt } = resolved
+  let tab = resolved.tab
+  let replacedTab: string | undefined
+  if (opts.replace && tab) {
+    rollback.undo = await replaceDeadTab({ runtime: ctx.runtime, daemon }, task, tab, opts.tabCommand)
+    replacedTab = tab
+  }
+  const alias = task.ptyAlias
+  if (alias && tab === undefined) tab = alias.tabId
+  if (tab && hostedKeyFor(taskId, tab, await ptyScopeOf(daemon, task)) === null) {
+    throw new ApiError(`tab ${tab} on task ${taskId} belongs to a child task's conversation`, "TAB_NOT_FOUND", {
+      taskId,
+      tabId: tab,
+      hint: "address the child itself with its own --task-id (`list` shows the lineage)",
+      nextCommandArgs: ["api", "get-task", "--task-id", taskId],
+    })
+  }
+  const woke = await wakeExitedBot(daemon, ctx.runtime, task, tab)
+  const plain = ctx.args.bool("plain") ? prompt : modPrompt(await withPeerProvenance(daemon, taskId, prompt))
+  const card = openCardTab(ctx, task, tab)
+  const held = card ? null : await queueIfBusy(ctx, daemon, task, tab, plain)
+  if (held) return held
+  const target = await activityView(await readActivityRegistry(daemon), task, tab)
+  const waiting = card ? null : await tabsAwaitingChoice(daemon, taskId, tab, target)
+  if (waiting) throw awaitingChoiceError(taskId, waiting)
+  const owed = opts.reviewed ? undefined : await takeOwedGateAnswers(daemon, taskId, tab)
+  const withAnswers = owed ? `${owed.text}\n\n${plain}` : plain
+  const { claimId, deliveryId } = await admitAndArmDelivery(ctx, daemon, taskId, tab, opts.respawn, prompt, task)
   const text = deliveryId ? `${withAnswers}\n\n${deliveryFooter(deliveryId, roveApiInvocation())}` : withAnswers
   const settle = async (delivered: boolean, session?: string): Promise<void> => {
     if (claimId) await daemon.request("send.release", { claimId, delivered }).catch(() => {})
@@ -244,26 +311,7 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
   }
   let delivered: Awaited<ReturnType<typeof ctx.runtime.deliverPrompt>>
   try {
-    delivered = card
-      ? replyPastCard(res.task.id, card, text)
-      : await ctx.runtime.deliverPrompt(
-          daemon,
-          {
-            id: alias && tab === alias.tabId ? alias.taskId : taskId,
-            worktreePath: taskCwd(res.task),
-            kind: res.task.kind,
-            vendor: res.task.vendor as VendorId | undefined,
-            command: res.task.command,
-            modelEffort: res.task.modelEffort,
-            model: res.task.model,
-            ...(res.task.profile ? { profile: res.task.profile } : {}),
-            repo: res.task.repo,
-            ...(res.task.extraRepos?.length || res.task.sharesWorkspaceOf ? { multiRepo: true } : {}),
-            tab,
-            respawn,
-          },
-          text,
-        )
+    delivered = await deliverSendPrompt(ctx, daemon, taskId, task, tab, opts.respawn, card, text)
   } catch (err) {
     await settle(false)
     throw err
@@ -279,7 +327,7 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
   return {
     ok: true,
     taskId,
-    ...(viaProject ? { newSession: true } : {}),
+    ...(opts.viaProject ? { newSession: true } : {}),
     ...(replacedTab ? { replacedTab } : {}),
     session: delivered.session,
     ...(deliveryId ? { deliveryId } : {}),

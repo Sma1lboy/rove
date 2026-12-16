@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useState } from "react"
 import { connectorBotName, connectorBots } from "./bot-directory.ts"
 import { handConnector } from "./connector-handoff.tsx"
 import { t } from "./i18n/index.ts"
-import { composing } from "./ime.ts"
+import { inlineEditKeyDown } from "./ime.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { lastReply, requestRemembered } from "./remembered.ts"
@@ -83,16 +83,7 @@ function InlineEdit(props: {
       value={value}
       spellCheck={false}
       onChange={(e) => setValue(e.target.value)}
-      onKeyDown={(e) => {
-        if (composing(e)) return
-        if (e.key === "Enter") {
-          props.onCommit(value)
-          props.onDone()
-        } else if (e.key === "Escape") {
-          e.stopPropagation()
-          props.onDone()
-        }
-      }}
+      onKeyDown={(e) => inlineEditKeyDown(e, value, props.onCommit, props.onDone)}
       onBlur={props.onDone}
     />
   )

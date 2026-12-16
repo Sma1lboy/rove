@@ -1,33 +1,15 @@
+import {
+  attachmentLabel,
+  nextPlaceholderIndex,
+  withImagePlaceholders,
+} from "@sma1lboy/rove-core/lib/attachment-placeholders.ts"
 import { type BridgeClient, BridgeRequestError } from "./bridge.ts"
 import { t } from "./i18n/index.ts"
 
+export { attachmentLabel, nextPlaceholderIndex, withImagePlaceholders }
+
 export const MAX_ATTACHMENT_BYTES = 500 * 1024 * 1024
 export const PART_BYTES = 1024 * 1024
-
-export function attachmentLabel(path: string, index: number): string {
-  if (/\.pdf$/i.test(path)) return `pdf[${index}]`
-  return /\.(png|jpe?g|gif|webp)$/i.test(path) ? `images[${index}]` : `files[${index}]`
-}
-
-export function nextPlaceholderIndex(body: string): number {
-  let max = -1
-  for (const m of body.matchAll(/^(?:images|pdf|files)\[(\d+)\]:/gm)) {
-    const n = Number.parseInt(m[1] as string, 10)
-    if (n > max) max = n
-  }
-  return max + 1
-}
-
-export function withImagePlaceholders(body: string, paths: readonly string[]): string {
-  let next = body.replace(/\s+$/, "")
-  let index = nextPlaceholderIndex(body)
-  for (const path of paths) {
-    const line = `${attachmentLabel(path, index)}: ${path}`
-    next = next.length > 0 ? `${next}\n${line}` : line
-    index += 1
-  }
-  return next
-}
 
 function base64(bytes: Uint8Array): string {
   let binary = ""

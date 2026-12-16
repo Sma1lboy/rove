@@ -179,101 +179,152 @@ export async function dispatchDaemonRequest(
   }
 }
 
+const HELLO_HANDLER: DaemonRequestHandler = {
+  name: "hello",
+  handle(payload, ctx) {
+    const clientVersion =
+      typeof payload.protocolVersion === "number" ? payload.protocolVersion : DAEMON_PROTOCOL_VERSION
+    const clientMin = typeof payload.minProtocolVersion === "number" ? payload.minProtocolVersion : clientVersion
+    if (
+      !isProtocolCompatible({
+        localVersion: DAEMON_PROTOCOL_VERSION,
+        localMin: MIN_COMPATIBLE_PROTOCOL_VERSION,
+        remoteVersion: clientVersion,
+        remoteMin: clientMin,
+      })
+    ) {
+      throw new Error(
+        `daemon is protocol v${DAEMON_PROTOCOL_VERSION} (min v${MIN_COMPATIBLE_PROTOCOL_VERSION}); this client is v${clientVersion} (min v${clientMin}). Upgrade Rove.`,
+      )
+    }
+    return {
+      protocolVersion: DAEMON_PROTOCOL_VERSION,
+      minProtocolVersion: MIN_COMPATIBLE_PROTOCOL_VERSION,
+      roveVersion: ctx.runtime.currentVersion,
+      capabilities: [...CHANNEL_NAMES],
+      apiVersion: ROVE_API_VERSION,
+      daemonPid: ctx.daemon.pid,
+      clientId: ctx.clientId,
+      homeDir: ctx.daemon.homeDir,
+      hostname: hostname(),
+      tasks: ctx.orch.listTasks().map(serializeTask),
+    }
+  },
+}
+
+const DAEMON_STATUS_HANDLER: DaemonRequestHandler = {
+  name: "daemon.status",
+  handle(_payload, ctx) {
+    return {
+      daemonPid: ctx.daemon.pid,
+      roveVersion: ctx.runtime.currentVersion,
+      uptimeMs: Date.now() - ctx.daemon.startedAt.getTime(),
+      startedAt: ctx.daemon.startedAt.toISOString(),
+      attachedClients: ctx.daemon.guiCount(),
+      automationHold: ctx.automations.hasEnabled(),
+      resident: ctx.daemon.resident ?? false,
+      taskCount: ctx.orch.listTasks().length,
+      homeDir: ctx.daemon.homeDir,
+      socketPath: ctx.daemon.socketPath,
+      ptySocketPath: ctx.daemon.ptySocketPath?.() ?? defaultPtyHostSocketPath(ctx.daemon.homeDir),
+      hostname: hostname(),
+      load: readMachineLoad(),
+      invoking: invokingVerbs(),
+      ...(ctx.gateway
+        ? {
+            providerGateway: (() => {
+              const gw = ctx.gateway.status()
+              return { enabled: gw.enabled, running: gw.running, baseUrl: gw.baseUrl }
+            })(),
+          }
+        : {}),
+      ...(ctx.mcp
+        ? {
+            mcp: (() => {
+              const status = ctx.mcp.status()
+              return {
+                enabled: status.enabled,
+                running: status.running,
+                endpointUrl: status.endpointUrl,
+                mode: status.mode,
+              }
+            })(),
+          }
+        : {}),
+    }
+  },
+}
+
+const DAEMON_STOP_HANDLER: DaemonRequestHandler = {
+  name: "daemon.stop",
+  async handle(payload, ctx) {
+    const reason = parseDaemonStopReason(payload.reason) === "restart" ? "restart" : "stop"
+    const callerHome = typeof payload.homeDir === "string" ? payload.homeDir : ""
+    if (callerHome && isForeignDaemonHome(ctx.daemon.homeDir, callerHome)) {
+      logDaemonInfo("lifecycle", `daemon.stop refused: client #${ctx.clientId} uses home ${callerHome}`)
+      throw Object.assign(
+        new Error(
+          `this daemon serves ${ctx.daemon.homeDir}, but the caller uses ${callerHome}; refusing to stop it. ROVE_DAEMON_SOCKET_PATH points outside ROVE_HOME_DIR — unset it`,
+        ),
+        { name: FOREIGN_HOME_STOP_REFUSED },
+      )
+    }
+    logDaemonInfo("lifecycle", `daemon.stop (${reason}) requested by client #${ctx.clientId}`)
+    await ctx.daemon.stopSoon(reason)
+    return {}
+  },
+}
+
+const DEBUG_INSPECT_HANDLER: DaemonRequestHandler = {
+  name: "debug.inspect",
+  handle(_payload, ctx) {
+    return {
+      daemonPid: ctx.daemon.pid,
+      roveVersion: ctx.runtime.currentVersion,
+      startedAt: ctx.daemon.startedAt.toISOString(),
+      activity: ctx.activity.debugSnapshot(),
+      attachedClients: ctx.daemon.guiCount(),
+      connectedClients: ctx.daemon.clientCount(),
+      contextUsage:
+        (
+          ctx.bus.snapshot().find((event) => event.channel === "usage.context")?.payload as
+            | { context?: unknown }
+            | undefined
+        )?.context ?? null,
+    }
+  },
+}
+
+const ENGINE_CONTEXT_USAGE_HANDLER: DaemonRequestHandler = {
+  name: "engine.contextUsage",
+  async handle(payload, ctx) {
+    const taskId = requireString(payload, "taskId")
+    const tabId = requireString(payload, "tabId")
+    const row = ctx.tabs?.get(taskId).state?.tabs.find((tab) => tab.id === tabId && tab.kind === "engine")
+    const vendor = (typeof row?.vendor === "string" ? row.vendor : undefined) ?? ctx.orch.getTask(taskId)?.vendor
+    const sessionId =
+      ctx.activity.liveSessions().find((state) => state.taskId === taskId && state.tabId === tabId)?.sessionId ??
+      (typeof row?.sessionId === "string" && row.sessionId ? row.sessionId : undefined)
+    if (!vendor || !sessionId) return { usage: null }
+    if (objectPayload(payload).probe === true) await ctx.runtime.probeEngineContext?.(vendor, sessionId, taskId)
+    return { usage: await ctx.runtime.readEngineContextUsage(vendor, sessionId) }
+  },
+}
+
+const TASK_RECENT_EVENTS_HANDLER: DaemonRequestHandler = {
+  name: "task.recentEvents",
+  async handle(payload, ctx) {
+    const taskId = requireString(payload, "taskId")
+    if (!ctx.orch.getTask(taskId)) throw new Error(`task not found: ${taskId}`)
+    return { events: ctx.engineEvents?.recent(taskId) ?? [] }
+  },
+}
+
 export function createDaemonHandlerRegistry(): ReadonlyMap<DaemonRequestName, DaemonRequestHandler> {
   const entries: DaemonRequestHandler[] = [
-    {
-      name: "hello",
-      handle(payload, ctx) {
-        const clientVersion =
-          typeof payload.protocolVersion === "number" ? payload.protocolVersion : DAEMON_PROTOCOL_VERSION
-        const clientMin = typeof payload.minProtocolVersion === "number" ? payload.minProtocolVersion : clientVersion
-        if (
-          !isProtocolCompatible({
-            localVersion: DAEMON_PROTOCOL_VERSION,
-            localMin: MIN_COMPATIBLE_PROTOCOL_VERSION,
-            remoteVersion: clientVersion,
-            remoteMin: clientMin,
-          })
-        ) {
-          throw new Error(
-            `daemon is protocol v${DAEMON_PROTOCOL_VERSION} (min v${MIN_COMPATIBLE_PROTOCOL_VERSION}); this client is v${clientVersion} (min v${clientMin}). Upgrade Rove.`,
-          )
-        }
-        return {
-          protocolVersion: DAEMON_PROTOCOL_VERSION,
-          minProtocolVersion: MIN_COMPATIBLE_PROTOCOL_VERSION,
-          roveVersion: ctx.runtime.currentVersion,
-          capabilities: [...CHANNEL_NAMES],
-          apiVersion: ROVE_API_VERSION,
-          daemonPid: ctx.daemon.pid,
-          clientId: ctx.clientId,
-          homeDir: ctx.daemon.homeDir,
-          hostname: hostname(),
-          tasks: ctx.orch.listTasks().map(serializeTask),
-        }
-      },
-    },
-    {
-      name: "daemon.status",
-      handle(_payload, ctx) {
-        return {
-          daemonPid: ctx.daemon.pid,
-          roveVersion: ctx.runtime.currentVersion,
-          uptimeMs: Date.now() - ctx.daemon.startedAt.getTime(),
-          startedAt: ctx.daemon.startedAt.toISOString(),
-          attachedClients: ctx.daemon.guiCount(),
-          automationHold: ctx.automations.hasEnabled(),
-          resident: ctx.daemon.resident ?? false,
-          taskCount: ctx.orch.listTasks().length,
-          homeDir: ctx.daemon.homeDir,
-          socketPath: ctx.daemon.socketPath,
-          ptySocketPath: ctx.daemon.ptySocketPath?.() ?? defaultPtyHostSocketPath(ctx.daemon.homeDir),
-          hostname: hostname(),
-          load: readMachineLoad(),
-          invoking: invokingVerbs(),
-          ...(ctx.gateway
-            ? {
-                providerGateway: (() => {
-                  const gw = ctx.gateway.status()
-                  return { enabled: gw.enabled, running: gw.running, baseUrl: gw.baseUrl }
-                })(),
-              }
-            : {}),
-          ...(ctx.mcp
-            ? {
-                mcp: (() => {
-                  const status = ctx.mcp.status()
-                  return {
-                    enabled: status.enabled,
-                    running: status.running,
-                    endpointUrl: status.endpointUrl,
-                    mode: status.mode,
-                  }
-                })(),
-              }
-            : {}),
-        }
-      },
-    },
-    {
-      name: "daemon.stop",
-      async handle(payload, ctx) {
-        const reason = parseDaemonStopReason(payload.reason) === "restart" ? "restart" : "stop"
-        const callerHome = typeof payload.homeDir === "string" ? payload.homeDir : ""
-        if (callerHome && isForeignDaemonHome(ctx.daemon.homeDir, callerHome)) {
-          logDaemonInfo("lifecycle", `daemon.stop refused: client #${ctx.clientId} uses home ${callerHome}`)
-          throw Object.assign(
-            new Error(
-              `this daemon serves ${ctx.daemon.homeDir}, but the caller uses ${callerHome}; refusing to stop it. ROVE_DAEMON_SOCKET_PATH points outside ROVE_HOME_DIR — unset it`,
-            ),
-            { name: FOREIGN_HOME_STOP_REFUSED },
-          )
-        }
-        logDaemonInfo("lifecycle", `daemon.stop (${reason}) requested by client #${ctx.clientId}`)
-        await ctx.daemon.stopSoon(reason)
-        return {}
-      },
-    },
+    HELLO_HANDLER,
+    DAEMON_STATUS_HANDLER,
+    DAEMON_STOP_HANDLER,
     ...API_HANDLERS,
     ...TASK_HANDLERS,
     ...ARCHIVE_HANDLERS,
@@ -307,48 +358,9 @@ export function createDaemonHandlerRegistry(): ReadonlyMap<DaemonRequestName, Da
     ...ROW_STATUS_HANDLERS,
     ...PANEL_HANDLERS,
     ...PR_HANDLERS,
-    {
-      name: "debug.inspect",
-      handle(_payload, ctx) {
-        return {
-          daemonPid: ctx.daemon.pid,
-          roveVersion: ctx.runtime.currentVersion,
-          startedAt: ctx.daemon.startedAt.toISOString(),
-          activity: ctx.activity.debugSnapshot(),
-          attachedClients: ctx.daemon.guiCount(),
-          connectedClients: ctx.daemon.clientCount(),
-          contextUsage:
-            (
-              ctx.bus.snapshot().find((event) => event.channel === "usage.context")?.payload as
-                | { context?: unknown }
-                | undefined
-            )?.context ?? null,
-        }
-      },
-    },
-    {
-      name: "engine.contextUsage",
-      async handle(payload, ctx) {
-        const taskId = requireString(payload, "taskId")
-        const tabId = requireString(payload, "tabId")
-        const row = ctx.tabs?.get(taskId).state?.tabs.find((tab) => tab.id === tabId && tab.kind === "engine")
-        const vendor = (typeof row?.vendor === "string" ? row.vendor : undefined) ?? ctx.orch.getTask(taskId)?.vendor
-        const sessionId =
-          ctx.activity.liveSessions().find((state) => state.taskId === taskId && state.tabId === tabId)?.sessionId ??
-          (typeof row?.sessionId === "string" && row.sessionId ? row.sessionId : undefined)
-        if (!vendor || !sessionId) return { usage: null }
-        if (objectPayload(payload).probe === true) await ctx.runtime.probeEngineContext?.(vendor, sessionId, taskId)
-        return { usage: await ctx.runtime.readEngineContextUsage(vendor, sessionId) }
-      },
-    },
-    {
-      name: "task.recentEvents",
-      async handle(payload, ctx) {
-        const taskId = requireString(payload, "taskId")
-        if (!ctx.orch.getTask(taskId)) throw new Error(`task not found: ${taskId}`)
-        return { events: ctx.engineEvents?.recent(taskId) ?? [] }
-      },
-    },
+    DEBUG_INSPECT_HANDLER,
+    ENGINE_CONTEXT_USAGE_HANDLER,
+    TASK_RECENT_EVENTS_HANDLER,
     ENGINE_REPORT_HANDLER,
   ]
   return new Map(entries.map((entry) => [entry.name, entry]))

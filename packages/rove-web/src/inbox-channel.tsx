@@ -258,9 +258,3 @@ export function ClaimDialog({ model, link, taskId }: { model: AppModel; link: st
 
 export const isInboxGroup = (model: AppModel, repo: string): boolean =>
   model.tasks.get()?.tasks.some((task) => task.connector === "inbox" && task.repo === repo) === true
-
-export function openNewChannel(model: AppModel): void {
-  void import("./settings-inbox-connector.tsx").then(({ NewTokenDialog }) =>
-    dialog.set(<NewTokenDialog model={model} />),
-  )
-}

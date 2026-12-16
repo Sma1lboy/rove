@@ -38,6 +38,106 @@ async function ensureWorktree(client: DaemonRpc, target: PromptTarget): Promise<
   return res.worktreePath
 }
 
+async function deliverHostedExactTab(
+  client: DaemonRpc,
+  rpc: Parameters<typeof deliverToExactTab>[0],
+  target: PromptTarget,
+  tabId: string,
+  worktree: string,
+  prompt: string,
+): Promise<DeliveredPrompt> {
+  const engineBin = engineLaunchArgv({
+    command: target.command,
+    vendor: target.vendor,
+    effort: target.modelEffort,
+    model: target.model,
+  })[0]
+  return deliverToExactTab(rpc, target.id, tabId, worktree, prompt, {
+    engineBin,
+    maxLiveEngines: persistedMaxLiveEngines(),
+    respawnOnlyEvicted: !target.respawn,
+    respawn: async () =>
+      restoredTabLaunch(
+        { ...target, repos: target.multiRepo ? await launchReposOf(client, target.id) : undefined },
+        tabId,
+        worktree,
+        resolveSessionShell(),
+        await fetchHeadlessGatewayEnv(client),
+      ),
+  })
+}
+
+async function deliverHostedCanonical(
+  client: DaemonRpc,
+  rpc: Parameters<typeof deliverHostedPrompt>[0],
+  target: PromptTarget,
+  worktree: string,
+  prompt: string,
+): Promise<DeliveredPrompt> {
+  const { argv, sessionId } = withPinnedSessionId(
+    engineLaunchArgv({
+      command: target.command,
+      vendor: target.vendor,
+      effort: target.modelEffort,
+      model: target.model,
+    }),
+    target.vendor,
+  )
+  trustEngineWorktree(target.vendor, worktree)
+  const repos = target.multiRepo ? await launchReposOf(client, target.id) : undefined
+  trustExtraRepos(target.vendor, repos)
+  const gateway = await fetchHeadlessGatewayEnv(client)
+  const launch = buildEngineSessionLaunch({
+    task: {
+      id: target.id,
+      kind: target.kind,
+      vendor: target.vendor,
+      ...(target.profile ? { profile: target.profile } : {}),
+      repo: target.repo,
+      repos,
+    },
+    worktreePath: worktree,
+    shell: resolveSessionShell(),
+    argv,
+    promptIntent: target.newTask ? { kind: "new-task", prompt } : { kind: "explicit", prompt },
+    ...(gateway ? { gateway } : {}),
+  })
+  const result = await deliverHostedPrompt(
+    rpc,
+    {
+      id: target.id,
+      engineBin: argv[0],
+      scope: await ptyScopeOf(client, { id: target.id }),
+      ...(target.firstConversation ? { firstConversation: true } : {}),
+    },
+    worktree,
+    prompt,
+    launch,
+    {
+      maxLiveEngines: persistedMaxLiveEngines(),
+      retryArgs: ["api", "send", "--task-id", target.id, "--plain", "--prompt", prompt],
+    },
+  )
+  if (result.started && !result.delivered) {
+    throw sessionFailed(
+      target.id,
+      `failed to start hosted engine session for ${target.id}`,
+      "the session was created but no engine ran in it — fix the task's launch command (`api update --command`), then retry the send",
+      {
+        session: result.session,
+        engineReady: result.engineReady,
+        ...(result.reason ? { reason: result.reason } : {}),
+      },
+    )
+  }
+  await publishCliTabSnapshot(client, target.id, result.started ? sessionId : undefined)
+  if (result.started && sessionId) {
+    const startedTab = result.session.split("::")[1]
+    if (startedTab) await markCliTabSession(client, target.id, startedTab, sessionId)
+  }
+  return result
+}
+
 async function deliverHosted(
   client: DaemonRpc,
   target: PromptTarget,
@@ -49,90 +149,8 @@ async function deliverHosted(
     "no PTY host to run the engine in — nothing was started; check `rove daemon status`, then retry the same send",
   )
   try {
-    if (target.tab) {
-      const engineBin = engineLaunchArgv({
-        command: target.command,
-        vendor: target.vendor,
-        effort: target.modelEffort,
-        model: target.model,
-      })[0]
-      const tabId = target.tab
-      return await deliverToExactTab(host.rpc, target.id, tabId, worktree, prompt, {
-        engineBin,
-        maxLiveEngines: persistedMaxLiveEngines(),
-        respawnOnlyEvicted: !target.respawn,
-        respawn: async () =>
-          restoredTabLaunch(
-            { ...target, repos: target.multiRepo ? await launchReposOf(client, target.id) : undefined },
-            tabId,
-            worktree,
-            resolveSessionShell(),
-            await fetchHeadlessGatewayEnv(client),
-          ),
-      })
-    }
-    const { argv, sessionId } = withPinnedSessionId(
-      engineLaunchArgv({
-        command: target.command,
-        vendor: target.vendor,
-        effort: target.modelEffort,
-        model: target.model,
-      }),
-      target.vendor,
-    )
-    trustEngineWorktree(target.vendor, worktree)
-    const repos = target.multiRepo ? await launchReposOf(client, target.id) : undefined
-    trustExtraRepos(target.vendor, repos)
-    const gateway = await fetchHeadlessGatewayEnv(client)
-    const launch = buildEngineSessionLaunch({
-      task: {
-        id: target.id,
-        kind: target.kind,
-        vendor: target.vendor,
-        ...(target.profile ? { profile: target.profile } : {}),
-        repo: target.repo,
-        repos,
-      },
-      worktreePath: worktree,
-      shell: resolveSessionShell(),
-      argv,
-      promptIntent: target.newTask ? { kind: "new-task", prompt } : { kind: "explicit", prompt },
-      ...(gateway ? { gateway } : {}),
-    })
-    const result = await deliverHostedPrompt(
-      host.rpc,
-      {
-        id: target.id,
-        engineBin: argv[0],
-        scope: await ptyScopeOf(client, { id: target.id }),
-        ...(target.firstConversation ? { firstConversation: true } : {}),
-      },
-      worktree,
-      prompt,
-      launch,
-      {
-        maxLiveEngines: persistedMaxLiveEngines(),
-        retryArgs: ["api", "send", "--task-id", target.id, "--plain", "--prompt", prompt],
-      },
-    )
-    if (result.started && !result.delivered) {
-      throw sessionFailed(
-        target.id,
-        `failed to start hosted engine session for ${target.id}`,
-        "the session was created but no engine ran in it — fix the task's launch command (`api update --command`), then retry the send",
-        {
-          session: result.session,
-          engineReady: result.engineReady,
-          ...(result.reason ? { reason: result.reason } : {}),
-        },
-      )
-    }
-    await publishCliTabSnapshot(client, target.id, result.started ? sessionId : undefined)
-    if (result.started && sessionId) {
-      const startedTab = result.session.split("::")[1]
-      if (startedTab) await markCliTabSession(client, target.id, startedTab, sessionId)
-    }
-    return result
+    if (target.tab) return await deliverHostedExactTab(client, host.rpc, target, target.tab, worktree, prompt)
+    return await deliverHostedCanonical(client, host.rpc, target, worktree, prompt)
   } catch (error) {
     if (error instanceof ApiError) throw error
     throw sessionFailed(

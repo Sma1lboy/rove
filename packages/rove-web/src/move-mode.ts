@@ -23,6 +23,11 @@ export function setMoveMode(on: boolean): void {
   moveMode.set(on)
 }
 
+export function toggleMoveMode(): void {
+  setMoveMode(!moveMode.get())
+  document.querySelector<HTMLElement>(".rail")?.focus()
+}
+
 type Movable = Extract<NavRow, { kind: "task" }>
 
 export async function moveBot(model: AppModel, bot: TaskRow, to: TaskRow, side: "before" | "after"): Promise<void> {

@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
@@ -7,6 +6,7 @@ import { switchFlag } from "@sma1lboy/rove-core/lib/argv.ts"
 import { roveCliInvocation } from "@sma1lboy/rove-core/lib/invocation.ts"
 import { readRoveHomeDirEnv } from "@sma1lboy/rove-daemon/compat-env"
 import { defaultDaemonLogPath } from "@sma1lboy/rove-daemon/daemon/paths"
+import { runServiceCommand as run } from "../machines/reverse-tunnel.ts"
 import { type AutostartContext, type LoginService, launchdPlist, systemdUnit } from "./daemon-autostart.ts"
 
 export const WEB_SERVICE: LoginService = {
@@ -32,11 +32,6 @@ function servicePath(platform: NodeJS.Platform): string | null {
   if (platform === "linux") return join(homedir(), ".config", "systemd", "user", names().unit)
   if (platform === "darwin") return join(homedir(), "Library", "LaunchAgents", `${names().label}.plist`)
   return null
-}
-
-function run(cmd: string, args: readonly string[]): { ok: boolean; out: string } {
-  const res = spawnSync(cmd, args, { encoding: "utf8" })
-  return { ok: res.status === 0, out: `${res.stdout ?? ""}${res.stderr ?? ""}`.trim() }
 }
 
 function context(): AutostartContext {

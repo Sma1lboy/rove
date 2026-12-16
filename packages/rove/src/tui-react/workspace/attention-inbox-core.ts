@@ -1,6 +1,6 @@
 import type { AttentionInboxItem } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { type InboxSection, inboxSection, orderInbox } from "@sma1lboy/rove-client/lib/inbox.ts"
-import { compareRecent } from "@sma1lboy/rove-client/sidebar/groups.ts"
+import { compareRecent, taskTime } from "@sma1lboy/rove-client/sidebar/groups.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { attentionInboxItemKey, isRoutineInboxState } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { type InboxVisit, inboxVisitIndex } from "./inbox-visits"
@@ -128,7 +128,7 @@ export function inboxRows(
         !task.deletion && !seenTasks.has(task.id) && !pendingTasks.has(task.id) && task.id !== options.selectedId,
     )
     .sort(compareRecent)
-    .map((task) => ({ kind: "recent" as const, id: `r:${task.id}`, task, tabId: null, at: taskMtime(task) }))
+    .map((task) => ({ kind: "recent" as const, id: `r:${task.id}`, task, tabId: null, at: taskTime(task) }))
   const recent = [...visitedRows, ...unvisitedRows].slice(0, options.recentLimit ?? INBOX_RECENT_LIMIT)
   const rows: InboxRow[] = []
   let previous: InboxSection | undefined
@@ -143,11 +143,6 @@ export function inboxRows(
     rows.push(...recent)
   }
   return rows
-}
-
-function taskMtime(task: Task): number {
-  const parsed = Date.parse(task.updatedAt || task.createdAt)
-  return Number.isFinite(parsed) ? parsed : 0
 }
 
 export function nextSelectableRow(rows: readonly InboxRow[], from: number, delta: 1 | -1): number {

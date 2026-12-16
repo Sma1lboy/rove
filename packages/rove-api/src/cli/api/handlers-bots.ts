@@ -154,6 +154,73 @@ function lookFlag(ctx: VerbContext): ReturnType<typeof botLook> | undefined {
   }
 }
 
+async function validateBotEngine(engine: string): Promise<void> {
+  if (!engineEntry(engine).headless)
+    throw new ApiError(`${engine} cannot run a bot: it has no headless mode`, "BAD_BOT")
+  if (engine === "claude")
+    await botDeps.claude().catch(() => {
+      throw new ApiError(
+        "Claude Code is not installed on this machine. Install it, or pass --engine.",
+        "ENGINE_NOT_INSTALLED",
+      )
+    })
+}
+
+async function createBotRoutines(
+  ctx: VerbContext,
+  bot: { readonly id: string; readonly name: string },
+  taskId: string,
+  jobs: readonly PackageRoutine[],
+): Promise<{
+  routines: { id: string; name: string; schedule?: string; events?: string[] }[]
+  routineError?: string
+}> {
+  const routines: { id: string; name: string; schedule?: string; events?: string[] }[] = []
+  let routineError: string | undefined
+  for (const job of jobs) {
+    const name = `${bot.name}: ${job.name}`
+    try {
+      const made = await daemonOf(ctx).request<{ automation: { id: string } }>("automation.create", {
+        name,
+        prompt: job.prompt,
+        workDir: botHome(bot.id),
+        ...(job.schedule ? { schedule: job.schedule } : {}),
+        ...(job.events ? { eventTriggers: job.events } : {}),
+        ...(job.precheck
+          ? {
+              precheck: { command: job.precheck, timeoutSeconds: 120, ...(job.fireOn ? { fireOn: job.fireOn } : {}) },
+            }
+          : {}),
+        target: { kind: "existing-tab", taskId, tabId: "tab-1" },
+      })
+      routines.push({
+        id: made.automation.id,
+        name,
+        ...(job.schedule ? { schedule: job.schedule } : {}),
+        ...(job.events ? { events: job.events.map((e) => e.kind) } : {}),
+      })
+    } catch (err) {
+      routineError = `${name}: ${err instanceof Error ? err.message : String(err)}`
+      break
+    }
+  }
+  return { routines, routineError }
+}
+
+async function greetNewBot(
+  ctx: VerbContext,
+  taskId: string,
+  hello: string | undefined,
+): Promise<{ greeted: boolean; greetError?: string }> {
+  if (!hello) return { greeted: false }
+  try {
+    await botDeps.send(ctx, taskId, hello)
+    return { greeted: true }
+  } catch (err) {
+    return { greeted: false, greetError: err instanceof Error ? err.message : String(err) }
+  }
+}
+
 async function botCreate(ctx: VerbContext): Promise<unknown> {
   const { args } = ctx
   const rove = args.str("template") === ROVE_BOT
@@ -170,15 +237,7 @@ async function botCreate(ctx: VerbContext): Promise<unknown> {
   if (!rove && !name)
     throw new ApiError("pass --name NAME, --from SRC or --template rove", "MISSING_FLAG", helpStep("bot-create"))
   const engine = args.str("engine") ?? DEFAULT_BOT_ENGINE
-  if (!engineEntry(engine).headless)
-    throw new ApiError(`${engine} cannot run a bot: it has no headless mode`, "BAD_BOT")
-  if (engine === "claude")
-    await botDeps.claude().catch(() => {
-      throw new ApiError(
-        "Claude Code is not installed on this machine. Install it, or pass --engine.",
-        "ENGINE_NOT_INSTALLED",
-      )
-    })
+  await validateBotEngine(engine)
   const soul = soulFile(ctx) ?? (args.str("prompt") === undefined ? pkg?.soul : undefined)
   const look = lookFlag(ctx)
   const model = args.str("model")?.trim()
@@ -201,51 +260,14 @@ async function botCreate(ctx: VerbContext): Promise<unknown> {
   }
   if (bot && !old && model) bot = updateBot(bot.id, { model })
   const taskId = await ensureBotSession(daemonOf(ctx), bot)
-  const routines: { id: string; name: string; schedule?: string; events?: string[] }[] = []
-  let routineError: string | undefined
-  if (!old)
-    for (const job of pkg?.routines ?? []) {
-      const name = `${bot.name}: ${job.name}`
-      try {
-        const made = await daemonOf(ctx).request<{ automation: { id: string } }>("automation.create", {
-          name,
-          prompt: job.prompt,
-          workDir: botHome(bot.id),
-          ...(job.schedule ? { schedule: job.schedule } : {}),
-          ...(job.events ? { eventTriggers: job.events } : {}),
-          ...(job.precheck
-            ? {
-                precheck: { command: job.precheck, timeoutSeconds: 120, ...(job.fireOn ? { fireOn: job.fireOn } : {}) },
-              }
-            : {}),
-          target: { kind: "existing-tab", taskId, tabId: "tab-1" },
-        })
-        routines.push({
-          id: made.automation.id,
-          name,
-          ...(job.schedule ? { schedule: job.schedule } : {}),
-          ...(job.events ? { events: job.events.map((e) => e.kind) } : {}),
-        })
-      } catch (err) {
-        routineError = `${name}: ${err instanceof Error ? err.message : String(err)}`
-        break
-      }
-    }
+  const { routines, routineError } = !old
+    ? await createBotRoutines(ctx, bot, taskId, pkg?.routines ?? [])
+    : { routines: [], routineError: undefined }
   const hello =
     args.bool("no-hello") || old
       ? undefined
       : `${BOT_WAKE}${args.str("hello") ?? (rove ? WAKE_ROVE : soul ? WAKE_BRIEFED : WAKE)}`
-  let greeted = false
-  let greetError: string | undefined
-  if (hello)
-    await botDeps.send(ctx, taskId, hello).then(
-      () => {
-        greeted = true
-      },
-      (err) => {
-        greetError = err instanceof Error ? err.message : String(err)
-      },
-    )
+  const { greeted, greetError } = await greetNewBot(ctx, taskId, hello)
   return {
     ok: true,
     bot,

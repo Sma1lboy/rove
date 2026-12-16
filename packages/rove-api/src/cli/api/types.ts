@@ -112,6 +112,8 @@ export interface VerbSpec {
   readonly handler: VerbHandler
 }
 
+export const VERB_ALIASES: Readonly<Record<string, string>> = { "spawn-task": "add" }
+
 export const GROUP_MOD: Partial<Readonly<Record<VerbGroup, BuiltinModId>>> = { issues: "kanban", workitems: "issues" }
 
 export function verbInstalled(verb: VerbSpec): boolean {

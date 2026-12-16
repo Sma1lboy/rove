@@ -271,30 +271,13 @@ interface PickerData {
 }
 const NO_DATA: PickerData = { commands: [], files: [] }
 
-export function useChatPicker(o: {
-  model: AppModel
-  task: TaskRow | undefined
-  members?: readonly PickerItem[]
-  insert?: (item: PickerItem) => string
-  on: boolean
-  text: string
-  setText: (text: string) => void
-  field: RefObject<HTMLTextAreaElement | null>
-}) {
-  const { model, task, text } = o
-  const [caret, setCaret] = useState(-1)
-  const [cursor, setCursor] = useState({ of: "", at: 0 })
-  const [dismissed, setDismissed] = useState<string | null>(null)
+function usePickerData(
+  model: AppModel,
+  taskId: string | undefined,
+  protocol: string | undefined,
+  kind: PickerTrigger["kind"] | null,
+): PickerData {
   const [data, setData] = useState<PickerData>(NO_DATA)
-  const tasks = useStore(model.tasks)?.tasks
-  const hit = o.on && (task || o.members) ? pickerTrigger(text, caret) : null
-  const trigger: PickerTrigger | null = o.members && hit?.kind === "slash" ? null : hit
-  const token = trigger ? `${trigger.kind}:${trigger.from}` : null
-  const open = trigger !== null && token !== dismissed
-  const kind = open ? trigger.kind : null
-  const protocol = task?.engine?.protocol
-  const taskId = task?.id
-
   useEffect(() => {
     if (kind === null || !taskId) return
     let live = true
@@ -313,6 +296,45 @@ export function useChatPicker(o: {
       live = false
     }
   }, [model, taskId, protocol, kind])
+  return data
+}
+
+function toPickerRows(items: readonly PickerItem[], hasMembers: boolean) {
+  return items.map((item, i) => ({
+    key: item.key,
+    head: hasMembers ? undefined : item.group !== items[i - 1]?.group ? t(`chatbar.pick.${item.group}`) : undefined,
+    name: item.name,
+    note: item.builtin ? t(`chatbar.command.${item.name.slice(1)}`) : (item.note ?? ""),
+    session: item.group === "session",
+    lead: item.lead,
+    trail: item.trail,
+    dim: item.dim,
+  }))
+}
+
+export function useChatPicker(o: {
+  model: AppModel
+  task: TaskRow | undefined
+  members?: readonly PickerItem[]
+  insert?: (item: PickerItem) => string
+  on: boolean
+  text: string
+  setText: (text: string) => void
+  field: RefObject<HTMLTextAreaElement | null>
+}) {
+  const { model, task, text } = o
+  const [caret, setCaret] = useState(-1)
+  const [cursor, setCursor] = useState({ of: "", at: 0 })
+  const [dismissed, setDismissed] = useState<string | null>(null)
+  const tasks = useStore(model.tasks)?.tasks
+  const hit = o.on && (task || o.members) ? pickerTrigger(text, caret) : null
+  const trigger: PickerTrigger | null = o.members && hit?.kind === "slash" ? null : hit
+  const token = trigger ? `${trigger.kind}:${trigger.from}` : null
+  const open = trigger !== null && token !== dismissed
+  const kind = open ? trigger.kind : null
+  const protocol = task?.engine?.protocol
+  const taskId = task?.id
+  const data = usePickerData(model, taskId, protocol, kind)
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the trigger is its kind, start and query
   const items = useMemo(() => {
@@ -379,16 +401,7 @@ export function useChatPicker(o: {
   const menu = open && (
     <PickerMenu
       id={listId}
-      rows={items.map((item, i) => ({
-        key: item.key,
-        head: o.members ? undefined : item.group !== items[i - 1]?.group ? t(`chatbar.pick.${item.group}`) : undefined,
-        name: item.name,
-        note: item.builtin ? t(`chatbar.command.${item.name.slice(1)}`) : (item.note ?? ""),
-        session: item.group === "session",
-        lead: item.lead,
-        trail: item.trail,
-        dim: item.dim,
-      }))}
+      rows={toPickerRows(items, Boolean(o.members))}
       anchor={o.members && trigger ? () => caretPoint(o.field.current as HTMLTextAreaElement, trigger.from) : undefined}
       at={at}
       empty={t("chatbar.pick.none")}

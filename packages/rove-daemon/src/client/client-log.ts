@@ -2,6 +2,7 @@ import { appendFile, mkdir, rename, stat } from "node:fs/promises"
 import { dirname } from "node:path"
 import { DEFAULT_LOG_ROTATE_CAP_BYTES, shouldRotateLog } from "../daemon/log-rotate.ts"
 import { defaultClientLogPath } from "../daemon/paths.ts"
+import { createProcessCrashRegistrar, describeUnknownError } from "../daemon/process-crash-handlers.ts"
 
 let context = "client"
 
@@ -11,13 +12,7 @@ export function setClientLogContext(ctx: string): void {
 
 function coerceError(err: unknown): { message: string; stack?: string } {
   if (err instanceof Error) return { message: err.message, stack: err.stack }
-  let text: string
-  try {
-    text = typeof err === "string" ? err : JSON.stringify(err)
-  } catch {
-    text = String(err)
-  }
-  return { message: text }
+  return { message: describeUnknownError(err) }
 }
 
 export function formatClientEntry(subsystem: string, message: string, now: Date = new Date()): string {
@@ -76,20 +71,15 @@ export function logClientError(subsystem: string, err: unknown): void {
   append(formatClientEntry(subsystem, e.stack ?? e.message))
 }
 
-let onRejection: ((reason: unknown) => void) | undefined
-let onException: ((err: Error) => void) | undefined
+const crashHandlers = createProcessCrashRegistrar()
 
 export function installClientCrashHandlers(): void {
-  if (onRejection || onException) return
-  onRejection = (reason) => logClientError("crash-net", reason)
-  onException = (err) => logClientError("crash-net", err)
-  process.on("unhandledRejection", onRejection)
-  process.on("uncaughtException", onException)
+  crashHandlers.install(
+    (reason) => logClientError("crash-net", reason),
+    (err) => logClientError("crash-net", err),
+  )
 }
 
 export function resetClientCrashHandlersForTest(): void {
-  if (onRejection) process.off("unhandledRejection", onRejection)
-  if (onException) process.off("uncaughtException", onException)
-  onRejection = undefined
-  onException = undefined
+  crashHandlers.reset()
 }

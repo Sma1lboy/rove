@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
+import { readClipboardFiles as clipboardFiles, copyGhosttyText as copyText } from "./desktop-ghostty-io.ts"
 import { DesktopGhosttyTerminal } from "./desktop-ghostty-terminal.tsx"
 import { useNativeGhosttyEnabled } from "./desktop-terminal.ts"
 import { t, useLocale } from "./i18n/index.ts"
@@ -55,19 +56,6 @@ export async function dropFiles(client: BridgeClient, handle: TermHandle, files:
   handle.term.focus()
 }
 
-async function clipboardFiles(): Promise<File[]> {
-  if (!navigator.clipboard?.read) throw new Error(t("layout.pasteNeedsHttps"))
-  const files: File[] = []
-  for (const item of await navigator.clipboard.read()) {
-    for (const type of item.types) {
-      if (type.startsWith("image/") || type === "application/pdf") {
-        files.push(new File([await item.getType(type)], "clipboard", { type }))
-      }
-    }
-  }
-  return files
-}
-
 async function pasteClipboardImage(client: BridgeClient, handle: TermHandle): Promise<void> {
   let files: File[]
   try {
@@ -78,16 +66,6 @@ async function pasteClipboardImage(client: BridgeClient, handle: TermHandle): Pr
   }
   if (files.length === 0) toast(t("layout.pasteNoImage"), "error")
   else await dropFiles(client, handle, files)
-}
-
-async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch {
-    toast(t("menu.copyFailed"), "error")
-    return false
-  }
 }
 
 export function TerminalView(props: TerminalViewProps) {

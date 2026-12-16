@@ -158,6 +158,68 @@ function DeclarativeTree({
   )
 }
 
+function dispatchDeclarativeAction<K extends ThemeSlotId>(slot: K, data: SlotDataMap[K], key: string): void {
+  if (isRow(slot) && key === "select") (data as SlotDataMap["rail.row"]).onSelect()
+  if (isGroup(slot) && key === "toggle") (data as SlotDataMap["rail.groupHeader"]).onToggle()
+  if (isGroup(slot) && key === "newTask") (data as SlotDataMap["rail.groupHeader"]).onNewTask?.()
+  if (slot === "rail.footer" && key === "settings") (data as SlotDataMap["rail.footer"]).onOpenSettings()
+  if (slot === "rail.footer" && key === "inbox") (data as SlotDataMap["rail.footer"]).onOpenInbox()
+  if (slot === "panel.tabs" && key === "close") (data as SlotDataMap["panel.tabs"]).onClose()
+  if (slot === "panel.tabs" && key === "expand") (data as SlotDataMap["panel.tabs"]).onToggleExpand?.()
+  if (slot === "status.bar" && key === "retry") (data as SlotDataMap["status.bar"]).onRetry()
+}
+
+function renderDeclarativeRowSlot(
+  spec: ThemeSlotSpec,
+  row: SlotDataMap["rail.row"],
+  values: Record<string, string | number | boolean | null | undefined>,
+  density: "compact" | "comfortable" | "spacious" | undefined,
+): ReactNode {
+  const primary = spec.fields ?? ["title", "pr", "statusLabel"]
+  const secondary = spec.secondaryFields ?? []
+  const style = row.engineColor ? ({ "--tp-engine-color": row.engineColor } as CSSProperties) : undefined
+  return (
+    <Button
+      variant="row"
+      className={`${TP_DECL_ROW_BASE} ${tpDensityRowClass(density)} ${tpSlotSurfaceClass(spec.surface, row.selected)} ${tpSlotVariantClass(spec.variant)}`}
+      style={style}
+      onClick={row.onSelect}
+      data-tp-slot="rail.row"
+    >
+      <span className={TP_DECL_PRIMARY}>
+        {primary.map((field) => {
+          const val = values[field]
+          if (!val) return null
+          if (field === "title")
+            return (
+              <span key={field} className="min-w-0 flex-1 truncate font-medium">
+                {String(val)}
+              </span>
+            )
+          return (
+            <span key={field} className={TP_DECL_PILL}>
+              {String(val)}
+            </span>
+          )
+        })}
+      </span>
+      {secondary.length > 0 && (
+        <span className={TP_DECL_SECONDARY}>
+          {secondary.map((field) => {
+            const val = values[field]
+            if (!val) return null
+            return (
+              <span key={field} className="truncate">
+                {String(val)}
+              </span>
+            )
+          })}
+        </span>
+      )}
+    </Button>
+  )
+}
+
 function renderDeclarativeSlot<K extends ThemeSlotId>(
   slot: K,
   spec: ThemeSlotSpec,
@@ -168,64 +230,17 @@ function renderDeclarativeSlot<K extends ThemeSlotId>(
   const values = flattenFields(slot, data)
 
   if (spec.tree) {
-    const onAction = (key: string) => {
-      if (isRow(slot) && key === "select") (data as SlotDataMap["rail.row"]).onSelect()
-      if (isGroup(slot) && key === "toggle") (data as SlotDataMap["rail.groupHeader"]).onToggle()
-      if (isGroup(slot) && key === "newTask") (data as SlotDataMap["rail.groupHeader"]).onNewTask?.()
-      if (slot === "rail.footer" && key === "settings") (data as SlotDataMap["rail.footer"]).onOpenSettings()
-      if (slot === "rail.footer" && key === "inbox") (data as SlotDataMap["rail.footer"]).onOpenInbox()
-      if (slot === "panel.tabs" && key === "close") (data as SlotDataMap["panel.tabs"]).onClose()
-      if (slot === "panel.tabs" && key === "expand") (data as SlotDataMap["panel.tabs"]).onToggleExpand?.()
-      if (slot === "status.bar" && key === "retry") (data as SlotDataMap["status.bar"]).onRetry()
-    }
-    return <DeclarativeTree node={spec.tree} values={values} onAction={onAction} />
+    return (
+      <DeclarativeTree
+        node={spec.tree}
+        values={values}
+        onAction={(key) => dispatchDeclarativeAction(slot, data, key)}
+      />
+    )
   }
 
   if (isRow(slot) && (spec.fields || spec.secondaryFields || spec.surface || spec.variant)) {
-    const row = data as SlotDataMap["rail.row"]
-    const primary = spec.fields ?? ["title", "pr", "statusLabel"]
-    const secondary = spec.secondaryFields ?? []
-    const style = row.engineColor ? ({ "--tp-engine-color": row.engineColor } as CSSProperties) : undefined
-    return (
-      <Button
-        variant="row"
-        className={`${TP_DECL_ROW_BASE} ${tpDensityRowClass(density)} ${tpSlotSurfaceClass(spec.surface, row.selected)} ${tpSlotVariantClass(spec.variant)}`}
-        style={style}
-        onClick={row.onSelect}
-        data-tp-slot="rail.row"
-      >
-        <span className={TP_DECL_PRIMARY}>
-          {primary.map((field) => {
-            const val = values[field]
-            if (!val) return null
-            if (field === "title")
-              return (
-                <span key={field} className="min-w-0 flex-1 truncate font-medium">
-                  {String(val)}
-                </span>
-              )
-            return (
-              <span key={field} className={TP_DECL_PILL}>
-                {String(val)}
-              </span>
-            )
-          })}
-        </span>
-        {secondary.length > 0 && (
-          <span className={TP_DECL_SECONDARY}>
-            {secondary.map((field) => {
-              const val = values[field]
-              if (!val) return null
-              return (
-                <span key={field} className="truncate">
-                  {String(val)}
-                </span>
-              )
-            })}
-          </span>
-        )}
-      </Button>
-    )
+    return renderDeclarativeRowSlot(spec, data as SlotDataMap["rail.row"], values, density)
   }
 
   if (slot === "panel.section" && (spec.fields || spec.secondaryFields)) {

@@ -1,4 +1,5 @@
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
+import { firstLine } from "../../tui/lib/first-line"
 
 export interface RerunChecksDeps {
   readonly orchestrator: Pick<RemoteOrchestrator, "rerunFailedChecks">
@@ -6,15 +7,6 @@ export interface RerunChecksDeps {
   readonly notifyNeedsInput: (message: string) => void
   readonly notifyError: (message: string) => void
   readonly t: (key: string, params?: Record<string, string | number>) => string
-}
-
-function firstLine(detail: string): string {
-  return (
-    detail
-      .split("\n")
-      .find((line) => line.trim().length > 0)
-      ?.trim() ?? detail.trim()
-  )
 }
 
 export async function rerunChecksAction(deps: RerunChecksDeps, taskId: string): Promise<void> {

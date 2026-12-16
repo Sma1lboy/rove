@@ -1,3 +1,4 @@
+import { descendantIds, loopsBack } from "@sma1lboy/rove-client/sidebar/tree-relations.ts"
 import { isSharedChild } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
@@ -94,15 +95,6 @@ interface ChildIndex {
   readonly nested: ReadonlySet<string>
 }
 
-function loopsBack(task: Task, byId: ReadonlyMap<string, Task>): boolean {
-  const seen = new Set<string>([task.id])
-  for (let at = task.parentTaskId; at !== undefined; at = byId.get(at)?.parentTaskId) {
-    if (seen.has(at)) return at === task.id
-    seen.add(at)
-  }
-  return false
-}
-
 function indexChildren(groups: readonly SidebarGroup[]): ChildIndex {
   const byId = new Map<string, Task>()
   for (const group of groups) for (const task of group.tasks) byId.set(task.id, task)
@@ -117,14 +109,6 @@ function indexChildren(groups: readonly SidebarGroup[]): ChildIndex {
     else children.set(parent, [task])
   }
   return { children, nested }
-}
-
-function descendantIds(children: ChildIndex["children"], id: string, out: string[] = []): string[] {
-  for (const child of children.get(id) ?? []) {
-    out.push(child.id)
-    descendantIds(children, child.id, out)
-  }
-  return out
 }
 
 interface PushContext extends ChildIndex {

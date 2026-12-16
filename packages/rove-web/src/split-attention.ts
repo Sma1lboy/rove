@@ -140,6 +140,82 @@ function sameMemory(a: PaneMemory | undefined, b: PaneMemory): boolean {
   )
 }
 
+function emptyMemory(): PaneMemory {
+  return { lastRunning: false, alert: null, episodeKey: null, seenSignature: null, flashEpoch: 0 }
+}
+
+function clearedMemory(mem: PaneMemory, lastRunning = false, seenSignature = mem.seenSignature): PaneMemory {
+  return { lastRunning, alert: null, episodeKey: null, seenSignature, flashEpoch: mem.flashEpoch }
+}
+
+function buildAlert(
+  key: string,
+  input: PaneInput,
+  kind: PaneAlert["kind"],
+  since: number,
+  flashEpoch: number,
+  taskLabel: string,
+  paneLabel: string,
+): PaneAlert {
+  return {
+    key,
+    taskId: input.taskId,
+    tabId: input.tabId,
+    leafId: input.leafId,
+    kind,
+    tone: ALERT_TONE[kind],
+    since,
+    flashEpoch,
+    taskLabel,
+    paneLabel,
+  }
+}
+
+function reconcilePane(key: string, mem: PaneMemory, input: PaneInput, now: number): PaneMemory {
+  const live = classifyLiveAlert(input)
+  const liveSig = live ? `${live.kind}:${live.since}` : null
+  const running = isRunningStatus(input.status)
+  const idle = isIdleStatus(input.status)
+  const taskLabel = input.taskLabel ?? input.taskId
+  const paneLabel = input.paneLabel ?? input.leafId
+  if (input.focused) return clearedMemory(mem, running, liveSig ?? (running ? null : mem.seenSignature))
+  if (live) {
+    if (mem.seenSignature === liveSig) return clearedMemory(mem)
+    const sameEpisode = mem.alert !== null && mem.episodeKey === liveSig
+    const flashEpoch = sameEpisode ? mem.flashEpoch : mem.flashEpoch + 1
+    const since = live.since || (sameEpisode && mem.alert ? mem.alert.since : now)
+    return {
+      lastRunning: false,
+      alert: buildAlert(key, input, live.kind, since, flashEpoch, taskLabel, paneLabel),
+      episodeKey: liveSig,
+      seenSignature: null,
+      flashEpoch,
+    }
+  }
+  if (running) return clearedMemory(mem, true, null)
+  if (idle && mem.lastRunning) {
+    const flashEpoch = mem.flashEpoch + 1
+    return {
+      lastRunning: false,
+      alert: buildAlert(key, input, "completed", input.status?.since || now, flashEpoch, taskLabel, paneLabel),
+      episodeKey: null,
+      seenSignature: null,
+      flashEpoch,
+    }
+  }
+  if (!idle && input.status?.kind === "busy") return clearedMemory(mem)
+  if (mem.alert?.kind === "completed") {
+    return {
+      lastRunning: false,
+      alert: { ...mem.alert, taskLabel, paneLabel },
+      episodeKey: mem.episodeKey,
+      seenSignature: mem.seenSignature,
+      flashEpoch: mem.flashEpoch,
+    }
+  }
+  return clearedMemory(mem)
+}
+
 export function reconcileSplitAttention(
   prev: SplitAttentionState,
   panes: readonly PaneInput[],
@@ -149,132 +225,7 @@ export function reconcileSplitAttention(
   let changed = false
   for (const input of panes) {
     const key = paneKey(input.taskId, input.tabId, input.leafId)
-    const mem: PaneMemory = prev.panes[key] ?? {
-      lastRunning: false,
-      alert: null,
-      episodeKey: null,
-      seenSignature: null,
-      flashEpoch: 0,
-    }
-    const live = classifyLiveAlert(input)
-    const liveSig = live ? `${live.kind}:${live.since}` : null
-    const running = isRunningStatus(input.status)
-    const idle = isIdleStatus(input.status)
-    const taskLabel = input.taskLabel ?? input.taskId
-    const paneLabel = input.paneLabel ?? input.leafId
-    let updated: PaneMemory
-    if (input.focused) {
-      updated = {
-        lastRunning: running,
-        alert: null,
-        episodeKey: null,
-        seenSignature: liveSig ?? (running ? null : mem.seenSignature),
-        flashEpoch: mem.flashEpoch,
-      }
-    } else if (live) {
-      if (mem.seenSignature === liveSig) {
-        updated = {
-          lastRunning: false,
-          alert: null,
-          episodeKey: null,
-          seenSignature: mem.seenSignature,
-          flashEpoch: mem.flashEpoch,
-        }
-      } else {
-        const sameEpisode = mem.alert !== null && mem.episodeKey === liveSig
-        const flashEpoch = sameEpisode ? mem.flashEpoch : mem.flashEpoch + 1
-        const since = live.since || (sameEpisode && mem.alert ? mem.alert.since : now)
-        updated = {
-          lastRunning: false,
-          alert: {
-            key,
-            taskId: input.taskId,
-            tabId: input.tabId,
-            leafId: input.leafId,
-            kind: live.kind,
-            tone: ALERT_TONE[live.kind],
-            since,
-            flashEpoch,
-            taskLabel,
-            paneLabel,
-          },
-          episodeKey: liveSig,
-          seenSignature: null,
-          flashEpoch,
-        }
-      }
-    } else if (running) {
-      updated = {
-        lastRunning: true,
-        alert: null,
-        episodeKey: null,
-        seenSignature: null,
-        flashEpoch: mem.flashEpoch,
-      }
-    } else if (idle) {
-      if (mem.lastRunning) {
-        const flashEpoch = mem.flashEpoch + 1
-        const since = input.status?.since || now
-        updated = {
-          lastRunning: false,
-          alert: {
-            key,
-            taskId: input.taskId,
-            tabId: input.tabId,
-            leafId: input.leafId,
-            kind: "completed",
-            tone: ALERT_TONE.completed,
-            since,
-            flashEpoch,
-            taskLabel,
-            paneLabel,
-          },
-          episodeKey: null,
-          seenSignature: null,
-          flashEpoch,
-        }
-      } else if (mem.alert?.kind === "completed") {
-        updated = {
-          lastRunning: false,
-          alert: { ...mem.alert, taskLabel, paneLabel },
-          episodeKey: mem.episodeKey,
-          seenSignature: mem.seenSignature,
-          flashEpoch: mem.flashEpoch,
-        }
-      } else {
-        updated = {
-          lastRunning: false,
-          alert: null,
-          episodeKey: null,
-          seenSignature: mem.seenSignature,
-          flashEpoch: mem.flashEpoch,
-        }
-      }
-    } else if (input.status?.kind === "busy") {
-      updated = {
-        lastRunning: false,
-        alert: null,
-        episodeKey: null,
-        seenSignature: mem.seenSignature,
-        flashEpoch: mem.flashEpoch,
-      }
-    } else if (mem.alert?.kind === "completed") {
-      updated = {
-        lastRunning: false,
-        alert: { ...mem.alert, taskLabel, paneLabel },
-        episodeKey: mem.episodeKey,
-        seenSignature: mem.seenSignature,
-        flashEpoch: mem.flashEpoch,
-      }
-    } else {
-      updated = {
-        lastRunning: false,
-        alert: null,
-        episodeKey: null,
-        seenSignature: mem.seenSignature,
-        flashEpoch: mem.flashEpoch,
-      }
-    }
+    const updated = reconcilePane(key, prev.panes[key] ?? emptyMemory(), input, now)
     next[key] = sameMemory(prev.panes[key], updated) ? (prev.panes[key] as PaneMemory) : updated
     if (next[key] !== prev.panes[key]) changed = true
   }

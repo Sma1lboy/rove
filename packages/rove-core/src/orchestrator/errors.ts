@@ -1,5 +1,5 @@
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
-import type { TaskStatus } from "@sma1lboy/rove-core/types/task.ts"
+import type { Task, TaskId, TaskStatus } from "@sma1lboy/rove-core/types/task.ts"
 
 export class IllegalTransitionError extends Error {
   constructor(
@@ -17,6 +17,12 @@ export class TaskNotFoundError extends Error {
     super(`task not found: ${taskId}`)
     this.name = "TaskNotFoundError"
   }
+}
+
+export function requireTask(store: { get(id: TaskId | string): Task | undefined }, id: TaskId | string): Task {
+  const task = store.get(id)
+  if (!task) throw new TaskNotFoundError(String(id))
+  return task
 }
 
 export const DIRTY_WORKTREE_CODE = "DIRTY_WORKTREE"

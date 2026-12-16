@@ -17,6 +17,7 @@ import {
 import { clearFrozenSessions } from "@sma1lboy/rove-daemon/daemon/pty-freeze-store"
 import { stopLegacyTmux } from "./legacy-tmux.ts"
 import { stampResetGate } from "./reset-gate.ts"
+import { taskCount } from "./state-file-peek.ts"
 
 const CLI_NAME = ROVE_PRODUCT_NAME
 
@@ -38,15 +39,6 @@ function printUsage(out: Pick<typeof process.stderr, "write">): void {
       "",
     ].join("\n"),
   )
-}
-
-function taskCount(path: string): number | null {
-  try {
-    const parsed = JSON.parse(readFileSync(path, "utf8")) as { tasks?: unknown[] }
-    return Array.isArray(parsed.tasks) ? parsed.tasks.length : null
-  } catch {
-    return null
-  }
 }
 
 function stateSummary(path: string): string[] {

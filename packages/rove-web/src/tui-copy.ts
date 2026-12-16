@@ -11,7 +11,7 @@ import { en as updateEn, zh as updateZh } from "@sma1lboy/rove-core/i18n/message
 import { en as workspaceEn, zh as workspaceZh } from "@sma1lboy/rove-core/i18n/messages/workspace.ts"
 import { en as wtEn, zh as wtZh } from "@sma1lboy/rove-core/i18n/messages/worktrees.ts"
 import { MAC_DESKTOP } from "./desktop-browser.ts"
-import { locale } from "./i18n/index.ts"
+import { locale, lookup } from "./i18n/index.ts"
 
 const CATALOGS = {
   common: { en: commonEn, zh: commonZh },
@@ -28,15 +28,6 @@ const CATALOGS = {
 } as const
 
 export type CopyNamespace = keyof typeof CATALOGS
-
-function lookup(tree: unknown, key: string): string | undefined {
-  let node = tree
-  for (const part of key.split(".")) {
-    if (!node || typeof node !== "object" || !(part in node)) return undefined
-    node = Reflect.get(node, part)
-  }
-  return typeof node === "string" ? node : undefined
-}
 
 export function tc(ns: CopyNamespace, key: string, params?: Record<string, string | number>): string {
   const catalog = CATALOGS[ns]

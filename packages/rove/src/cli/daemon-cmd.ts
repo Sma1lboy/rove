@@ -50,126 +50,82 @@ function printDaemonUsage(out: Pick<typeof process.stderr, "write">): void {
   )
 }
 
-export async function runDaemonSubcommand(argv: readonly string[]): Promise<void> {
-  const [command = "status", ...flags] = argv
-  const socketPath = defaultDaemonSocketPath()
-  const pidPath = defaultDaemonPidPath()
-
-  if (command === "--help" || command === "-h" || command === "help") {
-    printDaemonUsage(process.stdout)
-    return
-  }
-
-  if (!SUBCOMMAND_VERBS.daemon.includes(command)) {
-    process.stderr.write(`${CLI_NAME} daemon: unknown command "${command}"\n\n`)
+async function runDaemonRelay(flags: readonly string[]): Promise<never> {
+  const badRelay = flags.find((flag) => flag !== "--pty" && flag !== "--preamble")
+  if (badRelay !== undefined) {
+    process.stderr.write(`${CLI_NAME} daemon relay: bad option "${badRelay}"\n\n`)
     printDaemonUsage(process.stderr)
     process.exit(2)
   }
+  const pty = argvHasFlag(flags, "--pty")
+  const { ensureDaemonReachable } = await import("@sma1lboy/rove-daemon/client/daemon-process")
+  const { ensurePtyHostReachable } = await import("@sma1lboy/rove-daemon/client/pty-process")
+  const target = pty ? await ensurePtyHostReachable() : await ensureDaemonReachable(undefined, "autospawn")
+  const { connect } = await import("node:net")
+  const socket = connect(target)
+  if (argvHasFlag(flags, "--preamble")) process.stdout.write(RELAY_PREAMBLE)
+  process.stdin.pipe(socket)
+  socket.pipe(process.stdout)
+  await new Promise<void>((resolve) => {
+    socket.on("close", () => resolve())
+    process.stdin.on("end", () => socket.end())
+  })
+  process.exit(0)
+}
 
-  if (command !== "autostart" && hasHelpFlag(flags)) {
-    printDaemonUsage(process.stdout)
-    return
-  }
-
-  if (command === "relay") {
-    const badRelay = flags.find((flag) => flag !== "--pty" && flag !== "--preamble")
-    if (badRelay !== undefined) {
-      process.stderr.write(`${CLI_NAME} daemon relay: bad option "${badRelay}"\n\n`)
-      printDaemonUsage(process.stderr)
-      process.exit(2)
-    }
-    const pty = argvHasFlag(flags, "--pty")
-    const { ensureDaemonReachable } = await import("@sma1lboy/rove-daemon/client/daemon-process")
-    const { ensurePtyHostReachable } = await import("@sma1lboy/rove-daemon/client/pty-process")
-    const target = pty ? await ensurePtyHostReachable() : await ensureDaemonReachable(undefined, "autospawn")
-    const { connect } = await import("node:net")
-    const socket = connect(target)
-    if (argvHasFlag(flags, "--preamble")) process.stdout.write(RELAY_PREAMBLE)
-    process.stdin.pipe(socket)
-    socket.pipe(process.stdout)
-    await new Promise<void>((resolve) => {
-      socket.on("close", () => resolve())
-      process.stdin.on("end", () => socket.end())
-    })
-    process.exit(0)
-  }
-
-  if (command === "autostart") {
-    const { autostartCommand } = await import("./daemon-autostart.ts")
-    return autostartCommand(flags)
-  }
-
-  const badFlag = flags.find(
-    (flag) =>
-      !(command === "start" && argvHasFlag([flag], "--resident")) && !(command === "status" && flag === "--json"),
-  )
-  const resident = switchFlag(flags, "--resident")
-  if (badFlag !== undefined || resident === undefined) {
-    process.stderr.write(`${CLI_NAME} daemon ${command}: bad option "${badFlag ?? flags.join(" ")}"\n\n`)
-    printDaemonUsage(process.stderr)
-    process.exit(2)
-  }
-
-  if (command === "status") {
-    const asJson = argvHasFlag(flags, "--json")
-    const client = new RoveDaemonClient(socketPath)
-    try {
-      const status = await client.request<Record<string, unknown>>("daemon.status")
-      console.log(JSON.stringify({ ...status, relayPreamble: true }, null, 2))
-    } catch {
-      const pid = await readPidFile(pidPath)
-      if (asJson) {
-        console.log(JSON.stringify({ running: false, socketPath, stalePid: pid ?? null }, null, 2))
-      } else if (pid) {
-        console.log(`${CLI_NAME} daemon: no daemon socket at ${socketPath} (stale pidfile pid=${pid})`)
-      } else {
-        console.log(`${CLI_NAME} daemon: no daemon running at ${socketPath}`)
-      }
-      process.exitCode = 1
-    } finally {
-      client.close()
-    }
-    return
-  }
-
-  if (command === "stop") {
-    const client = new RoveDaemonClient(socketPath)
-    let requested = false
-    try {
-      const foreign = await foreignHomeOf(client)
-      if (foreign !== null) {
-        console.error(`${CLI_NAME} daemon: ${foreignHomeMessage(foreign, socketPath)}`)
-        process.exitCode = 1
-        return
-      }
-      await client.request("daemon.stop", { homeDir: resolveDaemonHomeDir() })
-      requested = true
-    } catch (err) {
-      if (err instanceof Error && err.name === FOREIGN_HOME_STOP_REFUSED) {
-        console.error(`${CLI_NAME} daemon: ${err.message}`)
-        process.exitCode = 1
-        return
-      }
+async function runDaemonStatus(flags: readonly string[], socketPath: string, pidPath: string): Promise<void> {
+  const asJson = argvHasFlag(flags, "--json")
+  const client = new RoveDaemonClient(socketPath)
+  try {
+    const status = await client.request<Record<string, unknown>>("daemon.status")
+    console.log(JSON.stringify({ ...status, relayPreamble: true }, null, 2))
+  } catch {
+    const pid = await readPidFile(pidPath)
+    if (asJson) {
+      console.log(JSON.stringify({ running: false, socketPath, stalePid: pid ?? null }, null, 2))
+    } else if (pid) {
+      console.log(`${CLI_NAME} daemon: no daemon socket at ${socketPath} (stale pidfile pid=${pid})`)
+    } else {
       console.log(`${CLI_NAME} daemon: no daemon running at ${socketPath}`)
-    } finally {
-      client.close()
     }
-    if (requested) {
-      const deadline = Date.now() + 3_000
-      while (existsSync(socketPath) && Date.now() < deadline) {
-        await delay(25)
-      }
-      console.log(`${CLI_NAME} daemon: stop requested`)
+    process.exitCode = 1
+  } finally {
+    client.close()
+  }
+}
+
+async function runDaemonStop(socketPath: string): Promise<void> {
+  const client = new RoveDaemonClient(socketPath)
+  let requested = false
+  try {
+    const foreign = await foreignHomeOf(client)
+    if (foreign !== null) {
+      console.error(`${CLI_NAME} daemon: ${foreignHomeMessage(foreign, socketPath)}`)
+      process.exitCode = 1
+      return
     }
-    return
+    await client.request("daemon.stop", { homeDir: resolveDaemonHomeDir() })
+    requested = true
+  } catch (err) {
+    if (err instanceof Error && err.name === FOREIGN_HOME_STOP_REFUSED) {
+      console.error(`${CLI_NAME} daemon: ${err.message}`)
+      process.exitCode = 1
+      return
+    }
+    console.log(`${CLI_NAME} daemon: no daemon running at ${socketPath}`)
+  } finally {
+    client.close()
   }
-
-  if (command === "restart") {
-    await restartDaemon()
-    console.log(`${CLI_NAME} daemon: restarted, listening on ${socketPath}`)
-    return
+  if (requested) {
+    const deadline = Date.now() + 3_000
+    while (existsSync(socketPath) && Date.now() < deadline) {
+      await delay(25)
+    }
+    console.log(`${CLI_NAME} daemon: stop requested`)
   }
+}
 
+async function runDaemonStart(socketPath: string, pidPath: string, resident: boolean): Promise<void> {
   rotateLogIfNeeded(defaultDaemonLogPath())
 
   installDaemonCrashHandlers()
@@ -234,4 +190,54 @@ export async function runDaemonSubcommand(argv: readonly string[]): Promise<void
   }
   process.once("SIGINT", () => void shutdown())
   process.once("SIGTERM", () => void shutdown())
+}
+
+export async function runDaemonSubcommand(argv: readonly string[]): Promise<void> {
+  const [command = "status", ...flags] = argv
+  const socketPath = defaultDaemonSocketPath()
+  const pidPath = defaultDaemonPidPath()
+
+  if (command === "--help" || command === "-h" || command === "help") {
+    printDaemonUsage(process.stdout)
+    return
+  }
+
+  if (!SUBCOMMAND_VERBS.daemon.includes(command)) {
+    process.stderr.write(`${CLI_NAME} daemon: unknown command "${command}"\n\n`)
+    printDaemonUsage(process.stderr)
+    process.exit(2)
+  }
+
+  if (command !== "autostart" && hasHelpFlag(flags)) {
+    printDaemonUsage(process.stdout)
+    return
+  }
+
+  if (command === "relay") return runDaemonRelay(flags)
+
+  if (command === "autostart") {
+    const { autostartCommand } = await import("./daemon-autostart.ts")
+    return autostartCommand(flags)
+  }
+
+  const badFlag = flags.find(
+    (flag) =>
+      !(command === "start" && argvHasFlag([flag], "--resident")) && !(command === "status" && flag === "--json"),
+  )
+  const resident = switchFlag(flags, "--resident")
+  if (badFlag !== undefined || resident === undefined) {
+    process.stderr.write(`${CLI_NAME} daemon ${command}: bad option "${badFlag ?? flags.join(" ")}"\n\n`)
+    printDaemonUsage(process.stderr)
+    process.exit(2)
+  }
+
+  if (command === "status") return runDaemonStatus(flags, socketPath, pidPath)
+  if (command === "stop") return runDaemonStop(socketPath)
+  if (command === "restart") {
+    await restartDaemon()
+    console.log(`${CLI_NAME} daemon: restarted, listening on ${socketPath}`)
+    return
+  }
+
+  await runDaemonStart(socketPath, pidPath, resident)
 }

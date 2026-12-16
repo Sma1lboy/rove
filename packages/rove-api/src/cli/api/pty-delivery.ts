@@ -97,6 +97,111 @@ export async function deliverOnceInitDone(
   )
 }
 
+async function deliverToExistingEngine(
+  rpc: PtyHostRpc,
+  target: { readonly id: string; readonly engineBin?: string },
+  existingKey: string,
+  sessions: readonly PtySessionInfo[],
+  cwd: string,
+  prompt: string,
+  snapshot?: PsSnapshot,
+): Promise<DeliveredPrompt> {
+  const pid = sessions.find((s) => s.key === existingKey)?.pid
+  const presence = await enginePresence(pid, target.engineBin, snapshot)
+  if (presence.kind === "unknown") {
+    throw engineProbeFailedError(`task ${target.id}'s engine tab (${existingKey})`)
+  }
+  if (presence.kind !== "engine") {
+    const waited = await deliverOnceInitDone(rpc, existingKey, target.engineBin, cwd, prompt, snapshot)
+    if (waited) return waited
+    throw new ApiError(
+      `task ${target.id}'s engine tab (${existingKey}) has no live engine process — its engine exited into a plain shell`,
+      "ENGINE_NOT_RUNNING",
+      {
+        hint: "start a new conversation for this prompt with `add --no-worktree`",
+        nextCommandArgs: ["api", "add", "--parent", target.id, "--no-worktree", "--prompt", prompt],
+      },
+    )
+  }
+  const outcome = await deliverToKey(rpc, existingKey, prompt, { vendor: presence.vendor })
+  return { session: existingKey, pane: existingKey, started: false, ...outcomeFields(outcome) }
+}
+
+async function awaitFreshLaunchOutcome(
+  rpc: PtyHostRpc,
+  target: { readonly engineBin?: string },
+  launch: EngineSessionLaunch,
+  open: Awaited<ReturnType<typeof openAdmittedEngine>>,
+  prompt: string,
+  disclose: { readonly frozenTabs?: ReturnType<typeof restoredTabsOf> },
+  snapshot?: PsSnapshot,
+): Promise<DeliveredPrompt> {
+  const started = open.created !== false || open.respawned === true
+  if (!open.alive) {
+    return {
+      session: launch.key,
+      pane: launch.key,
+      started,
+      engineReady: false,
+      delivered: false,
+      ...disclose,
+    }
+  }
+  if (launch.firstMessage) {
+    const outcome = await pastePromptWhenEngineUp(rpc, launch.key, target.engineBin, launch.firstMessage, {
+      initMarkerPath: launch.initMarkerPath,
+      initTimeoutMs: launch.initTimeoutMs,
+    })
+    return { session: launch.key, pane: launch.key, started, ...outcomeFields(outcome), ...disclose }
+  }
+  if (open.created === false && open.respawned !== true) {
+    const outcome = await pastePromptWhenEngineUp(rpc, launch.key, target.engineBin, prompt, { snapshot })
+    return { session: launch.key, pane: launch.key, started, ...outcomeFields(outcome), ...disclose }
+  }
+  const pendingInit: DeliveredPrompt = {
+    session: launch.key,
+    pane: launch.key,
+    started,
+    engineReady: false,
+    delivered: true,
+    reason: "repo init script is still running; the engine has not started yet",
+    ...disclose,
+  }
+  if (launch.initMarkerPath && !initMarkerSaysFinished(launch.initMarkerPath)) return pendingInit
+  const enginePid = await awaitEngineProcess(rpc, launch.key, target.engineBin, {
+    timeoutMs: ENGINE_START_PROBE_MS,
+    intervalMs: ENGINE_START_POLL_MS,
+    snapshot,
+  })
+  if (enginePid === null) {
+    if (
+      launch.initMarkerPath &&
+      !initMarkerSaysFinished(launch.initMarkerPath) &&
+      (await listSessions(rpc)).some((session) => session.key === launch.key && session.alive) &&
+      !initMarkerSaysFinished(launch.initMarkerPath)
+    ) {
+      return pendingInit
+    }
+    return {
+      session: launch.key,
+      pane: launch.key,
+      started,
+      engineReady: false,
+      delivered: false,
+      reason: (await hostedSessionFailureLine(rpc, launch.key)) ?? ENGINE_NOT_OBSERVED_REASON,
+      ...disclose,
+    }
+  }
+  return {
+    session: launch.key,
+    pane: launch.key,
+    started,
+    engineReady: true,
+    delivered: true,
+    ...disclose,
+  }
+}
+
 export async function deliverHostedPrompt(
   rpc: PtyHostRpc,
   target: {
@@ -116,27 +221,7 @@ export async function deliverHostedPrompt(
 ): Promise<DeliveredPrompt> {
   const { sessions = [] } = await rpc.request<{ sessions?: PtySessionInfo[] }>("pty.list", {})
   const existingKey = findEngineKey(sessions, target.id, target.engineBin, target.scope)
-  if (existingKey) {
-    const pid = sessions.find((s) => s.key === existingKey)?.pid
-    const presence = await enginePresence(pid, target.engineBin, opts?.snapshot)
-    if (presence.kind === "unknown") {
-      throw engineProbeFailedError(`task ${target.id}'s engine tab (${existingKey})`)
-    }
-    if (presence.kind !== "engine") {
-      const waited = await deliverOnceInitDone(rpc, existingKey, target.engineBin, cwd, prompt, opts?.snapshot)
-      if (waited) return waited
-      throw new ApiError(
-        `task ${target.id}'s engine tab (${existingKey}) has no live engine process — its engine exited into a plain shell`,
-        "ENGINE_NOT_RUNNING",
-        {
-          hint: "start a new conversation for this prompt with `add --no-worktree`",
-          nextCommandArgs: ["api", "add", "--parent", target.id, "--no-worktree", "--prompt", prompt],
-        },
-      )
-    }
-    const outcome = await deliverToKey(rpc, existingKey, prompt, { vendor: presence.vendor })
-    return { session: existingKey, pane: existingKey, started: false, ...outcomeFields(outcome) }
-  }
+  if (existingKey) return deliverToExistingEngine(rpc, target, existingKey, sessions, cwd, prompt, opts?.snapshot)
 
   const aliveTabs = sessions.filter((s) => s.alive && isTaskKey(s.key, target.id)).map((s) => s.key)
   if (aliveTabs.length > 0 && !target.firstConversation) {
@@ -171,78 +256,7 @@ export async function deliverHostedPrompt(
     },
   )
   try {
-    if (!open.alive) {
-      return {
-        session: launch.key,
-        pane: launch.key,
-        started: open.created !== false || open.respawned === true,
-        engineReady: false,
-        delivered: false,
-        ...disclose,
-      }
-    }
-    if (launch.firstMessage) {
-      const outcome = await pastePromptWhenEngineUp(rpc, launch.key, target.engineBin, launch.firstMessage, {
-        initMarkerPath: launch.initMarkerPath,
-        initTimeoutMs: launch.initTimeoutMs,
-      })
-      return {
-        session: launch.key,
-        pane: launch.key,
-        started: open.created !== false || open.respawned === true,
-        ...outcomeFields(outcome),
-        ...disclose,
-      }
-    }
-    const started = open.created !== false || open.respawned === true
-    if (open.created === false && open.respawned !== true) {
-      const outcome = await pastePromptWhenEngineUp(rpc, launch.key, target.engineBin, prompt, {
-        snapshot: opts?.snapshot,
-      })
-      return { session: launch.key, pane: launch.key, started, ...outcomeFields(outcome), ...disclose }
-    }
-    const pendingInit: DeliveredPrompt = {
-      session: launch.key,
-      pane: launch.key,
-      started,
-      engineReady: false,
-      delivered: true,
-      reason: "repo init script is still running; the engine has not started yet",
-      ...disclose,
-    }
-    if (launch.initMarkerPath && !initMarkerSaysFinished(launch.initMarkerPath)) return pendingInit
-    const enginePid = await awaitEngineProcess(rpc, launch.key, target.engineBin, {
-      timeoutMs: ENGINE_START_PROBE_MS,
-      intervalMs: ENGINE_START_POLL_MS,
-      snapshot: opts?.snapshot,
-    })
-    if (enginePid === null) {
-      if (
-        launch.initMarkerPath &&
-        !initMarkerSaysFinished(launch.initMarkerPath) &&
-        (await listSessions(rpc)).some((session) => session.key === launch.key && session.alive) &&
-        !initMarkerSaysFinished(launch.initMarkerPath)
-      ) {
-        return pendingInit
-      }
-      return {
-        session: launch.key,
-        pane: launch.key,
-        started,
-        engineReady: false,
-        delivered: false,
-        reason: (await hostedSessionFailureLine(rpc, launch.key)) ?? ENGINE_NOT_OBSERVED_REASON,
-        ...disclose,
-      }
-    }
-    return {
-      session: launch.key,
-      pane: launch.key,
-      started,
-      engineReady: true,
-      delivered: true,
-      ...disclose,
-    }
+    return await awaitFreshLaunchOutcome(rpc, target, launch, open, prompt, disclose, opts?.snapshot)
   } finally {
     await rpc.request("pty.detach", { key: launch.key }).catch(() => {})
   }

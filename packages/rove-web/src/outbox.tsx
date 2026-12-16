@@ -1,12 +1,11 @@
 import { useEffect, useMemo } from "react"
 import { flyFromComposer } from "./bot-hello.tsx"
-import { botTab, isBot } from "./bots.ts"
-import { BridgeRequestError } from "./bridge.ts"
 import { liveKey } from "./headless-live.ts"
 import { t } from "./i18n/index.ts"
 import { MarkdownView } from "./markdown-view.tsx"
 import type { AppModel } from "./model.ts"
-import { createStore, useStore } from "./store.ts"
+import { type Unsent, deliver, edit, landed, outbox, pending, sendError, sendNow, since, tip } from "./outbox-store.ts"
+import { useStore } from "./store.ts"
 import { draftKey, getDraft, setDraft } from "./term-drafts.ts"
 import { type Entry, splitImageRefs } from "./transcript-data.ts"
 import { ImageRef } from "./transcript-image.tsx"
@@ -17,180 +16,20 @@ import { Dots } from "./ui/dots.tsx"
 import { Icon } from "./ui/icon.tsx"
 import * as s from "./ui/transcript.ts"
 
-export interface Unsent {
-  readonly id: number
-  readonly text: string
-  readonly failed?: string | { readonly unconfirmed: true }
-  readonly waits?: boolean
-  readonly hold?: boolean
-  readonly queueId?: string
-  readonly followUp?: string
-  readonly sending?: boolean
-  readonly cleared?: boolean
-}
+export {
+  type SendReply,
+  type Unsent,
+  deliver,
+  flies,
+  keptOutbox,
+  landed,
+  outbox,
+  queueRead,
+  sendError,
+  sendNow,
+} from "./outbox-store.ts"
 
-export interface SendReply {
-  readonly delivered: boolean
-  readonly queued?: boolean
-  readonly queueId?: string
-  readonly followUp?: string
-  readonly reason?: string
-}
-
-type Held = Readonly<Record<string, readonly Unsent[]>>
-const KEPT = "rove.outbox"
-const disk = typeof sessionStorage === "undefined" ? null : sessionStorage
-
-export function keptOutbox(raw: string | null): { items: Held; since: [number, number][] } {
-  try {
-    const kept = JSON.parse(raw ?? "") as { items?: Held; since?: [number, number][] }
-    if (kept.items && Array.isArray(kept.since)) {
-      const items = Object.fromEntries(
-        Object.entries(kept.items).map(([key, list]) => [
-          key,
-          list.map((item): Unsent => {
-            if (item.hold && !item.queueId && !item.failed) return { ...item, failed: t("chatbar.notArrived") }
-            if (item.waits && !item.hold && item.failed === t("chatbar.notArrived"))
-              return { ...item, failed: { unconfirmed: true } }
-            return item
-          }),
-        ]),
-      )
-      return { items, since: kept.since }
-    }
-  } catch {
-    return { items: {}, since: [] }
-  }
-  return { items: {}, since: [] }
-}
-
-const kept = keptOutbox(disk?.getItem(KEPT) ?? null)
-export const outbox = createStore<Held>(kept.items)
-const shown = new Set<string>()
-const since = new Map<number, number>(kept.since)
-const tip = new Map<string, number>()
-const squash = (text: string): string => text.replace(/\s+/g, "")
-let ids = Math.max(0, ...kept.since.map(([id]) => id))
-outbox.subscribe(() => {
-  const items = outbox.get()
-  const live = new Set(Object.values(items).flatMap((list) => list.map((item) => item.id)))
-  disk?.setItem(KEPT, JSON.stringify({ items, since: [...since].filter(([id]) => live.has(id)) }))
-})
-const pending = new Map<number, Promise<SendReply>>()
 const STUCK_MS = 4000
-
-export const flies = (entry: Entry): boolean =>
-  entry.role === "user" && Date.now() - Date.parse(entry.at) < 6000 && !shown.has(squash(entry.text))
-
-function edit(key: string, change: (items: readonly Unsent[]) => readonly Unsent[]): void {
-  outbox.set({ ...outbox.get(), [key]: change(outbox.get()[key] ?? []) })
-}
-
-export function sendError(err: unknown): string {
-  const code = err instanceof BridgeRequestError ? err.code : undefined
-  if (code === "UNKNOWN_OP") return t("layout.composerOldBridge")
-  if (code === "AWAITING_PERMISSION") return t("layout.composerAtMenu")
-  if (code === "TAB_NOT_FOUND" || code === "ENGINE_NOT_RUNNING" || code === "NO_ENGINE_TAB")
-    return t("layout.composerNoEngine")
-  return err instanceof Error ? err.message : String(err)
-}
-
-export function landed(waiting: readonly Unsent[], from: ReadonlyMap<number, number>, entries: readonly Entry[]) {
-  const last = entries.at(-1)?.index ?? -1
-  return waiting.filter((item) => {
-    if (item.hold || typeof item.failed === "string") return false
-    const mark = from.get(item.id) ?? -1
-    const otherConversation = mark > last
-    const clear = /^\/clear\b/i.test(item.text.trim())
-    if (clear && (otherConversation || (item.cleared && entries.length === 0))) return true
-    const after = entries.filter((entry) => entry.index > (otherConversation ? -1 : mark))
-    return after.some(
-      (entry) =>
-        (entry.role === "assistant" && !item.waits) ||
-        (entry.compaction !== undefined && !item.waits && /^\/compact\b/i.test(item.text.trim())) ||
-        (entry.role === "user" && squash(entry.text).includes(squash(item.text))),
-    )
-  })
-}
-
-export function queueRead(key: string, seen: readonly Unsent[]): void {
-  if (seen.some((item) => item.queueId))
-    edit(key, (items) => items.filter((item) => !item.queueId || !seen.includes(item)))
-}
-
-export async function sendNow(model: AppModel, taskId: string, tabId: string, id: number): Promise<void> {
-  const key = liveKey(taskId, tabId)
-  const mark = (sending: boolean) =>
-    edit(key, (items) => items.map((item) => (item.id === id ? { ...item, sending } : item)))
-  mark(true)
-  try {
-    const send = pending.get(id)
-    if (send && !(await send).delivered) return
-    const item = outbox.get()[key]?.find((item) => item.id === id && !item.failed)
-    if (item)
-      await model.client.request("tab.interrupt", {
-        taskId,
-        tabId,
-        ...(item.followUp ? { followUp: item.followUp } : {}),
-      })
-  } catch (err) {
-    mark(false)
-    throw err
-  }
-}
-
-export async function deliver(
-  model: AppModel,
-  taskId: string,
-  tabId: string,
-  prompt: string,
-  waits: boolean,
-  { again, hold = false }: { again?: number; hold?: boolean } = {},
-): Promise<SendReply> {
-  const key = liveKey(taskId, tabId)
-  const id = again ?? ++ids
-  shown.add(squash(prompt))
-  since.set(id, tip.get(key) ?? -1)
-  edit(key, (items) => [
-    ...items.filter((item) => item.id !== id),
-    { id, text: prompt, ...(waits ? { waits } : {}), ...(hold ? { hold } : {}) },
-  ])
-  const fail = (failed: string) =>
-    edit(key, (items) => items.map((item) => (item.id === id ? { ...item, failed } : item)))
-  try {
-    const bot = isBot(model.tasks.get()?.tasks.find((row) => row.id === taskId))
-    const ask = (tab: boolean) =>
-      model.client.request<SendReply>("tab.send", {
-        taskId,
-        ...(tab ? { tabId } : {}),
-        prompt,
-        ...(hold ? { queue: true } : {}),
-        ...(bot && waits && !hold && tab ? { followUp: true } : {}),
-      })
-    const coldStart = bot && tabId === botTab([]) && !model.tabs.get()[taskId]?.some((tab) => tab.kind === "engine")
-    const cold = (err: unknown) => coldStart && err instanceof BridgeRequestError && err.code === "TAB_NOT_FOUND"
-    const request = ask(true).catch((err) => (cold(err) ? ask(false) : Promise.reject(err)))
-    pending.set(id, request)
-    const res = await request
-    if (res.followUp)
-      edit(key, (items) => items.map((item) => (item.id === id ? { ...item, followUp: res.followUp } : item)))
-    else if (res.queued)
-      edit(key, (items) =>
-        items.map((item) => (item.id === id ? { ...item, hold: true, queueId: res.queueId ?? String(id) } : item)),
-      )
-    else if (res.delivered && hold)
-      edit(key, (items) => items.map((item) => (item.id === id ? { ...item, hold: false, sending: true } : item)))
-    else if (!res.delivered) fail(t("layout.composerNotSent", { reason: res.reason ?? "" }))
-    else if (/^\/clear\b/i.test(prompt.trim()))
-      edit(key, (items) => items.map((item) => (item.id === id ? { ...item, cleared: true } : item)))
-    return res
-  } catch (err) {
-    fail(sendError(err))
-    throw err
-  } finally {
-    pending.delete(id)
-  }
-}
 
 function Sent({ model, text }: { model: AppModel; text: string }) {
   const said = splitImageRefs(text)

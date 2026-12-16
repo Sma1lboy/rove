@@ -6,16 +6,7 @@ interface LocalProxyShimOptions {
   readonly relayed: boolean
 }
 
-export function buildLocalProxyShim(opts: LocalProxyShimOptions): string {
-  const grant = JSON.stringify(opts.grant)
-  const port = Math.trunc(opts.port)
-  const relayed = opts.relayed ? "true" : "false"
-  const maxFrame = PROXY_MAX_RELAY_FRAME_BYTES
-  const script = `(function(){
-if(window.__rovePortProxy)return;
-window.__rovePortProxy=1;
-var G=${grant},P=${port},R=${relayed},MAX=${maxFrame},PRE="/__port/"+G;
-function isLoop(h){return h==="localhost"||h==="127.0.0.1"||h==="[::1]"||h.endsWith(".localhost")}
+const SHIM_MATCH_HELPERS = `function isLoop(h){return h==="localhost"||h==="127.0.0.1"||h==="[::1]"||h.endsWith(".localhost")}
 function portOf(u){return Number(u.port||(u.protocol==="https:"||u.protocol==="wss:"?443:80))}
 function matchLocal(raw){
   try{
@@ -33,8 +24,9 @@ var hasSw=!!(navigator.serviceWorker&&navigator.serviceWorker.controller);
 if(hasSw&&(location.pathname===PRE||location.pathname.startsWith(PRE+"/"))){
   var real=(location.pathname.slice(PRE.length)||"/")+location.search+location.hash;
   try{history.replaceState(history.state,"",real)}catch(_){}
-}
-var OrigWS=window.WebSocket;
+}`
+
+const SHIM_WEBSOCKET = `var OrigWS=window.WebSocket;
 if(OrigWS){
   var RelayWS=function(url,protocols){
     var m=matchLocal(typeof url==="string"?url:String(url));
@@ -117,8 +109,9 @@ if(OrigWS){
   RelayWS.CONNECTING=0;RelayWS.OPEN=1;RelayWS.CLOSING=2;RelayWS.CLOSED=3;
   RelayWS.prototype=OrigWS.prototype;
   window.WebSocket=RelayWS;
-}
-if(!R&&!hasSw){
+}`
+
+const SHIM_HTTP_FALLBACK = `if(!R&&!hasSw){
   var origFetch=window.fetch;
   if(origFetch){
     window.fetch=function(input,init){
@@ -146,7 +139,20 @@ if(!R&&!hasSw){
     ProxyES.prototype=OrigES.prototype;
     window.EventSource=ProxyES;
   }
-}
+}`
+
+export function buildLocalProxyShim(opts: LocalProxyShimOptions): string {
+  const grant = JSON.stringify(opts.grant)
+  const port = Math.trunc(opts.port)
+  const relayed = opts.relayed ? "true" : "false"
+  const maxFrame = PROXY_MAX_RELAY_FRAME_BYTES
+  const script = `(function(){
+if(window.__rovePortProxy)return;
+window.__rovePortProxy=1;
+var G=${grant},P=${port},R=${relayed},MAX=${maxFrame},PRE="/__port/"+G;
+${SHIM_MATCH_HELPERS}
+${SHIM_WEBSOCKET}
+${SHIM_HTTP_FALLBACK}
 })();`
   return `<script>${script}</script>`
 }

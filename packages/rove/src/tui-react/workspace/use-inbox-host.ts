@@ -30,7 +30,7 @@ function episodeSignature(items: readonly AttentionInboxItem[]): string {
   return items.map(episodeKey).sort().join("\n")
 }
 
-export function useInboxHost(args: {
+type InboxHostArgs = {
   orchestrator: RemoteOrchestrator
   items: readonly AttentionInboxItem[]
   tasks: readonly Task[]
@@ -41,7 +41,44 @@ export function useInboxHost(args: {
   openAutomations: () => void
   focusWorkspace: () => void
   notifyError: (message: string) => void
-}) {
+}
+
+function openInboxItemAction(args: InboxHostArgs, item: AttentionInboxItem, knownAvailable?: boolean): void {
+  const orch = args.orchestrator
+  if (isRoutineInboxState(item.state)) {
+    notifyInboxRpcFailure(updateEpisode(item, orch, "read"), "mark read", args.notifyError)
+    if (args.dialog.stack.length > 0) args.dialog.clear({ refocus: false })
+    args.openAutomations()
+    return
+  }
+
+  const gate = item.state === "decision_needed" ? item.detail?.gate : undefined
+  if (gate && !gate.undelivered && item.taskId !== null) {
+    notifyInboxRpcFailure(updateEpisode(item, orch, "read"), "mark read", args.notifyError)
+    const taskTitle = orch.getTask(item.taskId)?.title ?? item.taskId
+    void GateDecisionDialog.show(args.dialog, { gate, taskTitle }).then((answer) => {
+      if (!answer) return
+      orch
+        .answerGate(gate.id, answer)
+        .catch((err) => args.notifyError(t("gates.toast.answerFailed", { error: userFacingErrorMessage(err) })))
+    })
+    return
+  }
+
+  const taskId = item.taskId
+  if (taskId === null) return
+  const task = orch.getTask(taskId)
+  const available =
+    knownAvailable ?? isAttentionInboxItemAvailable(item, task, (tabId) => taskTabExists(args.kv, taskId, tabId))
+
+  if (!requestInboxItemOpen(item, available, orch, args.notifyError)) return
+  if (args.dialog.stack.length > 0) args.dialog.clear({ refocus: false })
+  args.selectTask(taskId)
+  if (item.tabId) requestTabActivation(taskId, item.tabId)
+  args.focusWorkspace()
+}
+
+export function useInboxHost(args: InboxHostArgs) {
   const { orchestrator: orch } = args
   const tabsRev = useAccessor(tabsRevision)
   const { availableItems } = useMemo(() => {
@@ -53,39 +90,8 @@ export function useInboxHost(args: {
   const counts = attentionInboxCounts(availableItems)
   const notifyErrorRef = useLatest(args.notifyError)
 
-  function openItem(item: AttentionInboxItem, knownAvailable?: boolean): void {
-    if (isRoutineInboxState(item.state)) {
-      notifyInboxRpcFailure(updateEpisode(item, orch, "read"), "mark read", args.notifyError)
-      if (args.dialog.stack.length > 0) args.dialog.clear({ refocus: false })
-      args.openAutomations()
-      return
-    }
-
-    const gate = item.state === "decision_needed" ? item.detail?.gate : undefined
-    if (gate && !gate.undelivered && item.taskId !== null) {
-      notifyInboxRpcFailure(updateEpisode(item, orch, "read"), "mark read", args.notifyError)
-      const taskTitle = orch.getTask(item.taskId)?.title ?? item.taskId
-      void GateDecisionDialog.show(args.dialog, { gate, taskTitle }).then((answer) => {
-        if (!answer) return
-        orch
-          .answerGate(gate.id, answer)
-          .catch((err) => args.notifyError(t("gates.toast.answerFailed", { error: userFacingErrorMessage(err) })))
-      })
-      return
-    }
-
-    const taskId = item.taskId
-    if (taskId === null) return
-    const task = orch.getTask(taskId)
-    const available =
-      knownAvailable ?? isAttentionInboxItemAvailable(item, task, (tabId) => taskTabExists(args.kv, taskId, tabId))
-
-    if (!requestInboxItemOpen(item, available, orch, args.notifyError)) return
-    if (args.dialog.stack.length > 0) args.dialog.clear({ refocus: false })
-    args.selectTask(taskId)
-    if (item.tabId) requestTabActivation(taskId, item.tabId)
-    args.focusWorkspace()
-  }
+  const openItem = (item: AttentionInboxItem, knownAvailable?: boolean): void =>
+    openInboxItemAction(args, item, knownAvailable)
 
   function openTask(taskId: string, tabId: string | null): void {
     if (args.dialog.stack.length > 0) args.dialog.clear({ refocus: false })
@@ -94,17 +100,13 @@ export function useInboxHost(args: {
     args.focusWorkspace()
   }
 
-  function closeItem(item: AttentionInboxItem): void {
-    notifyInboxRpcFailure(updateEpisode(item, orch, "handle"), "dismiss", args.notifyError)
-  }
-
   function show(): void {
     AttentionInboxDialog.show(args.dialog, {
       orchestrator: orch,
       selectedId: args.selectedId,
       onOpen: openItem,
       onOpenTask: openTask,
-      onDelete: closeItem,
+      onDelete: (item) => notifyInboxRpcFailure(updateEpisode(item, orch, "handle"), "dismiss", args.notifyError),
       onLater: (item) =>
         notifyInboxRpcFailure(
           updateEpisode(item, orch, item.later ? "restore" : "later"),

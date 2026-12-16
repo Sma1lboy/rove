@@ -321,6 +321,137 @@ function parsePaneOpenArgs(args: readonly string[]): {
   return { positional, modId, entrypoint, task }
 }
 
+async function runModPaneCmd(args: string[]): Promise<void> {
+  const [sub, ...paneArgs] = args
+  if (sub === "open") {
+    const parsed = parsePaneOpenArgs(paneArgs)
+    let modId = parsed.modId
+    let entrypoint = parsed.entrypoint
+    if (!modId || !entrypoint) {
+      if (!parsed.positional) {
+        throw new ModUsageError(
+          "pane open needs <mod-id.pane-id> (or --mod <id> --entrypoint <pane-id>) [--task <task-id>]",
+        )
+      }
+      ;({ modId, entrypoint } = resolvePaneQualified(parsed.positional))
+    }
+    await openPane(modId, entrypoint, parsed.task)
+    return
+  }
+  printUsage(process.stderr)
+  process.exit(2)
+}
+
+function runModActionCmd(args: string[]): void {
+  const [sub, ...actionArgs] = args
+  if (!sub || sub === "--help" || sub === "-h" || sub === "help") {
+    printUsage(sub ? process.stdout : process.stderr)
+    if (!sub) process.exit(2)
+    return
+  }
+  if (sub === "list") {
+    if (actionArgs.includes("--help") || actionArgs.includes("-h")) {
+      printUsage(process.stdout)
+      return
+    }
+    listActions(flagValue(actionArgs, "--mod"))
+    return
+  }
+  if (sub === "invoke") {
+    if (!actionArgs[0] || actionArgs[0] === "--help" || actionArgs[0] === "-h") {
+      if (actionArgs[0]) {
+        printUsage(process.stdout)
+        return
+      }
+      throw new ModUsageError("action invoke needs <mod-id.action-id>")
+    }
+    invokeAction(actionArgs[0], actionArgs.slice(1))
+    return
+  }
+  printUsage(process.stderr)
+  process.exit(2)
+}
+
+async function dispatchModCommand(command: string | undefined, args: string[]): Promise<void> {
+  switch (command) {
+    case "install": {
+      const parsed = parseInstallArgs(args)
+      if (isBuiltin(parsed.spec)) {
+        console.log(setBuiltinMod(parsed.spec, true))
+        return
+      }
+      await installMod(parsed.spec, { yes: parsed.yes, ref: parsed.ref })
+      return
+    }
+    case "link": {
+      if (!args[0]) throw new ModUsageError("link needs a directory")
+      linkMod(args[0])
+      return
+    }
+    case "list":
+      listMods()
+      return
+    case "search": {
+      const { searchMarketplace } = await import("./mod-search.ts")
+      await searchMarketplace(args.find((a) => !a.startsWith("-")))
+      return
+    }
+    case "outdated": {
+      const { printOutdated } = await import("./mod-update.ts")
+      printOutdated()
+      return
+    }
+    case "update": {
+      const { updateMods } = await import("./mod-update.ts")
+      await updateMods(
+        args.filter((a) => !a.startsWith("-")),
+        { all: args.includes("--all"), yes: args.includes("--yes") || args.includes("-y") },
+      )
+      return
+    }
+    case "enable":
+    case "disable": {
+      if (!args[0]) throw new ModUsageError(`${command} needs a mod id`)
+      if (isBuiltin(args[0])) console.log(setBuiltinMod(args[0], command === "enable"))
+      else setEnabled(args[0], command === "enable")
+      return
+    }
+    case "unlink": {
+      if (!args[0]) throw new ModUsageError("unlink needs a mod id")
+      unlink(args[0])
+      return
+    }
+    case "uninstall": {
+      if (!args[0]) throw new ModUsageError("uninstall needs a mod id or owner/repo spec")
+      if (isBuiltin(args[0])) console.log(setBuiltinMod(args[0], false))
+      else uninstall(args[0])
+      return
+    }
+    case "config-dir": {
+      if (!args[0]) throw new ModUsageError("config-dir needs a mod id")
+      requireEntry(args[0])
+      console.log(modConfigDir(args[0]))
+      return
+    }
+    case "log": {
+      const { id, count } = parseLogArgs(args)
+      tailLog(id, count)
+      return
+    }
+    case "pane":
+      await runModPaneCmd(args)
+      return
+    case "action":
+      runModActionCmd(args)
+      return
+    default: {
+      const isHelp = command === undefined || command === "help" || command === "--help" || command === "-h"
+      printUsage(isHelp ? process.stdout : process.stderr)
+      if (!isHelp) process.exit(2)
+    }
+  }
+}
+
 export async function runModSubcommand(rest: string[]): Promise<void> {
   const [command, ...args] = rest
   if (command !== undefined && !SUBCOMMAND_VERBS.mod.includes(command)) {
@@ -334,129 +465,7 @@ export async function runModSubcommand(rest: string[]): Promise<void> {
     return
   }
   try {
-    switch (command) {
-      case "install": {
-        const parsed = parseInstallArgs(args)
-        if (isBuiltin(parsed.spec)) {
-          console.log(setBuiltinMod(parsed.spec, true))
-          return
-        }
-        await installMod(parsed.spec, { yes: parsed.yes, ref: parsed.ref })
-        return
-      }
-      case "link": {
-        if (!args[0]) throw new ModUsageError("link needs a directory")
-        linkMod(args[0])
-        return
-      }
-      case "list":
-        listMods()
-        return
-      case "search": {
-        const { searchMarketplace } = await import("./mod-search.ts")
-        await searchMarketplace(args.find((a) => !a.startsWith("-")))
-        return
-      }
-      case "outdated": {
-        const { printOutdated } = await import("./mod-update.ts")
-        printOutdated()
-        return
-      }
-      case "update": {
-        const { updateMods } = await import("./mod-update.ts")
-        await updateMods(
-          args.filter((a) => !a.startsWith("-")),
-          { all: args.includes("--all"), yes: args.includes("--yes") || args.includes("-y") },
-        )
-        return
-      }
-      case "enable":
-      case "disable": {
-        if (!args[0]) throw new ModUsageError(`${command} needs a mod id`)
-        if (isBuiltin(args[0])) console.log(setBuiltinMod(args[0], command === "enable"))
-        else setEnabled(args[0], command === "enable")
-        return
-      }
-      case "unlink": {
-        if (!args[0]) throw new ModUsageError("unlink needs a mod id")
-        unlink(args[0])
-        return
-      }
-      case "uninstall": {
-        if (!args[0]) throw new ModUsageError("uninstall needs a mod id or owner/repo spec")
-        if (isBuiltin(args[0])) console.log(setBuiltinMod(args[0], false))
-        else uninstall(args[0])
-        return
-      }
-      case "config-dir": {
-        if (!args[0]) throw new ModUsageError("config-dir needs a mod id")
-        requireEntry(args[0])
-        console.log(modConfigDir(args[0]))
-        return
-      }
-      case "log": {
-        const { id, count } = parseLogArgs(args)
-        tailLog(id, count)
-        return
-      }
-      case "pane": {
-        const [sub, ...paneArgs] = args
-        if (sub === "open") {
-          const parsed = parsePaneOpenArgs(paneArgs)
-          let modId = parsed.modId
-          let entrypoint = parsed.entrypoint
-          if (!modId || !entrypoint) {
-            if (!parsed.positional) {
-              throw new ModUsageError(
-                "pane open needs <mod-id.pane-id> (or --mod <id> --entrypoint <pane-id>) [--task <task-id>]",
-              )
-            }
-            ;({ modId, entrypoint } = resolvePaneQualified(parsed.positional))
-          }
-          await openPane(modId, entrypoint, parsed.task)
-          return
-        }
-        printUsage(process.stderr)
-        process.exit(2)
-        return
-      }
-      case "action": {
-        const [sub, ...actionArgs] = args
-        if (!sub || sub === "--help" || sub === "-h" || sub === "help") {
-          printUsage(sub ? process.stdout : process.stderr)
-          if (!sub) process.exit(2)
-          return
-        }
-        if (sub === "list") {
-          if (actionArgs.includes("--help") || actionArgs.includes("-h")) {
-            printUsage(process.stdout)
-            return
-          }
-          listActions(flagValue(actionArgs, "--mod"))
-          return
-        }
-        if (sub === "invoke") {
-          if (!actionArgs[0] || actionArgs[0] === "--help" || actionArgs[0] === "-h") {
-            if (actionArgs[0]) {
-              printUsage(process.stdout)
-              return
-            }
-            throw new ModUsageError("action invoke needs <mod-id.action-id>")
-          }
-          invokeAction(actionArgs[0], actionArgs.slice(1))
-          return
-        }
-        printUsage(process.stderr)
-        process.exit(2)
-        return
-      }
-      default: {
-        const isHelp = command === undefined || command === "help" || command === "--help" || command === "-h"
-        printUsage(isHelp ? process.stdout : process.stderr)
-        if (!isHelp) process.exit(2)
-        return
-      }
-    }
+    await dispatchModCommand(command, args)
   } catch (err) {
     if (err instanceof ModUsageError) {
       console.error(`${CLI_NAME} mod: ${err.message}\nRun ${CLI_NAME} mod --help for usage.`)

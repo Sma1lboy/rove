@@ -48,6 +48,68 @@ export interface TabStripMenu {
   readonly overlay: ReactNode
 }
 
+async function confirmAndCloseOtherTabs(
+  deps: TabStripMenuDeps,
+  dialog: ReturnType<typeof useDialog>,
+  kv: ReturnType<typeof useKV>,
+  notif: ReturnType<typeof useNotifications>,
+  t: ReturnType<typeof useT>,
+  tabId: string,
+): Promise<void> {
+  const count = deps.tabs.length - 1
+  if (count < 1) return
+  const ok = await DialogConfirm.show(
+    dialog,
+    t("terminal.tab.closeOthersTitle"),
+    t("terminal.tab.closeOthersBody", { count: String(count) }),
+    t("terminal.tab.closeOthersCancel"),
+    t("terminal.tab.closeOthersConfirm"),
+    { danger: true },
+  )
+  if (ok !== true) return
+  if (closeOtherTaskTabs(kv, deps.taskId, tabId) === 0)
+    notif.notify({ kind: "error", taskId: deps.taskId, tabId, title: t("terminal.tab.tabGone") })
+}
+
+async function copyTabText(
+  taskId: string,
+  tabId: string,
+  text: string,
+  doneKey: string,
+  renderer: ReturnType<typeof useRenderer>,
+  notif: ReturnType<typeof useNotifications>,
+  t: ReturnType<typeof useT>,
+): Promise<void> {
+  const copied = await copyTextToSystemClipboard(text, (payload) => renderer?.copyToClipboardOSC52(payload))
+  notif.notify({
+    kind: copied ? "done" : "error",
+    taskId,
+    tabId,
+    title: copied ? t(doneKey, { text }) : t("tasks.toast.copyFailed"),
+  })
+}
+
+async function copyTabSessionId(
+  deps: TabStripMenuDeps,
+  tabId: string,
+  renderer: ReturnType<typeof useRenderer>,
+  notif: ReturnType<typeof useNotifications>,
+  t: ReturnType<typeof useT>,
+): Promise<void> {
+  const tab = deps.tabs.find((candidate) => candidate.id === tabId)
+  if (tab?.kind !== "engine") return
+  const sessionId = await tabSessionId(tab, tab.vendor ?? deps.vendor, deps.worktree, deps.origin)
+  if (sessionId) await copyTabText(deps.taskId, tabId, sessionId, "tasks.toast.copiedSession", renderer, notif, t)
+  else
+    notif.notify({
+      kind: "error",
+      taskId: deps.taskId,
+      tabId,
+      title: t("terminal.tab.noSessionYet"),
+      hint: t("terminal.tab.noSessionYetHint"),
+    })
+}
+
 export function useTabStripMenu(deps: TabStripMenuDeps): TabStripMenu {
   const t = useT()
   const kv = useKV()
@@ -72,47 +134,6 @@ export function useTabStripMenu(deps: TabStripMenuDeps): TabStripMenu {
 
   useGlobalMouseDown(menu !== null, close)
 
-  const closeOthers = async (tabId: string): Promise<void> => {
-    const count = deps.tabs.length - 1
-    if (count < 1) return
-    const ok = await DialogConfirm.show(
-      dialog,
-      t("terminal.tab.closeOthersTitle"),
-      t("terminal.tab.closeOthersBody", { count: String(count) }),
-      t("terminal.tab.closeOthersCancel"),
-      t("terminal.tab.closeOthersConfirm"),
-      { danger: true },
-    )
-    if (ok !== true) return
-    if (closeOtherTaskTabs(kv, deps.taskId, tabId) === 0)
-      notif.notify({ kind: "error", taskId: deps.taskId, tabId, title: t("terminal.tab.tabGone") })
-  }
-
-  const copy = async (tabId: string, text: string, doneKey: string): Promise<void> => {
-    const copied = await copyTextToSystemClipboard(text, (payload) => renderer?.copyToClipboardOSC52(payload))
-    notif.notify({
-      kind: copied ? "done" : "error",
-      taskId: deps.taskId,
-      tabId,
-      title: copied ? t(doneKey, { text }) : t("tasks.toast.copyFailed"),
-    })
-  }
-
-  const copySessionId = async (tabId: string): Promise<void> => {
-    const tab = deps.tabs.find((candidate) => candidate.id === tabId)
-    if (tab?.kind !== "engine") return
-    const sessionId = await tabSessionId(tab, tab.vendor ?? deps.vendor, deps.worktree, deps.origin)
-    if (sessionId) await copy(tabId, sessionId, "tasks.toast.copiedSession")
-    else
-      notif.notify({
-        kind: "error",
-        taskId: deps.taskId,
-        tabId,
-        title: t("terminal.tab.noSessionYet"),
-        hint: t("terminal.tab.noSessionYetHint"),
-      })
-  }
-
   const fire = (action: TabStripMenuAction | undefined): void => {
     if (!menu || action === undefined) return
     const tabId = menu.tabId
@@ -120,9 +141,10 @@ export function useTabStripMenu(deps: TabStripMenuDeps): TabStripMenu {
     if (action === "rename") deps.rename()
     else if (action === "continueEngine") deps.continueEngine()
     else if (action === "close") deps.closeActive()
-    else if (action === "closeOthers") void closeOthers(tabId)
-    else if (action === "copySessionId") void copySessionId(tabId)
-    else void copy(tabId, tabAddress(deps.taskId, tabId), "tasks.toast.copiedTab")
+    else if (action === "closeOthers") void confirmAndCloseOtherTabs(deps, dialog, kv, notif, t, tabId)
+    else if (action === "copySessionId") void copyTabSessionId(deps, tabId, renderer, notif, t)
+    else
+      void copyTabText(deps.taskId, tabId, tabAddress(deps.taskId, tabId), "tasks.toast.copiedTab", renderer, notif, t)
   }
 
   const move = (delta: 1 | -1): void => {

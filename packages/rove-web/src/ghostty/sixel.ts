@@ -51,12 +51,58 @@ function hls(h: number, l: number, s: number): number {
 
 const packRgb = (r: number, g: number, b: number) => (r << 16) | (g << 8) | b
 
-export function decodeSixel(data: Uint8Array): SixelImage | null {
+function createVt340Palette(): Map<number, number> {
   const palette = new Map<number, number>()
   for (let i = 0; i < VT340.length; i++) {
     const [r, g, b] = VT340[i] as [number, number, number]
     palette.set(i, packRgb(pct(r), pct(g), pct(b)))
   }
+  return palette
+}
+
+function readSixelNumbers(data: Uint8Array, start: number): { readonly nums: number[]; readonly next: number } {
+  const nums: number[] = []
+  let cur = 0
+  let any = false
+  let i = start
+  for (; i < data.length; i++) {
+    const c = data[i] as number
+    if (c >= 0x30 && c <= 0x39) {
+      cur = cur * 10 + (c - 0x30)
+      any = true
+    } else if (c === 0x3b) {
+      nums.push(cur)
+      cur = 0
+      any = false
+    } else break
+  }
+  if (any || nums.length) nums.push(cur)
+  return { nums, next: i }
+}
+
+function pixelsToRgba(
+  pixels: Int32Array,
+  stride: number,
+  width: number,
+  height: number,
+): Uint8ClampedArray<ArrayBuffer> {
+  const rgba = new Uint8ClampedArray(width * height * 4)
+  for (let y = 0; y < height; y++) {
+    for (let px = 0; px < width; px++) {
+      const v = pixels[y * stride + px] as number
+      if (v < 0) continue
+      const o = (y * width + px) * 4
+      rgba[o] = v >> 16
+      rgba[o + 1] = (v >> 8) & 255
+      rgba[o + 2] = v & 255
+      rgba[o + 3] = 255
+    }
+  }
+  return rgba
+}
+
+export function decodeSixel(data: Uint8Array): SixelImage | null {
+  const palette = createVt340Palette()
   let width = 0
   let height = 0
   let pixels = new Int32Array(256 * 256).fill(-1)
@@ -75,22 +121,9 @@ export function decodeSixel(data: Uint8Array): SixelImage | null {
   let band = 0
   let i = 0
   const num = (): number[] => {
-    const out: number[] = []
-    let cur = 0
-    let any = false
-    for (; i < data.length; i++) {
-      const c = data[i] as number
-      if (c >= 0x30 && c <= 0x39) {
-        cur = cur * 10 + (c - 0x30)
-        any = true
-      } else if (c === 0x3b) {
-        out.push(cur)
-        cur = 0
-        any = false
-      } else break
-    }
-    if (any || out.length) out.push(cur)
-    return out
+    const res = readSixelNumbers(data, i)
+    i = res.next
+    return res.nums
   }
   const paint = (bits: number, asked: number) => {
     const count = Math.min(asked, MAX_SIDE - x)
@@ -148,17 +181,5 @@ export function decodeSixel(data: Uint8Array): SixelImage | null {
     } else i++
   }
   if (width === 0 || height === 0) return null
-  const rgba = new Uint8ClampedArray(width * height * 4)
-  for (let y = 0; y < height; y++) {
-    for (let px = 0; px < width; px++) {
-      const v = pixels[y * stride + px] as number
-      if (v < 0) continue
-      const o = (y * width + px) * 4
-      rgba[o] = v >> 16
-      rgba[o + 1] = (v >> 8) & 255
-      rgba[o + 2] = v & 255
-      rgba[o + 3] = 255
-    }
-  }
-  return { width, height, rgba }
+  return { width, height, rgba: pixelsToRgba(pixels, stride, width, height) }
 }

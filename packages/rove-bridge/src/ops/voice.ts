@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
-import { roveStateDir } from "@sma1lboy/rove-core/env.ts"
 import { BridgeError } from "../protocol.ts"
 import { flag, sendReason, tabId, taskId } from "./args.ts"
 import type { Args, BridgeApi, OpContext, OpTable } from "./types.ts"
+import { voiceDir, voicePort } from "./voice-sidecar.ts"
 
 const MAX_WAV_HEX = 5 * 1024 * 1024
 const TIMEOUT_MS = 120_000
@@ -12,29 +12,12 @@ const HEX = /^[0-9a-f]+$/
 const CONVERSATION_CHARS = 20_000
 const CONVERSATION_MS = 1500
 
-export function voiceDir(): string {
-  return process.env.ROVE_VOICE_HOME || join(roveStateDir(), "voice")
-}
-
-export function voicePort(): number {
-  const raw = Number(process.env.ROVE_VOICE_PORT || "")
-  return Number.isInteger(raw) && raw > 0 && raw < 65_536 ? raw : 8791
-}
-
 function voiceToken(): string | null {
   try {
     return readFileSync(join(voiceDir(), "token"), "utf8").trim() || null
   } catch {
     return null
   }
-}
-
-export interface VoiceHealth {
-  readonly up: boolean
-  readonly ready: boolean
-  readonly model: string | null
-  readonly warmMs: number | null
-  readonly error: string | null
 }
 
 interface VoiceTranscript {
@@ -78,25 +61,6 @@ const isLearned = (value: unknown): value is LearnedTerm =>
   typeof value.term === "string" &&
   "spoken" in value &&
   typeof value.spoken === "string"
-
-const DOWN: VoiceHealth = { up: false, ready: false, model: null, warmMs: null, error: null }
-
-export async function voiceHealth(): Promise<VoiceHealth> {
-  try {
-    const res = await fetch(`http://127.0.0.1:${voicePort()}/health`, { signal: AbortSignal.timeout(2000) })
-    if (!res.ok) return DOWN
-    const body = (await res.json()) as { ready?: boolean; model?: string; warm_ms?: number | null; error?: string }
-    return {
-      up: true,
-      ready: body.ready === true,
-      model: body.model ?? null,
-      warmMs: body.warm_ms ?? null,
-      error: body.error ?? null,
-    }
-  } catch {
-    return DOWN
-  }
-}
 
 async function post(path: string, payload?: unknown, revive = true): Promise<Record<string, unknown>> {
   const token = voiceToken()

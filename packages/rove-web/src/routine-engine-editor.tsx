@@ -12,6 +12,61 @@ import { Swap } from "./ui/motion.tsx"
 type Choice = { vendor: string; model?: string }
 type Update = { engine: string; model: string; effort: string; engineFallback?: string }
 
+function EngineChoiceRow(props: {
+  row: Choice
+  index: number
+  total: number
+  label: string
+  value: string
+  busy: boolean
+  onChange: () => void
+  onMove: (to?: number) => void
+}) {
+  const { row, index, total, label, value, busy } = props
+  return (
+    <div key={row.vendor} className="flex min-w-0 items-center gap-2">
+      <Swap on={index + value} className="min-w-0 flex-1 wrap-anywhere">
+        <span className="mr-2 text-meta text-muted-foreground">{label}</span>
+        {value}
+      </Swap>
+      <Button hit="tight" disabled={busy} onClick={props.onChange}>
+        {t("pages.routineChangeEngine")}
+      </Button>
+      {total > 1 && (
+        <div className="flex shrink-0 gap-1">
+          <Button
+            variant="icon"
+            title={t("pages.routineEarlier")}
+            aria-label={t("pages.routineEarlier")}
+            disabled={busy || index === 0}
+            onClick={() => props.onMove(index - 1)}
+          >
+            <Icon name="arrow-up" />
+          </Button>
+          <Button
+            variant="icon"
+            title={t("pages.routineLater")}
+            aria-label={t("pages.routineLater")}
+            disabled={busy || index === total - 1}
+            onClick={() => props.onMove(index + 1)}
+          >
+            <Icon name="arrow-down" />
+          </Button>
+          <Button
+            variant="icon"
+            title={t("pages.routineRemoveEngine")}
+            aria-label={t("pages.routineRemoveEngine")}
+            disabled={busy}
+            onClick={() => props.onMove()}
+          >
+            <Mark is="x" />
+          </Button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function routineEngineEditor(props: {
   model: AppModel
   routine: Automation
@@ -74,46 +129,17 @@ export function routineEngineEditor(props: {
         const name = props.engineNames.find((e) => e.id === row.vendor)?.name ?? row.vendor
         const value = [name, row.model, i === 0 ? routine.modelEffort : null].filter(Boolean).join(" · ")
         return (
-          <div key={row.vendor} className="flex min-w-0 items-center gap-2">
-            <Swap on={i + value} className="min-w-0 flex-1 wrap-anywhere">
-              <span className="mr-2 text-meta text-muted-foreground">{label}</span>
-              {value}
-            </Swap>
-            <Button hit="tight" disabled={busy} onClick={() => change(i)}>
-              {t("pages.routineChangeEngine")}
-            </Button>
-            {choices.length > 1 && (
-              <div className="flex shrink-0 gap-1">
-                <Button
-                  variant="icon"
-                  title={t("pages.routineEarlier")}
-                  aria-label={t("pages.routineEarlier")}
-                  disabled={busy || i === 0}
-                  onClick={() => move(i, i - 1)}
-                >
-                  <Icon name="arrow-up" />
-                </Button>
-                <Button
-                  variant="icon"
-                  title={t("pages.routineLater")}
-                  aria-label={t("pages.routineLater")}
-                  disabled={busy || i === choices.length - 1}
-                  onClick={() => move(i, i + 1)}
-                >
-                  <Icon name="arrow-down" />
-                </Button>
-                <Button
-                  variant="icon"
-                  title={t("pages.routineRemoveEngine")}
-                  aria-label={t("pages.routineRemoveEngine")}
-                  disabled={busy}
-                  onClick={() => move(i)}
-                >
-                  <Mark is="x" />
-                </Button>
-              </div>
-            )}
-          </div>
+          <EngineChoiceRow
+            key={row.vendor}
+            row={row}
+            index={i}
+            total={choices.length}
+            label={label}
+            value={value}
+            busy={busy}
+            onChange={() => change(i)}
+            onMove={(to) => move(i, to)}
+          />
         )
       })}
       <Button

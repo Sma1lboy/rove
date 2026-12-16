@@ -10,8 +10,6 @@ import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
 import { argvHasFlag, hasHelpFlag, matchFlagValue, parseStrictInt, switchFlag } from "@sma1lboy/rove-core/lib/argv.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { loadMcpConfig, patchMcpConfig } from "@sma1lboy/rove-core/state/mcp.ts"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { defaultDaemonSocketPath } from "@sma1lboy/rove-daemon/daemon/paths"
 import {
   DEFAULT_MCP_MODE,
   mcpEndpointUrl,
@@ -20,6 +18,7 @@ import {
 } from "@sma1lboy/rove-daemon/mcp/config"
 import { loadOrCreateMcpToken, readMcpToken } from "@sma1lboy/rove-daemon/mcp/token"
 import type { McpBindHost, McpMode, McpServerStatus, McpTokenInfo } from "@sma1lboy/rove-daemon/mcp/types"
+import { defaultDaemonRequest } from "./daemon-request.ts"
 
 const CLI_NAME = ROVE_PRODUCT_NAME
 
@@ -61,15 +60,6 @@ function usage(): string {
     "  readonly   Discovery and read verbs only (no mutations)",
     "",
   ].join("\n")
-}
-
-async function defaultDaemonRequest<T = unknown>(name: string, payload?: unknown): Promise<T> {
-  const client = new RoveDaemonClient(defaultDaemonSocketPath())
-  try {
-    return await client.request<T>(name as never, payload)
-  } finally {
-    client.close()
-  }
 }
 
 async function reloadDaemonBestEffort(
@@ -158,17 +148,215 @@ function offlineStatus(): McpServerStatus {
   }
 }
 
+interface McpRuntime {
+  readonly out: Pick<typeof process.stdout, "write">
+  readonly err: Pick<typeof process.stderr, "write">
+  readonly stdin?: NodeJS.ReadableStream
+  readonly daemonRequest: <T = unknown>(name: string, payload?: unknown) => Promise<T>
+  readonly startStdio: (opts: McpStdioOptions) => Promise<void>
+  readonly fail: (message: string, code?: number) => never
+}
+
+async function handleMcpStatus(rt: McpRuntime, rest: readonly string[]): Promise<void> {
+  const asJson = switchFlag(rest, "--json")
+  if (asJson === undefined) return rt.fail("--json takes true or false")
+  const bad = rest.find((a) => !argvHasFlag([a], "--json"))
+  if (bad) return rt.fail(`unknown flag "${bad}"`)
+
+  let live: McpServerStatus | null = null
+  try {
+    live = await rt.daemonRequest<McpServerStatus>("mcp.status", {})
+  } catch {
+    live = null
+  }
+  const status = live ?? offlineStatus()
+  if (asJson) rt.out.write(`${JSON.stringify(status, null, 2)}\n`)
+  else rt.out.write(formatStatusText(status, live !== null))
+}
+
+async function handleMcpEnable(rt: McpRuntime, rest: readonly string[]): Promise<void> {
+  const { mode, rest: afterMode } = parseModeOption(rest, rt.fail)
+  let port: number | undefined
+  let host: McpBindHost | undefined
+  for (let i = 0; i < afterMode.length; i++) {
+    const arg = afterMode[i] as string
+    const portMatch = matchFlagValue(afterMode, i, ["--port"])
+    if (portMatch.matched) {
+      const parsed = parseStrictInt(portMatch.value, { min: 0, max: 65535 })
+      if (parsed === undefined) return rt.fail(`invalid --port "${portMatch.value ?? ""}"`)
+      port = parsed
+      i = portMatch.nextIndex
+      continue
+    }
+    const hostMatch = matchFlagValue(afterMode, i, ["--host"])
+    if (hostMatch.matched) {
+      const valid = validateMcpBindHost(hostMatch.value)
+      if (!valid) {
+        return rt.fail(`--host must be a literal loopback IP ("127.0.0.1" or "::1"), got "${hostMatch.value ?? ""}"`)
+      }
+      host = valid
+      i = hostMatch.nextIndex
+      continue
+    }
+    return rt.fail(`unknown flag "${arg}"`)
+  }
+  const saved = patchMcpConfig({
+    enabled: true,
+    ...(host !== undefined ? { host } : {}),
+    ...(port !== undefined ? { port } : {}),
+    ...(mode !== undefined ? { mode } : {}),
+  })
+  loadOrCreateMcpToken()
+  const live = await reloadDaemonBestEffort(rt.daemonRequest)
+  if (live?.running && live.endpointUrl) {
+    rt.out.write(`MCP HTTP server enabled and listening on ${live.endpointUrl} (mode=${live.mode})\n`)
+  } else if (live?.lastError) {
+    return rt.fail(`failed to bind MCP HTTP server: ${live.lastError}`, 1)
+  } else {
+    rt.out.write(
+      `MCP HTTP server enabled in config (${mcpEndpointUrl(saved.host, saved.port)}, mode=${saved.mode}); start or restart the daemon to bind\n`,
+    )
+  }
+  rt.out.write(
+    `Run \`${CLI_NAME} mcp config --transport http --show-token\` or \`${CLI_NAME} mcp token\` for credentials.\n`,
+  )
+}
+
+async function handleMcpToken(rt: McpRuntime, rest: readonly string[]): Promise<void> {
+  const rotate = switchFlag(rest, "--rotate")
+  if (rotate === undefined) return rt.fail("--rotate takes true or false")
+  const asJson = switchFlag(rest, "--json")
+  if (asJson === undefined) return rt.fail("--json takes true or false")
+  const bad = rest.find((a) => !argvHasFlag([a], "--rotate") && !argvHasFlag([a], "--json"))
+  if (bad) return rt.fail(`unknown flag "${bad}"`)
+
+  let info: McpTokenInfo | null = null
+  try {
+    info = await rt.daemonRequest<McpTokenInfo>(rotate ? "mcp.rotateToken" : "mcp.token", {})
+  } catch {
+    info = null
+  }
+  if (!info) {
+    const cfg = loadMcpConfig()
+    const token = loadOrCreateMcpToken(undefined, rotate)
+    info = {
+      token,
+      endpointUrl: mcpEndpointUrl(cfg.host, cfg.port),
+      host: cfg.host,
+      port: cfg.port,
+      mode: cfg.mode,
+      enabled: cfg.enabled,
+      running: false,
+    }
+  }
+  if (asJson) rt.out.write(`${JSON.stringify(info, null, 2)}\n`)
+  else rt.out.write(`${info.token}\n`)
+}
+
+async function handleMcpConfig(rt: McpRuntime, rest: readonly string[]): Promise<void> {
+  const { mode, rest: afterMode } = parseModeOption(rest, rt.fail)
+  let client: McpClientKind = "claude-desktop"
+  let transport: McpTransportKind = "stdio"
+  let showToken = false
+
+  for (let i = 0; i < afterMode.length; i++) {
+    const arg = afterMode[i] as string
+    const clientMatch = matchFlagValue(afterMode, i, ["--client"])
+    if (clientMatch.matched) {
+      if (!MCP_CLIENT_KINDS.includes(clientMatch.value as McpClientKind)) {
+        return rt.fail(`--client must be one of ${MCP_CLIENT_KINDS.join(", ")}, got "${clientMatch.value ?? ""}"`)
+      }
+      client = clientMatch.value as McpClientKind
+      i = clientMatch.nextIndex
+      continue
+    }
+    const transportMatch = matchFlagValue(afterMode, i, ["--transport"])
+    if (transportMatch.matched) {
+      if (transportMatch.value !== "stdio" && transportMatch.value !== "http") {
+        return rt.fail(`--transport must be "stdio" or "http", got "${transportMatch.value ?? ""}"`)
+      }
+      transport = transportMatch.value
+      i = transportMatch.nextIndex
+      continue
+    }
+    if (argvHasFlag([arg], "--show-token")) {
+      const parsed = switchFlag([arg], "--show-token")
+      if (parsed === undefined) return rt.fail("--show-token takes true or false")
+      showToken = parsed
+      continue
+    }
+    return rt.fail(`unknown flag "${arg}"`)
+  }
+
+  const cfg = loadMcpConfig()
+  let endpointUrl = mcpEndpointUrl(cfg.host, cfg.port)
+  let token: string | null = null
+  if (transport === "http") {
+    try {
+      const live = await rt.daemonRequest<McpServerStatus>("mcp.status", {})
+      if (live.endpointUrl) endpointUrl = live.endpointUrl
+    } catch {}
+    if (showToken) {
+      try {
+        token = (await rt.daemonRequest<McpTokenInfo>("mcp.token", {})).token
+      } catch {
+        token = loadOrCreateMcpToken()
+      }
+    }
+  }
+
+  rt.out.write(
+    renderMcpClientConfig({
+      client,
+      transport,
+      mode: mode ?? (transport === "http" ? cfg.mode : DEFAULT_MCP_MODE),
+      endpointUrl,
+      token,
+      cliName: CLI_NAME,
+    }),
+  )
+}
+
+function handleMcpTools(rt: McpRuntime, rest: readonly string[]): void {
+  const { mode, rest: afterMode } = parseModeOption(rest, rt.fail)
+  const asJson = switchFlag(afterMode, "--json")
+  if (asJson === undefined) rt.fail("--json takes true or false")
+  const bad = afterMode.find((a) => !argvHasFlag([a], "--json"))
+  if (bad) rt.fail(`unknown flag "${bad}"`)
+
+  const resolvedMode = mode ?? DEFAULT_MCP_MODE
+  const tools = buildMcpTools(resolvedMode)
+  if (asJson) {
+    rt.out.write(`${JSON.stringify({ mode: resolvedMode, count: tools.length, tools }, null, 2)}\n`)
+    return
+  }
+  rt.out.write(`MCP tools in "${resolvedMode}" mode (${tools.length}):\n`)
+  for (const tool of tools) {
+    const tags = [
+      tool.annotations.readOnlyHint ? "read" : null,
+      tool.annotations.destructiveHint ? "destructive" : null,
+    ].filter(Boolean)
+    const tagText = tags.length > 0 ? ` [${tags.join(",")}]` : ""
+    rt.out.write(`  ${tool.name}${tagText}\t${tool.description}\n`)
+  }
+}
+
 export async function runMcpSubcommand(argv: readonly string[], deps: McpCliDeps = {}): Promise<void> {
   const out = deps.stdout ?? process.stdout
   const err = deps.stderr ?? process.stderr
   const exit = deps.exit ?? ((code: number) => process.exit(code))
-  const daemonRequest = deps.daemonRequest ?? defaultDaemonRequest
-  const startStdio = deps.runStdio ?? runMcpStdio
-
   const fail = (message: string, code = 2): never => {
     err.write(`${CLI_NAME} mcp: ${message}\n`)
     if (code === 2) err.write(`\n${usage()}`)
     return exit(code)
+  }
+  const rt: McpRuntime = {
+    out,
+    err,
+    stdin: deps.stdin,
+    daemonRequest: deps.daemonRequest ?? defaultDaemonRequest,
+    startStdio: deps.runStdio ?? runMcpStdio,
+    fail,
   }
 
   const first = argv[0]
@@ -181,9 +369,7 @@ export async function runMcpSubcommand(argv: readonly string[], deps: McpCliDeps
   const verb = isBareServe ? "serve" : first
   const rest = isBareServe ? argv : argv.slice(1)
 
-  if (!SUBCOMMAND_VERBS.mcp.includes(verb)) {
-    return fail(`unknown command "${verb}"`)
-  }
+  if (!SUBCOMMAND_VERBS.mcp.includes(verb)) return fail(`unknown command "${verb}"`)
   if (hasHelpFlag(rest)) {
     out.write(usage())
     return
@@ -192,208 +378,24 @@ export async function runMcpSubcommand(argv: readonly string[], deps: McpCliDeps
   if (verb === "serve") {
     const { mode, rest: leftovers } = parseModeOption(rest, fail)
     if (leftovers.length > 0) return fail(`unknown flag or argument "${leftovers[0]}"`)
-    await startStdio({
+    await rt.startStdio({
       mode: mode ?? DEFAULT_MCP_MODE,
-      input: deps.stdin,
+      input: rt.stdin,
       output: out,
       errorOutput: err,
     })
     return
   }
-
-  if (verb === "status") {
-    const asJson = switchFlag(rest, "--json")
-    if (asJson === undefined) return fail("--json takes true or false")
-    const bad = rest.find((a) => !argvHasFlag([a], "--json"))
-    if (bad) return fail(`unknown flag "${bad}"`)
-
-    let live: McpServerStatus | null = null
-    try {
-      live = await daemonRequest<McpServerStatus>("mcp.status", {})
-    } catch {
-      live = null
-    }
-    const status = live ?? offlineStatus()
-    if (asJson) out.write(`${JSON.stringify(status, null, 2)}\n`)
-    else out.write(formatStatusText(status, live !== null))
-    return
-  }
-
-  if (verb === "enable") {
-    const { mode, rest: afterMode } = parseModeOption(rest, fail)
-    let port: number | undefined
-    let host: McpBindHost | undefined
-    for (let i = 0; i < afterMode.length; i++) {
-      const arg = afterMode[i] as string
-      const portMatch = matchFlagValue(afterMode, i, ["--port"])
-      if (portMatch.matched) {
-        const parsed = parseStrictInt(portMatch.value, { min: 0, max: 65535 })
-        if (parsed === undefined) return fail(`invalid --port "${portMatch.value ?? ""}"`)
-        port = parsed
-        i = portMatch.nextIndex
-        continue
-      }
-      const hostMatch = matchFlagValue(afterMode, i, ["--host"])
-      if (hostMatch.matched) {
-        const valid = validateMcpBindHost(hostMatch.value)
-        if (!valid) {
-          return fail(`--host must be a literal loopback IP ("127.0.0.1" or "::1"), got "${hostMatch.value ?? ""}"`)
-        }
-        host = valid
-        i = hostMatch.nextIndex
-        continue
-      }
-      return fail(`unknown flag "${arg}"`)
-    }
-    const saved = patchMcpConfig({
-      enabled: true,
-      ...(host !== undefined ? { host } : {}),
-      ...(port !== undefined ? { port } : {}),
-      ...(mode !== undefined ? { mode } : {}),
-    })
-    loadOrCreateMcpToken()
-    const live = await reloadDaemonBestEffort(daemonRequest)
-    if (live?.running && live.endpointUrl) {
-      out.write(`MCP HTTP server enabled and listening on ${live.endpointUrl} (mode=${live.mode})\n`)
-    } else if (live?.lastError) {
-      return fail(`failed to bind MCP HTTP server: ${live.lastError}`, 1)
-    } else {
-      out.write(
-        `MCP HTTP server enabled in config (${mcpEndpointUrl(saved.host, saved.port)}, mode=${saved.mode}); start or restart the daemon to bind\n`,
-      )
-    }
-    out.write(
-      `Run \`${CLI_NAME} mcp config --transport http --show-token\` or \`${CLI_NAME} mcp token\` for credentials.\n`,
-    )
-    return
-  }
-
+  if (verb === "status") return handleMcpStatus(rt, rest)
+  if (verb === "enable") return handleMcpEnable(rt, rest)
   if (verb === "disable") {
     if (rest.length > 0) return fail(`unexpected argument "${rest[0]}"`)
     patchMcpConfig({ enabled: false })
-    await reloadDaemonBestEffort(daemonRequest)
+    await reloadDaemonBestEffort(rt.daemonRequest)
     out.write("MCP HTTP server disabled\n")
     return
   }
-
-  if (verb === "token") {
-    const rotate = switchFlag(rest, "--rotate")
-    if (rotate === undefined) return fail("--rotate takes true or false")
-    const asJson = switchFlag(rest, "--json")
-    if (asJson === undefined) return fail("--json takes true or false")
-    const bad = rest.find((a) => !argvHasFlag([a], "--rotate") && !argvHasFlag([a], "--json"))
-    if (bad) return fail(`unknown flag "${bad}"`)
-
-    let info: McpTokenInfo | null = null
-    try {
-      info = await daemonRequest<McpTokenInfo>(rotate ? "mcp.rotateToken" : "mcp.token", {})
-    } catch {
-      info = null
-    }
-    if (!info) {
-      const cfg = loadMcpConfig()
-      const token = loadOrCreateMcpToken(undefined, rotate)
-      info = {
-        token,
-        endpointUrl: mcpEndpointUrl(cfg.host, cfg.port),
-        host: cfg.host,
-        port: cfg.port,
-        mode: cfg.mode,
-        enabled: cfg.enabled,
-        running: false,
-      }
-    }
-    if (asJson) out.write(`${JSON.stringify(info, null, 2)}\n`)
-    else out.write(`${info.token}\n`)
-    return
-  }
-
-  if (verb === "config") {
-    const { mode, rest: afterMode } = parseModeOption(rest, fail)
-    let client: McpClientKind = "claude-desktop"
-    let transport: McpTransportKind = "stdio"
-    let showToken = false
-
-    for (let i = 0; i < afterMode.length; i++) {
-      const arg = afterMode[i] as string
-      const clientMatch = matchFlagValue(afterMode, i, ["--client"])
-      if (clientMatch.matched) {
-        if (!MCP_CLIENT_KINDS.includes(clientMatch.value as McpClientKind)) {
-          return fail(`--client must be one of ${MCP_CLIENT_KINDS.join(", ")}, got "${clientMatch.value ?? ""}"`)
-        }
-        client = clientMatch.value as McpClientKind
-        i = clientMatch.nextIndex
-        continue
-      }
-      const transportMatch = matchFlagValue(afterMode, i, ["--transport"])
-      if (transportMatch.matched) {
-        if (transportMatch.value !== "stdio" && transportMatch.value !== "http") {
-          return fail(`--transport must be "stdio" or "http", got "${transportMatch.value ?? ""}"`)
-        }
-        transport = transportMatch.value
-        i = transportMatch.nextIndex
-        continue
-      }
-      if (argvHasFlag([arg], "--show-token")) {
-        const parsed = switchFlag([arg], "--show-token")
-        if (parsed === undefined) return fail("--show-token takes true or false")
-        showToken = parsed
-        continue
-      }
-      return fail(`unknown flag "${arg}"`)
-    }
-
-    const cfg = loadMcpConfig()
-    let endpointUrl = mcpEndpointUrl(cfg.host, cfg.port)
-    let token: string | null = null
-    if (transport === "http") {
-      try {
-        const live = await daemonRequest<McpServerStatus>("mcp.status", {})
-        if (live.endpointUrl) endpointUrl = live.endpointUrl
-      } catch {}
-      if (showToken) {
-        try {
-          token = (await daemonRequest<McpTokenInfo>("mcp.token", {})).token
-        } catch {
-          token = loadOrCreateMcpToken()
-        }
-      }
-    }
-
-    out.write(
-      renderMcpClientConfig({
-        client,
-        transport,
-        mode: mode ?? (transport === "http" ? cfg.mode : DEFAULT_MCP_MODE),
-        endpointUrl,
-        token,
-        cliName: CLI_NAME,
-      }),
-    )
-    return
-  }
-
-  if (verb === "tools") {
-    const { mode, rest: afterMode } = parseModeOption(rest, fail)
-    const asJson = switchFlag(afterMode, "--json")
-    if (asJson === undefined) return fail("--json takes true or false")
-    const bad = afterMode.find((a) => !argvHasFlag([a], "--json"))
-    if (bad) return fail(`unknown flag "${bad}"`)
-
-    const resolvedMode = mode ?? DEFAULT_MCP_MODE
-    const tools = buildMcpTools(resolvedMode)
-    if (asJson) {
-      out.write(`${JSON.stringify({ mode: resolvedMode, count: tools.length, tools }, null, 2)}\n`)
-      return
-    }
-    out.write(`MCP tools in "${resolvedMode}" mode (${tools.length}):\n`)
-    for (const tool of tools) {
-      const tags = [
-        tool.annotations.readOnlyHint ? "read" : null,
-        tool.annotations.destructiveHint ? "destructive" : null,
-      ].filter(Boolean)
-      const tagText = tags.length > 0 ? ` [${tags.join(",")}]` : ""
-      out.write(`  ${tool.name}${tagText}\t${tool.description}\n`)
-    }
-  }
+  if (verb === "token") return handleMcpToken(rt, rest)
+  if (verb === "config") return handleMcpConfig(rt, rest)
+  if (verb === "tools") return handleMcpTools(rt, rest)
 }

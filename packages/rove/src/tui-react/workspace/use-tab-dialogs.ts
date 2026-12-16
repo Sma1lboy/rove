@@ -35,7 +35,7 @@ import { type ChildSpawnRequest, type QuickForkSource, quickForkComposerOptions 
 import { tabTitle } from "./tab-strip"
 import { useSessionAction } from "./use-session-action"
 
-export function useTabDialogs(deps: {
+type TabDialogDeps = {
   dialog: ReturnType<typeof useDialog>
   t: (key: string, params?: Record<string, string>) => string
   state: TabsState
@@ -53,7 +53,69 @@ export function useTabDialogs(deps: {
   notifyError: (title: string) => void
   sourceDead: () => boolean
   restartActive: () => void
-}): {
+}
+
+async function runContinueEngineFlow(opts: {
+  deps: TabDialogDeps
+  latest: { readonly current: TabDialogDeps }
+  tabVendor: VendorId
+  source: ReturnType<typeof liveSourceProtocol>
+  sourceLabel: string
+  signal: AbortSignal
+  draft: ReturnType<typeof useHandoffDraft>["draft"]
+  save: ReturnType<typeof useHandoffDraft>["save"]
+}): Promise<void> {
+  const { deps, latest, tabVendor, source, sourceLabel, signal, draft, save } = opts
+  const replace = deps.sourceDead()
+  const choice = await ContinueEngineDialog.show(deps.dialog, {
+    signal,
+    source: sourceLabel,
+    defaultVendor: tabVendor,
+    draft,
+    save,
+    replace,
+    destination: deps.onSpawnChild ? "child" : "tab",
+    plan: (vendor) =>
+      planChatContinuation(
+        deps.active,
+        source,
+        vendor === tabVendor ? source : vendor,
+        deps.worktree,
+        deps.taskTitle,
+        deps.origin,
+      ),
+  })
+  if (!choice || signal.aborted) return
+  const { vendor, plan } = choice
+  const target = vendor === tabVendor ? source : vendor
+  const { state, update, pinSession } = latest.current
+  if (plan.kind === "fork") {
+    if (deps.onSpawnChild) {
+      deps.onSpawnChild({ parentTaskId: deps.taskId, vendor, tabs: forkFirstTab(vendor, target, plan.sessionId) })
+    } else update(pinSession(addForkTab(state, vendor, target, plan.sessionId), target))
+  } else if (plan.kind === "handoff") {
+    if (replace !== latest.current.sourceDead()) {
+      save({ vendor, prompt: plan.prompt })
+      deps.notifyError(deps.t("quickTask.changed"))
+      return
+    }
+    if (replace) {
+      update(pinSession(replaceTabWithHandoff(state, deps.active.id, vendor, plan.prompt), vendor))
+      latest.current.restartActive()
+    } else if (deps.onSpawnChild)
+      deps.onSpawnChild({
+        parentTaskId: deps.taskId,
+        vendor,
+        prompt: plan.prompt,
+        onSpawnFailure: () => {
+          if (!signal.aborted) save({ vendor, prompt: plan.prompt })
+        },
+      })
+    else update(pinSession(addHandoffTab(state, vendor, plan.prompt), vendor))
+  }
+}
+
+export function useTabDialogs(deps: TabDialogDeps): {
   requestRename: () => void
   requestContinue: () => void
   resumeLabel?: string
@@ -116,56 +178,16 @@ export function useTabDialogs(deps: {
   }
 
   const requestContinue = (): void => {
-    void (async () => {
-      const signal = begin()
-      const replace = deps.sourceDead()
-      const choice = await ContinueEngineDialog.show(dialog, {
-        signal,
-        source: sourceLabel(),
-        defaultVendor: tabVendor,
-        draft,
-        save,
-        replace,
-        destination: deps.onSpawnChild ? "child" : "tab",
-        plan: (vendor) =>
-          planChatContinuation(
-            active,
-            source,
-            vendor === tabVendor ? source : vendor,
-            deps.worktree,
-            deps.taskTitle,
-            deps.origin,
-          ),
-      })
-      if (!choice || signal.aborted) return
-      const { vendor, plan } = choice
-      const target = vendor === tabVendor ? source : vendor
-      const { state, update, pinSession } = latest.current
-      if (plan.kind === "fork") {
-        if (deps.onSpawnChild) {
-          deps.onSpawnChild({ parentTaskId: deps.taskId, vendor, tabs: forkFirstTab(vendor, target, plan.sessionId) })
-        } else update(pinSession(addForkTab(state, vendor, target, plan.sessionId), target))
-      } else if (plan.kind === "handoff") {
-        if (replace !== latest.current.sourceDead()) {
-          save({ vendor, prompt: plan.prompt })
-          deps.notifyError(t("quickTask.changed"))
-          return
-        }
-        if (replace) {
-          update(pinSession(replaceTabWithHandoff(state, active.id, vendor, plan.prompt), vendor))
-          latest.current.restartActive()
-        } else if (deps.onSpawnChild)
-          deps.onSpawnChild({
-            parentTaskId: deps.taskId,
-            vendor,
-            prompt: plan.prompt,
-            onSpawnFailure: () => {
-              if (!signal.aborted) save({ vendor, prompt: plan.prompt })
-            },
-          })
-        else update(pinSession(addHandoffTab(state, vendor, plan.prompt), vendor))
-      }
-    })()
+    void runContinueEngineFlow({
+      deps,
+      latest,
+      tabVendor,
+      source,
+      sourceLabel: sourceLabel(),
+      signal: begin(),
+      draft,
+      save,
+    })
   }
 
   const requestQuickFork = (): void => {

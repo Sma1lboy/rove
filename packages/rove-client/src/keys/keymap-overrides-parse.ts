@@ -94,7 +94,7 @@ export function normalizeChord(raw: string): ChordResult {
   return { chord }
 }
 
-function platformSectionNames(platform: string): string[] {
+export function platformSectionNames(platform: string): string[] {
   if (platform === "darwin") return ["darwin", "macos", "mac"]
   if (platform === "win32") return ["win32", "windows"]
   return [platform]

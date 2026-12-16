@@ -14,6 +14,8 @@ import {
   defaultShell,
   extractOscTitle,
   resolveArgv,
+  subscribePtyExit,
+  subscribePtyTitle,
 } from "./pty-types"
 import { parseAnsiSnapshot } from "./sgr"
 
@@ -173,25 +175,10 @@ export class PipeTaskPty implements TaskPtyLike {
   }
 
   onExit(cb: () => void): () => void {
-    if (this._killed) {
-      cb()
-      return () => {}
-    }
-    this.exitListeners.add(cb)
-    return () => {
-      this.exitListeners.delete(cb)
-    }
+    return subscribePtyExit(this._killed, this.exitListeners, cb)
   }
 
   onTitleChange(cb: (title: string) => void): () => void {
-    this.titleListeners.add(cb)
-    if (this._title) {
-      try {
-        cb(this._title)
-      } catch {}
-    }
-    return () => {
-      this.titleListeners.delete(cb)
-    }
+    return subscribePtyTitle(this._title, this.titleListeners, cb)
   }
 }

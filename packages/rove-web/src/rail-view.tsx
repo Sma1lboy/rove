@@ -8,11 +8,11 @@ import { openNewBot } from "./bots-dialog.tsx"
 import { botNeedsCount, isBot, loadBotFace, watchNewBots } from "./bots.ts"
 import { useEngineIcons } from "./engine-icons.ts"
 import { t, useLocale } from "./i18n/index.ts"
-import { isInboxGroup, leftToBot, openNewChannel } from "./inbox-channel.tsx"
+import { isInboxGroup, leftToBot } from "./inbox-channel.tsx"
 import { availableAttention } from "./inbox.ts"
 import { LaunchRows, useLaunches } from "./launches.tsx"
 import { enterWorkspace } from "./layout.ts"
-import { InboxDialog, openSettings as openSettingsPage } from "./lazy-views.tsx"
+import { InboxDialog, openNewChannel, openSettings as openSettingsPage } from "./lazy-views.tsx"
 import { rowCloud, useMachines } from "./machines-view.tsx"
 import type { AppModel } from "./model.ts"
 import { moveMode } from "./move-mode.ts"
@@ -57,8 +57,8 @@ import {
   type MenuItem,
   dialog,
   launchFocus,
-  menu,
   newSession,
+  openMenu,
   page,
   settingsAt,
   startNewTask,
@@ -72,10 +72,7 @@ import { tpPaneCardClass } from "./ui/theme-package.ts"
 import { UpdateChip } from "./update-view.tsx"
 import { WelcomePane } from "./welcome-view.tsx"
 
-export function openMenu(e: MouseEvent, items: readonly MenuItem[]): void {
-  e.preventDefault()
-  menu.set({ x: e.clientX, y: e.clientY, items, target: e.currentTarget as Element, fromKeyboard: e.button !== 2 })
-}
+export { openMenu } from "./ui.ts"
 
 interface RowHandlers {
   readonly onClick: (e?: MouseEvent) => void

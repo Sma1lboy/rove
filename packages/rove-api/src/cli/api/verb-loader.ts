@@ -1,6 +1,6 @@
-import type { VerbSpec } from "./types.ts"
+import { VERB_ALIASES, type VerbSpec } from "./types.ts"
 
-export const VERB_ALIASES: Readonly<Record<string, string>> = { "spawn-task": "add" }
+export { VERB_ALIASES }
 
 type VerbLoader = () => Promise<VerbSpec>
 

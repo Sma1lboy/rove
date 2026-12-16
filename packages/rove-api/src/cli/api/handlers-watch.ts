@@ -85,6 +85,85 @@ function parseUntil(raw: string): string[] {
   return states
 }
 
+type WatchEvent = EngineStateEvent & { readonly pr?: number }
+
+const SEEN_CAP = 512
+
+function writeWatchEvent(event: WatchEvent): void {
+  process.stdout.write(
+    `${JSON.stringify({
+      taskId: event.taskId,
+      ...(event.tabId ? { tabId: event.tabId } : {}),
+      state: event.state,
+      at: event.at,
+      ...(event.pr !== undefined ? { pr: event.pr } : {}),
+    })}\n`,
+  )
+}
+
+function subscribeEngineChannel(
+  daemon: ReturnType<typeof daemonOf>,
+  taskIds: ReadonlySet<string>,
+  record: (event: WatchEvent) => void,
+): () => void {
+  const seen = new Set<string>()
+  return daemon.onChannel("engine-state", (payload) => {
+    const event = payload as unknown as EngineStateEvent
+    if (!taskIds.has(event.taskId)) return
+    const key = `${event.taskId}::${event.tabId ?? ""}::${event.state}::${event.at}`
+    if (seen.has(key)) return
+    if (seen.size >= SEEN_CAP) seen.clear()
+    seen.add(key)
+    record(event)
+  })
+}
+
+function subscribePrChannel(
+  daemon: ReturnType<typeof daemonOf>,
+  taskIds: ReadonlySet<string>,
+  record: (event: WatchEvent) => void,
+): () => void {
+  const prSeen = new Map<string, ReadonlySet<string>>()
+  return daemon.onChannel("task.snapshot", (payload) => {
+    for (const task of payload.tasks) {
+      if (!taskIds.has(task.id)) continue
+      const pr = task.prStatus as PrStatusView | undefined
+      const now = new Set(prStatesOf(pr))
+      const before = prSeen.get(task.id) ?? new Set<string>()
+      prSeen.set(task.id, now)
+      const checkedAt = pr?.lastCheckedAt ? Date.parse(pr.lastCheckedAt) : Number.NaN
+      const at = Number.isFinite(checkedAt) ? checkedAt : Date.now()
+      for (const state of now) {
+        if (!before.has(state)) record({ taskId: task.id, state, at, pr: pr?.number })
+      }
+    }
+  })
+}
+
+function watchTimeoutError(
+  taskIds: ReadonlySet<string>,
+  until: ReadonlySet<string>,
+  timeoutMs: number,
+  events: number,
+): ApiError {
+  return new ApiError(`no watched task reached ${[...until].join("/")} within ${timeoutMs}ms`, "WATCH_TIMEOUT", {
+    watched: [...taskIds],
+    until: [...until],
+    events,
+    hint: "the state may simply not have happened yet — `collect --task-ids` shows where each task and its PR are right now",
+    nextCommandArgs: ["api", "collect", "--task-ids", [...taskIds].join(",")],
+  })
+}
+
+function daemonGoneError(taskIds: ReadonlySet<string>, events: number): ApiError {
+  return new ApiError("the daemon went away while watching", "DAEMON_GONE", {
+    watched: [...taskIds],
+    events,
+    hint: "the watch is over and nothing was missed on purpose — re-run it once the daemon is back",
+    nextCommandArgs: ["daemon", "status"],
+  })
+}
+
 async function watch(ctx: VerbContext): Promise<unknown> {
   const daemon = daemonOf(ctx)
   const taskIds = new Set(await resolveTaskIds(ctx))
@@ -97,30 +176,21 @@ async function watch(ctx: VerbContext): Promise<unknown> {
   return await new Promise((resolve, reject) => {
     let settled = false
     let events = 0
-    const seen = new Set<string>()
-    const SEEN_CAP = 512
 
     const finish = (fn: () => void): void => {
       if (settled) return
       settled = true
       clearInterval(heartbeat)
       clearTimeout(deadline)
-      off()
+      offEngine()
+      offPr()
       fn()
     }
 
-    const record = (event: EngineStateEvent & { readonly pr?: number }): void => {
+    const record = (event: WatchEvent): void => {
       if (settled) return
       events++
-      process.stdout.write(
-        `${JSON.stringify({
-          taskId: event.taskId,
-          ...(event.tabId ? { tabId: event.tabId } : {}),
-          state: event.state,
-          at: event.at,
-          ...(event.pr !== undefined ? { pr: event.pr } : {}),
-        })}\n`,
-      )
+      writeWatchEvent(event)
       if (!until.has(event.state)) return
       finish(() =>
         resolve({
@@ -138,65 +208,15 @@ async function watch(ctx: VerbContext): Promise<unknown> {
       )
     }
 
-    const offEngine = daemon.onChannel("engine-state", (payload) => {
-      const event = payload as unknown as EngineStateEvent
-      if (!taskIds.has(event.taskId)) return
-      const key = `${event.taskId}::${event.tabId ?? ""}::${event.state}::${event.at}`
-      if (seen.has(key)) return
-      if (seen.size >= SEEN_CAP) seen.clear()
-      seen.add(key)
-      record(event)
-    })
+    const offEngine = subscribeEngineChannel(daemon, taskIds, record)
+    const offPr = watchesPr ? subscribePrChannel(daemon, taskIds, record) : () => {}
 
-    const prSeen = new Map<string, ReadonlySet<string>>()
-    const offPr = watchesPr
-      ? daemon.onChannel("task.snapshot", (payload) => {
-          for (const task of payload.tasks) {
-            if (!taskIds.has(task.id)) continue
-            const pr = task.prStatus as PrStatusView | undefined
-            const now = new Set(prStatesOf(pr))
-            const before = prSeen.get(task.id) ?? new Set<string>()
-            prSeen.set(task.id, now)
-            const checkedAt = pr?.lastCheckedAt ? Date.parse(pr.lastCheckedAt) : Number.NaN
-            const at = Number.isFinite(checkedAt) ? checkedAt : Date.now()
-            for (const state of now) {
-              if (!before.has(state)) record({ taskId: task.id, state, at, pr: pr?.number })
-            }
-          }
-        })
-      : () => {}
-    const off = (): void => {
-      offEngine()
-      offPr()
-    }
-
-    const deadline = setTimeout(() => {
-      finish(() =>
-        reject(
-          new ApiError(`no watched task reached ${[...until].join("/")} within ${timeoutMs}ms`, "WATCH_TIMEOUT", {
-            watched: [...taskIds],
-            until: [...until],
-            events,
-            hint: "the state may simply not have happened yet — `collect --task-ids` shows where each task and its PR are right now",
-            nextCommandArgs: ["api", "collect", "--task-ids", [...taskIds].join(",")],
-          }),
-        ),
-      )
-    }, timeoutMs)
-
+    const deadline = setTimeout(
+      () => finish(() => reject(watchTimeoutError(taskIds, until, timeoutMs, events))),
+      timeoutMs,
+    )
     const heartbeat = setInterval(() => {
-      daemon.request("daemon.status").catch(() => {
-        finish(() =>
-          reject(
-            new ApiError("the daemon went away while watching", "DAEMON_GONE", {
-              watched: [...taskIds],
-              events,
-              hint: "the watch is over and nothing was missed on purpose — re-run it once the daemon is back",
-              nextCommandArgs: ["daemon", "status"],
-            }),
-          ),
-        )
-      })
+      daemon.request("daemon.status").catch(() => finish(() => reject(daemonGoneError(taskIds, events))))
     }, HEARTBEAT_MS)
 
     daemon.subscribe({ channels }).catch((err: unknown) => {

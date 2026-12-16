@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs"
 import { dirname } from "node:path"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import type { EngineSessionRef } from "./hook-adapter.ts"
+import { type EngineSessionRef, sessionRefFromPayload } from "./hook-adapter-base.ts"
 import { JsonHookAdapter } from "./json-hook-adapter.ts"
 import type { HookEditOutcome, HookEventSpec } from "./json-hooks.ts"
 
@@ -30,12 +30,6 @@ export abstract class SessionStartHookAdapter extends JsonHookAdapter {
   }
 
   override sessionFromPayload(payload: Record<string, unknown>): EngineSessionRef | undefined {
-    if (typeof payload.session_id !== "string" || !payload.session_id) return undefined
-    return {
-      sessionId: payload.session_id,
-      ...(typeof payload.transcript_path === "string" && payload.transcript_path
-        ? { transcriptPath: payload.transcript_path }
-        : {}),
-    }
+    return sessionRefFromPayload(payload)
   }
 }

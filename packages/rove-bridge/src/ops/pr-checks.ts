@@ -1,6 +1,6 @@
 import { ghText, parseFailedRunLog, runIdFromDetailsUrl } from "@sma1lboy/rove-daemon/daemon/pr-failing-checks"
 import { BridgeError } from "../protocol.ts"
-import { flag, optText, taskId } from "./args.ts"
+import { optText, taskId, taskWorktree } from "./args.ts"
 import type { Args, OpContext, OpTable } from "./types.ts"
 
 export type CheckState = "fail" | "pending" | "pass" | "skipped"
@@ -97,13 +97,9 @@ function cache<T>(ttl: number) {
   }
 }
 
-async function worktreeOf(ctx: OpContext, id: string): Promise<{ worktree: string; pr: number | undefined }> {
-  const res = await ctx.api.verb<{ task: { worktreePath?: string; prStatus?: { number?: number } } }>("get-task", [
-    flag("task-id", id),
-  ])
-  const { worktreePath, prStatus } = res.task
-  if (!worktreePath) throw new BridgeError("NO_WORKTREE", `task ${id} has no worktree yet`)
-  return { worktree: worktreePath, pr: prStatus?.number }
+interface PrTask {
+  readonly worktreePath?: string
+  readonly prStatus?: { readonly number?: number }
 }
 
 export function prChecksOps(deps: PrChecksDeps = realDeps): OpTable {
@@ -116,7 +112,8 @@ export function prChecksOps(deps: PrChecksDeps = realDeps): OpTable {
       wraps: "gh pr view <n> --json statusCheckRollup,mergeable,mergeStateStatus,reviewDecision,isDraft (cached 30s)",
       async run(a: Args, ctx: OpContext) {
         const id = taskId(a)
-        const { worktree, pr } = await worktreeOf(ctx, id)
+        const { task, worktree } = await taskWorktree<PrTask>(ctx.api, id)
+        const pr = task.prStatus?.number
         if (pr === undefined) return { outcome: "none" }
         const key = `${id}:${pr}`
         const cached = a.fresh === true ? undefined : checks.get(key, deps.now())
@@ -158,7 +155,7 @@ export function prChecksOps(deps: PrChecksDeps = realDeps): OpTable {
         if (!RUN_ID.test(run)) throw new BridgeError("BAD_ARGS", "runId must be a run number")
         const job = optText(a, "job", 200) ?? ""
         if (!job) throw new BridgeError("BAD_ARGS", "job is required")
-        const { worktree } = await worktreeOf(ctx, id)
+        const { worktree } = await taskWorktree<PrTask>(ctx.api, id)
         let byJob = logs.get(`${worktree}:${run}`, deps.now())
         if (!byJob) {
           const read = await deps.gh(["run", "view", run, "--log-failed"], worktree, LOG_TIMEOUT_MS)

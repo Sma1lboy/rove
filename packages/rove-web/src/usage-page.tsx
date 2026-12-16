@@ -1,7 +1,7 @@
 import { type CSSProperties, type ReactNode, useState } from "react"
 import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
-import { fill, usePageFocus, useReload } from "./pages-kit.ts"
+import { closePageOnKey, fill, usePageFocus, useReload } from "./pages-kit.ts"
 import { useRemembered } from "./remembered.ts"
 import { formatDuration } from "./routine-run-log.ts"
 import { useStore } from "./store.ts"
@@ -103,6 +103,202 @@ function Barcode({ sum }: { sum: Sum }) {
   )
 }
 
+function ReceiptChart({
+  days,
+  shown,
+  peak,
+  toneOf,
+  nameOf,
+}: {
+  days: ReturnType<typeof lastDays>["days"]
+  shown: readonly string[]
+  peak: number
+  toneOf: (engine: string) => string
+  nameOf: (id: string) => string
+}) {
+  return (
+    <section className={USG_LEAD_CHART}>
+      <h2 className={USG_HEAD_SPLIT}>
+        {t("usage.perDay")}
+        {shown.length > 1 && (
+          <span className={USG_LEGEND}>
+            {shown.map((engine) => (
+              <span key={engine}>
+                <span className={`${USG_SWATCH} ${toneOf(engine)}`} />
+                {nameOf(engine)}
+              </span>
+            ))}
+          </span>
+        )}
+      </h2>
+      {days.map((day) => (
+        <div key={day.day} className={USG_DAY}>
+          <span className={USG_DIM}>{`${day.day.slice(5)}${day.partial ? "~" : ""}`}</span>
+          <span className="flex min-w-0">
+            {day.tokens > 0 && peak > 0 && (
+              <span className={USG_BAR} style={{ "--fill": `${(day.tokens / peak) * 100}%` } as CSSProperties}>
+                {shown.map(
+                  (engine) =>
+                    (day.byEngine[engine] ?? 0) > 0 && (
+                      <span
+                        key={engine}
+                        className={`${USG_SEG} ${toneOf(engine)}`}
+                        style={{ flexGrow: day.byEngine[engine] }}
+                      />
+                    ),
+                )}
+              </span>
+            )}
+          </span>
+          {day.turns > 0 && (
+            <>
+              <span className="text-right">{compactTokens(day.tokens)}</span>
+              <span className={`text-right ${USG_FAINT}`}>{`${day.turns}t`}</span>
+              <span className={`text-right ${USG_FAINT}`}>{formatDuration(day.ms)}</span>
+            </>
+          )}
+        </div>
+      ))}
+    </section>
+  )
+}
+
+function ReceiptBody({
+  model,
+  turns,
+  payload,
+  nameOf,
+  titleOf,
+  quotaBlock,
+}: {
+  model: AppModel
+  turns: ReturnType<typeof useRemembered<TurnsReply>>
+  payload: ReturnType<AppModel["tasks"]["get"]>
+  nameOf: (id: string) => string
+  titleOf: (taskId: string) => string
+  quotaBlock: ReactNode
+}) {
+  if (!turns.value) {
+    if (turns.failed) return <p className="m-0 text-error">{fill(t("usage.failed"), { error: turns.error ?? "" })}</p>
+    return <Pending rows={12} row="h-6" />
+  }
+  const records = turns.value.turns
+  const readers = new Set(turns.value.readers ?? [])
+  const window = lastDays(records, Date.now(), DAYS, LIMIT)
+  const totals = new Map<string, number>()
+  for (const day of window.days)
+    for (const [engine, tokens] of Object.entries(day.byEngine)) totals.set(engine, (totals.get(engine) ?? 0) + tokens)
+  const shown = [...totals].sort((a, b) => b[1] - a[1]).map(([engine]) => engine)
+  const toneOf = (engine: string) =>
+    USG_ENGINE_TONES[Math.max(0, shown.indexOf(engine)) % USG_ENGINE_TONES.length] ?? USG_ENGINE_TONES[0]
+  const peak = Math.max(0, ...window.days.map((day) => day.tokens))
+  const days = window.days.slice(
+    Math.max(
+      0,
+      window.days.findIndex((day) => day.turns > 0),
+    ),
+  )
+  const total = window.days.reduce<Sum>(
+    (sum, day) => ({ turns: sum.turns + day.turns, tokens: sum.tokens + day.tokens, ms: sum.ms + day.ms }),
+    { turns: 0, tokens: 0, ms: 0 },
+  )
+  const uncounted = [
+    ...new Set(
+      (payload?.tasks ?? []).flatMap((task) =>
+        task.engine?.id && !readers.has(task.engine.id) ? [task.engine.id] : [],
+      ),
+    ),
+  ]
+  return (
+    <Stale stale={turns.stale} className="flex flex-col">
+      <div className={USG_TOP}>
+        <div>
+          <h1 className={USG_MARK}>
+            <RoveWordmark size={20} />
+          </h1>
+          <div>
+            <span className={USG_CAPS}>{t("usage.receipt")}</span>
+            <span className={USG_DIM}>{`  ${window.days[0]?.day.slice(5)} → ${window.days.at(-1)?.day.slice(5)}`}</span>
+          </div>
+        </div>
+        {records.length > 0 && <Barcode sum={total} />}
+      </div>
+      <UsageRule />
+      {records.length === 0 ? (
+        <>
+          <p className={`m-0 ${USG_DIM}`}>{t("usage.empty")}</p>
+          {quotaBlock && <UsageRule />}
+          {quotaBlock}
+        </>
+      ) : (
+        <>
+          <div className={USG_LEAD}>
+            <section>
+              <h2 className={USG_HEAD}>{t("usage.total")}</h2>
+              <div className={USG_TOTAL}>{compactTokens(total.tokens)}</div>
+              <div className={`mt-1.5 ${USG_DIM}`}>
+                {`${fill(t(total.turns === 1 ? "usage.turnsOne" : "usage.turns"), { count: total.turns })} · ${formatDuration(total.ms)}`}
+              </div>
+            </section>
+            <ReceiptChart days={days} shown={shown} peak={peak} toneOf={toneOf} nameOf={nameOf} />
+          </div>
+          <UsageRule />
+          <div className={USG_COLS}>
+            <section>
+              <h2 className={USG_HEAD}>{t("usage.byModel")}</h2>
+              {byEngineModel(records).map((row) => (
+                <Item
+                  key={`${row.engine}\0${row.model}`}
+                  name={row.model}
+                  title={`${nameOf(row.engine)} · ${row.model}`}
+                  sum={row}
+                  sub={nameOf(row.engine)}
+                />
+              ))}
+            </section>
+            <section>
+              <h2 className={USG_HEAD}>{t("usage.topTasks")}</h2>
+              {topTasks(records, TOP_TASKS).map((row) => {
+                const live = payload?.tasks.some((task) => task.id === row.taskId)
+                const title = titleOf(row.taskId)
+                return (
+                  <Item
+                    key={row.taskId}
+                    name={live ? title : <span className={USG_FAINT}>{title}</span>}
+                    title={title}
+                    sum={row}
+                    open={
+                      live
+                        ? () => {
+                            page.set(null)
+                            model.select(row.taskId)
+                          }
+                        : null
+                    }
+                  />
+                )
+              })}
+            </section>
+          </div>
+          {quotaBlock && <UsageRule />}
+          {quotaBlock}
+        </>
+      )}
+      <UsageRule />
+      <div className={USG_FOOT}>
+        <span>{fill(t("usage.range"), { days: DAYS })}</span>
+        {window.cutoff && (
+          <span>{fill(t("usage.cutoff"), { count: window.cutoff.count, day: window.cutoff.day.slice(5) })}</span>
+        )}
+        {uncounted.length > 0 && (
+          <span>{fill(t("usage.noReader"), { engines: uncounted.map(nameOf).join(", ") })}</span>
+        )}
+        <span className={`${USG_CAPS} ml-auto`}>{t("usage.thanks")}</span>
+      </div>
+    </Stale>
+  )
+}
+
 export function UsageView({ model }: { model: AppModel }) {
   useLocale()
   const root = usePageFocus()
@@ -125,189 +321,13 @@ export function UsageView({ model }: { model: AppModel }) {
     </Stale>
   )
 
-  const body = () => {
-    if (!turns.value) {
-      if (turns.failed) return <p className="m-0 text-error">{fill(t("usage.failed"), { error: turns.error ?? "" })}</p>
-      return <Pending rows={12} row="h-6" />
-    }
-    const records = turns.value.turns
-    const readers = new Set(turns.value.readers ?? [])
-    const window = lastDays(records, Date.now(), DAYS, LIMIT)
-    const totals = new Map<string, number>()
-    for (const day of window.days)
-      for (const [engine, tokens] of Object.entries(day.byEngine))
-        totals.set(engine, (totals.get(engine) ?? 0) + tokens)
-    const shown = [...totals].sort((a, b) => b[1] - a[1]).map(([engine]) => engine)
-    const toneOf = (engine: string) =>
-      USG_ENGINE_TONES[Math.max(0, shown.indexOf(engine)) % USG_ENGINE_TONES.length] ?? USG_ENGINE_TONES[0]
-    const peak = Math.max(0, ...window.days.map((day) => day.tokens))
-    const days = window.days.slice(
-      Math.max(
-        0,
-        window.days.findIndex((day) => day.turns > 0),
-      ),
-    )
-    const total = window.days.reduce<Sum>(
-      (sum, day) => ({ turns: sum.turns + day.turns, tokens: sum.tokens + day.tokens, ms: sum.ms + day.ms }),
-      { turns: 0, tokens: 0, ms: 0 },
-    )
-    const uncounted = [
-      ...new Set(
-        (payload?.tasks ?? []).flatMap((task) =>
-          task.engine?.id && !readers.has(task.engine.id) ? [task.engine.id] : [],
-        ),
-      ),
-    ]
-    return (
-      <Stale stale={turns.stale} className="flex flex-col">
-        <div className={USG_TOP}>
-          <div>
-            <h1 className={USG_MARK}>
-              <RoveWordmark size={20} />
-            </h1>
-            <div>
-              <span className={USG_CAPS}>{t("usage.receipt")}</span>
-              <span className={USG_DIM}>
-                {`  ${window.days[0]?.day.slice(5)} → ${window.days.at(-1)?.day.slice(5)}`}
-              </span>
-            </div>
-          </div>
-          {records.length > 0 && <Barcode sum={total} />}
-        </div>
-        <UsageRule />
-        {records.length === 0 ? (
-          <>
-            <p className={`m-0 ${USG_DIM}`}>{t("usage.empty")}</p>
-            {quotaBlock && <UsageRule />}
-            {quotaBlock}
-          </>
-        ) : (
-          <>
-            <div className={USG_LEAD}>
-              <section>
-                <h2 className={USG_HEAD}>{t("usage.total")}</h2>
-                <div className={USG_TOTAL}>{compactTokens(total.tokens)}</div>
-                <div className={`mt-1.5 ${USG_DIM}`}>
-                  {`${fill(t(total.turns === 1 ? "usage.turnsOne" : "usage.turns"), { count: total.turns })} · ${formatDuration(total.ms)}`}
-                </div>
-              </section>
-              <section className={USG_LEAD_CHART}>
-                <h2 className={USG_HEAD_SPLIT}>
-                  {t("usage.perDay")}
-                  {shown.length > 1 && (
-                    <span className={USG_LEGEND}>
-                      {shown.map((engine) => (
-                        <span key={engine}>
-                          <span className={`${USG_SWATCH} ${toneOf(engine)}`} />
-                          {nameOf(engine)}
-                        </span>
-                      ))}
-                    </span>
-                  )}
-                </h2>
-                {days.map((day) => (
-                  <div key={day.day} className={USG_DAY}>
-                    <span className={USG_DIM}>{`${day.day.slice(5)}${day.partial ? "~" : ""}`}</span>
-                    <span className="flex min-w-0">
-                      {day.tokens > 0 && peak > 0 && (
-                        <span
-                          className={USG_BAR}
-                          style={{ "--fill": `${(day.tokens / peak) * 100}%` } as CSSProperties}
-                        >
-                          {shown.map(
-                            (engine) =>
-                              (day.byEngine[engine] ?? 0) > 0 && (
-                                <span
-                                  key={engine}
-                                  className={`${USG_SEG} ${toneOf(engine)}`}
-                                  style={{ flexGrow: day.byEngine[engine] }}
-                                />
-                              ),
-                          )}
-                        </span>
-                      )}
-                    </span>
-                    {day.turns > 0 && (
-                      <>
-                        <span className="text-right">{compactTokens(day.tokens)}</span>
-                        <span className={`text-right ${USG_FAINT}`}>{`${day.turns}t`}</span>
-                        <span className={`text-right ${USG_FAINT}`}>{formatDuration(day.ms)}</span>
-                      </>
-                    )}
-                  </div>
-                ))}
-              </section>
-            </div>
-
-            <UsageRule />
-            <div className={USG_COLS}>
-              <section>
-                <h2 className={USG_HEAD}>{t("usage.byModel")}</h2>
-                {byEngineModel(records).map((row) => (
-                  <Item
-                    key={`${row.engine}\0${row.model}`}
-                    name={row.model}
-                    title={`${nameOf(row.engine)} · ${row.model}`}
-                    sum={row}
-                    sub={nameOf(row.engine)}
-                  />
-                ))}
-              </section>
-              <section>
-                <h2 className={USG_HEAD}>{t("usage.topTasks")}</h2>
-                {topTasks(records, TOP_TASKS).map((row) => {
-                  const live = payload?.tasks.some((task) => task.id === row.taskId)
-                  const title = titleOf(row.taskId)
-                  return (
-                    <Item
-                      key={row.taskId}
-                      name={live ? title : <span className={USG_FAINT}>{title}</span>}
-                      title={title}
-                      sum={row}
-                      open={
-                        live
-                          ? () => {
-                              page.set(null)
-                              model.select(row.taskId)
-                            }
-                          : null
-                      }
-                    />
-                  )
-                })}
-              </section>
-            </div>
-            {quotaBlock && <UsageRule />}
-            {quotaBlock}
-          </>
-        )}
-
-        <UsageRule />
-        <div className={USG_FOOT}>
-          <span>{fill(t("usage.range"), { days: DAYS })}</span>
-          {window.cutoff && (
-            <span>{fill(t("usage.cutoff"), { count: window.cutoff.count, day: window.cutoff.day.slice(5) })}</span>
-          )}
-          {uncounted.length > 0 && (
-            <span>{fill(t("usage.noReader"), { engines: uncounted.map(nameOf).join(", ") })}</span>
-          )}
-          <span className={`${USG_CAPS} ml-auto`}>{t("usage.thanks")}</span>
-        </div>
-      </Stale>
-    )
-  }
-
   return (
     <div
       className={PAGE_SCROLL}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
       tabIndex={0}
       ref={root}
-      onKeyDown={(e) => {
-        if (e.metaKey || e.ctrlKey || e.altKey || (e.key !== "q" && e.key !== "Escape")) return
-        e.preventDefault()
-        page.set(null)
-      }}
+      onKeyDown={closePageOnKey}
     >
       <div className={USG_PAGE}>
         <Tabs
@@ -321,7 +341,18 @@ export function UsageView({ model }: { model: AppModel }) {
             { id: "stats", label: t("usage.tabStats") },
           ]}
         />
-        {view === "receipt" ? body() : <UsageStats model={model} nameOf={nameOf} />}
+        {view === "receipt" ? (
+          <ReceiptBody
+            model={model}
+            turns={turns}
+            payload={payload}
+            nameOf={nameOf}
+            titleOf={titleOf}
+            quotaBlock={quotaBlock}
+          />
+        ) : (
+          <UsageStats model={model} nameOf={nameOf} />
+        )}
       </div>
     </div>
   )

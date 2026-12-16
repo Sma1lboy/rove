@@ -5,14 +5,14 @@ import { terminalRows } from "@sma1lboy/rove-daemon/daemon/terminal-rows"
 import { engineSpec } from "./engine-spec.ts"
 import type { FirstPrompt } from "./first-prompt.ts"
 import type { PsSnapshot } from "./foreground.ts"
-import { awaitUnblockedScreen } from "./hosted-screen-readiness.ts"
 import {
   type HostedPromptDeliveryOpts,
-  type HostedSessionRpc,
   type PromptWriteOutcome,
   awaitPasteReady,
   writeHostedPromptIfLive,
-} from "./hosted-session.ts"
+} from "./hosted-prompt-delivery.ts"
+import { awaitUnblockedScreen } from "./hosted-screen-readiness.ts"
+import type { HostedSessionRpc } from "./hosted-session-host.ts"
 import { enginePresence } from "./session-engine-presence.ts"
 import { ENGINE_EXIT_BANNER, REPO_INIT_TIMEOUT_SECONDS, initMarkerSaysFinished } from "./session-launch.ts"
 

@@ -142,6 +142,184 @@ export async function handleVerify(ctx: VerbContext): Promise<unknown> {
   return { taskId, ...(verdict ? { verdict } : {}), repos: results }
 }
 
+function skippedVerifyPacket(
+  task: { id: string; branch?: string },
+  baseRef: string,
+  writerVendor: string,
+  risk: VerifyEvidencePacket["risk"],
+  skippedReason: NonNullable<VerifyEvidencePacket["skippedReason"]>,
+  summary: string,
+): VerifyEvidencePacket {
+  return {
+    taskId: task.id,
+    branch: task.branch ?? null,
+    baseRef,
+    writerVendor,
+    verifierVendor: null,
+    verifierModel: null,
+    risk,
+    verdict: "SKIPPED",
+    skippedReason,
+    summary,
+    rubric: [],
+    findings: [],
+    topFindings: [],
+    liveChecksNeeded: [],
+    elapsedMs: 0,
+    usage: EMPTY_USAGE,
+  }
+}
+
+function selectVerifierEngine(
+  writerVendor: string,
+  requested: VerifyEngineId | undefined,
+  allowSameEngine: boolean,
+): { engine: VerifyEngineId; heterogeneous: boolean } {
+  try {
+    return pickVerifierEngine({ writerVendor, requested, allowSameEngine })
+  } catch (err) {
+    throw new ApiError(err instanceof Error ? err.message : String(err), "VERIFIER_UNAVAILABLE")
+  }
+}
+
+async function runVisibleReview(
+  ctx: VerbContext,
+  session: SerializedTask,
+  task: SerializedTask & TaskRepoView,
+  head: string | undefined,
+  engine: VerifyEngineId,
+  model: string | undefined,
+  prompt: string,
+  timeoutSec: number,
+  ifRisky: boolean,
+  riskLevel: VerifyEvidencePacket["risk"]["level"],
+  followup: boolean,
+): Promise<VerifierRunResult> {
+  try {
+    const previous =
+      head && readOutcomes({ repo: task.repo, taskId: task.id, limit: 0 }).findLast((row) => row.sessions?.length)
+    return await visibleReview(
+      {
+        client: daemonOf(ctx),
+        parent: session.id,
+        head: head ?? "working tree",
+        level: ifRisky ? riskLevel : "L2",
+        followup: followup || !!(previous && previous.head !== head),
+      },
+      {
+        engine,
+        model,
+        cwd: task.worktreePath,
+        prompt,
+        timeoutMs: timeoutSec * 1000,
+      },
+    )
+  } catch (err) {
+    throw new ApiError(err instanceof Error ? err.message : String(err), "VERIFIER_FAILED")
+  }
+}
+
+function buildVerifyPacket(
+  task: { id: string; branch?: string },
+  baseRef: string,
+  writerVendor: string,
+  verifierVendor: VerifyEngineId,
+  risk: VerifyEvidencePacket["risk"],
+  runRes: VerifierRunResult,
+): VerifyEvidencePacket {
+  return {
+    taskId: task.id,
+    branch: task.branch ?? null,
+    baseRef,
+    writerVendor,
+    verifierVendor,
+    verifierModel: runRes.model,
+    risk,
+    verdict: runRes.output.verdict,
+    summary: runRes.output.summary,
+    rubric: runRes.output.rubric,
+    findings: runRes.output.findings,
+    topFindings: rankTopFindings(runRes.output.findings, 3),
+    liveChecksNeeded: runRes.output.rubric.filter((r) => r.status === "NEEDS_LIVE_CHECK"),
+    elapsedMs: runRes.elapsedMs,
+    usage: runRes.usage,
+    sessions: runRes.sessions,
+    decisions: runRes.decisions,
+    candidates: runRes.candidates,
+  }
+}
+
+async function awaitRepairAndRecheck(
+  ctx: VerbContext,
+  session: SerializedTask,
+  repo: TaskRepoView,
+  baseRef: string,
+  worktreePath: string,
+  head: string | undefined,
+  result: VerifyEvidencePacket & { outcomeId: string },
+  timeoutSec: number,
+): Promise<Record<string, unknown>> {
+  try {
+    const deadline = Date.now() + timeoutSec * 1000
+    while (Date.now() < deadline) {
+      const { deliveries } = await daemonOf(ctx).request<{ deliveries: Delivery[] }>("delivery.list", {
+        taskId: session.id,
+      })
+      const delivery = deliveries.find((d) => d.id === result.repairDeliveryId)
+      if (delivery?.status === "reported" && delivery.report?.outcome === "done") {
+        const next = (await gitIn(worktreePath, ["rev-parse", "HEAD"])).trim()
+        if (head === next || (await gitIn(worktreePath, ["status", "--porcelain"])).trim())
+          return { ...result, repairStatus: "no_clean_revision" }
+        return { ...result, repairStatus: "reported", reReview: await verifyRepo(ctx, session, repo, baseRef, true) }
+      }
+      if (delivery?.status !== "awaiting") return { ...result, repairStatus: delivery?.status ?? "unavailable" }
+      await delay(Math.min(1500, Math.max(0, deadline - Date.now())))
+    }
+    return { ...result, repairStatus: "pending" }
+  } catch (error) {
+    return {
+      ...result,
+      repairStatus: "recheck_failed",
+      repairError: error instanceof Error ? error.message : String(error),
+    }
+  }
+}
+
+function dryRunVerifySummary(
+  task: { id: string; branch?: string },
+  baseRef: string,
+  writerVendor: string,
+  picked: { engine: VerifyEngineId; heterogeneous: boolean },
+  model: string | undefined,
+  risk: VerifyEvidencePacket["risk"],
+  promptChars: number,
+  ifRisky: boolean,
+) {
+  return {
+    dryRun: true,
+    taskId: task.id,
+    branch: task.branch ?? null,
+    baseRef,
+    writerVendor,
+    verifierVendor: picked.engine,
+    heterogeneous: picked.heterogeneous,
+    verifierModel: model ?? null,
+    risk,
+    promptChars,
+    reviewerCount: !ifRisky || risk.level === "L2" ? 3 : 1,
+  }
+}
+
+async function assertReviewNotStale(worktreePath: string, head: string | undefined, packet: VerifyEvidencePacket) {
+  if (!head) return
+  if (
+    (await gitIn(worktreePath, ["rev-parse", "HEAD"])).trim() !== head ||
+    (await gitIn(worktreePath, ["status", "--porcelain"])).trim()
+  ) {
+    throw new ApiError("Branch changed during review. Retry verify.", "VERIFY_STALE", { sessions: packet.sessions })
+  }
+}
+
 async function verifyRepo(
   ctx: VerbContext,
   session: SerializedTask,
@@ -156,82 +334,38 @@ async function verifyRepo(
     : (await gitIn(task.worktreePath, ["rev-parse", "HEAD"])).trim()
   const { numstat, stat, diff } = await collectWorktreeDiff(task.worktreePath, baseRef)
   const risk = analyzeDiffRisk(diff, parseNumstat(numstat))
-  const riskOnly = ctx.args.bool("risk-only") === true
   const ifRisky = !followup && ctx.args.bool("if-risky") === true
   const dryRun = ctx.args.bool("dry-run") === true
   const repair = !followup && ctx.args.bool("repair") === true
-  const allowSameEngine = ctx.args.bool("allow-same-engine") === true
-  const requestedEngine = parseRequestedEngine(ctx.args.str("engine"))
   const model = ctx.args.str("model")
   const timeoutSec = ctx.args.int("timeout") ?? 180
 
-  if (riskOnly) {
-    return {
-      taskId: task.id,
-      branch: task.branch ?? null,
-      baseRef,
-      writerVendor,
-      risk,
-    }
+  if (ctx.args.bool("risk-only") === true) {
+    return { taskId: task.id, branch: task.branch ?? null, baseRef, writerVendor, risk }
   }
-
   if (risk.filesChanged === 0) {
-    return {
-      taskId: task.id,
-      branch: task.branch ?? null,
-      baseRef,
-      writerVendor,
-      verifierVendor: null,
-      verifierModel: null,
-      risk,
-      verdict: "SKIPPED",
-      skippedReason: "empty_diff",
-      summary: `No changes relative to ${baseRef}.`,
-      rubric: [],
-      findings: [],
-      topFindings: [],
-      liveChecksNeeded: [],
-      elapsedMs: 0,
-      usage: EMPTY_USAGE,
-    } satisfies VerifyEvidencePacket
+    return skippedVerifyPacket(task, baseRef, writerVendor, risk, "empty_diff", `No changes relative to ${baseRef}.`)
   }
-
   if (ifRisky && !risk.shouldVerify) {
-    const skipped: VerifyEvidencePacket = {
-      taskId: task.id,
-      branch: task.branch ?? null,
+    const skipped = skippedVerifyPacket(
+      task,
       baseRef,
       writerVendor,
-      verifierVendor: null,
-      verifierModel: null,
       risk,
-      verdict: "SKIPPED",
-      skippedReason: "low_risk",
-      summary: `Skipped verifier because diff is L0 low-risk (${risk.filesChanged} files, +${risk.insertions}/-${risk.deletions}).`,
-      rubric: [],
-      findings: [],
-      topFindings: [],
-      liveChecksNeeded: [],
-      elapsedMs: 0,
-      usage: EMPTY_USAGE,
-    }
+      "low_risk",
+      `Skipped verifier because diff is L0 low-risk (${risk.filesChanged} files, +${risk.insertions}/-${risk.deletions}).`,
+    )
     if (dryRun) return { dryRun: true, ...skipped }
     const record = createOutcomeRecord(skipped, task.repo)
     appendOutcome({ ...record, head })
     return { ...skipped, outcomeId: record.id }
   }
 
-  let picked: { engine: VerifyEngineId; heterogeneous: boolean }
-  try {
-    picked = pickVerifierEngine({
-      writerVendor,
-      requested: requestedEngine,
-      allowSameEngine,
-    })
-  } catch (err) {
-    throw new ApiError(err instanceof Error ? err.message : String(err), "VERIFIER_UNAVAILABLE")
-  }
-
+  const picked = selectVerifierEngine(
+    writerVendor,
+    parseRequestedEngine(ctx.args.str("engine")),
+    ctx.args.bool("allow-same-engine") === true,
+  )
   const prompt = buildVerifierPrompt({
     taskTitle: task.title,
     branch: task.branch ?? null,
@@ -240,77 +374,26 @@ async function verifyRepo(
     diffText: diff,
     risk,
   })
-
   if (dryRun) {
-    return {
-      dryRun: true,
-      taskId: task.id,
-      branch: task.branch ?? null,
-      baseRef,
-      writerVendor,
-      verifierVendor: picked.engine,
-      heterogeneous: picked.heterogeneous,
-      verifierModel: model ?? null,
-      risk,
-      promptChars: prompt.length,
-      reviewerCount: !ifRisky || risk.level === "L2" ? 3 : 1,
-    }
+    return dryRunVerifySummary(task, baseRef, writerVendor, picked, model, risk, prompt.length, ifRisky)
   }
 
-  let runRes: VerifierRunResult
-  try {
-    const previous =
-      head && readOutcomes({ repo: task.repo, taskId: task.id, limit: 0 }).findLast((row) => row.sessions?.length)
-    runRes = await visibleReview(
-      {
-        client: daemonOf(ctx),
-        parent: session.id,
-        head: head ?? "working tree",
-        level: ifRisky ? risk.level : "L2",
-        followup: followup || !!(previous && previous.head !== head),
-      },
-      {
-        engine: picked.engine,
-        model,
-        cwd: task.worktreePath,
-        prompt,
-        timeoutMs: timeoutSec * 1000,
-      },
-    )
-  } catch (err) {
-    throw new ApiError(err instanceof Error ? err.message : String(err), "VERIFIER_FAILED")
-  }
-
-  const topFindings = rankTopFindings(runRes.output.findings, 3)
-  const liveChecksNeeded = runRes.output.rubric.filter((r) => r.status === "NEEDS_LIVE_CHECK")
-  let packet: VerifyEvidencePacket = {
-    taskId: task.id,
-    branch: task.branch ?? null,
-    baseRef,
-    writerVendor,
-    verifierVendor: picked.engine,
-    verifierModel: runRes.model,
-    risk,
-    verdict: runRes.output.verdict,
-    summary: runRes.output.summary,
-    rubric: runRes.output.rubric,
-    findings: runRes.output.findings,
-    topFindings,
-    liveChecksNeeded,
-    elapsedMs: runRes.elapsedMs,
-    usage: runRes.usage,
-    sessions: runRes.sessions,
-    decisions: runRes.decisions,
-    candidates: runRes.candidates,
-  }
-
-  if (
-    head &&
-    ((await gitIn(task.worktreePath, ["rev-parse", "HEAD"])).trim() !== head ||
-      (await gitIn(task.worktreePath, ["status", "--porcelain"])).trim())
+  const runRes = await runVisibleReview(
+    ctx,
+    session,
+    task,
+    head,
+    picked.engine,
+    model,
+    prompt,
+    timeoutSec,
+    ifRisky,
+    risk.level,
+    followup,
   )
-    throw new ApiError("Branch changed during review. Retry verify.", "VERIFY_STALE", { sessions: packet.sessions })
-  if (repair && packet.verdict === "BLOCK" && topFindings.length > 0) {
+  let packet = buildVerifyPacket(task, baseRef, writerVendor, picked.engine, risk, runRes)
+  await assertReviewNotStale(task.worktreePath, head, packet)
+  if (repair && packet.verdict === "BLOCK" && packet.topFindings.length > 0) {
     const repairPrompt = session.extraRepos?.length
       ? `Repository: ${repo.name} (${repo.worktreePath})\n${formatRepairPrompt(packet)}`
       : formatRepairPrompt(packet)
@@ -327,30 +410,7 @@ async function verifyRepo(
     ctx.caller.forwarded
   )
     return result
-  try {
-    const deadline = Date.now() + timeoutSec * 1000
-    while (Date.now() < deadline) {
-      const { deliveries } = await daemonOf(ctx).request<{ deliveries: Delivery[] }>("delivery.list", {
-        taskId: session.id,
-      })
-      const delivery = deliveries.find((d) => d.id === packet.repairDeliveryId)
-      if (delivery?.status === "reported" && delivery.report?.outcome === "done") {
-        const next = (await gitIn(task.worktreePath, ["rev-parse", "HEAD"])).trim()
-        if (head === next || (await gitIn(task.worktreePath, ["status", "--porcelain"])).trim())
-          return { ...result, repairStatus: "no_clean_revision" }
-        return { ...result, repairStatus: "reported", reReview: await verifyRepo(ctx, session, repo, baseRef, true) }
-      }
-      if (delivery?.status !== "awaiting") return { ...result, repairStatus: delivery?.status ?? "unavailable" }
-      await delay(Math.min(1500, Math.max(0, deadline - Date.now())))
-    }
-    return { ...result, repairStatus: "pending" }
-  } catch (error) {
-    return {
-      ...result,
-      repairStatus: "recheck_failed",
-      repairError: error instanceof Error ? error.message : String(error),
-    }
-  }
+  return awaitRepairAndRecheck(ctx, session, repo, baseRef, task.worktreePath, head, result, timeoutSec)
 }
 
 async function requestRepair(ctx: VerbContext, packet: VerifyEvidencePacket, repairPrompt: string) {

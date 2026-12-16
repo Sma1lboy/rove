@@ -1,3 +1,4 @@
+import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { homeDir } from "@sma1lboy/rove-core/env.ts"
 import { ulid } from "@sma1lboy/rove-core/orchestrator/index/ulid.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
@@ -22,15 +23,18 @@ import { daemonOf, promptTargetOf } from "./handler-helpers.ts"
 import type { RepoSetFields } from "./repo-set.ts"
 import { ApiError, type VerbContext, helpStep } from "./types.ts"
 
-export async function addParallel(
-  ctx: VerbContext,
-  repo: string,
-  repoSet: RepoSetFields,
-  placement: Placement,
-  count: number | undefined,
-  agentsSpec: string | undefined,
-): Promise<unknown> {
-  const daemon = daemonOf(ctx)
+interface CreatedSibling {
+  readonly taskId: string
+  readonly vendor: VendorId
+  readonly task: SerializedTask
+}
+
+interface CreateFailure {
+  readonly vendor: VendorId
+  readonly error: { readonly message: string; readonly code: string }
+}
+
+function validateParallelFlags(ctx: VerbContext, count: number | undefined, agentsSpec: string | undefined): string {
   const { args } = ctx
   const prompt = args.promptText()
   if (!prompt) {
@@ -64,43 +68,43 @@ export async function addParallel(
       )
     }
   }
-  const title = args.str("title") || deriveTitleFromPrompt(prompt)
-  const baseRef = args.str("base-branch") ?? repoSet.primaryBaseRef
+  return prompt
+}
 
-  const picked = await tierFields(ctx, prompt)
-  const tier = picked.fields
-  const choice = tier?.choice ?? (await engineChoice(ctx))
-  const plan: VendorId[] = agentsSpec
-    ? parseAgentsSpec(agentsSpec)
-    : buildCountPlan(count ?? 1, choice.vendor ?? DEFAULT_VENDOR)
-  if (plan.length > FANOUT_CAP) {
-    throw new ApiError(
-      `a parallel round of ${plan.length} exceeds the cap of ${FANOUT_CAP} — spawn in batches`,
-      "BAD_FLAG",
-    )
-  }
-  const effort = tier ? tier.effort : effortFor(ctx, plan)
-  const model = tier ? tier.model : modelFor(ctx, plan)
-  const profile = profileFor(ctx, plan)
-  const warnings = foreignModelWarnings(plan, model)
-  const groupId = ulid()
-
-  const created: Array<{ taskId: string; vendor: VendorId; task: SerializedTask }> = []
-  let createFailure: { vendor: VendorId; error: { message: string; code: string } } | null = null
-  const dispatcher = args.bool("no-dispatcher") === true ? {} : await dispatcherEnvPayload(daemon)
+async function createParallelTasks(
+  daemon: DaemonRpc,
+  plan: readonly VendorId[],
+  opts: {
+    readonly repo: string
+    readonly groupId: string
+    readonly title: string
+    readonly baseRef: string | undefined
+    readonly repoSet: RepoSetFields
+    readonly placement: Placement
+    readonly agentsSpec: string | undefined
+    readonly choice: EngineChoice
+    readonly effort: string | undefined
+    readonly model: string | undefined
+    readonly tier: string | undefined
+    readonly profile: string | undefined
+    readonly dispatcher: Record<string, unknown>
+  },
+): Promise<{ created: CreatedSibling[]; createFailure: CreateFailure | null }> {
+  const created: CreatedSibling[] = []
+  let createFailure: CreateFailure | null = null
   for (const [i, vendor] of plan.entries()) {
-    const engine: EngineChoice = agentsSpec ? { command: vendor, vendor } : { ...choice, vendor }
+    const engine: EngineChoice = opts.agentsSpec ? { command: vendor, vendor } : { ...opts.choice, vendor }
     const payload: Record<string, unknown> = {
-      repo,
-      groupId,
-      ...dispatcher,
-      ...enginePayload(engine, effort, model, tier?.tier, profile),
+      repo: opts.repo,
+      groupId: opts.groupId,
+      ...opts.dispatcher,
+      ...enginePayload(engine, opts.effort, opts.model, opts.tier, opts.profile),
     }
-    if (title) payload.title = plan.length > 1 ? `${title} #${i + 1}/${plan.length}` : title
-    if (baseRef) payload.baseRef = baseRef
-    if (repoSet.extraRepos.length > 0) payload.extraRepos = repoSet.extraRepos
+    if (opts.title) payload.title = plan.length > 1 ? `${opts.title} #${i + 1}/${plan.length}` : opts.title
+    if (opts.baseRef) payload.baseRef = opts.baseRef
+    if (opts.repoSet.extraRepos.length > 0) payload.extraRepos = opts.repoSet.extraRepos
     try {
-      const request = placedRequest(placement, payload)
+      const request = placedRequest(opts.placement, payload)
       const res = await daemon.request<{ taskId: string; task: SerializedTask }>(request.method, request.payload)
       created.push({ taskId: res.taskId, vendor, task: res.task })
     } catch (err) {
@@ -110,26 +114,21 @@ export async function addParallel(
       break
     }
   }
+  return { created, createFailure }
+}
 
-  for (const { taskId } of created) await applyPostCreateFlags(daemon, taskId, args)
-
-  const settled = await Promise.allSettled(
-    created.map(({ taskId, vendor, task }) =>
-      deliverArmed(
-        ctx,
-        daemon,
-        taskId,
-        promptTargetOf(task, { vendor, multiRepo: Boolean(task.extraRepos?.length), newTask: true }),
-        prompt,
-      ),
-    ),
-  )
-
+async function collectParallelOutcomes(
+  daemon: DaemonRpc,
+  created: readonly CreatedSibling[],
+  settled: readonly PromiseSettledResult<Awaited<ReturnType<typeof deliverArmed>>>[],
+  prompt: string,
+  createFailure: CreateFailure | null,
+): Promise<{ tasks: unknown[]; failures: unknown[] }> {
   const tasks: unknown[] = []
   const failures: unknown[] = []
   const persistedPrompts: Promise<unknown>[] = []
   settled.forEach((r, i) => {
-    const { taskId, vendor, task } = created[i]
+    const { taskId, vendor, task } = created[i]!
     if (r.status === "fulfilled" && r.value.delivered) {
       const row: Record<string, unknown> = {
         ok: true,
@@ -159,9 +158,75 @@ export async function addParallel(
     const message = err instanceof Error ? err.message : String(err)
     failures.push({ ok: false, taskId, vendor, engine: launchedEngine(task), error: { message, code } })
   })
-
   if (createFailure) failures.push({ ok: false, vendor: createFailure.vendor, error: createFailure.error })
   await Promise.all(persistedPrompts)
+  return { tasks, failures }
+}
+
+export async function addParallel(
+  ctx: VerbContext,
+  repo: string,
+  repoSet: RepoSetFields,
+  placement: Placement,
+  count: number | undefined,
+  agentsSpec: string | undefined,
+): Promise<unknown> {
+  const daemon = daemonOf(ctx)
+  const { args } = ctx
+  const prompt = validateParallelFlags(ctx, count, agentsSpec)
+  const title = args.str("title") || deriveTitleFromPrompt(prompt)
+  const baseRef = args.str("base-branch") ?? repoSet.primaryBaseRef
+
+  const picked = await tierFields(ctx, prompt)
+  const tier = picked.fields
+  const choice = tier?.choice ?? (await engineChoice(ctx))
+  const plan: VendorId[] = agentsSpec
+    ? parseAgentsSpec(agentsSpec)
+    : buildCountPlan(count ?? 1, choice.vendor ?? DEFAULT_VENDOR)
+  if (plan.length > FANOUT_CAP) {
+    throw new ApiError(
+      `a parallel round of ${plan.length} exceeds the cap of ${FANOUT_CAP} — spawn in batches`,
+      "BAD_FLAG",
+    )
+  }
+  const effort = tier ? tier.effort : effortFor(ctx, plan)
+  const model = tier ? tier.model : modelFor(ctx, plan)
+  const profile = profileFor(ctx, plan)
+  const warnings = foreignModelWarnings(plan, model)
+  const groupId = ulid()
+
+  const dispatcher = args.bool("no-dispatcher") === true ? {} : await dispatcherEnvPayload(daemon)
+  const { created, createFailure } = await createParallelTasks(daemon, plan, {
+    repo,
+    groupId,
+    title,
+    baseRef,
+    repoSet,
+    placement,
+    agentsSpec,
+    choice,
+    effort,
+    model,
+    tier: tier?.tier,
+    profile,
+    dispatcher,
+  })
+
+  for (const { taskId } of created) await applyPostCreateFlags(daemon, taskId, args)
+
+  const settled = await Promise.allSettled(
+    created.map(({ taskId, vendor, task }) =>
+      deliverArmed(
+        ctx,
+        daemon,
+        taskId,
+        promptTargetOf(task, { vendor, multiRepo: Boolean(task.extraRepos?.length), newTask: true }),
+        prompt,
+      ),
+    ),
+  )
+
+  const { tasks, failures } = await collectParallelOutcomes(daemon, created, settled, prompt, createFailure)
 
   const result = {
     count: created.length,

@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { hostname as osHostname } from "node:os"
 import { dirname, join } from "node:path"
 import { RelayAgent } from "@hsinsekai-nanami/agent"
+import { isProcessAlive as alive } from "@sma1lboy/rove-daemon/daemon/paths"
 import {
   PAIRED_PREFIX as PHONE_PREFIX,
   listDevices,
@@ -142,15 +143,6 @@ export function relayHeld(bridgeDir: string): BridgeError {
     "RELAY_HELD",
     `another rove --web on this computer (pid ${pid}) holds the relay but has not started it: restart that one`,
   )
-}
-
-function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code === "EPERM"
-  }
 }
 
 export function saveRelayServer(configPath: string, server: string): void {

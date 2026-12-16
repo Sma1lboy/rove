@@ -79,21 +79,80 @@ export interface CreateRoveOpsOptions {
   readonly taskTabs?: typeof defaultApiRuntime.taskTabs
 }
 
+async function sendWithRevive(
+  client: DaemonRpc,
+  invoke: typeof invokeVerb,
+  reviveWaitMs: number,
+  revivePollMs: number,
+  taskId: string,
+  tab: string | undefined,
+  prompt: string,
+) {
+  try {
+    return await deliverToTask(client, invoke, taskId, tab, prompt)
+  } catch (err) {
+    if (!tab || !(err instanceof ApiError) || !REVIVABLE_CODES.has(err.code)) throw err
+  }
+  await invoke("tab-revive", ["--task-id", taskId, "--tab", tab, "--restart-exited"], { client })
+  const deadline = Date.now() + reviveWaitMs
+  for (;;) {
+    try {
+      const delivered = await deliverToTask(client, invoke, taskId, tab, prompt)
+      return { ...delivered, started: true }
+    } catch (err) {
+      if (!(err instanceof ApiError) || err.code !== "ENGINE_NOT_RUNNING" || Date.now() >= deadline) throw err
+      await delay(revivePollMs, undefined, { ref: false })
+    }
+  }
+}
+
+async function readEngineAlive(
+  client: DaemonRpc,
+  taskTabs: typeof defaultApiRuntime.taskTabs,
+  taskId: string,
+  tab: string,
+): Promise<boolean | null> {
+  const got = await client.request<{ task: SerializedTask }>("task.get", { taskId }).catch(() => null)
+  if (!got?.task) return null
+  const tabs = await taskTabs(taskId, taskEngineArgv(got.task), await ptyScopeOf(client, got.task))
+  if (tabs.running === null) return null
+  const row = tabs.tabs.find((t) => t.id === tab)
+  if (!row || row.alive !== true) return false
+  return row.kind === "engine" ? (row.engineAlive ?? null) : true
+}
+
+async function readAgentStatus(
+  client: DaemonRpc,
+  taskTabs: typeof defaultApiRuntime.taskTabs,
+  taskId: string,
+  tab?: string,
+): Promise<AgentStatus> {
+  const registry = await readActivityRegistry(client)
+  const entry = tab ? registry?.tabs[taskId]?.[tab] : registry?.tasks[taskId]
+  const detail = entry?.detail?.note ?? entry?.detail?.failure
+  const withDetail = detail ? { detail } : {}
+  const staleableDeath = entry?.state === "dead"
+  if (entry && FAILURE_STATES.has(entry.state) && !staleableDeath) {
+    return { state: normalizeState(entry.state), at: entry.at, ...withDetail }
+  }
+  const alive = tab ? await readEngineAlive(client, taskTabs, taskId, tab) : null
+  if (alive === false || (alive === null && staleableDeath)) {
+    return staleableDeath ? { state: "dead", at: entry.at, ...withDetail } : { state: "dead", at: Date.now() }
+  }
+  if (staleableDeath) return { state: "idle" }
+  return {
+    state: normalizeState(entry?.state),
+    ...(entry?.at !== undefined ? { at: entry.at } : {}),
+    ...withDetail,
+  }
+}
+
 export function createRoveOps(client: DaemonRpc, options: CreateRoveOpsOptions = {}): RoveOps {
   const invoke = options.invoke ?? invokeVerb
   const reviveWaitMs = options.reviveWaitMs ?? REVIVE_WAIT_MS
   const revivePollMs = options.revivePollMs ?? REVIVE_POLL_MS
   const taskTabs = options.taskTabs ?? defaultApiRuntime.taskTabs
 
-  async function engineAlive(taskId: string, tab: string): Promise<boolean | null> {
-    const got = await client.request<{ task: SerializedTask }>("task.get", { taskId }).catch(() => null)
-    if (!got?.task) return null
-    const tabs = await taskTabs(taskId, taskEngineArgv(got.task), await ptyScopeOf(client, got.task))
-    if (tabs.running === null) return null
-    const row = tabs.tabs.find((t) => t.id === tab)
-    if (!row || row.alive !== true) return false
-    return row.kind === "engine" ? (row.engineAlive ?? null) : true
-  }
   return {
     status: async (repo) => {
       const { payload, gatesUnreadable } = await loadContext(client, defaultApiRuntime, {
@@ -102,38 +161,16 @@ export function createRoveOps(client: DaemonRpc, options: CreateRoveOpsOptions =
       })
       return { ...payload, gatesUnreadable }
     },
-
     tasks: async (): Promise<TaskRef[]> =>
       (await liveTasks(client)).map((t) => ({ id: t.id, title: t.title, repo: t.repo })),
-
     repos: async () => [
       ...new Set([...getSavedRepos(), ...(await liveTasks(client)).filter((t) => !t.connector).map((t) => t.repo)]),
     ],
-
-    send: async (taskId, tab, prompt) => {
-      try {
-        return await deliverToTask(client, invoke, taskId, tab, prompt)
-      } catch (err) {
-        if (!tab || !(err instanceof ApiError) || !REVIVABLE_CODES.has(err.code)) throw err
-      }
-      await invoke("tab-revive", ["--task-id", taskId, "--tab", tab, "--restart-exited"], { client })
-      const deadline = Date.now() + reviveWaitMs
-      for (;;) {
-        try {
-          const delivered = await deliverToTask(client, invoke, taskId, tab, prompt)
-          return { ...delivered, started: true }
-        } catch (err) {
-          if (!(err instanceof ApiError) || err.code !== "ENGINE_NOT_RUNNING" || Date.now() >= deadline) throw err
-          await delay(revivePollMs, undefined, { ref: false })
-        }
-      }
-    },
-
+    send: (taskId, tab, prompt) => sendWithRevive(client, invoke, reviveWaitMs, revivePollMs, taskId, tab, prompt),
     gates: async () => {
       const { gates } = await client.request<{ gates: Gate[] }>("gate.list", { status: "open" })
       return gates
     },
-
     answerGate: async (gateId, { option, text }) => {
       const res = await client.request<{ delivered?: boolean }>("gate.answer", {
         gateId,
@@ -143,7 +180,6 @@ export function createRoveOps(client: DaemonRpc, options: CreateRoveOpsOptions =
       })
       return { delivered: res.delivered === true }
     },
-
     notifyingRoutineRuns: async () => {
       const { automations } = await client.request<{ automations: Automation[] }>("automation.list")
       return await Promise.all(
@@ -155,39 +191,15 @@ export function createRoveOps(client: DaemonRpc, options: CreateRoveOpsOptions =
           }),
       )
     },
-
     botSession: (botId) => botSession(client, botId),
-
     notify: async (text) => {
       await invoke("notify", ["--title", text, "--kind", "error"], { client })
     },
-
     taskRunning: async (taskId) => {
       const { payload } = await loadContext(client, defaultApiRuntime, { repo: null, limit: STATUS_TASK_LIMIT })
       return payload.tasks.find((t) => t.taskId === taskId)?.activity?.state === "running"
     },
-
-    agentStatus: async (taskId, tab) => {
-      const registry = await readActivityRegistry(client)
-      const entry = tab ? registry?.tabs[taskId]?.[tab] : registry?.tasks[taskId]
-      const detail = entry?.detail?.note ?? entry?.detail?.failure
-      const withDetail = detail ? { detail } : {}
-      const staleableDeath = entry?.state === "dead"
-      if (entry && FAILURE_STATES.has(entry.state) && !staleableDeath) {
-        return { state: normalizeState(entry.state), at: entry.at, ...withDetail }
-      }
-      const alive = tab ? await engineAlive(taskId, tab) : null
-      if (alive === false || (alive === null && staleableDeath)) {
-        return staleableDeath ? { state: "dead", at: entry.at, ...withDetail } : { state: "dead", at: Date.now() }
-      }
-      if (staleableDeath) return { state: "idle" }
-      return {
-        state: normalizeState(entry?.state),
-        ...(entry?.at !== undefined ? { at: entry.at } : {}),
-        ...withDetail,
-      }
-    },
-
+    agentStatus: (taskId, tab) => readAgentStatus(client, taskTabs, taskId, tab),
     clearReport: async (deliveryId) => {
       await invokeVerb("attention-dismiss", ["--delivery", deliveryId], { client })
     },

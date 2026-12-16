@@ -13,7 +13,6 @@ import {
   type SectionId,
   type SettingsRow,
   type SettingsRowsInput,
-  rowAt,
   rowIndex,
   sectionRows,
 } from "@sma1lboy/rove-client/settings/model.ts"
@@ -24,11 +23,9 @@ import { LOCALE_KEY } from "@sma1lboy/rove-core/lib/persisted-ui-prefs.ts"
 import { PERMISSION_BYPASS_KEY } from "@sma1lboy/rove-core/state/permission-bypass.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { toggleKeyHints } from "../../../tui/lib/keyboard-hints"
 import type { KVContext } from "../../context/kv"
 import { useTheme } from "../../context/theme"
 import { type LocaleId, currentLang, setLocaleLang, useT } from "../../i18n"
-import { pageCloseBindings, useBindings } from "../../lib/keymap"
 import { useAccessor } from "../../lib/use-accessor"
 import { useCursorFollow } from "../../lib/use-cursor-follow"
 import { useDialog, useDialogPaddingX } from "../../ui/dialog"
@@ -51,6 +48,7 @@ import { useEngineSettings } from "./use-engine-settings"
 import { useFeedbackForm } from "./use-feedback-form"
 import { useKeybindingEditor } from "./use-keybinding-editor"
 import { useAccountProbes, useEngineIntegrations, useMarketplace, useModSettings } from "./use-section-data"
+import { useSettingsDialogBindings } from "./use-settings-bindings"
 import { useSettingsPrefs } from "./use-settings-prefs"
 import { useSettingsSearch } from "./use-settings-search"
 import { useUpdateCheck } from "./use-update-check"
@@ -170,55 +168,14 @@ export function SettingsDialog(props: SettingsDialogProps) {
     })
   }, [section, rowIds])
 
-  function bodyRowCount(): number {
-    return bodyRows().length
-  }
-
   function selectLanguage(locale: LocaleId): void {
     if (currentLang() === locale) return
     setLocaleLang(locale)
     props.kv.set(LOCALE_KEY, locale)
   }
 
-  function currentEngineRow(): VendorId | null {
-    if (section !== "engines" || level !== "body") return null
-    const row = rowAt(bodyRows(), bodyRow)
-    return row?.kind === "engine" ? row.vendor : null
-  }
-
   const feedback = useFeedbackForm(() => setBodyRow(0))
   const editingFeedback = section === "feedback" && level === "body" && !search.active
-
-  function feedbackFieldStep(delta: 1 | -1): void {
-    const next = bodyRow + delta
-    if (next < 0 || next > 2) {
-      setLevel("sidebar")
-      return
-    }
-    setBodyRow(next)
-  }
-
-  function enterBody(): void {
-    if (level !== "sidebar" || bodyRowCount() === 0) return
-    setLevel("body")
-    setBodyRow(0)
-  }
-
-  function moveCursor(delta: number): void {
-    if (level === "sidebar") {
-      const next = (cursor + delta + SECTIONS.length) % SECTIONS.length
-      setCursor(next)
-      const nextSection = SECTIONS[next]
-      if (nextSection) {
-        setSection(nextSection.id)
-        setBodyRow(0)
-      }
-      return
-    }
-    const len = bodyRowCount()
-    if (len === 0) return
-    setBodyRow((bodyRow + delta + len) % len)
-  }
 
   function switchSection(id: SectionId): void {
     if (search.active) search.close()
@@ -228,150 +185,42 @@ export function SettingsDialog(props: SettingsDialogProps) {
     setLevel("sidebar")
   }
 
-  const rowActivators: { [K in SettingsRow["kind"]]: (row: Extract<SettingsRow, { kind: K }>) => void } = {
-    appearance: (row) => appearance.open(row.setting),
-    language: (row) => selectLanguage(row.locale),
-    toast: () => prefs.toggleToast(),
-    sound: () => prefs.toggleSound(),
-    soundVolume: () => prefs.cycleSoundVolume(),
-    crossTask: () => prefs.toggleCrossTask(),
-    finishedAlerts: () => prefs.toggleFinishedAlerts(),
-    keyHints: () => toggleKeyHints(props.kv),
-    prefixTapPresentation: (row) => prefs.selectPrefixTapPresentation(row.presentation),
-    updateChannel: () => prefs.cycleUpdateChannel(),
-    updateNotify: () => prefs.toggleUpdateNotify(),
-    updateCheck: () => updateCheck.press(),
-    editorKind: () => prefs.cycleEditorKind(),
-    editorCustom: () => void prefs.editEditorCustom(),
-    worktreeBase: () => prefs.cycleWorktreeBase(),
-    worktreeCustom: () => void prefs.editWorktreeCustom(),
-    scrollbackRows: () => void prefs.editScrollbackRows(),
-    tabStripHideSingle: () => prefs.cycleTabStripMode(),
-    usageShow: () => prefs.cycleUsageShow(),
-    sidebarRows: () => prefs.cycleSidebarRows(),
-    sidebarArchiveOnLastTabClose: () => prefs.toggleArchiveOnLastTabClose(),
-    engine: (row) => void engines.editEngine(row.vendor),
-    engineAdd: () => void engines.addEngineFlow(),
-    engineHooksInstall: () => void runHookInstall(),
-    engineHooksUninstall: () => void runHookUninstall(),
-    engineSkillInstall: () => runSkillInstall(),
-    enginePermissionBypass: () => props.kv.set(PERMISSION_BYPASS_KEY, !permissionBypass()),
-    autoRoutingTier: (row) => void autoRouting.edit(row.tier),
-    autoRoutingClassifier: () => classifier.cycle(),
-    autoRoutingClassifierEndpoint: () => void classifier.editEndpoint(),
-    autoRoutingClassifierThreshold: () => void classifier.editThreshold(),
-    autoRoutingClassifierKey: () => void classifier.editKey(),
-    keybinding: (row) => keyEditor.record(row.bindingId),
-    modToggle: (row) => mods.toggle(row.modId),
-    modSetting: (row) => void mods.editSetting(row.modId, row.key),
-    modInstall: (row) => void marketplace.install(row.ref),
-    feedbackTitle: () => setBodyRow(0),
-    feedbackBody: () => setBodyRow(1),
-    feedbackSend: () => feedback.send(),
-    devReset: () => void confirmResetState(dialog, props.kv, renderer),
-    devRestartDaemon: () => void confirmRestartDaemon(dialog, props.orchestrator, renderer),
-    devReloadSettings: () => setReloadStatus(reloadSettingsStatus(props.kv)),
-    devRemoteProjects: () => prefs.toggleRemoteProjects(),
-    devAutoStatus: () => prefs.toggleAutoStatus(),
-    devDispatcher: () => prefs.toggleDispatcher(),
-  }
-
-  function currentKeyRow(): string | null {
-    const row = level === "body" ? rowAt(bodyRows(), bodyRow) : undefined
-    return row?.kind === "keybinding" ? row.bindingId : null
-  }
-
-  function activateBodyRow(): void {
-    const row = rowAt(bodyRows(), bodyRow)
-    if (!row) return
-    ;(rowActivators[row.kind] as (row: SettingsRow) => void)(row)
-  }
-
-  useBindings(() => ({
-    enabled: dialog.stack.length === 0 && !editingFeedback && !search.active,
-    bindings: [
-      { key: "/", cmd: search.open },
-      { key: "down", cmd: () => moveCursor(1) },
-      { key: "up", cmd: () => moveCursor(-1) },
-      { key: "j", cmd: () => moveCursor(1) },
-      { key: "k", cmd: () => moveCursor(-1) },
-      { key: "tab", cmd: () => moveCursor(1) },
-      { key: "right", cmd: enterBody },
-      { key: "l", cmd: enterBody },
-      { key: "left", cmd: () => setLevel("sidebar") },
-      { key: "h", cmd: () => setLevel("sidebar") },
-      {
-        key: "return",
-        cmd: () => {
-          if (level === "sidebar") {
-            enterBody()
-            return
-          }
-          activateBodyRow()
-        },
-      },
-      {
-        key: "r",
-        cmd: () => {
-          const v = currentEngineRow()
-          if (v) void engines.renameEngine(v)
-        },
-      },
-      {
-        key: "p",
-        cmd: () => {
-          const v = currentEngineRow()
-          if (v) void engines.manageProfiles(v)
-        },
-      },
-      {
-        key: "x",
-        cmd: () => {
-          const v = currentEngineRow()
-          if (v) engines.resetEngine(v)
-          const id = currentKeyRow()
-          if (id) keyEditor.unbind(id)
-        },
-      },
-      {
-        key: "backspace",
-        cmd: () => {
-          const id = currentKeyRow()
-          if (id) keyEditor.reset(id)
-        },
-      },
-      {
-        key: "d",
-        cmd: () => {
-          const v = currentEngineRow()
-          if (v) chooseDefault(v)
-        },
-      },
-      {
-        key: "space",
-        cmd: () => {
-          const v = currentEngineRow()
-          if (v) toggleEngine(v)
-        },
-      },
-    ],
-  }))
-
-  useBindings(() => ({
-    enabled: editingFeedback,
-    bindings: [
-      { key: "tab", cmd: () => feedbackFieldStep(1) },
-      { key: "shift+tab", cmd: () => feedbackFieldStep(-1) },
-    ],
-  }))
-  useBindings(() => ({
-    enabled: editingFeedback && bodyRow === 2,
-    bindings: [{ key: "return", cmd: () => feedback.send() }],
-  }))
-  useBindings(() => ({
-    enabled: dialog.stack.length === 0 && !search.active,
-    bindings: pageCloseBindings(props.onClose).filter((b) => !editingFeedback || b.key !== "q"),
-  }))
+  useSettingsDialogBindings({
+    kv: props.kv,
+    orchestrator: props.orchestrator,
+    dialog,
+    renderer,
+    level,
+    setLevel,
+    section,
+    setSection,
+    cursor,
+    setCursor,
+    bodyRow,
+    setBodyRow,
+    bodyRows,
+    editingFeedback,
+    search,
+    prefs,
+    appearance,
+    updateCheck,
+    engines,
+    autoRouting,
+    classifier,
+    keyEditor,
+    mods,
+    marketplace,
+    feedback,
+    selectLanguage,
+    toggleEngine,
+    chooseDefault,
+    runHookInstall,
+    runHookUninstall,
+    runSkillInstall,
+    permissionBypass,
+    setReloadStatus,
+    onClose: props.onClose,
+  })
 
   const follow = useCursorFollow(search.showingResults ? search.cursor : level === "body" ? bodyRow : -1)
 

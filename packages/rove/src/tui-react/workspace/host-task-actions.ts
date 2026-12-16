@@ -82,10 +82,101 @@ export type WorkspaceTaskActions = {
   abortOperation: (id: string) => Promise<void>
 }
 
+async function runLandTask(deps: WorkspaceTaskActionDeps, id: string): Promise<void> {
+  const { orchestrator, tasks, dialog, notifyError, t } = deps
+  const task = tasks().find((candidate) => String(candidate.id) === id)
+  if (!task) return
+  await landTaskAction(
+    {
+      orchestrator,
+      confirm: (body) =>
+        DialogConfirm.show(
+          dialog,
+          t("worktrees.land.confirmTitle"),
+          body,
+          t("common.cancel"),
+          t("worktrees.land.button"),
+        ).then((ok: unknown) => ok === true),
+      notifyInfo: deps.notifyInfo,
+      notifyNeedsInput: deps.notifyNeedsInput,
+      notifyError,
+      t,
+      callerCwd: process.cwd(),
+    },
+    id,
+    task.branch || task.title,
+  )
+}
+
+async function runArchiveTask(
+  deps: WorkspaceTaskActionDeps,
+  id: string,
+  onUnarchived: (taskId: string) => void,
+): Promise<void> {
+  const { orchestrator, tasks, dialog, notifyError, t } = deps
+  const task = tasks().find((candidate) => String(candidate.id) === id)
+  if (!task) return
+  await archiveTaskAction(
+    {
+      orchestrator,
+      confirmBusy: (title) =>
+        DialogConfirm.show(
+          dialog,
+          t("tasks.archive.busyTitle"),
+          t("tasks.archive.busyBody", { title }),
+          t("common.cancel"),
+          t("tasks.archive.busyConfirm"),
+        ).then((ok: unknown) => ok === true),
+      ownedSandbox: (taskId) => listMachines().find((m) => m.sandbox?.owner === taskId)?.alias,
+      confirmSandbox: (title, machine) =>
+        DialogConfirm.show(
+          dialog,
+          t("tasks.confirm.archiveSandboxTitle", { title }),
+          t("tasks.confirm.archiveSandboxBody", { machine }),
+          t("common.cancel"),
+          t("tasks.confirm.archiveSandboxConfirm"),
+        ).then((ok: unknown) => ok === true),
+      pickChildren: (title, count) =>
+        DialogChoice.show<"promote" | "cascade">(dialog, {
+          title: t("tasks.confirm.childrenTitle", { title, count: String(count) }),
+          message: t("tasks.confirm.archiveChildrenBody"),
+          options: [
+            { value: "promote", label: t("tasks.confirm.childrenPromote") },
+            { value: "cascade", label: t("tasks.confirm.archiveChildrenAll") },
+            { value: undefined, label: t("common.cancel") },
+          ],
+          initial: 0,
+        }),
+      tasks,
+      notifyInfo: deps.notifyInfo,
+      notifyError,
+      onUnarchived,
+      t,
+    },
+    task,
+  )
+}
+
+async function runAbortOperation(deps: WorkspaceTaskActionDeps, id: string): Promise<void> {
+  const { tasks, dialog, notifyError, t } = deps
+  const task = tasks().find((candidate) => String(candidate.id) === id)
+  if (!task?.worktreePath) return
+  await abortOperationAction(
+    {
+      confirm: (title, body, confirmLabel) =>
+        DialogConfirm.show(dialog, title, body, t("common.cancel"), confirmLabel).then((ok: unknown) => ok === true),
+      notifyInfo: deps.notifyInfo,
+      notifyError,
+      t,
+    },
+    task.worktreePath,
+    task.branch,
+  )
+}
+
 export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): WorkspaceTaskActions {
-  const { orchestrator, tasks, dialog, notifyError } = deps
+  const { orchestrator, tasks, dialog, notifyError, t } = deps
   const renderer = useRenderer()
-  const t = deps.t
   const onTaskUnarchivedRef = useLatest(deps.onTaskUnarchived)
 
   const taskActions: CreateTaskContext = {
@@ -110,36 +201,6 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
     onTaskDeleted: deps.forgetTaskTabs,
   }
 
-  async function togglePin(id: string): Promise<void> {
-    const task = tasks().find((t) => t.id === id)
-    if (!task) return
-    await orchestrator.setPinned(id, !task.pinned).catch((err) => {
-      notifyError(t("tasks.toast.pinFailed", { error: userFacingErrorMessage(err) }))
-    })
-  }
-
-  async function moveTask(id: string, delta: -1 | 1): Promise<void> {
-    await orchestrator.moveTask(id, delta).catch((err) => {
-      notifyError(t("tasks.toast.moveFailed", { error: userFacingErrorMessage(err) }))
-    })
-  }
-
-  async function moveProject(repo: string, target: string, side: "before" | "after"): Promise<void> {
-    await orchestrator.moveProject(repo, target, side).catch((err) => {
-      notifyError(t("tasks.toast.moveFailed", { error: userFacingErrorMessage(err) }))
-    })
-  }
-
-  async function renameBranch(id: string): Promise<void> {
-    const task = tasks().find((t) => t.id === id)
-    if (!task || !workspaceCapabilities(task).ownsBranch) return
-    const next = await BranchPickerDialog.show(dialog, { currentBranch: task.branch, repo: task.repo })
-    if (!next) return
-    await orchestrator.setBranch(id, next).catch((err) => {
-      notifyError(t("tasks.toast.renameBranchFailed", { branch: task.branch, error: userFacingErrorMessage(err) }))
-    })
-  }
-
   const begin = useSessionAction(deps.selectedId())
   async function confirmRunAgain(id: string): Promise<Task | undefined> {
     const task = tasks().find((t) => t.id === id)
@@ -152,107 +213,18 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
     return signal.aborted || prompt === undefined ? undefined : { ...task, baseRef, vendor, prompt }
   }
 
-  async function landTask(id: string): Promise<void> {
-    const task = tasks().find((candidate) => String(candidate.id) === id)
-    if (!task) return
-    await landTaskAction(
-      {
-        orchestrator,
-        confirm: (body) =>
-          DialogConfirm.show(
-            dialog,
-            t("worktrees.land.confirmTitle"),
-            body,
-            t("common.cancel"),
-            t("worktrees.land.button"),
-          ).then((ok: unknown) => ok === true),
-        notifyInfo: deps.notifyInfo,
-        notifyNeedsInput: deps.notifyNeedsInput,
-        notifyError,
-        t,
-        callerCwd: process.cwd(),
-      },
-      id,
-      task.branch || task.title,
-    )
-  }
-
-  async function archiveTask(id: string): Promise<void> {
-    const task = tasks().find((candidate) => String(candidate.id) === id)
-    if (!task) return
-    await archiveTaskAction(
-      {
-        orchestrator,
-        confirmBusy: (title) =>
-          DialogConfirm.show(
-            dialog,
-            t("tasks.archive.busyTitle"),
-            t("tasks.archive.busyBody", { title }),
-            t("common.cancel"),
-            t("tasks.archive.busyConfirm"),
-          ).then((ok: unknown) => ok === true),
-        ownedSandbox: (taskId) => listMachines().find((m) => m.sandbox?.owner === taskId)?.alias,
-        confirmSandbox: (title, machine) =>
-          DialogConfirm.show(
-            dialog,
-            t("tasks.confirm.archiveSandboxTitle", { title }),
-            t("tasks.confirm.archiveSandboxBody", { machine }),
-            t("common.cancel"),
-            t("tasks.confirm.archiveSandboxConfirm"),
-          ).then((ok: unknown) => ok === true),
-        pickChildren: (title, count) =>
-          DialogChoice.show<"promote" | "cascade">(dialog, {
-            title: t("tasks.confirm.childrenTitle", { title, count: String(count) }),
-            message: t("tasks.confirm.archiveChildrenBody"),
-            options: [
-              { value: "promote", label: t("tasks.confirm.childrenPromote") },
-              { value: "cascade", label: t("tasks.confirm.archiveChildrenAll") },
-              { value: undefined, label: t("common.cancel") },
-            ],
-            initial: 0,
-          }),
-        tasks,
-        notifyInfo: deps.notifyInfo,
-        notifyError,
-        onUnarchived: (taskId) => onTaskUnarchivedRef.current?.(taskId),
-        t,
-      },
-      task,
-    )
-  }
-
-  const syncBase = (id: string): Promise<boolean> =>
-    syncBaseAction(
-      { orchestrator, notifyInfo: deps.notifyInfo, notifyNeedsInput: deps.notifyNeedsInput, notifyError, t },
-      id,
-    )
-
-  const rerunChecks = (id: string): Promise<void> =>
-    rerunChecksAction(
-      { orchestrator, notifyInfo: deps.notifyInfo, notifyNeedsInput: deps.notifyNeedsInput, notifyError, t },
-      id,
-    )
-
-  async function abortOperation(id: string): Promise<void> {
-    const task = tasks().find((candidate) => String(candidate.id) === id)
-    if (!task?.worktreePath) return
-    await abortOperationAction(
-      {
-        confirm: (title, body, confirmLabel) =>
-          DialogConfirm.show(dialog, title, body, t("common.cancel"), confirmLabel).then((ok: unknown) => ok === true),
-        notifyInfo: deps.notifyInfo,
-        notifyError,
-        t,
-      },
-      task.worktreePath,
-      task.branch,
-    )
-  }
-
   return {
-    syncBase,
-    rerunChecks,
-    abortOperation,
+    syncBase: (id) =>
+      syncBaseAction(
+        { orchestrator, notifyInfo: deps.notifyInfo, notifyNeedsInput: deps.notifyNeedsInput, notifyError, t },
+        id,
+      ),
+    rerunChecks: (id) =>
+      rerunChecksAction(
+        { orchestrator, notifyInfo: deps.notifyInfo, notifyNeedsInput: deps.notifyNeedsInput, notifyError, t },
+        id,
+      ),
+    abortOperation: (id) => runAbortOperation(deps, id),
     createTask: (repo) => createTaskFlow(taskActions, repo ? { repo } : undefined),
     createTaskFromBranch: async (id) => {
       const task = taskActions.tasks().find((candidate) => candidate.id === id)
@@ -261,12 +233,34 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
     deleteTask: (id) => deleteTaskFlow(taskActions, id),
     forgetProject: (repo) => forgetProjectFlow(taskActions, repo),
     renameTask: (id) => renameTaskFlow(taskActions, id),
-    renameBranch,
+    renameBranch: async (id) => {
+      const task = tasks().find((candidate) => candidate.id === id)
+      if (!task || !workspaceCapabilities(task).ownsBranch) return
+      const next = await BranchPickerDialog.show(dialog, { currentBranch: task.branch, repo: task.repo })
+      if (!next) return
+      await orchestrator.setBranch(id, next).catch((err) => {
+        notifyError(t("tasks.toast.renameBranchFailed", { branch: task.branch, error: userFacingErrorMessage(err) }))
+      })
+    },
     cycleVendor: (id) => cycleVendorFlow(taskActions, id),
     pickVendor: (id) => pickVendorFlow(taskActions, id),
-    togglePin,
-    moveTask,
-    moveProject,
+    togglePin: async (id) => {
+      const task = tasks().find((candidate) => candidate.id === id)
+      if (!task) return
+      await orchestrator.setPinned(id, !task.pinned).catch((err) => {
+        notifyError(t("tasks.toast.pinFailed", { error: userFacingErrorMessage(err) }))
+      })
+    },
+    moveTask: async (id, delta) => {
+      await orchestrator.moveTask(id, delta).catch((err) => {
+        notifyError(t("tasks.toast.moveFailed", { error: userFacingErrorMessage(err) }))
+      })
+    },
+    moveProject: async (repo, target, side) => {
+      await orchestrator.moveProject(repo, target, side).catch((err) => {
+        notifyError(t("tasks.toast.moveFailed", { error: userFacingErrorMessage(err) }))
+      })
+    },
     setStatus: (id) => setStatusFlow(taskActions, id),
     moveToProject: (id) => moveToProjectFlow(taskActions, id),
     copyTaskField: (id, field, tabId) => {
@@ -274,7 +268,7 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
     },
     showFieldNotes: (repo) => FieldNotesDialog.show(dialog, { repo, orchestrator }),
     confirmRunAgain,
-    landTask,
-    archiveTask,
+    landTask: (id) => runLandTask(deps, id),
+    archiveTask: (id) => runArchiveTask(deps, id, (taskId) => onTaskUnarchivedRef.current?.(taskId)),
   }
 }

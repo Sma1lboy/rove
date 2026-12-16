@@ -105,103 +105,113 @@ function writeJson(
   res.end(text)
 }
 
-export async function startMcpHttpServer(options: McpHttpServerOptions): Promise<McpHttpServerHandle> {
-  const host = validateMcpBindHost(options.host)
-  if (!host) {
-    throw new Error(`MCP HTTP server must bind to loopback ("127.0.0.1" or "::1"), got "${String(options.host)}"`)
+function validateMcpHttpRequest(
+  req: IncomingMessage,
+  res: ServerResponse,
+  currentToken: string,
+  onLog?: (line: string) => void,
+): boolean {
+  const urlPath = (req.url ?? "/").split("?")[0] ?? "/"
+  if (urlPath !== "/mcp") {
+    writeJson(res, 404, { error: "not_found", message: "MCP endpoint is POST /mcp" })
+    return false
   }
-  let currentMode: McpMode = options.mode
-  let currentToken = options.token
+  if (!isLoopbackHostHeader(req.headers.host)) {
+    onLog?.(`rejected non-loopback Host header: ${String(req.headers.host)}`)
+    writeJson(res, 403, { error: "forbidden", message: "non-loopback Host header rejected" })
+    return false
+  }
+  if (!isLoopbackOrigin(typeof req.headers.origin === "string" ? req.headers.origin : undefined)) {
+    onLog?.(`rejected non-loopback Origin header: ${String(req.headers.origin)}`)
+    writeJson(res, 403, { error: "forbidden", message: "non-loopback Origin header rejected" })
+    return false
+  }
+  const presented = extractBearerToken(req)
+  if (!mcpTokenMatches(currentToken, presented)) {
+    writeJson(
+      res,
+      401,
+      { error: "unauthorized", message: "missing or invalid Bearer token" },
+      { "WWW-Authenticate": 'Bearer realm="rove-mcp"' },
+    )
+    return false
+  }
+  if (req.method !== "POST") {
+    writeJson(
+      res,
+      405,
+      { error: "method_not_allowed", message: "use POST /mcp for JSON-RPC requests" },
+      { Allow: "POST" },
+    )
+    return false
+  }
+  const protoHeader = req.headers["mcp-protocol-version"]
+  if (typeof protoHeader === "string" && protoHeader.trim() && !SUPPORTED_PROTOCOL_VERSIONS.has(protoHeader.trim())) {
+    writeJson(res, 400, {
+      jsonrpc: "2.0",
+      id: null,
+      error: { code: -32600, message: `Unsupported MCP-Protocol-Version: ${protoHeader.trim()}` },
+    })
+    return false
+  }
+  return true
+}
 
-  const server: Server = createServer((req, res) => {
-    void handleHttpRequest(req, res)
-  })
-
-  async function handleHttpRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const urlPath = (req.url ?? "/").split("?")[0] ?? "/"
-    if (urlPath !== "/mcp") {
-      writeJson(res, 404, { error: "not_found", message: "MCP endpoint is POST /mcp" })
-      return
-    }
-    if (!isLoopbackHostHeader(req.headers.host)) {
-      options.onLog?.(`rejected non-loopback Host header: ${String(req.headers.host)}`)
-      writeJson(res, 403, { error: "forbidden", message: "non-loopback Host header rejected" })
-      return
-    }
-    if (!isLoopbackOrigin(typeof req.headers.origin === "string" ? req.headers.origin : undefined)) {
-      options.onLog?.(`rejected non-loopback Origin header: ${String(req.headers.origin)}`)
-      writeJson(res, 403, { error: "forbidden", message: "non-loopback Origin header rejected" })
-      return
-    }
-    const presented = extractBearerToken(req)
-    if (!mcpTokenMatches(currentToken, presented)) {
-      writeJson(
-        res,
-        401,
-        { error: "unauthorized", message: "missing or invalid Bearer token" },
-        { "WWW-Authenticate": 'Bearer realm="rove-mcp"' },
-      )
-      return
-    }
-    if (req.method !== "POST") {
-      writeJson(
-        res,
-        405,
-        { error: "method_not_allowed", message: "use POST /mcp for JSON-RPC requests" },
-        { Allow: "POST" },
-      )
-      return
-    }
-    const protoHeader = req.headers["mcp-protocol-version"]
-    if (typeof protoHeader === "string" && protoHeader.trim() && !SUPPORTED_PROTOCOL_VERSIONS.has(protoHeader.trim())) {
-      writeJson(res, 400, {
-        jsonrpc: "2.0",
-        id: null,
-        error: { code: -32600, message: `Unsupported MCP-Protocol-Version: ${protoHeader.trim()}` },
-      })
-      return
-    }
-
-    let rawBody: Buffer
-    try {
-      rawBody = await readJsonBody(req)
-    } catch (err) {
-      const status = (err as { statusCode?: number }).statusCode === 413 ? 413 : 400
-      writeJson(res, status, {
-        jsonrpc: "2.0",
-        id: null,
-        error: { code: -32700, message: err instanceof Error ? err.message : "failed to read request body" },
-      })
-      return
-    }
-
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(rawBody.toString("utf8"))
-    } catch {
-      writeJson(res, 400, { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } })
-      return
-    }
-
-    try {
-      const reply = await options.handlePayload(parsed, currentMode)
-      if (reply === null) {
-        res.writeHead(202, { "Cache-Control": "no-store" })
-        res.end()
-        return
-      }
-      writeJson(res, 200, reply)
-    } catch (err) {
-      options.onLog?.(`handler error: ${err instanceof Error ? err.message : String(err)}`)
-      writeJson(res, 500, {
-        jsonrpc: "2.0",
-        id: null,
-        error: { code: -32603, message: err instanceof Error ? err.message : "internal error" },
-      })
-    }
+async function parseMcpRequestBody(
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<{ ok: true; payload: unknown } | { ok: false }> {
+  let rawBody: Buffer
+  try {
+    rawBody = await readJsonBody(req)
+  } catch (err) {
+    const status = (err as { statusCode?: number }).statusCode === 413 ? 413 : 400
+    writeJson(res, status, {
+      jsonrpc: "2.0",
+      id: null,
+      error: { code: -32700, message: err instanceof Error ? err.message : "failed to read request body" },
+    })
+    return { ok: false }
   }
 
-  await new Promise<void>((resolve, reject) => {
+  try {
+    return { ok: true, payload: JSON.parse(rawBody.toString("utf8")) }
+  } catch {
+    writeJson(res, 400, { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } })
+    return { ok: false }
+  }
+}
+
+async function handleMcpHttpRequest(
+  req: IncomingMessage,
+  res: ServerResponse,
+  state: { mode: McpMode; token: string },
+  options: McpHttpServerOptions,
+): Promise<void> {
+  if (!validateMcpHttpRequest(req, res, state.token, options.onLog)) return
+  const parsed = await parseMcpRequestBody(req, res)
+  if (!parsed.ok) return
+
+  try {
+    const reply = await options.handlePayload(parsed.payload, state.mode)
+    if (reply === null) {
+      res.writeHead(202, { "Cache-Control": "no-store" })
+      res.end()
+      return
+    }
+    writeJson(res, 200, reply)
+  } catch (err) {
+    options.onLog?.(`handler error: ${err instanceof Error ? err.message : String(err)}`)
+    writeJson(res, 500, {
+      jsonrpc: "2.0",
+      id: null,
+      error: { code: -32603, message: err instanceof Error ? err.message : "internal error" },
+    })
+  }
+}
+
+function listenMcpServer(server: Server, port: number, host: McpBindHost): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
     const onError = (err: Error) => {
       server.off("listening", onListening)
       reject(err)
@@ -212,8 +222,21 @@ export async function startMcpHttpServer(options: McpHttpServerOptions): Promise
     }
     server.once("error", onError)
     server.once("listening", onListening)
-    server.listen(options.port, host)
+    server.listen(port, host)
   })
+}
+
+export async function startMcpHttpServer(options: McpHttpServerOptions): Promise<McpHttpServerHandle> {
+  const host = validateMcpBindHost(options.host)
+  if (!host) {
+    throw new Error(`MCP HTTP server must bind to loopback ("127.0.0.1" or "::1"), got "${String(options.host)}"`)
+  }
+  const state = { mode: options.mode, token: options.token }
+  const server: Server = createServer((req, res) => {
+    void handleMcpHttpRequest(req, res, state, options)
+  })
+
+  await listenMcpServer(server, options.port, host)
 
   const addr = server.address() as AddressInfo | null
   const boundPort = addr?.port ?? options.port
@@ -224,10 +247,10 @@ export async function startMcpHttpServer(options: McpHttpServerOptions): Promise
     port: boundPort,
     endpointUrl,
     updateMode(mode: McpMode) {
-      currentMode = mode
+      state.mode = mode
     },
     updateToken(token: string) {
-      currentToken = token
+      state.token = token
     },
     close() {
       return new Promise<void>((resolve) => {

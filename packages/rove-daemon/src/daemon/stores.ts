@@ -59,14 +59,12 @@ export interface DaemonStores {
 
 const PAGE_NOTES_TICK_MS = 60_000
 
-export async function initDaemonStores(
+async function initAttentionAndStateStores(
   orch: DaemonOrchestrator,
   runtime: DaemonRuntimeAdapter,
   bus: DaemonEventBus,
   homeDir: string | undefined,
-  onSpotlightChange?: () => void,
-  socketPath?: string,
-): Promise<DaemonStores> {
+) {
   const livenessAt: ActivityLivenessProbe = (taskId, vendor, transcriptPath) =>
     readActivityLiveness(orch, runtime, taskId, vendor, transcriptPath)
   const activity = new DaemonActivityRegistry(
@@ -109,6 +107,15 @@ export async function initDaemonStores(
   const deliveries = new DeliveriesStore(defaultDeliveriesPath(homeDir))
   await deliveries.init().catch((err) => logDaemonError("deliveries-init", err))
   const rowTokens = new RowTokenStore(bus, Date.now, defaultRowTokensPath(homeDir))
+  return { activity, inbox, gates, pages, agentTurns, deliveries, rowTokens }
+}
+
+async function initTabsAndAliases(
+  orch: DaemonOrchestrator,
+  runtime: DaemonRuntimeAdapter,
+  bus: DaemonEventBus,
+  homeDir: string | undefined,
+): Promise<{ tabs: TabsStore; aliases: AliasKeeper }> {
   const tabs = new TabsStore(runtime.tabsPersistence, bus)
   tabs.init()
   tabs.sweep((taskId) => orch.getTask(taskId) !== undefined, orch.listTasks().length > 0)
@@ -135,32 +142,15 @@ export async function initDaemonStores(
       logDaemonError("tabs-migration", err)
     }
   }
-  const spotlight = runtime.createSpotlightController?.({
-    log: (line) => logDaemonInfo("spotlight", line),
-    logError: (err) => logDaemonError("spotlight", err),
-    onStateChange: onSpotlightChange,
-  })
-  const clearTaskState = (taskId: string) =>
-    (spotlight
-      ? spotlight.stopForTask(taskId).catch((err) => logDaemonError("spotlight-stop-task", err))
-      : Promise.resolve()
-    )
-      .then(() => gates.withdrawTask(taskId).catch((err) => logDaemonError("gates-withdraw-task", err)))
-      .then(() => inbox.deleteTaskBestEffort(taskId))
-      .finally(() => deliveries.deleteTaskBestEffort(taskId))
-      .finally(() => agentTurns.deleteTask(taskId).catch((err) => logDaemonError("agent-turns-delete", err)))
-      .finally(() => activity.clearTask(taskId))
-      .finally(() => rowTokens.clearTask(taskId))
-      .finally(() => tabs.forget(taskId))
-  const deletions = new TaskDeletionRunner(orch, runtime, clearTaskState, bus)
-  const issues = new IssuesStore(defaultIssuesStorePath(homeDir))
-  const notes = new NotesStore(defaultNotesStorePath(homeDir))
-  const automations = await initAutomationsStore(homeDir)
-  const workItems = new WorkItemCache()
-  const quotaUsage = new QuotaUsageCache(runtime, bus)
-  const engineEvents = new EngineEventLog()
-  const pendingStarts = new PendingStartsStore(defaultPendingStartsPath(homeDir))
-  await pendingStarts.init()
+  return { tabs, aliases }
+}
+
+async function initExternalControllers(
+  runtime: DaemonRuntimeAdapter,
+  homeDir: string | undefined,
+  socketPath: string | undefined,
+  onSpotlightChange?: () => void,
+): Promise<{ gateway: ProviderGatewayController; mcp: McpServerController }> {
   const gateway = new ProviderGatewayController({
     loadConfig: () => runtime.loadProviderGatewayConfig?.(),
     log: (line) => logDaemonInfo("provider-gateway", line),
@@ -178,22 +168,51 @@ export async function initDaemonStores(
     onStateChange: onSpotlightChange,
   })
   await mcp.start()
+  return { gateway, mcp }
+}
+
+export async function initDaemonStores(
+  orch: DaemonOrchestrator,
+  runtime: DaemonRuntimeAdapter,
+  bus: DaemonEventBus,
+  homeDir: string | undefined,
+  onSpotlightChange?: () => void,
+  socketPath?: string,
+): Promise<DaemonStores> {
+  const core = await initAttentionAndStateStores(orch, runtime, bus, homeDir)
+  const { tabs, aliases } = await initTabsAndAliases(orch, runtime, bus, homeDir)
+  const spotlight = runtime.createSpotlightController?.({
+    log: (line) => logDaemonInfo("spotlight", line),
+    logError: (err) => logDaemonError("spotlight", err),
+    onStateChange: onSpotlightChange,
+  })
+  const clearTaskState = (taskId: string) =>
+    (spotlight
+      ? spotlight.stopForTask(taskId).catch((err) => logDaemonError("spotlight-stop-task", err))
+      : Promise.resolve()
+    )
+      .then(() => core.gates.withdrawTask(taskId).catch((err) => logDaemonError("gates-withdraw-task", err)))
+      .then(() => core.inbox.deleteTaskBestEffort(taskId))
+      .finally(() => core.deliveries.deleteTaskBestEffort(taskId))
+      .finally(() => core.agentTurns.deleteTask(taskId).catch((err) => logDaemonError("agent-turns-delete", err)))
+      .finally(() => core.activity.clearTask(taskId))
+      .finally(() => core.rowTokens.clearTask(taskId))
+      .finally(() => tabs.forget(taskId))
+  const deletions = new TaskDeletionRunner(orch, runtime, clearTaskState, bus)
+  const automations = await initAutomationsStore(homeDir)
+  const pendingStarts = new PendingStartsStore(defaultPendingStartsPath(homeDir))
+  await pendingStarts.init()
+  const { gateway, mcp } = await initExternalControllers(runtime, homeDir, socketPath, onSpotlightChange)
   return {
-    activity,
-    gates,
-    pages,
-    inbox,
-    agentTurns,
+    ...core,
     deletions,
     checkpoints: new CheckpointQueue(),
-    issues,
-    notes,
+    issues: new IssuesStore(defaultIssuesStorePath(homeDir)),
+    notes: new NotesStore(defaultNotesStorePath(homeDir)),
     automations,
-    deliveries,
-    workItems,
-    quotaUsage,
-    engineEvents,
-    rowTokens,
+    workItems: new WorkItemCache(),
+    quotaUsage: new QuotaUsageCache(runtime, bus),
+    engineEvents: new EngineEventLog(),
     tabs,
     dispatches: new DispatchLedger(bus, undefined, defaultDispatchesPath(homeDir)),
     aliases,

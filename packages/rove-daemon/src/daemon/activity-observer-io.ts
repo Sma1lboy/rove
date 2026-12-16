@@ -1,5 +1,5 @@
 import { RoveDaemonClient } from "../client/index.ts"
-import type { ActivityObserverIo } from "./activity-observer.ts"
+import type { ActivityObserverIo, ObservedPtySession } from "./activity-observer.ts"
 import type { DaemonActivityRegistry } from "./activity-registry.ts"
 import { logDaemonInfo } from "./crash-log.ts"
 import { defaultPtyExitsPath, defaultPtyHostSocketPath } from "./paths.ts"
@@ -31,27 +31,113 @@ export async function evictPtySession(
   }
 }
 
+async function peekPtyTail(homeDir: string | undefined, key: string): Promise<string> {
+  const client = new RoveDaemonClient(defaultPtyHostSocketPath(homeDir))
+  try {
+    await client.connect()
+    const result = await client.request<{ data?: string }>("pty.peek", { key })
+    return Buffer.from(result.data ?? "", "base64").toString("utf8")
+  } catch {
+    return ""
+  } finally {
+    client.close()
+  }
+}
+
+async function scanPtyExitBanner(
+  homeDir: string | undefined,
+  key: string,
+  sinceOffset: number,
+): Promise<{ offset: number; died: boolean } | null> {
+  const client = new RoveDaemonClient(defaultPtyHostSocketPath(homeDir))
+  try {
+    await client.connect()
+    const result = await client.request<{ data?: string; offset?: number }>("pty.peek", { key, sinceOffset })
+    const raw = Buffer.from(result.data ?? "", "base64").toString("utf8")
+    const offset = typeof result.offset === "number" ? result.offset : sinceOffset
+    if (wrapperBannerCodeFromTail(plainTail(raw)) === null) {
+      return { offset: Math.max(sinceOffset, offset - BANNER_OVERLAP_BYTES), died: false }
+    }
+    recordEngineExit({ key, pid: null, at: new Date().toISOString(), tail: raw }, defaultPtyExitsPath(homeDir))
+    logDaemonInfo("engine-exit", `recorded a launch that never ran an engine in ${key}`)
+    return { offset, died: true }
+  } catch (err) {
+    logDaemonInfo("engine-exit", `banner scan failed for ${key}: ${String(err)}`)
+    return null
+  } finally {
+    client.close()
+  }
+}
+
+async function listObservedPtySessions(homeDir: string | undefined): Promise<readonly ObservedPtySession[] | null> {
+  const client = new RoveDaemonClient(defaultPtyHostSocketPath(homeDir))
+  try {
+    await client.connect()
+    const result = await client.request<{
+      sessions?: Array<{
+        key?: string
+        alive?: boolean
+        pid?: number | null
+        title?: string
+        totalBytes?: number
+        restored?: boolean
+        generation?: string
+        command?: readonly unknown[]
+        programStatusEvent?: import("./program-status-event").ProgramStatusEvent
+      }>
+    }>("pty.list")
+    return (result.sessions ?? []).map((s) => ({
+      key: s.key ?? "",
+      programStatusEvent: s.programStatusEvent,
+      alive: s.alive === true,
+      pid: typeof s.pid === "number" ? s.pid : null,
+      title: typeof s.title === "string" ? s.title : "",
+      totalBytes: typeof s.totalBytes === "number" ? s.totalBytes : 0,
+      restored: s.restored === true,
+      generation: typeof s.generation === "string" ? s.generation : undefined,
+      command: Array.isArray(s.command) ? s.command.filter((arg): arg is string => typeof arg === "string") : undefined,
+    }))
+  } catch {
+    return null
+  } finally {
+    client.close()
+  }
+}
+
+function handleEngineAbsentAtStart(
+  homeDir: string | undefined,
+  key: string,
+  activity: Pick<DaemonActivityRegistry, "recordEngineDeath"> | undefined,
+  ownerOf: PtyOwnerResolver,
+): void | Promise<void> {
+  const path = defaultPtyExitsPath(homeDir)
+  const existing = readPtyExitRecords(path)[`${key}#engine`]
+  if (existing) {
+    const death = engineDeathOf(existing)
+    if (death) {
+      const owner = ownerOf(death.taskId, death.tabId, death.at)
+      activity?.recordEngineDeath(owner, death.tabId, death.exit, death.at)
+    }
+    return
+  }
+  return peekPtyTail(homeDir, key)
+    .then((raw) => {
+      if (engineExitCodeFromTail(plainTail(raw)) === null) return
+      recordEngineExit({ key, pid: null, at: new Date().toISOString(), tail: raw, atApproximate: true }, path)
+      logDaemonInfo("engine-exit", `recorded an unwatched death in ${key} (exit time unknown)`)
+    })
+    .catch((err) => logDaemonInfo("engine-exit", `boot record failed for ${key}: ${String(err)}`))
+}
+
 export function createActivityObserverIo(
   homeDir: string | undefined,
   runtime: Pick<DaemonRuntimeAdapter, "foregroundEngines" | "titleTurnHint">,
   activity?: Pick<DaemonActivityRegistry, "recordEngineDeath">,
   ownerOf: PtyOwnerResolver = (taskId) => taskId,
 ): ActivityObserverIo {
-  const peek = async (key: string): Promise<string> => {
-    const client = new RoveDaemonClient(defaultPtyHostSocketPath(homeDir))
-    try {
-      await client.connect()
-      const result = await client.request<{ data?: string }>("pty.peek", { key })
-      return Buffer.from(result.data ?? "", "base64").toString("utf8")
-    } catch {
-      return ""
-    } finally {
-      client.close()
-    }
-  }
   return {
     onEngineExit({ key, vendor, pid }) {
-      const pending = peek(key)
+      const pending = peekPtyTail(homeDir, key)
         .then((tail) =>
           recordEngineExit({ key, vendor, pid, at: new Date().toISOString(), tail }, defaultPtyExitsPath(homeDir)),
         )
@@ -59,81 +145,9 @@ export function createActivityObserverIo(
       logDaemonInfo("engine-exit", `${vendor} (pid ${pid ?? "?"}) gone from live session ${key}`)
       return pending
     },
-    onEngineAbsentAtStart({ key }) {
-      const path = defaultPtyExitsPath(homeDir)
-      const existing = readPtyExitRecords(path)[`${key}#engine`]
-      if (existing) {
-        const death = engineDeathOf(existing)
-        if (death) {
-          const owner = ownerOf(death.taskId, death.tabId, death.at)
-          activity?.recordEngineDeath(owner, death.tabId, death.exit, death.at)
-        }
-        return
-      }
-      return peek(key)
-        .then((raw) => {
-          if (engineExitCodeFromTail(plainTail(raw)) === null) return
-          recordEngineExit({ key, pid: null, at: new Date().toISOString(), tail: raw, atApproximate: true }, path)
-          logDaemonInfo("engine-exit", `recorded an unwatched death in ${key} (exit time unknown)`)
-        })
-        .catch((err) => logDaemonInfo("engine-exit", `boot record failed for ${key}: ${String(err)}`))
-    },
-    async scanEngineExitBanner({ key, sinceOffset }) {
-      const client = new RoveDaemonClient(defaultPtyHostSocketPath(homeDir))
-      try {
-        await client.connect()
-        const result = await client.request<{ data?: string; offset?: number }>("pty.peek", { key, sinceOffset })
-        const raw = Buffer.from(result.data ?? "", "base64").toString("utf8")
-        const offset = typeof result.offset === "number" ? result.offset : sinceOffset
-        if (wrapperBannerCodeFromTail(plainTail(raw)) === null) {
-          return { offset: Math.max(sinceOffset, offset - BANNER_OVERLAP_BYTES), died: false }
-        }
-        recordEngineExit({ key, pid: null, at: new Date().toISOString(), tail: raw }, defaultPtyExitsPath(homeDir))
-        logDaemonInfo("engine-exit", `recorded a launch that never ran an engine in ${key}`)
-        return { offset, died: true }
-      } catch (err) {
-        logDaemonInfo("engine-exit", `banner scan failed for ${key}: ${String(err)}`)
-        return null
-      } finally {
-        client.close()
-      }
-    },
-    async listSessions() {
-      const client = new RoveDaemonClient(defaultPtyHostSocketPath(homeDir))
-      try {
-        await client.connect()
-        const result = await client.request<{
-          sessions?: Array<{
-            key?: string
-            alive?: boolean
-            pid?: number | null
-            title?: string
-            totalBytes?: number
-            restored?: boolean
-            generation?: string
-            command?: readonly unknown[]
-            programStatusEvent?: import("./program-status-event").ProgramStatusEvent
-          }>
-        }>("pty.list")
-        return (result.sessions ?? []).map((s) => ({
-          key: s.key ?? "",
-          programStatusEvent: s.programStatusEvent,
-          alive: s.alive === true,
-          pid: typeof s.pid === "number" ? s.pid : null,
-          title: typeof s.title === "string" ? s.title : "",
-          totalBytes: typeof s.totalBytes === "number" ? s.totalBytes : 0,
-          restored: s.restored === true,
-          generation: typeof s.generation === "string" ? s.generation : undefined,
-          command: Array.isArray(s.command)
-            ? s.command.filter((arg): arg is string => typeof arg === "string")
-            : undefined,
-        }))
-      } catch {
-        return null
-      } finally {
-        client.close()
-      }
-    },
+    onEngineAbsentAtStart: ({ key }) => handleEngineAbsentAtStart(homeDir, key, activity, ownerOf),
+    scanEngineExitBanner: ({ key, sinceOffset }) => scanPtyExitBanner(homeDir, key, sinceOffset),
+    listSessions: () => listObservedPtySessions(homeDir),
     foregroundEngines: (pids) => runtime.foregroundEngines(pids),
     titleTurnHint: (vendor, title) => runtime.titleTurnHint(vendor, title),
   }

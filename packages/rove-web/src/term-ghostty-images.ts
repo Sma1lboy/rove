@@ -12,9 +12,69 @@ export interface GhosttyTermImages {
   dispose(): void
 }
 
+type PlacementEntry = { key: string; box: ImageBox }
+
+function paintImageRuns(
+  canvas: HTMLCanvasElement,
+  gterm: GhosttyTerminal,
+  runs: ReturnType<typeof ghosttyVisibleRuns>,
+  placements: ReadonlyMap<number, PlacementEntry | null>,
+  bitmaps: ReadonlyMap<string, ImageBitmap>,
+  background: string,
+): void {
+  const dpr = window.devicePixelRatio || 1
+  const w = gterm.element.clientWidth
+  const h = gterm.element.clientHeight
+  if (w <= 0 || h <= 0) return
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr)
+    canvas.height = Math.round(h * dpr)
+  }
+  const ctx = canvas.getContext("2d")
+  if (!ctx) return
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  ctx.clearRect(0, 0, w, h)
+  const cw = gterm.geometry.cellWidthPx / dpr
+  const ch = gterm.geometry.cellHeightPx / dpr
+  for (const run of runs) {
+    const rx = run.x * cw
+    const ry = run.y * ch
+    const rw = run.len * cw
+    ctx.fillStyle = background
+    ctx.fillRect(rx, ry, rw, ch)
+    const placement = placements.get(run.id)
+    if (placement === null) continue
+    const bitmap = placement ? bitmaps.get(placement.key) : undefined
+    if (!placement || !bitmap) {
+      if (placement === undefined && run.id < 0) continue
+      ctx.fillStyle = "rgba(128, 128, 128, 0.14)"
+      ctx.fillRect(rx, ry, rw, ch)
+      continue
+    }
+    const b = placement.box
+    let dx = b.dx * cw
+    let dy = b.dy * ch
+    let dw = b.dw * cw
+    let dh = b.dh * ch
+    if (b.contain) {
+      const scale = Math.min(dw / b.sw, dh / b.sh)
+      dx += (dw - b.sw * scale) / 2
+      dy += (dh - b.sh * scale) / 2
+      dw = b.sw * scale
+      dh = b.sh * scale
+    }
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(rx, ry, rw, ch)
+    ctx.clip()
+    ctx.drawImage(bitmap, b.sx, b.sy, b.sw, b.sh, rx - run.col * cw + dx, ry - run.row * ch + dy, dw, dh)
+    ctx.restore()
+  }
+}
+
 export function attachGhosttyImages(gterm: GhosttyTerminal, getBackground: () => string): GhosttyTermImages {
   const bitmaps = new Map<string, ImageBitmap>()
-  const placements = new Map<number, { key: string; box: ImageBox } | null>()
+  const placements = new Map<number, PlacementEntry | null>()
   let canvas: HTMLCanvasElement | null = null
   let frame = 0
   let active = false
@@ -79,55 +139,7 @@ export function attachGhosttyImages(gterm: GhosttyTerminal, getBackground: () =>
           canvas.dataset.termImages = ""
           gterm.element.append(canvas)
         }
-        const dpr = window.devicePixelRatio || 1
-        const w = gterm.element.clientWidth
-        const h = gterm.element.clientHeight
-        if (w <= 0 || h <= 0) return
-        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-          canvas.width = Math.round(w * dpr)
-          canvas.height = Math.round(h * dpr)
-        }
-        const ctx = canvas.getContext("2d")
-        if (!ctx) return
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-        ctx.clearRect(0, 0, w, h)
-        const cw = gterm.geometry.cellWidthPx / dpr
-        const ch = gterm.geometry.cellHeightPx / dpr
-        const background = getBackground()
-        for (const run of runs) {
-          const rx = run.x * cw
-          const ry = run.y * ch
-          const rw = run.len * cw
-          ctx.fillStyle = background
-          ctx.fillRect(rx, ry, rw, ch)
-          const placement = placements.get(run.id)
-          if (placement === null) continue
-          const bitmap = placement ? bitmaps.get(placement.key) : undefined
-          if (!placement || !bitmap) {
-            if (placement === undefined && run.id < 0) continue
-            ctx.fillStyle = "rgba(128, 128, 128, 0.14)"
-            ctx.fillRect(rx, ry, rw, ch)
-            continue
-          }
-          const b = placement.box
-          let dx = b.dx * cw
-          let dy = b.dy * ch
-          let dw = b.dw * cw
-          let dh = b.dh * ch
-          if (b.contain) {
-            const scale = Math.min(dw / b.sw, dh / b.sh)
-            dx += (dw - b.sw * scale) / 2
-            dy += (dh - b.sh * scale) / 2
-            dw = b.sw * scale
-            dh = b.sh * scale
-          }
-          ctx.save()
-          ctx.beginPath()
-          ctx.rect(rx, ry, rw, ch)
-          ctx.clip()
-          ctx.drawImage(bitmap, b.sx, b.sy, b.sw, b.sh, rx - run.col * cw + dx, ry - run.row * ch + dy, dw, dh)
-          ctx.restore()
-        }
+        paintImageRuns(canvas, gterm, runs, placements, bitmaps, getBackground())
         if (dirtyAgain) schedule()
       })
       .catch(() => {

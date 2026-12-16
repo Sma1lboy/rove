@@ -23,6 +23,135 @@ import * as s from "./ui/transcript.ts"
 const NOTE_SHOW: TranscriptShow = { output: true, edits: true }
 const NO_BLOCKS: readonly ScreenBlock[] = []
 
+function buildNoteDetails(
+  tail: ReturnType<typeof liveTail> | null,
+  transcript: Transcript | null,
+): Map<number, ReactNode> {
+  const out = new Map<number, ReactNode>()
+  if (!tail || !transcript) return out
+  for (const [at, detail] of noteDetails(transcript.entries, transcript.thoughts, tail.blocks)) {
+    if (detail.tools.length === 0 && detail.thoughts.length === 0) continue
+    out.set(
+      at,
+      <>
+        {detail.thoughts.map((text) => (
+          <p key={text} className={s.LIVE_THOUGHT}>
+            {text}
+          </p>
+        ))}
+        {detail.tools.map((tool) => (
+          <ToolRow
+            key={tool.callId}
+            tool={tool}
+            failed={transcript.failed.has(tool.callId)}
+            declined={transcript.declined.has(tool.callId)}
+            output={transcript.outputs.get(tool.callId)}
+            show={NOTE_SHOW}
+          />
+        ))}
+      </>,
+    )
+  }
+  return out
+}
+
+function buildHeadlessResult(o: {
+  model: AppModel
+  task: TaskRow
+  engineTab: string
+  headless: NonNullable<ReturnType<typeof useHeadlessLive>>
+  entries: readonly Entry[]
+  details: Map<number, ReactNode>
+  compacting: boolean
+  doingNow: string
+  savedError: string | undefined
+  refresh?: () => Promise<void>
+}) {
+  const { model, task, engineTab, headless, entries, details, compacting, doingNow, savedError } = o
+  const toolId = headless.toolId
+  const running =
+    toolId && headless.tool && !entries.slice(-12).some((entry) => entry.tools.some((tool) => tool.callId === toolId))
+      ? {
+          callId: toolId,
+          name: headless.tool.split(" ")[0] ?? "",
+          summary: headless.tool.split(" ").slice(1).join(" "),
+        }
+      : null
+  const liveText = liveQuiet(headless.text, headless.working) ? "" : headless.text
+  const texts = [unsettled(headless, entries), liveText].filter((text) => text !== "")
+  return {
+    live: headless.working || compacting || headless.ask !== null,
+    compacting,
+    screen: texts.length > 0 || compacting || running || headless.ask || headless.error ? headless : null,
+    from: null,
+    thread: (
+      <>
+        <Outbox
+          model={model}
+          taskId={task.id}
+          tabId={engineTab}
+          entries={entries}
+          refresh={o.refresh}
+          idle={!headless.working && !compacting && !headless.ask}
+          ask={headless.ask?.id}
+        />
+        {texts.map((text, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: at most the finished block and the one being written, in that order
+          <article key={i} className={s.chatTurnClass({ flash: false, role: "assistant" })} data-tp-part="live-text">
+            <div className={s.CHAT_SAID}>
+              <TypedMarkdown cards source={text} fromStart={headless.working} />
+            </div>
+          </article>
+        ))}
+        {running && !headless.ask?.question && (
+          <ToolRow
+            key={running.callId}
+            tool={running}
+            failed={false}
+            running
+            output={headless.output}
+            show={NOTE_SHOW}
+          />
+        )}
+        {headless.error && !headless.working && !headless.ask && (
+          <FailedTurn
+            model={model}
+            task={task}
+            tabId={engineTab}
+            error={headless.error}
+            shown={headless.error === savedError}
+            entries={entries}
+          />
+        )}
+        {compacting && (
+          <ChatRow as="output" lead="running" className={s.CHAT_COMPACTING} data-tp-part="compacting">
+            <span className={s.CHAT_TOOL_TEXT_RUNNING}>{t("transcript.compacting")}</span>
+          </ChatRow>
+        )}
+        <ScreenBlocks
+          blocks={NO_BLOCKS}
+          details={details}
+          menu={
+            headless.ask && {
+              title: headless.ask.title,
+              tabs: headless.ask.steps?.map((step, i) => ({ ...step, keys: `step:${i}` })),
+              body: headless.ask.body,
+              options: headless.ask.options.map((option) => ({ ...option, keys: option.key })),
+            }
+          }
+          skip={headless.ask?.options.some((option) => option.key === "deny") ? undefined : "deny"}
+          onAnswer={(key) =>
+            void model.client
+              .request("live.control", { taskId: task.id, tabId: engineTab, op: "answer", id: headless.ask?.id, key })
+              .catch((e) => toast(String(e), "error"))
+          }
+        />
+      </>
+    ),
+    status: (headless.working || compacting) && !headless.ask && <LiveStatus text={doingNow} />,
+  }
+}
+
 export function useLiveChat(o: {
   model: AppModel
   task: TaskRow
@@ -54,34 +183,7 @@ export function useLiveChat(o: {
     () => (screen && live ? liveTail(entries, screen.blocks, task.engine?.protocol === "codex") : null),
     [screen, live, entries, task.engine?.protocol],
   )
-  const details = useMemo(() => {
-    const out = new Map<number, ReactNode>()
-    if (!tail || !transcript) return out
-    for (const [at, detail] of noteDetails(transcript.entries, transcript.thoughts, tail.blocks)) {
-      if (detail.tools.length === 0 && detail.thoughts.length === 0) continue
-      out.set(
-        at,
-        <>
-          {detail.thoughts.map((text) => (
-            <p key={text} className={s.LIVE_THOUGHT}>
-              {text}
-            </p>
-          ))}
-          {detail.tools.map((tool) => (
-            <ToolRow
-              key={tool.callId}
-              tool={tool}
-              failed={transcript.failed.has(tool.callId)}
-              declined={transcript.declined.has(tool.callId)}
-              output={transcript.outputs.get(tool.callId)}
-              show={NOTE_SHOW}
-            />
-          ))}
-        </>,
-      )
-    }
-    return out
-  }, [tail, transcript])
+  const details = useMemo(() => buildNoteDetails(tail, transcript), [tail, transcript])
   const rows = useStore(model.tasks)
   const last = entries
     .slice(-3)
@@ -116,88 +218,18 @@ export function useLiveChat(o: {
   const savedError = lastEntry?.role === "system" ? lastEntry.text : undefined
   const sendTab = engineTab ?? (isBot(task) ? botTab([]) : null)
   if (headless && engineTab) {
-    const toolId = headless.toolId
-    const running =
-      toolId && headless.tool && !entries.slice(-12).some((entry) => entry.tools.some((tool) => tool.callId === toolId))
-        ? {
-            callId: toolId,
-            name: headless.tool.split(" ")[0] ?? "",
-            summary: headless.tool.split(" ").slice(1).join(" "),
-          }
-        : null
-    const liveText = liveQuiet(headless.text, headless.working) ? "" : headless.text
-    const texts = [unsettled(headless, entries), liveText].filter((text) => text !== "")
-    return {
-      live: headless.working || compacting || headless.ask !== null,
+    return buildHeadlessResult({
+      model,
+      task,
+      engineTab,
+      headless,
+      entries,
+      details,
       compacting,
-      screen: texts.length > 0 || compacting || running || headless.ask || headless.error ? headless : null,
-      from: null,
-      thread: (
-        <>
-          <Outbox
-            model={model}
-            taskId={task.id}
-            tabId={engineTab}
-            entries={entries}
-            refresh={o.refresh}
-            idle={!headless.working && !compacting && !headless.ask}
-            ask={headless.ask?.id}
-          />
-          {texts.map((text, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: at most the finished block and the one being written, in that order
-            <article key={i} className={s.chatTurnClass({ flash: false, role: "assistant" })} data-tp-part="live-text">
-              <div className={s.CHAT_SAID}>
-                <TypedMarkdown cards source={text} fromStart={headless.working} />
-              </div>
-            </article>
-          ))}
-          {running && !headless.ask?.question && (
-            <ToolRow
-              key={running.callId}
-              tool={running}
-              failed={false}
-              running
-              output={headless.output}
-              show={NOTE_SHOW}
-            />
-          )}
-          {headless.error && !headless.working && !headless.ask && (
-            <FailedTurn
-              model={model}
-              task={task}
-              tabId={engineTab}
-              error={headless.error}
-              shown={headless.error === savedError}
-              entries={entries}
-            />
-          )}
-          {compacting && (
-            <ChatRow as="output" lead="running" className={s.CHAT_COMPACTING} data-tp-part="compacting">
-              <span className={s.CHAT_TOOL_TEXT_RUNNING}>{t("transcript.compacting")}</span>
-            </ChatRow>
-          )}
-          <ScreenBlocks
-            blocks={NO_BLOCKS}
-            details={details}
-            menu={
-              headless.ask && {
-                title: headless.ask.title,
-                tabs: headless.ask.steps?.map((step, i) => ({ ...step, keys: `step:${i}` })),
-                body: headless.ask.body,
-                options: headless.ask.options.map((option) => ({ ...option, keys: option.key })),
-              }
-            }
-            skip={headless.ask?.options.some((option) => option.key === "deny") ? undefined : "deny"}
-            onAnswer={(key) =>
-              void model.client
-                .request("live.control", { taskId: task.id, tabId: engineTab, op: "answer", id: headless.ask?.id, key })
-                .catch((e) => toast(String(e), "error"))
-            }
-          />
-        </>
-      ),
-      status: (headless.working || compacting) && !headless.ask && <LiveStatus text={doingNow} />,
-    }
+      doingNow,
+      savedError,
+      refresh: o.refresh,
+    })
   }
   return {
     live,

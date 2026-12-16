@@ -1,10 +1,11 @@
 import { GLYPH_SETS } from "@sma1lboy/rove-core/lib/glyphs.ts"
-import { type StateSnapshot, loadStateFile, updateStateFile } from "@sma1lboy/rove-core/state/store.ts"
+import { type StateSnapshot, loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { BUNDLED_THEME_JSONS } from "@sma1lboy/rove-core/theme/bundled.ts"
 import { loadUserThemes } from "@sma1lboy/rove-core/theme/loader.ts"
 import type { ThemeJson } from "@sma1lboy/rove-core/theme/theme-data.ts"
 import { BridgeError } from "../protocol.ts"
 import { PREF_DEFS, type PrefDef, checkPrefValue, prefInfo } from "./prefs-defs.ts"
+import { patchStateFile } from "./state-file.ts"
 import { palette, taskColors } from "./theme-palette.ts"
 import type { OpTable } from "./types.ts"
 
@@ -16,15 +17,7 @@ export interface PrefsDeps {
 
 const realDeps: PrefsDeps = {
   load: loadStateFile,
-  update: (compute) => {
-    updateStateFile((state) => {
-      for (const [key, value] of Object.entries(compute(state))) {
-        if (value === undefined) delete state[key]
-        else state[key] = value
-      }
-      return undefined
-    })
-  },
+  update: patchStateFile,
   themes: () => {
     const user = loadUserThemes()
     const names = new Set(user.map((u) => u.name))

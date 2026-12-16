@@ -6,7 +6,7 @@ import { setTimeout as sleep } from "node:timers/promises"
 import { fileURLToPath } from "node:url"
 import { BridgeError } from "../protocol.ts"
 import type { Args, OpTable } from "./types.ts"
-import { type VoiceHealth, voiceDir, voiceHealth, voicePort } from "./voice.ts"
+import { type VoiceHealth, voiceDir, voiceHealth, voicePort } from "./voice-sidecar.ts"
 
 const LOCAL_BYTES = 3.5 * 1024 ** 3
 export const LOCAL_MODELS = [

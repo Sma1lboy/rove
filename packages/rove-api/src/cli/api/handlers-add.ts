@@ -165,22 +165,20 @@ async function parentOwnConversation(
   return own
 }
 
-async function addOne(
+async function buildAddPayload(
   ctx: VerbContext,
+  daemon: DaemonRpc,
   repo: string,
   repoSet: RepoSetFields,
-  placement: Placement,
-  parent: SerializedTask | null,
-): Promise<unknown> {
-  const daemon = daemonOf(ctx)
+  prompt: string | undefined,
+  replies: boolean,
+): Promise<{
+  payload: Record<string, unknown>
+  title: string
+  tierNote: Record<string, string>
+  warned: { readonly warnings?: readonly string[] }
+}> {
   const { args } = ctx
-  const handoffFrom = args.str("handoff-from")
-  const typed = args.promptText()
-  const prompt =
-    handoffFrom && parent
-      ? [await handoffBrief(ctx, parent, handoffFrom, "add"), typed].filter(Boolean).join("\n\n")
-      : typed
-  const replies = args.bool("no-dispatcher") !== true
   const picked = await tierFields(ctx, prompt)
   const fields: EngineFields = picked.fields
     ? {
@@ -210,6 +208,102 @@ async function addOne(
   if (repoSet.extraRepos.length > 0) payload.extraRepos = repoSet.extraRepos
   const worktreeName = args.str("worktree-name")
   if (worktreeName) payload.worktreeName = worktreeName
+  return { payload, title, tierNote, warned }
+}
+
+async function finishUnpromptedAdd(
+  ctx: VerbContext,
+  daemon: DaemonRpc,
+  taskId: string,
+  task: SerializedTask,
+  placed: Record<string, unknown>,
+  warned: { readonly warnings?: readonly string[] },
+): Promise<unknown> {
+  if (ctx.args.bool("worktree-only")) {
+    await daemon.request("task.worktreeOnly", { taskId, on: true })
+    try {
+      await daemon.request("task.ensureWorktree", { taskId })
+    } catch (err) {
+      await daemon.request("task.worktreeOnly", { taskId, on: false }).catch(() => {})
+      throw err
+    }
+    const refreshed = (await daemon.request<{ task: SerializedTask }>("task.get", { taskId })).task
+    return {
+      taskId,
+      task: refreshed,
+      worktreePath: refreshed.worktreePath,
+      home: homeDir(),
+      ...placed,
+      started: false,
+      ...warned,
+    }
+  }
+  try {
+    const opened = await ctx.runtime.openTab(daemon, deliveryTarget(task), "engine")
+    return {
+      taskId,
+      task,
+      engine: launchedEngine(task),
+      home: homeDir(),
+      ...placed,
+      started: true,
+      tabId: opened.tab.id,
+      session: opened.session,
+      ...warned,
+    }
+  } catch (err) {
+    if (!(err instanceof ApiError)) throw err
+    throw new ApiError(err.message, err.code, { ...err.data, taskId, ...placed, ...warned })
+  }
+}
+
+async function handleDeliveryFailure(
+  daemon: DaemonRpc,
+  ctx: VerbContext,
+  placement: Placement,
+  taskId: string,
+  own: SerializedTask | null,
+  replies: boolean,
+  prompt: string,
+  err: unknown,
+): Promise<never> {
+  if (own) throw err
+  if (isDiskFull(err) || (placement.kind !== "shared" && (await neverMaterialized(daemon, taskId))))
+    await daemon.request("task.delete", { taskId }).catch(() => undefined)
+  if (placement.kind === "shared") {
+    const command = ctx.args.str("command")
+    return failSharedChild(daemon, err, taskId, [
+      "api",
+      "add",
+      "--parent",
+      placement.parentId,
+      "--no-worktree",
+      ...(command ? ["--command", command] : []),
+      ...(replies ? [] : ["--no-dispatcher"]),
+      "--prompt",
+      prompt,
+    ])
+  }
+  throw err
+}
+
+async function addOne(
+  ctx: VerbContext,
+  repo: string,
+  repoSet: RepoSetFields,
+  placement: Placement,
+  parent: SerializedTask | null,
+): Promise<unknown> {
+  const daemon = daemonOf(ctx)
+  const { args } = ctx
+  const handoffFrom = args.str("handoff-from")
+  const typed = args.promptText()
+  const prompt =
+    handoffFrom && parent
+      ? [await handoffBrief(ctx, parent, handoffFrom, "add"), typed].filter(Boolean).join("\n\n")
+      : typed
+  const replies = args.bool("no-dispatcher") !== true
+  const { payload, title, tierNote, warned } = await buildAddPayload(ctx, daemon, repo, repoSet, prompt, replies)
 
   const own = await parentOwnConversation(ctx, placement, parent, title)
   const request = placedRequest(placement, payload)
@@ -231,59 +325,12 @@ async function addOne(
     task = (await daemon.request<{ task: SerializedTask }>("task.get", { taskId })).task
   }
 
-  if (!prompt) {
-    if (args.bool("worktree-only")) {
-      await daemon.request("task.worktreeOnly", { taskId, on: true })
-      try {
-        await daemon.request("task.ensureWorktree", { taskId })
-      } catch (err) {
-        await daemon.request("task.worktreeOnly", { taskId, on: false }).catch(() => {})
-        throw err
-      }
-      task = (await daemon.request<{ task: SerializedTask }>("task.get", { taskId })).task
-      return { taskId, task, worktreePath: task.worktreePath, home: homeDir(), ...placed, started: false, ...warned }
-    }
-    try {
-      const opened = await ctx.runtime.openTab(daemon, deliveryTarget(task), "engine")
-      return {
-        taskId,
-        task,
-        engine: launchedEngine(task),
-        home: homeDir(),
-        ...placed,
-        started: true,
-        tabId: opened.tab.id,
-        session: opened.session,
-        ...warned,
-      }
-    } catch (err) {
-      if (!(err instanceof ApiError)) throw err
-      throw new ApiError(err.message, err.code, { ...err.data, taskId, ...placed, ...warned })
-    }
-  }
+  if (!prompt) return finishUnpromptedAdd(ctx, daemon, taskId, task, placed, warned)
+
   const brief = replies ? await withPeerProvenance(daemon, taskId, prompt) : prompt
   const target = own ? { ...deliveryTarget(task), firstConversation: true } : deliveryTarget(task, true)
   const delivered = await withTierNote(tierNote, () => deliverArmed(ctx, daemon, taskId, target, brief)).catch(
-    async (err: unknown) => {
-      if (own) throw err
-      if (isDiskFull(err) || (placement.kind !== "shared" && (await neverMaterialized(daemon, taskId))))
-        await daemon.request("task.delete", { taskId }).catch(() => undefined)
-      if (placement.kind === "shared") {
-        const command = args.str("command")
-        return failSharedChild(daemon, err, taskId, [
-          "api",
-          "add",
-          "--parent",
-          placement.parentId,
-          "--no-worktree",
-          ...(command ? ["--command", command] : []),
-          ...(replies ? [] : ["--no-dispatcher"]),
-          "--prompt",
-          prompt,
-        ])
-      }
-      throw err
-    },
+    (err: unknown) => handleDeliveryFailure(daemon, ctx, placement, taskId, own, replies, prompt, err),
   )
   if (!delivered.delivered) {
     throw new ApiError(

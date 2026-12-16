@@ -5,16 +5,7 @@ import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/
 import { en as terminalEn, zh as terminalZh } from "@sma1lboy/rove-core/i18n/messages/terminal.ts"
 import { en as workspaceEn, zh as workspaceZh } from "@sma1lboy/rove-core/i18n/messages/workspace.ts"
 import { MAC_DESKTOP } from "./desktop-browser.ts"
-import { locale } from "./i18n/index.ts"
-
-function lookup(tree: unknown, key: string): string | undefined {
-  let node = tree
-  for (const part of key.split(".")) {
-    if (!node || typeof node !== "object" || !(part in node)) return undefined
-    node = Reflect.get(node, part)
-  }
-  return typeof node === "string" ? node : undefined
-}
+import { locale, lookup } from "./i18n/index.ts"
 
 function pick<T>(en: T, zh: T): T {
   return locale.get() === "zh" ? zh : en

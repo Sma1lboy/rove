@@ -30,10 +30,10 @@ import { initialTabs } from "@sma1lboy/rove-core/tabs/terminal-tabs-lifecycle.ts
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { BridgeError, optBool, optInt, optStr, str } from "../protocol.ts"
-import { absPath, flag, optText, sendReason, tabId, taskId, text } from "./args.ts"
+import { absPath, flag, optText, sendReason, tabId, taskId, taskWorktree, text } from "./args.ts"
 import { type AttachmentDeps, attachmentOps } from "./attachments.ts"
 import { taskOpDeps } from "./tasks-shared.ts"
-import type { Args, OpTable } from "./types.ts"
+import type { Args, BridgeApi, OpContext, OpTable } from "./types.ts"
 
 const MAX_ATTEMPTS = 5
 
@@ -101,10 +101,166 @@ function tabTitle(args: Args): string {
   return title
 }
 
-async function worktreeOf(api: { verb<T>(n: string, a: readonly string[]): Promise<T> }, id: string) {
-  const res = await api.verb<{ task: SerializedTask }>("get-task", [flag("task-id", id)])
-  if (!res.task.worktreePath) throw new BridgeError("NO_WORKTREE", `task ${id} has no worktree yet`)
-  return { task: res.task, worktree: res.task.worktreePath }
+async function runTabForkTask(a: Args, api: BridgeApi) {
+  const count = optInt(a, "count", 1, MAX_ATTEMPTS) ?? 1
+  const repo = absPath(a, "repo")
+  const baseBranch = gitRef(a, "baseBranch")
+  const prompt = text(a, "prompt", PROMPT_MAX)
+  const engine = engineId(a)
+  const title = optText(a, "title", 200)
+  type Added = { taskId?: string; groupId?: string; tasks?: ReadonlyArray<{ taskId: string }> }
+  const tail = [flag("prompt", prompt), ...(engine ? [flag("command", engine)] : [])]
+  const forkFrom = count === 1 && a.forkFrom !== undefined && a.forkFrom !== null ? taskId(a, "forkFrom") : undefined
+  let forkRefused: string | undefined
+  if (forkFrom) {
+    try {
+      const res = await api.verb<Added>("add", [
+        flag("fork", forkFrom),
+        flag("title", title ?? deriveTitleFromPrompt(prompt)),
+        ...tail,
+      ])
+      if (res.taskId) {
+        if (engine) taskOpDeps.rememberEngine(engine)
+        return { taskIds: [res.taskId], forked: true }
+      }
+    } catch (err) {
+      if (!(err instanceof BridgeError) || err.code !== "FORK_UNSUPPORTED") throw err
+      forkRefused = err.message.replace("FORK_UNSUPPORTED: ", "")
+    }
+  }
+  const argv = [flag("repo", repo), flag("base-branch", baseBranch), ...tail]
+  if (title) argv.push(flag("title", title))
+  if (count > 1) argv.push(flag("count", count))
+  const res = await api.verb<Added>("add", argv)
+  const taskIds = res.tasks ? res.tasks.map((t) => t.taskId) : res.taskId ? [res.taskId] : []
+  if (taskIds.length === 0) throw new BridgeError("ADD_FAILED", "no task was created")
+  if (engine) taskOpDeps.rememberEngine(engine)
+  return {
+    taskIds,
+    ...(count > 1 && res.groupId ? { groupId: res.groupId } : {}),
+    ...(forkRefused ? { forkRefused } : {}),
+  }
+}
+
+async function runTabHandoff(deps: TerminalOpDeps, a: Args, api: BridgeApi) {
+  const id = taskId(a)
+  const tab = tabId(a)
+  const { task, worktree } = await taskWorktree<SerializedTask>(api, id)
+  const active = deps.readTab(id, tab) ?? ({ ...initialTabs().tabs[0], id: tab } as TerminalTab)
+  const tabVendor = ((active.kind === "engine" ? active.vendor : undefined) ?? task.vendor) as VendorId
+  const source = liveSourceProtocol(active, tabVendor)
+  const review = optBool(a, "review")
+  const plan = await deps.planHandoff(active, source, worktree, task.title, review, task)
+  if (plan.kind === "no-transcript" && plan.unmatched) return { kind: plan.kind, engine: plan.engine }
+  if (plan.kind !== "handoff" && active.kind === "engine") {
+    const reply = await api
+      .verb<{ terminal?: { tail?: readonly string[] } }>("read-output", [
+        flag("task-id", id),
+        flag("tab", tab),
+        flag("source", "terminal"),
+      ])
+      .catch(() => null)
+    const tail = (reply?.terminal?.tail ?? []).join("\n").trim().slice(-TAIL_CHARS)
+    if (tail) {
+      const fromEngine = engineDisplayName(source)
+      const prompt = buildHandoffPrompt({
+        fromEngine,
+        worktree,
+        terminalTail: tail,
+        ...(task.title ? { taskTitle: task.title } : {}),
+      })
+      return { kind: "handoff", prompt }
+    }
+  }
+  return plan.kind === "handoff"
+    ? { kind: "handoff", prompt: plan.prompt }
+    : plan.kind === "no-transcript"
+      ? { kind: plan.kind, engine: plan.engine }
+      : { kind: plan.kind }
+}
+
+async function runTabSend(a: Args, { api, streams }: OpContext) {
+  const id = taskId(a)
+  const bot = listBots().find((row) => row.taskId === id)
+  if (bot) refreshBotFiles(bot)
+  const prompt = text(a, "prompt", PROMPT_MAX)
+  const argv = [flag("task-id", id), "--plain", flag("prompt", prompt)]
+  if (a.tabId !== undefined && a.tabId !== null) {
+    const tab = tabId(a)
+    const live = api.machineOf?.(id) ? null : readHeadlessLive(headlessLivePath(id, tab))
+    if (a.followUp === true && live?.followUps && a.queue !== true) {
+      const token = text(a, "once", 200)
+      sendHeadlessControl(headlessControlPath(id, tab), { op: "follow-up", id: token, text: prompt })
+      return { delivered: true, followUp: token }
+    }
+    if (defersOpenCard(live)) {
+      sendHeadlessControl(headlessControlPath(id, tab), { op: "reply", text: prompt, own: true })
+      return { delivered: true }
+    }
+    const stream = `${id}::${tab}`
+    const terminal = streams?.get(stream)
+    if (terminal && !bot && !live && !a.queue && !a.followUp && typeof a.terminalEngine === "string") {
+      if (prompt.includes("\x1b")) throw new BridgeError("BAD_ARGS", "unexpected terminal escape in prompt")
+      const engine = text(a, "terminalEngine", 128)
+      try {
+        await terminal.submit(stream, prompt, engine)
+        return { delivered: true }
+      } catch (err) {
+        return { delivered: false, reason: err instanceof Error ? err.message : String(err) }
+      }
+    }
+    argv.push(flag("tab", tab))
+  }
+  if (a.queue === true) argv.push("--queue")
+  const res = await api.verb<{
+    delivered?: boolean
+    queued?: boolean
+    queueId?: unknown
+    position?: unknown
+    reason?: unknown
+    targetDetail?: unknown
+  }>("send", argv)
+  if (res.queued === true) return { delivered: false, queued: true, queueId: res.queueId, position: res.position }
+  if (res.delivered === true) return { delivered: true }
+  return { delivered: false, reason: sendReason(res.targetDetail ?? res.reason) ?? "not confirmed" }
+}
+
+async function runTabStates(a: Args, api: BridgeApi) {
+  const id = taskId(a)
+  const res = await api.rpc<{
+    activity?: { tabs?: Record<string, Record<string, { state?: unknown; at?: unknown }>> }
+  }>("debug.inspect")
+  const tabs: Record<string, { state: string; at: number }> = {}
+  for (const [tab, entry] of Object.entries(res?.activity?.tabs?.[id] ?? {})) {
+    if (typeof entry?.state === "string" && typeof entry.at === "number") {
+      tabs[tab] = { state: entry.state, at: entry.at }
+    }
+  }
+  return { tabs }
+}
+
+async function runTabInterrupt(a: Args, api: BridgeApi) {
+  if (a.followUp !== undefined) {
+    const id = taskId(a)
+    const tab = tabId(a)
+    if (!readHeadlessLive(headlessLivePath(id, tab))?.followUps)
+      throw new BridgeError("NOT_FOUND", "no headless session on this tab")
+    sendHeadlessControl(headlessControlPath(id, tab), { op: "send-now", id: text(a, "followUp", 200) })
+    return {}
+  }
+  const argv = [flag("task-id", taskId(a))]
+  if (a.tabId !== undefined && a.tabId !== null) argv.push(flag("tab", tabId(a)))
+  await api.verb("interrupt", argv)
+  return {}
+}
+
+async function runTabRequestPR(deps: TerminalOpDeps, a: Args, api: BridgeApi) {
+  const id = taskId(a)
+  const { worktree } = await taskWorktree<SerializedTask>(api, id)
+  const argv = [flag("task-id", id), "--plain", flag("prompt", await deps.prPrompt(worktree))]
+  if (a.tabId !== undefined && a.tabId !== null) argv.push(flag("tab", tabId(a)))
+  await api.verb("send", argv)
+  return {}
 }
 
 export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
@@ -113,21 +269,8 @@ export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
       kind: "read",
       destructive: false,
       wraps: "daemon RPC debug.inspect (activity.tabs of one task)",
-      async run(a, { api }) {
-        const id = taskId(a)
-        const res = await api.rpc<{
-          activity?: { tabs?: Record<string, Record<string, { state?: unknown; at?: unknown }>> }
-        }>("debug.inspect")
-        const tabs: Record<string, { state: string; at: number }> = {}
-        for (const [tab, entry] of Object.entries(res?.activity?.tabs?.[id] ?? {})) {
-          if (typeof entry?.state === "string" && typeof entry.at === "number") {
-            tabs[tab] = { state: entry.state, at: entry.at }
-          }
-        }
-        return { tabs }
-      },
+      run: (a, { api }) => runTabStates(a, api),
     },
-
     "tab.rename": {
       kind: "write",
       destructive: false,
@@ -137,191 +280,43 @@ export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
         return {}
       },
     },
-
     "tab.interrupt": {
       kind: "write",
       destructive: false,
       wraps: "rove api interrupt, or send-now for a pending headless follow-up",
-      async run(a, { api }) {
-        if (a.followUp !== undefined) {
-          const id = taskId(a)
-          const tab = tabId(a)
-          if (!readHeadlessLive(headlessLivePath(id, tab))?.followUps)
-            throw new BridgeError("NOT_FOUND", "no headless session on this tab")
-          sendHeadlessControl(headlessControlPath(id, tab), { op: "send-now", id: text(a, "followUp", 200) })
-          return {}
-        }
-        const argv = [flag("task-id", taskId(a))]
-        if (a.tabId !== undefined && a.tabId !== null) argv.push(flag("tab", tabId(a)))
-        await api.verb("interrupt", argv)
-        return {}
-      },
+      run: (a, { api }) => runTabInterrupt(a, api),
     },
-
     "tab.forkTask": {
       kind: "write",
       destructive: false,
       wraps: "rove api add --fork (one attempt, from the task's branch), else --base-branch (--count for attempts)",
-      async run(a, { api }) {
-        const count = optInt(a, "count", 1, MAX_ATTEMPTS) ?? 1
-        const repo = absPath(a, "repo")
-        const baseBranch = gitRef(a, "baseBranch")
-        const prompt = text(a, "prompt", PROMPT_MAX)
-        const engine = engineId(a)
-        const title = optText(a, "title", 200)
-        type Added = { taskId?: string; groupId?: string; tasks?: ReadonlyArray<{ taskId: string }> }
-        const tail = [flag("prompt", prompt), ...(engine ? [flag("command", engine)] : [])]
-        const forkFrom =
-          count === 1 && a.forkFrom !== undefined && a.forkFrom !== null ? taskId(a, "forkFrom") : undefined
-        let forkRefused: string | undefined
-        if (forkFrom) {
-          try {
-            const res = await api.verb<Added>("add", [
-              flag("fork", forkFrom),
-              flag("title", title ?? deriveTitleFromPrompt(prompt)),
-              ...tail,
-            ])
-            if (res.taskId) {
-              if (engine) taskOpDeps.rememberEngine(engine)
-              return { taskIds: [res.taskId], forked: true }
-            }
-          } catch (err) {
-            if (!(err instanceof BridgeError) || err.code !== "FORK_UNSUPPORTED") throw err
-            forkRefused = err.message.replace("FORK_UNSUPPORTED: ", "")
-          }
-        }
-        const argv = [flag("repo", repo), flag("base-branch", baseBranch), ...tail]
-        if (title) argv.push(flag("title", title))
-        if (count > 1) argv.push(flag("count", count))
-        const res = await api.verb<Added>("add", argv)
-        const taskIds = res.tasks ? res.tasks.map((t) => t.taskId) : res.taskId ? [res.taskId] : []
-        if (taskIds.length === 0) throw new BridgeError("ADD_FAILED", "no task was created")
-        if (engine) taskOpDeps.rememberEngine(engine)
-        return {
-          taskIds,
-          ...(count > 1 && res.groupId ? { groupId: res.groupId } : {}),
-          ...(forkRefused ? { forkRefused } : {}),
-        }
-      },
+      run: (a, { api }) => runTabForkTask(a, api),
     },
-
     "tab.handoff": {
       kind: "read",
       destructive: false,
       wraps: "planWorktreeHandoff, else rove api read-output --source terminal (handoff prompt)",
-      async run(a, { api }) {
-        const id = taskId(a)
-        const tab = tabId(a)
-        const { task, worktree } = await worktreeOf(api, id)
-        const active = deps.readTab(id, tab) ?? ({ ...initialTabs().tabs[0], id: tab } as TerminalTab)
-        const tabVendor = ((active.kind === "engine" ? active.vendor : undefined) ?? task.vendor) as VendorId
-        const source = liveSourceProtocol(active, tabVendor)
-        const review = optBool(a, "review")
-        const plan = await deps.planHandoff(active, source, worktree, task.title, review, task)
-        if (plan.kind === "no-transcript" && plan.unmatched) return { kind: plan.kind, engine: plan.engine }
-        if (plan.kind !== "handoff" && active.kind === "engine") {
-          const reply = await api
-            .verb<{ terminal?: { tail?: readonly string[] } }>("read-output", [
-              flag("task-id", id),
-              flag("tab", tab),
-              flag("source", "terminal"),
-            ])
-            .catch(() => null)
-          const tail = (reply?.terminal?.tail ?? []).join("\n").trim().slice(-TAIL_CHARS)
-          if (tail) {
-            const fromEngine = engineDisplayName(source)
-            const prompt = buildHandoffPrompt({
-              fromEngine,
-              worktree,
-              terminalTail: tail,
-              ...(task.title ? { taskTitle: task.title } : {}),
-            })
-            return { kind: "handoff", prompt }
-          }
-        }
-        return plan.kind === "handoff"
-          ? { kind: "handoff", prompt: plan.prompt }
-          : plan.kind === "no-transcript"
-            ? { kind: plan.kind, engine: plan.engine }
-            : { kind: plan.kind }
-      },
+      run: (a, { api }) => runTabHandoff(deps, a, api),
     },
-
     "tab.requestPR": {
       kind: "write",
       destructive: false,
       wraps: "buildPRPrompt + rove api send --plain",
-      async run(a, { api }) {
-        const id = taskId(a)
-        const { worktree } = await worktreeOf(api, id)
-        const argv = [flag("task-id", id), "--plain", flag("prompt", await deps.prPrompt(worktree))]
-        if (a.tabId !== undefined && a.tabId !== null) argv.push(flag("tab", tabId(a)))
-        await api.verb("send", argv)
-        return {}
-      },
+      run: (a, { api }) => runTabRequestPR(deps, a, api),
     },
-
     "tab.send": {
       kind: "write",
       destructive: false,
       wraps:
         "An attached terminal composer with bracketed paste ready writes directly to its stream. Otherwise refreshBotFiles (a bot's AGENTS.md and skills, rewritten when this Rove's differ) + rove api send --plain [--queue] (a message typed in the page's composer, pasted and submitted by the engine's own composer; with `queue`, held for a busy tab until its turn ends). A bot followUp uses its once key to wait in the headless host for the next turn. A headless tab showing a question or approval card, whose host keeps cards (defersCards), takes the message through sendHeadlessControl instead: a question takes the message as its answer and closes, an approval stays open as an Inbox decision, and the agent reads the message now, queued or not; an older host gets the held send",
-      async run(a, { api, streams }) {
-        const id = taskId(a)
-        const bot = listBots().find((row) => row.taskId === id)
-        if (bot) refreshBotFiles(bot)
-        const prompt = text(a, "prompt", PROMPT_MAX)
-        const argv = [flag("task-id", id), "--plain", flag("prompt", prompt)]
-        if (a.tabId !== undefined && a.tabId !== null) {
-          const tab = tabId(a)
-          const live = api.machineOf?.(id) ? null : readHeadlessLive(headlessLivePath(id, tab))
-          if (a.followUp === true && live?.followUps && a.queue !== true) {
-            const token = text(a, "once", 200)
-            sendHeadlessControl(headlessControlPath(id, tab), { op: "follow-up", id: token, text: prompt })
-            return { delivered: true, followUp: token }
-          }
-          if (defersOpenCard(live)) {
-            sendHeadlessControl(headlessControlPath(id, tab), { op: "reply", text: prompt, own: true })
-            return { delivered: true }
-          }
-          const stream = `${id}::${tab}`
-          const terminal = streams?.get(stream)
-          if (terminal && !bot && !live && !a.queue && !a.followUp && typeof a.terminalEngine === "string") {
-            if (prompt.includes("\x1b")) throw new BridgeError("BAD_ARGS", "unexpected terminal escape in prompt")
-            const engine = text(a, "terminalEngine", 128)
-            try {
-              await terminal.submit(stream, prompt, engine)
-              return { delivered: true }
-            } catch (err) {
-              return { delivered: false, reason: err instanceof Error ? err.message : String(err) }
-            }
-          }
-          argv.push(flag("tab", tab))
-        }
-        if (a.queue === true) argv.push("--queue")
-        const res = await api.verb<{
-          delivered?: boolean
-          queued?: boolean
-          queueId?: unknown
-          position?: unknown
-          reason?: unknown
-          targetDetail?: unknown
-        }>("send", argv)
-        if (res.queued === true) return { delivered: false, queued: true, queueId: res.queueId, position: res.position }
-        if (res.delivered === true) return { delivered: true }
-        return { delivered: false, reason: sendReason(res.targetDetail ?? res.reason) ?? "not confirmed" }
-      },
+      run: (a, ctx) => runTabSend(a, ctx),
     },
-
     "queue.list": {
       kind: "read",
       destructive: false,
       wraps: "rove api queue-list --task-id (prompts held for a busy tab, oldest first)",
-      async run(a, { api }) {
-        return await api.verb("queue-list", [flag("task-id", taskId(a))])
-      },
+      run: (a, { api }) => api.verb("queue-list", [flag("task-id", taskId(a))]),
     },
-
     "queue.edit": {
       kind: "write",
       destructive: false,
@@ -332,7 +327,6 @@ export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
         return await api.verb("queue-edit", [flag("id", id), flag("prompt", str(a, "text"))])
       },
     },
-
     "queue.cancel": {
       kind: "write",
       destructive: false,
@@ -343,7 +337,6 @@ export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
         return await api.verb("queue-cancel", [flag("id", id)])
       },
     },
-
     ...attachmentOps(deps),
   }
 }

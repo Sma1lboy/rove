@@ -72,6 +72,26 @@ export function createTitleSubscriptions(
   }
 }
 
+export function subscribeTitleStoreMicrotask(
+  store: TitleSubscriptions | null | undefined,
+  onUpdate: () => void,
+): () => void {
+  let active = true
+  let scheduled = false
+  const unsub = store?.subscribe(() => {
+    if (scheduled) return
+    scheduled = true
+    queueMicrotask(() => {
+      scheduled = false
+      if (active) onUpdate()
+    })
+  })
+  return () => {
+    active = false
+    unsub?.()
+  }
+}
+
 const TITLE_ATTACH_MS = 2000
 
 export function useTitleSubscriptions(ptyKeys: ReadonlyMap<string, string>): ReadonlyMap<string, string> {
@@ -104,22 +124,7 @@ export function useTitleSubscriptions(ptyKeys: ReadonlyMap<string, string>): Rea
     reconcile()
   }, [ptyKeys, reconcile])
 
-  useEffect(() => {
-    let active = true
-    let scheduled = false
-    const unsub = store.subscribe(() => {
-      if (scheduled) return
-      scheduled = true
-      queueMicrotask(() => {
-        scheduled = false
-        if (active) reconcile()
-      })
-    })
-    return () => {
-      active = false
-      unsub()
-    }
-  }, [store, reconcile])
+  useEffect(() => subscribeTitleStoreMicrotask(store, reconcile), [store, reconcile])
 
   useEffect(() => () => store.dispose(), [store])
 

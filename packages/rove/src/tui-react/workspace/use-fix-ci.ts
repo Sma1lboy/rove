@@ -1,5 +1,6 @@
 import { type CIFailingChecksRead, buildCIPromptForWorktree } from "@sma1lboy/rove-core/github/ci-prompt.ts"
 import type { MutableRefObject } from "react"
+import { firstLine } from "../../tui/lib/first-line"
 import { useT } from "../i18n"
 
 interface FixCITask {
@@ -16,15 +17,6 @@ export type FixCIDeps = {
   getTask: (taskId: string) => FixCITask | null
   fetchChecks: (taskId: string) => Promise<CIFailingChecksRead>
   build?: typeof buildCIPromptForWorktree
-}
-
-function firstLine(detail: string): string {
-  return (
-    detail
-      .split("\n")
-      .find((line) => line.trim().length > 0)
-      ?.trim() ?? detail.trim()
-  )
 }
 
 export function fixCIAction(deps: FixCIDeps): (taskId: string) => Promise<void> {

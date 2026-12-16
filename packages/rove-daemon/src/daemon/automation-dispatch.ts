@@ -152,69 +152,77 @@ async function resolvePrompt(prompt: DispatchPrompt, target: DispatchTarget) {
   return typeof prompt === "string" ? prompt : await prompt(target)
 }
 
-export async function dispatchAutomation(
+async function dispatchExistingTab(
   deps: DispatchDeps,
   automation: Automation,
-  prompt: DispatchPrompt = automation.prompt,
+  target: { readonly taskId: string; readonly tabId: string },
+  prompt: DispatchPrompt,
 ): Promise<DispatchOutcome> {
-  if (deps.canDeliver?.() === false) return { status: "skipped_cancelled" }
-  const target = automationTarget(automation)
-  if (target.kind === "existing-tab") {
-    try {
-      await assertAutomationTargetTask(automation, deps.orch)
-    } catch (error) {
-      return { status: "skipped_unavailable", taskId: target.taskId, tabId: target.tabId, error: String(error) }
-    }
-    const task = deps.orch.getTask(target.taskId)
-    if (!task || task.deletion || !task.worktreePath) {
-      return {
-        status: "skipped_unavailable",
-        taskId: target.taskId,
-        tabId: target.tabId,
-        error: "target task unavailable",
-      }
-    }
-    if (deps.canDeliver?.() === false) return { status: "skipped_cancelled", taskId: task.id, tabId: target.tabId }
-    const currentTask = deps.orch.getTask(task.id)
-    if (!currentTask || currentTask.deletion || !currentTask.worktreePath) {
-      return { status: "skipped_unavailable", taskId: task.id, tabId: target.tabId, error: "target task unavailable" }
-    }
-    const blocked = blockedOutcome(deps.runnability?.check(task.id, target.tabId), {
-      taskId: task.id,
+  try {
+    await assertAutomationTargetTask(automation, deps.orch)
+  } catch (error) {
+    return { status: "skipped_unavailable", taskId: target.taskId, tabId: target.tabId, error: String(error) }
+  }
+  const task = deps.orch.getTask(target.taskId)
+  if (!task || task.deletion || !task.worktreePath) {
+    return {
+      status: "skipped_unavailable",
+      taskId: target.taskId,
       tabId: target.tabId,
-    })
-    if (blocked) return blocked
-    const text = await resolvePrompt(prompt, { taskId: task.id, tabId: target.tabId, fresh: false })
-    const owed = carryOwedGateAnswers(deps.gates, task.id, target.tabId, text)
-    const result = await deps.runtime.deliverPromptToLiveEngineTabDetailed(
-      {
-        id: task.id,
-        tabId: target.tabId,
-        vendor: task.vendor,
-        command: task.command,
-        worktreePath: task.worktreePath,
-        scope: ptyScopeFor(deps.orch.listTasks?.() ?? [], task.id),
-      },
-      owed.prompt,
-    )
-    if (result.outcome === "delivered") await owed.commit()
-    return await liveDeliveryOutcome(deps, automation, task.id, result)
+      error: "target task unavailable",
+    }
   }
-  if (!automation.repo) await ensureRoutineCwd(automation)
-  const envPolicy = automationSessionEnvPolicy(automation)
-  if (target.kind === "fresh") {
-    const quota = blockedOutcome(deps.runnability?.freshQuota(automation.vendor), {})
-    if (quota) return quota
-    const task = await createRunTask(deps, automation)
-    return await spawnWithPrompt(
-      deps,
-      await resolvePrompt(prompt, { taskId: task.id, tabId: "tab-1", fresh: true }),
-      task.id,
-      "dispatched",
-      envPolicy ? { envPolicy } : {},
-    )
+  if (deps.canDeliver?.() === false) return { status: "skipped_cancelled", taskId: task.id, tabId: target.tabId }
+  const currentTask = deps.orch.getTask(task.id)
+  if (!currentTask || currentTask.deletion || !currentTask.worktreePath) {
+    return { status: "skipped_unavailable", taskId: task.id, tabId: target.tabId, error: "target task unavailable" }
   }
+  const blocked = blockedOutcome(deps.runnability?.check(task.id, target.tabId), {
+    taskId: task.id,
+    tabId: target.tabId,
+  })
+  if (blocked) return blocked
+  const text = await resolvePrompt(prompt, { taskId: task.id, tabId: target.tabId, fresh: false })
+  const owed = carryOwedGateAnswers(deps.gates, task.id, target.tabId, text)
+  const result = await deps.runtime.deliverPromptToLiveEngineTabDetailed(
+    {
+      id: task.id,
+      tabId: target.tabId,
+      vendor: task.vendor,
+      command: task.command,
+      worktreePath: task.worktreePath,
+      scope: ptyScopeFor(deps.orch.listTasks?.() ?? [], task.id),
+    },
+    owed.prompt,
+  )
+  if (result.outcome === "delivered") await owed.commit()
+  return await liveDeliveryOutcome(deps, automation, task.id, result)
+}
 
+async function dispatchFreshTask(
+  deps: DispatchDeps,
+  automation: Automation,
+  prompt: DispatchPrompt,
+  envPolicy: AutomationEnvPolicy | undefined,
+): Promise<DispatchOutcome> {
+  const quota = blockedOutcome(deps.runnability?.freshQuota(automation.vendor), {})
+  if (quota) return quota
+  const task = await createRunTask(deps, automation)
+  return await spawnWithPrompt(
+    deps,
+    await resolvePrompt(prompt, { taskId: task.id, tabId: "tab-1", fresh: true }),
+    task.id,
+    "dispatched",
+    envPolicy ? { envPolicy } : {},
+  )
+}
+
+async function dispatchStandingTask(
+  deps: DispatchDeps,
+  automation: Automation,
+  prompt: DispatchPrompt,
+  envPolicy: AutomationEnvPolicy | undefined,
+): Promise<DispatchOutcome> {
   const standing = resolveStandingTask(deps.orch, automation)
   if (standing.task === null) {
     const quota = blockedOutcome(deps.runnability?.freshQuota(automation.vendor), {})
@@ -281,6 +289,20 @@ export async function dispatchAutomation(
     ...(automation.newConversation ? { newConversation: true } : { resumedPrompt: text }),
     ...(envPolicy ? { envPolicy } : {}),
   })
+}
+
+export async function dispatchAutomation(
+  deps: DispatchDeps,
+  automation: Automation,
+  prompt: DispatchPrompt = automation.prompt,
+): Promise<DispatchOutcome> {
+  if (deps.canDeliver?.() === false) return { status: "skipped_cancelled" }
+  const target = automationTarget(automation)
+  if (target.kind === "existing-tab") return await dispatchExistingTab(deps, automation, target, prompt)
+  if (!automation.repo) await ensureRoutineCwd(automation)
+  const envPolicy = automationSessionEnvPolicy(automation)
+  if (target.kind === "fresh") return await dispatchFreshTask(deps, automation, prompt, envPolicy)
+  return await dispatchStandingTask(deps, automation, prompt, envPolicy)
 }
 
 async function liveDeliveryOutcome(

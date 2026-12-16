@@ -50,6 +50,70 @@ function print(json: boolean | undefined, value: unknown, text: string): void {
   console.log(json ? JSON.stringify(value) : text)
 }
 
+interface BotParsedValues {
+  id?: string
+  engine?: string
+  prompt?: string
+  "soul-file"?: string
+  hello?: string
+  model?: string
+  look?: string
+  "no-hello"?: boolean
+  json?: boolean
+}
+
+async function runBotCreate(
+  verb: "create" | "install",
+  arg: string | undefined,
+  values: BotParsedValues,
+): Promise<void> {
+  if (!arg) throw new UsageError(verb === "create" ? "create needs a NAME" : "install needs a URL or a path")
+  const session = await openDaemonSession()
+  try {
+    const made = (await invokeVerb(
+      "bot-create",
+      [
+        verb === "create" ? "--name" : "--from",
+        arg,
+        ...(["id", "engine", "prompt", "soul-file", "hello", "model", "look"] as const).flatMap((flag) =>
+          values[flag] ? [`--${flag}`, values[flag]] : [],
+        ),
+        ...(values["no-hello"] ? ["--no-hello"] : []),
+      ],
+      { client: session.client },
+    )) as {
+      bot: BotRecord
+      home: string
+      taskId: string
+      greetError?: string
+      routines?: { name: string; schedule?: string; events?: string[] }[]
+      routineError?: string
+    }
+    const jobs = (made.routines ?? [])
+      .map((r) => `\nRoutine: ${r.name} (${[r.schedule, ...(r.events ?? [])].filter(Boolean).join(", ")})`)
+      .join("")
+    print(values.json, made, `Created ${made.bot.id} in ${made.home}\n${made.taskId}${jobs}`)
+    if (made.routineError) process.stderr.write(`${CLI}: a routine was not created: ${made.routineError}\n`)
+    if (made.greetError) process.stderr.write(`${CLI}: the first message did not go out: ${made.greetError}\n`)
+  } finally {
+    session.close()
+  }
+}
+
+async function runBotSetModel(bot: BotRecord, values: BotParsedValues): Promise<void> {
+  const model = values.model?.trim()
+  if (!model) throw new UsageError("set needs --model MODEL")
+  const session = await openDaemonSession()
+  try {
+    const tab = bot.taskId ? canonicalEngineTab(readTabsSnapshot(bot.taskId)?.tabs ?? [])?.id : undefined
+    const { taskId, live } = await setBotModel(session.client, bot, model, tab)
+    const next = getBot(bot.id) ?? bot
+    print(values.json, { bot: next, taskId, live }, `${line(next)}  ${model}${live ? "  (switched now)" : ""}`)
+  } finally {
+    session.close()
+  }
+}
+
 export async function runBotSubcommand(argv: readonly string[]): Promise<void> {
   const [verb, ...rest] = argv
   try {
@@ -74,40 +138,7 @@ export async function runBotSubcommand(argv: readonly string[]): Promise<void> {
       },
     })
     const [arg] = positionals
-    if (verb === "create" || verb === "install") {
-      if (!arg) throw new UsageError(verb === "create" ? "create needs a NAME" : "install needs a URL or a path")
-      const session = await openDaemonSession()
-      try {
-        const made = (await invokeVerb(
-          "bot-create",
-          [
-            verb === "create" ? "--name" : "--from",
-            arg,
-            ...(["id", "engine", "prompt", "soul-file", "hello", "model", "look"] as const).flatMap((flag) =>
-              values[flag] ? [`--${flag}`, values[flag]] : [],
-            ),
-            ...(values["no-hello"] ? ["--no-hello"] : []),
-          ],
-          { client: session.client },
-        )) as {
-          bot: BotRecord
-          home: string
-          taskId: string
-          greetError?: string
-          routines?: { name: string; schedule?: string; events?: string[] }[]
-          routineError?: string
-        }
-        const jobs = (made.routines ?? [])
-          .map((r) => `\nRoutine: ${r.name} (${[r.schedule, ...(r.events ?? [])].filter(Boolean).join(", ")})`)
-          .join("")
-        print(values.json, made, `Created ${made.bot.id} in ${made.home}\n${made.taskId}${jobs}`)
-        if (made.routineError) process.stderr.write(`${CLI}: a routine was not created: ${made.routineError}\n`)
-        if (made.greetError) process.stderr.write(`${CLI}: the first message did not go out: ${made.greetError}\n`)
-      } finally {
-        session.close()
-      }
-      return
-    }
+    if (verb === "create" || verb === "install") return await runBotCreate(verb, arg, values)
     if (verb === "list") {
       const bots = listBots()
       print(values.json, { bots }, bots.length ? bots.map(line).join("\n") : `No bots. Make one: ${CLI} create NAME`)
@@ -128,20 +159,7 @@ export async function runBotSubcommand(argv: readonly string[]): Promise<void> {
       }
       return
     }
-    if (verb === "set") {
-      const model = values.model?.trim()
-      if (!model) throw new UsageError("set needs --model MODEL")
-      const session = await openDaemonSession()
-      try {
-        const tab = bot.taskId ? canonicalEngineTab(readTabsSnapshot(bot.taskId)?.tabs ?? [])?.id : undefined
-        const { taskId, live } = await setBotModel(session.client, bot, model, tab)
-        const next = getBot(bot.id) ?? bot
-        print(values.json, { bot: next, taskId, live }, `${line(next)}  ${model}${live ? "  (switched now)" : ""}`)
-      } finally {
-        session.close()
-      }
-      return
-    }
+    if (verb === "set") return await runBotSetModel(bot, values)
     const next = updateBot(bot.id, { paused: verb === "pause" })
     print(values.json, { bot: next }, line(next))
   } catch (err) {

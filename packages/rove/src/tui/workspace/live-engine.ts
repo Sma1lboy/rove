@@ -24,6 +24,98 @@ export type LiveEngineOpts = {
   now?: () => number
 }
 
+function pruneGoneVendors(
+  live: ReadonlySet<string>,
+  pids: ReadonlyMap<string, number>,
+  vendors: Map<string, VendorId>,
+  misses: Map<string, number>,
+  answered: Set<string>,
+): boolean {
+  let changed = false
+  for (const key of [...vendors.keys()]) {
+    if (live.has(key) && pids.has(key)) continue
+    vendors.delete(key)
+    misses.delete(key)
+    changed = true
+  }
+  for (const key of [...answered]) {
+    if (live.has(key) && pids.has(key)) continue
+    answered.delete(key)
+  }
+  return changed
+}
+
+function applyProbedVendors(
+  rows: ReturnType<typeof parsePsSnapshot>,
+  pids: ReadonlyMap<string, number>,
+  vendors: Map<string, VendorId>,
+  misses: Map<string, number>,
+  answered: Set<string>,
+  releaseAfterMisses: number,
+): boolean {
+  let changed = false
+  for (const [key, pid] of pids) {
+    const vendor = foregroundEngineIn(rows, pid)?.vendor ?? null
+    answered.add(key)
+    const prev = vendors.get(key) ?? null
+    if (vendor) {
+      misses.delete(key)
+      if (prev === vendor) continue
+      vendors.set(key, vendor)
+      changed = true
+      continue
+    }
+    if (prev === null) continue
+    const count = (misses.get(key) ?? 0) + 1
+    if (count < releaseAfterMisses) {
+      misses.set(key, count)
+      continue
+    }
+    misses.delete(key)
+    vendors.delete(key)
+    changed = true
+  }
+  return changed
+}
+
+function collectEnginePids(
+  auxPids: ReadonlyMap<string, number>,
+  entries: PtyEntries,
+): { pids: Map<string, number>; live: Set<string> } {
+  const pids = new Map<string, number>()
+  const live = new Set<string>()
+  for (const [key, pid] of auxPids) {
+    live.add(key)
+    pids.set(key, pid)
+  }
+  for (const [key, pty] of entries()) {
+    live.add(key)
+    const pid = pty.shellPid ?? null
+    if (pid !== null) pids.set(key, pid)
+  }
+  return { pids, live }
+}
+
+function isEngineWalkCurrent(
+  lastWalk: { at: number; pids: Map<string, number>; out: Map<string, number | null> } | null,
+  misses: ReadonlyMap<string, number>,
+  nowMs: number,
+  maxQuietSkipMs: number,
+  auxPids: ReadonlyMap<string, number>,
+  entries: PtyEntries,
+): boolean {
+  if (!lastWalk || misses.size > 0 || nowMs - lastWalk.at >= maxQuietSkipMs) return false
+  const { pids } = collectEnginePids(auxPids, entries)
+  if (pids.size !== lastWalk.pids.size) return false
+  for (const [key, pid] of pids) if (lastWalk.pids.get(key) !== pid) return false
+  const registry = new Map(entries())
+  for (const key of pids.keys()) {
+    const pty = registry.get(key)
+    if (!pty?.lastOutputAtMs || pty.lastOutputAtMs() !== lastWalk.out.get(key)) return false
+  }
+  return true
+}
+
 export function createLiveEngines(opts: LiveEngineOpts = {}): LiveEngineStore {
   const entries = opts.entries ?? (() => getDefaultPtyRegistry().entries())
   const snapshot = opts.snapshot ?? descendantSnapshot
@@ -48,49 +140,11 @@ export function createLiveEngines(opts: LiveEngineOpts = {}): LiveEngineStore {
     return out
   }
 
-  const collectPids = (): { pids: Map<string, number>; live: Set<string> } => {
-    const pids = new Map<string, number>()
-    const live = new Set<string>()
-    for (const [key, pid] of auxPids) {
-      live.add(key)
-      pids.set(key, pid)
-    }
-    for (const [key, pty] of entries()) {
-      live.add(key)
-      const pid = pty.shellPid ?? null
-      if (pid !== null) pids.set(key, pid)
-    }
-    return { pids, live }
-  }
-
-  const walkIsCurrent = (): boolean => {
-    if (!lastWalk || misses.size > 0 || now() - lastWalk.at >= maxQuietSkipMs) return false
-    const { pids } = collectPids()
-    if (pids.size !== lastWalk.pids.size) return false
-    for (const [key, pid] of pids) if (lastWalk.pids.get(key) !== pid) return false
-    const registry = new Map(entries())
-    for (const key of pids.keys()) {
-      const pty = registry.get(key)
-      if (!pty?.lastOutputAtMs || pty.lastOutputAtMs() !== lastWalk.out.get(key)) return false
-    }
-    return true
-  }
-
   const store: LiveEngineStore = {
     async probe() {
       if (disposed) return
-      const { pids, live } = collectPids()
-      let changed = false
-      for (const key of [...vendors.keys()]) {
-        if (live.has(key) && pids.has(key)) continue
-        vendors.delete(key)
-        misses.delete(key)
-        changed = true
-      }
-      for (const key of [...answered]) {
-        if (live.has(key) && pids.has(key)) continue
-        answered.delete(key)
-      }
+      const { pids, live } = collectEnginePids(auxPids, entries)
+      let changed = pruneGoneVendors(live, pids, vendors, misses, answered)
       const out = outputStamps()
       if (pids.size > 0) {
         let rows: ReturnType<typeof parsePsSnapshot>
@@ -103,27 +157,7 @@ export function createLiveEngines(opts: LiveEngineOpts = {}): LiveEngineStore {
         }
         if (disposed) return
         lastWalk = { at: now(), pids, out }
-        for (const [key, pid] of pids) {
-          const vendor = foregroundEngineIn(rows, pid)?.vendor ?? null
-          answered.add(key)
-          const prev = vendors.get(key) ?? null
-          if (vendor) {
-            misses.delete(key)
-            if (prev === vendor) continue
-            vendors.set(key, vendor)
-            changed = true
-            continue
-          }
-          if (prev === null) continue
-          const count = (misses.get(key) ?? 0) + 1
-          if (count < releaseAfterMisses) {
-            misses.set(key, count)
-            continue
-          }
-          misses.delete(key)
-          vendors.delete(key)
-          changed = true
-        }
+        if (applyProbedVendors(rows, pids, vendors, misses, answered, releaseAfterMisses)) changed = true
       }
       if (changed) emit()
     },
@@ -155,7 +189,7 @@ export function createLiveEngines(opts: LiveEngineOpts = {}): LiveEngineStore {
   }
 
   const handle = setInterval(() => {
-    if (!walkIsCurrent()) void store.probe()
+    if (!isEngineWalkCurrent(lastWalk, misses, now(), maxQuietSkipMs, auxPids, entries)) void store.probe()
   }, opts.intervalMs ?? 2000)
   handle.unref?.()
 

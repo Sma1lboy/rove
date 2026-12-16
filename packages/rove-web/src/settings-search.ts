@@ -17,13 +17,13 @@ export interface SearchEngineItem {
   readonly name: string
 }
 
-export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = []): WebSettingHit[] {
-  const item = (
-    section: SettingsSection,
-    id: string,
-    label: string,
-    opts?: { groupLabel?: string; hint?: string; keywords?: readonly string[] },
-  ): WebSettingHit => ({
+function item(
+  section: SettingsSection,
+  id: string,
+  label: string,
+  opts?: { groupLabel?: string; hint?: string; keywords?: readonly string[] },
+): WebSettingHit {
+  return {
     id,
     section,
     sectionLabel: sectionLabel(section),
@@ -31,39 +31,13 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
     label,
     hint: opts?.hint,
     keywords: opts?.keywords,
-  })
+  }
+}
 
+function generalSettings(): WebSettingHit[] {
   const gGeneralIface = t("settings.general.groupInterface")
   const gGeneralFiles = t("settings.general.groupFiles")
   const gGeneralTerm = t("settings.general.groupTerminal")
-  const gAppFonts = t("settings.appearance.groupFonts")
-  const gAppColours = t("settings.appearance.groupColours")
-  const gAppTasks = t("settings.appearance.groupTasks")
-  const gAboutRove = t("settings.about.groupRove")
-  const gAboutAccess = t("settings.about.access")
-  const gAboutBrowser = t("settings.about.browser")
-  const gRoutingCls = ts("autoRouting.classifierTitle")
-  const gRoutingConn = t("prefs.classifierConnection")
-  const gDevExp = ts("dev.experimental")
-
-  const bindings = editableBindings()
-    .filter((b) => !TERMINAL_ONLY.has(b.id))
-    .map((b) => {
-      const prefixKeys = b.prefixKeys ?? []
-      return item("keys", `keys.binding:${b.id}`, actionDesc(b.id), {
-        groupLabel: categoryName(b.category),
-        hint: [...b.keys, ...prefixKeys.map((k) => `prefix ${k}`)].join(" / ") || undefined,
-        keywords: ["keybinding", "shortcut", "hotkey", "chord", b.id, ...b.keys, ...prefixKeys],
-      })
-    })
-
-  const engineEntries = engines.map((e) =>
-    item("engines", `engines.item:${e.id}`, e.name, {
-      groupLabel: ts("sections.engines"),
-      keywords: ["engine", "agent", "default", e.id, e.name],
-    }),
-  )
-
   return [
     item("general", "general.language", ts("general.language"), {
       groupLabel: gGeneralIface,
@@ -98,28 +72,12 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       hint: t("settings.general.termEngineNote"),
       keywords: ["terminal", "renderer", "engine", "ghostty", "xterm", "wasm", "worker", "终端", "渲染器"],
     }),
+  ]
+}
 
-    item("appearance", "appearance.theme", ts("general.theme"), {
-      hint: t("prefs.themePreviewHint"),
-      keywords: [
-        "theme",
-        "light",
-        "dark",
-        "palette",
-        "color",
-        "package",
-        "ghostty",
-        "kitty",
-        "wezterm",
-        "主题",
-        "浅色",
-        "深色",
-        "配色",
-      ],
-    }),
-    item("appearance", "appearance.themeMode", ts("general.themeMode"), {
-      keywords: ["dark", "light", "auto", "mode", "theme mode", "深色", "浅色", "明暗"],
-    }),
+function appearanceFontSettings(): WebSettingHit[] {
+  const gAppFonts = t("settings.appearance.groupFonts")
+  return [
     item("appearance", "appearance.monoFont", t("settings.appearance.monoFont"), {
       groupLabel: gAppFonts,
       hint: t("settings.appearance.monoFontNote"),
@@ -166,6 +124,35 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       hint: t("settings.appearance.uiFontSizeNote"),
       keywords: ["font size", "ui", "interface", "sidebar", "text size", "zoom", "字号", "字体大小", "界面", "侧栏"],
     }),
+  ]
+}
+
+function appearanceSettings(): WebSettingHit[] {
+  const gAppColours = t("settings.appearance.groupColours")
+  const gAppTasks = t("settings.appearance.groupTasks")
+  return [
+    item("appearance", "appearance.theme", ts("general.theme"), {
+      hint: t("prefs.themePreviewHint"),
+      keywords: [
+        "theme",
+        "light",
+        "dark",
+        "palette",
+        "color",
+        "package",
+        "ghostty",
+        "kitty",
+        "wezterm",
+        "主题",
+        "浅色",
+        "深色",
+        "配色",
+      ],
+    }),
+    item("appearance", "appearance.themeMode", ts("general.themeMode"), {
+      keywords: ["dark", "light", "auto", "mode", "theme mode", "深色", "浅色", "明暗"],
+    }),
+    ...appearanceFontSettings(),
     item("appearance", "appearance.focusAccent", ts("general.focusAccent"), {
       groupLabel: gAppColours,
       hint: ts("general.focusAccentHint"),
@@ -219,7 +206,11 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       groupLabel: gAppTasks,
       keywords: ["wave", "dither", "animation", "new session", "波纹", "动画"],
     }),
+  ]
+}
 
+function browserAndNotificationSettings(): WebSettingHit[] {
+  return [
     ...(hasDesktopBrowser()
       ? [
           item("browser", "browser.import", t("browserImport.groupSources"), {
@@ -251,7 +242,6 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
           }),
         ]
       : []),
-
     item("notifications", "notifications.toast", ts("general.toast"), {
       keywords: ["toast", "popup", "notification", "alert", "弹窗"],
     }),
@@ -274,7 +264,29 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       hint: t("prefs.pushHint"),
       keywords: ["push", "web push", "closed", "notification", "推送"],
     }),
+  ]
+}
 
+function keysAndEngineSettings(engines: readonly SearchEngineItem[]): WebSettingHit[] {
+  const bindings = editableBindings()
+    .filter((b) => !TERMINAL_ONLY.has(b.id))
+    .map((b) => {
+      const prefixKeys = b.prefixKeys ?? []
+      return item("keys", `keys.binding:${b.id}`, actionDesc(b.id), {
+        groupLabel: categoryName(b.category),
+        hint: [...b.keys, ...prefixKeys.map((k) => `prefix ${k}`)].join(" / ") || undefined,
+        keywords: ["keybinding", "shortcut", "hotkey", "chord", b.id, ...b.keys, ...prefixKeys],
+      })
+    })
+
+  const engineEntries = engines.map((e) =>
+    item("engines", `engines.item:${e.id}`, e.name, {
+      groupLabel: ts("sections.engines"),
+      keywords: ["engine", "agent", "default", e.id, e.name],
+    }),
+  )
+
+  return [
     item("keys", "keys.tapPresentation", ts("keybindings.tapPresentation"), {
       hint: ts("keybindings.tapPresentationHint"),
       keywords: ["prefix tap", "guide", "badges", "command layer", "keybindings", "点按"],
@@ -288,7 +300,6 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       keywords: ["keybindings.yaml", "yaml", "config file", "keybindings", "配置文件"],
     }),
     ...bindings,
-
     item("engines", "engines.list", ts("sections.engines"), {
       hint: ts("engines.hint"),
       keywords: ["engines", "agent", "default engine", "cli", "coding agent", "引擎"],
@@ -307,7 +318,13 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       hint: ts("engines.permissionBypassHint"),
       keywords: ["permission", "bypass", "auto approve", "yolo", "权限"],
     }),
+  ]
+}
 
+function routingAndVoiceSettings(): WebSettingHit[] {
+  const gRoutingCls = ts("autoRouting.classifierTitle")
+  const gRoutingConn = t("prefs.classifierConnection")
+  return [
     ...(["swift", "standard", "deep"] as const).map((tier) =>
       item("autoRouting", `autoRouting.tier.${tier}`, tt(`tier.${tier}`), {
         groupLabel: ts("sections.autoRouting"),
@@ -332,7 +349,6 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       groupLabel: gRoutingConn,
       keywords: ["api key", "secret", "classifier", "密钥"],
     }),
-
     item("voice", "voice.dictation", t("voice.setup.dictation"), {
       hint: t("settings.pages.voice"),
       keywords: ["voice", "dictation", "speech", "microphone", "whisper", "transcribe", "asr", "语音", "口述"],
@@ -349,7 +365,15 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       hint: t("settings.pages.voice"),
       keywords: ["shortcut", "hotkey", "push to talk", "key", "快捷键", "按键"],
     }),
+  ]
+}
 
+function aboutAndDevSettings(): WebSettingHit[] {
+  const gAboutRove = t("settings.about.groupRove")
+  const gAboutAccess = t("settings.about.access")
+  const gAboutBrowser = t("settings.about.browser")
+  const gDevExp = ts("dev.experimental")
+  return [
     item("about", "about.daemon", t("settings.about.daemon"), {
       groupLabel: gAboutRove,
       hint: t("settings.pages.about"),
@@ -383,12 +407,10 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       hint: t("settings.about.browserHint"),
       keywords: ["sign out", "logout", "token", "browser", "退出登录"],
     }),
-
     item("feedback", "feedback.form", ts("sections.feedback"), {
       hint: t("settings.pages.feedback"),
       keywords: ["feedback", "bug", "idea", "question", "issue", "github", "report", "反馈"],
     }),
-
     item("dev", "dev.remoteProjects", ts("dev.remote"), {
       groupLabel: gDevExp,
       hint: ts("dev.remoteHint"),
@@ -412,6 +434,17 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
       hint: t("prefs.resetHint"),
       keywords: ["reset", "wipe", "clear", "state.json", "tasks.json", "dev", "重置"],
     }),
+  ]
+}
+
+export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = []): WebSettingHit[] {
+  return [
+    ...generalSettings(),
+    ...appearanceSettings(),
+    ...browserAndNotificationSettings(),
+    ...keysAndEngineSettings(engines),
+    ...routingAndVoiceSettings(),
+    ...aboutAndDevSettings(),
   ]
 }
 

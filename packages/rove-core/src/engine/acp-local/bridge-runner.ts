@@ -1,6 +1,6 @@
-import { spawn } from "node:child_process"
+import { type ChildProcess, spawn } from "node:child_process"
 import { existsSync } from "node:fs"
-import { createInterface } from "node:readline"
+import { type Interface, createInterface } from "node:readline"
 import { flagValue, switchFlag } from "@sma1lboy/rove-core/lib/argv.ts"
 import { createDaemonReporter } from "../daemon-reporter.ts"
 import { AcpClient } from "./client.ts"
@@ -87,54 +87,54 @@ export function pastedLines(submit: (text: string) => void): {
   }
 }
 
-export async function runAcpBridgeSubcommand(argv: readonly string[]): Promise<void> {
-  const parsed = parseAcpBridgeArgs(argv)
-  const [cmd, ...cmdArgs] = parsed.agentArgv
-  if (!cmd) {
-    process.stderr.write("rove _acp-bridge: missing agent command after `--`\n")
-    process.exit(2)
-  }
+interface BridgeState {
+  readonly cwd: string
+  readonly reporter: ReturnType<typeof createDaemonReporter>
+  readonly bypassPermissions: boolean
+  activeSessionId: string
+  transcriptPath: string
+  turnActive: boolean
+  suppressReplay: boolean
+  awaitingPermission: ((line: string) => void) | null
+  streamedNewline: boolean
+  writeOut(text: string): void
+  ensureNewline(): void
+}
 
-  const cwd = process.cwd()
-  const child = spawn(cmd, cmdArgs, {
+function createBridgeState(cwd: string, bypassPermissions: boolean): BridgeState {
+  const state: BridgeState = {
     cwd,
-    stdio: ["pipe", "pipe", "inherit"],
-    env: process.env,
-  })
-
-  if (!child.stdout || !child.stdin) {
-    process.stderr.write(`rove _acp-bridge: failed to open stdio pipes for ${cmd}\n`)
-    process.exit(1)
+    reporter: createDaemonReporter(cwd, "acp"),
+    bypassPermissions,
+    activeSessionId: "",
+    transcriptPath: "",
+    turnActive: false,
+    suppressReplay: false,
+    awaitingPermission: null,
+    streamedNewline: true,
+    writeOut(text: string) {
+      if (!text) return
+      process.stdout.write(text)
+      state.streamedNewline = text.endsWith("\n")
+    },
+    ensureNewline() {
+      if (!state.streamedNewline) state.writeOut("\n")
+    },
   }
+  return state
+}
 
-  const reporter = createDaemonReporter(cwd, "acp")
-  let activeSessionId = ""
-  let transcriptPath = ""
-  let turnActive = false
-  let suppressReplay = false
-  let awaitingPermission: ((line: string) => void) | null = null
-  let streamedNewline = true
-
-  const writeOut = (text: string): void => {
-    if (!text) return
-    process.stdout.write(text)
-    streamedNewline = text.endsWith("\n")
-  }
-
-  const ensureNewline = (): void => {
-    if (!streamedNewline) writeOut("\n")
-  }
-
-  const client = new AcpClient(child.stdout, child.stdin, {
+function createBridgeClient(child: ChildProcess, state: BridgeState): AcpClient {
+  return new AcpClient(child.stdout!, child.stdin!, {
     onUpdate: (sid, update: AcpSessionUpdate) => {
       if (update.sessionUpdate === "session_info_update" && typeof update.title === "string" && update.title.trim()) {
         oscTitle(update.title.trim())
         return
       }
-      if (suppressReplay) return
-      const targetSid = sid || activeSessionId
+      if (state.suppressReplay) return
+      const targetSid = sid || state.activeSessionId
       if (targetSid && isTranscriptAcpUpdate(update)) {
-        transcriptPath = appendAcpTranscriptRecord(cwd, targetSid, {
+        state.transcriptPath = appendAcpTranscriptRecord(state.cwd, targetSid, {
           type: "session_update",
           update,
           timestamp: new Date().toISOString(),
@@ -142,42 +142,42 @@ export async function runAcpBridgeSubcommand(argv: readonly string[]): Promise<v
       }
       const lifecycle = activityFromAcpUpdate(update)
       if (lifecycle && targetSid) {
-        void reporter.report(lifecycle.kind, targetSid, transcriptPath, lifecycle.detail)
+        void state.reporter.report(lifecycle.kind, targetSid, state.transcriptPath, lifecycle.detail)
       }
-      renderUpdateToTerminal(update, writeOut, ensureNewline)
+      renderUpdateToTerminal(update, state.writeOut, state.ensureNewline)
     },
     onPermissionRequest: async (params: AcpPermissionRequestParams): Promise<AcpPermissionOutcome> => {
-      if (parsed.bypassPermissions) return pickAutoApproveOption(params.options)
-      ensureNewline()
+      if (state.bypassPermissions) return pickAutoApproveOption(params.options)
+      state.ensureNewline()
       const label = params.toolCall?.title ?? params.toolCall?.name ?? "Tool permission"
       osc7501("blocked", ":kind=permission")
-      void reporter.report("awaiting-input", activeSessionId, transcriptPath, {
+      void state.reporter.report("awaiting-input", state.activeSessionId, state.transcriptPath, {
         waiting: "permission",
         note: label,
       })
-      writeOut(`\n[permission] ${label}\n`)
-      params.options.forEach((opt, i) => writeOut(`  ${i + 1}) ${opt.name}\n`))
-      writeOut("Select option (number, or empty to cancel): ")
+      state.writeOut(`\n[permission] ${label}\n`)
+      params.options.forEach((opt, i) => state.writeOut(`  ${i + 1}) ${opt.name}\n`))
+      state.writeOut("Select option (number, or empty to cancel): ")
       const choice = await new Promise<string>((resolve) => {
-        awaitingPermission = resolve
+        state.awaitingPermission = resolve
       })
-      awaitingPermission = null
+      state.awaitingPermission = null
       osc7501("working")
-      void reporter.report("turn-start", activeSessionId, transcriptPath)
+      void state.reporter.report("turn-start", state.activeSessionId, state.transcriptPath)
       const idx = Number.parseInt(choice.trim(), 10) - 1
       const picked = Number.isInteger(idx) && idx >= 0 ? params.options[idx] : undefined
       return picked ? { outcome: "selected", optionId: picked.optionId } : { outcome: "cancelled" }
     },
   })
+}
 
-  const exitPromise = new Promise<number>((resolve) => {
-    child.on("exit", (code) => resolve(code ?? 0))
-    child.on("error", (err) => {
-      process.stderr.write(`rove _acp-bridge: failed to launch ${cmd}: ${err.message}\n`)
-      resolve(1)
-    })
-  })
-
+async function setupBridgeSession(
+  client: AcpClient,
+  child: ChildProcess,
+  state: BridgeState,
+  parsed: ParsedAcpBridgeArgs,
+  cmd: string,
+): Promise<void> {
   let initRes: Awaited<ReturnType<AcpClient["initialize"]>>
   try {
     initRes = await client.initialize()
@@ -193,18 +193,18 @@ export async function runAcpBridgeSubcommand(argv: readonly string[]): Promise<v
   let resumedExisting = false
   try {
     if (parsed.resumeSessionId && initRes.agentCapabilities?.loadSession) {
-      activeSessionId = parsed.resumeSessionId
-      transcriptPath = acpSessionFilePath(cwd, activeSessionId)
-      resumedExisting = existsSync(transcriptPath)
-      suppressReplay = resumedExisting
+      state.activeSessionId = parsed.resumeSessionId
+      state.transcriptPath = acpSessionFilePath(state.cwd, state.activeSessionId)
+      resumedExisting = existsSync(state.transcriptPath)
+      state.suppressReplay = resumedExisting
       try {
-        await client.loadSession(activeSessionId, cwd)
+        await client.loadSession(state.activeSessionId, state.cwd)
       } finally {
-        suppressReplay = false
+        state.suppressReplay = false
       }
     } else {
-      const created = await client.newSession(cwd)
-      activeSessionId = created.sessionId
+      const created = await client.newSession(state.cwd)
+      state.activeSessionId = created.sessionId
     }
   } catch (err) {
     process.stderr.write(
@@ -216,7 +216,7 @@ export async function runAcpBridgeSubcommand(argv: readonly string[]): Promise<v
 
   if (parsed.model) {
     try {
-      await client.setModel(activeSessionId, parsed.model)
+      await client.setModel(state.activeSessionId, parsed.model)
     } catch (err) {
       process.stderr.write(
         `rove _acp-bridge: session/set_model(${parsed.model}) ignored: ${err instanceof Error ? err.message : String(err)}\n`,
@@ -225,72 +225,84 @@ export async function runAcpBridgeSubcommand(argv: readonly string[]): Promise<v
   }
 
   if (!resumedExisting) {
-    transcriptPath = appendAcpTranscriptRecord(cwd, activeSessionId, {
+    state.transcriptPath = appendAcpTranscriptRecord(state.cwd, state.activeSessionId, {
       type: "session_meta",
-      sessionId: activeSessionId,
-      cwd,
+      sessionId: state.activeSessionId,
+      cwd: state.cwd,
       agentName,
       ...(initRes.agentInfo?.version ? { agentVersion: initRes.agentInfo.version } : {}),
       timestamp: new Date().toISOString(),
     })
   }
-  await reporter.report("session-start", activeSessionId, transcriptPath)
+  await state.reporter.report("session-start", state.activeSessionId, state.transcriptPath)
   osc7501("idle")
-  writeOut(`${agentName} (ACP session ${activeSessionId})\n`)
+  state.writeOut(`${agentName} (ACP session ${state.activeSessionId})\n`)
+}
 
-  const runTurn = async (promptText: string): Promise<void> => {
-    const text = promptText.trim()
-    if (!text) return
-    turnActive = true
-    transcriptPath = appendAcpTranscriptRecord(cwd, activeSessionId, {
-      type: "user_message",
-      text,
+async function runBridgeTurn(client: AcpClient, state: BridgeState, promptText: string): Promise<void> {
+  const text = promptText.trim()
+  if (!text) return
+  state.turnActive = true
+  state.transcriptPath = appendAcpTranscriptRecord(state.cwd, state.activeSessionId, {
+    type: "user_message",
+    text,
+    timestamp: new Date().toISOString(),
+  })
+  osc7501("working")
+  await state.reporter.report("turn-start", state.activeSessionId, state.transcriptPath)
+  try {
+    const res = await client.prompt(state.activeSessionId, text)
+    state.ensureNewline()
+    state.transcriptPath = appendAcpTranscriptRecord(state.cwd, state.activeSessionId, {
+      type: "turn_end",
+      stopReason: res.stopReason,
       timestamp: new Date().toISOString(),
     })
-    osc7501("working")
-    await reporter.report("turn-start", activeSessionId, transcriptPath)
-    try {
-      const res = await client.prompt(activeSessionId, text)
-      ensureNewline()
-      transcriptPath = appendAcpTranscriptRecord(cwd, activeSessionId, {
-        type: "turn_end",
-        stopReason: res.stopReason,
-        timestamp: new Date().toISOString(),
-      })
-      const endKind = activityFromAcpStopReason(res.stopReason)
-      osc7501(res.stopReason === "cancelled" ? "idle" : "done")
-      await reporter.report(endKind, activeSessionId, transcriptPath)
-    } catch (err) {
-      ensureNewline()
-      const msg = err instanceof Error ? err.message : String(err)
-      writeOut(`\x1b[31mError: ${msg}\x1b[0m\n`)
-      transcriptPath = appendAcpTranscriptRecord(cwd, activeSessionId, {
-        type: "turn_end",
-        stopReason: "error",
-        error: msg,
-        timestamp: new Date().toISOString(),
-      })
-      osc7501("error")
-      await reporter.report("turn-failed", activeSessionId, transcriptPath, { failure: "other", note: msg })
-    } finally {
-      turnActive = false
-    }
+    const endKind = activityFromAcpStopReason(res.stopReason)
+    osc7501(res.stopReason === "cancelled" ? "idle" : "done")
+    await state.reporter.report(endKind, state.activeSessionId, state.transcriptPath)
+  } catch (err) {
+    state.ensureNewline()
+    const msg = err instanceof Error ? err.message : String(err)
+    state.writeOut(`\x1b[31mError: ${msg}\x1b[0m\n`)
+    state.transcriptPath = appendAcpTranscriptRecord(state.cwd, state.activeSessionId, {
+      type: "turn_end",
+      stopReason: "error",
+      error: msg,
+      timestamp: new Date().toISOString(),
+    })
+    osc7501("error")
+    await state.reporter.report("turn-failed", state.activeSessionId, state.transcriptPath, {
+      failure: "other",
+      note: msg,
+    })
+  } finally {
+    state.turnActive = false
   }
+}
 
+function attachBridgeReadline(
+  client: AcpClient,
+  child: ChildProcess,
+  state: BridgeState,
+  parsed: ParsedAcpBridgeArgs,
+): Interface {
   const rl = createInterface({ input: process.stdin, output: process.stdout, prompt: "\n> " })
   process.stdout.write("\x1b[?2004h")
 
   const shutdown = (code: number): void => {
     process.stdout.write("\x1b[?2004l")
-    void reporter.report("session-end", activeSessionId, transcriptPath).finally(() => reporter.close())
+    void state.reporter
+      .report("session-end", state.activeSessionId, state.transcriptPath)
+      .finally(() => state.reporter.close())
     client.close()
     child.kill()
     process.exit(code)
   }
 
   const handleInterrupt = (): void => {
-    if (turnActive && activeSessionId) {
-      client.cancel(activeSessionId)
+    if (state.turnActive && state.activeSessionId) {
+      client.cancel(state.activeSessionId)
       return
     }
     shutdown(0)
@@ -307,7 +319,7 @@ export async function runAcpBridgeSubcommand(argv: readonly string[]): Promise<v
     draining = true
     while (queue.length > 0) {
       const next = queue.shift()
-      if (next !== undefined) await runTurn(next)
+      if (next !== undefined) await runBridgeTurn(client, state, next)
     }
     draining = false
     if (!child.killed && child.exitCode === null) rl.prompt()
@@ -315,12 +327,12 @@ export async function runAcpBridgeSubcommand(argv: readonly string[]): Promise<v
 
   const pasted = pastedLines((line) => {
     const clean = line.replaceAll("\x1b[200~", "").replaceAll("\x1b[201~", "")
-    if (awaitingPermission) {
-      awaitingPermission(clean)
+    if (state.awaitingPermission) {
+      state.awaitingPermission(clean)
       return
     }
     if (!clean.trim()) {
-      if (!turnActive) rl.prompt()
+      if (!state.turnActive) rl.prompt()
       return
     }
     queue.push(clean)
@@ -331,7 +343,9 @@ export async function runAcpBridgeSubcommand(argv: readonly string[]): Promise<v
 
   rl.on("close", () => {
     process.stdout.write("\x1b[?2004l")
-    void reporter.report("session-end", activeSessionId, transcriptPath).finally(() => reporter.close())
+    void state.reporter
+      .report("session-end", state.activeSessionId, state.transcriptPath)
+      .finally(() => state.reporter.close())
     client.close()
     child.kill()
   })
@@ -342,11 +356,41 @@ export async function runAcpBridgeSubcommand(argv: readonly string[]): Promise<v
   } else {
     rl.prompt()
   }
+  return rl
+}
+
+export async function runAcpBridgeSubcommand(argv: readonly string[]): Promise<void> {
+  const parsed = parseAcpBridgeArgs(argv)
+  const [cmd, ...cmdArgs] = parsed.agentArgv
+  if (!cmd) {
+    process.stderr.write("rove _acp-bridge: missing agent command after `--`\n")
+    process.exit(2)
+  }
+
+  const cwd = process.cwd()
+  const child = spawn(cmd, cmdArgs, { cwd, stdio: ["pipe", "pipe", "inherit"], env: process.env })
+  if (!child.stdout || !child.stdin) {
+    process.stderr.write(`rove _acp-bridge: failed to open stdio pipes for ${cmd}\n`)
+    process.exit(1)
+  }
+
+  const state = createBridgeState(cwd, parsed.bypassPermissions)
+  const client = createBridgeClient(child, state)
+  const exitPromise = new Promise<number>((resolve) => {
+    child.on("exit", (code) => resolve(code ?? 0))
+    child.on("error", (err) => {
+      process.stderr.write(`rove _acp-bridge: failed to launch ${cmd}: ${err.message}\n`)
+      resolve(1)
+    })
+  })
+
+  await setupBridgeSession(client, child, state, parsed, cmd)
+  const rl = attachBridgeReadline(client, child, state, parsed)
 
   const code = await exitPromise
   process.stdout.write("\x1b[?2004l")
-  await reporter.report("session-end", activeSessionId, transcriptPath)
-  reporter.close()
+  await state.reporter.report("session-end", state.activeSessionId, state.transcriptPath)
+  state.reporter.close()
   rl.close()
   client.close()
   process.exit(code)

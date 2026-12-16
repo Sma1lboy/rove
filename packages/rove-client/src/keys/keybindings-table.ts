@@ -231,3 +231,9 @@ export const RoveKeymap: readonly RoveBinding[] = [
     presentation: "onePress",
   },
 ] as const
+
+const KEYMAP_BY_ID: ReadonlyMap<string, RoveBinding> = new Map(RoveKeymap.map((b) => [b.id, b]))
+
+export function findBinding(id: string): RoveBinding | undefined {
+  return KEYMAP_BY_ID.get(id)
+}

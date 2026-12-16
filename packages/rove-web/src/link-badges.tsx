@@ -83,6 +83,55 @@ export function expandLinks(text: string, links: Readonly<Record<string, Link>>)
     .replace(/[\u2063\u2060]/g, "")
 }
 
+function snapOutsideTokens(value: string, from: number, to: number, prevCaret: number): readonly [number, number] {
+  let a = from
+  let b = to
+  for (const m of value.matchAll(TOKEN)) {
+    const start = m.index
+    const end = start + m[0].length
+    const forward = from === to ? from > prevCaret : true
+    if (a > start && a < end) a = from === to ? (forward ? end : start) : start
+    if (b > start && b < end) b = from === to ? a : end
+  }
+  return [a, b]
+}
+
+function findAdjacentToken(value: string, at: number, key: "Backspace" | "Delete"): readonly [number, number] | null {
+  for (const m of value.matchAll(TOKEN)) {
+    const start = m.index
+    const end = start + m[0].length
+    const hit = key === "Backspace" ? at > start && at <= end : at >= start && at < end
+    if (hit) return [start, end]
+  }
+  return null
+}
+
+function renderBadgeParts(value: string, links: Readonly<Record<string, Link>>): ReactNode[] {
+  const parts: ReactNode[] = []
+  let last = 0
+  for (const m of value.matchAll(TOKEN)) {
+    const link = links[labelOf(m)]
+    const t = m[0]
+    parts.push(value.slice(last, m.index), t.slice(0, 4))
+    parts.push(
+      <span key={m.index} className={link ? (link.loading ? L.LOADING : L.BADGE) : L.BROKEN}>
+        {t.slice(4, 6)}
+        <span className="relative">
+          {t[6]}
+          {link?.mention ? <Mark is="at" className={L.GLYPH} /> : link && <Favicon src={link.icon} />}
+        </span>
+        <span className="relative" style={{ top: `${-badgeLift(labelOf(m))}em` }}>
+          {t.slice(7, -3)}
+        </span>
+      </span>,
+      t.slice(-3),
+    )
+    last = m.index + m[0].length
+  }
+  parts.push(`${value.slice(last)}​`)
+  return parts
+}
+
 export function useLinkBadges(o: {
   model: AppModel
   value: string
@@ -152,15 +201,7 @@ export function useLinkBadges(o: {
   const onSelect = (e: { currentTarget: HTMLTextAreaElement }): void => {
     const el = e.currentTarget
     const { selectionStart: from, selectionEnd: to } = el
-    let a = from
-    let b = to
-    for (const m of latest.current.value.matchAll(TOKEN)) {
-      const start = m.index
-      const end = start + m[0].length
-      const forward = from === to ? from > caret.current : true
-      if (a > start && a < end) a = from === to ? (forward ? end : start) : start
-      if (b > start && b < end) b = from === to ? a : end
-    }
+    const [a, b] = snapOutsideTokens(latest.current.value, from, to, caret.current)
     caret.current = a
     if (a !== from || b !== to) el.setSelectionRange(a, b)
   }
@@ -169,41 +210,14 @@ export function useLinkBadges(o: {
     const el = e.currentTarget
     if ((e.key !== "Backspace" && e.key !== "Delete") || el.selectionStart !== el.selectionEnd) return false
     const { value } = latest.current
-    const at = el.selectionStart
-    for (const m of value.matchAll(TOKEN)) {
-      const start = m.index
-      const end = start + m[0].length
-      const hit = e.key === "Backspace" ? at > start && at <= end : at >= start && at < end
-      if (!hit) continue
-      e.preventDefault()
-      change(value.slice(0, start) + value.slice(end), start)
-      return true
-    }
-    return false
+    const span = findAdjacentToken(value, el.selectionStart, e.key)
+    if (!span) return false
+    e.preventDefault()
+    change(value.slice(0, span[0]) + value.slice(span[1]), span[0])
+    return true
   }
 
-  const parts: ReactNode[] = []
-  let last = 0
-  for (const m of o.value.matchAll(TOKEN)) {
-    const link = links[labelOf(m)]
-    const t = m[0]
-    parts.push(o.value.slice(last, m.index), t.slice(0, 4))
-    parts.push(
-      <span key={m.index} className={link ? (link.loading ? L.LOADING : L.BADGE) : L.BROKEN}>
-        {t.slice(4, 6)}
-        <span className="relative">
-          {t[6]}
-          {link?.mention ? <Mark is="at" className={L.GLYPH} /> : link && <Favicon src={link.icon} />}
-        </span>
-        <span className="relative" style={{ top: `${-badgeLift(labelOf(m))}em` }}>
-          {t.slice(7, -3)}
-        </span>
-      </span>,
-      t.slice(-3),
-    )
-    last = m.index + m[0].length
-  }
-  parts.push(`${o.value.slice(last)}​`)
+  const parts = renderBadgeParts(o.value, links)
 
   return {
     layer: (

@@ -9,7 +9,16 @@ function stateDirs(homeDir: string): { canonical: string; legacy: string } {
   return { canonical: join(homeDir, ROVE_STATE_DIR_BASENAME), legacy: preRenameStateDir(homeDir) }
 }
 
-function pidIsLive(pidPath: string): boolean {
+export function isProcessAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === "EPERM"
+  }
+}
+
+export function pidIsLive(pidPath: string): boolean {
   try {
     const pid = Number.parseInt(readFileSync(pidPath, "utf8").trim(), 10)
     if (!Number.isInteger(pid) || pid <= 1) return false

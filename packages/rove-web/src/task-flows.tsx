@@ -1,3 +1,4 @@
+import { firstLine } from "@sma1lboy/rove-client/lib/first-line.ts"
 import { isDiskFull } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { landRefusalText } from "@sma1lboy/rove-core/lib/land-refusal.ts"
 import type { TaskRow } from "rove-bridge/protocol"
@@ -129,15 +130,6 @@ export async function syncBaseFlow(model: AppModel, taskId: string): Promise<voi
     else if (dirty) toast(tc("tasks", "sync.dirty", { files: dirty[1]?.trim() || "?" }), "error")
     else toast(tc("tasks", "sync.failed", { error: msg }), "error")
   }
-}
-
-function firstLine(detail: string): string {
-  return (
-    detail
-      .split("\n")
-      .find((line) => line.trim().length > 0)
-      ?.trim() ?? detail.trim()
-  )
 }
 
 export async function fixChecksFlow(model: AppModel, taskId: string, sent: string): Promise<void> {

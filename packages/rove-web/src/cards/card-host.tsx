@@ -4,7 +4,7 @@ import type { TaskRow } from "rove-bridge/protocol"
 import { botFaces, botTab, isBot } from "../bots.ts"
 import type { Probe } from "../connectors-github.ts"
 import type { AppModel } from "../model.ts"
-import { deliver } from "../outbox.tsx"
+import { deliver } from "../outbox-store.ts"
 import { requestRemembered } from "../remembered.ts"
 import { useStore } from "../store.ts"
 

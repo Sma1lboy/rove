@@ -19,7 +19,7 @@ const MAX_APC_BYTES = 32 * 1024 * 1024
 const ESC = 0x1b
 const decoder = new TextDecoder("latin1")
 
-function parseKeys(control: string): Map<string, string> {
+export function parseKeys(control: string): Map<string, string> {
   const keys = new Map<string, string>()
   for (const pair of control.split(",")) {
     const eq = pair.indexOf("=")
@@ -28,7 +28,7 @@ function parseKeys(control: string): Map<string, string> {
   return keys
 }
 
-async function inflate(bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
+export async function inflate(bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"))
   return new Uint8Array(await new Response(stream).arrayBuffer())
 }

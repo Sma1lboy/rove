@@ -12,11 +12,9 @@ import type { GlyphSet } from "@sma1lboy/rove-core/lib/glyphs.ts"
 import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
 import { truncateEndCells } from "@sma1lboy/rove-core/lib/truncate.ts"
 import { tabTitleStable } from "@sma1lboy/rove-core/tabs/terminal-tab-split.ts"
-import type { Task } from "@sma1lboy/rove-core/types/task.ts"
-import { DEFAULT_TASK_VENDOR } from "@sma1lboy/rove-core/types/task.ts"
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
+import { DEFAULT_TASK_VENDOR, type Task } from "@sma1lboy/rove-core/types/task.ts"
+import { useEffect, useMemo, useState } from "react"
 import { breathGlyph } from "../../tui/lib/breathe"
-import { spinnerFrameSnapshot, subscribeSpinnerFrame } from "../../tui/lib/spinner-frame-store"
 import { bindByIds } from "../context/keybindings"
 import { type KVContext, useKV } from "../context/kv"
 import { useTheme } from "../context/theme"
@@ -24,6 +22,7 @@ import { useT } from "../i18n"
 import { useBindings } from "../lib/keymap"
 import { useAccessor } from "../lib/use-accessor"
 import { useGlyphs } from "../lib/use-glyphs"
+import { useSpinnerFrame } from "../lib/use-spinner-frame"
 import { useTerminalSize } from "../lib/use-terminal-size"
 import { type DialogContext, useDialog } from "../ui/dialog"
 import { resolveRowSelectionChrome } from "../ui/row-selection-chrome"
@@ -90,16 +89,6 @@ function runningBadge(opts: {
     label: opts.t("workspace.inbox.state.running"),
     color: opts.theme.textMuted,
   }
-}
-
-const NOOP_SUBSCRIBE = () => () => {}
-const ZERO_FRAME = () => 0
-
-function useSpinnerFrame(active: boolean): number {
-  return useSyncExternalStore(
-    active ? subscribeSpinnerFrame : NOOP_SUBSCRIBE,
-    active ? spinnerFrameSnapshot : ZERO_FRAME,
-  )
 }
 
 function InboxCard(props: {

@@ -148,19 +148,18 @@ function gateMachineHub(
   }
 }
 
-export function startDaemonCollectors(
+type CollectorInbox = Pick<import("./attention-inbox").AttentionInboxStore, "record" | "deleteEpisode" | "claimStatus">
+
+function startActivityCollectors(
   orch: DaemonOrchestrator,
   runtime: DaemonRuntimeAdapter,
-  bus: DaemonEventBus,
   hasSubscribersFor: (channel: ChannelName) => boolean,
   options: DaemonCollectorOptions,
-  quotaUsage?: QuotaUsageCache,
+  ownerOf: PtyOwnerResolver,
   automations?: AutomationCollectorDeps,
   activity?: DaemonActivityRegistry,
-  inbox?: Pick<import("./attention-inbox").AttentionInboxStore, "record" | "deleteEpisode" | "claimStatus">,
-): () => Promise<void> {
-  const ownerOf: PtyOwnerResolver =
-    options.ownerOf ?? ((taskId, tabId) => resolvePtyOwner(orch.listTasks(), taskId, tabId))
+  inbox?: CollectorInbox,
+): Array<() => void | Promise<void>> {
   const receiveStatus = activity
     ? programStatusActivity(activity, (id) => !!orch.getTask(id), inbox, automations?.deliveryDeps, ownerOf, {
         turnOver: runtime.programStatusTurnOver?.bind(runtime),
@@ -218,129 +217,107 @@ export function startDaemonCollectors(
         { ownerOf },
       )
     : () => {}
+  return [stopActivityObserver, stopStatusWatch]
+}
+
+function startUpdatePoller(
+  runtime: DaemonRuntimeAdapter,
+  bus: DaemonEventBus,
+  options: DaemonCollectorOptions,
+): () => void {
   const checkUpdate = options.checkUpdate ?? runtime.checkLatestVersion
   const updatePollMs = options.updatePollMs ?? DEFAULT_UPDATE_POLL_MS
+  if (updatePollMs <= 0) return () => {}
   const pollUpdate = (): void => {
     void checkUpdate()
       .then((info) => bus.publish("update", { info }))
       .catch((err) => logDaemonError("update-poller", err))
   }
-  let updateTimer: ReturnType<typeof setInterval> | null = null
-  if (updatePollMs > 0) {
-    pollUpdate()
-    updateTimer = setInterval(pollUpdate, updatePollMs)
-    updateTimer.unref?.()
-  }
+  pollUpdate()
+  const updateTimer = setInterval(pollUpdate, updatePollMs)
+  updateTimer.unref?.()
+  return () => clearInterval(updateTimer)
+}
 
-  const stopAutoTitlePoller = startAutoTitlePoller(
-    orch,
-    runtime,
-    options.autoTitlePollMs ?? DEFAULT_AUTO_TITLE_POLL_MS,
-    () => hasSubscribersFor("task.snapshot"),
-    tabsOf ? (taskId) => pinnedConversation(tabsOf(taskId)) : undefined,
-  )
+function startWatcherAndTelemetryCollectors(
+  orch: DaemonOrchestrator,
+  runtime: DaemonRuntimeAdapter,
+  bus: DaemonEventBus,
+  hasSubscribersFor: (channel: ChannelName) => boolean,
+  options: DaemonCollectorOptions,
+  activity?: DaemonActivityRegistry,
+): Array<() => void | Promise<void>> {
+  const { tabsOf } = options
+  return [
+    startAutoTitlePoller(
+      orch,
+      runtime,
+      options.autoTitlePollMs ?? DEFAULT_AUTO_TITLE_POLL_MS,
+      () => hasSubscribersFor("task.snapshot"),
+      tabsOf ? (taskId) => pinnedConversation(tabsOf(taskId)) : undefined,
+    ),
+    startUiPrefsWatcher(bus, {
+      statePath: defaultUiPrefsStatePath(options.homeDir),
+      debounceMs: options.uiPrefsDebounceMs ?? DEFAULT_UI_PREFS_DEBOUNCE_MS,
+    }),
+    startStateWatcher(
+      bus,
+      defaultUiPrefsStatePath(options.homeDir),
+      options.uiPrefsDebounceMs ?? DEFAULT_STATE_DEBOUNCE_MS,
+    ),
+    runtime.startMachineHub ? gateMachineHub(runtime.startMachineHub, bus, hasSubscribersFor) : () => {},
+    runtime.startAttachmentSweep?.((line) => logDaemonInfo("attachments", line)) ?? (() => {}),
+    runtime.startWorktreePoolSweep?.((line) => logDaemonInfo("worktree-pool", line)) ?? (() => {}),
+    startKeybindingsWatcher(bus, {
+      path: defaultKeybindingsPath(options.homeDir),
+      debounceMs: options.keybindingsDebounceMs ?? DEFAULT_KEYBINDINGS_DEBOUNCE_MS,
+    }),
+    startWorktreeChangesCollector(
+      orch,
+      runtime,
+      bus,
+      options.worktreeChangesTickMs ?? DEFAULT_WORKTREE_CHANGES_TICK_MS,
+      () => hasSubscribersFor("worktree.changes"),
+      activity ? () => activity.workingTaskIds() : undefined,
+    ),
+    startLowDiskWatch(
+      { listTasks: () => orch.listTasks(), readDisk, publish: (n) => bus.publish("notice.event", n), now: Date.now },
+      options.lowDiskTickMs ?? DEFAULT_LOW_DISK_TICK_MS,
+      () => hasSubscribersFor("notice.event"),
+    ),
+    startTranscriptActivityCollector(
+      orch,
+      runtime,
+      bus,
+      options.transcriptActivityTickMs ?? DEFAULT_TRANSCRIPT_ACTIVITY_TICK_MS,
+      () => hasSubscribersFor("transcript.activity"),
+    ),
+    activity
+      ? startContextUsageCollector(
+          activity,
+          orch,
+          bus,
+          runtime,
+          options.contextUsageTickMs ?? DEFAULT_CONTEXT_USAGE_TICK_MS,
+          () => hasSubscribersFor("usage.context"),
+        )
+      : () => {},
+  ]
+}
 
-  const stopUiPrefsWatcher = startUiPrefsWatcher(bus, {
-    statePath: defaultUiPrefsStatePath(options.homeDir),
-    debounceMs: options.uiPrefsDebounceMs ?? DEFAULT_UI_PREFS_DEBOUNCE_MS,
-  })
-
-  const stopStateWatcher = startStateWatcher(
-    bus,
-    defaultUiPrefsStatePath(options.homeDir),
-    options.uiPrefsDebounceMs ?? DEFAULT_STATE_DEBOUNCE_MS,
-  )
-
-  const stopMachineHub = runtime.startMachineHub
-    ? gateMachineHub(runtime.startMachineHub, bus, hasSubscribersFor)
-    : () => {}
-
-  const stopAttachmentSweep = runtime.startAttachmentSweep?.((line) => logDaemonInfo("attachments", line)) ?? (() => {})
-  const stopWorktreePoolSweep =
-    runtime.startWorktreePoolSweep?.((line) => logDaemonInfo("worktree-pool", line)) ?? (() => {})
-
-  const stopKeybindingsWatcher = startKeybindingsWatcher(bus, {
-    path: defaultKeybindingsPath(options.homeDir),
-    debounceMs: options.keybindingsDebounceMs ?? DEFAULT_KEYBINDINGS_DEBOUNCE_MS,
-  })
-
-  const stopWorktreeChangesCollector = startWorktreeChangesCollector(
-    orch,
-    runtime,
-    bus,
-    options.worktreeChangesTickMs ?? DEFAULT_WORKTREE_CHANGES_TICK_MS,
-    () => hasSubscribersFor("worktree.changes"),
-    activity ? () => activity.workingTaskIds() : undefined,
-  )
-
-  const stopLowDiskWatch = startLowDiskWatch(
-    { listTasks: () => orch.listTasks(), readDisk, publish: (n) => bus.publish("notice.event", n), now: Date.now },
-    options.lowDiskTickMs ?? DEFAULT_LOW_DISK_TICK_MS,
-    () => hasSubscribersFor("notice.event"),
-  )
-
-  const stopTranscriptActivityCollector = startTranscriptActivityCollector(
-    orch,
-    runtime,
-    bus,
-    options.transcriptActivityTickMs ?? DEFAULT_TRANSCRIPT_ACTIVITY_TICK_MS,
-    () => hasSubscribersFor("transcript.activity"),
-  )
-
-  const stopContextUsageCollector = activity
-    ? startContextUsageCollector(
-        activity,
-        orch,
-        bus,
-        runtime,
-        options.contextUsageTickMs ?? DEFAULT_CONTEXT_USAGE_TICK_MS,
-        () => hasSubscribersFor("usage.context"),
-      )
-    : () => {}
-
-  const stopPrStatusPoller = startPrStatusPoller(
-    orch,
-    runtime,
-    options.prStatusPollMs ?? DEFAULT_PR_STATUS_POLL_MS,
-    () => hasSubscribersFor("task.snapshot"),
-    undefined,
-    () =>
-      needsPrPoll(orch.listTasks()) ||
-      hasPrEventRoutine(automations?.store.list() ?? []) ||
-      (activity?.workingTaskIds().length ?? 0) > 0,
-    undefined,
-    makePrRefreshReader(),
-  )
-
-  const stopQuotaResumeRunner = startQuotaResumeRunner(
-    orch,
-    runtime,
-    options.quotaResumeTickMs ?? DEFAULT_QUOTA_RESUME_TICK_MS,
-    undefined,
-    automations?.mods,
-    automations?.runnability,
-    automations?.deliveryDeps.deliveries.claims,
-  )
-
+function startAutomationAndPrCollectors(
+  orch: DaemonOrchestrator,
+  runtime: DaemonRuntimeAdapter,
+  bus: DaemonEventBus,
+  hasSubscribersFor: (channel: ChannelName) => boolean,
+  options: DaemonCollectorOptions,
+  quotaUsage?: QuotaUsageCache,
+  automations?: AutomationCollectorDeps,
+  activity?: DaemonActivityRegistry,
+  inbox?: CollectorInbox,
+): Array<() => void | Promise<void>> {
   const invokeApi = runtime.invokeApi?.bind(runtime)
   const socketPath = automations?.socketPath
-  const stopScheduledStartRunner = automations
-    ? startScheduledStartRunner(
-        {
-          orch,
-          runtime,
-          link: automations.link,
-          ...(automations.pendingStarts ? { pending: automations.pendingStarts } : {}),
-          ...(invokeApi && socketPath ? { invoke: (verb, params) => invokeApi(verb, params, socketPath) } : {}),
-        },
-        options.scheduledStartTickMs ?? DEFAULT_SCHEDULED_START_TICK_MS,
-      )
-    : async () => {}
-  const stopAutoFixRunner =
-    activity && options.autoFixTickMs !== 0
-      ? startAutoFixRunner({ orch, runtime, activity, inbox }, options.autoFixTickMs ?? DEFAULT_AUTO_FIX_TICK_MS)
-      : () => {}
-
   const automationRunnerDeps = automations
     ? {
         store: automations.store,
@@ -355,13 +332,50 @@ export function startDaemonCollectors(
         ...(automations.dispatches ? { dispatches: automations.dispatches } : {}),
       }
     : null
-  const stopAutomationRunner = automationRunnerDeps
-    ? startAutomationRunner(automationRunnerDeps, options.automationTickMs ?? DEFAULT_AUTOMATION_TICK_MS)
-    : () => {}
-  const stopAutomationEventWatcher = automationRunnerDeps
-    ? startAutomationEventWatcher(orch, bus, automationRunnerDeps)
-    : () => {}
-  const stopGithubEventPoller =
+  const deliverySweepBootedAt = (automations?.deliveryDeps.now ?? Date.now)()
+
+  return [
+    startPrStatusPoller(
+      orch,
+      runtime,
+      options.prStatusPollMs ?? DEFAULT_PR_STATUS_POLL_MS,
+      () => hasSubscribersFor("task.snapshot"),
+      undefined,
+      () =>
+        needsPrPoll(orch.listTasks()) ||
+        hasPrEventRoutine(automations?.store.list() ?? []) ||
+        (activity?.workingTaskIds().length ?? 0) > 0,
+      undefined,
+      makePrRefreshReader(),
+    ),
+    startQuotaResumeRunner(
+      orch,
+      runtime,
+      options.quotaResumeTickMs ?? DEFAULT_QUOTA_RESUME_TICK_MS,
+      undefined,
+      automations?.mods,
+      automations?.runnability,
+      automations?.deliveryDeps.deliveries.claims,
+    ),
+    automations
+      ? startScheduledStartRunner(
+          {
+            orch,
+            runtime,
+            link: automations.link,
+            ...(automations.pendingStarts ? { pending: automations.pendingStarts } : {}),
+            ...(invokeApi && socketPath ? { invoke: (verb, params) => invokeApi(verb, params, socketPath) } : {}),
+          },
+          options.scheduledStartTickMs ?? DEFAULT_SCHEDULED_START_TICK_MS,
+        )
+      : async () => {},
+    activity && options.autoFixTickMs !== 0
+      ? startAutoFixRunner({ orch, runtime, activity, inbox }, options.autoFixTickMs ?? DEFAULT_AUTO_FIX_TICK_MS)
+      : () => {},
+    automationRunnerDeps
+      ? startAutomationRunner(automationRunnerDeps, options.automationTickMs ?? DEFAULT_AUTOMATION_TICK_MS)
+      : () => {},
+    automationRunnerDeps ? startAutomationEventWatcher(orch, bus, automationRunnerDeps) : () => {},
     automationRunnerDeps && options.githubPollMs !== 0
       ? startGithubEventPoller(
           automationRunnerDeps,
@@ -369,54 +383,57 @@ export function startDaemonCollectors(
           options.githubPollMs,
           defaultGithubPollerIo(defaultGithubPollStatePath(options.homeDir)),
         )
-      : async () => {}
-
-  const deliverySweepBootedAt = (automations?.deliveryDeps.now ?? Date.now)()
-  const stopDeliverySweep =
+      : async () => {},
     automations && activity
       ? startTicker({
           name: "delivery-sweep",
           tickMs: options.automationTickMs ?? DEFAULT_AUTOMATION_TICK_MS,
           run: () => sweepStalledDeliveries(automations.deliveryDeps, activity, deliverySweepBootedAt),
         })
-      : () => {}
+      : () => {},
+    quotaUsage
+      ? startQuotaUsagePoller(
+          quotaUsage,
+          () => runtime.vendorsWithQuotaProbe(),
+          () => hasSubscribersFor("usage.snapshot"),
+          options.quotaUsageTickMs,
+        )
+      : () => {},
+  ]
+}
 
-  const stopQuotaUsagePoller = quotaUsage
-    ? startQuotaUsagePoller(
-        quotaUsage,
-        () => runtime.vendorsWithQuotaProbe(),
-        () => hasSubscribersFor("usage.snapshot"),
-        options.quotaUsageTickMs,
-      )
-    : () => {}
+export function startDaemonCollectors(
+  orch: DaemonOrchestrator,
+  runtime: DaemonRuntimeAdapter,
+  bus: DaemonEventBus,
+  hasSubscribersFor: (channel: ChannelName) => boolean,
+  options: DaemonCollectorOptions,
+  quotaUsage?: QuotaUsageCache,
+  automations?: AutomationCollectorDeps,
+  activity?: DaemonActivityRegistry,
+  inbox?: CollectorInbox,
+): () => Promise<void> {
+  const ownerOf: PtyOwnerResolver =
+    options.ownerOf ?? ((taskId, tabId) => resolvePtyOwner(orch.listTasks(), taskId, tabId))
+  const stopUpdatePoller = startUpdatePoller(runtime, bus, options)
+  const stoppers = [
+    ...startActivityCollectors(orch, runtime, hasSubscribersFor, options, ownerOf, automations, activity, inbox),
+    ...startWatcherAndTelemetryCollectors(orch, runtime, bus, hasSubscribersFor, options, activity),
+    ...startAutomationAndPrCollectors(
+      orch,
+      runtime,
+      bus,
+      hasSubscribersFor,
+      options,
+      quotaUsage,
+      automations,
+      activity,
+      inbox,
+    ),
+  ]
 
   return async () => {
-    if (updateTimer) clearInterval(updateTimer)
-    await Promise.allSettled(
-      [
-        stopActivityObserver,
-        stopStatusWatch,
-        stopAutoTitlePoller,
-        stopPrStatusPoller,
-        stopQuotaResumeRunner,
-        stopScheduledStartRunner,
-        stopAutoFixRunner,
-        stopAutomationRunner,
-        stopAutomationEventWatcher,
-        stopGithubEventPoller,
-        stopDeliverySweep,
-        stopQuotaUsagePoller,
-        stopUiPrefsWatcher,
-        stopStateWatcher,
-        stopMachineHub,
-        stopAttachmentSweep,
-        stopWorktreePoolSweep,
-        stopKeybindingsWatcher,
-        stopWorktreeChangesCollector,
-        stopLowDiskWatch,
-        stopTranscriptActivityCollector,
-        stopContextUsageCollector,
-      ].map(async (stop) => stop()),
-    )
+    stopUpdatePoller()
+    await Promise.allSettled(stoppers.map(async (stop) => stop()))
   }
 }

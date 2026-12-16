@@ -28,7 +28,7 @@ import {
 import { clampCursor, windowAround } from "../../tui/component/new-task-dialog/state"
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"
-import { useBindings } from "../lib/keymap"
+import { type Binding, useBindings } from "../lib/keymap"
 import { type DialogContext, showDialog, useDialog, useDialogPaddingX } from "../ui/dialog"
 import { DialogActions, DialogField, DialogFooter, DialogHeader, DialogSection } from "../ui/dialog-parts"
 import { INPUT_SCROLL } from "../ui/input-scroll"
@@ -38,6 +38,182 @@ import { PickerList } from "./new-task-dialog/picker-list"
 type TargetTask = { readonly id: string; readonly title: string; readonly repo: string }
 
 export interface AutomationComposerResult extends ComposerDraft {}
+
+function buildComposerBindings(ctx: {
+  field: ComposerField
+  draft: ComposerDraft
+  projectless: boolean
+  triggerMode: ComposerTriggerMode
+  repoCursor: number
+  segmentCursor: number
+  segmentValues: readonly string[]
+  setField: (fn: (f: ComposerField) => ComposerField) => void
+  toggleTriggerMode: () => void
+  stepEventKind: (delta: number) => void
+  pickTarget: (delta: number) => void
+  pickRepoAt: (index: number) => void
+  setSegmentCursor: (fn: (c: number) => number) => void
+  patch: (next: Partial<ComposerDraft>) => void
+  commit: () => void
+}): Binding[] {
+  const { field, draft, projectless, triggerMode, repoCursor, segmentCursor, segmentValues, patch } = ctx
+  const stepCron = (delta: 1 | -1) => {
+    const seg = CRON_SEGMENTS[segmentCursor]
+    if (!seg) return
+    patch({
+      schedule: setSegment(draft.schedule, segmentCursor, stepSegment(seg, segmentValues[segmentCursor] ?? "*", delta)),
+    })
+  }
+  return [
+    {
+      key: "tab",
+      cmd: () => ctx.setField((f) => nextComposerField(f, 1, Boolean(draft.target), projectless, triggerMode)),
+    },
+    {
+      key: "shift+tab",
+      cmd: () => ctx.setField((f) => nextComposerField(f, -1, Boolean(draft.target), projectless, triggerMode)),
+    },
+    ...(field === "triggerMode"
+      ? [
+          { key: "left", cmd: ctx.toggleTriggerMode },
+          { key: "right", cmd: ctx.toggleTriggerMode },
+          { key: "up", cmd: ctx.toggleTriggerMode },
+          { key: "down", cmd: ctx.toggleTriggerMode },
+          { key: "space", cmd: ctx.toggleTriggerMode },
+        ]
+      : []),
+    ...(field === "eventKind"
+      ? [
+          { key: "left", cmd: () => ctx.stepEventKind(-1) },
+          { key: "right", cmd: () => ctx.stepEventKind(1) },
+          { key: "up", cmd: () => ctx.stepEventKind(-1) },
+          { key: "down", cmd: () => ctx.stepEventKind(1) },
+        ]
+      : []),
+    ...(field === "target"
+      ? [
+          { key: "up", cmd: () => ctx.pickTarget(-1) },
+          { key: "down", cmd: () => ctx.pickTarget(1) },
+        ]
+      : []),
+    ...(field === "repo"
+      ? [
+          { key: "up", cmd: () => ctx.pickRepoAt(repoCursor - 1) },
+          { key: "down", cmd: () => ctx.pickRepoAt(repoCursor + 1) },
+        ]
+      : []),
+    ...(field === "schedule"
+      ? [
+          { key: "left", cmd: () => ctx.setSegmentCursor((c) => moveSegmentCursor(c, -1)) },
+          { key: "right", cmd: () => ctx.setSegmentCursor((c) => moveSegmentCursor(c, 1)) },
+          { key: "h", cmd: () => ctx.setSegmentCursor((c) => moveSegmentCursor(c, -1)) },
+          { key: "l", cmd: () => ctx.setSegmentCursor((c) => moveSegmentCursor(c, 1)) },
+          { key: "up", cmd: () => stepCron(1) },
+          { key: "down", cmd: () => stepCron(-1) },
+        ]
+      : []),
+    ...(field === "confirm" ? [{ key: "return", cmd: ctx.commit }] : []),
+  ]
+}
+
+function ComposerTriggerFields(props: {
+  triggerMode: ComposerTriggerMode
+  field: ComposerField
+  draft: ComposerDraft
+  segmentCursor: number
+  segmentValues: readonly string[]
+  eventKind: AutomationEventKind
+  preview: ReturnType<typeof previewSchedule>
+  setField: (field: ComposerField) => void
+  selectSegment: (index: number) => void
+  stepEventKind: (delta: number) => void
+  patch: (next: Partial<ComposerDraft>) => void
+}) {
+  const { theme } = useTheme()
+  const t = useT()
+  const { triggerMode, field, draft, segmentCursor, segmentValues, eventKind, preview, setField, patch } = props
+  if (triggerMode === "schedule") {
+    return (
+      <DialogSection
+        label={t("automations.fieldSchedule")}
+        focused={field === "schedule"}
+        hint="←/→ ↑/↓"
+        onPress={() => setField("schedule")}
+      >
+        <DialogField focused={field === "schedule"}>
+          <box flexDirection="row" gap={2}>
+            {CRON_SEGMENTS.map((segment, index) => {
+              const activeCell = field === "schedule" && index === segmentCursor
+              return (
+                <box key={segment} flexDirection="column" onMouseUp={() => props.selectSegment(index)}>
+                  <text
+                    fg={activeCell ? theme.primary : theme.text}
+                    attributes={activeCell ? TextAttributes.BOLD | TextAttributes.UNDERLINE : undefined}
+                    wrapMode="none"
+                  >
+                    {segmentValues[index] ?? "*"}
+                  </text>
+                  <text fg={activeCell ? theme.textMuted : theme.borderSubtle} wrapMode="none">
+                    {t(`automations.cronField.${segment}`)}
+                  </text>
+                </box>
+              )
+            })}
+          </box>
+          {preview.kind === "ok" ? (
+            <text fg={theme.success} wrapMode="none">
+              {`${describeCron(draft.schedule) ?? ""}${describeCron(draft.schedule) ? " · " : ""}${preview.relative} · ${preview.absolute}`}
+            </text>
+          ) : (
+            <text fg={theme.error} wrapMode="none">
+              {preview.kind === "never" ? t("automations.cronNever") : t("automations.cronInvalid")}
+            </text>
+          )}
+        </DialogField>
+      </DialogSection>
+    )
+  }
+  return (
+    <>
+      <DialogSection
+        label={t("automations.fieldEventKind")}
+        focused={field === "eventKind"}
+        hint="↑/↓"
+        onPress={() => setField("eventKind")}
+      >
+        <DialogField focused={field === "eventKind"}>
+          <text
+            fg={theme.text}
+            onMouseUp={() => {
+              setField("eventKind")
+              props.stepEventKind(1)
+            }}
+          >
+            {t(`automations.eventKind.${eventKind}`)}
+          </text>
+        </DialogField>
+      </DialogSection>
+
+      <DialogSection
+        label={t("automations.fieldEventFilter")}
+        focused={field === "eventFilter"}
+        onPress={() => setField("eventFilter")}
+      >
+        <DialogField focused={field === "eventFilter"}>
+          <input
+            {...INPUT_SCROLL}
+            value={draft.eventFilter ?? ""}
+            placeholder={t(`automations.eventFilterPlaceholder.${eventKind}`)}
+            focused={field === "eventFilter"}
+            onMouseUp={() => setField("eventFilter")}
+            onInput={(v: string) => patch({ eventFilter: v })}
+            onSubmit={() => setField("confirm")}
+          />
+        </DialogField>
+      </DialogSection>
+    </>
+  )
+}
 
 function AutomationComposerView(props: {
   repos: readonly string[]
@@ -137,82 +313,23 @@ function AutomationComposerView(props: {
     : t("automations.targetFresh")
 
   useBindings(() => ({
-    bindings: [
-      {
-        key: "tab",
-        cmd: () => setField((f) => nextComposerField(f, 1, Boolean(draft.target), projectless, triggerMode)),
-      },
-      {
-        key: "shift+tab",
-        cmd: () => setField((f) => nextComposerField(f, -1, Boolean(draft.target), projectless, triggerMode)),
-      },
-      ...(field === "triggerMode"
-        ? [
-            { key: "left", cmd: toggleTriggerMode },
-            { key: "right", cmd: toggleTriggerMode },
-            { key: "up", cmd: toggleTriggerMode },
-            { key: "down", cmd: toggleTriggerMode },
-            { key: "space", cmd: toggleTriggerMode },
-          ]
-        : []),
-      ...(field === "eventKind"
-        ? [
-            { key: "left", cmd: () => stepEventKind(-1) },
-            { key: "right", cmd: () => stepEventKind(1) },
-            { key: "up", cmd: () => stepEventKind(-1) },
-            { key: "down", cmd: () => stepEventKind(1) },
-          ]
-        : []),
-      ...(field === "target"
-        ? [
-            { key: "up", cmd: () => pickTarget(-1) },
-            { key: "down", cmd: () => pickTarget(1) },
-          ]
-        : []),
-      ...(field === "repo"
-        ? [
-            { key: "up", cmd: () => pickRepoAt(repoCursor - 1) },
-            { key: "down", cmd: () => pickRepoAt(repoCursor + 1) },
-          ]
-        : []),
-      ...(field === "schedule"
-        ? [
-            { key: "left", cmd: () => setSegmentCursor((c) => moveSegmentCursor(c, -1)) },
-            { key: "right", cmd: () => setSegmentCursor((c) => moveSegmentCursor(c, 1)) },
-            { key: "h", cmd: () => setSegmentCursor((c) => moveSegmentCursor(c, -1)) },
-            { key: "l", cmd: () => setSegmentCursor((c) => moveSegmentCursor(c, 1)) },
-            {
-              key: "up",
-              cmd: () => {
-                const seg = CRON_SEGMENTS[segmentCursor]
-                if (!seg) return
-                patch({
-                  schedule: setSegment(
-                    draft.schedule,
-                    segmentCursor,
-                    stepSegment(seg, segmentValues[segmentCursor] ?? "*", 1),
-                  ),
-                })
-              },
-            },
-            {
-              key: "down",
-              cmd: () => {
-                const seg = CRON_SEGMENTS[segmentCursor]
-                if (!seg) return
-                patch({
-                  schedule: setSegment(
-                    draft.schedule,
-                    segmentCursor,
-                    stepSegment(seg, segmentValues[segmentCursor] ?? "*", -1),
-                  ),
-                })
-              },
-            },
-          ]
-        : []),
-      ...(field === "confirm" ? [{ key: "return", cmd: () => commit() }] : []),
-    ],
+    bindings: buildComposerBindings({
+      field,
+      draft,
+      projectless,
+      triggerMode,
+      repoCursor,
+      segmentCursor,
+      segmentValues,
+      setField,
+      toggleTriggerMode,
+      stepEventKind,
+      pickTarget,
+      pickRepoAt,
+      setSegmentCursor,
+      patch,
+      commit,
+    }),
   }))
 
   return (
@@ -331,84 +448,19 @@ function AutomationComposerView(props: {
         </DialogField>
       </DialogSection>
 
-      {triggerMode === "schedule" ? (
-        <DialogSection
-          label={t("automations.fieldSchedule")}
-          focused={field === "schedule"}
-          hint="←/→ ↑/↓"
-          onPress={() => setField("schedule")}
-        >
-          <DialogField focused={field === "schedule"}>
-            <box flexDirection="row" gap={2}>
-              {CRON_SEGMENTS.map((segment, index) => {
-                const activeCell = field === "schedule" && index === segmentCursor
-                return (
-                  <box key={segment} flexDirection="column" onMouseUp={() => selectSegment(index)}>
-                    <text
-                      fg={activeCell ? theme.primary : theme.text}
-                      attributes={activeCell ? TextAttributes.BOLD | TextAttributes.UNDERLINE : undefined}
-                      wrapMode="none"
-                    >
-                      {segmentValues[index] ?? "*"}
-                    </text>
-                    <text fg={activeCell ? theme.textMuted : theme.borderSubtle} wrapMode="none">
-                      {t(`automations.cronField.${segment}`)}
-                    </text>
-                  </box>
-                )
-              })}
-            </box>
-            {preview.kind === "ok" ? (
-              <text fg={theme.success} wrapMode="none">
-                {`${describeCron(draft.schedule) ?? ""}${describeCron(draft.schedule) ? " · " : ""}${preview.relative} · ${preview.absolute}`}
-              </text>
-            ) : (
-              <text fg={theme.error} wrapMode="none">
-                {preview.kind === "never" ? t("automations.cronNever") : t("automations.cronInvalid")}
-              </text>
-            )}
-          </DialogField>
-        </DialogSection>
-      ) : (
-        <>
-          <DialogSection
-            label={t("automations.fieldEventKind")}
-            focused={field === "eventKind"}
-            hint="↑/↓"
-            onPress={() => setField("eventKind")}
-          >
-            <DialogField focused={field === "eventKind"}>
-              <text
-                fg={theme.text}
-                onMouseUp={() => {
-                  setField("eventKind")
-                  stepEventKind(1)
-                }}
-              >
-                {t(`automations.eventKind.${eventKind}`)}
-              </text>
-            </DialogField>
-          </DialogSection>
-
-          <DialogSection
-            label={t("automations.fieldEventFilter")}
-            focused={field === "eventFilter"}
-            onPress={() => setField("eventFilter")}
-          >
-            <DialogField focused={field === "eventFilter"}>
-              <input
-                {...INPUT_SCROLL}
-                value={draft.eventFilter ?? ""}
-                placeholder={t(`automations.eventFilterPlaceholder.${eventKind}`)}
-                focused={field === "eventFilter"}
-                onMouseUp={() => setField("eventFilter")}
-                onInput={(v: string) => patch({ eventFilter: v })}
-                onSubmit={() => setField("confirm")}
-              />
-            </DialogField>
-          </DialogSection>
-        </>
-      )}
+      <ComposerTriggerFields
+        triggerMode={triggerMode}
+        field={field}
+        draft={draft}
+        segmentCursor={segmentCursor}
+        segmentValues={segmentValues}
+        eventKind={eventKind}
+        preview={preview}
+        setField={setField}
+        selectSegment={selectSegment}
+        stepEventKind={stepEventKind}
+        patch={patch}
+      />
 
       {error ? (
         <box>

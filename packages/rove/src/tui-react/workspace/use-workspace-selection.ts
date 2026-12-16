@@ -34,6 +34,92 @@ export interface WorkspaceSelection {
   readonly backToPreviousTask: () => boolean
 }
 
+function reconcileTaskLifecycle(
+  tasks: readonly Task[],
+  kv: TabsSnapshotKv,
+  liveTaskIdsRef: { current: ReadonlySet<string> },
+  worktreePathsRef: { current: ReadonlyMap<string, string> },
+  notifyWorktreeGone?: (event: WorktreeGoneEvent) => void,
+): void {
+  const next = new Set<string>(tasks.filter((task) => !task.deletion).map((task) => task.id))
+  const registry = getDefaultPtyRegistry()
+  const aliased = aliasedKeys(tasks.filter((task) => !task.deletion))
+  for (const id of liveTaskIdsRef.current) {
+    if (next.has(id)) continue
+    registry.releaseWhere(
+      (key) => (key === id || key.startsWith(`${id}::`)) && !aliased.some((base) => isUnderKey(key, base)),
+    )
+  }
+  liveTaskIdsRef.current = next
+  const paths = new Map<string, string>()
+  for (const task of tasks) paths.set(task.id, task.worktreePath)
+  for (const [id, prevPath] of worktreePathsRef.current) {
+    const now = paths.get(id)
+    if (now === "" && prevPath !== "") {
+      const closed = knownTaskTabs(kv, id)?.tabs.length ?? 0
+      registry.releaseWhere((key) => key === id || key.startsWith(`${id}::`))
+      forgetTaskTabs(kv, id)
+      const task = tasks.find((candidate) => candidate.id === id)
+      notifyWorktreeGone?.({
+        taskId: id,
+        title: task?.title ?? id,
+        branch: task?.branch ?? "",
+        closed,
+      })
+    }
+  }
+  worktreePathsRef.current = paths
+}
+
+function reconcileSelectedTask(ctx: {
+  orch: RemoteOrchestrator
+  tasks: readonly Task[]
+  activeTaskId: string | null
+  selectedId: string | null
+  focusWorkspace: () => void
+  setSelectedId: (id: string | null) => void
+  focusRestoredRef: { current: boolean }
+  userPickedRef: { current: boolean }
+  bootFocusRef: { current: boolean }
+  liveSelectedRef: { current: string | null }
+  parkedRef: { current: boolean }
+  onSelectedLeft?: () => void
+}): void {
+  const { orch, tasks, activeTaskId, selectedId, setSelectedId } = ctx
+  if (!ctx.focusRestoredRef.current && activeTaskId && tasks.some((task) => task.id === activeTaskId)) {
+    ctx.focusRestoredRef.current = true
+    if (!ctx.userPickedRef.current && selectedId !== activeTaskId) {
+      setSelectedId(activeTaskId)
+      return
+    }
+  }
+  if (
+    !ctx.bootFocusRef.current &&
+    !ctx.userPickedRef.current &&
+    selectedId &&
+    tasks.some((task) => task.id === selectedId)
+  ) {
+    ctx.bootFocusRef.current = true
+    ctx.focusWorkspace()
+  }
+  if (selectedId !== null) ctx.parkedRef.current = false
+  const selected = selectedId ? tasks.find((task) => task.id === selectedId) : undefined
+  const wasLive = selectedId !== null && ctx.liveSelectedRef.current === selectedId
+  const live = selected !== undefined && selected.archived !== true && !selected.deletion
+  ctx.liveSelectedRef.current = live ? selectedId : null
+  if (wasLive && !live) {
+    ctx.parkedRef.current = true
+    setSelectedId(null)
+    // silent-catch-ok: focus bookkeeping; the task is gone either way.
+    if (orch.activeTaskSignal()() === selectedId) void orch.setActiveTask(null).catch(() => {})
+    ctx.onSelectedLeft?.()
+    return
+  }
+  if (selectedId && tasks.some((task) => task.id === selectedId && !task.deletion)) return
+  if (selectedId === null && ctx.parkedRef.current) return
+  setSelectedId(firstSelectableTask(tasks, activeTaskId, readLastActiveTaskId())?.id ?? null)
+}
+
 export function useWorkspaceSelection(args: {
   readonly orch: RemoteOrchestrator
   readonly tasks: readonly Task[]
@@ -60,67 +146,27 @@ export function useWorkspaceSelection(args: {
   const parkedRef = useRef(false)
   const onSelectedLeftRef = useLatest(args.onSelectedLeft)
   useEffect(() => {
-    if (!focusRestoredRef.current && activeTaskId && tasks.some((task) => task.id === activeTaskId)) {
-      focusRestoredRef.current = true
-      if (!userPickedRef.current && selectedId !== activeTaskId) {
-        setSelectedId(activeTaskId)
-        return
-      }
-    }
-    if (!bootFocusRef.current && !userPickedRef.current && selectedId && tasks.some((task) => task.id === selectedId)) {
-      bootFocusRef.current = true
-      args.focusWorkspace()
-    }
-    if (selectedId !== null) parkedRef.current = false
-    const selected = selectedId ? tasks.find((task) => task.id === selectedId) : undefined
-    const wasLive = selectedId !== null && liveSelectedRef.current === selectedId
-    const live = selected !== undefined && selected.archived !== true && !selected.deletion
-    liveSelectedRef.current = live ? selectedId : null
-    if (wasLive && !live) {
-      parkedRef.current = true
-      setSelectedId(null)
-      // silent-catch-ok: focus bookkeeping; the task is gone either way.
-      if (orch.activeTaskSignal()() === selectedId) void orch.setActiveTask(null).catch(() => {})
-      onSelectedLeftRef.current?.()
-      return
-    }
-    if (selectedId && tasks.some((task) => task.id === selectedId && !task.deletion)) return
-    if (selectedId === null && parkedRef.current) return
-    setSelectedId(firstSelectableTask(tasks, activeTaskId, readLastActiveTaskId())?.id ?? null)
+    reconcileSelectedTask({
+      orch,
+      tasks,
+      activeTaskId,
+      selectedId,
+      focusWorkspace: args.focusWorkspace,
+      setSelectedId,
+      focusRestoredRef,
+      userPickedRef,
+      bootFocusRef,
+      liveSelectedRef,
+      parkedRef,
+      onSelectedLeft: onSelectedLeftRef.current,
+    })
   }, [orch, tasks, activeTaskId, selectedId, args.focusWorkspace])
 
   const notifyWorktreeGoneRef = useLatest(args.notifyWorktreeGone)
   const liveTaskIdsRef = useRef<ReadonlySet<string>>(new Set())
   const worktreePathsRef = useRef<ReadonlyMap<string, string>>(new Map())
   useEffect(() => {
-    const next = new Set<string>(tasks.filter((task) => !task.deletion).map((task) => task.id))
-    const registry = getDefaultPtyRegistry()
-    const aliased = aliasedKeys(tasks.filter((task) => !task.deletion))
-    for (const id of liveTaskIdsRef.current) {
-      if (next.has(id)) continue
-      registry.releaseWhere(
-        (key) => (key === id || key.startsWith(`${id}::`)) && !aliased.some((base) => isUnderKey(key, base)),
-      )
-    }
-    liveTaskIdsRef.current = next
-    const paths = new Map<string, string>()
-    for (const task of tasks) paths.set(task.id, task.worktreePath)
-    for (const [id, prevPath] of worktreePathsRef.current) {
-      const now = paths.get(id)
-      if (now === "" && prevPath !== "") {
-        const closed = knownTaskTabs(kv, id)?.tabs.length ?? 0
-        registry.releaseWhere((key) => key === id || key.startsWith(`${id}::`))
-        forgetTaskTabs(kv, id)
-        const task = tasks.find((candidate) => candidate.id === id)
-        notifyWorktreeGoneRef.current?.({
-          taskId: id,
-          title: task?.title ?? id,
-          branch: task?.branch ?? "",
-          closed,
-        })
-      }
-    }
-    worktreePathsRef.current = paths
+    reconcileTaskLifecycle(tasks, kv, liveTaskIdsRef, worktreePathsRef, notifyWorktreeGoneRef.current)
   }, [tasks, kv])
 
   const activationGenerationRef = useRef(0)

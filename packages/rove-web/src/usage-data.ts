@@ -1,3 +1,5 @@
+import { localDay } from "@sma1lboy/rove-core/lib/local-day.ts"
+
 export interface TurnRecord {
   readonly taskId: string
   readonly vendor?: string
@@ -38,11 +40,7 @@ export function normalizeModel(engine: string, model: string | undefined): strin
   return trimmed
 }
 
-export function dayKey(at: number): string {
-  const d = new Date(at)
-  const pad = (n: number) => String(n).padStart(2, "0")
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
+export const dayKey = localDay
 
 export interface Day extends Sum {
   readonly day: string

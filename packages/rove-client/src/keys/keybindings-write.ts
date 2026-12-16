@@ -3,6 +3,7 @@ import { PREFIX_KEY_ID } from "./chord-recorder"
 import { resolveUserKeybindings } from "./keybindings-resolve"
 import { DEFAULT_PREFIX_CONFIGURATION, prefixFirstStrokes } from "./keymap-dispatch"
 import type { OverridableBinding } from "./keymap-overrides"
+import { platformSectionNames } from "./keymap-overrides-parse"
 
 export type KeybindingEdit = {
   id: string
@@ -12,14 +13,8 @@ export type KeybindingEdit = {
 
 export type KeybindingEditResult = { ok: true; text: string; warnings: string[] } | { ok: false; reasons: string[] }
 
-function platformSections(platform: NodeJS.Platform): string[] {
-  if (platform === "darwin") return ["darwin", "macos", "mac"]
-  if (platform === "win32") return ["win32", "windows"]
-  return [platform]
-}
-
 function pathsOf(doc: Document, edit: KeybindingEdit, platform: NodeJS.Platform): string[][] {
-  const roots: string[][] = [[], ...platformSections(platform).map((name) => [name])]
+  const roots: string[][] = [[], ...platformSectionNames(platform).map((name) => [name])]
   if (edit.id === PREFIX_KEY_ID) return roots.map((root) => [...root, "prefix", "key"])
   const paths: string[][] = []
   for (const root of roots) {
