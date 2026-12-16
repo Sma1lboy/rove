@@ -82,7 +82,7 @@ export function BotTiles() {
           <Button className="self-start" onClick={() => setHello(hello + 1)}>
             Type it again
           </Button>
-          <BotHello key={hello} typed={hello > 0} />
+          <BotHello key={hello} name="Mochi Bot" typed={hello > 0} />
         </div>
       </Tile>
     </>
