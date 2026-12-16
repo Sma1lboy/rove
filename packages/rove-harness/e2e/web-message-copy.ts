@@ -49,9 +49,8 @@ export async function messageCopy(browser: Browser, origin: string, shots?: stri
       if (parts.join() !== "reply,copy,more") fail(`the row shows ${parts.join()} instead of reply,copy,more`)
       const look = await row.locator("[data-msg-action] svg").evaluateAll((els) =>
         els.map((e) => {
-          const r = e.getBoundingClientRect()
           const cs = getComputedStyle(e)
-          return `${r.width}x${r.height} ${cs.color} ${e.getAttribute("stroke-width")}`
+          return `${cs.color} ${e.getAttribute("stroke-width")} ${getComputedStyle(e.firstElementChild ?? e).vectorEffect}`
         }),
       )
       if (new Set(look).size !== 1) fail(`the icons differ: ${look.join(" | ")}`)

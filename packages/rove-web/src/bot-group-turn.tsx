@@ -6,7 +6,7 @@ import {
   type GroupTurn,
   memberLabel,
 } from "@sma1lboy/rove-core/bots/group.ts"
-import { IconArrowBackUp, IconDots, IconPaperclip, IconPlayerStopFilled } from "@tabler/icons-react"
+import { IconPaperclip, IconPlayerStopFilled } from "@tabler/icons-react"
 import type { MouseEvent, ReactNode } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
@@ -22,6 +22,7 @@ import { Button } from "./ui/button.tsx"
 import { CopyButton, writeClipboard } from "./ui/copy-button.tsx"
 import { Dots } from "./ui/dots.tsx"
 import { ErrorLine } from "./ui/error-line.tsx"
+import { Icon } from "./ui/icon.tsx"
 import { EASE_COLORS } from "./ui/motion.tsx"
 import { clock } from "./when.ts"
 
@@ -112,7 +113,6 @@ function Body({ m }: { m: GroupMsg }) {
 }
 
 const TOOL = `grid size-(--act) cursor-pointer place-items-center rounded-sm text-subtle-foreground hover:text-muted-foreground focus-visible:outline-1 focus-visible:outline-ring ${EASE_COLORS}`
-const GLYPH = "size-3.5"
 
 function Tool(props: {
   label: string
@@ -188,25 +188,13 @@ export function Row(props: {
       data-msg-actions=""
       className={`pointer-events-none absolute right-1 ${m.offer ? "top-0.5" : "bottom-0.5"} z-1 flex h-(--act) opacity-0 transition-opacity duration-120 group-hover/msg:pointer-events-auto group-hover/msg:opacity-100 group-has-focus-visible/msg:pointer-events-auto group-has-focus-visible/msg:opacity-100 touch:group-focus-within/msg:pointer-events-auto touch:group-focus-within/msg:opacity-100`}
     >
-      <Tool
-        part="reply"
-        label={t("bots.reply")}
-        icon={<IconArrowBackUp className={GLYPH} />}
-        onClick={() => act.reply(m)}
-      />
-      <CopyButton
-        variant="row"
-        data-msg-action="copy"
-        className={TOOL}
-        icon={GLYPH}
-        label={t("bots.copy")}
-        text={m.text}
-      />
+      <Tool part="reply" label={t("bots.reply")} icon={<Icon name="reply" />} onClick={() => act.reply(m)} />
+      <CopyButton variant="row" data-msg-action="copy" className={TOOL} label={t("bots.copy")} text={m.text} />
       <Tool
         part="more"
         menu
         label={t("menu.more")}
-        icon={<IconDots className={GLYPH} />}
+        icon={<Icon name="more" />}
         onClick={(e) => openMenu(e, msgItems(m, act, false), "below")}
       />
     </div>
@@ -258,7 +246,7 @@ export function Row(props: {
             className="mt-0.5 flex max-w-full cursor-pointer items-center gap-1.5 border-l-2 border-border pl-2 text-left font-sans text-meta text-muted-foreground hover:border-primary hover:text-foreground"
             onClick={() => act.reveal(m.quote?.ref ?? "")}
           >
-            <IconArrowBackUp className="size-3.5 flex-none" aria-hidden="true" />
+            <Icon name="reply" />
             <span className="flex-none font-medium">{m.quote.member?.name ?? t("bots.you")}</span>
             <span className="truncate">{m.quote.excerpt}</span>
           </Button>

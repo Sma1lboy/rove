@@ -34,10 +34,8 @@ Components (`src/ui`, `packages/rove-ui`) name colours the way shadcn does, so a
 
 - **Font sizes** (`tailwind.css` clears Tailwind's default scale — `text-xs`/`text-sm`/`text-base`/`text-lg`/`text-xl` do not exist): use only `text-meta` (12px), `text-body` (13px), `text-title` (14px), `text-display` (16px).
 - **Font families**: `font-sans` for prose, labels, controls; `font-mono` for transcript meta rows (tools, folds, notices, timestamps, code).
-- **Icons** (`@tabler/icons-react`, sized via Tailwind classes — never numeric `size={N}` outside `src/ui/`):
-  - Fold / directional chevrons & inline symbols: `<Chevron right={…} />` (`packages/rove-web/src/ui/chevron.tsx`, `size-2.5`, `stroke={3}`) or `<Mark is="fold|down|back|check|x|…" />` (`packages/rove-web/src/ui/glyph.tsx`, `size-[1em]`, `stroke={2.5}`). Never render raw `<IconChevron*>` outside `src/ui/` or squash `<Mark is="fold" />` with a narrower `w-*`.
-  - Small inline / compact icons (`Button variant="icon"`, queue tags, meta labels): `size-3.5` (14px).
-  - Standard toolbar / composer / panel icons (`chatTool()`, `ChatChip`, `SendOrStop`, `BOT_CONN_ICON`): `size-4` (16px).
+- **Icons**: `<Icon name="copy" size="sm" />` (`packages/rove-ui/src/icon.tsx`, re-exported from `src/ui/icon.tsx`). Sizes are `xs` 12, `sm` 14 (default, what an icon button had), `md` 16, `lg` 22, `xl` 28, and `narrow=` gives the size under 560px; every size draws the same 1.33px line. Only `icon.tsx`, `glyph.tsx` and `chevron.tsx` import `@tabler/icons-react`: a new icon is one line in the `ICONS` table there. When `web:align` says one icon in a bar carries too much ink, give it a `FIT` entry there instead of a different size at the call site.
+  - Fold / directional chevrons: `<Chevron right={…} />`; symbols inside a line of text: `<Mark is="fold|down|back|check|x|…" />` (sized to the text).
 
 ## Chat & transcript building blocks
 

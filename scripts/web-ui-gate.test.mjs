@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { check } from "./web-ui-gate.mjs"
+import { check, checkIcons, tablerNames } from "./web-ui-gate.mjs"
 
 const diff = (file, ...lines) => `+++ b/${file}\n${lines.join("\n")}\n`
 
@@ -85,4 +85,32 @@ test("a delayed fade-in that starts from opacity-0 never shows, so it is refused
   const ui = (l) => check(diff("packages/rove-web/src/ui/transcript.ts", l)).length
   assert.equal(ui('+  "opacity-0 motion-safe:animate-[fade-in_200ms_ease-out_300ms_forwards]"'), 1)
   assert.equal(ui('+  "motion-safe:animate-[fade-in_200ms_ease-out_300ms_both]"'), 0)
+})
+
+test("only the icon registry imports Tabler; a file that already does may not add names", () => {
+  const icons = (file, before, after) => checkIcons([{ file, before, after, added: new Set() }])
+  const old = 'import { IconCopy, type Icon as TablerIcon } from "@tabler/icons-react"'
+  assert.deepEqual([...tablerNames(old)], ["IconCopy", "Icon"])
+  assert.equal(icons("packages/rove-web/src/x.tsx", "", 'import { IconX } from "@tabler/icons-react"').length, 1)
+  assert.equal(
+    icons("packages/rove-ui/src/x.tsx", old, 'import {\n  IconCopy,\n  IconX,\n} from "@tabler/icons-react"').length,
+    1,
+  )
+  assert.deepEqual(icons("packages/rove-web/src/x.tsx", old, 'import { IconCopy } from "@tabler/icons-react"'), [])
+  assert.deepEqual(icons("packages/rove-ui/src/icon.tsx", "", 'import { IconX } from "@tabler/icons-react"'), [])
+})
+
+test("<Icon> takes its size from the size prop only, even when the tag spans lines", () => {
+  const tag = (after, added) =>
+    checkIcons([{ file: "packages/rove-web/src/x.tsx", before: "", after, added: new Set(added) }])
+  assert.equal(tag('<Icon\n  name="copy"\n  className="size-4"\n/>', [3]).length, 1)
+  assert.equal(tag('<Icon name="copy" stroke={1.5} />', [1]).length, 1)
+  assert.deepEqual(tag('<Icon name="copy" size="sm" className="text-primary -rotate-90" />', [1]), [])
+  assert.deepEqual(tag('<Icon name="copy" className="size-4" />', []), [])
+})
+
+test("Nerd Font characters are refused in rove-web and rove-ui", () => {
+  assert.equal(check(diff("packages/rove-web/src/x.ts", '+const pr = "\\u{f407}"')).length, 1)
+  assert.equal(check(diff("packages/rove-ui/src/x.tsx", "+<span>\u{f419}</span>")).length, 1)
+  assert.deepEqual(check(diff("packages/rove-web/src/x.ts", "+const WIDE = /[\\uf900-\\ufaff\\uff00-\\uffef]/")), [])
 })

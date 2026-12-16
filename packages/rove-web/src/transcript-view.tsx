@@ -1,4 +1,3 @@
-import { IconArrowBackUp } from "@tabler/icons-react"
 import { type ReactNode, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotHello, flyFromComposer } from "./bot-hello.tsx"
@@ -45,6 +44,7 @@ import { Button } from "./ui/button.tsx"
 import { JumpToLatest } from "./ui/chat-composer.tsx"
 import { CopyButton } from "./ui/copy-button.tsx"
 import { Dots } from "./ui/dots.tsx"
+import { Icon } from "./ui/icon.tsx"
 import * as s from "./ui/transcript.ts"
 import { clock } from "./when.ts"
 
@@ -193,7 +193,7 @@ const EntryView = memo(function EntryView(props: {
               data-tp-part="entry-quote"
               onClick={() => acts.quote?.(entry)}
             >
-              <IconArrowBackUp aria-hidden="true" />
+              <Icon name="reply" />
             </Button>
           )}
         </footer>

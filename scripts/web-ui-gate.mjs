@@ -5,6 +5,12 @@ import { fileURLToPath } from "node:url"
 
 const WEB = "packages/rove-web/src/"
 const UI = `${WEB}ui/`
+const KIT = "packages/rove-ui/src/"
+const TABLER_HOME = new Set([`${KIT}icon.tsx`, `${KIT}glyph.tsx`, `${KIT}chevron.tsx`])
+const TABLER_IMPORT = /import\s+(?:type\s+)?(\{[^}]*\}|\*\s+as\s+\w+)\s+from\s+["']@tabler\/icons-react["']/g
+const ICON_TAG = /<Icon\b([^>]*?)\/?>/gs
+const ICON_SIZED = /\bstroke(?:Width)?=|\bclassName=[^>]*(?<![\w-])(?:size|[hw])-[\d[]/
+const NERD_PUA = /[\u{E000}-\u{F8FF}]|\\u\{?(?:[eE][\da-fA-F]{3}|[fF][0-8][\da-fA-F]{2})\b/u
 const SHEET = `${WEB}tailwind.css`
 const RAW_CONTROL = /<button\b|<input\s[^>]*type="checkbox"/g
 const RAW_FOLD = /<details\b/g
@@ -24,6 +30,50 @@ const STUCK_HIDDEN = /\bopacity-0\b[^"'`]*animate-\[fade-in|animate-\[fade-in[^"
 const ARBITRARY = /(?:^|[\s"'`:])-?[a-z][\w-]*-\[[^\]\s]+\]/
 const TEXT_GLYPH = /^\s*[+×✕−✓✗◷⋯]\s*$|>[+×✕−✓✗◷⋯]<\/(?:button|Button|span)>/
 
+export function tablerNames(src) {
+  return new Set(
+    [...(src ?? "").matchAll(TABLER_IMPORT)].flatMap(([, list]) =>
+      list.startsWith("*")
+        ? ["*"]
+        : list
+            .slice(1, -1)
+            .split(",")
+            .map(
+              (n) =>
+                n
+                  .trim()
+                  .replace(/^type\s+/, "")
+                  .split(/\s+as\s+/)[0],
+            )
+            .filter(Boolean),
+    ),
+  )
+}
+
+export function checkIcons(files) {
+  const errors = []
+  for (const { file, before, after, added } of files) {
+    if (!/\.tsx?$/.test(file) || !(file.startsWith(WEB) || file.startsWith(KIT))) continue
+    if (!TABLER_HOME.has(file)) {
+      const had = tablerNames(before)
+      const fresh = [...tablerNames(after)].filter((n) => !had.has(n))
+      if (fresh.length)
+        errors.push(
+          `${file}: imports ${fresh.join(", ")} from @tabler/icons-react; register the icon in ${KIT}icon.tsx and draw it with <Icon name size>`,
+        )
+    }
+    for (const m of (after ?? "").matchAll(ICON_TAG)) {
+      const first = after.slice(0, m.index).split("\n").length
+      const last = first + m[0].split("\n").length - 1
+      let touched = false
+      for (let l = first; l <= last && !touched; l++) touched = added.has(l)
+      if (touched && ICON_SIZED.test(m[1]))
+        errors.push(`${file}:${first}: <Icon> takes size="xs|sm|md|lg|xl" only; no size, h-, w- or stroke classes`)
+    }
+  }
+  return errors
+}
+
 export function check(diff, sheets = []) {
   const errors = sheets
     .filter((f) => f.startsWith(WEB) && f !== SHEET)
@@ -34,9 +84,14 @@ export function check(diff, sheets = []) {
   for (const line of diff.split("\n")) {
     if (line.startsWith("--- ")) file = line.slice(4).replace(/^a\//, "")
     if (line.startsWith("+++ ") && line !== "+++ /dev/null") file = line.slice(4).replace(/^b\//, "")
-    if (/^(\+\+\+|---) /.test(line) || !file?.startsWith(WEB) || !/^[+-]/.test(line)) continue
+    if (/^(\+\+\+|---) /.test(line) || !/^[+-]/.test(line)) continue
     const sign = line[0] === "+" ? 1 : -1
     const text = line.slice(1)
+    if (sign > 0 && (file?.startsWith(WEB) || file?.startsWith(KIT)) && /\.tsx?$/.test(file) && NERD_PUA.test(text))
+      errors.push(
+        `${file}: Nerd Font character; draw it with <Icon name> so it does not depend on the font: ${text.trim()}`,
+      )
+    if (!file?.startsWith(WEB)) continue
     if (sign > 0 && file === SHEET && /[{,]\s*$/.test(text) && !SHEET_KEEP.test(text))
       errors.push(`${file}: new rule (tokens, reset, scrollbars and xterm only): ${text.trim()}`)
     if (sign > 0 && /\.tsx?$/.test(file) && !text.includes("ui-ok:") && BAD_TYPE_SCALE.test(text))
@@ -68,14 +123,50 @@ export function check(diff, sheets = []) {
   return errors
 }
 
-if (realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const range = process.argv[2] ?? "origin/main...HEAD"
-  const git = (args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 << 20 })
-  const head = range.includes("..") ? range.split(/\.{2,3}/)[1] || "HEAD" : "HEAD"
+function addedLines(diff) {
+  const added = new Map()
+  let file = null
+  let at = 0
+  for (const line of diff.split("\n")) {
+    if (line.startsWith("+++ ")) file = line === "+++ /dev/null" ? null : line.slice(4).replace(/^b\//, "")
+    const hunk = line.match(/^@@ -\d+(?:,\d+)? \+(\d+)/)
+    if (hunk) at = Number(hunk[1])
+    else if (file && line.startsWith("+") && !line.startsWith("+++ ")) {
+      if (!added.has(file)) added.set(file, new Set())
+      added.get(file).add(at++)
+    }
+  }
+  return added
+}
+
+export function gate(range = "origin/main...HEAD") {
+  const git = (args, stderr = "inherit") =>
+    execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 << 20, stdio: ["ignore", "pipe", stderr] })
+  const [from, to] = range.split(/\.{2,3}/)
+  const head = to || "HEAD"
+  const base = range.includes("...") ? git(["merge-base", from, head]).trim() : from
+  const show = (rev, f) => {
+    try {
+      return git(["show", `${rev}:${f}`], "ignore")
+    } catch {
+      return ""
+    }
+  }
   const sheets = git(["ls-tree", "-r", "--name-only", head, "--", WEB])
     .split("\n")
     .filter((f) => f.endsWith(".css"))
-  const errors = check(git(["diff", "-U0", range, "--", WEB]), sheets)
+  const diff = git(["diff", "-U0", range, "--", WEB, KIT])
+  const files = [...addedLines(diff)].map(([file, added]) => ({
+    file,
+    added,
+    before: show(base, file),
+    after: show(head, file),
+  }))
+  return [...check(diff, sheets), ...checkIcons(files)]
+}
+
+if (realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const errors = gate(process.argv[2])
   for (const e of errors) console.error(e)
   if (errors.length)
     console.error(

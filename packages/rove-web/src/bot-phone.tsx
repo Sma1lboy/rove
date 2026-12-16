@@ -1,4 +1,3 @@
-import { IconMoodSmile, IconUsersPlus } from "@tabler/icons-react"
 import { useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "./bot-avatar.tsx"
@@ -11,9 +10,9 @@ import type { AppModel } from "./model.ts"
 import { useStore } from "./store.ts"
 import { dialog } from "./ui.ts"
 import { BOT_AVATAR_ROW, BOT_SHEET } from "./ui/bot.ts"
+import { Icon } from "./ui/icon.tsx"
 import { CountBadge, GlassButton } from "./ui/nav-button.tsx"
 import { Sheet } from "./ui/sheet.tsx"
-import { NARROW_VIEW_ICON } from "./ui/shell.ts"
 
 export function PhoneBotButton({ model, task }: { model: AppModel; task: TaskRow }) {
   const [open, setOpen] = useState(false)
@@ -23,11 +22,11 @@ export function PhoneBotButton({ model, task }: { model: AppModel; task: TaskRow
       <NextBotReply model={model} />
       {canGroup(task) && (
         <GlassButton kind="bot-group" label={t("bots.addToGroup")} onClick={() => inviteBot(model, task)}>
-          <IconUsersPlus className={NARROW_VIEW_ICON} aria-hidden="true" />
+          <Icon name="users-plus" size="lg" />
         </GlassButton>
       )}
       <GlassButton kind="bot" label={t("bots.panel")} onClick={() => setOpen(true)}>
-        <IconMoodSmile className={NARROW_VIEW_ICON} aria-hidden="true" />
+        <Icon name="mood-smile" size="lg" />
       </GlassButton>
       {open && !dialogOpen && (
         <Sheet label={t("bots.panel")} onClose={() => setOpen(false)}>

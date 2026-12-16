@@ -6,7 +6,7 @@ export interface AlignBox {
   readonly h: number
 }
 export interface AlignFinding {
-  readonly rule: "left" | "right" | "center" | "height" | "gap" | "title" | "rows" | "line" | "overflow"
+  readonly rule: "left" | "right" | "center" | "height" | "gap" | "title" | "rows" | "line" | "overflow" | "ink"
   readonly region: string
   readonly delta: number
   readonly a: AlignBox
@@ -331,4 +331,43 @@ export async function measureRowInk(row: Element, png: string): Promise<AlignFin
   const [high, low] = [marks[0], marks[marks.length - 1]]
   if (!high || !low || low.centre - high.centre <= 0.5) return []
   return [{ rule: "center", region: "the drawn shapes of a sidebar row", delta: low.centre - high.centre, a: high.box, b: low.box }]
+}
+
+export function measureIconInk({ ratio }: { ratio: number }): AlignFinding[] {
+  const out: AlignFinding[] = []
+  const SHAPES = "path,line,circle,rect,polyline,polygon,ellipse"
+  const MARKS = /\btabler-icon-(?:chevron-\w+|check|x|plus|minus|dots)\b/
+  const what = (el: Element) => {
+    const label = el.closest("button,[role=button],a")?.getAttribute("aria-label") ?? ""
+    return `<${el.tagName.toLowerCase()}.${(el.getAttribute("class") ?? "").split(/\s+/).slice(0, 4).join(".")}> "${label}"`
+  }
+  const ink = (svg: SVGSVGElement) => {
+    if (svg.getAttribute("fill") !== "none" || svg.viewBox.baseVal.width !== 24) return null
+    if (MARKS.test(svg.getAttribute("class") ?? "")) return null
+    const r = svg.getBoundingClientRect()
+    const b = svg.getBBox()
+    if (!r.width || Math.max(b.width, b.height) > 3 * Math.max(1, Math.min(b.width, b.height))) return null
+    let amount = 0
+    for (const s of svg.querySelectorAll<SVGGeometryElement>(SHAPES)) {
+      const m = s.getScreenCTM()
+      amount += s.getTotalLength() * (m ? Math.hypot(m.a, m.b) : r.width / 24)
+    }
+    return { svg, r, amount }
+  }
+  const lone = (el: Element) =>
+    el.matches("button,[role=button],a") && !el.textContent?.trim() && el.querySelectorAll("svg").length === 1
+  for (const bar of document.querySelectorAll("*")) {
+    if (bar.closest("[data-align-skip],svg") || !getComputedStyle(bar).display.includes("flex")) continue
+    const icons = [...bar.children]
+      .filter(lone)
+      .map((b) => ink(b.querySelector("svg")!))
+      .filter((x): x is NonNullable<typeof x> => !!x && x.amount > 0)
+    if (icons.length < 2) continue
+    const lo = icons.reduce((a, b) => (b.amount < a.amount ? b : a))
+    const hi = icons.reduce((a, b) => (b.amount > a.amount ? b : a))
+    if (hi.amount / lo.amount <= ratio) continue
+    const box = (x: typeof lo): AlignBox => ({ what: what(x.svg), x: x.r.left, y: x.r.top, w: x.r.width, h: x.r.height })
+    out.push({ rule: "ink", region: what(bar), delta: hi.amount / lo.amount, a: box(lo), b: box(hi) })
+  }
+  return out
 }

@@ -1,8 +1,8 @@
-import { IconFilter2, IconPlus, IconUsersPlus } from "@tabler/icons-react"
 import { t } from "../i18n/index.ts"
 import { openPage, openSessions } from "../layout.ts"
 import { openViewMenu } from "../rail-sort.ts"
 import { Chevron } from "./chevron.tsx"
+import { Icon } from "./icon.tsx"
 import { PROJECT_ADD, PROJECT_ADD_SHOWN, PROJECT_NAME, PROJECT_TOGGLE, PROJECT_TOOLS, projectChevron } from "./rail.ts"
 
 export function GroupActions(props: {
@@ -47,7 +47,7 @@ export function GroupActions(props: {
           aria-haspopup="menu"
           onClick={(e) => openViewMenu(e, props.view)}
         >
-          <IconFilter2 className="size-3" stroke={2.5} aria-hidden="true" />
+          <Icon name="filter" size="xs" />
         </button>
         {props.onNewTask && (
           <button
@@ -57,7 +57,7 @@ export function GroupActions(props: {
             aria-label={addLabel}
             onClick={props.onNewTask}
           >
-            <IconPlus className="size-3.5" stroke={2.25} aria-hidden="true" />
+            <Icon name="add" />
           </button>
         )}
         {props.onNewGroup && (
@@ -69,7 +69,7 @@ export function GroupActions(props: {
             aria-haspopup="dialog"
             onClick={props.onNewGroup}
           >
-            <IconUsersPlus className="size-3.5" stroke={2.25} aria-hidden="true" />
+            <Icon name="users-plus" />
           </button>
         )}
       </span>
