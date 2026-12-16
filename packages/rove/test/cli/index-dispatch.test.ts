@@ -20,25 +20,25 @@ const spies = vi.hoisted(() => ({
   pendingWelcomeInstalls: vi.fn(() => {}),
 }))
 
-vi.mock("../../src/cli/completions-cmd.ts", () => ({ runCompletionsSubcommand: spies.completions }))
-vi.mock("../../src/cli/export-cmd.ts", () => ({ runExportSubcommand: spies.exportCmd }))
-vi.mock("../../src/cli/repo-cmd.ts", () => ({ runRepoSubcommand: spies.repo }))
+vi.mock("../../src/cli/commands/completions-cmd.ts", () => ({ runCompletionsSubcommand: spies.completions }))
+vi.mock("../../src/cli/commands/export-cmd.ts", () => ({ runExportSubcommand: spies.exportCmd }))
+vi.mock("../../src/cli/commands/repo-cmd.ts", () => ({ runRepoSubcommand: spies.repo }))
 vi.mock("@sma1lboy/rove-api/cli/api-cmd.ts", () => ({ runApiSubcommand: spies.api }))
-vi.mock("../../src/cli/update.ts", () => ({ runUpdateSubcommand: spies.update }))
+vi.mock("../../src/cli/commands/update.ts", () => ({ runUpdateSubcommand: spies.update }))
 vi.mock("../../src/cli/theme.ts", () => ({ runThemeSubcommand: spies.theme }))
-vi.mock("../../src/cli/feedback-cmd.ts", () => ({ runFeedbackSubcommand: spies.feedback }))
-vi.mock("../../src/cli/daemon-cmd.ts", () => ({ runDaemonSubcommand: spies.daemon }))
-vi.mock("../../src/cli/doctor-cmd.ts", () => ({ runDoctorSubcommand: spies.doctor }))
-vi.mock("../../src/cli/reset-cmd.ts", () => ({ runResetSubcommand: spies.reset }))
-vi.mock("../../src/cli/skill-cmd.ts", () => ({ runSkillSubcommand: spies.skill }))
+vi.mock("../../src/cli/commands/feedback-cmd.ts", () => ({ runFeedbackSubcommand: spies.feedback }))
+vi.mock("../../src/cli/daemon/daemon-cmd.ts", () => ({ runDaemonSubcommand: spies.daemon }))
+vi.mock("../../src/cli/doctor/doctor-cmd.ts", () => ({ runDoctorSubcommand: spies.doctor }))
+vi.mock("../../src/cli/commands/reset-cmd.ts", () => ({ runResetSubcommand: spies.reset }))
+vi.mock("../../src/cli/commands/skill-cmd.ts", () => ({ runSkillSubcommand: spies.skill }))
 vi.mock("../../src/cli/web-cmd.ts", () => ({ runWebSubcommand: spies.web }))
 vi.mock("@sma1lboy/rove-api/cli/hook-cmd.ts", () => ({ runHookSubcommand: spies.hook }))
-vi.mock("../../src/cli/add-remote.ts", () => ({ runAddRemote: spies.addRemote }))
-vi.mock("../../src/cli/open-dir-cmd.ts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../src/cli/open-dir-cmd.ts")>()),
+vi.mock("../../src/cli/machine/add-remote.ts", () => ({ runAddRemote: spies.addRemote }))
+vi.mock("../../src/cli/commands/open-dir-cmd.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/cli/commands/open-dir-cmd.ts")>()),
   runOpenDirectory: spies.openDirectory,
 }))
-vi.mock("../../src/cli/onboarding.ts", () => ({ runPendingWelcomeInstalls: spies.pendingWelcomeInstalls }))
+vi.mock("../../src/cli/onboarding/onboarding.ts", () => ({ runPendingWelcomeInstalls: spies.pendingWelcomeInstalls }))
 vi.mock("../../src/tui/index.tsx", () => ({ startTui: spies.startTui }))
 
 let originalArgv: string[]

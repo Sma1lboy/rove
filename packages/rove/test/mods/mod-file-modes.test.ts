@@ -5,7 +5,7 @@ import { modConfigDir, modLogPath, modRegistryPath, modStateDir } from "@sma1lbo
 import { saveModRegistry } from "@sma1lboy/rove-daemon/mods/registry"
 import { ModRuntime } from "@sma1lboy/rove-daemon/mods/runtime"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { linkMod } from "../../src/cli/mod-install.ts"
+import { linkMod } from "../../src/cli/mod/mod-install.ts"
 
 const dirs: string[] = []
 function tmp(prefix: string): string {

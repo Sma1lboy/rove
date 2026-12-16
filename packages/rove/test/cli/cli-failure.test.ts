@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { failureSubject, formatCliFailure, summarizeCliGitError } from "../../src/cli/cli-failure.ts"
+import { failureSubject, formatCliFailure, summarizeCliGitError } from "../../src/cli/runtime/cli-failure.ts"
 
 const GIT_THROW =
   "git worktree list --porcelain (cwd=/private/tmp) exited with code 128: " +

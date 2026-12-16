@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { setImmediate, setTimeout as tick } from "node:timers/promises"
 import { type GroupThread, type GroupTurn, groupBusy, groupOrder } from "@sma1lboy/rove-core/bots/group.ts"
 import { createBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
-import { groupDeps, groupOps, soulRole } from "../src/ops/bot-groups.ts"
+import { groupDeps, groupOps, soulRole } from "../src/ops/bots/bot-groups.ts"
 import type { BridgeApi } from "../src/ops/types.ts"
 import { fakeApi } from "./task-ops-harness.ts"
 

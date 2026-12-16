@@ -1,7 +1,9 @@
 import type { GroupAround, GroupTurn } from "@sma1lboy/rove-core/bots/group.ts"
-import { useEffect, useRef, useState } from "react"
+import { type UIEvent, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { BridgeRequestError } from "../bridge.ts"
+import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
+import { toast } from "../ui.ts"
 
 export interface Peek {
   readonly ref: string
@@ -57,4 +59,126 @@ export function usePeek(model: AppModel, id: string) {
     setView(null)
   }
   return { view, open, more, close }
+}
+
+export function useGroupScroll(args: {
+  model: AppModel
+  id: string
+  turn: GroupTurn | null
+  main: readonly GroupTurn[]
+  first: number | undefined
+  historyMore: boolean
+  loadOlder: () => Promise<boolean>
+  onOpenThread: (thread: string, ref: string) => void
+}) {
+  const { model, id, turn, main, first, historyMore, loadOlder, onOpenThread } = args
+  const scroll = useRef<HTMLDivElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  const follow = useRef(true)
+  const top = useRef(0)
+  const [away, setAway] = useState(false)
+
+  useLayoutEffect(() => {
+    const box = scroll.current
+    const body = list.current
+    if (!box || !body) return
+    const pin = () => {
+      if (follow.current) box.scrollTop = box.scrollHeight
+    }
+    pin()
+    const observer = new ResizeObserver(pin)
+    observer.observe(body)
+    return () => observer.disconnect()
+  }, [])
+
+  useLayoutEffect(() => {
+    if (follow.current && scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight
+  })
+
+  const toLatest = () => {
+    const box = scroll.current
+    if (!box) return
+    follow.current = true
+    setAway(false)
+    box.scrollTop = box.scrollHeight
+  }
+
+  const peek = usePeek(model, id)
+  const older = async () => {
+    const box = scroll.current
+    const height = box?.scrollHeight ?? 0
+    const ok = await (peek.view ? peek.more(true) : loadOlder())
+    requestAnimationFrame(() => {
+      if (box && !follow.current) box.scrollTop += box.scrollHeight - height
+    })
+    return ok
+  }
+
+  const flash = (el: Element, behavior: ScrollBehavior = "smooth") => {
+    follow.current = false
+    el.scrollIntoView({ block: "center", behavior })
+    el.setAttribute("data-flash", "")
+    window.setTimeout(() => el.removeAttribute("data-flash"), 1600)
+  }
+  const find = (ref: string) => list.current?.querySelector(`[data-msg="${CSS.escape(ref)}"]`)
+  const filled = useRef(0)
+  const thin = !!turn && main.length < 3 && historyMore && filled.current < 10
+  useEffect(() => {
+    if (!thin) return
+    filled.current++
+    void loadOlder()
+  }, [thin, loadOlder])
+
+  const was = useRef<number | null>(null)
+  const peeked = peek.view?.ref
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per opened message
+  useLayoutEffect(() => {
+    const el = peeked && find(peeked)
+    if (el) flash(el, "auto")
+  }, [peek.view?.ref, peek.view === null])
+
+  const seen = !peek.view
+    ? main
+    : peek.view.newer || !first
+      ? peek.view.turns
+      : [...peek.view.turns.filter((x) => x.seq < first), ...main]
+
+  const unpeek = () => {
+    const back = was.current
+    peek.close()
+    follow.current = back === null
+    requestAnimationFrame(() => {
+      const box = scroll.current
+      if (box) box.scrollTop = back ?? box.scrollHeight
+      setAway(back !== null)
+    })
+  }
+
+  const reveal = async (ref: string) => {
+    const el = find(ref)
+    if (el) return flash(el)
+    const at = follow.current ? null : (scroll.current?.scrollTop ?? null)
+    const got = await peek.open(ref)
+    if (got === "missing" || got === "failed")
+      return toast(t(got === "missing" ? "bots.quoteMissing" : "bots.jumpFailed"))
+    if (got === "shown" && !peek.view) was.current = at
+    if (typeof got !== "object") return
+    onOpenThread(got.thread, ref)
+  }
+
+  const onScroll = (e: UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget
+    const near = el.scrollHeight - el.scrollTop - el.clientHeight < 50
+    if (near || el.scrollTop < top.current) follow.current = near && !peek.view
+    top.current = el.scrollTop
+    setAway(!follow.current)
+  }
+
+  const resetForReload = () => {
+    was.current = null
+    if (peek.view) unpeek()
+    follow.current = true
+  }
+
+  return { scroll, list, away, peek, seen, toLatest, older, unpeek, reveal, onScroll, resetForReload }
 }

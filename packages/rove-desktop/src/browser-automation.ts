@@ -279,6 +279,146 @@ async function waitForCondition(
   throw new Error(`wait timed out after ${opts.timeoutMs}ms (${opts.selector ?? opts.text ?? ""})`)
 }
 
+async function focusTarget(
+  tab: AutomationTab,
+  target: { readonly ref?: string; readonly selector?: string },
+): Promise<void> {
+  const objectId = await resolveTargetObjectId(tab, target)
+  await callOnObject(tab.webContents, objectId, "function() { this.focus(); }")
+}
+
+async function clickTarget(
+  tab: AutomationTab,
+  target: { readonly ref?: string; readonly selector?: string },
+): Promise<void> {
+  const wc = tab.webContents
+  const objectId = await resolveTargetObjectId(tab, target)
+  if (tab.visible) {
+    const pt = await centerPoint(wc, objectId)
+    if (pt) await dispatchMouseClick(wc, pt.x, pt.y)
+    else await callOnObject(wc, objectId, "function() { this.click(); }")
+    return
+  }
+  await callOnObject(wc, objectId, "function() { this.scrollIntoView?.({ block: 'center' }); this.click(); }")
+}
+
+async function hoverTarget(
+  tab: AutomationTab,
+  target: { readonly ref?: string; readonly selector?: string },
+): Promise<void> {
+  const wc = tab.webContents
+  const objectId = await resolveTargetObjectId(tab, target)
+  const pt = await centerPoint(wc, objectId)
+  if (!pt) throw new Error("target element has no visible box to hover")
+  await cdp(wc, "Input.dispatchMouseEvent", { type: "mouseMoved", x: pt.x, y: pt.y, button: "none" })
+}
+
+async function fillTarget(tab: AutomationTab, step: Extract<BatchStep, { action: "fill" }>): Promise<void> {
+  const objectId = await resolveTargetObjectId(tab, step)
+  await callOnObject(
+    tab.webContents,
+    objectId,
+    `function(val) {
+      this.focus();
+      if (this.isContentEditable) {
+        this.textContent = val;
+      } else {
+        const proto = this instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+        const setter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
+        if (setter) setter.call(this, val);
+        else this.value = val;
+      }
+      this.dispatchEvent(new Event("input", { bubbles: true }));
+      this.dispatchEvent(new Event("change", { bubbles: true }));
+    }`,
+    [step.value],
+  )
+}
+
+async function selectTarget(tab: AutomationTab, step: Extract<BatchStep, { action: "select" }>): Promise<void> {
+  const objectId = await resolveTargetObjectId(tab, step)
+  await callOnObject(
+    tab.webContents,
+    objectId,
+    `function(val) {
+      this.value = val;
+      this.dispatchEvent(new Event("input", { bubbles: true }));
+      this.dispatchEvent(new Event("change", { bubbles: true }));
+    }`,
+    [step.value],
+  )
+}
+
+async function checkTarget(tab: AutomationTab, step: Extract<BatchStep, { action: "check" }>): Promise<void> {
+  const objectId = await resolveTargetObjectId(tab, step)
+  await callOnObject(
+    tab.webContents,
+    objectId,
+    `function(want) {
+      if (Boolean(this.checked) !== want) this.click();
+    }`,
+    [step.checked ?? true],
+  )
+}
+
+async function scrollTarget(tab: AutomationTab, step: Extract<BatchStep, { action: "scroll" }>): Promise<void> {
+  if (step.ref || step.selector) {
+    const objectId = await resolveTargetObjectId(tab, step)
+    await callOnObject(
+      tab.webContents,
+      objectId,
+      `function() { this.scrollIntoView({ block: "center", inline: "center" }); }`,
+    )
+    return
+  }
+  await evalTab(tab, `window.scrollBy(${Number(step.x ?? 0)}, ${Number(step.y ?? 400)})`)
+}
+
+async function runWaitStep(wc: WebContents, step: Extract<BatchStep, { action: "wait" }>): Promise<void> {
+  const timeoutMs = Math.min(MAX_WAIT_TIMEOUT_MS, Math.max(100, step.timeout ?? DEFAULT_WAIT_TIMEOUT_MS))
+  if (step.selector || step.text) {
+    await waitForCondition(wc, { selector: step.selector, text: step.text, timeoutMs })
+    return
+  }
+  const ms = Math.min(MAX_WAIT_TIMEOUT_MS, Math.max(0, step.ms ?? 250))
+  await new Promise((r) => setTimeout(r, ms))
+}
+
+async function runBatchStep(tab: AutomationTab, step: BatchStep, bridgeOrigin: string | null): Promise<unknown> {
+  const wc = tab.webContents
+  switch (step.action) {
+    case "nav":
+      await navigateContents(wc, step.url, { bridgeOrigin, waitUntil: step.waitUntil })
+      return { url: wc.getURL(), title: wc.getTitle() }
+    case "click":
+      return void (await clickTarget(tab, step))
+    case "hover":
+      return void (await hoverTarget(tab, step))
+    case "focus":
+      return void (await focusTarget(tab, step))
+    case "fill":
+      return void (await fillTarget(tab, step))
+    case "type":
+      if (step.ref || step.selector) await focusTarget(tab, step)
+      return void (await cdp(wc, "Input.insertText", { text: step.text }))
+    case "press":
+      if (step.ref || step.selector) await focusTarget(tab, step)
+      return void (await dispatchKey(wc, step.key))
+    case "select":
+      return void (await selectTarget(tab, step))
+    case "check":
+      return void (await checkTarget(tab, step))
+    case "scroll":
+      return void (await scrollTarget(tab, step))
+    case "wait":
+      return void (await runWaitStep(wc, step))
+    case "eval":
+      return (await evalTab(tab, step.expr)).value
+    case "snap":
+      return snapTab(tab, { interactive: step.interactive, root: step.root, maxNodes: step.maxNodes })
+  }
+}
+
 export async function batchTab(
   tab: AutomationTab,
   steps: readonly BatchStep[],
@@ -291,130 +431,7 @@ export async function batchTab(
   for (let i = 0; i < steps.length; i++) {
     const step = steps[i]!
     try {
-      let value: unknown
-      switch (step.action) {
-        case "nav":
-          await navigateContents(wc, step.url, { bridgeOrigin: opts.bridgeOrigin, waitUntil: step.waitUntil })
-          value = { url: wc.getURL(), title: wc.getTitle() }
-          break
-        case "click": {
-          const objectId = await resolveTargetObjectId(tab, step)
-          if (tab.visible) {
-            const pt = await centerPoint(wc, objectId)
-            if (pt) await dispatchMouseClick(wc, pt.x, pt.y)
-            else await callOnObject(wc, objectId, "function() { this.click(); }")
-          } else {
-            await callOnObject(wc, objectId, "function() { this.scrollIntoView?.({ block: 'center' }); this.click(); }")
-          }
-          break
-        }
-        case "hover": {
-          const objectId = await resolveTargetObjectId(tab, step)
-          const pt = await centerPoint(wc, objectId)
-          if (!pt) throw new Error("target element has no visible box to hover")
-          await cdp(wc, "Input.dispatchMouseEvent", { type: "mouseMoved", x: pt.x, y: pt.y, button: "none" })
-          break
-        }
-        case "focus": {
-          const objectId = await resolveTargetObjectId(tab, step)
-          await callOnObject(wc, objectId, "function() { this.focus(); }")
-          break
-        }
-        case "fill": {
-          const objectId = await resolveTargetObjectId(tab, step)
-          await callOnObject(
-            wc,
-            objectId,
-            `function(val) {
-              this.focus();
-              if (this.isContentEditable) {
-                this.textContent = val;
-              } else {
-                const proto = this instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-                const setter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
-                if (setter) setter.call(this, val);
-                else this.value = val;
-              }
-              this.dispatchEvent(new Event("input", { bubbles: true }));
-              this.dispatchEvent(new Event("change", { bubbles: true }));
-            }`,
-            [step.value],
-          )
-          break
-        }
-        case "type": {
-          if (step.ref || step.selector) {
-            const objectId = await resolveTargetObjectId(tab, step)
-            await callOnObject(wc, objectId, "function() { this.focus(); }")
-          }
-          await cdp(wc, "Input.insertText", { text: step.text })
-          break
-        }
-        case "press": {
-          if (step.ref || step.selector) {
-            const objectId = await resolveTargetObjectId(tab, step)
-            await callOnObject(wc, objectId, "function() { this.focus(); }")
-          }
-          await dispatchKey(wc, step.key)
-          break
-        }
-        case "select": {
-          const objectId = await resolveTargetObjectId(tab, step)
-          await callOnObject(
-            wc,
-            objectId,
-            `function(val) {
-              this.value = val;
-              this.dispatchEvent(new Event("input", { bubbles: true }));
-              this.dispatchEvent(new Event("change", { bubbles: true }));
-            }`,
-            [step.value],
-          )
-          break
-        }
-        case "check": {
-          const objectId = await resolveTargetObjectId(tab, step)
-          const want = step.checked ?? true
-          await callOnObject(
-            wc,
-            objectId,
-            `function(want) {
-              if (Boolean(this.checked) !== want) this.click();
-            }`,
-            [want],
-          )
-          break
-        }
-        case "scroll": {
-          if (step.ref || step.selector) {
-            const objectId = await resolveTargetObjectId(tab, step)
-            await callOnObject(
-              wc,
-              objectId,
-              `function() { this.scrollIntoView({ block: "center", inline: "center" }); }`,
-            )
-          } else {
-            await evalTab(tab, `window.scrollBy(${Number(step.x ?? 0)}, ${Number(step.y ?? 400)})`)
-          }
-          break
-        }
-        case "wait": {
-          const timeoutMs = Math.min(MAX_WAIT_TIMEOUT_MS, Math.max(100, step.timeout ?? DEFAULT_WAIT_TIMEOUT_MS))
-          if (step.selector || step.text) {
-            await waitForCondition(wc, { selector: step.selector, text: step.text, timeoutMs })
-          } else {
-            const ms = Math.min(MAX_WAIT_TIMEOUT_MS, Math.max(0, step.ms ?? 250))
-            await new Promise((r) => setTimeout(r, ms))
-          }
-          break
-        }
-        case "eval":
-          value = (await evalTab(tab, step.expr)).value
-          break
-        case "snap":
-          value = await snapTab(tab, { interactive: step.interactive, root: step.root, maxNodes: step.maxNodes })
-          break
-      }
+      const value = await runBatchStep(tab, step, opts.bridgeOrigin)
       results.push({ index: i, action: step.action, ok: true, ...(value !== undefined ? { value } : {}) })
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)

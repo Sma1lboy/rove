@@ -6,7 +6,11 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import type { EngineTab, TabsState } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import type { ReactNode } from "react"
-import { type TabLifecycleIO, useTabHydration, useTabNaming } from "../../src/tui-react/workspace/use-tab-lifecycle"
+import {
+  type TabLifecycleIO,
+  useTabHydration,
+  useTabNaming,
+} from "../../src/tui-react/workspace/tabs/hooks/use-tab-lifecycle"
 import { renderComponent } from "./harness"
 
 const THREAD_ID = "01a00ee9-f0e9-7503-a11c-83b4eface0f6"

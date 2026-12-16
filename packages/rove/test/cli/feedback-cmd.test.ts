@@ -12,7 +12,7 @@ vi.mock("@sma1lboy/rove-core/lib/feedback.ts", async (importOriginal) => {
   return { ...actual, submitFeedback: mocks.submitFeedback }
 })
 
-import { parseFeedbackArgs, runFeedbackSubcommand } from "../../src/cli/feedback-cmd.ts"
+import { parseFeedbackArgs, runFeedbackSubcommand } from "../../src/cli/commands/feedback-cmd.ts"
 
 let outSpy: MockInstance<typeof process.stdout.write>
 let errSpy: MockInstance<typeof process.stderr.write>

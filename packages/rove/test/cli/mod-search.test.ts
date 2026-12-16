@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { searchMarketplace } from "../../src/cli/mod-search.ts"
+import { searchMarketplace } from "../../src/cli/mod/mod-search.ts"
 
 afterEach(() => {
   vi.restoreAllMocks()

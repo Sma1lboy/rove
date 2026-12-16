@@ -6,13 +6,13 @@ const mocks = vi.hoisted(() => ({
   openExternally: vi.fn(),
 }))
 
-vi.mock("../../src/tui-react/workspace/mod-file-open", () => ({
+vi.mock("../../src/tui-react/workspace/actions/mod-file-open", () => ({
   tryModFileOpen: mocks.tryModFileOpen,
 }))
 vi.mock("@sma1lboy/rove-core/lib/editor-launch.ts", () => ({ resolveEditorLaunch: mocks.resolveEditorLaunch }))
 vi.mock("@sma1lboy/rove-core/lib/open-path-external.ts", () => ({ openExternally: mocks.openExternally }))
 
-const { useFileOpenActions } = await import("../../src/tui-react/workspace/use-file-open-actions")
+const { useFileOpenActions } = await import("../../src/tui-react/workspace/hooks/use-file-open-actions")
 
 type Deps = Parameters<typeof useFileOpenActions>[0]
 

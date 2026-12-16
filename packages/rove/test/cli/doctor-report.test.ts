@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { buildReportBundle, reportEnvLines } from "../../src/cli/doctor-report.ts"
+import { buildReportBundle, reportEnvLines } from "../../src/cli/doctor/doctor-report.ts"
 
 describe("buildReportBundle", () => {
   it("captures ROVE_*, ROVE_* + known env keys but never arbitrary secrets", () => {

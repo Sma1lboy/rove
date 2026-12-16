@@ -2,9 +2,13 @@ import { afterEach, beforeEach, expect, test } from "bun:test"
 import { terminalTabsKey } from "@sma1lboy/rove-client/tabs/terminal-tabs-persist.ts"
 import type { TabsState } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import type { SharedTabs } from "@sma1lboy/rove-daemon/daemon/tabs-ops"
-import { resetTabsSyncForTests } from "../../src/tui-react/workspace/tabs-sync"
-import { closeOtherTaskTabs, closeTaskTab } from "../../src/tui-react/workspace/terminal-tabs-close"
-import { tabActivationListeners, tabsByTask, takeTabClose } from "../../src/tui-react/workspace/terminal-tabs-shared"
+import { resetTabsSyncForTests } from "../../src/tui-react/workspace/tabs/tabs-sync"
+import { closeOtherTaskTabs, closeTaskTab } from "../../src/tui-react/workspace/tabs/terminal-tabs-close"
+import {
+  tabActivationListeners,
+  tabsByTask,
+  takeTabClose,
+} from "../../src/tui-react/workspace/tabs/terminal-tabs-shared"
 import { type TabsSyncDaemon, attachTabsDaemon, flushTabs } from "../tui-react/tabs-sync-daemon"
 import { isolateHome } from "./harness"
 

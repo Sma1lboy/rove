@@ -98,7 +98,8 @@ worktree on the shared branch name. `taskRepos(task)` (in `rove-daemon`'s
 
 - `packages/rove/` — CLI and PureTUI, published as `@sma1lboy/rove`.
   - `src/cli/` — command routing, help, API handlers, daemon and PTY-host
-    process entrypoints.
+    process entrypoints, layered into `api/`, `commands/`, `daemon/`, `doctor/`,
+    `machine/`, `mod/`, `onboarding/`, and `runtime/`.
   - `src/engine/` — engine registry, command/capability/history adapters,
     protocols, turn detection, and shared session launch composition.
   - `src/orchestrator/` — the Task index (`index/`); the rest of the
@@ -110,6 +111,8 @@ worktree on the shared branch name. `taskRepos(task)` (in `rove-daemon`'s
   - `src/tui/` — framework-free keymap, state, terminal, file, sidebar, and
     workspace cores.
   - `src/tui-react/` — the only UI implementation: React 19 over opentui.
+    `tui-react/workspace/` is layered into `actions/`, `handoff/`, `hooks/`,
+    `inbox/`, `panes/`, `sidebar/`, and `tabs/` (with `tabs/hooks/`).
     `tui-react/pages/` is the page registry the rail and content pane read,
     the host API a page receives, and the loader for installed mods'
     `[[pages]]`.
@@ -179,7 +182,9 @@ worktree on the shared branch name. `taskRepos(task)` (in `rove-daemon`'s
   surface work to the TUI.
 - `packages/rove-bridge/` — the WebSocket bridge between the daemon and the
   browser and phone clients (`rove --web`), layered into `auth/`, `transport/`,
-  `feeds/`, `ops/`, and `theme/` with process entrypoints at `src/`.
+  `feeds/`, `ops/` (`bots/`, `files/`, `git/`, `machines/`, `session/`,
+  `settings/`, `tasks/`, `theme/`, `voice/`), and `theme/` with process
+  entrypoints at `src/`.
 - `packages/rove-web/` — the browser client the bridge serves, organised into
   feature and layer subdirectories under `src/` (`shell/`, `rail/`, `terminal/`,
   `transcript/`, `diff/`, `settings/`, `bots/`, `new-session/`, `browser/`,

@@ -1,8 +1,8 @@
 import { beforeEach, expect, it, vi } from "vitest"
 const mocks = vi.hoisted(() => ({ start: vi.fn(), apply: vi.fn() }))
 vi.mock("../../src/tui/index.tsx", () => ({ startTui: mocks.start }))
-vi.mock("../../src/cli/onboarding.ts", () => ({ runPendingWelcomeInstalls: mocks.apply }))
-import { launchTui, trackWelcomeWrite } from "../../src/cli/launch-tui.ts"
+vi.mock("../../src/cli/onboarding/onboarding.ts", () => ({ runPendingWelcomeInstalls: mocks.apply }))
+import { launchTui, trackWelcomeWrite } from "../../src/cli/onboarding/launch-tui.ts"
 beforeEach(() => {
   vi.clearAllMocks()
   trackWelcomeWrite(Promise.resolve())

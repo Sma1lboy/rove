@@ -1,10 +1,5 @@
 import { useState } from "react"
 import { BotAvatar } from "../bot-avatar.tsx"
-import { FIRST_LOOK } from "./bot-look.tsx"
-import { useRoles } from "./bot-roles.tsx"
-import { ROLES, type Role, type RoleWithLook, SAMPLED, type Sampled, roleLooks, roleName } from "./bot-start.ts"
-import { isRoveHome, openNewBot } from "./bots-dialog.tsx"
-import { type BotLook, botFaces, isBot } from "./bots.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
@@ -15,6 +10,11 @@ import { ErrorLine } from "../ui/error-line.tsx"
 import { PG_SUB } from "../ui/page.ts"
 import { bentoCardClass } from "../ui/settings.ts"
 import { Example, PickGroup, PickRow, SampleChat, Showcase } from "../ui/showcase.tsx"
+import { FIRST_LOOK } from "./bot-look.tsx"
+import { useRoles } from "./bot-roles.tsx"
+import { ROLES, type Role, type RoleWithLook, SAMPLED, type Sampled, roleLooks, roleName } from "./bot-start.ts"
+import { isRoveHome, openNewBot } from "./bots-dialog.tsx"
+import { type BotLook, botFaces, isBot } from "./bots.ts"
 
 interface Entry {
   readonly key: string

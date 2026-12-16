@@ -1,8 +1,8 @@
 /** @jsxImportSource @opentui/react */
 
 import { expect, test } from "bun:test"
-import { useSidebarResizeGesture } from "../../src/tui-react/workspace/sidebar-resize-gesture"
-import { SidebarResizeGrip } from "../../src/tui-react/workspace/sidebar-resize-grip"
+import { useSidebarResizeGesture } from "../../src/tui-react/workspace/sidebar/sidebar-resize-gesture"
+import { SidebarResizeGrip } from "../../src/tui-react/workspace/sidebar/sidebar-resize-grip"
 import { renderComponent } from "./harness"
 
 const RAIL_WIDTH = 24

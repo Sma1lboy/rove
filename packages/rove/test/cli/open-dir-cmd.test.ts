@@ -31,7 +31,7 @@ vi.mock("@sma1lboy/rove-core/state/last-active.ts", () => ({
 vi.mock("../../src/tui/lib/outer-terminal-title.ts", () => ({
   publishRoveTerminalTitle: mocks.publishRoveTerminalTitle,
 }))
-vi.mock("../../src/cli/onboarding.ts", () => ({ runPendingWelcomeInstalls: mocks.apply }))
+vi.mock("../../src/cli/onboarding/onboarding.ts", () => ({ runPendingWelcomeInstalls: mocks.apply }))
 vi.mock("../../src/tui/index.tsx", () => ({
   startTui: mocks.startTui,
 }))
@@ -53,7 +53,7 @@ vi.mock("@sma1lboy/rove-core/orchestrator/core.ts", () => ({
   },
 }))
 
-import { isPathLikeArg, runOpenDirectory } from "../../src/cli/open-dir-cmd.ts"
+import { isPathLikeArg, runOpenDirectory } from "../../src/cli/commands/open-dir-cmd.ts"
 
 let exitSpy: MockInstance<typeof process.exit>
 let stderrSpy: MockInstance<typeof process.stderr.write>

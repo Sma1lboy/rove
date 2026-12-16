@@ -11,7 +11,7 @@ import {
   groupBusy,
 } from "@sma1lboy/rove-core/bots/group.ts"
 import { createBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
-import { groupDeps } from "../src/ops/bot-groups.ts"
+import { groupDeps } from "../src/ops/bots/bot-groups.ts"
 import { AREA_OPS } from "../src/ops/index.ts"
 import type { BridgeApi } from "../src/ops/types.ts"
 import { type Call, fakeApi } from "./task-ops-harness.ts"

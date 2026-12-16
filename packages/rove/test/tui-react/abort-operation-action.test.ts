@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, test } from "vitest"
-import { abortOperationAction } from "../../src/tui-react/workspace/abort-operation-action"
+import { abortOperationAction } from "../../src/tui-react/workspace/actions/abort-operation-action"
 import { pausedGitOperation } from "../../src/tui/ops/conflict-prompt"
 
 const ID = ["-c", "user.email=t@t", "-c", "user.name=t"]

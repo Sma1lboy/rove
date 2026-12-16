@@ -26,7 +26,7 @@ vi.mock("@sma1lboy/rove-core/lib/skill-install.ts", async (importOriginal) => {
   }
 })
 
-import { runSkillSubcommand } from "../../src/cli/skill-cmd.ts"
+import { runSkillSubcommand } from "../../src/cli/commands/skill-cmd.ts"
 
 let outSpy: MockInstance<typeof process.stdout.write>
 let errSpy: MockInstance<typeof process.stderr.write>

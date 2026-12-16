@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, test } from "bun:test"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
-import { forkFirstTab } from "../../src/tui-react/workspace/fork-chat-tab"
-import { runSpawnChild } from "../../src/tui-react/workspace/quick-fork"
-import { tabsByTask } from "../../src/tui-react/workspace/terminal-tabs-shared"
+import { forkFirstTab } from "../../src/tui-react/workspace/handoff/fork-chat-tab"
+import { runSpawnChild } from "../../src/tui-react/workspace/handoff/quick-fork"
+import { tabsByTask } from "../../src/tui-react/workspace/tabs/terminal-tabs-shared"
 
 function stub(fail?: Error) {
   const spawned: unknown[] = []

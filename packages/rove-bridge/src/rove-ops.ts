@@ -32,7 +32,7 @@ import {
 } from "./feeds/task-rows.ts"
 import { createBridgeApi } from "./ops/api.ts"
 import { flag } from "./ops/args.ts"
-import { taskOpDeps } from "./ops/tasks-shared.ts"
+import { taskOpDeps } from "./ops/tasks/tasks-shared.ts"
 import type { BridgeApi } from "./ops/types.ts"
 import { createDiffOps } from "./rove-ops-diff.ts"
 import { type EngineQueryOptions, type EngineRow, createEngineCache } from "./rove-ops-engines.ts"

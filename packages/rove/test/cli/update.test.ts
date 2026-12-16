@@ -6,7 +6,7 @@ import {
   recommendedGlobalInstallCommand,
 } from "@sma1lboy/rove-core/version.ts"
 import { describe, expect, it, vi } from "vitest"
-import { parseUpdateArgs, runUpdateSubcommand, updatePlan } from "../../src/cli/update.ts"
+import { parseUpdateArgs, runUpdateSubcommand, updatePlan } from "../../src/cli/commands/update.ts"
 
 describe("updatePlan", () => {
   it("delegates to the GitHub-hosted update script", () => {

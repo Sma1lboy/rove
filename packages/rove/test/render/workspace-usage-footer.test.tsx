@@ -5,8 +5,8 @@ import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orc
 import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
 import { patchStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import type { EngineQuotaUsage } from "@sma1lboy/rove-core/types/engine.ts"
-import { TopBar } from "../../src/tui-react/workspace/files-button"
-import { WorkspaceFrame } from "../../src/tui-react/workspace/host-footer"
+import { TopBar } from "../../src/tui-react/workspace/panes/files-button"
+import { WorkspaceFrame } from "../../src/tui-react/workspace/panes/host-footer"
 import { isolateHome, renderComponent } from "./harness"
 
 function orchestratorWith(

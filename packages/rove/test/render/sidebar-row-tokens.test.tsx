@@ -3,7 +3,7 @@ import { expect, test } from "bun:test"
 import type { RowToken } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { SidebarTree } from "../../src/tui-react/panes/sidebar/SidebarTree"
-import { tabsByTask } from "../../src/tui-react/workspace/terminal-tabs-shared"
+import { tabsByTask } from "../../src/tui-react/workspace/tabs/terminal-tabs-shared"
 import { renderComponent } from "./harness"
 
 const NOW = Date.now()

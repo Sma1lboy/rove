@@ -21,7 +21,7 @@ function fakeChild(status: number): EventEmitter {
   return child
 }
 
-import { installMod, linkMod, prepareModInstall } from "../../src/cli/mod-install.ts"
+import { installMod, linkMod, prepareModInstall } from "../../src/cli/mod/mod-install.ts"
 
 const dirs: string[] = []
 

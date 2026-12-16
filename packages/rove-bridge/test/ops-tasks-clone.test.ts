@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { taskOpDeps } from "../src/ops/tasks-shared.ts"
-import { TASK_OPS } from "../src/ops/tasks.ts"
+import { taskOpDeps } from "../src/ops/tasks/tasks-shared.ts"
+import { TASK_OPS } from "../src/ops/tasks/tasks.ts"
 import { fakeApi, isolateTaskOpDeps, refused, run } from "./task-ops-harness.ts"
 
 isolateTaskOpDeps()

@@ -6,7 +6,7 @@ import {
   taskStatus,
 } from "@sma1lboy/rove-daemon/daemon/row-status"
 import { useMemo, useSyncExternalStore } from "react"
-import { type RowStatusMap, rowStatusCell, taskRowStatus } from "../../workspace/row-status-sync"
+import { type RowStatusMap, rowStatusCell, taskRowStatus } from "../../workspace/sidebar/row-status-sync"
 
 const asTab = (status: RowStatus): TabStatus => ({ ...status, alive: true, restored: false, tracked: true })
 

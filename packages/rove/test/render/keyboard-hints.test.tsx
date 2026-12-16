@@ -17,9 +17,9 @@ import { useKV } from "../../src/tui-react/context/kv"
 import { useBindings } from "../../src/tui-react/lib/keymap"
 import { type OnboardingChoices, WelcomeDialogView } from "../../src/tui-react/onboarding/host"
 import { useDialog } from "../../src/tui-react/ui/dialog"
-import { WorkspaceFrame } from "../../src/tui-react/workspace/host-footer"
 import { useWorkspaceKeybindings } from "../../src/tui-react/workspace/host-keybindings"
 import type { HostPagesState } from "../../src/tui-react/workspace/host-pages"
+import { WorkspaceFrame } from "../../src/tui-react/workspace/panes/host-footer"
 import { KEY_HINTS_ENABLED_KEY } from "../../src/tui/lib/keyboard-hints"
 import {
   act,

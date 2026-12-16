@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect } from "bun:test"
-import { taskOpDeps } from "../src/ops/tasks-shared.ts"
-import { TASK_OPS } from "../src/ops/tasks.ts"
+import { taskOpDeps } from "../src/ops/tasks/tasks-shared.ts"
+import { TASK_OPS } from "../src/ops/tasks/tasks.ts"
 import type { BridgeApi } from "../src/ops/types.ts"
 
 export type Call = { verb: string; argv: readonly string[]; machine?: string } | { rpc: string; payload: unknown }

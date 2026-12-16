@@ -18,7 +18,7 @@ vi.mock("@sma1lboy/rove-core/lib/spawn-detached.ts", () => ({
   spawnDetached: mocks.spawnDetached,
 }))
 
-const { tryModFileOpen } = await import("../../src/tui-react/workspace/mod-file-open.ts")
+const { tryModFileOpen } = await import("../../src/tui-react/workspace/actions/mod-file-open.ts")
 
 beforeEach(() => {
   vi.clearAllMocks()

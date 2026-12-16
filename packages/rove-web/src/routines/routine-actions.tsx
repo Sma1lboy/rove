@@ -1,0 +1,244 @@
+import type { Automation, AutomationRun } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
+import type { TasksPayload } from "rove-bridge/protocol"
+import { t } from "../i18n/index.ts"
+import { remember } from "../lib/remembered.ts"
+import type { AppModel } from "../model.ts"
+import { errorMessage, fill, mergeRepos, type useCopy, usePageKeys } from "../mods/pages-kit.ts"
+import { dialog, page, toast } from "../ui.ts"
+import { ConfirmDialog } from "../ui/dialogs.tsx"
+import { RoutineComposer, routineCreateArgs } from "./routine-composer.tsx"
+import type { RoutinesReply } from "./routines-data.ts"
+
+export function useRoutineActions(args: {
+  model: AppModel
+  auto: ReturnType<typeof useCopy>["auto"]
+  payload: TasksPayload | null
+  taskRepos: readonly string[]
+  focusRepo: string | undefined
+  reply: RoutinesReply | null
+  selected: Automation | undefined
+  busy: string | null
+  setBusy: (id: string | null) => void
+  setNotice: (text: string | null) => void
+  reload: () => void
+}) {
+  const { model, auto, payload, taskRepos, focusRepo, reply, selected, busy, setBusy, setNotice, reload } = args
+  const c = model.client
+
+  const openRun = (taskId: string, tabId?: string) => {
+    const known = model.tabs.get()[taskId]?.some((tab) => tab.id === tabId)
+    page.set(null)
+    model.select(taskId, known ? (tabId ?? null) : null)
+  }
+
+  const fail = (template: string, name: string, err: unknown) =>
+    toast(fill(template, { name, error: errorMessage(err) }), "error")
+
+  const toggleEnabled = async () => {
+    if (!selected || busy) return
+    setBusy(selected.id)
+    try {
+      await c.request("routine.setEnabled", { id: selected.id, enabled: !selected.enabled })
+      reload()
+    } catch (err) {
+      fail(selected.enabled ? auto.disableFailed : auto.enableFailed, selected.name, err)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const runNow = async () => {
+    if (!selected || busy) return
+    setBusy(selected.id)
+    setNotice(fill(auto.running, { name: selected.name }))
+    try {
+      const res = await c.request<{ status: string }>("routine.runNow", { id: selected.id })
+      setNotice(fill(auto.ranWith, { name: selected.name, status: res.status }))
+      reload()
+    } catch (err) {
+      fail(auto.runFailed, selected.name, err)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const createRoutine = async () => {
+    if (busy) return
+    const saved = await c
+      .request<{ repos: string[] }>("repos.list")
+      .then((res) => res.repos)
+      .catch((): string[] => [])
+    const repos = mergeRepos(saved, taskRepos)
+    dialog.set(
+      <RoutineComposer
+        repos={repos}
+        tasks={(payload?.tasks ?? [])
+          .filter((task) => !task.deleting)
+          .map((task) => ({ id: task.id, title: task.label, repo: task.repo }))}
+        defaultRepo={focusRepo}
+        onSubmit={(draft) => {
+          void (async () => {
+            setBusy("new")
+            try {
+              await c.request("routine.create", routineCreateArgs(draft))
+              reload()
+            } catch (err) {
+              toast(fill(auto.createFailed, { error: errorMessage(err) }), "error")
+            } finally {
+              setBusy(null)
+            }
+          })()
+        }}
+      />,
+    )
+  }
+
+  const editRoutine = () => {
+    if (!selected || busy || selected.script) return
+    const routine = selected
+    dialog.set(
+      <RoutineComposer
+        repos={[]}
+        tasks={[]}
+        editing={routine}
+        onSubmit={(draft) => {
+          void (async () => {
+            setBusy(routine.id)
+            try {
+              await c.request("routine.update", {
+                id: routine.id,
+                name: draft.name,
+                prompt: draft.prompt,
+                ...(routine.schedule ? { schedule: draft.schedule } : {}),
+              })
+              reload()
+            } catch (err) {
+              fail(t("pages.routineUpdateFailed"), routine.name, err)
+            } finally {
+              setBusy(null)
+            }
+          })()
+        }}
+      />,
+    )
+  }
+
+  const requestDelete = () => {
+    if (!selected || busy) return
+    const routine = selected
+    dialog.set(
+      <ConfirmDialog
+        title={auto.deleteTitle}
+        body={fill(auto.deleteBody, { name: routine.name })}
+        confirmLabel={auto.deleteButton}
+        onConfirm={async () => {
+          setBusy(routine.id)
+          try {
+            await c.request("routine.delete", { id: routine.id })
+            reload()
+          } catch (err) {
+            fail(auto.deleteFailed, routine.name, err)
+          } finally {
+            setBusy(null)
+          }
+        }}
+      />,
+    )
+  }
+
+  const saveEngine = async (fields: Record<string, unknown>) => {
+    if (!selected) return
+    setBusy(selected.id)
+    try {
+      const { automation } = await c.request<{ automation: Automation }>("routine.setEngine", {
+        id: selected.id,
+        ...fields,
+      })
+      if (reply)
+        remember(c, "routine.list", undefined, {
+          ...reply,
+          automations: reply.automations.map((a) => (a.id === selected.id ? automation : a)),
+        })
+      reload()
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return { openRun, toggleEnabled, runNow, createRoutine, editRoutine, requestDelete, saveEngine }
+}
+
+export function useRoutineKeys(args: {
+  rowCount: number
+  at: number
+  runs: readonly AutomationRun[]
+  latestRunNoTask: string
+  setCursor: (index: number) => void
+  setNotice: (text: string | null) => void
+  reload: () => void
+  createRoutine: () => Promise<void>
+  toggleEnabled: () => Promise<void>
+  runNow: () => Promise<void>
+  requestDelete: () => void
+  openRun: (taskId: string, tabId?: string) => void
+}) {
+  const {
+    rowCount,
+    at,
+    runs,
+    latestRunNoTask,
+    setCursor,
+    setNotice,
+    reload,
+    createRoutine,
+    toggleEnabled,
+    runNow,
+    requestDelete,
+    openRun,
+  } = args
+  usePageKeys((e) => {
+    if (e.ctrlKey) {
+      if (e.key !== "c") return false
+      page.set(null)
+      return true
+    }
+    switch (e.key) {
+      case "Escape":
+      case "q":
+        page.set(null)
+        return true
+      case "j":
+      case "ArrowDown":
+        setCursor(Math.min(rowCount - 1, at + 1))
+        return true
+      case "k":
+      case "ArrowUp":
+        setCursor(Math.max(0, at - 1))
+        return true
+      case "n":
+        void createRoutine()
+        return true
+      case "r":
+        reload()
+        return true
+      case "e":
+        void toggleEnabled()
+        return true
+      case "s":
+        void runNow()
+        return true
+      case "d":
+        requestDelete()
+        return true
+      case "Enter": {
+        if (e.target instanceof Element && e.target.closest("[data-run-link]")) return false
+        const taskId = runs[0]?.taskId
+        if (taskId) openRun(taskId, runs[0]?.tabId)
+        else if (runs.length > 0) setNotice(latestRunNoTask)
+        return true
+      }
+      default:
+        return false
+    }
+  })
+}

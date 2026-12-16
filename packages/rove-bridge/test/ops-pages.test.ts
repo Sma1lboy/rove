@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { pagesOps } from "../src/ops/pages.ts"
+import { pagesOps } from "../src/ops/tasks/pages.ts"
 import type { Args, BridgeApi } from "../src/ops/types.ts"
 
 type Call = { kind: "verb" | "rpc"; name: string; payload: unknown }

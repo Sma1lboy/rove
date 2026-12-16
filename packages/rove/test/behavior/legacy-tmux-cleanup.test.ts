@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from "node:child_process"
 import { Readable } from "node:stream"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
-import { legacyPaneProcesses, parseLegacyPsRows, stopLegacyTmux } from "../../src/cli/legacy-tmux.ts"
+import { legacyPaneProcesses, parseLegacyPsRows, stopLegacyTmux } from "../../src/cli/doctor/legacy-tmux.ts"
 
 const TMUX_AVAILABLE = spawnSync("tmux", ["-V"], { stdio: "ignore" }).status === 0
 const SOCKET = `rove-legacy-cleanup-${process.pid}`

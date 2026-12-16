@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
-import { runAgainTask } from "../../src/tui-react/workspace/quick-fork"
+import { runAgainTask } from "../../src/tui-react/workspace/handoff/quick-fork"
 import { isolateHome } from "./harness"
 
 isolateHome()

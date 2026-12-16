@@ -7,7 +7,7 @@ import { join } from "node:path"
 import { SIDEBAR_ROWS_KEY } from "@sma1lboy/rove-core/state/sidebar-rows.ts"
 import { type KVContext, useKV } from "../../src/tui-react/context/kv"
 import { useDialog } from "../../src/tui-react/ui/dialog"
-import { useSidebarRowsNotice } from "../../src/tui-react/workspace/sidebar-rows-notice"
+import { useSidebarRowsNotice } from "../../src/tui-react/workspace/sidebar/sidebar-rows-notice"
 import { act, renderComponent, settle, waitForFrameText } from "./harness"
 
 const savedHome = process.env.ROVE_HOME_DIR

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { type KeybindingsDeps, createKeybindingsOps } from "../src/ops/keybindings.ts"
+import { type KeybindingsDeps, createKeybindingsOps } from "../src/ops/settings/keybindings.ts"
 import type { OpTable } from "../src/ops/types.ts"
 import { fakeApi } from "./task-ops-harness.ts"
 

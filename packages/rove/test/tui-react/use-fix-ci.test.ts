@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { fixCIAction, requestFixCI, takeFixCI } from "../../src/tui-react/workspace/use-fix-ci"
+import { fixCIAction, requestFixCI, takeFixCI } from "../../src/tui-react/workspace/actions/use-fix-ci"
 
 const CHECK = { jobName: "render-track", conclusion: "FAILURE", url: "u", tail: "boom" }
 

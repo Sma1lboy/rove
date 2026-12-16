@@ -56,7 +56,7 @@ vi.mock("../../src/connectors/registry.ts", () => ({
   startChatConnectors: vi.fn(async () => []),
 }))
 
-import { runDaemonSubcommand } from "../../src/cli/daemon-cmd.ts"
+import { runDaemonSubcommand } from "../../src/cli/daemon/daemon-cmd.ts"
 
 let home: string
 let originalRoveHome: string | undefined

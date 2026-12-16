@@ -3,11 +3,11 @@ import { expect, mock, test } from "bun:test"
 import type { TaskEngineState } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { useState } from "react"
-import * as rowStatus from "../../src/tui-react/workspace/row-status-sync"
+import * as rowStatus from "../../src/tui-react/workspace/sidebar/row-status-sync"
 
 const renders = new Map<string, number>()
 const realUseTaskRowStatus = rowStatus.useTaskRowStatus
-mock.module("../../src/tui-react/workspace/row-status-sync", () => ({
+mock.module("../../src/tui-react/workspace/sidebar/row-status-sync", () => ({
   ...rowStatus,
   useTaskRowStatus: (taskId: string) => {
     renders.set(taskId, (renders.get(taskId) ?? 0) + 1)

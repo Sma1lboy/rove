@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { launchDeps, launchOps } from "../src/ops/launch.ts"
+import { launchDeps, launchOps } from "../src/ops/session/launch.ts"
 import { T, fakeApi } from "./task-ops-harness.ts"
 
 const real = { ...launchDeps }

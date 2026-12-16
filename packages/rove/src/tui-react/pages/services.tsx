@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 
 import { type ReactNode, createContext, useContext } from "react"
-import type { IssueChatStart } from "../workspace/use-issue-chat"
+import type { IssueChatStart } from "../workspace/hooks/use-issue-chat"
 
 export interface PageServices {
   readonly startIssueChat: (request: IssueChatStart) => Promise<void>

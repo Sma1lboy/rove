@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest"
+import { WHATS_NEW_SEEN_KEY, whatsNewFromVersion } from "../../src/cli/onboarding/whats-new.ts"
 import { LAST_RUN_VERSION_KEY } from "../../src/cli/reset-gate.ts"
-import { WHATS_NEW_SEEN_KEY, whatsNewFromVersion } from "../../src/cli/whats-new.ts"
 
 describe("whatsNewFromVersion", () => {
   test("an upgrade reports the version it came from", () => {

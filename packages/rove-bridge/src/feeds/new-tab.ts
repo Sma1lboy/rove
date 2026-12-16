@@ -1,5 +1,5 @@
 import { flag, optShellLine } from "../ops/args.ts"
-import { optModel } from "../ops/tasks-shared.ts"
+import { optModel } from "../ops/tasks/tasks-shared.ts"
 import type { Args } from "../ops/types.ts"
 import type { EngineRow } from "../rove-ops.ts"
 import { BridgeError, optBool, optStr } from "../transport/protocol.ts"

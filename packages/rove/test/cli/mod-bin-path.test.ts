@@ -2,7 +2,7 @@ import { chmodSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import { resolveModBinPath } from "../../src/cli/mod-bin-path.ts"
+import { resolveModBinPath } from "../../src/cli/mod/mod-bin-path.ts"
 
 const dir = mkdtempSync(join(tmpdir(), "rove-binpath-"))
 

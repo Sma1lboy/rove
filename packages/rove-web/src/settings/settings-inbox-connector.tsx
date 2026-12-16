@@ -13,11 +13,11 @@ import {
   seenAs,
   targetText,
 } from "../inbox/inbox-channel.tsx"
-import { openConnectors, useNarrow } from "../shell/layout.ts"
-import type { AppModel } from "../model.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
+import { dayClock, weekdayDayClock } from "../lib/when.ts"
+import type { AppModel } from "../model.ts"
 import type { RoutinesReply } from "../routines/routines-data.ts"
-import { InboxConnectorPhone } from "./settings-inbox-phone.tsx"
+import { openConnectors, useNarrow } from "../shell/layout.ts"
 import { dialog, page, toast } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
 import { ConfirmInline } from "../ui/confirm-inline.tsx"
@@ -34,7 +34,7 @@ import { BENTO, ENG_FACTS, SETTINGS_INPUT, SETTINGS_NOTE, TOKEN_RECENT_ROW, bent
 import { CardFold } from "../ui/showcase.tsx"
 import { SectionPending, staleClass } from "../ui/stale.tsx"
 import { ACTIONS } from "../ui/text.ts"
-import { dayClock, weekdayDayClock } from "../lib/when.ts"
+import { InboxConnectorPhone } from "./settings-inbox-phone.tsx"
 
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
 

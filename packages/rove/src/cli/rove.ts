@@ -12,7 +12,7 @@ if (subcommand === "--version" || subcommand === "-v" || subcommand === "version
   const { topLevelUsage } = await import("./usage.ts")
   process.stdout.write(`${topLevelUsage()}\n`)
 } else if (subcommand === "api") {
-  const { prepareCliStateLayout } = await import("./startup.ts")
+  const { prepareCliStateLayout } = await import("./runtime/startup.ts")
   prepareCliStateLayout()
   try {
     const { runApiSubcommand } = await import("@sma1lboy/rove-api/cli/api-run.ts")
@@ -20,7 +20,7 @@ if (subcommand === "--version" || subcommand === "-v" || subcommand === "version
   } catch (err) {
     const [{ ROVE_PRODUCT_NAME }, { formatCliFailure }] = await Promise.all([
       import("@sma1lboy/rove-core/product.ts"),
-      import("./cli-failure.ts"),
+      import("./runtime/cli-failure.ts"),
     ])
     console.error(
       formatCliFailure(err, { cliName: ROVE_PRODUCT_NAME, argv: process.argv, cwd: process.cwd(), env: process.env }),
@@ -28,7 +28,7 @@ if (subcommand === "--version" || subcommand === "-v" || subcommand === "version
     process.exit(1)
   }
 } else {
-  const { prepareCliStateLayout } = await import("./startup.ts")
+  const { prepareCliStateLayout } = await import("./runtime/startup.ts")
   prepareCliStateLayout()
   await import("./index.ts")
 }

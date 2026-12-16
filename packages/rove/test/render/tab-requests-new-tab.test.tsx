@@ -2,8 +2,8 @@
 
 import { expect, test } from "bun:test"
 import { type TabsState, initialTabs } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
-import { requestNewTab } from "../../src/tui-react/workspace/terminal-tabs-shared"
-import { useTabRequests } from "../../src/tui-react/workspace/use-tab-requests"
+import { useTabRequests } from "../../src/tui-react/workspace/tabs/hooks/use-tab-requests"
+import { requestNewTab } from "../../src/tui-react/workspace/tabs/terminal-tabs-shared"
 import { act, renderComponent } from "./harness"
 
 function harnessFor(taskId: string) {

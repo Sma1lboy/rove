@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { publicFetch, readHead } from "../src/ops/links.ts"
+import { publicFetch, readHead } from "../src/ops/files/links.ts"
 
 describe("link.preview head parsing", () => {
   test("title is decoded and a raster icon wins over an SVG one", () => {

@@ -40,7 +40,7 @@ import {
 } from "../ui/dialog-parts"
 import { FRAME } from "../ui/frame"
 import { resolveRowSelectionChrome } from "../ui/row-selection-chrome"
-import { quickForkDefaultVendor } from "../workspace/quick-fork"
+import { quickForkDefaultVendor } from "../workspace/handoff/quick-fork"
 import { usePageServices } from "./services"
 
 export const PAGE_HOST_API_VERSION = 1

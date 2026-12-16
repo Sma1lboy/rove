@@ -2,9 +2,13 @@ import type { TabsSnapshotKv } from "@sma1lboy/rove-client/tabs/terminal-tabs-pe
 import { type TabsState, moveTab, rehydrateTabs } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import type { SharedTabs } from "@sma1lboy/rove-daemon/daemon/tabs-ops"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { resetTabsSyncForTests } from "../../src/tui-react/workspace/tabs-sync.ts"
-import { moveTaskTab } from "../../src/tui-react/workspace/terminal-tabs-move.ts"
-import { tabActivationListeners, tabsByTask, takeTabMove } from "../../src/tui-react/workspace/terminal-tabs-shared.ts"
+import { resetTabsSyncForTests } from "../../src/tui-react/workspace/tabs/tabs-sync.ts"
+import { moveTaskTab } from "../../src/tui-react/workspace/tabs/terminal-tabs-move.ts"
+import {
+  tabActivationListeners,
+  tabsByTask,
+  takeTabMove,
+} from "../../src/tui-react/workspace/tabs/terminal-tabs-shared.ts"
 import { type TabsSyncDaemon, attachTabsDaemon, flushTabs } from "../tui-react/tabs-sync-daemon.ts"
 
 function state(ids: readonly string[]): TabsState {

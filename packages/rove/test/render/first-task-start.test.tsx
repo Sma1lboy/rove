@@ -6,7 +6,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { resolveMainRepoRoot } from "@sma1lboy/rove-core/state/repos.ts"
 import type { QuickTaskResult } from "../../src/tui-react/component/quick-task-composer"
-import { FirstTaskStart, firstTaskRepo } from "../../src/tui-react/workspace/first-task-start"
+import { FirstTaskStart, firstTaskRepo } from "../../src/tui-react/workspace/panes/first-task-start"
 import { act, renderComponent, waitForFrameText } from "./harness"
 
 let previousCwd: string

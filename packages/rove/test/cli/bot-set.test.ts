@@ -21,7 +21,7 @@ vi.mock("@sma1lboy/rove-core/client/daemon-session.ts", () => ({
   }),
 }))
 
-import { runBotSubcommand } from "../../src/cli/bot-cmd.ts"
+import { runBotSubcommand } from "../../src/cli/commands/bot-cmd.ts"
 
 let home: string
 let before: string | undefined

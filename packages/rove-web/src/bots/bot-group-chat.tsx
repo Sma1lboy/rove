@@ -1,12 +1,11 @@
-import { BOARD_ITEMS, type GroupBoard } from "@sma1lboy/rove-core/bots/group.ts"
 import {
-  type GroupMember,
+  type GroupBoard,
   type GroupQuote,
   type GroupThread,
   type GroupTurn,
   groupBusy,
 } from "@sma1lboy/rove-core/bots/group.ts"
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { everyVisible } from "../lib/every-visible.ts"
 import { requestRemembered, useRemembered } from "../lib/remembered.ts"
@@ -15,20 +14,18 @@ import { useTaskRepos } from "../mods/pages-kit.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { getDraft, setDraft } from "../terminal/term-drafts.ts"
-import { dialog, groupAt, toast } from "../ui.ts"
+import { groupAt } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
 import { JumpToLatest } from "../ui/chat-composer.tsx"
 import { Sheet } from "../ui/sheet.tsx"
 import { PANE } from "../ui/shell.ts"
 import { Pending, SectionPending } from "../ui/stale.tsx"
 import { CHAT, CHAT_THREAD } from "../ui/transcript.ts"
-import { ActivityStrip, stopMember } from "./bot-group-activity.tsx"
-import { boardFailed } from "./bot-group-board.tsx"
+import { useGroupActions } from "./bot-group-actions.tsx"
+import { ActivityStrip } from "./bot-group-activity.tsx"
 import { GroupComposer, groupDraftKey } from "./bot-group-composer.tsx"
-import { GroupDialog } from "./bot-group-dialog.tsx"
 import { EmptyGroup, GoneDraft } from "./bot-group-empty.tsx"
-import { followUpDialog } from "./bot-group-followup.tsx"
-import { type HandSource, handOffDialog, sentNames } from "./bot-group-handoff.tsx"
+import { sentNames } from "./bot-group-handoff.tsx"
 import { GroupBack, GroupHead } from "./bot-group-head.tsx"
 import {
   type GroupMsg,
@@ -39,13 +36,12 @@ import {
   typing,
   useGroupTurns,
 } from "./bot-group-messages.ts"
-import { type Taken, tookToast } from "./bot-group-offer.tsx"
-import { usePeek } from "./bot-group-peek.ts"
+import { useGroupScroll } from "./bot-group-peek.ts"
 import { forgetSearch } from "./bot-group-search.tsx"
 import { GroupSide, type SideTab, useStepAside } from "./bot-group-side.tsx"
-import { GroupStream, type StreamActions, quotedIndex } from "./bot-group-stream.tsx"
+import { GroupStream, quotedIndex } from "./bot-group-stream.tsx"
 import { groupsChanged } from "./bot-groups.ts"
-import { loadOwnerFace, openOwnerLook } from "./bot-owner.tsx"
+import { loadOwnerFace } from "./bot-owner.tsx"
 
 const SIDE_KEY = "rove.web.group.side"
 type Threads = { threads: { root: string; quote: GroupQuote; count: number; at: number }[] }
@@ -143,147 +139,43 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
     localStorage.setItem(SIDE_KEY, open ? "1" : "0")
   }
 
-  const scroll = useRef<HTMLDivElement>(null)
-  const list = useRef<HTMLDivElement>(null)
-  const follow = useRef(true)
-  const top = useRef(0)
-  const [away, setAway] = useState(false)
-  useLayoutEffect(() => {
-    const box = scroll.current
-    const body = list.current
-    if (!box || !body) return
-    const pin = () => {
-      if (follow.current) box.scrollTop = box.scrollHeight
-    }
-    pin()
-    const observer = new ResizeObserver(pin)
-    observer.observe(body)
-    return () => observer.disconnect()
-  }, [])
-  useLayoutEffect(() => {
-    if (follow.current && scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight
-  })
-  const toLatest = () => {
-    const box = scroll.current
-    if (!box) return
-    follow.current = true
-    setAway(false)
-    box.scrollTop = box.scrollHeight
-  }
-  const older = async () => {
-    const box = scroll.current
-    const height = box?.scrollHeight ?? 0
-    const ok = await (peek.view ? peek.more(true) : history.older())
-    requestAnimationFrame(() => {
-      if (box && !follow.current) box.scrollTop += box.scrollHeight - height
-    })
-    return ok
-  }
-  const flash = (el: Element, behavior: ScrollBehavior = "smooth") => {
-    follow.current = false
-    el.scrollIntoView({ block: "center", behavior })
-    el.setAttribute("data-flash", "")
-    window.setTimeout(() => el.removeAttribute("data-flash"), 1600)
-  }
-  const find = (ref: string) => list.current?.querySelector(`[data-msg="${CSS.escape(ref)}"]`)
-  const filled = useRef(0)
-  const thin = !!turn && main.length < 3 && history.more && filled.current < 10
-  useEffect(() => {
-    if (!thin) return
-    filled.current++
-    void history.older()
-  }, [thin, history.older])
-  const peek = usePeek(model, id)
-  const was = useRef<number | null>(null)
-  const peeked = peek.view?.ref
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once per opened message
-  useLayoutEffect(() => {
-    const el = peeked && find(peeked)
-    if (el) flash(el, "auto")
-  }, [peek.view?.ref, peek.view === null])
-  const seen = !peek.view
-    ? main
-    : peek.view.newer || !first
-      ? peek.view.turns
-      : [...peek.view.turns.filter((x) => x.seq < first), ...main]
-  const unpeek = () => {
-    const back = was.current
-    peek.close()
-    follow.current = back === null
-    requestAnimationFrame(() => {
-      const box = scroll.current
-      if (box) box.scrollTop = back ?? box.scrollHeight
-      setAway(back !== null)
-    })
-  }
-  const reveal = async (ref: string) => {
-    const el = find(ref)
-    if (el) return flash(el)
-    const from = tab
-    const at = follow.current ? null : (scroll.current?.scrollTop ?? null)
-    const got = await peek.open(ref)
-    if (got === "missing" || got === "failed")
-      return toast(t(got === "missing" ? "bots.quoteMissing" : "bots.jumpFailed"))
-    if (got === "shown" && !peek.view) was.current = at
-    if (typeof got !== "object") return
-    backTo.current = from === "search" ? "search" : "members"
-    setThread(got.thread)
-    setTarget({ ref })
-    side("threads")
-  }
-  const hand = (source: HandSource) => {
-    if (source.item) setTab("board")
-    if (group) dialog.set(handOffDialog({ model, id, source, members: group.members, done: board.reload }))
-  }
-  const act: StreamActions = {
-    offer: (m, picks) =>
-      void model.client
-        .request<Partial<Taken>>(picks ? "bots.offerTake" : "bots.offerDecline", {
-          id,
-          ref: m.ref,
-          ...(picks && { picks }),
-        })
-        .then((took) => picks && tookToast(took))
-        .catch(() => toast(t("bots.offerBusy"), "error"))
-        .finally(() => {
-          read.reload()
-          board.reload()
-          void history.again(m.seq + 1).catch(() => {})
-        }),
-    hand: (m) => hand({ from: m.ref, text: m.text }),
-    handItem: (item) => hand({ item: item.id, text: [item.text, item.url].filter(Boolean).join("\n") }),
-    room: board.value && Math.max(0, BOARD_ITEMS - board.value.items.length),
-    sent: board.value?.sent,
-    sentNames: names,
-    openSent: (h) =>
-      group && dialog.set(followUpDialog({ model, group, h, all: board.value?.sent ?? [], names, locale })),
-    reply: (m) => {
-      setReply(m)
-      field.current?.focus()
-    },
-    thread: (m) => {
-      setThread(m.ref)
+  const { scroll, list, away, peek, seen, toLatest, older, unpeek, reveal, onScroll, resetForReload } = useGroupScroll({
+    model,
+    id,
+    turn,
+    main,
+    first,
+    historyMore: history.more,
+    loadOlder: history.older,
+    onOpenThread: (root, ref) => {
+      backTo.current = tab === "search" ? "search" : "members"
+      setThread(root)
+      setTarget({ ref })
       side("threads")
     },
-    board: (m) =>
-      void model.client
-        .request<{ same?: boolean }>("bots.boardAdd", {
-          id,
-          kind: "point",
-          text: m.text.replace(/\s+/g, " ").trim().slice(0, 280),
-          from: m.ref,
-        })
-        .then((res) => toast(t(res.same ? "bots.boardSame" : "bots.addedToBoard")))
-        .catch((err: unknown) => toast(boardFailed(err), "error"))
-        .finally(board.reload),
-    reveal: (ref) => void reveal(ref),
-    stop: (m) => m.who && stopMember(model, id, m.seq, m.who, read.reload),
-    me: () => openOwnerLook(model),
-    boardItems: (ids) => {
-      setMarked(ids)
-      side("board")
-    },
-  }
+  })
+
+  const { act, mention, edit } = useGroupActions({
+    model,
+    id,
+    group,
+    board: board.value,
+    names,
+    locale,
+    sheetSide,
+    field,
+    setTab,
+    setThread,
+    setSheet,
+    setReply,
+    setMarked,
+    side,
+    reveal,
+    reloadRead: read.reload,
+    reloadBoard: board.reload,
+    reloadHistoryAt: history.again,
+  })
+
   const asked = useStore(groupAt)
   const landed = !!turn && asked?.group === id
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the group asked for is on screen
@@ -293,18 +185,9 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
     if (asked.item) act.boardItems?.([asked.item])
     else if (asked.from) void reveal(asked.from)
   }, [landed])
-  const mention = (member: GroupMember) => {
-    const key = groupDraftKey(id)
-    const now = getDraft(key)
-    setDraft(key, `${now && !/\s$/.test(now) ? `${now} ` : now}@${member.handle} `)
-    if (sheetSide) setSheet(false)
-    requestAnimationFrame(() => field.current?.focus())
-  }
-  const edit = () => group && dialog.set(<GroupDialog model={model} group={group} saved={read.reload} />)
+
   const reload = () => {
-    was.current = null
-    if (peek.view) unpeek()
-    follow.current = true
+    resetForReload()
     read.reload()
   }
   const sideProps = group && {
@@ -360,17 +243,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
         ) : (
           <GroupBack back={back} />
         )}
-        <div
-          className={CHAT_THREAD}
-          ref={scroll}
-          onScroll={(e) => {
-            const el = e.currentTarget
-            const near = el.scrollHeight - el.scrollTop - el.clientHeight < 50
-            if (near || el.scrollTop < top.current) follow.current = near && !peek.view
-            top.current = el.scrollTop
-            setAway(!follow.current)
-          }}
-        >
+        <div className={CHAT_THREAD} ref={scroll} onScroll={onScroll}>
           <div ref={list} className="mx-auto w-full max-w-3xl pt-3 pb-2">
             {!group &&
               (gone ? (

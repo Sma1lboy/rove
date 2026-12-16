@@ -17,7 +17,7 @@ import { useCursorFollow } from "../lib/use-cursor-follow"
 import { useDialog } from "../ui/dialog"
 import { DialogConfirm } from "../ui/dialog-confirm"
 import { resolveRowSelectionChrome } from "../ui/row-selection-chrome"
-import { landTaskAction } from "../workspace/land-task-action"
+import { landTaskAction } from "../workspace/actions/land-task-action"
 
 function flattenRows(projects: readonly WorktreeProject[]): readonly WorktreeAuditRow[] {
   return projects.flatMap((p) => p.worktrees)

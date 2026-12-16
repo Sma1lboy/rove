@@ -8,7 +8,7 @@ vi.mock("@sma1lboy/rove-core/engine/account-detect.ts", () => ({
   availableEngineIds: vi.fn(async () => ["claude"]),
 }))
 import type { RoveOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { activateWorkspaceTask } from "../../src/tui-react/workspace/use-task-selection"
+import { activateWorkspaceTask } from "../../src/tui-react/workspace/hooks/use-task-selection"
 import { type CreateTaskContext, createTaskFlow } from "../../src/tui/lib/task-create-flow"
 
 describe("pure-TUI new-task auto-materialization (behavior)", () => {

@@ -13,7 +13,7 @@ import {
   resetTabsSyncForTests,
   tabsByTask,
   tabsRevision,
-} from "../../src/tui-react/workspace/tabs-sync"
+} from "../../src/tui-react/workspace/tabs/tabs-sync"
 
 const row = (id: string): TabRow => ({ kind: "engine", id, ordinal: Number(id.slice(4)), title: null })
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))

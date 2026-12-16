@@ -5,8 +5,8 @@ import {
   launchdPlist,
   systemdDaemonUnit,
   windowsRunCommand,
-} from "../../src/cli/daemon-autostart.ts"
-import { WEB_SERVICE, serviceNames, webServiceCommand } from "../../src/cli/web-service.ts"
+} from "../../src/cli/daemon/daemon-autostart.ts"
+import { WEB_SERVICE, serviceNames, webServiceCommand } from "../../src/cli/daemon/web-service.ts"
 
 const ctx = {
   cli: ["/home/me/.bun/bin/bun", "/opt/my rove/rove-run.js"],

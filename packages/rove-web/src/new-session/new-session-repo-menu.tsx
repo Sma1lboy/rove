@@ -4,9 +4,12 @@ import { t } from "../i18n/index.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { NO_PROJECT_KEY } from "../rail/rail.ts"
+import * as C from "../ui/composer.ts"
 import { FolderBrowser } from "./new-session-folder-browser.tsx"
-import { SearchList } from "./new-session-menus.tsx"
-import { githubRepoHeld } from "./new-session-remote.ts"
+import { FolderIcon } from "./new-session-icons.tsx"
+import { ChipPopover, SearchList } from "./new-session-menus.tsx"
+import { type RemotePick, cloneLabel, githubRepoHeld } from "./new-session-remote.ts"
+import { repoChipLabel } from "./new-session.ts"
 import {
   cloneSource,
   expandTilde,
@@ -160,5 +163,62 @@ export function RepoMenu(props: {
         props.onClone(key.slice(CLONE_PREFIX.length), add)
       }}
     />
+  )
+}
+
+export function RepoChip(props: {
+  model: AppModel
+  remote: boolean
+  pickedCount: number
+  remotePick: RemotePick | null
+  repos: readonly string[]
+  toClones: readonly string[]
+  saved: readonly string[]
+  primary: string
+  home: string
+  query: string
+  onQuery: (value: string) => void
+  onToggle: (path: string, add: boolean, close: () => void) => void
+  onClone: (source: string, add: boolean, close: () => void) => void
+  remoteInfo?: { readonly name: string; readonly empty: string; readonly blocked: boolean }
+  ungrouped?: { readonly on: boolean; readonly pick: () => void }
+}) {
+  const { model, remote, pickedCount, remotePick, repos, toClones } = props
+  return (
+    <ChipPopover
+      field="repo"
+      yields="keep"
+      title={!remote && pickedCount > 1 ? t("newSession.repoCount", { count: pickedCount }) : t("newSession.repo")}
+      label={
+        <>
+          <FolderIcon />
+          <span className={C.CHIP_TEXT}>
+            {(remote
+              ? remotePick?.clone
+                ? cloneLabel(remotePick.ref)
+                : repoChipLabel(remotePick ? [remotePick.ref] : [])
+              : repoChipLabel(repos, toClones)) || t("newSession.chooseFolder")}
+          </span>
+        </>
+      }
+    >
+      {(close) => (
+        <RepoMenu
+          model={model}
+          saved={props.saved}
+          picked={remote ? (remotePick ? [remotePick.ref] : []) : repos}
+          primary={remote ? "" : props.primary}
+          home={remote ? "" : props.home}
+          query={props.query}
+          onQuery={props.onQuery}
+          onToggle={(path, add) => props.onToggle(path, add, close)}
+          onClone={(source, add) => props.onClone(source, add, close)}
+          cloning={remote ? undefined : toClones}
+          close={close}
+          remote={props.remoteInfo}
+          ungrouped={props.ungrouped}
+        />
+      )}
+    </ChipPopover>
   )
 }

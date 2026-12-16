@@ -1,6 +1,6 @@
 import type { AttentionInboxItem } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { expect, it, vi } from "vitest"
-import { requestInboxItemOpen, updateEpisode } from "../../src/tui-react/workspace/inbox-open-action"
+import { requestInboxItemOpen, updateEpisode } from "../../src/tui-react/workspace/inbox/inbox-open-action"
 
 const item: AttentionInboxItem = { taskId: "task-1", tabId: "tab-2", state: "error", unread: true, at: 123 }
 

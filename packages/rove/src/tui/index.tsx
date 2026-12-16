@@ -1,8 +1,8 @@
 import { profileMark } from "@sma1lboy/rove-core/lib/render-profile.ts"
 import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry"
+import { takeWelcome } from "../cli/onboarding/welcome.ts"
+import { takeWhatsNew } from "../cli/onboarding/whats-new.ts"
 import { enforceResetGate } from "../cli/reset-gate.ts"
-import { takeWelcome } from "../cli/welcome.ts"
-import { takeWhatsNew } from "../cli/whats-new.ts"
 import { primeCellPixelSize } from "./lib/cell-pixel-size.ts"
 import { publishRoveTerminalTitle } from "./lib/outer-terminal-title.ts"
 

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { mkdtempSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { createComputerOps } from "../src/ops/computers.ts"
+import { createComputerOps } from "../src/ops/machines/computers.ts"
 
 const call = (ops: ReturnType<typeof createComputerOps>, name: string, args: Record<string, unknown> = {}) =>
   ops[name]?.run(args, {} as never) as Promise<{ computers: unknown[] }>

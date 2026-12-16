@@ -6,18 +6,15 @@ import {
 } from "@sma1lboy/rove-core/automations/automation-trigger-core.ts"
 import { useEffect, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
-import { remember, useRemembered } from "../lib/remembered.ts"
+import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import {
   capital,
-  errorMessage,
   fill,
-  mergeRepos,
   projectLabel,
   useCopy,
   useCronTranslate,
   usePageFocus,
-  usePageKeys,
   useReload,
   useSelectedRepo,
   useTaskRepos,
@@ -26,15 +23,14 @@ import { PendingStarts } from "../new-session/pending-starts.tsx"
 import { useEngineIcons, useEnginesVersion } from "../sessions/engine-icons.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
-import { dialog, page, routineFocus, toast } from "../ui.ts"
+import { dialog, routineFocus } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
-import { ConfirmDialog } from "../ui/dialogs.tsx"
 import { PAGE, PAGE_TITLE, PG_ACTIONS, PG_LIST, PG_NOTICE, PG_TOP } from "../ui/page.ts"
 import { PhonePage } from "../ui/phone.tsx"
 import { RT_BODY, RT_DETAIL, RT_PAGE } from "../ui/routines.ts"
 import { Segmented } from "../ui/segmented.tsx"
 import { SectionPending, Stale, staleClass } from "../ui/stale.tsx"
-import { RoutineComposer, routineCreateArgs } from "./routine-composer.tsx"
+import { useRoutineActions, useRoutineKeys } from "./routine-actions.tsx"
 import { RoutineDetail } from "./routine-detail.tsx"
 import { routineEngineEditor } from "./routine-engine-editor.tsx"
 import { RoutineSheet } from "./routine-sheet.tsx"
@@ -131,171 +127,33 @@ export function RoutinesView({ model }: { model: AppModel }) {
   const now = Date.now()
   const when = whenText(auto.when, now)
   const titleOf = (taskId: string) => payload?.tasks.find((task) => task.id === taskId)?.label ?? taskId
-  const openRun = (taskId: string, tabId?: string) => {
-    const known = model.tabs.get()[taskId]?.some((tab) => tab.id === tabId)
-    page.set(null)
-    model.select(taskId, known ? (tabId ?? null) : null)
-  }
 
-  const fail = (template: string, name: string, err: unknown) =>
-    toast(fill(template, { name, error: errorMessage(err) }), "error")
-
-  const toggleEnabled = async () => {
-    if (!selected || busy) return
-    setBusy(selected.id)
-    try {
-      await c.request("routine.setEnabled", { id: selected.id, enabled: !selected.enabled })
-      reload()
-    } catch (err) {
-      fail(selected.enabled ? auto.disableFailed : auto.enableFailed, selected.name, err)
-    } finally {
-      setBusy(null)
-    }
-  }
-
-  const runNow = async () => {
-    if (!selected || busy) return
-    setBusy(selected.id)
-    setNotice(fill(auto.running, { name: selected.name }))
-    try {
-      const res = await c.request<{ status: string }>("routine.runNow", { id: selected.id })
-      setNotice(fill(auto.ranWith, { name: selected.name, status: res.status }))
-      reload()
-    } catch (err) {
-      fail(auto.runFailed, selected.name, err)
-    } finally {
-      setBusy(null)
-    }
-  }
-
-  const createRoutine = async () => {
-    if (busy) return
-    const saved = await c
-      .request<{ repos: string[] }>("repos.list")
-      .then((res) => res.repos)
-      .catch((): string[] => [])
-    const repos = mergeRepos(saved, taskRepos)
-    dialog.set(
-      <RoutineComposer
-        repos={repos}
-        tasks={(payload?.tasks ?? [])
-          .filter((task) => !task.deleting)
-          .map((task) => ({ id: task.id, title: task.label, repo: task.repo }))}
-        defaultRepo={focusRepo}
-        onSubmit={(draft) => {
-          void (async () => {
-            setBusy("new")
-            try {
-              await c.request("routine.create", routineCreateArgs(draft))
-              reload()
-            } catch (err) {
-              toast(fill(auto.createFailed, { error: errorMessage(err) }), "error")
-            } finally {
-              setBusy(null)
-            }
-          })()
-        }}
-      />,
-    )
-  }
-
-  const editRoutine = () => {
-    if (!selected || busy || selected.script) return
-    const routine = selected
-    dialog.set(
-      <RoutineComposer
-        repos={[]}
-        tasks={[]}
-        editing={routine}
-        onSubmit={(draft) => {
-          void (async () => {
-            setBusy(routine.id)
-            try {
-              await c.request("routine.update", {
-                id: routine.id,
-                name: draft.name,
-                prompt: draft.prompt,
-                ...(routine.schedule ? { schedule: draft.schedule } : {}),
-              })
-              reload()
-            } catch (err) {
-              fail(t("pages.routineUpdateFailed"), routine.name, err)
-            } finally {
-              setBusy(null)
-            }
-          })()
-        }}
-      />,
-    )
-  }
-
-  const requestDelete = () => {
-    if (!selected || busy) return
-    const routine = selected
-    dialog.set(
-      <ConfirmDialog
-        title={auto.deleteTitle}
-        body={fill(auto.deleteBody, { name: routine.name })}
-        confirmLabel={auto.deleteButton}
-        onConfirm={async () => {
-          setBusy(routine.id)
-          try {
-            await c.request("routine.delete", { id: routine.id })
-            reload()
-          } catch (err) {
-            fail(auto.deleteFailed, routine.name, err)
-          } finally {
-            setBusy(null)
-          }
-        }}
-      />,
-    )
-  }
-
-  usePageKeys((e) => {
-    if (e.ctrlKey) {
-      if (e.key !== "c") return false
-      page.set(null)
-      return true
-    }
-    switch (e.key) {
-      case "Escape":
-      case "q":
-        page.set(null)
-        return true
-      case "j":
-      case "ArrowDown":
-        setCursor(Math.min(rows.length - 1, at + 1))
-        return true
-      case "k":
-      case "ArrowUp":
-        setCursor(Math.max(0, at - 1))
-        return true
-      case "n":
-        void createRoutine()
-        return true
-      case "r":
-        reload()
-        return true
-      case "e":
-        void toggleEnabled()
-        return true
-      case "s":
-        void runNow()
-        return true
-      case "d":
-        requestDelete()
-        return true
-      case "Enter": {
-        if (e.target instanceof Element && e.target.closest("[data-run-link]")) return false
-        const taskId = runs[0]?.taskId
-        if (taskId) openRun(taskId, runs[0]?.tabId)
-        else if (runs.length > 0) setNotice(auto.latestRunNoTask)
-        return true
-      }
-      default:
-        return false
-    }
+  const { openRun, toggleEnabled, runNow, createRoutine, editRoutine, requestDelete, saveEngine } = useRoutineActions({
+    model,
+    auto,
+    payload,
+    taskRepos,
+    focusRepo,
+    reply,
+    selected,
+    busy,
+    setBusy,
+    setNotice,
+    reload,
+  })
+  useRoutineKeys({
+    rowCount: rows.length,
+    at,
+    runs,
+    latestRunNoTask: auto.latestRunNoTask,
+    setCursor,
+    setNotice,
+    reload,
+    createRoutine,
+    toggleEnabled,
+    runNow,
+    requestDelete,
+    openRun,
   })
 
   const engineOf = (routine: Automation) =>
@@ -310,23 +168,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
       defaultVendor: selected.repo ? reply?.defaultTaskVendor : reply?.directoryVendor,
       engineNames,
       busy: busy === selected.id,
-      save: async (fields) => {
-        setBusy(selected.id)
-        try {
-          const { automation } = await c.request<{ automation: Automation }>("routine.setEngine", {
-            id: selected.id,
-            ...fields,
-          })
-          if (reply)
-            remember(c, "routine.list", undefined, {
-              ...reply,
-              automations: reply.automations.map((a) => (a.id === selected.id ? automation : a)),
-            })
-          reload()
-        } finally {
-          setBusy(null)
-        }
-      },
+      save: saveEngine,
     })
   const repoName = (repo: string | undefined) =>
     repo === undefined

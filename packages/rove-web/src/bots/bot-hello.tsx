@@ -1,6 +1,6 @@
 import { useRef } from "react"
-import { useTyped } from "../transcript/decode-text.tsx"
 import { t } from "../i18n/index.ts"
+import { useTyped } from "../transcript/decode-text.tsx"
 import { riseText } from "../transcript/markdown-view.tsx"
 import { CHAT_HELLO, CHAT_SAID, MD, MD_P } from "../ui/transcript.ts"
 

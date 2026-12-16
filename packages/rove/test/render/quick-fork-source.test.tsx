@@ -8,7 +8,7 @@ import {
   type QuickForkOrchestrator,
   type UseQuickForkResult,
   useQuickFork,
-} from "../../src/tui-react/workspace/quick-fork"
+} from "../../src/tui-react/workspace/handoff/quick-fork"
 import { act, renderComponent } from "./harness"
 
 let savedHome: string | undefined

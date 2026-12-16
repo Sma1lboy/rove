@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { createUpdateOps } from "../src/ops/update.ts"
+import { createUpdateOps } from "../src/ops/machines/update.ts"
 
 const notes = { version: "1.1.0", url: "u", body: "b" }
 

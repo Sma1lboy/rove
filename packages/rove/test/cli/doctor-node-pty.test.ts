@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { installedSpawnHelpers, spawnHelperDoctorLines } from "../../src/cli/doctor-node-pty"
+import { installedSpawnHelpers, spawnHelperDoctorLines } from "../../src/cli/doctor/doctor-node-pty"
 
 describe("spawnHelperDoctorLines", () => {
   test("a 0644 helper is named with the chmod that fixes it", () => {

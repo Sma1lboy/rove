@@ -1,8 +1,7 @@
 import { type ReactNode, useState } from "react"
 import { t } from "../i18n/index.ts"
-import { openPage } from "../shell/layout.ts"
-import type { AppModel } from "../model.ts"
 import { useRemembered } from "../lib/remembered.ts"
+import type { AppModel } from "../model.ts"
 import {
   type BuiltinModRow,
   InstallForm,
@@ -11,6 +10,7 @@ import {
   manifestUrl,
   type useBuiltinMods,
 } from "../settings/settings-mods.tsx"
+import { openPage } from "../shell/layout.ts"
 import { openNewSession } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
 import { codeText } from "../ui/code-text.tsx"

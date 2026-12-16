@@ -8,7 +8,7 @@ import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { useEffect, useState } from "react"
 import type { KVContext } from "../../src/tui-react/context/kv"
 import type { NotificationsContext } from "../../src/tui-react/context/notifications"
-import { useAttention } from "../../src/tui-react/workspace/use-attention"
+import { useAttention } from "../../src/tui-react/workspace/inbox/use-attention"
 import { act, renderComponent } from "./harness"
 
 function stubKv(): KVContext {

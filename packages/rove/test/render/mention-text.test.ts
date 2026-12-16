@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { mentionAction } from "../../src/tui-react/workspace/use-editor-handles"
+import { mentionAction } from "../../src/tui-react/workspace/hooks/use-editor-handles"
 
 describe("mentionAction", () => {
   test("pastes the `@<path>` mention through the engine paste handle", () => {

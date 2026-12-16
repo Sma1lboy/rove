@@ -1,8 +1,8 @@
 /** @jsxImportSource @opentui/react */
 
 import { SidebarTree } from "@/tui-react/panes/sidebar/SidebarTree"
-import { resetRowStatusForTests } from "@/tui-react/workspace/row-status-sync"
-import { tabsByTask } from "@/tui-react/workspace/terminal-tabs-shared"
+import { resetRowStatusForTests } from "@/tui-react/workspace/sidebar/row-status-sync"
+import { tabsByTask } from "@/tui-react/workspace/tabs/terminal-tabs-shared"
 import type { MachineLayerEntry } from "@/tui/panes/sidebar/machine-layer"
 import type { TaskEngineState } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { TaskActivityState } from "@sma1lboy/rove-core/engine/hook-events.ts"

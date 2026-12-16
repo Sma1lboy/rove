@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { multiplexerLabel, parseKittyProbeReply } from "../../src/cli/doctor-terminal"
+import { multiplexerLabel, parseKittyProbeReply } from "../../src/cli/doctor/doctor-terminal"
 
 describe("multiplexerLabel", () => {
   test("names whichever multiplexer wrapped the session", () => {

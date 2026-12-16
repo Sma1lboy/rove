@@ -8,8 +8,8 @@ import { TAB_STRIP_MODE_KEY } from "@sma1lboy/rove-core/state/tab-strip.ts"
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { act, useState } from "react"
 import { useBindings } from "../../src/tui-react/lib/keymap"
-import { TabStrip } from "../../src/tui-react/workspace/tab-strip"
-import { useTabStripMenu } from "../../src/tui-react/workspace/use-tab-strip-menu"
+import { useTabStripMenu } from "../../src/tui-react/workspace/tabs/hooks/use-tab-strip-menu"
+import { TabStrip } from "../../src/tui-react/workspace/tabs/tab-strip"
 import { renderComponent, settle, waitForFrameText } from "./harness"
 
 process.env.ROVE_HOME_DIR ??= mkdtempSync(join(tmpdir(), "rove-tab-strip-menu-"))

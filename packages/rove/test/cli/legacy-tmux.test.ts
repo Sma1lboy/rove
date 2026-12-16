@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { inspectLegacyTmux, isMissingServer, legacyTmuxDoctorLines, stopLegacyTmux } from "../../src/cli/legacy-tmux.ts"
+import {
+  inspectLegacyTmux,
+  isMissingServer,
+  legacyTmuxDoctorLines,
+  stopLegacyTmux,
+} from "../../src/cli/doctor/legacy-tmux.ts"
 
 function result(stdout = "", code = 0, stderr = "") {
   return {

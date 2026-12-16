@@ -11,7 +11,7 @@ import { useTheme } from "../context/theme"
 import { bootPaneHost } from "../lib/host-boot"
 import { useBindings } from "../lib/keymap"
 import { SidebarTree } from "../panes/sidebar/SidebarTree"
-import { TerminalTabs } from "../workspace/TerminalTabs"
+import { TerminalTabs } from "../workspace/tabs/TerminalTabs"
 
 const cwd = mkdtempSync(join(tmpdir(), "rove-mock-react-"))
 

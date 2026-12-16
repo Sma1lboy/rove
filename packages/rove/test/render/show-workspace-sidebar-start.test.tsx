@@ -7,10 +7,10 @@ import { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestr
 import * as engines from "@sma1lboy/rove-core/engine/account-detect.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import * as terminalTabs from "../../src/tui-react/workspace/TerminalTabs"
-import type { ChildSpawnRequest } from "../../src/tui-react/workspace/quick-fork"
+import type { ChildSpawnRequest } from "../../src/tui-react/workspace/handoff/quick-fork"
 import { ShowWorkspace } from "../../src/tui-react/workspace/show-workspace"
-import { requestNewTab, reviveEmptiedTabs, takeNewTab } from "../../src/tui-react/workspace/terminal-tabs-shared"
+import * as terminalTabs from "../../src/tui-react/workspace/tabs/TerminalTabs"
+import { requestNewTab, reviveEmptiedTabs, takeNewTab } from "../../src/tui-react/workspace/tabs/terminal-tabs-shared"
 import { defaultShell } from "../../src/tui/panes/terminal/pty-types"
 import { act, renderComponent, waitForFrameText } from "./harness"
 

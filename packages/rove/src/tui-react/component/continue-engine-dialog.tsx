@@ -10,7 +10,7 @@ import { useT } from "../i18n"
 import { useBindings } from "../lib/keymap"
 import { type DialogContext, showDialog } from "../ui/dialog"
 import { ChipRow } from "../ui/dialog-parts"
-import type { HandoffDraft } from "../workspace/handoff-drafts"
+import type { HandoffDraft } from "../workspace/handoff/handoff-drafts"
 import { SessionComposer } from "./session-composer"
 import { SessionEngines } from "./session-engines"
 

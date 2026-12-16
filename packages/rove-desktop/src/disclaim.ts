@@ -29,7 +29,7 @@ function isDisabled(env: NodeJS.ProcessEnv): boolean {
   return raw === "1" || raw === "true" || raw === "yes"
 }
 
-function defaultIsExecutable(path: string): boolean {
+export function isExecutable(path: string): boolean {
   if (!existsSync(path)) return false
   try {
     accessSync(path, constants.X_OK)
@@ -52,7 +52,7 @@ export function resolveDisclaimHelper(opts?: DisclaimOptions): string | null {
   if (platform !== "darwin") return null
   const env = opts?.env ?? process.env
   if (isDisabled(env)) return null
-  const check = opts?.isExecutable ?? defaultIsExecutable
+  const check = opts?.isExecutable ?? isExecutable
   if (opts && "helperPath" in opts) {
     return opts.helperPath && check(opts.helperPath) ? opts.helperPath : null
   }

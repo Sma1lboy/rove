@@ -6,7 +6,7 @@ import { runMcpStdio } from "@sma1lboy/rove-api/cli/mcp/stdio.ts"
 import { loadMcpConfig } from "@sma1lboy/rove-core/state/mcp.ts"
 import { ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { runMcpSubcommand } from "../../src/cli/mcp-cmd.ts"
+import { runMcpSubcommand } from "../../src/cli/commands/mcp-cmd.ts"
 
 let tempHome = ""
 const prevHome = process.env.ROVE_HOME_DIR

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { BUNDLED_THEMES, type ThemeJson } from "@sma1lboy/rove-core/theme/theme-data.ts"
-import { palette, taskColors } from "../src/ops/theme-palette.ts"
+import { palette, taskColors } from "../src/ops/theme/theme-palette.ts"
 
 test("claude dark palette output is pinned", () => {
   const p = palette(BUNDLED_THEMES.claude as ThemeJson, "dark")

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { githubAuthOps } from "../src/ops/github-auth.ts"
+import { githubAuthOps } from "../src/ops/git/github-auth.ts"
 import { BridgeError } from "../src/transport/protocol.ts"
 import { fakeApi } from "./task-ops-harness.ts"
 

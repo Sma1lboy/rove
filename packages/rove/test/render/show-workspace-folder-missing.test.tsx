@@ -7,8 +7,8 @@ import { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestr
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import { Profiler } from "react"
-import * as terminalTabs from "../../src/tui-react/workspace/TerminalTabs"
 import { ShowWorkspace } from "../../src/tui-react/workspace/show-workspace"
+import * as terminalTabs from "../../src/tui-react/workspace/tabs/TerminalTabs"
 import { act, renderComponent, settle, waitForFrameText } from "./harness"
 
 const root = mkdtempSync(join(tmpdir(), "rove-folder-missing-"))

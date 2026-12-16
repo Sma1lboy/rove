@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react"
 import { t } from "../i18n/index.ts"
-import type { AppModel } from "../model.ts"
 import { useRemembered } from "../lib/remembered.ts"
+import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
 import { dialog, page, toast } from "../ui.ts"
 import { Button } from "../ui/button.tsx"

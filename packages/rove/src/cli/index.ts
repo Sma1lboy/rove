@@ -8,12 +8,12 @@ import { rejectionReason } from "@sma1lboy/rove-core/state/project-eligibility.t
 import { BUILTIN_VENDORS, type VendorId, coerceVendorId, isBuiltinVendor } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { AdoptableWorktree } from "@sma1lboy/rove-core/types/worktree.ts"
 import { matchPathGlob } from "../lib/path-glob.ts"
+import { isPathLikeArg } from "./commands/open-dir-cmd.ts"
 import { type CommandHandler, DYNAMIC_COMMANDS } from "./index-commands.ts"
-import { isPathLikeArg } from "./open-dir-cmd.ts"
-import type { openLocalOrchestrator } from "./orchestrator-bridge.ts"
+import type { openLocalOrchestrator } from "./runtime/orchestrator-bridge.ts"
 import { topLevelUsage } from "./usage.ts"
 
-const bridge = () => import("./orchestrator-bridge.ts")
+const bridge = () => import("./runtime/orchestrator-bridge.ts")
 
 const CLI_NAME = ROVE_PRODUCT_NAME
 
@@ -33,7 +33,7 @@ async function runAddSubcommand(rest: readonly string[]): Promise<void> {
     process.exit(2)
   }
   if (remoteFlag) {
-    const { runAddRemote } = await import("./add-remote.ts")
+    const { runAddRemote } = await import("./machine/add-remote.ts")
     await runAddRemote(rest.filter((a) => a !== "--remote" && !a.startsWith("--remote=")))
     return
   }
@@ -318,7 +318,7 @@ async function main(): Promise<void> {
     return
   }
   if (subcommand === "--skill") {
-    const { runSkillSubcommand } = await import("./skill-cmd.ts")
+    const { runSkillSubcommand } = await import("./commands/skill-cmd.ts")
     await runSkillSubcommand(["print"])
     return
   }
@@ -344,7 +344,7 @@ async function main(): Promise<void> {
       printTopLevelUsage(process.stderr)
       process.exit(2)
     }
-    const { runOpenDirectory } = await import("./open-dir-cmd.ts")
+    const { runOpenDirectory } = await import("./commands/open-dir-cmd.ts")
     await runOpenDirectory(subcommand)
     return
   }
@@ -357,12 +357,12 @@ async function main(): Promise<void> {
   const { publishRoveTerminalTitle } = await import("../tui/lib/outer-terminal-title.ts")
   publishRoveTerminalTitle()
 
-  const { launchTui } = await import("./launch-tui.ts")
+  const { launchTui } = await import("./onboarding/launch-tui.ts")
   await launchTui()
 }
 
 export const cliDone = main().catch(async (err) => {
-  const { formatCliFailure } = await import("./cli-failure.ts")
+  const { formatCliFailure } = await import("./runtime/cli-failure.ts")
   console.error(formatCliFailure(err, { cliName: CLI_NAME, argv: process.argv, cwd: process.cwd(), env: process.env }))
   process.exit(1)
 })

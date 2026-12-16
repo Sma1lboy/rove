@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { MachineStore, createMachineOps } from "../src/ops/machines.ts"
+import { MachineStore, createMachineOps } from "../src/ops/machines/machines.ts"
 import { BridgeError } from "../src/transport/protocol.ts"
 import { fakeApi } from "./task-ops-harness.ts"
 

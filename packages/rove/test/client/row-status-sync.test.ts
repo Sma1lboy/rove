@@ -17,7 +17,7 @@ import {
   rowStatusCell,
   tabRowStatus,
   taskRowStatus,
-} from "../../src/tui-react/workspace/row-status-sync.ts"
+} from "../../src/tui-react/workspace/sidebar/row-status-sync.ts"
 
 const SESSION = { alive: true, restored: false, tracked: true } as const
 

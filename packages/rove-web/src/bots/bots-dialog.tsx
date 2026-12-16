@@ -1,26 +1,10 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from "react"
 import { BotAvatar } from "../bot-avatar.tsx"
-import { useNewBotEngine } from "./bot-engine-picker.tsx"
-import { BotLookPicker, FIRST_LOOK } from "./bot-look.tsx"
-import { RoleDialog, keepRole, useRoles } from "./bot-roles.tsx"
-import {
-  type BotRole,
-  ROLES,
-  ROLE_IDS,
-  type RoleWithLook,
-  type Start,
-  botOp,
-  botRequest,
-  botStart,
-  roleLooks,
-  roleStart,
-} from "./bot-start.ts"
-import { type BotLook, botFaces, isBot, loadBotFace, warmBotParts } from "./bots.ts"
 import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
+import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { launchPanel } from "../panels/panel-state.ts"
-import { useRemembered } from "../lib/remembered.ts"
 import { useStore } from "../store.ts"
 import { closeDialog, dialog, page, toast } from "../ui.ts"
 import {
@@ -51,6 +35,22 @@ import { Group, Row } from "../ui/settings-rows.tsx"
 import { SETTINGS_VALUE } from "../ui/settings.ts"
 import { Switch } from "../ui/switch.tsx"
 import { ACTIONS, INPUT } from "../ui/text.ts"
+import { useNewBotEngine } from "./bot-engine-picker.tsx"
+import { BotLookPicker, FIRST_LOOK } from "./bot-look.tsx"
+import { RoleDialog, keepRole, useRoles } from "./bot-roles.tsx"
+import {
+  type BotRole,
+  ROLES,
+  ROLE_IDS,
+  type RoleWithLook,
+  type Start,
+  botOp,
+  botRequest,
+  botStart,
+  roleLooks,
+  roleStart,
+} from "./bot-start.ts"
+import { type BotLook, botFaces, isBot, loadBotFace, warmBotParts } from "./bots.ts"
 
 const ROVE_HOME = /[\\/]bots[\\/]rove$/
 const ROLES_SHOWN = 3

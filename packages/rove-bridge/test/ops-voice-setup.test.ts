@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { configuredAs, voiceSetupOps, withoutCloud } from "../src/ops/voice-setup.ts"
+import { configuredAs, voiceSetupOps, withoutCloud } from "../src/ops/voice/voice-setup.ts"
 
 const cloud = { backend: "cloud", baseURL: "https://api.example.com/v1", model: "whisper-1", apiKey: "sk-1" } as const
 

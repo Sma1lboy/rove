@@ -9,8 +9,8 @@ import { TAB_STRIP_MODE_KEY } from "@sma1lboy/rove-core/state/tab-strip.ts"
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { useState } from "react"
 import { useBindings } from "../../src/tui-react/lib/keymap"
-import { resetRowStatusForTests } from "../../src/tui-react/workspace/row-status-sync"
-import { TabStrip } from "../../src/tui-react/workspace/tab-strip"
+import { resetRowStatusForTests } from "../../src/tui-react/workspace/sidebar/row-status-sync"
+import { TabStrip } from "../../src/tui-react/workspace/tabs/tab-strip"
 import { renderComponent } from "./harness"
 
 process.env.ROVE_HOME_DIR ??= mkdtempSync(join(tmpdir(), "rove-tab-strip-boxed-"))

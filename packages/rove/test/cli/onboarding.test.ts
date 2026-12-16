@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { type MockInstance, afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { detectShell, installCompletions } from "../../src/cli/onboarding.ts"
+import { detectShell, installCompletions } from "../../src/cli/onboarding/onboarding.ts"
 
 const mocks = vi.hoisted(() => ({
   spawnSync: vi.fn(),
@@ -123,14 +123,14 @@ describe("recordWelcomeChoices", () => {
   afterEach(() => stdoutSpy.mockRestore())
 
   it("never writes to stdout or spawns — the TUI still owns the screen", async () => {
-    const { recordWelcomeChoices } = await import("../../src/cli/onboarding.ts")
+    const { recordWelcomeChoices } = await import("../../src/cli/onboarding/onboarding.ts")
     recordWelcomeChoices({ completions: true }, "zsh")
     expect(stdoutSpy).not.toHaveBeenCalled()
     expect(mocks.spawnSync).not.toHaveBeenCalled()
   })
 
   it("records the shell for an accepted completions answer", async () => {
-    const { recordWelcomeChoices } = await import("../../src/cli/onboarding.ts")
+    const { recordWelcomeChoices } = await import("../../src/cli/onboarding/onboarding.ts")
     recordWelcomeChoices({ completions: true }, "fish")
     expect(mocks.patchStateFile).toHaveBeenCalledWith(expect.objectContaining({ welcomePendingCompletions: "fish" }))
   })
@@ -139,7 +139,7 @@ describe("recordWelcomeChoices", () => {
     mocks.patchStateFile.mockImplementationOnce(() => {
       throw new Error("EROFS")
     })
-    const { recordWelcomeChoices } = await import("../../src/cli/onboarding.ts")
+    const { recordWelcomeChoices } = await import("../../src/cli/onboarding/onboarding.ts")
     expect(() => recordWelcomeChoices({ completions: true }, "zsh")).not.toThrow()
   })
 })
@@ -160,7 +160,7 @@ describe("runPendingWelcomeInstalls", () => {
 
   it("is a no-op with nothing pending — no spawn, no output, no state write", async () => {
     mocks.loadStateFile.mockReturnValue({})
-    const { runPendingWelcomeInstalls } = await import("../../src/cli/onboarding.ts")
+    const { runPendingWelcomeInstalls } = await import("../../src/cli/onboarding/onboarding.ts")
     runPendingWelcomeInstalls()
     expect(mocks.spawnSync).not.toHaveBeenCalled()
     expect(stdoutSpy).not.toHaveBeenCalled()
@@ -169,7 +169,7 @@ describe("runPendingWelcomeInstalls", () => {
 
   it("installs completions and reports the file it touched", async () => {
     mocks.loadStateFile.mockReturnValue({ welcomePendingCompletions: "zsh" })
-    const { runPendingWelcomeInstalls } = await import("../../src/cli/onboarding.ts")
+    const { runPendingWelcomeInstalls } = await import("../../src/cli/onboarding/onboarding.ts")
     runPendingWelcomeInstalls()
     const rc = join(mocks.home as string, ".zshrc")
     expect(readFileSync(rc, "utf8")).toContain("rove completions zsh")
@@ -178,13 +178,13 @@ describe("runPendingWelcomeInstalls", () => {
 
   it("clears the pending flag so the next launch is quiet", async () => {
     mocks.loadStateFile.mockReturnValue({ welcomePendingCompletions: "zsh" })
-    const { runPendingWelcomeInstalls } = await import("../../src/cli/onboarding.ts")
+    const { runPendingWelcomeInstalls } = await import("../../src/cli/onboarding/onboarding.ts")
     runPendingWelcomeInstalls()
     expect(mocks.patchStateFile).toHaveBeenCalledWith(expect.objectContaining({ welcomePendingCompletions: undefined }))
   })
   it("rejects a corrupted queued shell without writing a shell config", async () => {
     mocks.loadStateFile.mockReturnValue({ welcomePendingCompletions: "../../invalid" })
-    const { runPendingWelcomeInstalls } = await import("../../src/cli/onboarding.ts")
+    const { runPendingWelcomeInstalls } = await import("../../src/cli/onboarding/onboarding.ts")
     runPendingWelcomeInstalls()
     expect(existsSync(join(mocks.home as string, ".bashrc"))).toBe(false)
     expect(mocks.patchStateFile).toHaveBeenCalledWith(expect.objectContaining({ welcomePendingCompletions: undefined }))
@@ -194,12 +194,12 @@ describe("runPendingWelcomeInstalls", () => {
 
 describe("shouldWelcome", () => {
   it("greets a genuine first run — no stamp of either kind", async () => {
-    const { shouldWelcome } = await import("../../src/cli/welcome.ts")
+    const { shouldWelcome } = await import("../../src/cli/onboarding/welcome.ts")
     expect(shouldWelcome({})).toBe(true)
   })
 
   it("never greets an existing user who onboarded before the key existed", async () => {
-    const { shouldWelcome } = await import("../../src/cli/welcome.ts")
+    const { shouldWelcome } = await import("../../src/cli/onboarding/welcome.ts")
     expect(shouldWelcome({ "app.lastRunVersion": "0.9.200" })).toBe(false)
   })
 })
@@ -208,7 +208,7 @@ describe("manual setup retry reconciliation", () => {
   it("clears only the matching successful request", async () => {
     mocks.patchStateFile.mockReset()
     mocks.loadStateFile.mockReturnValue({ welcomePendingCompletions: "zsh" })
-    const { settleWelcomeInstall } = await import("../../src/cli/onboarding.ts")
+    const { settleWelcomeInstall } = await import("../../src/cli/onboarding/onboarding.ts")
     settleWelcomeInstall("completions", "bash")
     expect(mocks.patchStateFile).not.toHaveBeenCalled()
     settleWelcomeInstall("completions", "zsh")

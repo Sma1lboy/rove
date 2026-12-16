@@ -5,8 +5,8 @@ import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orc
 import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { FocusProvider } from "../../src/tui-react/context/focus"
+import { type WelcomeEnv, WelcomePane } from "../../src/tui-react/workspace/panes/welcome-pane"
 import { ShowWorkspace } from "../../src/tui-react/workspace/show-workspace"
-import { type WelcomeEnv, WelcomePane } from "../../src/tui-react/workspace/welcome-pane"
 import { act, renderComponent } from "./harness"
 
 const probeWith = (env: WelcomeEnv) => () => Promise.resolve(env)

@@ -4,7 +4,12 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { defaultDaemonLogPath } from "@sma1lboy/rove-daemon/daemon/paths"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { killOrphanGroups, orphanCandidates, orphanDoctorLines, parsePsRows } from "../../src/cli/doctor-orphans.ts"
+import {
+  killOrphanGroups,
+  orphanCandidates,
+  orphanDoctorLines,
+  parsePsRows,
+} from "../../src/cli/doctor/doctor-orphans.ts"
 
 const PS = [
   "  100     1   100   05-01:00:00   4096   /usr/libexec/some-daemon",

@@ -17,8 +17,8 @@ import { useBindings } from "../lib/keymap"
 import { usePageEntries } from "../pages/registry"
 import type { DialogContext } from "../ui/dialog"
 import { DialogConfirm } from "../ui/dialog-confirm"
+import { useModKeybindings } from "./hooks/use-mod-keybindings"
 import type { HostPagesState } from "./host-pages"
-import { useModKeybindings } from "./use-mod-keybindings"
 
 export type WorkspaceKeybindingDeps = {
   focus: FocusContextValue

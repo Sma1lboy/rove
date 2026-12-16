@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { GATE_OPS } from "../src/ops/gates.ts"
+import { GATE_OPS } from "../src/ops/tasks/gates.ts"
 import { fakeApi } from "./task-ops-harness.ts"
 
 const answer = (args: Record<string, unknown>, replies: Record<string, unknown> = {}) => {

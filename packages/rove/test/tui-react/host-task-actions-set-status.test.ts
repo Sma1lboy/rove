@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@opentui/react", () => ({
   useRenderer: () => ({ copyToClipboardOSC52: mocks.copyToClipboardOSC52 }),
 }))
-vi.mock("../../src/tui-react/workspace/use-session-action", () => ({ useSessionAction: () => vi.fn() }))
+vi.mock("../../src/tui-react/workspace/actions/use-session-action", () => ({ useSessionAction: () => vi.fn() }))
 vi.mock("../../src/tui-react/lib/use-latest", () => ({
   useLatest: <T>(value: T) => ({ current: value }),
 }))
@@ -36,7 +36,7 @@ vi.mock("../../src/tui-react/ui/task-dialog-adapters", () => ({
 
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
-import { useWorkspaceTaskActions } from "../../src/tui-react/workspace/host-task-actions"
+import { useWorkspaceTaskActions } from "../../src/tui-react/workspace/actions/host-task-actions"
 
 const DIALOG = { id: "dialog" } as never
 

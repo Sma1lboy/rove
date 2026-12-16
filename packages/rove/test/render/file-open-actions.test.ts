@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { FocusContextValue } from "../../src/tui-react/context/focus"
-import { useFileOpenActions } from "../../src/tui-react/workspace/use-file-open-actions"
+import { useFileOpenActions } from "../../src/tui-react/workspace/hooks/use-file-open-actions"
 
 type DiffTabCall = { relPath: string; label: string; base?: string }
 

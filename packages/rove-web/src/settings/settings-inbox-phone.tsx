@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { type BoundBot, canBind, targetText } from "../inbox/inbox-channel.tsx"
+import { dayClock, weekdayDayClock } from "../lib/when.ts"
 import {
   PhoneConfirmSheet,
   PhoneConnectorActionRow,
@@ -15,7 +16,6 @@ import { PhoneFact, PhoneGroup } from "../ui/phone.tsx"
 import { TOKEN_RECENT_ROW } from "../ui/settings.ts"
 import { CardFold } from "../ui/showcase.tsx"
 import { SectionPending, staleClass } from "../ui/stale.tsx"
-import { dayClock, weekdayDayClock } from "../lib/when.ts"
 
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
 

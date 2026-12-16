@@ -5,7 +5,7 @@ import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { CollapsedRail } from "../../src/tui-react/panes/sidebar/collapsed-rail"
 import { useSidebarGroups } from "../../src/tui-react/panes/sidebar/use-sidebar-groups"
-import { tabsByTask as tabStore } from "../../src/tui-react/workspace/terminal-tabs-shared"
+import { tabsByTask as tabStore } from "../../src/tui-react/workspace/tabs/terminal-tabs-shared"
 import { type TreeTab, buildTreeRows } from "../../src/tui/panes/sidebar/tree-core"
 import { renderComponent } from "./harness"
 

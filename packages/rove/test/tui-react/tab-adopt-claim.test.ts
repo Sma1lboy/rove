@@ -1,8 +1,12 @@
 import type { TabsSnapshotKv } from "@sma1lboy/rove-client/tabs/terminal-tabs-persist.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { resetTabsSyncForTests } from "../../src/tui-react/workspace/tabs-sync"
-import { adoptTaskTabs } from "../../src/tui-react/workspace/terminal-tabs-adopt"
-import { tabActivationListeners, tabsByTask, takeTabAdopt } from "../../src/tui-react/workspace/terminal-tabs-shared"
+import { resetTabsSyncForTests } from "../../src/tui-react/workspace/tabs/tabs-sync"
+import { adoptTaskTabs } from "../../src/tui-react/workspace/tabs/terminal-tabs-adopt"
+import {
+  tabActivationListeners,
+  tabsByTask,
+  takeTabAdopt,
+} from "../../src/tui-react/workspace/tabs/terminal-tabs-shared"
 import { type TabsSyncDaemon, attachTabsDaemon, flushTabs } from "./tabs-sync-daemon"
 
 const TASK = "01TESTADOPTCLAIM"

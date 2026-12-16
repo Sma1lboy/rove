@@ -6,7 +6,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import type { EngineTab, TabsState } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import type { ReactNode } from "react"
-import { type TabLifecycleIO, useTabHydration } from "../../src/tui-react/workspace/use-tab-lifecycle"
+import { type TabLifecycleIO, useTabHydration } from "../../src/tui-react/workspace/tabs/hooks/use-tab-lifecycle"
 import { renderComponent } from "./harness"
 
 const SESSION_ID = "session_fb636b17-73fd-45c2-97f4-4bc4f3235bff"

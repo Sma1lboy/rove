@@ -2,13 +2,13 @@ import { describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({ installMod: vi.fn() }))
 
-vi.mock("../../src/cli/mod-install.ts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../src/cli/mod-install.ts")>()),
+vi.mock("../../src/cli/mod/mod-install.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/cli/mod/mod-install.ts")>()),
   installMod: mocks.installMod,
 }))
 
-import { runModSubcommand } from "../../src/cli/mod-cmd.ts"
-import { prepareModInstall } from "../../src/cli/mod-install.ts"
+import { runModSubcommand } from "../../src/cli/mod/mod-cmd.ts"
+import { prepareModInstall } from "../../src/cli/mod/mod-install.ts"
 
 describe("mod install flag parsing", () => {
   it("passes --ref in separated, attached, and flag-before-spec forms", async () => {

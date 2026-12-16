@@ -5,8 +5,8 @@ import { TextAttributes } from "@opentui/core"
 import type { AttentionInboxItem } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import type { KVContext } from "../../src/tui-react/context/kv"
-import { AttentionInboxPane } from "../../src/tui-react/workspace/AttentionInboxPane"
-import { writeInboxVisit } from "../../src/tui-react/workspace/inbox-visits"
+import { AttentionInboxPane } from "../../src/tui-react/workspace/inbox/AttentionInboxPane"
+import { writeInboxVisit } from "../../src/tui-react/workspace/inbox/inbox-visits"
 import { renderComponent, settle } from "./harness"
 
 function task(id: string, over: Partial<Task> = {}): Task {

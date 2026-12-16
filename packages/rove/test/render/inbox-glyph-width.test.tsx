@@ -4,7 +4,7 @@ import { expect, test } from "bun:test"
 import type { AttentionInboxItem, TaskEngineState } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import type { KVContext } from "../../src/tui-react/context/kv"
-import { AttentionInboxPane } from "../../src/tui-react/workspace/AttentionInboxPane"
+import { AttentionInboxPane } from "../../src/tui-react/workspace/inbox/AttentionInboxPane"
 import { renderComponent } from "./harness"
 
 const KNOWN_OVERSIZED = new Map<string, string>([
