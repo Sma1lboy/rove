@@ -1,11 +1,11 @@
 import { parsePorcelain } from "@sma1lboy/rove-client/worktree/worktree-changes.ts"
-import { getBot } from "@sma1lboy/rove-core/bots/store.ts"
+import { getBot, listBots } from "@sma1lboy/rove-core/bots/store.ts"
 import { availableEngineIds } from "@sma1lboy/rove-core/engine/account-detect.ts"
 import { engineProtocolKey, engineResumeArgv, sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { foregroundEngineIn, parsePsSnapshot } from "@sma1lboy/rove-core/engine/foreground.ts"
 import { affectsActivityState, isEngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
 import { engineDisplayName, roveApiInvocation } from "@sma1lboy/rove-core/engine/interactive-command.ts"
-import { magpieQuotaOverlay } from "@sma1lboy/rove-core/engine/magpie.ts"
+import { MAGPIE_ENGINE, magpieQuotaOverlay } from "@sma1lboy/rove-core/engine/magpie.ts"
 import {
   protocolUpgradeFromLiveSession,
   protocolWriteBackFromLiveSession,
@@ -295,7 +295,14 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
       ...(snapshot.context_parts ? { parts: snapshot.context_parts } : {}),
     }
   },
-  probeEngineContext: async (vendor, sessionId) => protocolEntry(vendor).history.probeContext?.(sessionId),
+  probeEngineContext: async (vendor, sessionId, taskId) => {
+    if (
+      vendor === MAGPIE_ENGINE ||
+      (taskId && listBots().some((b) => b.taskId === taskId && b.engine === MAGPIE_ENGINE))
+    )
+      return
+    await protocolEntry(vendor).history.probeContext?.(sessionId)
+  },
   quotaEnabled,
   quotaUsage: collectQuotaUsage,
   quotaOverlay: () => magpieQuotaOverlay(),

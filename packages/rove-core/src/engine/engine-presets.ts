@@ -15,6 +15,7 @@ import {
   withEngineHostedArgs,
   withEngineModel,
 } from "./interactive-command.ts"
+import { MAGPIE_ENGINE } from "./magpie.ts"
 import {
   acceptsPinnedSession,
   acceptsSessionFork,
@@ -34,7 +35,8 @@ export function engineProtocolKey(id: string): string {
 export function getEngineProtocol(id: string): VendorId | undefined {
   if (isBuiltinVendor(id) || isContribEngine(id)) return id
   const raw = getPersistedString(engineProtocolKey(id))?.trim()
-  return raw && ENGINE_PROTOCOLS.includes(raw) ? raw : undefined
+  if (raw && ENGINE_PROTOCOLS.includes(raw)) return raw
+  return id === MAGPIE_ENGINE && !getCustomEngineIds().includes(id) ? "claude" : undefined
 }
 
 function isPresetId(id: string): boolean {
@@ -75,7 +77,7 @@ export function resolveCommandProtocol(command: string | undefined): VendorId {
   if (isPresetId(trimmed)) return getEngineProtocol(trimmed) ?? GENERIC_PROTOCOL
   const words = parseEngineCommand(trimmed)
   const at = words.findIndex((word) => word === HEADLESS_SUBCOMMAND)
-  if (at >= 0 && words[at + 1]) return words[at + 1] as VendorId
+  if (at >= 0 && words[at + 1]) return getEngineProtocol(words[at + 1] as string) ?? (words[at + 1] as VendorId)
   const fromArgv = vendorFromArgv(trimmed)
   if (fromArgv) return fromArgv
   const argv0 = parseEngineCommand(trimmed)[0]

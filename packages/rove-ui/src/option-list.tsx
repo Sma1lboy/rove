@@ -119,6 +119,7 @@ export function OptionRow(props: {
 export interface PickRow {
   readonly key: string
   readonly text: string
+  readonly detail?: string
   readonly dim?: string
   readonly title?: string
   readonly dimPath?: boolean
@@ -144,6 +145,8 @@ export function SearchList(props: {
   hint?: string
   onPick: (key: string, add: boolean) => void
   autoFocus?: boolean
+  back?: { readonly label: string; readonly onClick: () => void }
+  footer?: ReactNode
 }) {
   const listed = [...(props.extra ? [props.extra] : []), ...props.rows, ...(props.more ?? [])]
   const row = (item: PickRow) => (
@@ -156,7 +159,14 @@ export function SearchList(props: {
       className={(s) => `${rowClass({ cursor: s.highlighted })} ${ITEM}`}
       onSelect={(e) => props.onPick(item.key, withMods(e))}
     >
-      <span className={NAME}>{item.text}</span>
+      {item.detail ? (
+        <span className={OPTION_TEXT}>
+          <span className={CLIP}>{item.text}</span>
+          <span className={OPTION_DETAIL}>{item.detail}</span>
+        </span>
+      ) : (
+        <span className={NAME}>{item.text}</span>
+      )}
       {item.dim && (
         <span className={`${DIM} text-muted-foreground ${item.dimPath ? CLIP_HEAD : CLIP}`}>
           {item.dimPath ? <bdi>{item.dim}</bdi> : item.dim}
@@ -171,6 +181,7 @@ export function SearchList(props: {
   )
   return (
     <Command className={MENU} query={props.query} onQueryChange={(q) => props.onQuery(q)} filter={false}>
+      {props.back && <MenuBackRow label={props.back.label} ruled={false} onClick={props.back.onClick} />}
       <CommandInput
         className={MENU_INPUT}
         autoFocus={props.autoFocus ?? true}
@@ -198,6 +209,7 @@ export function SearchList(props: {
           </>
         )}
       </CommandList>
+      {props.footer}
       {props.hint && <p className={`${HINT} text-subtle-foreground touch:hidden`}>{props.hint}</p>}
     </Command>
   )

@@ -88,6 +88,15 @@ Before launching, Rove idempotently materializes `<ROVE_HOME>/.rove/profiles/<ve
 
 The chosen profile is persisted on the task metadata (`.task.profile`) and reused across session restarts and `tab-revive`. Unknown profiles fail with `PROFILE_NOT_FOUND`; passing a profile configured for another engine fails with `PROFILE_VENDOR_MISMATCH`.
 
+## Bots on Magpie
+
+Turn on the **Magpie** first-party mod (**Mods** in the web app, or `rove mod install magpie`), then pick **Magpie** in a bot's Engine menu and one of its models. The list is Magpie's own catalog (`provider/model` ids and routing groups), searchable, read each time the menu opens. Claude Code stays the harness: tools, permissions, "ask before it acts", transcript and resume work as on Claude.
+
+- Requests go only to the Magpie gateway on `127.0.0.1`, found from `gateway.json` and checked with `/api/hello`, named `magpie-rove`. Rove reads no Magpie key, account or setting, and the bot's Claude Code process gets no Anthropic key, OAuth token, custom header or other endpoint, including the bot endpoint setting and `~/.claude/settings.json`. Claude Code's background calls use the picked model too.
+- Switching between Claude and Magpie starts a new conversation each way; neither resumes the other's. Changing the Magpie model keeps the conversation.
+- Magpie not running, the mod off, or the model gone from the catalog: Magpie stays in the menu marked unavailable, and a turn ends with the reason. Nothing falls back to Claude or another model; the next message checks again.
+- Only bots that pick Magpie change. Sessions, New session, other engines and engine profiles are untouched. An engine you added yourself named `rove.magpie` keeps that id.
+
 ## Quota across accounts
 
 The sidebar footer shows one quota slot: the engine of the selected session (the first engine with a reading when none is selected), with its tightest window and reset time. Click it for every account Rove can read for every engine:

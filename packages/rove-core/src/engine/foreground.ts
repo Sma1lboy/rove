@@ -4,6 +4,8 @@ import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { ACP_BRIDGE_SUBCOMMAND, ACP_PROTOCOL } from "./acp-local/adapter.ts"
 import { engineSpec, identifiableEngineIds } from "./engine-spec.ts"
+import { HEADLESS_SUBCOMMAND } from "./headless/live.ts"
+import { MAGPIE_ENGINE } from "./magpie.ts"
 import { type ProcRow, PsProbeUnavailableError } from "./process-rows.ts"
 
 export { type ProcRow, PsProbeUnavailableError } from "./process-rows.ts"
@@ -130,8 +132,10 @@ export function foregroundEngineIn(rows: readonly ProcRow[], rootPid: number): F
     )
     if (matched) return matched
   }
-  return null
+  return walkDescendants(rows, rootPid, (args) => (MAGPIE_HOST.test(args) ? "claude" : null))
 }
+
+const MAGPIE_HOST = new RegExp(`\\s${HEADLESS_SUBCOMMAND}\\s+${MAGPIE_ENGINE.replace(".", "\\.")}(\\s|$)`)
 
 export function engineProcessIn(
   rows: readonly ProcRow[],

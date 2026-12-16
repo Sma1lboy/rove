@@ -3,6 +3,7 @@ import { isAbsolute, join } from "node:path"
 import type { EngineQuotaAccount, EngineQuotaOverlay, EngineQuotaWindow } from "@sma1lboy/rove-daemon/daemon/contracts"
 import { userHome, vendorConfigHome } from "./vendor-home.ts"
 
+export const MAGPIE_ENGINE = "rove.magpie"
 const FETCH_TIMEOUT_MS = 3000
 const VENDOR_OF: Readonly<Record<string, string>> = { "agy-cli": "antigravity" }
 const OLD_READING_MS = 24 * 3_600_000
@@ -84,6 +85,8 @@ export function magpieGateway(deps: MagpieDeps): { readonly port: number; readon
   if (!Number.isInteger(port) || port <= 0) return null
   return { port, running: typeof info.pid === "number" && deps.alive(info.pid) }
 }
+
+export const localMagpieGateway = (): ReturnType<typeof magpieGateway> => magpieGateway(defaultDeps())
 
 function windowOf(raw: MagpieWindow, nowMs: number): EngineQuotaWindow | null {
   if (typeof raw.name !== "string" || typeof raw.used !== "number") return null

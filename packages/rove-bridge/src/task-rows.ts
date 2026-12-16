@@ -6,6 +6,10 @@ import {
 } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { prChip } from "@sma1lboy/rove-client/sidebar/row-chips.ts"
 import { BOT_CONNECTOR, listBots } from "@sma1lboy/rove-core/bots/store.ts"
+import { HEADLESS_SUBCOMMAND } from "@sma1lboy/rove-core/engine/headless/live.ts"
+import { parseEngineCommand } from "@sma1lboy/rove-core/engine/interactive-command.ts"
+import { MAGPIE_ENGINE } from "@sma1lboy/rove-core/engine/magpie.ts"
+import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import {
   type AttentionInboxItem,
   type TaskPRStatus,
@@ -26,6 +30,8 @@ export function engineFor(
   live?: string,
 ): TaskRow["engine"] {
   const command = task.command?.trim()
+  if (live === MAGPIE_ENGINE || (command && headlessEngineOf(command) === MAGPIE_ENGINE))
+    return { id: MAGPIE_ENGINE, name: engineEntry(MAGPIE_ENGINE).displayName, protocol: "claude" }
   const preset =
     (command ? engines.find((e) => e.id === command || e.command === command) : undefined) ??
     engines.find((e) => e.builtin && e.protocol === task.vendor) ??
@@ -36,6 +42,12 @@ export function engineFor(
   }
   if (preset) return { id: preset.id, name: preset.name, protocol: preset.protocol }
   return task.vendor ? { id: null, name: task.vendor } : null
+}
+
+function headlessEngineOf(command: string): string | undefined {
+  const words = parseEngineCommand(command)
+  const at = words.indexOf(HEADLESS_SUBCOMMAND)
+  return at >= 0 ? words[at + 1] : undefined
 }
 
 function liveEngine(tabs: TaskStatus["tabs"] | undefined): string | undefined {

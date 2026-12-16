@@ -1,5 +1,5 @@
 import type { HeadlessLive, HeadlessModel } from "@sma1lboy/rove-core/engine/headless/live.ts"
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import type { PickerEngine } from "./engine-dialog.tsx"
 import { headlessLive, liveKey } from "./headless-live.ts"
@@ -224,19 +224,42 @@ export function pickBotModel(
 
 let enginesInFlight: Promise<void> | null = null
 
+export const MAGPIE_ENGINE = "rove.magpie"
+
+export interface MagpieOffer {
+  readonly ready: boolean
+  readonly reason?: "off" | "down" | "refused"
+  readonly models?: readonly { readonly id: string; readonly label?: string }[]
+  readonly icon?: PickerEngine["icon"]
+}
+
 interface BotEngines {
   readonly engines: readonly string[]
   readonly defaultEngine?: string
+  readonly magpie?: MagpieOffer
+}
+
+export const magpieOffer = createStore<MagpieOffer | null>(null)
+
+export function magpieEngineRow(offer: MagpieOffer): PickerEngine {
+  return {
+    id: MAGPIE_ENGINE,
+    name: "Magpie",
+    ready: offer.ready,
+    models: offer.models ?? [],
+    ...(offer.icon ? { icon: offer.icon } : {}),
+  }
 }
 
 export function useBotEngines(model: AppModel) {
   const [offered, setOffered] = useState<BotEngines>({ engines: [] })
-  useEffect(() => {
-    if (!model.client) return
+  const load = useCallback(() => {
     let on = true
-    model.client.request<BotEngines>("bots.engines").then(
+    model.client?.request<BotEngines>("bots.engines").then(
       (reply) => {
-        if (on) setOffered(reply)
+        if (!on) return
+        setOffered(reply)
+        magpieOffer.set(reply.magpie ?? null)
       },
       () => {},
     )
@@ -244,7 +267,8 @@ export function useBotEngines(model: AppModel) {
       on = false
     }
   }, [model])
-  return offered
+  useEffect(() => load(), [load])
+  return { ...offered, reload: load }
 }
 
 export function useKnownEngines(model: AppModel): readonly PickerEngine[] {
@@ -277,7 +301,9 @@ export function useBotRuntime(
   readonly compactWindow: number | null
 } {
   const key = liveKey(task.id, tabId)
-  const engines = useKnownEngines(model)
+  const known = useKnownEngines(model)
+  const magpie = useStore(magpieOffer)
+  const engines = magpie ? [...known.filter((e) => e.id !== MAGPIE_ENGINE), magpieEngineRow(magpie)] : known
   const live = useStore(headlessLive)[key]
   const observed = useStore(sessionModels)[key]
   const optimistic = useStore(botModelOptimistic)[key]

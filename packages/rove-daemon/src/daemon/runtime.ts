@@ -98,7 +98,7 @@ export interface DaemonRuntimeAdapter {
   createEngineTurnDetector(vendor: VendorId): EngineTurnDetectorAdapter
   runWorktreeStatus(worktreePath: string, signal: AbortSignal, baseRef?: string): Promise<WorktreeChanges>
   readEngineContextUsage(vendor: VendorId, sessionId: string): Promise<EngineContextUsage | null>
-  probeEngineContext?(vendor: VendorId, sessionId: string): Promise<void>
+  probeEngineContext?(vendor: VendorId, sessionId: string, taskId?: string): Promise<void>
   maybeAutoStart(orch: DaemonOrchestrator, taskId: string): Promise<string>
   listWorktreeProjects(network: boolean): Promise<unknown[]>
   listUnreadableWorktrees(repo: string): Promise<readonly string[]>

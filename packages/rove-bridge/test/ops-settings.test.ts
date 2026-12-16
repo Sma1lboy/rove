@@ -129,11 +129,13 @@ describe("mods and feedback", () => {
     expect(await listed()).toMatchObject([
       { id: "kanban", installed: false },
       { id: "issues", installed: false },
+      { id: "magpie", installed: false },
     ])
     await run(ops, "builtinMod.setInstalled", { id: "kanban", installed: true })
     expect((await listed()).map((m) => [m.id, m.installed])).toEqual([
       ["kanban", true],
       ["issues", false],
+      ["magpie", false],
     ])
     await expect(run(ops, "builtinMod.setInstalled", { id: "notes", installed: true })).rejects.toThrow(
       "not a first-party mod",

@@ -239,14 +239,15 @@ Press `t` in the TUI sidebar to cycle sort order (`default` manual, `recent` new
 
 ## First-party mods
 
-Kanban and Issues ship with Rove, both off by default. Install them from the **Mods** page in the web/desktop sidebar, TUI **Settings → Mods**, or the CLI:
+Kanban, Issues and Magpie ship with Rove, all off by default. Install them from the **Mods** page in the web/desktop sidebar, TUI **Settings → Mods**, or the CLI:
 
 ```bash
 rove mod install kanban
 rove mod install issues
+rove mod install magpie
 ```
 
-Installed ids live in `~/.rove/builtin-mods.json`. Uninstalling keeps your issue store on disk. See [Mod authoring](./MOD-AUTHORING.md).
+Magpie lets a bot run on any chat model in [Magpie](https://usemagpie.ai) on this computer, with Claude Code as the harness ([Bots on Magpie](./ENGINES.md#bots-on-magpie)). Installed ids live in `~/.rove/builtin-mods.json`. Uninstalling keeps your issue store on disk. See [Mod authoring](./MOD-AUTHORING.md).
 
 ## Provider gateway
 
