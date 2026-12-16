@@ -1,6 +1,8 @@
 import type { Page } from "@playwright/test"
 
 export async function expectExternalOnBotSide(page: Page): Promise<void> {
+  for (const text of ["Nightly build 41", "Noted: build 41"])
+    await page.locator("[data-tp-part=entry]").filter({ hasText: text }).first().waitFor({ timeout: 5_000 })
   const lefts = await page.evaluate(() =>
     ["Nightly build 41", "Noted: build 41"].map((text) => {
       const entry = [...document.querySelectorAll("[data-tp-part=entry]")].find((e) => e.textContent?.includes(text))
