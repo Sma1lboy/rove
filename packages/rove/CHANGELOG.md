@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.9.339
+
+### Patch Changes
+
+- [#3584](https://github.com/Sma1lboy/rove/pull/3584) [`64a45dd`](https://github.com/Sma1lboy/rove/commit/64a45dd5e069c14228fd8e6ba5c359860b455657) **web · cli · daemon** An External messages channel can now go to a bot: each message becomes a turn in that bot's chat, marked with the channel's name. Bind one in Connectors → Inbox or with `rove inbox token add|bind --bot`. Ask a bot for a channel in its chat and it gives you a one-time link to the token, which it never sees. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3579](https://github.com/Sma1lboy/rove/pull/3579) [`75d7edd`](https://github.com/Sma1lboy/rove/commit/75d7edd2b7252ca3159c981a9938c1298f90a020) **web** A bot's open questions above its message box now sit in one card, whatever card they came from: numbered 1, 2, 3… at the top, one question at a time. Picking an answer sends it and moves to the next unanswered one; answered numbers show a tick and can be looked at again but not answered twice, and the card folds away once everything is answered. A double-click or double-tap no longer answers the next question by accident, and long answers wrap instead of running off the card. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3578](https://github.com/Sma1lboy/rove/pull/3578) [`0cd1640`](https://github.com/Sma1lboy/rove/commit/0cd1640bca68b104943bddd25468263aee5d9a0b) **web** Icons in message rows, the inbox, the side panel buttons, the sidebar and the phone header draw the same 1.33px line at every size, and the busiest ones (Copy, Delete, Later, Browser, New group) are drawn a little smaller so they no longer look heavier than the icons next to them. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3580](https://github.com/Sma1lboy/rove/pull/3580) [`61001d2`](https://github.com/Sma1lboy/rove/commit/61001d263674827d375243de70c9b68b1a60de4f) **web** Icons in the composers, sidebar navigation, phone header buttons, search fields, sheets and toasts draw the same 1.33px line as the rest, so a 22px phone icon no longer looks bolder than a 14px one beside it. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3581](https://github.com/Sma1lboy/rove/pull/3581) [`b0933ea`](https://github.com/Sma1lboy/rove/commit/b0933ea6da9b25df747dff39aa7d02053e7595dd) **web** Bot, group, browser, chat and mod views draw their icons with the shared Icon, so icons in one bar share a size and line weight. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3583](https://github.com/Sma1lboy/rove/pull/3583) [`a02b628`](https://github.com/Sma1lboy/rove/commit/a02b628892ba3d7d9d504c48adf13655be21e4f7) **web** The rest of the web views (new session, rail, settings, sessions, welcome) draw their icons with the shared Icon, and the PR state mark is a drawn icon instead of a Nerd Font character. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3575](https://github.com/Sma1lboy/rove/pull/3575) [`8088a80`](https://github.com/Sma1lboy/rove/commit/8088a80061db2453bc009f4f20f36a6a29f46888) **web** Group and thread messages show three quiet actions (Reply, Copy, More) instead of five, with Thread, Add to board and Hand off under More. On a phone, a long press on a message opens every action. Copy buttons across the web app turn into a tick in place for about 1.5 seconds when the copy works, and show an error when the browser refuses. Code blocks in chat get their own Copy button that copies just the code. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3574](https://github.com/Sma1lboy/rove/pull/3574) [`10d6c68`](https://github.com/Sma1lboy/rove/commit/10d6c68b00733c206903573d516789b9d991b2b3) **web** With the session list folded, its buttons at the top left get a backing so they no longer sit on top of the session's text, and the backing behind the buttons at the top right ends where the buttons start instead of hiding the end of the first line. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.338
 
 ### Patch Changes
