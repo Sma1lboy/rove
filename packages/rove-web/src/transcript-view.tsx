@@ -112,7 +112,7 @@ const EntryView = memo(function EntryView(props: {
   const lines = steps.map(row)
   const shots = [...new Set(entry.tools.flatMap((tool) => props.toolImages.get(tool.callId) ?? []))]
   const bad = steps.filter((tool) => props.failed.has(tool.callId) && !props.declined.has(tool.callId)).length
-  const other = entry.via && !entry.via.owner
+  const side = entry.via?.connector === "inbox" ? "assistant" : entry.via && !entry.via.owner ? "other" : entry.role
   if (entry.compaction) return <CompactionRow entry={entry} flash={props.flash} when={timeOf(entry.at)} />
   if (entry.notice) return <NoticeRow entry={entry} flash={props.flash} when={timeOf(entry.at)} />
   const lost = failedLine(entry)
@@ -125,7 +125,7 @@ const EntryView = memo(function EntryView(props: {
     )
   return (
     <article
-      className={s.chatTurnClass({ ...props, role: other ? "other" : entry.role })}
+      className={s.chatTurnClass({ ...props, role: side })}
       data-index={entry.index}
       data-tp-part="entry"
       data-role={entry.role}
@@ -140,7 +140,7 @@ const EntryView = memo(function EntryView(props: {
       )}
       {entry.via && <ViaLabel via={entry.via} />}
       {hasSaid && (
-        <div ref={fresh ? flyFromComposer : undefined} className={s.chatSaidClass(other ? "other" : entry.role, fresh)}>
+        <div ref={fresh && side !== "assistant" ? flyFromComposer : undefined} className={s.chatSaidClass(side, fresh)}>
           {said.text !== "" && (
             <div data-tp-part="entry-text">
               <ReplyMarkdown typing={typing} cards={entry.role === "assistant"} source={said.text} />
