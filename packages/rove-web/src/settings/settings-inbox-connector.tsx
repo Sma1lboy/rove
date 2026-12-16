@@ -1,15 +1,9 @@
-import type { InboxIcon } from "@sma1lboy/rove-core/connectors/inbox-icons.ts"
 import { type ReactNode, useEffect, useState } from "react"
 import { t } from "../i18n/index.ts"
 import {
   BindDialog,
   type BoundBot,
-  type Created,
   EditButton,
-  IconChoices,
-  SecretDialog,
-  botChoices,
-  botsSupported,
   canBind,
   channelError,
   channelIcon,
@@ -17,27 +11,23 @@ import {
   seenAs,
   targetText,
 } from "../inbox/inbox-channel.tsx"
+import { NewTokenDialog } from "../inbox/inbox-new-channel.tsx"
+import { WebhookControls, type WebhookView, recentText } from "../inbox/inbox-webhook.tsx"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import { dayClock, weekdayDayClock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
-import type { RoutinesReply } from "../routines/routines-data.ts"
-import { openConnectors, useNarrow } from "../shell/layout.ts"
+import { useNarrow } from "../shell/layout.ts"
 import { dialog, page, toast } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
 import { ConfirmInline } from "../ui/confirm-inline.tsx"
 import { ConnectorHead } from "../ui/connector-head.tsx"
 import { CONNECTOR_ACTIONS } from "../ui/connectors.ts"
-import { DialogShell, errorText } from "../ui/dialogs.tsx"
-import { ErrorLine } from "../ui/error-line.tsx"
+import { errorText } from "../ui/dialogs.tsx"
 import { Fact } from "../ui/fact.tsx"
-import { FIELD, FIELD_LABEL } from "../ui/form.ts"
 import { Icon } from "../ui/icon.tsx"
-import { DIALOG_BODY } from "../ui/overlay.ts"
-import { Select } from "../ui/select.tsx"
-import { BENTO, ENG_FACTS, SETTINGS_INPUT, SETTINGS_NOTE, TOKEN_RECENT_ROW, bentoCardClass } from "../ui/settings.ts"
+import { BENTO, ENG_FACTS, SETTINGS_NOTE, TOKEN_RECENT_ROW, bentoCardClass } from "../ui/settings.ts"
 import { CardFold } from "../ui/showcase.tsx"
 import { SectionPending, staleClass } from "../ui/stale.tsx"
-import { ACTIONS } from "../ui/text.ts"
 import { InboxConnectorPhone } from "./settings-inbox-phone.tsx"
 
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
@@ -60,16 +50,15 @@ interface TokenRow {
   readonly taskId?: string | null
   readonly bot?: BoundBot | null
   readonly pending?: boolean
+  readonly noToken?: boolean
   readonly issuedAt?: string | null
+  readonly webhook?: WebhookView | null
 }
 
 interface InboxStatus {
   readonly address: { readonly url: string; readonly recipient: string } | null
   readonly tokens: readonly TokenRow[]
 }
-
-const RATES = ["1/m", "10/m", "1/s", "2/s", "5/s"] as const
-const EXPIRES = ["", "7d", "30d", "90d"] as const
 
 const rateText = (perSecond: number): string =>
   perSecond >= 1
@@ -83,143 +72,6 @@ const shortWhen = dayClock
 
 const cardIssue = (row: TokenRow | undefined) =>
   row ? { pending: row.pending === true, expect: seenAs(row) } : { pending: true }
-
-const backToSettings = () => () => openConnectors("inbox")
-
-export function NewTokenDialog({ model }: { model: AppModel }) {
-  const { client } = model
-  const close = backToSettings()
-  const [routines, setRoutines] = useState(
-    () => lastReply<RoutinesReply>(client, "routine.list")?.automations.filter((a) => !a.script) ?? null,
-  )
-  const [name, setName] = useState("")
-  const [icon, setIcon] = useState<InboxIcon>("inbox")
-  const [starts, setStarts] = useState("")
-  const [rate, setRate] = useState<string>("2/s")
-  const [burst, setBurst] = useState("5")
-  const [expires, setExpires] = useState<string>("")
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [created, setCreated] = useState<Created | null>(null)
-  const bots = botChoices(model.tasks.get())
-  useEffect(() => {
-    requestRemembered<RoutinesReply>(client, "routine.list").then(
-      (reply) => setRoutines(reply.automations.filter((a) => !a.script)),
-      () => setRoutines((now) => now ?? []),
-    )
-  }, [client])
-
-  const create = async () => {
-    setBusy(true)
-    setError(null)
-    try {
-      const bot = starts.startsWith("bot:") ? starts.slice(4) : null
-      if (bot && !(await botsSupported(model))) throw new Error(c("inboxBotUnsupported"))
-      const made = await client.request<Created>("inbox.tokenAdd", {
-        name: name.trim(),
-        ...(icon !== "inbox" ? { icon } : {}),
-        ...(bot
-          ? { bot, botTask: bots.find((b) => b.id === bot)?.taskId }
-          : starts === "agent"
-            ? { agent: true }
-            : starts
-              ? { to: `routine:${starts}` }
-              : {}),
-        rate,
-        burst: Number(burst),
-        ...(expires ? { expires } : {}),
-      })
-      if (bot && made.bot?.id !== bot) throw new Error(c("inboxBotUnsupported"))
-      setCreated(made)
-    } catch (err) {
-      setError(channelError(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  if (created) return <SecretDialog created={created} onClose={close} />
-
-  return (
-    <DialogShell title={c("inboxDialogTitle")} onClose={close}>
-      <form
-        className={DIALOG_BODY}
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (name.trim()) void create()
-        }}
-      >
-        <label className={FIELD}>
-          <span className={FIELD_LABEL}>{c("inboxName")}</span>
-          <input
-            className={SETTINGS_INPUT}
-            // biome-ignore lint/a11y/noAutofocus: the dialog's first field
-            autoFocus
-            spellCheck={false}
-            placeholder="Grok Bot"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </label>
-        <IconChoices value={icon} onPick={setIcon} />
-        <div className={FIELD}>
-          <span className={FIELD_LABEL}>{c("inboxPickRoutine")}</span>
-          <Select
-            label={c("inboxPickRoutine")}
-            value={starts}
-            picks={[
-              { value: "", label: c("inboxDeliverOnly") },
-              { value: "agent", label: c("inboxStartsAgent") },
-              ...bots.map((bot) => ({ value: `bot:${bot.id}`, label: c("inboxStartsBot", { name: bot.name }) })),
-              ...(routines ?? []).map((a) => ({ value: a.id, label: c("inboxStartsRoutine", { name: a.name }) })),
-            ]}
-            onPick={setStarts}
-          />
-        </div>
-        {starts.startsWith("bot:") && <p className="m-0 text-warning">{c("inboxBindRisk")}</p>}
-        <div className="flex flex-wrap gap-4">
-          <div className={FIELD}>
-            <span className={FIELD_LABEL}>{c("inboxRate")}</span>
-            <Select
-              label={c("inboxRate")}
-              value={rate}
-              picks={RATES.map((r) => ({ value: r, label: r }))}
-              onPick={setRate}
-            />
-          </div>
-          <label className={FIELD}>
-            <span className={FIELD_LABEL}>{c("inboxBurst")}</span>
-            <input
-              className={`${SETTINGS_INPUT} w-20`}
-              inputMode="numeric"
-              value={burst}
-              onChange={(e) => setBurst(e.target.value.replace(/\D/g, ""))}
-            />
-          </label>
-          <div className={FIELD}>
-            <span className={FIELD_LABEL}>{c("inboxExpiry")}</span>
-            <Select
-              label={c("inboxExpiry")}
-              value={expires}
-              picks={EXPIRES.map((e) => ({
-                value: e,
-                label: e ? c("inboxExpiryDays", { days: Number.parseInt(e, 10) }) : c("inboxExpiryNever"),
-              }))}
-              onPick={setExpires}
-            />
-          </div>
-        </div>
-        <ErrorLine className="m-0">{error}</ErrorLine>
-        <div className={ACTIONS}>
-          <Button onClick={close}>{t("dialog.cancel")}</Button>
-          <Button type="submit" tone="primary" disabled={busy || !name.trim()}>
-            {c("inboxCreate")}
-          </Button>
-        </div>
-      </form>
-    </DialogShell>
-  )
-}
 
 function TokenCard({
   model,
@@ -291,10 +143,13 @@ function TokenCard({
           </Fact>
         )}
         <Fact term={c("inboxToken")}>
-          {row.pending && <span className="text-muted-foreground">{c("inboxPending")}</span>}
-          <Button disabled={busy} onClick={() => (row.pending ? void run(onIssue) : setReissue(true))}>
-            {c(row.pending ? "inboxIssue" : "inboxReissue")}
+          {(row.pending || row.noToken) && <span className="text-muted-foreground">{c("inboxPending")}</span>}
+          <Button disabled={busy} onClick={() => (row.pending || row.noToken ? void run(onIssue) : setReissue(true))}>
+            {c(row.pending || row.noToken ? "inboxIssue" : "inboxReissue")}
           </Button>
+        </Fact>
+        <Fact term={c("hookTitle")}>
+          <WebhookControls model={model} row={row} onDone={onRenamed} />
         </Fact>
         <Fact term={c("inboxRate")}>{limits.join(" · ")}</Fact>
         <Fact term={c("inboxLastUsed")}>
@@ -309,11 +164,7 @@ function TokenCard({
                   <time className="text-subtle" title={when(d.at)}>
                     {shortWhen(d.at)}
                   </time>
-                  <span className={d.accepted ? "text-diff-added" : "text-diff-removed"}>
-                    {d.accepted
-                      ? c(d.reason === "sent_to_bot" ? "inboxSentToBot" : "inboxAccepted")
-                      : c("inboxRefused", { reason: d.reason })}
-                  </span>
+                  <span className={d.accepted ? "text-diff-added" : "text-diff-removed"}>{recentText(d)}</span>
                 </li>
               ))}
             </ul>

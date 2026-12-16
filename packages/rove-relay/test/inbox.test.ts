@@ -25,8 +25,10 @@ class FakeSocket {
     readonly status: number,
     readonly dead = false,
   ) {}
+  frames: Record<string, unknown>[] = []
   send(data: string) {
     if (this.dead) throw new Error("socket closed")
+    this.frames.push(JSON.parse(data))
     const { id } = JSON.parse(data)
     queueMicrotask(
       () => void this.room().webSocketMessage(this as never, JSON.stringify({ t: "ack", id, status: this.status })),
@@ -79,7 +81,19 @@ function relay() {
     const entry = rooms.get(id)!
     entry.state.sockets[0]!.ws.heartbeatAt = new Date()
   }
-  return { online, post, beat }
+  const hook = async (id: string, key: string, body: Uint8Array | string, headers: Record<string, string> = {}) => {
+    const res = await inboxFetch(
+      new Request(`https://relay/in/${id}/h/${key}`, {
+        method: "POST",
+        body,
+        headers: { "CF-Connecting-IP": "9.9.9.9", ...headers },
+      }),
+      env,
+    )
+    return res ? { status: res.status, body: await res.text() } : null
+  }
+  const frames = (id: string) => (rooms.get(id)?.state.sockets[0]?.ws as FakeSocket | undefined)?.frames ?? []
+  return { online, post, beat, hook, frames }
 }
 
 describe("relay inbox", () => {
@@ -135,5 +149,54 @@ describe("relay inbox", () => {
     r.online("strict", 401)
     for (let i = 0; i < 20; i++) await r.post("strict")
     expect((await r.post("strict")).body).toContain("back off")
+  })
+
+  test("a webhook link hands the bridge the raw body and only the allowlisted headers", async () => {
+    const r = relay()
+    const key = "k".repeat(43)
+    r.online("hooked", 202)
+    const body = new Uint8Array([0x7b, 0x22, 0xe6, 0x9e, 0x84, 0x22, 0x7d])
+    const res = await r.hook("hooked", key, body, {
+      "content-type": "application/json",
+      "x-github-event": "push",
+      "x-github-delivery": "d-1",
+      "x-hub-signature-256": `sha256=${"a".repeat(64)}`,
+      authorization: "Bearer not-forwarded",
+      cookie: "c=not-forwarded",
+    })
+    expect(res).toEqual({ status: 202, body: "accepted\n" })
+    const [frame] = r.frames("hooked")
+    expect(frame).toMatchObject({
+      t: "hook",
+      k: key,
+      h: { contentType: "application/json", event: "push", delivery: "d-1", signature: `sha256=${"a".repeat(64)}` },
+    })
+    expect(Object.keys((frame as { h: object }).h).sort()).toEqual(["contentType", "delivery", "event", "signature"])
+    expect(Buffer.from((frame as { b: string }).b, "base64")).toEqual(Buffer.from(body))
+    await r.post("hooked")
+    expect(r.frames("hooked")[1]).toEqual({ t: "msg", id: expect.any(String), b: expect.any(String) })
+  })
+
+  test("a webhook link refuses long headers and bad keys, and passes the bridge's answer through", async () => {
+    const r = relay()
+    const key = "k".repeat(43)
+    r.online("plain", 200)
+    expect(await r.hook("plain", key, "{}", { "x-github-event": "x".repeat(300) })).toEqual({
+      status: 400,
+      body: "bad request\n",
+    })
+    expect(r.frames("plain")).toEqual([])
+    expect(await r.hook("plain", "short", "{}")).toBeNull()
+    expect(await r.hook("plain", key, "{}")).toEqual({ status: 200, body: "ok\n" })
+    const stream = new ReadableStream({
+      start(c) {
+        for (let i = 0; i < 17; i++) c.enqueue(new Uint8Array(64 * 1024))
+        c.close()
+      },
+    })
+    expect(await r.hook("plain", key, stream as never)).toEqual({ status: 413, body: "too large\n" })
+    expect(r.frames("plain")).toHaveLength(1)
+    r.online("typed", 415)
+    expect(await r.hook("typed", key, "a=1")).toEqual({ status: 415, body: "send application/json\n" })
   })
 })

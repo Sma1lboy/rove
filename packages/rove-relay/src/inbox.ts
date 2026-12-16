@@ -8,10 +8,26 @@ const FAIL_WINDOW_MS = 10 * 60_000
 const FAIL_LIMIT = 20
 const BAN_MS = 60 * 60_000
 const ACK_TIMEOUT_MS = 15_000
+const HOOK_ACK_TIMEOUT_MS = 9_000
+const HOOK_HEADER_MAX = 256
+const HOOK_HEADERS = {
+  contentType: "content-type",
+  event: "x-github-event",
+  delivery: "x-github-delivery",
+  signature: "x-hub-signature-256",
+} as const
 const AGENT_SILENCE_MS = 90_000
 const DAILY_MESSAGES = 2000
 const DAILY_BYTES = 32 * 1024 ** 2
-const ACK_STATUSES = new Set([202, 401, 409, 413, 429, 503])
+const ACK_STATUSES = new Set([200, 202, 400, 401, 404, 409, 413, 415, 429, 503])
+const ACK_TEXT: Record<number, string> = {
+  200: "ok",
+  202: "accepted",
+  400: "bad request",
+  404: "not found",
+  409: "not now; retry later",
+  415: "send application/json",
+}
 const HEARTBEAT = JSON.stringify({ t: "hb" })
 
 const text = (body: string, status: number) => new Response(`${body}\n`, { status })
@@ -32,6 +48,42 @@ async function idOfAgentKey(key: string): Promise<string> {
     .replace(/=+$/, "")
 }
 
+async function readCapped(request: Request, max: number): Promise<ArrayBuffer | null> {
+  const reader = request.body?.getReader()
+  if (!reader) return new ArrayBuffer(0)
+  const chunks: Uint8Array[] = []
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.byteLength
+    if (size > max) {
+      await reader.cancel()
+      return null
+    }
+    chunks.push(value)
+  }
+  const out = new Uint8Array(size)
+  let at = 0
+  for (const chunk of chunks) {
+    out.set(chunk, at)
+    at += chunk.byteLength
+  }
+  return out.buffer
+}
+
+function parseHook(raw: string | null): { k: string; h: Record<string, string> } | null {
+  if (!raw) return null
+  try {
+    const v = JSON.parse(raw) as { k?: unknown; h?: unknown }
+    return typeof v.k === "string" && v.h && typeof v.h === "object"
+      ? { k: v.k, h: v.h as Record<string, string> }
+      : null
+  } catch {
+    return null
+  }
+}
+
 export async function inboxFetch(request: Request, env: InboxEnv): Promise<Response | null> {
   const url = new URL(request.url)
   if (url.pathname === "/inbox-agent") {
@@ -40,15 +92,27 @@ export async function inboxFetch(request: Request, env: InboxEnv): Promise<Respo
     const room = env.INBOX_ROOM.get(env.INBOX_ROOM.idFromName(await idOfAgentKey(key)))
     return room.fetch(request)
   }
-  const m = url.pathname.match(/^\/in\/([A-Za-z0-9_-]{1,64})\/?$/)
+  const hook = url.pathname.match(/^\/in\/([A-Za-z0-9_-]{1,64})\/h\/([A-Za-z0-9_-]{43})\/?$/)
+  const m = hook ?? url.pathname.match(/^\/in\/([A-Za-z0-9_-]{1,64})\/?$/)
   if (!m) return null
   if (request.method !== "POST") return new Response("POST only\n", { status: 405, headers: { allow: "POST" } })
   if (Number(request.headers.get("content-length") ?? 0) > INBOX_MAX_BODY) return text("too large", 413)
-  const body = await request.arrayBuffer()
-  if (body.byteLength > INBOX_MAX_BODY) return text("too large", 413)
+  const body = await readCapped(request, INBOX_MAX_BODY)
+  if (!body) return text("too large", 413)
   const ip = request.headers.get("CF-Connecting-IP") ?? "unknown"
   const guard = env.INBOX_GUARD.get(env.INBOX_GUARD.idFromName(ip))
-  return guard.fetch("https://inbox/deliver", { method: "POST", headers: { "x-inbox-id": m[1] }, body })
+  const headers: Record<string, string> = { "x-inbox-id": m[1] as string }
+  if (hook) {
+    const h: Record<string, string> = {}
+    for (const [name, header] of Object.entries(HOOK_HEADERS)) {
+      const value = request.headers.get(header)
+      if (value === null) continue
+      if (value.length > HOOK_HEADER_MAX) return text("bad request", 400)
+      h[name] = value
+    }
+    headers["x-hook"] = JSON.stringify({ k: hook[2], h })
+  }
+  return guard.fetch("https://inbox/deliver", { method: "POST", headers, body })
 }
 
 export class InboxGuard implements DurableObject {
@@ -66,7 +130,12 @@ export class InboxGuard implements DurableObject {
     if (banUntil > now) return text("too many failed requests from this address; back off", 429)
     const id = request.headers.get("x-inbox-id") ?? ""
     const room = this.#env.INBOX_ROOM.get(this.#env.INBOX_ROOM.idFromName(id))
-    const res = await room.fetch("https://inbox/deliver", { method: "POST", body: await request.arrayBuffer() })
+    const hook = request.headers.get("x-hook")
+    const res = await room.fetch("https://inbox/deliver", {
+      method: "POST",
+      ...(hook ? { headers: { "x-hook": hook } } : {}),
+      body: await request.arrayBuffer(),
+    })
     if (res.status === 404 || res.status === 401) {
       const fails = ((await this.#state.storage.get<number[]>("fails")) ?? []).filter((t) => t > now - FAIL_WINDOW_MS)
       fails.push(now)
@@ -113,12 +182,15 @@ export class InboxRoom implements DurableObject {
     if (used.n >= DAILY_MESSAGES || used.bytes + body.byteLength > DAILY_BYTES)
       return text("this inbox used its relay budget for today", 429)
     const id = crypto.randomUUID()
+    const hook = parseHook(request.headers.get("x-hook"))
     const acked = new Promise<number>((resolve) => {
       this.#pending.set(id, resolve)
-      setTimeout(() => resolve(504), ACK_TIMEOUT_MS)
+      setTimeout(() => resolve(504), hook ? HOOK_ACK_TIMEOUT_MS : ACK_TIMEOUT_MS)
     })
     try {
-      agent.send(JSON.stringify({ t: "msg", id, b: b64(body) }))
+      agent.send(
+        JSON.stringify(hook ? { t: "hook", id, k: hook.k, h: hook.h, b: b64(body) } : { t: "msg", id, b: b64(body) }),
+      )
     } catch {
       this.#pending.delete(id)
       return NOT_FOUND()
@@ -127,7 +199,7 @@ export class InboxRoom implements DurableObject {
     const status = await acked
     this.#pending.delete(id)
     if (status === 504) return text("the inbox did not answer in time; retry later", 504)
-    return text(status === 202 ? "accepted" : "refused", status)
+    return text(hook ? (ACK_TEXT[status] ?? "refused") : status === 202 ? "accepted" : "refused", status)
   }
 
   #alive(ws: WebSocket): boolean {

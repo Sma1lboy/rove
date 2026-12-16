@@ -12,6 +12,7 @@ export const en = {
     tokenIssue: "Giving an outside channel a new key",
     tokenRevoke: "Shutting an outside channel",
     tokenEdit: "Renaming an outside channel or changing its icon",
+    tokenWebhook: "Changing an outside channel's webhook",
     rotate: "Moving the inbox to a new address",
     send: "Sending a message to an inbox",
   },
@@ -129,9 +130,9 @@ export const en = {
 
 export const zh: typeof en = {
   inbox: {
-    tokenAdd: "开一个外部消息渠道：{name}",
+    tokenAdd: "开一个外部事件渠道：{name}",
     tokenAddSelf: "开一个直通我的外部渠道：{name}",
-    tokenList: "看看有哪些外部消息渠道",
+    tokenList: "看看有哪些外部事件渠道",
     bindSelf: "接收这 {count} 个渠道的消息",
     bindSelfOne: "接收这个渠道的消息",
     bind: "让 {bot} 接收这 {count} 个渠道的消息",
@@ -141,6 +142,7 @@ export const zh: typeof en = {
     tokenIssue: "给外部渠道换一把新钥匙",
     tokenRevoke: "关掉一个外部渠道",
     tokenEdit: "给外部渠道改名或换图标",
+    tokenWebhook: "改外部渠道的 webhook",
     rotate: "给收件箱换个新地址",
     send: "往一个收件箱发条消息",
   },

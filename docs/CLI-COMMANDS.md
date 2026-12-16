@@ -202,11 +202,13 @@ rove inbox token unbind <id|name>...
 rove inbox token issue <id>
 rove inbox token edit <id|name> [--name <name>] [--icon <icon>|default]
 rove inbox token revoke <id>
+rove inbox token add --name <name> --webhook json|github
+rove inbox token webhook <id|name> on [--github] | rotate | off [--json]
 rove inbox rotate [--server URL]
 rove inbox send <url> --pubkey <key> --token <token> [--kind notify|agent] [--text <text>] [--image <file>]...
 ```
 
-Encrypted relay inbox for external agents. `notify` messages from one token share one row under **External messages** until handed to an agent; `--agent` tokens can start sessions automatically; `--bot` tokens send every message into that bot's chat ([Routines → the inbox](ROUTINES-INBOX.md#send-a-channel-to-a-bot)).
+Webhooks: events from personal assistants, CI and other apps, through an encrypted token or a webhook (GitHub signed or a private JSON link). `notify` messages from one token share one row under **Webhooks** until handed to an agent; `--agent` tokens can start sessions automatically; `--bot` tokens send every message into that bot's chat ([Routines → the inbox](ROUTINES-INBOX.md#send-a-channel-to-a-bot)).
 
 ## bot
 

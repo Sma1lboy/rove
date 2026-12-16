@@ -42,7 +42,7 @@ test("rows left to a bot are marked, read again only when inbox.json changes, an
   }
 })
 
-test("no External messages rows, no read; a daemon without the op hides nothing", async () => {
+test("no Webhooks rows, no read; a daemon without the op hides nothing", async () => {
   const dir = mkdtempSync(join(tmpdir(), "rove-inbox-rows-"))
   const asked: string[] = []
   const client = {

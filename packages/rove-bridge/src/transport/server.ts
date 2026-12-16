@@ -4,6 +4,7 @@ import { WEB_SUBPROTOCOL, offersWebSubprotocol } from "../auth/auth.ts"
 import { pairHello } from "../auth/pair-code.ts"
 import { AREA_OPS } from "../ops/index.ts"
 import { serveThemeBundle } from "../theme/theme-bundle.ts"
+import { inboxHook } from "./inbox-hook.ts"
 import { LocalPortProxy, type ProxyWsConn } from "./local-proxy.ts"
 import { peerOf, sendFrame } from "./peer.ts"
 import {
@@ -95,7 +96,7 @@ async function handleNonUpgradeHttp(
   from: string,
   log: (line: string) => void,
 ): Promise<Response | null> {
-  const hook = await routineHook(deps.api, req, log)
+  const hook = (await routineHook(deps.api, req, log)) ?? (await inboxHook(deps.api, req, log))
   if (hook) return hook
   if (deps.login) {
     const answer = await deps.login.handle(req, server.requestIP(req)?.address ?? "?")

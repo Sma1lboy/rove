@@ -184,6 +184,8 @@ function cliKey(path: readonly string[], a: Args): { key: string; count?: number
         return { key: "inbox.tokenRevoke" }
       case "edit":
         return { key: "inbox.tokenEdit" }
+      case "webhook":
+        return { key: "inbox.tokenWebhook" }
       default:
         return null
     }

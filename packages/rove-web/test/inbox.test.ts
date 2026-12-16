@@ -67,7 +67,7 @@ test("a known closed tab hides its engine item but keeps independent gates and d
   expect(availableAttention(payload, { a: [{ id: "tab-2" }] })).toEqual([gate, delivery])
 })
 
-test("an External messages row whose channel went to a bot leaves the rail until a session opens on it", () => {
+test("a Webhooks row whose channel went to a bot leaves the rail until a session opens on it", () => {
   expect(leftToBot({ inboxBot: true }, undefined)).toBe(true)
   expect(leftToBot({ inboxBot: true }, [])).toBe(true)
   expect(leftToBot({ inboxBot: true }, [{ id: "tab-1" }])).toBe(false)

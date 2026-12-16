@@ -1,26 +1,18 @@
-import { randomBytes, randomUUID } from "node:crypto"
-import { mkdir, writeFile } from "node:fs/promises"
-import { join } from "node:path"
-import { runAutomationOnce } from "../../automations/automation-runner.ts"
-import { botChannelPrompt, externalMessagePrompt } from "../../automations/routine-prompt.ts"
-import { logDaemonError } from "../../infra/crash-log.ts"
+import { externalMessagePrompt } from "../../automations/routine-prompt.ts"
 import { agentPrompt } from "../../stores/inbox/inbox-agent-prompt.ts"
 import type { InboxChannelLike, InboxMessage } from "../../stores/inbox/inbox-messages.ts"
 import {
   type InboxAddress,
   type InboxBotBinding,
-  type InboxImage,
   type InboxToken,
   type InboxTokenView,
-  defaultInboxDir,
-  defaultInboxImagesDir,
   inboxUrl,
+  isPending,
   last24h,
   parseDuration,
   parseRate,
 } from "../../stores/inbox/relay-inbox.ts"
 import { optionalBoolean, optionalNumber, optionalString, requireString } from "../handler-validators.ts"
-import { runnerDepsOf } from "../handlers-automations.ts"
 import type { DaemonHandlerContext, DaemonRequestHandler } from "../handlers.ts"
 import {
   INBOX_EDIT_HANDLER,
@@ -31,42 +23,8 @@ import {
   nameOf,
   nameTaken,
 } from "./handlers-inbox-edit.ts"
-
-const fromToken = (name: string): string => `inbox token \`${name}\``
-export const INBOX_CONNECTOR = "inbox"
-
-const titleNow = (from: string): string => `${from} ${new Date().toLocaleString("sv-SE").slice(5, 16)}`
-
-async function openMessageTask(ctx: DaemonHandlerContext, from: string): Promise<string> {
-  const dir = defaultInboxDir()
-  await mkdir(dir, { recursive: true })
-  const task = await ctx.orch.openDirectoryTask({ dir, title: titleNow(from) })
-  await ctx.orch.setConnector(task.id, INBOX_CONNECTOR)
-  return task.id
-}
-
-async function saveImages(images: readonly InboxImage[]): Promise<string[]> {
-  if (images.length === 0) return []
-  const dir = defaultInboxImagesDir()
-  await mkdir(dir, { recursive: true })
-  return Promise.all(
-    images.map(async (image) => {
-      const ext = image.type === "image/jpeg" ? "jpg" : image.type.slice("image/".length)
-      const path = join(dir, `inbox-${randomBytes(8).toString("hex")}.${ext}`)
-      await writeFile(path, Buffer.from(image.data, "base64"), { mode: 0o600 })
-      return path
-    }),
-  )
-}
-
-async function threadTask(ctx: DaemonHandlerContext, t: InboxToken): Promise<string> {
-  const { tokens } = await inboxStore().read()
-  const open = (await messages().threadsOf(t, tokens)).find((id) => {
-    const task = ctx.orch.getTask(id)
-    return task && !task.archived && !ctx.tabs?.get(id).state?.tabs.length
-  })
-  return open ?? openMessageTask(ctx, t.name)
-}
+import { INBOX_HOOK_HANDLERS, hookModeOf, webhookSecrets, webhookView } from "./handlers-inbox-hook.ts"
+import { INBOX_CONNECTOR, boundBot, fromToken, routeAccepted, startOn } from "./inbox-route.ts"
 
 async function threadOf(id: string): Promise<{ from: string; text: string; all: InboxMessage[] }> {
   const all = await messages().thread(id)
@@ -76,11 +34,6 @@ async function threadOf(id: string): Promise<{ from: string; text: string; all: 
     m.images?.length ? `${m.text}\n\nPictures sent with it: ${m.images.join(", ")}` : m.text
   const text = all.length === 1 ? withImages(last) : all.map((m) => `[${m.at}]\n${withImages(m)}`).join("\n\n")
   return { from: last.from, text, all }
-}
-
-async function startOn(ctx: DaemonHandlerContext, taskId: string, prompt: string): Promise<void> {
-  const outcome = await ctx.runtime.startTaskSessionWithPrompt(ctx.selfLink, taskId, prompt)
-  if (!outcome.started) throw new Error(outcome.error ?? "the engine did not start")
 }
 
 const ID = /^[a-z0-9][a-z0-9_-]{0,31}$/
@@ -111,19 +64,6 @@ function expectOf(payload: unknown): InboxTokenView | undefined {
     createdAt: e.createdAt,
     bot: bot ? { id: bot.id as string, createdAt: bot.createdAt as string } : null,
     ...(issued !== undefined ? { issuedAt: issued } : {}),
-  }
-}
-
-function boundBot(ctx: DaemonHandlerContext, binding: InboxBotBinding | undefined) {
-  if (!binding) return null
-  const bot = ctx.runtime.botInfo?.(binding.id) ?? null
-  const ready = bot?.createdAt === binding.createdAt && !bot.paused
-  return {
-    id: binding.id,
-    createdAt: binding.createdAt,
-    name: bot?.createdAt === binding.createdAt ? bot.name : null,
-    ready,
-    taskId: ready ? (bot.taskId ?? null) : null,
   }
 }
 
@@ -183,7 +123,9 @@ function tokenView(t: InboxToken, ctx: DaemonHandlerContext, now: number, thread
     routineId: t.routineId ?? null,
     routineName: t.routineId ? (ctx.automations.get(t.routineId)?.name ?? null) : null,
     bot: boundBot(ctx, t.bot),
-    pending: t.hash === "",
+    pending: isPending(t),
+    noToken: t.hash === "",
+    webhook: webhookView(t.hook),
     issuedAt: t.issuedAt ?? null,
     ...(t.claim ? { claim: t.claim } : {}),
     rate: t.rate,
@@ -206,7 +148,7 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
       const now = Date.now()
       const threads = await messages().threadsByChannel(file.tokens)
       return {
-        features: ctx.runtime.botInfo && ctx.runtime.deliverToBot ? ["bot"] : [],
+        features: [...(ctx.runtime.botInfo && ctx.runtime.deliverToBot ? ["bot"] : []), "webhook"],
         address: publicAddress(file.address),
         tokens: file.tokens.map((t) => tokenView(t, ctx, now, threads.get(t) ?? [])),
       }
@@ -240,6 +182,8 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
       if (bot && botTask !== undefined && ctx.runtime.botInfo?.(bot.id)?.taskId !== botTask)
         throw new InboxError("that bot changed since you looked; reload and pick again", "STALE")
       const pending = optionalBoolean(payload, "pending") === true
+      const webhook = hookModeOf(payload, "webhook")
+      if (webhook && pending) throw new InboxError("a webhook channel needs no token to be claimed", "BAD_ARGS")
       const rate = parseRate(optionalString(payload, "rate") ?? "2/s")
       if (rate === null) throw new InboxError("--rate is N/s, N/m or N/h", "BAD_RATE")
       const burst = optionalNumber(payload, "burst") ?? 5
@@ -263,11 +207,20 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
         ...(daily !== undefined ? { daily } : {}),
         ...(ttl !== undefined ? { expiresAt: new Date(Date.now() + ttl).toISOString() } : {}),
         ...(pending ? { pending } : {}),
+        ...(webhook ? { hook: webhook } : {}),
       })
       if ("error" in added) {
         if (added.error === "NAME_TAKEN") throw nameTaken(name)
         throw new InboxError(`a channel with id or name ${id} exists; pass another id or revoke it first`, "ID_TAKEN")
       }
+      if (added.key)
+        return {
+          id: added.record.id,
+          name,
+          webhook: webhookView(added.record.hook),
+          bot: boundBot(ctx, bot),
+          ...(await webhookSecrets(added.key, added.secret)),
+        }
       if (added.token === null)
         return {
           id: added.record.id,
@@ -329,6 +282,7 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
     },
   },
   INBOX_EDIT_HANDLER,
+  ...INBOX_HOOK_HANDLERS,
   {
     name: "inbox.tokenIssue",
     async handle(payload, ctx) {
@@ -397,64 +351,7 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
         (bot) => !!ctx.runtime.deliverToBot && boundBot(ctx, bot)?.ready === true,
       )
       if (!verdict.ok) return { status: verdict.status, reason: verdict.reason }
-      const name = verdict.token.name
-      const bot = verdict.token.bot
-      if (bot && ctx.runtime.deliverToBot) {
-        const images = await saveImages(verdict.images)
-        const marker = `[Rove inbox ${verdict.token.id} ${randomUUID()}]`
-        const text = images.length ? `${verdict.text}\n\nPictures sent with it: ${images.join(", ")}` : verdict.text
-        try {
-          await ctx.runtime.deliverToBot(ctx.daemon.socketPath, bot, botChannelPrompt(marker, name, text), {
-            marker,
-            tokenId: verdict.token.id,
-            sender: name,
-            ...(verdict.token.icon ? { icon: verdict.token.icon } : {}),
-            text: verdict.text,
-            images,
-          })
-        } catch (err) {
-          const gone = (err as { code?: unknown }).code === "BOT_UNAVAILABLE"
-          const reason = gone ? "bot_unavailable" : "bot_unreachable"
-          logDaemonError("relay-inbox", err)
-          await inboxStore().refuseAccepted(verdict.token.id, verdict.at, reason)
-          return { status: gone ? 409 : 503, reason }
-        }
-        return { status: 202, reason: "accepted" }
-      }
-      const external = { from: fromToken(name), text: verdict.text }
-      if (!verdict.agent || !verdict.token.routineId) {
-        const taskId = verdict.agent ? await openMessageTask(ctx, name) : await threadTask(ctx, verdict.token)
-        const images = await saveImages(verdict.images)
-        const channel = { id: verdict.token.id, createdAt: verdict.token.createdAt }
-        const icon = verdict.token.icon ? { icon: verdict.token.icon } : {}
-        await messages().add({
-          id: taskId,
-          from: name,
-          ...icon,
-          channel,
-          text: verdict.text,
-          ...(images.length ? { images } : {}),
-        })
-        await ctx.orch.setTitle(taskId, titleNow(name))
-        if (!verdict.agent) await ctx.inbox.record(taskId, "turn-complete", undefined, null)
-        if (verdict.agent)
-          void startOn(ctx, taskId, externalMessagePrompt(external, true)).catch((err: unknown) =>
-            logDaemonError("relay-inbox", err),
-          )
-        return { status: 202, reason: "accepted" }
-      }
-      const automation = ctx.automations.get(verdict.token.routineId)
-      if (!automation) return { status: 409, reason: "routine_unavailable" }
-      void runAutomationOnce(runnerDepsOf(ctx), automation, {
-        scheduledFor: Date.now(),
-        trigger: "webhook",
-        event: {
-          name: "inbox",
-          summary: `inbox token "${name}"`,
-          external,
-        },
-      }).catch((err: unknown) => logDaemonError("relay-inbox", err))
-      return { status: 202, reason: "accepted" }
+      return await routeAccepted(ctx, verdict)
     },
   },
   {

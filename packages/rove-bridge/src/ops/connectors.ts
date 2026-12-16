@@ -53,10 +53,15 @@ export const connectorOps: OpTable = {
     "inbox.tokenEdit",
     "`rove inbox token edit <id> [--name] [--icon]`: only the name or icon changes",
   ),
+  "inbox.tokenWebhook": inboxRpc(
+    "inbox.tokenWebhook",
+    "`rove inbox token webhook <id> on|rotate|off`: a channel's webhook URL (and GitHub secret), shown once",
+    true,
+  ),
   "inbox.tokenRevoke": inboxRpc("inbox.tokenRevoke", "`rove inbox token revoke <id>`", true),
   "inbox.rotate": inboxRpc("inbox.rotate", "`rove inbox rotate`: new id and key, every old address stops", true),
-  "inbox.message": inboxRpc("inbox.message", "the text of an external message's row, by its task id"),
-  "inbox.toAgent": inboxRpc("inbox.toAgent", "start an agent on an external message, in its own row"),
+  "inbox.message": inboxRpc("inbox.message", "the text of an external event's row, by its task id"),
+  "inbox.toAgent": inboxRpc("inbox.toAgent", "start an agent on an external event, in its own row"),
   "mcp.status": mcpRpc("mcp.status", "`rove mcp status`: opt-in local MCP server state", "read"),
   "mcp.configure": mcpRpc(
     "mcp.configure",
