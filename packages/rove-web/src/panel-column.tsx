@@ -1,4 +1,3 @@
-import { IconArrowsDiagonal, IconArrowsDiagonalMinimize2, IconX } from "@tabler/icons-react"
 import { type PointerEvent, type RefObject, Suspense, useRef } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotPanel } from "./bot-panel.tsx"
@@ -27,6 +26,7 @@ import { TermComposer } from "./term-composer.tsx"
 import { engineColorForPack } from "./theme-package/apply.ts"
 import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
+import { Icon } from "./ui/icon.tsx"
 import { COLUMN_TITLE, SIDE_DIVIDER, SIDE_VIEW, iconButton, sideHeadClass } from "./ui/panel.ts"
 
 const SCOPE_LABEL = {
@@ -57,7 +57,7 @@ function WindowButtons({ taskId, kind, expand }: { taskId: string; kind: PanelKi
           aria-pressed={expanded}
           onClick={() => panelExpanded.set(!expanded)}
         >
-          {expanded ? <IconArrowsDiagonalMinimize2 aria-hidden="true" /> : <IconArrowsDiagonal aria-hidden="true" />}
+          {expanded ? <Icon name="collapse" /> : <Icon name="expand" />}
         </button>
       )}
       <button
@@ -67,7 +67,7 @@ function WindowButtons({ taskId, kind, expand }: { taskId: string; kind: PanelKi
         aria-label={t("panel.close")}
         onClick={() => closePanelColumn(taskId, kind)}
       >
-        <IconX aria-hidden="true" />
+        <Icon name="close" />
       </button>
     </>
   )

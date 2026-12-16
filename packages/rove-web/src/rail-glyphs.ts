@@ -1,5 +1,6 @@
 import { type DotLook, dotLook } from "@sma1lboy/rove-core/lib/status-dots.ts"
 import type { RowStatus, TabRow, TaskRow, TaskRowPr } from "rove-bridge/protocol"
+import type { MarkName } from "./ui/glyph.tsx"
 
 export type Tone = "accent" | "muted" | "attention" | "warning" | "success" | "info" | "ink"
 
@@ -71,7 +72,7 @@ export function mostUrgentStatus(tasks: readonly TaskRow[]): RowStatus | undefin
 }
 
 export interface PrMark {
-  readonly glyph: string
+  readonly glyph: MarkName
   readonly tone: "text-success" | "text-warning" | "text-error" | "text-merged" | "text-muted-foreground"
   readonly state: "open" | "merged" | "closed"
   readonly checks?: "conflict" | "failing" | "passing" | "pending"
@@ -79,8 +80,8 @@ export interface PrMark {
 
 export function prMarkOf(pr: TaskRowPr | null | undefined, chip: TaskRow["prChip"] | undefined): PrMark | null {
   if (!pr) return null
-  if (pr.lifecycle === "merged") return { glyph: NERD.prMerged, tone: "text-merged", state: "merged" }
-  if (pr.lifecycle === "closed") return { glyph: NERD.prClosed, tone: "text-muted-foreground", state: "closed" }
+  if (pr.lifecycle === "merged") return { glyph: "pr-merged", tone: "text-merged", state: "merged" }
+  if (pr.lifecycle === "closed") return { glyph: "pr-closed", tone: "text-muted-foreground", state: "closed" }
   if (pr.lifecycle !== "open" && pr.lifecycle !== "ready_to_merge" && pr.lifecycle !== "unknown") return null
   const checks =
     chip === "conflict"
@@ -93,7 +94,7 @@ export function prMarkOf(pr: TaskRowPr | null | undefined, chip: TaskRow["prChip
             ? "pending"
             : undefined
   const tone = checks === "conflict" ? "text-warning" : checks === "failing" ? "text-error" : "text-success"
-  return { glyph: NERD.prOpen, tone, state: "open", ...(checks ? { checks } : {}) }
+  return { glyph: "pr-open", tone, state: "open", ...(checks ? { checks } : {}) }
 }
 
 export function prMark(task: Pick<TaskRow, "pr" | "prChip">): PrMark | null {

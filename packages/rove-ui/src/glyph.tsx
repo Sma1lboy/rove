@@ -11,6 +11,9 @@ import {
   IconDots,
   IconExclamationMark,
   IconFile,
+  IconGitMerge,
+  IconGitPullRequest,
+  IconGitPullRequestClosed,
   IconLink,
   IconMinus,
   IconPinFilled,
@@ -47,6 +50,9 @@ const MARKS = {
   file: IconFile,
   at: IconAt,
   link: IconLink,
+  "pr-open": IconGitPullRequest,
+  "pr-merged": IconGitMerge,
+  "pr-closed": IconGitPullRequestClosed,
 } as const
 
 export type MarkName = keyof typeof MARKS
@@ -54,6 +60,9 @@ export type MarkName = keyof typeof MARKS
 const FIT: Partial<Record<MarkName, string>> = {
   close: "size-[0.7em]",
   more: "size-[1em] -mx-[0.2em]",
+  "pr-open": "size-[1.1em]",
+  "pr-merged": "size-[1.1em]",
+  "pr-closed": "size-[1.1em]",
 }
 
 export function Mark(props: { readonly is: MarkName; readonly className?: string }) {

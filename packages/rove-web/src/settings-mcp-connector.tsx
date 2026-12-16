@@ -1,4 +1,3 @@
-import { IconPlugConnected } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
 import { t } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
@@ -18,6 +17,7 @@ import {
 import { CopiedLabel, CopiedNote, CopyButton, useCopied } from "./ui/copy-button.tsx"
 import { errorText } from "./ui/dialogs.tsx"
 import { Fact } from "./ui/fact.tsx"
+import { Icon } from "./ui/icon.tsx"
 import { PhoneGroup } from "./ui/phone.tsx"
 import { Select } from "./ui/select.tsx"
 import { BENTO, ENG_FACTS, SETTINGS_GROUP_HINT, SETTINGS_GROUP_LABEL, bentoCardClass } from "./ui/settings.ts"
@@ -172,7 +172,7 @@ export function McpConnector({ model }: { model: AppModel }) {
           <div className={look} aria-busy={busyAria}>
             <PhoneGroup>
               <PhoneConnectorHeader
-                icon={<IconPlugConnected className="size-7 flex-none" stroke={1.5} aria-hidden="true" />}
+                icon={<Icon name="plug-connected" size="xl" />}
                 title={c("mcpTitle")}
                 badge={badge}
                 note={c("mcpNote")}
@@ -253,7 +253,7 @@ export function McpConnector({ model }: { model: AppModel }) {
       <div className={BENTO}>
         <div className={`${bentoCardClass(true)} ${look}`} aria-busy={busyAria}>
           <ConnectorHead
-            mark={<IconPlugConnected className="size-7 flex-none" stroke={1.5} aria-hidden="true" />}
+            mark={<Icon name="plug-connected" size="xl" />}
             name={c("mcpTitle")}
             badge={badge && <span className="text-meta text-muted-foreground">{badge}</span>}
             note={c("mcpNote")}

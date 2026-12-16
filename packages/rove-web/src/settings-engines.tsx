@@ -1,5 +1,4 @@
 import { engineListed } from "@sma1lboy/rove-core/engine/engine-health.ts"
-import { IconGripVertical, IconTrash } from "@tabler/icons-react"
 import { type HTMLAttributes, useId, useRef, useState } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { useDropSettle } from "./drop-settle.ts"
@@ -22,6 +21,7 @@ import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
 import { errorText } from "./ui/dialogs.tsx"
 import { EngineIcon, type EngineIconData } from "./ui/engine-icon.tsx"
+import { Icon } from "./ui/icon.tsx"
 import { PhoneGroup } from "./ui/phone.tsx"
 import { Group, Row, Toggle } from "./ui/settings-rows.tsx"
 import {
@@ -223,7 +223,7 @@ function EngineItem(props: {
         )}
         <Chevron right={!props.open} className={engChevronClass(props.open)} />
         <span className={ENG_GRIP} aria-hidden="true">
-          <IconGripVertical size={14} stroke={2} />
+          <Icon name="grip-vertical" />
         </span>
       </div>
       <div className={engCollapseClass(props.open)} inert={!props.open} data-engine-detail="">
@@ -288,7 +288,7 @@ function EngineDetail(props: { id: string; engine: EngineSetting; icon: EngineIc
                     aria-label={t("settings.engines.profileRemove", { name: profile.name })}
                     onClick={() => run("engine.profile.remove", { name: profile.name })}
                   >
-                    <IconTrash aria-hidden="true" />
+                    <Icon name="delete" />
                   </Button>
                 </div>
               ))}

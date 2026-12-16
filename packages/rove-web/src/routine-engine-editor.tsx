@@ -1,5 +1,4 @@
 import { type Automation, routineQueue } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
-import { IconArrowDown, IconArrowUp } from "@tabler/icons-react"
 import { ChangeEngineDialog } from "./engine-dialog.tsx"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
@@ -7,6 +6,7 @@ import { errorMessage } from "./pages-kit.ts"
 import { dialog, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { Mark } from "./ui/glyph.tsx"
+import { Icon } from "./ui/icon.tsx"
 import { Swap } from "./ui/motion.tsx"
 
 type Choice = { vendor: string; model?: string }
@@ -91,7 +91,7 @@ export function routineEngineEditor(props: {
                   disabled={busy || i === 0}
                   onClick={() => move(i, i - 1)}
                 >
-                  <IconArrowUp className="size-3.5" />
+                  <Icon name="arrow-up" />
                 </Button>
                 <Button
                   variant="icon"
@@ -100,7 +100,7 @@ export function routineEngineEditor(props: {
                   disabled={busy || i === choices.length - 1}
                   onClick={() => move(i, i + 1)}
                 >
-                  <IconArrowDown className="size-3.5" />
+                  <Icon name="arrow-down" />
                 </Button>
                 <Button
                   variant="icon"

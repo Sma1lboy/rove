@@ -1,4 +1,3 @@
-import { IconChevronLeft } from "@tabler/icons-react"
 import { type KeyboardEvent as ReactKeyboardEvent, Suspense, useEffect, useRef } from "react"
 import { t, useLocale } from "./i18n/index.ts"
 import { SettingsPaneBody, SettingsSearchPane } from "./lazy-views.tsx"
@@ -12,6 +11,7 @@ import { type SettingsSection, visibleSectionGroups } from "./settings-sections.
 import { useStore } from "./store.ts"
 import { type PageId, dialog, menu, page, settingsAt } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { Icon } from "./ui/icon.tsx"
 import {
   SETTINGS_BODY,
   SETTINGS_CARD,
@@ -22,7 +22,6 @@ import {
   SETTINGS_NAV_LABEL,
   SETTINGS_PAGE_PANE,
   SETTINGS_RAIL_BACK,
-  SETTINGS_RAIL_BACK_MARK,
   SETTINGS_RAIL_HEAD,
   SETTINGS_RAIL_NAV,
   SETTINGS_SCROLL,
@@ -105,7 +104,7 @@ export function SettingsRail({ section, onClose }: { section: SettingsSection; o
     <>
       <div className={SETTINGS_RAIL_HEAD}>
         <Button variant="row" className={SETTINGS_RAIL_BACK} onClick={onClose}>
-          <IconChevronLeft className={SETTINGS_RAIL_BACK_MARK} aria-hidden="true" />
+          <Icon name="chevron-left" size="md" className="text-muted-foreground" />
           <span className="truncate">{backLabel(openPage)}</span>
         </Button>
       </div>

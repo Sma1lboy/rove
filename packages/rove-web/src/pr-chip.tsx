@@ -4,11 +4,13 @@ import type { TaskRow, TaskRowPr } from "rove-bridge/protocol"
 import { t } from "./i18n/index.ts"
 import { isTouch } from "./key-hints.ts"
 import { type PrMark, leadPrMark, prMark, sessionPrMark } from "./rail-glyphs.ts"
+import { Mark } from "./ui/glyph.tsx"
 import { haptic } from "./ui/haptic.ts"
 import {
   PR_CHIP,
   PR_CHIP_COUNT,
   PR_CHIP_FACE,
+  PR_CHIP_GLYPH,
   PR_CHIP_HIT,
   PR_LIST_GLYPH,
   PR_LIST_ITEM,
@@ -80,7 +82,9 @@ function PrSummary({ task, pr, mark }: Entry) {
       <span className={PR_LIST_TITLE}>{pr.title || task.label}</span>
       <span className={PR_LIST_LINE}>
         <span className={`${PR_LIST_STATE} ${mark.tone}`}>
-          <span className={PR_LIST_GLYPH}>{mark.glyph}</span>
+          <span className={PR_LIST_GLYPH}>
+            <Mark is={mark.glyph} />
+          </span>
           {capitalize(t(`rail.pr.state.${mark.state}`))}
         </span>
         <span className={PR_LIST_META}>
@@ -124,7 +128,9 @@ function PrChipSheet({ entries, lead }: { entries: readonly Entry[]; lead: PrMar
         }}
       >
         <span className={`${PR_CHIP_FACE} ${lead.tone}`}>
-          <span className={PR_LIST_GLYPH}>{lead.glyph}</span>
+          <span className={PR_CHIP_GLYPH}>
+            <Mark is={lead.glyph} />
+          </span>
           {entries.length > 1 && <span className={PR_CHIP_COUNT}>{entries.length}</span>}
         </span>
       </span>
@@ -237,7 +243,9 @@ function PrChipCard({ entries, lead, onOpen }: { entries: readonly Entry[]; lead
         else show()
       }}
     >
-      <span className={PR_LIST_GLYPH}>{lead.glyph}</span>
+      <span className={PR_CHIP_GLYPH}>
+        <Mark is={lead.glyph} />
+      </span>
       <span className={PR_CHIP_COUNT}>{entries.length > 1 && entries.length}</span>
       {at &&
         createPortal(

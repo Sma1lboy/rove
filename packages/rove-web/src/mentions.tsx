@@ -88,7 +88,11 @@ const MENTIONS: Readonly<Record<string, MentionKind>> = {
           kind="pr"
           title={`${t(`rail.pr.state.${hit.mark.state}`)} · ${hit.pr.title ?? hit.task.label}`}
           onClick={() => window.open(url, "_blank", "noopener")}
-          lead={<span className={`${PR_LIST_GLYPH} ${hit.mark.tone}`}>{hit.mark.glyph}</span>}
+          lead={
+            <span className={`${PR_LIST_GLYPH} ${hit.mark.tone}`}>
+              <Mark is={hit.mark.glyph} />
+            </span>
+          }
           label={`#${number} ${hit.pr.title ?? hit.task.label}`}
         />
       )

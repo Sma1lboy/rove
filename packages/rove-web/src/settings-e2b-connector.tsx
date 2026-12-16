@@ -1,4 +1,3 @@
-import { IconCloudComputing } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
 import { connectorsChanged } from "./connectors-status.ts"
 import { t } from "./i18n/index.ts"
@@ -11,6 +10,7 @@ import { ConfirmInline } from "./ui/confirm-inline.tsx"
 import { ConnectorHead } from "./ui/connector-head.tsx"
 import { PhoneConfirmSheet, PhoneConnectorActionRow, PhoneConnectorHeader } from "./ui/connectors-phone.tsx"
 import { ErrorLine } from "./ui/error-line.tsx"
+import { Icon } from "./ui/icon.tsx"
 import { PhoneGroup } from "./ui/phone.tsx"
 import { CONFIRM_INLINE, SETTINGS_ACTIONS, SETTINGS_INPUT, SETTINGS_NOTE, bentoCardClass } from "./ui/settings.ts"
 import { SectionPending, staleClass } from "./ui/stale.tsx"
@@ -80,7 +80,7 @@ export function E2bConnector({ model }: { model: AppModel }) {
       <div className={look} aria-busy={(status && stale) || undefined}>
         <PhoneGroup>
           <PhoneConnectorHeader
-            icon={<IconCloudComputing className="size-7 flex-none" stroke={1.5} aria-hidden="true" />}
+            icon={<Icon name="cloud-computing" size="xl" />}
             title={c("e2bTitle")}
             badge={status?.key ? c(`e2bFrom.${status.key}`) : undefined}
             note={c("e2bHint")}
@@ -169,7 +169,7 @@ export function E2bConnector({ model }: { model: AppModel }) {
   return (
     <div className={`${bentoCardClass()} ${look}`} aria-busy={(status && stale) || undefined}>
       <ConnectorHead
-        mark={<IconCloudComputing className="size-7 flex-none" stroke={1.5} aria-hidden="true" />}
+        mark={<Icon name="cloud-computing" size="xl" />}
         name={c("e2bTitle")}
         badge={status?.key && <span className="text-meta text-muted-foreground">{c(`e2bFrom.${status.key}`)}</span>}
         note={c("e2bHint")}

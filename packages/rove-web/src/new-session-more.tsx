@@ -1,4 +1,3 @@
-import { IconAdjustmentsHorizontal } from "@tabler/icons-react"
 import { type ReactNode, useState } from "react"
 import { t } from "./i18n/index.ts"
 import { LaterField } from "./new-session-later.tsx"
@@ -8,6 +7,7 @@ import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
 import * as C from "./ui/composer.ts"
 import { Mark } from "./ui/glyph.tsx"
+import { Icon } from "./ui/icon.tsx"
 import { MenuBackRow } from "./ui/menu-back.tsx"
 
 export function ComposerMore(props: {
@@ -113,7 +113,7 @@ export function AdvancedOptions(props: { open: boolean; onToggle: () => void; ch
         onClick={onToggle}
       >
         <span className="flex h-lh items-center gap-1.5 text-subtle">
-          <IconAdjustmentsHorizontal aria-hidden="true" className="size-4 narrow:size-5" stroke={1.5} />
+          <Icon name="adjustments-horizontal" size="md" narrow="lg" />
           <Chevron className="narrow:hidden" right={!open} />
         </span>
       </Button>

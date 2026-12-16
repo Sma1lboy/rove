@@ -1,6 +1,5 @@
 import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
 import { isDiskFull } from "@sma1lboy/rove-core/lib/error-message.ts"
-import { IconDeviceDesktop } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
 import { type BridgeClient, BridgeRequestError } from "./bridge.ts"
 import { t, useLocale } from "./i18n/index.ts"
@@ -24,7 +23,8 @@ import {
 import { lastReply, requestRemembered } from "./remembered.ts"
 import { tc } from "./tui-copy.ts"
 import { Button } from "./ui/button.tsx"
-import { CHIP_WORD, EMPTY_NOTE, ICON, NOTE } from "./ui/composer.ts"
+import { CHIP_WORD, EMPTY_NOTE, NOTE } from "./ui/composer.ts"
+import { Icon } from "./ui/icon.tsx"
 import { ROW_TITLE_RUNNING } from "./ui/row.ts"
 import { BusyDots } from "./ui/status-dots.tsx"
 
@@ -265,7 +265,7 @@ export function MachineChip({
       title={t("newSession.machine")}
       label={
         <>
-          <IconDeviceDesktop className={ICON} aria-hidden="true" />
+          <Icon name="device-desktop" narrow="lg" />
           <span className={CHIP_WORD}>{name}</span>
         </>
       }

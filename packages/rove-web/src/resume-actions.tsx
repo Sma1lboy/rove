@@ -1,11 +1,11 @@
-import { IconArrowBackUp } from "@tabler/icons-react"
 import { useEffect } from "react"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { useStore } from "./store.ts"
 import { actionDrafts, actionKey, finishAction, newSession, openNewSessionFrom, sourceId } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
-import { RAIL_NAV, RAIL_NAV_ICON, railNavRowClass } from "./ui/page.ts"
+import { Icon } from "./ui/icon.tsx"
+import { RAIL_NAV, railNavRowClass } from "./ui/page.ts"
 
 export function ResumeActions({ model }: { model: AppModel }) {
   const drafts = useStore(actionDrafts)
@@ -45,7 +45,7 @@ export function ResumeActions({ model }: { model: AppModel }) {
             title={`${label} · ${name}`}
             onClick={() => openNewSessionFrom(seed)}
           >
-            <IconArrowBackUp className={`${RAIL_NAV_ICON} text-primary`} aria-hidden="true" />
+            <Icon name="reply" size="md" className="mr-2 text-primary" />
             <span className="shrink-0 font-sans text-title text-primary">{label}</span>
             <span className="ml-1.5 min-w-0 truncate font-sans text-meta">{name}</span>
           </Button>

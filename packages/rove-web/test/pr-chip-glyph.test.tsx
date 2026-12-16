@@ -10,12 +10,10 @@ const task = {
   pr: { lifecycle: "open", checkState: "passing", number: 7 },
 } as TaskRow
 
-test("a pull request icon is set in the icon font wherever the sidebar draws it", () => {
+test("a pull request icon is drawn, not a font character, wherever the sidebar shows it", () => {
   for (const sheet of [false, true]) {
     const html = renderToStaticMarkup(<PrChip tasks={[task]} sheet={sheet} />)
-    const icons = html.match(/[\u{e000}-\u{f8ff}]/gu) ?? []
-    const inIconFont = html.match(/<span class="[^"]*\bfont-mono\b[^"]*">[\u{e000}-\u{f8ff}]<\/span>/gu) ?? []
-    expect(icons.length).toBeGreaterThan(0)
-    expect(inIconFont.length).toBe(icons.length)
+    expect(html).toContain("tabler-icon-git-pull-request")
+    expect(html).not.toMatch(/[\u{e000}-\u{f8ff}]/u)
   }
 })

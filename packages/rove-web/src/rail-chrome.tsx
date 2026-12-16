@@ -1,4 +1,3 @@
-import { IconChevronLeft, IconChevronRight, IconLayoutSidebar } from "@tabler/icons-react"
 import { type ReactNode, memo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { openGroup, useGroups } from "./bot-groups.ts"
@@ -109,7 +108,7 @@ export const RailBar = memo(function RailBar({ model, hidden = false }: { model:
         aria-label={fold}
         onClick={() => railFolded.set(!folded)}
       >
-        <IconLayoutSidebar aria-hidden="true" />
+        <Icon name="layout-sidebar" size="md" />
         {waiting && <span className={ICON_BUTTON_DOT} />}
       </button>
       <button
@@ -120,7 +119,7 @@ export const RailBar = memo(function RailBar({ model, hidden = false }: { model:
         disabled={step(nav, -1, live) < 0}
         onClick={() => go(model, -1)}
       >
-        <IconChevronLeft aria-hidden="true" />
+        <Icon name="chevron-left" size="md" />
       </button>
       <button
         type="button"
@@ -130,7 +129,7 @@ export const RailBar = memo(function RailBar({ model, hidden = false }: { model:
         disabled={step(nav, 1, live) < 0}
         onClick={() => go(model, 1)}
       >
-        <IconChevronRight aria-hidden="true" />
+        <Icon name="chevron-right" size="md" />
       </button>
     </div>
   )

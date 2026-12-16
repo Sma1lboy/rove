@@ -1,10 +1,10 @@
-import { IconPhotoOff } from "@tabler/icons-react"
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { type ImageLoader, imageLoaderFor } from "./transcript-image-store.ts"
 import { LEAVE_MS, closeDialog, dialog } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { Icon } from "./ui/icon.tsx"
 import * as s from "./ui/transcript.ts"
 
 const RELEASE_GRACE_MS = LEAVE_MS + 100
@@ -63,7 +63,7 @@ export function ImageRef({
         data-image-state="failed"
       >
         <span className={s.CHAT_IMAGE_FAILED_LABEL}>
-          <IconPhotoOff aria-hidden="true" />
+          <Icon name="photo-off" />
           <span>{t("transcript.imageFailed")}</span>
         </span>
         <Button variant="link" onClick={() => loader.retry(path)}>
