@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react"
 import { Button } from "./button.tsx"
 import { Chevron } from "./chevron.tsx"
 import { Icon, type IconName } from "./icon.tsx"
-import { EASE_COLORS, Swap } from "./motion.tsx"
+import { EASE_COLORS, Fold, Swap } from "./motion.tsx"
 import { SETTINGS_NAME, SETTINGS_NOTE } from "./settings.ts"
 import { TONE } from "./tone.ts"
 
@@ -90,6 +90,14 @@ export function Example({ label, note, children }: { label: string; note: string
       </div>
       {children}
     </div>
+  )
+}
+
+export function CardFold({ open, row, children }: { open: boolean; row?: boolean; children: ReactNode }) {
+  return (
+    <Fold open={open} className={row ? (open ? "" : "border-t-0!") : "-mt-2.5"}>
+      <div className={row ? "flex flex-col gap-2 px-3 py-2.5" : "flex flex-col gap-2.5 pt-2.5"}>{children}</div>
+    </Fold>
   )
 }
 

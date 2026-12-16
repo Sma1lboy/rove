@@ -44,7 +44,7 @@ type Shown = keyof typeof SHOWN
 function ShowcaseTile() {
   const [at, setAt] = useState<Shown>("chat")
   return (
-    <Tile name="Showcase · PickRow · Example · ExampleBoard" from="ui/showcase.tsx" wide>
+    <Tile name="Showcase · PickRow · Example · CardFold · ExampleBoard" from="ui/showcase.tsx" wide>
       <div className="w-full">
         <Showcase
           shown={at}

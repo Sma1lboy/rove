@@ -31,6 +31,7 @@ import { Icon } from "./ui/icon.tsx"
 import { DIALOG_BODY } from "./ui/overlay.ts"
 import { Select } from "./ui/select.tsx"
 import { BENTO, ENG_FACTS, SETTINGS_INPUT, SETTINGS_NOTE, TOKEN_RECENT_ROW, bentoCardClass } from "./ui/settings.ts"
+import { CardFold } from "./ui/showcase.tsx"
 import { SectionPending, staleClass } from "./ui/stale.tsx"
 import { ACTIONS } from "./ui/text.ts"
 import { dayClock, weekdayDayClock } from "./when.ts"
@@ -407,7 +408,7 @@ export function InboxConnector({ model, example }: { model: AppModel; example?: 
       <div className={`${BENTO} ${status ? staleClass(stale) : ""}`} aria-busy={(status && stale) || undefined}>
         <div className={bentoCardClass(true)}>
           <ConnectorHead mark={<Icon name="inbox" size="xl" />} name={c("inboxTitle")} note={c("inboxNote")} />
-          {!status?.tokens.length && example}
+          {example && <CardFold open={!status?.tokens.length}>{example}</CardFold>}
           <div className={CONNECTOR_ACTIONS}>
             <Button tone="primary" onClick={() => dialog.set(<NewTokenDialog model={model} />)}>
               {c("inboxNew")}

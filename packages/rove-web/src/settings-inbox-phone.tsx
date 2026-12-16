@@ -13,6 +13,7 @@ import {
 import { Icon } from "./ui/icon.tsx"
 import { PhoneFact, PhoneGroup } from "./ui/phone.tsx"
 import { TOKEN_RECENT_ROW } from "./ui/settings.ts"
+import { CardFold } from "./ui/showcase.tsx"
 import { SectionPending, staleClass } from "./ui/stale.tsx"
 import { dayClock, weekdayDayClock } from "./when.ts"
 
@@ -202,7 +203,11 @@ export function InboxConnectorPhone(props: {
               title={c("inboxTitle")}
               note={c("inboxNote")}
             />
-            {!props.status?.tokens.length && props.example && <div className="px-3 py-2.5">{props.example}</div>}
+            {props.example && (
+              <CardFold open={!props.status?.tokens.length} row>
+                {props.example}
+              </CardFold>
+            )}
             {address ? (
               <>
                 <PhoneConnectorStackRow label={c("inboxAddress")}>

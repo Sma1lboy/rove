@@ -21,6 +21,7 @@ import { Icon } from "./ui/icon.tsx"
 import { PhoneGroup } from "./ui/phone.tsx"
 import { Select } from "./ui/select.tsx"
 import { BENTO, ENG_FACTS, bentoCardClass } from "./ui/settings.ts"
+import { CardFold } from "./ui/showcase.tsx"
 import { SectionPending, staleClass } from "./ui/stale.tsx"
 import { Switch } from "./ui/switch.tsx"
 
@@ -177,7 +178,11 @@ export function McpConnector({ model, example }: { model: AppModel; example?: Re
                 badge={badge}
                 note={c("mcpNote")}
               />
-              {!status?.enabled && example && <div className="px-3 py-2.5">{example}</div>}
+              {example && (
+                <CardFold open={!status?.enabled} row>
+                  {example}
+                </CardFold>
+              )}
               {!status && (
                 <SectionPending
                   failed={failed !== null}
@@ -264,7 +269,7 @@ export function McpConnector({ model, example }: { model: AppModel; example?: Re
               onClick={() => status && void configure({ enabled: !status.enabled })}
             />
           </ConnectorHead>
-          {!status?.enabled && example}
+          {example && <CardFold open={!status?.enabled}>{example}</CardFold>}
           {!status && <SectionPending failed={failed !== null} error={failed ?? ""} rows={3} onRetry={retry} />}
           {status && (
             <dl className={`${ENG_FACTS} pl-10 w-narrow:pl-0`}>

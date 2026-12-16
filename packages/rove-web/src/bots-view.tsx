@@ -167,7 +167,7 @@ function TryRole({ names, open }: { names: readonly string[]; open: () => void }
   if (!role) return null
   const name = roleName(role)
   return (
-    <div className={`${bentoCardClass()} mt-4`} data-try-role={role}>
+    <div className={`${bentoCardClass()} mt-4 animate-blur-in motion-reduce:animate-none`} data-try-role={role}>
       <ConnectorHead
         mark={<RoleFace look={ROLES[role]} name={name} className={`${BOT_AVATAR_ROW} mr-px w-narrow:mr-1`} />}
         name={t("bots.tryRole", { name })}
@@ -281,7 +281,7 @@ export function BotsView({ model }: { model: AppModel }) {
                 ))}
               </ul>
             ) : (
-              <div className="my-10 flex flex-col items-center gap-3 text-center text-muted-foreground">
+              <div className="my-10 flex animate-blur-in flex-col items-center gap-3 text-center text-muted-foreground motion-reduce:animate-none">
                 <output>{t(term ? "bots.noMatch" : tab === "hidden" ? "bots.noHidden" : "bots.noVisible")}</output>
                 {term ? (
                   <Button onClick={() => setQuery("")}>{t("bots.clearSearch")}</Button>

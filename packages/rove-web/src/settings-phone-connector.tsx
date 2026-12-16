@@ -25,8 +25,10 @@ import { CopiedLabel, CopiedNote, CopyButton, useCopied, writeClipboard } from "
 import { errorText } from "./ui/dialogs.tsx"
 import { Dots } from "./ui/dots.tsx"
 import { Icon } from "./ui/icon.tsx"
+import { Arrive } from "./ui/motion.tsx"
 import { PhoneGroup } from "./ui/phone.tsx"
 import { SETTINGS_NAME, SETTINGS_NOTE, bentoCardClass, foldClass } from "./ui/settings.ts"
+import { CardFold } from "./ui/showcase.tsx"
 import { SectionPending, staleClass } from "./ui/stale.tsx"
 import { day, dayClock as time } from "./when.ts"
 
@@ -174,7 +176,7 @@ export function PhoneConnector({ model, example }: { model: AppModel; example?: 
   const [open, setOpen] = useState(false)
   const card = useRef<HTMLDivElement>(null)
   const [pairing, setPairing] = useState<Pairing | null>(null)
-  const showExample = !open && !phones?.length && !!example
+  const showExample = !open && !phones?.length
   const show = async () => {
     setPairing(null)
     setOpen(true)
@@ -195,29 +197,35 @@ export function PhoneConnector({ model, example }: { model: AppModel; example?: 
             title={c("phone")}
             note={c("phoneNote")}
           />
-          {showExample && <div className="px-3 py-2.5">{example}</div>}
+          {example && (
+            <CardFold open={showExample} row>
+              {example}
+            </CardFold>
+          )}
           {open && (
-            <div className="flex flex-col items-center gap-3 px-3 py-3 text-center">
-              {pairing ? (
-                <img
-                  className="size-48 flex-none rounded-sm bg-white p-2 motion-safe:animate-qr-in"
-                  alt={c("phoneQrAlt")}
-                  src={`data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(pairing.link, { blackColor: "#000", whiteColor: "#fff" }))}`}
-                />
-              ) : (
-                <output className="flex size-48 flex-none flex-col items-center justify-center gap-2 rounded-sm border-hairline border-dashed border-line text-meta text-muted-foreground">
-                  <Dots />
-                  {c("phoneMaking")}
-                </output>
-              )}
-              {pairing && (
-                <div className="flex w-full min-w-0 flex-col items-center gap-2 text-meta text-muted-foreground motion-safe:animate-rise-in">
-                  <PairCode pairing={pairing} narrow />
-                  <p className="m-0">{c("phoneSecret")}</p>
-                  <p className="m-0">{c("phoneDevice", { device: pairing.device })}</p>
-                </div>
-              )}
-            </div>
+            <Arrive fresh plain leave={() => true}>
+              <div className="flex flex-col items-center gap-3 px-3 py-3 text-center">
+                {pairing ? (
+                  <img
+                    className="size-48 flex-none rounded-sm bg-white p-2 motion-safe:animate-qr-in"
+                    alt={c("phoneQrAlt")}
+                    src={`data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(pairing.link, { blackColor: "#000", whiteColor: "#fff" }))}`}
+                  />
+                ) : (
+                  <output className="flex size-48 flex-none flex-col items-center justify-center gap-2 rounded-sm border-hairline border-dashed border-line text-meta text-muted-foreground">
+                    <Dots />
+                    {c("phoneMaking")}
+                  </output>
+                )}
+                {pairing && (
+                  <div className="flex w-full min-w-0 flex-col items-center gap-2 text-meta text-muted-foreground motion-safe:animate-rise-in">
+                    <PairCode pairing={pairing} narrow />
+                    <p className="m-0">{c("phoneSecret")}</p>
+                    <p className="m-0">{c("phoneDevice", { device: pairing.device })}</p>
+                  </div>
+                )}
+              </div>
+            </Arrive>
           )}
           <PhoneConnectorActionRow tone="accent" onClick={() => (open ? setOpen(false) : void show())}>
             {open ? c("phoneHide") : c("phoneShow")}
@@ -245,7 +253,7 @@ export function PhoneConnector({ model, example }: { model: AppModel; example?: 
     <section>
       <div className={bentoCardClass()} ref={card}>
         <ConnectorHead mark={<Icon name="device-mobile" size="xl" />} name={c("phone")} note={c("phoneNote")} />
-        {showExample && example}
+        {example && <CardFold open={showExample}>{example}</CardFold>}
         <div className={CONNECTOR_ACTIONS}>
           {open ? (
             <Button onClick={() => setOpen(false)}>{c("phoneHide")}</Button>

@@ -25,6 +25,7 @@ import { Mark } from "./ui/glyph.tsx"
 import { PhoneFact, PhoneGroup } from "./ui/phone.tsx"
 import { Select } from "./ui/select.tsx"
 import { ENG_FACTS, SETTINGS_INPUT, SETTINGS_NOTE, bentoCardClass } from "./ui/settings.ts"
+import { CardFold } from "./ui/showcase.tsx"
 import { SectionPending, Stale } from "./ui/stale.tsx"
 import { TONE } from "./ui/tone.ts"
 
@@ -167,7 +168,11 @@ function ChatCard({
             title={c(`${meta.copy}Name`)}
             note={c(`${meta.copy}Description`)}
           />
-          {!row.connected && example && <div className="px-3 py-2.5">{example}</div>}
+          {example && (
+            <CardFold open={!row.connected} row>
+              {example}
+            </CardFold>
+          )}
           {!row.connected && (next ?? !row.connectable) && (
             <div className="px-3 py-2.5">
               <p className="m-0 font-sans text-meta text-muted-foreground">
@@ -291,15 +296,15 @@ function ChatCard({
           </Button>
         )}
       </ConnectorHead>
-      {!row.connected && example}
-      {!row.connected && row.connectable && (
+      {example && <CardFold open={!row.connected}>{example}</CardFold>}
+      <CardFold open={!row.connected && row.connectable === true}>
         <div className={CONNECTOR_ACTIONS}>
           <Button tone="primary" disabled={busy} onClick={() => void connect()}>
             {busy ? c("chatConnecting") : c("chatSetUp", { name: c(`${meta.copy}Name`) })}
           </Button>
           <span className={SETTINGS_NOTE}>{c("chatWho")}</span>
         </div>
-      )}
+      </CardFold>
       {!row.connected && (next ?? !row.connectable) && (
         <p className={`${SETTINGS_NOTE} m-0`}>{c("chatRunInTerminal", { command: next ?? meta.command })}</p>
       )}

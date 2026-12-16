@@ -42,6 +42,7 @@ import {
   SETTINGS_VALUE,
   bentoCardClass,
 } from "./ui/settings.ts"
+import { CardFold } from "./ui/showcase.tsx"
 import { Pending, staleClass } from "./ui/stale.tsx"
 
 const MARK_KEY: Readonly<Record<Exclude<Mark, "loading">, string>> = {
@@ -295,7 +296,11 @@ export function GithubCard({ model, example }: { model: AppModel; example?: Reac
             badge={badge ?? <Pending rows={1} row="h-4" className="w-16" />}
             note={c("githubDescription")}
           />
-          {!rove && example && <div className="px-3 py-2.5">{example}</div>}
+          {example && (
+            <CardFold open={!rove} row>
+              {example}
+            </CardFold>
+          )}
           {!rove && local?.status?.login && (
             <div className="px-3 py-2.5">
               <DeviceFlow login={local.status.login} onCancel={() => void cancel(LOCAL)} />
@@ -348,16 +353,16 @@ export function GithubCard({ model, example }: { model: AppModel; example?: Reac
           </Button>
         )}
       </ConnectorHead>
-      {!rove && example}
+      {example && <CardFold open={!rove}>{example}</CardFold>}
       {!local && <Pending rows={1} row="h-7" />}
-      {!rove && local?.status && !flowing && (
+      <CardFold open={!rove && !!local?.status && !flowing}>
         <div className={CONNECTOR_ACTIONS}>
           <Button tone="primary" disabled={busy} onClick={() => void login(LOCAL)}>
             {c("githubConnect")}
           </Button>
           <span className={SETTINGS_NOTE}>{c("githubUses")}</span>
         </div>
-      )}
+      </CardFold>
       {confirming && (
         <ConfirmInline
           body={c("disconnectBody")}
