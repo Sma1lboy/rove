@@ -318,7 +318,7 @@ Opt-in loopback HTTP MCP server inside `rove-daemon`, **disabled by default**. E
 | `mcp.port` | integer `0`–`65535` | `7879` | Listening port (`0` picks an ephemeral port) |
 | `mcp.mode` | `"full"` \| `"standard"` \| `"readonly"` | `"full"` | Tool permission tier (`full` includes destructive verbs; `standard` blocks them; `readonly` allows reads only) |
 
-Manage via `rove mcp enable|disable|status|token|config` or **Settings → Connectors → Messaging → MCP server**. See [MCP server](./MCP.md).
+Manage via `rove mcp enable|disable|status|token|config` or **Connectors → Local MCP server** in the web client. See [MCP server](./MCP.md).
 
 ## Bots
 

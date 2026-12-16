@@ -6,6 +6,7 @@ export const PAGE_TITLE =
 
 export const PG_TOP =
   "flex items-baseline justify-between gap-4 panel-closed:pr-[var(--shell-inset-right,0px)] [&_.page-title]:m-0"
+export const PG_SUB = "m-0 text-meta text-muted-foreground"
 export const SOURCE_TOP = `${PG_TOP} flex-wrap gap-y-2`
 export const pgHintClass = (mono: boolean): string => `min-w-0 truncate text-meta ${mono ? "" : "leading-[inherit]"}`
 export const PG_ACTIONS = "flex flex-wrap items-center gap-2"

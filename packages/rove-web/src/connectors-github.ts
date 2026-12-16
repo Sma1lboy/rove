@@ -63,7 +63,7 @@ const POLL_MS = 2000
 export const loginBusy = (status: GithubStatus | null | undefined): boolean =>
   status?.login?.state === "pending" || status?.login?.state === "syncing"
 
-export function useGithubConnector(model: AppModel) {
+export function useGithubConnector(model: AppModel, everywhere = true) {
   const { client } = model
   const machines = useMachines(model)
   const [fresh, setProbes] = useState<Readonly<Record<string, Probe>>>({})
@@ -76,7 +76,7 @@ export function useGithubConnector(model: AppModel) {
     }
     return seen
   }, [fresh, machines, client])
-  const onlineKey = machines.flatMap((m) => (m.state === "online" ? [m.alias] : [])).join("\n")
+  const onlineKey = everywhere ? machines.flatMap((m) => (m.state === "online" ? [m.alias] : [])).join("\n") : ""
   const online = useMemo(() => (onlineKey ? onlineKey.split("\n") : []), [onlineKey])
   const busyBefore = useRef(new Set<string>())
 

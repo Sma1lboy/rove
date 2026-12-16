@@ -11,6 +11,15 @@ export type Role = keyof typeof ROLES
 export type Start = Role | "rove" | "own"
 export const ROLE_IDS = Object.keys(ROLES) as Role[]
 
+export const SAMPLED = ["brief", "prs", "review", "research", "rove"] as const satisfies readonly Start[]
+export type Sampled = (typeof SAMPLED)[number]
+export const roleName = (id: Sampled): string => (id === "rove" ? "Rove" : t(`bots.role_${id}`))
+
+export function roleToTry(names: readonly string[]): Role | undefined {
+  const made = new Set(names.map((name) => name.trim().toLowerCase()))
+  return SAMPLED.find((id): id is Role => id !== "rove" && !made.has(roleName(id).toLowerCase()))
+}
+
 export function botStart(start: Start, taken: readonly string[]): { name: string; purpose: string; look?: BotLook } {
   if (start === "rove" || start === "own") return { name: "", purpose: "" }
   const base = t(`bots.role_${start}`)
@@ -41,6 +50,11 @@ export interface BotRole {
   readonly id: string
   readonly name: string
   readonly purpose: string
+}
+
+export interface RoleWithLook {
+  readonly role: BotRole
+  readonly look: BotLook
 }
 
 function freeLook(worn: readonly (BotLook | undefined)[]): BotLook {

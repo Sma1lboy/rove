@@ -3,6 +3,7 @@ import type { RowStatus, TaskRow } from "rove-bridge/protocol"
 import { Button } from "../ui/button.tsx"
 import { PickerMenu, type PickerRow, QueueRows } from "../ui/chat-composer.tsx"
 import { Chip } from "../ui/chip.tsx"
+import { Icon } from "../ui/icon.tsx"
 import { LaunchRailRow } from "../ui/launch-row.tsx"
 import { MC_GROUP } from "../ui/machines.ts"
 import { type Option, OptionRow } from "../ui/option-row.tsx"
@@ -16,9 +17,84 @@ import { SessionPill } from "../ui/session-pill.tsx"
 import { Choice, Group, IntRow, ReadOnlyRow, Row, TextRow, Toggle } from "../ui/settings-rows.tsx"
 import { SETTINGS_GROUP_LABEL } from "../ui/settings.ts"
 import { SheetRow } from "../ui/sheet.tsx"
+import { Example, ExampleBoard, ExampleLine, PickGroup, PickRow, SampleChat, Showcase } from "../ui/showcase.tsx"
 import { StatusDots } from "../ui/status-dots.tsx"
 import { SwipeRow } from "../ui/swipe-row.tsx"
 import { Tile } from "./tile.tsx"
+
+const SHOWN = {
+  chat: {
+    title: "Daily Brief",
+    note: "Catch up across sessions.",
+    example: () => <SampleChat ask="What needs my attention?" by="Daily Brief" answer="PR #228 failed a check." />,
+  },
+  lines: {
+    title: "GitHub",
+    note: "Open pull requests from a session.",
+    example: () => (
+      <>
+        <ExampleLine icon="git-branch" title="fix/coupon-limit" note="storefront · main" />
+        <ExampleLine icon="git-pull-request" title="#228 Clamp coupons" state="Open" tone="success" />
+      </>
+    ),
+  },
+} as const
+type Shown = keyof typeof SHOWN
+
+function ShowcaseTile() {
+  const [at, setAt] = useState<Shown>("chat")
+  return (
+    <Tile name="Showcase · PickRow · Example · CardFold · ExampleBoard" from="ui/showcase.tsx" wide>
+      <div className="w-full">
+        <Showcase
+          shown={at}
+          picker={
+            <PickGroup label="Choose one">
+              {(Object.keys(SHOWN) as Shown[]).map((id) => (
+                <PickRow
+                  key={id}
+                  id={id}
+                  mark={<Icon name={id === "chat" ? "robot" : "brand-github"} size="lg" />}
+                  title={SHOWN[id].title}
+                  note={SHOWN[id].note}
+                  state={id === "lines" ? { text: "@octo" } : undefined}
+                  on={id === at}
+                  onPick={() => setAt(id)}
+                />
+              ))}
+            </PickGroup>
+          }
+        >
+          <Example label={SHOWN[at].title} note="Example">
+            {SHOWN[at].example()}
+          </Example>
+          <ExampleBoard
+            name="Board"
+            note="Example"
+            hint="Select a card to see what happens next."
+            cards={[
+              {
+                lane: "To do",
+                title: "Stale prices",
+                ref: "#231",
+                state: "Dispatch",
+                next: "A session starts on #231.",
+              },
+              {
+                lane: "Done",
+                title: "Refund flow",
+                ref: "#226",
+                state: "Passed",
+                tone: "success",
+                next: "Review the PR.",
+              },
+            ]}
+          />
+        </Showcase>
+      </div>
+    </Tile>
+  )
+}
 
 const st = (kind: RowStatus["kind"], reason?: RowStatus["reason"]): RowStatus => ({
   kind,
@@ -246,6 +322,7 @@ function Pages() {
           <span className="font-mono text-meta text-subtle">{did}</span>
         </div>
       </Tile>
+      <ShowcaseTile />
       <Tile name="pgRowClass (title + when, second line)" from="ui/page.ts">
         <div className={`${PG_LIST} w-full`}>
           {ISSUES.map((issue, i) => (

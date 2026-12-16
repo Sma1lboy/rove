@@ -21,67 +21,16 @@
 <link rel="stylesheet" href="/base.css">
 <link rel="stylesheet" href="/market.css">
 <style>
-.alts{flex-direction:column;align-items:flex-start;gap:6px}
-.alt-row{display:flex;gap:4px 12px;flex-wrap:wrap;align-items:baseline}
 .t-cmd{overflow-wrap:anywhere}
 .steps{margin:0 0 16px;padding-left:24px;max-width:56ch}
 .steps li{margin-bottom:12px}
 .steps code{overflow-wrap:anywhere}
 
-/* catalogue: controls, bot cards, detail view */
-.notice{margin:32px 0 0;max-width:60ch;color:var(--ink-2)}
-.notice.err{color:var(--accent-text)}
-.controls{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;margin:0 0 24px}
-#q{width:min(100%,280px);padding:8px 12px;border:var(--hair) solid var(--rule);border-radius:var(--radius);background:var(--paper);-webkit-appearance:none;appearance:none}
-#q::placeholder{color:var(--ink-3)}
-.count{margin-left:auto;font-size:var(--fs-s);color:var(--ink-2);white-space:nowrap}
-.bot-face{
-  width:112px;height:112px;flex:none;display:grid;place-items:center;padding:4px;
-  border-radius:24px;background:var(--paper-2);border:var(--hair) solid var(--rule);
-}
-.bot-face img{width:100%;height:100%;object-fit:contain;display:block}
-:root[data-theme="dark"] .bot-face{background:#1B1E23}
-@media (prefers-color-scheme:dark){
-  :root[data-theme="auto"] .bot-face{background:#1B1E23}
-}
-.card-desc{flex:1 1 auto;margin:0;color:var(--ink-2);overflow-wrap:anywhere}
-.card-install{
-  display:flex;align-items:flex-start;gap:8px;margin-top:4px;padding:8px 10px;
-  background:var(--paper-2);border:var(--hair) solid var(--rule);border-radius:8px;text-align:left;
-  font-family:var(--font-mono);font-size:var(--fs-s);line-height:1.5;color:var(--ink-2);
-  transition:color .15s var(--ease),border-color .15s var(--ease);
-}
-.card-install:hover{border-color:var(--accent-line);color:var(--ink)}
-.card-install.is-copied{border-color:var(--accent-line);color:var(--accent-text)}
-.card-install .ps{flex:none;color:var(--ink-3)}
-.card-install .cmd{min-width:0;overflow-wrap:anywhere}
-.empty{grid-column:1/-1;margin:0;color:var(--ink-2)}
-.caution{margin:0;max-width:60ch}
-.caution p{margin:0 0 8px}
-
-/* detail view */
-#detail{padding:24px 0 0;min-width:0}
-#detail[hidden]{display:none}
-.det-head{display:flex;align-items:center;gap:20px;margin:24px 0 0;flex-wrap:wrap}
-.det-head .bot-face{width:84px;height:84px;border-radius:20px}
-.det-name{margin:0;font-size:clamp(22px,2.4vw,30px);font-weight:600;line-height:1.2;overflow-wrap:anywhere}
-.det-id{display:block;margin-top:4px;font-family:var(--font-mono);font-size:var(--fs-s);color:var(--ink-3)}
-.det-desc{margin:16px 0 0;max-width:62ch;color:var(--ink-2);overflow-wrap:anywhere}
-.det-facts{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 20px;margin:14px 0 0;font-size:var(--fs-s);color:var(--ink-2)}
-.det-install{width:auto;max-width:100%;margin-top:20px}
-.det-note{margin:10px 0 0;max-width:62ch;font-size:var(--fs-s);color:var(--ink-3)}
-.det-prompt{margin-top:32px;max-width:76ch}
-.det-prompt h3{margin:0 0 10px;font-size:var(--fs-m);font-weight:600}
-.det-prompt pre{
-  margin:0;padding:16px 20px;border:var(--hair) solid var(--rule);border-radius:var(--radius);
-  background:var(--paper-2);font-family:var(--font-mono);font-size:13px;line-height:1.65;
-  color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;
-}
-
-@media (max-width:620px){
-  #q{width:100%}
-  .count{margin-left:0;flex:1 1 100%}
-}
+.instr{max-height:280px;margin:0 0 14px;padding:14px;overflow-y:auto;border:var(--hair) solid var(--rule);border-radius:var(--radius);font-size:14px;line-height:1.55}
+.instr pre{margin:0 0 12px;white-space:pre-wrap;overflow-wrap:anywhere;font-family:inherit}
+.instr h3{margin:0 0 4px;font-size:14px;font-weight:600}
+.instr p{margin:0 0 12px}
+.instr>:last-child{margin-bottom:0}
 </style>
 </head>
 <body>
@@ -107,48 +56,47 @@
 
   <main id="main">
 
-  <section id="top">
-  <section class="hero mk-hero" data-glow>
+  <section class="hero pick-hero" id="top">
     <div class="hero-l">
-      <h1 data-i18n-html="hero.h1">Bots <span class="thin">that stay around on your machine</span></h1>
-      <p class="lede" data-i18n="hero.lede">Personal assistants with their own folder, SOUL.md and MEMORY.md, running on the engine and subscription you already use. Install one with a single command and it greets you on its own.</p>
-
-      <div class="install-wrap">
-        <button class="copy" type="button" data-cmd="rove bot install <url>" aria-label="Copy command: rove bot install <url>">
-          <span class="cmd">rove bot install &lt;url&gt;</span>
-          <span class="hint" data-hint data-i18n="hero.hint">click to copy</span>
-        </button>
-      </div>
-      <p class="alts">
-        <span class="alt-row"><span data-i18n="hero.altRove">Add the Rove bot</span> <button class="alt" type="button" data-cmd="rove api bot-create --template rove">rove api bot-create --template rove</button></span>
-        <span class="alt-row"><span data-i18n="hero.altList">List installed</span> <button class="alt" type="button" data-cmd="rove bot list">rove bot list</button></span>
-      </p>
+      <h1 data-i18n-html="hero.h1">Bots <span class="thin">that remember your work.</span></h1>
+      <p class="lede" data-i18n="hero.lede">Give a recurring job to a local assistant with its own chat and memory.</p>
+      <div class="pick" id="pick" aria-live="polite"></div>
     </div>
-    <canvas class="mk-sculpt" data-fx data-text="[ bots ]" aria-hidden="true"></canvas>
-  </section>
+    <div class="pane"><div class="pane-in" id="sample"></div></div>
   </section>
 
-  <section id="marketplace" class="note wide">
-    <h2 data-i18n="cat.h">Ready to install</h2>
-
-    <div class="controls">
-      <input id="q" type="search" autocomplete="off" placeholder="Search bots…" aria-label="Search bots">
-      <span class="count" id="count"></span>
-    </div>
-
-    <div class="mk-grid" id="grid" aria-live="polite">
-      <div class="mk-skel"></div><div class="mk-skel"></div><div class="mk-skel"></div>
-    </div>
-
-    <div class="txt-col">
-      <p data-i18n-html="cat.p1">Installing writes the bot's <span class="mono">SOUL.md</span> into <span class="mono">~/.rove/bots/&lt;id&gt;/</span> and opens its pinned session, where it greets you on its own. When a request needs code changed, it starts a normal Rove session and brings the result back.</p>
-      <div class="caution">
-        <p><b data-i18n="caut.h">Read the prompt before you install.</b> <span data-i18n="caut.p">Click any card to inspect what goes into SOUL.md. A bot runs on your machine using your local engine and tools.</span></p>
-      </div>
-    </div>
+  <section id="marketplace">
+    <div class="more-head"><h2 data-i18n="cat.h">Choose a job</h2><a href="#bring" data-i18n="cat.bring">Bring your own ↓</a></div>
+    <div class="mk-grid is-mini" id="grid"><div class="mk-card is-wait"></div><div class="mk-card is-wait"></div><div class="mk-card is-wait"></div></div>
   </section>
 
   <div id="guides">
+  <section class="note" id="bring">
+    <h2 data-i18n="bring.h">Bring a bot from another tool, or publish your own.</h2>
+
+    <div class="fig-col">
+      <table>
+        <thead><tr><th data-i18n="bring.th1">Step</th><th data-i18n="bring.th2">What happens</th></tr></thead>
+        <tbody>
+          <tr><th scope="row" class="nb" data-i18n="bring.n1">Package URL</th><td data-i18n="bring.d1">Any public GitHub file (Raw link), gist, or server over HTTPS.</td></tr>
+          <tr><th scope="row" class="nb" data-i18n="bring.n2">Install</th><td data-i18n-html="bring.d2"><span class="mono">rove bot install &lt;url&gt;</span> fetches the JSON and validates its fields.</td></tr>
+          <tr><th scope="row" class="nb" data-i18n="bring.n3">Write SOUL.md</th><td data-i18n-html="bring.d3">Creates <span class="mono">~/.rove/bots/&lt;id&gt;/</span> with your prompt in <span class="mono">SOUL.md</span> and a fresh <span class="mono">MEMORY.md</span>.</td></tr>
+          <tr><th scope="row" class="nb" data-i18n="bring.n4">First hello</th><td data-i18n="bring.d4">Opens the bot's pinned session and the bot speaks first without needing a prompt from you.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="txt-col">
+      <p data-i18n="bring.p1">There is no registry or review queue. Any bot package reachable over HTTPS can be installed directly, and it runs on your own machine with your existing engine and subscription.</p>
+      <p data-i18n="bring.p2">Already have a personal assistant tuned in another product, such as Grok or a ChatGPT custom assistant? Move it over in three steps:</p>
+      <ol class="steps">
+        <li data-i18n-html="bring.s1"><b>Paste its instructions into a package JSON.</b> Copy the persona, tone and rules you wrote into the <code>prompt</code> field, along with an <code>id</code>, <code>name</code> and <code>description</code>.</li>
+        <li data-i18n-html="bring.s2"><b>Put the file at any direct HTTPS link.</b> A public GitHub repository (click <b>Raw</b>), a GitHub Gist, or your own host all work.</li>
+        <li data-i18n-html="bring.s3"><b>Run <code>rove bot install &lt;url&gt;</code>.</b> Rove creates the bot on your machine, writes your prompt into <code>SOUL.md</code>, and the bot greets you on its own.</li>
+      </ol>
+      <p data-i18n-html="bring.p3">Want your bot listed here? Add the <span class="mono">rove-bot</span> topic to a public GitHub repo with a <span class="mono">rove-bot.json</span> at its root or in each folder, or open a PR adding a folder to <a href="https://github.com/Sma1lboy/rove-bots">Sma1lboy/rove-bots</a>. It shows up after the next daily scan; a package that breaks the format above is skipped. More on how bots work: <a href="https://docs.rove.run/rove/bots">docs.rove.run/rove/bots</a>.</p>
+    </div>
+  </section>
   <section class="note" id="format">
     <h2 data-i18n="fmt.h">A bot is one JSON file.</h2>
 
@@ -186,37 +134,7 @@
       </div>
     </div>
   </section>
-
-  <section class="note" id="bring">
-    <h2 data-i18n="bring.h">Bring a bot from another tool, or publish your own.</h2>
-
-    <div class="fig-col">
-      <table>
-        <thead><tr><th data-i18n="bring.th1">Step</th><th data-i18n="bring.th2">What happens</th></tr></thead>
-        <tbody>
-          <tr><th scope="row" class="nb" data-i18n="bring.n1">Package URL</th><td data-i18n="bring.d1">Any public GitHub file (Raw link), gist, or server over HTTPS.</td></tr>
-          <tr><th scope="row" class="nb" data-i18n="bring.n2">Install</th><td data-i18n-html="bring.d2"><span class="mono">rove bot install &lt;url&gt;</span> fetches the JSON and validates its fields.</td></tr>
-          <tr><th scope="row" class="nb" data-i18n="bring.n3">Write SOUL.md</th><td data-i18n-html="bring.d3">Creates <span class="mono">~/.rove/bots/&lt;id&gt;/</span> with your prompt in <span class="mono">SOUL.md</span> and a fresh <span class="mono">MEMORY.md</span>.</td></tr>
-          <tr><th scope="row" class="nb" data-i18n="bring.n4">First hello</th><td data-i18n="bring.d4">Opens the bot's pinned session and the bot speaks first without needing a prompt from you.</td></tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div class="txt-col">
-      <p data-i18n="bring.p1">There is no registry or review queue. Any bot package reachable over HTTPS can be installed directly, and it runs on your own machine with your existing engine and subscription.</p>
-      <p data-i18n="bring.p2">Already have a personal assistant tuned in another product, such as Grok or a ChatGPT custom assistant? Move it over in three steps:</p>
-      <ol class="steps">
-        <li data-i18n-html="bring.s1"><b>Paste its instructions into a package JSON.</b> Copy the persona, tone and rules you wrote into the <code>prompt</code> field, along with an <code>id</code>, <code>name</code> and <code>description</code>.</li>
-        <li data-i18n-html="bring.s2"><b>Put the file at any direct HTTPS link.</b> A public GitHub repository (click <b>Raw</b>), a GitHub Gist, or your own host all work.</li>
-        <li data-i18n-html="bring.s3"><b>Run <code>rove bot install &lt;url&gt;</code>.</b> Rove creates the bot on your machine, writes your prompt into <code>SOUL.md</code>, and the bot greets you on its own.</li>
-      </ol>
-      <p data-i18n-html="bring.p3">Want your bot listed here? Add the <span class="mono">rove-bot</span> topic to a public GitHub repo with a <span class="mono">rove-bot.json</span> at its root or in each folder, or open a PR adding a folder to <a href="https://github.com/Sma1lboy/rove-bots">Sma1lboy/rove-bots</a>. It shows up after the next daily scan; a package that breaks the format above is skipped. More on how bots work: <a href="https://docs.rove.run/rove/bots">docs.rove.run/rove/bots</a>.</p>
-    </div>
-  </section>
   </div>
-
-  <!-- one bot, hash-routed (#id) -->
-  <section id="detail" hidden aria-live="polite"></section>
 
   </main>
 

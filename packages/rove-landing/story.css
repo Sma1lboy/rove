@@ -257,15 +257,18 @@
   letter-spacing:-.025em;margin:0 0 16px;text-wrap:balance;
 }
 .mobile-copy .m-lede{font-size:17px;line-height:1.58;color:var(--ink-2);margin:0 0 28px;max-width:44ch}
-.mobile-points{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:16px}
-.mobile-points li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;align-items:start}
+.mobile-points{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.mobile-points button{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;align-items:center;margin-left:-8px;padding:6px 14px 6px 8px;border:0;border-radius:14px;background:none;text-align:left;transition:background .15s var(--ease),transform .15s var(--ease)}
+.mobile-points button:hover{background:var(--paper-2)}
+.mobile-points button:active{transform:scale(.97)}
+@media (prefers-reduced-motion:reduce){.mobile-points button:active{transform:none}}
 .mp-ic{
   width:34px;height:34px;border-radius:10px;background:var(--paper-2);
-  border:var(--hair) solid var(--rule);display:grid;place-items:center;color:var(--accent-text);
+  border:var(--hair) solid var(--rule);display:grid;place-items:center;color:var(--ink-2);font-family:var(--font-mono);font-size:13px;
 }
-.mp-ic svg{width:17px;height:17px}
-.mobile-points b{display:block;font-size:15px;font-weight:600;color:var(--ink);margin-bottom:2px}
-.mobile-points div>span{display:block;font-size:14px;line-height:1.5;color:var(--ink-2)}
+.mobile-points b{font-size:16px;font-weight:500;color:var(--ink)}
+.pair-note{display:grid;text-align:left;justify-items:start;gap:4px;margin:20px 0 0;padding-top:18px;border-top:var(--hair) solid var(--rule);color:var(--ink-2)}
+.pair-note b{color:var(--ink)}
 
 /* Dual Phone Stage */
 .phones{

@@ -24,6 +24,7 @@
     var vh = window.innerHeight;
     queued = false;
     tracks.forEach(function (tr) {
+      if (tr.free && tr.held) return;
       var box = tr.free ? tr.focus.getBoundingClientRect() : null;
       var done = box ? (vh * 0.85 - (box.top + box.height / 2)) / (vh * 0.6) : (tr.top - (tr.sec.getBoundingClientRect().top + tr.off)) / tr.travel;
       var beat = Math.max(1, Math.min(tr.beats, 1 + Math.floor(done * tr.beats)));
@@ -38,6 +39,14 @@
     tracks.push({ sec: sec, pin: pin, beats: beats, set: set, beat: 0, top: 0, off: 0, travel: 1, free: false, focus: sec.querySelector('[data-focus]') || pin });
   }
 
+  function jump(sec, beat) {
+    var tr = tracks.filter(function (x) { return x.sec === sec; })[0];
+    if (!tr) return;
+    if (tr.free) { tr.held = true; tr.beat = beat; tr.set(beat); return; }
+    window.scrollBy({ top: tr.sec.getBoundingClientRect().top + tr.off - tr.top + (beat - 0.5) / tr.beats * tr.travel, behavior: still ? 'auto' : 'smooth' });
+  }
+
+  var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var idle = 0;
   window.addEventListener('scroll', function () {
     document.documentElement.classList.add('is-scrolling');
@@ -89,7 +98,16 @@
   }
 
   var mobile = document.getElementById('mobile');
-  if (mobile) scrub(mobile, 3, function (n) { mobile.setAttribute('data-mbeat', String(n)); });
+  if (mobile) {
+    var points = mobile.querySelectorAll('[data-beat]');
+    scrub(mobile, 3, function (n) {
+      mobile.setAttribute('data-mbeat', String(n));
+      points.forEach(function (p) { p.setAttribute('aria-pressed', String(Number(p.getAttribute('data-beat')) === n)); });
+    });
+    points.forEach(function (p) {
+      p.addEventListener('click', function () { jump(mobile, Number(p.getAttribute('data-beat'))); });
+    });
+  }
 
   var handoff = document.getElementById('handoff');
   if (handoff) scrub(handoff, 4, function (n) { handoff.setAttribute('data-hbeat', String(n)); });

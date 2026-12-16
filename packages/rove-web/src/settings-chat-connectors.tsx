@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { type ReactNode, useEffect, useState } from "react"
 import { connectorBotName, connectorBots } from "./bot-directory.ts"
 import { handConnector } from "./connector-handoff.tsx"
 import { t } from "./i18n/index.ts"
@@ -17,28 +17,21 @@ import {
   PhoneConnectorHeader,
   PhoneConnectorInlineEdit,
   PhoneConnectorLink,
-  PhoneConnectorSection,
   PhoneConnectorStackRow,
 } from "./ui/connectors-phone.tsx"
+import { CONNECTOR_ACTIONS } from "./ui/connectors.ts"
 import { Fact } from "./ui/fact.tsx"
 import { Mark } from "./ui/glyph.tsx"
 import { PhoneFact, PhoneGroup } from "./ui/phone.tsx"
 import { Select } from "./ui/select.tsx"
-import {
-  BENTO,
-  ENG_FACTS,
-  SETTINGS_GROUP_HINT,
-  SETTINGS_GROUP_LABEL,
-  SETTINGS_INPUT,
-  SETTINGS_NOTE,
-  bentoCardClass,
-} from "./ui/settings.ts"
+import { ENG_FACTS, SETTINGS_INPUT, SETTINGS_NOTE, bentoCardClass } from "./ui/settings.ts"
+import { CardFold } from "./ui/showcase.tsx"
 import { SectionPending, Stale } from "./ui/stale.tsx"
 import { TONE } from "./ui/tone.ts"
 
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
 
-interface ChatStatus {
+export interface ChatStatus {
   readonly id: string
   readonly connectable?: boolean
   readonly connected: boolean
@@ -56,9 +49,9 @@ const CHAT: Readonly<Record<string, { readonly copy: string; readonly command: s
   lark: { copy: "lark", command: "rove lark connect" },
 }
 
-function ChatMark({ id }: { id: string }) {
+export function ChatMark({ id, className = "size-7" }: { id: string; className?: string }) {
   return (
-    <svg className="size-7 flex-none" viewBox="0 0 16 16" aria-hidden="true">
+    <svg className={`${className} flex-none`} viewBox="0 0 16 16" aria-hidden="true">
       {id === "lark" ? (
         <path
           fill="currentColor"
@@ -117,7 +110,12 @@ function BotPick(props: { model: AppModel; row: ChatStatus; onPick: (taskId: str
   )
 }
 
-function ChatCard({ model, row, reload }: { model: AppModel; row: ChatStatus; reload: () => Promise<void> }) {
+function ChatCard({
+  model,
+  row,
+  reload,
+  example,
+}: { model: AppModel; row: ChatStatus; reload: () => Promise<void>; example?: ReactNode }) {
   const narrow = useNarrow()
   const { client } = model
   const meta = CHAT[row.id] as { copy: string; command: string }
@@ -170,6 +168,11 @@ function ChatCard({ model, row, reload }: { model: AppModel; row: ChatStatus; re
             title={c(`${meta.copy}Name`)}
             note={c(`${meta.copy}Description`)}
           />
+          {example && (
+            <CardFold open={!row.connected} row>
+              {example}
+            </CardFold>
+          )}
           {!row.connected && (next ?? !row.connectable) && (
             <div className="px-3 py-2.5">
               <p className="m-0 font-sans text-meta text-muted-foreground">
@@ -179,7 +182,7 @@ function ChatCard({ model, row, reload }: { model: AppModel; row: ChatStatus; re
           )}
           {!row.connected && row.connectable && (
             <PhoneConnectorActionRow tone="accent" disabled={busy} onClick={() => void connect()}>
-              {busy ? c("chatConnecting") : c("connect")}
+              {busy ? c("chatConnecting") : c("chatSetUp", { name: c(`${meta.copy}Name`) })}
             </PhoneConnectorActionRow>
           )}
           {row.connected && (
@@ -287,22 +290,23 @@ function ChatCard({ model, row, reload }: { model: AppModel; row: ChatStatus; re
   return (
     <div className={bentoCardClass()}>
       <ConnectorHead mark={<ChatMark id={row.id} />} name={c(`${meta.copy}Name`)} note={c(`${meta.copy}Description`)}>
-        {row.connected ? (
+        {row.connected && (
           <Button disabled={busy} onClick={() => setConfirming(true)}>
             {c("disconnect")}
           </Button>
-        ) : (
-          row.connectable && (
-            <Button tone="primary" disabled={busy} onClick={() => void connect()}>
-              {busy ? c("chatConnecting") : c("connect")}
-            </Button>
-          )
         )}
       </ConnectorHead>
+      {example && <CardFold open={!row.connected}>{example}</CardFold>}
+      <CardFold open={!row.connected && row.connectable === true}>
+        <div className={CONNECTOR_ACTIONS}>
+          <Button tone="primary" disabled={busy} onClick={() => void connect()}>
+            {busy ? c("chatConnecting") : c("chatSetUp", { name: c(`${meta.copy}Name`) })}
+          </Button>
+          <span className={SETTINGS_NOTE}>{c("chatWho")}</span>
+        </div>
+      </CardFold>
       {!row.connected && (next ?? !row.connectable) && (
-        <p className={`${SETTINGS_NOTE} m-0 pl-10 w-narrow:pl-0`}>
-          {c("chatRunInTerminal", { command: next ?? meta.command })}
-        </p>
+        <p className={`${SETTINGS_NOTE} m-0`}>{c("chatRunInTerminal", { command: next ?? meta.command })}</p>
       )}
       {row.connected && (
         <dl className={`${ENG_FACTS} pl-10 w-narrow:pl-0`}>
@@ -385,8 +389,7 @@ function ChatCard({ model, row, reload }: { model: AppModel; row: ChatStatus; re
   )
 }
 
-export function ChatConnectors({ model }: { model: AppModel }) {
-  const narrow = useNarrow()
+export function ChatConnector({ model, id, example }: { model: AppModel; id: string; example?: ReactNode }) {
   const { client } = model
   const [rows, setRows] = useState(() => lastReply<{ connectors: ChatStatus[] }>(client, "connectors.chat")?.connectors)
   const [stale, setStale] = useState(rows !== undefined)
@@ -412,35 +415,17 @@ export function ChatConnectors({ model }: { model: AppModel }) {
         failed={failed !== null}
         error={failed ?? ""}
         rows={3}
-        className="pt-4"
         onRetry={() => {
           setFailed(null)
           void reload()
         }}
       />
     )
-  const known = rows.filter((row) => CHAT[row.id])
-  if (known.length === 0) return null
-  if (narrow) {
-    return (
-      <PhoneConnectorSection label={c("chat")} hint={c("chatHint")}>
-        <Stale stale={stale} className="flex flex-col gap-3">
-          {known.map((row) => (
-            <ChatCard key={row.id} model={model} row={row} reload={reload} />
-          ))}
-        </Stale>
-      </PhoneConnectorSection>
-    )
-  }
+  const row = rows.find((one) => one.id === id)
+  if (!row || !CHAT[id]) return null
   return (
-    <section className="flex flex-col pt-4">
-      <h2 className={SETTINGS_GROUP_LABEL}>{c("chat")}</h2>
-      <p className={SETTINGS_GROUP_HINT}>{c("chatHint")}</p>
-      <Stale stale={stale} className={BENTO}>
-        {known.map((row) => (
-          <ChatCard key={row.id} model={model} row={row} reload={reload} />
-        ))}
-      </Stale>
-    </section>
+    <Stale stale={stale}>
+      <ChatCard model={model} row={row} reload={reload} example={example} />
+    </Stale>
   )
 }

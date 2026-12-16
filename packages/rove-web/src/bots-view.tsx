@@ -6,9 +6,11 @@ import { GroupChat } from "./bot-group-chat.tsx"
 import { groupMenu, newGroup } from "./bot-group-dialog.tsx"
 import { GroupFace, GroupSub } from "./bot-group-rows.tsx"
 import { canGroup, useGroups } from "./bot-groups.ts"
+import { RoleBrowser, RoleFace } from "./bot-role-browser.tsx"
+import { ROLES, roleName, roleToTry } from "./bot-start.ts"
 import { workerErrorBadge } from "./bot-working.tsx"
 import { openNewBot } from "./bots-dialog.tsx"
-import { botAction, botNeedsCount, botStatusLabel, loadBotFace } from "./bots.ts"
+import { botAction, botNeedsCount, botStatusLabel, isBot, loadBotFace } from "./bots.ts"
 import { t } from "./i18n/index.ts"
 import { InboxDialog } from "./lazy-views.tsx"
 import type { AppModel } from "./model.ts"
@@ -20,11 +22,13 @@ import { useStore } from "./store.ts"
 import { archiveFlow } from "./task-flows.tsx"
 import { tc } from "./tui-copy.ts"
 import { botGroupFocus, botGroupFrom, dialog, page } from "./ui.ts"
-import { BOT_AVATAR, BOT_AVATAR_HERO, BOT_ROW_TEXT } from "./ui/bot.ts"
+import { BOT_AVATAR, BOT_AVATAR_ROW, BOT_ROW_TEXT } from "./ui/bot.ts"
 import { Button } from "./ui/button.tsx"
+import { ConnectorHead } from "./ui/connector-head.tsx"
 import { Icon } from "./ui/icon.tsx"
 import { EASE_COLORS } from "./ui/motion.tsx"
-import { PAGE_SCROLL, PAGE_TITLE, PG_ACTIONS, PG_PENDING, PG_TOOLBAR, PG_TOP } from "./ui/page.ts"
+import { PAGE_SCROLL, PAGE_TITLE, PG_ACTIONS, PG_PENDING, PG_SUB, PG_TOOLBAR, PG_TOP } from "./ui/page.ts"
+import { bentoCardClass } from "./ui/settings.ts"
 import { Pending, SectionPending, staleClass } from "./ui/stale.tsx"
 import { Tabs } from "./ui/tabs.tsx"
 import { ToolbarSearch } from "./ui/toolbar-search.tsx"
@@ -158,6 +162,23 @@ function GroupRows({ model, term, open }: { model: AppModel; term: string; open:
   )
 }
 
+function TryRole({ names, open }: { names: readonly string[]; open: () => void }) {
+  const role = roleToTry(names)
+  if (!role) return null
+  const name = roleName(role)
+  return (
+    <div className={`${bentoCardClass()} mt-4 animate-blur-in motion-reduce:animate-none`} data-try-role={role}>
+      <ConnectorHead
+        mark={<RoleFace look={ROLES[role]} name={name} className={`${BOT_AVATAR_ROW} mr-px w-narrow:mr-1`} />}
+        name={t("bots.tryRole", { name })}
+        note={t("bots.quoted", { text: t(`bots.ask_${role}`) })}
+      >
+        <Button onClick={open}>{t("bots.seeRoles")}</Button>
+      </ConnectorHead>
+    </div>
+  )
+}
+
 export function BotsView({ model }: { model: AppModel }) {
   const payload = useStore(model.tasks)
   const root = usePageFocus()
@@ -165,6 +186,7 @@ export function BotsView({ model }: { model: AppModel }) {
   const setGroup = (id: string | null) => botGroupFocus.set(id)
   const [tab, setTab] = useState<"visible" | "hidden" | "groups">(() => (group ? "groups" : "visible"))
   const [query, setQuery] = useState("")
+  const [browsing, setBrowsing] = useState(false)
   const { visible, hidden, empty, term, rows } = botDirectory(payload, tab === "hidden" ? tab : "visible", query)
   const openGroup = (id: string) => {
     setTab("groups")
@@ -178,48 +200,54 @@ export function BotsView({ model }: { model: AppModel }) {
   usePageKeys((e) => {
     if (e.key !== "Escape" && e.key !== "q" && !(e.ctrlKey && e.key === "c")) return false
     if (group) back()
+    else if (browsing && !empty) setBrowsing(false)
     else page.set(null)
     return true
   })
   if (group) return <GroupChat key={group} model={model} id={group} back={back} />
+  const roles = !!payload && (empty || browsing)
+  const names = [...(payload?.tasks ?? []), ...(payload?.archived ?? [])].filter(isBot).map((task) => task.label)
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes focus for page navigation
     <div className={`group/pane ${PAGE_SCROLL}`} tabIndex={0} ref={root}>
-      <div>
+      <div className="mx-auto w-full max-w-5xl">
         <div className={`${PG_TOP} items-center narrow:items-start`}>
           <h1 className={PAGE_TITLE}>{t("bots.manager")}</h1>
           <div className={PG_ACTIONS}>
-            {payload && (
-              <Button
-                onClick={() => {
-                  setQuery("")
-                  newGroup(model)
-                }}
-              >
-                {t("bots.newGroup")}
-              </Button>
+            {roles ? (
+              <>
+                {!empty && <Button onClick={() => setBrowsing(false)}>{t("bots.mine")}</Button>}
+                <Button onClick={() => openNewBot(model, undefined, "own")}>{t("bots.custom")}</Button>
+              </>
+            ) : (
+              <>
+                {payload && (
+                  <Button
+                    onClick={() => {
+                      setQuery("")
+                      newGroup(model)
+                    }}
+                  >
+                    {t("bots.newGroup")}
+                  </Button>
+                )}
+                <Button tone="primary" className="gap-1.5" onClick={() => setBrowsing(true)}>
+                  <Icon name="add" />
+                  {t("bots.fresh")}
+                </Button>
+              </>
             )}
-            <Button tone="primary" className="gap-1.5" onClick={() => openNewBot(model)}>
-              <Icon name="add" />
-              {t("bots.fresh")}
-            </Button>
           </div>
         </div>
         {!payload ? (
           <Pending rows={3} row="h-18" className={PG_PENDING} />
+        ) : roles ? (
+          <>
+            <p className={`${PG_SUB} narrow:mb-3`}>{t("bots.about")}</p>
+            <RoleBrowser model={model} first={roleToTry(names)} />
+          </>
         ) : (
           <>
-            {empty && tab !== "groups" && (
-              <div className="mt-16 flex flex-col items-center gap-2 text-center">
-                <BotAvatar task={{ repo: "rove" }} className={BOT_AVATAR_HERO} followEyes />
-                <strong>{t("bots.introHead")}</strong>
-                <span className="max-w-72 text-muted-foreground">{t("bots.intro")}</span>
-                <Button tone="primary" className="mt-1 gap-1.5" onClick={() => openNewBot(model)}>
-                  <Icon name="add" />
-                  {t("bots.first")}
-                </Button>
-              </div>
-            )}
             <div data-align-controls className={PG_TOOLBAR}>
               <Tabs
                 className={TOOLBAR_HEIGHT}
@@ -241,7 +269,7 @@ export function BotsView({ model }: { model: AppModel }) {
             </div>
             {tab === "groups" ? (
               <GroupRows model={model} term={term} open={openGroup} />
-            ) : empty ? null : rows.length ? (
+            ) : rows.length ? (
               <ul key={tab} className={`m-0 list-none p-0 ${staleClass(!model.hasLiveTasks())}`}>
                 {rows.map((task) => (
                   <BotRow
@@ -253,10 +281,16 @@ export function BotsView({ model }: { model: AppModel }) {
                 ))}
               </ul>
             ) : (
-              <output className="block my-10 text-center text-muted-foreground">
-                {t(term ? "bots.noMatch" : tab === "hidden" ? "bots.noHidden" : "bots.noVisible")}
-              </output>
+              <div className="my-10 flex animate-blur-in flex-col items-center gap-3 text-center text-muted-foreground motion-reduce:animate-none">
+                <output>{t(term ? "bots.noMatch" : tab === "hidden" ? "bots.noHidden" : "bots.noVisible")}</output>
+                {term ? (
+                  <Button onClick={() => setQuery("")}>{t("bots.clearSearch")}</Button>
+                ) : (
+                  tab === "visible" && <Button onClick={() => setTab("hidden")}>{t("bots.showHidden")}</Button>
+                )}
+              </div>
             )}
+            {tab === "visible" && !term && <TryRole names={names} open={() => setBrowsing(true)} />}
           </>
         )}
       </div>

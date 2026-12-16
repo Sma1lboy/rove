@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { type ReactNode, useState } from "react"
 import { t } from "./i18n/index.ts"
 import { type BoundBot, canBind, targetText } from "./inbox-channel.tsx"
 import {
@@ -10,8 +10,10 @@ import {
   PhoneConnectorSection,
   PhoneConnectorStackRow,
 } from "./ui/connectors-phone.tsx"
+import { Icon } from "./ui/icon.tsx"
 import { PhoneFact, PhoneGroup } from "./ui/phone.tsx"
 import { TOKEN_RECENT_ROW } from "./ui/settings.ts"
+import { CardFold } from "./ui/showcase.tsx"
 import { SectionPending, staleClass } from "./ui/stale.tsx"
 import { dayClock, weekdayDayClock } from "./when.ts"
 
@@ -173,6 +175,7 @@ function PhoneTokenCard({
 }
 
 export function InboxConnectorPhone(props: {
+  example?: ReactNode
   status: InboxPhoneStatus | null
   stale: boolean
   failed: string | null
@@ -189,13 +192,22 @@ export function InboxConnectorPhone(props: {
   const address = props.status?.address
   return (
     <>
-      <PhoneConnectorSection label={c("inbox")} hint={c("inboxHint")}>
+      <PhoneConnectorSection>
         <div
           className={`flex flex-col gap-3 ${props.status ? staleClass(props.stale) : ""}`}
           aria-busy={(props.status && props.stale) || undefined}
         >
           <PhoneGroup>
-            <PhoneConnectorHeader title={c("inboxTitle")} note={c("inboxNote")} />
+            <PhoneConnectorHeader
+              icon={<Icon name="inbox" size="xl" />}
+              title={c("inboxTitle")}
+              note={c("inboxNote")}
+            />
+            {props.example && (
+              <CardFold open={!props.status?.tokens.length} row>
+                {props.example}
+              </CardFold>
+            )}
             {address ? (
               <>
                 <PhoneConnectorStackRow label={c("inboxAddress")}>

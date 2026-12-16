@@ -25,7 +25,7 @@ rove weixin login
 
 A running daemon picks up the new binding within seconds without restarting. The account that scans becomes the **owner** and is the only sender Rove answers by default.
 
-The web client shows connection status under **Connectors → Chat**; binding and unbinding happen in the terminal. A new binding is connected to no bot until you pick one (or pass `--bot`).
+The web client shows connection status under **Connectors → WeChat**; binding and unbinding happen in the terminal. A new binding is connected to no bot until you pick one (or pass `--bot`).
 
 ## The bot that answers
 
@@ -34,7 +34,7 @@ WeChat is one bot's way in. A plain message you send from WeChat goes to the bot
 Connect WeChat to a bot in either place:
 
 - In the web app, open the bot's panel and press the line under **WeChat**. Press it again to disconnect.
-- Under **Connectors → Chat**, pick the bot in **Answered by**.
+- Under **Connectors → WeChat**, pick the bot in **Answered by**.
 
 ```bash
 rove weixin login --bot scout   # bind and connect in one step

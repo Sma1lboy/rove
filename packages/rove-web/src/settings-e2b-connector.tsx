@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react"
+import { type ReactNode, useEffect, useState } from "react"
 import { connectorsChanged } from "./connectors-status.ts"
 import { t } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
-import { lastReply, requestRemembered } from "./remembered.ts"
+import { lastReply, remember, requestRemembered } from "./remembered.ts"
 import { useStore } from "./store.ts"
 import { Button } from "./ui/button.tsx"
 import { ConfirmInline } from "./ui/confirm-inline.tsx"
@@ -13,6 +13,7 @@ import { ErrorLine } from "./ui/error-line.tsx"
 import { Icon } from "./ui/icon.tsx"
 import { PhoneGroup } from "./ui/phone.tsx"
 import { CONFIRM_INLINE, SETTINGS_ACTIONS, SETTINGS_INPUT, SETTINGS_NOTE, bentoCardClass } from "./ui/settings.ts"
+import { CardFold } from "./ui/showcase.tsx"
 import { SectionPending, staleClass } from "./ui/stale.tsx"
 import { Switch } from "./ui/switch.tsx"
 
@@ -23,7 +24,7 @@ export interface E2bStatus {
 
 const c = (key: string): string => t(`settings.connectors.${key}`)
 
-export function E2bConnector({ model }: { model: AppModel }) {
+export function E2bConnector({ model, example }: { model: AppModel; example?: ReactNode }) {
   const narrow = useNarrow()
   const [status, setStatus] = useState<E2bStatus | null>(() => lastReply<E2bStatus>(model, "e2b.status") ?? null)
   const [key, setKey] = useState("")
@@ -58,7 +59,7 @@ export function E2bConnector({ model }: { model: AppModel }) {
     setBusy(true)
     setError(null)
     try {
-      setStatus(await model.client.request<E2bStatus>(op, args))
+      setStatus(remember(model, "e2b.status", undefined, await model.client.request<E2bStatus>(op, args)))
       setStale(false)
       setKey("")
       setConfirming(false)
@@ -85,35 +86,38 @@ export function E2bConnector({ model }: { model: AppModel }) {
             badge={status?.key ? c(`e2bFrom.${status.key}`) : undefined}
             note={c("e2bHint")}
           />
+          {example && (
+            <CardFold open={!status?.key} row>
+              {example}
+            </CardFold>
+          )}
           {!status && (
             <SectionPending failed={failed !== null} error={failed ?? ""} rows={2} className="px-3" onRetry={retry} />
           )}
+          <CardFold open={!!status && !status.key} row>
+            <input
+              className={`${SETTINGS_INPUT} w-full text-display`}
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              aria-label={c("e2bKeyField")}
+              placeholder={c("e2bKeyField")}
+              value={key}
+              disabled={busy}
+              onChange={(e) => setKey(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && connect()}
+            />
+            <p className={`m-0 ${SETTINGS_NOTE}`}>
+              {c("e2bGetKey")}{" "}
+              <a href="https://e2b.dev/dashboard?tab=keys" target="_blank" rel="noreferrer">
+                e2b.dev
+              </a>
+            </p>
+          </CardFold>
           {status && !status.key && (
-            <>
-              <div className="flex flex-col gap-2 px-3 py-2.5">
-                <input
-                  className={`${SETTINGS_INPUT} w-full text-display`}
-                  type="password"
-                  autoComplete="off"
-                  spellCheck={false}
-                  aria-label={c("e2bKeyField")}
-                  placeholder={c("e2bKeyField")}
-                  value={key}
-                  disabled={busy}
-                  onChange={(e) => setKey(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && connect()}
-                />
-                <p className={`m-0 ${SETTINGS_NOTE}`}>
-                  {c("e2bGetKey")}{" "}
-                  <a href="https://e2b.dev/dashboard?tab=keys" target="_blank" rel="noreferrer">
-                    e2b.dev
-                  </a>
-                </p>
-              </div>
-              <PhoneConnectorActionRow tone="accent" disabled={busy || !key.trim()} onClick={connect}>
-                {busy ? c("e2bChecking") : c("e2bConnect")}
-              </PhoneConnectorActionRow>
-            </>
+            <PhoneConnectorActionRow tone="accent" disabled={busy || !key.trim()} onClick={connect}>
+              {busy ? c("e2bChecking") : c("e2bConnect")}
+            </PhoneConnectorActionRow>
           )}
           {error && (
             <div className="px-3 py-2.5">
@@ -188,44 +192,34 @@ export function E2bConnector({ model }: { model: AppModel }) {
             )}
           </span>
         )}
-        {!status && (
-          <SectionPending
-            failed={failed !== null}
-            error={failed ?? ""}
-            rows={1}
-            row="h-8"
-            className="w-56"
-            onRetry={retry}
-          />
-        )}
-        {status && !status.key && (
-          <span className="flex min-w-0 items-stretch gap-2.5">
-            <input
-              className={`${SETTINGS_INPUT} w-56 w-narrow:min-w-0 w-narrow:flex-1`}
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              aria-label={c("e2bKeyField")}
-              placeholder={c("e2bKeyField")}
-              value={key}
-              disabled={busy}
-              onChange={(e) => setKey(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && connect()}
-            />
-            <Button tone="primary" disabled={busy || !key.trim()} onClick={connect}>
-              {busy ? c("e2bChecking") : c("e2bConnect")}
-            </Button>
-          </span>
-        )}
       </ConnectorHead>
-      {status && !status.key && (
+      {example && <CardFold open={!status?.key}>{example}</CardFold>}
+      {!status && <SectionPending failed={failed !== null} error={failed ?? ""} rows={1} row="h-8" onRetry={retry} />}
+      <CardFold open={!!status && !status.key}>
+        <div className="flex min-w-0 items-stretch gap-2.5">
+          <input
+            className={`${SETTINGS_INPUT} min-w-0 flex-1`}
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            aria-label={c("e2bKeyField")}
+            placeholder={c("e2bKeyField")}
+            value={key}
+            disabled={busy}
+            onChange={(e) => setKey(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && connect()}
+          />
+          <Button tone="primary" disabled={busy || !key.trim()} onClick={connect}>
+            {busy ? c("e2bChecking") : c("e2bConnect")}
+          </Button>
+        </div>
         <p className={`m-0 ${SETTINGS_NOTE}`}>
           {c("e2bGetKey")}{" "}
           <a href="https://e2b.dev/dashboard?tab=keys" target="_blank" rel="noreferrer">
             e2b.dev
           </a>
         </p>
-      )}
+      </CardFold>
       {confirming && status?.key === "saved" && (
         <ConfirmInline
           body={c("e2bDisconnectBody")}

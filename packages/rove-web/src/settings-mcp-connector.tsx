@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { type ReactNode, useEffect, useState } from "react"
 import { t } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
@@ -20,7 +20,8 @@ import { Fact } from "./ui/fact.tsx"
 import { Icon } from "./ui/icon.tsx"
 import { PhoneGroup } from "./ui/phone.tsx"
 import { Select } from "./ui/select.tsx"
-import { BENTO, ENG_FACTS, SETTINGS_GROUP_HINT, SETTINGS_GROUP_LABEL, bentoCardClass } from "./ui/settings.ts"
+import { BENTO, ENG_FACTS, bentoCardClass } from "./ui/settings.ts"
+import { CardFold } from "./ui/showcase.tsx"
 import { SectionPending, staleClass } from "./ui/stale.tsx"
 import { Switch } from "./ui/switch.tsx"
 
@@ -71,7 +72,7 @@ function stdioCommand(mode: McpMode): string {
   return mode === "full" ? "rove mcp" : `rove mcp serve --mode ${mode}`
 }
 
-export function McpConnector({ model }: { model: AppModel }) {
+export function McpConnector({ model, example }: { model: AppModel; example?: ReactNode }) {
   const narrow = useNarrow()
   const { client } = model
   const open = useStore(client.conn).state === "open"
@@ -168,7 +169,7 @@ export function McpConnector({ model }: { model: AppModel }) {
   if (narrow) {
     return (
       <>
-        <PhoneConnectorSection label={c("mcp")} hint={c("mcpHint")}>
+        <PhoneConnectorSection>
           <div className={look} aria-busy={busyAria}>
             <PhoneGroup>
               <PhoneConnectorHeader
@@ -177,6 +178,11 @@ export function McpConnector({ model }: { model: AppModel }) {
                 badge={badge}
                 note={c("mcpNote")}
               />
+              {example && (
+                <CardFold open={!status?.enabled} row>
+                  {example}
+                </CardFold>
+              )}
               {!status && (
                 <SectionPending
                   failed={failed !== null}
@@ -247,9 +253,7 @@ export function McpConnector({ model }: { model: AppModel }) {
   }
 
   return (
-    <section className="flex flex-col pt-4">
-      <h2 className={SETTINGS_GROUP_LABEL}>{c("mcp")}</h2>
-      <p className={SETTINGS_GROUP_HINT}>{c("mcpHint")}</p>
+    <section>
       <div className={BENTO}>
         <div className={`${bentoCardClass(true)} ${look}`} aria-busy={busyAria}>
           <ConnectorHead
@@ -265,6 +269,7 @@ export function McpConnector({ model }: { model: AppModel }) {
               onClick={() => status && void configure({ enabled: !status.enabled })}
             />
           </ConnectorHead>
+          {example && <CardFold open={!status?.enabled}>{example}</CardFold>}
           {!status && <SectionPending failed={failed !== null} error={failed ?? ""} rows={3} onRetry={retry} />}
           {status && (
             <dl className={`${ENG_FACTS} pl-10 w-narrow:pl-0`}>
