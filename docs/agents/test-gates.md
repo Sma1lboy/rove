@@ -24,6 +24,7 @@ The owner's PRs get two gates: local `bun run pre-pr` and the cloud `unit-gate` 
 | `web:align` | if rove-web `src` or the check changed | same | no | no | no |
 | chat open (`e2e:chat-open`) | if a chat's loading code, the demo or the check changed | same | no | no | no |
 | bot return on a phone (`e2e:bot-return`) | if the phone list, a group chat, drafts, the demo or the check changed | same | no | no | no |
+| bot questions in one card (`e2e:bot-asks`) | if the question cards, the chat message box, the bot panel, the Inbox peek, the demo or the check changed | same | no | no | no |
 | script tests (`scripts/*.test.mjs`) | yes | yes | no | no | 3 files |
 | typecheck | tsgo | tsgo | no | tsc and tsgo | tsc and tsgo |
 | lint | yes | yes | no | yes | yes |

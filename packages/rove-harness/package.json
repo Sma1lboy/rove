@@ -18,6 +18,7 @@
     "e2e:overlays": "bun e2e/web-overlays.ts",
     "e2e:chat-open": "bun e2e/web-chat-open.ts",
     "e2e:bot-return": "bun e2e/web-bot-return.ts",
+    "e2e:bot-asks": "bun e2e/web-bot-asks.ts",
     "bench:chat": "bun e2e/web-chat-bench.ts",
     "visual": "ROVE_VISUAL=1 playwright test e2e/sandbox.spec.ts",
     "visual:serve": "ROVE_VISUAL=1 bun e2e/visual-serve.ts",

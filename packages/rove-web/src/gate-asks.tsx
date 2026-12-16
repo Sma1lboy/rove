@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import type { GateRow } from "rove-bridge/protocol"
 import { answerGate } from "./inbox-peek.ts"
 import type { AppModel } from "./model.ts"
@@ -26,24 +26,41 @@ export function gateGroups(gates: readonly GateRow[]): GateRow[][] {
 export function useGateSteps(model: AppModel, gates: readonly GateRow[]) {
   const [answered, setAnswered] = useState<ReadonlyMap<string, Answered>>(new Map())
   const [at, setAt] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const gone = [...answered.values()].map((a) => a.gate).filter((gate) => !gates.some((g) => g.id === gate.id))
-  const steps = [...gates, ...gone].sort(raised)
-  const current = steps.find((g) => g.id === at) ?? steps.find((g) => !answered.has(g.id)) ?? steps[0]
+  const [last, setLast] = useState<string | null>(null)
+  const [sending, setSending] = useState<GateRow | null>(null)
+  const inFlight = useRef(false)
+  const open = gates.filter((g) => !answered.has(g.id))
+  const held = [...answered.values()].map((a) => a.gate)
+  if (sending) held.push(sending)
+  const gone = open.length || sending ? held.filter((gate) => !gates.some((g) => g.id === gate.id)) : []
+  const steps = [...gates, ...new Map(gone.map((g) => [g.id, g])).values()].sort(raised)
+  const from = steps.findIndex((g) => g.id === last)
+  const next = [...steps.slice(from + 1), ...steps.slice(0, from + 1)].find((g) => !answered.has(g.id))
+  const current = steps.find((g) => g.id === (at ?? sending?.id)) ?? next ?? steps[0]
+  const done = open.length === 0 && !sending
+  useEffect(() => {
+    if (!done) return
+    setAt(null)
+    setLast(null)
+    if ([...answered.keys()].some((id) => !gates.some((g) => g.id === id)))
+      setAnswered(new Map([...answered].filter(([id]) => gates.some((g) => g.id === id))))
+  }, [done, answered, gates])
   const answer = async (reply: GateAnswer): Promise<boolean> => {
-    if (!current || busy || answered.has(current.id)) return false
-    setBusy(true)
-    const ok = await answerGate(model, current.id, reply)
-    setBusy(false)
+    const gate = current
+    if (!gate || inFlight.current || answered.has(gate.id)) return false
+    inFlight.current = true
+    setSending(gate)
+    const ok = await answerGate(model, gate.id, reply)
+    inFlight.current = false
+    setSending(null)
     if (!ok) return false
-    const next = new Map(answered).set(current.id, { ...reply, gate: current })
-    setAnswered(next)
-    const from = steps.indexOf(current)
-    const after = [...steps.slice(from + 1), ...steps.slice(0, from)].find((g) => !next.has(g.id))
-    setAt(after?.id ?? current.id)
+    setAnswered((prev) => new Map(prev).set(gate.id, { ...reply, gate }))
+    setLast(gate.id)
+    setAt((viewing) => (viewing === null || viewing === gate.id ? null : viewing))
     return true
   }
-  return { steps, current, answered, answer, busy, go: setAt }
+  const slidFrom = at === null && !sending ? last : null
+  return { steps, current, answered, answer, busy: sending !== null, done, slidFrom, go: setAt }
 }
 
 export type GateSteps = ReturnType<typeof useGateSteps>
@@ -73,6 +90,7 @@ export function GateChoices({
   className: string
   size?: ButtonSize
 }) {
+  const firstPress = useRef<{ gate: string; at: number } | null>(null)
   const gate = steps.current
   if (!gate) return null
   const done = steps.answered.get(gate.id)
@@ -80,7 +98,7 @@ export function GateChoices({
     <>
       {done && "text" in done && <p className={BOT_ASK_CONTEXT}>✓ {done.text}</p>}
       <div className={className}>
-        {gate.options.map((option) => {
+        {gate.options.map((option, at) => {
           const chosen = !!done && "option" in done && done.option === option.key
           return (
             <Button
@@ -90,8 +108,17 @@ export function GateChoices({
               tone={chosen ? "primary" : undefined}
               aria-pressed={done ? chosen : undefined}
               disabled={steps.busy || (!!done && !chosen)}
-              className="whitespace-nowrap"
-              onClick={done ? undefined : () => void steps.answer({ option: option.key })}
+              className="max-w-full text-left whitespace-normal wrap-anywhere"
+              onClick={
+                done
+                  ? undefined
+                  : (e) => {
+                      const first = firstPress.current
+                      if (e.detail > 1 && first?.gate === steps.slidFrom && first.at === at) return
+                      firstPress.current = { gate: gate.id, at }
+                      void steps.answer({ option: option.key })
+                    }
+              }
             >
               {option.key === gate.recommended && <Mark is="star" className="mr-1" />}
               {option.label}
@@ -103,8 +130,7 @@ export function GateChoices({
   )
 }
 
-function GateAsk({ model, gates }: { model: AppModel; gates: readonly GateRow[] }) {
-  const steps = useGateSteps(model, gates)
+function GateCard({ steps }: { steps: GateSteps }) {
   const gate = steps.current
   if (!gate) return null
   return (
@@ -117,6 +143,28 @@ function GateAsk({ model, gates }: { model: AppModel; gates: readonly GateRow[] 
   )
 }
 
+function GateAsk({ model, gates }: { model: AppModel; gates: readonly GateRow[] }) {
+  return <GateCard steps={useGateSteps(model, gates)} />
+}
+
 export function GateAsks({ model, gates }: { model: AppModel; gates: readonly GateRow[] }) {
   return gateGroups(gates).map((group) => <GateAsk key={group[0]?.group ?? group[0]?.id} model={model} gates={group} />)
+}
+
+export function ComposerAsks({
+  model,
+  gates,
+  className,
+}: {
+  model: AppModel
+  gates: readonly GateRow[]
+  className: string
+}) {
+  const steps = useGateSteps(model, gates)
+  if (steps.done) return null
+  return (
+    <div className={className}>
+      <GateCard steps={steps} />
+    </div>
+  )
 }

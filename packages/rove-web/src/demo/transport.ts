@@ -270,6 +270,9 @@ class DemoSocket {
       answer,
       reads,
       load: demoLoad,
+      put: (op: string, value: Json) => {
+        ops[op] = value
+      },
       push: (event: string, data: Json) => this.onmessage?.({ data: JSON.stringify({ event, data }) }),
       say: (role: string, text: string) => this.said(role, text),
     })

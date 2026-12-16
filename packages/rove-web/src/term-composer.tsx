@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { flushSync } from "react-dom"
 import { AttachPicker, AttachmentThumbs, useAttachments, useFileDrop, withRefs } from "./attachments.tsx"
+import { isBot } from "./bots.ts"
 import { EngineChips, ModeChip, QueueList, reclaimStopped, useChatPicker, useQueue } from "./chat-tools.tsx"
 import { composerTakesFocus, focusAfterText, focusOwner, overlayOpen, typingGoesToComposer } from "./esc-interrupt.ts"
-import { GateAsks } from "./gate-asks.tsx"
+import { ComposerAsks, GateAsks } from "./gate-asks.tsx"
 import { headlessLive, liveKey } from "./headless-live.ts"
 import { t } from "./i18n/index.ts"
 import { composing } from "./ime.ts"
@@ -366,19 +367,18 @@ export function TermComposer({
       onSend={() => void send()}
     />
   )
-  if (gates.length === 0)
-    return (
-      <>
-        {ctrl}
-        {bar}
-      </>
-    )
   return (
     <>
       {ctrl}
-      <div className={GATE_STACK}>
-        <GateAsks model={model} gates={gates} />
-      </div>
+      {chat && isBot(task) ? (
+        <ComposerAsks key={taskId} model={model} gates={gates} className={GATE_STACK} />
+      ) : (
+        gates.length > 0 && (
+          <div className={GATE_STACK}>
+            <GateAsks model={model} gates={gates} />
+          </div>
+        )
+      )}
       {bar}
     </>
   )
