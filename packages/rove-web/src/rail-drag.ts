@@ -14,8 +14,11 @@ import {
   dropsOn,
   previewDrop,
 } from "./rail-blocks.ts"
+import { railGroup } from "./rail-group.ts"
+import { placePin } from "./rail-pins.ts"
 import { useRowSlide } from "./rail-slide.ts"
 import { BOTS_KEY, type NavRow, type SortMode, isNoProject } from "./rail.ts"
+import { useStore } from "./store.ts"
 import { tc } from "./tui-copy.ts"
 import { toast } from "./ui.ts"
 
@@ -45,6 +48,9 @@ export const noGhost = (): HTMLImageElement => {
   return blank
 }
 
+const nested = (row: NavRow | undefined): boolean =>
+  (row?.kind === "task" || row?.kind === "pane" || row?.kind === "round") && row.depth > 1
+
 export function useRowDrag(
   model: AppModel,
   tasks: readonly TaskRow[],
@@ -62,22 +68,32 @@ export function useRowDrag(
   const slots = useRef(new Map<string, { top: number; gap: number; height: number }>())
   const blockHeight = useRef(0)
   const lastY = useRef(0)
-  const latest = useRef({ tasks, enabled, sortOf, railSortNow })
-  latest.current = { tasks, enabled, sortOf, railSortNow }
+  const grouping = useStore(railGroup)
+  const pinsOnly = grouping === "latest"
+  const latest = useRef({ tasks, enabled, sortOf, railSortNow, pinsOnly })
+  latest.current = { tasks, enabled: enabled && grouping !== "state", sortOf, railSortNow, pinsOnly }
   const dragCache = useRef(new Map<string, DragProps>())
   const set = (next: Drag | null) => {
     live.current = next
     setDrag(next)
   }
   const taskOf = (row: NavRow): TaskRow | null => {
-    const { enabled: isEnabled, tasks: allTasks, sortOf: getSort, railSortNow: railSort } = latest.current
+    const {
+      enabled: isEnabled,
+      tasks: allTasks,
+      sortOf: getSort,
+      railSortNow: railSort,
+      pinsOnly: pins,
+    } = latest.current
     if (!isEnabled || row.machine !== undefined) return null
     if (row.kind === "project")
       return row.noProject || row.id === `project:${BOTS_KEY}` || !dragsWorkspace(railSort)
         ? null
         : (allTasks.find((task) => task.repo === row.repo && !isNoProject(task)) ?? null)
     if (row.kind !== "task" || row.depth !== 1) return null
-    return isBot(row.task) || dragsSession(getSort(row.task)) ? row.task : null
+    if (pins) return row.task.pinned ? row.task : null
+    const pinned = row.task.pinned && getSort(row.task) !== null
+    return isBot(row.task) || pinned || dragsSession(getSort(row.task)) ? row.task : null
   }
   const props = (row: NavRow): DragProps | undefined => {
     if (!taskOf(row)) return undefined
@@ -121,10 +137,12 @@ export function useRowDrag(
   const targetAt = (rows: readonly NavRow[], i: number, now: Drag): { row: string; task: TaskRow } | null => {
     let at = i
     if (now.project) while (at > 0 && rows[at]?.kind !== "project") at--
+    else while (at > 0 && nested(rows[at])) at--
     const row = rows[at]
     if (!row || (row.kind === "project") !== now.project) return null
     const task = taskOf(row)
-    if (!task || (!now.project && !dropsOn(now.from, task))) return null
+    const fits = latest.current.pinsOnly ? task?.pinned : task && dropsOn(now.from, task)
+    if (!task || (!now.project && !fits)) return null
     return { row: row.id, task }
   }
   const body = {
@@ -136,11 +154,12 @@ export function useRowDrag(
       lastY.current = e.clientY
       const id = (e.target as Element).closest<HTMLElement>("[data-row]")?.dataset.row
       const rows = shown.current
-      const hit = targetAt(
-        rows,
-        rows.findIndex((r) => r.id === id),
-        now,
-      )
+      const at = rows.findIndex((r) => r.id === id)
+      const hit = targetAt(rows, at, now)
+      const from = rows.findIndex((r) => r.id === now.fromRow)
+      const onBlock = at >= from && at < blockEnd(rows, from)
+      if (!hit && at >= 0 && !onBlock && now.toRow !== now.fromRow)
+        return set({ ...now, toRow: now.fromRow, to: now.from, side: "above" })
       if (!hit || hit.row === now.fromRow) return
       const top = e.currentTarget.querySelector(`[data-row="${CSS.escape(now.fromRow)}"]`)?.getBoundingClientRect().top
       if (top === undefined || (e.clientY >= top && e.clientY < top + blockHeight.current)) return
@@ -154,8 +173,8 @@ export function useRowDrag(
       e.preventDefault()
       live.current = null
       land.current = () => setDrag(null)
+      if (now.toRow === now.fromRow) return land.current()
       if (now.project) {
-        if (now.toRow === now.fromRow) return land.current()
         const args = { repo: now.from.repo, target: now.to.repo, side: now.side === "above" ? "before" : "after" }
         settle(
           model.client.request("project.move", args).catch((err: unknown) => {
@@ -164,6 +183,10 @@ export function useRowDrag(
           }),
         )
         return
+      }
+      if (latest.current.pinsOnly) {
+        placePin(latest.current.tasks, now.from.id, now.to.id, now.side)
+        return land.current()
       }
       if (isBot(now.from)) return settle(moveBot(model, now.from, now.to, now.side === "above" ? "before" : "after"))
       const steps = dropSteps(tasks, now.from, now.to, now.side)

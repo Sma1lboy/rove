@@ -44,6 +44,15 @@ describe("grouping", () => {
     expect(groups([first, pinned], NO_TABS, { sortMode })[0]?.tasks).toEqual([pinned, first])
   })
 
+  test.each(["recent", "attention", "name"])(
+    "pinned tasks keep their saved order among themselves in %s order",
+    (sortMode) => {
+      const older = task("Zed", { pinned: true, createdAt: "2025-01-01T00:00:00Z" })
+      const newer = task("Abe", { pinned: true, createdAt: "2026-01-01T00:00:00Z" })
+      expect(groups([older, newer], NO_TABS, { sortMode })[0]?.tasks).toEqual([older, newer])
+    },
+  )
+
   test("project headers sort by displayed name or newest member, including unpinned tasks", () => {
     const tasks = [
       task("oldest", { repo: "/repo/tool1", createdAt: "2025-01-01T00:00:00Z" }),

@@ -75,7 +75,7 @@ export function buildSidebarGroups(input: SidebarGroupInput): SidebarGroup[] {
 
   const scratchTasks = tasks.filter(isNoProjectTask)
   const pinnedFirst = (a: Task, b: Task) =>
-    Number(b.pinned === true) - Number(a.pinned === true) || (compare?.(a, b) ?? 0)
+    Number(b.pinned === true) - Number(a.pinned === true) || (a.pinned ? 0 : (compare?.(a, b) ?? 0))
   scratchTasks.sort(pinnedFirst)
 
   const keyOf = sidebarProjectKeyResolver(tasks)

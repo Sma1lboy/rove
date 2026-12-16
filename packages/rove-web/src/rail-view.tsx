@@ -2,8 +2,7 @@ import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/
 import type { MouseEvent, ReactNode } from "react"
 import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
-import { newGroup } from "./bot-group-dialog.tsx"
-import { groupMenu } from "./bot-group-dialog.tsx"
+import { groupMenu, newGroup } from "./bot-group-dialog.tsx"
 import { GroupRailRows, withGroupRows } from "./bot-group-rows.tsx"
 import { openNewBot } from "./bots-dialog.tsx"
 import { botNeedsCount, isBot, loadBotFace, watchNewBots } from "./bots.ts"
@@ -33,6 +32,7 @@ import { peekRail, railFolded, railPeek } from "./rail-layout.ts"
 import { PaneRowView, openPane } from "./rail-pane-row.tsx"
 import { withPanes } from "./rail-panes.ts"
 import { PhoneRailNote, PhoneRailRow } from "./rail-phone.tsx"
+import { railPins } from "./rail-pins.ts"
 import { clearPick, pickClick, pickEscape, pickRowMenu, railPick, ungroupItem } from "./rail-pick.tsx"
 import { RoundRowView } from "./rail-round-row.tsx"
 import { RailRow, type RailRowProps } from "./rail-row.tsx"
@@ -96,10 +96,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
   useTermEngineNotice(model, terminalSessionCount(payload?.tasks))
   const selection = useStore(model.selection)
   const allTasks = payload?.tasks ?? []
-  const botIds = allTasks
-    .filter(isBot)
-    .map((task) => task.id)
-    .join(",")
+  const botIds = allTasks.flatMap((task) => (isBot(task) ? [task.id] : [])).join(",")
   useEffect(() => watchNewBots(model), [model])
   useEffect(() => {
     for (const id of botIds ? botIds.split(",") : []) void loadBotFace(model, id)
@@ -123,6 +120,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
   const grouping = useStore(railGroup)
   const byState = grouping !== "project"
   const views = useStore(railViews)
+  const pins = useStore(railPins)
   const build = (query: string) => {
     const input = {
       tasks: shown,
@@ -133,7 +131,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
       fold: { ...filters.hand, selectedId: selectedId ?? undefined },
       views,
     }
-    if (grouping === "latest") return railLatestRows(input)
+    if (grouping === "latest") return railLatestRows({ ...input, pins })
     if (byState) return railStateRows(input)
     const built = railRows(input)
     return { ...built, rows: splitWorkspacesByState(built.rows, views, byId) }
@@ -176,7 +174,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
       below: at >= 0 ? (movable[at + 1] ?? null) : null,
     }
   }
-  const drag = useRowDrag(model, shown, !filters.search.active && !byState, filters.sort, sortOf)
+  const drag = useRowDrag(model, shown, !filters.search.active, filters.sort, sortOf)
   const { place, dragging } = drag.places(rows)
   const openSettings = useCallback(() => openSettingsPage(model), [model])
   const closeSettings = useCallback(() => settingsAt.set(null), [])

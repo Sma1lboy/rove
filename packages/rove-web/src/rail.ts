@@ -153,11 +153,12 @@ export function groupByProject(tasks: readonly TaskRow[], sort: SortMode = "defa
 }
 
 const tier = (task: TaskRow): number => (task.pinned ? 0 : 1)
+const byOrder = (a: TaskRow, b: TaskRow): number => (a.order ?? a.rank) - (b.order ?? b.rank)
 
 const headFirst =
   (compare: ((a: TaskRow, b: TaskRow) => number) | null) =>
   (a: TaskRow, b: TaskRow): number =>
-    tier(a) - tier(b) || (compare ? compare(a, b) : 0)
+    tier(a) - tier(b) || (a.pinned ? byOrder(a, b) : compare ? compare(a, b) : 0)
 
 export const MAX_ROW_DEPTH = 3
 
@@ -304,6 +305,7 @@ export interface RailInput {
   readonly query: string
   readonly fold?: FoldState
   readonly views?: WorkspaceViews
+  readonly pins?: readonly string[]
 }
 
 function connectorLabel(project: ProjectGroup): string | null {

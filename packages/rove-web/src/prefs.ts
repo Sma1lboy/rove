@@ -37,6 +37,7 @@ export interface Prefs {
   readonly railSort: SortMode
   readonly railGroup: "project" | "state" | "latest"
   readonly railViews: WorkspaceViews
+  readonly railPins: readonly string[]
   readonly toast: boolean
   readonly sound: boolean
   readonly soundVolume: number
@@ -149,6 +150,7 @@ const DEFAULTS: Prefs = {
   railSort: "recent",
   railGroup: "project",
   railViews: {},
+  railPins: [],
   toast: true,
   sound: true,
   soundVolume: 0.4,
