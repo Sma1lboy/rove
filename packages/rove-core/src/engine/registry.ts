@@ -23,7 +23,7 @@ import { ACP_PROTOCOL } from "./acp-local/adapter.ts"
 import type { EngineTurnReader } from "./agent-turn.ts"
 import { ACP_ENGINE_ENTRY, BUILTIN_ENGINES } from "./builtin-engines.ts"
 import { contribEngineEntry } from "./contrib-engines.ts"
-import { MAGPIE_ICON } from "./engine-icons.ts"
+import { type EngineIcon, MAGPIE_ICON } from "./engine-icons.ts"
 import { sessionProtocol } from "./engine-presets.ts"
 import { CONTRIB_ENGINE_SPECS, customEngineSpec, isContribEngine } from "./engine-spec.ts"
 import { HEADLESS_MODES, type HeadlessEngine } from "./headless/live.ts"
@@ -37,6 +37,8 @@ import type { EngineTerminalTitle } from "./terminal-title.ts"
 import type { EngineTurnDetector } from "./turn-detectors.ts"
 import { UnknownTurnDetector } from "./turn-detectors.ts"
 import type { VendorHomeDeps } from "./vendor-home.ts"
+
+export type { EngineIcon }
 
 export interface EngineProfileSpec {
   readonly configDirEnvVar: string
@@ -64,17 +66,6 @@ export interface EngineModel {
 }
 
 type EngineAccount = BobAccount | ClaudeAccount | CodexAccount | CopilotAccount | KimiAccount
-
-export interface EngineIcon {
-  readonly viewBox: string
-  readonly paths: readonly {
-    readonly d: string
-    readonly evenodd?: true
-    readonly fill?: string
-    readonly fade?: readonly [number, number, number, number]
-    readonly plate?: true
-  }[]
-}
 
 export interface EngineRegistryEntry {
   readonly vendor: VendorId

@@ -1,4 +1,13 @@
-import type { EngineIcon } from "./registry.ts"
+export interface EngineIcon {
+  readonly viewBox: string
+  readonly paths: readonly {
+    readonly d: string
+    readonly evenodd?: true
+    readonly fill?: string
+    readonly fade?: readonly [number, number, number, number]
+    readonly plate?: true
+  }[]
+}
 
 export const CLAUDE_ICON: EngineIcon = {
   viewBox: "0 0 94 94",

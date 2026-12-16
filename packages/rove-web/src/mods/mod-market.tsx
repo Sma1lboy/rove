@@ -1,3 +1,4 @@
+import { MAGPIE_ICON } from "@sma1lboy/rove-core/engine/engine-icons.ts"
 import { type ReactNode, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
@@ -14,6 +15,7 @@ import { openPage } from "../shell/layout.ts"
 import { openNewSession } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
 import { codeText } from "../ui/code-text.tsx"
+import { EngineIcon, type EngineIconData } from "../ui/engine-icon.tsx"
 import { Icon, type IconName } from "../ui/icon.tsx"
 import {
   MOD_CARD,
@@ -53,13 +55,25 @@ function monogram(name: string): string {
     .join("")
 }
 
-export const BUILTIN_GLYPH: Readonly<Record<string, IconName>> = { kanban: "layout-kanban", issues: "circle-dot" }
+export type ModGlyph = IconName | EngineIconData
 
-export function ModMark({ name, icon, glyph }: { name: string; icon?: string; glyph?: IconName }) {
+export const BUILTIN_GLYPH: Readonly<Record<string, ModGlyph>> = {
+  kanban: "layout-kanban",
+  issues: "circle-dot",
+  magpie: MAGPIE_ICON,
+}
+
+export function ModMark({ name, icon, glyph }: { name: string; icon?: string; glyph?: ModGlyph }) {
   if (icon) return <img className={MOD_CARD_ICON} src={icon} alt="" />
   return (
     <span className={MOD_CARD_MARK} aria-hidden="true">
-      {glyph ? <Icon name={glyph} size="md" /> : monogram(name)}
+      {typeof glyph === "string" ? (
+        <Icon name={glyph} size="md" />
+      ) : glyph ? (
+        <EngineIcon icon={glyph} />
+      ) : (
+        monogram(name)
+      )}
     </span>
   )
 }
@@ -69,7 +83,7 @@ export function ModCard(props: {
   meta: string
   description: string
   icon?: string
-  glyph?: IconName
+  glyph?: ModGlyph
   on?: boolean
   onFlip?: () => void
   action?: ReactNode
