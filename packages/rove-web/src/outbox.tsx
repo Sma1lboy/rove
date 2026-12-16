@@ -26,6 +26,7 @@ export interface Unsent {
   readonly queueId?: string
   readonly followUp?: string
   readonly sending?: boolean
+  readonly cleared?: boolean
 }
 
 export interface SendReply {
@@ -100,7 +101,8 @@ export function landed(waiting: readonly Unsent[], from: ReadonlyMap<number, num
     if (item.hold || typeof item.failed === "string") return false
     const mark = from.get(item.id) ?? -1
     const otherConversation = mark > last
-    if (otherConversation && /^\/clear\b/i.test(item.text.trim())) return true
+    const clear = /^\/clear\b/i.test(item.text.trim())
+    if (clear && (otherConversation || (item.cleared && entries.length === 0))) return true
     const after = entries.filter((entry) => entry.index > (otherConversation ? -1 : mark))
     return after.some(
       (entry) =>
@@ -179,6 +181,8 @@ export async function deliver(
     else if (res.delivered && hold)
       edit(key, (items) => items.map((item) => (item.id === id ? { ...item, hold: false, sending: true } : item)))
     else if (!res.delivered) fail(t("layout.composerNotSent", { reason: res.reason ?? "" }))
+    else if (/^\/clear\b/i.test(prompt.trim()))
+      edit(key, (items) => items.map((item) => (item.id === id ? { ...item, cleared: true } : item)))
     return res
   } catch (err) {
     fail(sendError(err))
