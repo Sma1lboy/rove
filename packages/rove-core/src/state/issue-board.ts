@@ -1,5 +1,6 @@
 import type { Issue } from "@sma1lboy/rove-daemon/daemon/issues-store"
 import { statusDisposition } from "@sma1lboy/rove-daemon/daemon/status-disposition"
+import { localDay } from "../lib/pure/local-day.ts"
 
 export type BoardColumnKey = "backlog" | "in_progress" | "parked" | "done"
 
@@ -93,4 +94,16 @@ export function buildIssueBoard(
     if (!capped || sorted.length <= COLUMN_CAP) return { key, issues: sorted, hiddenCount: 0 }
     return { key, issues: sorted.slice(0, COLUMN_CAP), hiddenCount: sorted.length - COLUMN_CAP }
   })
+}
+
+export type IssueDueState = "overdue" | "today" | "upcoming"
+
+/** A finished issue, or one with no due date, has no due state. */
+export function issueDueState(
+  issue: Pick<Issue, "due" | "status">,
+  today: string = localDay(Date.now()),
+): IssueDueState | null {
+  if (!issue.due || statusDisposition(issue.status) === "terminal") return null
+  if (issue.due < today) return "overdue"
+  return issue.due === today ? "today" : "upcoming"
 }

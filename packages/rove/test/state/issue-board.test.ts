@@ -4,6 +4,7 @@ import {
   buildIssueBoard,
   compareIssues,
   issueColumnKey,
+  issueDueState,
   moveBoardSelection,
 } from "@sma1lboy/rove-core/state/issue-board.ts"
 import type { Issue } from "@sma1lboy/rove-daemon/daemon/issues-store"
@@ -165,5 +166,16 @@ describe("moveBoardSelection", () => {
     const after = buildIssueBoard([issue({ id: 7, status: "hold", taskId: "T7" }), issue({ id: 8 })])
     expect(moveBoardSelection(after, 7, "left")).toBe(8)
     expect(moveBoardSelection(after, 7, "down")).toBe(7)
+  })
+})
+
+describe("issueDueState", () => {
+  test("names a date as overdue, today or upcoming until the story is done", () => {
+    const today = "2026-12-16"
+    expect(issueDueState(issue({ id: 1, due: "2026-12-15" }), today)).toBe("overdue")
+    expect(issueDueState(issue({ id: 2, due: "2026-12-16", status: "hold" }), today)).toBe("today")
+    expect(issueDueState(issue({ id: 3, due: "2027-01-01", status: "doing" }), today)).toBe("upcoming")
+    expect(issueDueState(issue({ id: 4, due: "2026-01-01", status: "done" }), today)).toBeNull()
+    expect(issueDueState(issue({ id: 5 }), today)).toBeNull()
   })
 })

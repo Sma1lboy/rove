@@ -39,6 +39,7 @@ common-dir, so the source checkout and its worktrees share one issue record:
 
 - **`status`**: `open` → `doing` → `done`, plus `hold` for issues parked on purpose (waiting on a decision, blocked, deliberately deferred). `hold` is a parking lot, not a lifecycle step. Resume by flipping back to `open`. Held issues stay visible in the active file like every other status. Status is still the only dimension; don't add label/type fields.
 - **`id`**: take `nextId`, then increment `nextId`. Ids are never reused.
+- **`due`** (optional): a `YYYY-MM-DD` date. Set it with `issue-create --due` or `issue-update --due` (`--due none` clears it). Kanban cards show it in place of the created date, in the warning color on the day and the error color once it has passed; a done issue shows no due date. `issue-list --overdue` lists the unfinished ones already past.
 - **Adding**: `rove api issue-create --repo <path> --title ...`. The daemon stores the repo's issue record under the repo's git common-dir, so a source checkout and its task worktrees share the same issues.
 - **Closing**: flip `status` to `done`. Done issues stay visible in the Done column until a future archive/export flow exists.
 - **Agent automation**: use `rove api issue-list`, `rove api issue-create`, and `rove api issue-update` (which also moves a card with `--status`). From a task worktree, `--repo .` resolves to the same daemon issue record as the source checkout.

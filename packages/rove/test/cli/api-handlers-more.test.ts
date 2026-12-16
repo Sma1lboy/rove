@@ -154,7 +154,7 @@ describe("issue verbs", () => {
     await expectApiError(
       () => invokeVerb("issue-update", ["--repo", "/repo/x", "--id", "7"], { client, runtime: stubRuntime() }),
       "MISSING_FLAG",
-      "issue-update requires --title, --body, --task, and/or --status",
+      "issue-update requires --title, --body, --due, --task, and/or --status",
     )
     expect(client.requests).toEqual([])
   })

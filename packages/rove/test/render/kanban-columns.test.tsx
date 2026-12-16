@@ -194,3 +194,14 @@ test("narrow board shows a lane strip and only the selected lane's cards", async
   expect(text).toContain("story-1")
   expect(text).not.toContain("story-2")
 })
+
+test("a card shows its due date in place of the created date until the story is done", async () => {
+  const out = await board([
+    issue(1, { due: "2000-01-02" }),
+    issue(2, { due: "2999-03-04", status: "hold" }),
+    issue(3, { due: "2000-05-06", status: "done" }),
+  ])
+  expect(out).toContain("overdue 2000-01-02")
+  expect(out).toContain("due 2999-03-04")
+  expect(out).not.toContain("2000-05-06")
+})

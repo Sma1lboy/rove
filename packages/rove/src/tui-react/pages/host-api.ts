@@ -8,7 +8,12 @@ import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { isNarrowWidth } from "@sma1lboy/rove-core/lib/narrow-mode.ts"
 import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
 import { truncateEnd } from "@sma1lboy/rove-core/lib/truncate.ts"
-import { applyBoardAttention, buildIssueBoard, moveBoardSelection } from "@sma1lboy/rove-core/state/issue-board.ts"
+import {
+  applyBoardAttention,
+  buildIssueBoard,
+  issueDueState,
+  moveBoardSelection,
+} from "@sma1lboy/rove-core/state/issue-board.ts"
 import { ISSUE_CHAT_PLACEMENTS, withImagePlaceholders } from "@sma1lboy/rove-core/state/issue-chat.ts"
 import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/remote-repos.ts"
 import { getSavedRepos } from "@sma1lboy/rove-core/state/repos.ts"
@@ -76,7 +81,7 @@ export const pageHost = {
     ISSUE_STATUSES,
     ISSUE_CHAT_PLACEMENTS,
     withImagePlaceholders,
-    board: { buildIssueBoard, applyBoardAttention, moveBoardSelection },
+    board: { buildIssueBoard, applyBoardAttention, moveBoardSelection, issueDueState },
     events: { eventRows, EVENT_FEED_LIMIT },
     useStartChat: () => usePageServices().startIssueChat,
   },

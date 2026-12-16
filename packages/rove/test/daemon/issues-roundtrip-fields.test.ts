@@ -18,6 +18,7 @@ const FULL: DeepRequired<Issue> = {
   created: "2026-07-15",
   body: "the body text",
   taskId: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+  due: "2026-08-01",
 }
 
 const cleanups: string[] = []

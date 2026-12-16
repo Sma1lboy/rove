@@ -4,7 +4,7 @@ import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { type SkipVerdict, deliveryFooter } from "@sma1lboy/rove-daemon/daemon/contracts"
-import type { IssueStatus } from "@sma1lboy/rove-daemon/daemon/issues-store"
+import { type IssueStatus, isIssueDueDate } from "@sma1lboy/rove-daemon/daemon/issues-store"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { hostedKeyFor } from "@sma1lboy/rove-daemon/daemon/pty-alias"
 import { assertNotEmptySuccess } from "../review/empty-success-guard.ts"
@@ -31,20 +31,32 @@ import { assertQueueFlags, openCardTab, queueIfBusy, replyPastCard } from "./han
 export { getTask } from "../verbs/verb-get-task.ts"
 export { list } from "../verbs/verb-list.ts"
 
+export function readDueFlag(ctx: VerbContext, clearable: boolean): string | null | undefined {
+  const raw = ctx.args.str("due")
+  if (raw === undefined) return undefined
+  if (clearable && raw === "none") return null
+  if (isIssueDueDate(raw)) return raw
+  throw new ApiError(
+    `--due must be a calendar date as YYYY-MM-DD${clearable ? " (or `none` to clear it)" : ""}, got "${raw}"`,
+    "BAD_FLAG",
+  )
+}
+
 export async function issueUpdate(ctx: VerbContext): Promise<unknown> {
   const title = ctx.args.str("title")
   const body = ctx.args.str("body")
+  const due = readDueFlag(ctx, true)
   const task = ctx.args.str("task")
   const status = ctx.args.enumOf<IssueStatus>("status")
-  if (title === undefined && body === undefined && task === undefined && status === undefined) {
-    throw new ApiError("issue-update requires --title, --body, --task, and/or --status", "MISSING_FLAG")
+  if (title === undefined && body === undefined && due === undefined && task === undefined && status === undefined) {
+    throw new ApiError("issue-update requires --title, --body, --due, --task, and/or --status", "MISSING_FLAG")
   }
   const repoRoot = ctx.args.requireRepo("repo")
   const id = ctx.args.int("id")
   let state: unknown
-  if (title !== undefined || body !== undefined || task !== undefined) {
+  if (title !== undefined || body !== undefined || due !== undefined || task !== undefined) {
     const link = task === undefined ? {} : { taskId: task === "none" ? null : task }
-    state = await simpleRpc(ctx, "issue.mutate", { repoRoot, op: { type: "update", id, title, body, ...link } })
+    state = await simpleRpc(ctx, "issue.mutate", { repoRoot, op: { type: "update", id, title, body, due, ...link } })
   }
   if (status !== undefined) {
     state = await simpleRpc(ctx, "issue.mutate", { repoRoot, op: { type: "setStatus", id, status } })

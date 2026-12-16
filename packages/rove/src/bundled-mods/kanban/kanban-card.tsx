@@ -4,6 +4,7 @@ import type { TaskGroup } from "@sma1lboy/rove-core/lib/task-group.ts"
 import type { BoardColumnKey } from "@sma1lboy/rove-core/state/issue-board.ts"
 import type { Issue } from "@sma1lboy/rove-daemon/daemon/issues-store"
 import type { ReactNode } from "react"
+import { DueLabel } from "./due-label"
 import { host, hostFn } from "./host"
 
 const taskGroupLabel = hostFn((h) => h.tasks.taskGroupLabel)
@@ -70,9 +71,13 @@ export function KanbanCard(props: {
         ) : null}
       </box>
       <box flexDirection="row" justifyContent="space-between">
-        <text fg={theme.textMuted} wrapMode="none">
-          {issue.created}
-        </text>
+        {issue.due && column !== "done" ? (
+          <DueLabel issue={issue} />
+        ) : (
+          <text fg={theme.textMuted} wrapMode="none">
+            {issue.created}
+          </text>
+        )}
         {badgeLabel && badgeTone ? (
           <text fg={toneColors[badgeTone]} wrapMode="none">
             {badgeLabel}

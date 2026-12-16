@@ -16,6 +16,11 @@ export const en = {
   more: "+{count} more",
   attention: "{count} need you",
   turnComplete: "turn done",
+  due: {
+    overdue: "overdue {date}",
+    today: "due today",
+    upcoming: "due {date}",
+  },
   menu: {
     setStatus: "status → {status}",
   },
@@ -88,6 +93,11 @@ export const zh: typeof en = {
   more: "还有 {count} 条",
   attention: "{count} 张等你处理",
   turnComplete: "回合完成",
+  due: {
+    overdue: "已逾期 {date}",
+    today: "今天到期",
+    upcoming: "{date} 到期",
+  },
   menu: {
     setStatus: "状态 → {status}",
   },

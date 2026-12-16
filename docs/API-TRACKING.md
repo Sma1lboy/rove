@@ -6,9 +6,9 @@ Verbs for managing local Kanban issues, GitHub work items, scheduled or event-dr
 
 Daemon-owned backlog; requires the Kanban mod (`rove mod install kanban`, else `MOD_NOT_INSTALLED`). Statuses: `open`, `doing`, `hold`, `done` ([Work tracking](./WORK-TRACKING.md)).
 
-- `issue-list --repo PATH [--status S1,S2] [--search Q]`: lists filtered issues plus `nextId` and `skipped`.
-- `issue-create --repo PATH --title T [--body TEXT]`: creates an issue.
-- `issue-update --repo PATH --id N [--title T] [--body TEXT] [--task ID|none] [--status S]`: edits fields, links/unlinks a session, or changes status.
+- `issue-list --repo PATH [--status S1,S2] [--search Q] [--overdue]`: lists filtered issues plus `nextId` and `skipped`. `--overdue` keeps unfinished issues whose due date is before today.
+- `issue-create --repo PATH --title T [--body TEXT] [--due YYYY-MM-DD]`: creates an issue.
+- `issue-update --repo PATH --id N [--title T] [--body TEXT] [--due YYYY-MM-DD|none] [--task ID|none] [--status S]`: edits fields, sets or clears the due date, links/unlinks a session, or changes status.
 - `issue-delete --repo PATH --id N`: deletes only the issue record (linked sessions and worktrees stay untouched).
 
 ## workitems

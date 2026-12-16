@@ -21,6 +21,7 @@ export interface Issue {
   created: string
   body: string
   taskId?: string
+  due?: string
 }
 
 export interface RepoIssues {
@@ -45,9 +46,9 @@ interface IssuesStoreFile {
 }
 
 type IssueOp =
-  | { type: "create"; title?: unknown; body?: unknown }
+  | { type: "create"; title?: unknown; body?: unknown; due?: unknown }
   | { type: "setStatus"; id?: unknown; status?: unknown }
-  | { type: "update"; id?: unknown; title?: unknown; body?: unknown; taskId?: unknown }
+  | { type: "update"; id?: unknown; title?: unknown; body?: unknown; taskId?: unknown; due?: unknown }
   | { type: "link"; id?: unknown; taskId?: unknown }
   | { type: "unlink"; id?: unknown }
   | { type: "delete"; id?: unknown }
@@ -65,6 +66,20 @@ function isValidStatus(value: unknown): value is IssueStatus {
   return typeof value === "string" && (ISSUE_STATUSES as readonly string[]).includes(value)
 }
 
+export function isIssueDueDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const parsed = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+}
+
+function readDue(value: unknown, clearable: boolean): string | null | undefined {
+  if (value === undefined || (clearable && value === null)) return value
+  if (!isIssueDueDate(value)) {
+    throw new Error(`due must be a calendar date as YYYY-MM-DD${clearable ? ", or null to clear it" : ""}`)
+  }
+  return value
+}
+
 function normalizeIssue(entry: unknown): Issue | null {
   if (entry === null || typeof entry !== "object" || Array.isArray(entry)) return null
   const raw = entry as Record<string, unknown>
@@ -76,6 +91,7 @@ function normalizeIssue(entry: unknown): Issue | null {
     created: typeof raw.created === "string" ? raw.created : "",
     body: typeof raw.body === "string" ? raw.body : "",
     taskId: typeof raw.taskId === "string" ? raw.taskId : undefined,
+    ...(isIssueDueDate(raw.due) ? { due: raw.due } : {}),
   }
 }
 
@@ -97,7 +113,7 @@ function nextIdFallback(entries: readonly unknown[]): number {
   return max + 1
 }
 
-function todayStamp(): string {
+export function issuesToday(): string {
   const pinned = process.env.ROVE_ISSUES_TODAY
   if (pinned && /^\d{4}-\d{2}-\d{2}$/.test(pinned)) return pinned
   const d = new Date()
@@ -289,13 +305,15 @@ export class IssuesStore {
           throw new Error("create requires a non-empty title")
         }
         if (typed.body !== undefined && typeof typed.body !== "string") throw new Error("body must be a string")
+        const due = readDue(typed.due, false)
         record.issues = [
           {
             id: record.nextId,
             title: typed.title,
             status: "open",
-            created: todayStamp(),
+            created: issuesToday(),
             body: typeof typed.body === "string" ? typed.body : "",
+            ...(due ? { due } : {}),
           },
           ...record.issues,
         ]
@@ -319,11 +337,14 @@ export class IssuesStore {
         ) {
           throw new Error("taskId must be a non-empty string or null")
         }
+        const due = readDue(typed.due, true)
         const issue = record.issues.find((i) => i.id === typed.id)
         if (!issue) throw new Error(`${ISSUE_NOT_FOUND_CODE}: no issue #${typed.id}`)
         if (typeof typed.title === "string") issue.title = typed.title
         if (typeof typed.body === "string") issue.body = typed.body
         if (typed.taskId !== undefined) issue.taskId = typed.taskId === null ? undefined : (typed.taskId as string)
+        if (due === null) issue.due = undefined
+        else if (due !== undefined) issue.due = due
       } else if (typed.type === "link") {
         if (typeof typed.id !== "number") throw new Error("link requires a numeric id")
         if (typeof typed.taskId !== "string" || typed.taskId.length === 0) {

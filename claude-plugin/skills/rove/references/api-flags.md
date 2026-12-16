@@ -356,9 +356,10 @@ adopt               --repo(REQ) --worktree(REQ) --branch --command --title
 
 <!-- generated:begin issues -->
 ```text
-issue-list    --repo(REQ) --status <S1,S2> --search
-issue-create  --repo(REQ) --title(REQ) --body
-issue-update  --repo(REQ) --id(REQ) --title --body --task --status{open|doing|hold|done}
+issue-list    --repo(REQ) --status <S1,S2> --search --overdue
+issue-create  --repo(REQ) --title(REQ) --body --due
+issue-update  --repo(REQ) --id(REQ) --title --body --due --task
+              --status{open|doing|hold|done}
 issue-delete  --repo(REQ) --id(REQ)
 ```
 <!-- generated:end -->

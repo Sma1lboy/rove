@@ -5,6 +5,7 @@ import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import type { IssueStatus } from "@sma1lboy/rove-daemon/daemon/issues-store"
 import { useRef, useState } from "react"
 import type { DialogContext } from "../../tui-react/ui/dialog"
+import { DueLabel } from "./due-label"
 import { host, hostFn } from "./host"
 import type { IssueDetailOptions, IssueDetailOutcome, IssueDraft } from "./issue-detail-contract"
 import { IssueEventsSection } from "./issue-detail-parts"
@@ -237,6 +238,7 @@ export function IssueDetailDialogView(
             <text fg={theme.textMuted} wrapMode="none">
               {t("kanban.detail.created", { date: issue.created })}
             </text>
+            <DueLabel issue={{ due: issue.due, status: draftStatus }} />
             {linkedTaskId ? (
               <text fg={theme.accent} wrapMode="none">
                 {t("kanban.detail.linked")}
