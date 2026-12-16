@@ -138,7 +138,7 @@ const EntryView = memo(function EntryView(props: {
           {t("transcript.system")}
         </span>
       )}
-      {entry.via && <ViaLabel via={entry.via} />}
+      {entry.via && <ViaLabel model={props.model} via={entry.via} />}
       {hasSaid && (
         <div ref={fresh && side !== "assistant" ? flyFromComposer : undefined} className={s.chatSaidClass(side, fresh)}>
           {said.text !== "" && (

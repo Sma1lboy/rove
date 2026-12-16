@@ -238,7 +238,8 @@ export function useRemembered<T>(
       const hit = recall<T>(source, op, params)
       if (!hit.kept && hit.value !== undefined) {
         setRead({ key, value: hit.value, failed: false })
-        if (!poll) staleTimer = setTimeout(() => void load(false), Math.max(100, freshMs - age))
+        if (!poll && Number.isFinite(freshMs))
+          staleTimer = setTimeout(() => void load(false), Math.max(100, freshMs - age))
       } else {
         void load(false)
       }

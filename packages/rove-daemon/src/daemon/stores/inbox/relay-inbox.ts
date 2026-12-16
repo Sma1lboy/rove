@@ -140,20 +140,23 @@ export class RelayInboxStore {
     })
   }
 
-  addToken(input: {
-    id?: string
-    name: string
-    icon?: string
-    agent?: true
-    routineId?: string
-    bot?: InboxBotBinding
-    rate: number
-    burst: number
-    daily?: number
-    expiresAt?: string
-    pending?: boolean
-    hook?: HookMode
-  }): Promise<
+  addToken(
+    input: {
+      id?: string
+      name: string
+      icon?: string
+      agent?: true
+      routineId?: string
+      bot?: InboxBotBinding
+      rate: number
+      burst: number
+      daily?: number
+      expiresAt?: string
+      pending?: boolean
+      hook?: HookMode
+    },
+    commit?: () => Promise<void>,
+  ): Promise<
     { token: string | null; record: InboxToken; key?: string; secret?: string } | { error: "ID_TAKEN" | "NAME_TAKEN" }
   > {
     return serialized(this.path, async () => {
@@ -178,6 +181,7 @@ export class RelayInboxStore {
         hours: {},
         recent: [],
       }
+      await commit?.()
       file.tokens.push(rec)
       await this.#save()
       return {
@@ -260,6 +264,7 @@ export class RelayInboxStore {
     edit: { readonly name?: string; readonly icon?: string | null },
     expect: { readonly createdAt?: string; readonly name?: string; readonly icon?: string | null } = {},
     settle: Settle = async () => {},
+    commit?: () => Promise<void>,
   ): Promise<{ record: InboxToken } | { error: "NOT_FOUND" | "AMBIGUOUS" | "STALE" | "NAME_TAKEN" }> {
     return serialized(this.path, async () => {
       const file = await this.#load()
@@ -279,6 +284,7 @@ export class RelayInboxStore {
         ...(name !== record.name ? { renamed: true } : {}),
       }
       if (next.name === record.name && next.icon === record.icon) return { record }
+      await commit?.()
       if (name !== record.name) await settle(record, file.tokens)
       const tokens = file.tokens.map((t) => (t === record ? next : t))
       await writeJsonAtomic(this.path, { ...file, tokens }, { mode: 0o600 })

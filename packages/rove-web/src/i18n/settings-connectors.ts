@@ -169,6 +169,10 @@ export const connectorsEn = {
   inboxId: "ID",
   inboxEdit: "Edit {name}",
   inboxIcon: "Icon",
+  inboxLogo: "Your own logo",
+  inboxLogoNote: "Or pick your own logo: PNG, JPEG, WebP or GIF; transparency is kept.",
+  inboxLogoBad: "That file could not be read as a picture.",
+  inboxLogoUnsupported: "The running Rove cannot take a logo yet; restart it and try again.",
   inboxIcons: {
     inbox: "Inbox (default)",
     bell: "Bell",
@@ -405,6 +409,10 @@ export const connectorsZh: typeof connectorsEn = {
   inboxId: "ID",
   inboxEdit: "编辑 {name}",
   inboxIcon: "图标",
+  inboxLogo: "自己的 logo",
+  inboxLogoNote: "也可以用自己的 logo：PNG、JPEG、WebP 或 GIF，透明底会保留。",
+  inboxLogoBad: "这个文件读不出图片。",
+  inboxLogoUnsupported: "正在运行的 Rove 还不支持 logo，重启后再试。",
   inboxIcons: {
     inbox: "收件箱（默认）",
     bell: "铃铛",

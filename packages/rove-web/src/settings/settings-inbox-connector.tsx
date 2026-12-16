@@ -1,12 +1,12 @@
 import { type ReactNode, useEffect, useState } from "react"
 import { t } from "../i18n/index.ts"
+import { ChannelMark } from "../inbox/channel-mark.tsx"
 import {
   BindDialog,
   type BoundBot,
   EditButton,
   canBind,
   channelError,
-  channelIcon,
   issueToken,
   seenAs,
   targetText,
@@ -108,7 +108,7 @@ function TokenCard({
   return (
     <div className={bentoCardClass()}>
       <ConnectorHead
-        mark={<Icon name={channelIcon(row)} size="lg" />}
+        mark={<ChannelMark model={model} icon={row.icon} size="lg" />}
         name={row.name}
         badge={
           <>

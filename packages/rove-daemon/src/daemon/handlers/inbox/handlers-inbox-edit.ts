@@ -1,4 +1,5 @@
 import { INBOX_ICONS, type InboxIcon } from "../../contracts/inbox-icons.ts"
+import { type Logo, readLogo, readLogoUrl, writeLogo } from "../../stores/inbox/inbox-logos.ts"
 import { InboxMessageStore } from "../../stores/inbox/inbox-messages.ts"
 import { RelayInboxStore, defaultInboxMessagesPath, defaultInboxPath } from "../../stores/inbox/relay-inbox.ts"
 import { requireString } from "../handler-validators.ts"
@@ -30,20 +31,29 @@ export function nameOf(payload: Record<string, unknown>): string {
 export const nameTaken = (name: string) =>
   new InboxError(`another channel is already called or has the id ${name}; pick another name`, "NAME_TAKEN")
 
-export function iconOf(payload: Record<string, unknown>): InboxIcon | null | undefined {
+export function iconOf(payload: Record<string, unknown>): { icon: string | null | undefined; logo?: Logo } {
+  if (payload.logo !== undefined) {
+    if (payload.icon !== undefined) throw new InboxError("give an icon or a logo, not both", "BAD_ARGS")
+    if (typeof payload.logo !== "string") throw new InboxError("logo: a PNG data URL", "BAD_LOGO")
+    const logo = readLogoUrl(payload.logo)
+    return { icon: logo.icon, logo }
+  }
   const icon = payload.icon
-  if (icon === undefined || icon === null) return icon
+  if (icon === undefined || icon === null) return { icon }
   if (!INBOX_ICONS.includes(icon as InboxIcon))
     throw new InboxError(`icon: one of ${INBOX_ICONS.join(", ")}, or null for the default`, "BAD_ICON")
-  return icon as InboxIcon
+  return { icon: icon as InboxIcon }
 }
+
+export const logoCommit = (logo: Logo | undefined) => (logo ? () => writeLogo(logo) : undefined)
 
 export const INBOX_EDIT_HANDLER: DaemonRequestHandler = {
   name: "inbox.tokenEdit",
   async handle(payload) {
     const name = payload.name === undefined ? undefined : nameOf(payload)
-    const icon = iconOf(payload)
-    if (name === undefined && icon === undefined) throw new InboxError("give a name, an icon or both", "BAD_ARGS")
+    const { icon, logo } = iconOf(payload)
+    if (name === undefined && icon === undefined)
+      throw new InboxError("give a name, an icon or a logo, or both", "BAD_ARGS")
     const expect = (payload as { expect?: { createdAt?: unknown; name?: unknown; icon?: unknown } }).expect
     if (
       expect !== undefined &&
@@ -60,6 +70,7 @@ export const INBOX_EDIT_HANDLER: DaemonRequestHandler = {
       },
       expect as { createdAt: string; name: string; icon?: string | null } | undefined,
       (t, all) => messages().settleLegacy(t, all),
+      logoCommit(logo),
     )
     if (!("error" in edited))
       return { id: edited.record.id, name: edited.record.name, icon: edited.record.icon ?? null }
@@ -69,5 +80,14 @@ export const INBOX_EDIT_HANDLER: DaemonRequestHandler = {
       : edited.error === "AMBIGUOUS"
         ? new InboxError("more than one channel has that name; use its id", "AMBIGUOUS")
         : new InboxError("this channel changed since you looked; reload and try again", "STALE")
+  },
+}
+
+export const INBOX_LOGO_HANDLER: DaemonRequestHandler = {
+  name: "inbox.logo",
+  async handle(payload) {
+    const image = await readLogo(requireString(payload, "hash"))
+    if (!image) throw new InboxError("no such logo", "LOGO_NOT_FOUND")
+    return { image }
   },
 }

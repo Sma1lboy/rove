@@ -165,6 +165,7 @@ export type DaemonRequestName =
   | "inbox.tokenAdd"
   | "inbox.tokenBind"
   | "inbox.tokenIssue"
+  | "inbox.logo"
   | "inbox.tokenRevoke"
   | "inbox.tokenEdit"
   | "inbox.tokenWebhook"
