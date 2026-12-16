@@ -118,6 +118,7 @@ export interface Remembered<T> {
   readonly stale: boolean
   readonly failed: boolean
   readonly error?: string
+  readonly code?: string
   readonly reload: () => void
 }
 
@@ -133,7 +134,13 @@ export function useRemembered<T>(
   asked.current = params
   const open = useStore(client.conn).state === "open"
   const [tick, setTick] = useState(0)
-  const [read, setRead] = useState<{ key: string | null; value?: T; failed: boolean; error?: string } | null>(null)
+  const [read, setRead] = useState<{
+    key: string | null
+    value?: T
+    failed: boolean
+    error?: string
+    code?: string
+  } | null>(null)
   const reload = useRef(() => setTick((n) => n + 1)).current
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for params; tick and cue are re-read triggers
   useEffect(() => {
@@ -143,7 +150,14 @@ export function useRemembered<T>(
     const load = () =>
       requestRemembered<T>(source, op, params).then(
         (value) => live && setRead({ key, value, failed: false }),
-        (e: unknown) => live && setRead({ key, failed: true, error: e instanceof Error ? e.message : String(e) }),
+        (e: unknown) =>
+          live &&
+          setRead({
+            key,
+            failed: true,
+            error: e instanceof Error ? e.message : String(e),
+            ...(e instanceof Error && "code" in e && typeof e.code === "string" ? { code: e.code } : {}),
+          }),
       )
     void load()
     const stop = poll ? everyVisible(poll, () => void load()) : undefined
@@ -161,6 +175,7 @@ export function useRemembered<T>(
     stale: last.value !== undefined && !here?.failed,
     failed: here?.failed === true,
     error: here?.error,
+    code: here?.code,
     reload,
   }
 }

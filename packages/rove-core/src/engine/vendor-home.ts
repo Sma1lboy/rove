@@ -96,3 +96,7 @@ export function skillsDirUnder(root: string, sub = "skills"): string | null {
 export function xdgConfigHome(home: string = userHome()): string {
   return process.env.XDG_CONFIG_HOME?.trim() || path.join(home, ".config")
 }
+
+export function xdgDataHome(home: string = userHome()): string {
+  return process.env.XDG_DATA_HOME?.trim() || path.join(home, ".local", "share")
+}

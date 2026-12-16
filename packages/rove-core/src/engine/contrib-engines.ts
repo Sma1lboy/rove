@@ -28,6 +28,7 @@ import { HermesHookAdapter, hermesConfigDir } from "./hermes-local/hook-adapter.
 import { MastracodeHookAdapter } from "./mastracode-local/hook-adapter.ts"
 import { CONTRIB_ENGINE_IDS, modEngineIds, modEngineMap } from "./mod-engine-ids.ts"
 import { OpencodeFamilyHookAdapter } from "./opencode-local/hook-adapter.ts"
+import { opencodeUsageLog } from "./opencode-local/usage-log.ts"
 import { QodercliHookAdapter } from "./qodercli-local/hook-adapter.ts"
 import type { EngineRegistryEntry } from "./registry.ts"
 import { skillsDirUnder, userHome, xdgConfigHome } from "./vendor-home.ts"
@@ -54,6 +55,7 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
     ...S.opencode!,
     icon: OPENCODE_ICON,
     createHookAdapter: () => new OpencodeFamilyHookAdapter("opencode"),
+    usageLog: opencodeUsageLog,
     skillsDir: () => skillsDirUnder(join(xdgConfigHome(), "opencode")),
   },
   cursor: {
