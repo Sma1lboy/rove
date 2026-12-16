@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react"
 import { t } from "../i18n/index.ts"
-import { type BoundBot, EditButton, canBind, channelIcon, targetText } from "../inbox/inbox-channel.tsx"
+import { ChannelMark } from "../inbox/channel-mark.tsx"
+import { type BoundBot, EditButton, canBind, targetText } from "../inbox/inbox-channel.tsx"
 import { WebhookControls, type WebhookView, recentText } from "../inbox/inbox-webhook.tsx"
 import { dayClock, weekdayDayClock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
@@ -101,7 +102,7 @@ function PhoneTokenCard({
     <>
       <PhoneGroup>
         <PhoneConnectorHeader
-          icon={<Icon name={channelIcon(row)} size="lg" />}
+          icon={<ChannelMark model={model} icon={row.icon} size="lg" />}
           title={
             <span className="flex min-w-0 items-center gap-1">
               <span className="min-w-0 truncate">{row.name}</span>

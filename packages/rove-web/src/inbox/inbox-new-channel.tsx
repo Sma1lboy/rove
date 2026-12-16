@@ -1,4 +1,3 @@
-import type { InboxIcon } from "@sma1lboy/rove-core/connectors/inbox-icons.ts"
 import { useEffect, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
@@ -13,15 +12,8 @@ import { DIALOG_BODY } from "../ui/overlay.ts"
 import { Select } from "../ui/select.tsx"
 import { SETTINGS_INPUT } from "../ui/settings.ts"
 import { ACTIONS } from "../ui/text.ts"
-import {
-  type Created,
-  IconChoices,
-  SecretDialog,
-  botChoices,
-  botsSupported,
-  channelError,
-  supports,
-} from "./inbox-channel.tsx"
+import { IconChoices, type IconPick, iconEdit } from "./channel-mark.tsx"
+import { type Created, SecretDialog, botChoices, botsSupported, channelError, supports } from "./inbox-channel.tsx"
 import { ModeChoices, type WebhookMade, type WebhookMode, WebhookSecretDialog } from "./inbox-webhook.tsx"
 
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
@@ -38,7 +30,7 @@ export function NewTokenDialog({ model }: { model: AppModel }) {
     () => lastReply<RoutinesReply>(client, "routine.list")?.automations.filter((a) => !a.script) ?? null,
   )
   const [name, setName] = useState("")
-  const [icon, setIcon] = useState<InboxIcon>("inbox")
+  const [pick, setPick] = useState<IconPick>({ icon: "inbox" })
   const [starts, setStarts] = useState("")
   const [rate, setRate] = useState<string>("2/s")
   const [burst, setBurst] = useState("5")
@@ -62,10 +54,11 @@ export function NewTokenDialog({ model }: { model: AppModel }) {
       const bot = starts.startsWith("bot:") ? starts.slice(4) : null
       if (bot && !(await botsSupported(model))) throw new Error(c("inboxBotUnsupported"))
       if (hook && !(await supports(model, "webhook"))) throw new Error(c("hookUnsupported"))
+      if (pick.logo && !(await supports(model, "logo"))) throw new Error(c("inboxLogoUnsupported"))
       const made = await client.request<Created | WebhookMade>("inbox.tokenAdd", {
         name: name.trim(),
         ...(hook ? { webhook: hook } : {}),
-        ...(icon !== "inbox" ? { icon } : {}),
+        ...iconEdit(pick, null),
         ...(bot
           ? { bot, botTask: bots.find((b) => b.id === bot)?.taskId }
           : starts === "agent"
@@ -99,7 +92,7 @@ export function NewTokenDialog({ model }: { model: AppModel }) {
         className={DIALOG_BODY}
         onSubmit={(e) => {
           e.preventDefault()
-          if (name.trim()) void create()
+          if (name.trim() && !pick.reading) void create()
         }}
       >
         <label className={FIELD}>
@@ -114,7 +107,7 @@ export function NewTokenDialog({ model }: { model: AppModel }) {
             onChange={(e) => setName(e.target.value)}
           />
         </label>
-        <IconChoices value={icon} onPick={setIcon} />
+        <IconChoices model={model} value={pick} onPick={setPick} />
         <ModeChoices
           token
           value={hook}
@@ -173,7 +166,7 @@ export function NewTokenDialog({ model }: { model: AppModel }) {
         <ErrorLine className="m-0">{error}</ErrorLine>
         <div className={ACTIONS}>
           <Button onClick={close}>{t("dialog.cancel")}</Button>
-          <Button type="submit" tone="primary" disabled={busy || !name.trim()}>
+          <Button type="submit" tone="primary" disabled={busy || !name.trim() || pick.reading}>
             {c("inboxCreate")}
           </Button>
         </div>

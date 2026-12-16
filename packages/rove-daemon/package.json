@@ -191,6 +191,7 @@
     "./daemon/routine-prompt": "./src/daemon/automations/routine-prompt.ts",
     "./daemon/relay-inbox": "./src/daemon/stores/inbox/relay-inbox.ts",
     "./daemon/inbox-icons": "./src/daemon/contracts/inbox-icons.ts",
+    "./daemon/inbox-logos": "./src/daemon/stores/inbox/inbox-logos.ts",
     "./daemon/handlers-inbox": "./src/daemon/handlers/inbox/handlers-inbox.ts",
     "./daemon/runnability": "./src/daemon/quota/runnability.ts",
     "./daemon/runnability-contracts": "./src/daemon/contracts/runnability-contracts.ts",

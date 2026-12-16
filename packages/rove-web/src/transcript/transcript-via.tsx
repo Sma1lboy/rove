@@ -1,7 +1,8 @@
-import { inboxIcon } from "@sma1lboy/rove-core/connectors/inbox-icons.ts"
 import type { MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
 import { CONN_ICON } from "../connectors/connector-icon.ts"
 import { t } from "../i18n/index.ts"
+import { ChannelMark } from "../inbox/channel-mark.tsx"
+import type { AppModel } from "../model.ts"
 import { AttachThumbs } from "../ui/attach-thumbs.tsx"
 import { Icon } from "../ui/icon.tsx"
 import * as s from "../ui/transcript.ts"
@@ -16,11 +17,11 @@ export function FileThumbs({ paths }: { paths: readonly string[] }) {
   )
 }
 
-export function ViaLabel({ via }: { via: MessageVia }) {
+export function ViaLabel({ model, via }: { model: AppModel; via: MessageVia }) {
   if (via.connector === "inbox")
     return (
       <span className={s.CHAT_VIA_CHANNEL} data-tp-part="entry-via" data-owner={false} title={via.sender}>
-        <Icon name={inboxIcon(via.icon)} />
+        <ChannelMark model={model} icon={via.icon} />
         <span className="sr-only">{t("transcript.cardVia.inbox")}: </span>
         <span className="truncate">{via.sender}</span>
       </span>

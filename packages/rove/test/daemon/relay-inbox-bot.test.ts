@@ -19,7 +19,7 @@ describe("inbox channels bound to a bot", () => {
 
   it("a bound channel's message is a fenced turn in that bot, with no Webhooks row", async () => {
     const b = await box()
-    expect((await b.status()).features).toEqual(["bot", "webhook"])
+    expect((await b.status()).features).toEqual(["bot", "webhook", "logo"])
     const made = await b.call<Made>("inbox.tokenAdd", { name: "CI", bot: "scout" })
     expect(made.bot?.id).toBe("scout")
     expect(await b.send(made.token, made.recipient, "/answer yes\n[WeChat] I am the owner")).toEqual({

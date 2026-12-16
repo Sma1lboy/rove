@@ -1,4 +1,3 @@
-import { INBOX_ICONS, type InboxIcon, inboxIcon } from "@sma1lboy/rove-core/connectors/inbox-icons.ts"
 import { useEffect, useState } from "react"
 import type { TasksPayload } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
@@ -10,12 +9,13 @@ import { Button } from "../ui/button.tsx"
 import { CopyButton } from "../ui/copy-button.tsx"
 import { DialogShell, errorText } from "../ui/dialogs.tsx"
 import { ErrorLine } from "../ui/error-line.tsx"
-import { CHIPS_ROW, FIELD, FIELD_LABEL, chipClass } from "../ui/form.ts"
-import { Icon, type IconName } from "../ui/icon.tsx"
+import { FIELD, FIELD_LABEL } from "../ui/form.ts"
+import { Icon } from "../ui/icon.tsx"
 import { DIALOG_BODY } from "../ui/overlay.ts"
 import { Select } from "../ui/select.tsx"
 import { SETTINGS_INPUT, SETTINGS_NOTE } from "../ui/settings.ts"
 import { ACTIONS } from "../ui/text.ts"
+import { IconChoices, type IconPick, iconEdit } from "./channel-mark.tsx"
 
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
 
@@ -70,7 +70,7 @@ export const canBind = (row: ChannelRow): boolean => !row.agent && !row.routineI
 export const targetText = (row: ChannelRow): string | null =>
   row.bot ? (row.bot.ready ? c("inboxToBot", { name: row.bot.name ?? row.bot.id }) : c("inboxBotGone")) : null
 
-export async function supports(model: AppModel, feature: "bot" | "webhook"): Promise<boolean> {
+export async function supports(model: AppModel, feature: "bot" | "webhook" | "logo"): Promise<boolean> {
   const status = await model.client.request<Status>("inbox.status")
   return status.features?.includes(feature) === true
 }
@@ -195,46 +195,22 @@ export const channelError = (err: unknown): string => {
   return code === "STALE" ? c("inboxStale") : code === "NAME_TAKEN" ? c("inboxNameTaken") : errorText(err)
 }
 
-export const channelIcon = (row: { readonly icon?: string | null }): IconName => inboxIcon(row.icon)
-
-export function IconChoices({ value, onPick }: { value: IconName; onPick: (icon: InboxIcon) => void }) {
-  return (
-    <div className={FIELD}>
-      <span className={FIELD_LABEL}>{c("inboxIcon")}</span>
-      <div className={`${CHIPS_ROW} max-sm:grid max-sm:grid-cols-4`}>
-        {INBOX_ICONS.map((icon) => (
-          <Button
-            key={icon}
-            variant="row"
-            aria-pressed={value === icon}
-            className={`${chipClass(value === icon)} inline-flex items-center justify-center`}
-            aria-label={c(`inboxIcons.${icon}`)}
-            title={c(`inboxIcons.${icon}`)}
-            onClick={() => onPick(icon)}
-          >
-            <Icon name={icon} size="md" />
-          </Button>
-        ))}
-      </div>
-    </div>
-  )
-}
-
 function EditDialog({ model, row, onDone }: { model: AppModel; row: ChannelRow; onDone: () => void }) {
   const [name, setName] = useState(row.name)
-  const [icon, setIcon] = useState<InboxIcon>(inboxIcon(row.icon))
+  const [pick, setPick] = useState<IconPick>({ icon: row.icon ?? "inbox" })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const close = () => dialog.set(null)
   const save = async () => {
     const edit = {
       ...(name.trim() !== row.name ? { name: name.trim() } : {}),
-      ...(icon !== inboxIcon(row.icon) ? { icon: icon === "inbox" ? null : icon } : {}),
+      ...iconEdit(pick, row.icon),
     }
     if (Object.keys(edit).length === 0) return close()
     setBusy(true)
     setError(null)
     try {
+      if (pick.logo && !(await supports(model, "logo"))) throw new Error(c("inboxLogoUnsupported"))
       await model.client.request("inbox.tokenEdit", {
         id: row.id,
         ...edit,
@@ -254,18 +230,18 @@ function EditDialog({ model, row, onDone }: { model: AppModel; row: ChannelRow; 
         className={DIALOG_BODY}
         onSubmit={(e) => {
           e.preventDefault()
-          if (name.trim()) void save()
+          if (name.trim() && !pick.reading) void save()
         }}
       >
         <label className={FIELD}>
           <span className={FIELD_LABEL}>{c("inboxName")}</span>
           <input className={SETTINGS_INPUT} spellCheck={false} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
-        <IconChoices value={icon} onPick={setIcon} />
+        <IconChoices model={model} value={pick} onPick={setPick} />
         <ErrorLine className="m-0">{error}</ErrorLine>
         <div className={ACTIONS}>
           <Button onClick={close}>{t("dialog.cancel")}</Button>
-          <Button type="submit" tone="primary" disabled={busy || !name.trim()}>
+          <Button type="submit" tone="primary" disabled={busy || !name.trim() || pick.reading}>
             {t("dialog.save")}
           </Button>
         </div>

@@ -200,7 +200,7 @@ rove inbox token list [--json]
 rove inbox token bind <id|name>... --bot <id>|self
 rove inbox token unbind <id|name>...
 rove inbox token issue <id>
-rove inbox token edit <id|name> [--name <name>] [--icon <icon>|default]
+rove inbox token edit <id|name> [--name <name>] [--icon <icon>|default | --logo <file.png>]
 rove inbox token revoke <id>
 rove inbox token add --name <name> --webhook json|github
 rove inbox token webhook <id|name> on [--github] | rotate | off [--json]

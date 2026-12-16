@@ -31,7 +31,7 @@ function allowOf(args: Readonly<Record<string, unknown>>): string[] | undefined 
 }
 
 const inboxRpc = (name: string, wraps: string, destructive = false): OpTable[string] => ({
-  kind: name === "inbox.status" || name === "inbox.message" ? "read" : "write",
+  kind: name === "inbox.status" || name === "inbox.message" || name === "inbox.logo" ? "read" : "write",
   destructive,
   wraps,
   run: (args, ctx) => ctx.api.rpc(name as Parameters<typeof ctx.api.rpc>[0], args),
@@ -60,6 +60,7 @@ export const connectorOps: OpTable = {
   ),
   "inbox.tokenRevoke": inboxRpc("inbox.tokenRevoke", "`rove inbox token revoke <id>`", true),
   "inbox.rotate": inboxRpc("inbox.rotate", "`rove inbox rotate`: new id and key, every old address stops", true),
+  "inbox.logo": inboxRpc("inbox.logo", "a channel logo by its hash, as a PNG data URL"),
   "inbox.message": inboxRpc("inbox.message", "the text of an external event's row, by its task id"),
   "inbox.toAgent": inboxRpc("inbox.toAgent", "start an agent on an external event, in its own row"),
   "mcp.status": mcpRpc("mcp.status", "`rove mcp status`: opt-in local MCP server state", "read"),

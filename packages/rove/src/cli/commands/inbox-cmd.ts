@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto"
-import { readFileSync } from "node:fs"
+import { readFileSync, statSync } from "node:fs"
 import { parseArgs } from "node:util"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
 import { listBots } from "@sma1lboy/rove-core/bots/store.ts"
@@ -7,17 +7,18 @@ import { openDaemonSession } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { hasHelpFlag, parseStrictInt } from "@sma1lboy/rove-core/lib/argv.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { INBOX_ICONS } from "@sma1lboy/rove-daemon/daemon/inbox-icons"
+import { LOGO_MAX_BYTES, LOGO_MAX_SIDE, LOGO_MIN_SIDE } from "@sma1lboy/rove-daemon/daemon/inbox-logos"
 import { encryptEnvelope } from "@sma1lboy/rove-daemon/daemon/relay-inbox"
 
 const CLI = `${ROVE_PRODUCT_NAME} inbox`
 
 const USAGE = `Usage:
-  ${CLI} token add --name NAME [--webhook json|github] [--icon ICON] [--id ID] [--agent | --to routine:ID | --bot BOT|self] [--rate 2/s] [--burst 5] [--daily N] [--expires 30d] [--server URL] [--json]
+  ${CLI} token add --name NAME [--webhook json|github] [--icon ICON | --logo FILE.png] [--id ID] [--agent | --to routine:ID | --bot BOT|self] [--rate 2/s] [--burst 5] [--daily N] [--expires 30d] [--server URL] [--json]
   ${CLI} token list [--json]
   ${CLI} token bind ID|NAME... --bot BOT|self   later messages go to that bot's chat as a turn it handles
   ${CLI} token unbind ID|NAME...                back to notify only
   ${CLI} token issue ID                a new secret, shown once; the old one stops at once
-  ${CLI} token edit ID|NAME [--name NAME] [--icon ICON|default]   only the name or icon changes; the token, address, target and history stay. A bot may run it too
+  ${CLI} token edit ID|NAME [--name NAME] [--icon ICON|default | --logo FILE.png]   only the name or icon changes; the token, address, target and history stay. A bot may run it too
   ${CLI} token webhook ID|NAME on [--github] | rotate | off   a private webhook URL (and GitHub secret), shown once
   ${CLI} token revoke ID
   ${CLI} rotate [--server URL]        new address and key; every old address stops working
@@ -47,9 +48,27 @@ session, bind --bot self takes existing notify-only channels (or ones on another
 gives back only channels bound to that bot; several at once all change or none do.
 NAME is what you read (any language, spaces allowed) and no two channels share one; token edit --name changes it.
 ID is the fixed handle revoke takes: a random ch-<hex> unless --id gives one (lowercase letters, digits, - and _).
-ICON is what a message from the channel shows beside its name: ${INBOX_ICONS.join(", ")} (default inbox).`
+ICON is what a message from the channel shows beside its name: ${INBOX_ICONS.join(", ")} (default inbox).
+--logo FILE.png uses your own picture instead: a PNG of ${LOGO_MIN_SIDE}-${LOGO_MAX_SIDE} pixels on each side, at most
+${LOGO_MAX_BYTES / 1024} KB; transparency is kept, text and other metadata in the file are dropped. --icon ICON or
+--icon default replaces it. Each message keeps the picture it arrived with.`
 
 class UsageError extends Error {}
+
+async function logoArg(icon: string | undefined, file: string | undefined): Promise<Record<string, unknown>> {
+  if (file === undefined) return {}
+  if (icon !== undefined) throw new UsageError("--icon and --logo do not mix")
+  const info = statSync(file, { throwIfNoEntry: false })
+  if (!info?.isFile()) throw new UsageError(`--logo: ${file} is not a file`)
+  if (info.size > LOGO_MAX_BYTES) throw new UsageError(`--logo: at most ${LOGO_MAX_BYTES / 1024} KB`)
+  const { features } = await rpc<{ features?: string[] }>("inbox.status")
+  if (!features?.includes("logo"))
+    throw new Error(`the running Rove daemon cannot take a logo; restart it (${ROVE_PRODUCT_NAME} daemon restart)`)
+  return { logo: `data:image/png;base64,${readFileSync(file).toString("base64")}` }
+}
+
+const iconText = (icon: string | null): string =>
+  icon?.startsWith("logo:") ? "its own logo" : `the ${icon ?? "inbox"} icon`
 
 interface TokenRow {
   id: string
@@ -168,6 +187,7 @@ async function tokenAddCmd(rest: string[]): Promise<void> {
     options: {
       name: { type: "string" },
       icon: { type: "string" },
+      logo: { type: "string" },
       id: { type: "string" },
       agent: { type: "boolean" },
       to: { type: "string" },
@@ -213,6 +233,7 @@ async function tokenAddCmd(rest: string[]): Promise<void> {
       ...(pending ? { pending: true } : {}),
       ...(values.id ? { id: values.id } : {}),
       ...(values.icon ? { icon: values.icon } : {}),
+      ...(await logoArg(values.icon, values.logo)),
       ...(values.agent ? { agent: true } : {}),
       ...(values.to ? { to: values.to } : {}),
       ...(values.rate ? { rate: values.rate } : {}),
@@ -330,16 +351,20 @@ async function tokenCmd(argv: string[]): Promise<void> {
     return
   }
   if (verb === "edit") {
-    const options = { name: { type: "string" }, icon: { type: "string" } } as const
+    const options = { name: { type: "string" }, icon: { type: "string" }, logo: { type: "string" } } as const
     const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options })
-    if (positionals.length !== 1 || (values.name === undefined && values.icon === undefined))
-      throw new UsageError("token edit needs one channel id or name and --name NAME, --icon ICON or both")
+    if (
+      positionals.length !== 1 ||
+      (values.name === undefined && values.icon === undefined && values.logo === undefined)
+    )
+      throw new UsageError("token edit needs one channel id or name and --name NAME, --icon ICON or --logo FILE.png")
     const res = await rpc<{ id: string; name: string; icon: string | null }>("inbox.tokenEdit", {
       id: positionals[0],
       ...(values.name !== undefined ? { name: values.name } : {}),
       ...(values.icon !== undefined ? { icon: values.icon === "default" ? null : values.icon } : {}),
+      ...(await logoArg(values.icon, values.logo)),
     })
-    console.log(`Channel ${res.id} is "${res.name}" with the ${res.icon ?? "inbox"} icon.`)
+    console.log(`Channel ${res.id} is "${res.name}" with ${iconText(res.icon)}.`)
     return
   }
   if (verb === "revoke") {

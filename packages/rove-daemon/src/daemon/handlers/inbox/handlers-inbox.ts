@@ -16,9 +16,11 @@ import { optionalBoolean, optionalNumber, optionalString, requireString } from "
 import type { DaemonHandlerContext, DaemonRequestHandler } from "../handlers.ts"
 import {
   INBOX_EDIT_HANDLER,
+  INBOX_LOGO_HANDLER,
   InboxError,
   iconOf,
   inboxStore,
+  logoCommit,
   messages,
   nameOf,
   nameTaken,
@@ -148,7 +150,7 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
       const now = Date.now()
       const threads = await messages().threadsByChannel(file.tokens)
       return {
-        features: [...(ctx.runtime.botInfo && ctx.runtime.deliverToBot ? ["bot"] : []), "webhook"],
+        features: [...(ctx.runtime.botInfo && ctx.runtime.deliverToBot ? ["bot"] : []), "webhook", "logo"],
         address: publicAddress(file.address),
         tokens: file.tokens.map((t) => tokenView(t, ctx, now, threads.get(t) ?? [])),
       }
@@ -164,7 +166,7 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
     name: "inbox.tokenAdd",
     async handle(payload, ctx) {
       const name = nameOf(payload)
-      const icon = iconOf(payload)
+      const { icon, logo } = iconOf(payload)
       const id = optionalString(payload, "id")
       if (id !== undefined && !ID.test(id))
         throw new InboxError("id: lowercase letters, digits, - and _, at most 32", "BAD_ID")
@@ -195,20 +197,23 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
       const ttl = expires === undefined ? undefined : parseDuration(expires)
       if (ttl === null) throw new InboxError("--expires is Nd or Nh", "BAD_EXPIRES")
       const address = await inboxStore().ensureAddress(optionalString(payload, "server"))
-      const added = await inboxStore().addToken({
-        id,
-        name,
-        ...(icon && icon !== "inbox" ? { icon } : {}),
-        ...(agent ? { agent: true as const } : {}),
-        ...(routineId ? { routineId } : {}),
-        ...(bot ? { bot } : {}),
-        rate,
-        burst,
-        ...(daily !== undefined ? { daily } : {}),
-        ...(ttl !== undefined ? { expiresAt: new Date(Date.now() + ttl).toISOString() } : {}),
-        ...(pending ? { pending } : {}),
-        ...(webhook ? { hook: webhook } : {}),
-      })
+      const added = await inboxStore().addToken(
+        {
+          id,
+          name,
+          ...(icon && icon !== "inbox" ? { icon } : {}),
+          ...(agent ? { agent: true as const } : {}),
+          ...(routineId ? { routineId } : {}),
+          ...(bot ? { bot } : {}),
+          rate,
+          burst,
+          ...(daily !== undefined ? { daily } : {}),
+          ...(ttl !== undefined ? { expiresAt: new Date(Date.now() + ttl).toISOString() } : {}),
+          ...(pending ? { pending } : {}),
+          ...(webhook ? { hook: webhook } : {}),
+        },
+        logoCommit(logo),
+      )
       if ("error" in added) {
         if (added.error === "NAME_TAKEN") throw nameTaken(name)
         throw new InboxError(`a channel with id or name ${id} exists; pass another id or revoke it first`, "ID_TAKEN")
@@ -282,6 +287,7 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
     },
   },
   INBOX_EDIT_HANDLER,
+  INBOX_LOGO_HANDLER,
   ...INBOX_HOOK_HANDLERS,
   {
     name: "inbox.tokenIssue",

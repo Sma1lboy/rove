@@ -20,9 +20,8 @@ export function useEngineIcons(model: AppModel): ReadonlyMap<string, EngineIconD
   return useMemo(() => byId(reply), [reply])
 }
 
-export function readIconFile(file: File): Promise<string> {
+export function readIconFile(file: File, side = 64): Promise<string> {
   return createImageBitmap(file).then((bitmap) => {
-    const side = 64
     const canvas = document.createElement("canvas")
     canvas.width = side
     canvas.height = side
