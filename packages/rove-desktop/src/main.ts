@@ -330,6 +330,8 @@ async function boot(): Promise<void> {
     log(`bridge up on ${bridge.origin} in ${Date.now() - started}ms`)
   } catch (err) {
     const detail = redact(err instanceof Error ? err.message : String(err))
+    log(`bridge failed: ${detail}`)
+    if (process.env.ROVE_DESKTOP_SMOKE) return app.quit()
     const choice = await explain(detail, ["Try again", "Choose rove…", "Quit"])
     if (choice === 0) return boot()
     if (choice === 1) {

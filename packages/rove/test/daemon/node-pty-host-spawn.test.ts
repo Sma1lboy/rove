@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs"
 import { delimiter } from "node:path"
 import {
   type NodePtyHostResolution,
@@ -10,7 +11,7 @@ import { describe, expect, test } from "vitest"
 
 const DIR = "/pkg/src/client"
 const PACKAGED = "/pkg/src/client/pty-host-node.mjs"
-const ENTRY = "/pkg/src/daemon/pty-host-node-entry.ts"
+const ENTRY = "/pkg/src/daemon/pty/pty-host-node-entry.ts"
 const CACHE = "/pkg/.cache/pty-host-node.mjs"
 const PATH_DIR = "/tools/bin"
 const NODE = "/tools/bin/node.EXE"
@@ -87,6 +88,23 @@ describe("resolveNodePtyHostSpawn", () => {
     const shim = `${PATH_DIR}/node.CMD`
     const spawn = await resolveNodePtyHostSpawn(win({ exists: diskWith(shim, PACKAGED) }))
     expect(norm(spawn?.[0] ?? "")).toBe(shim)
+  })
+
+  test("resolves the real dev entry file on disk when moduleDir is not overridden", async () => {
+    const seen: string[] = []
+    const spawn = await resolveNodePtyHostSpawn({
+      platform: "win32",
+      env: ENV,
+      exists: (path) => norm(path) === NODE || existsSync(path),
+      bundle: async (entry) => {
+        seen.push(entry)
+        return { success: true, logs: [] }
+      },
+    })
+    expect(spawn).not.toBeNull()
+    expect(seen).toHaveLength(1)
+    expect(existsSync(seen[0] ?? "")).toBe(true)
+    expect(norm(seen[0] ?? "")).toMatch(/\/daemon\/pty\/pty-host-node-entry\.ts$/)
   })
 })
 
