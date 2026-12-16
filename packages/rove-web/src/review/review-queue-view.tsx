@@ -1,6 +1,7 @@
 import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
 import { useEffect, useRef, useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
+import { recall, remember, replyAge, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { errorMessage, usePageFocus, usePageKeys } from "../mods/pages-kit.ts"
 import { SourceSwitch } from "../rail/source-switch.tsx"
@@ -75,10 +76,19 @@ function Row(props: {
   )
 }
 
+const FRESH_MS = 15_000
+
 export function ReviewQueueView({ model }: { model: AppModel }) {
   useLocale()
   const c = model.client
-  const [reply, setReply] = useState<ReviewQueueReply | null>(null)
+  const [kept] = useState(() => recall<ReviewQueueReply>(c, "review.queue", {}))
+  const [reply, setReply] = useState<ReviewQueueReply | null>(kept.value ?? null)
+  const [stale, setStale] = useState(() => {
+    if (kept.value === undefined) return false
+    if (kept.kept) return true
+    const age = replyAge(c, "review.queue", {})
+    return age === null || age >= FRESH_MS
+  })
   const [error, setError] = useState<string | null>(null)
   const [cursor, setCursor] = useState(0)
   const [busy, setBusy] = useState<number | null>(null)
@@ -95,12 +105,22 @@ export function ReviewQueueView({ model }: { model: AppModel }) {
     const forced = refresh.current
     refresh.current = false
     setError(null)
-    c.request<ReviewQueueReply>("review.queue", forced ? { refresh: true } : {})
-      .then((res) => live && setReply(res))
+    const req = forced
+      ? c
+          .request<ReviewQueueReply>("review.queue", { refresh: true })
+          .then((res) => remember(c, "review.queue", {}, res))
+      : requestRemembered<ReviewQueueReply>(c, "review.queue", {}, { freshMs: FRESH_MS })
+    req
+      .then((res) => {
+        if (!live) return
+        setReply(res)
+        setStale(false)
+      })
       .catch((err: unknown) => {
         if (!live) return
         setError(errorMessage(err))
         setReply({ prs: [], other: 0 })
+        setStale(false)
       })
     return () => {
       live = false
@@ -188,7 +208,7 @@ export function ReviewQueueView({ model }: { model: AppModel }) {
       ) : rows.length === 0 ? (
         <p className="text-muted-foreground">{t("reviewQueue.empty")}</p>
       ) : (
-        <div className={`${PG_LIST} ${staleClass(false)}`} ref={list}>
+        <div className={`${PG_LIST} ${staleClass(stale)}`} aria-busy={stale || undefined} ref={list}>
           {rows.map((pr, index) => (
             <Row
               key={`${pr.nameWithOwner}#${pr.number}`}

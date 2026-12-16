@@ -1,8 +1,8 @@
-import { type KeyboardEvent, useEffect, useRef, useState } from "react"
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react"
 import type { DiffFileRow, TaskRow } from "rove-bridge/protocol"
 import { type FileState, STATE_LETTER, STATE_TONE, treeStates } from "../diff/file-status.ts"
 import { t, useLocale } from "../i18n/index.ts"
-import { lastReply, requestRemembered } from "../lib/remembered.ts"
+import { lastReply, recall, replyAge, requestRemembered } from "../lib/remembered.ts"
 import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
 import { openDiff, openFile } from "../panels/panel-state.ts"
@@ -18,8 +18,19 @@ import { CHEVRON_CELL, GLYPH, ROW_TITLE, rowClass } from "../ui/row.ts"
 import { Pending, staleClass } from "../ui/stale.tsx"
 import { PLACEHOLDER_LINE } from "../ui/text.ts"
 import { TONE } from "../ui/tone.ts"
-import { visibleTree } from "./file-tree.ts"
+import { buildFileTree, flattenFileTree } from "./file-tree.ts"
 import { PortsStrip } from "./ports-strip.tsx"
+
+const FILES_FRESH_MS = 10_000
+const lastSeenChange = new Map<string, string>()
+
+function rememberChange(taskId: string, key: string): void {
+  lastSeenChange.delete(taskId)
+  lastSeenChange.set(taskId, key)
+  if (lastSeenChange.size <= 64) return
+  const oldest = lastSeenChange.keys().next().value
+  if (oldest !== undefined) lastSeenChange.delete(oldest)
+}
 
 interface Row {
   readonly path: string
@@ -32,13 +43,20 @@ interface Row {
 
 export function FilesView({ model, task, narrow = false }: { model: AppModel; task: TaskRow; narrow?: boolean }) {
   useLocale()
+  const changeKey = JSON.stringify(task.changes ?? null)
   const [files, setFiles] = useState<readonly string[] | null>(
     () => lastReply<{ files: string[] }>(model, "files.list", { taskId: task.id })?.files ?? null,
   )
   const [states, setStates] = useState<ReadonlyMap<string, FileState>>(() =>
     treeStates(lastReply<{ files: DiffFileRow[] }>(model, "diff.files", { taskId: task.id })?.files ?? []),
   )
-  const [stale, setStale] = useState(() => lastReply(model, "files.list", { taskId: task.id }) !== undefined)
+  const [stale, setStale] = useState(() => {
+    const hit = recall<{ files: string[] }>(model, "files.list", { taskId: task.id })
+    if (hit.value === undefined) return false
+    if (hit.kept || lastSeenChange.get(task.id) !== changeKey) return true
+    const age = replyAge(model, "files.list", { taskId: task.id })
+    return age === null || age >= FILES_FRESH_MS
+  })
   const [root, setRoot] = useState<string | null>(null)
   const [truncated, setTruncated] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -48,20 +66,24 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
   const pane = useRef<HTMLDivElement>(null)
   const stream = useStore(activeStream)
   const conn = useStore(model.client.conn)
-  const changeKey = JSON.stringify(task.changes ?? null)
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: changeKey and nonce are refetch triggers.
   useEffect(() => {
     let live = true
+    const unchanged = nonce === 0 && lastSeenChange.get(task.id) === changeKey
     const failed = (err: unknown) => {
       if (!live) return
       setStale(false)
       setError(requestErrorText(err))
     }
-    requestRemembered<{ files: string[]; truncated?: boolean; root?: string }>(model, "files.list", {
-      taskId: task.id,
-    }).then((r) => {
+    requestRemembered<{ files: string[]; truncated?: boolean; root?: string }>(
+      model,
+      "files.list",
+      { taskId: task.id },
+      unchanged ? { freshMs: FILES_FRESH_MS } : undefined,
+    ).then((r) => {
       if (!live) return
+      rememberChange(task.id, changeKey)
       setFiles(r.files)
       setTruncated(r.truncated === true)
       setRoot(r.root ?? null)
@@ -76,7 +98,13 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
   // biome-ignore lint/correctness/useExhaustiveDependencies: changeKey and nonce are refetch triggers.
   useEffect(() => {
     let live = true
-    requestRemembered<{ files: DiffFileRow[] }>(model, "diff.files", { taskId: task.id }).then(
+    const unchanged = nonce === 0 && lastSeenChange.get(task.id) === changeKey
+    requestRemembered<{ files: DiffFileRow[] }>(
+      model,
+      "diff.files",
+      { taskId: task.id },
+      unchanged ? { freshMs: FILES_FRESH_MS } : undefined,
+    ).then(
       (r) => live && setStates(treeStates(r.files)),
       () => {},
     )
@@ -86,14 +114,20 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
   }, [model, task.id, changeKey, nonce, conn.state])
 
   const loaded = files !== null
-  const rows: Row[] = visibleTree(files ?? [], expanded).map((r) => ({
-    path: r.path,
-    label: r.name,
-    depth: r.depth,
-    dir: r.dir,
-    open: r.open,
-    state: states.get(r.path),
-  }))
+  const tree = useMemo(() => buildFileTree(files ?? []), [files])
+  const visible = useMemo(() => flattenFileTree(tree, expanded), [tree, expanded])
+  const rows: Row[] = useMemo(
+    () =>
+      visible.map((r) => ({
+        path: r.path,
+        label: r.name,
+        depth: r.depth,
+        dir: r.dir,
+        open: r.open,
+        state: states.get(r.path),
+      })),
+    [visible, states],
+  )
   const at = Math.min(cursor, Math.max(0, rows.length - 1))
   const row = rows[at]
 

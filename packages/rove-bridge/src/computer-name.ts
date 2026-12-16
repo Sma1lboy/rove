@@ -26,6 +26,7 @@ export function warmComputerName(): Promise<string> {
 
 export function computerName(): string {
   if (cached !== null) return cached
+  if (warming !== null) return plainHost(hostname())
   let name = ""
   if (process.platform === "darwin") {
     try {

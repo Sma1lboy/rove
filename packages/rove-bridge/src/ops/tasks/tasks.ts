@@ -2,6 +2,7 @@ import type { TaskExtraRepo, TaskPRStatus } from "@sma1lboy/rove-daemon/daemon/c
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { rollupPr } from "@sma1lboy/rove-daemon/task-tree"
 import { engineFor } from "../../feeds/task-rows.ts"
+import { knownEngineRows } from "../../rove-ops-engines.ts"
 import type { EngineRow } from "../../rove-ops.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import { flag, taskId } from "../args.ts"
@@ -44,13 +45,27 @@ interface GetTaskResult {
 
 async function engineIdOf(t: GetTaskResult["task"], ctx: OpContext): Promise<string | undefined> {
   if (!t.command || t.command === t.vendor) return t.vendor
+  const cmd = t.command.trim()
+  const known = knownEngineRows()
+  if (known.some((e) => e.id === cmd || e.command === cmd)) {
+    return engineFor(t as SerializedTask, known)?.id ?? t.vendor
+  }
   const res = await ctx.api.verb<{ engines?: EngineRow[] }>("engine-list", []).catch(() => undefined)
   return engineFor(t as SerializedTask, res?.engines ?? [])?.id ?? t.vendor
 }
 
 async function taskGet(args: Args, ctx: OpContext): Promise<unknown> {
-  const res = await ctx.api.verb<GetTaskResult>("get-task", [flag("task-id", taskId(args))])
-  const t = res.task
+  const id = taskId(args)
+  let t: GetTaskResult["task"] | undefined
+  if (ctx.api.localTask && ctx.api.machineOf?.(id) === undefined) {
+    const cached = ctx.api.localTask(id)
+    if (cached) t = cached as unknown as GetTaskResult["task"]
+    else t = (await ctx.api.rpc<GetTaskResult>("task.get", { taskId: id })).task
+  }
+  if (!t) {
+    const res = await ctx.api.verb<GetTaskResult>("get-task", [flag("task-id", id)])
+    t = res.task
+  }
   const pr = rollupPr(t)
   const engine = await engineIdOf(t, ctx)
   return {

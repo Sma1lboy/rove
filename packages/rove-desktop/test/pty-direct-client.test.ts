@@ -169,4 +169,74 @@ describe("pty-direct-client", () => {
       else process.env.ROVE_PTY_SOCKET_PATH = prev
     }
   })
+
+  test("delivers multi-line bursts cleanly via cursor framing", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "rove-pty-burst-"))
+    dirs.push(dir)
+    const sockPath = join(dir, "pty.sock")
+    let streamSocket: Socket | null = null
+
+    const server = createServer((sock) => {
+      let buf = ""
+      sock.setEncoding("utf8")
+      sock.on("data", (chunk: string) => {
+        buf += chunk
+        for (;;) {
+          const nl = buf.indexOf("\n")
+          if (nl === -1) break
+          const line = buf.slice(0, nl)
+          buf = buf.slice(nl + 1)
+          const msg = JSON.parse(line) as { id: string; name: string }
+          if (msg.name === "pty.open") {
+            streamSocket = sock
+            sock.write(
+              `${JSON.stringify({
+                type: "response",
+                id: msg.id,
+                ok: true,
+                payload: { key: "t::1", alive: true, created: false, cols: 80, rows: 24, replay: "" },
+              })}\n`,
+            )
+          } else if (msg.name === "pty.detach") {
+            sock.write(`${JSON.stringify({ type: "response", id: msg.id, ok: true, payload: {} })}\n`)
+          }
+        }
+      })
+    })
+    await new Promise<void>((r) => server.listen(sockPath, r))
+    servers.push(server)
+
+    const prev = process.env.ROVE_PTY_SOCKET_PATH
+    process.env.ROVE_PTY_SOCKET_PATH = sockPath
+    try {
+      const client = new PtyDirectClient()
+      clients.push(client)
+      const received: string[] = []
+      const handle = await client.openStream("t::1", dir, 80, 24, {
+        onData: (b64) => received.push(Buffer.from(b64, "base64").toString("utf8")),
+        onExit: () => {},
+        onClose: () => {},
+      })
+      expect(handle).not.toBeNull()
+      const burst = Array.from(
+        { length: 200 },
+        (_, i) =>
+          `${JSON.stringify({
+            type: "event",
+            name: "pty.data",
+            payload: { key: "t::1", data: Buffer.from(`line-${i}\n`).toString("base64") },
+          })}\n`,
+      ).join("")
+      streamSocket!.write(burst.slice(0, Math.floor(burst.length / 2)))
+      streamSocket!.write(burst.slice(Math.floor(burst.length / 2)))
+      await new Promise((r) => setTimeout(r, 50))
+      expect(received).toHaveLength(200)
+      expect(received[0]).toBe("line-0\n")
+      expect(received[199]).toBe("line-199\n")
+      handle!.close()
+    } finally {
+      if (prev === undefined) Reflect.deleteProperty(process.env, "ROVE_PTY_SOCKET_PATH")
+      else process.env.ROVE_PTY_SOCKET_PATH = prev
+    }
+  })
 })

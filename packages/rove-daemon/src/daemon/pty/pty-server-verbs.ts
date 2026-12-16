@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { readFileSync, statSync } from "node:fs"
 import type { Socket } from "node:net"
 import { spawnDetachedDaemon } from "../../client/detached-spawn.ts"
 import { parseAutomationEnvPolicy } from "../automations/automation-env.ts"
@@ -16,7 +16,7 @@ import { logDaemonError } from "../infra/crash-log.ts"
 import { defaultTasksIndexPath } from "../infra/paths.ts"
 import type { ClientWriter } from "../runtime/client-writer.ts"
 import { parseTerminalDefaultColors } from "../tasks/terminal-colors.ts"
-import type { PtyHost } from "./pty-host.ts"
+import type { PtyHost, PtySessionInfo } from "./pty-host.ts"
 import type { RestoreGate } from "./pty-restore-gate.ts"
 import { withoutPtyJob } from "./win-pty-job.ts"
 
@@ -45,7 +45,7 @@ type PtyVerbHandler = (req: PtyRequest, client: PtyClientState, deps: PtyVerbDep
 function handlePtyOpenRequest(req: PtyRequest, client: PtyClientState, deps: PtyVerbDeps): unknown {
   const payload = objectPayload(req.payload)
   const key = requireString(payload, "key")
-  const session = deps.ptys.list().find((s) => s.key === key)
+  const session = deps.ptys.get(key)
   if (req.name === "pty.open" && !session?.alive && session?.restored && deps.restoreGate) {
     return deps.restoreGate.admit(key, payload.answersQueries === true).then(() => openPty(req, client, deps))
   }
@@ -152,14 +152,17 @@ const PTY_VERB_HANDLERS: Record<string, PtyVerbHandler> = {
     }
     return { supported: true }
   },
-  "pty.list": (_req, _client, deps) => ({
-    pid: process.pid,
-    rssBytes: process.memoryUsage().rss,
-    sessions: deps.ptys.list(),
-    admissionToken: admissionToken(deps.ptys),
-    stats: deps.ptys.stats(),
-    ...(deps.version ? { version: deps.version } : {}),
-  }),
+  "pty.list": (_req, _client, deps) => {
+    const sessions = deps.ptys.list()
+    return {
+      pid: process.pid,
+      rssBytes: process.memoryUsage().rss,
+      sessions,
+      admissionToken: admissionTokenFrom(sessions),
+      stats: deps.ptys.statsWithoutFlush(),
+      ...(deps.version ? { version: deps.version } : {}),
+    }
+  },
   "pty.peek": (req, _client, deps) => {
     const payload = objectPayload(req.payload)
     return deps.ptys.peek(
@@ -208,7 +211,7 @@ function openPty(req: PtyRequest, client: PtyClientState, deps: PtyVerbDeps): un
     return { kind: "changed" } satisfies PtyCheckedOpenResult
   }
   const key = requireString(payload, "key")
-  const session = ptys.list().find((s) => s.key === key)
+  const session = ptys.get(key)
   if ((!session || (!session.alive && session.restored)) && archivedTask(key)) {
     throw new Error(`TASK_ARCHIVED: task ${key.split("::")[0]} is archived; unarchive it to open a session`)
   }
@@ -235,18 +238,50 @@ function openPty(req: PtyRequest, client: PtyClientState, deps: PtyVerbDeps): un
   return req.name === "pty.openChecked" ? ({ kind: "opened", open } satisfies PtyCheckedOpenResult) : open
 }
 
-function admissionToken(ptys: PtyHost): string {
-  return JSON.stringify(ptys.list().map((s) => [s.key, s.generation, s.pid, s.alive]))
+function admissionTokenFrom(sessions: readonly PtySessionInfo[]): string {
+  return JSON.stringify(sessions.map((s) => [s.key, s.generation, s.pid, s.alive]))
 }
 
+function admissionToken(ptys: PtyHost): string {
+  return admissionTokenFrom(ptys.list())
+}
+
+let archivedCache: {
+  readonly path: string
+  readonly ino: bigint
+  readonly mtimeNs: bigint
+  readonly size: bigint
+  readonly ids: ReadonlySet<string>
+} | null = null
+
 function archivedTask(key: string): boolean {
-  const taskId = key.split("::")[0]
+  const sep = key.indexOf("::")
+  const taskId = sep === -1 ? key : key.slice(0, sep)
+  const path = defaultTasksIndexPath()
   try {
-    const index = JSON.parse(readFileSync(defaultTasksIndexPath(), "utf8")) as {
+    const st = statSync(path, { bigint: true })
+    if (
+      archivedCache &&
+      archivedCache.path === path &&
+      archivedCache.ino === st.ino &&
+      archivedCache.mtimeNs === st.mtimeNs &&
+      archivedCache.size === st.size
+    ) {
+      return archivedCache.ids.has(taskId)
+    }
+    const index = JSON.parse(readFileSync(path, "utf8")) as {
       tasks?: { id?: string; archived?: boolean }[]
     }
-    return index.tasks?.some((task) => task.id === taskId && task.archived === true) === true
+    const ids = new Set<string>()
+    if (Array.isArray(index.tasks)) {
+      for (const task of index.tasks) {
+        if (task.archived === true && typeof task.id === "string") ids.add(task.id)
+      }
+    }
+    archivedCache = { path, ino: st.ino, mtimeNs: st.mtimeNs, size: st.size, ids }
+    return ids.has(taskId)
   } catch {
+    archivedCache = null
     return false
   }
 }

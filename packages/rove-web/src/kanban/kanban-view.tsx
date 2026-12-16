@@ -1,5 +1,5 @@
 import { type IssueBoardColumn, applyBoardAttention, buildIssueBoard } from "@sma1lboy/rove-core/state/issue-board.ts"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { fill, projectLabel, useCopy, usePageFocus, useReload, useSelectedRepo } from "../mods/pages-kit.ts"
@@ -80,12 +80,19 @@ export function KanbanView({ model }: { model: AppModel }) {
     }
   }, [errorKey])
 
-  const tasks = payload?.tasks ?? []
-  const known = new Set(tasks.map((task) => task.id))
-  const groupOf = (taskId: string) => tasks.find((task) => task.id === taskId)?.group
-  const { columns, attentionCount } = applyBoardAttention(
-    board ? buildIssueBoard(board.issues, known.size === 0 ? undefined : (id) => known.has(id)) : [],
-    (taskId) => groupOf(taskId) === "waiting-on-you",
+  const tasks = payload?.tasks
+  const groupByTask = useMemo(() => {
+    const map = new Map<string, string | undefined>()
+    for (const task of tasks ?? []) map.set(task.id, task.group)
+    return map
+  }, [tasks])
+  const { columns, attentionCount } = useMemo(
+    () =>
+      applyBoardAttention(
+        board ? buildIssueBoard(board.issues, groupByTask.size === 0 ? undefined : (id) => groupByTask.has(id)) : [],
+        (taskId) => groupByTask.get(taskId) === "waiting-on-you",
+      ),
+    [board, groupByTask],
   )
   const laneLabel = {
     backlog: kanban.column.backlog,
@@ -94,7 +101,8 @@ export function KanbanView({ model }: { model: AppModel }) {
     done: kanban.column.done,
   }
   const badgeOf = (issue: Issue, column: IssueBoardColumn["key"]) => {
-    const g = issue.taskId && (column === "in_progress" || column === "parked") ? groupOf(issue.taskId) : undefined
+    const g =
+      issue.taskId && (column === "in_progress" || column === "parked") ? groupByTask.get(issue.taskId) : undefined
     const label =
       g === "waiting-on-you"
         ? group.waitingOnYou

@@ -52,7 +52,7 @@ export interface BridgeDeps {
   readonly dispatches?: Pick<DispatchFeed, "current" | "subscribe">
   readonly tabs?: Pick<TabFeed, "subscribe">
   readonly transcripts?: Pick<TranscriptFeed, "subscribe" | "poke">
-  readonly rowStatus?: Pick<RowStatusFeed, "setViewing" | "noteInput">
+  readonly rowStatus?: Pick<RowStatusFeed, "setViewing" | "noteInput"> & Partial<Pick<RowStatusFeed, "current">>
   readonly openPty: () => PtyHostClient
   readonly openMachinePty?: (alias: string) => Promise<PtyHostClient>
   readonly roveVersion: string

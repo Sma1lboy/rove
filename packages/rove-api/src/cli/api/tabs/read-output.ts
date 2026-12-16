@@ -12,12 +12,12 @@ import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.t
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/engine-tabs"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { type PtyScope, ptyScopeFor } from "@sma1lboy/rove-daemon/daemon/pty-alias"
 import { samePath } from "@sma1lboy/rove-daemon/path-identity"
 import { daemonOf } from "../handlers/handler-helpers.ts"
 import { resolveActiveTaskId } from "../runtime/runtime.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "../verbs/types.ts"
 import { engineScreenError, peekTaskTerminal } from "./engine-screen.ts"
-import { ptyScopeOf } from "./pty-scope.ts"
 import {
   DEFAULT_PAGE_MESSAGES,
   DEFAULT_TAIL_LINES,
@@ -307,45 +307,64 @@ async function snapshotTabHistory(task: SerializedTask, tabId: string | undefine
   return sessionId ? { reader, sessionId } : "history_missing"
 }
 
-async function sharesDirectory(daemon: DaemonRpc, task: SerializedTask): Promise<boolean> {
-  if (task.sharesWorkspaceOf) return true
-  if (!task.worktreePath) return false
-  try {
-    const { tasks } = await daemon.request<{ tasks: SerializedTask[] }>("task.list")
-    return tasks.some((t) => t.id !== task.id && samePath(t.worktreePath, task.worktreePath))
-  } catch {
-    return false
-  }
+export interface ReadOutputFromDaemonOptions {
+  readonly taskId: string
+  readonly task?: SerializedTask
+  readonly allTasks?: readonly SerializedTask[]
+  readonly tab?: string
+  readonly source?: ReadSourceArg
+  readonly cursor?: string
+  readonly limit?: number
+  readonly skipLiveness?: boolean
+  readonly isTaskRunning?: (taskId: string, argv: readonly string[], scope: PtyScope) => Promise<boolean | null>
 }
 
-async function handleReadOutput(ctx: VerbContext): Promise<unknown> {
-  const daemon = daemonOf(ctx)
-  let taskId = ctx.args.str("task-id")
-  if (!taskId) {
-    const active = await resolveActiveTaskId(daemon)
-    if (!active) {
-      throw new ApiError("no --task-id given and no active task — pass --task-id", "MISSING_TARGET")
-    }
-    taskId = active
+export async function readOutputFromDaemon(
+  daemon: Pick<DaemonRpc, "request">,
+  opts: ReadOutputFromDaemonOptions,
+): Promise<unknown> {
+  const { taskId, tab } = opts
+  const task = opts.task ?? (await daemon.request<{ task: SerializedTask }>("task.get", { taskId })).task
+  let tasksPromise: Promise<readonly SerializedTask[]> | null = opts.allTasks ? Promise.resolve(opts.allTasks) : null
+  const listTasks = (): Promise<readonly SerializedTask[]> => {
+    if (!tasksPromise)
+      tasksPromise = daemon.request<{ tasks: SerializedTask[] }>("task.list", {}).then(
+        (r) => r.tasks,
+        () => [],
+      )
+    return tasksPromise
   }
-  const { task } = await daemon.request<{ task: SerializedTask }>("task.get", { taskId })
+  let scopePromise: Promise<PtyScope> | null = null
+  const scopeOf = (): Promise<PtyScope> => {
+    if (!scopePromise)
+      scopePromise = listTasks().then((tasks) => {
+        const s = ptyScopeFor(tasks, task.id)
+        return task.ptyAlias ? { ...s, alias: task.ptyAlias } : s
+      })
+    return scopePromise
+  }
   const alias = task.ptyAlias
-  const tab = ctx.args.str("tab")
-  const sharesWorkspace = alias !== undefined || (!tab && (await sharesDirectory(daemon, task)))
+  const sharesWorkspace =
+    alias !== undefined ||
+    (!tab &&
+      (Boolean(task.sharesWorkspaceOf) ||
+        (Boolean(task.worktreePath) &&
+          (await listTasks()).some((t) => t.id !== task.id && samePath(t.worktreePath, task.worktreePath)))))
   const vendor = task.vendor as VendorId | undefined
   const engineBin = vendor || task.command ? taskEngineArgv(task)[0] : undefined
-  const id = taskId
-  const running = ptyScopeOf(daemon, task).then((scope) => ctx.runtime.isTaskRunning(id, taskEngineArgv(task), scope))
-  running.catch(() => {})
+  const running =
+    opts.skipLiveness || !opts.isTaskRunning
+      ? null
+      : scopeOf().then((scope) => opts.isTaskRunning?.(taskId, taskEngineArgv(task), scope))
+  running?.catch(() => {})
   const deps: ReadOutputDeps = {
     history: vendor ? await structuredHistoryReader(sessionProtocol(vendor)) : null,
     tabHistory: (tabId) => snapshotTabHistory(task, tabId),
     ownHistory: () => snapshotTabHistory(task, alias?.tabId),
     peekTerminal: async (tabId, sinceOffset) => {
-      const scope = await ptyScopeOf(daemon, task)
       const owner = alias && (tabId === undefined || tabId === alias.tabId) ? alias.taskId : taskId
       try {
-        return await peekTaskTerminal(owner, engineBin, tabId ?? alias?.tabId, sinceOffset, scope)
+        return await peekTaskTerminal(owner, engineBin, tabId ?? alias?.tabId, sinceOffset, await scopeOf())
       } catch (err) {
         if (!tabId && alias && err instanceof ApiError && err.code === "TAB_NOT_FOUND") return null
         throw err
@@ -357,24 +376,39 @@ async function handleReadOutput(ctx: VerbContext): Promise<unknown> {
       taskId,
       worktree: task.worktreePath ?? null,
       sharesWorkspace,
-      source: ctx.args.enumOf<ReadSourceArg>("source") ?? "auto",
+      source: opts.source ?? "auto",
       tab,
-      cursor: ctx.args.str("cursor"),
-      limit: ctx.args.int("limit"),
+      cursor: opts.cursor,
+      limit: opts.limit,
     },
     deps,
   )
-  const engineError = envelope.source === "history" && !tab ? await engineScreenError(task) : undefined
+  const engineError =
+    !opts.skipLiveness && envelope.source === "history" && !tab ? await engineScreenError(task) : undefined
   const startedOver =
-    readsStartedOver(task, ctx.args.str("cursor"), ctx.args.str("source")) &&
+    readsStartedOver(task, opts.cursor, opts.source) &&
     (await hadEarlierConversation(task, tab, readTabsSnapshot(task.id)?.tabs ?? [], deps.history, envelope))
   return {
     vendor: vendor ?? null,
-    running: await running,
+    ...(running ? { running: await running } : {}),
     ...envelope,
     ...(engineError ? { engineError } : {}),
     ...(startedOver ? { startedOver } : {}),
   }
+}
+
+async function handleReadOutput(ctx: VerbContext): Promise<unknown> {
+  const daemon = daemonOf(ctx)
+  const taskId = ctx.args.str("task-id") ?? (await resolveActiveTaskId(daemon))
+  if (!taskId) throw new ApiError("no --task-id given and no active task — pass --task-id", "MISSING_TARGET")
+  return readOutputFromDaemon(daemon, {
+    taskId,
+    tab: ctx.args.str("tab"),
+    source: ctx.args.enumOf<ReadSourceArg>("source"),
+    cursor: ctx.args.str("cursor"),
+    limit: ctx.args.int("limit"),
+    isTaskRunning: (id, argv, scope) => ctx.runtime.isTaskRunning(id, argv, scope),
+  })
 }
 
 export const readsStartedOver = (

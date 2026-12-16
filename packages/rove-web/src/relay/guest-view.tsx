@@ -15,7 +15,9 @@ import { CONNECT, CONNECT_CARD } from "../ui/shell.ts"
 import { KICKER } from "../ui/text.ts"
 import { CHAT_FLOAT } from "../ui/transcript.ts"
 
-export const GUEST_TOKEN_PREFIX = "guest-"
+import { GUEST_TOKEN_PREFIX } from "./auth.ts"
+
+export { GUEST_TOKEN_PREFIX }
 const NAME_KEY = "rove.guest.name"
 
 const timeOf = dayClock

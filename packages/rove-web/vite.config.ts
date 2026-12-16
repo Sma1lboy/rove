@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import { type Plugin, defineConfig } from "vite"
@@ -9,6 +10,37 @@ const woff2Only: Plugin = {
     id.includes("@fontsource/") && id.endsWith(".css")
       ? code.replace(/,\s*url\([^)]+\.woff\) format\('woff'\)/g, "")
       : null,
+}
+
+const readCatalog = (id: string, webKey: "en" | "zh", tuiKey: "tuiEn" | "tuiZh"): string => {
+  const raw = execFileSync(
+    "bun",
+    [
+      "-e",
+      `const m = await import(process.argv[1]); process.stdout.write(JSON.stringify([m[${JSON.stringify(webKey)}], m[${JSON.stringify(tuiKey)}]]))`,
+      id,
+    ],
+    { encoding: "utf8", maxBuffer: 16 << 20 },
+  )
+  const [web, tui] = JSON.parse(raw) as [unknown, unknown]
+  return `export const ${webKey} = JSON.parse(${JSON.stringify(JSON.stringify(web))});\nexport const ${tuiKey} = JSON.parse(${JSON.stringify(JSON.stringify(tui))});\n`
+}
+
+const lazyI18n: Plugin = {
+  name: "lazy-i18n",
+  enforce: "pre",
+  apply: "build",
+  resolveId(source, importer) {
+    if (source === "./catalogs/seed.ts" && importer?.endsWith("/i18n/index.ts")) {
+      return this.resolve("./catalogs/seed-lazy.ts", importer)
+    }
+    return null
+  },
+  load(id) {
+    if (id.endsWith("/src/i18n/catalogs/en.ts")) return readCatalog(id, "en", "tuiEn")
+    if (id.endsWith("/src/i18n/catalogs/zh.ts")) return readCatalog(id, "zh", "tuiZh")
+    return null
+  },
 }
 
 const webBuild = process.env.ROVE_WEB_BUILD || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
@@ -36,7 +68,7 @@ export default defineConfig({
     },
   },
   define: { __ROVE_WEB_BUILD__: JSON.stringify(webBuild) },
-  plugins: [woff2Only, buildId, react(), tailwindcss()],
+  plugins: [woff2Only, lazyI18n, buildId, react(), tailwindcss()],
   worker: { format: "es" },
   build: {
     outDir: "dist",
@@ -47,7 +79,7 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: "vendor", test: /node_modules\/(?:\.bun\/)?(react|react-dom|scheduler)/, priority: 30 },
-            { name: "shared", minShareCount: 2, priority: 10 },
+            { name: "shared", tags: ["$initial"], minShareCount: 2, priority: 10 },
           ],
         },
       },

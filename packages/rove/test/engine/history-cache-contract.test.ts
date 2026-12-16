@@ -24,13 +24,13 @@ import { parseSessionRaw } from "@sma1lboy/rove-core/engine/claude-code-local/hi
 import { parseRolloutRaw } from "@sma1lboy/rove-core/engine/codex-local/history-parse.ts"
 import { createAppendParseCache } from "@sma1lboy/rove-core/engine/history-cache.ts"
 
-it("hashes each current prefix byte once during an append", () => {
+it("uses bounded O(1) edge hashing during an append instead of hashing the whole prefix", () => {
   const parse = createAppendParseCache<string>({ initial: () => "", parseChunk: (chunk, prev) => prev + chunk })
   const prefix = `${"a".repeat(100_000)}\n`
   parse("/file", prefix, undefined)
   work.hashed = 0
   expect(parse("/file", `${prefix}b\n`, undefined)).toBe(`${prefix}b\n`)
-  expect(work.hashed).toBe(Buffer.byteLength(`${prefix}b\n`))
+  expect(work.hashed).toBeLessThan(32 * 1024)
 })
 
 it("invalidates parsed state when the context changes for the same path and bytes", () => {

@@ -34,10 +34,14 @@ export async function readLocalTabsBatch(
   taskIds: readonly string[],
   statuses: RowStatuses | null | undefined,
   toRows: (rows: readonly TaskTabRow[], status?: RowStatuses[string]["tabs"]) => TabRow[],
+  localTasks?: () => readonly SerializedTask[],
+  readState?: () => Record<string, unknown>,
 ): Promise<Record<string, TabRow[]>> {
   if (taskIds.length === 0) return {}
   const [tasksReply, listed] = await Promise.all([
-    client.request<{ tasks: SerializedTask[] }>("task.list").catch(() => ({ tasks: [] as SerializedTask[] })),
+    localTasks
+      ? Promise.resolve({ tasks: localTasks() })
+      : client.request<{ tasks: SerializedTask[] }>("task.list").catch(() => ({ tasks: [] as SerializedTask[] })),
     (async (): Promise<readonly (TaskSessionRow & { pid?: number | null })[] | null> => {
       const host = await openPtyHost()
       if (!host) return null
@@ -56,11 +60,17 @@ export async function readLocalTabsBatch(
   })
   if (wanted.length === 0) return {}
 
+  const wantedOwners = new Set<string>()
+  for (const task of wanted) {
+    wantedOwners.add(task.id)
+    if (task.ptyAlias) wantedOwners.add(task.ptyAlias.taskId)
+  }
   const pids = new Set<number>()
   if (listed) {
     for (const s of listed) {
-      if (s.alive && typeof s.pid === "number" && s.pid > 0 && wanted.some((task) => ownsSession(task, s.key))) {
-        pids.add(s.pid)
+      if (s.alive && typeof s.pid === "number" && s.pid > 0) {
+        const sep = s.key.indexOf("::")
+        if (sep > 0 && wantedOwners.has(s.key.slice(0, sep))) pids.add(s.pid)
       }
     }
   }
@@ -76,7 +86,7 @@ export async function readLocalTabsBatch(
   } catch {}
   let stateFile: Record<string, unknown> = {}
   try {
-    stateFile = loadStateFile()
+    stateFile = readState ? readState() : loadStateFile()
   } catch {}
 
   const vendorByPid = new Map<number, string | null>()

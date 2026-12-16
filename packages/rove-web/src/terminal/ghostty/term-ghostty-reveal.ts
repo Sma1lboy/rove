@@ -25,13 +25,11 @@ export function createReveal(
       waiting = !viewportRows.some((row) => row.text.trim())
       if (gone() || waiting || done) return
       done = true
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          if (gone()) return
-          if (el.dataset) el.dataset.termReady = "1"
-          onPainted()
-        }),
-      )
+      requestAnimationFrame(() => {
+        if (gone()) return
+        if (el.dataset) el.dataset.termReady = "1"
+        onPainted()
+      })
     })
   }
   return {

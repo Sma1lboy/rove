@@ -135,8 +135,10 @@ interface LiveRowSignals {
   changes(): WorktreeChangesMap | null
   tokens(): RowTokenMap
   gates(): readonly ActiveGate[]
+  attention?(): readonly AttentionInboxItem[]
   rowStatus?(): RowStatuses | null
   local?(): readonly SerializedTask[]
+  readState?(): Record<string, unknown>
   remote?(): readonly SerializedTask[]
   remoteLive?(): {
     readonly activity: ReadonlyMap<string, ActivityEntry>
@@ -152,7 +154,9 @@ async function buildTasksPayload(
 ): Promise<TasksPayload> {
   const [{ tasks: listed }, inbox] = await Promise.all([
     signals?.local ? { tasks: signals.local() } : client.request<{ tasks: SerializedTask[] }>("task.list"),
-    tryRead(() => client.request<{ items: AttentionInboxItem[] }>("attention.list")),
+    signals?.attention
+      ? { items: signals.attention() }
+      : tryRead(() => client.request<{ items: AttentionInboxItem[] }>("attention.list")),
   ])
   const tasks = withBotConnector(listed)
   const now = Date.now()
@@ -196,7 +200,7 @@ async function readTabsBatch(
     else remoteIds.push(id)
   }
   const [local, remoteEntries] = await Promise.all([
-    readLocalTabsBatch(client, localIds, signals?.rowStatus?.(), tabRows),
+    readLocalTabsBatch(client, localIds, signals?.rowStatus?.(), tabRows, signals?.local, signals?.readState),
     Promise.all(
       remoteIds.map(async (id): Promise<[string, TabRow[]] | null> => {
         try {
@@ -213,8 +217,10 @@ async function readTabsBatch(
   return out
 }
 
-function readViewedSession(taskId: string, tabId: string) {
-  const snapshot = loadStateFile()[terminalTabsKey(taskId)] as { tabs?: TerminalTab[] } | undefined
+function readViewedSession(taskId: string, tabId: string, readState?: () => Record<string, unknown>) {
+  const snapshot = (readState ? readState() : loadStateFile())[terminalTabsKey(taskId)] as
+    | { tabs?: TerminalTab[] }
+    | undefined
   const tab = snapshot?.tabs?.find((t) => t.id === tabId)
   return tab?.kind === "engine" && tab.ptyTask
     ? { taskId: tab.ptyTask.id, tabId: tab.ptyTask.tabId ?? "tab-1", cwd: tab.ptyTask.worktree }
@@ -244,7 +250,26 @@ export function createRoveOps(
   probeStatus: (id: VendorId) => Promise<EngineStatus | null> = (id) => tryRead(() => detectEngineStatus(id)),
 ): RoveOps {
   const { engines, cachedRows } = createEngineCache(api, probeStatus)
+  let cachedLocalRef: readonly SerializedTask[] | null = null
+  let cachedLocalMap = new Map<string, SerializedTask>()
+  const localTaskById = (taskId: string): SerializedTask | undefined => {
+    const list = signals?.local?.()
+    if (!list) return undefined
+    if (list !== cachedLocalRef) {
+      cachedLocalRef = list
+      cachedLocalMap = new Map(list.map((t) => [t.id, t]))
+    }
+    return cachedLocalMap.get(taskId)
+  }
   const getTask = async (taskId: string): Promise<SerializedTask> => {
+    if (api.machineOf?.(taskId) === undefined) {
+      const local = localTaskById(taskId) ?? api.localTask?.(taskId)
+      if (local) return local
+      if (typeof client?.request === "function") {
+        const res = await client.request<{ task: SerializedTask }>("task.get", { taskId })
+        return res.task
+      }
+    }
     const res = await api.verb<{ task: SerializedTask }>("get-task", [flag("task-id", taskId)])
     return res.task
   }
@@ -253,7 +278,7 @@ export function createRoveOps(
     if (!task.worktreePath) throw new BridgeError("NO_WORKTREE", `task ${taskId} has no worktree yet`)
     return task.worktreePath
   }
-  const diff = createDiffOps(api, getTask)
+  const diff = createDiffOps(api, getTask, signals ? () => signals.changes() : undefined)
 
   return {
     tasks: () => buildTasksPayload(client, signals, cachedRows()),
@@ -281,6 +306,18 @@ export function createRoveOps(
     landTask: (taskId, strategy) => runLandTask(api, taskId, strategy),
 
     async tabs(taskId) {
+      if (signals?.local && api.machineOf?.(taskId) === undefined) {
+        const batch = await readLocalTabsBatch(
+          client,
+          [taskId],
+          signals.rowStatus?.(),
+          tabRows,
+          signals.local,
+          signals.readState,
+        )
+        const rows = batch[taskId]
+        if (rows) return rows
+      }
       const res = await api.verb<{ tabs?: readonly TaskTabRow[] }>("get-task", [flag("task-id", taskId)])
       return tabRows(res.tabs ?? [], signals?.rowStatus?.()?.[taskId]?.tabs)
     },
@@ -318,7 +355,7 @@ export function createRoveOps(
     },
 
     worktreeOf,
-    viewedSession: readViewedSession,
+    viewedSession: (taskId, tabId) => readViewedSession(taskId, tabId, signals?.readState),
     machineOf: (taskId) => api.machineOf?.(taskId),
     ...diff,
 

@@ -5,7 +5,7 @@ import {
   liveRowTokens,
 } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { prChip } from "@sma1lboy/rove-client/sidebar/row-chips.ts"
-import { BOT_CONNECTOR, listBots } from "@sma1lboy/rove-core/bots/store.ts"
+import { BOT_CONNECTOR } from "@sma1lboy/rove-core/bots/store.ts"
 import { HEADLESS_SUBCOMMAND } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { parseEngineCommand } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import { MAGPIE_ENGINE } from "@sma1lboy/rove-core/engine/magpie.ts"
@@ -29,6 +29,7 @@ import type {
   TaskRow,
   TaskRowPr,
 } from "../transport/protocol.ts"
+import { cachedListBots } from "./bot-cache.ts"
 
 export type EngineIdentityRow = Pick<EngineRow, "id" | "name" | "command" | "protocol" | "builtin">
 
@@ -270,6 +271,6 @@ export function taskRows(
 }
 
 export function withBotConnector(tasks: readonly SerializedTask[]): SerializedTask[] {
-  const bots = new Set(listBots().map((bot) => bot.taskId))
+  const bots = new Set(cachedListBots().map((bot) => bot.taskId))
   return tasks.map((task) => (!task.connector && bots.has(task.id) ? { ...task, connector: BOT_CONNECTOR } : task))
 }

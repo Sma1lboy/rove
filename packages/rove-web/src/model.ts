@@ -6,75 +6,29 @@ import { nextSky } from "./celestial/visits.ts"
 import { type TasksEdit, provisioned, taskEdit } from "./lib/optimistic.ts"
 import { requestRemembered } from "./lib/remembered.ts"
 import { fetchInstalledMods, installedMods } from "./mods/installed-mods.ts"
+import {
+  type StoredSelection,
+  type StoredVisit,
+  canPersistBoot,
+  changedTaskIds,
+  createBootPersister,
+  isTasksPayload,
+  loadBootSnapshot,
+  loadStoredSelection,
+  loadStoredVisits,
+  scheduleIdle,
+} from "./shell/boot/boot-cache.ts"
 import { narrowPane } from "./shell/layout.ts"
 import { type Store, createStore } from "./store.ts"
 import { SELECTION_KEY, newSession, temporarySession, toast } from "./ui.ts"
 
-export interface Selection {
-  readonly taskId: string | null
-  readonly tabId: string | null
-}
+export type Selection = StoredSelection
+export type Visit = StoredVisit
 
 const NOTHING_SHOWN = "null"
 const TAB_READ_GAP_MS = 300
-
-function loadSelection(): Selection {
-  try {
-    const raw: unknown = JSON.parse(localStorage.getItem(SELECTION_KEY) ?? "null")
-    if (raw && typeof raw === "object" && "taskId" in raw && typeof raw.taskId === "string") {
-      return { taskId: raw.taskId, tabId: "tabId" in raw && typeof raw.tabId === "string" ? raw.tabId : null }
-    }
-  } catch {}
-  return { taskId: null, tabId: null }
-}
-
-function changedTaskIds(data: unknown): readonly string[] | undefined {
-  if (!data || typeof data !== "object" || !("taskIds" in data)) return undefined
-  const ids = (data as { taskIds?: unknown }).taskIds
-  return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : undefined
-}
-
-function isTasksPayload(data: unknown): data is TasksPayload {
-  return !!data && typeof data === "object" && "tasks" in data && Array.isArray(data.tasks)
-}
-
-const BOOT_KEY = "rove.web.boot"
-
-interface Boot {
-  readonly tasks: TasksPayload | null
-  readonly remote: readonly TaskRow[]
-  readonly tabs: Readonly<Record<string, readonly TabRow[]>>
-}
-
-function loadBoot(): Boot {
-  try {
-    const raw = typeof sessionStorage === "undefined" ? null : sessionStorage.getItem(BOOT_KEY)
-    const boot = raw ? (JSON.parse(raw) as Partial<Boot>) : null
-    if (boot && isTasksPayload(boot.tasks) && Array.isArray(boot.remote) && boot.tabs && typeof boot.tabs === "object")
-      return boot as Boot
-  } catch {}
-  return { tasks: null, remote: [], tabs: {} }
-}
-
-export interface Visit {
-  readonly taskId: string
-  readonly tabId: string | null
-  readonly at: number
-}
-
 const VISITS_KEY = "rove.web.visits"
 const VISITS_MAX = 20
-
-function loadVisits(): readonly Visit[] {
-  try {
-    const raw: unknown = JSON.parse(localStorage.getItem(VISITS_KEY) ?? "[]")
-    return Array.isArray(raw)
-      ? raw.filter((v): v is Visit => !!v && typeof v === "object" && typeof v.taskId === "string")
-      : []
-  } catch {
-    return []
-  }
-}
 
 export function selectedRow(payload: TasksPayload | null, taskId: string | null): TaskRow | undefined {
   if (!taskId) return undefined
@@ -93,8 +47,8 @@ export class AppModel {
   readonly tabsSettled: Store<boolean> = createStore(false)
   readonly mods: Store<readonly ModPaneView[]> = createStore<readonly ModPaneView[]>([])
   readonly installedMods: Store<ReadonlySet<string>>
-  readonly selection: Store<Selection> = createStore(loadSelection())
-  readonly visits: Store<readonly Visit[]> = createStore(loadVisits())
+  readonly selection: Store<Selection> = createStore(loadStoredSelection(SELECTION_KEY))
+  readonly visits: Store<readonly Visit[]> = createStore(loadStoredVisits(VISITS_KEY))
   private tabTimer: number | null = null
   private tabsReadAt = Number.NEGATIVE_INFINITY
   private tabScope: Set<string> | null = new Set()
@@ -112,42 +66,52 @@ export class AppModel {
   private readonly provisioning = new Map<string, { intent: number; tabId: string | null }>()
   private viewingSent = NOTHING_SHOWN
   private taskShown = true
+  private readonly bootPersist: { readonly schedule: () => void; readonly flush: () => void }
+  private cancelIdleMods: (() => void) | null = null
+  private cancelIdleRepos: (() => void) | null = null
   viewingExtras: () => Readonly<Record<string, boolean>> = () => ({})
 
-  constructor(readonly client: BridgeClient) {
+  constructor(
+    readonly client: BridgeClient,
+    opts?: { readonly cacheBoot?: boolean },
+  ) {
+    const cacheBoot = opts?.cacheBoot ?? true
+    this.bootPersist = createBootPersister(cacheBoot, () => ({
+      boot: { tasks: this.tasks.get(), remote: this.remote.get(), tabs: this.tabs.get() },
+      selectedTaskId: this.selection.get().taskId,
+      recentTaskIds: this.visits.get().map((v) => v.taskId),
+    }))
     this.installedMods = createStore(installedMods(client))
-    const boot = loadBoot()
-    this.tasks.set(boot.tasks)
-    this.remote.set(boot.remote)
-    this.tabs.set(boot.tabs)
+    if (cacheBoot) {
+      const boot = loadBootSnapshot()
+      this.tasks.set(boot.tasks)
+      this.remote.set(boot.remote)
+      this.tabs.set(boot.tabs)
+    }
     client.onOpen(() => {
       void this.resync()
       this.viewingSent = NOTHING_SHOWN
       this.reportViewing()
-      void this.refreshMods()
-      requestRemembered(client, "github.repos").catch(() => {})
+      if (canPersistBoot()) {
+        this.cancelIdleMods?.()
+        this.cancelIdleRepos?.()
+        this.cancelIdleMods = scheduleIdle(() => void this.refreshMods(), 1000)
+        this.cancelIdleRepos = scheduleIdle(() => {
+          requestRemembered(client, "github.repos").catch(() => {})
+        }, 2500)
+      }
     })
     if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
       document.addEventListener("visibilitychange", () => {
         this.reportViewing()
         if (document.visibilityState === "visible") void this.refreshMods()
+        else this.bootPersist.flush()
       })
     }
     if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
       window.addEventListener("pagehide", () => {
         this.reportViewing(true)
-        const open = this.selection.get().taskId
-        const tabs = open ? this.tabs.get()[open] : undefined
-        try {
-          sessionStorage.setItem(
-            BOOT_KEY,
-            JSON.stringify({
-              tasks: this.tasks.get(),
-              remote: this.remote.get(),
-              tabs: open && tabs ? { [open]: tabs } : {},
-            }),
-          )
-        } catch {}
+        this.bootPersist.flush()
       })
     }
     client.on("tasks", (data) => {
@@ -216,6 +180,7 @@ export class AppModel {
     this.visits.set(visits)
     localStorage.setItem(VISITS_KEY, JSON.stringify(visits))
     this.reportViewing()
+    this.bootPersist.schedule()
     if (!(taskId in this.tabs.get())) this.scheduleTabRefresh([taskId])
   }
 
@@ -354,6 +319,7 @@ export class AppModel {
       this.remote.set(nextRemote)
     }
     this.tasks.set({ ...payload, tasks: payload.tasks.filter((task) => !task.machine) })
+    this.bootPersist.schedule()
     if (selectedLeft(before, payload.tasks, this.selection.get().taskId)) this.leaveForNewTask()
     if (this.pendingSelect && payload.tasks.some((task) => task.id === this.pendingSelect)) {
       this.select(this.pendingSelect)
@@ -432,6 +398,7 @@ export class AppModel {
           if (applied.length > 0) {
             this.tabs.set(next)
             for (const taskId of applied) this.reselectIfClosed(taskId)
+            this.bootPersist.schedule()
           }
           if (!this.tabsSettled.get()) this.tabsSettled.set(true)
           return
@@ -464,6 +431,7 @@ export class AppModel {
         if (taskIds.length === 1 || this.selection.get().taskId === taskId) {
           this.tabs.set({ ...this.tabs.get(), [taskId]: tabs })
           this.reselectIfClosed(taskId)
+          this.bootPersist.schedule()
         } else {
           batched.push([taskId, read, tabs])
         }
@@ -480,6 +448,7 @@ export class AppModel {
       if (applied.length > 0) {
         this.tabs.set(next)
         for (const taskId of applied) this.reselectIfClosed(taskId)
+        this.bootPersist.schedule()
       }
     }
     if (!this.tabsSettled.get()) this.tabsSettled.set(true)

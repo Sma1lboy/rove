@@ -14,16 +14,9 @@ const TAIL = 4096
 const HEAD = 4096
 const MAX_DEPTH = 6
 const SLICE_MS = 12
+const STAT_CONCURRENCY = 8
 
-type Cells = [
-  input: number,
-  output: number,
-  cacheRead: number,
-  cacheWrite: number,
-  entries: number,
-  cost: number,
-  unpriced: number,
-]
+type Cells = [number, number, number, number, number, number, number]
 
 interface FileCache {
   size: number
@@ -82,17 +75,21 @@ const tokensOf = (e: UsageEntry) => e.input + e.output + e.cacheRead + e.cacheWr
 const bucketKey = (e: UsageEntry) => `${localDay(e.at)}\t${e.model}`
 
 function addTo(buckets: Record<string, Cells>, e: UsageEntry): void {
-  if (tokensOf(e) <= 0) return
+  const total = tokensOf(e)
+  if (total <= 0) return
   const key = bucketKey(e)
-  const cells = buckets[key] ?? [0, 0, 0, 0, 0, 0, 0]
-  buckets[key] = cells
+  let cells = buckets[key]
+  if (!cells) {
+    cells = [0, 0, 0, 0, 0, 0, 0]
+    buckets[key] = cells
+  }
   cells[0] += e.input
   cells[1] += e.output
   cells[2] += e.cacheRead
   cells[3] += e.cacheWrite
   cells[4] += 1
   const cost = entryCost(e)
-  if (cost === null) cells[6] += tokensOf(e)
+  if (cost === null) cells[6] += total
   else cells[5] += cost
 }
 
@@ -129,8 +126,7 @@ interface Owners {
 
 function release(owners: Owners, path: string, file: FileCache | undefined): void {
   for (const key of file?.keys ?? []) if (owners.owner.get(key) === path) owners.owner.delete(key)
-  const pending = file?.pending?.key
-  if (pending && owners.owner.get(pending) === path) owners.owner.delete(pending)
+  if (file?.pending?.key && owners.owner.get(file.pending.key) === path) owners.owner.delete(file.pending.key)
 }
 
 export interface LedgerOptions {
@@ -141,7 +137,13 @@ export interface LedgerOptions {
   readonly onProgress?: (done: number, total: number) => void
 }
 
-async function walk(root: string, since: number, depth: number, out: string[], tick: () => Promise<void>) {
+async function walk(
+  root: string,
+  since: number,
+  depth: number,
+  out: { path: string; st: Stats }[],
+  tick: () => Promise<void>,
+) {
   let entries: import("node:fs").Dirent[]
   try {
     entries = await readdir(root, { withFileTypes: true })
@@ -149,23 +151,30 @@ async function walk(root: string, since: number, depth: number, out: string[], t
     return
   }
   await tick()
+  const dirs: string[] = []
+  const files: string[] = []
   for (const entry of entries) {
     const path = join(root, entry.name)
     if (entry.isDirectory()) {
-      if (depth < MAX_DEPTH) await walk(path, since, depth + 1, out, tick)
-    } else if (entry.isFile() && entry.name.endsWith(".jsonl")) {
-      try {
-        if ((await stat(path)).mtimeMs >= since) out.push(path)
-      } catch {}
+      if (depth < MAX_DEPTH) dirs.push(path)
+    } else if (entry.isFile() && entry.name.endsWith(".jsonl")) files.push(path)
+  }
+  for (let i = 0; i < files.length; i += STAT_CONCURRENCY) {
+    const slice = files.slice(i, i + STAT_CONCURRENCY)
+    const stats = await Promise.all(slice.map((p) => stat(p).catch(() => null)))
+    for (let j = 0; j < slice.length; j++) {
+      const st = stats[j]
+      if (st && st.mtimeMs >= since) out.push({ path: slice[j] as string, st })
     }
   }
+  for (const dir of dirs) await walk(dir, since, depth + 1, out, tick)
 }
 
 function yielder(): () => Promise<void> {
   let slice = Date.now()
   return async () => {
     if (Date.now() - slice < SLICE_MS) return
-    await new Promise<void>((resolve) => setImmediate(resolve))
+    await new Promise<void>((r) => setImmediate(r))
     slice = Date.now()
   }
 }
@@ -174,8 +183,7 @@ async function readSlice(path: string, from: number, length: number): Promise<Bu
   const handle = await open(path, constants.O_RDONLY | constants.O_NONBLOCK)
   try {
     const buf = Buffer.alloc(length)
-    const { bytesRead } = await handle.read(buf, 0, length, from)
-    return buf.subarray(0, bytesRead)
+    return buf.subarray(0, (await handle.read(buf, 0, length, from)).bytesRead)
   } finally {
     await handle.close()
   }
@@ -183,6 +191,9 @@ async function readSlice(path: string, from: number, length: number): Promise<Bu
 
 export class UsageLedger {
   private data: LedgerFile | null = null
+  private loadedFresh = false
+  private activeScan: Promise<UsageLedgerSnapshot> | null = null
+  private lastSnapshot: UsageLedgerSnapshot | null = null
   private readonly owners: Owners = { owner: new Map() }
 
   constructor(private readonly opts: LedgerOptions) {}
@@ -198,7 +209,9 @@ export class UsageLedger {
       parsed = JSON.parse(await readFile(this.opts.cachePath, "utf8")) as LedgerFile
     } catch {}
     const fresh: LedgerFile = { version: CACHE_VERSION, tz: timeZone(), files: {} }
-    this.data = parsed && parsed.version === CACHE_VERSION && parsed.tz === timeZone() && parsed.files ? parsed : fresh
+    const valid = Boolean(parsed && parsed.version === CACHE_VERSION && parsed.tz === timeZone() && parsed.files)
+    this.data = valid ? (parsed as LedgerFile) : fresh
+    this.loadedFresh = !valid
     for (const files of Object.values(this.data.files))
       for (const [path, file] of Object.entries(files)) {
         for (const key of file.keys) if (!this.owners.owner.has(key)) this.owners.owner.set(key, path)
@@ -207,28 +220,79 @@ export class UsageLedger {
     return this.data
   }
 
-  async scan(): Promise<UsageLedgerSnapshot> {
+  async peekCached(): Promise<UsageLedgerSnapshot | null> {
     const data = await this.load()
+    if (this.loadedFresh) return null
+    let files = 0
+    for (const map of Object.values(data.files)) files += Object.keys(map).length
+    if (files === 0) return null
+    const now = this.now()
+    return this.buildSnapshot(data, localDay(windowStart(now, this.opts.days)), localDay(now), files, 0)
+  }
+
+  scanSwr(freshMs: number): Promise<UsageLedgerSnapshot> {
+    if (this.lastSnapshot) {
+      if (this.now() - this.lastSnapshot.scannedAt >= freshMs && !this.activeScan) void this.scan().catch(() => {})
+      return Promise.resolve(this.lastSnapshot)
+    }
+    return this.peekCached().then((cached) => {
+      if (!cached) return this.scan()
+      this.lastSnapshot = cached
+      if (!this.activeScan) void this.scan().catch(() => {})
+      return cached
+    })
+  }
+
+  scan(): Promise<UsageLedgerSnapshot> {
+    if (this.activeScan) return this.activeScan
+    const work = this.runScan()
+      .then((snapshot) => {
+        this.lastSnapshot = snapshot
+        return snapshot
+      })
+      .finally(() => {
+        if (this.activeScan === work) this.activeScan = null
+      })
+    this.activeScan = work
+    return work
+  }
+
+  private async runScan(): Promise<UsageLedgerSnapshot> {
+    const data = await this.load()
+    let dirty = this.loadedFresh
+    this.loadedFresh = false
     const since = windowStart(this.now(), this.opts.days)
     const sinceDay = localDay(since)
     const throughDay = localDay(this.now())
     const tick = yielder()
-    const work: { engine: string; log: JsonlUsageLog; path: string }[] = []
+    const work: { engine: string; log: JsonlUsageLog; path: string; st: Stats }[] = []
     for (const [engine, log] of this.opts.logs) {
       if (log.kind !== "jsonl") continue
-      const paths: string[] = []
+      const found: { path: string; st: Stats }[] = []
       const roots = new Set<string>()
       for (const root of log.roots()) roots.add(await realpath(root).catch(() => root))
-      for (const root of roots) await walk(root, since, 0, paths, tick)
-      const known = data.files[engine] ?? {}
-      data.files[engine] = known
-      const live = new Set(paths)
-      for (const path of Object.keys(known)) if (!live.has(path)) this.drop(data, engine, path)
-      for (const path of paths.sort()) work.push({ engine, log, path })
+      for (const root of roots) await walk(root, since, 0, found, tick)
+      let known = data.files[engine]
+      if (!known) {
+        known = {}
+        data.files[engine] = known
+      }
+      const live = new Set(found.map((f) => f.path))
+      for (const path of Object.keys(known))
+        if (!live.has(path)) {
+          this.drop(data, engine, path)
+          dirty = true
+        }
+      found.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+      for (const item of found) work.push({ engine, log, path: item.path, st: item.st })
     }
     for (const files of Object.values(data.files))
       for (const file of Object.values(files))
-        for (const key of Object.keys(file.buckets)) if (key.slice(0, 10) < sinceDay) delete file.buckets[key]
+        for (const key of Object.keys(file.buckets))
+          if (key.slice(0, 10) < sinceDay) {
+            delete file.buckets[key]
+            dirty = true
+          }
     let done = 0
     let queue = work
     while (queue.length > 0) {
@@ -236,9 +300,12 @@ export class UsageLedger {
       for (const item of queue) {
         const files = data.files[item.engine] ?? {}
         try {
-          files[item.path] = await this.scanFile(data, item.engine, item.path, files[item.path], item.log, tick)
+          const res = await this.scanFile(data, item.engine, item.path, files[item.path], item.log, tick, item.st)
+          files[item.path] = res.file
+          if (res.changed) dirty = true
         } catch {
           this.drop(data, item.engine, item.path)
+          dirty = true
         }
         this.opts.onProgress?.(++done, work.length)
       }
@@ -246,35 +313,8 @@ export class UsageLedger {
       queue = work.filter((item) => again.has(item.path) && data.files[item.engine]?.[item.path] === undefined)
       done = work.length - queue.length
     }
-    await this.save(data)
-    const rows = new Map<string, UsageRow>()
-    const add = (engine: string, key: string, c: Cells) => {
-      const [day = "", model = ""] = key.split("\t")
-      if (day < sinceDay || day > throughDay) return
-      const id = `${engine}\t${key}`
-      const prev = rows.get(id)
-      rows.set(id, {
-        day,
-        engine,
-        model,
-        input: (prev?.input ?? 0) + c[0],
-        output: (prev?.output ?? 0) + c[1],
-        cacheRead: (prev?.cacheRead ?? 0) + c[2],
-        cacheWrite: (prev?.cacheWrite ?? 0) + c[3],
-        entries: (prev?.entries ?? 0) + c[4],
-        cost: (prev?.cost ?? 0) + c[5],
-        unpricedTokens: (prev?.unpricedTokens ?? 0) + c[6],
-      })
-    }
-    for (const [engine, files] of Object.entries(data.files))
-      for (const file of Object.values(files)) {
-        for (const [key, c] of Object.entries(file.buckets)) add(engine, key, c)
-        if (file.pending) {
-          const one: Record<string, Cells> = {}
-          addTo(one, file.pending)
-          for (const [key, c] of Object.entries(one)) add(engine, key, c)
-        }
-      }
+    if (dirty) await this.save(data)
+    const extraEngineRows: { engine: string; key: string; c: Cells }[] = []
     for (const [engine, log] of this.opts.logs) {
       if (log.kind !== "query") continue
       const seen = new Set<string>()
@@ -288,14 +328,54 @@ export class UsageLedger {
           addTo(buckets, entry)
         }
       } catch {}
-      for (const [key, c] of Object.entries(buckets)) add(engine, key, c)
+      for (const [key, c] of Object.entries(buckets)) extraEngineRows.push({ engine, key, c })
       await tick()
     }
+    return this.buildSnapshot(data, sinceDay, throughDay, work.length, this.now(), extraEngineRows)
+  }
+
+  private buildSnapshot(
+    data: LedgerFile,
+    sinceDay: string,
+    throughDay: string,
+    filesCount: number,
+    scannedAt: number,
+    extra: readonly { engine: string; key: string; c: Cells }[] = [],
+  ): UsageLedgerSnapshot {
+    const rows = new Map<string, UsageRow>()
+    const add = (engine: string, key: string, c: Cells) => {
+      const [day = "", model = ""] = key.split("\t")
+      if (day < sinceDay || day > throughDay) return
+      const id = `${engine}\t${key}`
+      const p = rows.get(id)
+      rows.set(id, {
+        day,
+        engine,
+        model,
+        input: (p?.input ?? 0) + c[0],
+        output: (p?.output ?? 0) + c[1],
+        cacheRead: (p?.cacheRead ?? 0) + c[2],
+        cacheWrite: (p?.cacheWrite ?? 0) + c[3],
+        entries: (p?.entries ?? 0) + c[4],
+        cost: (p?.cost ?? 0) + c[5],
+        unpricedTokens: (p?.unpricedTokens ?? 0) + c[6],
+      })
+    }
+    for (const [engine, files] of Object.entries(data.files))
+      for (const file of Object.values(files)) {
+        for (const [key, c] of Object.entries(file.buckets)) add(engine, key, c)
+        if (file.pending) {
+          const one: Record<string, Cells> = {}
+          addTo(one, file.pending)
+          for (const [key, c] of Object.entries(one)) add(engine, key, c)
+        }
+      }
+    for (const item of extra) add(item.engine, item.key, item.c)
     return {
       since: sinceDay,
-      through: localDay(this.now()),
-      scannedAt: this.now(),
-      files: work.length,
+      through: throughDay,
+      scannedAt,
+      files: filesCount,
       rows: [...rows.values()].sort((a, b) => a.day.localeCompare(b.day) || a.engine.localeCompare(b.engine)),
     }
   }
@@ -319,10 +399,12 @@ export class UsageLedger {
     prev: FileCache | undefined,
     log: JsonlUsageLog,
     tick: () => Promise<void>,
-  ): Promise<FileCache> {
-    const st = await stat(path)
+    preStat?: Stats,
+  ): Promise<{ readonly file: FileCache; readonly changed: boolean }> {
+    const st = preStat ?? (await stat(path))
     let file = prev
-    if (file && file.size === st.size && file.mtimeMs === st.mtimeMs && file.ino === st.ino) return file
+    if (file && file.size === st.size && file.mtimeMs === st.mtimeMs && file.ino === st.ino)
+      return { file, changed: false }
     if (
       file &&
       (file.ino !== st.ino || st.size <= file.size || st.size < file.offset || !(await this.edgesMatch(path, file)))
@@ -356,20 +438,16 @@ export class UsageLedger {
       }
       await tick()
     }
-    file.offset = offset
-    file.size = st.size
-    file.mtimeMs = st.mtimeMs
-    file.ino = st.ino
-    const edges = await this.edges(path, offset)
-    file.head = edges.head
-    file.tail = edges.tail
-    return file
+    Object.assign(file, { offset, size: st.size, mtimeMs: st.mtimeMs, ino: st.ino }, await this.edges(path, offset))
+    return { file, changed: true }
   }
 
   private async edges(path: string, offset: number): Promise<{ head: string; tail: string }> {
     if (offset === 0) return { head: "", tail: "" }
-    const head = await readSlice(path, 0, Math.min(HEAD, offset))
-    const tail = await readSlice(path, Math.max(0, offset - TAIL), Math.min(TAIL, offset))
+    const [head, tail] = await Promise.all([
+      readSlice(path, 0, Math.min(HEAD, offset)),
+      readSlice(path, Math.max(0, offset - TAIL), Math.min(TAIL, offset)),
+    ])
     return { head: digest(head), tail: digest(tail) }
   }
 

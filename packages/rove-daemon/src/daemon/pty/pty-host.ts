@@ -313,6 +313,11 @@ export class PtyHost {
     session.parkedScreenBytes = parked ? Math.max(0, parkedScreenBytes) : 0
   }
 
+  get(key: string): PtySessionInfo | undefined {
+    const session = this.sessions.get(key)
+    return session ? sessionInfo(session) : undefined
+  }
+
   list(): PtySessionInfo[] {
     this.flushOutput()
     return Array.from(this.sessions.values(), (s) => sessionInfo(s))
@@ -328,6 +333,10 @@ export class PtyHost {
 
   stats(): PtyHostStats {
     this.flushOutput()
+    return this.statsWithoutFlush()
+  }
+
+  statsWithoutFlush(): PtyHostStats {
     return hostStats(this.sessions.values(), this.scrollbackCap, this.parkRestoreDeltas, this.parkRestoreFallbacks)
   }
 
@@ -426,7 +435,9 @@ export class PtyHost {
     if (!force && !shouldFreeze(session, now)) return
     session.lastFreezeAtMs = now
     session.frozenTotalBytes = session.totalBytes
-    freeze.save(freezeSession(session))
+    const record = freezeSession(session)
+    if (!force && freeze.saveAsync) freeze.saveAsync(record)
+    else freeze.save(record)
   }
 
   liveCount(): number {

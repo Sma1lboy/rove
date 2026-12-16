@@ -25,6 +25,7 @@ import { useChangedLines } from "./file-mode.tsx"
 import { type Loaded, diffCacheId, diffParams, load } from "./preview-load.ts"
 
 const NO_ROWS: DiffRow[] = []
+const DIFF_FRESH_MS = 3_000
 
 export function usePreviewData(model: AppModel, view: Preview, active: boolean) {
   const [ws, setWs] = useState(loadIgnoreWs)
@@ -60,11 +61,15 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean) 
   // biome-ignore lint/correctness/useExhaustiveDependencies: nonce is the reload trigger.
   useEffect(() => {
     let live = true
-    c.request<unknown>("diff.file", params).then(
+    const req =
+      cacheId === view.taskId
+        ? requestRemembered<unknown>(c, "diff.file", params, nonce === 0 ? { freshMs: DIFF_FRESH_MS } : undefined)
+        : c.request<unknown>("diff.file", params).then((data) => remember(c, "diff.file", cached, data))
+    req.then(
       (data) => {
         if (!live) return
         setConfirmed(asked)
-        setLoaded(load(remember(c, "diff.file", cached, data), view.path, foreign))
+        setLoaded(load(data, view.path, foreign))
         setTurnShown(data && typeof data === "object" && "turn" in data ? (data.turn as typeof turnShown) : null)
       },
       (err) => {
@@ -90,8 +95,19 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean) 
   useEffect(() => {
     let live = true
     if (connState !== "open") return setChanges(undefined)
-    c.request<{ base: string | null; files: ChangedFile[] }>("diff.files", { taskId: view.taskId }).then(
-      (r) => live && setChanges({ ...remember(c, "diff.files", { taskId: cacheId }, r), fresh: nonce }),
+    const req =
+      cacheId === view.taskId
+        ? requestRemembered<{ base: string | null; files: ChangedFile[] }>(
+            c,
+            "diff.files",
+            { taskId: view.taskId },
+            nonce === 0 ? { freshMs: DIFF_FRESH_MS } : undefined,
+          )
+        : c
+            .request<{ base: string | null; files: ChangedFile[] }>("diff.files", { taskId: view.taskId })
+            .then((r) => remember(c, "diff.files", { taskId: cacheId }, r))
+    req.then(
+      (r) => live && setChanges({ ...r, fresh: nonce }),
       () => {},
     )
     return () => {
@@ -148,12 +164,19 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean) 
   }, [placed, rows, whole])
 
   const toggleFold = (path: string) => setFold([path], !folded.has(path))
-  const files = [...stats.keys()].flatMap((i) => (rows[i]?.path ? [rows[i]?.path as string] : []))
+  const files = useMemo(
+    () => [...stats.keys()].flatMap((i) => (rows[i]?.path ? [rows[i]?.path as string] : [])),
+    [stats, rows],
+  )
   const shape = useMemo(() => shapeLine(stats, rows), [stats, rows])
   const allFolded = files.length > 0 && files.every((path) => folded.has(path))
-  const total = [...stats.values()].reduce(
-    (sum, s) => ({ added: sum.added + s.added, removed: sum.removed + s.removed }),
-    { added: 0, removed: 0 },
+  const total = useMemo(
+    () =>
+      [...stats.values()].reduce((sum, s) => ({ added: sum.added + s.added, removed: sum.removed + s.removed }), {
+        added: 0,
+        removed: 0,
+      }),
+    [stats],
   )
   const toggleViewed = (path: string) => {
     const next = withMark(marks, view.taskId, path, viewed.has(path) ? undefined : hashes.get(path))

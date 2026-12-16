@@ -1,6 +1,5 @@
 import { Activity, type CSSProperties, type ReactNode, Suspense, useContext, useEffect } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { PhoneBotButton, PhoneBotHead } from "../bots/bot-phone.tsx"
 import { botTab, isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import { openMachines } from "../machines/machines-dialog.tsx"
@@ -61,7 +60,15 @@ import {
   WORKSPACE_FRAME,
 } from "../ui/shell.ts"
 import { tpPaneCardClass } from "../ui/theme-package.ts"
-import { ArchivedPane, ExternalMessage, NewSessionView, TranscriptView, WorktreesView } from "./lazy-views.tsx"
+import {
+  ArchivedPane,
+  ExternalMessage,
+  NewSessionView,
+  PhoneBotButton,
+  PhoneBotHead,
+  TranscriptView,
+  WorktreesView,
+} from "./lazy-views.tsx"
 import { trackNav } from "./nav-history.ts"
 import { WelcomePane } from "./welcome-view.tsx"
 

@@ -6,7 +6,7 @@ import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/engine-tabs"
 import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/file-watch-trigger"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { flag } from "../ops/args.ts"
+import { readBridgeOutput } from "../ops/session/insight.ts"
 import type { BridgeApi } from "../ops/types.ts"
 import { BridgeError, type TranscriptUpdatePush } from "../transport/protocol.ts"
 
@@ -320,20 +320,17 @@ export function createBridgeTranscriptFeed(deps: {
 }): TranscriptFeed {
   return new TranscriptFeed({
     readOutput(args) {
-      const argv = [flag("task-id", args.taskId)]
-      if (args.tab) argv.push(flag("tab", args.tab))
-      if (args.source) argv.push(flag("source", args.source))
-      if (args.cursor) argv.push(flag("cursor", args.cursor))
-      if (args.limit !== undefined) argv.push(flag("limit", args.limit))
-      return deps.api.verb<TranscriptReadResult>("read-output", argv)
+      return readBridgeOutput<TranscriptReadResult>(deps.api, args)
     },
     async resolveWatchPath(taskId, tabId) {
       if (deps.machineOf(taskId) !== undefined) return null
-      let task: SerializedTask
-      try {
-        task = (await deps.api.rpc<{ task: SerializedTask }>("task.get", { taskId })).task
-      } catch {
-        return null
+      let task: SerializedTask | undefined = deps.api.localTask?.(taskId)
+      if (!task) {
+        try {
+          task = (await deps.api.rpc<{ task: SerializedTask }>("task.get", { taskId })).task
+        } catch {
+          return null
+        }
       }
       const worktree = task.worktreePath
       if (!worktree) return null

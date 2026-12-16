@@ -168,18 +168,23 @@ export function bindGhosttyAppearance(
 ): () => void {
   const loadedFonts = new Set<string>()
   const loadFontsFor = (family: string) => {
+    const applyFamily = () => {
+      if (isDisposed()) return
+      void gterm
+        .setFont({ family })
+        .then(() => {
+          if (!isDisposed()) repaintGhostty(gterm)
+        })
+        .catch(() => {})
+    }
     const ready = whenBundledFontReady(family)
     const run = () => {
       if (isDisposed()) return
-      void syncWorkerFonts(gterm, family, loadedFonts, prefsStore.get().prefs.termFontWeight).then((changed) => {
-        if (isDisposed() || !changed) return
-        void gterm
-          .setFont({ family })
-          .then(() => {
-            if (!isDisposed()) repaintGhostty(gterm)
-          })
-          .catch(() => {})
-      })
+      void syncWorkerFonts(gterm, family, loadedFonts, prefsStore.get().prefs.termFontWeight, applyFamily).then(
+        (changed) => {
+          if (changed) applyFamily()
+        },
+      )
     }
     if (ready) void ready.then(run)
     else run()

@@ -16,6 +16,9 @@ export interface ManagedSurface {
   directHandle: DirectPtyStreamHandle | null
   attached: boolean
   live: boolean
+  visible: boolean
+  lastHiddenAt: number | null
+  lastAppearanceKey: string
   generation: number
   held: Array<{ readonly data: string }> | null
   destroyed: boolean

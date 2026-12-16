@@ -15,6 +15,18 @@ import { Pending, Stale, staleClass } from "../ui/stale.tsx"
 import { keptMeter } from "./context-percent.ts"
 
 const POLL_MS = 10_000
+const PROBED_TTL_MS = 15_000
+const MAX_CACHED_METERS = 32
+const meterCache = new Map<string, { meter: ContextMeter | null; probedAt: number }>()
+
+function rememberMeter(session: string, meter: ContextMeter | null, probed: boolean): void {
+  const prev = meterCache.get(session)
+  meterCache.delete(session)
+  meterCache.set(session, { meter, probedAt: probed ? Date.now() : (prev?.probedAt ?? 0) })
+  if (meterCache.size <= MAX_CACHED_METERS) return
+  const oldest = meterCache.keys().next().value
+  if (oldest !== undefined) meterCache.delete(oldest)
+}
 const COLOURS: Readonly<Record<string, string>> = {
   system: "var(--info)",
   system_prompt: "var(--info)",
@@ -66,7 +78,10 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
   useEffect(() => {
     if (!active || conn.state !== "open") return
     const session = `${task.id}::${tabId}`
-    if (shown.current !== session) setLoad({ kind: "loading" })
+    const cached = meterCache.get(session)
+    if (shown.current !== session) {
+      setLoad(cached ? { kind: "ready", meter: cached.meter } : { kind: "loading" })
+    }
     shown.current = session
     if (!tabId) {
       setLoad({ kind: "ready", meter: null })
@@ -76,16 +91,25 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
     const read = (probe: boolean) =>
       model.client
         .request<{ meter: ContextMeter | null }>("context.usage", { taskId: task.id, tabId, probe })
-        .then((reply) => live && setLoad({ kind: "ready", meter: reply.meter }))
-        .catch(
-          (err) =>
-            live && setLoad((prev) => (prev.kind === "ready" ? prev : { kind: "failed", error: errorMessage(err) })),
-        )
+        .then((reply) => {
+          rememberMeter(session, reply.meter, probe)
+          if (live) setLoad({ kind: "ready", meter: reply.meter })
+          return reply.meter
+        })
+        .catch((err) => {
+          if (live) setLoad((prev) => (prev.kind === "ready" ? prev : { kind: "failed", error: errorMessage(err) }))
+          return undefined
+        })
     const probe = () => {
       setProbing(true)
       void read(true).finally(() => live && setProbing(false))
     }
-    void read(false).then(probe)
+    void read(false).then((meter) => {
+      if (!live) return
+      const lastProbed = meterCache.get(session)?.probedAt ?? 0
+      const hasBreakdown = (meter?.rows.length ?? 0) > 1
+      if (!hasBreakdown && Date.now() - lastProbed >= PROBED_TTL_MS) probe()
+    })
     const stop = everyVisible(POLL_MS, probe)
     return () => {
       live = false

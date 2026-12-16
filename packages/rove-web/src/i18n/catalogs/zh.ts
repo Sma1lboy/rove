@@ -1,0 +1,74 @@
+import { zh as common } from "@sma1lboy/rove-core/i18n/messages/common.ts"
+import { zh as doctor } from "@sma1lboy/rove-core/i18n/messages/doctor.ts"
+import { zh as files } from "@sma1lboy/rove-core/i18n/messages/files.ts"
+import { zh as newTask } from "@sma1lboy/rove-core/i18n/messages/newTask.ts"
+import { zh as onboarding } from "@sma1lboy/rove-core/i18n/messages/onboarding.ts"
+import { zh as quickTask } from "@sma1lboy/rove-core/i18n/messages/quickTask.ts"
+import { zh as tasks } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
+import { zh as terminal } from "@sma1lboy/rove-core/i18n/messages/terminal.ts"
+import { zh as update } from "@sma1lboy/rove-core/i18n/messages/update.ts"
+import { zh as coreWorkspace } from "@sma1lboy/rove-core/i18n/messages/workspace.ts"
+import { zh as worktrees } from "@sma1lboy/rove-core/i18n/messages/worktrees.ts"
+import { zh as artifact } from "../artifact.ts"
+import { zh as bots } from "../bots.ts"
+import { zh as browserImport } from "../browser-import.ts"
+import { zh as chat } from "../chat.ts"
+import { zh as compare } from "../compare.ts"
+import { zh as context } from "../context.ts"
+import { zh as dialogs } from "../dialogs.ts"
+import { zh as guest } from "../guest.ts"
+import { zh as machines } from "../machines.ts"
+import { zh as mods } from "../mods.ts"
+import { zh as pairing } from "../pairing.ts"
+import { zh as panel } from "../panel.ts"
+import { zh as prompts } from "../prompts.ts"
+import { zh as rail } from "../rail.ts"
+import { zh as review } from "../review.ts"
+import { zh as runLog } from "../run-log.ts"
+import { zh as settings } from "../settings.ts"
+import { zh as snapshot } from "../snapshot.ts"
+import { zh as transcript } from "../transcript.ts"
+import { zh as usage } from "../usage.ts"
+import { zh as voice } from "../voice.ts"
+import { zh as workspace } from "../workspace.ts"
+import type { TuiCatalog, WebCatalog } from "./en.ts"
+
+export const zh: WebCatalog = Object.assign(
+  {},
+  rail,
+  workspace,
+  dialogs,
+  panel,
+  settings,
+  compare,
+  prompts,
+  runLog,
+  usage,
+  transcript,
+  machines,
+  artifact,
+  review,
+  context,
+  voice,
+  mods,
+  pairing,
+  guest,
+  browserImport,
+  bots,
+  chat,
+  snapshot,
+)
+
+export const tuiZh: TuiCatalog = {
+  common,
+  doctor,
+  files,
+  newTask,
+  onboarding,
+  quickTask,
+  tasks,
+  terminal,
+  update,
+  workspace: coreWorkspace,
+  worktrees,
+}

@@ -1,4 +1,3 @@
-import { RelayTunnelClient } from "@hsinsekai-nanami/client"
 import { normalizePairCode, pairRoom } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
 import type { Computer } from "../machines/computers.ts"
@@ -23,6 +22,7 @@ export async function claimPairCode(relay: string, typed: string, view: ClaimVie
     return null
   }
   view.say(t("pairing.codeFinding"), "loading")
+  const { RelayTunnelClient } = await import("@hsinsekai-nanami/client")
   const tunnel = new RelayTunnelClient({ serverUrl: relay, code: pairRoom(code), quiet: true })
   const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("")
   try {

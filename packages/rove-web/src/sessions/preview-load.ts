@@ -9,25 +9,42 @@ export type Loaded =
   | { readonly kind: "rows"; readonly rows: DiffRow[]; readonly diff: boolean }
   | { readonly kind: "text"; readonly text: string; readonly error?: boolean }
 
+const loadedCache = new WeakMap<object, Map<string, Loaded>>()
+
 export function load(data: unknown, path: string, foreignBase: boolean): Loaded {
   if (!data || typeof data !== "object" || !("kind" in data)) return { kind: "text", text: t("preview.unknown") }
+  const cacheKey = `${path}\0${foreignBase ? "1" : "0"}`
+  const byKey = loadedCache.get(data)
+  const hit = byKey?.get(cacheKey)
+  if (hit) return hit
   const text = "text" in data && typeof data.text === "string" ? data.text : ""
+  let out: Loaded
   switch (data.kind) {
     case "diff": {
       const parsed = parseUnifiedDiff(text, path === "." ? null : path, foreignBase)
-      return { kind: "rows", rows: path === "." ? orderByGroup(parsed) : parsed, diff: true }
+      out = { kind: "rows", rows: path === "." ? orderByGroup(parsed) : parsed, diff: true }
+      break
     }
     case "code":
-      return { kind: "rows", rows: codeRows(text, path), diff: false }
+      out = { kind: "rows", rows: codeRows(text, path), diff: false }
+      break
     case "binary":
-      return { kind: "text", text: t("preview.binary") }
+      out = { kind: "text", text: t("preview.binary") }
+      break
     case "empty":
-      return { kind: "text", text: t("preview.empty") }
+      out = { kind: "text", text: t("preview.empty") }
+      break
     case "error":
-      return { kind: "text", text: "message" in data ? String(data.message) : t("preview.unknown"), error: true }
+      out = { kind: "text", text: "message" in data ? String(data.message) : t("preview.unknown"), error: true }
+      break
     default:
-      return { kind: "text", text: t("preview.noHunks", { kind: String(data.kind) }) }
+      out = { kind: "text", text: t("preview.noHunks", { kind: String(data.kind) }) }
+      break
   }
+  const map = byKey ?? new Map<string, Loaded>()
+  map.set(cacheKey, out)
+  if (!byKey) loadedCache.set(data, map)
+  return out
 }
 
 export function bridgeError(err: unknown): Error {

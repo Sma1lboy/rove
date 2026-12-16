@@ -1,5 +1,4 @@
 import { useState } from "react"
-import { renderSVG } from "uqr"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { Button } from "../ui/button.tsx"
@@ -14,11 +13,22 @@ interface Pairing {
   readonly link: string
 }
 
+interface PairingWithQr extends Pairing {
+  readonly qr: string
+}
+
 export function ShowPairCode({ model }: { model: AppModel }) {
-  const [state, setState] = useState<"idle" | "making" | Pairing | { error: string }>("idle")
+  const [state, setState] = useState<"idle" | "making" | PairingWithQr | { error: string }>("idle")
   const show = () => {
     setState("making")
-    model.client.request<Pairing>("phone.pair").then(setState, (err) => setState({ error: errorText(err) }))
+    Promise.all([model.client.request<Pairing>("phone.pair"), import("uqr")]).then(
+      ([pairing, { renderSVG }]) =>
+        setState({
+          ...pairing,
+          qr: `data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(pairing.link, { blackColor: "#000", whiteColor: "#fff" }))}`,
+        }),
+      (err) => setState({ error: errorText(err) }),
+    )
   }
   const pairing = typeof state === "object" && "link" in state ? state : null
   return (
@@ -37,7 +47,7 @@ export function ShowPairCode({ model }: { model: AppModel }) {
           <img
             className="size-32 flex-none rounded-sm bg-white p-1.5"
             alt={t("settings.connectors.phoneQrAlt")}
-            src={`data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(pairing.link, { blackColor: "#000", whiteColor: "#fff" }))}`}
+            src={pairing.qr}
           />
           <div className="flex min-w-0 flex-1 flex-col gap-2 text-meta text-muted-foreground">
             {pairing.code && (

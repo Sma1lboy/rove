@@ -2,7 +2,7 @@ import { ApiError, invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { DAEMON_UNREACHABLE_MESSAGE, argvToParams, isDaemonUnreachable } from "@sma1lboy/rove-api/cli/api/invoke.ts"
 import { withCursorImages } from "@sma1lboy/rove-core/engine/session-launch.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import type { ApiEnvelope, ApiParams, DaemonRequestName } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { ApiEnvelope, ApiParams, DaemonRequestName, SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { BridgeError } from "../transport/protocol.ts"
 import type { BridgeApi } from "./types.ts"
 
@@ -34,6 +34,7 @@ async function acrossDaemonRestart<T>(run: () => Promise<T>, waitMs: number): Pr
 interface RemoteVerbs {
   machineOf(taskId: string): string | undefined
   forward(alias: string, verb: string, params: ApiParams): Promise<ApiEnvelope>
+  localTasks?: () => readonly SerializedTask[]
 }
 
 function taskIdOf(argv: readonly string[]): string | undefined {
@@ -50,8 +51,23 @@ export function createBridgeApi(
   remote?: RemoteVerbs,
   daemonWaitMs = DAEMON_WAIT_MS,
 ): BridgeApi {
+  let cachedList: readonly SerializedTask[] | null = null
+  let cachedMap = new Map<string, SerializedTask>()
+  const localTasks = remote?.localTasks
+  const localTask = localTasks
+    ? (taskId: string): SerializedTask | undefined => {
+        const list = localTasks()
+        if (list !== cachedList) {
+          cachedList = list
+          cachedMap = new Map(list.map((t) => [t.id, t]))
+        }
+        return cachedMap.get(taskId)
+      }
+    : undefined
   return {
     machineOf: (taskId) => remote?.machineOf(taskId),
+    ...(localTask ? { localTask } : {}),
+    ...(localTasks ? { localTasks } : {}),
     async verb<T>(name: string, argv: readonly string[], machine?: string): Promise<T> {
       if (machine !== undefined && machine !== "local" && !remote) {
         throw new BridgeError("UNKNOWN_MACHINE", `this bridge serves no machine named "${machine}"`)

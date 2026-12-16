@@ -2,20 +2,19 @@ import type { PhoneBarSlotData, SlotShellData } from "@sma1lboy/rove-core/theme/
 import { type CSSProperties, useEffect, useState } from "react"
 import { isBot } from "./bots/bots.ts"
 import { useDesktopMenu } from "./desktop/desktop-menu.ts"
-import { useDesktopSnapshot } from "./desktop/desktop-snapshot.tsx"
 import { followIosShell } from "./desktop/ios-widget.ts"
-import { maybeAskToUpdate } from "./desktop/update-prompt.tsx"
 import { checkForUpdate, maybeShowWhatsNew } from "./desktop/update-view.tsx"
 import { t, useLocale } from "./i18n/index.ts"
 import { useEscapeInterrupt } from "./keys/esc-interrupt.ts"
 import { useModChords } from "./keys/mod-keys.ts"
 import { PrefixHud } from "./keys/prefix-guide.tsx"
 import { usePrefixLayer } from "./keys/prefix.tsx"
-import { useUserKeys } from "./keys/user-keys.ts"
+import { loadUserKeys } from "./keys/user-keys.ts"
 import { useWorkspaceKeys } from "./keys/workspace-keys.tsx"
+import { everyVisible } from "./lib/every-visible.ts"
 import { type AppModel, selectedRow } from "./model.ts"
 import { usePageNav } from "./mods/pages-host.tsx"
-import { useSkillStatus } from "./mods/skill-status.ts"
+import { checkSkill } from "./mods/skill-status.ts"
 import {
   type NarrowView,
   PANEL_BOT_PX,
@@ -32,19 +31,17 @@ import { RailBar, VIEWS, showNarrowView, viewName } from "./rail/rail-chrome.tsx
 import { RAIL_DEFAULT_PX, clampRailWidth, peekRail, railFolded, railPeek, railWidth } from "./rail/rail-layout.ts"
 import { useStatusFilter } from "./rail/rail-status-filter.ts"
 import { RailView } from "./rail/rail-view.tsx"
-import { maybeNudgeConnectors } from "./relay/connect-nudge.tsx"
-import { ConnectScreen } from "./relay/connect-view.tsx"
-import { LoginScreen } from "./relay/login-view.tsx"
 import { passwordLoginOn } from "./relay/login.ts"
 import { PairWaitScreen, usePairWait } from "./relay/pair-wait.tsx"
 import { PairingPrompt } from "./relay/pairing-prompt.tsx"
 import { relayed } from "./relay/relay-transport.ts"
 import { followTaskLinks } from "./relay/web-push.ts"
-import { maybeAskLegacyAdopt } from "./sessions/legacy-adopt-prompt.tsx"
 import { usePrefsApply } from "./settings/prefs-apply.ts"
 import { resolveMode } from "./settings/prefs-theme.ts"
 import { setPref, usePrefs } from "./settings/prefs.ts"
 import { backSwiping } from "./shell/back-swipe.ts"
+import { scheduleIdle } from "./shell/boot/boot-cache.ts"
+import { useDesktopSnapshot } from "./shell/boot/desktop-snapshot.ts"
 import { useDaemonHealth } from "./shell/daemon-health.tsx"
 import { DocumentTitle } from "./shell/document-title.tsx"
 import {
@@ -57,7 +54,14 @@ import {
   taskOnScreen,
   useNarrow,
 } from "./shell/layout.ts"
-import { InboxDialog, SettingsDialog, openSettings, preloadViews } from "./shell/lazy-views.tsx"
+import {
+  ConnectScreen,
+  InboxDialog,
+  LoginScreen,
+  SettingsDialog,
+  openSettings,
+  preloadViews,
+} from "./shell/lazy-views.tsx"
 import { Overlays } from "./shell/overlays.tsx"
 import { StatusBar } from "./shell/status-bar.tsx"
 import { Workspace } from "./shell/workspace-view.tsx"
@@ -111,27 +115,61 @@ function Shell({ model }: { model: AppModel }) {
   const hello = useStore(model.client.conn).hello
   useEffect(() => {
     if (!hello) return
-    maybeShowWhatsNew(model.client, hello.roveVersion)
-    const check = () => void checkForUpdate(model.client).then(maybeAskToUpdate)
-    check()
+    const check = () =>
+      void import("./desktop/update-prompt.tsx").then(({ maybeAskToUpdate }) =>
+        checkForUpdate(model.client).then(maybeAskToUpdate),
+      )
+    const cancelIdle = scheduleIdle(() => {
+      maybeShowWhatsNew(model.client, hello.roveVersion)
+      check()
+    }, 2000)
     const hourly = window.setInterval(check, 3_600_000)
-    return () => window.clearInterval(hourly)
+    return () => {
+      cancelIdle()
+      window.clearInterval(hourly)
+    }
   }, [hello, model.client])
   useEffect(() => {
     if (!hello) return
     preloadTerminal()
     preloadViews()
-    void maybeAskLegacyAdopt(model).then(() => maybeNudgeConnectors(model))
+    return scheduleIdle(() => {
+      void Promise.all([import("./sessions/legacy-adopt-prompt.tsx"), import("./relay/connect-nudge.tsx")]).then(
+        ([{ maybeAskLegacyAdopt }, { maybeNudgeConnectors }]) =>
+          maybeAskLegacyAdopt(model).then(() => maybeNudgeConnectors(model)),
+      )
+    }, 2000)
   }, [hello, model])
+  useEffect(() => {
+    if (!hello) return
+    const reload = () => void loadUserKeys(model.client)
+    const cancelIdle = scheduleIdle(reload, 300)
+    window.addEventListener("focus", reload)
+    return () => {
+      cancelIdle()
+      window.removeEventListener("focus", reload)
+    }
+  }, [hello, model.client])
+  useEffect(() => {
+    let cancelIdle: (() => void) | null = null
+    const off = model.client.onOpen(() => {
+      cancelIdle?.()
+      cancelIdle = scheduleIdle(() => void checkSkill(model.client), 1200)
+    })
+    const stop = everyVisible(30_000, () => void checkSkill(model.client))
+    return () => {
+      cancelIdle?.()
+      off()
+      stop()
+    }
+  }, [model.client])
   useModChords(model)
   useWorkspaceKeys(model)
   useDesktopMenu(model)
   useDesktopSnapshot(model)
   useEscapeInterrupt()
-  useUserKeys(model.client)
   usePrefsApply(model)
   useDaemonHealth(model.client)
-  useSkillStatus(model.client)
   useEffect(() => {
     model.onSelect = enterWorkspace
     const off = newSession.subscribe(() => {

@@ -63,6 +63,13 @@ export function cleanKeys(keys: unknown): MenuKeys {
   return Object.fromEntries(pairs.slice(0, 200))
 }
 
+export function sameKeys(a: MenuKeys, b: MenuKeys): boolean {
+  const aKeys = Object.keys(a)
+  if (aKeys.length !== Object.keys(b).length) return false
+  for (const k of aKeys) if (a[k] !== b[k]) return false
+  return true
+}
+
 export function commandItem(label: string, id: string, keys: MenuKeys, run: Run): MenuItemConstructorOptions {
   const shown = accelerator(keys[id])
   return { label, click: () => run(id), ...(shown ? { accelerator: shown } : {}) }

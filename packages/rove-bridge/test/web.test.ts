@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { brotliDecompressSync } from "node:zlib"
 import { TaskFeed } from "../src/feeds/feed.ts"
 import type { PtyHostClient } from "../src/feeds/terminal.ts"
 import type { RoveOps } from "../src/rove-ops.ts"
@@ -127,17 +128,26 @@ describe("static client", () => {
     expect(gone.headers.get("cache-control")).toBe("no-store")
   })
 
-  test("text goes out gzipped to a browser that accepts it; fonts and a rebuilt shell are served as they are", async () => {
+  test("text goes out brotli or gzipped to a browser that accepts it with ETag/304; fonts and a rebuilt shell are served as they are", async () => {
     const root = webRoot()
     writeFileSync(join(root, "assets", "font-abc.woff2"), "wOF2-bytes")
     const h = start({ web: { root } })
-    const raw = (path: string, enc: string) =>
-      fetch(`${h.http}${path}`, { headers: { "Accept-Encoding": enc }, decompress: false })
-    const js = await raw("/assets/app-abc.js", "gzip, deflate, br")
-    expect(js.headers.get("content-encoding")).toBe("gzip")
-    expect(js.headers.get("vary")).toBe("Accept-Encoding")
-    expect(js.headers.get("cache-control")).toContain("immutable")
-    expect(new TextDecoder().decode(Bun.gunzipSync(new Uint8Array(await js.arrayBuffer())))).toBe("console.log(1)")
+    const raw = (path: string, enc: string, extra: Record<string, string> = {}) =>
+      fetch(`${h.http}${path}`, { headers: { "Accept-Encoding": enc, ...extra }, decompress: false })
+    const brJs = await raw("/assets/app-abc.js", "gzip, deflate, br")
+    expect(brJs.headers.get("content-encoding")).toBe("br")
+    expect(brJs.headers.get("vary")).toBe("Accept-Encoding")
+    expect(brJs.headers.get("cache-control")).toContain("immutable")
+    const etag = brJs.headers.get("etag")
+    expect(etag).toBeTruthy()
+    expect(new TextDecoder().decode(brotliDecompressSync(new Uint8Array(await brJs.arrayBuffer())))).toBe(
+      "console.log(1)",
+    )
+    const notMod = await raw("/assets/app-abc.js", "gzip, deflate, br", { "If-None-Match": etag as string })
+    expect(notMod.status).toBe(304)
+    const gzJs = await raw("/assets/app-abc.js", "gzip, deflate")
+    expect(gzJs.headers.get("content-encoding")).toBe("gzip")
+    expect(new TextDecoder().decode(Bun.gunzipSync(new Uint8Array(await gzJs.arrayBuffer())))).toBe("console.log(1)")
     const plain = await raw("/assets/app-abc.js", "identity")
     expect(plain.headers.get("content-encoding")).toBeNull()
     expect(await plain.text()).toBe("console.log(1)")

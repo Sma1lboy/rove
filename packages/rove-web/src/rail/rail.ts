@@ -84,9 +84,18 @@ export interface FoldState {
 
 const NO_FOLDS: FoldState = { folded: new Set(), opened: new Set() }
 
+const STAMP_CACHE_MAX = 1024
+const stampCache = new Map<string, number>()
+
 const stamp = (iso: string | undefined): number => {
-  const parsed = Date.parse(iso ?? "")
-  return Number.isFinite(parsed) ? parsed : 0
+  if (!iso) return 0
+  const cached = stampCache.get(iso)
+  if (cached !== undefined) return cached
+  const parsed = Date.parse(iso)
+  const value = Number.isFinite(parsed) ? parsed : 0
+  if (stampCache.size >= STAMP_CACHE_MAX) stampCache.clear()
+  stampCache.set(iso, value)
+  return value
 }
 const taskTime = (task: TaskRow): number => stamp(task.updatedAt ?? task.createdAt)
 const createdTime = (task: TaskRow): number => stamp(task.createdAt)
@@ -124,7 +133,8 @@ export function childrenFixed(sorted: readonly TaskRow[]): TaskRow[] {
 }
 
 export function orderTasks(tasks: readonly TaskRow[], sort: SortMode): TaskRow[] {
-  const sorted = [...tasks].sort((a, b) => (a.order ?? a.rank) - (b.order ?? b.rank)).sort(headFirst(COMPARE[sort]))
+  const cmp = headFirst(COMPARE[sort])
+  const sorted = [...tasks].sort((a, b) => cmp(a, b) || byOrder(a, b))
   return sort === "activity" ? childrenFixed(sorted) : sorted
 }
 export function groupByProject(tasks: readonly TaskRow[], sort: SortMode = "default"): ProjectGroup[] {
@@ -203,8 +213,24 @@ export function navRows(
     const projectHit = q === "" || hit(group.label)
     const head: Remote = group.machine === undefined ? {} : { machine: group.machine }
     const key = group.key ?? group.repo
-    const selfHit = (task: TaskRow) => projectHit || hit(task.label, task.title, task.branch, projectName(task))
-    const hasHit = (task: TaskRow): boolean => selfHit(task) || (children.get(task.id) ?? []).some(hasHit)
+    const selfHitMemo = new Map<string, boolean>()
+    const selfHit = (task: TaskRow): boolean => {
+      if (projectHit) return true
+      const cached = selfHitMemo.get(task.id)
+      if (cached !== undefined) return cached
+      const matched = hit(task.label, task.title, task.branch, projectName(task))
+      selfHitMemo.set(task.id, matched)
+      return matched
+    }
+    const hasHitMemo = new Map<string, boolean>()
+    const hasHit = (task: TaskRow): boolean => {
+      if (projectHit) return true
+      const cached = hasHitMemo.get(task.id)
+      if (cached !== undefined) return cached
+      const matched = selfHit(task) || (children.get(task.id) ?? []).some(hasHit)
+      hasHitMemo.set(task.id, matched)
+      return matched
+    }
     const push = (out: NavRow[], task: TaskRow, generation: number, inherited = false, attempt?: string): void => {
       const level = generation + 1
       const remote: Remote = task.machine ? { machine: task.machine.id } : {}
@@ -363,14 +389,27 @@ export function railRows(input: RailInput): { rows: NavRow[]; groups: ProjectGro
   const byDirectory = projects.filter((project) => fixed(project) === null)
   const labels = new Map(projects.map((project) => [project, fixed(project) ?? mergedLabel(project, byDirectory)]))
   const labelled = projects.map((project) => ({ ...project, label: labels.get(project) ?? project.label }))
-  if (input.sort === "recent") labelled.sort((a, b) => newest(b) - newest(a))
-  if (input.sort === "activity") labelled.sort((a, b) => newest(b, activityTime) - newest(a, activityTime))
-  if (input.sort === "name") labelled.sort((a, b) => collator.compare(a.label, b.label))
-  const connector = (project: Project): number =>
-    project.key === BOTS_KEY ? -1 : Number(project.tasks.some((task) => task.connector !== undefined))
-  labelled.sort((a, b) => connector(a) - connector(b))
-  labelled.sort((a, b) => Number(b.noProject === true) - Number(a.noProject === true))
-  labelled.sort((a, b) => Number(b.key === BOTS_KEY) - Number(a.key === BOTS_KEY))
+  const connectorOf = new Map<Project, number>()
+  const newestOf = new Map<Project, number>()
+  for (const project of labelled) {
+    connectorOf.set(
+      project,
+      project.key === BOTS_KEY ? -1 : Number(project.tasks.some((task) => task.connector !== undefined)),
+    )
+    if (input.sort === "recent") newestOf.set(project, newest(project))
+    else if (input.sort === "activity") newestOf.set(project, newest(project, activityTime))
+  }
+  labelled.sort(
+    (a, b) =>
+      Number(b.key === BOTS_KEY) - Number(a.key === BOTS_KEY) ||
+      Number(b.noProject === true) - Number(a.noProject === true) ||
+      (connectorOf.get(a) ?? 0) - (connectorOf.get(b) ?? 0) ||
+      (input.sort === "recent" || input.sort === "activity"
+        ? (newestOf.get(b) ?? 0) - (newestOf.get(a) ?? 0)
+        : input.sort === "name"
+          ? collator.compare(a.label, b.label)
+          : 0),
+  )
   const rows = navRows(labelled, input.query, input.fold)
   const groups = parts
     .filter((part) => part.machine === undefined)

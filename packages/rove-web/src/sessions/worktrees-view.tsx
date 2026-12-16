@@ -1,8 +1,8 @@
 import { en as wtEn, zh as wtZh } from "@sma1lboy/rove-core/i18n/messages/worktrees.ts"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { compactAge } from "../inbox/inbox.ts"
-import { lastReply, requestRemembered } from "../lib/remembered.ts"
+import { recall, replyAge, requestRemembered } from "../lib/remembered.ts"
 import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
 import { dialog, page, toast } from "../ui.ts"
@@ -34,30 +34,38 @@ function fill(text: string, params: Record<string, string | number>): string {
   return text.replace(/\{(\w+)\}/g, (m, k: string) => String(params[k] ?? m))
 }
 
+const WORKTREES_FRESH_MS = 15_000
+
 export function WorktreesView({ model }: { model: AppModel }) {
   const lang = useLocale()
   const w = lang === "zh" ? wtZh : wtEn
   const c = model.client
-  const [projects, setProjects] = useState<readonly Project[] | null>(() => {
-    const last =
-      lastReply<{ projects: Project[] }>(c, "worktrees.list", { network: true }) ??
-      lastReply<{ projects: Project[] }>(c, "worktrees.list", { network: false })
-    return last?.projects ?? null
+  const [initial] = useState(() => {
+    const net = recall<{ projects: Project[] }>(c, "worktrees.list", { network: true })
+    if (net.value !== undefined) {
+      const age = replyAge(c, "worktrees.list", { network: true })
+      return { projects: net.value.projects, stale: net.kept || age === null || age >= WORKTREES_FRESH_MS }
+    }
+    const local = recall<{ projects: Project[] }>(c, "worktrees.list", { network: false })
+    if (local.value !== undefined) return { projects: local.value.projects, stale: true }
+    return { projects: null, stale: false }
   })
-  const [stale, setStale] = useState(projects !== null)
+  const [projects, setProjects] = useState<readonly Project[] | null>(initial.projects)
+  const [stale, setStale] = useState(initial.stale)
   const [removing, setRemoving] = useState<readonly string[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
   const [cursor, setCursor] = useState(0)
   const [tick, setTick] = useState(0)
   const host = useRef<HTMLDivElement>(null)
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: tick is a trigger the body doesn't read
   useEffect(() => {
     let live = true
+    const forced = tick > 0
     const stop = c.onOpen(() => {
       let full = false
+      const freshOpts = forced ? undefined : { freshMs: WORKTREES_FRESH_MS }
       const load = (network: boolean) =>
-        requestRemembered<{ projects: Project[] }>(c, "worktrees.list", { network })
+        requestRemembered<{ projects: Project[] }>(c, "worktrees.list", { network }, freshOpts)
           .then((r) => {
             if (!live || (!network && full)) return
             if (network) full = true
@@ -74,8 +82,13 @@ export function WorktreesView({ model }: { model: AppModel }) {
             setStale(false)
             setLoadError(requestErrorText(err))
           })
-      void load(false)
-      void load(true)
+      const netAge = forced ? null : replyAge(c, "worktrees.list", { network: true })
+      if (netAge !== null && netAge < WORKTREES_FRESH_MS) {
+        void load(true)
+      } else {
+        void load(false)
+        void load(true)
+      }
     })
     return () => {
       live = false
@@ -84,11 +97,16 @@ export function WorktreesView({ model }: { model: AppModel }) {
   }, [c, tick])
   useEffect(() => host.current?.focus(), [])
 
-  const visible = (projects ?? []).map((p) => ({
-    ...p,
-    worktrees: p.worktrees.filter((x) => !removing.includes(x.path)),
-  }))
-  const rows = visible.flatMap((p) => p.worktrees)
+  const visible = useMemo(() => {
+    if (!projects) return []
+    if (removing.length === 0) return projects
+    const dropped = new Set(removing)
+    return projects.map((p) => ({
+      ...p,
+      worktrees: p.worktrees.filter((x) => !dropped.has(x.path)),
+    }))
+  }, [projects, removing])
+  const rows = useMemo(() => visible.flatMap((p) => p.worktrees), [visible])
   const at = Math.min(cursor, Math.max(0, rows.length - 1))
   useEffect(() => {
     host.current?.querySelector(`[data-row="${at}"]`)?.scrollIntoView({ block: "nearest" })

@@ -1,79 +1,18 @@
 import { createStore, useStore } from "../store.ts"
-import * as artifact from "./artifact.ts"
-import * as bots from "./bots.ts"
-import * as browserImport from "./browser-import.ts"
-import * as chat from "./chat.ts"
-import * as compare from "./compare.ts"
-import * as context from "./context.ts"
-import * as dialogs from "./dialogs.ts"
-import * as guest from "./guest.ts"
-import * as machines from "./machines.ts"
-import * as mods from "./mods.ts"
-import * as pairing from "./pairing.ts"
-import * as panel from "./panel.ts"
-import * as prompts from "./prompts.ts"
-import * as rail from "./rail.ts"
-import * as review from "./review.ts"
-import * as runLog from "./run-log.ts"
-import * as settings from "./settings.ts"
-import * as snapshot from "./snapshot.ts"
-import * as transcript from "./transcript.ts"
-import * as usage from "./usage.ts"
-import * as voice from "./voice.ts"
-import * as workspace from "./workspace.ts"
+import type { CopyNamespace, TuiCatalog, WebCatalog } from "./catalogs/en.ts"
+import { seedCatalogs } from "./catalogs/seed.ts"
 
 export type Locale = "en" | "zh"
 
-const parts = [
-  rail,
-  workspace,
-  dialogs,
-  panel,
-  settings,
-  compare,
-  prompts,
-  runLog,
-  usage,
-  transcript,
-  machines,
-  artifact,
-  review,
-  context,
-  voice,
-  mods,
-  pairing,
-  guest,
-  browserImport,
-  bots,
-  chat,
-  snapshot,
-]
+const seeded = seedCatalogs()
 
-export const en = Object.assign({}, ...parts.map((part) => part.en)) as typeof rail.en &
-  typeof mods.en &
-  typeof workspace.en &
-  typeof dialogs.en &
-  typeof panel.en &
-  typeof settings.en &
-  typeof compare.en &
-  typeof prompts.en &
-  typeof runLog.en &
-  typeof usage.en &
-  typeof transcript.en &
-  typeof machines.en &
-  typeof artifact.en &
-  typeof review.en &
-  typeof context.en &
-  typeof voice.en &
-  typeof pairing.en &
-  typeof guest.en &
-  typeof browserImport.en &
-  typeof bots.en &
-  typeof chat.en &
-  typeof snapshot.en
-export const zh: typeof en = Object.assign({}, ...parts.map((part) => part.zh))
+export const en: WebCatalog = seeded?.en ?? ({} as WebCatalog)
+export const zh: WebCatalog = seeded?.zh ?? ({} as WebCatalog)
 
-const CATALOGS: Record<Locale, typeof en> = { en, zh }
+const CATALOGS: Partial<Record<Locale, WebCatalog>> = seeded ? { en: seeded.en, zh: seeded.zh } : {}
+const TUI_CATALOGS: Partial<Record<Locale, TuiCatalog>> = seeded ? { en: seeded.tuiEn, zh: seeded.tuiZh } : {}
+const loading: Partial<Record<Locale, Promise<void>>> = {}
+const catalogVersion = createStore(seeded ? 1 : 0)
 
 function lastKnownLocale(): Locale {
   try {
@@ -90,9 +29,39 @@ function lastKnownLocale(): Locale {
 
 export const locale = createStore<Locale>(lastKnownLocale())
 
+export function ensureLocale(lang: Locale): Promise<void> {
+  if (CATALOGS[lang] && TUI_CATALOGS[lang]) return Promise.resolve()
+  const existing = loading[lang]
+  if (existing) return existing
+  const task = (
+    lang === "zh"
+      ? import("./catalogs/zh.ts").then((m) => {
+          CATALOGS.zh = m.zh
+          TUI_CATALOGS.zh = m.tuiZh
+        })
+      : import("./catalogs/en.ts").then((m) => {
+          CATALOGS.en = m.en
+          TUI_CATALOGS.en = m.tuiEn
+        })
+  ).then(
+    () => {
+      delete loading[lang]
+      catalogVersion.set(catalogVersion.get() + 1)
+    },
+    (err) => {
+      delete loading[lang]
+      throw err
+    },
+  )
+  loading[lang] = task
+  return task
+}
+
 function syncDocumentLang(): void {
+  const current = locale.get()
   const root = typeof document === "undefined" ? undefined : document.documentElement
-  if (root) root.lang = locale.get() === "zh" ? "zh-CN" : "en"
+  if (root) root.lang = current === "zh" ? "zh-CN" : "en"
+  if (!CATALOGS[current]) void ensureLocale(current).catch(() => {})
 }
 syncDocumentLang()
 locale.subscribe(syncDocumentLang)
@@ -106,6 +75,12 @@ export function lookup(tree: unknown, key: string): string | undefined {
   return typeof node === "string" ? node : undefined
 }
 
+export function lookupTui(ns: CopyNamespace, key: string): string | undefined {
+  const current = TUI_CATALOGS[locale.get()]?.[ns]
+  const fallback = TUI_CATALOGS.en?.[ns]
+  return lookup(current, key) ?? lookup(fallback, key)
+}
+
 type Params = Record<string, string | number>
 
 function fill(text: string, params?: Params): string {
@@ -113,9 +88,11 @@ function fill(text: string, params?: Params): string {
 }
 
 export function t(key: string, params?: Params): string {
+  const active = CATALOGS[locale.get()]
+  const fallback = CATALOGS.en
   const one = params?.count === 1 ? `${key}One` : null
-  const text = (one && (lookup(CATALOGS[locale.get()], one) ?? lookup(en, one))) || lookup(CATALOGS[locale.get()], key)
-  return fill(text ?? lookup(en, key) ?? key, params)
+  const text = (one && (lookup(active, one) ?? lookup(fallback, one))) || lookup(active, key)
+  return fill(text ?? lookup(fallback, key) ?? key, params)
 }
 
 export function tFrom(catalogs: Record<Locale, unknown>, key: string, params?: Params): string {
@@ -123,5 +100,6 @@ export function tFrom(catalogs: Record<Locale, unknown>, key: string, params?: P
 }
 
 export function useLocale(): Locale {
+  useStore(catalogVersion)
   return useStore(locale)
 }

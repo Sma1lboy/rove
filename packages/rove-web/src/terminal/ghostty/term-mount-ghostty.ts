@@ -29,7 +29,7 @@ import {
 } from "./term-ghostty-runtime.ts"
 import { ghosttyScreenRows } from "./term-ghostty-screen.ts"
 import { attachGhosttyScroll } from "./term-ghostty-scroll.ts"
-import { createGhosttyStream } from "./term-mount-ghostty-stream.ts"
+import { createGhosttyStream, startEarlyGhosttyAttach } from "./term-mount-ghostty-stream.ts"
 
 export { preloadGhosttyRuntime }
 
@@ -362,15 +362,23 @@ function buildGhosttyHandle(d: {
 export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
   const { client, el, taskId, tabId } = o
   const sized = () => el.clientWidth > 0 && el.clientHeight > 0
-  const gterm = await openGhostty(el, sized)
+  const expected = streamKey(taskId, tabId, o.leafId)
+  const ownership = claimGhosttyStream(client, expected)
+  const early = startEarlyGhosttyAttach(o, expected, sized)
+  let gterm: GhosttyTerminal
+  try {
+    gterm = await openGhostty(el, sized)
+  } catch (err) {
+    early?.stopListening()
+    ownership.release()
+    throw err
+  }
 
   let disposed = false
   const cover = createGhosttyCover(gterm, el)
   if (o.snapshot) cover.raise(o.snapshot)
   if (o.focusOnMount) gterm.focus()
 
-  const expected = streamKey(taskId, tabId, o.leafId)
-  const ownership = claimGhosttyStream(client, expected)
   let lastState: TerminalBufferState | null = null
   let lastScrolled = -1
   const images = attachGhosttyImages(gterm, () => (terminalTheme.get() ?? XTERM_THEME).background ?? "#000")
@@ -401,6 +409,7 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
     onWrote: () => {
       for (const cb of writeListeners) cb()
     },
+    early,
   })
   forwardReply = io.replies.forward
   const resizer = createResizeSender(client, io.getStream, io.isAlive)

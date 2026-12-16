@@ -21,15 +21,7 @@ interface Scan {
 
 const scan: Scan = { ledger: null, running: null, last: null, rove: null, progress: { done: 0, total: 0 }, error: null }
 
-async function readRove(api: BridgeApi): Promise<RoveStats> {
-  const [{ tasks }, { turns }] = await Promise.all([
-    api.rpc<{ tasks: readonly StatsTask[] }>("task.list"),
-    api.rpc<{ turns: readonly StatsTurn[] }>("agentTurn.list", { limit: TURN_LIMIT }),
-  ])
-  return roveStats(tasks, turns)
-}
-
-function start(api: BridgeApi): Promise<void> {
+function ensureLedger(): UsageLedger {
   scan.ledger ??= new UsageLedger({
     cachePath: join(roveStateDir(), "usage-stats.json"),
     logs: engineUsageLogs(),
@@ -37,7 +29,21 @@ function start(api: BridgeApi): Promise<void> {
       scan.progress = { done, total }
     },
   })
-  const ledger = scan.ledger
+  return scan.ledger
+}
+
+async function readRove(api: BridgeApi): Promise<RoveStats> {
+  const [tasks, { turns }] = await Promise.all([
+    api.localTasks
+      ? Promise.resolve(api.localTasks() as readonly StatsTask[])
+      : api.rpc<{ tasks: readonly StatsTask[] }>("task.list").then((r) => r.tasks),
+    api.rpc<{ turns: readonly StatsTurn[] }>("agentTurn.list", { limit: TURN_LIMIT }),
+  ])
+  return roveStats(tasks, turns)
+}
+
+function start(api: BridgeApi): Promise<void> {
+  const ledger = ensureLedger()
   scan.running ??= Promise.all([ledger.scan(), readRove(api)])
     .then(
       ([snapshot, rove]) => {
@@ -63,9 +69,17 @@ export const usageStatsOps: OpTable = {
     wraps:
       "engine usage logs on this machine (UsageLedger, incremental, cached in the Rove state dir) plus daemon task.list and agentTurn.list",
     async run(_args, { api }) {
-      const stale = !scan.last || Date.now() - scan.last.scannedAt > FRESH_MS
+      if (!scan.last) {
+        const warm = await ensureLedger()
+          .peekCached()
+          .catch(() => null)
+        if (warm && !scan.last) scan.last = warm
+      }
+      const stale = !scan.last || scan.last.scannedAt === 0 || Date.now() - scan.last.scannedAt > FRESH_MS
       const running = scan.running ?? (stale ? start(api) : null)
-      if (running) await Promise.race([running, new Promise((resolve) => setTimeout(resolve, WAIT_MS))])
+      if (running && !scan.last) {
+        await Promise.race([running, new Promise((resolve) => setTimeout(resolve, WAIT_MS))])
+      }
       return {
         rove: scan.rove,
         turnLimit: TURN_LIMIT,

@@ -8,6 +8,7 @@ import { everyVisible } from "./every-visible.ts"
 type Source = BridgeClient | { readonly client: BridgeClient }
 
 const replies = new WeakMap<BridgeClient, Map<string, unknown>>()
+const fetchedAt = new WeakMap<BridgeClient, Map<string, number>>()
 const inflight = new WeakMap<BridgeClient, Map<string, Promise<unknown>>>()
 
 const MAX_REPLIES = 200
@@ -18,6 +19,8 @@ const KEPT_OPS: ReadonlySet<string> = new Set([
   "hello",
   "builtinMods.list",
   "usage.get",
+  "usage.stats",
+  "turns.list",
   "engines.list",
   "routine.list",
   "routine.runs",
@@ -27,6 +30,11 @@ const KEPT_OPS: ReadonlySet<string> = new Set([
   "kanban.boards",
   "workitem.list",
   "workitem.links",
+  "review.queue",
+  "worktrees.list",
+  "pr.checks",
+  "files.list",
+  "diff.files",
   "github.status",
   "e2b.status",
   "connectors.chat",
@@ -41,7 +49,21 @@ const KEPT_MAX_CHARS = 200_000
 
 type Kept = { at: string; value: unknown }
 
-const disk = new Map<string, unknown>()
+const diskByStorage = new WeakMap<Storage, Map<string, unknown>>()
+
+function diskMirror(): Map<string, unknown> | null {
+  try {
+    if (typeof localStorage === "undefined" || !localStorage) return null
+    let map = diskByStorage.get(localStorage)
+    if (!map) {
+      map = new Map()
+      diskByStorage.set(localStorage, map)
+    }
+    return map
+  } catch {
+    return null
+  }
+}
 
 const clientOf = (source: Source): BridgeClient => ("client" in source ? source.client : source)
 const keyOf = (op: string, params?: Record<string, unknown>): string =>
@@ -53,6 +75,8 @@ const keptAt = (key: string): string => {
 
 function keptReply(op: string, key: string): unknown {
   if (!KEPT_OPS.has(op)) return undefined
+  const disk = diskMirror()
+  if (!disk) return undefined
   const at = keptAt(key)
   if (!disk.has(at)) disk.set(at, keptEntries<Kept>(KEPT_PREFIX + op).find((entry) => entry.at === at)?.value)
   return disk.get(at)
@@ -60,10 +84,17 @@ function keptReply(op: string, key: string): unknown {
 
 function keep(op: string, key: string, value: unknown): void {
   if (!KEPT_OPS.has(op)) return
+  const disk = diskMirror()
+  if (!disk) return
   const at = keptAt(key)
   disk.set(at, value)
-  const fits = (JSON.stringify(value)?.length ?? 0) <= KEPT_MAX_CHARS
-  keepEntry<Kept>(KEPT_PREFIX + op, KEPT_PER_OP, (entry) => entry.at === at, fits ? { at, value } : null)
+  keepEntry<Kept>(KEPT_PREFIX + op, KEPT_PER_OP, (entry) => entry.at === at, { at, value }, KEPT_MAX_CHARS)
+}
+
+export function replyAge(source: Source, op: string, params?: Record<string, unknown>): number | null {
+  const times = fetchedAt.get(clientOf(source))
+  const at = times?.get(keyOf(op, params))
+  return at === undefined ? null : Date.now() - at
 }
 
 export function recall<T>(
@@ -85,13 +116,18 @@ export function lastReply<T>(source: Source, op: string, params?: Record<string,
 export function remember<T>(source: Source, op: string, params: Record<string, unknown> | undefined, value: T): T {
   const client = clientOf(source)
   const byKey = replies.get(client) ?? new Map<string, unknown>()
+  const times = fetchedAt.get(client) ?? new Map<string, number>()
   const key = keyOf(op, params)
   byKey.delete(key)
   byKey.set(key, value)
+  times.delete(key)
+  times.set(key, Date.now())
   replies.set(client, byKey)
+  fetchedAt.set(client, times)
   for (const oldest of byKey.keys()) {
     if (byKey.size <= MAX_REPLIES) break
     byKey.delete(oldest)
+    times.delete(oldest)
   }
   keep(op, key, value)
   for (const tell of watchers.get(key) ?? []) tell()
@@ -112,9 +148,21 @@ export function useLastReply<T>(source: Source, op: string, params?: Record<stri
   return useSyncExternalStore(subscribe, read, read)
 }
 
-export function requestRemembered<T>(source: Source, op: string, params?: Record<string, unknown>): Promise<T> {
+export function requestRemembered<T>(
+  source: Source,
+  op: string,
+  params?: Record<string, unknown>,
+  opts?: { readonly freshMs?: number },
+): Promise<T> {
   const client = clientOf(source)
   const key = keyOf(op, params)
+  if (opts?.freshMs && opts.freshMs > 0) {
+    const byKey = replies.get(client)
+    const at = fetchedAt.get(client)?.get(key)
+    if (byKey?.has(key) && at !== undefined && Date.now() - at < opts.freshMs) {
+      return Promise.resolve(byKey.get(key) as T)
+    }
+  }
   let byKey = inflight.get(client)
   const pending = byKey?.get(key)
   if (pending) return pending as Promise<T>
@@ -145,7 +193,7 @@ export function useRemembered<T>(
   source: Source,
   op: string,
   params: Record<string, unknown> | undefined | null,
-  { poll, cue }: { readonly poll?: number; readonly cue?: unknown } = {},
+  { poll, cue, freshMs }: { readonly poll?: number; readonly cue?: unknown; readonly freshMs?: number } = {},
 ): Remembered<T> {
   const client = clientOf(source)
   const key = params === null ? null : keyOf(op, params)
@@ -160,14 +208,20 @@ export function useRemembered<T>(
     error?: string
     code?: string
   } | null>(null)
-  const reload = useRef(() => setTick((n) => n + 1)).current
+  const forcedRef = useRef(false)
+  const reload = useRef(() => {
+    forcedRef.current = true
+    setTick((n) => n + 1)
+  }).current
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for params; tick and cue are re-read triggers
   useEffect(() => {
     const params = asked.current
     if (params === null || !open) return
+    const forced = forcedRef.current
+    forcedRef.current = false
     let live = true
-    const load = () =>
-      requestRemembered<T>(source, op, params).then(
+    const load = (respectFresh: boolean) =>
+      requestRemembered<T>(source, op, params, respectFresh && freshMs ? { freshMs } : undefined).then(
         (value) => live && setRead({ key, value, failed: false }),
         (e: unknown) =>
           live &&
@@ -178,17 +232,39 @@ export function useRemembered<T>(
             ...(e instanceof Error && "code" in e && typeof e.code === "string" ? { code: e.code } : {}),
           }),
       )
-    void load()
-    const stop = poll ? everyVisible(poll, () => void load()) : undefined
+    const age = replyAge(source, op, params)
+    let staleTimer: ReturnType<typeof setTimeout> | undefined
+    if (!forced && freshMs && age !== null && age < freshMs) {
+      const hit = recall<T>(source, op, params)
+      if (!hit.kept && hit.value !== undefined) {
+        setRead({ key, value: hit.value, failed: false })
+        if (!poll) staleTimer = setTimeout(() => void load(false), Math.max(100, freshMs - age))
+      } else {
+        void load(false)
+      }
+    } else {
+      void load(false)
+    }
+    const stop = poll ? everyVisible(poll, () => void load(false)) : undefined
     return () => {
       live = false
+      if (staleTimer !== undefined) clearTimeout(staleTimer)
       stop?.()
     }
-  }, [client, op, key, open, poll, tick, cue])
+  }, [client, op, key, open, poll, tick, cue, freshMs])
   const last = key === null ? { value: undefined, kept: false } : recall<T>(source, op, params ?? undefined)
   const here = read?.key === key ? read : null
-  if (here && !here.failed)
-    return { value: last.kept ? here.value : (last.value ?? here.value), stale: false, failed: false, reload }
+  const freshHit =
+    !last.kept &&
+    last.value !== undefined &&
+    freshMs !== undefined &&
+    key !== null &&
+    (() => {
+      const age = replyAge(source, op, params ?? undefined)
+      return age !== null && age < freshMs
+    })()
+  if ((here && !here.failed) || freshHit)
+    return { value: last.kept ? here?.value : (last.value ?? here?.value), stale: false, failed: false, reload }
   return {
     value: last.value,
     stale: last.value !== undefined && !here?.failed,

@@ -1,4 +1,5 @@
 import { BridgeError, optBool, optInt } from "../../transport/protocol.ts"
+import { SwrCache } from "../session/swr-cache.ts"
 import { knownRepo, taskOpDeps } from "../tasks/tasks-shared.ts"
 import type { OpTable } from "../types.ts"
 
@@ -80,20 +81,39 @@ function parseQueue(stdout: string): RawPr[] | null {
   return Array.isArray(nodes) ? (nodes as RawPr[]) : null
 }
 
-async function knownProjects(ctx: Parameters<NonNullable<OpTable[string]>["run"]>[1]): Promise<Map<string, string>> {
+const REPO_ID_TTL_MS = 60_000
+
+async function knownProjects(
+  ctx: Parameters<NonNullable<OpTable[string]>["run"]>[1],
+  repoIds: Map<string, { at: number; id: string | undefined; fn: typeof taskOpDeps.repoId }>,
+  now: () => number,
+): Promise<Map<string, string>> {
   const paths = new Set(taskOpDeps.savedRepos())
-  const { tasks } = await ctx.api.rpc<{ tasks: ReadonlyArray<{ repo: string }> }>("task.list")
+  const tasks = ctx.api.localTasks
+    ? ctx.api.localTasks()
+    : (await ctx.api.rpc<{ tasks: ReadonlyArray<{ repo: string }> }>("task.list")).tasks
   for (const task of tasks) paths.add(task.repo)
   const byId = new Map<string, string>()
+  const ts = now()
+  const fn = taskOpDeps.repoId
   for (const path of paths) {
-    const id = taskOpDeps.repoId(path)
+    const hit = repoIds.get(path)
+    let id: string | undefined
+    if (hit && hit.fn === fn && ts - hit.at < REPO_ID_TTL_MS) id = hit.id
+    else {
+      id = fn(path)
+      repoIds.set(path, { at: ts, id, fn })
+    }
     if (id && !byId.has(id)) byId.set(id, path)
   }
   return byId
 }
 
+type QueueResult = { readonly ok: true; readonly raw: RawPr[] } | { readonly ok: false; readonly reason: string }
+
 export function createReviewOps(now: () => number = Date.now): OpTable {
-  let cached: { at: number; raw: RawPr[] } | null = null
+  const queueCache = new SwrCache<string, QueueResult>({ maxEntries: 2, freshMs: TTL_MS, now })
+  const repoIds = new Map<string, { at: number; id: string | undefined; fn: typeof taskOpDeps.repoId }>()
   return {
     "review.queue": {
       kind: "read",
@@ -101,17 +121,24 @@ export function createReviewOps(now: () => number = Date.now): OpTable {
       wraps:
         "gh api graphql (one fixed read-only search query: open PRs awaiting your review), the machine's own gh login",
       async run(args, ctx) {
-        if (!optBool(args, "refresh") && cached && now() - cached.at <= TTL_MS)
-          return shape(cached.raw, await knownProjects(ctx))
-        const res = await taskOpDeps.gh(
-          ["api", "graphql", "-F", `n=${LIMIT}`, "-f", `q=${SEARCH}`, "-f", `query=${QUERY}`],
-          GH_TIMEOUT_MS,
-        )
-        if (!res.ok) return { prs: [], other: 0, reason: res.reason }
-        const raw = parseQueue(res.stdout)
-        if (!raw) return { prs: [], other: 0, reason: "failed" }
-        cached = { at: now(), raw }
-        return shape(raw, await knownProjects(ctx))
+        const [loaded, projects] = await Promise.all([
+          queueCache.get(
+            "queue",
+            async (): Promise<QueueResult> => {
+              const res = await taskOpDeps.gh(
+                ["api", "graphql", "-F", `n=${LIMIT}`, "-f", `q=${SEARCH}`, "-f", `query=${QUERY}`],
+                GH_TIMEOUT_MS,
+              )
+              if (!res.ok) return { ok: false, reason: res.reason }
+              const raw = parseQueue(res.stdout)
+              return raw ? { ok: true, raw } : { ok: false, reason: "failed" }
+            },
+            { fresh: optBool(args, "refresh"), shouldCache: (r) => r.ok },
+          ),
+          knownProjects(ctx, repoIds, now),
+        ])
+        if (!loaded.ok) return { prs: [], other: 0, reason: loaded.reason }
+        return shape(loaded.raw, projects)
       },
     },
     "review.prepare": {

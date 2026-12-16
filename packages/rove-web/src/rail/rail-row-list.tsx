@@ -1,4 +1,5 @@
 import type { en as tasksEn } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
+import { useMemo } from "react"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { groupMenu } from "../bots/bot-group-dialog.tsx"
 import { GroupRailRows, withGroupRows } from "../bots/bot-group-rows.tsx"
@@ -11,7 +12,7 @@ import { enterWorkspace } from "../shell/layout.ts"
 import { paneEdits } from "../split/split-actions.tsx"
 import { openMenu, startNewUngrouped } from "../ui.ts"
 import { BotArrival } from "./rail-arrive.tsx"
-import { treeGuides } from "./rail-blocks.ts"
+import { allTreeGuides } from "./rail-blocks.ts"
 import type { useRowDrag } from "./rail-drag.ts"
 import { mostUrgentStatus } from "./rail-glyphs.ts"
 import { PaneRowView, openPane } from "./rail-pane-row.tsx"
@@ -83,53 +84,60 @@ export function RailRowList(props: {
     setCursor,
   } = props
   const Row = narrow ? PhoneRailRow : RailRow
-  const railRow = (row: Exclude<NavRow, { kind: "pane" | "round" }>, i: number) => (
-    <Row
-      key={row.id}
-      row={row}
-      guides={row.kind === "task" && row.depth > 1 ? treeGuides(rows, i) : undefined}
-      cloud={rowCloud(row, machines, words)}
-      repo={byState && row.kind === "task" && row.depth === 1 ? rowRepo(row.task) : undefined}
-      tabs={row.kind === "task" ? tabs[row.task.id] : undefined}
-      engineIcon={row.kind === "task" ? engineIcons.get(row.task.engine?.id ?? "") : undefined}
-      selected={row.id === activeTaskId}
-      cursor={row.id === cursor && dragging === null}
-      stale={row.machine !== undefined && offline.has(row.machine)}
-      collapsed={(row.kind === "project" || row.kind === "state") && collapsed.has(row.id)}
-      count={groupCounts.get(row.id)}
-      drag={dragProps(row)}
-      swipe={
-        narrow && row.kind === "task" && row.machine === undefined && !row.task.archived
-          ? rowSwipe(model, row.task)
-          : undefined
-      }
-      dragging={dragging === row.id}
-      place={place(row)}
-      onNewTask={
-        row.kind === "project" ? (row.noProject ? startNewUngrouped : handlersFor(row.id).onNewTask) : undefined
-      }
-      onNewGroup={row.id === `project:${BOTS_KEY}` ? newBotGroup : undefined}
-      moving={
-        picked.has(row.id) || (moving && row.machine === undefined && row.kind !== "project" && row.id === cursor)
-      }
-      prTasks={
-        row.kind === "task" && row.fold?.collapsed
-          ? [row.task, ...row.fold.descendantIds.flatMap((id) => byId.get(id) ?? [])]
-          : undefined
-      }
-      rollup={
-        row.kind === "task" && row.fold?.collapsed
-          ? mostUrgentStatus([row.task, ...row.fold.descendantIds.flatMap((id) => byId.get(id) ?? [])])
-          : undefined
-      }
-      asks={row.kind === "task" && isBot(row.task) ? botNeedsCount(row.task, allTasks, gates) : undefined}
-      onAsks={openBotInbox}
-      onToggleFold={handlersFor(row.id).onToggleFold}
-      onClick={handlersFor(row.id).onClick}
-      onWarm={row.kind === "task" && isBot(row.task) ? handlersFor(row.id).onWarm : undefined}
-      onMenu={handlersFor(row.id).onMenu}
-    />
-  )
+  const guidesByRow = useMemo(() => allTreeGuides(rows), [rows])
+  const botAsks = useMemo(() => {
+    const out = new Map<string, number>()
+    for (const task of allTasks) {
+      if (isBot(task)) out.set(task.id, botNeedsCount(task, allTasks, gates))
+    }
+    return out
+  }, [allTasks, gates])
+  const railRow = (row: Exclude<NavRow, { kind: "pane" | "round" }>, i: number) => {
+    const handlers = handlersFor(row.id)
+    const collapsedTasks =
+      row.kind === "task" && row.fold?.collapsed
+        ? [row.task, ...row.fold.descendantIds.flatMap((id) => byId.get(id) ?? [])]
+        : undefined
+    return (
+      <Row
+        key={row.id}
+        row={row}
+        guides={row.kind === "task" && row.depth > 1 ? guidesByRow[i] : undefined}
+        cloud={rowCloud(row, machines, words)}
+        repo={byState && row.kind === "task" && row.depth === 1 ? rowRepo(row.task) : undefined}
+        tabs={row.kind === "task" ? tabs[row.task.id] : undefined}
+        engineIcon={row.kind === "task" ? engineIcons.get(row.task.engine?.id ?? "") : undefined}
+        selected={row.id === activeTaskId}
+        cursor={row.id === cursor && dragging === null}
+        stale={row.machine !== undefined && offline.has(row.machine)}
+        collapsed={(row.kind === "project" || row.kind === "state") && collapsed.has(row.id)}
+        count={groupCounts.get(row.id)}
+        drag={dragProps(row)}
+        swipe={
+          narrow && row.kind === "task" && row.machine === undefined && !row.task.archived
+            ? rowSwipe(model, row.task)
+            : undefined
+        }
+        dragging={dragging === row.id}
+        place={place(row)}
+        onNewTask={row.kind === "project" ? (row.noProject ? startNewUngrouped : handlers.onNewTask) : undefined}
+        onNewGroup={row.id === `project:${BOTS_KEY}` ? newBotGroup : undefined}
+        moving={
+          picked.has(row.id) || (moving && row.machine === undefined && row.kind !== "project" && row.id === cursor)
+        }
+        prTasks={collapsedTasks}
+        rollup={collapsedTasks ? mostUrgentStatus(collapsedTasks) : undefined}
+        asks={row.kind === "task" && isBot(row.task) ? botAsks.get(row.task.id) : undefined}
+        onAsks={openBotInbox}
+        onToggleFold={handlers.onToggleFold}
+        onClick={handlers.onClick}
+        onWarm={row.kind === "task" ? handlers.onWarm : undefined}
+        onWarmNow={row.kind === "task" ? handlers.onWarmNow : undefined}
+        onWarmCancel={row.kind === "task" ? handlers.onWarmCancel : undefined}
+        onMenu={handlers.onMenu}
+      />
+    )
+  }
 
   return withGroupRows(
     rows.map((row, i) =>
@@ -137,7 +145,7 @@ export function RailRowList(props: {
         <RoundRowView
           key={row.id}
           row={row}
-          guides={row.depth > 1 ? treeGuides(rows, i) : undefined}
+          guides={row.depth > 1 ? guidesByRow[i] : undefined}
           repo={byState && row.depth === 1 ? rowRepo(row.tasks[0]) : undefined}
           cursor={row.id === cursor}
           place={place(row)}
@@ -153,7 +161,7 @@ export function RailRowList(props: {
           key={row.id}
           selectedTabId={row.task.id === activeTaskId ? selectedTabId : null}
           row={row}
-          guides={treeGuides(rows, i)}
+          guides={guidesByRow[i] ?? []}
           cursor={row.id === cursor}
           place={place(row)}
           onClick={() => {

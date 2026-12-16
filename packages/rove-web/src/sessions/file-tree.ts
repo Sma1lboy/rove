@@ -8,13 +8,32 @@ export interface TreeRow {
   readonly open: boolean
 }
 
-interface Node {
-  readonly children: Map<string, Node>
+export interface FileTreeNode {
+  readonly name: string
+  readonly dir: boolean
+  readonly children: readonly FileTreeNode[]
+}
+
+interface BuildNode {
+  readonly children: Map<string, BuildNode>
   file: boolean
 }
 
-export function visibleTree(files: readonly string[], expanded: ReadonlySet<string>): TreeRow[] {
-  const root: Node = { children: new Map(), file: false }
+function freezeNode(name: string, node: BuildNode): FileTreeNode {
+  const dir = node.children.size > 0 && !node.file
+  const sorted = [...node.children]
+    .sort(([a, x], [b, y]) =>
+      compareFileEntries(
+        { name: a, dir: x.children.size > 0 && !x.file },
+        { name: b, dir: y.children.size > 0 && !y.file },
+      ),
+    )
+    .map(([childName, child]) => freezeNode(childName, child))
+  return { name, dir, children: sorted }
+}
+
+export function buildFileTree(files: readonly string[]): FileTreeNode {
+  const root: BuildNode = { children: new Map(), file: false }
   for (const file of files) {
     let node = root
     for (const part of file.split("/")) {
@@ -27,22 +46,23 @@ export function visibleTree(files: readonly string[], expanded: ReadonlySet<stri
     }
     node.file = true
   }
+  return freezeNode("", root)
+}
+
+export function flattenFileTree(root: FileTreeNode, expanded: ReadonlySet<string>): TreeRow[] {
   const rows: TreeRow[] = []
-  const walk = (node: Node, prefix: string, depth: number) => {
-    const entries = [...node.children].sort(([a, x], [b, y]) =>
-      compareFileEntries(
-        { name: a, dir: x.children.size > 0 && !x.file },
-        { name: b, dir: y.children.size > 0 && !y.file },
-      ),
-    )
-    for (const [name, child] of entries) {
-      const dir = child.children.size > 0 && !child.file
-      const path = dir ? `${prefix}${name}/` : `${prefix}${name}`
-      const open = dir && expanded.has(path)
-      rows.push({ path, name, depth, dir, open })
+  const walk = (node: FileTreeNode, prefix: string, depth: number) => {
+    for (const child of node.children) {
+      const path = child.dir ? `${prefix}${child.name}/` : `${prefix}${child.name}`
+      const open = child.dir && expanded.has(path)
+      rows.push({ path, name: child.name, depth, dir: child.dir, open })
       if (open) walk(child, path, depth + 1)
     }
   }
   walk(root, "", 0)
   return rows
+}
+
+export function visibleTree(files: readonly string[], expanded: ReadonlySet<string>): TreeRow[] {
+  return flattenFileTree(buildFileTree(files), expanded)
 }

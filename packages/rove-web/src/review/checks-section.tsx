@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t, useLocale } from "../i18n/index.ts"
-import { lastReply, remember } from "../lib/remembered.ts"
+import { recall, remember, replyAge, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { Button } from "../ui/button.tsx"
 import { CK, CK_AGE, CK_GLYPH, CK_HEAD, CK_LOG, CK_NAME, CK_ROW, CK_TOGGLE } from "../ui/checks.ts"
@@ -30,14 +30,22 @@ const GLYPH: Record<CheckState, { glyph: MarkName; tone: Tone }> = {
 
 type LogView = { state: "loading" } | { state: "text"; text: string } | { state: "note"; text: string }
 
+const CHECKS_FRESH_MS = 10_000
+
 function Checks({ model, task }: { model: AppModel; task: TaskRow }) {
   useLocale()
   const pr = task.pr
   const taskId = task.id
   const [reply, setReply] = useState<ChecksReply | null>(
-    () => lastReply<ChecksReply>(model, "pr.checks", { taskId }) ?? null,
+    () => recall<ChecksReply>(model, "pr.checks", { taskId }).value ?? null,
   )
-  const [stale, setStale] = useState(() => lastReply(model, "pr.checks", { taskId }) !== undefined)
+  const [stale, setStale] = useState(() => {
+    const hit = recall<ChecksReply>(model, "pr.checks", { taskId })
+    if (hit.value === undefined) return false
+    if (hit.kept) return true
+    const age = replyAge(model, "pr.checks", { taskId })
+    return age === null || age >= CHECKS_FRESH_MS
+  })
   const [open, setOpen] = useState<boolean | null>(null)
   const [logs, setLogs] = useState<Readonly<Record<string, LogView>>>({})
   const [refresh, setRefresh] = useState(0)
@@ -47,10 +55,15 @@ function Checks({ model, task }: { model: AppModel; task: TaskRow }) {
   useEffect(() => {
     let live = true
     const params = { taskId }
-    model.client.request<ChecksReply>("pr.checks", refresh > 0 ? { ...params, fresh: true } : params).then(
+    const req =
+      refresh > 0
+        ? model.client
+            .request<ChecksReply>("pr.checks", { ...params, fresh: true })
+            .then((next) => remember(model, "pr.checks", params, next))
+        : requestRemembered<ChecksReply>(model, "pr.checks", params, { freshMs: CHECKS_FRESH_MS })
+    req.then(
       (next) => {
         if (!live) return
-        remember(model, "pr.checks", params, next)
         setReply(next)
         setStale(false)
       },
@@ -91,6 +104,9 @@ function Checks({ model, task }: { model: AppModel; task: TaskRow }) {
       .then((view) => setLogs((cur) => (key in cur ? { ...cur, [key]: view } : cur)))
   }
 
+  const counts = useMemo(() => (reply?.outcome === "ok" ? checkCounts(reply.checks) : null), [reply])
+  const merge = useMemo(() => (reply?.outcome === "ok" ? mergeParts(reply) : []), [reply])
+
   const refreshButton = (
     <Button hit="tight" className="flex-none whitespace-nowrap" onClick={() => setRefresh((n) => n + 1)}>
       {t("files.checks.refresh")}
@@ -99,14 +115,14 @@ function Checks({ model, task }: { model: AppModel; task: TaskRow }) {
 
   if (!reply) return <Pending rows={1} row="h-6" className={CK} />
   const shell = `${CK} ${staleClass(stale)}`
-  if (reply.outcome !== "ok") {
+  if (reply.outcome !== "ok" || !counts) {
     return (
       <div className={shell} aria-busy={stale || undefined}>
         <div className={CK_HEAD}>
           <span className="min-w-0 flex-1 text-muted-foreground wrap-anywhere">
             {reply.outcome === "none"
               ? t("files.checks.none")
-              : t("files.checks.unavailable", { detail: reply.detail })}
+              : t("files.checks.unavailable", { detail: reply.outcome === "unavailable" ? reply.detail : "" })}
           </span>
           {refreshButton}
         </div>
@@ -114,10 +130,8 @@ function Checks({ model, task }: { model: AppModel; task: TaskRow }) {
     )
   }
 
-  const counts = checkCounts(reply.checks)
   const now = Date.now()
   const expanded = open ?? (counts.fail > 0 || counts.pending > 0)
-  const merge = mergeParts(reply)
   return (
     <div className={shell} aria-busy={stale || undefined}>
       <div className={CK_HEAD}>

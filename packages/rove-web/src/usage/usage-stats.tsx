@@ -8,7 +8,7 @@ import {
   heatLevel,
   summarize,
 } from "@sma1lboy/rove-core/usage-stats/summary.ts"
-import { type CSSProperties, type ReactNode, useState } from "react"
+import { type CSSProperties, type ReactNode, useMemo, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
@@ -61,12 +61,9 @@ const IDLE_POLL_MS = 60_000
 const DAY_MS = 86_400_000
 
 const short = (day: string) => day.slice(5)
-const usd = (n: number) =>
-  new Intl.NumberFormat(undefined, {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: n < 100 ? 2 : 0,
-  }).format(n)
+const USD_CENTS = new Intl.NumberFormat(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 2 })
+const USD_WHOLE = new Intl.NumberFormat(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 0 })
+const usd = (n: number) => (n < 100 ? USD_CENTS : USD_WHOLE).format(n)
 const percent = (n: number) =>
   n > 0 && n < 0.01 ? "<1%" : n < 1 && n >= 0.995 ? `${Math.floor(n * 1000) / 10}%` : `${Math.round(n * 100)}%`
 
@@ -202,9 +199,9 @@ function Days({ days, nameOf }: { days: readonly DayStats[]; nameOf: (id: string
 
 function Tokens({ reply, nameOf, retry }: { reply: StatsReply; nameOf: (id: string) => string; retry: () => void }) {
   const snap = reply.tokens
-  if (!snap)
+  const stats = useMemo(() => (snap ? summarize(snap.rows, snap.since, snap.through) : null), [snap])
+  if (!snap || !stats)
     return <SectionPending rows={8} row="h-6" failed={reply.error !== null} error={reply.error ?? ""} onRetry={retry} />
-  const stats = summarize(snap.rows, snap.since, snap.through)
   const share = cacheShare(stats.total)
   if (stats.total.tokens === 0) return <p className={`m-0 ${USG_DIM}`}>{t("usage.stats.empty")}</p>
   return (
@@ -256,7 +253,10 @@ export function UsageStats({ model, nameOf }: { model: AppModel; nameOf: (id: st
   const [fast, setFast] = useState(true)
   const [tick] = useReload(fast ? SCAN_POLL_MS : IDLE_POLL_MS)
   const [refused, setRefused] = useState(false)
-  const read = useRemembered<StatsReply>(model, "usage.stats", refused ? null : {}, { cue: tick })
+  const read = useRemembered<StatsReply>(model, "usage.stats", refused ? null : {}, {
+    cue: tick,
+    freshMs: fast ? 0 : 15_000,
+  })
   const now = read.value
   const wantFast = !read.failed && (!now?.tokens || now.scanning !== null) && now?.error == null
   if (wantFast !== fast) setFast(wantFast)

@@ -155,6 +155,7 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
   if (revoked > 0) console.log(`${opts.name}: --rotate-token signed out ${revoked} device token(s)`)
 
   void warmComputerName()
+  if (opts.web) void prewarmWebFiles(opts.web).catch(() => {})
   const runtime = await connectBridgeRuntime(bridgeDir)
   const relayRef: RelayRef = { current: null }
   const { deps, signIn } = buildBridgeDeps({
@@ -170,7 +171,6 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
   })
   const servers = bindBridgeServers(deps, args, opts)
   void runtime.feed.refresh().catch(() => {})
-  if (opts.web) void prewarmWebFiles(opts.web).catch(() => {})
   const relayServer = args.relayServer ?? (opts.web && config.relayServer ? relayOriginOf(config.relayServer) : null)
   if (relayServer && !claimRelay(bridgeDir))
     console.error(`${opts.name}: another bridge in ${home} holds the relay; this one is not the relay agent`)

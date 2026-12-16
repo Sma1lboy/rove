@@ -151,6 +151,9 @@ export function collectWorkerFontFaces(
   return faces
 }
 
+const NERD_FAMILY_LOWER = NERD_SYMBOLS_FAMILY.toLowerCase()
+const isDeferredFace = (face: ResolvedWorkerFont): boolean => face.family.toLowerCase() === NERD_FAMILY_LOWER
+
 const fontBytesCache = new Map<string, Promise<ArrayBuffer>>()
 
 function fetchFontBytes(url: string): Promise<ArrayBuffer> {
@@ -172,7 +175,9 @@ function fetchFontBytes(url: string): Promise<ArrayBuffer> {
 
 export function preloadWorkerFonts(familyStack: string, activeWeight?: number): Promise<void> {
   const faces = collectWorkerFontFaces(familyStack, undefined, undefined, activeWeight)
-  return Promise.allSettled(faces.filter((f) => f.url).map((f) => fetchFontBytes(f.url!))).then(() => undefined)
+  return Promise.allSettled(faces.filter((f) => f.url && !isDeferredFace(f)).map((f) => fetchFontBytes(f.url!))).then(
+    () => undefined,
+  )
 }
 
 function faceKey(face: ResolvedWorkerFont): string {
@@ -180,13 +185,11 @@ function faceKey(face: ResolvedWorkerFont): string {
   return `${face.family}|${face.url ?? face.source}|${d?.weight ?? ""}|${d?.style ?? ""}|${d?.unicodeRange ?? ""}`
 }
 
-export async function syncWorkerFonts(
+async function loadFaceList(
   gterm: GhosttyTerminal,
-  familyStack: string,
+  faces: readonly ResolvedWorkerFont[],
   loaded: Set<string>,
-  activeWeight?: number,
 ): Promise<boolean> {
-  const faces = collectWorkerFontFaces(familyStack, undefined, undefined, activeWeight)
   const pending: Promise<void>[] = []
   for (const face of faces) {
     const key = faceKey(face)
@@ -215,4 +218,35 @@ export async function syncWorkerFonts(
   if (pending.length === 0) return false
   await Promise.allSettled(pending)
   return true
+}
+
+function scheduleBackground(fn: () => void): void {
+  if (typeof requestIdleCallback === "function") requestIdleCallback(fn, { timeout: 1500 })
+  else setTimeout(fn, 0)
+}
+
+export async function syncWorkerFonts(
+  gterm: GhosttyTerminal,
+  familyStack: string,
+  loaded: Set<string>,
+  activeWeight?: number,
+  onDeferredLoaded?: () => void,
+): Promise<boolean> {
+  const faces = collectWorkerFontFaces(familyStack, undefined, undefined, activeWeight)
+  const primary: ResolvedWorkerFont[] = []
+  const deferred: ResolvedWorkerFont[] = []
+  for (const face of faces) {
+    if (isDeferredFace(face)) deferred.push(face)
+    else primary.push(face)
+  }
+  if (deferred.length > 0) {
+    const runDeferred = () => {
+      void loadFaceList(gterm, deferred, loaded).then((changed) => {
+        if (changed) onDeferredLoaded?.()
+      })
+    }
+    if (deferred.every((face) => face.url && fontBytesCache.has(face.url))) runDeferred()
+    else scheduleBackground(runDeferred)
+  }
+  return loadFaceList(gterm, primary, loaded)
 }

@@ -1,9 +1,12 @@
-import { stat } from "node:fs/promises"
-import { extname, resolve, sep } from "node:path"
+import { createHash } from "node:crypto"
+import type { Stats } from "node:fs"
+import { readdir, stat } from "node:fs/promises"
+import { extname, join, resolve, sep } from "node:path"
 import { promisify } from "node:util"
-import { gzip } from "node:zlib"
+import { brotliCompress, gzip, constants as zlibConstants } from "node:zlib"
 
 const gzipAsync = promisify(gzip)
+const brotliAsync = promisify(brotliCompress)
 
 export interface WebRoot {
   readonly root: string
@@ -23,47 +26,204 @@ export const WIDGET_FRAME_PATH = "/widget-frame.html"
 export const WIDGET_FRAME_CSP =
   "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
 
-const COMPRESSIBLE = new Set([".html", ".js", ".mjs", ".css", ".json", ".svg", ".map", ".txt", ".wasm"])
+const COMPRESSIBLE = new Set([".html", ".js", ".mjs", ".css", ".json", ".svg", ".map", ".txt", ".wasm", ".webmanifest"])
 
-const gzipped = new Map<string, { mtimeMs: number; size: number; body: Uint8Array }>()
-const inflight = new Map<string, Promise<Uint8Array>>()
+const MAX_CACHE_ENTRIES = 256
+const MAX_CACHE_BYTES = 32 * 1024 * 1024
+const MAX_RAW_STATIC_BYTES = 4 * 1024 * 1024
+const PREWARM_CONCURRENCY = 6
+const WALK_MAX_DEPTH = 4
 
-async function gzipFile(path: string): Promise<Uint8Array> {
-  const s = await stat(path)
-  const hit = gzipped.get(path)
-  if (hit && hit.mtimeMs === s.mtimeMs && hit.size === s.size) return hit.body
+interface CachedAsset {
+  readonly raw: Uint8Array
+  readonly gz: Uint8Array | null
+  readonly br: Uint8Array | null
+  readonly etag: string
+  readonly contentType: string
+  readonly compressible: boolean
+  readonly mtimeMs: number
+  readonly size: number
+  readonly bytes: number
+}
+
+const assets = new Map<string, CachedAsset>()
+const inflight = new Map<string, Promise<CachedAsset>>()
+let cachedBytes = 0
+
+function evictIfNeeded(): void {
+  while (assets.size > MAX_CACHE_ENTRIES || cachedBytes > MAX_CACHE_BYTES) {
+    const oldest = assets.entries().next().value
+    if (!oldest) break
+    assets.delete(oldest[0])
+    cachedBytes -= oldest[1].bytes
+  }
+}
+
+function storeAsset(path: string, asset: CachedAsset): void {
+  const prev = assets.get(path)
+  if (prev) {
+    assets.delete(path)
+    cachedBytes -= prev.bytes
+  }
+  assets.set(path, asset)
+  cachedBytes += asset.bytes
+  evictIfNeeded()
+}
+
+function touchAsset(path: string, asset: CachedAsset): CachedAsset {
+  assets.delete(path)
+  assets.set(path, asset)
+  return asset
+}
+
+async function buildAsset(path: string, st: Stats): Promise<CachedAsset> {
+  const file = Bun.file(path)
+  const raw = await file.bytes()
+  const ext = extname(path).toLowerCase()
+  const compressible = COMPRESSIBLE.has(ext)
+  let gz: Uint8Array | null = null
+  let br: Uint8Array | null = null
+  if (compressible) {
+    const mode = ext === ".wasm" ? zlibConstants.BROTLI_MODE_GENERIC : zlibConstants.BROTLI_MODE_TEXT
+    const [gzBuf, brBuf] = await Promise.all([
+      gzipAsync(raw, { level: 6 }),
+      brotliAsync(raw, {
+        params: {
+          [zlibConstants.BROTLI_PARAM_QUALITY]: 6,
+          [zlibConstants.BROTLI_PARAM_MODE]: mode,
+        },
+      }),
+    ])
+    gz = new Uint8Array(gzBuf)
+    br = new Uint8Array(brBuf)
+  }
+  const etag = `"${createHash("sha256").update(raw).digest("base64url").slice(0, 16)}"`
+  const bytes = raw.byteLength + (gz?.byteLength ?? 0) + (br?.byteLength ?? 0)
+  const asset: CachedAsset = {
+    raw,
+    gz,
+    br,
+    etag,
+    contentType: file.type,
+    compressible,
+    mtimeMs: st.mtimeMs,
+    size: st.size,
+    bytes,
+  }
+  if (bytes <= MAX_CACHE_BYTES / 2) storeAsset(path, asset)
+  return asset
+}
+
+async function loadAsset(path: string, preStat?: Stats): Promise<CachedAsset> {
+  const s = preStat ?? (await stat(path))
+  const hit = assets.get(path)
+  if (hit && hit.mtimeMs === s.mtimeMs && hit.size === s.size) return touchAsset(path, hit)
   const key = `${path}:${s.mtimeMs}:${s.size}`
   const pending = inflight.get(key)
   if (pending) return pending
-  const work = (async () => {
-    const raw = await Bun.file(path).bytes()
-    const body = new Uint8Array(await gzipAsync(raw))
-    gzipped.set(path, { mtimeMs: s.mtimeMs, size: s.size, body })
-    return body
-  })().finally(() => {
+  const work = buildAsset(path, s).finally(() => {
     if (inflight.get(key) === work) inflight.delete(key)
   })
   inflight.set(key, work)
   return work
 }
 
+async function collectFiles(dir: string, depth: number, out: string[]): Promise<void> {
+  let entries: import("node:fs").Dirent[]
+  try {
+    entries = await readdir(dir, { withFileTypes: true })
+  } catch {
+    return
+  }
+  for (const entry of entries) {
+    if (entry.name.startsWith(".")) continue
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) {
+      if (depth < WALK_MAX_DEPTH) await collectFiles(full, depth + 1, out)
+    } else if (entry.isFile()) {
+      out.push(full)
+    }
+  }
+}
+
 export async function prewarmWebFiles(web: WebRoot): Promise<void> {
   const root = resolve(web.root)
   const index = resolve(root, "index.html")
   if (!(await Bun.file(index).exists())) return
-  const html = await Bun.file(index).text()
-  const paths = [index]
-  for (const match of html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)) {
-    const rel = match[1]
-    if (!rel) continue
-    const target = resolve(root, `.${rel}`)
-    if (target.startsWith(root + sep) && COMPRESSIBLE.has(extname(target))) paths.push(target)
+  const all: string[] = []
+  await collectFiles(root, 0, all)
+  const queue = all.filter(
+    (file) => COMPRESSIBLE.has(extname(file).toLowerCase()) || file.startsWith(resolve(root, "assets") + sep),
+  )
+  let cursor = 0
+  const worker = async (): Promise<void> => {
+    while (cursor < queue.length) {
+      const target = queue[cursor++] as string
+      try {
+        const s = await stat(target)
+        if (!s.isFile()) continue
+        if (!COMPRESSIBLE.has(extname(target).toLowerCase()) && s.size > MAX_RAW_STATIC_BYTES) continue
+        await loadAsset(target, s)
+      } catch {}
+    }
   }
-  await Promise.allSettled(paths.map((p) => gzipFile(p)))
+  await Promise.all(Array.from({ length: Math.min(PREWARM_CONCURRENCY, queue.length) }, worker))
+}
+
+export function clearWebStaticCache(): void {
+  assets.clear()
+  inflight.clear()
+  cachedBytes = 0
 }
 
 const NO_STORE = { "Cache-Control": "no-store" }
 const missing = () => new Response("not found\n", { status: 404, headers: NO_STORE })
+
+function acceptsEncoding(header: string, encoding: string): boolean {
+  return header.split(",").some((part) => {
+    const [name, ...params] = part.trim().toLowerCase().split(";")
+    return name.trim() === encoding && !params.some((p) => /^\s*q=0(\.0*)?\s*$/.test(p))
+  })
+}
+
+function etagMatches(ifNoneMatch: string | null, etag: string): boolean {
+  if (!ifNoneMatch) return false
+  if (ifNoneMatch.trim() === "*") return true
+  return ifNoneMatch.split(",").some((part) => {
+    const token = part.trim()
+    return token === etag || token === `W/${etag}`
+  })
+}
+
+function buildResponse(
+  req: Request,
+  asset: CachedAsset,
+  security: Readonly<Record<string, string>>,
+  cacheControl: string,
+): Response {
+  const headers: Record<string, string> = {
+    ...security,
+    "Content-Type": asset.contentType,
+    "Cache-Control": cacheControl,
+    ETag: asset.etag,
+  }
+  if (asset.compressible) headers.Vary = "Accept-Encoding"
+  if (etagMatches(req.headers.get("if-none-match"), asset.etag)) {
+    return new Response(null, { status: 304, headers })
+  }
+  let body: Uint8Array = asset.raw
+  if (asset.compressible) {
+    const enc = req.headers.get("accept-encoding") ?? ""
+    if (asset.br && acceptsEncoding(enc, "br")) {
+      headers["Content-Encoding"] = "br"
+      body = asset.br
+    } else if (asset.gz && acceptsEncoding(enc, "gzip")) {
+      headers["Content-Encoding"] = "gzip"
+      body = asset.gz
+    }
+  }
+  return new Response(req.method === "HEAD" ? null : (body as BodyInit), { headers })
+}
 
 export async function serveWebFile(web: WebRoot, req: Request, relay?: string): Promise<Response | null> {
   if (req.method !== "GET" && req.method !== "HEAD") return null
@@ -76,19 +236,33 @@ export async function serveWebFile(web: WebRoot, req: Request, relay?: string): 
   }
   const target = resolve(root, `.${pathname}`)
   if (target !== root && !target.startsWith(root + sep)) return missing()
-  const isFile = await stat(target).then(
-    (s) => s.isFile(),
-    () => false,
-  )
+
+  const assetsPrefix = resolve(root, "assets") + sep
+  const isAssetPath = target.startsWith(assetsPrefix)
+  if (isAssetPath) {
+    const cached = assets.get(target)
+    if (cached) {
+      return buildResponse(
+        req,
+        touchAsset(target, cached),
+        { ...BASE_HEADERS, "Content-Security-Policy": csp(relay) },
+        "public, max-age=31536000, immutable",
+      )
+    }
+  }
+
+  const targetStat = await stat(target).catch(() => null)
+  const isFile = targetStat?.isFile() === true
   let path = target
+  let fileStat = targetStat
   if (!isFile) {
     if (pathname.startsWith("/assets/")) return missing()
     path = resolve(root, "index.html")
-    if (!(await Bun.file(path).exists()))
-      return new Response("web client not built\n", { status: 503, headers: NO_STORE })
+    fileStat = await stat(path).catch(() => null)
+    if (!fileStat?.isFile()) return new Response("web client not built\n", { status: 503, headers: NO_STORE })
   }
-  const file = Bun.file(path)
-  const cache = target.startsWith(resolve(root, "assets") + sep) ? "public, max-age=31536000, immutable" : "no-cache"
+
+  const cache = isAssetPath ? "public, max-age=31536000, immutable" : "no-cache"
   const security =
     isFile && pathname.startsWith("/relay/")
       ? BASE_HEADERS
@@ -96,19 +270,7 @@ export async function serveWebFile(web: WebRoot, req: Request, relay?: string): 
           ...BASE_HEADERS,
           "Content-Security-Policy": isFile && pathname === WIDGET_FRAME_PATH ? WIDGET_FRAME_CSP : csp(relay),
         }
-  const headers: Record<string, string> = { ...security, "Content-Type": file.type, "Cache-Control": cache }
-  if (!COMPRESSIBLE.has(extname(path))) return new Response(req.method === "HEAD" ? null : file, { headers })
-  headers.Vary = "Accept-Encoding"
-  if (!acceptsGzip(req.headers.get("accept-encoding") ?? "")) {
-    return new Response(req.method === "HEAD" ? null : file, { headers })
-  }
-  headers["Content-Encoding"] = "gzip"
-  return new Response(req.method === "HEAD" ? null : ((await gzipFile(path)) as BodyInit), { headers })
-}
 
-function acceptsGzip(header: string): boolean {
-  return header.split(",").some((part) => {
-    const [name, ...params] = part.trim().toLowerCase().split(";")
-    return name.trim() === "gzip" && !params.some((p) => /^\s*q=0(\.0*)?\s*$/.test(p))
-  })
+  const asset = await loadAsset(path, fileStat ?? undefined)
+  return buildResponse(req, asset, security, cache)
 }

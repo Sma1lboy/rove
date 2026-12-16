@@ -95,30 +95,41 @@ export class TerminalForwarder {
     size?: { cols: number; rows: number },
     leafId?: string,
     acks = false,
+    opts?: { readonly knownLive?: boolean },
   ): Promise<AttachResult> {
     const stream = leafId ? `${taskId}::${tabId}::${leafId}` : `${taskId}::${tabId}`
-    const { sessions } = await this.pty
-      .request<{ sessions: readonly PtySessionInfo[] }>("pty.list")
-      .catch((err: unknown) => {
-        const code = err instanceof Error && "code" in err ? String(err.code) : ""
-        if (code === "ENOENT" || code === "ECONNREFUSED") return { sessions: [] }
-        throw err
-      })
-    const session = sessions.find((s) => s.key === stream)
-    if (!session) throw new BridgeError("TAB_NOT_LIVE", `tab ${tabId} has no hosted session`)
-    if (!session.alive && session.restored) {
-      const peek = await this.pty.request<PtyPeekResult>("pty.peek", { key: stream })
-      return { stream, alive: false, restored: true, replay: peek.data }
+    if (!opts?.knownLive) {
+      const { sessions } = await this.pty
+        .request<{ sessions: readonly PtySessionInfo[] }>("pty.list")
+        .catch((err: unknown) => {
+          const code = err instanceof Error && "code" in err ? String(err.code) : ""
+          if (code === "ENOENT" || code === "ECONNREFUSED") return { sessions: [] }
+          throw err
+        })
+      const session = sessions.find((s) => s.key === stream)
+      if (!session) throw new BridgeError("TAB_NOT_LIVE", `tab ${tabId} has no hosted session`)
+      if (!session.alive && session.restored) {
+        const peek = await this.pty.request<PtyPeekResult>("pty.peek", { key: stream })
+        return { stream, alive: false, restored: true, replay: peek.data }
+      }
     }
     const entry: Attached = { cwd, offset: 0, held: null }
     this.attached.set(stream, entry)
     if (acks) this.flow.watch(stream)
     try {
-      const open = await this.pty.request<PtyOpenResult>("pty.open", {
-        key: stream,
-        cwd,
-        ...(size ? { cols: size.cols, rows: size.rows } : {}),
-      })
+      const open = await this.pty
+        .request<PtyOpenResult>("pty.open", {
+          key: stream,
+          cwd,
+          ...(size ? { cols: size.cols, rows: size.rows } : {}),
+        })
+        .catch((err: unknown) => {
+          const code = err instanceof Error && "code" in err ? String(err.code) : ""
+          if (code === "ENOENT" || code === "ECONNREFUSED") {
+            throw new BridgeError("TAB_NOT_LIVE", `tab ${tabId} has no hosted session`)
+          }
+          throw err
+        })
       entry.pid = open.pid ?? undefined
       entry.offset = Math.max(entry.offset, open.offset ?? 0)
       if (open.cols !== undefined)

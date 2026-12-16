@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto"
-import { readFileSync, renameSync, writeFileSync } from "node:fs"
+import { readFileSync, renameSync, statSync, writeFileSync } from "node:fs"
 import { LockfileError, acquireSync, releaseSync } from "../infra/lockfile.ts"
 import { OWNER_ONLY_FILE_MODE } from "../infra/owner-only.ts"
 import { defaultPtyExitsPath } from "../infra/paths.ts"
@@ -73,22 +73,49 @@ export function compareByExitAtDesc(a: PtyExitRecord, b: PtyExitRecord): number 
   return a.at < b.at ? 1 : -1
 }
 
+let exitStoreCache: {
+  readonly path: string
+  readonly ino: bigint
+  readonly mtimeNs: bigint
+  readonly size: bigint
+  readonly records: Readonly<Record<string, PtyExitRecord>>
+} | null = null
+
 export function readPtyExitStore(path = defaultPtyExitsPath()): PtyExitStoreRead {
   const read = (status: PtyExitStoreRead["status"], records: Record<string, PtyExitRecord> = {}): PtyExitStoreRead => ({
     records,
     status,
     readable: status === "ok" || status === "absent",
   })
+  let st: { ino: bigint; mtimeNs: bigint; size: bigint }
+  try {
+    st = statSync(path, { bigint: true })
+  } catch (err) {
+    if (exitStoreCache?.path === path) exitStoreCache = null
+    return read((err as NodeJS.ErrnoException).code === "ENOENT" ? "absent" : "unreadable")
+  }
+  if (
+    exitStoreCache &&
+    exitStoreCache.path === path &&
+    exitStoreCache.ino === st.ino &&
+    exitStoreCache.mtimeNs === st.mtimeNs &&
+    exitStoreCache.size === st.size
+  ) {
+    return read("ok", { ...exitStoreCache.records })
+  }
   let raw: string
   try {
     raw = readFileSync(path, "utf8")
   } catch (err) {
+    if (exitStoreCache?.path === path) exitStoreCache = null
     return read((err as NodeJS.ErrnoException).code === "ENOENT" ? "absent" : "unreadable")
   }
   try {
     const parsed: unknown = JSON.parse(raw)
     if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return read("unparsable")
-    return read("ok", healTails(parsed as Record<string, PtyExitRecord>))
+    const healed = healTails(parsed as Record<string, PtyExitRecord>)
+    exitStoreCache = { path, ino: st.ino, mtimeNs: st.mtimeNs, size: st.size, records: healed }
+    return read("ok", { ...healed })
   } catch {
     return read("unparsable")
   }
@@ -185,6 +212,7 @@ function editRecords(path: string, edit: (records: Record<string, PtyExitRecord>
       mode: OWNER_ONLY_FILE_MODE,
     })
     renameSync(tmp, path)
+    if (exitStoreCache?.path === path) exitStoreCache = null
   } finally {
     if (token) releaseSync(lockPath, token)
   }

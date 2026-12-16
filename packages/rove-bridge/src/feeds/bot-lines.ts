@@ -2,7 +2,7 @@ import { BOT_CHECKIN, BOT_CONNECTOR, BOT_QUIET, BOT_WAKE } from "@sma1lboy/rove-
 import { cardsAsText } from "@sma1lboy/rove-core/cards/cards.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/engine-tabs"
-import { flag } from "../ops/args.ts"
+import { readBridgeOutput } from "../ops/session/insight.ts"
 import type { BridgeApi } from "../ops/types.ts"
 import type { RoveOps } from "../rove-ops.ts"
 import type { BotSaid, TaskRow, TasksPayload } from "../transport/protocol.ts"
@@ -141,16 +141,14 @@ export function withBotSaid(
 
 export const botTails = (api: BridgeApi, ops: RoveOps): { readTail: ReadTail; engineTabOf: EngineTabOf } => ({
   readTail: (taskId, tab) =>
-    api
-      .verb<{ history?: { sessionId?: string; messages?: TailMessage[] } }>("read-output", [
-        flag("task-id", taskId),
-        ...(tab.sessionId ? [flag("tab", tab.id)] : []),
-        flag("source", "history"),
-        flag("limit", BOT_TAIL),
-      ])
-      .then((got) =>
-        got.history ? { session: got.history.sessionId ?? "", messages: got.history.messages ?? [] } : null,
-      ),
+    readBridgeOutput<{ history?: { sessionId?: string; messages?: TailMessage[] } }>(api, {
+      taskId,
+      ...(tab.sessionId ? { tab: tab.id } : {}),
+      source: "history",
+      limit: BOT_TAIL,
+    }).then((got) =>
+      got.history ? { session: got.history.sessionId ?? "", messages: got.history.messages ?? [] } : null,
+    ),
   engineTabOf: async (taskId) => {
     const saved = canonicalEngineTab(readTabsSnapshot(taskId)?.tabs ?? [])
     if (saved?.kind === "engine") return { id: saved.id, ...(saved.sessionId ? { sessionId: saved.sessionId } : {}) }

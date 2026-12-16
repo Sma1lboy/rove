@@ -85,17 +85,22 @@ export function createEngineCache(api: BridgeApi, probeStatus: (id: VendorId) =>
     const now = Date.now()
     const stamp = engineCache ? (wantFresh ? engineCache.freshAt : engineCache.at) : 0
     let rows: readonly RawEngineRow[]
-    if (engineCache && maxAge > 0 && now - stamp < maxAge) {
-      rows = engineCache.engines
-    } else if (engineLoad && (!wantFresh || engineLoad.fresh)) {
-      rows = await engineLoad.promise
-    } else {
-      const entry = { fresh: wantFresh, promise: Promise.resolve<readonly RawEngineRow[]>([]) }
-      entry.promise = loadEngines(wantFresh).finally(() => {
+    const triggerLoad = (fresh: boolean): Promise<readonly RawEngineRow[]> => {
+      if (engineLoad && (!fresh || engineLoad.fresh)) return engineLoad.promise
+      const entry = { fresh, promise: Promise.resolve<readonly RawEngineRow[]>([]) }
+      entry.promise = loadEngines(fresh).finally(() => {
         if (engineLoad === entry) engineLoad = null
       })
       engineLoad = entry
-      rows = await entry.promise
+      return entry.promise
+    }
+    if (engineCache && maxAge > 0 && now - stamp < maxAge) {
+      rows = engineCache.engines
+    } else if (engineCache && !forceFresh) {
+      rows = engineCache.engines
+      void triggerLoad(wantFresh).catch(() => {})
+    } else {
+      rows = await triggerLoad(wantFresh)
     }
     const state = loadStateFile()
     const off = nonEmptyStrings(state.disabledEngineIds)

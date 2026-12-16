@@ -1,7 +1,7 @@
 import { join } from "node:path"
-import { listBots } from "@sma1lboy/rove-core/bots/store.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/file-watch-trigger"
+import { cachedListBots } from "./feeds/bot-cache.ts"
 import type { BridgeApi } from "./ops/types.ts"
 import type { TasksPayload } from "./transport/protocol.ts"
 
@@ -138,7 +138,7 @@ export function withInboxBotRows(
     const payload = await ops.tasks()
     const inbox = payload.tasks.filter((row) => row.connector === "inbox").map((row) => row.id)
     if (inbox.length === 0) return payload
-    const bots = listBots().map((bot) => `${bot.id}:${bot.createdAt}:${bot.paused === true}`)
+    const bots = cachedListBots().map((bot) => `${bot.id}:${bot.createdAt}:${bot.paused === true}`)
     const key = [stamp, inbox.join(","), bots.join(",")].join("|")
     if (cache?.key !== key) {
       const reply = await client.request<{ rows: string[] }>("inbox.botRows").catch(() => null)

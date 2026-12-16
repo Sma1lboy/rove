@@ -1,5 +1,5 @@
 import { isRemoteWorkspace } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
-import { updateStateFile } from "@sma1lboy/rove-core/state/store.ts"
+import { loadStateFile, updateStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import {
   type DiffComment,
   diffCommentsKey,
@@ -9,6 +9,7 @@ import {
 import { listFiles } from "@sma1lboy/rove-core/worktree/git-status.ts"
 import { BridgeError, optInt } from "../../transport/protocol.ts"
 import { absPath, bool, flag, optText, sendReason, tabId, taskId, taskWorktree, text } from "../args.ts"
+import { SwrCache } from "../session/swr-cache.ts"
 import type { Args, BridgeApi, OpSpec, OpTable } from "../types.ts"
 
 const MAX_FILES = 50_000
@@ -17,6 +18,10 @@ const NOTE_MAX = 4_000
 const PATH_MAX = 1_024
 const MAX_LINE = 10_000_000
 const CODE_MAX = 8_000
+const FILES_FRESH_MS = 10_000
+const FILES_STALE_MS = 60_000
+const WORKTREES_FRESH_MS = 30_000
+const WORKTREES_STALE_MS = 5 * 60_000
 
 export interface NoteStore {
   read(taskId: string): readonly DiffComment[]
@@ -25,13 +30,8 @@ export interface NoteStore {
 
 const stateNoteStore: NoteStore = {
   read(id) {
-    let notes: readonly DiffComment[] = []
-    updateStateFile((state) => {
-      const v = state[diffCommentsKey(id)]
-      notes = Array.isArray(v) ? (v as DiffComment[]) : []
-      return false
-    })
-    return notes
+    const v = loadStateFile()[diffCommentsKey(id)]
+    return Array.isArray(v) ? (v as DiffComment[]) : []
   },
   update(id, mutate) {
     updateStateFile((state) => {
@@ -74,7 +74,7 @@ function lineNo(args: Args, name: string): number {
   return v
 }
 
-const samePath = (a: string, b: string): boolean => a.replace(/^\/private\//, "/") === b.replace(/^\/private\//, "/")
+const normPath = (p: string): string => p.replace(/^\/private\//, "/")
 
 interface WorktreeRow {
   readonly path: string
@@ -88,11 +88,14 @@ interface TaskListRes {
   readonly tasks: readonly { readonly id: string; readonly kind?: string; readonly worktreePath?: string | null }[]
 }
 
-async function runFilesList(deps: FilesDeps, args: Args, api: BridgeApi) {
+async function runFilesList(deps: FilesDeps, filesCache: SwrCache<string, string[]>, args: Args, api: BridgeApi) {
   const id = taskId(args)
   const viaVerb = async () => (await api.verb<{ files: string[] }>("worktree-files", [flag("task-id", id)])).files
   const local = api.machineOf?.(id) ? undefined : (await taskWorktree<TaskWorktreeShape>(api, id)).worktree
-  const all = !local || isRemoteWorkspace(local) ? await viaVerb() : await deps.listFiles(local)
+  const all =
+    !local || isRemoteWorkspace(local)
+      ? await viaVerb()
+      : await filesCache.get(local, () => deps.listFiles(local), { fresh: args.refresh === true })
   const truncated = all.length > MAX_FILES
   const root = local && !isRemoteWorkspace(local) ? { root: local } : {}
   return { files: truncated ? all.slice(0, MAX_FILES) : all, truncated, ...root }
@@ -172,27 +175,45 @@ async function runReviewSend(deps: FilesDeps, sending: Set<string>, args: Args, 
   }
 }
 
-async function runWorktreesList(args: Args, api: BridgeApi) {
+async function runWorktreesList(
+  worktreesCache: SwrCache<string, { readonly projects: readonly WorktreeProjectRow[] }>,
+  args: Args,
+  api: BridgeApi,
+) {
   const network = args.network === undefined ? true : args.network === true
   if (args.network !== undefined && typeof args.network !== "boolean") {
     throw new BridgeError("BAD_ARGS", "network must be a boolean")
   }
+  const key = network ? "net" : "local"
   const [list, tasks] = await Promise.all([
-    api.rpc<{ projects: readonly WorktreeProjectRow[] }>("worktree.list", { network }),
-    api.rpc<TaskListRes>("task.list"),
+    worktreesCache.get(key, () => api.rpc<{ projects: readonly WorktreeProjectRow[] }>("worktree.list", { network }), {
+      fresh: args.refresh === true,
+    }),
+    api.localTasks ? Promise.resolve(api.localTasks()) : api.rpc<TaskListRes>("task.list").then((r) => r.tasks),
   ])
+  const byPath = new Map<string, { readonly id: string; readonly kind?: string }>()
+  for (const x of tasks) {
+    if (x.worktreePath) {
+      const p = normPath(x.worktreePath)
+      if (!byPath.has(p)) byPath.set(p, x)
+    }
+  }
   return {
     projects: list.projects.map((p) => ({
       repo: p.repo,
       worktrees: p.worktrees.map((w) => {
-        const t = tasks.tasks.find((x) => x.worktreePath && samePath(x.worktreePath, w.path))
+        const t = byPath.get(normPath(w.path))
         return t ? { ...w, taskId: t.id, taskKind: t.kind ?? "task" } : w
       }),
     })),
   }
 }
 
-async function runWorktreesRemove(args: Args, api: BridgeApi) {
+async function runWorktreesRemove(
+  worktreesCache: SwrCache<string, { readonly projects: readonly WorktreeProjectRow[] }>,
+  args: Args,
+  api: BridgeApi,
+) {
   const path = absPath(args, "path")
   const force = bool(args, "force")
   const known = await api.rpc<{ projects: readonly WorktreeProjectRow[] }>("worktree.list", { network: false })
@@ -204,6 +225,7 @@ async function runWorktreesRemove(args: Args, api: BridgeApi) {
       path,
       force,
     })
+    worktreesCache.clear()
     return { removed: res.removed, ...(res.residue ? { residue: res.residue } : {}) }
   } catch (err) {
     if (err instanceof BridgeError && err.message.startsWith("DIRTY_WORKTREE: ")) {
@@ -216,12 +238,24 @@ async function runWorktreesRemove(args: Args, api: BridgeApi) {
 export function createFilesOps(deps: FilesDeps = defaultDeps): OpTable {
   const spec = (s: OpSpec): OpSpec => s
   const sending = new Set<string>()
+  const filesCache = new SwrCache<string, string[]>({
+    maxEntries: 32,
+    freshMs: FILES_FRESH_MS,
+    staleMs: FILES_STALE_MS,
+    now: deps.now,
+  })
+  const worktreesCache = new SwrCache<string, { readonly projects: readonly WorktreeProjectRow[] }>({
+    maxEntries: 4,
+    freshMs: WORKTREES_FRESH_MS,
+    staleMs: WORKTREES_STALE_MS,
+    now: deps.now,
+  })
   return {
     "files.list": spec({
       kind: "read",
       destructive: false,
       wraps: "listFiles(worktree) — tracked + untracked-not-ignored files",
-      run: (args, { api }) => runFilesList(deps, args, api),
+      run: (args, { api }) => runFilesList(deps, filesCache, args, api),
     }),
     "file.read": spec({
       kind: "read",
@@ -283,13 +317,13 @@ export function createFilesOps(deps: FilesDeps = defaultDeps): OpTable {
       kind: "read",
       destructive: false,
       wraps: "daemon RPC worktree.list {network} + task.list (taskId/taskKind joined by path)",
-      run: (args, { api }) => runWorktreesList(args, api),
+      run: (args, { api }) => runWorktreesList(worktreesCache, args, api),
     }),
     "worktrees.remove": spec({
       kind: "write",
       destructive: true,
       wraps: "daemon RPC worktree.remove {path, force}",
-      run: (args, { api }) => runWorktreesRemove(args, api),
+      run: (args, { api }) => runWorktreesRemove(worktreesCache, args, api),
     }),
   }
 }

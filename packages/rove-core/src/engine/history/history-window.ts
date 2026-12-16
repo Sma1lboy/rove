@@ -1,5 +1,5 @@
 import { constants } from "node:fs"
-import { open } from "node:fs/promises"
+import { open, stat } from "node:fs/promises"
 import type { Message } from "../../types/engine.ts"
 import { MAX_JSONL_LINE_CHARS } from "./file-bounds.ts"
 
@@ -37,10 +37,41 @@ export interface JsonlFold<S> {
 const CHUNK = 256 * 1024
 const MAX_REGION = 64 * 1024 * 1024
 const MAX_LINE_BYTES = MAX_JSONL_LINE_CHARS * 3
+const MAX_WINDOW_CACHE = 96
 
 interface Line {
   readonly start: number
   readonly text: Buffer
+  decoded?: string
+}
+
+const windowCache = new Map<string, HistoryWindow>()
+
+function windowCacheKey(path: string, ino: number, mtimeMs: number, size: number, range: HistoryRange): string {
+  const before = range.before ? `${range.before.id}:${range.before.line}` : ""
+  const from = range.from ? `${range.from.id}:${range.from.line}` : ""
+  return `${path}\0${ino}\0${mtimeMs}\0${size}\0${range.limit}\0${before}\0${from}\0${range.readBudget ?? ""}\0${range.match ?? ""}`
+}
+
+function getCachedWindow(key: string): HistoryWindow | undefined {
+  const hit = windowCache.get(key)
+  if (!hit) return undefined
+  windowCache.delete(key)
+  windowCache.set(key, hit)
+  return hit
+}
+
+function setCachedWindow(key: string, value: HistoryWindow): void {
+  windowCache.delete(key)
+  windowCache.set(key, value)
+  if (windowCache.size > MAX_WINDOW_CACHE) {
+    const oldest = windowCache.keys().next().value
+    if (oldest !== undefined) windowCache.delete(oldest)
+  }
+}
+
+export function clearJsonlWindowCache(): void {
+  windowCache.clear()
 }
 
 interface WindowScanContext<S> {
@@ -64,11 +95,13 @@ export function fullHistory(messages: readonly Message[], range?: HistoryRange):
   }
 }
 
+function decodeLine(line: Line): string {
+  if (line.decoded === undefined) line.decoded = line.text.toString("utf8")
+  return line.decoded
+}
+
 function isLineWanted(range: HistoryRange, line: Line): boolean {
-  return (
-    !range.match ||
-    (line.text.length <= MAX_LINE_BYTES && line.text.toString("utf8").toLowerCase().includes(range.match))
-  )
+  return !range.match || (line.text.length <= MAX_LINE_BYTES && decodeLine(line).toLowerCase().includes(range.match))
 }
 
 function isBudgetSpent(range: HistoryRange, bytes: number, region: { readonly messages: readonly Message[] }): boolean {
@@ -101,11 +134,12 @@ function foldLines<S>(ctx: WindowScanContext<S>, lines: readonly Line[], keep: (
   let state = ctx.fold.initial()
   const ids: number[] = []
   const starts: number[] = []
-  for (const { start, text } of lines) {
+  for (const line of lines) {
+    const { start, text } = line
     if (text.length > MAX_LINE_BYTES) continue
-    if (!isLineWanted(ctx.range, { start, text })) continue
+    if (!isLineWanted(ctx.range, line)) continue
     const before = ctx.fold.messages(state).length
-    state = ctx.fold.step(text.toString("utf8"), state)
+    state = ctx.fold.step(decodeLine(line), state)
     for (let k = 0; k < ctx.fold.messages(state).length - before; k++) {
       ids.push(start + k)
       starts.push(start)
@@ -148,7 +182,13 @@ async function scanForward<S>(ctx: WindowScanContext<S>, from: HistoryPos, size:
   }
 }
 
-async function scanBackward<S>(ctx: WindowScanContext<S>, end: number, before: HistoryPos | undefined, written = end) {
+async function scanBackward<S>(
+  ctx: WindowScanContext<S>,
+  end: number,
+  before: HistoryPos | undefined,
+  written = end,
+  computeWritten = false,
+) {
   const lines: Line[] = []
   let pos = end
   let carry: Buffer | null = Buffer.alloc(0)
@@ -156,10 +196,15 @@ async function scanBackward<S>(ctx: WindowScanContext<S>, end: number, before: H
   let seen = end
   let target = ctx.range.limit
   let checkAt = ctx.range.readBudget ?? MAX_REGION
+  let resolvedWritten: number | undefined = computeWritten ? undefined : written
   for (;;) {
     if (pos > 0) {
       const start = Math.max(0, pos - CHUNK)
       const chunk = await ctx.read(start, pos)
+      if (resolvedWritten === undefined) {
+        const nl = chunk.lastIndexOf(10)
+        if (nl >= 0) resolvedWritten = start + nl + 1
+      }
       pos = start
       let buf: Buffer
       if (carry) buf = carry.length ? Buffer.concat([chunk, carry]) : chunk
@@ -186,15 +231,18 @@ async function scanBackward<S>(ctx: WindowScanContext<S>, end: number, before: H
       isBudgetSpent(ctx.range, held, region)
     ) {
       const first = seen
+      const nextOff = resolvedWritten !== undefined ? resolvedWritten : pos > 0 ? await completeEnd(ctx.read, pos) : 0
       return {
         ...region,
         first: { id: first, line: first },
-        next: { id: written, line: written },
+        next: { id: nextOff, line: nextOff },
         hasOlder: first > 0,
         limited: held >= MAX_REGION,
       }
     }
-    target *= 2
+    const est =
+      region.messages.length > 0 ? Math.ceil((lines.length / region.messages.length) * ctx.range.limit * 1.15) : 0
+    target = Math.max(target * 2, est)
     checkAt = Math.max(checkAt, held * 2)
   }
 }
@@ -204,6 +252,27 @@ export async function readJsonlWindow<S>(
   fold: JsonlFold<S>,
   range: HistoryRange,
 ): Promise<HistoryWindow> {
+  const pre = await stat(path)
+  if (!pre.isFile()) throw new Error("Transcript is not a regular file")
+  const prePos = range.from ?? range.before
+  if (prePos && prePos.line > pre.size) throw new Error("Transcript shrank")
+  const preKey = windowCacheKey(path, pre.ino, pre.mtimeMs, pre.size, range)
+  const hit = getCachedWindow(preKey)
+  if (hit) return { ...hit, bytesRead: 0 }
+  if (range.from && range.from.line === pre.size) {
+    const empty: HistoryWindow = {
+      messages: [],
+      ids: [],
+      lines: [],
+      first: range.from,
+      next: { id: pre.size, line: pre.size },
+      hasOlder: range.from.line > 0,
+      limited: false,
+      bytesRead: 0,
+    }
+    setCachedWindow(preKey, empty)
+    return empty
+  }
   const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK)
   let bytesRead = 0
   const read = async (start: number, end: number) => {
@@ -224,12 +293,17 @@ export async function readJsonlWindow<S>(
     const size = info.size
     const pos = range.from ?? range.before
     if (pos && pos.line > size) throw new Error("Transcript shrank")
+    const key = windowCacheKey(path, info.ino, info.mtimeMs, size, range)
+    const cached = key === preKey ? undefined : getCachedWindow(key)
+    if (cached) return { ...cached, bytesRead: 0 }
     const window = range.from
       ? await scanForward(ctx, range.from, size)
       : range.before
-        ? await scanBackward(ctx, await lineEnd(read, range.before.line, size), range.before, undefined)
-        : await scanBackward(ctx, size, undefined, await completeEnd(read, size))
-    return { ...window, bytesRead }
+        ? await scanBackward(ctx, await lineEnd(read, range.before.line, size), range.before, undefined, false)
+        : await scanBackward(ctx, size, undefined, size, true)
+    const result: HistoryWindow = { ...window, bytesRead }
+    setCachedWindow(key, result)
+    return result
   } finally {
     await file.close()
   }

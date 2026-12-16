@@ -22,13 +22,20 @@ export type {
   NativeTerminalKeyEvent,
 } from "./ghostty-types"
 
+const MAX_SURFACES = 16
+
 function lookJson(a: NativeTerminalAppearance): string {
   const { palette = [], cursor, selection, cursorStyle, cursorBlink } = a
   return JSON.stringify({ palette, cursor, selection, cursorStyle, cursorBlink })
 }
 
+function appearanceKeyOf(a: NativeTerminalAppearance, look: string): string {
+  return `${a.dark ? 1 : 0}|${a.foreground}|${a.background}|${a.fontFamily ?? ""}|${a.fontSize}|${a.scrollback}|${look}`
+}
+
 export class GhosttyManager {
   private addon: GhosttyAddon | null = null
+  private availableCache: boolean | null = null
   private loadAttempted = false
   private window: BrowserWindow | null = null
   private readonly directPty = new PtyDirectClient()
@@ -54,11 +61,27 @@ export class GhosttyManager {
   }
 
   isAvailable(): boolean {
-    if (process.platform !== "darwin") return false
-    return (
+    if (this.availableCache !== null) return this.availableCache
+    if (process.platform !== "darwin") {
+      this.availableCache = false
+      return false
+    }
+    this.availableCache =
       existsSync(join(this.nativeDir, "rove-ghostty.node")) &&
       existsSync(join(this.nativeDir, "libRoveGhosttyHost.dylib"))
-    )
+    return this.availableCache
+  }
+
+  preloadArgs(): string[] {
+    const available = this.isAvailable()
+    const force = process.env.ROVE_DESKTOP_GHOSTTY === "1" && available
+    return [`--rove-term-available=${available ? "1" : "0"}`, `--rove-term-force=${force ? "1" : "0"}`]
+  }
+
+  prewarm(): void {
+    if (!this.isAvailable()) return
+    this.ensureLoaded()
+    this.directPty.prewarm()
   }
 
   private ensureLoaded(): GhosttyAddon | null {
@@ -71,9 +94,14 @@ export class GhosttyManager {
       const mod = require(addonPath) as GhosttyAddon
       mod.load(dylibPath)
       mod.setEventCallback((json) => this.handleNativeEvent(json))
-      mod.setFrameCallback((id, ioSurface, width, height) =>
-        this.presenter.push(id, ioSurface, width, height, this.addon, this.window),
-      )
+      mod.setFrameCallback((id, ioSurface, width, height) => {
+        const s = this.surfaces.get(id)
+        if (!s || s.destroyed || !s.visible) {
+          this.addon?.releaseIOSurface(ioSurface)
+          return
+        }
+        this.presenter.push(id, ioSurface, width, height, this.addon, this.window)
+      })
       this.addon = mod
       this.log(`ghostty sharedTexture addon loaded from ${this.nativeDir}`)
       return mod
@@ -236,10 +264,24 @@ export class GhosttyManager {
     this.window.webContents.send("rove-term:event", event)
   }
 
+  private evictHiddenIfOverCap(): void {
+    while (this.surfaces.size >= MAX_SURFACES) {
+      let oldest: ManagedSurface | null = null
+      for (const s of this.surfaces.values()) {
+        if (s.visible || s.destroyed) continue
+        if (!oldest || (s.lastHiddenAt ?? 0) < (oldest.lastHiddenAt ?? 0)) oldest = s
+      }
+      if (!oldest) break
+      this.destroy(oldest.id)
+    }
+  }
+
   create(opts: NativeTerminalCreateOpts): boolean {
     const addon = this.ensureLoaded()
     if (!addon || !this.window || this.window.isDestroyed()) return false
     if (this.surfaces.has(opts.id)) this.destroy(opts.id)
+    this.evictHiddenIfOverCap()
+    const look = lookJson(opts.appearance)
     const s: ManagedSurface = {
       id: opts.id,
       taskId: opts.taskId,
@@ -253,6 +295,9 @@ export class GhosttyManager {
       directHandle: null,
       attached: false,
       live: false,
+      visible: true,
+      lastHiddenAt: null,
+      lastAppearanceKey: appearanceKeyOf(opts.appearance, look),
       generation: 0,
       held: null,
       destroyed: false,
@@ -270,7 +315,7 @@ export class GhosttyManager {
       opts.appearance.fontFamily ?? "",
       opts.appearance.fontSize,
       opts.appearance.scrollback,
-      lookJson(opts.appearance),
+      look,
     )
     if (!ok) {
       this.destroy(opts.id)
@@ -290,6 +335,10 @@ export class GhosttyManager {
   setAppearance(id: string, appearance: NativeTerminalAppearance): void {
     const s = this.surfaces.get(id)
     if (!s || s.destroyed || !this.addon) return
+    const look = lookJson(appearance)
+    const nextKey = appearanceKeyOf(appearance, look)
+    if (nextKey === s.lastAppearanceKey) return
+    s.lastAppearanceKey = nextKey
     this.addon.setAppearance(
       id,
       appearance.dark,
@@ -298,7 +347,7 @@ export class GhosttyManager {
       appearance.fontFamily ?? "",
       appearance.fontSize,
       appearance.scrollback,
-      lookJson(appearance),
+      look,
     )
   }
 
@@ -310,7 +359,12 @@ export class GhosttyManager {
   }
 
   setVisible(id: string, visible: boolean): void {
-    if (this.surfaces.has(id)) this.addon?.setVisible(id, visible)
+    const s = this.surfaces.get(id)
+    if (!s || s.destroyed) return
+    if (s.visible === visible) return
+    s.visible = visible
+    s.lastHiddenAt = visible ? null : Date.now()
+    this.addon?.setVisible(id, visible)
   }
 
   sendKey(id: string, ev: NativeTerminalKeyEvent): boolean {

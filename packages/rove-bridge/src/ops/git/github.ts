@@ -1,7 +1,11 @@
+import { optBool } from "../../transport/protocol.ts"
+import { SwrCache } from "../session/swr-cache.ts"
 import { taskOpDeps } from "../tasks/tasks-shared.ts"
 import type { OpTable } from "../types.ts"
 
 const LIST_TIMEOUT_MS = 15_000
+const REPOS_FRESH_MS = 5 * 60_000
+const REPOS_STALE_MS = 30 * 60_000
 
 interface GithubRepo {
   readonly nameWithOwner: string
@@ -36,27 +40,42 @@ function parsePage(stdout: string): { repos: GithubRepo[]; next: string | null }
   return { repos, next: info?.hasNextPage === true && typeof info.endCursor === "string" ? info.endCursor : null }
 }
 
+type GithubReposReply = { readonly repos: GithubRepo[]; readonly reason?: string }
+
+const reposCache = new SwrCache<typeof taskOpDeps.gh, GithubReposReply>({
+  maxEntries: 4,
+  freshMs: REPOS_FRESH_MS,
+  staleMs: REPOS_STALE_MS,
+})
+
 export const githubOps: OpTable = {
   "github.repos": {
     kind: "read",
     destructive: false,
     wraps:
       "gh api graphql viewer.repositories (owner, collaborator and organization repos, newest push first, up to 500; the machine's own gh login)",
-    async run() {
-      const repos: GithubRepo[] = []
-      let after: string | null = null
-      for (let i = 0; i < MAX_PAGES; i++) {
-        const res = await taskOpDeps.gh(
-          ["api", "graphql", "-f", `query=${QUERY}`, ...(after ? ["-f", `after=${after}`] : [])],
-          LIST_TIMEOUT_MS,
-        )
-        const page = res.ok ? parsePage(res.stdout) : null
-        if (!page) return repos.length > 0 ? { repos } : { repos: [], reason: res.ok ? "failed" : res.reason }
-        repos.push(...page.repos)
-        if (!page.next) break
-        after = page.next
-      }
-      return { repos }
+    run(args) {
+      const gh = taskOpDeps.gh
+      return reposCache.get(
+        gh,
+        async () => {
+          const repos: GithubRepo[] = []
+          let after: string | null = null
+          for (let i = 0; i < MAX_PAGES; i++) {
+            const res = await gh(
+              ["api", "graphql", "-f", `query=${QUERY}`, ...(after ? ["-f", `after=${after}`] : [])],
+              LIST_TIMEOUT_MS,
+            )
+            const page = res.ok ? parsePage(res.stdout) : null
+            if (!page) return repos.length > 0 ? { repos } : { repos: [], reason: res.ok ? "failed" : res.reason }
+            repos.push(...page.repos)
+            if (!page.next) break
+            after = page.next
+          }
+          return { repos }
+        },
+        { fresh: optBool(args, "refresh"), shouldCache: (res) => res.reason === undefined },
+      )
     },
   },
 }

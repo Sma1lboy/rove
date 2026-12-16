@@ -1,7 +1,6 @@
-import { nudgeReplay, replayFrame } from "../../ghostty/replay.ts"
 import type { GhosttyTerminal } from "../../ghostty/terminal.ts"
 import { activeStream } from "../../ui.ts"
-import { syncTermColors } from "../term-look.ts"
+import { syncTermColors, termFontSize, termLook } from "../term-look.ts"
 import {
   type AttachReply,
   bindTermStreamEvents,
@@ -10,6 +9,7 @@ import {
   noticeForAttach,
   noticeForAttachError,
   requestTermAttach,
+  streamPayload,
 } from "../term-wire.ts"
 import { terminalFills } from "../xterm/term-fills.ts"
 import type { MountOpts } from "../xterm/term-mount.ts"
@@ -18,6 +18,46 @@ import type { createGhosttyCover } from "./term-ghostty-cover.ts"
 import type { createReveal } from "./term-ghostty-reveal.ts"
 import { type claimGhosttyStream, repaintGhostty, withReset } from "./term-ghostty-runtime.ts"
 import type { GhosttyScrollHandle } from "./term-ghostty-scroll.ts"
+
+export interface EarlyGhosttyAttach {
+  readonly cols: number
+  readonly rows: number
+  readonly request: Promise<AttachReply>
+  readonly queued: Array<{ bytes: Uint8Array; chars: number }>
+  stopListening(): void
+}
+
+export function startEarlyGhosttyAttach(
+  o: MountOpts,
+  expected: string,
+  sized: () => boolean,
+): EarlyGhosttyAttach | null {
+  if (o.client.conn.get().state !== "open" || !sized()) return null
+  const fontSize = termFontSize()
+  const { lineHeight } = termLook()
+  const cols = Math.max(20, Math.floor(o.el.clientWidth / Math.max(1, fontSize * 0.6)))
+  const rows = Math.max(4, Math.floor(o.el.clientHeight / Math.max(1, fontSize * lineHeight)))
+  const queued: Array<{ bytes: Uint8Array; chars: number }> = []
+  let active = true
+  const offData = o.client.on("term.data", (raw) => {
+    if (!active) return
+    const p = streamPayload(raw)
+    if (p?.data && p.stream === expected) queued.push({ bytes: decode(p.data), chars: p.data.length })
+  })
+  const request = requestTermAttach(o.client, o, cols, rows)
+  void request.catch(() => {})
+  return {
+    cols,
+    rows,
+    request,
+    queued,
+    stopListening() {
+      if (!active) return
+      active = false
+      offData()
+    },
+  }
+}
 
 export interface GhosttyStreamDeps {
   readonly o: MountOpts
@@ -30,6 +70,31 @@ export interface GhosttyStreamDeps {
   readonly sized: () => boolean
   readonly isDisposed: () => boolean
   readonly onWrote: () => void
+  readonly early?: EarlyGhosttyAttach | null
+}
+
+function fastNudgeRepaint(
+  client: MountOpts["client"],
+  owner: string,
+  geometry: () => { cols: number; rows: number } | null,
+): Promise<unknown> {
+  const initial = geometry()
+  if (!initial || initial.rows <= 2) return Promise.resolve()
+  return client
+    .request("term.resize", { stream: owner, cols: initial.cols, rows: initial.rows - 1 })
+    .then(() => new Promise((ok) => window.setTimeout(ok, 16)))
+    .then(() => {
+      const current = geometry()
+      return current
+        ? client.request("term.resize", { stream: owner, cols: current.cols, rows: current.rows })
+        : undefined
+    })
+}
+
+function lowerCoverSoon(d: GhosttyStreamDeps): void {
+  requestAnimationFrame(() => {
+    if (!d.isDisposed()) d.cover.lower()
+  })
 }
 
 function replayGhosttyBytes(
@@ -37,7 +102,7 @@ function replayGhosttyBytes(
   paintFills: ReturnType<typeof terminalFills>,
   replies: ReturnType<typeof createReplyGate>,
   replay: string,
-  frame: ReturnType<typeof replayFrame> | undefined,
+  onReady: () => void,
 ): void {
   const { gterm, reveal, isDisposed, onWrote } = d
   replies.replay((parsed) => {
@@ -46,17 +111,18 @@ function replayGhosttyBytes(
       .writeAsync(withReset(paintFills(bytes, true)))
       .then(() => {
         if (isDisposed()) return
-        if (frame) frame.parsed()
-        else reveal.painted(true)
+        reveal.painted(true)
         onWrote()
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => {
-            if (!isDisposed()) repaintGhostty(gterm)
-          }),
-        )
+        onReady()
+        requestAnimationFrame(() => {
+          if (!isDisposed()) repaintGhostty(gterm)
+        })
       })
       .catch(() => {
-        if (!isDisposed()) reveal.painted(false)
+        if (!isDisposed()) {
+          reveal.painted(false)
+          d.cover.lower()
+        }
       })
     void gterm.whenEarlierWritesParsed().then(parsed, () => {})
   })
@@ -65,18 +131,15 @@ function replayGhosttyBytes(
 function finalizeAttachPaint(
   d: GhosttyStreamDeps,
   res: AttachReply,
-  frame: ReturnType<typeof replayFrame> | undefined,
+  sizeMismatch: boolean,
   nudgeRepaint: (owner: string) => Promise<unknown>,
 ): void {
   if (res.alive) syncTermColors(d.o.client, res.stream)
-  if (res.alive && d.gterm.geometry.rows > 2) {
+  if (res.alive && sizeMismatch && d.gterm.geometry.rows > 2) {
     void nudgeRepaint(res.stream)
-      .then(() => {
-        frame?.resized()
-        window.setTimeout(d.cover.lower, 250)
-      })
+      .then(() => lowerCoverSoon(d))
       .catch(d.cover.lower)
-  } else d.cover.lower()
+  }
   const textarea = d.gterm.element.querySelector("textarea")
   if (res.alive && document.activeElement === textarea) activeStream.set(res.stream)
   d.o.setNotice(noticeForAttach(res))
@@ -89,8 +152,8 @@ export function createGhosttyStream(d: GhosttyStreamDeps) {
   let replayed = false
   let stream: string | null = null
   let alive = false
-  let held: Array<{ bytes: Uint8Array; chars: number }> | null = null
-  let firstFrame: ReturnType<typeof replayFrame> | undefined
+  let early = d.early ?? null
+  let held: Array<{ bytes: Uint8Array; chars: number }> | null = early ? early.queued : null
 
   const replies = createReplyGate((data) => {
     if (stream && alive) void client.request("term.input", { stream, data }).catch(() => {})
@@ -109,17 +172,15 @@ export function createGhosttyStream(d: GhosttyStreamDeps) {
       .catch(() => {})
     if (parsed) void gterm.whenEarlierWritesParsed().then(parsed, () => {})
   }
-  const nudgeRepaint = (owner: string) => nudgeReplay(client, owner, () => (stream === owner ? gterm.geometry : null))
+  const nudgeRepaint = (owner: string) =>
+    fastNudgeRepaint(client, owner, () => (stream === owner ? gterm.geometry : null))
 
   const offEvents = bindTermStreamEvents({
     client,
     expected,
     onData: (bytes, chars) => {
       if (held) held.push({ bytes, chars })
-      else if (stream) {
-        firstFrame?.live()
-        writeAcked(bytes, chars)
-      }
+      else if (stream) writeAcked(bytes, chars)
     },
     onReset: (replay) => {
       if (!stream || held) return
@@ -133,32 +194,38 @@ export function createGhosttyStream(d: GhosttyStreamDeps) {
       o.onExit(code)
     },
   })
+  early?.stopListening()
 
   const attach = async (): Promise<void> => {
-    firstFrame?.dispose()
-    firstFrame = undefined
-    held = []
+    const pre = early
+    early = null
+    held = pre ? (held ?? pre.queued) : []
     stream = null
     try {
       if (sized()) gterm.fit()
       const { cols, rows } = gterm.geometry
-      const res = await requestTermAttach(client, o, cols, rows)
+      const res = pre ? await pre.request : await requestTermAttach(client, o, cols, rows)
       ownership.markAttached()
       if (isDisposed()) return
       smooth.reset()
       if (replayed && !cover.raised) cover.raise(cover.snapshot())
       replayed = true
       if (sized()) gterm.fit()
-      const frame =
-        !reveal.done && res.alive && res.replay && gterm.geometry.rows > 2
-          ? replayFrame(() => reveal.painted(true))
-          : undefined
-      firstFrame = frame
-      replayGhosttyBytes(d, paintFills, replies, res.replay, frame)
+      const current = gterm.geometry
+      const requestedCols = pre ? pre.cols : cols
+      const requestedRows = pre ? pre.rows : rows
+      const sizeMismatch =
+        (res.cols !== undefined && res.cols !== current.cols) ||
+        (res.rows !== undefined && res.rows !== current.rows) ||
+        requestedCols !== current.cols ||
+        requestedRows !== current.rows
+      replayGhosttyBytes(d, paintFills, replies, res.replay, () => {
+        if (!res.alive || !sizeMismatch || current.rows <= 2) lowerCoverSoon(d)
+      })
       for (const h of held) writeAcked(h.bytes, h.chars)
       stream = res.stream
       alive = res.alive
-      finalizeAttachPaint(d, res, frame, nudgeRepaint)
+      finalizeAttachPaint(d, res, sizeMismatch, nudgeRepaint)
     } catch (err) {
       if (isDisposed()) return
       const notice = noticeForAttachError(err)
@@ -177,9 +244,10 @@ export function createGhosttyStream(d: GhosttyStreamDeps) {
     isAlive: () => alive,
     replies,
     attach,
-    noteRendered: () => firstFrame?.rendered(),
+    noteRendered: () => {},
     dispose() {
-      firstFrame?.dispose()
+      early?.stopListening()
+      early = null
       offEvents()
       acks.dispose()
       if (stream && activeStream.get() === stream) activeStream.set(null)
