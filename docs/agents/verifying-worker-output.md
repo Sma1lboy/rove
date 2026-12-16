@@ -37,6 +37,10 @@ Worker branches frequently carry an in-progress commit from the checkout they br
 
 The fix is mechanical: cherry-pick the work commits onto a fresh worktree cut from current `origin/main`, and PR that branch instead. This was done for all 22 PRs in the 2026-08-27 batch — every diff then contained only its own change.
 
+## Check new logic for overlap and placement
+
+Before merging a PR (and in pre-merge self-review), check whether newly added functions or methods duplicate or overlap existing logic elsewhere in the repo. When they do, consolidate them into one shared source of truth and file them in the right domain directory rather than keeping parallel copies. Small-scope opportunistic refactors while touching an area—filing loose code into its domain subdirectory, splitting near-cap files into focused siblings, or consolidating overlapping helpers—are allowed and encouraged.
+
 ## When a test is in doubt, prove it would fail
 
 A green test attached to a fix may pass with or without the fix. Reading the test usually settles it: one that plainly exercises the changed line needs no more. When reading does not settle it (the PR merges two fixes that touch the same code, the test guards an invariant rather than one call, or it never reaches the changed path), revert the fix, leave the test, run it, and watch it go red.

@@ -2,6 +2,10 @@
 
 Style with Tailwind token classes in TSX and shared primitives/recipes in `src/ui/` (single stylesheet: `packages/rove-web/src/tailwind.css`). `scripts/web-ui-gate.mjs` enforces the mechanical rules on every PR.
 
+## File placement
+
+- Place new files and modules split out of near-cap files into their feature or layer subdirectory (`terminal/`, `rail/`, `transcript/`, `settings/`, `bots/`, `ui/`, etc.)—never flat at `src/` root (`packages/rove/test/architecture/dir-density.test.ts`). Keeping `src/` organized by domain lets future sessions locate features immediately by directory tree and search.
+
 ## Reuse before adding
 
 - Before adding any row, control, badge, disclosure, or icon, search `packages/rove-web/src/ui/` and sibling views first and reuse what already exists (add a variant there if none fits).
