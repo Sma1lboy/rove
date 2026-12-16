@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { ASK_GAP_MS, versionToAsk } from "../src/update-prompt.tsx"
+import { ASK_GAP_MS, versionToAsk } from "../src/desktop/update-prompt.tsx"
 
 test("a new version asks at most once every five hours; a skipped one stays quiet until a newer one", () => {
   const now = 1_000_000_000

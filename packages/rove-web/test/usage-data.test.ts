@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { byEngineModel, dayKey, lastDays, maskName, normalizeModel, runway, topTasks } from "../src/usage-data.ts"
+import { byEngineModel, dayKey, lastDays, maskName, normalizeModel, runway, topTasks } from "../src/usage/usage-data.ts"
 
 const HOUR = 3_600_000
 const NOW = new Date(2026, 10, 6, 15, 0, 0).getTime()

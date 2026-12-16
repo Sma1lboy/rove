@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { backFrom, initialView } from "../src/settings-sections.ts"
+import { backFrom, initialView } from "../src/settings/settings-sections.ts"
 
 test("a deep link lands on its section; opening bare starts at the first and shows the phone's list", () => {
   expect(initialView("engines")).toEqual({ section: "engines", drilled: true })

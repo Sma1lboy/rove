@@ -9,7 +9,7 @@ import {
   remoteRef,
   remoteSpawnArgs,
   seedRemotePick,
-} from "../src/new-session-remote.ts"
+} from "../src/new-session/new-session-remote.ts"
 
 const rove: RemoteRepo = {
   id: "github.com/sma1lboy/rove",

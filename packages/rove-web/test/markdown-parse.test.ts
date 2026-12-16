@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { parseInline, parseMarkdown } from "../src/markdown-parse.ts"
+import { parseInline, parseMarkdown } from "../src/transcript/markdown-parse.ts"
 
 describe("parseMarkdown", () => {
   test("a numbered list keeps counting after bullets nested under one of its items", () => {

@@ -12,8 +12,8 @@ import {
   resetProxyMemoryForTest,
   revokeApprovedProxyPort,
   watchProxyReconnect,
-} from "../src/local-proxy-client.ts"
-import { MAX_RELAY_PROXY_BODY_BYTES, type Tunnel, relayTransport } from "../src/relay-adapters.ts"
+} from "../src/browser/local-proxy-client.ts"
+import { MAX_RELAY_PROXY_BODY_BYTES, type Tunnel, relayTransport } from "../src/relay/relay-adapters.ts"
 import { createStore } from "../src/store.ts"
 
 const storageBacking = new Map<string, string>()

@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
 import type { TaskRow } from "rove-bridge/protocol"
-import { BotPanel } from "../src/bot-panel.tsx"
+import { BotPanel } from "../src/bots/bot-panel.tsx"
 import { locale } from "../src/i18n/index.ts"
 import type { AppModel } from "../src/model.ts"
 import { createStore } from "../src/store.ts"

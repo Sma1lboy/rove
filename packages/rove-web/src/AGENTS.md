@@ -43,8 +43,8 @@ When adding or changing anything in the chat transcript or composer, pick from t
 
 | Need | Use | File |
 | --- | --- | --- |
-| Expandable summary row (`N tool calls`, notices, tool details, thinking, live notes) | `<ChatFoldRow>` (`ToolRow`, `NoticeRow`, `Thinking`) + `CHAT_TOOL_FULL`, `CHAT_FOLD_BODY` (`pl-5.5`) | `packages/rove-web/src/ui/transcript-row.tsx`, `packages/rove-web/src/ui/transcript.ts`, `packages/rove-web/src/transcript-parts.tsx` |
-| Single tool / status / compacting line | `<ChatRow>` (`ToolRow`, `LiveStatus`, compacting), `CHAT_TOOL_NAME`, `CHAT_TOOL_TEXT`, `CHAT_TOOL_FAILED` | `packages/rove-web/src/ui/transcript-row.tsx`, `packages/rove-web/src/ui/transcript.ts`, `packages/rove-web/src/transcript-parts.tsx` |
+| Expandable summary row (`N tool calls`, notices, tool details, thinking, live notes) | `<ChatFoldRow>` (`ToolRow`, `NoticeRow`, `Thinking`) + `CHAT_TOOL_FULL`, `CHAT_FOLD_BODY` (`pl-5.5`) | `packages/rove-web/src/ui/transcript-row.tsx`, `packages/rove-web/src/ui/transcript.ts`, `packages/rove-web/src/transcript/transcript-parts.tsx` |
+| Single tool / status / compacting line | `<ChatRow>` (`ToolRow`, `LiveStatus`, compacting), `CHAT_TOOL_NAME`, `CHAT_TOOL_TEXT`, `CHAT_TOOL_FAILED` | `packages/rove-web/src/ui/transcript-row.tsx`, `packages/rove-web/src/ui/transcript.ts`, `packages/rove-web/src/transcript/transcript-parts.tsx` |
 | Inline running / ok / failed / fold indicator | `<ChatRowLeadMark lead="fold" \| "running" \| "ok" \| "failed" />`, shimmer `CHAT_TOOL_TEXT_RUNNING` / `LIVE_STATUS_TEXT`, waiting `<Dots />` | `packages/rove-web/src/ui/transcript-row.tsx`, `packages/rove-web/src/ui/transcript.ts`, `packages/rove-web/src/ui/dots.tsx` |
 | Session / bot / worker status glyph | `<StatusGlyph status={…} />` (switches `StatusDots` / `StatusOrb`) | `packages/rove-web/src/ui/status-orb.tsx`, `packages/rove-web/src/ui/status-dots.tsx` |
 | Status text tones | `TONE` (`text-success`, `text-warning`, `text-destructive`, `text-subtle-foreground`), `chatNoticeStatus` | `packages/rove-web/src/ui/tone.ts`, `packages/rove-web/src/ui/transcript.ts` |
@@ -62,7 +62,7 @@ A region that shows something read from the bridge has three looks and no others
 | A remembered value the bridge has not confirmed | The real content, dimmed and slightly blurred | `<Stale stale={read.stale}>`, or `staleClass(read.stale)` plus `aria-busy` on a container that already exists |
 | Loaded | The same wrapper, sharp. It comes into focus from a blur when it mounts | the same `Stale` / `staleClass` |
 
-- Read with `useRemembered(source, op, params, { poll, cue })` (`packages/rove-web/src/remembered.ts`). It returns `{ value, stale, failed, error, reload }`. Do not hand-wire `useState(() => lastReply(...))` plus an effect, and do not add another private `useRead`.
+- Read with `useRemembered(source, op, params, { poll, cue })` (`packages/rove-web/src/lib/remembered.ts`). It returns `{ value, stale, failed, error, reload }`. Do not hand-wire `useState(() => lastReply(...))` plus an effect, and do not add another private `useRead`.
 - Mount the wrapper when the value arrives (`value ? <Stale …> : <Pending …>`), and give it a `key` when the person switches what it shows (a tab, a segment, a picked repo or bot), so it blurs in again.
 - A read that fails stops the placeholder: show the reason and a Retry (`SectionPending` in `ui/stale.tsx` does both). Bars that never end tell the person to keep waiting.
 - No "Loading…" line and no blank hole. The empty-state sentence ("No routines yet") shows only after a reply that is actually empty.

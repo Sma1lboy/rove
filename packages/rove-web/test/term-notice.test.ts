@@ -12,7 +12,7 @@ g.localStorage ??= {
   removeItem: (k: string) => void memory.delete(k),
 }
 const { t } = await import("../src/i18n/index.ts")
-const { engineExitText, noticeText } = await import("../src/term-notice.tsx")
+const { engineExitText, noticeText } = await import("../src/terminal/term-notice.tsx")
 
 test("an exit with no known code is named without a placeholder code", () => {
   expect(engineExitText(null)).toBe(t("workspace.engineExitedNoCode"))

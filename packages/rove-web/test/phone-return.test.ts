@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { chatOnScreen, resumesChat } from "../src/phone-return.ts"
+import { chatOnScreen, resumesChat } from "../src/rail/phone-return.ts"
 
 const screen = { pane: "workspace", page: null, group: null, composing: false, task: null, listed: true } as const
 

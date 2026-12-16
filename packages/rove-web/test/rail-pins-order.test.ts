@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { TaskRow } from "rove-bridge/protocol"
-import type { SortMode } from "../src/rail.ts"
+import type { SortMode } from "../src/rail/rail.ts"
 
 const g = globalThis as Record<string, unknown>
 const memory = new Map<string, string>()
@@ -9,10 +9,10 @@ g.localStorage = {
   setItem: (k: string, v: string) => void memory.set(k, v),
   removeItem: (k: string) => void memory.delete(k),
 }
-const { railRows } = await import("../src/rail.ts")
-const { railLatestRows } = await import("../src/rail-states.ts")
-const { placePin, railPins } = await import("../src/rail-pins.ts")
-const { prefsStore } = await import("../src/prefs.ts")
+const { railRows } = await import("../src/rail/rail.ts")
+const { railLatestRows } = await import("../src/rail/rail-states.ts")
+const { placePin, railPins } = await import("../src/rail/rail-pins.ts")
+const { prefsStore } = await import("../src/settings/prefs.ts")
 
 const at = (day: number) => `2026-12-${String(day).padStart(2, "0")}T00:00:00Z`
 const session = (id: string, repo: string, order: number, day: number, pinned = false): TaskRow =>

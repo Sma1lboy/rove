@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { AutomationRun } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
-import { filterRuns, formatDuration, outcomeOf, runDurationMs } from "../src/routine-run-log.ts"
+import { filterRuns, formatDuration, outcomeOf, runDurationMs } from "../src/routines/routine-run-log.ts"
 
 const run = (id: string, extra: Partial<AutomationRun> = {}): AutomationRun =>
   ({

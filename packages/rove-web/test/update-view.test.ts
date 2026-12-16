@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import type { BridgeClient } from "../src/bridge.ts"
-import { installStep, maybeShowWhatsNew } from "../src/update-view.tsx"
+import { installStep, maybeShowWhatsNew } from "../src/desktop/update-view.tsx"
 
 test("the install steps follow the lines the installer prints", () => {
   const script = readFileSync(join(import.meta.dir, "../../../scripts/update.sh"), "utf8")

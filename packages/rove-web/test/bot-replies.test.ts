@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
-import { nextBotReply } from "../src/bot-replies.ts"
+import { nextBotReply } from "../src/bots/bot-replies.ts"
 
 const bot = (id: string, more: Partial<TaskRow> = {}) => ({ id, label: id, connector: "bot", ...more }) as TaskRow
 const turn = (taskId: string, tabId: string | undefined, at: number) => ({

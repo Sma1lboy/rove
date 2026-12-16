@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { noteTarget, parseUnifiedDiff, visibleIndexes } from "../src/diff.ts"
-import { type Note, locate, noteState, quoteRows } from "../src/review-notes.ts"
+import { noteTarget, parseUnifiedDiff, visibleIndexes } from "../src/diff/diff.ts"
+import { type Note, locate, noteState, quoteRows } from "../src/review/review-notes.ts"
 
 const diff = (a: string, b: string): string =>
   [

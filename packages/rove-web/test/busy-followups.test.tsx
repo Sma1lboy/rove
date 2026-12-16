@@ -1,10 +1,10 @@
 import { afterEach, expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
-import { liveKey } from "../src/headless-live.ts"
 import type { AppModel } from "../src/model.ts"
-import { Outbox, type SendReply, deliver, outbox, queueRead, sendNow } from "../src/outbox.tsx"
 import { createStore } from "../src/store.ts"
-import { TermComposer } from "../src/term-composer.tsx"
+import { TermComposer } from "../src/terminal/term-composer.tsx"
+import { liveKey } from "../src/transcript/headless-live.ts"
+import { Outbox, type SendReply, deliver, outbox, queueRead, sendNow } from "../src/transcript/outbox.tsx"
 
 const taskId = "busy"
 const tabId = "tab-1"

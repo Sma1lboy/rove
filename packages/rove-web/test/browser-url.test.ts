@@ -7,7 +7,7 @@ import {
   loopbackPort,
   normalizePath,
   normalizeUrl,
-} from "../src/browser-url.ts"
+} from "../src/browser/browser-url.ts"
 
 const local = { origin: "http://127.0.0.1:7961", hostname: "127.0.0.1" }
 const remote = { origin: "https://rove.example.com", hostname: "rove.example.com" }

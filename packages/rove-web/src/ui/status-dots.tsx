@@ -1,6 +1,6 @@
 import { StatusDots as Dots } from "@sma1lboy/rove-ui/status-dots.tsx"
 import type { RowStatus } from "rove-bridge/protocol"
-import { type DotLook, statusMark } from "../rail-glyphs.ts"
+import { type DotLook, statusMark } from "../rail/rail-glyphs.ts"
 
 export function StatusDots({ status }: { status: RowStatus | undefined }) {
   const { look } = statusMark(status)

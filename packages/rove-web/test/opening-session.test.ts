@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
-import { awaitsTerminal, placeholderWait, sessionStarting } from "../src/opening-session.ts"
-import { notePainted, whenPainted } from "../src/term-painted.ts"
+import { awaitsTerminal, placeholderWait, sessionStarting } from "../src/new-session/opening-session.ts"
+import { notePainted, whenPainted } from "../src/terminal/term-painted.ts"
 
 const NOW = Date.parse("2026-12-13T10:00:00Z")
 

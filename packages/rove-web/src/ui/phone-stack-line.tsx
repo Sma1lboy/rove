@@ -1,7 +1,7 @@
 import type { ReactNode, RefObject } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
-import { type Stack, isMerged } from "../stack-data.ts"
+import { type Stack, isMerged } from "../split/stack-data.ts"
 import { Mark } from "./glyph.tsx"
 
 const LINK = "min-h-11 flex-none cursor-pointer whitespace-nowrap font-sans text-meta"

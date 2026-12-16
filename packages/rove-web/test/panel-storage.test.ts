@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
-import { type BrowserColumn, browserUrl } from "../src/browser-tabs.ts"
-import { type TaskPanel, newPanel, setWidths, showBrowser, showDiff, showKind } from "../src/panel-model.ts"
-import { REMEMBERED_TASKS, loadPanels, parsePanel, remember } from "../src/panel-storage.ts"
+import { type BrowserColumn, browserUrl } from "../src/browser/browser-tabs.ts"
+import { type TaskPanel, newPanel, setWidths, showBrowser, showDiff, showKind } from "../src/panels/panel-model.ts"
+import { REMEMBERED_TASKS, loadPanels, parsePanel, remember } from "../src/panels/panel-storage.ts"
 
 const kinds = (panel: TaskPanel) => panel.columns.map((col) => col.kind)
 const col = (panel: TaskPanel, kind: string) => panel.columns.find((c) => c.kind === kind)

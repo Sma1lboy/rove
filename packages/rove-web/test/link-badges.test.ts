@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { badgeLift, claimLabel, expandLinks, token } from "../src/link-badges.tsx"
+import { badgeLift, claimLabel, expandLinks, token } from "../src/review/link-badges.tsx"
 
 test("a send swaps each badge, CJK and emoji titles included, back for its URL", () => {
   const links = {

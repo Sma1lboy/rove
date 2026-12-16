@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { phoneLabel } from "../src/settings-phone-connector.tsx"
+import { phoneLabel } from "../src/settings/settings-phone-connector.tsx"
 
 test("a paired phone is named from the user agent its page reported, and only as far as it says", () => {
   expect(phoneLabel("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15")).toBe(

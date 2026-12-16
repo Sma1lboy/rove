@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { chatReference } from "../src/diff.ts"
+import { chatReference } from "../src/diff/diff.ts"
 
 describe("chatReference", () => {
   test("a range names its file as a mention and its lines in words", () => {

@@ -19,8 +19,8 @@ g.localStorage = {
   setItem: (k: string, v: string) => void memory.set(k, v),
   removeItem: (k: string) => void memory.delete(k),
 }
-const { moveMode, setMoveMode } = await import("../src/move-mode.ts")
-const { loadSort, railSort, setRailSort } = await import("../src/rail-sort.ts")
+const { moveMode, setMoveMode } = await import("../src/rail/move-mode.ts")
+const { loadSort, railSort, setRailSort } = await import("../src/rail/rail-sort.ts")
 const { toasts } = await import("../src/ui.ts")
 
 describe("Reorder (move mode) and the sort", () => {
@@ -32,8 +32,8 @@ describe("Reorder (move mode) and the sort", () => {
   })
 
   test("another browser's sort is taken up here", async () => {
-    const { prefsStore } = await import("../src/prefs.ts")
-    const { railViews } = await import("../src/rail-views.ts")
+    const { prefsStore } = await import("../src/settings/prefs.ts")
+    const { railViews } = await import("../src/rail/rail-views.ts")
     const now = prefsStore.get()
     prefsStore.set({
       ...now,

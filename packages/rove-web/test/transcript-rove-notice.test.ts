@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { parseNotice } from "../src/transcript-data.ts"
+import { parseNotice } from "../src/transcript/transcript-data.ts"
 
 test("a message another session sent reads as a row naming the sender, without the reply instructions", () => {
   const peer =

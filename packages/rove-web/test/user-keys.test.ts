@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { RoveKeymap } from "@sma1lboy/rove-client/keys/keybindings-table.ts"
-import { type KeyPress, chordCandidates } from "../src/chord.ts"
-import { allCommands, registerCommands } from "../src/commands.ts"
+import { type KeyPress, chordCandidates } from "../src/keys/chord.ts"
 import {
   DEFAULT_USER_KEYS,
   type ModChord,
@@ -11,7 +10,8 @@ import {
   prefixHint,
   setUserKeys,
   userKeys,
-} from "../src/user-keys.ts"
+} from "../src/keys/user-keys.ts"
+import { allCommands, registerCommands } from "../src/shell/commands.ts"
 
 const press = (key: string, extra: Partial<KeyPress> = {}): KeyPress => ({
   key,

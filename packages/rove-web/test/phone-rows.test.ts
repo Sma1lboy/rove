@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { TaskRow } from "rove-bridge/protocol"
-import { extPages, sessionLine2 } from "../src/phone-rows.ts"
-import { routineLook, routineNeedsYou } from "../src/routines-data.ts"
+import { extPages, sessionLine2 } from "../src/rail/phone-rows.ts"
+import { routineLook, routineNeedsYou } from "../src/routines/routines-data.ts"
 
 const names = { kanban: "Kanban", issues: "Issues" }
 const pane = { plugin: "examples.counter-mod", id: "counter", title: "Counter", tree: { type: "text", text: "" } }

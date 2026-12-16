@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { TaskRow, TaskRowPr } from "rove-bridge/protocol"
-import { type CheckRow, checkTiming, duration, hasChecks, mergeParts } from "../src/checks-data.ts"
+import { type CheckRow, checkTiming, duration, hasChecks, mergeParts } from "../src/review/checks-data.ts"
 
 const pr = (over: Partial<TaskRowPr> = {}): TaskRowPr => ({
   number: 7,

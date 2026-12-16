@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { pinned, sessionLabels } from "../src/bot-group-handoff-pick.ts"
+import { pinned, sessionLabels } from "../src/bots/bot-group-handoff-pick.ts"
 
 test("the place chosen for a hand-off stays chosen when the list reorders, and is never swapped when it leaves", () => {
   expect(pinned(null, ["/a/shop", "/b/shop"])).toEqual({ gone: false })

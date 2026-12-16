@@ -3,8 +3,8 @@ import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import type { TaskRow } from "rove-bridge/protocol"
-import type { MachineRow } from "../src/machines-view.tsx"
-import { railRows } from "../src/rail.ts"
+import type { MachineRow } from "../src/machines/machines-view.tsx"
+import { railRows } from "../src/rail/rail.ts"
 
 const g = globalThis as Record<string, unknown>
 Object.defineProperty(globalThis, "navigator", {
@@ -23,7 +23,7 @@ g.localStorage ??= {
   setItem: (k: string, v: string) => void memory.set(k, v),
   removeItem: (k: string) => void memory.delete(k),
 }
-const { CloudMark, remoteLabel, rowCloud } = await import("../src/machines-view.tsx")
+const { CloudMark, remoteLabel, rowCloud } = await import("../src/machines/machines-view.tsx")
 
 const task = (id: string, repo: string, extra: Partial<TaskRow> = {}): TaskRow =>
   ({ id, title: id, label: id, repo, kind: "task", branch: id, rank: 1, ...extra }) as TaskRow

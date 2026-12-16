@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { filterSettingsEntries } from "@sma1lboy/rove-client/settings/search.ts"
 import { locale } from "../src/i18n/index.ts"
-import { buildWebSettingsCatalog, searchWebSettings } from "../src/settings-search.ts"
-import { SECTION_GROUPS } from "../src/settings-sections.ts"
+import { buildWebSettingsCatalog, searchWebSettings } from "../src/settings/settings-search.ts"
+import { SECTION_GROUPS } from "../src/settings/settings-sections.ts"
 
 afterEach(() => {
   locale.set("en")

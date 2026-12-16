@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "bun:test"
-import { beginReset, endReset, exitIsReset } from "../src/reset-guard.ts"
+import { beginReset, endReset, exitIsReset } from "../src/sessions/reset-guard.ts"
 
 afterEach(() => vi.useRealTimers())
 

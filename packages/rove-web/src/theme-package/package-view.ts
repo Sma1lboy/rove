@@ -1,5 +1,5 @@
-import { enterWorkspace, isNarrow } from "../layout.ts"
-import { narrowView } from "../panel-layout.ts"
+import { narrowView } from "../panels/panel-layout.ts"
+import { enterWorkspace, isNarrow } from "../shell/layout.ts"
 import { createStore } from "../store.ts"
 
 export const packageView = createStore<string | null>(null)

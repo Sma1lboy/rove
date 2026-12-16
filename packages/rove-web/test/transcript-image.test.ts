@@ -1,6 +1,11 @@
 import { expect, test } from "bun:test"
 import { BridgeRequestError } from "../src/bridge.ts"
-import { type ImageClient, ImageLoader, type ImageMetric, viewportDistance } from "../src/transcript-image-store.ts"
+import {
+  type ImageClient,
+  ImageLoader,
+  type ImageMetric,
+  viewportDistance,
+} from "../src/transcript/transcript-image-store.ts"
 
 interface Deferred<T> {
   readonly promise: Promise<T>

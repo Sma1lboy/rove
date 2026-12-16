@@ -102,7 +102,7 @@ test("planRoveFastTests maps golden files, nested fixtures, API-CONTRACT.md, and
     "packages/rove/test/cli/api-error-codes-documented.test.ts",
     "packages/rove/test/lib/skill-install.test.ts",
     "packages/rove/test/lib/skill-refresh.test.ts",
-    "packages/rove-web/src/transcript-data.ts",
+    "packages/rove-web/src/transcript/transcript-data.ts",
   ])
   try {
     assert.deepEqual(
@@ -112,7 +112,7 @@ test("planRoveFastTests maps golden files, nested fixtures, API-CONTRACT.md, and
           "packages/rove/test/engine/fixtures/sample.json",
           "docs/API-CONTRACT.md",
           ".agents/skills/rove/SKILL.md",
-          "packages/rove-web/src/transcript-data.ts",
+          "packages/rove-web/src/transcript/transcript-data.ts",
         ],
         dir,
       ),
@@ -120,7 +120,7 @@ test("planRoveFastTests maps golden files, nested fixtures, API-CONTRACT.md, and
         mode: "related",
         includeSocket: false,
         files: [
-          "../rove-web/src/transcript-data.ts",
+          "../rove-web/src/transcript/transcript-data.ts",
           "test/cli/api-error-codes-documented.test.ts",
           "test/engine/sample.test.ts",
           "test/golden/sidebar-row-state.test.ts",
@@ -204,7 +204,7 @@ test("cloudUnitGateDecision skips web/docs/native-only PRs and triggers on rove 
   assert.equal(cloudUnitGateDecision(["packages/rove/test/behavior/tui-title.test.ts"]).runTests, true)
   assert.equal(cloudUnitGateDecision(["packages/rove-harness/pty-server.mjs"]).runTests, true)
   assert.equal(cloudUnitGateDecision(["packages/rove-daemon/src/daemon/tasks/row-status.ts"]).runTests, true)
-  assert.equal(cloudUnitGateDecision(["packages/rove-web/src/transcript-data.ts"]).runTests, true)
+  assert.equal(cloudUnitGateDecision(["packages/rove-web/src/transcript/transcript-data.ts"]).runTests, true)
   assert.equal(cloudUnitGateDecision(["docs/API-CONTRACT.md"]).runTests, true)
   assert.equal(cloudUnitGateDecision([".github/workflows/unit-gate.yml"]).runTests, true)
   assert.equal(cloudUnitGateDecision(["scripts/pre-pr-rove-tests.mjs"]).runTests, true)

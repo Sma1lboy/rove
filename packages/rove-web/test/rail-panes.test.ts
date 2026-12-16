@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test"
 import type { SplitNodeView, TabRow, TaskRow } from "rove-bridge/protocol"
-import { treeGuides } from "../src/rail-blocks.ts"
-import { withPanes } from "../src/rail-panes.ts"
-import { type NavRow, foldProjects, groupByProject, navRows } from "../src/rail.ts"
+import { treeGuides } from "../src/rail/rail-blocks.ts"
+import { withPanes } from "../src/rail/rail-panes.ts"
+import { type NavRow, foldProjects, groupByProject, navRows } from "../src/rail/rail.ts"
 
 const task = (id: string, extra: Partial<TaskRow> = {}): TaskRow =>
   ({ id, title: id, label: id, repo: "/r/shop", kind: "task", branch: id, rank: 1, ...extra }) as TaskRow

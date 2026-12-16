@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { DiffFileRow } from "rove-bridge/protocol"
-import { hasWorkingDiff, treeStates } from "../src/file-status.ts"
+import { hasWorkingDiff, treeStates } from "../src/diff/file-status.ts"
 
 const row = (path: string, status: string, scope: "branch" | "working" = "working"): DiffFileRow => ({
   path,

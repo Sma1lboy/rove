@@ -1,0 +1,64 @@
+import { useEffect } from "react"
+import type { BridgeClient } from "../bridge.ts"
+import { t } from "../i18n/index.ts"
+import { everyVisible } from "../lib/every-visible.ts"
+import { createStore } from "../store.ts"
+import { dialog, toast } from "../ui.ts"
+import { ConfirmDialog } from "../ui/dialogs.tsx"
+import { tc } from "./tui-copy.ts"
+
+interface DaemonHealth {
+  readonly stale: boolean
+  readonly daemonVersion: string | null
+  readonly bridgeVersion: string | null
+}
+
+export const daemonHealth = createStore<DaemonHealth>({ stale: false, daemonVersion: null, bridgeVersion: null })
+
+const POLL_MS = 20_000
+
+async function check(client: BridgeClient): Promise<boolean> {
+  try {
+    const info = await client.request<{ stale: boolean; daemonVersion: string | null; bridgeVersion: string }>(
+      "daemon.info",
+    )
+    daemonHealth.set({ stale: info.stale, daemonVersion: info.daemonVersion, bridgeVersion: info.bridgeVersion })
+    return info.stale
+  } catch {
+    return daemonHealth.get().stale
+  }
+}
+
+export function useDaemonHealth(client: BridgeClient): void {
+  useEffect(() => {
+    const off = client.onOpen(() => void check(client))
+    const stop = everyVisible(POLL_MS, () => void check(client))
+    return () => {
+      off()
+      stop()
+    }
+  }, [client])
+}
+
+export function refreshRove(client: BridgeClient): void {
+  if (!daemonHealth.get().stale) {
+    toast(tc("update", "refresh.alreadyCurrent"), "error")
+    return
+  }
+  dialog.set(
+    <ConfirmDialog
+      title={tc("update", "refresh.confirmTitle")}
+      body={t("layout.refreshConfirm")}
+      confirmLabel={tc("update", "refresh.confirmLabel")}
+      onConfirm={async () => {
+        await client.request("update.restart")
+        toast(tc("update", "refresh.relaunching"))
+        for (let i = 0; i < 20; i++) {
+          await new Promise((resolve) => window.setTimeout(resolve, 1000))
+          if (!(await check(client))) return
+        }
+        throw new Error(t("layout.refreshTimeout"))
+      }}
+    />,
+  )
+}

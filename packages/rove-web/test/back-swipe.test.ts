@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { completesBack, startsBack } from "../src/back-swipe.ts"
+import { completesBack, startsBack } from "../src/shell/back-swipe.ts"
 
 test("only a mostly rightward drag takes the panel: not a leftward one, or a scroll that drifted sideways", () => {
   expect(startsBack(12, 3)).toBe(true)

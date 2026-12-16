@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import type { TerminalBufferState } from "@gespenst/core/headless"
 import { type ScrollTarget, SmoothScrollController, edgeRowSpec } from "../src/ghostty/smooth-scroll.ts"
 import type { GhosttyTerminal } from "../src/ghostty/terminal.ts"
-import { attachGhosttyScroll } from "../src/term-ghostty-scroll.ts"
+import { attachGhosttyScroll } from "../src/terminal/term-ghostty-scroll.ts"
 
 function fakeTarget(opts: {
   scrollbackRows?: number

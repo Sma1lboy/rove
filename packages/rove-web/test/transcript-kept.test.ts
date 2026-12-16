@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
-import type { RawMessage } from "../src/transcript-data.ts"
-import { keptFrom, keptNewer, keptOlder, keptReply } from "../src/transcript-kept.ts"
+import type { RawMessage } from "../src/transcript/transcript-data.ts"
+import { keptFrom, keptNewer, keptOlder, keptReply } from "../src/transcript/transcript-kept.ts"
 
 const page = (from: number, count: number, chars = 10): RawMessage[] =>
   Array.from({ length: count }, (_, i) => ({

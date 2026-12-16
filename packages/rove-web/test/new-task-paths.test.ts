@@ -12,7 +12,7 @@ import {
   resolveRepo,
   splitRepoRow,
   stripTrailingSlash,
-} from "../src/new-task-paths.ts"
+} from "../src/new-session/new-task-paths.ts"
 
 describe("new-task dialog paths", () => {
   const saved = ["/w/a/app", "/w/b/app", "/w/b/lib"]

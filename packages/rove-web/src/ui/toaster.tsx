@@ -1,8 +1,8 @@
 import { Toaster, dismissToast, showToast } from "@sma1lboy/rove-ui/toaster.tsx"
 import { useEffect } from "react"
 import { t } from "../i18n/index.ts"
-import { useNarrow } from "../layout.ts"
-import { useMode } from "../task-colors.ts"
+import { useMode } from "../sessions/task-colors.ts"
+import { useNarrow } from "../shell/layout.ts"
 import { type ToastDriver, type ToastTone, setToastDriver } from "../ui.ts"
 import { LookDots } from "./status-dots.tsx"
 

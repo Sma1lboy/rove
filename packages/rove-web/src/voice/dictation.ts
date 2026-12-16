@@ -1,6 +1,6 @@
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
-import { bridgeScriptUrl, relayed } from "../relay-transport.ts"
+import { bridgeScriptUrl, relayed } from "../relay/relay-transport.ts"
 import { type Store, createStore } from "../store.ts"
 import { toast } from "../ui.ts"
 import { browserMic } from "./this-browser.ts"

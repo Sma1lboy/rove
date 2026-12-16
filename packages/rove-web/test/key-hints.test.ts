@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { touchHint } from "../src/key-hints.ts"
+import { touchHint } from "../src/keys/key-hints.ts"
 
 describe("a legend on a touch screen", () => {
   test("keeps what it says and drops the keys a soft keyboard lacks, in both languages", () => {

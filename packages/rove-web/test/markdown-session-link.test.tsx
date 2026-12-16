@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
 import type { GateRow, TaskRow, TasksPayload } from "rove-bridge/protocol"
-import { MarkdownView, MentionsContext } from "../src/markdown-view.tsx"
-import { renderMention } from "../src/mentions.tsx"
 import type { AppModel } from "../src/model.ts"
+import { MarkdownView, MentionsContext } from "../src/transcript/markdown-view.tsx"
+import { renderMention } from "../src/transcript/mentions.tsx"
 
 const ID = "01M9935G6PWNHRHG6EZ9WB3AZW"
 const GONE = "01M9935G6PWNHRHG6EZ9WB3AZX"

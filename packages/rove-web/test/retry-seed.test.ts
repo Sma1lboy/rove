@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { spawnArgs } from "../src/new-session.ts"
-import { composerKey, retryCommandFrom, retrySeed, seededBases, seededRepos } from "../src/retry-seed.ts"
+import { spawnArgs } from "../src/new-session/new-session.ts"
+import { composerKey, retryCommandFrom, retrySeed, seededBases, seededRepos } from "../src/sessions/retry-seed.ts"
 
 const ROW = {
   id: "T1",

@@ -1,0 +1,273 @@
+import { type PointerEvent, type RefObject, Suspense, useRef } from "react"
+import type { TaskRow } from "rove-bridge/protocol"
+import { BotPanel } from "../bots/bot-panel.tsx"
+import { botTab, isBot } from "../bots/bots.ts"
+import { type BrowserColumn, browserUrl, mountedTabs, navigate, stepTab } from "../browser/browser-tabs.ts"
+import { t, useLocale } from "../i18n/index.ts"
+import { todoCount } from "../kanban/task-todos.ts"
+import type { AppModel } from "../model.ts"
+import { useMode } from "../sessions/task-colors.ts"
+import { BrowserView, ContextView, FilesView, PreviewHost, TranscriptView } from "../shell/lazy-views.tsx"
+import { useStore } from "../store.ts"
+import { TermComposer } from "../terminal/term-composer.tsx"
+import { engineColorForPack } from "../theme-package/apply.ts"
+import { ThemeSlot } from "../theme-package/declarative.tsx"
+import { useActiveThemePackage } from "../theme-package/runtime.ts"
+import { useEngineTab } from "../transcript/screen-chat.ts"
+import { Icon } from "../ui/icon.tsx"
+import { COLUMN_TITLE, SIDE_DIVIDER, SIDE_VIEW, iconButton, sideHeadClass } from "../ui/panel.ts"
+import { panelExpanded } from "./panel-layout.ts"
+import {
+  COLUMN_MIN_PX,
+  type Column,
+  type PanelKind,
+  diffName,
+  moveDivider,
+  resetWidths,
+  setWidths,
+} from "./panel-model.ts"
+import { closeBrowserTab, closePanelColumn, editBrowserColumn, editPanel } from "./panel-state.ts"
+import { BrowserTabStrip } from "./panel-tabs.tsx"
+
+const SCOPE_LABEL = {
+  working: "review.scopeWorking",
+  branch: "review.scopeBranch",
+  task: "review.scopeTask",
+  turn: "review.scopeTurn",
+} as const
+
+function title(col: Exclude<Column, BrowserColumn>): { text: string; hint: string } {
+  if (col.kind !== "diff") return { text: t(`panel.${col.kind}`), hint: t(`panel.${col.kind}`) }
+  if (col.path === ".") return { text: t(SCOPE_LABEL[col.scope]), hint: t("preview.whole") }
+  return { text: diffName(col.path), hint: col.path }
+}
+
+function WindowButtons({ taskId, kind, expand }: { taskId: string; kind: PanelKind; expand: boolean }) {
+  useLocale()
+  const expanded = useStore(panelExpanded)
+  const label = expanded ? t("panel.restore") : t("panel.expand")
+  return (
+    <>
+      {expand && (
+        <button
+          type="button"
+          className={iconButton({ tool: true })}
+          title={label}
+          aria-label={label}
+          aria-pressed={expanded}
+          onClick={() => panelExpanded.set(!expanded)}
+        >
+          {expanded ? <Icon name="collapse" /> : <Icon name="expand" />}
+        </button>
+      )}
+      <button
+        type="button"
+        className={iconButton({ tool: true })}
+        title={t("panel.close")}
+        aria-label={t("panel.close")}
+        onClick={() => closePanelColumn(taskId, kind)}
+      >
+        <Icon name="close" />
+      </button>
+    </>
+  )
+}
+
+function ChatComposer({ model, taskId }: { model: AppModel; taskId: string }) {
+  const engineTab = useEngineTab(model, taskId)
+  const bot = isBot(useStore(model.tasks)?.tasks.find((row) => row.id === taskId))
+  const tabId = engineTab ?? (bot ? botTab([]) : undefined)
+  return tabId ? (
+    <TermComposer key={`${taskId}/${tabId}`} model={model} taskId={taskId} tabId={tabId} inPackage={{}} chat />
+  ) : null
+}
+
+export function ColumnHead({ taskId, column, narrow }: { taskId: string; column: Column; narrow: boolean }) {
+  useLocale()
+  const expanded = useStore(panelExpanded)
+  if (column.kind === "browser") {
+    const head = (
+      <div className={sideHeadClass(narrow)}>
+        <BrowserTabStrip taskId={taskId} column={column} />
+        {!narrow && <WindowButtons taskId={taskId} kind="browser" expand />}
+      </div>
+    )
+    return (
+      <ThemeSlot
+        slot="panel.tabs"
+        data={{
+          taskId,
+          kind: "browser",
+          title: t("panel.browser"),
+          hint: t("panel.browser"),
+          tabCount: column.tabs.length,
+          expanded,
+          onToggleExpand: narrow ? undefined : () => panelExpanded.set(!expanded),
+          onClose: () => closePanelColumn(taskId, "browser"),
+        }}
+        fallback={head}
+      />
+    )
+  }
+  if (narrow && column.kind !== "diff") return null
+  const { text, hint } = title(column)
+  const head = (
+    <div className={sideHeadClass(narrow)}>
+      <span className={COLUMN_TITLE} title={hint} data-align-left="panel">
+        {text}
+      </span>
+      <WindowButtons taskId={taskId} kind={column.kind} expand={!narrow} />
+    </div>
+  )
+  return (
+    <ThemeSlot
+      slot="panel.tabs"
+      data={{
+        taskId,
+        kind: column.kind,
+        title: text,
+        hint,
+        tabCount: 1,
+        expanded,
+        onToggleExpand: narrow ? undefined : () => panelExpanded.set(!expanded),
+        onClose: () => closePanelColumn(taskId, column.kind),
+      }}
+      fallback={head}
+    />
+  )
+}
+
+const tabKey = (tab: BrowserColumn["tabs"][number]): string => `${tab.id}:${browserUrl(tab)}`
+
+function BrowserTabs({
+  model,
+  task,
+  column,
+  restored,
+}: { model: AppModel; task: TaskRow; column: BrowserColumn; restored: boolean }) {
+  const mounted = useRef<string[]>([])
+  mounted.current = mountedTabs(mounted.current, column.active, column.tabs)
+  const first = useRef(column.tabs.map(tabKey))
+  return column.tabs
+    .filter((tab) => mounted.current.includes(tab.id))
+    .map((tab) => (
+      <div key={tab.id} className={SIDE_VIEW} hidden={tab.id !== column.active}>
+        <BrowserView
+          model={model}
+          taskId={task.id}
+          tab={tab}
+          root={task.workspace}
+          shown={tab.id === column.active}
+          restored={restored && first.current.includes(tabKey(tab))}
+          onClose={() => closeBrowserTab(task.id, tab.id)}
+          onNavigate={(url) => editBrowserColumn(task.id, (col) => navigate(col, tab.id, url))}
+          onStep={(at) => editBrowserColumn(task.id, (col) => stepTab(col, tab.id, at))}
+        />
+      </div>
+    ))
+}
+
+export function ColumnView({
+  model,
+  task,
+  column,
+  narrow,
+  restored,
+  index,
+}: { model: AppModel; task: TaskRow; column: Column; narrow: boolean; restored: boolean; index: number }) {
+  const pack = useActiveThemePackage()
+  const mode = useMode()
+  const defaultBody =
+    column.kind === "browser" ? (
+      <Suspense fallback={null}>
+        <BrowserTabs model={model} task={task} column={column} restored={restored} />
+      </Suspense>
+    ) : (
+      <div className={SIDE_VIEW}>
+        <Suspense fallback={null}>
+          {column.kind === "files" && <FilesView model={model} task={task} narrow={narrow} />}
+          {column.kind === "chat" && <TranscriptView model={model} task={task} active />}
+          {column.kind === "chat" && !narrow && <ChatComposer model={model} taskId={task.id} />}
+          {column.kind === "quota" && <ContextView model={model} task={task} active />}
+          {column.kind === "bot" && <BotPanel model={model} task={task} />}
+          {column.kind === "diff" && (
+            <PreviewHost
+              key={`${task.id}:${column.path}:${column.scope}:${column.at ?? ""}`}
+              model={model}
+              view={{ taskId: task.id, path: column.path, scope: column.scope }}
+              active
+              restored={restored}
+              onClose={() => closePanelColumn(task.id, "diff")}
+            />
+          )}
+        </Suspense>
+      </div>
+    )
+  const diffStats =
+    task.changes && !("unreadable" in task.changes)
+      ? { files: 0, added: task.changes.added, removed: task.changes.deleted }
+      : undefined
+  const todos = todoCount(task) ?? undefined
+  return (
+    <ThemeSlot
+      slot="panel.section"
+      data={{
+        taskId: task.id,
+        index,
+        kind: column.kind,
+        title: task.label,
+        branch: task.branch || undefined,
+        repo: task.repo ? task.repo.split("/").pop() : undefined,
+        engineId: task.engine?.id ?? undefined,
+        engineName: task.engine?.name,
+        model: task.model,
+        engineFamily: task.engine?.protocol,
+        engineColor: engineColorForPack(pack?.manifest, task.engine, mode),
+        statusKind: task.rowStatus?.kind ?? "idle",
+        diffStats,
+        todos,
+        pr: task.pr?.number ? { number: task.pr.number, state: task.pr.lifecycle, url: task.pr.url } : undefined,
+      }}
+      fallback={defaultBody}
+    />
+  )
+}
+
+export function ColumnDivider({
+  taskId,
+  kinds,
+  index,
+  body,
+  slot,
+}: { taskId: string; kinds: readonly PanelKind[]; index: number; body: RefObject<HTMLElement | null>; slot: number }) {
+  useLocale()
+  const drag = useRef<{ x: number; widths: number[] } | null>(null)
+  const down = (e: PointerEvent<HTMLDivElement>) => {
+    const widths = kinds.map(
+      (kind) => body.current?.querySelector(`[data-kind="${kind}"]`)?.getBoundingClientRect().width ?? 0,
+    )
+    drag.current = { x: e.clientX, widths }
+    body.current?.classList.add("is-resizing")
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+  const move = (e: PointerEvent<HTMLDivElement>) => {
+    const from = drag.current
+    if (!from) return
+    const widths = moveDivider(from.widths, index, e.clientX - from.x, COLUMN_MIN_PX)
+    editPanel(taskId, (p) => setWidths(p, widths))
+  }
+  return (
+    <div
+      className={SIDE_DIVIDER}
+      style={{ gridColumn: slot }}
+      title={t("panel.resizeSplit")}
+      onPointerDown={down}
+      onPointerMove={move}
+      onLostPointerCapture={() => {
+        drag.current = null
+        body.current?.classList.remove("is-resizing")
+      }}
+      onDoubleClick={() => editPanel(taskId, resetWidths)}
+    />
+  )
+}

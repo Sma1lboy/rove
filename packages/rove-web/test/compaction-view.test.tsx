@@ -31,11 +31,11 @@ afterAll(() => {
   else Reflect.deleteProperty(globalThis, "window")
 })
 
-const { BotPanel } = await import("../src/bot-panel.tsx")
-const { doing, headlessLive, liveKey } = await import("../src/headless-live.ts")
+const { BotPanel } = await import("../src/bots/bot-panel.tsx")
+const { doing, headlessLive, liveKey } = await import("../src/transcript/headless-live.ts")
 const { locale } = await import("../src/i18n/index.ts")
-const { useLiveChat } = await import("../src/transcript-live.tsx")
-const { TranscriptView } = await import("../src/transcript-view.tsx")
+const { useLiveChat } = await import("../src/transcript/transcript-live.tsx")
+const { TranscriptView } = await import("../src/transcript/transcript-view.tsx")
 
 function makeModel(task: TaskRow): AppModel {
   return {

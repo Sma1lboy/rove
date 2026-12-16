@@ -1,7 +1,7 @@
 import { AGENT_STATES, AgentStatus } from "@sma1lboy/rove-ui/agent-status.tsx"
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react"
 import type { RowStatus } from "rove-bridge/protocol"
-import { Overlays } from "../overlays.tsx"
+import { Overlays } from "../shell/overlays.tsx"
 import { Button } from "../ui/button.tsx"
 import { Chevron } from "../ui/chevron.tsx"
 import { Chip } from "../ui/chip.tsx"

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { sentenceCase } from "../src/pages-kit.ts"
+import { sentenceCase } from "../src/mods/pages-kit.ts"
 
 test("labels the TUI writes in capitals read in sentence case, and nothing else changes", () => {
   const copy = {

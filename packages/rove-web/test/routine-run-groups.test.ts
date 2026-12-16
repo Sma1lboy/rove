@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { groupRuns } from "../src/routine-run-log.ts"
+import { groupRuns } from "../src/routines/routine-run-log.ts"
 
 const run = (n: number, over: Record<string, unknown> = {}) =>
   ({

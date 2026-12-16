@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test"
 import type { TaskRow } from "rove-bridge/protocol"
-import { rowRepo } from "../src/rail-states.ts"
-import { projectName, railRows } from "../src/rail.ts"
-import { sessionRepos } from "../src/sessions-data.ts"
+import { rowRepo } from "../src/rail/rail-states.ts"
+import { projectName, railRows } from "../src/rail/rail.ts"
+import { sessionRepos } from "../src/sessions/sessions-data.ts"
 
 const task = (id: string, repo: string, extra: Partial<TaskRow> = {}): TaskRow =>
   ({ id, title: id, label: id, repo, kind: "task", branch: id, rank: 1, ...extra }) as TaskRow
@@ -139,7 +139,7 @@ describe("one project per repo across machines", () => {
 })
 
 test("a Windows machine's project is headed by its folder name", async () => {
-  const { projectLabel } = await import("../src/rail-labels.ts")
+  const { projectLabel } = await import("../src/rail/rail-labels.ts")
   expect(projectLabel("C:\\Users\\me\\Downloads\\FactoryWeb", [])).toBe("FactoryWeb")
 })
 

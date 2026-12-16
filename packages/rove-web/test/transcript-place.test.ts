@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { firstBelow } from "../src/transcript-place.ts"
+import { firstBelow } from "../src/transcript/transcript-place.ts"
 
 test("the row being read is the first whose bottom is under the top edge", () => {
   const bottoms = [-900, -400, -20, 0, 1, 30, 400]

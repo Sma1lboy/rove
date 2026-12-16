@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { fileHashes, nextAfter, viewedFiles, withMark } from "../src/diff-viewed.ts"
-import { parseUnifiedDiff } from "../src/diff.ts"
+import { fileHashes, nextAfter, viewedFiles, withMark } from "../src/diff/diff-viewed.ts"
+import { parseUnifiedDiff } from "../src/diff/diff.ts"
 
 const patch = (a: string, b: string) =>
   [
@@ -48,7 +48,7 @@ describe("nextAfter", () => {
 describe("a base picked by hand", () => {
   const raw = ["diff --git a/a.ts b/a.ts", "@@ -7,2 +7,2 @@", " keep", "-gone", "+new"].join("\n")
   test("removed rows carry no note anchor (their old numbers count another base); new-side rows still do", async () => {
-    const { displayLine } = await import("../src/diff.ts")
+    const { displayLine } = await import("../src/diff/diff.ts")
     const rows = parseUnifiedDiff(raw, null, true)
     expect(rows.filter((r) => r.kind === "del").map(displayLine)).toEqual([null])
     expect(rows.filter((r) => r.kind === "add" || r.kind === "ctx").map(displayLine)).toEqual([7, 8])

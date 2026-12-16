@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import type { BridgeClient } from "../src/bridge.ts"
 
 Object.defineProperty(globalThis, "navigator", { value: { language: "en" }, configurable: true })
-const { startStory } = await import("../src/kanban-start.ts")
+const { startStory } = await import("../src/kanban/kanban-start.ts")
 
 function fakeClient(replies: Record<string, unknown>) {
   const calls: Array<{ op: string; args: unknown }> = []

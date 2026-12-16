@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { type BrowserColumn, browserUrl } from "../src/browser-tabs.ts"
-import { type PanelPush, applyPlan, planPanelPush } from "../src/panel-contract.ts"
+import { type BrowserColumn, browserUrl } from "../src/browser/browser-tabs.ts"
+import { type PanelPush, applyPlan, planPanelPush } from "../src/panels/panel-contract.ts"
 import {
   type TaskPanel,
   closeColumn,
@@ -16,8 +16,8 @@ import {
   showDiff,
   showFile,
   showKind,
-} from "../src/panel-model.ts"
-import { parsePanel } from "../src/panel-storage.ts"
+} from "../src/panels/panel-model.ts"
+import { parsePanel } from "../src/panels/panel-storage.ts"
 
 const kinds = (panel: TaskPanel) => panel.columns.map((col) => col.kind)
 const browser = (panel: TaskPanel) => columnOf(panel, "browser") as BrowserColumn

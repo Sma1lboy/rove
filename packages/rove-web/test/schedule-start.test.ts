@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { parseStartAt } from "../src/schedule-start.ts"
+import { parseStartAt } from "../src/new-session/schedule-start.ts"
 
 const NOW = new Date(2026, 10, 6, 21, 0, 0)
 const at = (day: number, h: number, m = 0) => new Date(2026, 10, day, h, m).getTime()

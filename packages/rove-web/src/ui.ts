@@ -3,8 +3,8 @@ import type { MenuState, MenuItem as UiMenuItem } from "@sma1lboy/rove-ui/menu-i
 import type { MouseEvent, ReactNode } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { type SkyScene, nextSky } from "./celestial/visits.ts"
-import type { DiffScope } from "./panel-model.ts"
-import { SECTION_GROUPS, type SettingsSection } from "./settings-sections.ts"
+import type { DiffScope } from "./panels/panel-model.ts"
+import { SECTION_GROUPS, type SettingsSection } from "./settings/settings-sections.ts"
 import { createStore } from "./store.ts"
 
 export type { MenuKeyHit, MenuState } from "@sma1lboy/rove-ui/menu-items.ts"

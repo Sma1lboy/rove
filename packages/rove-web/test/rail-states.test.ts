@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { RowStatus, TaskRow } from "rove-bridge/protocol"
-import { railLatestRows, railStateRows, stateOf } from "../src/rail-states.ts"
-import { foldProjects, orderTasks } from "../src/rail.ts"
+import { railLatestRows, railStateRows, stateOf } from "../src/rail/rail-states.ts"
+import { foldProjects, orderTasks } from "../src/rail/rail.ts"
 
 const status = (kind: RowStatus["kind"]): RowStatus => ({ kind, since: 0 })
 const task = (id: string, extra: Partial<TaskRow> = {}): TaskRow =>

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
-import type { Entry } from "../src/transcript-data.ts"
-import { entryUnchanged } from "../src/transcript-entry.ts"
+import type { Entry } from "../src/transcript/transcript-data.ts"
+import { entryUnchanged } from "../src/transcript/transcript-entry.ts"
 
 const tool: Entry["tools"][number] = { callId: "c1", name: "Bash", summary: "ls" }
 const entry: Entry = { index: 4, role: "assistant", at: "", text: "", tools: [tool] }

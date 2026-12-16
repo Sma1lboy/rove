@@ -1,6 +1,12 @@
 import { expect, test } from "bun:test"
 import { BridgeRequestError } from "../src/bridge.ts"
-import { HandoffChanged, handoffCopy, handoffKind, landed, moveConnector } from "../src/connector-handoff.tsx"
+import {
+  HandoffChanged,
+  handoffCopy,
+  handoffKind,
+  landed,
+  moveConnector,
+} from "../src/connectors/connector-handoff.tsx"
 import { locale } from "../src/i18n/index.ts"
 
 test("only a hand-over that takes a chat app away from a bot asks first", () => {

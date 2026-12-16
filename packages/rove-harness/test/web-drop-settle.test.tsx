@@ -2,7 +2,7 @@
 import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { afterEach, expect, test, vi } from "vitest"
-import { useDropSettle } from "rove-web/src/drop-settle.ts"
+import { useDropSettle } from "rove-web/src/lib/drop-settle.ts"
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 const container = document.createElement("div")

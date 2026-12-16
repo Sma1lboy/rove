@@ -15,7 +15,7 @@ export const ROVE_CODE_PREFIXES = [
   "packages/rove-bridge/src/",
 ]
 
-export const ROVE_EXACT_CODE_INPUTS = new Set(["packages/rove-web/src/transcript-data.ts"])
+export const ROVE_EXACT_CODE_INPUTS = new Set(["packages/rove-web/src/transcript/transcript-data.ts"])
 
 export const ROVE_FULL_TRIGGER_FILES = new Set([
   "packages/rove/vitest.config.ts",

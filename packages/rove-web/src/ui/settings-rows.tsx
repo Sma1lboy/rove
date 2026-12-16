@@ -1,6 +1,6 @@
 import { Choice as BaseChoice, TextRow as BaseTextRow } from "@sma1lboy/rove-ui/settings-rows.tsx"
 import type { ComponentProps } from "react"
-import { useNarrow } from "../layout.ts"
+import { useNarrow } from "../shell/layout.ts"
 import { menu } from "../ui.ts"
 
 export { fitsJoined, Group, IntRow, type Pick, ReadOnlyRow, Row, Toggle } from "@sma1lboy/rove-ui/settings-rows.tsx"

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
-import { EDITED_OPS } from "../src/optimistic.ts"
+import { EDITED_OPS } from "../src/lib/optimistic.ts"
 
 function unexcusedRawSends(): string[] {
   const src = join(import.meta.dir, "../src")

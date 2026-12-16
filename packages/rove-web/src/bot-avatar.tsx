@@ -11,8 +11,8 @@ import {
   BuiltinEyeOverlay,
   BuiltinLaptopMark,
 } from "./bot-avatar-art.tsx"
-import { type EyePairGaze, useEyeGaze } from "./bot-eye-gaze.ts"
-import { BotHelmet, BotMittens } from "./bot-helmet.tsx"
+import { type EyePairGaze, useEyeGaze } from "./bots/bot-eye-gaze.ts"
+import { BotHelmet, BotMittens } from "./bots/bot-helmet.tsx"
 import {
   type BotAction,
   type BotFace,
@@ -24,7 +24,7 @@ import {
   botPart,
   isRoveBot,
   visibleLook,
-} from "./bots.ts"
+} from "./bots/bots.ts"
 import { t } from "./i18n/index.ts"
 import { useSelector } from "./store.ts"
 import { reducedMotion } from "./ui.ts"

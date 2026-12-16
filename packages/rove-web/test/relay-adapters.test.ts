@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { type Tunnel, relayTransport } from "../src/relay-adapters.ts"
+import { type Tunnel, relayTransport } from "../src/relay/relay-adapters.ts"
 
 const TOKEN = "k".repeat(43)
 

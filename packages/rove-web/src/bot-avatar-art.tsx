@@ -1,6 +1,6 @@
 import { IconBrandAppleFilled, IconBrandWindowsFilled } from "@tabler/icons-react"
-import { EYE_GAZE_CONFIG, type EyeGazeSpec, type EyePairGaze } from "./bot-eye-gaze.ts"
-import type { BotAction, BotLaptop } from "./bots.ts"
+import { EYE_GAZE_CONFIG, type EyeGazeSpec, type EyePairGaze } from "./bots/bot-eye-gaze.ts"
+import type { BotAction, BotLaptop } from "./bots/bots.ts"
 import {
   BOT_FACE_BLINK,
   BOT_FACE_EYE_TRACK,

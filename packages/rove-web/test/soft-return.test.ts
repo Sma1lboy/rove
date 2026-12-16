@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { listenForReturn } from "../src/soft-return.ts"
+import { listenForReturn } from "../src/lib/soft-return.ts"
 
 test("a mobile Return sends after candidate confirmation and leaves Shift+Enter alone", () => {
   let sent = 0

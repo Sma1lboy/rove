@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { type RelayStatusTimer, SLOW_DELAY_MS, createRelayStatus } from "../src/relay-status.ts"
+import { type RelayStatusTimer, SLOW_DELAY_MS, createRelayStatus } from "../src/relay/relay-status.ts"
 
 function makeHarness() {
   const shown: Array<{ text: string; tone: string; retryLabel?: string }> = []

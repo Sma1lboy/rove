@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test"
 import type { RowStatus, TaskRow } from "rove-bridge/protocol"
-import { splitWorkspacesByState } from "../src/rail-states.ts"
-import type { WorkspaceViews } from "../src/rail-views.ts"
-import { type NavRow, foldProjects, railRows } from "../src/rail.ts"
+import { splitWorkspacesByState } from "../src/rail/rail-states.ts"
+import type { WorkspaceViews } from "../src/rail/rail-views.ts"
+import { type NavRow, foldProjects, railRows } from "../src/rail/rail.ts"
 
 const status = (kind: RowStatus["kind"]): RowStatus => ({ kind, since: 0 })
 const task = (id: string, repo: string, extra: Partial<TaskRow> = {}): TaskRow =>

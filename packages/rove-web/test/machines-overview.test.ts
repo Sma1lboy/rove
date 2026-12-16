@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { TaskRow } from "rove-bridge/protocol"
-import { groupByState, reasonKey, tasksOfMachine } from "../src/machines-overview.ts"
+import { groupByState, reasonKey, tasksOfMachine } from "../src/machines/machines-overview.ts"
 
 const task = (id: string, over: Partial<TaskRow> = {}): TaskRow =>
   ({ id, label: id, machine: { id: "mac", label: "Mac" }, pr: null, status: "backlog", ...over }) as TaskRow

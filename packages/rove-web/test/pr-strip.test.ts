@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { TaskRow, TaskRowPr } from "rove-bridge/protocol"
-import { prActions } from "../src/pr-strip.ts"
+import { prActions } from "../src/review/pr-strip.ts"
 
 const pr = (over: Partial<TaskRowPr> = {}): TaskRowPr => ({ lifecycle: "open", checkState: "passing", ...over })
 const task = (over: Partial<TaskRow> = {}): TaskRow => ({ id: "t", kind: "task", pr: null, ...over }) as TaskRow
@@ -49,6 +49,6 @@ describe("prActions", () => {
 })
 
 test("a merged PR keeps its colour when the last poll failed", async () => {
-  const { prMarkOf } = await import("../src/rail-glyphs.ts")
+  const { prMarkOf } = await import("../src/rail/rail-glyphs.ts")
   expect(prMarkOf({ lifecycle: "merged" } as never, undefined)?.tone).toBe("text-merged")
 })

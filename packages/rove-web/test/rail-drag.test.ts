@@ -8,8 +8,8 @@ import {
   dropsOn,
   previewDrop,
   previewShifts,
-} from "../src/rail-blocks.ts"
-import { type NavRow, groupByProject } from "../src/rail.ts"
+} from "../src/rail/rail-blocks.ts"
+import { type NavRow, groupByProject } from "../src/rail/rail.ts"
 
 const task = (id: string, repo: string, order: number, extra: Partial<TaskRow> = {}): TaskRow =>
   ({ id, title: id, label: id, repo, kind: "task", branch: id, rank: 1, order, ...extra }) as TaskRow

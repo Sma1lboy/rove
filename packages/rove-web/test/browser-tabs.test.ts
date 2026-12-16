@@ -13,7 +13,7 @@ import {
   newTab,
   openUrl,
   stepTab,
-} from "../src/browser-tabs.ts"
+} from "../src/browser/browser-tabs.ts"
 
 const urls = (col: BrowserColumn) => col.tabs.map(browserUrl)
 const many = (n: number) =>

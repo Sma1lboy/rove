@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { type GithubStatus, markOf } from "../src/connectors-github.ts"
+import { type GithubStatus, markOf } from "../src/connectors/connectors-github.ts"
 
 const status = (over: Partial<GithubStatus>): GithubStatus => ({
   git: "2.50.1",

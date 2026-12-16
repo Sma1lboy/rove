@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { type NavPlace, emptyNav, samePlace, step, visit } from "../src/nav-history.ts"
-import { setSettingsQuery, settingsSearch } from "../src/settings-rail-state.ts"
+import { setSettingsQuery, settingsSearch } from "../src/settings/settings-rail-state.ts"
+import { type NavPlace, emptyNav, samePlace, step, visit } from "../src/shell/nav-history.ts"
 import { settingsAt } from "../src/ui.ts"
 
 describe("settings navigation history", () => {

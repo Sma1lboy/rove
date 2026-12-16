@@ -1,7 +1,7 @@
 import type { ChartCard } from "@sma1lboy/rove-core/cards/cards.ts"
 import { useLayoutEffect, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
-import { showTip } from "../tooltip.ts"
+import { showTip } from "../lib/tooltip.ts"
 import { Swap } from "../ui/motion.tsx"
 import { Segmented } from "../ui/segmented.tsx"
 import * as s from "../ui/transcript.ts"

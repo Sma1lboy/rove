@@ -3,7 +3,7 @@ import { DialogClose as BaseDialogClose } from "@sma1lboy/rove-ui/dialog.tsx"
 import { GlassButton, NavButton } from "@sma1lboy/rove-ui/phone.tsx"
 import type { ReactNode } from "react"
 import { t } from "../i18n/index.ts"
-import { useNarrow } from "../layout.ts"
+import { useNarrow } from "../shell/layout.ts"
 import { GLASS_HOVER, PRESS, SQUARE_BAR, glass } from "./glass.ts"
 import { Icon } from "./icon.tsx"
 

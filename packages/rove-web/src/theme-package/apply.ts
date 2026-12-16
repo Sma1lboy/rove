@@ -1,5 +1,5 @@
 import { type ThemePackageManifest, resolveEngineColors } from "@sma1lboy/rove-core/theme/package/index.ts"
-import type { Mode } from "../prefs-theme.ts"
+import type { Mode } from "../settings/prefs-theme.ts"
 import { themeTokensStore } from "./runtime.ts"
 
 const LAYOUT_VARS = ["--radius", "--radius-sm", "--radius-xs", "--hairline", "--tp-pane-gap", "--tp-shell-pad"] as const

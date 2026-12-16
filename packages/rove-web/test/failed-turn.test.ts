@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
-import { failedTurn, modelFailure } from "../src/failed-turn.ts"
-import { unsettled } from "../src/headless-live.ts"
-import type { Entry } from "../src/transcript-data.ts"
+import { failedTurn, modelFailure } from "../src/transcript/failed-turn.ts"
+import { unsettled } from "../src/transcript/headless-live.ts"
+import type { Entry } from "../src/transcript/transcript-data.ts"
 
 const entry = (index: number, role: Entry["role"], text: string, tools: Entry["tools"] = []): Entry => ({
   index,

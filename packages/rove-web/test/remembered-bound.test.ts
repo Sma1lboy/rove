@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { BridgeClient } from "../src/bridge.ts"
-import { lastReply, remember, requestRemembered } from "../src/remembered.ts"
+import { lastReply, remember, requestRemembered } from "../src/lib/remembered.ts"
 
 test("the reply cache keeps the newest 200 and drops the oldest", () => {
   const client = {} as BridgeClient

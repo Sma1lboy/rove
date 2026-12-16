@@ -1,16 +1,16 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { defaultCookieDomain, formatCookieImportError } from "../src/browser-cookies-dialog.tsx"
-import { formatCookieDomainsPreview, resolveInitialSelection } from "../src/browser-import-wizard.tsx"
-import { canFrame } from "../src/browser-url.ts"
+import { defaultCookieDomain, formatCookieImportError } from "../src/browser/browser-cookies-dialog.tsx"
+import { formatCookieDomainsPreview, resolveInitialSelection } from "../src/browser/browser-import-wizard.tsx"
+import { canFrame } from "../src/browser/browser-url.ts"
 import {
   type DesktopBrowserSource,
   browserPanelKey,
   hasDesktopBrowser,
   queueAdoptedTab,
   takeAdoptedTab,
-} from "../src/desktop-browser.ts"
+} from "../src/browser/desktop-browser.ts"
 import { locale } from "../src/i18n/index.ts"
-import { visibleSectionGroups } from "../src/settings-sections.ts"
+import { visibleSectionGroups } from "../src/settings/settings-sections.ts"
 
 const local = { origin: "http://127.0.0.1:7961", hostname: "127.0.0.1" }
 const remote = { origin: "https://rove.example.com", hostname: "rove.example.com" }

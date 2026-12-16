@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { decode } from "../src/term-wire.ts"
+import { decode } from "../src/terminal/term-wire.ts"
 
 describe("term-wire decode", () => {
   test("decodes empty, ASCII, UTF-8, and full 0..255 binary payloads identically to byte values", () => {

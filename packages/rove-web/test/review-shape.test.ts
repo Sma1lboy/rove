@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { effort, foldedByDefault, groupOf, orderByGroup } from "../src/review-shape.ts"
+import { effort, foldedByDefault, groupOf, orderByGroup } from "../src/review/review-shape.ts"
 
 describe("review shape", () => {
   test("files fall into groups; lockfiles and generated output fold by default", () => {

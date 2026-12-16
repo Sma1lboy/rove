@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from "bun:test"
 import { type GroupThread, type GroupTurn, groupMembers } from "@sma1lboy/rove-core/bots/group.ts"
-import { forgetGroup, heldTurns, holdTurns, keepGroup, keptGroup, mergePage } from "../src/bot-group-messages.ts"
+import { forgetGroup, heldTurns, holdTurns, keepGroup, keptGroup, mergePage } from "../src/bots/bot-group-messages.ts"
 
 const members = groupMembers([
   { id: "alfred", taskId: "T-alfred", name: "Alfred" },

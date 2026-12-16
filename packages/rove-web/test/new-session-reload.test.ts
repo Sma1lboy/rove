@@ -46,7 +46,7 @@ test("the open page is remembered for a reload, and forgotten once closed", asyn
 })
 
 test("the global New task opens on No folder; a project's + opens in that project", async () => {
-  const { startNewTask } = await import("../src/new-session-view.tsx")
+  const { startNewTask } = await import("../src/new-session/new-session-view.tsx")
   const { newSession } = await import("../src/ui.ts")
 
   startNewTask()
@@ -61,7 +61,7 @@ test("the global New task opens on No folder; a project's + opens in that projec
 
 test("leaving an action discards its restore point without replacing the ordinary draft", async () => {
   const { openNewSessionFrom, newSession, page, actionDrafts, discardAction } = await import("../src/ui.ts")
-  const { keepDraft, promptDraft } = await import("../src/new-session-draft.ts")
+  const { keepDraft, promptDraft } = await import("../src/new-session/new-session-draft.ts")
   keepDraft("ordinary draft")
   for (const start of [
     { handoff: { taskId: "A", tabId: "tab-2" } },

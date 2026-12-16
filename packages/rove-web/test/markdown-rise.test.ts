@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { risePieces } from "../src/markdown-view.tsx"
+import { risePieces } from "../src/transcript/markdown-view.tsx"
 
 test("a streamed reply never lets CJK punctuation wrap away from the character it belongs to", () => {
   const text = "一直在用旧地址撑着。万一 cloudflared 重启，就会「彻底」连不上(Cloudflare 隧道)访问的“解析”…"

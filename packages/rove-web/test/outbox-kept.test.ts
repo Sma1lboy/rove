@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { keptOutbox } from "../src/outbox.tsx"
+import { keptOutbox } from "../src/transcript/outbox.tsx"
 
 test("messages still waiting when the page reloads come back, and a damaged record is dropped", () => {
   const items = { "t::tab-1": [{ id: 4, text: "later", waits: true }] }

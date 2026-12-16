@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { RenderCell, RenderRow } from "@gespenst/core/headless"
-import { ghosttyScreenRows } from "../src/term-ghostty-screen.ts"
+import { ghosttyScreenRows } from "../src/terminal/term-ghostty-screen.ts"
 
 const style = {
   bold: false,

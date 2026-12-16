@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client"
 import { afterEach, expect, test, vi } from "vitest"
 import { BridgeClient } from "rove-web/src/bridge.ts"
 import { AppModel } from "rove-web/src/model.ts"
-import { ModsView } from "rove-web/src/mods-view.tsx"
+import { ModsView } from "rove-web/src/mods/mods-view.tsx"
 import { modFocus } from "rove-web/src/ui.ts"
 
 vi.hoisted(() => {

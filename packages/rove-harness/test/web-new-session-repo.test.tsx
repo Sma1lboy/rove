@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client"
 import { afterEach, describe, expect, test, vi } from "vitest"
 import { BridgeClient, BridgeRequestError } from "rove-web/src/bridge.ts"
 import { AppModel } from "rove-web/src/model.ts"
-import { NewSessionView } from "rove-web/src/new-session-page.tsx"
+import { NewSessionView } from "rove-web/src/new-session/new-session-page.tsx"
 import { newSession, toasts } from "rove-web/src/ui.ts"
 
 vi.hoisted(() => {

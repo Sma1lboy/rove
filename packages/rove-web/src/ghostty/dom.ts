@@ -7,7 +7,7 @@ import {
   resolveTerminalTheme,
   terminalColorToCss,
 } from "@gespenst/core/headless"
-import { isBrowserReservedKey, macDeleteKey, unshiftedOf } from "../term-keys.ts"
+import { isBrowserReservedKey, macDeleteKey, unshiftedOf } from "../terminal/term-keys.ts"
 import type { TerminalLayout } from "./measure.ts"
 
 export interface DomParts {

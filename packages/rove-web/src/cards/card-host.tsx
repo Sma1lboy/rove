@@ -1,12 +1,12 @@
 import type { DraftVia } from "@sma1lboy/rove-core/cards/cards.ts"
 import { type ReactNode, createContext, useContext, useEffect, useMemo, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { botFaces, botTab, isBot } from "../bots.ts"
-import type { Probe } from "../connectors-github.ts"
+import { botFaces, botTab, isBot } from "../bots/bots.ts"
+import type { Probe } from "../connectors/connectors-github.ts"
+import { requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
-import { deliver } from "../outbox-store.ts"
-import { requestRemembered } from "../remembered.ts"
 import { useStore } from "../store.ts"
+import { deliver } from "../transcript/outbox-store.ts"
 
 export interface CardHost {
   readonly send: (text: string) => Promise<unknown>

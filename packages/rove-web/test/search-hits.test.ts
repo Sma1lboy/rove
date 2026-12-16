@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "bun:test"
-import { type HitState, type Reply, hitSearch } from "../src/search-hits.ts"
+import { type HitState, type Reply, hitSearch } from "../src/lib/search-hits.ts"
 
 const reply = (title: string): Reply => ({
   matches: [{ taskId: title, title, role: "user", at: "2026-11-05T00:00:00Z", snippet: title }],

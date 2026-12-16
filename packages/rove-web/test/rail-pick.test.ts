@@ -3,8 +3,8 @@ import type { MouseEvent } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "../src/i18n/index.ts"
 import type { AppModel } from "../src/model.ts"
-import { pickClick, pickRowMenu, railPick } from "../src/rail-pick.tsx"
-import type { NavRow } from "../src/rail.ts"
+import { pickClick, pickRowMenu, railPick } from "../src/rail/rail-pick.tsx"
+import type { NavRow } from "../src/rail/rail.ts"
 
 const head = (id: string) => ({ kind: "project", id }) as NavRow
 const task = (id: string, extra: Partial<TaskRow> = {}) =>

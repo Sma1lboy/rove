@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { openTodos, todoCount } from "../src/task-todos.ts"
+import { openTodos, todoCount } from "../src/kanban/task-todos.ts"
 
 const todos = [
   { id: "t1", text: "check the migration", done: true },

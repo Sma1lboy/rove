@@ -1,4 +1,4 @@
-import { isTouch } from "../key-hints.ts"
+import { isTouch } from "../keys/key-hints.ts"
 import { createStore } from "../store.ts"
 
 export type BrowserDictation = "auto" | "on" | "off"

@@ -1,13 +1,13 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
-import { pastesFiles } from "../src/attachments.tsx"
-import { composerTakesFocus, focusAfterText, typingGoesToComposer } from "../src/esc-interrupt.ts"
-import { composing } from "../src/ime.ts"
+import { composerTakesFocus, focusAfterText, typingGoesToComposer } from "../src/keys/esc-interrupt.ts"
 import type { AppModel } from "../src/model.ts"
-import { usePromptField } from "../src/prompt-field.ts"
 import { createStore } from "../src/store.ts"
-import { TermComposer } from "../src/term-composer.tsx"
-import { draftKey, getDraft, leftAfterSend, restoreDrafts, setDraft } from "../src/term-drafts.ts"
+import { composing } from "../src/terminal/ime.ts"
+import { TermComposer } from "../src/terminal/term-composer.tsx"
+import { draftKey, getDraft, leftAfterSend, restoreDrafts, setDraft } from "../src/terminal/term-drafts.ts"
+import { pastesFiles } from "../src/transcript/attachments.tsx"
+import { usePromptField } from "../src/transcript/prompt-field.ts"
 
 const before = globalThis.sessionStorage
 const kept = new Map<string, string>()

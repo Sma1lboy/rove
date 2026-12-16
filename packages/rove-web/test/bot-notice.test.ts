@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
-import { botNoticeTab, newBotReplies, openNotice } from "../src/bot-notice.ts"
+import { botNoticeTab, newBotReplies, openNotice } from "../src/bots/bot-notice.ts"
 import type { AppModel } from "../src/model.ts"
 
 const status = {

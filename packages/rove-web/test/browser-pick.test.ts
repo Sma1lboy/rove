@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { PICK_SOURCE, formatPick, paddedRect, reactOf, selectorOf } from "../src/browser-pick-page.ts"
+import { PICK_SOURCE, formatPick, paddedRect, reactOf, selectorOf } from "../src/browser/browser-pick-page.ts"
 
 interface Fake {
   tagName: string

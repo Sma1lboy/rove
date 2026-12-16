@@ -4,9 +4,9 @@ import { createRoot } from "react-dom/client"
 import { afterEach, expect, test, vi } from "vitest"
 import { BridgeClient } from "rove-web/src/bridge.ts"
 import { AppModel } from "rove-web/src/model.ts"
-import { openTaskRow } from "rove-web/src/rail-keys.ts"
+import { openTaskRow } from "rove-web/src/rail/rail-keys.ts"
 import { page } from "rove-web/src/ui.ts"
-import { Workspace } from "rove-web/src/workspace-view.tsx"
+import { Workspace } from "rove-web/src/shell/workspace-view.tsx"
 
 vi.hoisted(() => {
   for (const name of ["localStorage", "sessionStorage"]) {
