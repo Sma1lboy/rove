@@ -63,7 +63,7 @@ var ROVE_I18N = (function () {
     'ex.other': '看看别的',
     'bot.tag.rove': '照看你的 Rove。',
     'bot.q.rove': '手机怎么配对？',
-    'bot.a.rove': '在电脑上打开「连接器」，选「其他设备」，再点「配对设备」。',
+    'bot.a.rove': '在电脑上打开「连接器」，选「其他设备」，再点「显示配对码」。',
     'bot.tag.morning-brief': '看看哪些事等你决定。',
     'bot.q.morning-brief': '今天有什么要我处理？',
     'bot.a.morning-brief': '退款那个会话在等你回答。PR #228 有一项检查没过，PR #226 可以审了。',
@@ -144,7 +144,7 @@ var ROVE_I18N = (function () {
     'ex.other': 'Try another',
     'bot.tag.rove': 'Manage your workspace.',
     'bot.q.rove': 'How do I pair my phone?',
-    'bot.a.rove': 'Open Connectors on your computer, choose Other devices, then click Pair a device.',
+    'bot.a.rove': 'Open Connectors on your computer, choose Other devices, then click Show code.',
     'bot.tag.morning-brief': 'See what needs a decision.',
     'bot.q.morning-brief': 'What needs my attention?',
     'bot.a.morning-brief': 'The refund session needs your answer. PR #228 failed a check. PR #226 is ready for review.',
@@ -283,11 +283,13 @@ var ROVE_I18N = (function () {
         copyBtn('rove bot install <url>') + '<p class="pick-after">' + t('pick.ownafter') + '</p>';
       return;
     }
-    var gone = it.id !== 'rove' && (!it.package || packages[it.id] === 'gone');
+    var hasPackage = typeof it.package === 'string' && it.package !== '';
+    var installable = it.id === 'rove' || hasPackage;
+    var gone = !installable || (it.id !== 'rove' && packages[it.id] === 'gone');
     pickEl.innerHTML = '<div class="pick-name">' + face(it, 'face') + '<div><h2>' + esc(it.name) + '</h2><p>' + esc(tagOf(it).replace(/[.。]$/, '') + ' · ' + byOf(it)) + '</p></div></div>' +
-      '<p class="pick-trust">' + (it.package ? '<button class="linkish" type="button" data-read aria-expanded="' + open + '" aria-controls="instr">' + esc(t(open ? 'pick.hide' : 'pick.read')) + '</button>' : '') + '<span>' + esc(t('pick.risk')) + '</span></p>' +
+      '<p class="pick-trust">' + (hasPackage ? '<button class="linkish" type="button" data-read aria-expanded="' + open + '" aria-controls="instr">' + esc(t(open ? 'pick.hide' : 'pick.read')) + '</button>' : '') + '<span>' + esc(t('pick.risk')) + '</span></p>' +
       (open ? '<div class="instr" id="instr" tabindex="0">' + instructions(it) + '</div>' : '') +
-      copyBtn(installCmd(it), gone) +
+      (installable ? copyBtn(installCmd(it), gone) : '') +
       '<p class="pick-after">' + esc(t(gone ? 'pick.gone' : 'pick.after')) + '</p>';
   }
 
@@ -370,7 +372,7 @@ var ROVE_I18N = (function () {
     fetch('/bots.json')
       .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
       .then(function (list) {
-        items = Array.isArray(list) ? list : [];
+        items = (Array.isArray(list) ? list : []).filter(function (it) { return it && typeof it.id === 'string' && it.id; });
         state = 'ready';
         picked = fromHash() || (items.some(function (it) { return it.id === FIRST; }) ? FIRST : items.length ? items[0].id : '');
       })

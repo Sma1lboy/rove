@@ -191,6 +191,17 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     for (const row of chat.connectors) if (isObj(row) && row.id === args.id) row.botTaskId = args.botTaskId ?? null
     return {}
   }
+  const github = ops["github.status"]
+  if (op === "github.logout" && isObj(github) && isObj(github.status)) {
+    ops["github.status"] = { status: { ...github.status, account: null, login: null } }
+    return { ok: true, result: null }
+  }
+  if (op === "e2b.connect" || op === "e2b.disconnect") {
+    const on = op === "e2b.connect"
+    const status = { ...(isObj(ops["e2b.status"]) ? ops["e2b.status"] : {}), key: on ? "saved" : null }
+    ops["e2b.status"] = status
+    return status
+  }
   if (longDemo && op === "output.read" && args.taskId === LONG_CHAT.taskId)
     return longChatRead(args.cursor) as unknown as Json
   let entry: Json = ops[op] ?? {}

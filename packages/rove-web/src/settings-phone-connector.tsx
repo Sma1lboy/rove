@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { type ReactNode, useRef, useState } from "react"
 import { type PairedPhone, describeAgent, roveAppOf } from "rove-bridge/protocol"
 import { renderSVG } from "uqr"
 import { t, useLocale } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
 import { phoneLabel } from "./phone-label.ts"
+import { useRemembered } from "./remembered.ts"
 import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { cn } from "./ui/cn.ts"
@@ -19,19 +20,13 @@ import {
   PhoneConnectorSection,
   PhoneConnectorStackRow,
 } from "./ui/connectors-phone.tsx"
+import { CONNECTOR_ACTIONS } from "./ui/connectors.ts"
 import { CopiedLabel, CopiedNote, CopyButton, useCopied, writeClipboard } from "./ui/copy-button.tsx"
 import { errorText } from "./ui/dialogs.tsx"
 import { Dots } from "./ui/dots.tsx"
+import { Icon } from "./ui/icon.tsx"
 import { PhoneGroup } from "./ui/phone.tsx"
-import {
-  BENTO,
-  SETTINGS_GROUP_HINT,
-  SETTINGS_GROUP_LABEL,
-  SETTINGS_NAME,
-  SETTINGS_NOTE,
-  bentoCardClass,
-  foldClass,
-} from "./ui/settings.ts"
+import { SETTINGS_NAME, SETTINGS_NOTE, bentoCardClass, foldClass } from "./ui/settings.ts"
 import { SectionPending, staleClass } from "./ui/stale.tsx"
 import { day, dayClock as time } from "./when.ts"
 
@@ -55,26 +50,8 @@ function deviceLabel(userAgent: string | undefined): string | null {
 }
 
 function usePairedPhones(model: AppModel) {
-  const [phones, setPhones] = useState<readonly PairedPhone[] | null>(null)
-  const [failed, setFailed] = useState<string | null>(null)
-  const load = useCallback(async () => {
-    try {
-      setPhones((await model.client.request<{ phones: PairedPhone[] }>("phone.list")).phones)
-      setFailed(null)
-    } catch (err) {
-      setFailed(err instanceof Error ? err.message : String(err))
-    }
-  }, [model])
-  useEffect(() => {
-    const id = window.setInterval(() => void load(), PHONES_POLL_MS)
-    const off = model.client.onOpen(() => void load())
-    void load()
-    return () => {
-      window.clearInterval(id)
-      off()
-    }
-  }, [model, load])
-  return { phones, failed, load }
+  const read = useRemembered<{ phones: PairedPhone[] }>(model, "phone.list", undefined, { poll: PHONES_POLL_MS })
+  return { phones: read.value?.phones ?? null, failed: read.failed ? (read.error ?? "") : null, load: read.reload }
 }
 
 function PhoneRow({ phone, model, onForgot }: { phone: PairedPhone; model: AppModel; onForgot: () => void }) {
@@ -191,18 +168,19 @@ function PairCode({ pairing, narrow = false }: { pairing: Pairing; narrow?: bool
   )
 }
 
-export function PhoneConnector({ model }: { model: AppModel }) {
+export function PhoneConnector({ model, example }: { model: AppModel; example?: ReactNode }) {
   const narrow = useNarrow()
   const { phones, failed, load } = usePairedPhones(model)
   const [open, setOpen] = useState(false)
   const card = useRef<HTMLDivElement>(null)
   const [pairing, setPairing] = useState<Pairing | null>(null)
+  const showExample = !open && !phones?.length && !!example
   const show = async () => {
     setPairing(null)
     setOpen(true)
     try {
       setPairing(await model.client.request<Pairing>("phone.pair"))
-      void load()
+      load()
     } catch (err) {
       setOpen(false)
       toast(c("phoneFailed", { error: errorText(err) }), "error")
@@ -210,9 +188,14 @@ export function PhoneConnector({ model }: { model: AppModel }) {
   }
   if (narrow) {
     return (
-      <PhoneConnectorSection label={c("phone")} hint={c("phoneHint")}>
+      <PhoneConnectorSection>
         <PhoneGroup>
-          <PhoneConnectorHeader title={c("phoneTitle")} note={c("phoneNote")} />
+          <PhoneConnectorHeader
+            icon={<Icon name="device-mobile" size="xl" />}
+            title={c("phone")}
+            note={c("phoneNote")}
+          />
+          {showExample && <div className="px-3 py-2.5">{example}</div>}
           {open && (
             <div className="flex flex-col items-center gap-3 px-3 py-3 text-center">
               {pairing ? (
@@ -246,12 +229,12 @@ export function PhoneConnector({ model }: { model: AppModel }) {
               rows={1}
               row="h-14"
               className="px-3"
-              onRetry={() => void load()}
+              onRetry={() => load()}
             />
           )}
           {phones?.map((phone) => (
             <div key={phone.device} className={staleClass(false)}>
-              <PhoneRow phone={phone} model={model} onForgot={() => void load()} />
+              <PhoneRow phone={phone} model={model} onForgot={() => load()} />
             </div>
           ))}
         </PhoneGroup>
@@ -259,72 +242,65 @@ export function PhoneConnector({ model }: { model: AppModel }) {
     )
   }
   return (
-    <section className="flex flex-col pt-4">
-      <h2 className={SETTINGS_GROUP_LABEL}>{c("phone")}</h2>
-      <p className={SETTINGS_GROUP_HINT}>{c("phoneHint")}</p>
-      <div className={BENTO}>
-        <div className={bentoCardClass(true)} ref={card}>
-          <ConnectorHead name={c("phoneTitle")} note={c("phoneNote")}>
-            {open ? (
-              <Button onClick={() => setOpen(false)}>{c("phoneHide")}</Button>
-            ) : (
-              <Button tone="primary" onClick={() => void show()}>
-                {c("phoneShow")}
-              </Button>
-            )}
-          </ConnectorHead>
-          <div
-            className={foldClass(open)}
-            inert={!open}
-            onTransitionEnd={(e) => {
-              if (e.target !== e.currentTarget) return
-              if (open) card.current?.scrollIntoView({ block: "nearest", behavior: "smooth" })
-              else setPairing(null)
-            }}
-          >
-            <div className="min-h-0 overflow-hidden">
-              <div className="flex flex-wrap items-start gap-4 pt-1">
-                {pairing ? (
-                  <img
-                    className="size-48 flex-none rounded-sm bg-white p-2 motion-safe:animate-qr-in"
-                    alt={c("phoneQrAlt")}
-                    src={`data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(pairing.link, { blackColor: "#000", whiteColor: "#fff" }))}`}
-                  />
-                ) : (
-                  <output className="flex size-48 flex-none flex-col items-center justify-center gap-2 rounded-sm border-hairline border-dashed border-line text-meta text-muted-foreground">
-                    <Dots />
-                    {c("phoneMaking")}
-                  </output>
-                )}
-                {pairing && (
-                  <div className="flex min-w-0 flex-1 flex-col gap-2 text-meta text-muted-foreground motion-safe:animate-rise-in">
-                    <PairCode pairing={pairing} />
-                    <p>{c("phoneSecret")}</p>
-                    <p>{c("phoneDevice", { device: pairing.device })}</p>
-                  </div>
-                )}
-              </div>
+    <section>
+      <div className={bentoCardClass()} ref={card}>
+        <ConnectorHead mark={<Icon name="device-mobile" size="xl" />} name={c("phone")} note={c("phoneNote")} />
+        {showExample && example}
+        <div className={CONNECTOR_ACTIONS}>
+          {open ? (
+            <Button onClick={() => setOpen(false)}>{c("phoneHide")}</Button>
+          ) : (
+            <Button tone="primary" onClick={() => void show()}>
+              {c("phoneShow")}
+            </Button>
+          )}
+          <span className={SETTINGS_NOTE}>{c("phoneApprove")}</span>
+        </div>
+        <div
+          className={foldClass(open)}
+          inert={!open}
+          onTransitionEnd={(e) => {
+            if (e.target !== e.currentTarget) return
+            if (open) card.current?.scrollIntoView({ block: "nearest", behavior: "smooth" })
+            else setPairing(null)
+          }}
+        >
+          <div className="min-h-0 overflow-hidden">
+            <div className="flex flex-wrap items-start gap-4 pt-1">
+              {pairing ? (
+                <img
+                  className="size-48 flex-none rounded-sm bg-white p-2 motion-safe:animate-qr-in"
+                  alt={c("phoneQrAlt")}
+                  src={`data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(pairing.link, { blackColor: "#000", whiteColor: "#fff" }))}`}
+                />
+              ) : (
+                <output className="flex size-48 flex-none flex-col items-center justify-center gap-2 rounded-sm border-hairline border-dashed border-line text-meta text-muted-foreground">
+                  <Dots />
+                  {c("phoneMaking")}
+                </output>
+              )}
+              {pairing && (
+                <div className="flex min-w-0 flex-1 flex-col gap-2 text-meta text-muted-foreground motion-safe:animate-rise-in">
+                  <PairCode pairing={pairing} />
+                  <p>{c("phoneSecret")}</p>
+                  <p>{c("phoneDevice", { device: pairing.device })}</p>
+                </div>
+              )}
             </div>
           </div>
-          {phones === null && (
-            <SectionPending
-              failed={failed !== null}
-              error={failed ?? ""}
-              rows={1}
-              row="h-14"
-              onRetry={() => void load()}
-            />
-          )}
-          {phones && phones.length > 0 && (
-            <ul
-              className={`m-0 flex list-none flex-col border-t-hairline border-t-line p-0 [&>li+li]:border-t-hairline [&>li+li]:border-t-line ${staleClass(false)}`}
-            >
-              {phones.map((phone) => (
-                <PhoneRow key={phone.device} phone={phone} model={model} onForgot={() => void load()} />
-              ))}
-            </ul>
-          )}
         </div>
+        {phones === null && (
+          <SectionPending failed={failed !== null} error={failed ?? ""} rows={1} row="h-14" onRetry={() => load()} />
+        )}
+        {phones && phones.length > 0 && (
+          <ul
+            className={`m-0 flex list-none flex-col border-t-hairline border-t-line p-0 [&>li+li]:border-t-hairline [&>li+li]:border-t-line ${staleClass(false)}`}
+          >
+            {phones.map((phone) => (
+              <PhoneRow key={phone.device} phone={phone} model={model} onForgot={() => load()} />
+            ))}
+          </ul>
+        )}
       </div>
     </section>
   )

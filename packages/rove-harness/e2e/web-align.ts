@@ -3,6 +3,7 @@ import { join, resolve } from "node:path"
 import { type Page, chromium } from "@playwright/test"
 import { expectExternalOnBotSide } from "./web-align-chat.ts"
 import { type AlignFinding, measureAlignment, measureIconInk, measureOverflow, measureRowInk } from "./web-align-page.ts"
+import { SCENES } from "./web-align-scenes.ts"
 
 const WEB = resolve(import.meta.dirname, "../../rove-web")
 const AUDIT = process.argv.includes("--audit")
@@ -18,96 +19,18 @@ const SIZES = {
 } as const
 type Size = keyof typeof SIZES
 
-interface Scene {
-  readonly name: string
-  readonly steps: readonly string[]
-  readonly phone?: readonly string[] | null
-}
-const SCENES: readonly Scene[] = [
-  { name: "home", steps: [] },
-  { name: "archive", steps: ["payments-api", "Archived 1"] },
-  { name: "archive-active", steps: ["payments-api", "Select"] },
-  { name: "bot-chat", steps: ["Alfred"] },
-  { name: "bot-message-menu", steps: ["Alfred", "menu:Confirm item 1."] },
-  { name: "bot-panel", steps: ["Alfred", "Bot"] },
-  { name: "bot-panel-context", steps: ["Alfred", "Bot", "24% used"] },
-  { name: "bot-panel-stopped", steps: ["Alfred", "Bot", "1 more stopped"] },
-  { name: "panel-context", steps: ["Alfred", "Context"], phone: null },
-  { name: "memory-append", steps: ["Alfred", "Bot", "Edit MEMORY.md"] },
-  { name: "memory-filter", steps: ["Alfred", "Bot", "Expand MEMORY.md"] },
-  { name: "panel-files", steps: ["Alfred", "Files"], phone: null },
-  {
-    name: "panel-files-background",
-    steps: ["Alfred", "Files", "bun run dev --port 5173 --host 0.0.0.0"],
-    phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "bun run dev --port 5173 --host 0.0.0.0"],
-  },
-  { name: "session-overlap", steps: ["Fix flaky refund webhook test", "Diff"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Diff"] },
-  { name: "panel-diff", steps: ["Alfred", "Diff"], phone: null },
-  { name: "bot-file-draft", steps: ["Alfred", "Bot", "Edit MEMORY.md"] },
-  { name: "panel-browser", steps: ["Alfred", "Browser"], phone: null },
-  { name: "engine-menu", steps: ["Alfred", "Claude · Engine default"], phone: null },
-  { name: "session-recap", steps: ["payments-api"], phone: ["View all sessions"] },
-  { name: "fork-composer", steps: ["menu:Verify refund webhook signatures", "Fork into a new worktree"] },
-  { name: "run-again", steps: ["menu:Verify refund webhook signatures", "Run again"] },
-  { name: "retry-edited", steps: ["menu:Verify refund webhook signatures", "More", "Retry with edited prompt…"] },
-  { name: "resume-handoff", steps: ["menu:Verify refund webhook signatures", "Continue in another engine…"] },
-  { name: "handoff", steps: ["menu:Fix flaky refund webhook test", "Continue in another engine…"] },
-  { name: "session-setup", steps: ["Prepare payment retries"] },
-  { name: "session-opening", steps: ["Add retry backoff"] },
-  { name: "session-terminal", steps: ["Add pagination to invoices"] },
-  {
-    name: "session-chat",
-    steps: ["Fix flaky refund webhook test", "Chat"],
-    phone: ["Fix flaky refund webhook test", "Views: Terminal", "Chat"],
-  },
-  {
-    name: "session-chat-open",
-    steps: ["Fix flaky refund webhook test", "Chat", "3 tool calls"],
-    phone: ["Fix flaky refund webhook test", "Views: Terminal", "Chat", "3 tool calls"],
-  },
-  { name: "routine-tab", steps: ["Routines", "Friday week review"] },
-  { name: "routine-tab-open", steps: ["Routines", "Friday week review", "run:tab-2"] },
-  { name: "new-folder", steps: ["Choose folder"], phone: null },
-  { name: "new-engine", steps: ["Claude"], phone: null },
-  { name: "new-advanced", steps: [] },
-  { name: "new-mode", steps: ["Advanced", "Default"], phone: null },
-  { name: "new-error", steps: [] },
-  { name: "kanban", steps: ["Kanban"], phone: ["Mods", "Kanban"] },
-  { name: "routines", steps: ["Routines"] },
-  { name: "routine-edit", steps: ["Routines", "docs link check", "Edit"], phone: ["Routines", "docs link check", "More actions", "Edit routine"] },
-  { name: "routine-delivery", steps: ["Routines", "Morning brief: PRs, CI, inbox", "Routine-owned standing session"] },
-  { name: "bot-routine-open", steps: ["Alfred", "Bot", "Morning brief: PRs, CI, inbox"] },
-  { name: "bot-new-routine", steps: ["Alfred", "Bot", "New routine"] },
-  { name: "connectors", steps: ["Connectors"] },
-  { name: "routine-no-runs", steps: ["Routines", "Morning brief: PRs, CI, inbox"] },
-  { name: "issues", steps: ["Issues"], phone: ["Mods", "Issues"] },
-  { name: "mod-menu", steps: ["Dispatch", "Repo default"], phone: ["Mods", "Dispatch", "Repo default"] },
-  { name: "mods", steps: ["Mods"] },
-  { name: "inbox", steps: ["Inbox 9"] },
-  { name: "inbox-bot", steps: ["6 waiting on you"] },
-  { name: "bots", steps: ["Bots"] },
-  { name: "bot-group-new", steps: ["Bots", "New group"] },
-  { name: "bot-group-chat", steps: ["Bots", "Groups", "Release planning"] },
-  { name: "bot-group-mention", steps: ["Bots", "Groups", "Release planning", "Mention a bot"] },
-  { name: "bot-group-invite", steps: ["Alfred", "Add to group"] },
-  { name: "bot-group-rail", steps: ["Release planning"] },
-  { name: "bot-group-rail-new", steps: ["Collapse Bots", "New group", "Alfred", "Yuzu", "Start chat"] },
-  { name: "bot-group-details", steps: ["Release planning", "Group actions", "Group info"] },
-  { name: "bot-group-say", steps: ["Release planning"] },
-  { name: "bot-group-new-bot-return", steps: ["Bots", "New group", "Make a new bot", "Cancel"] },
-  { name: "bot-group-dissolve", steps: ["Release planning", "Group actions", "Dissolve group", "Dissolve"] },
-  { name: "bot-unread", steps: ["Alfred"] },
-  { name: "add-bot", steps: ["Add bot"] },
-  { name: "group-sort", steps: ["Group and sort"] },
-  { name: "computers", steps: ["Switch computer or pair another"] },
-  ...["General", "Appearance", "Notifications", "Keybindings", "Voice", "About"].map(
-    (tab) => ({ name: `settings-${tab.toLowerCase().replace(/\W+/g, "-")}`, steps: ["Settings", tab] }),
-  ),
-]
 
 async function click(page: Page, label: string): Promise<void> {
   if (label.startsWith("menu:")) {
     await page.getByText(label.slice(5), {exact:true}).first().click({button:"right",timeout: STEP_MS})
+    return
+  }
+  if (label.startsWith("pick:")) {
+    const id = label.slice(5)
+    await page.locator(`[data-pick="${id}"]`).click({ timeout: STEP_MS })
+    await page.locator(`[data-pick="${id}"][aria-pressed="true"]`).waitFor({ timeout: STEP_MS })
+    const panel = page.locator(`[data-connector="${id}"], [data-role-card="${id}"]`)
+    await panel.filter({ hasNot: page.locator('[aria-busy="true"]') }).waitFor({ timeout: STEP_MS })
     return
   }
   if (label.startsWith("run:")) {

@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react"
+import { type ReactNode, useEffect, useState } from "react"
 import { connectorsChanged } from "./connectors-status.ts"
 import { t } from "./i18n/index.ts"
 import { useNarrow } from "./layout.ts"
 import type { AppModel } from "./model.ts"
-import { lastReply, requestRemembered } from "./remembered.ts"
+import { lastReply, remember, requestRemembered } from "./remembered.ts"
 import { useStore } from "./store.ts"
 import { Button } from "./ui/button.tsx"
 import { ConfirmInline } from "./ui/confirm-inline.tsx"
@@ -23,7 +23,7 @@ export interface E2bStatus {
 
 const c = (key: string): string => t(`settings.connectors.${key}`)
 
-export function E2bConnector({ model }: { model: AppModel }) {
+export function E2bConnector({ model, example }: { model: AppModel; example?: ReactNode }) {
   const narrow = useNarrow()
   const [status, setStatus] = useState<E2bStatus | null>(() => lastReply<E2bStatus>(model, "e2b.status") ?? null)
   const [key, setKey] = useState("")
@@ -58,7 +58,7 @@ export function E2bConnector({ model }: { model: AppModel }) {
     setBusy(true)
     setError(null)
     try {
-      setStatus(await model.client.request<E2bStatus>(op, args))
+      setStatus(remember(model, "e2b.status", undefined, await model.client.request<E2bStatus>(op, args)))
       setStale(false)
       setKey("")
       setConfirming(false)
@@ -85,6 +85,7 @@ export function E2bConnector({ model }: { model: AppModel }) {
             badge={status?.key ? c(`e2bFrom.${status.key}`) : undefined}
             note={c("e2bHint")}
           />
+          {!status?.key && example && <div className="px-3 py-2.5">{example}</div>}
           {!status && (
             <SectionPending failed={failed !== null} error={failed ?? ""} rows={2} className="px-3" onRetry={retry} />
           )}
@@ -188,36 +189,28 @@ export function E2bConnector({ model }: { model: AppModel }) {
             )}
           </span>
         )}
-        {!status && (
-          <SectionPending
-            failed={failed !== null}
-            error={failed ?? ""}
-            rows={1}
-            row="h-8"
-            className="w-56"
-            onRetry={retry}
-          />
-        )}
-        {status && !status.key && (
-          <span className="flex min-w-0 items-stretch gap-2.5">
-            <input
-              className={`${SETTINGS_INPUT} w-56 w-narrow:min-w-0 w-narrow:flex-1`}
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              aria-label={c("e2bKeyField")}
-              placeholder={c("e2bKeyField")}
-              value={key}
-              disabled={busy}
-              onChange={(e) => setKey(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && connect()}
-            />
-            <Button tone="primary" disabled={busy || !key.trim()} onClick={connect}>
-              {busy ? c("e2bChecking") : c("e2bConnect")}
-            </Button>
-          </span>
-        )}
       </ConnectorHead>
+      {!status?.key && example}
+      {!status && <SectionPending failed={failed !== null} error={failed ?? ""} rows={1} row="h-8" onRetry={retry} />}
+      {status && !status.key && (
+        <div className="flex min-w-0 items-stretch gap-2.5">
+          <input
+            className={`${SETTINGS_INPUT} min-w-0 flex-1`}
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            aria-label={c("e2bKeyField")}
+            placeholder={c("e2bKeyField")}
+            value={key}
+            disabled={busy}
+            onChange={(e) => setKey(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && connect()}
+          />
+          <Button tone="primary" disabled={busy || !key.trim()} onClick={connect}>
+            {busy ? c("e2bChecking") : c("e2bConnect")}
+          </Button>
+        </div>
+      )}
       {status && !status.key && (
         <p className={`m-0 ${SETTINGS_NOTE}`}>
           {c("e2bGetKey")}{" "}

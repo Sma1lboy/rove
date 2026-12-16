@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import type { BridgeClient } from "./bridge.ts"
 import { currentComputer } from "./computers.ts"
 import { everyVisible } from "./every-visible.ts"
@@ -11,6 +11,8 @@ const replies = new WeakMap<BridgeClient, Map<string, unknown>>()
 const inflight = new WeakMap<BridgeClient, Map<string, Promise<unknown>>>()
 
 const MAX_REPLIES = 200
+
+const watchers = new Map<string, Set<() => void>>()
 
 const KEPT_OPS: ReadonlySet<string> = new Set([
   "hello",
@@ -28,6 +30,8 @@ const KEPT_OPS: ReadonlySet<string> = new Set([
   "github.status",
   "e2b.status",
   "connectors.chat",
+  "phone.list",
+  "plugins.list",
   "machines.list",
   "background.list",
 ])
@@ -90,7 +94,22 @@ export function remember<T>(source: Source, op: string, params: Record<string, u
     byKey.delete(oldest)
   }
   keep(op, key, value)
+  for (const tell of watchers.get(key) ?? []) tell()
   return value
+}
+
+export function useLastReply<T>(source: Source, op: string, params?: Record<string, unknown>): T | undefined {
+  const key = keyOf(op, params)
+  const read = () => lastReply<T>(source, op, params)
+  const subscribe = useCallback(
+    (tell: () => void) => {
+      const told = watchers.get(key) ?? new Set()
+      watchers.set(key, told.add(tell))
+      return () => void told.delete(tell)
+    },
+    [key],
+  )
+  return useSyncExternalStore(subscribe, read, read)
 }
 
 export function requestRemembered<T>(source: Source, op: string, params?: Record<string, unknown>): Promise<T> {

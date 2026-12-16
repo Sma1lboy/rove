@@ -194,8 +194,6 @@ export const en = {
     noMatch: "No matching bots.",
     noHidden: "No hidden bots.",
     noVisible: "All bots are hidden.",
-    introHead: "A bot is an agent that stays",
-    intro: "It keeps its own chat and memory, and does one kind of work for you day after day.",
     beta: "Beta",
     hello:
       "OK, starting over. I no longer remember what we just talked about, but I still know who I am and what I have learned from you. What would you like to do next?",
@@ -444,8 +442,6 @@ export const zh: typeof en = {
     noMatch: "没有匹配的 Bot。",
     noHidden: "没有隐藏的 Bot。",
     noVisible: "所有 Bot 都已隐藏。",
-    introHead: "Bot 是一个常驻的 agent",
-    intro: "它有自己的聊天和记忆，每天替你做同一类事。",
     beta: "Beta",
     hello: "好，从头开始。刚才聊的内容我不记得了，但我是谁、跟你学到过什么，都还在。接下来想做点什么？",
     endpoint: "Claude Bot",

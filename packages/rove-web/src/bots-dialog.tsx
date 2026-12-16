@@ -7,6 +7,7 @@ import {
   type BotRole,
   ROLES,
   ROLE_IDS,
+  type RoleWithLook,
   type Start,
   botOp,
   botRequest,
@@ -122,7 +123,7 @@ function BotDefaults({
   )
 }
 
-function NewBotDialog({ model, back }: { model: AppModel; back?: BotReturn }) {
+function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotReturn; first?: Start | RoleWithLook }) {
   const made = useRef<string | null>(null)
   useEffect(() => {
     if (!back) return
@@ -137,19 +138,25 @@ function NewBotDialog({ model, back }: { model: AppModel; back?: BotReturn }) {
   const bots = (payload?.tasks ?? []).filter(isBot)
   const hiddenRove = payload?.archived?.some((task) => isBot(task) && ROVE_HOME.test(task.repo))
   const hasRove = bots.some((task) => ROVE_HOME.test(task.repo))
-  const [start, setStart] = useState<Start | null>(null)
-  const [name, setName] = useState("")
-  const [purpose, setPurpose] = useState("")
+  const faces = useStore(botFaces)
+  const [seed] = useState(() => {
+    if (!first) return null
+    const taken = bots.map((task) => task.label)
+    if (typeof first === "string") return botStart(first, taken)
+    return roleStart(first.role, taken, first.look)
+  })
+  const [start, setStart] = useState<Start | null>(typeof first === "object" ? "own" : (first ?? null))
+  const [name, setName] = useState(seed?.name ?? "")
+  const [purpose, setPurpose] = useState(seed?.purpose ?? "")
   const [looks, setLooks] = useState(false)
   const { engine, picker } = useNewBotEngine(model)
-  const [look, setLook] = useState<BotLook>(FIRST_LOOK)
+  const [look, setLook] = useState<BotLook>(seed?.look ?? FIRST_LOOK)
   const [checkins, setCheckins] = useState(true)
   const [asks, setAsks] = useState(false)
   const { roles, unread } = useRoles(model)
-  const [mine, setMine] = useState<BotRole | null>(null)
-  const [given, setGiven] = useState("")
+  const [mine, setMine] = useState<BotRole | null>(typeof first === "object" ? first.role : null)
+  const [given, setGiven] = useState(seed?.purpose.trim() ?? "")
   const [allRoles, setAllRoles] = useState(false)
-  const faces = useStore(botFaces)
   const roleLook = roleLooks(
     roles.length,
     bots.map((task) => faces[task.id]?.look),
@@ -399,7 +406,9 @@ function NewBotDialog({ model, back }: { model: AppModel; back?: BotReturn }) {
   )
 }
 
-export function openNewBot(model: AppModel, back?: BotReturn): void {
+export const isRoveHome = (repo: string): boolean => ROVE_HOME.test(repo)
+
+export function openNewBot(model: AppModel, back?: BotReturn, first?: Start | RoleWithLook): void {
   warmBotParts()
-  dialog.set(<NewBotDialog model={model} back={back} />)
+  dialog.set(<NewBotDialog model={model} back={back} first={first} />)
 }

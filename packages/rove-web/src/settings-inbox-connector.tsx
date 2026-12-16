@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { type ReactNode, useEffect, useState } from "react"
 import { t } from "./i18n/index.ts"
 import {
   BindDialog,
@@ -22,22 +22,15 @@ import { dialog, page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { ConfirmInline } from "./ui/confirm-inline.tsx"
 import { ConnectorHead } from "./ui/connector-head.tsx"
+import { CONNECTOR_ACTIONS } from "./ui/connectors.ts"
 import { DialogShell, errorText } from "./ui/dialogs.tsx"
 import { ErrorLine } from "./ui/error-line.tsx"
 import { Fact } from "./ui/fact.tsx"
 import { FIELD, FIELD_LABEL } from "./ui/form.ts"
+import { Icon } from "./ui/icon.tsx"
 import { DIALOG_BODY } from "./ui/overlay.ts"
 import { Select } from "./ui/select.tsx"
-import {
-  BENTO,
-  ENG_FACTS,
-  SETTINGS_GROUP_HINT,
-  SETTINGS_GROUP_LABEL,
-  SETTINGS_INPUT,
-  SETTINGS_NOTE,
-  TOKEN_RECENT_ROW,
-  bentoCardClass,
-} from "./ui/settings.ts"
+import { BENTO, ENG_FACTS, SETTINGS_INPUT, SETTINGS_NOTE, TOKEN_RECENT_ROW, bentoCardClass } from "./ui/settings.ts"
 import { SectionPending, staleClass } from "./ui/stale.tsx"
 import { ACTIONS } from "./ui/text.ts"
 import { dayClock, weekdayDayClock } from "./when.ts"
@@ -344,7 +337,7 @@ function TokenCard({
   )
 }
 
-export function InboxConnector({ model }: { model: AppModel }) {
+export function InboxConnector({ model, example }: { model: AppModel; example?: ReactNode }) {
   const narrow = useNarrow()
   const { client } = model
   const [status, setStatus] = useState(() => lastReply<InboxStatus>(client, "inbox.status") ?? null)
@@ -389,6 +382,7 @@ export function InboxConnector({ model }: { model: AppModel }) {
   if (narrow) {
     return (
       <InboxConnectorPhone
+        example={example}
         status={status}
         stale={stale}
         failed={failed}
@@ -409,16 +403,16 @@ export function InboxConnector({ model }: { model: AppModel }) {
   }
   const address = status?.address
   return (
-    <section className="flex flex-col pt-4">
-      <h2 className={SETTINGS_GROUP_LABEL}>{c("inbox")}</h2>
-      <p className={SETTINGS_GROUP_HINT}>{c("inboxHint")}</p>
+    <section>
       <div className={`${BENTO} ${status ? staleClass(stale) : ""}`} aria-busy={(status && stale) || undefined}>
         <div className={bentoCardClass(true)}>
-          <ConnectorHead name={c("inboxTitle")} note={c("inboxNote")}>
+          <ConnectorHead mark={<Icon name="inbox" size="xl" />} name={c("inboxTitle")} note={c("inboxNote")} />
+          {!status?.tokens.length && example}
+          <div className={CONNECTOR_ACTIONS}>
             <Button tone="primary" onClick={() => dialog.set(<NewTokenDialog model={model} />)}>
               {c("inboxNew")}
             </Button>
-          </ConnectorHead>
+          </div>
           {address ? (
             <dl className={ENG_FACTS}>
               <Fact term={c("inboxAddress")}>

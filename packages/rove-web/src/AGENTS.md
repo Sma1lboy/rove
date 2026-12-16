@@ -82,7 +82,7 @@ A region that shows something read from the bridge has three looks and no others
 - A failure names the two elements and writes `<view>.marked.png` with both outlined. Fix it by making both use the same `src/ui` primitive or token, not by nudging one number. Do not add to `KNOWN_ON_MAIN_ONLY_SHRINKS` in `packages/rove-harness/e2e/web-align.ts`; that list only shrinks.
 - Mark a toolbar with `data-align-controls` when its buttons, search fields and tab groups should share a height. The browser check compares visible controls on the same line, including wrapped fields.
 - Things that must start on one vertical line but sit too far apart in the tree for the check to pair them: put `data-align-left="<name>"` on each and `data-align-scope` on their common container. Side panels do this (`"panel"`: column title and view body, both on `PANEL_GUTTER`).
-- A new surface, row kind or state goes into the demo fixture (`packages/rove-web/src/demo/`) and, when it needs a click to reach, into `SCENES` in `web-align.ts`. What the demo cannot show, the check cannot guard.
+- A new surface, row kind or state goes into the demo fixture (`packages/rove-web/src/demo/`) and, when it needs a click to reach, into `SCENES` in `web-align-scenes.ts`. What the demo cannot show, the check cannot guard.
 - Legitimate exception (art, a terminal, free-form content): `data-align-skip` on the container, with the reason in a comment.
 
 | Need | Use | File |

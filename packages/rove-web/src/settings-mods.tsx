@@ -3,10 +3,12 @@ import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
 import { useRemembered } from "./remembered.ts"
 import { useStore } from "./store.ts"
-import { type PageId, dialog, page, toast } from "./ui.ts"
+import { dialog, page, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
-import { ConfirmDialog, errorText } from "./ui/dialogs.tsx"
+import { ConfirmDialog, DialogActions, DialogShell, errorText, useSubmit } from "./ui/dialogs.tsx"
+import { ErrorLine } from "./ui/error-line.tsx"
 import { MOD_INSTALL } from "./ui/mods.ts"
+import { DIALOG_BODY } from "./ui/overlay.ts"
 import { INPUT } from "./ui/text.ts"
 
 export interface ModRow {
@@ -27,8 +29,6 @@ export interface BuiltinModRow {
   readonly description: string
 }
 
-const MOD_PAGE: Readonly<Record<string, PageId>> = { kanban: "kanban", issues: "issues" }
-
 export function useBuiltinMods(model: AppModel) {
   const installed = useStore(model.installedMods)
   const { value, failed, reload } = useRemembered<{ mods: BuiltinModRow[] }>(
@@ -44,7 +44,7 @@ export function useBuiltinMods(model: AppModel) {
     void model.client
       .request("builtinMod.setInstalled", { id: mod.id, installed: next })
       .then(() => {
-        if (!next && page.get() === MOD_PAGE[mod.id]) page.set(null)
+        if (!next && page.get() === mod.id) page.set(null)
         return model.refreshMods()
       })
       .catch((e) => toast(errorText(e), "error"))
@@ -52,18 +52,43 @@ export function useBuiltinMods(model: AppModel) {
   return { mods: value?.mods, installed, failed, reload, flip }
 }
 
-export function askInstall(model: AppModel, spec: string, onDone: () => void): void {
-  dialog.set(
-    <ConfirmDialog
-      title={t("mods.manage.installTitle", { spec })}
-      body={t("mods.manage.installBody")}
-      confirmLabel={t("mods.manage.install")}
-      onConfirm={async () => {
-        await model.client.request("plugin.install", { spec })
-        onDone()
-      }}
-    />,
+export function manifestUrl(spec: string): string | null {
+  const [owner, repo, ...folder] = spec.split("/")
+  if (!owner || !repo || folder.includes("")) return null
+  return `https://github.com/${[owner, repo, "blob", "HEAD", ...folder, "rove-mod.toml"].map(encodeURIComponent).join("/")}`
+}
+
+function InstallDialog({ model, spec, onDone }: { model: AppModel; spec: string; onDone: () => void }) {
+  const { busy, error, submit } = useSubmit()
+  const manifest = manifestUrl(spec)
+  return (
+    <DialogShell title={t("mods.manage.installTitle", { spec })}>
+      <form
+        className={DIALOG_BODY}
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (busy) return
+          void submit(async () => {
+            await model.client.request("plugin.install", { spec })
+            onDone()
+          })
+        }}
+      >
+        <p className="text-muted-foreground">{t("mods.manage.installBody")}</p>
+        {manifest && (
+          <a className="self-start text-primary hover:underline" href={manifest} target="_blank" rel="noreferrer">
+            {t("mods.manage.readManifest")}
+          </a>
+        )}
+        <ErrorLine>{error}</ErrorLine>
+        <DialogActions busy={busy} submitLabel={t("mods.manage.install")} />
+      </form>
+    </DialogShell>
   )
+}
+
+export function askInstall(model: AppModel, spec: string, onDone: () => void): void {
+  dialog.set(<InstallDialog model={model} spec={spec} onDone={onDone} />)
 }
 
 export function InstallForm({ model, onDone }: { model: AppModel; onDone: () => void }) {

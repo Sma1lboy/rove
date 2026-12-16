@@ -35,7 +35,7 @@ Not connected to a Rove bot yet: pick one in a bot's panel in Rove, or rove lark
    learns your own open_id. You are added to the allowed senders.
 
 A daemon that is already running starts listening within a few seconds.
-Connectors → Chat shows Lark as connected.
+**Connectors → Lark** shows it as connected.
 
 ## Who gets through
 
@@ -60,7 +60,7 @@ Connect Lark to a bot in either place:
 
 - In the web app, open the bot's panel and press the line under **Lark**.
   Press it again to disconnect.
-- Under **Connectors → Chat**, pick the bot in **Answered by**.
+- Under **Connectors → Lark**, pick the bot in **Answered by**.
 
 ```bash
 rove lark connect --bot scout   # connect Lark and pick its bot in one step

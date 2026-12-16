@@ -4748,7 +4748,10 @@
     "starts": []
   },
   "connectors.chat": {
-    "connectors": []
+    "connectors": [
+      { "id": "lark", "connectable": true, "connected": false },
+      { "id": "weixin", "connectable": true, "connected": false }
+    ]
   },
   "github.status": {
     "status": {
@@ -4841,6 +4844,13 @@
   "plugins.market": {
     "offline": false,
     "entries": [
+      {
+        "ref": "Sma1lboy/rove-mods/github-flow",
+        "desc": "A board of a repo's open issues and PRs, with the session on each",
+        "stars": null,
+        "firstParty": true,
+        "installed": false
+      },
       {
         "ref": "rove-run/mod-standup",
         "desc": "A morning summary of what every session did yesterday.",

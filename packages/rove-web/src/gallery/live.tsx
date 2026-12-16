@@ -29,7 +29,7 @@ import { AboutSection } from "../settings-about.tsx"
 import { AppearanceSection } from "../settings-appearance.tsx"
 import { BotEndpoint } from "../settings-bot-endpoint.tsx"
 import { BrowserSettingsSection } from "../settings-browser.tsx"
-import { ChatConnectors } from "../settings-chat-connectors.tsx"
+import { ChatConnector } from "../settings-chat-connectors.tsx"
 import { GithubCard, MachinesConnector } from "../settings-connectors.tsx"
 import { DevSection } from "../settings-dev.tsx"
 import { E2bConnector } from "../settings-e2b-connector.tsx"
@@ -77,7 +77,8 @@ const SECTIONS: Record<string, () => ReactNode> = {
 const CONNECTORS: Record<string, () => ReactNode> = {
   GitHub: () => <GithubCard model={model} />,
   E2B: () => <E2bConnector model={model} />,
-  "Chat apps": () => <ChatConnectors model={model} />,
+  Lark: () => <ChatConnector model={model} id="lark" />,
+  WeChat: () => <ChatConnector model={model} id="weixin" />,
   Phone: () => <PhoneConnector model={model} />,
   Computers: () => <MachinesConnector model={model} />,
   Inbox: () => <InboxConnector model={model} />,

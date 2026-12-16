@@ -29,6 +29,7 @@ import { useActiveThemePackage } from "./theme-package/runtime.ts"
 import { BOT_AVATAR_LAND, BOT_AVATAR_ROW } from "./ui/bot.ts"
 import { EngineIcon } from "./ui/engine-icon.tsx"
 import { Mark } from "./ui/glyph.tsx"
+import { Icon } from "./ui/icon.tsx"
 import { ComputerSwitch, ExtensionsButton, PhoneGroupHead, PhoneStatusRow, RoutinesButton } from "./ui/phone-rows.tsx"
 import { CHILD_INDENT, guideClass, projectHead } from "./ui/rail.ts"
 import { SHEET_LIST, SHEET_SEP, Sheet, SheetRow } from "./ui/sheet.tsx"
@@ -232,7 +233,7 @@ export function PhoneExtensions({ model }: { model: AppModel }) {
                 }}
               >
                 <span className="grid size-4 flex-none place-items-center text-primary" aria-hidden="true">
-                  <Mark is="plus" className="size-3.5" />
+                  <Icon name="apps" size="md" />
                 </span>
                 <span className="min-w-0 flex-1 truncate">{t("rail.addExtension")}</span>
               </SheetRow>

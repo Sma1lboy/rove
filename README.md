@@ -69,7 +69,7 @@ The terminal, the desktop app, a browser and your phone all talk to the same Rov
 | Terminal | `rove` |
 | Browser | `rove --web`, then open the link it prints ([Web](./docs/WEB.md)) |
 | Desktop app | [Download](./docs/DESKTOP.md#download) for macOS, Windows or Linux; it offers to install Rove if you don't have it |
-| Phone | Settings → Connectors → Phone in the web page shows a QR code; scan it with the [iOS](./docs/IOS.md) or [Android](./docs/ANDROID.md) app |
+| Phone | **Connectors → Other devices** in the web page shows a QR code; scan it with the [iOS](./docs/IOS.md) or [Android](./docs/ANDROID.md) app |
 | Chat apps | Message your agent from [WeChat](./docs/WEIXIN.md) or [Lark](./docs/LARK.md) |
 
 How the processes fit together: [Architecture](./docs/ARCHITECTURE.md). What is planned: [Roadmap](./docs/ROADMAP.md).

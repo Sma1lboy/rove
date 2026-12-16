@@ -10,7 +10,7 @@ Use a bot for ongoing work like morning summaries, tracking what waits on you, o
 
 ## Create your first bot
 
-In Rove on the web or desktop, click **Bots** in the sidebar (or **+** on the Bots group):
+In Rove on the web or desktop, click **Bots** in the sidebar. With no bots yet, or after **New bot**, the page lists the roles: pick one to see a sample chat with it, then **Set up**. **Custom bot** starts from an empty one. **+** on the Bots group in the sidebar opens the same choice as a dialog:
 
 1. Pick what it should do. The list has the ready-made **Rove** bot (it manages your sessions, routines, and connectors), four roles for everyday work (**PR Watch**, **Daily Brief**, **Researcher**, **Reviewer**), and **Something else** for a bot you describe yourself.
 2. A role fills in a name and what the bot is for. Change either, or write your own under **Something else**. **Change look** opens the hair and accessory picker.

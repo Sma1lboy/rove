@@ -17,7 +17,7 @@ export async function readConnectors(model: AppModel): Promise<ConnectorState> {
       (probe) => (probe.status ? probe.status.account !== null : null),
       () => null,
     ),
-    client.request<{ phones: readonly unknown[] }>("phone.list").then(
+    requestRemembered<{ phones: readonly unknown[] }>(client, "phone.list").then(
       (reply) => reply.phones.length > 0,
       () => null,
     ),
@@ -25,7 +25,7 @@ export async function readConnectors(model: AppModel): Promise<ConnectorState> {
       (reply) => (reply.connectors.length > 0 ? reply.connectors.some((row) => row.connected) : null),
       () => null,
     ),
-    client.request<E2bStatus>("e2b.status").then(
+    requestRemembered<E2bStatus>(client, "e2b.status").then(
       (reply) => reply.key !== null,
       () => null,
     ),

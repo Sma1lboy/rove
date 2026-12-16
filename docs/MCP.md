@@ -41,7 +41,7 @@ rove mcp config --client claude-desktop --transport http --show-token
 rove mcp disable                                       # stop and persist disabled
 ```
 
-HTTP config snippets omit the raw token unless you pass `--show-token`. You can also toggle HTTP MCP, change its mode, rotate the token, and copy snippets in **Settings → Connectors → Messaging → MCP server**.
+HTTP config snippets omit the raw token unless you pass `--show-token`. You can also toggle HTTP MCP, change its mode, rotate the token, and copy snippets in **Connectors → Local MCP server** in the web client.
 
 ## Tools
 

@@ -25,6 +25,7 @@ import {
   PhoneConnectorSection,
   PhoneConnectorStackRow,
 } from "./ui/connectors-phone.tsx"
+import { CONNECTOR_ACTIONS } from "./ui/connectors.ts"
 import { writeClipboard } from "./ui/copy-button.tsx"
 import { PhoneGroup } from "./ui/phone.tsx"
 import {
@@ -36,6 +37,7 @@ import {
   MACHINE_ROW,
   SETTINGS_GROUP_HINT,
   SETTINGS_GROUP_LABEL,
+  SETTINGS_NOTE,
   SETTINGS_PANEL,
   SETTINGS_VALUE,
   bentoCardClass,
@@ -82,9 +84,9 @@ function detailOf(status: GithubStatus | null): string {
   return c("detail", { protocol: status.protocol ?? "—", ssh })
 }
 
-function GithubMark() {
+export function GithubMark({ className = "size-7" }: { className?: string }) {
   return (
-    <svg className="size-7 flex-none" viewBox="0 0 16 16" aria-hidden="true">
+    <svg className={`${className} flex-none`} viewBox="0 0 16 16" aria-hidden="true">
       <path
         fill="currentColor"
         d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"
@@ -241,8 +243,8 @@ function MachineLine(p: LineProps) {
   )
 }
 
-function useGithubActions(model: AppModel) {
-  const hub = useGithubConnector(model)
+function useGithubActions(model: AppModel, everywhere?: boolean) {
+  const hub = useGithubConnector(model, everywhere)
   const [busy, setBusy] = useState<string | null>(null)
   const local = hub.probes[LOCAL]
   const rove = local?.status?.account ?? null
@@ -267,9 +269,9 @@ function useGithubActions(model: AppModel) {
   return { ...hub, busy: busy !== null, local, rove, run, login, cancel }
 }
 
-export function GithubCard({ model }: { model: AppModel }) {
+export function GithubCard({ model, example }: { model: AppModel; example?: ReactNode }) {
   const narrow = useNarrow()
-  const { act, refresh, busy, local, rove, run, login, cancel, unconfirmed } = useGithubActions(model)
+  const { act, refresh, busy, local, rove, run, login, cancel, unconfirmed } = useGithubActions(model, false)
   const [confirming, setConfirming] = useState(false)
   const stale = unconfirmed(LOCAL)
   const look = local ? staleClass(stale) : ""
@@ -293,6 +295,7 @@ export function GithubCard({ model }: { model: AppModel }) {
             badge={badge ?? <Pending rows={1} row="h-4" className="w-16" />}
             note={c("githubDescription")}
           />
+          {!rove && example && <div className="px-3 py-2.5">{example}</div>}
           {!rove && local?.status?.login && (
             <div className="px-3 py-2.5">
               <DeviceFlow login={local.status.login} onCancel={() => void cancel(LOCAL)} />
@@ -307,7 +310,7 @@ export function GithubCard({ model }: { model: AppModel }) {
             local?.status &&
             !flowing && (
               <PhoneConnectorActionRow tone="accent" disabled={busy} onClick={() => void login(LOCAL)}>
-                {c("connect")}
+                {c("githubConnect")}
               </PhoneConnectorActionRow>
             )
           )}
@@ -339,20 +342,22 @@ export function GithubCard({ model }: { model: AppModel }) {
         }
         note={c("githubDescription")}
       >
-        {!local && <Pending rows={1} row="h-8" className="w-24 flex-none" />}
-        {rove ? (
+        {rove && (
           <Button disabled={busy} onClick={() => setConfirming(true)}>
             {c("disconnect")}
           </Button>
-        ) : (
-          local?.status &&
-          !flowing && (
-            <Button tone="primary" disabled={busy} onClick={() => void login(LOCAL)}>
-              {c("connect")}
-            </Button>
-          )
         )}
       </ConnectorHead>
+      {!rove && example}
+      {!local && <Pending rows={1} row="h-7" />}
+      {!rove && local?.status && !flowing && (
+        <div className={CONNECTOR_ACTIONS}>
+          <Button tone="primary" disabled={busy} onClick={() => void login(LOCAL)}>
+            {c("githubConnect")}
+          </Button>
+          <span className={SETTINGS_NOTE}>{c("githubUses")}</span>
+        </div>
+      )}
       {confirming && (
         <ConfirmInline
           body={c("disconnectBody")}
@@ -367,7 +372,7 @@ export function GithubCard({ model }: { model: AppModel }) {
   )
 }
 
-export function MachinesConnector({ model }: { model: AppModel }) {
+export function MachinesConnector({ model, example }: { model: AppModel; example?: ReactNode }) {
   const narrow = useNarrow()
   const { machines, probes, unconfirmed, refreshing, refresh, probe, act, busy, local, rove, run, login, cancel } =
     useGithubActions(model)
@@ -415,11 +420,12 @@ export function MachinesConnector({ model }: { model: AppModel }) {
             />
           ))}
         </PhoneGroup>
+        {machines.length === 0 && example}
       </PhoneConnectorSection>
     )
   }
   return (
-    <section className="flex flex-col pt-4">
+    <section className="flex flex-col">
       <div className={MACHINE_HEAD}>
         <h2 className={SETTINGS_GROUP_LABEL}>{c("machines")}</h2>
         {refreshing ? (
@@ -456,6 +462,7 @@ export function MachinesConnector({ model }: { model: AppModel }) {
           />
         ))}
       </ul>
+      {machines.length === 0 && example && <div className="pt-2.5">{example}</div>}
     </section>
   )
 }
