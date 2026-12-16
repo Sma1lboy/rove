@@ -161,6 +161,8 @@ export type DaemonRequestName =
   | "automation.respond"
   | "inbox.status"
   | "inbox.tokenAdd"
+  | "inbox.tokenBind"
+  | "inbox.tokenIssue"
   | "inbox.tokenRevoke"
   | "inbox.rotate"
   | "inbox.agent"

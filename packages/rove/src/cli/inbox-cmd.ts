@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto"
 import { readFileSync } from "node:fs"
 import { parseArgs } from "node:util"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
+import { listBots } from "@sma1lboy/rove-core/bots/store.ts"
 import { openDaemonSession } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { hasHelpFlag, parseStrictInt } from "@sma1lboy/rove-core/lib/argv.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
@@ -10,8 +11,11 @@ import { encryptEnvelope } from "@sma1lboy/rove-daemon/daemon/relay-inbox"
 const CLI = `${ROVE_PRODUCT_NAME} inbox`
 
 const USAGE = `Usage:
-  ${CLI} token add --name NAME [--id ID] [--agent] [--to routine:ID] [--rate 2/s] [--burst 5] [--daily N] [--expires 30d] [--server URL] [--json]
+  ${CLI} token add --name NAME [--id ID] [--agent | --to routine:ID | --bot BOT|self] [--rate 2/s] [--burst 5] [--daily N] [--expires 30d] [--server URL] [--json]
   ${CLI} token list [--json]
+  ${CLI} token bind ID --bot BOT       later messages go to that bot's chat as a turn it handles
+  ${CLI} token unbind ID               back to notify only
+  ${CLI} token issue ID                a new secret, shown once; the old one stops at once
   ${CLI} token revoke ID
   ${CLI} rotate [--server URL]        new address and key; every old address stops working
   ${CLI} send URL --pubkey KEY --token TOKEN [--kind notify|agent] [--text TEXT] [--image FILE]...   (text from stdin without --text)
@@ -20,6 +24,9 @@ An end-to-end encrypted inbox outside agents post to through the relay. Each mes
 in the External messages workspace. A "notify" message is only shown. An "agent" message starts
 your default engine on it, marked untrusted, and only for a token made with --agent; any other
 token's messages are always shown only. --to makes an agent message start that routine instead.
+--bot sends every message into that bot's own chat, as a turn it handles: whoever holds the token
+can then make the bot work and spend its engine quota. Run from a bot's own session, add --bot
+makes a channel with no secret yet and prints a link the owner presses to get it, once.
 NAME is what you read (any language); ID is the handle revoke takes, lowercase ASCII, made from NAME
 when not given (or token-<hex> when NAME has no ASCII letters).`
 
@@ -31,6 +38,8 @@ interface TokenRow {
   agent: boolean
   routineId: string | null
   routineName: string | null
+  bot: { id: string; name: string | null; ready: boolean } | null
+  pending?: boolean
   rate: number
   burst: number
   daily?: number
@@ -47,6 +56,45 @@ async function rpc<T>(name: string, payload: Record<string, unknown> = {}): Prom
   } finally {
     session.close()
   }
+}
+
+const selfBot = () => {
+  const task = process.env.ROVE_TASK_ID
+  return task ? (listBots().find((bot) => bot.taskId === task) ?? null) : null
+}
+
+function ownerOnly(what: string): void {
+  if (selfBot()) throw new Error(`${what} is the owner's to do: ask them to do it in Connectors → External messages`)
+}
+
+async function botTarget(bot: string): Promise<string> {
+  const { features } = await rpc<{ features?: string[] }>("inbox.status")
+  if (!features?.includes("bot"))
+    throw new Error(
+      `the running Rove daemon cannot send a channel to a bot; restart it (${ROVE_PRODUCT_NAME} daemon restart) and try again`,
+    )
+  if (bot !== "self") return bot
+  const me = selfBot()
+  if (!me) throw new Error("--bot self works only inside a bot's own session")
+  return me.id
+}
+
+interface Secret {
+  id: string
+  name: string
+  token: string
+  url: string
+  recipient: string
+  command: string
+  prompt: string
+}
+
+function printSecret(name: string, res: Secret, json: boolean | undefined): void {
+  if (json) return void console.log(JSON.stringify(res, null, 2))
+  console.log(`Token "${name}" (id ${res.id}). It is shown only now.\n`)
+  console.log(`URL:     ${res.url}\nKey:     ${res.recipient}\nToken:   ${res.token}\n`)
+  console.log(`Try it:\n  ${res.command}\n`)
+  console.log(`Prompt for the agent that will send (paste it as is):\n\n${res.prompt}`)
 }
 
 const rateText = (perSecond: number): string =>
@@ -80,10 +128,13 @@ async function tokenCmd(argv: string[]): Promise<void> {
         daily: { type: "string" },
         expires: { type: "string" },
         server: { type: "string" },
+        bot: { type: "string" },
         json: { type: "boolean" },
       },
     })
     if (!values.name) throw new UsageError("token add needs --name")
+    if (values.bot !== undefined && (values.agent || values.to))
+      throw new UsageError("a channel goes to one place: --bot, --agent and --to do not mix")
     let burst: number | undefined
     if (values.burst !== undefined) {
       burst = parseStrictInt(values.burst, { min: 1 })
@@ -94,15 +145,12 @@ async function tokenCmd(argv: string[]): Promise<void> {
       daily = parseStrictInt(values.daily, { min: 1 })
       if (daily === undefined) throw new UsageError(`--daily must be a positive integer (got "${values.daily}")`)
     }
-    const res = await rpc<{
-      id: string
-      token: string
-      url: string
-      recipient: string
-      command: string
-      prompt: string
-    }>("inbox.tokenAdd", {
+    const bot = values.bot === undefined ? undefined : await botTarget(values.bot)
+    const pending = bot !== undefined && selfBot() !== null
+    const res = await rpc<Secret & { pending?: true; claim?: string; bot?: { id: string } | null }>("inbox.tokenAdd", {
       name: values.name,
+      ...(bot ? { bot } : {}),
+      ...(pending ? { pending: true } : {}),
       ...(values.id ? { id: values.id } : {}),
       ...(values.agent ? { agent: true } : {}),
       ...(values.to ? { to: values.to } : {}),
@@ -112,11 +160,22 @@ async function tokenCmd(argv: string[]): Promise<void> {
       ...(values.expires ? { expires: values.expires } : {}),
       ...(values.server ? { server: values.server } : {}),
     })
-    if (values.json) return void console.log(JSON.stringify(res, null, 2))
-    console.log(`Token "${values.name}" (id ${res.id}) added. It is shown only now.\n`)
-    console.log(`URL:     ${res.url}\nKey:     ${res.recipient}\nToken:   ${res.token}\n`)
-    console.log(`Try it:\n  ${res.command}\n`)
-    console.log(`Prompt for the agent that will send (paste it as is):\n\n${res.prompt}`)
+    if (bot && res.bot?.id !== bot)
+      throw new Error("the daemon did not bind the channel; restart it and check `token list`")
+    if (res.pending) {
+      const link = `[Get the token for ${values.name}](rove://inbox/${res.id}.${res.claim})`
+      if (values.json)
+        return void console.log(JSON.stringify({ id: res.id, name: res.name, pending: true, link }, null, 2))
+      console.log(
+        `Channel "${values.name}" (id ${res.id}) made; it goes to you and has no token yet, so nothing can send on it.
+Put this link in your reply as it is. The owner presses it in this chat to get the address, key and token, once;
+you never see them. Do not ask for them or repeat them if the owner pastes them.
+
+${link}`,
+      )
+      return
+    }
+    printSecret(values.name, res, values.json)
     return
   }
   if (verb === "list") {
@@ -132,13 +191,47 @@ async function tokenCmd(argv: string[]): Promise<void> {
         t.daily ? `${t.daily}/day` : "",
         t.expiresAt ? `expires ${t.expiresAt}` : "",
       ]
+      const target = t.bot
+        ? `bot ${t.bot.ready ? t.bot.name : "(gone: messages are refused)"} (${t.bot.id})`
+        : t.routineId
+          ? `routine ${t.routineName ?? "(missing)"} (${t.routineId})`
+          : t.agent
+            ? "may start an agent"
+            : "notify only"
       console.log(
-        `${t.id}  ${t.name === t.id ? "" : `"${t.name}"  `}→ ${t.routineId ? `routine ${t.routineName ?? "(missing)"} (${t.routineId})` : t.agent ? "may start an agent" : "notify only"}  ${limits.filter(Boolean).join(", ")}\n` +
+        `${t.id}  ${t.name === t.id ? "" : `"${t.name}"  `}→ ${target}${t.pending ? "  (no token yet)" : ""}  ${limits.filter(Boolean).join(", ")}\n` +
           `  last used ${t.lastUsedAt ?? "never"}; 24h: ${t.last24h.accepted} accepted, ${t.last24h.rejected} refused`,
       )
       for (const d of t.recent.slice(0, 5))
-        console.log(`    ${d.at}  ${d.accepted ? "accepted" : `refused: ${d.reason}`}`)
+        console.log(
+          `    ${d.at}  ${d.accepted ? (d.reason === "sent_to_bot" ? "handed to the bot's session" : "accepted") : `refused: ${d.reason}`}`,
+        )
     }
+    return
+  }
+  if (verb === "bind" || verb === "unbind") {
+    const { values, positionals } = parseArgs({
+      args: rest,
+      allowPositionals: true,
+      options: { bot: { type: "string" } },
+    })
+    const id = positionals[0]
+    if (!id || positionals.length !== 1) throw new UsageError(`token ${verb} needs an id (\`token list\` shows it)`)
+    if (verb === "bind" && !values.bot) throw new UsageError("token bind needs --bot BOT")
+    ownerOnly("Changing where a channel goes")
+    const bot = verb === "bind" ? await botTarget(values.bot as string) : null
+    const res = await rpc<{ bot: { id: string; name: string | null } | null }>("inbox.tokenBind", { id, bot })
+    if (!res.bot) return void console.log(`${id} is notify only again. The bot gets nothing more from it.`)
+    console.log(
+      `${id} now goes to ${res.bot.name ?? res.bot.id}. Whoever already holds its token can start turns there and spend its engine quota; messages already received stay where they are.`,
+    )
+    return
+  }
+  if (verb === "issue") {
+    if (rest.length !== 1 || rest[0]?.startsWith("-")) throw new UsageError("token issue needs an id")
+    ownerOnly("Handing out a token")
+    const res = await rpc<Secret>("inbox.tokenIssue", { id: rest[0] })
+    printSecret(res.name, res, false)
     return
   }
   if (verb === "revoke") {

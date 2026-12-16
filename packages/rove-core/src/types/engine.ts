@@ -27,6 +27,7 @@ export interface EngineIdentity {
 export type MessageVia = (
   | { readonly connector: "weixin" | "lark"; readonly owner: boolean; readonly sender?: string }
   | { readonly connector: "mod"; readonly modId: string; readonly owner: false; readonly sender: string }
+  | { readonly connector: "inbox"; readonly tokenId: string; readonly owner: false; readonly sender: string }
 ) & {
   readonly text: string
   readonly images?: readonly string[]
