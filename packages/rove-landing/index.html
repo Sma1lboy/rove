@@ -496,9 +496,13 @@
         </ol>
         <p class="dp-role"><span data-i18n="disp.role">The orchestrator is just an engine you add: the same Codex, launched with a prompt that tells it to plan, dispatch and check. Plain Codex stays as it was, and nothing goes into your repo or global config.</span> <a href="https://docs.rove.run/rove/engines/custom" data-i18n="disp.roleLink">How to set it up ↗</a></p>
         <pre class="dp-cmd"><code><span># Codex</span>
-codex
+codex -m gpt-6.3-astra
 <span># Codex orchestrator</span>
-codex -c 'developer_instructions="Only plan, dispatch, review."'</code></pre>
+codex -m gpt-6.3-astra -c 'developer_instructions="
+  Plan and review only, never edit files.
+  Hand the edits to Claude Opus:
+  rove api add --command claude --model claude-opus-5-5 --expect-report
+  Give it goals and acceptance criteria, not code."'</code></pre>
       </div>
       <div class="handoff dispatch" data-focus aria-hidden="true">
         <div class="ho-agent">

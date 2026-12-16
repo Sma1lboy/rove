@@ -30,7 +30,7 @@ Register the same CLI twice to give it a role only when you pick it. A Codex tha
 {
   "customEngineIds": ["codex-orchestrator"],
   "engineName.codex-orchestrator": "Codex orchestrator",
-  "engineCommand.codex-orchestrator": "codex -c 'developer_instructions=\"Plan, dispatch with rove api add, review the reports. Do not edit files.\"'",
+  "engineCommand.codex-orchestrator": "codex -m gpt-6.3-astra -c 'developer_instructions=\"Plan and review only, never edit files. Hand the edits to Claude Opus with rove api add --command claude --model claude-opus-5-5 --expect-report. Give it goals and acceptance criteria, not code.\"'",
   "engineProtocol.codex-orchestrator": "codex"
 }
 ```
