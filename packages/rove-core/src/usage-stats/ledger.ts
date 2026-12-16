@@ -214,6 +214,7 @@ export class UsageLedger {
     const data = await this.load()
     const since = windowStart(this.now(), this.opts.days)
     const sinceDay = localDay(since)
+    const throughDay = localDay(this.now())
     const tick = yielder()
     const work: { engine: string; log: JsonlUsageLog; path: string }[] = []
     for (const [engine, log] of this.opts.logs) {
@@ -252,7 +253,7 @@ export class UsageLedger {
     const rows = new Map<string, UsageRow>()
     const add = (engine: string, key: string, c: Cells) => {
       const [day = "", model = ""] = key.split("\t")
-      if (day < sinceDay) return
+      if (day < sinceDay || day > throughDay) return
       const id = `${engine}\t${key}`
       const prev = rows.get(id)
       rows.set(id, {

@@ -9,7 +9,7 @@ export const PRICE_SOURCES = [
 export const PRICES_AS_OF = "2026-12-15"
 
 const LONG_INPUT = 272_000
-const LONG_MODELS: ReadonlySet<string> = new Set(["gpt-6.3-astra"])
+const LONG_MODELS: ReadonlySet<string> = new Set(["gpt-6-astra", "gpt-6.3-astra"])
 
 const PRICES: ReadonlyMap<string, Price> = new Map<string, Price>(
   Object.entries({

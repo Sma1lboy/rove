@@ -13,7 +13,7 @@ import { guestOp } from "./guest.ts"
 import { LocalPortProxy, type ProxyWsConn } from "./local-proxy.ts"
 import { newTabRequest } from "./new-tab.ts"
 import { oneOf } from "./ops/args.ts"
-import { AREA_OPS } from "./ops/index.ts"
+import { AREA_OPS, servedOp } from "./ops/index.ts"
 import { preferredOfferableEngine } from "./ops/settings-engines.ts"
 import { taskOpDeps } from "./ops/tasks-shared.ts"
 import { pairHello, pairingOp } from "./pair-code.ts"
@@ -283,10 +283,7 @@ async function handle(
     case "live.unsubscribe":
       return subscription(deps, ws, req.op, a)
     default: {
-      const spec = (deps.areaOps ?? AREA_OPS)[req.op]
-      if (!spec) throw new BridgeError("UNKNOWN_OP", `unknown op: ${req.op}`)
-      if (spec.localOnly && !conn.peer.local)
-        throw new BridgeError("LOCAL_ONLY", `${req.op} is only served on this machine`)
+      const spec = servedOp(deps.areaOps ?? AREA_OPS, req.op, conn.peer.local)
       if (spec.destructive) logDestructive({ log: deps.log, who: conn.who }, req)
       if (req.op === "tab.send") return runTabSend(deps, a, conn.streamOwner)
       const result = await spec.run(a, {

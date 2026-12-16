@@ -34,12 +34,16 @@ describe("price table", () => {
     expect(cost).toBeCloseTo(4 + 20 + 0.2 + 5 + 8, 9)
   })
 
-  test("gpt-6.3-astra past 272k prompt tokens bills input, reads and writes at 2x and output at 1.5x for the whole request", () => {
+  test("gpt-6-astra and gpt-6.3-astra past 272k prompt tokens bill input, reads and writes at 2x and output at 1.5x for the whole request", () => {
     const short = entryCost({ ...base, model: "gpt-6.3-astra", input: 200_000, cacheRead: 72_000, output: 1000 })
     const long = entryCost({ ...base, model: "gpt-6.3-astra", input: 200_000, cacheRead: 72_001, output: 1000 })
     expect(short).toBeCloseTo((200_000 * 8 + 72_000 * 0.4 + 1000 * 40) / 1e6, 9)
     expect(long).toBeCloseTo((2 * (200_000 * 8 + 72_001 * 0.4) + 1.5 * 1000 * 40) / 1e6, 9)
-    expect(entryCost({ ...base, model: "gpt-6-astra", input: 1_000_000 })).toBeCloseTo(10, 9)
+    expect(entryCost({ ...base, model: "gpt-6-astra", input: 200_000, output: 1000 })).toBeCloseTo((200_000 * 10 + 1000 * 50) / 1e6, 9)
+    expect(entryCost({ ...base, model: "gpt-6-astra", input: 272_001, output: 1000 })).toBeCloseTo(
+      (2 * 272_001 * 10 + 1.5 * 1000 * 50) / 1e6,
+      9,
+    )
   })
 
   test("a positive cost the engine recorded wins over the table", () => {

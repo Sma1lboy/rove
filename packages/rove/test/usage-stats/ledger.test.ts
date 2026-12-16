@@ -155,13 +155,14 @@ describe("UsageLedger", () => {
     expect(sum((await ledger().scan()).rows)).toMatchObject({ input: 4, entries: 1 })
   })
 
-  test("entries land on their local calendar day and days before the window drop out", async () => {
+  test("entries land on their local calendar day; days before the window or after today drop out", async () => {
     const { root, ledger } = await setup()
     await writeFile(
       path.join(root, "a.jsonl"),
       claude("m1", "r1", at(14, 23, 59), { i: 1 }) +
         claude("m2", "r2", at(15, 0, 1), { i: 2 }) +
-        claude("m3", "r3", new Date(2026, 9, 1), { i: 1000 }),
+        claude("m3", "r3", new Date(2026, 9, 1), { i: 1000 }) +
+        claude("m4", "r4", at(16, 0, 1), { i: 5000 }),
     )
     const rows = (await ledger().scan()).rows
     expect(rows.map((r) => [r.day, r.input])).toEqual([

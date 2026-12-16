@@ -34,7 +34,7 @@ import { TERMINAL_OPS } from "./terminal.ts"
 import { hostedThemeOps } from "./theme-hosted.ts"
 import { themePackageOps } from "./theme-packages.ts"
 import { terminalThemeOps } from "./theme-terminals.ts"
-import type { OpTable } from "./types.ts"
+import type { OpSpec, OpTable } from "./types.ts"
 import { updateOps } from "./update.ts"
 import { usageStatsOps } from "./usage-stats.ts"
 import { voiceSetupOps } from "./voice-setup.ts"
@@ -96,3 +96,10 @@ export const AREA_OPS: OpTable = mergeOpTables(
   voiceOps,
   voiceSetupOps,
 )
+
+export function servedOp(table: OpTable, op: string, local: boolean): OpSpec {
+  const spec = table[op]
+  if (!spec) throw new BridgeError("UNKNOWN_OP", `unknown op: ${op}`)
+  if (spec.localOnly && !local) throw new BridgeError("LOCAL_ONLY", `${op} is only served on this machine`)
+  return spec
+}
