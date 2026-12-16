@@ -24,7 +24,7 @@ const PTY_HOST_START_ARGS = ["pty-host"] as const
 
 const PTY_HOST_NODE_BUNDLE = "pty-host-node.mjs"
 const PTY_HOST_NODE_DEV_CACHE = "../../.cache/pty-host-node.mjs"
-const PTY_HOST_NODE_ENTRY = "../daemon/pty-host-node-entry.ts"
+const PTY_HOST_NODE_ENTRY = "../daemon/pty/pty-host-node-entry.ts"
 
 export interface NodePtyHostResolution {
   readonly platform?: NodeJS.Platform
