@@ -1,6 +1,6 @@
+import { en as apiEn } from "../i18n/bots/commands-api.ts"
+import { en as cliEn } from "../i18n/bots/commands-cli.ts"
 import { t } from "../i18n/index.ts"
-
-const CALL = /(?:^|[\s;&|(])(?:\S*\/)?rove(?:\.ts)?\s+api\s+([a-z][a-z-]*)/
 
 export function flag(command: string, name: string): string | undefined {
   const m = command.match(new RegExp(`--${name}(?:=|\\s+)(?:"((?:[^"\\\\]|\\\\.)*)"|'([^']*)'|([^\\s-]\\S*))`))
@@ -13,43 +13,186 @@ export function heredoc(command: string): string | undefined {
 
 const base = (path: string): string => path.replace(/\/+$/, "").split("/").pop() ?? path
 
-function key(verb: string, has: (name: string) => boolean, get: (name: string) => string | undefined): string | null {
+const webHost = (url: string | undefined): string => {
+  try {
+    const parsed = new URL(url ?? "")
+    return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed.host : ""
+  } catch {
+    return ""
+  }
+}
+
+const HEREDOC_BODY = /(<<-?\s*['"]?(\w+)['"]?[^\n]*)\n[\s\S]*?\n\s*\2\s*(?=\n|$)/g
+const RUNNERS = new Set(["bun", "bunx", "node", "npx", "tsx", "deno"])
+const PREFIXES = new Set(["env", "exec", "command", "time", "nohup"])
+const ROVE = /(?:^|\/)rove(?:\.(?:ts|js|mjs))?$/
+
+function commandSegments(command: string): string[][] {
+  const text = command.replace(HEREDOC_BODY, "$1")
+  const out: string[][] = []
+  let words: string[] = []
+  let word: string | null = null
+  let quote: string | null = null
+  const end = () => {
+    if (word !== null) words.push(word)
+    word = null
+  }
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i] as string
+    if (quote) {
+      if (c === quote) quote = null
+      else if (c === "\\" && quote === '"' && i + 1 < text.length) word += text[++i] as string
+      else word += c
+    } else if (c === '"' || c === "'") {
+      quote = c
+      word ??= ""
+    } else if (c === "\\" && i + 1 < text.length) word = (word ?? "") + text[++i]
+    else if (/\s/.test(c) && c !== "\n") end()
+    else if (/[;&|\n()`]/.test(c)) {
+      end()
+      if (words.length > 0) out.push(words)
+      words = []
+    } else word = (word ?? "") + c
+  }
+  end()
+  if (words.length > 0) out.push(words)
+  return out
+}
+
+function roveWords(words: readonly string[]): readonly string[] | null {
+  let i = 0
+  while (i < words.length && (/^[A-Za-z_]\w*=/.test(words[i] as string) || PREFIXES.has(words[i] as string))) i++
+  if (RUNNERS.has(base(words[i] ?? ""))) {
+    i++
+    while (i < words.length && ((words[i] as string).startsWith("-") || words[i] === "run" || words[i] === "x")) i++
+  }
+  return ROVE.test(words[i] ?? "") ? words.slice(i + 1) : null
+}
+
+interface Call {
+  readonly path: readonly string[]
+  readonly args: readonly string[]
+}
+
+const VERBED = new Set([
+  "bot",
+  "mod",
+  "theme",
+  "weixin",
+  "lark",
+  "machine",
+  "daemon",
+  "gateway",
+  "mcp",
+  "repo",
+  "skill",
+])
+const TOP = new Set(["doctor", "update", "config", "reset", "export", "web", "completions", "feedback"])
+
+export function roveCall(command: string): Call | null {
+  for (const words of commandSegments(command)) {
+    const rest = roveWords(words)
+    if (!rest) continue
+    const [sub, a, b] = rest
+    if (sub === "api" && a && !a.startsWith("-"))
+      return { path: ["api", a === "spawn-task" ? "add" : a], args: rest.slice(2) }
+    if (sub === "inbox" && a === "token" && b) return { path: ["inbox", "token", b], args: rest.slice(3) }
+    if ((sub === "inbox" || VERBED.has(sub ?? "")) && a && !a.startsWith("-"))
+      return { path: [sub as string, a], args: rest.slice(2) }
+    if (TOP.has(sub ?? "")) return { path: [sub as string], args: rest.slice(1) }
+  }
+  return null
+}
+
+function reader(args: readonly string[]) {
+  const at = (name: string) => args.findIndex((w) => w === `--${name}` || w.startsWith(`--${name}=`))
+  const get = (name: string): string | undefined => {
+    const i = at(name)
+    if (i < 0) return undefined
+    const w = args[i] as string
+    if (w.includes("=")) return w.slice(w.indexOf("=") + 1)
+    const next = args[i + 1]
+    return next !== undefined && !next.startsWith("--") ? next : undefined
+  }
+  const has = (name: string): boolean => at(name) >= 0
+  const loose = (valued: readonly string[]): string[] =>
+    args.filter((w, i) => !w.startsWith("-") && !valued.some((name) => args[i - 1] === `--${name}`))
+  return { get, has, loose }
+}
+
+type Args = ReturnType<typeof reader>
+
+function apiKey(verb: string, a: Args): string | null {
+  const many = a.has("task-ids") || a.has("group")
   switch (verb) {
     case "panel-show": {
-      const view = get("view")
-      if (view === "browser") return get("url") ? "browserUrl" : "browser"
-      if (view === "files") return get("path") ? "file" : "files"
-      if (view === "diff") return "diff"
-      return "panel"
+      const view = a.get("view")
+      if (view === "browser") return webHost(a.get("url")) ? "browserUrl" : "browser"
+      if (view === "files") return a.get("path") ? "file" : "files"
+      return view === "diff" ? "diff" : "panel"
     }
     case "send":
-      return has("repo") ? "sendRepo" : has("task-id") ? "send" : "sendBack"
+      return a.has("repo") ? "sendRepo" : a.has("task-id") ? "send" : "sendBack"
     case "add":
-      return has("count") ? "addMany" : "add"
-    case "get-task":
-    case "read-output":
-    case "collect":
-      return verb
-    case "context":
-      return "list"
+      return a.has("count") || a.has("agents") ? "addMany" : a.get("title") ? "add" : "addBare"
     case "update":
-      return has("progress") ? "progress" : has("title") ? "rename" : null
+      return a.has("progress") ? "progress" : a.get("title") ? "rename" : "update"
     case "bot-create":
-      return has("name") ? "botCreate" : null
-    case "bots":
+      return a.get("name") ? "botCreate" : null
+    case "bot-rename":
+      return a.get("name") ? (a.has("id") ? "botRename" : "botRenameSelf") : null
+    case "notify":
+      return `notify${a.has("push") ? "Push" : ""}${a.get("title") ? "" : "Bare"}`
+    case "page-publish":
+      return a.get("title") ? verb : "pagePublishBare"
+    case "gate-raise":
+      return a.has("replaces") ? "gateReplace" : verb
     case "delete":
     case "archive":
-    case "land":
-    case "notify":
-    case "page-publish":
-    case "gate-raise":
-    case "list":
-    case "viewers":
-    case "report":
-      return verb
+    case "unarchive":
+      return many ? `${verb}Many` : verb
+    case "search":
+      return a.get("query") ? verb : "searchBare"
+    case "issue-create":
+      return a.get("title") ? verb : "issueCreateBare"
+    case "routine-create":
+      return a.get("name") ? verb : "routineCreateBare"
+    case "workitem-start":
+      return a.get("number") ? verb : "workitemStartBare"
     default:
-      return null
+      return verb in apiEn ? verb : null
   }
+}
+
+function cliKey(path: readonly string[], a: Args): { key: string; count?: number; bot?: string } | null {
+  const [sub, verb, action] = path
+  if (sub === "inbox" && verb === "token") {
+    const bot = a.get("bot")
+    const count = a.loose(["bot"]).length
+    switch (action) {
+      case "add":
+        return { key: bot === "self" ? "inbox.tokenAddSelf" : "inbox.tokenAdd" }
+      case "list":
+        return { key: "inbox.tokenList" }
+      case "bind":
+        return bot ? { key: bot === "self" ? "inbox.bindSelf" : "inbox.bind", count, bot } : null
+      case "unbind":
+        return { key: "inbox.unbind", count }
+      case "issue":
+        return { key: "inbox.tokenIssue" }
+      case "revoke":
+        return { key: "inbox.tokenRevoke" }
+      default:
+        return null
+    }
+  }
+  if (sub === "bot" && verb === "create") return { key: "api.botCreate" }
+  if (sub === "bot" && verb === "list") return { key: "api.bots" }
+  if (sub === "feedback") return { key: "api.feedback" }
+  const group = verb === undefined ? cliEn.top : (cliEn as Record<string, Record<string, string>>)[sub as string]
+  const leaf = verb ?? (sub as string)
+  if (!group || !(leaf in group)) return null
+  return { key: `${verb === undefined ? "top" : sub}.${leaf}` }
 }
 
 export function roveApiBrief(
@@ -58,30 +201,39 @@ export function roveApiBrief(
 ): { summary: string; full?: string; panel?: true; bot?: { name: string; id?: string } } | null {
   const command = (input as { command?: unknown } | null)?.command
   if (typeof command !== "string") return null
-  const verb = command.match(CALL)?.[1]
-  if (!verb) return null
-  const get = (name: string): string | undefined => flag(command, name)
-  const has = (name: string): boolean => new RegExp(`--${name}(?:[=\\s]|$)`).test(command)
-  const which = key(verb, has, get)
+  const call = roveCall(command)
+  if (!call) return null
+  const a = reader(call.args)
+  const api = call.path[0] === "api"
+  const verb = call.path[1] as string
+  const cli = api ? null : cliKey(call.path, a)
+  const which = api ? apiKey(verb, a) : cli?.key
   if (!which) return null
-  const id = get("task-id")
+  const id = a.get("task-id")
+  const agents = (a.get("agents") ?? "").split(",").reduce((n, part) => n + (Number(part.split(":")[1]) || 1), 0)
+  const name = a.get("name") ?? (call.path[0] === "bot" ? a.loose([])[0] : undefined) ?? ""
   const vars = {
     who: (id && titleOf(id)) || t("rove.someone"),
-    title: get("title") ?? "",
-    question: get("question") ?? "",
-    url: get("url") ?? "",
-    path: get("path") ? base(get("path") as string) : "",
-    repo: get("repo") ? base(get("repo") as string) : "",
-    count: get("count") ?? "",
-    progress: get("progress") ?? "",
-    name: get("name") ?? "",
+    title: a.get("title") ?? "",
+    question: a.get("question") ?? "",
+    host: webHost(a.get("url")),
+    path: a.get("path") ? base(a.get("path") as string) : "",
+    repo: a.get("repo") ? base(a.get("repo") as string) : "",
+    count: cli?.count ?? (Number(a.get("count")) || agents),
+    progress: a.get("progress") ?? "",
+    name,
+    query: a.get("query") ?? "",
+    number: a.get("number") ?? "",
+    bot: cli?.bot ?? "",
   }
-  const text = get("prompt") ?? (verb === "send" || verb === "add" ? heredoc(command) : undefined)
+  const text =
+    a.get("prompt") ?? (verb === "send" || verb === "add" || verb === "dispatch" ? heredoc(command) : undefined)
+  const key = api ? `rove.api.${which}` : which.startsWith("api.") ? `rove.${which}` : `rove.cli.${which}`
   return {
-    summary: t(`rove.${which}`, vars),
-    ...(text ? { full: text.replace(/\\n/g, "\n") } : {}),
-    ...(verb === "panel-show" ? { panel: true } : {}),
-    ...(which === "botCreate" ? { bot: { name: vars.name, ...(get("id") ? { id: get("id") } : {}) } } : {}),
+    summary: t(key, vars),
+    ...(api && text ? { full: text.replace(/\\n/g, "\n") } : {}),
+    ...(api && verb === "panel-show" ? { panel: true } : {}),
+    ...(key === "rove.api.botCreate" ? { bot: { name, ...(a.get("id") ? { id: a.get("id") as string } : {}) } } : {}),
   }
 }
 
@@ -125,12 +277,14 @@ export const wroteSoul = (
   failed = false,
 ): boolean => typeof ownFileBrief(tool, false, failed)?.full === "string"
 
+const liveCommand = (tool: string): string => tool.replace(/^bash\s+/i, "")
+
 export function isRoveApiCommand(tool: string): boolean {
-  return CALL.test(tool)
+  return roveCall(liveCommand(tool)) !== null
 }
 
 export function liveToolBrief(tool: string, titleOf: (taskId: string) => string | undefined): string | null {
-  const rove = roveApiBrief({ command: tool }, titleOf)
+  const rove = roveApiBrief({ command: liveCommand(tool) }, titleOf)
   if (rove) return rove.summary
   const edit = tool.match(/^(edit|write|multiedit)\s+(.+)$/i)
   if (edit) {

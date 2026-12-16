@@ -1,0 +1,137 @@
+import { expect, test } from "bun:test"
+import { renderToStaticMarkup } from "react-dom/server"
+import { liveToolBrief, ownFileBrief, roveApiBrief } from "../src/mods/rove-api-brief.ts"
+import { ToolRow } from "../src/transcript/transcript-parts.tsx"
+
+const titles = (id: string) => (id === "T1" ? "bot2" : undefined)
+const brief = (command: string) => roveApiBrief({ command }, titles)
+
+test("a rove api call reads as what it does, with the session's title and the message behind it", () => {
+  expect(brief('rove api send --task-id T1 --tab tab-1 --prompt "hi there"')).toEqual({
+    summary: "Passing word to bot2",
+    full: "hi there",
+  })
+  expect(brief("cd /x && rove api send --task-id T1 --prompt-file - <<'EOF'\nline one\nline two\nEOF")).toEqual({
+    summary: "Passing word to bot2",
+    full: "line one\nline two",
+  })
+  expect(
+    brief("/Users/me/.bun/bin/rove api panel-show --view browser --url https://a.dev/x?token=s3cret")?.summary,
+  ).toBe("Opening a.dev in the browser panel")
+  expect(brief("rove api send --task-id T9 --prompt x")?.summary).toBe("Passing word to a session")
+  expect(brief("rove api add --repo /r --count 3 --prompt-file b.md")?.summary).toBe("Starting 3 sessions side by side")
+  expect(brief('rove api bot-create --name "Morning Scout" --id scout --soul-file drafts/scout.md --gate g-3')).toEqual(
+    {
+      summary: "Making a bot called Morning Scout",
+      bot: { name: "Morning Scout", id: "scout" },
+    },
+  )
+  expect(brief("ls -la")).toBeNull()
+})
+
+test("the forms a bot really runs each read as their own action", () => {
+  const said = (command: string) => brief(command)?.summary
+  expect(said('rove api gate-raise --question "Ship today?" --option yes --option no')).toBe("Asking you: Ship today?")
+  expect(said('rove api gate-raise --replaces g-4 --question "Ship tonight?"')).toBe(
+    "Let me rephrase that: Ship tonight?",
+  )
+  expect(said("rove inbox token bind rss-feed alerts --bot self")).toBe("Taking messages from 2 channels")
+  expect(said("rove inbox token bind rss-feed --bot self --json")).toBe("Taking messages from this channel")
+  expect(said("rove inbox token bind rss-feed --bot alfred")).toBe("Passing a channel to alfred")
+  expect(said("rove inbox token unbind a b c")).toBe("Setting 3 channels back to notify-only")
+  expect(said('rove api bot-rename --name "Yuzu"')).toBe("Changing my name to Yuzu")
+  expect(said("rove mod widget weather.today")).toBe("Trying out the widget")
+  expect(said("rove api archive --task-id T1")).toBe("Archiving bot2")
+  expect(said("rove api unarchive --task-ids T1,T2")).toBe("Bringing a few sessions back")
+  expect(said('rove api page-publish --file r.html --title "Weekly"')).toBe("Putting a page up: Weekly")
+  expect(said('rove api notify --push --title "Deploy is out"')).toBe("Sending a heads-up to your phone: Deploy is out")
+  expect(said("bun --conditions=browser /src/cli/rove.ts api read-output --task-id T1 --tab tab-1")).toBe(
+    "Seeing what bot2 said",
+  )
+  expect(said("ROVE_HOME=/tmp/h rove api list")).toBe("Looking over the sessions")
+})
+
+test("real launchers, quoted paths and live labels are read; message text and odd addresses stay out of the row", () => {
+  const said = (command: string) => brief(command)?.summary
+  expect(said("/Users/demo/.bun/bin/bun --conditions=browser /src/cli/rove.ts api get-task --task-id T1")).toBe(
+    "Checking on bot2",
+  )
+  expect(said('"/Users/de mo/.bun/bin/bun" --conditions=browser "/Users/de mo/rove/src/cli/rove.ts" api list')).toBe(
+    "Looking over the sessions",
+  )
+  expect(
+    liveToolBrief(
+      "Bash /Users/demo/.bun/bin/bun --conditions=browser /src/cli/rove.ts api read-output --task-id T1",
+      titles,
+    ),
+  ).toBe("Seeing what bot2 said")
+  expect(said('rove api send --task-id T1 --prompt "rename with --title Nope and bind --bot self"')).toBe(
+    "Passing word to bot2",
+  )
+  expect(said("rove api add --prompt-file - <<'EOF'\n--title Nope --count 9\nEOF")).toBe("Starting a new session")
+  expect(said(`rove api batch --json '[{"verb":"update","--title":"Nope"}]'`)).toBe("Doing a few things at once")
+  expect(said("rove inbox token bind rss --bot self --json")).toBe("Taking messages from this channel")
+  expect(said("rove api spawn-task --title Draft")).toBe("Starting a session: Draft")
+  for (const url of ["file:///Users/me/secret.html", "data:text/html,hi", "not a url", "/x?token=abc"])
+    expect(said(`rove api panel-show --view browser --url '${url}'`)).toBe("Opening the browser panel")
+})
+
+test("text that only mentions a rove command is not read as running it", () => {
+  expect(brief('echo "next: rove api send --task-id T1 --prompt hi"')).toBeNull()
+  expect(brief("echo rove api archive --task-id T1")).toBeNull()
+  expect(brief("cat <<'EOF' > notes.md\nrove api delete --task-id T1\nEOF")).toBeNull()
+  expect(brief("grep -n 'rove api notify' docs/*.md")).toBeNull()
+  expect(brief("rove api no-such-verb --x 1")).toBeNull()
+  expect(brief("rove inbox token frobnicate")).toBeNull()
+})
+
+test("a channel's token or a page's path never lands in the row", () => {
+  const summary = brief("rove inbox token add --name rss --bot self --rate 2/s")?.summary ?? ""
+  expect(summary).toBe("Opening an outside channel straight to me: rss")
+  expect(brief("rove api worktree-file --task-id T1 --path /Users/me/secret/plan.md")?.summary).toBe("Reading plan.md")
+})
+
+test("a bot writing its own soul or memory reads as that, and nothing else does", () => {
+  const edit = (file_path: string, name = "Edit") => ({ name, callId: "c1", input: { file_path } })
+  expect(ownFileBrief(edit("/Users/x/.rove/bots/alfred/SOUL.md"), true)?.name).toBe("Purpose")
+  expect(ownFileBrief(edit("/Users/x/.rove/bots/alfred/MEMORY.md", "Write"), false)?.summary).toBe("Remembered")
+  expect(ownFileBrief(edit("/Users/x/.rove/bots/alfred/SOUL.md", "Read"), true)).toBeNull()
+  expect(ownFileBrief(edit("/Users/x/code/app/SOUL.md"), true)).toBeNull()
+  expect(ownFileBrief(edit("/Users/x/.rove/bots/alfred/memory/trip.md"), true)).toBeNull()
+})
+
+test("live headless tool labels resolve rove api and own-file actions to plain words", () => {
+  expect(liveToolBrief('Bash rove api send --task-id T1 --prompt "hi"', titles)).toBe("Passing word to bot2")
+  expect(liveToolBrief("Edit /Users/x/.rove/bots/alfred/SOUL.md", titles)).toMatch(/what it is for/i)
+  expect(liveToolBrief("Read /Users/x/code/app/README.md", titles)).toBeNull()
+})
+
+test("a rove call that failed keeps its name and its failure; the error shows once, opened, never in the hover", () => {
+  const row = (command: string, output: string, showOutput: boolean) =>
+    renderToStaticMarkup(
+      <ToolRow
+        tool={{ name: "bash", callId: "c9", summary: command, input: { command } }}
+        failed
+        output={output}
+        show={{ output: showOutput }}
+      />,
+    )
+  const hover = (html: string) => [...html.matchAll(/title="([^"]*)"/g)].map((m) => m[1]).join(" | ")
+  const error = "TASK_NOT_FOUND: no task T9 (token=abc123)"
+  for (const showOutput of [true, false]) {
+    const send = row(
+      "/Users/demo/.bun/bin/bun --conditions=browser /src/cli/rove.ts api send --task-id T9 --prompt hi",
+      error,
+      showOutput,
+    )
+    expect(send).toContain("Passing word to a session")
+    expect(send).toContain("failed")
+    expect(send.split("TASK_NOT_FOUND").length - 1).toBe(1)
+    expect(hover(send)).toContain("Passing word to a session")
+    expect(hover(send)).not.toContain("TASK_NOT_FOUND")
+    expect(send).not.toContain("/Users/demo")
+  }
+  const made = row('rove api bot-create --name "Scout" --id scout', "BAD_ENGINE", true)
+  expect(made).toContain("Making a bot called Scout")
+  expect(made).not.toContain("Open Scout")
+})

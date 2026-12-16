@@ -125,7 +125,7 @@ test("Working on shows plain-word action and active dispatched workers, and empt
     doing.set({})
 
     const workingHtml = renderToStaticMarkup(<BotPanel model={model} task={bot} />)
-    expect(workingHtml).toContain("Messaging bot2")
+    expect(workingHtml).toContain("Passing word to bot2")
     expect(workingHtml).not.toContain("Putting it together")
     expect(workingHtml).toContain("Fix login timeout")
     expect(workingHtml).not.toContain("W-ACTIVE-999")

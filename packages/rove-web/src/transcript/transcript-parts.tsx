@@ -210,7 +210,7 @@ export function ToolRow(props: {
   className?: string
 }) {
   const titleOf = useContext(TaskTitles)
-  const rove = props.failed ? null : roveApiBrief(props.tool.input, titleOf)
+  const rove = roveApiBrief(props.tool.input, titleOf)
   const own = ownFileBrief(props.tool, props.running === true, props.failed)
   const broke = props.failed && !props.declined
   const asked = askedQuestions(props.tool.input)
@@ -251,7 +251,12 @@ export function ToolRow(props: {
   const answers = (given: readonly (string | undefined)[], blank: string) =>
     asked.map((text, i) => `${text}\n→ ${given[i] ?? blank}`).join("\n\n")
   const tool = rove
-    ? { ...props.tool, name: "Rove", summary: rove.summary, full: rove.full }
+    ? {
+        ...props.tool,
+        name: "Rove",
+        summary: rove.summary,
+        full: props.failed ? (props.show.output ? undefined : props.output?.trim() || undefined) : rove.full,
+      }
     : own
       ? { ...props.tool, ...own }
       : picked.length > 0
@@ -321,7 +326,7 @@ export function ToolRow(props: {
     "data-failed": broke || undefined,
   }
   const spacing = cn(s.CHAT_ROW_STEP, props.className)
-  const made = rove?.bot && !props.running ? <MadeBot bot={rove.bot} /> : null
+  const made = rove?.bot && !props.running && !props.failed ? <MadeBot bot={rove.bot} /> : null
   if (!tool.full && !edit && !tail)
     return (
       <>
@@ -344,7 +349,10 @@ export function ToolRow(props: {
         className={spacing}
         summary={line}
         summaryPart="tool-line"
-        summaryTitle={`${question ? props.tool.name : tool.name} ${tool.full ?? tool.summary}`.slice(0, 600)}
+        summaryTitle={`${question ? props.tool.name : tool.name} ${rove ? tool.summary : (tool.full ?? tool.summary)}`.slice(
+          0,
+          600,
+        )}
         {...marks}
       >
         {tool.full && (
