@@ -3,8 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { setImmediate, setTimeout as tick } from "node:timers/promises"
-import { type BotGroup, type GroupThread, type GroupTurn, groupBusy } from "@sma1lboy/rove-core/bots/group.ts"
-import { groupOrder } from "@sma1lboy/rove-core/bots/group.ts"
+import { type GroupThread, type GroupTurn, groupBusy, groupOrder } from "@sma1lboy/rove-core/bots/group.ts"
 import { createBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import { groupDeps, groupOps, soulRole } from "../src/ops/bot-groups.ts"
 import type { BridgeApi } from "../src/ops/types.ts"
@@ -51,13 +50,13 @@ afterEach(() => {
 })
 
 const run = <T>(op: string, args: Record<string, unknown>) => groupOps[`bots.${op}`].run(args, { api }) as Promise<T>
-const create = (list = members) => run<BotGroup>("groupSave", { name: "Crew", members: list })
+const create = (list = members) => run<GroupThread["group"]>("groupSave", { name: "Crew", members: list })
 const read = (id: string) => run<GroupThread>("groupRead", { id })
 async function settle(id: string) {
   for (let i = 0; i < 2000 && groupBusy((await read(id)).turn); i++) await tick(1)
   return read(id)
 }
-async function send({ id }: BotGroup, text: string, extra: Record<string, unknown> = {}) {
+async function send({ id }: GroupThread["group"], text: string, extra: Record<string, unknown> = {}) {
   const { group } = await read(id)
   await run("groupSend", { id, updated: group.updated, text, ...extra })
   return settle(id)
@@ -126,24 +125,22 @@ test("a question that only mentions not replying still gets an answer, and the f
   expect(said()).toHaveLength(1)
   const fast = groupDeps.run
   const held = new Map<string, () => void>()
-  const judging = Promise.withResolvers<void>()
-  groupDeps.run = (api_, bot, input, opts) => {
-    const go = Promise.withResolvers<void>()
-    if (opts.judge && held.set(bot.id, go.resolve).size === members.length) judging.resolve()
-    return (opts.judge ? go.promise : Promise.resolve()).then(() => fast(api_, bot, input, opts))
+  const all = Promise.withResolvers<void>()
+  groupDeps.run = async (api_, bot, input, opts) => {
+    if (opts.judge) await new Promise<void>((go) => held.set(bot.id, go).size === 4 && all.resolve())
+    return fast(api_, bot, input, opts)
   }
   prompts.length = 0
   await run("groupSend", { id: group.id, updated: (await read(group.id)).group.updated, text: "有人能看下 CI 吗？" })
-  await judging.promise
+  await all.promise
   const { group: now, turn } = await read(group.id)
   const rank = turn ? groupOrder(now.members, turn, turn.seq).map((m) => m.id) : []
-  const state = async (id: string) => (await read(group.id)).turn?.replies.find((r) => r.member.id === id)?.state
-  for (const id of rank.toReversed()) {
-    held.get(id)?.()
-    for (let i = 0; i < 1000 && (await state(id)) !== "silent"; i++) await setImmediate()
+  for (const id of rank.slice(1).toReversed()) {
+    await setImmediate(held.get(id)?.())
+    expect(states((await read(group.id)).turn)).toContain(`${id}:silent`)
   }
+  held.get(rank[0])?.()
   await settle(group.id)
-  expect(prompts.filter((p) => p.judge).map((p) => p.id)).toEqual(rank.toReversed())
   expect(said()).toEqual([rank[0]])
 })
 
@@ -156,7 +153,6 @@ test("a reply prompt asks for a short greeting back, never a résumé, and quote
 test("first judgments run at once; one bot can be stopped while the others finish", async () => {
   const group = await create()
   const held = new Map<string, (v: string) => void>()
-  const judging = Promise.withResolvers<void>()
   let gate = true
   groupDeps.run = (_, bot, input, opts) => {
     prompts.push({ id: bot.id, input, judge: !!opts.judge })
@@ -166,12 +162,12 @@ test("first judgments run at once; one bot can be stopped while the others finis
         JSON.stringify({ speak: bot.id === "writer" && !input.includes("result from writer"), why: "adds" }),
       )
     return new Promise((resolve, reject) => {
-      if (held.set(bot.id, resolve).size === members.length) judging.resolve()
+      held.set(bot.id, resolve)
       opts.signal?.addEventListener("abort", () => reject(new Error("killed")))
     })
   }
   await run("groupSend", { id: group.id, updated: group.updated, text: "thoughts?" })
-  await judging.promise
+  for (let i = 0; i < 50 && held.size < 4; i++) await setImmediate()
   const busy = await read(group.id)
   expect(busy.turn?.replies.filter((r) => r.state === "pending" && r.stage === "judge")).toHaveLength(4)
   const first = [...held.keys()].find((id) => id !== "writer") ?? ""
@@ -269,8 +265,7 @@ test("a bot writes the board only when the owner asks; the block is removed, the
   expect((await run<{ items: { done?: unknown }[] }>("boardRead", { id: group.id })).items[0].done).toMatchObject({
     by: { kind: "bot" },
   })
-  const late = Promise.withResolvers<string>()
-  const writing = Promise.withResolvers<void>()
+  const [late, writing] = [Promise.withResolvers<string>(), Promise.withResolvers<void>()]
   groupDeps.run = async (_, bot, input, opts) => {
     prompts.push({ id: bot.id, input, judge: !!opts.judge })
     if (!opts.judge && input.includes("more for")) writing.resolve()
