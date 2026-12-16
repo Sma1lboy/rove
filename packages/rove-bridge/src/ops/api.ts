@@ -8,9 +8,10 @@ import type { BridgeApi } from "./types.ts"
 
 function asBridgeError(err: unknown, fallback: string): BridgeError {
   const code = err && typeof err === "object" && "code" in err ? err.code : undefined
+  const named = err instanceof Error && /^[A-Z][A-Z0-9_]+$/.test(err.name) ? err.name : fallback
   const data = err instanceof ApiError ? err.data : undefined
   return new BridgeError(
-    typeof code === "string" ? code : fallback,
+    typeof code === "string" ? code : named,
     err instanceof Error ? err.message : String(err),
     data,
   )

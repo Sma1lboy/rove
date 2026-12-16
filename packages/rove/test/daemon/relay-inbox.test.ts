@@ -144,19 +144,22 @@ describe("relay inbox", () => {
       vi.useRealTimers()
     }
     const box = await inbox({ name: "revoked" })
-    await handler("inbox.tokenRevoke").handle({ id: "revoked" }, box.ctx)
+    await handler("inbox.tokenRevoke").handle({ id: box.added.id }, box.ctx)
     expect(await box.send()).toEqual({ status: 401, reason: "unknown_token" })
   })
 
-  it("a name in any language is what the fence shows; the id is the ASCII handle revoke takes", async () => {
+  it("a name in any language is what the fence shows; the id is a random handle revoke takes", async () => {
     const box = await inbox({ name: "格罗克 机器人" })
-    expect(box.added.id).toMatch(/^token-[0-9a-f]{6}$/)
+    expect(box.added.id).toMatch(/^ch-[0-9a-f]{10}$/)
     await box.send()
     await vi.waitFor(() => expect(box.f.prompts).toHaveLength(1))
     expect(box.f.prompts[0]).toContain("from inbox token `格罗克 机器人`")
-    expect((await inbox({ name: "Grok Bot!" })).added.id).toBe("grok-bot")
-    await expect(handler("inbox.tokenAdd").handle({ name: "Grok Bot", id: "grok-bot" }, box.ctx)).rejects.toThrow(
-      /id grok-bot exists/,
+    expect((await inbox({ name: "Scout Bot!" })).added.id).not.toContain("scout")
+    expect(await handler("inbox.tokenAdd").handle({ name: "Scout Bot", id: "scout-bot" }, box.ctx)).toMatchObject({
+      id: "scout-bot",
+    })
+    await expect(handler("inbox.tokenAdd").handle({ name: "Scout 2", id: "scout-bot" }, box.ctx)).rejects.toThrow(
+      /id or name scout-bot exists/,
     )
     await expect(handler("inbox.tokenAdd").handle({ name: "a`b" }, box.ctx)).rejects.toThrow(/backticks/)
     expect(await handler("inbox.tokenRevoke").handle({ id: box.added.id }, box.ctx)).toEqual({ revoked: true })

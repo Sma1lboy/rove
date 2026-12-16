@@ -49,6 +49,10 @@ export const connectorOps: OpTable = {
   "inbox.tokenAdd": inboxRpc("inbox.tokenAdd", "`rove inbox token add`: a new token, shown once"),
   "inbox.tokenBind": inboxRpc("inbox.tokenBind", "`rove inbox token bind|unbind`: where a channel's messages go"),
   "inbox.tokenIssue": inboxRpc("inbox.tokenIssue", "`rove inbox token issue <id>`: a new secret, shown once", true),
+  "inbox.tokenEdit": inboxRpc(
+    "inbox.tokenEdit",
+    "`rove inbox token edit <id> [--name] [--icon]`: only the name or icon changes",
+  ),
   "inbox.tokenRevoke": inboxRpc("inbox.tokenRevoke", "`rove inbox token revoke <id>`", true),
   "inbox.rotate": inboxRpc("inbox.rotate", "`rove inbox rotate`: new id and key, every old address stops", true),
   "inbox.message": inboxRpc("inbox.message", "the text of an external message's row, by its task id"),

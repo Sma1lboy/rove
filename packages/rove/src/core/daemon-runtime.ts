@@ -136,6 +136,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
         tokenId: source.tokenId,
         owner: false,
         sender: source.sender,
+        ...(source.icon ? { icon: source.icon } : {}),
         text: source.text,
         ...(source.images.length > 0 ? { images: source.images } : {}),
       })

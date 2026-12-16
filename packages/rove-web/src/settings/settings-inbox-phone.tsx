@@ -1,7 +1,8 @@
 import { type ReactNode, useState } from "react"
 import { t } from "../i18n/index.ts"
-import { type BoundBot, canBind, targetText } from "../inbox/inbox-channel.tsx"
+import { type BoundBot, EditButton, canBind, channelIcon, targetText } from "../inbox/inbox-channel.tsx"
 import { dayClock, weekdayDayClock } from "../lib/when.ts"
+import type { AppModel } from "../model.ts"
 import {
   PhoneConfirmSheet,
   PhoneConnectorActionRow,
@@ -22,6 +23,7 @@ const c = (key: string, params?: Record<string, string | number>): string => t(`
 export interface InboxPhoneToken {
   readonly id: string
   readonly name: string
+  readonly icon?: string | null
   readonly agent: boolean
   readonly routineId: string | null
   readonly routineName: string | null
@@ -55,13 +57,19 @@ const when = weekdayDayClock
 const shortWhen = dayClock
 
 function PhoneTokenCard({
+  model,
   row,
+  shared,
+  onRenamed,
   onOpen,
   onRevoke,
   onBind,
   onIssue,
 }: {
+  model: AppModel
   row: InboxPhoneToken
+  shared: boolean
+  onRenamed: () => void
   onOpen: (taskId: string) => void
   onRevoke: () => Promise<void>
   onBind: () => void
@@ -89,7 +97,17 @@ function PhoneTokenCard({
   return (
     <>
       <PhoneGroup>
-        <PhoneConnectorHeader title={row.name} badge={row.id !== row.name ? row.id : undefined} note={subtitle} />
+        <PhoneConnectorHeader
+          icon={<Icon name={channelIcon(row)} size="lg" />}
+          title={
+            <span className="flex min-w-0 items-center gap-1">
+              <span className="min-w-0 truncate">{row.name}</span>
+              <EditButton model={model} row={row} onDone={onRenamed} />
+            </span>
+          }
+          badge={shared ? <span className="font-mono">{row.id}</span> : undefined}
+          note={subtitle}
+        />
         {canBind(row) && (
           <PhoneConnectorRow label={c("inboxGoesTo")} value={c("inboxChange")} accent chevron onClick={onBind} />
         )}
@@ -130,6 +148,9 @@ function PhoneTokenCard({
             </ul>
           </PhoneConnectorStackRow>
         )}
+        <PhoneFact label={c("inboxId")}>
+          <code className="min-w-0 select-all break-all text-subtle-foreground">{row.id}</code>
+        </PhoneFact>
         {row.pending && <PhoneFact label={c("inboxToken")}>{c("inboxPending")}</PhoneFact>}
         <PhoneConnectorActionRow
           tone="accent"
@@ -175,6 +196,8 @@ function PhoneTokenCard({
 }
 
 export function InboxConnectorPhone(props: {
+  model: AppModel
+  onRenamed: () => void
   example?: ReactNode
   status: InboxPhoneStatus | null
   stale: boolean
@@ -244,7 +267,10 @@ export function InboxConnectorPhone(props: {
           {props.status?.tokens.map((row) => (
             <PhoneTokenCard
               key={row.id}
+              model={props.model}
               row={row}
+              shared={props.status?.tokens.filter((t) => t.name === row.name).length !== 1}
+              onRenamed={props.onRenamed}
               onOpen={props.onOpenTask}
               onRevoke={() => props.onRevokeToken(row.id)}
               onBind={() => props.onBind(row)}

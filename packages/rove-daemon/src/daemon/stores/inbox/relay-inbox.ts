@@ -2,9 +2,12 @@ import { createHash, randomBytes } from "node:crypto"
 import { readFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { join } from "node:path"
-import { ROVE_STATE_DIR_BASENAME, readRoveHomeDirEnv } from "../../compat-env.ts"
-import { serialized, writeJsonAtomic } from "../infra/json-file.ts"
-import { salvageUnreadable } from "./store-salvage.ts"
+import { ROVE_STATE_DIR_BASENAME, readRoveHomeDirEnv } from "../../../compat-env.ts"
+import { serialized, writeJsonAtomic } from "../../infra/json-file.ts"
+import { salvageUnreadable } from "../store-salvage.ts"
+import { decryptEnvelope, readEnvelope } from "./relay-inbox-envelope.ts"
+
+export { encryptEnvelope } from "./relay-inbox-envelope.ts"
 
 export const DEFAULT_INBOX_SERVER = "https://relay.sma1lboy.me"
 export const INBOX_TEXT_MAX_CHARS = 48_000
@@ -52,6 +55,8 @@ export interface InboxBotBinding {
 export interface InboxToken {
   readonly id: string
   readonly name: string
+  readonly renamed?: true
+  readonly icon?: string
   hash: string
   readonly agent?: true
   readonly routineId?: string
@@ -135,24 +140,6 @@ export function inboxUrl(address: Pick<InboxAddress, "server" | "id">): string {
   return `${address.server.replace(/\/+$/, "")}/in/${address.id}`
 }
 
-export async function encryptEnvelope(recipient: string, envelope: unknown): Promise<Uint8Array> {
-  const { Encrypter } = await import("age-encryption")
-  const e = new Encrypter()
-  e.addRecipient(recipient)
-  return e.encrypt(JSON.stringify(envelope))
-}
-
-async function decryptEnvelope(identity: string, body: Uint8Array): Promise<unknown> {
-  const { Decrypter, armor } = await import("age-encryption")
-  const head = new TextDecoder().decode(body.subarray(0, 40))
-  const binary = head.startsWith("-----BEGIN AGE ENCRYPTED FILE-----")
-    ? armor.decode(new TextDecoder().decode(body))
-    : body
-  const d = new Decrypter()
-  d.addIdentity(identity)
-  return JSON.parse(await d.decrypt(binary, "text"))
-}
-
 const newSecret = (): string => `rvi_${randomBytes(24).toString("base64url")}`
 
 const hourOf = (ms: number): string => String(Math.floor(ms / 3_600_000))
@@ -180,18 +167,14 @@ export function last24h(token: Pick<InboxToken, "hours">, now: number): { accept
   return { accepted, rejected }
 }
 
-function readEnvelope(
-  value: unknown,
-): { token: string; ts: number; nonce: string; text: string; kind?: "notify" | "agent"; images: unknown[] } | null {
-  if (!value || typeof value !== "object") return null
-  const v = value as Record<string, unknown>
-  if (typeof v.token !== "string" || typeof v.nonce !== "string" || typeof v.text !== "string") return null
-  if (typeof v.ts !== "number" || !Number.isFinite(v.ts)) return null
-  if (v.nonce.length < 8 || v.nonce.length > 128) return null
-  const kind = v.kind === "notify" || v.kind === "agent" ? { kind: v.kind as "notify" | "agent" } : {}
-  if (v.images !== undefined && !Array.isArray(v.images)) return null
-  return { token: v.token, ts: v.ts, nonce: v.nonce, text: v.text, ...kind, images: v.images ?? [] }
-}
+type Settle = (t: InboxToken, all: readonly InboxToken[]) => Promise<void>
+
+const resolve = (tokens: readonly InboxToken[], ref: string): InboxToken[] =>
+  tokens.some((t) => t.id === ref) ? tokens.filter((t) => t.id === ref) : tokens.filter((t) => t.name === ref)
+const plainIcon = (icon: string | null | undefined): string | null => (icon && icon !== "inbox" ? icon : null)
+
+const taken = (tokens: readonly InboxToken[], ref: string, self?: InboxToken): boolean =>
+  tokens.some((t) => t !== self && (t.id === ref || t.name === ref))
 
 function withId(t: InboxToken): InboxToken {
   return t.id ? t : { ...t, id: t.name }
@@ -263,8 +246,9 @@ export class RelayInboxStore {
   }
 
   addToken(input: {
-    id: string
+    id?: string
     name: string
+    icon?: string
     agent?: true
     routineId?: string
     bot?: InboxBotBinding
@@ -273,11 +257,14 @@ export class RelayInboxStore {
     daily?: number
     expiresAt?: string
     pending?: boolean
-  }): Promise<{ token: string | null; record: InboxToken } | { error: "ID_TAKEN" }> {
+  }): Promise<{ token: string | null; record: InboxToken } | { error: "ID_TAKEN" | "NAME_TAKEN" }> {
     return serialized(this.path, async () => {
       const file = await this.#load()
-      if (file.tokens.some((t) => t.id === input.id)) return { error: "ID_TAKEN" as const }
-      const { pending, ...fields } = input
+      if (input.id !== undefined && taken(file.tokens, input.id)) return { error: "ID_TAKEN" as const }
+      if (taken(file.tokens, input.name)) return { error: "NAME_TAKEN" as const }
+      let id = input.id
+      while (id === undefined || taken(file.tokens, id)) id = `ch-${randomBytes(5).toString("hex")}`
+      const { pending, ...fields } = { ...input, id }
       const token = pending ? null : newSecret()
       const now = Date.now()
       const at = laterStamp(file, now)
@@ -311,8 +298,7 @@ export class RelayInboxStore {
       const tokens = (await this.#load()).tokens
       const picked: InboxToken[] = []
       for (const ref of refs) {
-        const byId = tokens.find((t) => t.id === ref)
-        const hits = byId ? [byId] : tokens.filter((t) => t.name === ref)
+        const hits = resolve(tokens, ref)
         const [hit] = hits
         if (!hit) return { error: "NOT_FOUND" as const, ref }
         if (hits.length > 1) return { error: "AMBIGUOUS" as const, ref, ids: hits.map((t) => t.id) }
@@ -364,6 +350,38 @@ export class RelayInboxStore {
     })
   }
 
+  editToken(
+    ref: string,
+    edit: { readonly name?: string; readonly icon?: string | null },
+    expect: { readonly createdAt?: string; readonly name?: string; readonly icon?: string | null } = {},
+    settle: Settle = async () => {},
+  ): Promise<{ record: InboxToken } | { error: "NOT_FOUND" | "AMBIGUOUS" | "STALE" | "NAME_TAKEN" }> {
+    return serialized(this.path, async () => {
+      const file = await this.#load()
+      const [record, other] = resolve(file.tokens, ref)
+      if (!record || other) return { error: record ? ("AMBIGUOUS" as const) : ("NOT_FOUND" as const) }
+      const seen = { createdAt: record.createdAt, name: record.name, ...expect }
+      if (seen.createdAt !== record.createdAt || seen.name !== record.name) return { error: "STALE" as const }
+      if ("icon" in expect && plainIcon(expect.icon) !== plainIcon(record.icon)) return { error: "STALE" as const }
+      const name = edit.name ?? record.name
+      if (name !== record.name && taken(file.tokens, name, record)) return { error: "NAME_TAKEN" as const }
+      const { icon: _, ...rest } = record
+      const icon = edit.icon === undefined ? record.icon : (edit.icon ?? undefined)
+      const next: InboxToken = {
+        ...rest,
+        ...(icon ? { icon } : {}),
+        name,
+        ...(name !== record.name ? { renamed: true } : {}),
+      }
+      if (next.name === record.name && next.icon === record.icon) return { record }
+      if (name !== record.name) await settle(record, file.tokens)
+      const tokens = file.tokens.map((t) => (t === record ? next : t))
+      await writeJsonAtomic(this.path, { ...file, tokens }, { mode: 0o600 })
+      file.tokens = tokens
+      return { record: next }
+    })
+  }
+
   refuseAccepted(id: string, at: number, reason: string): Promise<void> {
     return serialized(this.path, async () => {
       const token = (await this.#load()).tokens.find((t) => t.id === id)
@@ -379,12 +397,13 @@ export class RelayInboxStore {
     })
   }
 
-  revokeToken(id: string): Promise<boolean> {
+  revokeToken(id: string, settle: Settle = async () => {}): Promise<boolean> {
     return serialized(this.path, async () => {
       const file = await this.#load()
-      const before = file.tokens.length
-      file.tokens = file.tokens.filter((t) => t.id !== id)
-      if (file.tokens.length === before) return false
+      const gone = file.tokens.find((t) => t.id === id)
+      if (!gone) return false
+      await settle(gone, file.tokens)
+      file.tokens = file.tokens.filter((t) => t !== gone)
       await this.#save()
       return true
     })

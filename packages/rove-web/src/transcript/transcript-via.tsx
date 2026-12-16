@@ -1,3 +1,4 @@
+import { inboxIcon } from "@sma1lboy/rove-core/connectors/inbox-icons.ts"
 import type { MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
 import { CONN_ICON } from "../connectors/connector-icon.ts"
 import { t } from "../i18n/index.ts"
@@ -19,7 +20,7 @@ export function ViaLabel({ via }: { via: MessageVia }) {
   if (via.connector === "inbox")
     return (
       <span className={s.CHAT_VIA_CHANNEL} data-tp-part="entry-via" data-owner={false} title={via.sender}>
-        <Icon name="inbox" />
+        <Icon name={inboxIcon(via.icon)} />
         <span className="sr-only">{t("transcript.cardVia.inbox")}: </span>
         <span className="truncate">{via.sender}</span>
       </span>

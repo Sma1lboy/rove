@@ -12,6 +12,8 @@ rove inbox token add --name "Grok Bot" --rate 2/s --burst 5 --daily 200 --expire
 
 This prints the inbox URL, public key, one-time token, a test command, and a ready-to-paste prompt for the sending agent (also available in **Connectors → Encrypted inbox**).
 
+The name is yours to pick, in any language and with spaces, and no two channels share one. Each channel also gets a random id such as `ch-3f9a1c07be`, which never changes; `--id` sets one instead. Rename a channel or pick its icon with the pencil next to its name, or `rove inbox token edit <id|name> --name "Nightly builds" --icon hammer` (`--icon default` goes back to the inbox icon). The icons are inbox, bell, alert-triangle, chart, hammer, git-pull-request, robot and mail. Only the name or icon changes: the token, the address, where messages go, the limits and the rows it already made stay as they were, and later messages land in the same row. Each message keeps the icon its channel had when it arrived, so a new icon shows on new messages only; messages from before icons existed show the inbox icon.
+
 | `kind` | What happens |
 |---|---|
 | `notify` (default) | One row per token until you click **give to an agent** |
@@ -23,9 +25,9 @@ A token can go to one bot instead. Every message becomes a turn in that bot's ow
 
 ```bash
 rove inbox token add --name "CI" --bot scout      # bound at birth
-rove inbox token bind ci --bot scout               # an existing notify-only token; later messages only
-rove inbox token unbind ci                         # back to notify only
-rove inbox token issue ci                          # a new secret; the old one stops at once
+rove inbox token bind CI --bot scout               # an existing notify-only token; later messages only
+rove inbox token unbind CI                         # back to notify only
+rove inbox token issue <id>                        # a new secret; the old one stops at once
 ```
 
 **Whoever already holds a token you bind can make that bot work and spend its engine quota.** `--agent` and routine tokens cannot be bound. Each binding remembers which bot it was: a bot deleted and made again under the same id gets nothing, and its messages are refused with `409`, not sent anywhere else.
@@ -36,13 +38,13 @@ Ask a bot to take channels you already have ("both of those") and it runs `rove 
 
 **Connectors → Encrypted inbox** and the **+** on the External messages group make channels, show where each one goes, and change it.
 
-Rows a channel left under External messages before it went to a bot leave the sidebar, and the group goes when none are left; the change shows within a second wherever the bind came from. A row stays when you started a session on it, its bot is gone or paused, or another channel has the same name. Unbind and it comes back. The rows and their unread marks are not changed: open them from Inbox, or on a computer type `/` in the sidebar to search for them.
+Rows a channel left under External messages before it went to a bot leave the sidebar, and the group goes when none are left; the change shows within a second wherever the bind came from. A row stays when you started a session on it, its bot is gone or paused, or it holds an older message that two channels with the same name could have sent. Unbind and it comes back. The rows and their unread marks are not changed: open them from Inbox, or on a computer type `/` in the sidebar to search for them.
 
 Messages render as Markdown and can include up to 4 pictures (`--image`, PNG/JPEG/GIF/WebP; 1 MB max per request / ~700 KB for images, 4 MB/hour per token).
 
 ```bash
 rove inbox token list
-rove inbox token revoke grok-bot
+rove inbox token revoke <id>
 rove inbox rotate                    # new address and key; tokens stay
 rove inbox send <url> --pubkey <key> --token <token> --text "Build passed" --image shot.png
 ```

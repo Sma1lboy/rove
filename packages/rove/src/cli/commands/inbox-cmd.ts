@@ -6,16 +6,18 @@ import { listBots } from "@sma1lboy/rove-core/bots/store.ts"
 import { openDaemonSession } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { hasHelpFlag, parseStrictInt } from "@sma1lboy/rove-core/lib/argv.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
+import { INBOX_ICONS } from "@sma1lboy/rove-daemon/daemon/inbox-icons"
 import { encryptEnvelope } from "@sma1lboy/rove-daemon/daemon/relay-inbox"
 
 const CLI = `${ROVE_PRODUCT_NAME} inbox`
 
 const USAGE = `Usage:
-  ${CLI} token add --name NAME [--id ID] [--agent | --to routine:ID | --bot BOT|self] [--rate 2/s] [--burst 5] [--daily N] [--expires 30d] [--server URL] [--json]
+  ${CLI} token add --name NAME [--icon ICON] [--id ID] [--agent | --to routine:ID | --bot BOT|self] [--rate 2/s] [--burst 5] [--daily N] [--expires 30d] [--server URL] [--json]
   ${CLI} token list [--json]
   ${CLI} token bind ID|NAME... --bot BOT|self   later messages go to that bot's chat as a turn it handles
   ${CLI} token unbind ID|NAME...                back to notify only
   ${CLI} token issue ID                a new secret, shown once; the old one stops at once
+  ${CLI} token edit ID|NAME [--name NAME] [--icon ICON|default]   only the name or icon changes; the token, address, target and history stay
   ${CLI} token revoke ID
   ${CLI} rotate [--server URL]        new address and key; every old address stops working
   ${CLI} send URL --pubkey KEY --token TOKEN [--kind notify|agent] [--text TEXT] [--image FILE]...   (text from stdin without --text)
@@ -29,8 +31,9 @@ can then make the bot work and spend its engine quota. Run from a bot's own sess
 makes a channel with no secret yet and prints a link the owner presses to get it, once. From a bot's
 session, bind --bot self takes existing notify-only channels (or ones on another bot) at once, and unbind
 gives back only channels bound to that bot; several at once all change or none do.
-NAME is what you read (any language); ID is the handle revoke takes, lowercase ASCII, made from NAME
-when not given (or token-<hex> when NAME has no ASCII letters).`
+NAME is what you read (any language, spaces allowed) and no two channels share one; rename changes it.
+ID is the fixed handle revoke takes: a random ch-<hex> unless --id gives one (lowercase letters, digits, - and _).
+ICON is what a message from the channel shows beside its name: ${INBOX_ICONS.join(", ")} (default inbox).`
 
 class UsageError extends Error {}
 
@@ -111,6 +114,7 @@ async function tokenAddCmd(rest: string[]): Promise<void> {
     args: rest,
     options: {
       name: { type: "string" },
+      icon: { type: "string" },
       id: { type: "string" },
       agent: { type: "boolean" },
       to: { type: "string" },
@@ -143,6 +147,7 @@ async function tokenAddCmd(rest: string[]): Promise<void> {
     ...(bot ? { bot } : {}),
     ...(pending ? { pending: true } : {}),
     ...(values.id ? { id: values.id } : {}),
+    ...(values.icon ? { icon: values.icon } : {}),
     ...(values.agent ? { agent: true } : {}),
     ...(values.to ? { to: values.to } : {}),
     ...(values.rate ? { rate: values.rate } : {}),
@@ -254,6 +259,20 @@ async function tokenCmd(argv: string[]): Promise<void> {
     ownerOnly("Handing out a token")
     const res = await rpc<Secret>("inbox.tokenIssue", { id: rest[0] })
     printSecret(res.name, res, false)
+    return
+  }
+  if (verb === "edit") {
+    const options = { name: { type: "string" }, icon: { type: "string" } } as const
+    const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options })
+    if (positionals.length !== 1 || (values.name === undefined && values.icon === undefined))
+      throw new UsageError("token edit needs one channel id or name and --name NAME, --icon ICON or both")
+    ownerOnly("Changing a channel")
+    const res = await rpc<{ id: string; name: string; icon: string | null }>("inbox.tokenEdit", {
+      id: positionals[0],
+      ...(values.name !== undefined ? { name: values.name } : {}),
+      ...(values.icon !== undefined ? { icon: values.icon === "default" ? null : values.icon } : {}),
+    })
+    console.log(`Channel ${res.id} is "${res.name}" with the ${res.icon ?? "inbox"} icon.`)
     return
   }
   if (verb === "revoke") {
