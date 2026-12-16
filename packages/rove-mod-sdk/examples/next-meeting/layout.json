@@ -1,0 +1,148 @@
+{
+  "colors": {
+    "background": "#1a3fc4",
+    "text": "#ffffff",
+    "accent": "#ffd54a"
+  },
+  "medium": {
+    "type": "stack",
+    "direction": "row",
+    "gap": 3,
+    "children": [
+      {
+        "type": "stack",
+        "fill": "soft",
+        "children": [
+          {
+            "type": "date",
+            "value": "starts",
+            "tone": "accent"
+          },
+          {
+            "type": "text",
+            "value": "title",
+            "size": "title",
+            "bold": true,
+            "lines": 2
+          },
+          {
+            "type": "date",
+            "value": "starts",
+            "style": "time",
+            "size": "small",
+            "tone": "muted"
+          }
+        ]
+      },
+      {
+        "type": "stack",
+        "gap": 2,
+        "children": [
+          {
+            "type": "list",
+            "value": "notes",
+            "max": 2,
+            "lines": 2
+          },
+          {
+            "type": "stack",
+            "direction": "row",
+            "children": [
+              {
+                "type": "symbol",
+                "name": "pin",
+                "size": "small",
+                "tone": "muted"
+              },
+              {
+                "type": "text",
+                "value": "place",
+                "size": "small",
+                "tone": "muted"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "small": {
+    "type": "stack",
+    "gap": 2,
+    "children": [
+      {
+        "type": "date",
+        "value": "starts",
+        "tone": "accent"
+      },
+      {
+        "type": "text",
+        "value": "title",
+        "size": "title",
+        "bold": true,
+        "lines": 2
+      },
+      {
+        "type": "date",
+        "value": "starts",
+        "style": "time",
+        "tone": "muted"
+      }
+    ]
+  },
+  "lock": {
+    "type": "stack",
+    "children": [
+      {
+        "type": "text",
+        "text": "Next meeting"
+      },
+      {
+        "type": "date",
+        "value": "starts"
+      }
+    ]
+  },
+  "empty": {
+    "when": "ahead",
+    "medium": {
+      "type": "stack",
+      "direction": "row",
+      "gap": 2,
+      "children": [
+        {
+          "type": "symbol",
+          "name": "calendar",
+          "size": "title"
+        },
+        {
+          "type": "text",
+          "text": "No more meetings",
+          "size": "title",
+          "bold": true
+        }
+      ]
+    },
+    "small": {
+      "type": "stack",
+      "gap": 2,
+      "children": [
+        {
+          "type": "symbol",
+          "name": "calendar",
+          "size": "title"
+        },
+        {
+          "type": "text",
+          "text": "No more meetings",
+          "bold": true,
+          "lines": 2
+        }
+      ]
+    },
+    "lock": {
+      "type": "text",
+      "text": "No more meetings"
+    }
+  }
+}

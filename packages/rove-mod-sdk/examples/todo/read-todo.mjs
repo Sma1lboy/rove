@@ -18,6 +18,6 @@ console.log(
     total: todos.length,
     done: todos.length - open.length,
     remaining: open.length,
-    items: open.slice(0, 3).map((todo) => todo.title),
+    items: open.slice(0, 8).map((todo) => todo.title),
   }),
 )

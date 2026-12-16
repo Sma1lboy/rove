@@ -1,0 +1,19 @@
+# Reads waiting.json: [{ "from": "…", "where": "#channel", "text": "…" }], written by whatever reads your chat.
+id = "examples.team-messages"
+name = "Team messages"
+version = "0.1.0"
+min_rove_version = "0.9.339"
+description = "The team messages that still wait for your reply"
+platforms = ["macos", "linux", "windows"]
+
+[[widgets]]
+id = "waiting"
+title = "Team messages"
+command = ["node", "read.mjs"]
+watch = ["waiting.json"]
+max_age_minutes = 60
+layout = "layout.json"
+
+[widgets.fields]
+waiting = { type = "number", visibility = "lock" }
+messages = { type = "list", visibility = "ask", label = "names and messages" }

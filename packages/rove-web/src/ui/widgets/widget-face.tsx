@@ -1,5 +1,7 @@
 import type {
   WidgetFace as Face,
+  WidgetColors,
+  WidgetItem,
   WidgetNode,
   WidgetSize,
   WidgetSymbolName,
@@ -7,6 +9,7 @@ import type {
   WidgetTone,
   WidgetValues,
 } from "@sma1lboy/rove-mod-sdk/contract"
+import type { CSSProperties } from "react"
 import { type Locale, t, useLocale } from "../../i18n/index.ts"
 import { cn } from "../cn.ts"
 import { Icon, type IconName, type IconSize } from "../icon.tsx"
@@ -14,15 +17,13 @@ import { Icon, type IconName, type IconSize } from "../icon.tsx"
 const FRAME: Record<WidgetSize, string> = {
   small: "size-40 rounded-[22px] bg-card p-4 text-foreground shadow-dialog",
   medium: "h-40 w-full max-w-85 rounded-[22px] bg-card p-4 text-foreground shadow-dialog",
+  large: "h-89 w-full max-w-85 rounded-[22px] bg-card p-4 text-foreground shadow-dialog",
   lock: "w-45 rounded-md bg-foreground/80 px-3 py-2 text-background",
 }
 
-const TEXT: Record<WidgetTextSize, string> = {
-  small: "text-meta",
-  body: "text-body",
-  title: "text-title",
-  large: "text-display",
-}
+const POINTS: Record<WidgetTextSize, number> = { small: 12, body: 14, title: 18, large: 36 }
+const NOTE = { fontSize: 12 }
+const FOOT = { fontSize: 11 }
 
 const TONE: Record<WidgetTone, string> = {
   accent: "text-primary",
@@ -46,12 +47,39 @@ const ICON: Record<WidgetSymbolName, IconName> = {
   book: "book",
   cart: "shopping-cart",
   gift: "gift",
+  mail: "mail",
+  chat: "message-circle",
+  pin: "map-pin",
+  trophy: "trophy",
 }
 
 const ICON_SIZE: Record<WidgetTextSize, IconSize> = { small: "xs", body: "sm", title: "lg", large: "xl" }
 const GAP = ["gap-0", "gap-1", "gap-2", "gap-4"] as const
 const ALIGN = { start: "items-start", center: "items-center", end: "items-end" } as const
+const FILL = {
+  soft: "rounded-lg bg-current/12 p-2.5",
+  solid: "rounded-lg bg-card p-2.5 text-foreground",
+} as const
+const MAX_DOTS = 42
 const DAY_MS = 86_400_000
+
+function painted({ background, text, accent }: WidgetColors): CSSProperties {
+  const mix = (share: number) => `color-mix(in srgb, ${text} ${share}%, ${background})`
+  return {
+    "--surface": background,
+    "--ink": text,
+    "--accent": accent,
+    "--muted": mix(75),
+    "--subtle": mix(75),
+    "--line": mix(22),
+  } as CSSProperties
+}
+
+const swapped = ({ background, text }: WidgetColors): WidgetColors => ({
+  background: text,
+  text: background,
+  accent: background,
+})
 
 const midnight = (ms: number): number => new Date(ms).setHours(0, 0, 0, 0)
 export const daysLeft = (date: number, now: number): number => Math.round((midnight(date) - midnight(now)) / DAY_MS)
@@ -69,6 +97,7 @@ function relative(ms: number, now: number, locale: Locale): string {
 interface Drawing {
   readonly values: WidgetValues
   readonly lock: boolean
+  readonly colors?: WidgetColors
   readonly locale: Locale
   readonly now: number
 }
@@ -78,19 +107,43 @@ const num = (values: WidgetValues, name: string): number => Number(values[name] 
 function Measured({ value, unit, big }: { value: string | number; unit?: string; big: boolean }) {
   return (
     <>
-      <span className={cn("tabular-nums", big && "font-semibold")}>{value}</span>
-      {unit && <span className={cn("ml-1", big && "text-body font-normal text-muted-foreground")}>{unit}</span>}
+      <span className={cn("tabular-nums", big && "font-semibold")}>
+        {typeof value === "number" ? value.toLocaleString() : value}
+      </span>
+      {unit && (
+        <span
+          className={cn(!unit.startsWith("%") && "ml-1", big && "font-normal text-muted-foreground")}
+          style={big ? { fontSize: POINTS.body } : undefined}
+        >
+          {unit}
+        </span>
+      )}
     </>
   )
 }
 
-function Progress({ node, draw }: { node: Extract<WidgetNode, { type: "progress" }>; draw: Drawing }) {
+function Progress({
+  node,
+  draw,
+  inRow,
+}: { node: Extract<WidgetNode, { type: "progress" }>; draw: Drawing; inRow: boolean }) {
   const max = typeof node.max === "number" ? node.max : num(draw.values, node.max)
   const share = max > 0 ? Math.min(1, Math.max(0, num(draw.values, node.value) / max)) : 0
   const tone = draw.lock ? "" : TONE[node.tone ?? "accent"]
+  if (node.shape === "dots") {
+    const dots = Math.min(MAX_DOTS, Math.max(0, Math.round(max)))
+    return (
+      <span className={cn("grid w-40 grid-cols-7 gap-1.5", tone)}>
+        {Array.from({ length: dots }, (_, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a dot is its place
+          <span key={i} className={cn("aspect-square rounded-full bg-current", i >= share * dots && "opacity-25")} />
+        ))}
+      </span>
+    )
+  }
   if (node.shape !== "ring")
     return (
-      <span className={cn("block h-1.5 w-full overflow-hidden rounded-full bg-current/15", tone)}>
+      <span className={cn("block h-1.5 overflow-hidden rounded-full bg-current/15", inRow ? "flex-1" : "w-full", tone)}>
         <span className="block h-full rounded-full bg-current" style={{ width: `${share * 100}%` }} />
       </span>
     )
@@ -102,18 +155,68 @@ function Progress({ node, draw }: { node: Extract<WidgetNode, { type: "progress"
       </svg>
       {node.label && (
         <span className="flex flex-col items-center text-foreground">
-          <span className="text-title font-semibold tabular-nums">{num(draw.values, node.label)}</span>
-          {node.unit && <span className="text-meta text-muted-foreground">{node.unit}</span>}
+          <span className="font-semibold tabular-nums" style={{ fontSize: 21 }}>
+            {num(draw.values, node.label).toLocaleString()}
+          </span>
+          {node.unit && (
+            <span className="text-muted-foreground" style={{ fontSize: 10 }}>
+              {node.unit}
+            </span>
+          )}
         </span>
       )}
     </span>
   )
 }
 
-function Piece({ node, draw }: { node: WidgetNode; draw: Drawing }) {
+const MARKER = { dot: "size-1.5 bg-primary", circle: "size-3.5 border-[1.5px] border-primary", none: "hidden" } as const
+
+function List({
+  node,
+  items,
+  inRow,
+}: { node: Extract<WidgetNode, { type: "list" }>; items: readonly WidgetItem[]; inRow: boolean }) {
+  const end = node.note === "end"
+  return (
+    <span
+      className={cn("flex min-w-0 flex-col gap-1.5 leading-tight", inRow ? "flex-1" : "w-full")}
+      style={{ fontSize: POINTS.body }}
+    >
+      {items.slice(0, node.max ?? 3).map((item, i) => {
+        const { text, note } = typeof item === "string" ? { text: item, note: undefined } : item
+        return (
+          // biome-ignore lint/suspicious/noArrayIndexKey: two things to do may share their words
+          <span key={i} className={cn("flex min-w-0 gap-2", note && !end ? "items-baseline" : "items-center")}>
+            <span className={cn("flex-none rounded-full", MARKER[node.marker ?? "dot"])} />
+            <span className={cn("flex min-w-0 flex-1", end ? "items-baseline gap-2" : "flex-col")}>
+              <span
+                className={cn(node.lines === 2 ? "line-clamp-2" : "truncate", end && "flex-1", note && "font-semibold")}
+              >
+                {text}
+              </span>
+              {note && (
+                <span className={cn("text-muted-foreground", end ? "flex-none" : "truncate")} style={NOTE}>
+                  {note}
+                </span>
+              )}
+            </span>
+          </span>
+        )
+      })}
+    </span>
+  )
+}
+
+function Piece({
+  node,
+  draw,
+  inRow = false,
+  beside = false,
+}: { node: WidgetNode; draw: Drawing; inRow?: boolean; beside?: boolean }) {
   const { values, lock, locale, now } = draw
-  const styled = (size: WidgetTextSize, tone?: WidgetTone, more?: string) =>
-    cn("min-w-0 truncate", lock ? "text-body" : TEXT[size], !lock && tone && TONE[tone], more)
+  const styled = (tone?: WidgetTone, more?: string) =>
+    cn("min-w-0 truncate leading-tight", !lock && tone && TONE[tone], more)
+  const points = (size: WidgetTextSize = "body") => ({ fontSize: lock ? 15 : POINTS[size] })
   switch (node.type) {
     case "spacer":
       return <span className="flex-1" />
@@ -121,31 +224,44 @@ function Piece({ node, draw }: { node: WidgetNode; draw: Drawing }) {
       return <span className="min-h-px min-w-px flex-none self-stretch bg-border" />
     case "stack": {
       const row = node.direction === "row"
+      const colors = node.fill === "solid" && !lock && draw.colors ? swapped(draw.colors) : undefined
+      const inner = colors ? { ...draw, colors } : draw
+      const panels = row && node.children.some((child) => child.type === "stack" && child.fill)
       return (
         <span
           className={cn(
             "flex min-w-0",
             row ? "w-full flex-row" : "flex-col",
+            node.fill && !lock && cn(FILL[node.fill], inRow ? "flex-1" : "w-full"),
+            beside && "flex-1",
+            !row && node.children.some((child) => child.type === "spacer") && "w-full flex-1",
             GAP[node.gap ?? 1],
             ALIGN[node.align ?? (row ? "center" : "start")],
           )}
+          style={colors && painted(colors)}
         >
           {node.children.map((child, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: a layout's pieces have no identity but their place
-            <Piece key={i} node={child} draw={draw} />
+            <Piece key={i} node={child} draw={inner} inRow={row} beside={panels} />
           ))}
         </span>
       )
     }
     case "text":
       return (
-        <span className={styled(node.size ?? "body", node.tone, node.bold ? "font-semibold" : "")}>
+        <span
+          className={styled(
+            node.tone,
+            cn(node.bold && "font-semibold", node.lines === 2 && "line-clamp-2 whitespace-normal"),
+          )}
+          style={points(node.size)}
+        >
           {node.text ?? String(values[node.value ?? ""] ?? "")}
         </span>
       )
     case "metric":
       return (
-        <span className={styled(node.size ?? "body", node.tone)}>
+        <span className={styled(node.tone)} style={points(node.size)}>
           <Measured value={num(values, node.value)} unit={node.unit} big={!lock && node.size === "large"} />
         </span>
       )
@@ -167,27 +283,17 @@ function Piece({ node, draw }: { node: WidgetNode; draw: Drawing }) {
               ? clock(at, locale)
               : relative(at, now, locale)
       return (
-        <span className={styled(node.size ?? "body", node.tone)}>
+        <span className={styled(node.tone)} style={points(node.size)}>
           <Measured value={value} unit={node.unit} big={!lock && node.size === "large"} />
         </span>
       )
     }
     case "list": {
       const items = values[node.value]
-      return (
-        <span className="flex min-w-0 flex-col gap-1.5 text-body">
-          {(Array.isArray(items) ? items : []).slice(0, node.max ?? 3).map((item, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: two things to do may share their words
-            <span key={i} className="flex min-w-0 items-center gap-2">
-              <span className="size-1.5 flex-none rounded-full bg-primary" />
-              <span className="truncate">{item}</span>
-            </span>
-          ))}
-        </span>
-      )
+      return <List node={node} items={Array.isArray(items) ? items : []} inRow={inRow} />
     }
     case "progress":
-      return <Progress node={node} draw={draw} />
+      return <Progress node={node} draw={draw} inRow={inRow} />
   }
 }
 
@@ -195,11 +301,19 @@ export function WidgetFace({ face, size, at, now }: { face?: Face; size: WidgetS
   const locale = useLocale()
   const node = face?.layouts[size]
   return (
-    <div className={cn("flex min-w-0 flex-col gap-1 overflow-hidden font-sans", FRAME[size])}>
+    <div
+      className={cn("flex min-w-0 flex-col gap-1 overflow-hidden font-sans", FRAME[size])}
+      style={face?.colors && painted(face.colors)}
+    >
       <div className={cn("flex min-h-0 flex-1 flex-col", size !== "lock" && "justify-center")}>
-        {face && node && <Piece node={node} draw={{ values: face.values, lock: size === "lock", locale, now }} />}
+        {face && node && (
+          <Piece node={node} draw={{ values: face.values, lock: size === "lock", colors: face.colors, locale, now }} />
+        )}
       </div>
-      <span className={cn("text-meta", size === "lock" ? "opacity-70" : "text-subtle-foreground")}>
+      <span
+        className={cn(size === "lock" ? "opacity-70" : "text-subtle-foreground")}
+        style={size === "lock" ? NOTE : FOOT}
+      >
         {at === undefined ? t("settings.widgets.never") : t("settings.widgets.syncedAt", { time: clock(at, locale) })}
       </span>
     </div>

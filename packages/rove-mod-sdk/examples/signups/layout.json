@@ -1,0 +1,97 @@
+{
+  "colors": {
+    "background": "#4a1452",
+    "text": "#ffffff",
+    "accent": "#ff9fc8"
+  },
+  "small": {
+    "type": "stack",
+    "gap": 2,
+    "children": [
+      {
+        "type": "text",
+        "text": "Signups",
+        "tone": "muted"
+      },
+      {
+        "type": "metric",
+        "value": "week",
+        "size": "large"
+      },
+      {
+        "type": "progress",
+        "value": "week",
+        "max": "last_total"
+      },
+      {
+        "type": "text",
+        "value": "compare",
+        "size": "small",
+        "tone": "accent",
+        "lines": 2
+      }
+    ]
+  },
+  "medium": {
+    "type": "stack",
+    "direction": "row",
+    "gap": 2,
+    "children": [
+      {
+        "type": "stack",
+        "children": [
+          {
+            "type": "text",
+            "text": "Signups this week",
+            "tone": "muted"
+          },
+          {
+            "type": "metric",
+            "value": "week",
+            "size": "large"
+          },
+          {
+            "type": "text",
+            "value": "compare",
+            "tone": "accent"
+          }
+        ]
+      },
+      {
+        "type": "spacer"
+      },
+      {
+        "type": "stack",
+        "align": "end",
+        "children": [
+          {
+            "type": "text",
+            "text": "Last week",
+            "size": "small",
+            "tone": "muted"
+          },
+          {
+            "type": "metric",
+            "value": "last_week",
+            "size": "title"
+          }
+        ]
+      }
+    ]
+  },
+  "lock": {
+    "type": "stack",
+    "children": [
+      {
+        "type": "metric",
+        "value": "week",
+        "unit": "signups"
+      },
+      {
+        "type": "progress",
+        "value": "week",
+        "max": "last_total"
+      }
+    ]
+  }
+}

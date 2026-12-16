@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/file-watch-trigger"
 import { MOD_MANIFEST_FILENAME } from "@sma1lboy/rove-daemon/mods/manifest"
 import { modRegistryPath } from "@sma1lboy/rove-daemon/mods/mod-paths"
-import { widgetFace } from "@sma1lboy/rove-mod-sdk/contract"
+import { WIDGET_HOME_SIZES, widgetFace } from "@sma1lboy/rove-mod-sdk/contract"
 import { BridgeError } from "../transport/protocol.ts"
 import type { WidgetGrants } from "./grants.ts"
 import {
@@ -158,7 +158,7 @@ export class WidgetHub {
               home: widgetFace(
                 file,
                 values,
-                ["small", "medium"],
+                WIDGET_HOME_SIZES,
                 named((f) => f.visibility !== "ask" || allowed.includes(f.name)),
               ),
               ...(file.lock

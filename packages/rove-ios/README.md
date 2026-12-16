@@ -24,6 +24,8 @@ The archive Mac needs no bun: copy the tree with `DemoWeb/` in it.
 
 Pair by pasting `http://host:7878/#token=…` (any link the bridge prints, or `rove://pair?url=…`) in the first
 screen, or scan the QR on a device. In the simulator: `-pairLink <link>` as a launch argument.
+To try Edit Widget there, re-sign the built app and its extension with a development certificate and install that: iOS
+refuses an ad-hoc signed extension's lookup of the picked widget, and every Rove widget then shows the first one.
 
 Notes:
 - The bridge is plain `ws://` on LAN/Tailscale, so Info.plist sets `NSAllowsArbitraryLoads`.

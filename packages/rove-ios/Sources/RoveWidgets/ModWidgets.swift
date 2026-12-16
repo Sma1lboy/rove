@@ -12,7 +12,8 @@ struct ModWidgetEntity: AppEntity {
     var title: String
     var source: String
 
-    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Widget"
+    /// What the picker's row reads while nothing is chosen.
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Choose a widget"
     static let defaultQuery = ModWidgetQuery()
     var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(title)", subtitle: "\(source)") }
 
@@ -98,11 +99,11 @@ struct ModWidgetProvider<Intent: PicksModWidget>: AppIntentTimelineProvider {
 struct ModHomeWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: ModWidgetStore.homeKind, intent: PickHomeWidget.self, provider: ModWidgetProvider<PickHomeWidget>()) { entry in
-            ModWidgetView(entry: entry).containerBackground(Theme.paper, for: .widget)
+            ModWidgetView(entry: entry).containerBackground(for: .widget) { ModWidgetGround(entry: entry) }
         }
         .configurationDisplayName(Text("From your mods"))
         .description(Text("A to-do list, a countdown, anything a mod on your computer draws."))
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 
@@ -117,19 +118,30 @@ struct ModLockWidget: Widget {
     }
 }
 
+private extension ModWidget.Size {
+    init(_ family: WidgetFamily) {
+        switch family {
+        case .systemMedium: self = .medium
+        case .systemLarge: self = .large
+        case .accessoryRectangular: self = .lock
+        default: self = .small
+        }
+    }
+}
+
+private struct ModWidgetGround: View {
+    var entry: ModWidgetEntry
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View { ModWidgetPalette(entry.shown(.init(family))).ground }
+}
+
 private struct ModWidgetView: View {
     var entry: ModWidgetEntry
     @Environment(\.widgetFamily) private var family
 
-    private var size: ModWidget.Size {
-        switch family {
-        case .systemMedium: .medium
-        case .accessoryRectangular: .lock
-        default: .small
-        }
-    }
-
     var body: some View {
+        let size = ModWidget.Size(family)
         ModWidgetCard(title: entry.kept?.widget.title ?? "", shown: entry.shown(size), size: size,
                       at: entry.kept?.widget.at.map { Date(timeIntervalSince1970: $0 / 1000) }, now: entry.date)
             // Nothing picked yet opens the Widgets page as well.
@@ -162,7 +174,7 @@ extension KeptModWidget {
         ] }
         let lock = node("metric") { $0.value = "left"; $0.unit = String(localized: "plants to water") }
         let counts: [String: ModWidget.Value] = ["left": .number(3), "done": .number(2), "total": .number(5)]
-        let plants = [String(localized: "Mint"), String(localized: "Basil"), String(localized: "Lemon tree")]
+        let plants = [String(localized: "Mint"), String(localized: "Basil"), String(localized: "Lemon tree")].map { ModWidget.Item($0) }
         return KeptModWidget(computer: "", source: "", widget: ModWidget(
             id: "", title: "", at: now, expiresAt: now + 3_600_000,
             home: .init(layouts: ["small": small, "medium": medium], values: counts.merging(["plants": .list(plants)]) { a, _ in a }),

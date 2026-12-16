@@ -11,12 +11,13 @@ struct ModWidgetCard: View {
     var now: Date
 
     private var lock: Bool { size == .lock }
+    private var palette: ModWidgetPalette { ModWidgetPalette(shown) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: lock ? 1 : 6) {
             switch shown {
-            case .face(let node, let values):
-                Piece(node: node, values: values, lock: lock, now: now)
+            case .face(let node, let values, _):
+                Piece(node: node, values: values, lock: lock, now: now, palette: palette)
                     .frame(maxWidth: .infinity, maxHeight: lock ? nil : .infinity, alignment: .leading)
                 if let synced { footer(Text("Synced \(synced)")) }
             case .stale:
@@ -40,7 +41,7 @@ struct ModWidgetCard: View {
     }
 
     private func footer(_ text: Text) -> some View {
-        text.font(.mod(lock ? 12 : 11)).foregroundStyle(lock ? AnyShapeStyle(.foreground) : AnyShapeStyle(Theme.muted)).lineLimit(1)
+        text.font(.mod(lock ? 12 : 11)).foregroundStyle(lock ? AnyShapeStyle(.foreground) : AnyShapeStyle(palette.muted)).lineLimit(1)
     }
 
     @ViewBuilder private func note(_ head: Text, _ what: Text) -> some View {
@@ -55,26 +56,73 @@ struct ModWidgetCard: View {
     }
 }
 
+/// The colours one widget draws with: Rove's, or the author's.
+struct ModWidgetPalette {
+    var ground = Theme.paper
+    var ink = Theme.ink
+    var accent = Theme.accent
+    var muted = Theme.muted
+    var line = Theme.line
+    private var own: ModWidget.Colors?
+
+    init(_ shown: ModWidget.Shown) {
+        guard case .face(_, _, let colors?) = shown else { return }
+        paint(colors)
+    }
+
+    private mutating func paint(_ colors: ModWidget.Colors) {
+        guard let ground = Theme.css(colors.background), let ink = Theme.css(colors.text), let accent = Theme.css(colors.accent) else { return }
+        own = colors
+        self.ground = Theme.color(ground)
+        self.ink = Theme.color(ink)
+        self.accent = Theme.color(accent)
+        muted = self.ink.opacity(0.75)
+        line = self.ink.opacity(0.22)
+    }
+
+    /// Inside a `solid` panel: text and background trade places.
+    var swapped: ModWidgetPalette? {
+        guard let own else { return nil }
+        var other = self
+        other.paint(own.swapped)
+        return other
+    }
+
+    /// An author's widget has only its three colours; the rest are Rove's.
+    func tone(_ name: String?) -> Color {
+        switch name {
+        case "accent": accent
+        case "muted": muted
+        case let name? where own == nil: Theme.tone(name)
+        default: ink
+        }
+    }
+}
+
 private struct Piece: View {
     var node: ModWidget.Node
     var values: [String: ModWidget.Value]
     var lock: Bool
     var now: Date
+    var palette: ModWidgetPalette
+    @Environment(\.widgetRenderingMode) private var rendering
     /// Inside a row, where a divider stands up.
     var inRow = false
+    /// In a row that has a panel, whose stacks are all as wide as it.
+    var beside = false
 
     var body: some View {
         switch node.type {
-        case "stack": stack
+        case "stack": if beside, node.fill == nil { stack.frame(maxWidth: .infinity, alignment: .leading) } else { stack }
         case "spacer": Spacer(minLength: 0)
-        case "divider": Rectangle().fill(Theme.line).frame(width: inRow ? 1 : nil, height: inRow ? nil : 1)
+        case "divider": Rectangle().fill(palette.line).frame(width: inRow ? 1 : nil, height: inRow ? nil : 1)
         case "text": textPiece
         case "metric": measured(number(node.value).formatted(), node.unit)
         case "symbol":
-            Image(systemName: ModWidget.Node.symbols[node.name ?? ""] ?? "circle").font(font).tone(node.tone, lock: lock).accessibilityHidden(true)
+            Image(systemName: ModWidget.Node.symbols[node.name ?? ""] ?? "circle").font(font).tone(node.tone, palette, lock: lock).accessibilityHidden(true)
         case "date": date
         case "list": list
-        case "progress": if node.shape == "ring" { ring } else { bar }
+        case "progress": if node.shape == "ring" { ring } else if node.shape == "dots" { dots } else { bar }
         default: EmptyView()
         }
     }
@@ -82,23 +130,30 @@ private struct Piece: View {
     @ViewBuilder private var stack: some View {
         let row = node.direction == "row"
         let gap: CGFloat = [0, 4, 8, 16][min(max(node.gap ?? 1, 0), 3)]
+        // A tinted Home Screen paints everything one colour: text on a solid panel would vanish into it.
+        let swapped = node.fill == "solid" && rendering == .fullColor && !lock ? palette.swapped : nil
+        let filled = node.fill != nil && !lock
+        let panels = row && !lock && (node.children ?? []).contains { $0.type == "stack" && $0.fill != nil }
         let pieces = ForEach(Array((node.children ?? []).enumerated()), id: \.offset) { _, child in
-            Piece(node: child, values: values, lock: lock, now: now, inRow: row)
+            Piece(node: child, values: values, lock: lock, now: now, palette: swapped ?? palette, inRow: row, beside: panels)
         }
         if row {
             let align: VerticalAlignment = node.align == "start" ? .top : node.align == "end" ? .bottom : .center
             HStack(alignment: align, spacing: gap) { pieces }.fixedSize(horizontal: false, vertical: true)
+                .panel(filled, swapped?.ground ?? palette.ink.opacity(0.12), .leading)
         } else {
             let align: HorizontalAlignment = node.align == "center" ? .center : node.align == "end" ? .trailing : .leading
             VStack(alignment: align, spacing: gap) { pieces }
+                .panel(filled, swapped?.ground ?? palette.ink.opacity(0.12), Alignment(horizontal: align, vertical: .center))
         }
     }
 
     @ViewBuilder private var textPiece: some View {
+        let lines = node.lines ?? 1
         if let words = node.text {
-            styled(Text(words), weight: node.bold == true ? .semibold : .regular)
+            styled(Text(words), weight: node.bold == true ? .semibold : .regular, lines: lines)
         } else if case .text(let words)? = values[node.value ?? ""] {
-            styled(Text(words), weight: node.bold == true ? .semibold : .regular).privacySensitive()
+            styled(Text(words), weight: node.bold == true ? .semibold : .regular, lines: lines).privacySensitive()
         }
     }
 
@@ -119,28 +174,55 @@ private struct Piece: View {
     }
 
     private var list: some View {
-        var items: [String] = []
+        var items: [ModWidget.Item] = []
         if case .list(let all)? = values[node.value ?? ""] { items = all }
         var rows = 3
         if case .number(let n)? = node.max { rows = Int(n) }
         return VStack(alignment: .leading, spacing: 6) {
             ForEach(Array(items.prefix(rows).enumerated()), id: \.offset) { _, item in
-                HStack(spacing: 8) {
-                    Circle().fill(Theme.accent).frame(width: 5, height: 5).widgetAccentable()
-                    Text(item).font(.mod(14)).foregroundStyle(Theme.ink).lineLimit(1).privacySensitive()
+                let end = node.note == "end"
+                HStack(alignment: item.note != nil && !end ? .firstTextBaseline : .center, spacing: 8) {
+                    marker
+                    let words = Text(item.text).font(.mod(14, item.note == nil ? .regular : .semibold)).foregroundStyle(palette.ink).lineLimit(node.lines ?? 1)
+                    let note = item.note.map { Text($0).font(.mod(12)).foregroundStyle(palette.muted).lineLimit(1) }
+                    if end {
+                        words
+                        Spacer(minLength: 4)
+                        note
+                    } else {
+                        VStack(alignment: .leading, spacing: 1) {
+                            words
+                            note
+                        }
+                    }
                 }
+                .privacySensitive()
             }
         }
     }
 
-    private var share: Double {
-        let top: Double
-        switch node.max {
-        case .number(let n)?: top = n
-        case .text(let field)?: top = number(field)
-        default: top = 0
+    @ViewBuilder private var marker: some View {
+        switch node.marker ?? "dot" {
+        case "none": EmptyView()
+        case "circle":
+            Circle().strokeBorder(palette.accent, lineWidth: 1.5).frame(width: 14, height: 14).widgetAccentable()
+                .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
+        default:
+            Circle().fill(palette.accent).frame(width: 5, height: 5).widgetAccentable()
+                .alignmentGuide(.firstTextBaseline) { $0[.bottom] + 2 }
         }
-        return top > 0 ? min(1, max(0, number(node.value) / top)) : 0
+    }
+
+    private var top: Double {
+        switch node.max {
+        case .number(let n)?: n
+        case .text(let field)?: number(field)
+        default: 0
+        }
+    }
+
+    private var share: Double {
+        top > 0 ? min(1, max(0, number(node.value) / top)) : 0
     }
 
     private var bar: some View {
@@ -149,8 +231,26 @@ private struct Piece: View {
                 GeometryReader { g in Capsule().fill(.tint).frame(width: g.size.width * share).widgetAccentable() }
             }
             .clipShape(Capsule())
-            .tint(lock ? Theme.maskOpaque : Theme.tone(node.tone ?? "accent"))
+            .tint(lock ? Theme.maskOpaque : palette.tone(node.tone ?? "accent"))
             .accessibilityElement().accessibilityLabel(share.formatted(.percent.precision(.fractionLength(0))))
+    }
+
+    /// One dot per unit, a week to a line.
+    private var dots: some View {
+        let count = Int(min(42, max(0, top.rounded())))
+        let full = share * Double(count)
+        return VStack(alignment: .leading, spacing: 5) {
+            ForEach(0..<(count + 6) / 7, id: \.self) { line in
+                HStack(spacing: 5) {
+                    ForEach(line * 7..<line * 7 + 7, id: \.self) { i in
+                        Circle().fill(palette.tone(node.tone ?? "accent")).opacity(i >= count ? 0 : Double(i) < full ? 1 : 0.25)
+                            .frame(width: 18, height: 18)
+                    }
+                }
+            }
+        }
+        .widgetAccentable()
+        .accessibilityElement().accessibilityLabel(share.formatted(.percent.precision(.fractionLength(0))))
     }
 
     private var ring: some View {
@@ -160,14 +260,14 @@ private struct Piece: View {
                 .rotationEffect(.degrees(-90)).widgetAccentable()
             if let label = node.label {
                 VStack(spacing: -1) {
-                    Text(number(label).formatted()).font(.mod(21, .semibold)).foregroundStyle(Theme.ink).contentTransition(.numericText())
-                    if let unit = node.unit { Text(unit).font(.mod(10)).foregroundStyle(Theme.muted) }
+                    Text(number(label).formatted()).font(.mod(21, .semibold)).foregroundStyle(palette.ink).contentTransition(.numericText())
+                    if let unit = node.unit { Text(unit).font(.mod(10)).foregroundStyle(palette.muted) }
                 }
                 .lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 9)
             }
         }
         .frame(width: 68, height: 68)
-        .tint(Theme.tone(node.tone ?? "accent"))
+        .tint(palette.tone(node.tone ?? "accent"))
         .accessibilityElement(children: .combine)
     }
 
@@ -179,18 +279,18 @@ private struct Piece: View {
     /// A number and the words after it: at the largest size the words stay small beside it.
     private func measured(_ value: String, _ unit: String?) -> some View {
         let big = !lock && node.size == "large"
-        return HStack(alignment: .firstTextBaseline, spacing: 5) {
+        return HStack(alignment: .firstTextBaseline, spacing: unit?.hasPrefix("%") == true ? 0 : 5) {
             styled(Text(verbatim: value), weight: big || lock ? .semibold : .regular).contentTransition(.numericText())
             if let unit {
-                if big { Text(unit).font(.mod(14)).foregroundStyle(Theme.muted).lineLimit(1) }
+                if big { Text(unit).font(.mod(14)).foregroundStyle(palette.muted).lineLimit(1) }
                 else { styled(Text(unit), weight: lock ? .semibold : .regular) }
             }
         }
     }
 
-    private func styled(_ text: Text, weight: Font.Weight = .regular) -> some View {
+    private func styled(_ text: Text, weight: Font.Weight = .regular, lines: Int = 1) -> some View {
         text.font(lock ? .mod(15, weight) : .mod(Self.points[node.size ?? "body"] ?? 14, weight))
-            .tone(node.tone, lock: lock).lineLimit(1).minimumScaleFactor(0.75)
+            .tone(node.tone, palette, lock: lock).lineLimit(lines).minimumScaleFactor(0.75)
     }
 
     private var font: Font { .mod(lock ? 15 : Self.points[node.size ?? "body"] ?? 14) }
@@ -206,9 +306,15 @@ private extension Font {
 
 private extension View {
     /// The Lock Screen draws everything in its own one colour.
-    @ViewBuilder func tone(_ name: String?, lock: Bool) -> some View {
+    @ViewBuilder func tone(_ name: String?, _ palette: ModWidgetPalette, lock: Bool) -> some View {
         if lock { self }
-        else if name == "accent" { foregroundStyle(Theme.accent).widgetAccentable() }
-        else { foregroundStyle(name.map(Theme.tone) ?? Theme.ink) }
+        else if name == "accent" { foregroundStyle(palette.accent).widgetAccentable() }
+        else { foregroundStyle(palette.tone(name)) }
+    }
+
+    /// A stack's panel takes the room its row has left, so two of them come out the same size.
+    @ViewBuilder func panel(_ on: Bool, _ ground: Color, _ align: Alignment) -> some View {
+        if on { padding(10).frame(maxWidth: .infinity, alignment: align).background(ground, in: RoundedRectangle(cornerRadius: 10)) }
+        else { self }
     }
 }

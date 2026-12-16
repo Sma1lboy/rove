@@ -1,0 +1,151 @@
+{
+  "colors": {
+    "background": "#d6c8fa",
+    "text": "#26154f",
+    "accent": "#5b2bc9"
+  },
+  "large": {
+    "type": "stack",
+    "gap": 2,
+    "children": [
+      {
+        "type": "text",
+        "text": "Waiting on your reply",
+        "tone": "muted"
+      },
+      {
+        "type": "metric",
+        "value": "waiting",
+        "unit": "messages",
+        "size": "large"
+      },
+      {
+        "type": "list",
+        "value": "messages",
+        "marker": "circle",
+        "max": 6
+      },
+      {
+        "type": "spacer"
+      }
+    ]
+  },
+  "medium": {
+    "type": "stack",
+    "gap": 2,
+    "children": [
+      {
+        "type": "stack",
+        "direction": "row",
+        "children": [
+          {
+            "type": "symbol",
+            "name": "chat",
+            "tone": "accent"
+          },
+          {
+            "type": "metric",
+            "value": "waiting",
+            "unit": "waiting on your reply"
+          }
+        ]
+      },
+      {
+        "type": "list",
+        "value": "messages",
+        "marker": "circle",
+        "max": 2
+      }
+    ]
+  },
+  "small": {
+    "type": "stack",
+    "gap": 1,
+    "children": [
+      {
+        "type": "symbol",
+        "name": "chat",
+        "size": "title",
+        "tone": "accent"
+      },
+      {
+        "type": "metric",
+        "value": "waiting",
+        "size": "large"
+      },
+      {
+        "type": "text",
+        "text": "waiting on your reply",
+        "size": "small",
+        "lines": 2
+      }
+    ]
+  },
+  "lock": {
+    "type": "metric",
+    "value": "waiting",
+    "unit": "to reply to"
+  },
+  "empty": {
+    "when": "waiting",
+    "large": {
+      "type": "stack",
+      "gap": 2,
+      "children": [
+        {
+          "type": "symbol",
+          "name": "check",
+          "size": "large",
+          "tone": "accent"
+        },
+        {
+          "type": "text",
+          "text": "Everyone has an answer",
+          "size": "title",
+          "bold": true,
+          "lines": 2
+        }
+      ]
+    },
+    "medium": {
+      "type": "stack",
+      "direction": "row",
+      "gap": 2,
+      "children": [
+        {
+          "type": "symbol",
+          "name": "check",
+          "size": "title",
+          "tone": "accent"
+        },
+        {
+          "type": "text",
+          "text": "Everyone has an answer",
+          "bold": true
+        }
+      ]
+    },
+    "small": {
+      "type": "stack",
+      "gap": 2,
+      "children": [
+        {
+          "type": "symbol",
+          "name": "check",
+          "size": "title",
+          "tone": "accent"
+        },
+        {
+          "type": "text",
+          "text": "Everyone has an answer",
+          "bold": true,
+          "lines": 2
+        }
+      ]
+    },
+    "lock": {
+      "type": "text",
+      "text": "All answered"
+    }
+  }
+}
