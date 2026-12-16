@@ -18,6 +18,8 @@ export class TaskFeed {
   private lastDone = Number.NEGATIVE_INFINITY
   private lastCost = 0
   private inflight: Promise<TasksPayload> | null = null
+  private missed = false
+  private queued: Promise<TasksPayload> | null = null
 
   constructor(
     private readonly read: () => Promise<TasksPayload>,
@@ -29,6 +31,7 @@ export class TaskFeed {
   }
 
   poke(): void {
+    if (this.listeners.size === 0) this.missed = true
     if (this.listeners.size === 0 || this.timer) return
     const rest = Math.min(MAX_WAIT_MS, this.lastCost / READ_SHARE - this.lastCost)
     const wait = Math.max(0, this.lastDone + rest - this.now())
@@ -39,7 +42,15 @@ export class TaskFeed {
   }
 
   refresh(): Promise<TasksPayload> {
-    if (this.inflight) return this.inflight
+    if (this.inflight) {
+      const again = (): Promise<TasksPayload> => {
+        this.queued = null
+        return this.refresh()
+      }
+      this.queued ??= this.inflight.then(again, again)
+      return this.queued
+    }
+    this.missed = false
     const began = this.now()
     const p = this.read().then((payload) => {
       this.lastDone = this.now()
@@ -63,7 +74,7 @@ export class TaskFeed {
   }
 
   current(): Promise<TasksPayload> {
-    if (!this.latest) return this.refresh()
+    if (!this.latest || this.missed) return this.refresh()
     const elapsed = Math.max(0, this.now() - this.latest.readAt)
     const { payload } = this.latest
     return Promise.resolve({

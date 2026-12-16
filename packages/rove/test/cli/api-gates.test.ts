@@ -46,6 +46,24 @@ describe("gate verbs", () => {
     ])
   })
 
+  it("gate-raise --replaces asks for gate.replace, so a daemon that predates it refuses instead of opening a second gate", async () => {
+    const client = new FakeClient({
+      "gate.replace": () => {
+        throw new Error("unknown daemon request: gate.replace")
+      },
+    })
+    await expectApiError(
+      () =>
+        invokeVerb("gate-raise", ["--task-id", "t1", "--question", "Ship it tonight?", "--replaces", "g-1"], {
+          client,
+          runtime: stubRuntime(),
+        }),
+      "DAEMON_VERSION_SKEW",
+      /gate\.replace/,
+    )
+    expect(client.requestNames).toEqual(["gate.replace"])
+  })
+
   it("gate-raise rejects an --option without key=label before calling the daemon", async () => {
     const client = new FakeClient()
     await expectApiError(

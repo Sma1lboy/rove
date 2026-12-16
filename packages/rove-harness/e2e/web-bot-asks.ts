@@ -63,7 +63,7 @@ const setGates = (page: Page, gates: Gate[]) =>
   )
 
 const T0 = Date.now() - 3_600_000
-const ORDER = ["z-1", "z-2", "x-1", "x-2", "d-1", "d-2", "m-3", "m-4", "m-5", "m-6", "m-7", "s-1", "s-2", "s-3", "s-4", "s-5", "s-6", "y-1"]
+const ORDER = ["z-1", "z-2", "x-1", "x-2", "d-1", "d-2", "m-3", "m-4", "m-5", "m-6", "m-7", "s-1", "s-2", "s-3", "s-4", "s-5", "s-6", "w-1", "w-2", "w-3", "w-4", "y-1"]
 
 const load = (page: Page, mode: "live" | "hold" | "fail") =>
   page.evaluate((m) => Reflect.get(globalThis, "__roveDemo").load.set(m), mode)
@@ -72,6 +72,7 @@ const card = (page: Page) => page.locator('[data-tp-part="transcript"] [data-tp-
 const tabs = (c: Locator) => c.getByRole("tab")
 const tabLabels = (c: Locator) => tabs(c).allTextContents()
 const picked = (c: Locator) => c.locator('[role=tab][aria-selected="true"]').textContent()
+const answeredLine = (c: Locator) => c.getByRole("status").textContent()
 const question = (c: Locator) => c.locator("p").first().textContent()
 const rowsOf = (c: Locator) =>
   c.locator("[role=tab]").evaluateAll((els) => new Set(els.map((e) => Math.round(e.getBoundingClientRect().top))).size)
@@ -203,14 +204,9 @@ async function run(name: string, opts: { width: number; height: number; touch: b
     await shot("zh2-answering")
     await tabs(c).first().click()
     await onStep(page, zh2[0].question)
-    check(
-      (await c.getByRole("button", { name: "湖边骑行" }).getAttribute("aria-pressed")) === "true",
-      "answered 1 does not show its pick",
-    )
-    check(
-      await c.getByRole("button", { name: "最后一站的手作陶艺" }).isDisabled(),
-      "an answered step can be answered again",
-    )
+    check((await answeredLine(c)) === "Answered: 湖边骑行", `answered 1 reads ${await answeredLine(c)}`)
+    check((await c.getByRole("button").count()) === 0, "an answered step still draws its choices")
+    await shot("zh2-review")
     await tabs(c).nth(1).click()
     await press(c, "先只改看得到的几家")
     await c.waitFor({ state: "detached" })
@@ -343,15 +339,36 @@ async function run(name: string, opts: { width: number; height: number; touch: b
     await shot("six-five-answered")
     await tabs(c).nth(1).click()
     await onStep(page, "第 2 问")
-    check(
-      (await c.getByRole("button", { name: "乙" }).getAttribute("aria-pressed")) === "true",
-      "a ticked step does not show its pick",
-    )
+    check((await answeredLine(c)) === "Answered: 乙", `a ticked step reads ${await answeredLine(c)}`)
+    check((await c.getByRole("button").count()) === 0, "a ticked step still draws its choices")
     await tabs(c).nth(5).click()
     await onStep(page, "第 6 问")
     await press(c, "甲")
     await c.waitFor({ state: "detached" })
     if (shots) writeFileSync(`${shots}/${name}-requests.json`, JSON.stringify(await asks(page), null, 2))
+
+    const w = (id: string, q: string): Gate => ({ id, question: q, options: [{ key: "a", label: "甲" }, { key: "b", label: "乙" }] })
+    await setGates(page, [w("w-1", "旧问"), w("w-2", "改过的问"), w("w-3", "另一问")])
+    await onStep(page, "旧问")
+    await setGates(page, [w("w-2", "改过的问"), w("w-3", "另一问")])
+    await onStep(page, "改过的问")
+    check((await tabLabels(c)).join() === "1,2", `withdrawing the step on screen leaves tabs ${(await tabLabels(c)).join()}`)
+    await press(c, "甲")
+    await onStep(page, "另一问")
+    await tabs(c).first().click()
+    await onStep(page, "改过的问")
+    await shot("withdraw-review")
+    await setGates(page, [w("w-4", "新来的")])
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll('[data-tp-part="transcript"] [data-tp-part="gate-ask"] [role=tab]')].some((t) => t.textContent === "2"),
+    )
+    check((await tabLabels(c)).join() === "✓ 1,2", `withdrawing a step off screen leaves tabs ${(await tabLabels(c)).join()}`)
+    check((await question(c)) === "改过的问", "withdrawing another step moved the one being read")
+    await setGates(page, [])
+    await c.waitFor({ state: "detached" })
+    await shot("withdraw-folded")
+    const wTally = (await asks(page)).filter((a) => a.gateId.startsWith("w-")).map((a) => `${a.gateId}=${a.option}`).join()
+    check(wTally === "w-2=a", `answers sent around withdrawals ${wTally}`)
 
     await setGates(page, [{ id: "y-1", question: "Alfred 的题", options: [{ key: "a", label: "嗯" }] }])
     await c.waitFor()

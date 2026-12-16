@@ -65,6 +65,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `DELIVERY_NOT_FOUND` | Delivery id unknown or pruned |
 | `GATE_NOT_FOUND` | Named gate id not found |
 | `GATE_NOT_OPEN` | Gate already answered or withdrawn |
+| `GATE_NOT_REPLACEABLE` | `gate-raise --replaces` named another task's or tab's gate, or one holding a message; nothing changed |
 | `BAD_OPTION` | `gate-answer --option` not in gate options, or `--text` on a page-note or guest-question decision |
 | `PAGES_NOT_CONFIGURED` | `page-publish` with no `pages.server` set |
 | `PAGES_UNAUTHORIZED` | Page server refused `pages.token` |

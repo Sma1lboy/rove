@@ -21,15 +21,27 @@ export async function gateRaise(ctx: VerbContext): Promise<unknown> {
     const self = await ownSession(daemon)
     if (self?.taskId === taskId) tabId = self.tabId
   }
-  const res = await daemon.request<{ gate: Gate }>("gate.raise", {
-    taskId,
-    ...(tabId ? { tabId } : {}),
-    question: args.require("question"),
-    options: args.list("option").map(parseOption),
-    ...(args.str("recommend") ? { recommended: args.str("recommend") } : {}),
-    ...(args.str("context") ? { context: args.str("context") } : {}),
-  })
-  return { ok: true, gate: res.gate }
+  const replaces = args.str("replaces")
+  const res = await daemon.request<{ gate: Gate; sameQuestionOpen?: string[] }>(
+    replaces ? "gate.replace" : "gate.raise",
+    {
+      taskId,
+      ...(replaces ? { replaces } : {}),
+      ...(tabId ? { tabId } : {}),
+      question: args.require("question"),
+      options: args.list("option").map(parseOption),
+      ...(args.str("recommend") ? { recommended: args.str("recommend") } : {}),
+      ...(args.str("context") ? { context: args.str("context") } : {}),
+    },
+  )
+  const same = res.sameQuestionOpen ?? []
+  if (same.length === 0) return { ok: true, gate: res.gate }
+  return {
+    ok: true,
+    gate: res.gate,
+    sameQuestionOpen: same,
+    hint: `The owner now sees this question twice (${same.join(", ")} too). Withdraw the stale one with gate-withdraw; next time re-ask with --replaces.`,
+  }
 }
 
 export async function gateAnswer(ctx: VerbContext): Promise<unknown> {
