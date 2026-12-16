@@ -23,4 +23,10 @@ describe("the iPhone demo's bridge", () => {
     expect((answer("prefs.get") as { prefs: { theme: string } }).prefs.theme).toBe("nord")
     expect(answer("no.such.op")).toEqual({})
   })
+  test("the empty demo, with no bots yet, still offers engines for a first bot", () => {
+    expect(
+      (answer("tasks.subscribe") as { tasks: { connector?: string }[] }).tasks.some((t) => t.connector === "bot"),
+    ).toBe(false)
+    expect(answer("bots.engines")).toEqual({ engines: ["claude", "codex"], defaultEngine: "claude" })
+  })
 })

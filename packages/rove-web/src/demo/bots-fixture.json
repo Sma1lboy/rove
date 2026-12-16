@@ -884,10 +884,6 @@
         "images": {}
       }
     },
-    "bots.engines": {
-      "engines": ["claude", "codex"],
-      "defaultEngine": "claude"
-    },
     "output.read": {
       "$by": "taskId",
       "B-W1": {
