@@ -1,9 +1,10 @@
 import type { CSSProperties, DragEvent, HTMLAttributes } from "react"
 import { useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
+import { isBot } from "./bots.ts"
 import { useDropSettle } from "./drop-settle.ts"
 import type { AppModel } from "./model.ts"
-import { moveTaskBy } from "./move-mode.ts"
+import { moveBot, moveTaskBy } from "./move-mode.ts"
 import {
   type DropSide,
   blockEnd,
@@ -75,7 +76,8 @@ export function useRowDrag(
       return row.noProject || row.id === `project:${BOTS_KEY}` || !dragsWorkspace(railSort)
         ? null
         : (allTasks.find((task) => task.repo === row.repo && !isNoProject(task)) ?? null)
-    return row.kind === "task" && row.depth === 1 && dragsSession(getSort(row.task)) ? row.task : null
+    if (row.kind !== "task" || row.depth !== 1) return null
+    return isBot(row.task) || dragsSession(getSort(row.task)) ? row.task : null
   }
   const props = (row: NavRow): DragProps | undefined => {
     if (!taskOf(row)) return undefined
@@ -163,6 +165,7 @@ export function useRowDrag(
         )
         return
       }
+      if (isBot(now.from)) return settle(moveBot(model, now.from, now.to, now.side === "above" ? "before" : "after"))
       const steps = dropSteps(tasks, now.from, now.to, now.side)
       if (steps) settle(moveTaskBy(model, now.from.id, steps))
       else land.current()

@@ -3,7 +3,7 @@ import { openPage, openSessions } from "../layout.ts"
 import { openViewMenu } from "../rail-sort.ts"
 import { Chevron } from "./chevron.tsx"
 import { Icon } from "./icon.tsx"
-import { PROJECT_ADD, PROJECT_ADD_SHOWN, PROJECT_NAME, PROJECT_TOGGLE, PROJECT_TOOLS, projectChevron } from "./rail.ts"
+import { PROJECT_ADD, PROJECT_NAME, PROJECT_TOGGLE, PROJECT_TOOLS, projectChevron } from "./rail.ts"
 
 export function GroupActions(props: {
   label: string
@@ -63,7 +63,7 @@ export function GroupActions(props: {
         {props.onNewGroup && (
           <button
             type="button"
-            className={PROJECT_ADD_SHOWN}
+            className={PROJECT_ADD}
             title={t("bots.newGroup")}
             aria-label={t("bots.newGroup")}
             aria-haspopup="dialog"

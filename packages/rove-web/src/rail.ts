@@ -359,11 +359,13 @@ export function railRows(input: RailInput): { rows: NavRow[]; groups: ProjectGro
       label: noProject ? head.group.label : "",
       key,
       tasks:
-        own !== undefined
-          ? orderTasks(all, own)
-          : bucket.length === 1
-            ? head.group.tasks
-            : all.sort(headFirst(compare)),
+        key === BOTS_KEY
+          ? all
+          : own !== undefined
+            ? orderTasks(all, own)
+            : bucket.length === 1
+              ? head.group.tasks
+              : all.sort(headFirst(compare)),
       ...(head.group.repoId ? { repoId: head.group.repoId } : {}),
       ...(head.machine === undefined || noProject ? {} : { machine: head.machine }),
       ...(noProject ? { noProject: true as const } : {}),
