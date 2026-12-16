@@ -42,6 +42,7 @@ import {
   readHeadlessLive,
   sendHeadlessControl,
 } from "@sma1lboy/rove-core/engine/headless/live.ts"
+import { MAGPIE_ENGINE, type MagpieStatus, magpieStatus } from "@sma1lboy/rove-core/engine/magpie-bot.ts"
 import {
   engineEntry,
   headlessEngineIds,
@@ -59,25 +60,13 @@ import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/engine-tabs"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { BridgeError } from "../protocol.ts"
 import { flag, oneOf, optText, tabId, taskId, text } from "./args.ts"
+import { magpieModel, restartKeepingConversation, stopped } from "./bot-engine-restart.ts"
 import type { Args, BridgeApi, OpTable } from "./types.ts"
 
 const FILE_MAX = 256 * 1024
-const STOP_MS = 5000
-
-async function stopped(pid: number): Promise<void> {
-  process.kill(pid, "SIGTERM")
-  for (let waited = 0; waited < STOP_MS; waited += 100) {
-    try {
-      process.kill(pid, 0)
-    } catch {
-      return
-    }
-    await Bun.sleep(100)
-  }
-}
-
 export const chatDeps = {
   claude: (): Promise<string> => findClaudeBinary(),
+  magpie: (): Promise<MagpieStatus> => magpieStatus(),
   historyModel: async (
     engine: string,
     worktree: string,
@@ -226,9 +215,15 @@ export const chatOps: OpTable = {
       const task = got?.task ?? null
       const tabs = readTabsSnapshot(id)?.tabs ?? []
       const tabRow = tabs.find((t) => t.id === tab) ?? canonicalEngineTab(tabs)
-      const engine = live?.engine || (tabRow?.kind === "engine" ? tabRow.vendor : undefined) || task?.vendor || null
+      const bot = listBots().find((row) => row.taskId === id)
+      const engine =
+        live?.engine ||
+        (bot && botEngine(bot) === MAGPIE_ENGINE ? MAGPIE_ENGINE : undefined) ||
+        (tabRow?.kind === "engine" ? tabRow.vendor : undefined) ||
+        task?.vendor ||
+        null
       const models = live?.models ?? null
-      const window = listBots().find((bot) => bot.taskId === id)?.compactWindow
+      const window = bot?.compactWindow
       const compactWindow = window ? { compactWindow: window } : {}
       if (live?.model) return { engine, model: live.model, source: "live", models, ...compactWindow }
       if (task?.model) return { engine, model: task.model, source: "configured", models, ...compactWindow }
@@ -247,9 +242,15 @@ export const chatOps: OpTable = {
   "bots.engines": {
     kind: "read",
     destructive: false,
-    wraps: "headlessEngineIds: the engines whose adapter can run a bot without its terminal screen",
+    wraps:
+      "headlessEngineIds: the engines whose adapter can run a bot without its terminal screen; `magpie` says whether the Magpie mod is on (`reason: off` when not), the local Magpie gateway answers and lists its chat models",
     async run() {
-      return { engines: headlessEngineIds(), defaultEngine: DEFAULT_BOT_ENGINE }
+      const status = await chatDeps.magpie()
+      const icon = engineEntry(MAGPIE_ENGINE).icon
+      const magpie = status.ready
+        ? { ready: true, models: status.models, icon }
+        : { ready: false, reason: status.reason, icon }
+      return { engines: headlessEngineIds(), defaultEngine: DEFAULT_BOT_ENGINE, magpie }
     },
   },
 
@@ -261,13 +262,19 @@ export const chatOps: OpTable = {
     async run(args, { api }) {
       const task = taskId(args)
       const tab = tabId(args)
-      const engine = oneOf(args, "engine", headlessEngineIds())
+      const engine = oneOf(args, "engine", [...headlessEngineIds(), MAGPIE_ENGINE])
+      const model = engine === MAGPIE_ENGINE ? await magpieModel(args, await chatDeps.magpie()) : null
       const bot = getBot(botOf(args))
-      if (!bot || botEngine(bot) === engine) return {}
+      if (!bot || (botEngine(bot) === engine && engine !== MAGPIE_ENGINE)) return {}
+      if (botEngine(bot) === engine) {
+        await setBotModel({ request: api.rpc.bind(api) }, bot, model as string, tab)
+        await restartKeepingConversation(api, task, tab)
+        return {}
+      }
       const live = readHeadlessLive(headlessLivePath(task, tab))
-      await ensureBotSession({ request: api.rpc.bind(api) }, updateBot(bot.id, { engine, model: null }))
-      await api.rpc("tabs.apply", { taskId: task, ops: [{ op: "patch", id: tab, unset: OLD_CONVERSATION }] })
+      await ensureBotSession({ request: api.rpc.bind(api) }, updateBot(bot.id, { engine, model }))
       if (live) await stopped(live.pid)
+      await api.rpc("tabs.apply", { taskId: task, ops: [{ op: "patch", id: tab, unset: OLD_CONVERSATION }] })
       await api.verb("tab-revive", [flag("task-id", task), flag("tab", tab), "--restart-exited"])
       return {}
     },
@@ -283,6 +290,11 @@ export const chatOps: OpTable = {
       const model = text(args, "model", 200)
       const bot = getBot(botOf(args))
       if (!bot) return {}
+      if (botEngine(bot) === MAGPIE_ENGINE) {
+        await magpieModel(args, await chatDeps.magpie())
+        await setBotModel({ request: api.rpc.bind(api) }, bot, model, tab)
+        return { model, live: await restartKeepingConversation(api, taskId(args), tab) }
+      }
       const { live } = await setBotModel({ request: api.rpc.bind(api) }, bot, model, tab)
       return { model, live }
     },

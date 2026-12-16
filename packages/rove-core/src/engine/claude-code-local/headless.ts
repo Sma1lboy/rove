@@ -12,9 +12,11 @@ import {
   type HeadlessMode,
   type HeadlessModel,
   type HeadlessRunner,
+  type HeadlessSession,
   askSteps,
   toolLabel,
 } from "../headless/live.ts"
+import { claudeArgvForBot, magpieChildEnv } from "../magpie-bot.ts"
 import { findClaudeBinary } from "./binary.ts"
 import { findRunningCommandOutputFile, readFileTail } from "./task-output.ts"
 
@@ -166,7 +168,19 @@ export function resolveClaudeModels(
 export const claudeLockedModes = (started: HeadlessMode | undefined): readonly HeadlessMode[] =>
   started === "bypassPermissions" ? [] : ["bypassPermissions"]
 
-export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
+export interface ClaudeRoute {
+  readonly env: Readonly<Record<string, string>>
+  readonly models: readonly HeadlessModel[]
+}
+
+export const runClaudeHeadless: HeadlessRunner = (argv, host) => runClaudeWith(argv, host)
+
+export async function runClaudeWith(
+  given: readonly string[],
+  host: HeadlessHost,
+  route?: ClaudeRoute,
+): Promise<HeadlessSession> {
+  const argv = route ? given : claudeArgvForBot(given)
   const args = parseClaudeHeadlessArgs(argv)
   if (args.resume ?? args.sessionId) host.session((args.resume ?? args.sessionId) as string)
 
@@ -233,8 +247,9 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
     return { behavior: "deny", message: key === ASK_REPLIED ? APPROVAL_DEFERRED : "The user denied this." }
   }
 
-  const endpoint = botEndpointEnv()
+  const endpoint: Record<string, string> = route ? {} : botEndpointEnv()
   const customEndpoint =
+    Boolean(route) ||
     Object.keys(endpoint).length > 0 ||
     Boolean(
       process.env.ANTHROPIC_BASE_URL ||
@@ -280,12 +295,16 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
       includePartialMessages: false,
     }),
   }
+  if (route) {
+    options.env = magpieChildEnv(process.env, route.env)
+    options.settings = { ...(options.settings as Record<string, unknown> | undefined), env: { ...route.env } }
+  }
   const session = query({ prompt: prompts(), options })
   let currentModel: string | null = args.model ?? endpoint.ANTHROPIC_MODEL ?? null
   let knownModels: readonly ClaudeSupportedModel[] = []
   let unrecognizedModel: string | null = null
-  const syncModels = session
-    .supportedModels()
+  if (route) host.update({ models: route.models, ...(currentModel ? { model: currentModel } : {}) })
+  const syncModels = (route ? Promise.resolve([]) : session.supportedModels())
     .then(async (raw) => {
       const list = raw as readonly ClaudeSupportedModel[]
       knownModels = customEndpoint ? list : list.filter((m) => m.description !== "Custom model")
@@ -414,6 +433,7 @@ export const runClaudeHeadless: HeadlessRunner = async (argv, host) => {
     interrupt: () => session.interrupt(),
     setMode: (mode) => session.setPermissionMode(mode as PermissionMode),
     setModel: async (model) => {
+      if (route) throw new Error("A Magpie bot changes model by restarting its session")
       if (!customEndpoint && knownModels.length > 0 && !isKnownClaudeModel(model, knownModels))
         throw new Error(`Model "${model}" is not available on Claude`)
       await session.setModel(model)

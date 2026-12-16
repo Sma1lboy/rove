@@ -8,7 +8,7 @@ import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { updateModRegistry } from "@sma1lboy/rove-core/state/mod-registry.ts"
 import { defaultDaemonSocketPath } from "@sma1lboy/rove-daemon/daemon/paths"
-import { isBuiltinModId } from "@sma1lboy/rove-daemon/mods/builtin-mods"
+import { type BuiltinModId, isBuiltinModId } from "@sma1lboy/rove-daemon/mods/builtin-mods"
 import { buildModEnv } from "@sma1lboy/rove-daemon/mods/env"
 import {
   type ModManifest,
@@ -25,6 +25,9 @@ import { resolveModBinPath } from "./mod-bin-path.ts"
 import { builtinModRows, setBuiltinMod } from "./mod-builtin.ts"
 import { ModCliError, installMod, linkMod } from "./mod-install.ts"
 
+const isBuiltin = (id: string): id is BuiltinModId =>
+  isBuiltinModId(id) && !loadModRegistry().mods.some((mod) => mod.id === id)
+
 const CLI_NAME = ROVE_PRODUCT_NAME
 
 function printUsage(out: NodeJS.WriteStream): void {
@@ -33,7 +36,7 @@ function printUsage(out: NodeJS.WriteStream): void {
       `usage: ${CLI_NAME} mod <command>`,
       "",
       "  install <owner/repo[/subdir]> [--yes] [--ref <rev>]   clone from GitHub, preview, build, register",
-      "  install kanban | issues                               install a first-party mod (uninstall keeps its data)",
+      "  install kanban | issues | magpie                      install a first-party mod (uninstall keeps its data)",
       "  link <dir>                                            register a local mod directory (dev)",
       "  list                                                  first-party mods, installed + linked mods",
       "  search [query]                                        browse the marketplace (GitHub topic rove-mod)",
@@ -334,7 +337,7 @@ export async function runModSubcommand(rest: string[]): Promise<void> {
     switch (command) {
       case "install": {
         const parsed = parseInstallArgs(args)
-        if (isBuiltinModId(parsed.spec)) {
+        if (isBuiltin(parsed.spec)) {
           console.log(setBuiltinMod(parsed.spec, true))
           return
         }
@@ -370,7 +373,7 @@ export async function runModSubcommand(rest: string[]): Promise<void> {
       case "enable":
       case "disable": {
         if (!args[0]) throw new ModUsageError(`${command} needs a mod id`)
-        if (isBuiltinModId(args[0])) console.log(setBuiltinMod(args[0], command === "enable"))
+        if (isBuiltin(args[0])) console.log(setBuiltinMod(args[0], command === "enable"))
         else setEnabled(args[0], command === "enable")
         return
       }
@@ -381,7 +384,7 @@ export async function runModSubcommand(rest: string[]): Promise<void> {
       }
       case "uninstall": {
         if (!args[0]) throw new ModUsageError("uninstall needs a mod id or owner/repo spec")
-        if (isBuiltinModId(args[0])) console.log(setBuiltinMod(args[0], false))
+        if (isBuiltin(args[0])) console.log(setBuiltinMod(args[0], false))
         else uninstall(args[0])
         return
       }

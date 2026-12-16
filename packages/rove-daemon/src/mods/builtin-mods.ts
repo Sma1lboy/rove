@@ -3,7 +3,7 @@ import { dirname } from "node:path"
 import { OWNER_ONLY_FILE_MODE } from "../daemon/owner-only.ts"
 import { builtinModsPath } from "./mod-paths.ts"
 
-export const BUILTIN_MOD_IDS = ["kanban", "issues"] as const
+export const BUILTIN_MOD_IDS = ["kanban", "issues", "magpie"] as const
 export type BuiltinModId = (typeof BUILTIN_MOD_IDS)[number]
 
 export interface BuiltinModInfo {
@@ -22,6 +22,11 @@ export const BUILTIN_MODS: readonly BuiltinModInfo[] = [
     id: "issues",
     name: "Issues",
     description: "Open GitHub issues for the selected project via `gh`, with `rove api workitem-*`",
+  },
+  {
+    id: "magpie",
+    name: "Magpie",
+    description: "Bots can run on any model in Magpie on this computer",
   },
 ]
 

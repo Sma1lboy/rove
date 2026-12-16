@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import {
+  MAGPIE_ENGINE,
+  type MagpieOffer,
   pickBotModel,
   setObservedCompactWindow,
   setOptimisticBotModel,
@@ -13,7 +15,7 @@ import { openChangeEngine } from "./engine-dialog.tsx"
 import { liveKey } from "./headless-live.ts"
 import { t, useLocale } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
-import { ChipPopover, ChoiceMenu } from "./new-session-menus.tsx"
+import { ChipPopover, ChoiceMenu, SearchList } from "./new-session-menus.tsx"
 import { type Choice, modelChipLabel, offeredEngines } from "./new-session.ts"
 import { useEngineTab } from "./screen-chat.ts"
 import type { EngineChoice } from "./task-dialogs.tsx"
@@ -109,7 +111,7 @@ function BotEngineChip(props: {
   label: string
 }) {
   const { model, task } = props
-  const { engines: offered } = useBotEngines(model)
+  const { engines: offered, magpie, reload } = useBotEngines(model)
   const [view, setView] = useState<"engine" | "model" | string>("engine")
   const liveTab = props.tab ?? botTab([])
   const key = liveKey(task.id, liveTab)
@@ -128,7 +130,10 @@ function BotEngineChip(props: {
   }, [live?.modelError, key])
   const picked = runtime.selectedModelId
   const modelOptions = runtime.modelOptions
-  const choices = engines.filter((e) => offered.includes(e.id) && (e.ready !== false || e.id === current))
+  const showMagpie = Boolean(magpie && (magpie.reason !== "off" || current === MAGPIE_ENGINE))
+  const choices = engines.filter((e) =>
+    e.id === MAGPIE_ENGINE ? showMagpie : offered.includes(e.id) && (e.ready !== false || e.id === current),
+  )
   const fail = (e: unknown) => toast(e instanceof Error ? e.message : String(e), "error")
   return (
     <ChipPopover
@@ -137,6 +142,7 @@ function BotEngineChip(props: {
       chat
       sans
       title={runtime.title || t("chatbar.engine")}
+      onOpen={reload}
       onClose={() => setView("engine")}
       label={
         <EngineChipLabel
@@ -150,6 +156,36 @@ function BotEngineChip(props: {
         const done = () => {
           close()
           setView("engine")
+        }
+        if (view === MAGPIE_ENGINE || (view === "model" && current === MAGPIE_ENGINE)) {
+          const switching = current !== MAGPIE_ENGINE
+          return (
+            <MagpieModels
+              key="magpie"
+              offer={magpie}
+              heading={switching ? name(MAGPIE_ENGINE) : t("chatbar.model")}
+              value={switching ? "" : picked}
+              note={
+                switching
+                  ? t("bots.engineSwitchNote", {
+                      engine: name(MAGPIE_ENGINE),
+                      from: runtime.engineName || name(current),
+                    })
+                  : t("bots.magpieContinues")
+              }
+              onBack={() => setView("engine")}
+              onPick={(id) => {
+                done()
+                if (!switching && id === picked) return
+                if (!switching)
+                  return void pickBotModel(model, { taskId: task.id, tabId: liveTab }, runtime, id).catch(fail)
+                setOptimisticBotModel(key, null)
+                model.client
+                  .request("bots.setEngine", { taskId: task.id, tabId: liveTab, engine: MAGPIE_ENGINE, model: id })
+                  .then(() => toast(t("bots.engineSwitched", { engine: name(MAGPIE_ENGINE) })), fail)
+              }}
+            />
+          )
         }
         if (view === "model")
           return (
@@ -197,7 +233,11 @@ function BotEngineChip(props: {
           <ChoiceMenu
             key="engine"
             heading={t("bots.engine")}
-            options={choices.map((e) => ({ id: e.id, label: e.name }))}
+            options={choices.map((e) => ({
+              id: e.id,
+              label: e.name,
+              ...(e.id === MAGPIE_ENGINE && !magpie?.ready ? { note: t("bots.magpieUnavailable") } : {}),
+            }))}
             value={current}
             onPick={(id) => (id === current ? done() : setView(id))}
             footer={
@@ -234,6 +274,59 @@ function BotEngineChip(props: {
 }
 
 const MAX_MODE_WINDOW = 1_000_000
+
+const magpieWhy = (offer: MagpieOffer | undefined): string =>
+  offer?.ready
+    ? t("bots.magpieEmpty")
+    : offer?.reason === "off"
+      ? t("bots.magpieOff")
+      : offer?.reason === "refused"
+        ? t("bots.magpieRefused")
+        : t("bots.magpieDown")
+
+function MagpieModels(props: {
+  offer: MagpieOffer | undefined
+  heading: string
+  value: string
+  note: string
+  onBack: () => void
+  onPick: (id: string) => void
+}) {
+  const [query, setQuery] = useState("")
+  const models = props.offer?.ready ? (props.offer.models ?? []) : []
+  if (models.length === 0)
+    return (
+      <ChoiceMenu
+        heading={props.heading}
+        options={[]}
+        value=""
+        onBack={props.onBack}
+        onPick={() => {}}
+        footer={<p className={MENU_NOTE}>{magpieWhy(props.offer)}</p>}
+      />
+    )
+  const words = query.trim().toLowerCase()
+  const rows = models
+    .filter((m) => !words || m.id.toLowerCase().includes(words) || m.label?.toLowerCase().includes(words))
+    .map((m) => ({
+      key: m.id,
+      text: m.label || m.id,
+      ...(m.label && m.label !== m.id ? { detail: m.id } : {}),
+      checked: m.id === props.value,
+    }))
+  return (
+    <SearchList
+      back={{ label: props.heading, onClick: props.onBack }}
+      placeholder={t("bots.magpieSearch")}
+      empty={t("bots.magpieNoMatch")}
+      rows={rows}
+      query={query}
+      onQuery={setQuery}
+      footer={<p className={MENU_NOTE}>{props.note}</p>}
+      onPick={(id) => props.onPick(id)}
+    />
+  )
+}
 
 function MenuRow({ title, label, onOpen }: { title: string; label: string; onOpen: () => void }) {
   return (

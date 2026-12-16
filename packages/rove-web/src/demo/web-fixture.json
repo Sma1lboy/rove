@@ -4796,7 +4796,22 @@
     "dir": null
   },
   "bots.endpoint": { "baseUrl": "", "model": "", "keyHint": "" },
-  "bots.engines": { "engines": ["claude", "codex"], "defaultEngine": "claude" },
+  "bots.engines": {
+    "engines": ["claude", "codex"],
+    "defaultEngine": "claude",
+    "magpie": {
+      "ready": true,
+      "models": [
+        { "id": "openai/gpt-6", "label": "GPT-6", "detail": "openai/gpt-6" },
+        { "id": "fast-group", "label": "fast-group", "detail": "fast-group" },
+        {
+          "id": "openrouter/vendor/a-very-long-provider-model-name-2026-preview",
+          "label": "Long preview",
+          "detail": "openrouter/vendor/a-very-long-provider-model-name-2026-preview"
+        }
+      ]
+    }
+  },
   "browser.ports": {
     "ports": []
   },

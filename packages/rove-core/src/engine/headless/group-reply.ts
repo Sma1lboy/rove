@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs"
 import { setRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
 import { textFrames } from "../../bots/group-stream.ts"
+import { MAGPIE_ENGINE } from "../magpie.ts"
 import { engineEntry } from "../registry.ts"
 import type { HeadlessHost } from "./live.ts"
 
@@ -8,9 +9,10 @@ const ignore = () => {}
 
 const JUDGE: Record<string, readonly string[]> = {
   claude: ["--judge", "--effort", "low"],
+  [MAGPIE_ENGINE]: ["--judge"],
   codex: ["-c", 'model_reasoning_effort="low"'],
 }
-const REPLY: Record<string, readonly string[]> = { claude: ["--group"] }
+const REPLY: Record<string, readonly string[]> = { claude: ["--group"], [MAGPIE_ENGINE]: ["--group"] }
 const FRAME_MS = 120
 
 export async function runGroupReply([engine = "", model, mode]: string[]): Promise<void> {

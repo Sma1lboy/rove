@@ -1,4 +1,5 @@
 import type { RemoteNotesFile } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
+import { getCustomEngineIds } from "@sma1lboy/rove-core/state/repos.ts"
 import type {
   BackgroundCommand,
   EngineCapabilities,
@@ -22,12 +23,14 @@ import { ACP_PROTOCOL } from "./acp-local/adapter.ts"
 import type { EngineTurnReader } from "./agent-turn.ts"
 import { ACP_ENGINE_ENTRY, BUILTIN_ENGINES } from "./builtin-engines.ts"
 import { contribEngineEntry } from "./contrib-engines.ts"
+import { MAGPIE_ICON } from "./engine-icons.ts"
 import { sessionProtocol } from "./engine-presets.ts"
 import { CONTRIB_ENGINE_SPECS, customEngineSpec, isContribEngine } from "./engine-spec.ts"
-import type { HeadlessEngine } from "./headless/live.ts"
+import { HEADLESS_MODES, type HeadlessEngine } from "./headless/live.ts"
 import { EMPTY_HISTORY } from "./history-readers.ts"
 import type { HistoryRange, HistoryWindow } from "./history-window.ts"
 import { type EngineHookAdapter, NoopHookAdapter } from "./hook-adapter.ts"
+import { MAGPIE_ENGINE } from "./magpie.ts"
 import type { EngineScreenManifest } from "./screen-state.ts"
 import type { EngineSessionIdentity } from "./session-identity.ts"
 import type { EngineTerminalTitle } from "./terminal-title.ts"
@@ -146,8 +149,21 @@ function customEngineEntry(vendor: VendorId): EngineRegistryEntry {
   }
 }
 
+const magpieEntry = (): EngineRegistryEntry => ({
+  ...BUILTIN_ENGINES.claude,
+  vendor: MAGPIE_ENGINE,
+  builtin: false,
+  displayName: "Magpie",
+  icon: MAGPIE_ICON,
+  headless: {
+    modes: HEADLESS_MODES,
+    load: () => import("./magpie-bot.ts").then((m) => m.runMagpieHeadless),
+  },
+})
+
 export function engineEntry(vendor: VendorId): EngineRegistryEntry {
   if (isBuiltinVendor(vendor)) return BUILTIN_ENGINES[vendor]
+  if (vendor === MAGPIE_ENGINE && !getCustomEngineIds().includes(vendor)) return magpieEntry()
   if (vendor === ACP_PROTOCOL) return ACP_ENGINE_ENTRY
   const custom = customEngineEntry(vendor)
   return isContribEngine(vendor) ? contribEngineEntry(vendor, custom) : custom

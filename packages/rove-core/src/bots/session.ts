@@ -2,7 +2,7 @@ import { spawn } from "node:child_process"
 import { writeFileSync } from "node:fs"
 import { join } from "node:path"
 import type { DaemonRpc } from "../client/daemon-session.ts"
-import { engineProtocolKey } from "../engine/engine-presets.ts"
+import { engineProtocolKey, sessionProtocol } from "../engine/engine-presets.ts"
 import { engineSpec } from "../engine/engine-spec.ts"
 import {
   HEADLESS_SUBCOMMAND,
@@ -12,6 +12,7 @@ import {
   sendHeadlessControl,
 } from "../engine/headless/live.ts"
 import { engineCommandKey, engineNameKey } from "../engine/interactive-command.ts"
+import { MAGPIE_ENGINE } from "../engine/magpie.ts"
 import { roveCliInvocation } from "../lib/invocation.ts"
 import { quoteShellArg } from "../lib/shell-command.ts"
 import { ROVE_PRODUCT_NAME } from "../product.ts"
@@ -47,7 +48,7 @@ export const botEngine = (bot: Pick<BotRecord, "engine">): string =>
   !bot.engine || isLegacy(bot.engine) ? DEFAULT_BOT_ENGINE : bot.engine
 
 export function botCommand(engine: string): string {
-  const bypass = engineSpec(engine).permissionBypass?.present[0]
+  const bypass = engineSpec(sessionProtocol(engine)).permissionBypass?.present[0]
   return [...roveCliInvocation({ sameInstall: true }), HEADLESS_SUBCOMMAND, engine, ...(bypass ? [bypass] : [])]
     .map(quoted)
     .join(" ")
@@ -129,17 +130,18 @@ export async function ensureBotSession(client: Pick<DaemonRpc, "request">, bot: 
   dropLegacyEngines()
   refreshBotFiles(bot)
   const command = botCommand(engine)
+  const vendor = sessionProtocol(engine)
   if (bot.taskId) {
     const { tasks } = await client.request<{ tasks: TaskRow[] }>("task.list")
     const task = tasks.find((t) => t.id === bot.taskId)
     if (task && task.deletion?.phase !== "queued" && task.deletion?.phase !== "running") {
       if (task.title !== bot.name) await client.request("task.rename", { taskId: task.id, title: bot.name })
-      const vendorChanged = task.vendor !== engine
+      const vendorChanged = task.vendor !== vendor
       if (task.command !== command || vendorChanged)
-        await client.request("task.setCommand", { taskId: task.id, command, vendor: engine })
+        await client.request("task.setCommand", { taskId: task.id, command, vendor })
       const wantModel = bot.model ?? ""
       if ((vendorChanged ? "" : (task.model ?? "")) !== wantModel)
-        await client.request("task.setVendor", { taskId: task.id, vendor: engine, model: wantModel })
+        await client.request("task.setVendor", { taskId: task.id, vendor, model: wantModel })
       await ensureBotWake(client, bot, task.id)
       return task.id
     }
@@ -147,10 +149,10 @@ export async function ensureBotSession(client: Pick<DaemonRpc, "request">, bot: 
   const { taskId } = await client.request<{ taskId: string }>("task.openDir", {
     dir: botHome(bot.id),
     title: bot.name,
-    vendor: engine,
+    vendor,
   })
-  await client.request("task.setCommand", { taskId, command, vendor: engine })
-  if (bot.model) await client.request("task.setVendor", { taskId, vendor: engine, model: bot.model })
+  await client.request("task.setCommand", { taskId, command, vendor })
+  if (bot.model) await client.request("task.setVendor", { taskId, vendor, model: bot.model })
   await client.request("task.pin", { taskId, pinned: true })
   await client.request("task.connector", { taskId, connector: BOT_CONNECTOR })
   updateBot(bot.id, { taskId })
@@ -166,7 +168,8 @@ export async function setBotModel(
 ): Promise<{ taskId: string; live: boolean }> {
   const taskId = await ensureBotSession(client, updateBot(bot.id, { model }))
   const live = readHeadlessLive(headlessLivePath(taskId, tab)) !== null
-  if (live) sendHeadlessControl(headlessControlPath(taskId, tab), { op: "model", model })
+  if (live && botEngine(bot) !== MAGPIE_ENGINE)
+    sendHeadlessControl(headlessControlPath(taskId, tab), { op: "model", model })
   return { taskId, live }
 }
 

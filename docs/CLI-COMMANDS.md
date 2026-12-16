@@ -122,7 +122,7 @@ Installs the bundled Rove `SKILL.md` into detected engine skill directories (rep
 
 ```text
 rove mod install <owner/repo[/subdir]> [--yes] [--ref <rev>]
-rove mod install kanban | issues            install a first-party mod
+rove mod install kanban | issues | magpie   install a first-party mod
 rove mod link <dir>                         register a local directory (dev)
 rove mod list                               first-party mods, installed + linked mods
 rove mod search [query]                     browse the marketplace

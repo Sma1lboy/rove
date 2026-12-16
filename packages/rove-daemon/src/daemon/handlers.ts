@@ -337,7 +337,7 @@ export function createDaemonHandlerRegistry(): ReadonlyMap<DaemonRequestName, Da
           ctx.activity.liveSessions().find((state) => state.taskId === taskId && state.tabId === tabId)?.sessionId ??
           (typeof row?.sessionId === "string" && row.sessionId ? row.sessionId : undefined)
         if (!vendor || !sessionId) return { usage: null }
-        if (objectPayload(payload).probe === true) await ctx.runtime.probeEngineContext?.(vendor, sessionId)
+        if (objectPayload(payload).probe === true) await ctx.runtime.probeEngineContext?.(vendor, sessionId, taskId)
         return { usage: await ctx.runtime.readEngineContextUsage(vendor, sessionId) }
       },
     },

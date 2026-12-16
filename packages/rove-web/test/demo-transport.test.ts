@@ -27,6 +27,6 @@ describe("the iPhone demo's bridge", () => {
     expect(
       (answer("tasks.subscribe") as { tasks: { connector?: string }[] }).tasks.some((t) => t.connector === "bot"),
     ).toBe(false)
-    expect(answer("bots.engines")).toEqual({ engines: ["claude", "codex"], defaultEngine: "claude" })
+    expect(answer("bots.engines")).toMatchObject({ engines: ["claude", "codex"], defaultEngine: "claude" })
   })
 })

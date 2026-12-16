@@ -1,5 +1,6 @@
 import * as create from "./bot-create.ts"
 import * as groups from "./bot-groups.ts"
+import * as magpie from "./bot-magpie.ts"
 
 export const en = {
   bots: {
@@ -242,6 +243,7 @@ export const en = {
     purpose: "What it is for",
     purposeHint: "What should it do? Leave this empty and it asks in its first chat.",
     ...create.en,
+    ...magpie.en,
     nameTaken: "You already have a bot called {name}. Give this one another name.",
     create: "Create",
     wake: "You were just created. Greet me in one short sentence, then set yourself up with me as “Setting yourself up” in AGENTS.md says.",
@@ -486,6 +488,7 @@ export const zh: typeof en = {
     purpose: "用途",
     purposeHint: "它要做什么？留空的话，它会在第一次聊天时问你。",
     ...create.zh,
+    ...magpie.zh,
     nameTaken: "已经有一个叫 {name} 的 Bot 了，给这个换个名字。",
     create: "创建",
     wake: "你刚被创建。用一句话跟我打个招呼，然后按 AGENTS.md 里的「Setting yourself up」和我一起设定你自己。",
