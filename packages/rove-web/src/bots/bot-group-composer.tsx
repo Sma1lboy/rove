@@ -41,7 +41,6 @@ const MENU_STATE = "flex flex-none items-center gap-1 text-meta text-subtle-fore
 const REPLYING = { kind: "running", since: 0 } as const
 const MEMBER_STATE = {
   typing: "bots.memberTyping",
-  idle: "bots.memberIdle",
   off: "bots.memberOff",
 } as const
 
@@ -151,7 +150,7 @@ export function GroupComposer({
       ...group.members.map((member) => {
         const task = tasks.find((row) => row.id === member.taskId)
         const busy = writing.some((m) => m.taskId === member.taskId)
-        const state = busy ? "typing" : task ? "idle" : "off"
+        const state = busy ? "typing" : task ? null : "off"
         return {
           key: member.handle,
           group: "session" as const,
@@ -160,7 +159,7 @@ export function GroupComposer({
           insert: `@${member.handle} `,
           dim: !task,
           lead: <BotAvatar task={task ?? { repo: member.id }} className={MENU_FACE} />,
-          trail: (
+          trail: state && (
             <span className={MENU_STATE} data-member-state={state}>
               {busy && <StatusGlyph status={REPLYING} />}
               {t(MEMBER_STATE[state])}

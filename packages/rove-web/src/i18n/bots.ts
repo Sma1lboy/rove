@@ -1,15 +1,12 @@
-import * as create from "./bot-create.ts"
-import * as groups from "./bot-groups.ts"
-import * as magpie from "./bot-magpie.ts"
+import * as create from "./bots/create.ts"
+import * as groups from "./bots/groups.ts"
+import * as magpie from "./bots/magpie.ts"
+import * as status from "./bots/status.ts"
 
 export const en = {
   bots: {
     group: "Bots",
     panel: "Bot",
-    working: "Working",
-    waiting: "Waiting on you",
-    idle: "Idle",
-    done: "Done",
     nextUnread: "Open {name}'s reply ({count} unread)",
     pat: "Pat its head",
     faceEdit: "Change look",
@@ -58,7 +55,6 @@ export const en = {
     part_cherries: "Cherries",
     part_drops: "Drop earrings",
     customColor: "Custom hair color",
-    asks: "{count} waiting on you",
     asksOpen: "Open these in Inbox",
     needsYou: "Needs you",
     doing: "Working on",
@@ -141,7 +137,7 @@ export const en = {
     join: "Add to group",
     needAnother: "A group needs 2–6 bots on this computer. Add another bot, then come back here.",
     memberUnavailable: "Unavailable",
-    memberEngineError: "Engine error",
+    memberEngineError: "Couldn't reply",
     groupActions: "Group actions",
     groupSub: "{count} bots",
     backToList: "Back to the list",
@@ -154,8 +150,7 @@ export const en = {
     fuse: "Stopped: the bots went back and forth for too long.",
     turnStopped: "Stopped.",
     stopError: "Couldn’t stop. Try again.",
-    memberTyping: "Typing",
-    memberIdle: "Available",
+    memberTyping: "Replying…",
     memberOff: "Unavailable",
     queueSend: "Queue",
     queueStale: "Not sent",
@@ -241,6 +236,7 @@ export const en = {
     purposeHint: "What should it do? Leave this empty and it asks in its first chat.",
     ...create.en,
     ...magpie.en,
+    ...status.en,
     nameTaken: "You already have a bot called {name}. Give this one another name.",
     create: "Create",
     wake: "You were just created. Greet me in one short sentence, then set yourself up with me as “Setting yourself up” in AGENTS.md says.",
@@ -255,10 +251,6 @@ export const zh: typeof en = {
   bots: {
     group: "Bot",
     panel: "Bot",
-    working: "正在处理",
-    waiting: "等你确认",
-    idle: "空闲",
-    done: "做完了",
     nextUnread: "打开 {name} 的回复（{count} 条未读）",
     pat: "摸摸头",
     faceEdit: "修改外观",
@@ -307,7 +299,6 @@ export const zh: typeof en = {
     part_cherries: "樱桃",
     part_drops: "水滴耳环",
     customColor: "自定义发色",
-    asks: "{count} 个问题等你回答",
     asksOpen: "在收件箱里查看",
     needsYou: "等你确认",
     doing: "正在做",
@@ -389,7 +380,7 @@ export const zh: typeof en = {
     join: "拉入群聊",
     needAnother: "群聊需要本机 2–6 个可用 Bot。先再建一个 Bot，再回来建群。",
     memberUnavailable: "不可用",
-    memberEngineError: "引擎异常",
+    memberEngineError: "这次没回成",
     groupActions: "群聊操作",
     groupSub: "{count} 个 Bot",
     backToList: "回到列表",
@@ -402,8 +393,7 @@ export const zh: typeof en = {
     fuse: "已停止：Bot 之间来回太久了。",
     turnStopped: "已停止。",
     stopError: "没能停止，请再试一次。",
-    memberTyping: "正在输入",
-    memberIdle: "在线",
+    memberTyping: "正在回复…",
     memberOff: "不可用",
     queueSend: "排队",
     queueStale: "未发出",
@@ -484,6 +474,7 @@ export const zh: typeof en = {
     purposeHint: "它要做什么？留空的话，它会在第一次聊天时问你。",
     ...create.zh,
     ...magpie.zh,
+    ...status.zh,
     nameTaken: "已经有一个叫 {name} 的 Bot 了，给这个换个名字。",
     create: "创建",
     wake: "你刚被创建。用一句话跟我打个招呼，然后按 AGENTS.md 里的「Setting yourself up」和我一起设定你自己。",

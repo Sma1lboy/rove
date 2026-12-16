@@ -21,6 +21,8 @@ export function memberTone(members: readonly { taskId: string }[] | undefined, t
   return at < 0 ? "text-foreground" : (MEMBER_TONES[at % MEMBER_TONES.length] ?? "text-foreground")
 }
 export const BOT_ROW_SUB = "truncate text-meta text-subtle-foreground"
+export const BOT_UNREAD = "size-2 flex-none rounded-full bg-error motion-safe:animate-bubble-in"
+export const BOT_TROUBLE = "mr-1 inline-flex translate-y-px text-warning"
 export const BOT_ASKS_LINK = `cursor-pointer underline decoration-dotted underline-offset-2 ${EASE_COLORS} hover:text-foreground`
 
 export const BOT_AVATAR_NEW = `${BOT_AVATAR} mx-auto my-1 size-28 short:my-0 short:size-18`

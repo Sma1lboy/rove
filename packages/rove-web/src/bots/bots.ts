@@ -198,12 +198,50 @@ export function botAttentionLabel(status: RowStatus | undefined): string {
   }
 }
 
-export function botStatusLabel(task: TaskRow, action: BotAction, asks = 0, status = task.rowStatus): string {
-  if (asks) return t("bots.asks", { count: asks })
-  if (action === "working" || action === "waiting") return t(`bots.${action}`)
-  if (status?.kind === "busy") return t(status.reason === "deleting" ? "bots.deleting" : "bots.working")
-  if (status?.kind === "attention" || task.status === "error") return botAttentionLabel(status)
-  return t(`bots.${action}`)
+export function botTrouble(task: TaskRow, status = task.rowStatus): string | undefined {
+  if (status?.kind !== "attention" && task.status !== "error") return undefined
+  switch (status?.reason) {
+    case "rate_limited":
+      return t(status.autoResumes ? "bots.troubleUsageResumes" : "bots.troubleUsage")
+    case "dead":
+      return t("bots.troubleStopped")
+    case "restored":
+      return t("bots.troubleRestored")
+    case "delete_failed":
+      return t("bots.troubleDelete")
+    default:
+      return t("bots.troubleFailed")
+  }
+}
+
+export function botMood(task: TaskRow, asks = 0, status = task.rowStatus): BotAction {
+  const action = botAction(status?.kind, asks)
+  return action === "done" || (action === "working" && task.botSaid?.quiet) ? "idle" : action
+}
+
+const botUnread = (task: TaskRow, asks = 0, status = task.rowStatus): boolean =>
+  botAction(status?.kind, asks) === "done" && task.botSaid?.fresh === true
+
+export type BotLine = {
+  readonly kind: "waiting" | "working" | "said" | "none"
+  readonly text: string
+  readonly trouble: string | undefined
+  readonly unread: boolean
+}
+
+export function botLine(task: TaskRow, asks = 0, status = task.rowStatus): BotLine {
+  const mood = botMood(task, asks, status)
+  const base = { trouble: botTrouble(task, status), unread: botUnread(task, asks, status) }
+  if (mood === "waiting" || mood === "working") return { kind: mood, text: t(`bots.${mood}`), ...base }
+  const said = task.botSaid?.text
+  if (!said) return { kind: "none", text: "", ...base }
+  return { kind: "said", text: task.botSaid?.from === "you" ? t("bots.saidYou", { text: said }) : said, ...base }
+}
+
+export function botStateLabel(task: TaskRow, asks = 0, status = task.rowStatus): string {
+  if (status?.kind === "busy" && status.reason === "deleting") return t("bots.deleting")
+  const line = botLine(task, asks, status)
+  return line.kind === "waiting" || line.kind === "working" ? line.text : (line.trouble ?? "")
 }
 
 export type BotLaptop = "mac" | "windows"

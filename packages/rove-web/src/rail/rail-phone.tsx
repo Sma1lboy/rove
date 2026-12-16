@@ -1,10 +1,9 @@
 import type { ThemePackageManifest } from "@sma1lboy/rove-core/theme/package/index.ts"
 import { type ReactNode, memo, useEffect, useState } from "react"
 import { BotAvatar } from "../bot-avatar.tsx"
-import { botAction, botStatusLabel, freshBots, isBot } from "../bots/bots.ts"
+import { botLine, botMood, freshBots, isBot } from "../bots/bots.ts"
 import type { Hello } from "../bridge.ts"
 import { t, useLocale } from "../i18n/index.ts"
-import { BotAsks } from "../inbox/bot-asks.tsx"
 import { lastReply, remember, useRemembered } from "../lib/remembered.ts"
 import { openComputers } from "../machines/computers-dialog.tsx"
 import { nameCurrentComputer } from "../machines/computers.ts"
@@ -32,7 +31,7 @@ import { SwipeRow } from "../ui/swipe-row.tsx"
 import { extPages, lastExtPage, modPane, rememberExtPage, sessionLine2 } from "./phone-rows.ts"
 import { openArchive } from "./rail-archive.tsx"
 import { agentless } from "./rail-glyphs.ts"
-import { groupSlotData, rowSlotData, sameRailRowProps } from "./rail-row.tsx"
+import { BotLineText, BotUnread, groupSlotData, rowSlotData, sameRailRowProps } from "./rail-row.tsx"
 import { openViewMenu } from "./rail-sort.ts"
 import type { RailRowProps } from "./rail-view.tsx"
 import { BOTS_KEY } from "./rail.ts"
@@ -92,7 +91,8 @@ function PhoneRailRowInner(props: RailRowProps) {
   const status = row.fold?.collapsed ? props.rollup : task.rowStatus
   const bot = isBot(task)
   const fresh = useSelector(freshBots, (ids) => ids.has(task.id))
-  const action = botAction(status?.kind, props.asks)
+  const action = botMood(task, props.asks, status)
+  const said = bot ? botLine(task, props.asks, status) : null
   const native = (
     <PhoneStatusRow
       lead={
@@ -121,11 +121,11 @@ function PhoneRailRowInner(props: RailRowProps) {
       flash={props.selected ? returns : 0}
       line2={
         <>
-          {bot && (
-            <BotAsks
-              label={botStatusLabel(task, action, props.asks, status)}
+          {said && (
+            <BotLineText
+              line={said}
               className="min-w-0 truncate"
-              onOpen={props.asks && props.onAsks ? () => props.onAsks?.(task.id) : undefined}
+              onAsks={props.asks && props.onAsks ? () => props.onAsks?.(task.id) : undefined}
             />
           )}
           {props.repo && <span className="max-w-24 flex-none truncate text-subtle">{props.repo}</span>}
@@ -137,7 +137,7 @@ function PhoneRailRowInner(props: RailRowProps) {
         </>
       }
       trail={<PrChip tasks={props.prTasks ?? [task]} sheet />}
-      status={<StatusGlyph status={status} />}
+      status={said ? said.unread && <BotUnread /> : <StatusGlyph status={status} />}
       onClick={props.onClick}
       onContextMenu={props.onMenu}
       {...props.place}

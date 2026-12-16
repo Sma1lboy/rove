@@ -31,7 +31,7 @@ import { RoleBrowser, RoleFace } from "./bot-role-browser.tsx"
 import { ROLES, roleName, roleToTry } from "./bot-start.ts"
 import { workerErrorBadge } from "./bot-working.tsx"
 import { openNewBot } from "./bots-dialog.tsx"
-import { botAction, botNeedsCount, botStatusLabel, isBot, loadBotFace } from "./bots.ts"
+import { botMood, botNeedsCount, botStateLabel, isBot, loadBotFace } from "./bots.ts"
 
 function DirectoryRow({ children, open, action }: { children: ReactNode; open?: () => void; action?: ReactNode }) {
   const row = "flex min-w-0 flex-1 items-center gap-3 py-3 text-left"
@@ -54,9 +54,9 @@ function DirectoryRow({ children, open, action }: { children: ReactNode; open?: 
 }
 
 function BotRow({ model, task, asks }: { model: AppModel; task: TaskRow; asks: number }) {
-  const action = botAction(task.rowStatus?.kind, asks)
+  const action = botMood(task, asks)
   const error = workerErrorBadge(task)
-  const state = botStatusLabel(task, action, asks)
+  const state = botStateLabel(task, asks)
   const manage = t("bots.actions", { name: task.label })
   useEffect(() => {
     if (task.archived) void loadBotFace(model, task.id)
@@ -68,7 +68,7 @@ function BotRow({ model, task, asks }: { model: AppModel; task: TaskRow; asks: n
       <span className={`${BOT_ROW_TEXT} gap-1`}>
         <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <strong className="truncate text-title">{task.label}</strong>
-          {!task.archived && (
+          {!task.archived && state && (
             <BotAsks
               label={state}
               className={`max-w-full text-meta ${error?.tone ?? (action === "waiting" ? "text-warning" : action === "working" ? "text-primary" : "text-muted-foreground")}`}

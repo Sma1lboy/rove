@@ -1,11 +1,12 @@
 import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
 import { useEffect, useRef, useState } from "react"
-import { isBot } from "../bots/bots.ts"
+import { botLine, isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { projectLabel, repoKey, usePageKeys } from "../mods/pages-kit.ts"
 import { archivePlan } from "../rail/archive-batch.ts"
 import { ArchiveFlags, archiveLabel, useArchiveSubmit } from "../rail/rail-archive.tsx"
+import { BotUnread } from "../rail/rail-row.tsx"
 import { isNoProject } from "../rail/rail.ts"
 import { taskMenu } from "../rail/row-actions.tsx"
 import { tc } from "../shell/tui-copy.ts"
@@ -272,7 +273,8 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
                   <span className={pgRowNameClass(false)}>{task.label}</span>
                   <span className={PG_ROW_WHEN}>
                     {Number.isFinite(changed) ? relativeAge(changed, now) : ""}
-                    {tab === "active" && <StatusGlyph status={task.rowStatus} />}
+                    {tab === "active" &&
+                      (isBot(task) ? botLine(task).unread && <BotUnread /> : <StatusGlyph status={task.rowStatus} />)}
                     {tab === "archived" && (
                       <Button
                         variant="icon"

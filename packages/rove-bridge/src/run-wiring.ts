@@ -24,6 +24,7 @@ import { createSignIn } from "./auth/sign-in.ts"
 import { createWebLogin, loginDeviceName } from "./auth/web-login.ts"
 import { type BridgeArgs, DEFAULT_RELAY_SERVER } from "./cli-args.ts"
 import { computerName } from "./computer-name.ts"
+import { botTails, withBotSaid } from "./feeds/bot-lines.ts"
 import { DispatchFeed } from "./feeds/dispatch-feed.ts"
 import { EngineEventFeed } from "./feeds/engine-events.ts"
 import { TaskFeed } from "./feeds/feed.ts"
@@ -154,8 +155,17 @@ function wireOrchestratorFeeds(
   ops: RoveOps,
   verbClient: RoveDaemonClient,
   bridgeDir: string,
+  api: BridgeApi,
 ) {
-  const feed: TaskFeed = new TaskFeed(withInboxBotRows(ops, verbClient, bridgeDir, () => feed.poke()))
+  const { readTail, engineTabOf } = botTails(api, ops)
+  const feed: TaskFeed = new TaskFeed(
+    withBotSaid(
+      withInboxBotRows(ops, verbClient, bridgeDir, () => feed.poke()),
+      readTail,
+      engineTabOf,
+      () => feed.poke(),
+    ),
+  )
   for (const signal of [
     orchestrator.tasksSignal(),
     rowStatus,
@@ -243,6 +253,7 @@ export async function connectBridgeRuntime(bridgeDir: string): Promise<BridgeRun
     ops,
     verbClient,
     bridgeDir,
+    api,
   )
   const statePath = defaultUiPrefsStatePath()
   const readState = createStateReader(statePath)

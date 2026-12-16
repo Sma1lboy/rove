@@ -72,7 +72,7 @@ export const SCENES: readonly Scene[] = [
   { name: "mods-market", steps: ["Mods", "Market"], phone: ["Mods", "Browse & manage", "Market"] },
   { name: "mods-installed", steps: ["Mods", "Installed"], phone: ["Mods", "Browse & manage", "Installed"] },
   { name: "inbox", steps: ["Inbox 9"] },
-  { name: "inbox-bot", steps: ["6 waiting on you"] },
+  { name: "inbox-bot", steps: ["Waiting for you"] },
   { name: "bots", steps: ["Bots"] },
   { name: "bots-roles", steps: ["Bots", "See roles"] },
   { name: "bots-role-prs", steps: ["Bots", "See roles", "pick:prs"] },

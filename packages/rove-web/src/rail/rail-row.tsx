@@ -7,7 +7,7 @@ import type { MouseEvent, ReactNode } from "react"
 import { memo } from "react"
 import type { RowStatus, TabRow, TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "../bot-avatar.tsx"
-import { botAction, botStatusLabel, freshBots, isBot } from "../bots/bots.ts"
+import { type BotLine, botLine, botMood, freshBots, isBot } from "../bots/bots.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { BotAsks } from "../inbox/bot-asks.tsx"
 import { todoCount } from "../kanban/task-todos.ts"
@@ -23,10 +23,19 @@ import { engineColorForPack } from "../theme-package/apply.ts"
 import { ThemeSlot } from "../theme-package/declarative.tsx"
 import { useActiveThemePackage } from "../theme-package/runtime.ts"
 import { ownWorktree } from "../theme-package/slot-extras.ts"
-import { BOT_AVATAR_LAND, BOT_AVATAR_ROW, BOT_ROW, BOT_ROW_SUB, BOT_ROW_TEXT } from "../ui/bot.ts"
+import {
+  BOT_AVATAR_LAND,
+  BOT_AVATAR_ROW,
+  BOT_ROW,
+  BOT_ROW_SUB,
+  BOT_ROW_TEXT,
+  BOT_TROUBLE,
+  BOT_UNREAD,
+} from "../ui/bot.ts"
 import { Chevron } from "../ui/chevron.tsx"
 import { EngineIcon, type EngineIconData } from "../ui/engine-icon.tsx"
 import { Mark } from "../ui/glyph.tsx"
+import { Icon } from "../ui/icon.tsx"
 import { GroupActions } from "../ui/project-actions.tsx"
 import { CHILD_INDENT, FOLD_OPEN, FOLD_TOGGLE, RAIL_CURSOR, guideClass, projectHead } from "../ui/rail.ts"
 import { CHIPS, ROW_TITLE_RAIL, ROW_TITLE_RUNNING, rowClass } from "../ui/row.ts"
@@ -213,8 +222,8 @@ function RailRowInner(props: RailRowProps) {
       {row.attempt ?? task.label}
     </span>
   )
-  const action = botAction(status?.kind, props.asks)
-  const botState = bot ? botStatusLabel(task, action, props.asks, status) : ""
+  const action = botMood(task, props.asks, status)
+  const line = bot ? botLine(task, props.asks, status) : null
   const button = (
     <button
       type="button"
@@ -256,11 +265,9 @@ function RailRowInner(props: RailRowProps) {
       {bot ? (
         <span className={BOT_ROW_TEXT}>
           {title}
-          <BotAsks
-            label={botState}
-            className={BOT_ROW_SUB}
-            onOpen={props.asks && props.onAsks ? () => props.onAsks?.(task.id) : undefined}
-          />
+          {line && (
+            <BotLineText line={line} onAsks={props.asks && props.onAsks ? () => props.onAsks?.(task.id) : undefined} />
+          )}
         </span>
       ) : (
         title
@@ -297,7 +304,7 @@ function RailRowInner(props: RailRowProps) {
         {task.startsAt && <StartsChip at={task.startsAt} />}
         <PrChip tasks={props.prTasks ?? [task]} onOpen={tip.hide} />
         {props.cloud && <CloudMark label={props.cloud} onOpen={tip.hide} />}
-        {!byEngine && <StatusGlyph status={status} />}
+        {line ? line.unread && <BotUnread /> : !byEngine && <StatusGlyph status={status} />}
       </span>
     </button>
   )
@@ -375,6 +382,25 @@ export function rowSlotData(props: RowProps, manifest: ThemePackageManifest | un
     onSelect: () => props.onClick(),
     onMenu: (event) => props.onMenu(event as MouseEvent),
   }
+}
+
+export function BotUnread() {
+  return <span className={BOT_UNREAD} role="img" aria-label={t("bots.unread")} />
+}
+
+export function BotLineText(props: { line: BotLine; onAsks?: (() => void) | undefined; className?: string }) {
+  const { line } = props
+  if (!line.text && !line.trouble) return null
+  return (
+    <span className={`${props.className ?? BOT_ROW_SUB} ${line.kind === "working" ? "text-primary" : ""}`}>
+      {line.trouble && (
+        <span className={BOT_TROUBLE} role="img" aria-label={line.trouble} title={line.trouble}>
+          <Icon name="alert-triangle" size="xs" />
+        </span>
+      )}
+      <BotAsks label={line.text} className="" onOpen={line.kind === "waiting" ? props.onAsks : undefined} />
+    </span>
+  )
 }
 
 function FoldToggle(props: { fold: { count: number; collapsed: boolean }; onToggle: () => void }) {
