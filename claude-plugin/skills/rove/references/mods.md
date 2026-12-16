@@ -50,8 +50,10 @@ the working order and the traps.
   Write it there; do not hard-code paths.
 - **`[process]` stdout is the protocol.** Log to stderr. `import.meta.dirname` needs Node
   20.11 or later.
-- **A widget is its own small mod.** It needs no page, session or repo. Copy
-  `packages/rove-mod-sdk/examples/todo`, change the script and `layout.json`, and run
+- **A widget is its own small mod.** It needs no page, session or repo. Copy the closest
+  of the widget examples (`docs/MOD-WIDGETS.md` lists them: checklist, meeting, score,
+  count, mail, messages, countdown), change the script and `layout.json`, give it
+  `colors` when the user names a look, and run
   `rove mod widget` until it exits 0. The user then turns it on in the Rove iPhone app
   (Settings → Widgets) and adds it from the Home Screen; you cannot do that part.
 - **Other surfaces show elsewhere.** Actions, events and settings draw nothing on the

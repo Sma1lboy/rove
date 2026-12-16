@@ -1,5 +1,5 @@
 export const widgetsEn = {
-  sizes: { small: "Small", medium: "Medium", lock: "Lock Screen" },
+  sizes: { small: "Small", medium: "Medium", large: "Large", lock: "Lock Screen" },
   size: "Widget size",
   keep: "Sync to this iPhone",
   keepHint: "Touch and hold the Home Screen, then Edit, Add Widget, Rove.",
@@ -20,7 +20,7 @@ export const widgetsEn = {
 }
 
 export const widgetsZh: typeof widgetsEn = {
-  sizes: { small: "小号", medium: "中号", lock: "锁屏" },
+  sizes: { small: "小号", medium: "中号", large: "大号", lock: "锁屏" },
   size: "小组件尺寸",
   keep: "同步到这部 iPhone",
   keepHint: "长按主屏 → 编辑 → 添加小组件 → Rove。",

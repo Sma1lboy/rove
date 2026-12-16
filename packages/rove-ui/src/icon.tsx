@@ -77,6 +77,8 @@ import {
   IconLetterT,
   IconLink,
   IconListCheck,
+  IconMail,
+  IconMapPin,
   IconMessage,
   IconMessageCircle,
   IconMicrophone,
@@ -115,6 +117,7 @@ import {
   IconStarFilled,
   IconTerminal2,
   IconTrash,
+  IconTrophy,
   IconUsersGroup,
   IconUsersPlus,
   IconWorld,
@@ -202,6 +205,8 @@ const ICONS = {
   "letter-t": IconLetterT,
   link: IconLink,
   "list-check": IconListCheck,
+  mail: IconMail,
+  "map-pin": IconMapPin,
   message: IconMessage,
   "message-circle": IconMessageCircle,
   microphone: IconMicrophone,
@@ -242,6 +247,7 @@ const ICONS = {
   undo: IconArrowBackUp,
   "users-group": IconUsersGroup,
   "users-plus": IconUsersPlus,
+  trophy: IconTrophy,
   world: IconWorld,
 } as const
 

@@ -37,7 +37,7 @@ function Fold({ open, children }: { open: boolean; children: ReactNode }) {
 
 function Preview({ row, now }: { row: WidgetRow; now: number }) {
   const sizes: WidgetSize[] = [
-    ...(["medium", "small"] as const).filter((size) => row.home?.layouts[size]),
+    ...(["medium", "small", "large"] as const).filter((size) => row.home?.layouts[size]),
     ...(row.lock ? (["lock"] as const) : []),
   ]
   const [picked, setPicked] = useState<WidgetSize>("medium")

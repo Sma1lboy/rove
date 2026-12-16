@@ -38,6 +38,14 @@ final class ModWidgetTests: XCTestCase {
         XCTAssertEqual(try kept("[]", into: two).map(\.widget.id), ["b"])
     }
 
+    /// A widget nobody picked a content for shows the first one, so it must stay the first.
+    func testWhatThePhoneHadKeepsItsPlace() throws {
+        func rows(_ ids: String...) -> String { "[" + ids.map { #"{"id":"\#($0)","title":"","paused":false,"lockOn":false}"# }.joined(separator: ",") + "]" }
+        let mac = try kept(rows("b"))
+        let both = try kept(rows("deck"), into: mac, computer: "deck")
+        XCTAssertEqual(try kept(rows("a", "b"), into: both).map(\.widget.id), ["b", "deck", "a"])
+    }
+
     func testNotReadYetKeepsTheLastContentButNotARevokedLockScreen() throws {
         let had = try kept(message())
         let starting = #"[{"id":"a","title":"To-do","paused":false,"lockOn":false}]"#
@@ -92,37 +100,61 @@ final class ModWidgetTests: XCTestCase {
         XCTAssertFalse(KeptModWidget.key(relay.id).contains("SECRET"))
     }
 
-    /// Every state at the sizes an iPhone 17 Pro gives them, for looking at: set TEST_RUNNER_ROVE_SHOT_DIR.
-    @MainActor
-    func testDrawsEveryState() throws {
-        guard let dir = ProcessInfo.processInfo.environment["ROVE_SHOT_DIR"], !dir.isEmpty else { throw XCTSkip("ROVE_SHOT_DIR not set") }
-        let body = try String(contentsOfFile: dir + "/widget.json", encoding: .utf8)
+    func testAWidgetsOwnColoursNotesAndLargeSize() throws {
+        let body = #"""
+        [{"id":"a","title":"To-do","paused":false,"lockOn":false,"at":0,"home":{"values":{"items":[{"text":"QA","note":"To do"},"Docs"]},
+          "colors":{"background":"#1a3fc4","text":"#ffffff","accent":"#ffd54a"},
+          "layouts":{"medium":{"type":"list","value":"items","note":"end"},"small":{"type":"progress","value":"n","max":7,"shape":"spiral"}}}}]
+        """#
         let w = try kept(body)[0].widget
-        let at = try XCTUnwrap(w.at)
-        let frames: [(ModWidget.Size, CGSize)] = [(.small, .init(width: 170, height: 170)), (.medium, .init(width: 364, height: 170)), (.lock, .init(width: 172, height: 76))]
-        let states: [ModWidget.Shown?] = [nil, .stale, .waiting, .paused, .updateRove, .gone, .choose, .noneYet]
+        XCTAssertEqual(w.home?.values["items"], .list([.init("QA", note: "To do"), "Docs"]))
+        guard case .face(let node, _, let colors?) = w.shown(.large, at: Date()) else { return XCTFail("the medium layout fits the large frame") }
+        XCTAssertEqual(node.type, "list")
+        XCTAssertEqual(colors.swapped.background, "#ffffff")
+        XCTAssertEqual(w.shown(.small, at: Date()), .updateRove)
+    }
+
+    private static let frames: [(ModWidget.Size, CGSize)] = [
+        (.small, .init(width: 170, height: 170)), (.medium, .init(width: 364, height: 170)), (.lock, .init(width: 172, height: 76)), (.large, .init(width: 364, height: 382)),
+    ]
+
+    @MainActor private func card(_ w: ModWidget, _ shown: ModWidget.Shown, _ size: ModWidget.Size, _ frame: CGSize) -> some View {
+        let at = date(w.at ?? 0)
+        return ModWidgetCard(title: w.title, shown: shown, size: size, at: at, now: at)
+            .padding(size == .lock ? 8 : 16).frame(width: frame.width, height: frame.height)
+            .background(ModWidgetPalette(shown).ground, in: RoundedRectangle(cornerRadius: size == .lock ? 10 : 24))
+    }
+
+    @MainActor private func draw(_ sheet: some View, _ name: String, _ scheme: ColorScheme, in dir: String) throws {
+        let host = UIHostingController(rootView: sheet.padding(16).background(Theme.inset).environment(\.colorScheme, scheme))
+        host.overrideUserInterfaceStyle = scheme == .dark ? .dark : .light
+        let fit = host.sizeThatFits(in: CGSize(width: 1300, height: 6000))
+        let window = UIWindow(frame: CGRect(origin: .zero, size: fit))
+        window.rootViewController = host
+        window.isHidden = false
+        host.view.layoutIfNeeded()
+        let png = UIGraphicsImageRenderer(size: fit).pngData { _ in host.view.drawHierarchy(in: CGRect(origin: .zero, size: fit), afterScreenUpdates: true) }
+        try png.write(to: URL(fileURLWithPath: "\(dir)/\(name)-\(scheme == .dark ? "dark" : "light").png"))
+    }
+
+    /// Every widget of a page's message in `widgets.json`, and every state of the first, at the sizes an iPhone 17 Pro
+    /// gives them, for looking at: set TEST_RUNNER_ROVE_SHOT_DIR.
+    @MainActor
+    func testDrawsEveryWidgetAndState() throws {
+        guard let dir = ProcessInfo.processInfo.environment["ROVE_SHOT_DIR"], !dir.isEmpty else { throw XCTSkip("ROVE_SHOT_DIR not set") }
+        let all = try kept(try String(contentsOfFile: dir + "/widgets.json", encoding: .utf8)).map(\.widget)
+        let states: [ModWidget.Shown] = [.stale, .waiting, .paused, .updateRove, .gone, .choose, .noneYet]
         for scheme in [ColorScheme.light, .dark] {
-            let sheet = VStack(alignment: .leading, spacing: 12) {
-                ForEach(Array(states.enumerated()), id: \.offset) { _, state in
-                    HStack(spacing: 12) {
-                        ForEach(frames, id: \.0) { size, frame in
-                            ModWidgetCard(title: w.title, shown: state ?? w.shown(size, at: self.date(at)), size: size, at: self.date(at), now: self.date(at))
-                                .padding(size == .lock ? 8 : 16).frame(width: frame.width, height: frame.height)
-                                .background(Theme.paper, in: RoundedRectangle(cornerRadius: size == .lock ? 10 : 24))
-                        }
-                    }
-                }
+            for (i, w) in all.enumerated() {
+                try draw(HStack(alignment: .top, spacing: 12) {
+                    ForEach(Self.frames, id: \.0) { size, frame in self.card(w, w.shown(size, at: self.date(w.at ?? 0)), size, frame) }
+                }, "widget\(i)", scheme, in: dir)
             }
-            .padding(16).background(Theme.inset).environment(\.colorScheme, scheme)
-            let host = UIHostingController(rootView: sheet)
-            host.overrideUserInterfaceStyle = scheme == .dark ? .dark : .light
-            let fit = host.sizeThatFits(in: CGSize(width: 900, height: 4000))
-            let window = UIWindow(frame: CGRect(origin: .zero, size: fit))
-            window.rootViewController = host
-            window.isHidden = false
-            host.view.layoutIfNeeded()
-            let png = UIGraphicsImageRenderer(size: fit).pngData { _ in host.view.drawHierarchy(in: CGRect(origin: .zero, size: fit), afterScreenUpdates: true) }
-            try png.write(to: URL(fileURLWithPath: "\(dir)/states-\(scheme == .dark ? "dark" : "light").png"))
+            try draw(VStack(alignment: .leading, spacing: 12) {
+                ForEach(Array(states.enumerated()), id: \.offset) { _, state in
+                    HStack(spacing: 12) { ForEach(Self.frames.dropLast(), id: \.0) { size, frame in self.card(all[0], state, size, frame) } }
+                }
+            }, "states", scheme, in: dir)
         }
     }
 }

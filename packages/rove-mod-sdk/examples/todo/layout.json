@@ -1,37 +1,26 @@
 {
+  "colors": {
+    "background": "#ffe47a",
+    "text": "#1f2f8f",
+    "accent": "#1f2f8f"
+  },
   "medium": {
     "type": "stack",
-    "gap": 2,
+    "direction": "row",
+    "gap": 3,
     "children": [
       {
-        "type": "stack",
-        "direction": "row",
-        "gap": 1,
-        "children": [
-          { "type": "text", "text": "My to-do", "bold": true, "tone": "accent" },
-          { "type": "spacer" },
-          { "type": "metric", "value": "done", "size": "small", "tone": "accent" },
-          { "type": "text", "text": "/", "size": "small", "tone": "accent" },
-          { "type": "metric", "value": "total", "unit": "done", "size": "small", "tone": "accent" }
-        ]
+        "type": "progress",
+        "value": "done",
+        "max": "total",
+        "shape": "ring",
+        "label": "remaining",
+        "unit": "to do"
       },
       {
-        "type": "stack",
-        "direction": "row",
-        "gap": 3,
-        "children": [
-          {
-            "type": "progress",
-            "shape": "ring",
-            "value": "done",
-            "max": "total",
-            "label": "remaining",
-            "unit": "to do",
-            "tone": "accent"
-          },
-          { "type": "divider" },
-          { "type": "list", "value": "items", "max": 3 }
-        ]
+        "type": "list",
+        "value": "items",
+        "marker": "circle"
       }
     ]
   },
@@ -39,12 +28,83 @@
     "type": "stack",
     "gap": 2,
     "children": [
-      { "type": "text", "text": "My to-do", "bold": true, "tone": "accent" },
-      { "type": "metric", "value": "remaining", "unit": "to do", "size": "large" },
-      { "type": "progress", "value": "done", "max": "total", "tone": "accent" }
+      {
+        "type": "text",
+        "text": "My to-do",
+        "bold": true
+      },
+      {
+        "type": "metric",
+        "value": "remaining",
+        "unit": "to do",
+        "size": "large"
+      },
+      {
+        "type": "progress",
+        "value": "done",
+        "max": "total"
+      }
     ]
   },
-  "lock": { "type": "metric", "value": "remaining", "unit": "left to do" },
+  "large": {
+    "type": "stack",
+    "gap": 3,
+    "children": [
+      {
+        "type": "stack",
+        "direction": "row",
+        "children": [
+          {
+            "type": "text",
+            "text": "My to-do",
+            "size": "title",
+            "bold": true
+          },
+          {
+            "type": "spacer"
+          },
+          {
+            "type": "metric",
+            "value": "done",
+            "size": "small",
+            "tone": "muted"
+          },
+          {
+            "type": "text",
+            "text": "of",
+            "size": "small",
+            "tone": "muted"
+          },
+          {
+            "type": "metric",
+            "value": "total",
+            "unit": "done",
+            "size": "small",
+            "tone": "muted"
+          }
+        ]
+      },
+      {
+        "type": "progress",
+        "value": "done",
+        "max": "total"
+      },
+      {
+        "type": "list",
+        "value": "items",
+        "marker": "circle",
+        "max": 8
+      },
+      {
+        "type": "spacer"
+      }
+    ]
+  },
+  "lock": {
+    "type": "metric",
+    "value": "remaining",
+    "unit": "left to do"
+  },
   "empty": {
     "when": "remaining",
     "medium": {
@@ -52,18 +112,56 @@
       "direction": "row",
       "gap": 2,
       "children": [
-        { "type": "symbol", "name": "check", "size": "title", "tone": "accent" },
-        { "type": "text", "text": "All done for today", "size": "title", "bold": true }
+        {
+          "type": "symbol",
+          "name": "check",
+          "size": "title"
+        },
+        {
+          "type": "text",
+          "text": "All done for today",
+          "size": "title",
+          "bold": true
+        }
       ]
     },
     "small": {
       "type": "stack",
       "gap": 2,
       "children": [
-        { "type": "symbol", "name": "check", "size": "title", "tone": "accent" },
-        { "type": "text", "text": "All done for today", "bold": true }
+        {
+          "type": "symbol",
+          "name": "check",
+          "size": "title"
+        },
+        {
+          "type": "text",
+          "text": "All done for today",
+          "bold": true,
+          "lines": 2
+        }
       ]
     },
-    "lock": { "type": "text", "text": "All done for today" }
+    "large": {
+      "type": "stack",
+      "gap": 2,
+      "children": [
+        {
+          "type": "symbol",
+          "name": "check",
+          "size": "large"
+        },
+        {
+          "type": "text",
+          "text": "All done for today",
+          "size": "title",
+          "bold": true
+        }
+      ]
+    },
+    "lock": {
+      "type": "text",
+      "text": "All done for today"
+    }
   }
 }

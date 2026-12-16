@@ -11,6 +11,7 @@ Small, runnable mods that demonstrate the surfaces in `docs/MOD-AUTHORING.md`.
 | `row-tokens/` | `[[actions]]`, `[[events]]` | Claim a task and paint the claim on its row with `setRowToken()`; the label fades when the mod stops refreshing it. |
 | `counter-mod/` | `[process]` | A native pane the TUI and the web both draw: a shared counter and a live task count, via `runMod()` and `Box`/`Text`/`Button`. |
 | `todo/` | `[[widgets]]` | An iPhone widget and nothing else: reads a Markdown checklist and draws what is left, with no SDK import. |
+| `next-meeting/`, `scoreboard/`, `signups/`, `unread-mail/`, `team-messages/`, `launch/` | `[[widgets]]` | iPhone widgets with their own colours and up to four sizes. `node widget-samples.mjs` fills them and `todo/` with made-up data. |
 | `days-left/` | `[[widgets]]`, `[[settings]]` | A countdown the phone moves by itself at midnight. |
 | `contrib-engine/` | `[[engines]]` | Manifest-only fake engine with identity and screen-state rules. |
 

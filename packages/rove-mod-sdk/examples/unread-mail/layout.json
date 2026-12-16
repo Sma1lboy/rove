@@ -1,0 +1,157 @@
+{
+  "colors": {
+    "background": "#ffffff",
+    "text": "#16213d",
+    "accent": "#c8102e"
+  },
+  "medium": {
+    "type": "stack",
+    "gap": 2,
+    "children": [
+      {
+        "type": "stack",
+        "direction": "row",
+        "children": [
+          {
+            "type": "symbol",
+            "name": "mail",
+            "tone": "accent"
+          },
+          {
+            "type": "metric",
+            "value": "unread",
+            "unit": "unread",
+            "tone": "accent"
+          }
+        ]
+      },
+      {
+        "type": "list",
+        "value": "mail",
+        "marker": "none",
+        "max": 2
+      }
+    ]
+  },
+  "small": {
+    "type": "stack",
+    "gap": 2,
+    "children": [
+      {
+        "type": "symbol",
+        "name": "mail",
+        "size": "title",
+        "tone": "accent"
+      },
+      {
+        "type": "metric",
+        "value": "unread",
+        "unit": "unread",
+        "size": "large"
+      }
+    ]
+  },
+  "large": {
+    "type": "stack",
+    "gap": 2,
+    "children": [
+      {
+        "type": "stack",
+        "direction": "row",
+        "children": [
+          {
+            "type": "symbol",
+            "name": "mail",
+            "size": "title",
+            "tone": "accent"
+          },
+          {
+            "type": "metric",
+            "value": "unread",
+            "unit": "unread",
+            "size": "title",
+            "tone": "accent"
+          }
+        ]
+      },
+      {
+        "type": "divider"
+      },
+      {
+        "type": "list",
+        "value": "mail",
+        "marker": "none",
+        "max": 6
+      },
+      {
+        "type": "spacer"
+      }
+    ]
+  },
+  "lock": {
+    "type": "metric",
+    "value": "unread",
+    "unit": "unread emails"
+  },
+  "empty": {
+    "when": "unread",
+    "medium": {
+      "type": "stack",
+      "direction": "row",
+      "gap": 2,
+      "children": [
+        {
+          "type": "symbol",
+          "name": "check",
+          "size": "title",
+          "tone": "accent"
+        },
+        {
+          "type": "text",
+          "text": "Inbox read",
+          "size": "title",
+          "bold": true
+        }
+      ]
+    },
+    "small": {
+      "type": "stack",
+      "gap": 2,
+      "children": [
+        {
+          "type": "symbol",
+          "name": "check",
+          "size": "title",
+          "tone": "accent"
+        },
+        {
+          "type": "text",
+          "text": "Inbox read",
+          "bold": true
+        }
+      ]
+    },
+    "large": {
+      "type": "stack",
+      "gap": 2,
+      "children": [
+        {
+          "type": "symbol",
+          "name": "check",
+          "size": "large",
+          "tone": "accent"
+        },
+        {
+          "type": "text",
+          "text": "Inbox read",
+          "size": "title",
+          "bold": true
+        }
+      ]
+    },
+    "lock": {
+      "type": "text",
+      "text": "Inbox read"
+    }
+  }
+}

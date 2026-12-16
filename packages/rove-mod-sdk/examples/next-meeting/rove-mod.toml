@@ -1,0 +1,23 @@
+# Reads a calendar export, calendar.ics, from this mod's own folder.
+id = "examples.next-meeting"
+name = "Next meeting"
+version = "0.1.0"
+min_rove_version = "0.9.339"
+description = "When your next meeting starts, what to bring and where it is"
+platforms = ["macos", "linux", "windows"]
+
+[[widgets]]
+id = "next"
+title = "Next meeting"
+command = ["node", "read.mjs"]
+watch = ["calendar.ics"]
+every_minutes = 5                # a meeting that is over gives way to the next one
+max_age_minutes = 60
+layout = "layout.json"
+
+[widgets.fields]
+ahead = { type = "number", visibility = "lock" }
+starts = { type = "date", visibility = "lock" }
+title = { type = "text", visibility = "ask", label = "the meeting's name" }
+notes = { type = "list", visibility = "ask", label = "what to bring" }
+place = { type = "text", visibility = "ask", label = "where it is" }

@@ -1,0 +1,21 @@
+# Reads games.txt from this mod's own folder: one game per line, "W 11-7" or "L 8-11".
+id = "examples.scoreboard"
+name = "Scoreboard"
+version = "0.1.0"
+min_rove_version = "0.9.339"
+description = "Your wins and losses, from one line per game"
+platforms = ["macos", "linux", "windows"]
+
+[[widgets]]
+id = "games"
+title = "Scoreboard"
+command = ["node", "read.mjs"]
+watch = ["games.txt"]
+max_age_minutes = 10080
+layout = "layout.json"
+
+[widgets.fields]
+wins = { type = "number", visibility = "lock" }
+losses = { type = "number", visibility = "lock" }
+games = { type = "number", visibility = "lock" }
+rate = { type = "number", visibility = "lock" }
