@@ -72,13 +72,19 @@ enum RoveWidgetStore {
 
 /// `rove://task/<id>`: a widget row's tap, opened in the app on that session.
 enum RoveTaskLink {
-    static func url(_ id: String) -> URL? {
+    static func url(_ id: String) -> URL? { RoveLink.url("task", id) }
+    static func taskId(_ url: URL) -> String? { RoveLink.id("task", url) }
+}
+
+/// `rove://<kind>/<id>`, the links widgets open the app with.
+enum RoveLink {
+    static func url(_ kind: String, _ id: String) -> URL? {
         guard let enc = id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(["/"])) else { return nil }
-        return URL(string: "rove://task/\(enc)")
+        return URL(string: "rove://\(kind)/\(enc)")
     }
 
-    static func taskId(_ url: URL) -> String? {
-        guard url.scheme?.lowercased() == "rove", url.host?.lowercased() == "task" else { return nil }
+    static func id(_ kind: String, _ url: URL) -> String? {
+        guard url.scheme?.lowercased() == "rove", url.host?.lowercased() == kind else { return nil }
         let id = url.path.dropFirst()
         return id.isEmpty || id.contains("/") ? nil : String(id)
     }

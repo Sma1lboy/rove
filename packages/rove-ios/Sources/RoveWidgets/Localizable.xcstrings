@@ -1,6 +1,66 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "A to-do list, a countdown, anything a mod on your computer draws.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待办、倒计时，或你电脑上的 Mod 画的任何内容。"
+          }
+        }
+      }
+    },
+    "Add it again as a medium widget": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请重新添加一个中号小组件"
+          }
+        }
+      }
+    },
+    "Allow it in Rove": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Rove 里允许"
+          }
+        }
+      }
+    },
+    "Basil": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "罗勒"
+          }
+        }
+      }
+    },
+    "Choose a widget": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择小组件"
+          }
+        }
+      }
+    },
+    "From your mods": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来自你的 Mod"
+          }
+        }
+      }
+    },
     "How many sessions are running, and which ones are waiting on you.": {
       "localizations": {
         "zh-Hans": {
@@ -11,12 +71,232 @@
         }
       }
     },
+    "Last synced %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次同步于 %@"
+          }
+        }
+      }
+    },
+    "Lemon tree": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "柠檬树"
+          }
+        }
+      }
+    },
+    "Medium size only": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只有中号"
+          }
+        }
+      }
+    },
+    "Mint": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "薄荷"
+          }
+        }
+      }
+    },
+    "No longer synced": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已停止同步"
+          }
+        }
+      }
+    },
+    "No widgets yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有小组件"
+          }
+        }
+      }
+    },
+    "Not on the Lock Screen": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未允许在锁屏显示"
+          }
+        }
+      }
+    },
+    "Nothing yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有数据"
+          }
+        }
+      }
+    },
+    "Open Rove to allow it again": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 Rove 重新允许"
+          }
+        }
+      }
+    },
+    "Open Rove to update": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 Rove 更新"
+          }
+        }
+      }
+    },
+    "Open Rove while your computer is on": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电脑开着时打开一次 Rove"
+          }
+        }
+      }
+    },
+    "Out of date": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "数据已过期"
+          }
+        }
+      }
+    },
+    "Plants today": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天浇花"
+          }
+        }
+      }
+    },
     "Rove sessions": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "Rove 会话"
+          }
+        }
+      }
+    },
+    "Synced %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 同步"
+          }
+        }
+      }
+    },
+    "The mod changed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个 Mod 有改动"
+          }
+        }
+      }
+    },
+    "This widget needs a newer app": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个小组件需要新版 App"
+          }
+        }
+      }
+    },
+    "Touch and hold, then Edit Widget": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "长按，再点「编辑小组件」"
+          }
+        }
+      }
+    },
+    "Turn it on in Rove, or edit this widget": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Rove 里重新打开，或编辑小组件换一个"
+          }
+        }
+      }
+    },
+    "Turn one on in Rove, Settings, Widgets": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Rove 的 设置 → 小组件 里打开一个"
+          }
+        }
+      }
+    },
+    "Update Rove": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新 Rove"
+          }
+        }
+      }
+    },
+    "What you allowed on the Lock Screen in Rove, Settings, Widgets.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你在 Rove 的 设置 → 小组件 里允许放到锁屏的内容。"
+          }
+        }
+      }
+    },
+    "Widget": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "小组件"
           }
         }
       }
@@ -101,6 +381,16 @@
         }
       }
     },
+    "plants to water": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "盆花待浇水"
+          }
+        }
+      }
+    },
     "rove": {
       "shouldTranslate": false
     },
@@ -110,6 +400,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "运行中"
+          }
+        }
+      }
+    },
+    "to water": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "盆待浇"
           }
         }
       }

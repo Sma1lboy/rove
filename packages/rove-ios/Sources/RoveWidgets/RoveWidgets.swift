@@ -4,6 +4,8 @@ import WidgetKit
 @main
 struct RoveWidgets: WidgetBundle {
     var body: some Widget {
+        ModHomeWidget()
+        ModLockWidget()
         RoveSessionsWidget()
     }
 }

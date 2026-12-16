@@ -3,7 +3,7 @@ name: rove
 description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use when asked to build or change a Rove mod (模组): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also use when asked to change how Rove looks (外观, 主题, a theme, "make Rove cyberpunk"): write the theme and switch Rove to it in the same turn. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 186 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
+<!-- rove-skill-version: 187 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
 
 # Rove shell control
 
@@ -589,6 +589,7 @@ event, env vars, callbacks). Surfaces, pick the smallest that fits:
 | a terminal pane beside the engine | `[[panes]]` (cwd is the task worktree) |
 | a setting the user edits | `[[settings]]` (read it with `. "$ROVE_MOD_CONFIG_DIR/.env"`) |
 | a native panel that stays live | `[process]`, see the section above |
+| an iPhone Home or Lock Screen widget (小组件): a to-do list, a countdown, anything | `[[widgets]]` + `layout.json`; test with `rove mod widget <mod>.<widget>` (`docs/MOD-WIDGETS.md`) |
 
 Layout: one directory with `rove-mod.toml` plus the scripts it calls. Put it outside
 the repo it works on (default `~/.config/rove/mods/<name>/`), so the repo does not carry
