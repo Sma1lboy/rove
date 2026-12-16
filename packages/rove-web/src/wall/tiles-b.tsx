@@ -2,11 +2,11 @@ import { menuClass } from "@sma1lboy/rove-ui/menu.tsx"
 import { OptionList } from "@sma1lboy/rove-ui/option-list.tsx"
 import { Command, CommandInput, CommandItem, CommandList } from "@ui-sdk/react/command"
 import { type CSSProperties, useRef, useState } from "react"
-import { NERD } from "../rail-glyphs.ts"
 import { Button } from "../ui/button.tsx"
 import { CK, CK_AGE, CK_GLYPH, CK_NAME, CK_ROW } from "../ui/checks.ts"
 import { DIFF_FILE_NAME, DIFF_GUTTER, OLD_GUTTER, diffCodeClass, diffRowClass, diffSignClass } from "../ui/diff-row.ts"
 import { EngineIcon } from "../ui/engine-icon.tsx"
+import { Mark } from "../ui/glyph.tsx"
 import { PEEK, PEEK_CHOICES, PEEK_FIELD, PEEK_QUESTION, PEEK_REPLY, PEEK_TAIL } from "../ui/inbox-peek.ts"
 import {
   KB_CARD_FOOT,
@@ -170,7 +170,9 @@ export function PrTile() {
       <span className={PR_LIST_TITLE}>Upgrade to React 19</span>
       <span className={PR_LIST_LINE}>
         <span className={`${PR_LIST_STATE} ${merged ? "text-merged" : "text-success"}`}>
-          <span className={PR_LIST_GLYPH}>{merged ? NERD.prMerged : NERD.prOpen}</span>
+          <span className={PR_LIST_GLYPH}>
+            <Mark is={merged ? "pr-merged" : "pr-open"} />
+          </span>
           {merged ? "Merged" : "Open"}
         </span>
         <span className={PR_LIST_META}>, #1204</span>

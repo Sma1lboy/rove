@@ -30,6 +30,7 @@ export const PR_LIST_TITLE = "truncate font-semibold text-foreground"
 export const PR_LIST_LINE = "flex items-baseline gap-0 text-meta leading-[inherit] whitespace-nowrap"
 export const PR_LIST_STATE = "inline-flex items-baseline gap-1.25"
 export const PR_LIST_GLYPH = "font-mono text-[0.92em]"
+export const PR_CHIP_GLYPH = "grid translate-y-px font-mono text-[0.92em]"
 export const PR_LIST_META = "overflow-hidden text-ellipsis whitespace-pre text-muted-foreground"
 export const PR_LIST_STATS = "ml-auto flex gap-1.5 pl-3 tabular-nums"
 

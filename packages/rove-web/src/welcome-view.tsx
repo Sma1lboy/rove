@@ -1,4 +1,3 @@
-import { IconBrandGithub, IconCloud, IconDeviceMobile, IconMessageCircle } from "@tabler/icons-react"
 import { useEffect, useState } from "react"
 import { CelestialPlate } from "./celestial/plate.tsx"
 import { markInstallDay } from "./connect-nudge.tsx"
@@ -15,9 +14,9 @@ import { tc } from "./tui-copy.ts"
 import { dialog, page, startNewTask, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { CK_GLYPH } from "./ui/checks.ts"
-import { ICON } from "./ui/composer.ts"
 import { FIRST_RUN, FIRST_RUN_COLUMN } from "./ui/first-run.ts"
 import { Mark } from "./ui/glyph.tsx"
+import { Icon } from "./ui/icon.tsx"
 import { MACHINE_LIST } from "./ui/settings.ts"
 import { SectionPending, staleClass } from "./ui/stale.tsx"
 
@@ -43,7 +42,7 @@ interface Check {
   readonly instead?: string
 }
 
-const CONNECTOR_ICON = { github: IconBrandGithub, phone: IconDeviceMobile, chat: IconMessageCircle, e2b: IconCloud }
+const CONNECTOR_ICON = { github: "brand-github", phone: "device-mobile", chat: "message-circle", e2b: "cloud" } as const
 
 const programName = (line: string): string => line.replace(/^'|'$/g, "").split("/").pop() || line
 
@@ -185,7 +184,6 @@ export function WelcomePane({ model }: { model: AppModel }) {
                 <p className="m-0 text-subtle">{t("firstRun.optional")}</p>
                 <div className="grid grid-cols-2 gap-1.5 narrow:grid-cols-1">
                   {CONNECTORS.filter((id) => connectors[id] !== null).map((id) => {
-                    const Icon = CONNECTOR_ICON[id]
                     return (
                       <Button
                         key={id}
@@ -194,7 +192,7 @@ export function WelcomePane({ model }: { model: AppModel }) {
                         data-ok={connectors[id]}
                         onClick={() => openConnectors(id)}
                       >
-                        <Icon className={ICON} aria-hidden="true" />
+                        <Icon name={CONNECTOR_ICON[id]} />
                         <span className={connectors[id] ? "text-subtle" : ""}>{t(`firstRun.${id}`)}</span>
                         {connectors[id] && <Mark is="check" className="text-success" />}
                       </Button>

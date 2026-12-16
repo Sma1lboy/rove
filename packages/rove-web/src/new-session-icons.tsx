@@ -1,6 +1,5 @@
-import { IconFolder, IconGitBranch } from "@tabler/icons-react"
-import * as C from "./ui/composer.ts"
+import { Icon } from "./ui/icon.tsx"
 
-export const FolderIcon = () => <IconFolder className={C.ICON} aria-hidden="true" />
+export const FolderIcon = () => <Icon name="folder" narrow="lg" />
 
-export const BranchIcon = () => <IconGitBranch className={C.ICON} aria-hidden="true" />
+export const BranchIcon = () => <Icon name="git-branch" narrow="lg" />

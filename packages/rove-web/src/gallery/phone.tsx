@@ -1,4 +1,3 @@
-import { IconAt, IconBrandGithub, IconPlug, IconSlash } from "@tabler/icons-react"
 import { useState } from "react"
 import { AttachSheet, AttachTrigger } from "../ui/attach-sheet.tsx"
 import { AttachThumbs, type Thumb } from "../ui/attach-thumbs.tsx"
@@ -17,6 +16,7 @@ import {
   PhoneConnectorSection,
   PhoneConnectorStackRow,
 } from "../ui/connectors-phone.tsx"
+import { Icon } from "../ui/icon.tsx"
 import { PairDigits } from "../ui/pair-digits.tsx"
 import {
   ComputerSwitch,
@@ -75,14 +75,14 @@ function Composer() {
             start={
               <>
                 <ChatChip
-                  icon={<IconSlash className="size-4" aria-hidden="true" />}
+                  icon={<Icon name="slash" size="md" />}
                   label="Commands"
                   title="Commands"
                   part="composer-commands"
                   onClick={() => setText(`${text}/`)}
                 />
                 <ChatChip
-                  icon={<IconAt className="size-4" aria-hidden="true" />}
+                  icon={<Icon name="at" size="md" />}
                   label="Mention a file"
                   title="Mention a file"
                   part="composer-mention"
@@ -239,7 +239,7 @@ function PhonePieces() {
         <div className="flex w-full max-w-90 flex-col gap-2.5">
           <PhoneConnectorSection label="GitHub" hint="Issues and pull requests come from this account.">
             <PhoneConnectorHeader
-              icon={<IconBrandGithub className="size-5" aria-hidden="true" />}
+              icon={<Icon name="brand-github" size="lg" />}
               title="GitHub"
               badge={<Chip tone={linked ? "success" : "muted"}>{linked ? "connected" : "not connected"}</Chip>}
               note="octo-dev"
@@ -281,7 +281,7 @@ function PhonePieces() {
               </PhoneConnectorActionRow>
             ) : (
               <PhoneConnectorActionRow tone="accent" onClick={() => setLinked(true)}>
-                <IconPlug className="size-4" aria-hidden="true" /> Connect
+                <Icon name="plug" size="md" /> Connect
               </PhoneConnectorActionRow>
             )}
           </PhoneConnectorSection>

@@ -1,4 +1,3 @@
-import { IconArchive } from "@tabler/icons-react"
 import { useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { archiveBatch, archivePlan, archiveRisk } from "./archive-batch.ts"
@@ -14,7 +13,8 @@ import { tc } from "./tui-copy.ts"
 import { closeDialog, dialog, toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { DialogShell } from "./ui/dialogs.tsx"
-import { RAIL_NAV, RAIL_NAV_ICON, railNavRowClass } from "./ui/page.ts"
+import { Icon } from "./ui/icon.tsx"
+import { RAIL_NAV, railNavRowClass } from "./ui/page.ts"
 import { rowClass } from "./ui/row.ts"
 import { HINT, INPUT } from "./ui/text.ts"
 
@@ -43,7 +43,7 @@ export function ArchiveButton({
           )
         }}
       >
-        <IconArchive className={RAIL_NAV_ICON} aria-hidden="true" />
+        <Icon name="archive" size="md" className="mr-2" />
         <span>{archiveLabel(picked.size)}</span>
       </Button>
     </div>

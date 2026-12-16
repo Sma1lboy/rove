@@ -1,5 +1,4 @@
 import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
-import { IconArchiveOff, IconSelect } from "@tabler/icons-react"
 import { useEffect, useRef, useState } from "react"
 import { archivePlan } from "./archive-batch.ts"
 import { isBot } from "./bots.ts"
@@ -17,6 +16,7 @@ import { archiveFlow } from "./task-flows.tsx"
 import { tc } from "./tui-copy.ts"
 import { page, sessionsRepo, tuckRare } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { Icon } from "./ui/icon.tsx"
 import {
   PAGE,
   PAGE_SCROLL,
@@ -187,7 +187,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
                   setErrors([])
                 }}
               >
-                <IconSelect aria-hidden="true" className="size-3.5" />
+                <Icon name="select" />
                 {t("menu.selectSessions")}
               </Button>
             )
@@ -285,7 +285,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
                           void archiveFlow(model, task)
                         }}
                       >
-                        <IconArchiveOff className="size-3.5" aria-hidden="true" />
+                        <Icon name="archive-off" />
                       </Button>
                     )}
                   </span>

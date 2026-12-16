@@ -1,12 +1,12 @@
-import { IconPaperclip } from "@tabler/icons-react"
 import { useRef, useState } from "react"
 import type { RowStatus } from "rove-bridge/protocol"
-import { NERD } from "../rail-glyphs.ts"
 import { AttachThumbs, type Thumb } from "../ui/attach-thumbs.tsx"
 import { Button } from "../ui/button.tsx"
 import { Chip } from "../ui/chip.tsx"
-import { BAR, CARD, CARD_ACTIONS, ICON, cardIcon, chipClass } from "../ui/composer.ts"
+import { BAR, CARD, CARD_ACTIONS, cardIcon, chipClass } from "../ui/composer.ts"
 import { EngineIcon } from "../ui/engine-icon.tsx"
+import { Mark } from "../ui/glyph.tsx"
+import { Icon } from "../ui/icon.tsx"
 import { Keycap } from "../ui/keycap.tsx"
 import { CHILD_INDENT, PR_CHIP, guideClass, projectHead } from "../ui/rail.ts"
 import { CHIPS, ROW_TITLE_RAIL, ROW_TITLE_RUNNING, rowClass } from "../ui/row.ts"
@@ -97,7 +97,7 @@ export function RailTile() {
         status={merged ? IDLE : RUN}
         chips={
           <span className={`${PR_CHIP} ${merged ? "text-merged" : "text-success"}`}>
-            {merged ? NERD.prMerged : NERD.prOpen} <span className="font-sans">#1204</span>
+            <Mark is={merged ? "pr-merged" : "pr-open"} /> <span className="font-sans">#1204</span>
           </span>
         }
       />
@@ -153,7 +153,7 @@ export function ComposerTile() {
         </div>
         <div className={CARD_ACTIONS}>
           <span className={cardIcon(files.length > 0)}>
-            <IconPaperclip className={ICON} aria-hidden="true" />
+            <Icon name="paperclip" />
           </span>
           <Button tone="primary" style={{ scale: t > 6400 && t < 6600 ? "0.94" : "1", transition: "scale 120ms" }}>
             Start

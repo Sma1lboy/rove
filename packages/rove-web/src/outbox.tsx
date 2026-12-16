@@ -1,4 +1,3 @@
-import { IconClock } from "@tabler/icons-react"
 import { useEffect, useMemo } from "react"
 import { flyFromComposer } from "./bot-hello.tsx"
 import { botTab, isBot } from "./bots.ts"
@@ -15,6 +14,7 @@ import { toast } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
 import { QueueRows } from "./ui/chat-composer.tsx"
 import { Dots } from "./ui/dots.tsx"
+import { Icon } from "./ui/icon.tsx"
 import * as s from "./ui/transcript.ts"
 
 export interface Unsent {
@@ -313,7 +313,7 @@ export function OutboxWaiting({ model, taskId, tabId }: { model: AppModel; taskI
       items={items}
       tag={
         <span className="flex" role="img" aria-label={t("chatbar.waits")} title={t("chatbar.waits")}>
-          <IconClock className={s.CHAT_QUEUE_ICON} aria-hidden="true" />
+          <Icon name="clock" />
         </span>
       }
       nowLabel={t("chatbar.sendNow")}

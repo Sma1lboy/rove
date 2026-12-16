@@ -1,4 +1,3 @@
-import { IconSettings } from "@tabler/icons-react"
 import { useState } from "react"
 import { ChipRow } from "../chip-row.tsx"
 import { BranchesMenu, ChipPopover, ChoiceMenu, SearchList } from "../new-session-menus.tsx"
@@ -8,6 +7,7 @@ import { ConfirmInline } from "../ui/confirm-inline.tsx"
 import { ConnectorHead } from "../ui/connector-head.tsx"
 import { ChoiceDialog, ConfirmDialog, DialogActions, DialogShell, TextDialog } from "../ui/dialogs.tsx"
 import { ErrorLine } from "../ui/error-line.tsx"
+import { Icon } from "../ui/icon.tsx"
 import { MenuBackRow } from "../ui/menu-back.tsx"
 import { BarCapsule, CountBadge, DialogClose, NavButton } from "../ui/nav-button.tsx"
 import { DIALOG_BODY } from "../ui/overlay.ts"
@@ -358,7 +358,7 @@ function Sheets() {
           settings={{
             label: "Settings",
             onClick: () => setCount(0),
-            glyph: <IconSettings className="size-5.5" aria-hidden="true" />,
+            glyph: <Icon name="settings" size="lg" />,
           }}
           inbox={{ label: "Inbox", onClick: () => setCount(count + 1), count }}
         />
@@ -410,7 +410,7 @@ function CardHead() {
     <Tile name="ConnectorHead" from="ui/connector-head.tsx">
       <div className="flex w-full flex-col gap-4">
         <ConnectorHead
-          mark={<IconSettings className="size-7 flex-none" stroke={1.5} aria-hidden="true" />}
+          mark={<Icon name="settings" size="xl" />}
           name="GitHub"
           badge={<span className="text-meta text-muted-foreground">{on ? "@octocat" : "not connected"}</span>}
           note="Pull requests, checks and issues for your sessions."

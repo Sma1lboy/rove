@@ -1,6 +1,5 @@
 import { type QuotaAccountView, quotaGroups } from "@sma1lboy/rove-core/lib/usage-core.ts"
 import { type UsageShow, normalizeUsageShow, shownPercent } from "@sma1lboy/rove-core/state/usage-show.ts"
-import { IconEye, IconEyeOff } from "@tabler/icons-react"
 import { type CSSProperties, Fragment, useState } from "react"
 import { t } from "./i18n/index.ts"
 import type { AppModel } from "./model.ts"
@@ -8,6 +7,7 @@ import { fill } from "./pages-kit.ts"
 import { setPref, usePrefs } from "./prefs.ts"
 import { Button } from "./ui/button.tsx"
 import { Chevron } from "./ui/chevron.tsx"
+import { Icon } from "./ui/icon.tsx"
 import { Fold, Swap } from "./ui/motion.tsx"
 import { Segmented } from "./ui/segmented.tsx"
 import { USAGE_TONE, quotaMask, usageBar } from "./ui/shell.ts"
@@ -316,7 +316,7 @@ export function Quota({
             onClick={() => setMasked(!masked, model.client)}
           >
             <Swap on={masked} className="grid">
-              {masked ? <IconEyeOff aria-hidden="true" /> : <IconEye aria-hidden="true" />}
+              {masked ? <Icon name="eye-off" /> : <Icon name="eye" />}
             </Swap>
           </Button>
         </span>

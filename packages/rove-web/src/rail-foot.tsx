@@ -1,4 +1,3 @@
-import { IconSettings } from "@tabler/icons-react"
 import { memo } from "react"
 import { t, useLocale } from "./i18n/index.ts"
 import { preloadSettings } from "./lazy-views.tsx"
@@ -10,8 +9,9 @@ import { skillMissing } from "./skill-status.ts"
 import { useStore } from "./store.ts"
 import { ThemeSlot } from "./theme-package/declarative.tsx"
 import { startNewTask } from "./ui.ts"
+import { Icon } from "./ui/icon.tsx"
 import { BarCapsule } from "./ui/nav-button.tsx"
-import { RAIL_BAR_ICON, RAIL_FOOT, RAIL_FOOT_ROW, RAIL_NAV_CUE, RAIL_NAV_ICON, railNavRowClass } from "./ui/page.ts"
+import { RAIL_FOOT, RAIL_FOOT_ROW, RAIL_NAV_CUE, railNavRowClass } from "./ui/page.ts"
 import { ICON_BUTTON_DOT } from "./ui/panel.ts"
 import { usePhoneBar } from "./ui/phone.tsx"
 import { UsageChips } from "./usage-view.tsx"
@@ -41,7 +41,7 @@ export const RailFoot = memo(function RailFoot({
                 onClick: onSettings,
                 glyph: (
                   <>
-                    <IconSettings className={RAIL_BAR_ICON} aria-hidden="true" />
+                    <Icon name="settings" size="lg" />
                     {gap.length > 0 && <span className={ICON_BUTTON_DOT} />}
                   </>
                 ),
@@ -64,7 +64,7 @@ export const RailFoot = memo(function RailFoot({
           onFocus={preloadSettings}
           onClick={onSettings}
         >
-          <IconSettings className={RAIL_NAV_ICON} aria-hidden="true" />
+          <Icon name="settings" size="md" className="mr-2" />
           <span>{t("rail.settings")}</span>
           {gap.length > 0 && (
             <span className={RAIL_NAV_CUE} title={hint}>

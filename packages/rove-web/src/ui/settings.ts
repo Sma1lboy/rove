@@ -42,7 +42,6 @@ export const SETTINGS_RAIL_NAV =
   "ml-auto flex min-h-0 w-(--rail-open-w) flex-1 flex-col gap-5 overflow-y-auto scrollbar-none px-1.5 pt-1 pb-4"
 export const SETTINGS_RAIL_BACK =
   "flex min-h-(--rail-row) w-full items-center gap-2 rounded-sm px-2 text-left font-sans text-body font-medium text-foreground hover:bg-accent focus-visible:outline-1 focus-visible:outline-ring"
-export const SETTINGS_RAIL_BACK_MARK = "size-4 flex-none text-muted-foreground"
 export const SETTINGS_PAGE_PANE = "flex min-h-0 flex-1 flex-col overflow-hidden rounded-md bg-background"
 export const SETTINGS_NAV_TITLE = "m-0 px-2 pb-0.5 font-sans text-title font-semibold normal-nums text-foreground"
 export const SETTINGS_NAV_TOP = "flex flex-col gap-2.5"
@@ -58,7 +57,7 @@ export const SETTINGS_CARD = "flex flex-col gap-0.5"
 export const settingsNavItemClass = (active: boolean): string =>
   `flex min-h-(--rail-row) items-center gap-2 rounded-sm px-2 py-0.5 text-left font-sans text-body text-foreground touch:min-h-10 ${active ? "bg-selected" : "hover:bg-accent"}`
 export const SETTINGS_NAV_CHEVRON = "ml-auto block text-subtle-foreground"
-export const SETTINGS_NAV_ICON = "block size-4 flex-none text-muted-foreground w-narrow:size-5"
+export const SETTINGS_NAV_ICON = "block text-muted-foreground"
 export const SETTINGS_USAGE_CARD = "rounded-lg bg-card px-3 py-1"
 
 export const SETTINGS_SCROLL = "min-h-0 min-w-0 flex-1 overflow-y-auto scrollbar-none"

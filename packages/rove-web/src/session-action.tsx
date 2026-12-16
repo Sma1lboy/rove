@@ -1,9 +1,9 @@
-import { IconArrowRight, IconArrowsExchange, IconGitFork, IconPencil, IconPlayerPlay } from "@tabler/icons-react"
 import { useEffect } from "react"
 import { t } from "./i18n/index.ts"
 import { tc } from "./tui-copy.ts"
 import { type NewSessionStart, dialog, discardAction, menu, newSession, temporarySession } from "./ui.ts"
 import { Button } from "./ui/button.tsx"
+import { Icon } from "./ui/icon.tsx"
 import { FORM_HEIGHT } from "./ui/toolbar.ts"
 
 export function actionTitle(seed: NewSessionStart) {
@@ -49,13 +49,7 @@ export function SessionAction({
   target: string
   hint?: string
 }) {
-  const Icon = seed.handoff
-    ? IconArrowsExchange
-    : seed.forkOf
-      ? IconGitFork
-      : seed.runAgain
-        ? IconPlayerPlay
-        : IconPencil
+  const lead = seed.handoff ? "arrows-exchange" : seed.forkOf ? "git-fork" : seed.runAgain ? "play" : "edit"
   const badge = seed.handoff
     ? t("taskops.sameFolder")
     : seed.retryOf
@@ -66,14 +60,14 @@ export function SessionAction({
     <div className="order-first flex min-w-0 flex-col gap-1 font-sans text-meta">
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         <span className="inline-flex max-w-full items-center gap-1.5 rounded-sm bg-accent-soft px-2 py-1 font-medium text-primary">
-          <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+          <Icon name={lead} />
           <span className="truncate">{badge}</span>
         </span>
         <div className="flex min-w-0 flex-1 basis-60 items-center gap-1.5 narrow:order-last narrow:basis-full">
           <span className="min-w-0 truncate text-muted-foreground" title={from}>
             {source}
           </span>
-          <IconArrowRight className="size-3.5 shrink-0 text-subtle" aria-hidden="true" />
+          <Icon name="arrow-right" className="text-subtle" />
           <span className="max-w-1/2 shrink-0 truncate font-medium text-ink" title={target}>
             {target}
           </span>
