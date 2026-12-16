@@ -1,4 +1,3 @@
-import ActivityKit
 import SwiftUI
 import WidgetKit
 
@@ -6,7 +5,6 @@ import WidgetKit
 struct RoveWidgets: WidgetBundle {
     var body: some Widget {
         RoveSessionsWidget()
-        RoveSessionLiveActivity()
     }
 }
 
@@ -182,65 +180,6 @@ private struct Updated: View {
             Text("updated \(Text(snapshot.updatedAt, style: .relative)) ago")
                 .font(Theme.mono(11)).foregroundStyle(Theme.muted).lineLimit(1)
         }
-    }
-}
-
-// MARK: - Live Activity
-
-struct RoveSessionLiveActivity: Widget {
-    var body: some WidgetConfiguration {
-        ActivityConfiguration(for: RoveSessionActivityAttributes.self) { context in
-            ActivityLockScreen(state: context.state)
-                .activityBackgroundTint(Theme.paper)
-                .widgetURL(context.state.top.first.flatMap { RoveTaskLink.url($0.id) })
-        } dynamicIsland: { context in
-            let state = context.state
-            return DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) {
-                    CountLine(count: state.running, label: String(localized: "running"), tint: Theme.ink)
-                }
-                DynamicIslandExpandedRegion(.trailing) {
-                    CountLine(count: state.needs, label: String(localized: "needs you"),
-                              tint: state.needs > 0 ? Theme.accent : Theme.muted)
-                }
-                DynamicIslandExpandedRegion(.bottom) {
-                    VStack(spacing: 4) {
-                        ForEach(state.top, id: \.id) { session in
-                            if let url = RoveTaskLink.url(session.id) {
-                                Link(destination: url) { SessionRow(session: session) }
-                            }
-                        }
-                    }
-                }
-            } compactLeading: {
-                Text(verbatim: "● \(state.running)").font(Theme.mono(13, .semibold)).foregroundStyle(Theme.success)
-            } compactTrailing: {
-                Text(verbatim: "! \(state.needs)").font(Theme.mono(13, .semibold))
-                    .foregroundStyle(state.needs > 0 ? Theme.accent : Theme.muted)
-            } minimal: {
-                Text(verbatim: state.needs > 0 ? "!\(state.needs)" : "\(state.running)").font(Theme.mono(12, .semibold))
-                    .foregroundStyle(state.needs > 0 ? Theme.accent : Theme.success)
-            }
-            .widgetURL(state.top.first.flatMap { RoveTaskLink.url($0.id) })
-            .keylineTint(state.needs > 0 ? Theme.accent : Theme.success)
-        }
-    }
-}
-
-private struct ActivityLockScreen: View {
-    var state: RoveSessionActivityAttributes.ContentState
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 14) {
-                Theme.kicker(String(localized: "rove"))
-                Spacer(minLength: 0)
-                CountChip(count: state.running, label: String(localized: "running"), tint: Theme.ink)
-                CountChip(count: state.needs, label: String(localized: "needs you"), tint: state.needs > 0 ? Theme.accent : Theme.muted)
-            }
-            ForEach(state.top, id: \.id) { SessionRow(session: $0) }
-        }
-        .padding(14)
     }
 }
 

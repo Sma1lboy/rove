@@ -23,11 +23,11 @@ Native features in the app: QR scanner, Keychain storage for paired computers, m
 
 **Managing multiple computers:** pairing another computer adds it to your list (pairing the same host and port replaces its link). Tap the computer name beside `[ rove ]` (or hold two fingers on the page) to switch computers, forget one, or pair a new one.
 
-## Widgets and Live Activity
+## Widget
 
-Add the **Rove sessions** widget (small or medium) to see how many sessions are running, waiting on you, or failed. The medium widget lists up to three, waiting ones first; tap a row to open that session. While a session is running or waiting, a Live Activity shows the same counts in the Dynamic Island and on the Lock Screen, and it ends when every session goes idle.
+Add the **Rove sessions** widget (small or medium) to see how many sessions are running, waiting on you, or failed. The medium widget lists up to three, waiting ones first; tap a row to open that session.
 
-They show the computer that is open in the app, as of the last time the app was open: the page reports its sessions to the app, and iOS doesn't let the app update them in the background.
+It shows the computer that is open in the app, as of the last time the app was open: the page reports its sessions to the app, and iOS doesn't let the app update it in the background.
 
 ## Security
 

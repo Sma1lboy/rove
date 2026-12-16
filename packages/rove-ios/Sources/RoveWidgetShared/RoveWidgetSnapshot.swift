@@ -43,8 +43,6 @@ struct RoveWidgetSnapshot: Codable, Equatable {
         self.init(sessions: list, at: date)
     }
 
-    var isIdle: Bool { running == 0 && needs == 0 }
-
     /// Same sessions and counts, whenever they were seen.
     func sameContent(as other: RoveWidgetSnapshot) -> Bool {
         running == other.running && needs == other.needs && errors == other.errors && top == other.top
