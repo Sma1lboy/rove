@@ -18,6 +18,7 @@ import { Dots } from "./dots.tsx"
 import { PRESS, SQUARE, glassSurface } from "./glass.ts"
 import { GROW, useGrow } from "./grow.ts"
 import { Icon } from "./icon.tsx"
+import { GUTTER } from "./link-badge.ts"
 
 const BAR = "relative z-5 hidden h-[calc(60px+2*var(--hairline))] items-end px-0.5 py-1.5 touch:flex"
 const BAR_JOINED =
@@ -29,7 +30,7 @@ const row = (faint: boolean): string =>
 const FIELD_BOX = "flex min-h-11 min-w-0 flex-1 items-end has-[textarea:disabled]:opacity-60"
 const FIELD_PAD = "py-[11px] pr-2 pl-1"
 const FIELD_TEXT = "relative flex min-w-0 flex-1 font-sans text-display leading-[22px] [&:has(+button)>*]:pr-0"
-const FIELD = `${GROW} ${FIELD_PAD} w-full resize-none bg-transparent text-transparent caret-foreground outline-none [border:0] placeholder:text-muted-foreground`
+const FIELD = `${GROW} ${FIELD_PAD} ${GUTTER} w-full resize-none bg-transparent text-transparent caret-foreground outline-none [border:0] placeholder:text-muted-foreground`
 export const COMPOSER_LAYER = FIELD_PAD
 const PRESS_WIDE =
   "transition-[scale,background-color,color] duration-120 active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-none"
