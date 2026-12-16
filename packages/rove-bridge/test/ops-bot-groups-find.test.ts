@@ -8,6 +8,7 @@ import {
   type BotGroup,
   type GroupAround,
   type GroupFound,
+  type GroupHit,
   type GroupReply,
   groupMembers,
 } from "@sma1lboy/rove-core/bots/group.ts"
@@ -36,6 +37,25 @@ const run = <T>(op: string, args: Record<string, unknown>) => {
   const spec = AREA_OPS[`bots.${op}`]
   if (!spec) throw new Error(`no op ${op}`)
   return spec.run(args, { api: fakeApi({}).api } as never) as Promise<T>
+}
+
+async function searchAll(id: string, q: string) {
+  const hits: GroupHit[] = []
+  let unread = 0
+  let before: number | undefined
+  let last: GroupFound | undefined
+  for (;;) {
+    const page: GroupFound = await run<GroupFound>("groupSearch", { id, q, ...(before !== undefined && { before }) })
+    if (before !== undefined) expect(page.reached).toBeLessThan(before)
+    hits.push(...page.hits)
+    unread += page.unread ?? 0
+    last = page
+    if (page.next === undefined) break
+    expect(page.next).toBe(page.reached)
+    before = page.next
+  }
+  expect(new Set(hits.map((hit) => hit.ref)).size).toBe(hits.length)
+  return { hits, unread, reached: last.reached }
 }
 
 type Said = { text: string; replies?: Partial<GroupReply>[]; thread?: string }
@@ -88,7 +108,7 @@ test("searching a group finds the owner's and the bots' own words, in the main c
     },
   ])
   const other = group("Other room", [{ text: "OTHERROOM only", replies: [{ text: "QA-77 is ours too" }] }])
-  const find = (q: string, id = here.id) => run<GroupFound>("groupSearch", { id, q }).then((got) => got.hits)
+  const find = (q: string, id = here.id) => searchAll(id, q).then((got) => got.hits)
 
   expect((await find("qa-77")).map((hit) => hit.ref)).toEqual(["1"])
   expect(await find("ops-1207")).toMatchObject([
@@ -112,17 +132,20 @@ test("a word said many times lists every message once, newest first, and a scan 
     turns[at] = { text: `about 幂等 again ${at}`, replies: [{ text: "幂等，幂等，还是幂等" }] }
   const here = group("Long", turns)
 
-  const all = await run<GroupFound>("groupSearch", { id: here.id, q: "幂等" })
+  const all = await searchAll(here.id, "幂等")
   expect(all.hits.map((hit) => hit.ref)).toEqual(["67.1", "67", "32.1", "32", "31.1", "31", "3.1", "3"])
   expect(all.hits[0]).toMatchObject({ count: 3 })
-  expect(all.unread).toBeUndefined()
-  expect(all.next).toBeUndefined()
+  expect(all).toMatchObject({ unread: 0, reached: 1 })
 
-  const many = await run<GroupFound>("groupSearch", { id: here.id, q: "nothing new" })
-  expect(many.hits).toHaveLength(20)
+  const plain = Array.from({ length: 70 }, (_, i) => 70 - i)
+    .filter((seq) => ![3, 31, 32, 67].includes(seq))
+    .map((seq) => `${seq}.1`)
+  const many = searchGroup(here.id, "nothing new", undefined, Number.POSITIVE_INFINITY)
+  expect(many.hits.map((hit) => hit.ref)).toEqual(plain.slice(0, 20))
   expect(many.next).toBe(many.reached)
-  const rest = await run<GroupFound>("groupSearch", { id: here.id, q: "nothing new", before: many.next })
-  expect(new Set([...many.hits, ...rest.hits].map((hit) => hit.ref)).size).toBe(40)
+  const rest = searchGroup(here.id, "nothing new", many.next, Number.POSITIVE_INFINITY)
+  expect(rest.hits.map((hit) => hit.ref)).toEqual(plain.slice(20, 40))
+  expect((await searchAll(here.id, "nothing new")).hits.map((hit) => hit.ref)).toEqual(plain)
 
   const seen: string[] = []
   let pages = 0
@@ -176,10 +199,9 @@ test("history that cannot be read is counted, never passed off as searched", asy
   writeFileSync(join(groupDir(here.id), "5.json"), "{ not json")
   rmSync(join(groupDir(here.id), "12.json"))
 
-  const got = await run<GroupFound>("groupSearch", { id: here.id, q: "needle" })
+  const got = await searchAll(here.id, "needle")
   expect(got.hits.map((hit) => hit.ref)).toEqual(["26"])
   expect(got).toMatchObject({ unread: 2, reached: 1 })
-  expect(got.next).toBeUndefined()
   const near = await run<GroupAround>("groupAround", { id: here.id, ref: "8" })
   expect(near.turns.map((turn) => turn.seq)).toEqual([1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 13, 14, 15])
 })
