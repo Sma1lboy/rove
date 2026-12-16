@@ -98,7 +98,6 @@ export function buildIssueBoard(
 
 export type IssueDueState = "overdue" | "today" | "upcoming"
 
-/** A finished issue, or one with no due date, has no due state. */
 export function issueDueState(
   issue: Pick<Issue, "due" | "status">,
   today: string = localDay(Date.now()),
