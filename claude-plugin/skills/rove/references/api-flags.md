@@ -185,6 +185,7 @@ report             --delivery --outcome{done|partial|blocked|failed} --summary -
                    --next --allow-empty --json
 attention-dismiss  --delivery(REQ)
 gate-raise         --task-id(REQ) --tab --question(REQ) --option --recommend --context
+                   --replaces
 gate-answer        --gate(REQ) --option --text
 gate-withdraw      --gate(REQ)
 page-publish       --file(REQ) --title --task-id --tab

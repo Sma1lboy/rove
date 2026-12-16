@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react"
 import type { GateRow } from "rove-bridge/protocol"
+import { t } from "./i18n/index.ts"
 import { answerGate } from "./inbox-peek.ts"
 import type { AppModel } from "./model.ts"
-import { BOT_ASK, BOT_ASK_CHOICES, BOT_ASK_CONTEXT } from "./ui/bot.ts"
+import { BOT_ASK, BOT_ASK_ANSWERED, BOT_ASK_CHOICES, BOT_ASK_CONTEXT } from "./ui/bot.ts"
 import { Button, type ButtonSize } from "./ui/button.tsx"
 import { Mark } from "./ui/glyph.tsx"
 import { PEEK_QUESTION } from "./ui/inbox-peek.ts"
@@ -94,39 +95,37 @@ export function GateChoices({
   const gate = steps.current
   if (!gate) return null
   const done = steps.answered.get(gate.id)
+  if (done) {
+    const picked =
+      "option" in done ? (gate.options.find((o) => o.key === done.option)?.label ?? done.option) : done.text
+    return (
+      <output className={BOT_ASK_ANSWERED}>
+        <Mark is="check" className="text-success" />
+        <span>{t("inbox.gateAnswered", { answer: picked })}</span>
+      </output>
+    )
+  }
   return (
-    <>
-      {done && "text" in done && <p className={BOT_ASK_CONTEXT}>✓ {done.text}</p>}
-      <div className={className}>
-        {gate.options.map((option, at) => {
-          const chosen = !!done && "option" in done && done.option === option.key
-          return (
-            <Button
-              key={option.key}
-              title={option.detail}
-              size={size}
-              tone={chosen ? "primary" : undefined}
-              aria-pressed={done ? chosen : undefined}
-              disabled={steps.busy || (!!done && !chosen)}
-              className="max-w-full text-left whitespace-normal wrap-anywhere"
-              onClick={
-                done
-                  ? undefined
-                  : (e) => {
-                      const first = firstPress.current
-                      if (e.detail > 1 && first?.gate === steps.slidFrom && first.at === at) return
-                      firstPress.current = { gate: gate.id, at }
-                      void steps.answer({ option: option.key })
-                    }
-              }
-            >
-              {option.key === gate.recommended && <Mark is="star" className="mr-1" />}
-              {option.label}
-            </Button>
-          )
-        })}
-      </div>
-    </>
+    <div className={className}>
+      {gate.options.map((option, at) => (
+        <Button
+          key={option.key}
+          title={option.detail}
+          size={size}
+          disabled={steps.busy}
+          className="max-w-full text-left whitespace-normal wrap-anywhere"
+          onClick={(e) => {
+            const first = firstPress.current
+            if (e.detail > 1 && first?.gate === steps.slidFrom && first.at === at) return
+            firstPress.current = { gate: gate.id, at }
+            void steps.answer({ option: option.key })
+          }}
+        >
+          {option.key === gate.recommended && <Mark is="star" className="mr-1" />}
+          {option.label}
+        </Button>
+      ))}
+    </div>
   )
 }
 

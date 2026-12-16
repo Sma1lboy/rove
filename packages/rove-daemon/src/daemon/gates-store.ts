@@ -42,6 +42,7 @@ export interface RaiseGateInput {
   readonly context?: string
   readonly forward?: string
   readonly group?: string
+  readonly replaces?: string
 }
 
 export interface GateFilter {
@@ -80,6 +81,25 @@ async function readStore(path: string): Promise<GatesFile | null> {
   const gates = parsed.gates.map(normalizeGate).filter((g): g is Gate => g !== null)
   const maxSeen = gates.reduce((m, g) => Math.max(m, Number(g.id.slice(2)) || 0), 0)
   return { version: 1, nextId: Math.max(parsed.nextId ?? 1, maxSeen + 1), gates }
+}
+
+const questionKey = (q: string): string =>
+  q
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\s\p{P}\p{S}]+/gu, "")
+
+function replaceable(gates: readonly Gate[], input: RaiseGateInput): Gate {
+  const id = input.replaces
+  const old = gates.find((g) => g.id === id)
+  if (!old) throw new Error(`GATE_NOT_FOUND: no gate ${id}`)
+  if (old.status !== "open") throw new Error(`GATE_NOT_OPEN: ${id} is already ${old.status}`)
+  if (old.taskId !== input.taskId) throw new Error(`GATE_NOT_REPLACEABLE: ${id} belongs to another task`)
+  if (input.tabId && norm(input.tabId) !== norm(old.tabId))
+    throw new Error(`GATE_NOT_REPLACEABLE: ${id} was raised from ${norm(old.tabId)}, not ${input.tabId}`)
+  if (old.forward !== undefined || input.forward !== undefined)
+    throw new Error(`GATE_NOT_REPLACEABLE: ${id} carries a held message; withdraw it instead`)
+  return old
 }
 
 function validateRaise(input: RaiseGateInput): { options: GateOption[]; question: string } {
@@ -177,22 +197,27 @@ export class GatesStore {
   async raise(input: RaiseGateInput): Promise<Gate> {
     const { options, question } = validateRaise(input)
     return await this.mutate((gates) => {
+      const old = input.replaces === undefined ? undefined : replaceable(gates, input)
+      const group = input.group ?? old?.group
+      const deliveryId = input.deliveryId ?? old?.deliveryId
       const gate: Gate = {
         id: `g-${this.nextId}`,
         taskId: input.taskId,
-        tabId: input.tabId ?? null,
-        ...(input.deliveryId ? { deliveryId: input.deliveryId } : {}),
+        tabId: old ? old.tabId : (input.tabId ?? null),
+        ...(deliveryId ? { deliveryId } : {}),
         question,
         options,
         ...(input.recommended ? { recommended: input.recommended } : {}),
         ...(input.context ? { context: input.context } : {}),
         ...(input.forward !== undefined ? { forward: input.forward } : {}),
-        ...(input.group ? { group: input.group.slice(0, 200) } : {}),
+        ...(group ? { group: group.slice(0, 200) } : {}),
+        ...(old ? { replaces: old.id } : {}),
         status: "open",
-        createdAt: this.now().toISOString(),
+        createdAt: old?.createdAt ?? this.now().toISOString(),
       }
       this.nextId += 1
-      return { gates: [...gates, gate], result: gate }
+      const kept = old ? gates.map((g): Gate => (g === old ? { ...g, status: "withdrawn" } : g)) : gates
+      return { gates: [...kept, gate], result: gate }
     })
   }
 
@@ -253,6 +278,16 @@ export class GatesStore {
       const hit = (g: Gate) => g.taskId === taskId && isWithdrawable(g)
       if (!gates.some(hit)) return { result: undefined }
       return { gates: gates.map((g): Gate => (hit(g) ? { ...g, status: "withdrawn" } : g)), result: undefined }
+    })
+  }
+
+  sameQuestionOpen(gate: Gate): Gate[] {
+    const mine = questionKey(gate.question)
+    return this.list({ taskId: gate.taskId }).filter((g) => {
+      if (g.id === gate.id || g.forward !== undefined) return false
+      const theirs = questionKey(g.question)
+      const [short, long] = mine.length <= theirs.length ? [mine, theirs] : [theirs, mine]
+      return short.length >= 6 && long.startsWith(short)
     })
   }
 

@@ -66,31 +66,40 @@ async function pasteGateAnswer(ctx: DaemonHandlerContext, gate: Gate): Promise<b
   }
 }
 
+async function raiseGate(payload: Record<string, unknown>, ctx: DaemonHandlerContext, replaces: string | undefined) {
+  const taskId = requireString(payload, "taskId")
+  const task = ctx.orch.getTask(taskId)
+  if (!task || task.deletion) throw new Error(`task not found: ${taskId}`)
+  const recommended = optionalString(payload, "recommended")
+  const context = optionalString(payload, "context")
+  const forward = optionalString(payload, "forward")
+  const group = optionalString(payload, "group")
+  const gate = await ctx.gates.raise({
+    taskId,
+    tabId: optionalString(payload, "tabId") ?? null,
+    question: requireString(payload, "question"),
+    options: parseOptions(payload.options),
+    ...(recommended ? { recommended } : {}),
+    ...(context ? { context } : {}),
+    ...(forward ? { forward } : {}),
+    ...(group ? { group } : {}),
+    ...(replaces ? { replaces } : {}),
+  })
+  const same = replaces || forward ? [] : ctx.gates.sameQuestionOpen(gate).map((g) => g.id)
+  const extra = same.length ? { sameQuestionOpen: same } : {}
+  if (forward || replaces || payload.report === false) return { gate, ...extra }
+  const reported = await countGateRaiseAsReport(ctx, gate)
+  return { gate: reported ? await ctx.gates.attachDelivery(gate.id, reported.id) : gate, ...extra }
+}
+
 export const GATE_HANDLERS: readonly DaemonRequestHandler[] = [
   {
     name: "gate.raise",
-    async handle(payload, ctx) {
-      const taskId = requireString(payload, "taskId")
-      const task = ctx.orch.getTask(taskId)
-      if (!task || task.deletion) throw new Error(`task not found: ${taskId}`)
-      const recommended = optionalString(payload, "recommended")
-      const context = optionalString(payload, "context")
-      const forward = optionalString(payload, "forward")
-      const group = optionalString(payload, "group")
-      const gate = await ctx.gates.raise({
-        taskId,
-        tabId: optionalString(payload, "tabId") ?? null,
-        question: requireString(payload, "question"),
-        options: parseOptions(payload.options),
-        ...(recommended ? { recommended } : {}),
-        ...(context ? { context } : {}),
-        ...(forward ? { forward } : {}),
-        ...(group ? { group } : {}),
-      })
-      if (forward || payload.report === false) return { gate }
-      const reported = await countGateRaiseAsReport(ctx, gate)
-      return { gate: reported ? await ctx.gates.attachDelivery(gate.id, reported.id) : gate }
-    },
+    handle: (payload, ctx) => raiseGate(payload, ctx, undefined),
+  },
+  {
+    name: "gate.replace",
+    handle: (payload, ctx) => raiseGate(payload, ctx, requireString(payload, "replaces")),
   },
   {
     name: "gate.answer",

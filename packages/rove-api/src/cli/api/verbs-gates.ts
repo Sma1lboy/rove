@@ -7,7 +7,7 @@ export const GATE_VERBS: readonly VerbSpec[] = [
     name: "gate-raise",
     group: "drive",
     summary:
-      "Ask the OWNER a question only they can answer, instead of burying it in a MEMO or report. Opens a decision gate: it shows in their Inbox as `decision_needed` and in `gates`; their answer is pasted back into this tab as `[ROVE GATE g-N answered] …`. Raising counts as ending your turn on a blocker — ask, then stop and wait for the answer. Returns { gate } with the `g-N` id.",
+      "Ask the OWNER a question only they can answer, instead of burying it in a MEMO or report. Opens a decision gate: it shows in their Inbox as `decision_needed` and in `gates`; their answer is pasted back into this tab as `[ROVE GATE g-N answered] …`. Raising counts as ending your turn on a blocker — ask, then stop and wait for the answer. Returns { gate } with the `g-N` id, plus `sameQuestionOpen` and a `hint` when an open gate of this task asks the same question. To change a question you already asked, use `--replaces g-N`, never a second gate.",
     flags: [
       F.taskId(true),
       {
@@ -43,6 +43,13 @@ export const GATE_VERBS: readonly VerbSpec[] = [
         type: "string",
         placeholder: "TEXT",
         description: "≤ 4000 chars: why it matters and what each option costs.",
+      },
+      {
+        name: "replaces",
+        type: "string",
+        placeholder: "g-N",
+        description:
+          "Re-ask an open gate of this task in its place: one write withdraws g-N and opens the new one at g-N's spot, so the owner never sees both. Refused (nothing changes) when g-N is answered, withdrawn, another task's or tab's, or carries a held message.",
       },
     ],
     handler: gateRaise,

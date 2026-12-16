@@ -140,6 +140,7 @@ export type DaemonRequestName =
   | "attention.dismissRoutine"
   | "attention.list"
   | "gate.raise"
+  | "gate.replace"
   | "gate.answer"
   | "gate.withdraw"
   | "gate.list"
