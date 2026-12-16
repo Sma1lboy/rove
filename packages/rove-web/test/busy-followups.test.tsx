@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
 import type { AppModel } from "../src/model.ts"
 import { createStore } from "../src/store.ts"
-import { TermComposer } from "../src/terminal/term-composer.tsx"
+import { TermComposer } from "../src/terminal/composer/term-composer.tsx"
 import { liveKey } from "../src/transcript/headless-live.ts"
 import { Outbox, type SendReply, deliver, outbox, queueRead, sendNow } from "../src/transcript/outbox.tsx"
 

@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process"
 import * as fs from "node:fs"
 import { t } from "../i18n"
-import { recordSpawn } from "../lib/spawn-profile"
+import { recordSpawn } from "../lib/node/process/spawn-profile"
 
 export const DEFAULT_BASE_REF = "main"
 

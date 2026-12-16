@@ -20,11 +20,12 @@
   "dependencies": {
     "@hsinsekai-nanami/agent": "0.2.4",
     "@hsinsekai-nanami/core": "0.2.2",
-    "@sma1lboy/rove": "workspace:*",
     "@sma1lboy/rove-api": "workspace:*",
     "@sma1lboy/rove-client": "workspace:*",
     "@sma1lboy/rove-core": "workspace:*",
     "@sma1lboy/rove-daemon": "workspace:*",
+    "rove-lark": "workspace:*",
+    "rove-weixin": "workspace:*",
     "uqr": "^0.1.3"
   },
   "devDependencies": {

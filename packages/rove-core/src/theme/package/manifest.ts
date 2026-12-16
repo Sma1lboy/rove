@@ -1,5 +1,5 @@
 import { type ModNode, validateModTree } from "@sma1lboy/rove-daemon/mods/mod-tree"
-import { isObject } from "../../lib/is-object.ts"
+import { isObject } from "../../lib/pure/is-object.ts"
 import { validateTheme } from "../schema.ts"
 import { THEME_MODES, type ThemeJson } from "../theme-data.ts"
 import { rejectUnknownKeys, typeLabel, validateEngineColors } from "./engine-colors.ts"

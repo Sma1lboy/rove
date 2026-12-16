@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { fenceQuote } from "../src/terminal/term-quote.ts"
+import { fenceQuote } from "../src/terminal/composer/term-quote.ts"
 
 describe("fenceQuote", () => {
   test("a selection becomes a fenced block, trimmed of terminal padding and blank edges", () => {

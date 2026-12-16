@@ -1,4 +1,4 @@
-import { TERMINAL } from "../terminal/term-focus.ts"
+import { TERMINAL } from "../terminal/xterm/term-focus.ts"
 
 const HOLD_MS = 500
 const SLOP_PX = 10

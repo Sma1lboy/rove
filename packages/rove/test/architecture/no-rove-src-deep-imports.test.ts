@@ -7,7 +7,7 @@ const PACKAGES = fileURLToPath(new URL("../../../", import.meta.url))
 const CLIENTS = ["rove-web", "rove-bridge", "rove-lark", "rove-weixin", "rove-harness", "branding"]
 const DEEP = /["'`]@sma1lboy\/rove\/src\//
 
-const KNOWN = new Set<string>(["rove-bridge/src/ops/connectors.ts"])
+const KNOWN = new Set<string>()
 
 function sources(dir: string, acc: string[] = []): string[] {
   if (!existsSync(dir)) return acc
@@ -26,11 +26,7 @@ function deepImporters(): string[] {
     .map((file) => file.slice(PACKAGES.length))
 }
 
-test("no client imports @sma1lboy/rove/src/ outside KNOWN", () => {
-  expect(deepImporters().filter((file) => !KNOWN.has(file))).toEqual([])
-})
-
-test("every KNOWN entry still deep-imports, so the list only shrinks", () => {
-  const now = new Set(deepImporters())
-  expect([...KNOWN].filter((file) => !now.has(file))).toEqual([])
+test("no client imports @sma1lboy/rove/src/", () => {
+  expect(KNOWN.size).toBe(0)
+  expect(deepImporters()).toEqual([])
 })

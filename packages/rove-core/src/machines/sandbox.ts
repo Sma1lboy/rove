@@ -3,8 +3,8 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 import { roveStateDir } from "../env.ts"
-import { roveCliInvocation } from "../lib/invocation.ts"
-import { quoteShellArgv } from "../lib/shell-command.ts"
+import { roveCliInvocation } from "../lib/node/process/invocation.ts"
+import { quoteShellArgv } from "../lib/pure/shell-command.ts"
 import { discoverMachine, learnedFrom } from "./discover.ts"
 import {
   type MachineConfig,

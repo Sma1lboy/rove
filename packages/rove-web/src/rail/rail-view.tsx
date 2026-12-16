@@ -4,7 +4,7 @@ import type { TasksPayload } from "rove-bridge/protocol"
 import { isBot, loadBotFace, watchNewBots } from "../bots/bots.ts"
 import { UpdateChip } from "../desktop/update-view.tsx"
 import { t, useLocale } from "../i18n/index.ts"
-import { leftToBot } from "../inbox/inbox-channel.tsx"
+import { leftToBot } from "../inbox/inbox-helpers.ts"
 import { availableAttention } from "../inbox/inbox.ts"
 import { useMachines } from "../machines/machines-view.tsx"
 import type { AppModel } from "../model.ts"
@@ -12,8 +12,9 @@ import { PageNav, PhoneBotsLink } from "../mods/pages-host.tsx"
 import { LaunchRows, useLaunches } from "../new-session/launches.tsx"
 import { useEngineIcons } from "../sessions/engine-icons.ts"
 import { ResumeActions } from "../sessions/resume-actions.tsx"
-import { SettingsRail, blurSettingsField } from "../settings/settings-rail.tsx"
-import { InboxDialog, openSettings as openSettingsPage } from "../shell/lazy-views.tsx"
+import { blurSettingsField } from "../settings/settings-rail-state.ts"
+import { SettingsRail } from "../settings/settings-rail.tsx"
+import { openInbox as openInboxDialog, openSettings as openSettingsPage } from "../shell/open-actions.ts"
 import { useStatusMarkNotice } from "../shell/status-mark-notice.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { WelcomePane } from "../shell/welcome-view.tsx"
@@ -22,7 +23,7 @@ import { terminalSessionCount, useTermEngineNotice } from "../terminal/term-engi
 import { ThemeSlot } from "../theme-package/declarative.tsx"
 import { PhoneBarData } from "../theme-package/phone-slots.tsx"
 import { useActiveThemePackage } from "../theme-package/runtime.ts"
-import { dialog, launchFocus, newSession, page, settingsAt, startNewTask } from "../ui.ts"
+import { launchFocus, newSession, page, settingsAt, startNewTask } from "../ui.ts"
 import { Legend } from "../ui/legend.tsx"
 import { RAIL_EMPTY, RAIL_SEARCH, railBody, railClass } from "../ui/rail.ts"
 import { RefreshRoveButton } from "../ui/refresh-rove-button.tsx"
@@ -47,7 +48,6 @@ import { inStatusBucket, useStatusFilter } from "./rail-status-filter.ts"
 import { railViews } from "./rail-views.ts"
 import { BOTS_KEY } from "./rail.ts"
 
-export { openMenu } from "../ui.ts"
 export type { RailRowProps }
 
 export const RailView = memo(function RailView({ model, narrow }: { model: AppModel; narrow: boolean }) {
@@ -105,8 +105,8 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
   const closeSettings = useCallback(() => settingsAt.set(null), [])
   const settingsOpen = useStore(settingsAt)
   const settingsOn = settingsOpen !== null && !narrow
-  const openInbox = useCallback(() => dialog.set(<InboxDialog model={model} />), [model])
-  const openBotInbox = useCallback((botId: string) => dialog.set(<InboxDialog model={model} botId={botId} />), [model])
+  const openInbox = useCallback(() => openInboxDialog(model), [model])
+  const openBotInbox = useCallback((botId: string) => openInboxDialog(model, botId), [model])
   const inbox = useMemo(() => ({ count: unread, onClick: openInbox }), [unread, openInbox])
   const keys = useRailKeys(model, rows, filters, { selectedId, onNewTask: startNewTask, onSettings: openSettings })
   const rail = useRef<HTMLElement>(null)

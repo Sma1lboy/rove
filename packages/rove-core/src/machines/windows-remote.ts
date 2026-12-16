@@ -1,4 +1,4 @@
-import { quoteShellArg } from "../lib/shell-command.ts"
+import { quoteShellArg } from "../lib/pure/shell-command.ts"
 
 export function isWindowsPath(path: string): boolean {
   return /^[A-Za-z]:[\\/]/.test(path) || /^\\\\[.?]\\/.test(path)

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { contrast } from "../src/settings/prefs-theme.ts"
-import { terminalFills } from "../src/terminal/term-fills.ts"
-import { extendedAnsi } from "../src/terminal/term-palette.ts"
+import { terminalFills } from "../src/terminal/xterm/term-fills.ts"
+import { extendedAnsi } from "../src/terminal/xterm/term-palette.ts"
 
 const bytes = (s: string) => new TextEncoder().encode(s)
 const text = (b: Uint8Array) => new TextDecoder().decode(b)

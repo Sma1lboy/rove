@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { composing } from "../terminal/ime.ts"
+import { composing } from "../terminal/composer/ime.ts"
 import { INPUT, SUGGEST_LIST, suggestRowClass } from "../ui/text.ts"
 
 export interface Suggestion {

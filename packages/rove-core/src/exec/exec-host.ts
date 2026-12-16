@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"
 import { mkdir, readFile as readFileAsync, readdir as readdirAsync } from "node:fs/promises"
-import { quoteShellArg, quoteShellArgv } from "../lib/shell-command"
+import { quoteShellArg, quoteShellArgv } from "../lib/pure/shell-command"
 import { SSH_LIVENESS } from "../machines/ssh-args.ts"
 
 export type RemoteAuth =

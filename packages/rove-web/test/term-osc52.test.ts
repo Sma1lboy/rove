@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { osc52Text } from "../src/terminal/term-osc52.ts"
+import { osc52Text } from "../src/terminal/xterm/term-osc52.ts"
 
 const b64 = (text: string) => btoa(String.fromCharCode(...new TextEncoder().encode(text)))
 

@@ -1,4 +1,4 @@
-import type { DesktopTerminalBridge } from "../terminal/desktop-terminal.ts"
+import type { DesktopTerminalBridge } from "../terminal/desktop/desktop-terminal.ts"
 
 export type DesktopBrowserOwner = "human" | "agent"
 

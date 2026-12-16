@@ -1,4 +1,4 @@
-import { isObject } from "../lib/is-object"
+import { isObject } from "../lib/pure/is-object"
 import { isRgbLiteral, parseRgbLiteral } from "./color-literal"
 import type { ThemeJson } from "./theme-data"
 

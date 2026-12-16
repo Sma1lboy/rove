@@ -2,7 +2,7 @@ import { BOARD_ITEMS, type GroupBoard, type GroupMember, type GroupThread } from
 import type { RefObject } from "react"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { getDraft, setDraft } from "../terminal/term-drafts.ts"
+import { getDraft, setDraft } from "../terminal/composer/term-drafts.ts"
 import { dialog, toast } from "../ui.ts"
 import { stopMember } from "./bot-group-activity.tsx"
 import { boardFailed } from "./bot-group-board.tsx"

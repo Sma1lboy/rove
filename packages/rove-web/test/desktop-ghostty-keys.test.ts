@@ -6,8 +6,8 @@ import {
   imeInput,
   isModifierKey,
   translateKeyEvent,
-} from "../src/terminal/desktop-ghostty-keys.ts"
-import { hasDesktopTerminal, nativeGhosttyPref } from "../src/terminal/desktop-terminal.ts"
+} from "../src/terminal/desktop/desktop-ghostty-keys.ts"
+import { hasDesktopTerminal, nativeGhosttyPref } from "../src/terminal/desktop/desktop-terminal.ts"
 
 describe("desktop-ghostty-keys", () => {
   test("the numeric keypad types: its Enter is a key, and a key with no macOS keycode is not sent as A", () => {

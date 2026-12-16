@@ -10,9 +10,11 @@ export const narrowView = createStore<NarrowView>("terminal")
 const PHONE_VIEW_KEY = "rove.web.phoneView"
 const PHONE_VIEW_KEPT = 200
 
+const storage = (): Storage | null => (typeof localStorage === "undefined" ? null : localStorage)
+
 function phoneViews(): Record<string, NarrowView> {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(PHONE_VIEW_KEY) ?? "{}")
+    const saved: unknown = JSON.parse(storage()?.getItem(PHONE_VIEW_KEY) ?? "{}")
     return saved && typeof saved === "object" ? (saved as Record<string, NarrowView>) : {}
   } catch {
     return {}
@@ -29,7 +31,7 @@ export function pickNarrowView(taskId: string, tabId: string | null, view: Narro
   const key = `${taskId}::${tabId}`
   const { [key]: _old, ...rest } = phoneViews()
   const kept = Object.entries({ ...rest, [key]: view }).slice(-PHONE_VIEW_KEPT)
-  localStorage.setItem(PHONE_VIEW_KEY, JSON.stringify(Object.fromEntries(kept)))
+  storage()?.setItem(PHONE_VIEW_KEY, JSON.stringify(Object.fromEntries(kept)))
 }
 
 export const PANEL_MIN_PX = 280
@@ -37,12 +39,12 @@ const PANEL_WIDTH_KEY = "rove.web.panelWidth"
 const PANEL_OPEN_KEY = "rove.web.panelOpen"
 
 export const PANEL_BOT_PX = 380
-localStorage.removeItem(PANEL_WIDTH_KEY)
+storage()?.removeItem(PANEL_WIDTH_KEY)
 export const panelWidth = createStore<number | null>(null)
 panelWidth.subscribe(slideLayout)
 
-export const panelOpen = createStore<boolean>(localStorage.getItem(PANEL_OPEN_KEY) === "1")
-panelOpen.subscribe(() => localStorage.setItem(PANEL_OPEN_KEY, panelOpen.get() ? "1" : "0"))
+export const panelOpen = createStore<boolean>(storage()?.getItem(PANEL_OPEN_KEY) === "1")
+panelOpen.subscribe(() => storage()?.setItem(PANEL_OPEN_KEY, panelOpen.get() ? "1" : "0"))
 
 export const panelExpanded = createStore<boolean>(false)
 panelOpen.subscribe(() => {

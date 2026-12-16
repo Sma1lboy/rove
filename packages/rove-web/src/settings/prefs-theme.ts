@@ -1,5 +1,5 @@
 import { createStore } from "../store.ts"
-import { fromOklab, oklabOf } from "../terminal/term-palette.ts"
+import { fromOklab, oklabOf } from "../terminal/xterm/term-palette.ts"
 import type { Prefs, ThemeEntry } from "./prefs.ts"
 
 export type Mode = "dark" | "light"

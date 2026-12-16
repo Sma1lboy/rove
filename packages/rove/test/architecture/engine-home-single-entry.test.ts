@@ -16,7 +16,7 @@ function sourceFiles(dir: string, files: string[] = []): string[] {
 
 test("engine code finds the user's home through userHome(), so a test can move every engine's config at once", () => {
   const offenders = sourceFiles(ENGINE_SRC)
-    .filter((file) => file !== join(ENGINE_SRC, "vendor-home.ts"))
+    .filter((file) => file !== join(ENGINE_SRC, "core", "vendor-home.ts"))
     .filter((file) => /\bhomedir\b/.test(readFileSync(file, "utf8")))
     .map((file) => relative(CORE_SRC, file))
   expect(offenders).toEqual([])

@@ -1,7 +1,7 @@
 import type { RenderCell, ViewportSnapshot } from "@gespenst/core/headless"
-import { type PlaceholderCell, placeholderDiacritics, resolvePlaceholder } from "../terminal/term-kitty.ts"
+import { type PlaceholderCell, placeholderDiacritics, resolvePlaceholder } from "../terminal/xterm/term-kitty.ts"
 
-export { inflate, parseKeys } from "../terminal/term-kitty.ts"
+export { inflate, parseKeys } from "../terminal/xterm/term-kitty.ts"
 
 export interface ImageBox {
   readonly cols: number

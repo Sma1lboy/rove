@@ -3,8 +3,8 @@ import * as fs from "node:fs"
 import * as path from "node:path"
 import type { Readable } from "node:stream"
 import { t } from "../i18n"
-import { errorMessage, isDiskFull } from "../lib/error-message"
-import { expandHome } from "../lib/path-helpers"
+import { expandHome } from "../lib/node/path-helpers"
+import { errorMessage, isDiskFull } from "../lib/pure/error-message"
 
 type EventedCloneProcess = {
   readonly stderr: Readable | null

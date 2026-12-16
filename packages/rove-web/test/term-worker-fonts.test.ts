@@ -5,7 +5,7 @@ import {
   isEssentialRange,
   parseFamilyNames,
   primaryFontUrl,
-} from "../src/terminal/term-worker-fonts.ts"
+} from "../src/terminal/ghostty/term-worker-fonts.ts"
 
 describe("term-worker-fonts", () => {
   test("parseFamilyNames strips quotes and always includes Rove Nerd Symbols", () => {

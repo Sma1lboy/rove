@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { leftToBot } from "../src/inbox/inbox-channel.tsx"
+import { leftToBot } from "../src/inbox/inbox-helpers.ts"
 import {
   PEEK_LINES,
   availableAttention,

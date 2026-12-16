@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test"
 import { locale } from "../src/i18n/index.ts"
-import { decodeNativeFiles, hasNativeAttach, requestNativeAttach } from "../src/terminal/native-attach.ts"
+import { decodeNativeFiles, hasNativeAttach, requestNativeAttach } from "../src/terminal/desktop/native-attach.ts"
 
 const savedWebkit = Reflect.get(globalThis, "webkit")
 const savedLocale = locale.get()

@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server"
 import type { BridgeClient } from "../src/bridge.ts"
 import type { AppModel } from "../src/model.ts"
 import { createStore } from "../src/store.ts"
-import { TermComposer } from "../src/terminal/term-composer.tsx"
+import { TermComposer } from "../src/terminal/composer/term-composer.tsx"
 import {
   draftKey,
   getDraft,
@@ -12,7 +12,7 @@ import {
   insertSpacing,
   restoreDrafts,
   setDraft,
-} from "../src/terminal/term-drafts.ts"
+} from "../src/terminal/composer/term-drafts.ts"
 import { type Attachment, withRefs } from "../src/transcript/attachments.tsx"
 import { deliver, outbox } from "../src/transcript/outbox.tsx"
 import { focusedComposer } from "../src/voice/ctrl-dictation.tsx"

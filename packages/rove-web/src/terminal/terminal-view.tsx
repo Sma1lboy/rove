@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { macHost } from "../desktop/mac-host.ts"
 import { t, useLocale } from "../i18n/index.ts"
-import { PART_BYTES, putAttachment } from "../kanban/kanban-attach.ts"
 import { terminalText } from "../keys/keymap-text.ts"
 import type { AppModel } from "../model.ts"
 import { exitIsReset } from "../sessions/reset-guard.ts"
@@ -13,19 +12,20 @@ import { TERM_BODY, TERM_HOST, TERM_PANE, TERM_QUOTE, TERM_SCROLLED } from "../u
 import { LINK } from "../ui/text.ts"
 import { CtrlDictation, focusedComposer } from "../voice/ctrl-dictation.tsx"
 import { talksFirst, useVoiceHosted } from "../voice/dictation-button.tsx"
-import { readClipboardFiles as clipboardFiles, copyGhosttyText as copyText } from "./desktop-ghostty-io.ts"
-import { DesktopGhosttyTerminal } from "./desktop-ghostty-terminal.tsx"
-import { useNativeGhosttyEnabled } from "./desktop-terminal.ts"
-import { MacTerminal } from "./mac-terminal.tsx"
-import { TermComposer } from "./term-composer.tsx"
+import { TermComposer } from "./composer/term-composer.tsx"
+import { TermKeyRow } from "./composer/term-key-row.tsx"
+import { quoteSelection } from "./composer/term-quote.ts"
+import { readClipboardFiles as clipboardFiles, copyGhosttyText as copyText } from "./desktop/desktop-ghostty-io.ts"
+import { DesktopGhosttyTerminal } from "./desktop/desktop-ghostty-terminal.tsx"
+import { useNativeGhosttyEnabled } from "./desktop/desktop-terminal.ts"
+import { MacTerminal } from "./desktop/mac-terminal.tsx"
 import { type Notice, SCROLL_PAGE_LINES, type TermHandle, streamKey } from "./term-contract.ts"
 import { focusedTerm, registerTerm, termFor } from "./term-control.ts"
+import { dropFiles } from "./term-drop.ts"
 import { useTermEngine } from "./term-engine.ts"
-import { TermKeyRow } from "./term-key-row.tsx"
 import { NERD_SYMBOLS_FAMILY, TERMINAL_SYMBOLS_FAMILY } from "./term-look.ts"
 import { type EngineExit, TermNotice } from "./term-notice.tsx"
 import { type Leased, hasParked, leaseTerminal } from "./term-pool.ts"
-import { quoteSelection } from "./term-quote.ts"
 import { confirmTerminalReset } from "./terminal-reset.tsx"
 
 export interface TerminalViewProps {
@@ -42,18 +42,6 @@ export interface TerminalViewProps {
   readonly engineProtocol?: string
   readonly composer?: boolean
   readonly shown?: boolean
-}
-
-export async function dropFiles(client: BridgeClient, handle: TermHandle, files: File[]): Promise<void> {
-  for (const file of files) {
-    if (file.size > PART_BYTES) toast(t("layout.dropUploading", { name: file.name }))
-    try {
-      handle.term.paste(`${await putAttachment(client, file, handle.stream.split("::")[0])} `)
-    } catch (err) {
-      toast(err instanceof Error ? err.message : String(err), "error")
-    }
-  }
-  handle.term.focus()
 }
 
 async function pasteClipboardImage(client: BridgeClient, handle: TermHandle): Promise<void> {

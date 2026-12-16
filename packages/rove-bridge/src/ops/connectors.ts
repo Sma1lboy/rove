@@ -3,10 +3,17 @@ import {
   chatConnectorStatuses,
   connectChatConnector,
   disconnectChatConnector,
+  registerChatConnectors,
   updateChatConnector,
-} from "@sma1lboy/rove/src/connectors/registry.ts"
+} from "@sma1lboy/rove-core/connectors/registry.ts"
 import { BridgeError, optStr, str } from "../transport/protocol.ts"
 import type { OpTable } from "./types.ts"
+
+const ensureBuiltInConnectors = () =>
+  registerChatConnectors({
+    weixin: async () => (await import("rove-weixin")).default,
+    lark: async () => (await import("rove-lark")).default,
+  })
 
 function botOfTask(taskId: string): string {
   const bot = listBots().find((row) => row.taskId === taskId)
@@ -63,24 +70,33 @@ export const connectorOps: OpTable = {
     kind: "read",
     destructive: false,
     wraps: "chatConnectorStatuses (each shipped chat connector, connected or not)",
-    run: async () => ({
-      connectors: (await chatConnectorStatuses()).map((row) => {
-        const bot = row.bot ? getBot(row.bot) : null
-        return { ...row, ...(bot?.taskId ? { botTaskId: bot.taskId, botName: bot.name } : {}) }
-      }),
-    }),
+    run: async () => {
+      ensureBuiltInConnectors()
+      return {
+        connectors: (await chatConnectorStatuses()).map((row) => {
+          const bot = row.bot ? getBot(row.bot) : null
+          return { ...row, ...(bot?.taskId ? { botTaskId: bot.taskId, botName: bot.name } : {}) }
+        }),
+      }
+    },
   },
   "connectors.chatConnect": {
     kind: "write",
     destructive: false,
     wraps: "the connector's own connect, when it needs no terminal (`rove lark connect`); else the command to run",
-    run: async (args) => await connectChatConnector(str(args, "id")),
+    run: async (args) => {
+      ensureBuiltInConnectors()
+      return await connectChatConnector(str(args, "id"))
+    },
   },
   "connectors.chatDisconnect": {
     kind: "write",
     destructive: true,
     wraps: "`rove weixin logout` / `rove lark disconnect`: the binding removed on this machine",
-    run: async (args) => ({ removed: await disconnectChatConnector(str(args, "id")) }),
+    run: async (args) => {
+      ensureBuiltInConnectors()
+      return { removed: await disconnectChatConnector(str(args, "id")) }
+    },
   },
   "connectors.chatUpdate": {
     kind: "write",
@@ -88,6 +104,7 @@ export const connectorOps: OpTable = {
     wraps:
       "`rove <id> allow|deny|tone`: allowed senders and the tone; `rove <id> bot <bot-id>|off`: the bot this chat app is the way in to (`botTaskId`: that bot's session, or null for none)",
     run: async (args) => {
+      ensureBuiltInConnectors()
       const allow = allowOf(args)
       const tone = optStr(args, "tone")
       await updateChatConnector(str(args, "id"), {

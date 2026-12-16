@@ -1,5 +1,5 @@
 import { afterAll, afterEach, expect, test } from "bun:test"
-import { KittyImages, placeholderDiacritics, resolvePlaceholder } from "../src/terminal/term-kitty.ts"
+import { KittyImages, placeholderDiacritics, resolvePlaceholder } from "../src/terminal/xterm/term-kitty.ts"
 
 const apc = (body: string) => `\x1b_G${body}\x1b\\`
 const decoded: Uint8Array[] = []

@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process"
 import { mkdirSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { roveCliInvocation } from "../lib/invocation.ts"
+import { roveCliInvocation } from "../lib/node/process/invocation.ts"
 import { applyBoard, takeBoardBlock } from "./group-board.ts"
 import { settleOffer } from "./group-offer.ts"
 import { JUDGE_PART, attached, historyText, judgePrompt, prompt, readVerdict } from "./group-prompt.ts"

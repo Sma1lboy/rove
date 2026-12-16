@@ -1,4 +1,4 @@
-import { readFirstNonEmptyRepoFile } from "../lib/repo-config-file.ts"
+import { readFirstNonEmptyRepoFile } from "../lib/node/repo-config-file.ts"
 
 export interface CIFailingCheck {
   readonly jobName: string

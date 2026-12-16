@@ -1,7 +1,7 @@
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { execHostForWorktreePath } from "../exec/resolve.ts"
-import { parseNumstatRows, parsePorcelainRows, unquoteGitPath } from "../lib/git-parsers"
+import { parseNumstatRows, parsePorcelainRows, unquoteGitPath } from "../lib/pure/git-parsers"
 import { readLocalWorktreeHead, readWorktreeFile, runWorktreeGit } from "./content.ts"
 
 export type GitScope = "working" | "branch"

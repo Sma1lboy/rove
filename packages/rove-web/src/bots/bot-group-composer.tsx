@@ -16,7 +16,7 @@ import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { useLinkBadges } from "../review/link-badges.tsx"
 import { useStore } from "../store.ts"
-import { getDraft, setDraft, subscribeDrafts } from "../terminal/term-drafts.ts"
+import { getDraft, setDraft, subscribeDrafts } from "../terminal/composer/term-drafts.ts"
 import {
   AttachPicker,
   type Attachment,

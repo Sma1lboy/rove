@@ -1,6 +1,6 @@
 import { type MouseEvent, useMemo } from "react"
 import { t } from "../i18n/index.ts"
-import { appendAndFocus } from "../terminal/term-drafts.ts"
+import { appendAndFocus } from "../terminal/composer/term-drafts.ts"
 import { menu, toast } from "../ui.ts"
 import { writeClipboard } from "../ui/copy-button.tsx"
 import { replyQuote } from "./chat-picker.ts"

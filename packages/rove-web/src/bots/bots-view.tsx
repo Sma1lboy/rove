@@ -2,16 +2,15 @@ import { type ReactNode, useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "../bot-avatar.tsx"
 import { t } from "../i18n/index.ts"
+import { BotAsks } from "../inbox/bot-asks.tsx"
 import type { AppModel } from "../model.ts"
 import { usePageFocus, usePageKeys } from "../mods/pages-kit.ts"
-import { BotAsks } from "../rail/rail-row.tsx"
-import { openMenu } from "../rail/rail-view.tsx"
 import { botManagementItems } from "../rail/row-actions.tsx"
 import { archiveFlow } from "../sessions/task-flows.tsx"
-import { InboxDialog } from "../shell/lazy-views.tsx"
+import { openInbox } from "../shell/open-actions.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { useStore } from "../store.ts"
-import { botGroupFocus, botGroupFrom, dialog, page } from "../ui.ts"
+import { botGroupFocus, botGroupFrom, openMenu, page } from "../ui.ts"
 import { BOT_AVATAR, BOT_AVATAR_ROW, BOT_ROW_TEXT } from "../ui/bot.ts"
 import { Button } from "../ui/button.tsx"
 import { ConnectorHead } from "../ui/connector-head.tsx"
@@ -73,7 +72,7 @@ function BotRow({ model, task, asks }: { model: AppModel; task: TaskRow; asks: n
             <BotAsks
               label={state}
               className={`max-w-full text-meta ${error?.tone ?? (action === "waiting" ? "text-warning" : action === "working" ? "text-primary" : "text-muted-foreground")}`}
-              onOpen={asks ? () => dialog.set(<InboxDialog model={model} botId={task.id} />) : undefined}
+              onOpen={asks ? () => openInbox(model, task.id) : undefined}
             />
           )}
         </span>

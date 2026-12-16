@@ -3,8 +3,9 @@ import type { GateRow, TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { botById } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
+import { openFile } from "../panels/panel-state.ts"
 import { prEntries, prRepo } from "../review/pr-chip.tsx"
-import { dialog } from "../ui.ts"
+import { openClaimDialog } from "../shell/open-actions.ts"
 import { Button } from "../ui/button.tsx"
 import { Mark } from "../ui/glyph.tsx"
 import { Icon } from "../ui/icon.tsx"
@@ -111,7 +112,7 @@ const MENTIONS: Readonly<Record<string, MentionKind>> = {
           title={path}
           onClick={() => {
             if (home.task.id !== taskId) model.select(home.task.id)
-            void import("../panels/panel-state.ts").then((panel) => panel.openFile(home.task.id, home.rel))
+            openFile(home.task.id, home.rel)
           }}
           lead={<Mark is="file" />}
           label={path.split("/").pop() ?? path}
@@ -144,11 +145,7 @@ const MENTIONS: Readonly<Record<string, MentionKind>> = {
         <Badge
           kind="inbox"
           title={t("settings.connectors.inboxClaim", { name: channel })}
-          onClick={() =>
-            void import("../inbox/inbox-channel.tsx").then(({ ClaimDialog }) =>
-              dialog.set(<ClaimDialog model={model} link={id} taskId={taskId} />),
-            )
-          }
+          onClick={() => openClaimDialog(model, id, taskId)}
           lead={<Icon name="inbox" size="xs" />}
           label={t("settings.connectors.inboxClaim", { name: channel })}
         />

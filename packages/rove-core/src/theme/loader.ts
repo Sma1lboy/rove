@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { roveStateDir } from "../env"
-import { errorMessage } from "../lib/error-message"
+import { errorMessage } from "../lib/pure/error-message"
 import { BUNDLED_THEME_JSONS } from "./bundled"
 import { isThemeName } from "./name"
 import { type LoadedThemePackage, type ThemeLoadFailure, loadThemePackage } from "./package/loader"

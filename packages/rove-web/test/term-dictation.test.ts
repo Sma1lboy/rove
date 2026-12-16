@@ -6,7 +6,7 @@ import {
   editBytes,
   inputFix,
   pasteStaysEditable,
-} from "../src/terminal/term-dictation.ts"
+} from "../src/terminal/composer/term-dictation.ts"
 
 const DEL = "\x7f"
 

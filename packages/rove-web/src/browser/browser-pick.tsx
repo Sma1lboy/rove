@@ -1,7 +1,7 @@
 import { type RefObject, useEffect, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { dropFiles } from "../terminal/terminal-view.tsx"
+import { dropFiles } from "../terminal/term-drop.ts"
 import { toast } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
 import { Icon } from "../ui/icon.tsx"

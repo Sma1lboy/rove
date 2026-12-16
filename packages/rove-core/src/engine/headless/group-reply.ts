@@ -1,8 +1,8 @@
 import { writeFileSync } from "node:fs"
 import { setRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
 import { textFrames } from "../../bots/group-stream.ts"
-import { MAGPIE_ENGINE } from "../magpie.ts"
-import { engineEntry } from "../registry.ts"
+import { MAGPIE_ENGINE } from "../core/magpie.ts"
+import { engineEntry } from "../core/registry.ts"
 import type { HeadlessHost } from "./live.ts"
 
 const ignore = () => {}

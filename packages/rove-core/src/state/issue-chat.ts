@@ -5,7 +5,7 @@ import {
 } from "@sma1lboy/rove-daemon/prompts/issue-prompts"
 import { ROVE_PRODUCT_NAME } from "../product.ts"
 
-export { nextPlaceholderIndex, withImagePlaceholders } from "../lib/attachment-placeholders.ts"
+export { nextPlaceholderIndex, withImagePlaceholders } from "../lib/pure/attachment-placeholders.ts"
 
 export type IssueChatPlacement = "worktree" | "project"
 

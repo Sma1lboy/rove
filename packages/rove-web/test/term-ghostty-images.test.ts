@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { ViewportSnapshot } from "@gespenst/core"
-import { ghosttyVisibleRuns } from "../src/terminal/term-ghostty-images.ts"
+import { ghosttyVisibleRuns } from "../src/terminal/ghostty/term-ghostty-images.ts"
 
 const STYLE = {
   bold: false,

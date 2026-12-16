@@ -1,5 +1,5 @@
 import { type CyclePaneId, nextFocusedPane } from "@sma1lboy/rove-client/keys/keybinding-gates.ts"
-import { TERMINAL_INPUT } from "../terminal/term-focus.ts"
+import { TERMINAL_INPUT } from "../terminal/xterm/term-focus.ts"
 
 const ACTIVE_TERMINAL = `.split-leaf.is-active :is(${TERMINAL_INPUT})`
 

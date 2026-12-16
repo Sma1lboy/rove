@@ -1,7 +1,7 @@
 import { useEffect } from "react"
 import { shownTerminalInput } from "../shell/pane-focus.ts"
 import { termFor } from "../terminal/term-control.ts"
-import { TERMINAL } from "../terminal/term-focus.ts"
+import { TERMINAL } from "../terminal/xterm/term-focus.ts"
 import { dialog, menu, newSession, page } from "../ui.ts"
 
 export type FocusOwner = "none" | "loose" | "terminal" | "field" | "pane"

@@ -17,7 +17,7 @@ import { Icon } from "../ui/icon.tsx"
 import { MACHINE_LIST } from "../ui/settings.ts"
 import { SectionPending, staleClass } from "../ui/stale.tsx"
 import { openConnectors } from "./layout.ts"
-import { openSettings } from "./lazy-views.tsx"
+import { openSettings } from "./open-actions.ts"
 import { tc } from "./tui-copy.ts"
 
 interface EngineChip {
