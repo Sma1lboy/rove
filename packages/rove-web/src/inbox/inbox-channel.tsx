@@ -70,12 +70,14 @@ export const canBind = (row: ChannelRow): boolean => !row.agent && !row.routineI
 export const targetText = (row: ChannelRow): string | null =>
   row.bot ? (row.bot.ready ? c("inboxToBot", { name: row.bot.name ?? row.bot.id }) : c("inboxBotGone")) : null
 
-export async function botsSupported(model: AppModel): Promise<boolean> {
+export async function supports(model: AppModel, feature: "bot" | "webhook"): Promise<boolean> {
   const status = await model.client.request<Status>("inbox.status")
-  return status.features?.includes("bot") === true
+  return status.features?.includes(feature) === true
 }
 
-function Secret({ label, value }: { label: string; value: string }) {
+export const botsSupported = (model: AppModel) => supports(model, "bot")
+
+export function Secret({ label, value }: { label: string; value: string }) {
   return (
     <div className={FIELD}>
       <span className={FIELD_LABEL}>{label}</span>

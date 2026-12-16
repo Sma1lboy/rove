@@ -88,7 +88,7 @@ export const en = {
     cardSendFailed: "Could not reach the bot. Try again.",
     cardSendPrompt:
       "Send this draft through {via} to {to}, exactly as written, then tell me whether it went out.\n\n{text}",
-    cardVia: { lark: "Lark", weixin: "WeChat", github: "GitHub", inbox: "External message" },
+    cardVia: { lark: "Lark", weixin: "WeChat", github: "GitHub", inbox: "Webhooks" },
     viaSomeone: "Someone",
     sentVia: "Sent to {via}",
     cardDiagram: "Diagram",
@@ -226,7 +226,7 @@ export const zh: typeof en = {
     cardSendAsked: "已请 bot 发送",
     cardSendFailed: "没联系上 bot，再试一次。",
     cardSendPrompt: "把这份草稿经 {via} 发给 {to}，原样发送，发完告诉我有没有发出去。\n\n{text}",
-    cardVia: { lark: "飞书", weixin: "微信", github: "GitHub", inbox: "外部消息" },
+    cardVia: { lark: "飞书", weixin: "微信", github: "GitHub", inbox: "外部事件" },
     viaSomeone: "对方",
     sentVia: "已发到{via}",
     cardDiagram: "图示",

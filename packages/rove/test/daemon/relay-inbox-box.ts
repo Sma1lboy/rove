@@ -15,6 +15,8 @@ export async function box() {
   const bots: Record<string, Bot> = { scout: { name: "Scout", createdAt: "2026-12-01T00:00:00Z", taskId: "bot-task" } }
   const sent: { bot: { id: string; createdAt: string }; prompt: string; source: { marker: string } }[] = []
   let fail: Error | null = null
+  let gate: Promise<void> | null = null
+  let waiting = false
   const store = await tempStore(Date.now)
   const f = fakeDeps({ store })
   const opened: unknown[] = []
@@ -35,6 +37,11 @@ export async function box() {
       ...f.deps.runtime,
       botInfo: (id: string) => bots[id] ?? null,
       deliverToBot: async (_s: string, bot: { id: string; createdAt: string }, prompt: string, source: never) => {
+        if (gate) {
+          waiting = true
+          await gate
+          waiting = false
+        }
         if (fail) throw fail
         sent.push({ bot, prompt, source })
         return { taskId: "bot-task" }
@@ -79,8 +86,21 @@ export async function box() {
     call,
     send,
     status,
+    prompts: f.prompts,
+    waiting: () => waiting,
+    routines: store,
     failWith: (err: Error | null) => {
       fail = err
+    },
+    hold: () => {
+      let release = () => {}
+      gate = new Promise<void>((r) => {
+        release = () => {
+          gate = null
+          r()
+        }
+      })
+      return release
     },
   }
 }

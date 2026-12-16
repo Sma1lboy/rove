@@ -14,9 +14,13 @@ export function newWebhookSecret(): string {
   return randomBytes(24).toString("hex")
 }
 
-export function webhookSignatureValid(secret: string, body: string, header: string | null | undefined): boolean {
-  if (!header?.startsWith("sha256=")) return false
-  const expected = createHmac("sha256", secret).update(body, "utf8").digest()
+export function webhookSignatureValid(
+  secret: string,
+  body: string | Uint8Array,
+  header: string | null | undefined,
+): boolean {
+  if (!header || !/^sha256=[0-9a-fA-F]{64}$/.test(header)) return false
+  const expected = createHmac("sha256", secret).update(body).digest()
   const presented = Buffer.from(header.slice("sha256=".length), "hex")
   return presented.length === expected.length && timingSafeEqual(presented, expected)
 }

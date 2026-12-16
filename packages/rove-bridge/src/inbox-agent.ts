@@ -3,6 +3,7 @@ import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/file-watch-trigger"
 import { cachedListBots } from "./feeds/bot-cache.ts"
 import type { BridgeApi } from "./ops/types.ts"
+import { deliverHook } from "./transport/inbox-hook.ts"
 import type { TasksPayload } from "./transport/protocol.ts"
 
 const CHECK_MS = 30_000
@@ -56,13 +57,19 @@ export function startInboxAgent(
       ws.send(HEARTBEAT)
     }
     ws.onmessage = (ev) => {
-      let msg: { t?: unknown; id?: unknown; b?: unknown }
+      let msg: { t?: unknown; id?: unknown; b?: unknown; k?: unknown; h?: unknown }
       try {
         msg = JSON.parse(String(ev.data))
       } catch {
         return
       }
       if (msg.t === "hb") echoedAt = Date.now()
+      if (msg.t === "hook" && typeof msg.id === "string" && typeof msg.b === "string" && typeof msg.k === "string") {
+        const id = msg.id
+        const h = msg.h && typeof msg.h === "object" ? (msg.h as Record<string, string>) : {}
+        void deliverHook(api, msg.k, h, msg.b, log).then((status) => ws.send(JSON.stringify({ t: "ack", id, status })))
+        return
+      }
       if (msg.t !== "msg" || typeof msg.id !== "string" || typeof msg.b !== "string") return
       const id = msg.id
       api.rpc<{ status: number; reason: string }>("inbox.deliver", { body: msg.b }).then(

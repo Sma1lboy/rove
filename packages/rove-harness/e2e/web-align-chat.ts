@@ -10,7 +10,7 @@ export async function expectExternalOnBotSide(page: Page): Promise<void> {
     }),
   )
   if (lefts[0] === null || lefts[0] !== lefts[1])
-    throw new Error(`an External message is not in the bot's column: ${JSON.stringify(lefts)}`)
+    throw new Error(`a Webhooks event is not in the bot's column: ${JSON.stringify(lefts)}`)
   await expectExternalBadgeIsIconAndName(page)
 }
 
@@ -35,5 +35,5 @@ export async function expectExternalBadgeIsIconAndName(page: Page): Promise<void
     }
   })
   if (!badge || badge.shown !== "Nightly CI" || badge.border !== "0px" || !badge.iconFirst || badge.iconOffset !== 0)
-    throw new Error(`an External message badge is not the inbox icon and its channel name: ${JSON.stringify(badge)}`)
+    throw new Error(`a Webhooks event badge is not the inbox icon and its channel name: ${JSON.stringify(badge)}`)
 }

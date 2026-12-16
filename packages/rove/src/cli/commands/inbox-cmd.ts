@@ -12,18 +12,32 @@ import { encryptEnvelope } from "@sma1lboy/rove-daemon/daemon/relay-inbox"
 const CLI = `${ROVE_PRODUCT_NAME} inbox`
 
 const USAGE = `Usage:
-  ${CLI} token add --name NAME [--icon ICON] [--id ID] [--agent | --to routine:ID | --bot BOT|self] [--rate 2/s] [--burst 5] [--daily N] [--expires 30d] [--server URL] [--json]
+  ${CLI} token add --name NAME [--webhook json|github] [--icon ICON] [--id ID] [--agent | --to routine:ID | --bot BOT|self] [--rate 2/s] [--burst 5] [--daily N] [--expires 30d] [--server URL] [--json]
   ${CLI} token list [--json]
   ${CLI} token bind ID|NAME... --bot BOT|self   later messages go to that bot's chat as a turn it handles
   ${CLI} token unbind ID|NAME...                back to notify only
   ${CLI} token issue ID                a new secret, shown once; the old one stops at once
   ${CLI} token edit ID|NAME [--name NAME] [--icon ICON|default]   only the name or icon changes; the token, address, target and history stay
+  ${CLI} token webhook ID|NAME on [--github] | rotate | off   a private webhook URL (and GitHub secret), shown once
   ${CLI} token revoke ID
   ${CLI} rotate [--server URL]        new address and key; every old address stops working
   ${CLI} send URL --pubkey KEY --token TOKEN [--kind notify|agent] [--text TEXT] [--image FILE]...   (text from stdin without --text)
 
-An end-to-end encrypted inbox outside agents post to through the relay. Each message becomes a row
-in the External messages workspace. A "notify" message is only shown. An "agent" message starts
+Webhooks: personal assistants, CI and other apps post events to your Rove through the relay. A
+channel's messages are kept for you to read in the Webhooks workspace, or go to its bot (--bot)
+or routine (--to). A channel takes an end-to-end encrypted token, a webhook, or both.
+--webhook json gives a private URL: whoever holds it can POST application/json to the channel and
+nothing else. It is not end-to-end encrypted: the relay sees the request.
+--webhook github gives a URL and a secret for a GitHub webhook (Content type application/json).
+Every delivery must carry a valid X-Hub-Signature-256 over its body; a ping only answers; a
+redelivery with the same X-GitHub-Delivery is taken once.
+A webhook never starts an agent on its own: on an --agent channel its messages are only shown;
+with --bot they go to that bot's chat and with --to routine:ID they run that routine.
+A webhook is answered 202 once its message is stored or handed to the bot or routine. A 503 or
+504 can still land later, so a JSON sender that sends again may make a duplicate; only GitHub
+deliveries are skipped by delivery id once handed over. token webhook rotate makes a new URL (and secret), off ends
+it, and \`${CLI} rotate\` changes every webhook URL too.
+A "notify" message is only shown. An "agent" message starts
 your default engine on it, marked untrusted, and only for a token made with --agent; any other
 token's messages are always shown only. --to makes an agent message start that routine instead.
 --bot sends every message into that bot's own chat, as a turn it handles: whoever holds the token
@@ -45,6 +59,8 @@ interface TokenRow {
   routineName: string | null
   bot: { id: string; name: string | null; ready: boolean } | null
   pending?: boolean
+  webhook?: { mode: "json" | "github"; since: string } | null
+  noToken?: boolean
   rate: number
   burst: number
   daily?: number
@@ -69,7 +85,7 @@ const selfBot = () => {
 }
 
 function ownerOnly(what: string): void {
-  if (selfBot()) throw new Error(`${what} is the owner's to do: ask them to do it in Connectors → External messages`)
+  if (selfBot()) throw new Error(`${what} is the owner's to do: ask them to do it in Connectors → Webhooks`)
 }
 
 async function botTarget(bot: string): Promise<string> {
@@ -102,6 +118,43 @@ function printSecret(name: string, res: Secret, json: boolean | undefined): void
   console.log(`Prompt for the agent that will send (paste it as is):\n\n${res.prompt}`)
 }
 
+interface Hook {
+  id: string
+  name: string
+  webhook: { mode: "json" | "github"; since: string } | null
+  webhookUrl?: string
+  webhookSecret?: string
+}
+
+function printHook(name: string, res: Hook, json: boolean | undefined): void {
+  if (json) return void console.log(JSON.stringify(res, null, 2))
+  if (!res.webhookUrl)
+    return void console.log(`The webhook of "${name}" (id ${res.id}) is off; its URL no longer works.`)
+  const github = res.webhook?.mode === "github"
+  console.log(`Webhook for "${name}" (id ${res.id}). It is shown only now.\n`)
+  console.log(`URL:     ${res.webhookUrl}${github ? `\nSecret:  ${res.webhookSecret}` : ""}\n`)
+  console.log(
+    github
+      ? "In GitHub: Settings → Webhooks → Add webhook. Payload URL is the URL, Content type application/json, Secret is the secret.\nOnly signed deliveries get in; the relay still sees their content."
+      : `Whoever holds this URL can POST application/json into this channel (and its bot or routine), nothing more.\nKeep it private; the relay sees the content, so it is not end-to-end encrypted. Try it:\n  curl -sS -H 'content-type: application/json' -d '{"hello":"from a webhook"}' -w ' %{http_code}\\n' ${res.webhookUrl}`,
+  )
+}
+
+async function tokenWebhookCmd(rest: string[]): Promise<void> {
+  const { values, positionals } = parseArgs({
+    args: rest,
+    allowPositionals: true,
+    options: { github: { type: "boolean" }, json: { type: "boolean" } },
+  })
+  const [ref, op] = positionals
+  if (positionals.length !== 2 || (op !== "on" && op !== "rotate" && op !== "off"))
+    throw new UsageError("token webhook needs a channel id or name and on, rotate or off")
+  if (values.github && op !== "on") throw new UsageError("--github goes with on; rotate keeps the mode")
+  ownerOnly("Changing a webhook")
+  const res = await rpc<Hook>("inbox.tokenWebhook", { id: ref, op, ...(values.github ? { mode: "github" } : {}) })
+  printHook(res.name, res, values.json)
+}
+
 const rateText = (perSecond: number): string =>
   perSecond >= 1
     ? `${perSecond}/s`
@@ -124,10 +177,13 @@ async function tokenAddCmd(rest: string[]): Promise<void> {
       expires: { type: "string" },
       server: { type: "string" },
       bot: { type: "string" },
+      webhook: { type: "string" },
       json: { type: "boolean" },
     },
   })
   if (!values.name) throw new UsageError("token add needs --name")
+  if (values.webhook !== undefined && values.webhook !== "json" && values.webhook !== "github")
+    throw new UsageError("--webhook is json or github")
   if (values.bot !== undefined && (values.agent || values.to))
     throw new UsageError("a channel goes to one place: --bot, --agent and --to do not mix")
   let burst: number | undefined
@@ -141,23 +197,34 @@ async function tokenAddCmd(rest: string[]): Promise<void> {
     if (daily === undefined) throw new UsageError(`--daily must be a positive integer (got "${values.daily}")`)
   }
   const bot = values.bot === undefined ? undefined : await botTarget(values.bot)
-  const pending = bot !== undefined && selfBot() !== null
-  const res = await rpc<Secret & { pending?: true; claim?: string; bot?: { id: string } | null }>("inbox.tokenAdd", {
-    name: values.name,
-    ...(bot ? { bot } : {}),
-    ...(pending ? { pending: true } : {}),
-    ...(values.id ? { id: values.id } : {}),
-    ...(values.icon ? { icon: values.icon } : {}),
-    ...(values.agent ? { agent: true } : {}),
-    ...(values.to ? { to: values.to } : {}),
-    ...(values.rate ? { rate: values.rate } : {}),
-    ...(burst !== undefined ? { burst } : {}),
-    ...(daily !== undefined ? { daily } : {}),
-    ...(values.expires ? { expires: values.expires } : {}),
-    ...(values.server ? { server: values.server } : {}),
-  })
+  const pending = bot !== undefined && selfBot() !== null && values.webhook === undefined
+  if (values.webhook !== undefined) {
+    ownerOnly("Making a webhook")
+    const { features } = await rpc<{ features?: string[] }>("inbox.status")
+    if (!features?.includes("webhook"))
+      throw new Error(`the running Rove daemon cannot take webhooks; restart it (${ROVE_PRODUCT_NAME} daemon restart)`)
+  }
+  const res = await rpc<Secret & Partial<Hook> & { pending?: true; claim?: string; bot?: { id: string } | null }>(
+    "inbox.tokenAdd",
+    {
+      name: values.name,
+      ...(values.webhook ? { webhook: values.webhook } : {}),
+      ...(bot ? { bot } : {}),
+      ...(pending ? { pending: true } : {}),
+      ...(values.id ? { id: values.id } : {}),
+      ...(values.icon ? { icon: values.icon } : {}),
+      ...(values.agent ? { agent: true } : {}),
+      ...(values.to ? { to: values.to } : {}),
+      ...(values.rate ? { rate: values.rate } : {}),
+      ...(burst !== undefined ? { burst } : {}),
+      ...(daily !== undefined ? { daily } : {}),
+      ...(values.expires ? { expires: values.expires } : {}),
+      ...(values.server ? { server: values.server } : {}),
+    },
+  )
   if (bot && res.bot?.id !== bot)
     throw new Error("the daemon did not bind the channel; restart it and check `token list`")
+  if (res.webhookUrl) return printHook(values.name, res as Hook, values.json)
   if (res.pending) {
     const link = `[Get the token for ${values.name}](rove://inbox/${res.id}.${res.claim})`
     if (values.json)
@@ -195,12 +262,12 @@ async function tokenListCmd(rest: string[]): Promise<void> {
           ? "may start an agent"
           : "notify only"
     console.log(
-      `${t.id}  ${t.name === t.id ? "" : `"${t.name}"  `}→ ${target}${t.pending ? "  (no token yet)" : ""}  ${limits.filter(Boolean).join(", ")}\n` +
+      `${t.id}  ${t.name === t.id ? "" : `"${t.name}"  `}→ ${target}${t.pending ? "  (no token yet)" : t.noToken ? "  (no token)" : ""}${t.webhook ? `  webhook: ${t.webhook.mode === "github" ? "GitHub, signed" : "JSON link"}` : ""}  ${limits.filter(Boolean).join(", ")}\n` +
         `  last used ${t.lastUsedAt ?? "never"}; 24h: ${t.last24h.accepted} accepted, ${t.last24h.rejected} refused`,
     )
     for (const d of t.recent.slice(0, 5))
       console.log(
-        `    ${d.at}  ${d.accepted ? (d.reason === "sent_to_bot" ? "handed to the bot's session" : "accepted") : `refused: ${d.reason}`}`,
+        `    ${d.at}  ${d.accepted ? (d.reason === "sent_to_bot" ? "handed to the bot's session" : d.reason === "handing_off" ? "being handed over" : "accepted") : `refused: ${d.reason}`}`,
       )
   }
 }
@@ -254,6 +321,7 @@ async function tokenCmd(argv: string[]): Promise<void> {
   if (verb === "add") return tokenAddCmd(rest)
   if (verb === "list") return tokenListCmd(rest)
   if (verb === "bind" || verb === "unbind") return tokenBindCmd(verb, rest)
+  if (verb === "webhook") return tokenWebhookCmd(rest)
   if (verb === "issue") {
     if (rest.length !== 1 || rest[0]?.startsWith("-")) throw new UsageError("token issue needs an id")
     ownerOnly("Handing out a token")

@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { type BoundBot, EditButton, canBind, channelIcon, targetText } from "../inbox/inbox-channel.tsx"
+import { WebhookControls, type WebhookView, recentText } from "../inbox/inbox-webhook.tsx"
 import { dayClock, weekdayDayClock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import {
@@ -38,7 +39,9 @@ export interface InboxPhoneToken {
   readonly taskId?: string | null
   readonly bot?: BoundBot | null
   readonly pending?: boolean
+  readonly noToken?: boolean
   readonly issuedAt?: string | null
+  readonly webhook?: WebhookView | null
 }
 
 export interface InboxPhoneStatus {
@@ -125,6 +128,11 @@ function PhoneTokenCard({
               <span className="text-muted-foreground">{c("inboxNoSession")}</span>
             </PhoneFact>
           ))}
+        <PhoneConnectorStackRow label={c("hookTitle")}>
+          <span className="flex flex-wrap items-center gap-2 text-meta">
+            <WebhookControls model={model} row={row} onDone={onRenamed} />
+          </span>
+        </PhoneConnectorStackRow>
         <PhoneFact label={c("inboxRate")}>{limits.join(" · ")}</PhoneFact>
         <PhoneFact label={c("inboxLastUsed")}>
           {row.lastUsedAt ? <time title={when(row.lastUsedAt)}>{shortWhen(row.lastUsedAt)}</time> : c("inboxNever")}
@@ -138,11 +146,7 @@ function PhoneTokenCard({
                   <time className="text-subtle" title={when(d.at)}>
                     {shortWhen(d.at)}
                   </time>
-                  <span className={d.accepted ? "text-diff-added" : "text-diff-removed"}>
-                    {d.accepted
-                      ? c(d.reason === "sent_to_bot" ? "inboxSentToBot" : "inboxAccepted")
-                      : c("inboxRefused", { reason: d.reason })}
-                  </span>
+                  <span className={d.accepted ? "text-diff-added" : "text-diff-removed"}>{recentText(d)}</span>
                 </li>
               ))}
             </ul>
@@ -151,13 +155,13 @@ function PhoneTokenCard({
         <PhoneFact label={c("inboxId")}>
           <code className="min-w-0 select-all break-all text-subtle-foreground">{row.id}</code>
         </PhoneFact>
-        {row.pending && <PhoneFact label={c("inboxToken")}>{c("inboxPending")}</PhoneFact>}
+        {(row.pending || row.noToken) && <PhoneFact label={c("inboxToken")}>{c("inboxPending")}</PhoneFact>}
         <PhoneConnectorActionRow
           tone="accent"
           disabled={busy}
-          onClick={() => (row.pending ? issue() : setReissue(true))}
+          onClick={() => (row.pending || row.noToken ? issue() : setReissue(true))}
         >
-          {c(row.pending ? "inboxIssue" : "inboxReissue")}
+          {c(row.pending || row.noToken ? "inboxIssue" : "inboxReissue")}
         </PhoneConnectorActionRow>
         <PhoneConnectorActionRow tone="danger" disabled={busy} onClick={() => setConfirming(true)}>
           {c("inboxRevoke")}

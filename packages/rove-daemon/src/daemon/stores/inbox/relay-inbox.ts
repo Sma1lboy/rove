@@ -1,80 +1,48 @@
-import { createHash, randomBytes } from "node:crypto"
+import { randomBytes } from "node:crypto"
 import { readFile } from "node:fs/promises"
-import { homedir } from "node:os"
-import { join } from "node:path"
-import { ROVE_STATE_DIR_BASENAME, readRoveHomeDirEnv } from "../../../compat-env.ts"
 import { serialized, writeJsonAtomic } from "../../infra/json-file.ts"
 import { salvageUnreadable } from "../store-salvage.ts"
 import { decryptEnvelope, readEnvelope } from "./relay-inbox-envelope.ts"
+import {
+  HANDING_OFF,
+  type HookMode,
+  type HookTarget,
+  type InboxHook,
+  hookConfigValid,
+  newHook,
+  seenAfter,
+} from "./relay-inbox-hook.ts"
+import {
+  DEFAULT_INBOX_SERVER,
+  INBOX_IMAGE_BYTES_PER_HOUR,
+  INBOX_MAX_IMAGES,
+  INBOX_TEXT_MAX_CHARS,
+  type InboxAddress,
+  type InboxBotBinding,
+  type InboxImage,
+  type InboxToken,
+  MAX_SKEW_MS,
+  hourOf,
+  inboxImage,
+  isPending,
+  newInboxAddress,
+  newSecret,
+  record,
+  spend,
+  tokenHash,
+} from "./relay-inbox-util.ts"
 
 export { encryptEnvelope } from "./relay-inbox-envelope.ts"
 
-export const DEFAULT_INBOX_SERVER = "https://relay.sma1lboy.me"
-export const INBOX_TEXT_MAX_CHARS = 48_000
-export const INBOX_MAX_IMAGES = 4
-export const INBOX_IMAGE_BYTES_PER_HOUR = 4 * 1024 * 1024
+export * from "./relay-inbox-util.ts"
 
-export interface InboxImage {
-  readonly type: string
-  readonly data: string
-}
+export type HookAdmit =
+  | { ok: true; token: InboxToken; at: number }
+  | { ok: false; status: 200 | 404 | 409 | 429; reason: string }
 
-const MAGIC: readonly [string, string][] = [
-  ["iVBORw0KGgo", "image/png"],
-  ["/9j/", "image/jpeg"],
-  ["R0lGOD", "image/gif"],
-  ["UklGR", "image/webp"],
-]
-
-export function inboxImage(data: string): InboxImage | null {
-  const type = MAGIC.find(([head]) => data.startsWith(head))?.[1]
-  return type && /^[A-Za-z0-9+/]+={0,2}$/.test(data) ? { type, data } : null
-}
-const MAX_SKEW_MS = 5 * 60_000
-const RECENT_KEPT = 20
-
-export interface InboxAddress {
-  readonly server: string
-  readonly id: string
-  readonly agentKey: string
-  readonly identity: string
-  readonly recipient: string
-}
-
-export interface InboxDeliveryRecord {
-  readonly at: string
-  readonly accepted: boolean
-  readonly reason: string
-}
-
-export interface InboxBotBinding {
-  readonly id: string
-  readonly createdAt: string
-}
-
-export interface InboxToken {
-  readonly id: string
-  readonly name: string
-  readonly renamed?: true
-  readonly icon?: string
-  hash: string
-  readonly agent?: true
-  readonly routineId?: string
-  bot?: InboxBotBinding
-  claim?: string
-  issuedAt?: string
-  readonly rate: number
-  readonly burst: number
-  readonly daily?: number
-  readonly expiresAt?: string
-  readonly createdAt: string
-  lastUsedAt?: string
-  bucket: { tokens: number; at: number }
-  day: { date: string; count: number }
-  hours: Record<string, [number, number]>
-  imageHour?: { hour: string; bytes: number }
-  recent: InboxDeliveryRecord[]
-}
+export type HookEdit =
+  | { record: InboxToken; key?: string; secret?: string }
+  | { error: "NOT_FOUND" | "AMBIGUOUS" | "STALE" | "PENDING" | "EXPIRED" | "HOOK_ON" | "HOOK_OFF" }
 
 interface InboxFile {
   version: 1
@@ -92,80 +60,6 @@ function laterStamp(file: InboxFile, now: number): string {
 export type InboxVerdict =
   | { ok: true; token: InboxToken; text: string; agent: boolean; images: readonly InboxImage[]; at: number }
   | { ok: false; status: 401 | 409 | 413 | 429; reason: string; token?: InboxToken }
-
-export function defaultInboxPath(homeDir = readRoveHomeDirEnv() ?? homedir()): string {
-  return join(homeDir, ROVE_STATE_DIR_BASENAME, "bridge", "inbox.json")
-}
-
-export function defaultInboxMessagesPath(homeDir = readRoveHomeDirEnv() ?? homedir()): string {
-  return join(homeDir, ROVE_STATE_DIR_BASENAME, "bridge", "inbox-messages.json")
-}
-
-export function defaultInboxDir(homeDir = readRoveHomeDirEnv() ?? homedir()): string {
-  return join(homeDir, ROVE_STATE_DIR_BASENAME, "inbox")
-}
-
-export function defaultInboxImagesDir(homeDir = readRoveHomeDirEnv() ?? homedir()): string {
-  return join(homeDir, ROVE_STATE_DIR_BASENAME, "attachments")
-}
-
-export function inboxIdOf(agentKey: string): string {
-  return createHash("sha256").update(agentKey).digest().subarray(0, 16).toString("base64url")
-}
-
-export function tokenHash(token: string): string {
-  return createHash("sha256").update(token).digest("hex")
-}
-
-export function parseRate(text: string): number | null {
-  const m = /^(\d+(?:\.\d+)?)\/(s|m|h)$/.exec(text.trim())
-  if (!m) return null
-  const n = Number(m[1]) / { s: 1, m: 60, h: 3600 }[m[2] as "s" | "m" | "h"]
-  return n > 0 ? n : null
-}
-
-export function parseDuration(text: string): number | null {
-  const m = /^(\d+)(d|h)$/.exec(text.trim())
-  return m ? Number(m[1]) * (m[2] === "d" ? 86_400_000 : 3_600_000) : null
-}
-
-export async function newInboxAddress(server: string): Promise<InboxAddress> {
-  const { generateX25519Identity, identityToRecipient } = await import("age-encryption")
-  const identity = await generateX25519Identity()
-  const agentKey = randomBytes(32).toString("base64url")
-  return { server, id: inboxIdOf(agentKey), agentKey, identity, recipient: await identityToRecipient(identity) }
-}
-
-export function inboxUrl(address: Pick<InboxAddress, "server" | "id">): string {
-  return `${address.server.replace(/\/+$/, "")}/in/${address.id}`
-}
-
-const newSecret = (): string => `rvi_${randomBytes(24).toString("base64url")}`
-
-const hourOf = (ms: number): string => String(Math.floor(ms / 3_600_000))
-
-function record(token: InboxToken, now: number, accepted: boolean, reason: string): void {
-  const hour = hourOf(now)
-  const counts = token.hours[hour] ?? [0, 0]
-  counts[accepted ? 0 : 1] += 1
-  token.hours[hour] = counts
-  const oldest = Number(hour) - 24
-  for (const h of Object.keys(token.hours)) if (Number(h) <= oldest) delete token.hours[h]
-  token.recent = [{ at: new Date(now).toISOString(), accepted, reason }, ...token.recent].slice(0, RECENT_KEPT)
-  token.lastUsedAt = new Date(now).toISOString()
-}
-
-export function last24h(token: Pick<InboxToken, "hours">, now: number): { accepted: number; rejected: number } {
-  const oldest = Number(hourOf(now)) - 24
-  let accepted = 0
-  let rejected = 0
-  for (const [h, [ok, no]] of Object.entries(token.hours)) {
-    if (Number(h) <= oldest) continue
-    accepted += ok
-    rejected += no
-  }
-  return { accepted, rejected }
-}
 
 type Settle = (t: InboxToken, all: readonly InboxToken[]) => Promise<void>
 
@@ -197,6 +91,7 @@ const seenAs = (t: InboxToken, view: InboxTokenView): boolean =>
 export class RelayInboxStore {
   #file: InboxFile = { version: 1, address: null, tokens: [], nonces: {} }
   #loaded = false
+  #inFlight = new Set<string>()
 
   constructor(readonly path: string) {}
 
@@ -257,21 +152,26 @@ export class RelayInboxStore {
     daily?: number
     expiresAt?: string
     pending?: boolean
-  }): Promise<{ token: string | null; record: InboxToken } | { error: "ID_TAKEN" | "NAME_TAKEN" }> {
+    hook?: HookMode
+  }): Promise<
+    { token: string | null; record: InboxToken; key?: string; secret?: string } | { error: "ID_TAKEN" | "NAME_TAKEN" }
+  > {
     return serialized(this.path, async () => {
       const file = await this.#load()
       if (input.id !== undefined && taken(file.tokens, input.id)) return { error: "ID_TAKEN" as const }
       if (taken(file.tokens, input.name)) return { error: "NAME_TAKEN" as const }
       let id = input.id
       while (id === undefined || taken(file.tokens, id)) id = `ch-${randomBytes(5).toString("hex")}`
-      const { pending, ...fields } = { ...input, id }
-      const token = pending ? null : newSecret()
+      const { pending, hook: mode, ...fields } = { ...input, id }
+      const token = pending || mode ? null : newSecret()
       const now = Date.now()
       const at = laterStamp(file, now)
+      const made = mode ? newHook(mode, now) : null
       const rec: InboxToken = {
         ...fields,
         hash: token ? tokenHash(token) : "",
-        ...(token ? { issuedAt: at } : { claim: randomBytes(12).toString("base64url") }),
+        ...(made ? { hook: made.hook, tokenless: true as const } : {}),
+        ...(token ? { issuedAt: at } : made ? {} : { claim: randomBytes(12).toString("base64url") }),
         createdAt: at,
         bucket: { tokens: input.burst, at: now },
         day: { date: "", count: 0 },
@@ -280,7 +180,12 @@ export class RelayInboxStore {
       }
       file.tokens.push(rec)
       await this.#save()
-      return { token, record: rec }
+      return {
+        token,
+        record: rec,
+        ...(made ? { key: made.key } : {}),
+        ...(made?.secret ? { secret: made.secret } : {}),
+      }
     })
   }
 
@@ -382,6 +287,117 @@ export class RelayInboxStore {
     })
   }
 
+  editHook(
+    ref: string,
+    op: "on" | "rotate" | "off",
+    mode: HookMode = "json",
+    expect?: { readonly createdAt: string; readonly since: string | null },
+    now = Date.now(),
+  ): Promise<HookEdit> {
+    return serialized(this.path, async () => {
+      const file = await this.#load()
+      const [record, other] = resolve(file.tokens, ref)
+      if (!record || other) return { error: record ? ("AMBIGUOUS" as const) : ("NOT_FOUND" as const) }
+      if (expect && (expect.createdAt !== record.createdAt || expect.since !== (record.hook?.since ?? null)))
+        return { error: "STALE" as const }
+      if (isPending(record)) return { error: "PENDING" as const }
+      if (op !== "off" && record.expiresAt && Date.parse(record.expiresAt) <= now) return { error: "EXPIRED" as const }
+      if (op === "on" && record.hook) return { error: "HOOK_ON" as const }
+      if (op === "rotate" && !record.hook) return { error: "HOOK_OFF" as const }
+      if (op === "off" && !record.hook) return { record }
+      const { hook: _, ...rest } = record
+      const since = Date.parse(laterStamp(file, now))
+      const made = op === "off" ? null : newHook(op === "rotate" ? (record.hook as InboxHook).mode : mode, since)
+      const next: InboxToken = { ...rest, ...(made ? { hook: made.hook } : {}) }
+      const tokens = file.tokens.map((t) => (t === record ? next : t))
+      await writeJsonAtomic(this.path, { ...file, tokens }, { mode: 0o600 })
+      file.tokens = tokens
+      return { record: next, ...(made ? { key: made.key } : {}), ...(made?.secret ? { secret: made.secret } : {}) }
+    })
+  }
+
+  async hookTarget(keyHash: string, now = Date.now()): Promise<HookTarget | null> {
+    const t = (await this.#load()).tokens.find((x) => x.hook?.keyHash === keyHash)
+    if (!t?.hook || !hookConfigValid(t.hook) || isPending(t)) return null
+    if (t.expiresAt && Date.parse(t.expiresAt) <= now) return null
+    return { id: t.id, createdAt: t.createdAt, keyHash, hook: t.hook }
+  }
+
+  admitHook(
+    target: HookTarget,
+    delivery: string | undefined,
+    ready: { routine: (id: string) => boolean; bot: (bot: InboxBotBinding) => boolean },
+    now = Date.now(),
+  ): Promise<HookAdmit> {
+    return serialized(this.path, async () => {
+      const token = this.#generation(await this.#load(), target)
+      if (!token || isPending(token) || (token.expiresAt && Date.parse(token.expiresAt) <= now))
+        return { ok: false as const, status: 404 as const, reason: "not_found" }
+      const flight = delivery ? `${target.keyHash}:${delivery}` : ""
+      if (delivery && token.hook?.seen.includes(delivery))
+        return { ok: false as const, status: 200 as const, reason: "duplicate" }
+      if (flight && this.#inFlight.has(flight))
+        return { ok: false as const, status: 409 as const, reason: "in_progress" }
+      const refused =
+        token.routineId && !ready.routine(token.routineId)
+          ? ({ status: 409, reason: "routine_unavailable" } as const)
+          : token.bot && !ready.bot(token.bot)
+            ? ({ status: 409, reason: "bot_unavailable" } as const)
+            : spend(token, now)
+      record(token, now, !refused, refused ? refused.reason : HANDING_OFF)
+      await this.#save()
+      if (refused) return { ok: false as const, ...refused }
+      if (flight) this.#inFlight.add(flight)
+      return { ok: true as const, token, at: now }
+    })
+  }
+
+  finishHook(
+    target: HookTarget,
+    delivery: string | undefined,
+    at: number,
+    outcome: { readonly ok: boolean; readonly reason: string },
+  ): Promise<void> {
+    return serialized(this.path, async () => {
+      if (delivery) this.#inFlight.delete(`${target.keyHash}:${delivery}`)
+      const file = await this.#load()
+      const token = file.tokens.find((t) => t.id === target.id && t.createdAt === target.createdAt)
+      if (!token) return
+      const when = new Date(at).toISOString()
+      const hit = token.recent.find((r) => r.at === when && r.reason === HANDING_OFF)
+      if (hit && !outcome.ok) {
+        const counts = token.hours[hourOf(at)]
+        if (counts && counts[0] > 0) {
+          counts[0] -= 1
+          counts[1] += 1
+        }
+      }
+      const reason = outcome.ok ? (token.bot ? "sent_to_bot" : "accepted") : outcome.reason
+      token.recent = token.recent.map((r) => (r === hit ? { ...r, accepted: outcome.ok, reason } : r))
+      const same = token.hook?.keyHash === target.keyHash
+      const next: InboxToken =
+        same && token.hook && outcome.ok && delivery
+          ? { ...token, hook: { ...token.hook, seen: seenAfter(token.hook.seen, delivery) } }
+          : token
+      const tokens = file.tokens.map((t) => (t === token ? next : t))
+      await writeJsonAtomic(this.path, { ...file, tokens }, { mode: 0o600 })
+      file.tokens = tokens
+    })
+  }
+
+  refuseHook(target: HookTarget, at: number, reason: string): Promise<void> {
+    return serialized(this.path, async () => {
+      const token = this.#generation(await this.#load(), target)
+      if (!token) return
+      record(token, at, false, reason)
+      await this.#save()
+    })
+  }
+
+  #generation(file: InboxFile, target: HookTarget): InboxToken | undefined {
+    return file.tokens.find((t) => t.id === target.id && t.hook?.keyHash === target.keyHash)
+  }
+
   refuseAccepted(id: string, at: number, reason: string): Promise<void> {
     return serialized(this.path, async () => {
       const token = (await this.#load()).tokens.find((t) => t.id === id)
@@ -468,17 +484,8 @@ export class RelayInboxStore {
       (token.imageHour?.hour === hour ? token.imageHour.bytes : 0) +
       images.reduce((sum, image) => sum + Math.floor(((image?.data.length ?? 0) * 3) / 4), 0)
     if (images.length > 0 && imageBytes > INBOX_IMAGE_BYTES_PER_HOUR) return refuse(429, "image_budget")
-    const refill = ((now - token.bucket.at) / 1000) * token.rate
-    const tokens = Math.min(token.burst, token.bucket.tokens + refill)
-    if (tokens < 1) {
-      token.bucket = { tokens, at: now }
-      return refuse(429, "rate_limited")
-    }
-    const date = new Date(now).toISOString().slice(0, 10)
-    const count = token.day.date === date ? token.day.count : 0
-    if (token.daily !== undefined && count >= token.daily) return refuse(429, "daily_limit")
-    token.bucket = { tokens: tokens - 1, at: now }
-    token.day = { date, count: count + 1 }
+    const spent = spend(token, now)
+    if (spent) return refuse(spent.status, spent.reason)
     nonces[nonceKey] = now + 2 * MAX_SKEW_MS
     if (images.length > 0) token.imageHour = { hour, bytes: imageBytes }
     return { ok: true, token, text: env.text, agent, images: images as InboxImage[], at: now }

@@ -33,7 +33,7 @@ export function topLevelUsage(cliName: ProductCliName = ROVE_PRODUCT_NAME): stri
     `  machine <verb>          Other computers running Rove ${verbs("machine")}`,
     `  weixin <verb>           Talk to Rove from WeChat ${verbs("weixin")}`,
     `  lark <verb>             Talk to Rove from Lark ${verbs("lark")}`,
-    `  inbox <verb>            Encrypted inbox outside agents post to ${verbs("inbox")}`,
+    `  inbox <verb>            Webhooks: events from assistants and other apps ${verbs("inbox")}`,
     `  bot <verb>              Standing personal agents ${verbs("bot")}`,
     "  doctor [--report|--fix] Diagnose daemon/PTY/engines/git; --fix walks the remedies",
     `  config [--path]         Open ${cliName}'s config file (state.json) in your editor`,

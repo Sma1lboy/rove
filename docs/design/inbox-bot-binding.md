@@ -1,6 +1,6 @@
-# External messages bound to a bot
+# Webhooks bound to a bot
 
-An inbox token (a "channel" under External messages) can be bound to one bot. Each message on a bound
+An inbox token (a "channel" under Webhooks) can be bound to one bot. Each message on a bound
 channel becomes a real turn in that bot's own session, shown in its chat with a badge naming the channel.
 
 ## Record
@@ -85,11 +85,11 @@ cannot know whether the bot then finished the turn; a bot whose engine dies show
 
 ## Surfaces
 
-- Web Connectors → Inbox and the External messages rail group's `+`: the New channel dialog's "Messages go to"
+- Web Connectors → Inbox and the Webhooks rail group's `+`: the New channel dialog's "Messages go to"
   list adds each bot. A channel card shows where messages go, a Change button (bot, notify only), and Issue
   token on a pending one.
 - Bot chat: the message sits on the bot's side, in the bot's own column and text style, under a `ViaLabel` reading
-  `channel name · channel icon · External message`; never the owner's bubble on the right. It comes from the inbound log,
+  `channel name · channel icon · Webhooks`; never the owner's bubble on the right. It comes from the inbound log,
   so it survives a reload. Groups get no inbound path: a channel reaches only its bot's own chat.
 - Sidebar: `inbox.botRows` lists the notify rows whose every stored message came from a channel bound to a ready bot,
   after that channel's `createdAt`, the row without tabs.
@@ -98,7 +98,7 @@ cannot know whether the bot then finished the turn; a bot whose engine dies show
   revoking a channel settles its older messages first: each one it alone could own gets its `channel`, each one it shared
   is marked `ambiguous` for good, so the other same-named channel never inherits it. A channel made later under an old
   name never claims older messages. The bridge asks only while
-  External messages rows exist, again when `bridge/inbox.json`, the row set or the bot list changes, and marks those
+  Webhooks rows exist, again when `bridge/inbox.json`, the row set or the bot list changes, and marks those
   rows `inboxBot` in the tasks payload; the web rail leaves them out unless the search is on. Nothing is written to them.
 - CLI: `token add --bot ID|self`, `token bind ID --bot ID|self`, `token unbind ID`, `token issue ID`, `token edit ID|NAME [--name NAME] [--icon ICON|default]`; `list`
   shows the target.
