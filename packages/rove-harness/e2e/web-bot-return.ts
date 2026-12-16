@@ -288,6 +288,14 @@ try {
     )
     check(shape.overlap > 0 && shape.overlap <= 6, `the bot's name is not its own pill just under the face (${shape.overlap}px)`)
     check(shape.bare, "the face and name still sit on one shared card")
+    const discOnTop = await head.evaluate((el) => {
+      const [disc, name] = [...el.children]
+      const d = disc?.getBoundingClientRect()
+      if (!disc || !name || !d) return false
+      const hit = document.elementFromPoint(d.left + d.width / 2, d.bottom - 2)
+      return !!hit && disc.contains(hit) && !name.contains(hit)
+    })
+    check(discOnTop, "the name pill is drawn over the face where they overlap instead of tucked under it")
     check(!!box && Math.abs(box.x + box.width / 2 - 195) <= 2, "the top bar's face is not centred")
     const thread = page.locator('[data-tp-part="transcript-thread"]').filter({ visible: true }).first()
     const threadBox = await thread.boundingBox()
