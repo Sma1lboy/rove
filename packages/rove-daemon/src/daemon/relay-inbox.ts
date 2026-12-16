@@ -297,22 +297,42 @@ export class RelayInboxStore {
     })
   }
 
-  bindToken(
-    id: string,
+  bindTokens(
+    refs: readonly string[],
     bot: InboxBotBinding | null,
-    expect?: InboxTokenView,
+    only: { readonly expect?: InboxTokenView; readonly asBot?: InboxBotBinding } = {},
     now = Date.now(),
-  ): Promise<InboxToken | { error: "NOT_FOUND" | "NOT_NOTIFY" | "EXPIRED" | "STALE" }> {
+  ): Promise<
+    | { changed: InboxToken[]; unchanged: InboxToken[] }
+    | { error: "NOT_FOUND" | "NOT_NOTIFY" | "EXPIRED" | "STALE" | "NOT_YOURS"; ref: string }
+    | { error: "AMBIGUOUS"; ref: string; ids: string[] }
+  > {
     return serialized(this.path, async () => {
-      const token = (await this.#load()).tokens.find((t) => t.id === id)
-      if (!token) return { error: "NOT_FOUND" as const }
-      if (token.agent || token.routineId) return { error: "NOT_NOTIFY" as const }
-      if (expect && !seenAs(token, expect)) return { error: "STALE" as const }
-      if (bot && token.expiresAt && Date.parse(token.expiresAt) <= now) return { error: "EXPIRED" as const }
-      if (!same(token.bot, bot)) token.claim = undefined
-      token.bot = bot ?? undefined
-      await this.#save()
-      return token
+      const tokens = (await this.#load()).tokens
+      const picked: InboxToken[] = []
+      for (const ref of refs) {
+        const byId = tokens.find((t) => t.id === ref)
+        const hits = byId ? [byId] : tokens.filter((t) => t.name === ref)
+        const [hit] = hits
+        if (!hit) return { error: "NOT_FOUND" as const, ref }
+        if (hits.length > 1) return { error: "AMBIGUOUS" as const, ref, ids: hits.map((t) => t.id) }
+        if (!picked.includes(hit)) picked.push(hit)
+      }
+      for (const token of picked) {
+        const ref = token.id
+        if (token.agent || token.routineId) return { error: "NOT_NOTIFY" as const, ref }
+        if (only.expect && !seenAs(token, only.expect)) return { error: "STALE" as const, ref }
+        if (bot && !same(token.bot, bot) && token.expiresAt && Date.parse(token.expiresAt) <= now)
+          return { error: "EXPIRED" as const, ref }
+        if (only.asBot && !bot && token.bot && !same(token.bot, only.asBot)) return { error: "NOT_YOURS" as const, ref }
+      }
+      const changed = picked.filter((t) => !same(t.bot, bot))
+      for (const token of changed) {
+        token.claim = undefined
+        token.bot = bot ?? undefined
+      }
+      if (changed.length > 0) await this.#save()
+      return { changed, unchanged: picked.filter((t) => !changed.includes(t)) }
     })
   }
 

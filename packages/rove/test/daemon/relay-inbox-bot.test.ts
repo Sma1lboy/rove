@@ -159,6 +159,43 @@ describe("inbox channels bound to a bot", () => {
     expect(b.sent).toHaveLength(1)
   })
 
+  it("a bot takes existing channels for itself at once, all or none, and gives back only its own", async () => {
+    const b = await box()
+    b.bots.other = { name: "Other", createdAt: "2026-12-02T00:00:00Z", taskId: "other-task" }
+    const market = await b.call<Made>("inbox.tokenAdd", { name: "Market feed" })
+    const stock = await b.call<Made>("inbox.tokenAdd", { name: "Stock watch" })
+    const agent = await b.call<Made>("inbox.tokenAdd", { name: "Agent", agent: true })
+    const mine = { asBot: "scout", botTask: "bot-task" }
+    type Bound = { changed: { id: string }[]; unchanged: { id: string }[] }
+    const bind = (ids: string[], bot: string | null, as: Record<string, unknown> = mine) =>
+      b.call<Bound>("inbox.tokenBind", { ids, bot, ...as })
+    await expect(bind([market.id, agent.id], "scout")).rejects.toMatchObject({ name: "NOT_NOTIFY" })
+    expect((await b.status()).tokens.every((t) => t.bot === null)).toBe(true)
+    await expect(bind([market.id], "other")).rejects.toMatchObject({ name: "NOT_YOURS" })
+    await expect(bind([market.id], "scout", { asBot: "scout", botTask: "other-task" })).rejects.toMatchObject({
+      name: "NOT_YOURS",
+    })
+    const both = await bind([market.id, "Stock watch", market.id], "scout")
+    expect(both.changed.map((t) => t.id)).toEqual([market.id, stock.id])
+    expect((await b.send(market.token, market.recipient)).status).toBe(202)
+    expect((await b.send(stock.token, stock.recipient)).status).toBe(202)
+    expect(b.sent.map((s) => s.source.marker.split(" ")[2])).toEqual([market.id, stock.id])
+    expect(b.opened).toEqual([])
+    expect((await bind([market.id], "scout")).unchanged.map((t) => t.id)).toEqual([market.id])
+    await b.call("inbox.tokenBind", { id: stock.id, bot: "other" })
+    await expect(bind([market.id, stock.id], null)).rejects.toMatchObject({ name: "NOT_YOURS" })
+    expect((await b.status()).tokens.find((t) => t.id === market.id)?.bot?.id).toBe("scout")
+    expect((await bind([stock.id], "scout")).changed.map((t) => t.id)).toEqual([stock.id])
+    expect((await bind([market.id, stock.id], null)).changed).toHaveLength(2)
+    expect((await b.send(market.token, market.recipient)).status).toBe(202)
+    expect(b.sent).toHaveLength(2)
+    expect(b.opened).toHaveLength(1)
+    b.bots.scout = { ...b.bots.scout!, paused: true }
+    await expect(bind([market.id], "scout")).rejects.toMatchObject({ name: "NOT_YOURS" })
+    await b.call<Made>("inbox.tokenAdd", { name: "Market feed", id: "market-2" })
+    await expect(bind(["Market feed"], null, {})).rejects.toMatchObject({ name: "AMBIGUOUS" })
+  })
+
   it("a bind from a stale view, onto an agent channel or to a bot made again is refused", async () => {
     const b = await box()
     const made = await b.call<Made>("inbox.tokenAdd", { name: "CI" })

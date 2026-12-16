@@ -196,8 +196,8 @@ Talk to one of your bots from Lark or Feishu DMs and groups; `bot` picks which o
 ```bash
 rove inbox token add --name <name> [--id <id>] [--agent | --to routine:<id> | --bot <id>|self] [--rate 2/s] [--burst 5] [--daily N] [--expires 30d] [--server URL] [--json]
 rove inbox token list [--json]
-rove inbox token bind <id> --bot <id>
-rove inbox token unbind <id>
+rove inbox token bind <id|name>... --bot <id>|self
+rove inbox token unbind <id|name>...
 rove inbox token issue <id>
 rove inbox token revoke <id>
 rove inbox rotate [--server URL]
