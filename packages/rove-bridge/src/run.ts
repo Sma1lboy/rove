@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process"
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { ensureModEnginesLoaded } from "@sma1lboy/rove-core/engine/mod-engines.ts"
+import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { resolveProductHomeDir } from "@sma1lboy/rove-daemon/daemon/product-paths"
 import { listDevices, revokeDevice, startupCredentials } from "./auth/auth.ts"
 import { runPasswordAction } from "./auth/password-cmd.ts"
@@ -55,6 +56,7 @@ function readConfig(path: string): BridgeConfig {
 export interface RunBridgeOptions {
   readonly name: string
   readonly web?: WebRoot
+  readonly modBinPath?: string
 }
 
 async function handleBridgeAction(
@@ -158,6 +160,7 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
   const { deps, signIn } = buildBridgeDeps({
     args,
     web: opts.web,
+    modBinPath: opts.modBinPath ?? ROVE_PRODUCT_NAME,
     bridgeDir,
     devicesPath,
     sharedToken,

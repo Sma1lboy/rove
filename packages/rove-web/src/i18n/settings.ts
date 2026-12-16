@@ -1,6 +1,7 @@
 import { aboutEn, aboutZh } from "./settings-about.ts"
 import { appearanceEn, appearanceZh } from "./settings-appearance.ts"
 import { connectorsEn, connectorsZh } from "./settings-connectors.ts"
+import { widgetsEn, widgetsZh } from "./settings/widgets.ts"
 
 export const en = {
   settings: {
@@ -13,6 +14,7 @@ export const en = {
       appearance: "Appearance",
       browser: "Browser",
       notifications: "Notifications",
+      widgets: "Widgets",
       about: "About",
       voice: "Voice",
     },
@@ -22,6 +24,7 @@ export const en = {
       appearance: "Theme, colours, and how sessions and panes look.",
       browser: "Import cookies from your local browsers into Rove Desktop's embedded browser.",
       notifications: "When Rove tells you a session finished or needs you.",
+      widgets: "Put a mod from this computer on your iPhone's Home or Lock Screen.",
       keys: "Rebind chords in your own file, and how the prefix guide behaves.",
       engines: "The coding agents Rove can start, and how it plugs into them.",
       autoRouting: "What each depth tier starts, and who picks the tier.",
@@ -34,6 +37,7 @@ export const en = {
     loadFailed: "Couldn't load this: {error}",
     retry: "Retry",
     connectors: connectorsEn,
+    widgets: widgetsEn,
     general: {
       groupInterface: "Interface",
       groupFiles: "Worktrees",
@@ -253,6 +257,7 @@ export const zh: typeof en = {
       appearance: "外观",
       browser: "浏览器",
       notifications: "通知",
+      widgets: "小组件",
       about: "关于",
       voice: "语音",
     },
@@ -262,6 +267,7 @@ export const zh: typeof en = {
       appearance: "主题、颜色，以及会话和面板的外观。",
       browser: "从本机浏览器导入登录态到 Rove Desktop 内置浏览器，并管理已保存的 Cookie。",
       notifications: "会话完成或需要你时，Rove 怎么提醒。",
+      widgets: "把这台电脑上的 Mod 放到 iPhone 的主屏或锁屏。",
       keys: "在你自己的文件里重绑快捷键，以及前缀引导的行为。",
       engines: "Rove 能启动的编码智能体，以及它如何接入它们。",
       autoRouting: "每个深度档位启动什么，以及由谁选择档位。",
@@ -274,6 +280,7 @@ export const zh: typeof en = {
     loadFailed: "没能读取：{error}",
     retry: "重试",
     connectors: connectorsZh,
+    widgets: widgetsZh,
     general: {
       groupInterface: "界面",
       groupFiles: "Worktree",

@@ -11,7 +11,7 @@ import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import { ensureDaemonReachable } from "@sma1lboy/rove-daemon/client/daemon-process"
 import { ensurePtyHostReachable } from "@sma1lboy/rove-daemon/client/pty-process"
 import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/file-watch-trigger"
-import { defaultPtyHostSocketPath } from "@sma1lboy/rove-daemon/daemon/paths"
+import { defaultDaemonSocketPath, defaultPtyHostSocketPath } from "@sma1lboy/rove-daemon/daemon/paths"
 import { defaultUiPrefsStatePath } from "@sma1lboy/rove-daemon/daemon/product-paths"
 import { addDevice, deviceOf, listDevices, relayLink } from "./auth/auth.ts"
 import { createAccessVerifier } from "./auth/cf-access.ts"
@@ -57,6 +57,8 @@ import {
 } from "./transport/relay.ts"
 import type { BridgeDeps } from "./transport/server.ts"
 import type { WebRoot } from "./transport/web-static.ts"
+import { WidgetGrants } from "./widgets/grants.ts"
+import { WidgetHub } from "./widgets/hub.ts"
 
 const TICK_MS = 15_000
 const TABS_DEBOUNCE_MS = 200
@@ -294,6 +296,7 @@ export async function connectBridgeRuntime(bridgeDir: string): Promise<BridgeRun
 export interface BuildBridgeDepsInput {
   readonly args: BridgeArgs
   readonly web?: WebRoot
+  readonly modBinPath: string
   readonly bridgeDir: string
   readonly devicesPath: string
   readonly sharedToken: string
@@ -461,6 +464,10 @@ export function buildBridgeDeps(input: BuildBridgeDepsInput) {
     ...(web ? { login: createBridgeLogin(input, signIn, localProxy, sockets) } : {}),
     publicHost: args.publicHost,
     ...(push ? { push } : {}),
+    widgets: new WidgetHub(new WidgetGrants(join(bridgeDir, "widgets.json"), () => listDevices(devicesPath)), {
+      socketPath: defaultDaemonSocketPath(),
+      binPath: input.modBinPath,
+    }),
   }
   return { deps, signIn }
 }

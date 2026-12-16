@@ -54,6 +54,7 @@ import { SETTINGS_BODY } from "../ui/settings.ts"
 import { UsageView } from "../usage/usage-page.tsx"
 import { UsageChips } from "../usage/usage-view.tsx"
 import { VoiceSection } from "../voice/settings-voice.tsx"
+import { WidgetsSection } from "../widgets/widgets-section.tsx"
 import { Tile } from "./tile.tsx"
 
 const client = new BridgeClient(bridgeUrl(), "")
@@ -65,6 +66,7 @@ const SECTIONS: Record<string, () => ReactNode> = {
   Appearance: () => <AppearanceSection model={model} />,
   Browser: () => <BrowserSettingsSection />,
   Notifications: () => <NotificationsSection model={model} />,
+  Widgets: () => <WidgetsSection client={client} />,
   Keys: () => <KeysSection model={model} />,
   Engines: () => <EnginesSection model={model} />,
   "Auto routing": () => <RoutingSection client={client} />,

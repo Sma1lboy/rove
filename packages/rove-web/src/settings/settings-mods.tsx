@@ -16,7 +16,7 @@ export interface ModRow {
   readonly name?: string
   readonly description?: string
   readonly icon?: string
-  readonly declares?: unknown
+  readonly declares?: { readonly widgets?: number } | null
   readonly version?: string
   readonly enabled: boolean
   readonly linked?: boolean

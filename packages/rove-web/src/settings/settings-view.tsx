@@ -35,6 +35,7 @@ import {
 import { staleClass } from "../ui/stale.tsx"
 import { UsageChips } from "../usage/usage-view.tsx"
 import { VoiceSection } from "../voice/settings-voice.tsx"
+import { WidgetsSection } from "../widgets/widgets-section.tsx"
 import { AboutSection } from "./settings-about.tsx"
 import { AppearanceSection } from "./settings-appearance.tsx"
 import { BrowserSettingsSection } from "./settings-browser.tsx"
@@ -64,6 +65,7 @@ const BODY: Record<SettingsSection, (model: AppModel) => ReactNode> = {
   appearance: (m) => <AppearanceSection model={m} />,
   browser: () => <BrowserSettingsSection />,
   notifications: (m) => <NotificationsSection model={m} />,
+  widgets: (m) => <WidgetsSection client={m.client} />,
   keys: (m) => <KeysSection model={m} />,
   engines: (m) => <EnginesSection model={m} />,
   autoRouting: (m) => <RoutingSection client={m.client} />,

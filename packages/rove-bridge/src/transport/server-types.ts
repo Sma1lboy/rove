@@ -17,6 +17,7 @@ import type { PtyHostClient, TerminalForwarder } from "../feeds/terminal.ts"
 import type { TranscriptFeed } from "../feeds/transcript-feed.ts"
 import type { BridgeApi, OpTable } from "../ops/types.ts"
 import type { RoveOps } from "../rove-ops.ts"
+import type { WidgetHub } from "../widgets/hub.ts"
 import type { LocalPortProxy, ProxyWsConn } from "./local-proxy.ts"
 import type { Peer } from "./peer.ts"
 import type { PairedPhone } from "./protocol.ts"
@@ -65,6 +66,7 @@ export interface BridgeDeps {
   readonly signIn?: SignIn
   readonly publicHost?: string | null
   readonly push?: Pick<PushHub, "publicKey" | "subscribe" | "unsubscribe" | "subscribed" | "setVisible">
+  readonly widgets?: Pick<WidgetHub, "subscribe" | "allow" | "stop" | "refresh">
   readonly tokenInQuery?: boolean
   readonly localProxy?: LocalPortProxy
 }

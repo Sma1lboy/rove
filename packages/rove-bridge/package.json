@@ -24,6 +24,7 @@
     "@sma1lboy/rove-client": "workspace:*",
     "@sma1lboy/rove-core": "workspace:*",
     "@sma1lboy/rove-daemon": "workspace:*",
+    "@sma1lboy/rove-mod-sdk": "workspace:*",
     "rove-lark": "workspace:*",
     "rove-weixin": "workspace:*",
     "uqr": "^0.1.3"
