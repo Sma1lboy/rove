@@ -3,8 +3,8 @@
     "ref": "Sma1lboy/rove-mods/github-flow",
     "id": "rove.github-flow",
     "name": "GitHub Flow",
-    "version": "0.4.0",
-    "minRove": "0.9.317",
+    "version": "0.5.2",
+    "minRove": "0.9.334",
     "description": "A board of a repo's open issues and PRs by step, with the session working on each. Dispatch an issue to a new session.",
     "icon": "https://raw.githubusercontent.com/Sma1lboy/rove-mods/HEAD/github-flow/icon.svg",
     "kinds": [

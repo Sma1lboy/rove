@@ -4796,6 +4796,7 @@
     "dir": null
   },
   "bots.endpoint": { "baseUrl": "", "model": "", "keyHint": "" },
+  "bots.engines": { "engines": ["claude", "codex"], "defaultEngine": "claude" },
   "browser.ports": {
     "ports": []
   },
