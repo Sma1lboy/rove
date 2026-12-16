@@ -14,7 +14,7 @@ import { loadModPages } from "../pages/load-mod-pages"
 import { registerModsPage } from "../pages/mods-pages"
 import { WorkspaceRoot } from "./host"
 import type { BootDialogs } from "./host-pages"
-import { followRemoteActivity } from "./row-status-sync"
+import { followRemoteActivity } from "./sidebar/row-status-sync"
 
 export async function startWorkspaceHost(
   opts: BootDialogs & { readonly daemon?: Promise<RoveDaemonClient>; readonly afterFirstFrame?: () => void } = {},

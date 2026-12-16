@@ -7,7 +7,7 @@ import { isDirty as landIsDirty } from "@sma1lboy/rove-core/orchestrator/land-pr
 import { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
 import { smallIgnoredPaths } from "@sma1lboy/rove-core/orchestrator/worktree/salvage-ignored.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { collectOrphans, markedPids } from "../../src/cli/doctor-orphans.ts"
+import { collectOrphans, markedPids } from "../../src/cli/doctor/doctor-orphans.ts"
 
 const GIT_ENV = {
   ...process.env,

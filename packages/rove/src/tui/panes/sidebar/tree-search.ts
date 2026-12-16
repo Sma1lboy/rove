@@ -1,8 +1,8 @@
 import { repoBasename } from "@sma1lboy/rove-client/sidebar/groups.ts"
-import { isNamedDir } from "@sma1lboy/rove-client/sidebar/tree-labels.ts"
+import { isNamedDir, worktreeRowLabel } from "@sma1lboy/rove-client/sidebar/tree-labels.ts"
 import { fuzzyMatch } from "@sma1lboy/rove-core/lib/fuzzy.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
-import { type TreeRow, worktreeRowLabel } from "./tree-core"
+import type { TreeRow } from "./tree-core"
 
 function rowHaystacks(row: TreeRow, liveBranch?: (task: Task) => string): readonly string[] {
   if (row.kind === "project") return [row.label]

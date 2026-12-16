@@ -23,8 +23,8 @@ import { tabPtyKeyFor } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { defaultApiRuntime } from "../api/runtime.ts"
-import { ApiError } from "../api/types.ts"
+import { defaultApiRuntime } from "../api/runtime/runtime.ts"
+import { ApiError } from "../api/verbs/types.ts"
 import { COSMETIC_COMMANDS, type TmuxCommand, encodeKeys, expandFormat, lastValue, parseTmuxArgv } from "./parse.ts"
 
 export interface ShimIo {

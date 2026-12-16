@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { RenderCell } from "@gespenst/core"
-import { type LinkViewportLike, attachGhosttyLinks, findGhosttyLinkAt } from "../src/term-ghostty-links.ts"
+import { type LinkViewportLike, attachGhosttyLinks, findGhosttyLinkAt } from "../src/terminal/term-ghostty-links.ts"
 
 const PLAIN_STYLE = {
   bold: false,

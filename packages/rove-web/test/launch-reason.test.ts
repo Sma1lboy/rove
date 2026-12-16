@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { launchReason } from "../src/launch-reason.ts"
+import { launchReason } from "../src/new-session/launch-reason.ts"
 
 describe("a failed launch names the cause first and keeps git's output below it", () => {
   test("a known git failure becomes one short sentence, the raw lines kept apart", () => {

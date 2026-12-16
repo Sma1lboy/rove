@@ -18,7 +18,7 @@ vi.mock("@sma1lboy/rove-core/orchestrator/index/store.ts", () => ({
   },
 }))
 
-import { runExportSubcommand } from "../../src/cli/export-cmd.ts"
+import { runExportSubcommand } from "../../src/cli/commands/export-cmd.ts"
 
 function task(overrides: Partial<Task> = {}): Task {
   return {

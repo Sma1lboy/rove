@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
-import { matchesSession, sessionRepos, sessionRows } from "../src/sessions-data.ts"
+import { matchesSession, sessionRepos, sessionRows } from "../src/sessions/sessions-data.ts"
 
 const row = (id: string, over: Partial<TaskRow> = {}): TaskRow =>
   ({ id, label: id, repo: "/r/app", kind: "task", updatedAt: "2026-11-01T00:00:00Z", ...over }) as TaskRow

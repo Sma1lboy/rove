@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
-import { BotHello } from "../src/bot-hello.tsx"
+import { BotHello } from "../src/bots/bot-hello.tsx"
 import { locale } from "../src/i18n/index.ts"
 
 const was = locale.get()

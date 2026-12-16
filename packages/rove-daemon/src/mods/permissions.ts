@@ -1,5 +1,5 @@
 import { chmodSync } from "node:fs"
-import { OWNER_ONLY_DIR_MODE, OWNER_ONLY_FILE_MODE } from "../daemon/owner-only.ts"
+import { OWNER_ONLY_DIR_MODE, OWNER_ONLY_FILE_MODE } from "../daemon/infra/owner-only.ts"
 import { modConfigDir, modDataDir, modLogPath, modRegistryPath, modStateDir, modsRootDir } from "./mod-paths.ts"
 import { loadModRegistry } from "./registry.ts"
 

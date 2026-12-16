@@ -1,43 +1,8 @@
-import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import type { HookEditOutcome } from "./json-hooks.ts"
+import { type EngineHookAdapter, type EngineSessionRef, NoopHookAdapter } from "./hook-adapter-base.ts"
 import { engineEntry, identifiableEngineIds } from "./registry.ts"
 
-export interface EngineSessionRef {
-  readonly sessionId: string
-  readonly transcriptPath?: string
-}
-
-export interface EngineHookAdapter {
-  readonly vendor: VendorId
-  readonly setupCommand?: string
-  supportsHooks(): boolean
-  globalSettingsPath(): string
-  activityDetailFromPayload(
-    kind: EngineActivityKind,
-    payload: Record<string, unknown>,
-  ): EngineActivityDetail | undefined
-  sessionFromPayload(payload: Record<string, unknown>): EngineSessionRef | undefined
-  isUnattendedSession?(env: NodeJS.ProcessEnv): boolean
-  installActivityHooks(
-    settingsFilePath: string,
-    opts?: {
-      toolEvents?: boolean
-      quiet?: boolean
-    },
-  ): Promise<HookEditOutcome>
-  externallyManagedHooks?(): Promise<{ readonly notice?: string } | undefined>
-  removeActivityHooks(settingsFilePath: string): Promise<void>
-
-  supportsWorktreeSync(): boolean
-  removeWorktreeSyncHook(settingsFilePath: string): Promise<void>
-
-  removeWorktreeWatchHook(settingsFilePath: string): Promise<void>
-
-  cwdFromPayload?(payload: Record<string, unknown>): string | undefined
-
-  hookConfigRefusal?(raw: string): string | undefined
-}
+export { type EngineHookAdapter, type EngineSessionRef, NoopHookAdapter }
 
 export function createEngineHookAdapter(vendor: VendorId): EngineHookAdapter {
   return engineEntry(vendor).createHookAdapter()
@@ -47,29 +12,4 @@ export function activityHookAdapters(): readonly EngineHookAdapter[] {
   return identifiableEngineIds()
     .map((vendor) => createEngineHookAdapter(vendor))
     .filter((adapter) => adapter.supportsHooks())
-}
-
-export class NoopHookAdapter implements EngineHookAdapter {
-  constructor(readonly vendor: VendorId) {}
-  supportsHooks(): boolean {
-    return false
-  }
-  globalSettingsPath(): string {
-    return ""
-  }
-  activityDetailFromPayload(): EngineActivityDetail | undefined {
-    return undefined
-  }
-  sessionFromPayload(): EngineSessionRef | undefined {
-    return undefined
-  }
-  async installActivityHooks(): Promise<HookEditOutcome> {
-    return { ok: true }
-  }
-  async removeActivityHooks(): Promise<void> {}
-  supportsWorktreeSync(): boolean {
-    return false
-  }
-  async removeWorktreeSyncHook(): Promise<void> {}
-  async removeWorktreeWatchHook(): Promise<void> {}
 }

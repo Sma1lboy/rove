@@ -1,6 +1,6 @@
 import type { SelfRefreshInputs } from "@sma1lboy/rove-api/cli/self-relaunch.ts"
 import { describe, expect, it, vi } from "vitest"
-import { selfRefreshAction } from "../../src/tui-react/workspace/self-refresh-action.ts"
+import { selfRefreshAction } from "../../src/tui-react/workspace/actions/self-refresh-action.ts"
 
 const skewed: SelfRefreshInputs = {
   daemonVersion: "0.9.160",

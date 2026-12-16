@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { type MockInstance, afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { runRepoSubcommand } from "../../src/cli/repo-cmd.ts"
+import { runRepoSubcommand } from "../../src/cli/commands/repo-cmd.ts"
 
 let home: string
 let repo: string

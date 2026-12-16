@@ -1,7 +1,6 @@
 /** @jsxImportSource @opentui/react */
 
-import type { DiffRenderable, RGBA } from "@opentui/core"
-import { CodeRenderable } from "@opentui/core"
+import { CodeRenderable, type DiffRenderable, type RGBA } from "@opentui/core"
 import { bindByIds, findBinding } from "@sma1lboy/rove-client/keys/keybindings.ts"
 import {
   type DiffReviewApi,
@@ -71,6 +70,36 @@ function paintColor(kind: ReviewPaintKind, theme: Theme, own: RowColor): RowColo
 function restoreRowColor(diff: DiffRenderable, row: DiffRow | undefined, index: number): void {
   if (row) diff.setLineColor(index, rowColor(diff, row))
   else diff.clearLineColor(index)
+}
+
+function DiffReviewFooter(props: {
+  comments: readonly { readonly filePath: string; readonly sent?: boolean }[]
+  relPath: string
+  focused: boolean
+  unsent: number
+}) {
+  const { theme } = useTheme()
+  const t = useT()
+  const here = props.comments.filter((c) => c.filePath === props.relPath).length
+  return (
+    <box
+      flexDirection="row"
+      justifyContent="space-between"
+      paddingLeft={1}
+      paddingRight={1}
+      flexShrink={0}
+      backgroundColor={theme.background}
+    >
+      <text fg={props.unsent > 0 ? theme.warning : theme.textMuted} wrapMode="none">
+        {here === props.comments.length
+          ? t("ops.preview.review.count", { total: props.comments.length, unsent: props.unsent })
+          : t("ops.preview.review.countElsewhere", { here, total: props.comments.length, unsent: props.unsent })}
+      </text>
+      <text fg={theme.textMuted} wrapMode="none">
+        {props.focused ? t("ops.preview.review.keysHint", reviewKeyCaps()) : t("ops.preview.review.focusHint")}
+      </text>
+    </box>
+  )
 }
 
 export function useDiffReview(args: {
@@ -166,26 +195,13 @@ export function useDiffReview(args: {
     }),
   }))
 
-  const unsent = unsentComments(comments).length
-  const here = comments.filter((c) => c.filePath === args.relPath).length
   const footer = enabled ? (
-    <box
-      flexDirection="row"
-      justifyContent="space-between"
-      paddingLeft={1}
-      paddingRight={1}
-      flexShrink={0}
-      backgroundColor={theme.background}
-    >
-      <text fg={unsent > 0 ? theme.warning : theme.textMuted} wrapMode="none">
-        {here === comments.length
-          ? t("ops.preview.review.count", { total: comments.length, unsent })
-          : t("ops.preview.review.countElsewhere", { here, total: comments.length, unsent })}
-      </text>
-      <text fg={theme.textMuted} wrapMode="none">
-        {args.focused ? t("ops.preview.review.keysHint", reviewKeyCaps()) : t("ops.preview.review.focusHint")}
-      </text>
-    </box>
+    <DiffReviewFooter
+      comments={comments}
+      relPath={args.relPath}
+      focused={args.focused}
+      unsent={unsentComments(comments).length}
+    />
   ) : null
   return { footer }
 }

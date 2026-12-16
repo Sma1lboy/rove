@@ -1,4 +1,4 @@
-import { type IpcMainInvokeEvent, ipcMain, session, shell } from "electron"
+import { session, shell } from "electron"
 import {
   checkSafariFullDiskAccess,
   clearSessionCookiesSafe,
@@ -10,29 +10,12 @@ import {
 } from "./browser-cookies"
 import { BROWSER_PARTITION, type BrowserManager } from "./browser-manager"
 import type { BrowserBounds, BrowserImportSourceId, BrowserOwner } from "./browser-protocol"
+import { createAuthorizedRendererIpc } from "./renderer-ipc"
 
 const FULL_DISK_ACCESS_SETTINGS_URL = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles"
 
 export function registerBrowserRendererIpc(manager: BrowserManager, allowedOrigin: () => string | null): void {
-  const assertAllowed = (event: IpcMainInvokeEvent): void => {
-    const expected = allowedOrigin()
-    const url = event.senderFrame?.url
-    if (!expected || !url) throw new Error("unauthorized browser IPC sender")
-    let actual: string
-    try {
-      actual = new URL(url).origin
-    } catch {
-      throw new Error("unauthorized browser IPC sender")
-    }
-    if (actual !== expected) throw new Error("unauthorized browser IPC sender")
-  }
-  const handle = <Args extends unknown[], R>(channel: string, fn: (...args: Args) => Promise<R> | R): void => {
-    ipcMain.removeHandler(channel)
-    ipcMain.handle(channel, (event, ...args) => {
-      assertAllowed(event)
-      return fn(...(args as Args))
-    })
-  }
+  const { handle } = createAuthorizedRendererIpc(allowedOrigin, "unauthorized browser IPC sender")
   handle("rove-browser:attach", (opts: { panelKey: string; taskId?: string; url?: string; adoptTabId?: string }) =>
     manager.attachPanelTab(opts),
   )

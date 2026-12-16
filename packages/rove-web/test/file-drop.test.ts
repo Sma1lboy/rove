@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { fileTargets } from "../src/attachments.tsx"
+import { fileTargets } from "../src/transcript/attachments.tsx"
 
 const box = { getBoundingClientRect: () => ({ left: 0, top: 0, right: 100, bottom: 50 }) }
 const drag = (types: string[], files: File[] = [], at = { x: 10, y: 10 }) => {

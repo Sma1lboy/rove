@@ -5,7 +5,7 @@ import {
   disconnectChatConnector,
   updateChatConnector,
 } from "@sma1lboy/rove/src/connectors/registry.ts"
-import { BridgeError, optStr, str } from "../protocol.ts"
+import { BridgeError, optStr, str } from "../transport/protocol.ts"
 import type { OpTable } from "./types.ts"
 
 function botOfTask(taskId: string): string {

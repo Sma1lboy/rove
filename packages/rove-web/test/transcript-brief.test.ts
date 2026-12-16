@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { EMPTY, addPage, briefCommand, toolBrief } from "../src/transcript-data.ts"
+import { EMPTY, addPage, briefCommand, toolBrief } from "../src/transcript/transcript-data.ts"
 
 test("a command reads as its point: no leading cd or env, a heredoc counted, long paths by their tails", () => {
   expect(briefCommand("cd /Users/me/code/rove-6f7d/packages/rove && git status -sb | head -15")).toBe(

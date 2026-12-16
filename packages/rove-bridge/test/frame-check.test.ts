@@ -9,7 +9,7 @@ import {
   probeFrame,
   refusedAddress,
 } from "@sma1lboy/rove-daemon/daemon/frame-check"
-import { panelOps } from "../src/ops/panel.ts"
+import { panelOps } from "../src/ops/session/panel.ts"
 
 describe("addresses the probe will not connect to", () => {
   test.each([

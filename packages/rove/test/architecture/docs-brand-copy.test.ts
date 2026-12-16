@@ -12,7 +12,7 @@ const ALLOWED_HITS: Array<(line: string) => boolean> = [
   (line) => /^packages\/[^/]+\/CHANGELOG\.md:/.test(line),
   (line) => line.startsWith("docs/agents/dev-loop.md:") && line.includes("frozen at 0.9.64"),
   (line) =>
-    line.startsWith("packages/rove-daemon/src/daemon/pre-rename-runtime.ts:") &&
+    line.startsWith("packages/rove-daemon/src/daemon/infra/pre-rename-runtime.ts:") &&
     line.includes("const LEGACY_PRE_RENAME_RUNTIME_NAME ="),
 ]
 

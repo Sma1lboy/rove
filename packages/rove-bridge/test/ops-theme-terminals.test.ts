@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { DetectedTerminalTheme } from "@sma1lboy/rove-core/theme/terminal-detect.ts"
 import { themeFromTerminalScheme } from "@sma1lboy/rove-core/theme/terminal-scheme.ts"
-import { type TerminalThemeDeps, createTerminalThemeOps } from "../src/ops/theme-terminals.ts"
+import { type TerminalThemeDeps, createTerminalThemeOps } from "../src/ops/theme/theme-terminals.ts"
 import type { Args, BridgeApi, OpTable } from "../src/ops/types.ts"
 
 const api: BridgeApi = { verb: async () => ({}) as never, rpc: async () => ({}) as never }

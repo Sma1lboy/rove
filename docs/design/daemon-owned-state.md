@@ -19,7 +19,7 @@ TUI's kv layer read the file once at start, so a change made from a shell,
 the web or a phone stayed invisible until restart, and a TUI writing a whole
 list key from its stale copy could erase it.
 
-- `rove-daemon/src/daemon/state-watcher.ts` stat-polls the file and publishes
+- `rove-daemon/src/daemon/runtime/state-watcher.ts` stat-polls the file and publishes
   it whole (minus `terminalTabs.*`, which the tab store publishes, and
   `lastActive.taskId`, which every task switch writes and only boot reads) on
   `state` after every change, whoever made it. The last value replays to a late

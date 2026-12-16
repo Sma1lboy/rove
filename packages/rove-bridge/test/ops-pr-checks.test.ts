@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { type PrChecksDeps, checkState, prChecksOps } from "../src/ops/pr-checks.ts"
+import { type PrChecksDeps, checkState, prChecksOps } from "../src/ops/git/pr-checks.ts"
 import { T, fakeApi } from "./task-ops-harness.ts"
 
 const URL = (run: string) => `https://github.com/o/r/actions/runs/${run}/job/9`

@@ -3,18 +3,18 @@ import { existsSync } from "node:fs"
 import { readdir, rename, rm, stat } from "node:fs/promises"
 import { basename, delimiter, dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
-import { logDaemonInfo } from "../daemon/crash-log.ts"
-import { isProcessAlive, stopDaemonProcess } from "../daemon/lifecycle.ts"
+import { logDaemonInfo } from "../daemon/infra/crash-log.ts"
 import {
   defaultPtyFreezeDir,
   defaultPtyHostLogPath,
   defaultPtyHostPidPath,
   defaultPtyHostSocketPath,
-} from "../daemon/paths.ts"
-import { isUnderKey } from "../daemon/pty-alias.ts"
-import { FREEZE_TTL_MS } from "../daemon/pty-freeze-store.ts"
-import type { PtySessionInfo } from "../daemon/pty-observability.ts"
-import { readPidFile } from "../daemon/socket-guard.ts"
+} from "../daemon/infra/paths.ts"
+import { isUnderKey } from "../daemon/pty/pty-alias.ts"
+import { FREEZE_TTL_MS } from "../daemon/pty/pty-freeze-store.ts"
+import type { PtySessionInfo } from "../daemon/pty/pty-observability.ts"
+import { isProcessAlive, stopDaemonProcess } from "../daemon/runtime/lifecycle.ts"
+import { readPidFile } from "../daemon/runtime/socket-guard.ts"
 import { type DaemonSocketState, probeDaemonSocket, resolveRoveSpawn, testDaemonResponds } from "./daemon-process.ts"
 import { spawnDetachedDaemon } from "./detached-spawn.ts"
 import { RoveDaemonClient } from "./index.ts"

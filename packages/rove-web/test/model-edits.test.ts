@@ -52,7 +52,7 @@ function modelHarness() {
 }
 
 test("an archived row leaves when clicked, stays gone through a push read before the daemon applied it, and returns if refused", async () => {
-  const { archiveEdit } = await import("../src/optimistic.ts")
+  const { archiveEdit } = await import("../src/lib/optimistic.ts")
   const { model, calls, push } = modelHarness()
   const served = { tasks: [{ id: "A" }, { id: "B", parentTaskId: "A" }, { id: "C" }], attention: [] }
   calls[0].resolve(served)
@@ -83,7 +83,7 @@ test("an archived row leaves when clicked, stays gone through a push read before
 })
 
 test("a done archive stays hidden through pushes that still list the row, as another machine's list arrives late", async () => {
-  const { archiveEdit } = await import("../src/optimistic.ts")
+  const { archiveEdit } = await import("../src/lib/optimistic.ts")
   const { model, calls, push } = modelHarness()
   const stale = { tasks: [{ id: "far", machine: { id: "win", label: "win" } }, { id: "C" }], attention: [] }
   calls[0].resolve(stale)
@@ -100,7 +100,7 @@ test("a done archive stays hidden through pushes that still list the row, as ano
 })
 
 test("archiving a row alone leaves its children listed, one level up", async () => {
-  const { archiveEdit } = await import("../src/optimistic.ts")
+  const { archiveEdit } = await import("../src/lib/optimistic.ts")
   const edited = archiveEdit(
     "A",
     true,
@@ -161,8 +161,8 @@ test("a patch changes the rows it names; one that starts from another revision a
 })
 
 test("archiving or deleting a project's first row keeps the project in place before the daemon answers", async () => {
-  const { archiveEdit, taskEdit } = await import("../src/optimistic.ts")
-  const { groupByProject } = await import("../src/rail.ts")
+  const { archiveEdit, taskEdit } = await import("../src/lib/optimistic.ts")
+  const { groupByProject } = await import("../src/rail/rail.ts")
   const row = (id: string, repo: string, order: number) => ({ id, repo, kind: "dir", rank: order, order }) as never
   const payload = {
     tasks: [row("a1", "/a", 0), row("b", "/b", 1), row("a2", "/a", 2), row("a3", "/a", 3)],

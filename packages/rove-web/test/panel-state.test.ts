@@ -24,7 +24,7 @@ Object.defineProperty(globalThis, "window", {
   writable: true,
   value: { innerWidth: 1440, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) },
 })
-const { closePanelColumn, launchPanel, openFile, panelShown } = await import("../src/panel-state.ts")
+const { closePanelColumn, launchPanel, openFile, panelShown } = await import("../src/panels/panel-state.ts")
 
 test("a task's panel is its own: another task opening or closing one changes nothing for it", () => {
   openFile("A", "README.md")
@@ -60,7 +60,7 @@ test("the panel shows only beside its task: the New session composer and a page 
 })
 
 test("the phone opens a session tab on the terminal until a view is picked there", async () => {
-  const { narrowView, openNarrowView, pickNarrowView } = await import("../src/panel-layout.ts")
+  const { narrowView, openNarrowView, pickNarrowView } = await import("../src/panels/panel-layout.ts")
   openNarrowView("D", "tab-1")
   expect(narrowView.get()).toBe("terminal")
 

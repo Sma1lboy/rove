@@ -1,14 +1,14 @@
 import { describe, expect, test } from "bun:test"
 import type { RowStatus, TaskRow } from "rove-bridge/protocol"
-import { displayLine, noteRange, parseUnifiedDiff } from "../src/diff.ts"
-import { dotLevels, dotsMove } from "../src/dot-levels.ts"
-import { visibleTree } from "../src/file-tree.ts"
+import { displayLine, noteRange, parseUnifiedDiff } from "../src/diff/diff.ts"
 import { en, zh } from "../src/i18n/index.ts"
-import { compactAge, inboxBadge, isRoutineState, nextAttention } from "../src/inbox.ts"
-import { prEntries, prRepo } from "../src/pr-chip.tsx"
-import { leadPrMark, needsPerson, prMark, sessionPrMark, statusMark } from "../src/rail-glyphs.ts"
-import { groupByProject, navRows } from "../src/rail.ts"
-import { tokenFromInput } from "../src/token-input.ts"
+import { compactAge, inboxBadge, isRoutineState, nextAttention } from "../src/inbox/inbox.ts"
+import { dotLevels, dotsMove } from "../src/lib/dot-levels.ts"
+import { leadPrMark, needsPerson, prMark, sessionPrMark, statusMark } from "../src/rail/rail-glyphs.ts"
+import { groupByProject, navRows } from "../src/rail/rail.ts"
+import { prEntries, prRepo } from "../src/review/pr-chip.tsx"
+import { visibleTree } from "../src/sessions/file-tree.ts"
+import { tokenFromInput } from "../src/transcript/token-input.ts"
 
 const TOKEN = "a".repeat(43)
 

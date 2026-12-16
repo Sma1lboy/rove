@@ -1,6 +1,12 @@
 import { expect, test } from "bun:test"
 import type { Terminal } from "@xterm/xterm"
-import { attachDictationGuard, compositionFix, editBytes, inputFix, pasteStaysEditable } from "../src/term-dictation.ts"
+import {
+  attachDictationGuard,
+  compositionFix,
+  editBytes,
+  inputFix,
+  pasteStaysEditable,
+} from "../src/terminal/term-dictation.ts"
 
 const DEL = "\x7f"
 

@@ -5,7 +5,7 @@
 
 ## Context
 
-`packages/rove-daemon/src/daemon/handlers.ts`, `handler-validators.ts`, `direct-link.ts`, and `handlers-*.ts` implement the daemon's RPC dispatch and handlers. These rules were comments in that code until ADR 0004 moved them here. Issue done-mirror ownership is in [ADR 0001](./0001-issue-done-mirror-stays-in-daemon-handler.md), long-run controls in [`docs/design/long-run-controls.md`](../design/long-run-controls.md), field-notes storage in [`docs/design/dispatcher.md`](../design/dispatcher.md), and daemon stores and lifecycle in [ADR 0015](./0015-daemon-stores-and-lifecycle.md).
+`packages/rove-daemon/src/daemon/handlers/handlers.ts`, `handler-validators.ts`, `direct-link.ts`, and `handlers-*.ts` implement the daemon's RPC dispatch and handlers. These rules were comments in that code until ADR 0004 moved them here. Issue done-mirror ownership is in [ADR 0001](./0001-issue-done-mirror-stays-in-daemon-handler.md), long-run controls in [`docs/design/long-run-controls.md`](../design/long-run-controls.md), field-notes storage in [`docs/design/dispatcher.md`](../design/dispatcher.md), and daemon stores and lifecycle in [ADR 0015](./0015-daemon-stores-and-lifecycle.md).
 
 ## Decision
 

@@ -8,7 +8,7 @@ import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orc
 import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { WorkspaceRoot } from "../../src/tui-react/workspace/host"
-import { setUiEventReporter } from "../../src/tui-react/workspace/terminal-tabs-shared"
+import { setUiEventReporter } from "../../src/tui-react/workspace/tabs/terminal-tabs-shared"
 import { act, renderComponent, waitForFrameText } from "./harness"
 
 let previousHome: string | undefined

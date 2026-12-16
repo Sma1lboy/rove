@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { marked } from "../src/bot-group-search.tsx"
+import { marked } from "../src/bots/bot-group-search.tsx"
 
 test("a search result marks each word that was searched, whatever its case, and leaves the rest as written", () => {
   expect(marked("Ship QA-77 before qa-77b", "qa-77")).toEqual([

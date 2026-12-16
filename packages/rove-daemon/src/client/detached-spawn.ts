@@ -1,8 +1,8 @@
 import { type StdioOptions, spawn } from "node:child_process"
 import { appendFileSync, closeSync, mkdirSync, openSync } from "node:fs"
 import { dirname } from "node:path"
-import { defaultDaemonSocketPath, defaultPtyHostSocketPath } from "../daemon/paths.ts"
-import { ptyJobLaunch, withoutPtyJob } from "../daemon/win-pty-job.ts"
+import { defaultDaemonSocketPath, defaultPtyHostSocketPath } from "../daemon/infra/paths.ts"
+import { ptyJobLaunch, withoutPtyJob } from "../daemon/pty/win-pty-job.ts"
 import { RoveDaemonClient } from "./index.ts"
 import { spawnWindowsDetached } from "./win-detached-launch.ts"
 

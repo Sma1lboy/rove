@@ -5,8 +5,10 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { waitForFrameText } from "./harness"
 
+type CloseMod = typeof import("../../src/tui-react/workspace/tabs/terminal-tabs-close.ts")
+
 let home: string
-let releaseClosedTabPtys: typeof import("../../src/tui-react/workspace/terminal-tabs-close.ts").releaseClosedTabPtys
+let releaseClosedTabPtys: CloseMod["releaseClosedTabPtys"]
 const saved: Record<string, string | undefined> = {}
 
 beforeAll(async () => {
@@ -14,7 +16,7 @@ beforeAll(async () => {
   for (const key of ["ROVE_HOME_DIR", "ROVE_HOME_DIR"]) saved[key] = process.env[key]
   process.env.ROVE_HOME_DIR = home
   process.env.ROVE_HOME_DIR = home
-  ;({ releaseClosedTabPtys } = await import("../../src/tui-react/workspace/terminal-tabs-close.ts"))
+  ;({ releaseClosedTabPtys } = await import("../../src/tui-react/workspace/tabs/terminal-tabs-close.ts"))
 })
 
 afterAll(() => {

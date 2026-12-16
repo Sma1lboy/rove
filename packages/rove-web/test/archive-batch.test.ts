@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test"
 import type { TaskRow } from "rove-bridge/protocol"
-import { archiveBatch, archivePlan, archiveRisk } from "../src/archive-batch.ts"
 import { t } from "../src/i18n/index.ts"
 import type { AppModel } from "../src/model.ts"
+import { archiveBatch, archivePlan, archiveRisk } from "../src/rail/archive-batch.ts"
 
 function fixture(rows: Partial<TaskRow>[]) {
   const writes: unknown[] = []

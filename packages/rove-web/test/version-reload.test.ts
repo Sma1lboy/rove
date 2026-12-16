@@ -1,13 +1,13 @@
 import { expect, test } from "bun:test"
 import type { BridgeClient, ConnView } from "../src/bridge.ts"
-import { createStore } from "../src/store.ts"
 import {
   importOutsideBuild,
   reloadOnStaleChunk,
   requireChunk,
   versionAction,
   watchBridgeVersion,
-} from "../src/version-reload.ts"
+} from "../src/desktop/version-reload.ts"
+import { createStore } from "../src/store.ts"
 
 test("the first hello names the version the page was served with", () => {
   expect(versionAction(null, "0.9.264", null)).toBe("adopt")

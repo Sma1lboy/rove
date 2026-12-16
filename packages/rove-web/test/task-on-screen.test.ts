@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { taskOnScreen } from "../src/layout.ts"
+import { taskOnScreen } from "../src/shell/layout.ts"
 
 test("a task behind New session or a page is not viewed, so its unread mark stays, on a wide screen too", () => {
   expect(taskOnScreen(null, false, false)).toBe(true)

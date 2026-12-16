@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
-import { prefsStore } from "../prefs.ts"
-import { whenPainted } from "../term-painted.ts"
+import { prefsStore } from "../settings/prefs.ts"
+import { whenPainted } from "../terminal/term-painted.ts"
 import { reducedMotion } from "../ui.ts"
 import { DITHER_WAVE } from "./shell.ts"
 

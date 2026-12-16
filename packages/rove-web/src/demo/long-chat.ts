@@ -1,4 +1,4 @@
-import type { RawMessage, ReadReply, TranscriptUpdateEvent } from "../transcript-data.ts"
+import type { RawMessage, ReadReply, TranscriptUpdateEvent } from "../transcript/transcript-data.ts"
 
 const asked = Number(new URLSearchParams(globalThis.location?.search ?? "").get("long"))
 export const LONG_CHAT = {

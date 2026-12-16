@@ -13,7 +13,7 @@ beforeAll(() => {
   })
 })
 beforeEach(() => items.clear())
-const load = () => import("../src/login.ts")
+const load = () => import("../src/relay/login.ts")
 const TOKEN = "k".repeat(43)
 
 const reply =
@@ -37,7 +37,7 @@ describe("login screen state", () => {
 
   test("a right password stores the token where a #token= link goes; a wrong one stores nothing", async () => {
     const { submitPassword } = await load()
-    const { storedToken } = await import("../src/auth.ts")
+    const { storedToken } = await import("../src/relay/auth.ts")
     expect((await submitPassword("x", reply(401, { error: "login failed" }))).kind).toBe("wrong")
     expect(storedToken()).toBeNull()
     expect(await submitPassword("x", reply(200, { token: TOKEN }))).toEqual({ kind: "ok", token: TOKEN })
@@ -53,7 +53,7 @@ describe("login screen state", () => {
 
   test("sign out forgets the token and revokes it with the bridge", async () => {
     const { signOut } = await load()
-    const { saveToken, storedToken } = await import("../src/auth.ts")
+    const { saveToken, storedToken } = await import("../src/relay/auth.ts")
     saveToken(TOKEN)
     const sent: Array<{ url: string; auth: string | null }> = []
     await signOut(async (url, init) => {

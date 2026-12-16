@@ -6,10 +6,13 @@ import { CLIENT_SRC, CORE_SRC } from "../core-package.ts"
 
 const SRC_ROOT = fileURLToPath(new URL("../../src", import.meta.url))
 const RETIRED_ROOT = join(SRC_ROOT, "tmux")
-const LEGACY_COMPAT = join(SRC_ROOT, "cli", "legacy-tmux.ts")
-const LEGACY_IMPORTERS = new Set([join(SRC_ROOT, "cli", "doctor-cmd.ts"), join(SRC_ROOT, "cli", "reset-cmd.ts")])
+const LEGACY_COMPAT = join(SRC_ROOT, "cli", "doctor", "legacy-tmux.ts")
+const LEGACY_IMPORTERS = new Set([
+  join(SRC_ROOT, "cli", "doctor", "doctor-cmd.ts"),
+  join(SRC_ROOT, "cli", "commands", "reset-cmd.ts"),
+])
 const DIAGNOSTIC_NAMERS = new Set([
-  join(SRC_ROOT, "cli", "doctor-terminal.ts"),
+  join(SRC_ROOT, "cli", "doctor", "doctor-terminal.ts"),
   join(CORE_SRC, "engine", "tmux-shim-env.ts"),
 ])
 

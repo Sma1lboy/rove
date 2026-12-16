@@ -165,40 +165,149 @@ function attachImages(t: CoreTerminal): ImageFilter {
   })
 }
 
-async function handleMessage(msg: MainToWorker): Promise<void> {
-  if (msg.type === "init") {
-    const o = msg.options
-    const resolvedTheme = resolveTerminalTheme(o.theme)
-    const [nextRuntime, nextRenderer] = await Promise.all([
-      createCoreRuntime({ wasm: o.wasm, callbacksWasm: o.callbacksWasm }),
-      GhosttyRenderer.create(o.backgroundCanvases, o.textCanvas, o.metrics, resolvedTheme.background),
-    ])
-    runtime = nextRuntime
-    renderer = nextRenderer
-    terminal = runtime.createTerminal({
-      cols: o.cols,
-      rows: o.rows,
-      cellWidthPx: o.metrics.cellWidth,
-      cellHeightPx: o.metrics.cellHeight,
-      scrollbackLines: o.scrollbackLines,
-      theme: o.theme,
-      defaultCursorStyle: o.defaultCursorStyle,
-      defaultCursorBlink: o.defaultCursorBlink,
-    })
-    geometry = { cols: o.cols, rows: o.rows, cellWidth: o.metrics.cellWidth, cellHeight: o.metrics.cellHeight }
-    ext = await extendGhostty(runtime, terminal, o.callbacksWasm, () => geometry)
-    renderer.setLigatures(o.ligatures)
-    terminal.on("input", ({ data, source }) => {
-      const copy = data.slice().buffer
-      post({ type: "input", data: copy, source }, [copy])
-    })
-    terminal.on("clipboardWrite", (request) => post({ type: "clipboardWrite", request }))
-    images = attachImages(terminal)
-    renderer.onSurfaceChange((surfaceIndex) => post({ type: "surfaceChange", surfaceIndex }))
-    post({ type: "ready", backend: renderer.backend, surfaceIndex: renderer.surfaceIndex })
+async function handleInit(msg: Extract<MainToWorker, { type: "init" }>): Promise<void> {
+  const o = msg.options
+  const resolvedTheme = resolveTerminalTheme(o.theme)
+  const [nextRuntime, nextRenderer] = await Promise.all([
+    createCoreRuntime({ wasm: o.wasm, callbacksWasm: o.callbacksWasm }),
+    GhosttyRenderer.create(o.backgroundCanvases, o.textCanvas, o.metrics, resolvedTheme.background),
+  ])
+  runtime = nextRuntime
+  renderer = nextRenderer
+  terminal = runtime.createTerminal({
+    cols: o.cols,
+    rows: o.rows,
+    cellWidthPx: o.metrics.cellWidth,
+    cellHeightPx: o.metrics.cellHeight,
+    scrollbackLines: o.scrollbackLines,
+    theme: o.theme,
+    defaultCursorStyle: o.defaultCursorStyle,
+    defaultCursorBlink: o.defaultCursorBlink,
+  })
+  geometry = { cols: o.cols, rows: o.rows, cellWidth: o.metrics.cellWidth, cellHeight: o.metrics.cellHeight }
+  ext = await extendGhostty(runtime, terminal, o.callbacksWasm, () => geometry)
+  renderer.setLigatures(o.ligatures)
+  terminal.on("input", ({ data, source }) => {
+    const copy = data.slice().buffer
+    post({ type: "input", data: copy, source }, [copy])
+  })
+  terminal.on("clipboardWrite", (request) => post({ type: "clipboardWrite", request }))
+  images = attachImages(terminal)
+  renderer.onSurfaceChange((surfaceIndex) => post({ type: "surfaceChange", surfaceIndex }))
+  post({ type: "ready", backend: renderer.backend, surfaceIndex: renderer.surfaceIndex })
+}
+
+function renderImmediate(t: NonNullable<typeof terminal>, r: NonNullable<typeof renderer>): void {
+  const state = t.bufferState()
+  smoothScroll.clamp(state)
+  const offsetY = smoothScroll.pixelOffset(r.cellHeight)
+  r.render(t.viewport(), offsetY, readEdgeRow(t, state, offsetY))
+  post({ type: "rendered", state })
+}
+
+async function handleTheme(
+  t: NonNullable<typeof terminal>,
+  r: NonNullable<typeof renderer>,
+  msg: Extract<MainToWorker, { type: "theme" }>,
+): Promise<void> {
+  clearEdgeCache()
+  const wasLight = resolveTerminalTheme(t.theme).appearance === "light"
+  await t.setTheme(msg.theme)
+  const light = resolveTerminalTheme(t.theme).appearance === "light"
+  const report = light !== wasLight ? ext?.colorSchemeReport(light) : null
+  if (report) {
+    const data = new TextEncoder().encode(report).buffer as ArrayBuffer
+    post({ type: "input", data, source: "reply" }, [data])
+  }
+  if (!syncGate.holding && !isSyncMode(t)) renderImmediate(t, r)
+  else {
+    terminalDirty = true
+    needFullSnapshot = true
+  }
+  post({ type: "themed", requestId: msg.requestId })
+}
+
+function handleDispose(t: NonNullable<typeof terminal>, r: NonNullable<typeof renderer>): void {
+  syncGate.dispose()
+  smoothScroll.dispose()
+  clearEdgeCache()
+  terminalDirty = false
+  scrollOffsetDirty = false
+  for (const face of fontFaces.splice(0)) scope.fonts?.delete(face)
+  for (const w of waiters.splice(0)) w.reject(new Error("Terminal disposed"))
+  r.dispose()
+  t.dispose()
+  runtime?.dispose()
+  renderer = null
+  terminal = null
+  images = null
+  runtime = null
+}
+
+async function handleScrollMessage(
+  t: NonNullable<typeof terminal>,
+  msg: Extract<MainToWorker, { type: "scroll" | "scrollSmooth" | "scrollGlide" | "scrollSettle" | "scrollReset" }>,
+): Promise<void> {
+  if (msg.type === "scroll") {
+    smoothScroll.reset()
+    clearEdgeCache()
+    if (msg.delta === "top") t.scrollToTop()
+    else if (msg.delta === "bottom") t.scrollToBottom()
+    else t.scrollLines(msg.delta)
+    terminalDirty = true
+    await scheduleRender()
     return
   }
+  if (msg.type === "scrollSmooth") {
+    const step = smoothScroll.by(msg.delta, t)
+    if (step.scrolled) terminalDirty = true
+    if (step.carryChanged) scrollOffsetDirty = true
+    if (step.scrolled || step.carryChanged) void scheduleRender()
+    return
+  }
+  if (msg.type === "scrollGlide") return smoothScroll.glide(msg.delta)
+  if (msg.type === "scrollSettle") return smoothScroll.settle()
+  if (smoothScroll.reset()) {
+    clearEdgeCache()
+    scrollOffsetDirty = true
+    void scheduleRender()
+  }
+}
 
+async function handleInputMessage(
+  t: NonNullable<typeof terminal>,
+  r: NonNullable<typeof renderer>,
+  msg: Extract<
+    MainToWorker,
+    { type: "key" | "pointer" | "wheel" | "text" | "paste" | "clearSelection" | "selectAll" | "defaultCursor" }
+  >,
+): Promise<void> {
+  if (msg.type === "key") t.key(msg.input)
+  else if (msg.type === "pointer") {
+    clearEdgeCache()
+    const offsetY = smoothScroll.pixelOffset(r.cellHeight)
+    const input =
+      offsetY !== 0 ? { ...msg.input, y: Math.max(0, Math.min(r.height - 1, msg.input.y - offsetY)) } : msg.input
+    t.pointer(input)
+  } else if (msg.type === "wheel") {
+    smoothScroll.reset()
+    clearEdgeCache()
+    t.wheel(msg.input, msg.lines)
+  } else if (msg.type === "text") t.text(msg.data)
+  else if (msg.type === "paste") t.paste(msg.data)
+  else if (msg.type === "clearSelection") {
+    clearEdgeCache()
+    t.clearSelection()
+  } else if (msg.type === "selectAll") {
+    clearEdgeCache()
+    t.selectAll()
+  } else t.setDefaultCursor(msg.style, msg.blink)
+  terminalDirty = true
+  await scheduleRender()
+}
+
+async function handleMessage(msg: MainToWorker): Promise<void> {
+  if (msg.type === "init") return handleInit(msg)
   const t = terminal
   const r = renderer
   if (!t || !r) return
@@ -209,11 +318,7 @@ async function handleMessage(msg: MainToWorker): Promise<void> {
       if (images) images.write(bytes)
       else t.write(bytes)
       terminalDirty = true
-      if (syncGate.observeWrite(bytes, isSyncMode(t))) {
-        if (msg.requestId !== undefined) post({ type: "written", requestId: msg.requestId })
-        return
-      }
-      await scheduleRender()
+      if (!syncGate.observeWrite(bytes, isSyncMode(t))) await scheduleRender()
       if (msg.requestId !== undefined) post({ type: "written", requestId: msg.requestId })
       return
     }
@@ -234,82 +339,24 @@ async function handleMessage(msg: MainToWorker): Promise<void> {
       await scheduleRender()
       return
     case "key":
-      t.key(msg.input)
-      terminalDirty = true
-      await scheduleRender()
-      return
-    case "pointer": {
-      clearEdgeCache()
-      const offsetY = smoothScroll.pixelOffset(r.cellHeight)
-      const input =
-        offsetY !== 0 ? { ...msg.input, y: Math.max(0, Math.min(r.height - 1, msg.input.y - offsetY)) } : msg.input
-      t.pointer(input)
-      terminalDirty = true
-      await scheduleRender()
-      return
-    }
+    case "pointer":
     case "wheel":
-      smoothScroll.reset()
-      clearEdgeCache()
-      t.wheel(msg.input, msg.lines)
-      terminalDirty = true
-      await scheduleRender()
-      return
     case "text":
-      t.text(msg.data)
-      terminalDirty = true
-      await scheduleRender()
-      return
     case "paste":
-      t.paste(msg.data)
-      terminalDirty = true
-      await scheduleRender()
-      return
+    case "clearSelection":
+    case "selectAll":
+    case "defaultCursor":
+      return handleInputMessage(t, r, msg)
     case "focus":
       t.focus(msg.focused)
       r.setFocused(msg.focused)
       return
     case "scroll":
-      smoothScroll.reset()
-      clearEdgeCache()
-      if (msg.delta === "top") t.scrollToTop()
-      else if (msg.delta === "bottom") t.scrollToBottom()
-      else t.scrollLines(msg.delta)
-      terminalDirty = true
-      await scheduleRender()
-      return
-    case "scrollSmooth": {
-      const step = smoothScroll.by(msg.delta, t)
-      if (step.scrolled) terminalDirty = true
-      if (step.carryChanged) scrollOffsetDirty = true
-      if (step.scrolled || step.carryChanged) void scheduleRender()
-      return
-    }
+    case "scrollSmooth":
     case "scrollGlide":
-      smoothScroll.glide(msg.delta)
-      return
     case "scrollSettle":
-      smoothScroll.settle()
-      return
     case "scrollReset":
-      if (smoothScroll.reset()) {
-        clearEdgeCache()
-        scrollOffsetDirty = true
-        void scheduleRender()
-      }
-      return
-    case "clearSelection":
-      clearEdgeCache()
-      t.clearSelection()
-      terminalDirty = true
-      await scheduleRender()
-      return
-    case "selectAll":
-      clearEdgeCache()
-      t.selectAll()
-      terminalDirty = true
-      await scheduleRender()
-      return
+      return handleScrollMessage(t, msg)
     case "parsed":
       post({ type: "written", requestId: msg.requestId })
       return
@@ -317,11 +364,7 @@ async function handleMessage(msg: MainToWorker): Promise<void> {
       post({ type: "selection", requestId: msg.requestId, value: t.getSelection() })
       return
     case "viewport":
-      if (syncGate.holding || isSyncMode(t)) {
-        post({ type: "viewport", requestId: msg.requestId, value: r.snapshot ?? t.viewport() })
-        return
-      }
-      if (renderPending) await scheduleRender()
+      if (!syncGate.holding && !isSyncMode(t) && renderPending) await scheduleRender()
       post({ type: "viewport", requestId: msg.requestId, value: r.snapshot ?? t.viewport() })
       return
     case "buffer":
@@ -336,68 +379,21 @@ async function handleMessage(msg: MainToWorker): Promise<void> {
       post({ type: "fontLoaded", requestId: msg.requestId })
       return
     }
-    case "theme": {
-      clearEdgeCache()
-      const wasLight = resolveTerminalTheme(t.theme).appearance === "light"
-      await t.setTheme(msg.theme)
-      const light = resolveTerminalTheme(t.theme).appearance === "light"
-      const report = light !== wasLight ? ext?.colorSchemeReport(light) : null
-      if (report) {
-        const data = new TextEncoder().encode(report).buffer as ArrayBuffer
-        post({ type: "input", data, source: "reply" }, [data])
-      }
-      if (!syncGate.holding && !isSyncMode(t)) {
-        const state = t.bufferState()
-        smoothScroll.clamp(state)
-        const offsetY = smoothScroll.pixelOffset(r.cellHeight)
-        r.render(t.viewport(), offsetY, readEdgeRow(t, state, offsetY))
-        post({ type: "rendered", state })
-      } else {
-        terminalDirty = true
-        needFullSnapshot = true
-      }
-      post({ type: "themed", requestId: msg.requestId })
-      return
-    }
+    case "theme":
+      return handleTheme(t, r, msg)
     case "scrollback":
       t.setScrollbackLines(msg.lines)
       return
-    case "defaultCursor":
-      t.setDefaultCursor(msg.style, msg.blink)
-      terminalDirty = true
-      await scheduleRender()
-      return
-    case "repaint": {
+    case "repaint":
       clearEdgeCache()
-      if (syncGate.holding || isSyncMode(t)) {
-        r.repaintAll()
-      } else {
-        const state = t.bufferState()
-        smoothScroll.clamp(state)
-        const offsetY = smoothScroll.pixelOffset(r.cellHeight)
-        r.render(t.viewport(), offsetY, readEdgeRow(t, state, offsetY))
-        post({ type: "rendered", state })
-      }
+      if (syncGate.holding || isSyncMode(t)) r.repaintAll()
+      else renderImmediate(t, r)
       return
-    }
     case "ligatures":
       r.setLigatures(msg.on)
       return
     case "dispose":
-      syncGate.dispose()
-      smoothScroll.dispose()
-      clearEdgeCache()
-      terminalDirty = false
-      scrollOffsetDirty = false
-      for (const face of fontFaces.splice(0)) scope.fonts?.delete(face)
-      for (const w of waiters.splice(0)) w.reject(new Error("Terminal disposed"))
-      r.dispose()
-      t.dispose()
-      runtime?.dispose()
-      renderer = null
-      terminal = null
-      images = null
-      runtime = null
+      handleDispose(t, r)
       return
   }
 }

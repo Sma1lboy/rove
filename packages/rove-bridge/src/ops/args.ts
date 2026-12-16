@@ -1,5 +1,5 @@
-import { BridgeError } from "../protocol.ts"
-import type { Args } from "./types.ts"
+import { BridgeError } from "../transport/protocol.ts"
+import type { Args, BridgeApi } from "./types.ts"
 
 export function flag(name: string, value: string | number): string {
   return `--${name}=${value}`
@@ -74,4 +74,14 @@ export function optShellLine(args: Args, name: string): string | undefined {
   if (!line) return undefined
   if ([...line].some((ch) => ch < " " || ch === "\x7f")) throw new BridgeError("BAD_ARGS", `${name} must be one line`)
   return line
+}
+
+export async function taskWorktree<T extends { readonly worktreePath?: string | null }>(
+  api: Pick<BridgeApi, "verb">,
+  id: string,
+): Promise<{ readonly task: T; readonly worktree: string }> {
+  const res = await api.verb<{ readonly task: T }>("get-task", [flag("task-id", id)])
+  const worktree = res.task.worktreePath
+  if (!worktree) throw new BridgeError("NO_WORKTREE", `task ${id} has no worktree yet`)
+  return { task: res.task, worktree }
 }

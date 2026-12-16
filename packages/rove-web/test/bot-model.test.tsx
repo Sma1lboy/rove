@@ -7,14 +7,14 @@ import {
   knownEngines,
   resolveBotRuntime,
   sessionModels,
-} from "../src/bot-model.ts"
-import { BotPanel } from "../src/bot-panel.tsx"
-import { ChatEngineChip } from "../src/chat-engine-chip.tsx"
-import type { PickerEngine } from "../src/engine-dialog.tsx"
-import { headlessLive, liveKey } from "../src/headless-live.ts"
+} from "../src/bots/bot-model.ts"
+import { BotPanel } from "../src/bots/bot-panel.tsx"
 import { locale } from "../src/i18n/index.ts"
 import type { AppModel } from "../src/model.ts"
+import type { PickerEngine } from "../src/new-session/engine-dialog.tsx"
 import { createStore } from "../src/store.ts"
+import { ChatEngineChip } from "../src/transcript/chat-engine-chip.tsx"
+import { headlessLive, liveKey } from "../src/transcript/headless-live.ts"
 
 const prevLocale = locale.get()
 const ENGINES: readonly PickerEngine[] = [

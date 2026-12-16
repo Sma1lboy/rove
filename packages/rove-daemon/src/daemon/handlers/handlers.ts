@@ -1,0 +1,367 @@
+import { hostname } from "node:os"
+import type { DaemonRpcClient } from "../../client/rpc.ts"
+import { readMachineLoad } from "../../machine-load.ts"
+import type { DaemonActivityRegistry } from "../activity/activity-registry.ts"
+import type { AgentTurnsStore } from "../activity/agent-turns-store.ts"
+import { type DaemonStopReason, parseDaemonStopReason } from "../activity/stop-reason.ts"
+import type { AutomationsStore } from "../automations/automations-store.ts"
+import type { ChannelName } from "../contracts/channels.ts"
+import type { DaemonOrchestrator } from "../contracts/contracts.ts"
+import { isForeignDaemonHome } from "../contracts/protocol-compat.ts"
+import {
+  BLOCKING_RPCS,
+  CHANNEL_NAMES,
+  DAEMON_PROTOCOL_VERSION,
+  type DaemonError,
+  type DaemonRequestName,
+  FOREIGN_HOME_STOP_REFUSED,
+  MIN_COMPATIBLE_PROTOCOL_VERSION,
+  ROVE_API_VERSION,
+  isProtocolCompatible,
+} from "../contracts/protocol.ts"
+import type { SpotlightController } from "../contracts/spotlight-contracts.ts"
+import { logDaemonInfo } from "../infra/crash-log.ts"
+import { defaultPtyHostSocketPath } from "../infra/paths.ts"
+import type { QuotaUsageCache } from "../quota/quota-usage-cache.ts"
+import type { DaemonEventBus } from "../runtime/event-bus.ts"
+import type { DaemonRuntimeAdapter } from "../runtime/runtime.ts"
+import type { AttentionInboxStore } from "../stores/attention-inbox.ts"
+import type { CheckpointQueue } from "../stores/checkpoint-queue.ts"
+import type { DeliveriesStore } from "../stores/deliveries-store.ts"
+import type { GatesStore } from "../stores/gates-store.ts"
+import type { IssuesStore } from "../stores/issues-store.ts"
+import type { NotesStore } from "../stores/notes-store.ts"
+import type { PromptQueue } from "../stores/prompt-queue.ts"
+import type { TabCloseBroker } from "../stores/tab-close-broker.ts"
+import type { WorkItemCache } from "../stores/work-items.ts"
+import { serializeTask } from "../tasks/serialize-task.ts"
+import type { TaskDeletionScheduler } from "../tasks/task-deletion-runner.ts"
+import { objectPayload, requireString } from "./handler-validators.ts"
+import { AGENT_TURN_HANDLERS } from "./handlers-agent-turns.ts"
+import { API_HANDLERS, invokingVerbs } from "./handlers-api.ts"
+import { ATTACHMENT_HANDLERS } from "./handlers-attachment.ts"
+import { ATTENTION_HANDLERS } from "./handlers-attention.ts"
+import { AUTOMATION_HANDLERS } from "./handlers-automations.ts"
+import { CHECKPOINT_HANDLERS } from "./handlers-checkpoint.ts"
+import { DELIVERY_HANDLERS } from "./handlers-deliveries.ts"
+import { DISPATCH_HANDLERS } from "./handlers-dispatch.ts"
+import { ENGINE_REPORT_HANDLER } from "./handlers-engine-report.ts"
+import { GATE_HANDLERS } from "./handlers-gates.ts"
+import { GATEWAY_HANDLERS } from "./handlers-gateway.ts"
+import { GRAPHICS_HANDLERS } from "./handlers-graphics.ts"
+import { INBOX_HANDLERS } from "./handlers-inbox.ts"
+import { ISSUE_HANDLERS } from "./handlers-issues.ts"
+import { MCP_HANDLERS } from "./handlers-mcp.ts"
+import { PAGE_HANDLERS } from "./handlers-pages.ts"
+import { PANEL_HANDLERS } from "./handlers-panel.ts"
+import { PR_HANDLERS } from "./handlers-pr.ts"
+import { PROJECT_FORGET_HANDLERS } from "./handlers-project-forget.ts"
+import { QUEUE_HANDLERS } from "./handlers-queue.ts"
+import { QUOTA_RESUME_HANDLERS } from "./handlers-quota-resume.ts"
+import { ROW_STATUS_HANDLERS } from "./handlers-row-status.ts"
+import { RUNNABILITY_HANDLERS } from "./handlers-runnability.ts"
+import { SPOTLIGHT_HANDLERS } from "./handlers-spotlight.ts"
+import { TAB_HANDLERS } from "./handlers-tabs.ts"
+import { ARCHIVE_HANDLERS } from "./handlers-task-archive.ts"
+import { FIELD_HANDLERS } from "./handlers-task-fields.ts"
+import { SCHEDULE_HANDLERS } from "./handlers-task-schedule.ts"
+import { SCRATCH_HANDLERS } from "./handlers-task-scratch.ts"
+import { SESSION_PR_HANDLERS } from "./handlers-task-session-pr.ts"
+import { TASK_HANDLERS } from "./handlers-task.ts"
+import { UI_HANDLERS } from "./handlers-ui.ts"
+import { WORK_ITEM_HANDLERS } from "./handlers-work-items.ts"
+import { WORKTREE_HANDLERS } from "./handlers-worktree.ts"
+
+export {
+  objectPayload,
+  optionalActivityDetail,
+  optionalBoolean,
+  optionalNumber,
+  optionalString,
+  optionalVendor,
+  requireString,
+} from "./handler-validators.ts"
+
+export interface DaemonHandlerContext {
+  readonly orch: DaemonOrchestrator
+  readonly runtime: DaemonRuntimeAdapter
+  readonly bus: DaemonEventBus
+  readonly activity: DaemonActivityRegistry
+  readonly inbox: AttentionInboxStore
+  readonly gates: GatesStore
+  readonly pages?: import("../stores/pages.ts").PagesStore
+  readonly gateway?: import("../../gateway/controller.ts").ProviderGatewayController
+  readonly mcp?: import("../../mcp/controller.ts").McpServerController
+  readonly rowTokens?: import("../tasks/row-tokens.ts").RowTokenStore
+  readonly tabs?: import("../stores/tabs-store.ts").TabsStore
+  readonly rowStatus?: import("../stores/row-status-store.ts").RowStatusStore
+  readonly dispatches?: import("../stores/dispatch-ledger.ts").DispatchLedger
+  readonly promptQueue?: PromptQueue
+  readonly deletions: TaskDeletionScheduler
+  readonly checkpoints: CheckpointQueue
+  readonly spotlight?: SpotlightController
+  readonly issues: IssuesStore
+  readonly notes?: NotesStore
+  readonly pendingStarts?: import("../stores/pending-starts-store.ts").PendingStartsStore
+  readonly workItems: WorkItemCache
+  readonly automations: AutomationsStore
+  readonly deliveries: DeliveriesStore
+  readonly sessionFallback?: import("../quota/session-fallback.ts").SessionFallback
+  readonly selfLink: DaemonRpcClient
+  readonly quotaUsage: QuotaUsageCache
+  readonly agentTurns?: AgentTurnsStore
+  readonly engineEvents?: import("../activity/engine-events-log.ts").EngineEventLog
+  readonly prompts?: import("../stores/prompt-broker.ts").PromptBroker
+  readonly graphics?: import("../infra/graphics-ids.ts").GraphicsImageIds
+  readonly tabCloses?: TabCloseBroker
+  readonly mods?: Pick<
+    import("../../mods/runtime.ts").ModRuntime,
+    "handleEngineReport" | "handleUiReport" | "pressMod" | "submitMod"
+  >
+  readonly daemon: {
+    readonly startedAt: Date
+    readonly socketPath: string
+    readonly homeDir?: string
+    readonly ptySocketPath?: () => string
+    readonly pid: number
+    readonly resident?: boolean
+    guiCount(): number
+    guiCellSizes?(): readonly import("../contracts/channels-events.ts").CellPixelSize[]
+    clientCount(): number
+    hasSubscribersFor?(channel: ChannelName): boolean
+    stopSoon(reason?: DaemonStopReason): Promise<void>
+    reevaluateIdle(): void
+  }
+  readonly clientId: number
+}
+
+export interface DaemonRequestHandler {
+  readonly name: DaemonRequestName
+  readonly blocking?: boolean
+  handle(payload: Record<string, unknown>, ctx: DaemonHandlerContext): Promise<unknown> | unknown
+}
+
+export function blockingRpcNames(
+  registry: ReadonlyMap<DaemonRequestName, DaemonRequestHandler>,
+): ReadonlySet<DaemonRequestName> {
+  const names = new Set<DaemonRequestName>()
+  for (const entry of registry.values()) if (entry.blocking === true) names.add(entry.name)
+  return names
+}
+
+export function shapeDaemonError(err: unknown): DaemonError {
+  const data = err instanceof Error ? (err as { data?: unknown }).data : undefined
+  return {
+    message: err instanceof Error ? err.message : String(err),
+    name: err instanceof Error ? err.name : undefined,
+    ...(data !== undefined ? { data } : {}),
+  }
+}
+
+const SLOW_REQUEST_MS = 2_000
+
+export async function dispatchDaemonRequest(
+  registry: ReadonlyMap<DaemonRequestName, DaemonRequestHandler>,
+  name: string,
+  payload: unknown,
+  ctx: DaemonHandlerContext,
+): Promise<unknown> {
+  const entry = registry.get(name as DaemonRequestName)
+  if (!entry) throw new Error(`unknown daemon request: ${name}`)
+  const startedAt = Date.now()
+  try {
+    return await entry.handle(objectPayload(payload), ctx)
+  } finally {
+    const tookMs = Date.now() - startedAt
+    if (tookMs >= SLOW_REQUEST_MS && !BLOCKING_RPCS.has(entry.name)) {
+      logDaemonInfo("slow-request", `${name} took ${tookMs}ms`)
+    }
+  }
+}
+
+const HELLO_HANDLER: DaemonRequestHandler = {
+  name: "hello",
+  handle(payload, ctx) {
+    const clientVersion =
+      typeof payload.protocolVersion === "number" ? payload.protocolVersion : DAEMON_PROTOCOL_VERSION
+    const clientMin = typeof payload.minProtocolVersion === "number" ? payload.minProtocolVersion : clientVersion
+    if (
+      !isProtocolCompatible({
+        localVersion: DAEMON_PROTOCOL_VERSION,
+        localMin: MIN_COMPATIBLE_PROTOCOL_VERSION,
+        remoteVersion: clientVersion,
+        remoteMin: clientMin,
+      })
+    ) {
+      throw new Error(
+        `daemon is protocol v${DAEMON_PROTOCOL_VERSION} (min v${MIN_COMPATIBLE_PROTOCOL_VERSION}); this client is v${clientVersion} (min v${clientMin}). Upgrade Rove.`,
+      )
+    }
+    return {
+      protocolVersion: DAEMON_PROTOCOL_VERSION,
+      minProtocolVersion: MIN_COMPATIBLE_PROTOCOL_VERSION,
+      roveVersion: ctx.runtime.currentVersion,
+      capabilities: [...CHANNEL_NAMES],
+      apiVersion: ROVE_API_VERSION,
+      daemonPid: ctx.daemon.pid,
+      clientId: ctx.clientId,
+      homeDir: ctx.daemon.homeDir,
+      hostname: hostname(),
+      tasks: ctx.orch.listTasks().map(serializeTask),
+    }
+  },
+}
+
+const DAEMON_STATUS_HANDLER: DaemonRequestHandler = {
+  name: "daemon.status",
+  handle(_payload, ctx) {
+    return {
+      daemonPid: ctx.daemon.pid,
+      roveVersion: ctx.runtime.currentVersion,
+      uptimeMs: Date.now() - ctx.daemon.startedAt.getTime(),
+      startedAt: ctx.daemon.startedAt.toISOString(),
+      attachedClients: ctx.daemon.guiCount(),
+      automationHold: ctx.automations.hasEnabled(),
+      resident: ctx.daemon.resident ?? false,
+      taskCount: ctx.orch.listTasks().length,
+      homeDir: ctx.daemon.homeDir,
+      socketPath: ctx.daemon.socketPath,
+      ptySocketPath: ctx.daemon.ptySocketPath?.() ?? defaultPtyHostSocketPath(ctx.daemon.homeDir),
+      hostname: hostname(),
+      load: readMachineLoad(),
+      invoking: invokingVerbs(),
+      ...(ctx.gateway
+        ? {
+            providerGateway: (() => {
+              const gw = ctx.gateway.status()
+              return { enabled: gw.enabled, running: gw.running, baseUrl: gw.baseUrl }
+            })(),
+          }
+        : {}),
+      ...(ctx.mcp
+        ? {
+            mcp: (() => {
+              const status = ctx.mcp.status()
+              return {
+                enabled: status.enabled,
+                running: status.running,
+                endpointUrl: status.endpointUrl,
+                mode: status.mode,
+              }
+            })(),
+          }
+        : {}),
+    }
+  },
+}
+
+const DAEMON_STOP_HANDLER: DaemonRequestHandler = {
+  name: "daemon.stop",
+  async handle(payload, ctx) {
+    const reason = parseDaemonStopReason(payload.reason) === "restart" ? "restart" : "stop"
+    const callerHome = typeof payload.homeDir === "string" ? payload.homeDir : ""
+    if (callerHome && isForeignDaemonHome(ctx.daemon.homeDir, callerHome)) {
+      logDaemonInfo("lifecycle", `daemon.stop refused: client #${ctx.clientId} uses home ${callerHome}`)
+      throw Object.assign(
+        new Error(
+          `this daemon serves ${ctx.daemon.homeDir}, but the caller uses ${callerHome}; refusing to stop it. ROVE_DAEMON_SOCKET_PATH points outside ROVE_HOME_DIR — unset it`,
+        ),
+        { name: FOREIGN_HOME_STOP_REFUSED },
+      )
+    }
+    logDaemonInfo("lifecycle", `daemon.stop (${reason}) requested by client #${ctx.clientId}`)
+    await ctx.daemon.stopSoon(reason)
+    return {}
+  },
+}
+
+const DEBUG_INSPECT_HANDLER: DaemonRequestHandler = {
+  name: "debug.inspect",
+  handle(_payload, ctx) {
+    return {
+      daemonPid: ctx.daemon.pid,
+      roveVersion: ctx.runtime.currentVersion,
+      startedAt: ctx.daemon.startedAt.toISOString(),
+      activity: ctx.activity.debugSnapshot(),
+      attachedClients: ctx.daemon.guiCount(),
+      connectedClients: ctx.daemon.clientCount(),
+      contextUsage:
+        (
+          ctx.bus.snapshot().find((event) => event.channel === "usage.context")?.payload as
+            | { context?: unknown }
+            | undefined
+        )?.context ?? null,
+    }
+  },
+}
+
+const ENGINE_CONTEXT_USAGE_HANDLER: DaemonRequestHandler = {
+  name: "engine.contextUsage",
+  async handle(payload, ctx) {
+    const taskId = requireString(payload, "taskId")
+    const tabId = requireString(payload, "tabId")
+    const row = ctx.tabs?.get(taskId).state?.tabs.find((tab) => tab.id === tabId && tab.kind === "engine")
+    const vendor = (typeof row?.vendor === "string" ? row.vendor : undefined) ?? ctx.orch.getTask(taskId)?.vendor
+    const sessionId =
+      ctx.activity.liveSessions().find((state) => state.taskId === taskId && state.tabId === tabId)?.sessionId ??
+      (typeof row?.sessionId === "string" && row.sessionId ? row.sessionId : undefined)
+    if (!vendor || !sessionId) return { usage: null }
+    if (objectPayload(payload).probe === true) await ctx.runtime.probeEngineContext?.(vendor, sessionId, taskId)
+    return { usage: await ctx.runtime.readEngineContextUsage(vendor, sessionId) }
+  },
+}
+
+const TASK_RECENT_EVENTS_HANDLER: DaemonRequestHandler = {
+  name: "task.recentEvents",
+  async handle(payload, ctx) {
+    const taskId = requireString(payload, "taskId")
+    if (!ctx.orch.getTask(taskId)) throw new Error(`task not found: ${taskId}`)
+    return { events: ctx.engineEvents?.recent(taskId) ?? [] }
+  },
+}
+
+export function createDaemonHandlerRegistry(): ReadonlyMap<DaemonRequestName, DaemonRequestHandler> {
+  const entries: DaemonRequestHandler[] = [
+    HELLO_HANDLER,
+    DAEMON_STATUS_HANDLER,
+    DAEMON_STOP_HANDLER,
+    ...API_HANDLERS,
+    ...TASK_HANDLERS,
+    ...ARCHIVE_HANDLERS,
+    ...PROJECT_FORGET_HANDLERS,
+    ...SCHEDULE_HANDLERS,
+    ...QUOTA_RESUME_HANDLERS,
+    ...FIELD_HANDLERS,
+    ...CHECKPOINT_HANDLERS,
+    ...SESSION_PR_HANDLERS,
+    ...SCRATCH_HANDLERS,
+    ...ATTACHMENT_HANDLERS,
+    ...WORKTREE_HANDLERS,
+    ...SPOTLIGHT_HANDLERS,
+    ...ATTENTION_HANDLERS,
+    ...GATE_HANDLERS,
+    ...PAGE_HANDLERS,
+    ...GATEWAY_HANDLERS,
+    ...MCP_HANDLERS,
+    ...AUTOMATION_HANDLERS,
+    ...INBOX_HANDLERS,
+    ...DELIVERY_HANDLERS,
+    ...DISPATCH_HANDLERS,
+    ...QUEUE_HANDLERS,
+    ...RUNNABILITY_HANDLERS,
+    ...WORK_ITEM_HANDLERS,
+    ...AGENT_TURN_HANDLERS,
+    ...UI_HANDLERS,
+    ...GRAPHICS_HANDLERS,
+    ...ISSUE_HANDLERS,
+    ...TAB_HANDLERS,
+    ...ROW_STATUS_HANDLERS,
+    ...PANEL_HANDLERS,
+    ...PR_HANDLERS,
+    DEBUG_INSPECT_HANDLER,
+    ENGINE_CONTEXT_USAGE_HANDLER,
+    TASK_RECENT_EVENTS_HANDLER,
+    ENGINE_REPORT_HANDLER,
+  ]
+  return new Map(entries.map((entry) => [entry.name, entry]))
+}

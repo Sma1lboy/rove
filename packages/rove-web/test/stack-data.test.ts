@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { TaskRow } from "rove-bridge/protocol"
-import { bottomUnmerged, stackOf } from "../src/stack-data.ts"
+import { bottomUnmerged, stackOf } from "../src/split/stack-data.ts"
 
 const row = (id: string, o: Partial<TaskRow>): TaskRow =>
   ({ id, title: id, label: id, branch: `b-${id}`, ...o }) as TaskRow

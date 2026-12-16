@@ -4,7 +4,7 @@ import { describe, expect, it } from "bun:test"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { ShowWorkspace } from "../../src/tui-react/workspace/show-workspace"
-import { setTaskTabs, tabsByTask } from "../../src/tui-react/workspace/terminal-tabs-shared"
+import { setTaskTabs, tabsByTask } from "../../src/tui-react/workspace/tabs/terminal-tabs-shared"
 import { act, renderComponent } from "./harness"
 
 const EMPTY_MAP = new Map<string, never>()

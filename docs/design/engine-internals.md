@@ -221,7 +221,7 @@ the OSC window title) so even unmanaged sessions get a badge.
 **one slot per source** — a `hook` slot written by `report()` and an
 `observed` slot written by the PTY/foreground observer's `observeTab()` — and
 ONE pure function arbitrates them
-(`packages/rove-daemon/src/daemon/activity-arbitrate.ts`):
+(`packages/rove-daemon/src/daemon/activity/activity-arbitrate.ts`):
 
 1. a hook entry in a sticky state (`turn_complete` / `permission_needed` /
    `error` / `rate_limited`) always wins — observation never dims an

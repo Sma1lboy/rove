@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest"
 import { SYNC_CONFLICT, SYNC_DIRTY, parseConflictedPaths } from "../../src/orchestrator/sync-base"
-import { syncBaseAction } from "../../src/tui-react/workspace/sync-base-action"
+import { syncBaseAction } from "../../src/tui-react/workspace/actions/sync-base-action"
 
 function deps(syncBase: () => Promise<{ baseRef: string; alreadyCurrent: boolean }>) {
   const info: string[] = []

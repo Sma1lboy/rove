@@ -6,7 +6,7 @@ import { CLIENT_SRC, CORE_SRC } from "../core-package.ts"
 
 const SRC_ROOT = fileURLToPath(new URL("../../src", import.meta.url))
 
-const BARE_TOKEN_ALLOWED = new Set([join(SRC_ROOT, "cli", "reset-cmd.ts")])
+const BARE_TOKEN_ALLOWED = new Set([join(SRC_ROOT, "cli", "commands", "reset-cmd.ts")])
 
 const BOOLEAN_FLAG_ALLOWED = new Set([
   "--help",

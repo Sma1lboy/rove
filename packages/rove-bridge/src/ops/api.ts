@@ -2,9 +2,8 @@ import { ApiError, invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { DAEMON_UNREACHABLE_MESSAGE, argvToParams, isDaemonUnreachable } from "@sma1lboy/rove-api/cli/api/invoke.ts"
 import { withCursorImages } from "@sma1lboy/rove-core/engine/session-launch.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import type { DaemonRequestName } from "@sma1lboy/rove-daemon/daemon/protocol"
-import type { ApiEnvelope, ApiParams } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { BridgeError } from "../protocol.ts"
+import type { ApiEnvelope, ApiParams, DaemonRequestName } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { BridgeError } from "../transport/protocol.ts"
 import type { BridgeApi } from "./types.ts"
 
 function asBridgeError(err: unknown, fallback: string): BridgeError {

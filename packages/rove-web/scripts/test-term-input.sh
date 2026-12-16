@@ -6,7 +6,7 @@ trap 'agent-browser --session "$session" close >/dev/null' EXIT
 agent-browser --session "$session" open "${1:-http://127.0.0.1:5197}"
 agent-browser --session "$session" eval --stdin <<'JS'
 (async () => {
-  const { mountTerminal } = await import('/src/term-mount.ts');
+  const { mountTerminal } = await import('/src/terminal/term-mount.ts');
   const el = document.createElement('div');
   el.style.cssText = 'position:fixed;inset:0;width:900px;height:450px;z-index:99999';
   document.body.append(el);

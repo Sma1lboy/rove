@@ -8,7 +8,7 @@ function webRoot(): string | null {
 }
 
 export async function runWebSubcommand(args: readonly string[]): Promise<void> {
-  const { WebServiceUsageError, webServiceCommand } = await import("./web-service.ts")
+  const { WebServiceUsageError, webServiceCommand } = await import("./daemon/web-service.ts")
   try {
     if (await webServiceCommand(args)) return
   } catch (err) {

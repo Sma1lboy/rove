@@ -1,0 +1,216 @@
+import type { ApiEnvelope, ApiParams } from "@sma1lboy/rove-mod-sdk/contract"
+import type { DaemonRpcClient } from "../../client/rpc.ts"
+import type { AutomationEnvPolicy } from "../automations/automation-env.ts"
+import type {
+  AgentTurn,
+  DaemonOrchestrator,
+  DaemonTask,
+  EngineActivityKind,
+  EngineContextUsage,
+  EngineQuotaOverlay,
+  EngineQuotaUsage,
+  UpdateInfo,
+  VendorId,
+  WorktreeChanges,
+} from "../contracts/contracts.ts"
+import type { SpotlightController } from "../contracts/spotlight-contracts.ts"
+import type { PtyScope, TeardownScope } from "../pty/pty-alias.ts"
+
+export interface EngineTurnDetectorAdapter {
+  latestActivity(worktreePath: string): Promise<{
+    marker: { id: string; timestampMs: number } | null
+    mtimeMs: number
+  }>
+  latestActivityInFile(transcriptPath: string): Promise<{
+    marker: { id: string; timestampMs: number } | null
+    mtimeMs: number
+  } | null>
+  supportsCompletionMarkers(): boolean
+}
+
+export type { PollCadenceConfig, PollScheduleState } from "./poll-scheduling.ts"
+
+export interface DaemonRuntimeAdapter {
+  readonly currentVersion: string
+  readonly tabsPersistence?: import("../stores/tabs-store.ts").TabsPersistence
+  startMachineHub?(bus: Pick<import("./event-bus.ts").DaemonEventBus, "publish" | "onPublish">): () => void
+  startAttachmentSweep?(log: (line: string) => void): () => void
+  startWorktreePoolSweep?(log: (line: string) => void): () => void
+  createSpotlightController?(opts?: {
+    readonly log?: (line: string) => void
+    readonly logError?: (err: unknown) => void
+    readonly onStateChange?: () => void
+  }): SpotlightController
+  invokeApi?(
+    verb: string,
+    params: ApiParams,
+    socketPath: string,
+    route?: { readonly machine?: string; readonly forwarded?: boolean; readonly from?: string },
+  ): Promise<ApiEnvelope>
+  botInfo?(
+    id: string,
+  ): { readonly name: string; readonly createdAt: string; readonly taskId?: string; readonly paused?: boolean } | null
+  deliverToBot?(
+    socketPath: string,
+    bot: { readonly id: string; readonly createdAt: string },
+    prompt: string,
+    source: {
+      readonly marker: string
+      readonly tokenId: string
+      readonly sender: string
+      readonly text: string
+      readonly images: readonly string[]
+    },
+  ): Promise<{ readonly taskId: string }>
+  openSandbox?(onProgress: (line: string) => void): Promise<string>
+  ownSandbox?(alias: string, added: unknown): Promise<void>
+  closeSandbox?(alias: string): Promise<void>
+  cloneRepo?(
+    url: string,
+    dir: string,
+    onProgress: (line: string) => void,
+    signal: AbortSignal,
+  ): Promise<{ readonly error?: string; readonly output?: string }>
+  engineSwitchTitle?(name: string, engine: string, reason: "startup" | "quota" | "recovered"): string
+  routinePausedTitle?(name: string, count: number): string
+  preferredDirectoryVendor?(): VendorId
+  readonly defaultTaskVendor: VendorId
+  readonly placeholderTaskTitle: string
+  isTaskStatus(value: unknown): value is DaemonTask["status"]
+  isEngineActivityKind(value: string): value is EngineActivityKind
+  affectsActivityState(value: string): boolean
+  foregroundEngines(pids: readonly number[]): Promise<ReadonlyMap<number, { vendor: VendorId; pid: number } | null>>
+  titleTurnHint(vendor: VendorId, title: string): "working" | "rest" | null
+  programStatusTurnOver?(app: string | undefined, msg: string | undefined): boolean
+  requiresTaskSession?(vendor: VendorId): boolean
+  matchLaunchedSession?(task: DaemonTask, vendor: VendorId): Promise<string | null> | undefined
+  canResumeEngine?(vendor: VendorId | undefined): boolean
+  sessionProtocol(vendor: VendorId | undefined): VendorId
+  resolveProtocolUpgrade?(
+    task: Pick<DaemonTask, "vendor" | "command">,
+    evidence: { readonly walkVendor: VendorId | null; readonly title: string },
+  ): { command: string; vendor: VendorId } | null
+  readEngineTurns(vendor: VendorId, transcriptPath: string): Promise<readonly AgentTurn[]>
+  checkLatestVersion(): Promise<UpdateInfo | null>
+  latestTranscriptMtime(vendor: VendorId, worktreePath: string): Promise<number>
+  deriveTitleFromSession(worktreePath: string, vendor: VendorId): Promise<string>
+  deriveTitleFromSessionId(vendor: VendorId, sessionId: string): Promise<string>
+  conversationTitle?(tab: import("../stores/tabs-ops.ts").TabRow, vendor: VendorId, rawTitle: string): string | null
+  createEngineTurnDetector(vendor: VendorId): EngineTurnDetectorAdapter
+  runWorktreeStatus(worktreePath: string, signal: AbortSignal, baseRef?: string): Promise<WorktreeChanges>
+  readEngineContextUsage(vendor: VendorId, sessionId: string): Promise<EngineContextUsage | null>
+  probeEngineContext?(vendor: VendorId, sessionId: string, taskId?: string): Promise<void>
+  maybeAutoStart(orch: DaemonOrchestrator, taskId: string): Promise<string>
+  listWorktreeProjects(network: boolean): Promise<unknown[]>
+  listUnreadableWorktrees(repo: string): Promise<readonly string[]>
+  removeWorktree(path: string, force: boolean): Promise<{ path: string; reason: string } | null>
+  syncWorktreeWithBase(
+    worktreePath: string,
+    recordedBaseRef: string | undefined,
+  ): Promise<{ baseRef: string; alreadyCurrent: boolean }>
+  availableEngineIds(): Promise<readonly VendorId[]>
+  engineDisplayName(vendor: VendorId): string
+  roveApiInvocation(): string
+  ensureTaskSession(link: DaemonRpcClient, taskId: string): Promise<{ session: string; worktreePath: string }>
+  startTaskSessionWithPrompt(
+    link: DaemonRpcClient,
+    taskId: string,
+    prompt: string,
+    options?: {
+      readonly newConversation?: boolean
+      readonly resumedPrompt?: string
+      readonly envPolicy?: AutomationEnvPolicy
+    },
+  ): Promise<{ started: boolean; error?: string; resumed?: boolean }>
+  tearDownTaskSession(taskId: string, scope?: TeardownScope): Promise<void>
+  stopTaskEngineTab(taskId: string, tabId: string, scope?: PtyScope): Promise<void>
+  quotaEnabled?(vendor: VendorId): boolean
+  quotaUsage(vendor: VendorId): Promise<EngineQuotaUsage | null>
+  quotaOverlay?(): Promise<ReadonlyMap<string, EngineQuotaOverlay>>
+  vendorsWithQuotaProbe(): readonly VendorId[]
+  deliverPromptToLiveEngine(
+    task: {
+      readonly id: string
+      readonly vendor?: VendorId
+      readonly command?: string
+      readonly worktreePath: string
+      readonly scope?: PtyScope
+    },
+    prompt: string,
+  ): Promise<boolean>
+  deliverPromptToLiveEngineDetailed(
+    task: {
+      readonly standing?: boolean
+      readonly id: string
+      readonly vendor?: VendorId
+      readonly command?: string
+      readonly worktreePath: string
+      readonly scope?: PtyScope
+    },
+    prompt: string,
+  ): Promise<
+    | { readonly outcome: "wrong-engine" }
+    | { readonly outcome: "delivered"; readonly tabId: string }
+    | { readonly outcome: "no-session" }
+    | { readonly outcome: "no-engine"; readonly tabId: string }
+  >
+  deliverPromptToLiveEngineTabDetailed(
+    target: {
+      readonly id: string
+      readonly tabId: string
+      readonly vendor?: VendorId
+      readonly command?: string
+      readonly worktreePath: string
+      readonly scope?: PtyScope
+    },
+    prompt: string,
+  ): Promise<
+    | { readonly outcome: "delivered"; readonly tabId: string }
+    | { readonly outcome: "no-session" }
+    | { readonly outcome: "no-engine"; readonly tabId: string }
+  >
+  buildCIPrompt(
+    worktree: string,
+    state: {
+      readonly branch: string
+      readonly prNumber?: number
+      readonly checks: readonly unknown[]
+      readonly totalFailing: number
+    },
+  ): Promise<string>
+  getPersistedString(key: string): string | undefined
+  setPersistedString(key: string, value: string): void
+  getSavedRepos(): readonly string[]
+  loadProviderGatewayConfig?(): unknown
+  loadMcpConfig?(): unknown
+  patchMcpConfig?(patch: import("../../mcp/types.ts").McpConfigurePatch): unknown
+  handleMcpPayload?(
+    payload: unknown,
+    mode: import("../../mcp/types.ts").McpMode,
+    socketPath: string,
+  ): Promise<unknown | null>
+  engineEntry(vendor: VendorId): { effortLevels?: readonly string[] }
+  prStatus: {
+    viewFields: string
+    mapView(view: unknown, at: string): NonNullable<DaemonTask["prStatus"]> | null
+    sameStatus(a: DaemonTask["prStatus"] | null, b: DaemonTask["prStatus"] | null): boolean
+    nextPoll(
+      outcome: unknown,
+      failures: number,
+      now: number,
+      config: unknown,
+      random?: () => number,
+    ): {
+      nextAllowedAt: number
+      failures: number
+    }
+    classify(signals: {
+      spawnError?: boolean
+      cwdMissing?: boolean
+      timedOut?: boolean
+      exitCode?: number | null
+      stderr?: string
+      parseError?: boolean
+    }): { kind: "error"; error: string }
+  }
+}

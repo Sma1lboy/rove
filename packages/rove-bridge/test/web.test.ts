@@ -2,10 +2,10 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { TaskFeed } from "../src/feed.ts"
+import { TaskFeed } from "../src/feeds/feed.ts"
+import type { PtyHostClient } from "../src/feeds/terminal.ts"
 import type { RoveOps } from "../src/rove-ops.ts"
-import { type BridgeDeps, startBridgeServer } from "../src/server.ts"
-import type { PtyHostClient } from "../src/terminal.ts"
+import { type BridgeDeps, startBridgeServer } from "../src/transport/server.ts"
 
 const TOKEN = "w".repeat(43)
 

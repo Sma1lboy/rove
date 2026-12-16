@@ -1,8 +1,8 @@
 import type { BridgeClient } from "../bridge.ts"
-import { daemonHealth, refreshRove } from "../daemon-health.tsx"
 import { t, useLocale } from "../i18n/index.ts"
+import { prefixHint, userKeys } from "../keys/user-keys.ts"
+import { daemonHealth, refreshRove } from "../shell/daemon-health.tsx"
 import { useStore } from "../store.ts"
-import { prefixHint, userKeys } from "../user-keys.ts"
 import { Button } from "./button.tsx"
 
 export function RefreshRoveButton({ client, railBar }: { client: BridgeClient; railBar?: boolean }) {

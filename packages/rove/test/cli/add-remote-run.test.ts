@@ -33,7 +33,7 @@ vi.mock("@sma1lboy/rove-core/exec/keychain.ts", () => ({
 
 import { getRemoteRepos, getSavedRepos } from "@sma1lboy/rove-core/state/repos.ts"
 import { updateStateFile } from "@sma1lboy/rove-core/state/store.ts"
-import { runAddRemote } from "../../src/cli/add-remote.ts"
+import { runAddRemote } from "../../src/cli/machine/add-remote.ts"
 
 let home: string
 let originalHome: string | undefined

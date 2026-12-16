@@ -4,6 +4,7 @@ import { dirname, join } from "node:path"
 import { roveCliInvocation } from "../lib/invocation.ts"
 import { applyBoard, takeBoardBlock } from "./group-board.ts"
 import { settleOffer } from "./group-offer.ts"
+import { JUDGE_PART, attached, historyText, judgePrompt, prompt, readVerdict } from "./group-prompt.ts"
 import {
   GROUP_REPLY_MS,
   type StartedTurn,
@@ -14,6 +15,7 @@ import {
   saveTurn,
   threadTurns,
 } from "./group-store.ts"
+import { cutReply, textWatch } from "./group-stream.ts"
 import {
   type BotGroup,
   GROUP_CALLS,
@@ -35,10 +37,9 @@ import {
 import { botEngine } from "./session.ts"
 import { type BotRecord, botsDir } from "./store.ts"
 
-import { JUDGE_PART, attached, historyText, judgePrompt, prompt, readVerdict } from "./group-prompt.ts"
 export { judgePrompt, readVerdict, type Verdict } from "./group-prompt.ts"
-import { cutReply, textWatch } from "./group-stream.ts"
 export { textWatch } from "./group-stream.ts"
+
 export interface RunOptions {
   readonly judge?: boolean
   readonly signal?: AbortSignal
@@ -114,6 +115,7 @@ async function pool<T>(items: readonly T[], limit: number, each: (item: T) => Pr
 
 type Row = Omit<GroupReply, "id">
 const HISTORY_TURNS = 60
+const STOP = Symbol("stop")
 
 const names = (text: string, m: GroupMember) =>
   [m.name, `@${m.handle}`].some((name) => {
@@ -121,10 +123,265 @@ const names = (text: string, m: GroupMember) =>
     return new RegExp(`(?<![A-Za-z0-9_-])${word}(?![A-Za-z0-9_-])`, "i").test(text)
   })
 
+interface MemberReplyTask {
+  readonly member: GroupMember
+  readonly bot: BotRecord
+  readonly id: number
+  readonly why: GroupWhy
+  readonly fit?: number
+  readonly direct: boolean
+}
+
+type MemberRunner = (group: BotGroup, bot: BotRecord, input: string, opts: RunOptions) => Promise<string>
+
+interface GroupTurnContext {
+  readonly key: string
+  readonly group: BotGroup
+  readonly state: Running
+  readonly files: ReturnType<typeof attached>
+  readonly earlier: readonly GroupTurn[]
+  readonly root: ReturnType<typeof readMessage> extends infer R
+    ? R extends { quote?: infer Q }
+      ? Q
+      : undefined
+    : undefined
+  readonly order: readonly GroupMember[]
+  readonly owed: readonly GroupMember[]
+  readonly find: (member: GroupMember) => Promise<BotRecord | null>
+  readonly run: MemberRunner
+  readonly budget: { readonly calls: number; readonly ms: number }
+  turn: StartedTurn["turn"]
+  calls: number
+  next: number
+  halted: boolean
+  overtime: boolean
+  starved: boolean
+  readonly spoke: Set<number>
+  readonly landed: { by: string; text: string }[]
+}
+
+function cutReplyRow(r: GroupReply): Row {
+  return {
+    member: r.member,
+    state: "stopped",
+    ...(r.partial && { text: r.partial, at: Date.now() }),
+  }
+}
+
+function isTurnStopped(ctx: GroupTurnContext): boolean {
+  if (!ctx.halted) ctx.halted = ctx.state.control.signal.aborted || groupStopped(ctx.group.id, ctx.turn.seq)
+  return ctx.halted
+}
+
+function isOverBudget(ctx: GroupTurnContext): boolean {
+  return ctx.overtime || ctx.calls >= ctx.budget.calls
+}
+
+function isMemberSkipped(ctx: GroupTurnContext, m: GroupMember): boolean {
+  return ctx.state.skipped.has(m.taskId)
+}
+
+function memberSignal(ctx: GroupTurnContext, m: GroupMember): AbortSignal {
+  let own = ctx.state.members.get(m.taskId)
+  if (!own) {
+    own = new AbortController()
+    const mine = own
+    ctx.state.control.signal.addEventListener("abort", () => mine.abort(), { once: true })
+    ctx.state.members.set(m.taskId, own)
+  }
+  return own.signal
+}
+
+function putReply(ctx: GroupTurnContext, row: Row, id = ctx.next++): number {
+  const at = ctx.turn.replies.findIndex((r) => r.id === id)
+  const replies = [...ctx.turn.replies]
+  const first = !ctx.spoke.has(id) && !!(row.partial || row.text)
+  const last = replies.findLastIndex((r) => r.id !== undefined && ctx.spoke.has(r.id))
+  if (first) ctx.spoke.add(id)
+  if (first && at >= 0 && last >= 0 && at !== last + 1) {
+    replies.splice(at, 1)
+    replies.splice(at < last ? last : last + 1, 0, { id, ...row })
+  } else replies.splice(at < 0 ? replies.length : at, at < 0 ? 0 : 1, { id, ...row })
+  ctx.turn = saveTurn(ctx.group.id, { ...ctx.turn, replies, calls: ctx.calls })
+  return id
+}
+
+function dropReply(ctx: GroupTurnContext, id: number): void {
+  ctx.turn = saveTurn(ctx.group.id, {
+    ...ctx.turn,
+    replies: ctx.turn.replies.filter((r) => r.id !== id),
+    calls: ctx.calls,
+  })
+}
+
+function judgeMember(ctx: GroupTurnContext, member: GroupMember, bot: BotRecord, again: boolean) {
+  ctx.calls++
+  const scoped = ctx.root ? { ...ctx.turn, root: ctx.root } : ctx.turn
+  return ctx
+    .run(ctx.group, bot, judgePrompt(ctx.group, member, historyText(ctx.earlier, JUDGE_PART), scoped, again), {
+      judge: true,
+      signal: memberSignal(ctx, member),
+    })
+    .then(
+      (out) => readVerdict(out) ?? judgeFailed(bot, `unreadable answer (${out.length} characters)`),
+      (err) => judgeFailed(bot, err instanceof Error ? err.message.split("\n")[0] : String(err)),
+    )
+}
+
+async function runMemberReply(
+  ctx: GroupTurnContext,
+  { member, bot, id, why, fit, direct }: MemberReplyTask,
+): Promise<void> {
+  if (isTurnStopped(ctx)) return
+  if (isOverBudget(ctx)) {
+    ctx.starved = true
+    return
+  }
+  if (isMemberSkipped(ctx, member)) {
+    putReply(ctx, { member, state: "stopped" }, id)
+    return
+  }
+  const row: Row = { member, state: "pending", stage: "reply", why, ...(fit !== undefined && { fit }) }
+  putReply(ctx, row, id)
+  ctx.calls++
+  let shownAt = 0
+  const onText = (soFar: string) => {
+    const now = ctx.turn.replies.find((r) => r.id === id)
+    const partial = preview(soFar)
+    if (
+      running.get(ctx.key) !== ctx.state ||
+      ctx.halted ||
+      ctx.state.control.signal.aborted ||
+      isMemberSkipped(ctx, member)
+    )
+      return
+    if (!partial || now?.state !== "pending" || now.stage !== "reply") return
+    if (now.typing && Date.now() - shownAt < SHOW_MS) return
+    shownAt = Date.now()
+    putReply(ctx, { ...row, typing: true, partial }, id)
+  }
+  const scoped = ctx.root ? { ...ctx.turn, root: ctx.root } : ctx.turn
+  const raw = await ctx
+    .run(ctx.group, bot, prompt(ctx.group, member, historyText(ctx.earlier), scoped, ctx.files, !direct), {
+      signal: memberSignal(ctx, member),
+      onText,
+    })
+    .catch(() => null)
+  if (isTurnStopped(ctx)) return
+  const now = ctx.turn.replies.find((r) => r.id === id)
+  if (isMemberSkipped(ctx, member)) {
+    if (now) putReply(ctx, cutReplyRow(now), id)
+    return
+  }
+  if (raw && !direct && PASSED.test(raw)) {
+    putReply(ctx, { member, state: "silent", why: "covered", ...(fit !== undefined && { fit }) }, id)
+    return
+  }
+  const { text, edits } = raw ? takeBoardBlock(raw) : { text: "", edits: [] }
+  if (!text && !edits.length) {
+    putReply(ctx, { member, state: "failed" }, id)
+    return
+  }
+  const asked = wantsBoard(ctx.turn.text)
+  const wrote =
+    edits.length && asked ? applyBoard(ctx.group.id, edits, { kind: "bot", member }, `${ctx.turn.seq}.${id}`) : null
+  const board = wrote ? [...wrote.added, ...wrote.same, ...wrote.done] : []
+  const items = wrote ? wrote.left : asked ? [] : edits.filter((e) => !("done" in e))
+  const offer = items.length ? { offer: { items, ...(wrote && { full: true }) } as GroupOffer } : {}
+  if (!text && !board.length && !items.length) putReply(ctx, { member, state: "failed" }, id)
+  else {
+    putReply(ctx, { member, state: "done", text, why, at: Date.now(), ...(board.length && { board }), ...offer }, id)
+    ctx.landed.push({ by: member.taskId, text })
+  }
+}
+
+async function runInitialRound(ctx: GroupTurnContext): Promise<void> {
+  const direct: MemberReplyTask[] = []
+  for (const member of ctx.order.filter((m) => ctx.owed.includes(m))) {
+    const bot = await ctx.find(member).catch(() => null)
+    if (isTurnStopped(ctx)) throw STOP
+    if (!bot) putReply(ctx, { member, state: "unavailable" })
+    else {
+      const id = putReply(ctx, { member, state: "pending", stage: "queued", why: "asked" })
+      direct.push({ member, bot, why: "asked", direct: true, id })
+    }
+  }
+  let volunteers = 0
+  const verdicts: { member: GroupMember; bot: BotRecord; id: number; fit: number; ask: boolean }[] = []
+  const others = !ctx.owed.length && quietPost(ctx.turn.text) ? [] : ctx.order.filter((m) => !ctx.owed.includes(m))
+  const judging = pool(others, GROUP_LIMIT, async (member) => {
+    if (isTurnStopped(ctx) || isMemberSkipped(ctx, member)) return
+    const bot = await ctx.find(member).catch(() => null)
+    if (isTurnStopped(ctx) || isMemberSkipped(ctx, member)) return
+    if (!bot) {
+      putReply(ctx, { member, state: "unavailable" })
+      return
+    }
+    if (isOverBudget(ctx)) {
+      ctx.starved = true
+      return
+    }
+    const id = putReply(ctx, { member, state: "pending", stage: "judge" })
+    const verdict = await judgeMember(ctx, member, bot, false)
+    if (isTurnStopped(ctx)) return
+    if (isMemberSkipped(ctx, member)) putReply(ctx, { member, state: "stopped" }, id)
+    else if (!verdict) putReply(ctx, { member, state: "failed", stage: "judge" }, id)
+    else if (verdict.speak) {
+      volunteers++
+      await runMemberReply(ctx, { member, bot, id, why: verdict.why, fit: verdict.fit, direct: false })
+    } else {
+      putReply(ctx, { member, state: "silent", why: verdict.why, fit: verdict.fit }, id)
+      verdicts.push({ member, bot, id, fit: verdict.fit, ask: verdict.ask })
+    }
+  })
+  await Promise.all([judging, pool(direct, GROUP_LIMIT, (task) => runMemberReply(ctx, task))])
+  if (isTurnStopped(ctx)) throw STOP
+  if (!ctx.owed.length && !volunteers && (asksForReply(ctx.turn.text) || verdicts.some((v) => v.ask))) {
+    const pick = verdicts
+      .filter((v) => !isMemberSkipped(ctx, v.member))
+      .toSorted((a, b) => ctx.order.indexOf(a.member) - ctx.order.indexOf(b.member))
+      .reduce<(typeof verdicts)[number] | null>((best, v) => (!best || v.fit > best.fit ? v : best), null)
+    if (pick) {
+      await runMemberReply(ctx, {
+        member: pick.member,
+        bot: pick.bot,
+        id: pick.id,
+        why: "asked",
+        fit: pick.fit,
+        direct: true,
+      })
+      if (isTurnStopped(ctx)) throw STOP
+    }
+  }
+}
+
+async function runFollowUpMentions(ctx: GroupTurnContext): Promise<void> {
+  const asked = new Set<string>()
+  const heard = (m: GroupMember) =>
+    ctx.landed.slice(ctx.landed.findLastIndex((r) => r.by === m.taskId) + 1).some((r) => names(r.text, m))
+  for (;;) {
+    if (isTurnStopped(ctx)) throw STOP
+    const member = ctx.order.find((m) => !asked.has(m.taskId) && !isMemberSkipped(ctx, m) && heard(m))
+    if (!member) break
+    if (isOverBudget(ctx)) {
+      ctx.starved = true
+      break
+    }
+    asked.add(member.taskId)
+    const bot = await ctx.find(member).catch(() => null)
+    if (!bot) continue
+    const id = putReply(ctx, { member, state: "pending", stage: "judge" })
+    const verdict = await judgeMember(ctx, member, bot, true)
+    if (isTurnStopped(ctx)) throw STOP
+    if (!verdict?.speak || isMemberSkipped(ctx, member)) dropReply(ctx, id)
+    else await runMemberReply(ctx, { member, bot, id, why: verdict.why, fit: verdict.fit, direct: false })
+  }
+}
+
 export async function answerGroup(
   { group, turn }: StartedTurn,
   find: (member: GroupMember) => Promise<BotRecord | null>,
-  run: (group: BotGroup, bot: BotRecord, input: string, opts: RunOptions) => Promise<string> = runMember,
+  run: MemberRunner = runMember,
   budget = { calls: GROUP_CALLS, ms: GROUP_TURN_MS },
 ): Promise<void> {
   const key = `${group.id}:${turn.seq}`
@@ -142,223 +399,54 @@ export async function answerGroup(
     saveTurn(group.id, { ...rest, took, ended: "quiet" })
     return
   }
-  const root = turn.thread ? readMessage(group.id, turn.thread)?.quote : undefined
-  const scoped = () => (root ? { ...turn, root } : turn)
-  const order = groupOrder(group.members, turn, turn.seq)
-  const owed = groupOwed(group.members, turn)
-  const rank = (m: GroupMember) => order.indexOf(m)
-  let calls = 0
-  let next = 1
-  let halted = false
-  let overtime = false
+  const ctx: GroupTurnContext = {
+    key,
+    group,
+    state,
+    files,
+    earlier,
+    root: turn.thread ? readMessage(group.id, turn.thread)?.quote : undefined,
+    order: groupOrder(group.members, turn, turn.seq),
+    owed: groupOwed(group.members, turn),
+    find,
+    run,
+    budget,
+    turn,
+    calls: 0,
+    next: 1,
+    halted: false,
+    overtime: false,
+    starved: false,
+    spoke: new Set<number>(),
+    landed: [],
+  }
   const timer = setTimeout(() => {
-    overtime = true
+    ctx.overtime = true
     control.abort()
   }, budget.ms)
-  const stopped = () => {
-    if (!halted) halted = control.signal.aborted || groupStopped(group.id, turn.seq)
-    return halted
-  }
-  const over = () => overtime || calls >= budget.calls
-  const skipped = (m: GroupMember) => state.skipped.has(m.taskId)
-  const signal = (m: GroupMember) => {
-    let own = state.members.get(m.taskId)
-    if (!own) {
-      own = new AbortController()
-      const mine = own
-      control.signal.addEventListener("abort", () => mine.abort(), { once: true })
-      state.members.set(m.taskId, own)
-    }
-    return own.signal
-  }
-  const spoke = new Set<number>()
-  const put = (row: Row, id = next++) => {
-    const at = turn.replies.findIndex((r) => r.id === id)
-    const replies = [...turn.replies]
-    const first = !spoke.has(id) && !!(row.partial || row.text)
-    const last = replies.findLastIndex((r) => r.id !== undefined && spoke.has(r.id))
-    if (first) spoke.add(id)
-    if (first && at >= 0 && last >= 0 && at !== last + 1) {
-      replies.splice(at, 1)
-      replies.splice(at < last ? last : last + 1, 0, { id, ...row })
-    } else replies.splice(at < 0 ? replies.length : at, at < 0 ? 0 : 1, { id, ...row })
-    turn = saveTurn(group.id, { ...turn, replies, calls })
-    return id
-  }
-  const drop = (id: number) => {
-    turn = saveTurn(group.id, { ...turn, replies: turn.replies.filter((r) => r.id !== id), calls })
-  }
-  const cut = (r: GroupReply): Row => ({
-    member: r.member,
-    state: "stopped",
-    ...(r.partial && { text: r.partial, at: Date.now() }),
-  })
   state.settle = (taskId) => {
-    for (const r of turn.replies)
+    for (const r of ctx.turn.replies)
       if (r.state === "pending" && r.stage === "queued" && r.member.taskId === taskId && r.id !== undefined)
-        put({ member: r.member, state: "stopped" }, r.id)
+        putReply(ctx, { member: r.member, state: "stopped" }, r.id)
   }
-  const judge = (member: GroupMember, bot: BotRecord, again: boolean) => {
-    calls++
-    return run(group, bot, judgePrompt(group, member, historyText(earlier, JUDGE_PART), scoped(), again), {
-      judge: true,
-      signal: signal(member),
-    }).then(
-      (out) => readVerdict(out) ?? judgeFailed(bot, `unreadable answer (${out.length} characters)`),
-      (err) => judgeFailed(bot, err instanceof Error ? err.message.split("\n")[0] : String(err)),
-    )
-  }
-  interface Up {
-    readonly member: GroupMember
-    readonly bot: BotRecord
-    readonly id: number
-    readonly why: GroupWhy
-    readonly fit?: number
-    readonly direct: boolean
-  }
-  let starved = false
-  const landed: { by: string; text: string }[] = []
-  const reply = async ({ member, bot, id, why, fit, direct }: Up): Promise<void> => {
-    if (stopped()) return
-    if (over()) {
-      starved = true
-      return
-    }
-    if (skipped(member)) {
-      put({ member, state: "stopped" }, id)
-      return
-    }
-    const row: Row = { member, state: "pending", stage: "reply", why, ...(fit !== undefined && { fit }) }
-    put(row, id)
-    calls++
-    let shownAt = 0
-    const onText = (soFar: string) => {
-      const now = turn.replies.find((r) => r.id === id)
-      const partial = preview(soFar)
-      if (running.get(key) !== state || halted || control.signal.aborted || skipped(member)) return
-      if (!partial || now?.state !== "pending" || now.stage !== "reply") return
-      if (now.typing && Date.now() - shownAt < SHOW_MS) return
-      shownAt = Date.now()
-      put({ ...row, typing: true, partial }, id)
-    }
-    const raw = await run(group, bot, prompt(group, member, historyText(earlier), scoped(), files, !direct), {
-      signal: signal(member),
-      onText,
-    }).catch(() => null)
-    if (stopped()) return
-    const now = turn.replies.find((r) => r.id === id)
-    if (skipped(member)) {
-      if (now) put(cut(now), id)
-      return
-    }
-    if (raw && !direct && PASSED.test(raw)) {
-      put({ member, state: "silent", why: "covered", ...(fit !== undefined && { fit }) }, id)
-      return
-    }
-    const { text, edits } = raw ? takeBoardBlock(raw) : { text: "", edits: [] }
-    if (!text && !edits.length) {
-      put({ member, state: "failed" }, id)
-      return
-    }
-    const asked = wantsBoard(turn.text)
-    const wrote =
-      edits.length && asked ? applyBoard(group.id, edits, { kind: "bot", member }, `${turn.seq}.${id}`) : null
-    const board = wrote ? [...wrote.added, ...wrote.same, ...wrote.done] : []
-    const items = wrote ? wrote.left : asked ? [] : edits.filter((e) => !("done" in e))
-    const offer = items.length ? { offer: { items, ...(wrote && { full: true }) } as GroupOffer } : {}
-    if (!text && !board.length && !items.length) put({ member, state: "failed" }, id)
-    else {
-      put({ member, state: "done", text, why, at: Date.now(), ...(board.length && { board }), ...offer }, id)
-      landed.push({ by: member.taskId, text })
-    }
-  }
+
   let ended: GroupTurn["ended"] = "quiet"
   try {
-    const direct: Up[] = []
-    for (const member of order.filter((m) => owed.includes(m))) {
-      const bot = await find(member).catch(() => null)
-      if (stopped()) throw STOP
-      if (!bot) put({ member, state: "unavailable" })
-      else {
-        const id = put({ member, state: "pending", stage: "queued", why: "asked" })
-        direct.push({ member, bot, why: "asked", direct: true, id })
-      }
-    }
-    let volunteers = 0
-    const verdicts: { member: GroupMember; bot: BotRecord; id: number; fit: number; ask: boolean }[] = []
-    const others = !owed.length && quietPost(turn.text) ? [] : order.filter((m) => !owed.includes(m))
-    const judging = pool(others, GROUP_LIMIT, async (member) => {
-      if (stopped() || skipped(member)) return
-      const bot = await find(member).catch(() => null)
-      if (stopped() || skipped(member)) return
-      if (!bot) {
-        put({ member, state: "unavailable" })
-        return
-      }
-      if (over()) {
-        starved = true
-        return
-      }
-      const id = put({ member, state: "pending", stage: "judge" })
-      const verdict = await judge(member, bot, false)
-      if (stopped()) return
-      if (skipped(member)) put({ member, state: "stopped" }, id)
-      else if (!verdict) put({ member, state: "failed", stage: "judge" }, id)
-      else if (verdict.speak) {
-        volunteers++
-        await reply({ member, bot, id, why: verdict.why, fit: verdict.fit, direct: false })
-      } else {
-        put({ member, state: "silent", why: verdict.why, fit: verdict.fit }, id)
-        verdicts.push({ member, bot, id, fit: verdict.fit, ask: verdict.ask })
-      }
-    })
-    await Promise.all([judging, pool(direct, GROUP_LIMIT, reply)])
-    if (stopped()) throw STOP
-    if (!owed.length && !volunteers && (asksForReply(turn.text) || verdicts.some((v) => v.ask))) {
-      const pick = verdicts
-        .filter((v) => !skipped(v.member))
-        .toSorted((a, b) => rank(a.member) - rank(b.member))
-        .reduce<(typeof verdicts)[number] | null>((best, v) => (!best || v.fit > best.fit ? v : best), null)
-      if (pick) {
-        await reply({ member: pick.member, bot: pick.bot, id: pick.id, why: "asked", fit: pick.fit, direct: true })
-        if (stopped()) throw STOP
-      }
-    }
-    const asked = new Set<string>()
-    const heard = (m: GroupMember) =>
-      landed.slice(landed.findLastIndex((r) => r.by === m.taskId) + 1).some((r) => names(r.text, m))
-    for (;;) {
-      if (stopped()) throw STOP
-      const member = order.find((m) => !asked.has(m.taskId) && !skipped(m) && heard(m))
-      if (!member) break
-      if (over()) {
-        starved = true
-        break
-      }
-      asked.add(member.taskId)
-      const bot = await find(member).catch(() => null)
-      if (!bot) continue
-      const id = put({ member, state: "pending", stage: "judge" })
-      const verdict = await judge(member, bot, true)
-      if (stopped()) throw STOP
-      if (!verdict?.speak || skipped(member)) drop(id)
-      else await reply({ member, bot, id, why: verdict.why, fit: verdict.fit, direct: false })
-    }
-    if (starved) ended = "fuse"
+    await runInitialRound(ctx)
+    await runFollowUpMentions(ctx)
+    if (ctx.starved) ended = "fuse"
   } catch (err) {
-    if (err === STOP) ended = overtime ? "fuse" : "stopped"
+    if (err === STOP) ended = ctx.overtime ? "fuse" : "stopped"
     else throw err
   } finally {
     clearTimeout(timer)
     running.delete(key)
-    clearStop(group.id, turn.seq)
-    const { open: _, ...rest } = turn
+    clearStop(group.id, ctx.turn.seq)
+    const { open: _, ...rest } = ctx.turn
     const replies = rest.replies.flatMap((r): GroupReply[] => {
       if (r.state !== "pending") return [r]
-      return r.stage === "reply" ? [{ id: r.id, ...cut(r) }] : []
+      return r.stage === "reply" ? [{ id: r.id, ...cutReplyRow(r) }] : []
     })
-    turn = saveTurn(group.id, { ...rest, replies, calls, ended })
+    ctx.turn = saveTurn(group.id, { ...rest, replies, calls: ctx.calls, ended })
   }
 }
-
-const STOP = Symbol("stop")

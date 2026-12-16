@@ -72,9 +72,9 @@ test("raw IconChevron and numeric icon size={} are refused outside src/ui", () =
 })
 
 test("net-new raw <details> outside src/ui is refused; edits and consolidation pass", () => {
-  assert.equal(check(diff("packages/rove-web/src/transcript-parts.tsx", '+<details className="a">')).length, 1)
+  assert.equal(check(diff("packages/rove-web/src/transcript/transcript-parts.tsx", '+<details className="a">')).length, 1)
   assert.deepEqual(
-    check(diff("packages/rove-web/src/transcript-parts.tsx", '-<details className="a">', '+<details className="b">')),
+    check(diff("packages/rove-web/src/transcript/transcript-parts.tsx", '-<details className="a">', '+<details className="b">')),
     [],
   )
   assert.deepEqual(check(diff("packages/rove-web/src/ui/fold.tsx", '+<details className="a">')), [])

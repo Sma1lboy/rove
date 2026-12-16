@@ -1,5 +1,6 @@
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import type { EngineUsageSnapshot } from "@sma1lboy/rove-core/types/engine.ts"
+import { numberOr } from "../codex-local/usage.ts"
 
 export function copilotUsageToSnapshot(value: unknown): EngineUsageSnapshot | undefined {
   if (!isObject(value)) return undefined
@@ -22,8 +23,4 @@ export function copilotUsageToSnapshot(value: unknown): EngineUsageSnapshot | un
     ...(cached > 0 ? { cache_read_input_tokens: cached } : {}),
     ...(context > 0 ? { context_tokens: context } : {}),
   }
-}
-
-function numberOr(value: unknown, fallback: number): number {
-  return typeof value === "number" && Number.isFinite(value) ? value : fallback
 }

@@ -1,8 +1,8 @@
 import { execFile, spawn } from "node:child_process"
 import { appendFileSync, mkdirSync } from "node:fs"
 import { detachOptions } from "../client/detached-spawn.ts"
-import { rotateLogIfNeeded } from "../daemon/log-rotate.ts"
-import { OWNER_ONLY_DIR_MODE, OWNER_ONLY_FILE_MODE } from "../daemon/owner-only.ts"
+import { rotateLogIfNeeded } from "../daemon/infra/log-rotate.ts"
+import { OWNER_ONLY_DIR_MODE, OWNER_ONLY_FILE_MODE } from "../daemon/infra/owner-only.ts"
 import { buildModEnv } from "./env.ts"
 import type { ModCommandSpec } from "./manifest.ts"
 import { modConfigDir, modLogPath, modStateDir } from "./mod-paths.ts"
@@ -48,32 +48,35 @@ export function appendModLogRecord(modId: string, homeDir: string | undefined, r
   } catch {}
 }
 
-export async function runModHook(opts: HookRunOptions): Promise<void> {
-  const { modId, spec, kind, label, homeDir } = opts
-  const timeoutMs = hookTimeoutMs(spec, kind)
-  const startedAt = Date.now()
+interface HookExecOutcome {
+  readonly exitCode: number | null
+  readonly stdout: string
+  readonly stderr: string
+  readonly spawnError?: string
+  readonly timedOut: boolean
+}
+
+function killHookChild(child: ReturnType<typeof spawn>, platform: NodeJS.Platform | undefined): void {
   try {
-    mkdirSync(modConfigDir(modId, homeDir), { recursive: true, mode: OWNER_ONLY_DIR_MODE })
-    mkdirSync(modStateDir(modId, homeDir), { recursive: true, mode: OWNER_ONLY_DIR_MODE })
-  } catch (err) {
-    appendModLogRecord(modId, homeDir, {
-      at: startedAt,
-      kind,
-      label,
-      command: spec.command,
-      exitCode: null,
-      durationMs: Date.now() - startedAt,
-      spawnError: String(err),
-    })
-    opts.log?.(`mod ${modId} ${label}: ${String(err)}`)
-    return
+    if (child.pid && (platform ?? process.platform) === "win32") {
+      execFile("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true }, (err) => {
+        if (err) child.kill("SIGKILL")
+      })
+    } else if (child.pid) process.kill(-child.pid, "SIGKILL")
+    else child.kill("SIGKILL")
+  } catch {
+    child.kill("SIGKILL")
   }
+}
+
+function spawnModHookProcess(opts: HookRunOptions, timeoutMs: number, startedAt: number): Promise<HookExecOutcome> {
+  const { modId, spec, kind, label, homeDir } = opts
   let exitCode: number | null = null
   let stdout = ""
   let stderr = ""
   let spawnError: string | undefined
   let timedOut = false
-  await new Promise<void>((resolve) => {
+  return new Promise<HookExecOutcome>((resolve) => {
     const [cmd, ...args] = spec.command
     const child = spawn(cmd as string, args, {
       cwd: opts.modRoot,
@@ -88,18 +91,7 @@ export async function runModHook(opts: HookRunOptions): Promise<void> {
       stdio: ["ignore", "pipe", "pipe"],
       ...detachOptions(opts.platform),
     })
-    const kill = (): void => {
-      try {
-        if (child.pid && (opts.platform ?? process.platform) === "win32") {
-          execFile("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true }, (err) => {
-            if (err) child.kill("SIGKILL")
-          })
-        } else if (child.pid) process.kill(-child.pid, "SIGKILL")
-        else child.kill("SIGKILL")
-      } catch {
-        child.kill("SIGKILL")
-      }
-    }
+    const kill = (): void => killHookChild(child, opts.platform)
     const deadline = setTimeout(() => {
       timedOut = true
       kill()
@@ -125,7 +117,7 @@ export async function runModHook(opts: HookRunOptions): Promise<void> {
       clearTimeout(deadline)
       clearTimeout(slow)
       opts.inFlight?.delete(kill)
-      resolve()
+      resolve({ exitCode, stdout, stderr, ...(spawnError ? { spawnError } : {}), timedOut })
     }
     child.stdout.on("data", (chunk: Buffer) => {
       if (stdout.length < OUTPUT_CAP) stdout += chunk.toString().slice(0, OUTPUT_CAP - stdout.length)
@@ -142,6 +134,29 @@ export async function runModHook(opts: HookRunOptions): Promise<void> {
       finish()
     })
   })
+}
+
+export async function runModHook(opts: HookRunOptions): Promise<void> {
+  const { modId, spec, kind, label, homeDir } = opts
+  const timeoutMs = hookTimeoutMs(spec, kind)
+  const startedAt = Date.now()
+  try {
+    mkdirSync(modConfigDir(modId, homeDir), { recursive: true, mode: OWNER_ONLY_DIR_MODE })
+    mkdirSync(modStateDir(modId, homeDir), { recursive: true, mode: OWNER_ONLY_DIR_MODE })
+  } catch (err) {
+    appendModLogRecord(modId, homeDir, {
+      at: startedAt,
+      kind,
+      label,
+      command: spec.command,
+      exitCode: null,
+      durationMs: Date.now() - startedAt,
+      spawnError: String(err),
+    })
+    opts.log?.(`mod ${modId} ${label}: ${String(err)}`)
+    return
+  }
+  const { exitCode, stdout, stderr, spawnError, timedOut } = await spawnModHookProcess(opts, timeoutMs, startedAt)
   appendModLogRecord(modId, homeDir, {
     at: startedAt,
     kind,

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest"
-import { notifyInboxRpcFailure } from "../../src/tui-react/workspace/inbox-rpc-errors.ts"
+import { notifyInboxRpcFailure } from "../../src/tui-react/workspace/inbox/inbox-rpc-errors.ts"
 
 describe("notifyInboxRpcFailure", () => {
   it.each([

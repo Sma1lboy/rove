@@ -3,7 +3,7 @@ import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { type RoutingDeps, createRoutingOps } from "../src/ops/routing.ts"
+import { type RoutingDeps, createRoutingOps } from "../src/ops/settings/routing.ts"
 import type { BridgeApi, OpContext } from "../src/ops/types.ts"
 import { createRoveOps } from "../src/rove-ops.ts"
 

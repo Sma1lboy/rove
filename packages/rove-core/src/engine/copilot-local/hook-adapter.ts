@@ -2,7 +2,7 @@ import { existsSync } from "node:fs"
 import { dirname, join } from "node:path"
 import type { EngineActivityDetail } from "@sma1lboy/rove-core/engine/hook-events.ts"
 import { type FlatHookFormat, mergeFlatHooks, parseFlatHooks } from "../flat-hooks.ts"
-import type { EngineHookAdapter, EngineSessionRef } from "../hook-adapter.ts"
+import { type EngineHookAdapter, type EngineSessionRef, firstNonEmptyString } from "../hook-adapter-base.ts"
 import { editJsonSettings } from "../json-hook-adapter.ts"
 import type { HookEditOutcome, HookEventSpec, HookSettingsParse } from "../json-hooks.ts"
 import { vendorConfigHome } from "../vendor-home.ts"
@@ -39,9 +39,9 @@ export class CopilotHookAdapter implements EngineHookAdapter {
   }
 
   sessionFromPayload(payload: Record<string, unknown>): EngineSessionRef | undefined {
-    const sessionId = firstString(payload.session_id, payload.sessionId)
+    const sessionId = firstNonEmptyString(payload.session_id, payload.sessionId)
     if (!sessionId) return undefined
-    const transcriptPath = firstString(payload.transcript_path)
+    const transcriptPath = firstNonEmptyString(payload.transcript_path)
     return { sessionId, ...(transcriptPath ? { transcriptPath } : {}) }
   }
 
@@ -71,9 +71,4 @@ export class CopilotHookAdapter implements EngineHookAdapter {
   async removeWorktreeSyncHook(): Promise<void> {}
 
   async removeWorktreeWatchHook(): Promise<void> {}
-}
-
-function firstString(...values: readonly unknown[]): string | undefined {
-  for (const value of values) if (typeof value === "string" && value) return value
-  return undefined
 }

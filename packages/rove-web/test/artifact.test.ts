@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { HTML_POLICY, artifactKind, blobType, htmlDocument, textOf } from "../src/artifact.ts"
+import { HTML_POLICY, artifactKind, blobType, htmlDocument, textOf } from "../src/artifacts/artifact.ts"
 
 describe("artifact kinds", () => {
   test("the previewable types, by extension and whatever the case; nothing else", () => {

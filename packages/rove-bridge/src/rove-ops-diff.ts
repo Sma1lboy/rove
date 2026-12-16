@@ -1,0 +1,124 @@
+import { isAbsolute, normalize } from "node:path"
+import {
+  type DiffRefs,
+  type PreviewScope,
+  type WorktreeDiff,
+  checkRef,
+  worktreeDiff,
+  worktreeRefs,
+} from "@sma1lboy/rove-client/worktree/review-read.ts"
+import { type TurnRef, worktreeTurnDiff, worktreeTurns } from "@sma1lboy/rove-client/worktree/turn-diff.ts"
+import { ApiError } from "@sma1lboy/rove-core/lib/api-error.ts"
+import { isRemoteWorkspace } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
+import { resolveBase } from "@sma1lboy/rove-core/worktree/git-status.ts"
+import { loadFileContent, loadPreviewData } from "@sma1lboy/rove-core/worktree/preview-core.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { flag } from "./ops/args.ts"
+import type { BridgeApi } from "./ops/types.ts"
+import { BridgeError, type DiffFileRow } from "./transport/protocol.ts"
+
+export interface DiffOps {
+  diffFiles(taskId: string): Promise<{ base: string | null; files: readonly DiffFileRow[] }>
+  diffFile(
+    taskId: string,
+    path: string,
+    scope: PreviewScope | "turn",
+    ignoreWhitespace?: boolean,
+    base?: string,
+    content?: boolean,
+    turn?: number,
+  ): Promise<unknown>
+  diffRefs(taskId: string): Promise<DiffRefs & { turns?: readonly TurnRef[] }>
+}
+
+async function readLocalDiffFile(
+  task: SerializedTask,
+  worktreePath: string,
+  path: string,
+  scope: PreviewScope | "turn",
+  opts: { ignoreWhitespace: boolean },
+  ref?: string,
+  content?: boolean,
+  turn?: number,
+): Promise<unknown> {
+  if (scope === "turn") {
+    return worktreeTurnDiff(worktreePath, task.sharesWorkspaceOf ?? task.id, path, {
+      ...opts,
+      ...(turn !== undefined ? { turn } : {}),
+    }).catch((err: unknown) => {
+      throw err instanceof ApiError ? new BridgeError(err.code, err.message) : err
+    })
+  }
+  if (scope === "working" && content) return loadFileContent(worktreePath, path)
+  if (scope === "working") return loadPreviewData(worktreePath, path, undefined, opts)
+  let base: string | null
+  if (ref !== undefined) {
+    base = await checkRef(worktreePath, ref)
+    if (!base) throw new BridgeError("BAD_REF", `${ref} is not a commit in this repository`)
+  } else {
+    base = await resolveBase(worktreePath, task.prStatus?.baseRef)
+  }
+  if (!base) throw new BridgeError("NO_BASE", "could not resolve a base branch for this task")
+  return loadPreviewData(worktreePath, path, scope === "task" ? { base, working: true } : { base }, opts)
+}
+
+export function createDiffOps(api: BridgeApi, getTask: (taskId: string) => Promise<SerializedTask>): DiffOps {
+  return {
+    async diffFiles(taskId) {
+      if (api.machineOf?.(taskId)) {
+        return api.verb<WorktreeDiff>("worktree-diff", [flag("task-id", taskId)]).catch((err: unknown) => {
+          if (err instanceof BridgeError && err.code === "NO_WORKTREE") return { base: null, files: [] }
+          throw err
+        })
+      }
+      const task = await getTask(taskId)
+      if (!task.worktreePath) return { base: null, files: [] }
+      if (isRemoteWorkspace(task.worktreePath))
+        return api.verb<WorktreeDiff>("worktree-diff", [flag("task-id", taskId)])
+      return worktreeDiff(task.worktreePath, task.prStatus?.baseRef)
+    },
+
+    async diffRefs(taskId) {
+      if (api.machineOf?.(taskId)) return api.verb<DiffRefs>("worktree-refs", [flag("task-id", taskId)])
+      const task = await getTask(taskId)
+      if (!task.worktreePath) throw new BridgeError("NO_WORKTREE", `task ${taskId} has no worktree yet`)
+      if (isRemoteWorkspace(task.worktreePath)) return api.verb<DiffRefs>("worktree-refs", [flag("task-id", taskId)])
+      const [refs, turns] = await Promise.all([
+        worktreeRefs(task.worktreePath),
+        worktreeTurns(task.worktreePath, task.sharesWorkspaceOf ?? task.id),
+      ])
+      return { ...refs, turns }
+    },
+
+    async diffFile(taskId, path, scope, ignoreWhitespace, ref, content, turn) {
+      if (isAbsolute(path) || normalize(path).split(/[\\/]/).includes("..")) {
+        throw new BridgeError("BAD_ARGS", "path must be relative to the worktree")
+      }
+      if (ref !== undefined && scope !== "task")
+        throw new BridgeError("BAD_ARGS", "base only applies to the task scope")
+      const viaVerb = () =>
+        api.verb<unknown>("worktree-diff-file", [
+          flag("task-id", taskId),
+          flag("path", path),
+          flag("scope", scope),
+          ...(ref !== undefined ? [flag("base", ref)] : []),
+          ...(turn !== undefined ? [flag("turn", String(turn))] : []),
+          ...(ignoreWhitespace ? ["--ignore-whitespace"] : []),
+        ])
+      if (api.machineOf?.(taskId)) return viaVerb()
+      const task = await getTask(taskId)
+      if (!task.worktreePath) throw new BridgeError("NO_WORKTREE", `task ${taskId} has no worktree yet`)
+      if (isRemoteWorkspace(task.worktreePath)) return viaVerb()
+      return readLocalDiffFile(
+        task,
+        task.worktreePath,
+        path,
+        scope,
+        { ignoreWhitespace: ignoreWhitespace === true },
+        ref,
+        content,
+        turn,
+      )
+    },
+  }
+}

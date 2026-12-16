@@ -14,7 +14,7 @@ const sessionMocks = vi.hoisted(() => ({
 
 vi.mock("@sma1lboy/rove-core/client/daemon-session.ts", () => sessionMocks)
 
-import { runModSubcommand } from "../../src/cli/mod-cmd.ts"
+import { runModSubcommand } from "../../src/cli/mod/mod-cmd.ts"
 
 const dirs: string[] = []
 

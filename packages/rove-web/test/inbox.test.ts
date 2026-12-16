@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { leftToBot } from "../src/inbox-channel.tsx"
+import { leftToBot } from "../src/inbox/inbox-channel.tsx"
 import {
   PEEK_LINES,
   availableAttention,
@@ -8,7 +8,7 @@ import {
   nextPeekTail,
   sortAttention,
   tailOf,
-} from "../src/inbox.ts"
+} from "../src/inbox/inbox.ts"
 
 describe("Inbox peek", () => {
   test("the tail drops row padding and blank rows at both ends, keeping blanks between text", () => {

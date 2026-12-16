@@ -7,7 +7,14 @@ import { recordSpawn } from "../lib/spawn-profile.ts"
 import { probeGitWorktree } from "./git-root-fs.ts"
 import { type ProjectIntent, type ProjectRejection, projectRejection } from "./project-eligibility.ts"
 import { isRemoteRepoKey, readRemoteRepos } from "./remote-repos.ts"
-import { type StateSnapshot, loadStateFile, patchStateFile, readSavedRepos, updateStateFile } from "./store.ts"
+import {
+  type StateSnapshot,
+  loadStateFile,
+  nonEmptyStrings,
+  patchStateFile,
+  readSavedRepos,
+  updateStateFile,
+} from "./store.ts"
 
 const run = promisify(execFile)
 
@@ -128,21 +135,15 @@ export function setPersistedString(key: string, value: string): void {
 }
 
 export function getCustomEngineIds(): readonly string[] {
-  const raw = loadStateFile().customEngineIds
-  if (!Array.isArray(raw)) return []
-  return raw.filter((s): s is string => typeof s === "string" && s.trim().length > 0)
+  return nonEmptyStrings(loadStateFile().customEngineIds)
 }
 
 export function getDisabledEngineIds(): readonly string[] {
-  const raw = loadStateFile().disabledEngineIds
-  if (!Array.isArray(raw)) return []
-  return raw.filter((s): s is string => typeof s === "string" && s.trim().length > 0)
+  return nonEmptyStrings(loadStateFile().disabledEngineIds)
 }
 
 export function getEngineOrder(): readonly string[] {
-  const raw = loadStateFile().engineOrder
-  if (!Array.isArray(raw)) return []
-  return raw.filter((s): s is string => typeof s === "string" && s.trim().length > 0)
+  return nonEmptyStrings(loadStateFile().engineOrder)
 }
 
 export function inEngineOrder<T>(items: readonly T[], order: readonly string[], idOf: (item: T) => string): T[] {

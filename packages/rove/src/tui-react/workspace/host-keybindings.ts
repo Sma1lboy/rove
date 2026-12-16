@@ -17,8 +17,8 @@ import { useBindings } from "../lib/keymap"
 import { usePageEntries } from "../pages/registry"
 import type { DialogContext } from "../ui/dialog"
 import { DialogConfirm } from "../ui/dialog-confirm"
+import { useModKeybindings } from "./hooks/use-mod-keybindings"
 import type { HostPagesState } from "./host-pages"
-import { useModKeybindings } from "./use-mod-keybindings"
 
 export type WorkspaceKeybindingDeps = {
   focus: FocusContextValue
@@ -45,6 +45,56 @@ export type WorkspaceKeybindingDeps = {
   syncBaseFor: (id: string) => void
   toggleSortMode: () => void
   refresh?: { readonly available: boolean; readonly run: () => void }
+}
+
+function buildGlobalWorkspaceBindings(
+  deps: WorkspaceKeybindingDeps,
+  pageEntries: ReturnType<typeof usePageEntries>,
+  t: ReturnType<typeof useT>,
+  cyclePane: (delta: 1 | -1) => void,
+) {
+  const { focus, dialog } = deps
+  const targetTaskId = () => (focus.focused === "sidebar" ? deps.cursorTaskId() : null) ?? deps.selectedId
+  return bindByIds({
+    "help.open": prefixAction(() => HelpDialog.show(dialog, focus.focused)),
+    "palette.open": prefixAction(() =>
+      CommandPalette.show(dialog, deps.paletteSearch, [
+        ...(deps.reportProblem
+          ? [{ id: "feedback.report", name: t("help.reportProblem"), run: deps.reportProblem }]
+          : []),
+      ]),
+    ),
+    "focus.previous": prefixAction(() => cyclePane(-1)),
+    "focus.next": prefixAction(() => cyclePane(1)),
+    "workspace.filesToggle": prefixAction(() => deps.toggleFiles()),
+    "attention.next": prefixAction(() => deps.jumpToNextAttention()),
+    "inbox.show": prefixAction(() => deps.openInbox()),
+    "task.previous": prefixAction(() => deps.backToPreviousTask()),
+    ...Object.fromEntries(
+      pageEntries.flatMap((page) =>
+        page.action ? [[page.action, prefixAction(() => deps.pages.openPage(page.id))]] : [],
+      ),
+    ),
+    "task.moveMode": prefixAction(() => deps.enterMoveMode()),
+    "settings.open": prefixAction(() => deps.pages.openSettings()),
+    "files.createPR": prefixAction(() => {
+      const row = focus.focused === "sidebar" ? deps.cursorTaskId() : null
+      if (row !== null && row !== deps.selectedId) deps.createPRFor(row)
+      else deps.createPR()
+    }),
+    "files.fixChecks": prefixAction(() => {
+      const id = targetTaskId()
+      if (id) deps.fixChecksFor(id)
+    }),
+    "files.syncBase": prefixAction(() => {
+      const id = targetTaskId()
+      if (id) deps.syncBaseFor(id)
+    }),
+    "task.openEditor": prefixAction(() => {
+      const id = targetTaskId()
+      if (id) deps.openTaskWorktree(id)
+    }),
+  })
 }
 
 export function useWorkspaceKeybindings(deps: WorkspaceKeybindingDeps): void {
@@ -80,51 +130,11 @@ export function useWorkspaceKeybindings(deps: WorkspaceKeybindingDeps): void {
     updateOpen: deps.pages.updateOpen,
   }
   const pagesClosed = workspacePagesClosed(pages)
+  const sidebarActive = pagesClosed && focus.focused === "sidebar" && !deps.searchActive
 
   useBindings(() => ({
     enabled: pagesClosed,
-    bindings: [
-      ...bindByIds({
-        "help.open": prefixAction(() => HelpDialog.show(dialog, focus.focused)),
-        "palette.open": prefixAction(() =>
-          CommandPalette.show(dialog, deps.paletteSearch, [
-            ...(deps.reportProblem
-              ? [{ id: "feedback.report", name: t("help.reportProblem"), run: deps.reportProblem }]
-              : []),
-          ]),
-        ),
-        "focus.previous": prefixAction(() => cyclePane(-1)),
-        "focus.next": prefixAction(() => cyclePane(1)),
-        "workspace.filesToggle": prefixAction(() => deps.toggleFiles()),
-        "attention.next": prefixAction(() => deps.jumpToNextAttention()),
-        "inbox.show": prefixAction(() => deps.openInbox()),
-        "task.previous": prefixAction(() => deps.backToPreviousTask()),
-        ...Object.fromEntries(
-          pageEntries.flatMap((page) =>
-            page.action ? [[page.action, prefixAction(() => deps.pages.openPage(page.id))]] : [],
-          ),
-        ),
-        "task.moveMode": prefixAction(() => deps.enterMoveMode()),
-        "settings.open": prefixAction(() => deps.pages.openSettings()),
-        "files.createPR": prefixAction(() => {
-          const row = focus.focused === "sidebar" ? deps.cursorTaskId() : null
-          if (row !== null && row !== deps.selectedId) deps.createPRFor(row)
-          else deps.createPR()
-        }),
-        "files.fixChecks": prefixAction(() => {
-          const id = (focus.focused === "sidebar" ? deps.cursorTaskId() : null) ?? deps.selectedId
-          if (id) deps.fixChecksFor(id)
-        }),
-        "files.syncBase": prefixAction(() => {
-          const id = (focus.focused === "sidebar" ? deps.cursorTaskId() : null) ?? deps.selectedId
-          if (id) deps.syncBaseFor(id)
-        }),
-        "task.openEditor": prefixAction(() => {
-          const id = (focus.focused === "sidebar" ? deps.cursorTaskId() : null) ?? deps.selectedId
-          if (id) deps.openTaskWorktree(id)
-        }),
-      }),
-    ],
+    bindings: [...buildGlobalWorkspaceBindings(deps, pageEntries, t, cyclePane)],
   }))
   useBindings(() => ({
     enabled: !pages.dialogOpen && !pages.settingsOpen && !deps.searchActive,
@@ -147,7 +157,7 @@ export function useWorkspaceKeybindings(deps: WorkspaceKeybindingDeps): void {
     bindings: bindByIds({ "app.refresh": prefixAction(() => deps.refresh?.run()) }),
   }))
   useBindings(() => ({
-    enabled: pagesClosed && focus.focused === "sidebar" && !deps.searchActive,
+    enabled: sidebarActive,
     bindings: bindByIds({
       "app.quit": (_evt, slot) => {
         if (slot === 1) {
@@ -162,7 +172,7 @@ export function useWorkspaceKeybindings(deps: WorkspaceKeybindingDeps): void {
     }),
   }))
   useBindings(() => ({
-    enabled: pagesClosed && focus.focused === "sidebar" && !deps.searchActive,
+    enabled: sidebarActive,
     bindings: bindByIds({
       "task.new": prefixAction(() => deps.createTask()),
       "tasks.openWorktree": () => {

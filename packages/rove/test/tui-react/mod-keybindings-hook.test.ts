@@ -12,7 +12,7 @@ vi.mock("@sma1lboy/rove-core/lib/invocation.ts", () => ({ roveCliInvocation: moc
 vi.mock("../../src/tui/context/keybindings-user", () => ({ modKeybindings: mocks.modBindings }))
 vi.mock("../../src/tui-react/lib/keymap", () => ({ useBindings: mocks.useBindings }))
 
-import { useModKeybindings } from "../../src/tui-react/workspace/use-mod-keybindings.ts"
+import { useModKeybindings } from "../../src/tui-react/workspace/hooks/use-mod-keybindings.ts"
 
 interface BindingSpec {
   enabled: boolean

@@ -1,5 +1,5 @@
 import { dirname, join } from "node:path"
-import type { EngineSessionRef } from "../hook-adapter.ts"
+import { type EngineSessionRef, firstNonEmptyString } from "../hook-adapter-base.ts"
 import { SessionStartHookAdapter, sessionStartOnly } from "../session-hook-adapter.ts"
 import { userHome } from "../vendor-home.ts"
 
@@ -27,14 +27,9 @@ export class GrokHookAdapter extends SessionStartHookAdapter {
   }
 
   override sessionFromPayload(payload: Record<string, unknown>): EngineSessionRef | undefined {
-    const sessionId = firstString(payload.session_id, payload.sessionId)
+    const sessionId = firstNonEmptyString(payload.session_id, payload.sessionId)
     if (!sessionId) return undefined
-    const transcriptPath = firstString(payload.transcript_path, payload.transcriptPath)
+    const transcriptPath = firstNonEmptyString(payload.transcript_path, payload.transcriptPath)
     return { sessionId, ...(transcriptPath ? { transcriptPath } : {}) }
   }
-}
-
-function firstString(...values: readonly unknown[]): string | undefined {
-  for (const value of values) if (typeof value === "string" && value) return value
-  return undefined
 }

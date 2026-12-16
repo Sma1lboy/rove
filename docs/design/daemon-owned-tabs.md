@@ -28,7 +28,7 @@ operations and render what it broadcasts; none writes the state itself.
 
 ## Design
 
-- **Store** (`rove-daemon/src/daemon/tabs-store.ts`): the one writer of every
+- **Store** (`rove-daemon/src/daemon/stores/tabs-store.ts`): the one writer of every
   task's tabs. Operations arrive over `tabs.apply` and are applied in order
   (one process, one thread). Every change bumps a store-wide revision and
   publishes the task's whole state on `tabs.changed`. Persistence is injected

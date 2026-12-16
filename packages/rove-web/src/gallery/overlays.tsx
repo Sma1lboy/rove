@@ -1,6 +1,6 @@
 import { useState } from "react"
-import { ChipRow } from "../chip-row.tsx"
-import { BranchesMenu, ChipPopover, ChoiceMenu, SearchList } from "../new-session-menus.tsx"
+import { BranchesMenu, ChipPopover, ChoiceMenu, SearchList } from "../new-session/new-session-menus.tsx"
+import { ChipRow } from "../review/chip-row.tsx"
 import { type MenuItem, type ToastTone, closeDialog, dialog, menu, toast } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
 import { ConfirmInline } from "../ui/confirm-inline.tsx"

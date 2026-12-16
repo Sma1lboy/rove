@@ -26,22 +26,51 @@ export function cursorTaskIdOf(rowId: string | undefined): string | null {
   return parseRowId(rowId).taskId
 }
 
+function buildIdleTreeBindings(opts: TreeBindingsOpts, withCursorTask: (fn?: (taskId: string) => void) => void) {
+  const { moveMode, onMoveModeExit, controller, moveCursorRow, search } = opts
+  return bindByIds({
+    "sidebar.nav": (_evt, slot) => {
+      const down = (slot ?? 0) % 2 === 0
+      if (moveMode) {
+        moveCursorRow(down ? 1 : -1)
+        return
+      }
+      if (down) controller.moveDown()
+      else controller.moveUp()
+    },
+    "sidebar.select": () => {
+      if (moveMode) {
+        onMoveModeExit?.()
+        return
+      }
+      controller.selectCurrent()
+    },
+    "sidebar.goto": (_evt, slot) => {
+      if (moveMode) return
+      if ((slot ?? 0) % 2 === 1) controller.pressShiftG()
+      else controller.pressG()
+    },
+    "sidebar.tree.open": () => {
+      if (!moveMode) controller.selectCurrent()
+    },
+    "sidebar.search.enter": () => {
+      if (!moveMode) search.enter()
+    },
+    "sidebar.delete": () => {
+      if (!moveMode) withCursorTask(opts.onDeleteRequest)
+    },
+    "sidebar.rename": () => {
+      if (!moveMode) withCursorTask(opts.onRenameRequest)
+    },
+    "sidebar.localMerge": () => withCursorTask(opts.onLocalMergeRequest),
+    "sidebar.pin": () => {
+      if (!moveMode) withCursorTask(opts.onPinRequest)
+    },
+  })
+}
+
 export function useTreeBindings(opts: TreeBindingsOpts): void {
-  const {
-    focused,
-    search,
-    menu,
-    moveMode,
-    onMoveModeExit,
-    controller,
-    flatIdsRef,
-    cursorRef,
-    moveCursorRow,
-    onDeleteRequest,
-    onRenameRequest,
-    onPinRequest,
-    onLocalMergeRequest,
-  } = opts
+  const { focused, search, menu, moveMode, onMoveModeExit, controller, flatIdsRef, cursorRef } = opts
 
   function withCursorTask(fn?: (taskId: string) => void): void {
     const taskId = cursorTaskIdOf(flatIdsRef.current[cursorRef.current])
@@ -50,50 +79,7 @@ export function useTreeBindings(opts: TreeBindingsOpts): void {
 
   useBindings(() => ({
     enabled: focused && !search.active && !menu.open,
-    bindings: bindByIds({
-      "sidebar.nav": (_evt, slot) => {
-        const down = (slot ?? 0) % 2 === 0
-        if (moveMode) {
-          moveCursorRow(down ? 1 : -1)
-          return
-        }
-        if (down) controller.moveDown()
-        else controller.moveUp()
-      },
-      "sidebar.select": () => {
-        if (moveMode) {
-          onMoveModeExit?.()
-          return
-        }
-        controller.selectCurrent()
-      },
-      "sidebar.goto": (_evt, slot) => {
-        if (moveMode) return
-        if ((slot ?? 0) % 2 === 1) controller.pressShiftG()
-        else controller.pressG()
-      },
-      "sidebar.tree.open": () => {
-        if (moveMode) return
-        controller.selectCurrent()
-      },
-      "sidebar.search.enter": () => {
-        if (moveMode) return
-        search.enter()
-      },
-      "sidebar.delete": () => {
-        if (moveMode) return
-        withCursorTask(onDeleteRequest)
-      },
-      "sidebar.rename": () => {
-        if (moveMode) return
-        withCursorTask(onRenameRequest)
-      },
-      "sidebar.localMerge": () => withCursorTask(onLocalMergeRequest),
-      "sidebar.pin": () => {
-        if (moveMode) return
-        withCursorTask(onPinRequest)
-      },
-    }),
+    bindings: buildIdleTreeBindings(opts, withCursorTask),
   }))
 
   useBindings(() => ({

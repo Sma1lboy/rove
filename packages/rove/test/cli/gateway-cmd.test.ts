@@ -5,7 +5,7 @@ import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session-lau
 import { loadProviderGatewayConfig } from "@sma1lboy/rove-core/state/provider-gateway.ts"
 import type { GatewayCredentialDeps } from "@sma1lboy/rove-daemon/gateway/keychain"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { runGatewaySubcommand } from "../../src/cli/gateway-cmd.ts"
+import { runGatewaySubcommand } from "../../src/cli/commands/gateway-cmd.ts"
 
 let tempHome = ""
 const prevHome = process.env.ROVE_HOME_DIR

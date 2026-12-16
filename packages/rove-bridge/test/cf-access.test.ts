@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { generateKeyPairSync, sign } from "node:crypto"
-import { type FetchJwks, createAccessVerifier } from "../src/cf-access.ts"
+import { type FetchJwks, createAccessVerifier } from "../src/auth/cf-access.ts"
 
 const TEAM = "https://acme.cloudflareaccess.com"
 const AUD = "aud-tag-123"

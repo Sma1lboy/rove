@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { parseRemoteFlags } from "../../src/cli/add-remote.ts"
+import { parseRemoteFlags } from "../../src/cli/machine/add-remote.ts"
 
 describe("parseRemoteFlags", () => {
   it("parses host/user/path/port and key with a path", () => {

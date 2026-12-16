@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { RowStatus, TaskRow } from "rove-bridge/protocol"
-import { widgetSessions } from "../src/ios-widget.ts"
+import { widgetSessions } from "../src/desktop/ios-widget.ts"
 
 const task = (id: string, rowStatus: RowStatus): TaskRow =>
   ({ id, title: id, label: id, repo: "/r/app", kind: "task", branch: id, rank: 1, rowStatus }) as TaskRow

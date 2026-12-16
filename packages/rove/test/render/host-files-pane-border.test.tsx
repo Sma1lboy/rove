@@ -7,7 +7,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { CapturedFrame } from "@opentui/core"
 import { FocusProvider } from "../../src/tui-react/context/focus"
-import { HostFilesPane } from "../../src/tui-react/workspace/host-files-pane"
+import { HostFilesPane } from "../../src/tui-react/workspace/panes/host-files-pane"
 import { renderComponent, waitForFrameText } from "./harness"
 
 const NOOP = (): void => {}

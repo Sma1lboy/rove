@@ -7,6 +7,11 @@ let corruptWarned = false
 
 export type StateSnapshot = Record<string, unknown>
 
+export function nonEmptyStrings(raw: unknown): readonly string[] {
+  if (!Array.isArray(raw)) return []
+  return raw.filter((s): s is string => typeof s === "string" && s.trim().length > 0)
+}
+
 export function readSavedRepos(state: StateSnapshot): readonly string[] {
   const raw = state.savedRepos
   if (!Array.isArray(raw)) return []

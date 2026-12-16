@@ -5,21 +5,14 @@ import type { SidebarRow } from "@sma1lboy/rove-client/sidebar/groups.ts"
 import { type WorktreeChanges, pickPushedChanges } from "@sma1lboy/rove-client/worktree/worktree-changes.ts"
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { sidebarPollClockSnapshot, subscribeSidebarPollClock } from "../../../tui/lib/sidebar-poll-clock"
-import { spinnerFrameSnapshot, subscribeSpinnerFrame } from "../../../tui/lib/spinner-frame-store"
 import { DONE_PULSE_MS } from "../../../tui/panes/sidebar/row-view"
 import { pollWorktreeChanges, worktreeChanges } from "../../../tui/panes/sidebar/worktree-changes-poller"
 import { useDiffInks } from "../../context/diff-inks"
 import { useTheme } from "../../context/theme"
+export { useSpinnerFrame } from "../../lib/use-spinner-frame"
 
 const NOOP_SUBSCRIBE = () => () => {}
 const ZERO_FRAME = () => 0
-
-export function useSpinnerFrame(active: boolean): number {
-  return useSyncExternalStore(
-    active ? subscribeSpinnerFrame : NOOP_SUBSCRIBE,
-    active ? spinnerFrameSnapshot : ZERO_FRAME,
-  )
-}
 
 export function usePollOnClock(key: string | null | undefined, poll: (key: string) => void): void {
   useEffect(() => {

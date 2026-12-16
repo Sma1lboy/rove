@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
-import { botDirectory, connectorBots } from "../src/bot-directory.ts"
+import { botDirectory, connectorBots } from "../src/bots/bot-directory.ts"
 
 const bot = {
   id: "atlas",

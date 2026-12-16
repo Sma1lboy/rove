@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test"
-import { withRefs } from "../src/attachments.tsx"
 import {
   REPO_CAP,
   defaultEngineId,
@@ -14,7 +13,8 @@ import {
   startInCheckout,
   toggleEngine,
   toggleRepo,
-} from "../src/new-session.ts"
+} from "../src/new-session/new-session.ts"
+import { withRefs } from "../src/transcript/attachments.tsx"
 
 test("a single stored image can be the entire first message", () => {
   const image = { id: "1", name: "photo.png", mime: "image/png", size: 42 }

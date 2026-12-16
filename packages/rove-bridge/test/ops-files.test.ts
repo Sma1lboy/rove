@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { DiffComment } from "@sma1lboy/rove-core/worktree/diff-comments.ts"
-import { type NoteStore, createFilesOps } from "../src/ops/files.ts"
+import { type NoteStore, createFilesOps } from "../src/ops/files/files.ts"
 import type { BridgeApi, OpTable } from "../src/ops/types.ts"
 
 type Call = { kind: "verb" | "rpc"; name: string; payload: unknown }
@@ -297,7 +297,7 @@ describe("worktrees", () => {
         try {
           return await api.rpc(name, payload)
         } catch (e) {
-          const { BridgeError } = await import("../src/protocol.ts")
+          const { BridgeError } = await import("../src/transport/protocol.ts")
           throw new BridgeError("RPC_ERROR", (e as Error).message)
         }
       },

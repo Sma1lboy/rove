@@ -117,11 +117,23 @@ export function relayOriginOf(raw: string): string {
   return url.origin
 }
 
-export function parseBridgeArgs(
-  argv: readonly string[],
-  deps: { config?: BridgeConfig; tailscale?: () => TailscaleInfo } = {},
-): BridgeArgs {
-  const config = deps.config ?? {}
+interface ScannedArgs {
+  readonly hosts: string[]
+  readonly preset: Preset
+  readonly port: number
+  readonly publicHost: string | null
+  readonly cfTeam: string | undefined
+  readonly cfAud: string | undefined
+  readonly relayServer: string | undefined
+  readonly rotateToken: boolean
+  readonly rotateRelay: boolean
+  readonly relayShellDir: string | null
+  readonly qr: boolean
+  readonly device: string | null
+  readonly action: BridgeArgs["action"]
+}
+
+function scanBridgeFlags(argv: readonly string[], config: BridgeConfig): ScannedArgs {
   const hosts: string[] = []
   let preset: Preset = "none"
   let port = DEFAULT_BRIDGE_PORT
@@ -177,16 +189,44 @@ export function parseBridgeArgs(
     else if (arg === "--unlock") action = "unlock"
     else throw new Error(`unknown argument ${arg}\n${BRIDGE_USAGE}`)
   }
-  if (preset === "cf") publicHost ??= config.publicHost ?? null
+  return {
+    hosts,
+    preset,
+    port,
+    publicHost,
+    cfTeam,
+    cfAud,
+    relayServer,
+    rotateToken,
+    rotateRelay,
+    relayShellDir,
+    qr,
+    device,
+    action,
+  }
+}
+
+function resolveBridgePreset(scanned: ScannedArgs, config: BridgeConfig, tailscale?: () => TailscaleInfo): BridgeArgs {
+  const { hosts, preset, cfTeam, cfAud, relayServer } = scanned
+  const publicHost = preset === "cf" ? (scanned.publicHost ?? config.publicHost ?? null) : scanned.publicHost
   if (publicHost !== null && !/^[A-Za-z0-9.-]+$/.test(publicHost)) {
     throw new Error(`--public-host must be a bare hostname (no scheme, port or path), got ${publicHost}`)
   }
   if (preset !== "none" && hosts.length > 0)
     throw new Error("--host cannot be combined with --preset; the preset picks the address")
-  const base = { port, rotateToken, rotateRelay, relayShellDir, qr, device, action, relayServer: null }
+  const base = {
+    port: scanned.port,
+    rotateToken: scanned.rotateToken,
+    rotateRelay: scanned.rotateRelay,
+    relayShellDir: scanned.relayShellDir,
+    qr: scanned.qr,
+    device: scanned.device,
+    action: scanned.action,
+    relayServer: null,
+  }
 
   if (preset === "tailscale") {
-    const ts = deps.tailscale?.() ?? { ipv4: null, dnsName: null }
+    const ts = tailscale?.() ?? { ipv4: null, dnsName: null }
     if (!ts.ipv4)
       throw new Error("--preset tailscale: `tailscale ip -4` returned no address — is Tailscale installed and up?")
     return {
@@ -234,4 +274,12 @@ export function parseBridgeArgs(
     tls: publicHost !== null,
     cloudflare: null,
   }
+}
+
+export function parseBridgeArgs(
+  argv: readonly string[],
+  deps: { config?: BridgeConfig; tailscale?: () => TailscaleInfo } = {},
+): BridgeArgs {
+  const config = deps.config ?? {}
+  return resolveBridgePreset(scanBridgeFlags(argv, config), config, deps.tailscale)
 }

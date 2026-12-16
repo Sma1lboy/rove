@@ -1,4 +1,4 @@
-import type { SerializedTask } from "../daemon/protocol.ts"
+import type { SerializedTask } from "../daemon/contracts/protocol.ts"
 
 const WATCHED_FIELDS = [
   "title",

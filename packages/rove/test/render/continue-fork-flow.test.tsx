@@ -13,8 +13,8 @@ import { useState } from "react"
 import type { QuickTaskResult } from "../../src/tui-react/component/quick-task-composer"
 import { useT } from "../../src/tui-react/i18n"
 import { useDialog } from "../../src/tui-react/ui/dialog"
-import type { ChildSpawnRequest } from "../../src/tui-react/workspace/quick-fork"
-import { useTabDialogs } from "../../src/tui-react/workspace/use-tab-dialogs"
+import type { ChildSpawnRequest } from "../../src/tui-react/workspace/handoff/quick-fork"
+import { useTabDialogs } from "../../src/tui-react/workspace/tabs/hooks/use-tab-dialogs"
 import { act, renderComponent, settle, waitForFrameText } from "./harness"
 
 let root: string

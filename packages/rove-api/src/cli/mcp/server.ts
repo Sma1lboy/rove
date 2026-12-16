@@ -1,8 +1,8 @@
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
 import { type ApiEnvelope, type ApiParams, ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/protocol"
 import type { McpMode } from "@sma1lboy/rove-daemon/mcp/types"
-import { errorBody, toApiError } from "../api/invoke-core.ts"
-import { ApiError } from "../api/types.ts"
+import { errorBody, toApiError } from "../api/runtime/invoke-core.ts"
+import { ApiError } from "../api/verbs/types.ts"
 import { MCP_DESTRUCTIVE_VERBS, MCP_META_INVOKE_TOOL, MCP_META_SCHEMA_TOOL, verbNameFromDirectTool } from "./policy.ts"
 import { buildMcpSchemaPayload, buildMcpTools, extractApiCallParams, resolveAllowedVerb } from "./schema.ts"
 

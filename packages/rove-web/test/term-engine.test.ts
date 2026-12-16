@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { shouldOpenTermEngineModal, terminalSessionCount } from "../src/term-engine-notice.ts"
-import { resolveTermEngine, termScrollbackRows, urlTermEngine } from "../src/term-engine.ts"
+import { shouldOpenTermEngineModal, terminalSessionCount } from "../src/terminal/term-engine-notice.ts"
+import { resolveTermEngine, termScrollbackRows, urlTermEngine } from "../src/terminal/term-engine.ts"
 
 describe("term-engine", () => {
   test("urlTermEngine recognizes ghostty and xterm query overrides", () => {

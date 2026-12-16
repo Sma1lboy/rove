@@ -13,7 +13,7 @@ import {
   partitionAttentionInboxAvailability,
   visitResolvedEpisodes,
   windowInboxRows,
-} from "../../src/tui-react/workspace/attention-inbox-core"
+} from "../../src/tui-react/workspace/inbox/attention-inbox-core"
 
 const item = (
   taskId: string,

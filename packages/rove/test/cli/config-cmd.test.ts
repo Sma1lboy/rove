@@ -13,7 +13,7 @@ vi.mock("@sma1lboy/rove-core/lib/editor-launch.ts", () => ({
   binaryAvailable: mocks.binaryAvailable,
 }))
 
-import { runConfigSubcommand } from "../../src/cli/config-cmd.ts"
+import { runConfigSubcommand } from "../../src/cli/commands/config-cmd.ts"
 
 class ExitError extends Error {
   constructor(readonly code: number | undefined) {

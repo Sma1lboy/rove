@@ -1,0 +1,412 @@
+import { screenChatParser } from "@sma1lboy/rove-core/engine/screen-chat.ts"
+import type {
+  ScreenBlock,
+  ScreenChat,
+  ScreenInline,
+  ScreenMode,
+  ScreenPart,
+  ScreenRow,
+  ScreenRun,
+} from "@sma1lboy/rove-core/types/screen-chat.ts"
+import type { Terminal } from "@xterm/xterm"
+import { useEffect, useRef, useState } from "react"
+import type { AppModel } from "../model.ts"
+import { createStore, useStore } from "../store.ts"
+import { type TermHandle, engineTabId, streamKey } from "../terminal/term-contract.ts"
+import { liveHandle } from "../terminal/term-pool.ts"
+import type { Entry, ToolLine } from "./transcript-data.ts"
+
+export const CODEX_SHOW = { output: true, edits: true }
+const READ_MS = 80
+const BUSY_MS = 1500
+const FIND_MS = 500
+const KEY_CHARS = 40
+const KEY_MIN = 8
+const LOOK_BACK = 40
+const SHORT_BACK = 8
+
+export function screenRows(term: Terminal): ScreenRow[] {
+  const buffer = term.buffer.active
+  const cell = buffer.getNullCell()
+  const rows: ScreenRun[][] = []
+  for (let y = 0; y < term.rows; y++) {
+    const line = buffer.getLine(buffer.baseY + y)
+    const runs: ScreenRun[] = []
+    let key = ""
+    for (let x = 0; line && x < term.cols; x++) {
+      line.getCell(x, cell)
+      if (cell.getWidth() === 0) continue
+      const fg = cell.isFgDefault() ? undefined : cell.isFgRGB() ? hex(cell.getFgColor()) : `p${cell.getFgColor()}`
+      const bg = cell.isBgDefault() ? undefined : cell.isBgRGB() ? hex(cell.getBgColor()) : `p${cell.getBgColor()}`
+      const style = `${cell.isBold()}|${cell.isDim()}|${fg}|${bg}`
+      const last = runs.at(-1)
+      const text = cell.getChars() || " "
+      if (last && style === key) runs[runs.length - 1] = { ...last, text: last.text + text }
+      else
+        runs.push({
+          text,
+          ...(cell.isBold() ? { bold: true as const } : {}),
+          ...(cell.isDim() ? { dim: true as const } : {}),
+          ...(fg ? { fg } : {}),
+          ...(bg ? { bg } : {}),
+        })
+      key = style
+    }
+    rows.push(runs)
+  }
+  return rows
+}
+
+const hex = (color: number): string => `#${color.toString(16).padStart(6, "0")}`
+
+const letters = (text: string): string => text.replace(/[^\p{L}\p{N}]+/gu, "").toLowerCase()
+
+function blockKey(block: ScreenBlock): string {
+  if (block.kind !== "user" && block.kind !== "text") return ""
+  const first = block.parts.find((part) => part.kind === "para" || part.kind === "item")
+  return first && "inline" in first ? letters(first.inline.map((piece) => piece.text).join("")).slice(0, KEY_CHARS) : ""
+}
+
+function entryOf(entries: readonly Entry[], block: ScreenBlock): Entry | undefined {
+  const key = blockKey(block)
+  if (key === "") return undefined
+  const role = block.kind === "user" ? "user" : "assistant"
+  const long = key.length >= KEY_MIN
+  return entries
+    .slice(long ? -LOOK_BACK : -SHORT_BACK)
+    .reverse()
+    .find((entry) => entry.role === role && (long ? letters(entry.text).includes(key) : letters(entry.text) === key))
+}
+
+export interface NoteDetail {
+  readonly thoughts: readonly string[]
+  readonly tools: readonly ToolLine[]
+}
+
+function noteCount(text: string): number {
+  let count = 0
+  for (const clause of text.split(/[,·]/)) {
+    if (/thought for|failed/i.test(clause) || clause.trim() === "") continue
+    count += Number(clause.match(/\d+/)?.[0] ?? 1)
+  }
+  return count
+}
+
+export function noteDetails(
+  raw: readonly Entry[],
+  thoughts: ReadonlyMap<number, { readonly text: string }>,
+  blocks: readonly ScreenBlock[],
+): ReadonlyMap<number, NoteDetail> {
+  const out = new Map<number, NoteDetail>()
+  const anchors = blocks.map((block) =>
+    block.kind === "user" || (block.kind === "text" && !block.partial) ? entryOf(raw, block)?.index : undefined,
+  )
+  let b = 0
+  while (b < blocks.length) {
+    const lo = anchors[b]
+    if (lo === undefined) {
+      b++
+      continue
+    }
+    let end = b + 1
+    while (end < blocks.length && anchors[end] === undefined) end++
+    const hi = anchors[end] ?? Number.POSITIVE_INFINITY
+    const between = raw.filter((entry) => entry.index > lo && entry.index < hi)
+    const tools = between.flatMap((entry) => entry.tools)
+    const thought = [...thoughts].filter(([index]) => index > lo && index < hi).map(([, t]) => t.text)
+    const notes = []
+    for (let i = b + 1; i < end; i++) if (blocks[i]?.kind === "note") notes.push(i)
+    let at = 0
+    for (let i = b + 1; i < end; i++) {
+      const block = blocks[i] as ScreenBlock
+      if (block.kind === "tool") at++
+      if (block.kind !== "note") continue
+      const last = i === notes.at(-1)
+      const later = blocks.slice(i + 1, end).filter((next) => next.kind === "tool").length
+      const take = last ? Math.max(0, tools.length - at - later) : noteCount(block.text)
+      out.set(i, {
+        thoughts: i === notes[0] && /thought/i.test(block.text) ? thought : [],
+        tools: tools.slice(at, at + take),
+      })
+      at += take
+    }
+    b = end
+  }
+  return out
+}
+
+export function liveTail(
+  entries: readonly Entry[],
+  blocks: readonly ScreenBlock[],
+  appendOnly = false,
+): { from: number | null; blocks: readonly ScreenBlock[] } {
+  const whole = (block: ScreenBlock) => block.kind === "user" || (block.kind === "text" && !block.partial)
+  for (const [i, block] of blocks.entries()) {
+    const same = whole(block) ? entryOf(entries, block) : undefined
+    if (appendOnly && same) return { from: null, blocks: [] }
+    if (same) return { from: same.index, blocks: blocks.slice(i) }
+  }
+  const start = blocks.findIndex(whole)
+  if (start !== -1) return { from: null, blocks: blocks.slice(start) }
+  const last = blocks.at(-1)
+  return { from: null, blocks: last?.kind === "tool" && last.state === "running" ? [last] : [] }
+}
+
+export const screenIsLive = (chat: ScreenChat): boolean =>
+  chat.working || chat.menu !== null || chat.blocks.some((block) => block.kind === "user" && block.queued)
+
+const inlineText = (inline: readonly ScreenInline[]): string => inline.map((piece) => piece.text).join("")
+const partText = (part: ScreenPart): string =>
+  part.kind === "code"
+    ? part.lines.join("\n")
+    : part.kind === "table"
+      ? part.rows.map((row) => row.map(inlineText).join("")).join("")
+      : inlineText(part.inline)
+
+export function replyText(blocks: readonly ScreenBlock[]): string {
+  const out: string[] = []
+  for (const block of blocks) {
+    if (block.kind !== "text") continue
+    for (const part of block.parts) out.push(partText(part))
+  }
+  return out.join("")
+}
+
+const ANCHOR_CHARS = [48, 24, 12]
+
+export function appended(prev: string, next: string): number {
+  if (prev === "") return next.length
+  for (const size of ANCHOR_CHARS) {
+    const anchor = prev.slice(-size)
+    const at = next.lastIndexOf(anchor)
+    if (at !== -1) return next.length - (at + anchor.length)
+  }
+  return 0
+}
+
+const CJK_CHARS = "\\u2E80-\\u9FFF\\u3000-\\u303F\\uFF00-\\uFFEF"
+const WORD = new RegExp(`[${CJK_CHARS}]|[^\\s${CJK_CHARS}]+\\s*|\\s+`, "g")
+
+export const splitWords = (text: string): string[] => text.match(WORD) ?? []
+
+function wordFloor(text: string, limit: number): number {
+  let at = 0
+  for (const word of splitWords(text)) {
+    if (at + word.length > limit) break
+    at += word.length
+  }
+  return at
+}
+
+function cutInline(inline: readonly ScreenInline[], room: number): ScreenInline[] {
+  const out: ScreenInline[] = []
+  let left = room
+  for (const piece of inline) {
+    if (left <= 0) break
+    const keep = piece.text.length <= left ? piece.text.length : wordFloor(piece.text, left)
+    if (keep > 0) out.push(keep === piece.text.length ? piece : { ...piece, text: piece.text.slice(0, keep) })
+    left -= piece.text.length
+  }
+  return out
+}
+
+export function typedBlocks(blocks: readonly ScreenBlock[], hidden: number): readonly ScreenBlock[] {
+  if (hidden <= 0) return blocks
+  let room = replyText(blocks).length - hidden
+  const out: ScreenBlock[] = []
+  for (const block of blocks) {
+    if (block.kind !== "text") {
+      out.push(block)
+      continue
+    }
+    const parts: ScreenPart[] = []
+    for (const part of block.parts) {
+      const size = partText(part).length
+      if (size <= room) parts.push(part)
+      else if (room > 0 && part.kind === "code")
+        parts.push({ kind: "code", lines: part.lines.join("\n").slice(0, room).split("\n") })
+      else if (room > 0 && part.kind !== "table" && part.kind !== "code") {
+        const inline = cutInline(part.inline, room)
+        if (inline.length > 0) parts.push({ ...part, inline })
+      }
+      room -= size
+      if (room <= 0) break
+    }
+    if (parts.length > 0) out.push({ ...block, parts })
+    if (room <= 0) return out
+  }
+  return out
+}
+
+export type LiveInline = ScreenInline & { readonly fresh?: true }
+
+export function freshBlocks(blocks: readonly ScreenBlock[], fresh: number): readonly ScreenBlock[] {
+  if (fresh <= 0) return blocks
+  let left = fresh
+  const out = [...blocks]
+  for (let b = out.length - 1; b >= 0 && left > 0; b--) {
+    const block = out[b] as ScreenBlock
+    if (block.kind !== "text") continue
+    const parts = [...block.parts]
+    for (let p = parts.length - 1; p >= 0 && left > 0; p--) {
+      const part = parts[p] as ScreenPart
+      if (part.kind === "code" || part.kind === "table") {
+        left -= partText(part).length
+        continue
+      }
+      const inline: LiveInline[] = [...part.inline]
+      for (let k = inline.length - 1; k >= 0 && left > 0; k--) {
+        const piece = inline[k] as ScreenInline
+        const from = piece.text.length <= left ? 0 : wordFloor(piece.text, piece.text.length - left)
+        const head = piece.text.slice(0, from)
+        inline.splice(k, 1, ...(head ? [{ ...piece, text: head }] : []), {
+          ...piece,
+          text: piece.text.slice(from),
+          fresh: true,
+        })
+        left -= piece.text.length
+      }
+      parts[p] = { ...part, inline }
+    }
+    out[b] = { ...block, parts }
+  }
+  return out
+}
+
+const TYPING_LAG_MS = 350
+const TYPING_MIN_CPS = 40
+const FRESH_MS = 220
+
+export function useTyped(blocks: readonly ScreenBlock[]): readonly ScreenBlock[] {
+  const text = replyText(blocks)
+  const seen = useRef<string | null>(null)
+  const hidden = useRef(0)
+  const steps = useRef<{ at: number; chars: number }[]>([])
+  const [, redraw] = useState(0)
+  if (seen.current !== text) {
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    hidden.current =
+      seen.current === null || still ? 0 : Math.min(text.length, hidden.current + appended(seen.current, text))
+    seen.current = text
+  }
+  const moving = hidden.current > 0 || steps.current.length > 0
+  useEffect(() => {
+    if (!moving) return
+    let last = performance.now()
+    let frame = requestAnimationFrame(function tick(now) {
+      const ms = now - last
+      last = now
+      if (hidden.current > 0) {
+        const speed = Math.max(TYPING_MIN_CPS, (hidden.current * 1000) / TYPING_LAG_MS)
+        const chars = Math.min(hidden.current, Math.max(1, Math.round((speed * ms) / 1000)))
+        hidden.current -= chars
+        steps.current.push({ at: now, chars })
+      }
+      steps.current = steps.current.filter((step) => now - step.at < FRESH_MS)
+      redraw((n) => n + 1)
+      if (hidden.current > 0 || steps.current.length > 0) frame = requestAnimationFrame(tick)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [moving])
+  const fresh = steps.current.reduce((sum, step) => sum + step.chars, 0)
+  return freshBlocks(typedBlocks(blocks, hidden.current), fresh)
+}
+
+export function useChatReadable(model: AppModel, taskId: string | undefined): boolean {
+  const tabs = useStore(model.tabs)[taskId ?? ""]
+  const picked = useStore(model.selection).tabId
+  const tab =
+    tabs?.find((row) => row.id === picked && row.kind === "engine") ?? tabs?.find((row) => row.kind === "engine")
+  return tab !== undefined && tab.engineAlive !== false && screenChatParser(tab.engineProtocol ?? undefined) !== null
+}
+
+export function useEngineTab(model: AppModel, taskId: string): string | undefined {
+  const tabs = useStore(model.tabs)[taskId]
+  const selection = useStore(model.selection)
+  return engineTabId(tabs, selection.taskId === taskId ? selection.tabId : null)
+}
+
+export interface ScreenFacts {
+  readonly mode?: ScreenMode
+  readonly draft: string
+  readonly working: boolean
+}
+export const screenFacts = createStore<Readonly<Record<string, ScreenFacts>>>({})
+
+export function useScreenChat(
+  model: AppModel,
+  taskId: string,
+  tabId: string | undefined,
+  protocol: string | undefined,
+  on: boolean,
+): ScreenChat | null {
+  const [chat, setChat] = useState<ScreenChat | null>(null)
+  useEffect(() => {
+    const parse = screenChatParser(protocol)
+    if (!on || !parse || !tabId) {
+      setChat(null)
+      return
+    }
+    let handle: TermHandle | null = null
+    let gone = false
+    let written: { dispose(): void } | null = null
+    let timer: number | null = null
+    let shown = ""
+    let said: string | null = null
+    let busyUntil = 0
+    let settle: number | null = null
+    const read = () => {
+      timer = null
+      const from = handle
+      if (!from) return
+      if (!from.screen) return show(screenRows(from.term))
+      void from.screen.read().then(
+        (rows) => {
+          if (!gone && from === handle) show(rows)
+        },
+        () => {},
+      )
+    }
+    const show = (rows: ScreenRow[]) => {
+      const parsed = parse(rows)
+      const at = `${taskId}/${tabId}`
+      const was = screenFacts.get()[at]
+      const now = { mode: parsed.mode ?? was?.mode, draft: parsed.draft ?? "", working: parsed.working }
+      if (was?.mode !== now.mode || was?.draft !== now.draft || was?.working !== now.working)
+        screenFacts.set({ ...screenFacts.get(), [at]: now })
+      const words = JSON.stringify(parsed.blocks)
+      if (said !== null && words !== said) {
+        busyUntil = performance.now() + BUSY_MS
+        if (settle !== null) window.clearTimeout(settle)
+        settle = window.setTimeout(read, BUSY_MS + READ_MS)
+      }
+      said = words
+      const next = parsed.working || performance.now() >= busyUntil ? parsed : { ...parsed, working: true }
+      const json = JSON.stringify(next)
+      if (json === shown) return
+      shown = json
+      setChat(next)
+    }
+    const find = () => {
+      const found = liveHandle(model.client, streamKey(taskId, tabId))
+      if (found === handle) return
+      written?.dispose()
+      handle = found
+      const later = () => {
+        timer ??= window.setTimeout(read, READ_MS)
+      }
+      written = found ? (found.screen ? found.screen.onWrite(later) : found.term.onWriteParsed(later)) : null
+      read()
+    }
+    find()
+    const finder = window.setInterval(find, FIND_MS)
+    return () => {
+      gone = true
+      window.clearInterval(finder)
+      if (timer !== null) window.clearTimeout(timer)
+      if (settle !== null) window.clearTimeout(settle)
+      written?.dispose()
+    }
+  }, [model, taskId, tabId, protocol, on])
+  return chat
+}

@@ -1,6 +1,6 @@
 
 import { PAGE_IDS } from "../../../rove-web/src/ui.ts"
-import { SECTION_GROUPS } from "../../../rove-web/src/settings-sections.ts"
+import { SECTION_GROUPS } from "../../../rove-web/src/settings/settings-sections.ts"
 
 export type Target =
   | string

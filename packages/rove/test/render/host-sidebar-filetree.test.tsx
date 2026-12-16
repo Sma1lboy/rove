@@ -8,8 +8,8 @@ import { join } from "node:path"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { FileTree } from "../../src/tui-react/panes/filetree/FileTree"
-import { HostFilesPane } from "../../src/tui-react/workspace/host-files-pane"
-import { HostSidebar, type HostSidebarProps } from "../../src/tui-react/workspace/host-sidebar"
+import { HostFilesPane } from "../../src/tui-react/workspace/panes/host-files-pane"
+import { HostSidebar, type HostSidebarProps } from "../../src/tui-react/workspace/sidebar/host-sidebar"
 import { act, isolateHome, renderComponent, settle, waitForFrameText } from "./harness"
 
 const NOOP = (): void => {}

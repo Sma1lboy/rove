@@ -55,6 +55,83 @@ export interface CreateTaskSeed {
   readonly baseRef?: string
 }
 
+async function adoptWorktrees(
+  ctx: CreateTaskContext,
+  orch: NonNullable<CreateTaskContext["orch"]>,
+  repo: string,
+  items: readonly { readonly worktreePath: string; readonly branch: string }[],
+  vendor: VendorId,
+): Promise<{ createdId?: string; aborted: boolean }> {
+  const total = items.length
+  let createdId: string | undefined
+  let adopted = 0
+  let firstError: string | undefined
+  for (const w of items) {
+    try {
+      const task = await orch.adoptWorktree({
+        repo,
+        worktreePath: w.worktreePath,
+        branch: w.branch,
+        vendor,
+      })
+      createdId = task.id
+      adopted++
+    } catch (err) {
+      if (firstError === undefined) firstError = errorMessage(err)
+      ctx.logger.error(`${ctx.logPrefix} adoptWorktree failed for ${w.worktreePath}:`, err)
+    }
+  }
+  if (adopted === 0) {
+    ctx.notifyError?.(t("newTask.adopt.summaryNone", { error: firstError ?? "" }))
+    return { aborted: true }
+  }
+  if (adopted < total) ctx.notifyInfo?.(t("newTask.adopt.summaryPartial", { done: adopted, total }))
+  else ctx.notifyInfo?.(t("newTask.adopt.summaryAll", { count: adopted }))
+  return { createdId, aborted: false }
+}
+
+async function createWorktreeAndStartEngine(
+  ctx: CreateTaskContext,
+  orch: NonNullable<CreateTaskContext["orch"]>,
+  repo: string,
+  result: {
+    readonly baseRef?: string
+    readonly vendor: VendorId
+    readonly modelEffort?: string
+    readonly model?: string
+    readonly tier?: string
+  },
+  extraRepos: readonly string[],
+): Promise<{ createdId?: string; engineFailed: boolean; aborted: boolean }> {
+  let createdId: string
+  try {
+    const task = await orch.createTask({
+      repo,
+      baseRef: result.baseRef,
+      vendor: result.vendor,
+      ...(result.modelEffort ? { modelEffort: result.modelEffort } : {}),
+      ...(result.model ? { model: result.model } : {}),
+      ...(result.tier ? { tier: result.tier } : {}),
+      ...(extraRepos.length > 0 ? { extraRepos: extraRepos.map((repo) => ({ repo })) } : {}),
+    })
+    createdId = task.id
+  } catch (err) {
+    ctx.logger.error(`${ctx.logPrefix} task.create failed:`, err)
+    ctx.notifyError?.(t("tasks.toast.createFailed", { error: errorMessage(err) }), { key: CREATE_TOAST })
+    return { engineFailed: false, aborted: true }
+  }
+  let engineFailed = false
+  await ctx.openEngine?.(createdId).catch((err: unknown) => {
+    engineFailed = true
+    ctx.logger.error(`${ctx.logPrefix} engine start failed:`, err)
+    ctx.notifyError?.(t("tasks.toast.engineStartFailed"), {
+      key: CREATE_TOAST,
+      hint: t("tasks.toast.engineStartRetry", { error: errorMessage(err) }),
+    })
+  })
+  return { createdId, engineFailed, aborted: false }
+}
+
 export async function createTaskFlow(ctx: CreateTaskContext, seed?: CreateTaskSeed): Promise<void> {
   const repos = getSavedRepos()
   const defaultRepo = seed?.repo ?? ""
@@ -117,62 +194,14 @@ export async function createTaskFlow(ctx: CreateTaskContext, seed?: CreateTaskSe
     return
   }
   ctx.notifyInfo?.("Creating task…", { key: CREATE_TOAST })
-  let createdId: string | undefined
-  let engineFailed = false
-  if (result.mode === "adopt") {
-    const total = result.adopt.length
-    let adopted = 0
-    let firstError: string | undefined
-    for (const w of result.adopt) {
-      try {
-        const task = await orch.adoptWorktree({
-          repo,
-          worktreePath: w.worktreePath,
-          branch: w.branch,
-          vendor: result.vendor,
-        })
-        createdId = task.id
-        adopted++
-      } catch (err) {
-        if (firstError === undefined) firstError = errorMessage(err)
-        ctx.logger.error(`${ctx.logPrefix} adoptWorktree failed for ${w.worktreePath}:`, err)
-      }
-    }
-    if (adopted === 0) {
-      ctx.notifyError?.(t("newTask.adopt.summaryNone", { error: firstError ?? "" }))
-      return
-    }
-    if (adopted < total) ctx.notifyInfo?.(t("newTask.adopt.summaryPartial", { done: adopted, total }))
-    else ctx.notifyInfo?.(t("newTask.adopt.summaryAll", { count: adopted }))
-  } else {
-    try {
-      const task = await orch.createTask({
-        repo,
-        baseRef: result.baseRef,
-        vendor: result.vendor,
-        ...(result.modelEffort ? { modelEffort: result.modelEffort } : {}),
-        ...(result.model ? { model: result.model } : {}),
-        ...(result.tier ? { tier: result.tier } : {}),
-        ...(extraRepos.length > 0 ? { extraRepos: extraRepos.map((repo) => ({ repo })) } : {}),
-      })
-      createdId = task.id
-    } catch (err) {
-      ctx.logger.error(`${ctx.logPrefix} task.create failed:`, err)
-      ctx.notifyError?.(t("tasks.toast.createFailed", { error: errorMessage(err) }), { key: CREATE_TOAST })
-      return
-    }
-    await ctx.openEngine?.(createdId).catch((err: unknown) => {
-      engineFailed = true
-      ctx.logger.error(`${ctx.logPrefix} engine start failed:`, err)
-      ctx.notifyError?.(t("tasks.toast.engineStartFailed"), {
-        key: CREATE_TOAST,
-        hint: t("tasks.toast.engineStartRetry", { error: errorMessage(err) }),
-      })
-    })
-  }
+  const outcome =
+    result.mode === "adopt"
+      ? { ...(await adoptWorktrees(ctx, orch, repo, result.adopt, result.vendor)), engineFailed: false }
+      : await createWorktreeAndStartEngine(ctx, orch, repo, result, extraRepos)
+  if (outcome.aborted) return
   await ctx.reload?.()
-  if (createdId) {
-    ctx.selectTask?.(createdId)
-    if (!engineFailed) await ctx.enterTask?.(createdId)
+  if (outcome.createdId) {
+    ctx.selectTask?.(outcome.createdId)
+    if (!outcome.engineFailed) await ctx.enterTask?.(outcome.createdId)
   }
 }

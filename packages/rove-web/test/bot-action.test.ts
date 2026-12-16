@@ -18,7 +18,7 @@ import {
   openAsks,
   stepWorkerHold,
   workerGlyphStatus,
-} from "../src/bots.ts"
+} from "../src/bots/bots.ts"
 import { en, zh } from "../src/i18n/bots.ts"
 
 test("every bot hair and accessory part has a webp asset and en/zh labels", () => {

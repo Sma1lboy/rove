@@ -6,6 +6,7 @@ import type {
   NativeTerminalCreateOpts,
   NativeTerminalKeyEvent,
 } from "./ghostty-manager"
+import { createAuthorizedRendererIpc } from "./renderer-ipc"
 
 let mainLoopHist: IntervalHistogram | null = null
 let mainLoopLongCount = 0
@@ -31,34 +32,7 @@ function ensureMainLoopMonitor(): void {
 }
 
 export function registerGhosttyRendererIpc(manager: GhosttyManager, allowedOrigin: () => string | null): void {
-  const assertAllowed = (event: IpcMainInvokeEvent): void => {
-    const expected = allowedOrigin()
-    const url = event.senderFrame?.url
-    if (!expected || !url) throw new Error("unauthorized terminal IPC sender")
-    let actual: string
-    try {
-      actual = new URL(url).origin
-    } catch {
-      throw new Error("unauthorized terminal IPC sender")
-    }
-    if (actual !== expected) throw new Error("unauthorized terminal IPC sender")
-  }
-  const handle = <Args extends unknown[], R>(channel: string, fn: (...args: Args) => Promise<R> | R): void => {
-    ipcMain.removeHandler(channel)
-    ipcMain.handle(channel, (event, ...args) => {
-      assertAllowed(event)
-      return fn(...(args as Args))
-    })
-  }
-  const on = <Args extends unknown[]>(channel: string, fn: (...args: Args) => void): void => {
-    ipcMain.removeAllListeners(channel)
-    ipcMain.on(channel, (event, ...args) => {
-      try {
-        assertAllowed(event as unknown as IpcMainInvokeEvent)
-        fn(...(args as Args))
-      } catch {}
-    })
-  }
+  const { assertAllowed, handle, on } = createAuthorizedRendererIpc(allowedOrigin, "unauthorized terminal IPC sender")
 
   ipcMain.removeAllListeners("rove-term:available")
   ipcMain.on("rove-term:available", (event) => {

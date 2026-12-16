@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { botHidden } from "../src/bots.ts"
+import { botHidden } from "../src/bots/bots.ts"
 import {
   EMPTY,
   addPage,
@@ -7,8 +7,8 @@ import {
   isTranscriptUpdateEvent,
   splitImageRefs,
   toolSummary,
-} from "../src/transcript-data.ts"
-import { type TranscriptState, applyTranscriptUpdate, subscribeTranscript } from "../src/transcript-load.ts"
+} from "../src/transcript/transcript-data.ts"
+import { type TranscriptState, applyTranscriptUpdate, subscribeTranscript } from "../src/transcript/transcript-load.ts"
 
 describe("addPage", () => {
   test("keys messages by the index each one carries, so overlapping pages merge in file order", () => {

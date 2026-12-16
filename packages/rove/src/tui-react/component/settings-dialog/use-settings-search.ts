@@ -13,7 +13,7 @@ import { tKeys, useT } from "../../i18n"
 import { useBindings } from "../../lib/keymap"
 import { type TuiSettingHit, searchTuiSettings } from "./search-catalog"
 
-export function useSettingsSearch(opts: {
+type SettingsSearchOpts = {
   enabled: boolean
   rowsInput: SettingsRowsInput
   engineName: (vendor: VendorId) => string
@@ -23,7 +23,37 @@ export function useSettingsSearch(opts: {
   setLevel: (level: NavLevel) => void
   setBodyRow: (row: number) => void
   onClosePage: () => void
-}) {
+}
+
+function jumpToSettingsHit(
+  opts: SettingsSearchOpts,
+  hit: TuiSettingHit,
+  close: () => void,
+  setPendingJump: (next: { section: SectionId; rowId: string } | null) => void,
+): void {
+  close()
+  const sectionIdx = SECTIONS.findIndex((s) => s.id === hit.section)
+  opts.setSection(hit.section)
+  if (sectionIdx >= 0) opts.setCursor(sectionIdx)
+
+  const targetRows = sectionRows(hit.section, opts.rowsInput)
+  const idx = hit.id ? rowIndex(targetRows, hit.id) : -1
+  if (idx >= 0) {
+    opts.setLevel("body")
+    opts.setBodyRow(idx)
+    setPendingJump(null)
+  } else if (hit.id) {
+    opts.setLevel(targetRows.length > 0 ? "body" : "sidebar")
+    opts.setBodyRow(0)
+    setPendingJump({ section: hit.section, rowId: hit.id })
+  } else {
+    opts.setLevel(targetRows.length > 0 ? "body" : "sidebar")
+    opts.setBodyRow(0)
+    setPendingJump(null)
+  }
+}
+
+export function useSettingsSearch(opts: SettingsSearchOpts) {
   const t = useT()
   const [active, setActive] = useState(false)
   const [query, setQuery] = useState("")
@@ -44,33 +74,7 @@ export function useSettingsSearch(opts: {
     setSearchCursor(0)
   }
 
-  const open = () => {
-    setActive(true)
-    setSearchCursor(0)
-  }
-
-  const jumpTo = (hit: TuiSettingHit) => {
-    close()
-    const sectionIdx = SECTIONS.findIndex((s) => s.id === hit.section)
-    opts.setSection(hit.section)
-    if (sectionIdx >= 0) opts.setCursor(sectionIdx)
-
-    const targetRows = sectionRows(hit.section, opts.rowsInput)
-    const idx = hit.id ? rowIndex(targetRows, hit.id) : -1
-    if (idx >= 0) {
-      opts.setLevel("body")
-      opts.setBodyRow(idx)
-      setPendingJump(null)
-    } else if (hit.id) {
-      opts.setLevel(targetRows.length > 0 ? "body" : "sidebar")
-      opts.setBodyRow(0)
-      setPendingJump({ section: hit.section, rowId: hit.id })
-    } else {
-      opts.setLevel(targetRows.length > 0 ? "body" : "sidebar")
-      opts.setBodyRow(0)
-      setPendingJump(null)
-    }
-  }
+  const jumpTo = (hit: TuiSettingHit) => jumpToSettingsHit(opts, hit, close, setPendingJump)
 
   useEffect(() => {
     if (!pendingJump || pendingJump.section !== opts.section) return
@@ -83,35 +87,19 @@ export function useSettingsSearch(opts: {
     }
   }, [pendingJump, opts.section, opts.rowsInput, opts.setLevel, opts.setBodyRow])
 
+  const step = (delta: 1 | -1) => {
+    if (results.length > 0) setSearchCursor((clampedCursor + delta + results.length) % results.length)
+  }
+
   useBindings(() => ({
     enabled: opts.enabled && active,
     bindings: [
       { key: "escape", cmd: close },
       { key: "ctrl+c", cmd: opts.onClosePage },
-      {
-        key: "down",
-        cmd: () => {
-          if (results.length > 0) setSearchCursor((clampedCursor + 1) % results.length)
-        },
-      },
-      {
-        key: "up",
-        cmd: () => {
-          if (results.length > 0) setSearchCursor((clampedCursor - 1 + results.length) % results.length)
-        },
-      },
-      {
-        key: "tab",
-        cmd: () => {
-          if (results.length > 0) setSearchCursor((clampedCursor + 1) % results.length)
-        },
-      },
-      {
-        key: "shift+tab",
-        cmd: () => {
-          if (results.length > 0) setSearchCursor((clampedCursor - 1 + results.length) % results.length)
-        },
-      },
+      { key: "down", cmd: () => step(1) },
+      { key: "up", cmd: () => step(-1) },
+      { key: "tab", cmd: () => step(1) },
+      { key: "shift+tab", cmd: () => step(-1) },
       {
         key: "return",
         cmd: () => {
@@ -129,7 +117,10 @@ export function useSettingsSearch(opts: {
     query,
     results,
     cursor: clampedCursor,
-    open,
+    open: () => {
+      setActive(true)
+      setSearchCursor(0)
+    },
     close,
     onInput: (value: string) => {
       setQuery(stripNewlines(value))

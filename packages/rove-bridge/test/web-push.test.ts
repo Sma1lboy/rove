@@ -7,7 +7,7 @@ import {
   generateVapidKeys,
   isPushEndpoint,
   vapidAuthorization,
-} from "../src/web-push.ts"
+} from "../src/transport/web-push.ts"
 
 describe("encryptPayload", () => {
   test("reproduces RFC 8291 Appendix A byte for byte", () => {

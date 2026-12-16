@@ -1,7 +1,7 @@
 import type { RoveBinding, RoveBindingHint } from "./keybindings-table.ts"
 import { RoveKeymap } from "./keybindings-table.ts"
 
-export { RoveKeymap } from "./keybindings-table.ts"
+export { RoveKeymap, findBinding } from "./keybindings-table.ts"
 export type { RoveBinding, RoveBindingScope } from "./keybindings-table.ts"
 
 const KEYMAP_DEFAULTS: ReadonlyMap<
@@ -67,12 +67,6 @@ export function subscribeKeymapVersion(listener: () => void): () => void {
 export function bumpKeymapVersion(): void {
   keymapVersionValue += 1
   for (const listener of [...keymapVersionListeners]) listener()
-}
-
-const KEYMAP_BY_ID: ReadonlyMap<string, RoveBinding> = new Map(RoveKeymap.map((b) => [b.id, b]))
-
-export function findBinding(id: string): RoveBinding | undefined {
-  return KEYMAP_BY_ID.get(id)
 }
 
 export { bindByIds } from "./keybindings-bindings.ts"

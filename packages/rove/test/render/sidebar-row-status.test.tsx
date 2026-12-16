@@ -16,7 +16,7 @@ import {
   attachRowStatusTransport,
   resetRowStatusForTests,
   useViewingReport,
-} from "../../src/tui-react/workspace/row-status-sync"
+} from "../../src/tui-react/workspace/sidebar/row-status-sync"
 import { dotsGlyph, litDots } from "../../src/tui/lib/status-dots"
 import { act, renderComponent, waitForFrameText } from "./harness"
 

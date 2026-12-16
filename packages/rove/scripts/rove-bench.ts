@@ -123,7 +123,7 @@ async function benchTasks(n: number): Promise<void> {
     const json = JSON.stringify(payload)
     record("bridge push payload (KB)", n, json.length / 1024)
     record("bridge change check, stringify (ms)", n, await timed(7, () => JSON.stringify(payload)))
-    const { diffPayload, indexPayload } = await import("../../rove-bridge/src/tasks-patch.ts")
+    const { diffPayload, indexPayload } = await import("../../rove-bridge/src/feeds/tasks-patch.ts")
     const edited = {
       ...payload,
       tasks: payload.tasks.map((t, i) => (i === 7 ? { ...t, title: "one row changed" } : t)),
@@ -137,7 +137,7 @@ async function benchTasks(n: number): Promise<void> {
       await timed(7, () => diffPayload(before, indexPayload(edited), edited, 1)),
     )
     record("browser: parse the push (ms)", n, await timed(7, () => JSON.parse(json)))
-    const { railRows } = await import("../../rove-web/src/rail.ts")
+    const { railRows } = await import("../../rove-web/src/rail/rail.ts")
     const rail = () => railRows({ tasks: payload.tasks, remote: [], machines: [], sort: "default", query: "" })
     record("browser: rail rows built (count)", n, rail().rows.length)
     record("browser: build the rail rows (ms)", n, await timed(7, rail))

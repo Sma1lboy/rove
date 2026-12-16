@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { classifyHookChannel, hookChannelDoctorLines } from "../../src/cli/doctor-hook-channel.ts"
+import { classifyHookChannel, hookChannelDoctorLines } from "../../src/cli/doctor/doctor-hook-channel.ts"
 
 const socketPath = "/home/u/.rove/daemon.sock"
 

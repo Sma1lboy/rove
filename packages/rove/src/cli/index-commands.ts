@@ -55,21 +55,21 @@ export const DYNAMIC_COMMANDS = new Map<string, CommandHandler>([
   [
     "completions",
     async (args) => {
-      const { runCompletionsSubcommand } = await import("./completions-cmd.ts")
+      const { runCompletionsSubcommand } = await import("./commands/completions-cmd.ts")
       await runCompletionsSubcommand(args)
     },
   ],
   [
     "export",
     async (args) => {
-      const { runExportSubcommand } = await import("./export-cmd.ts")
+      const { runExportSubcommand } = await import("./commands/export-cmd.ts")
       await runExportSubcommand(args)
     },
   ],
   [
     "repo",
     async (args) => {
-      const { runRepoSubcommand } = await import("./repo-cmd.ts")
+      const { runRepoSubcommand } = await import("./commands/repo-cmd.ts")
       await runRepoSubcommand(args)
     },
   ],
@@ -83,7 +83,7 @@ export const DYNAMIC_COMMANDS = new Map<string, CommandHandler>([
   [
     "update",
     async (args) => {
-      const { runUpdateSubcommand } = await import("./update.ts")
+      const { runUpdateSubcommand } = await import("./commands/update.ts")
       await runUpdateSubcommand(args)
     },
   ],
@@ -97,35 +97,35 @@ export const DYNAMIC_COMMANDS = new Map<string, CommandHandler>([
   [
     "feedback",
     async (args) => {
-      const { runFeedbackSubcommand } = await import("./feedback-cmd.ts")
+      const { runFeedbackSubcommand } = await import("./commands/feedback-cmd.ts")
       await runFeedbackSubcommand(args)
     },
   ],
   [
     "daemon",
     async (args) => {
-      const { runDaemonSubcommand } = await import("./daemon-cmd.ts")
+      const { runDaemonSubcommand } = await import("./daemon/daemon-cmd.ts")
       await runDaemonSubcommand(args)
     },
   ],
   [
     "gateway",
     async (args) => {
-      const { runGatewaySubcommand } = await import("./gateway-cmd.ts")
+      const { runGatewaySubcommand } = await import("./commands/gateway-cmd.ts")
       await runGatewaySubcommand(args)
     },
   ],
   [
     "mcp",
     async (args) => {
-      const { runMcpSubcommand } = await import("./mcp-cmd.ts")
+      const { runMcpSubcommand } = await import("./commands/mcp-cmd.ts")
       await runMcpSubcommand(args)
     },
   ],
   [
     "machine",
     async (args) => {
-      const { runMachineSubcommand } = await import("./machine-cmd.ts")
+      const { runMachineSubcommand } = await import("./machine/machine-cmd.ts")
       await runMachineSubcommand(args)
     },
   ],
@@ -146,35 +146,35 @@ export const DYNAMIC_COMMANDS = new Map<string, CommandHandler>([
   [
     "inbox",
     async (args) => {
-      const { runInboxSubcommand } = await import("./inbox-cmd.ts")
+      const { runInboxSubcommand } = await import("./commands/inbox-cmd.ts")
       await runInboxSubcommand(args)
     },
   ],
   [
     "bot",
     async (args) => {
-      const { runBotSubcommand } = await import("./bot-cmd.ts")
+      const { runBotSubcommand } = await import("./commands/bot-cmd.ts")
       await runBotSubcommand(args)
     },
   ],
   [
     "doctor",
     async (args) => {
-      const { runDoctorSubcommand } = await import("./doctor-cmd.ts")
+      const { runDoctorSubcommand } = await import("./doctor/doctor-cmd.ts")
       await runDoctorSubcommand(args)
     },
   ],
   [
     "config",
     async (args) => {
-      const { runConfigSubcommand } = await import("./config-cmd.ts")
+      const { runConfigSubcommand } = await import("./commands/config-cmd.ts")
       await runConfigSubcommand(args)
     },
   ],
   [
     "reset",
     async (args) => {
-      const { runResetSubcommand } = await import("./reset-cmd.ts")
+      const { runResetSubcommand } = await import("./commands/reset-cmd.ts")
       await runResetSubcommand(args)
     },
   ],
@@ -188,14 +188,14 @@ export const DYNAMIC_COMMANDS = new Map<string, CommandHandler>([
   [
     "skill",
     async (args) => {
-      const { runSkillSubcommand } = await import("./skill-cmd.ts")
+      const { runSkillSubcommand } = await import("./commands/skill-cmd.ts")
       await runSkillSubcommand(args)
     },
   ],
   [
     "mod",
     async (args) => {
-      const { runModSubcommand } = await import("./mod-cmd.ts")
+      const { runModSubcommand } = await import("./mod/mod-cmd.ts")
       await runModSubcommand(args)
     },
   ],
@@ -209,7 +209,7 @@ export const DYNAMIC_COMMANDS = new Map<string, CommandHandler>([
   [
     "remote-workspace",
     async (args) => {
-      const { runRemoteWorkspaceSubcommand } = await import("./remote-workspace-cmd.ts")
+      const { runRemoteWorkspaceSubcommand } = await import("./machine/remote-workspace-cmd.ts")
       await runRemoteWorkspaceSubcommand(args)
     },
   ],

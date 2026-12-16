@@ -73,13 +73,22 @@ function matchAddedFiles(addedByFile: Map<string, string[]>, pattern: RegExp): s
   return hits.sort()
 }
 
-export function analyzeDiffRisk(diffText: string, entries: readonly DiffStatEntry[]): VerifyRiskProfile {
-  const sourceEntries = entries.filter((e) => isSourcePath(e.path))
-  const insertions = entries.reduce((sum, e) => sum + e.added, 0)
-  const deletions = entries.reduce((sum, e) => sum + e.deleted, 0)
-  const packagesTouched = [...new Set(sourceEntries.map((e) => packageOf(e.path)))].sort()
-  const addedByFile = parseAddedLinesByFile(diffText)
+function collectDiffRiskSignals(
+  entries: readonly DiffStatEntry[],
+  sourceEntries: readonly DiffStatEntry[],
+  packagesTouched: readonly string[],
+  sourceChurn: number,
+  addedByFile: Map<string, string[]>,
+): VerifyRiskSignal[] {
   const signals: VerifyRiskSignal[] = []
+  const pushIf = (
+    files: string[],
+    code: VerifyRiskSignal["code"],
+    weight: VerifyRiskSignal["weight"],
+    detail: string,
+  ) => {
+    if (files.length > 0) signals.push({ code, weight, detail, files })
+  }
 
   if (packagesTouched.length >= 2) {
     signals.push({
@@ -89,8 +98,6 @@ export function analyzeDiffRisk(diffText: string, entries: readonly DiffStatEntr
       files: sourceEntries.map((e) => e.path).slice(0, 8),
     })
   }
-
-  const sourceChurn = sourceEntries.reduce((sum, e) => sum + e.added + e.deleted, 0)
   if (sourceChurn >= 300) {
     signals.push({
       code: "large_diff",
@@ -100,85 +107,83 @@ export function analyzeDiffRisk(diffText: string, entries: readonly DiffStatEntr
     })
   }
 
-  const globalListenerFiles = matchAddedFiles(addedByFile, GLOBAL_LISTENER_RE)
-  if (globalListenerFiles.length > 0) {
-    signals.push({
-      code: "global_listener",
-      weight: "high",
-      detail: "Adds global event listener that may intercept unrelated callers or external bundles",
-      files: globalListenerFiles,
-    })
-  }
+  pushIf(
+    matchAddedFiles(addedByFile, GLOBAL_LISTENER_RE),
+    "global_listener",
+    "high",
+    "Adds global event listener that may intercept unrelated callers or external bundles",
+  )
+  pushIf(
+    matchAddedFiles(addedByFile, DYNAMIC_LOAD_RE),
+    "dynamic_import_or_worker",
+    "high",
+    "Adds dynamic import() or Worker construction sensitive to relay/CSP/blob URLs",
+  )
+  pushIf(
+    entries
+      .map((e) => e.path)
+      .filter((p) => PACKAGING_PATTERNS.some((re) => re.test(p)))
+      .sort(),
+    "packaging_or_build",
+    "high",
+    "Touches build, packaging, or distribution manifest",
+  )
+  pushIf(
+    sourceEntries
+      .map((e) => e.path)
+      .filter((p) => DAEMON_LIFECYCLE_PATTERNS.some((re) => re.test(p)))
+      .sort(),
+    "daemon_or_pty_lifecycle",
+    "high",
+    "Touches daemon, bridge, auth, socket, or PTY lifecycle path",
+  )
+  pushIf(
+    matchAddedFiles(addedByFile, CROSS_PLATFORM_RE),
+    "cross_platform_path_or_ipc",
+    "medium",
+    "Adds OS-specific or atomic-rename IPC logic sensitive to win32/darwin differences",
+  )
+  pushIf(
+    matchAddedFiles(addedByFile, LAYOUT_OR_PROVIDER_RE),
+    "ui_layout_or_reconciliation",
+    "medium",
+    "Modifies provider wrapping, <main> branches, or floating layout positioning",
+  )
+  pushIf(
+    sourceEntries
+      .map((e) => e.path)
+      .filter((p) => RUNTIME_PROBE_PATTERNS.some((re) => re.test(p)))
+      .sort()
+      .slice(0, 8),
+    "runtime_probe_advised",
+    "medium",
+    "Touches terminal, voice, touch, or relay surfaces where live runtime probes add strong coverage",
+  )
+  return signals
+}
 
-  const dynamicLoadFiles = matchAddedFiles(addedByFile, DYNAMIC_LOAD_RE)
-  if (dynamicLoadFiles.length > 0) {
-    signals.push({
-      code: "dynamic_import_or_worker",
-      weight: "high",
-      detail: "Adds dynamic import() or Worker construction sensitive to relay/CSP/blob URLs",
-      files: dynamicLoadFiles,
-    })
-  }
-
-  const packagingFiles = entries.map((e) => e.path).filter((p) => PACKAGING_PATTERNS.some((re) => re.test(p)))
-  if (packagingFiles.length > 0) {
-    signals.push({
-      code: "packaging_or_build",
-      weight: "high",
-      detail: "Touches build, packaging, or distribution manifest",
-      files: packagingFiles.sort(),
-    })
-  }
-
-  const daemonFiles = sourceEntries.map((e) => e.path).filter((p) => DAEMON_LIFECYCLE_PATTERNS.some((re) => re.test(p)))
-  if (daemonFiles.length > 0) {
-    signals.push({
-      code: "daemon_or_pty_lifecycle",
-      weight: "high",
-      detail: "Touches daemon, bridge, auth, socket, or PTY lifecycle path",
-      files: daemonFiles.sort(),
-    })
-  }
-
-  const crossPlatformFiles = matchAddedFiles(addedByFile, CROSS_PLATFORM_RE)
-  if (crossPlatformFiles.length > 0) {
-    signals.push({
-      code: "cross_platform_path_or_ipc",
-      weight: "medium",
-      detail: "Adds OS-specific or atomic-rename IPC logic sensitive to win32/darwin differences",
-      files: crossPlatformFiles,
-    })
-  }
-
-  const layoutFiles = matchAddedFiles(addedByFile, LAYOUT_OR_PROVIDER_RE)
-  if (layoutFiles.length > 0) {
-    signals.push({
-      code: "ui_layout_or_reconciliation",
-      weight: "medium",
-      detail: "Modifies provider wrapping, <main> branches, or floating layout positioning",
-      files: layoutFiles,
-    })
-  }
-
-  const runtimeFiles = sourceEntries.map((e) => e.path).filter((p) => RUNTIME_PROBE_PATTERNS.some((re) => re.test(p)))
-  if (runtimeFiles.length > 0) {
-    signals.push({
-      code: "runtime_probe_advised",
-      weight: "medium",
-      detail: "Touches terminal, voice, touch, or relay surfaces where live runtime probes add strong coverage",
-      files: runtimeFiles.sort().slice(0, 8),
-    })
-  }
-
+function classifyRiskLevel(signals: readonly VerifyRiskSignal[], sourceChurn: number): VerifyRiskLevel {
   const highCount = signals.filter((s) => s.weight === "high").length
   const medCount = signals.filter((s) => s.weight === "medium").length
-  let level: VerifyRiskLevel = "L0"
-  if (highCount >= 2 || (highCount >= 1 && (sourceChurn >= 250 || medCount >= 2))) {
-    level = "L2"
-  } else if (highCount >= 1 || medCount >= 1 || sourceChurn >= 120) {
-    level = "L1"
-  }
+  if (highCount >= 2 || (highCount >= 1 && (sourceChurn >= 250 || medCount >= 2))) return "L2"
+  if (highCount >= 1 || medCount >= 1 || sourceChurn >= 120) return "L1"
+  return "L0"
+}
 
+export function analyzeDiffRisk(diffText: string, entries: readonly DiffStatEntry[]): VerifyRiskProfile {
+  const sourceEntries = entries.filter((e) => isSourcePath(e.path))
+  const insertions = entries.reduce((sum, e) => sum + e.added, 0)
+  const deletions = entries.reduce((sum, e) => sum + e.deleted, 0)
+  const packagesTouched = [...new Set(sourceEntries.map((e) => packageOf(e.path)))].sort()
+  const sourceChurn = sourceEntries.reduce((sum, e) => sum + e.added + e.deleted, 0)
+  const signals = collectDiffRiskSignals(
+    entries,
+    sourceEntries,
+    packagesTouched,
+    sourceChurn,
+    parseAddedLinesByFile(diffText),
+  )
+  const level = classifyRiskLevel(signals, sourceChurn)
   return {
     level,
     shouldVerify: level !== "L0",

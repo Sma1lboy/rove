@@ -60,7 +60,7 @@ The code survey found ~60 consumers that treat `worktreePath` as a local path
   (`engine/*-local/history.ts`, `session-files.ts`)
 - trust entries keyed by path (`engine/trust-worktree.ts`, per-engine
   `trust.ts`) and the init marker (`env.ts:110`, sha1 of the path)
-- hook cwd → task mapping (`rove-daemon/src/daemon/cwd-task.ts`, lexical
+- hook cwd → task mapping (`rove-daemon/src/daemon/worktree/cwd-task.ts`, lexical
   `pathIdentity`, a local `existsSync(.git)` boundary check)
 - the PTY host's spawn `cwd`, persisted in the freeze store and matched by
   string in the warm-spare pool (`pty-freeze-store.ts`, `pty-warm.ts`)
@@ -239,7 +239,7 @@ its refs.
 | Registry, discover, ssh tunnel (daemon.sock + pty.sock), backoff | Exists (`machines/*`) |
 | `api.invoke` runs a verb inside the answering daemon | Exists (`handlers-api.ts`, `core/daemon-runtime.ts:62`) |
 | Resident daemon | Exists (`resident.ts`) |
-| Attach pattern on an existing PTY key, never spawning | Exists in the bridge (`rove-bridge/src/terminal.ts`) |
+| Attach pattern on an existing PTY key, never spawning | Exists in the bridge (`rove-bridge/src/feeds/terminal.ts`) |
 | Route `rove api` / `api.invoke` (daemon, bridge) by `--machine` or by the machine holding `--task-id` | **Done** (`machines/forward.ts`); forwarded calls never move again |
 | Route TUI writes on a remote row | **Done**: the TUI and the web open a remote task's tabs, terminals and Files over the machine's forwarded sockets ([MACHINES.md](../MACHINES-RUN.md#working-on-a-remote-task)) |
 | Per-machine PTY client in the TUI | **Done**: the hosted terminal takes a `machine` option (`tui/panes/terminal/pty-hosted.ts`) |

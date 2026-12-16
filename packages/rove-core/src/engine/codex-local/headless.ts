@@ -259,89 +259,62 @@ export async function approveCodex(host: Pick<HeadlessHost, "ask">, method: stri
   return { decision: allowed("decline") ? "decline" : "cancel" }
 }
 
-export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
-  const args = parseCodexHeadlessArgs(argv)
-  const child = spawn(await findCodexBinary(), ["app-server", "--enable", "default_mode_request_user_input"], {
-    cwd: host.cwd,
-    stdio: ["pipe", "pipe", "pipe"],
-  })
-  createInterface({ input: child.stderr }).on("line", (line) => {
-    if (/\b(ERROR|WARN)\b/.test(line)) host.note(line.slice(0, 300))
-  })
+interface CodexSessionState {
+  mode: HeadlessMode
+  model: string | null
+  thread: string
+  turn: string
+}
+
+function createCodexRpc(child: ReturnType<typeof spawn>) {
   let next = 1
   const waiting = new Map<number, { resolve: (value: Json) => void; reject: (err: Error) => void }>()
-  const write = (message: Json): void => void child.stdin.write(`${JSON.stringify(message)}\n`)
+  const write = (message: Json): void => void child.stdin!.write(`${JSON.stringify(message)}\n`)
   const call = (method: string, params: Json): Promise<Json> =>
     new Promise((resolve, reject) => {
       const id = next++
       waiting.set(id, { resolve, reject })
       write({ id, method, params })
     })
-
-  let mode = args.mode
-  let model = args.model ?? null
-  let thread = ""
-  let turn = ""
-
-  let pendingRequest = Promise.resolve()
-  const serve = async (id: unknown, method: string, params: Json): Promise<void> => {
-    try {
-      if ((params.threadId && params.threadId !== thread) || (params.turnId && params.turnId !== turn)) {
-        write({ id, error: { code: -32600, message: "Inactive turn" } })
-        return
-      }
-      const result =
-        method === "item/tool/requestUserInput"
-          ? await askQuestions(host, String(id), params.questions as Question[])
-          : method === "item/commandExecution/requestApproval" ||
-              method === "item/fileChange/requestApproval" ||
-              method === "item/permissions/requestApproval"
-            ? await approveCodex(host, method, { ...params, approvalId: String(id) })
-            : null
-      if (result) write({ id, result })
-      else write({ id, error: { code: -32601, message: `Rove does not answer ${method}` } })
-    } catch (err) {
-      write({ id, error: { code: -32603, message: err instanceof Error ? err.message : String(err) } })
-    }
+  const settle = (message: Json): void => {
+    const pending = waiting.get(Number(message.id))
+    waiting.delete(Number(message.id))
+    const error = message.error as { message?: string } | undefined
+    if (error) pending?.reject(new Error(error.message ?? "codex app-server error"))
+    else pending?.resolve((message.result ?? {}) as Json)
   }
-  const notify = createCodexNotifier(host, {
-    onTurn: (id) => {
-      turn = id
-    },
-    onModel: (nextModel) => {
-      if (nextModel === model) return
-      model = nextModel
-      host.update({ model })
-    },
-  })
-  const done = new Promise<void>((resolve, reject) => {
-    child.on("error", reject)
-    child.on("exit", (code) => (code ? reject(new Error(`codex app-server exited with code ${code}`)) : resolve()))
-  })
-  createInterface({ input: child.stdout }).on("line", (line) => {
-    let message: Json
-    try {
-      message = JSON.parse(line) as Json
-    } catch {
+  return { write, call, settle }
+}
+
+async function serveCodexRequest(
+  write: (message: Json) => void,
+  host: HeadlessHost,
+  state: CodexSessionState,
+  id: unknown,
+  method: string,
+  params: Json,
+): Promise<void> {
+  try {
+    if ((params.threadId && params.threadId !== state.thread) || (params.turnId && params.turnId !== state.turn)) {
+      write({ id, error: { code: -32600, message: "Inactive turn" } })
       return
     }
-    const method = typeof message.method === "string" ? message.method : null
-    const params = (message.params ?? {}) as Json
-    if (method && message.id === undefined && params.threadId && thread && params.threadId !== thread) return
-    if (method && message.id !== undefined) {
-      pendingRequest = pendingRequest.then(() => serve(message.id, method, params))
-    } else if (method) notify(method, params)
-    else {
-      const pending = waiting.get(Number(message.id))
-      waiting.delete(Number(message.id))
-      const error = message.error as { message?: string } | undefined
-      if (error) pending?.reject(new Error(error.message ?? "codex app-server error"))
-      else pending?.resolve((message.result ?? {}) as Json)
-    }
-  })
+    const result =
+      method === "item/tool/requestUserInput"
+        ? await askQuestions(host, String(id), params.questions as Question[])
+        : method === "item/commandExecution/requestApproval" ||
+            method === "item/fileChange/requestApproval" ||
+            method === "item/permissions/requestApproval"
+          ? await approveCodex(host, method, { ...params, approvalId: String(id) })
+          : null
+    if (result) write({ id, result })
+    else write({ id, error: { code: -32601, message: `Rove does not answer ${method}` } })
+  } catch (err) {
+    write({ id, error: { code: -32603, message: err instanceof Error ? err.message : String(err) } })
+  }
+}
 
-  await call("initialize", { clientInfo: { name: "rove", title: "Rove", version: "1" }, capabilities: null })
-  write({ method: "initialized" })
+function refreshCodexModels(call: (method: string, params: Json) => Promise<Json>, host: HeadlessHost): void {
   void call("model/list", {})
     .then((reply) => {
       const data = Array.isArray(reply.data)
@@ -356,24 +329,78 @@ export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
       if (models.length > 0) host.update({ models })
     })
     .catch(() => {})
-  const settings = (): Json => ({
-    cwd: host.cwd,
-    approvalPolicy: POLICY[mode]?.approval,
-    sandbox: POLICY[mode]?.sandbox,
-    ...(model ? { model } : {}),
-    ...(args.effort ? { config: { model_reasoning_effort: args.effort } } : {}),
+}
+
+function wireCodexStdout(
+  child: ReturnType<typeof spawn>,
+  rpc: ReturnType<typeof createCodexRpc>,
+  host: HeadlessHost,
+  state: CodexSessionState,
+): void {
+  let pendingRequest = Promise.resolve()
+  const notify = createCodexNotifier(host, {
+    onTurn: (id) => {
+      state.turn = id
+    },
+    onModel: (nextModel) => {
+      if (nextModel === state.model) return
+      state.model = nextModel
+      host.update({ model: state.model })
+    },
   })
+  createInterface({ input: child.stdout! }).on("line", (line) => {
+    let message: Json
+    try {
+      message = JSON.parse(line) as Json
+    } catch {
+      return
+    }
+    const method = typeof message.method === "string" ? message.method : null
+    const params = (message.params ?? {}) as Json
+    if (method && message.id === undefined && params.threadId && state.thread && params.threadId !== state.thread)
+      return
+    if (method && message.id !== undefined) {
+      pendingRequest = pendingRequest.then(() => serveCodexRequest(rpc.write, host, state, message.id, method, params))
+    } else if (method) notify(method, params)
+    else rpc.settle(message)
+  })
+}
+
+export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
+  const args = parseCodexHeadlessArgs(argv)
+  const child = spawn(await findCodexBinary(), ["app-server", "--enable", "default_mode_request_user_input"], {
+    cwd: host.cwd,
+    stdio: ["pipe", "pipe", "pipe"],
+  })
+  createInterface({ input: child.stderr }).on("line", (line) => {
+    if (/\b(ERROR|WARN)\b/.test(line)) host.note(line.slice(0, 300))
+  })
+  const rpc = createCodexRpc(child)
+  const state: CodexSessionState = { mode: args.mode, model: args.model ?? null, thread: "", turn: "" }
+  const done = new Promise<void>((resolve, reject) => {
+    child.on("error", reject)
+    child.on("exit", (code) => (code ? reject(new Error(`codex app-server exited with code ${code}`)) : resolve()))
+  })
+  wireCodexStdout(child, rpc, host, state)
+
+  await rpc.call("initialize", { clientInfo: { name: "rove", title: "Rove", version: "1" }, capabilities: null })
+  rpc.write({ method: "initialized" })
+  refreshCodexModels(rpc.call, host)
   const open = async (resume?: string): Promise<void> => {
-    const reply = await call(resume ? "thread/resume" : "thread/start", {
-      ...settings(),
+    const reply = await rpc.call(resume ? "thread/resume" : "thread/start", {
+      cwd: host.cwd,
+      approvalPolicy: POLICY[state.mode]?.approval,
+      sandbox: POLICY[state.mode]?.sandbox,
+      ...(state.model ? { model: state.model } : {}),
+      ...(args.effort ? { config: { model_reasoning_effort: args.effort } } : {}),
       ...(resume ? { threadId: resume } : {}),
     })
-    thread = String((reply.thread as Json | undefined)?.id ?? "")
+    state.thread = String((reply.thread as Json | undefined)?.id ?? "")
     if (typeof reply.model === "string" && reply.model) {
-      model = reply.model
-      host.update({ model })
+      state.model = reply.model
+      host.update({ model: state.model })
     }
-    host.session(thread)
+    host.session(state.thread)
   }
   await open(args.resume).catch(async (err) => {
     if (!args.resume) throw err
@@ -384,44 +411,45 @@ export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
   })
 
   const steer = (text: string): Promise<Json> =>
-    turn
-      ? call("turn/steer", {
-          threadId: thread,
-          expectedTurnId: turn,
+    state.turn
+      ? rpc.call("turn/steer", {
+          threadId: state.thread,
+          expectedTurnId: state.turn,
           input: [{ type: "text", text, text_elements: [] }],
         })
       : Promise.reject(new Error("no running turn"))
 
   return {
-    mode,
-    model,
+    mode: state.mode,
+    model: state.model,
     ...(args.prompt ? { prompt: args.prompt } : {}),
     done,
     send: (text) => {
       const start =
         text === "/clear"
           ? open()
-              .then(() => call("thread/name/set", { threadId: thread, name: basename(host.cwd) }))
+              .then(() => rpc.call("thread/name/set", { threadId: state.thread, name: basename(host.cwd) }))
               .then(() => host.turnEnd())
           : text === "/compact"
-            ? call("thread/compact/start", { threadId: thread })
+            ? rpc.call("thread/compact/start", { threadId: state.thread })
             : steer(text).catch(() =>
-                call("turn/start", {
-                  threadId: thread,
+                rpc.call("turn/start", {
+                  threadId: state.thread,
                   input: [{ type: "text", text, text_elements: [] }],
-                  approvalPolicy: POLICY[mode]?.approval,
-                  sandboxPolicy: POLICY[mode]?.policy,
-                  ...(model ? { model } : {}),
+                  approvalPolicy: POLICY[state.mode]?.approval,
+                  sandboxPolicy: POLICY[state.mode]?.policy,
+                  ...(state.model ? { model: state.model } : {}),
                 }),
               )
       start.catch((err) => host.turnEnd(err instanceof Error ? err.message : String(err)))
     },
-    interrupt: async () => (turn ? call("turn/interrupt", { threadId: thread, turnId: turn }) : undefined),
+    interrupt: async () =>
+      state.turn ? rpc.call("turn/interrupt", { threadId: state.thread, turnId: state.turn }) : undefined,
     setMode: async (want) => {
-      mode = want
+      state.mode = want
     },
     setModel: async (want) => {
-      model = want
+      state.model = want
     },
     close: () => {
       child.kill()

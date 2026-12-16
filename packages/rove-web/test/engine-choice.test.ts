@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import type { BridgeClient } from "../src/bridge.ts"
+import { lastReply, remember } from "../src/lib/remembered.ts"
 import type { AppModel } from "../src/model.ts"
-import { lastReply, remember } from "../src/remembered.ts"
-import { parseSavedEngines, rememberPreferredEngine } from "../src/task-dialogs.tsx"
+import { parseSavedEngines, rememberPreferredEngine } from "../src/sessions/task-dialogs.tsx"
 
 const origStorage = globalThis.localStorage
 

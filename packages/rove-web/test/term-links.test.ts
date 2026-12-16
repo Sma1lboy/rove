@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { type Rows, linksAt } from "../src/term-links.ts"
+import { type Rows, linksAt } from "../src/terminal/term-links.ts"
 
 const screen = (...lines: string[]): Rows => ({
   length: lines.length,

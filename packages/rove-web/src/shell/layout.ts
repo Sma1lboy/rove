@@ -1,0 +1,101 @@
+import { NARROW_BREAKPOINT, narrowSurface } from "@sma1lboy/rove-core/lib/narrow-mode.ts"
+import { useSyncExternalStore } from "react"
+import { chatLeftOpen, resumesChat } from "../rail/phone-return.ts"
+import { createStore } from "../store.ts"
+import {
+  type PageId,
+  SELECTION_KEY,
+  botGroupFocus,
+  closeDialog,
+  compareGroup,
+  connectorFocus,
+  dismissSessionAction,
+  page,
+  sessionsRepo,
+  settingsAt,
+} from "../ui.ts"
+
+export const CELL_PX = 8
+export const MIN_WORKSPACE_WIDTH = 40
+const NARROW_QUERY = `(max-width: ${NARROW_BREAKPOINT * CELL_PX - 1}px)`
+
+function selectedTaskId(): string | null {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(SELECTION_KEY) ?? "null")
+    const id = raw && typeof raw === "object" ? (raw as { taskId?: unknown }).taskId : null
+    return typeof id === "string" ? id : null
+  } catch {
+    return null
+  }
+}
+
+const reopensChat =
+  typeof window !== "undefined" &&
+  typeof window.matchMedia === "function" &&
+  window.matchMedia(NARROW_QUERY).matches &&
+  resumesChat(chatLeftOpen(), { page: page.get(), group: botGroupFocus.get(), taskId: selectedTaskId() })
+
+export const narrowPane = createStore<"sidebar" | "workspace">(reopensChat ? "workspace" : "sidebar")
+
+export const listReturns = createStore(0)
+let lastPane = narrowPane.get()
+narrowPane.subscribe(() => {
+  const pane = narrowPane.get()
+  if (pane === "sidebar") dismissSessionAction()
+  if (lastPane === "workspace" && pane === "sidebar") listReturns.set(listReturns.get() + 1)
+  lastPane = pane
+})
+
+export const enterWorkspace = (): void => narrowPane.set("workspace")
+export const backToTasks = (): void => narrowPane.set("sidebar")
+export function openPage(id: PageId): void {
+  settingsAt.set(null)
+  botGroupFocus.set(null)
+  page.set(id)
+  enterWorkspace()
+}
+export function openConnectors(focus?: string): void {
+  connectorFocus.set(focus ?? null)
+  closeDialog()
+  openPage("connectors")
+}
+export function openCompare(groupId: string): void {
+  compareGroup.set(groupId)
+  openPage("compare")
+}
+export function openSessions(repo: string): void {
+  sessionsRepo.set(repo)
+  openPage("sessions")
+}
+
+let narrowQuery: MediaQueryList | undefined
+const narrowMedia = (): MediaQueryList => {
+  narrowQuery ??= window.matchMedia(NARROW_QUERY)
+  return narrowQuery
+}
+export const isNarrow = (): boolean => narrowMedia().matches
+export const onNarrowChange = (listener: () => void): (() => void) => {
+  const query = narrowMedia()
+  query.addEventListener("change", listener)
+  return () => query.removeEventListener("change", listener)
+}
+
+export function useNarrow(): boolean {
+  return useSyncExternalStore(
+    (notify) => {
+      const query = narrowMedia()
+      query.addEventListener("change", notify)
+      return () => query.removeEventListener("change", notify)
+    },
+    () => narrowMedia().matches,
+    () => false,
+  )
+}
+
+export function taskOnScreen(surface: "sidebar" | "content" | null, page: boolean, preparing: boolean): boolean {
+  return !preparing && !page && surface !== "sidebar"
+}
+
+export function surfaceFor(pane: "sidebar" | "workspace", hasTask: boolean, hasPage: boolean): "sidebar" | "content" {
+  return narrowSurface({ focusedPane: pane, hasSelection: hasTask, hasOpenPage: hasPage })
+}

@@ -12,7 +12,7 @@ vi.mock("@sma1lboy/rove-core/worktree/worktree-opener.ts", () => ({
   openWorktree: mocks.openWorktree,
 }))
 
-const { requestTaskWorktreeOpen } = await import("../../src/tui-react/workspace/open-task-worktree")
+const { requestTaskWorktreeOpen } = await import("../../src/tui-react/workspace/actions/open-task-worktree")
 
 function deps(overrides: Record<string, unknown> = {}) {
   return {

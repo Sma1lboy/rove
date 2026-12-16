@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { TERMINAL_OPS } from "../src/ops/terminal.ts"
+import { TERMINAL_OPS } from "../src/ops/session/terminal.ts"
 import { AUTH, connect, start, stopServers } from "./server-harness.ts"
 
 afterEach(stopServers)

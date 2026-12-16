@@ -1,5 +1,6 @@
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import { type AppliedOverride, type KeymapOverrideEntry, normalizeChord } from "./keymap-overrides"
+import { platformSectionNames } from "./keymap-overrides-parse"
 
 export type PrefixOverridableBinding = {
   id: string
@@ -17,12 +18,6 @@ export type PrefixExtraction = {
   configuration: PrefixConfigurationOverride
   entries: KeymapOverrideEntry[]
   warnings: string[]
-}
-
-function platformKeys(platform: NodeJS.Platform): string[] {
-  if (platform === "darwin") return ["darwin", "macos", "mac"]
-  if (platform === "win32") return ["win32", "windows"]
-  return [platform]
 }
 
 function collectEntries(source: unknown, warnings: string[]): Map<string, string[]> {
@@ -128,7 +123,7 @@ export function extractPrefixKeybindings(doc: unknown, platform: NodeJS.Platform
     return { configuration, entries: [], warnings }
   }
   mergePrefixBlock(doc.prefix, configuration, entries, warnings)
-  for (const key of platformKeys(platform)) {
+  for (const key of platformSectionNames(platform)) {
     const overlay = doc[key]
     if (isObject(overlay)) mergePrefixBlock(overlay.prefix, configuration, entries, warnings)
   }

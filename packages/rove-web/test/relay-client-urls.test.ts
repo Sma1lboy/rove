@@ -4,8 +4,8 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { build } from "vite"
 import { relayClientUrl } from "../scripts/relay-client-urls.ts"
-import { JS_ASSET, inlineAssets } from "../src/relay-assets.ts"
-import type { RelayTransport } from "../src/relay-transport.ts"
+import { JS_ASSET, inlineAssets } from "../src/relay/relay-assets.ts"
+import type { RelayTransport } from "../src/relay/relay-transport.ts"
 
 test("over the relay, an asset the client's JS references loads through the tunnel as a blob:", async () => {
   const root = mkdtempSync(join(tmpdir(), "relay-client-urls-"))

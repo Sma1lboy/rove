@@ -8,12 +8,12 @@ Reflect.set(globalThis, "__roveRelay", {
     return new Response("export const slots = { 'rail.row': () => null }")
   },
 })
-const direct = { ...(await import("../src/relay-transport.ts")) }
-const overRelay = "../src/relay-transport.ts?theme-over-relay"
+const direct = { ...(await import("../src/relay/relay-transport.ts")) }
+const overRelay = "../src/relay/relay-transport.ts?theme-over-relay"
 const relayed = { ...(await import(overRelay)) }
-mock.module("../src/relay-transport.ts", () => relayed)
+mock.module("../src/relay/relay-transport.ts", () => relayed)
 afterAll(() => {
-  mock.module("../src/relay-transport.ts", () => direct)
+  mock.module("../src/relay/relay-transport.ts", () => direct)
   Reflect.deleteProperty(globalThis, "__roveRelay")
 })
 

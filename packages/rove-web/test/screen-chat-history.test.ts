@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { ScreenBlock } from "@sma1lboy/rove-core/types/screen-chat.ts"
-import { liveTail, noteDetails } from "../src/screen-chat.ts"
-import type { Entry } from "../src/transcript-data.ts"
+import { liveTail, noteDetails } from "../src/transcript/screen-chat.ts"
+import type { Entry } from "../src/transcript/transcript-data.ts"
 
 describe("what a folded line stands for", () => {
   const entry = (index: number, role: Entry["role"], text: string, tools: string[] = []): Entry => ({

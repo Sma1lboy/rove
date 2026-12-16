@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from "react"
-import { useReturnField } from "../soft-return.ts"
+import { useReturnField } from "../lib/soft-return.ts"
 import type { DictationFace } from "../voice/dictation-button.tsx"
 import { ChatBar } from "./chat-composer.tsx"
 import { cardKey } from "./composer.ts"

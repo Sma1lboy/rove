@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { type BotGroup, GROUP_LIMIT, groupMembers } from "@sma1lboy/rove-core/bots/group.ts"
-import { groupChoices } from "../src/bot-groups.ts"
+import { groupChoices } from "../src/bots/bot-groups.ts"
 
 const bots = ["alfred", "yuzu", "scout", "pip", "ivy", "kit", "moss"].map((id) => ({
   id,
@@ -28,7 +28,7 @@ const pair = groupMembers(bots.slice(0, 2))
 const [alfred, yuzu] = pair as [(typeof pair)[number], (typeof pair)[number]]
 
 test("the stream shows who said each message, joins runs by one author and never invents a time", async () => {
-  const { joinsPrevious, turnMessages } = await import("../src/bot-group-messages.ts")
+  const { joinsPrevious, turnMessages } = await import("../src/bots/bot-group-messages.ts")
   const at = Date.UTC(2026, 11, 14, 9)
   const msgs = turnMessages({
     seq: 3,
@@ -57,7 +57,7 @@ test("the stream shows who said each message, joins runs by one author and never
 })
 
 test("only a bot whose reply has started streaming shows as typing; judging, queued and waiting rows stay idle", async () => {
-  const { typing } = await import("../src/bot-group-messages.ts")
+  const { typing } = await import("../src/bots/bot-group-messages.ts")
   const base = { seq: 4, text: "q", open: true as const }
   const pending = "pending" as const
   const quiet = typing({
@@ -83,7 +83,7 @@ test("only a bot whose reply has started streaming shows as typing; judging, que
 })
 
 test("only a called bot's failure shows in the stream; an uncalled one shows an engine error in Members", async () => {
-  const { engineErrors, turnMessages } = await import("../src/bot-group-messages.ts")
+  const { engineErrors, turnMessages } = await import("../src/bots/bot-group-messages.ts")
   const failed = "failed" as const
   const shown = (t: Parameters<typeof turnMessages>[0]) => turnMessages(t).flatMap((m) => (m.who ? [m.who.id] : []))
   const named = {

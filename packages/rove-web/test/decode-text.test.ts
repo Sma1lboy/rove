@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
-import { noteTyped, typedFrom, typedStep } from "../src/decode-text.tsx"
-import { settleRiseByClock } from "../src/markdown-view.tsx"
+import { noteTyped, typedFrom, typedStep } from "../src/transcript/decode-text.tsx"
+import { settleRiseByClock } from "../src/transcript/markdown-view.tsx"
 
 test("a reply is revealed at a steady pace, and its finished entry carries on from the live one", () => {
   expect(typedStep(1)).toBe(2)

@@ -48,272 +48,294 @@ export interface WeixinBridge {
   stop(): void
 }
 
+interface BridgeState {
+  readonly deps: WeixinBridgeDeps
+  readonly now: () => number
+  readonly pollTimeoutMs: number
+  readonly pollAbort: AbortController
+  readonly seen: Set<string>
+  readonly routineTracker: RoutineTracker
+  readonly typing: Map<string, TypingHandle>
+  stopped: boolean
+  account: WeixinAccount | null
+  client: IlinkClient | null
+  state: WeixinRuntimeState | null
+  warned: boolean
+  notifying: boolean
+}
+
 function redact(id: string): string {
   return id.length > 8 ? `${id.slice(0, 8)}…` : id
 }
 
-export function startWeixinBridge(deps: WeixinBridgeDeps): WeixinBridge {
-  const now = deps.now ?? Date.now
-  const pollTimeoutMs = deps.pollTimeoutMs ?? LONG_POLL_TIMEOUT_MS
-  let stopped = false
-  const pollAbort = new AbortController()
-  let account: WeixinAccount | null = deps.store.readAccount()
-  let client: IlinkClient | null = null
-  let state: WeixinRuntimeState | null = null
-  const seen = new Set<string>()
-  const routineTracker = new RoutineTracker()
-  let warned = false
-  const warnUnbound = (): void => {
-    if (warned) return
-    warned = true
-    void deps.ops.notify(noBotNotice("WeChat")).catch(() => {})
+function sleep(s: BridgeState, ms: number): Promise<void> {
+  return delay(ms, undefined, { ref: false, signal: s.pollAbort.signal }).catch(() => {})
+}
+
+async function pause(s: BridgeState, ms: number): Promise<void> {
+  const before = s.account?.token
+  const until = s.now() + ms
+  while (!s.stopped && s.now() < until) {
+    await sleep(s, Math.min(ACCOUNT_RECHECK_MS, until - s.now()))
+    if (s.deps.store.readAccount()?.token !== before) return
   }
+}
 
-  const sleep = (ms: number) => delay(ms, undefined, { ref: false, signal: pollAbort.signal }).catch(() => {})
+function saveState(s: BridgeState, next: WeixinRuntimeState): void {
+  s.state = next
+  s.deps.store.writeState(next)
+}
 
-  async function pause(ms: number): Promise<void> {
-    const before = account?.token
-    const until = now() + ms
-    while (!stopped && now() < until) {
-      await sleep(Math.min(ACCOUNT_RECHECK_MS, until - now()))
-      if (deps.store.readAccount()?.token !== before) return
+function refreshAccount(s: BridgeState): boolean {
+  const next = s.deps.store.readAccount()
+  if (!next) {
+    const wasBound = s.account !== null
+    s.account = null
+    s.client = null
+    s.state = null
+    if (wasBound) {
+      s.deps.log("weixin", "unbound — stopped polling")
+      s.deps.onUnbound?.()
     }
+    return false
   }
-
-  function saveState(next: WeixinRuntimeState): void {
-    state = next
-    deps.store.writeState(next)
+  if (!s.client || !s.account || next.token !== s.account.token || next.accountId !== s.account.accountId) {
+    s.client = new IlinkClient(next.baseUrl || ILINK_BASE_URL, next.token, s.deps.fetch)
+    s.state = s.deps.store.readState(next.accountId)
+    s.deps.log("weixin", `bound to ${redact(next.accountId)} — polling`)
   }
+  s.account = next
+  return true
+}
 
-  function refreshAccount(): boolean {
-    const next = deps.store.readAccount()
-    if (!next) {
-      const wasBound = account !== null
-      account = null
-      client = null
-      state = null
-      if (wasBound) {
-        deps.log("weixin", "unbound — stopped polling")
-        deps.onUnbound?.()
-      }
-      return false
-    }
-    if (!client || !account || next.token !== account.token || next.accountId !== account.accountId) {
-      client = new IlinkClient(next.baseUrl || ILINK_BASE_URL, next.token, deps.fetch)
-      state = deps.store.readState(next.accountId)
-      deps.log("weixin", `bound to ${redact(next.accountId)} — polling`)
-    }
-    account = next
-    return true
-  }
+function recordUndelivered(s: BridgeState, to: string, reason: string, text: string): void {
+  s.deps.store.appendUndelivered({ at: new Date(s.now()).toISOString(), to, reason, text })
+  s.deps.log("weixin", `push to ${redact(to)} not delivered: ${reason}`)
+}
 
-  function recordUndelivered(to: string, reason: string, text: string): void {
-    deps.store.appendUndelivered({ at: new Date(now()).toISOString(), to, reason, text })
-    deps.log("weixin", `push to ${redact(to)} not delivered: ${reason}`)
-  }
+async function deliver(s: BridgeState, to: string, text: string): Promise<boolean> {
+  if (!s.client || !s.state) return false
+  const result = await sendBubbles(s.client, to, text, s.state.peers[to]?.contextToken ?? null, (ms) => sleep(s, ms))
+  if (!result.ok) recordUndelivered(s, to, result.reason, result.rest)
+  return result.ok
+}
 
-  const typing = new Map<string, TypingHandle>()
-  function showTyping(to: string, taskId: string, tab: string | undefined, sentAt: number): void {
-    if (stopped || !client || !state) return
-    typing.get(to)?.stop()
-    const ilink = client
-    const contextToken = state.peers[to]?.contextToken ?? null
-    let ticket: Promise<string> | null = null
-    const handle = startTyping(
-      {
-        send: async (on) => {
-          ticket ??= ilink.typingTicket(to, contextToken)
-          const t = await ticket
-          if (t) await ilink.sendTyping(to, t, on)
-        },
-        isRunning: () => deps.ops.taskRunning(taskId),
-        ...(deps.ops.agentStatus ? { status: () => deps.ops.agentStatus!(taskId, tab) } : {}),
-        hasReplied: () => deps.store.lastOutboundAt(account?.ownerUserId || to) >= sentAt,
-        sentAt,
-        onBlocked: async (blocked) => {
-          const notice = formatAgentBlocked(blocked)
-          if (!notice) return
-          deps.log("weixin", `agent blocked for ${redact(to)} (${blocked.state})`)
-          await deliver(to, notice)
-        },
-        sleep,
-        now,
-        log: (message) => deps.log("weixin", message),
+function showTyping(s: BridgeState, to: string, taskId: string, tab: string | undefined, sentAt: number): void {
+  if (s.stopped || !s.client || !s.state) return
+  s.typing.get(to)?.stop()
+  const ilink = s.client
+  const contextToken = s.state.peers[to]?.contextToken ?? null
+  let ticket: Promise<string> | null = null
+  const handle = startTyping(
+    {
+      send: async (on) => {
+        ticket ??= ilink.typingTicket(to, contextToken)
+        const t = await ticket
+        if (t) await ilink.sendTyping(to, t, on)
       },
-      deps.typingTimings,
-    )
-    typing.set(to, handle)
-    void handle.done.finally(() => {
-      if (typing.get(to) === handle) typing.delete(to)
-    })
-  }
-
-  async function deliver(to: string, text: string): Promise<boolean> {
-    if (!client || !state) return false
-    const result = await sendBubbles(client, to, text, state.peers[to]?.contextToken ?? null, sleep)
-    if (!result.ok) recordUndelivered(to, result.reason, result.rest)
-    return result.ok
-  }
-
-  async function handleInbound(message: IlinkMessage): Promise<void> {
-    const live = deps.store.readAccount()
-    if (live && account && live.token === account.token && live.accountId === account.accountId) account = live
-    if (!account || !state) return
-    const from = message.from_user_id?.trim() ?? ""
-    if (!from || from === account.accountId || !isDirectUserMessage(message)) return
-    const id = message.message_id === undefined ? "" : String(message.message_id)
-    if (id) {
-      if (seen.has(id)) return
-      seen.add(id)
-      if (seen.size > SEEN_CAP) seen.delete(seen.values().next().value ?? "")
-    }
-    if (!isAllowedSender(account, from)) {
-      deps.log("weixin", `dropped a message from unlisted sender ${redact(from)}`)
-      saveState({
-        ...state,
-        rejected: [{ userId: from, at: now() }, ...state.rejected.filter((r) => r.userId !== from)],
-      })
-      return
-    }
-    const peer = state.peers[from]
-    saveState({
-      ...state,
-      peers: {
-        ...state.peers,
-        [from]: { contextToken: message.context_token || peer?.contextToken, lastInboundAt: now() },
+      isRunning: () => s.deps.ops.taskRunning(taskId),
+      ...(s.deps.ops.agentStatus ? { status: () => s.deps.ops.agentStatus!(taskId, tab) } : {}),
+      hasReplied: () => s.deps.store.lastOutboundAt(s.account?.ownerUserId || to) >= sentAt,
+      sentAt,
+      onBlocked: async (blocked) => {
+        const notice = formatAgentBlocked(blocked)
+        if (!notice) return
+        s.deps.log("weixin", `agent blocked for ${redact(to)} (${blocked.state})`)
+        await deliver(s, to, notice)
       },
+      sleep: (ms) => sleep(s, ms),
+      now: s.now,
+      log: (message) => s.deps.log("weixin", message),
+    },
+    s.deps.typingTimings,
+  )
+  s.typing.set(to, handle)
+  void handle.done.finally(() => {
+    if (s.typing.get(to) === handle) s.typing.delete(to)
+  })
+}
+
+async function handleInbound(s: BridgeState, message: IlinkMessage): Promise<void> {
+  const live = s.deps.store.readAccount()
+  if (live && s.account && live.token === s.account.token && live.accountId === s.account.accountId) s.account = live
+  if (!s.account || !s.state) return
+  const from = message.from_user_id?.trim() ?? ""
+  if (!from || from === s.account.accountId || !isDirectUserMessage(message)) return
+  const id = message.message_id === undefined ? "" : String(message.message_id)
+  if (id) {
+    if (s.seen.has(id)) return
+    s.seen.add(id)
+    if (s.seen.size > SEEN_CAP) s.seen.delete(s.seen.values().next().value ?? "")
+  }
+  if (!isAllowedSender(s.account, from)) {
+    s.deps.log("weixin", `dropped a message from unlisted sender ${redact(from)}`)
+    saveState(s, {
+      ...s.state,
+      rejected: [{ userId: from, at: s.now() }, ...s.state.rejected.filter((r) => r.userId !== from)],
     })
-    const text = messageText(message)
-    const stem = `weixin-${new Date(now()).toISOString().slice(0, 10)}-${(id || randomUUID()).replace(/[^\w-]/g, "_")}`
-    const media = await saveInboundMedia(message, deps.store.inboxDir, stem, deps.fetch ?? fetch)
-    for (const miss of media.failed) deps.log("weixin", `${miss.kind} from ${redact(from)} not saved: ${miss.reason}`)
-    const body = [text, ...media.saved.map((m) => `[${m.kind}: ${m.path}]`)].filter(Boolean).join("\n")
-    const missed = media.failed.map((miss) => `Could not download your ${miss.kind} (${miss.reason}); send it again.`)
-    const sentAt = now()
-    const owner = from === account.ownerUserId
-    const sender = owner ? undefined : from
-    const result = body
-      ? await routeInbound(body, deps.ops, account.bot, sender)
-      : {
-          reply:
-            missed.length > 0 ? "" : "Could not read this message (a voice note without a transcript?). Send /help.",
-        }
-    const kind = body.trim().startsWith("/") ? "command" : "agent"
-    if (result.unbound) warnUnbound()
-    else if (result.agentTaskId) warned = false
-    const outcome = result.unbound
-      ? "not connected to a bot, told the sender"
-      : result.agentTaskId
-        ? `routed to ${result.agentTaskId}${result.agentTab ? `:${result.agentTab}` : ""}`
-        : result.reply
-          ? "replied"
-          : "empty"
-    deps.log("weixin", `inbound from ${redact(from)} (${kind}): ${outcome}`)
-    if (result.prompt) {
-      const images = media.saved.filter((m) => m.kind === "image").map((m) => m.path)
-      const files = media.saved.filter((m) => m.kind !== "image").map((m) => m.path)
-      const said = (result.said ?? "")
-        .split("\n")
-        .filter((line) => !media.saved.some((m) => line === `[${m.kind}: ${m.path}]`))
-        .join("\n")
-      try {
-        deps.record?.(result.prompt, {
-          connector: "weixin",
-          owner,
-          ...(sender ? { sender } : {}),
-          text: said,
-          ...(images.length > 0 ? { images } : {}),
-          ...(files.length > 0 ? { files } : {}),
-        })
-      } catch (err) {
-        deps.log("weixin", `source not recorded: ${err instanceof Error ? err.message : String(err)}`)
+    return
+  }
+  const peer = s.state.peers[from]
+  saveState(s, {
+    ...s.state,
+    peers: {
+      ...s.state.peers,
+      [from]: { contextToken: message.context_token || peer?.contextToken, lastInboundAt: s.now() },
+    },
+  })
+  const text = messageText(message)
+  const stem = `weixin-${new Date(s.now()).toISOString().slice(0, 10)}-${(id || randomUUID()).replace(/[^\w-]/g, "_")}`
+  const media = await saveInboundMedia(message, s.deps.store.inboxDir, stem, s.deps.fetch ?? fetch)
+  for (const miss of media.failed) s.deps.log("weixin", `${miss.kind} from ${redact(from)} not saved: ${miss.reason}`)
+  const body = [text, ...media.saved.map((m) => `[${m.kind}: ${m.path}]`)].filter(Boolean).join("\n")
+  const missed = media.failed.map((miss) => `Could not download your ${miss.kind} (${miss.reason}); send it again.`)
+  const sentAt = s.now()
+  const owner = from === s.account.ownerUserId
+  const sender = owner ? undefined : from
+  const result = body
+    ? await routeInbound(body, s.deps.ops, s.account.bot, sender)
+    : {
+        reply: missed.length > 0 ? "" : "Could not read this message (a voice note without a transcript?). Send /help.",
       }
+  const kind = body.trim().startsWith("/") ? "command" : "agent"
+  if (result.unbound) {
+    if (!s.warned) {
+      s.warned = true
+      void s.deps.ops.notify(noBotNotice("WeChat")).catch(() => {})
     }
-    const reply = [...missed, result.reply].filter(Boolean).join("\n")
-    if (reply) await deliver(from, reply)
-    if (result.agentTaskId) showTyping(from, result.agentTaskId, result.agentTab, sentAt)
+  } else if (result.agentTaskId) {
+    s.warned = false
   }
-
-  async function pollLoop(): Promise<void> {
-    let failures = 0
-    while (!stopped) {
-      if (!refreshAccount() || !client || !state) {
-        await pause(ACCOUNT_RECHECK_MS)
-        continue
-      }
-      let resp: UpdatesResponse
-      try {
-        resp = await client.getUpdates(state.syncBuf, pollTimeoutMs, pollAbort.signal)
-      } catch (err) {
-        if (stopped) return
-        failures++
-        deps.log("weixin", `getupdates failed (${failures}): ${err instanceof Error ? err.message : String(err)}`)
-        await pause(failures >= MAX_CONSECUTIVE_FAILURES ? BACKOFF_MS : RETRY_MS)
-        if (failures >= MAX_CONSECUTIVE_FAILURES) failures = 0
-        continue
-      }
-      if (stopped) return
-      const outcome = classifyIlink(resp)
-      if (outcome === "session-expired") {
-        deps.log("weixin", "binding expired — run `rove weixin login` again; pausing 10m")
-        await pause(EXPIRED_PAUSE_MS)
-        continue
-      }
-      if (outcome !== "ok") {
-        failures++
-        deps.log("weixin", `getupdates refused: ${describeIlink(resp)}`)
-        await pause(failures >= MAX_CONSECUTIVE_FAILURES ? BACKOFF_MS : RETRY_MS)
-        if (failures >= MAX_CONSECUTIVE_FAILURES) failures = 0
-        continue
-      }
-      failures = 0
-      for (const message of resp.msgs ?? []) {
-        if (stopped) return
-        try {
-          await handleInbound(message)
-        } catch (err) {
-          deps.log("weixin", `inbound failed: ${err instanceof Error ? err.message : String(err)}`)
-        }
-      }
-      if (stopped) return
-      if (state && resp.get_updates_buf && resp.get_updates_buf !== state.syncBuf)
-        saveState({ ...state, syncBuf: resp.get_updates_buf })
-    }
-  }
-
-  async function handToBot(text: string): Promise<void> {
-    const taskId = await deps.ops.botSession(deps.store.readAccount()?.bot)
-    if (!taskId) return deps.log("weixin", "routine report not handed on: no bot is connected")
-    await deps.ops.send(taskId, BOT_TAB, `${text}\n\n${REPLY_HINT("rove")}`)
-  }
-
-  let notifying = false
-  async function notifyTick(): Promise<void> {
-    if (notifying || stopped || !account) return
-    notifying = true
+  const outcome = result.unbound
+    ? "not connected to a bot, told the sender"
+    : result.agentTaskId
+      ? `routed to ${result.agentTaskId}${result.agentTab ? `:${result.agentTab}` : ""}`
+      : result.reply
+        ? "replied"
+        : "empty"
+  s.deps.log("weixin", `inbound from ${redact(from)} (${kind}): ${outcome}`)
+  if (result.prompt) {
+    const images = media.saved.filter((m) => m.kind === "image").map((m) => m.path)
+    const files = media.saved.filter((m) => m.kind !== "image").map((m) => m.path)
+    const said = (result.said ?? "")
+      .split("\n")
+      .filter((line) => !media.saved.some((m) => line === `[${m.kind}: ${m.path}]`))
+      .join("\n")
     try {
-      const runs = routineTracker.observe(await deps.ops.notifyingRoutineRuns())
-      for (const text of renderRoutineRuns(runs)) await handToBot(text)
+      s.deps.record?.(result.prompt, {
+        connector: "weixin",
+        owner,
+        ...(sender ? { sender } : {}),
+        text: said,
+        ...(images.length > 0 ? { images } : {}),
+        ...(files.length > 0 ? { files } : {}),
+      })
     } catch (err) {
-      deps.log("weixin", `routine hand-off failed: ${err instanceof Error ? err.message : String(err)}`)
-    } finally {
-      notifying = false
+      s.deps.log("weixin", `source not recorded: ${err instanceof Error ? err.message : String(err)}`)
     }
   }
+  const reply = [...missed, result.reply].filter(Boolean).join("\n")
+  if (reply) await deliver(s, from, reply)
+  if (result.agentTaskId) showTyping(s, from, result.agentTaskId, result.agentTab, sentAt)
+}
 
-  void pollLoop().catch((err) =>
+async function pollLoop(s: BridgeState): Promise<void> {
+  let failures = 0
+  while (!s.stopped) {
+    if (!refreshAccount(s) || !s.client || !s.state) {
+      await pause(s, ACCOUNT_RECHECK_MS)
+      continue
+    }
+    let resp: UpdatesResponse
+    try {
+      resp = await s.client.getUpdates(s.state.syncBuf, s.pollTimeoutMs, s.pollAbort.signal)
+    } catch (err) {
+      if (s.stopped) return
+      failures++
+      s.deps.log("weixin", `getupdates failed (${failures}): ${err instanceof Error ? err.message : String(err)}`)
+      await pause(s, failures >= MAX_CONSECUTIVE_FAILURES ? BACKOFF_MS : RETRY_MS)
+      if (failures >= MAX_CONSECUTIVE_FAILURES) failures = 0
+      continue
+    }
+    if (s.stopped) return
+    const outcome = classifyIlink(resp)
+    if (outcome === "session-expired") {
+      s.deps.log("weixin", "binding expired — run `rove weixin login` again; pausing 10m")
+      await pause(s, EXPIRED_PAUSE_MS)
+      continue
+    }
+    if (outcome !== "ok") {
+      failures++
+      s.deps.log("weixin", `getupdates refused: ${describeIlink(resp)}`)
+      await pause(s, failures >= MAX_CONSECUTIVE_FAILURES ? BACKOFF_MS : RETRY_MS)
+      if (failures >= MAX_CONSECUTIVE_FAILURES) failures = 0
+      continue
+    }
+    failures = 0
+    for (const message of resp.msgs ?? []) {
+      if (s.stopped) return
+      try {
+        await handleInbound(s, message)
+      } catch (err) {
+        s.deps.log("weixin", `inbound failed: ${err instanceof Error ? err.message : String(err)}`)
+      }
+    }
+    if (s.stopped) return
+    if (s.state && resp.get_updates_buf && resp.get_updates_buf !== s.state.syncBuf)
+      saveState(s, { ...s.state, syncBuf: resp.get_updates_buf })
+  }
+}
+
+async function notifyTick(s: BridgeState): Promise<void> {
+  if (s.notifying || s.stopped || !s.account) return
+  s.notifying = true
+  try {
+    const runs = s.routineTracker.observe(await s.deps.ops.notifyingRoutineRuns())
+    for (const text of renderRoutineRuns(runs)) {
+      const taskId = await s.deps.ops.botSession(s.deps.store.readAccount()?.bot)
+      if (!taskId) {
+        s.deps.log("weixin", "routine report not handed on: no bot is connected")
+        continue
+      }
+      await s.deps.ops.send(taskId, BOT_TAB, `${text}\n\n${REPLY_HINT("rove")}`)
+    }
+  } catch (err) {
+    s.deps.log("weixin", `routine hand-off failed: ${err instanceof Error ? err.message : String(err)}`)
+  } finally {
+    s.notifying = false
+  }
+}
+
+export function startWeixinBridge(deps: WeixinBridgeDeps): WeixinBridge {
+  const s: BridgeState = {
+    deps,
+    now: deps.now ?? Date.now,
+    pollTimeoutMs: deps.pollTimeoutMs ?? LONG_POLL_TIMEOUT_MS,
+    pollAbort: new AbortController(),
+    seen: new Set(),
+    routineTracker: new RoutineTracker(),
+    typing: new Map(),
+    stopped: false,
+    account: deps.store.readAccount(),
+    client: null,
+    state: null,
+    warned: false,
+    notifying: false,
+  }
+
+  void pollLoop(s).catch((err) =>
     deps.log("weixin", `poll loop died: ${err instanceof Error ? err.message : String(err)}`),
   )
-  const notifyTimer = setInterval(() => void notifyTick(), deps.notifyTickMs ?? DEFAULT_NOTIFY_TICK_MS)
+  const notifyTimer = setInterval(() => void notifyTick(s), deps.notifyTickMs ?? DEFAULT_NOTIFY_TICK_MS)
   notifyTimer.unref?.()
-  void notifyTick()
+  void notifyTick(s)
 
   return {
-    isBound: () => account !== null,
+    isBound: () => s.account !== null,
     stop: () => {
-      stopped = true
-      pollAbort.abort()
-      for (const handle of typing.values()) handle.stop()
+      s.stopped = true
+      s.pollAbort.abort()
+      for (const handle of s.typing.values()) handle.stop()
       clearInterval(notifyTimer)
     },
   }

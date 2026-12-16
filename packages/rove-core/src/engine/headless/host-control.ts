@@ -1,0 +1,208 @@
+import { readFileSync, rmSync } from "node:fs"
+import { join } from "node:path"
+import { BOT_CHECKIN, BOT_RULES_CHANGED } from "../../bots/store.ts"
+import { withoutSentFrom } from "../../connectors/bot-entry.ts"
+import type { createDaemonReporter } from "../daemon-reporter.ts"
+import type { followUps } from "./follow-ups.ts"
+import { type HostIO, type HostTurnState, type LiveStateStore, askPick, errorText } from "./host-runtime.ts"
+import { keepMode } from "./kept-mode.ts"
+import {
+  ASK_REPLIED,
+  HEADLESS_MODES,
+  type HeadlessControl,
+  type HeadlessMode,
+  type HeadlessSession,
+  LOCKED_MODE_MESSAGE,
+} from "./live.ts"
+import { typedInput } from "./typed-input.ts"
+
+export function createModeSetter(opts: {
+  readonly name: string
+  readonly modes: readonly HeadlessMode[]
+  readonly locked: readonly HeadlessMode[]
+  readonly modePath: string | null
+  readonly session: HeadlessSession
+  readonly io: HostIO
+  readonly live: LiveStateStore
+}): (mode: HeadlessMode) => void {
+  const { name, modes, locked, modePath, session, io, live } = opts
+  return (mode: HeadlessMode): void => {
+    const refuse = (message: string): void => {
+      io.note(`mode not changed: ${message}`)
+      live.set({ modeError: { mode, message, at: Date.now() } })
+    }
+    const blocked = !modes.includes(mode)
+      ? `${name} has no ${mode} mode`
+      : locked.includes(mode)
+        ? LOCKED_MODE_MESSAGE
+        : null
+    if (blocked) {
+      refuse(blocked)
+      return
+    }
+    const before = live.get().mode
+    try {
+      if (modePath) keepMode(modePath, mode, true)
+    } catch (err) {
+      refuse(`the choice could not be saved, so it would be lost on a restart (${errorText(err)})`)
+      return
+    }
+    session.setMode(mode).then(
+      () => {
+        live.set({ mode, modeError: null })
+        io.note(`mode: ${mode}`)
+        try {
+          if (modePath) keepMode(modePath, mode)
+        } catch {}
+      },
+      (err) => {
+        try {
+          if (modePath && before) keepMode(modePath, before)
+        } catch {}
+        refuse(errorText(err))
+      },
+    )
+  }
+}
+
+export function createControlDispatch(opts: {
+  readonly live: LiveStateStore
+  readonly turn: HostTurnState
+  readonly pending: ReturnType<typeof followUps>
+  readonly defer: (own?: boolean) => void
+  readonly reply: (text: string, own?: boolean) => void
+  readonly setMode: (mode: HeadlessMode) => void
+  readonly session: HeadlessSession
+  readonly io: HostIO
+}): (line: string) => void {
+  const { live, turn, pending, defer, reply, setMode, session, io } = opts
+  return (line: string): void => {
+    let got: HeadlessControl
+    try {
+      got = JSON.parse(line) as HeadlessControl
+    } catch {
+      return
+    }
+    const state = live.get()
+    if (got.op === "follow-up") pending.add(got.id, got.text)
+    else if (got.op === "send-now") pending.now(got.id)
+    else if (got.op === "answer" && state.ask?.id === got.id && got.key === ASK_REPLIED) defer(got.own === true)
+    else if (got.op === "answer" && state.ask?.id === got.id) turn.answer?.(got.key)
+    else if (got.op === "reply" && typeof got.text === "string" && got.text.trim()) reply(got.text, got.own === true)
+    else if (got.op === "mode" && HEADLESS_MODES.includes(got.mode)) setMode(got.mode)
+    else if (got.op === "model" && typeof got.model === "string" && got.model)
+      session.setModel(got.model).then(
+        () => live.set({ model: got.model, modelError: null }),
+        (err) => {
+          const message = errorText(err)
+          io.note(`model not changed: ${message}`)
+          live.set({ modelError: message })
+        },
+      )
+    else if (
+      got.op === "compactWindow" &&
+      (got.window === null || typeof got.window === "number") &&
+      session.setCompactWindow
+    )
+      session.setCompactWindow(got.window).then(
+        () => live.set({ compactWindow: got.window }),
+        (err) => io.note(`compact window not changed: ${errorText(err)}`),
+      )
+  }
+}
+
+export function createSubmitter(opts: {
+  readonly cwd: string
+  readonly live: LiveStateStore
+  readonly turn: HostTurnState
+  readonly turnStart: () => void
+  readonly session: HeadlessSession
+}): (text: string) => void {
+  const { cwd, live, turn, turnStart, session } = opts
+  const rulesNow = (): string => {
+    try {
+      return readFileSync(join(cwd, "AGENTS.md"), "utf8")
+    } catch {
+      return ""
+    }
+  }
+  let rules = rulesNow()
+  return (text: string): void => {
+    if (text === "/clear") live.set({ settled: "", text: "" })
+    if (!live.get().working && text.includes(BOT_CHECKIN)) turn.checkin = true
+    turnStart()
+    const now = rulesNow()
+    const stale = text.includes(BOT_CHECKIN) && now !== rules
+    if (stale) rules = now
+    session.send(stale ? `${text}\n\n${BOT_RULES_CHANGED}` : text)
+  }
+}
+
+export function wireHostStdin(opts: {
+  readonly io: HostIO
+  readonly live: LiveStateStore
+  readonly turn: HostTurnState
+  readonly modes: readonly HeadlessMode[]
+  readonly locked: readonly HeadlessMode[]
+  readonly setMode: (mode: HeadlessMode) => void
+  readonly defer: (own?: boolean) => void
+  readonly shutdown: (code: number) => void
+}): void {
+  const { io, live, turn, modes, locked, setMode, defer, shutdown } = opts
+  const feed = typedInput({
+    echo: (text) => {
+      io.out(withoutSentFrom(text))
+      io.markMidLine()
+    },
+    cycle: () => {
+      const open = modes.filter((mode) => !locked.includes(mode))
+      setMode(open[(open.indexOf(live.get().mode ?? "default") + 1) % open.length] as HeadlessMode)
+    },
+    interrupt: (hard) => turn.interrupt(hard),
+    line: (text) => {
+      io.say("\n")
+      const words = text.trim()
+      const picked = askPick(live.get().ask, words)
+      if (picked) return void turn.answer?.(picked.key)
+      if (!words) return
+      defer(true)
+      turn.submit(words)
+    },
+  })
+  if (process.stdin.isTTY) process.stdin.setRawMode(true)
+  process.stdin.setEncoding("utf8")
+  process.stdin.on("data", (chunk: string) => feed(chunk))
+  process.stdin.on("end", () => shutdown(0))
+  process.on("SIGTERM", () => shutdown(0))
+  process.on("SIGHUP", () => shutdown(0))
+}
+
+export function createHostShutdown(opts: {
+  readonly stopControl: () => void
+  readonly session: HeadlessSession
+  readonly live: LiveStateStore
+  readonly livePath: string | null
+  readonly controlPath: string | null
+  readonly reporter: ReturnType<typeof createDaemonReporter>
+  readonly turn: HostTurnState
+}): (code: number) => void {
+  const { stopControl, session, live, livePath, controlPath, reporter, turn } = opts
+  let closing = false
+  return (code: number): void => {
+    if (closing) return
+    closing = true
+    stopControl()
+    session.close()
+    live.clearTimer()
+    for (const path of [livePath, controlPath]) if (path) rmSync(path, { force: true })
+    process.stdout.write("\x1b[?2004l")
+    if (process.stdin.isTTY) process.stdin.setRawMode(false)
+    void reporter
+      .report("session-end", turn.sessionId, "")
+      .catch(() => {})
+      .finally(() => {
+        reporter.close()
+        process.exit(code)
+      })
+  }
+}

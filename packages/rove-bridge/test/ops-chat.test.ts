@@ -14,7 +14,7 @@ import {
   writeBotFile,
 } from "@sma1lboy/rove-core/bots/store.ts"
 import { headlessControlPath, headlessLivePath } from "@sma1lboy/rove-core/engine/headless/live.ts"
-import { chatDeps, chatOps } from "../src/ops/chat.ts"
+import { chatDeps, chatOps } from "../src/ops/bots/chat.ts"
 import { fakeApi } from "./task-ops-harness.ts"
 
 const before = process.env.ROVE_HOME_DIR

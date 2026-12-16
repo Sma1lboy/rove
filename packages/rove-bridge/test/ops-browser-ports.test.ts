@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { pagePorts } from "../src/ops/panel.ts"
+import { pagePorts } from "../src/ops/session/panel.ts"
 import { T, fakeApi } from "./task-ops-harness.ts"
 
 const row = (port: number, pid: number) => ({

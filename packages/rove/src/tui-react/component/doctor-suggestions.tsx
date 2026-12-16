@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/react */
-import type { DoctorFix } from "../../cli/doctor-fix"
+import type { DoctorFix } from "../../cli/doctor/doctor-fix"
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"
 

@@ -6,14 +6,14 @@ import { installSkillErrors, skillTargets } from "@sma1lboy/rove-core/lib/skill-
 import type { ReactNode } from "react"
 import { useEffect, useRef, useState } from "react"
 import type { ShellKind } from "../../cli/completion-scripts.ts"
-import { trackWelcomeWrite } from "../../cli/launch-tui.ts"
-import type { WelcomeRequest } from "../../cli/welcome.ts"
+import { trackWelcomeWrite } from "../../cli/onboarding/launch-tui.ts"
+import type { WelcomeRequest } from "../../cli/onboarding/welcome.ts"
 import { wizardKeyLines } from "../../tui/lib/keyboard-hints"
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"
 import { useBindings } from "../lib/keymap"
 import { type DialogContext, useDialog } from "../ui/dialog"
-import { type WelcomeEnv, probeWelcomeEnv } from "../workspace/welcome-pane"
+import { type WelcomeEnv, probeWelcomeEnv } from "../workspace/panes/welcome-pane"
 import { EngineWelcomePage } from "./engine-page"
 
 export interface OnboardingChoices {
@@ -245,7 +245,9 @@ export function useWelcomeDialog(request: WelcomeRequest | null, onClosed: () =>
       shell,
       onDone: (choices) => {
         onClosed()
-        trackWelcomeWrite(import("../../cli/onboarding.ts").then((m) => m.recordWelcomeChoices(choices, shell)))
+        trackWelcomeWrite(
+          import("../../cli/onboarding/onboarding.ts").then((m) => m.recordWelcomeChoices(choices, shell)),
+        )
       },
     })
   }, [request, dialog, onClosed, shell])

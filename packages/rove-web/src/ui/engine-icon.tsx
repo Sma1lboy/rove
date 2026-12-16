@@ -1,5 +1,5 @@
 import { useId } from "react"
-import type { StatusMark } from "../rail-glyphs.ts"
+import type { StatusMark } from "../rail/rail-glyphs.ts"
 import { TONE_CLASS } from "./tone.ts"
 
 export interface EngineIconData {

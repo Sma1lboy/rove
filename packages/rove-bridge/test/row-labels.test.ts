@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
-import { TaskFeed } from "../src/feed.ts"
-import type { TasksPayload } from "../src/protocol.ts"
-import { type PtyListClient, SessionTitles } from "../src/session-titles.ts"
+import { TaskFeed } from "../src/feeds/feed.ts"
+import { type PtyListClient, SessionTitles } from "../src/feeds/session-titles.ts"
+import type { TasksPayload } from "../src/transport/protocol.ts"
 
 describe("SessionTitles", () => {
   function host(initial: Record<string, string>) {

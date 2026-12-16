@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { createPRAction } from "../../src/tui-react/workspace/use-create-pr"
+import { createPRAction } from "../../src/tui-react/workspace/actions/use-create-pr"
 
 type Sent = string[]
 

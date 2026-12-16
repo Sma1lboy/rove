@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { contextOps } from "../src/ops/context.ts"
+import { contextOps } from "../src/ops/session/context.ts"
 import { run } from "./ops-harness.ts"
 
 const meter = async (usage: unknown) =>

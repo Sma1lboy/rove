@@ -2,9 +2,9 @@ import { createInterface } from "node:readline"
 import { type DaemonSession, openDaemonSession } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import type { ApiEnvelope, ApiParams } from "@sma1lboy/rove-daemon/daemon/protocol"
 import type { McpMode } from "@sma1lboy/rove-daemon/mcp/types"
-import { errorEnvelope, executeVerb, isDaemonUnreachable } from "../api/invoke.ts"
-import { REMOTE_CALLER } from "../api/types.ts"
-import { findVerb } from "../api/verbs.ts"
+import { errorEnvelope, executeVerb, isDaemonUnreachable } from "../api/runtime/invoke.ts"
+import { REMOTE_CALLER } from "../api/verbs/types.ts"
+import { findVerb } from "../api/verbs/verbs.ts"
 import { type McpVerbInvoker, handleMcpPayload } from "./server.ts"
 
 export interface McpStdioOptions {

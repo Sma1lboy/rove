@@ -3,10 +3,10 @@ import { createECDH } from "node:crypto"
 import { mkdtempSync, readFileSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { NoticeFeed } from "../src/notices.ts"
-import type { TasksPayload } from "../src/protocol.ts"
-import { PushHub, type PushMessage } from "../src/push.ts"
-import { b64url } from "../src/web-push.ts"
+import { NoticeFeed } from "../src/feeds/notices.ts"
+import type { TasksPayload } from "../src/transport/protocol.ts"
+import { PushHub, type PushMessage } from "../src/transport/push.ts"
+import { b64url } from "../src/transport/web-push.ts"
 
 const ua = createECDH("prime256v1")
 ua.generateKeys()

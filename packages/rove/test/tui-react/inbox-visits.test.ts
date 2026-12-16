@@ -11,7 +11,7 @@ import {
   readInboxVisits,
   recordInboxVisit,
   writeInboxVisit,
-} from "../../src/tui-react/workspace/inbox-visits"
+} from "../../src/tui-react/workspace/inbox/inbox-visits"
 
 const visit = (taskId: string, tabId: string | null, at: number): InboxVisit => ({ taskId, tabId, at })
 

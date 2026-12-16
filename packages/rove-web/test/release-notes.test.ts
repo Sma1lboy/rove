@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
-import { ReleaseNotes, parseReleaseNotes } from "../src/release-notes.tsx"
+import { ReleaseNotes, parseReleaseNotes } from "../src/desktop/release-notes.tsx"
 
 const body = `### Patch Changes
 

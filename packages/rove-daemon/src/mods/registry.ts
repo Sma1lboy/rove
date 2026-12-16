@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
-import { OWNER_ONLY_FILE_MODE } from "../daemon/owner-only.ts"
+import { OWNER_ONLY_FILE_MODE } from "../daemon/infra/owner-only.ts"
 import { modRegistryPath } from "./mod-paths.ts"
 
 export interface ModRegistryEntry {

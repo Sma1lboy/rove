@@ -1,6 +1,6 @@
 import type { RerunFailedChecksResult } from "@sma1lboy/rove-client/client/remote-orchestrator-writes.ts"
 import { describe, expect, test } from "vitest"
-import { rerunChecksAction } from "../../src/tui-react/workspace/rerun-checks-action"
+import { rerunChecksAction } from "../../src/tui-react/workspace/actions/rerun-checks-action"
 
 async function run(result: RerunFailedChecksResult | Error) {
   const toasts: string[] = []

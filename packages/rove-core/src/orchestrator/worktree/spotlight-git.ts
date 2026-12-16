@@ -2,7 +2,9 @@ import path from "node:path"
 import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
 import { READ_ONLY_GIT_ENV } from "@sma1lboy/rove-core/lib/git-env.ts"
 import { samePath } from "@sma1lboy/rove-daemon/path-identity"
-import { type CheckpointDeps, CheckpointError, snapshotTree } from "./checkpoint.ts"
+import { type CheckpointDeps, CheckpointError, headCommit, snapshotTree } from "./checkpoint.ts"
+
+export { headCommit }
 import type { GitRunOpts, GitRunResult } from "./git.ts"
 import { canonicalize } from "./paths.ts"
 
@@ -107,11 +109,6 @@ async function withTempIndex<T>(
   } finally {
     await exec.run(["rm", "-f", indexPath], { cwd }).catch(() => undefined)
   }
-}
-
-export async function headCommit(deps: CheckpointDeps, exec: ExecHost, cwd: string): Promise<string> {
-  const out = await deps.runGit(exec, ["rev-parse", "--verify", "-q", "HEAD"], { cwd, allowFail: true, readOnly: true })
-  return out.exitCode === 0 ? out.stdout.trim() : ""
 }
 
 export async function snapshotWorkTree(

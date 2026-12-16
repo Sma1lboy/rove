@@ -1,5 +1,5 @@
 import { planRound } from "@/core/round"
-import { type RoundOrchestrator, runQuickForkRound } from "@/tui-react/workspace/quick-fork-round"
+import { type RoundOrchestrator, runQuickForkRound } from "@/tui-react/workspace/handoff/quick-fork-round"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { describe, expect, it, vi } from "vitest"
 

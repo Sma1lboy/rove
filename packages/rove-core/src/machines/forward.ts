@@ -28,7 +28,7 @@ import {
 } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { type MachineLoad, readMachineLoad } from "@sma1lboy/rove-daemon/machine-load"
 import { recordSend } from "../client/dispatch-provenance.ts"
-import { withinDeadline } from "./api-merge.ts"
+import { withinDeadline } from "./deadline.ts"
 import { discoverMachine, learnedFrom } from "./discover.ts"
 import { ensureForwards } from "./tunnel.ts"
 

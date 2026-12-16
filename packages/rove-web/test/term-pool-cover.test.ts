@@ -27,7 +27,7 @@ Object.assign(globalThis, {
 })
 afterAll(() => void Object.assign(globalThis, saved))
 
-mock.module("../src/term-mount-ghostty.ts", () => ({
+mock.module("../src/terminal/term-mount-ghostty.ts", () => ({
   mountGhosttyTerminal: async (o: { taskId: string; tabId: string; el: Node }) => {
     o.el.dataset.of = o.taskId
     return {
@@ -41,7 +41,7 @@ mock.module("../src/term-mount-ghostty.ts", () => ({
   },
 }))
 
-const { leaseTerminal } = await import("../src/term-pool.ts")
+const { leaseTerminal } = await import("../src/terminal/term-pool.ts")
 
 const client = {} as BridgeClient
 const binding = {

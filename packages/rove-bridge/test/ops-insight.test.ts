@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { insightOps } from "../src/ops/insight.ts"
+import { insightOps } from "../src/ops/session/insight.ts"
 import { run } from "./ops-harness.ts"
 
 describe("insight ops", () => {

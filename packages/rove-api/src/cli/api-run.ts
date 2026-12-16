@@ -5,8 +5,7 @@ import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { type MachineEntry, listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
 import { type ApiEnvelope, type ApiParams, ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry"
-import { parseFlags, validateAgainstSpec } from "./api/flags.ts"
-import { forwardParams, takeMachineFlag } from "./api/forward-cli.ts"
+import { forwardParams, takeMachineFlag } from "./api/runtime/forward-cli.ts"
 import {
   booleanFlagsOf,
   callVerb,
@@ -16,9 +15,10 @@ import {
   repeatableFlagsOf,
   successEnvelope,
   toApiError,
-} from "./api/invoke-core.ts"
-import { ApiError, type ParsedArgs, type VerbSpec, requireVerbInstalled, verbInstalled } from "./api/types.ts"
-import { loadVerb } from "./api/verb-loader.ts"
+} from "./api/runtime/invoke-core.ts"
+import { parseFlags, validateAgainstSpec } from "./api/verbs/flags.ts"
+import { ApiError, type ParsedArgs, type VerbSpec, requireVerbInstalled, verbInstalled } from "./api/verbs/types.ts"
+import { loadVerb } from "./api/verbs/verb-loader.ts"
 
 const LOCAL_MACHINE = "local"
 const AUTO_MACHINE = "auto"
@@ -126,6 +126,92 @@ async function maybeLoadModEngines(): Promise<void> {
   ensureModEnginesLoaded()
 }
 
+async function parseVerbArguments(
+  verb: VerbSpec,
+  rest: readonly string[],
+  out: OutputOpts,
+): Promise<{ parsed: ParsedArgs; out: OutputOpts } | null> {
+  let parsed: ParsedArgs
+  try {
+    const verbArgv =
+      verb.name === "web" ? (await import("./api/handlers/handlers-web.ts")).normalizeWebArgv(rest) : rest
+    parsed = parseFlags(verbArgv, booleanFlagsOf(verb), repeatableFlagsOf(verb), knownFlagsOf(verb))
+  } catch (err) {
+    if (err instanceof ApiError) fail(err.message, err.code, out, 2, err.data)
+    fail(errorMessage(err), "BAD_FLAG", out, 2)
+  }
+  const nextOut: OutputOpts = { envelope: out.envelope, pretty: parsed.pretty }
+  if (parsed.help) {
+    if (!verbInstalled(verb)) {
+      try {
+        requireVerbInstalled(verb)
+      } catch (err) {
+        if (err instanceof ApiError) fail(err.message, err.code, nextOut, 2, err.data)
+      }
+    }
+    const { verbHelp } = await import("./api/verbs/schema.ts")
+    process.stdout.write(`${verbHelp(verb)}\n`)
+    return null
+  }
+  try {
+    validateAgainstSpec(verb, parsed.flags)
+  } catch (err) {
+    if (err instanceof ApiError) fail(err.message, err.code, nextOut, 2, err.data)
+    fail(errorMessage(err), "BAD_FLAG", nextOut, 2)
+  }
+  return { parsed, out: nextOut }
+}
+
+async function maybeForwardExplicitMachine(
+  machine: string | undefined,
+  verb: VerbSpec,
+  parsed: ParsedArgs,
+  out: OutputOpts,
+): Promise<boolean> {
+  if (machine === AUTO_MACHINE) {
+    const fwd = await import("@sma1lboy/rove-core/machines/forward.ts")
+    const picked = await fwd.pickMachine(undefined, undefined, fwd.repoHosts(forwardParams(verb, parsed.flags)))
+    const skipped = picked.skipped?.length ? `; not candidates: ${picked.skipped.join(", ")}` : ""
+    process.stderr.write(
+      `rove api: --machine auto → ${picked.entry?.alias ?? LOCAL_MACHINE} (load per core: ${Object.entries(picked.loads)
+        .map(([name, n]) => `${name} ${n}`)
+        .join(", ")}${skipped})\n`,
+    )
+    const entry = picked.entry
+    if (entry && !keepAddHere(fwd.addStaysHere, verb, parsed, entry)) {
+      await runForwarded(fwd.forwardVerb, verb, parsed, out, async () => entry)
+      return true
+    }
+    return false
+  }
+  if (machine === undefined || machine === LOCAL_MACHINE) return false
+  const fwd = await import("@sma1lboy/rove-core/machines/forward.ts")
+  let entry: MachineEntry
+  try {
+    entry = fwd.requireMachine(machine)
+  } catch (err) {
+    const apiErr = toApiError(err)
+    fail(apiErr.message, apiErr.code, out, 2, apiErr.data)
+  }
+  if (!keepAddHere(fwd.addStaysHere, verb, parsed, entry)) {
+    await runForwarded(fwd.forwardVerb, verb, parsed, out, async () => entry)
+    return true
+  }
+  return false
+}
+
+async function openApiSession(verb: VerbSpec, out: OutputOpts): Promise<DaemonSession | null> {
+  if (verb.offline) return null
+  try {
+    return await openDaemonSession()
+  } catch (err) {
+    fail(`could not reach or start the Rove daemon: ${errorMessage(err)}`, "BAD_DAEMON", out, 2, {
+      hint: "check whether the daemon is up (and why it is not), then retry the same command",
+      nextCommandArgs: ["daemon", "status"],
+    })
+  }
+}
+
 export async function runApiSubcommand(argv: readonly string[]): Promise<void> {
   const { verbName, args: withMachine } = splitLeadingGlobalFlags(argv)
   let out: OutputOpts = { envelope: false, pretty: false }
@@ -151,7 +237,7 @@ export async function runApiSubcommand(argv: readonly string[]): Promise<void> {
         },
       )
     }
-    const { apiUsage } = await import("./api/schema.ts")
+    const { apiUsage } = await import("./api/verbs/schema.ts")
     process.stdout.write(`${apiUsage()}\n`)
     return
   }
@@ -159,82 +245,19 @@ export async function runApiSubcommand(argv: readonly string[]): Promise<void> {
   await maybeLoadModEngines()
   const verb = await loadVerb(verbName)
   if (!verb) {
-    const { unknownVerbError } = await import("./api/verbs.ts")
+    const { unknownVerbError } = await import("./api/verbs/verbs.ts")
     const err = unknownVerbError(verbName)
     fail(err.message, err.code, out, 2, err.data)
   }
 
-  let parsed: ParsedArgs
-  try {
-    const verbArgv = verb.name === "web" ? (await import("./api/handlers-web.ts")).normalizeWebArgv(rest) : rest
-    parsed = parseFlags(verbArgv, booleanFlagsOf(verb), repeatableFlagsOf(verb), knownFlagsOf(verb))
-  } catch (err) {
-    if (err instanceof ApiError) fail(err.message, err.code, out, 2, err.data)
-    fail(errorMessage(err), "BAD_FLAG", out, 2)
-  }
-  out = { envelope: out.envelope, pretty: parsed.pretty }
+  const checked = await parseVerbArguments(verb, rest, out)
+  if (!checked) return
+  const { parsed } = checked
+  out = checked.out
 
-  if (parsed.help) {
-    if (!verbInstalled(verb)) {
-      try {
-        requireVerbInstalled(verb)
-      } catch (err) {
-        if (err instanceof ApiError) fail(err.message, err.code, out, 2, err.data)
-      }
-    }
-    const { verbHelp } = await import("./api/schema.ts")
-    process.stdout.write(`${verbHelp(verb)}\n`)
-    return
-  }
+  if (await maybeForwardExplicitMachine(machine, verb, parsed, out)) return
 
-  try {
-    validateAgainstSpec(verb, parsed.flags)
-  } catch (err) {
-    if (err instanceof ApiError) fail(err.message, err.code, out, 2, err.data)
-    fail(errorMessage(err), "BAD_FLAG", out, 2)
-  }
-
-  if (machine === AUTO_MACHINE) {
-    const fwd = await import("@sma1lboy/rove-core/machines/forward.ts")
-    const picked = await fwd.pickMachine(undefined, undefined, fwd.repoHosts(forwardParams(verb, parsed.flags)))
-    const skipped = picked.skipped?.length ? `; not candidates: ${picked.skipped.join(", ")}` : ""
-    process.stderr.write(
-      `rove api: --machine auto → ${picked.entry?.alias ?? LOCAL_MACHINE} (load per core: ${Object.entries(picked.loads)
-        .map(([name, n]) => `${name} ${n}`)
-        .join(", ")}${skipped})\n`,
-    )
-    const entry = picked.entry
-    if (entry && !keepAddHere(fwd.addStaysHere, verb, parsed, entry)) {
-      await runForwarded(fwd.forwardVerb, verb, parsed, out, async () => entry)
-      return
-    }
-  } else if (machine !== undefined && machine !== LOCAL_MACHINE) {
-    const fwd = await import("@sma1lboy/rove-core/machines/forward.ts")
-    let entry: MachineEntry
-    try {
-      entry = fwd.requireMachine(machine)
-    } catch (err) {
-      const apiErr = toApiError(err)
-      fail(apiErr.message, apiErr.code, out, 2, apiErr.data)
-    }
-    if (!keepAddHere(fwd.addStaysHere, verb, parsed, entry)) {
-      await runForwarded(fwd.forwardVerb, verb, parsed, out, async () => entry)
-      return
-    }
-  }
-
-  let session: DaemonSession | null = null
-  if (!verb.offline) {
-    try {
-      session = await openDaemonSession()
-    } catch (err) {
-      fail(`could not reach or start the Rove daemon: ${errorMessage(err)}`, "BAD_DAEMON", out, 2, {
-        hint: "check whether the daemon is up (and why it is not), then retry the same command",
-        nextCommandArgs: ["daemon", "status"],
-      })
-    }
-  }
-
+  const session = await openApiSession(verb, out)
   const taskId = machine === LOCAL_MACHINE || HUB_VERBS.has(verb.name) ? undefined : parsed.flags.get("task-id")
   const client = session?.client ?? null
   const target = taskId && client && listMachines().length > 0 ? await machineHolding(taskId, client, out) : null

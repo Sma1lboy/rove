@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { BridgeApi } from "../src/ops/types.ts"
-import { routineHook } from "../src/routine-hook.ts"
+import { routineHook } from "../src/transport/routine-hook.ts"
 import { start, stopServers } from "./server-harness.ts"
 
 function fakeApi(verdict: string) {

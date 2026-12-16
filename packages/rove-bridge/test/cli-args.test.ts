@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { pairingUrl } from "../src/auth.ts"
+import { pairingUrl } from "../src/auth/auth.ts"
 import { DEFAULT_RELAY_SERVER, parseBridgeArgs } from "../src/cli-args.ts"
 
 const TS = () => ({ ipv4: "100.64.1.2", dnsName: "mac.tail1234.ts.net" })

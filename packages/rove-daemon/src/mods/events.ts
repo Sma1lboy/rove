@@ -1,6 +1,6 @@
-import type { ChannelEvent } from "../daemon/event-bus.ts"
-import type { ChannelPayloads } from "../daemon/protocol.ts"
-import type { SerializedTask } from "../daemon/protocol.ts"
+import type { ChannelPayloads } from "../daemon/contracts/protocol.ts"
+import type { SerializedTask } from "../daemon/contracts/protocol.ts"
+import type { ChannelEvent } from "../daemon/runtime/event-bus.ts"
 import type { ModEventName } from "./manifest.ts"
 import { bornWithWorktree, diffTask } from "./task-diff.ts"
 

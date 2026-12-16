@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
-import { type ClientCache, cachingTransport, keepOnlyBuild } from "../src/relay-cache.ts"
-import type { RelayTransport } from "../src/relay-transport.ts"
+import { type ClientCache, cachingTransport, keepOnlyBuild } from "../src/relay/relay-cache.ts"
+import type { RelayTransport } from "../src/relay/relay-transport.ts"
 
 function memoryCache(): ClientCache & { readonly size: () => number } {
   const kept = new Map<string, Response>()

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { Server } from "bun"
 import type { BridgeApi } from "../src/ops/types.ts"
-import { voiceOps } from "../src/ops/voice.ts"
+import { voiceOps } from "../src/ops/voice/voice.ts"
 
 let sent: Record<string, unknown> | null = null
 let server: Server<undefined>

@@ -3,9 +3,9 @@
 import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import type { FlagSpec, VerbGroup, VerbSpec } from "../packages/rove-api/src/cli/api/types.ts"
-import { VERB_GROUP_IDS } from "../packages/rove-api/src/cli/api/types.ts"
-import { VERBS } from "../packages/rove-api/src/cli/api/verbs.ts"
+import type { FlagSpec, VerbGroup, VerbSpec } from "../packages/rove-api/src/cli/api/verbs/types.ts"
+import { VERB_GROUP_IDS } from "../packages/rove-api/src/cli/api/verbs/types.ts"
+import { VERBS } from "../packages/rove-api/src/cli/api/verbs/verbs.ts"
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url))
 

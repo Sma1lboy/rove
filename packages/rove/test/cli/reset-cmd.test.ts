@@ -22,7 +22,7 @@ vi.mock("@sma1lboy/rove-daemon/daemon/lifecycle", () => ({
   stopDaemonProcess: mocks.stopDaemonProcess,
 }))
 
-vi.mock("../../src/cli/legacy-tmux.ts", () => ({
+vi.mock("../../src/cli/doctor/legacy-tmux.ts", () => ({
   stopLegacyTmux: mocks.stopLegacyTmux,
 }))
 
@@ -30,7 +30,7 @@ vi.mock("../../src/cli/reset-gate.ts", () => ({
   stampResetGate: mocks.stampResetGate,
 }))
 
-import { runResetSubcommand } from "../../src/cli/reset-cmd.ts"
+import { runResetSubcommand } from "../../src/cli/commands/reset-cmd.ts"
 
 let home: string
 let originalHome: string | undefined

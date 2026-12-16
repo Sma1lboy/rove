@@ -4,7 +4,7 @@ import { parsePartialJson } from "@sma1lboy/rove-core/cards/partial-json.ts"
 import { renderToStaticMarkup } from "react-dom/server"
 import { chartScale, xLabels } from "../src/cards/chart-card.tsx"
 import { WIDGET_MAX_HEIGHT, widgetSaid } from "../src/cards/widget-card.tsx"
-import { MarkdownView } from "../src/markdown-view.tsx"
+import { MarkdownView } from "../src/transcript/markdown-view.tsx"
 
 const body = JSON.stringify({
   title: "Builds",

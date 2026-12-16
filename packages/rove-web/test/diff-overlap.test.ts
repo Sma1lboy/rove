@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { DiffFileRow, TaskRow } from "rove-bridge/protocol"
-import { compareFiles, peers, revision } from "../src/diff-overlap.ts"
+import { compareFiles, peers, revision } from "../src/diff/diff-overlap.ts"
 
 const row = (id: string, extra: Partial<TaskRow> = {}) =>
   ({ id, repo: "/a/repo", workspace: `/trees/${id}`, ...extra }) as TaskRow

@@ -319,6 +319,97 @@ export class GhosttyRenderer {
     this.textCanvas.height = this.metrics.height
   }
 
+  private paintRow(
+    frame: ViewportSnapshot,
+    row: RenderRow,
+    clearRow: boolean,
+    offsetY: number,
+    yOffset: number,
+    letterPad: number,
+    ink: { fill: string; alpha: number; font: string },
+  ): void {
+    const m = this.metrics
+    const ctx = this.text
+    const rowY = row.y * m.cellHeight + offsetY
+    if (clearRow) ctx.clearRect(0, rowY, m.width, m.cellHeight)
+    const baseline = rowY + yOffset + m.charHeight
+    const isSelected = (c: RenderCell) =>
+      Boolean(row.selection && c.x >= row.selection.start && c.x < row.selection.end)
+    const cursorLit = this.focused && (!frame.cursor.blinking || this.blinkVisible)
+
+    for (let i = 0; i < row.cells.length; i++) {
+      const cell = row.cells[i]
+      if (!cell) break
+      if (
+        !cell.text ||
+        cell.text.codePointAt(0) === 0x10eeee ||
+        cell.style.invisible ||
+        (cell.style.blink && !this.blinkVisible) ||
+        cell.width === "spacer-tail" ||
+        cell.width === "spacer-head"
+      ) {
+        continue
+      }
+      const decorated = cell.style.underline > 0 || cell.style.strikethrough || cell.style.overline
+      if (cell.text === " " && !decorated) continue
+
+      const fg = effectiveForeground(cell, row.y, frame, isSelected(cell), cursorLit)
+      const spanCols = cell.width === "wide" ? 2 : 1
+      const cellX = cell.x * m.cellWidth
+      const cellW = spanCols * m.cellWidth
+
+      const fill = colorCss(fg)
+      if (fill !== ink.fill) {
+        ctx.fillStyle = fill
+        ink.fill = fill
+      }
+      const alpha = cell.style.faint ? DIM_OPACITY : 1
+      if (alpha !== ink.alpha) {
+        ctx.globalAlpha = alpha
+        ink.alpha = alpha
+      }
+
+      if (cell.text === " ") {
+        drawDecoration(ctx, cell, cellX, rowY, cellW, m)
+        continue
+      }
+      if (drawCustomGlyph(ctx, cell.text, cell.x, rowY, m)) {
+        if (decorated) drawDecoration(ctx, cell, cellX, rowY, cellW, m)
+        continue
+      }
+
+      const italic = cell.style.italic ? "italic " : ""
+      const weight = cell.style.bold ? m.fontWeightBold : m.fontWeight
+      const font = `${italic}${weight} ${m.fontSize}px ${m.fontFamily}`
+      if (font !== ink.font) {
+        ctx.font = font
+        ink.font = font
+      }
+      let text = cell.text
+      let end = i
+      if (this.ligatures && ligatable(cell)) {
+        const fgAt = (c: RenderCell) => colorCss(effectiveForeground(c, row.y, frame, isSelected(c), cursorLit))
+        for (
+          let next = row.cells[end + 1];
+          ligatable(next) && next.x === cell.x + (end + 1 - i);
+          next = row.cells[end + 1]
+        ) {
+          if (!sameInk(cell, next, fill, fgAt(next))) break
+          text += next.text
+          end++
+        }
+      }
+      ctx.fillText(text, cellX + letterPad, baseline)
+
+      if (decorated) drawDecoration(ctx, cell, cellX, rowY, cellW, m)
+      while (i < end) {
+        const next = row.cells[++i] as RenderCell
+        if (next.style.underline > 0 || next.style.strikethrough || next.style.overline)
+          drawDecoration(ctx, next, next.x * m.cellWidth, rowY, m.cellWidth, m)
+      }
+    }
+  }
+
   private paint(
     frame: ViewportSnapshot,
     damage: ReadonlySet<number>,
@@ -343,118 +434,18 @@ export class GhosttyRenderer {
     this.lastEdgeRow = edgeRow
     if (fullText) ctx.clearRect(0, 0, m.width, m.height)
 
-    let lastFill = ""
-    let lastAlpha = -1
-    let lastFont = ""
-
-    const drawRow = (row: RenderRow, clearRow: boolean) => {
-      const rowY = row.y * m.cellHeight + offsetY
-      if (clearRow) ctx.clearRect(0, rowY, m.width, m.cellHeight)
-      const baseline = rowY + yOffset + m.charHeight
-      const isSelected = (c: RenderCell) =>
-        Boolean(row.selection && c.x >= row.selection.start && c.x < row.selection.end)
-
-      for (let i = 0; i < row.cells.length; i++) {
-        const cell = row.cells[i]
-        if (!cell) break
-        if (
-          !cell.text ||
-          cell.text.codePointAt(0) === 0x10eeee ||
-          cell.style.invisible ||
-          (cell.style.blink && !this.blinkVisible) ||
-          cell.width === "spacer-tail" ||
-          cell.width === "spacer-head"
-        ) {
-          continue
-        }
-        const decorated = cell.style.underline > 0 || cell.style.strikethrough || cell.style.overline
-        if (cell.text === " " && !decorated) continue
-
-        const selected = isSelected(cell)
-        const fg = effectiveForeground(
-          cell,
-          row.y,
-          frame,
-          selected,
-          this.focused && (!frame.cursor.blinking || this.blinkVisible),
-        )
-        const spanCols = cell.width === "wide" ? 2 : 1
-        const cellX = cell.x * m.cellWidth
-        const cellW = spanCols * m.cellWidth
-
-        const fill = colorCss(fg)
-        if (fill !== lastFill) {
-          ctx.fillStyle = fill
-          lastFill = fill
-        }
-        const alpha = cell.style.faint ? DIM_OPACITY : 1
-        if (alpha !== lastAlpha) {
-          ctx.globalAlpha = alpha
-          lastAlpha = alpha
-        }
-
-        if (cell.text === " ") {
-          drawDecoration(ctx, cell, cellX, rowY, cellW, m)
-          continue
-        }
-
-        if (drawCustomGlyph(ctx, cell.text, cell.x, rowY, m)) {
-          if (decorated) drawDecoration(ctx, cell, cellX, rowY, cellW, m)
-          continue
-        }
-
-        const italic = cell.style.italic ? "italic " : ""
-        const weight = cell.style.bold ? m.fontWeightBold : m.fontWeight
-        const font = `${italic}${weight} ${m.fontSize}px ${m.fontFamily}`
-        if (font !== lastFont) {
-          ctx.font = font
-          lastFont = font
-        }
-        let text = cell.text
-        let end = i
-        if (this.ligatures && ligatable(cell)) {
-          const fgAt = (c: RenderCell) =>
-            colorCss(
-              effectiveForeground(
-                c,
-                row.y,
-                frame,
-                isSelected(c),
-                this.focused && (!frame.cursor.blinking || this.blinkVisible),
-              ),
-            )
-          for (
-            let next = row.cells[end + 1];
-            ligatable(next) && next.x === cell.x + (end + 1 - i);
-            next = row.cells[end + 1]
-          ) {
-            if (!sameInk(cell, next, fill, fgAt(next))) break
-            text += next.text
-            end++
-          }
-        }
-        ctx.fillText(text, cellX + letterPad, baseline)
-
-        if (decorated) drawDecoration(ctx, cell, cellX, rowY, cellW, m)
-        while (i < end) {
-          const next = row.cells[++i] as RenderCell
-          if (next.style.underline > 0 || next.style.strikethrough || next.style.overline)
-            drawDecoration(ctx, next, next.x * m.cellWidth, rowY, m.cellWidth, m)
-        }
-      }
-    }
-
+    const ink = { fill: "", alpha: -1, font: "" }
     for (const row of frame.viewportRows) {
       if (!fullText && !damage.has(row.y)) continue
-      drawRow(row, !fullText)
+      this.paintRow(frame, row, !fullText, offsetY, yOffset, letterPad, ink)
     }
     if (edgeRow) {
       if (fullText || edgeRow !== prevEdgeRow || damage.size === frame.rows) {
-        drawRow(edgeRow, !fullText)
+        this.paintRow(frame, edgeRow, !fullText, offsetY, yOffset, letterPad, ink)
       }
     } else if (!fullText && prevEdgeRow !== null) {
       ctx.clearRect(0, prevEdgeRow.y * m.cellHeight + offsetY, m.width, m.cellHeight)
     }
-    if (lastAlpha !== 1) ctx.globalAlpha = 1
+    if (ink.alpha !== 1) ctx.globalAlpha = 1
   }
 }

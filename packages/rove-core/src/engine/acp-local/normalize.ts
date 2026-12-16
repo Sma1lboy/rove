@@ -1,6 +1,6 @@
 import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import type { ContentBlock, Message } from "@sma1lboy/rove-core/types/engine.ts"
-import { isJsonlLineWithinBound } from "../file-bounds.ts"
+import { parseJsonLine } from "../file-bounds.ts"
 import type { EngineActivityDetail, EngineActivityKind } from "../hook-events.ts"
 import type { TurnCompletionMarker } from "../turn-detector.ts"
 import {
@@ -50,18 +50,6 @@ export function activityFromAcpUpdate(
   return null
 }
 
-function parseJsonLine(line: string): Record<string, unknown> | null {
-  if (!isJsonlLineWithinBound(line)) return null
-  const trimmed = line.trim()
-  if (!trimmed) return null
-  try {
-    const parsed = JSON.parse(trimmed) as unknown
-    return isObject(parsed) ? parsed : null
-  } catch {
-    return null
-  }
-}
-
 export function parseAcpJsonl(raw: string): AcpTranscriptRecord[] {
   const records: AcpTranscriptRecord[] = []
   for (const line of raw.split("\n")) {
@@ -106,6 +94,59 @@ interface PendingAssistant {
   toolIndex: Map<string, number>
 }
 
+function appendTextBlock(target: PendingAssistant, type: "text" | "thinking", delta: string): void {
+  if (!delta) return
+  const last = target.blocks[target.blocks.length - 1]
+  if (last && last.type === type) {
+    target.blocks[target.blocks.length - 1] = { type, text: last.text + delta }
+  } else {
+    target.blocks.push({ type, text: delta })
+  }
+}
+
+function applyToolCall(target: PendingAssistant, call: AcpToolCallUpdate): void {
+  const callId = call.toolCallId || `acp-call-${target.blocks.length}`
+  const name = call.name ?? call.title ?? call.kind ?? "tool"
+  const input = call.rawInput ?? call.input ?? (call.title && call.name ? call.title : {})
+  const existing = target.toolIndex.get(callId)
+  const block: ContentBlock = { type: "tool_call", callId, name, input }
+  if (existing !== undefined) target.blocks[existing] = block
+  else {
+    target.toolIndex.set(callId, target.blocks.length)
+    target.blocks.push(block)
+  }
+}
+
+function applyToolCallUpdate(target: PendingAssistant, progress: AcpToolCallProgressUpdate): void {
+  const callId = progress.toolCallId
+  if (!callId) return
+  const existing = target.toolIndex.get(callId)
+  if (existing !== undefined) {
+    const prev = target.blocks[existing]
+    if (prev && prev.type === "tool_call") {
+      const nextName = progress.name ?? progress.title ?? prev.name
+      const nextInput = progress.rawInput !== undefined ? progress.rawInput : prev.input
+      target.blocks[existing] = { type: "tool_call", callId, name: nextName, input: nextInput }
+    }
+  } else if (progress.name || progress.title) {
+    target.toolIndex.set(callId, target.blocks.length)
+    target.blocks.push({
+      type: "tool_call",
+      callId,
+      name: progress.name ?? progress.title ?? "tool",
+      input: progress.rawInput ?? {},
+    })
+  }
+  if (progress.status === "completed" || progress.status === "failed") {
+    target.blocks.push({
+      type: "tool_result",
+      callId,
+      output: extractAcpToolOutput(progress),
+      isError: progress.status === "failed",
+    })
+  }
+}
+
 export function normalizeAcpRecords(records: readonly AcpTranscriptRecord[], sessionId: string): Message[] {
   const messages: Message[] = []
   let assistant: PendingAssistant | null = null
@@ -114,12 +155,7 @@ export function normalizeAcpRecords(records: readonly AcpTranscriptRecord[], ses
 
   const flushUser = (): void => {
     if (!userText) return
-    messages.push({
-      role: "user",
-      blocks: [{ type: "text", text: userText }],
-      timestamp: userAt,
-      sessionId,
-    })
+    messages.push({ role: "user", blocks: [{ type: "text", text: userText }], timestamp: userAt, sessionId })
     userText = ""
     userAt = ""
   }
@@ -129,12 +165,7 @@ export function normalizeAcpRecords(records: readonly AcpTranscriptRecord[], ses
       assistant = null
       return
     }
-    messages.push({
-      role: "assistant",
-      blocks: assistant.blocks,
-      timestamp: assistant.timestamp,
-      sessionId,
-    })
+    messages.push({ role: "assistant", blocks: assistant.blocks, timestamp: assistant.timestamp, sessionId })
     assistant = null
   }
 
@@ -143,16 +174,6 @@ export function normalizeAcpRecords(records: readonly AcpTranscriptRecord[], ses
     if (!assistant) assistant = { timestamp, blocks: [], toolIndex: new Map() }
     if (!assistant.timestamp && timestamp) assistant.timestamp = timestamp
     return assistant
-  }
-
-  const appendTextBlock = (target: PendingAssistant, type: "text" | "thinking", delta: string): void => {
-    if (!delta) return
-    const last = target.blocks[target.blocks.length - 1]
-    if (last && last.type === type) {
-      target.blocks[target.blocks.length - 1] = { type, text: last.text + delta }
-    } else {
-      target.blocks.push({ type, text: delta })
-    }
   }
 
   for (const record of records) {
@@ -191,61 +212,14 @@ export function normalizeAcpRecords(records: readonly AcpTranscriptRecord[], ses
         if (!userAt) userAt = timestamp
         userText += delta
       }
-      continue
-    }
-    if (update.sessionUpdate === "agent_message_chunk") {
+    } else if (update.sessionUpdate === "agent_message_chunk") {
       appendTextBlock(ensureAssistant(timestamp), "text", extractAcpText(update.content))
-      continue
-    }
-    if (update.sessionUpdate === "agent_thought_chunk") {
+    } else if (update.sessionUpdate === "agent_thought_chunk") {
       appendTextBlock(ensureAssistant(timestamp), "thinking", extractAcpText(update.content))
-      continue
-    }
-    if (update.sessionUpdate === "tool_call") {
-      const call = update as AcpToolCallUpdate
-      const target = ensureAssistant(timestamp)
-      const callId = call.toolCallId || `acp-call-${target.blocks.length}`
-      const name = call.name ?? call.title ?? call.kind ?? "tool"
-      const input = call.rawInput ?? call.input ?? (call.title && call.name ? call.title : {})
-      const existing = target.toolIndex.get(callId)
-      const block: ContentBlock = { type: "tool_call", callId, name, input }
-      if (existing !== undefined) target.blocks[existing] = block
-      else {
-        target.toolIndex.set(callId, target.blocks.length)
-        target.blocks.push(block)
-      }
-      continue
-    }
-    if (update.sessionUpdate === "tool_call_update") {
-      const progress = update as AcpToolCallProgressUpdate
-      const target = ensureAssistant(timestamp)
-      const callId = progress.toolCallId
-      if (!callId) continue
-      const existing = target.toolIndex.get(callId)
-      if (existing !== undefined) {
-        const prev = target.blocks[existing]
-        if (prev && prev.type === "tool_call") {
-          const nextName = progress.name ?? progress.title ?? prev.name
-          const nextInput = progress.rawInput !== undefined ? progress.rawInput : prev.input
-          target.blocks[existing] = { type: "tool_call", callId, name: nextName, input: nextInput }
-        }
-      } else if (progress.name || progress.title) {
-        target.toolIndex.set(callId, target.blocks.length)
-        target.blocks.push({
-          type: "tool_call",
-          callId,
-          name: progress.name ?? progress.title ?? "tool",
-          input: progress.rawInput ?? {},
-        })
-      }
-      if (progress.status === "completed" || progress.status === "failed") {
-        target.blocks.push({
-          type: "tool_result",
-          callId,
-          output: extractAcpToolOutput(progress),
-          isError: progress.status === "failed",
-        })
-      }
+    } else if (update.sessionUpdate === "tool_call") {
+      applyToolCall(ensureAssistant(timestamp), update as AcpToolCallUpdate)
+    } else if (update.sessionUpdate === "tool_call_update") {
+      applyToolCallUpdate(ensureAssistant(timestamp), update as AcpToolCallProgressUpdate)
     }
   }
 

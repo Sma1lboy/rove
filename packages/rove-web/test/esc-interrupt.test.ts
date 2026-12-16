@@ -5,7 +5,7 @@ import {
   type FocusProbe,
   escapeGoesToTerminal,
   focusOwner,
-} from "../src/esc-interrupt.ts"
+} from "../src/keys/esc-interrupt.ts"
 
 function element(tagName: string, inside: readonly string[] = [], isContentEditable = false): FocusProbe {
   return {

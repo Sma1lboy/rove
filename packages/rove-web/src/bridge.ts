@@ -1,5 +1,5 @@
-import { forgetToken } from "./auth.ts"
-import { openBridgeSocket, relayed } from "./relay-transport.ts"
+import { forgetToken } from "./relay/auth.ts"
+import { openBridgeSocket, relayed } from "./relay/relay-transport.ts"
 import { type Store, createStore } from "./store.ts"
 
 export type ConnState = "connecting" | "open" | "retrying"

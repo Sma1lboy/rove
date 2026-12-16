@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { DiffFileRow, TaskRow } from "rove-bridge/protocol"
-import { attemptChanges, attemptsOf, replyExcerpt } from "../src/compare-data.ts"
+import { attemptChanges, attemptsOf, replyExcerpt } from "../src/diff/compare-data.ts"
 
 const row = (id: string, groupId: string | undefined, createdAt: string): TaskRow =>
   ({ id, title: id, groupId, createdAt }) as unknown as TaskRow

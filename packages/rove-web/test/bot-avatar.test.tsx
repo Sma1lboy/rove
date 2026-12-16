@@ -2,8 +2,8 @@ import { expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
 import { BUILTIN_EYE_SPECS, BUILT_EYE_SPEC } from "../src/bot-avatar-art.tsx"
 import { BotAvatar } from "../src/bot-avatar.tsx"
-import { EYE_GAZE_CONFIG, computeEyeOffset, computeEyePairGaze } from "../src/bot-eye-gaze.ts"
-import { botAvatar, botBuiltinIndex } from "../src/bots.ts"
+import { EYE_GAZE_CONFIG, computeEyeOffset, computeEyePairGaze } from "../src/bots/bot-eye-gaze.ts"
+import { botAvatar, botBuiltinIndex } from "../src/bots/bots.ts"
 
 const look = { hair: "pony", color: "#e9e9ee", acc: ["scarf"] }
 

@@ -78,9 +78,71 @@ function movableProjects(rows: readonly TreeRow[]): TreeRow[] {
   return rows.filter((row) => row.kind === "project" && row.machineId === "local" && row.id !== SCRATCH_SECTION_ID)
 }
 
+function dispatchProjectMenuAction(
+  row: Extract<TreeRow, { kind: "project" }>,
+  action: TreeMenuAction,
+  deps: TreeMenuDeps,
+): void {
+  const { actions } = deps
+  if (action === "newScratchChat") actions.onOpenScratch?.(resolvePreferredVendor())
+  if (action === "newScratchShell") actions.onOpenScratch?.(undefined)
+  if (action === "newTask") deps.onAddTask?.(row.repo)
+  if (action === "fieldNotes") actions.onFieldNotesRequest?.(row.repo)
+  if (action === "forgetProject") actions.onForgetProjectRequest?.(row.repo)
+  const movable = movableProjects(deps.tree.rows)
+  const at = movable.findIndex((candidate) => candidate.id === row.id)
+  const beside = (target: TreeRow | undefined, side: "before" | "after"): void => {
+    if (target?.kind === "project") actions.onMoveProjectRequest?.(row.repo, target.repo, side)
+  }
+  if (action === "moveToTop") beside(movable[0], "before")
+  if (action === "moveProjectUp") beside(movable[at - 1], "before")
+  if (action === "moveProjectDown") beside(movable[at + 1], "after")
+}
+
+function dispatchTaskMenuAction(
+  row: Exclude<TreeRow, { kind: "project" }>,
+  action: TreeMenuAction,
+  deps: TreeMenuDeps,
+): void {
+  const { actions, tree, activateRow } = deps
+  const taskId = row.task.id
+  const taskHandlers: Partial<Record<TreeMenuAction, () => void>> = {
+    open: () => activateRow(row.id),
+    toggleFold: () => tree.toggleTaskFold(taskId),
+    newChat: () => deps.onNewTab?.(taskId, "chat"),
+    newShell: () => deps.onNewTab?.(taskId, "shell"),
+    continueEngine: () => deps.onNewTab?.(taskId, "continue"),
+    newTaskFromBranch: () => actions.onNewTaskFromBranchRequest?.(taskId),
+    rename: () => actions.onRenameRequest?.(taskId),
+    pin: () => actions.onPinRequest?.(taskId),
+    reorder: () => {
+      if (!actions.moveMode) actions.onLocalMergeRequest?.(taskId)
+    },
+    runAgain: () => actions.onRunAgainRequest?.(taskId),
+    setStatus: () => actions.onSetStatusRequest?.(taskId),
+    muteNotifications: () => actions.onToggleMuteRequest?.(taskId),
+    moveToProject: () => actions.onMoveToProjectRequest?.(taskId),
+    copyId: () => actions.onCopyRequest?.(taskId, "id"),
+    copyBranch: () => actions.onCopyRequest?.(taskId, "branch"),
+    copyPath: () => actions.onCopyRequest?.(taskId, "path"),
+    openEditor: () => actions.onOpenEditorRequest?.(taskId),
+    renameBranch: () => actions.onRenameBranchRequest?.(taskId),
+    changeEngine: () => actions.onChangeEngineRequest?.(taskId),
+    fixChecks: () => actions.onFixChecksRequest?.(taskId),
+    rerunChecks: () => actions.onRerunChecksRequest?.(taskId),
+    syncBase: () => actions.onSyncBaseRequest?.(taskId),
+    resolveConflicts: () => actions.onResolveConflictsRequest?.(taskId),
+    abortOperation: () => actions.onAbortOperationRequest?.(taskId),
+    land: () => actions.onLandRequest?.(taskId),
+    archive: () => actions.onArchiveRequest?.(taskId),
+    delete: () => actions.onDeleteRequest?.(taskId),
+  }
+  taskHandlers[action]?.()
+}
+
 export function useTreeMenu(deps: TreeMenuDeps): TreeMenu {
   const t = useT()
-  const { tree, activateRow, setCursorIndex, actions } = deps
+  const { tree, setCursorIndex, actions } = deps
   const [menu, setMenu] = useState<OpenMenu | null>(null)
   const [cursor, setCursor] = useState(-1)
   const [sub, setSub] = useState<Submenu | null>(null)
@@ -198,110 +260,10 @@ export function useTreeMenu(deps: TreeMenuDeps): TreeMenu {
       if (!menu || action === undefined) return
       const row = menu.row
       setMenu(null)
-      if (row.kind === "project") {
-        if (action === "newScratchChat") actions.onOpenScratch?.(resolvePreferredVendor())
-        if (action === "newScratchShell") actions.onOpenScratch?.(undefined)
-        if (action === "newTask") deps.onAddTask?.(row.repo)
-        if (action === "fieldNotes") actions.onFieldNotesRequest?.(row.repo)
-        if (action === "forgetProject") actions.onForgetProjectRequest?.(row.repo)
-        const movable = movableProjects(deps.tree.rows)
-        const at = movable.findIndex((candidate) => candidate.id === row.id)
-        const beside = (target: TreeRow | undefined, side: "before" | "after"): void => {
-          if (target?.kind === "project") actions.onMoveProjectRequest?.(row.repo, target.repo, side)
-        }
-        if (action === "moveToTop") beside(movable[0], "before")
-        if (action === "moveProjectUp") beside(movable[at - 1], "before")
-        if (action === "moveProjectDown") beside(movable[at + 1], "after")
-        return
-      }
-      const taskId = row.task.id
-      switch (action) {
-        case "open":
-          activateRow(row.id)
-          break
-        case "toggleFold":
-          tree.toggleTaskFold(taskId)
-          break
-        case "newChat":
-          deps.onNewTab?.(taskId, "chat")
-          break
-        case "newShell":
-          deps.onNewTab?.(taskId, "shell")
-          break
-        case "continueEngine":
-          deps.onNewTab?.(taskId, "continue")
-          break
-        case "newTaskFromBranch":
-          actions.onNewTaskFromBranchRequest?.(taskId)
-          break
-        case "rename":
-          actions.onRenameRequest?.(taskId)
-          break
-        case "pin":
-          actions.onPinRequest?.(taskId)
-          break
-        case "reorder":
-          if (!actions.moveMode) actions.onLocalMergeRequest?.(taskId)
-          break
-        case "runAgain":
-          actions.onRunAgainRequest?.(taskId)
-          break
-        case "setStatus":
-          actions.onSetStatusRequest?.(taskId)
-          break
-        case "muteNotifications":
-          actions.onToggleMuteRequest?.(taskId)
-          break
-        case "moveToProject":
-          actions.onMoveToProjectRequest?.(taskId)
-          break
-        case "copyId":
-          actions.onCopyRequest?.(taskId, "id")
-          break
-        case "copyBranch":
-          actions.onCopyRequest?.(taskId, "branch")
-          break
-        case "copyPath":
-          actions.onCopyRequest?.(taskId, "path")
-          break
-        case "openEditor":
-          actions.onOpenEditorRequest?.(taskId)
-          break
-        case "renameBranch":
-          actions.onRenameBranchRequest?.(taskId)
-          break
-        case "changeEngine":
-          actions.onChangeEngineRequest?.(taskId)
-          break
-        case "fixChecks":
-          actions.onFixChecksRequest?.(taskId)
-          break
-        case "rerunChecks":
-          actions.onRerunChecksRequest?.(taskId)
-          break
-        case "syncBase":
-          actions.onSyncBaseRequest?.(taskId)
-          break
-        case "resolveConflicts":
-          actions.onResolveConflictsRequest?.(taskId)
-          break
-        case "abortOperation":
-          actions.onAbortOperationRequest?.(taskId)
-          break
-        case "land":
-          actions.onLandRequest?.(taskId)
-          break
-        case "archive":
-          actions.onArchiveRequest?.(taskId)
-          break
-        case "delete":
-          actions.onDeleteRequest?.(taskId)
-          break
-        default:
-          break
-      }
+      if (row.kind === "project") dispatchProjectMenuAction(row, action, deps)
+      else dispatchTaskMenuAction(row, action, deps)
     },
-    [menu, activateRow, actions, deps.onAddTask, deps.onNewTab, deps.tree.rows, tree.toggleTaskFold],
+    [menu, deps],
   )
 
   const pick = useCallback(

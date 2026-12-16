@@ -39,12 +39,12 @@ vi.mock("@sma1lboy/rove-core/lib/skill-install.ts", () => ({
   skillOverview: mocks.skillOverview,
 }))
 
-vi.mock("../../src/cli/legacy-tmux.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../src/cli/legacy-tmux.ts")>()
+vi.mock("../../src/cli/doctor/legacy-tmux.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/cli/doctor/legacy-tmux.ts")>()
   return { ...actual, inspectLegacyTmux: mocks.inspectLegacyTmux }
 })
 
-import { runDoctorSubcommand } from "../../src/cli/doctor-cmd.ts"
+import { runDoctorSubcommand } from "../../src/cli/doctor/doctor-cmd.ts"
 
 let home: string
 let originalHome: string | undefined

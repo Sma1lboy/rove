@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from "bun:test"
-import { askBotFile } from "../src/bot-file.tsx"
-import { liveKey } from "../src/headless-live.ts"
+import { askBotFile } from "../src/bots/bot-file.tsx"
 import type { AppModel } from "../src/model.ts"
-import { outbox } from "../src/outbox.tsx"
 import { createStore } from "../src/store.ts"
+import { liveKey } from "../src/transcript/headless-live.ts"
+import { outbox } from "../src/transcript/outbox.tsx"
 
 const taskId = "alfred"
 const before = outbox.get()

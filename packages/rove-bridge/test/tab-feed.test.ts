@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { TabFeed } from "../src/tab-feed.ts"
+import { TabFeed } from "../src/feeds/tab-feed.ts"
 
 test("pushes exactly the tasks whose tab snapshot changed, appeared or went away", () => {
   let state: Record<string, unknown> = {

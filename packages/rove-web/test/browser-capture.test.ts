@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { cropRect, pageIn } from "../src/browser-capture.ts"
+import { cropRect, pageIn } from "../src/browser/browser-capture.ts"
 
 test("the frame's box is cut out in the picture's own pixels, and never past its edge", () => {
   const viewport = { width: 1440, height: 900 }

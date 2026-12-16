@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { modsOps } from "../src/ops/mods.ts"
-import { promptOps } from "../src/ops/prompts.ts"
-import { PromptFeed } from "../src/prompts.ts"
+import { PromptFeed } from "../src/feeds/prompts.ts"
+import { modsOps } from "../src/ops/session/mods.ts"
+import { promptOps } from "../src/ops/session/prompts.ts"
 import { AUTH, connect, start, stopServers } from "./server-harness.ts"
 
 afterEach(stopServers)

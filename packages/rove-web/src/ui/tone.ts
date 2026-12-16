@@ -1,4 +1,4 @@
-import type { Tone as RailTone } from "../rail-glyphs.ts"
+import type { Tone as RailTone } from "../rail/rail-glyphs.ts"
 export const TONE = {
   accent: "text-primary",
   muted: "text-subtle-foreground",

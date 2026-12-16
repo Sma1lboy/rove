@@ -4,8 +4,8 @@ import path from "node:path"
 import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
 import { roveHookInvocation } from "@sma1lboy/rove-core/lib/invocation.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import { isTransientFailureText } from "../failure-text.ts"
-import type { EngineHookAdapter, EngineSessionRef } from "../hook-adapter.ts"
+import { failureDetailFromPayload } from "../failure-text.ts"
+import { type EngineHookAdapter, type EngineSessionRef, sessionRefFromPayload } from "../hook-adapter-base.ts"
 import type { HookEditOutcome } from "../json-hooks.ts"
 import { type VendorHomeDeps, vendorAgentDir } from "../vendor-home.ts"
 import { writeIfChanged } from "../write-if-changed.ts"
@@ -21,21 +21,6 @@ export function piExtensionsDir(vendor: PiFamilyVendor, deps?: VendorHomeDeps): 
 
 export function piActivityExtensionPath(vendor: PiFamilyVendor, deps?: VendorHomeDeps): string {
   return path.join(piExtensionsDir(vendor, deps), ACTIVITY_EXTENSION_FILE)
-}
-
-function piFailureDetail(payload: Record<string, unknown>): EngineActivityDetail {
-  const raw = typeof payload.error_message === "string" ? payload.error_message : ""
-  const message = raw.toLowerCase()
-  const note = raw ? raw.slice(0, 200) : undefined
-  const failure: NonNullable<EngineActivityDetail["failure"]> = (() => {
-    if (/insufficient|credit|billing|payment required|\b402\b|quota exceeded|out of credits/.test(message)) {
-      return "billing"
-    }
-    if (/rate.?limit|too many requests|\b429\b|overloaded|capacity/.test(message)) return "rate_limit"
-    if (isTransientFailureText(message)) return "transient"
-    return "other"
-  })()
-  return { failure, ...(note ? { note } : {}) }
 }
 
 export class PiFamilyHookAdapter implements EngineHookAdapter {
@@ -57,7 +42,7 @@ export class PiFamilyHookAdapter implements EngineHookAdapter {
     kind: EngineActivityKind,
     payload: Record<string, unknown>,
   ): EngineActivityDetail | undefined {
-    if (kind === "turn-failed") return piFailureDetail(payload)
+    if (kind === "turn-failed") return failureDetailFromPayload(payload)
     if (kind === "awaiting-input") return { waiting: payload.waiting === "input" ? "input" : "permission" }
     if (kind === "tool-pre" || kind === "tool-post" || kind === "tool-failed") {
       const name = typeof payload.tool_name === "string" ? payload.tool_name : undefined
@@ -67,10 +52,7 @@ export class PiFamilyHookAdapter implements EngineHookAdapter {
   }
 
   sessionFromPayload(payload: Record<string, unknown>): EngineSessionRef | undefined {
-    const sessionId = typeof payload.session_id === "string" ? payload.session_id : undefined
-    if (!sessionId) return undefined
-    const transcriptPath = typeof payload.transcript_path === "string" ? payload.transcript_path : undefined
-    return { sessionId, ...(transcriptPath ? { transcriptPath } : {}) }
+    return sessionRefFromPayload(payload)
   }
 
   async installActivityHooks(settingsFilePath: string, opts: { toolEvents?: boolean } = {}): Promise<HookEditOutcome> {

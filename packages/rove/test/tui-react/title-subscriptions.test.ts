@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { createTitleSubscriptions } from "../../src/tui-react/workspace/title-subscriptions"
+import { createTitleSubscriptions } from "../../src/tui-react/workspace/tabs/title-subscriptions"
 import type { TaskPtyLike } from "../../src/tui/panes/terminal/pty-types"
 
 function fakePty(initial?: string): TaskPtyLike & { emit(title: string): void } {

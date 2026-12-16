@@ -2,7 +2,7 @@
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"
-import type { WelcomeEnv } from "../workspace/welcome-pane"
+import type { WelcomeEnv } from "../workspace/panes/welcome-pane"
 
 export function EngineWelcomePage(props: { env: WelcomeEnv | null; onContinue: () => void }) {
   const { theme } = useTheme()

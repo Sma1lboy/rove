@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { applyPick, pickerItems, pickerTrigger, replyQuote } from "../src/chat-picker.ts"
+import { applyPick, pickerItems, pickerTrigger, replyQuote } from "../src/transcript/chat-picker.ts"
 
 const data = {
   commands: [

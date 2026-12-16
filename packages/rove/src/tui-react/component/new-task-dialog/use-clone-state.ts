@@ -24,7 +24,7 @@ import { t } from "../../i18n"
 import { useTerminalSize } from "../../lib/use-terminal-size"
 import { useDerivedDir } from "./use-derived-dir"
 
-export function useCloneState(args: {
+type CloneStateArgs = {
   defaultCloneParent: string | undefined
   vendor: VendorId
   modelEffort?: string
@@ -33,7 +33,56 @@ export function useCloneState(args: {
   onSubmit: (v: NewTaskInput) => void
   setField: (f: Field) => void
   setSubmitError: (e: string | null) => void
-}) {
+}
+
+async function runCloneCommit(ctx: {
+  cloneUrl: string
+  cloneParent: string
+  cloneFolder: string
+  cloneBaseRef: string
+  args: CloneStateArgs
+  setCloneInFlight: (v: boolean) => void
+  setCloneProgress: (v: string) => void
+}): Promise<void> {
+  const { cloneUrl, cloneParent, cloneFolder, cloneBaseRef, args, setCloneInFlight, setCloneProgress } = ctx
+  const urlReason = validateGitUrl(cloneUrl)
+  if (urlReason) {
+    args.setSubmitError(urlReason)
+    args.setField("cloneUrl")
+    return
+  }
+  const targetReason = validateCloneTarget(cloneParent, cloneFolder)
+  if (targetReason) {
+    args.setSubmitError(targetReason)
+    const folder = cloneFolder.trim()
+    const folderStructurallyBad = !folder || folder.includes("/") || folder.includes("\\")
+    const parentAtFault = !folderStructurallyBad && validateCloneTarget(cloneParent, "__rove_probe__") != null
+    args.setField(parentAtFault ? "cloneParent" : "cloneFolder")
+    return
+  }
+  const target = resolveCloneTarget(cloneParent, cloneFolder)
+  setCloneInFlight(true)
+  setCloneProgress(t("newTask.clone.progressInto", { target }))
+  const result = await cloneRepo(cloneUrl.trim(), target, (line) => setCloneProgress(line))
+  setCloneInFlight(false)
+  if (!result.ok) {
+    args.setSubmitError(t("newTask.error.cloneFailed", { error: result.error }))
+    args.setField("cloneUrl")
+    return
+  }
+  const b = cloneBaseRef.trim() || DEFAULT_BASE_REF
+  args.onSubmit({
+    repo: result.path,
+    baseRef: b,
+    vendor: args.vendor,
+    ...(args.modelEffort ? { modelEffort: args.modelEffort } : {}),
+    ...(args.model ? { model: args.model } : {}),
+    ...(args.tier ? { tier: args.tier } : {}),
+    cloned: { parentDir: expandHome(cloneParent.trim()) },
+  })
+}
+
+export function useCloneState(args: CloneStateArgs) {
   const [cloneUrl, setCloneUrl] = useState("")
   const [cloneParent, setCloneParent] = useState(args.defaultCloneParent?.trim() ? args.defaultCloneParent : "~/")
   const [cloneFolder, setCloneFolder] = useState("")
@@ -55,22 +104,6 @@ export function useCloneState(args: {
     if (cloneFolderTouched) return
     setCloneFolder(findAvailableFolderName(cloneParent, deriveFolderName(cloneUrl)))
   }, [cloneUrl, cloneParent, cloneFolderTouched])
-
-  function setCloneUrlText(v: string): void {
-    setCloneUrl(stripNewlines(v))
-  }
-  function setCloneParentText(v: string): void {
-    setCloneParentPicked(false)
-    setCloneParent(stripNewlines(v))
-    setCloneParentCursor(0)
-  }
-  function setCloneFolderText(v: string): void {
-    setCloneFolderTouched(true)
-    setCloneFolder(stripNewlines(v))
-  }
-  function setCloneBaseRefText(v: string): void {
-    setCloneBaseRef(stripNewlines(v))
-  }
 
   function onCloneParentSubmit(): void {
     const picked = cloneParentFiltered[cloneParentCursor]
@@ -106,50 +139,6 @@ export function useCloneState(args: {
     args.setField("cloneFolder")
   }
 
-  function moveParentCursor(delta: 1 | -1): void {
-    if (cloneParentFiltered.length === 0) return
-    setCloneParentCursor((c) => clampCursor(c + delta, cloneParentFiltered.length))
-  }
-
-  async function commitClone(): Promise<void> {
-    if (cloneInFlight) return
-    const urlReason = validateGitUrl(cloneUrl)
-    if (urlReason) {
-      args.setSubmitError(urlReason)
-      args.setField("cloneUrl")
-      return
-    }
-    const targetReason = validateCloneTarget(cloneParent, cloneFolder)
-    if (targetReason) {
-      args.setSubmitError(targetReason)
-      const folder = cloneFolder.trim()
-      const folderStructurallyBad = !folder || folder.includes("/") || folder.includes("\\")
-      const parentAtFault = !folderStructurallyBad && validateCloneTarget(cloneParent, "__rove_probe__") != null
-      args.setField(parentAtFault ? "cloneParent" : "cloneFolder")
-      return
-    }
-    const target = resolveCloneTarget(cloneParent, cloneFolder)
-    setCloneInFlight(true)
-    setCloneProgress(t("newTask.clone.progressInto", { target }))
-    const result = await cloneRepo(cloneUrl.trim(), target, (line) => setCloneProgress(line))
-    setCloneInFlight(false)
-    if (!result.ok) {
-      args.setSubmitError(t("newTask.error.cloneFailed", { error: result.error }))
-      args.setField("cloneUrl")
-      return
-    }
-    const b = cloneBaseRef.trim() || DEFAULT_BASE_REF
-    args.onSubmit({
-      repo: result.path,
-      baseRef: b,
-      vendor: args.vendor,
-      ...(args.modelEffort ? { modelEffort: args.modelEffort } : {}),
-      ...(args.model ? { model: args.model } : {}),
-      ...(args.tier ? { tier: args.tier } : {}),
-      cloned: { parentDir: expandHome(cloneParent.trim()) },
-    })
-  }
-
   return {
     cloneUrl,
     cloneParent,
@@ -162,13 +151,34 @@ export function useCloneState(args: {
     cloneParentCursor,
     cloneParentPicked,
     completeCloneParent,
-    setCloneUrlText,
-    setCloneParentText,
-    setCloneFolderText,
-    setCloneBaseRefText,
+    setCloneUrlText: (v: string) => setCloneUrl(stripNewlines(v)),
+    setCloneParentText: (v: string) => {
+      setCloneParentPicked(false)
+      setCloneParent(stripNewlines(v))
+      setCloneParentCursor(0)
+    },
+    setCloneFolderText: (v: string) => {
+      setCloneFolderTouched(true)
+      setCloneFolder(stripNewlines(v))
+    },
+    setCloneBaseRefText: (v: string) => setCloneBaseRef(stripNewlines(v)),
     onCloneParentSubmit,
     selectCloneParentAt,
-    moveParentCursor,
-    commitClone,
+    moveParentCursor: (delta: 1 | -1) => {
+      if (cloneParentFiltered.length === 0) return
+      setCloneParentCursor((c) => clampCursor(c + delta, cloneParentFiltered.length))
+    },
+    commitClone: () =>
+      cloneInFlight
+        ? Promise.resolve()
+        : runCloneCommit({
+            cloneUrl,
+            cloneParent,
+            cloneFolder,
+            cloneBaseRef,
+            args,
+            setCloneInFlight,
+            setCloneProgress,
+          }),
   }
 }

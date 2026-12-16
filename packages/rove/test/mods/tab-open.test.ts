@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest"
-import { requestTabOpen, tabActivationListeners, takeTabOpen } from "../../src/tui-react/workspace/terminal-tabs-shared"
+import {
+  requestTabOpen,
+  tabActivationListeners,
+  takeTabOpen,
+} from "../../src/tui-react/workspace/tabs/terminal-tabs-shared"
 
 describe("tab-open pending request", () => {
   it("notifies listeners and is consumed once, by the right task", () => {

@@ -7,7 +7,7 @@ import type { JsonlFold } from "../history-window.ts"
 import { completedTools } from "./completed"
 import { codexImage, normalizeCodexContent } from "./normalize"
 import { isSyntheticCodexUserRow } from "./synthetic"
-import { codexUsageToSnapshot } from "./usage"
+import { codexUsageToSnapshot, numberOr } from "./usage"
 
 interface CodexParseState {
   readonly calls?: ReadonlyMap<string, number>
@@ -42,6 +42,56 @@ export function parseJsonl(raw: string, sessionId: string): readonly Message[] {
 
 export function deriveCodexUsageMetrics(raw: string): EngineUsageSnapshot | undefined {
   return foldRolloutChunk(raw, emptyState, "").latestUsage
+}
+
+function applyRolloutEventMsg(
+  parsed: Record<string, unknown>,
+  timestamp: string,
+  sessionId: string,
+  calls: Map<string, number>,
+  completed: Set<string>,
+  writableMessages: () => Message[],
+): boolean {
+  const event = parsed.payload
+  if (!isObject(event)) return true
+  if (event.type === "task_started" || event.type === "turn_started") {
+    calls.clear()
+    completed.clear()
+  }
+  if (event.type === "turn_aborted" && event.reason === "interrupted") {
+    writableMessages().push({
+      role: "system",
+      blocks: [{ type: "interrupted" }],
+      timestamp,
+      sessionId,
+    })
+    return true
+  }
+  if ((event.type === "task_complete" || event.type === "turn_complete") && isObject(event.error)) {
+    const text = event.error.message
+    if (typeof text === "string" && text.trim()) {
+      writableMessages().push({
+        role: "system",
+        blocks: [{ type: "text", text }],
+        timestamp,
+        sessionId,
+      })
+    }
+    return true
+  }
+  const blocks = completedTools(event)
+  if (blocks.length) {
+    const id = isObject(event.item) ? event.item.id : undefined
+    if (typeof id !== "string" || completed.has(id)) return true
+    completed.add(id)
+    const index = calls.get(id)
+    const messages = writableMessages()
+    const original = index === undefined ? undefined : messages[index]
+    if (index !== undefined && original) messages[index] = { ...original, blocks }
+    else messages.push({ role: "assistant", blocks, timestamp, sessionId })
+    return true
+  }
+  return false
 }
 
 function foldRolloutChunk(chunk: string, prev: CodexParseState, sessionId: string): CodexParseState {
@@ -91,46 +141,12 @@ function foldRolloutChunk(chunk: string, prev: CodexParseState, sessionId: strin
       continue
     }
 
-    if (parsed.type === "event_msg" && typeof parsed.timestamp === "string") {
-      const event = parsed.payload
-      if (!isObject(event)) continue
-      if (event.type === "task_started" || event.type === "turn_started") {
-        calls.clear()
-        completed.clear()
-      }
-      if (event.type === "turn_aborted" && event.reason === "interrupted") {
-        writableMessages().push({
-          role: "system",
-          blocks: [{ type: "interrupted" }],
-          timestamp: parsed.timestamp,
-          sessionId,
-        })
-        continue
-      }
-      if ((event.type === "task_complete" || event.type === "turn_complete") && isObject(event.error)) {
-        const text = event.error.message
-        if (typeof text === "string" && text.trim()) {
-          writableMessages().push({
-            role: "system",
-            blocks: [{ type: "text", text }],
-            timestamp: parsed.timestamp,
-            sessionId,
-          })
-        }
-        continue
-      }
-      const blocks = completedTools(event)
-      if (blocks.length) {
-        const id = isObject(event.item) ? event.item.id : undefined
-        if (typeof id !== "string" || completed.has(id)) continue
-        completed.add(id)
-        const index = calls.get(id)
-        const messages = writableMessages()
-        const original = index === undefined ? undefined : messages[index]
-        if (index !== undefined && original) messages[index] = { ...original, blocks }
-        else messages.push({ role: "assistant", blocks, timestamp: parsed.timestamp, sessionId })
-        continue
-      }
+    if (
+      parsed.type === "event_msg" &&
+      typeof parsed.timestamp === "string" &&
+      applyRolloutEventMsg(parsed, parsed.timestamp, sessionId, calls, completed, writableMessages)
+    ) {
+      continue
     }
 
     const usageFields = codexUsageFields(parsed)
@@ -202,10 +218,6 @@ function codexLastUsageToMessageUsage(usage: Record<string, unknown>): Message["
     output_tokens: output,
     ...(cachedInput > 0 ? { cache_read_input_tokens: cachedInput } : {}),
   }
-}
-
-function numberOr(v: unknown): number {
-  return typeof v === "number" && Number.isFinite(v) ? v : 0
 }
 
 function normalizeCodexResponseItem(

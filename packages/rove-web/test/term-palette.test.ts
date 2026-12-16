@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
-import { contrast } from "../src/prefs-theme.ts"
-import { extendedAnsi, oklabOf, withExtendedAnsi } from "../src/term-palette.ts"
+import { contrast } from "../src/settings/prefs-theme.ts"
+import { extendedAnsi, oklabOf, withExtendedAnsi } from "../src/terminal/term-palette.ts"
 
 const PAPER = "#faf9f5"
 const INK = "#1a1917"

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 
-vi.mock("../../src/tui-react/workspace/TerminalSplit.tsx", () => ({ releaseSplitLeaves: () => {} }))
-vi.mock("../../src/tui-react/workspace/terminal-tabs-close.ts", () => ({ releaseClosedTabPtys: () => {} }))
+vi.mock("../../src/tui-react/workspace/tabs/TerminalSplit.tsx", () => ({ releaseSplitLeaves: () => {} }))
+vi.mock("../../src/tui-react/workspace/tabs/terminal-tabs-close.ts", () => ({ releaseClosedTabPtys: () => {} }))
 vi.mock("../../src/tui/panes/terminal/registry.ts", () => ({
   getDefaultPtyRegistry: () => ({ release: () => {} }),
 }))
@@ -15,7 +15,7 @@ import {
   rehydrateTabs,
   reopenTabs,
 } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
-import { useTabClose } from "../../src/tui-react/workspace/use-tab-close.ts"
+import { useTabClose } from "../../src/tui-react/workspace/tabs/hooks/use-tab-close.ts"
 
 function harness(state: TabsState) {
   const calls = { cannotCloseLast: 0, lastTabClosed: 0, updates: [] as TabsState[] }

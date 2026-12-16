@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test"
 import { BridgeRequestError } from "../src/bridge.ts"
 import type { AppModel } from "../src/model.ts"
-import { deliver, landed, outbox } from "../src/outbox.tsx"
-import type { Entry } from "../src/transcript-data.ts"
+import { deliver, landed, outbox } from "../src/transcript/outbox.tsx"
+import type { Entry } from "../src/transcript/transcript-data.ts"
 
 const entry = (index: number, role: Entry["role"], text: string): Entry => ({ index, role, at: "", text, tools: [] })
 

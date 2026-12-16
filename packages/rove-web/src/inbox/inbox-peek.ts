@@ -1,0 +1,79 @@
+import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
+import { t } from "../i18n/index.ts"
+import type { AppModel } from "../model.ts"
+import { streamKey } from "../terminal/term-contract.ts"
+import { termFor } from "../terminal/term-control.ts"
+import { hasParked } from "../terminal/term-pool.ts"
+import { toast } from "../ui.ts"
+import { PEEK_LINES, type TerminalReply, tailOf } from "./inbox.ts"
+
+export async function readTail(client: BridgeClient, taskId: string, tabId: string): Promise<string[]> {
+  return tailOf(
+    await client.request<TerminalReply>("output.read", { taskId, tab: tabId, source: "terminal", limit: PEEK_LINES }),
+  )
+}
+
+interface SendReply {
+  readonly delivered: boolean
+  readonly reason?: string
+}
+
+export async function sendReply(
+  model: AppModel,
+  taskId: string,
+  tabId: string | undefined,
+  prompt: string,
+): Promise<boolean> {
+  try {
+    const res = await model.client.request<SendReply>("tab.send", { taskId, tabId, prompt })
+    if (!res.delivered) {
+      toast(t("layout.composerNotSent", { reason: res.reason ?? "" }), "error")
+      return false
+    }
+    return true
+  } catch (err) {
+    const code = err instanceof BridgeRequestError ? err.code : undefined
+    toast(
+      code === "UNKNOWN_OP"
+        ? t("layout.composerOldBridge")
+        : code === "AWAITING_PERMISSION"
+          ? t("layout.composerAtMenu")
+          : err instanceof Error
+            ? err.message
+            : String(err),
+      "error",
+    )
+    return false
+  }
+}
+
+export async function pressKeys(model: AppModel, taskId: string, tabId: string, data: string): Promise<boolean> {
+  const { client } = model
+  const stream = streamKey(taskId, tabId)
+  const borrowed = termFor(stream) !== undefined || hasParked(client, taskId, tabId)
+  try {
+    if (!borrowed) await client.request("term.attach", { taskId, tabId })
+    await client.request("term.input", { stream, data })
+    return true
+  } catch (err) {
+    toast(err instanceof Error ? err.message : String(err), "error")
+    return false
+  } finally {
+    if (!borrowed) await client.request("term.detach", { stream }).catch(() => {})
+  }
+}
+
+export async function answerGate(
+  model: AppModel,
+  gateId: string,
+  answer: { readonly option: string } | { readonly text: string },
+): Promise<boolean> {
+  try {
+    const res = await model.client.request<{ delivered: boolean }>("gate.answer", { gateId, ...answer })
+    if (!res.delivered) toast(t("inbox.gateKept"))
+    return true
+  } catch (err) {
+    toast(err instanceof Error ? err.message : String(err), "error")
+    return false
+  }
+}

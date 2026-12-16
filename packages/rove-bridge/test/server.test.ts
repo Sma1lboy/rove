@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { AccessDenied, type AccessVerifier } from "../src/cf-access.ts"
-import { TaskFeed } from "../src/feed.ts"
-import { GATE_OPS } from "../src/ops/gates.ts"
+import { AccessDenied, type AccessVerifier } from "../src/auth/cf-access.ts"
+import { TaskFeed } from "../src/feeds/feed.ts"
+import { TabFeed } from "../src/feeds/tab-feed.ts"
+import { GATE_OPS } from "../src/ops/tasks/gates.ts"
 import type { OpTable } from "../src/ops/types.ts"
-import { sendFrame } from "../src/peer.ts"
-import type { TasksPayload } from "../src/protocol.ts"
 import type { RoveOps } from "../src/rove-ops.ts"
-import { TabFeed } from "../src/tab-feed.ts"
+import { sendFrame } from "../src/transport/peer.ts"
+import type { TasksPayload } from "../src/transport/protocol.ts"
 import {
   AUTH,
   type FakePty,

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import type { TaskRow } from "rove-bridge/protocol"
-import { dropsOn } from "../src/rail-blocks.ts"
-import { railRows } from "../src/rail.ts"
+import { dropsOn } from "../src/rail/rail-blocks.ts"
+import { railRows } from "../src/rail/rail.ts"
 
 const bot = (id: string, order: number, extra: Partial<TaskRow> = {}): TaskRow =>
   ({

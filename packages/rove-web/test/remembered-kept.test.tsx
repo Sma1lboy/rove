@@ -2,9 +2,9 @@ import { afterAll, expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
 import type { BridgeClient } from "../src/bridge.ts"
 import { locale } from "../src/i18n/index.ts"
+import { lastReply, remember } from "../src/lib/remembered.ts"
 import { AppModel } from "../src/model.ts"
-import { PageNav } from "../src/pages-host.tsx"
-import { lastReply, remember } from "../src/remembered.ts"
+import { PageNav } from "../src/mods/pages-host.tsx"
 import { createStore } from "../src/store.ts"
 
 const before = globalThis.localStorage
@@ -12,7 +12,7 @@ afterAll(() => void Object.assign(globalThis, { localStorage: before }))
 
 const leaked = Reflect.get(globalThis, "window")
 Reflect.deleteProperty(globalThis, "window")
-const { UsageChips } = await import("../src/usage-view.tsx")
+const { UsageChips } = await import("../src/usage/usage-view.tsx")
 if (leaked !== undefined) Reflect.set(globalThis, "window", leaked)
 
 const stored = new Map<string, string>()

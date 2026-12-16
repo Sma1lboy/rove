@@ -11,7 +11,7 @@ import {
   reconcileSplitAttention,
   sortPaneAlerts,
   visiblePaneRing,
-} from "../src/split-attention.ts"
+} from "../src/split/split-attention.ts"
 
 function status(patch: Partial<TabStatus>): TabStatus {
   return { kind: "idle", since: 0, alive: true, restored: false, tracked: true, ...patch }

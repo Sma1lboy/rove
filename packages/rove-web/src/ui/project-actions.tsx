@@ -1,6 +1,6 @@
 import { t } from "../i18n/index.ts"
-import { openPage, openSessions } from "../layout.ts"
-import { openViewMenu } from "../rail-sort.ts"
+import { openViewMenu } from "../rail/rail-sort.ts"
+import { openPage, openSessions } from "../shell/layout.ts"
 import { Chevron } from "./chevron.tsx"
 import { Icon } from "./icon.tsx"
 import { PROJECT_ADD, PROJECT_NAME, PROJECT_TOGGLE, PROJECT_TOOLS, projectChevron } from "./rail.ts"

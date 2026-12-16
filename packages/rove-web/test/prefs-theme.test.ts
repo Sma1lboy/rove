@@ -9,8 +9,8 @@ import {
   sansFontStack,
   terminalFontStack,
   xtermTheme,
-} from "../src/prefs-theme.ts"
-import { FONT_FAMILY, TERMINAL_SYMBOLS_FAMILY } from "../src/term-look.ts"
+} from "../src/settings/prefs-theme.ts"
+import { FONT_FAMILY, TERMINAL_SYMBOLS_FAMILY } from "../src/terminal/term-look.ts"
 
 const prefs = { focusAccent: "primary", colorblind: "off" } as const
 

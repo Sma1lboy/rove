@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { createReviewOps } from "../src/ops/review-queue.ts"
-import { taskOpDeps } from "../src/ops/tasks-shared.ts"
+import { createReviewOps } from "../src/ops/git/review-queue.ts"
+import { taskOpDeps } from "../src/ops/tasks/tasks-shared.ts"
 import type { OpTable } from "../src/ops/types.ts"
 import { REPO, fakeApi, isolateTaskOpDeps } from "./task-ops-harness.ts"
 

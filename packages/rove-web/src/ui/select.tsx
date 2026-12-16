@@ -1,6 +1,6 @@
 import { Select as Base } from "@sma1lboy/rove-ui/select.tsx"
 import type { ComponentProps } from "react"
-import { isNarrow } from "../layout.ts"
+import { isNarrow } from "../shell/layout.ts"
 import { menu } from "../ui.ts"
 
 export const Select = <T extends string | number>(

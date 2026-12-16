@@ -1,6 +1,6 @@
 import fixture from "../../../rove-ios/Sources/RoveMobile/Demo/demo-fixture.json"
-import { sessionStarting } from "../opening-session.ts"
-import type { RelayTransport } from "../relay-transport.ts"
+import { sessionStarting } from "../new-session/opening-session.ts"
+import type { RelayTransport } from "../relay/relay-transport.ts"
 import bots from "./bots-fixture.json"
 import { demoKanban } from "./group-archive.ts"
 import { demoGroups } from "./groups.ts"

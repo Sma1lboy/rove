@@ -9,9 +9,12 @@ import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { useCallback, useEffect, useState } from "react"
-import { resetTabsSyncForTests } from "../../src/tui-react/workspace/tabs-sync"
-import { tabsByTask } from "../../src/tui-react/workspace/terminal-tabs-shared"
-import { type WorktreeGoneEvent, useWorkspaceSelection } from "../../src/tui-react/workspace/use-workspace-selection"
+import {
+  type WorktreeGoneEvent,
+  useWorkspaceSelection,
+} from "../../src/tui-react/workspace/hooks/use-workspace-selection"
+import { resetTabsSyncForTests } from "../../src/tui-react/workspace/tabs/tabs-sync"
+import { tabsByTask } from "../../src/tui-react/workspace/tabs/terminal-tabs-shared"
 import { type TabsSyncDaemon, attachTabsDaemon, untilDaemon } from "../tui-react/tabs-sync-daemon"
 import { act, renderComponent } from "./harness"
 

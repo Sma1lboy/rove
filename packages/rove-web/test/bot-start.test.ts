@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
-import { ROLE_IDS, botOp, botRequest, botStart, roleLooks, roleStart } from "../src/bot-start.ts"
-import type { BotLook } from "../src/bots.ts"
+import { ROLE_IDS, botOp, botRequest, botStart, roleLooks, roleStart } from "../src/bots/bot-start.ts"
+import type { BotLook } from "../src/bots/bots.ts"
 import { locale, t } from "../src/i18n/index.ts"
 
 test("a bot made with a purpose is sent it once and is not told to ask for it again", () => {

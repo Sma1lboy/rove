@@ -5,8 +5,8 @@ import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { t } from "../src/i18n/index.ts"
 import type { AppModel } from "../src/model.ts"
-import { Outbox, keptOutbox, landed, outbox } from "../src/outbox.tsx"
-import { EMPTY, addPage, visibleEntries } from "../src/transcript-data.ts"
+import { Outbox, keptOutbox, landed, outbox } from "../src/transcript/outbox.tsx"
+import { EMPTY, addPage, visibleEntries } from "../src/transcript/transcript-data.ts"
 
 test("late mid-turn and post-interrupt receipts clear idle timeouts, including across reload", () => {
   const raw = [

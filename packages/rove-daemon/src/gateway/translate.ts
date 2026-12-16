@@ -188,20 +188,55 @@ export function openAiToAnthropicResponse(body: JsonRecord, requestedModel: stri
   }
 }
 
-export function openAiToAnthropicRequest(body: JsonRecord, upstreamModel: string): JsonRecord {
+function convertOpenAiAssistantMessage(rawMsg: JsonRecord): JsonRecord {
+  const blocks: JsonRecord[] = []
+  if (typeof rawMsg.content === "string" && rawMsg.content.length > 0) {
+    blocks.push({ type: "text", text: rawMsg.content })
+  }
+  if (Array.isArray(rawMsg.tool_calls)) {
+    for (const tc of rawMsg.tool_calls) {
+      if (!isRecord(tc) || !isRecord(tc.function) || typeof tc.function.name !== "string") continue
+      const parsed = safeJsonParse(typeof tc.function.arguments === "string" ? tc.function.arguments : "{}")
+      blocks.push({
+        type: "tool_use",
+        id: typeof tc.id === "string" ? tc.id : randomId("toolu"),
+        name: tc.function.name,
+        input: isRecord(parsed) ? parsed : {},
+      })
+    }
+  }
+  return { role: "assistant", content: blocks.length > 0 ? blocks : "" }
+}
+
+function convertOpenAiUserParts(parts: unknown[]): JsonRecord[] {
+  const blocks: JsonRecord[] = []
+  for (const part of parts) {
+    if (!isRecord(part)) continue
+    if (part.type === "text" && typeof part.text === "string") {
+      blocks.push({ type: "text", text: part.text })
+    } else if (part.type === "image_url" && isRecord(part.image_url) && typeof part.image_url.url === "string") {
+      const url = part.image_url.url
+      const dataMatch = /^data:([^;]+);base64,(.+)$/.exec(url)
+      if (dataMatch) {
+        blocks.push({ type: "image", source: { type: "base64", media_type: dataMatch[1], data: dataMatch[2] } })
+      } else {
+        blocks.push({ type: "image", source: { type: "url", url } })
+      }
+    }
+  }
+  return blocks
+}
+
+function convertOpenAiMessages(rawMessages: unknown[]): { systemParts: string[]; messages: JsonRecord[] } {
   const systemParts: string[] = []
   const messages: JsonRecord[] = []
-  const rawMessages = Array.isArray(body.messages) ? body.messages : []
-
   for (const rawMsg of rawMessages) {
     if (!isRecord(rawMsg)) continue
     const role = rawMsg.role
     if (role === "system" || role === "developer") {
       const text = typeof rawMsg.content === "string" ? rawMsg.content : flattenAnthropicText(rawMsg.content)
       if (text) systemParts.push(text)
-      continue
-    }
-    if (role === "tool") {
+    } else if (role === "tool") {
       const block: JsonRecord = {
         type: "tool_result",
         tool_use_id: typeof rawMsg.tool_call_id === "string" ? rawMsg.tool_call_id : randomId("toolu"),
@@ -210,50 +245,30 @@ export function openAiToAnthropicRequest(body: JsonRecord, upstreamModel: string
       const prev = messages[messages.length - 1]
       if (prev && prev.role === "user" && Array.isArray(prev.content)) (prev.content as JsonRecord[]).push(block)
       else messages.push({ role: "user", content: [block] })
-      continue
-    }
-    if (role === "assistant") {
-      const blocks: JsonRecord[] = []
-      if (typeof rawMsg.content === "string" && rawMsg.content.length > 0) {
-        blocks.push({ type: "text", text: rawMsg.content })
-      }
-      if (Array.isArray(rawMsg.tool_calls)) {
-        for (const tc of rawMsg.tool_calls) {
-          if (!isRecord(tc) || !isRecord(tc.function) || typeof tc.function.name !== "string") continue
-          const parsed = safeJsonParse(typeof tc.function.arguments === "string" ? tc.function.arguments : "{}")
-          blocks.push({
-            type: "tool_use",
-            id: typeof tc.id === "string" ? tc.id : randomId("toolu"),
-            name: tc.function.name,
-            input: isRecord(parsed) ? parsed : {},
-          })
-        }
-      }
-      messages.push({ role: "assistant", content: blocks.length > 0 ? blocks : "" })
-      continue
-    }
-    if (typeof rawMsg.content === "string") {
+    } else if (role === "assistant") {
+      messages.push(convertOpenAiAssistantMessage(rawMsg))
+    } else if (typeof rawMsg.content === "string") {
       messages.push({ role: "user", content: rawMsg.content })
     } else if (Array.isArray(rawMsg.content)) {
-      const blocks: JsonRecord[] = []
-      for (const part of rawMsg.content) {
-        if (!isRecord(part)) continue
-        if (part.type === "text" && typeof part.text === "string") {
-          blocks.push({ type: "text", text: part.text })
-        } else if (part.type === "image_url" && isRecord(part.image_url) && typeof part.image_url.url === "string") {
-          const url = part.image_url.url
-          const dataMatch = /^data:([^;]+);base64,(.+)$/.exec(url)
-          if (dataMatch) {
-            blocks.push({ type: "image", source: { type: "base64", media_type: dataMatch[1], data: dataMatch[2] } })
-          } else {
-            blocks.push({ type: "image", source: { type: "url", url } })
-          }
-        }
-      }
-      messages.push({ role: "user", content: blocks })
+      messages.push({ role: "user", content: convertOpenAiUserParts(rawMsg.content) })
     }
   }
+  return { systemParts, messages }
+}
 
+function convertOpenAiToolChoice(toolChoice: unknown): JsonRecord | undefined {
+  if (toolChoice === "auto") return { type: "auto" }
+  if (toolChoice === "required") return { type: "any" }
+  if (toolChoice === "none") return { type: "none" }
+  if (isRecord(toolChoice) && isRecord(toolChoice.function) && typeof toolChoice.function.name === "string") {
+    return { type: "tool", name: toolChoice.function.name }
+  }
+  return undefined
+}
+
+export function openAiToAnthropicRequest(body: JsonRecord, upstreamModel: string): JsonRecord {
+  const rawMessages = Array.isArray(body.messages) ? body.messages : []
+  const { systemParts, messages } = convertOpenAiMessages(rawMessages)
   const maxTokens =
     typeof body.max_completion_tokens === "number"
       ? body.max_completion_tokens
@@ -280,16 +295,8 @@ export function openAiToAnthropicRequest(body: JsonRecord, upstreamModel: string
         }
       })
   }
-  if (body.tool_choice === "auto") out.tool_choice = { type: "auto" }
-  else if (body.tool_choice === "required") out.tool_choice = { type: "any" }
-  else if (body.tool_choice === "none") out.tool_choice = { type: "none" }
-  else if (
-    isRecord(body.tool_choice) &&
-    isRecord(body.tool_choice.function) &&
-    typeof body.tool_choice.function.name === "string"
-  ) {
-    out.tool_choice = { type: "tool", name: body.tool_choice.function.name }
-  }
+  const toolChoice = convertOpenAiToolChoice(body.tool_choice)
+  if (toolChoice) out.tool_choice = toolChoice
   return out
 }
 

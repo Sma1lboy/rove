@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { BridgeRequestError } from "../src/bridge.ts"
-import { readUntilLoaded } from "../src/transcript-load.ts"
+import { readUntilLoaded } from "../src/transcript/transcript-load.ts"
 
 function run(errors: readonly unknown[], shown = false) {
   const stuck: boolean[] = []

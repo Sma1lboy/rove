@@ -1,16 +1,9 @@
 import { AUTO_ROUTING_TIERS, readAutoRoutingTable } from "@sma1lboy/rove-core/engine/auto-routing.ts"
-import { protocolSpec } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
-import {
-  appendAttachmentRefs,
-  asAttachmentPaths,
-  captureClipboardAttachment,
-  stagePromptImage,
-} from "@sma1lboy/rove-core/lib/attachments.ts"
+import { asAttachmentPaths, captureClipboardAttachment } from "@sma1lboy/rove-core/lib/attachments.ts"
 import { type VendorId, nextVendorWithin, prevVendorWithin } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { AdoptableWorktree } from "@sma1lboy/rove-core/types/worktree.ts"
-import { DEFAULT_BASE_REF, isPlainFolder, validateRepoPath } from "@sma1lboy/rove-core/worktree/git-snapshot.ts"
 import { useEffect, useMemo, useRef, useState } from "react"
 import {
   type DialogTab,
@@ -35,6 +28,7 @@ import { useBranchField } from "./use-branch-field"
 import { useCloneState } from "./use-clone-state"
 import { useExtraRepos } from "./use-extra-repos"
 import { NO_FOLDER, useRepoField } from "./use-repo-field"
+import { advanceNewTaskField, buildNewTaskBindings, submitExistingNewTask } from "./view-model-actions"
 
 export type NewTaskDialogProps = {
   onSubmit: (v: NewTaskInput) => void
@@ -157,48 +151,25 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
     setSubmitError(null)
   }, [repoField.repo, clone.cloneUrl, clone.cloneParent, clone.cloneFolder, adopt.adoptFilter])
 
-  function commitExisting(): void {
-    const firstMessage = appendAttachmentRefs(
-      prompt.trim(),
-      protocolSpec(vendor).capabilities?.firstPromptImages ? attachments.map(stagePromptImage) : attachments,
-    ).trim()
-    const model = modelVisible ? modelField.value.trim() : ""
-    const r = expandedRepo
-    const plain = !noFolder && r !== "" && isPlainFolder(r)
-    if (noFolder || plain) {
-      props.onSubmit({
-        mode: "scratch",
-        ...(plain ? { dir: r } : {}),
-        vendor,
-        ...(firstMessage ? { prompt: firstMessage } : {}),
-        ...(model ? { model } : {}),
-        ...(effort ? { modelEffort: effort } : {}),
-      })
-      return
-    }
-    if (!r) return
-    const reason = validateRepoPath(r)
-    if (reason) {
-      setSubmitError(reason)
-      setField("repo")
-      return
-    }
-    if (intent === "project" && canOpenProject) {
-      props.onSubmit({ mode: "open", repo: r, vendor })
-      return
-    }
-    const b = branch.baseRef.trim() || DEFAULT_BASE_REF
-    props.onSubmit({
-      repo: r,
-      baseRef: b,
+  const commitExisting = (): void =>
+    submitExistingNewTask({
+      prompt,
       vendor,
-      ...(effort ? { modelEffort: effort } : {}),
-      ...(model ? { model } : {}),
-      ...(tier !== "manual" ? { tier } : {}),
-      ...(firstMessage ? { prompt: firstMessage } : {}),
-      ...(extras.extraPicked.length > 0 ? { extraRepos: extras.extraPicked } : {}),
+      attachments,
+      modelVisible,
+      modelValue: modelField.value,
+      expandedRepo,
+      noFolder,
+      intent,
+      canOpenProject,
+      baseRef: branch.baseRef,
+      effort,
+      tier,
+      extraPicked: extras.extraPicked,
+      onSubmit: props.onSubmit,
+      setSubmitError,
+      setField,
     })
-  }
 
   function pickTier(choice: TierChoice): void {
     if (choice === "manual") {
@@ -221,44 +192,26 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
     setSubmitError(null)
   }
 
-  function cycleTier(dir: 1 | -1): void {
-    const i = TIER_CHOICES.indexOf(tier)
-    pickTier(TIER_CHOICES[(i + dir + TIER_CHOICES.length) % TIER_CHOICES.length] ?? "manual")
-  }
-
   function commit(): void {
-    if (tab === "clone") {
-      void clone.commitClone()
-      return
-    }
-    if (tab === "adopt") {
-      adopt.commitAdopt()
-      return
-    }
-    commitExisting()
+    if (tab === "clone") void clone.commitClone()
+    else if (tab === "adopt") adopt.commitAdopt()
+    else commitExisting()
   }
 
-  function focusStopsFor(forTab: DialogTab) {
-    return {
-      intentVisible: forTab === "existing" && canOpenProject,
-      extrasVisible:
-        forTab === "existing" &&
-        !noFolder &&
-        extras.extraCandidates.length > 0 &&
-        !(intent === "project" && canOpenProject),
-      effortVisible: effortChoices.length > 0,
-      modelVisible,
-      tierVisible: false,
-    }
-  }
+  const focusStopsFor = (forTab: DialogTab) => ({
+    intentVisible: forTab === "existing" && canOpenProject,
+    extrasVisible:
+      forTab === "existing" &&
+      !noFolder &&
+      extras.extraCandidates.length > 0 &&
+      !(intent === "project" && canOpenProject),
+    effortVisible: effortChoices.length > 0,
+    modelVisible,
+    tierVisible: false,
+  })
 
-  function advanceField(from: Field, toNoFolder = noFolder): Field {
-    if (toNoFolder && from === "repo") return "confirm"
-    const next = nextField(from, tab, focusStopsFor(tab))
-    if (tab !== "existing" || intent !== "project" || !canOpenProject) return next
-    if (next === "prompt") return nextField("prompt", tab, focusStopsFor(tab))
-    return next === "baseRef" ? "confirm" : next
-  }
+  const advanceField = (from: Field, toNoFolder = noFolder): Field =>
+    advanceNewTaskField({ from, tab, toNoFolder, intent, canOpenProject, focusStops: focusStopsFor(tab) })
 
   function switchToTab(next: DialogTab): void {
     if (clone.cloneInFlight || next === tab) return
@@ -267,113 +220,65 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
     setSubmitError(null)
   }
 
-  function cycleTab(dir: 1 | -1): void {
-    if (clone.cloneInFlight) return
-    const next = dir === 1 ? nextDialogTab(tab) : prevDialogTab(tab)
-    if (next === tab) return
-    setTab(next)
-    setSubmitError(null)
-    setField("tabs")
-  }
-
-  function cycleEngine(dir: 1 | -1): void {
+  const cycleEngine = (dir: 1 | -1): void =>
     setVendor((v) => (dir === 1 ? nextVendorWithin(vendors, v) : prevVendorWithin(vendors, v)))
-  }
-
-  function stepEffort(dir: 1 | -1): void {
-    if (effortChoices.length === 0) return
-    const i = Math.max(0, effortChoices.indexOf(effort))
-    setEffortPick(effortChoices[Math.max(0, Math.min(effortChoices.length - 1, i + dir))] ?? "")
-  }
-
-  function completeFocusedField(): boolean {
-    if (tab === "existing" && field === "repo") return repoField.completeRepo()
-    if (tab === "clone" && field === "cloneParent") return clone.completeCloneParent()
-    return false
-  }
 
   function moveCursor(delta: 1 | -1): void {
     if (clone.cloneInFlight) return
-    if (field === "model") {
-      modelField.moveCursor(delta)
-      return
-    }
-    if (tab === "existing" && field === "extras") {
-      extras.moveExtraCursor(delta)
-      return
-    }
-    if (tab === "existing" && field === "repo") {
-      repoField.moveRepoCursor(delta)
-      return
-    }
-    if (tab === "existing" && field === "baseRef") {
-      branch.moveBranchCursor(delta)
-      return
-    }
-    if (tab === "clone" && field === "cloneParent") {
-      clone.moveParentCursor(delta)
-      return
-    }
-    if (tab === "adopt") adopt.moveAdoptCursor(delta)
+    if (field === "model") modelField.moveCursor(delta)
+    else if (tab === "existing" && field === "extras") extras.moveExtraCursor(delta)
+    else if (tab === "existing" && field === "repo") repoField.moveRepoCursor(delta)
+    else if (tab === "existing" && field === "baseRef") branch.moveBranchCursor(delta)
+    else if (tab === "clone" && field === "cloneParent") clone.moveParentCursor(delta)
+    else if (tab === "adopt") adopt.moveAdoptCursor(delta)
   }
 
   function stepSelector(dir: 1 | -1): void {
-    if (field === "tabs") cycleTab(dir)
-    else if (field === "tier") cycleTier(dir)
-    else if (field === "engine") cycleEngine(dir)
-    else if (field === "effort") stepEffort(dir)
-    else setIntent(dir === 1 ? "project" : "task")
+    if (field === "tabs") {
+      if (clone.cloneInFlight) return
+      const next = dir === 1 ? nextDialogTab(tab) : prevDialogTab(tab)
+      if (next === tab) return
+      setTab(next)
+      setSubmitError(null)
+      setField("tabs")
+    } else if (field === "tier") {
+      const i = TIER_CHOICES.indexOf(tier)
+      pickTier(TIER_CHOICES[(i + dir + TIER_CHOICES.length) % TIER_CHOICES.length] ?? "manual")
+    } else if (field === "engine") cycleEngine(dir)
+    else if (field === "effort") {
+      if (effortChoices.length === 0) return
+      const i = Math.max(0, effortChoices.indexOf(effort))
+      setEffortPick(effortChoices[Math.max(0, Math.min(effortChoices.length - 1, i + dir))] ?? "")
+    } else setIntent(dir === 1 ? "project" : "task")
   }
 
   useBindings(() => ({
     enabled: active,
-    bindings: [
-      {
-        key: "escape",
-        cmd: () => {
-          if (tab === "existing" && field === "repo" && repoField.exitBrowse()) return
-          props.onCancel()
-        },
-      },
-      { key: "ctrl+c", cmd: () => props.onCancel() },
-      ...(tab === "existing" && field === "repo" && repoField.mode === "folder-browse" && repoField.isSearchEmpty()
-        ? [
-            { key: "h" as const, cmd: () => void repoField.stepUpBrowse() },
-            { key: "left" as const, cmd: () => void repoField.stepUpBrowse() },
-            { key: "backspace" as const, cmd: () => void repoField.stepUpBrowse() },
-            { key: "l" as const, cmd: () => void repoField.stepIntoBrowse() },
-            { key: "right" as const, cmd: () => void repoField.stepIntoBrowse() },
-          ]
-        : []),
-      {
-        key: "tab",
-        cmd: () => {
-          if (!completeFocusedField()) setField(advanceField)
-        },
-      },
-      { key: "ctrl+]", cmd: () => switchToTab(nextDialogTab(tab)) },
-      { key: "ctrl+[", cmd: () => switchToTab(prevDialogTab(tab)) },
-      { key: "ctrl+e", cmd: () => cycleEngine(1) },
-      ...(field === "prompt"
-        ? [
-            { key: "ctrl+v" as const, cmd: pasteAttachment },
-            { key: "ctrl+x" as const, cmd: () => setAttachments((prev) => prev.slice(0, -1)) },
-          ]
-        : []),
-      { key: "up", cmd: () => moveCursor(-1) },
-      { key: "down", cmd: () => moveCursor(1) },
-      ...(field === "tabs" || field === "tier" || field === "engine" || field === "effort" || field === "intent"
-        ? [
-            { key: "left", cmd: () => stepSelector(-1) },
-            { key: "right", cmd: () => stepSelector(1) },
-            { key: "h", cmd: () => stepSelector(-1) },
-            { key: "l", cmd: () => stepSelector(1) },
-            { key: "return", cmd: () => setField(advanceField) },
-          ]
-        : []),
-      ...(tab === "adopt" ? [{ key: "ctrl+a", cmd: adopt.adoptSelectAll }] : []),
-      ...(field === "extras" ? [{ key: "return", cmd: extras.toggleExtraCursor }] : []),
-    ],
+    bindings: buildNewTaskBindings({
+      tab,
+      field,
+      repoBrowseEmpty:
+        tab === "existing" && field === "repo" && repoField.mode === "folder-browse" && repoField.isSearchEmpty(),
+      exitBrowse: repoField.exitBrowse,
+      stepUpBrowse: repoField.stepUpBrowse,
+      stepIntoBrowse: repoField.stepIntoBrowse,
+      onCancel: props.onCancel,
+      completeFocusedField: () =>
+        tab === "existing" && field === "repo"
+          ? repoField.completeRepo()
+          : tab === "clone" && field === "cloneParent"
+            ? clone.completeCloneParent()
+            : false,
+      advance: () => setField(advanceField),
+      switchToTab,
+      cycleEngine,
+      pasteAttachment,
+      popAttachment: () => setAttachments((prev) => prev.slice(0, -1)),
+      moveCursor,
+      stepSelector,
+      adoptSelectAll: adopt.adoptSelectAll,
+      toggleExtraCursor: extras.toggleExtraCursor,
+    }),
   }))
 
   useBindings(() => ({

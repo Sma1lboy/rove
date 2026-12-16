@@ -5,8 +5,8 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { type KVContext, useKV } from "../../src/tui-react/context/kv"
-import { AttentionInboxPane } from "../../src/tui-react/workspace/AttentionInboxPane"
-import { readInboxVisits, writeInboxVisit } from "../../src/tui-react/workspace/inbox-visits"
+import { AttentionInboxPane } from "../../src/tui-react/workspace/inbox/AttentionInboxPane"
+import { readInboxVisits, writeInboxVisit } from "../../src/tui-react/workspace/inbox/inbox-visits"
 import { act, renderComponent } from "./harness"
 
 let previousHome: string | undefined

@@ -1,4 +1,4 @@
-import { findBinding } from "./keybindings"
+import { findBinding } from "./keybindings-table.ts"
 import type { Binding, PrefixAction } from "./keymap-dispatch"
 
 export function bindByIds(handlers: Record<string, Binding["cmd"] | PrefixAction>): Binding[] {

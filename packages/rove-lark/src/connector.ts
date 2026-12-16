@@ -22,6 +22,24 @@ export interface LarkConnectorDeps {
   readonly watchDir?: typeof watch
 }
 
+interface ConnectorState {
+  readonly store: LarkStore
+  readonly connectClient: (socketPath: string) => Promise<RoveDaemonClient>
+  readonly spawnConsumer: () => Promise<ChildProcess>
+  readonly watchDir: typeof watch
+  ctxRef: ChatConnectorContext | null
+  client: RoveDaemonClient | null
+  bridge: ActiveBridge | null
+  child: ChildProcess | null
+  timer: ReturnType<typeof setInterval> | null
+  parentWatcher: FSWatcher | null
+  dirWatcher: FSWatcher | null
+  bound: boolean
+  restartAt: number
+  activating: Promise<void> | null
+  stopped: boolean
+}
+
 async function defaultConnectClient(socketPath: string): Promise<RoveDaemonClient> {
   const { RoveDaemonClient } = await import("@sma1lboy/rove-daemon/client")
   const client = new RoveDaemonClient(socketPath)
@@ -36,205 +54,206 @@ async function defaultSpawnConsumer(): Promise<ChildProcess> {
   })
 }
 
-export function createLarkConnector(deps: LarkConnectorDeps = {}): ChatConnector {
-  const store = deps.store ?? new LarkStore()
-  const connectClient = deps.connectClient ?? defaultConnectClient
-  const spawnConsumer = deps.spawnConsumer ? async () => deps.spawnConsumer!() : defaultSpawnConsumer
-  const watchDir = deps.watchDir ?? watch
-
-  let ctxRef: ChatConnectorContext | null = null
-  let client: RoveDaemonClient | null = null
-  let bridge: ActiveBridge | null = null
-  let child: ChildProcess | null = null
-  let timer: ReturnType<typeof setInterval> | null = null
-  let parentWatcher: FSWatcher | null = null
-  let dirWatcher: FSWatcher | null = null
-  let bound = store.readConfig() !== null
-  let restartAt = 0
-  let activating: Promise<void> | null = null
-  let stopped = false
-
-  const closeWatcher = (watcher: FSWatcher | null): null => {
-    if (watcher) {
-      try {
-        watcher.close()
-      } catch {}
-    }
-    return null
+function closeWatcher(watcher: FSWatcher | null): null {
+  if (watcher) {
+    try {
+      watcher.close()
+    } catch {}
   }
+  return null
+}
 
-  const stopTimer = (): void => {
-    if (timer) {
-      clearInterval(timer)
-      timer = null
-    }
+function stopTimer(s: ConnectorState): void {
+  if (s.timer) {
+    clearInterval(s.timer)
+    s.timer = null
   }
+}
 
-  const deactivate = (): void => {
-    stopTimer()
-    if (child) {
-      child.kill("SIGTERM")
-      child = null
-    }
-    if (client) {
-      client.close()
-      client = null
-    }
-    bridge = null
+function deactivate(s: ConnectorState): void {
+  stopTimer(s)
+  if (s.child) {
+    s.child.kill("SIGTERM")
+    s.child = null
   }
-
-  const setBound = (next: boolean): void => {
-    if (next === bound) return
-    bound = next
-    ctxRef?.keepAliveChanged()
+  if (s.client) {
+    s.client.close()
+    s.client = null
   }
+  s.bridge = null
+}
 
-  const consume = async (ctx: ChatConnectorContext, activeBridge: ActiveBridge): Promise<void> => {
+function setBound(s: ConnectorState, next: boolean): void {
+  if (next === s.bound) return
+  s.bound = next
+  s.ctxRef?.keepAliveChanged()
+}
+
+async function consumeEvents(s: ConnectorState, ctx: ChatConnectorContext, activeBridge: ActiveBridge): Promise<void> {
+  const log = (message: string) => ctx.log("lark", message)
+  mkdirSync(s.store.dir, { recursive: true, mode: 0o700 })
+  const p = await s.spawnConsumer()
+  if (s.stopped || !s.bound) {
+    p.kill("SIGTERM")
+    return
+  }
+  s.child = p
+  if (p.stdout) createInterface({ input: p.stdout }).on("line", (line) => void activeBridge.onLine(line))
+  if (p.stderr) createInterface({ input: p.stderr }).on("line", (line) => line.trim() && log(line.slice(0, 300)))
+  p.on("error", (err) => log(`lark-cli did not start: ${err.message}`))
+  p.on("exit", (code) => {
+    if (s.child === p) s.child = null
+    s.restartAt = Date.now() + RECHECK_MS
+    log(`consume exited (${code})`)
+  })
+  log("listening")
+}
+
+async function ensureActive(s: ConnectorState): Promise<void> {
+  if (s.stopped || !s.ctxRef || s.bridge) return
+  if (s.activating) return s.activating
+  const ctx = s.ctxRef
+  s.activating = (async () => {
+    let connected: RoveDaemonClient
+    try {
+      connected = await s.connectClient(ctx.socketPath)
+    } catch (err) {
+      ctx.log("lark", `could not reach the daemon socket: ${err instanceof Error ? err.message : String(err)}`)
+      return
+    }
+    if (s.stopped || s.store.readConfig() === null) {
+      connected.close()
+      return
+    }
+    const config = s.store.readConfig()
+    if (config && config.bot === undefined) {
+      const bot = await adoptLegacyConnector(connected, "lark")
+      s.store.writeConfig({ ...config, bot })
+      ctx.log("lark", bot ? `messages now go to the bot "${bot}"` : "no bot to hand messages to")
+    }
+    const [{ createLarkBridge }, { createLarkOps }, { react, reply }] = await Promise.all([
+      import("./bridge.ts"),
+      import("./ops.ts"),
+      import("./lark-cli.ts"),
+    ])
+    if (s.stopped || s.store.readConfig() === null) {
+      connected.close()
+      return
+    }
+    s.client = connected
     const log = (message: string) => ctx.log("lark", message)
-    mkdirSync(store.dir, { recursive: true, mode: 0o700 })
-    const p = await spawnConsumer()
-    if (stopped || !bound) {
-      p.kill("SIGTERM")
-      return
-    }
-    child = p
-    if (p.stdout) createInterface({ input: p.stdout }).on("line", (line) => void activeBridge.onLine(line))
-    if (p.stderr) createInterface({ input: p.stderr }).on("line", (line) => line.trim() && log(line.slice(0, 300)))
-    p.on("error", (err) => log(`lark-cli did not start: ${err.message}`))
-    p.on("exit", (code) => {
-      if (child === p) child = null
-      restartAt = Date.now() + RECHECK_MS
-      log(`consume exited (${code})`)
+    s.bridge = createLarkBridge({
+      ops: createLarkOps(connected),
+      store: s.store,
+      react: (id, emoji) =>
+        react(id, emoji).then((res) => !res.ok && log(`${emoji} reaction failed: ${res.stderr.split("\n")[0]}`)),
+      reply: (id, text) => reply(id, text).then((res) => !res.ok && log(`reply failed: ${res.stderr.split("\n")[0]}`)),
+      log,
+      sleep: (ms) => delay(ms, undefined, { ref: false }),
+      now: Date.now,
+      record: recordInbound,
     })
-    log("listening")
-  }
+    if (!s.child && Date.now() >= s.restartAt) await consumeEvents(s, ctx, s.bridge)
+    if (!s.timer && !s.stopped && s.bound) {
+      s.timer = setInterval(() => tick(s), RECHECK_MS)
+      s.timer.unref()
+    }
+  })().finally(() => {
+    s.activating = null
+  })
+  return s.activating
+}
 
-  const ensureActive = async (): Promise<void> => {
-    if (stopped || !ctxRef || bridge) return
-    if (activating) return activating
-    const ctx = ctxRef
-    activating = (async () => {
-      let connected: RoveDaemonClient
-      try {
-        connected = await connectClient(ctx.socketPath)
-      } catch (err) {
-        ctx.log("lark", `could not reach the daemon socket: ${err instanceof Error ? err.message : String(err)}`)
-        return
-      }
-      if (stopped || store.readConfig() === null) {
-        connected.close()
-        return
-      }
-      const config = store.readConfig()
-      if (config && config.bot === undefined) {
-        const bot = await adoptLegacyConnector(connected, "lark")
-        store.writeConfig({ ...config, bot })
-        ctx.log("lark", bot ? `messages now go to the bot "${bot}"` : "no bot to hand messages to")
-      }
-      const [{ createLarkBridge }, { createLarkOps }, { react, reply }] = await Promise.all([
-        import("./bridge.ts"),
-        import("./ops.ts"),
-        import("./lark-cli.ts"),
-      ])
-      if (stopped || store.readConfig() === null) {
-        connected.close()
-        return
-      }
-      client = connected
-      const log = (message: string) => ctx.log("lark", message)
-      bridge = createLarkBridge({
-        ops: createLarkOps(connected),
-        store,
-        react: (id, emoji) =>
-          react(id, emoji).then((res) => !res.ok && log(`${emoji} reaction failed: ${res.stderr.split("\n")[0]}`)),
-        reply: (id, text) =>
-          reply(id, text).then((res) => !res.ok && log(`reply failed: ${res.stderr.split("\n")[0]}`)),
-        log,
-        sleep: (ms) => delay(ms, undefined, { ref: false }),
-        now: Date.now,
-        record: recordInbound,
+function tick(s: ConnectorState): void {
+  if (s.stopped) return
+  const now = s.store.readConfig() !== null
+  setBound(s, now)
+  if (!now) {
+    deactivate(s)
+    return
+  }
+  if (!s.bridge) {
+    void ensureActive(s)
+    return
+  }
+  if (s.ctxRef && !s.child && Date.now() >= s.restartAt) void consumeEvents(s, s.ctxRef, s.bridge)
+}
+
+function syncWatchers(s: ConnectorState): boolean {
+  if (s.stopped) return false
+  const parent = dirname(s.store.dir)
+  if (!s.parentWatcher && existsSync(parent)) {
+    try {
+      s.parentWatcher = s.watchDir(parent, { persistent: false }, (_event, filename) => {
+        const name = filename ? String(filename) : ""
+        if (name && name !== "lark" && !name.startsWith("lark/") && !name.startsWith("lark\\")) return
+        syncWatchers(s)
+        if (s.bound || existsSync(s.store.dir)) tick(s)
       })
-      if (!child && Date.now() >= restartAt) await consume(ctx, bridge)
-      if (!timer && !stopped && bound) {
-        timer = setInterval(tick, RECHECK_MS)
-        timer.unref()
-      }
-    })().finally(() => {
-      activating = null
-    })
-    return activating
-  }
-
-  const tick = (): void => {
-    if (stopped) return
-    const now = store.readConfig() !== null
-    setBound(now)
-    if (!now) {
-      deactivate()
-      return
+      s.parentWatcher.on("error", () => {
+        s.parentWatcher = closeWatcher(s.parentWatcher)
+      })
+    } catch {
+      s.parentWatcher = null
     }
-    if (!bridge) {
-      void ensureActive()
-      return
-    }
-    if (ctxRef && !child && Date.now() >= restartAt) void consume(ctxRef, bridge)
   }
-
-  const syncWatchers = (): boolean => {
-    if (stopped) return false
-    const parent = dirname(store.dir)
-    if (!parentWatcher && existsSync(parent)) {
+  if (existsSync(s.store.dir)) {
+    if (!s.dirWatcher) {
       try {
-        parentWatcher = watchDir(parent, { persistent: false }, (_event, filename) => {
-          const name = filename ? String(filename) : ""
-          if (name && name !== "lark" && !name.startsWith("lark/") && !name.startsWith("lark\\")) return
-          syncWatchers()
-          if (bound || existsSync(store.dir)) tick()
-        })
-        parentWatcher.on("error", () => {
-          parentWatcher = closeWatcher(parentWatcher)
+        s.dirWatcher = s.watchDir(s.store.dir, { persistent: false }, () => tick(s))
+        s.dirWatcher.on("error", () => {
+          s.dirWatcher = closeWatcher(s.dirWatcher)
         })
       } catch {
-        parentWatcher = null
+        s.dirWatcher = null
       }
     }
-    if (existsSync(store.dir)) {
-      if (!dirWatcher) {
-        try {
-          dirWatcher = watchDir(store.dir, { persistent: false }, () => tick())
-          dirWatcher.on("error", () => {
-            dirWatcher = closeWatcher(dirWatcher)
-          })
-        } catch {
-          dirWatcher = null
-        }
-      }
-    } else if (dirWatcher) {
-      dirWatcher = closeWatcher(dirWatcher)
-    }
-    return parentWatcher !== null || dirWatcher !== null
+  } else if (s.dirWatcher) {
+    s.dirWatcher = closeWatcher(s.dirWatcher)
+  }
+  return s.parentWatcher !== null || s.dirWatcher !== null
+}
+
+export function createLarkConnector(deps: LarkConnectorDeps = {}): ChatConnector {
+  const store = deps.store ?? new LarkStore()
+  const s: ConnectorState = {
+    store,
+    connectClient: deps.connectClient ?? defaultConnectClient,
+    spawnConsumer: deps.spawnConsumer ? async () => deps.spawnConsumer!() : defaultSpawnConsumer,
+    watchDir: deps.watchDir ?? watch,
+    ctxRef: null,
+    client: null,
+    bridge: null,
+    child: null,
+    timer: null,
+    parentWatcher: null,
+    dirWatcher: null,
+    bound: store.readConfig() !== null,
+    restartAt: 0,
+    activating: null,
+    stopped: false,
   }
 
   return {
     async start(ctx: ChatConnectorContext) {
-      ctxRef = ctx
-      stopped = false
-      const watching = syncWatchers()
+      s.ctxRef = ctx
+      s.stopped = false
+      const watching = syncWatchers(s)
       const now = store.readConfig() !== null
-      setBound(now)
+      setBound(s, now)
       if (now) {
-        await ensureActive()
-      } else if (!watching && !timer) {
-        timer = setInterval(tick, RECHECK_MS)
-        timer.unref()
+        await ensureActive(s)
+      } else if (!watching && !s.timer) {
+        s.timer = setInterval(() => tick(s), RECHECK_MS)
+        s.timer.unref()
       }
     },
     stop() {
-      stopped = true
-      parentWatcher = closeWatcher(parentWatcher)
-      dirWatcher = closeWatcher(dirWatcher)
-      deactivate()
+      s.stopped = true
+      s.parentWatcher = closeWatcher(s.parentWatcher)
+      s.dirWatcher = closeWatcher(s.dirWatcher)
+      deactivate(s)
     },
-    keepAlive: () => bound,
+    keepAlive: () => s.bound,
   }
 }

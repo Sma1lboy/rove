@@ -29,13 +29,13 @@ import { CONTRIB_ENGINE_SPECS, customEngineSpec, isContribEngine } from "./engin
 import { HEADLESS_MODES, type HeadlessEngine } from "./headless/live.ts"
 import { EMPTY_HISTORY } from "./history-readers.ts"
 import type { HistoryRange, HistoryWindow } from "./history-window.ts"
-import { type EngineHookAdapter, NoopHookAdapter } from "./hook-adapter.ts"
+import { type EngineHookAdapter, NoopHookAdapter } from "./hook-adapter-base.ts"
 import { MAGPIE_ENGINE } from "./magpie.ts"
 import type { EngineScreenManifest } from "./screen-state.ts"
 import type { EngineSessionIdentity } from "./session-identity.ts"
 import type { EngineTerminalTitle } from "./terminal-title.ts"
-import type { EngineTurnDetector } from "./turn-detector.ts"
-import { UnknownTurnDetector } from "./turn-detector.ts"
+import type { EngineTurnDetector } from "./turn-detectors.ts"
+import { UnknownTurnDetector } from "./turn-detectors.ts"
 import type { VendorHomeDeps } from "./vendor-home.ts"
 
 export interface EngineProfileSpec {

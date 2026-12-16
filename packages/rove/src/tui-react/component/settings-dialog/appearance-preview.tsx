@@ -18,7 +18,7 @@ import { ShimmerLabel } from "../../lib/shimmer-label"
 import { useTerminalSize } from "../../lib/use-terminal-size"
 import { COLLAPSED_RAIL_WIDTH } from "../../panes/sidebar/collapsed-rail"
 import { useSpinnerFrame } from "../../panes/sidebar/row-cards"
-import { runningPaneFlow, runningPaneTitle } from "../../workspace/running-pane-chrome"
+import { runningPaneFlow, runningPaneTitle } from "../../workspace/panes/running-pane-chrome"
 
 export function AppearancePreview(props: {
   current: AppearanceSnapshot

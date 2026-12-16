@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { type PanelPush, applyPlan, isPanelPush, panelFields, planPanelPush } from "../src/panel-contract.ts"
+import { type PanelPush, applyPlan, isPanelPush, panelFields, planPanelPush } from "../src/panels/panel-contract.ts"
 
 const push = (extra: Partial<PanelPush> = {}): PanelPush => ({ taskId: "T1", view: "browser", at: 1, ...extra })
 

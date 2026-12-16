@@ -7,7 +7,7 @@ import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import type { TabStatus } from "@sma1lboy/rove-daemon/daemon/row-status"
 import { NO_MARKS, type TreeRowShared } from "../../src/tui-react/panes/sidebar/tree-row-shell"
 import { WorktreeTreeRow } from "../../src/tui-react/panes/sidebar/tree-rows"
-import { resetRowStatusForTests } from "../../src/tui-react/workspace/row-status-sync"
+import { resetRowStatusForTests } from "../../src/tui-react/workspace/sidebar/row-status-sync"
 import { dotsGlyph, litDots } from "../../src/tui/lib/status-dots"
 import { renderComponent } from "./harness"
 

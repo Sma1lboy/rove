@@ -47,7 +47,7 @@ test("planRoveFastTests skips unrelated areas and render/behavior/architecture-o
 test("planRoveFastTests plans related unit+socket tests for a PR like #3037", () => {
   const dir = makeTree([
     "packages/rove-core/src/lib/status-dots.ts",
-    "packages/rove-daemon/src/daemon/row-status.ts",
+    "packages/rove-daemon/src/daemon/tasks/row-status.ts",
     "packages/rove/src/lib/row-status-glyph.ts",
     "packages/rove/test/render/sidebar-row-status.test.tsx",
   ])
@@ -56,7 +56,7 @@ test("planRoveFastTests plans related unit+socket tests for a PR like #3037", ()
       planRoveFastTests(
         [
           "packages/rove-core/src/lib/status-dots.ts",
-          "packages/rove-daemon/src/daemon/row-status.ts",
+          "packages/rove-daemon/src/daemon/tasks/row-status.ts",
           "packages/rove/src/lib/row-status-glyph.ts",
           "packages/rove/test/render/sidebar-row-status.test.tsx",
         ],
@@ -67,7 +67,7 @@ test("planRoveFastTests plans related unit+socket tests for a PR like #3037", ()
         includeSocket: true,
         files: [
           "../rove-core/src/lib/status-dots.ts",
-          "../rove-daemon/src/daemon/row-status.ts",
+          "../rove-daemon/src/daemon/tasks/row-status.ts",
           "src/lib/row-status-glyph.ts",
         ],
       },
@@ -102,7 +102,7 @@ test("planRoveFastTests maps golden files, nested fixtures, API-CONTRACT.md, and
     "packages/rove/test/cli/api-error-codes-documented.test.ts",
     "packages/rove/test/lib/skill-install.test.ts",
     "packages/rove/test/lib/skill-refresh.test.ts",
-    "packages/rove-web/src/transcript-data.ts",
+    "packages/rove-web/src/transcript/transcript-data.ts",
   ])
   try {
     assert.deepEqual(
@@ -112,7 +112,7 @@ test("planRoveFastTests maps golden files, nested fixtures, API-CONTRACT.md, and
           "packages/rove/test/engine/fixtures/sample.json",
           "docs/API-CONTRACT.md",
           ".agents/skills/rove/SKILL.md",
-          "packages/rove-web/src/transcript-data.ts",
+          "packages/rove-web/src/transcript/transcript-data.ts",
         ],
         dir,
       ),
@@ -120,7 +120,7 @@ test("planRoveFastTests maps golden files, nested fixtures, API-CONTRACT.md, and
         mode: "related",
         includeSocket: false,
         files: [
-          "../rove-web/src/transcript-data.ts",
+          "../rove-web/src/transcript/transcript-data.ts",
           "test/cli/api-error-codes-documented.test.ts",
           "test/engine/sample.test.ts",
           "test/golden/sidebar-row-state.test.ts",
@@ -142,7 +142,7 @@ test("planRoveFastTests falls back to full mode on test config or lockfile edits
       includeSocket: false,
       files: [],
     })
-    assert.deepEqual(planRoveFastTests(["bun.lock", "packages/rove-daemon/src/daemon/server.ts"], dir), {
+    assert.deepEqual(planRoveFastTests(["bun.lock", "packages/rove-daemon/src/daemon/runtime/server.ts"], dir), {
       mode: "full",
       includeSocket: true,
       files: [],
@@ -166,7 +166,7 @@ test("planRoveFastTests ignores deleted files that no longer exist on disk", () 
 })
 
 test("buildRoveFastTestJob wires socket env and forks pool when daemon files are touched", () => {
-  const dir = makeTree(["packages/rove-daemon/src/daemon/row-status.ts"])
+  const dir = makeTree(["packages/rove-daemon/src/daemon/tasks/row-status.ts"])
   try {
     let captured = null
     const cachedJob = (_cache, label, kind, target, cmds) => {
@@ -177,7 +177,7 @@ test("buildRoveFastTestJob wires socket env and forks pool when daemon files are
     const job = buildRoveFastTestJob({
       root: dir,
       roveDir: join(dir, "packages", "rove"),
-      touched: ["packages/rove-daemon/src/daemon/row-status.ts"],
+      touched: ["packages/rove-daemon/src/daemon/tasks/row-status.ts"],
       bun,
       cache: null,
       cachedJob,
@@ -189,7 +189,7 @@ test("buildRoveFastTestJob wires socket env and forks pool when daemon files are
     assert.deepEqual(captured.cmds[0].env, { ROVE_INCLUDE_SOCKET: "1" })
     assert.ok(captured.cmds[0].args.includes("--pool"))
     assert.ok(captured.cmds[0].args.includes("forks"))
-    assert.ok(captured.cmds[0].args.includes("../rove-daemon/src/daemon/row-status.ts"))
+    assert.ok(captured.cmds[0].args.includes("../rove-daemon/src/daemon/tasks/row-status.ts"))
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -203,8 +203,8 @@ test("cloudUnitGateDecision skips web/docs/native-only PRs and triggers on rove 
   assert.equal(cloudUnitGateDecision(["packages/rove/test/render/sidebar.test.tsx"]).runTests, true)
   assert.equal(cloudUnitGateDecision(["packages/rove/test/behavior/tui-title.test.ts"]).runTests, true)
   assert.equal(cloudUnitGateDecision(["packages/rove-harness/pty-server.mjs"]).runTests, true)
-  assert.equal(cloudUnitGateDecision(["packages/rove-daemon/src/daemon/row-status.ts"]).runTests, true)
-  assert.equal(cloudUnitGateDecision(["packages/rove-web/src/transcript-data.ts"]).runTests, true)
+  assert.equal(cloudUnitGateDecision(["packages/rove-daemon/src/daemon/tasks/row-status.ts"]).runTests, true)
+  assert.equal(cloudUnitGateDecision(["packages/rove-web/src/transcript/transcript-data.ts"]).runTests, true)
   assert.equal(cloudUnitGateDecision(["docs/API-CONTRACT.md"]).runTests, true)
   assert.equal(cloudUnitGateDecision([".github/workflows/unit-gate.yml"]).runTests, true)
   assert.equal(cloudUnitGateDecision(["scripts/pre-pr-rove-tests.mjs"]).runTests, true)
@@ -213,12 +213,12 @@ test("cloudUnitGateDecision skips web/docs/native-only PRs and triggers on rove 
 test("a CLI-only diff runs the error table scan alongside its related tests", () => {
   const contract = "test/cli/api-error-codes-documented.test.ts"
   const cli = "packages/rove/src/cli/rove.ts"
-  const api = "packages/rove-api/src/cli/api/land-review.ts"
+  const api = "packages/rove-api/src/cli/api/review/land-review.ts"
   const dir = makeTree([`packages/rove/${contract}`, cli, api])
   try {
     for (const [source, target] of [
       [cli, "src/cli/rove.ts"],
-      [api, "../rove-api/src/cli/api/land-review.ts"],
+      [api, "../rove-api/src/cli/api/review/land-review.ts"],
     ]) {
       const plan = planRoveFastTests([source], dir)
       assert.deepEqual(plan.files, [target, contract])

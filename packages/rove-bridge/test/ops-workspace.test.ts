@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
+import { WORKSPACE_OPS } from "../src/ops/session/workspace.ts"
 import type { Args, BridgeApi } from "../src/ops/types.ts"
-import { WORKSPACE_OPS } from "../src/ops/workspace.ts"
 
 const TASK = "01M4756MVZKGC84R07M659BEJW"
 const SPLIT = { activeLeafId: "leaf-2", root: { kind: "leaf", id: "leaf-1" } }

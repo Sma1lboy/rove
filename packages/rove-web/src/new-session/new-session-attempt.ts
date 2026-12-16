@@ -1,0 +1,135 @@
+import { useCallback, useRef, useState } from "react"
+import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
+import { t } from "../i18n/index.ts"
+import type { AppModel } from "../model.ts"
+import { type NewSessionStart, newSession, toast } from "../ui.ts"
+import { keepDraft, promptDraft } from "./new-session-draft.ts"
+import { startError } from "./new-session-machine.tsx"
+import { sessionStarting } from "./opening-session.ts"
+
+type Args = Record<string, unknown>
+
+function startedBy(op: string, args: Args, result: unknown): readonly string[] {
+  if (args.at) return []
+  if (op === "tab.new") return typeof args.taskId === "string" ? [args.taskId] : []
+  if (op !== "task.spawn" || !result || typeof result !== "object" || !("taskIds" in result)) return []
+  return Array.isArray(result.taskIds) ? result.taskIds.filter((id) => typeof id === "string") : []
+}
+
+function resumable(client: BridgeClient, seed?: NewSessionStart) {
+  const opened = new Map<string, string>()
+  let uncertain = false
+  const request = async <T>(op: string, args: Args = {}): Promise<T> => {
+    if (seed && newSession.get() !== seed) throw new Error(t("dialog.cancel"))
+    const { title, prompt, ...target } = args
+    const key = JSON.stringify([op, target])
+    const taskId = opened.get(key)
+    try {
+      if (taskId) {
+        if (op !== "task.spawn" && op !== "tab.new") return { taskId } as T
+        const sent = await client.request<{ delivered: boolean }>("tab.send", { taskId, prompt })
+        if (!sent.delivered) throw new BridgeRequestError("BAD_RESULT", t("newSession.uncertain"))
+        return (op === "tab.new" ? sent : { taskIds: [taskId] }) as T
+      }
+      const result = await client.request<T>(op, args)
+      for (const id of startedBy(op, args, result)) sessionStarting(id)
+      if (
+        (op === "task.openScratch" || op === "task.openCheckout") &&
+        result &&
+        typeof result === "object" &&
+        "taskId" in result &&
+        typeof result.taskId === "string"
+      )
+        opened.set(key, result.taskId)
+      return result
+    } catch (err) {
+      if (err instanceof BridgeRequestError) {
+        const id = err.detail?.taskId
+        if (
+          (op === "task.spawn" || (op === "tab.new" && id === args.taskId)) &&
+          prompt &&
+          !args.agents &&
+          typeof id === "string" &&
+          [
+            "SESSION_FAILED",
+            "NOT_DELIVERED",
+            "ENGINE_LIMIT",
+            "ENGINE_ADMISSION_BUSY",
+            "ENGINE_ADMISSION_UNAVAILABLE",
+          ].includes(err.code)
+        )
+          opened.set(key, id)
+        else if (
+          ((op === "task.spawn" || op === "tab.new") && typeof id === "string") ||
+          ["NOT_CONNECTED", "BAD_RESULT", "PARTIAL_FANOUT"].includes(err.code)
+        )
+          uncertain = true
+      }
+      throw err
+    }
+  }
+  return { request, uncertain: () => uncertain }
+}
+
+export function useSessionAttempt(client: BridgeClient, seed?: NewSessionStart) {
+  const [writes] = useState(() => resumable(client, seed))
+  const pending = useRef(false)
+  const [busy, setBusy] = useState(false)
+  const [error, show] = useState<string | null>(null)
+  const [retry, setRetry] = useState<{ at?: Date } | null>(null)
+  const setError = useCallback((message: string | null) => {
+    setRetry(null)
+    show(message)
+  }, [])
+  const run = async (start: (at?: Date) => Promise<void>, at?: Date) => {
+    if (pending.current || writes.uncertain()) return
+    pending.current = true
+    setError(null)
+    setBusy(true)
+    try {
+      await start(at)
+    } catch (err) {
+      show(startError(err))
+      if (!writes.uncertain()) setRetry(at ? { at } : {})
+    } finally {
+      pending.current = false
+      setBusy(false)
+    }
+  }
+  const blocked = writes.uncertain()
+  return {
+    run,
+    request: writes.request,
+    busy,
+    blocked,
+    error: blocked ? t("newSession.uncertain") : error,
+    setError,
+    retry,
+  }
+}
+
+export function useLeaveOnOpen(model: AppModel, seed: NewSessionStart, clear: () => void) {
+  const typed = useRef<string | null>(null)
+  const open = (id: string, prompt: string) => {
+    if (!seed.retryOf) {
+      typed.current = prompt
+      keepDraft("")
+      clear()
+      if (newSession.get() === seed) newSession.set(null)
+      model.selectWhenListed(id)
+    }
+    return model.markOpening(id)
+  }
+  const guard =
+    (start: (at?: Date) => Promise<void>) =>
+    async (at?: Date): Promise<void> => {
+      try {
+        await start(at)
+      } catch (err) {
+        if (typed.current === null) throw err
+        if (!promptDraft()) keepDraft(typed.current)
+        toast(startError(err), "error")
+      }
+    }
+  return { open, guard, left: () => typed.current !== null }
+}

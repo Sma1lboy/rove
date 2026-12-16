@@ -3,8 +3,8 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync }
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { absPath, isAbsPath } from "../src/ops/args.ts"
-import { type TaskOpsDeps, reorderDaemonTab, taskOps } from "../src/ops/taskops.ts"
-import { taskOpDeps } from "../src/ops/tasks-shared.ts"
+import { type TaskOpsDeps, reorderDaemonTab, taskOps } from "../src/ops/tasks/taskops.ts"
+import { taskOpDeps } from "../src/ops/tasks/tasks-shared.ts"
 import { ENGINES, T, fakeApi, isolateTaskOpDeps } from "./task-ops-harness.ts"
 
 isolateTaskOpDeps()

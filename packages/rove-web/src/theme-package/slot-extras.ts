@@ -14,16 +14,16 @@ import type {
 } from "@sma1lboy/rove-core/theme/package/index.ts"
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { isBot } from "../bots.ts"
-import { everyVisible } from "../every-visible.ts"
-import { answerGate } from "../inbox-peek.ts"
+import { isBot } from "../bots/bots.ts"
+import { answerGate } from "../inbox/inbox-peek.ts"
+import { everyVisible } from "../lib/every-visible.ts"
+import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import { type AppModel, selectedRow } from "../model.ts"
-import type { Mode } from "../prefs-theme.ts"
-import { stateOf } from "../rail-states.ts"
-import { lastReply, requestRemembered } from "../remembered.ts"
+import { stateOf } from "../rail/rail-states.ts"
+import type { Mode } from "../settings/prefs-theme.ts"
 import { useStore } from "../store.ts"
-import { EMPTY, type ReadReply, addPage } from "../transcript-data.ts"
-import { useTranscript } from "../transcript-load.ts"
+import { EMPTY, type ReadReply, addPage } from "../transcript/transcript-data.ts"
+import { useTranscript } from "../transcript/transcript-load.ts"
 import { engineColorForPack } from "./apply.ts"
 
 const POLL_MS = 15_000
@@ -245,6 +245,35 @@ export function slotDataKinds(manifest: ThemePackageManifest | undefined, slot: 
   return spec.data ?? (slot === "panel.section" ? ["commits", "sessions"] : [])
 }
 
+function toSlotTranscript(
+  state: ReturnType<typeof useTranscript>["state"],
+): readonly SlotTranscriptEntry[] | undefined {
+  if (state.kind !== "ready") return undefined
+  const { entries, failed, outputs, ended, thoughts } = state.transcript
+  const drawn = new Set(entries.map((entry) => entry.index))
+  const alone = [...thoughts].flatMap(([index, thought]) =>
+    drawn.has(index) ? [] : [{ index, role: "assistant" as const, at: thought.at, text: "", tools: [] }],
+  )
+  return [...entries, ...alone]
+    .sort((x, y) => x.index - y.index)
+    .map((entry) => ({
+      index: entry.index,
+      role: entry.role,
+      at: ms(entry.at),
+      text: entry.text,
+      thinking: thoughts.get(entry.index)?.text,
+      tools: entry.tools.map((tool) => ({
+        id: tool.callId,
+        name: tool.name,
+        summary: tool.summary,
+        failed: failed.has(tool.callId),
+        input: tool.input,
+        output: outputs.get(tool.callId),
+        endedAt: ms(ended.get(tool.callId)) || undefined,
+      })),
+    }))
+}
+
 export function useSlotExtras(
   model: AppModel,
   kinds: readonly SlotDataKind[],
@@ -286,32 +315,7 @@ export function useSlotExtras(
     60_000,
   )
   const loaded = useTranscript(model, want("transcript") && taskId ? taskId : "", want("transcript"), isBot(task))
-  const transcript = useMemo((): readonly SlotTranscriptEntry[] | undefined => {
-    if (loaded.state.kind !== "ready") return undefined
-    const { entries, failed, outputs, ended, thoughts } = loaded.state.transcript
-    const drawn = new Set(entries.map((entry) => entry.index))
-    const alone = [...thoughts].flatMap(([index, thought]) =>
-      drawn.has(index) ? [] : [{ index, role: "assistant" as const, at: thought.at, text: "", tools: [] }],
-    )
-    return [...entries, ...alone]
-      .sort((x, y) => x.index - y.index)
-      .map((entry) => ({
-        index: entry.index,
-        role: entry.role,
-        at: ms(entry.at),
-        text: entry.text,
-        thinking: thoughts.get(entry.index)?.text,
-        tools: entry.tools.map((tool) => ({
-          id: tool.callId,
-          name: tool.name,
-          summary: tool.summary,
-          failed: failed.has(tool.callId),
-          input: tool.input,
-          output: outputs.get(tool.callId),
-          endedAt: ms(ended.get(tool.callId)) || undefined,
-        })),
-      }))
-  }, [loaded.state])
+  const transcript = useMemo(() => toSlotTranscript(loaded.state), [loaded.state])
 
   const rows = payload?.tasks ?? []
   const activity = useActivity(model, want("activity") ? rows : null)

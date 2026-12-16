@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { BackgroundCommand } from "@sma1lboy/rove-core/types/engine.ts"
-import { type BackgroundDeps, type Holder, backgroundOps, parseLsof } from "../src/ops/background.ts"
+import { type BackgroundDeps, type Holder, backgroundOps, parseLsof } from "../src/ops/session/background.ts"
 import { T, fakeApi } from "./task-ops-harness.ts"
 
 const NOW = Date.parse("2026-01-01T01:00:00Z")

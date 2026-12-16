@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, jest, test } from "bun:test"
-import { TaskFeed } from "../src/feed.ts"
-import type { TasksPayload } from "../src/protocol.ts"
+import { TaskFeed } from "../src/feeds/feed.ts"
+import type { TasksPayload } from "../src/transport/protocol.ts"
 
 const rows = (id: string) => ({ tasks: [{ id }], attention: [], gates: [] }) as unknown as TasksPayload
 const settle = () => Promise.resolve().then().then().then()

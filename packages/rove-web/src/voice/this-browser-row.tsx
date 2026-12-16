@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { t } from "../i18n/index.ts"
-import { isTouch } from "../key-hints.ts"
+import { isTouch } from "../keys/key-hints.ts"
 import { useStore } from "../store.ts"
 import { Button } from "../ui/button.tsx"
 import { Choice, Row } from "../ui/settings-rows.tsx"

@@ -1,7 +1,6 @@
 /** @jsxImportSource @opentui/react */
 
-import { TextAttributes } from "@opentui/core"
-import type { ScrollBoxRenderable } from "@opentui/core"
+import { type ScrollBoxRenderable, TextAttributes } from "@opentui/core"
 import {
   CURRENT_VERSION,
   type ReleaseNotesRangeItem,
@@ -12,6 +11,7 @@ import { useEffect, useRef, useState } from "react"
 import { useTheme } from "../context/theme"
 import { currentLang, useT } from "../i18n"
 import { useBindings } from "../lib/keymap"
+import { useScrollBoxControls } from "../lib/use-scroll-box"
 import { type DialogContext, useDialog, useDialogPaddingX } from "../ui/dialog"
 import { ReleaseNotesBody } from "./release-notes"
 
@@ -39,28 +39,10 @@ export function WhatsNewDialogView(props: {
     }
   }, [props.from, props.fetchNotes])
 
-  const scrollRef = useRef<ScrollBoxRenderable | null>(null)
-  const scrollBy = (lines: number): void => {
-    const scroll = scrollRef.current
-    if (!scroll) return
-    scroll.scrollTo({ x: 0, y: Math.max(0, scroll.scrollTop + lines) })
-  }
-  const scrollToEdge = (edge: "top" | "bottom"): void => {
-    const scroll = scrollRef.current
-    if (!scroll) return
-    scroll.scrollTo({ x: 0, y: edge === "top" ? 0 : Number.MAX_SAFE_INTEGER })
-  }
+  const { scrollRef, scrollBindings } = useScrollBoxControls()
 
   useBindings(() => ({
-    bindings: [
-      { key: "q", cmd: props.onClose },
-      { key: "up", cmd: () => scrollBy(-1) },
-      { key: "down", cmd: () => scrollBy(1) },
-      { key: "pageup", cmd: () => scrollBy(-(scrollRef.current?.viewport.height ?? 10)) },
-      { key: "pagedown", cmd: () => scrollBy(scrollRef.current?.viewport.height ?? 10) },
-      { key: "home", cmd: () => scrollToEdge("top") },
-      { key: "end", cmd: () => scrollToEdge("bottom") },
-    ],
+    bindings: [{ key: "q", cmd: props.onClose }, ...scrollBindings],
   }))
 
   const url = notes[0]?.url ?? releasePageUrl(CURRENT_VERSION)

@@ -1,8 +1,8 @@
 /** @jsxImportSource @opentui/react */
 import { afterEach, describe, expect, it } from "bun:test"
-import { EmptyWorkspacePane } from "../../src/tui-react/workspace/empty-workspace-pane"
-import { resetTabsSyncForTests } from "../../src/tui-react/workspace/tabs-sync"
-import { tabsByTask } from "../../src/tui-react/workspace/terminal-tabs-shared"
+import { EmptyWorkspacePane } from "../../src/tui-react/workspace/panes/empty-workspace-pane"
+import { resetTabsSyncForTests } from "../../src/tui-react/workspace/tabs/tabs-sync"
+import { tabsByTask } from "../../src/tui-react/workspace/tabs/terminal-tabs-shared"
 import { type TabsSyncDaemon, attachTabsDaemon, untilDaemon } from "../tui-react/tabs-sync-daemon"
 import { act, renderComponent, settle } from "./harness"
 

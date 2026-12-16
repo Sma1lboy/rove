@@ -1,0 +1,190 @@
+import type { en as tasksEn } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
+import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
+import { groupMenu } from "../bots/bot-group-dialog.tsx"
+import { GroupRailRows, withGroupRows } from "../bots/bot-group-rows.tsx"
+import { botNeedsCount, isBot } from "../bots/bots.ts"
+import { t } from "../i18n/index.ts"
+import { rowCloud, type useMachines } from "../machines/machines-view.tsx"
+import type { AppModel } from "../model.ts"
+import type { useEngineIcons } from "../sessions/engine-icons.ts"
+import { enterWorkspace } from "../shell/layout.ts"
+import { paneEdits } from "../split/split-actions.tsx"
+import { openMenu, startNewUngrouped } from "../ui.ts"
+import { BotArrival } from "./rail-arrive.tsx"
+import { treeGuides } from "./rail-blocks.ts"
+import type { useRowDrag } from "./rail-drag.ts"
+import { mostUrgentStatus } from "./rail-glyphs.ts"
+import { PaneRowView, openPane } from "./rail-pane-row.tsx"
+import { PhoneRailRow } from "./rail-phone.tsx"
+import { ungroupItem } from "./rail-pick.tsx"
+import { RoundRowView } from "./rail-round-row.tsx"
+import type { RowHandlers } from "./rail-row-handlers.ts"
+import { RailRow } from "./rail-row.tsx"
+import { rowRepo } from "./rail-states.ts"
+import { BOTS_KEY, type NavRow } from "./rail.ts"
+import { rowSwipe } from "./row-actions.tsx"
+
+export function RailRowList(props: {
+  model: AppModel
+  narrow: boolean
+  rows: readonly NavRow[]
+  allTasks: readonly TaskRow[]
+  gates?: TasksPayload["gates"]
+  byId: ReadonlyMap<string, TaskRow>
+  machines: ReturnType<typeof useMachines>
+  words: typeof tasksEn.machine
+  byState: boolean
+  tabs: ReturnType<AppModel["tabs"]["get"]>
+  engineIcons: ReturnType<typeof useEngineIcons>
+  activeTaskId: string | null
+  selectedTabId: string | null
+  cursor: string | null
+  dragging: string | null
+  offline: ReadonlySet<string>
+  collapsed: ReadonlySet<string>
+  searchQuery: string
+  groupCounts: ReadonlyMap<string, number>
+  dragProps: ReturnType<typeof useRowDrag>["props"]
+  place: ReturnType<ReturnType<typeof useRowDrag>["places"]>["place"]
+  picked: ReadonlySet<string>
+  moving: boolean
+  newBotGroup: () => void
+  openBotInbox: (botId: string) => void
+  handlersFor: (rowId: string) => RowHandlers
+  setCursor: (id: string) => void
+}) {
+  const {
+    model,
+    narrow,
+    rows,
+    allTasks,
+    gates,
+    byId,
+    machines,
+    words,
+    byState,
+    tabs,
+    engineIcons,
+    activeTaskId,
+    selectedTabId,
+    cursor,
+    dragging,
+    offline,
+    collapsed,
+    searchQuery,
+    groupCounts,
+    dragProps,
+    place,
+    picked,
+    moving,
+    newBotGroup,
+    openBotInbox,
+    handlersFor,
+    setCursor,
+  } = props
+  const Row = narrow ? PhoneRailRow : RailRow
+  const railRow = (row: Exclude<NavRow, { kind: "pane" | "round" }>, i: number) => (
+    <Row
+      key={row.id}
+      row={row}
+      guides={row.kind === "task" && row.depth > 1 ? treeGuides(rows, i) : undefined}
+      cloud={rowCloud(row, machines, words)}
+      repo={byState && row.kind === "task" && row.depth === 1 ? rowRepo(row.task) : undefined}
+      tabs={row.kind === "task" ? tabs[row.task.id] : undefined}
+      engineIcon={row.kind === "task" ? engineIcons.get(row.task.engine?.id ?? "") : undefined}
+      selected={row.id === activeTaskId}
+      cursor={row.id === cursor && dragging === null}
+      stale={row.machine !== undefined && offline.has(row.machine)}
+      collapsed={(row.kind === "project" || row.kind === "state") && collapsed.has(row.id)}
+      count={groupCounts.get(row.id)}
+      drag={dragProps(row)}
+      swipe={
+        narrow && row.kind === "task" && row.machine === undefined && !row.task.archived
+          ? rowSwipe(model, row.task)
+          : undefined
+      }
+      dragging={dragging === row.id}
+      place={place(row)}
+      onNewTask={
+        row.kind === "project" ? (row.noProject ? startNewUngrouped : handlersFor(row.id).onNewTask) : undefined
+      }
+      onNewGroup={row.id === `project:${BOTS_KEY}` ? newBotGroup : undefined}
+      moving={
+        picked.has(row.id) || (moving && row.machine === undefined && row.kind !== "project" && row.id === cursor)
+      }
+      prTasks={
+        row.kind === "task" && row.fold?.collapsed
+          ? [row.task, ...row.fold.descendantIds.flatMap((id) => byId.get(id) ?? [])]
+          : undefined
+      }
+      rollup={
+        row.kind === "task" && row.fold?.collapsed
+          ? mostUrgentStatus([row.task, ...row.fold.descendantIds.flatMap((id) => byId.get(id) ?? [])])
+          : undefined
+      }
+      asks={row.kind === "task" && isBot(row.task) ? botNeedsCount(row.task, allTasks, gates) : undefined}
+      onAsks={openBotInbox}
+      onToggleFold={handlersFor(row.id).onToggleFold}
+      onClick={handlersFor(row.id).onClick}
+      onWarm={row.kind === "task" && isBot(row.task) ? handlersFor(row.id).onWarm : undefined}
+      onMenu={handlersFor(row.id).onMenu}
+    />
+  )
+
+  return withGroupRows(
+    rows.map((row, i) =>
+      row.kind === "round" ? (
+        <RoundRowView
+          key={row.id}
+          row={row}
+          guides={row.depth > 1 ? treeGuides(rows, i) : undefined}
+          repo={byState && row.depth === 1 ? rowRepo(row.tasks[0]) : undefined}
+          cursor={row.id === cursor}
+          place={place(row)}
+          onClick={() => setCursor(row.id)}
+          onMenu={
+            row.tasks[0]?.groupTitle === undefined
+              ? undefined
+              : (e) => openMenu(e, ungroupItem(model, row.tasks, t("menu.ungroupAll")))
+          }
+        />
+      ) : row.kind === "pane" ? (
+        <PaneRowView
+          key={row.id}
+          selectedTabId={row.task.id === activeTaskId ? selectedTabId : null}
+          row={row}
+          guides={treeGuides(rows, i)}
+          cursor={row.id === cursor}
+          place={place(row)}
+          onClick={() => {
+            setCursor(row.id)
+            openPane(model, row)
+            enterWorkspace()
+          }}
+          onMenu={(e) => {
+            setCursor(row.id)
+            openMenu(e, paneEdits(model, row.task.id, row.tab, row.leaf))
+          }}
+        />
+      ) : row.kind === "task" && isBot(row.task) && row.machine === undefined ? (
+        <BotArrival key={row.id} model={model} taskId={row.task.id}>
+          {railRow(row, i)}
+        </BotArrival>
+      ) : (
+        railRow(row, i)
+      ),
+    ),
+    rows,
+    collapsed,
+    searchQuery,
+    (query) => (
+      <GroupRailRows
+        key="bot-groups"
+        model={model}
+        query={query}
+        task={(id) => byId.get(id)}
+        menu={(e, group) => openMenu(e, groupMenu(model, group))}
+      />
+    ),
+  )
+}

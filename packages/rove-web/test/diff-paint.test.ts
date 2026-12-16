@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test"
-import { drawCount } from "../src/diff-line.tsx"
-import { paint, pairRows, searchHits, wordRanges } from "../src/diff-paint.ts"
-import { highlightLines } from "../src/diff-syntax-prism.ts"
-import { syntaxJobs } from "../src/diff-syntax.ts"
-import { parseUnifiedDiff } from "../src/diff.ts"
+import { drawCount } from "../src/diff/diff-line.tsx"
+import { paint, pairRows, searchHits, wordRanges } from "../src/diff/diff-paint.ts"
+import { highlightLines } from "../src/diff/diff-syntax-prism.ts"
+import { syntaxJobs } from "../src/diff/diff-syntax.ts"
+import { parseUnifiedDiff } from "../src/diff/diff.ts"
 
 const DIFF = `diff --git a/src/a.ts b/src/a.ts
 @@ -1,4 +1,4 @@

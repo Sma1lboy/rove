@@ -6,7 +6,7 @@ import {
   activateWorkspaceTask,
   activationErrorMessage,
   firstSelectableTask,
-} from "../../src/tui-react/workspace/use-task-selection"
+} from "../../src/tui-react/workspace/hooks/use-task-selection"
 
 function task(id: string, worktreePath: string): Task {
   return {

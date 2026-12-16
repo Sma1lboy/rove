@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { liveToolBrief, ownFileBrief, roveApiBrief } from "../src/rove-api-brief.ts"
+import { liveToolBrief, ownFileBrief, roveApiBrief } from "../src/mods/rove-api-brief.ts"
 
 const titles = (id: string) => (id === "T1" ? "bot2" : undefined)
 const brief = (command: string) => roveApiBrief({ command }, titles)

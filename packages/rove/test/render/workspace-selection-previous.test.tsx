@@ -9,7 +9,10 @@ import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { useState } from "react"
-import { type WorkspaceSelection, useWorkspaceSelection } from "../../src/tui-react/workspace/use-workspace-selection"
+import {
+  type WorkspaceSelection,
+  useWorkspaceSelection,
+} from "../../src/tui-react/workspace/hooks/use-workspace-selection"
 import { act, renderComponent } from "./harness"
 
 function task(id: string, over: Partial<Task> = {}): Task {

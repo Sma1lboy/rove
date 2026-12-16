@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { ProbeAnswers } from "../src/use-frame-probe.ts"
+import { ProbeAnswers } from "../src/lib/use-frame-probe.ts"
 
 const PAGE = "https://example.com/page"
 const OK = { reachable: true, frameable: true }

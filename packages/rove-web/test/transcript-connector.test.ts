@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test"
 import type { HeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { sentLine } from "@sma1lboy/rove-core/lib/connector-sent.ts"
-import { liveQuiet, unsettled } from "../src/headless-live.ts"
-import { EMPTY, addPage, entryCopyText, visibleEntries } from "../src/transcript-data.ts"
+import { liveQuiet, unsettled } from "../src/transcript/headless-live.ts"
+import { EMPTY, addPage, entryCopyText, visibleEntries } from "../src/transcript/transcript-data.ts"
 
 test("a message that came through a connector is a user entry holding what the person wrote and who they are", () => {
   const via = { connector: "weixin", owner: false, sender: "wang", text: "在吗" } as const

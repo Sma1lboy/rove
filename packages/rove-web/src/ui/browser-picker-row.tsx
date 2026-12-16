@@ -1,4 +1,4 @@
-import type { DesktopBrowserImportSourceId } from "../desktop-browser.ts"
+import type { DesktopBrowserImportSourceId } from "../browser/desktop-browser.ts"
 import { BrowserLogo } from "./browser-logo.tsx"
 import { CheckRow, type PickProps } from "./check-row.tsx"
 

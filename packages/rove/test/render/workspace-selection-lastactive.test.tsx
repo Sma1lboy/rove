@@ -8,7 +8,7 @@ import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orc
 import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
-import { useWorkspaceSelection } from "../../src/tui-react/workspace/use-workspace-selection"
+import { useWorkspaceSelection } from "../../src/tui-react/workspace/hooks/use-workspace-selection"
 import { act, renderComponent } from "./harness"
 
 function task(id: string): Task {

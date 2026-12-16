@@ -1,11 +1,9 @@
 import { afterAll, afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
-import { type Attachment, withRefs } from "../src/attachments.tsx"
 import type { BridgeClient } from "../src/bridge.ts"
 import type { AppModel } from "../src/model.ts"
-import { deliver, outbox } from "../src/outbox.tsx"
 import { createStore } from "../src/store.ts"
-import { TermComposer } from "../src/term-composer.tsx"
+import { TermComposer } from "../src/terminal/term-composer.tsx"
 import {
   draftKey,
   getDraft,
@@ -14,7 +12,9 @@ import {
   insertSpacing,
   restoreDrafts,
   setDraft,
-} from "../src/term-drafts.ts"
+} from "../src/terminal/term-drafts.ts"
+import { type Attachment, withRefs } from "../src/transcript/attachments.tsx"
+import { deliver, outbox } from "../src/transcript/outbox.tsx"
 import { focusedComposer } from "../src/voice/ctrl-dictation.tsx"
 import { setVoiceAvailable } from "../src/voice/dictation-button.tsx"
 import { Dictation } from "../src/voice/dictation.ts"

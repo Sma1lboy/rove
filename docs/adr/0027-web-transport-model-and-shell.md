@@ -44,4 +44,4 @@
 
 ## Consequences
 
-`AppModel` relies on `task.tabStatus` keys to notice tab list changes and on `4401` remaining aligned with `SIGNED_OUT_CLOSE_CODE` in `packages/rove-bridge/src/credential-sockets.ts`. Moving or renaming `.xterm`, `.overlay`, `.menu`, or `.split-leaf.is-active` requires updating `esc-interrupt.ts`, `leave.ts`, `focus-trap.ts`, and `pane-focus.ts` together.
+`AppModel` relies on `task.tabStatus` keys to notice tab list changes and on `4401` remaining aligned with `SIGNED_OUT_CLOSE_CODE` in `packages/rove-bridge/src/auth/credential-sockets.ts`. Moving or renaming `.xterm`, `.overlay`, `.menu`, or `.split-leaf.is-active` requires updating `esc-interrupt.ts`, `leave.ts`, `focus-trap.ts`, and `pane-focus.ts` together.

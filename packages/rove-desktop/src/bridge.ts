@@ -1,9 +1,9 @@
 import { type ChildProcess, execFile, spawn, spawnSync } from "node:child_process"
-import { constants, accessSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
+import { readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { createServer } from "node:net"
 import { homedir } from "node:os"
 import { delimiter, dirname, join } from "node:path"
-import { wrapSpawnWithDisclaim } from "./disclaim"
+import { isExecutable, wrapSpawnWithDisclaim } from "./disclaim"
 
 const WINDOWS = process.platform === "win32"
 
@@ -36,16 +36,6 @@ export interface Started {
   readonly pid?: number
   stop(): void
   onExit(fn: () => void): void
-}
-
-function isExecutable(path: string): boolean {
-  if (!existsSync(path)) return false
-  try {
-    accessSync(path, constants.X_OK)
-    return true
-  } catch {
-    return false
-  }
 }
 
 function searchDirs(): string[] {

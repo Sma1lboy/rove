@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { addForkTab } from "@/tui-react/workspace/fork-chat-tab"
+import { addForkTab } from "@/tui-react/workspace/handoff/fork-chat-tab"
 import { encodeCwd } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
 import {
   liveSourceProtocol,

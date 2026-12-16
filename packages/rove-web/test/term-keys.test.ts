@@ -7,7 +7,7 @@ import {
   isShiftEnter,
   keyPages,
   macDeleteKey,
-} from "../src/term-keys.ts"
+} from "../src/terminal/term-keys.ts"
 
 test("Shift+Enter is the engine's newline, but not as an IME commit or with another modifier", () => {
   const press = {

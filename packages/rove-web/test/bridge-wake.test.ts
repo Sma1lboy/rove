@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { BridgeClient } from "../src/bridge.ts"
-import { PART_BYTES, storeAttachment } from "../src/kanban-attach.ts"
+import { PART_BYTES, storeAttachment } from "../src/kanban/kanban-attach.ts"
 
 class FakeSocket {
   static readonly OPEN = 1

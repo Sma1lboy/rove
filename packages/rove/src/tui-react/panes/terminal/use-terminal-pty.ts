@@ -63,6 +63,97 @@ export interface UseTerminalPtyResult {
   forceReacquire: (cwd: string, taskId: string, geometry: { cols: number; rows: number }, expected?: TaskPty) => void
 }
 
+function capturePtyFrame(pty: TaskPty): TerminalFrame {
+  return {
+    snapshot: pty.capture(),
+    cursor: pty.captureCursor(),
+    snapshotWindow: pty.captureWindow(),
+    wrapped: pty.captureWrapped?.() ?? NO_WRAP,
+  }
+}
+
+function buildPtyLaunchOpts(
+  geometry: { cols: number; rows: number },
+  latest: UseTerminalPtyOpts,
+  scheduleRefresh: ReturnType<typeof terminalFrameScheduler>,
+  includeMachine: boolean,
+) {
+  return {
+    ...geometry,
+    command: latest.command,
+    initialInput: latest.initialInput,
+    firstMessage: latest.firstMessage,
+    engineBin: latest.engineBin,
+    defaultColors: latest.defaultColors,
+    alternateScreenStyleRewrites: latest.alternateScreenStyleRewrites,
+    scheduleRefresh,
+    ...(includeMachine && latest.machine ? { machine: latest.machine } : {}),
+  }
+}
+
+function subscribePtyEvents(
+  pty: TaskPty,
+  frameRef: { current: TerminalFrame },
+  onFrameRef: { readonly current: UseTerminalPtyOpts["onFrame"] },
+  onExitRef: { readonly current: UseTerminalPtyOpts["onExit"] },
+  setSnapshot: (rows: readonly TerminalRow[]) => void,
+  setCursor: (cursor: CursorPos | null) => void,
+  setExited: (exited: boolean) => void,
+): () => void {
+  const unsubscribeExit = pty.onExit(() => {
+    setExited(true)
+    onExitRef.current?.({ deadOnAttach: pty.deadOnAttach === true })
+  })
+  const unsubscribe = pty.onData((snap, c, window, wrapped) => {
+    const next: TerminalFrame = {
+      snapshot: snap,
+      cursor: c,
+      snapshotWindow: window,
+      wrapped: wrapped ?? NO_WRAP,
+    }
+    frameRef.current = next
+    if (onFrameRef.current?.(next, pty)) return
+    setSnapshot(snap)
+    setCursor(c)
+  })
+  try {
+    const next = capturePtyFrame(pty)
+    frameRef.current = next
+    if (!onFrameRef.current?.(next, pty)) {
+      if (next.snapshot.length > 0) setSnapshot(next.snapshot)
+      setCursor(next.cursor)
+    }
+  } catch {}
+  return () => {
+    unsubscribeExit()
+    unsubscribe()
+  }
+}
+
+function tryAcquireAndPrimePty(
+  taskId: string,
+  cwd: string,
+  geometry: { cols: number; rows: number },
+  latest: UseTerminalPtyOpts,
+  scheduleRefresh: ReturnType<typeof terminalFrameScheduler>,
+): { ok: true; handle: TaskPty; primed: TerminalFrame } | { ok: false; error: string } {
+  let handle: TaskPty
+  try {
+    handle = latest.registry.acquire(taskId, cwd, buildPtyLaunchOpts(geometry, latest, scheduleRefresh, true))
+  } catch (err) {
+    return { ok: false, error: errorMessage(err) }
+  }
+  let primed: TerminalFrame = EMPTY_FRAME
+  if (!handle.killed) {
+    try {
+      primed = capturePtyFrame(handle)
+    } catch {
+      primed = EMPTY_FRAME
+    }
+  }
+  return { ok: true, handle, primed }
+}
+
 export function useTerminalPty(opts: UseTerminalPtyOpts): UseTerminalPtyResult {
   const scheduleRefreshRef = useLatest(terminalFrameScheduler(useRenderer()))
   const [pty, setPty] = useState<TaskPty | null>(null)
@@ -71,21 +162,9 @@ export function useTerminalPty(opts: UseTerminalPtyOpts): UseTerminalPtyResult {
   const [, setSnapshot] = useDedupedState<readonly TerminalRow[]>(NO_ROWS)
   const [, setCursor] = useDedupedState<CursorPos | null>(null)
   const [exited, setExited] = useDedupedState(false)
-
-  const commandRef = useLatest(opts.command)
-  const machineRef = useLatest(opts.machine)
-  const initialInputRef = useLatest(opts.initialInput)
-  const firstMessageRef = useLatest(opts.firstMessage)
-  const engineBinRef = useLatest(opts.engineBin)
-  const defaultColorsRef = useLatest(opts.defaultColors)
-  const alternateScreenStyleRewritesRef = useLatest(opts.alternateScreenStyleRewrites)
-  const bodyGeometryRef = useLatest(opts.bodyGeometry)
-  const registryRef = useLatest(opts.registry)
+  const optsRef = useLatest(opts)
   const onExitRef = useLatest(opts.onExit)
   const onFrameRef = useLatest(opts.onFrame)
-  const onFreshPtyRef = useLatest(opts.onFreshPty)
-  const cwdRef = useLatest(opts.cwd)
-  const taskIdRef = useLatest(opts.taskId)
 
   const geometryReady = opts.bodyGeometry !== null
   const cwd = opts.cwd
@@ -104,46 +183,21 @@ export function useTerminalPty(opts: UseTerminalPtyOpts): UseTerminalPtyResult {
       setAcquireError(null)
       return
     }
-    const geometry = bodyGeometryRef.current
+    const latest = optsRef.current
+    const geometry = latest.bodyGeometry
     if (!geometry) return
-    let handle: TaskPty
-    try {
-      handle = registryRef.current.acquire(taskId, cwd, {
-        ...geometry,
-        command: commandRef.current,
-        initialInput: initialInputRef.current,
-        firstMessage: firstMessageRef.current,
-        engineBin: engineBinRef.current,
-        defaultColors: defaultColorsRef.current,
-        alternateScreenStyleRewrites: alternateScreenStyleRewritesRef.current,
-        scheduleRefresh: scheduleRefreshRef.current,
-        ...(machineRef.current ? { machine: machineRef.current } : {}),
-      })
-    } catch (err) {
-      const message = errorMessage(err)
-      setAcquireError(message)
+    const acquired = tryAcquireAndPrimePty(taskId, cwd, geometry, latest, scheduleRefreshRef.current)
+    if (!acquired.ok) {
+      setAcquireError(acquired.error)
       setPty(null)
       setFrameAndCommit(EMPTY_FRAME)
       return
     }
     setAcquireError(null)
-    let primed: TerminalFrame = EMPTY_FRAME
-    if (!handle.killed) {
-      try {
-        primed = {
-          snapshot: handle.capture(),
-          cursor: handle.captureCursor(),
-          snapshotWindow: handle.captureWindow(),
-          wrapped: handle.captureWrapped?.() ?? NO_WRAP,
-        }
-      } catch {
-        primed = EMPTY_FRAME
-      }
-    }
-    setFrameAndCommit(primed)
-    setExited(handle.killed)
-    setPty(handle)
-    onFreshPtyRef.current()
+    setFrameAndCommit(acquired.primed)
+    setExited(acquired.handle.killed)
+    setPty(acquired.handle)
+    latest.onFreshPty()
   }, [cwd, taskId, geometryReady, setFrameAndCommit])
 
   useEffect(() => {
@@ -154,65 +208,23 @@ export function useTerminalPty(opts: UseTerminalPtyOpts): UseTerminalPtyResult {
       onExitRef.current?.({ deadOnAttach: pty.deadOnAttach === true })
       return
     }
-    const unsubscribeExit = pty.onExit(() => {
-      setExited(true)
-      onExitRef.current?.({ deadOnAttach: pty.deadOnAttach === true })
-    })
-    const unsubscribe = pty.onData((snap, c, window, wrapped) => {
-      const next: TerminalFrame = {
-        snapshot: snap,
-        cursor: c,
-        snapshotWindow: window,
-        wrapped: wrapped ?? NO_WRAP,
-      }
-      frameRef.current = next
-      if (onFrameRef.current?.(next, pty)) return
-      setSnapshot(snap)
-      setCursor(c)
-    })
-    try {
-      const initial = pty.capture()
-      const next: TerminalFrame = {
-        snapshot: initial,
-        cursor: pty.captureCursor(),
-        snapshotWindow: pty.captureWindow(),
-        wrapped: pty.captureWrapped?.() ?? NO_WRAP,
-      }
-      frameRef.current = next
-      if (!onFrameRef.current?.(next, pty)) {
-        if (initial.length > 0) setSnapshot(initial)
-        setCursor(next.cursor)
-      }
-    } catch {}
-    return () => {
-      unsubscribeExit()
-      unsubscribe()
-    }
+    return subscribePtyEvents(pty, frameRef, onFrameRef, onExitRef, setSnapshot, setCursor, setExited)
   }, [pty])
 
   const forceReacquire = useCallback(
     (nextCwd: string, nextTaskId: string, geometry: { cols: number; rows: number }, expected?: TaskPty): void => {
+      const latest = optsRef.current
       try {
-        const opts = {
-          ...geometry,
-          command: commandRef.current,
-          initialInput: initialInputRef.current,
-          firstMessage: firstMessageRef.current,
-          engineBin: engineBinRef.current,
-          defaultColors: defaultColorsRef.current,
-          alternateScreenStyleRewrites: alternateScreenStyleRewritesRef.current,
-          scheduleRefresh: scheduleRefreshRef.current,
-        }
+        const launchOpts = buildPtyLaunchOpts(geometry, latest, scheduleRefreshRef.current, false)
         const fresh = expected
-          ? registryRef.current.resetIfCurrent(nextTaskId, expected, nextCwd, opts)
-          : registryRef.current.reset(nextTaskId, nextCwd, opts)
+          ? latest.registry.resetIfCurrent(nextTaskId, expected, nextCwd, launchOpts)
+          : latest.registry.reset(nextTaskId, nextCwd, launchOpts)
         if (!fresh) return
         setPty(fresh)
         setFrameAndCommit(EMPTY_FRAME)
-        onFreshPtyRef.current()
+        latest.onFreshPty()
       } catch (err) {
-        const message = errorMessage(err)
-        setAcquireError(message)
+        setAcquireError(errorMessage(err))
         setPty(null)
         setFrameAndCommit(EMPTY_FRAME)
       }
@@ -227,9 +239,7 @@ export function useTerminalPty(opts: UseTerminalPtyOpts): UseTerminalPtyResult {
       resetMountedRef.current = true
       return
     }
-    const nextCwd = cwdRef.current
-    const nextTaskId = taskIdRef.current
-    const geometry = bodyGeometryRef.current
+    const { cwd: nextCwd, taskId: nextTaskId, bodyGeometry: geometry } = optsRef.current
     if (nextCwd && nextTaskId && geometry) forceReacquire(nextCwd, nextTaskId, geometry)
   }, [opts.resetToken, forceReacquire])
 

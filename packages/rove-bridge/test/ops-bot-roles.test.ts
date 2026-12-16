@@ -3,8 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { createBot, getBot, listBots, readBotFile, updateBot, writeBotFile } from "@sma1lboy/rove-core/bots/store.ts"
-import { roleOps } from "../src/ops/bot-roles.ts"
-import { chatDeps, chatOps } from "../src/ops/chat.ts"
+import { roleOps } from "../src/ops/bots/bot-roles.ts"
+import { chatDeps, chatOps } from "../src/ops/bots/chat.ts"
 import { fakeApi } from "./task-ops-harness.ts"
 
 const before = process.env.ROVE_HOME_DIR

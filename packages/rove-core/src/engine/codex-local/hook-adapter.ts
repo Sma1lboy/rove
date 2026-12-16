@@ -1,6 +1,6 @@
 import { join } from "node:path"
 import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
-import type { EngineSessionRef } from "../hook-adapter.ts"
+import { type EngineSessionRef, sessionRefFromPayload } from "../hook-adapter-base.ts"
 import { JsonHookAdapter } from "../json-hook-adapter.ts"
 import type { HookEventSpec } from "../json-hooks.ts"
 import { vendorConfigHome } from "../vendor-home.ts"
@@ -51,12 +51,6 @@ export class CodexHookAdapter extends JsonHookAdapter {
   }
 
   override sessionFromPayload(payload: Record<string, unknown>): EngineSessionRef | undefined {
-    if (typeof payload.session_id !== "string" || !payload.session_id) return undefined
-    return {
-      sessionId: payload.session_id,
-      ...(typeof payload.transcript_path === "string" && payload.transcript_path
-        ? { transcriptPath: payload.transcript_path }
-        : {}),
-    }
+    return sessionRefFromPayload(payload)
   }
 }

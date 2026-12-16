@@ -197,7 +197,7 @@ export async function snapshotTree(
   return { tree, uncaptured: await gitlinkPaths(exec, deps, cwd, tree) }
 }
 
-async function headCommit(deps: CheckpointDeps, exec: ExecHost, cwd: string): Promise<string> {
+export async function headCommit(deps: CheckpointDeps, exec: ExecHost, cwd: string): Promise<string> {
   const out = await deps.runGit(exec, ["rev-parse", "--verify", "-q", "HEAD"], { cwd, allowFail: true, readOnly: true })
   return out.exitCode === 0 ? out.stdout.trim() : ""
 }

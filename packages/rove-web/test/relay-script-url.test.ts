@@ -10,8 +10,8 @@ test("through the relay, a bridge script loads over the tunnel as a blob: URL", 
       return new Response("registerProcessor('x', class {})")
     },
   })
-  const fresh = "../src/relay-transport.ts?relay"
-  const { bridgeScriptUrl }: typeof import("../src/relay-transport.ts") = await import(fresh)
+  const fresh = "../src/relay/relay-transport.ts?relay"
+  const { bridgeScriptUrl }: typeof import("../src/relay/relay-transport.ts") = await import(fresh)
   const url = await bridgeScriptUrl("/dictation-worklet.js")
   expect(asked).toEqual(["/dictation-worklet.js"])
   expect(url.startsWith("blob:")).toBe(true)

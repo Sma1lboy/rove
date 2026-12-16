@@ -7,7 +7,7 @@ import {
   editNote,
   notesOf,
   reviewMessage,
-} from "../src/artifact-notes.ts"
+} from "../src/artifacts/artifact-notes.ts"
 import { locale } from "../src/i18n/index.ts"
 
 beforeEach(() => {

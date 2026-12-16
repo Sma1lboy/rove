@@ -8,7 +8,7 @@ import {
   noEngineAction,
   noEngineFix,
   resetManualFix,
-} from "../../src/cli/doctor-fix.ts"
+} from "../../src/cli/doctor/doctor-fix.ts"
 
 function runtime(overrides: Partial<FixRuntime> = {}): FixRuntime & { lines: string[] } {
   const lines: string[] = []

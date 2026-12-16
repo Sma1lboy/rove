@@ -2,9 +2,11 @@ import { randomBytes } from "node:crypto"
 import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { dirname, extname, isAbsolute, join } from "node:path"
 import { promptAttachmentsDir } from "../env.ts"
+import { PDF_EXTENSION_REGEX, attachmentLabel } from "./attachment-placeholders.ts"
+
+export { attachmentLabel }
 
 const ATTACHMENT_EXTENSION_REGEX = /\.(png|jpe?g|gif|webp|pdf)$/i
-const PDF_EXTENSION_REGEX = /\.pdf$/i
 
 function removeOuterQuotes(text: string): string {
   if ((text.startsWith('"') && text.endsWith('"')) || (text.startsWith("'") && text.endsWith("'"))) {
@@ -39,11 +41,6 @@ export function asAttachmentPaths(pasted: string, exists: (p: string) => boolean
     paths.push(p)
   }
   return paths
-}
-
-export function attachmentLabel(path: string, index: number): string {
-  if (PDF_EXTENSION_REGEX.test(path)) return `pdf[${index}]`
-  return ATTACHMENT_EXTENSION_REGEX.test(path) ? `images[${index}]` : `files[${index}]`
 }
 
 export function appendAttachmentRefs(prompt: string, attachments: readonly string[]): string {

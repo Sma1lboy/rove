@@ -11,10 +11,10 @@ import {
   pruneUnpaired,
   revokeDevice,
   startupCredentials,
-} from "../src/auth.ts"
+} from "../src/auth/auth.ts"
+import { CredentialSockets } from "../src/auth/credential-sockets.ts"
 import { parseBridgeArgs } from "../src/cli-args.ts"
-import { CredentialSockets } from "../src/credential-sockets.ts"
-import { PHONE_PAIR_WINDOW_MS, pairedPhones } from "../src/relay.ts"
+import { PHONE_PAIR_WINDOW_MS, pairedPhones } from "../src/transport/relay.ts"
 import { TOKEN, connect, start, stopServers } from "./server-harness.ts"
 
 afterEach(stopServers)
@@ -175,7 +175,7 @@ describe("devices.json with two writers", () => {
       const path = join(dir, "devices.json")
       const phone = addDevice(path, "phone")
       addDevice(path, "laptop")
-      const auth = join(import.meta.dir, "../src/auth.ts")
+      const auth = join(import.meta.dir, "../src/auth/auth.ts")
       const bridge = Bun.spawn(
         [
           process.execPath,

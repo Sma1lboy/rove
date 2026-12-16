@@ -11,13 +11,14 @@ import {
 } from "@sma1lboy/rove-client/keys/help-groups.ts"
 import { currentPrefixConfiguration } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
 import type { BindingReachability } from "@sma1lboy/rove-client/keys/keymap-reachability.ts"
-import { useMemo, useRef, useState } from "react"
+import { useMemo, useState } from "react"
 import { glyphLegendSections } from "../../tui/lib/glyph-legend"
 import { RoveKeymap, useKeymapVersion } from "../context/keybindings"
 import { useTheme } from "../context/theme"
 import { tKeys, useT } from "../i18n"
 import { currentBindingReachability, useBindings } from "../lib/keymap"
 import { useGlyphs } from "../lib/use-glyphs"
+import { useScrollBoxControls } from "../lib/use-scroll-box"
 import { type DialogContext, useDialog, useDialogPaddingX } from "../ui/dialog"
 import { INPUT_SCROLL } from "../ui/input-scroll"
 
@@ -68,17 +69,7 @@ export function HelpDialog(props: {
     .filter((section) => section.rows.length > 0)
   const close = () => (props.onClose ? props.onClose() : dialog.clear())
 
-  const scrollRef = useRef<ScrollBoxRenderable | null>(null)
-  const scrollBy = (lines: number): void => {
-    const scroll = scrollRef.current
-    if (!scroll) return
-    scroll.scrollTo({ x: 0, y: Math.max(0, scroll.scrollTop + lines) })
-  }
-  const scrollToEdge = (edge: "top" | "bottom"): void => {
-    const scroll = scrollRef.current
-    if (!scroll) return
-    scroll.scrollTo({ x: 0, y: edge === "top" ? 0 : Number.MAX_SAFE_INTEGER })
-  }
+  const { scrollRef, scrollToEdge, scrollBindings } = useScrollBoxControls()
 
   useBindings(() => ({
     bindings: [
@@ -88,12 +79,7 @@ export function HelpDialog(props: {
             { key: "/", cmd: () => setFiltering(true) },
           ]
         : []),
-      { key: "up", cmd: () => scrollBy(-1) },
-      { key: "down", cmd: () => scrollBy(1) },
-      { key: "pageup", cmd: () => scrollBy(-(scrollRef.current?.viewport.height ?? 10)) },
-      { key: "pagedown", cmd: () => scrollBy(scrollRef.current?.viewport.height ?? 10) },
-      { key: "home", cmd: () => scrollToEdge("top") },
-      { key: "end", cmd: () => scrollToEdge("bottom") },
+      ...scrollBindings,
     ],
   }))
 

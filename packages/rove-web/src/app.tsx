@@ -1,16 +1,52 @@
 import type { PhoneBarSlotData, SlotShellData } from "@sma1lboy/rove-core/theme/package/index.ts"
 import { type CSSProperties, useEffect, useState } from "react"
-import { backSwiping } from "./back-swipe.ts"
-import { isBot } from "./bots.ts"
-import { maybeNudgeConnectors } from "./connect-nudge.tsx"
-import { ConnectScreen } from "./connect-view.tsx"
-import { useDaemonHealth } from "./daemon-health.tsx"
-import { useDesktopMenu } from "./desktop-menu.ts"
-import { useDesktopSnapshot } from "./desktop-snapshot.tsx"
-import { DocumentTitle } from "./document-title.tsx"
-import { useEscapeInterrupt } from "./esc-interrupt.ts"
+import { isBot } from "./bots/bots.ts"
+import { useDesktopMenu } from "./desktop/desktop-menu.ts"
+import { useDesktopSnapshot } from "./desktop/desktop-snapshot.tsx"
+import { followIosShell } from "./desktop/ios-widget.ts"
+import { maybeAskToUpdate } from "./desktop/update-prompt.tsx"
+import { checkForUpdate, maybeShowWhatsNew } from "./desktop/update-view.tsx"
 import { t, useLocale } from "./i18n/index.ts"
-import { followIosShell } from "./ios-widget.ts"
+import { useEscapeInterrupt } from "./keys/esc-interrupt.ts"
+import { useModChords } from "./keys/mod-keys.ts"
+import { PrefixHud } from "./keys/prefix-guide.tsx"
+import { usePrefixLayer } from "./keys/prefix.tsx"
+import { useUserKeys } from "./keys/user-keys.ts"
+import { useWorkspaceKeys } from "./keys/workspace-keys.tsx"
+import { type AppModel, selectedRow } from "./model.ts"
+import { usePageNav } from "./mods/pages-host.tsx"
+import { useSkillStatus } from "./mods/skill-status.ts"
+import {
+  type NarrowView,
+  PANEL_BOT_PX,
+  PANEL_MIN_PX,
+  clampPanelWidth,
+  narrowView,
+  panelExpanded,
+  panelWidth,
+} from "./panels/panel-layout.ts"
+import { usePanelShown, useTaskPanel } from "./panels/panel-state.ts"
+import { SidePanel } from "./panels/side-panel.tsx"
+import { chatOnScreen, lastGroup, noteChatOpen } from "./rail/phone-return.ts"
+import { RailBar, VIEWS, showNarrowView, viewName } from "./rail/rail-chrome.tsx"
+import { RAIL_DEFAULT_PX, clampRailWidth, peekRail, railFolded, railPeek, railWidth } from "./rail/rail-layout.ts"
+import { useStatusFilter } from "./rail/rail-status-filter.ts"
+import { RailView } from "./rail/rail-view.tsx"
+import { maybeNudgeConnectors } from "./relay/connect-nudge.tsx"
+import { ConnectScreen } from "./relay/connect-view.tsx"
+import { LoginScreen } from "./relay/login-view.tsx"
+import { passwordLoginOn } from "./relay/login.ts"
+import { PairWaitScreen, usePairWait } from "./relay/pair-wait.tsx"
+import { PairingPrompt } from "./relay/pairing-prompt.tsx"
+import { relayed } from "./relay/relay-transport.ts"
+import { followTaskLinks } from "./relay/web-push.ts"
+import { maybeAskLegacyAdopt } from "./sessions/legacy-adopt-prompt.tsx"
+import { usePrefsApply } from "./settings/prefs-apply.ts"
+import { resolveMode } from "./settings/prefs-theme.ts"
+import { setPref, usePrefs } from "./settings/prefs.ts"
+import { backSwiping } from "./shell/back-swipe.ts"
+import { useDaemonHealth } from "./shell/daemon-health.tsx"
+import { DocumentTitle } from "./shell/document-title.tsx"
 import {
   CELL_PX,
   MIN_WORKSPACE_WIDTH,
@@ -20,43 +56,13 @@ import {
   surfaceFor,
   taskOnScreen,
   useNarrow,
-} from "./layout.ts"
-import { InboxDialog, SettingsDialog, openSettings, preloadViews } from "./lazy-views.tsx"
-import { maybeAskLegacyAdopt } from "./legacy-adopt-prompt.tsx"
-import { LoginScreen } from "./login-view.tsx"
-import { passwordLoginOn } from "./login.ts"
-import { useModChords } from "./mod-keys.ts"
-import { type AppModel, selectedRow } from "./model.ts"
-import { Overlays } from "./overlays.tsx"
-import { usePageNav } from "./pages-host.tsx"
-import { PairWaitScreen, usePairWait } from "./pair-wait.tsx"
-import { PairingPrompt } from "./pairing-prompt.tsx"
-import {
-  type NarrowView,
-  PANEL_BOT_PX,
-  PANEL_MIN_PX,
-  clampPanelWidth,
-  narrowView,
-  panelExpanded,
-  panelWidth,
-} from "./panel-layout.ts"
-import { usePanelShown, useTaskPanel } from "./panel-state.ts"
-import { chatOnScreen, lastGroup, noteChatOpen } from "./phone-return.ts"
-import { PrefixHud } from "./prefix-guide.tsx"
-import { usePrefixLayer } from "./prefix.tsx"
-import { usePrefsApply } from "./prefs-apply.ts"
-import { resolveMode } from "./prefs-theme.ts"
-import { setPref, usePrefs } from "./prefs.ts"
-import { RailBar, VIEWS, showNarrowView, viewName } from "./rail-chrome.tsx"
-import { RAIL_DEFAULT_PX, clampRailWidth, peekRail, railFolded, railPeek, railWidth } from "./rail-layout.ts"
-import { useStatusFilter } from "./rail-status-filter.ts"
-import { RailView } from "./rail-view.tsx"
-import { relayed } from "./relay-transport.ts"
-import { SidePanel } from "./side-panel.tsx"
-import { useSkillStatus } from "./skill-status.ts"
-import { StatusBar } from "./status-bar.tsx"
+} from "./shell/layout.ts"
+import { InboxDialog, SettingsDialog, openSettings, preloadViews } from "./shell/lazy-views.tsx"
+import { Overlays } from "./shell/overlays.tsx"
+import { StatusBar } from "./shell/status-bar.tsx"
+import { Workspace } from "./shell/workspace-view.tsx"
 import { useStore } from "./store.ts"
-import { preloadTerminal } from "./term-pool.ts"
+import { preloadTerminal } from "./terminal/term-pool.ts"
 import { ThemePackageBoundary, ThemePackageErrorBanner } from "./theme-package/boundaries.tsx"
 import { SlotExtrasProvider, ThemeSlot } from "./theme-package/declarative.tsx"
 import { packageView, showPackageView } from "./theme-package/package-view.ts"
@@ -76,12 +82,6 @@ import {
 import { PhoneBarHost } from "./ui/phone.tsx"
 import { APP_SHELL, RAIL_PEEK_EDGE, appClass } from "./ui/shell.ts"
 import { tpShellClass } from "./ui/theme-package.ts"
-import { maybeAskToUpdate } from "./update-prompt.tsx"
-import { checkForUpdate, maybeShowWhatsNew } from "./update-view.tsx"
-import { useUserKeys } from "./user-keys.ts"
-import { followTaskLinks } from "./web-push.ts"
-import { useWorkspaceKeys } from "./workspace-keys.tsx"
-import { Workspace } from "./workspace-view.tsx"
 
 export function App({ model }: { model: AppModel }) {
   useLocale()

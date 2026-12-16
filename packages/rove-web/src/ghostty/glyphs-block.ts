@@ -114,6 +114,124 @@ function drawShade(ctx: GlyphContext, code: number, x0: number, y0: number, w: n
   }
 }
 
+function drawPowerlineChevronOrRound(
+  ctx: GlyphContext,
+  code: number,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  my: number,
+  strokeW: number,
+): boolean {
+  switch (code) {
+    case 0xe0b0:
+      ctx.moveTo(x0, y0)
+      ctx.lineTo(x1, my)
+      ctx.lineTo(x0, y1)
+      ctx.closePath()
+      ctx.fill()
+      return true
+    case 0xe0b1:
+      ctx.moveTo(x0, y0)
+      ctx.lineTo(x1 - strokeW / 2, my)
+      ctx.lineTo(x0, y1)
+      ctx.stroke()
+      return true
+    case 0xe0b2:
+      ctx.moveTo(x1, y0)
+      ctx.lineTo(x0, my)
+      ctx.lineTo(x1, y1)
+      ctx.closePath()
+      ctx.fill()
+      return true
+    case 0xe0b3:
+      ctx.moveTo(x1, y0)
+      ctx.lineTo(x0 + strokeW / 2, my)
+      ctx.lineTo(x1, y1)
+      ctx.stroke()
+      return true
+    case 0xe0b4:
+      ctx.moveTo(x0, y0)
+      ctx.bezierCurveTo(x1, y0, x1, y1, x0, y1)
+      ctx.closePath()
+      ctx.fill()
+      return true
+    case 0xe0b5:
+      ctx.moveTo(x0, y0)
+      ctx.bezierCurveTo(x1 - strokeW / 2, y0, x1 - strokeW / 2, y1, x0, y1)
+      ctx.stroke()
+      return true
+    case 0xe0b6:
+      ctx.moveTo(x1, y0)
+      ctx.bezierCurveTo(x0, y0, x0, y1, x1, y1)
+      ctx.closePath()
+      ctx.fill()
+      return true
+    case 0xe0b7:
+      ctx.moveTo(x1, y0)
+      ctx.bezierCurveTo(x0 + strokeW / 2, y0, x0 + strokeW / 2, y1, x1, y1)
+      ctx.stroke()
+      return true
+    default:
+      return false
+  }
+}
+
+function drawPowerlineDiagonal(
+  ctx: GlyphContext,
+  code: number,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+): boolean {
+  switch (code) {
+    case 0xe0b8:
+      ctx.moveTo(x0, y0)
+      ctx.lineTo(x1, y1)
+      ctx.lineTo(x0, y1)
+      ctx.closePath()
+      ctx.fill()
+      return true
+    case 0xe0b9:
+    case 0xe0bf:
+      ctx.moveTo(x0, y0)
+      ctx.lineTo(x1, y1)
+      ctx.stroke()
+      return true
+    case 0xe0ba:
+      ctx.moveTo(x1, y0)
+      ctx.lineTo(x1, y1)
+      ctx.lineTo(x0, y1)
+      ctx.closePath()
+      ctx.fill()
+      return true
+    case 0xe0bb:
+    case 0xe0bd:
+      ctx.moveTo(x1, y0)
+      ctx.lineTo(x0, y1)
+      ctx.stroke()
+      return true
+    case 0xe0bc:
+      ctx.moveTo(x0, y0)
+      ctx.lineTo(x1, y0)
+      ctx.lineTo(x0, y1)
+      ctx.closePath()
+      ctx.fill()
+      return true
+    case 0xe0be:
+      ctx.moveTo(x0, y0)
+      ctx.lineTo(x1, y0)
+      ctx.lineTo(x1, y1)
+      ctx.closePath()
+      ctx.fill()
+      return true
+    default:
+      return false
+  }
+}
+
 export function drawBlockOrPowerlineGlyph(
   ctx: GlyphContext,
   code: number,
@@ -153,99 +271,9 @@ export function drawBlockOrPowerlineGlyph(
   ctx.lineJoin = "miter"
   ctx.beginPath()
 
-  switch (code) {
-    case 0xe0b0:
-      ctx.moveTo(x0, y0)
-      ctx.lineTo(x1, my)
-      ctx.lineTo(x0, y1)
-      ctx.closePath()
-      ctx.fill()
-      break
-    case 0xe0b1:
-      ctx.moveTo(x0, y0)
-      ctx.lineTo(x1 - strokeW / 2, my)
-      ctx.lineTo(x0, y1)
-      ctx.stroke()
-      break
-    case 0xe0b2:
-      ctx.moveTo(x1, y0)
-      ctx.lineTo(x0, my)
-      ctx.lineTo(x1, y1)
-      ctx.closePath()
-      ctx.fill()
-      break
-    case 0xe0b3:
-      ctx.moveTo(x1, y0)
-      ctx.lineTo(x0 + strokeW / 2, my)
-      ctx.lineTo(x1, y1)
-      ctx.stroke()
-      break
-    case 0xe0b4:
-      ctx.moveTo(x0, y0)
-      ctx.bezierCurveTo(x1, y0, x1, y1, x0, y1)
-      ctx.closePath()
-      ctx.fill()
-      break
-    case 0xe0b5:
-      ctx.moveTo(x0, y0)
-      ctx.bezierCurveTo(x1 - strokeW / 2, y0, x1 - strokeW / 2, y1, x0, y1)
-      ctx.stroke()
-      break
-    case 0xe0b6:
-      ctx.moveTo(x1, y0)
-      ctx.bezierCurveTo(x0, y0, x0, y1, x1, y1)
-      ctx.closePath()
-      ctx.fill()
-      break
-    case 0xe0b7:
-      ctx.moveTo(x1, y0)
-      ctx.bezierCurveTo(x0 + strokeW / 2, y0, x0 + strokeW / 2, y1, x1, y1)
-      ctx.stroke()
-      break
-    case 0xe0b8:
-      ctx.moveTo(x0, y0)
-      ctx.lineTo(x1, y1)
-      ctx.lineTo(x0, y1)
-      ctx.closePath()
-      ctx.fill()
-      break
-    case 0xe0b9:
-    case 0xe0bf:
-      ctx.moveTo(x0, y0)
-      ctx.lineTo(x1, y1)
-      ctx.stroke()
-      break
-    case 0xe0ba:
-      ctx.moveTo(x1, y0)
-      ctx.lineTo(x1, y1)
-      ctx.lineTo(x0, y1)
-      ctx.closePath()
-      ctx.fill()
-      break
-    case 0xe0bb:
-    case 0xe0bd:
-      ctx.moveTo(x1, y0)
-      ctx.lineTo(x0, y1)
-      ctx.stroke()
-      break
-    case 0xe0bc:
-      ctx.moveTo(x0, y0)
-      ctx.lineTo(x1, y0)
-      ctx.lineTo(x0, y1)
-      ctx.closePath()
-      ctx.fill()
-      break
-    case 0xe0be:
-      ctx.moveTo(x0, y0)
-      ctx.lineTo(x1, y0)
-      ctx.lineTo(x1, y1)
-      ctx.closePath()
-      ctx.fill()
-      break
-    default:
-      ctx.restore()
-      return false
-  }
+  const drew =
+    drawPowerlineChevronOrRound(ctx, code, x0, y0, x1, y1, my, strokeW) ||
+    drawPowerlineDiagonal(ctx, code, x0, y0, x1, y1)
   ctx.restore()
-  return true
+  return drew
 }

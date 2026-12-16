@@ -1,4 +1,4 @@
-import type { Issue } from "../daemon/issues-store.ts"
+import type { Issue } from "../daemon/stores/issues-store.ts"
 
 const DONE_MEANS =
   "The story is done when the acceptance criteria it implies hold. End with what changed and anything you could not verify."

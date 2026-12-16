@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { GuestLinks } from "../src/guest.ts"
+import { GuestLinks } from "../src/auth/guest.ts"
 import { fakeApi } from "./task-ops-harness.ts"
 
 const dirs: string[] = []

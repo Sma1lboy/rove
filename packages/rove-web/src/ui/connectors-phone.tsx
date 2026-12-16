@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react"
-import { composing } from "../ime.ts"
+import { inlineEditKeyDown } from "../terminal/ime.ts"
 import { Chevron } from "./chevron.tsx"
 import { cn } from "./cn.ts"
 import { PAIR_SHORT_CODE } from "./pairing.ts"
@@ -194,16 +194,7 @@ export function PhoneConnectorInlineEdit(props: {
         value={value}
         spellCheck={false}
         onChange={(e) => setValue(e.target.value)}
-        onKeyDown={(e) => {
-          if (composing(e)) return
-          if (e.key === "Enter") {
-            props.onCommit(value)
-            props.onDone()
-          } else if (e.key === "Escape") {
-            e.stopPropagation()
-            props.onDone()
-          }
-        }}
+        onKeyDown={(e) => inlineEditKeyDown(e, value, props.onCommit, props.onDone)}
       />
       <div className="flex items-center justify-end gap-3">
         <PhoneConnectorLink tone="muted" onClick={props.onDone}>

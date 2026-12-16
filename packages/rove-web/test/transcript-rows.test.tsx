@@ -1,9 +1,9 @@
 import { afterAll, beforeEach, expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
 import { locale } from "../src/i18n/index.ts"
-import { LiveStatus, ScreenBlocks } from "../src/screen-chat-view.tsx"
-import type { Entry, ToolLine } from "../src/transcript-data.ts"
-import { NoticeRow, Thinking, ToolRow } from "../src/transcript-parts.tsx"
+import { LiveStatus, ScreenBlocks } from "../src/transcript/screen-chat-view.tsx"
+import type { Entry, ToolLine } from "../src/transcript/transcript-data.ts"
+import { NoticeRow, Thinking, ToolRow } from "../src/transcript/transcript-parts.tsx"
 import * as s from "../src/ui/transcript.ts"
 
 const prevWindow = Object.getOwnPropertyDescriptor(globalThis, "window")

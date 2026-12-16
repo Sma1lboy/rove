@@ -4,7 +4,7 @@ import { BUNDLED_THEME_JSONS } from "@sma1lboy/rove-core/theme/bundled.ts"
 import { resolveThemeSlotHex } from "@sma1lboy/rove-core/theme/hex.ts"
 import registry from "@sma1lboy/rove-ui/registry.json"
 import { themeCss } from "@sma1lboy/rove-ui/scripts/theme-css.ts"
-import { cssVars } from "../src/prefs-theme.ts"
+import { cssVars } from "../src/settings/prefs-theme.ts"
 
 const read = (url: string) => readFileSync(new URL(url), "utf8")
 

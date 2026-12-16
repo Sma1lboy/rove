@@ -10,12 +10,16 @@ const UI_ROOTS = ["tui", "tui-react"].map((dir) => join(SRC, dir))
 
 const SPEC = /(?:from|import\()\s*["']([^"']+)["']/g
 
+const CLI_ROOT = join(SRC, "cli")
+const CLI_API = join(CLI_ROOT, "api")
+
 function coreFiles(dir = SRC, acc: string[] = []): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name)
     if (entry.isDirectory()) {
       if (!(dir === SRC && UI_DIRS.includes(entry.name))) coreFiles(full, acc)
-    } else if (/\.tsx?$/.test(entry.name) && dirname(full) !== join(SRC, "cli")) acc.push(full)
+    } else if (/\.tsx?$/.test(entry.name) && !(full.startsWith(`${CLI_ROOT}/`) && !full.startsWith(`${CLI_API}/`)))
+      acc.push(full)
   }
   return acc
 }

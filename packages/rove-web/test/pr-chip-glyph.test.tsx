@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
 import type { TaskRow } from "rove-bridge/protocol"
-import { PrChip } from "../src/pr-chip.tsx"
+import { PrChip } from "../src/review/pr-chip.tsx"
 
 const task = {
   id: "t",

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { TerminalForwarder } from "../src/terminal.ts"
+import { TerminalForwarder } from "../src/feeds/terminal.ts"
 import { FakePty } from "./server-harness.ts"
 
 class LegacyPty extends FakePty {

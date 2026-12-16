@@ -1,0 +1,217 @@
+import { engineResumeArgv, protocolSpec, withPinnedSessionId } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { awaitEngineProcess } from "@sma1lboy/rove-core/engine/hosted-session-readiness.ts"
+import type { HostedSessionRpc } from "@sma1lboy/rove-core/engine/hosted-session.ts"
+import { protocolEntry } from "@sma1lboy/rove-core/engine/registry.ts"
+import { pickUnclaimedSessionId } from "@sma1lboy/rove-core/engine/session-identity.ts"
+import { RemoteEngineLaunchError, buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session-launch.ts"
+import { taskSessionId } from "@sma1lboy/rove-core/engine/task-transcript.ts"
+import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/task-transcript.ts"
+import { trustEngineWorktree } from "@sma1lboy/rove-core/engine/trust-worktree.ts"
+import { persistedMaxLiveEngines } from "@sma1lboy/rove-core/state/engine-limit.ts"
+import { type GatewayEndpointEnv, fetchHeadlessGatewayEnv } from "@sma1lboy/rove-core/state/provider-gateway.ts"
+import {
+  type TabsRpc,
+  markCliTabSession,
+  readDaemonTabs,
+  seedCanonicalTab,
+} from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
+import { shellIdentityInput } from "@sma1lboy/rove-core/tabs/terminal-tab-spawn.ts"
+import type { CommandTab, EngineTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
+import { readPersistedTerminalDefaultColors } from "@sma1lboy/rove-core/theme/terminal-colors.ts"
+import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/platform-shell"
+import type { PtyOpenResult } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty-host"
+import { openAdmittedEngine } from "../add/engine-admission.ts"
+import { ApiError, type PromptTarget } from "../verbs/types.ts"
+import { ENGINE_START_POLL_MS, ENGINE_START_PROBE_MS } from "./pty-delivery.ts"
+import { ensureHostFor, sessionFailed } from "./session-failed.ts"
+import { createdFresh } from "./tab-new.ts"
+import { tabEngineBase } from "./tab-respawn.ts"
+
+export interface RevivedTab {
+  readonly revived: boolean
+  readonly alive?: true
+  readonly resumed: boolean
+  readonly sessionId?: string
+}
+
+const NO_OP: RevivedTab = { revived: false, alive: true, resumed: false }
+
+function engineRelaunch(target: PromptTarget, row: EngineTab, worktree: string, gateway?: GatewayEndpointEnv) {
+  const base = tabEngineBase(target, row)
+  const vendor = row.vendor ?? target.vendor
+  const resumeArgv = row.sessionId && row.spawned ? engineResumeArgv(base, vendor, row.sessionId) : null
+  const pinned = resumeArgv
+    ? null
+    : withPinnedSessionId(base, vendor, row.sessionId ? () => row.sessionId as string : undefined)
+  trustEngineWorktree(vendor, worktree)
+  const launch = buildEngineSessionLaunch({
+    task: {
+      id: target.id,
+      kind: target.kind,
+      vendor,
+      ...(target.profile && (!row.vendor || row.vendor === target.vendor) ? { profile: target.profile } : {}),
+      repo: target.repo,
+    },
+    worktreePath: worktree,
+    shell: resolveSessionShell(),
+    argv: resumeArgv ?? pinned?.argv ?? base,
+    promptIntent: { kind: "none" },
+    tabId: row.id,
+    ...(gateway ? { gateway } : {}),
+  })
+  return { launch, resumed: resumeArgv !== null, sessionId: resumeArgv ? row.sessionId : pinned?.sessionId }
+}
+
+async function withDiscoveredSession(
+  client: TabsRpc,
+  target: PromptTarget,
+  row: EngineTab,
+  worktree: string,
+): Promise<EngineTab> {
+  const vendor = row.vendor ?? target.vendor
+  const identity = protocolSpec(vendor).sessionIdentity
+  if (row.sessionId || !identity?.resumeArgv || identity.pinFlag) return row
+  try {
+    const reader = protocolEntry(vendor).history
+    if (reader.matchSession) {
+      const { task } = await client.request<{ task: TranscriptOrigin }>("task.get", { taskId: target.id })
+      const sessionId = await taskSessionId(reader, worktree, task, row.id)
+      return sessionId ? { ...row, sessionId, spawned: true } : row
+    }
+    const { tasks } = await client.request<{ tasks: { id: string; worktreePath?: string }[] }>("task.list", {})
+    if (tasks.some((task) => task.id !== target.id && task.worktreePath === worktree)) return row
+    const tabs = (await readDaemonTabs(client, target.id))?.tabs ?? []
+    const claimed = new Set(tabs.flatMap((tab) => (tab.kind === "engine" && tab.sessionId ? [tab.sessionId] : [])))
+    const ids = await protocolEntry(vendor).history.listSessionIdsForWorktree(worktree)
+    const sessionId = pickUnclaimedSessionId(ids, claimed)
+    return sessionId ? { ...row, sessionId, spawned: true } : row
+  } catch {
+    return row
+  }
+}
+
+async function openEngineTab(
+  client: TabsRpc,
+  rpc: HostedSessionRpc,
+  target: PromptTarget,
+  row: EngineTab,
+  worktree: string,
+): Promise<RevivedTab> {
+  const gateway = await fetchHeadlessGatewayEnv(client)
+  const held = await withDiscoveredSession(client, target, row, worktree)
+  const { launch, resumed, sessionId } = engineRelaunch(target, held, worktree, gateway)
+  const open = await openAdmittedEngine(
+    rpc,
+    { key: launch.key, cwd: worktree, command: launch.command, defaultColors: readPersistedTerminalDefaultColors() },
+    {
+      maxLiveEngines: persistedMaxLiveEngines(),
+      taskId: target.id,
+      retryArgs: ["api", "tab-revive", "--task-id", target.id, "--tab", row.id],
+    },
+  )
+  if (!createdFresh(open) && open.respawned !== true) return NO_OP
+  if (!open.alive) {
+    throw sessionFailed(
+      target.id,
+      `the engine in tab ${row.id} exited as it started`,
+      "the session was reopened but nothing stayed running in it — fix the task's launch command (`api update --command`), then retry",
+      { session: launch.key },
+    )
+  }
+  await markCliTabSession(client, target.id, row.id, sessionId ?? null)
+  return { revived: true, resumed, ...(sessionId ? { sessionId } : {}) }
+}
+
+async function openCommandTab(
+  rpc: HostedSessionRpc,
+  target: PromptTarget,
+  row: CommandTab,
+  worktree: string,
+): Promise<RevivedTab> {
+  const key = `${target.id}::${row.id}`
+  const open = await rpc.request<PtyOpenResult>("pty.open", {
+    key,
+    cwd: worktree,
+    command: row.command,
+    defaultColors: readPersistedTerminalDefaultColors(),
+  })
+  if (!createdFresh(open) && open.respawned !== true) return NO_OP
+  if (!open.alive) {
+    throw sessionFailed(target.id, `the command in tab ${row.id} exited as it started`, "run `get-task` for the tab", {
+      session: key,
+    })
+  }
+  if (row.command.length === 1 && !row.purpose) {
+    await rpc.request("pty.write", { key, data: shellIdentityInput(target.id, row.id) })
+  }
+  return { revived: true, resumed: false }
+}
+
+export async function reviveTab(
+  client: TabsRpc,
+  target: PromptTarget,
+  tabId: string,
+  worktree: string,
+  opts: { readonly replaceExited?: boolean; readonly awaitEngine?: boolean } = {},
+): Promise<RevivedTab> {
+  const host = await ensureHostFor(
+    target.id,
+    "no PTY host to run the tab in — nothing was started; check `rove daemon status`, then retry",
+  )
+  const key = `${target.id}::${tabId}`
+  try {
+    const { sessions = [] } = await host.rpc.request<{ sessions?: PtySessionInfo[] }>("pty.list", {})
+    const listed = sessions.find((s) => s.key === key)
+    if (listed?.alive && !opts.replaceExited) return NO_OP
+    const tabs = (await readDaemonTabs(client, target.id))?.tabs ?? []
+    let row = tabs.find((t) => t.id === tabId)
+    if (!row && tabId === "tab-1" && (listed || tabs.length === 0)) row = await seedCanonicalTab(client, target.id)
+    if (!row) {
+      throw new ApiError(`tab ${tabId} is not a tab of task ${target.id}`, "TAB_NOT_FOUND", {
+        taskId: target.id,
+        hint: "pick a tab id from `get-task` .tabs[]",
+        nextCommandArgs: ["api", "get-task", "--task-id", target.id],
+      })
+    }
+    if (row.kind === "content" || (row.kind === "engine" && row.ptyTask)) {
+      const why =
+        row.kind === "content" ? "is a preview with no session" : `is a view of task ${row.ptyTask?.id}'s session`
+      throw new ApiError(`tab ${tabId} on task ${target.id} ${why}`, "TAB_NOT_REVIVABLE", {
+        taskId: target.id,
+        tabId,
+        hint: "pick a shell or engine tab from `get-task` .tabs[], or revive a view's session under its own task",
+        nextCommandArgs: ["api", "get-task", "--task-id", target.id],
+      })
+    }
+    if (listed && listed.restored !== true) await host.rpc.request("pty.kill", { key, wait: true })
+    if (row.kind !== "engine") return await openCommandTab(host.rpc, target, row, worktree)
+    const revived = await openEngineTab(client, host.rpc, target, row, worktree)
+    if (opts.awaitEngine) {
+      const up = await awaitEngineProcess(host.rpc, key, tabEngineBase(target, row)[0], {
+        timeoutMs: ENGINE_START_PROBE_MS,
+        intervalMs: ENGINE_START_POLL_MS,
+      })
+      if (up === null) {
+        throw sessionFailed(target.id, `the engine did not start in tab ${tabId}`, "check the engine's launch command")
+      }
+    }
+    return revived
+  } catch (error) {
+    if (error instanceof ApiError) throw error
+    if (error instanceof RemoteEngineLaunchError) {
+      throw new ApiError(error.message, error.code, {
+        taskId: target.id,
+        hint: "an SSH-backed project's engine cannot be launched from this machine; open the task on the machine that holds it",
+      })
+    }
+    throw sessionFailed(
+      target.id,
+      `reviving tab ${tabId} failed for ${target.id}: ${error instanceof Error ? error.message : String(error)}`,
+      "the PTY host or the daemon refused the open — check `rove daemon status`, then retry",
+    )
+  } finally {
+    await host.rpc.request("pty.detach", { key }).catch(() => {})
+    host.close()
+  }
+}

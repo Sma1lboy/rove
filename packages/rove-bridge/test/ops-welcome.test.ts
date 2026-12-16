@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { welcomeDeps, welcomeOps } from "../src/ops/welcome.ts"
+import { welcomeDeps, welcomeOps } from "../src/ops/machines/welcome.ts"
 import { fakeApi } from "./task-ops-harness.ts"
 
 const real = { ...welcomeDeps }

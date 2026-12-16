@@ -1,5 +1,5 @@
 import { useId } from "react"
-import type { DesktopBrowserImportSourceId } from "../desktop-browser.ts"
+import type { DesktopBrowserImportSourceId } from "../browser/desktop-browser.ts"
 
 const SIZE = {
   sm: "size-4",

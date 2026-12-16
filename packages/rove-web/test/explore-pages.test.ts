@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test"
-import { roleToTry } from "../src/bot-start.ts"
-import { CONNECTOR_ROWS, connectorOf, firstConnector, groupConnectors } from "../src/connector-groups.ts"
+import { roleToTry } from "../src/bots/bot-start.ts"
+import { CONNECTOR_ROWS, connectorOf, firstConnector, groupConnectors } from "../src/connectors/connector-groups.ts"
 import { locale } from "../src/i18n/index.ts"
-import { hasFlow } from "../src/mod-market.tsx"
-import { manifestUrl } from "../src/settings-mods.tsx"
+import { hasFlow } from "../src/mods/mod-market.tsx"
+import { manifestUrl } from "../src/settings/settings-mods.tsx"
 
 const groups = (on: Parameters<typeof groupConnectors>[1]) =>
   Object.fromEntries(groupConnectors(CONNECTOR_ROWS, on).map((group) => [group.id, group.items]))

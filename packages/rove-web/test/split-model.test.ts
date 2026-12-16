@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { SplitView, TabRow } from "rove-bridge/protocol"
-import { hasLivePane, hostsEngine } from "../src/split-model.ts"
+import { hasLivePane, hostsEngine } from "../src/split/split-model.ts"
 
 const split: SplitView = {
   root: {

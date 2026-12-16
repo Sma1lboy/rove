@@ -18,8 +18,8 @@ vi.mock("../../src/cli/reset-gate.ts", async (importActual) => ({
   ...(await importActual<typeof import("../../src/cli/reset-gate.ts")>()),
   enforceResetGate: spies.enforceResetGate,
 }))
-vi.mock("../../src/cli/whats-new.ts", () => ({ takeWhatsNew: spies.takeWhatsNew }))
-vi.mock("../../src/cli/welcome.ts", () => ({ takeWelcome: spies.takeWelcome }))
+vi.mock("../../src/cli/onboarding/whats-new.ts", () => ({ takeWhatsNew: spies.takeWhatsNew }))
+vi.mock("../../src/cli/onboarding/welcome.ts", () => ({ takeWelcome: spies.takeWelcome }))
 vi.mock("../../src/tui/lib/outer-terminal-title.ts", () => ({ publishRoveTerminalTitle: spies.publishTitle }))
 vi.mock("../../src/tui-react/workspace/start-workspace", () => ({ startWorkspaceHost: spies.startWorkspaceHost }))
 

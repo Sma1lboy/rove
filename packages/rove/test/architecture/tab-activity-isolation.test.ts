@@ -11,7 +11,7 @@ it.each([
   "src/tui/panes/sidebar/tab-row-activity.ts",
   "src/tui-react/panes/sidebar/tree-rows.tsx",
   "src/tui-react/workspace/show-workspace.tsx",
-  "src/tui-react/workspace/use-turn-polls.ts",
+  "src/tui-react/workspace/tabs/hooks/use-turn-polls.ts",
   "src/tui/ops/activity-monitor.ts",
   require.resolve("@sma1lboy/rove-daemon/daemon/activity-liveness"),
 ])("%s keeps directory-wide transcript APIs out of tab activity", (path) => {

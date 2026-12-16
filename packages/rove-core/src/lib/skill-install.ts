@@ -1,18 +1,14 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
-import { join, resolve } from "node:path"
-import { fileURLToPath } from "node:url"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { engineEntry, identifiableEngineIds } from "../engine/registry.ts"
+import { bundledSkillDir, copyBundledSkill, copySkillTree } from "./skill-copy.ts"
+
+export { bundledSkillDir, copyBundledSkill }
 
 export const ROVE_SKILL_VERSION = 186
 
 const SKILL_NAME = "rove"
-
-export function bundledSkillDir(): string | null {
-  const here = fileURLToPath(import.meta.url)
-  const candidates = [resolve(here, "../../../../../.agents/skills/rove"), resolve(here, "../../skills/rove")]
-  return candidates.find((dir) => existsSync(join(dir, "SKILL.md"))) ?? null
-}
 
 export function parseSkillVersion(content: string): number | null {
   const m = content.match(/rove-skill-version:\s*(\d+)/)
@@ -82,22 +78,6 @@ export interface SkillInstallResult {
   readonly error: string | null
 }
 
-function copyTree(src: string, dest: string): void {
-  mkdirSync(dest, { recursive: true })
-  for (const entry of readdirSync(src, { withFileTypes: true })) {
-    const from = join(src, entry.name)
-    const to = join(dest, entry.name)
-    if (entry.isDirectory()) copyTree(from, to)
-    else writeFileSync(to, readFileSync(from))
-  }
-}
-
-export function copyBundledSkill(dest: string, source: string | null = bundledSkillDir()): boolean {
-  if (!source) return false
-  copyTree(source, dest)
-  return true
-}
-
 export function installSkill(
   targets: readonly SkillTarget[],
   source: string | null = bundledSkillDir(),
@@ -105,7 +85,7 @@ export function installSkill(
   if (!source) throw new Error("this Rove build ships no bundled skill")
   return targets.map((target) => {
     try {
-      copyTree(source, target.dir)
+      copySkillTree(source, target.dir)
       return { target, error: null }
     } catch (error) {
       return { target, error: error instanceof Error ? error.message : String(error) }

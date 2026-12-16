@@ -1,0 +1,222 @@
+import { type KeyboardEvent, useEffect, useRef, useState } from "react"
+import type { DiffFileRow, TaskRow } from "rove-bridge/protocol"
+import { type FileState, STATE_LETTER, STATE_TONE, treeStates } from "../diff/file-status.ts"
+import { t, useLocale } from "../i18n/index.ts"
+import { lastReply, requestRemembered } from "../lib/remembered.ts"
+import { requestErrorText } from "../lib/request-error.ts"
+import type { AppModel } from "../model.ts"
+import { openDiff, openFile } from "../panels/panel-state.ts"
+import { openMenu } from "../rail/rail-view.tsx"
+import { copy } from "../rail/row-actions.tsx"
+import { ChecksSection } from "../review/checks-section.tsx"
+import { PrStrip } from "../review/pr-strip.tsx"
+import { BackgroundSection } from "../settings/background-section.tsx"
+import { useStore } from "../store.ts"
+import { type MenuItem, activeStream, toast } from "../ui.ts"
+import { Chevron } from "../ui/chevron.tsx"
+import { ErrorLine } from "../ui/error-line.tsx"
+import { CHEVRON_CELL, GLYPH, ROW_TITLE, rowClass } from "../ui/row.ts"
+import { Pending, staleClass } from "../ui/stale.tsx"
+import { PLACEHOLDER_LINE } from "../ui/text.ts"
+import { TONE } from "../ui/tone.ts"
+import { visibleTree } from "./file-tree.ts"
+import { PortsStrip } from "./ports-strip.tsx"
+
+interface Row {
+  readonly path: string
+  readonly label: string
+  readonly depth: number
+  readonly dir: boolean
+  readonly open: boolean
+  readonly state: FileState | undefined
+}
+
+export function FilesView({ model, task, narrow = false }: { model: AppModel; task: TaskRow; narrow?: boolean }) {
+  useLocale()
+  const [files, setFiles] = useState<readonly string[] | null>(
+    () => lastReply<{ files: string[] }>(model, "files.list", { taskId: task.id })?.files ?? null,
+  )
+  const [states, setStates] = useState<ReadonlyMap<string, FileState>>(() =>
+    treeStates(lastReply<{ files: DiffFileRow[] }>(model, "diff.files", { taskId: task.id })?.files ?? []),
+  )
+  const [stale, setStale] = useState(() => lastReply(model, "files.list", { taskId: task.id }) !== undefined)
+  const [root, setRoot] = useState<string | null>(null)
+  const [truncated, setTruncated] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
+  const [cursor, setCursor] = useState(0)
+  const [nonce, setNonce] = useState(0)
+  const pane = useRef<HTMLDivElement>(null)
+  const stream = useStore(activeStream)
+  const conn = useStore(model.client.conn)
+  const changeKey = JSON.stringify(task.changes ?? null)
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: changeKey and nonce are refetch triggers.
+  useEffect(() => {
+    let live = true
+    const failed = (err: unknown) => {
+      if (!live) return
+      setStale(false)
+      setError(requestErrorText(err))
+    }
+    requestRemembered<{ files: string[]; truncated?: boolean; root?: string }>(model, "files.list", {
+      taskId: task.id,
+    }).then((r) => {
+      if (!live) return
+      setFiles(r.files)
+      setTruncated(r.truncated === true)
+      setRoot(r.root ?? null)
+      setError(null)
+      setStale(false)
+    }, failed)
+    return () => {
+      live = false
+    }
+  }, [model, task.id, changeKey, nonce, conn.state])
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: changeKey and nonce are refetch triggers.
+  useEffect(() => {
+    let live = true
+    requestRemembered<{ files: DiffFileRow[] }>(model, "diff.files", { taskId: task.id }).then(
+      (r) => live && setStates(treeStates(r.files)),
+      () => {},
+    )
+    return () => {
+      live = false
+    }
+  }, [model, task.id, changeKey, nonce, conn.state])
+
+  const loaded = files !== null
+  const rows: Row[] = visibleTree(files ?? [], expanded).map((r) => ({
+    path: r.path,
+    label: r.name,
+    depth: r.depth,
+    dir: r.dir,
+    open: r.open,
+    state: states.get(r.path),
+  }))
+  const at = Math.min(cursor, Math.max(0, rows.length - 1))
+  const row = rows[at]
+
+  const toggle = (path: string, open?: boolean) =>
+    setExpanded((cur) => {
+      const next = new Set(cur)
+      if (open ?? !next.has(path)) next.add(path)
+      else next.delete(path)
+      return next
+    })
+  const open = (path: string) => openFile(task.id, path)
+  const openChanges = (path: string) => openDiff({ taskId: task.id, path, scope: "working" })
+  const mention = (path: string) => {
+    if (!stream?.startsWith(`${task.id}::`)) {
+      toast(t("files.mentionNoEngine"), "error")
+      return
+    }
+    void model.client.request("term.input", { stream, data: `@${path} ` }).catch((e) => toast(String(e), "error"))
+  }
+  const onMac = (op: string, path: string, done?: string) =>
+    task.machine
+      ? toast(t("files.remoteNoExternal", { host: task.machine.label }), "error")
+      : void model.client
+          .request(op, { taskId: task.id, path })
+          .then(() => done && toast(done))
+          .catch((e) => toast(e instanceof Error ? e.message : String(e), "error"))
+  const openExternal = (path: string) => onMac("file.openExternal", path, t("taskops.openedExternal"))
+  const openTerminal = (path: string) =>
+    void model.client
+      .request("file.openTerminal", { taskId: task.id, path })
+      .catch((e) => toast(e instanceof Error ? e.message : String(e), "error"))
+
+  const menuFor = (r: Row): MenuItem[] => {
+    const rel = r.dir ? r.path.slice(0, -1) : r.path
+    return [
+      { label: t("files.menu.attach"), key: "a", run: () => mention(r.path) },
+      {
+        label: t("files.menu.copy"),
+        children: [
+          { label: t("files.menu.copyRelative"), run: () => void copy(rel, rel) },
+          ...(root ? [{ label: t("files.menu.copyAbsolute"), run: () => void copy(`${root}/${rel}`, rel) }] : []),
+          { label: t("files.menu.copyName"), run: () => void copy(r.label, rel) },
+        ],
+      },
+      { label: t("files.menu.diff"), key: "d", section: "open", run: () => openChanges(r.path) },
+      ...(r.dir
+        ? []
+        : [{ label: t("files.menu.openExternal"), key: "o", section: "open", run: () => openExternal(r.path) }]),
+      { label: t("files.menu.reveal"), section: "open", run: () => onMac("file.reveal", rel) },
+      { label: t("files.menu.terminal"), section: "terminal", run: () => openTerminal(rel) },
+    ]
+  }
+
+  const onKey = (e: KeyboardEvent) => {
+    const key = e.key
+    if (key === "j" || key === "ArrowDown") setCursor(Math.min(rows.length - 1, at + 1))
+    else if (key === "k" || key === "ArrowUp") setCursor(Math.max(0, at - 1))
+    else if ((key === "l" || key === "ArrowRight") && row?.dir) toggle(row.path, true)
+    else if ((key === "h" || key === "ArrowLeft") && row?.dir) toggle(row.path, false)
+    else if (key === "r") setNonce((n) => n + 1)
+    else if (key === "D" && e.shiftKey) openChanges(".")
+    else if (key === "d" && row) openChanges(row.path)
+    else if (key === "Enter" && row) {
+      if (row.dir) toggle(row.path)
+      else open(row.path)
+    } else if (key === "a" && row) mention(row.path)
+    else if (key === "o" && row && !row.dir) openExternal(row.path)
+    else return
+    e.preventDefault()
+  }
+
+  return (
+    <div
+      className={`group/pane flex min-h-0 min-w-0 flex-1 flex-col outline-none ${narrow ? "px-1.5 pt-2.5 pb-2" : "p-1.5"}`}
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: the pane takes focus so its keys stay scoped to it, as in the TUI
+      tabIndex={0}
+      ref={pane}
+      onKeyDown={onKey}
+    >
+      <PrStrip model={model} task={task} />
+      <ChecksSection model={model} task={task} />
+      <PortsStrip model={model} task={task} />
+      <BackgroundSection model={model} task={task} />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <ErrorLine className="mono">{error}</ErrorLine>
+        {!error && loaded && rows.length === 0 && <p className={PLACEHOLDER_LINE}>{t("files.emptyAll")}</p>}
+        {!loaded && !error && <Pending rows={8} row={narrow ? "h-9" : "h-6"} className="px-2" />}
+        {loaded && (
+          <div key={task.id} className={staleClass(stale)} aria-busy={stale || undefined}>
+            {rows.map((r, i) => (
+              <button
+                type="button"
+                key={r.path}
+                className={rowClass({ selected: i === at, size: narrow ? "file-narrow" : "file" })}
+                style={{ paddingLeft: 8 + r.depth * 14 }}
+                title={r.path}
+                onContextMenu={(e) => {
+                  setCursor(i)
+                  openMenu(e, menuFor(r))
+                }}
+                onClick={() => {
+                  setCursor(i)
+                  pane.current?.focus()
+                  if (r.dir) toggle(r.path)
+                  else open(r.path)
+                }}
+              >
+                <span className={CHEVRON_CELL}>{r.dir ? <Chevron right={!r.open} /> : null}</span>
+                <span className={`${ROW_TITLE} ${r.state ? TONE[STATE_TONE[r.state]] : ""}`}>{r.label}</span>
+                {r.state && (
+                  <span className={`${GLYPH} ${TONE[STATE_TONE[r.state]]}`} title={t(`files.state.${r.state}`)}>
+                    {r.dir ? "•" : STATE_LETTER[r.state]}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
+        {!error && truncated && (
+          <p className={PLACEHOLDER_LINE}>{t("files.truncated", { count: (files?.length ?? 0).toLocaleString() })}</p>
+        )}
+      </div>
+    </div>
+  )
+}

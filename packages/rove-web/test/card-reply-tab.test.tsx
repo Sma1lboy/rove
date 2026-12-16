@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server"
 import type { TaskRow } from "rove-bridge/protocol"
 import { type CardHost, CardHostFor, useCardHost } from "../src/cards/card-host.tsx"
 import type { AppModel } from "../src/model.ts"
-import { outbox } from "../src/outbox.tsx"
+import { outbox } from "../src/transcript/outbox.tsx"
 
 test("a deferred card reply stays on its original tab and rejects unconfirmed delivery", async () => {
   const task = { id: "BOT", title: "Scout", connector: "bot" } as TaskRow

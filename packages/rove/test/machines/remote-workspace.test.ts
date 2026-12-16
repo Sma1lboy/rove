@@ -24,7 +24,12 @@ import { RX_MARKER, windowsRxScript } from "@sma1lboy/rove-core/machines/windows
 import { serializeTask } from "@sma1lboy/rove-daemon/daemon/serialize-task"
 import { computeRepoId } from "@sma1lboy/rove-daemon/repo-id"
 import { describe, expect, test } from "vitest"
-import { bashHookReply, callWorkspaceTool, fileHookReply, mcpReply } from "../../src/cli/remote-workspace-cmd.ts"
+import {
+  bashHookReply,
+  callWorkspaceTool,
+  fileHookReply,
+  mcpReply,
+} from "../../src/cli/machine/remote-workspace-cmd.ts"
 
 const LOCAL_SSH = ["sh", "-c"]
 

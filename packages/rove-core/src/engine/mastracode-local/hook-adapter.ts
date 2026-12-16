@@ -3,7 +3,7 @@ import { dirname, join } from "node:path"
 import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
 import { roveHookInvocation } from "@sma1lboy/rove-core/lib/invocation.ts"
 import { type FlatHookFormat, mergeFlatHooks, parseFlatHooks } from "../flat-hooks.ts"
-import type { EngineHookAdapter, EngineSessionRef } from "../hook-adapter.ts"
+import { type EngineHookAdapter, type EngineSessionRef, sessionRefFromPayload } from "../hook-adapter-base.ts"
 import { editJsonSettings } from "../json-hook-adapter.ts"
 import type { HookEditOutcome, HookEventSpec, HookSettingsParse } from "../json-hooks.ts"
 import { userHome } from "../vendor-home.ts"
@@ -53,13 +53,7 @@ export class MastracodeHookAdapter implements EngineHookAdapter {
   }
 
   sessionFromPayload(payload: Record<string, unknown>): EngineSessionRef | undefined {
-    if (typeof payload.session_id !== "string" || !payload.session_id) return undefined
-    return {
-      sessionId: payload.session_id,
-      ...(typeof payload.transcript_path === "string" && payload.transcript_path
-        ? { transcriptPath: payload.transcript_path }
-        : {}),
-    }
+    return sessionRefFromPayload(payload)
   }
 
   async installActivityHooks(settingsFilePath: string, opts: { quiet?: boolean } = {}): Promise<HookEditOutcome> {

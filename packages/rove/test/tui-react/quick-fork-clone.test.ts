@@ -1,4 +1,4 @@
-import { type QuickForkOrchestrator, runQuickFork } from "@/tui-react/workspace/quick-fork"
+import { type QuickForkOrchestrator, runQuickFork } from "@/tui-react/workspace/handoff/quick-fork"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { describe, expect, it, vi } from "vitest"
 

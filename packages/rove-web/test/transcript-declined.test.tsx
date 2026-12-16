@@ -3,8 +3,8 @@ import { parseJsonl } from "@sma1lboy/rove-core/engine/claude-code-local/history
 import { APPROVAL_DEFERRED, ASK_DEFERRED, ASK_IN_WORDS } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { renderToStaticMarkup } from "react-dom/server"
 import { locale } from "../src/i18n/index.ts"
-import { EMPTY, addPage, entryMarkdown, parseNotice } from "../src/transcript-data.ts"
-import { ToolRow } from "../src/transcript-parts.tsx"
+import { EMPTY, addPage, entryMarkdown, parseNotice } from "../src/transcript/transcript-data.ts"
+import { ToolRow } from "../src/transcript/transcript-parts.tsx"
 
 const call = (id: string, name: string, input: unknown) =>
   JSON.stringify({

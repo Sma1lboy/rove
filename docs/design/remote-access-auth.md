@@ -21,9 +21,9 @@
 
 | Layer | Auth | Where |
 |---|---|---|
-| Local daemon / PTY host socket | None of its own. `~/.rove` at `0700` plus a post-listen chmod **is** the access control; no peer-credential check | `rove-daemon/src/daemon/owner-only.ts`, `pty-server.ts:325` |
+| Local daemon / PTY host socket | None of its own. `~/.rove` at `0700` plus a post-listen chmod **is** the access control; no peer-credential check | `rove-daemon/src/daemon/infra/owner-only.ts`, `pty-server.ts:325` |
 | Machine ↔ machine | SSH is transport and auth: the user's keys/agent/`ssh_config`, `BatchMode=yes`, `StrictHostKeyChecking=accept-new` (silent TOFU). Registry stores a key *path* or a keychain *pointer* | `machines/ssh-args.ts`, `machines/registry.ts` |
-| Bridge (web, phones) | **One** shared 32-byte bearer token (`0600`), rotated all-or-nothing. Network gate: loopback, the Tailscale IPv4, or loopback behind Cloudflare Access (JWT re-verified) | `rove-bridge/src/auth.ts`, `cf-access.ts`, `cli-args.ts` |
+| Bridge (web, phones) | **One** shared 32-byte bearer token (`0600`), rotated all-or-nothing. Network gate: loopback, the Tailscale IPv4, or loopback behind Cloudflare Access (JWT re-verified) | `rove-bridge/src/auth/auth.ts`, `cf-access.ts`, `cli-args.ts` |
 | Secrets | `~/.rove/secrets.json` `0600`; remote-project passwords in the macOS keychain, fed through `sshpass -e` | `exec/exec-host.ts`, `exec/keychain.ts` |
 
 What runner routing (`machines/forward.ts`) changed: daemon access was always

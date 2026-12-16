@@ -12,7 +12,7 @@ import {
   viewportAfterWrite,
   wheelDelta,
   wheelOwner,
-} from "../src/term-scroll.ts"
+} from "../src/terminal/term-scroll.ts"
 
 test("the wheel scrolls the normal screen's scrollback even when the app tracks the mouse; Shift or the alternate screen hands it over", () => {
   const owner = (alternateScreen: boolean, mouseTracking: boolean, shift = false) =>

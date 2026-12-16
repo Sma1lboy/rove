@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { NoticeFeed, STALE_NOTICE_MS } from "../src/notices.ts"
-import { type BridgeDeps, startBridgeServer } from "../src/server.ts"
+import { NoticeFeed, STALE_NOTICE_MS } from "../src/feeds/notices.ts"
+import { type BridgeDeps, startBridgeServer } from "../src/transport/server.ts"
 
 describe("NoticeFeed", () => {
   const NOW = 1_000_000

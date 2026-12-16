@@ -98,7 +98,8 @@ worktree on the shared branch name. `taskRepos(task)` (in `rove-daemon`'s
 
 - `packages/rove/` — CLI and PureTUI, published as `@sma1lboy/rove`.
   - `src/cli/` — command routing, help, API handlers, daemon and PTY-host
-    process entrypoints.
+    process entrypoints, layered into `api/`, `commands/`, `daemon/`, `doctor/`,
+    `machine/`, `mod/`, `onboarding/`, and `runtime/`.
   - `src/engine/` — engine registry, command/capability/history adapters,
     protocols, turn detection, and shared session launch composition.
   - `src/orchestrator/` — the Task index (`index/`); the rest of the
@@ -110,6 +111,8 @@ worktree on the shared branch name. `taskRepos(task)` (in `rove-daemon`'s
   - `src/tui/` — framework-free keymap, state, terminal, file, sidebar, and
     workspace cores.
   - `src/tui-react/` — the only UI implementation: React 19 over opentui.
+    `tui-react/workspace/` is layered into `actions/`, `handoff/`, `hooks/`,
+    `inbox/`, `panes/`, `sidebar/`, and `tabs/` (with `tabs/hooks/`).
     `tui-react/pages/` is the page registry the rail and content pane read,
     the host API a page receives, and the loader for installed mods'
     `[[pages]]`.
@@ -156,14 +159,20 @@ worktree on the shared branch name. `taskRepos(task)` (in `rove-daemon`'s
   between `rove-client` and the CLI, bridge and chat connectors. Not published:
   the CLI build bundles it. Modules are imported as
   `@sma1lboy/rove-api/<path>.ts`:
-  - `src/cli/api/` — verb definitions, flags, schema, handlers, PTY delivery
-    and runtime helpers for `rove api`.
+  - `src/cli/api/` — `rove api` layered into `verbs/` (definitions, flags,
+    schema), `handlers/` (verb handlers), `add/` (session creation), `tabs/`
+    (PTY/tab delivery & inspection), `review/` (landing/review helpers), and
+    `runtime/` (invocation & dispatch). Root `./cli/api/*` export aliases keep
+    historical import paths working.
   - `src/cli/` — `api-cmd.ts`, `hook-cmd.ts`, `self-relaunch.ts` and
     `subcommands.ts`.
 - `packages/rove-daemon/` — Unix-socket daemon protocol/server, standalone
   PTY Host implementation, and the mod core
   (`src/mods/`: manifest, registry, event derivation, daemon-side host —
-  see [docs/design/mods.md](./design/mods.md)).
+  see [docs/design/mods.md](./design/mods.md)). `src/daemon/` is layered into
+  `contracts/`, `runtime/`, `handlers/`, `pty/`, `stores/`, `activity/`,
+  `automations/`, `pr/`, `quota/`, `tasks/`, `worktree/`, and `infra/`, while
+  preserving every `@sma1lboy/rove-daemon/daemon/*` export path.
 - `packages/rove-harness/` — the `/harness` capture page and its PTY sidecar (see docs/HARNESS.md).
   **Frozen (2026-07-25):** no new features. It survives because its `/harness`
   route is the only sanctioned visual ground truth for OpenTUI work, not
@@ -172,8 +181,17 @@ worktree on the shared branch name. `taskRepos(task)` (in `rove-daemon`'s
   incidents came from. Fix bugs and keep `/harness` working; take new
   surface work to the TUI.
 - `packages/rove-bridge/` — the WebSocket bridge between the daemon and the
-  browser and phone clients (`rove --web`).
-- `packages/rove-web/` — the browser client the bridge serves.
+  browser and phone clients (`rove --web`), layered into `auth/`, `transport/`,
+  `feeds/`, `ops/` (`bots/`, `files/`, `git/`, `machines/`, `session/`,
+  `settings/`, `tasks/`, `theme/`, `voice/`), and `theme/` with process
+  entrypoints at `src/`.
+- `packages/rove-web/` — the browser client the bridge serves, organised into
+  feature and layer subdirectories under `src/` (`shell/`, `rail/`, `terminal/`,
+  `transcript/`, `diff/`, `settings/`, `bots/`, `new-session/`, `browser/`,
+  `panels/`, `inbox/`, `routines/`, `review/`, `kanban/`, `relay/`, `split/`,
+  `usage/`, `artifacts/`, `connectors/`, `machines/`, `mods/`, `sessions/`,
+  `desktop/`, `keys/`, `lib/`, alongside `ui/`, `cards/`, `ghostty/`, `voice/`,
+  `i18n/`, `theme-package/`).
 - `packages/rove-ui/` — Rove UI: component source the web client imports and other projects install with the
   shadcn CLI (`registry.json`). Imports nothing from `rove-web`. `Button` and `AgentStatus` so far.
 - `packages/rove-desktop/` — the desktop app: rove-web in its own Electron

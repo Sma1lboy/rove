@@ -3,7 +3,7 @@ import {
   requestResolveConflicts,
   resolveConflictsAction,
   takeResolveConflicts,
-} from "../../src/tui-react/workspace/use-resolve-conflicts"
+} from "../../src/tui-react/workspace/actions/use-resolve-conflicts"
 
 function deps(over: Partial<Parameters<typeof resolveConflictsAction>[0]> = {}) {
   const sent: string[] = []

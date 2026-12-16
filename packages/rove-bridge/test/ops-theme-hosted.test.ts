@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { BUNDLED_THEME_JSONS } from "@sma1lboy/rove-core/theme/bundled.ts"
-import { type HostedThemeDeps, createHostedThemeOps } from "../src/ops/theme-hosted.ts"
+import { type HostedThemeDeps, createHostedThemeOps } from "../src/ops/theme/theme-hosted.ts"
 import type { Args, BridgeApi, OpTable } from "../src/ops/types.ts"
 
 const api: BridgeApi = { verb: async () => ({}) as never, rpc: async () => ({}) as never }

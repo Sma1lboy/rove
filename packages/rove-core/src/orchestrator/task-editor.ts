@@ -28,7 +28,7 @@ import {
   REMOTE_PARENT_UNSUPPORTED_CODE,
   ReparentRefusedError,
   TaskDeletingError,
-  TaskNotFoundError,
+  requireTask,
 } from "./errors.ts"
 import type { TaskIndexStore } from "./index/store.ts"
 import { holdProjectPlace, movePartition, projectOf } from "./move-partition.ts"
@@ -45,9 +45,7 @@ export class TaskEditor {
   }
 
   private requireTask(id: TaskId | string): Task {
-    const task = this.store.get(id)
-    if (!task) throw new TaskNotFoundError(String(id))
-    return task
+    return requireTask(this.store, id)
   }
 
   async setTitle(id: TaskId | string, title: string, opts?: { fromEngine?: boolean }): Promise<void> {

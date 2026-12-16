@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test"
 import { groupMembers } from "@sma1lboy/rove-core/bots/group.ts"
 import { renderToStaticMarkup } from "react-dom/server"
-import { turnIn, turnMessages, typing } from "../src/bot-group-messages.ts"
-import { Row } from "../src/bot-group-turn.tsx"
+import { turnIn, turnMessages, typing } from "../src/bots/bot-group-messages.ts"
+import { Row } from "../src/bots/bot-group-turn.tsx"
 
 const [alfred, yuzu] = groupMembers([
   { id: "alfred", taskId: "T-alfred", name: "Alfred" },

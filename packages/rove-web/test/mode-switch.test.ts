@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { modeVerdict, wantMode } from "../src/headless-live.ts"
+import { modeVerdict, wantMode } from "../src/transcript/headless-live.ts"
 
 test("a refused mode switch rolls the shown mode back and carries the engine's reason", () => {
   const before = { mode: "plan", modeError: null } as const

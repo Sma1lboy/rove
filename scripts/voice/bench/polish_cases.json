@@ -27,7 +27,7 @@
  {"id": "agent_question", "in": "呃你帮我看一下为什么 rove web 的那个 use effect 一直在 re render 啊，先别改代码", "vocab": ["rove-web", "useEffect"], "expect": {"has": ["rove-web", "useEffect", "先别改"], "not": ["呃", "rove web"], "list": false, "max_len": 60}},
  {"id": "agent_no_answer", "in": "Kubernetes 的那个 pod 一直 crash loop back off 一般是什么原因", "vocab": ["Kubernetes", "CrashLoopBackOff", "ConfigMap"], "expect": {"has": ["Kubernetes", "pod", "CrashLoopBackOff", "？|?"], "list": false, "max_len": 50}},
  {"id": "agent_vocab", "in": "把 jit hub actions 里面那个 build cache 先关掉，看看 CI 会不会快一点", "vocab": ["GitHub Actions", "Dockerfile"], "expect": {"has": ["GitHub Actions", "build cache", "CI"], "not": ["jit hub"], "list": false}},
- {"id": "agent_path", "in": "那个 term composer 点 tsx 里面 toast 的颜色改成 error，别动别的文件", "vocab": ["term-composer.tsx", "packages/rove-web/src/term-composer.tsx", "toast"], "expect": {"has": ["term-composer.tsx", "toast", "error", "别动"], "not": ["term composer 点"], "list": false}},
+ {"id": "agent_path", "in": "那个 term composer 点 tsx 里面 toast 的颜色改成 error，别动别的文件", "vocab": ["term-composer.tsx", "packages/rove-web/src/terminal/term-composer.tsx", "toast"], "expect": {"has": ["term-composer.tsx", "toast", "error", "别动"], "not": ["term composer 点"], "list": false}},
  {"id": "agent_steps", "in": "你先跑一下 bun run typecheck，然后把挂掉的测试修了，再跑一遍 pre pr，最后绿了就开个 PR", "vocab": ["pre-pr", "typecheck"], "expect": {"has": ["bun run typecheck", "pre-pr", "PR"], "list": "numbered"}},
  {"id": "agent_fix", "in": "把 retry 改成三次，不对，五次，timeout 别动", "expect": {"has": ["retry", "五次|5 次|5次", "timeout"], "not": ["三次", "不对"], "list": false}},
  {"id": "agent_short", "in": "嗯继续吧", "expect": {"has": ["继续"], "not": ["嗯"], "list": false, "max_len": 6}},

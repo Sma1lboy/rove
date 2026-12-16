@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
-import { OWNER_ONLY_FILE_MODE } from "../daemon/owner-only.ts"
+import { OWNER_ONLY_FILE_MODE } from "../daemon/infra/owner-only.ts"
 import { builtinModsPath } from "./mod-paths.ts"
 
 export const BUILTIN_MOD_IDS = ["kanban", "issues", "magpie"] as const

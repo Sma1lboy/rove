@@ -1,15 +1,15 @@
 import { expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
 import type { TaskRow } from "rove-bridge/protocol"
-import { BotPanel } from "../src/bot-panel.tsx"
-import { botFaces } from "../src/bots.ts"
+import { BotPanel } from "../src/bots/bot-panel.tsx"
+import { botFaces } from "../src/bots/bots.ts"
 import type { BridgeClient } from "../src/bridge.ts"
-import { ContextReading } from "../src/context-view.tsx"
-import { doing, headlessLive, liveKey } from "../src/headless-live.ts"
 import { locale } from "../src/i18n/index.ts"
+import { remember } from "../src/lib/remembered.ts"
 import type { AppModel } from "../src/model.ts"
-import { remember } from "../src/remembered.ts"
 import { createStore } from "../src/store.ts"
+import { ContextReading } from "../src/transcript/context-view.tsx"
+import { doing, headlessLive, liveKey } from "../src/transcript/headless-live.ts"
 
 const offline = () =>
   ({ conn: createStore({ state: "connecting", hello: null, failures: 0 }) }) as unknown as BridgeClient

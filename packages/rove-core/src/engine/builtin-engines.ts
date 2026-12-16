@@ -32,12 +32,12 @@ import {
   ompHistoryReader,
   piHistoryReader,
 } from "./history-readers.ts"
-import { NoopHookAdapter } from "./hook-adapter.ts"
+import { NoopHookAdapter } from "./hook-adapter-base.ts"
 import { KimiHookAdapter } from "./kimi-local/hook-adapter.ts"
 import { PiFamilyHookAdapter } from "./pi-local/hook-adapter.ts"
 import { piUsageLog } from "./pi-local/usage-log.ts"
 import type { EngineRegistryEntry } from "./registry.ts"
-import { ClaudeTurnDetector, CodexTurnDetector, UnknownTurnDetector } from "./turn-detector.ts"
+import { ClaudeTurnDetector, CodexTurnDetector, UnknownTurnDetector } from "./turn-detectors.ts"
 import { bobHome, skillsDirUnder, userHome, vendorAgentDir, vendorConfigHome } from "./vendor-home.ts"
 
 export const BUILTIN_ENGINES: Record<BuiltinVendorId, EngineRegistryEntry> = {

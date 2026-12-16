@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import type { AttentionRow, TaskRow, TasksPayload } from "rove-bridge/protocol"
-import { recap } from "../src/session-recap.ts"
-import { sessionRows } from "../src/sessions-data.ts"
+import { sessionRows } from "../src/sessions/sessions-data.ts"
+import { recap } from "../src/transcript/session-recap.ts"
 
 const task = (id: string, extra: Partial<TaskRow> = {}) => ({ id, label: id, repo: "/repo", ...extra }) as TaskRow
 const event = (taskId: string, state: string, at: number, tabId = "tab-1"): AttentionRow => ({

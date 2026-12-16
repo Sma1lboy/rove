@@ -132,7 +132,7 @@ if (!result.success) {
 }
 
 const ptyHostNode = await Bun.build({
-  entrypoints: ["../rove-daemon/src/daemon/pty-host-node-entry.ts"],
+  entrypoints: ["../rove-daemon/src/daemon/pty/pty-host-node-entry.ts"],
   outdir: "./dist/cli",
   target: "node",
   format: "esm",
