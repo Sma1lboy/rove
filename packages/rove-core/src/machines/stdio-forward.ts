@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process"
 import { mkdirSync, rmSync } from "node:fs"
-import { type Server, createServer } from "node:net"
+import { type Server, type Socket, createServer } from "node:net"
 import { shQuote } from "@sma1lboy/rove-core/exec/exec-host.ts"
 import type { MachineConfig } from "@sma1lboy/rove-core/machines/registry.ts"
 import {
@@ -44,11 +44,16 @@ export function relayCommand(
 
 const servers = new Map<string, Server>()
 
+function letProcessExitWhileRelaying(conn: Socket, child: ChildProcess): void {
+  for (const handle of [conn, child, child.stdin, child.stdout]) (handle as Partial<Socket> | null)?.unref?.()
+}
+
 function serve(path: string, argv: readonly string[], preamble: boolean): Promise<void> {
   if (servers.has(path)) return Promise.resolve()
   const server = createServer((conn) => {
     const [cmd, ...args] = argv
     const child: ChildProcess = spawn(cmd ?? "ssh", args, { stdio: ["pipe", "pipe", "ignore"], windowsHide: true })
+    letProcessExitWhileRelaying(conn, child)
     conn.pipe(child.stdin as NodeJS.WritableStream)
     const end = () => {
       conn.destroy()
