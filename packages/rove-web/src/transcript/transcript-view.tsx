@@ -414,8 +414,6 @@ export function TranscriptView({
   )
   const blank = entries.length === 0 && !screen
   const hello = blank && !live && startedOver
-  const floatEntersOnFirstShow = useRef<boolean | null>(null)
-  if (!early && floatEntersOnFirstShow.current === null) floatEntersOnFirstShow.current = hello
   return (
     <TaskTitlesFrom model={model} taskId={task.id}>
       <CardHostFor key={isBot(task) ? draft : null} model={model} task={task} tabId={engineTab}>
@@ -470,7 +468,7 @@ export function TranscriptView({
             </div>
           )}
           {footer ? (
-            <div ref={float} className={floatEntersOnFirstShow.current ? s.CHAT_FLOAT_IN : s.CHAT_FLOAT}>
+            <div ref={float} className={s.CHAT_FLOAT}>
               {!early && latest}
               {!early && liveStatus && (
                 <div ref={statusSlot} hidden={toolSeen} className={s.CHAT_FLOAT_STATUS}>
