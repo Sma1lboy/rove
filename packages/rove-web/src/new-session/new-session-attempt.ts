@@ -111,6 +111,7 @@ export function useSessionAttempt(client: BridgeClient, seed?: NewSessionStart) 
 export function useLeaveOnOpen(model: AppModel, seed: NewSessionStart, clear: () => void) {
   const typed = useRef<string | null>(null)
   const open = (id: string, prompt: string) => {
+    const release = model.markOpening(id)
     if (!seed.retryOf) {
       typed.current = prompt
       keepDraft("")
@@ -118,7 +119,7 @@ export function useLeaveOnOpen(model: AppModel, seed: NewSessionStart, clear: ()
       if (newSession.get() === seed) newSession.set(null)
       model.selectWhenListed(id)
     }
-    return model.markOpening(id)
+    return release
   }
   const guard =
     (start: (at?: Date) => Promise<void>) =>

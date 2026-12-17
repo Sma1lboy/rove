@@ -180,10 +180,14 @@ test("isOpen treats pendingSelect and markOpening tasks as open when tasks notif
   calls[0].resolve({ rev: 1, tasks: [{ id: "old" }], attention: [] })
   await flush()
 
+  const starting: boolean[] = []
+  const stop = model.opening.subscribe(() => starting.push(model.opening.get().has("new-1")))
   const release = model.markOpening("new-1")
   expect(model.isOpen("new-1")).toBe(true)
   release()
+  stop()
   expect(model.isOpen("new-1")).toBe(false)
+  expect(starting).toEqual([true, false])
 
   model.selectWhenListed("new-1")
   let openDuringTasksPush = false

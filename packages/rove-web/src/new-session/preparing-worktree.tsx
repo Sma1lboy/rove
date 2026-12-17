@@ -24,20 +24,23 @@ export function useSlowSetup(id: string | null): string | null {
   return shown === id ? id : null
 }
 
-export function useOpening(id: string | null, hasTab: boolean): { readonly pending: boolean; readonly shown: boolean } {
+export function useOpening(
+  id: string | null,
+  hasTab: boolean,
+  launching: boolean,
+): { readonly pending: boolean; readonly shown: boolean } {
   const [over, end] = useState<string | null>(null)
   const [slow, show] = useState<string | null>(null)
   const since = useRef<{ readonly id: string; readonly at: number } | null>(null)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the first tab arriving restarts the wait
   useEffect(() => {
     if (!id) return
-    const timer = setTimeout(() => end(id), OPENING_MAX_MS)
+    const timer = launching && !hasTab ? undefined : setTimeout(() => end(id), OPENING_MAX_MS)
     const off = whenPainted(id, () => end(id))
     return () => {
       clearTimeout(timer)
       off()
     }
-  }, [id, hasTab])
+  }, [id, hasTab, launching])
   useEffect(() => {
     if (!id) return
     if (since.current?.id !== id) since.current = { id, at: Date.now() }

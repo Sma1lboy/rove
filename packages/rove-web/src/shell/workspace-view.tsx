@@ -121,8 +121,9 @@ function CurrentWorkspace({ model, narrow }: WorkspaceProps) {
   const taskInk = useTaskColor(task?.id)
   const composing = useStore(newSession)
   const preparing = useSlowSetup(useStore(model.preparing))
-  const terminalDue = !!task && !task.archived && task.connector !== "inbox" && awaitsTerminal(task.id)
-  const opening = useOpening(task && terminalDue ? task.id : null, tabs.length > 0)
+  const starting = useStore(model.opening).has(task?.id ?? "")
+  const terminalDue = !!task && !task.archived && task.connector !== "inbox" && (starting || awaitsTerminal(task.id))
+  const opening = useOpening(task && terminalDue ? task.id : null, tabs.length > 0, starting)
   const tabless = tabsKnown && tabs.length === 0 && !opening.pending
   const launching = useStore(launchFocus)
   const pack = useActiveThemePackage()
