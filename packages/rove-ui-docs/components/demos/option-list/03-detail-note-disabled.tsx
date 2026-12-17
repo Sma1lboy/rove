@@ -4,7 +4,7 @@ import { useState } from "react"
 const ENGINES = [
   { id: "claude", label: "Claude", detail: "claude CLI" },
   { id: "codex", label: "Codex", detail: "codex CLI", note: "update" },
-  { id: "gemini", label: "Gemini", detail: "agy CLI", disabled: true },
+  { id: "antigravity", label: "Antigravity", detail: "agy CLI", disabled: true },
 ]
 
 export default function OptionListDetailNoteDisabled() {

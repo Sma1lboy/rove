@@ -20,7 +20,7 @@ const wait = () => new Promise<void>((done) => setTimeout(done, 400))
 const ENGINES = [
   { id: "claude", label: "Claude Code", note: "signed in" },
   { id: "codex", label: "Codex", note: "signed in" },
-  { id: "gemini", label: "Gemini", dim: true, note: "not installed" },
+  { id: "antigravity", label: "Antigravity", dim: true, note: "not installed" },
 ]
 
 const REPOS = [

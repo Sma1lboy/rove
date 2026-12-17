@@ -4,7 +4,7 @@ import { useState } from "react"
 const ENGINES = [
   { id: "claude", label: "Claude" },
   { id: "codex", label: "Codex" },
-  { id: "gemini", label: "Gemini" },
+  { id: "antigravity", label: "Antigravity" },
 ]
 
 export default function OptionListSingle() {

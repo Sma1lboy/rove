@@ -16,7 +16,7 @@
     if (html != null) n.innerHTML = html;
     return n;
   }
-  var NAMES = { claude: 'Claude Code', codex: 'Codex', gemini: 'Gemini' };
+  var NAMES = { claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' };
   function icon(name) {
     return '<svg class="d-ic d-ic-' + name + '" aria-hidden="true"><use href="#ic-' + name + '"/></svg>';
   }

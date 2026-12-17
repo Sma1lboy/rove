@@ -123,7 +123,7 @@ html:lang(zh) .hero h1 .thin:before{content:"，"}
 .demo .d-line.is-prompt,.demo .d-line.is-menu,.demo .is-codex .d-input{background:#efede6}
 .demo .d-line.is-add{background:#e5f3e7;color:#235f36}
 .demo .d-line.is-del{background:#fbe7e5;color:#81392a}
-.demo .d-line u,.demo .is-gemini .d-line.is-say:before{color:#4667ae}
+.demo .d-line u,.demo .is-antigravity .d-line.is-say:before{color:#4667ae}
 .demo .d-ic-claude{color:#d6744a}
 .demo .d-pane header{padding:.65em .9em}
 .demo .d-line.is-say{font-size:1.09em}

@@ -19,7 +19,7 @@ const MODES = [
 const ENGINES = [
   { value: "claude", label: "Claude" },
   { value: "codex", label: "Codex" },
-  { value: "gemini", label: "Gemini" },
+  { value: "antigravity", label: "Antigravity" },
 ] as const
 const AFTER_SEND: readonly AgentState[] = ["thinking", "reading", "streaming", "executing", "done"]
 

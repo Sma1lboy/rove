@@ -50,7 +50,12 @@ export function clearModEngines(): void {
 const S = CONTRIB_ENGINE_SPECS
 
 export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
-  gemini: { ...S.gemini!, icon: GEMINI_ICON, skillsDir: () => skillsDirUnder(join(userHome(), ".gemini")) },
+  antigravity: {
+    ...S.antigravity!,
+    icon: ANTIGRAVITY_ICON,
+    history: antigravityHistoryReader(),
+    skillsDir: () => skillsDirUnder(join(userHome(), ".gemini", "antigravity")),
+  },
   opencode: {
     ...S.opencode!,
     icon: OPENCODE_ICON,
@@ -93,12 +98,7 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
   cline: { ...S.cline!, icon: CLINE_ICON },
   kiro: { ...S.kiro!, icon: KIRO_ICON, skillsDir: () => skillsDirUnder(join(userHome(), ".kiro")) },
   maki: S.maki!,
-  antigravity: {
-    ...S.antigravity!,
-    icon: ANTIGRAVITY_ICON,
-    history: antigravityHistoryReader(),
-    skillsDir: () => skillsDirUnder(join(userHome(), ".gemini", "antigravity")),
-  },
+  gemini: { ...S.gemini!, icon: GEMINI_ICON, skillsDir: () => skillsDirUnder(join(userHome(), ".gemini")) },
   hermes: {
     ...S.hermes!,
     icon: HERMES_ICON,

@@ -296,7 +296,7 @@ window.RoveDemoScenes = {
         k.list({ title: 'Routines', clock: '08:59', rows: [
           { name: 'Dependency check', when: 'every day 09:00', on: 'claude', state: 'in 1 min' },
           { name: 'Nightly eval', when: 'every day 02:00', on: 'codex · gpu-box', state: 'ran 02:00' },
-          { name: 'Weekly changelog', when: 'Mondays 10:00', on: 'gemini', state: 'in 3 days' },
+          { name: 'Weekly changelog', when: 'Mondays 10:00', on: 'antigravity', state: 'in 3 days' },
         ] });
         await k.w(1600);
         k.clock('09:00');

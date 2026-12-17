@@ -30,7 +30,7 @@ const CHECKS = at(5, 80)
 
 const BRANCH = ["rove/fix-login-redirect", "rove/review-that-fix"]
 const ENGINES = ["claude", "codex", "copilot", "kimi", "pi", "omp"]
-const WORKERS = ["codex", "copilot", "gemini"]
+const WORKERS = ["codex", "copilot", "antigravity"]
 
 const Tag: React.FC<{ children: React.ReactNode; show?: number; accent?: boolean }> = ({ children, show = 1, accent }) => (
   <span
