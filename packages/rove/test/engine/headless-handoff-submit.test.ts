@@ -87,14 +87,15 @@ function rig(opts: { readonly take?: HostHandoff["take"]; readonly send?: (text:
   return { submit, sent, notes, turn, live }
 }
 
-const settle = () => new Promise((r) => setTimeout(r, 50))
+const done = (sent: readonly string[], notes: readonly string[], n: number) =>
+  vi.waitFor(() => expect(sent.length + notes.length).toBeGreaterThanOrEqual(n))
 const carries = (text: string) => text.includes("<rove-handoff")
 
 it("the first message after a switch carries the handoff once, even from a relayed source, and the next one doesn't", async () => {
-  const { submit, sent, turn } = rig()
+  const { submit, sent, notes, turn } = rig()
   submit("[ROVE PEER] the nightly run is done")
   submit("and one more thing")
-  await settle()
+  await done(sent, notes, 2)
   expect(sent.map(carries)).toEqual([true, false])
   expect(sent[0]).toContain("draw the weekly chart")
   expect(sent[0]?.endsWith("\n\n[ROVE PEER] the nightly run is done")).toBe(true)
@@ -103,12 +104,12 @@ it("the first message after a switch carries the handoff once, even from a relay
 })
 
 it("a message whose turn failed leaves the handoff for the next message", async () => {
-  const { submit, sent, turn } = rig()
+  const { submit, sent, notes, turn } = rig()
   submit("first")
-  await settle()
+  await done(sent, notes, 1)
   turn.handoff = null
   submit("second")
-  await settle()
+  await done(sent, notes, 2)
   expect(sent.map(carries)).toEqual([true, true])
 })
 
@@ -120,12 +121,12 @@ it("a send that throws says so, releases the claim, and the next message carries
     },
   })
   submit("first")
-  await settle()
+  await done(sent, notes, 1)
   expect(notes.some((n) => n.includes("not sent: engine gone"))).toBe(true)
   expect(live.get().error).toBe("engine gone")
   fail = false
   submit("second")
-  await settle()
+  await done(sent, notes, 2)
   expect(sent.map(carries)).toEqual([true])
 })
 
@@ -137,14 +138,14 @@ it("a handoff that can't be prepared fails that message visibly instead of sendi
     take: async (text) => (broken ? Promise.reject(new Error("locked")) : real(text)),
   })
   submit("hello")
-  await settle()
+  await done(sent, notes, 1)
   expect(sent).toEqual([])
   expect(notes.some((n) => n.startsWith("not sent:") && n.includes("retry"))).toBe(true)
   expect(live.get()).toMatchObject({ working: false })
   expect(readThread(BOT, key)?.pending).toBeDefined()
   broken = false
   submit("hello")
-  await settle()
+  await done(sent, notes, 2)
   expect(sent.map(carries)).toEqual([true])
 })
 
@@ -159,23 +160,24 @@ it("Stop while the handoff is being prepared drops that message and keeps the ha
   submit("hello")
   turn.stops++
   release()
-  await settle()
+  await done(sent, notes, 1)
   expect(sent).toEqual([])
   expect(notes).toContain("Stopped before it was sent.")
   expect(readThread(BOT, key)?.pending).toBeDefined()
 })
 
 it("/clear drops the handoff so the fresh conversation starts clean", async () => {
-  const { submit, sent } = rig()
+  const { submit, sent, notes } = rig()
   submit("/clear")
   submit("hello")
-  await settle()
+  await done(sent, notes, 2)
   expect(sent).toEqual(["/clear", "hello"])
   expect(readThread(BOT, key)?.pending).toBeUndefined()
 })
 
 function hostRig(take: HostHandoff["take"]) {
   const sent: string[] = []
+  const notes: string[] = []
   const reports: string[] = []
   const noop: unknown = new Proxy(() => {}, { get: () => noop, apply: () => undefined })
   let state = { working: false } as ReturnType<LiveStateStore["get"]>
@@ -224,9 +226,10 @@ function hostRig(take: HostHandoff["take"]) {
     turnStart: bridge.turnStart,
     session,
     handoff,
+    note: (text) => notes.push(text),
     end: (error) => bridge.host.turnEnd(error),
   })
-  return { bridge, sent, reports, turn }
+  return { bridge, sent, notes, reports, turn }
 }
 
 const realTake = (text: string) =>
@@ -234,26 +237,28 @@ const realTake = (text: string) =>
 
 it("a check-in whose handoff can't be prepared ends its turn, so the queued next message goes out carrying the handoff", async () => {
   let broken = true
-  const { bridge, sent } = hostRig(async (text) => (broken ? Promise.reject(new Error("locked")) : realTake(text)))
+  const { bridge, sent, notes } = hostRig(async (text) =>
+    broken ? Promise.reject(new Error("locked")) : realTake(text),
+  )
   bridge.reply(`${BOT_CHECKIN}Nobody wrote this and the owner does not see it. Reply with exactly [quiet].`)
-  await settle()
+  await done(sent, notes, 1)
   expect(sent).toEqual([])
   expect(bridge.busy()).toBe(false)
   broken = false
   bridge.pending.add("next", "are we still on for friday")
-  await settle()
+  await done(sent, notes, 2)
   expect(sent.map(carries)).toEqual([true])
   expect(sent[0]).toContain("draw the weekly chart")
 })
 
 it("a message whose handoff can't be prepared reports a failed turn and lets the queue move on", async () => {
   let takes = 0
-  const { bridge, sent, reports } = hostRig(async (text) =>
+  const { bridge, sent, notes, reports } = hostRig(async (text) =>
     takes++ === 0 ? Promise.reject(new Error("locked")) : realTake(text),
   )
   bridge.reply("first")
   bridge.pending.add("queued", "second")
-  await settle()
+  await done(sent, notes, 2)
   expect(reports).toContain("turn-failed")
   expect(sent.map(carries)).toEqual([true])
   expect(sent[0]?.endsWith("second")).toBe(true)
@@ -264,11 +269,11 @@ it("/clear while a message is being prepared drops that message, so the old hand
   const gate = new Promise<void>((r) => {
     release = r
   })
-  const { bridge, sent, turn } = hostRig(async (text) => gate.then(() => realTake(text)))
+  const { bridge, sent, notes, turn } = hostRig(async (text) => gate.then(() => realTake(text)))
   turn.submit("hello")
   turn.submit("/clear")
   release()
-  await settle()
+  await done(sent, notes, 2)
   expect(sent).toEqual(["/clear"])
   expect(bridge.busy()).toBe(false)
   expect(readThread(BOT, key)?.pending).toBeUndefined()
