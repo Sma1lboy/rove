@@ -2,13 +2,13 @@ import { afterEach, beforeEach, expect, test } from "bun:test"
 import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { readThread, threadKey } from "@sma1lboy/rove-core/bots/chat-chain.ts"
+import { readThread, threadKey, updateThread } from "@sma1lboy/rove-core/bots/chat-chain.ts"
 import { botHome, createBot, getBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import { encodeCwd } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
 import { headlessLivePath } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { patchStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { terminalTabsKey } from "@sma1lboy/rove-core/state/tabs-persistence.ts"
-import { switchDeps } from "../src/ops/bots/bot-engine-switch.ts"
+import { confirmStarted, switchDeps } from "../src/ops/bots/bot-engine-switch.ts"
 import { sessionDeps, sessionOps } from "../src/ops/bots/bot-session-ops.ts"
 import { chatDeps, chatOps } from "../src/ops/bots/chat.ts"
 import { fakeApi } from "./task-ops-harness.ts"
@@ -43,6 +43,7 @@ beforeEach(() => {
   createBot({ name: "Cody", engine: "claude" })
   updateBot("cody", { taskId: "T-BOT" })
   tab(S1)
+  claudeFile(S1, [{ type: "user", message: { role: "user", content: "plan the offsite" } }])
 })
 
 afterEach(() => {
@@ -153,8 +154,9 @@ test("a Claude session isn't resumed from Magpie's list, nor a Magpie one as Cla
 })
 
 test("a switch that fails to start puts the old engine, session and record back", async () => {
+  let tries = 0
   switchDeps.confirm = async () => {
-    throw new Error("the engine did not start")
+    if (++tries === 1) throw new Error("the engine did not start")
   }
   const { op, patches } = rig()
   await expect(op("bots.setEngine", { engine: "codex" })).rejects.toMatchObject({ code: "SWITCH_FAILED" })
@@ -175,7 +177,7 @@ test("when putting it back fails too, the error says so and asks to retry", asyn
       return {}
     },
   })
-  const err = await op("bots.setEngine", { engine: "codex" }).catch((e) => e)
+  const err = (await op("bots.setEngine", { engine: "codex" }).catch((e: unknown) => e)) as Error
   expect(err).toMatchObject({ code: "RESTORE_FAILED" })
   expect(String(err.message)).toContain("try again")
 })
@@ -188,6 +190,52 @@ function claudeFile(sessionId: string, rows: Record<string, unknown>[], cwd = re
   )
   appendFileSync(join(dir, `${sessionId}.jsonl`), `${lines.join("\n")}\n`)
 }
+
+function host(reports: readonly (string | null)[]) {
+  let n = 0
+  return () => {
+    const sid = reports[Math.min(n++, reports.length - 1)]
+    if (sid === null) live({ working: false }, 2 ** 22 + 7)
+    else live({ working: false, sessionId: sid })
+    return {}
+  }
+}
+
+test("going back resumes only when the engine reports that very session, else the old chat comes back", async () => {
+  switchDeps.confirm = confirmStarted
+  await rig({ "tab-revive": host([S2]) }).op("bots.setEngine", { engine: "codex" })
+  tab(S2)
+  live({ working: false, sessionId: S2 })
+  const back = rig({ "tab-revive": host(["99999999-9999-4999-8999-999999999999", S2]) })
+  const err = (await back.op("bots.setEngine", { engine: "claude" }).catch((e: unknown) => e)) as Error
+  expect(err).toMatchObject({ code: "SWITCH_FAILED" })
+  expect(String(err.message)).toContain("opened another conversation")
+  expect(getBot("cody")?.engine).toBe("codex")
+  expect(back.patches().at(-1)?.set).toMatchObject({ sessionId: S2 })
+  expect(readThread("cody", key)?.chain.at(-1)?.engine).toBe("codex")
+})
+
+test("an engine that exits at once fails the switch, and a restore that doesn't come back says so", async () => {
+  switchDeps.confirm = confirmStarted
+  const exits = rig({ "tab-revive": host([null, S1]) })
+  await expect(exits.op("bots.setEngine", { engine: "codex" })).rejects.toMatchObject({ code: "SWITCH_FAILED" })
+  expect(getBot("cody")?.engine).toBe("claude")
+  const both = rig({ "tab-revive": host([null, null]) })
+  const err = (await both.op("bots.setEngine", { engine: "codex" }).catch((e: unknown) => e)) as Error
+  expect(err).toMatchObject({ code: "RESTORE_FAILED" })
+  expect(String(err.message)).toContain("did not confirm it resumed")
+})
+
+test("a session whose transcript is gone isn't resumed: going back starts fresh, a manual resume is refused untouched", async () => {
+  const { op } = rig()
+  await op("bots.setEngine", { engine: "codex" })
+  tab(S2)
+  rmSync(join(home, "claude"), { recursive: true, force: true })
+  expect(await rig().op("bots.setEngine", { engine: "claude" })).toEqual({ resumed: false })
+  const manual = rig()
+  await expect(manual.op("bots.resumeSession", { sessionId: S1 })).rejects.toMatchObject({ code: "NOT_FOUND" })
+  expect(manual.patches()).toEqual([])
+})
 
 test("earlier conversations list only this bot's own, read the end, and block what can't be resumed safely", async () => {
   claudeFile(S1, [
@@ -216,6 +264,32 @@ test("earlier conversations list only this bot's own, read the end, and block wh
   expect(again.sessions.every((s) => s.blocked === "ambiguous")).toBe(true)
   await expect(rig().op("bots.resumeSession", { sessionId: S1 })).rejects.toMatchObject({ code: "BAD_ARGS" })
   await expect(rig().op("bots.resumeSession", { sessionId: S2 })).rejects.toMatchObject({ code: "NOT_FOUND" })
+})
+
+test("a Magpie session's recorded route that is gone stays blocked, even if its transcript names a model on offer", async () => {
+  const S4 = "44444444-4444-4444-8444-444444444444"
+  const S5 = "55555555-5555-4555-8555-555555555555"
+  const said = (sid: string) =>
+    claudeFile(sid, [
+      { type: "user", message: { role: "user", content: "hello" } },
+      { type: "assistant", message: { role: "assistant", model: "other-model", content: "hi" } },
+    ])
+  said(S4)
+  said(S5)
+  writeFileSync(join(botHome("cody"), "magpie-sessions.json"), JSON.stringify([S4, S5]))
+  updateThread("cody", key, () => ({
+    chain: [{ engine: "claude", protocol: "claude", sessionId: S1, at: 1 }],
+    past: [[{ engine: "rove.magpie", protocol: "claude", sessionId: S4, model: "gone-model", at: 1 }]],
+  }))
+  sessionDeps.magpie = async () => ({ ready: true, models: [{ id: "other-model" }] }) as never
+  const { sessions } = (await rig().op("bots.sessions", {})) as {
+    sessions: { sessionId: string; model?: string; blocked?: string }[]
+  }
+  const by = Object.fromEntries(sessions.map((s) => [s.sessionId, s]))
+  expect(by[S4]).toMatchObject({ blocked: "model" })
+  expect(by[S4]?.model).toBeUndefined()
+  expect(by[S5]).toMatchObject({ model: "other-model" })
+  expect(by[S5]?.blocked).toBeUndefined()
 })
 
 test("resuming an earlier conversation runs it natively and keeps the one being left", async () => {

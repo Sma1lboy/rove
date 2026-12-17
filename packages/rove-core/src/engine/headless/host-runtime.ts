@@ -304,6 +304,7 @@ function buildHostCallbacks(
     session: (id) => {
       if (id === turn.sessionId) return
       turn.sessionId = id
+      live.set({ sessionId: id })
       report(live.get().working ? "turn-start" : "session-start")
     },
   }

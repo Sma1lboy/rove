@@ -16,7 +16,7 @@ import {
   threadKey,
   updateThread,
 } from "./chat-chain.ts"
-import { BOT_CHECKIN, BOT_QUIET } from "./store.ts"
+import { BOT_CHECKIN, BOT_QUIET, BOT_WAKE } from "./store.ts"
 
 const BLOCK = /^\s*<rove-handoff id="([0-9a-f-]{36})">[\s\S]*?<\/rove-handoff id="\1">\s*/
 const SEGMENT_MESSAGES = 40
@@ -68,7 +68,14 @@ const textOf = (m: Message): string =>
     .join("\n")
     .trim()
 
-const RELAYED = /^\s*\[(ROVE PEER|Rove inbox|Rove mod)\b/
+const RELAYED = /^\s*\[(ROVE PEER|ROVE ROUTINE|Rove inbox|Rove mod)\b/
+
+const RELAYED_FROM: Record<string, string> = {
+  "ROVE PEER": "another session",
+  "ROVE ROUTINE": "a routine",
+  "Rove inbox": "the inbox",
+  "Rove mod": "a mod",
+}
 
 export function handoffTurns(messages: readonly Message[]): { turns: Message[]; owner: Message | undefined } {
   const turns: Message[] = []
@@ -77,13 +84,14 @@ export function handoffTurns(messages: readonly Message[]): { turns: Message[]; 
   for (const m of messages) {
     const text = textOf(m)
     if (m.role === "user") {
-      checkin = text.startsWith(BOT_CHECKIN.trim())
+      if (!text) continue
+      checkin = text.startsWith(BOT_WAKE) || text.includes(BOT_CHECKIN.trim())
       if (checkin) continue
       const via =
         m.via && !m.via.owner
           ? `${m.via.connector}${"sender" in m.via && m.via.sender ? ` (${m.via.sender})` : ""}`
           : null
-      const relayed = via ?? (RELAYED.test(text) ? "another session" : null)
+      const relayed = via ?? RELAYED_FROM[RELAYED.exec(text)?.[1] ?? ""] ?? null
       if (!relayed) owner = m
       const label = relayed ? `[relayed from ${relayed}, not the owner] ${m.via?.text ?? text}` : (m.via?.text ?? text)
       turns.push({ ...m, blocks: [{ type: "text", text: label }] })

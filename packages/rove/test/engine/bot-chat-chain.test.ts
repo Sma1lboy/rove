@@ -13,10 +13,17 @@ import {
   threadKey,
   updateThread,
 } from "@sma1lboy/rove-core/bots/chat-chain.ts"
-import { buildChainHandoff, takeHandoff, withoutHandoff, wrapHandoff } from "@sma1lboy/rove-core/bots/chat-handoff.ts"
+import {
+  buildChainHandoff,
+  handoffTurns,
+  takeHandoff,
+  withoutHandoff,
+  wrapHandoff,
+} from "@sma1lboy/rove-core/bots/chat-handoff.ts"
 import { botHome } from "@sma1lboy/rove-core/bots/store.ts"
 import { claudeHistoryReader, encodeCwd } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
 import type { EngineHistoryReader } from "@sma1lboy/rove-core/engine/registry.ts"
+import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const SID = (n: number) => `0a5bc960-dca3-4d96-84e0-e3ec2e01d1${String(n).padStart(2, "0")}`
@@ -259,6 +266,23 @@ describe("handoff", () => {
     expect(text).not.toContain("anything due")
     expect(text).toContain(path.join(dir, `${SID(1)}.jsonl`))
     expect(text).toContain("starting from its end")
+  })
+
+  it("routine runs, wake-ups and tool results are never taken as the owner's last request", () => {
+    const user = (text: string) => ({ role: "user", blocks: [{ type: "text", text }] }) as Message
+    const { turns, owner } = handoffTurns([
+      user("move the standup to 10"),
+      { role: "user", blocks: [{ type: "tool_result", toolUseId: "t1", content: "ok" }] } as unknown as Message,
+      user('[ROVE ROUTINE] "digest" run #4 — when done, report'),
+      user("[wake] you were woken by a routine"),
+      { role: "assistant", blocks: [{ type: "text", text: "woke" }] } as Message,
+    ])
+    expect(owner && JSON.stringify(owner.blocks)).toContain("move the standup to 10")
+    const said = turns.map((m) => (m.blocks[0] as { text: string }).text)
+    expect(said).toEqual([
+      "move the standup to 10",
+      '[relayed from a routine, not the owner] [ROVE ROUTINE] "digest" run #4 — when done, report',
+    ])
   })
 
   it("without a readable transcript path it still hands over an excerpt", async () => {

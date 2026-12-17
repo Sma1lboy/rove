@@ -32,8 +32,13 @@ Your existing login, settings, hooks, skills, and instruction files apply as usu
 Click the engine and model chip next to the mode chip in Chat:
 
 - **Switch model:** picks the model used on the next message.
-- **Switch engine:** moves the bot to another installed headless engine. Each engine keeps its own conversation (`codex` resumes its previous conversation with this bot; `claude` starts a fresh one). `SOUL.md`, `MEMORY.md`, and the bot's home directory stay unchanged.
-- **Clear conversation:** type `/clear` to start an empty chat on the same engine while keeping `SOUL.md` and `MEMORY.md`.
+- **Switch engine:** moves the bot to another installed headless engine after you confirm. It stays the same chat: the earlier messages stay on screen above the new ones, and the bot's next message (from you, a connector, a routine, a check-in or another session) carries a handoff of the recent conversation to the new engine. Switching sends nothing by itself. Going back to an engine this chat used before resumes that engine's own session and hands over only what was said since. An engine that can't resume safely starts a new session with the handoff and says it was not resumed. Timers and background jobs the old engine started stop with it. `SOUL.md`, `MEMORY.md`, and the bot's home directory stay unchanged.
+- **Busy bot:** while the bot works, runs a check-in or waits on a question, switching is refused. Click **Stop** in Chat, or **Stop what it is doing** in the engine menu, then switch. After Stop the switch goes ahead even if the engine never answers; Rove ends its process.
+- **Earlier conversations:** lists this bot's earlier sessions from its home, newest first, with the engine, time and last line. Picking one resumes it on the engine it ran on, after you confirm. The chat you leave is added to the list. A session Rove can't place (Claude or Magpie unclear), whose Magpie model is unknown or gone, or on an engine that can't resume, is shown greyed out with the reason.
+- **Clear conversation:** type `/clear` to start an empty chat on the same engine while keeping `SOUL.md` and `MEMORY.md`. Only `/clear` starts a new chat; the one before it goes to Earlier conversations.
+- If a switch fails to start the new engine, Rove puts the old engine, model and session back. If that also fails, the error says so; try again.
+
+How the chat is recorded and handed over: [One bot chat across engine switches](design/bot-chat-chain.md).
 
 Legacy bots created on **Claude (headless)** migrate to `claude` automatically the next time their session opens and keep their conversation.
 

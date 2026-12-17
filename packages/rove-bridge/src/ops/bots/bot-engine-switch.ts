@@ -117,20 +117,27 @@ const revive = (api: BridgeApi, task: string, tab: string) =>
 
 export async function confirmStarted(task: string, tab: string, expected: string | null): Promise<void> {
   const path = headlessLivePath(task, tab)
-  let seen = 0
+  let seen = -1
   for (let waited = 0; waited < START_MS; waited += 100) {
     const live = readHeadlessLive(path)
-    const now = readTabsSnapshot(task)?.tabs.find((t) => t.id === tab)
-    const sid = now?.kind === "engine" ? (now.sessionId ?? null) : null
-    if (expected && sid && sid !== expected)
-      throw new Error(`the engine opened another conversation (${sid}) instead of resuming ${expected}`)
     if (live) {
-      seen ||= waited
-      if (waited - seen >= SETTLE_MS) return
-    } else if (seen) throw new Error("the engine stopped right after it started")
+      const sid = live.sessionId ?? null
+      if (expected && sid && sid !== expected)
+        throw new Error(`the engine opened another conversation (${sid}) instead of resuming ${expected}`)
+      if (seen < 0) seen = waited
+      if (waited - seen >= SETTLE_MS && (!expected || sid === expected)) return
+    } else if (seen >= 0) throw new Error("the engine stopped right after it started")
     await switchDeps.sleep(100)
   }
-  throw new Error("the engine did not start")
+  throw new Error(expected ? `the engine did not confirm it resumed ${expected}` : "the engine did not start")
+}
+
+export async function transcriptExists(segment: ChainSegment, home: string): Promise<boolean> {
+  if (!segment.sessionId) return false
+  const path = await protocolEntry(segment.protocol as VendorId)
+    .history.transcriptPath(segment.sessionId, home)
+    .catch(() => null)
+  return !!path && !!(await stat(path).catch(() => null))
 }
 
 async function restore(api: BridgeApi, task: string, tab: string, before: Snapshot): Promise<void> {
@@ -146,12 +153,17 @@ async function restore(api: BridgeApi, task: string, tab: string, before: Snapsh
   await applyEngine(api, before.bot, botEngine(before.bot), before.bot.model ?? null)
   updateThread(before.bot.id, threadKey(task, tab), () => before.thread)
   await revive(api, task, tab)
+  await switchDeps.confirm(task, tab, (before.fields.sessionId as string | undefined) ?? null)
 }
 
 export interface EngineMove {
   readonly engine: string
   readonly model: string | null
-  readonly plan: (thread: ChatThread, closeAt: ChainPos | null) => { thread: ChatThread; resume: ChainSegment | null }
+  readonly plan: (
+    thread: ChatThread,
+    closeAt: ChainPos | null,
+    present: ReadonlySet<string>,
+  ) => { thread: ChatThread; resume: ChainSegment | null }
 }
 
 export async function moveBotEngine(api: BridgeApi, task: string, tab: string, bot: BotRecord, move: EngineMove) {
@@ -177,7 +189,19 @@ export async function moveBotEngine(api: BridgeApi, task: string, tab: string, b
       throw err
     }
     const before: Snapshot = { bot, thread, fields }
-    const planned = move.plan(thread, await endOf(thread.chain.at(-1), home))
+    const present = new Set<string>()
+    for (const segment of thread.chain)
+      if (segment.sessionId && (await transcriptExists(segment, home))) present.add(segment.sessionId)
+    const planned = move.plan(thread, await endOf(thread.chain.at(-1), home), present)
+    if (
+      planned.resume &&
+      !present.has(planned.resume.sessionId ?? "") &&
+      !(await transcriptExists(planned.resume, home))
+    )
+      throw new BridgeError(
+        "NOT_FOUND",
+        "That conversation's transcript is gone, so it can't be resumed. Nothing was changed.",
+      )
     const resume = planned.resume?.sessionId ?? null
     try {
       if (live) await stopEngine(live.pid)
@@ -206,12 +230,12 @@ export async function moveBotEngine(api: BridgeApi, task: string, tab: string, b
 }
 
 export function switchPlan(bot: BotRecord, engine: string, model: string | null): EngineMove["plan"] {
-  return (thread, closeAt) =>
+  return (thread, closeAt, present) =>
     switchedThread(
       thread,
       closeAt,
       { engine, protocol: sessionProtocol(engine as VendorId), ...(model ? { model } : {}) },
-      (segment) => resumable(bot, segment),
+      (segment) => resumable(bot, segment) && present.has(segment.sessionId ?? ""),
     )
 }
 

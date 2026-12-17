@@ -30,7 +30,7 @@ function magpieModelOf(home: string): MagpieModelOf {
     const now = await status
     if (!now.ready) return null
     const offered = (id: string | null | undefined): id is string => !!id && now.models.some((m) => m.id === id)
-    if (offered(recorded)) return recorded
+    if (recorded) return offered(recorded) ? recorded : null
     const used = await protocolEntry("claude")
       .history.readSessionModel?.(sessionId, home)
       .catch(() => null)
