@@ -1,7 +1,6 @@
 import { resolve } from "node:path"
 import { chromium, expect } from "@playwright/test"
 
-// Picking rows in the rail (Shift / Cmd-click) and clearing the pick must not move any row in any frame.
 const WEB = resolve(import.meta.dirname, "../../rove-web")
 const server = Bun.spawn(["bunx", "vite", "dev", "--port", "5533", "--strictPort"], {
   cwd: WEB,
@@ -26,7 +25,6 @@ try {
   const rows = page.locator("[data-rail-body] [data-row^='T-']")
   await expect(rows.nth(3)).toBeVisible()
   const bodyTop = () => page.locator("[data-rail-body]").evaluate((el) => Math.round(el.getBoundingClientRect().top))
-  // The page nav gains a row a moment after load; start once the rail has held still for 1.5 s.
   for (let top = await bodyTop(), still = 0; still < 3; ) {
     await page.waitForTimeout(500)
     const now = await bodyTop()

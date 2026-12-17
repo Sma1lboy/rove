@@ -33,7 +33,6 @@ export function ArchiveButton({
   const open = picked.size > 0
   const lastCount = useRef(0)
   if (open) lastCount.current = picked.size
-  // Floats over the list so showing it never moves the rows; stays mounted to ease out.
   return (
     <div className={railPickBar(open)} inert={!open} aria-hidden={!open}>
       <Button
