@@ -11,11 +11,7 @@ export function keptLooks(raw: string | null): Readonly<Record<string, BotFace>>
     if (!looks || typeof looks !== "object" || Array.isArray(looks)) return {}
     return Object.fromEntries(
       Object.entries(looks as Record<string, BotLook | null>).flatMap(([id, look]): [string, BotFace][] =>
-        look === null
-          ? [[id, { images: {}, plain: true }]]
-          : look && typeof look === "object"
-            ? [[id, { images: {}, look }]]
-            : [],
+        look && typeof look === "object" ? [[id, { images: {}, look }]] : [],
       ),
     )
   } catch {
@@ -26,19 +22,15 @@ export function keptLooks(raw: string | null): Readonly<Record<string, BotFace>>
 export const botFaces = createStore<Readonly<Record<string, BotFace>>>(keptLooks(disk()?.getItem(LOOKS_KEY) ?? null))
 
 botFaces.subscribe(() => {
-  const looks = Object.entries(botFaces.get()).flatMap(([id, face]): [string, BotLook | null][] =>
-    face.look ? [[id, face.look]] : face.plain && Object.keys(face.images).length === 0 ? [[id, null]] : [],
+  const looks = Object.entries(botFaces.get()).flatMap(([id, face]): [string, BotLook][] =>
+    face.look ? [[id, face.look]] : [],
   )
   disk()?.setItem(LOOKS_KEY, JSON.stringify(Object.fromEntries(looks)))
 })
 
 export function loadBotFace(model: AppModel, taskId: string): Promise<void> {
   return model.client.request<BotFace>("bots.avatar" as never, { taskId }).then(
-    (face) =>
-      botFaces.set({
-        ...botFaces.get(),
-        [taskId]: !face.look && Object.keys(face.images ?? {}).length === 0 ? { ...face, plain: true } : face,
-      }),
+    (face) => botFaces.set({ ...botFaces.get(), [taskId]: face }),
     () => botFaces.set({ [taskId]: { images: {} }, ...botFaces.get() }),
   )
 }

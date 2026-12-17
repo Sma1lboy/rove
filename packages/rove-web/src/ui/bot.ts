@@ -94,7 +94,6 @@ export const botFace = (animated: boolean): string =>
   animated
     ? "relative inline-block motion-safe:animate-fade-in"
     : "relative inline-block [&_*]:animate-none [&_*]:transition-none"
-export const BOT_FACE_UNKNOWN = "inline-block rounded-full bg-accent motion-safe:animate-pulse"
 export const BOT_FACE_BODY =
   "absolute inset-0 origin-[50%_85%] transition-transform duration-180 ease-out motion-reduce:transition-none"
 export const BOT_FACE_LAYER = "absolute inset-0 size-full object-contain"

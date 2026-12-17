@@ -21,7 +21,6 @@ import {
   botBuiltinIndex,
   botLaptop,
   botPart,
-  isRoveBot,
   visibleLook,
 } from "./bots/bots.ts"
 import { botFaces } from "./bots/face/face-cache.ts"
@@ -35,7 +34,6 @@ import {
   BOT_FACE_ICON,
   BOT_FACE_LAYER,
   BOT_FACE_SHADE,
-  BOT_FACE_UNKNOWN,
   BOT_PAT,
   BOT_PAT_BODY,
   BOT_PAT_HEART,
@@ -82,10 +80,9 @@ export function BotAvatar(props: {
   const kept = useSelector(botFaces, (faces) => (task.id ? faces[task.id] : undefined))
   const face = props.face ?? kept
   const own = face?.images[action]
-  const unknown = !own && !face && Boolean(task.id) && !isRoveBot(task)
   const one = face?.images.idle
   const look = face?.look && visibleLook(face.look)
-  const generated = !own && !unknown && !one
+  const generated = !own && !one
   const builtin = generated && !look
   const built = generated && Boolean(look)
   const helmet = built && look?.hair === "helmet"
@@ -97,7 +94,6 @@ export function BotAvatar(props: {
     builtin ? BUILTIN_EYE_SPECS[builtinIndex] : BUILT_EYE_SPEC,
   )
   if (own) return <img className={`${className} ${photoClass}`} src={own} alt="" />
-  if (unknown) return <span className={`${BOT_FACE_UNKNOWN} ${className}`} />
   const still = action === "working" ? "workingStill" : action
   if (builtin && !followEyes && action !== "working")
     return <img className={className} src={botAvatar(task, still)} alt="" />
