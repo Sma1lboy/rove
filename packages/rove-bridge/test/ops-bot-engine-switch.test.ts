@@ -78,16 +78,21 @@ function live(state: Record<string, unknown>, pid = process.pid) {
 }
 
 function rig(replies: Record<string, unknown> = {}) {
-  const { api, calls } = fakeApi({ "task.list": () => ({ tasks: [{ id: "T-BOT", vendor: "claude" }] }), ...replies })
+  const { api, calls, tabs } = fakeApi({
+    "task.list": () => ({ tasks: [{ id: "T-BOT", vendor: "claude" }] }),
+    ...replies,
+  })
   const op = (name: string, args: Record<string, unknown>) =>
     (chatOps[name] ?? sessionOps[name])?.run({ taskId: "T-BOT", tabId: "tab-1", ...args }, { api })
   const patches = () =>
     calls.flatMap((c) =>
       "rpc" in c && c.rpc === "tabs.apply"
-        ? [(c.payload as { ops: { set: Record<string, unknown>; unset: string[] }[] }).ops[0]]
+        ? (c.payload as { ops: { op: string; set: Record<string, unknown>; unset: string[] }[] }).ops.filter(
+            (o) => o.op === "patch",
+          )
         : [],
     )
-  return { op, calls, patches }
+  return { op, calls, patches, tabs: () => tabs("T-BOT") }
 }
 
 const key = threadKey("T-BOT", "tab-1")
@@ -333,6 +338,27 @@ test("resuming an earlier conversation runs it natively and keeps the one being 
   expect(thread?.chain.map((s) => s.sessionId)).toEqual([S2])
   expect(thread?.past.map((c) => c.map((s) => s.sessionId))).toEqual([[S1]])
   expect(thread?.pending).toBeUndefined()
+})
+
+test("a bot whose engine never started resumes an earlier conversation on the first click", async () => {
+  patchStateFile({ [terminalTabsKey("T-BOT")]: undefined })
+  claudeFile(S2, [{ type: "user", message: { role: "user", content: "old thread" } }])
+  const { op, tabs } = rig()
+  const row = () => tabs()?.tabs.find((t) => t.id === "tab-1")
+  switchDeps.confirm = async (_task, _tab, expected) => {
+    if (expected && !(row()?.sessionId === expected && row()?.spawned === true))
+      throw new Error(`the engine opened another conversation instead of resuming ${expected}`)
+  }
+  expect(await op("bots.resumeSession", { sessionId: S2 })).toEqual({ resumed: true })
+  expect(row()).toMatchObject({ kind: "engine", sessionId: S2, spawned: true })
+  expect(readThread("cody", key)?.chain.map((s) => s.sessionId)).toEqual([S2])
+})
+
+test("a tab update the daemon drops fails the switch and puts the old engine back", async () => {
+  claudeFile(S2, [{ type: "user", message: { role: "user", content: "old thread" } }])
+  const { op } = rig({ "tabs.apply": { state: { tabs: [], nextOrdinal: 1 } } })
+  await expect(op("bots.resumeSession", { sessionId: S2 })).rejects.toMatchObject({ code: "RESTORE_FAILED" })
+  expect(getBot("cody")?.engine).toBe("claude")
 })
 
 test("on a 200 MB transcript the list, the handoff and a chat page each read a bounded window", async () => {

@@ -313,6 +313,19 @@ export async function seedCanonicalTab(client: TabsRpc, taskId: string): Promise
   return tab
 }
 
+export async function patchSeededTab(
+  client: TabsRpc,
+  taskId: string,
+  tabId: string,
+  set: Readonly<Record<string, unknown>>,
+  unset: readonly string[],
+): Promise<boolean> {
+  const seed: TabOp[] = tabId === "tab-1" ? [{ op: "seed", state: asShared(initialTabs()) }] : []
+  const { state } = await applyTabOps(client, taskId, [...seed, { op: "patch", id: tabId, set, unset }])
+  const row = state?.tabs.find((t) => t.id === tabId) as Record<string, unknown> | undefined
+  return !!row && Object.entries(set).every(([k, v]) => row[k] === v) && unset.every((k) => !(k in row))
+}
+
 export async function seedShellHome(client: TabsRpc, taskId: string, shell: string): Promise<TerminalTab> {
   const { state } = await applyTabOps(client, taskId, [{ op: "seed", state: asShared(initialShellTabs(shell)) }])
   const tab = state?.tabs.find((t) => t.id === "tab-1")

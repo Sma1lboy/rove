@@ -17,7 +17,7 @@ import { engineResumeArgv, sessionProtocol } from "@sma1lboy/rove-core/engine/en
 import { type HeadlessLive, headlessLivePath, readHeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { MAGPIE_ENGINE } from "@sma1lboy/rove-core/engine/magpie-bot.ts"
 import { protocolEntry } from "@sma1lboy/rove-core/engine/registry.ts"
-import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
+import { patchSeededTab, readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { invalidateBotsCache } from "../../feeds/bot-cache.ts"
 import { BridgeError } from "../../transport/protocol.ts"
@@ -109,8 +109,16 @@ async function applyEngine(api: BridgeApi, bot: BotRecord, engine: string, model
   invalidateBotsCache()
 }
 
-const patchTab = (api: BridgeApi, task: string, tab: string, set: Record<string, unknown>, unset: readonly string[]) =>
-  api.rpc("tabs.apply", { taskId: task, ops: [{ op: "patch", id: tab, set, unset }] })
+async function patchTab(
+  api: BridgeApi,
+  task: string,
+  tab: string,
+  set: Record<string, unknown>,
+  unset: readonly string[],
+) {
+  if (!(await patchSeededTab({ request: api.rpc.bind(api) }, task, tab, set, unset)))
+    throw new Error(`the daemon did not record ${tab}'s conversation`)
+}
 
 const revive = (api: BridgeApi, task: string, tab: string) =>
   api.verb("tab-revive", [flag("task-id", task), flag("tab", tab), "--restart-exited"])

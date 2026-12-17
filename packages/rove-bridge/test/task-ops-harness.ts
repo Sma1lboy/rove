@@ -1,13 +1,31 @@
 import { afterEach, beforeEach, expect } from "bun:test"
+import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
+import { type SharedTabs, type TabOp, applyTabOps } from "@sma1lboy/rove-daemon/daemon/tabs-ops"
 import { taskOpDeps } from "../src/ops/tasks/tasks-shared.ts"
 import { TASK_OPS } from "../src/ops/tasks/tasks.ts"
 import type { BridgeApi } from "../src/ops/types.ts"
 
 export type Call = { verb: string; argv: readonly string[]; machine?: string } | { rpc: string; payload: unknown }
 
-export function fakeApi(replies: Record<string, unknown> = {}): { api: BridgeApi; calls: Call[] } {
+export function fakeApi(replies: Record<string, unknown> = {}): {
+  api: BridgeApi
+  calls: Call[]
+  tabs: (taskId: string) => SharedTabs | null
+} {
   const calls: Call[] = []
-  const reply = (name: string): unknown => {
+  const held = new Map<string, SharedTabs | null>()
+  const tabs = (taskId: string) => {
+    if (!held.has(taskId)) held.set(taskId, (readTabsSnapshot(taskId) ?? null) as SharedTabs | null)
+    return held.get(taskId) ?? null
+  }
+  const daemonTabs = (payload: unknown) => {
+    const { taskId, ops } = payload as { taskId: string; ops: TabOp[] }
+    const { state } = applyTabOps(tabs(taskId), ops)
+    held.set(taskId, state)
+    return { state }
+  }
+  const reply = (name: string, payload?: unknown): unknown => {
+    if (name === "tabs.apply" && !(name in replies)) return daemonTabs(payload)
     const r = replies[name]
     return typeof r === "function" ? (r as () => unknown)() : r
   }
@@ -18,10 +36,10 @@ export function fakeApi(replies: Record<string, unknown> = {}): { api: BridgeApi
     },
     async rpc(name, payload) {
       calls.push({ rpc: name, payload })
-      return reply(name) as never
+      return reply(name, payload) as never
     },
   }
-  return { api, calls }
+  return { api, calls, tabs }
 }
 
 export const ENGINES = { engines: [{ id: "claude" }, { id: "codex" }] }
