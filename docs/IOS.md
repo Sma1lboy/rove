@@ -4,7 +4,7 @@ Rove Mobile is a thin iPhone shell around the [web client](WEB.md). Pair it with
 
 ![Rove phone layout showing the session list on the left and a live session terminal with composer and shortcut keys on the right](assets/clients/ios-phone-list.png)
 
-Native features in the app: QR scanner, Keychain storage for paired computers, the microphone for hold-to-talk dictation, `localhost` pages in the Browser panel over the relay, and a screen for an unreachable computer that opens it once it answers.
+Native features in the app: QR scanner, Keychain storage for paired computers, microphone permission for hold-to-talk dictation, and a retry screen when a computer is unreachable.
 
 ## Pair and open
 
@@ -36,7 +36,7 @@ It shows the computer that is open in the app, as of the last time the app was o
 
 **Treat a pairing URL like a password.** Anyone holding the token can read output, type into engine sessions as your user, and land or delete sessions. Rotate all tokens with `--rotate-token` if a link leaks.
 
-Plain `http://` or `ws://` over a LAN (`--host`) sends tokens and terminal output in cleartext. Use the encrypted relay, Tailscale (`tailscale serve`), or Cloudflare Tunnel (`--preset cf`) for remote access.
+Plain `http://` or `ws://` over a LAN (`--host`) sends tokens and terminal output in cleartext and disables microphone dictation. Use the encrypted relay, Tailscale (`tailscale serve`), or Cloudflare Tunnel (`--preset cf`) for remote access.
 
 ## Bridge options
 
@@ -56,7 +56,7 @@ Run `rove --web` on your computer (or `bun run --filter rove-bridge start` from 
 
 ## Limitations
 
-- **Browser panel:** sites that refuse to be embedded open in Safari instead.
+- **Dictation requires HTTPS:** hold-to-talk works over the relay, Cloudflare Tunnel, or `tailscale serve`, not plain `http://` LAN links.
 - **Notifications:** Web Push is not supported inside the iOS WebView shell yet.
 - **External links:** links to other sites open in Safari.
 - **Distribution:** TestFlight and App Store releases are not published yet; build from source below.
