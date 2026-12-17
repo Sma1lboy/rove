@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.9.341
+
+### Patch Changes
+
+- [#3632](https://github.com/Sma1lboy/rove/pull/3632) [`a5ffffb`](https://github.com/Sma1lboy/rove/commit/a5ffffb0cb5a5300907c7390e55c031b422de833) **web** A bot shows its default face from the first frame, even on a first visit, and swaps to its own picture or built look once that loads; the grey loading circle is gone. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3635](https://github.com/Sma1lboy/rove/pull/3635) [`3725024`](https://github.com/Sma1lboy/rove/commit/3725024f0c5822de996b62e34cc66eddb84d374d) **web** A bot's sidebar row keeps the last visible message from its chat across check-ins, `[quiet]` replies, reloads and restarts, including a message a connector forwarded, like a chat app. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3634](https://github.com/Sma1lboy/rove/pull/3634) [`0d39cfb`](https://github.com/Sma1lboy/rove/commit/0d39cfb920b489546102eff133046b90e39346d9) **web** When every bot in a group fails to decide whether to reply, the chat now says which bots failed, why (sign-in or API key refused, too slow, unreadable answer, or engine error) and what to do. When only some fail, their reason shows next to their name under Members. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3637](https://github.com/Sma1lboy/rove/pull/3637) [`ce75cea`](https://github.com/Sma1lboy/rove/commit/ce75cea8b8ed2e4148672e2fa8e624036c829a7d) **web** A bot's routine that next runs 24 hours or more away shows its weekday (within the week) or date before the time, still on one line. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3636](https://github.com/Sma1lboy/rove/pull/3636) [`8d8b213`](https://github.com/Sma1lboy/rove/commit/8d8b2131357fb3f657597e75f2f4679890b74f5f) **web** A bot's routines show only the next run's local time (HH:mm) on one line; hover or a screen reader still gives the full date and time. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3638](https://github.com/Sma1lboy/rove/pull/3638) [`0aec3cc`](https://github.com/Sma1lboy/rove/commit/0aec3cce892a73cdc8e7c64b89378fd59912e47c) **web** Turning Worktree off for a GitHub repo you're cloning now works: the toggle switches off, and the session clones the repo and starts in the clone itself. Before, the toggle stayed on, and the click quietly turned Worktree off for your next local repo. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.340
 
 ### Patch Changes
