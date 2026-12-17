@@ -1,0 +1,230 @@
+import { afterEach, beforeEach, expect, test } from "bun:test"
+import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { readThread, threadKey } from "@sma1lboy/rove-core/bots/chat-chain.ts"
+import { botHome, createBot, getBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
+import { encodeCwd } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
+import { headlessLivePath } from "@sma1lboy/rove-core/engine/headless/live.ts"
+import { patchStateFile } from "@sma1lboy/rove-core/state/store.ts"
+import { terminalTabsKey } from "@sma1lboy/rove-core/state/tabs-persistence.ts"
+import { switchDeps } from "../src/ops/bots/bot-engine-switch.ts"
+import { sessionDeps, sessionOps } from "../src/ops/bots/bot-session-ops.ts"
+import { chatDeps, chatOps } from "../src/ops/bots/chat.ts"
+import { fakeApi } from "./task-ops-harness.ts"
+
+const S1 = "11111111-1111-4111-8111-111111111111"
+const S2 = "22222222-2222-4222-8222-222222222222"
+const S3 = "33333333-3333-4333-8333-333333333333"
+const saved = { ...switchDeps }
+const savedClaude = chatDeps.claude
+const savedMagpie = sessionDeps.magpie
+const env = { home: process.env.ROVE_HOME_DIR, claude: process.env.CLAUDE_CONFIG_DIR }
+let home = ""
+let signals: string[] = []
+let alive = new Set<number>()
+
+beforeEach(() => {
+  home = mkdtempSync(join(tmpdir(), "rove-switch-"))
+  process.env.ROVE_HOME_DIR = home
+  process.env.CLAUDE_CONFIG_DIR = join(home, "claude")
+  signals = []
+  alive = new Set()
+  Object.assign(switchDeps, {
+    sleep: async () => {},
+    alive: (pid: number) => alive.has(pid),
+    signal: (pid: number, sig: string) => {
+      signals.push(sig)
+      if (sig === "SIGKILL") alive.delete(pid)
+    },
+    confirm: async () => {},
+  })
+  chatDeps.claude = async () => "/usr/bin/claude"
+  createBot({ name: "Cody", engine: "claude" })
+  updateBot("cody", { taskId: "T-BOT" })
+  tab(S1)
+})
+
+afterEach(() => {
+  Object.assign(switchDeps, saved)
+  chatDeps.claude = savedClaude
+  sessionDeps.magpie = savedMagpie
+  for (const [k, v] of [
+    ["ROVE_HOME_DIR", env.home],
+    ["CLAUDE_CONFIG_DIR", env.claude],
+  ] as const) {
+    if (v === undefined) Reflect.deleteProperty(process.env, k)
+    else process.env[k] = v
+  }
+  rmSync(home, { recursive: true, force: true })
+})
+
+function tab(sessionId?: string) {
+  patchStateFile({
+    [terminalTabsKey("T-BOT")]: {
+      tabs: [{ id: "tab-1", kind: "engine", title: null, ...(sessionId ? { sessionId } : {}) }],
+      active: "tab-1",
+    },
+  })
+}
+
+function live(state: Record<string, unknown>, pid = process.pid) {
+  mkdirSync(join(home, ".rove", "headless-live"), { recursive: true })
+  writeFileSync(headlessLivePath("T-BOT", "tab-1"), JSON.stringify({ pid, engine: "claude", ...state }))
+  alive.add(pid)
+}
+
+function rig(replies: Record<string, unknown> = {}) {
+  const { api, calls } = fakeApi({ "task.list": () => ({ tasks: [{ id: "T-BOT", vendor: "claude" }] }), ...replies })
+  const op = (name: string, args: Record<string, unknown>) =>
+    (chatOps[name] ?? sessionOps[name])?.run({ taskId: "T-BOT", tabId: "tab-1", ...args }, { api })
+  const patches = () =>
+    calls.flatMap((c) =>
+      "rpc" in c && c.rpc === "tabs.apply"
+        ? [(c.payload as { ops: { set: Record<string, unknown>; unset: string[] }[] }).ops[0]]
+        : [],
+    )
+  return { op, calls, patches }
+}
+
+const key = threadKey("T-BOT", "tab-1")
+
+test("a working bot, a hidden check-in and an open question all refuse a switch and change nothing", async () => {
+  for (const state of [
+    { working: true },
+    { working: false, checkin: true },
+    { working: false, ask: { question: "?" } },
+  ]) {
+    live(state)
+    const { op, calls } = rig()
+    await expect(op("bots.setEngine", { engine: "codex" })).rejects.toMatchObject({ code: "BUSY" })
+    expect(getBot("cody")?.engine).toBe("claude")
+    expect(calls).toEqual([])
+    expect(signals).toEqual([])
+  }
+})
+
+test("after Stop a hung engine that never ends its turn is killed and the switch goes ahead", async () => {
+  live({ working: true, checkin: true, stopped: true })
+  const { op } = rig()
+  await op("bots.setEngine", { engine: "codex" })
+  expect(signals).toEqual(["SIGTERM", "SIGKILL"])
+  expect(getBot("cody")?.engine).toBe("codex")
+})
+
+test("a live file left by a process that is gone doesn't block a switch", async () => {
+  live({ working: true }, 2 ** 22 + 7)
+  await rig().op("bots.setEngine", { engine: "codex" })
+  expect(getBot("cody")?.engine).toBe("codex")
+})
+
+test("switching keeps one chat: the old session is a segment, nothing is sent, and going back resumes it", async () => {
+  const { op, calls, patches } = rig()
+  await op("bots.setEngine", { engine: "codex" })
+  expect(patches()[0]?.unset).toContain("sessionId")
+  expect(calls.some((c) => "verb" in c && c.verb === "send")).toBe(false)
+  expect(readThread("cody", key)?.chain.map((s) => [s.engine, s.sessionId])).toEqual([
+    ["claude", S1],
+    ["codex", null],
+  ])
+  expect(readThread("cody", key)?.pending).toMatchObject({ from: "claude", resumed: false })
+
+  tab(S2)
+  const back = rig()
+  expect(await back.op("bots.setEngine", { engine: "claude" })).toEqual({ resumed: true })
+  expect(back.patches()[0]?.set).toMatchObject({ sessionId: S1, spawned: true })
+  expect(readThread("cody", key)?.chain.map((s) => [s.engine, s.sessionId])).toEqual([
+    ["claude", S1],
+    ["codex", S2],
+    ["claude", S1],
+  ])
+  expect(readThread("cody", key)?.pending).toMatchObject({ covers: [1], resumed: true })
+})
+
+test("a Claude session isn't resumed from Magpie's list, nor a Magpie one as Claude", async () => {
+  writeFileSync(join(botHome("cody"), "magpie-sessions.json"), JSON.stringify([S1]))
+  const { op, patches } = rig()
+  await op("bots.setEngine", { engine: "codex" })
+  tab(S2)
+  const back = rig()
+  expect(await back.op("bots.setEngine", { engine: "claude" })).toEqual({ resumed: false })
+  expect(back.patches()[0]?.unset).toContain("sessionId")
+  expect(patches()).toHaveLength(1)
+})
+
+test("a switch that fails to start puts the old engine, session and record back", async () => {
+  switchDeps.confirm = async () => {
+    throw new Error("the engine did not start")
+  }
+  const { op, patches } = rig()
+  await expect(op("bots.setEngine", { engine: "codex" })).rejects.toMatchObject({ code: "SWITCH_FAILED" })
+  expect(getBot("cody")?.engine).toBe("claude")
+  expect(patches().at(-1)?.set).toMatchObject({ sessionId: S1 })
+  expect(readThread("cody", key)?.chain.map((s) => s.sessionId)).toEqual([S1])
+  expect(readThread("cody", key)?.pending).toBeUndefined()
+})
+
+test("when putting it back fails too, the error says so and asks to retry", async () => {
+  switchDeps.confirm = async () => {
+    throw new Error("the engine did not start")
+  }
+  let revives = 0
+  const { op } = rig({
+    "tab-revive": () => {
+      if (++revives > 1) throw new Error("pty host down")
+      return {}
+    },
+  })
+  const err = await op("bots.setEngine", { engine: "codex" }).catch((e) => e)
+  expect(err).toMatchObject({ code: "RESTORE_FAILED" })
+  expect(String(err.message)).toContain("try again")
+})
+
+function claudeFile(sessionId: string, rows: Record<string, unknown>[], cwd = realpathSync(botHome("cody"))) {
+  const dir = join(home, "claude", "projects", encodeCwd(realpathSync(botHome("cody"))))
+  mkdirSync(dir, { recursive: true })
+  const lines = rows.map((r) =>
+    JSON.stringify({ sessionId, cwd, isSidechain: false, timestamp: "2026-01-01T00:00:00Z", ...r }),
+  )
+  appendFileSync(join(dir, `${sessionId}.jsonl`), `${lines.join("\n")}\n`)
+}
+
+test("earlier conversations list only this bot's own, read the end, and block what can't be resumed safely", async () => {
+  claudeFile(S1, [
+    { type: "summary", cwd: undefined },
+    { type: "user", message: { role: "user", content: "plan the offsite" } },
+    { type: "assistant", message: { role: "assistant", content: "booked the hall" } },
+  ])
+  claudeFile(S2, [{ type: "user", message: { role: "user", content: "someone else's" } }], "/elsewhere")
+  claudeFile(S3, [{ type: "user", message: { role: "user", content: "on magpie" } }])
+  writeFileSync(join(botHome("cody"), "magpie-sessions.json"), JSON.stringify([S3]))
+  sessionDeps.magpie = async () => ({ ready: true, models: [{ id: "other-model" }] }) as never
+  tab(undefined)
+
+  const { sessions } = (await rig().op("bots.sessions", {})) as {
+    sessions: { sessionId: string; engine: string; said: string; blocked?: string }[]
+  }
+  const by = Object.fromEntries(sessions.map((s) => [s.sessionId, s]))
+  expect(Object.keys(by).sort()).toEqual([S1, S3].sort())
+  expect(by[S1]).toMatchObject({ engine: "claude", said: "booked the hall" })
+  expect(by[S1]?.blocked).toBeUndefined()
+  expect(by[S3]).toMatchObject({ engine: "rove.magpie", blocked: "model" })
+
+  rmSync(join(botHome("cody"), "magpie-sessions.json"))
+  writeFileSync(join(botHome("cody"), "magpie-sessions.json"), "not json")
+  const again = (await rig().op("bots.sessions", {})) as { sessions: { blocked?: string }[] }
+  expect(again.sessions.every((s) => s.blocked === "ambiguous")).toBe(true)
+  await expect(rig().op("bots.resumeSession", { sessionId: S1 })).rejects.toMatchObject({ code: "BAD_ARGS" })
+  await expect(rig().op("bots.resumeSession", { sessionId: S2 })).rejects.toMatchObject({ code: "NOT_FOUND" })
+})
+
+test("resuming an earlier conversation runs it natively and keeps the one being left", async () => {
+  claudeFile(S2, [{ type: "user", message: { role: "user", content: "old thread" } }])
+  const { op, patches } = rig()
+  expect(await op("bots.resumeSession", { sessionId: S2 })).toEqual({ resumed: true })
+  expect(patches()[0]?.set).toMatchObject({ sessionId: S2, spawned: true })
+  const thread = readThread("cody", key)
+  expect(thread?.chain.map((s) => s.sessionId)).toEqual([S2])
+  expect(thread?.past.map((c) => c.map((s) => s.sessionId))).toEqual([[S1]])
+  expect(thread?.pending).toBeUndefined()
+})

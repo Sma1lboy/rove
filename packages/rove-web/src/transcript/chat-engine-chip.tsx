@@ -11,6 +11,7 @@ import {
   useKnownEngines,
 } from "../bots/bot-model.ts"
 import { botTab, isBot } from "../bots/bots.ts"
+import { BotSessionsMenu, confirmBotSwitch } from "../bots/engine/bot-engine-switch.tsx"
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { openChangeEngine } from "../new-session/engine-dialog.tsx"
@@ -135,6 +136,10 @@ function BotEngineChip(props: {
     e.id === MAGPIE_ENGINE ? showMagpie : offered.includes(e.id) && (e.ready !== false || e.id === current),
   )
   const fail = (e: unknown) => toast(e instanceof Error ? e.message : String(e), "error")
+  const target = { taskId: task.id, tabId: liveTab }
+  const from = runtime.engineName || name(current)
+  const busy = !!live && !live.stopped && (live.working || !!live.checkin || !!live.ask || !!live.compacting)
+  const stop = () => void model.client.request("tab.interrupt", target).catch(fail)
   return (
     <ChipPopover
       field="chat-engine"
@@ -167,10 +172,9 @@ function BotEngineChip(props: {
               value={switching ? "" : picked}
               note={
                 switching
-                  ? t("bots.engineSwitchNote", {
-                      engine: name(MAGPIE_ENGINE),
-                      from: runtime.engineName || name(current),
-                    })
+                  ? busy
+                    ? t("bots.engineBusy")
+                    : t("bots.engineSwitchNote", { engine: name(MAGPIE_ENGINE), from })
                   : t("bots.magpieContinues")
               }
               onBack={() => setView("engine")}
@@ -179,10 +183,17 @@ function BotEngineChip(props: {
                 if (!switching && id === picked) return
                 if (!switching)
                   return void pickBotModel(model, { taskId: task.id, tabId: liveTab }, runtime, id).catch(fail)
-                setOptimisticBotModel(key, null)
-                model.client
-                  .request("bots.setEngine", { taskId: task.id, tabId: liveTab, engine: MAGPIE_ENGINE, model: id })
-                  .then(() => toast(t("bots.engineSwitched", { engine: name(MAGPIE_ENGINE) })), fail)
+                confirmBotSwitch(
+                  model,
+                  target,
+                  {
+                    engine: MAGPIE_ENGINE,
+                    model: id,
+                    name: `${name(MAGPIE_ENGINE)} · ${magpie?.models?.find((m) => m.id === id)?.label ?? id}`,
+                    from,
+                  },
+                  () => setOptimisticBotModel(key, null),
+                )
               }}
             />
           )
@@ -207,25 +218,31 @@ function BotEngineChip(props: {
               }}
             />
           )
+        if (view === "sessions")
+          return (
+            <BotSessionsMenu model={model} target={target} name={name} onBack={() => setView("engine")} onDone={done} />
+          )
         if (view !== "engine")
           return (
             <ChoiceMenu
               key={`switch:${view}`}
               heading={t("bots.engine")}
-              options={[{ id: view, label: t("bots.engineSwitch", { engine: name(view) }) }]}
+              options={[{ id: view, label: t("bots.engineSwitch", { engine: name(view) }), disabled: busy }]}
               value=""
               onBack={() => setView("engine")}
               footer={
-                <p className={MENU_NOTE}>
-                  {t("bots.engineSwitchNote", { engine: name(view), from: runtime.engineName || name(current) })}
-                </p>
+                <>
+                  <p className={MENU_NOTE}>
+                    {busy ? t("bots.engineBusy") : t("bots.engineSwitchNote", { engine: name(view), from })}
+                  </p>
+                  {busy && <StopRow onStop={stop} />}
+                </>
               }
               onPick={(id) => {
                 done()
-                setOptimisticBotModel(key, null)
-                model.client
-                  .request("bots.setEngine", { taskId: task.id, tabId: liveTab, engine: id })
-                  .then(() => toast(t("bots.engineSwitched", { engine: name(id) })), fail)
+                confirmBotSwitch(model, target, { engine: id, name: name(id), from }, () =>
+                  setOptimisticBotModel(key, null),
+                )
               }}
             />
           )
@@ -246,6 +263,8 @@ function BotEngineChip(props: {
                   label={runtime.modelLabel || t("bots.modelEngineDefault")}
                   onOpen={() => setView("model")}
                 />
+                <MenuRow title={t("bots.sessions")} label="" onOpen={() => setView("sessions")} />
+                {busy && <StopRow onStop={stop} />}
                 {current === "claude" && (
                   // biome-ignore lint/a11y/noLabelWithoutControl: the control is the Switch button inside
                   <label className={`${rowClass({ cursor: false })} cursor-pointer hover:bg-hover`}>
@@ -325,6 +344,14 @@ function MagpieModels(props: {
       footer={<p className={MENU_NOTE}>{props.note}</p>}
       onPick={(id) => props.onPick(id)}
     />
+  )
+}
+
+function StopRow({ onStop }: { onStop: () => void }) {
+  return (
+    <Button variant="row" className={`${rowClass({ cursor: false })} hover:bg-hover`} onClick={onStop}>
+      <span>{t("bots.engineStop")}</span>
+    </Button>
   )
 }
 

@@ -2,10 +2,13 @@ import { closeSync, mkdirSync, openSync, readSync, statSync, writeFileSync } fro
 import { dirname } from "node:path"
 import { setRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
 import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/file-watch-trigger"
+import { consumeHandoff, takeHandoff } from "../../bots/chat-handoff.ts"
+import { taskBot } from "../core/magpie-sessions.ts"
 import { engineEntry } from "../core/registry.ts"
 import { createDaemonReporter } from "../hooks/daemon-reporter.ts"
 import type { EngineActivityDetail, EngineActivityKind } from "../hooks/hook-events.ts"
 import {
+  type HostHandoff,
   createControlDispatch,
   createHostShutdown,
   createModeSetter,
@@ -52,6 +55,30 @@ function watchControl(path: string, control: (line: string) => void): () => void
   return startFileWatchTrigger({ filePath: path, debounceMs: CONTROL_MS, onTrigger: drain, onError: () => {} })
 }
 
+function hostHandoff(engine: string, home: string, turn: HostTurnState): HostHandoff | null {
+  const bot = taskBot()
+  const taskId = process.env.ROVE_TASK_ID?.trim()
+  const tabId = process.env.ROVE_TAB_ID?.trim()
+  if (!bot || !taskId || !tabId) return null
+  turn.accept = () => {
+    const id = turn.handoff
+    if (!id) return
+    turn.handoff = null
+    try {
+      consumeHandoff(bot.id, taskId, tabId, id)
+    } catch {}
+  }
+  return {
+    take: (text) => takeHandoff({ botId: bot.id, taskId, tabId, engine, home, sessionId: turn.sessionId, text }),
+    drop: () => {
+      turn.handoff = null
+      try {
+        consumeHandoff(bot.id, taskId, tabId)
+      } catch {}
+    },
+  }
+}
+
 function resolveHostPaths(cwd: string) {
   const taskId = process.env.ROVE_TASK_ID?.trim()
   const tabId = process.env.ROVE_TAB_ID?.trim()
@@ -83,6 +110,9 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     interrupted: false,
     checkin: false,
     compactingIdle: false,
+    handoff: null,
+    stops: 0,
+    accept: () => {},
     answer: null,
     submit: () => {},
     interrupt: () => {},
@@ -122,6 +152,8 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
   })
 
   turn.interrupt = (hard) => {
+    turn.stops++
+    live.set({ stopped: true })
     if (live.get().ask) turn.answer?.("deny")
     if (bridge.busy()) {
       turn.interrupted = true
@@ -129,7 +161,8 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     }
     if (hard) shutdown(0)
   }
-  turn.submit = createSubmitter({ cwd, live, turn, turnStart: bridge.turnStart, session })
+  const handoff = hostHandoff(engine, cwd, turn)
+  turn.submit = createSubmitter({ cwd, live, turn, turnStart: bridge.turnStart, session, handoff, note: io.note })
   const control = createControlDispatch({
     live,
     turn,

@@ -1,11 +1,16 @@
 import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { SEGMENT_SPAN } from "@sma1lboy/rove-core/bots/chat-chain.ts"
+import { withoutHandoffs } from "@sma1lboy/rove-core/bots/chat-handoff.ts"
+import { withConnectorSources } from "@sma1lboy/rove-core/connectors/inbound-log.ts"
+import type { HistoryWindow } from "@sma1lboy/rove-core/engine/history-window.ts"
 import { promptAttachmentsDir } from "@sma1lboy/rove-core/env.ts"
 import type { ContentBlock, Message } from "@sma1lboy/rove-core/types/engine.ts"
 import type { PtySessionExit } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { terminalRows } from "@sma1lboy/rove-daemon/daemon/terminal-rows"
 import { ApiError } from "../verbs/types.ts"
+import type { ChainRead } from "./read-output-chain.ts"
 
 export const DEFAULT_PAGE_MESSAGES = 40
 export const MAX_PAGE_MESSAGES = 50
@@ -52,6 +57,8 @@ type HistoryCursor = {
   ln?: number
   older?: true
   tab?: string
+  seg?: number
+  end?: true
 }
 type TerminalCursor = {
   v: 1
@@ -205,3 +212,92 @@ export interface TerminalPeekPage {
   readonly live: boolean
   readonly exit?: PtySessionExit | null
 }
+
+export function historyEnvelope(
+  input: { readonly taskId: string; readonly tab?: string },
+  sessionId: string,
+  window: HistoryWindow,
+  forward: boolean,
+  limit: number,
+  chain?: ChainRead,
+): ReadOutputEnvelope {
+  const pieces = chain?.pieces ?? [{ seg: 0, sessionId, window }]
+  const flat = pieces.flatMap((piece) =>
+    piece.window.messages.map((message, i) => ({
+      message,
+      piece,
+      id: piece.window.ids[i] as number,
+      ln: piece.window.lines[i] as number,
+    })),
+  )
+  const oldest = pieces[0] as (typeof pieces)[number]
+  const newest = pieces.at(-1) as (typeof pieces)[number]
+  const result = buildHistoryPage(
+    withConnectorSources(withoutHandoffs(flat.map((f) => f.message))),
+    forward ? { from: 0 } : { before: flat.length },
+    limit,
+  )
+  const { page, limited, start, end } = result
+  const cursorAt = (piece: (typeof pieces)[number], at: { idx: number; ln: number }, older?: true) =>
+    encodeCursor({
+      v: 1,
+      task: input.taskId,
+      src: "history",
+      sid: piece.sessionId,
+      tab: input.tab,
+      ...(chain ? { seg: piece.seg } : {}),
+      ...at,
+      ...(older ? { older } : {}),
+    })
+  const startAt = flat[start]
+  const endAt = flat[end]
+  const indexOf = (piece: (typeof pieces)[number], id: number) => segmentIndex(piece.seg, id)
+  const prev = chain?.prev
+  const { total } = newest.window
+  return {
+    taskId: input.taskId,
+    source: "history",
+    history: {
+      sessionId,
+      messages: page.map((message, i) => {
+        const f = flat[start + i] as (typeof flat)[number]
+        return { ...(message as object), index: indexOf(f.piece, f.id) }
+      }),
+      returnedMessageCount: page.length,
+      ...(total === undefined || chain ? {} : { totalMessages: total }),
+      firstIndex: startAt ? indexOf(startAt.piece, startAt.id) : indexOf(newest, newest.window.next.id),
+      limited: limited || pieces.some((p) => p.window.limited),
+    },
+    cursor: endAt
+      ? cursorAt(endAt.piece, { idx: endAt.id, ln: endAt.ln })
+      : cursorAt(newest, { idx: newest.window.next.id, ln: newest.window.next.line }),
+    olderCursor:
+      start > 0 && startAt
+        ? cursorAt(startAt.piece, { idx: startAt.id, ln: startAt.ln }, true)
+        : oldest.window.hasOlder
+          ? cursorAt(
+              oldest,
+              startAt?.piece === oldest
+                ? { idx: startAt.id, ln: startAt.ln }
+                : { idx: oldest.window.first.id, ln: oldest.window.first.line },
+              true,
+            )
+          : prev
+            ? encodeCursor({
+                v: 1,
+                task: input.taskId,
+                src: "history",
+                sid: prev.sessionId,
+                tab: input.tab,
+                seg: prev.seg,
+                idx: 0,
+                end: true,
+                older: true,
+              })
+            : null,
+    fallbackReason: null,
+    warnings: [],
+  }
+}
+
+export const segmentIndex = (seg: number, id: number): number => seg * SEGMENT_SPAN + id
