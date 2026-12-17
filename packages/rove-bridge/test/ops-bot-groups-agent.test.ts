@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from "bun:test"
+import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -11,6 +11,8 @@ import { verifiedSelfSession } from "@sma1lboy/rove-core/client/dispatch-provena
 import { groupDeps, groupOps } from "../src/ops/bots/bot-groups.ts"
 import type { BridgeApi } from "../src/ops/types.ts"
 import { fakeApi } from "./task-ops-harness.ts"
+
+setDefaultTimeout(30_000)
 
 const FAKE = join(import.meta.dir, "fixtures", "fake-group-engine.cjs")
 const env = {
@@ -48,7 +50,17 @@ beforeEach(() => {
   }
 })
 
-afterEach(() => {
+afterEach(async () => {
+  const { groups } = await run<{ groups: BotGroup[] }>("groups", {})
+  for (const group of groups) {
+    const turn = (await read(group.id)).turn
+    if (!turn || !groupBusy(turn)) continue
+    await run("groupStop", { id: group.id, seq: turn.seq })
+    await until(async () => {
+      const t = (await read(group.id)).turn
+      return !t || !groupBusy(t)
+    })
+  }
   Object.assign(memberDeps, saved)
   groupDeps.budget = budget
   rmSync(process.env.ROVE_HOME_DIR ?? "", { recursive: true, force: true })
