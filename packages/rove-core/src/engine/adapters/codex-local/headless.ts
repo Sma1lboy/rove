@@ -14,12 +14,14 @@ import {
   outputTail,
 } from "../../headless/live.ts"
 import { findCodexBinary } from "./binary.ts"
+import { GROUP_POLICY, groupConfig } from "./group-policy.ts"
 
 export interface CodexHeadlessArgs {
   readonly resume?: string
   readonly model?: string
   readonly effort?: string
   readonly mode: HeadlessMode
+  readonly group?: true
   readonly prompt?: string
 }
 
@@ -31,9 +33,11 @@ export function parseCodexHeadlessArgs(argv: readonly string[]): CodexHeadlessAr
   let model: string | undefined
   let effort: string | undefined
   let mode: HeadlessMode = "default"
+  let group = false
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i] as string
-    if (arg === BYPASS || arg === "--yolo") mode = "bypassPermissions"
+    if (arg === "--group") group = true
+    else if (arg === BYPASS || arg === "--yolo") mode = "bypassPermissions"
     else if (arg === "--full-auto") mode = mode === "bypassPermissions" ? mode : "auto"
     else if (VALUE_FLAGS.has(arg)) {
       const value = argv[++i] ?? ""
@@ -48,7 +52,7 @@ export function parseCodexHeadlessArgs(argv: readonly string[]): CodexHeadlessAr
     ...(resume ? { resume } : {}),
     ...(model ? { model } : {}),
     ...(effort ? { effort } : {}),
-    mode,
+    ...(group ? { mode: "default" as const, group: true as const } : { mode }),
     ...(rest.length > 0 ? { prompt: rest.join(" ") } : {}),
   }
 }
@@ -80,6 +84,7 @@ const POLICY: Record<string, { approval: string; sandbox: string; policy: Record
 }
 
 type Json = Record<string, unknown>
+
 interface Question {
   readonly id: string
   readonly header?: string
@@ -260,6 +265,7 @@ export async function approveCodex(host: Pick<HeadlessHost, "ask">, method: stri
 }
 
 interface CodexSessionState {
+  readonly group: boolean
   mode: HeadlessMode
   model: string | null
   thread: string
@@ -297,6 +303,10 @@ async function serveCodexRequest(
   try {
     if ((params.threadId && params.threadId !== state.thread) || (params.turnId && params.turnId !== state.turn)) {
       write({ id, error: { code: -32600, message: "Inactive turn" } })
+      return
+    }
+    if (state.group) {
+      write({ id, error: { code: -32601, message: "A group reply cannot ask for anything" } })
       return
     }
     const result =
@@ -376,23 +386,41 @@ export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
     if (/\b(ERROR|WARN)\b/.test(line)) host.note(line.slice(0, 300))
   })
   const rpc = createCodexRpc(child)
-  const state: CodexSessionState = { mode: args.mode, model: args.model ?? null, thread: "", turn: "" }
+  const state: CodexSessionState = {
+    group: args.group === true,
+    mode: args.mode,
+    model: args.model ?? null,
+    thread: "",
+    turn: "",
+  }
   const done = new Promise<void>((resolve, reject) => {
     child.on("error", reject)
     child.on("exit", (code) => (code ? reject(new Error(`codex app-server exited with code ${code}`)) : resolve()))
   })
   wireCodexStdout(child, rpc, host, state)
+  const orKill = <T>(step: Promise<T>): Promise<T> =>
+    step.catch((err) => {
+      child.kill()
+      throw err
+    })
 
-  await rpc.call("initialize", { clientInfo: { name: "rove", title: "Rove", version: "1" }, capabilities: null })
+  await orKill(
+    rpc.call("initialize", { clientInfo: { name: "rove", title: "Rove", version: "1" }, capabilities: null }),
+  )
   rpc.write({ method: "initialized" })
   refreshCodexModels(rpc.call, host)
+  const policy = () => (state.group ? GROUP_POLICY : POLICY[state.mode])
+  const config = {
+    ...(args.effort ? { model_reasoning_effort: args.effort } : {}),
+    ...(state.group ? await orKill(groupConfig(rpc.call, host.cwd)) : {}),
+  }
   const open = async (resume?: string): Promise<void> => {
     const reply = await rpc.call(resume ? "thread/resume" : "thread/start", {
       cwd: host.cwd,
-      approvalPolicy: POLICY[state.mode]?.approval,
-      sandbox: POLICY[state.mode]?.sandbox,
+      approvalPolicy: policy()?.approval,
+      sandbox: policy()?.sandbox,
       ...(state.model ? { model: state.model } : {}),
-      ...(args.effort ? { config: { model_reasoning_effort: args.effort } } : {}),
+      ...(Object.keys(config).length > 0 ? { config } : {}),
       ...(resume ? { threadId: resume } : {}),
     })
     state.thread = String((reply.thread as Json | undefined)?.id ?? "")
@@ -402,13 +430,15 @@ export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
     }
     host.session(state.thread)
   }
-  await open(args.resume).catch(async (err) => {
-    if (!args.resume) throw err
-    host.note(
-      `could not resume ${args.resume}: ${err instanceof Error ? err.message : String(err)}; starting a new conversation`,
-    )
-    await open()
-  })
+  await orKill(
+    open(args.resume).catch(async (err) => {
+      if (!args.resume) throw err
+      host.note(
+        `could not resume ${args.resume}: ${err instanceof Error ? err.message : String(err)}; starting a new conversation`,
+      )
+      await open()
+    }),
+  )
 
   const steer = (text: string): Promise<Json> =>
     state.turn
@@ -436,8 +466,8 @@ export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
                 rpc.call("turn/start", {
                   threadId: state.thread,
                   input: [{ type: "text", text, text_elements: [] }],
-                  approvalPolicy: POLICY[state.mode]?.approval,
-                  sandboxPolicy: POLICY[state.mode]?.policy,
+                  approvalPolicy: policy()?.approval,
+                  sandboxPolicy: policy()?.policy,
                   ...(state.model ? { model: state.model } : {}),
                 }),
               )
@@ -446,7 +476,7 @@ export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
     interrupt: async () =>
       state.turn ? rpc.call("turn/interrupt", { threadId: state.thread, turnId: state.turn }) : undefined,
     setMode: async (want) => {
-      state.mode = want
+      if (!state.group) state.mode = want
     },
     setModel: async (want) => {
       state.model = want

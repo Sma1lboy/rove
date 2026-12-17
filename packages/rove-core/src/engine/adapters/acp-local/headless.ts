@@ -8,6 +8,7 @@ export interface AcpHeadlessArgs {
   readonly resume?: string
   readonly model?: string
   readonly mode: HeadlessMode
+  readonly group?: true
   readonly prompt?: string
 }
 
@@ -21,9 +22,11 @@ export function parseAcpHeadlessArgs(argv: readonly string[]): AcpHeadlessArgs {
   let model: string | undefined
   let prompt: string | undefined
   let mode: HeadlessMode = "default"
+  let group = false
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i] as string
-    if (arg === BYPASS) mode = "bypassPermissions"
+    if (arg === "--group") group = true
+    else if (arg === BYPASS) mode = "bypassPermissions"
     else if (RESUME.has(arg)) resume = argv[++i]
     else if (arg === "--model" || arg === "-m") model = argv[++i]
     else if (PROMPT.has(arg)) prompt = argv[++i]
@@ -34,7 +37,7 @@ export function parseAcpHeadlessArgs(argv: readonly string[]): AcpHeadlessArgs {
   return {
     ...(resume ? { resume } : {}),
     ...(model ? { model } : {}),
-    mode,
+    ...(group ? { mode: "default" as const, group: true as const } : { mode }),
     ...(text ? { prompt: text } : {}),
   }
 }
@@ -56,6 +59,8 @@ const optionLabel = (option: unknown): string =>
   typeof option === "string" ? option : String((option as { label?: unknown } | null)?.label ?? "")
 
 interface AcpHeadlessState {
+  readonly group: boolean
+  blocked?: string
   mode: HeadlessMode
   model: string | null
   session: string
@@ -66,7 +71,7 @@ interface AcpHeadlessState {
 }
 
 function createAcpHeadlessClient(child: ChildProcess, state: AcpHeadlessState, host: HeadlessHost): AcpClient {
-  return new AcpClient(child.stdout!, child.stdin!, {
+  const client: AcpClient = new AcpClient(child.stdout!, child.stdin!, {
     onUpdate: (_sid, update) => {
       if (state.replaying) return
       const kind = update.sessionUpdate
@@ -83,6 +88,11 @@ function createAcpHeadlessClient(child: ChildProcess, state: AcpHeadlessState, h
           state.tools.add(id)
           host.tool(String(update.title ?? update.name ?? "tool"))
         } else if (update.status === "completed" || update.status === "failed") host.tool(null)
+      } else if (kind === "current_mode_update" && state.group) {
+        if (update.currentModeId !== "default" && !state.blocked) {
+          state.blocked = `the agent switched to "${String(update.currentModeId)}", which a group reply may not run in`
+          void client.cancel(state.session)
+        }
       } else if (kind === "current_mode_update" && state.mode !== "bypassPermissions") {
         const id = String(update.currentModeId ?? "")
         const back = id === "accept-edits" ? "acceptEdits" : id
@@ -104,6 +114,7 @@ function createAcpHeadlessClient(child: ChildProcess, state: AcpHeadlessState, h
       }
     },
     onPermissionRequest: async (params) => {
+      if (state.group) return { outcome: "cancelled" }
       if (state.mode === "bypassPermissions") return pickAutoApproveOption(params.options)
       const key = await host.ask({
         id: String(params.toolCall?.toolCallId ?? Date.now()),
@@ -116,6 +127,7 @@ function createAcpHeadlessClient(child: ChildProcess, state: AcpHeadlessState, h
         : { outcome: "cancelled" }
     },
   })
+  return client
 }
 
 function syncAcpModels(res: AcpNewSessionResult | undefined, state: AcpHeadlessState, host: HeadlessHost): void {
@@ -150,7 +162,15 @@ async function openAcpSession(
   }
   host.session(state.session)
   syncAcpModels(opened, state, host)
-  await client.request("session/set_mode", { sessionId: state.session, modeId: acpMode(state.mode) }).catch(() => {})
+  const setMode = client.request("session/set_mode", { sessionId: state.session, modeId: acpMode(state.mode) })
+  if (state.group) {
+    const set = await setMode.then(
+      () => true,
+      () => false,
+    )
+    if (!set && opened?.modes?.currentModeId !== "default")
+      throw new Error("A group reply needs the agent in its default, ask-first mode, and it could not be confirmed")
+  } else await setMode.catch(() => {})
   if (state.model && state.model !== opened?.models?.currentModelId) {
     const want = state.model
     try {
@@ -197,6 +217,7 @@ async function runAcpHeadless(
     child.on("exit", (code) => (code ? reject(new Error(`${bin} exited with code ${code}`)) : resolve()))
   })
   const state: AcpHeadlessState = {
+    group: args.group === true,
     mode: args.mode,
     model: args.model ?? null,
     session: "",
@@ -208,12 +229,18 @@ async function runAcpHeadless(
   const client = createAcpHeadlessClient(child, state, host)
   child.stderr.resume()
 
-  await client.initialize()
-  await openAcpSession(client, state, host, args.resume).catch(async (err) => {
-    if (!args.resume) throw err
-    host.note(`could not resume ${args.resume}: ${err instanceof Error ? err.message : String(err)}`)
-    await openAcpSession(client, state, host)
-  })
+  try {
+    await client.initialize()
+    await openAcpSession(client, state, host, args.resume).catch(async (err) => {
+      if (!args.resume) throw err
+      host.note(`could not resume ${args.resume}: ${err instanceof Error ? err.message : String(err)}`)
+      await openAcpSession(client, state, host)
+    })
+  } catch (err) {
+    client.close()
+    child.kill()
+    throw err
+  }
 
   const send = (text: string): void => {
     host.turnStart()
@@ -222,10 +249,13 @@ async function runAcpHeadless(
     const turn =
       text === "/clear"
         ? openAcpSession(client, state, host).then(() => ({ stopReason: "end_turn" }))
-        : client.prompt(state.session, text).then((result) => {
-            host.settle(state.reply)
-            return result
-          })
+        : state.blocked
+          ? Promise.reject(new Error(state.blocked))
+          : client.prompt(state.session, text).then((result) => {
+              if (state.blocked) throw new Error(state.blocked)
+              host.settle(state.reply)
+              return result
+            })
     turn.then(
       (result) => {
         host.turnEnd(result.stopReason === "refusal" ? "refused" : undefined)
@@ -243,6 +273,7 @@ async function runAcpHeadless(
     send,
     interrupt: async () => client.cancel(state.session),
     setMode: async (want) => {
+      if (state.group) return
       await client.request("session/set_mode", { sessionId: state.session, modeId: acpMode(want) })
       state.mode = want
     },
