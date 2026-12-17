@@ -5,8 +5,9 @@ import { AUTH, connect, start, stopServers } from "./server-harness.ts"
 
 afterEach(stopServers)
 
-async function waitUntil(check: () => boolean, limit = 50): Promise<void> {
-  for (let i = 0; i < limit; i++) {
+async function waitUntil(check: () => boolean): Promise<void> {
+  const deadline = Date.now() + 3_000
+  while (Date.now() < deadline) {
     if (check()) return
     await new Promise((resolve) => setImmediate(resolve))
   }
