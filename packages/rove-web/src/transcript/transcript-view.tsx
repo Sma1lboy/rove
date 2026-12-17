@@ -32,7 +32,7 @@ import {
 } from "./transcript-data.ts"
 import { type EntryActs, entryUnchanged, useEntryActs } from "./transcript-entry.ts"
 import { transcriptTarget } from "./transcript-focus.ts"
-import { dayLabel, staysPinned, useThreadFollowsGrowth } from "./transcript-follow.ts"
+import { dayLabel, staysPinned, useThreadFollowsGrowth, useToolRowSeen } from "./transcript-follow.ts"
 import { ImageRef } from "./transcript-image.tsx"
 import { useLiveChat } from "./transcript-live.tsx"
 import { type TranscriptState, useChatPending, useTranscript } from "./transcript-load.ts"
@@ -261,6 +261,7 @@ export function TranscriptView({
     from,
     thread: liveThread,
     status: liveStatus,
+    onTool,
     screen,
   } = useLiveChat({
     model,
@@ -316,6 +317,8 @@ export function TranscriptView({
   const float = useRef<HTMLDivElement>(null)
   const shown = state.kind === "ready"
   useThreadFollowsGrowth(thread, float, pinned, shown)
+  const statusSlot = useRef<HTMLDivElement>(null)
+  const toolSeen = useToolRowSeen(thread, float, statusSlot, onTool && !!footer, shown)
 
   const older = async () => {
     const el = thread.current
@@ -467,7 +470,11 @@ export function TranscriptView({
           {footer ? (
             <div ref={float} className={hello && !early ? s.CHAT_FLOAT_IN : s.CHAT_FLOAT}>
               {!early && latest}
-              {!early && liveStatus && <div className={s.CHAT_FLOAT_STATUS}>{liveStatus}</div>}
+              {!early && liveStatus && (
+                <div ref={statusSlot} hidden={toolSeen} className={s.CHAT_FLOAT_STATUS}>
+                  {liveStatus}
+                </div>
+              )}
               {footer}
             </div>
           ) : (
