@@ -55,6 +55,8 @@ In any bot's chat, say what you want: "make me a bot that sums up my GitHub noti
 
 A bot cannot create another bot without that approval, and each approval makes one bot.
 
+Ask for a team the same way: "在 Rove 里起这几个 bot" with a post, product or repository that describes the roles. The bot makes one Rove bot per role, not a worker or one bot playing every role, and reuses a bot you already have for a role it already does. It lists the roles once, then shows each draft with its own **Create it** card, lead first. Each draft says whom that bot reports to. After the last one it tells you the whole team and how they report. The post is only a source for the roles. The bot does not download or run the project to make the team.
+
 ## Install from a package
 
 A bot package is a single JSON file (`https://` URL or local path) with `name`, optional `id`, and optional `prompt` or `soul`:

@@ -79,12 +79,20 @@ describe("bot store", () => {
     expect(readFileSync(join(dir, ".agents", "skills", "make-bot", "SKILL.md"), "utf8")).toBe(text)
     expect(readFileSync(join(dir, "AGENTS.md"), "utf8")).toContain(".claude/skills/make-bot/SKILL.md")
 
-    writeFileSync(skill, "old skill")
+    const rules = readFileSync(join(dir, "AGENTS.md"), "utf8")
+    writeBotFile(bot.id, "SOUL.md", "# Who I am\n\nI am Butler, the owner's own words.\n", h)
+    writeBotFile(bot.id, "MEMORY.md", "- a fact\n", h)
+
+    for (const root of [".claude", ".agents"])
+      writeFileSync(join(dir, root, "skills", "make-bot", "SKILL.md"), "old skill")
     writeFileSync(join(dir, "AGENTS.md"), "rules from before bots could make bots")
     installBotSkill(bot.id, h)
     refreshBotRules(bot, "rove", h)
     expect(readFileSync(skill, "utf8")).toBe(text)
-    expect(readFileSync(join(dir, "AGENTS.md"), "utf8")).toContain("make-bot")
+    expect(readFileSync(join(dir, ".agents", "skills", "make-bot", "SKILL.md"), "utf8")).toBe(text)
+    expect(readFileSync(join(dir, "AGENTS.md"), "utf8")).toBe(rules)
+    expect(readBotFile(bot.id, "SOUL.md", h)).toBe("# Who I am\n\nI am Butler, the owner's own words.\n")
+    expect(readBotFile(bot.id, "MEMORY.md", h)).toBe("- a fact\n")
   })
 
   it("puts the chat-cards skill in every bot's home with each card's fence and fields, and AGENTS.md points at it", () => {
