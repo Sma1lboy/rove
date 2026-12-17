@@ -11,9 +11,9 @@ and the code they changed, and answer them from your phone.
 
 You do not need a computer to review it. The app has a demo built in:
 
-1. Launch the app. The first screen asks for a computer's pairing link.
-2. Tap **try a demo**, under the **connect** button.
-3. A strip at the top now reads `demo · not connected to a computer`. Everything under it runs on sample
+1. Launch the app. The first screen asks you to connect a computer.
+2. Tap **Try a demo**, above the **Scan QR code** button.
+3. A strip at the top now reads `Demo · not connected to a computer`. Everything under it runs on sample
    data inside the app.
 
 What to try in the demo:
@@ -25,7 +25,7 @@ What to try in the demo:
   settings.
 - **new task** at the bottom right opens the form for starting a session.
 
-Actions such as sending a message or starting a session answer "done" and change nothing. **connect a
+Actions such as sending a message or starting a session answer "done" and change nothing. **Connect a
 computer** in the strip leaves the demo. Nothing about the demo is saved: after a relaunch the app is back
 on the first screen.
 
@@ -40,11 +40,11 @@ a computer there is nothing to pair with, so the demo above is the way to review
 does what a web page cannot:
 
 - Scanning the pairing QR code with the camera, and an attachment sheet with recent photos, camera capture, and files for sending images or documents to a session.
-- Keeping the links of several computers in the iOS Keychain, switching between them, and forgetting one.
+- Keeping the links of several computers in the iOS Keychain, switching between them, and forgetting one (it asks first).
   Holding two fingers on the page opens the list.
 - Asking for the microphone, so hold-to-talk works inside the page.
 - Haptic feedback on its own buttons and on the page's main actions, swipes and hold-to-talk.
-- A native screen when the computer can't be reached, with **retry** and the list of computers.
+- A native screen when the computer can't be reached, with **Try again now** and the list of computers; it keeps asking and opens the page once the computer answers.
 - Opening links to other sites in Safari, instead of inside the app.
 - Home Screen and Lock Screen widgets, drawn natively. What a "From your mods" widget shows comes from the user's own
   computer as data: text, numbers and a fixed set of layout pieces built into the app. No code is downloaded or run.
