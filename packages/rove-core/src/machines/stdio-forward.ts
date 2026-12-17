@@ -44,13 +44,16 @@ export function relayCommand(
 
 const servers = new Map<string, Server>()
 
+function letProcessExitWhileRelaying(conn: Socket, child: ChildProcess): void {
+  for (const handle of [conn, child, child.stdin, child.stdout]) (handle as Partial<Socket> | null)?.unref?.()
+}
+
 function serve(path: string, argv: readonly string[], preamble: boolean): Promise<void> {
   if (servers.has(path)) return Promise.resolve()
   const server = createServer((conn) => {
     const [cmd, ...args] = argv
     const child: ChildProcess = spawn(cmd ?? "ssh", args, { stdio: ["pipe", "pipe", "ignore"], windowsHide: true })
-    // Other processes connect here too; relaying for them must not keep a one-shot CLI call running.
-    for (const handle of [conn, child, child.stdin, child.stdout]) (handle as Partial<Socket> | null)?.unref?.()
+    letProcessExitWhileRelaying(conn, child)
     conn.pipe(child.stdin as NodeJS.WritableStream)
     const end = () => {
       conn.destroy()
