@@ -162,7 +162,16 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     if (hard) shutdown(0)
   }
   const handoff = hostHandoff(engine, cwd, turn)
-  turn.submit = createSubmitter({ cwd, live, turn, turnStart: bridge.turnStart, session, handoff, note: io.note })
+  turn.submit = createSubmitter({
+    cwd,
+    live,
+    turn,
+    turnStart: bridge.turnStart,
+    session,
+    handoff,
+    note: io.note,
+    end: (error) => bridge.host.turnEnd(error),
+  })
   const control = createControlDispatch({
     live,
     turn,

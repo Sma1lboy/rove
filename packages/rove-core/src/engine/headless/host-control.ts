@@ -125,12 +125,14 @@ export function createSubmitter(opts: {
   readonly session: HeadlessSession
   readonly handoff?: HostHandoff | null
   readonly note?: (text: string) => void
+  readonly end?: (error?: string) => void
 }): (text: string) => void {
   const { cwd, live, turn, turnStart, session, handoff } = opts
   const note = opts.note ?? (() => {})
-  const fail = (err: unknown): void => {
-    note(`not sent: ${errorText(err)}`)
-    live.set({ working: false, error: errorText(err) })
+  const unsent = (opened: boolean, error?: string): void => {
+    if (!opened) return
+    if (opts.end) return opts.end(error)
+    live.set({ working: false, error: error ?? null })
   }
   const rulesNow = (): string => {
     try {
@@ -141,14 +143,18 @@ export function createSubmitter(opts: {
   }
   let rules = rulesNow()
   let queue: Promise<void> | null = null
+  let clears = 0
   const send = (text: string, wrapped: string): void => {
     const now = rulesNow()
     const stale = text.includes(BOT_CHECKIN) && now !== rules
     if (stale) rules = now
     session.send(stale ? `${wrapped}\n\n${BOT_RULES_CHANGED}` : wrapped)
   }
-  const after = (step: () => Promise<void> | void): void => {
-    const mine = (queue ?? Promise.resolve()).then(step).catch(fail)
+  const after = (step: () => Promise<void> | void, opened = false): void => {
+    const mine = (queue ?? Promise.resolve()).then(step).catch((err) => {
+      note(`not sent: ${errorText(err)}`)
+      unsent(opened, errorText(err))
+    })
     queue = mine
     void mine.then(() => {
       if (queue === mine) queue = null
@@ -156,20 +162,29 @@ export function createSubmitter(opts: {
   }
   return (text: string): void => {
     if (text === "/clear") {
+      clears++
       live.set({ settled: "", text: "" })
       handoff?.drop()
     }
-    if (!live.get().working && text.includes(BOT_CHECKIN)) {
+    const opened = !live.get().working && !turn.checkin
+    if (opened && text.includes(BOT_CHECKIN)) {
       turn.checkin = true
       live.set({ checkin: true, stopped: false })
     }
     turnStart()
     if (!handoff || text === "/clear") {
-      if (queue) after(() => send(text, text))
-      else send(text, text)
+      if (queue) after(() => send(text, text), opened)
+      else
+        try {
+          send(text, text)
+        } catch (err) {
+          note(`not sent: ${errorText(err)}`)
+          unsent(opened, errorText(err))
+        }
       return
     }
     const stops = turn.stops
+    const cleared = clears
     after(async () => {
       let ticket: HandoffTicket | null = null
       if (!turn.handoff) {
@@ -178,14 +193,13 @@ export function createSubmitter(opts: {
         } catch (err) {
           const why = `the earlier conversation could not be handed over (${errorText(err)})`
           note(`not sent: ${why}. Send it again to retry.`)
-          live.set({ working: false, error: why })
-          return
+          return unsent(opened, why)
         }
       }
-      if (turn.stops !== stops) {
-        live.set({ working: false })
-        note("Stopped before it was sent.")
-        return
+      if (turn.stops !== stops || clears !== cleared) {
+        note(clears !== cleared ? "Cleared before it was sent." : "Stopped before it was sent.")
+        if (opened) turn.interrupted = true
+        return unsent(opened)
       }
       if (ticket) turn.handoff = ticket.id
       try {
@@ -194,7 +208,7 @@ export function createSubmitter(opts: {
         if (ticket) turn.handoff = null
         throw err
       }
-    })
+    }, opened)
   }
 }
 
