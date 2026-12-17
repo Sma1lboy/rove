@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { RowStatus, TaskRow } from "rove-bridge/protocol"
 import { t, useLocale } from "../i18n/index.ts"
-import { clock } from "../lib/when.ts"
+import { clock, isFarRun, nextRunLabel } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { BotSection } from "../ui/bot-section.tsx"
 import {
@@ -44,16 +44,22 @@ export function workerErrorBadge(row: TaskRow, live?: WorkerLiveMap): { label: s
   return { label: botAttentionLabel(status), tone: warning ? TONE.warning : TONE.attention }
 }
 
-export function WhenTime({ iso, clockOnly = false }: { iso: string; clockOnly?: boolean }) {
+export function WhenTime({ iso, next = false }: { iso: string; next?: boolean }) {
   const intl = useLocale() === "zh" ? "zh-CN" : "en-US"
   const at = new Date(iso)
   const today = new Date()
+  if (next && isFarRun(at))
+    return (
+      <time dateTime={iso} title={at.toLocaleString(intl)}>
+        {nextRunLabel(at)}
+      </time>
+    )
   return (
     <time dateTime={iso} title={at.toLocaleString(intl)}>
       {clock(at)}
       {at.toDateString() !== today.toDateString() && (
-        <span className={clockOnly ? "sr-only" : "block"}>
-          {clockOnly && " "}
+        <span className={next ? "sr-only" : "block"}>
+          {next && " "}
           {at.toLocaleDateString(intl, {
             month: "short",
             day: "numeric",

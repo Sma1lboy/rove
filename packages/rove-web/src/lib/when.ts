@@ -12,3 +12,12 @@ export const dayClock = (at: At): string => new Date(at).toLocaleString(tag(), {
 export const weekdayClock = (at: At): string => new Date(at).toLocaleString(tag(), { weekday: "short", ...TIME })
 export const weekdayDayClock = (at: At): string =>
   new Date(at).toLocaleString(tag(), { weekday: "short", ...DAY, ...TIME })
+
+const DAY_MS = 86_400_000
+export const isFarRun = (at: At, now = Date.now()): boolean => new Date(at).getTime() - now >= DAY_MS
+export const nextRunLabel = (at: At, now = Date.now()): string => {
+  const ms = new Date(at).getTime() - now
+  return ms < DAY_MS
+    ? clock(at)
+    : `${ms < 6 * DAY_MS ? new Date(at).toLocaleDateString(tag(), { weekday: "short" }) : day(at)} ${clock(at)}`
+}

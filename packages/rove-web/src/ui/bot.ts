@@ -71,7 +71,9 @@ export const BOT_FOLD_TOGGLE = `${BOT_LINE} text-meta text-subtle-foreground ${E
 export const BOT_FOLD_LIST = "flex flex-col gap-1 pt-1"
 export const BOT_MADE = `ml-5.5 w-fit max-w-[calc(100%-1.375rem)] rounded-md bg-card py-1.5 pr-3 pl-1.5 font-sans text-body text-foreground ${EASE_COLORS} animate-rise-in hover:bg-accent active:scale-97 motion-reduce:animate-none motion-reduce:active:scale-none`
 export const BOT_AVATAR_LAND = "motion-safe:animate-bot-land"
-export const BOT_WHEN = "min-w-16 flex-none whitespace-nowrap text-meta text-muted-foreground tabular-nums"
+const WHEN = "flex-none whitespace-nowrap text-meta text-muted-foreground tabular-nums"
+export const BOT_WHEN = `min-w-16 ${WHEN}`
+export const BOT_WHEN_WIDE = `min-w-30 ${WHEN}`
 export const BOT_EMPTY = "m-0 flex min-h-6 touch:min-h-7 items-center text-meta text-subtle-foreground"
 export const BOT_CONNS = "grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2"
 export const botConn = (on: boolean): string =>

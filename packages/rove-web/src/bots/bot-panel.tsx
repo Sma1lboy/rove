@@ -6,6 +6,7 @@ import { CONN_ICON } from "../connectors/connector-icon.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { GateAsks } from "../inbox/gate-asks.tsx"
 import { useRemembered } from "../lib/remembered.ts"
+import { isFarRun } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { errorMessage, fill, useCopy, useReload } from "../mods/pages-kit.ts"
 import { isRoveApiCommand, liveToolBrief } from "../mods/rove-api-brief.ts"
@@ -40,6 +41,7 @@ import {
   BOT_STATE,
   BOT_STATE_LEAD,
   BOT_WHEN,
+  BOT_WHEN_WIDE,
   botConn,
 } from "../ui/bot.ts"
 import { Button } from "../ui/button.tsx"
@@ -101,6 +103,9 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   const off = face?.off ?? []
   const [flipped, setFlipped] = useState<Record<string, boolean>>({})
   const next = routines?.automations ?? []
+  const when = next.some((r) => (flipped[r.id] ?? r.enabled) && r.nextRunAt && isFarRun(r.nextRunAt))
+    ? BOT_WHEN_WIDE
+    : BOT_WHEN
   useEffect(() => {
     setFlipped((old) => {
       const left = Object.entries(old).filter(([id, on]) => next.find((r) => r.id === id)?.enabled !== on)
@@ -305,11 +310,11 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
           {next.map((routine) => {
             const line = (
               <>
-                <span className={BOT_WHEN}>
+                <span className={when}>
                   {!(flipped[routine.id] ?? routine.enabled) ? (
                     t("bots.off")
                   ) : routine.nextRunAt ? (
-                    <WhenTime iso={routine.nextRunAt} clockOnly />
+                    <WhenTime iso={routine.nextRunAt} next />
                   ) : (
                     t("bots.onEvent")
                   )}
