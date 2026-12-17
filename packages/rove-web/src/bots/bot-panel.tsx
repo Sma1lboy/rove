@@ -309,7 +309,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
                   {!(flipped[routine.id] ?? routine.enabled) ? (
                     t("bots.off")
                   ) : routine.nextRunAt ? (
-                    <WhenTime iso={routine.nextRunAt} />
+                    <WhenTime iso={routine.nextRunAt} clockOnly />
                   ) : (
                     t("bots.onEvent")
                   )}
