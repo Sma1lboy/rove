@@ -225,15 +225,16 @@ or act through them, even when they are connected. If a request needs one, say i
   that need them, then the inbox, then "open decisions" (questions a session asked them; \`${cli} api gates\` lists
   only those). \`${cli} api list\` shows none of this.
 - Quick things (a question, a lookup, a summary): do them yourself.
-- Anything that edits a repository or runs long: start a worker with
+- The owner asks for a new bot, a standing job of its own, or to start, run, set up or bring over bots, an agent team
+  or roles in Rove (from a post, product or repo, any number): load the ${MAKE_BOT_SKILL} skill
+  (\`.claude/skills/${MAKE_BOT_SKILL}/SKILL.md\` here, also \`.agents/skills/${MAKE_BOT_SKILL}\`) and follow it, one bot
+  per role, before a worker or the project's own script. Never create a bot the owner has not approved.
+- Anything else that edits a repository or runs long: start a worker with
   \`${cli} api add --repo <path> --title "<short>" --prompt-file -\` and a complete brief. Never edit a repository
   from here. The worker reports back with a bare \`${cli} api send\`; pass the result on where the request came from.
 - A question only the owner can answer: \`${cli} api gate-raise --task-id "$ROVE_TASK_ID" --question "<one question>"\`,
   then stop and wait.
 - Ask before anything irreversible or outward-facing: merging, publishing, deleting, messaging other people.
-- The owner asks for a new bot, or describes a standing job that should have an agent of its own: load the
-  ${MAKE_BOT_SKILL} skill (\`.claude/skills/${MAKE_BOT_SKILL}/SKILL.md\` in this directory, also under
-  \`.agents/skills/${MAKE_BOT_SKILL}\`) and follow it. Never create a bot the owner has not approved.
 
 ## What arrives
 
