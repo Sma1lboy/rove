@@ -2,9 +2,9 @@ import type { GroupMember, GroupTurn } from "@sma1lboy/rove-core/bots/group.ts"
 import type { ReactNode } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { CHAT_DAY } from "../ui/transcript.ts"
-import { type GroupMsg, dayLine, joinsPrevious, sameDay, turnMessages } from "./bot-group-messages.ts"
+import { type GroupMsg, dayLine, joinsPrevious, judgeFailures, sameDay, turnMessages } from "./bot-group-messages.ts"
 import { TookNote } from "./bot-group-offer.tsx"
-import { Row, type StreamActions, type StreamCounts, TurnNote } from "./bot-group-turn.tsx"
+import { JudgeNote, Row, type StreamActions, type StreamCounts, TurnNote } from "./bot-group-turn.tsx"
 
 export type { StreamActions, StreamCounts }
 
@@ -47,6 +47,10 @@ export function GroupStream(props: {
     }
     if (turn.took) {
       out.push(<TookNote key={`took-${turn.seq}`} turn={turn} view={props.act.boardItems} />)
+      prev = undefined
+    }
+    if (judgeFailures(turn).size) {
+      out.push(<JudgeNote key={`judge-${turn.seq}`} turn={turn} />)
       prev = undefined
     }
     const note = <TurnNote key={`end-${turn.seq}`} turn={turn} />

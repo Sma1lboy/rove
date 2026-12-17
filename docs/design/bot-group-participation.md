@@ -105,8 +105,12 @@ have none of these and read as before.
 
 **Screen.** Rows are not prefilled: replies show as they land, plus one line
 for whoever is working ("Rivet is reading…" / "Rivet is replying…"). Members
-that passed fold into one faint line; if nobody spoke it says so; a failed
-judgment is a light error line; a fuse stop says the conversation ran long.
+that passed fold into one faint line; if nobody spoke it says so. When every
+judgment failed and no bot replied or chose to stay quiet, one light error line
+per cause names those bots and what to do (sign-in or API key refused, took too
+long, unreadable answer, engine error). A failure next to a reply or a pass
+shows only as that member's state under Members. Only the cause is saved, never
+the engine's error text. A fuse stop says the conversation ran long.
 All "replies first", "Replies from", "First reply" and Discuss copy goes.
 
 **`@` menu.** The same `PickerMenu`, given an optional leading node and an

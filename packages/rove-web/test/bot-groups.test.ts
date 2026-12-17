@@ -95,10 +95,10 @@ test("only a called bot's failure shows in the stream; an uncalled one shows an 
     ],
   }
   expect(shown(named)).toEqual(["alfred"])
-  expect([...engineErrors(named)]).toEqual(["T-yuzu"])
+  expect([...engineErrors(named).keys()]).toEqual(["T-yuzu"])
   const joined = { seq: 8, text: "这个怎么修", replies: [{ id: 1, member: yuzu, state: failed }] }
   expect(shown(joined)).toEqual([])
-  expect([...engineErrors(joined)]).toEqual(["T-yuzu"])
+  expect([...engineErrors(joined).keys()]).toEqual(["T-yuzu"])
   const all = {
     seq: 9,
     text: "@everyone ready?",
