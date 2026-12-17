@@ -21,11 +21,14 @@ export interface BotGroup {
 export const GROUP_WHY = ["asked", "expertise", "adds", "answer", "covered", "not-mine", "nothing-new"] as const
 export type GroupWhy = (typeof GROUP_WHY)[number]
 
+export type GroupFault = "auth" | "timeout" | "answer" | "engine"
+
 export interface GroupReply {
   readonly id?: number
   readonly member: GroupMember
   readonly state: "pending" | "done" | "silent" | "unavailable" | "failed" | "interrupted" | "stopped"
   readonly stage?: "judge" | "queued" | "reply"
+  readonly fault?: GroupFault
   readonly typing?: true
   readonly partial?: string
   readonly why?: GroupWhy

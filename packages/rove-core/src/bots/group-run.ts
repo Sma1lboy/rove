@@ -23,6 +23,7 @@ import {
   GROUP_LIMIT,
   GROUP_PASS,
   GROUP_TURN_MS,
+  type GroupFault,
   type GroupMember,
   type GroupOffer,
   type GroupReply,
@@ -76,9 +77,18 @@ export function preview(soFar: string): string {
   return GROUP_PASS.startsWith(text.toUpperCase()) || PASSED.test(text) ? "" : text
 }
 
-function judgeFailed(bot: BotRecord, why: string): null {
-  console.error(`Group judgment by ${bot.id} failed: ${why}`)
-  return null
+const AUTH =
+  /not (logged|signed) in|please (run \/login|log ?in|sign in)|auth(entication)? (required|failed)|\b401 unauthori[sz]ed|invalid (api|x-api) key|(oauth )?token (has )?(expired|been revoked)/i
+
+export function groupFault(err: unknown): GroupFault {
+  const e = err as { killed?: boolean; signal?: string; name?: string; message?: string } | null
+  if (e?.killed && e.signal === "SIGTERM" && e.name !== "AbortError") return "timeout"
+  return AUTH.test(e?.message ?? String(err)) ? "auth" : "engine"
+}
+
+function judgeFailed(bot: BotRecord, why: string, fault: GroupFault): GroupFault {
+  console.error(`Group judgment by ${bot.id} failed (${fault}): ${why}`)
+  return fault
 }
 
 interface Running {
@@ -223,8 +233,8 @@ function judgeMember(ctx: GroupTurnContext, member: GroupMember, bot: BotRecord,
       signal: memberSignal(ctx, member),
     })
     .then(
-      (out) => readVerdict(out) ?? judgeFailed(bot, `unreadable answer (${out.length} characters)`),
-      (err) => judgeFailed(bot, err instanceof Error ? err.message.split("\n")[0] : String(err)),
+      (out) => readVerdict(out) ?? judgeFailed(bot, `unreadable answer (${out.length} characters)`, "answer"),
+      (err) => judgeFailed(bot, err instanceof Error ? err.message.split("\n")[0] : String(err), groupFault(err)),
     )
 }
 
@@ -261,12 +271,16 @@ async function runMemberReply(
     putReply(ctx, { ...row, typing: true, partial }, id)
   }
   const scoped = ctx.root ? { ...ctx.turn, root: ctx.root } : ctx.turn
+  let fault: GroupFault = "engine"
   const raw = await ctx
     .run(ctx.group, bot, prompt(ctx.group, member, historyText(ctx.earlier), scoped, ctx.files, !direct), {
       signal: memberSignal(ctx, member),
       onText,
     })
-    .catch(() => null)
+    .catch((err) => {
+      fault = groupFault(err)
+      return null
+    })
   if (isTurnStopped(ctx)) return
   const now = ctx.turn.replies.find((r) => r.id === id)
   if (isMemberSkipped(ctx, member)) {
@@ -279,7 +293,7 @@ async function runMemberReply(
   }
   const { text, edits } = raw ? takeBoardBlock(raw) : { text: "", edits: [] }
   if (!text && !edits.length) {
-    putReply(ctx, { member, state: "failed" }, id)
+    putReply(ctx, { member, state: "failed", ...(!raw && { fault }) }, id)
     return
   }
   const asked = wantsBoard(ctx.turn.text)
@@ -325,7 +339,7 @@ async function runInitialRound(ctx: GroupTurnContext): Promise<void> {
     const verdict = await judgeMember(ctx, member, bot, false)
     if (isTurnStopped(ctx)) return
     if (isMemberSkipped(ctx, member)) putReply(ctx, { member, state: "stopped" }, id)
-    else if (!verdict) putReply(ctx, { member, state: "failed", stage: "judge" }, id)
+    else if (typeof verdict === "string") putReply(ctx, { member, state: "failed", stage: "judge", fault: verdict }, id)
     else if (verdict.speak) {
       volunteers++
       await runMemberReply(ctx, { member, bot, id, why: verdict.why, fit: verdict.fit, direct: false })
@@ -373,7 +387,9 @@ async function runFollowUpMentions(ctx: GroupTurnContext): Promise<void> {
     const id = putReply(ctx, { member, state: "pending", stage: "judge" })
     const verdict = await judgeMember(ctx, member, bot, true)
     if (isTurnStopped(ctx)) throw STOP
-    if (!verdict?.speak || isMemberSkipped(ctx, member)) dropReply(ctx, id)
+    if (isMemberSkipped(ctx, member)) dropReply(ctx, id)
+    else if (typeof verdict === "string") putReply(ctx, { member, state: "failed", stage: "judge", fault: verdict }, id)
+    else if (!verdict.speak) dropReply(ctx, id)
     else await runMemberReply(ctx, { member, bot, id, why: verdict.why, fit: verdict.fit, direct: false })
   }
 }

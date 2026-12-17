@@ -21,7 +21,7 @@ import { ErrorLine } from "../ui/error-line.tsx"
 import { Icon } from "../ui/icon.tsx"
 import { EASE_COLORS } from "../ui/motion.tsx"
 import { SentLinks } from "./bot-group-handoff.tsx"
-import type { GroupMsg } from "./bot-group-messages.ts"
+import { type GroupMsg, judgeFailures } from "./bot-group-messages.ts"
 import { OfferCard } from "./bot-group-offer.tsx"
 import { OwnerAvatar } from "./bot-owner.tsx"
 
@@ -104,11 +104,13 @@ function Body({ m }: { m: GroupMsg }) {
       <p className={NOTE}>{t("bots.wroteBoard")}</p>
     )
   if (m.state === "stopped") return <p className={NOTE}>{t("bots.memberStopped", { name: m.who?.name ?? "" })}</p>
-  return (
-    <ErrorLine>
-      {t(m.state === "unavailable" ? "bots.groupUnavailable" : `bots.${m.state as "failed" | "interrupted"}`)}
-    </ErrorLine>
-  )
+  const key =
+    m.state === "unavailable"
+      ? "bots.groupUnavailable"
+      : m.state === "failed" && (m.fault === "auth" || m.fault === "timeout")
+        ? (`bots.failed_${m.fault}` as const)
+        : (`bots.${m.state as "failed" | "interrupted"}` as const)
+  return <ErrorLine>{t(key)}</ErrorLine>
 }
 
 const TOOL = `grid size-(--act) cursor-pointer place-items-center rounded-sm text-subtle-foreground hover:text-muted-foreground focus-visible:outline-1 focus-visible:outline-ring ${EASE_COLORS}`
@@ -287,5 +289,21 @@ export function TurnNote({ turn }: { turn: GroupTurn }) {
     <p className={`${NOTE} ml-12 mt-1`} data-group-ended={turn.ended}>
       {t(turn.ended === "fuse" ? "bots.fuse" : "bots.turnStopped")}
     </p>
+  )
+}
+
+export function JudgeNote({ turn }: { turn: GroupTurn }) {
+  const failed = judgeFailures(turn)
+  if (!failed.size) return null
+  return (
+    <div className="ml-12.5 mt-1 flex flex-col gap-1" data-group-judge-failed="">
+      {[...failed].map(([fault, members]) => (
+        <div key={fault} data-judge-fault={fault} data-judge-names={members.map((m) => m.handle).join(" ")}>
+          <ErrorLine className="m-0 text-pretty font-sans text-meta">
+            {t(`bots.judgeFailed_${fault}`, { names: members.map((m) => m.name).join(", ") })}
+          </ErrorLine>
+        </div>
+      ))}
+    </div>
   )
 }

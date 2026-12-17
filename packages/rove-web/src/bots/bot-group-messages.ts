@@ -1,4 +1,5 @@
 import {
+  type GroupFault,
   type GroupMember,
   type GroupQuote,
   type GroupReply,
@@ -26,6 +27,7 @@ export interface GroupMsg {
   readonly board?: readonly string[]
   readonly offer?: GroupReply["offer"]
   readonly live?: boolean
+  readonly fault?: GroupFault
 }
 
 export function typing(turn: GroupTurn | null): GroupMember[] {
@@ -46,14 +48,26 @@ function uncalledFailures(turn: GroupTurn): (r: GroupReply) => boolean {
   if (!turn.replies.some((r) => r.state === "failed")) return () => false
   const members = [...new Map(turn.replies.map((r) => [r.member.taskId, r.member])).values()]
   const owed = new Set(groupOwed(members, turn).map((m) => m.taskId))
-  return (r) => r.state === "failed" && !owed.has(r.member.taskId)
+  return (r) => r.state === "failed" && (r.stage === "judge" || !owed.has(r.member.taskId))
 }
 
-export function engineErrors(turn: GroupTurn | null): Set<string> {
-  if (!turn) return new Set()
+export function engineErrors(turn: GroupTurn | null): Map<string, GroupFault | undefined> {
+  if (!turn) return new Map()
   const hidden = uncalledFailures(turn)
   const last = new Map(turn.replies.map((r) => [r.member.taskId, r]))
-  return new Set([...last].flatMap(([taskId, r]) => (hidden(r) ? [taskId] : [])))
+  return new Map([...last].flatMap(([taskId, r]) => (hidden(r) ? [[taskId, r.fault] as const] : [])))
+}
+
+export function judgeFailures(turn: GroupTurn): Map<GroupFault, GroupMember[]> {
+  const out = new Map<GroupFault, GroupMember[]>()
+  if (groupBusy(turn) || turn.replies.some((r) => r.state === "done" || r.state === "silent")) return out
+  const seen = new Set<string>()
+  for (const r of turn.replies)
+    if (r.state === "failed" && r.stage === "judge" && !seen.has(r.member.taskId) && seen.add(r.member.taskId)) {
+      const fault = r.fault ?? "engine"
+      out.set(fault, [...(out.get(fault) ?? []), r.member])
+    }
+  return out
 }
 
 export function turnMessages(turn: GroupTurn): GroupMsg[] {
@@ -81,6 +95,7 @@ export function turnMessages(turn: GroupTurn): GroupMsg[] {
             ...(row.at && { at: row.at }),
             ...(row.board && { board: row.board }),
             ...(row.offer && { offer: row.offer }),
+            ...(row.fault && { fault: row.fault }),
           },
         ]
       : [],

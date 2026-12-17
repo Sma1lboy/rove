@@ -64,6 +64,13 @@ export interface SideProps {
   act: StreamActions
 }
 
+const MEMBER_FAULT = {
+  auth: "bots.memberAuth",
+  timeout: "bots.memberTimedOut",
+  answer: "bots.memberUnclear",
+  engine: "bots.memberEngineError",
+} as const
+
 function Members(props: SideProps) {
   const { group, turn } = props
   const info = useRemembered<{ members: { taskId: string; role: string }[] }>(props.model, "bots.groupInfo", {
@@ -102,7 +109,7 @@ function Members(props: SideProps) {
             : !task
               ? "bots.memberUnavailable"
               : broken.has(member.taskId)
-                ? "bots.memberEngineError"
+                ? MEMBER_FAULT[broken.get(member.taskId) ?? "engine"]
                 : null
           const chat = t("bots.memberChat", { name: member.name })
           return (
@@ -132,7 +139,7 @@ function Members(props: SideProps) {
                     {state && (
                       <span
                         className={`flex-none font-sans text-meta ${now ? "text-primary" : "text-error"}`}
-                        data-member-state={state === "bots.memberEngineError" ? "engine-error" : ""}
+                        data-member-state={broken.has(member.taskId) && !now && task ? "engine-error" : ""}
                       >
                         {t(state)}
                       </span>
