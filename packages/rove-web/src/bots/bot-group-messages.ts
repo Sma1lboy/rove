@@ -3,6 +3,7 @@ import {
   type GroupMember,
   type GroupQuote,
   type GroupReply,
+  type GroupRun,
   type GroupThread,
   type GroupTurn,
   groupBusy,
@@ -31,17 +32,31 @@ export interface GroupMsg {
   readonly ask?: GroupReply["ask"]
 }
 
-export function typing(turn: GroupTurn | null): GroupMember[] {
-  if (!turn || !groupBusy(turn)) return []
+export function typing(turn: GroupTurn | null, runs: readonly GroupRun[] = []): GroupMember[] {
   const seen = new Set<string>()
-  return turn.replies.flatMap((r) =>
-    r.state === "pending" &&
-    (r.typing || r.stage === "reply") &&
-    !seen.has(r.member.taskId) &&
-    seen.add(r.member.taskId)
-      ? [r.member]
-      : [],
+  const live = runs.flatMap((r) => (r.typing && seen.add(r.member.taskId) ? [r.member] : []))
+  if (!turn || !groupBusy(turn)) return live
+  return live.concat(
+    turn.replies.flatMap((r) =>
+      r.state === "pending" &&
+      (r.typing || r.stage === "reply") &&
+      !seen.has(r.member.taskId) &&
+      seen.add(r.member.taskId)
+        ? [r.member]
+        : [],
+    ),
   )
+}
+
+const RUN_ASK = 10_000
+
+export function withRunAsks(turn: GroupTurn, runs: readonly GroupRun[] = []): GroupTurn {
+  const asks = runs.filter((r) => r.ask && r.trigger === turn.seq)
+  if (!asks.length) return turn
+  const rows = asks.map(
+    (r, i): GroupReply => ({ id: RUN_ASK + i, member: r.member, state: "pending", stage: "reply", ask: r.ask }),
+  )
+  return { ...turn, replies: [...turn.replies, ...rows] }
 }
 
 export const turnIn = (turn: GroupTurn | null, thread?: string): GroupTurn | null =>
@@ -77,6 +92,19 @@ export function judgeFailures(turn: GroupTurn): Map<GroupFault, GroupMember[]> {
 }
 
 export function turnMessages(turn: GroupTurn): GroupMsg[] {
+  if (turn.author)
+    return [
+      {
+        ref: `${turn.seq}`,
+        seq: turn.seq,
+        who: turn.author,
+        state: turn.status ?? "done",
+        text: turn.text,
+        ...(turn.at && { at: turn.at }),
+        ...(turn.quote && { quote: turn.quote }),
+        ...(turn.fault && { fault: turn.fault }),
+      },
+    ]
   const owner: GroupMsg = {
     ref: `${turn.seq}`,
     seq: turn.seq,

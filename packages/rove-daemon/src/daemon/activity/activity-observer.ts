@@ -1,3 +1,4 @@
+import { isGroupTab } from "../tasks/group-tab.ts"
 import type { ProgramStatusEvent } from "./program-status-event"
 
 import { logDaemonInfo } from "../infra/crash-log.ts"
@@ -119,7 +120,7 @@ function reconcileSessionTracks(
   const newborn = new Set<string>()
   for (const s of sessions) {
     const parts = s.key.split("::")
-    if (parts.length !== 2 || !parts[0] || !parts[1]) continue
+    if (parts.length !== 2 || !parts[0] || !parts[1] || isGroupTab(parts[1])) continue
     seen.add(s.key)
     if (!s.alive) {
       if (s.restored) state.corpseEnd.set(s.key, s.totalBytes)

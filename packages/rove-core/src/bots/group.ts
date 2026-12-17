@@ -24,7 +24,7 @@ export interface BotGroup {
 export const GROUP_WHY = ["asked", "expertise", "adds", "answer", "covered", "not-mine", "nothing-new"] as const
 export type GroupWhy = (typeof GROUP_WHY)[number]
 
-export type GroupFault = "auth" | "timeout" | "answer" | "engine" | "declined"
+export type GroupFault = "auth" | "timeout" | "answer" | "engine" | "declined" | "quota"
 
 export interface GroupReply {
   readonly id?: number
@@ -85,6 +85,10 @@ export interface GroupPost {
 export interface GroupTurn extends GroupPost {
   readonly seq: number
   readonly at?: number
+  readonly author?: GroupMember
+  readonly call?: string
+  readonly status?: "failed" | "stopped" | "silent"
+  readonly fault?: GroupFault
   readonly replies: readonly GroupReply[]
   readonly open?: true
   readonly calls?: number
@@ -133,10 +137,19 @@ export interface GroupBoard {
   readonly sent?: readonly GroupHandoff[]
 }
 
+export interface GroupRun {
+  readonly member: GroupMember
+  readonly working: boolean
+  readonly typing?: true
+  readonly trigger?: number
+  readonly ask?: HeadlessAsk
+}
+
 export interface GroupThread {
   readonly group: BotGroup
   readonly turn: GroupTurn | null
   readonly queue?: readonly GroupQueued[]
+  readonly runs?: readonly GroupRun[]
 }
 
 export const GROUP_LIMIT = 6

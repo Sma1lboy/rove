@@ -23,9 +23,15 @@ export const REPLY_LIMIT = 16000
 
 export function historyText(turns: readonly GroupTurn[], limit = HISTORY_LIMIT): string {
   let prior = ""
-  for (const [age, turn] of turns.toReversed().entries()) {
+  for (const [age, turn] of turns
+    .filter((t) => !t.status)
+    .toReversed()
+    .entries()) {
     const replies = responses(turn).map((r) => (age < RECENT ? r : { ...r, text: cut(r.text, OLD_REPLY) }))
-    const line = JSON.stringify({ owner: turn.text, ...re(turn), replies })
+    const said = turn.author
+      ? { from: `@${turn.author.handle}`, text: age < RECENT ? turn.text : cut(turn.text, OLD_REPLY) }
+      : { owner: turn.text }
+    const line = JSON.stringify({ ...said, ...re(turn), replies })
     if (prior.length + line.length > limit) break
     prior = `${line}\n${prior}`
   }

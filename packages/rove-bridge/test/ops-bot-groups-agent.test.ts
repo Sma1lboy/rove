@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { setTimeout as wait } from "node:timers/promises"
 import { memberDeps } from "@sma1lboy/rove-core/bots/group-member.ts"
 import { groupRunsDir } from "@sma1lboy/rove-core/bots/group-run-record.ts"
+import { wakeMember } from "@sma1lboy/rove-core/bots/group-session.ts"
 import { type BotGroup, type GroupThread, groupBusy } from "@sma1lboy/rove-core/bots/group.ts"
 import { botHome, createBot, updateBot, writeBotFile } from "@sma1lboy/rove-core/bots/store.ts"
 import { verifiedSelfSession } from "@sma1lboy/rove-core/client/dispatch-provenance.ts"
@@ -35,6 +36,7 @@ const api: BridgeApi = {
 let log = ""
 
 beforeEach(() => {
+  groupDeps.wake = undefined
   process.env.ROVE_HOME_DIR = mkdtempSync(join(tmpdir(), "rove-bot-agent-"))
   log = join(process.env.ROVE_HOME_DIR, "fake.log")
   writeFileSync(log, "")
@@ -51,6 +53,7 @@ beforeEach(() => {
 })
 
 afterEach(async () => {
+  groupDeps.wake = wakeMember
   const { groups } = await run<{ groups: BotGroup[] }>("groups", {})
   for (const group of groups) {
     const turn = (await read(group.id)).turn

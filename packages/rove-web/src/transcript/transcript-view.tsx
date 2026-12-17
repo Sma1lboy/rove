@@ -211,15 +211,17 @@ export function TranscriptView({
   active,
   show = task.engine?.protocol === "codex" ? CODEX_SHOW : PLAIN,
   footer,
+  tab,
 }: {
   model: AppModel
   task: TaskRow
   active: boolean
   show?: TranscriptShow
   footer?: ReactNode
+  tab?: string
 }) {
   const locale = useLocale()
-  const loader = useTranscript(model, task.id, active, isBot(task))
+  const loader = useTranscript(model, task.id, active, isBot(task), tab)
   useChatPending(task.id, loader.state.kind === "loading")
   const loadedHere = useRef(loader.state.kind === "loading")
   if (loader.state.kind === "loading") loadedHere.current = true
@@ -270,6 +272,7 @@ export function TranscriptView({
     entries,
     transcript: ready?.transcript ?? null,
     refresh: loader.refresh,
+    tab,
   })
   const settled = useMemo(
     () => (from === null ? entries : entries.filter((entry) => entry.index < from)),

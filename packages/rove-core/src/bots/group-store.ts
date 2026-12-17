@@ -252,20 +252,24 @@ export function readMessage(id: string, ref: string): { quote: GroupQuote; threa
   const row = nText ? messageAt(turn, Number(nText)) : null
   if (nText && (row?.state !== "done" || !row.text)) return null
   const text = row ? (row.text ?? "") : turn.text
-  const quote = { ref, ...(row && { member: row.member }), excerpt: excerpt(text) }
+  const by = row?.member ?? turn.author
+  const quote = { ref, ...(by && { member: by }), excerpt: excerpt(text) }
   return { quote, ...(turn.thread && { thread: turn.thread }), text }
 }
 
-function startTurn(old: BotGroup, { text, files, quote, thread }: GroupPost) {
+type BotPost = Pick<GroupTurn, "author" | "call" | "status" | "fault">
+
+function startTurn(old: BotGroup, { text, files, quote, thread }: GroupPost, by?: BotPost) {
   const group = { ...old, seq: old.seq + 1, updated: Math.max(Date.now(), old.updated + 1) }
   const turn: SavedTurn = {
     text,
     ...(files && { files }),
     ...(quote && { quote }),
     ...(thread && { thread }),
+    ...by,
     seq: group.seq,
     at: Date.now(),
-    open: true,
+    ...(!by && { open: true as const }),
     pid: process.pid,
     deadline: Date.now() + GROUP_TURN_MS + GROUP_REPLY_MS,
     replies: [],
@@ -324,6 +328,18 @@ export function takeQueued(id: string): StartedTurn | null {
     if (!live) return null
     const { id: _, members: __, state: ___, ...post } = live
     return startTurn(group, post)
+  })
+}
+
+const DEDUPE_TURNS = 40
+
+export function postBotMessage(id: string, text: string, by: BotPost, replyTo?: string): { seq: number; again?: true } {
+  return locked(id, ({ group }) => {
+    for (let seq = group.seq; seq > 0 && seq > group.seq - DEDUPE_TURNS && by.call; seq--) {
+      const seen = readTurn(id, seq)
+      if (seen.call === by.call && seen.author?.taskId === by.author?.taskId) return { seq, again: true as const }
+    }
+    return { seq: startTurn(group, resolvePost(id, { text }, replyTo), by).turn.seq }
   })
 }
 

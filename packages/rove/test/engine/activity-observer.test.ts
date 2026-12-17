@@ -121,6 +121,19 @@ describe("activity observer", () => {
     expect(w.taskRollup()?.state).toBe("running")
   })
 
+  it("a bot's busy hidden group session never lights the bot's own row", async () => {
+    const w = world()
+    const group = `${TASK}::grp-0373ce6c-22ae-412c-a101-777ad0a5dda5`
+    w.state.sessions = [
+      { key: group, alive: true, pid: 43, title: "⠂ researching", totalBytes: 100 },
+      { key: KEY, alive: true, pid: 42, title: "⠂ 修复构建失败", totalBytes: 100 },
+    ]
+    w.state.engines.set(42, "claude")
+    w.state.engines.set(43, "claude")
+    await waitFor(() => w.row("tab-1")?.state === "running")
+    expect(w.row("grp-0373ce6c-22ae-412c-a101-777ad0a5dda5")).toBeUndefined()
+  })
+
   it("flips a hook-claimed running to idle when the engine title rests (ESC, daemon-side)", async () => {
     const w = world()
     w.registry.report(TASK, "turn-start", undefined, "tab-1", { id: "s1" }, "claude")

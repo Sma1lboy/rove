@@ -3,10 +3,12 @@ import { dirname } from "node:path"
 import { setRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
 import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/file-watch-trigger"
 import { consumeHandoff, takeHandoff } from "../../bots/chat-handoff.ts"
+import { botHome } from "../../bots/store.ts"
 import { taskBot } from "../core/magpie-sessions.ts"
 import { engineEntry } from "../core/registry.ts"
 import { createDaemonReporter } from "../hooks/daemon-reporter.ts"
 import type { EngineActivityDetail, EngineActivityKind } from "../hooks/hook-events.ts"
+import { isGroupTab } from "../session/group-tab.ts"
 import {
   type HostHandoff,
   createControlDispatch,
@@ -82,10 +84,14 @@ function hostHandoff(engine: string, home: string, turn: HostTurnState): HostHan
 function resolveHostPaths(cwd: string) {
   const taskId = process.env.ROVE_TASK_ID?.trim()
   const tabId = process.env.ROVE_TAB_ID?.trim()
+  const group = isGroupTab(tabId)
+  const bot = group ? taskBot() : undefined
   return {
     livePath: taskId && tabId ? headlessLivePath(taskId, tabId) : null,
     controlPath: taskId && tabId ? headlessControlPath(taskId, tabId) : null,
-    modePath: taskId && tabId && isBotHome(cwd) ? headlessModePath(taskId, tabId) : null,
+    modePath: taskId && tabId && (bot || isBotHome(cwd)) ? headlessModePath(taskId, group ? "tab-1" : tabId) : null,
+    modeHome: bot ? botHome(bot.id) : cwd,
+    group,
   }
 }
 
@@ -100,10 +106,10 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
   setRoveEnv("HEADLESS", "1")
   const name = entry.displayName
   const cwd = process.cwd()
-  const { livePath, controlPath, modePath } = resolveHostPaths(cwd)
+  const { livePath, controlPath, modePath, modeHome, group } = resolveHostPaths(cwd)
 
   const io = createHostIO(name)
-  const reporter = createDaemonReporter(cwd, engine)
+  const reporter = createDaemonReporter(cwd, engine, group)
   const live = createLiveState(engine, modes, livePath)
   const turn: HostTurnState = {
     sessionId: "",
@@ -130,7 +136,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     process.exit(1)
   }
   const locked = session.lockedModes ?? []
-  const back = modePath && (await restoreKeptMode(modePath, cwd, session, modes, name, io.say))
+  const back = modePath && (await restoreKeptMode(modePath, modeHome, session, modes, name, io.say))
   live.set({
     mode: back || (session.mode ?? live.get().mode),
     model: session.model ?? live.get().model,
@@ -138,8 +144,9 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     lockedModes: locked,
   })
   if (back) io.note(`mode: ${back}`)
+  session.ready?.()
 
-  const setMode = createModeSetter({ name, modes, locked, modePath, session, io, live })
+  const setMode = createModeSetter({ name, modes, locked, modePath: group ? null : modePath, session, io, live })
   let stopControl = () => {}
   const shutdown = createHostShutdown({
     stopControl: () => stopControl(),
@@ -161,7 +168,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     }
     if (hard) shutdown(0)
   }
-  const handoff = hostHandoff(engine, cwd, turn)
+  const handoff = group ? null : hostHandoff(engine, cwd, turn)
   turn.submit = createSubmitter({
     cwd,
     live,

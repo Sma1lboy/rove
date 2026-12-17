@@ -10,7 +10,7 @@ import type { BridgeApi } from "../src/ops/types.ts"
 import { fakeApi } from "./task-ops-harness.ts"
 
 const home = process.env.ROVE_HOME_DIR
-const original = groupDeps.run
+const original = { ...groupDeps }
 const members = ["scout", "writer", "desk", "quill"].map((id) => ({ id, taskId: `T-${id}` }))
 const names = ["Scout", "Writer", "Desk", "Quill"]
 const prompts: { id: string; input: string; judge: boolean }[] = []
@@ -27,6 +27,7 @@ const api: BridgeApi = {
 }
 
 beforeEach(() => {
+  groupDeps.wake = undefined
   process.env.ROVE_HOME_DIR = mkdtempSync(join(tmpdir(), "rove-bot-talk-"))
   for (const [i, { id, taskId }] of members.entries()) {
     createBot({ id, name: names[i], soul: `# ${names[i]}\n\nrole-${id}` })
@@ -42,7 +43,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  groupDeps.run = original
+  Object.assign(groupDeps, original)
   const fixture = process.env.ROVE_HOME_DIR
   if (fixture?.startsWith(join(tmpdir(), "rove-bot-talk-"))) rmSync(fixture, { recursive: true, force: true })
   if (home === undefined) Reflect.deleteProperty(process.env, "ROVE_HOME_DIR")

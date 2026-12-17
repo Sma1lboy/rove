@@ -319,7 +319,8 @@
     "@sma1lboy/rove-daemon": "workspace:*",
     "@xterm/headless": "^6.0.0",
     "e2b": "^2.67.1",
-    "smol-toml": "^1.9.1"
+    "smol-toml": "^1.9.1",
+    "zod": "^4.3.6"
   },
   "devDependencies": {
     "@tsconfig/bun": "1.0.11",

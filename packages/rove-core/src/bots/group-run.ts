@@ -2,6 +2,7 @@ import { applyBoard, takeBoardBlock } from "./group-board.ts"
 import { type RunOptions, runMember } from "./group-member.ts"
 import { settleOffer } from "./group-offer.ts"
 import { JUDGE_PART, attached, historyText, judgePrompt, prompt, readVerdict } from "./group-prompt.ts"
+import { type Wake, runsInSession } from "./group-session.ts"
 import {
   type StartedTurn,
   clearStop,
@@ -109,6 +110,7 @@ interface MemberReplyTask {
 }
 
 type MemberRunner = (group: BotGroup, bot: BotRecord, input: string, opts: RunOptions) => Promise<string>
+export type MemberWaker = (group: BotGroup, member: GroupMember, bot: BotRecord, wake: Wake) => Promise<void>
 
 interface GroupTurnContext {
   readonly key: string
@@ -125,6 +127,7 @@ interface GroupTurnContext {
   readonly owed: readonly GroupMember[]
   readonly find: (member: GroupMember) => Promise<BotRecord | null>
   readonly run: MemberRunner
+  readonly wake?: MemberWaker
   readonly budget: { readonly calls: number; readonly ms: number }
   turn: StartedTurn["turn"]
   calls: number
@@ -229,6 +232,20 @@ async function runMemberReply(
   }
   if (isMemberSkipped(ctx, member)) {
     putReply(ctx, { member, state: "stopped" }, id)
+    return
+  }
+  if (ctx.wake && !ctx.turn.thread && runsInSession(bot)) {
+    dropReply(ctx, id)
+    await ctx
+      .wake(ctx.group, member, bot, {
+        trigger: ctx.turn.seq,
+        seq: ctx.turn.seq,
+        called: ctx.owed.includes(member),
+      })
+      .catch((err) => {
+        console.error(`Group session of ${bot.id} did not start: ${err}`)
+        putReply(ctx, { member, state: "failed", fault: "engine" })
+      })
     return
   }
   const row: Row = { member, state: "pending", stage: "reply", why, ...(fit !== undefined && { fit }) }
@@ -394,6 +411,7 @@ export async function answerGroup(
   find: (member: GroupMember) => Promise<BotRecord | null>,
   run: MemberRunner = runMember,
   budget = { calls: GROUP_CALLS, ms: GROUP_TURN_MS },
+  wake?: MemberWaker,
 ): Promise<void> {
   const key = `${group.id}:${turn.seq}`
   const control = new AbortController()
@@ -421,6 +439,7 @@ export async function answerGroup(
     owed: groupOwed(group.members, turn),
     find,
     run,
+    ...(wake && { wake }),
     budget,
     turn,
     calls: 0,

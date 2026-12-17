@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { setImmediate, setTimeout as tick } from "node:timers/promises"
+import { wakeMember } from "@sma1lboy/rove-core/bots/group-session.ts"
 import { type BotGroup, type GroupThread, groupBusy } from "@sma1lboy/rove-core/bots/group.ts"
 import { createBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import { groupDeps, groupOps } from "../src/ops/bots/bot-groups.ts"
@@ -27,6 +28,7 @@ const api: BridgeApi = {
 }
 
 beforeEach(() => {
+  groupDeps.wake = undefined
   process.env.ROVE_HOME_DIR = mkdtempSync(join(tmpdir(), "rove-bot-talk-"))
   for (const [i, { id, taskId }] of members.entries()) {
     createBot({ id, name: names[i], soul: `# ${names[i]}\n\nrole-${id}` })
@@ -42,6 +44,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  groupDeps.wake = wakeMember
   groupDeps.run = original
   const fixture = process.env.ROVE_HOME_DIR
   if (fixture?.startsWith(join(tmpdir(), "rove-bot-talk-"))) rmSync(fixture, { recursive: true, force: true })

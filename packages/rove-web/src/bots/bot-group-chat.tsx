@@ -35,6 +35,7 @@ import {
   turnIn,
   typing,
   useGroupTurns,
+  withRunAsks,
 } from "./bot-group-messages.ts"
 import { useGroupScroll } from "./bot-group-peek.ts"
 import { forgetSearch } from "./bot-group-search.tsx"
@@ -81,8 +82,9 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
   useEffect(() => {
     groupsChanged()
   }, [seq, busy])
-  const waiting = busy || !!thread?.queue?.some((q) => !q.state)
-  const writing = typing(turn).length > 0
+  const runs = thread?.runs
+  const waiting = busy || !!thread?.queue?.some((q) => !q.state) || !!runs?.length
+  const writing = typing(turn, runs).length > 0
   const history = useGroupTurns(model, id, turn)
   const settled = !stale && !busy && !history.pending
   // biome-ignore lint/correctness/useExhaustiveDependencies: written once per settled turn
@@ -93,7 +95,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
   }, [id, gone, settled, seq, history.turns.length])
   const settledOnly = (x: GroupTurn): GroupTurn =>
     stale && groupBusy(x) ? { ...x, replies: x.replies.filter((r) => r.state !== "pending") } : x
-  const main = history.turns.filter((x) => !x.thread).map(settledOnly)
+  const main = history.turns.filter((x) => !x.thread).map((x) => withRunAsks(settledOnly(x), runs))
   const shown = turn && settledOnly(turn)
   const first = main[0]?.seq
   const cue = turn ? `${turn.seq}:${turn.replies.filter((r) => r.state !== "pending").length}` : "0"
@@ -120,6 +122,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
   const [sideOpen, setSideOpen] = useState(sideDefault)
   const [tab, setTab] = useState<SideTab>("members")
   const [openThread, setThread] = useState<string | null>(null)
+  const [process, setProcess] = useState<string | null>(null)
   const backTo = useRef<SideTab>("members")
   const [target, setTarget] = useState<{ ref: string } | null>(null)
   const [sheet, setSheet] = useState(false)
@@ -195,6 +198,12 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
     group,
     turn: shown,
     queue: thread?.queue,
+    runs,
+    process,
+    openProcess: (taskId: string) => {
+      setProcess(taskId)
+      side("process")
+    },
     tab,
     setTab: (next: SideTab) => {
       setTab(next)
@@ -297,7 +306,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
             ) : (
               away && <JumpToLatest label={t("chatbar.latest")} onClick={toLatest} />
             )}
-            <ActivityStrip model={model} id={id} turn={turnIn(shown)} task={task} reload={read.reload} />
+            <ActivityStrip model={model} id={id} turn={turnIn(shown)} runs={runs} task={task} reload={read.reload} />
             <GroupComposer
               model={model}
               thread={thread}

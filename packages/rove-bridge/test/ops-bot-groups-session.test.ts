@@ -1,0 +1,216 @@
+import { afterEach, beforeEach, expect, test } from "bun:test"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { setTimeout as tick } from "node:timers/promises"
+import { historyText } from "@sma1lboy/rove-core/bots/group-prompt.ts"
+import { searchGroup } from "@sma1lboy/rove-core/bots/group-search.ts"
+import {
+  type Wake,
+  catchUp,
+  changeMemberSession,
+  groupRuns,
+  interruptMember,
+  takeWakes,
+  takeWants,
+  wakeMember,
+} from "@sma1lboy/rove-core/bots/group-session.ts"
+import { postBotMessage, readThread } from "@sma1lboy/rove-core/bots/group-store.ts"
+import { type GroupThread, groupBusy } from "@sma1lboy/rove-core/bots/group.ts"
+import { createBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
+import { guardSharedFiles } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/group-chat.ts"
+import { headlessLivePath } from "@sma1lboy/rove-core/engine/headless/live.ts"
+import { isHostedTaskKey } from "@sma1lboy/rove-core/engine/session/hosted-session-host.ts"
+import { readTabId } from "../src/ops/args.ts"
+import { groupDeps, groupOps } from "../src/ops/bots/bot-groups.ts"
+import type { BridgeApi } from "../src/ops/types.ts"
+import { fakeApi } from "./task-ops-harness.ts"
+
+const home = process.env.ROVE_HOME_DIR
+const original = { run: groupDeps.run, wake: groupDeps.wake }
+const members = [
+  { id: "scout", taskId: "T-scout" },
+  { id: "writer", taskId: "T-writer" },
+]
+const woken: { member: string; wake: Wake }[] = []
+let failWake = false
+const api: BridgeApi = {
+  ...fakeApi().api,
+  async rpc(name, payload) {
+    if (name !== "task.get") throw new Error(name)
+    return { task: { id: (payload as { taskId: string }).taskId, connector: "bot" } } as never
+  },
+}
+
+beforeEach(() => {
+  process.env.ROVE_HOME_DIR = mkdtempSync(join(tmpdir(), "rove-bot-session-"))
+  for (const { id, taskId } of members) {
+    createBot({ id, name: id === "scout" ? "Scout" : "Writer", soul: `role-${id}` })
+    updateBot(id, { taskId })
+  }
+  woken.length = 0
+  failWake = false
+  groupDeps.run = async (_, _bot, _input, opts) =>
+    opts.judge ? JSON.stringify({ speak: false, why: "nothing-new" }) : "x"
+  groupDeps.wake = async (_group, member, _bot, wake) => {
+    if (failWake) throw new Error("The group session did not start")
+    woken.push({ member: member.taskId, wake })
+  }
+})
+
+afterEach(() => {
+  Object.assign(groupDeps, original)
+  const fixture = process.env.ROVE_HOME_DIR
+  if (fixture?.startsWith(join(tmpdir(), "rove-bot-session-"))) rmSync(fixture, { recursive: true, force: true })
+  if (home === undefined) Reflect.deleteProperty(process.env, "ROVE_HOME_DIR")
+  else process.env.ROVE_HOME_DIR = home
+})
+
+const run = <T>(op: string, args: Record<string, unknown>) => groupOps[`bots.${op}`].run(args, { api }) as Promise<T>
+const create = () => run<GroupThread["group"]>("groupSave", { name: "Crew", members })
+const read = (id: string) => run<GroupThread>("groupRead", { id })
+async function send(id: string, text: string) {
+  const { group } = await read(id)
+  await run("groupSend", { id, updated: group.updated, text })
+  for (let i = 0; i < 2000 && groupBusy((await read(id)).turn); i++) await tick(1)
+  return read(id)
+}
+const scout = (id: string) => readThread(id).group.members.find((m) => m.taskId === "T-scout")!
+
+test("a Claude bot the owner names is woken in its group session instead of answering in one call", async () => {
+  const group = await create()
+  const { turn } = await send(group.id, "@Scout look into it")
+  expect(woken).toEqual([{ member: "T-scout", wake: { trigger: 1, seq: 1, called: true } }])
+  expect(turn?.replies.some((r) => r.member.id === "scout")).toBe(false)
+  failWake = true
+  const after = await send(group.id, "@Scout again")
+  expect(after.turn?.replies.find((r) => r.member.id === "scout")).toMatchObject({ state: "failed" })
+})
+
+test("the chat tool posts once per run and call, so two identical messages both appear", async () => {
+  const group = await create()
+  const author = scout(group.id)
+  const one = postBotMessage(group.id, "SAME", { author, call: "run-1:toolu_a" })
+  const two = postBotMessage(group.id, "SAME", { author, call: "run-1:toolu_b" })
+  const retry = postBotMessage(group.id, "SAME", { author, call: "run-1:toolu_a" })
+  expect([one.seq, two.seq]).toEqual([1, 2])
+  expect(retry).toEqual({ seq: 1, again: true })
+})
+
+test("catch-up lists only unseen public messages by their real author and marks what the owner asks", async () => {
+  const group = await create()
+  await send(group.id, "@Scout plan the trip")
+  const writer = readThread(group.id).group.members.find((m) => m.taskId === "T-writer")!
+  postBotMessage(group.id, "I can help", { author: writer, call: "w:1" })
+  postBotMessage(group.id, "on it", { author: scout(group.id), call: "s:1" })
+  postBotMessage(group.id, "", { author: writer, status: "failed", fault: "engine" })
+  const first = catchUp(readThread(group.id).group, scout(group.id), [], [{ trigger: 1, seq: 1, called: true }])
+  expect(first.text).toContain("#1 the owner (human): @Scout plan the trip   ← the owner is asking you")
+  expect(first.text).toContain("#2 Writer (bot): I can help")
+  expect(first.text).not.toContain("on it")
+  expect(first.text).not.toContain("#4")
+  expect(first.text).toContain("The owner addressed you.")
+  postBotMessage(group.id, "@Scout your turn", { author: writer, call: "w:2" })
+  const next = catchUp(readThread(group.id).group, scout(group.id), first.heard, [
+    { trigger: 1, seq: 5, called: false },
+  ])
+  expect(next.text).not.toContain("#1 ")
+  expect(next.text).toContain("#5 Writer (bot): @Scout your turn   ← mentions you")
+  expect(next.text).toContain("Join in with chat only if you add something.")
+})
+
+test("bots wake each other at most five times per owner message", async () => {
+  const group = await create()
+  expect([takeWakes(group.id, 7, 3), takeWakes(group.id, 7, 4), takeWakes(group.id, 7, 1)]).toEqual([3, 2, 0])
+  expect(takeWakes(group.id, 8, 1)).toBe(1)
+})
+
+test("a member only shows as working while its session runs, never from a dead process", async () => {
+  const group = await create()
+  changeMemberSession(group.id, "T-scout", (s) => ({ ...s, woke: Date.now(), trigger: 1 }))
+  expect(groupRuns(readThread(group.id).group)).toMatchObject([{ member: { taskId: "T-scout" }, working: true }])
+  changeMemberSession(group.id, "T-scout", (s) => ({ ...s, woke: Date.now() - 60_000 }))
+  const live = headlessLivePath("T-scout", `grp-${group.id}`)
+  mkdirSync(join(live, ".."), { recursive: true })
+  writeFileSync(live, JSON.stringify({ pid: 2 ** 22 + 7, working: true }))
+  expect(groupRuns(readThread(group.id).group)).toEqual([])
+  expect(await interruptMember(group.id, "T-scout", 1)).toBe(false)
+})
+
+test("Write may not overwrite a MEMORY.md that already holds something", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "rove-bot-session-guard-"))
+  try {
+    const ask = (name: string) =>
+      guardSharedFiles({ tool_input: { file_path: join(dir, name) } } as never, undefined, {
+        signal: new AbortController().signal,
+      })
+    writeFileSync(join(dir, "MEMORY.md"), "- likes tea\n")
+    writeFileSync(join(dir, "SOUL.md"), "")
+    expect(await ask("MEMORY.md")).toMatchObject({ hookSpecificOutput: { permissionDecision: "deny" } })
+    expect(await ask("SOUL.md")).toEqual({})
+    expect(await ask("notes.md")).toEqual({})
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("a bot's hidden group session is readable by its tab but never counts as one of the task's tabs", () => {
+  const tab = "grp-0373ce6c-22ae-412c-a101-777ad0a5dda5"
+  expect(readTabId({ tab })).toBe(tab)
+  expect(() => readTabId({ tab: "grp-../x" })).toThrow()
+  expect(isHostedTaskKey(`T-scout::${tab}`, "T-scout")).toBe(false)
+  expect(isHostedTaskKey("T-scout::tab-1", "T-scout")).toBe(true)
+})
+
+test("waking keeps every earlier trigger until the session takes them", async () => {
+  const group = await create()
+  const g = readThread(group.id).group
+  const bot = { id: "scout" } as never
+  changeMemberSession(group.id, "T-scout", (s) => ({ ...s }))
+  const live = headlessLivePath("T-scout", `grp-${group.id}`)
+  mkdirSync(join(live, ".."), { recursive: true })
+  writeFileSync(live, JSON.stringify({ pid: process.pid, working: false }))
+  await wakeMember(g, scout(group.id), bot, { trigger: 1, seq: 1, called: true })
+  await wakeMember(g, scout(group.id), bot, { trigger: 1, seq: 2, called: false })
+  const { wants } = JSON.parse(
+    await Bun.file(
+      join(process.env.ROVE_HOME_DIR ?? "", ".rove", "bot-groups", group.id, "sessions", "T-scout.json"),
+    ).text(),
+  )
+  expect(wants).toEqual([
+    { trigger: 1, seq: 1, called: true },
+    { trigger: 1, seq: 2, called: false },
+  ])
+})
+
+test("a bot's chat post reaches other engines, the judge and search as that bot, never as the owner", async () => {
+  const group = await create()
+  postBotMessage(group.id, "ship it tonight", { author: scout(group.id), call: "s:1" })
+  const history = historyText([readThread(group.id).turn!])
+  expect(JSON.parse(history)).toMatchObject({ from: "@Scout", text: "ship it tonight" })
+  expect(history).not.toContain('"owner"')
+  expect(searchGroup(group.id, "tonight").hits).toMatchObject([{ ref: "1", member: { taskId: "T-scout" } }])
+})
+
+test("catch-up never drops a waiting call beyond its window, and only what was delivered counts as heard", async () => {
+  const group = await create()
+  await send(group.id, "@Scout first ask")
+  const writer = readThread(group.id).group.members.find((m) => m.taskId === "T-writer")!
+  for (let i = 0; i < 45; i++) postBotMessage(group.id, `note ${i}`, { author: writer, call: `w:${i}` })
+  const wants = [{ trigger: 1, seq: 1, called: true }]
+  const got = catchUp(readThread(group.id).group, scout(group.id), [], wants)
+  expect(got.text).toContain("#1 the owner (human): @Scout first ask")
+  expect(got.text).not.toContain("note 0\n")
+  expect(got.heard).toContain("1")
+  expect(got.heard).not.toContain("2")
+  changeMemberSession(group.id, "T-scout", (s) => ({ ...s, wants }))
+  expect(() =>
+    takeWants(group.id, scout(group.id), () => {
+      throw new Error("session closed")
+    }),
+  ).toThrow("session closed")
+  const delivered: string[] = []
+  takeWants(group.id, scout(group.id), (text) => delivered.push(text))
+  expect(delivered).toHaveLength(1)
+  expect(delivered[0]).toContain("first ask")
+})

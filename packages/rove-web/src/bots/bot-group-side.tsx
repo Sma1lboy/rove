@@ -1,40 +1,38 @@
 import type { GroupBoard } from "@sma1lboy/rove-core/bots/group.ts"
-import {
-  type BotGroup,
-  type GroupMember,
-  type GroupQuote,
-  type GroupThread,
-  type GroupTurn,
-  memberLabel,
+import type {
+  BotGroup,
+  GroupMember,
+  GroupQuote,
+  GroupRun,
+  GroupThread,
+  GroupTurn,
 } from "@sma1lboy/rove-core/bots/group.ts"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { BotAvatar } from "../bot-avatar.tsx"
 import { t } from "../i18n/index.ts"
 import type { Remembered } from "../lib/remembered.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import { clock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
-import { openTaskRow } from "../rail/rail-keys.ts"
 import { useStore } from "../store.ts"
 import { dialog, toast } from "../ui.ts"
-import { BOT_AVATAR_ROW, BOT_SECTION as SECTION, BOT_HEAD as SECTION_HEAD, memberTone } from "../ui/bot.ts"
+import { BOT_SECTION as SECTION, BOT_HEAD as SECTION_HEAD } from "../ui/bot.ts"
 import { Button } from "../ui/button.tsx"
 import { Chevron } from "../ui/chevron.tsx"
 import { Mark } from "../ui/glyph.tsx"
-import { Icon } from "../ui/icon.tsx"
 import { EASE_COLORS, Fold } from "../ui/motion.tsx"
 import { SectionPending } from "../ui/stale.tsx"
-import { ActivityStrip, stopMember } from "./bot-group-activity.tsx"
+import { ActivityStrip } from "./bot-group-activity.tsx"
 import { BoardPane } from "./bot-group-board.tsx"
 import { GroupComposer } from "./bot-group-composer.tsx"
 import { dissolveGroup } from "./bot-group-dialog.tsx"
-import { type GroupMsg, engineErrors, turnIn, typing } from "./bot-group-messages.ts"
+import { type GroupMsg, turnIn } from "./bot-group-messages.ts"
 import { SearchPane } from "./bot-group-search.tsx"
 import { GroupStream, type StreamActions } from "./bot-group-stream.tsx"
-import { OwnerAvatar, openOwnerLook } from "./bot-owner.tsx"
+import { Members } from "./members/bot-group-members.tsx"
+import { ProcessPane } from "./members/bot-group-process.tsx"
 
-export type SideTab = "members" | "threads" | "board" | "search"
+export type SideTab = "members" | "threads" | "board" | "search" | "process"
 const COUNT = "font-normal tabular-nums"
 const ROW = "-mx-2 flex min-h-11 items-center gap-1 rounded-md pr-1 transition-colors duration-120 hover:bg-accent/50"
 
@@ -43,6 +41,9 @@ export interface SideProps {
   group: BotGroup
   turn: GroupTurn | null
   queue?: GroupThread["queue"]
+  runs?: readonly GroupRun[]
+  process: string | null
+  openProcess: (taskId: string) => void
   tab: SideTab
   setTab: (tab: SideTab) => void
   thread: string | null
@@ -62,122 +63,6 @@ export interface SideProps {
   threads: Remembered<{ threads: { root: string; quote: GroupQuote; count: number; at: number }[] }>
   cue: unknown
   act: StreamActions
-}
-
-const MEMBER_FAULT = {
-  auth: "bots.memberAuth",
-  timeout: "bots.memberTimedOut",
-  declined: "bots.memberDeclined",
-  answer: "bots.memberUnclear",
-  engine: "bots.memberEngineError",
-} as const
-
-function Members(props: SideProps) {
-  const { group, turn } = props
-  const info = useRemembered<{ members: { taskId: string; role: string }[] }>(props.model, "bots.groupInfo", {
-    id: group.id,
-  })
-  const busy = typing(turn)
-  const broken = engineErrors(turn)
-  return (
-    <section className={SECTION} data-group-members="">
-      <h3 className={SECTION_HEAD}>
-        {t("bots.sideMembers")}
-        <span className={COUNT}>{group.members.length + 1}</span>
-      </h3>
-      <ul className="m-0 flex list-none flex-col p-0">
-        <li className="flex min-h-11 items-center gap-2.5 py-1.5" data-group-owner="">
-          <OwnerAvatar className="block size-8 flex-none object-contain" />
-          <span className="min-w-0 flex-auto truncate font-medium text-foreground">{t("bots.you")}</span>
-          <span className="flex-none font-sans text-meta text-subtle-foreground">{t("bots.owner")}</span>
-          <Button
-            variant="icon"
-            className="flex-none"
-            aria-label={t("bots.ownerFace")}
-            title={t("bots.ownerFace")}
-            data-owner-face=""
-            onClick={() => openOwnerLook(props.model)}
-          >
-            <Icon name="edit" size="md" />
-          </Button>
-        </li>
-        {group.members.map((member) => {
-          const task = props.task(member.taskId)
-          const now = busy.some((m) => m.taskId === member.taskId)
-          const role = info.value?.members.find((m) => m.taskId === member.taskId)?.role
-          const state = now
-            ? "bots.memberTyping"
-            : !task
-              ? "bots.memberUnavailable"
-              : broken.has(member.taskId)
-                ? MEMBER_FAULT[broken.get(member.taskId) ?? "engine"]
-                : null
-          const chat = t("bots.memberChat", { name: member.name })
-          return (
-            <li
-              key={member.taskId}
-              className={`group/member ${ROW}`}
-              data-group-member={member.handle}
-              data-member-act={now ? "typing" : ""}
-            >
-              <Button
-                variant="row"
-                className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-left"
-                title={t("bots.memberMention", { name: member.name })}
-                data-member-mention={member.handle}
-                onClick={() => props.mention(member)}
-              >
-                <BotAvatar
-                  task={task ?? { repo: member.id }}
-                  action={now ? "working" : "idle"}
-                  className={BOT_AVATAR_ROW}
-                />
-                <span className="min-w-0 flex-auto">
-                  <span className="flex min-w-0 items-baseline gap-2">
-                    <span className={`min-w-0 truncate font-medium ${memberTone(group.members, member.taskId)}`}>
-                      {memberLabel(member)}
-                    </span>
-                    {state && (
-                      <span
-                        className={`flex-none font-sans text-meta ${now ? "text-primary" : "text-error"}`}
-                        data-member-state={broken.has(member.taskId) && !now && task ? "engine-error" : ""}
-                      >
-                        {t(state)}
-                      </span>
-                    )}
-                  </span>
-                  {role && <span className="block truncate font-sans text-meta text-muted-foreground">{role}</span>}
-                </span>
-              </Button>
-              {now && turn ? (
-                <Button
-                  variant="link"
-                  className="flex-none"
-                  aria-label={t("bots.stopOne", { name: member.name })}
-                  onClick={() => stopMember(props.model, group.id, turn.seq, member, props.reload)}
-                >
-                  {t("bots.stopReplies")}
-                </Button>
-              ) : (
-                task && (
-                  <Button
-                    variant="icon"
-                    className="flex-none opacity-0 transition-opacity group-hover/member:opacity-100 focus-visible:opacity-100 touch:opacity-100"
-                    aria-label={chat}
-                    title={chat}
-                    data-member-chat={member.handle}
-                    onClick={() => openTaskRow(props.model, member.taskId)}
-                  >
-                    <Icon name="message" size="md" />
-                  </Button>
-                )
-              )}
-            </li>
-          )
-        })}
-      </ul>
-    </section>
-  )
 }
 
 function ThreadList(props: SideProps) {
@@ -398,7 +283,8 @@ function Manage(props: SideProps) {
 
 export function GroupSide(props: SideProps) {
   const inThread = props.tab === "threads" && props.thread
-  const search = props.tab === "search"
+  const process = props.tab === "process" && props.process
+  const search = props.tab === "search" || !!process
   const body = useRef<HTMLDivElement>(null)
   const toBoard = props.tab === "board"
   const first = props.marked[0]
@@ -422,7 +308,15 @@ export function GroupSide(props: SideProps) {
             </Button>
           )}
           <strong className="min-w-0 flex-1 truncate text-title font-semibold">
-            {t(inThread ? "bots.threadTitle" : search ? "bots.searchTitle" : "bots.sideTitle")}
+            {t(
+              inThread
+                ? "bots.threadTitle"
+                : process
+                  ? "bots.processTitle"
+                  : search
+                    ? "bots.searchTitle"
+                    : "bots.sideTitle",
+            )}
           </strong>
           {props.close && (
             <Button
@@ -440,6 +334,8 @@ export function GroupSide(props: SideProps) {
       )}
       {inThread ? (
         <ThreadPane key={inThread} {...props} root={inThread} />
+      ) : process ? (
+        <ProcessPane {...props} member={process} />
       ) : search ? (
         <SearchPane
           model={props.model}

@@ -150,6 +150,13 @@ export const en = {
   memberTimedOut: "Timed out",
   memberDeclined: "You declined",
   memberUnclear: "Unclear answer",
+  failed_quota: "Out of quota, so this bot stopped here.",
+  judgeFailed_quota: "{names} ran out of quota.",
+  memberQuota: "Out of quota",
+  memberNoReply: "{name} didn't reply.",
+  memberWorking: "Working…",
+  memberProcess: "See work",
+  processTitle: "Work in this group",
 }
 
 export const zh: typeof en = {
@@ -300,4 +307,11 @@ export const zh: typeof en = {
   memberTimedOut: "超时",
   memberDeclined: "你拒绝了",
   memberUnclear: "回答读不懂",
+  failed_quota: "额度用完了，它停在这里了。",
+  judgeFailed_quota: "{names} 的额度用完了。",
+  memberQuota: "额度用完了",
+  memberNoReply: "{name} 没有回复。",
+  memberWorking: "正在干活…",
+  memberProcess: "看过程",
+  processTitle: "在本群的工作过程",
 }

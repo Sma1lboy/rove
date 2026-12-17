@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { setTimeout as tick } from "node:timers/promises"
+import { wakeMember } from "@sma1lboy/rove-core/bots/group-session.ts"
 import {
   type BoardItem,
   type BotGroup,
@@ -28,6 +29,7 @@ let issues: { id: number }[] = []
 let failing = false
 
 beforeEach(() => {
+  groupDeps.wake = undefined
   process.env.ROVE_HOME_DIR = mkdtempSync(join(tmpdir(), "rove-bot-follow-"))
   for (const id of ["rivet", "rove"]) {
     createBot({ id, name: id === "rivet" ? "Rivet" : "Rove", soul: `# ${id}` })
@@ -58,6 +60,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  groupDeps.wake = wakeMember
   groupDeps.run = original
   const fixture = process.env.ROVE_HOME_DIR
   if (fixture?.startsWith(join(tmpdir(), "rove-bot-follow-"))) rmSync(fixture, { recursive: true, force: true })
