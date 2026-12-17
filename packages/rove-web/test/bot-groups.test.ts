@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import { type BotGroup, GROUP_LIMIT, groupMembers } from "@sma1lboy/rove-core/bots/group.ts"
+import { groupLine } from "../src/bots/bot-group-rows.tsx"
 import { groupChoices } from "../src/bots/bot-groups.ts"
 
 const bots = ["alfred", "yuzu", "scout", "pip", "ivy", "kit", "moss"].map((id) => ({
@@ -123,4 +124,10 @@ test("only a called bot's failure shows in the stream; an uncalled one shows an 
   const later = { ...named, replies: [...named.replies, { id: 3, member: yuzu, state: "silent" as const }] }
   expect([...engineErrors(later)]).toEqual([])
   expect([...engineErrors(null)]).toEqual([])
+})
+
+test("a group row cleans a last line kept from before Markdown was stripped, and leaves a current one alone", () => {
+  const row = (over: Partial<BotGroup>) => groupLine({ ...group("g", 2), ...over })
+  expect(row({ last: "done - [PR 101](https://example.com/p", lastBy: "Ivy" })).toBe("Ivy: done PR 101")
+  expect(row({ last: "keep - [x](y) a_b", lastPlain: true })).toBe("keep - [x](y) a_b")
 })

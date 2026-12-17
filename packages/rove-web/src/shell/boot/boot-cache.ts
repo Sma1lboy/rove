@@ -1,8 +1,10 @@
+import { clippedMarkdownAsPlain } from "@sma1lboy/rove-core/lib/pure/display/markdown-plain.ts"
 import type { TabRow, TaskRow, TasksPayload } from "rove-bridge/protocol"
 
 export const BOOT_CACHE_KEY = "rove.web.boot.v1"
 const LEGACY_BOOT_KEY = "rove.web.boot"
-const BOOT_VERSION = 1
+const BOOT_VERSION = 2
+const RAW_PREVIEW_VERSION = 1
 const BOOT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
 const BOOT_MAX_BYTES = 200_000
 const BOOT_MAX_TAB_TASKS = 16
@@ -51,6 +53,20 @@ function validBoot(value: unknown): BootSnapshot | null {
   return { tasks: boot.tasks, remote: boot.remote, tabs: boot.tabs }
 }
 
+const plainSaid = (rows: readonly TaskRow[] | undefined): TaskRow[] | undefined =>
+  rows?.map((row) =>
+    row.botSaid?.text ? { ...row, botSaid: { ...row.botSaid, text: clippedMarkdownAsPlain(row.botSaid.text) } } : row,
+  )
+
+function plainPreviews(boot: BootSnapshot): BootSnapshot {
+  const tasks = boot.tasks && {
+    ...boot.tasks,
+    tasks: plainSaid(boot.tasks.tasks) ?? [],
+    ...(boot.tasks.archived && { archived: plainSaid(boot.tasks.archived) }),
+  }
+  return { ...boot, tasks, remote: plainSaid(boot.remote) ?? [] }
+}
+
 export function loadBootSnapshot(now = Date.now()): BootSnapshot {
   try {
     if (typeof localStorage !== "undefined") {
@@ -58,9 +74,10 @@ export function loadBootSnapshot(now = Date.now()): BootSnapshot {
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<StoredBoot>
         const fresh = typeof parsed.at === "number" && now - parsed.at >= -60_000 && now - parsed.at <= BOOT_MAX_AGE_MS
-        if (parsed.v === BOOT_VERSION && parsed.host === currentHost() && fresh) {
+        const known = parsed.v === BOOT_VERSION || parsed.v === RAW_PREVIEW_VERSION
+        if (known && parsed.host === currentHost() && fresh) {
           const valid = validBoot(parsed)
-          if (valid) return valid
+          if (valid) return parsed.v === BOOT_VERSION ? valid : plainPreviews(valid)
         }
       }
     }
@@ -70,7 +87,7 @@ export function loadBootSnapshot(now = Date.now()): BootSnapshot {
       const raw = sessionStorage.getItem(LEGACY_BOOT_KEY)
       if (raw) {
         const valid = validBoot(JSON.parse(raw))
-        if (valid) return valid
+        if (valid) return plainPreviews(valid)
       }
     }
   } catch {}

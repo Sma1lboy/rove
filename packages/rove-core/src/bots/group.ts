@@ -14,6 +14,7 @@ export interface BotGroup {
   readonly dissolved?: number
   readonly last?: string
   readonly lastBy?: string
+  readonly lastPlain?: true
   readonly busy?: true
   readonly writing?: true
 }

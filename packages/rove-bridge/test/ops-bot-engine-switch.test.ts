@@ -243,7 +243,10 @@ test("earlier conversations list only this bot's own, read the end, and block wh
   claudeFile(S1, [
     { type: "summary", cwd: undefined },
     { type: "user", message: { role: "user", content: "plan the offsite" } },
-    { type: "assistant", message: { role: "assistant", content: "booked the hall" } },
+    {
+      type: "assistant",
+      message: { role: "assistant", content: "**booked** the\n- [hall](https://example.com/h_1) for 2 * 3 days" },
+    },
   ])
   claudeFile(S2, [{ type: "user", message: { role: "user", content: "someone else's" } }], "/elsewhere")
   claudeFile(S3, [{ type: "user", message: { role: "user", content: "on magpie" } }])
@@ -256,7 +259,7 @@ test("earlier conversations list only this bot's own, read the end, and block wh
   }
   const by = Object.fromEntries(sessions.map((s) => [s.sessionId, s]))
   expect(Object.keys(by).sort()).toEqual([S1, S3].sort())
-  expect(by[S1]).toMatchObject({ engine: "claude", said: "booked the hall" })
+  expect(by[S1]).toMatchObject({ engine: "claude", said: "booked the hall for 2 * 3 days" })
   expect(by[S1]?.blocked).toBeUndefined()
   expect(by[S3]).toMatchObject({ engine: "rove.magpie", blocked: "model" })
 

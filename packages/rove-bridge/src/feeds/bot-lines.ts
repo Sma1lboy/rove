@@ -1,6 +1,7 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs"
 import { BOT_CHECKIN, BOT_CONNECTOR, BOT_QUIET, BOT_WAKE } from "@sma1lboy/rove-core/bots/store.ts"
 import { cardsAsText } from "@sma1lboy/rove-core/cards/cards.ts"
+import { clippedMarkdownAsPlain, markdownAsPlain } from "@sma1lboy/rove-core/lib/pure/display/markdown-plain.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/engine-tabs"
 import { readBridgeOutput } from "../ops/session/insight.ts"
@@ -23,6 +24,7 @@ export const BOT_TAIL = 6
 const BACK_PAGE = 20
 const BACK_PAGES = 3
 const SAID_CHARS = 200
+const SAID_BUDGET = SAID_CHARS * 16
 const READ_MS = 5000
 const RETRIES = 3
 
@@ -60,7 +62,7 @@ function shown(message: TailMessage): Seen | null {
 }
 
 function clip(text: string): string {
-  const flat = cardsAsText(text).replace(/\s+/g, " ").trim()
+  const flat = markdownAsPlain(cardsAsText(text), SAID_BUDGET).replace(/\s+/g, " ").trim()
   let count = 0
   for (const part of graphemes.segment(flat)) {
     if (++count === SAID_CHARS) return `${flat.slice(0, part.index)}…`
@@ -89,7 +91,7 @@ export function botSaidOf(messages: readonly TailMessage[]): BotSaid {
 
 const isLocalBot = (row: TaskRow): boolean => row.connector === BOT_CONNECTOR && !row.machine && !row.archived
 
-type Line = { readonly engine: string; readonly session: string; readonly said: BotSaid }
+type Line = { readonly engine: string; readonly session: string; readonly said: BotSaid; readonly plain?: true }
 type Known = Line & { key: string }
 export type LineStore = { load(): Record<string, Line>; save(lines: Record<string, Line>): void }
 
@@ -111,6 +113,10 @@ export function fileLineStore(path: string): LineStore {
     },
   }
 }
+const plainLine = (line: Line): Line =>
+  line.plain || !line.said?.text
+    ? line
+    : { ...line, said: { ...line.said, text: clippedMarkdownAsPlain(line.said.text) }, plain: true }
 type Want = { key: string; tries: number; rechecked?: true }
 const settled = ({ fresh: _, ...said }: BotSaid): BotSaid => said
 
@@ -132,7 +138,7 @@ export function withBotSaid(
   { store, recheckMs = RECHECK_MS }: { store?: LineStore; recheckMs?: number } = {},
 ): () => Promise<TasksPayload> {
   const known = new Map<string, Known>()
-  const last = new Map<string, Line>(Object.entries(store?.load() ?? {}))
+  const last = new Map<string, Line>(Object.entries(store?.load() ?? {}).map(([id, line]) => [id, plainLine(line)]))
   const keep = (id: string, line: Line | null) => {
     const before = JSON.stringify(last.get(id) ?? null)
     if (line) last.set(id, line)
@@ -177,7 +183,7 @@ export function withBotSaid(
       }
       const prev = sameLine(id, engine, tail.session)
       if (!said.text && older && prev?.said.text) said = { ...settled(prev.said), ...(said.quiet && { quiet: true }) }
-      const line = { engine, session: tail.session, said }
+      const line: Line = { engine, session: tail.session, said, plain: true }
       known.set(id, { ...line, key: want.key })
       keep(id, tail.session && said.text ? line : null)
       changed()
