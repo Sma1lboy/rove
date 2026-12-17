@@ -96,7 +96,15 @@ internal val SHELL_BACK_SCRIPT = """
 })()
 """.trimIndent()
 
-/** The shim above, then `page.js`, in the order the page needs them. */
+/**
+ * The shim above, then `assets/shell/page.js`, which adds what a WebView leaves out (`PageHost` answers it):
+ * - the `sessions:` and `widgets` channels that rove-web opens for a phone app (`ios-widget.ts`, `widget-feed.ts`);
+ * - Escape to every open sheet when a widget's tap opens a session, which would otherwise open behind Settings. Escape
+ *   goes up one page of Settings at a time, and the count stops a sheet that will not close;
+ * - whether the page has anywhere to go back to, shown ways only: its first screen keeps a hidden close button;
+ * - pasting a picture: no clipboard at all on a LAN `http://` page, and `read` refused on `https`;
+ * - the microphone and audio worklets on a LAN `http://` page. The worklet runs behind a ScriptProcessorNode.
+ */
 internal fun shellStartScript(context: Context): String =
     SHELL_SHIM_SCRIPT + "\n" + context.assets.open("shell/page.js").bufferedReader().use { it.readText() }
 

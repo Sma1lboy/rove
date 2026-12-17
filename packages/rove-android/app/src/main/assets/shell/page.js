@@ -1,4 +1,3 @@
-// What the Android shell adds to rove-web, run before the page's own scripts (`PageHost.kt` answers).
 ;(() => {
   const host = window._roveHost
   if (!host || window.top !== window || window.__roveHostReady) return
@@ -21,7 +20,6 @@
       host.postMessage(JSON.stringify({ ask, id: asked }))
     })
 
-  // Widgets: the channels rove-web opens for a phone app (`ios-widget.ts`, `widget-feed.ts`).
   const channels = window.webkit?.messageHandlers
   if (channels?.shell && location.hostname !== "appassets.androidplatform.net") {
     const shell = channels.shell
@@ -35,8 +33,6 @@
     channels.widgets = { postMessage: (body) => tell("widgets", String(body)) }
   }
 
-  // A tap on a widget opens its session behind Settings or any other sheet left open, so close those.
-  // Escape goes up one page of Settings at a time; the count stops a sheet that will not close.
   const closeSheets = (left) => {
     const open = [...document.querySelectorAll("dialog[open]")].pop()
     if (!open || !left) return
@@ -45,13 +41,11 @@
   }
   addEventListener("rove-open-task", () => closeSheets(6))
 
-  // Back: whether the page has anywhere to go back to. Without that the gesture is the system's, with its preview.
   let back = null
   let looking = 0
   const WAYS = '[data-nav="back"],[data-nav="close"],dialog[open],[role="menu"],[role="listbox"]'
   const look = () => {
     looking = 0
-    // Shown ones only: the phone layout keeps a hidden close button on its first screen.
     const now = [...document.querySelectorAll(WAYS)].some((way) => way.getClientRects().length > 0)
     if (now !== back) tell("back", String((back = now)))
   }
@@ -64,7 +58,6 @@
   })
   later()
 
-  // Paste a picture. WebView has no clipboard at all on a LAN http:// page, and refuses `read` on an https one.
   const item = ({ type, data }) => ({ types: [type], getType: async () => new Blob([unpack(data)], { type }) })
   const read = async () => {
     const found = await query("paste")
@@ -76,7 +69,6 @@
     Object.defineProperty(navigator, "clipboard", { value: { writeText, read } })
   }
 
-  // Hold to talk on a LAN http:// page, where WebView leaves out the microphone and audio worklets.
   if (!navigator.mediaDevices) {
     const getUserMedia = async (want) => {
       if (!want?.audio || want.video) throw new DOMException("only the microphone is available", "NotSupportedError")
@@ -113,7 +105,6 @@
     })
   }
   if (!isSecureContext && !("audioWorklet" in AudioContext.prototype)) {
-    // The worklet runs on the page's thread, behind a ScriptProcessorNode.
     const processors = new Map()
     let wire = null
     window.AudioWorkletProcessor = class {
