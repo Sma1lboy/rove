@@ -3,7 +3,7 @@ import { homedir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 
 const BUNDLED_DIR = resolve(import.meta.dirname, "../rove-core/src/theme")
-const BUNDLED_NAMES = ["claude", "skylight", "tokyonight", "conductor"]
+const BUNDLED_NAMES = ["claude", "skylight", "tokyonight", "conductor", "flexoki"]
 const DEFAULT_THEME = "claude"
 const VALID_MODES = new Set(["dark", "light", "auto"])
 

@@ -29,7 +29,9 @@ export function whenBundledFontReady(family: string | null): Promise<void> | nul
   const load = LAZY[name]
   if (!load) return null
   return load()
-    .then(() => Promise.all([document.fonts.load(`13px "${name}"`), document.fonts.load(`bold 13px "${name}"`)]))
+    .then(() =>
+      Promise.all([document.fonts.load(`13px "${name}"`, "a中"), document.fonts.load(`bold 13px "${name}"`, "a中")]),
+    )
     .then(
       () => undefined,
       () => undefined,

@@ -3,7 +3,7 @@ name: rove
 description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use when asked to build or change a Rove mod (模组): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also use when asked to change how Rove looks (外观, 主题, a theme, "make Rove cyberpunk"): write the theme and switch Rove to it in the same turn. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 191 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
+<!-- rove-skill-version: 192 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
 
 # Rove shell control
 
@@ -664,7 +664,7 @@ Rules that bite:
   compile is named with its line and nothing is installed. Read the output, fix, run it
   again. Do not report done on a refusal.
 - Do not edit `state.json` or write into `~/.rove/themes/` by hand, and do not name the
-  theme after a bundled one (`claude`, `conductor`, `skylight`, `tokyonight`).
+  theme after a bundled one (`claude`, `conductor`, `flexoki`, `skylight`, `tokyonight`).
 
 A `theme.json` to start from, a whole package to start from, every `layout` key, each
 slot's data and the component rules: [`references/themes.md`](references/themes.md)

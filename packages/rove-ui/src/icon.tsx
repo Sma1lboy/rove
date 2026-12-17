@@ -1,3 +1,5 @@
+import { createMorph } from "morphicons/dom"
+import { useLayoutEffect, useRef } from "react"
 import {
   IconAdjustmentsHorizontal,
   IconAlertTriangle,
@@ -276,6 +278,32 @@ const FIT: Partial<Record<IconName, string>> = {
   world: "*:scale-80",
 }
 
+type Shape = [string, Record<string, string>][]
+
+const shapeOf = (svg: SVGSVGElement): Shape | null =>
+  svg.getAttribute("fill") === "currentColor"
+    ? null
+    : [...svg.children].map((el) => [el.tagName, Object.fromEntries([...el.attributes].map((a) => [a.name, a.value]))])
+
+function useMorphFromLast(name: IconName) {
+  const ref = useRef<SVGSVGElement>(null)
+  const last = useRef<Shape | null | undefined>(undefined)
+  useLayoutEffect(() => {
+    const svg = ref.current
+    if (!svg) return
+    const from = last.current
+    const to = shapeOf(svg)
+    last.current = to
+    if (!from || !to) return
+    for (const el of svg.children) el.setAttribute("visibility", "hidden")
+    const path = svg.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "path"))
+    const morph = createMorph(path, from, { reducedMotion: "user", strokeWidth: 1.33 })
+    morph.morphTo(to, "snappy")
+    return () => morph.destroy()
+  }, [name])
+  return ref
+}
+
 export function Icon(props: {
   readonly name: IconName
   readonly size?: IconSize
@@ -283,8 +311,10 @@ export function Icon(props: {
   readonly className?: string
 }) {
   const Glyph = ICONS[props.name]
+  const ref = useMorphFromLast(props.name)
   return (
     <Glyph
+      ref={ref}
       stroke={1.33}
       className={[
         "flex-none *:origin-center *:[vector-effect:non-scaling-stroke]",
