@@ -21,7 +21,14 @@ import {
 import type { ProbeResult } from "./new-session-probes.ts"
 import type { RemotePick } from "./new-session-remote.ts"
 import { startShell } from "./new-session-shell.ts"
-import { type SpawnReply, partialRoundId, spawnArgs, startInCheckout, startUngrouped } from "./new-session.ts"
+import {
+  type SpawnReply,
+  partialRoundId,
+  spawnArgs,
+  startInCheckout,
+  startUngrouped,
+  startsInPlace,
+} from "./new-session.ts"
 import { useSlowSetup } from "./preparing-worktree.tsx"
 import { formatStartsAt } from "./schedule-start.ts"
 
@@ -157,14 +164,15 @@ export function useSessionSubmit(input: SessionSubmitInput) {
     if (!first && !shellOn) return setError(t("newSession.needPrompt"))
     try {
       const list = [...repos]
-      for (const url of shellOn && !sandbox ? toClones : []) {
+      const cloneFirst = shellOn || startsInPlace(worktree, false, repos.length + toClones.length)
+      for (const url of cloneFirst && !sandbox ? toClones : []) {
         const path = await cloneForSession(model, url, setProgress)
         setSaved((now) => (now.includes(path) ? now : [...now, path]))
         setRepos((now) => (now.includes(path) ? now : [...now, path]))
         if (!list.includes(path)) list.push(path)
         setToClones((now) => now.slice(1))
       }
-      const clones = shellOn || sandbox ? [] : toClones
+      const clones = cloneFirst || sandbox ? [] : toClones
       const fresh = await Promise.all(list.map((path) => model.client.request<ProbeResult>("repo.probe", { path })))
       const bad = fresh.find((res) => !res.ok)
       if (bad) throw new Error(bad.reason ?? bad.repo)

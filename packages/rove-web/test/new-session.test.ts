@@ -11,6 +11,7 @@ import {
   repoChipLabel,
   spawnArgs,
   startInCheckout,
+  startsInPlace,
   toggleEngine,
   toggleRepo,
 } from "../src/new-session/new-session.ts"
@@ -225,6 +226,12 @@ describe("New session composer", () => {
 })
 
 describe("Start with Worktree off", () => {
+  test("a single GitHub repo to clone can start in place, like a single local one; several picks still need worktrees", () => {
+    expect(startsInPlace(false, false, 1)).toBe(true)
+    expect(startsInPlace(true, false, 1)).toBe(false)
+    expect(startsInPlace(false, false, 2)).toBe(false)
+  })
+
   function bridge() {
     const calls: Array<[string, Record<string, unknown> | undefined]> = []
     const request = async <T>(op: string, args?: Record<string, unknown>): Promise<T> => {

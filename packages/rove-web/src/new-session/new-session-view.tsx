@@ -39,7 +39,7 @@ import { remoteCheckout, remoteRef } from "./new-session-remote.ts"
 import { RepoChip } from "./new-session-repo-menu.tsx"
 import { useShellPick } from "./new-session-shell.ts"
 import { useSessionSubmit } from "./new-session-submit.ts"
-import { REPO_CAP, modelChoices, toggleRepo } from "./new-session.ts"
+import { REPO_CAP, modelChoices, startsInPlace, toggleRepo } from "./new-session.ts"
 import { PreparingWorktree } from "./preparing-worktree.tsx"
 
 export { startNewTask, startNewUngrouped }
@@ -122,7 +122,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
 
   const pickedCount = repos.length + toClones.length
   const plain = repos.some((path) => probes[path]?.git === false)
-  const inPlace = !remote && (!worktree || plain) && repos.length === 1 && toClones.length === 0
+  const inPlace = !remote && startsInPlace(worktree, plain, pickedCount)
   const remotePath = remote ? remoteCheckout(remotePick, remoteList.repos) : null
   const remotePlain = useRemotePlain(model, machine, remotePath)
   const remoteCheckoutPath = engineThere ? null : remotePath
