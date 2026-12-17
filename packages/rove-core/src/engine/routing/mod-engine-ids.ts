@@ -1,7 +1,7 @@
 import { loadStateFile, nonEmptyStrings } from "../../state/store.ts"
 
 export const CONTRIB_ENGINE_IDS: readonly string[] = [
-  "gemini",
+  "antigravity",
   "opencode",
   "cursor",
   "grok",
@@ -12,7 +12,7 @@ export const CONTRIB_ENGINE_IDS: readonly string[] = [
   "cline",
   "kiro",
   "maki",
-  "antigravity",
+  "gemini",
   "hermes",
   "kilo",
   "mastracode",

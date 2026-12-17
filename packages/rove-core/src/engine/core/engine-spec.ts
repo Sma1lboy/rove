@@ -311,11 +311,27 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
 }
 
 export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
-  gemini: {
-    displayName: "Gemini CLI",
-    defaultCommand: ["gemini"],
-    screenManifest: GEMINI,
+  antigravity: {
+    displayName: "Antigravity",
+    defaultCommand: ["agy"],
+    processNames: ["antigravity", "antigravity-cli"],
+    screenManifest: ANTIGRAVITY,
+    firstMessageArgv: (argv, text) => [...argv, "-i", text],
+    trustWorktree: trustAntigravityWorktree,
+    listModels: listModelLines("agy", ["models"]),
     modelArgv: (base, model) => [...base, "--model", model],
+    effortLevels: ["low", "medium", "high", "xhigh", "max"],
+    effortArgv: (base, level) => [...base, "--effort", level],
+    permissionBypass: bypassFlag("--dangerously-skip-permissions"),
+    capabilities: antigravityCapabilities,
+    sessionIdentity: {
+      sessionControlFlags: ["--conversation", "-r", "--resume", "--continue", "-c"],
+      resumeArgv: (base, id) => [...base, "--conversation", id],
+    },
+    headless: {
+      modes: ["default", "acceptEdits", "auto", "plan", "bypassPermissions"],
+      load: () => import("../adapters/acp-local/headless.ts").then((m) => m.acpHeadless(["agy", "acp"])),
+    },
   },
   opencode: {
     displayName: "OpenCode",
@@ -360,27 +376,11 @@ export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
   cline: { displayName: "Cline", defaultCommand: ["cline"], screenManifest: CLINE },
   kiro: { displayName: "Kiro CLI", defaultCommand: ["kiro-cli"], processNames: ["kiro"], screenManifest: KIRO },
   maki: { displayName: "Maki", defaultCommand: ["maki"], screenManifest: MAKI },
-  antigravity: {
-    displayName: "Antigravity",
-    defaultCommand: ["agy"],
-    processNames: ["antigravity", "antigravity-cli"],
-    screenManifest: ANTIGRAVITY,
-    firstMessageArgv: (argv, text) => [...argv, "-i", text],
-    trustWorktree: trustAntigravityWorktree,
-    listModels: listModelLines("agy", ["models"]),
+  gemini: {
+    displayName: "Gemini CLI",
+    defaultCommand: ["gemini"],
+    screenManifest: GEMINI,
     modelArgv: (base, model) => [...base, "--model", model],
-    effortLevels: ["low", "medium", "high", "xhigh", "max"],
-    effortArgv: (base, level) => [...base, "--effort", level],
-    permissionBypass: bypassFlag("--dangerously-skip-permissions"),
-    capabilities: antigravityCapabilities,
-    sessionIdentity: {
-      sessionControlFlags: ["--conversation", "-r", "--resume", "--continue", "-c"],
-      resumeArgv: (base, id) => [...base, "--conversation", id],
-    },
-    headless: {
-      modes: ["default", "acceptEdits", "auto", "plan", "bypassPermissions"],
-      load: () => import("../adapters/acp-local/headless.ts").then((m) => m.acpHeadless(["agy", "acp"])),
-    },
   },
   hermes: {
     displayName: "Hermes Agent",

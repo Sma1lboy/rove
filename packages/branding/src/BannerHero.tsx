@@ -62,7 +62,7 @@ export const BannerHero: React.FC = () => (
     <div
       style={{ position: "absolute", left: 100, top: 318, width: 860, fontSize: 25, lineHeight: 1.4, color: P.ink2 }}
     >
-      One agent splits a job and hands the parts to Claude Code, Codex, Gemini and others. All in your terminal.
+      One agent splits a job and hands the parts to Claude Code, Codex, Antigravity and others. All in your terminal.
     </div>
     <div style={{ position: "absolute", left: 100, top: 420, display: "flex", gap: 30, alignItems: "center" }}>
       {engines.slice(0, SHOWN).map((engine) => (

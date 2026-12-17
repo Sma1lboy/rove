@@ -107,10 +107,10 @@
 .d-line.is-warn{margin:.5em 1em;padding:.4em .8em;border:1px solid var(--d-accent);border-radius:.45em;color:var(--d-accent);animation:d-in .3s var(--ease) both,d-warn 1.6s ease-in-out 2}
 .d-line.is-menu{width:fit-content;margin:.4em 1em;padding:.4em .8em;border-radius:.45em;background:#30302D}
 .d-line.is-menu b{color:var(--d-accent)}
-.is-gemini .d-line.is-say::before{content:"✦ ";color:#A9B4F5}
-.is-gemini .d-line.is-tool::before{content:"✓ "}
-.is-gemini .d-line.is-prompt::before,.is-gemini .d-input::before{content:"> "}
-.is-gemini .d-input{margin:0 1em;border-width:1px;border-radius:.45em}
+.is-antigravity .d-line.is-say::before{content:"✦ ";color:#A9B4F5}
+.is-antigravity .d-line.is-tool::before{content:"✓ "}
+.is-antigravity .d-line.is-prompt::before,.is-antigravity .d-input::before{content:"> "}
+.is-antigravity .d-input{margin:0 1em;border-width:1px;border-radius:.45em}
 /* Claude Code's prompt sits between two rules; Codex's is a filled block. Each has its own hint line below. */
 .d-input{flex:none;display:flex;padding:.3em 1em;border:solid var(--d-ink-3);border-width:1px 0;white-space:pre}
 .is-codex .d-input{padding:.6em 1em;border:0;background:#262623}

@@ -180,7 +180,7 @@
 .mascot-parcel svg{width:62%;height:62%}
 .parcel-claude{border-color:#D97757}
 .parcel-codex{border-color:var(--blue)}
-.parcel-gemini{border-color:var(--violet)}
+.parcel-antigravity{border-color:#3186FF}
 .parcel-ok{
   left:-10px;right:auto;background:var(--green);border-color:var(--green);
   color:#fff;font-size:13px;font-weight:800;
@@ -195,7 +195,7 @@
 
 .iso-stage[data-phase="2"] .parcel-claude{opacity:1;transform:scale(1) rotate(6deg)}
 .iso-stage[data-phase="4"] .parcel-codex{opacity:1;transform:scale(1) rotate(-5deg)}
-.iso-stage[data-phase="6"] .parcel-gemini{opacity:1;transform:scale(1) rotate(6deg)}
+.iso-stage[data-phase="6"] .parcel-antigravity{opacity:1;transform:scale(1) rotate(6deg)}
 .iso-stage[data-phase="3"] .parcel-ok,.iso-stage[data-phase="5"] .parcel-ok,.iso-stage[data-phase="7"] .parcel-ok{opacity:1;transform:scale(1.06)}
 
 .iso-stage[data-phase="1"] .mascot-body-wrap,.iso-stage[data-phase="8"] .mascot-body-wrap{animation:mascot-cheer .85s cubic-bezier(.34,1.56,.64,1) infinite}

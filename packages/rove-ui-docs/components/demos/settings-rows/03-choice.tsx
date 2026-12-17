@@ -4,7 +4,7 @@ import { useState } from "react"
 const ENGINES = [
   { value: "claude", label: "Claude" },
   { value: "codex", label: "Codex" },
-  { value: "gemini", label: "Gemini" },
+  { value: "antigravity", label: "Antigravity" },
 ] as const
 
 const BRANCHES = [

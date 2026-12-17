@@ -31,7 +31,7 @@ const TOASTS: readonly (readonly [string, ToastTone, string])[] = [
   ["Error", "error", "Push rejected: the remote has commits you do not have"],
   ["Question", "question", "Delete the worktree too?"],
 ]
-const ENGINES = ["Claude", "Codex", "Gemini"].map((label) => ({ value: label, label }))
+const ENGINES = ["Claude", "Codex", "Antigravity"].map((label) => ({ value: label, label }))
 
 function Toasts() {
   const ids = useRef<string[]>([])

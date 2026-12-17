@@ -45,4 +45,4 @@ When Claude Code stops halfway (a usage limit, or you want a second opinion), pr
 
 ## Other engines
 
-The same steps work for GitHub Copilot, Gemini CLI, OpenCode, Cursor Agent, Kimi, Pi and any CLI you register. Rove lists an engine once its binary is on `PATH` ([Engines](ENGINES.md)).
+The same steps work for Antigravity, GitHub Copilot, OpenCode, Cursor Agent, Kimi, Pi and any CLI you register. Rove lists an engine once its binary is on `PATH` ([Engines](ENGINES.md)).

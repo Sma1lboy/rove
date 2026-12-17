@@ -34,7 +34,7 @@ export const ENGINES = {
     ["IBM Bob", "bob"],
   ],
   catalog: [
-    ["Gemini CLI", "gemini"],
+    ["Antigravity", "antigravity"],
     ["OpenCode", "opencode"],
     ["Cursor Agent", "cursor"],
     ["Grok CLI", "grok"],
@@ -45,7 +45,7 @@ export const ENGINES = {
     ["Cline", "cline"],
     ["Kiro CLI", "kiro"],
     ["Maki", "maki"],
-    ["Antigravity", "antigravity"],
+    ["Gemini CLI", "gemini"],
     ["Hermes", "hermes"],
     ["Kilo", "kilo"],
     ["MastraCode", "mastracode"],

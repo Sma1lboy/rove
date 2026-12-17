@@ -1,7 +1,7 @@
 # Rove: one workspace for every coding agent
 
 <p align="center">
-  <img src="docs/assets/brand/banner-hero.jpg" alt="Rove: one workspace for every coding agent. One agent splits a job and hands the parts to Claude Code, Codex, Gemini and others, all in your terminal. Works with Claude Code, Codex, Copilot, Gemini CLI, OpenCode, Cursor, Pi and more." />
+  <img src="docs/assets/brand/banner-hero.jpg" alt="Rove: one workspace for every coding agent. One agent splits a job and hands the parts to Claude Code, Codex, Antigravity and others, all in your terminal. Works with Claude Code, Codex, Antigravity, Copilot, Amp, Cursor, Kimi and more." />
 </p>
 
 Rove is an agentic development environment (ADE) for your terminal. [Claude Code](https://claude.com/claude-code), [Codex](https://github.com/openai/codex), [Copilot](https://github.com/github/copilot-cli) and [a dozen more](./docs/ENGINES.md) work side by side in one window, each task in its own git worktree and branch, and they keep running when you disconnect.
@@ -43,7 +43,7 @@ Press `n` to create your first task. You need git and at least one agent CLI on 
 ## What you get
 
 <p align="center">
-  <img src="docs/assets/brand/promo-engines.png" alt="Any agent CLI. Pick one per task. Built in: Claude Code, Codex, GitHub Copilot, Kimi Code, Pi, OMP, IBM Bob. From the catalog, when the CLI is on your PATH: Gemini CLI, OpenCode, Cursor Agent, Grok CLI, Droid, Amp, Devin, Qoder CLI, Cline, Kiro CLI, Maki, Antigravity, Hermes, Kilo, MastraCode, Qwen Code, CodeBuddy Code. Yours: any command you register, or an engine from a mod." />
+  <img src="docs/assets/brand/promo-engines.png" alt="Any agent CLI. Pick one per task. Built in: Claude Code, Codex, GitHub Copilot, Kimi Code, Pi, OMP, IBM Bob. From the catalog, when the CLI is on your PATH: Antigravity, OpenCode, Cursor Agent, Grok CLI, Droid, Amp, Devin, Qoder CLI, Cline, Kiro CLI, Maki, Gemini CLI, Hermes, Kilo, MastraCode, Qwen Code, CodeBuddy Code. Yours: any command you register, or an engine from a mod." />
 </p>
 
 - **A worktree and branch per task.** A refactor, a bug fix and a review run at the same time without overwriting each other's files ([Concepts](./docs/CONCEPTS.md)).
