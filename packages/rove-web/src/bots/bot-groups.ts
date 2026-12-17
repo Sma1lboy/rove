@@ -1,6 +1,7 @@
 import { type BotGroup, GROUP_LIMIT } from "@sma1lboy/rove-core/bots/group.ts"
 import { useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
+import { everyVisible } from "../lib/every-visible.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { openPage } from "../shell/layout.ts"
@@ -24,6 +25,18 @@ export function useGroups(model: AppModel) {
   const busy = read.value?.groups.some((group) => group.busy) ?? false
   useEffect(() => setPoll(busy ? 1200 : undefined), [busy])
   return read
+}
+
+export const IDLE_PEEK_MS = 3000
+
+export function followGroup(busy: { waiting: boolean; writing: boolean }, read: () => void, all: () => void) {
+  if (busy.waiting) return everyVisible(busy.writing ? 350 : 900, read)
+  const stop = everyVisible(IDLE_PEEK_MS, read)
+  window.addEventListener("focus", all)
+  return () => {
+    stop()
+    window.removeEventListener("focus", all)
+  }
 }
 
 export function openGroup(id: string, from: "rail" | "list" = "rail") {
