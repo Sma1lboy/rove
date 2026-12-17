@@ -122,8 +122,9 @@ describe("appearance choices", () => {
       const frame = await h.press("return")
       expect(frame).toContain("Import from Alacritty")
 
-      await h.pressTimes("j", 4)
-      expect(await h.frame()).toContain("Alacritty")
+      const previewing = (frame: string) => /Workspace preview\s+Alacritty\b/.test(frame)
+      for (let i = 0; i < 20 && !previewing(await h.frame()); i++) await h.press("j")
+      expect(previewing(await h.frame())).toBe(true)
       await h.press("return")
       act(() => kv?.flush())
       expect(h.persisted()).toMatchObject({ "theme.light": "alacritty", "theme.dark": "alacritty" })

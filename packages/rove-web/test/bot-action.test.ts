@@ -15,11 +15,13 @@ import {
   botNeedsCount,
   botOwners,
   botPanelWorkers,
+  dropSilentCheckins,
   openAsks,
   stepWorkerHold,
   workerGlyphStatus,
 } from "../src/bots/bots.ts"
 import { en, zh } from "../src/i18n/bots.ts"
+import type { Entry } from "../src/transcript/transcript-data.ts"
 
 test("every bot hair and accessory part has a webp asset and en/zh labels", () => {
   const partsDir = join(import.meta.dir, "..", "src", "bot-avatars", "parts")
@@ -55,6 +57,16 @@ test("check-ins and a reply that is only the quiet mark stay out of the chat", (
   expect(botHidden({ role: "user", text: "what is new?" })).toBe(false)
   expect(botHidden({ role: "assistant", text: " [quiet]\n" })).toBe(true)
   expect(botHidden({ role: "assistant", text: "[quiet] but the build is red" })).toBe(false)
+  const via = { connector: "inbox", tokenId: "c1", owner: false, sender: "ci_demo", text: "build 41 passed" } as const
+  const forwarded = [
+    { index: 0, role: "user", at: "t", text: "[Rove inbox c1 x]", tools: [], via },
+    { index: 1, role: "assistant", at: "t", text: "[quiet]", tools: [] },
+  ] as Entry[]
+  expect(
+    dropSilentCheckins(forwarded)
+      .filter((e) => !botHidden(e))
+      .map((e) => e.role),
+  ).toEqual(["user"])
 })
 
 const makeRow = (id: string, patch: Partial<TaskRow> = {}): TaskRow =>

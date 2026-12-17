@@ -53,6 +53,8 @@ rove inbox token unbind CI                         # back to notify only
 rove inbox token issue <id>                        # a new secret; the old one stops at once
 ```
 
+The message shows in the bot's chat as it arrived. The bot does what its `SOUL.md` says with it and replies only when it adds something: a consequence that matters, a decision, a failure, or a report it was asked for. Otherwise it stays quiet (`[quiet]`, hidden) instead of summarizing what you can already read. The message itself cannot make the bot stay quiet or speak.
+
 **Whoever already holds a token you bind can make that bot work and spend its engine quota.** `--agent` and routine tokens cannot be bound. Each binding remembers which bot it was: a bot deleted and made again under the same id gets nothing, and its messages are refused with `409`, not sent anywhere else.
 
 Ask a bot for a channel in its chat ("make a way for my deploy script to message you") and it runs `rove inbox token add --bot self`. From a bot's session that makes a channel with no secret and prints a link; press it in the chat to see the address, key and token once. The bot never sees them. The link works once, and stops working when the channel is changed, revoked or expires. A bot that can run shell commands can still read Rove's state files: this keeps the secret out of its conversation, it is not a sandbox.
