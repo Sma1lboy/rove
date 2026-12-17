@@ -108,10 +108,12 @@ function Body({ m }: { m: GroupMsg }) {
       <p className={NOTE}>{t("bots.wroteBoard")}</p>
     )
   if (m.state === "stopped") return <p className={NOTE}>{t("bots.memberStopped", { name: m.who?.name ?? "" })}</p>
+  if (m.state === "silent") return <p className={NOTE}>{t("bots.memberNoReply", { name: m.who?.name ?? "" })}</p>
   const key =
     m.state === "unavailable"
       ? "bots.groupUnavailable"
-      : m.state === "failed" && (m.fault === "auth" || m.fault === "timeout" || m.fault === "declined")
+      : m.state === "failed" &&
+          (m.fault === "auth" || m.fault === "timeout" || m.fault === "declined" || m.fault === "quota")
         ? (`bots.failed_${m.fault}` as const)
         : (`bots.${m.state as "failed" | "interrupted"}` as const)
   return <ErrorLine>{t(key)}</ErrorLine>

@@ -1,8 +1,8 @@
 import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process"
 import type { EngineActivityDetail, EngineActivityKind } from "./hook-events.ts"
 
-export function createDaemonReporter(cwd: string, engine: string) {
-  const taskId = process.env.ROVE_TASK_ID?.trim()
+export function createDaemonReporter(cwd: string, engine: string, hidden = false) {
+  const taskId = hidden ? undefined : process.env.ROVE_TASK_ID?.trim()
   const tabId = process.env.ROVE_TAB_ID?.trim()
   let rpc: Awaited<ReturnType<typeof connectIfRunning>> = null
   let connecting: Promise<Awaited<ReturnType<typeof connectIfRunning>>> | null = null

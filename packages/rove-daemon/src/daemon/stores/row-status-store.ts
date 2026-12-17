@@ -3,6 +3,7 @@ import type { SerializedTask } from "../contracts/protocol.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
 import { aliasKey } from "../pty/pty-alias.ts"
 import type { DaemonEventBus } from "../runtime/event-bus.ts"
+import { isGroupTab } from "../tasks/group-tab.ts"
 import {
   type RowStatus,
   type TabStatus,
@@ -73,7 +74,7 @@ function addTaskTabKey(tabsByTask: Map<string, Set<string>>, key: string): void 
   const restStart = sep + 2
   const nextSep = key.indexOf("::", restStart)
   const tabId = nextSep === -1 ? key.slice(restStart) : key.slice(restStart, nextSep)
-  if (!tabId) return
+  if (!tabId || isGroupTab(tabId)) return
   let set = tabsByTask.get(taskId)
   if (!set) {
     set = new Set()

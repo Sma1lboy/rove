@@ -5,6 +5,7 @@ import { defaultPtyHostSocketPath } from "@sma1lboy/rove-daemon/daemon/paths"
 import { type TeardownScope, isUnderKey } from "@sma1lboy/rove-daemon/daemon/pty-alias"
 import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty-host"
 import { engineSpec } from "../core/engine-spec.ts"
+import { isGroupTab } from "./group-tab.ts"
 
 export interface HostedSessionRpc {
   request<T = unknown>(name: string, payload?: unknown): Promise<T>
@@ -48,7 +49,8 @@ export async function listHostedSessions(rpc: HostedSessionRpc): Promise<PtySess
 }
 
 export function isHostedTaskKey(key: string, taskId: string): boolean {
-  return (key.split("::")[0] ?? key) === taskId
+  const [task, tab] = key.split("::")
+  return (task ?? key) === taskId && !isGroupTab(tab)
 }
 
 export function hostedTaskKeys(sessions: readonly PtySessionInfo[], taskId: string, scope?: TeardownScope): string[] {

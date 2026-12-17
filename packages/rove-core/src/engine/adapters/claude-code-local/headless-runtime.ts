@@ -11,6 +11,7 @@ import {
   askSteps,
   toolLabel,
 } from "../../headless/live.ts"
+import { CHAT_TOOL } from "./group-chat.ts"
 import type { ClaudeHeadlessArgs, ClaudeRoute, ClaudeSupportedModel } from "./headless.ts"
 
 interface Question {
@@ -33,7 +34,11 @@ export type SdkMessage = {
   task_id?: string
   task_type?: string
   is_backgrounded?: boolean
-  event?: { type: string; delta?: { type: string; text?: string } }
+  event?: {
+    type: string
+    delta?: { type: string; text?: string }
+    content_block?: { type: string; name?: string; id?: string }
+  }
   message?: { content?: unknown; model?: string }
   is_error?: boolean
   result?: string
@@ -102,6 +107,7 @@ export function buildClaudeQueryOptions(params: {
   readonly compactWindow: number | null
   readonly route?: ClaudeRoute
   readonly confirmResume?: boolean
+  readonly extra?: Partial<Options>
 }): Options {
   const { args, host, executable, canUseTool, endpoint, compactWindow, route } = params
   const settings = {
@@ -146,6 +152,7 @@ export function buildClaudeQueryOptions(params: {
       includePartialMessages: false,
     }),
   }
+  Object.assign(options, params.extra)
   if (route) {
     options.env = magpieChildEnv(process.env, route.env)
     options.settings = { ...(options.settings as Record<string, unknown> | undefined), env: { ...route.env } }
@@ -166,6 +173,7 @@ export async function readClaudeStream(params: {
   readonly handleSystem: (m: SdkMessage) => string | undefined
   readonly watchLatestCommandOutput: (sessionId: string, taskId: string) => void
   readonly unwatch: () => void
+  readonly onChat?: (toolUseId: string | undefined) => void
 }): Promise<void> {
   const { session, host, modelState, handleSystem, watchLatestCommandOutput, unwatch } = params
   for await (const message of session) {
@@ -188,6 +196,8 @@ export async function readClaudeStream(params: {
     if (m.type === "stream_event" && m.event) {
       const e = m.event
       if (e.type === "content_block_delta" && e.delta?.type === "text_delta" && e.delta.text) host.stream(e.delta.text)
+      else if (e.type === "content_block_start" && e.content_block?.name === CHAT_TOOL)
+        params.onChat?.(e.content_block.id)
     } else if (m.type === "assistant") {
       const msgModel = m.message?.model
       if (

@@ -8,12 +8,20 @@ import {
   setBoardDone,
 } from "@sma1lboy/rove-core/bots/group-board.ts"
 import {
+  type MemberWaker,
   abortGroupMember,
   abortGroupTurn,
   answerGroup,
   answerGroupAsk,
   runMember,
 } from "@sma1lboy/rove-core/bots/group-run.ts"
+import {
+  answerMemberAsk,
+  groupRuns,
+  interruptMember,
+  reviveWakes,
+  wakeMember,
+} from "@sma1lboy/rove-core/bots/group-session.ts"
 import {
   GROUP_THREAD_PAGE,
   type StartedTurn,
@@ -52,7 +60,11 @@ import { BridgeError } from "../../transport/protocol.ts"
 import { taskId, text } from "../args.ts"
 import type { Args, BridgeApi, OpTable } from "../types.ts"
 
-export const groupDeps = { run: runMember, budget: { calls: GROUP_CALLS, ms: GROUP_TURN_MS } }
+export const groupDeps = {
+  run: runMember,
+  budget: { calls: GROUP_CALLS, ms: GROUP_TURN_MS },
+  wake: wakeMember as MemberWaker | undefined,
+}
 
 function integer(args: Args, key: string) {
   const n = args[key]
@@ -168,7 +180,7 @@ function soulLine(id: string): string {
 }
 
 function answer(api: BridgeApi, started: StartedTurn): void {
-  void answerGroup(started, (m) => active(api, m.id, m.taskId), groupDeps.run, groupDeps.budget)
+  void answerGroup(started, (m) => active(api, m.id, m.taskId), groupDeps.run, groupDeps.budget, groupDeps.wake)
     .then(() => drain(api, started.group.id))
     .catch((err) => console.error("Group reply storage failed", err))
 }
@@ -235,7 +247,10 @@ export const groupOps: OpTable = {
     destructive: false,
     wraps: "readThread: metadata, the latest group turn and waiting messages",
     async run(args) {
-      return readThread(text(args, "id", 36))
+      const thread = readThread(text(args, "id", 36))
+      reviveWakes(thread.group, (m) => getBot(m.id) ?? null)
+      const runs = groupRuns(thread.group)
+      return runs.length ? { ...thread, runs } : thread
     },
   },
   "bots.groupHistory": {
@@ -300,7 +315,9 @@ export const groupOps: OpTable = {
       const id = text(args, "id", 36)
       const seq = integer(args, "seq")
       if (args.member !== undefined) {
-        if (!abortGroupMember(id, seq, taskId(args, "member"))) throw new BridgeError("BAD_ARGS", "Nothing to stop")
+        const member = taskId(args, "member")
+        if (await interruptMember(id, member, seq)) return { ok: true }
+        if (!abortGroupMember(id, seq, member)) throw new BridgeError("BAD_ARGS", "Nothing to stop")
         return { ok: true }
       }
       stopGroupTurn(id, seq)
@@ -319,7 +336,7 @@ export const groupOps: OpTable = {
       const member = taskId(args, "member")
       const askId = text(args, "askId", 200)
       const key = text(args, "key", 200)
-      if (!answerGroupAsk(id, seq, member, askId, key))
+      if (!answerMemberAsk(id, member, askId, key) && !answerGroupAsk(id, seq, member, askId, key))
         throw new BridgeError("BAD_ARGS", "That question is no longer open.")
       return { ok: true }
     },

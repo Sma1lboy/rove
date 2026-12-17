@@ -47,6 +47,7 @@ export interface HeadlessLive {
   readonly tool: string | null
   readonly toolId?: string
   readonly output?: string
+  readonly typing?: boolean
   readonly ask: HeadlessAsk | null
   readonly model?: string | null
   readonly models?: readonly HeadlessModel[]
@@ -117,6 +118,7 @@ export interface HeadlessHost {
     readonly model?: string
     readonly models?: readonly HeadlessModel[]
     readonly modelError?: string | null
+    readonly typing?: boolean
   }): void
   turnStart(): void
   turnEnd(error?: string): void
@@ -137,6 +139,7 @@ export interface HeadlessSession {
   setMode(mode: HeadlessMode): Promise<unknown>
   setModel(model: string): Promise<unknown>
   setCompactWindow?(window: number | null): Promise<unknown>
+  ready?(): void
   close(): void
 }
 

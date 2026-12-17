@@ -52,7 +52,17 @@ function turnHits(turn: GroupTurn, terms: readonly string[]): GroupHit[] {
   const asked = match(turn.text, terms)
   return [
     ...said.reverse(),
-    ...(asked ? [{ ref: `${turn.seq}`, ...base, ...(turn.at && { at: turn.at }), ...asked }] : []),
+    ...(asked
+      ? [
+          {
+            ref: `${turn.seq}`,
+            ...base,
+            ...(turn.at && { at: turn.at }),
+            ...(turn.author && { member: turn.author }),
+            ...asked,
+          },
+        ]
+      : []),
   ]
 }
 

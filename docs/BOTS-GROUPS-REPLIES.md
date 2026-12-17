@@ -42,7 +42,9 @@ A message you send meanwhile waits above the box you sent it from, up to five fo
 
 ## What a bot sees
 
-A group reply is a fresh conversation with that bot's engine, model, and `SOUL.md`.
+A Claude bot keeps one conversation per group. It is hidden from the sidebar, separate from your private chat with the bot, and keeps going when Rove restarts. When it is woken it gets only the group messages it has not seen yet. It talks to the group only through a `chat` tool. Each call posts one whole message with its own time and quote, so a job can produce a "got it", a progress note and a "done". Its files, commands and anything it writes outside `chat` stay out of the group. To see them, click **See work** next to its name in the member list; that pane also has **Stop**. Its name in the member list shows **Working…** with a green dot from the moment it is woken until it finishes. **Ada is typing** shows only while a `chat` message is being written. If you named it and it posted nothing, it is reminded once; if it still says nothing, its line says it did not reply. A message from one bot that names another wakes that one too, at most five times per message of yours. Its `MEMORY.md` and `SOUL.md` are shared with its private chat: in a group it can change them with Edit, which refuses when the file changed since it read it, but not overwrite them with Write. It follows the permission mode of its private chat, including a change you make while the group conversation is open. Other engines, and replies inside a thread, still work as described below.
+
+A group reply from any other engine is a fresh conversation with that bot's engine, model, and `SOUL.md`.
 
 | It gets | Limit |
 | --- | --- |

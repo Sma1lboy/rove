@@ -3,7 +3,7 @@ import { readOutputFromDaemon } from "@sma1lboy/rove-api/cli/api/read-output.ts"
 import { vendorsWithTurnReader } from "@sma1lboy/rove-core/engine/registry.ts"
 import { withCursorImages } from "@sma1lboy/rove-core/engine/session-launch.ts"
 import { BridgeError, optInt } from "../../transport/protocol.ts"
-import { absPath, flag, optOneOf, optText, tabId, taskId } from "../args.ts"
+import { absPath, flag, optOneOf, optText, readTabId, taskId } from "../args.ts"
 import type { Args, BridgeApi, OpTable } from "../types.ts"
 import { tracePerf } from "./swr-cache.ts"
 
@@ -77,7 +77,7 @@ export const insightOps: OpTable = {
     wraps: "rove api read-output (structured engine history, else a labeled terminal tail)",
     run(args, { api }) {
       const id = taskId(args)
-      const tab = given(args, "tab") ? tabId(args, "tab") : undefined
+      const tab = given(args, "tab") ? readTabId(args) : undefined
       const source = optOneOf(args, "source", ["auto", "history", "terminal"] as const)
       const cursor = optCursor(args)
       const limit = optInt(args, "limit", 1, 50)

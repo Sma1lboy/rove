@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process"
-import { writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { existsSync, readdirSync, writeFileSync } from "node:fs"
+import { dirname, join } from "node:path"
 import type { DaemonRpc } from "../client/daemon-session.ts"
 import { engineProtocolKey, sessionProtocol } from "../engine/core/engine-presets.ts"
 import { engineSpec } from "../engine/core/engine-spec.ts"
@@ -12,6 +12,7 @@ import {
   readHeadlessLive,
   sendHeadlessControl,
 } from "../engine/headless/live.ts"
+import { GROUP_TAB_PREFIX } from "../engine/session/group-tab.ts"
 import { engineCommandKey, engineNameKey } from "../engine/session/interactive-command.ts"
 import { roveCliInvocation } from "../lib/node/process/invocation.ts"
 import { quoteShellArg } from "../lib/pure/shell-command.ts"
@@ -174,6 +175,12 @@ export async function setBotModel(
   const live = readHeadlessLive(headlessLivePath(taskId, tab)) !== null
   if (live && botEngine(bot) !== MAGPIE_ENGINE)
     sendHeadlessControl(headlessControlPath(taskId, tab), { op: "model", model })
+  const dir = dirname(headlessLivePath(taskId, tab))
+  for (const file of existsSync(dir) ? readdirSync(dir) : []) {
+    const group = file.match(new RegExp(`^${taskId}\\.(${GROUP_TAB_PREFIX}[0-9a-f-]{36})\\.json$`))?.[1]
+    if (group && readHeadlessLive(headlessLivePath(taskId, group)))
+      sendHeadlessControl(headlessControlPath(taskId, group), { op: "model", model })
+  }
   return { taskId, live }
 }
 

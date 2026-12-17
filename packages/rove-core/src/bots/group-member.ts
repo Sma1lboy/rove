@@ -82,7 +82,7 @@ You are answering in a group chat now, not in your private chat. Everything abov
 `
 }
 
-function prepareDraft(dir: string, group: BotGroup, bot: BotRecord): void {
+export function prepareDraft(dir: string, group: BotGroup, bot: BotRecord): void {
   mkdirSync(dir, { recursive: true, mode: 0o700 })
   const rules = groupRules(group, bot)
   writeFileSync(join(dir, "AGENTS.md"), rules, { mode: 0o600 })

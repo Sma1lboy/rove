@@ -1,4 +1,4 @@
-import type { GroupMember, GroupTurn } from "@sma1lboy/rove-core/bots/group.ts"
+import { type GroupMember, type GroupRun, type GroupTurn, groupBusy } from "@sma1lboy/rove-core/bots/group.ts"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
@@ -20,13 +20,16 @@ export function ActivityStrip(props: {
   model: AppModel
   id: string
   turn: GroupTurn | null
+  runs?: readonly GroupRun[]
   task: (id: string) => TaskRow | undefined
   reload: () => void
 }) {
   const { model, id, turn } = props
-  const list = typing(turn)
+  const list = typing(turn, props.runs)
   const first = list[0]
-  if (!turn || !first) return null
+  if (!first) return null
+  const seqOf = (member: GroupMember) =>
+    props.runs?.find((r) => r.member.taskId === member.taskId)?.trigger ?? turn?.seq ?? 0
   const label =
     list.length === 1
       ? t("bots.actTyping", { name: first.name })
@@ -43,18 +46,22 @@ export function ActivityStrip(props: {
         openMenu(e, [
           ...list.map((member) => ({
             label: t("bots.stopOne", { name: member.name }),
-            run: () => stopMember(model, id, turn.seq, member, props.reload),
+            run: () => stopMember(model, id, seqOf(member), member, props.reload),
           })),
-          {
-            label: t("bots.stopAll"),
-            section: "all",
-            danger: true,
-            run: () =>
-              void model.client
-                .request("bots.groupStop", { id, seq: turn.seq })
-                .catch(() => toast(t("bots.stopError"), "error"))
-                .finally(props.reload),
-          },
+          ...(turn && groupBusy(turn)
+            ? [
+                {
+                  label: t("bots.stopAll"),
+                  section: "all",
+                  danger: true,
+                  run: () =>
+                    void model.client
+                      .request("bots.groupStop", { id, seq: turn.seq })
+                      .catch(() => toast(t("bots.stopError"), "error"))
+                      .finally(props.reload),
+                },
+              ]
+            : []),
         ])
       }
     >

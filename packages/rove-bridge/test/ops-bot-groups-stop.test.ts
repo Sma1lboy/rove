@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { setImmediate } from "node:timers/promises"
+import { wakeMember } from "@sma1lboy/rove-core/bots/group-session.ts"
 import { type BotGroup, type GroupThread, type GroupTurn, groupBusy } from "@sma1lboy/rove-core/bots/group.ts"
 import { botsDir, createBot, updateBot, writeBotFile } from "@sma1lboy/rove-core/bots/store.ts"
 import { groupDeps, groupOps } from "../src/ops/bots/bot-groups.ts"
@@ -29,6 +30,7 @@ const api: BridgeApi = {
 }
 
 beforeEach(() => {
+  groupDeps.wake = undefined
   process.env.ROVE_HOME_DIR = mkdtempSync(join(tmpdir(), "rove-bot-group-"))
   for (const [i, { id, taskId }] of members.entries()) {
     createBot({ id, name: names[i], soul: `role-${id}` })
@@ -45,6 +47,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  groupDeps.wake = wakeMember
   groupDeps.run = original
   groupDeps.budget = budget
   const fixture = process.env.ROVE_HOME_DIR

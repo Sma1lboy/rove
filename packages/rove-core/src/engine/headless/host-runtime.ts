@@ -18,7 +18,7 @@ import {
 
 const FLUSH_MS = 50
 export const idleTool = { tool: null, toolId: undefined, output: "" }
-export const idleTurn = { working: false, compacting: false, text: "", ask: null, ...idleTool }
+export const idleTurn = { working: false, compacting: false, text: "", ask: null, typing: false, ...idleTool }
 
 export const errorText = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 

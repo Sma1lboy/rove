@@ -11,6 +11,7 @@ import {
   type HeadlessSession,
 } from "../../headless/live.ts"
 import { findClaudeBinary } from "./binary.ts"
+import { groupSessionHooks } from "./group-chat.ts"
 import {
   type ClaudeModelState,
   type SdkMessage,
@@ -28,6 +29,7 @@ export interface ClaudeHeadlessArgs {
   readonly effort?: string
   readonly judge?: boolean
   readonly group?: boolean
+  readonly groupSession?: string
   readonly mode?: HeadlessMode
   readonly addDirs: readonly string[]
   readonly prompt?: string
@@ -41,6 +43,7 @@ const VALUE_FLAGS = new Set([
   "--effort",
   "--permission-mode",
   "--settings",
+  "--group-session",
 ])
 const OUTPUT_POLL_MS = 1000
 const isMode = (value: string | undefined): value is HeadlessMode => HEADLESS_MODES.includes(value as HeadlessMode)
@@ -71,6 +74,7 @@ export function parseClaudeHeadlessArgs(argv: readonly string[]): ClaudeHeadless
     ...(values.get("--effort") ? { effort: values.get("--effort") } : {}),
     ...(judge ? { judge } : {}),
     ...(group ? { group } : {}),
+    ...(values.get("--group-session") ? { groupSession: values.get("--group-session") } : {}),
     ...(mode ? { mode } : {}),
     addDirs,
     ...(words.length > 0 ? { prompt: words.join(" ") } : {}),
@@ -230,11 +234,28 @@ function createCommandOutputWatcher(host: HeadlessHost): {
 
 export async function runClaudeWith(
   given: readonly string[],
-  host: HeadlessHost,
+  outer: HeadlessHost,
   route?: ClaudeRoute,
 ): Promise<HeadlessSession> {
   const argv = route ? given : claudeArgvForBot(given)
   const args = parseClaudeHeadlessArgs(argv)
+  let interrupted = false
+  let seen = ""
+  const group = args.groupSession ? groupSessionHooks(args.groupSession, outer) : null
+  const host: HeadlessHost = group
+    ? {
+        ...outer,
+        session: (id) => {
+          seen = id
+          outer.session(id)
+        },
+        turnEnd: (error) => {
+          outer.turnEnd(error)
+          group.turnEnd(error, seen, interrupted)
+          interrupted = false
+        },
+      }
+    : outer
   const confirmResume = Boolean(args.resume && (route || taskBot()))
   const pinned = confirmResume ? args.sessionId : (args.resume ?? args.sessionId)
   if (pinned) host.session(pinned)
@@ -272,6 +293,7 @@ export async function runClaudeWith(
     compactWindow,
     route,
     confirmResume,
+    ...(group && { extra: group.options }),
   })
   const session = query({ prompt: prompts(), options })
   const modelState: ClaudeModelState = {
@@ -296,6 +318,12 @@ export async function runClaudeWith(
     fromHistory,
   )
 
+  const send = (text: string) => {
+    group?.turnStart()
+    waiting.push({ type: "user", message: { role: "user", content: text }, parent_tool_use_id: null })
+    wake?.()
+  }
+  let unwatch = () => {}
   const watcher = createCommandOutputWatcher(host)
   const done = readClaudeStream({
     session,
@@ -304,6 +332,7 @@ export async function runClaudeWith(
     handleSystem: (m) => handleClaudeSystemMessage(m, host),
     watchLatestCommandOutput: watcher.watch,
     unwatch: watcher.unwatch,
+    ...(group && { onChat: group.chatStarted }),
   })
 
   return {
@@ -313,11 +342,21 @@ export async function runClaudeWith(
     compactWindow,
     ...(args.prompt ? { prompt: args.prompt } : {}),
     done,
-    send: (text) => {
-      waiting.push({ type: "user", message: { role: "user", content: text }, parent_tool_use_id: null })
-      wake?.()
+    send,
+    ready: () => {
+      if (group)
+        unwatch = group.ready({
+          send,
+          setMode: async (mode) => {
+            await session.setPermissionMode(mode as PermissionMode)
+          },
+          started: args.mode ?? null,
+        })
     },
-    interrupt: () => session.interrupt(),
+    interrupt: () => {
+      interrupted = true
+      return session.interrupt()
+    },
     setMode: (mode) => session.setPermissionMode(mode as PermissionMode),
     setModel: async (model) => {
       if (route) throw new Error("A Magpie bot changes model by restarting its session")
@@ -332,6 +371,7 @@ export async function runClaudeWith(
       compactWindow = window
     },
     close: () => {
+      unwatch()
       closed = true
       watcher.unwatch()
       wake?.()

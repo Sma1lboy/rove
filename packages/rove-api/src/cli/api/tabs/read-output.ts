@@ -1,8 +1,10 @@
+import { groupTabSession } from "@sma1lboy/rove-core/bots/group-session.ts"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { structuredHistoryReader } from "@sma1lboy/rove-core/engine/history-loaders.ts"
 import type { HistoryRange, HistoryWindow } from "@sma1lboy/rove-core/engine/history-window.ts"
 import type { EngineHistoryReader } from "@sma1lboy/rove-core/engine/registry.ts"
+import { isGroupTab } from "@sma1lboy/rove-core/engine/session/group-tab.ts"
 import { taskSessionId } from "@sma1lboy/rove-core/engine/task-transcript.ts"
 import { readTabsSnapshot, taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
@@ -301,6 +303,11 @@ async function continueTerminal(
 }
 
 async function snapshotTabHistory(task: SerializedTask, tabId: string | undefined): Promise<TabHistory> {
+  if (tabId && isGroupTab(tabId)) {
+    const group = groupTabSession(task.id, tabId)
+    const reader = await structuredHistoryReader(sessionProtocol("claude"))
+    return group && reader ? { reader, sessionId: group.sessionId } : "history_missing"
+  }
   const tabs = readTabsSnapshot(task.id)?.tabs ?? []
   const tab = tabId ? tabs.find((t) => t.id === tabId) : canonicalEngineTab(tabs)
   if ((tabId && !tab) || (tab && tab.kind !== "engine")) return null

@@ -57,6 +57,11 @@ export function tabId(args: Args, name = "tabId"): string {
   return v
 }
 
+export function readTabId(args: Args, name = "tab"): string {
+  const v = args[name]
+  return typeof v === "string" && /^grp-[0-9a-f-]{36}$/.test(v) ? v : tabId(args, name)
+}
+
 export function isAbsPath(v: string, platform: string = process.platform): boolean {
   return v.startsWith("/") || (platform === "win32" && /^(?:[A-Za-z]:[\\/]|\\\\[^\\/])/.test(v))
 }

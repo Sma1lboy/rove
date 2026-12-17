@@ -261,10 +261,16 @@ function useTranscriptPaging(
   return { loadOlder, loadAll }
 }
 
-export function useTranscript(model: AppModel, taskId: string, active = true, bot = false): TranscriptLoader {
+export function useTranscript(
+  model: AppModel,
+  taskId: string,
+  active = true,
+  bot = false,
+  fixedTab?: string,
+): TranscriptLoader {
   const picked = useSelector(model.selection, (s) => (bot && s.taskId === taskId ? s.tabId : null))
   const tabs = useSelector(model.tabs, (rows) => (bot ? rows[taskId] : undefined))
-  const tab = bot ? (tabs?.length ? engineTabId(tabs, picked) : (picked ?? undefined)) : undefined
+  const tab = fixedTab ?? (bot ? (tabs?.length ? engineTabId(tabs, picked) : (picked ?? undefined)) : undefined)
   const target = useMemo(() => (tab ? { taskId, tab } : { taskId }), [taskId, tab])
   const key = tab ? streamKey(taskId, tab) : taskId
   const [prior, setPrior] = useState(key)

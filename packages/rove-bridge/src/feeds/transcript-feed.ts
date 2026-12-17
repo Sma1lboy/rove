@@ -1,5 +1,7 @@
+import { groupTabSession } from "@sma1lboy/rove-core/bots/group-session.ts"
 import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { protocolEntry, supportsStructuredHistory } from "@sma1lboy/rove-core/engine/registry.ts"
+import { isGroupTab } from "@sma1lboy/rove-core/engine/session/group-tab.ts"
 import { taskSessionId } from "@sma1lboy/rove-core/engine/task-transcript.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
@@ -324,6 +326,10 @@ export function createBridgeTranscriptFeed(deps: {
     },
     async resolveWatchPath(taskId, tabId) {
       if (deps.machineOf(taskId) !== undefined) return null
+      if (tabId && isGroupTab(tabId)) {
+        const group = groupTabSession(taskId, tabId)
+        return group ? protocolEntry("claude").history.transcriptPath(group.sessionId, group.cwd) : null
+      }
       let task: SerializedTask | undefined = deps.api.localTask?.(taskId)
       if (!task) {
         try {

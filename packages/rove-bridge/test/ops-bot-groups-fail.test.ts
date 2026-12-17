@@ -5,6 +5,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { setTimeout as tick } from "node:timers/promises"
 import { groupFault } from "@sma1lboy/rove-core/bots/group-run.ts"
+import { wakeMember } from "@sma1lboy/rove-core/bots/group-session.ts"
 import { type GroupThread, groupBusy } from "@sma1lboy/rove-core/bots/group.ts"
 import { createBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import { groupDeps, groupOps } from "../src/ops/bots/bot-groups.ts"
@@ -34,6 +35,7 @@ function child(stderr: string, timeout = 10_000, sleepMs = 0): Promise<string> {
 }
 
 beforeEach(() => {
+  groupDeps.wake = undefined
   process.env.ROVE_HOME_DIR = mkdtempSync(join(tmpdir(), "rove-bot-fail-"))
   for (const { id, taskId } of members) {
     createBot({ id, name: id[0]?.toUpperCase() + id.slice(1), soul: `# ${id}` })
@@ -42,6 +44,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  groupDeps.wake = wakeMember
   groupDeps.run = original
   const fixture = process.env.ROVE_HOME_DIR
   if (fixture?.startsWith(join(tmpdir(), "rove-bot-fail-"))) rmSync(fixture, { recursive: true, force: true })

@@ -161,6 +161,7 @@ export function useLiveChat(o: {
   entries: readonly Entry[]
   transcript: Transcript | null
   refresh?: () => Promise<void>
+  tab?: string
 }): {
   live: boolean
   compacting: boolean
@@ -172,7 +173,8 @@ export function useLiveChat(o: {
 } {
   const { model, task, entries, transcript } = o
   const kind = task.rowStatus?.kind
-  const engineTab = useEngineTab(model, task.id)
+  const shown = useEngineTab(model, task.id)
+  const engineTab = o.tab ?? shown
   const headless = useHeadlessLive(model, task.id, engineTab, o.active)
   const screen = useScreenChat(
     model,
