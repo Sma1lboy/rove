@@ -22,6 +22,8 @@ test("a bot moves to Magpie only with a model Magpie offers, keeps Claude as its
   home = mkdtempSync(join(tmpdir(), "rove-chat-ops-"))
   process.env.ROVE_HOME_DIR = home
   const real = chatDeps.magpie
+  const realClaude = chatDeps.claude
+  chatDeps.claude = async () => "/usr/local/bin/claude"
   let status: Awaited<ReturnType<typeof chatDeps.magpie>> = { ready: false, reason: "off" }
   chatDeps.magpie = async () => status
   try {
@@ -71,5 +73,6 @@ test("a bot moves to Magpie only with a model Magpie offers, keeps Claude as its
     expect(calls.filter((c) => "rpc" in c && c.rpc === "tabs.apply").length).toBe(before + 1)
   } finally {
     chatDeps.magpie = real
+    chatDeps.claude = realClaude
   }
 })
