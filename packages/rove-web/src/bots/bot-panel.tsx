@@ -54,16 +54,8 @@ import { connectorBotName } from "./bot-directory.ts"
 import { BotFile } from "./bot-file.tsx"
 import { useBotRuntime } from "./bot-model.ts"
 import { BotWorkerRow, BotWorkingSection, WhenTime } from "./bot-working.tsx"
-import {
-  BOT_ROUTINE_TAG,
-  botAction,
-  botFaces,
-  botPanelWorkers,
-  botStateLabel,
-  botTab,
-  loadBotFace,
-  openAsks,
-} from "./bots.ts"
+import { BOT_ROUTINE_TAG, botAction, botPanelWorkers, botStateLabel, botTab, openAsks } from "./bots.ts"
+import { botFaces, loadBotFace } from "./face/face-cache.ts"
 
 const NO_SELECTION = createStore({ taskId: null, tabId: null })
 const EMPTY_TABS = createStore<Readonly<Record<string, readonly TabRow[]>>>({})

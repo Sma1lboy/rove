@@ -50,7 +50,8 @@ import {
   roleLooks,
   roleStart,
 } from "./bot-start.ts"
-import { type BotLook, botFaces, isBot, loadBotFace, warmBotParts } from "./bots.ts"
+import { type BotLook, isBot, warmBotParts } from "./bots.ts"
+import { botFaces, loadBotFace } from "./face/face-cache.ts"
 
 const ROVE_HOME = /[\\/]bots[\\/]rove$/
 const ROLES_SHOWN = 3

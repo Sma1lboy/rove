@@ -19,12 +19,12 @@ import {
   type BotLook,
   botAvatar,
   botBuiltinIndex,
-  botFaces,
   botLaptop,
   botPart,
   isRoveBot,
   visibleLook,
 } from "./bots/bots.ts"
+import { botFaces } from "./bots/face/face-cache.ts"
 import { t } from "./i18n/index.ts"
 import { useSelector } from "./store.ts"
 import { reducedMotion } from "./ui.ts"

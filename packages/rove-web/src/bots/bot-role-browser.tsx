@@ -14,7 +14,8 @@ import { FIRST_LOOK } from "./bot-look.tsx"
 import { useRoles } from "./bot-roles.tsx"
 import { ROLES, type Role, type RoleWithLook, SAMPLED, type Sampled, roleLooks, roleName } from "./bot-start.ts"
 import { isRoveHome, openNewBot } from "./bots-dialog.tsx"
-import { type BotLook, botFaces, isBot } from "./bots.ts"
+import { type BotLook, isBot } from "./bots.ts"
+import { botFaces } from "./face/face-cache.ts"
 
 interface Entry {
   readonly key: string
