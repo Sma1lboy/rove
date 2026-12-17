@@ -96,6 +96,19 @@ describe("SWR localStorage boot snapshot", () => {
     expect(loadBootSnapshot().tasks).toBeNull()
   })
 
+  test("a bot preview cached before Markdown was stripped shows as words; a current one is left alone", () => {
+    const said = (id: string, text: string): TaskRow => ({ ...task(id), botSaid: { text } })
+    const old = tasksPayload([said("b1", "改完了。 - **PR:** [#101](h…")])
+    ls.setItem(
+      BOOT_CACHE_KEY,
+      JSON.stringify({ v: 1, host: "127.0.0.1:7878", at: Date.now(), tasks: old, remote: [], tabs: {} }),
+    )
+    expect(loadBootSnapshot().tasks?.tasks[0]?.botSaid?.text).toBe("改完了。 PR: #101…")
+    const current = tasksPayload([said("b1", "- `**b**` [x](y)")])
+    expect(saveBootSnapshot({ tasks: current, remote: [], tabs: {} }, null)).toBe(true)
+    expect(loadBootSnapshot().tasks?.tasks[0]?.botSaid?.text).toBe("- `**b**` [x](y)")
+  })
+
   test("strips archived rows when snapshot nears the byte cap", () => {
     const big = "x".repeat(120_000)
     const archived = [

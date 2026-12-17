@@ -198,10 +198,10 @@ test("two groups made with one name stay apart: the second is numbered and each 
   const second = await create()
   expect([first.name, second.name]).toEqual(["Brief", "Brief 2"])
   wants = () => false
-  await send(second, "ship   it\ntoday")
+  await send(second, "ship   *it*\n- today: a_b_c, 2 * 3, #12")
   const { groups } = await run<{ groups: BotGroup[] }>("groups", {})
   expect(groups.map((g) => [g.name, g.last])).toEqual([
-    ["Brief 2", "ship it today"],
+    ["Brief 2", "ship it today: a_b_c, 2 * 3, #12"],
     ["Brief", undefined],
   ])
 })

@@ -1,4 +1,5 @@
 import type { BotGroup, GroupMember } from "@sma1lboy/rove-core/bots/group.ts"
+import { clippedMarkdownAsPlain } from "@sma1lboy/rove-core/lib/pure/display/markdown-plain.ts"
 import type { MouseEvent, ReactNode } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "../bot-avatar.tsx"
@@ -60,7 +61,8 @@ export function FaceStack({
 }
 
 export function groupLine(group: BotGroup): string {
-  if (group.last) return group.lastBy ? `${group.lastBy}: ${group.last}` : group.last
+  const last = group.last && (group.lastPlain ? group.last : clippedMarkdownAsPlain(group.last))
+  if (last) return group.lastBy ? `${group.lastBy}: ${last}` : last
   const names = group.members.map((m) => m.name).join(" · ")
   return group.name.startsWith(names) ? t("bots.groupSub", { count: group.members.length }) : names
 }

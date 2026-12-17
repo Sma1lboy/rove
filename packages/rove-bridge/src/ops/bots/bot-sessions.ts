@@ -13,6 +13,7 @@ import { magpieSessions } from "@sma1lboy/rove-core/engine/core/magpie-sessions.
 import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { MAGPIE_ENGINE } from "@sma1lboy/rove-core/engine/magpie-bot.ts"
 import { headlessEngineIds, protocolEntry } from "@sma1lboy/rove-core/engine/registry.ts"
+import { markdownAsPlain } from "@sma1lboy/rove-core/lib/pure/display/markdown-plain.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
@@ -67,8 +68,7 @@ export async function claudeOwned(path: string, sessionId: string, homes: readon
 const textOf = (m: Message): string =>
   m.blocks
     .flatMap((b) => (b.type === "text" ? [b.text] : []))
-    .join(" ")
-    .replace(/\s+/g, " ")
+    .join("\n")
     .trim()
 
 async function lastSaid(protocol: string, sessionId: string): Promise<string> {
@@ -76,7 +76,10 @@ async function lastSaid(protocol: string, sessionId: string): Promise<string> {
   if (!history.readHistoryWindow) return ""
   const window = await history.readHistoryWindow(sessionId, { limit: 8, readBudget: TAIL_READ }).catch(() => null)
   const { turns } = handoffTurns(withoutHandoffs(window?.messages ?? []))
-  const said = textOf(turns.findLast((m) => textOf(m)) ?? { role: "user", blocks: [], timestamp: "", sessionId })
+  const raw = textOf(turns.findLast((m) => textOf(m)) ?? { role: "user", blocks: [], timestamp: "", sessionId })
+  const said = markdownAsPlain(raw, SAID_CHARS * 16)
+    .replace(/\s+/g, " ")
+    .trim()
   return said.length > SAID_CHARS ? `${said.slice(0, SAID_CHARS - 1)}…` : said
 }
 

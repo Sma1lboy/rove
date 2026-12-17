@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
+import { markdownAsPlain } from "../lib/pure/display/markdown-plain.ts"
 import { acquireSync, releaseSync } from "../orchestrator/index/lockfile.ts"
 import {
   type BotGroup,
@@ -71,15 +72,14 @@ export function listGroups(): BotGroup[] {
     .sort((a, b) => b.updated - a.updated)
 }
 
-export function groupGlance(group: BotGroup): Pick<BotGroup, "last" | "lastBy" | "busy" | "writing"> {
+export function groupGlance(group: BotGroup): Pick<BotGroup, "last" | "lastBy" | "lastPlain" | "busy" | "writing"> {
   if (!group.seq) return {}
   const turn = readTurn(group.id, group.seq)
   const said = turn.replies
     .filter((row) => row.text)
     .sort((a, b) => (a.at ?? 0) - (b.at ?? 0))
     .at(-1)
-  const last = (said?.text ?? turn.text)
-    .replace(/[#*`>_~]+/g, "")
+  const last = markdownAsPlain(said?.text ?? turn.text, 2000)
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 120)
@@ -87,6 +87,7 @@ export function groupGlance(group: BotGroup): Pick<BotGroup, "last" | "lastBy" |
   const writing = busy && turn.replies.some((row) => row.state === "pending" && row.typing && row.partial)
   return {
     last,
+    lastPlain: true,
     ...(said && { lastBy: said.member.name }),
     ...(busy && { busy }),
     ...(writing && { writing: true as const }),
