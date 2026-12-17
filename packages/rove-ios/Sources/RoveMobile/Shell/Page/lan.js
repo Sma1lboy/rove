@@ -1,5 +1,3 @@
-// A page on a plain LAN `http://` address is no secure context, so WebKit leaves out the clipboard, the microphone and
-// audio worklets. The shell supplies what rove-web uses of them: PageAbilities.swift has the other end.
 ;(() => {
   if (isSecureContext) return
   const native = webkit.messageHandlers
@@ -60,7 +58,6 @@
   }
 
   if (!window.AudioWorkletNode) {
-    // The worklet's own script, run on the page's thread behind a ScriptProcessorNode.
     const processors = new Map()
     let wire = null
     window.AudioWorkletProcessor = class {
@@ -70,7 +67,6 @@
     const addModule = (url) =>
       new Promise((resolve, reject) => {
         const script = document.createElement("script")
-        // A module runs once per address, so a second take doesn't declare the processor again.
         script.type = "module"
         script.src = url
         script.onload = () => resolve()

@@ -1,5 +1,3 @@
-// Inside a localhost page drawn by PortFrames.swift. The bridge puts a shim in the page whose WebSocket asks
-// `window.parent` for a tunnelled socket; here there is no parent, so the shell answers.
 ;(() => {
   const pack = (buffer) => {
     const bytes = new Uint8Array(buffer)
@@ -28,7 +26,6 @@
     },
   })
 
-  // The panel's element picker: the next tap names an element instead of reaching the page.
   const held = ["pointerdown", "pointerup", "mousedown", "mouseup", "touchend"]
   const swallow = (e) => e.stopImmediatePropagation()
   const choose = (e) => {
@@ -52,7 +49,6 @@
     change.call(window, "click", choose, true)
   }
 
-  // The page's own address spelled out (`http://localhost:5173/api`) is this origin, not another site.
   const own = (address) => {
     try {
       const url = new URL(address, location.href)

@@ -1,6 +1,3 @@
-// A page opened through the relay shows the computer's http://localhost ports with a service worker, which WKWebView
-// doesn't have. This answers rove-web (browser/local-proxy-client.ts) in the worker's place and tells the shell where
-// each `/__port/` iframe is; PortFrames.swift draws the port there and fetches it back through the page's own tunnel.
 ;(() => {
   if (!document.getElementById("relay-splash") || "serviceWorker" in navigator) return
   const say = (message) => webkit.messageHandlers.port.postMessage(message)
@@ -43,7 +40,6 @@
         continue
       }
       const r = el.getBoundingClientRect()
-      // A menu, sheet or dialog over the panel has to be over the native view too, which only hiding it does.
       const shown =
         r.width > 0 && r.height > 0 &&
         SPOTS.every(([x, y]) => document.elementFromPoint(r.left + r.width * x, r.top + r.height * y) === el)
@@ -56,8 +52,6 @@
     }
     if (frames.size > 0) ticking = requestAnimationFrame(tick)
   }
-  // The panel's element picker (browser-pick-page.ts) listens in the iframe's own window, which stays empty here. While
-  // it does, the shell picks in the native view, and `picked` hands the picker a stand-in for what was tapped.
   const watchPick = (el, id) => {
     let pick
     Object.defineProperty(el.contentWindow, "__rovePick", {
@@ -75,7 +69,6 @@
       const one = { tagName: tag, id: unique, parentElement: above, children: [] }
       one.ownerDocument = { getElementById: () => one }
       node = one
-      // `nth-of-type` counts siblings of the same tag, so the ones before and one after are enough.
       if (above) above.children = index > 0 ? [...Array(index - 1).fill({ tagName: tag }), node, { tagName: tag }] : [node]
       above = node
     }
@@ -144,7 +137,6 @@
         if (abort.signal.aborted) return
         const error = err instanceof Error ? err.message : String(err)
         if (begun) return say({ job, error })
-        // What sw.js answers when the tunnel fails, so the page or the script that asked sees why.
         say({ job, status: 502, headers: { "content-type": "text/plain; charset=utf-8" } })
         say({ job, chunk: pack(new TextEncoder().encode(error)) })
         say({ job, done: true })
@@ -155,7 +147,6 @@
     abort(job) {
       jobs.get(job)?.abort()
     },
-    // The page's own handler opens the socket, so it still checks that the grant is one it was given.
     open(sock, grant, path, protocols) {
       const { port1, port2 } = new MessageChannel()
       socks.set(sock, port1)
