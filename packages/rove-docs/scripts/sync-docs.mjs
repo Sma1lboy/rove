@@ -128,6 +128,8 @@ const MODULES = [
               ["ROUTINES-SESSIONS.md", "rove/routines/sessions"],
               ["ROUTINES-EVENTS.md", "rove/routines/events"],
               ["ROUTINES-INBOX.md", "rove/routines/inbox"],
+              ["ROUTINES-INBOX-WEBHOOKS.md", "rove/routines/inbox-webhooks"],
+              ["ROUTINES-INBOX-BOTS.md", "rove/routines/inbox-bots"],
             ],
           },
           {
@@ -197,7 +199,10 @@ const MODULES = [
             pages: [
               ["BOTS.md", "rove/bots"],
               ["BOTS-GROUPS.md", "rove/bots/groups"],
+              ["BOTS-GROUPS-REPLIES.md", "rove/bots/group-replies"],
+              ["BOTS-GROUPS-BOARD.md", "rove/bots/group-board"],
               ["BOTS-CARDS.md", "rove/bots/cards"],
+              ["BOTS-PACKAGES.md", "rove/bots/packages"],
               ["BOTS-ENGINES.md", "rove/bots/engines"],
               ["BOTS-PANEL.md", "rove/bots/panel"],
               ["BOTS-CHECKINS.md", "rove/bots/check-ins"],
