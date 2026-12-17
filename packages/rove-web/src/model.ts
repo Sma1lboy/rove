@@ -62,7 +62,7 @@ export class AppModel {
   hasLiveTasks = () => this.served !== null
   private readonly edits = new Map<TasksEdit, boolean>()
   private pendingSelect: string | null = null
-  private readonly opening = new Set<string>()
+  readonly opening = createStore<ReadonlySet<string>>(new Set())
   readonly preparing = createStore<string | null>(null)
   private selectIntent = 0
   private readonly provisioning = new Map<string, { intent: number; tabId: string | null }>()
@@ -228,14 +228,12 @@ export class AppModel {
   }
 
   markOpening(taskId: string): () => void {
-    this.opening.add(taskId)
-    return () => {
-      this.opening.delete(taskId)
-    }
+    this.opening.set(new Set(this.opening.get()).add(taskId))
+    return () => this.opening.set(new Set([...this.opening.get()].filter((id) => id !== taskId)))
   }
 
   isOpen(taskId: string): boolean {
-    return this.selection.get().taskId === taskId || this.pendingSelect === taskId || this.opening.has(taskId)
+    return this.selection.get().taskId === taskId || this.pendingSelect === taskId || this.opening.get().has(taskId)
   }
 
   engineTarget(taskId: string): { taskId: string; tabId?: string } {
