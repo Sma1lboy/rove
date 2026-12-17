@@ -253,6 +253,69 @@ describe("context handler", () => {
     expect(result.tasks[0]?.group).not.toBe("working")
   })
 
+  describe("archived sessions", () => {
+    const longAgo = Date.now() - 3_600_000
+    const gate = { id: "g1", taskId: "shelved-dead", question: "q", options: [], status: "open" }
+    const tabless = stubRuntime({ liveTaskIds: async () => new Set(["blocked"]) })
+    const archivedClient = (archived: boolean) =>
+      client({
+        "task.list": () => ({
+          tasks: [
+            serialized({ id: "shelved-dead", title: "Shelved dead engine", repo: REPO, archived }),
+            serialized({ id: "shelved-idle", title: "Shelved idle tabless", repo: OTHER, archived }),
+            serialized({ id: "abandoned", title: "Abandoned unarchived", repo: REPO }),
+            serialized({ id: "blocked", title: "Blocked on permission", repo: REPO }),
+          ],
+        }),
+        "debug.inspect": () => ({
+          activity: {
+            tasks: {
+              "shelved-dead": { state: "dead", at: longAgo },
+              "shelved-idle": { state: "idle", at: longAgo },
+              abandoned: { state: "idle", at: longAgo },
+              blocked: { state: "permission_needed", at: Date.now() - 600_000 },
+            },
+          },
+        }),
+        "gate.list": () => ({ gates: [gate] }),
+      })
+
+    it("leave the rows, the --limit count and the text, but keep their open gates", async () => {
+      for (const scope of [["--repo", REPO], []]) {
+        const result = (await invokeVerb("context", [...scope, "--limit", "2"], {
+          client: archivedClient(true),
+          runtime: tabless,
+        })) as ContextPayload
+        expect(result.tasks.map((t) => [t.taskId, t.group])).toEqual([
+          ["blocked", "waiting-on-you"],
+          ["abandoned", "waiting-on-you"],
+        ])
+        expect(result.omittedTasks).toBeUndefined()
+        expect(result.gates.map((g) => g.id)).toEqual(["g1"])
+        const { text } = (await invokeVerb("context", [...scope, "--limit", "2", "--text"], {
+          client: archivedClient(true),
+          runtime: tabless,
+        })) as { text: string }
+        expect(text).toContain("Blocked on permission")
+        expect(text).toContain("Abandoned unarchived")
+        expect(text).not.toContain("Shelved")
+      }
+    })
+
+    it("come back as soon as they are unarchived", async () => {
+      const result = (await invokeVerb("context", [], {
+        client: archivedClient(false),
+        runtime: tabless,
+      })) as ContextPayload
+      expect(
+        result.tasks
+          .filter((t) => t.group === "waiting-on-you")
+          .map((t) => t.taskId)
+          .sort(),
+      ).toEqual(["abandoned", "blocked", "shelved-dead", "shelved-idle"])
+    })
+  })
+
   it("keeps believing it when the pty host could not be asked", async () => {
     const result = (await invokeVerb("context", ["--repo", REPO], {
       client: client(),
