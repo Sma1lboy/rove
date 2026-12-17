@@ -92,7 +92,6 @@ export interface BotFace {
   readonly images: Partial<Record<BotAction, string>>
   readonly look?: BotLook
   readonly off?: readonly string[]
-  readonly plain?: true
 }
 
 export const botPart = (name: string): string => new URL(`../bot-avatars/parts/${name}.webp`, import.meta.url).href

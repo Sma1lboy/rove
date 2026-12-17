@@ -63,13 +63,17 @@ test("a single-image face keeps its own picture without built-face overlays", ()
   expect(html).not.toContain('data-tp-part="bot-eyes"')
 })
 
-test("an unloaded non-Rove bot shows the loading placeholder instead of a borrowed face", () => {
-  const html = renderToStaticMarkup(
-    <BotAvatar task={{ id: "unloaded-bot", repo: "/tmp/bots/other" }} action="idle" className="size-16" followEyes />,
-  )
-  expect(html).toContain("animate-pulse")
-  expect(html).not.toContain("<img")
-  expect(html).not.toContain('data-tp-part="bot-builtin-eyes"')
+test("a bot whose face has not loaded yet draws its own default face at once, Rove included", () => {
+  for (const task of [
+    { id: "unloaded-bot", repo: "/tmp/bots/other" },
+    { id: "rove-bot", repo: "/tmp/bots/rove" },
+  ]) {
+    for (const action of ["idle", "waiting"] as const) {
+      const html = renderToStaticMarkup(<BotAvatar task={task} action={action} className="size-16" />)
+      expect(html).toContain(botAvatar(task, action))
+      expect(html).not.toContain("animate-pulse")
+    }
+  }
 })
 
 test("computeEyeOffset scales smoothly with distance, stays centered on hover, and never exceeds bounds", () => {
