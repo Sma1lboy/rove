@@ -331,3 +331,70 @@ test("resuming an earlier conversation runs it natively and keeps the one being 
   expect(thread?.past.map((c) => c.map((s) => s.sessionId))).toEqual([[S1]])
   expect(thread?.pending).toBeUndefined()
 })
+
+test("on a 200 MB transcript the list, the handoff and a chat page each read a bounded window", async () => {
+  const { truncateSync } = await import("node:fs")
+  const { protocolEntry } = await import("@sma1lboy/rove-core/engine/registry.ts")
+  const { buildChainHandoff } = await import("@sma1lboy/rove-core/bots/chat-handoff.ts")
+  const { readTaskOutput } = await import("@sma1lboy/rove-api/cli/api/read-output.ts")
+  const dir = join(home, "claude", "projects", encodeCwd(realpathSync(botHome("cody"))))
+  const big = join(dir, `${S1}.jsonl`)
+  truncateSync(big, 200 * 1024 * 1024)
+  appendFileSync(big, "\n")
+  claudeFile(S1, [
+    { type: "user", message: { role: "user", content: "the last request" } },
+    { type: "assistant", message: { role: "assistant", content: "the last answer" } },
+  ])
+  const history = protocolEntry("claude").history
+  const real = history.readHistoryWindow?.bind(history)
+  let bytes = 0
+  let whole = 0
+  const over: string[] = []
+  history.readHistoryWindow = async (id, range) => {
+    const got = await (real as NonNullable<typeof real>)(id, range)
+    bytes += got.bytesRead ?? 0
+    if (range.readBudget === undefined || (got.bytesRead ?? 0) > range.readBudget + 256 * 1024)
+      over.push(`${got.bytesRead} B against a budget of ${range.readBudget}`)
+    return got
+  }
+  const wholeRead = history.readHistory.bind(history)
+  history.readHistory = async (...a) => {
+    whole++
+    return wholeRead(...a)
+  }
+  try {
+    const measure = async (run: () => Promise<unknown>) => {
+      bytes = 0
+      await run()
+      return bytes
+    }
+    const list = await measure(() => rig().op("bots.sessions", {}))
+    const size = (await import("node:fs")).statSync(big).size
+    const chain = {
+      chain: [
+        { engine: "claude", protocol: "claude", sessionId: S1, at: 1, to: { id: size, line: size } },
+        { engine: "codex", protocol: "codex", sessionId: null, at: 2 },
+      ],
+      past: [],
+      pending: { id: "p", from: "claude", covers: [0], resumed: false },
+    }
+    let text = ""
+    const handoff = await measure(async () => {
+      text = (await buildChainHandoff(chain, botHome("cody"))) ?? ""
+    })
+    const page = await measure(() =>
+      readTaskOutput(
+        { taskId: "T-BOT", worktree: botHome("cody"), source: "auto", tab: "tab-1", limit: 50 },
+        { history, tabHistory: () => ({ reader: history, sessionId: S1 }), peekTerminal: async () => null },
+      ),
+    )
+    console.log(`200 MB transcript (${size} bytes): list window ${list} B, handoff ${handoff} B, first page ${page} B`)
+    expect(text).toContain("the last request")
+    expect(whole).toBe(0)
+    expect(over).toEqual([])
+    for (const n of [list, handoff, page]) expect(n).toBeLessThanOrEqual(8 * 1024 * 1024)
+  } finally {
+    history.readHistoryWindow = real
+    history.readHistory = wholeRead
+  }
+})
