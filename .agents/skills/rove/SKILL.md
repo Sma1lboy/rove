@@ -1,9 +1,9 @@
 ---
 name: rove
-description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use when asked to build or change a Rove mod (模组): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also use when asked to change how Rove looks (外观, 主题, a theme, "make Rove cyberpunk"): write the theme and switch Rove to it in the same turn. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
+description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use inside a Rove session ($ROVE_TASK_ID set) whenever opening, previewing, inspecting, or verifying a localhost dev server, web page, dashboard, or UI change — prefer Rove's side-panel Browser (`rove api web` in Desktop or `rove api panel-show --view browser` in Web) so the user can watch live and hand off logins or markup. Also use when asked to build or change a Rove mod (模组): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also use when asked to change how Rove looks (外观, 主题, a theme, "make Rove cyberpunk"): write the theme and switch Rove to it in the same turn. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 192 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
+<!-- rove-skill-version: 193 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
 
 # Rove shell control
 
@@ -66,6 +66,10 @@ lifecycle tracking, and an explicit outcome contract.
 - `dispatch` stays the dispatcher's verb (deliver-only into an
   already-hosted session; never impersonate the user in someone else's
   terminal).
+- Opening, previewing, or visually verifying a localhost dev server, web page,
+  or UI change the user should see → Rove's side-panel Browser (`rove api web nav <url>`
+  in Rove Desktop, or `rove api panel-show --view browser --url <url>` in
+  browser-only Web), not a detached headless browser.
 
 Your own engine's in-context subagents remain fine for read-only
 research/exploration inside your task — the boundary is WORK: anything that
@@ -437,58 +441,81 @@ below the minimum usable size (20×6 cells) falls back to a tab.
 Panes land in the USER'S live workspace — open them when asked (monitors,
 logs, dashboards), don't scatter panes for work `add` should own.
 
-## What the human sees, and the web side panel
+## Browser Workflow & side panel
 
-Before you show something, ask where the human is. `viewers` lists every UI
-attached and showing a task; `panel-show` puts a file, a diff or a web page
-in the web side panel:
+Use Rove's side-panel Browser whenever the user is watching or should see a
+live page, instead of spawning a detached headless browser:
+
+- **Proactively open Rove Browser when**:
+  - You started or edited a **localhost dev server / frontend / UI** and want
+    to verify it or let the user see the result live (`rove api ports` finds
+    active listeners).
+  - The user asks to **open, check, preview, or debug** a URL, localhost port,
+    docs page, or dashboard.
+  - A workflow needs **persistent logins, 2FA/CAPTCHA handoff, or visual
+    Pick element / Mark up** in Rove Desktop.
+- **Skip Rove Browser for**: pure JSON/REST probes (`curl`), bulk headless
+  scraping, automated E2E test suites, or headless sessions with no active
+  viewer (`shown: 0`).
+
+### 1-command flow: Rove Desktop (`rove api web`)
+
+In `rove-desktop` (Electron), the side-panel Browser is a native Chromium
+`WebContentsView` with persistent logins and no iframe blocking. One command
+opens/reuses your task's tab and auto-reveals the panel once (unless the user
+collapsed it; pass `--background` for silent checks):
 
 ```bash
-rove api viewers --task-id <id>
-# {"viewers":[{"viewer":"bridge-1","surface":"web","taskId":"…","panel":true,
-#   "panelOpen":false,"narrow":false,"local":true}]}
+rove api web nav http://localhost:5173          # open/reuse task tab + reveal once
+rove api web nav https://example.com --background
+rove api web snap --interactive                 # compact @eN refs for clicking/filling
+rove api web batch '[{"action":"fill","ref":"@e2","value":"hello"},{"action":"click","ref":"@e3"}]'
+rove api web screenshot                         # save PNG for visual/CSS inspection or PRs
+rove api web eval "document.title"
+rove api web fetch https://api.example.com/me
+rove api web tab focus                          # optional --id defaults to task's active tab
+rove api web tab close                          # optional --id defaults to task's active tab
+rove api web handoff --owner human --reason "Complete 2FA login"
+```
 
+- **Reuse the task tab**: call `web nav <url>` in place instead of spawning a
+  new tab per route; combine multi-step clicks/fills into one `web batch`.
+- **Respect human control**: if the user owns the tab, mutating actions refuse
+  with `OWNER_HUMAN` unless you pass `--force`. For login/2FA/CAPTCHA, run
+  `web handoff --owner human --reason "…"` and pause for the user.
+- **Screenshots on demand**: when the user is watching live, don't spam
+  screenshots — use `web screenshot [--out PATH]` when inspecting layout/CSS or
+  saving an artifact.
+- Fails with `DESKTOP_UNAVAILABLE` when `rove-desktop` is not running — fall
+  back directly to `panel-show`.
+
+### Browser-only Web, files & diffs (`panel-show` and `viewers`)
+
+`panel-show` opens a web page, file, or diff in any web side panel (and returns
+`shown`, `remembered`, `viewers`, and `url` in one call — no separate `viewers`
+pre-flight needed unless you want surface details first):
+
+```bash
+rove api panel-show --view browser --url http://localhost:5173
 rove api panel-show --view files --path src/server.ts
 rove api panel-show --view diff
-rove api panel-show --view browser --url http://localhost:5173
+rove api viewers --task-id <id>
+# {"viewers":[{"viewer":"bridge-1","surface":"web","taskId":"…","panel":true,
+#   "panelOpen":false,"narrow":false,"local":true,"nativeBrowser":true,"localProxy":true}]}
 ```
 
 - `surface` is `tui`, `web` or `phone`; `panel: true` only on a web page with
-  a side panel (desktop width). `panel-show` reaches only those. A TUI or a
-  phone has no panel; `shown: 0` means nobody saw it, so say it in your
-  report instead of assuming it was shown.
-- `local: false` means the page is behind a tunnel: its `localhost` is NOT
-  your machine, so a `localhost` URL comes back `url.reachable: false`. Give
-  such a viewer a public URL, or tell them the port.
-- `url.frameable: false` means the site forbids framing (GitHub does, for
-  example) or was refused; it will not load in the panel. Tell the human the
-  link instead. The check is one `HEAD` to a public HTTPS address; private
-  addresses are refused and redirects are not followed.
+  a side panel (desktop width). A TUI or phone has no panel; `shown: 0` means
+  nobody saw it, so include the URL or file path in your reply.
+- `url.via: "proxy"` means remote viewers reach `http://localhost:<port>` over
+  Rove's local port proxy (`localProxy: true`); `url.via: "native"` means Rove
+  Desktop (`nativeBrowser: true`) renders external sites natively with no iframe
+  blocking. If `url.reachable: false` or `url.frameable: false`, share the link
+  in text.
 - `--path` is relative to the task's worktree with no `..`; `--url` is
-  `http(s)` only, and only `localhost` is framed over plain `http`.
-- The task defaults to your own (`$ROVE_TASK_ID`, then the active task). The
-  panel opens on the page that is looking at that task, without taking focus
-  or switching task; every other page remembers the view for later. Open it
-  when it helps what the human is doing, not for every file you touch.
-
-When the human is in `rove-desktop` (Electron), the side-panel Browser is a
-native `WebContentsView` with persistent cookies and no iframe blocking. Drive
-it directly over local IPC with `rove api web`:
-
-```bash
-rove api web tab list
-rove api web tab new https://github.com
-rove api web nav https://example.com
-rove api web snap --interactive --root @e2
-rove api web batch '[{"action":"fill","ref":"@e2","value":"hello"},{"action":"click","ref":"@e3"}]'
-rove api web eval "document.title"
-rove api web fetch https://api.example.com/me
-rove api web tab handoff b-1 --owner human --reason "Complete 2FA login"
-```
-
-`tab handoff <id>` (or `web handoff <id>`) passes a live logged-in tab between
-human and agent with zero reload. Fails with `DESKTOP_UNAVAILABLE` when
-`rove-desktop` is not running (browser-only `rove --web` uses `panel-show`).
+  `http(s)` only (plain `http` is framed for localhost unless viewed in Rove
+  Desktop). Task defaults to `$ROVE_TASK_ID`, then the active task. Open files
+  or diffs when it helps what the human is doing, not for every file you touch.
 
 ### A label on a task's row
 

@@ -106,6 +106,19 @@ export async function captureBackdropWithMarks(
     clone.setAttribute("stroke-width", "2.5")
     clone.setAttribute("stroke-linecap", "round")
     clone.setAttribute("stroke-linejoin", "round")
+    const originalTexts = svg.querySelectorAll("text")
+    const clonedTexts = clone.querySelectorAll("text")
+    for (let i = 0; i < clonedTexts.length; i++) {
+      const node = clonedTexts[i]
+      const orig = originalTexts[i]
+      if (!node) continue
+      const cs = orig ? getComputedStyle(orig) : null
+      node.setAttribute("fill", cs?.fill && cs.fill !== "none" ? cs.fill : color)
+      node.setAttribute("stroke", "none")
+      node.setAttribute("font-family", cs?.fontFamily || "ui-monospace, monospace")
+      node.setAttribute("font-size", cs?.fontSize || "13px")
+      node.setAttribute("font-weight", cs?.fontWeight || "600")
+    }
     const blobUrl = URL.createObjectURL(
       new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml" }),
     )

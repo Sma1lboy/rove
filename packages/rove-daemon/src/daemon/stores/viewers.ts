@@ -6,6 +6,8 @@ export interface ViewerInfo {
   readonly panelOpen?: boolean
   readonly narrow?: boolean
   readonly local: boolean
+  readonly nativeBrowser?: boolean
+  readonly localProxy?: boolean
 }
 
 export interface Viewer extends ViewerInfo {
@@ -26,11 +28,16 @@ export function parseViewerInfo(payload: Record<string, unknown>, viewer: string
   const flag = (key: string) => (typeof payload[key] === "boolean" ? (payload[key] as boolean) : undefined)
   const panelOpen = flag("panelOpen")
   const narrow = flag("narrow")
+  const local = flag("local") ?? surface === "tui"
+  const nativeBrowser = surface === "web" && local ? flag("nativeBrowser") : undefined
+  const localProxy = surface === "web" ? flag("localProxy") : undefined
   return {
     surface,
     panel: surface === "web" && flag("panel") === true,
     ...(panelOpen !== undefined ? { panelOpen } : {}),
     ...(narrow !== undefined ? { narrow } : {}),
-    local: flag("local") ?? surface === "tui",
+    local,
+    ...(nativeBrowser !== undefined ? { nativeBrowser } : {}),
+    ...(localProxy !== undefined ? { localProxy } : {}),
   }
 }

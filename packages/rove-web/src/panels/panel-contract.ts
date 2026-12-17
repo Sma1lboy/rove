@@ -7,6 +7,7 @@ export interface PanelPush {
   readonly url?: string
   readonly path?: string
   readonly reload?: true
+  readonly newTab?: boolean
   readonly at: number
 }
 
@@ -36,6 +37,7 @@ export interface PanelPlan {
   readonly url?: string
   readonly path?: string
   readonly reload?: true
+  readonly newTab?: true
   readonly show: boolean
 }
 
@@ -46,13 +48,14 @@ export function planPanelPush(push: PanelPush, here: { taskId: string | null; na
     ...(push.view === "browser" && push.url ? { url: push.url } : {}),
     ...(push.view !== "browser" && push.path ? { path: push.path } : {}),
     ...(push.reload ? { reload: true as const } : {}),
+    ...(push.newTab ? { newTab: true as const } : {}),
     show: !push.reload && here.taskId === push.taskId && !here.narrow,
   }
 }
 
 export function applyPlan(panel: TaskPanel, plan: PanelPlan, at: number): TaskPanel {
   if (plan.reload) return plan.path ? rereadFile(panel, plan.path, at) : panel
-  if (plan.url) return showBrowser(panel, plan.url)
+  if (plan.url) return showBrowser(panel, plan.url, plan.newTab ? { newTab: true } : undefined)
   if (plan.path)
     return plan.tab === "browser" ? showFile(panel, plan.path, at) : showDiff(panel, plan.path, "working", at)
   return showKind(panel, plan.tab)

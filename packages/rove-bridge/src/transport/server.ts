@@ -65,14 +65,16 @@ function createConnectionData(
   from: string,
   deps: BridgeDeps,
 ): Conn {
+  const resolvedPeer = peerOf(req, peer, deps)
   return {
-    peer: peerOf(req, peer, deps),
+    peer: resolvedPeer,
     viewer: `bridge-${++nextViewer}`,
     who: `device=${who.name} from=${from}`,
     credential: who.credential,
     openedAt: Date.now(),
     lastOp: "",
     enginesProbed: false,
+    nativeBrowser: resolvedPeer.nativeBrowser === true,
     terminal: null,
     machineTerminals: new Map(),
     streamOwner: new Map(),

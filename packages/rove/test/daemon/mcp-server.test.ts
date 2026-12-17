@@ -156,10 +156,70 @@ describe("opt-in MCP HTTP server and controller", () => {
     )
     expect(standardNames).toContain("rove_list")
     expect(standardNames).toContain("rove_add")
+    expect(standardNames).toContain("rove_panel_show")
     expect(standardNames).toContain("rove_schema")
     expect(standardNames).toContain("rove_invoke")
     expect(standardNames).not.toContain("rove_delete")
     expect(standardNames).not.toContain("rove_land")
+
+    const allowedPanelShow = await rpcPost(
+      url,
+      {
+        jsonrpc: "2.0",
+        id: 201,
+        method: "tools/call",
+        params: { name: "rove_panel_show", arguments: { view: "browser", url: "http://localhost:5173" } },
+      },
+      authHeader,
+    )
+    expect((allowedPanelShow.json as { result: { isError?: boolean } }).result.isError).toBeUndefined()
+
+    const allowedWebNav = await rpcPost(
+      url,
+      {
+        jsonrpc: "2.0",
+        id: 202,
+        method: "tools/call",
+        params: {
+          name: "rove_invoke",
+          arguments: { verb: "web", params: { action: "nav", url: "http://localhost:5173" } },
+        },
+      },
+      authHeader,
+    )
+    expect((allowedWebNav.json as { result: { isError?: boolean } }).result.isError).toBeUndefined()
+
+    const blockedWebEval = await rpcPost(
+      url,
+      {
+        jsonrpc: "2.0",
+        id: 203,
+        method: "tools/call",
+        params: {
+          name: "rove_invoke",
+          arguments: { verb: "web", params: { action: "eval", expr: "document.cookie" } },
+        },
+      },
+      authHeader,
+    )
+    const blockedEvalBody = blockedWebEval.json as { result: { isError: boolean; content: Array<{ text: string }> } }
+    expect(blockedEvalBody.result.isError).toBe(true)
+    expect(blockedEvalBody.result.content[0]?.text).toContain("MCP_FORBIDDEN")
+
+    const blockedWebBatchEval = await rpcPost(
+      url,
+      {
+        jsonrpc: "2.0",
+        id: 204,
+        method: "tools/call",
+        params: {
+          name: "rove_invoke",
+          arguments: { verb: "web", params: { action: "batch", steps: '[{"action":"eval","expr":"1"}]' } },
+        },
+      },
+      authHeader,
+    )
+    expect((blockedWebBatchEval.json as { result: { isError: boolean } }).result.isError).toBe(true)
 
     const blockedDestructive = await rpcPost(
       url,
@@ -186,7 +246,7 @@ describe("opt-in MCP HTTP server and controller", () => {
       authHeader,
     )
     expect((allowedRead.json as { result: { isError?: boolean } }).result.isError).toBeUndefined()
-    expect(invoked).toEqual([{ verb: "list", params: {}, machine: "local" }])
+    expect(invoked.at(-1)).toEqual({ verb: "list", params: {}, machine: "local" })
 
     config = { ...config, mode: "full" }
     await controller.reload()
@@ -204,6 +264,24 @@ describe("opt-in MCP HTTP server and controller", () => {
     expect(audits).toHaveLength(1)
     expect(audits[0]).toContain("verb=delete")
     expect(audits[0]).toContain("task-id=t1")
+
+    const allowedWebFetch = await rpcPost(
+      url,
+      {
+        jsonrpc: "2.0",
+        id: 501,
+        method: "tools/call",
+        params: {
+          name: "rove_invoke",
+          arguments: { verb: "web", params: { action: "fetch", url: "https://example.com" } },
+        },
+      },
+      authHeader,
+    )
+    expect((allowedWebFetch.json as { result: { isError?: boolean } }).result.isError).toBeUndefined()
+    expect(audits).toHaveLength(2)
+    expect(audits[1]).toContain("verb=web")
+    expect(audits[1]).toContain("action=fetch")
 
     config = { ...config, mode: "readonly" }
     await controller.reload()

@@ -57,6 +57,41 @@ export const pageOwns = (keys: MenuKeys | ReadonlySet<string>, input: Parameters
   return keys instanceof Set ? keys.has(chord) : Object.values(keys).includes(chord)
 }
 
+export type BrowserViewShortcut = "reload" | "force-reload" | "close" | "back" | "forward"
+
+export function browserViewShortcut(
+  input: {
+    readonly type?: string
+    readonly key: string
+    readonly code?: string
+    readonly control: boolean
+    readonly meta: boolean
+    readonly alt: boolean
+    readonly shift: boolean
+  },
+  isMac: boolean,
+): BrowserViewShortcut | null {
+  if (input.type && input.type !== "keyDown") return null
+  const primary = isMac ? input.meta && !input.control : input.control && !input.meta
+  if (!primary || input.alt) return null
+  const codeKey =
+    input.code === "KeyR"
+      ? "r"
+      : input.code === "KeyW"
+        ? "w"
+        : input.code === "BracketLeft"
+          ? "["
+          : input.code === "BracketRight"
+            ? "]"
+            : undefined
+  const key = codeKey ?? input.key.toLowerCase()
+  if (key === "r") return input.shift ? "force-reload" : "reload"
+  if (key === "w" && !input.shift) return "close"
+  if (key === "[" && !input.shift) return "back"
+  if (key === "]" && !input.shift) return "forward"
+  return null
+}
+
 export function cleanKeys(keys: unknown): MenuKeys {
   if (!keys || typeof keys !== "object") return {}
   const pairs = Object.entries(keys).filter(([id, chord]) => id.length < 80 && typeof chord === "string")
@@ -116,6 +151,7 @@ export function viewMenu(
   zoom: (step: -1 | 0 | 1) => void,
   keys: MenuKeys = {},
   run: Run = () => {},
+  reload?: (ignoreCache: boolean) => void,
 ): MenuItemConstructorOptions {
   const zoomItems: MenuItemConstructorOptions[] = isMac
     ? [
@@ -131,6 +167,12 @@ export function viewMenu(
         { label: "Zoom Out", accelerator: "Command+-", click: () => zoom(-1) },
       ]
     : [{ role: "resetZoom" }, { role: "zoomIn" }, { role: "zoomOut" }]
+  const reloadItems: MenuItemConstructorOptions[] = reload
+    ? [
+        { label: "Reload", accelerator: "CommandOrControl+R", click: () => reload(false) },
+        { label: "Force Reload", accelerator: "Shift+CommandOrControl+R", click: () => reload(true) },
+      ]
+    : [{ role: "reload" }, { role: "forceReload" }]
   return {
     label: "View",
     submenu: [
@@ -139,8 +181,7 @@ export function viewMenu(
       commandItem("Split Right", "workspace.split.right", keys, run),
       commandItem("Split Down", "workspace.split.down", keys, run),
       { type: "separator" },
-      { role: "reload" },
-      { role: "forceReload" },
+      ...reloadItems,
       { role: "toggleDevTools" },
       { type: "separator" },
       ...zoomItems,
@@ -182,6 +223,7 @@ export interface MenuDeps {
   readonly keys: MenuKeys
   readonly run: Run
   readonly zoom: (step: -1 | 0 | 1) => void
+  readonly reload?: (ignoreCache: boolean) => void
   readonly checkForUpdate: () => void
   readonly setProgram: () => void
   readonly openDocs: () => void
@@ -228,7 +270,7 @@ export function menuTemplate(deps: MenuDeps): MenuItemConstructorOptions[] {
     ...(isMac ? [appMenu] : []),
     fileMenu(isMac, keys, run),
     editMenuWith(keys, run),
-    viewMenu(isMac, deps.zoom, keys, run),
+    viewMenu(isMac, deps.zoom, keys, run, deps.reload),
     goMenu(keys, run),
     windowMenu(keys, run),
     help,

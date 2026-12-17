@@ -32,6 +32,7 @@ export function noteFilingProtocol(taskId: string, api: string = roveApiInvocati
     `  ${api} note --task-id ${taskId} --text "<one line: the verified conclusion>"`,
     "File only verified conclusions another session could act on — never progress logs, opinions, or details specific to your own task. A handful per session at most.",
     `For delegating or parallelizing WORK from this session, prefer Rove's own verbs (add --prompt, add --count N for parallel attempts, send, dispatch) over ad-hoc subprocesses — discover them via \`${api} schema\` or the Rove agent skill.`,
+    `When starting a local dev server or verifying a web UI the user should see, open it in Rove's side-panel Browser (\`${api} web nav <url>\` in Rove Desktop, or \`${api} panel-show --view browser --url <url>\` in Web) instead of a detached headless browser.`,
   ].join("\n")
 }
 

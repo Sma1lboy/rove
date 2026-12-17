@@ -28,7 +28,7 @@ export const appClass = (o: {
       : o.panel
         ? "is-panel-open grid-cols-[var(--rail-w,minmax(220px,280px))_minmax(0,1fr)_minmax(0,var(--panel-w,33%))]"
         : "grid-cols-[var(--rail-w,minmax(220px,280px))_1fr]",
-    o.expanded ? "is-panel-expanded" : "",
+    o.expanded ? "is-panel-expanded transition-none" : "",
     o.folded ? "is-rail-folded" : "",
     o.peek ? "is-rail-peek" : "",
     o.dragging ? "is-dragging transition-none" : "",

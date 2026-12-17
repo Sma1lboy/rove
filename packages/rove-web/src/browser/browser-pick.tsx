@@ -1,12 +1,11 @@
 import { type RefObject, useEffect, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { dropFiles } from "../terminal/term-drop.ts"
 import { toast } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
 import { Icon } from "../ui/icon.tsx"
-import { sessionHandle } from "./browser-annotate.tsx"
 import { canCapture, captureBox } from "./browser-capture.ts"
+import { deliverToSession, sessionTarget } from "./browser-deliver.ts"
 import {
   CANCEL_PICK_SOURCE,
   PICK_SOURCE,
@@ -70,6 +69,7 @@ export function PickButton({
   nativeId,
   frame,
   framed,
+  shown = true,
 }: {
   model: AppModel
   taskId: string
@@ -77,10 +77,18 @@ export function PickButton({
   nativeId: string | undefined
   frame: RefObject<HTMLIFrameElement | null>
   framed: boolean
+  shown?: boolean
 }) {
   const [picking, setPicking] = useState(false)
   const cancel = useRef<(() => void) | null>(null)
   useEffect(() => () => cancel.current?.(), [])
+  useEffect(() => {
+    if (!shown) cancel.current?.()
+  }, [shown])
+  useEffect(() => {
+    void url
+    cancel.current?.()
+  }, [url])
   const native = nativeId !== undefined && typeof desktopBrowser()?.evaluate === "function"
   const label = picking ? t("browser.pickDone") : t("browser.pick")
 
@@ -89,8 +97,8 @@ export function PickButton({
       cancel.current?.()
       return
     }
-    const handle = sessionHandle(model, taskId)
-    if (!handle) {
+    const target = sessionTarget(model, taskId)
+    if (!target) {
       toast(t("browser.noEngine"), "error")
       return
     }
@@ -109,9 +117,11 @@ export function PickButton({
           ? await pickNative(nativeId, name, onCancel)
           : await pickFrame(frame.current as HTMLIFrameElement, url, name, onCancel)
       if (!picked) return
-      handle.term.paste(formatPick(picked))
-      if (file) await dropFiles(model.client, handle, [file])
-      else handle.term.focus()
+      const delivered = await deliverToSession(model, taskId, {
+        text: formatPick(picked),
+        files: file ? [file] : undefined,
+      })
+      if (!delivered) toast(t("browser.noEngine"), "error")
     } catch (err) {
       toast(t("browser.captureFailed", { error: err instanceof Error ? err.message : String(err) }), "error")
     } finally {

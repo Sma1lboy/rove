@@ -38,6 +38,27 @@ describe("peerOf", () => {
     expect(peerOf(req, "127.0.0.1", { publicHost: "rove.example.com" }).local).toBe(true)
   })
 
+  test("a local web connection with a Desktop User-Agent sets nativeBrowser", () => {
+    expect(
+      peerOf(
+        upgrade({ "sec-websocket-protocol": "rove.v1", "user-agent": "Mozilla/5.0 RoveDesktop/1.2.0" }),
+        "127.0.0.1",
+        NO_TUNNEL,
+      ),
+    ).toEqual({ surface: "web", local: true, nativeBrowser: true })
+    expect(
+      peerOf(
+        upgrade({
+          "sec-websocket-protocol": "rove.v1",
+          "user-agent": "Mozilla/5.0 RoveDesktop/1.2.0",
+          "cf-connecting-ip": "203.0.113.9",
+        }),
+        "127.0.0.1",
+        NO_TUNNEL,
+      ),
+    ).toEqual({ surface: "web", local: false })
+  })
+
   test("a LAN or remote peer is not local", () => {
     expect(peerOf(upgrade(), "192.168.1.20", NO_TUNNEL).local).toBe(false)
     expect(peerOf(upgrade(), undefined, NO_TUNNEL).local).toBe(false)
@@ -70,6 +91,15 @@ describe("viewingFields", () => {
       local: false,
       narrow: true,
     })
+  })
+
+  test("forwards nativeBrowser and localProxy on web peers and clamps remote nativeBrowser", () => {
+    expect(
+      viewingFields({ panel: true }, { surface: "web", local: true, nativeBrowser: true }, { localProxy: true }),
+    ).toEqual({ surface: "web", local: true, panel: true, nativeBrowser: true, localProxy: true })
+    expect(
+      viewingFields({ panel: true, nativeBrowser: true }, { surface: "web", local: false }, { localProxy: true }),
+    ).toEqual({ surface: "web", local: false, panel: true, localProxy: true })
   })
 })
 
@@ -143,6 +173,25 @@ describe("ui.viewing over the socket", () => {
     const c = await connect(h.url, { ...AUTH, "cf-connecting-ip": "203.0.113.9" })
     await c.call("ui.viewing", { taskId: "T1" })
     expect(calls[0]).toMatchObject({ surface: "phone", local: false })
+  })
+
+  test("a local web Desktop client reports nativeBrowser and localProxy automatically", async () => {
+    const { feed, calls } = reports()
+    const h = start({ rowStatus: feed })
+    const c = await connect(h.url, {
+      ...AUTH,
+      "sec-websocket-protocol": "rove.v1",
+      "user-agent": "Mozilla/5.0 RoveDesktop/1.2.0",
+    })
+    await c.call("ui.viewing", { taskId: "T1", panel: true })
+    expect(calls[0]).toMatchObject({
+      taskId: "T1",
+      surface: "web",
+      local: true,
+      panel: true,
+      nativeBrowser: true,
+      localProxy: true,
+    })
   })
 })
 

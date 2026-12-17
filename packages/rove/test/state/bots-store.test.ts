@@ -57,6 +57,8 @@ describe("bot store", () => {
     const path = join(botHome(bot.id, h), "AGENTS.md")
     const fresh = readFileSync(path, "utf8")
     expect(fresh).toContain("rove api panel-show --view browser")
+    expect(fresh).toContain("rove api web nav <url>")
+    expect(fresh).not.toContain("neither is what they mean")
     expect(fresh).toContain("rove lark status")
     expect(fresh).toContain("end your turn with exactly `[quiet]`")
     refreshBotRules(bot, "rove", h)

@@ -1,14 +1,28 @@
 import type { BridgeClient } from "../bridge.ts"
-import { desktopBrowser } from "../browser/desktop-browser.ts"
+import { desktopBrowser, hasDesktopBrowser, setNativeTabTitle } from "../browser/desktop-browser.ts"
 import type { AppModel } from "../model.ts"
 import { isNarrow, onNarrowChange } from "../shell/layout.ts"
 import { newSession, page } from "../ui.ts"
 import { isPanelPush, panelFields } from "./panel-contract.ts"
 import { panelOpen } from "./panel-layout.ts"
-import { applyPanelPush, focusDesktopBrowserTab, onPanelsChange, panelShown } from "./panel-state.ts"
+import {
+  applyPanelPush,
+  closeDesktopBrowserTab,
+  focusDesktopBrowserTab,
+  onPanelsChange,
+  panelShown,
+  setActiveBrowserContext,
+} from "./panel-state.ts"
 
 export function watchPanel(model: AppModel, client: BridgeClient): void {
-  model.viewingExtras = () => panelFields({ narrow: isNarrow(), panelOpen: panelShown(model.selection.get().taskId) })
+  model.viewingExtras = () => ({
+    ...panelFields({ narrow: isNarrow(), panelOpen: panelShown(model.selection.get().taskId) }),
+    ...(hasDesktopBrowser() ? { nativeBrowser: true } : {}),
+  })
+  const syncContext = () => setActiveBrowserContext(model.selection.get().taskId, client.conn.get().hello?.host)
+  syncContext()
+  model.selection.subscribe(syncContext)
+  client.conn.subscribe(syncContext)
   const report = () => model.reportViewing()
   panelOpen.subscribe(report)
   onPanelsChange(report)
@@ -20,14 +34,27 @@ export function watchPanel(model: AppModel, client: BridgeClient): void {
   })
   const desktop = desktopBrowser()
   if (desktop) {
-    const show = (opts: { id: string; taskId?: string; panelKey?: string; url: string }) => {
-      const targetTaskId = opts.taskId ?? model.selection.get().taskId
-      if (!targetTaskId || !opts.url) return
-      focusDesktopBrowserTab({ taskId: targetTaskId, desktopTabId: opts.id, panelKey: opts.panelKey, url: opts.url })
+    const show = (opts: { id: string; taskId?: string; panelKey?: string; url: string }, forceOpen: boolean) => {
+      const hereTaskId = model.selection.get().taskId
+      const targetTaskId = opts.taskId ?? hereTaskId
+      if (!targetTaskId) return
+      focusDesktopBrowserTab({
+        taskId: targetTaskId,
+        desktopTabId: opts.id,
+        panelKey: opts.panelKey,
+        url: opts.url,
+        hereTaskId,
+        forceOpen,
+      })
     }
     desktop.onHandoff((event) => {
-      if (event.owner === "human") show(event)
+      if (event.owner === "human") show(event, true)
     })
-    desktop.onFocus((info) => show(info))
+    desktop.onFocus((info) => show(info, false))
+    desktop.onReveal?.((info) => show(info, false))
+    desktop.onClosed((payload) => closeDesktopBrowserTab(payload))
+    desktop.onState((info) => {
+      if (info.panelKey) setNativeTabTitle(info.panelKey, info.title)
+    })
   }
 }

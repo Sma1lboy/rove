@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { useFrameProbe } from "../lib/use-frame-probe.ts"
 import type { AppModel } from "../model.ts"
-import { usePagePorts } from "../sessions/ports-strip.tsx"
 import { PreviewHost } from "../sessions/preview-host.tsx"
 import { useStore } from "../store.ts"
 import { Button } from "../ui/button.tsx"
@@ -10,18 +9,24 @@ import { Icon } from "../ui/icon.tsx"
 import {
   BROWSER,
   BROWSER_BAR,
+  BROWSER_ERROR_CARD,
   BROWSER_FRAME,
   BROWSER_STAGE,
   BROWSER_URL,
   SIDE_EMPTY,
-  SIDE_EMPTY_LIST,
   iconButton,
 } from "../ui/panel.ts"
-import { ROW_TITLE, rowClass } from "../ui/row.ts"
 import { BrowserAnnotate } from "./browser-annotate.tsx"
 import { canCapture } from "./browser-capture.ts"
+import {
+  BlankTab,
+  BrowserActivityPill,
+  BrowserErrorCard,
+  BrowserHandoffBanner,
+  BrowserProgressBar,
+} from "./browser-chrome.tsx"
 import { CookieImportButton } from "./browser-cookies-dialog.tsx"
-import { openBrowserImportWizard } from "./browser-import-wizard.tsx"
+import { useLoopbackProbe } from "./browser-loopback-probe.ts"
 import { PickButton } from "./browser-pick.tsx"
 import { useLocalProxyFrame } from "./browser-proxy-frame.ts"
 import { type BrowserTab, browserUrl } from "./browser-tabs.ts"
@@ -40,43 +45,13 @@ import { hasDesktopBrowser } from "./desktop-browser.ts"
 import { approveProxyPort, canUseLocalProxy } from "./local-proxy-client.ts"
 import { useNativeBrowser } from "./use-native-browser.ts"
 
-function BlankTab(props: { model: AppModel; taskId: string; hostKey?: string; onOpen: (url: string) => void }) {
-  const ports = usePagePorts(props.model, props.taskId)
-  return (
-    <div className={SIDE_EMPTY}>
-      {ports.length > 0 && (
-        <div className={SIDE_EMPTY_LIST}>
-          {ports.map((p) => (
-            <button // ui-ok: a list row in the row recipe (`rowClass`), as in the Files tree
-              type="button"
-              key={p.port}
-              className={rowClass({ size: "file" })}
-              title={p.url}
-              onClick={() => {
-                approveProxyPort(p.port, props.hostKey)
-                props.onOpen(p.url)
-              }}
-            >
-              <span className={ROW_TITLE}>{p.command}</span>
-              <span className="flex-none text-subtle">{`:${p.port}`}</span>
-            </button>
-          ))}
-        </div>
-      )}
-      <p>{t(ports.length > 0 ? "browser.empty" : "browser.emptyPorts")}</p>
-      {hasDesktopBrowser() && (
-        <Button onClick={() => void openBrowserImportWizard()}>{t("browserImport.emptyTabAction")}</Button>
-      )}
-    </div>
-  )
-}
-
 export function BrowserView({
   model,
   taskId,
   tab,
   root,
   shown,
+  hidden = false,
   restored,
   onClose,
   onNavigate,
@@ -87,6 +62,7 @@ export function BrowserView({
   tab: BrowserTab
   root: string | undefined
   shown: boolean
+  hidden?: boolean
   restored: boolean
   onClose: () => void
   onNavigate: (url: string) => void
@@ -103,6 +79,11 @@ export function BrowserView({
   const [spins, setSpins] = useState(0)
   const [annotating, setAnnotating] = useState(false)
   const [nativeBackdrop, setNativeBackdrop] = useState<string | undefined>(undefined)
+  const [iframeLoading, setIframeLoading] = useState(false)
+  const [iframePainted, setIframePainted] = useState(false)
+  const [iframeFailed, setIframeFailed] = useState(false)
+  const [dismissedHandoffAt, setDismissedHandoffAt] = useState<number | null>(null)
+  const lastFrameSrcRef = useRef("")
   const stage = useRef<HTMLDivElement>(null)
   const frame = useRef<HTMLIFrameElement>(null)
   const bar = useRef<HTMLInputElement>(null)
@@ -129,13 +110,32 @@ export function BrowserView({
   }, [])
   const shownDraft = path === null || editing || !bar.current ? draft : elideToBar(bar.current, draft, barWidth)
 
-  const host = verdict ? new URL(url).hostname : ""
+  const parsedUrl = verdict && url ? new URL(url) : null
+  const host = parsedUrl?.hostname ?? ""
+  const hostWithPort = parsedUrl?.host ?? ""
+  const isLoopbackWeb = !isNative && verdict === "yes" && isLoopbackHost(host)
   const needsProbe = !isNative && verdict === "yes" && url.startsWith("https:") && !isLoopbackHost(host)
   const { pending, probe } = useFrameProbe(model.client, url, needsProbe)
+  const loopbackStatus = useLoopbackProbe(model.client, url, isLoopbackWeb, reloads)
   const proxy = useLocalProxyFrame(model.client, url, verdict === "proxy" && path === null, reloads, hello?.host)
   const note = url && verdict ? frameNote(url, verdict, probe) : null
-  const framed = (verdict === "yes" && !note && !pending) || (verdict === "proxy" && proxy.status === "ready")
-  const frameSrc = verdict === "proxy" && proxy.status === "ready" ? proxy.src : url
+  const loopbackUnreachable = isLoopbackWeb && loopbackStatus === "unreachable"
+  const loopbackRefused = isLoopbackWeb && loopbackStatus === "refuses"
+  const loopbackBlocked = loopbackUnreachable || loopbackRefused
+  const readyFramed =
+    (verdict === "yes" && !note && !pending && !loopbackBlocked && !iframeFailed) ||
+    (verdict === "proxy" && proxy.status === "ready")
+  const activeFrameSrc = verdict === "proxy" && proxy.status === "ready" ? proxy.src : verdict === "yes" ? url : ""
+  if (readyFramed && activeFrameSrc) lastFrameSrcRef.current = activeFrameSrc
+  const holdingPrevFrame =
+    !isNative &&
+    !note &&
+    !loopbackBlocked &&
+    !iframeFailed &&
+    Boolean(lastFrameSrcRef.current) &&
+    (pending || (verdict === "proxy" && proxy.status === "loading"))
+  const framed = readyFramed || holdingPrevFrame
+  const frameSrc = readyFramed ? activeFrameSrc : lastFrameSrcRef.current
   const externalHref = verdict === "proxy" ? (proxy.status === "ready" ? proxy.src : null) : url || null
   const native = useNativeBrowser({
     taskId,
@@ -143,10 +143,25 @@ export function BrowserView({
     url,
     enabled: isNative && path === null && framed,
     shown,
+    hidden,
     paused: annotating,
     stage,
     onUrlSync: onNavigate,
   })
+
+  useEffect(() => {
+    void reloads
+    setIframeFailed(false)
+    if (isNative || !framed || !frameSrc) {
+      setIframeLoading(false)
+      return
+    }
+    setIframeLoading(true)
+  }, [isNative, framed, frameSrc, reloads])
+
+  const isLoading = isNative
+    ? Boolean(native?.state?.loading)
+    : iframeLoading || pending || loopbackStatus === "checking" || (verdict === "proxy" && proxy.status === "loading")
 
   const load = (input: string) => {
     const file = normalizePath(input, root)
@@ -158,14 +173,21 @@ export function BrowserView({
       approveProxyPort(nextPort, hello?.host)
       setApprovalTick((n) => n + 1)
     }
+    setIframeFailed(false)
     if (next === url) {
       setDraft(address)
       if (native && path === null) native.reload()
-      else setReloads(reloads + 1)
+      else setReloads((n) => n + 1)
     } else {
       onNavigate(next)
-      if (native && filePath(next) === null) native.navigate(next)
     }
+  }
+
+  const retry = () => {
+    setIframeFailed(false)
+    setSpins((n) => n + 1)
+    if (native && path === null) native.reload()
+    else setReloads((n) => n + 1)
   }
 
   const toggleAnnotate = () => {
@@ -193,14 +215,23 @@ export function BrowserView({
   const backDisabled = native && path === null ? !native.state?.canGoBack : tab.at <= 0
   const forwardDisabled = native && path === null ? !native.state?.canGoForward : tab.at >= tab.urls.length - 1
   const machineLabel = hello?.name || hello?.host || "Rove"
-  const message =
-    note?.key === "remote" && bridgeSupportsProxy && !canUseLocalProxy()
-      ? t("browser.proxyNeedsSw", { host: note.host })
-      : note
-        ? t(`browser.${note.key}`, { host: note.host })
-        : verdict === null && path === null
-          ? t(`browser.${problem ?? "empty"}`)
-          : null
+  const message = loopbackUnreachable
+    ? t("browser.loopbackRefused", { host: hostWithPort || host })
+    : loopbackRefused
+      ? t("browser.refuses", { host: hostWithPort || host })
+      : iframeFailed
+        ? t("browser.unreachable", { host: hostWithPort || host })
+        : note?.key === "remote" && bridgeSupportsProxy && !canUseLocalProxy()
+          ? t("browser.proxyNeedsSw", { host: note.host })
+          : note
+            ? t(`browser.${note.key}`, { host: note.host })
+            : verdict === null && path === null
+              ? t(`browser.${problem ?? "empty"}`)
+              : null
+  const retryableError = loopbackBlocked || iframeFailed || note?.key === "unreachable" || note?.key === "refuses"
+  const showHandoffBanner =
+    Boolean(native?.state && framed && native.state.owner === "human" && native.state.handoffReason) &&
+    dismissedHandoffAt !== (native?.state?.handoffAt ?? 0)
 
   return (
     <div className={BROWSER}>
@@ -208,6 +239,7 @@ export function BrowserView({
         className={BROWSER_BAR}
         onSubmit={(e) => {
           e.preventDefault()
+          bar.current?.blur()
           load(draft)
         }}
       >
@@ -234,14 +266,10 @@ export function BrowserView({
         <button
           type="button"
           className={iconButton({ small: true })}
-          disabled={!framed && path === null && proxy.status !== "error"}
+          disabled={!framed && path === null && proxy.status !== "error" && !retryableError}
           title={t("browser.reload")}
           aria-label={t("browser.reload")}
-          onClick={() => {
-            setSpins(spins + 1)
-            if (native && path === null) native.reload()
-            else setReloads(reloads + 1)
-          }}
+          onClick={retry}
         >
           <Icon name="refresh" key={spins} className={spins > 0 ? "motion-safe:animate-spin-once" : undefined} />
         </button>
@@ -260,14 +288,12 @@ export function BrowserView({
           inputMode="url"
           onChange={(e) => setDraft(e.target.value)}
         />
+        {native?.activity && framed && <BrowserActivityPill action={native.activity.action} />}
         {native?.state && framed && (
           <Button
             variant="pill"
             aria-current={native.state.owner === "agent" ? "true" : undefined}
-            title={
-              native.state.handoffReason ??
-              (native.state.owner === "agent" ? t("browser.takeControl") : t("browser.handToAgent"))
-            }
+            title={native.state.owner === "agent" ? t("browser.takeControl") : t("browser.handToAgent")}
             onClick={() => native.toggleHandoff()}
           >
             {native.state.owner === "agent" ? t("browser.takeControl") : t("browser.handToAgent")}
@@ -293,6 +319,7 @@ export function BrowserView({
             nativeId={native?.state?.id}
             frame={frame}
             framed={framed}
+            shown={shown && !hidden}
           />
         )}
         {isNative && path === null && <CookieImportButton url={url} nativeId={native?.state?.id} />}
@@ -313,31 +340,47 @@ export function BrowserView({
           </button>
         )}
       </form>
+      {showHandoffBanner && native?.state?.handoffReason && (
+        <BrowserHandoffBanner
+          reason={native.state.handoffReason}
+          onHandBack={() => native.toggleHandoff()}
+          onDismiss={() => setDismissedHandoffAt(native.state?.handoffAt ?? 0)}
+        />
+      )}
       {path !== null ? (
         <PreviewHost
           key={`${path}#${reloads}#${tab.read ?? ""}`}
           model={model}
           view={{ taskId, path, scope: "working", file: true }}
-          active={shown}
+          active={shown && !hidden}
           restored={restored}
           onClose={onClose}
         />
       ) : framed ? (
         <div ref={stage} className={BROWSER_STAGE} data-native-browser={native?.state?.id ?? undefined}>
-          {!isNative && (
+          <BrowserProgressBar loading={isLoading} />
+          {!isNative && frameSrc && (
             <iframe
               ref={frame}
-              key={`${frameSrc}#${reloads}`}
-              className={BROWSER_FRAME}
+              key={`${tab.id}#${reloads}`}
+              className={`${BROWSER_FRAME} ${iframePainted ? "opacity-100" : "opacity-0"}`}
               src={frameSrc}
               title={url}
               sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
               referrerPolicy={verdict === "proxy" ? "same-origin" : "no-referrer"}
+              onLoad={() => {
+                setIframeLoading(false)
+                setIframePainted(true)
+              }}
+              onError={() => {
+                setIframeLoading(false)
+                setIframeFailed(true)
+              }}
             />
           )}
           {annotating && (
             <BrowserAnnotate
-              key={`${url}#${reloads}`}
+              key={reloads}
               model={model}
               taskId={taskId}
               url={url}
@@ -364,9 +407,12 @@ export function BrowserView({
           </Button>
         </div>
       ) : verdict === "proxy" && proxy.status === "loading" ? (
-        <p className={SIDE_EMPTY}>{t("browser.proxyConnecting", { host: proxy.host })}</p>
+        <div className={BROWSER_STAGE}>
+          <BrowserProgressBar loading />
+          <p className={SIDE_EMPTY}>{t("browser.proxyConnecting", { host: proxy.host })}</p>
+        </div>
       ) : verdict === "proxy" && proxy.status === "error" ? (
-        <div className={SIDE_EMPTY}>
+        <div className={BROWSER_ERROR_CARD}>
           <p>
             {proxy.code === "PORT_BLOCKED"
               ? t("browser.proxyBlocked", { host: proxy.host })
@@ -375,13 +421,15 @@ export function BrowserView({
                 : t("browser.proxyFailed", { host: proxy.host, error: proxy.error })}
           </p>
           {proxy.code !== "PORT_BLOCKED" && proxy.code !== "SW_UNAVAILABLE" && (
-            <Button onClick={() => setReloads((n) => n + 1)}>{t("browser.proxyRetry")}</Button>
+            <Button tone="primary" onClick={() => setReloads((n) => n + 1)}>
+              {t("browser.proxyRetry")}
+            </Button>
           )}
         </div>
       ) : verdict === null && problem === null ? (
-        <BlankTab model={model} taskId={taskId} hostKey={hello?.host} onOpen={onNavigate} />
+        <BlankTab model={model} taskId={taskId} active={shown && !hidden} hostKey={hello?.host} onOpen={onNavigate} />
       ) : message ? (
-        <p className={SIDE_EMPTY}>{message}</p>
+        <BrowserErrorCard message={message} retryable={retryableError} externalHref={externalHref} onRetry={retry} />
       ) : null}
     </div>
   )

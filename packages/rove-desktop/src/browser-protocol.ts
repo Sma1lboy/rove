@@ -39,6 +39,45 @@ export interface BrowserHandoffEvent {
   readonly at: number
 }
 
+export type BrowserActionKind =
+  | "nav"
+  | "click"
+  | "fill"
+  | "type"
+  | "press"
+  | "select"
+  | "check"
+  | "hover"
+  | "focus"
+  | "scroll"
+  | "eval"
+  | "snap"
+  | "screenshot"
+
+export interface BrowserActionEvent {
+  readonly id: string
+  readonly panelKey?: string
+  readonly taskId?: string
+  readonly action: BrowserActionKind
+  readonly detail: string
+  readonly at: number
+}
+
+export interface BrowserClosedEvent {
+  readonly id: string
+  readonly panelKey?: string
+  readonly taskId?: string
+}
+
+export interface ScreenshotResult {
+  readonly id: string
+  readonly url: string
+  readonly title: string
+  readonly path: string
+  readonly width: number
+  readonly height: number
+}
+
 export interface SnapshotNode {
   readonly ref: string
   readonly role: string
@@ -135,6 +174,12 @@ export type BatchStep =
       readonly interactive?: boolean
       readonly root?: string
       readonly maxNodes?: number
+      readonly optional?: boolean
+    }
+  | {
+      readonly action: "screenshot"
+      readonly rect?: BrowserBounds
+      readonly out?: string
       readonly optional?: boolean
     }
 
@@ -318,4 +363,8 @@ export function scaleBounds(bounds: BrowserBounds, factor: number): BrowserBound
     width: bounds.width * scale,
     height: bounds.height * scale,
   })
+}
+
+export function sameBounds(a: BrowserBounds | undefined, b: BrowserBounds): boolean {
+  return Boolean(a && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height)
 }

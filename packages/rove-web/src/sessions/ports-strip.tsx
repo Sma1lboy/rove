@@ -14,7 +14,22 @@ export interface PagePort {
   readonly command: string
 }
 
-const POLL_MS = 5000
+export const PAGE_PORTS_POLL_MS = 15_000
+
+const inFlight = new Map<string, Promise<PagePort[]>>()
+
+function fetchPagePorts(model: AppModel, taskId: string): Promise<PagePort[]> {
+  const pending = inFlight.get(taskId)
+  if (pending) return pending
+  const job = model.client
+    .request<{ ports: PagePort[] }>("browser.ports", { taskId })
+    .then((res) => res.ports)
+    .finally(() => {
+      if (inFlight.get(taskId) === job) inFlight.delete(taskId)
+    })
+  inFlight.set(taskId, job)
+  return job
+}
 
 function samePorts(a: readonly PagePort[], b: readonly PagePort[]): boolean {
   if (a.length !== b.length) return false
@@ -24,23 +39,37 @@ function samePorts(a: readonly PagePort[], b: readonly PagePort[]): boolean {
   return true
 }
 
-export function usePagePorts(model: AppModel, taskId: string): PagePort[] {
+function canPollPorts(): boolean {
+  if (typeof document === "undefined") return true
+  if (document.visibilityState !== "visible") return false
+  return typeof document.hasFocus !== "function" || document.hasFocus()
+}
+
+export function usePagePorts(model: AppModel, taskId: string, active = true): PagePort[] {
   const [ports, setPorts] = useState<PagePort[]>([])
   useEffect(() => {
+    if (!active) return
     setPorts([])
     let live = true
     const read = () =>
-      model.client.request<{ ports: PagePort[] }>("browser.ports", { taskId }).then(
-        (res) => live && setPorts((prev) => (samePorts(prev, res.ports) ? prev : res.ports)),
+      fetchPagePorts(model, taskId).then(
+        (next) => live && setPorts((prev) => (samePorts(prev, next) ? prev : next)),
         () => {},
       )
     void read()
-    const stop = everyVisible(POLL_MS, () => void read())
+    const stop = everyVisible(PAGE_PORTS_POLL_MS, () => {
+      if (canPollPorts()) void read()
+    })
+    const onFocus = () => {
+      if (canPollPorts()) void read()
+    }
+    window.addEventListener("focus", onFocus)
     return () => {
       live = false
       stop()
+      window.removeEventListener("focus", onFocus)
     }
-  }, [model, taskId])
+  }, [model, taskId, active])
   return ports
 }
 

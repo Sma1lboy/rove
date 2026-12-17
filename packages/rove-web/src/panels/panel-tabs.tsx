@@ -4,11 +4,14 @@ import {
   type BrowserTab,
   activateTab,
   browserHost,
+  browserTabLabel,
   browserUrl,
   closeOtherTabs,
   newTab,
 } from "../browser/browser-tabs.ts"
+import { browserPanelKey, nativeTabTitles } from "../browser/desktop-browser.ts"
 import { t, useLocale } from "../i18n/index.ts"
+import { useStore } from "../store.ts"
 import { type MenuItem, openMenu } from "../ui.ts"
 import { Mark } from "../ui/glyph.tsx"
 import { Icon, type IconName } from "../ui/icon.tsx"
@@ -25,9 +28,17 @@ export const ICONS: Record<PanelKind, IconName> = {
   bot: "mood-smile",
 }
 
-function label(tab: BrowserTab): string {
+function labelFor(
+  taskId: string,
+  tab: BrowserTab,
+  titles: Readonly<Record<string, string>>,
+  duplicateHosts: ReadonlySet<string>,
+): string {
   const url = browserUrl(tab)
-  return url ? browserHost(url) : t("panel.browser")
+  if (!url) return t("panel.browser")
+  const title = titles[browserPanelKey(taskId, tab.id)]
+  const host = browserHost(url)
+  return browserTabLabel(url, title, duplicateHosts.has(host)) || t("panel.browser")
 }
 
 const COLUMN_PX = 7.3
@@ -60,6 +71,7 @@ function tabMenu(taskId: string, column: BrowserColumn, tab: BrowserTab): MenuIt
 
 export function BrowserTabStrip({ taskId, column }: { taskId: string; column: BrowserColumn }) {
   useLocale()
+  const titles = useStore(nativeTabTitles)
   const box = useRef<HTMLDivElement>(null)
   const strip = useRef<HTMLDivElement>(null)
   const [room, setRoom] = useState(0)
@@ -70,7 +82,19 @@ export function BrowserTabStrip({ taskId, column }: { taskId: string; column: Br
     watch.observe(el)
     return () => watch.disconnect()
   }, [])
-  const compact = room > 0 && !tabsFit(column.tabs.map(label), room - NEW_TAB_PX)
+  const hostCounts = new Map<string, number>()
+  for (const tab of column.tabs) {
+    const url = browserUrl(tab)
+    if (!url) continue
+    const host = browserHost(url)
+    hostCounts.set(host, (hostCounts.get(host) ?? 0) + 1)
+  }
+  const duplicateHosts = new Set<string>()
+  for (const [host, count] of hostCounts) {
+    if (count > 1) duplicateHosts.add(host)
+  }
+  const labels = column.tabs.map((tab) => labelFor(taskId, tab, titles, duplicateHosts))
+  const compact = room > 0 && !tabsFit(labels, room - NEW_TAB_PX)
   // biome-ignore lint/correctness/useExhaustiveDependencies: `active`, the tab count and compaction are what move the shown tab
   useEffect(() => {
     strip.current?.querySelector(".is-active")?.scrollIntoView({ block: "nearest", inline: "nearest" })
@@ -79,8 +103,9 @@ export function BrowserTabStrip({ taskId, column }: { taskId: string; column: Br
   return (
     <div className={PTABS_BOX} ref={box}>
       <div className={PTABS} role="tablist" aria-label={t("panel.tabs")} ref={strip}>
-        {column.tabs.map((tab) => {
+        {column.tabs.map((tab, i) => {
           const active = tab.id === column.active
+          const text = labels[i] ?? t("panel.browser")
           return (
             <div
               key={tab.id}
@@ -100,11 +125,11 @@ export function BrowserTabStrip({ taskId, column }: { taskId: string; column: Br
                 type="button"
                 role="tab"
                 aria-selected={active}
+                aria-label={browserUrl(tab) || text}
                 className={ptabMainClass(active)}
-                title={browserUrl(tab) || label(tab)}
                 onClick={() => editBrowserColumn(taskId, (col) => activateTab(col, tab.id))}
               >
-                <span className={PTAB_LABEL}>{label(tab)}</span>
+                <span className={PTAB_LABEL}>{text}</span>
               </button>
               <button
                 type="button"

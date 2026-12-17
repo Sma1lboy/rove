@@ -3,9 +3,11 @@ import { type Server, type Socket, createServer } from "node:net"
 import { dirname } from "node:path"
 import {
   type BatchStep,
+  type BrowserBounds,
   type BrowserOwner,
   type IpcRequest,
   type IpcResponse,
+  clampBounds,
   desktopBrowserSocketPath,
 } from "./browser-protocol"
 
@@ -17,9 +19,10 @@ export interface BrowserIpcHandler {
     owner?: BrowserOwner
     waitUntil?: "load" | "domcontentloaded" | "none"
     timeoutMs?: number
+    background?: boolean
   }): Promise<unknown> | unknown
-  closeTab(id: string, taskId?: string): unknown
-  focusTab(id: string, taskId?: string): unknown
+  closeTab(id?: string, taskId?: string): unknown
+  focusTab(id?: string, taskId?: string): unknown
   handoffTab(opts: { id?: string; taskId?: string; owner?: BrowserOwner; reason?: string }): unknown
   navigate(opts: {
     id?: string
@@ -28,6 +31,8 @@ export interface BrowserIpcHandler {
     go?: "back" | "forward" | "reload"
     waitUntil?: "load" | "domcontentloaded" | "none"
     timeoutMs?: number
+    background?: boolean
+    force?: boolean
   }): Promise<unknown> | unknown
   snap(opts: {
     id?: string
@@ -36,8 +41,19 @@ export interface BrowserIpcHandler {
     root?: string
     maxNodes?: number
   }): Promise<unknown> | unknown
-  eval(opts: { id?: string; taskId?: string; expr: string; awaitPromise?: boolean }): Promise<unknown> | unknown
-  batch(opts: { id?: string; taskId?: string; steps: readonly BatchStep[] }): Promise<unknown> | unknown
+  eval(opts: {
+    id?: string
+    taskId?: string
+    expr: string
+    awaitPromise?: boolean
+    force?: boolean
+  }): Promise<unknown> | unknown
+  batch(opts: {
+    id?: string
+    taskId?: string
+    steps: readonly BatchStep[]
+    force?: boolean
+  }): Promise<unknown> | unknown
   fetch(opts: {
     id?: string
     taskId?: string
@@ -45,6 +61,12 @@ export interface BrowserIpcHandler {
     method?: string
     headers?: Readonly<Record<string, string>>
     body?: string
+  }): Promise<unknown> | unknown
+  screenshot(opts: {
+    id?: string
+    taskId?: string
+    rect?: BrowserBounds
+    out?: string
   }): Promise<unknown> | unknown
 }
 
@@ -67,6 +89,17 @@ function asNumber(v: unknown): number | undefined {
   return typeof v === "number" && Number.isFinite(v) ? v : undefined
 }
 
+function asBounds(v: unknown): BrowserBounds | undefined {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return undefined
+  const o = v as Record<string, unknown>
+  const x = asNumber(o.x)
+  const y = asNumber(o.y)
+  const width = asNumber(o.width)
+  const height = asNumber(o.height)
+  if (x === undefined || y === undefined || width === undefined || height === undefined) return undefined
+  return clampBounds({ x, y, width, height })
+}
+
 async function dispatch(handler: BrowserIpcHandler, req: IpcRequest): Promise<unknown> {
   const p = req.params ?? {}
   switch (req.method) {
@@ -82,17 +115,12 @@ async function dispatch(handler: BrowserIpcHandler, req: IpcRequest): Promise<un
             ? p.waitUntil
             : undefined,
         timeoutMs: asNumber(p.timeoutMs),
+        background: p.background === true,
       })
-    case "tab.close": {
-      const id = asString(p.id)
-      if (!id) throw new Error("BAD_FLAG: tab close requires --id")
-      return handler.closeTab(id, asString(p.taskId))
-    }
-    case "tab.focus": {
-      const id = asString(p.id)
-      if (!id) throw new Error("BAD_FLAG: tab focus requires --id")
-      return handler.focusTab(id, asString(p.taskId))
-    }
+    case "tab.close":
+      return handler.closeTab(asString(p.id), asString(p.taskId))
+    case "tab.focus":
+      return handler.focusTab(asString(p.id), asString(p.taskId))
     case "tab.handoff":
     case "handoff":
       return handler.handoffTab({
@@ -112,6 +140,8 @@ async function dispatch(handler: BrowserIpcHandler, req: IpcRequest): Promise<un
             ? p.waitUntil
             : undefined,
         timeoutMs: asNumber(p.timeoutMs),
+        background: p.background === true,
+        force: p.force === true,
       })
     case "snap":
       return handler.snap({
@@ -129,6 +159,7 @@ async function dispatch(handler: BrowserIpcHandler, req: IpcRequest): Promise<un
         taskId: asString(p.taskId),
         expr,
         awaitPromise: p.awaitPromise !== false,
+        force: p.force === true,
       })
     }
     case "batch": {
@@ -137,6 +168,7 @@ async function dispatch(handler: BrowserIpcHandler, req: IpcRequest): Promise<un
         id: asString(p.id),
         taskId: asString(p.taskId),
         steps: p.steps as readonly BatchStep[],
+        force: p.force === true,
       })
     }
     case "fetch": {
@@ -155,6 +187,14 @@ async function dispatch(handler: BrowserIpcHandler, req: IpcRequest): Promise<un
         body: typeof p.body === "string" ? p.body : undefined,
       })
     }
+    case "screenshot":
+    case "capture":
+      return handler.screenshot({
+        id: asString(p.id),
+        taskId: asString(p.taskId),
+        rect: asBounds(p.rect),
+        out: asString(p.out) ?? asString(p.path),
+      })
     default:
       throw new Error(`UNKNOWN_METHOD: unsupported browser IPC method "${req.method}"`)
   }

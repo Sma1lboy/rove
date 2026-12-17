@@ -1,6 +1,15 @@
 import { expect, test } from "bun:test"
 import type { MenuItemConstructorOptions } from "electron"
-import { accelerator, chordSet, fileMenu, goMenu, pageOwns, viewMenu, windowMenu } from "../src/menu-keys"
+import {
+  accelerator,
+  browserViewShortcut,
+  chordSet,
+  fileMenu,
+  goMenu,
+  pageOwns,
+  viewMenu,
+  windowMenu,
+} from "../src/menu-keys"
 
 const items = (menu: MenuItemConstructorOptions) => menu.submenu as MenuItemConstructorOptions[]
 
@@ -74,4 +83,40 @@ test("a press the page has a command for goes to the page, not to the menu", () 
     true,
   )
   expect(pageOwns(precomputed, press("q"))).toBe(false)
+})
+
+test("viewMenu routes Reload and Force Reload to custom handler when provided", () => {
+  const calls: boolean[] = []
+  const menu = items(
+    viewMenu(
+      true,
+      () => {},
+      {},
+      () => {},
+      (hard) => calls.push(hard),
+    ),
+  )
+  const reload = menu.find((item) => item.label === "Reload")
+  const forceReload = menu.find((item) => item.label === "Force Reload")
+  expect(reload?.accelerator).toBe("CommandOrControl+R")
+  expect(forceReload?.accelerator).toBe("Shift+CommandOrControl+R")
+  reload?.click?.({} as never, undefined, {} as never)
+  forceReload?.click?.({} as never, undefined, {} as never)
+  expect(calls).toEqual([false, true])
+})
+
+test("browserViewShortcut matches Cmd+R/W/[/] on macOS and Ctrl+R/W/[/] elsewhere", () => {
+  const base = { type: "keyDown", control: false, meta: false, alt: false, shift: false }
+  expect(browserViewShortcut({ ...base, key: "r", meta: true }, true)).toBe("reload")
+  expect(browserViewShortcut({ ...base, key: "R", meta: true, shift: true }, true)).toBe("force-reload")
+  expect(browserViewShortcut({ ...base, key: "w", meta: true }, true)).toBe("close")
+  expect(browserViewShortcut({ ...base, key: "[", meta: true }, true)).toBe("back")
+  expect(browserViewShortcut({ ...base, key: "]", meta: true }, true)).toBe("forward")
+  expect(browserViewShortcut({ ...base, key: "r", control: true }, false)).toBe("reload")
+  expect(browserViewShortcut({ ...base, key: "w", control: true }, false)).toBe("close")
+  expect(browserViewShortcut({ ...base, key: "w", meta: true }, false)).toBeNull()
+  expect(browserViewShortcut({ ...base, key: "r", control: true }, true)).toBeNull()
+  expect(browserViewShortcut({ ...base, type: "keyUp", key: "r", meta: true }, true)).toBeNull()
+  expect(browserViewShortcut({ ...base, key: "w", meta: true, shift: true }, true)).toBeNull()
+  expect(browserViewShortcut({ ...base, key: "r", meta: true, alt: true }, true)).toBeNull()
 })

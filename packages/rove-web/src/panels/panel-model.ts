@@ -71,10 +71,14 @@ export function showDiff(panel: TaskPanel, path: string, scope: DiffScope, at?: 
     : replaceColumn(panel, col)
 }
 
-export function showBrowser(panel: TaskPanel, url: string): TaskPanel {
+export function showBrowser(panel: TaskPanel, url: string, opts?: { readonly newTab?: boolean }): TaskPanel {
   const open = columnOf(panel, "browser")
-  if (open?.kind === "browser") return replaceColumn(panel, openUrl(open, url))
-  return addColumn(panel, openUrl(blankBrowser(), url))
+  if (open?.kind === "browser") return replaceColumn(panel, openUrl(open, url, opts))
+  return addColumn(panel, openUrl(blankBrowser(), url, opts))
+}
+
+export function restoreBrowser(panel: TaskPanel, browser: BrowserColumn): TaskPanel {
+  return columnOf(panel, "browser") ? replaceColumn(panel, browser) : addColumn(panel, browser)
 }
 
 export function closeColumn(panel: TaskPanel, kind: PanelKind): TaskPanel {

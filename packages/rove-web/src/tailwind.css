@@ -527,6 +527,19 @@ button:focus-visible {
     }
   }
 
+  --animate-browser-load: browser-load 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  @keyframes browser-load {
+    0% {
+      transform: translateX(-100%) scaleX(0.35);
+    }
+    50% {
+      transform: translateX(35%) scaleX(0.6);
+    }
+    100% {
+      transform: translateX(260%) scaleX(0.35);
+    }
+  }
+
 
   /* A bot's built or single-picture face: one motion per thing it is doing. */
   --animate-messenger-flight: messenger-flight 780ms ease-in-out;

@@ -35,6 +35,10 @@ export function setChatMode(taskId: string, on: boolean): void {
   saveModes(on ? [...rest, taskId].slice(-MODE_KEPT) : rest)
 }
 
+export function isChatMode(taskId: string | undefined): boolean {
+  return taskId !== undefined && chatModes.get().includes(taskId)
+}
+
 export function useChatMode(taskId: string | undefined): boolean {
   const ids = useStore(chatModes)
   return taskId !== undefined && ids.includes(taskId)

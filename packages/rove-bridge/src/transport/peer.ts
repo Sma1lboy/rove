@@ -5,6 +5,11 @@ import type { ViewingFields } from "./protocol.ts"
 export interface Peer {
   readonly surface: "web" | "phone"
   readonly local: boolean
+  readonly nativeBrowser?: boolean
+}
+
+export function isDesktopUserAgent(userAgent: string | null | undefined): boolean {
+  return /\b(?:RoveDesktop|Electron)\//.test(userAgent ?? "")
 }
 
 export function peerOf(
@@ -26,18 +31,31 @@ export function peerOf(
     req.headers.has(name),
   )
   const loopback = address !== undefined && isLoopbackHost(address.replace(/^::ffff:/i, ""))
-  return { surface, local: loopback && !viaTunnel && !tunnelHeader }
+  const local = loopback && !viaTunnel && !tunnelHeader
+  const nativeBrowser = surface === "web" && local && isDesktopUserAgent(req.headers.get("user-agent"))
+  return { surface, local, ...(nativeBrowser ? { nativeBrowser: true } : {}) }
 }
 
-export function viewingFields(args: Readonly<Record<string, unknown>>, peer: Peer): ViewingFields {
+export function viewingFields(
+  args: Readonly<Record<string, unknown>>,
+  peer: Peer,
+  caps?: { readonly localProxy?: boolean; readonly nativeBrowser?: boolean },
+): ViewingFields {
   const flag = (key: string) => (typeof args[key] === "boolean" ? (args[key] as boolean) : undefined)
   const [panel, panelOpen, narrow] = [flag("panel"), flag("panelOpen"), flag("narrow")]
+  const nativeBrowser =
+    peer.surface === "web" && peer.local
+      ? (flag("nativeBrowser") ?? (caps?.nativeBrowser || peer.nativeBrowser ? true : undefined))
+      : undefined
+  const localProxy = peer.surface === "web" ? (flag("localProxy") ?? (caps?.localProxy ? true : undefined)) : undefined
   return {
     surface: peer.surface,
     local: peer.local,
     ...(panel !== undefined && peer.surface === "web" ? { panel } : {}),
     ...(panelOpen !== undefined ? { panelOpen } : {}),
     ...(narrow !== undefined ? { narrow } : {}),
+    ...(nativeBrowser !== undefined ? { nativeBrowser } : {}),
+    ...(localProxy !== undefined ? { localProxy } : {}),
   }
 }
 

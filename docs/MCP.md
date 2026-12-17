@@ -47,20 +47,21 @@ HTTP config snippets omit the raw token unless you pass `--show-token`. You can 
 
 Tools are generated from the live `rove api` schema (inspect with `rove mcp tools [--mode readonly|standard|full] [--json]`):
 
-- **20 direct tools (`rove_*`):** `rove_list`, `rove_get_task`, `rove_context`, `rove_read_output`, `rove_collect`, `rove_search`, `rove_worktree_diff`, `rove_worktree_diff_file`, `rove_worktree_files`, `rove_repo_list`, `rove_engine_list`, `rove_gates`, `rove_add`, `rove_send`, `rove_update`, `rove_interrupt`, `rove_gate_answer`, `rove_todo`, `rove_land`, `rove_delete`.
+- **21 direct tools (`rove_*`):** `rove_list`, `rove_get_task`, `rove_context`, `rove_read_output`, `rove_collect`, `rove_search`, `rove_worktree_diff`, `rove_worktree_diff_file`, `rove_worktree_files`, `rove_repo_list`, `rove_engine_list`, `rove_gates`, `rove_add`, `rove_send`, `rove_update`, `rove_interrupt`, `rove_gate_answer`, `rove_panel_show`, `rove_todo`, `rove_land`, `rove_delete`.
 - **`rove_schema`:** inspect allowed verbs and exact flags for the active mode.
-- **`rove_invoke`:** call any other allowed `rove api` verb using canonical flag names (such as `"task-id"`).
+- **`rove_invoke`:** call any other allowed `rove api` verb using canonical flag names (such as `"task-id"`), including `web` for Rove Desktop's native browser.
 
 ## Permission modes and security
 
 | Mode | Allowed verbs | Blocked verbs |
 | --- | --- | --- |
-| `full` (default) | All MCP-eligible verbs, including destructive | Excluded verbs only |
-| `standard` | Read plus session creation, messaging, edits | Destructive and excluded verbs |
+| `full` (default) | All MCP-eligible verbs, including destructive and `web` `eval`/`fetch` | Excluded verbs only |
+| `standard` | Read plus session creation, messaging, edits, `panel-show`, and safe `web` actions (`tab`, `nav`, `snap`, `screenshot`, `handoff`, non-`eval` `batch`) | Destructive verbs, `web` `eval`/`fetch`/`batch` with `eval`, and excluded verbs |
 | `readonly` | Discovery and read verbs only | All writes and excluded verbs |
 
 - **Destructive verbs** (blocked with `MCP_FORBIDDEN` in `standard`/`readonly`, audited in `full` to `stderr` or `daemon.log`): `delete`, `land`, `publish`, `remove-worktree`, `worktree-reclaim`, `rewind`, `tab-close`, `batch`, `session-move`, `issue-delete`, `routine-delete`, `note-delete`, `github-logout`, `machine-update`.
-- **Excluded verbs** (never exposed): `watch`, `pane-open`, `pane-close`, `pane-graphics`, `panel-show`, `web`, `prompt`, `engine-report`, `report`, `theme-import`, `github-login`, `github-sync`, `github-apply`.
+- **Privileged browser actions** (blocked with `MCP_FORBIDDEN` in `standard`/`readonly`, audited in `full`): `web` with `--action eval`, `--action fetch`, or `--action batch` containing `eval` / `--steps-file` (since they access authenticated session cookies and arbitrary JS).
+- **Excluded verbs** (never exposed): `watch`, `pane-open`, `pane-close`, `pane-graphics`, `prompt`, `engine-report`, `report`, `theme-import`, `github-login`, `github-sync`, `github-apply`.
 - **Loopback-only HTTP:** rejects bind hosts other than `127.0.0.1` or `::1` and non-loopback `Host`/`Origin` headers. The 256-bit Bearer token lives in `~/.rove/mcp-token` (mode `0600`).
 - **Keep-alive:** while HTTP MCP is enabled, `rove-daemon` stays running after all UI windows close.
 

@@ -5,6 +5,7 @@ import {
   MAX_TABS,
   activateTab,
   blankBrowser,
+  browserTabLabel,
   browserUrl,
   closeOtherTabs,
   closeTab,
@@ -43,6 +44,29 @@ describe("tabs", () => {
     expect(col.tabs).toHaveLength(MAX_TABS)
     expect(urls(col)).toContain(`https://${MAX_TABS + 1}.test/`)
     expect(urls(col)).not.toContain("https://0.test/")
+  })
+
+  test("same-origin routes reuse the active tab with history unless newTab is requested", () => {
+    let col = openUrl(blankBrowser(), "http://127.0.0.1:5173/page1")
+    col = openUrl(col, "http://127.0.0.1:5173/page2")
+    col = openUrl(col, "http://127.0.0.1:5173/page3")
+    expect(col.tabs).toHaveLength(1)
+    expect(col.tabs[0]?.urls).toEqual([
+      "http://127.0.0.1:5173/page1",
+      "http://127.0.0.1:5173/page2",
+      "http://127.0.0.1:5173/page3",
+    ])
+    const split = openUrl(col, "http://127.0.0.1:5173/settings", { newTab: true })
+    expect(split.tabs).toHaveLength(2)
+  })
+
+  test("tab labels show live page titles, compact loopback paths, and duplicate-host paths", () => {
+    expect(browserTabLabel("http://127.0.0.1:5173/settings")).toBe(":5173/settings")
+    expect(browserTabLabel("http://127.0.0.1:5173/")).toBe("127.0.0.1:5173")
+    expect(browserTabLabel("http://127.0.0.1:5173/settings", "Settings · App")).toBe("Settings · App")
+    expect(browserTabLabel("https://github.com/org/repo", undefined, true)).toBe("github.com/org/repo")
+    expect(browserTabLabel("https://github.com/org/repo", undefined, false)).toBe("github.com")
+    expect(browserTabLabel("file:src/app.tsx")).toBe("app.tsx")
   })
 })
 

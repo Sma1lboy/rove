@@ -1,3 +1,4 @@
+import { createStore } from "../store.ts"
 import type { DesktopTerminalBridge } from "../terminal/desktop/desktop-terminal.ts"
 
 export type DesktopBrowserOwner = "human" | "agent"
@@ -34,6 +35,14 @@ export interface DesktopBrowserHandoffEvent {
   readonly owner: DesktopBrowserOwner
   readonly previousOwner: DesktopBrowserOwner
   readonly reason?: string
+  readonly at: number
+}
+
+export interface DesktopBrowserActionEvent {
+  readonly id: string
+  readonly taskId?: string
+  readonly action: string
+  readonly detail?: string
   readonly at: number
 }
 
@@ -135,6 +144,7 @@ export interface DesktopBrowserBridge {
   handoff(id: string, owner?: DesktopBrowserOwner, reason?: string): Promise<DesktopBrowserHandoffEvent>
   capture(id: string, rect?: DesktopBrowserBounds): Promise<string>
   evaluate(id: string, source: string, focus?: boolean): Promise<unknown>
+  focusRenderer?(): Promise<void>
   listChromeProfiles?(): Promise<DesktopChromeProfilesResult>
   importChromeCookies?(opts: {
     profileId: string
@@ -156,6 +166,8 @@ export interface DesktopBrowserBridge {
   onHandoff(listener: (event: DesktopBrowserHandoffEvent) => void): () => void
   onFocus(listener: (info: DesktopBrowserTabInfo) => void): () => void
   onClosed(listener: (payload: { id: string; panelKey?: string }) => void): () => void
+  onReveal?(listener: (info: DesktopBrowserTabInfo) => void): () => void
+  onAction?(listener: (event: DesktopBrowserActionEvent) => void): () => void
 }
 
 export type SnapshotModifier = "shift" | "control" | "option" | "command"
@@ -226,8 +238,38 @@ export function hasDesktopBrowser(): boolean {
   return desktopBrowser() !== null
 }
 
+export function focusDesktopRenderer(): void {
+  const bridge = desktopBrowser()
+  if (!bridge?.focusRenderer) return
+  void bridge.focusRenderer().catch(() => {})
+}
+
 export function browserPanelKey(taskId: string, tabId: string): string {
   return `${taskId}:${tabId}`
+}
+
+export const nativeTabTitles = createStore<Readonly<Record<string, string>>>({})
+
+export function setNativeTabTitle(panelKey: string, title: string): void {
+  const trimmed = title.trim()
+  const prev = nativeTabTitles.get()
+  if (!trimmed) {
+    if (!(panelKey in prev)) return
+    const next = { ...prev }
+    delete next[panelKey]
+    nativeTabTitles.set(next)
+    return
+  }
+  if (prev[panelKey] === trimmed) return
+  nativeTabTitles.set({ ...prev, [panelKey]: trimmed })
+}
+
+export function clearNativeTabTitle(panelKey: string): void {
+  const prev = nativeTabTitles.get()
+  if (!(panelKey in prev)) return
+  const next = { ...prev }
+  delete next[panelKey]
+  nativeTabTitles.set(next)
 }
 
 const pendingAdoptions = new Map<string, string>()
@@ -243,56 +285,182 @@ export function takeAdoptedTab(panelKey: string): string | undefined {
 }
 
 export function closeNativePanelTab(taskId: string, tabId: string): void {
+  const key = browserPanelKey(taskId, tabId)
+  clearNativeTabTitle(key)
   const bridge = desktopBrowser()
   if (!bridge) return
-  void bridge.closeByPanelKey(browserPanelKey(taskId, tabId)).catch(() => {})
+  void bridge.closeByPanelKey(key).catch(() => {})
 }
 
-const OVERLAY_SELECTOR = '[role="dialog"], [role="menu"], [role="listbox"], dialog[open]'
+export interface RectLike {
+  readonly left: number
+  readonly top: number
+  readonly right: number
+  readonly bottom: number
+  readonly width: number
+  readonly height: number
+}
 
-const occlusionListeners = new Set<(occluded: boolean) => void>()
-let occlusionObserver: MutationObserver | null = null
+export function rectsOverlap(a: RectLike, b: RectLike): boolean {
+  if (a.width <= 0 || a.height <= 0 || b.width <= 0 || b.height <= 0) return false
+  return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+}
+
+export const OVERLAY_SELECTOR =
+  '[role="dialog"], [role="menu"], [role="listbox"], [role="tooltip"][data-open="true"], dialog[open], [data-radix-popper-content-wrapper], [data-rove-popover], [data-popover], .prefix-guide, .rail-peek, body > .fixed.z-30'
+
+export interface OverlayNodeLike {
+  hasAttribute(name: string): boolean
+  getAttribute(name: string): string | null
+  getBoundingClientRect(): RectLike
+}
+
+export function isOverlayOccluding(
+  stageRect: RectLike | null,
+  root: { querySelectorAll(selector: string): Iterable<OverlayNodeLike> } = document,
+): boolean {
+  const nodes = root.querySelectorAll(OVERLAY_SELECTOR)
+  for (const node of nodes) {
+    if (typeof node?.getBoundingClientRect !== "function") continue
+    if (node.hasAttribute("hidden") || node.getAttribute("aria-hidden") === "true" || node.hasAttribute("inert")) {
+      continue
+    }
+    if (!stageRect || stageRect.width <= 0 || stageRect.height <= 0) return true
+    const rect = node.getBoundingClientRect()
+    if (rectsOverlap(rect, stageRect)) return true
+  }
+  return false
+}
+
+interface OcclusionEntry {
+  readonly getRect: () => RectLike | null
+  readonly onChange: (occluded: boolean) => void
+  last: boolean
+}
+
+const occlusionEntries = new Set<OcclusionEntry>()
+let bodyObserver: MutationObserver | null = null
+let appObserver: MutationObserver | null = null
+let tipObserver: MutationObserver | null = null
 let occlusionFrame = 0
-let lastOccluded = false
+let lastFlushAt = 0
+const OCCLUSION_THROTTLE_MS = 32
+
+function observeTip(): void {
+  if (typeof document === "undefined" || typeof MutationObserver === "undefined") return
+  const tip = document.getElementById("rove-tip")
+  tipObserver?.disconnect()
+  if (!tip) {
+    tipObserver = null
+    return
+  }
+  tipObserver = new MutationObserver(scheduleOcclusion)
+  tipObserver.observe(tip, { attributes: true, attributeFilter: ["data-open", "hidden", "style"] })
+}
 
 function flushOcclusion(): void {
   occlusionFrame = 0
-  const next = Boolean(document.querySelector(OVERLAY_SELECTOR))
-  if (next === lastOccluded) return
-  lastOccluded = next
-  for (const listener of occlusionListeners) listener(next)
+  lastFlushAt = typeof performance !== "undefined" ? performance.now() : Date.now()
+  for (const entry of occlusionEntries) {
+    const next = isOverlayOccluding(entry.getRect())
+    if (next !== entry.last) {
+      entry.last = next
+      entry.onChange(next)
+    }
+  }
 }
 
 function scheduleOcclusion(): void {
   if (occlusionFrame) return
   if (typeof requestAnimationFrame === "function") {
-    occlusionFrame = requestAnimationFrame(flushOcclusion)
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now()
+    const run = () => {
+      occlusionFrame = requestAnimationFrame(flushOcclusion)
+    }
+    if (now - lastFlushAt >= OCCLUSION_THROTTLE_MS) run()
+    else {
+      occlusionFrame = window.setTimeout(() => {
+        occlusionFrame = 0
+        flushOcclusion()
+      }, OCCLUSION_THROTTLE_MS)
+    }
   } else {
     flushOcclusion()
   }
 }
 
-export function watchOverlayOcclusion(onChange: (occluded: boolean) => void): () => void {
+export function notifyOverlayChange(): void {
+  if (occlusionEntries.size > 0) scheduleOcclusion()
+}
+
+export function watchOverlayOcclusion(
+  getRect: () => RectLike | null,
+  onChange: (occluded: boolean) => void,
+): () => void {
   if (typeof document === "undefined" || typeof MutationObserver === "undefined") return () => {}
-  if (occlusionListeners.size === 0) {
-    lastOccluded = Boolean(document.querySelector(OVERLAY_SELECTOR))
-    occlusionObserver = new MutationObserver(scheduleOcclusion)
-    occlusionObserver.observe(document.body, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ["open"],
+  if (occlusionEntries.size === 0) {
+    bodyObserver = new MutationObserver(() => {
+      observeTip()
+      scheduleOcclusion()
     })
+    bodyObserver.observe(document.body, { childList: true, subtree: false })
+    const appEl = document.querySelector(".app")
+    if (appEl) {
+      appObserver = new MutationObserver(scheduleOcclusion)
+      appObserver.observe(appEl, { childList: true, subtree: false, attributes: true, attributeFilter: ["class"] })
+    }
+    observeTip()
+    window.addEventListener("resize", scheduleOcclusion)
   }
-  occlusionListeners.add(onChange)
-  onChange(lastOccluded)
+  const initial = isOverlayOccluding(getRect())
+  const entry: OcclusionEntry = { getRect, onChange, last: initial }
+  occlusionEntries.add(entry)
+  onChange(initial)
   return () => {
-    occlusionListeners.delete(onChange)
-    if (occlusionListeners.size === 0) {
-      if (occlusionFrame && typeof cancelAnimationFrame === "function") cancelAnimationFrame(occlusionFrame)
+    occlusionEntries.delete(entry)
+    if (occlusionEntries.size === 0) {
+      if (occlusionFrame) {
+        if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(occlusionFrame)
+        window.clearTimeout(occlusionFrame)
+      }
       occlusionFrame = 0
-      occlusionObserver?.disconnect()
-      occlusionObserver = null
+      bodyObserver?.disconnect()
+      bodyObserver = null
+      appObserver?.disconnect()
+      appObserver = null
+      tipObserver?.disconnect()
+      tipObserver = null
+      window.removeEventListener("resize", scheduleOcclusion)
+    }
+  }
+}
+
+const RENDERER_FOCUS_TARGET =
+  '[data-composer], textarea, input, .xterm, .term-host, [data-terminal], main[data-tp-region="workspace"]'
+
+let focusWatchCount = 0
+let removeFocusWatch: (() => void) | null = null
+
+export function watchRendererFocus(bridge: DesktopBrowserBridge): () => void {
+  if (typeof window === "undefined" || !bridge.focusRenderer) return () => {}
+  if (focusWatchCount === 0) {
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target
+      if (!(target instanceof Element)) return
+      if (target.closest("[data-native-browser]")) return
+      if (target.closest(RENDERER_FOCUS_TARGET)) {
+        void bridge.focusRenderer?.().catch(() => {})
+      }
+    }
+    window.addEventListener("pointerdown", onPointerDown, true)
+    removeFocusWatch = () => window.removeEventListener("pointerdown", onPointerDown, true)
+  }
+  focusWatchCount++
+  return () => {
+    focusWatchCount = Math.max(0, focusWatchCount - 1)
+    if (focusWatchCount === 0) {
+      removeFocusWatch?.()
+      removeFocusWatch = null
     }
   }
 }

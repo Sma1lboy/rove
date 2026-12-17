@@ -25,7 +25,7 @@ import {
   resetWidths,
   setWidths,
 } from "./panel-model.ts"
-import { closeBrowserTab, closePanelColumn, editBrowserColumn, editPanel } from "./panel-state.ts"
+import { closeBrowserTab, closePanelColumn, editBrowserColumn, editPanel, flushPanelsStorage } from "./panel-state.ts"
 import { BrowserTabStrip } from "./panel-tabs.tsx"
 
 const SCOPE_LABEL = {
@@ -143,20 +143,22 @@ function BrowserTabs({
   task,
   column,
   restored,
-}: { model: AppModel; task: TaskRow; column: BrowserColumn; restored: boolean }) {
+  hidden = false,
+}: { model: AppModel; task: TaskRow; column: BrowserColumn; restored: boolean; hidden?: boolean }) {
   const mounted = useRef<string[]>([])
   mounted.current = mountedTabs(mounted.current, column.active, column.tabs)
   const first = useRef(column.tabs.map(tabKey))
   return column.tabs
     .filter((tab) => mounted.current.includes(tab.id))
     .map((tab) => (
-      <div key={tab.id} className={SIDE_VIEW} hidden={tab.id !== column.active}>
+      <div key={tab.id} className={SIDE_VIEW} hidden={hidden || tab.id !== column.active}>
         <BrowserView
           model={model}
           taskId={task.id}
           tab={tab}
           root={task.workspace}
-          shown={tab.id === column.active}
+          shown={!hidden && tab.id === column.active}
+          hidden={hidden}
           restored={restored && first.current.includes(tabKey(tab))}
           onClose={() => closeBrowserTab(task.id, tab.id)}
           onNavigate={(url) => editBrowserColumn(task.id, (col) => navigate(col, tab.id, url))}
@@ -173,13 +175,22 @@ export function ColumnView({
   narrow,
   restored,
   index,
-}: { model: AppModel; task: TaskRow; column: Column; narrow: boolean; restored: boolean; index: number }) {
+  hidden = false,
+}: {
+  model: AppModel
+  task: TaskRow
+  column: Column
+  narrow: boolean
+  restored: boolean
+  index: number
+  hidden?: boolean
+}) {
   const pack = useActiveThemePackage()
   const mode = useMode()
   const defaultBody =
     column.kind === "browser" ? (
       <Suspense fallback={null}>
-        <BrowserTabs model={model} task={task} column={column} restored={restored} />
+        <BrowserTabs model={model} task={task} column={column} restored={restored} hidden={hidden} />
       </Suspense>
     ) : (
       <div className={SIDE_VIEW}>
@@ -253,7 +264,7 @@ export function ColumnDivider({
     const from = drag.current
     if (!from) return
     const widths = moveDivider(from.widths, index, e.clientX - from.x, COLUMN_MIN_PX)
-    editPanel(taskId, (p) => setWidths(p, widths))
+    editPanel(taskId, (p) => setWidths(p, widths), { persist: false })
   }
   return (
     <div
@@ -265,6 +276,7 @@ export function ColumnDivider({
       onLostPointerCapture={() => {
         drag.current = null
         body.current?.classList.remove("is-resizing")
+        flushPanelsStorage()
       }}
       onDoubleClick={() => editPanel(taskId, resetWidths)}
     />

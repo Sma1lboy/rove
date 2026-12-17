@@ -22,7 +22,7 @@ export function registerBrowserRendererIpc(manager: BrowserManager, allowedOrigi
   handle("rove-browser:bounds", (id: string, bounds: BrowserBounds) => manager.setBounds(id, bounds))
   handle("rove-browser:visible", (id: string, visible: boolean) => manager.setVisible(id, visible))
   handle("rove-browser:nav", (opts: { id: string; url?: string; go?: "back" | "forward" | "reload" }) =>
-    manager.navigate({ ...opts, waitUntil: "none" }),
+    manager.navigate({ ...opts, waitUntil: "none", origin: "renderer" }),
   )
   handle("rove-browser:close-panel", (panelKey: string) => manager.closeByPanelKey(panelKey))
   handle("rove-browser:handoff", (opts: { id: string; owner?: BrowserOwner; reason?: string }) =>
@@ -32,6 +32,7 @@ export function registerBrowserRendererIpc(manager: BrowserManager, allowedOrigi
   handle("rove-browser:evaluate", (id: string, source: string, focus?: boolean) =>
     manager.evaluateInTab(id, source, focus),
   )
+  handle("rove-browser:focus-renderer", () => manager.focusRenderer())
   handle("rove-browser:chrome-profiles", () => listChromeProfilesSafe())
   handle(
     "rove-browser:import-chrome-cookies",

@@ -1,6 +1,8 @@
 import { type CardKind, cardKind, cardLangPending } from "@sma1lboy/rove-core/cards/cards.ts"
-import { Children, Fragment, type ReactNode, createContext, useContext, useMemo } from "react"
+import { Children, Fragment, type MouseEvent, type ReactNode, createContext, useContext, useMemo } from "react"
+import { isLoopbackHost } from "../browser/browser-url.ts"
 import { t } from "../i18n/index.ts"
+import { openActiveBrowser } from "../panels/panel-state.ts"
 import { cn } from "../ui/cn.ts"
 import { CopyButton } from "../ui/copy-button.tsx"
 import { SEARCH_MARK } from "../ui/search.ts"
@@ -32,6 +34,28 @@ export function markText(text: string, needle: string): ReactNode {
 const Rise = createContext(false)
 
 export const MentionsContext = createContext<((href: string) => ReactNode | null) | null>(null)
+export const LocalLinkContext = createContext<((href: string) => boolean) | null>(null)
+
+export function isLocalBrowserHref(href: string): boolean {
+  try {
+    const parsed = new URL(href)
+    return (parsed.protocol === "http:" || parsed.protocol === "https:") && isLoopbackHost(parsed.hostname)
+  } catch {
+    return false
+  }
+}
+
+export function handleLocalBrowserClick(
+  e: Pick<MouseEvent, "metaKey" | "ctrlKey" | "shiftKey" | "altKey" | "button" | "preventDefault">,
+  href: string,
+  open: (url: string) => boolean = openActiveBrowser,
+): boolean {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return false
+  if (!isLocalBrowserHref(href)) return false
+  if (!open(href)) return false
+  e.preventDefault()
+  return true
+}
 const RISE_MS = 420
 
 export function settleRiseByClock(el: HTMLElement | null): (() => void) | undefined {
@@ -77,6 +101,7 @@ function each<T>(items: readonly T[], render: (item: T) => ReactNode): ReactNode
 function InlineView({ nodes, needle }: { nodes: readonly Inline[]; needle: string }): ReactNode {
   const rise = useContext(Rise)
   const mention = useContext(MentionsContext)
+  const openLocal = useContext(LocalLinkContext)
   return each(nodes, (node) => {
     if (node.t === "text") return rise ? riseText(node.v) : markText(node.v, needle)
     if (node.t === "code") return <code className={s.MD_CODE}>{markText(node.v, needle)}</code>
@@ -97,8 +122,18 @@ function InlineView({ nodes, needle }: { nodes: readonly Inline[]; needle: strin
     const badge = mention?.(node.href)
     if (badge) return badge
     if (node.href.startsWith("rove://")) return <InlineView nodes={node.c} needle={needle} />
+    const localHref = isLocalBrowserHref(node.href)
     return (
-      <a className={s.MD_LINK} href={node.href} target="_blank" rel="noopener noreferrer">
+      <a
+        className={s.MD_LINK}
+        href={node.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-local-browser={localHref ? "true" : undefined}
+        onClick={
+          localHref ? (e) => void handleLocalBrowserClick(e, node.href, openLocal ?? openActiveBrowser) : undefined
+        }
+      >
         <InlineView nodes={node.c} needle={needle} />
       </a>
     )

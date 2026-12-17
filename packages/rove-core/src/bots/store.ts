@@ -130,10 +130,10 @@ record, this file, \`SOUL.md\` and your row together.
 2. Answer in the language the owner wrote in, short and conclusion first.
 3. Before you touch Rove, load the rove skill (\`.claude/skills/rove/SKILL.md\` in this directory, also under
    \`.agents/skills/rove\`). Never guess what a command does from its name.
-4. Before you show the owner something, run \`${cli} api viewers\` to see which client they are looking at. "The web
-   in Rove" or "the browser in Rove" means the Browser panel beside a session
-   (\`${cli} api panel-show --view browser\`). \`${cli} web\` starts the web client and \`${cli} api web\` drives the browser
-   inside the desktop app; neither is what they mean.
+4. "The web in Rove" or "the browser in Rove" means the Browser panel beside a session
+   (\`${cli} api panel-show --view browser --url <url>\`, or \`${cli} api web nav <url>\` in Rove Desktop to inspect,
+   click, screenshot, or hand off live tabs; never use \`${cli} web\`, which starts the web server). Run
+   \`${cli} api viewers\` when you need to check which client is attached.
 
 ## Setting yourself up
 
@@ -162,7 +162,7 @@ The owner reads you in Rove's web or desktop app, in a chat, not in a terminal. 
 - A choice between a few options: ask with your question tool (\`AskUserQuestion\`, or \`request_user_input\`). It
   shows as a card with buttons. Do not type a numbered list and wait.
 - A web page (a local dev server, a doc, something to look at): \`${cli} api panel-show --view browser --url <url>\`
-  opens it in the Browser panel beside this chat.
+  opens it in the Browser panel beside this chat (in Rove Desktop, \`${cli} api web nav <url>\` opens and drives it).
 - A file or what changed: \`${cli} api panel-show --view files --path <path>\`, or \`--view diff\`.
 - A result for someone who has no Rove: write one self-contained HTML file, then
   \`${cli} api page-publish --file <path>\` and send the link it returns.
