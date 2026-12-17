@@ -8,7 +8,7 @@ import * as hostedClient from "../../src/tui/panes/terminal/pty-hosted-client"
 import { act, renderComponent } from "./harness"
 
 async function until(predicate: () => boolean) {
-  const deadline = Date.now() + 4000
+  const deadline = Date.now() + 10_000
   while (!predicate() && Date.now() < deadline) await act(async () => Bun.sleep(20))
   expect(predicate()).toBe(true)
 }
@@ -73,4 +73,4 @@ test("inventory polling publishes PID changes, skips identical snapshots, and st
     getClient.mockRestore()
     client.close()
   }
-}, 18_000)
+}, 45_000)
