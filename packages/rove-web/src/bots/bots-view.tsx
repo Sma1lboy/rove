@@ -31,7 +31,8 @@ import { RoleBrowser, RoleFace } from "./bot-role-browser.tsx"
 import { ROLES, roleName, roleToTry } from "./bot-start.ts"
 import { workerErrorBadge } from "./bot-working.tsx"
 import { openNewBot } from "./bots-dialog.tsx"
-import { botMood, botNeedsCount, botStateLabel, isBot, loadBotFace } from "./bots.ts"
+import { botMood, botNeedsCount, botStateLabel, isBot } from "./bots.ts"
+import { loadBotFace } from "./face/face-cache.ts"
 
 function DirectoryRow({ children, open, action }: { children: ReactNode; open?: () => void; action?: ReactNode }) {
   const row = "flex min-w-0 flex-1 items-center gap-3 py-3 text-left"

@@ -8,7 +8,8 @@ import { Button } from "../ui/button.tsx"
 import { DialogShell } from "../ui/dialogs.tsx"
 import { ACTIONS } from "../ui/text.ts"
 import { BotLookPicker } from "./bot-look.tsx"
-import { type BotLook, botFaces, warmBotParts } from "./bots.ts"
+import { type BotLook, warmBotParts } from "./bots.ts"
+import { botFaces } from "./face/face-cache.ts"
 
 const OWNER = "owner"
 const NOBODY = { repo: "" }

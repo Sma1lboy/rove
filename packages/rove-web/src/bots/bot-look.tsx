@@ -24,7 +24,8 @@ import {
 import { Button } from "../ui/button.tsx"
 import { DialogShell } from "../ui/dialogs.tsx"
 import { ACTIONS } from "../ui/text.ts"
-import { ACCS, type BotLook, HAIRS, HAIR_COLORS, botFaces, loadBotFace, visibleLook, warmBotParts } from "./bots.ts"
+import { ACCS, type BotLook, HAIRS, HAIR_COLORS, visibleLook, warmBotParts } from "./bots.ts"
+import { botFaces, loadBotFace } from "./face/face-cache.ts"
 
 const NOBODY = { repo: "" }
 const SCROLL_EPS = 2
