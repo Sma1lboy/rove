@@ -127,7 +127,7 @@ export function webAlignJobs(touched, job, bun, harness) {
     jobs.push(job("web alignment", [chromium, bun(["e2e/web-align.ts"], harness)]))
   if (
     touched.some((f) =>
-      /rove-web\/src\/(bot-group|transcript|remembered|kept|demo\/|ui\/copy-button|markdown-view)|e2e\/web-(chat-open|message-copy|group-)/.test(
+      /rove-web\/src\/(bot-group|transcript|remembered|kept|demo\/|ui\/copy-button|markdown-view)|e2e\/web-(chat-open|message-copy|bot-clear|group-)/.test(
         f,
       ),
     )

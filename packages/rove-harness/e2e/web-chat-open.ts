@@ -1,5 +1,6 @@
 import { resolve } from "node:path"
 import { type Page, chromium } from "@playwright/test"
+import { botClear } from "./web-bot-clear.ts"
 import { groupFind } from "./web-group-find.ts"
 import { groupFollow } from "./web-group-follow.ts"
 import { groupOutbox } from "./web-group-outbox.ts"
@@ -405,6 +406,7 @@ try {
   failures.push(...(await groupFollow(browser, origin, process.env.ROVE_FOLLOW_SHOTS)))
   failures.push(...(await groupOutbox(browser, origin, process.env.ROVE_OUTBOX_SHOTS)))
   failures.push(...(await messageCopy(browser, origin, process.env.ROVE_COPY_SHOTS)))
+  failures.push(...(await botClear(browser, origin)))
 } finally {
   await browser.close()
   server?.kill()

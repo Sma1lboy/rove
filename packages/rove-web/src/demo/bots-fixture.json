@@ -772,6 +772,9 @@
     }
   ],
   "ops": {
+    "commands.list": {
+      "commands": [{ "name": "clear", "source": "builtin", "description": "Start a new conversation" }]
+    },
     "context.usage": {
       "$by": "taskId",
       "B-MOMO": {
