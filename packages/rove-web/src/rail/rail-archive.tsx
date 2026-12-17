@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
 import { t, useLocale } from "../i18n/index.ts"
@@ -11,7 +11,8 @@ import { closeDialog, dialog, toast } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
 import { DialogShell } from "../ui/dialogs.tsx"
 import { Icon } from "../ui/icon.tsx"
-import { RAIL_NAV, railNavRowClass } from "../ui/page.ts"
+import { railNavRowClass } from "../ui/page.ts"
+import { railPickBar } from "../ui/rail.ts"
 import { rowClass } from "../ui/row.ts"
 import { HINT, INPUT } from "../ui/text.ts"
 import { archiveBatch, archivePlan, archiveRisk } from "./archive-batch.ts"
@@ -29,8 +30,11 @@ export function ArchiveButton({
   picked,
   clear,
 }: { model: AppModel; picked: ReadonlySet<string>; clear: () => void }) {
+  const open = picked.size > 0
+  const lastCount = useRef(0)
+  if (open) lastCount.current = picked.size
   return (
-    <div className={RAIL_NAV}>
+    <div className={railPickBar(open)} inert={!open} aria-hidden={!open}>
       <Button
         variant="row"
         className={`rail-nav-row ${railNavRowClass(false)}`}
@@ -44,7 +48,7 @@ export function ArchiveButton({
         }}
       >
         <Icon name="archive" size="md" className="mr-2" />
-        <span>{archiveLabel(picked.size)}</span>
+        <span>{archiveLabel(lastCount.current)}</span>
       </Button>
     </div>
   )
