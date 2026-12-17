@@ -64,6 +64,7 @@ function buildHeadlessResult(o: {
   details: Map<number, ReactNode>
   compacting: boolean
   doingNow: string
+  onTool: boolean
   savedError: string | undefined
   refresh?: () => Promise<void>
 }) {
@@ -149,6 +150,7 @@ function buildHeadlessResult(o: {
       </>
     ),
     status: (headless.working || compacting) && !headless.ask && <LiveStatus text={doingNow} />,
+    onTool: o.onTool,
   }
 }
 
@@ -165,6 +167,7 @@ export function useLiveChat(o: {
   from: number | null
   thread: ReactNode
   status: ReactNode
+  onTool: boolean
   screen: object | null
 } {
   const { model, task, entries, transcript } = o
@@ -227,6 +230,7 @@ export function useLiveChat(o: {
       details,
       compacting,
       doingNow,
+      onTool: !compacting && !!(brief ?? own ?? headless.tool),
       savedError,
       refresh: o.refresh,
     })
@@ -261,5 +265,6 @@ export function useLiveChat(o: {
       </>
     ),
     status: screen && live && screen.working && <LiveStatus text={screen.status?.text ?? ""} />,
+    onTool: false,
   }
 }

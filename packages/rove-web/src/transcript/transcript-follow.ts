@@ -1,4 +1,4 @@
-import { type RefObject, useLayoutEffect } from "react"
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { clock } from "../lib/when.ts"
 
 export function useThreadFollowsGrowth(
@@ -31,6 +31,45 @@ export function useThreadFollowsGrowth(
       list.removeEventListener("toggle", fit, true)
     }
   }, [shown, thread, float, pinned])
+}
+
+export function runningToolInView(list: HTMLElement, bottom: number): boolean {
+  const top = list.getBoundingClientRect().top
+  for (const lead of list.querySelectorAll('[data-tp-part="tool"] [data-row-lead="running"]')) {
+    const { top: a, bottom: b } = lead.getBoundingClientRect()
+    if ((a + b) / 2 > top && (a + b) / 2 < bottom) return true
+  }
+  return false
+}
+
+export function useToolRowSeen(
+  thread: RefObject<HTMLDivElement | null>,
+  float: RefObject<HTMLDivElement | null>,
+  slot: RefObject<HTMLDivElement | null>,
+  onTool: boolean,
+  shown: boolean,
+): boolean {
+  const [seen, setSeen] = useState(false)
+  const check = useRef(() => {})
+  check.current = () => {
+    const list = thread.current
+    const below = slot.current && !slot.current.hidden ? slot.current : float.current?.lastElementChild
+    setSeen(!!list && !!below && onTool && runningToolInView(list, below.getBoundingClientRect().top))
+  }
+  useLayoutEffect(() => check.current())
+  useEffect(() => {
+    const list = thread.current
+    if (!shown || !list) return
+    const run = () => check.current()
+    const watch = new ResizeObserver(run)
+    for (const el of [list, float.current]) if (el) watch.observe(el)
+    list.addEventListener("scroll", run, { passive: true })
+    return () => {
+      watch.disconnect()
+      list.removeEventListener("scroll", run)
+    }
+  }, [shown, thread, float])
+  return seen
 }
 
 export function staysPinned(el: HTMLElement, pinned: boolean, lastTop: number, edge: number): boolean {
