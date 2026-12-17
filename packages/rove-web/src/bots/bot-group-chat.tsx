@@ -7,7 +7,6 @@ import {
 } from "@sma1lboy/rove-core/bots/group.ts"
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { t, useLocale } from "../i18n/index.ts"
-import { everyVisible } from "../lib/every-visible.ts"
 import { requestRemembered, useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { useTaskRepos } from "../mods/pages-kit.ts"
@@ -41,7 +40,7 @@ import { useGroupScroll } from "./bot-group-peek.ts"
 import { forgetSearch } from "./bot-group-search.tsx"
 import { GroupSide, type SideTab, useStepAside } from "./bot-group-side.tsx"
 import { GroupStream, quotedIndex } from "./bot-group-stream.tsx"
-import { groupsChanged } from "./bot-groups.ts"
+import { followGroup, groupsChanged } from "./bot-groups.ts"
 import { loadOwnerFace } from "./bot-owner.tsx"
 
 const SIDE_KEY = "rove.web.group.side"
@@ -106,16 +105,15 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
   const pending = (board.value?.items ?? []).filter((item) => !item.done)
   const boardCount = { todo: pending.filter((item) => item.kind === "todo").length, open: pending.length }
   const threads = useRemembered<Threads>(model, "bots.groupThreads", { id }, { cue: threadCue })
-  useEffect(() => {
-    if (waiting) return everyVisible(writing ? 350 : 900, read.reload)
-    const again = () => {
-      read.reload()
-      board.reload()
-      threads.reload()
-    }
-    window.addEventListener("focus", again)
-    return () => window.removeEventListener("focus", again)
-  }, [waiting, writing, read.reload, board.reload, threads.reload])
+  useEffect(
+    () =>
+      followGroup({ waiting, writing }, read.reload, () => {
+        read.reload()
+        board.reload()
+        threads.reload()
+      }),
+    [waiting, writing, read.reload, board.reload, threads.reload],
+  )
   const threadCounts = new Map((threads.value?.threads ?? []).map((th) => [th.root, th.count]))
 
   useEffect(() => loadOwnerFace(model), [model])
