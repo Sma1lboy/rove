@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.9.342
+
+### Patch Changes
+
+- [#3662](https://github.com/Sma1lboy/rove/pull/3662) [`3c99f0b`](https://github.com/Sma1lboy/rove/commit/3c99f0b719cf361dfad810386f0ab1ae0d1b70e7) **android** Connecting a phone looks and works like an Android app: one Scan button, a scanner with a frame, a hint and a light that passes over codes that are not Rove's, and a "Connecting" screen instead of the browser's error page. When the computer does not answer, the app keeps asking and opens the page by itself once it does. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3661](https://github.com/Sma1lboy/rove/pull/3661) [`8c5074f`](https://github.com/Sma1lboy/rove/commit/8c5074f23c8c94ad249d4a68f282fdbe2a5c8e92) **android** Rove has Home screen widgets: your sessions, and whatever your mods draw (turn one on in Settings > Widgets and Android offers to add it). Switching between two computers now really switches, photos and files you attach arrive, Back shows where it goes, and hold-to-talk and pasting a picture work on a LAN address. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3665](https://github.com/Sma1lboy/rove/pull/3665) [`345575a`](https://github.com/Sma1lboy/rove/commit/345575a4308d97a6dd1d7f85c5979afe6528938b) **cli** `rove api list` exits as soon as it prints when a Windows machine is registered. It used to stay running for minutes whenever another Rove process was using the connection it had opened to that machine. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3656](https://github.com/Sma1lboy/rove/pull/3656) [`cedb944`](https://github.com/Sma1lboy/rove/commit/cedb944293e428a5ebeb69be57ac4bf9a053f070) **cli** `rove api context` no longer lists archived sessions, so a dead archived session can't sit in waiting-on-you and push the sessions that need you past `--limit`. Their open questions still show under gates. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3654](https://github.com/Sma1lboy/rove/pull/3654) [`843e8b8`](https://github.com/Sma1lboy/rove/commit/843e8b8bebbbef0e269b5e215e2513c2db03ce00) **web** Switching a bot to another engine no longer starts its chat over: the earlier messages stay, the next message hands the new engine what was said, and switching back resumes the earlier engine's own conversation. The switch asks first, a busy bot asks you to stop it, and "Earlier conversations" lists the bot's past sessions to resume on their own engine. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3666](https://github.com/Sma1lboy/rove/pull/3666) [`12cb072`](https://github.com/Sma1lboy/rove/commit/12cb07232700efbb9931a68022d1f0e726d1b8c5) **web** A bot's last line in the sidebar, a group's last line, and the said line in a bot's past sessions show the words of a Markdown reply without its `**`, links, list marks or code fences. Plain text such as `snake_case`, `2 * 3` or `*.ts` is unchanged. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3655](https://github.com/Sma1lboy/rove/pull/3655) [`116b016`](https://github.com/Sma1lboy/rove/commit/116b01699fea88c90f5f06ee24c3d7e069d8079e) **web** Switching a bot back to Claude or Magpie now counts as resumed only once the engine itself reports that session as it starts. A resume Claude refuses is rolled back instead of being shown as done until the next message failed. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3641](https://github.com/Sma1lboy/rove/pull/3641) [`e2c408a`](https://github.com/Sma1lboy/rove/commit/e2c408adb7bb1669b2d6b4e5069ce99d75ec730e) **web · ios** Asking a bot to start a team of bots in Rove ("在 Rove 里起这几个 bot" with a post or repository) now makes one bot per role. Before, the request could go to a worker. Each bot still needs its own approval, lead first, and the bot hands over the whole team when the last one is made. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3639](https://github.com/Sma1lboy/rove/pull/3639) [`c40364c`](https://github.com/Sma1lboy/rove/commit/c40364cbc929b39e23e34925805506d6c0fd7aad) **web** A running command shows once. While its row is on screen in the conversation, the line above the message box no longer repeats it; scroll up past it and the line comes back. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3658](https://github.com/Sma1lboy/rove/pull/3658) [`e52b305`](https://github.com/Sma1lboy/rove/commit/e52b30509a5ec649e9affa24dc1c5855956e395d) **ios** The iPhone app's own screens are redone: connecting a computer starts from one Scan QR code button with a viewfinder, a computer that can't be reached opens by itself once it answers, and forgetting a computer asks first. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3659](https://github.com/Sma1lboy/rove/pull/3659) [`dead65d`](https://github.com/Sma1lboy/rove/commit/dead65d83229df0db7ea7463453ed6940aad068e) **ios** Connected through the relay, the iPhone app's Browser panel now opens your computer's localhost pages, with hot reload, element picking and a full-screen view. On a plain LAN address, hold-to-talk and pasting an image work. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3640](https://github.com/Sma1lboy/rove/pull/3640) [`9e29103`](https://github.com/Sma1lboy/rove/commit/9e29103ce63311fded195cf5ee6978e36c505bff) **web** The status line above the message box sits on a solid background, so chat text scrolled under it no longer shows through. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3657](https://github.com/Sma1lboy/rove/pull/3657) [`4da0be5`](https://github.com/Sma1lboy/rove/commit/4da0be51c127e64a91746e6a5c6bf4465a9dbf67) **web · cli** Polish Rove Browser across web, desktop native view, and agent automation: same-origin agent navigations reuse the active tab with path/title labels, same-tab navigation updates in place with a top progress hairline, session switches and Browser toggles preserve live tab state, manual collapse guards prevent yanking the panel open (showing an unread badge instead), localhost errors and frame blocks render dark-mode error cards, desktop native navigation deduplicates IPC and adds live activity/handoff chrome, and Pick/Annotate deliver directly to active terminal or chat sessions. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3664](https://github.com/Sma1lboy/rove/pull/3664) [`274bcc0`](https://github.com/Sma1lboy/rove/commit/274bcc0bf2b27b8fbe9b579801889b8a607bcf64) **tui** Archiving or deleting a session no longer pops an error alert when Rove stops its engine; the terminal app now stays quiet about archived and deleting sessions, the same as the web. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.341
 
 ### Patch Changes
