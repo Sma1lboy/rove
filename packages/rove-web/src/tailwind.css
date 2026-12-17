@@ -32,6 +32,36 @@
   unicode-range: U+23FB-23FE, U+2665, U+26A1, U+2B58, U+E000-F8FF, U+F0000-FFFFD;
 }
 
+/* Maple Mono's CJK glyphs, subset to GB2312 level 1 plus CJK punctuation and fullwidth forms, so Chinese lands exactly two cells wide. One face per @fontsource weight: Chrome drops a weight-range face when an exact one exists. */
+@font-face {
+  font-family: "Maple Mono";
+  src: url("./fonts/maple-mono-cn-regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+3000-303F, U+4E00-9FFF, U+FF00-FFEF;
+}
+@font-face {
+  font-family: "Maple Mono";
+  src: url("./fonts/maple-mono-cn-regular.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+  unicode-range: U+3000-303F, U+4E00-9FFF, U+FF00-FFEF;
+}
+@font-face {
+  font-family: "Maple Mono";
+  src: url("./fonts/maple-mono-cn-bold.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+3000-303F, U+4E00-9FFF, U+FF00-FFEF;
+}
+@font-face {
+  font-family: "Maple Mono";
+  src: url("./fonts/maple-mono-cn-bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+3000-303F, U+4E00-9FFF, U+FF00-FFEF;
+}
+
 /* Monochrome text-presentation terminal symbols (⏺, ⏸, ⏹, spinners, prompt arrows) so Windows/Linux never fall back to color emoji. */
 @font-face {
   font-family: "Rove Terminal Symbols";

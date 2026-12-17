@@ -23,7 +23,7 @@ rove theme import ghostty
 rove theme add https://rove.run/themes/gruvbox.json --use
 ```
 
-Rove bundles four themes: `claude` (default), `conductor`, `skylight`, and `tokyonight`. Eleven more themes and seven packages are hosted at [rove.run/themes](https://rove.run/themes).
+Rove bundles five themes: `claude` (default), `conductor`, `flexoki`, `skylight`, and `tokyonight`. Eleven more themes and seven packages are hosted at [rove.run/themes](https://rove.run/themes).
 
 You can also ask any agent with the Rove skill (for example, "make Rove look like a paper notebook"), or click **Make one with an agent** in web Settings → Appearance. The agent writes the theme and runs `rove theme add --use`.
 

@@ -20,6 +20,7 @@
   "peerDependencies": {
     "react": "^19.0.0",
     "@tabler/icons-react": "^3.55.0",
+    "morphicons": "^2.0.2",
     "react-dom": "^19.0.0",
     "sonner": "^2.0.8",
     "@floating-ui/dom": "^1.8.0",

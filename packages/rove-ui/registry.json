@@ -379,7 +379,7 @@
       "type": "registry:ui",
       "title": "Icon, Chevron and Mark",
       "description": "Icon draws a named icon in five sizes (12, 14, 16, 22, 28px) with the same 1.33px line at every size; Chevron is a fold chevron that turns; Mark is a set of small inline symbols (check, close, more, back\u2026) sized to the text around them.",
-      "dependencies": ["@tabler/icons-react"],
+      "dependencies": ["@tabler/icons-react", "morphicons"],
       "files": [
         {
           "path": "src/icon.tsx",

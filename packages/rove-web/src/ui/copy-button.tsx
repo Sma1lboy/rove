@@ -75,8 +75,6 @@ export function CopiedLabel({ done, children }: { done: boolean; children: React
 
 export function CopyButton({ text, label, icon, children, variant, ...rest }: Props) {
   const { done, copy } = useCopied()
-  const moved = useRef(false)
-  if (done) moved.current = true
   const glyph = <Icon name={done ? "check" : "copy"} size={icon} />
   return (
     <>
@@ -88,15 +86,7 @@ export function CopyButton({ text, label, icon, children, variant, ...rest }: Pr
         {...rest}
         onClick={() => void copy(text)}
       >
-        {children ? (
-          <CopiedLabel done={done}>{children}</CopiedLabel>
-        ) : moved.current ? (
-          <Swap on={done} className="grid place-items-center">
-            {glyph}
-          </Swap>
-        ) : (
-          glyph
-        )}
+        {children ? <CopiedLabel done={done}>{children}</CopiedLabel> : glyph}
       </Button>
       <CopiedNote done={done} />
     </>
