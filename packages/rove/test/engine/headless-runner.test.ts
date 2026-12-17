@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { pastedLines } from "@sma1lboy/rove-core/engine/acp-local/bridge-runner.ts"
 import { parseAcpHeadlessArgs } from "@sma1lboy/rove-core/engine/acp-local/headless.ts"
 import { parseAntigravitySessionModel } from "@sma1lboy/rove-core/engine/antigravity-local/history.ts"
+import { buildClaudeQueryOptions } from "@sma1lboy/rove-core/engine/claude-code-local/headless-runtime.ts"
 import {
   claudeLockedModes,
   handleClaudeSystemMessage,
@@ -234,6 +235,35 @@ describe("headless runner input", () => {
       "compacting:false",
       "note:compaction failed: context empty",
     ])
+  })
+
+  it("a bot's Claude resume is confirmed by the session the engine reports when it starts, before any prompt", () => {
+    const seen: string[] = []
+    const host = {
+      session: (id: string) => seen.push(id),
+      update: () => {},
+      compacting: () => {},
+      compacted: () => {},
+      note: () => {},
+    }
+    handleClaudeSystemMessage({ subtype: "hook_started", hook_event: "PreToolUse", session_id: "other" }, host)
+    handleClaudeSystemMessage({ subtype: "hook_started", hook_event: "SessionStart", session_id: "real-id" }, host)
+    expect(seen).toEqual(["real-id"])
+    const options = (confirmResume: boolean, compactWindow: number | null) =>
+      buildClaudeQueryOptions({
+        args: parseClaudeHeadlessArgs(["--resume", "real-id"]),
+        host: { cwd: "/tmp", note: () => {} } as never,
+        executable: "claude",
+        canUseTool: async () => ({ behavior: "deny", message: "" }),
+        endpoint: {},
+        compactWindow,
+        confirmResume,
+      }).settings
+    expect(options(true, 200000)).toEqual({
+      autoCompactWindow: 200000,
+      hooks: { SessionStart: [{ hooks: [{ type: "command", command: "exit 0" }] }] },
+    })
+    expect(options(false, null)).toBeUndefined()
   })
 
   it("turns Codex contextCompaction notifications into compacting and compacted host calls without duplicating", () => {

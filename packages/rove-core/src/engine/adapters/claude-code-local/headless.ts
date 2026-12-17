@@ -1,7 +1,7 @@
 import { type PermissionMode, type Query, query } from "@anthropic-ai/claude-agent-sdk"
 import { botEndpointEnv } from "../../../bots/endpoint.ts"
 import { listBots } from "../../../bots/store.ts"
-import { claudeArgvForBot } from "../../core/magpie-sessions.ts"
+import { claudeArgvForBot, taskBot } from "../../core/magpie-sessions.ts"
 import {
   HEADLESS_MODES,
   type HeadlessHost,
@@ -79,12 +79,13 @@ export function parseClaudeHeadlessArgs(argv: readonly string[]): ClaudeHeadless
 export function handleClaudeSystemMessage(
   m: Pick<
     SdkMessage,
-    "subtype" | "status" | "compact_result" | "compact_error" | "permissionMode" | "model" | "session_id"
+    "subtype" | "status" | "compact_result" | "compact_error" | "permissionMode" | "model" | "session_id" | "hook_event"
   >,
   host: Pick<HeadlessHost, "session" | "update" | "compacting" | "compacted" | "note">,
 ): string | undefined {
   let model: string | undefined
-  if (m.subtype === "init" && m.session_id) host.session(m.session_id)
+  if ((m.subtype === "init" || (m.subtype === "hook_started" && m.hook_event === "SessionStart")) && m.session_id)
+    host.session(m.session_id)
   if (m.subtype === "init" && typeof m.model === "string" && m.model && !m.model.startsWith("<")) {
     model = m.model
     host.update({ model: m.model })
@@ -231,7 +232,9 @@ export async function runClaudeWith(
 ): Promise<HeadlessSession> {
   const argv = route ? given : claudeArgvForBot(given)
   const args = parseClaudeHeadlessArgs(argv)
-  if (args.resume ?? args.sessionId) host.session((args.resume ?? args.sessionId) as string)
+  const confirmResume = Boolean(args.resume && (route || taskBot()))
+  const pinned = confirmResume ? args.sessionId : (args.resume ?? args.sessionId)
+  if (pinned) host.session(pinned)
 
   const waiting: unknown[] = []
   let wake: (() => void) | null = null
@@ -265,6 +268,7 @@ export async function runClaudeWith(
     endpoint,
     compactWindow,
     route,
+    confirmResume,
   })
   const session = query({ prompt: prompts(), options })
   const modelState: ClaudeModelState = {
