@@ -125,7 +125,13 @@ export function webAlignJobs(touched, job, bun, harness) {
   const chromium = bun(["x", "playwright", "install", "chromium"], harness)
   if (touched.some((f) => f.startsWith("packages/rove-web/src/") || f.includes("e2e/web-align")))
     jobs.push(job("web alignment", [chromium, bun(["e2e/web-align.ts"], harness)]))
-  if (touched.some((f) => /rove-web\/src\/(bot-group|transcript|remembered|kept|demo\/|ui\/copy-button|markdown-view)|e2e\/web-(chat-open|message-copy|group-)/.test(f)))
+  if (
+    touched.some((f) =>
+      /rove-web\/src\/(bot-group|transcript|remembered|kept|demo\/|ui\/copy-button|markdown-view)|e2e\/web-(chat-open|message-copy|group-)/.test(
+        f,
+      ),
+    )
+  )
     jobs.push(job("web chat open", [chromium, bun(["e2e/web-chat-open.ts"], harness)]))
   if (
     touched.some((f) =>
@@ -135,10 +141,22 @@ export function webAlignJobs(touched, job, bun, harness) {
     )
   )
     jobs.push(job("web bot return", [chromium, bun(["e2e/web-bot-return.ts"], harness)]))
-  if (touched.some((f) => /rove-web\/src\/(gate-asks|term-composer|inbox-peek|bot-panel|demo\/)|e2e\/web-bot-asks/.test(f)))
+  if (
+    touched.some((f) =>
+      /rove-web\/src\/(gate-asks|term-composer|inbox-peek|bot-panel|demo\/)|e2e\/web-bot-asks/.test(f),
+    )
+  )
     jobs.push(job("web bot asks", [chromium, bun(["e2e/web-bot-asks.ts"], harness)]))
-  if (touched.some((f) => /rove-ui\/src\/dialog|rove-web\/src\/(ui\/(dialogs|overlay)|bots-dialog|bot-engine-picker)|e2e\/web-overlays/.test(f)))
+  if (
+    touched.some((f) =>
+      /rove-ui\/src\/dialog|rove-web\/src\/(ui\/(dialogs|overlay)|bots-dialog|bot-engine-picker)|e2e\/web-overlays/.test(
+        f,
+      ),
+    )
+  )
     jobs.push(job("web overlays", [chromium, bun(["e2e/web-overlays.ts"], harness)]))
+  if (touched.some((f) => /rove-web\/src\/(rail\/rail-(view|archive|pick)|ui\/rail\.ts)|e2e\/web-rail-pick/.test(f)))
+    jobs.push(job("web rail pick", [chromium, bun(["e2e/web-rail-pick.ts"], harness)]))
   if (touched.some((f) => /widget-(frame|sandbox|card)|rove-bridge\/src\/web-static/.test(f)))
     jobs.push(job("widget sandbox", [chromium, bun(["e2e/widget-sandbox.ts"], harness)]))
   return jobs
