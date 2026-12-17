@@ -33,3 +33,11 @@ test("a clock that only ticked is no change", () => {
   const at = (forMs: number) => list([row("a", { activity: { state: "running", since: 5, forMs } })])
   expect(patchOf(at(100), at(900))).toBeNull()
 })
+
+test("a renamed Webhooks channel reaches open pages as a patch, and an unchanged list sends none", () => {
+  const ch = (name: string) => ({ ...list([row("a")]), inboxChannels: [{ id: "c1", createdAt: "t", name }] })
+  expect(patchOf(ch("old"), ch("old"))).toBeNull()
+  const patch = patchOf(ch("old"), ch("new"))
+  expect(patch?.inboxChannels).toEqual([{ id: "c1", createdAt: "t", name: "new" }])
+  expect(applyTasksPatch(ch("old"), patch as never).inboxChannels).toEqual(ch("new").inboxChannels)
+})

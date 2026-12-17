@@ -134,6 +134,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
       recordInbound(source.marker, {
         connector: "inbox",
         tokenId: source.tokenId,
+        channelCreatedAt: source.createdAt,
         owner: false,
         sender: source.sender,
         ...(source.icon ? { icon: source.icon } : {}),

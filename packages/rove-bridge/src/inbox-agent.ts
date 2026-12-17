@@ -4,7 +4,7 @@ import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/file-watch-t
 import { cachedListBots } from "./feeds/bot-cache.ts"
 import type { BridgeApi } from "./ops/types.ts"
 import { deliverHook } from "./transport/inbox-hook.ts"
-import type { TasksPayload } from "./transport/protocol.ts"
+import type { InboxChannelRow, TasksPayload } from "./transport/protocol.ts"
 
 const CHECK_MS = 30_000
 const MAX_BACKOFF_MS = 60_000
@@ -124,6 +124,13 @@ export function startInboxAgent(
   }
 }
 
+const STAMP = / \d\d-\d\d \d\d:\d\d$/
+
+const autoTitle = (title: string, renamed: { was: string; now: string }): string => {
+  const stamp = STAMP.exec(title)?.[0]
+  return stamp && title === `${renamed.was}${stamp}` ? `${renamed.now}${stamp}` : title
+}
+
 export function withInboxBotRows(
   ops: { tasks(): Promise<TasksPayload> },
   client: Pick<RoveDaemonClient, "request">,
@@ -131,7 +138,12 @@ export function withInboxBotRows(
   changed: () => void,
 ): () => Promise<TasksPayload> {
   let stamp = 0
-  let cache: { key: string; rows: ReadonlySet<string> } | null = null
+  let cache: {
+    key: string
+    rows: ReadonlySet<string>
+    channels: readonly InboxChannelRow[]
+    titles: Readonly<Record<string, { was: string; now: string }>>
+  } | null = null
   startFileWatchTrigger({
     filePath: join(bridgeDir, "inbox.json"),
     debounceMs: 200,
@@ -144,18 +156,34 @@ export function withInboxBotRows(
   return async () => {
     const payload = await ops.tasks()
     const inbox = payload.tasks.filter((row) => row.connector === "inbox").map((row) => row.id)
-    if (inbox.length === 0) return payload
     const bots = cachedListBots().map((bot) => `${bot.id}:${bot.createdAt}:${bot.paused === true}`)
     const key = [stamp, inbox.join(","), bots.join(",")].join("|")
     if (cache?.key !== key) {
-      const reply = await client.request<{ rows: string[] }>("inbox.botRows").catch(() => null)
-      cache = { key, rows: new Set(reply?.rows ?? []) }
+      const reply = await client
+        .request<{
+          rows: string[]
+          channels?: InboxChannelRow[]
+          titles?: Record<string, { was: string; now: string }>
+        }>("inbox.botRows")
+        .catch(() => null)
+      cache = {
+        key,
+        rows: new Set(reply?.rows ?? []),
+        channels: reply?.channels ?? cache?.channels ?? [],
+        titles: reply?.titles ?? {},
+      }
     }
-    const rows = cache.rows
-    if (rows.size === 0) return payload
+    const { rows, channels, titles } = cache
+    const withChannels = channels.length ? { ...payload, inboxChannels: channels } : payload
     return {
-      ...payload,
-      tasks: payload.tasks.map((row) => (rows.has(row.id) ? { ...row, inboxBot: true as const } : row)),
+      ...withChannels,
+      tasks: payload.tasks.map((row) => {
+        const renamed = row.connector === "inbox" ? titles[row.id] : undefined
+        const next = renamed
+          ? { ...row, title: autoTitle(row.title, renamed), label: autoTitle(row.label, renamed) }
+          : row
+        return rows.has(row.id) ? { ...next, inboxBot: true as const } : next
+      }),
     }
   }
 }

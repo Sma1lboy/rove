@@ -1,6 +1,6 @@
 import { externalMessagePrompt } from "../../automations/routine-prompt.ts"
 import { agentPrompt } from "../../stores/inbox/inbox-agent-prompt.ts"
-import type { InboxChannelLike, InboxMessage } from "../../stores/inbox/inbox-messages.ts"
+import { type InboxChannelLike, type InboxMessage, channelOf } from "../../stores/inbox/inbox-messages.ts"
 import {
   type InboxAddress,
   type InboxBotBinding,
@@ -159,7 +159,14 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
   {
     name: "inbox.botRows",
     async handle(_payload, ctx) {
-      return { rows: await botRows(ctx) }
+      const { tokens } = await inboxStore().read()
+      const channels = tokens.map((t) => ({
+        id: t.id,
+        createdAt: t.createdAt,
+        name: t.name,
+        ...(t.icon ? { icon: t.icon } : {}),
+      }))
+      return { rows: await botRows(ctx), channels, titles: await messages().renamedThreads(tokens) }
     },
   },
   {
@@ -364,7 +371,12 @@ export const INBOX_HANDLERS: readonly DaemonRequestHandler[] = [
     name: "inbox.message",
     async handle(payload) {
       const { all } = await threadOf(requireString(payload, "id"))
-      return { ...all.at(-1), messages: all }
+      const { tokens } = await inboxStore().read()
+      const now = all.map((m) => {
+        const c = channelOf(m, tokens) as InboxToken | null
+        return c ? { ...m, now: { name: c.name, ...(c.icon ? { icon: c.icon } : {}) } } : m
+      })
+      return { ...now.at(-1), messages: now }
     },
   },
   {

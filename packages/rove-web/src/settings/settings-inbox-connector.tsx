@@ -17,6 +17,7 @@ import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import { dayClock, weekdayDayClock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { useNarrow } from "../shell/layout.ts"
+import { useStore } from "../store.ts"
 import { dialog, page, toast } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
 import { ConfirmInline } from "../ui/confirm-inline.tsx"
@@ -222,10 +223,11 @@ export function InboxConnector({ model, example }: { model: AppModel; example?: 
     setFailed(null)
     void reload()
   }
-  // biome-ignore lint/correctness/useExhaustiveDependencies: read once per client
+  const channels = useStore(model.inboxChannels)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read again when a channel is added, renamed, given a new icon or revoked anywhere
   useEffect(() => {
     void reload()
-  }, [client])
+  }, [client, channels])
   const act = async (op: string, args: Record<string, unknown> = {}) => {
     setBusy(true)
     try {
