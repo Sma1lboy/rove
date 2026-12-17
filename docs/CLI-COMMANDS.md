@@ -208,12 +208,13 @@ rove inbox rotate [--server URL]
 rove inbox send <url> --pubkey <key> --token <token> [--kind notify|agent] [--text <text>] [--image <file>]...
 ```
 
-Webhooks: events from personal assistants, CI and other apps, through an encrypted token or a webhook (GitHub signed or a private JSON link). `notify` messages from one token share one row under **Webhooks** until handed to an agent; `--agent` tokens can start sessions automatically; `--bot` tokens send every message into that bot's chat ([Routines → the inbox](ROUTINES-INBOX.md#send-a-channel-to-a-bot)).
+Webhooks: events from personal assistants, CI and other apps, through an encrypted token or a webhook (GitHub signed or a private JSON link). `notify` messages from one token share one row under **Webhooks** until handed to an agent; `--agent` tokens can start sessions automatically; `--bot` tokens send every message into that bot's chat ([Send a channel to a bot](ROUTINES-INBOX-BOTS.md)).
 
 ## bot
 
 ```bash
-rove bot create <name> [--id <id>] [--engine <engine>] [--json]
+rove bot create <name> [--prompt <text> | --soul-file <path>] [--hello <text>] [--id <id>] [--engine <engine>] [--model <model>] [--look <json>] [--no-hello] [--json]
+rove bot install <url|path> [--id <id>] [--engine <engine>] [--no-hello] [--json]
 rove bot list [--json]
 rove bot show <id> [--json]
 rove bot open <id> [--json]
@@ -222,7 +223,7 @@ rove bot pause <id>
 rove bot resume <id>
 ```
 
-Standing personal agents, each with a home under `~/.rove/bots/<id>/` and one pinned session ([Bots](./BOTS.md)).
+Standing personal agents, each with a home under `~/.rove/bots/<id>/` and one pinned session ([Bots](./BOTS.md)). `install` takes a [bot package](BOTS-PACKAGES.md).
 
 ## feedback
 
