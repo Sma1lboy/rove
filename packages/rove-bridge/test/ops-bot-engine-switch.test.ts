@@ -19,7 +19,7 @@ const S3 = "33333333-3333-4333-8333-333333333333"
 const saved = { ...switchDeps }
 const savedClaude = chatDeps.claude
 const savedMagpie = sessionDeps.magpie
-const env = { home: process.env.ROVE_HOME_DIR, claude: process.env.CLAUDE_CONFIG_DIR }
+const env = { home: process.env.ROVE_HOME_DIR, claude: process.env.CLAUDE_CONFIG_DIR, user: process.env.HOME }
 let home = ""
 let signals: string[] = []
 let alive = new Set<number>()
@@ -28,6 +28,7 @@ beforeEach(() => {
   home = mkdtempSync(join(tmpdir(), "rove-switch-"))
   process.env.ROVE_HOME_DIR = home
   process.env.CLAUDE_CONFIG_DIR = join(home, "claude")
+  process.env.HOME = join(home, "user")
   signals = []
   alive = new Set()
   Object.assign(switchDeps, {
@@ -53,6 +54,7 @@ afterEach(() => {
   for (const [k, v] of [
     ["ROVE_HOME_DIR", env.home],
     ["CLAUDE_CONFIG_DIR", env.claude],
+    ["HOME", env.user],
   ] as const) {
     if (v === undefined) Reflect.deleteProperty(process.env, k)
     else process.env[k] = v
@@ -290,6 +292,33 @@ test("a Magpie session's recorded route that is gone stays blocked, even if its 
   expect(by[S4]?.model).toBeUndefined()
   expect(by[S5]).toMatchObject({ model: "other-model" })
   expect(by[S5]?.blocked).toBeUndefined()
+})
+
+test("an Antigravity conversation is listed with its own last line, read through its windowed reader", async () => {
+  const id = "f00dbabe0000000000000000000000bb"
+  const agy = join(home, "user", ".gemini", "antigravity-cli")
+  const log = join(agy, "brain", id, ".system_generated", "logs")
+  mkdirSync(log, { recursive: true })
+  mkdirSync(join(agy, "cache"), { recursive: true })
+  const step = (type: string, content: string) => JSON.stringify({ type, created_at: "2026-01-02T00:00:00Z", content })
+  writeFileSync(
+    join(log, "transcript.jsonl"),
+    `${step("USER_INPUT", "<USER_REQUEST>\nsort the photos\n</USER_REQUEST>")}\n${step("PLANNER_RESPONSE", "sorted by date")}\n`,
+  )
+  writeFileSync(
+    join(agy, "cache", "conversation_metadata.json"),
+    JSON.stringify({
+      conversations: {
+        [id]: {
+          summary: { UpdatedAt: "2026-01-02T00:00:00Z", WorkspaceURIs: [`file://${realpathSync(botHome("cody"))}`] },
+        },
+      },
+    }),
+  )
+  const { sessions } = (await rig().op("bots.sessions", {})) as {
+    sessions: { sessionId: string; engine: string; said: string; blocked?: string }[]
+  }
+  expect(sessions.find((s) => s.sessionId === id)).toMatchObject({ engine: "antigravity", said: "sorted by date" })
 })
 
 test("resuming an earlier conversation runs it natively and keeps the one being left", async () => {

@@ -207,6 +207,48 @@ describe("stitched history", () => {
     expect(page.history?.sessionId).toBe(SID(1))
   })
 
+  it("an Antigravity → Claude → Antigravity chat pages by byte, and the resumed Antigravity gets only what Claude heard", async () => {
+    vi.stubEnv("HOME", root)
+    const agy = "f00dbabe0000000000000000000000aa"
+    const file = path.join(
+      root,
+      ".gemini",
+      "antigravity-cli",
+      "brain",
+      agy,
+      ".system_generated",
+      "logs",
+      "transcript.jsonl",
+    )
+    await mkdir(path.dirname(file), { recursive: true })
+    const step = (type: string, content: string) =>
+      `${JSON.stringify({ type, created_at: "2026-01-01T00:00:00Z", content: type === "USER_INPUT" ? `<USER_REQUEST>\n${content}\n</USER_REQUEST>` : content })}\n`
+    await appendFile(file, step("USER_INPUT", "a1") + step("PLANNER_RESPONSE", "a2"))
+    const cut = await size(file)
+    await transcript(SID(2), [record("user", "b1 call the venue"), record("assistant", "b2 called")])
+    await appendFile(file, step("USER_INPUT", "a3") + step("PLANNER_RESPONSE", "a4"))
+    const { antigravityHistoryReader } = await import("@sma1lboy/rove-core/engine/antigravity-local/history.ts")
+    const agyReader = antigravityHistoryReader()
+    const { reader } = counting()
+    const parts: ChainPart[] = [
+      { reader: agyReader, sessionId: agy, to: cut },
+      { reader, sessionId: SID(2) },
+      { reader: agyReader, sessionId: agy, from: cut },
+    ]
+    expect(texts(await read(parts, reader))).toEqual(["a1", "a2", "b1 call the venue", "b2 called", "a3", "a4"])
+
+    const AG = { engine: "antigravity", protocol: "antigravity" }
+    const away = switchedThread(thread([seg(AG, agy)]), cut, A, () => true).thread
+    const spoke = syncedThread(away, { ...A, sessionId: SID(2) })
+    const back = switchedThread(spoke, await size(path.join(dir, `${SID(2)}.jsonl`)), AG, () => true)
+    expect(back.resume?.sessionId).toBe(agy)
+    const handoff = (await buildChainHandoff(back.thread, home)) ?? ""
+    expect(handoff).toContain("b1 call the venue")
+    expect(handoff).toContain("b2 called")
+    expect(handoff).not.toContain("a1")
+    expect(handoff).toContain("resumed")
+  })
+
   it("the handoff block never shows in the chat", async () => {
     const id = "11111111-2222-3333-4444-555555555555"
     const a = await transcript(SID(1), [record("user", "a1")])
