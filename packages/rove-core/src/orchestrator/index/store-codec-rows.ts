@@ -20,7 +20,7 @@ import { coerceAutoFix } from "@sma1lboy/rove-daemon/auto-fix-ci"
 import { SESSION_PR_CAP, canonicalPrUrl } from "@sma1lboy/rove-daemon/daemon/session-prs"
 import { pathSyntax, samePath } from "@sma1lboy/rove-daemon/path-identity"
 import { MAX_NOTES, coerceTodos } from "@sma1lboy/rove-daemon/task-notes"
-import { MULTI_REPO_CAP, REPO_NAME_RE } from "@sma1lboy/rove-daemon/task-tree"
+import { MULTI_REPO_CAP, REPO_NAME_RE, coerceDispatcherGroup } from "@sma1lboy/rove-daemon/task-tree"
 import { isWorkspaceBackendId } from "@sma1lboy/rove-daemon/workspace"
 
 export function coerceTask(value: unknown): Task | null {
@@ -179,7 +179,8 @@ function coerceDispatcher(value: unknown): TaskDispatcher | undefined {
   const v = value as Record<string, unknown>
   if (typeof v.taskId !== "string" || v.taskId.length === 0) return undefined
   if (typeof v.tabId !== "string" || v.tabId.length === 0) return undefined
-  return { taskId: v.taskId, tabId: v.tabId }
+  const group = coerceDispatcherGroup(v.group)
+  return { taskId: v.taskId, tabId: v.tabId, ...(group && { group }) }
 }
 
 function coerceTaskRef(value: unknown, selfId: string): string | undefined {

@@ -29,6 +29,15 @@ test("a thread reply is typing in its own thread only; a main reply is typing in
   expect(turnIn(null, "3.1")).toBeNull()
 })
 
+test("a bot working on its reply with no words out yet counts as busy, so it can be stopped; a judge does not", () => {
+  const quiet = (stage: "reply" | "judge") => ({
+    ...live,
+    replies: [{ id: 1, member: alfred, state: "pending" as const, stage }],
+  })
+  expect(typing(quiet("reply")).map((m) => m.id)).toEqual(["alfred"])
+  expect(typing(quiet("judge"))).toEqual([])
+})
+
 test("only the reply being written carries its own stop, named after that bot", () => {
   const act = { reply() {}, board() {}, reveal() {}, stop() {} }
   const row = (ref: string, stop = true) => {

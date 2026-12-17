@@ -110,7 +110,7 @@ function readTurn(id: string, seq: number): GroupTurn {
   if (!groupBusy(turn)) return turn
   try {
     process.kill(pid, 0)
-    if (Date.now() <= deadline) return turn
+    if (Date.now() <= deadline || turn.replies.some((r) => r.ask)) return turn
   } catch {}
   const { open: _, ...closed } = turn
   const replies = turn.replies.map((r) => (r.state === "pending" ? { ...r, state: "interrupted" as const } : r))
@@ -218,7 +218,7 @@ export function dissolveGroup(id: string, updated: number): void {
   changeGroup(id, updated, (group) => save(meta(id), { ...group, dissolved: group.updated }))
 }
 
-export const GROUP_REPLY_MS = 120_000
+export const GROUP_REPLY_MS = 10 * 60_000
 export const GROUP_THREAD_PAGE = 30
 
 function resolvePost(id: string, post: GroupPost, replyTo?: string, threadOf?: string): GroupPost {

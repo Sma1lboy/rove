@@ -76,6 +76,7 @@ const FULL_TASK: DeepRequired<Omit<Task, "origin" | "repoId" | "workspace">> & {
   dispatcher: {
     taskId: "01ARZ3NDEKTSV4RRFFQ69G5FB1",
     tabId: "tab-1",
+    group: { id: "00000000-0000-4000-8000-000000000001", seq: 2, botId: "scout", thread: "1" },
   },
   parentTaskId: toTaskId("01ARZ3NDEKTSV4RRFFQ69G5FB2"),
   sharesWorkspaceOf: toTaskId("01ARZ3NDEKTSV4RRFFQ69G5FB3"),

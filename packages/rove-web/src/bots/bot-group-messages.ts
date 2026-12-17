@@ -28,13 +28,19 @@ export interface GroupMsg {
   readonly offer?: GroupReply["offer"]
   readonly live?: boolean
   readonly fault?: GroupFault
+  readonly ask?: GroupReply["ask"]
 }
 
 export function typing(turn: GroupTurn | null): GroupMember[] {
   if (!turn || !groupBusy(turn)) return []
   const seen = new Set<string>()
   return turn.replies.flatMap((r) =>
-    r.state === "pending" && r.typing && !seen.has(r.member.taskId) && seen.add(r.member.taskId) ? [r.member] : [],
+    r.state === "pending" &&
+    (r.typing || r.stage === "reply") &&
+    !seen.has(r.member.taskId) &&
+    seen.add(r.member.taskId)
+      ? [r.member]
+      : [],
   )
 }
 
@@ -83,7 +89,7 @@ export function turnMessages(turn: GroupTurn): GroupMsg[] {
   }
   const hidden = uncalledFailures(turn)
   const rows = turn.replies.flatMap((row, i) =>
-    (SHOWN.has(row.state) || writing(row)) && !hidden(row)
+    (SHOWN.has(row.state) || writing(row) || (row.state === "pending" && !!row.ask)) && !hidden(row)
       ? [
           {
             ref: `${turn.seq}.${row.id ?? i + 1}`,
@@ -91,7 +97,8 @@ export function turnMessages(turn: GroupTurn): GroupMsg[] {
             who: row.member,
             state: row.state,
             text: row.text ?? row.partial ?? "",
-            ...(writing(row) && { live: true }),
+            ...((writing(row) || (row.state === "pending" && row.ask)) && { live: true }),
+            ...(row.state === "pending" && row.ask && { ask: row.ask }),
             ...(row.at && { at: row.at }),
             ...(row.board && { board: row.board }),
             ...(row.offer && { offer: row.offer }),

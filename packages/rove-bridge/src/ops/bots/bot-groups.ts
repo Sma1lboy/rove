@@ -7,7 +7,13 @@ import {
   removeBoardItem,
   setBoardDone,
 } from "@sma1lboy/rove-core/bots/group-board.ts"
-import { abortGroupMember, abortGroupTurn, answerGroup, runMember } from "@sma1lboy/rove-core/bots/group-run.ts"
+import {
+  abortGroupMember,
+  abortGroupTurn,
+  answerGroup,
+  answerGroupAsk,
+  runMember,
+} from "@sma1lboy/rove-core/bots/group-run.ts"
 import {
   GROUP_THREAD_PAGE,
   type StartedTurn,
@@ -299,6 +305,22 @@ export const groupOps: OpTable = {
       }
       stopGroupTurn(id, seq)
       abortGroupTurn(id, seq)
+      return { ok: true }
+    },
+  },
+  "bots.groupAnswer": {
+    kind: "write",
+    destructive: false,
+    wraps:
+      "answerGroupAsk: the owner answers the approval or question a bot's group reply is waiting on, by group, message, bot and question id; deny always declines; a question that is no longer open, or another option it does not offer, is refused (BAD_ARGS) and nothing is sent",
+    async run(args) {
+      const id = text(args, "id", 36)
+      const seq = integer(args, "seq")
+      const member = taskId(args, "member")
+      const askId = text(args, "askId", 200)
+      const key = text(args, "key", 200)
+      if (!answerGroupAsk(id, seq, member, askId, key))
+        throw new BridgeError("BAD_ARGS", "That question is no longer open.")
       return { ok: true }
     },
   },

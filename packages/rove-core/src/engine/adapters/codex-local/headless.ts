@@ -14,7 +14,7 @@ import {
   outputTail,
 } from "../../headless/live.ts"
 import { findCodexBinary } from "./binary.ts"
-import { GROUP_POLICY, groupConfig } from "./group-policy.ts"
+import { ASKING_POLICY, GROUP_POLICY, groupConfig } from "./group-policy.ts"
 
 export interface CodexHeadlessArgs {
   readonly resume?: string
@@ -22,10 +22,12 @@ export interface CodexHeadlessArgs {
   readonly effort?: string
   readonly mode: HeadlessMode
   readonly group?: true
+  readonly asksFirst?: true
   readonly prompt?: string
 }
 
 const BYPASS = "--dangerously-bypass-approvals-and-sandbox"
+export const ASKS_FIRST = "--asks-first"
 const VALUE_FLAGS = new Set(["-m", "--model", "-c", "--config", "-a", "--ask-for-approval", "-s", "--sandbox", "-p"])
 
 export function parseCodexHeadlessArgs(argv: readonly string[]): CodexHeadlessArgs {
@@ -34,9 +36,11 @@ export function parseCodexHeadlessArgs(argv: readonly string[]): CodexHeadlessAr
   let effort: string | undefined
   let mode: HeadlessMode = "default"
   let group = false
+  let asksFirst = false
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i] as string
     if (arg === "--group") group = true
+    else if (arg === ASKS_FIRST) asksFirst = true
     else if (arg === BYPASS || arg === "--yolo") mode = "bypassPermissions"
     else if (arg === "--full-auto") mode = mode === "bypassPermissions" ? mode : "auto"
     else if (VALUE_FLAGS.has(arg)) {
@@ -53,6 +57,7 @@ export function parseCodexHeadlessArgs(argv: readonly string[]): CodexHeadlessAr
     ...(model ? { model } : {}),
     ...(effort ? { effort } : {}),
     ...(group ? { mode: "default" as const, group: true as const } : { mode }),
+    ...(asksFirst && !group ? { asksFirst: true as const } : {}),
     ...(rest.length > 0 ? { prompt: rest.join(" ") } : {}),
   }
 }
@@ -266,6 +271,7 @@ export async function approveCodex(host: Pick<HeadlessHost, "ask">, method: stri
 
 interface CodexSessionState {
   readonly group: boolean
+  readonly asksFirst: boolean
   mode: HeadlessMode
   model: string | null
   thread: string
@@ -388,6 +394,7 @@ export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
   const rpc = createCodexRpc(child)
   const state: CodexSessionState = {
     group: args.group === true,
+    asksFirst: args.asksFirst === true,
     mode: args.mode,
     model: args.model ?? null,
     thread: "",
@@ -409,7 +416,8 @@ export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
   )
   rpc.write({ method: "initialized" })
   refreshCodexModels(rpc.call, host)
-  const policy = () => (state.group ? GROUP_POLICY : POLICY[state.mode])
+  const policy = () =>
+    state.group ? GROUP_POLICY : state.asksFirst && state.mode === "default" ? ASKING_POLICY : POLICY[state.mode]
   const config = {
     ...(args.effort ? { model_reasoning_effort: args.effort } : {}),
     ...(state.group ? await orKill(groupConfig(rpc.call, host.cwd)) : {}),

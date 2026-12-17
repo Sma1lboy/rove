@@ -57,7 +57,7 @@ test("the stream shows who said each message, joins runs by one author and never
   expect(joinsPrevious(msgs[1], quoted)).toBe(false)
 })
 
-test("only a bot whose reply has started streaming shows as typing; judging, queued and waiting rows stay idle", async () => {
+test("judging and queued rows stay idle; a reply shows as typing; a stopped or cut row does not", async () => {
   const { typing } = await import("../src/bots/bot-group-messages.ts")
   const base = { seq: 4, text: "q", open: true as const }
   const pending = "pending" as const
@@ -66,7 +66,6 @@ test("only a bot whose reply has started streaming shows as typing; judging, que
     replies: [
       { member: alfred, state: pending, stage: "judge" as const },
       { member: yuzu, state: pending, stage: "queued" as const },
-      { member: alfred, state: pending, stage: "reply" as const },
     ],
   })
   expect(quiet).toEqual([])

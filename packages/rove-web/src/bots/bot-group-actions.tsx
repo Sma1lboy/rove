@@ -104,6 +104,13 @@ export function useGroupActions(args: {
         .finally(reloadBoard),
     reveal: (ref) => void reveal(ref),
     stop: (m) => m.who && stopMember(model, id, m.seq, m.who, reloadRead),
+    answer: (m, key) =>
+      m.who &&
+      m.ask &&
+      void model.client
+        .request("bots.groupAnswer", { id, seq: m.seq, member: m.who.taskId, askId: m.ask.id, key })
+        .catch(() => toast(t("bots.answerGone"), "error"))
+        .finally(reloadRead),
     me: () => openOwnerLook(model),
     boardItems: (ids) => {
       setMarked(ids)

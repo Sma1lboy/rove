@@ -1,5 +1,6 @@
 import { isBuiltinModInstalled } from "../../mods/builtin-mods.ts"
 import { deletionTargets, pickRepos } from "../../task-tree.ts"
+import { coerceDispatcherGroup } from "../../task-tree.ts"
 import type { DaemonTask, TaskDispatcher } from "../contracts/contracts.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
 import { teardownScope } from "../pty/pty-alias.ts"
@@ -62,9 +63,21 @@ function optionalExtraRepos(payload: Record<string, unknown>): { repo: string; b
   })
 }
 
+function dispatcherGroup(payload: Record<string, unknown>): TaskDispatcher["group"] | undefined {
+  const raw = optionalString(payload, "dispatcherGroup")
+  if (!raw) return undefined
+  try {
+    return coerceDispatcherGroup(JSON.parse(raw))
+  } catch {
+    return undefined
+  }
+}
+
 function payloadDispatcher(payload: Record<string, unknown>): TaskDispatcher | undefined {
   const taskId = optionalString(payload, "dispatcherTaskId")
-  return taskId ? { taskId, tabId: optionalString(payload, "dispatcherTabId") || "tab-1" } : undefined
+  if (!taskId) return undefined
+  const group = dispatcherGroup(payload)
+  return { taskId, tabId: optionalString(payload, "dispatcherTabId") || "tab-1", ...(group && { group }) }
 }
 
 function recordAddDispatch(ctx: DaemonHandlerContext, dispatcher: TaskDispatcher | undefined, task: DaemonTask): void {

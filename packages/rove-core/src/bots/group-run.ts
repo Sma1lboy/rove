@@ -1,12 +1,8 @@
-import { execFile } from "node:child_process"
-import { mkdirSync } from "node:fs"
-import { dirname, join } from "node:path"
-import { roveCliInvocation } from "../lib/node/process/invocation.ts"
 import { applyBoard, takeBoardBlock } from "./group-board.ts"
+import { type RunOptions, runMember } from "./group-member.ts"
 import { settleOffer } from "./group-offer.ts"
 import { JUDGE_PART, attached, historyText, judgePrompt, prompt, readVerdict } from "./group-prompt.ts"
 import {
-  GROUP_REPLY_MS,
   type StartedTurn,
   clearStop,
   earlierTurns,
@@ -15,11 +11,9 @@ import {
   saveTurn,
   threadTurns,
 } from "./group-store.ts"
-import { cutReply, textWatch } from "./group-stream.ts"
 import {
   type BotGroup,
   GROUP_CALLS,
-  GROUP_JUDGE_MS,
   GROUP_LIMIT,
   GROUP_PASS,
   GROUP_TURN_MS,
@@ -35,40 +29,11 @@ import {
   quietPost,
   wantsBoard,
 } from "./group.ts"
-import { botEngine } from "./session.ts"
-import { type BotRecord, botsDir } from "./store.ts"
+import type { BotRecord } from "./store.ts"
 
 export { judgePrompt, readVerdict, type Verdict } from "./group-prompt.ts"
 export { textWatch } from "./group-stream.ts"
-
-export interface RunOptions {
-  readonly judge?: boolean
-  readonly signal?: AbortSignal
-  readonly onText?: (soFar: string) => void
-}
-
-export function runMember(group: BotGroup, bot: BotRecord, input: string, opts: RunOptions): Promise<string> {
-  const cwd = join(dirname(botsDir()), "bot-groups", group.id, bot.id)
-  mkdirSync(cwd, { recursive: true, mode: 0o700 })
-  const [cmd = "", ...args] = roveCliInvocation({ sameInstall: true })
-  const { ROVE_TASK_ID: _task, ROVE_TAB_ID: _tab, ...env } = process.env
-  const mode = opts.judge ? ["judge"] : []
-  return new Promise((resolve, reject) => {
-    const child = execFile(
-      cmd,
-      [...args, "_bot-group-reply", botEngine(bot), bot.model ?? "", ...mode],
-      { cwd, env, timeout: opts.judge ? GROUP_JUDGE_MS : GROUP_REPLY_MS, signal: opts.signal },
-      (error, output) => {
-        if (error || !output.trim()) reject(error ?? new Error("Empty reply"))
-        else resolve(cutReply(output))
-      },
-    )
-    const watch = opts.onText && textWatch(opts.onText)
-    if (watch) child.stderr?.on("data", (chunk) => watch(String(chunk)))
-    child.stdin?.on("error", reject)
-    child.stdin?.end(input)
-  })
-}
+export { answerGroupAsk, type RunOptions, runMember } from "./group-member.ts"
 
 const PASSED = new RegExp(`^\\W*${GROUP_PASS}\\W*$`, "i")
 
@@ -81,7 +46,8 @@ const AUTH =
   /not (logged|signed) in|please (run \/login|log ?in|sign in)|auth(entication)? (required|failed)|\b401 unauthori[sz]ed|invalid (api|x-api) key|(oauth )?token (has )?(expired|been revoked)/i
 
 export function groupFault(err: unknown): GroupFault {
-  const e = err as { killed?: boolean; signal?: string; name?: string; message?: string } | null
+  const e = err as { killed?: boolean; signal?: string; name?: string; message?: string; declined?: boolean } | null
+  if (e?.declined) return "declined"
   if (e?.killed && e.signal === "SIGTERM" && e.name !== "AbortError") return "timeout"
   return AUTH.test(e?.message ?? String(err)) ? "auth" : "engine"
 }
@@ -166,6 +132,9 @@ interface GroupTurnContext {
   halted: boolean
   overtime: boolean
   starved: boolean
+  budgetMs: number
+  asks: number
+  pausedAt: number
   readonly spoke: Set<number>
   readonly landed: { by: string; text: string }[]
 }
@@ -202,6 +171,15 @@ function memberSignal(ctx: GroupTurnContext, m: GroupMember): AbortSignal {
   return own.signal
 }
 
+function waitFor(ctx: GroupTurnContext, open: boolean): void {
+  if (open && ctx.asks++ === 0) ctx.pausedAt = Date.now()
+  if (!open && ctx.asks > 0 && --ctx.asks === 0) {
+    const waited = Date.now() - ctx.pausedAt
+    ctx.budgetMs += waited
+    ctx.turn = { ...ctx.turn, deadline: ctx.turn.deadline + waited }
+  }
+}
+
 function putReply(ctx: GroupTurnContext, row: Row, id = ctx.next++): number {
   const at = ctx.turn.replies.findIndex((r) => r.id === id)
   const replies = [...ctx.turn.replies]
@@ -231,6 +209,8 @@ function judgeMember(ctx: GroupTurnContext, member: GroupMember, bot: BotRecord,
     .run(ctx.group, bot, judgePrompt(ctx.group, member, historyText(ctx.earlier, JUDGE_PART), scoped, again), {
       judge: true,
       signal: memberSignal(ctx, member),
+      seq: ctx.turn.seq,
+      ...(ctx.turn.thread && { thread: ctx.turn.thread }),
     })
     .then(
       (out) => readVerdict(out) ?? judgeFailed(bot, `unreadable answer (${out.length} characters)`, "answer"),
@@ -268,7 +248,7 @@ async function runMemberReply(
     if (!partial || now?.state !== "pending" || now.stage !== "reply") return
     if (now.typing && Date.now() - shownAt < SHOW_MS) return
     shownAt = Date.now()
-    putReply(ctx, { ...row, typing: true, partial }, id)
+    putReply(ctx, { ...row, typing: true, partial, ...(now.ask && { ask: now.ask }) }, id)
   }
   const scoped = ctx.root ? { ...ctx.turn, root: ctx.root } : ctx.turn
   let fault: GroupFault = "engine"
@@ -276,11 +256,26 @@ async function runMemberReply(
     .run(ctx.group, bot, prompt(ctx.group, member, historyText(ctx.earlier), scoped, ctx.files, !direct), {
       signal: memberSignal(ctx, member),
       onText,
+      onAsk: (card) => {
+        const now = ctx.turn.replies.find((r) => r.id === id)
+        if (!now || now.state !== "pending") return
+        const { ask: had, ...base } = now
+        if (!had !== !card) waitFor(ctx, card !== null)
+        putReply(ctx, card ? { ...base, ask: card } : base, id)
+      },
+      seq: ctx.turn.seq,
+      ...(ctx.turn.thread && { thread: ctx.turn.thread }),
     })
     .catch((err) => {
       fault = groupFault(err)
       return null
     })
+  const open = ctx.turn.replies.find((r) => r.id === id)
+  if (open?.ask) {
+    waitFor(ctx, false)
+    const { ask: _, ...base } = open
+    putReply(ctx, base, id)
+  }
   if (isTurnStopped(ctx)) return
   const now = ctx.turn.replies.find((r) => r.id === id)
   if (isMemberSkipped(ctx, member)) {
@@ -433,13 +428,21 @@ export async function answerGroup(
     halted: false,
     overtime: false,
     starved: false,
+    budgetMs: budget.ms,
+    asks: 0,
+    pausedAt: 0,
     spoke: new Set<number>(),
     landed: [],
   }
-  const timer = setTimeout(() => {
-    ctx.overtime = true
-    control.abort()
-  }, budget.ms)
+  const began = Date.now()
+  const timer = setInterval(
+    () => {
+      if (ctx.asks > 0 || Date.now() - began < ctx.budgetMs) return
+      ctx.overtime = true
+      control.abort()
+    },
+    Math.min(250, budget.ms),
+  )
   state.settle = (taskId) => {
     for (const r of ctx.turn.replies)
       if (r.state === "pending" && r.stage === "queued" && r.member.taskId === taskId && r.id !== undefined)
@@ -455,7 +458,7 @@ export async function answerGroup(
     if (err === STOP) ended = ctx.overtime ? "fuse" : "stopped"
     else throw err
   } finally {
-    clearTimeout(timer)
+    clearInterval(timer)
     running.delete(key)
     clearStop(group.id, ctx.turn.seq)
     const { open: _, ...rest } = ctx.turn

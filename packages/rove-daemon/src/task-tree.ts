@@ -1,4 +1,4 @@
-import type { TaskExtraRepo, TaskPRStatus } from "./daemon/contracts/contracts.ts"
+import type { TaskDispatcherGroup, TaskExtraRepo, TaskPRStatus } from "./daemon/contracts/contracts.ts"
 import { pathSyntax } from "./path-identity.ts"
 
 export interface TreeTask {
@@ -167,4 +167,12 @@ export function pickRepos(task: RepoTask, only?: string): TaskRepoView[] {
     throw new Error(`UNKNOWN_REPO: no repo named '${only}' in this task (repos: ${all.map((r) => r.name).join(", ")})`)
   }
   return picked
+}
+
+export function coerceDispatcherGroup(value: unknown): TaskDispatcherGroup | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined
+  const g = value as Record<string, unknown>
+  if (typeof g.id !== "string" || !g.id || !Number.isInteger(g.seq) || typeof g.botId !== "string" || !g.botId)
+    return undefined
+  return { id: g.id, seq: g.seq as number, botId: g.botId, ...(typeof g.thread === "string" && { thread: g.thread }) }
 }

@@ -69,7 +69,11 @@ const FULL: DeepRequired<Omit<SerializedTask, "origin">> = {
     title: "linked",
     url: "https://github.com/o/r/issues/7",
   },
-  dispatcher: { taskId: "01ARZ3NDEKTSV4RRFFQ69G5FAX", tabId: "tab-1" },
+  dispatcher: {
+    taskId: "01ARZ3NDEKTSV4RRFFQ69G5FAX",
+    tabId: "tab-1",
+    group: { id: "00000000-0000-4000-8000-000000000001", seq: 2, botId: "scout", thread: "1" },
+  },
   parentTaskId: "01ARZ3NDEKTSV4RRFFQ69G5FAY",
   sharesWorkspaceOf: "01ARZ3NDEKTSV4RRFFQ69G5FAZ",
   cwdSubpath: "packages/app",

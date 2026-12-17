@@ -36,6 +36,15 @@ export async function resolveDispatcherTab(
   daemon: DaemonRpc,
   dispatcher: Dispatcher,
 ): Promise<string | undefined> {
+  if (dispatcher.group)
+    throw new ApiError(
+      `task ${dispatcher.taskId} started this session from a group reply, and replies to a group are not delivered yet`,
+      "DISPATCHER_UNREACHABLE",
+      {
+        dispatcher,
+        hint: `notify the owner with \`${ROVE_PRODUCT_NAME} api notify\`, or address a session explicitly with --task-id/--tab`,
+      },
+    )
   const task = await daemon
     .request<{ task: SerializedTask }>("task.get", { taskId: dispatcher.taskId })
     .then((res) => res.task)

@@ -130,9 +130,17 @@ export interface TaskExtraRepo {
   readonly prStatus?: TaskPRStatus
 }
 
+export interface TaskDispatcherGroup {
+  readonly id: string
+  readonly seq: number
+  readonly botId: string
+  readonly thread?: string
+}
+
 export interface TaskDispatcher {
   readonly taskId: string
   readonly tabId: string
+  readonly group?: TaskDispatcherGroup
 }
 
 export interface ReparentResult {
