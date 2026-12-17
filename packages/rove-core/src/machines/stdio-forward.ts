@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process"
 import { mkdirSync, rmSync } from "node:fs"
-import { type Server, createServer } from "node:net"
+import { type Server, type Socket, createServer } from "node:net"
 import { shQuote } from "@sma1lboy/rove-core/exec/exec-host.ts"
 import type { MachineConfig } from "@sma1lboy/rove-core/machines/registry.ts"
 import {
@@ -49,6 +49,8 @@ function serve(path: string, argv: readonly string[], preamble: boolean): Promis
   const server = createServer((conn) => {
     const [cmd, ...args] = argv
     const child: ChildProcess = spawn(cmd ?? "ssh", args, { stdio: ["pipe", "pipe", "ignore"], windowsHide: true })
+    // Other processes connect here too; relaying for them must not keep a one-shot CLI call running.
+    for (const handle of [conn, child, child.stdin, child.stdout]) (handle as Partial<Socket> | null)?.unref?.()
     conn.pipe(child.stdin as NodeJS.WritableStream)
     const end = () => {
       conn.destroy()
