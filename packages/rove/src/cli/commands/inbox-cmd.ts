@@ -51,7 +51,7 @@ ID is the fixed handle revoke takes: a random ch-<hex> unless --id gives one (lo
 ICON is what a message from the channel shows beside its name: ${INBOX_ICONS.join(", ")} (default inbox).
 --logo FILE.png uses your own picture instead: a PNG of ${LOGO_MIN_SIDE}-${LOGO_MAX_SIDE} pixels on each side, at most
 ${LOGO_MAX_BYTES / 1024} KB; transparency is kept, text and other metadata in the file are dropped. --icon ICON or
---icon default replaces it. Each message keeps the picture it arrived with.`
+--icon default replaces it. Older messages show the new name and picture too.`
 
 class UsageError extends Error {}
 

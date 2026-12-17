@@ -57,6 +57,7 @@ export interface DaemonRuntimeAdapter {
     source: {
       readonly marker: string
       readonly tokenId: string
+      readonly createdAt: string
       readonly sender: string
       readonly icon?: string
       readonly text: string

@@ -229,6 +229,14 @@ export interface TasksPayload {
   readonly attention: readonly AttentionRow[]
   readonly gates: readonly GateRow[]
   readonly archived?: readonly TaskRow[]
+  readonly inboxChannels?: readonly InboxChannelRow[]
+}
+
+export interface InboxChannelRow {
+  readonly id: string
+  readonly createdAt: string
+  readonly name: string
+  readonly icon?: string
 }
 
 export interface TabRow {

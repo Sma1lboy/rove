@@ -30,6 +30,7 @@ export type MessageVia = (
   | {
       readonly connector: "inbox"
       readonly tokenId: string
+      readonly channelCreatedAt?: string
       readonly owner: false
       readonly sender: string
       readonly icon?: string

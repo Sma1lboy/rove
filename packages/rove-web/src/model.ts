@@ -1,5 +1,5 @@
 import { type ModPaneView, parseModUiPayload } from "@sma1lboy/rove-core/lib/mods-core.ts"
-import type { TabRow, TaskRow, TasksPayload } from "rove-bridge/protocol"
+import type { InboxChannelRow, TabRow, TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { applyTasksPatch, isTasksPatch } from "rove-bridge/tasks-patch"
 import { type BridgeClient, BridgeRequestError } from "./bridge.ts"
 import { nextSky } from "./celestial/visits.ts"
@@ -42,6 +42,7 @@ export function selectedLeft(before: readonly TaskRow[], after: readonly TaskRow
 
 export class AppModel {
   readonly tasks: Store<TasksPayload | null> = createStore<TasksPayload | null>(null)
+  readonly inboxChannels: Store<readonly InboxChannelRow[]> = createStore<readonly InboxChannelRow[]>([])
   readonly remote: Store<readonly TaskRow[]> = createStore<readonly TaskRow[]>([])
   readonly tabs: Store<Readonly<Record<string, readonly TabRow[]>>> = createStore({})
   readonly tabsSettled: Store<boolean> = createStore(false)
@@ -306,6 +307,8 @@ export class AppModel {
 
   private acceptTasks(served: TasksPayload, redraw = false): void {
     this.served = served
+    const channels = served.inboxChannels ?? []
+    if (JSON.stringify(channels) !== JSON.stringify(this.inboxChannels.get())) this.inboxChannels.set(channels)
     let payload = served
     for (const [edit, confirmed] of this.edits) {
       const next = edit(payload)

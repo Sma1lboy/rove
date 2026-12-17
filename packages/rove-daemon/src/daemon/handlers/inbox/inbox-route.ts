@@ -95,6 +95,7 @@ export async function routeAccepted(
       await ctx.runtime.deliverToBot(ctx.daemon.socketPath, bot, botChannelPrompt(marker, name, text), {
         marker,
         tokenId: verdict.token.id,
+        createdAt: verdict.token.createdAt,
         sender: name,
         ...(verdict.token.icon ? { icon: verdict.token.icon } : {}),
         text: verdict.text,

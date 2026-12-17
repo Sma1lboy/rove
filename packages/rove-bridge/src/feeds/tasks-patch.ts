@@ -13,6 +13,7 @@ export interface TasksPatch {
   readonly archived?: RowsPatch
   readonly attention?: TasksPayload["attention"]
   readonly gates?: TasksPayload["gates"]
+  readonly inboxChannels?: TasksPayload["inboxChannels"]
 }
 
 const keyOf = (value: unknown): string => JSON.stringify(value, (k, v) => (k === "forMs" ? undefined : v))
@@ -27,6 +28,7 @@ export interface PayloadIndex {
   readonly archived: Section
   readonly attention: string
   readonly gates: string
+  readonly inboxChannels: string
 }
 
 const rowKey = (row: TaskRow): string =>
@@ -43,6 +45,7 @@ export function indexPayload(payload: TasksPayload): PayloadIndex {
     archived: section(payload.archived ?? []),
     attention: keyOf(payload.attention),
     gates: keyOf(payload.gates ?? []),
+    inboxChannels: keyOf(payload.inboxChannels ?? []),
   }
 }
 
@@ -64,7 +67,8 @@ export function diffPayload(
   const archived = diffRows(before.archived, after.archived, payload.archived ?? [])
   const attention = before.attention !== after.attention
   const gates = before.gates !== after.gates
-  if (!tasks && !archived && !attention && !gates) return null
+  const inboxChannels = before.inboxChannels !== after.inboxChannels
+  if (!tasks && !archived && !attention && !gates && !inboxChannels) return null
   return {
     from,
     rev: from + 1,
@@ -72,6 +76,7 @@ export function diffPayload(
     ...(archived ? { archived } : {}),
     ...(attention ? { attention: payload.attention } : {}),
     ...(gates ? { gates: payload.gates ?? [] } : {}),
+    ...(inboxChannels ? { inboxChannels: payload.inboxChannels ?? [] } : {}),
   }
 }
 
@@ -92,6 +97,7 @@ export function applyTasksPatch(base: TasksPayload, patch: TasksPatch): TasksPay
     ...(patch.archived ? { archived: applyRows(base.archived ?? [], patch.archived) } : {}),
     ...(patch.attention ? { attention: patch.attention } : {}),
     ...(patch.gates ? { gates: patch.gates } : {}),
+    ...(patch.inboxChannels ? { inboxChannels: patch.inboxChannels } : {}),
   }
 }
 

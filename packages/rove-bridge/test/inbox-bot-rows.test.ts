@@ -42,7 +42,7 @@ test("rows left to a bot are marked, read again only when inbox.json changes, an
   }
 })
 
-test("no Webhooks rows, no read; a daemon without the op hides nothing", async () => {
+test("the channel list is read once until inbox.json changes; a daemon without the op hides nothing", async () => {
   const dir = mkdtempSync(join(tmpdir(), "rove-inbox-rows-"))
   const asked: string[] = []
   const client = {
@@ -53,8 +53,40 @@ test("no Webhooks rows, no read; a daemon without the op hides nothing", async (
   } as unknown as RoveDaemonClient
   const none = withInboxBotRows({ tasks: async () => payload([row("plain")]) }, client, dir, () => {})
   expect((await none()).tasks).toHaveLength(1)
-  expect(asked).toEqual([])
+  await none()
+  expect(asked).toEqual(["inbox.botRows"])
+  expect((await none()).inboxChannels).toBeUndefined()
   const old = withInboxBotRows({ tasks: async () => payload([row("a", "inbox")]) }, client, dir, () => {})
   expect((await old()).tasks[0]?.inboxBot).toBeUndefined()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test("a renamed channel's thread rows show the new name only where the title is still the automatic one", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "rove-inbox-rows-"))
+  const client = {
+    request: async () => ({
+      rows: [],
+      channels: [{ id: "c1", createdAt: "t", name: "Builds" }],
+      titles: { auto: { was: "build_watch_demo", now: "Builds" }, mine: { was: "build_watch_demo", now: "Builds" } },
+    }),
+  } as unknown as RoveDaemonClient
+  const titled = (id: string, title: string) => ({ ...row(id, "inbox"), title, label: title }) as TaskRow
+  const read = withInboxBotRows(
+    {
+      tasks: async () =>
+        payload([
+          titled("auto", "build_watch_demo 12-16 15:20"),
+          titled("mine", "nightly, watch this"),
+          titled("other", "x 12-16 15:20"),
+        ]),
+    },
+    client,
+    dir,
+    () => {},
+  )
+  const out = await read()
+  expect(out.tasks.map((t) => t.title)).toEqual(["Builds 12-16 15:20", "nightly, watch this", "x 12-16 15:20"])
+  expect(out.tasks.map((t) => t.label)).toEqual(["Builds 12-16 15:20", "nightly, watch this", "x 12-16 15:20"])
+  expect(out.inboxChannels).toEqual([{ id: "c1", createdAt: "t", name: "Builds" }])
   rmSync(dir, { recursive: true, force: true })
 })

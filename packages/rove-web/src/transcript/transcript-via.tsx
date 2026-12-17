@@ -2,7 +2,9 @@ import type { MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
 import { CONN_ICON } from "../connectors/connector-icon.ts"
 import { t } from "../i18n/index.ts"
 import { ChannelMark } from "../inbox/channel-mark.tsx"
+import { channelNow } from "../inbox/channel-now.ts"
 import type { AppModel } from "../model.ts"
+import { useStore } from "../store.ts"
 import { AttachThumbs } from "../ui/attach-thumbs.tsx"
 import { Icon } from "../ui/icon.tsx"
 import * as s from "../ui/transcript.ts"
@@ -17,15 +19,20 @@ export function FileThumbs({ paths }: { paths: readonly string[] }) {
   )
 }
 
-export function ViaLabel({ model, via }: { model: AppModel; via: MessageVia }) {
-  if (via.connector === "inbox")
-    return (
-      <span className={s.CHAT_VIA_CHANNEL} data-tp-part="entry-via" data-owner={false} title={via.sender}>
-        <ChannelMark model={model} icon={via.icon} />
-        <span className="sr-only">{t("transcript.cardVia.inbox")}: </span>
-        <span className="truncate">{via.sender}</span>
-      </span>
-    )
+function InboxVia({ model, via, at }: { model: AppModel; via: MessageVia & { connector: "inbox" }; at?: string }) {
+  const now = channelNow(useStore(model.inboxChannels), { id: via.tokenId, createdAt: via.channelCreatedAt }, at)
+  const name = now?.name ?? via.sender
+  return (
+    <span className={s.CHAT_VIA_CHANNEL} data-tp-part="entry-via" data-owner={false} title={name}>
+      <ChannelMark model={model} icon={now ? now.icon : via.icon} />
+      <span className="sr-only">{t("transcript.cardVia.inbox")}: </span>
+      <span className="truncate">{name}</span>
+    </span>
+  )
+}
+
+export function ViaLabel({ model, via, at }: { model: AppModel; via: MessageVia; at?: string }) {
+  if (via.connector === "inbox") return <InboxVia model={model} via={via} at={at} />
   const icon = via.connector === "mod" ? "puzzle" : CONN_ICON[via.connector]
   return (
     <span

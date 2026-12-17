@@ -69,6 +69,17 @@ export class InboxMessageStore {
     return by
   }
 
+  async renamedThreads(channels: readonly InboxChannelLike[]): Promise<Record<string, { was: string; now: string }>> {
+    const first = new Map<string, InboxMessage>()
+    for (const m of await this.#list()) first.set(m.id, m)
+    const out: Record<string, { was: string; now: string }> = {}
+    for (const [id, m] of first) {
+      const owner = channelOf(m, channels)
+      if (owner && owner.name !== m.from) out[id] = { was: m.from, now: owner.name }
+    }
+    return out
+  }
+
   async threadsOnlyFrom(
     channels: readonly InboxChannelLike[],
     keep: (channel: InboxChannelLike) => boolean,
