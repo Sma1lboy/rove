@@ -4,7 +4,7 @@ Rove for Android is a thin shell around the [web client](WEB.md), matching the [
 
 ![Rove phone layout showing an active session terminal on the left and the mobile Diff view on the right](assets/clients/android-phone-session.png)
 
-Native features in the app: QR scanner, pairing by typed code, Android Keystore-encrypted computer list, microphone permission for hold-to-talk dictation, the camera for photo attachments, file download sharing, an offline demo, and a retry screen when a computer is unreachable.
+Native features in the app: QR scanner, pairing by typed code, Android Keystore-encrypted computer list, Home screen widgets, the microphone for hold-to-talk dictation, the camera and photo picker for attachments, pasting pictures, file download sharing, an offline demo, and a retry screen when a computer is unreachable.
 
 ## Pair and open
 
@@ -25,9 +25,18 @@ Native features in the app: QR scanner, pairing by typed code, Android Keystore-
 
 **Treat a pairing URL like a password.** Anyone holding it can read output, type into engine sessions, and delete sessions. Rotate leaked tokens with `rove --web --rotate-token`.
 
+## Home screen widgets
+
+Touch and hold the Home screen → **Widgets** → **Rove**:
+
+- **Sessions** shows how many sessions need you, failed or are running, and which ones. Tap one to open it.
+- **From your mods** shows what a mod on your computer draws. Turn it on first in the app under Settings → Widgets ([Widgets](MOD-WIDGETS.md#put-it-on-your-android-phone)).
+
+Widgets get new data while the app is open, then keep the last content with its sync time.
+
 ## Limitations
 
-- **Dictation requires HTTPS:** hold-to-talk grants microphone access only to the paired origin and requires HTTPS (relay or tunnel).
+- **Microphone:** only the paired computer's page can use it.
 - **Notifications:** Web Push is not supported inside the Android WebView shell yet, and Android freezes backgrounded apps.
 - **External links and downloads:** external links open in the system browser; downloads open the Android share sheet.
 

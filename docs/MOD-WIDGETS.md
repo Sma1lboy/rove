@@ -1,6 +1,6 @@
 # iPhone widgets
 
-A mod can draw a Home Screen or Lock Screen widget on your iPhone. The content can have nothing to do with Rove: a checklist, a birthday, the plants that need water. A mod may be only a widget, with no page, pane or session.
+A mod can draw a Home Screen or Lock Screen widget on your iPhone or Android phone. The content can have nothing to do with Rove: a checklist, a birthday, the plants that need water. A mod may be only a widget, with no page, pane or session.
 
 You write three files. `rove-mod.toml` declares the widget, a command prints its data, and `layout.json` says how each size looks. The command runs on your computer. The phone only receives the fields you allowed and the layout.
 
@@ -134,6 +134,12 @@ A widget draws and opens; it has no buttons, pictures or fonts of its own.
 4. With more than one, touch and hold the widget → Edit Widget to pick which one it shows.
 
 The phone gets new data while the Rove app is open. After that the widget keeps the last content with its sync time, counts `days` down on its own, and past `max_age_minutes` says the data is out of date. Tapping it opens its switches.
+
+## Put it on your Android phone
+
+1. Pair the phone with this computer ([Android client](ANDROID.md)).
+2. In the Rove app, open Settings → Widgets and turn on the sync switch for the widget. It says "iPhone" on Android too.
+3. Touch and hold the Home screen → **Widgets** → **Rove** → **From your mods**, then pick which one it shows. **From your mods, two lines** is the small Lock screen layout; phones without Lock screen widgets can put it on the Home screen.
 
 ## What leaves your computer
 
