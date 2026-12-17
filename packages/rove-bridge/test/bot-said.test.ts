@@ -25,12 +25,16 @@ test("a bot's line is the last thing either side visibly said; only its own new 
     "<task-notification><summary>x</summary></task-notification>",
   ])
     expect(botSaidOf([bot("Hello"), user(notice)])).toEqual({ text: "Hello" })
-  expect(
-    botSaidOf([
-      bot("Hello"),
-      { role: "user", via: { text: "from slack" }, blocks: [{ type: "text", text: "wrapped" }] },
-    ]),
-  ).toEqual({
+  const via = (v: object): TailMessage => ({ role: "user", via: v, blocks: [{ type: "text", text: "wrapped" }] })
+  expect(botSaidOf([bot("Hello"), via({ text: "build is red", sender: "Webhooks", owner: false })])).toEqual({
+    text: "build is red",
+  })
+  expect(botSaidOf([bot("Hello"), via({ text: "from my phone", owner: true })])).toEqual({
+    text: "from my phone",
+    from: "you",
+  })
+  expect(botSaidOf([bot("Hello"), via({ sender: "x" }), bot(BOT_QUIET)])).toEqual({ text: "Hello" })
+  expect(botSaidOf([bot("Hello"), user("[Rove inbox ch-1 0a1b2c3d-4e5f]\n\nraw"), bot(BOT_QUIET)])).toEqual({
     text: "Hello",
   })
   expect(botSaidOf([])).toEqual({})
@@ -117,7 +121,7 @@ test("a new generation serves only its own read: same reply twice, skipped runni
     await answer(null)
     await answer(null)
     expect(s.answers).toHaveLength(0)
-    expect(await said()).toBeUndefined()
+    expect(await said()).toEqual({ text: "收到" })
   }
 
   s.tabs.set("B1", { id: "tab-1", sessionId: "s2" })
