@@ -266,7 +266,7 @@ test("a bot moves to another headless engine in a fresh conversation on its tab,
   process.env.ROVE_HOME_DIR = home
   createBot({ name: "Cody", engine: "claude" })
   updateBot("cody", { taskId: "T-BOT" })
-  const { api, calls } = fakeApi({ "task.list": () => ({ tasks: [{ id: "T-BOT", vendor: "claude" }] }) })
+  const { api, calls, tabs } = fakeApi({ "task.list": () => ({ tasks: [{ id: "T-BOT", vendor: "claude" }] }) })
   const op = (name: string, args: Record<string, unknown>) => chatOps[name]?.run(args, { api })
   expect(await op("bots.engines", {})).toMatchObject({
     defaultEngine: "claude",
@@ -279,8 +279,12 @@ test("a bot moves to another headless engine in a fresh conversation on its tab,
   const set = calls.find((c) => "rpc" in c && c.rpc === "task.setCommand") as { payload: Record<string, unknown> }
   expect(set.payload).toMatchObject({ taskId: "T-BOT", vendor: "codex" })
   expect(String(set.payload.command)).toContain("_headless codex")
-  const patch = calls.find((c) => "rpc" in c && c.rpc === "tabs.apply") as { payload: { ops: { unset: string[] }[] } }
-  expect(patch.payload.ops[0]?.unset).toContain("sessionId")
+  const patch = calls.find((c) => "rpc" in c && c.rpc === "tabs.apply") as {
+    payload: { ops: { op: string; unset?: string[] }[] }
+  }
+  expect(patch.payload.ops.find((o) => o.op === "patch")?.unset).toContain("sessionId")
+  expect(tabs("T-BOT")?.tabs).toEqual([expect.objectContaining({ id: "tab-1", kind: "engine" })])
+  expect(tabs("T-BOT")?.tabs[0]).not.toHaveProperty("sessionId")
   expect(calls.at(-1)).toMatchObject({ verb: "tab-revive" })
 })
 
