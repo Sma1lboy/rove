@@ -29,6 +29,12 @@ private val Light = RovePalette(
     ink = Color(0xFF3B322A), muted = Color(0xFF7C7266), accent = Color(0xFFC46B48), accentSoft = Color(0x1AC46B48),
     success = Color(0xFF5F8C49), error = Color(0xFFB65742), warning = Color(0xFFB08A2F),
 )
+/** The web's light theme (rove-core `claude.json`), for the shell's own screens, which stand next to the page. */
+private val PageLight = RovePalette(
+    paper = Color(0xFFFAF9F5), surface = Color(0xFFF0EEE6), inset = Color(0xFFEAE7DF), line = Color(0xFFD9D5CC),
+    ink = Color(0xFF1A1917), muted = Color(0xFF5E5953), accent = Color(0xFFB5532F), accentSoft = Color(0x1AB5532F),
+    success = Color(0xFF2E7C4C), error = Color(0xFFAD2F36), warning = Color(0xFF8A6220),
+)
 private val Dark = RovePalette(
     paper = Color(0xFF141413), surface = Color(0xFF1A1917), inset = Color(0xFF2B2A27), line = Color(0xFF3A3835),
     ink = Color(0xFFEAE7DF), muted = Color(0xFFA9A39A), accent = Color(0xFFCC785C), accentSoft = Color(0x24CC785C),
@@ -67,8 +73,14 @@ object Rove {
     }
 }
 
-@Composable fun RoveTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    val p = if (dark) Dark else Light
+@Composable fun RoveTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) =
+    PaletteTheme(if (dark) Dark else Light, dark, content)
+
+/** For the screens around the page: in the light they use the page's own colours. */
+@Composable fun ShellTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) =
+    PaletteTheme(if (dark) Dark else PageLight, dark, content)
+
+@Composable private fun PaletteTheme(p: RovePalette, dark: Boolean, content: @Composable () -> Unit) {
     // Material components (ripples, text selection, dialogs) read these; every slot maps to a token so no M3 default leaks.
     val base = if (dark) darkColorScheme() else lightColorScheme()
     val colors = base.copy(

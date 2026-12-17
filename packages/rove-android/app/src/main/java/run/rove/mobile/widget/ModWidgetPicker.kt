@@ -28,7 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import run.rove.mobile.R
-import run.rove.mobile.ui.RoveTheme
+import run.rove.mobile.ui.ShellTheme
 
 /** Which mod widget one widget on the Home screen shows: asked when it is added, and again from its long-press menu. */
 class ModWidgetPicker : ComponentActivity() {
@@ -60,7 +60,7 @@ class ModWidgetPicker : ComponentActivity() {
 
         enableEdgeToEdge()
         setContent {
-            RoveTheme {
+            ShellTheme {
                 Scaffold(topBar = {
                     TopAppBar(
                         title = { Text(stringResource(R.string.widget_choose)) },

@@ -275,6 +275,8 @@ fun WebShellView(
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                     if (!request.isForMainFrame || isDemo) return
                     state.mainFrameFailed = true
+                    // WebView's own error page spells out the link with its token; TalkBack would read it under the shell's screen.
+                    view.visibility = View.INVISIBLE
                     val now = System.currentTimeMillis()
                     val since = state.failingSince ?: now.also { state.failingSince = it }
                     val msg = error.description?.toString()?.takeIf { it.isNotBlank() } ?: "Unable to connect"
@@ -297,6 +299,7 @@ fun WebShellView(
                     CookieManager.getInstance().flush()
                     if (!state.mainFrameFailed) {
                         state.failingSince = null
+                        view.visibility = View.VISIBLE
                         currentOnLoaded()
                     }
                 }

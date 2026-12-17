@@ -1,13 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="shell_pair_title">Pair a computer</string>
-    <string name="shell_pair_intro">Run rove --web on your computer, then choose how to connect this phone.</string>
+    <string name="shell_pair_title">Connect your computer</string>
+    <string name="shell_pair_intro">Run rove --web on it, then scan the QR code it shows.</string>
     <string name="shell_scan_qr">Scan QR code</string>
-    <string name="shell_scan_qr_detail">Point the camera at the code your computer shows</string>
-    <string name="shell_scan_prompt">Scan the rove --web QR code</string>
-    <string name="shell_enter_code">Enter pairing code</string>
-    <string name="shell_enter_code_detail">Type the 8 characters from Connectors › Show code</string>
-    <string name="shell_or_paste">Or paste the link it prints</string>
+    <string name="shell_scan_prompt">Scan the QR code rove --web shows</string>
+    <string name="shell_enter_code">Enter a pairing code</string>
+    <string name="shell_enter_code_detail">The 8 characters it shows</string>
     <string name="shell_link_label">Pairing link</string>
     <string name="shell_link_placeholder" translatable="false">http://host:7878/#token=…</string>
     <string name="shell_paste">Paste</string>
@@ -17,8 +15,8 @@
     <string name="shell_demo_status">demo · not connected to a computer</string>
     <string name="shell_demo_connect">connect a computer</string>
     <string name="shell_cant_reach">Can\'t reach %1$s</string>
-    <string name="shell_cant_reach_hint">Is rove --web still running on that computer, and is this phone on the same network or tailnet?</string>
-    <string name="shell_retry">Retry</string>
+    <string name="shell_cant_reach_hint">Check that rove --web is running there and this phone is on the same network.</string>
+    <string name="shell_retry">Try again now</string>
     <string name="shell_computers">Computers</string>
     <string name="shell_computer_open">Open now</string>
     <string name="shell_forget">Forget</string>
@@ -27,7 +25,7 @@
     <string name="shell_cancel">Cancel</string>
     <string name="shell_pair_another">Pair another computer</string>
     <string name="shell_two_finger_hint">Hold two fingers on the page to come back here.</string>
-    <string name="shell_details">Details</string>
+    <string name="shell_details">Show details</string>
     <string name="shell_hide_details">Hide details</string>
     <string name="shell_copy_details">Copy details</string>
     <string name="shell_copied">Copied</string>
@@ -46,4 +44,15 @@
     <string name="shell_err_unsupported_scheme">Use an http://, https://, ws://, wss://, or rove:// link.</string>
     <string name="shell_err_missing_token">The pairing link is missing its token.</string>
     <string name="shell_err_unknown_preset">Unknown network preset in pairing link.</string>
+    <string name="shell_paste_link">Paste a link</string>
+    <string name="shell_paste_link_detail">The one rove --web prints</string>
+    <string name="shell_try_demo_detail">Look around without a computer</string>
+    <string name="shell_connecting">Connecting to %1$s</string>
+    <string name="shell_trying_again">Trying again…</string>
+    <string name="shell_close">Close</string>
+    <string name="shell_scan_wrong">Not a Rove code. Scan the one your computer shows.</string>
+    <string name="shell_scan_light">Light</string>
+    <string name="shell_scan_allow">Allow camera</string>
+    <string name="shell_scan_refused">Rove needs the camera to scan the code. You can also go back and type the pairing code.</string>
+    <string name="shell_scan_no_camera">This device has no camera. Go back and type the pairing code.</string>
 </resources>

@@ -88,6 +88,10 @@ object ShellLink {
         }
     }
 
+    /** The link in a QR code, or null for any other code: every one that Rove draws carries a token. */
+    fun scanned(text: String): String? =
+        text.trim().takeIf { link -> runCatching { URI(parse(link).url).rawFragment?.let { queryParam(it, "token") } }.getOrNull()?.isNotEmpty() == true }
+
     fun sameOrigin(a: String, b: String): Boolean {
         val ua = runCatching { URI(a) }.getOrNull() ?: return false
         val ub = runCatching { URI(b) }.getOrNull() ?: return false
