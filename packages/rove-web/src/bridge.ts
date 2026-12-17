@@ -1,3 +1,4 @@
+import { markPerf, perfNow, recordPerf } from "./lib/perf-marks.ts"
 import { forgetToken } from "./relay/auth.ts"
 import { openBridgeSocket, relayed } from "./relay/relay-transport.ts"
 import { type Store, createStore } from "./store.ts"
@@ -32,6 +33,8 @@ export class BridgeRequestError extends Error {
 }
 
 interface Pending {
+  readonly op: string
+  readonly startedAt: number
   readonly resolve: (value: unknown) => void
   readonly reject: (err: Error) => void
   readonly progress?: (line: string) => void
@@ -77,10 +80,13 @@ const COALESCED_OPS = new Set([
   "worktree.legacyAdopted",
 ])
 
+const NOISY_RPC_OPS = new Set(["term.ack", "term.input"])
+
 export class BridgeClient {
   readonly conn: Store<ConnView> = createStore<ConnView>({ state: "connecting", hello: null, failures: 0 })
   private ws: WebSocket | null = null
   private nextId = 1
+  private firstOpenMarked = false
   private readonly pending = new Map<number, Pending>()
   private readonly listeners = new Map<string, Set<(data: unknown) => void>>()
   private readonly openHooks = new Set<() => void>()
@@ -259,6 +265,8 @@ export class BridgeClient {
                 keep: true,
               })
       this.pending.set(id, {
+        op,
+        startedAt: perfNow(),
         resolve: (v) => resolve(v as T),
         reject,
         progress: onProgress,
@@ -282,6 +290,10 @@ export class BridgeClient {
         (hello) => {
           this.clearDeadline()
           this.conn.set({ state: "open", hello, failures: 0 })
+          if (!this.firstOpenMarked) {
+            this.firstOpenMarked = true
+            markPerf("boot:ws-open")
+          }
           this.heardAt = Date.now()
           this.listen()
           for (const hook of this.openHooks) hook()
@@ -350,7 +362,11 @@ export class BridgeClient {
     const pending = this.pending.get(frame.id)
     if (!pending) return
     this.pending.delete(frame.id)
-    if ("ok" in frame && frame.ok === true) {
+    const ok = "ok" in frame && frame.ok === true
+    if (!NOISY_RPC_OPS.has(pending.op)) {
+      recordPerf(`rpc:${pending.op}`, perfNow() - pending.startedAt, { source: ok ? "ok" : "error" })
+    }
+    if (ok) {
       pending.resolve("result" in frame ? frame.result : undefined)
       return
     }

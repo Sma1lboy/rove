@@ -1,6 +1,7 @@
 import type { IssueBoardColumn } from "@sma1lboy/rove-core/state/issue-board.ts"
 import { useEffect, useState } from "react"
 import { t } from "../i18n/index.ts"
+import { recordPerf, startPerf } from "../lib/perf-marks.ts"
 import { recall, remember, replyAge, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { errorMessage, mergeRepos, useTaskRepos } from "../mods/pages-kit.ts"
@@ -54,6 +55,19 @@ export function useBoards(model: AppModel, tick: number) {
   useEffect(() => {
     let live = true
     const c = model.client
+    const hit = recall<readonly Board[]>(model, "kanban.boards")
+    const age = replyAge(model, "kanban.boards")
+    let endOpen: (() => number) | undefined
+    if (hit.value !== undefined && !hit.kept && age !== null && age < BOARDS_FRESH_MS) {
+      recordPerf("cache:read:kanban.boards", 0, { source: "fresh" })
+      recordPerf("view:open:kanban.boards", 0, { source: "fresh" })
+    } else if (hit.value !== undefined) {
+      recordPerf("cache:read:kanban.boards", 0, { source: "stale" })
+      recordPerf("view:open:kanban.boards", 0, { source: "stale" })
+    } else {
+      recordPerf("cache:read:kanban.boards", 0, { source: "miss" })
+      endOpen = startPerf("view:open:kanban.boards", { source: "miss" })
+    }
     const freshOpts = tick === 0 ? { freshMs: BOARDS_FRESH_MS } : undefined
     const repos = (op: string) =>
       requestRemembered<{ repos: string[] }>(c, op, undefined, freshOpts)
@@ -77,6 +91,7 @@ export function useBoards(model: AppModel, tick: number) {
           undefined,
           [...results].sort((a, b) => a.repoRoot.localeCompare(b.repoRoot)),
         )
+        endOpen?.()
         if (!live) return
         setBoards(sorted)
         setStale(false)

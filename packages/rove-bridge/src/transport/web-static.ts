@@ -200,6 +200,8 @@ function buildResponse(
   asset: CachedAsset,
   security: Readonly<Record<string, string>>,
   cacheControl: string,
+  fromRam: boolean,
+  startMs: number,
 ): Response {
   const headers: Record<string, string> = {
     ...security,
@@ -209,24 +211,31 @@ function buildResponse(
   }
   if (asset.compressible) headers.Vary = "Accept-Encoding"
   if (etagMatches(req.headers.get("if-none-match"), asset.etag)) {
+    headers["Server-Timing"] =
+      `static;desc="${fromRam ? "ram-304" : "disk"}";dur=${(performance.now() - startMs).toFixed(2)}`
     return new Response(null, { status: 304, headers })
   }
   let body: Uint8Array = asset.raw
+  let desc = fromRam ? "ram-raw" : "disk"
   if (asset.compressible) {
     const enc = req.headers.get("accept-encoding") ?? ""
     if (asset.br && acceptsEncoding(enc, "br")) {
       headers["Content-Encoding"] = "br"
       body = asset.br
+      if (fromRam) desc = "ram-br"
     } else if (asset.gz && acceptsEncoding(enc, "gzip")) {
       headers["Content-Encoding"] = "gzip"
       body = asset.gz
+      if (fromRam) desc = "ram-gz"
     }
   }
+  headers["Server-Timing"] = `static;desc="${desc}";dur=${(performance.now() - startMs).toFixed(2)}`
   return new Response(req.method === "HEAD" ? null : (body as BodyInit), { headers })
 }
 
 export async function serveWebFile(web: WebRoot, req: Request, relay?: string): Promise<Response | null> {
   if (req.method !== "GET" && req.method !== "HEAD") return null
+  const startMs = performance.now()
   const root = resolve(web.root)
   let pathname: string
   try {
@@ -247,6 +256,8 @@ export async function serveWebFile(web: WebRoot, req: Request, relay?: string): 
         touchAsset(target, cached),
         { ...BASE_HEADERS, "Content-Security-Policy": csp(relay) },
         "public, max-age=31536000, immutable",
+        true,
+        startMs,
       )
     }
   }
@@ -271,6 +282,9 @@ export async function serveWebFile(web: WebRoot, req: Request, relay?: string): 
           "Content-Security-Policy": isFile && pathname === WIDGET_FRAME_PATH ? WIDGET_FRAME_CSP : csp(relay),
         }
 
-  const asset = await loadAsset(path, fileStat ?? undefined)
-  return buildResponse(req, asset, security, cache)
+  const cached = assets.get(path)
+  const fromRam =
+    cached !== undefined && fileStat !== null && cached.mtimeMs === fileStat.mtimeMs && cached.size === fileStat.size
+  const asset = fromRam ? touchAsset(path, cached) : await loadAsset(path, fileStat ?? undefined)
+  return buildResponse(req, asset, security, cache, fromRam, startMs)
 }

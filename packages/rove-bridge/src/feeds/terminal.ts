@@ -8,6 +8,7 @@ import type {
   PtySizeEventPayload,
 } from "@sma1lboy/rove-daemon/daemon/protocol"
 import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty-host"
+import { tracePerf } from "../ops/session/swr-cache.ts"
 import { BridgeError, pushEvent } from "../transport/protocol.ts"
 import { TermFlow } from "./terminal-flow.ts"
 
@@ -97,6 +98,8 @@ export class TerminalForwarder {
     acks = false,
     opts?: { readonly knownLive?: boolean },
   ): Promise<AttachResult> {
+    const trace = process.env.ROVE_PERF_TRACE === "1"
+    const t0 = trace ? performance.now() : 0
     const stream = leafId ? `${taskId}::${tabId}::${leafId}` : `${taskId}::${tabId}`
     if (!opts?.knownLive) {
       const { sessions } = await this.pty
@@ -110,6 +113,7 @@ export class TerminalForwarder {
       if (!session) throw new BridgeError("TAB_NOT_LIVE", `tab ${tabId} has no hosted session`)
       if (!session.alive && session.restored) {
         const peek = await this.pty.request<PtyPeekResult>("pty.peek", { key: stream })
+        if (trace) tracePerf("term.attach", "restored", t0)
         return { stream, alive: false, restored: true, replay: peek.data }
       }
     }
@@ -132,10 +136,13 @@ export class TerminalForwarder {
         })
       entry.pid = open.pid ?? undefined
       entry.offset = Math.max(entry.offset, open.offset ?? 0)
-      if (open.cols !== undefined)
+      if (open.cols !== undefined) {
+        if (trace) tracePerf("term.attach", opts?.knownLive ? "known-live" : "open", t0)
         return { stream, alive: open.alive, replay: open.replay, cols: open.cols, rows: open.rows }
+      }
       const peek = await this.pty.request<PtyPeekResult>("pty.peek", { key: stream, sinceOffset: open.offset })
       if (!size && this.attached.has(stream)) this.poll(stream, peek)
+      if (trace) tracePerf("term.attach", opts?.knownLive ? "known-live-peek" : "open-peek", t0)
       return { stream, alive: open.alive, replay: open.replay, cols: peek.cols, rows: peek.rows }
     } catch (err) {
       this.attached.delete(stream)

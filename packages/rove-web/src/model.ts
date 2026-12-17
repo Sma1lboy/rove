@@ -4,6 +4,7 @@ import { applyTasksPatch, isTasksPatch } from "rove-bridge/tasks-patch"
 import { type BridgeClient, BridgeRequestError } from "./bridge.ts"
 import { nextSky } from "./celestial/visits.ts"
 import { type TasksEdit, provisioned, taskEdit } from "./lib/optimistic.ts"
+import { markPerf, markSessionSwitch, startPerf } from "./lib/perf-marks.ts"
 import { requestRemembered } from "./lib/remembered.ts"
 import { fetchInstalledMods, installedMods } from "./mods/installed-mods.ts"
 import {
@@ -84,10 +85,13 @@ export class AppModel {
     }))
     this.installedMods = createStore(installedMods(client))
     if (cacheBoot) {
+      const endHydrate = startPerf("boot:swr-hydrate")
       const boot = loadBootSnapshot()
       this.tasks.set(boot.tasks)
       this.remote.set(boot.remote)
       this.tabs.set(boot.tabs)
+      const count = (boot.tasks?.tasks.length ?? 0) + boot.remote.length
+      endHydrate({ source: boot.tasks ? "swr" : "miss", detail: { tasks: count } })
     }
     client.onOpen(() => {
       void this.resync()
@@ -157,6 +161,7 @@ export class AppModel {
   }
 
   select(taskId: string, tabId: string | null = null): void {
+    markSessionSwitch(taskId)
     this.onSelect()
     const intent = ++this.selectIntent
     this.preparing.set(null)
@@ -306,6 +311,7 @@ export class AppModel {
   }
 
   private acceptTasks(served: TasksPayload, redraw = false): void {
+    const firstLive = this.served === null
     this.served = served
     const channels = served.inboxChannels ?? []
     if (JSON.stringify(channels) !== JSON.stringify(this.inboxChannels.get())) this.inboxChannels.set(channels)
@@ -322,6 +328,7 @@ export class AppModel {
       this.remote.set(nextRemote)
     }
     this.tasks.set({ ...payload, tasks: payload.tasks.filter((task) => !task.machine) })
+    if (firstLive) markPerf("boot:tasks-live", { detail: { tasks: payload.tasks.length } })
     this.bootPersist.schedule()
     if (selectedLeft(before, payload.tasks, this.selection.get().taskId)) this.leaveForNewTask()
     if (this.pendingSelect && payload.tasks.some((task) => task.id === this.pendingSelect)) {

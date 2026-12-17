@@ -4,6 +4,7 @@ import { currentComputer } from "../machines/computers.ts"
 import { useStore } from "../store.ts"
 import { keepEntry, keptEntries } from "../transcript/kept.ts"
 import { everyVisible } from "./every-visible.ts"
+import { recordPerf, startPerf } from "./perf-marks.ts"
 
 type Source = BridgeClient | { readonly client: BridgeClient }
 
@@ -148,11 +149,12 @@ export function useLastReply<T>(source: Source, op: string, params?: Record<stri
   return useSyncExternalStore(subscribe, read, read)
 }
 
-export function requestRemembered<T>(
+function fetchRemembered<T>(
   source: Source,
   op: string,
-  params?: Record<string, unknown>,
-  opts?: { readonly freshMs?: number },
+  params: Record<string, unknown> | undefined,
+  opts: { readonly freshMs?: number } | undefined,
+  trackPerf: boolean,
 ): Promise<T> {
   const client = clientOf(source)
   const key = keyOf(op, params)
@@ -160,24 +162,60 @@ export function requestRemembered<T>(
     const byKey = replies.get(client)
     const at = fetchedAt.get(client)?.get(key)
     if (byKey?.has(key) && at !== undefined && Date.now() - at < opts.freshMs) {
+      if (trackPerf) {
+        recordPerf(`cache:read:${op}`, 0, { source: "fresh" })
+        recordPerf(`view:open:${op}`, 0, { source: "fresh" })
+      }
       return Promise.resolve(byKey.get(key) as T)
+    }
+  }
+  let endOpen: (() => number) | undefined
+  if (trackPerf) {
+    const hasCached = replies.get(client)?.has(key) || keptReply(op, key) !== undefined
+    if (hasCached) {
+      recordPerf(`cache:read:${op}`, 0, { source: "stale" })
+      recordPerf(`view:open:${op}`, 0, { source: "stale" })
+    } else {
+      recordPerf(`cache:read:${op}`, 0, { source: "miss" })
+      endOpen = startPerf(`view:open:${op}`, { source: "miss" })
     }
   }
   let byKey = inflight.get(client)
   const pending = byKey?.get(key)
-  if (pending) return pending as Promise<T>
+  if (pending) {
+    if (endOpen) {
+      const done = endOpen
+      void pending.then(
+        () => done(),
+        () => {},
+      )
+    }
+    return pending as Promise<T>
+  }
   if (!byKey) {
     byKey = new Map()
     inflight.set(client, byKey)
   }
   const req = client
     .request<T>(op, params)
-    .then((reply) => remember(source, op, params, reply))
+    .then((reply) => {
+      endOpen?.()
+      return remember(source, op, params, reply)
+    })
     .finally(() => {
       if (byKey.get(key) === req) byKey.delete(key)
     })
   byKey.set(key, req)
   return req
+}
+
+export function requestRemembered<T>(
+  source: Source,
+  op: string,
+  params?: Record<string, unknown>,
+  opts?: { readonly freshMs?: number },
+): Promise<T> {
+  return fetchRemembered<T>(source, op, params, opts, true)
 }
 
 export interface Remembered<T> {
@@ -220,9 +258,12 @@ export function useRemembered<T>(
     const forced = forcedRef.current
     forcedRef.current = false
     let live = true
-    const load = (respectFresh: boolean) =>
-      requestRemembered<T>(source, op, params, respectFresh && freshMs ? { freshMs } : undefined).then(
-        (value) => live && setRead({ key, value, failed: false }),
+    const load = (respectFresh: boolean, finishOpen?: () => number) =>
+      fetchRemembered<T>(source, op, params, respectFresh && freshMs ? { freshMs } : undefined, false).then(
+        (value) => {
+          finishOpen?.()
+          if (live) setRead({ key, value, failed: false })
+        },
         (e: unknown) =>
           live &&
           setRead({
@@ -232,19 +273,23 @@ export function useRemembered<T>(
             ...(e instanceof Error && "code" in e && typeof e.code === "string" ? { code: e.code } : {}),
           }),
       )
+    const hit = recall<T>(source, op, params)
     const age = replyAge(source, op, params)
     let staleTimer: ReturnType<typeof setTimeout> | undefined
-    if (!forced && freshMs && age !== null && age < freshMs) {
-      const hit = recall<T>(source, op, params)
-      if (!hit.kept && hit.value !== undefined) {
-        setRead({ key, value: hit.value, failed: false })
-        if (!poll && Number.isFinite(freshMs))
-          staleTimer = setTimeout(() => void load(false), Math.max(100, freshMs - age))
-      } else {
-        void load(false)
-      }
-    } else {
+    if (!forced && freshMs && age !== null && age < freshMs && !hit.kept && hit.value !== undefined) {
+      recordPerf(`cache:read:${op}`, 0, { source: "fresh" })
+      recordPerf(`view:open:${op}`, 0, { source: "fresh" })
+      setRead({ key, value: hit.value, failed: false })
+      if (!poll && Number.isFinite(freshMs))
+        staleTimer = setTimeout(() => void load(false), Math.max(100, freshMs - age))
+    } else if (hit.value !== undefined) {
+      recordPerf(`cache:read:${op}`, 0, { source: "stale" })
+      recordPerf(`view:open:${op}`, 0, { source: "stale" })
       void load(false)
+    } else {
+      recordPerf(`cache:read:${op}`, 0, { source: "miss" })
+      const finishOpen = startPerf(`view:open:${op}`, { source: "miss" })
+      void load(false, finishOpen)
     }
     const stop = poll ? everyVisible(poll, () => void load(false)) : undefined
     return () => {

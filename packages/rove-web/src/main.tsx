@@ -11,6 +11,7 @@ import { browserDeps, reloadOnStaleChunk, watchBridgeVersion } from "./desktop/v
 import { ensureLocale, locale, t } from "./i18n/index.ts"
 import { trapDialogFocus } from "./lib/focus-trap.ts"
 import { longPressOpensMenus } from "./lib/long-press.ts"
+import { installPerfGlobal } from "./lib/perf-marks.ts"
 import { revealScrollbarsOnScroll } from "./lib/scroll-reveal.ts"
 import { installTooltips } from "./lib/tooltip.ts"
 import { followVisualViewport } from "./lib/viewport.ts"
@@ -28,6 +29,7 @@ import { preloadTerminal } from "./terminal/term-pool.ts"
 import { toast } from "./ui.ts"
 
 const localeReady = ensureLocale(locale.get()).catch(() => {})
+installPerfGlobal()
 captureErrors()
 reloadOnStaleChunk()
 applyCachedTheme()
