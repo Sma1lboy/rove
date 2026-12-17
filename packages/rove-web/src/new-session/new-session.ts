@@ -72,6 +72,10 @@ export function repoChipLabel(repos: readonly string[], clones: readonly string[
   return more.length > 0 ? `${name} +${more.length}` : name
 }
 
+export function startsInPlace(worktree: boolean, plain: boolean, picked: number): boolean {
+  return (!worktree || plain) && picked === 1
+}
+
 export function toggleRepo(repos: readonly string[], path: string, cap: number = REPO_CAP): readonly string[] {
   if (repos.includes(path)) return repos.filter((r) => r !== path)
   return repos.length >= cap ? repos : [...repos, path]
