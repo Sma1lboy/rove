@@ -1,6 +1,7 @@
 import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { delimiter, join } from "node:path"
+import { botEngineFlags } from "@sma1lboy/rove-core/bots/session.ts"
 import { acpHeadless } from "@sma1lboy/rove-core/engine/acp-local/headless.ts"
 import { runCodexHeadless } from "@sma1lboy/rove-core/engine/codex-local/headless.ts"
 import { groupEngineArgs } from "@sma1lboy/rove-core/engine/headless/group-reply.ts"
@@ -151,13 +152,23 @@ async function refused(kind: "codex" | "acp", argv: string[], settings: Record<s
 }
 
 const groupCalls = (engine: string) => [
-  groupEngineArgs(engine, undefined, undefined),
+  groupEngineArgs(engine, undefined, "judge"),
   groupEngineArgs(engine, "--yolo", "judge"),
-  [...groupEngineArgs(engine, "some-model", undefined), "--dangerously-bypass-approvals-and-sandbox", "--yolo"],
+  [...groupEngineArgs(engine, "some-model", "judge"), "--dangerously-bypass-approvals-and-sandbox", "--yolo"],
   [...groupEngineArgs(engine, undefined, "judge"), "--dangerously-skip-permissions"],
 ]
 
-describe("a group reply or judge call is limited by the engine adapter, whatever the model or flags", () => {
+describe("a group reply runs with the bot's own private-chat permissions", () => {
+  it("every engine's reply argv is its private chat's, with no group or judge limit", () => {
+    for (const engine of ["claude", "magpie", "codex", "antigravity"]) {
+      const reply = groupEngineArgs(engine, "m1", "reply")
+      expect(reply).toEqual([...botEngineFlags(engine), "--model", "m1"])
+      expect(reply.some((a) => a === "--group" || a === "--judge")).toBe(false)
+    }
+  })
+})
+
+describe("a group judge call is limited by the engine adapter, whatever the model or flags", () => {
   it("Codex: read-only sandbox on the thread and every turn, never asks, no shell, MCP servers off", async () => {
     for (const argv of groupCalls("codex")) {
       const got = await run("codex", argv)
@@ -180,7 +191,7 @@ describe("a group reply or judge call is limited by the engine adapter, whatever
   })
 
   it("Codex: refuses to start, and stops the engine, when its MCP servers cannot be confirmed off", async () => {
-    const got = await refused("codex", groupEngineArgs("codex", undefined, undefined), { FAKE_EMPTY_CONFIG: "1" })
+    const got = await refused("codex", groupEngineArgs("codex", undefined, "judge"), { FAKE_EMPTY_CONFIG: "1" })
     expect(got.failure).toContain("could not be read")
     expect(got.alive).toBe(false)
   })

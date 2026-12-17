@@ -66,9 +66,30 @@ export function resetVerifiedSelfSession(): void {
   selfSessionOnce = undefined
 }
 
+export const GROUP_REPLY_TAB = "group"
+
+async function groupSelf(probe?: SelfSessionProbe): Promise<Dispatcher | null> {
+  const { liveGroupRuns } = await import("@sma1lboy/rove-core/bots/group-run-record.ts")
+  const runs = liveGroupRuns()
+  if (!runs.length) return null
+  try {
+    const p = probe ?? (await realProbe())
+    const { hasAncestor, parsePsSnapshot } = await import("@sma1lboy/rove-core/engine/foreground.ts")
+    const rows = parsePsSnapshot(await p.ps())
+    const run = runs.find(
+      (r) => rows.find((row) => row.pid === r.pid)?.args.includes(r.nonce) && hasAncestor(rows, p.pid, r.pid),
+    )
+    if (!run) return null
+    const group = { id: run.groupId, seq: run.seq, botId: run.botId, ...(run.thread && { thread: run.thread }) }
+    return { taskId: run.botTaskId, tabId: GROUP_REPLY_TAB, group }
+  } catch {
+    return null
+  }
+}
+
 async function resolveSelfSession(env: NodeJS.ProcessEnv, probe?: SelfSessionProbe): Promise<Dispatcher | null> {
   const taskId = env.ROVE_TASK_ID
-  if (!taskId) return null
+  if (!taskId) return groupSelf(probe)
   const tabId = env.ROVE_TAB_ID || "tab-1"
   try {
     const p = probe ?? (await realProbe())
@@ -110,7 +131,11 @@ export async function dispatcherEnvPayload(
 ): Promise<Record<string, string>> {
   const self = await ownSession(daemon, env, probe)
   if (!self) return {}
-  return { dispatcherTaskId: self.taskId, dispatcherTabId: self.tabId }
+  return {
+    dispatcherTaskId: self.taskId,
+    dispatcherTabId: self.tabId,
+    ...(self.group && { dispatcherGroup: JSON.stringify(self.group) }),
+  }
 }
 
 export interface OwnReplyRoute {

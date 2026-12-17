@@ -58,15 +58,17 @@ first time.
    `SOUL.md`, the roster, whether it was mentioned, earlier group turns, what
    it already said this turn, and the replies so far (sizes under Cost). A member asked again (mentioned or not) is told the owner's
    message was already handled, so it only weighs the new
-   replies. The engine adapter runs this bare where it can: Claude gets a
-   one-line system prompt, no tools, no settings sources or MCP servers, one
-   turn, no saved session, low effort. Codex only lowers its reasoning effort.
-   ACP engines get the plain call. 45 s timeout. It must answer one line of
+   replies. The engine adapter limits this call: Claude gets a one-line system
+   prompt, no tools, no settings sources or MCP servers, one turn, no saved
+   session, low effort; Codex runs read-only with approvals never, its shell and
+   MCP servers off, at low reasoning effort; ACP engines stay in their ask-first
+   mode with every permission request cancelled. 45 s timeout. It must answer one line of
    JSON: `{"speak":true|false,"why":"<category>"}` with `why` one of `asked`,
    `expertise`, `adds`, `answer`, `covered`, `not-mine`, `nothing-new`.
    Anything else counts as a failed judgment, never as "speak".
 2. *Reply.* A mentioned bot, or one that chose to speak, gets the full reply
-   call.
+   call: the bot's private-chat engine flags and kept permission mode, with its
+   tools, skills and MCP servers (see "A reply is the bot at work" below).
 
 **The conversation runs until nobody has anything new.** After the owner's
 message mentioned members answer first, then every other available member
@@ -82,7 +84,10 @@ new reply, the turn ends on its own. Only the owner starts a turn; bot text
 never starts a new one.
 
 **A resource fuse, not a round count.** A turn stops after 24 engine calls or
-10 minutes, whichever comes first, and says so. The call count is checked
+30 minutes of work, whichever comes first, and says so; a reply on its own
+stops after 10 minutes of work. Time a reply spends waiting for the owner to
+answer its question counts toward neither, and the turn's saved deadline moves
+by the same wait, so a reader never sees the turn released while it waits. The call count is checked
 before a judgment and again before the reply it leads to; the time limit kills
 the call in flight. It caps runaway back-and-forth;
 it does not decide who speaks or how often.
@@ -340,11 +345,38 @@ saves it on the row as `partial` with `typing`, and the page polls every
 far a prefix of `PASS` are not shown. Stopping a reply keeps `partial` as
 its text with state `stopped`.
 
-**A Claude reply is a bare call.** `--group` runs the Agent SDK with
-`settingSources: []`, `tools: []`, one turn and no saved session, so it
-starts in about a second and starts none of the owner's MCP servers. The
-prompt tells the bot it has no tools and not to say so unless asked for
-something only a tool could do.
+**A reply is the bot at work.** The owner's correction: "群里权限我当然允许他们
+写文件呀", "理论上都是类似单独bot的agent". `_bot-group-reply` runs the bot's
+private-chat argv (`botEngineFlags`) and restores the mode kept for its private
+tab (`restoreKeptMode`); only the judge keeps the limits above. Its folder is
+`bot-groups/<group>/<bot>/<thread or main>` with an `AGENTS.md` made of the
+bot's own `AGENTS.md` plus group rules (read `SOUL.md` and `MEMORY.md` from
+home, never private history or other groups; repository work goes to a
+`rove api add` session), and its skills linked in.
+
+Approvals and questions: the child queues `host.ask` cards one at a time, gives
+each a unique id, and writes it to stderr as `GROUP_ASK_MARK` plus base64; a
+close frame names the id it closes, so a late close cannot clear the next card.
+`runMember` keeps the open card per group, message and bot, the run loop puts
+it on the row as `ask`, and the page draws the private chat's card under the
+bot's line. `bots.groupAnswer` takes group, message, bot, card id and key and
+refuses any other card, a key it does not offer, or a card already answered;
+guest links cannot reach it, and no bot or message text can. The answer goes to
+the child on stdin.
+
+Stop: the child runs in its own process group; Stop, the time limits and
+`bots.groupStop` snapshot its process tree and signal the group and every
+descendant, TERM then KILL. A session the bot started with `rove api add` runs
+under the daemon, not under the reply, and keeps going.
+
+Identity: while a reply runs, `~/.rove/group-runs/<pid>.json` records
+the bot, its session, the group, message and thread, and a nonce that is also
+on the child's command line. `rove api` counts as that bot only if that pid is
+its ancestor and the ancestor's command line carries the nonce, so a stale file
+or a reused pid proves nothing; the message text never sets it. A session it
+starts gets `dispatcher.group`; reports back to a group are not wired yet, so
+a worker's reply to such a dispatcher is refused instead of reaching the bot's
+private chat.
 
 **Context is 60 messages or 48 KB**, with replies older than the four newest
 messages cut to 1,200 characters, instead of eight messages.
@@ -561,7 +593,7 @@ The owner's own case: "mock几个任务", the bot listed tasks and asked whether
 put them up, the owner said "放呗", both bots said they could not, and the board
 stayed empty. Three causes, all in code: a bot's ```board block was applied only
 when the owner's message matched a keyword list (`wantsBoard`), the prompt told
-bots the board was not theirs, and group bots have no tools.
+bots the board was not theirs, and group bots had no tools then.
 
 What changed:
 
@@ -586,7 +618,7 @@ What changed:
   preview and the send come from one expression. Nothing a bot writes can
   reach this op.
 
-Left out on purpose: bots get no tools and cannot hand off; a yes is read by a
+Left out on purpose: bots cannot hand off through the board; a yes is read by a
 word list, with the buttons as the way through when it does not match; a
 hand-off to a session records that the message was sent, not that the work was
 done; sessions on another computer are refused.

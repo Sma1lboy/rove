@@ -1,3 +1,5 @@
+import type { HeadlessAsk } from "../engine/headless/live.ts"
+
 export interface GroupMember {
   readonly id: string
   readonly taskId: string
@@ -39,6 +41,7 @@ export interface GroupReply {
   readonly offer?: GroupOffer
   readonly text?: string
   readonly round?: number
+  readonly ask?: HeadlessAsk
 }
 
 export interface GroupOffer {
@@ -56,6 +59,7 @@ export interface GroupTook {
 }
 
 export const GROUP_TEXT_MARK = "\u0000rove-group-added:"
+export const GROUP_ASK_MARK = "\u0000rove-group-ask:"
 export const GROUP_PASS = "PASS"
 
 export interface GroupFile {
@@ -138,7 +142,7 @@ export interface GroupThread {
 export const GROUP_LIMIT = 6
 export const GROUP_MESSAGE_LIMIT = 12000
 export const GROUP_CALLS = 24
-export const GROUP_TURN_MS = 10 * 60_000
+export const GROUP_TURN_MS = 30 * 60_000
 export const GROUP_JUDGE_MS = 45_000
 export const GROUP_QUEUE = 5
 export const GROUP_FILES = 5

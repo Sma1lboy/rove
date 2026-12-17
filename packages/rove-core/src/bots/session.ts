@@ -47,9 +47,13 @@ const quoted = (word: string): string => (SAFE_SHELL_WORD.test(word) ? word : qu
 export const botEngine = (bot: Pick<BotRecord, "engine">): string =>
   !bot.engine || isLegacy(bot.engine) ? DEFAULT_BOT_ENGINE : bot.engine
 
-export function botCommand(engine: string): string {
+export function botEngineFlags(engine: string): string[] {
   const bypass = engineSpec(sessionProtocol(engine)).permissionBypass?.present[0]
-  return [...roveCliInvocation({ sameInstall: true }), HEADLESS_SUBCOMMAND, engine, ...(bypass ? [bypass] : [])]
+  return bypass ? [bypass] : []
+}
+
+export function botCommand(engine: string): string {
+  return [...roveCliInvocation({ sameInstall: true }), HEADLESS_SUBCOMMAND, engine, ...botEngineFlags(engine)]
     .map(quoted)
     .join(" ")
 }

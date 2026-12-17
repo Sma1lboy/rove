@@ -12,6 +12,7 @@ import { BotAvatar } from "../bot-avatar.tsx"
 import { t } from "../i18n/index.ts"
 import { clock } from "../lib/when.ts"
 import { MarkdownView } from "../transcript/markdown-view.tsx"
+import { ScreenBlocks } from "../transcript/screen-chat-view.tsx"
 import { type MenuItem, menu, toast } from "../ui.ts"
 import { memberTone } from "../ui/bot.ts"
 import { Button } from "../ui/button.tsx"
@@ -25,6 +26,8 @@ import { type GroupMsg, judgeFailures } from "./bot-group-messages.ts"
 import { OfferCard } from "./bot-group-offer.tsx"
 import { OwnerAvatar } from "./bot-owner.tsx"
 
+const NO_DETAILS: ReadonlyMap<number, ReactNode> = new Map()
+
 export interface StreamActions {
   readonly reply: (m: GroupMsg) => void
   readonly boardItems?: (ids: readonly string[]) => void
@@ -32,6 +35,7 @@ export interface StreamActions {
   readonly board: (m: GroupMsg) => void
   readonly reveal: (ref: string) => void
   readonly stop?: (m: GroupMsg) => void
+  readonly answer?: (m: GroupMsg, key: string) => void
   readonly me?: () => void
   readonly offer?: (m: GroupMsg, picks: readonly number[] | null) => void
   readonly hand?: (m: GroupMsg) => void
@@ -253,6 +257,22 @@ export function Row(props: {
           </Button>
         )}
         <Body m={m} />
+        {m.ask && act.answer && (
+          <div data-group-ask={m.ask.id}>
+            <ScreenBlocks
+              blocks={[]}
+              details={NO_DETAILS}
+              menu={{
+                title: m.ask.title,
+                tabs: m.ask.steps?.map((step, i) => ({ ...step, keys: `step:${i}` })),
+                body: m.ask.body,
+                options: m.ask.options.map((option) => ({ ...option, keys: option.key })),
+              }}
+              skip={m.ask.options.some((option) => option.key === "deny") ? undefined : "deny"}
+              onAnswer={(key) => act.answer?.(m, key)}
+            />
+          </div>
+        )}
         {m.files && m.files.length > 0 && <Files files={m.files} />}
         {m.offer && act.offer && <OfferCard m={m} room={act.room} take={(picks) => act.offer?.(m, picks)} />}
         {(quoted.length > 0 || threaded > 0 || (m.board?.length ?? 0) > 0 || sent.length > 0) && (

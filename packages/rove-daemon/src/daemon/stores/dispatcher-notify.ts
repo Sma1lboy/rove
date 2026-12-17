@@ -17,7 +17,7 @@ export async function pasteToDispatcher(
   opts: { readonly skipWhenRateLimited?: boolean; readonly to?: DaemonTask["dispatcher"] } = {},
 ): Promise<boolean> {
   const to = opts.to ?? worker.dispatcher
-  if (!to || to.taskId === worker.id) return false
+  if (!to || to.taskId === worker.id || to.group) return false
   const seat = ctx.orch.getTask(to.taskId)
   if (!seat || seat.deletion || !seat.worktreePath) return false
   const state = ctx.activity.stateOf(to.taskId, to.tabId)
