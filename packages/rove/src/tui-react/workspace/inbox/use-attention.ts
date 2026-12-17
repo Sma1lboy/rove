@@ -68,6 +68,7 @@ export function useAttention(args: {
       const target = targets.get(key)
       if (!target || target.taskId === selectedId) continue
       const task = taskById.get(target.taskId)
+      if (task?.archived === true || task?.deletion) continue
       const project = task ? sidebarProjectLabel(task.repo, repos) : ""
       const tab = target.tabId ? knownTaskTab(kv, target.taskId, target.tabId) : undefined
       const tabLabel = tab ? tabTitleStable(tab, task?.vendor ?? DEFAULT_TASK_VENDOR) : ""

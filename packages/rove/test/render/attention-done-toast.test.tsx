@@ -69,14 +69,14 @@ function task(id: string): Task {
 
 let pushEdge: () => void = () => {}
 
-function AttentionScaleProbe(props: { tasks: Task[]; notif: NotificationsContext }) {
+function AttentionScaleProbe(props: { tasks: Task[]; notif: NotificationsContext; next?: TaskEngineState }) {
   const [engineState, setEngineState] = useState<ReadonlyMap<string, TaskEngineState>>(
     () => new Map([["task-1", { state: "idle", at: 1 }]]),
   )
   const inboxItems: AttentionInboxItem[] = []
   useEffect(() => {
-    pushEdge = () => setEngineState(new Map([["task-1", { state: "turn_complete", at: 2 }]]))
-  }, [])
+    pushEdge = () => setEngineState(new Map([["task-1", props.next ?? { state: "turn_complete", at: 2 }]]))
+  }, [props.next])
   useAttention({
     tasks: props.tasks,
     engineState,
@@ -101,4 +101,39 @@ test("an idle → turn_complete edge fires a done toast for that task", async ()
   })
   await act(async () => {})
   expect(calls).toEqual([expect.objectContaining({ kind: "done", taskId: "task-1" })])
+})
+
+test("a session archived or being deleted raises no alert when its engine stops", async () => {
+  const shelved: Task[] = [
+    { ...task("task-1"), archived: true },
+    { ...task("task-1"), deletion: { phase: "running", force: false, requestedAt: "2026-08-01T00:00:00.000Z" } },
+  ]
+  for (const stopped of shelved) {
+    const { notif, calls } = notifSpy()
+    await renderComponent(<AttentionScaleProbe tasks={[stopped]} notif={notif} next={{ state: "dead", at: 2 }} />, {
+      width: 80,
+      height: 24,
+    })
+    await act(async () => {
+      pushEdge()
+    })
+    await act(async () => {})
+    expect(calls).toHaveLength(0)
+  }
+})
+
+test("an unarchived session whose engine dies still raises an error alert", async () => {
+  const { notif, calls } = notifSpy()
+  await renderComponent(
+    <AttentionScaleProbe tasks={[task("task-1")]} notif={notif} next={{ state: "dead", at: 2 }} />,
+    {
+      width: 80,
+      height: 24,
+    },
+  )
+  await act(async () => {
+    pushEdge()
+  })
+  await act(async () => {})
+  expect(calls).toEqual([expect.objectContaining({ kind: "error", taskId: "task-1" })])
 })
