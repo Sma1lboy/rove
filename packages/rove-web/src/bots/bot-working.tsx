@@ -44,7 +44,7 @@ export function workerErrorBadge(row: TaskRow, live?: WorkerLiveMap): { label: s
   return { label: botAttentionLabel(status), tone: warning ? TONE.warning : TONE.attention }
 }
 
-export function WhenTime({ iso }: { iso: string }) {
+export function WhenTime({ iso, clockOnly = false }: { iso: string; clockOnly?: boolean }) {
   const intl = useLocale() === "zh" ? "zh-CN" : "en-US"
   const at = new Date(iso)
   const today = new Date()
@@ -52,7 +52,8 @@ export function WhenTime({ iso }: { iso: string }) {
     <time dateTime={iso} title={at.toLocaleString(intl)}>
       {clock(at)}
       {at.toDateString() !== today.toDateString() && (
-        <span className="block">
+        <span className={clockOnly ? "sr-only" : "block"}>
+          {clockOnly && " "}
           {at.toLocaleDateString(intl, {
             month: "short",
             day: "numeric",
