@@ -61,13 +61,12 @@ struct WebShellView: UIViewRepresentable {
         config.userContentController.add(context.coordinator, name: "shell")
         // Composer attachment button (`native-attach.ts`): opens the native sheet with recent photos, camera and files.
         config.userContentController.add(context.coordinator, name: "attach")
-        // A LAN `http://` page is no secure context, so WebKit leaves out `navigator.clipboard` and every Copy in
-        // the page throws; give it a `writeText` that lands on the iOS pasteboard. `read` (terminal paste) stays out.
-        config.userContentController.addUserScript(WKUserScript(source: """
-            if (!navigator.clipboard) Object.defineProperty(navigator, 'clipboard', { value: {
-              writeText: (text) => { window.webkit.messageHandlers.clipboard.postMessage(String(text)); return Promise.resolve(); },
-            } });
-            """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        // A LAN `http://` page is no secure context, so WebKit leaves out the clipboard, the microphone and worklets.
+        config.userContentController.addUserScript(PageScript.lan.script(.atDocumentStart))
+        config.userContentController.addScriptMessageHandler(context.coordinator.abilities, contentWorld: .page, name: "ability")
+        // The computer's localhost ports in the Browser panel, when the page came through the relay.
+        config.userContentController.addUserScript(PageScript.relayPorts.script(.atDocumentEnd))
+        config.userContentController.add(context.coordinator.ports, name: "port")
         config.userContentController.add(context.coordinator, name: "clipboard")
         // The widgets this computer's mods draw (rove-web `widget-feed.ts`). The page shows its Widgets settings only
         // where this channel exists, so the demo, which has no computer to keep them current, goes without.
@@ -120,6 +119,8 @@ struct WebShellView: UIViewRepresentable {
         /// The page on screen belongs to `parent.computer`: false from a switch until the new page replaces the old,
         /// which may still be talking.
         private var committed = false
+        let abilities = PageAbilities()
+        let ports = PortFrames()
 
         init(_ parent: WebShellView) { self.parent = parent }
 
@@ -127,6 +128,8 @@ struct WebShellView: UIViewRepresentable {
             parent.onFail(nil)
             listening = false
             committed = false
+            abilities.stop()
+            ports.reset(for: parent.computer)
             // Always the paired link, fragment included: rove-web re-reads the token from it, so a page whose
             // storage was cleared signs back in without the user re-pairing.
             let url = parent.computer.url
@@ -206,6 +209,11 @@ struct WebShellView: UIViewRepresentable {
             ShellComputer(url: url, name: nil).origin == parent.computer.origin
         }
 
+        /// Through the relay a localhost port is drawn by `PortFrames`; the relay itself has nothing at this address.
+        private func isPort(_ url: URL) -> Bool {
+            RelayShell.opens(parent.computer.url) && sameOrigin(url) && url.path().hasPrefix("/__port/")
+        }
+
         func webView(_ web: WKWebView, decidePolicyFor action: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             guard let url = action.request.url else { return decisionHandler(.allow) }
@@ -213,6 +221,7 @@ struct WebShellView: UIViewRepresentable {
             if action.shouldPerformDownload { return decisionHandler(.download) }
             // Subframes (the preview / browser panel) load whatever they load; only the page itself stays home.
             let mainFrame = action.targetFrame?.isMainFrame ?? true
+            if !mainFrame, isPort(url) { return decisionHandler(.cancel) }
             if mainFrame, ["http", "https"].contains(url.scheme?.lowercased() ?? ""), !sameOrigin(url) {
                 UIApplication.shared.open(url)
                 return decisionHandler(.cancel)
@@ -253,6 +262,8 @@ struct WebShellView: UIViewRepresentable {
                 // A blob the page made (Files' PDF "open") has nowhere to open outside the page: offer it as a file.
                 if url.scheme == "blob" {
                     web.startDownload(using: action.request) { $0.delegate = self }
+                } else if isPort(url) {
+                    ports.present(url, from: web)
                 } else if sameOrigin(url) { web.load(action.request) } else { UIApplication.shared.open(url) }
             }
             return nil

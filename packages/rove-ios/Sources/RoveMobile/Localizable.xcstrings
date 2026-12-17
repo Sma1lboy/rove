@@ -1518,6 +1518,16 @@
         }
       }
     },
+    "No microphone is available." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有可用的麦克风。"
+          }
+        }
+      }
+    },
     "No pull request for this task yet." : {
       "localizations" : {
         "zh-Hans" : {
@@ -2014,6 +2024,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rove 无法使用摄像头。请在设置中允许，或改为粘贴链接。"
+          }
+        }
+      }
+    },
+    "Rove can't use the microphone. Allow it in Settings." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rove 无法使用麦克风。请在“设置”中允许。"
           }
         }
       }
