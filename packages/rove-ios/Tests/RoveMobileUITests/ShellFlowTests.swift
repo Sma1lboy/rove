@@ -23,9 +23,12 @@ final class ShellFlowTests: XCTestCase {
         app.launchArguments = ["-resetPairing"]
         app.launch()
 
-        let field = app.descendants(matching: .any)["pairingField"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        let paste = app.buttons["pasteLinkButton"]
+        XCTAssertTrue(paste.waitForExistence(timeout: 10))
         checkpoint("01-pairing")
+        paste.tap()
+        let field = app.descendants(matching: .any)["pairingField"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         field.typeText(link)
         app.descendants(matching: .any)["connectButton"].firstMatch.tap()
@@ -65,9 +68,32 @@ final class ShellFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["127.0.0.1:5562"].waitForExistence(timeout: 5))
         checkpoint("07-computers")
         app.buttons["pairAnotherButton"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["pairingField"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["pairCodeButton"].isHittable)
+        XCTAssertTrue(app.buttons["pairCodeButton"].waitForExistence(timeout: 5))
         checkpoint("07-pair-another")
+    }
+
+    /// Forgetting a computer drops the only copy of its link: it asks first, and the last one leads back to pairing.
+    func testForgettingAComputerAsksFirst() {
+        app = XCUIApplication()
+        app.launchArguments = ["-resetPairing", "-pairLink", "http://127.0.0.1:5562/#token=x"]
+        app.launch()
+        let computers = app.buttons["computersButton"]
+        XCTAssertTrue(computers.waitForExistence(timeout: 20))
+        computers.tap()
+        let row = app.staticTexts["127.0.0.1:5562"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.swipeLeft()
+        app.buttons["Forget"].firstMatch.tap()
+        let ask = app.alerts.firstMatch
+        XCTAssertTrue(ask.waitForExistence(timeout: 5))
+        checkpoint("07-forget")
+        ask.buttons["Cancel"].tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.swipeLeft()
+        app.buttons["Forget"].firstMatch.tap()
+        XCTAssertTrue(ask.waitForExistence(timeout: 5))
+        ask.buttons["Forget"].tap()
+        XCTAssertTrue(app.buttons["scanButton"].waitForExistence(timeout: 5))
     }
 
     /// "enter a pairing code" opens the code form. With ROVE_PAIR_CODE (a code a `rove --web` on the hosted relay is

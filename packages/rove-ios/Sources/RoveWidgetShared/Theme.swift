@@ -117,6 +117,8 @@ enum Theme {
 
     /// UIKit backdrops that are not themed surfaces (the camera preview).
     static let cameraBackdropUI = UIColor(hex: 0x000000)
+    /// Marks and words over the live camera, both themes.
+    static let onCamera = Color(uiColor: UIColor(hex: Hex.paperLight))
     /// Behind the web shell while rove-web paints its first frame, so a launch doesn't flash white.
     static let paperUI = UIColor { UIColor(hex: $0.userInterfaceStyle == .dark ? Hex.paperDark : Hex.paperLight) }
     /// `ink` for UIKit text (the composer's text view).

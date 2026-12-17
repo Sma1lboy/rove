@@ -469,16 +469,6 @@
         }
       }
     },
-    "+ pair another computer" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "+ 配对另一台电脑"
-          }
-        }
-      }
-    },
     "+ schedules a prompt on a cron" : {
       "localizations" : {
         "zh-Hans" : {
@@ -688,6 +678,26 @@
         }
       }
     },
+    "Can't reach %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连不上 %@"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消"
+          }
+        }
+      }
+    },
     "Cancel scheduled start" : {
       "localizations" : {
         "zh-Hans" : {
@@ -714,6 +724,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "只修改标题，git 分支名保持不变。"
+          }
+        }
+      }
+    },
+    "Check that `rove --web` is running there and this phone is on the same network." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "确认那台电脑还在运行 `rove --web`，并且手机和它在同一个网络。"
           }
         }
       }
@@ -798,12 +818,72 @@
         }
       }
     },
+    "Computer" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电脑"
+          }
+        }
+      }
+    },
+    "Computers" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电脑"
+          }
+        }
+      }
+    },
+    "Connect" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接"
+          }
+        }
+      }
+    },
+    "Connect a computer" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接电脑"
+          }
+        }
+      }
+    },
+    "Connect your computer" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接你的电脑"
+          }
+        }
+      }
+    },
     "Connected" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "已连接"
+          }
+        }
+      }
+    },
+    "Connecting to %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在连接 %@"
           }
         }
       }
@@ -848,12 +928,32 @@
         }
       }
     },
+    "Copied" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已复制"
+          }
+        }
+      }
+    },
     "Copy branch" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "复制分支"
+          }
+        }
+      }
+    },
+    "Copy details" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复制详情"
           }
         }
       }
@@ -948,12 +1048,32 @@
         }
       }
     },
+    "Demo · not connected to a computer" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "演示 · 没有连接电脑"
+          }
+        }
+      }
+    },
     "Direct" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "直连"
+          }
+        }
+      }
+    },
+    "Direct link" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直接连接"
           }
         }
       }
@@ -1008,6 +1128,16 @@
         }
       }
     },
+    "Encrypted relay" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加密中继"
+          }
+        }
+      }
+    },
     "Engine history" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1018,12 +1148,42 @@
         }
       }
     },
+    "Enter a pairing code" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入配对码"
+          }
+        }
+      }
+    },
     "Enter the Cloudflare Access client id and secret." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "请输入 Cloudflare Access 的 client id 和 secret。"
+          }
+        }
+      }
+    },
+    "Error" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "错误"
+          }
+        }
+      }
+    },
+    "Failed at" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "失败时间"
           }
         }
       }
@@ -1108,6 +1268,26 @@
         }
       }
     },
+    "Forget" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除"
+          }
+        }
+      }
+    },
+    "Forget %@?" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除 %@？"
+          }
+        }
+      }
+    },
     "Forget project" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1158,6 +1338,16 @@
         }
       }
     },
+    "Hide details" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收起详情"
+          }
+        }
+      }
+    },
     "Hide keyboard" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1194,16 +1384,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "中断本轮"
-          }
-        }
-      }
-    },
-    "Is rove --web still running on that computer, and is this phone on the same network or tailnet?" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "那台电脑上的 rove --web 还在运行吗？这部手机和它在同一个网络或 tailnet 里吗？"
           }
         }
       }
@@ -1264,6 +1444,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已合入 %@（%@）"
+          }
+        }
+      }
+    },
+    "Last loaded" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上次打开"
           }
         }
       }
@@ -1568,6 +1758,16 @@
         }
       }
     },
+    "Open Settings" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开设置"
+          }
+        }
+      }
+    },
     "Option %lld" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1648,12 +1848,32 @@
         }
       }
     },
+    "Pair another computer" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配对另一台电脑"
+          }
+        }
+      }
+    },
     "Pairing URLs must start with ws://, wss:// or rove://pair." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "配对 URL 必须以 ws://、wss:// 或 rove://pair 开头。"
+          }
+        }
+      }
+    },
+    "Paste a link" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "粘贴链接"
           }
         }
       }
@@ -1704,6 +1924,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已置顶"
+          }
+        }
+      }
+    },
+    "Point at the QR code on your computer" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对准电脑上的二维码"
+          }
+        }
+      }
+    },
+    "Privacy policy" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隐私政策"
           }
         }
       }
@@ -2038,12 +2278,12 @@
         }
       }
     },
-    "Run `rove --web` on your computer, then scan the QR code it shows, type its pairing code, or paste the link it prints." : {
+    "Run `rove --web` on it, then scan the QR code it shows." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在电脑上运行 `rove --web`，然后扫描它显示的二维码、输入它的配对码，或粘贴它打印的链接。"
+            "value" : "在电脑上运行 `rove --web`，再扫它显示的二维码。"
           }
         }
       }
@@ -2064,6 +2304,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "再次运行（%@）"
+          }
+        }
+      }
+    },
+    "Scan QR code" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "扫描二维码"
           }
         }
       }
@@ -2144,6 +2394,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Shell 标签页和插件面板需要桌面终端，手机端只能启动引擎。"
+          }
+        }
+      }
+    },
+    "Show details" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看详情"
           }
         }
       }
@@ -2398,6 +2658,16 @@
         }
       }
     },
+    "The link `rove --web` prints in the terminal." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`rove --web` 在终端里打印的链接。"
+          }
+        }
+      }
+    },
     "The newest notes are handed to every fresh session on this repo, so retire any that stopped being true." : {
       "localizations" : {
         "zh-Hans" : {
@@ -2438,6 +2708,16 @@
         }
       }
     },
+    "This device has no camera. Paste the link instead." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台设备没有相机，请改为粘贴链接。"
+          }
+        }
+      }
+    },
     "This engine lists no models. Type one exactly as the engine expects it." : {
       "localizations" : {
         "zh-Hans" : {
@@ -2448,12 +2728,52 @@
         }
       }
     },
+    "This phone has to be paired again to open it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除后要重新配对才能打开它。"
+          }
+        }
+      }
+    },
     "Top of scrollback" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "滚动历史顶部"
+          }
+        }
+      }
+    },
+    "Try a demo" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先看看演示"
+          }
+        }
+      }
+    },
+    "Try again now" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立即重试"
+          }
+        }
+      }
+    },
+    "Trying again…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在重试…"
           }
         }
       }
@@ -3110,16 +3430,6 @@
         }
       }
     },
-    "can't reach %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "连不上 %@"
-          }
-        }
-      }
-    },
     "cancel" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3320,16 +3630,6 @@
         }
       }
     },
-    "computer" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "电脑"
-          }
-        }
-      }
-    },
     "computers" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3346,16 +3646,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "连接"
-          }
-        }
-      }
-    },
-    "connect a computer" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "连接电脑"
           }
         }
       }
@@ -3386,16 +3676,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "连接中"
-          }
-        }
-      }
-    },
-    "connecting to %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在连接 %@"
           }
         }
       }
@@ -3476,16 +3756,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "复制"
-          }
-        }
-      }
-    },
-    "copy details" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "复制详情"
           }
         }
       }
@@ -3810,16 +4080,6 @@
         }
       }
     },
-    "demo · not connected to a computer" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "演示 · 未连接电脑"
-          }
-        }
-      }
-    },
     "demo · not connected to a mac" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3856,16 +4116,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "游离 HEAD"
-          }
-        }
-      }
-    },
-    "details" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "详情"
           }
         }
       }
@@ -4310,16 +4560,6 @@
         }
       }
     },
-    "failed at" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "失败时间"
-          }
-        }
-      }
-    },
     "feedback" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4510,16 +4750,6 @@
         }
       }
     },
-    "forget" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "忘记"
-          }
-        }
-      }
-    },
     "forget pairing" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4646,16 +4876,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "有未提交的改动"
-          }
-        }
-      }
-    },
-    "hide details" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "收起详情"
           }
         }
       }
@@ -5016,16 +5236,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "语言跟随 iOS 设置 → rove"
-          }
-        }
-      }
-    },
-    "last loaded" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上次加载"
           }
         }
       }
@@ -6400,26 +6610,6 @@
         }
       }
     },
-    "open rove on your phone" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在手机上打开 rove"
-          }
-        }
-      }
-    },
-    "open settings" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开设置"
-          }
-        }
-      }
-    },
     "open tab" : {
       "localizations" : {
         "zh-Hans" : {
@@ -6520,32 +6710,12 @@
         }
       }
     },
-    "or paste the link" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "或粘贴链接"
-          }
-        }
-      }
-    },
     "output" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "输出"
-          }
-        }
-      }
-    },
-    "pair a computer" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "配对电脑"
           }
         }
       }
@@ -6756,16 +6926,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "预检在 Mac 上设置——它会运行一条 shell 命令"
-          }
-        }
-      }
-    },
-    "privacy policy" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "隐私政策"
           }
         }
       }
@@ -7456,16 +7616,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "扫码"
-          }
-        }
-      }
-    },
-    "scan qr code" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "扫描二维码"
           }
         }
       }

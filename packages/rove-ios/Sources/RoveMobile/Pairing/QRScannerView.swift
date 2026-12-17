@@ -21,26 +21,65 @@ struct QRScannerView: View {
     var body: some View {
         if let problem {
             VStack(alignment: .leading, spacing: 12) {
-                Theme.kicker(String(localized: "scan qr code"))
+                Text("Scan QR code").font(Theme.face(20, .semibold)).foregroundStyle(Theme.ink)
+                    .accessibilityAddTraits(.isHeader)
                 Text(problem == .denied
                      ? String(localized: "Rove can't use the camera. Allow it in Settings, or paste the link instead.")
-                     : String(localized: "no camera here — paste the link instead"))
+                     : String(localized: "This device has no camera. Paste the link instead."))
                     .font(Theme.face(16)).foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("scannerProblem")
                 Spacer()
                 if problem == .denied, let settings = URL(string: UIApplication.openSettingsURLString) {
-                    PhoneButton(label: String(localized: "open settings"), primary: true, identifier: "scannerSettings") {
+                    PhoneButton(label: String(localized: "Open Settings"), primary: true, identifier: "scannerSettings") {
                         openURL(settings)
                     }
                 }
-                PhoneButton(label: String(localized: "close"), identifier: "scannerClose") { dismiss() }
+                PhoneButton(label: String(localized: "Close"), identifier: "scannerClose") { dismiss() }
             }
             .padding(20)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(Theme.paper.ignoresSafeArea())
         } else {
             Camera(onCode: onCode, onProblem: { problem = $0 }).ignoresSafeArea()
+                .overlay { Finder { dismiss() } }
+        }
+    }
+
+    /// What lies over the camera: where the code goes, where to find it, and the way out.
+    struct Finder: View {
+        var close: () -> Void
+
+        var body: some View {
+            VStack(spacing: 20) {
+                Spacer()
+                Corners().stroke(Theme.onCamera, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+                    .frame(width: 248, height: 248)
+                    .accessibilityHidden(true)
+                Text("Point at the QR code on your computer").font(Theme.face(17, .semibold)).foregroundStyle(Theme.onCamera)
+                    .multilineTextAlignment(.center)
+                Spacer()
+                PhoneButton(label: String(localized: "Close"), identifier: "scannerClose", action: close)
+            }
+            .padding(20)
+        }
+    }
+
+    /// Four rounded corners of a square.
+    private struct Corners: Shape {
+        func path(in r: CGRect) -> Path {
+            let arm: CGFloat = 36, radius: CGFloat = 20
+            var corner = Path()
+            corner.move(to: CGPoint(x: 0, y: arm))
+            corner.addLine(to: CGPoint(x: 0, y: radius))
+            corner.addQuadCurve(to: CGPoint(x: radius, y: 0), control: .zero)
+            corner.addLine(to: CGPoint(x: arm, y: 0))
+            var all = Path()
+            for (x, y) in [(1.0, 1.0), (-1, 1), (1, -1), (-1, -1)] {
+                all.addPath(corner, transform: CGAffineTransform(translationX: x > 0 ? r.minX : r.maxX, y: y > 0 ? r.minY : r.maxY)
+                    .scaledBy(x: x, y: y))
+            }
+            return all
         }
     }
 

@@ -28,7 +28,7 @@ struct LaunchSplash: View {
                     if let connecting {
                         HStack(spacing: 8) {
                             BrailleSpinner(size: 13, tint: Theme.muted)
-                            Text("connecting to \(connecting)").font(Theme.mono(13)).foregroundStyle(Theme.muted)
+                            Text("Connecting to \(connecting)").font(Theme.face(14)).foregroundStyle(Theme.muted)
                                 .lineLimit(1).truncationMode(.middle)
                         }
                         .fixedSize()
