@@ -283,9 +283,7 @@ export async function runClaudeWith(
   if (fromHistory)
     void readSessionModel(args.resume as string, host.cwd)
       .then((model) => {
-        if (!model || modelState.currentModel) return
-        modelState.currentModel = model
-        host.update({ model })
+        if (model && !modelState.currentModel) host.update({ model })
       })
       .catch(() => {})
   await syncClaudeModels(
