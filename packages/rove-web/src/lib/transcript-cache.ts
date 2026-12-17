@@ -5,6 +5,7 @@ import { readSharded, writeSharded } from "../transcript/kept.ts"
 import { EMPTY, type ReadReply, type Transcript, addPage } from "../transcript/transcript-data.ts"
 import { TRANSCRIPT_PAGE, type TranscriptTarget } from "../transcript/transcript-fetch.ts"
 import { type KeptPages, keptFrom, keptNewer, keptOlder, keptReply } from "../transcript/transcript-kept.ts"
+import type { TranscriptPaintSource } from "./perf-marks.ts"
 
 export type TranscriptState =
   | { readonly kind: "loading" }
@@ -32,6 +33,7 @@ const pages = new Map<string, KeptPages>()
 const paged = new Set<string>()
 const written = new Map<string, KeptPages>()
 const warmedAt = new Map<string, number>()
+const prefetched = new Set<string>()
 const inFlight = new Map<string, Promise<ReadReply>>()
 const warmTimers = new Map<string, ReturnType<typeof setTimeout>>()
 let warmActive = 0
@@ -53,7 +55,7 @@ export function rememberTranscript(key: string, state: TranscriptState): void {
   seen.set(key, state)
   if (seen.size <= SEEN_KEPT) return
   const oldest = seen.keys().next().value as string
-  for (const kept of [seen, pages, paged, written, warmedAt]) kept.delete(oldest)
+  for (const kept of [seen, pages, paged, written, warmedAt, prefetched]) kept.delete(oldest)
 }
 
 export function setPages(key: string, kept: KeptPages | null): void {
@@ -105,15 +107,25 @@ export function keepShown(key: string, target: TranscriptTarget, state: Transcri
   keepReply(target, keptReply(kept, state.cursor, state.startedOver), key)
 }
 
-export function firstTranscriptState(key: string, target: TranscriptTarget): TranscriptState {
+export function firstTranscriptStateWithSource(
+  key: string,
+  target: TranscriptTarget,
+): { readonly state: TranscriptState; readonly source: TranscriptPaintSource } {
   const cached = seen.get(key)
-  if (cached) return cached
+  if (cached) {
+    const source: TranscriptPaintSource = prefetched.delete(key) ? "prefetch" : "memory-lru"
+    return { state: cached, source }
+  }
   const stored = readSharded<KeptReply>(LAST_KEY, shardId(target), LAST_KEY, (kept) => sameTarget(kept, target))
   const ready = stored && readyFrom(stored.reply)
-  if (!stored || !ready) return { kind: "loading" }
+  if (!stored || !ready) return { state: { kind: "loading" }, source: "network" }
   pages.set(key, keptFrom(stored.reply))
   if (stored.paged) paged.add(key)
-  return ready
+  return { state: ready, source: "swr" }
+}
+
+export function firstTranscriptState(key: string, target: TranscriptTarget): TranscriptState {
+  return firstTranscriptStateWithSource(key, target).state
 }
 
 function warmTargetFor(
@@ -152,6 +164,7 @@ function runWarm(model: AppModel, taskId: string, botHint?: boolean): void {
     if (ready && !seen.has(key)) {
       pages.set(key, keptFrom(reply))
       rememberTranscript(key, ready)
+      prefetched.add(key)
       warmedAt.set(key, Date.now())
     }
     return reply

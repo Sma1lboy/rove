@@ -1,3 +1,4 @@
+import { finishSessionTerminal } from "../../lib/perf-marks.ts"
 import type { Notice } from "../term-contract.ts"
 import {
   type DesktopTerminalAppearance,
@@ -159,6 +160,7 @@ export function leaseGhosttySurface(opts: {
       void bridge.setAppearance(existing.surfaceId, opts.appearance)
     }
     bridge.setFocus(existing.surfaceId, opts.focus)
+    finishSessionTerminal(opts.taskId, "desktop-pool")
     return {
       entry: existing,
       reused: true,
@@ -193,17 +195,22 @@ export function leaseGhosttySurface(opts: {
   bySurface.set(surfaceId, entry)
   if (pooled) byStream.set(expected, entry)
 
-  void bridge.create({
-    id: surfaceId,
-    taskId: opts.taskId,
-    tabId: opts.tabId,
-    leafId: opts.leafId,
-    width: Math.max(16, opts.width),
-    height: Math.max(16, opts.height),
-    scale: opts.scale,
-    appearance: opts.appearance,
-    focus: opts.focus,
-  })
+  void Promise.resolve(
+    bridge.create({
+      id: surfaceId,
+      taskId: opts.taskId,
+      tabId: opts.tabId,
+      leafId: opts.leafId,
+      width: Math.max(16, opts.width),
+      height: Math.max(16, opts.height),
+      scale: opts.scale,
+      appearance: opts.appearance,
+      focus: opts.focus,
+    }),
+  ).then(
+    () => finishSessionTerminal(opts.taskId, "cold"),
+    () => {},
+  )
   if (!opts.visible) bridge.setVisible(surfaceId, false)
 
   return {

@@ -76,6 +76,14 @@ The owner's machine only. The owner's live web is the test build: rove-web.sma1l
 
 It does not replace `web:shots` (one shot per page, compared with the last run, run by a daily routine) or the TUI harness.
 
+## Web performance benchmarks
+
+- `bun run perf:web:fast` builds `rove-web` (pass `--no-build` to reuse `dist/`), measures bundle sizes and core/bridge micro-benchmarks, and writes JSON under `.scratch/web-perf/`.
+- `bun run perf:web` runs the full suite including headless Chromium E2E on `demo.html?bots` and live HTTP `Server-Timing` checks against `rove-bridge`'s static handler.
+- Compare runs with `--out=<path>` and `--baseline=<path>` (prints `Before | After | Delta / Speedup` and flags >15% timing or >5% bundle regressions).
+- In the browser console, call `window.__rovePerf.summary()` / `window.__rovePerf.entries()` to inspect live boot, session-switch, view, and RPC spans.
+- Set `ROVE_PERF_TRACE=1` on `rove-bridge` to emit `[perf] <op> <source> <ms>ms` lines on stderr for `SwrCache`, `output.read`, and `term.attach` (off by default).
+
 ## Diagrams in `docs/`
 
 Mermaid (` ```mermaid ` fences); ASCII only for ≤3 nodes with no states.

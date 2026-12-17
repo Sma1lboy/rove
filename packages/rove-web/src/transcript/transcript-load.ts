@@ -8,10 +8,11 @@ import {
   useRef,
   useState,
 } from "react"
+import { type TranscriptPaintSource, finishSessionTranscript } from "../lib/perf-marks.ts"
 import {
   type TranscriptState,
   cancelWarmTranscript,
-  firstTranscriptState,
+  firstTranscriptStateWithSource,
   idlePrefetchTranscripts,
   inFlightRead,
   isPaged,
@@ -113,6 +114,7 @@ interface TranscriptRefs {
   readonly latest: { current: TranscriptState }
   readonly busy: { current: boolean }
   readonly turn: { current: number }
+  readonly source: { current: TranscriptPaintSource }
 }
 
 function useTranscriptLoaders(
@@ -126,6 +128,7 @@ function useTranscriptLoaders(
   const load = useCallback(async () => {
     const mine = ++refs.turn.current
     refs.busy.current = true
+    const joinedPrefetch = inFlightRead(key) !== undefined
     const reply = await readUntilLoaded({
       read: () => read({}),
       whenOpen: () => whenOpen(model.client),
@@ -141,6 +144,7 @@ function useTranscriptLoaders(
     setPaged(key, ready?.kind === "ready" && !!ready.older)
     markWarmed(key)
     keepReply(target, ready ? reply : null, key)
+    refs.source.current = joinedPrefetch ? "prefetch" : "network"
     setState(ready ?? { kind: "terminal", tail: reply.terminal?.tail ?? [], ...over(reply) })
   }, [read, target, model, key, refs, setState])
 
@@ -264,15 +268,23 @@ export function useTranscript(model: AppModel, taskId: string, active = true, bo
   const target = useMemo(() => (tab ? { taskId, tab } : { taskId }), [taskId, tab])
   const key = tab ? streamKey(taskId, tab) : taskId
   const [prior, setPrior] = useState(key)
-  const [state, setState] = useState<TranscriptState>(() => firstTranscriptState(key, target))
+  const source = useRef<TranscriptPaintSource>("network")
+  const [state, setState] = useState<TranscriptState>(() => {
+    const first = firstTranscriptStateWithSource(key, target)
+    source.current = first.source
+    return first.state
+  })
   useEffect(() => rememberTranscript(key, state), [key, state])
   const [paging, setPaging] = useState(false)
   const [streaming, setStreaming] = useState(false)
   if (prior !== key) {
     setPrior(key)
-    const next = firstTranscriptState(key, target)
-    const tabResolved = prior === taskId && next.kind === "loading" && state.kind !== "error"
-    setState(tabResolved ? state : next)
+    const next = firstTranscriptStateWithSource(key, target)
+    const tabResolved = prior === taskId && next.state.kind === "loading" && state.kind !== "error"
+    if (!tabResolved) {
+      source.current = next.source
+      setState(next.state)
+    }
     setPaging(false)
     setStreaming(false)
   }
@@ -280,7 +292,7 @@ export function useTranscript(model: AppModel, taskId: string, active = true, bo
   latest.current = state
   const busy = useRef(false)
   const turn = useRef(0)
-  const refs = useMemo<TranscriptRefs>(() => ({ latest, busy, turn }), [])
+  const refs = useMemo<TranscriptRefs>(() => ({ latest, busy, turn, source }), [])
   const read = useCallback<ReadPage>(
     (args) => {
       if (Object.keys(args).length === 0) {
@@ -314,6 +326,9 @@ export function useTranscript(model: AppModel, taskId: string, active = true, bo
   }, [load, refresh, taskId, key, target])
 
   const loadedKind = state.kind === "ready" || state.kind === "terminal" ? state.kind : null
+  useEffect(() => {
+    if (active && taskId && loadedKind) finishSessionTranscript(taskId, source.current)
+  }, [active, taskId, loadedKind])
   useEffect(() => {
     if (!active || !loadedKind) {
       setStreaming(false)

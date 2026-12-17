@@ -5,6 +5,7 @@ import { withCursorImages } from "@sma1lboy/rove-core/engine/session-launch.ts"
 import { BridgeError, optInt } from "../../transport/protocol.ts"
 import { absPath, flag, optOneOf, optText, tabId, taskId } from "../args.ts"
 import type { Args, BridgeApi, OpTable } from "../types.ts"
+import { tracePerf } from "./swr-cache.ts"
 
 const CURSOR = /^[A-Za-z0-9._~=-]{1,1024}$/
 
@@ -30,11 +31,13 @@ export async function readBridgeOutput<T = unknown>(
     readonly limit?: number
   },
 ): Promise<T> {
+  const trace = process.env.ROVE_PERF_TRACE === "1"
+  const t0 = trace ? performance.now() : 0
   if (api.localTask && api.machineOf?.(opts.taskId) === undefined) {
     try {
       const task = api.localTask(opts.taskId)
       const allTasks = api.localTasks?.()
-      return (await withCursorImages(() =>
+      const res = (await withCursorImages(() =>
         readOutputFromDaemon(
           { request: (name, payload) => api.rpc(name as never, payload) },
           {
@@ -49,6 +52,8 @@ export async function readBridgeOutput<T = unknown>(
           },
         ),
       )) as T
+      if (trace) tracePerf("output.read", "local", t0)
+      return res
     } catch (err) {
       if (err instanceof BridgeError) throw err
       if (err instanceof ApiError) throw new BridgeError(err.code, err.message, err.data)
@@ -60,7 +65,9 @@ export async function readBridgeOutput<T = unknown>(
   if (opts.source) argv.push(flag("source", opts.source))
   if (opts.cursor) argv.push(flag("cursor", opts.cursor))
   if (opts.limit !== undefined) argv.push(flag("limit", opts.limit))
-  return api.verb<T>("read-output", argv)
+  const res = await api.verb<T>("read-output", argv)
+  if (trace) tracePerf("output.read", "verb", t0)
+  return res
 }
 
 export const insightOps: OpTable = {
