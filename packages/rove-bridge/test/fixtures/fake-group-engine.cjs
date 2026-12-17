@@ -39,6 +39,7 @@ lines.on("line", (line) => {
     closed("ask-1")
     return
   }
+  if (process.env.FAKE_SILENT_DENY && answer.key === "deny") process.exit(1)
   process.stdout.write(`answered ${answer.key}`)
   process.exit(0)
 })

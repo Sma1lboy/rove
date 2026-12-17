@@ -18,6 +18,7 @@ const env = {
   log: process.env.FAKE_LOG,
   tool: process.env.FAKE_TOOL,
   two: process.env.FAKE_TWO,
+  silent: process.env.FAKE_SILENT_DENY,
 }
 const saved = { ...memberDeps }
 const budget = groupDeps.budget
@@ -38,6 +39,7 @@ beforeEach(() => {
   process.env.FAKE_LOG = log
   Reflect.deleteProperty(process.env, "FAKE_TOOL")
   Reflect.deleteProperty(process.env, "FAKE_TWO")
+  Reflect.deleteProperty(process.env, "FAKE_SILENT_DENY")
   memberDeps.command = () => [process.execPath, FAKE]
   for (const { id, taskId } of members) {
     createBot({ id, name: id === "scout" ? "Scout" : "Writer", soul: `role-${id}` })
@@ -55,6 +57,7 @@ afterEach(() => {
     ["FAKE_LOG", env.log],
     ["FAKE_TOOL", env.tool],
     ["FAKE_TWO", env.two],
+    ["FAKE_SILENT_DENY", env.silent],
   ] as const) {
     if (v === undefined) Reflect.deleteProperty(process.env, k)
     else process.env[k] = v
@@ -138,6 +141,18 @@ test("while the owner has not answered, neither the reply's clock nor the messag
   expect(done.replies.find((r) => r.member.id === "scout")).toMatchObject({ state: "done", text: "answered deny" })
 }, 30_000)
 
+test("an engine that gives up after the owner declines is shown as declined, not as an engine error", async () => {
+  process.env.FAKE_SILENT_DENY = "1"
+  const group = await run<BotGroup>("groupSave", { name: "Ops", members })
+  const { turn } = await asked(group)
+  await run("groupAnswer", { id: group.id, seq: turn.seq, member: "T-scout", askId: "ask-1", key: "deny" })
+  const done = await until(async () => {
+    const t = (await read(group.id)).turn
+    return t && !groupBusy(t) ? t : undefined
+  })
+  expect(done.replies.find((r) => r.member.id === "scout")).toMatchObject({ state: "failed", fault: "declined" })
+})
+
 test("a second question replaces the first only once that one is answered, and a late close of the first leaves it open", async () => {
   process.env.FAKE_TWO = "1"
   const group = await run<BotGroup>("groupSave", { name: "Ops", members })
@@ -188,6 +203,8 @@ test("each bot works in its own folder per group thread, told to read only its S
   const rules = readFileSync(join(String(reply?.cwd), "AGENTS.md"), "utf8")
   expect(rules).toContain(join(botHome("scout"), "SOUL.md"))
   expect(rules).toContain(join(botHome("scout"), "MEMORY.md"))
+  expect(rules).toContain("role-scout")
+  expect(rules).toContain("remembered")
   expect(rules).not.toContain("writer")
   await run("groupAnswer", { id: group.id, seq: turn.seq, member: "T-scout", askId: "ask-1", key: "deny" })
 })

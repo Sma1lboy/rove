@@ -351,9 +351,15 @@ its text with state `stopped`.
 private-chat argv (`botEngineFlags`) and restores the mode kept for its private
 tab (`restoreKeptMode`); only the judge keeps the limits above. Its folder is
 `bot-groups/<group>/<bot>/<thread or main>` with an `AGENTS.md` made of the
-bot's own `AGENTS.md` plus group rules (read `SOUL.md` and `MEMORY.md` from
-home, never private history or other groups; repository work goes to a
-`rove api add` session), and its skills linked in.
+bot's own `AGENTS.md`, its `SOUL.md` and `MEMORY.md` copied in (an engine
+whose workspace is this folder, like Antigravity, would otherwise ask the owner
+before reading its own identity), and group rules (never private history or
+other groups; repository work goes to a `rove api add` session), and its
+skills linked in. Codex's private "ask first" mode is workspace-write with
+approvals on request, so writes inside its folder never ask; a group reply
+adds `--asks-first`, which turns that one mode into a read-only sandbox with
+approvals on request, so every write and command reaches the owner's card.
+Private chat is unchanged, and a bot that skips approvals still skips them.
 
 Approvals and questions: the child queues `host.ask` cards one at a time, gives
 each a unique id, and writes it to stderr as `GROUP_ASK_MARK` plus base64; a
@@ -363,7 +369,9 @@ it on the row as `ask`, and the page draws the private chat's card under the
 bot's line. `bots.groupAnswer` takes group, message, bot, card id and key and
 refuses any other card, a key it does not offer, or a card already answered;
 guest links cannot reach it, and no bot or message text can. The answer goes to
-the child on stdin.
+the child on stdin. Skip sends deny. When an engine gives up after a deny and
+returns nothing (Antigravity does), the row fails as `declined`, shown as "you
+declined a step", never as an engine error.
 
 Stop: the child runs in its own process group; Stop, the time limits and
 `bots.groupStop` snapshot its process tree and signal the group and every

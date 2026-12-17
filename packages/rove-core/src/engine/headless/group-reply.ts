@@ -5,6 +5,7 @@ import { textFrames } from "../../bots/group-stream.ts"
 import { GROUP_ASK_MARK } from "../../bots/group.ts"
 import { botEngineFlags } from "../../bots/session.ts"
 import { botHome, getBot } from "../../bots/store.ts"
+import { ASKS_FIRST } from "../adapters/codex-local/headless.ts"
 import { MAGPIE_ENGINE } from "../core/magpie.ts"
 import { engineEntry } from "../core/registry.ts"
 import { headlessModePath, restoreKeptMode } from "./kept-mode.ts"
@@ -18,10 +19,11 @@ const JUDGE: Record<string, readonly string[]> = {
   codex: ["--group", "-c", 'model_reasoning_effort="low"'],
 }
 const GROUP = ["--group"]
+const REPLY: Record<string, readonly string[]> = { codex: [ASKS_FIRST] }
 const FRAME_MS = 120
 
 export const groupEngineArgs = (engine: string, model: string | undefined, mode: string | undefined): string[] => [
-  ...(mode === "judge" ? (JUDGE[engine] ?? GROUP) : botEngineFlags(engine)),
+  ...(mode === "judge" ? (JUDGE[engine] ?? GROUP) : [...botEngineFlags(engine), ...(REPLY[engine] ?? [])]),
   ...(model ? ["--model", model] : []),
 ]
 

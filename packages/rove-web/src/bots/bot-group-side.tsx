@@ -67,6 +67,7 @@ export interface SideProps {
 const MEMBER_FAULT = {
   auth: "bots.memberAuth",
   timeout: "bots.memberTimedOut",
+  declined: "bots.memberDeclined",
   answer: "bots.memberUnclear",
   engine: "bots.memberEngineError",
 } as const

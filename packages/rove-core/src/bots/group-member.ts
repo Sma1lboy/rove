@@ -48,18 +48,30 @@ export function groupDraftDir(group: BotGroup, bot: BotRecord, thread?: string):
 function groupRules(group: BotGroup, bot: BotRecord): string {
   const home = botHome(bot.id)
   const cli = ROVE_PRODUCT_NAME.toLowerCase()
-  let own = ""
-  try {
-    own = readFileSync(join(home, "AGENTS.md"), "utf8")
-  } catch {}
-  return `${own}
+  const read = (name: string) => {
+    try {
+      return readFileSync(join(home, name), "utf8").trim()
+    } catch {
+      return ""
+    }
+  }
+  return `${read("AGENTS.md")}
+
+## Who you are (your SOUL.md)
+
+${read("SOUL.md")}
+
+## What you remember (your MEMORY.md)
+
+${read("MEMORY.md")}
 
 ## In the group "${group.name}"
 
 You are answering in a group chat now, not in your private chat. Everything above still applies, with these changes:
 
-- Your home is \`${home}\`. Read \`${join(home, "SOUL.md")}\` and \`${join(home, "MEMORY.md")}\`; your skills
-  are linked into this folder. Do not read your private chat history or another group's folder.
+- Your home is \`${home}\`; \`${join(home, "SOUL.md")}\` and \`${join(home, "MEMORY.md")}\` are copied above, so
+  there is no need to open them. Your skills are linked into this folder. Do not read your private chat history or
+  another group's folder.
 - A question only the owner can answer goes through your question tool, which Rove shows under the owner's message
   in this group; there is no session of yours to raise a gate on here.
 - This folder is your scratch space for this group thread only; what you make here stays here.
@@ -153,6 +165,7 @@ export function runMember(group: BotGroup, bot: BotRecord, input: string, opts: 
     let since = Date.now()
     let waiting = false
     let ended = false
+    let declined = false
     const stop = (why: Error) => {
       if (ended) return
       ended = true
@@ -198,7 +211,13 @@ export function runMember(group: BotGroup, bot: BotRecord, input: string, opts: 
         current = card.id
         if (!waiting) used += Date.now() - since
         waiting = true
-        asking.set(key, { card, answer: (k) => child.stdin?.write(`${JSON.stringify({ id: card.id, key: k })}\n`) })
+        asking.set(key, {
+          card,
+          answer: (k) => {
+            if (k === "deny") declined = true
+            child.stdin?.write(`${JSON.stringify({ id: card.id, key: k })}\n`)
+          },
+        })
         opts.onAsk?.(card)
       }
     })
@@ -214,7 +233,8 @@ export function runMember(group: BotGroup, bot: BotRecord, input: string, opts: 
       if (ended) return
       ended = true
       clearInterval(clock)
-      if (code !== 0 || !out.trim()) reject(new Error(out.trim() ? `exit ${code}` : "Empty reply"))
+      if (code !== 0 || !out.trim())
+        reject(Object.assign(new Error(out.trim() ? `exit ${code}` : "Empty reply"), declined ? { declined } : {}))
       else resolve(cutReply(out))
     })
     child.stdin?.write(`${Buffer.from(input).toString("base64")}\n`)

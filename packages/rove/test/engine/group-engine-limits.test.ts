@@ -162,9 +162,33 @@ describe("a group reply runs with the bot's own private-chat permissions", () =>
   it("every engine's reply argv is its private chat's, with no group or judge limit", () => {
     for (const engine of ["claude", "magpie", "codex", "antigravity"]) {
       const reply = groupEngineArgs(engine, "m1", "reply")
-      expect(reply).toEqual([...botEngineFlags(engine), "--model", "m1"])
+      expect(reply).toEqual([
+        ...botEngineFlags(engine),
+        ...(engine === "codex" ? ["--asks-first"] : []),
+        "--model",
+        "m1",
+      ])
       expect(reply.some((a) => a === "--group" || a === "--judge")).toBe(false)
     }
+  })
+
+  it("Codex: a reply from a bot set to ask first gets a read-only sandbox, so every write and command asks the owner", async () => {
+    const asking = await run("codex", ["--asks-first"])
+    expect(asking.call("turn/start")[0]).toMatchObject({
+      approvalPolicy: "on-request",
+      sandboxPolicy: { type: "readOnly", networkAccess: false },
+    })
+    expect(asking.asked).toHaveLength(1)
+    const free = await run("codex", groupEngineArgs("codex", undefined, "reply"))
+    expect(free.call("turn/start")[0]).toMatchObject({
+      approvalPolicy: "never",
+      sandboxPolicy: { type: "dangerFullAccess" },
+    })
+    const own = await run("codex", [])
+    expect(own.call("turn/start")[0]).toMatchObject({
+      approvalPolicy: "on-request",
+      sandboxPolicy: { type: "workspaceWrite" },
+    })
   })
 })
 

@@ -5,6 +5,7 @@ export const GROUP_POLICY = {
   sandbox: "read-only",
   policy: { type: "readOnly", networkAccess: false },
 }
+export const ASKING_POLICY = { ...GROUP_POLICY, approval: "on-request" }
 export const CODEX_GROUP_CONFIG = {
   features: { shell_tool: false, apps: false, plugins: false, memories: false, image_generation: false },
   web_search: "disabled",

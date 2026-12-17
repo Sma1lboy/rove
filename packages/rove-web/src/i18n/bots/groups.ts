@@ -141,12 +141,14 @@ export const en = {
   jumpFailed: "Could not open that message. Check the connection and try again.",
   failed_auth: "Couldn't connect. Check the engine login or API key and retry.",
   failed_timeout: "Timed out. Try sending again.",
+  failed_declined: "You declined a step, so this bot stopped there.",
   judgeFailed_auth: "{names} couldn't connect. Check the engine login or API key and retry.",
   judgeFailed_timeout: "{names} timed out. Try sending again.",
   judgeFailed_answer: "{names} gave an unreadable answer. Retry or switch models.",
   judgeFailed_engine: "{names} hit an engine error. Check the engine and retry.",
   memberAuth: "Sign-in refused",
   memberTimedOut: "Timed out",
+  memberDeclined: "You declined",
   memberUnclear: "Unclear answer",
 }
 
@@ -289,11 +291,13 @@ export const zh: typeof en = {
   jumpFailed: "没能打开那条消息。检查连接后再试。",
   failed_auth: "连不上，检查引擎登录或 API 密钥后重试。",
   failed_timeout: "超时了，再发一次试试。",
+  failed_declined: "你拒绝了一步操作，它就停在这里了。",
   judgeFailed_auth: "{names} 连不上，检查引擎登录或 API 密钥后重试。",
   judgeFailed_timeout: "{names} 超时了，再发一次试试。",
   judgeFailed_answer: "{names} 的回答读不懂，重试或换个模型。",
   judgeFailed_engine: "{names} 的引擎出错了，检查后重试。",
   memberAuth: "登录或密钥没通过",
   memberTimedOut: "超时",
+  memberDeclined: "你拒绝了",
   memberUnclear: "回答读不懂",
 }

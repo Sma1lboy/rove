@@ -24,7 +24,7 @@ export interface BotGroup {
 export const GROUP_WHY = ["asked", "expertise", "adds", "answer", "covered", "not-mine", "nothing-new"] as const
 export type GroupWhy = (typeof GROUP_WHY)[number]
 
-export type GroupFault = "auth" | "timeout" | "answer" | "engine"
+export type GroupFault = "auth" | "timeout" | "answer" | "engine" | "declined"
 
 export interface GroupReply {
   readonly id?: number

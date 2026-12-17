@@ -111,7 +111,7 @@ function Body({ m }: { m: GroupMsg }) {
   const key =
     m.state === "unavailable"
       ? "bots.groupUnavailable"
-      : m.state === "failed" && (m.fault === "auth" || m.fault === "timeout")
+      : m.state === "failed" && (m.fault === "auth" || m.fault === "timeout" || m.fault === "declined")
         ? (`bots.failed_${m.fault}` as const)
         : (`bots.${m.state as "failed" | "interrupted"}` as const)
   return <ErrorLine>{t(key)}</ErrorLine>
