@@ -13,6 +13,13 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.webkit.MimeTypeMap
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageAndVideo
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.VideoOnly
 import androidx.core.content.pm.PackageInfoCompat
 import java.security.MessageDigest
 import kotlin.math.hypot
@@ -40,17 +47,6 @@ internal val SHELL_SHIM_SCRIPT = """
       postMessage: function(kind) { bridge.postHaptic(String(kind)); }
     };
   }
-  // A LAN http:// page is no secure context, so WebView leaves out navigator.clipboard and every Copy throws.
-  // read (terminal paste) stays out.
-  if (!navigator.clipboard && window.top === window) {
-    Object.defineProperty(navigator, 'clipboard', { value: {
-      writeText: function(text) {
-        if (!window._roveClipboard) return Promise.reject(new Error('clipboard unavailable'));
-        window._roveClipboard.postMessage(String(text));
-        return Promise.resolve();
-      }
-    } });
-  }
   function initDom() {
     var m = document.querySelector('meta[name=viewport]');
     if (m) {
@@ -60,7 +56,9 @@ internal val SHELL_SHIM_SCRIPT = """
     }
     function postTheme() {
       var t = document.querySelector('meta[name=theme-color]');
-      if (t && t.content && bridge) bridge.postThemeColor(t.content);
+      // The sign-in page names no colour: its own background then, or the bars stay light around a dark page.
+      var color = t && t.content || document.body && getComputedStyle(document.body).backgroundColor;
+      if (color && bridge) bridge.postThemeColor(color);
     }
     if (document.head) {
       new MutationObserver(postTheme).observe(document.head, { subtree: true, childList: true, attributes: true });
@@ -78,7 +76,7 @@ internal val SHELL_SHIM_SCRIPT = """
 /**
  * Android Back, answered by the page: rove-web keeps no browser history, so the shell presses what the page itself
  * offers. Every back and close button of the phone layout is a rove-ui `NavButton` marked `data-nav`; the one on top
- * is pressed, else an open sheet gets the Escape it closes on. `false` means the page has nowhere to go back to.
+ * is pressed, else an open sheet or menu gets the Escape it closes on. `false` means the page has nowhere to go back to.
  */
 internal val SHELL_BACK_SCRIPT = """
 (function () {
@@ -89,7 +87,7 @@ internal val SHELL_BACK_SCRIPT = """
     var hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     if (hit && (hit === b || b.contains(hit))) { b.click(); return true; }
   }
-  var open = document.querySelectorAll('dialog[open]');
+  var open = document.querySelectorAll('dialog[open],[role="menu"],[role="listbox"]');
   if (open.length) {
     open[open.length - 1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true }));
     return true;
@@ -98,12 +96,43 @@ internal val SHELL_BACK_SCRIPT = """
 })()
 """.trimIndent()
 
+/** The shim above, then `page.js`, in the order the page needs them. */
+internal fun shellStartScript(context: Context): String =
+    SHELL_SHIM_SCRIPT + "\n" + context.assets.open("shell/page.js").bufferedReader().use { it.readText() }
+
+/**
+ * What `<input type=file>` asks for, as one intent. `FileChooserParams.createIntent()` drops every type after the first,
+ * so Photos offered no videos by name; photos and videos go to the system photo picker, anything else to the file picker.
+ */
+internal fun fileIntent(context: Context, accept: List<String>, multiple: Boolean): Intent {
+    val types = accept.flatMap { it.split(",") }.map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        .map { if (it.startsWith(".")) MimeTypeMap.getSingleton().getMimeTypeFromExtension(it.drop(1)) ?: "*/*" else it }
+    val image = types.any { it.startsWith("image/") }
+    val video = types.any { it.startsWith("video/") }
+    if (types.isNotEmpty() && types.all { it.startsWith("image/") || it.startsWith("video/") }) {
+        val kind = if (image && video) ImageAndVideo else if (video) VideoOnly else ImageOnly
+        val request = PickVisualMediaRequest(kind)
+        return if (multiple) PickMultipleVisualMedia().createIntent(context, request) else PickVisualMedia().createIntent(context, request)
+    }
+    return Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+        .setType(types.singleOrNull() ?: "*/*")
+        .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple)
+        .apply { if (types.size > 1) putExtra(Intent.EXTRA_MIME_TYPES, types.toTypedArray()) }
+}
+
+/** Every file a picker handed back: several come as clip data, which `FileChooserParams.parseResult` does not read. */
+internal fun pickedFiles(resultCode: Int, data: Intent?): Array<Uri>? {
+    if (resultCode != Activity.RESULT_OK || data == null) return null
+    val clip = data.clipData
+    val many = if (clip == null) emptyList() else (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }
+    return many.ifEmpty { listOfNotNull(data.data) }.toTypedArray().takeIf { it.isNotEmpty() }
+}
+
 internal class ShellWebState {
     val handler = Handler(Looper.getMainLooper())
     var failingSince: Long? = null
     var mainFrameFailed: Boolean = false
     var interceptRelayOnce: Boolean = false
-    var lastLoadedUrl: String? = null
     var pendingRetry: Runnable? = null
 
     fun cancelRetry() {

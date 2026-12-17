@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.encodeToString
 import run.rove.mobile.data.CredentialStore
 import run.rove.mobile.data.wireJson
+import run.rove.mobile.widget.KeptModWidget
+import run.rove.mobile.widget.RoveWidgets
 
 private const val SHELL_COMPUTERS_KEY = "shell_computers"
 
@@ -52,6 +54,14 @@ class ShellModel(application: Application) : AndroidViewModel(application) {
         save(next)
     }
 
+    /** Brings the computer a widget came from on screen (`KeptModWidget.key`); true when that changes the page. */
+    fun show(computerKey: String?): Boolean {
+        val owner = _computers.value.firstOrNull { KeptModWidget.key(it) == computerKey }
+        if (owner == null || owner == current) return false
+        use(owner)
+        return true
+    }
+
     /** The page on screen named its computer: kept for the list without reloading the page. */
     fun name(hostName: String) {
         val trimmed = hostName.trim()
@@ -67,9 +77,11 @@ class ShellModel(application: Application) : AndroidViewModel(application) {
         val next = _computers.value.filter { it.id != computer.id }
         _computers.value = next
         save(next)
+        RoveWidgets.forget(getApplication(), computer)
     }
 
     fun resetAll() {
+        _computers.value.forEach { RoveWidgets.forget(getApplication(), it) }
         _computers.value = emptyList()
         runCatching { store.removeSecret(SHELL_COMPUTERS_KEY) }
     }

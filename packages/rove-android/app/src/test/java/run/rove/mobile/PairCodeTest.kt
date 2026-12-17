@@ -38,7 +38,7 @@ class PairCodeTest {
 
     @Test fun loaderPageStillHasWhatTheScriptReads() {
         val web = File("../../rove-web")
-        val source = listOf("src/relay-shell.ts", "src/computers.ts", "scripts/build-relay-shell.ts")
+        val source = listOf("src/relay/relay-shell.ts", "src/machines/computers.ts", "scripts/build-relay-shell.ts")
             .joinToString("\n") { File(web, it).readText() }
         PairCode.PAGE_CONTRACT.forEach { assertTrue("rove-web no longer has $it", source.contains("\"$it\"") || source.contains("id=\"$it\"")) }
     }

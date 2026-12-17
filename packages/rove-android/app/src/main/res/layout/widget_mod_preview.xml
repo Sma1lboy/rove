@@ -1,0 +1,16 @@
+<!-- What the widget picker shows: made-up content, never a person's own. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:theme="@style/WidgetPreviewTheme" android:background="@drawable/widget_ground" android:backgroundTint="?android:attr/colorBackground" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="16dp">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_sample_title" android:textSize="14sp" android:textColor="?android:attr/colorAccent" android:textStyle="bold" android:maxLines="1" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:gravity="center_vertical">
+        <ImageView android:layout_width="14dp" android:layout_height="14dp" android:src="@drawable/widget_ring" android:tint="?android:attr/colorAccent" android:contentDescription="@null" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_sample_1" android:textSize="14sp" android:textColor="?android:attr/textColorPrimary" android:maxLines="1" android:layout_marginStart="8dp"/>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:gravity="center_vertical">
+        <ImageView android:layout_width="14dp" android:layout_height="14dp" android:src="@drawable/widget_ring" android:tint="?android:attr/colorAccent" android:contentDescription="@null" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_sample_2" android:textSize="14sp" android:textColor="?android:attr/textColorPrimary" android:maxLines="1" android:layout_marginStart="8dp"/>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:gravity="center_vertical">
+        <ImageView android:layout_width="14dp" android:layout_height="14dp" android:src="@drawable/widget_ring" android:tint="?android:attr/colorAccent" android:contentDescription="@null" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_sample_3" android:textSize="14sp" android:textColor="?android:attr/textColorPrimary" android:maxLines="1" android:layout_marginStart="8dp"/>
+    </LinearLayout>
+</LinearLayout>

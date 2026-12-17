@@ -1,0 +1,22 @@
+<!-- What the widget picker shows: made-up content, never a person's own. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:theme="@style/WidgetPreviewTheme" android:background="@drawable/widget_ground" android:backgroundTint="?android:attr/colorBackground" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="16dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+        <ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ic_shell_mark" android:tint="?android:attr/textColorPrimary" android:contentDescription="@null" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_sessions" android:textSize="14sp" android:textColor="?android:attr/textColorPrimary" android:textStyle="bold" android:maxLines="1" android:layout_marginStart="6dp"/>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:gravity="center_vertical">
+        <ImageView android:layout_width="14dp" android:layout_height="14dp" android:src="@drawable/ic_widget_needs" android:tint="?android:attr/colorAccent" android:contentDescription="@null" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_sample_a" android:textSize="14sp" android:textColor="?android:attr/textColorPrimary" android:maxLines="1" android:layout_marginStart="8dp" android:layout_weight="1"/>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="web" android:textSize="12sp" android:textColor="?android:attr/textColorSecondary" android:maxLines="1" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:gravity="center_vertical">
+        <ImageView android:layout_width="14dp" android:layout_height="14dp" android:src="@drawable/widget_dot" android:tint="#FF2E7C4C" android:contentDescription="@null" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_sample_b" android:textSize="14sp" android:textColor="?android:attr/textColorPrimary" android:maxLines="1" android:layout_marginStart="8dp" android:layout_weight="1"/>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="api" android:textSize="12sp" android:textColor="?android:attr/textColorSecondary" android:maxLines="1" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:gravity="center_vertical">
+        <ImageView android:layout_width="14dp" android:layout_height="14dp" android:src="@drawable/widget_dot" android:tint="#FF2E7C4C" android:contentDescription="@null" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_sample_c" android:textSize="14sp" android:textColor="?android:attr/textColorPrimary" android:maxLines="1" android:layout_marginStart="8dp" android:layout_weight="1"/>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="app" android:textSize="12sp" android:textColor="?android:attr/textColorSecondary" android:maxLines="1" />
+    </LinearLayout>
+</LinearLayout>
