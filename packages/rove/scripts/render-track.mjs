@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 
 import { spawnSync } from "node:child_process"
-import { readFileSync, readdirSync } from "node:fs"
+import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { posix } from "node:path"
 
 const ROOT = "test/render"
@@ -88,10 +88,14 @@ if (shard && main.length === 0) {
 
 const PTY_TIMEOUT_MS = 3 * 60_000
 
+const diskFreeTmpEnv =
+  process.platform === "linux" && existsSync("/dev/shm") ? { ...process.env, TMPDIR: "/dev/shm" } : process.env
+
 function run(label, files, timeoutMs) {
   console.log(`\n=== render track: ${label} (${files.length} files) ===\n`)
   const result = spawnSync("bun", ["test", ...files], {
     stdio: "inherit",
+    env: diskFreeTmpEnv,
     timeout: timeoutMs,
     killSignal: "SIGKILL",
   })
