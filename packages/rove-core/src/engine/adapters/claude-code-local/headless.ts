@@ -1,7 +1,7 @@
 import { type PermissionMode, type Query, query } from "@anthropic-ai/claude-agent-sdk"
 import { botEndpointEnv } from "../../../bots/endpoint.ts"
 import { listBots } from "../../../bots/store.ts"
-import { claudeArgvForBot } from "../../core/magpie-sessions.ts"
+import { claudeArgvForBot, taskBot } from "../../core/magpie-sessions.ts"
 import {
   HEADLESS_MODES,
   type HeadlessHost,
@@ -18,6 +18,7 @@ import {
   createClaudeCanUseTool,
   readClaudeStream,
 } from "./headless-runtime.ts"
+import { readSessionModel } from "./history.ts"
 import { findRunningCommandOutputFile, readFileTail } from "./task-output.ts"
 
 export interface ClaudeHeadlessArgs {
@@ -79,12 +80,13 @@ export function parseClaudeHeadlessArgs(argv: readonly string[]): ClaudeHeadless
 export function handleClaudeSystemMessage(
   m: Pick<
     SdkMessage,
-    "subtype" | "status" | "compact_result" | "compact_error" | "permissionMode" | "model" | "session_id"
+    "subtype" | "status" | "compact_result" | "compact_error" | "permissionMode" | "model" | "session_id" | "hook_event"
   >,
   host: Pick<HeadlessHost, "session" | "update" | "compacting" | "compacted" | "note">,
 ): string | undefined {
   let model: string | undefined
-  if (m.subtype === "init" && m.session_id) host.session(m.session_id)
+  if ((m.subtype === "init" || (m.subtype === "hook_started" && m.hook_event === "SessionStart")) && m.session_id)
+    host.session(m.session_id)
   if (m.subtype === "init" && typeof m.model === "string" && m.model && !m.model.startsWith("<")) {
     model = m.model
     host.update({ model: m.model })
@@ -122,6 +124,7 @@ export function resolveClaudeModels(
   list: readonly ClaudeSupportedModel[],
   currentModel: string | null,
   customEndpoint: boolean,
+  noDefault = false,
 ): ClaudeModelsResolution {
   const known = customEndpoint ? list : list.filter((m) => m.description !== "Custom model")
   const models = known
@@ -131,7 +134,7 @@ export function resolveClaudeModels(
       return { id, ...(m.displayName ? { label: m.displayName } : {}) }
     })
   const defaultModel = known.find((m) => m.value === "default")?.resolvedModel
-  if (!currentModel) return { models, ...(defaultModel ? { resolved: defaultModel } : {}) }
+  if (!currentModel) return { models, ...(defaultModel && !noDefault ? { resolved: defaultModel } : {}) }
   const match = known.find((m) => m.value === currentModel || m.resolvedModel === currentModel)
   if (match) return { models, ...(match.resolvedModel ? { resolved: match.resolvedModel } : {}) }
   if (!customEndpoint && known.length > 0)
@@ -156,6 +159,7 @@ async function syncClaudeModels(
   customEndpoint: boolean,
   route: ClaudeRoute | undefined,
   waitForCheck: boolean,
+  noDefault = false,
 ): Promise<void> {
   if (route)
     host.update({ models: route.models, ...(modelState.currentModel ? { model: modelState.currentModel } : {}) })
@@ -163,7 +167,7 @@ async function syncClaudeModels(
     .then(async (raw) => {
       const list = raw as readonly ClaudeSupportedModel[]
       modelState.knownModels = customEndpoint ? list : list.filter((m) => m.description !== "Custom model")
-      const res = resolveClaudeModels(list, modelState.currentModel, customEndpoint)
+      const res = resolveClaudeModels(list, modelState.currentModel, customEndpoint, noDefault)
       if (res.unrecognized) {
         const want = res.unrecognized
         let msg = `Model "${want}" is not available on Claude`
@@ -231,7 +235,9 @@ export async function runClaudeWith(
 ): Promise<HeadlessSession> {
   const argv = route ? given : claudeArgvForBot(given)
   const args = parseClaudeHeadlessArgs(argv)
-  if (args.resume ?? args.sessionId) host.session((args.resume ?? args.sessionId) as string)
+  const confirmResume = Boolean(args.resume && (route || taskBot()))
+  const pinned = confirmResume ? args.sessionId : (args.resume ?? args.sessionId)
+  if (pinned) host.session(pinned)
 
   const waiting: unknown[] = []
   let wake: (() => void) | null = null
@@ -265,6 +271,7 @@ export async function runClaudeWith(
     endpoint,
     compactWindow,
     route,
+    confirmResume,
   })
   const session = query({ prompt: prompts(), options })
   const modelState: ClaudeModelState = {
@@ -272,7 +279,22 @@ export async function runClaudeWith(
     knownModels: [],
     unrecognizedModel: null,
   }
-  await syncClaudeModels(session, host, modelState, customEndpoint, route, Boolean(args.model && !customEndpoint))
+  const fromHistory = Boolean(confirmResume && args.resume && !route && !args.model)
+  if (fromHistory)
+    void readSessionModel(args.resume as string, host.cwd)
+      .then((model) => {
+        if (model && !modelState.currentModel) host.update({ model })
+      })
+      .catch(() => {})
+  await syncClaudeModels(
+    session,
+    host,
+    modelState,
+    customEndpoint,
+    route,
+    Boolean(args.model && !customEndpoint),
+    fromHistory,
+  )
 
   const watcher = createCommandOutputWatcher(host)
   const done = readClaudeStream({

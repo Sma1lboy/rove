@@ -29,6 +29,7 @@ export type SdkMessage = {
   permissionMode?: HeadlessMode
   model?: string
   session_id?: string
+  hook_event?: string
   task_id?: string
   task_type?: string
   is_backgrounded?: boolean
@@ -100,8 +101,15 @@ export function buildClaudeQueryOptions(params: {
   readonly endpoint: Readonly<Record<string, string>>
   readonly compactWindow: number | null
   readonly route?: ClaudeRoute
+  readonly confirmResume?: boolean
 }): Options {
   const { args, host, executable, canUseTool, endpoint, compactWindow, route } = params
+  const settings = {
+    ...(compactWindow ? { autoCompactWindow: compactWindow } : {}),
+    ...(params.confirmResume
+      ? { hooks: { SessionStart: [{ hooks: [{ type: "command" as const, command: "exit 0" }] }] } }
+      : {}),
+  }
   const options: Options = {
     cwd: host.cwd,
     pathToClaudeCodeExecutable: executable,
@@ -111,7 +119,7 @@ export function buildClaudeQueryOptions(params: {
     canUseTool,
     ...(args.resume ? { resume: args.resume } : args.sessionId ? { sessionId: args.sessionId } : {}),
     ...(args.model ? { model: args.model } : {}),
-    ...(compactWindow ? { settings: { autoCompactWindow: compactWindow } } : {}),
+    ...(Object.keys(settings).length > 0 ? { settings } : {}),
     ...(args.effort ? { extraArgs: { effort: args.effort } } : {}),
     ...(args.addDirs.length > 0 ? { additionalDirectories: [...args.addDirs] } : {}),
     ...(args.mode ? { permissionMode: args.mode as PermissionMode } : {}),

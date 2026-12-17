@@ -185,8 +185,6 @@ export async function runMagpieWith(
   const ended = Promise.withResolvers<void>()
   const bot = taskBot()
   const launch = magpieLaunch(argv, bot)
-  const kept = resumedSession(launch)
-  if (kept) host.session(kept)
   const tracked: HeadlessHost = {
     ...host,
     turnEnd: (error) => {
@@ -212,6 +210,21 @@ export async function runMagpieWith(
     session.done.then(ended.resolve, ended.reject)
     return { session, port }
   }
+
+  if (resumedSession(launch))
+    state.line = state.line.then(async () => {
+      if (state.closed) return
+      const route = await magpieRouteFor(model, deps)
+      if (typeof route === "string") return host.note(route)
+      try {
+        state.starting ??= start(route.port, route.models)
+        state.real ??= await state.starting
+        if (state.closed) state.real.session.close()
+      } catch (err) {
+        state.starting = null
+        host.note(err instanceof Error ? err.message : String(err))
+      }
+    })
 
   return {
     mode: state.mode,
