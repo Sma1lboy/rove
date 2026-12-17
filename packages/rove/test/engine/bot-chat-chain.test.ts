@@ -139,9 +139,9 @@ describe("stitched history", () => {
     let whole = 0
     const reader: EngineHistoryReader = {
       ...claudeHistoryReader,
-      readHistory: async (sid, wt) => {
+      readHistory: async (sid) => {
         whole++
-        return claudeHistoryReader.readHistory(sid, wt)
+        return claudeHistoryReader.readHistory(sid)
       },
     }
     return { reader, whole: () => whole }
@@ -151,7 +151,7 @@ describe("stitched history", () => {
       { taskId: "task", worktree: home, source: "auto", tab: "tab-1", limit, cursor: cursor ?? undefined },
       {
         history: reader,
-        tabHistory: () => ({ reader, sessionId: parts.at(-1)?.sessionId ?? null }),
+        tabHistory: () => ({ reader, sessionId: parts.at(-1)?.sessionId ?? "" }),
         peekTerminal: async () => null,
         chain: async () => parts,
       },
@@ -311,13 +311,13 @@ describe("handoff", () => {
   })
 
   it("routine runs, wake-ups and tool results are never taken as the owner's last request", () => {
-    const user = (text: string) => ({ role: "user", blocks: [{ type: "text", text }] }) as Message
+    const user = (text: string) => ({ role: "user", blocks: [{ type: "text", text }] }) as unknown as Message
     const { turns, owner } = handoffTurns([
       user("move the standup to 10"),
       { role: "user", blocks: [{ type: "tool_result", toolUseId: "t1", content: "ok" }] } as unknown as Message,
       user('[ROVE ROUTINE] "digest" run #4 — when done, report'),
       user("[wake] you were woken by a routine"),
-      { role: "assistant", blocks: [{ type: "text", text: "woke" }] } as Message,
+      { role: "assistant", blocks: [{ type: "text", text: "woke" }] } as unknown as Message,
     ])
     expect(owner && JSON.stringify(owner.blocks)).toContain("move the standup to 10")
     const said = turns.map((m) => (m.blocks[0] as { text: string }).text)
@@ -358,7 +358,9 @@ describe("handoff", () => {
     }
     const { protocolEntry } = await import("@sma1lboy/rove-core/engine/core/registry.ts")
     const entry = protocolEntry("codex")
-    const spy = vi.spyOn(entry.history, "readHistoryWindow").mockImplementation(delivered.readHistoryWindow as never)
+    const spy = vi
+      .spyOn(entry.history as Required<typeof entry.history>, "readHistoryWindow")
+      .mockImplementation(delivered.readHistoryWindow as never)
     expect(await takeHandoff(ask)).toBeNull()
     expect(readThread(BOT, key)?.pending).toBeUndefined()
     spy.mockRestore()

@@ -131,8 +131,8 @@ export function createSubmitter(opts: {
   const note = opts.note ?? (() => {})
   const unsent = (opened: boolean, error?: string): void => {
     if (!opened) return
-    if (opts.end) return opts.end(error)
-    live.set({ working: false, error: error ?? null })
+    if (opts.end) opts.end(error)
+    else live.set({ working: false, error: error ?? null })
   }
   const rulesNow = (): string => {
     try {
