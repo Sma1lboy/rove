@@ -14,7 +14,7 @@ A group chat puts two to six of your bots in one thread. Use it to get several a
 
 To add one bot to a group, choose **Add to group** at the top of its chat or in its menu. **Make a new bot** in the dialog creates one and returns you to the same draft.
 
-Groups show under **Bots** in the sidebar and in **Bots → Groups**. The second line of a group's row is the newest message there with who said it ("Ledger: budget cap is still open"), so two groups with the same bots can be told apart. Three dots at the end of the row mean a bot there is writing; they show only once its first words are out, never while bots are still deciding. A new group whose name is already taken gets a number: "Scout · Rivet 2".
+Groups show under **Bots** in the sidebar and in **Bots → Groups**. The second line of a group's row is the newest message there with who said it ("Ledger: budget cap is still open"), so two groups with the same bots can be told apart. Three dots at the end of the row mean a bot there is working on a reply, from the moment it starts (even while it only runs commands), never while bots are still deciding. A new group whose name is already taken gets a number: "Scout · Rivet 2".
 
 Right-click a group in the sidebar (long-press on a phone), or use **⋯** on its row in **Bots → Groups**, for **Open**, **Edit group** and **Dissolve group**.
 
@@ -35,7 +35,7 @@ It works like a group chat with people. Whoever you **@** answers; the others ch
 
 Bots that stay quiet leave no line in the chat. Errors, unavailable bots, a stopped bot, and the 24-call or 30-minute limit still show. Time spent waiting for you to answer a bot's question does not count toward that limit or a reply's own 10 minutes.
 
-A reply appears in the chat as it is written, from its first words. Above the composer, a strip shows the faces of the bots typing right now (up to three, then **+N**). A bot counts as typing only once the first words of its reply arrive from its engine; deciding and choosing not to answer show nothing. An engine that does not stream shows its reply when it lands. The reply being written has its own stop button at its bottom right: it ends that bot only, and the others keep writing. Click the strip to stop one bot or all of them. The composer has no stop button, so you can keep typing and sending while bots write; what you had typed stays. A reply stopped part-way keeps the words already shown, marked **Stopped here**.
+A reply appears in the chat as it is written, from its first words. Above the composer, a strip shows the faces of the bots typing right now (up to three, then **+N**). A bot counts as typing from the moment it starts its reply, including while it runs a command before writing anything, so it can always be stopped; deciding whether to answer shows nothing. An engine that does not stream shows its reply when it lands. The reply being written has its own stop button at its bottom right: it ends that bot only, and the others keep writing. Click the strip to stop one bot or all of them. The composer has no stop button, so you can keep typing and sending while bots write; what you had typed stays. A reply stopped part-way keeps the words already shown, marked **Stopped here**.
 
 To cut in while bots are writing, start your message with a stop word: "等等", "停", "先别…", "不对", "算了", "stop", "wait", "hold on", "never mind". The replies stop and your message goes out next. Any other message waits its turn.
 

@@ -195,11 +195,12 @@ still read each other. A bot that waited while someone else replied judges
 again before replying, so it does not repeat. Follow-ups stay one at a time.
 The fuse still counts every call.
 
-**Who is working** comes only from the open turn's real rows. Since round 8
-only a reply whose engine has streamed its first non-blank text counts: the
-reply process writes one marker on stderr at that moment and the runner sets
-`typing` on the row. Judging, waiting its turn and deciding not to answer stay
-invisible; an engine without streaming shows nothing until its reply lands.
+**Who is working** comes only from the open turn's real rows. A row in the
+reply stage counts from the moment it starts, before any text: a reply now runs
+tools, and a bot running a long command with nothing written yet must still
+have a Stop in the strip and in Members. The row gets `typing` once its first
+non-blank text streams, which is what puts its words in the chat. Judging and
+waiting its turn stay invisible.
 The transcript no longer
 has a row per waiting bot. Stopping one bot ends its call and skips it for
 the rest of the turn; the others carry on. Stop all is unchanged. A restart

@@ -35,7 +35,7 @@ export function typing(turn: GroupTurn | null): GroupMember[] {
   if (!turn || !groupBusy(turn)) return []
   const seen = new Set<string>()
   return turn.replies.flatMap((r) =>
-    r.state === "pending" && r.typing && !seen.has(r.member.taskId) && seen.add(r.member.taskId) ? [r.member] : [],
+    r.state === "pending" && (r.typing || r.stage === "reply") && !seen.has(r.member.taskId) && seen.add(r.member.taskId) ? [r.member] : [],
   )
 }
 

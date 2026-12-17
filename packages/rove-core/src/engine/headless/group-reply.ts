@@ -88,7 +88,7 @@ export async function runGroupReply([engine = "", model, mode, botId = ""]: stri
   const frames = textFrames((frame) => writeFileSync(2, frame))
   const result = Promise.withResolvers<string>()
   input.answers((a) => {
-    if (!open || a.id !== open.card.id || !open.card.options.some((o) => o.key === a.key)) return
+    if (!open || a.id !== open.card.id || (a.key !== "deny" && !open.card.options.some((o) => o.key === a.key))) return
     const { card, done } = open
     open = null
     writeFileSync(2, askClosedFrame(card.id))

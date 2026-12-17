@@ -312,7 +312,7 @@ export const groupOps: OpTable = {
     kind: "write",
     destructive: false,
     wraps:
-      "answerGroupAsk: the owner answers the approval or question a bot's group reply is waiting on, by group, message, bot and question id; a question that is no longer open, or an option it does not offer, is refused (BAD_ARGS) and nothing is sent",
+      "answerGroupAsk: the owner answers the approval or question a bot's group reply is waiting on, by group, message, bot and question id; deny always declines; a question that is no longer open, or another option it does not offer, is refused (BAD_ARGS) and nothing is sent",
     async run(args) {
       const id = text(args, "id", 36)
       const seq = integer(args, "seq")
