@@ -1,6 +1,7 @@
 import * as create from "./bots/create.ts"
 import * as groups from "./bots/groups.ts"
 import * as magpie from "./bots/magpie.ts"
+import * as sessions from "./bots/sessions.ts"
 import * as status from "./bots/status.ts"
 
 export const en = {
@@ -211,7 +212,7 @@ export const en = {
     engine: "Engine",
     engineSwitch: "Switch to {engine}",
     engineSwitchNote:
-      "{engine} starts its own conversation; this one stays with {from}. SOUL.md and MEMORY.md carry over.",
+      "Same chat: {engine} gets a handoff of the recent conversation, and going back to {from} resumes its own session. SOUL.md and MEMORY.md carry over.",
     engineSwitched: "Now on {engine}",
     modelDefault: "Default",
     modelEngineDefault: "Engine default",
@@ -238,6 +239,7 @@ export const en = {
     purposeHint: "What should it do? Leave this empty and it asks in its first chat.",
     ...create.en,
     ...magpie.en,
+    ...sessions.en,
     ...status.en,
     nameTaken: "You already have a bot called {name}. Give this one another name.",
     create: "Create",
@@ -452,7 +454,8 @@ export const zh: typeof en = {
     askBotTab: "请查看会话 {id} 的 {tab} 标签页，总结当前进展、阻塞项和需要我决定的事。只读，不做修改。",
     engine: "引擎",
     engineSwitch: "换成 {engine}",
-    engineSwitchNote: "{engine} 会开自己的对话，这段对话留在 {from}。SOUL.md 和 MEMORY.md 照旧。",
+    engineSwitchNote:
+      "同一段聊天：{engine} 会收到最近对话的交接，换回 {from} 时续上它原来的会话。SOUL.md 和 MEMORY.md 照旧。",
     engineSwitched: "已换成 {engine}",
     modelDefault: "默认",
     modelEngineDefault: "引擎默认",
@@ -478,6 +481,7 @@ export const zh: typeof en = {
     purposeHint: "它要做什么？留空的话，它会在第一次聊天时问你。",
     ...create.zh,
     ...magpie.zh,
+    ...sessions.zh,
     ...status.zh,
     nameTaken: "已经有一个叫 {name} 的 Bot 了，给这个换个名字。",
     create: "创建",

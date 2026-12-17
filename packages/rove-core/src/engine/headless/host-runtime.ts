@@ -112,6 +112,9 @@ export interface HostTurnState {
   interrupted: boolean
   checkin: boolean
   compactingIdle: boolean
+  handoff: string | null
+  stops: number
+  accept: () => void
   answer: ((key: string) => void) | null
   submit: (text: string) => void
   interrupt: (hard: boolean) => void
@@ -142,7 +145,7 @@ export function createHeadlessHostBridge(ctx: HeadlessHostContext): {
       return
     }
     if (live.get().working || turn.checkin) return
-    live.set({ working: true, error: null })
+    live.set({ working: true, error: null, stopped: false })
     io.title(true)
     report("turn-start")
   }
@@ -225,12 +228,14 @@ function buildHostCallbacks(
     note: io.note,
     stream: (delta) => {
       if (!delta) return
+      turn.accept()
       if (live.get().text === "") io.fresh()
       io.prose.push(delta)
       actions.turnStart()
       if (!turn.checkin) live.set({ text: live.get().text + delta })
     },
     settle: (text) => {
+      if (text.trim()) turn.accept()
       if (text.trim() === BOT_QUIET) {
         if (turn.checkin) return
         io.prose.end()
@@ -239,6 +244,7 @@ function buildHostCallbacks(
       }
       if (turn.checkin) {
         turn.checkin = false
+        live.set({ checkin: false })
         actions.turnStart()
       }
       io.prose.end()
@@ -246,6 +252,7 @@ function buildHostCallbacks(
     },
     tool: (label, toolId) => {
       if (label) {
+        turn.accept()
         io.prose.end()
         io.fresh()
         io.note(`[tool] ${label}`)
@@ -269,7 +276,10 @@ function buildHostCallbacks(
       live.set({ ...idleTurn, error: turn.interrupted ? null : (error ?? null) })
       io.title(false)
       if (!turn.checkin) report(turn.interrupted ? "turn-interrupted" : error ? "turn-failed" : "turn-complete")
+      if (!turn.interrupted && !error) turn.accept()
       turn.checkin = false
+      turn.handoff = null
+      live.set({ checkin: false })
       turn.compactingIdle = false
       turn.interrupted = false
       actions.pending.drain()
@@ -294,6 +304,7 @@ function buildHostCallbacks(
     session: (id) => {
       if (id === turn.sessionId) return
       turn.sessionId = id
+      live.set({ sessionId: id })
       report(live.get().working ? "turn-start" : "session-start")
     },
   }

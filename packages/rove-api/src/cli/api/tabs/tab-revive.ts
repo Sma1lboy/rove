@@ -74,8 +74,11 @@ async function withDiscoveredSession(
   if (row.sessionId || !identity?.resumeArgv || identity.pinFlag) return row
   try {
     const reader = protocolEntry(vendor).history
+    const { task } = await client.request<{ task: TranscriptOrigin & { connector?: string } }>("task.get", {
+      taskId: target.id,
+    })
+    if (task.connector === "bot") return row
     if (reader.matchSession) {
-      const { task } = await client.request<{ task: TranscriptOrigin }>("task.get", { taskId: target.id })
       const sessionId = await taskSessionId(reader, worktree, task, row.id)
       return sessionId ? { ...row, sessionId, spawned: true } : row
     }

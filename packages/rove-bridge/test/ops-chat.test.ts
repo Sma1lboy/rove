@@ -14,8 +14,11 @@ import {
   writeBotFile,
 } from "@sma1lboy/rove-core/bots/store.ts"
 import { headlessControlPath, headlessLivePath } from "@sma1lboy/rove-core/engine/headless/live.ts"
+import { switchDeps } from "../src/ops/bots/bot-engine-switch.ts"
 import { chatDeps, chatOps } from "../src/ops/bots/chat.ts"
 import { fakeApi } from "./task-ops-harness.ts"
+
+switchDeps.confirm = async () => {}
 
 const before = process.env.ROVE_HOME_DIR
 let home = ""

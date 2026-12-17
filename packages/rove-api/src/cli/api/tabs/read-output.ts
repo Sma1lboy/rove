@@ -1,14 +1,10 @@
-import { realpath, stat } from "node:fs/promises"
-import { homedir } from "node:os"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import { withConnectorSources } from "@sma1lboy/rove-core/connectors/inbound-log.ts"
 import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { structuredHistoryReader } from "@sma1lboy/rove-core/engine/history-loaders.ts"
-import { type HistoryRange, type HistoryWindow, fullHistory } from "@sma1lboy/rove-core/engine/history-window.ts"
+import type { HistoryRange, HistoryWindow } from "@sma1lboy/rove-core/engine/history-window.ts"
 import type { EngineHistoryReader } from "@sma1lboy/rove-core/engine/registry.ts"
 import { taskSessionId } from "@sma1lboy/rove-core/engine/task-transcript.ts"
 import { readTabsSnapshot, taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
-import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/engine-tabs"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
@@ -18,6 +14,14 @@ import { daemonOf } from "../handlers/handler-helpers.ts"
 import { resolveActiveTaskId } from "../runtime/runtime.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "../verbs/types.ts"
 import { engineScreenError, peekTaskTerminal } from "./engine-screen.ts"
+import {
+  type ChainPart,
+  type ChainRead,
+  botChainParts,
+  chainContinue,
+  chainLatest,
+  readWindow,
+} from "./read-output-chain.ts"
 import {
   DEFAULT_PAGE_MESSAGES,
   DEFAULT_TAIL_LINES,
@@ -30,10 +34,11 @@ import {
   type TerminalCursor,
   type TerminalPeekPage,
   boundedTail,
-  buildHistoryPage,
   decodeCursor,
   encodeCursor,
+  historyEnvelope,
 } from "./read-output-page.ts"
+import { hadEarlierConversation, readsStartedOver } from "./read-output-started-over.ts"
 
 export {
   boundedTail,
@@ -45,6 +50,7 @@ export {
   TERMINAL_TAIL_BYTES,
   TERMINAL_TAIL_LINES,
 } from "./read-output-page.ts"
+export { type SessionTimes, hadEarlierConversation, readsStartedOver } from "./read-output-started-over.ts"
 export type {
   ReadOutputEnvelope,
   TerminalPeekPage,
@@ -61,6 +67,7 @@ export interface ReadOutputDeps {
   readonly history: EngineHistoryReader | null
   tabHistory(tab: string): TabHistory | Promise<TabHistory>
   ownHistory?(): TabHistory | Promise<TabHistory>
+  chain?(): Promise<readonly ChainPart[] | null>
   peekTerminal(tab: string | undefined, sinceOffset?: number): Promise<TerminalPeekPage | null | "host-unreachable">
 }
 
@@ -78,13 +85,7 @@ function sourceChanged(detail: string): ApiError {
   return new ApiError(`${detail} — restart the read without the cursor`, "SOURCE_CHANGED")
 }
 
-const PAGE_READ_BUDGET = 4 * 1024 * 1024
-
-async function readWindow({ reader, sessionId }: PinnedHistory, range: HistoryRange) {
-  return reader.readHistoryWindow
-    ? reader.readHistoryWindow(sessionId, { ...range, readBudget: PAGE_READ_BUDGET })
-    : fullHistory(await reader.readHistory(sessionId), range)
-}
+const readPinned = ({ reader, sessionId }: PinnedHistory, range: HistoryRange) => readWindow(reader, sessionId, range)
 
 export async function readTaskOutput(input: ReadOutputInput, deps: ReadOutputDeps): Promise<ReadOutputEnvelope> {
   const messageLimit = Math.min(Math.max(input.limit ?? DEFAULT_PAGE_MESSAGES, 1), MAX_PAGE_MESSAGES)
@@ -104,12 +105,22 @@ export async function readTaskOutput(input: ReadOutputInput, deps: ReadOutputDep
         "CURSOR_INVALID",
       )
     }
-    return cursor.src === "history"
-      ? continueHistory(input, deps, cursor, messageLimit)
-      : continueTerminal(input, deps, cursor, lineLimit)
+    if (cursor.src !== "history") return continueTerminal(input, deps, cursor, lineLimit)
+    const parts = await chainOf(deps)
+    return parts
+      ? continueChain(input, parts, cursor, messageLimit)
+      : continueHistory(input, deps, cursor, messageLimit)
   }
 
   if (input.source === "terminal") return firstTerminalPage(input, deps, null, lineLimit)
+  const parts = await chainOf(deps)
+  const stitched = parts ? await chainLatest(parts, messageLimit).catch(() => null) : null
+  if (
+    parts &&
+    stitched &&
+    (stitched.pieces.some((p) => p.window.messages.length > 0 || p.window.hasOlder) || stitched.prev)
+  )
+    return historyEnvelope(input, tipOf(parts, stitched), stitched.pieces[0]!.window, false, messageLimit, stitched)
 
   const pinned = await resolveHistory(input, deps)
   if (pinned === null) {
@@ -126,7 +137,7 @@ export async function readTaskOutput(input: ReadOutputInput, deps: ReadOutputDep
   }
   let window: HistoryWindow
   try {
-    window = await readWindow(pinned, { limit: messageLimit })
+    window = await readPinned(pinned, { limit: messageLimit })
   } catch {
     if (input.source === "history") {
       throw new ApiError(`structured history unavailable for ${input.taskId}: history_unreadable`, "HISTORY_REQUIRED")
@@ -178,7 +189,7 @@ async function continueHistory(
   const pos = { id: cursor.idx, line: cursor.ln }
   let window: HistoryWindow
   try {
-    window = await readWindow(pinned, cursor.older ? { before: pos, limit } : { from: pos, limit })
+    window = await readPinned(pinned, cursor.older ? { before: pos, limit } : { from: pos, limit })
   } catch (err) {
     if (err instanceof Error && /shrank/.test(err.message)) throw sourceChanged("the pinned transcript shrank")
     throw new ApiError("history became unreadable — retry, or restart without the cursor", "HISTORY_UNREADABLE")
@@ -187,42 +198,39 @@ async function continueHistory(
   return historyEnvelope(input, cursor.sid, window, !cursor.older, limit)
 }
 
-function historyEnvelope(
+async function chainOpening(
+  deps: ReadOutputDeps,
+  envelope: ReadOutputEnvelope,
+): Promise<{ history: EngineHistoryReader | null; envelope: { readonly history?: { readonly sessionId?: string } } }> {
+  const first = (await chainOf(deps))?.find((part) => part.sessionId)
+  return first?.sessionId
+    ? { history: first.reader, envelope: { history: { sessionId: first.sessionId } } }
+    : { history: deps.history, envelope }
+}
+
+const tipOf = (parts: readonly ChainPart[], read: ChainRead): string =>
+  parts.at(-1)?.sessionId ?? read.pieces.at(-1)?.sessionId ?? ""
+
+async function chainOf(deps: ReadOutputDeps): Promise<readonly ChainPart[] | null> {
+  const parts = await deps.chain?.().catch(() => null)
+  return parts && parts.length > 1 ? parts : null
+}
+
+async function continueChain(
   input: ReadOutputInput,
-  sessionId: string,
-  window: HistoryWindow,
-  forward: boolean,
+  parts: readonly ChainPart[],
+  cursor: HistoryCursor,
   limit: number,
-): ReadOutputEnvelope {
-  const { messages, ids, lines, first, next, hasOlder, total, limited: windowLimited } = window
-  const result = buildHistoryPage(
-    withConnectorSources(messages),
-    forward ? { from: 0 } : { before: messages.length },
-    limit,
-  )
-  const { page, limited, start, end } = result
-  const at = (i: number) => (i < ids.length ? { idx: ids[i] as number, ln: lines[i] as number } : undefined)
-  const base = { v: 1, task: input.taskId, src: "history", sid: sessionId, tab: input.tab } as const
-  const forwardAt = at(end) ?? { idx: next.id, ln: next.line }
-  return {
-    taskId: input.taskId,
-    source: "history",
-    history: {
-      sessionId,
-      messages: page.map((message, i) => ({ ...(message as object), index: ids[start + i] })),
-      returnedMessageCount: page.length,
-      ...(total === undefined ? {} : { totalMessages: total }),
-      firstIndex: ids[start] ?? next.id,
-      limited: limited || !!windowLimited,
-    },
-    cursor: encodeCursor({ ...base, ...forwardAt }),
-    olderCursor:
-      start > 0 || hasOlder
-        ? encodeCursor({ ...base, ...(at(start) ?? { idx: first.id, ln: first.line }), older: true })
-        : null,
-    fallbackReason: null,
-    warnings: [],
+): Promise<ReadOutputEnvelope> {
+  let read: Awaited<ReturnType<typeof chainContinue>>
+  try {
+    read = await chainContinue(parts, cursor, limit)
+  } catch (err) {
+    if (err instanceof Error && /shrank/.test(err.message)) throw sourceChanged("the pinned transcript shrank")
+    throw new ApiError("history became unreadable — retry, or restart without the cursor", "HISTORY_UNREADABLE")
   }
+  if (read === "moved") throw sourceChanged("the bot's conversation moved to another engine session")
+  return historyEnvelope(input, tipOf(parts, read), read.pieces[0]!.window, !cursor.older, limit, read)
 }
 
 async function firstTerminalPage(
@@ -357,10 +365,12 @@ export async function readOutputFromDaemon(
       ? null
       : scopeOf().then((scope) => opts.isTaskRunning?.(taskId, taskEngineArgv(task), scope))
   running?.catch(() => {})
+  const chainParts = botChainParts(task, tab, readTabsSnapshot(task.id)?.tabs ?? []).catch(() => null)
   const deps: ReadOutputDeps = {
     history: vendor ? await structuredHistoryReader(sessionProtocol(vendor)) : null,
     tabHistory: (tabId) => snapshotTabHistory(task, tabId),
     ownHistory: () => snapshotTabHistory(task, alias?.tabId),
+    chain: () => chainParts,
     peekTerminal: async (tabId, sinceOffset) => {
       const owner = alias && (tabId === undefined || tabId === alias.tabId) ? alias.taskId : taskId
       try {
@@ -385,9 +395,10 @@ export async function readOutputFromDaemon(
   )
   const engineError =
     !opts.skipLiveness && envelope.source === "history" && !tab ? await engineScreenError(task) : undefined
+  const opening = await chainOpening(deps, envelope)
   const startedOver =
     readsStartedOver(task, opts.cursor, opts.source) &&
-    (await hadEarlierConversation(task, tab, readTabsSnapshot(task.id)?.tabs ?? [], deps.history, envelope))
+    (await hadEarlierConversation(task, tab, readTabsSnapshot(task.id)?.tabs ?? [], opening.history, opening.envelope))
   return {
     vendor: vendor ?? null,
     ...(running ? { running: await running } : {}),
@@ -410,48 +421,6 @@ async function handleReadOutput(ctx: VerbContext): Promise<unknown> {
     isTaskRunning: (id, argv, scope) => ctx.runtime.isTaskRunning(id, argv, scope),
   })
 }
-
-export const readsStartedOver = (
-  task: Pick<SerializedTask, "connector">,
-  cursor: string | undefined,
-  source: string | undefined,
-): boolean => task.connector === "bot" && !cursor && !source
-
-export interface SessionTimes {
-  readonly born: number
-  readonly last: number
-}
-
-export async function hadEarlierConversation(
-  task: Pick<SerializedTask, "worktreePath">,
-  tabId: string | undefined,
-  tabs: readonly TerminalTab[],
-  history: EngineHistoryReader | null,
-  envelope: Pick<ReadOutputEnvelope, "history">,
-  times: (id: string, worktree: string) => Promise<SessionTimes | null> = sessionTimes(history),
-): Promise<boolean> {
-  if (!history || !task.worktreePath) return false
-  const worktree = task.worktreePath
-  const tab = canonicalEngineTab(tabs)
-  if (tabId && tabId !== tab?.id) return false
-  const current = envelope.history?.sessionId ?? (tab?.kind === "engine" ? tab.sessionId : undefined)
-  const ids = await history.listSessionIdsForWorktree(worktree).catch(() => [])
-  const oldest = ids.find((id) => id !== current)
-  if (oldest === undefined) return false
-  if (!current) return true
-  const [now, then] = await Promise.all([times(current, worktree), times(oldest, worktree)])
-  return then !== null && (now === null || then.last <= now.born)
-}
-
-const sessionTimes =
-  (history: EngineHistoryReader | null) =>
-  async (id: string, worktree: string): Promise<SessionTimes | null> => {
-    const at = async (file: string | null | undefined) => (file ? await stat(file).catch(() => null) : null)
-    const st =
-      (await at(history?.transcriptFile?.(id, await realpath(worktree).catch(() => worktree), homedir()))) ??
-      (await at(await history?.transcriptPath(id, worktree).catch(() => null)))
-    return st ? { born: st.birthtimeMs || st.mtimeMs, last: st.mtimeMs } : null
-  }
 
 export const READ_OUTPUT_VERB: VerbSpec = {
   name: "read-output",

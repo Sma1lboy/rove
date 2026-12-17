@@ -207,3 +207,46 @@ it("pages back through stretches with no matching line, reading each byte once",
   expect(pages).toBeLessThan(50)
   expect(read).toBeLessThan(size * 2.5)
 })
+
+const MB = 1024 * 1024
+const userRecord = (text: string) =>
+  JSON.stringify({ timestamp: "2026-01-01T00:00:00Z", message: { role: "user", content: text } })
+const textsOf = (page: { messages: readonly { blocks: readonly unknown[] }[] }) =>
+  page.messages.map((m) => (m.blocks[0] as { text: string }).text)
+
+it("a budgeted page reads about its budget past a 200 MB line, and the older page picks up where it stopped", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "rove-long-line-"))
+  const file = path.join(root, "t.jsonl")
+  await writeFile(file, `${userRecord("first")}\n${userRecord("swallowed")}`)
+  await truncate(file, 200 * MB)
+  await appendFile(file, `\n${userRecord("tail a")}\n${userRecord("tail b")}\n`)
+  const fold = claudeFold("s")
+  const latest = await readJsonlWindow(file, fold, { limit: 50, readBudget: 4 * MB })
+  expect(textsOf(latest)).toEqual(["tail a", "tail b"])
+  expect(latest.bytesRead).toBeLessThanOrEqual(4 * MB + 512 * 1024)
+  const older = await readJsonlWindow(file, fold, { limit: 50, readBudget: 4 * MB, before: latest.first })
+  expect(older.first.line).toBeLessThan(latest.first.line)
+  expect(older.bytesRead).toBeLessThanOrEqual((await stat(file)).size + 512 * 1024)
+  const oldest = older.hasOlder
+    ? await readJsonlWindow(file, fold, { limit: 50, readBudget: 4 * MB, before: older.first })
+    : { messages: [] }
+  const seen = [...textsOf(oldest), ...textsOf(older), ...textsOf(latest)]
+  expect(seen).toEqual(["first", "tail a", "tail b"])
+}, 60_000)
+
+it("a budgeted page of a 200 MB transcript of ordinary lines reads only its tail and its cursor moves back", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "rove-many-lines-"))
+  const file = path.join(root, "t.jsonl")
+  const block = `${Array.from({ length: 2000 }, (_, n) => userRecord(`line ${n} ${"x".repeat(440)}`)).join("\n")}\n`
+  await writeFile(file, "")
+  while ((await stat(file)).size < 200 * MB) await appendFile(file, block)
+  const fold = claudeFold("s")
+  const latest = await readJsonlWindow(file, fold, { limit: 50, readBudget: 4 * MB })
+  expect(latest.messages.length).toBeGreaterThanOrEqual(50)
+  expect(latest.bytesRead).toBeLessThanOrEqual(512 * 1024)
+  const older = await readJsonlWindow(file, fold, { limit: 50, readBudget: 4 * MB, before: latest.first })
+  expect(older.messages.length).toBeGreaterThanOrEqual(50)
+  expect(older.first.line).toBeLessThan(latest.first.line)
+  expect(older.ids.at(-1)).toBeLessThan(latest.ids[0] as number)
+  expect(older.bytesRead).toBeLessThanOrEqual(512 * 1024)
+}, 60_000)

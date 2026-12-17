@@ -185,6 +185,8 @@ export async function runMagpieWith(
   const ended = Promise.withResolvers<void>()
   const bot = taskBot()
   const launch = magpieLaunch(argv, bot)
+  const kept = resumedSession(launch)
+  if (kept) host.session(kept)
   const tracked: HeadlessHost = {
     ...host,
     turnEnd: (error) => {

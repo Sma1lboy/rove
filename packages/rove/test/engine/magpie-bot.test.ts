@@ -283,6 +283,17 @@ describe("Magpie bot engine", () => {
 
       await send(["--model", "fast-group", "--resume", mine])
       expect(claude.argvs.at(-1)).toEqual(["--model", "fast-group", "--resume", mine])
+
+      const reported = async (argv: readonly string[]) => {
+        const seen: string[] = []
+        const h = { ...host().h, session: (id: string) => void seen.push(id) } as HeadlessHost
+        const runs = claude.argvs.length
+        ;(await runMagpieWith(argv, h, deps(), claude.run)).close()
+        expect(claude.argvs.length).toBe(runs)
+        return seen
+      }
+      expect(await reported(["--model", "fast-group", "--resume", mine])).toEqual([mine])
+      expect(await reported(["--model", "fast-group", "--resume", "claude-old"])).toEqual([])
       expect(claudeArgvForBot(["--resume", mine, "--dangerously-skip-permissions"])).toEqual([
         "--dangerously-skip-permissions",
       ])

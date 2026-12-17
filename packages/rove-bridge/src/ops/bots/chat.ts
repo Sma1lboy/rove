@@ -1,4 +1,3 @@
-import { OLD_CONVERSATION } from "@sma1lboy/rove-api/cli/api/handoff-replace.ts"
 import type { Automation } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
 import { botEndpoint, setBotEndpoint } from "@sma1lboy/rove-core/bots/endpoint.ts"
 import {
@@ -61,7 +60,8 @@ import { invalidateBotsCache } from "../../feeds/bot-cache.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import { flag, oneOf, optText, tabId, taskId, text } from "../args.ts"
 import type { Args, BridgeApi, OpTable } from "../types.ts"
-import { magpieModel, restartKeepingConversation, stopped } from "./bot-engine-restart.ts"
+import { magpieModel, restartKeepingConversation } from "./bot-engine-restart.ts"
+import { moveBotEngine, switchPlan } from "./bot-engine-switch.ts"
 
 const FILE_MAX = 256 * 1024
 export const chatDeps = {
@@ -265,7 +265,7 @@ export const chatOps: OpTable = {
     kind: "write",
     destructive: false,
     wraps:
-      "updateBot + ensureBotSession + tab-revive: move the bot whose session is the task to another headless engine, in a new conversation on that engine",
+      "moveBotEngine: move the bot whose session is the task to another headless engine in the same chat. Refused while it works, runs a check-in or waits on a question (BUSY), unless it was stopped with tab.interrupt or its process is gone; a stopped engine that hangs is killed. Returning to an engine it used in this chat resumes that engine's own session; otherwise a new session starts. Either way nothing is sent: the next message the bot gets, from anyone, carries a handoff of what was said since. On failure the old engine, model and session are restored (SWITCH_FAILED), or RESTORE_FAILED says to retry",
     async run(args, { api }) {
       const task = taskId(args)
       const tab = tabId(args)
@@ -278,13 +278,11 @@ export const chatOps: OpTable = {
         await restartKeepingConversation(api, task, tab)
         return {}
       }
-      const live = readHeadlessLive(headlessLivePath(task, tab))
-      await ensureBotSession({ request: api.rpc.bind(api) }, updateBot(bot.id, { engine, model }))
-      invalidateBotsCache()
-      if (live) await stopped(live.pid)
-      await api.rpc("tabs.apply", { taskId: task, ops: [{ op: "patch", id: tab, unset: OLD_CONVERSATION }] })
-      await api.verb("tab-revive", [flag("task-id", task), flag("tab", tab), "--restart-exited"])
-      return {}
+      if (engine === "claude")
+        await chatDeps.claude().catch(() => {
+          throw new BridgeError("NOT_FOUND", "Claude Code is not installed on this machine.")
+        })
+      return moveBotEngine(api, task, tab, bot, { engine, model, plan: switchPlan(bot, engine, model) })
     },
   },
 

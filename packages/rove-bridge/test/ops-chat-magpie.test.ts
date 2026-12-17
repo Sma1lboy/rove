@@ -3,8 +3,11 @@ import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { createBot, getBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
+import { switchDeps } from "../src/ops/bots/bot-engine-switch.ts"
 import { chatDeps, chatOps } from "../src/ops/bots/chat.ts"
 import { fakeApi } from "./task-ops-harness.ts"
+
+switchDeps.confirm = async () => {}
 
 const before = process.env.ROVE_HOME_DIR
 let home = ""
@@ -19,6 +22,8 @@ test("a bot moves to Magpie only with a model Magpie offers, keeps Claude as its
   home = mkdtempSync(join(tmpdir(), "rove-chat-ops-"))
   process.env.ROVE_HOME_DIR = home
   const real = chatDeps.magpie
+  const realClaude = chatDeps.claude
+  chatDeps.claude = async () => "/usr/local/bin/claude"
   let status: Awaited<ReturnType<typeof chatDeps.magpie>> = { ready: false, reason: "off" }
   chatDeps.magpie = async () => status
   try {
@@ -68,5 +73,6 @@ test("a bot moves to Magpie only with a model Magpie offers, keeps Claude as its
     expect(calls.filter((c) => "rpc" in c && c.rpc === "tabs.apply").length).toBe(before + 1)
   } finally {
     chatDeps.magpie = real
+    chatDeps.claude = realClaude
   }
 })

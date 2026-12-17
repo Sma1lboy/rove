@@ -1,5 +1,6 @@
 import { readFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
+import type { HandoffTicket } from "../../bots/chat-handoff.ts"
 import { BOT_CHECKIN, BOT_RULES_CHANGED } from "../../bots/store.ts"
 import { withoutSentFrom } from "../../connectors/bot-entry.ts"
 import type { createDaemonReporter } from "../hooks/daemon-reporter.ts"
@@ -111,14 +112,28 @@ export function createControlDispatch(opts: {
   }
 }
 
+export interface HostHandoff {
+  readonly take: (text: string) => Promise<HandoffTicket | null>
+  readonly drop: () => void
+}
+
 export function createSubmitter(opts: {
   readonly cwd: string
   readonly live: LiveStateStore
   readonly turn: HostTurnState
   readonly turnStart: () => void
   readonly session: HeadlessSession
+  readonly handoff?: HostHandoff | null
+  readonly note?: (text: string) => void
+  readonly end?: (error?: string) => void
 }): (text: string) => void {
-  const { cwd, live, turn, turnStart, session } = opts
+  const { cwd, live, turn, turnStart, session, handoff } = opts
+  const note = opts.note ?? (() => {})
+  const unsent = (opened: boolean, error?: string): void => {
+    if (!opened) return
+    if (opts.end) opts.end(error)
+    else live.set({ working: false, error: error ?? null })
+  }
   const rulesNow = (): string => {
     try {
       return readFileSync(join(cwd, "AGENTS.md"), "utf8")
@@ -127,14 +142,73 @@ export function createSubmitter(opts: {
     }
   }
   let rules = rulesNow()
-  return (text: string): void => {
-    if (text === "/clear") live.set({ settled: "", text: "" })
-    if (!live.get().working && text.includes(BOT_CHECKIN)) turn.checkin = true
-    turnStart()
+  let queue: Promise<void> | null = null
+  let clears = 0
+  const send = (text: string, wrapped: string): void => {
     const now = rulesNow()
     const stale = text.includes(BOT_CHECKIN) && now !== rules
     if (stale) rules = now
-    session.send(stale ? `${text}\n\n${BOT_RULES_CHANGED}` : text)
+    session.send(stale ? `${wrapped}\n\n${BOT_RULES_CHANGED}` : wrapped)
+  }
+  const after = (step: () => Promise<void> | void, opened = false): void => {
+    const mine = (queue ?? Promise.resolve()).then(step).catch((err) => {
+      note(`not sent: ${errorText(err)}`)
+      unsent(opened, errorText(err))
+    })
+    queue = mine
+    void mine.then(() => {
+      if (queue === mine) queue = null
+    })
+  }
+  return (text: string): void => {
+    if (text === "/clear") {
+      clears++
+      live.set({ settled: "", text: "" })
+      handoff?.drop()
+    }
+    const opened = !live.get().working && !turn.checkin
+    if (opened && text.includes(BOT_CHECKIN)) {
+      turn.checkin = true
+      live.set({ checkin: true, stopped: false })
+    }
+    turnStart()
+    if (!handoff || text === "/clear") {
+      if (queue) after(() => send(text, text), opened)
+      else
+        try {
+          send(text, text)
+        } catch (err) {
+          note(`not sent: ${errorText(err)}`)
+          unsent(opened, errorText(err))
+        }
+      return
+    }
+    const stops = turn.stops
+    const cleared = clears
+    after(async () => {
+      let ticket: HandoffTicket | null = null
+      if (!turn.handoff) {
+        try {
+          ticket = await handoff.take(text)
+        } catch (err) {
+          const why = `the earlier conversation could not be handed over (${errorText(err)})`
+          note(`not sent: ${why}. Send it again to retry.`)
+          return unsent(opened, why)
+        }
+      }
+      if (turn.stops !== stops || clears !== cleared) {
+        note(clears !== cleared ? "Cleared before it was sent." : "Stopped before it was sent.")
+        if (opened) turn.interrupted = true
+        return unsent(opened)
+      }
+      if (ticket) turn.handoff = ticket.id
+      try {
+        send(text, ticket?.text ?? text)
+      } catch (err) {
+        if (ticket) turn.handoff = null
+        throw err
+      }
+    }, opened)
   }
 }
 

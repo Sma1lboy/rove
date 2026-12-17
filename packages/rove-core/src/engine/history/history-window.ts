@@ -188,11 +188,14 @@ async function scanBackward<S>(
   before: HistoryPos | undefined,
   written = end,
   computeWritten = false,
+  inLongLine = false,
 ) {
   const lines: Line[] = []
   let pos = end
-  let carry: Buffer | null = Buffer.alloc(0)
+  let carry: Buffer | null = inLongLine ? null : Buffer.alloc(0)
   let held = 0
+  const strict = ctx.range.readBudget !== undefined
+  const used = () => (strict ? end - pos : held)
   let seen = end
   let target = ctx.range.limit
   let checkAt = ctx.range.readBudget ?? MAX_REGION
@@ -206,31 +209,34 @@ async function scanBackward<S>(
         if (nl >= 0) resolvedWritten = start + nl + 1
       }
       pos = start
-      let buf: Buffer
-      if (carry) buf = carry.length ? Buffer.concat([chunk, carry]) : chunk
-      else {
-        const nl = chunk.lastIndexOf(10)
-        buf = nl < 0 ? Buffer.alloc(0) : chunk.subarray(0, nl + 1)
-        if (nl < 0 && pos > 0) continue
+      const skipping = !carry && pos > 0 && chunk.lastIndexOf(10) < 0
+      if (skipping && !strict) continue
+      if (!skipping) {
+        let buf: Buffer
+        if (carry) buf = carry.length ? Buffer.concat([chunk, carry]) : chunk
+        else {
+          const nl = chunk.lastIndexOf(10)
+          buf = nl < 0 ? Buffer.alloc(0) : chunk.subarray(0, nl + 1)
+        }
+        const found = splitLines(buf, start)
+        const head = pos > 0 ? found.shift() : undefined
+        if (found[0]) seen = found[0].start
+        for (let i = found.length - 1; i >= 0; i--)
+          if (isLineWanted(ctx.range, found[i] as Line)) lines.push(found[i] as Line)
+        held += buf.length - (head?.text.length ?? 0)
+        carry = head && head.text.length > MAX_LINE_BYTES ? null : (head?.text ?? Buffer.alloc(0))
+        if (head && carry && buf === chunk) carry = Buffer.from(carry)
       }
-      const found = splitLines(buf, start)
-      const head = pos > 0 ? found.shift() : undefined
-      if (found[0]) seen = found[0].start
-      for (let i = found.length - 1; i >= 0; i--)
-        if (isLineWanted(ctx.range, found[i] as Line)) lines.push(found[i] as Line)
-      held += buf.length - (head?.text.length ?? 0)
-      carry = head && head.text.length > MAX_LINE_BYTES ? null : (head?.text ?? Buffer.alloc(0))
-      if (head && carry && buf === chunk) carry = Buffer.from(carry)
     }
-    if (lines.length < target && held < checkAt && pos > 0 && held < MAX_REGION) continue
+    if (lines.length < target && used() < checkAt && pos > 0 && held < MAX_REGION) continue
     const region = foldLines(ctx, [...lines].reverse(), (id) => !before || id < before.id)
     if (
       region.messages.length >= ctx.range.limit ||
       pos === 0 ||
       held >= MAX_REGION ||
-      isBudgetSpent(ctx.range, held, region)
+      isBudgetSpent(ctx.range, used(), region)
     ) {
-      const first = seen
+      const first = carry ? seen : pos
       const nextOff = resolvedWritten !== undefined ? resolvedWritten : pos > 0 ? await completeEnd(ctx.read, pos) : 0
       return {
         ...region,
@@ -243,7 +249,7 @@ async function scanBackward<S>(
     const est =
       region.messages.length > 0 ? Math.ceil((lines.length / region.messages.length) * ctx.range.limit * 1.15) : 0
     target = Math.max(target * 2, est)
-    checkAt = Math.max(checkAt, held * 2)
+    checkAt = Math.max(checkAt, used() * 2)
   }
 }
 
@@ -299,7 +305,9 @@ export async function readJsonlWindow<S>(
     const window = range.from
       ? await scanForward(ctx, range.from, size)
       : range.before
-        ? await scanBackward(ctx, await lineEnd(read, range.before.line, size), range.before, undefined, false)
+        ? (await startsLine(read, range.before.line))
+          ? await scanBackward(ctx, await lineEnd(read, range.before.line, size), range.before, undefined, false)
+          : await scanBackward(ctx, range.before.line, range.before, range.before.line, false, true)
         : await scanBackward(ctx, size, undefined, size, true)
     const result: HistoryWindow = { ...window, bytesRead }
     setCachedWindow(key, result)
@@ -307,6 +315,10 @@ export async function readJsonlWindow<S>(
   } finally {
     await file.close()
   }
+}
+
+async function startsLine(read: (start: number, end: number) => Promise<Buffer>, line: number): Promise<boolean> {
+  return line === 0 || (await read(line - 1, line))[0] === 10
 }
 
 function splitLines(bytes: Buffer, base: number): Line[] {

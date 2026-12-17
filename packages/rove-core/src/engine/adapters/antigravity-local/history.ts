@@ -6,6 +6,7 @@ import type { EngineHistoryReader } from "../../core/registry.ts"
 import { userHome } from "../../core/vendor-home.ts"
 import { EMPTY_HISTORY } from "../../history/empty-history.ts"
 import { isJsonlLineWithinBound, readTextFileBounded } from "../../history/file-bounds"
+import { type HistoryRange, type JsonlFold, fullHistory, readJsonlWindow } from "../../history/history-window.ts"
 import { sameHistoryWorktree } from "../../history/history-worktree"
 import { START_WINDOW_MS, matchFirstInput, transcriptPrefix } from "../../history/task-transcript.ts"
 
@@ -85,40 +86,56 @@ interface Step {
 const userText = (content: string): string =>
   (/<USER_REQUEST>\n?([\s\S]*?)\n?<\/USER_REQUEST>/.exec(content)?.[1] ?? content).trim()
 
+interface AntigravityState {
+  readonly messages: Message[]
+  readonly pending: string[]
+  steps: number
+}
+
+function stepAntigravity(line: string, state: AntigravityState, sessionId: string): AntigravityState {
+  const n = state.steps++
+  let step: Step
+  try {
+    step = JSON.parse(line) as Step
+  } catch {
+    return state
+  }
+  const timestamp = step.created_at ?? new Date(0).toISOString()
+  const text = typeof step.content === "string" ? step.content : ""
+  if (step.type === "USER_INPUT" && text) {
+    state.pending.length = 0
+    state.messages.push({ role: "user", blocks: [{ type: "text", text: userText(text) }], timestamp, sessionId })
+  } else if (step.type === "PLANNER_RESPONSE") {
+    const blocks: ContentBlock[] = text.trim() ? [{ type: "text", text }] : []
+    for (const [i, call] of (step.tool_calls ?? []).entries()) {
+      const callId = `${n}.${i}`
+      state.pending.push(callId)
+      blocks.push({ type: "tool_call", callId, name: String(call.name ?? "tool"), input: call.args })
+    }
+    if (blocks.length > 0) state.messages.push({ role: "assistant", blocks, timestamp, sessionId })
+  } else if (step.type === "GENERIC" && state.pending.length > 0) {
+    const callId = state.pending.shift() as string
+    state.messages.push({
+      role: "user",
+      blocks: [{ type: "tool_result", callId, output: text, isError: false }],
+      timestamp,
+      sessionId,
+    })
+  }
+  return state
+}
+
+export const antigravityFold = (sessionId: string): JsonlFold<AntigravityState> => ({
+  initial: () => ({ messages: [], pending: [], steps: 0 }),
+  step: (line, state) => stepAntigravity(line, state, sessionId),
+  messages: (state) => state.messages,
+})
+
 export function parseAntigravityTranscript(raw: string, sessionId: string): Message[] {
-  const out: Message[] = []
-  const pending: string[] = []
-  raw.split("\n").forEach((line, n) => {
-    let step: Step
-    try {
-      step = JSON.parse(line) as Step
-    } catch {
-      return
-    }
-    const timestamp = step.created_at ?? new Date(0).toISOString()
-    const text = typeof step.content === "string" ? step.content : ""
-    if (step.type === "USER_INPUT" && text) {
-      pending.length = 0
-      out.push({ role: "user", blocks: [{ type: "text", text: userText(text) }], timestamp, sessionId })
-    } else if (step.type === "PLANNER_RESPONSE") {
-      const blocks: ContentBlock[] = text.trim() ? [{ type: "text", text }] : []
-      for (const [i, call] of (step.tool_calls ?? []).entries()) {
-        const callId = `${n}.${i}`
-        pending.push(callId)
-        blocks.push({ type: "tool_call", callId, name: String(call.name ?? "tool"), input: call.args })
-      }
-      if (blocks.length > 0) out.push({ role: "assistant", blocks, timestamp, sessionId })
-    } else if (step.type === "GENERIC" && pending.length > 0) {
-      const callId = pending.shift() as string
-      out.push({
-        role: "user",
-        blocks: [{ type: "tool_result", callId, output: text, isError: false }],
-        timestamp,
-        sessionId,
-      })
-    }
-  })
-  return out
+  const fold = antigravityFold(sessionId)
+  let state = fold.initial()
+  for (const line of raw.split("\n")) state = fold.step(line, state)
+  return state.messages
 }
 
 export function parseAntigravitySessionModel(raw: string): string | null {
@@ -165,6 +182,15 @@ export function antigravityHistoryReader(
     },
     readHistory: async (id) =>
       parseAntigravityTranscript(await read(antigravityTranscriptPath(id)).catch(() => ""), id),
+    ...(read === readTextFileBounded
+      ? {
+          readHistoryWindow: (id: string, range: HistoryRange) =>
+            readJsonlWindow(antigravityTranscriptPath(id), antigravityFold(id), range).catch((err) => {
+              if ((err as NodeJS.ErrnoException).code === "ENOENT") return fullHistory([], range)
+              throw err
+            }),
+        }
+      : {}),
     readSessionModel: async (id) =>
       parseAntigravitySessionModel(await read(antigravityTranscriptPath(id)).catch(() => "")),
     transcriptPath: async (id) => {
