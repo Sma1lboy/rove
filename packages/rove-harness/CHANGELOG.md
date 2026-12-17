@@ -1,5 +1,13 @@
 # kobe-web
 
+## 0.0.43
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @sma1lboy/rove-core@0.0.31
+  - @sma1lboy/rove-daemon@0.7.25
+
 ## 0.0.42
 
 ### Patch Changes
