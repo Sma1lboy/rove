@@ -161,6 +161,7 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     return demoKanban(op, args) as unknown as Json
   if (op.startsWith("widgets.")) return demoWidgets(op, args) as unknown as Json
   if (op === "usage.stats") return demoUsageStats(now) as unknown as Json
+  if (op === "tab.send" && /^\/clear\b/i.test(String(args.prompt ?? "").trim())) return { delivered: true }
   if (op === "tasks.tabs" && Array.isArray(args.taskIds)) {
     const tabsByTask: Obj = {}
     for (const id of args.taskIds) {
@@ -341,6 +342,7 @@ class DemoSocket {
           return
         }
         this.onmessage?.({ data: JSON.stringify({ id, ok: true, result }) })
+        if (op === "tab.send" && /^\/clear\b/i.test(String(args?.prompt ?? "").trim())) this.cleared(args)
         if (longDemo && op === "tab.send" && args?.taskId === LONG_CHAT.taskId)
           this.said("user", String(args.prompt ?? ""))
         if (op === "gate.answer")
@@ -350,6 +352,19 @@ class DemoSocket {
       () => this.onmessage?.({ data: JSON.stringify({ id, ok: false, error }) }),
       longDemo && op === "output.read" && !!args?.cursor,
     )
+  }
+
+  private cleared(args: Obj | undefined): void {
+    const data = {
+      taskId: args?.taskId,
+      tab: args?.tabId,
+      source: "history",
+      reset: true,
+      history: { messages: [] },
+      cursor: "cleared",
+      startedOver: true,
+    }
+    setTimeout(() => this.onmessage?.({ data: JSON.stringify({ event: "transcript.update", data }) }), 300)
   }
 
   private said(role: string, text: string): void {
