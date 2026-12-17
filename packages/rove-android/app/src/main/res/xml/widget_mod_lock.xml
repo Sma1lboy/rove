@@ -1,0 +1,13 @@
+<!-- Also offered on the Home screen: most phones have no Lock screen widgets, and two lines fit a small spot. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="run.rove.mobile.widget.ModWidgetPicker"
+    android:description="@string/widget_mod_lock_about"
+    android:initialLayout="@layout/glance_default_loading_layout"
+    android:minWidth="110dp"
+    android:minHeight="40dp"
+    android:previewLayout="@layout/widget_mod_lock_preview"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="2"
+    android:targetCellHeight="1"
+    android:widgetCategory="home_screen|keyguard"
+    android:widgetFeatures="reconfigurable" />

@@ -3,8 +3,6 @@ package run.rove.mobile.shell
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
@@ -39,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,7 +49,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
-import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import run.rove.mobile.ui.Rove
@@ -86,23 +84,26 @@ fun WebShellView(
     val currentOnHost by rememberUpdatedState(onHost)
 
     var canGoBack by remember { mutableStateOf(false) }
-    var pendingAudio by remember { mutableStateOf<PermissionRequest?>(null) }
+    var pendingMic by remember { mutableStateOf<((Boolean) -> Unit)?>(null) }
     var pendingFileCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
 
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        val req = pendingAudio
-        pendingAudio = null
-        if (req != null) {
-            if (granted) req.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else req.deny()
-        }
+        val answer = pendingMic
+        pendingMic = null
+        answer?.invoke(granted)
+    }
+    fun allowMic(answer: (Boolean) -> Unit) {
+        pendingMic?.invoke(false)
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) return answer(true)
+        pendingMic = answer
+        micLauncher.launch(Manifest.permission.RECORD_AUDIO)
     }
 
     val fileChooserLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         val cb = pendingFileCallback
         pendingFileCallback = null
         if (cb != null) {
-            val uris = WebChromeClient.FileChooserParams.parseResult(res.resultCode, res.data)
-            cb.onReceiveValue(uris)
+            cb.onReceiveValue(pickedFiles(res.resultCode, res.data))
         }
     }
 
@@ -139,13 +140,22 @@ fun WebShellView(
 
     val relayHtml = remember(context) { RelayShell.loadHtml(context) }
     val demoLoader = remember(context) { DemoWeb.assetLoader(context) }
-    val state = remember { ShellWebState() }
+    val startScript = remember(context) { shellStartScript(context) }
+    val state = remember(isDemo, computer.url) { ShellWebState() }
+    var pageCanGoBack by remember { mutableStateOf(false) }
+    val open = rememberPageOpen()
 
-    val webView = remember(isDemo) {
+    // A page per link, never one page sent from link to link: two computers on one relay differ only after the `#`, and
+    // WebView takes that for a jump inside the page it already shows, so the old computer stayed on screen.
+    // Not keyed on computer.name: learning the host name must not reload the page.
+    val (webView, host) = remember(isDemo, computer.url, reloadToken) {
         if ((context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             WebView.setWebContentsDebuggingEnabled(true)
         }
-        WebView(context).apply {
+        val view = WebView(context)
+        val host = PageHost(view, scope, { currentComputer }, ::allowMic, onBack = { pageCanGoBack = it }, onReady = { open.ready(view) })
+        host.attach()
+        view.apply {
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             setBackgroundColor(paperArgb)
             overScrollMode = View.OVER_SCROLL_NEVER
@@ -171,20 +181,8 @@ fun WebShellView(
                 setAcceptCookie(true)
                 setAcceptThirdPartyCookies(wv, !isDemo)
             }
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-                WebViewCompat.addWebMessageListener(this, "_roveClipboard", setOf("*")) { _, message, origin, isMainFrame, _ ->
-                    // Only the page itself: the browser panel's frames are other people's sites.
-                    if (!isMainFrame || message.type != WebMessageCompat.TYPE_STRING || !ShellLink.sameOrigin(origin.toString(), currentComputer.origin)) {
-                        return@addWebMessageListener
-                    }
-                    val text = message.data ?: return@addWebMessageListener
-                    runCatching {
-                        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Rove", text))
-                    }
-                }
-            }
             if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-                WebViewCompat.addDocumentStartJavaScript(this, SHELL_SHIM_SCRIPT, setOf("*"))
+                WebViewCompat.addDocumentStartJavaScript(this, startScript, setOf("*"))
             }
             addJavascriptInterface(object {
                 @JavascriptInterface
@@ -322,17 +320,11 @@ fun WebShellView(
                         request.deny()
                         return
                     }
-                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                        request.grant(arrayOf(audio))
-                    } else {
-                        pendingAudio?.deny()
-                        pendingAudio = request
-                        micLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                    }
+                    allowMic { granted -> if (granted) request.grant(arrayOf(audio)) else request.deny() }
                 }
 
                 override fun onPermissionRequestCanceled(request: PermissionRequest) {
-                    if (pendingAudio == request) pendingAudio = null
+                    pendingMic = null
                 }
 
                 override fun onCreateWindow(
@@ -369,10 +361,9 @@ fun WebShellView(
                 ): Boolean {
                     pendingFileCallback?.onReceiveValue(null)
                     pendingFileCallback = filePathCallback
-                    val intent = runCatching { fileChooserParams.createIntent() }.getOrElse {
-                        Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-                    }
-                    // `<input capture>` is the page asking for the camera; WebView's own intent only ever picks a file.
+                    val many = fileChooserParams.mode == FileChooserParams.MODE_OPEN_MULTIPLE
+                    val intent = fileIntent(context, fileChooserParams.acceptTypes.orEmpty().toList(), many)
+                    // `<input capture>` is the page asking for the camera, not for a file it already has.
                     // Without the permission the picker is what is left.
                     if (fileChooserParams.isCaptureEnabled && context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
                         if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
@@ -388,14 +379,13 @@ fun WebShellView(
                 }
             }
         }
+        view to host
     }
 
-    // Keyed on link + reloadToken, never on computer.name: learning the host name must not reload the page.
-    LaunchedEffect(webView, computer.url, reloadToken, isDemo) {
-        if (state.lastLoadedUrl != computer.url) {
-            state.failingSince = null
-            state.lastLoadedUrl = computer.url
-        }
+    LaunchedEffect(webView) {
+        open.loading()
+        // Until the page says otherwise; one that cannot (an old WebView) keeps Back inside the app.
+        pageCanGoBack = !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
         state.cancelRetry()
         state.mainFrameFailed = false
         state.interceptRelayOnce = !isDemo && computer.isRelay && reloadToken == 0 && relayHtml != null
@@ -406,8 +396,9 @@ fun WebShellView(
     DisposableEffect(webView) {
         onDispose {
             state.cancelRetry()
-            pendingAudio?.deny()
-            pendingAudio = null
+            pendingMic?.invoke(false)
+            pendingMic = null
+            host.stop()
             pendingFileCallback?.onReceiveValue(null)
             pendingFileCallback = null
             webView.removeJavascriptInterface("_roveShell")
@@ -416,8 +407,8 @@ fun WebShellView(
         }
     }
 
-    // ponytail: always claims Back, so leaving from the first screen has no predictive preview; have the page report whether it can go back if that matters.
-    BackHandler {
+    // Off while the page has nowhere to go back to: the gesture is then the system's, with its preview of the Home screen.
+    BackHandler(enabled = pageCanGoBack || canGoBack) {
         webView.evaluateJavascript(SHELL_BACK_SCRIPT) { handled ->
             if (handled == "true") return@evaluateJavascript
             if (webView.canGoBack()) webView.goBack() else (context as? Activity)?.moveTaskToBack(true)
@@ -432,8 +423,10 @@ fun WebShellView(
     } else {
         WindowInsets.safeDrawing
     }
-    AndroidView(
-        factory = { webView },
-        modifier = modifier.fillMaxSize().windowInsetsPadding(insets),
-    )
+    key(webView) {
+        AndroidView(
+            factory = { webView },
+            modifier = modifier.fillMaxSize().windowInsetsPadding(insets),
+        )
+    }
 }

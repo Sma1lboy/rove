@@ -6,4 +6,5 @@
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:colorAccent">#C46B48</item>
     </style>
+    <style name="WidgetPreviewTheme" parent="android:Theme.DeviceDefault.Light.NoActionBar" />
 </resources>
