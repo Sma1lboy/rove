@@ -34,7 +34,7 @@ const askKey = (groupId: string, seq: number, taskId: string) => `${groupId}:${s
 
 export function answerGroupAsk(groupId: string, seq: number, taskId: string, askId: string, key: string): boolean {
   const open = asking.get(askKey(groupId, seq, taskId))
-  if (!open || open.card.id !== askId || !open.card.options.some((o) => o.key === key)) return false
+  if (!open || open.card.id !== askId || (key !== "deny" && !open.card.options.some((o) => o.key === key))) return false
   asking.delete(askKey(groupId, seq, taskId))
   open.answer(key)
   return true

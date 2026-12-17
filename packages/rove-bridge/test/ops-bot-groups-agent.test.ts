@@ -150,12 +150,12 @@ test("a second question replaces the first only once that one is answered, and a
   await expect(
     run("groupAnswer", { id: group.id, seq: turn.seq, member: "T-scout", askId: "ask-1", key: "allow" }),
   ).rejects.toMatchObject({ code: "BAD_ARGS" })
-  await run("groupAnswer", { id: group.id, seq: turn.seq, member: "T-scout", askId: "ask-2", key: "allow" })
+  await run("groupAnswer", { id: group.id, seq: turn.seq, member: "T-scout", askId: "ask-2", key: "deny" })
   const done = await until(async () => {
     const t = (await read(group.id)).turn
     return t && !groupBusy(t) ? t : undefined
   })
-  expect(done.replies.find((r) => r.member.id === "scout")).toMatchObject({ state: "done", text: "answered allow" })
+  expect(done.replies.find((r) => r.member.id === "scout")).toMatchObject({ state: "done", text: "answered deny" })
 })
 
 test("Stop while a reply waits for the owner ends its engine and every command the engine started", async () => {
