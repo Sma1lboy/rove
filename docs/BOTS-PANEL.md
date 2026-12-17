@@ -4,7 +4,7 @@ In Rove on the web and desktop, bots sit in a **Bots** group at the top of the s
 
 ![Web sidebar Bots group, Chat view with question card, and Bot panel with connector switches and SOUL.md actions](assets/automation/bots-panel.svg)
 
-Each sidebar row shows the bot's face and one status line: working, idle, or how many things are waiting on you: questions from the bot or its workers, and workers stuck on a permission prompt or an error. The Bot panel's **Needs you** shows the same count. Click **Chat** in the top bar to switch to the plain-text terminal tab.
+Each sidebar row shows the bot's face and one status line: working, idle, or how many things are waiting on you: questions from the bot or its workers, and workers stuck on a permission prompt or an error. Under its name is the last visible message in its chat, yours or its own, including a message a connector forwarded to it. Check-ins, tool steps and a `[quiet]` reply leave that line as it was, and it stays across reloads and Rove restarts. After `/clear` or an engine switch it starts empty. The Bot panel's **Needs you** shows the same count. Click **Chat** in the top bar to switch to the plain-text terminal tab.
 
 Bots keep the order you give them: drag a bot up or down on a computer and it stays there after a reload, whatever the sidebar's sort and however busy the bots are. Bots show no pin mark. On a computer the new-group button next to **+** shows when you point at or tab to the Bots heading; on a phone it is always there.
 

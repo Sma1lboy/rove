@@ -24,7 +24,7 @@ import { createSignIn } from "./auth/sign-in.ts"
 import { createWebLogin, loginDeviceName } from "./auth/web-login.ts"
 import { type BridgeArgs, DEFAULT_RELAY_SERVER } from "./cli-args.ts"
 import { computerName } from "./computer-name.ts"
-import { botTails, withBotSaid } from "./feeds/bot-lines.ts"
+import { botTails, fileLineStore, withBotSaid } from "./feeds/bot-lines.ts"
 import { DispatchFeed } from "./feeds/dispatch-feed.ts"
 import { EngineEventFeed } from "./feeds/engine-events.ts"
 import { TaskFeed } from "./feeds/feed.ts"
@@ -165,6 +165,7 @@ function wireOrchestratorFeeds(
       readTail,
       engineTabOf,
       () => feed.poke(),
+      { store: fileLineStore(join(bridgeDir, "bot-lines.json")) },
     ),
   )
   for (const signal of [
