@@ -20,7 +20,8 @@
                 <data android:scheme="rove" android:host="pair" />
             </intent-filter>
         </activity>
-        <activity android:name="com.journeyapps.barcodescanner.CaptureActivity" android:screenOrientation="portrait" tools:replace="android:screenOrientation" />
+        <activity android:name="com.journeyapps.barcodescanner.CaptureActivity" tools:node="remove" />
+        <activity android:name=".shell.ScanActivity" android:exported="false" android:theme="@style/ScanTheme" />
         <activity android:name=".widget.ModWidgetPicker" android:exported="false" android:excludeFromRecents="true" android:taskAffinity="">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />

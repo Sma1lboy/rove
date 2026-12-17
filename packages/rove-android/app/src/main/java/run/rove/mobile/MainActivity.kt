@@ -14,8 +14,7 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.journeyapps.barcodescanner.ScanContract
-import com.journeyapps.barcodescanner.ScanOptions
+import run.rove.mobile.shell.ScanActivity
 import run.rove.mobile.shell.ShellLinkError
 import run.rove.mobile.shell.ShellLinkException
 import run.rove.mobile.shell.ShellModel
@@ -23,6 +22,7 @@ import run.rove.mobile.shell.ShellRoot
 import run.rove.mobile.ui.AppModel
 import run.rove.mobile.ui.RoveApp
 import run.rove.mobile.ui.RoveTheme
+import run.rove.mobile.ui.ShellTheme
 
 class MainActivity : ComponentActivity() {
     companion object {
@@ -41,8 +41,8 @@ class MainActivity : ComponentActivity() {
     private var pairingUrl by mutableStateOf("")
     private var pairingError by mutableStateOf<ShellLinkError?>(null)
 
-    private val scanner = registerForActivityResult(ScanContract()) { result ->
-        val code = result.contents ?: return@registerForActivityResult
+    private val scanner = registerForActivityResult(ScanActivity.Contract()) { code ->
+        if (code == null) return@registerForActivityResult
         if (useNativeUi) {
             pairingUrl = code
         } else {
@@ -66,10 +66,10 @@ class MainActivity : ComponentActivity() {
         if (!isDebuggable) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         handleLaunchIntent(intent)
         setContent {
-            RoveTheme {
-                if (useNativeUi) {
-                    RoveApp(nativeModel, pairingUrl, { pairingUrl = it }, ::launchScanner)
-                } else {
+            if (useNativeUi) {
+                RoveTheme { RoveApp(nativeModel, pairingUrl, { pairingUrl = it }, ::launchScanner) }
+            } else {
+                ShellTheme {
                     ShellRoot(
                         model = shellModel,
                         pairingText = pairingUrl,
@@ -125,12 +125,5 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun launchScanner() {
-        scanner.launch(
-            ScanOptions()
-                .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                .setPrompt(getString(R.string.shell_scan_prompt))
-                .setBeepEnabled(false),
-        )
-    }
+    private fun launchScanner() = scanner.launch(Unit)
 }

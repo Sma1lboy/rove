@@ -1,5 +1,8 @@
 package run.rove.mobile
 
+import kotlinx.coroutines.runBlocking
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.*
 import org.junit.Test
 import run.rove.mobile.shell.*
@@ -101,5 +104,21 @@ class ShellLinkTest {
         assertEquals("Pixel_8_Pro", m.groupValues[2])
         assertEquals("a1b2c3d4", m.groupValues[3])
         assertEquals("15", m.groupValues[4])
+    }
+
+    @Test fun aScannedCodeIsALinkOnlyWhenRoveDrewIt() {
+        assertEquals("http://10.0.0.2:7878/#token=a", ShellLink.scanned(" http://10.0.0.2:7878/#token=a\n"))
+        assertEquals("https://relay.example/#code=x&token=a", ShellLink.scanned("https://relay.example/#code=x&token=a"))
+        assertEquals("rove://pair?url=ws%3A%2F%2Fmac%3A7878%2F%3Ftoken%3Da", ShellLink.scanned("rove://pair?url=ws%3A%2F%2Fmac%3A7878%2F%3Ftoken%3Da"))
+        for (other in listOf("", "https://example.com/menu", "http://10.0.0.2:7878/#token=", "WIFI:S:home;T:WPA;P:x;;")) assertNull(other, ShellLink.scanned(other))
+    }
+
+    @Test fun anyAnswerMeansTheComputerIsBack() = runBlocking {
+        val server = MockWebServer().apply { enqueue(MockResponse().setResponseCode(503)); start() }
+        val origin = server.url("/").toString().removeSuffix("/")
+        assertTrue(answers(origin))
+        assertEquals("HEAD", server.takeRequest().method)
+        server.shutdown()
+        assertFalse(answers(origin))
     }
 }

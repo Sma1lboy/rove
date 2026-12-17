@@ -2,10 +2,11 @@ package run.rove.mobile.shell
 
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -31,15 +33,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -51,7 +55,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -66,11 +72,19 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import kotlinx.coroutines.delay
 import run.rove.mobile.R
 import run.rove.mobile.ui.Rove
 import run.rove.mobile.ui.pressable
@@ -142,7 +156,7 @@ private fun AppMark() {
 private fun OptionRow(icon: Painter, title: String, detail: String? = null, trailing: @Composable (() -> Unit)? = null, onClick: () -> Unit) {
     ListItem(
         headlineContent = { Text(title) },
-        supportingContent = detail?.let { { Text(it) } },
+        supportingContent = detail?.let { { Text(withCommand(it)) } },
         leadingContent = { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
         trailingContent = trailing,
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -158,7 +172,37 @@ private fun OptionCard(content: @Composable () -> Unit) {
     ) { content() }
 }
 
-/** Scan the QR code the computer shows, type the code it shows, or paste the link it prints. */
+private const val COMMAND = "rove --web"
+
+/** Words with the command in them set the way a terminal shows it: in the body face its two dashes read as one. */
+@Composable
+internal fun withCommand(words: String): AnnotatedString = buildAnnotatedString {
+    append(words)
+    val at = words.indexOf(COMMAND)
+    if (at >= 0) addStyle(SpanStyle(fontFamily = Rove.mono(16).fontFamily, fontSize = 0.92.em), at, at + COMMAND.length)
+}
+
+/** The head of a shell screen: what this is, and one sentence on what to do. */
+@Composable
+private fun Hero(title: String, detail: String, compact: Boolean = false) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text(
+        title,
+        Modifier.semantics { heading() },
+        color = MaterialTheme.colorScheme.onSurface,
+        style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
+    )
+    Text(withCommand(detail), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+}
+
+@Composable
+private fun WideButton(icon: Painter, label: String, onClick: () -> Unit) =
+    Button(onClick, Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.size(12.dp))
+        Text(label, style = MaterialTheme.typography.titleMedium)
+    }
+
+/** One way that nearly everyone takes, the camera, and the others as rows under it. */
 @Composable
 fun ShellPairingScreen(
     text: String,
@@ -172,96 +216,48 @@ fun ShellPairingScreen(
     inSheet: Boolean = false,
 ) {
     val context = LocalContext.current
-    val ready = text.trim().isNotEmpty()
     var typingCode by remember { mutableStateOf(false) }
-    val rootModifier = if (inSheet) {
-        Modifier.fillMaxWidth().imePadding()
-    } else {
-        Modifier.fillMaxSize().background(Rove.c.paper).statusBarsPadding().navigationBarsPadding().imePadding()
-    }
+    var pasting by remember { mutableStateOf(false) }
+    val rootModifier = if (inSheet) Modifier.fillMaxWidth()
+        else Modifier.fillMaxSize().background(Rove.c.paper).statusBarsPadding().navigationBarsPadding()
     Column(rootModifier) {
         Column(
             Modifier
                 .then(if (inSheet) Modifier.weight(1f, fill = false) else Modifier.weight(1f))
                 .verticalScroll(rememberScrollState())
-                .padding(start = 24.dp, end = 24.dp, top = if (inSheet) 0.dp else 32.dp, bottom = 16.dp),
+                .padding(start = 24.dp, end = 24.dp, top = if (inSheet) 0.dp else 48.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             if (!inSheet) AppMark()
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    stringResource(R.string.shell_pair_title),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    style = if (inSheet) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
-                )
-                Text(
-                    stringResource(R.string.shell_pair_intro),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            }
+            Hero(stringResource(R.string.shell_pair_title), stringResource(R.string.shell_pair_intro), compact = inSheet)
+            WideButton(painterResource(R.drawable.ic_shell_qr), stringResource(R.string.shell_scan_qr), onScan)
             OptionCard {
                 val chevron: @Composable () -> Unit = {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 OptionRow(
-                    painterResource(R.drawable.ic_shell_qr),
-                    stringResource(R.string.shell_scan_qr),
-                    stringResource(R.string.shell_scan_qr_detail),
-                    chevron,
-                    onScan,
-                )
+                    painterResource(R.drawable.ic_shell_keyboard), stringResource(R.string.shell_enter_code),
+                    stringResource(R.string.shell_enter_code_detail), chevron,
+                ) { typingCode = true }
                 HorizontalDivider()
                 OptionRow(
-                    painterResource(R.drawable.ic_shell_keyboard),
-                    stringResource(R.string.shell_enter_code),
-                    stringResource(R.string.shell_enter_code_detail),
-                    chevron,
-                ) { typingCode = true }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    stringResource(R.string.shell_or_paste),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = onText,
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.shell_link_label)) },
-                    placeholder = { Text(stringResource(R.string.shell_link_placeholder)) },
-                    trailingIcon = {
-                        IconButton(onClick = {
-                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                            val clip = cm?.primaryClip
-                            clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()?.let(onText)
-                        }) { Icon(painterResource(R.drawable.ic_shell_paste), stringResource(R.string.shell_paste)) }
-                    },
-                    isError = error != null,
-                    supportingText = error?.let { { Text(it) } },
-                    maxLines = 3,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
-                    keyboardActions = KeyboardActions(onGo = { if (ready) onConnect(text) }),
-                )
-                Button(
-                    onClick = { onConnect(text) },
-                    enabled = ready,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) { Text(stringResource(R.string.shell_connect)) }
+                    painterResource(R.drawable.ic_shell_link), stringResource(R.string.shell_paste_link),
+                    stringResource(R.string.shell_paste_link_detail), chevron,
+                ) { pasting = true }
+                if (onDemo != null) {
+                    HorizontalDivider()
+                    OptionRow(
+                        rememberVectorPainter(Icons.Filled.PlayArrow), stringResource(R.string.shell_try_demo),
+                        stringResource(R.string.shell_try_demo_detail), chevron, onDemo,
+                    )
+                }
             }
         }
         if (!inSheet) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                if (onDemo != null) TextButton(onClick = onDemo) { Text(stringResource(R.string.shell_try_demo)) }
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = {
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_URL))) }
-                }) { Text(stringResource(R.string.shell_privacy_policy), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            }
+            TextButton(
+                onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PRIVACY_URL))) } },
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp),
+            ) { Text(stringResource(R.string.shell_privacy_policy), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
     if (typingCode) {
@@ -274,9 +270,91 @@ fun ShellPairingScreen(
             onDismiss = { typingCode = false },
         )
     }
+    // A link that arrived from outside and did not work opens here too, with what is wrong with it.
+    if (pasting || error != null) {
+        LinkSheet(text, error, onText, onConnect) {
+            pasting = false
+            onText("")
+        }
+    }
 }
 
-/** Shown when the paired computer does not answer after the reconnect grace period. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LinkSheet(text: String, error: String?, onText: (String) -> Unit, onConnect: (String) -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val ready = text.isNotBlank()
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Rove.c.paper,
+        scrimColor = Rove.scrim,
+    ) {
+        Column(
+            Modifier.fillMaxWidth().imePadding().padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Hero(stringResource(R.string.shell_paste_link), stringResource(R.string.shell_paste_link_detail), compact = true)
+            OutlinedTextField(
+                value = text,
+                onValueChange = onText,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.shell_link_label)) },
+                placeholder = { Text(stringResource(R.string.shell_link_placeholder)) },
+                trailingIcon = {
+                    IconButton(onClick = {
+                        val clip = context.getSystemService(ClipboardManager::class.java)?.primaryClip
+                        clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()?.let(onText)
+                    }) { Icon(painterResource(R.drawable.ic_shell_paste), stringResource(R.string.shell_paste)) }
+                },
+                isError = error != null,
+                supportingText = error?.let { { Text(it) } },
+                maxLines = 3,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { if (ready) onConnect(text) }),
+            )
+            Button(onClick = { onConnect(text) }, enabled = ready, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                Text(stringResource(R.string.shell_connect), style = MaterialTheme.typography.titleMedium)
+            }
+        }
+    }
+}
+
+private const val QUIET_MS = 400L
+private const val SLOW_MS = 4_000L
+
+/** Over the page until it has loaded once: before that WebView shows a blank page, or its own error page. */
+@Composable
+fun ShellConnectingScreen(computer: ShellComputer, onComputers: () -> Unit) {
+    var step by remember(computer.id) { mutableIntStateOf(0) }
+    LaunchedEffect(computer.id) {
+        delay(QUIET_MS)
+        step = 1
+        delay(SLOW_MS)
+        step = 2
+    }
+    Box(Modifier.fillMaxSize().background(Rove.c.paper).statusBarsPadding().navigationBarsPadding()) {
+        AnimatedVisibility(step > 0, Modifier.align(Alignment.Center), enter = fadeIn(), exit = fadeOut()) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                AppMark()
+                Text(
+                    stringResource(R.string.shell_connecting, computer.display),
+                    Modifier.padding(horizontal = 24.dp),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center,
+                )
+                LinearProgressIndicator(Modifier.width(120.dp))
+            }
+        }
+        // The way out when this is the wrong computer.
+        AnimatedVisibility(step > 1, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp), enter = fadeIn(), exit = fadeOut()) {
+            TextButton(onClick = onComputers) { Text(stringResource(R.string.shell_computers)) }
+        }
+    }
+}
+
+/** The paired computer does not answer. `ShellRoot` asks again every few seconds and opens the page once it does. */
 @Composable
 fun ShellFailedScreen(
     computer: ShellComputer,
@@ -298,29 +376,15 @@ fun ShellFailedScreen(
     }
 
     Column(
-        Modifier
-            .fillMaxSize()
-            .background(Rove.c.paper)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(start = 24.dp, end = 24.dp, top = 32.dp, bottom = 16.dp),
+        Modifier.fillMaxSize().background(Rove.c.paper).statusBarsPadding().navigationBarsPadding()
+            .padding(start = 24.dp, end = 24.dp, top = 48.dp, bottom = 8.dp),
     ) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(Icons.Filled.Warning, contentDescription = null, modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.error)
-            Spacer(Modifier.size(8.dp))
-            Text(
-                stringResource(R.string.shell_cant_reach, computer.display),
-                color = MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.headlineMedium,
-            )
-            Text(
-                stringResource(R.string.shell_cant_reach_hint),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = { showDetails = !showDetails }, modifier = Modifier.padding(start = 0.dp)) {
-                Text(stringResource(if (showDetails) R.string.shell_hide_details else R.string.shell_details))
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            Icon(painterResource(R.drawable.ic_shell_offline), contentDescription = null, modifier = Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
+            Hero(stringResource(R.string.shell_cant_reach, computer.display), stringResource(R.string.shell_cant_reach_hint))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                Text(stringResource(R.string.shell_trying_again), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
             }
             AnimatedVisibility(showDetails) {
                 OptionCard {
@@ -330,8 +394,7 @@ fun ShellFailedScreen(
                         }
                         TextButton(
                             onClick = {
-                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                cm?.setPrimaryClip(ClipData.newPlainText("rove-details", details))
+                                context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("rove-details", details))
                                 copied = true
                             },
                             modifier = Modifier.align(Alignment.End),
@@ -340,14 +403,13 @@ fun ShellFailedScreen(
                 }
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onRetry, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(8.dp))
-                Text(stringResource(R.string.shell_retry))
+        Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            WideButton(rememberVectorPainter(Icons.Filled.Refresh), stringResource(R.string.shell_retry), onRetry)
+            OutlinedButton(onClick = onComputers, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                Text(stringResource(R.string.shell_computers), style = MaterialTheme.typography.titleMedium)
             }
-            OutlinedButton(onClick = onComputers, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.shell_computers))
+            TextButton(onClick = { showDetails = !showDetails }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                Text(stringResource(if (showDetails) R.string.shell_hide_details else R.string.shell_details), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

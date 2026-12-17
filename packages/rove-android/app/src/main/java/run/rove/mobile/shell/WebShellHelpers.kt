@@ -31,10 +31,11 @@ private const val TWO_FINGER_HOLD_MS = 800L
 /**
  * Injected at document start (bypassing CSP) so rove-web and relay-shell see the same shell and haptic
  * message channels they expect on iOS, plus a `<meta name="theme-color">` observer and viewport-fit=cover.
+ * The top page only: the script also runs in frames, where a site open in the Browser panel would colour the system bars.
  */
 internal val SHELL_SHIM_SCRIPT = """
 (function() {
-  if (window.__roveAndroidShell) return;
+  if (window.top !== window || window.__roveAndroidShell) return;
   window.__roveAndroidShell = true;
   var bridge = window._roveShell;
   if (bridge) {

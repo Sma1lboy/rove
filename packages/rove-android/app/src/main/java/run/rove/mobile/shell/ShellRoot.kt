@@ -1,6 +1,9 @@
 package run.rove.mobile.shell
 
 import android.app.Activity
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -21,9 +24,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import run.rove.mobile.ui.Rove
-import run.rove.mobile.ui.RoveTheme
+import run.rove.mobile.ui.ShellTheme
+import java.net.HttpURLConnection
+import java.net.URL
+
+private const val ASK_AGAIN_MS = 3_000L
+private const val ASK_TIMEOUT_MS = 5_000
 
 /**
  * Top-level shell container mirroring iOS `ShellRoot.swift`:
@@ -51,6 +65,7 @@ fun ShellRoot(
     var demo by remember { mutableStateOf(initialDemo) }
     var pageColor by remember { mutableStateOf<Color?>(null) }
     var lastLoadedMs by remember { mutableStateOf<Long?>(null) }
+    var loaded by remember(current?.url, reloadToken) { mutableStateOf(false) }
     var failedAtMs by remember { mutableStateOf<Long?>(null) }
 
     val demoBundled = remember(context) { DemoWeb.isBundled(context) }
@@ -63,8 +78,17 @@ fun ShellRoot(
     }
     LaunchedEffect(initialDemo) { if (initialDemo && current == null) demo = true }
 
+    val lifecycle = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycle, failure != null, current?.origin) {
+        if (failure == null || current == null) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            do delay(ASK_AGAIN_MS) while (!answers(current.origin))
+            reloadToken += 1
+        }
+    }
+
     val effectiveBg = when {
-        current != null && failure == null -> pageColor ?: Rove.c.paper
+        current != null && failure == null && loaded -> pageColor ?: Rove.c.paper
         demo -> pageColor ?: Rove.c.paper
         else -> Rove.c.paper
     }
@@ -110,10 +134,16 @@ fun ShellRoot(
                     },
                     onSwitch = { switching = true },
                     onPageColor = { pageColor = it },
-                    onLoaded = { lastLoadedMs = System.currentTimeMillis() },
+                    onLoaded = {
+                        loaded = true
+                        lastLoadedMs = System.currentTimeMillis()
+                    },
                     onHost = { model.name(it) },
                 )
-                RoveTheme(dark = if (failure == null) pageDark else isSystemInDarkTheme()) {
+                AnimatedVisibility(!loaded && failure == null, enter = EnterTransition.None, exit = fadeOut()) {
+                    ShellConnectingScreen(current) { switching = true }
+                }
+                ShellTheme(dark = if (failure == null && loaded) pageDark else isSystemInDarkTheme()) {
                     failure?.let { msg ->
                         ShellFailedScreen(
                             computer = current,
@@ -181,4 +211,16 @@ fun ShellRoot(
             }
         }
     }
+}
+
+/** Any answer will do, an error page too: the page itself says what is wrong from there. The address only, no token. */
+internal suspend fun answers(origin: String): Boolean = withContext(Dispatchers.IO) {
+    runCatching {
+        val ask = URL(origin).openConnection() as HttpURLConnection
+        ask.requestMethod = "HEAD"
+        ask.connectTimeout = ASK_TIMEOUT_MS
+        ask.readTimeout = ASK_TIMEOUT_MS
+        ask.useCaches = false
+        try { ask.responseCode > 0 } finally { ask.disconnect() }
+    }.getOrDefault(false)
 }
