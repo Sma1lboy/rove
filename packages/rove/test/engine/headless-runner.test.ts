@@ -181,6 +181,12 @@ describe("headless runner input", () => {
     const custom = resolveClaudeModels(raw, "nonexistent-bogus-model-xyz", true)
     expect(custom.unrecognized).toBeUndefined()
     expect(custom.models.map((m) => m.id)).toContain("nonexistent-bogus-model-xyz")
+
+    expect(resolveClaudeModels(raw, null, false).resolved).toBe("claude-opus-5-5")
+    const resumed = resolveClaudeModels(raw, null, false, true)
+    expect(resumed.resolved).toBeUndefined()
+    expect(resumed.models.map((m) => m.id)).toEqual(["claude-opus-5-5", "claude-sonnet-5-5"])
+    expect(resolveClaudeModels(raw, "sonnet", false, true).resolved).toBe("claude-sonnet-5-5")
   })
 
   it("extracts the latest real session model from Claude, Codex, and Antigravity transcripts", () => {

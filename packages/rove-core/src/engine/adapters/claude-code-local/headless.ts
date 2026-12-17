@@ -18,6 +18,7 @@ import {
   createClaudeCanUseTool,
   readClaudeStream,
 } from "./headless-runtime.ts"
+import { readSessionModel } from "./history.ts"
 import { findRunningCommandOutputFile, readFileTail } from "./task-output.ts"
 
 export interface ClaudeHeadlessArgs {
@@ -123,6 +124,7 @@ export function resolveClaudeModels(
   list: readonly ClaudeSupportedModel[],
   currentModel: string | null,
   customEndpoint: boolean,
+  noDefault = false,
 ): ClaudeModelsResolution {
   const known = customEndpoint ? list : list.filter((m) => m.description !== "Custom model")
   const models = known
@@ -132,7 +134,7 @@ export function resolveClaudeModels(
       return { id, ...(m.displayName ? { label: m.displayName } : {}) }
     })
   const defaultModel = known.find((m) => m.value === "default")?.resolvedModel
-  if (!currentModel) return { models, ...(defaultModel ? { resolved: defaultModel } : {}) }
+  if (!currentModel) return { models, ...(defaultModel && !noDefault ? { resolved: defaultModel } : {}) }
   const match = known.find((m) => m.value === currentModel || m.resolvedModel === currentModel)
   if (match) return { models, ...(match.resolvedModel ? { resolved: match.resolvedModel } : {}) }
   if (!customEndpoint && known.length > 0)
@@ -157,6 +159,7 @@ async function syncClaudeModels(
   customEndpoint: boolean,
   route: ClaudeRoute | undefined,
   waitForCheck: boolean,
+  noDefault = false,
 ): Promise<void> {
   if (route)
     host.update({ models: route.models, ...(modelState.currentModel ? { model: modelState.currentModel } : {}) })
@@ -164,7 +167,7 @@ async function syncClaudeModels(
     .then(async (raw) => {
       const list = raw as readonly ClaudeSupportedModel[]
       modelState.knownModels = customEndpoint ? list : list.filter((m) => m.description !== "Custom model")
-      const res = resolveClaudeModels(list, modelState.currentModel, customEndpoint)
+      const res = resolveClaudeModels(list, modelState.currentModel, customEndpoint, noDefault)
       if (res.unrecognized) {
         const want = res.unrecognized
         let msg = `Model "${want}" is not available on Claude`
@@ -276,7 +279,24 @@ export async function runClaudeWith(
     knownModels: [],
     unrecognizedModel: null,
   }
-  await syncClaudeModels(session, host, modelState, customEndpoint, route, Boolean(args.model && !customEndpoint))
+  const fromHistory = Boolean(confirmResume && args.resume && !route && !args.model)
+  if (fromHistory)
+    void readSessionModel(args.resume as string, host.cwd)
+      .then((model) => {
+        if (!model || modelState.currentModel) return
+        modelState.currentModel = model
+        host.update({ model })
+      })
+      .catch(() => {})
+  await syncClaudeModels(
+    session,
+    host,
+    modelState,
+    customEndpoint,
+    route,
+    Boolean(args.model && !customEndpoint),
+    fromHistory,
+  )
 
   const watcher = createCommandOutputWatcher(host)
   const done = readClaudeStream({
