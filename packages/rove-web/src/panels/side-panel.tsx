@@ -20,7 +20,33 @@ import { tpPaneCardClass } from "../ui/theme-package.ts"
 import { ColumnDivider, ColumnHead, ColumnView } from "./panel-column.tsx"
 import { PANEL_MIN_PX, clampPanelWidth, narrowView, panelExpanded, panelWidth } from "./panel-layout.ts"
 import { type Column, PANEL_KINDS, type PanelKind, columnOf, columnWeights, showKind } from "./panel-model.ts"
-import { editPanel, usePanelShown, useTaskPanel } from "./panel-state.ts"
+import { editPanel, parkedBrowserOf, usePanelShown, useParkedBrowser, useTaskPanel } from "./panel-state.ts"
+
+export const KEEP_ALIVE_SESSIONS = 4
+
+export function nextKeepAliveTasks(
+  prev: readonly TaskRow[],
+  current: TaskRow | null,
+  hasBrowser: (taskId: string) => boolean,
+  liveTasks?: readonly TaskRow[],
+  cap = KEEP_ALIVE_SESSIONS,
+): TaskRow[] {
+  const byId = liveTasks ? new Map(liveTasks.map((row) => [row.id, row])) : null
+  const kept: TaskRow[] = []
+  const seen = new Set<string>()
+  const push = (row: TaskRow | undefined) => {
+    if (!row || seen.has(row.id) || !hasBrowser(row.id)) return
+    seen.add(row.id)
+    kept.push(byId?.get(row.id) ?? row)
+  }
+  if (current) push(current)
+  for (const row of prev) {
+    if (kept.length >= cap) break
+    if (byId && !byId.has(row.id)) continue
+    push(row)
+  }
+  return kept.slice(0, cap)
+}
 
 function PanelGrip({ panel }: { panel: RefObject<HTMLElement | null> }) {
   useLocale()
@@ -54,9 +80,20 @@ function PanelGrip({ panel }: { panel: RefObject<HTMLElement | null> }) {
 
 const viewKey = (col: Column): string => (col.kind === "diff" ? `diff:${col.path}:${col.scope}` : col.kind)
 
-function TaskPanel({ model, task, narrow }: { model: AppModel; task: TaskRow; narrow: boolean }) {
+function TaskPanel({
+  model,
+  task,
+  narrow,
+  active,
+}: {
+  model: AppModel
+  task: TaskRow
+  narrow: boolean
+  active: boolean
+}) {
   useLocale()
   const panel = useTaskPanel(task.id)
+  const parkedBrowser = useParkedBrowser(task.id)
   const narrowKind = useStore(narrowView)
   const expanded = useStore(panelExpanded)
   const aside = useRef<HTMLElement>(null)
@@ -64,11 +101,29 @@ function TaskPanel({ model, task, narrow }: { model: AppModel; task: TaskRow; na
   const kind: PanelKind = narrowKind === "terminal" ? "files" : narrowKind
   const chosen = narrow ? columnOf(panel, kind) : undefined
   useEffect(() => {
-    if (narrow && !chosen) editPanel(task.id, (p) => showKind(p, kind))
-  }, [narrow, chosen, kind, task.id])
+    if (active && narrow && !chosen) editPanel(task.id, (p) => showKind(p, kind))
+  }, [active, narrow, chosen, kind, task.id])
 
   useStore(chatSidebar)
-  const visible = narrow ? (chosen ? [chosen] : []) : sideColumns(panel.columns, false)
+  const visible = active ? (narrow ? (chosen ? [chosen] : []) : sideColumns(panel.columns, false)) : []
+  const liveBrowser = columnOf(panel, "browser")
+  const keptBrowser =
+    liveBrowser?.kind === "browser"
+      ? liveBrowser
+      : parkedBrowser && !visible.some((c) => c.kind === "browser")
+        ? parkedBrowser
+        : null
+  const rendered: readonly { readonly col: Column; readonly hidden: boolean }[] = active
+    ? [
+        ...visible.map((col) => ({ col, hidden: false })),
+        ...(keptBrowser && !visible.some((c) => c.kind === "browser")
+          ? [{ col: keptBrowser as Column, hidden: true }]
+          : []),
+      ]
+    : keptBrowser
+      ? [{ col: keptBrowser as Column, hidden: true }]
+      : []
+
   const kinds = visible.map((col) => col.kind)
   const shares = narrow ? [1] : columnWeights(panel)
   const tracks = shares.map((share, i) => `${i > 0 ? "var(--divider) " : ""}minmax(0, ${share}fr)`).join(" ")
@@ -85,17 +140,18 @@ function TaskPanel({ model, task, narrow }: { model: AppModel; task: TaskRow; na
     <div
       className={`${SIDE_BODY} ${waiting ? "invisible" : "motion-safe:animate-fade-in"}`}
       ref={body}
-      style={{ gridTemplateColumns: tracks }}
+      style={active ? { gridTemplateColumns: tracks } : undefined}
     >
-      {visible.map((col, index) => (
+      {rendered.map(({ col, hidden }, index) => (
         <section
           key={col.kind}
-          className={SIDE_COLUMN}
+          className={hidden ? "hidden" : SIDE_COLUMN}
           data-kind={col.kind}
           data-align-scope=""
-          style={{ gridColumn: 2 * kinds.indexOf(col.kind) + 1 }}
+          aria-hidden={hidden || undefined}
+          style={hidden ? undefined : { gridColumn: 2 * kinds.indexOf(col.kind) + 1 }}
         >
-          <ColumnHead taskId={task.id} column={col} narrow={narrow} />
+          {!hidden && <ColumnHead taskId={task.id} column={col} narrow={narrow} />}
           <ColumnView
             model={model}
             task={task}
@@ -103,10 +159,12 @@ function TaskPanel({ model, task, narrow }: { model: AppModel; task: TaskRow; na
             narrow={narrow}
             restored={restored.current.includes(viewKey(col))}
             index={index}
+            hidden={hidden || !active || waiting}
           />
         </section>
       ))}
-      {!narrow &&
+      {active &&
+        !narrow &&
         visible
           .slice(1)
           .map((col, i) => (
@@ -123,12 +181,14 @@ function TaskPanel({ model, task, narrow }: { model: AppModel; task: TaskRow; na
   )
   return (
     <aside
-      data-tp-region="panel"
-      className={`${sidePanelClass(narrow)} ${card}`}
+      data-tp-region={active ? "panel" : undefined}
+      data-panel-keepalive={!active ? task.id : undefined}
+      aria-hidden={!active || undefined}
+      className={active ? `${sidePanelClass(narrow)} ${card}` : "hidden"}
       ref={aside}
-      style={framed ? { padding: 0 } : undefined}
+      style={active && framed ? { padding: 0 } : undefined}
     >
-      {!narrow && !expanded && <PanelGrip panel={aside} />}
+      {active && !narrow && !expanded && <PanelGrip panel={aside} />}
       {narrow ? (
         columns
       ) : (
@@ -176,11 +236,46 @@ export function SidePanel({
   narrow?: boolean
 }) {
   const shown = usePanelShown(task?.id ?? null)
+  const taskPanel = useTaskPanel(task?.id ?? "")
+  const taskParked = useParkedBrowser(task?.id ?? "")
+  const liveTasks = useStore(model.tasks)?.tasks
   const framed = useActiveThemePackage()?.manifest.slots?.["panel.frame"]?.component !== undefined
   const open = shown || (framed && !!task)
-  if (!narrow && !open) return null
-  if (task) return <TaskPanel key={task.id} model={model} task={task} narrow={narrow} />
-  if (!remoteHost) return null
+  const keptRef = useRef<TaskRow[]>([])
+  const hasBrowser = (id: string) =>
+    id === task?.id
+      ? Boolean(columnOf(taskPanel, "browser") || taskParked)
+      : Boolean(parkedBrowserOf(id) || keptRef.current.some((r) => r.id === id))
+  if (!narrow) {
+    keptRef.current = nextKeepAliveTasks(keptRef.current, task, hasBrowser, liveTasks)
+  }
+  const kept = narrow ? [] : keptRef.current
+  const list: TaskRow[] = [...kept]
+  if (task && (narrow || open) && !list.some((row) => row.id === task.id)) {
+    list.unshift(task)
+  }
+  if (!narrow && !open && list.length === 0) return null
+  if (list.length > 0) {
+    return (
+      <>
+        {list.map((row) => (
+          <TaskPanel
+            key={row.id}
+            model={model}
+            task={row}
+            narrow={narrow}
+            active={row.id === task?.id && (narrow || open)}
+          />
+        ))}
+        {!task && open && remoteHost && (
+          <aside data-tp-region="panel" className={sidePanelClass(false)}>
+            <RemoteNotice host={remoteHost} onMachines={() => openMachines(model)} />
+          </aside>
+        )}
+      </>
+    )
+  }
+  if (!remoteHost || (!narrow && !open)) return null
   return (
     <aside data-tp-region="panel" className={sidePanelClass(false)}>
       <RemoteNotice host={remoteHost} onMachines={() => openMachines(model)} />

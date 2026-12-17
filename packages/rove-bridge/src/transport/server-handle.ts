@@ -19,7 +19,7 @@ import { preferredOfferableEngine } from "../ops/settings/settings-engines.ts"
 import { taskOpDeps } from "../ops/tasks/tasks-shared.ts"
 import { widgetOp } from "../widgets/widget-ops.ts"
 import type { LocalPortProxy } from "./local-proxy.ts"
-import { sendFrame, viewingFields } from "./peer.ts"
+import { isDesktopUserAgent, sendFrame, viewingFields } from "./peer.ts"
 import {
   BRIDGE_PROTOCOL_VERSION,
   BridgeError,
@@ -286,8 +286,12 @@ export async function handleRequest(
   const taskRes = await handleTaskAndDiffOp(deps, ws, req)
   if (taskRes !== UNHANDLED) return taskRes
   switch (req.op) {
-    case "hello":
-      deps.phones?.seen(conn.credential, optStr(a, "userAgent"))
+    case "hello": {
+      const ua = optStr(a, "userAgent")
+      deps.phones?.seen(conn.credential, ua)
+      if (conn.peer.surface === "web" && conn.peer.local && (a.nativeBrowser === true || isDesktopUserAgent(ua))) {
+        conn.nativeBrowser = true
+      }
       return {
         protocol: BRIDGE_PROTOCOL_VERSION,
         apiVersion: ROVE_API_VERSION,
@@ -298,6 +302,7 @@ export async function handleRequest(
         localProxy: true,
         ...(deps.relayOrigin ? { relay: deps.relayOrigin() } : {}),
       }
+    }
     case "browser.proxyGrant": {
       const port = optInt(a, "port", 1, 65535)
       if (port === undefined) throw new BridgeError("BAD_ARGS", "port must be an integer in 1..65535")
@@ -329,7 +334,12 @@ export async function handleRequest(
       const taskId = a.taskId === null ? null : str(a, "taskId")
       const tabId = taskId === null ? null : (optStr(a, "tabId") ?? null)
       deps.push?.setVisible(conn.viewer, taskId !== null)
-      deps.rowStatus?.setViewing(conn.viewer, taskId, tabId, viewingFields(a, conn.peer))
+      deps.rowStatus?.setViewing(
+        conn.viewer,
+        taskId,
+        tabId,
+        viewingFields(a, conn.peer, { localProxy: true, ...(conn.nativeBrowser ? { nativeBrowser: true } : {}) }),
+      )
       return {}
     }
     case "guest.share":

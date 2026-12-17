@@ -1,21 +1,24 @@
-import { readFileSync } from "node:fs"
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
 import { requestDesktopBrowser } from "../runtime/web-ipc.ts"
 import { F } from "../verbs/flags.ts"
 import { ApiError, type VerbContext, type VerbSpec, helpStep } from "../verbs/types.ts"
 
-const WEB_ACTIONS = ["tab", "nav", "snap", "batch", "eval", "fetch", "handoff"] as const
+const WEB_ACTIONS = ["tab", "nav", "snap", "batch", "eval", "fetch", "handoff", "screenshot"] as const
 type WebAction = (typeof WEB_ACTIONS)[number]
 
 const TAB_ACTIONS = ["list", "new", "close", "focus", "handoff"] as const
 type TabAction = (typeof TAB_ACTIONS)[number]
 
 const NAV_GO = ["back", "forward", "reload"] as const
-const WEB_BOOL_FLAGS = new Set(["interactive", "await", "pretty", "help", "envelope"])
+const WEB_BOOL_FLAGS = new Set(["interactive", "await", "pretty", "help", "envelope", "background", "force"])
 const SINGLE_POS_FLAG: Partial<Record<WebAction, string>> = {
   handoff: "--id",
   eval: "--expr",
   batch: "--steps",
   fetch: "--url",
+  screenshot: "--out",
 }
 
 export function normalizeWebArgv(argv: readonly string[]): readonly string[] {
@@ -120,6 +123,7 @@ function handleWebTab(
   const sub = (ctx.args.str("tab-action") ?? "list") as TabAction
   if (sub === "list") return requestDesktopBrowser("tab.list", { taskId }, rpcOpts)
   if (sub === "new") {
+    const background = ctx.args.bool("background") === true
     return requestDesktopBrowser(
       "tab.new",
       {
@@ -128,18 +132,13 @@ function handleWebTab(
         owner: ctx.args.str("owner"),
         waitUntil: ctx.args.str("wait-until"),
         timeoutMs,
+        ...(background ? { background: true } : {}),
       },
       rpcOpts,
     )
   }
-  if (sub === "close") {
-    if (!id) throw new ApiError("tab close requires --id", "MISSING_FLAG", helpStep("web"))
-    return requestDesktopBrowser("tab.close", { id, taskId }, rpcOpts)
-  }
-  if (sub === "focus") {
-    if (!id) throw new ApiError("tab focus requires --id", "MISSING_FLAG", helpStep("web"))
-    return requestDesktopBrowser("tab.focus", { id, taskId }, rpcOpts)
-  }
+  if (sub === "close") return requestDesktopBrowser("tab.close", { id, taskId }, rpcOpts)
+  if (sub === "focus") return requestDesktopBrowser("tab.focus", { id, taskId }, rpcOpts)
   return requestDesktopBrowser(
     "tab.handoff",
     { id, taskId, owner: ctx.args.str("owner"), reason: ctx.args.str("reason") },
@@ -174,11 +173,34 @@ function handleWebFetch(
   )
 }
 
+async function handleWebScreenshot(
+  ctx: VerbContext,
+  id: string | undefined,
+  taskId: string | undefined,
+  rpcOpts: { timeoutMs: number } | undefined,
+): Promise<unknown> {
+  const out = ctx.args.str("out")
+  const res = await requestDesktopBrowser("screenshot", { id, taskId, ...(out ? { out } : {}) }, rpcOpts)
+  if (!res || typeof res !== "object") return res
+  const rec = res as Record<string, unknown>
+  if (typeof rec.path === "string" && rec.path.length > 0) return res
+  const encoded =
+    typeof rec.pngBase64 === "string" ? rec.pngBase64 : typeof rec.base64 === "string" ? rec.base64 : undefined
+  if (!encoded) return res
+  const dest = out ?? join(tmpdir(), `rove-web-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.png`)
+  mkdirSync(dirname(dest), { recursive: true })
+  writeFileSync(dest, Buffer.from(encoded, "base64"))
+  const { pngBase64: _p, base64: _b, ...rest } = rec
+  return { ...rest, path: dest }
+}
+
 async function handleWeb(ctx: VerbContext): Promise<unknown> {
   const action = ctx.args.requireEnum<WebAction>("action")
   const id = ctx.args.str("id")
-  const taskId = ctx.args.str("task-id") ?? process.env.ROVE_TASK_ID
+  const taskId = ctx.args.str("task-id") || process.env.ROVE_TASK_ID?.trim() || undefined
   const timeoutMs = ctx.args.int("timeout")
+  const background = ctx.args.bool("background") === true
+  const force = ctx.args.bool("force") === true
   const rpcOpts = timeoutMs !== undefined ? { timeoutMs: Math.max(timeoutMs + 2_000, 5_000) } : undefined
 
   switch (action) {
@@ -197,7 +219,16 @@ async function handleWeb(ctx: VerbContext): Promise<unknown> {
         throw new ApiError("nav requires --url or --go back|forward|reload", "MISSING_FLAG", helpStep("web"))
       return requestDesktopBrowser(
         "nav",
-        { id, taskId, url, go, waitUntil: ctx.args.str("wait-until"), timeoutMs },
+        {
+          id,
+          taskId,
+          url,
+          go,
+          waitUntil: ctx.args.str("wait-until"),
+          timeoutMs,
+          ...(background ? { background: true } : {}),
+          ...(force ? { force: true } : {}),
+        },
         rpcOpts,
       )
     }
@@ -218,14 +249,20 @@ async function handleWeb(ctx: VerbContext): Promise<unknown> {
       if (!expr) throw new ApiError("eval requires --expr", "MISSING_FLAG", helpStep("web"))
       return requestDesktopBrowser(
         "eval",
-        { id, taskId, expr, awaitPromise: ctx.args.bool("await") !== false },
+        { id, taskId, expr, awaitPromise: ctx.args.bool("await") !== false, ...(force ? { force: true } : {}) },
         rpcOpts,
       )
     }
     case "batch":
-      return requestDesktopBrowser("batch", { id, taskId, steps: readBatchSteps(ctx) }, rpcOpts)
+      return requestDesktopBrowser(
+        "batch",
+        { id, taskId, steps: readBatchSteps(ctx), ...(force ? { force: true } : {}) },
+        rpcOpts,
+      )
     case "fetch":
       return handleWebFetch(ctx, id, taskId, rpcOpts)
+    case "screenshot":
+      return handleWebScreenshot(ctx, id, taskId, rpcOpts)
   }
 }
 
@@ -234,7 +271,7 @@ export const WEB_VERB: VerbSpec = {
   group: "drive",
   offline: true,
   summary:
-    "Drive `rove-desktop`'s native `WebContentsView` side-panel browser over local IPC: `tab` (list/new/close/focus/handoff), `nav`, `snap` (compact accessibility/interactive snapshot with `@eN` refs), `batch` (multi-step actions), `eval`, `fetch` (authenticated via the tab's persistent session), and `handoff` (pass a live logged-in tab between human and agent). Accepts positional shorthand (`rove api web snap --interactive --root @e1`, `rove api web tab handoff b-1`) or `--action`. Fails with `DESKTOP_UNAVAILABLE` when `rove-desktop` is not running.",
+    "Drive `rove-desktop`'s native `WebContentsView` side-panel browser over local IPC: `nav` (opens/reuses task tab and auto-reveals once; pass `--background` to stay hidden), `tab` (list/new/close/focus/handoff; `--id` optional on focus/close), `snap` (compact accessibility/interactive snapshot with `@eN` refs), `batch` (multi-step actions), `screenshot` (capture PNG), `eval`, `fetch` (authenticated via the tab's persistent session), and `handoff` (pass a live logged-in tab between human and agent). Accepts positional shorthand (`rove api web nav http://localhost:5173`, `rove api web screenshot`) or `--action`. Fails with `DESKTOP_UNAVAILABLE` when `rove-desktop` is not running (use `panel-show --view browser` in Web).",
   flags: [
     {
       name: "action",
@@ -242,7 +279,8 @@ export const WEB_VERB: VerbSpec = {
       values: WEB_ACTIONS,
       required: true,
       placeholder: "SUBCMD",
-      description: "Browser command: tab, nav, snap, batch, eval, fetch, or handoff (also accepted positionally).",
+      description:
+        "Browser command: tab, nav, snap, batch, eval, fetch, handoff, or screenshot (also accepted positionally).",
     },
     {
       name: "tab-action",
@@ -349,6 +387,23 @@ export const WEB_VERB: VerbSpec = {
       type: "string",
       placeholder: "TEXT",
       description: "With `handoff` / `tab handoff`: short note shown when handing control over.",
+    },
+    {
+      name: "out",
+      type: "string",
+      placeholder: "PATH",
+      description: "With `screenshot`: destination PNG path (defaults to a temp PNG when omitted).",
+    },
+    {
+      name: "background",
+      type: "bool",
+      description: "With `nav` / `tab new`: load in the background without auto-revealing the Browser panel.",
+    },
+    {
+      name: "force",
+      type: "bool",
+      description:
+        "With mutating actions (`nav`, `batch`, `eval`): override human ownership when the user holds the tab.",
     },
     {
       name: "timeout",

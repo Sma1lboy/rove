@@ -48,6 +48,7 @@ let menuKeys: MenuKeys = {}
 let menuChords: ReadonlySet<string> = new Set()
 
 function runCommand(id: string): void {
+  if (id === "chat.tab.close" && browserManager.closeFocusedTab()) return
   if (win) win.webContents.send("rove-menu:command", id)
   else showWindow()
 }
@@ -221,12 +222,8 @@ function createWindow(started: Started): void {
     win.on("enter-full-screen", markShell)
     win.on("leave-full-screen", markShell)
   }
-  if (process.env.ROVE_DESKTOP_DEBUG) {
-    win.webContents.on("console-message", (event) => log(`page: ${event.message}`))
-  }
-  win.on("page-title-updated", (_event, title) => {
-    app.setBadgeCount(Number(/^\((\d+)\)/.exec(title)?.[1] ?? 0))
-  })
+  if (process.env.ROVE_DESKTOP_DEBUG) win.webContents.on("console-message", (e) => log(`page: ${e.message}`))
+  win.on("page-title-updated", (_e, title) => app.setBadgeCount(Number(/^\((\d+)\)/.exec(title)?.[1] ?? 0)))
   smokeTest(win)
   win.on("closed", () => {
     browserManager.setWindow(null, bridge?.origin ?? null)
@@ -390,6 +387,9 @@ function buildMenu(): void {
       page.setZoomLevel(step === 0 ? 0 : page.getZoomLevel() + step * 0.5)
       browserManager.refreshBounds()
     },
+    reload: (hard) =>
+      browserManager.reloadFocusedTab(hard) ||
+      (hard ? win?.webContents.reloadIgnoringCache() : win?.webContents.reload()),
     checkForUpdate: () => void checkForUpdate(true),
     setProgram: () => void chooseBinary().then((p) => p && relaunch()),
     openDocs: () => void shell.openExternal(DOCS_URL),
@@ -443,15 +443,13 @@ function showWindow(): void {
   else startOnce()
 }
 
-function startOnce(): void {
+const startOnce = (): void => {
   booting ??= boot().finally(() => {
     booting = null
   })
 }
 
-if (process.env.ROVE_DESKTOP_USER_DATA) {
-  app.setPath("userData", process.env.ROVE_DESKTOP_USER_DATA)
-}
+if (process.env.ROVE_DESKTOP_USER_DATA) app.setPath("userData", process.env.ROVE_DESKTOP_USER_DATA)
 
 if (!app.requestSingleInstanceLock()) {
   app.quit()

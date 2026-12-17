@@ -1,6 +1,8 @@
 import { contextBridge, ipcRenderer, sharedTexture, webUtils } from "electron"
 import type {
+  BrowserActionEvent,
   BrowserBounds,
+  BrowserClosedEvent,
   BrowserCookieClearResult,
   BrowserCookieSummaryResult,
   BrowserHandoffEvent,
@@ -30,6 +32,7 @@ export interface DesktopBrowserBridge {
   handoff(id: string, owner?: BrowserOwner, reason?: string): Promise<BrowserHandoffEvent>
   capture(id: string, rect?: BrowserBounds): Promise<string>
   evaluate(id: string, source: string, focus?: boolean): Promise<unknown>
+  focusRenderer(): Promise<void>
   listChromeProfiles(): Promise<ChromeProfilesResult>
   importChromeCookies(opts: {
     profileId: string
@@ -50,7 +53,9 @@ export interface DesktopBrowserBridge {
   onState(listener: (info: BrowserTabInfo) => void): () => void
   onHandoff(listener: (event: BrowserHandoffEvent) => void): () => void
   onFocus(listener: (info: BrowserTabInfo) => void): () => void
-  onClosed(listener: (payload: { id: string; panelKey?: string }) => void): () => void
+  onReveal(listener: (info: BrowserTabInfo) => void): () => void
+  onAction(listener: (event: BrowserActionEvent) => void): () => void
+  onClosed(listener: (payload: BrowserClosedEvent) => void): () => void
 }
 
 const browser: DesktopBrowserBridge = {
@@ -65,6 +70,7 @@ const browser: DesktopBrowserBridge = {
   handoff: (id, owner, reason) => ipcRenderer.invoke("rove-browser:handoff", { id, owner, reason }),
   capture: (id, rect) => ipcRenderer.invoke("rove-browser:capture", id, rect),
   evaluate: (id, source, focus) => ipcRenderer.invoke("rove-browser:evaluate", id, source, focus),
+  focusRenderer: () => ipcRenderer.invoke("rove-browser:focus-renderer"),
   listChromeProfiles: () => ipcRenderer.invoke("rove-browser:chrome-profiles"),
   importChromeCookies: (opts) => ipcRenderer.invoke("rove-browser:import-chrome-cookies", opts),
   listBrowserSources: (opts) => ipcRenderer.invoke("rove-browser:sources", opts),
@@ -88,8 +94,18 @@ const browser: DesktopBrowserBridge = {
     ipcRenderer.on("rove-browser:focus", fn)
     return () => ipcRenderer.removeListener("rove-browser:focus", fn)
   },
+  onReveal(listener) {
+    const fn = (_e: Electron.IpcRendererEvent, info: BrowserTabInfo) => listener(info)
+    ipcRenderer.on("rove-browser:reveal", fn)
+    return () => ipcRenderer.removeListener("rove-browser:reveal", fn)
+  },
+  onAction(listener) {
+    const fn = (_e: Electron.IpcRendererEvent, event: BrowserActionEvent) => listener(event)
+    ipcRenderer.on("rove-browser:action", fn)
+    return () => ipcRenderer.removeListener("rove-browser:action", fn)
+  },
   onClosed(listener) {
-    const fn = (_e: Electron.IpcRendererEvent, payload: { id: string; panelKey?: string }) => listener(payload)
+    const fn = (_e: Electron.IpcRendererEvent, payload: BrowserClosedEvent) => listener(payload)
     ipcRenderer.on("rove-browser:closed", fn)
     return () => ipcRenderer.removeListener("rove-browser:closed", fn)
   },

@@ -51,10 +51,12 @@ describe("statusReportProtocol", () => {
     expect(noteFilingProtocol("t9", "rove api")).toContain('rove api note --task-id t9 --text "<one line')
   })
 
-  it("points delegation at rove's own verbs — a pointer, not a curriculum", () => {
+  it("points delegation and browser verification at rove's own verbs — a pointer, not a curriculum", () => {
     const text = noteFilingProtocol("t9", "rove api")
     expect(text).toContain("add --prompt, add --count N for parallel attempts, send, dispatch")
     expect(text).toContain("rove api schema")
+    expect(text).toContain("rove api web nav <url>")
+    expect(text).toContain("rove api panel-show --view browser --url <url>")
     expect(text.split("\n").length).toBeLessThanOrEqual(6)
   })
 })

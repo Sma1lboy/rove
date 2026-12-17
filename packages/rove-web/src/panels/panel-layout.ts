@@ -1,6 +1,6 @@
 import { CELL_PX, MIN_WORKSPACE_WIDTH } from "../shell/layout.ts"
 import { createStore } from "../store.ts"
-import { slideLayout } from "../ui.ts"
+import { dragLayout, slideLayout } from "../ui.ts"
 import { PANEL_KINDS, type PanelKind } from "./panel-model.ts"
 
 export const LAUNCHED_KINDS = ["chat", ...PANEL_KINDS.filter((kind) => kind !== "chat")] as const
@@ -47,6 +47,21 @@ export const panelOpen = createStore<boolean>(storage()?.getItem(PANEL_OPEN_KEY)
 panelOpen.subscribe(() => storage()?.setItem(PANEL_OPEN_KEY, panelOpen.get() ? "1" : "0"))
 
 export const panelExpanded = createStore<boolean>(false)
+let expandSnapFrame = 0
+panelExpanded.subscribe(() => {
+  dragLayout(true)
+  if (typeof requestAnimationFrame === "function") {
+    cancelAnimationFrame(expandSnapFrame)
+    expandSnapFrame = requestAnimationFrame(() => {
+      expandSnapFrame = requestAnimationFrame(() => {
+        expandSnapFrame = 0
+        dragLayout(false)
+      })
+    })
+  } else {
+    dragLayout(false)
+  }
+})
 panelOpen.subscribe(() => {
   if (!panelOpen.get()) panelExpanded.set(false)
 })

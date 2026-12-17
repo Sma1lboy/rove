@@ -198,4 +198,41 @@ describe("checkFrame and the browser.probe op", () => {
       code: "BAD_ARGS",
     })
   })
+
+  test("browser.probeLocal is localOnly, rejects non-loopback hosts, and detects frame headers and closed ports", async () => {
+    const spec = panelOps["browser.probeLocal"]
+    expect(spec?.localOnly).toBe(true)
+    expect(await spec?.run({ url: "https://example.com/" }, { api: {} as never })).toMatchObject({
+      reachable: false,
+      frameable: false,
+    })
+    const srv = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(req) {
+        const path = new URL(req.url).pathname
+        if (path === "/deny") {
+          return new Response("denied", { headers: { "X-Frame-Options": "DENY" } })
+        }
+        return new Response("ok", { headers: { "Content-Type": "text/html" } })
+      },
+    })
+    const port = srv.port
+    try {
+      expect(await spec?.run({ url: `http://127.0.0.1:${port}/ok` }, { api: {} as never })).toMatchObject({
+        reachable: true,
+        frameable: true,
+      })
+      expect(await spec?.run({ url: `http://127.0.0.1:${port}/deny` }, { api: {} as never })).toMatchObject({
+        reachable: true,
+        frameable: false,
+      })
+    } finally {
+      srv.stop(true)
+    }
+    expect(await spec?.run({ url: `http://127.0.0.1:${port}/closed` }, { api: {} as never })).toMatchObject({
+      reachable: false,
+      frameable: false,
+    })
+  })
 })

@@ -122,6 +122,14 @@ function reader(args: readonly string[]) {
 
 type Args = ReturnType<typeof reader>
 
+const WEB_VALUED_FLAGS = ["id", "task-id", "wait-until", "timeout-ms", "out", "owner", "reason", "url"] as const
+
+function webUrlArg(a: Args): string | undefined {
+  const fromFlag = a.get("url")
+  if (fromFlag) return fromFlag
+  return a.loose(WEB_VALUED_FLAGS).find((w) => /^https?:\/\//i.test(w))
+}
+
 function apiKey(verb: string, a: Args): string | null {
   const many = a.has("task-ids") || a.has("group")
   switch (verb) {
@@ -130,6 +138,17 @@ function apiKey(verb: string, a: Args): string | null {
       if (view === "browser") return webHost(a.get("url")) ? "browserUrl" : "browser"
       if (view === "files") return a.get("path") ? "file" : "files"
       return view === "diff" ? "diff" : "panel"
+    }
+    case "web": {
+      const sub = a.loose(WEB_VALUED_FLAGS)[0]
+      if (sub === "nav" || (sub === "tab" && a.loose(WEB_VALUED_FLAGS)[1] === "new")) {
+        if (!webHost(webUrlArg(a))) return "web"
+        return a.has("background") ? "webNavBackground" : "webNav"
+      }
+      if (sub === "screenshot") return "webScreenshot"
+      if (sub === "snap") return "webSnap"
+      if (sub === "handoff" || (sub === "tab" && a.loose(WEB_VALUED_FLAGS)[1] === "handoff")) return "webHandoff"
+      return "web"
     }
     case "send":
       return a.has("repo") ? "sendRepo" : a.has("task-id") ? "send" : "sendBack"
@@ -220,7 +239,7 @@ export function roveApiBrief(
     who: (id && titleOf(id)) || t("rove.someone"),
     title: a.get("title") ?? "",
     question: a.get("question") ?? "",
-    host: webHost(a.get("url")),
+    host: webHost(verb === "web" ? webUrlArg(a) : a.get("url")),
     path: a.get("path") ? base(a.get("path") as string) : "",
     repo: a.get("repo") ? base(a.get("repo") as string) : "",
     count: cli?.count ?? (Number(a.get("count")) || agents),

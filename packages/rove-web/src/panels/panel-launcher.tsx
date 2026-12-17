@@ -10,16 +10,17 @@ import { useChatReadable } from "../transcript/screen-chat.ts"
 import { Button } from "../ui/button.tsx"
 import { ContextWedge } from "../ui/chat-composer.tsx"
 import { Icon } from "../ui/icon.tsx"
-import { PANEL_LAUNCH, iconButton } from "../ui/panel.ts"
+import { ICON_BUTTON_DOT, PANEL_LAUNCH, iconButton } from "../ui/panel.ts"
 import { LAUNCHED_KINDS } from "./panel-layout.ts"
 import { columnOf } from "./panel-model.ts"
-import { launchPanel, usePanelShown, useTaskPanel } from "./panel-state.ts"
+import { launchPanel, useBrowserUnread, usePanelShown, useTaskPanel } from "./panel-state.ts"
 import { ICONS } from "./panel-tabs.tsx"
 
 export function PanelLauncher({ model, taskId }: { model: AppModel; taskId: string }) {
   useLocale()
   const panel = useTaskPanel(taskId)
   const shown = usePanelShown(taskId)
+  const browserHasUnread = useBrowserUnread(taskId)
   const sidebar = useStore(chatSidebar)
   const readable = useChatReadable(model, taskId)
   const task = useStore(model.tasks)?.tasks.find((row) => row.id === taskId)
@@ -37,19 +38,25 @@ export function PanelLauncher({ model, taskId }: { model: AppModel; taskId: stri
       ).map((kind) => {
         const inMain = kind === "chat" && !sidebar
         const on = inMain ? mode : shown && !!columnOf(panel, kind)
+        const badge = kind === "browser" && !on && browserHasUnread
         const ring = kind === "quota" && percent !== null
-        const label = ring ? t("chatbar.context", { percent: Math.round(percent) }) : t(`panel.${kind}`)
+        const label = ring
+          ? t("chatbar.context", { percent: Math.round(percent) })
+          : badge
+            ? `${t(`panel.${kind}`)} · ${t("browser.unreadActivity")}`
+            : t(`panel.${kind}`)
         return (
           <button
             type="button"
             key={kind}
-            className={iconButton({ on })}
+            className={`relative ${iconButton({ on })}`}
             title={label}
             aria-label={label}
             aria-pressed={on}
             onClick={() => (inMain ? setChatMode(taskId, !mode) : launchPanel(taskId, kind))}
           >
             {ring ? <ContextWedge percent={percent} /> : <Icon name={ICONS[kind]} size="md" />}
+            {badge && <span className={ICON_BUTTON_DOT} data-browser-unread="" aria-hidden="true" />}
           </button>
         )
       })}

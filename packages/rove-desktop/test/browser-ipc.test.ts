@@ -53,14 +53,20 @@ describe("browser-ipc", () => {
         calls.push({ method: "tab.new", arg: opts })
         return { id: "b-2", url: opts.url ?? "", owner: opts.owner ?? "agent" }
       },
-      closeTab: (id) => {
-        calls.push({ method: "tab.close", arg: id })
+      closeTab: (id, taskId) => {
+        calls.push({ method: "tab.close", arg: { id, taskId } })
         if (id === "missing") throw new Error("TAB_NOT_FOUND: no such tab")
-        return { closed: true, id }
+        return { closed: true, id: id ?? "b-1" }
       },
-      focusTab: (id) => ({ id, visible: true }),
+      focusTab: (id, taskId) => {
+        calls.push({ method: "tab.focus", arg: { id, taskId } })
+        return { id: id ?? "b-1", visible: true }
+      },
       handoffTab: (opts) => ({ id: opts.id ?? "b-1", owner: opts.owner ?? "human", previousOwner: "agent" }),
-      navigate: (opts) => ({ id: opts.id ?? "b-1", url: opts.url ?? "https://example.com", go: opts.go }),
+      navigate: (opts) => {
+        calls.push({ method: "nav", arg: opts })
+        return { id: opts.id ?? "b-1", url: opts.url ?? "https://example.com", go: opts.go }
+      },
       snap: (opts) => ({
         id: opts.id ?? "b-1",
         interactive: opts.interactive,
@@ -68,15 +74,32 @@ describe("browser-ipc", () => {
         text: '@e1 [button] "Go"',
         nodes: [],
       }),
-      eval: (opts) => ({ id: opts.id ?? "b-1", value: opts.expr }),
-      batch: (opts) => ({
-        id: opts.id ?? "b-1",
-        ok: true,
-        completed: opts.steps.length,
-        total: opts.steps.length,
-        results: [],
-      }),
+      eval: (opts) => {
+        calls.push({ method: "eval", arg: opts })
+        return { id: opts.id ?? "b-1", value: opts.expr }
+      },
+      batch: (opts) => {
+        calls.push({ method: "batch", arg: opts })
+        return {
+          id: opts.id ?? "b-1",
+          ok: true,
+          completed: opts.steps.length,
+          total: opts.steps.length,
+          results: [],
+        }
+      },
       fetch: (opts) => ({ id: opts.id ?? "b-1", url: opts.url, status: 200, ok: true, body: "{}" }),
+      screenshot: (opts) => {
+        calls.push({ method: "screenshot", arg: opts })
+        return {
+          id: opts.id ?? "b-1",
+          url: "https://example.com",
+          title: "Example",
+          path: opts.out ?? "/tmp/shot.png",
+          width: 800,
+          height: 600,
+        }
+      },
     }
 
     servers.push(await startBrowserIpcServer(handler, { socketPath }))
@@ -120,6 +143,38 @@ describe("browser-ipc", () => {
       ok: false,
       error: { code: "UNKNOWN_METHOD", message: 'unsupported browser IPC method "bogus"' },
     })
+
+    const shot = await sendLine(socketPath, {
+      id: "6",
+      method: "screenshot",
+      params: { taskId: "t-1", out: "/tmp/out.png" },
+    })
+    expect(shot).toEqual({
+      id: "6",
+      ok: true,
+      result: {
+        id: "b-1",
+        url: "https://example.com",
+        title: "Example",
+        path: "/tmp/out.png",
+        width: 800,
+        height: 600,
+      },
+    })
+
+    const focusDefault = await sendLine(socketPath, { id: "7", method: "tab.focus", params: { taskId: "t-1" } })
+    expect(focusDefault).toEqual({ id: "7", ok: true, result: { id: "b-1", visible: true } })
+
+    const closeDefault = await sendLine(socketPath, { id: "8", method: "tab.close", params: { taskId: "t-1" } })
+    expect(closeDefault).toEqual({ id: "8", ok: true, result: { closed: true, id: "b-1" } })
+
+    const navOpts = await sendLine(socketPath, {
+      id: "9",
+      method: "nav",
+      params: { taskId: "t-1", url: "https://example.com", background: true, force: true },
+    })
+    expect(navOpts.ok).toBe(true)
+    expect(calls.find((c) => c.method === "nav")?.arg).toMatchObject({ background: true, force: true })
   })
 
   test("handles abrupt client disconnect during async work and closes immediately with idle clients", async () => {
@@ -144,6 +199,7 @@ describe("browser-ipc", () => {
       eval: () => ({ id: "b-1", value: null }),
       batch: () => ({ id: "b-1", ok: true, completed: 0, total: 0, results: [] }),
       fetch: () => ({ id: "b-1", url: "", status: 200, ok: true, body: "" }),
+      screenshot: () => ({ id: "b-1", url: "", title: "", path: "/tmp/s.png", width: 1, height: 1 }),
     }
     const server = await startBrowserIpcServer(handler, { socketPath })
 

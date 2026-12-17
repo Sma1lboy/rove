@@ -12,13 +12,13 @@ export const MCP_EXCLUDED_VERBS: ReadonlySet<string> = new Set([
   "prompt",
   "pane-open",
   "pane-close",
-  "panel-show",
-  "web",
   "theme-import",
   "github-sync",
   "github-apply",
   "github-login",
 ])
+
+export const MCP_PRIVILEGED_WEB_ACTIONS: ReadonlySet<string> = new Set(["eval", "fetch"])
 
 export const MCP_DESTRUCTIVE_VERBS: ReadonlySet<string> = new Set([
   "delete",
@@ -66,6 +66,7 @@ export const MCP_DIRECT_VERB_NAMES: readonly string[] = [
   "update",
   "interrupt",
   "gate-answer",
+  "panel-show",
   "todo",
   "land",
   "delete",
@@ -85,6 +86,7 @@ export const MCP_OPEN_WORLD_VERBS: ReadonlySet<string> = new Set([
   "workitem-start",
   "machine-update",
   "session-move",
+  "web",
 ])
 
 export const MCP_META_SCHEMA_TOOL = "rove_schema"
@@ -141,6 +143,39 @@ export function mcpToolNameForVerb(verbName: string): string {
 const DIRECT_TOOL_TO_VERB: ReadonlyMap<string, string> = new Map(
   MCP_DIRECT_VERB_NAMES.map((name) => [mcpToolNameForVerb(name), name]),
 )
+
+function batchContainsEval(stepsRaw: unknown): boolean {
+  if (typeof stepsRaw !== "string") return false
+  try {
+    const parsed: unknown = JSON.parse(stepsRaw)
+    return (
+      Array.isArray(parsed) &&
+      parsed.some(
+        (step) => Boolean(step) && typeof step === "object" && (step as { action?: unknown }).action === "eval",
+      )
+    )
+  } catch {
+    return false
+  }
+}
+
+export function isPrivilegedMcpWebCall(verbName: string, params: Readonly<Record<string, unknown>>): boolean {
+  if (verbName !== "web") return false
+  const action = typeof params.action === "string" ? params.action : ""
+  if (MCP_PRIVILEGED_WEB_ACTIONS.has(action)) return true
+  if (action === "batch" && (typeof params["steps-file"] === "string" || batchContainsEval(params.steps))) return true
+  return false
+}
+
+export function mcpParamPolicyDenialReason(
+  verbName: string,
+  params: Readonly<Record<string, unknown>>,
+  mode: McpMode,
+): string | null {
+  if (mode === "full" || !isPrivilegedMcpWebCall(verbName, params)) return null
+  const action = typeof params.action === "string" ? params.action : "web"
+  return `web action "${action}" requires full MCP mode (authenticated page eval/fetch is blocked in ${mode} mode)`
+}
 
 export function verbNameFromDirectTool(toolName: string): string | null {
   return DIRECT_TOOL_TO_VERB.get(toolName) ?? null

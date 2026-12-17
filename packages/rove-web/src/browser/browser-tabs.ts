@@ -1,4 +1,4 @@
-import { filePath } from "./browser-url.ts"
+import { filePath, isLoopbackHost } from "./browser-url.ts"
 
 export interface BrowserTab {
   readonly id: string
@@ -16,7 +16,7 @@ export interface BrowserColumn {
 }
 
 export const MAX_TABS = 12
-export const MAX_FRAMES = 3
+export const MAX_FRAMES = 5
 export const BROWSER_HISTORY = 30
 
 export function browserUrl(tab: BrowserTab): string {
@@ -28,6 +28,45 @@ export function browserHost(url: string): string {
   if (path !== null) return path.slice(path.lastIndexOf("/") + 1)
   try {
     return new URL(url).host.replace(/^www\./, "")
+  } catch {
+    return url
+  }
+}
+
+export function browserOrigin(url: string): string | null {
+  if (!url || filePath(url) !== null) return null
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed.origin : null
+  } catch {
+    return null
+  }
+}
+
+function shortPathOf(pathname: string): string {
+  const clean = pathname.replace(/\/+$/, "")
+  if (!clean || clean === "/") return ""
+  if (clean.length <= 22) return clean
+  const last = clean.slice(clean.lastIndexOf("/") + 1)
+  return last ? `/…/${last}` : clean.slice(0, 22)
+}
+
+export function browserTabLabel(url: string, title?: string, duplicateHost = false): string {
+  if (!url) return ""
+  const path = filePath(url)
+  if (path !== null) return path.slice(path.lastIndexOf("/") + 1)
+  const cleanTitle = title?.trim()
+  if (cleanTitle) return cleanTitle
+  try {
+    const parsed = new URL(url)
+    const host = parsed.host.replace(/^www\./, "")
+    const shortPath = shortPathOf(parsed.pathname)
+    if (isLoopbackHost(parsed.hostname)) {
+      if (shortPath && parsed.port) return `:${parsed.port}${shortPath}`
+      if (shortPath) return `${host}${shortPath}`
+      return host
+    }
+    return duplicateHost && shortPath ? `${host}${shortPath}` : host
   } catch {
     return url
   }
@@ -82,9 +121,25 @@ export function stepTab(col: BrowserColumn, id: string, at: number): BrowserColu
   return replaceTab(col, { ...hit, at })
 }
 
-export function openUrl(col: BrowserColumn, url: string): BrowserColumn {
+export function openUrl(
+  col: BrowserColumn,
+  url: string,
+  opts?: { readonly newTab?: boolean; readonly reuseSameOrigin?: boolean },
+): BrowserColumn {
+  if (opts?.newTab) return addTab(col, [url])
   const same = col.tabs.find((tab) => browserUrl(tab) === url)
   if (same) return activateTab(col, same.id)
+  if (opts?.reuseSameOrigin !== false) {
+    const origin = browserOrigin(url)
+    if (origin) {
+      const active = col.tabs.find((tab) => tab.id === col.active)
+      const sameOrigin =
+        active && browserOrigin(browserUrl(active)) === origin
+          ? active
+          : col.tabs.find((tab) => browserOrigin(browserUrl(tab)) === origin)
+      if (sameOrigin) return navigate(activateTab(col, sameOrigin.id), sameOrigin.id, url)
+    }
+  }
   const blank = col.tabs.find((tab) => browserUrl(tab) === "")
   if (blank) return navigate(activateTab(col, blank.id), blank.id, url)
   return addTab(col, [url])

@@ -1,29 +1,20 @@
 import type { WebContents } from "electron"
-import {
-  type BatchResult,
-  type BatchStep,
-  type BatchStepResult,
-  type SnapshotResult,
-  validateBrowserUrl,
+import type {
+  BatchResult,
+  BatchStep,
+  BatchStepResult,
+  BrowserActionKind,
+  BrowserBounds,
+  SnapshotResult,
 } from "./browser-protocol"
 import { type RawAxNode, buildSnapshot } from "./browser-snapshot"
+import { BROWSER_KEY_CODES, batchStepActionKind, batchStepDetail } from "./browser/action-helpers"
+import { navigateContents, screenshotTab } from "./browser/nav-capture"
+
+export { navigateContents, screenshotTab }
 
 const DEFAULT_WAIT_TIMEOUT_MS = 10_000
 const MAX_WAIT_TIMEOUT_MS = 30_000
-const DEFAULT_NAV_TIMEOUT_MS = 15_000
-
-const KEY_CODES: Readonly<Record<string, { key: string; code: string; vk: number; text?: string }>> = {
-  Enter: { key: "Enter", code: "Enter", vk: 13, text: "\r" },
-  Tab: { key: "Tab", code: "Tab", vk: 9 },
-  Escape: { key: "Escape", code: "Escape", vk: 27 },
-  Backspace: { key: "Backspace", code: "Backspace", vk: 8 },
-  Delete: { key: "Delete", code: "Delete", vk: 46 },
-  ArrowUp: { key: "ArrowUp", code: "ArrowUp", vk: 38 },
-  ArrowDown: { key: "ArrowDown", code: "ArrowDown", vk: 40 },
-  ArrowLeft: { key: "ArrowLeft", code: "ArrowLeft", vk: 37 },
-  ArrowRight: { key: "ArrowRight", code: "ArrowRight", vk: 39 },
-  Space: { key: " ", code: "Space", vk: 32, text: " " },
-}
 
 export interface AutomationTab {
   readonly id: string
@@ -46,57 +37,6 @@ async function cdp<T = Record<string, unknown>>(
 ): Promise<T> {
   await ensureDebugger(wc)
   return (await wc.debugger.sendCommand(method, params)) as T
-}
-
-export async function navigateContents(
-  wc: WebContents,
-  url: string,
-  opts: {
-    readonly bridgeOrigin: string | null
-    readonly waitUntil?: "load" | "domcontentloaded" | "none"
-    readonly timeoutMs?: number
-  },
-): Promise<void> {
-  const valid = validateBrowserUrl(url, opts.bridgeOrigin)
-  const waitUntil = opts.waitUntil ?? "load"
-  if (waitUntil === "none") {
-    void wc.loadURL(valid.href).catch(() => {})
-    return
-  }
-  const timeoutMs = Math.min(MAX_WAIT_TIMEOUT_MS, Math.max(500, opts.timeoutMs ?? DEFAULT_NAV_TIMEOUT_MS))
-  const domReady = waitUntil === "domcontentloaded"
-  await new Promise<void>((resolve, reject) => {
-    let settled = false
-    const done = (fn: () => void) => {
-      if (settled) return
-      settled = true
-      clearTimeout(timer)
-      if (domReady) wc.removeListener("dom-ready", onLoad)
-      else wc.removeListener("did-finish-load", onLoad)
-      wc.removeListener("did-fail-load", onFail)
-      wc.removeListener("destroyed", onDestroyed)
-      fn()
-    }
-    const onLoad = () => done(resolve)
-    const onDestroyed = () => done(() => reject(new Error("tab is closed")))
-    const onFail = (_e: Electron.Event, code: number, desc: string, _url: string, isMainFrame: boolean) => {
-      if (!isMainFrame || code === -3) return
-      done(() => reject(new Error(`navigation failed (${code}): ${desc}`)))
-    }
-    const timer = setTimeout(
-      () => done(() => reject(new Error(`navigation timed out after ${timeoutMs}ms`))),
-      timeoutMs,
-    )
-    if (domReady) wc.once("dom-ready", onLoad)
-    else wc.once("did-finish-load", onLoad)
-    wc.on("did-fail-load", onFail)
-    wc.once("destroyed", onDestroyed)
-    wc.loadURL(valid.href).catch((err: unknown) => {
-      const msg = err instanceof Error ? err.message : String(err)
-      if (/ERR_ABORTED|-3/.test(msg)) return
-      done(() => reject(err instanceof Error ? err : new Error(msg)))
-    })
-  })
 }
 
 export async function snapTab(
@@ -237,7 +177,7 @@ async function dispatchMouseClick(wc: WebContents, x: number, y: number): Promis
 }
 
 async function dispatchKey(wc: WebContents, rawKey: string): Promise<void> {
-  const mapped = KEY_CODES[rawKey] ?? {
+  const mapped = BROWSER_KEY_CODES[rawKey] ?? {
     key: rawKey,
     code: rawKey.length === 1 ? `Key${rawKey.toUpperCase()}` : rawKey,
     vk: rawKey.length === 1 ? rawKey.toUpperCase().charCodeAt(0) : 0,
@@ -384,11 +324,18 @@ async function runWaitStep(wc: WebContents, step: Extract<BatchStep, { action: "
   await new Promise((r) => setTimeout(r, ms))
 }
 
-async function runBatchStep(tab: AutomationTab, step: BatchStep, bridgeOrigin: string | null): Promise<unknown> {
+async function runBatchStep(
+  tab: AutomationTab,
+  step: BatchStep,
+  opts: {
+    readonly bridgeOrigin: string | null
+    readonly capturePngBase64?: (id: string, rect?: BrowserBounds) => Promise<string>
+  },
+): Promise<unknown> {
   const wc = tab.webContents
   switch (step.action) {
     case "nav":
-      await navigateContents(wc, step.url, { bridgeOrigin, waitUntil: step.waitUntil })
+      await navigateContents(wc, step.url, { bridgeOrigin: opts.bridgeOrigin, waitUntil: step.waitUntil })
       return { url: wc.getURL(), title: wc.getTitle() }
     case "click":
       return void (await clickTarget(tab, step))
@@ -416,13 +363,20 @@ async function runBatchStep(tab: AutomationTab, step: BatchStep, bridgeOrigin: s
       return (await evalTab(tab, step.expr)).value
     case "snap":
       return snapTab(tab, { interactive: step.interactive, root: step.root, maxNodes: step.maxNodes })
+    case "screenshot":
+      return screenshotTab(tab, { rect: step.rect, out: step.out, capturePngBase64: opts.capturePngBase64 })
   }
 }
 
 export async function batchTab(
   tab: AutomationTab,
   steps: readonly BatchStep[],
-  opts: { readonly bridgeOrigin: string | null },
+  opts: {
+    readonly bridgeOrigin: string | null
+    readonly onAction?: (action: BrowserActionKind, detail: string) => void
+    readonly assertControl?: (step: BatchStep) => void
+    readonly capturePngBase64?: (id: string, rect?: BrowserBounds) => Promise<string>
+  },
 ): Promise<BatchResult> {
   const wc = tab.webContents
   const results: BatchStepResult[] = []
@@ -430,8 +384,11 @@ export async function batchTab(
 
   for (let i = 0; i < steps.length; i++) {
     const step = steps[i]!
+    opts.assertControl?.(step)
+    const kind = batchStepActionKind(step)
+    if (kind) opts.onAction?.(kind, batchStepDetail(step))
     try {
-      const value = await runBatchStep(tab, step, opts.bridgeOrigin)
+      const value = await runBatchStep(tab, step, opts)
       results.push({ index: i, action: step.action, ok: true, ...(value !== undefined ? { value } : {}) })
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)

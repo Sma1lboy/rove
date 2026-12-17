@@ -38,13 +38,14 @@ Verbs for sending prompts, queuing turns, managing tabs and splits, driving the 
 - `tab-new --task-id ID --kind shell|engine|editor|pane|viewport [--command CMD | --latest] [--type TEXT] [--own] [--file PATH] [--line N] [--pane MOD.PANE] [--tab TAB] [--view-task ID]`: opens a shell/engine child (or own `tab-1` when empty/`--own`), editor tab, mod pane, or viewport tab.
 - `tab-split --task-id ID --tab TAB --action open|close|rename|reset [--leaf leaf-N] [--direction right|down] [--title TEXT] [--cols N --rows N]`: manages split shell panes headless (`{ ok, taskId, tabId, leaf, changed, split, clients }`).
 - `tab-revive --task-id ID --tab TAB [--restart-exited]`: reopens a dead or frozen tab (resumes persisted `sessionId` when available; `--restart-exited` also relaunches exited engines sitting at a shell).
-- `panel-show --view browser|files|diff [--url URL] [--path FILE] [--task-id ID]`: opens or remembers a web side-panel view (`{ shown, remembered, viewers, url? }`). A file shown with `--view files --path` is read again when it changes on disk, until the next `panel-show` for the task.
-- `web <tab|nav|snap|batch|eval|fetch|handoff> [flags]` (socket form: `--action <subcmd>`): drives Rove Desktop's native side-panel browser offline over `~/.rove/desktop-browser.sock` (`ROVE_DESKTOP_BROWSER_SOCKET_PATH`):
-  - `web tab list|new|close|focus|handoff [--id ID] [--url URL] [--owner human|agent]` (`--tab-action` in socket form)
-  - `web nav (<url>|back|forward|reload) [--id ID] [--wait-until load|domcontentloaded|none]` (`--url` / `--go`)
+- `panel-show --view browser|files|diff [--url URL] [--path FILE] [--task-id ID]`: opens or remembers a web side-panel view (`{ shown, remembered, viewers, url? }`). `url.via` is `"proxy"` when remote viewers reach `http://localhost` over the bridge local proxy, or `"native"` when Rove Desktop renders natively without iframe limits (`iframeBlocked: true` if a second non-Desktop web viewer is also attached). A file shown with `--view files --path` is read again when it changes on disk, until the next `panel-show` for the task.
+- `web <tab|nav|snap|batch|eval|fetch|handoff|screenshot> [flags]` (socket form: `--action <subcmd>`): drives Rove Desktop's native side-panel browser offline over `~/.rove/desktop-browser.sock` (`ROVE_DESKTOP_BROWSER_SOCKET_PATH`), scoped to `--task-id` / `$ROVE_TASK_ID`:
+  - `web tab list|new|close|focus|handoff [--id ID] [--url URL] [--owner human|agent] [--background]` (`--tab-action` in socket form; `--id` optional on `close`/`focus` — defaults to the task's active tab)
+  - `web nav (<url>|back|forward|reload) [--id ID] [--wait-until load|domcontentloaded|none] [--background] [--force]` (`--url` / `--go`; auto-reveals once unless `--background`)
   - `web snap [--id ID] [--interactive] [--root @eN] [--max-nodes N]`
-  - `web eval <expr> [--id ID] [--await false]` (`--expr`)
-  - `web batch <json> | --steps-file PATH [--id ID]` (`--steps`)
+  - `web screenshot [<path>] [--id ID] [--out PATH]` (writes PNG and returns `{ id, url, path, width?, height? }`)
+  - `web eval <expr> [--id ID] [--await false] [--force]` (`--expr`)
+  - `web batch <json> | --steps-file PATH [--id ID] [--force]` (`--steps`)
   - `web fetch <url> [--id ID] [--method GET] [--headers JSON] [--body TEXT]`
   - `web handoff [<id>] [--owner human|agent] [--reason TEXT]`
 - `notify --title TEXT [--body TEXT] [--kind KIND] [--task-id ID] [--source TAG] [--push]`: shows a toast in attached UIs (`done`, `needs_input`, `error`, or neutral; `clients: 0` = headless). `--push` also sends it to every phone and browser that turned on Web Push ([Phone](WEB-PHONE.md)), even while a Rove page is open, with no chat app reply window. The notification is titled by `--source`, or the calling session's title (a bot's name). Each sender gets 6 pushes an hour and all senders 20; past that the toast still shows and the reply is `pushed: false` with `throttled`.

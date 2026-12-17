@@ -81,6 +81,7 @@ export interface Conn {
   readonly openedAt: number
   lastOp: string
   enginesProbed: boolean
+  nativeBrowser: boolean
   terminal: TerminalForwarder | null
   machineTerminals: Map<string, Promise<TerminalForwarder>>
   streamOwner: Map<string, TerminalForwarder>

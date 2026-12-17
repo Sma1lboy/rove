@@ -2,19 +2,26 @@ import { type MouseEvent, type PointerEvent, type RefObject, useRef, useState } 
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { composing } from "../terminal/composer/ime.ts"
-import { dropFiles } from "../terminal/term-drop.ts"
-import { liveHandle } from "../terminal/term-pool.ts"
-import { activeStream, toast } from "../ui.ts"
+import { toast } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
 import { Icon, type IconName } from "../ui/icon.tsx"
 import { ANNOTATE_BAR, ANNOTATE_INPUT, ANNOTATE_LAYER } from "../ui/panel.ts"
 import { captureBackdropWithMarks, captureElement } from "./browser-capture.ts"
+import { deliverToSession, sessionTarget } from "./browser-deliver.ts"
 import { browserHost } from "./browser-tabs.ts"
 
 type Tool = "pen" | "box" | "text"
 type Mark =
   | { readonly kind: "pen"; readonly d: string }
-  | { readonly kind: "box"; readonly x: number; readonly y: number; readonly w: number; readonly h: number }
+  | {
+      readonly kind: "box"
+      readonly x0: number
+      readonly y0: number
+      readonly x: number
+      readonly y: number
+      readonly w: number
+      readonly h: number
+    }
   | { readonly kind: "text"; readonly x: number; readonly y: number; readonly text: string }
 
 const TOOLS: readonly { tool: Tool; icon: IconName }[] = [
@@ -24,8 +31,7 @@ const TOOLS: readonly { tool: Tool; icon: IconName }[] = [
 ]
 
 export function sessionHandle(model: AppModel, taskId: string) {
-  const stream = activeStream.get()
-  return stream?.startsWith(`${taskId}::`) ? liveHandle(model.client, stream) : null
+  return sessionTarget(model, taskId)
 }
 
 function MarkShape({ mark }: { mark: Mark }) {
@@ -68,13 +74,21 @@ export function BrowserAnnotate({
     const { x, y } = at(e)
     if (tool === "text") return
     e.currentTarget.setPointerCapture(e.pointerId)
-    setDraft(tool === "pen" ? { kind: "pen", d: `M${x} ${y}` } : { kind: "box", x, y, w: 0, h: 0 })
+    setDraft(tool === "pen" ? { kind: "pen", d: `M${x} ${y}` } : { kind: "box", x0: x, y0: y, x, y, w: 0, h: 0 })
   }
   const move = (e: PointerEvent<SVGSVGElement>) => {
     if (!draft) return
     const { x, y } = at(e)
     if (draft.kind === "pen") setDraft({ kind: "pen", d: `${draft.d} L${x} ${y}` })
-    else if (draft.kind === "box") setDraft({ ...draft, w: Math.max(0, x - draft.x), h: Math.max(0, y - draft.y) })
+    else if (draft.kind === "box") {
+      setDraft({
+        ...draft,
+        x: Math.min(draft.x0, x),
+        y: Math.min(draft.y0, y),
+        w: Math.abs(x - draft.x0),
+        h: Math.abs(y - draft.y0),
+      })
+    }
   }
   const up = () => {
     if (draft && (draft.kind !== "box" || (draft.w > 2 && draft.h > 2))) setMarks([...marks, draft])
@@ -98,7 +112,12 @@ export function BrowserAnnotate({
       const file = backdrop
         ? await captureBackdropWithMarks(backdrop, svgRef.current, fileName)
         : await captureElement(el, fileName)
-      await dropFiles(model.client, handle, [file])
+      const delivered = await deliverToSession(model, taskId, { files: [file] })
+      if (!delivered) {
+        toast(t("browser.noEngine"), "error")
+        setBusy(false)
+        return
+      }
       onClose()
     } catch (err) {
       if (!(err instanceof DOMException && err.name === "NotAllowedError")) {

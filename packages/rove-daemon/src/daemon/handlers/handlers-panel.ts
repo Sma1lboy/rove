@@ -33,16 +33,41 @@ function validUrl(raw: string): URL {
 }
 
 async function judgeUrl(url: URL, viewers: readonly Viewer[]) {
+  const webViewers = viewers.filter((v) => v.surface === "web")
   if (!isLoopbackHost(url.hostname)) {
+    const nativeViewers = webViewers.filter((v) => v.nativeBrowser === true)
+    if (nativeViewers.length > 0) {
+      const nonNativePanel = webViewers.filter((v) => v.panel && !v.nativeBrowser)
+      if (nonNativePanel.length === 0) return { reachable: true, frameable: true, via: "native" as const }
+      const probe = await checkFrame(url.href)
+      return {
+        reachable: true,
+        frameable: true,
+        via: "native" as const,
+        ...(!probe.frameable ? { iframeBlocked: true, ...(probe.reason ? { reason: probe.reason } : {}) } : {}),
+      }
+    }
     const { reachable, frameable, reason } = await checkFrame(url.href)
     return { reachable, frameable, ...(reason ? { reason } : {}) }
   }
-  const remote = viewers.filter((v) => v.surface === "web" && !v.local).length
-  const reachable = remote === 0
+  const canProxy = url.protocol === "http:"
+  const unproxiedRemote = webViewers.filter(
+    (v) => !v.local && !v.nativeBrowser && !(canProxy && v.localProxy === true),
+  ).length
+  if (unproxiedRemote > 0) {
+    return {
+      reachable: false,
+      frameable: false,
+      reason: `localhost is the agent's machine; ${unproxiedRemote} viewing page(s) are remote`,
+    }
+  }
+  const proxiedRemote = webViewers.filter(
+    (v) => !v.local && !v.nativeBrowser && canProxy && v.localProxy === true,
+  ).length
   return {
-    reachable,
-    frameable: reachable,
-    ...(reachable ? {} : { reason: `localhost is the agent's machine; ${remote} viewing page(s) are remote` }),
+    reachable: true,
+    frameable: true,
+    ...(proxiedRemote > 0 ? { via: "proxy" as const } : {}),
   }
 }
 

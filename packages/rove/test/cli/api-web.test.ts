@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { type Server, createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -105,6 +105,22 @@ describe("normalizeWebArgv", () => {
       "POST",
     ])
     expect(normalizeWebArgv(["handoff", "b-1"])).toEqual(["--action", "handoff", "--id", "b-1"])
+    expect(normalizeWebArgv(["screenshot", "/tmp/shot.png", "--id", "b-1"])).toEqual([
+      "--action",
+      "screenshot",
+      "--out",
+      "/tmp/shot.png",
+      "--id",
+      "b-1",
+    ])
+    expect(normalizeWebArgv(["nav", "http://localhost:3000", "--background", "--force"])).toEqual([
+      "--action",
+      "nav",
+      "--url",
+      "http://localhost:3000",
+      "--background",
+      "--force",
+    ])
     expect(normalizeWebArgv(["batch", "--id", "b-1", '[{"action":"click","ref":"@e1"}]'])).toEqual([
       "--action",
       "batch",
@@ -168,14 +184,79 @@ describe("rove api web", () => {
     ])
   })
 
-  it("returns DESKTOP_UNAVAILABLE when rove-desktop is not listening", async () => {
+  it("supports screenshot, --background, --force, and optional --id on tab focus and close", async () => {
+    const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47])
+    const { socketPath, requests } = await startFakeDesktopIpc(({ method, params }) => {
+      if (method === "screenshot" && params.id === "b-b64") {
+        return { id: "b-b64", url: "http://localhost:5173/", pngBase64: pngBytes.toString("base64") }
+      }
+      if (method === "screenshot") {
+        return {
+          id: "b-1",
+          url: "http://localhost:5173/",
+          path: params.out ?? "/tmp/default.png",
+          width: 800,
+          height: 600,
+        }
+      }
+      return { ok: true, method, params }
+    })
+    const dir = mkdtempSync(join(tmpdir(), "rove-api-web-shot-"))
+    dirs.push(dir)
+    const outPath = join(dir, "captured.png")
+    vi.stubEnv("ROVE_DESKTOP_BROWSER_SOCKET_PATH", socketPath)
+    vi.stubEnv("ROVE_TASK_ID", "task-99")
+    const deps = { client: null, runtime: stubRuntime() }
+
+    await invokeVerb("web", ["tab", "new", "http://localhost:5173", "--background"], deps)
+    await invokeVerb("web", ["tab", "focus"], deps)
+    await invokeVerb("web", ["tab", "close"], deps)
+    await invokeVerb("web", ["nav", "http://localhost:5173/settings", "--background", "--force"], deps)
+    await invokeVerb("web", ["eval", "1+1", "--force"], deps)
+    await invokeVerb("web", ["batch", '[{"action":"click","ref":"@e1"}]', "--force"], deps)
+    const directShot = await invokeVerb("web", ["screenshot", "/tmp/direct.png"], deps)
+    const fallbackShot = (await invokeVerb("web", ["screenshot", outPath, "--id", "b-b64"], deps)) as Record<
+      string,
+      unknown
+    >
+
+    expect(requests).toEqual([
+      { method: "tab.new", params: { url: "http://localhost:5173", taskId: "task-99", background: true } },
+      { method: "tab.focus", params: { taskId: "task-99" } },
+      { method: "tab.close", params: { taskId: "task-99" } },
+      {
+        method: "nav",
+        params: { taskId: "task-99", url: "http://localhost:5173/settings", background: true, force: true },
+      },
+      { method: "eval", params: { taskId: "task-99", expr: "1+1", awaitPromise: true, force: true } },
+      { method: "batch", params: { taskId: "task-99", steps: [{ action: "click", ref: "@e1" }], force: true } },
+      { method: "screenshot", params: { taskId: "task-99", out: "/tmp/direct.png" } },
+      { method: "screenshot", params: { id: "b-b64", taskId: "task-99", out: outPath } },
+    ])
+    expect(directShot).toEqual({
+      id: "b-1",
+      url: "http://localhost:5173/",
+      path: "/tmp/direct.png",
+      width: 800,
+      height: 600,
+    })
+    expect(fallbackShot).toEqual({ id: "b-b64", url: "http://localhost:5173/", path: outPath })
+    expect(existsSync(outPath)).toBe(true)
+    expect(readFileSync(outPath)).toEqual(pngBytes)
+  })
+
+  it("returns DESKTOP_UNAVAILABLE with panel-show fallback hint when rove-desktop is not listening", async () => {
     const dir = mkdtempSync(join(tmpdir(), "rove-api-web-absent-"))
     dirs.push(dir)
     vi.stubEnv("ROVE_DESKTOP_BROWSER_SOCKET_PATH", join(dir, "absent.sock"))
-    await expectApiError(
-      () => invokeVerb("web", ["tab", "list"], { client: null, runtime: stubRuntime() }),
-      "DESKTOP_UNAVAILABLE",
-    )
+    let caught: unknown
+    try {
+      await invokeVerb("web", ["tab", "list"], { client: null, runtime: stubRuntime() })
+    } catch (err) {
+      caught = err
+    }
+    expect(caught).toMatchObject({ code: "DESKTOP_UNAVAILABLE" })
+    expect((caught as { data?: { hint?: string } }).data?.hint).toContain("panel-show --view browser")
   })
 
   it("validates required flags and JSON payloads before opening the socket", async () => {

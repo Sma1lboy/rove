@@ -55,11 +55,25 @@ export const SIDE_EMPTY =
 export const SIDE_EMPTY_LIST = "flex w-[36ch] max-w-full flex-col text-left text-foreground"
 
 export const BROWSER = "flex min-h-0 flex-1 flex-col gap-1.5"
-export const BROWSER_BAR = "flex items-center gap-0.5 [&_svg]:flex-none"
+export const BROWSER_BAR = "flex flex-wrap items-center gap-0.5 [&_svg]:flex-none"
 export const BROWSER_URL =
-  "mx-0.5 min-w-0 flex-1 self-stretch rounded-sm border-none bg-secondary px-2 py-1 text-foreground [font-size:var(--fs-meta)] focus:bg-accent focus:outline-none aria-invalid:text-muted-foreground"
-export const BROWSER_FRAME = "min-w-0 flex-1 rounded-sm border-none bg-background"
-export const BROWSER_STAGE = "relative flex min-h-0 min-w-0 flex-1"
+  "mx-0.5 min-w-[140px] flex-1 self-stretch rounded-sm border-none bg-secondary px-2 py-1 text-foreground [font-size:var(--fs-meta)] focus:bg-accent focus:outline-none aria-invalid:text-muted-foreground"
+export const BROWSER_FRAME =
+  "min-w-0 flex-1 rounded-sm border-none bg-card [color-scheme:inherit] transition-opacity duration-150 motion-reduce:transition-none"
+export const BROWSER_STAGE =
+  "relative flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-sm bg-card [color-scheme:inherit]"
+export const BROWSER_PROGRESS_TRACK =
+  "pointer-events-none absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden transition-opacity duration-150 motion-reduce:transition-none"
+export const BROWSER_PROGRESS_BAR =
+  "h-full w-2/5 origin-left rounded-full bg-primary motion-safe:animate-browser-load motion-reduce:w-full motion-reduce:opacity-60"
+export const BROWSER_ACTIVITY_PILL =
+  "inline-flex max-w-44 flex-none items-center gap-1.5 rounded-full border-hairline border-border bg-secondary px-2 py-0.5 font-sans text-meta text-muted-foreground"
+export const BROWSER_ACTIVITY_DOT = "size-1.5 flex-none rounded-full bg-primary motion-safe:animate-pulse"
+export const BROWSER_HANDOFF_BANNER =
+  "flex flex-wrap items-center justify-between gap-2 rounded-sm border-hairline border-border bg-secondary px-2.5 py-1.5 font-sans text-meta text-foreground"
+export const BROWSER_ERROR_CARD =
+  "m-auto flex max-w-[44ch] flex-col items-center gap-3 rounded-md border-hairline border-border bg-card p-5 text-center font-sans text-meta leading-[1.5] text-muted-foreground normal-nums"
+export const BROWSER_ERROR_ACTIONS = "flex flex-wrap items-center justify-center gap-2"
 export const ANNOTATE_LAYER =
   "absolute inset-0 size-full cursor-crosshair touch-none fill-none stroke-primary [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:2.5]"
 export const ANNOTATE_INPUT =

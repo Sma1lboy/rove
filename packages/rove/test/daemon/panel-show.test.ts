@@ -10,7 +10,7 @@ interface Reply {
   shown: number
   remembered: number
   viewers: Array<Record<string, unknown>>
-  url?: { reachable: boolean; frameable: boolean; reason?: string }
+  url?: { reachable: boolean; frameable: boolean; via?: "proxy" | "native"; iframeBlocked?: boolean; reason?: string }
 }
 
 const stores: RowStatusStore[] = []
@@ -108,6 +108,74 @@ describe("panel.show", () => {
     expect(await show()).toMatchObject({ reachable: false })
     store.dropClient(7)
     expect(await show()).toEqual({ reachable: true, frameable: true })
+  })
+
+  it("a localhost http page is reachable via proxy when remote viewers support localProxy", async () => {
+    const { ctx } = harness()
+    await dispatch(
+      "ui.viewing",
+      { viewer: "bridge-1", taskId: "t1", surface: "web", local: false, panel: true, localProxy: true },
+      ctx,
+    )
+    const httpReply = (await dispatch(
+      "panel.show",
+      { taskId: "t1", view: "browser", url: "http://localhost:5173/app" },
+      ctx,
+    )) as Reply
+    expect(httpReply.url).toEqual({ reachable: true, frameable: true, via: "proxy" })
+
+    const httpsReply = (await dispatch(
+      "panel.show",
+      { taskId: "t1", view: "browser", url: "https://localhost:5173/app" },
+      ctx,
+    )) as Reply
+    expect(httpsReply.url).toMatchObject({ reachable: false, frameable: false })
+  })
+
+  it("an external page is frameable via native when a Rove Desktop viewer is connected", async () => {
+    const { ctx, store } = harness()
+    await dispatch(
+      "ui.viewing",
+      { viewer: "bridge-1", taskId: "t1", surface: "web", local: true, panel: true, nativeBrowser: true },
+      ctx,
+    )
+    const desktopOnly = (await dispatch(
+      "panel.show",
+      { taskId: "t1", view: "browser", url: "https://github.com/Sma1lboy/rove" },
+      ctx,
+    )) as Reply
+    expect(desktopOnly.url).toEqual({ reachable: true, frameable: true, via: "native" })
+
+    await web(store, 8, "bridge-2", "t1", { surface: "web", local: true, panel: true })
+    const mixed = (await dispatch(
+      "panel.show",
+      { taskId: "t1", view: "browser", url: "http://example.com/" },
+      ctx,
+    )) as Reply
+    expect(mixed.url).toMatchObject({ reachable: true, frameable: true, via: "native", iframeBlocked: true })
+  })
+
+  it("clamps nativeBrowser on remote or phone viewers", async () => {
+    const { ctx, store } = harness()
+    await dispatch(
+      "ui.viewing",
+      {
+        viewer: "bridge-1",
+        taskId: "t1",
+        surface: "web",
+        local: false,
+        panel: true,
+        nativeBrowser: true,
+        localProxy: true,
+      },
+      ctx,
+    )
+    await web(store, 8, "bridge-2", "t1", { surface: "phone", local: true, nativeBrowser: true, localProxy: true })
+    const viewers = ((await dispatch("ui.viewers", { taskId: "t1" }, ctx)) as Reply).viewers
+    expect(viewers).toEqual([
+      { viewer: "bridge-1", taskId: "t1", surface: "web", panel: true, local: false, localProxy: true },
+      { viewer: "bridge-2", taskId: "t1", surface: "phone", panel: false, local: true },
+    ])
   })
 
   it("an https page at a private address is refused before any connection", async () => {

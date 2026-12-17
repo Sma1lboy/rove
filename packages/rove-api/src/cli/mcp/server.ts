@@ -3,7 +3,14 @@ import { type ApiEnvelope, type ApiParams, ROVE_API_VERSION } from "@sma1lboy/ro
 import type { McpMode } from "@sma1lboy/rove-daemon/mcp/types"
 import { errorBody, toApiError } from "../api/runtime/invoke-core.ts"
 import { ApiError } from "../api/verbs/types.ts"
-import { MCP_DESTRUCTIVE_VERBS, MCP_META_INVOKE_TOOL, MCP_META_SCHEMA_TOOL, verbNameFromDirectTool } from "./policy.ts"
+import {
+  MCP_DESTRUCTIVE_VERBS,
+  MCP_META_INVOKE_TOOL,
+  MCP_META_SCHEMA_TOOL,
+  isPrivilegedMcpWebCall,
+  mcpParamPolicyDenialReason,
+  verbNameFromDirectTool,
+} from "./policy.ts"
 import { buildMcpSchemaPayload, buildMcpTools, extractApiCallParams, resolveAllowedVerb } from "./schema.ts"
 
 export const MCP_SUPPORTED_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"] as const
@@ -71,8 +78,8 @@ function isObject(value: unknown): value is Record<string, unknown> {
 }
 
 function auditIfDestructive(opts: McpServerOptions, verbName: string, params: ApiParams, machine?: string): void {
-  if (!MCP_DESTRUCTIVE_VERBS.has(verbName) || !opts.onAudit) return
-  const keys = ["task-id", "task-ids", "group", "tab", "id"]
+  if ((!MCP_DESTRUCTIVE_VERBS.has(verbName) && !isPrivilegedMcpWebCall(verbName, params)) || !opts.onAudit) return
+  const keys = ["action", "task-id", "task-ids", "group", "tab", "id"]
     .filter((k) => params[k] !== undefined)
     .map((k) => `${k}=${Array.isArray(params[k]) ? params[k].join(",") : String(params[k])}`)
   const target = machine ? ` machine=${machine}` : ""
@@ -103,6 +110,8 @@ async function handleToolCall(
       }
       const verb = resolveAllowedVerb(args.verb.trim(), opts.mode)
       const { params } = extractApiCallParams(args.params)
+      const paramDenied = mcpParamPolicyDenialReason(verb.name, params, opts.mode)
+      if (paramDenied) throw new ApiError(paramDenied, "MCP_FORBIDDEN")
       const machine = typeof args.machine === "string" && args.machine.trim() ? args.machine.trim() : undefined
       if (args.machine !== undefined && typeof args.machine !== "string") {
         throw new ApiError("rove_invoke `machine` must be a string", "BAD_FLAG")
@@ -122,6 +131,8 @@ async function handleToolCall(
     }
     const verb = resolveAllowedVerb(directVerb, opts.mode)
     const { params, machine } = extractApiCallParams(args)
+    const paramDenied = mcpParamPolicyDenialReason(verb.name, params, opts.mode)
+    if (paramDenied) throw new ApiError(paramDenied, "MCP_FORBIDDEN")
     auditIfDestructive(opts, verb.name, params, machine)
     const envelope = await opts.invoke(verb.name, params, machine)
     return envelope.ok

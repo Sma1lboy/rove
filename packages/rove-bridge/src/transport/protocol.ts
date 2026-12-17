@@ -74,6 +74,8 @@ export interface ViewingFields {
   readonly panel?: boolean
   readonly panelOpen?: boolean
   readonly narrow?: boolean
+  readonly nativeBrowser?: boolean
+  readonly localProxy?: boolean
 }
 
 export type { PanelShowPayload as PanelPush } from "../feeds/panels.ts"

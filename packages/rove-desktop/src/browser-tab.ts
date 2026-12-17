@@ -1,6 +1,7 @@
 import { WebContentsView } from "electron"
 import type { AutomationTab } from "./browser-automation"
 import { type BrowserBounds, type BrowserOwner, type BrowserTabInfo, validateBrowserUrl } from "./browser-protocol"
+import { browserViewShortcut } from "./menu-keys"
 
 export const BROWSER_PARTITION = "persist:rove-browser"
 
@@ -12,7 +13,9 @@ export interface ManagedTab extends AutomationTab {
   handoffReason?: string
   handoffAt?: number
   visible: boolean
+  revealed: boolean
   bounds: BrowserBounds
+  appliedBounds?: BrowserBounds
   loading: boolean
 }
 
@@ -48,6 +51,8 @@ export function createManagedTab(
     readonly log: (message: string) => void
     readonly onState: (tab: ManagedTab) => void
     readonly onDestroyed: (tab: ManagedTab) => void
+    readonly onCloseRequest?: (tab: ManagedTab) => void
+    readonly onReloadShortcut?: (tab: ManagedTab) => void
   },
 ): ManagedTab {
   const view = new WebContentsView({
@@ -61,6 +66,7 @@ export function createManagedTab(
   })
   view.setBackgroundColor("#141413")
   view.setBounds({ x: 0, y: 0, width: 1280, height: 800 })
+  view.setVisible(false)
   const tab: ManagedTab = {
     id: opts.id,
     view,
@@ -70,10 +76,29 @@ export function createManagedTab(
     ...(opts.taskId ? { taskId: opts.taskId } : {}),
     owner: opts.owner,
     visible: false,
+    revealed: Boolean(opts.panelKey),
     bounds: { x: 0, y: 0, width: 0, height: 0 },
     loading: false,
   }
   const wc = view.webContents
+  wc.on("before-input-event", (event, input) => {
+    const action = browserViewShortcut(input, process.platform === "darwin")
+    if (!action) return
+    event.preventDefault()
+    if (action === "reload") {
+      hooks.onReloadShortcut?.(tab)
+      wc.reload()
+    } else if (action === "force-reload") {
+      hooks.onReloadShortcut?.(tab)
+      wc.reloadIgnoringCache()
+    } else if (action === "back") {
+      if (wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack()
+    } else if (action === "forward") {
+      if (wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward()
+    } else if (action === "close") {
+      hooks.onCloseRequest?.(tab)
+    }
+  })
   wc.setWindowOpenHandler(({ url }) => {
     try {
       const valid = validateBrowserUrl(url, hooks.bridgeOrigin())
