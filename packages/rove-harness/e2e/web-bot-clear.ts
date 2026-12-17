@@ -13,10 +13,9 @@ function watchField(field: string): void {
     const input = document.querySelector<HTMLElement>(field)
     const float = input?.closest('[data-tp-part="composer"]')?.parentElement
     const hello = document.querySelector('[data-tp-part="transcript"] [data-tp-part="hello"]')?.getBoundingClientRect()
-    // The box's own opacity, up to the chat it sits in: the chat itself fades in as a whole when opened.
-    let boxOp = 1
+    let ownOpacityBelowChat = 1
     for (let el = input; el && el.dataset.tpPart !== "transcript"; el = el.parentElement)
-      boxOp *= Number(getComputedStyle(el).opacity)
+      ownOpacityBelowChat *= Number(getComputedStyle(el).opacity)
     frames.push({
       op: float ? Number(getComputedStyle(float).opacity) : 0,
       top: Math.round(input?.getBoundingClientRect().top ?? -1),
@@ -24,7 +23,7 @@ function watchField(field: string): void {
       same: input === first,
       hello: !!hello && hello.height > 0,
       box: !!input && input.getBoundingClientRect().height > 0,
-      boxOp,
+      boxOp: ownOpacityBelowChat,
     })
     requestAnimationFrame(tick)
   }
