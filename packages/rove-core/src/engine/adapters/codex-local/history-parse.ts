@@ -4,6 +4,7 @@ import type { EngineHistory, EngineUsageSnapshot, Message } from "@sma1lboy/rove
 import { isJsonlLineWithinBound } from "../../history/file-bounds"
 import { createAppendParseCache, sortByTimestamp } from "../../history/history-cache"
 import type { JsonlFold } from "../../history/history-window.ts"
+import { withoutMemoryCitations } from "./citation"
 import { completedTools } from "./completed"
 import { codexImage, normalizeCodexContent } from "./normalize"
 import { isSyntheticCodexUserRow } from "./synthetic"
@@ -246,7 +247,9 @@ function normalizeCodexResponseItem(
     if (role !== "user" && role !== "assistant" && role !== "system") return undefined
     const blocks = normalizeCodexContent(payload.content)
     if (role === "user" && isSyntheticCodexUserRow(blocks)) return undefined
-    return { role, blocks, timestamp, sessionId }
+    if (role !== "assistant") return { role, blocks, timestamp, sessionId }
+    const shown = withoutCitationBlocks(blocks)
+    return shown.length > 0 || blocks.length === 0 ? { role, blocks: shown, timestamp, sessionId } : undefined
   }
 
   if (payload.type === "reasoning") return normalizeCodexReasoning(payload, timestamp, sessionId)
@@ -286,6 +289,22 @@ function normalizeCodexResponseItem(
   }
 
   return undefined
+}
+
+function withoutCitationBlocks(blocks: ContentBlock[]): ContentBlock[] {
+  const from = blocks.findLastIndex((block) => block.type !== "text") + 1
+  const tail = blocks.slice(from).map((block) => (block.type === "text" ? block.text : ""))
+  const joined = tail.join("")
+  let left = withoutMemoryCitations(joined).length
+  if (left === joined.length) return blocks
+  const kept: ContentBlock[] = blocks.slice(0, from)
+  for (const text of tail) {
+    const piece = text.slice(0, left)
+    left -= piece.length
+    if (left > 0 ? piece : piece.trim()) kept.push({ type: "text", text: left === 0 ? piece.trimEnd() : piece })
+    if (left === 0) break
+  }
+  return kept
 }
 
 function normalizeCodexReasoning(
