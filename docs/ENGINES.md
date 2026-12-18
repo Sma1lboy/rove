@@ -11,7 +11,7 @@ Each session has its own worktree and branch. Additional tabs in the same sessio
 | Engine | Id | Account | Activity | History | Effort levels | Model flag |
 |---|---|---|---|---|---|---|
 | Claude Code | `claude` | Yes | Hooks | Yes | `low`–`max` | `--model` |
-| Codex | `codex` | Yes | Hooks (after trust) | Yes | `none`–`ultra` | `--model` |
+| Codex | `codex` | Yes | Hooks (after trust) | Yes | `low`–`ultra` | `--model` |
 | GitHub Copilot | `copilot` | Yes | Screen | Yes | — | — |
 | Kimi Code | `kimi` | Yes | Hooks | Handoff only | — | `--model` |
 | Pi | `pi` | — | Hooks + screen | Yes | `off`–`max` | `--model` |
@@ -35,7 +35,7 @@ Each session has its own worktree and branch. Additional tabs in the same sessio
 | Custom | custom | Binary only | — | — | — | — |
 
 - **Claude Code** is the default engine. To leave subscription credentials to the CLI, run `rove config` and set `"usage.claudeQuota": false` in the top-level JSON object. This stops background and rate-limit probes for the default account and every Claude profile. The quota probe skips the keychain, credential files and `/api/oauth/usage`. Claude sessions still work, but Claude quota disappears on the next refresh and automatic quota resumes are skipped. Set the key to `true` (the default) to restore checks.
-- **Codex** reports quota from its local rollout logs. The model picker reads `codex debug models` (cached 15 minutes): Codex's own models first, then any gateway entries from your local config grouped by prefix; if the command fails it shows a built-in list. Effort runs from `none` to `ultra`; `persistent` is not offered yet. Leave the model unset to use your local Codex default, including when comparing engines in the web app.
+- **Codex** reports quota from its local rollout logs. The model picker reads `codex debug models` (cached 15 minutes): Codex's own models first, then any gateway entries from your local config grouped by prefix; if the command fails it shows a built-in list. Effort runs from `low` to `ultra`; `persistent` is not offered yet. Leave the model unset to use your local Codex default, including when comparing engines in the web app.
 - **Contrib engines** (`antigravity`, `opencode`, `cursor`, `grok`, `droid`, `amp`, `devin`, `qodercli`, `cline`, `kiro`, `maki`, `gemini`, `hermes`, `kilo`, `mastracode`, `qwen`, `codebuddy`, `vibe`, `crush`, `dcode`) appear automatically when their binary is on `PATH`. They provide launch commands and activity badges without account detection or history.
 - **Gemini CLI** gets its hooks in `~/.gemini/settings.json` (under `GEMINI_CLI_HOME` when set). A multi-repo session passes each extra worktree as `--include-directories`.
 - **IBM Bob** launches as `bob chat --trust`, with the first message passed after `--` on the command line. Restarting a Bob tab starts a new conversation rather than resuming.

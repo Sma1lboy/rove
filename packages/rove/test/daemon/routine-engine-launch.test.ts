@@ -103,7 +103,7 @@ describe("routine engine pins launch on the engine they were validated against",
   it("re-resolves a cleared vendor under retained pins", async () => {
     const { h, cli, routines, runNow } = await routineHarness()
     try {
-      await cli("routine-create", create("--vendor", "codex", "--model", "gpt-5.5", "--effort", "none"))
+      await cli("routine-create", create("--vendor", "codex", "--model", "gpt-5.5", "--effort", "ultra"))
       const [routine] = await routines()
       const id = routine!.id
       await expect(cli("routine-update", ["--id", id, "--vendor", ""], "claude")).rejects.toMatchObject({
@@ -111,11 +111,11 @@ describe("routine engine pins launch on the engine they were validated against",
       })
       expect(await routines()).toEqual([routine])
       await cli("routine-update", ["--id", id, "--vendor", ""], "codex")
-      expect((await routines())[0]).toMatchObject({ vendor: "codex", model: "gpt-5.5", modelEffort: "none" })
+      expect((await routines())[0]).toMatchObject({ vendor: "codex", model: "gpt-5.5", modelEffort: "ultra" })
       expect((await runNow(id))?.slice(0, 5)).toEqual([
         "codex",
         "-c",
-        "model_reasoning_effort=none",
+        "model_reasoning_effort=ultra",
         "--model",
         "gpt-5.5",
       ])
