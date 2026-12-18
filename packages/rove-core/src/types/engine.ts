@@ -47,6 +47,7 @@ export interface Message {
   readonly timestamp: string
   readonly sessionId: string
   readonly via?: MessageVia
+  readonly scheduled?: true
   readonly usage?: {
     readonly input_tokens: number
     readonly output_tokens: number

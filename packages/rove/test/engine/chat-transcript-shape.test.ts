@@ -1,13 +1,8 @@
 import { parseJsonl as parseClaude } from "@sma1lboy/rove-core/engine/claude-code-local/history-parse.ts"
 import { parseJsonl as parseCodex } from "@sma1lboy/rove-core/engine/codex-local/history-parse.ts"
 import { describe, expect, it } from "vitest"
-import {
-  EMPTY,
-  addPage,
-  entryMarkdown,
-  hitIsOlder,
-  locateHit,
-} from "../../../rove-web/src/transcript/transcript-data.ts"
+import { EMPTY, addPage, entryMarkdown } from "../../../rove-web/src/transcript/transcript-data.ts"
+import { hitIsOlder, locateHit } from "../../../rove-web/src/transcript/transcript-focus.ts"
 
 const SID = "11111111-2222-3333-4444-555555555555"
 const line = (o: unknown) => JSON.stringify(o)

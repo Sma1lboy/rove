@@ -245,3 +245,27 @@ describe("parseJsonl keeps an API error apart from what the assistant said", () 
     expect(messages[1]?.blocks).toEqual([{ type: "text", text }])
   })
 })
+
+describe("parseJsonl marks a turn Claude started on its own schedule", () => {
+  it("flags the first reply after a scheduled wake-up, which is itself dropped, and nothing after an owner prompt", () => {
+    const line = (o: object) => JSON.stringify(o)
+    const reply = (text: string) =>
+      line({ type: "assistant", message: { role: "assistant", content: [{ type: "text", text }] } })
+    const raw = [
+      line({
+        type: "user",
+        isMeta: true,
+        turnOrigin: "scheduled",
+        message: { role: "user", content: "[self-reminder] look" },
+      }),
+      reply("[quiet]"),
+      line({ type: "user", message: { role: "user", content: "hi" } }),
+      reply("hello"),
+    ].join("\n")
+    expect(parseJsonl(raw, "s1").map((m) => [m.role, m.scheduled ?? false])).toEqual([
+      ["assistant", true],
+      ["user", false],
+      ["assistant", false],
+    ])
+  })
+})

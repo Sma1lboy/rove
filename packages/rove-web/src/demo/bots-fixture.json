@@ -1182,6 +1182,171 @@
           "limited": false,
           "messages": [
             {
+              "role": "assistant",
+              "timestamp": {
+                "$ago_min": 125
+              },
+              "blocks": [
+                {
+                  "type": "thinking",
+                  "text": "Time for the half-hourly look over the sessions."
+                }
+              ],
+              "scheduled": true
+            },
+            {
+              "role": "assistant",
+              "timestamp": {
+                "$ago_min": 125
+              },
+              "blocks": [
+                {
+                  "type": "tool_call",
+                  "callId": "rq0",
+                  "name": "bash",
+                  "input": {
+                    "command": "rove api context --text --limit 60"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "timestamp": {
+                "$ago_min": 125
+              },
+              "blocks": [
+                {
+                  "type": "tool_result",
+                  "callId": "rq0",
+                  "output": "3 sessions, none stuck",
+                  "isError": false
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "timestamp": {
+                "$ago_min": 125
+              },
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "[quiet]"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "timestamp": {
+                "$ago_min": 95
+              },
+              "blocks": [
+                {
+                  "type": "thinking",
+                  "text": "Time for the half-hourly look over the sessions."
+                }
+              ],
+              "scheduled": true
+            },
+            {
+              "role": "assistant",
+              "timestamp": {
+                "$ago_min": 95
+              },
+              "blocks": [
+                {
+                  "type": "tool_call",
+                  "callId": "rq1",
+                  "name": "bash",
+                  "input": {
+                    "command": "rove api context --text --limit 60"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "timestamp": {
+                "$ago_min": 95
+              },
+              "blocks": [
+                {
+                  "type": "tool_result",
+                  "callId": "rq1",
+                  "output": "3 sessions, none stuck",
+                  "isError": false
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "timestamp": {
+                "$ago_min": 95
+              },
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "[quiet]"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "timestamp": {
+                "$ago_min": 65
+              },
+              "blocks": [
+                {
+                  "type": "thinking",
+                  "text": "Time for the half-hourly look over the sessions."
+                }
+              ],
+              "scheduled": true
+            },
+            {
+              "role": "assistant",
+              "timestamp": {
+                "$ago_min": 65
+              },
+              "blocks": [
+                {
+                  "type": "tool_call",
+                  "callId": "rq2",
+                  "name": "bash",
+                  "input": {
+                    "command": "rove api context --text --limit 60"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "timestamp": {
+                "$ago_min": 65
+              },
+              "blocks": [
+                {
+                  "type": "tool_result",
+                  "callId": "rq2",
+                  "output": "3 sessions, none stuck",
+                  "isError": false
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "timestamp": {
+                "$ago_min": 65
+              },
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "[quiet]"
+                }
+              ]
+            },
+            {
               "role": "user",
               "timestamp": {
                 "$ago_min": 34

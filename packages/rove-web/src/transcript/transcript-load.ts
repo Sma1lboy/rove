@@ -33,7 +33,14 @@ import type { AppModel } from "../model.ts"
 import { createStore, useSelector } from "../store.ts"
 import { engineTabId, streamKey } from "../terminal/term-contract.ts"
 import { errorText } from "../ui/dialogs.tsx"
-import { EMPTY, type ReadReply, type Transcript, type TranscriptUpdateEvent, addPage } from "./transcript-data.ts"
+import {
+  EMPTY,
+  type ReadReply,
+  type Transcript,
+  type TranscriptUpdateEvent,
+  addPage,
+  visibleEntries,
+} from "./transcript-data.ts"
 import {
   type ReadPage,
   TRANSCRIPT_PAGE,
@@ -97,6 +104,8 @@ export function applyTranscriptUpdate(cur: TranscriptState, ev: TranscriptUpdate
   }
   return cur
 }
+
+const firstShown = (transcript: Transcript): number | undefined => visibleEntries(transcript)[0]?.index
 
 export const chatPending = createStore<string | null>(null)
 
@@ -200,18 +209,20 @@ function useTranscriptPaging(
     refs.busy.current = true
     setPaging(true)
     try {
-      const reply = await read({ cursor: now.older, source: "history" })
-      if (mine !== refs.turn.current) return
-      updatePagesOlder(key, reply.history, reply.olderCursor)
-      setState((cur) =>
-        cur.kind !== "ready"
-          ? cur
-          : {
-              ...cur,
-              transcript: addPage(cur.transcript, reply.history?.messages ?? [], reply.history?.firstIndex ?? 0),
-              older: reply.olderCursor ?? null,
-            },
-      )
+      let seen = now.transcript
+      let cursor: string | null = now.older
+      while (cursor) {
+        const reply = await read({ cursor, source: "history" })
+        if (mine !== refs.turn.current) return
+        updatePagesOlder(key, reply.history, reply.olderCursor)
+        const page = (base: Transcript) => addPage(base, reply.history?.messages ?? [], reply.history?.firstIndex ?? 0)
+        setState((cur) =>
+          cur.kind !== "ready" ? cur : { ...cur, transcript: page(cur.transcript), older: reply.olderCursor ?? null },
+        )
+        const next = page(seen)
+        cursor = firstShown(next) === firstShown(seen) ? (reply.olderCursor ?? null) : null
+        seen = next
+      }
     } catch (err) {
       if (mine === refs.turn.current && codeOf(err) !== "NOT_CONNECTED") {
         setPaging(false)
