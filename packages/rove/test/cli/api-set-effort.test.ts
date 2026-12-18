@@ -68,9 +68,9 @@ describe("update --effort", () => {
   it("refuses a level the engine does not declare, naming the ones it does", async () => {
     const client = new FakeClient(taskOf({ vendor: "codex" }))
     await expectApiError(
-      () => invokeVerb("update", ["--task-id", "t1", "--effort", "turbo"], { client, runtime: stubRuntime() }),
+      () => invokeVerb("update", ["--task-id", "t1", "--effort", "none"], { client, runtime: stubRuntime() }),
       "BAD_EFFORT",
-      /none, low, medium, high, xhigh/,
+      /declares low, medium, high, xhigh, max, ultra$/,
     )
     expect(client.requests.map((r) => r.name)).toEqual(["task.get"])
   })

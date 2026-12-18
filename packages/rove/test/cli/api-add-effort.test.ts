@@ -51,7 +51,7 @@ describe("add --effort", () => {
           runtime: stubRuntime({ openTab: openedTab }),
         }),
       "BAD_EFFORT",
-      /none, low, medium, high, xhigh/,
+      /declares low, medium, high, xhigh, max, ultra$/,
     )
     expect(client.requests).toEqual([])
   })
