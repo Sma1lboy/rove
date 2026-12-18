@@ -35,7 +35,7 @@ describe("a turn the owner did not start and the bot ended quiet leaves nothing 
     ).toEqual(["hi", "hello"])
   })
 
-  it("Rove's routine and peer messages, unless the bot said something", () => {
+  it("Rove's routine and peer messages keep only their folded row", () => {
     const routine = text("user", '[ROVE ROUTINE] "digest" run #3 — when done, report\n\nRead the news.')
     const peer = (said: string) => text("user", `[ROVE PEER] from task 01X (skill)\n\n${said}`)
     expect(
@@ -49,7 +49,7 @@ describe("a turn the owner did not start and the bot ended quiet leaves nothing 
         peer("red again"),
         text("assistant", "PR #3700 went red, I sent it back"),
       ]),
-    ).toEqual(["hi", "hello", "red again", "PR #3700 went red, I sent it back"])
+    ).toEqual(["hi", "hello", "digest", "merged", "red again", "PR #3700 went red, I sent it back"])
   })
 
   it("keeps a turn the owner asked for, and one that is still running", () => {
