@@ -19,6 +19,7 @@ export const USG_LINE = "flex min-w-0 items-baseline gap-[1ch] whitespace-nowrap
 export const USG_NAME = "min-w-0 truncate"
 export const USG_ACCOUNT_NAME = `${USG_NAME} p-1 -m-1`
 export const USG_LEADER = "min-w-[2ch] flex-1 -translate-y-0.75 border-b-hairline border-dotted! border-border-strong"
+export const USG_USD = "inline-block min-w-[11ch] pl-[2ch] text-right text-subtle-foreground"
 export const USG_SUB = "pl-[2ch] text-subtle-foreground"
 export const USG_ITEM = "-mx-[1ch] block rounded-sm px-[1ch] py-0.5 text-left"
 export const USG_ITEM_OPEN = `${USG_ITEM} w-[calc(100%+2ch)] cursor-pointer hover:bg-accent focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-ring`

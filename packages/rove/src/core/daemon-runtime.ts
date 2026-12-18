@@ -49,6 +49,7 @@ import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.t
 import { conversationTitle } from "@sma1lboy/rove-core/tabs/terminal-tab-split.ts"
 import { DEFAULT_TASK_VENDOR, isTaskStatus } from "@sma1lboy/rove-core/types/task.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
+import { turnsUsd } from "@sma1lboy/rove-core/usage-stats/prices.ts"
 import { CURRENT_VERSION, checkLatestVersion } from "@sma1lboy/rove-core/version.ts"
 import { logDaemonInfo } from "@sma1lboy/rove-daemon/daemon/crash-log"
 import { gitBinary } from "@sma1lboy/rove-daemon/daemon/git-binary"
@@ -239,6 +240,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
   sessionProtocol,
   resolveProtocolUpgrade: resolveProtocolUpgradeAndLearnPreset,
   readEngineTurns: async (vendor, transcriptPath) => (await protocolEntry(vendor).readTurns?.(transcriptPath)) ?? [],
+  turnsUsd,
   checkLatestVersion: () => {
     const state = loadStateFile()
     return checkLatestVersion({ channel: preferredReleaseChannel(state), minAgeHours: updateDelayHours(state) })

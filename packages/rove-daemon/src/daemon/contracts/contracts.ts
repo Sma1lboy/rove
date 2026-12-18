@@ -343,6 +343,7 @@ export interface AgentTurn {
     readonly output_tokens?: number
     readonly cache_read_input_tokens?: number
     readonly cache_creation_input_tokens?: number
+    readonly cache_creation_1h_input_tokens?: number
   }
 }
 
@@ -352,6 +353,29 @@ export interface AgentTurnRecord extends Omit<AgentTurn, "sessionId"> {
   readonly vendor?: VendorId
   readonly sessionId?: string
   readonly repo?: string
+}
+
+export type TaskOutcomeResult = "merged" | "closed" | "abandoned"
+
+export interface TaskOutcome {
+  readonly taskId: string
+  readonly title: string
+  readonly repo: string
+  readonly vendor: string | null
+  readonly model: string | null
+  readonly createdAt: string
+  readonly endedAt: string
+  readonly result: TaskOutcomeResult
+  readonly pr: string | null
+  readonly additions: number | null
+  readonly deletions: number | null
+  readonly tokens: {
+    readonly input: number
+    readonly cacheRead: number
+    readonly cacheWrite: number
+    readonly output: number
+  }
+  readonly usd: number | null
 }
 
 export interface UpdateInfo {

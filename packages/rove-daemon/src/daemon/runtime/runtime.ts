@@ -94,6 +94,7 @@ export interface DaemonRuntimeAdapter {
     evidence: { readonly walkVendor: VendorId | null; readonly title: string },
   ): { command: string; vendor: VendorId } | null
   readEngineTurns(vendor: VendorId, transcriptPath: string): Promise<readonly AgentTurn[]>
+  turnsUsd?(turns: readonly Pick<AgentTurn, "model" | "usage">[]): number | null
   checkLatestVersion(): Promise<UpdateInfo | null>
   latestTranscriptMtime(vendor: VendorId, worktreePath: string): Promise<number>
   deriveTitleFromSession(worktreePath: string, vendor: VendorId): Promise<string>

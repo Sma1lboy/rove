@@ -15,6 +15,7 @@ interface Usage {
   output_tokens: number
   cache_read_input_tokens: number
   cache_creation_input_tokens: number
+  cache_creation_1h_input_tokens: number
 }
 
 interface Draft {
@@ -32,12 +33,18 @@ function num(v: unknown): number {
 
 function readUsage(v: unknown): Usage | undefined {
   if (!isObject(v)) return undefined
+  const split = isObject(v.cache_creation) ? v.cache_creation : {}
   return {
     input_tokens: num(v.input_tokens),
     output_tokens: num(v.output_tokens),
     cache_read_input_tokens: num(v.cache_read_input_tokens),
     cache_creation_input_tokens: num(v.cache_creation_input_tokens),
+    cache_creation_1h_input_tokens: num(split.ephemeral_1h_input_tokens),
   }
+}
+
+function withoutZero1h({ cache_creation_1h_input_tokens: long, ...usage }: Usage): AgentTurn["usage"] {
+  return long > 0 ? { ...usage, cache_creation_1h_input_tokens: long } : usage
 }
 
 function finish(draft: Draft): AgentTurn | null {
@@ -47,12 +54,14 @@ function finish(draft: Draft): AgentTurn | null {
     output_tokens: 0,
     cache_read_input_tokens: 0,
     cache_creation_input_tokens: 0,
+    cache_creation_1h_input_tokens: 0,
   }
   for (const u of draft.usageByMessage.values()) {
     totals.input_tokens += u.input_tokens
     totals.output_tokens += u.output_tokens
     totals.cache_read_input_tokens += u.cache_read_input_tokens
     totals.cache_creation_input_tokens += u.cache_creation_input_tokens
+    totals.cache_creation_1h_input_tokens += u.cache_creation_1h_input_tokens
   }
   return {
     id: draft.id,
@@ -60,7 +69,7 @@ function finish(draft: Draft): AgentTurn | null {
     ...(draft.model ? { model: draft.model } : {}),
     startedAt: draft.startedAt,
     endedAt: draft.endedAt,
-    ...(draft.usageByMessage.size > 0 ? { usage: totals } : {}),
+    ...(draft.usageByMessage.size > 0 ? { usage: withoutZero1h(totals) } : {}),
   }
 }
 

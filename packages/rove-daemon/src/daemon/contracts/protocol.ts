@@ -198,6 +198,7 @@ export type DaemonRequestName =
   | "task.recentEvents"
   | "engine.contextUsage"
   | "agentTurn.list"
+  | "taskOutcome.list"
   | "debug.inspect"
   | "ui.reportEvent"
   | "ui.prompt"

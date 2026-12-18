@@ -20,4 +20,10 @@ export const AGENT_TURN_HANDLERS: readonly DaemonRequestHandler[] = [
       }
     },
   },
+  {
+    name: "taskOutcome.list",
+    async handle(payload, ctx) {
+      return { outcomes: (await ctx.outcomes?.list(optionalNumber(payload, "since"))) ?? [] }
+    },
+  },
 ]

@@ -292,6 +292,7 @@ export const TASK_HANDLERS: readonly DaemonRequestHandler[] = [
           data: { stopped: result.stopped, repos: result.repos },
         })
       }
+      await ctx.outcomes?.settle(taskId, { landed: true })
       ctx.mods?.handleUiReport({
         kind: "task.landed",
         taskId,

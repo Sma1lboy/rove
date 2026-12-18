@@ -75,7 +75,7 @@ get-task            --task-id(REQ)
 pty-list            (none)
 collect             --task-ids <a,b,c> --group --repo
 context             --repo --limit(20) --text
-digest              --repo(REQ) --since-days(7)
+digest              --repo --since-days(7)
 agent-turns         --task-id --repo --since-days(7) --limit(200)
 inspect             --task-id
 read-output         --task-id --tab --source{auto|history|terminal}(auto) --cursor --limit
@@ -139,9 +139,9 @@ engine tab with a pinned session, else its terminal. A cursor is pinned to one
 source/session/tab; a moved target returns `SOURCE_CHANGED` rather than
 silently paging something else.
 
-`digest` and `agent-turns` are the measurement reads — `digest` aggregates a
-repo's recent task + routine activity, `agent-turns` is per-turn telemetry
-(vendor, model, timings, tokens). Reach for them when a workflow question
+`digest` and `agent-turns` are the measurement reads — `digest` aggregates
+recent task + routine activity and what each merged session cost (`outcomes`),
+`agent-turns` is per-turn telemetry (vendor, model, timings, tokens, usd). Reach for them when a workflow question
 needs numbers, not when you want to know what a task is doing.
 
 ## drive

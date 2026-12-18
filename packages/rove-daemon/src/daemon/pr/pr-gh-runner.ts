@@ -270,8 +270,8 @@ function makeLegacyGhPrViewRunner(classify: GhFailureClassifier, viewFields: str
 }
 
 export function makeGhPrUrlRunner(classify: GhFailureClassifier, viewFields: string): PrUrlRunner {
-  return async (url) => {
-    const res = await ghJson(classify, ["pr", "view", url, "--json", viewFields], os.homedir())
+  return async (ref, cwd = os.homedir()) => {
+    const res = await ghJson(classify, ["pr", "view", ref, "--json", viewFields], cwd)
     if (!("json" in res)) return res
     if (!res.json || typeof res.json !== "object" || Array.isArray(res.json)) {
       return classify({ parseError: true }) as PrViewResult

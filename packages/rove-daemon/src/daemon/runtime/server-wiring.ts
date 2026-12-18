@@ -336,6 +336,8 @@ function wireTaskSnapshotAndCollectors(deps: {
         ...deps.options,
         ownerOf: deps.ownerOf,
         tabsOf: (taskId) => stores.tabs.get(taskId).state,
+        onPrSettled: (taskId, justNow) =>
+          void stores.outcomes.settle(taskId, { justNow }).catch((err) => logDaemonError("task-outcomes-settle", err)),
         onLiveEngine(taskId, tabId, vendor) {
           rowStatus.setEngine(taskId, tabId, vendor)
           if (vendor) recordLaunch(taskId, tabId, vendor)

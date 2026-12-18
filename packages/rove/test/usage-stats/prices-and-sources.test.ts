@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { opencodeUsageLog } from "@sma1lboy/rove-core/engine/opencode-local/usage-log.ts"
 import { parsePiUsageLine } from "@sma1lboy/rove-core/engine/pi-local/usage-log.ts"
-import { entryCost, priceKey } from "@sma1lboy/rove-core/usage-stats/prices.ts"
+import { entryCost, priceKey, tau, turnUsd, turnsUsd } from "@sma1lboy/rove-core/usage-stats/prices.ts"
 import { prKey, roveStats } from "@sma1lboy/rove-core/usage-stats/rove.ts"
 import { afterEach, describe, expect, test } from "vitest"
 
@@ -52,6 +52,33 @@ describe("price table", () => {
   test("a positive cost the engine recorded wins over the table", () => {
     expect(entryCost({ ...base, model: "anything", input: 5, cost: 0.42 })).toBe(0.42)
     expect(entryCost({ ...base, model: "anything", input: 5, cost: 0 })).toBeNull()
+  })
+})
+
+describe("turn cost", () => {
+  const usage = {
+    input_tokens: 1_000_000,
+    cache_creation_input_tokens: 2_000_000,
+    cache_creation_1h_input_tokens: 1_000_000,
+  }
+
+  test("tau weighs reads 0.2 and output 4, and counts a cache write as uncached input", () => {
+    expect(tau({ input: 100, cacheWrite: 10, cacheRead: 50, output: 5 })).toBe(140)
+  })
+
+  test("a turn is priced from its summed usage, never at the per-request long-prompt rate", () => {
+    expect(turnUsd({ model: "claude-opus-5-5", usage })).toBeCloseTo(4 + 5 + 8, 9)
+    expect(turnUsd({ model: "gpt-6-astra", usage: { input_tokens: 1_000_000 } })).toBeCloseTo(10, 9)
+  })
+
+  test("one turn without a price leaves the whole sum unknown", () => {
+    expect(
+      turnsUsd([
+        { model: "claude-opus-5-5", usage },
+        { model: "mystery", usage },
+      ]),
+    ).toBeNull()
+    expect(turnsUsd([{ model: "mystery" }])).toBe(0)
   })
 })
 

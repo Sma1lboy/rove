@@ -2,7 +2,7 @@ import type { DaemonOrchestrator, DaemonTask as Task } from "../contracts/contra
 import { logDaemonError } from "../infra/crash-log.ts"
 import { logOncePerChange } from "../infra/log-once.ts"
 import type { DaemonRuntimeAdapter } from "../runtime/runtime.ts"
-import type { PrPollSchedule, PrUrlRunner } from "./pr-status-collector.ts"
+import type { PrPollSchedule, PrSettledListener, PrUrlRunner } from "./pr-status-collector.ts"
 
 export function sessionPrKey(taskId: string, url: string): string {
   return `${taskId}::pr::${url}`
@@ -21,6 +21,7 @@ export interface SessionPrPassContext {
   readonly schedule: PrPollSchedule
   readonly cfg: unknown
   readonly rand?: () => number
+  readonly onSettled?: PrSettledListener
 }
 
 export function sessionPrJobs(
@@ -77,6 +78,7 @@ async function pollSessionPr(
       changed = taskId
     }
     const settled = next.lifecycle === "merged" || next.lifecycle === "closed"
+    if (settled) ctx.onSettled?.(taskId, changed !== undefined)
     schedule.set(key, runtime.prStatus.nextPoll({ kind: "pr", settled }, prevFailures, now, cfg, rand))
     return changed
   } catch (err) {

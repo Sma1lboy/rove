@@ -110,6 +110,7 @@ export interface DaemonHandlerContext {
   readonly selfLink: DaemonRpcClient
   readonly quotaUsage: QuotaUsageCache
   readonly agentTurns?: AgentTurnsStore
+  readonly outcomes?: import("../stores/task-outcomes.ts").TaskOutcomesStore
   readonly engineEvents?: import("../activity/engine-events-log.ts").EngineEventLog
   readonly prompts?: import("../stores/prompt-broker.ts").PromptBroker
   readonly graphics?: import("../infra/graphics-ids.ts").GraphicsImageIds
