@@ -5,6 +5,7 @@ import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { openFile } from "../panels/panel-state.ts"
 import { prEntries, prRepo } from "../review/pr-chip.tsx"
+import { followLinkTo } from "../shell/nav-history.ts"
 import { openClaimDialog } from "../shell/open-actions.ts"
 import { Button } from "../ui/button.tsx"
 import { Mark } from "../ui/glyph.tsx"
@@ -111,7 +112,7 @@ const MENTIONS: Readonly<Record<string, MentionKind>> = {
           kind="file"
           title={path}
           onClick={() => {
-            if (home.task.id !== taskId) model.select(home.task.id)
+            if (home.task.id !== taskId) followLinkTo(model, home.task.id)
             openFile(home.task.id, home.rel)
           }}
           lead={<Mark is="file" />}

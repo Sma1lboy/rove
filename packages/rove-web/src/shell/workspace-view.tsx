@@ -1,6 +1,7 @@
 import { Activity, type CSSProperties, type ReactNode, Suspense, useContext, useEffect } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { botTab, isBot } from "../bots/bots.ts"
+import { PhoneBrowserMore, tabName, usePhoneBrowserTab } from "../browser/phone-browser-more.tsx"
 import { t } from "../i18n/index.ts"
 import { openMachines } from "../machines/machines-dialog.tsx"
 import { RemoteNotice } from "../machines/machines-view.tsx"
@@ -61,6 +62,7 @@ import {
   WORKSPACE_FRAME,
 } from "../ui/shell.ts"
 import { tpPaneCardClass } from "../ui/theme-package.ts"
+import { backToTasks } from "./layout.ts"
 import {
   ArchivedPane,
   ExternalMessage,
@@ -70,7 +72,7 @@ import {
   TranscriptView,
   WorktreesView,
 } from "./lazy-views.tsx"
-import { trackNav } from "./nav-history.ts"
+import { returnFromLink, trackNav } from "./nav-history.ts"
 import { WelcomePane } from "./welcome-view.tsx"
 
 const NO_FOLDER: NewSessionStart = { ungrouped: true }
@@ -151,6 +153,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
   const chatOn = !!task && (bot ? !panelOn : chatPicked && chatReadable && !chatSide && !narrow)
   const floatTop = phoneBot && chatOn
   const selectedTab = tabs.find((tab) => tab.id === selection.tabId)
+  const browserTab = usePhoneBrowserTab(narrow && view === "browser" ? task?.id : undefined)
   const composerTab = selectedTab?.kind === "engine" ? selectedTab.id : isBot(task) ? botTab(tabs) : undefined
   useEffect(() => {
     let last = model.selection.get()
@@ -288,9 +291,18 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
                 client={model.client}
                 taskId={task?.id}
                 tabId={selection.tabId}
-                title={task?.title}
-                action={task && phoneBot ? <PhoneBotButton model={model} task={task} /> : undefined}
-                center={task && phoneBot ? <PhoneBotHead key={task.id} model={model} task={task} /> : undefined}
+                title={browserTab ? tabName(browserTab.tab) : task?.title}
+                action={
+                  task && browserTab ? (
+                    <PhoneBrowserMore taskId={task.id} tabId={selection.tabId} bot={bot} />
+                  ) : task && phoneBot ? (
+                    <PhoneBotButton model={model} task={task} />
+                  ) : undefined
+                }
+                center={
+                  task && phoneBot && !browserTab ? <PhoneBotHead key={task.id} model={model} task={task} /> : undefined
+                }
+                onBack={() => returnFromLink(model) || backToTasks()}
               />
             }
           />

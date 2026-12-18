@@ -55,9 +55,9 @@ export const SIDE_EMPTY =
 export const SIDE_EMPTY_LIST = "flex w-[36ch] max-w-full flex-col text-left text-foreground"
 
 export const BROWSER = "flex min-h-0 flex-1 flex-col gap-1.5"
-export const BROWSER_BAR = "flex flex-wrap items-center gap-0.5 [&_svg]:flex-none"
+export const BROWSER_BAR = "flex flex-wrap narrow:flex-nowrap items-center gap-0.5 [&_svg]:flex-none"
 export const BROWSER_URL =
-  "mx-0.5 min-w-[140px] flex-1 self-stretch rounded-sm border-none bg-secondary px-2 py-1 text-foreground [font-size:var(--fs-meta)] focus:bg-accent focus:outline-none aria-invalid:text-muted-foreground"
+  "mx-0.5 min-w-[140px] narrow:min-w-0 flex-1 self-stretch rounded-sm border-none bg-secondary px-2 py-1 text-foreground [font-size:var(--fs-meta)] focus:bg-accent focus:outline-none aria-invalid:text-muted-foreground"
 export const BROWSER_FRAME =
   "min-w-0 flex-1 rounded-sm border-none bg-card [color-scheme:inherit] transition-opacity duration-150 motion-reduce:transition-none"
 export const ARTIFACT_FRAME =

@@ -85,10 +85,11 @@ export function ColumnHead({ taskId, column, narrow }: { taskId: string; column:
   useLocale()
   const expanded = useStore(panelExpanded)
   if (column.kind === "browser") {
+    if (narrow) return null
     const head = (
       <div className={sideHeadClass(narrow)}>
         <BrowserTabStrip taskId={taskId} column={column} />
-        {!narrow && <WindowButtons taskId={taskId} kind="browser" expand />}
+        <WindowButtons taskId={taskId} kind="browser" expand />
       </div>
     )
     return (
@@ -101,7 +102,7 @@ export function ColumnHead({ taskId, column, narrow }: { taskId: string; column:
           hint: t("panel.browser"),
           tabCount: column.tabs.length,
           expanded,
-          onToggleExpand: narrow ? undefined : () => panelExpanded.set(!expanded),
+          onToggleExpand: () => panelExpanded.set(!expanded),
           onClose: () => closePanelColumn(taskId, "browser"),
         }}
         fallback={head}

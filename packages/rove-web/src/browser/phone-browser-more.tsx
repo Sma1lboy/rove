@@ -1,0 +1,103 @@
+import { artifactKind } from "../artifacts/artifact.ts"
+import { fileViewKey, notesAsked, showSource, sourceShown } from "../artifacts/file-view-state.ts"
+import { t } from "../i18n/index.ts"
+import { type NarrowView, narrowView } from "../panels/panel-layout.ts"
+import { columnOf } from "../panels/panel-model.ts"
+import { closeBrowserTab, editBrowserColumn, useTaskPanel } from "../panels/panel-state.ts"
+import { narrowViewsFor, showNarrowView, viewName } from "../rail/rail-chrome.tsx"
+import { type MenuItem, menu } from "../ui.ts"
+import { Icon } from "../ui/icon.tsx"
+import { GlassButton } from "../ui/nav-button.tsx"
+import {
+  type BrowserColumn,
+  type BrowserTab,
+  activateTab,
+  browserTabLabel,
+  browserUrl,
+  newTab,
+  rereadFileTab,
+  stepTab,
+} from "./browser-tabs.ts"
+import { filePath } from "./browser-url.ts"
+
+export const tabName = (tab: BrowserTab): string => browserTabLabel(browserUrl(tab)) || t("panel.browser")
+
+export function usePhoneBrowserTab(taskId: string | undefined): { column: BrowserColumn; tab: BrowserTab } | null {
+  const col = columnOf(useTaskPanel(taskId ?? ""), "browser")
+  const tab = col?.kind === "browser" ? col.tabs.find((row) => row.id === col.active) : undefined
+  return taskId && col?.kind === "browser" && tab ? { column: col, tab } : null
+}
+
+export function phoneBrowserItems(
+  taskId: string,
+  tabId: string | null,
+  bot: boolean,
+  { column, tab }: { column: BrowserColumn; tab: BrowserTab },
+): MenuItem[] {
+  const url = browserUrl(tab)
+  const path = filePath(url)
+  const edit = (change: (col: BrowserColumn) => BrowserColumn) => editBrowserColumn(taskId, change)
+  const items: MenuItem[] = []
+  if (path !== null) {
+    items.push({ label: t("browser.reload"), run: () => edit((col) => rereadFileTab(col, url, Date.now())) })
+    if (tab.at > 0) items.push({ label: t("browser.back"), run: () => edit((col) => stepTab(col, tab.id, tab.at - 1)) })
+    if (artifactKind(path)) {
+      const key = fileViewKey(taskId, path)
+      const source = sourceShown.get().has(key)
+      items.push(
+        { label: t("artifact.preview"), section: "look", checked: !source, run: () => showSource(key, false) },
+        { label: t("artifact.source"), section: "look", checked: source, run: () => showSource(key, true) },
+        {
+          label: t("artifactNotes.title"),
+          section: "look",
+          run: () => {
+            showSource(key, false)
+            notesAsked.set(key)
+          },
+        },
+      )
+    }
+  }
+  const tabs: MenuItem[] = column.tabs.map((row) => ({
+    label: tabName(row),
+    checked: row.id === column.active,
+    run: () => edit((col) => activateTab(col, row.id)),
+  }))
+  if (column.tabs.length > 1) items.push({ label: t("panel.openTabs"), section: "tabs", children: tabs })
+  items.push(
+    { label: t("panel.new"), section: "tabs", run: () => edit(newTab) },
+    { label: t("panel.close"), section: "tabs", run: () => closeBrowserTab(taskId, tab.id) },
+  )
+  const view = narrowView.get()
+  items.push({
+    label: t("layout.narrowViews"),
+    section: "views",
+    children: narrowViewsFor(bot).map((id: NarrowView) => ({
+      label: viewName(id),
+      checked: id === view,
+      run: () => showNarrowView(taskId, tabId, id),
+    })),
+  })
+  return items
+}
+
+export function PhoneBrowserMore(props: { taskId: string; tabId: string | null; bot: boolean }) {
+  const shown = usePhoneBrowserTab(props.taskId)
+  if (!shown) return null
+  return (
+    <GlassButton
+      kind="browser-menu"
+      label={t("menu.more")}
+      onClick={() =>
+        menu.set({
+          x: 0,
+          y: 0,
+          fromKeyboard: true,
+          items: phoneBrowserItems(props.taskId, props.tabId, props.bot, shown),
+        })
+      }
+    >
+      <Icon name="more" size="lg" />
+    </GlassButton>
+  )
+}

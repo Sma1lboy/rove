@@ -20,15 +20,23 @@ import {
   notesOf,
   reviewMessage,
 } from "./artifact-notes.ts"
+import { fileViewKey, notesAsked } from "./file-view-state.ts"
 
 const drafts = new Map<string, { where: string; body: string }>()
 
-export function ArtifactNotesBar({ model, taskId, path }: { model: AppModel; taskId: string; path: string }) {
+export function ArtifactNotesBar({
+  model,
+  taskId,
+  path,
+  tucked = false,
+}: { model: AppModel; taskId: string; path: string; tucked?: boolean }) {
   useLocale()
   useStore(artifactNotes)
   const notes = notesOf(taskId, path)
-  const key = `${taskId}\u0000${path}`
-  const [open, setOpen] = useState(false)
+  const key = fileViewKey(taskId, path)
+  const asked = useStore(notesAsked) === key
+  const [opened, setOpen] = useState(false)
+  const open = opened || asked
   const [editing, setEditing] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
   const [form, setFormState] = useState(() => drafts.get(key) ?? { where: "", body: "" })
@@ -79,6 +87,7 @@ export function ArtifactNotesBar({ model, taskId, path }: { model: AppModel; tas
     toast(t("artifactNotes.sent", { count: list.length }))
   }
 
+  if (tucked && !open && notes.length === 0) return null
   return (
     <div className="flex max-h-1/2 min-h-0 flex-none flex-col border-t-hairline border-line font-sans text-meta">
       <div className="flex items-center gap-3 px-3 py-1.5 narrow:px-2">
@@ -86,7 +95,10 @@ export function ArtifactNotesBar({ model, taskId, path }: { model: AppModel; tas
           variant="row"
           className="flex min-w-0 flex-1 items-center gap-2 text-left text-ink"
           aria-expanded={open}
-          onClick={() => setOpen(!open)}
+          onClick={() => {
+            if (asked) notesAsked.set(null)
+            setOpen(!open)
+          }}
         >
           <Chevron right={!open} />
           <span>{notes.length > 0 ? t("artifactNotes.count", { count: notes.length }) : t("artifactNotes.title")}</span>
