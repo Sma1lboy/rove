@@ -114,11 +114,15 @@ export function InboxPage({ model }: { model: AppModel }) {
         <p className="m-0 py-3 font-sans text-body text-muted-foreground">{t("inbox.phone.empty")}</p>
       )}
       {groups.map((group) => (
-        <PhoneGroup key={group.section} label={t(`inbox.${group.section}`)}>
+        <PhoneGroup key={group.section} label={t(`inbox.${group.section}`)} flush>
           {group.rows.map(row)}
         </PhoneGroup>
       ))}
-      {recent.length > 0 && <PhoneGroup label={t("inbox.recent")}>{recent.map(row)}</PhoneGroup>}
+      {recent.length > 0 && (
+        <PhoneGroup label={t("inbox.recent")} flush>
+          {recent.map(row)}
+        </PhoneGroup>
+      )}
     </PhonePage>
   )
 }
