@@ -4,7 +4,12 @@ interface Scene {
   readonly phone?: readonly string[] | null
 }
 
-export const SCENES: readonly Scene[] = [
+// A phone reaches these pages through the More tab.
+const UNDER_MORE = new Set(["Routines", "Connectors", "Settings"])
+const phoneWay = (scene: Scene): Scene =>
+  scene.phone === undefined && UNDER_MORE.has(scene.steps[0] ?? "") ? { ...scene, phone: ["More", ...scene.steps] } : scene
+
+const ALL: readonly Scene[] = [
   { name: "home", steps: [] },
   { name: "archive", steps: ["payments-api", "Archived 1"] },
   { name: "archive-active", steps: ["payments-api", "Select"] },
@@ -53,9 +58,9 @@ export const SCENES: readonly Scene[] = [
   { name: "new-advanced", steps: [] },
   { name: "new-mode", steps: ["Advanced", "Default"], phone: null },
   { name: "new-error", steps: [] },
-  { name: "kanban", steps: ["Kanban"], phone: ["Mods", "Kanban"] },
+  { name: "kanban", steps: ["Kanban"], phone: ["More", "Kanban"] },
   { name: "routines", steps: ["Routines"] },
-  { name: "routine-edit", steps: ["Routines", "docs link check", "Edit"], phone: ["Routines", "docs link check", "More actions", "Edit routine"] },
+  { name: "routine-edit", steps: ["Routines", "docs link check", "Edit"], phone: ["More", "Routines", "docs link check", "More actions", "Edit routine"] },
   { name: "routine-delivery", steps: ["Routines", "Morning brief: PRs, CI, inbox", "Routine-owned standing session"] },
   { name: "bot-routine-open", steps: ["Alfred", "Bot", "Morning brief: PRs, CI, inbox"] },
   { name: "bot-new-routine", steps: ["Alfred", "Bot", "New routine"] },
@@ -66,12 +71,12 @@ export const SCENES: readonly Scene[] = [
   { name: "connectors-inbox", steps: ["Connectors", "pick:inbox"] },
   { name: "connectors-pair", steps: ["Connectors", "pick:phone", "Show code"] },
   { name: "routine-no-runs", steps: ["Routines", "Morning brief: PRs, CI, inbox"] },
-  { name: "issues", steps: ["Issues"], phone: ["Mods", "Issues"] },
-  { name: "mod-menu", steps: ["Dispatch", "Repo default"], phone: ["Mods", "Dispatch", "Repo default"] },
-  { name: "mods", steps: ["Mods"] },
-  { name: "mods-market", steps: ["Mods", "Market"], phone: ["Mods", "Browse & manage", "Market"] },
-  { name: "mods-installed", steps: ["Mods", "Installed"], phone: ["Mods", "Browse & manage", "Installed"] },
-  { name: "inbox", steps: ["Inbox 9"] },
+  { name: "issues", steps: ["Issues"], phone: ["More", "Issues"] },
+  { name: "mod-menu", steps: ["Dispatch", "Repo default"], phone: ["More", "Dispatch", "Repo default"] },
+  { name: "mods", steps: ["Mods"], phone: ["More", "Mods"] },
+  { name: "mods-market", steps: ["Mods", "Market"], phone: ["More", "Mods", "Market"] },
+  { name: "mods-installed", steps: ["Mods", "Installed"], phone: ["More", "Mods", "Installed"] },
+  { name: "inbox", steps: ["Inbox 9"], phone: ["Inbox"] },
   { name: "inbox-bot", steps: ["Waiting for you"] },
   { name: "bots", steps: ["Bots"] },
   { name: "bots-roles", steps: ["Bots", "See roles"] },
@@ -94,3 +99,5 @@ export const SCENES: readonly Scene[] = [
     (tab) => ({ name: `settings-${tab.toLowerCase().replace(/\W+/g, "-")}`, steps: ["Settings", tab] }),
   ),
 ]
+
+export const SCENES: readonly Scene[] = ALL.map(phoneWay)

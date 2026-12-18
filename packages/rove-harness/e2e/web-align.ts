@@ -44,6 +44,7 @@ async function click(page: Page, label: string): Promise<void> {
   }
   const exact = { name: label, exact: true }
   const tries = [
+    page.getByRole("menuitem", exact),
     page.getByRole("button", exact),
     page.getByRole("tab", exact),
     page.getByRole("button", { name: label }),
@@ -157,7 +158,9 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
       }
       if (scene.name === "bot-group-rail") {
         await page.locator("[data-group-title]").getByText("2 bots", { exact: true }).waitFor({ timeout: STEP_MS })
-        const backs = await page.getByRole("button", { name: /^(Back to the list|Groups|Sessions)$/ }).filter({ visible: true }).count()
+        const back = { name: /^(Back to the list|Groups|Sessions)$/ }
+        const tabs = await page.locator("[data-phone-tabs]").getByRole("button", back).count()
+        const backs = (await page.getByRole("button", back).filter({ visible: true }).count()) - tabs
         if (backs !== (size < 600 ? 1 : 0)) throw new Error(`group shows ${backs} back buttons`)
       }
       if (scene.name === "bot-group-details") {
@@ -264,7 +267,7 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         await page.locator('form button[type=submit]:enabled').waitFor({ timeout: STEP_MS })
       }
       if (scene.name === "new-advanced") {
-        if (size <= 390) await click(page, "New session worktree")
+        if (size <= 390) await page.locator("[data-tab=new]").click({ timeout: STEP_MS })
         await page.evaluate(() => document.fonts.ready)
         if (size <= 390) {
           const prompt = page.locator("form textarea")
@@ -317,7 +320,7 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
           throw new Error("The added memory did not reach the draft")
       }
       if (scene.name === "new-error") {
-        if (size <= 390) await click(page, "New session worktree")
+        if (size <= 390) await page.locator("[data-tab=new]").click({ timeout: STEP_MS })
         await page.getByPlaceholder("Describe a task or ask a question").fill("Review checkout", { timeout: STEP_MS })
         await click(page, "Start session")
         await page.getByRole("alert").filter({ hasText: "Engine unavailable" }).waitFor({ timeout: STEP_MS })

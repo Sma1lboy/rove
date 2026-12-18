@@ -143,6 +143,12 @@ export function webAlignJobs(touched, job, bun, harness) {
     jobs.push(job("web bot return", [chromium, bun(["e2e/web-bot-return.ts"], harness)]))
   if (
     touched.some((f) =>
+      /rove-web\/src\/(app\.tsx|shell\/(phone-tabs|workspace-view|layout)|ui\/(phone-tabs|composer)|panels\/panel-layout|new-session\/|terminal\/composer\/term-key-row|demo\/)|e2e\/web-phone-tabs/.test(f),
+    )
+  )
+    jobs.push(job("web phone tabs", [chromium, bun(["e2e/web-phone-tabs.ts"], harness)]))
+  if (
+    touched.some((f) =>
       /rove-web\/src\/(gate-asks|term-composer|inbox-peek|bot-panel|demo\/)|e2e\/web-bot-asks/.test(f),
     )
   )

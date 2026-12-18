@@ -1,18 +1,16 @@
 import type { ThemePackageManifest } from "@sma1lboy/rove-core/theme/package/index.ts"
-import { type ReactNode, memo, useEffect, useState } from "react"
+import { type ReactNode, memo, useEffect } from "react"
 import { BotAvatar } from "../bot-avatar.tsx"
 import { botLine, botMood, freshBots, isBot } from "../bots/bots.ts"
 import type { Hello } from "../bridge.ts"
 import { t, useLocale } from "../i18n/index.ts"
-import { lastReply, remember, useRemembered } from "../lib/remembered.ts"
+import { lastReply, remember } from "../lib/remembered.ts"
 import { openComputers } from "../machines/computers-dialog.tsx"
 import { nameCurrentComputer } from "../machines/computers.ts"
 import { CloudMark } from "../machines/machines-view.tsx"
 import type { AppModel } from "../model.ts"
-import { useCopy, useReload } from "../mods/pages-kit.ts"
 import { relayed } from "../relay/relay-transport.ts"
 import { PrChip } from "../review/pr-chip.tsx"
-import { type RoutinesReply, routineNeedsYou } from "../routines/routines-data.ts"
 import { useMode } from "../sessions/task-colors.ts"
 import { listReturns, openPage, openSessions } from "../shell/layout.ts"
 import { DOWN_GRACE_MS, useDownFor } from "../shell/status-bar.tsx"
@@ -22,14 +20,11 @@ import { useActiveThemePackage } from "../theme-package/runtime.ts"
 import { BOT_AVATAR_LAND, BOT_AVATAR_ROW } from "../ui/bot.ts"
 import { EngineIcon } from "../ui/engine-icon.tsx"
 import { Mark } from "../ui/glyph.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { ComputerSwitch, ExtensionsButton, PhoneGroupHead, PhoneStatusRow, RoutinesButton } from "../ui/phone-rows.tsx"
+import { ComputerSwitch, PhoneGroupHead, PhoneStatusRow } from "../ui/phone-rows.tsx"
 import { CHILD_INDENT, guideClass, projectHead } from "../ui/rail.ts"
-import { SHEET_LIST, SHEET_SEP, Sheet, SheetRow } from "../ui/sheet.tsx"
 import { StatusGlyph } from "../ui/status-orb.tsx"
 import { SwipeRow } from "../ui/swipe-row.tsx"
-import { extPages, lastExtPage, modPane, rememberExtPage, sessionLine2 } from "./phone-rows.ts"
-import { openArchive } from "./rail-archive.tsx"
+import { sessionLine2 } from "./phone-rows.ts"
 import { agentless } from "./rail-glyphs.ts"
 import { BotLineText, BotUnread, groupSlotData, rowSlotData, sameRailRowProps } from "./rail-row.tsx"
 import { openViewMenu } from "./rail-sort.ts"
@@ -172,77 +167,6 @@ export function PhoneRailNote({ model }: { model: AppModel }) {
         {t(conn.state === "retrying" ? "rail.reconnecting" : "status.connecting")}
       </p>
     </div>
-  )
-}
-
-const ROUTINES_POLL_MS = 30_000
-
-export function PhoneRoutines({ model }: { model: AppModel }) {
-  const { nav } = useCopy()
-  const c = model.client
-  const [tick] = useReload(ROUTINES_POLL_MS)
-  const reply = useRemembered<RoutinesReply>(c, "routine.list", undefined, { cue: tick }).value ?? null
-  const count = (reply?.automations ?? []).filter((routine) => routineNeedsYou(reply, routine.id)).length
-  return <RoutinesButton label={nav.automations} count={count} onClick={() => openPage("routines")} />
-}
-
-export function PhoneExtensions({ model }: { model: AppModel }) {
-  const { nav } = useCopy()
-  const [open, setOpen] = useState(false)
-  const last = useStore(lastExtPage)
-  const pages = extPages(useStore(model.installedMods), useStore(model.mods), nav)
-  const ordered = [...pages].sort((a, b) => Number(b.id === last) - Number(a.id === last))
-  const title = t("rail.extensions")
-  return (
-    <>
-      <ExtensionsButton label={title} onClick={() => setOpen(true)} />
-      {open && (
-        <Sheet label={title} title={title} onClose={() => setOpen(false)}>
-          {(close) => (
-            <div className={SHEET_LIST}>
-              <SheetRow
-                onClick={() => {
-                  close()
-                  openArchive(model, [])
-                }}
-              >
-                {t("menu.archiveTitle")}
-              </SheetRow>
-              {ordered.map((entry) => (
-                <SheetRow
-                  key={entry.id}
-                  data-ext-row={entry.id}
-                  onClick={() => {
-                    close()
-                    rememberExtPage(entry)
-                    openPage(entry.page)
-                  }}
-                >
-                  <span className="min-w-0 flex-1 truncate">{entry.title}</span>
-                  <span className="flex-none font-mono text-meta text-subtle">
-                    {entry.id === last ? t("rail.lastOpened") : entry.note}
-                  </span>
-                </SheetRow>
-              ))}
-              {ordered.length > 0 && <hr className={SHEET_SEP} />}
-              <SheetRow
-                data-ext-row="add"
-                onClick={() => {
-                  close()
-                  modPane.set(null)
-                  openPage("mods")
-                }}
-              >
-                <span className="grid size-4 flex-none place-items-center text-primary" aria-hidden="true">
-                  <Icon name="apps" size="md" />
-                </span>
-                <span className="min-w-0 flex-1 truncate">{t("rail.addExtension")}</span>
-              </SheetRow>
-            </div>
-          )}
-        </Sheet>
-      )}
-    </>
   )
 }
 
