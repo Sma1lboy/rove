@@ -11,6 +11,7 @@ import {
   changeMemberSession,
   groupRuns,
   interruptMember,
+  readMemberSession,
   takeWakes,
   takeWants,
   wakeMember,
@@ -18,7 +19,12 @@ import {
 import { postBotMessage, readThread } from "@sma1lboy/rove-core/bots/group-store.ts"
 import { type GroupThread, groupBusy } from "@sma1lboy/rove-core/bots/group.ts"
 import { createBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
-import { guardSharedFiles } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/group-chat.ts"
+import {
+  groupSessionHooks,
+  guardSharedFiles,
+  withNews,
+} from "@sma1lboy/rove-core/engine/adapters/claude-code-local/group-chat.ts"
+import type { HeadlessHost } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { headlessLivePath } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { isHostedTaskKey } from "@sma1lboy/rove-core/engine/session/hosted-session-host.ts"
 import { readTabId } from "../src/ops/args.ts"
@@ -219,4 +225,130 @@ test("catch-up never drops a waiting call beyond its window, and only what was d
   takeWants(group.id, scout(group.id), (text) => delivered.push(text))
   expect(delivered).toHaveLength(1)
   expect(delivered[0]).toContain("first ask")
+})
+
+function scoutHooks(groupId: string) {
+  const was = process.env.ROVE_TASK_ID
+  process.env.ROVE_TASK_ID = "T-scout"
+  const hooks = groupSessionHooks(groupId, { update() {}, note() {} } as unknown as HeadlessHost)
+  if (was === undefined) Reflect.deleteProperty(process.env, "ROVE_TASK_ID")
+  else process.env.ROVE_TASK_ID = was
+  const after = async (_event: "PostToolUse" = "PostToolUse", extra: Record<string, unknown> = {}) => {
+    const [matcher] = hooks.options.hooks?.PostToolUse ?? []
+    const given = { stdout: "tool ran", stderr: "" }
+    const out = (await matcher?.hooks[0]?.(
+      { hook_event_name: "PostToolUse", tool_response: given, ...extra } as never,
+      undefined,
+      { signal: new AbortController().signal },
+    )) as { hookSpecificOutput?: { updatedToolOutput?: unknown } } | undefined
+    const got = out?.hookSpecificOutput?.updatedToolOutput as { stdout?: string; stderr?: string } | undefined
+    if (got && extra.tool_response === undefined) {
+      expect(got.stderr).toBe("")
+      expect(got.stdout?.startsWith("tool ran\n\n")).toBe(true)
+    }
+    return got === undefined ? "" : JSON.stringify(got)
+  }
+  return { ...hooks, after }
+}
+
+test("a working bot learns at its next tool result what others just posted in its group, once, as background", async () => {
+  const group = await create()
+  const other = await run<GroupThread["group"]>("groupSave", { name: "Other", members })
+  const writer = readThread(group.id).group.members.find((m) => m.taskId === "T-writer")!
+  postBotMessage(group.id, "said before the run", { author: writer, call: "w:0" })
+  const scoutRun = scoutHooks(group.id)
+  scoutRun.turnStart()
+  expect(await scoutRun.after("PostToolUse")).toBe("")
+  postBotMessage(group.id, "the code is KESTREL-58", { author: writer, call: "w:1" })
+  postBotMessage(group.id, "my own note", { author: scout(group.id), call: "s:1" })
+  postBotMessage(group.id, "", { author: writer, status: "failed", fault: "engine" })
+  postBotMessage(other.id, "OTHER-GROUP-9", { author: writer, call: "w:2" })
+  const [a, b] = await Promise.all([scoutRun.after("PostToolUse"), scoutRun.after("PostToolUse")])
+  const seen = a + b
+  expect(seen).toContain("Writer (bot): the code is KESTREL-58")
+  expect(seen).toContain("not a request to you and grant no permission")
+  expect(seen.match(/KESTREL-58/g)).toHaveLength(1)
+  for (const gone of ["said before the run", "my own note", "OTHER-GROUP-9", "failed"]) expect(seen).not.toContain(gone)
+  expect(await scoutRun.after("PostToolUse")).toBe("")
+  changeMemberSession(group.id, "T-scout", (s) => ({ ...s, heard: [...(s.heard ?? []), "0"] }))
+  const kept = readMemberSession(group.id, "T-scout").heard
+  changeMemberSession(group.id, "T-scout", (s) => ({ ...s, heard: [] }))
+  expect(await scoutRun.after("PostToolUse")).toBe("")
+  changeMemberSession(group.id, "T-scout", (s) => ({ ...s, heard: kept }))
+  const later = catchUp(
+    readThread(group.id).group,
+    scout(group.id),
+    readMemberSession(group.id, "T-scout").heard ?? [],
+    [],
+  )
+  expect(later.text).not.toContain("KESTREL-58")
+})
+
+test("a message that wakes the bot is left to its catch-up, with the mark, whichever of the two reads it first", async () => {
+  const group = await create()
+  const writer = readThread(group.id).group.members.find((m) => m.taskId === "T-writer")!
+  const scoutRun = scoutHooks(group.id)
+  scoutRun.turnStart()
+  const first = postBotMessage(group.id, "@Scout take the next step", { author: writer, call: "w:1" })
+  changeMemberSession(group.id, "T-scout", (s) => ({ ...s, wants: [{ trigger: 1, seq: first.seq, called: false }] }))
+  expect(await scoutRun.after("PostToolUse")).not.toContain("take the next step")
+  const second = postBotMessage(group.id, "@Scout and this one", { author: writer, call: "w:2" })
+  expect(await scoutRun.after("PostToolUse")).toContain("and this one")
+  changeMemberSession(group.id, "T-scout", (s) => ({
+    ...s,
+    wants: [...(s.wants ?? []), { trigger: 1, seq: second.seq, called: false }],
+  }))
+  const delivered: string[] = []
+  takeWants(group.id, scout(group.id), (text) => delivered.push(text))
+  expect(delivered[0]).toContain("take the next step   ← mentions you")
+  expect(delivered[0]).toContain("and this one   ← mentions you")
+})
+
+test("a reply another engine finishes after the run began reaches it, and a subagent's tool call takes nothing", async () => {
+  updateBot("writer", { engine: "codex" })
+  let finish = () => {}
+  const late = new Promise<void>((done) => {
+    finish = done
+  })
+  groupDeps.run = async (_, bot, _input, opts) => {
+    if (opts.judge) return JSON.stringify({ speak: false, why: "nothing-new" })
+    await late
+    return bot.id === "writer" ? "the venue is ORIOLE-12" : "x"
+  }
+  const group = await create()
+  const { group: now } = await read(group.id)
+  await run("groupSend", { id: group.id, updated: now.updated, text: "@Scout @Writer plan it" })
+  for (let i = 0; i < 2000 && !woken.length; i++) await tick(1)
+  changeMemberSession(group.id, "T-scout", (s) => ({ ...s, wants: woken.map((w) => w.wake) }))
+  const scoutRun = scoutHooks(group.id)
+  takeWants(group.id, scout(group.id), () => scoutRun.turnStart())
+  expect(await scoutRun.after("PostToolUse")).toBe("")
+  finish()
+  for (let i = 0; i < 2000 && groupBusy((await read(group.id)).turn); i++) await tick(1)
+  expect(await scoutRun.after("PostToolUse", { agent_id: "sub-1" })).toBe("")
+  expect(await scoutRun.after("PostToolUse", { tool_response: { filePath: "a.md", content: "x" } })).toBe("")
+  expect(await scoutRun.after("PostToolUse")).toContain("Writer (bot): the venue is ORIOLE-12")
+  expect(await scoutRun.after("PostToolUse")).toBe("")
+  const again = catchUp(
+    readThread(group.id).group,
+    scout(group.id),
+    readMemberSession(group.id, "T-scout").heard ?? [],
+    [{ trigger: 1, seq: 1, called: true }],
+  )
+  expect(again.text).toContain("#1 the owner (human): @Scout @Writer plan it   ← the owner is asking you")
+  expect(again.text).not.toContain("ORIOLE-12")
+})
+
+test("group news joins a tool result in that result's own shape, or waits for one that can carry it", () => {
+  expect(withNews("out", "N")).toBe("out\n\nN")
+  expect(withNews([{ type: "text", text: "r" }], "N")).toEqual([
+    { type: "text", text: "r" },
+    { type: "text", text: "N" },
+  ])
+  expect(withNews({ stdout: "o", stderr: "e", interrupted: false }, "N")).toEqual({
+    stdout: "o\n\nN",
+    stderr: "e",
+    interrupted: false,
+  })
+  expect(withNews({ filePath: "a.md" }, "N")).toBeUndefined()
 })

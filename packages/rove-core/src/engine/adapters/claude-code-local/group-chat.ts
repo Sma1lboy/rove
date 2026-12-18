@@ -6,6 +6,8 @@ import { z } from "zod"
 import { shareFiles } from "../../../bots/group-files.ts"
 import {
   changeMemberSession,
+  openTurns,
+  peerNews,
   readMemberSession,
   runsInSession,
   takeWakes,
@@ -13,7 +15,7 @@ import {
   wakeMember,
   watchWants,
 } from "../../../bots/group-session.ts"
-import { postBotMessage, readThread } from "../../../bots/group-store.ts"
+import { postBotMessage, readGroup, readThread } from "../../../bots/group-store.ts"
 import { type BotGroup, GROUP_FILES, type GroupFault, type GroupMember, groupMentions } from "../../../bots/group.ts"
 import { botHome, getBot } from "../../../bots/store.ts"
 import { chosenMode, headlessModePath } from "../../headless/kept-mode.ts"
@@ -29,7 +31,8 @@ Nobody in the group sees your replies, thinking or tool calls. The only way to s
 chat tool; each call posts one finished message, and its files attach files or images you saved in this folder.
 Typical run: a short chat to say you are on it when the work will take a while, the work itself, a chat mid-way only
 when the owner would want to know, and a chat with the result. Keep messages short and conversational. If you have
-nothing to add, do not call chat. Writing @Name in a message wakes that member, so do it only when you need them.
+nothing to add, do not call chat. While you work, new group messages also arrive attached to your tool results; they are
+part of the conversation from then on. Writing @Name in a message wakes that member, so do it only when you need them.
 There is no time limit, so run commands in the foreground: a background job does not wake you when it ends.`
 
 function currentMember(groupId: string): { group: BotGroup; me: GroupMember } {
@@ -99,6 +102,14 @@ export const guardSharedFiles =
     return {}
   }
 
+export function withNews(output: unknown, news: string): unknown {
+  if (typeof output === "string") return `${output}\n\n${news}`
+  if (Array.isArray(output)) return [...output, { type: "text", text: news }]
+  const stdout = (output as { stdout?: unknown } | null)?.stdout
+  if (typeof stdout === "string") return { ...(output as object), stdout: `${stdout}\n\n${news}` }
+  return undefined
+}
+
 interface Session {
   readonly send: (text: string) => void
   readonly setMode: (mode: HeadlessMode) => Promise<void>
@@ -110,6 +121,23 @@ export function groupSessionHooks(groupId: string, host: HeadlessHost) {
   const bot = getBot(me.id)
   let run = randomUUID()
   const calls: string[] = []
+  let since = Number.POSITIVE_INFINITY
+  let open: number[] = []
+  const news: HookCallback = async (input) => {
+    const { agent_id, tool_response } = input as { agent_id?: string; tool_response?: unknown }
+    if (agent_id || withNews(tool_response, "") === undefined) return {}
+    try {
+      if (!open.length && readGroup(groupId).seq <= since) return {}
+      const got = peerNews(groupId, me, since, open)
+      since = got.since
+      open = got.open
+      return got.news
+        ? { hookSpecificOutput: { hookEventName: "PostToolUse", updatedToolOutput: withNews(tool_response, got.news) } }
+        : {}
+    } catch {
+      return {}
+    }
+  }
   const chat = tool(
     "chat",
     "Post one finished message to the group chat. This is the only way anyone in the group sees what you say.",
@@ -150,12 +178,17 @@ export function groupSessionHooks(groupId: string, host: HeadlessHost) {
           hooks: [guardSharedFiles(bot ? botHome(bot.id) : process.cwd())],
         },
       ],
+      PostToolUse: [{ hooks: [news] }],
     },
   }
   let session: Session | null = null
   let mode: HeadlessMode | null = null
   const turnStart = () => {
     run = randomUUID()
+    try {
+      since = readGroup(groupId).seq
+      open = openTurns(groupId)
+    } catch {}
   }
   const chatStarted = (id: string | undefined) => {
     if (id) calls.push(id)
