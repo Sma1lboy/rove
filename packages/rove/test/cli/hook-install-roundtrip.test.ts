@@ -113,6 +113,13 @@ const ENGINES: readonly Roundtrip[] = [
     sessionId: "a76413e",
     cwd: "/repo/worktrees/marten",
   },
+  {
+    vendor: "dcode",
+    adapter: () => engineEntry("dcode").createHookAdapter(),
+    relPath: [".deepagents", "hooks.json"],
+    sessionId: "dcode-thread-1a2b",
+    cwd: "/repo/worktrees/marmot",
+  },
 ]
 
 describe.each(ENGINES)("$vendor: installed command → dispatcher → daemon", (e) => {
@@ -136,4 +143,14 @@ describe.each(ENGINES)("$vendor: installed command → dispatcher → daemon", (
       sessionId: e.sessionId,
     })
   })
+})
+
+it("dcode's hooks.json leaves out the events dcode rejects as unknown", async () => {
+  const file = join(home, ".deepagents", "hooks.json")
+  mkdirSync(join(home, ".deepagents"), { recursive: true })
+  await engineEntry("dcode").createHookAdapter().installActivityHooks(file, { quiet: true })
+  const events = Object.keys(JSON.parse(readFileSync(file, "utf8")).hooks)
+  expect(events).toEqual(expect.arrayContaining(["SessionStart", "UserPromptSubmit", "Stop", "Notification"]))
+  expect(events).not.toContain("StopFailure")
+  expect(events).not.toContain("PostCompact")
 })

@@ -98,6 +98,20 @@ describe("contrib engine catalog", () => {
     expect(classifyScreen(crush, " > Find your fave\n GPT-5.4 Mini\n enter confirm • ↑/↓ choose")).toBe("blocked")
   })
 
+  it("dcode starts interactive with -m, bypasses with --yolo, and writes its hooks to hooks.json", () => {
+    const dcode = engineEntry("dcode")
+    expect(dcode.firstMessageArgv?.(["dcode"], "hi")).toEqual(["dcode", "-m", "hi"])
+    expect(dcode.modelArgv?.(["dcode"], "gpt-5.5")).toEqual(["dcode", "--model", "gpt-5.5"])
+    expect(dcode.sessionIdentity?.resumeArgv?.(["dcode"], "t1")).toEqual(["dcode", "--resume", "t1"])
+    const adapter = dcode.createHookAdapter()
+    expect(adapter.globalSettingsPath()).toMatch(/[\\/]\.deepagents[\\/]hooks\.json$/)
+    const m = CONTRIB_ENGINES.dcode!.screenManifest
+    expect(
+      classifyScreen(m, " >>> execute Requires Approval <<<\n 1. Approve (y)\n 2. Enable Auto for this thread (a)"),
+    ).toBe("blocked")
+    expect(classifyScreen(m, "⠋ Thinking... (3s, esc to interrupt)")).toBe("working")
+  })
+
   it.each(Object.entries(CONTRIB_ENGINES))("%s's manifest declares blocked rules before working rules", (_id, spec) => {
     expect(spec.screenManifest.rules.map((r) => r.state).join(" ")).not.toMatch(/working.*blocked/)
   })

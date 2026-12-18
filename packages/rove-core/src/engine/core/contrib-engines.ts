@@ -1,5 +1,6 @@
 import { join } from "node:path"
 import { antigravityHistoryReader } from "../adapters/antigravity-local/history.ts"
+import { CLAUDE_HOOK_EVENT_MAP } from "../adapters/claude-code-local/hook-config.ts"
 import { CrushHookAdapter, crushConfigDir } from "../adapters/crush-local/hook-adapter.ts"
 import { cursorHistoryReader } from "../adapters/cursor-local/history.ts"
 import { CursorHookAdapter } from "../adapters/cursor-local/hook-adapter.ts"
@@ -50,6 +51,14 @@ export function clearModEngines(): void {
 }
 
 const S = CONTRIB_ENGINE_SPECS
+
+const DCODE_HOOK_EVENT_MAP = [
+  ...CLAUDE_HOOK_EVENT_MAP.filter(
+    (e) => e.event !== "StopFailure" && e.event !== "PostCompact" && e.matcher !== "elicitation_dialog",
+  ),
+  { event: "Notification", matcher: "agent_needs_input", verb: "awaiting-input" },
+] as const
+const dcodeHome = () => claudeStyleConfigDir("DEEPAGENTS_HOME", ".deepagents")
 
 export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
   antigravity: {
@@ -132,6 +141,11 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
     ...S.crush!,
     createHookAdapter: () => new CrushHookAdapter(),
     skillsDir: () => skillsDirUnder(crushConfigDir()),
+  },
+  dcode: {
+    ...S.dcode!,
+    createHookAdapter: () => new ClaudeStyleHookAdapter("dcode", dcodeHome, DCODE_HOOK_EVENT_MAP, "hooks.json"),
+    skillsDir: () => skillsDirUnder(join(dcodeHome(), "agent")),
   },
 }
 

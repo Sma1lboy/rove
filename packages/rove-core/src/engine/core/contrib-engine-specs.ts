@@ -9,6 +9,7 @@ import {
   CODEBUDDY,
   CRUSH,
   CURSOR,
+  DCODE,
   DEVIN,
   DROID,
   GEMINI,
@@ -175,6 +176,20 @@ export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
     sessionIdentity: {
       sessionControlFlags: ["-s", "--session", "-C", "--continue"],
       resumeArgv: (base, id) => [...base, "--session", id],
+    },
+  },
+  dcode: {
+    displayName: "Deep Agents Code",
+    defaultCommand: ["dcode"],
+    processNames: ["deepagents-code"],
+    installCommand: "curl -LsSf https://langch.in/dcode | bash",
+    screenManifest: DCODE,
+    firstMessageArgv: (argv, text) => [...argv, "-m", text],
+    modelArgv: (base, model) => [...base, "--model", model],
+    permissionBypass: bypassFlag("--yolo"),
+    sessionIdentity: {
+      sessionControlFlags: ["-r", "--resume"],
+      resumeArgv: (base, id) => [...base, "--resume", id],
     },
   },
 }

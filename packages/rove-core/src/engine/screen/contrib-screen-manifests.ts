@@ -210,3 +210,10 @@ export const CRUSH: EngineScreenManifest = {
     { state: "working", bottomLines: 2, any: ["esc cancel •"] },
   ],
 }
+
+export const DCODE: EngineScreenManifest = {
+  rules: [
+    { state: "blocked", any: ["requires approval <<<", "require approval <<<", "tab reject with feedback"] },
+    { state: "working", any: ["esc to interrupt"] },
+  ],
+}

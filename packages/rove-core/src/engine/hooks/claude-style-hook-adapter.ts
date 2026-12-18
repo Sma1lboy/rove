@@ -17,12 +17,13 @@ export class ClaudeStyleHookAdapter extends SessionStartHookAdapter {
     readonly vendor: VendorId,
     private readonly configDir: () => string,
     protected readonly eventMap: readonly HookEventSpec[] = CLAUDE_HOOK_EVENT_MAP,
+    private readonly settingsFile = "settings.json",
   ) {
     super()
   }
 
   globalSettingsPath(): string {
-    return join(this.configDir(), "settings.json")
+    return join(this.configDir(), this.settingsFile)
   }
 
   override activityDetailFromPayload(
