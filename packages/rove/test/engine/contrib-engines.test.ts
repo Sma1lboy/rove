@@ -15,13 +15,13 @@ describe("contrib engine catalog", () => {
   })
 
   it("resolves through engineEntry with catalog identity + manifest", () => {
-    const gemini = engineEntry("gemini")
-    expect(gemini.builtin).toBe(false)
-    expect(gemini.displayName).toBe("Gemini CLI")
-    expect(gemini.defaultCommand).toEqual(["gemini"])
-    expect(gemini.screenManifest).toBeDefined()
-    expect(gemini.createHookAdapter().supportsHooks()).toBe(false)
-    expect(gemini.createTurnDetector().supportsCompletionMarkers()).toBe(false)
+    const maki = engineEntry("maki")
+    expect(maki.builtin).toBe(false)
+    expect(maki.displayName).toBe("Maki")
+    expect(maki.defaultCommand).toEqual(["maki"])
+    expect(maki.screenManifest).toBeDefined()
+    expect(maki.createHookAdapter().supportsHooks()).toBe(false)
+    expect(maki.createTurnDetector().supportsCompletionMarkers()).toBe(false)
   })
 
   const PASTE_DELIVERY = ["opencode", "kilo", "crush"]
@@ -110,6 +110,20 @@ describe("contrib engine catalog", () => {
       classifyScreen(m, " >>> execute Requires Approval <<<\n 1. Approve (y)\n 2. Enable Auto for this thread (a)"),
     ).toBe("blocked")
     expect(classifyScreen(m, "⠋ Thinking... (3s, esc to interrupt)")).toBe("working")
+  })
+
+  it("gemini pins its session id, resumes it, passes extra directories, and keeps its hooks in ~/.gemini", () => {
+    const gemini = engineEntry("gemini")
+    const pinned = withPinnedSessionId(["gemini"], "gemini", () => "u0")
+    expect(pinned.argv).toEqual(["gemini", "--session-id", "u0"])
+    expect(withPinnedSessionId(["gemini", "-r"], "gemini").sessionId).toBeNull()
+    expect(gemini.sessionIdentity?.resumeArgv?.(["gemini"], "u1")).toEqual(["gemini", "--resume", "u1"])
+    expect(gemini.addDirArgv?.(["gemini"], ["/a", "/b"])).toEqual([
+      "gemini",
+      "--include-directories=/a",
+      "--include-directories=/b",
+    ])
+    expect(gemini.createHookAdapter().globalSettingsPath()).toMatch(/[\\/]\.gemini[\\/]settings\.json$/)
   })
 
   it.each(Object.entries(CONTRIB_ENGINES))("%s's manifest declares blocked rules before working rules", (_id, spec) => {

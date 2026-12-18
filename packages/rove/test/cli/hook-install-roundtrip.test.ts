@@ -120,6 +120,13 @@ const ENGINES: readonly Roundtrip[] = [
     sessionId: "dcode-thread-1a2b",
     cwd: "/repo/worktrees/marmot",
   },
+  {
+    vendor: "gemini",
+    adapter: () => engineEntry("gemini").createHookAdapter(),
+    relPath: [".gemini", "settings.json"],
+    sessionId: "0b7e2c4a-9d1f-4e3b-8a6c-5f2d1e0c9b8a",
+    cwd: "/repo/worktrees/puffin",
+  },
 ]
 
 describe.each(ENGINES)("$vendor: installed command → dispatcher → daemon", (e) => {
@@ -153,4 +160,14 @@ it("dcode's hooks.json leaves out the events dcode rejects as unknown", async ()
   expect(events).toEqual(expect.arrayContaining(["SessionStart", "UserPromptSubmit", "Stop", "Notification"]))
   expect(events).not.toContain("StopFailure")
   expect(events).not.toContain("PostCompact")
+})
+
+it("gemini's settings.json hooks Gemini CLI's own event names, not Claude Code's", async () => {
+  const file = join(home, ".gemini", "settings.json")
+  mkdirSync(join(home, ".gemini"), { recursive: true })
+  await engineEntry("gemini").createHookAdapter().installActivityHooks(file, { quiet: true })
+  const events = Object.keys(JSON.parse(readFileSync(file, "utf8")).hooks)
+  expect(events).toEqual(expect.arrayContaining(["SessionStart", "BeforeAgent", "AfterAgent", "Notification"]))
+  expect(events).not.toContain("UserPromptSubmit")
+  expect(events).not.toContain("Stop")
 })
