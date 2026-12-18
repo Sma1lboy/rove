@@ -8,9 +8,11 @@ import {
   BotsView,
   CompareView,
   ConnectorsView,
+  InboxPage,
   IssuesView,
   KanbanView,
   ModsView,
+  MorePage,
   RoutinesView,
   SessionsView,
   UpdateView,
@@ -148,6 +150,10 @@ export function PagesHost({ model, page: current }: { model: AppModel; page: Pag
       <UsageView model={model} />
     ) : current === "sessions" ? (
       <SessionsView model={model} />
+    ) : current === "inbox" ? (
+      <InboxPage model={model} />
+    ) : current === "more" ? (
+      <MorePage model={model} />
     ) : current === "update" ? (
       <UpdateView client={model.client} />
     ) : null

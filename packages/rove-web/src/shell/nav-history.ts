@@ -12,7 +12,7 @@ import {
   settingsAt,
   temporarySession,
 } from "../ui.ts"
-import { isNarrow, openPage } from "./layout.ts"
+import { backToTasks, isNarrow, openPage } from "./layout.ts"
 
 export type NavPlace =
   | { readonly kind: "task"; readonly taskId: string; readonly tabId: string | null }
@@ -87,8 +87,21 @@ export function isLive(model: AppModel, place: NavPlace): boolean {
 }
 
 let traversing = false
+let tracked: AppModel | null = null
+
+const TAB_PAGES: readonly PageId[] = ["bots", "inbox", "more"]
+
+export function narrowBack(): void {
+  const { entries, at } = navState.get()
+  const here = entries[at]
+  const prev = entries[at - 1]
+  const fromTab = prev?.kind === "page" && (prev.id === "inbox" || prev.id === "more")
+  if (tracked && fromTab && !(here?.kind === "page" && TAB_PAGES.includes(here.id))) go(tracked, -1)
+  else backToTasks()
+}
 
 export function trackNav(model: AppModel): () => void {
+  tracked = model
   let queued = false
   const record = () => {
     if (queued) return

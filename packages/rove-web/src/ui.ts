@@ -101,6 +101,8 @@ export const PAGE_IDS = [
   "compare",
   "usage",
   "sessions",
+  "inbox",
+  "more",
 ] as const
 export type PageId = (typeof PAGE_IDS)[number]
 
@@ -122,6 +124,7 @@ function keptAcrossReload<T>(key: string, valid: (raw: unknown) => T | null) {
 
 export const SELECTION_KEY = "rove.web.selection"
 export const page = keptAcrossReload<PageId>("rove.web.page", (raw) => PAGE_IDS.find((id) => id === raw) ?? null)
+export const inboxBot = keptAcrossReload<string>("rove.web.inboxBot", (raw) => (typeof raw === "string" ? raw : null))
 export interface SettingsAt {
   readonly section: SettingsSection
   readonly focus?: string

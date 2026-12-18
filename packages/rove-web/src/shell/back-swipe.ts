@@ -1,5 +1,6 @@
 import { createStore } from "../store.ts"
-import { backToTasks, isNarrow, narrowPane } from "./layout.ts"
+import { isNarrow, narrowPane } from "./layout.ts"
+import { narrowBack } from "./nav-history.ts"
 
 const SLOP_PX = 10
 const SETTLE_MS = 200
@@ -44,7 +45,7 @@ export function swipeBackToTasks(): void {
     const done = () => {
       if (!back) panel.style.removeProperty("--back-x")
       else if (panel.matches(PANEL)) panel.dispatchEvent(new Event("backswipe"))
-      else backToTasks()
+      else narrowBack()
       backSwiping.set(null)
     }
     const to = back ? panel.offsetWidth : 0

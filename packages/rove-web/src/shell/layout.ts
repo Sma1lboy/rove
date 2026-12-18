@@ -33,7 +33,9 @@ const reopensChat =
   typeof window !== "undefined" &&
   typeof window.matchMedia === "function" &&
   window.matchMedia(NARROW_QUERY).matches &&
-  resumesChat(chatLeftOpen(), { page: page.get(), group: botGroupFocus.get(), taskId: selectedTaskId() })
+  (page.get() === "inbox" ||
+    page.get() === "more" ||
+    resumesChat(chatLeftOpen(), { page: page.get(), group: botGroupFocus.get(), taskId: selectedTaskId() }))
 
 export const narrowPane = createStore<"sidebar" | "workspace">(reopensChat ? "workspace" : "sidebar")
 

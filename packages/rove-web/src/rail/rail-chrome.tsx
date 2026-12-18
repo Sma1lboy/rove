@@ -9,7 +9,7 @@ import type { AppModel } from "../model.ts"
 import { LAUNCHED_KINDS, type NarrowView, narrowView, pickNarrowView } from "../panels/panel-layout.ts"
 import { showPanel } from "../panels/panel-state.ts"
 import { ICONS } from "../panels/panel-tabs.tsx"
-import { backToTasks } from "../shell/layout.ts"
+import { narrowBack } from "../shell/nav-history.ts"
 import { type NavPlace, go, isLive, navState, step } from "../shell/nav-history.ts"
 import { useSelector, useStore } from "../store.ts"
 import { dragLayout } from "../ui.ts"
@@ -153,7 +153,8 @@ export function NarrowBackBar({
   title,
   action,
   center,
-  onBack = backToTasks,
+  onBack = narrowBack,
+  root = false,
 }: {
   client: BridgeClient
   taskId?: string
@@ -163,11 +164,18 @@ export function NarrowBackBar({
   action?: ReactNode
   center?: ReactNode
   onBack?: () => void
+  root?: boolean
 }) {
   useLocale()
   const view = useStore(narrowView)
   const [picking, setPicking] = useState(false)
   const viewIcon = view === "terminal" ? "terminal" : ICONS[view]
+  if (root)
+    return (
+      <div className="flex h-11 items-center justify-end px-1">
+        <RefreshRoveButton client={client} />
+      </div>
+    )
   return (
     <PhoneBar
       back={{ label: workspaceText("narrowBack"), onClick: onBack }}

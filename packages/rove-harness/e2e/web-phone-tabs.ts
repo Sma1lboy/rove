@@ -82,12 +82,33 @@ try {
       check((await top(page, "form[data-composer], form textarea")) === composerTop, `the composer moved after ${away}`)
     }
 
+    const backs = () => page.locator("[data-nav=back]").filter({ visible: true }).count()
     await tab(page, "more").click()
     const routines = page.locator('[data-more-row="routines"]')
     await routines.waitFor()
-    check((await routines.innerText()).includes("1"), "the More sheet's Routines row lost its count")
-    await page.keyboard.press("Escape")
+    check((await current(page)) === "more", "the More page does not light More")
+    check(!(await backs()), "the More page has a back button")
+    check((await routines.innerText()).includes("1"), "the More page's Routines row lost its count")
+    await routines.click()
     await routines.waitFor({ state: "hidden" })
+    check((await current(page)) === "more", "a page opened from More does not light More")
+    await page.locator("[data-nav=back]").filter({ visible: true }).click()
+    await routines.waitFor()
+
+    await tab(page, "inbox").click()
+    const inbox = page.locator("main h1", { hasText: "Inbox" })
+    const review = page.locator("main").getByText("Document id", { exact: false }).first()
+    await review.waitFor()
+    check((await current(page)) === "inbox", "the Inbox page does not light Inbox")
+    check(!(await backs()), "the Inbox page has a back button")
+    await review.click()
+    await inbox.waitFor({ state: "hidden" })
+    await page.locator("[data-nav=back]").filter({ visible: true }).click()
+    await inbox.waitFor()
+    check((await current(page)) === "inbox", "back from a session opened in Inbox does not return to Inbox")
+    await page.reload()
+    await inbox.waitFor()
+    check((await current(page)) === "inbox", "a reload on the Inbox page leaves it")
 
     await tab(page, "sessions").click()
     await page.getByText("Verify refund webhook signatures").first().click()
@@ -127,5 +148,5 @@ if (failures.length) {
   process.exit(1)
 }
 console.log(
-  "phone tabs: Sessions, Bots, +, Inbox and More sit under the list, the new session page and chats; + keeps its prompt, folder and engine across tabs without moving the composer; the routines that need you count on More and its Routines row; a chat shows the key row only while its engine waits at a menu, and the composer stays put when it goes; the desktop has no tab bar",
+  "phone tabs: Sessions, Bots, +, Inbox and More sit under the list, the new session page and chats; + keeps its prompt, folder and engine across tabs without moving the composer; Inbox and More are pages with no back button, and back from what they open returns to them; the routines that need you count on More and its Routines row; a chat shows the key row only while its engine waits at a menu, and the composer stays put when it goes; the desktop has no tab bar",
 )

@@ -145,18 +145,30 @@ export function PhoneBarHost({ show }: { show: boolean }) {
 
 export { PhoneListRow } from "@sma1lboy/rove-ui/phone.tsx"
 
+const keptScroll = new Map<string, number>()
+
 export function PhonePage(props: {
   title: string
   note?: ReactNode
   primary?: { label: string; onClick: () => void }
   action?: PhoneAction
   rootRef?: Ref<HTMLDivElement>
+  keep?: string
   children: ReactNode
 }) {
   usePhoneBar(props.primary ? { wide: props.primary } : props.action ? { action: props.action } : null)
+  const list = useRef<HTMLDivElement>(null)
+  const { keep } = props
+  useLayoutEffect(() => {
+    if (keep && list.current) list.current.scrollTop = keptScroll.get(keep) ?? 0
+  }, [keep])
   return (
     <div ref={props.rootRef} tabIndex={-1} className="relative flex min-h-0 flex-1 flex-col focus:outline-none">
-      <div className={`${PHONE_LIST} ${props.primary || props.action ? "pb-20" : ""}`}>
+      <div
+        ref={list}
+        onScroll={keep ? (e) => keptScroll.set(keep, e.currentTarget.scrollTop) : undefined}
+        className={`${PHONE_LIST} ${props.primary || props.action ? "pb-20" : ""}`}
+      >
         <div className="flex flex-col gap-1">
           <PhoneTitle>{props.title}</PhoneTitle>
           {props.note && <p className="m-0 font-sans text-meta text-muted-foreground">{props.note}</p>}

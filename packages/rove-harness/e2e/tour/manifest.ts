@@ -180,7 +180,7 @@ export const MANIFEST: readonly Entry[] = [
   { id: "kanban-new", caption: "Kanban: new card", steps: [{ click: "Kanban" }, { click: "New issue" }] },
   { id: "kanban-delete", caption: "Kanban: delete confirm", steps: [{ click: "Kanban" }, { right: "Retry failed webhooks" }, { click: "Delete issue" }] },
   { id: "issues", caption: "Issues", on: ["desktop", "phone"], steps: [{ click: "Issues" }], phoneSteps: extension("Issues") },
-  { id: "extensions", caption: "More sheet", on: ["phone"], phoneSteps: [{ click: { t: "rail.tabs.more" } }, { wait: "Kanban" }] },
+  { id: "extensions", caption: "More page", on: ["phone"], phoneSteps: [{ click: { t: "rail.tabs.more" } }, { wait: "Kanban" }] },
 
   { id: "new-task", caption: "New session", on: ["desktop", "phone"], variants: true, steps: composer, phoneSteps: phoneComposer },
   { id: "new-task-project-menu", caption: "New session: project menu", on: ["desktop", "phone"], steps: [...composer, chip("repo")], phoneSteps: [...phoneComposer, chip("repo")] },

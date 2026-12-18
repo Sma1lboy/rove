@@ -84,10 +84,19 @@ export function PhoneTitle({ children }: { children: ReactNode }) {
   )
 }
 
-export function PhoneGroup({ label, inset, children }: { label?: string; inset?: boolean; children: ReactNode }) {
+export function PhoneGroup({
+  label,
+  inset,
+  flush,
+  children,
+}: { label?: string; inset?: boolean; flush?: boolean; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      {label && <p className="m-0 px-3 pb-0 font-sans text-meta font-normal text-subtle-foreground">{label}</p>}
+      {label && (
+        <p className={`m-0 pb-0 font-sans text-meta font-normal text-subtle-foreground ${flush ? "px-0" : "px-3"}`}>
+          {label}
+        </p>
+      )}
       <div
         className={`flex flex-col overflow-hidden rounded-lg [&>*+*]:border-t-hairline [&>*+*]:border-t-border ${inset ? "bg-secondary" : "bg-card"}`}
       >
