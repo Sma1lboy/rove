@@ -26,6 +26,7 @@ import { composing } from "../terminal/composer/ime.ts"
 import { SelectorField } from "../transcript/selector-field.tsx"
 import { closeDialog } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
+import { errorText } from "../ui/dialogs.tsx"
 import { ErrorLine } from "../ui/error-line.tsx"
 import { CHIPS_ROW, FIELD, FIELD_LABEL, TEXTAREA, chipClass } from "../ui/form.ts"
 import { Mark } from "../ui/glyph.tsx"
@@ -71,7 +72,7 @@ export function RoutineComposer(props: {
   defaultRepo?: string
   defaultTarget?: ComposerDraft["target"]
   editing?: Automation
-  onSubmit: (draft: ComposerDraft) => void
+  onSubmit: (draft: ComposerDraft) => Promise<void> | void
 }) {
   const { editing } = props
   const { auto, common } = useCopy()
@@ -92,6 +93,7 @@ export function RoutineComposer(props: {
       null,
   }))
   const [cell, setCell] = useState(0)
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const refs = useRef<Record<string, HTMLElement | null>>({})
   const at = (name: string) => (el: HTMLElement | null) => {
@@ -106,7 +108,7 @@ export function RoutineComposer(props: {
   }
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== "Escape") return
+      if (e.key !== "Escape" || e.isComposing || e.keyCode === 229) return
       e.preventDefault()
       e.stopImmediatePropagation()
       closeDialog()
@@ -123,19 +125,28 @@ export function RoutineComposer(props: {
     if (next) patch({ eventKind: next })
   }
 
-  const commit = () => {
+  const commit = async () => {
+    if (busy) return
     if (canSubmitDraft(draft)) {
-      closeDialog()
-      props.onSubmit({
-        name: draft.name.trim(),
-        repo: draft.repo === null ? null : draft.repo.trim(),
-        prompt: draft.prompt.trim(),
-        triggerMode,
-        schedule: draft.schedule.trim(),
-        eventKind,
-        eventFilter: (draft.eventFilter ?? "").trim(),
-        ...(draft.target ? { target: draft.target } : {}),
-      })
+      setBusy(true)
+      setError(null)
+      try {
+        await props.onSubmit({
+          name: draft.name.trim(),
+          repo: draft.repo === null ? null : draft.repo.trim(),
+          prompt: draft.prompt.trim(),
+          triggerMode,
+          schedule: draft.schedule.trim(),
+          eventKind,
+          eventFilter: (draft.eventFilter ?? "").trim(),
+          ...(draft.target ? { target: draft.target } : {}),
+        })
+        closeDialog()
+      } catch (err) {
+        setError(errorText(err))
+      } finally {
+        setBusy(false)
+      }
       return
     }
     const gap = firstIncompleteField(draft)
@@ -402,7 +413,7 @@ export function RoutineComposer(props: {
             <button type="button" className={LINK} onClick={closeDialog}>
               {common.cancel}
             </button>
-            <Button ref={at("confirm")} tone="primary" onClick={commit}>
+            <Button ref={at("confirm")} tone="primary" disabled={busy} onClick={() => void commit()}>
               {editing ? t("dialog.save") : capital(common.create)}
             </Button>
           </div>

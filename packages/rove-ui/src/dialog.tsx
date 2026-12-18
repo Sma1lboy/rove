@@ -58,12 +58,21 @@ export function DialogClose({ label = "Close", onClick }: { label?: string; onCl
   )
 }
 
-export function DialogShell(props: { title: string; children: ReactNode; wide?: boolean } & DialogChrome) {
+export function DialogShell(
+  props: {
+    title: string
+    children: ReactNode
+    wide?: boolean
+    restoreFocus?: { readonly current: boolean }
+  } & DialogChrome,
+) {
   const ref = useRef<HTMLDialogElement>(null)
   const overlay = useRef<HTMLDivElement>(null)
   const close = props.onClose
   const onClose = useRef(close)
   onClose.current = close
+  const restoreFocus = useRef(props.restoreFocus)
+  restoreFocus.current = props.restoreFocus
   const [opener] = useState(() => (typeof document === "undefined" ? null : document.activeElement))
   const narrow = usePhoneWide()
   const pull = usePullDown(close)
@@ -81,7 +90,8 @@ export function DialogShell(props: { title: string; children: ReactNode; wide?: 
     })
     return () => {
       unbind()
-      if (opener instanceof HTMLElement && !el.contains(opener)) keepFocus(() => opener)
+      if (restoreFocus.current?.current !== false && opener instanceof HTMLElement && !el.contains(opener))
+        keepFocus(() => opener)
     }
   }, [opener])
   return (

@@ -6,7 +6,7 @@ import { botTab, isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { ownFileBrief, roveApiBrief } from "../mods/rove-api-brief.ts"
-import { useStore } from "../store.ts"
+import { useSelector } from "../store.ts"
 import { streamKey } from "../terminal/term-contract.ts"
 import { toast } from "../ui.ts"
 import { ChatRow } from "../ui/transcript-row.tsx"
@@ -78,8 +78,12 @@ function buildHeadlessResult(o: {
           summary: headless.tool.split(" ").slice(1).join(" "),
         }
       : null
+  const settledText = unsettled(headless, entries)
   const liveText = liveQuiet(headless.text, headless.working) ? "" : headless.text
-  const texts = [unsettled(headless, entries), liveText].filter((text) => text !== "")
+  const texts = [
+    ...(settledText !== "" ? [{ key: "unsettled", text: settledText }] : []),
+    ...(liveText !== "" ? [{ key: "live", text: liveText }] : []),
+  ]
   return {
     live: headless.working || compacting || headless.ask !== null,
     compacting,
@@ -96,11 +100,14 @@ function buildHeadlessResult(o: {
           idle={!headless.working && !compacting && !headless.ask}
           ask={headless.ask?.id}
         />
-        {texts.map((text, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: at most the finished block and the one being written, in that order
-          <article key={i} className={s.chatTurnClass({ flash: false, role: "assistant" })} data-tp-part="live-text">
+        {texts.map((item) => (
+          <article
+            key={item.key}
+            className={s.chatTurnClass({ flash: false, role: "assistant" })}
+            data-tp-part="live-text"
+          >
             <div className={s.CHAT_SAID}>
-              <TypedMarkdown cards source={text} fromStart={headless.working} />
+              <TypedMarkdown cards source={item.text} fromStart={headless.working} />
             </div>
           </article>
         ))}
@@ -189,7 +196,6 @@ export function useLiveChat(o: {
     [screen, live, entries, task.engine?.protocol],
   )
   const details = useMemo(() => buildNoteDetails(tail, transcript), [tail, transcript])
-  const rows = useStore(model.tasks)
   const last = entries
     .slice(-3)
     .flatMap((entry) => entry.tools)
@@ -200,7 +206,16 @@ export function useLiveChat(o: {
     !transcript.outputs.has(last.callId) &&
     !transcript.ended.has(last.callId) &&
     !transcript.failed.has(last.callId)
-  const brief = open ? roveApiBrief(last.input, (id) => rows?.tasks.find((row) => row.id === id)?.label) : null
+  const labelsKey = useSelector(model.tasks, (rows) =>
+    open ? (rows?.tasks.map((row) => `${row.id}:${row.label}`).join("|") ?? "") : "",
+  )
+  const brief = useMemo(
+    () =>
+      open && labelsKey !== undefined
+        ? roveApiBrief(last.input, (id) => model.tasks.get()?.tasks.find((row) => row.id === id)?.label)
+        : null,
+    [open, last, model, labelsKey],
+  )
   const own = open ? ownFileBrief(last, true) : null
   const compacting = headless?.compacting === true
   const step = compacting

@@ -202,9 +202,10 @@ export function ColumnView({
           {column.kind === "bot" && <BotPanel model={model} task={task} />}
           {column.kind === "diff" && (
             <PreviewHost
-              key={`${task.id}:${column.path}:${column.scope}:${column.at ?? ""}`}
+              key={task.id}
               model={model}
               view={{ taskId: task.id, path: column.path, scope: column.scope }}
+              reloadAt={column.at}
               active
               restored={restored}
               onClose={() => closePanelColumn(task.id, "diff")}

@@ -8,7 +8,7 @@ import {
   heatLevel,
   summarize,
 } from "@sma1lboy/rove-core/usage-stats/summary.ts"
-import { type CSSProperties, type ReactNode, useMemo, useState } from "react"
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
@@ -259,8 +259,12 @@ export function UsageStats({ model, nameOf }: { model: AppModel; nameOf: (id: st
   })
   const now = read.value
   const wantFast = !read.failed && (!now?.tokens || now.scanning !== null) && now?.error == null
-  if (wantFast !== fast) setFast(wantFast)
-  if (read.code === "LOCAL_ONLY" && !refused) setRefused(true)
+  useEffect(() => {
+    if (wantFast !== fast) setFast(wantFast)
+  }, [wantFast, fast])
+  useEffect(() => {
+    if (read.code === "LOCAL_ONLY" && !refused) setRefused(true)
+  }, [read.code, refused])
   if (refused) return <p className={`m-0 ${USG_DIM}`}>{t("usage.stats.localOnly")}</p>
   if (!now)
     return <SectionPending rows={12} row="h-6" failed={read.failed} error={read.error ?? ""} onRetry={read.reload} />
@@ -274,6 +278,14 @@ export function UsageStats({ model, nameOf }: { model: AppModel; nameOf: (id: st
       : ""
   return (
     <Stale stale={read.stale} className="flex flex-col">
+      {read.failed && (
+        <div className="mb-2 flex flex-wrap items-center gap-2 text-meta text-error">
+          <span>{fill(t("usage.stats.failed"), { error: read.error ?? "" })}</span>
+          <Button variant="link" onClick={read.reload}>
+            {t("settings.retry")}
+          </Button>
+        </div>
+      )}
       <section>
         <h2 className={USG_HEAD}>{t("usage.stats.rove")}</h2>
         {rove ? (

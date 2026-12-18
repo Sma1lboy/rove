@@ -361,6 +361,11 @@ export function closeDialog(): void {
   dialog.set(null)
 }
 
+export function closeDialogWithoutRestore(): void {
+  dialogOrigin = null
+  dialog.set(null)
+}
+
 export const layoutMoving = createStore<"slide" | "drag" | null>(null)
 let slideTimer: number | null = null
 

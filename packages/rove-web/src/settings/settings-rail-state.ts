@@ -44,9 +44,11 @@ export function focusSettingsSearch(): void {
 }
 
 export function blurSettingsField(e: ReactKeyboardEvent<HTMLElement>): void {
+  if (e.nativeEvent.isComposing || e.keyCode === 229) return
   const field = e.target
   if (e.key === "Escape" && (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) {
     field.blur()
+    e.preventDefault()
     e.stopPropagation()
     e.nativeEvent.stopImmediatePropagation()
   }

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react"
+import { useLayoutEffect, useRef } from "react"
 import { DiffScopeMenu } from "../diff/diff-base-picker.tsx"
 import { DiffFileRow } from "../diff/diff-file-row.tsx"
 import { DiffLine } from "../diff/diff-line.tsx"
@@ -21,24 +21,59 @@ import { usePreviewData } from "./preview-data.ts"
 
 const PREVIEW_HOST = "group/preview @container/preview flex min-h-0 min-w-0 flex-1 flex-col outline-none" // ui-ok: focused preview shows row cursor
 
+const MAX_SCROLL_MEMORY = 50
+const previewScrollMemory = new Map<string, number>()
+
+export function readPreviewScroll(key: string): number {
+  const hit = previewScrollMemory.get(key)
+  if (hit === undefined) return 0
+  previewScrollMemory.delete(key)
+  previewScrollMemory.set(key, hit)
+  return hit
+}
+
+export function writePreviewScroll(key: string, top: number): void {
+  previewScrollMemory.delete(key)
+  previewScrollMemory.set(key, top)
+  if (previewScrollMemory.size <= MAX_SCROLL_MEMORY) return
+  const oldest = previewScrollMemory.keys().next().value
+  if (oldest !== undefined) previewScrollMemory.delete(oldest)
+}
+
+export function clearPreviewScroll(): void {
+  previewScrollMemory.clear()
+}
+
 export function PreviewView({
   model,
   view,
   active,
-  restored,
+  reloadAt,
   onClose,
-}: { model: AppModel; view: Preview; active: boolean; restored: boolean; onClose: () => void }) {
+}: {
+  model: AppModel
+  view: Preview
+  active: boolean
+  restored: boolean
+  reloadAt?: number | string
+  onClose: () => void
+}) {
   useLocale()
   const touch = isTouch()
   const host = useRef<HTMLDivElement>(null)
-  const data = usePreviewData(model, view, active)
+  const scroller = useRef<HTMLDivElement>(null)
+  const scrollKey = `${view.taskId}\0${view.path}\0${view.scope}\0${view.file ? "file" : "diff"}`
+  const restoredScrollFor = useRef<string | null>(null)
+  const data = usePreviewData(model, view, active, reloadAt)
   const controls = usePreviewControls({ model, view, data, touch, host, onClose })
 
-  const mounted = useRef(false)
-  useEffect(() => {
-    if (active && (mounted.current || !restored)) host.current?.focus()
-    mounted.current = true
-  }, [active, restored])
+  useLayoutEffect(() => {
+    const el = scroller.current
+    if (!el || !data.loaded || restoredScrollFor.current === scrollKey) return
+    restoredScrollFor.current = scrollKey
+    const saved = readPreviewScroll(scrollKey)
+    if (saved > 0) el.scrollTop = saved
+  }, [data.loaded, scrollKey])
 
   return (
     <div
@@ -83,12 +118,16 @@ export function PreviewView({
           onNextComment={data.placed.some(({ at }) => at) ? controls.jumpComment : null}
         />
       )}
-      {data.checkPeers && data.changes?.fresh === data.nonce && data.changes.files.length ? (
-        <DiffOverlap model={model} view={view} files={data.changes.files} refresh={data.reload} />
+      {data.checkPeers && data.changes?.fresh !== undefined && data.changes.files.length ? (
+        <div className={staleClass(data.changes.fresh !== data.nonce)}>
+          <DiffOverlap model={model} view={view} files={data.changes.files} refresh={data.reload} />
+        </div>
       ) : null}
       <div
+        ref={scroller}
         className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto py-1.5 font-mono text-meta/normal"
         onMouseUp={controls.selectDragged}
+        onScroll={(e) => writePreviewScroll(scrollKey, e.currentTarget.scrollTop)}
       >
         {!data.loaded && <Pending rows={12} row="h-5" className="px-3" />}
         {data.loaded && (
@@ -132,7 +171,6 @@ export function PreviewView({
                     i === controls.hi && (
                       <DiffRowActions
                         showRange={touch && controls.anchor === null}
-                        ranged={controls.anchor !== null}
                         onComment={controls.composer.add}
                         onRange={() => controls.setAnchor(controls.cursor)}
                         onAsk={controls.askInChat}

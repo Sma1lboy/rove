@@ -5,8 +5,10 @@ import { botOwners } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel, Visit } from "../model.ts"
 import { projectName } from "../rail/rail.ts"
+import { enterWorkspace } from "../shell/layout.ts"
+import { scheduleWorkspaceFocus } from "../shell/pane-focus.ts"
 import { useStore } from "../store.ts"
-import { type MenuItem, closeDialog } from "../ui.ts"
+import { type MenuItem, closeDialogWithoutRestore } from "../ui.ts"
 import { openRoutineEpisode, updateEpisode } from "./inbox-open.ts"
 import type { PeekMode } from "./inbox-peek.tsx"
 import { availableAttention, isRoutineState, sortAttention } from "./inbox.ts"
@@ -130,7 +132,7 @@ function buildPeek(
   return { id: card.key, tabId, mode, ...(gates ? { gates } : {}) }
 }
 
-export function useInbox(model: AppModel, botId?: string) {
+export function useInbox(model: AppModel, botId?: string, opts?: { readonly onNavigate?: () => void }) {
   const payload = useStore(model.tasks)
   const visits = useStore(model.visits)
   const tabs = useStore(model.tabs)
@@ -151,16 +153,23 @@ export function useInbox(model: AppModel, botId?: string) {
   const cards = [...attention, ...recent]
 
   const [peeked, setPeeked] = useState<string | null>(null)
+  const closePeek = () => setPeeked(null)
   const togglePeek = (card: Card) => {
     if (card.attention && peeked !== card.key) void updateEpisode(model, card.attention)
     setPeeked(peeked === card.key ? null : card.key)
   }
   const openTab = (card: Card) => {
-    if (card.attention && isRoutineState(card.attention.state)) return openRoutineEpisode(model, card.attention)
+    if (card.attention && isRoutineState(card.attention.state)) {
+      opts?.onNavigate?.()
+      return openRoutineEpisode(model, card.attention)
+    }
     if (card.attention) void updateEpisode(model, card.attention)
     if (card.taskId && tasks.has(card.taskId)) {
+      opts?.onNavigate?.()
+      closeDialogWithoutRestore()
       model.select(card.taskId, card.tabId)
-      closeDialog()
+      enterWorkspace()
+      scheduleWorkspaceFocus()
     }
   }
   const canHandle = (card: Card) =>
@@ -203,6 +212,7 @@ export function useInbox(model: AppModel, botId?: string) {
     open,
     openTab,
     peeked,
+    closePeek,
     togglePeek,
     ack,
     ackAll,

@@ -56,7 +56,9 @@ function openUsage() {
 
 function above(slot: HTMLElement | null): CSSProperties {
   const box = slot?.getBoundingClientRect()
-  return box ? { left: Math.max(8, box.left), bottom: window.innerHeight - box.top + 4 } : {}
+  if (!box) return {}
+  const maxLeft = Math.max(8, window.innerWidth - 300)
+  return { left: Math.max(8, Math.min(box.left, maxLeft)), bottom: window.innerHeight - box.top + 4 }
 }
 
 export function QuotaAccounts({
@@ -162,7 +164,9 @@ export function UsageChips({
       aria-busy={quota.stale || undefined}
       onKeyDown={(e) => {
         if (e.key !== "Escape" || !open) return
+        e.preventDefault()
         e.stopPropagation()
+        e.nativeEvent.stopImmediatePropagation()
         setPhase(leave)
       }}
     >

@@ -110,7 +110,7 @@ function WebTerminal(props: TerminalViewProps) {
           engineProtocol: props.engineProtocol,
           cancelled: () => cancelled,
           shown: () => latest.current.shown !== false,
-          focusOnMount: latest.current.focused !== false && !quietNow.current,
+          focusOnMount: latest.current.focused !== false && latest.current.shown !== false && !quietNow.current,
         },
         {
           setNotice,
@@ -209,9 +209,15 @@ function WebTerminal(props: TerminalViewProps) {
     }
   }, [handle, client, taskId, tabId, leafId])
 
+  const shouldFocus = props.focused === true && props.shown !== false && !quiet
   useEffect(() => {
-    if (props.focused && !quiet && handle && document.activeElement !== handle.term.textarea) handle.term.focus()
-  }, [props.focused, quiet, handle])
+    if (!handle) return
+    if (shouldFocus) {
+      if (document.activeElement !== handle.term.textarea) handle.term.focus()
+    } else if (props.shown === false && document.activeElement === handle.term.textarea) {
+      handle.term.blur()
+    }
+  }, [shouldFocus, props.shown, handle])
 
   const ownSession = !leafId || leafId === "leaf-1"
   const [answered, setAnswered] = useState<number | null>(null)

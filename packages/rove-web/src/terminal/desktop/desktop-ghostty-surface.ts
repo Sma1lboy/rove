@@ -73,7 +73,11 @@ export function useGhosttySurface(args: {
     const id = surfaceIdRef.current
     if (!bridge || !id) return
     bridge.setVisible(id, shown && !document.hidden)
-  }, [shown, surfaceIdRef])
+    if (!shown) {
+      bridge.setFocus(id, false)
+      if (imeRef.current && document.activeElement === imeRef.current) imeRef.current.blur()
+    }
+  }, [shown, surfaceIdRef, imeRef])
 
   useEffect(() => {
     const host = hostRef.current
@@ -84,7 +88,7 @@ export function useGhosttySurface(args: {
     const rect = host.getBoundingClientRect()
     hostRectRef.current = { left: rect.left, top: rect.top }
     const scale0 = window.devicePixelRatio || 2
-    const focusedOnMount = latest.current.focused !== false && !quietNow.current
+    const focusedOnMount = latest.current.focused !== false && shownRef.current && !quietNow.current
     const leased = leaseGhosttySurface({
       bridge,
       expected,

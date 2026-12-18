@@ -16,6 +16,7 @@ import {
   specificity,
 } from "../shell/commands.ts"
 import { openHelp } from "../shell/help-view.tsx"
+import { openCommandPalette } from "../shell/open-actions.ts"
 import { focusPane } from "../shell/pane-focus.ts"
 import { jumpToAlertPane, jumpToNextAlertPane, splitAlertsOf } from "../split/split-attention-store.ts"
 import { isSplit } from "../split/split-model.ts"
@@ -75,6 +76,7 @@ const unsplit = (model: AppModel): boolean => {
 }
 
 const COMMANDS: readonly WebCommand[] = [
+  { id: "palette.open", chords: ["cmd+k", "ctrl+k"], prefix: false, run: (model) => openCommandPalette(model) },
   { id: "help.open", chords: ["f1"], prefix: false, run: openHelp },
   { id: "focus.next", chords: ["f4"], prefix: false, run: () => focusPane(1) },
   {
@@ -134,9 +136,10 @@ export function useWorkspaceKeys(model: AppModel): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = typingInField(e.target)
-      if (dialog.get() || (typing && !(MAC_DESKTOP && e.metaKey))) return
+      const paletteChord = (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k"
+      if (dialog.get() || (typing && !(MAC_DESKTOP && e.metaKey) && !paletteChord)) return
       const open = page.get()
-      if (open === "worktrees") return
+      if (open === "worktrees" && !paletteChord) return
       const surface = currentSurface() ?? (inTask(model) ? "workspace" : "sidebar")
       const { taskId: taskNow } = model.selection.get()
       if (

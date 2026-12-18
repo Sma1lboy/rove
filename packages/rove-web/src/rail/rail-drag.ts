@@ -181,12 +181,13 @@ export function useRowDrag(
   enabled: boolean,
   railSortNow: SortMode,
   sortOf: (task: TaskRow) => SortMode | null,
+  rowOrderKey: string,
 ) {
   const [drag, setDrag] = useState<Drag | null>(null)
   const land = useRef<() => void>(() => setDrag(null))
   const { settling, settle } = useDropSettle(tasks, () => land.current())
   const railBody = useRef<Element | null>(null)
-  useRowSlide(tasks, drag !== null || settling)
+  useRowSlide(rowOrderKey, drag !== null || settling)
   const live = useRef<Drag | null>(null)
   const shown = useRef<readonly NavRow[]>([])
   const slots = useRef(new Map<string, RowSlot>())

@@ -87,6 +87,29 @@ export function digitRow(key: string, count: number): number | null {
   return index < count ? index : null
 }
 
+export function canDismissNewSession(
+  e: {
+    readonly key: string
+    readonly keyCode?: number
+    readonly defaultPrevented: boolean
+    readonly isComposing: boolean
+    readonly altKey: boolean
+    readonly ctrlKey: boolean
+    readonly metaKey: boolean
+    readonly shiftKey: boolean
+  },
+  state: {
+    readonly empty: boolean
+    readonly busy: boolean
+    readonly overlayOpen: boolean
+    readonly targetHasText: boolean
+  },
+): boolean {
+  if (e.key !== "Escape" || e.defaultPrevented || e.isComposing || e.keyCode === 229) return false
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return false
+  return state.empty && !state.busy && !state.overlayOpen && !state.targetHasText
+}
+
 export interface StartRepo {
   readonly repo: string
   readonly baseRef: string

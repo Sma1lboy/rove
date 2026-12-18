@@ -124,19 +124,7 @@ export function WorktreesView({ model }: { model: AppModel }) {
       refetch()
     } catch (err) {
       setRemoving((paths) => paths.filter((p) => p !== row.path))
-      const code = err && typeof err === "object" && "code" in err ? err.code : null
-      if (!force && code === "DIRTY_WORKTREE") {
-        dialog.set(
-          <ConfirmDialog
-            title={w.delete.forceTitle}
-            body={`${fill(w.delete.forceBody, { branch: row.branch || row.path })}\n\n${fill(w.delete.forceReason, { reason: errorText(err) })}`}
-            confirmLabel={w.delete.button}
-            onConfirm={() => remove(row, true)}
-          />,
-        )
-        return
-      }
-      toast(fill(w.delete.failed, { error: errorText(err) }), "error")
+      throw err
     }
   }
 
@@ -146,8 +134,14 @@ export function WorktreesView({ model }: { model: AppModel }) {
         title={w.delete.confirmTitle}
         body={fill(w.delete.confirmBody, { branch: row.branch || row.path })}
         confirmLabel={w.delete.button}
-        onConfirm={async () => {
-          void remove(row, false)
+        onConfirm={() => remove(row, false)}
+        escalate={{
+          when: (err) => Boolean(err && typeof err === "object" && "code" in err && err.code === "DIRTY_WORKTREE"),
+          title: w.delete.forceTitle,
+          body: (err) =>
+            `${fill(w.delete.forceBody, { branch: row.branch || row.path })}\n\n${fill(w.delete.forceReason, { reason: errorText(err) })}`,
+          label: w.delete.button,
+          run: () => remove(row, true),
         }}
       />,
     )

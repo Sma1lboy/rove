@@ -8,6 +8,7 @@ import {
   focusAfterText,
   focusOwner,
   overlayOpen,
+  registerChatInterrupt,
   typingGoesToComposer,
 } from "../../keys/esc-interrupt.ts"
 import { isTouch } from "../../keys/key-hints.ts"
@@ -83,11 +84,18 @@ export function TermComposer({
   const { attachments, attach, remove, ready, clear } = useAttachments(
     model,
     (message) => toast(message, "error"),
-    chat ? `rove.web.attach.${key}` : undefined,
+    `rove.web.attach.${key}`,
     taskId,
   )
   const field = useRef<HTMLTextAreaElement>(null)
   const submitting = useRef(false)
+  const running = turn === "running" || live?.working === true
+  const empty = text.trim() === "" && attachments.length === 0
+  const interruptRef = useRef<() => boolean>(() => false)
+  useEffect(() => {
+    if (!chat || !local) return
+    return registerChatInterrupt(() => interruptRef.current())
+  }, [chat, local])
   useEffect(() => {
     if (!lead || !local) return
     const owner = () => focusOwner(document.activeElement instanceof HTMLElement ? document.activeElement : null)
@@ -198,8 +206,8 @@ export function TermComposer({
       heard.current = null
       return true
     } catch (err) {
-      if (!chat) toast(sendError(err), "error")
-      return chat
+      if (!released) toast(sendError(err), "error")
+      return chat && released
     } finally {
       if (!released) {
         submitting.current = false
@@ -230,8 +238,11 @@ export function TermComposer({
       field.current?.focus()
     } else toast(t("chatbar.queuePasting"), "error")
   }
-  const running = turn === "running" || live?.working === true
-  const empty = text.trim() === "" && attachments.length === 0
+  interruptRef.current = () => {
+    if (!running || stopping || !empty) return false
+    void stop()
+    return true
+  }
   const gates = chat ? (payload?.gates ?? []).filter((gate) => gate.status === "open" && gate.taskId === taskId) : []
   const onFiles = attach
   const talk = {
@@ -318,6 +329,16 @@ export function TermComposer({
                   {!voiceFirst && (
                     <DictationButton {...talk} look={chatMic} face={(state) => <MicFace state={state} />} />
                   )}
+                  {running && !empty && (
+                    <SendOrStop
+                      stops
+                      ready={false}
+                      busy={stopping}
+                      sendLabel=""
+                      stopLabel={t("chatbar.stop")}
+                      onStop={() => void stop()}
+                    />
+                  )}
                   <SendOrStop
                     stops={running && empty}
                     ready={!empty}
@@ -365,6 +386,24 @@ export function TermComposer({
       layer={badges.layer}
       onKeyDown={(e) => {
         if (picker.onKeyDown(e)) return
+        if (
+          chat &&
+          running &&
+          !stopping &&
+          empty &&
+          e.key === "Escape" &&
+          !e.defaultPrevented &&
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !e.altKey &&
+          !e.shiftKey &&
+          !composing(e) &&
+          !overlayOpen()
+        ) {
+          e.preventDefault()
+          void stop()
+          return
+        }
         if (chat && e.key === "Enter" && (e.metaKey || e.ctrlKey) && !composing(e)) {
           e.preventDefault()
           void send(text, true)

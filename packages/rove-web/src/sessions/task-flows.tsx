@@ -24,6 +24,7 @@ const LAND_CONFLICT = /LAND_CONFLICT/
 const MAIN_DIRTY = /MAIN_CHECKOUT_DIRTY/
 const SYNC_CONFLICT = /SYNC_CONFLICT(?:: )?(.*)/
 const SYNC_DIRTY = /SYNC_WORKTREE_DIRTY(?:: )?(.*)/
+const landingTasks = new Set<string>()
 
 export function landErrorText(err: unknown): string {
   const msg = errorText(err)
@@ -41,12 +42,16 @@ export async function landFlow(
     publishFlow(model, task, task.machine.label, onLanded)
     return
   }
+  if (landingTasks.has(task.id)) return
+  landingTasks.add(task.id)
   let probe: LandPreflight
   try {
     probe = await model.client.request<LandPreflight>("task.landPreflight", { taskId: task.id })
   } catch (err) {
     toast(tc("worktrees", "land.failed", { error: errorText(err) }), "error")
     return
+  } finally {
+    landingTasks.delete(task.id)
   }
   if (probe.refusal) {
     toast(
@@ -202,22 +207,6 @@ export function deleteTaskDialog(
     model.act("task.delete", { taskId: task.id, ...opts }).then(() => {})
   const forceBody = (err: unknown) =>
     `${tc("worktrees", "delete.forceBody", { branch: task.branch || task.title })}\n\n${tc("worktrees", "delete.forceReason", { reason: errorText(err).replace(`task ${task.id} `, "") })}`
-  const start = async (opts: { readonly force?: true; readonly cascade?: true }) => {
-    remove(opts).catch((err) => {
-      if (opts.force || !(err instanceof BridgeRequestError) || err.code !== "DIRTY_WORKTREE") {
-        toast(errorText(err), "error")
-        return
-      }
-      dialog.set(
-        <ConfirmDialog
-          title={tc("tasks", "confirm.forceDeleteTitle", { title: task.label })}
-          body={forceBody(err)}
-          confirmLabel={tc("tasks", "confirm.forceDeleteConfirm")}
-          onConfirm={() => start({ ...opts, force: true })}
-        />,
-      )
-    })
-  }
   return (
     <ConfirmDialog
       title={
@@ -227,10 +216,17 @@ export function deleteTaskDialog(
       }
       body={hasChildren ? tc("tasks", "confirm.childrenBody") : deleteBody(model, task)}
       confirmLabel={tc("tasks", hasChildren ? "confirm.childrenPromote" : "confirm.deleteConfirm")}
-      onConfirm={() => start({})}
+      onConfirm={() => remove({})}
       {...(hasChildren
-        ? { secondary: { label: tc("tasks", "confirm.childrenCascade"), onConfirm: () => start({ cascade: true }) } }
+        ? { secondary: { label: tc("tasks", "confirm.childrenCascade"), onConfirm: () => remove({ cascade: true }) } }
         : {})}
+      escalate={{
+        when: (err) => err instanceof BridgeRequestError && err.code === "DIRTY_WORKTREE",
+        title: tc("tasks", "confirm.forceDeleteTitle", { title: task.label }),
+        body: forceBody,
+        label: tc("tasks", "confirm.forceDeleteConfirm"),
+        run: (secondary) => remove(secondary ? { cascade: true, force: true } : { force: true }),
+      }}
     />
   )
 }
@@ -246,6 +242,13 @@ export async function archiveFlow(
     await model.act("task.archive", { taskId: task.id, archived, ...opts })
     toast(tc("tasks", archived ? doneKey : "archive.restored", { title }))
   }
+  const busyEscalate = (optsFor: (secondary: boolean) => { readonly promote?: true }) => ({
+    when: (err: unknown) => archived && err instanceof BridgeRequestError && err.code === "TASK_BUSY",
+    title: tc("tasks", "archive.busyTitle"),
+    body: () => tc("tasks", "archive.busyBody", { title }),
+    label: tc("tasks", "archive.busyConfirm"),
+    run: (secondary: boolean) => run({ ...optsFor(secondary), force: true }),
+  })
   const attempt = async (opts: { readonly promote?: true }) => {
     try {
       await run(opts)
@@ -272,7 +275,8 @@ export async function archiveFlow(
         title={tc("tasks", "confirm.archiveSandboxTitle", { title })}
         body={tc("tasks", "confirm.archiveSandboxBody", { machine: box.alias })}
         confirmLabel={tc("tasks", "confirm.archiveSandboxConfirm")}
-        onConfirm={async () => void attempt({})}
+        onConfirm={() => run({})}
+        escalate={busyEscalate(() => ({}))}
       />,
     )
   if (children.length === 0) return attempt({})
@@ -281,8 +285,9 @@ export async function archiveFlow(
       title={tc("tasks", "confirm.childrenTitle", { title, count: String(children.length) })}
       body={tc("tasks", "confirm.archiveChildrenBody")}
       confirmLabel={tc("tasks", "confirm.childrenPromote")}
-      onConfirm={async () => void attempt({ promote: true })}
-      secondary={{ label: tc("tasks", "confirm.archiveChildrenAll"), onConfirm: async () => void attempt({}) }}
+      onConfirm={() => run({ promote: true })}
+      secondary={{ label: tc("tasks", "confirm.archiveChildrenAll"), onConfirm: () => run({}) }}
+      escalate={busyEscalate((secondary) => (secondary ? {} : { promote: true }))}
     />,
   )
 }

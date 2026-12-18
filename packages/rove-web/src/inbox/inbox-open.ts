@@ -1,6 +1,6 @@
 import type { AttentionRow } from "rove-bridge/protocol"
 import type { AppModel } from "../model.ts"
-import { closeDialog, page, routineFocus, toast } from "../ui.ts"
+import { closeDialogWithoutRestore, page, routineFocus, toast } from "../ui.ts"
 
 export async function updateEpisode(
   model: AppModel,
@@ -16,7 +16,7 @@ export async function updateEpisode(
 
 export function openRoutineEpisode(model: AppModel, row: AttentionRow): void {
   void updateEpisode(model, row)
-  closeDialog()
+  closeDialogWithoutRestore()
   routineFocus.set(row.automationId ?? null)
   page.set("routines")
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import type { DiffFileRow as ChangedFile } from "rove-bridge/protocol"
 import { BridgeRequestError } from "../bridge.ts"
 import { useDiffBase } from "../diff/diff-base.ts"
@@ -26,8 +26,26 @@ import { type Loaded, diffCacheId, diffParams, load } from "./preview-load.ts"
 
 const NO_ROWS: DiffRow[] = []
 const DIFF_FRESH_MS = 3_000
+const MAX_FOLD_MEMORY = 50
+const foldMemory = new Map<string, ReadonlyMap<string, boolean>>()
 
-export function usePreviewData(model: AppModel, view: Preview, active: boolean) {
+function readFoldMemory(key: string): ReadonlyMap<string, boolean> {
+  const hit = foldMemory.get(key)
+  if (!hit) return new Map()
+  foldMemory.delete(key)
+  foldMemory.set(key, hit)
+  return hit
+}
+
+function writeFoldMemory(key: string, next: ReadonlyMap<string, boolean>): void {
+  foldMemory.delete(key)
+  foldMemory.set(key, next)
+  if (foldMemory.size <= MAX_FOLD_MEMORY) return
+  const oldest = foldMemory.keys().next().value
+  if (oldest !== undefined) foldMemory.delete(oldest)
+}
+
+export function usePreviewData(model: AppModel, view: Preview, active: boolean, reloadAt?: number | string) {
   const [ws, setWs] = useState(loadIgnoreWs)
   const [marks, setMarks] = useState(loadMarks)
   const [pickedBase, pickBase] = useDiffBase(view)
@@ -40,6 +58,7 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean) 
   const params = diffParams(view, { file, ws, base: custom, turn })
   const cacheId = diffCacheId(model, view.taskId)
   const cached = { ...params, taskId: cacheId }
+  const foldKey = `${view.taskId}\0${view.path}\0${view.scope}`
   const [loaded, setLoaded] = useState<Loaded | null>(() => {
     const last = lastReply<unknown>(model, "diff.file", cached)
     return last === undefined ? null : load(last, view.path, foreign)
@@ -53,10 +72,51 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean) 
   const [changes, setChanges] = useState<{ base: string | null; files: ChangedFile[]; fresh?: number } | undefined>(
     () => lastReply<{ base: string | null; files: ChangedFile[] }>(model, "diff.files", { taskId: cacheId }),
   )
-  const [foldChoice, setFoldChoice] = useState<ReadonlyMap<string, boolean>>(new Map())
+  const [foldChoice, setFoldChoiceState] = useState<ReadonlyMap<string, boolean>>(() => readFoldMemory(foldKey))
   const [nonce, setNonce] = useState(0)
+  const prevAsked = useRef(asked)
+  const prevFoldKey = useRef(foldKey)
   const c = model.client
   const connState = useStore(c.conn).state
+  const task = useStore(model.tasks)?.tasks.find((row) => row.id === view.taskId)
+  const taskChangeKey = JSON.stringify(task?.changes ?? null)
+  const turnKind = task?.rowStatus?.kind ?? "idle"
+  const cueRef = useRef({
+    taskId: view.taskId,
+    changeKey: taskChangeKey,
+    turnKind,
+    reloadAt,
+  })
+
+  if (prevAsked.current !== asked) {
+    prevAsked.current = asked
+    const hit = lastReply<unknown>(model, "diff.file", cached)
+    if (hit !== undefined) setLoaded(load(hit, view.path, foreign))
+  }
+
+  if (prevFoldKey.current !== foldKey) {
+    prevFoldKey.current = foldKey
+    setFoldChoiceState(readFoldMemory(foldKey))
+  }
+
+  useEffect(() => {
+    const prev = cueRef.current
+    cueRef.current = { taskId: view.taskId, changeKey: taskChangeKey, turnKind, reloadAt }
+    if (prev.taskId !== view.taskId) return
+    const changed = prev.changeKey !== taskChangeKey
+    const wasActive = prev.turnKind === "busy" || prev.turnKind === "running"
+    const isActive = turnKind === "busy" || turnKind === "running"
+    const finishedTurn = wasActive && !isActive
+    const pushedReload = prev.reloadAt !== reloadAt
+    if (changed || finishedTurn || pushedReload) setNonce((n) => n + 1)
+  }, [view.taskId, taskChangeKey, turnKind, reloadAt])
+
+  const setFoldChoice = (update: (cur: ReadonlyMap<string, boolean>) => ReadonlyMap<string, boolean>) =>
+    setFoldChoiceState((cur) => {
+      const next = update(cur)
+      writeFoldMemory(foldKey, next)
+      return next
+    })
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: nonce is the reload trigger.
   useEffect(() => {

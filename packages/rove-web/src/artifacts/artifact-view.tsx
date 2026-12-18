@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { BridgeRequestError } from "../bridge.ts"
 import { t, useLocale } from "../i18n/index.ts"
+import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { fill } from "../mods/pages-kit.ts"
+import { useMode } from "../sessions/task-colors.ts"
 import { MarkdownView } from "../transcript/markdown-view.tsx"
+import { ARTIFACT_FRAME } from "../ui/panel.ts"
 import { Pending, staleClass } from "../ui/stale.tsx"
 import { LINK, PLACEHOLDER_LINE } from "../ui/text.ts"
 import { ArtifactNotesBar } from "./artifact-notes-bar.tsx"
@@ -16,8 +19,32 @@ interface FileReply {
 
 type Load =
   | { readonly kind: "loading" }
-  | { readonly kind: "ready"; readonly file: FileReply }
-  | { readonly kind: "failed"; readonly text: string }
+  | { readonly kind: "ready"; readonly key: string; readonly file: FileReply; readonly stale: boolean }
+  | { readonly kind: "failed"; readonly key: string; readonly text: string }
+
+const FILE_FRESH_MS = 5_000
+const MAX_SCROLL_MEMORY = 50
+const artifactScrollMemory = new Map<string, number>()
+
+export function readArtifactScroll(key: string): number {
+  const hit = artifactScrollMemory.get(key)
+  if (hit === undefined) return 0
+  artifactScrollMemory.delete(key)
+  artifactScrollMemory.set(key, hit)
+  return hit
+}
+
+export function writeArtifactScroll(key: string, top: number): void {
+  artifactScrollMemory.delete(key)
+  artifactScrollMemory.set(key, top)
+  if (artifactScrollMemory.size <= MAX_SCROLL_MEMORY) return
+  const oldest = artifactScrollMemory.keys().next().value
+  if (oldest !== undefined) artifactScrollMemory.delete(oldest)
+}
+
+export function clearArtifactScroll(): void {
+  artifactScrollMemory.clear()
+}
 
 function failure(err: unknown): string {
   if (err instanceof BridgeRequestError) {
@@ -33,19 +60,47 @@ function failure(err: unknown): string {
   return fill(t("artifact.failed"), { error: err instanceof Error ? err.message : String(err) })
 }
 
-function useFile(model: AppModel, taskId: string, path: string, changeKey: string): Load {
-  const [load, setLoad] = useState<Load>({ kind: "loading" })
-  // biome-ignore lint/correctness/useExhaustiveDependencies: changeKey is a refetch trigger
+function useFile(model: AppModel, taskId: string, path: string, reloadAt?: number | string): Load {
+  const key = `${taskId}\0${path}`
+  const [load, setLoad] = useState<Load>(() => {
+    const cached = lastReply<FileReply>(model, "file.read", { taskId, path })
+    return cached ? { kind: "ready", key, file: cached, stale: false } : { kind: "loading" }
+  })
+  const prevRef = useRef({ key, reloadAt })
+  const switched = prevRef.current.key !== key
+  const reloaded = !switched && prevRef.current.reloadAt !== reloadAt
+
+  if (switched) {
+    prevRef.current = { key, reloadAt }
+    const cached = lastReply<FileReply>(model, "file.read", { taskId, path })
+    if (cached) setLoad({ kind: "ready", key, file: cached, stale: false })
+    else if (load.kind === "ready") setLoad({ ...load, stale: true })
+    else setLoad({ kind: "loading" })
+  }
+
   useEffect(() => {
+    prevRef.current = { key, reloadAt }
     let live = true
-    model.client.request<FileReply>("file.read", { taskId, path }).then(
-      (file) => live && setLoad({ kind: "ready", file }),
-      (err) => live && setLoad({ kind: "failed", text: failure(err) }),
+    requestRemembered<FileReply>(
+      model,
+      "file.read",
+      { taskId, path },
+      reloaded ? undefined : { freshMs: FILE_FRESH_MS },
+    ).then(
+      (file) => {
+        if (!live) return
+        setLoad((prev) =>
+          prev.kind === "ready" && prev.key === key && prev.file.base64 === file.base64 && !prev.stale
+            ? prev
+            : { kind: "ready", key, file, stale: false },
+        )
+      },
+      (err) => live && setLoad({ kind: "failed", key, text: failure(err) }),
     )
     return () => {
       live = false
     }
-  }, [model, taskId, path, changeKey])
+  }, [model, taskId, path, key, reloadAt, reloaded])
   return load
 }
 
@@ -58,7 +113,13 @@ export function useBlobUrl(base64: string | null, type: string): string | null {
   return url
 }
 
-type ViewProps = { model: AppModel; taskId: string; path: string; kind: ArtifactKind; changeKey: string }
+type ViewProps = {
+  model: AppModel
+  taskId: string
+  path: string
+  kind: ArtifactKind
+  reloadAt?: number | string
+}
 
 export function ArtifactView(props: ViewProps) {
   return (
@@ -69,18 +130,50 @@ export function ArtifactView(props: ViewProps) {
   )
 }
 
-function ArtifactBody({ model, taskId, path, kind, changeKey }: ViewProps) {
+function ArtifactBody({ model, taskId, path, kind, reloadAt }: ViewProps) {
   useLocale()
-  const load = useFile(model, taskId, path, changeKey)
-  const base64 =
-    load.kind === "ready" && (kind === "svg" || kind === "image" || kind === "pdf") ? load.file.base64 : null
-  const url = useBlobUrl(base64, kind === "md" || kind === "html" ? "" : blobType(kind, path))
+  const mode = useMode()
+  const load = useFile(model, taskId, path, reloadAt)
+  const scrollKey = `${taskId}\0${path}`
+  const scroller = useRef<HTMLDivElement>(null)
+  const restoredFor = useRef<string | null>(null)
+  const readyBase64 = load.kind === "ready" ? load.file.base64 : null
+  const readyStale = load.kind === "ready" && load.stale
+  const blobBase64 = readyBase64 !== null && (kind === "svg" || kind === "image" || kind === "pdf") ? readyBase64 : null
+  const url = useBlobUrl(blobBase64, kind === "md" || kind === "html" ? "" : blobType(kind, path))
+  const decodedText = useMemo(
+    () => (readyBase64 !== null && (kind === "md" || kind === "html") ? textOf(readyBase64) : null),
+    [readyBase64, kind],
+  )
+  const srcDoc = useMemo(
+    () => (decodedText !== null && kind === "html" ? htmlDocument(decodedText, mode) : undefined),
+    [decodedText, kind, mode],
+  )
+  const [frameReady, setFrameReady] = useState(false)
+  const prevSrcDoc = useRef<string | undefined>(srcDoc)
+  if (prevSrcDoc.current !== srcDoc) {
+    prevSrcDoc.current = srcDoc
+    if (frameReady) setFrameReady(false)
+  }
+
+  useLayoutEffect(() => {
+    const el = scroller.current
+    if (!el || load.kind !== "ready" || restoredFor.current === scrollKey) return
+    restoredFor.current = scrollKey
+    const saved = readArtifactScroll(scrollKey)
+    if (saved > 0) el.scrollTop = saved
+  }, [load.kind, scrollKey])
+
   if (load.kind === "loading") return <Pending rows={6} className="px-3 py-2" />
   if (load.kind === "failed") return <p className={`${PLACEHOLDER_LINE} text-error`}>{load.text}</p>
   if (kind === "md") {
     return (
-      <div className={`min-h-0 flex-1 overflow-auto px-3 py-2 ${staleClass(false)}`}>
-        <MarkdownView source={textOf(load.file.base64)} />
+      <div
+        ref={scroller}
+        className={`min-h-0 flex-1 overflow-auto px-3 py-2 ${staleClass(readyStale)}`}
+        onScroll={(e) => writeArtifactScroll(scrollKey, e.currentTarget.scrollTop)}
+      >
+        <MarkdownView source={decodedText ?? ""} />
       </div>
     )
   }
@@ -89,9 +182,9 @@ function ArtifactBody({ model, taskId, path, kind, changeKey }: ViewProps) {
       <iframe
         title={path}
         sandbox=""
-        srcDoc={htmlDocument(textOf(load.file.base64))}
-        style={{ colorScheme: "light", background: "#fff" }}
-        className="min-h-0 w-full flex-1 border-none"
+        srcDoc={srcDoc}
+        onLoad={() => setFrameReady(true)}
+        className={`${ARTIFACT_FRAME} ${frameReady ? "opacity-100" : "opacity-0"}`}
       />
     )
   }
@@ -107,7 +200,11 @@ function ArtifactBody({ model, taskId, path, kind, changeKey }: ViewProps) {
     )
   }
   return (
-    <div className={`min-h-0 flex-1 overflow-auto p-3 ${staleClass(false)}`}>
+    <div
+      ref={scroller}
+      className={`min-h-0 flex-1 overflow-auto p-3 ${staleClass(readyStale)}`}
+      onScroll={(e) => writeArtifactScroll(scrollKey, e.currentTarget.scrollTop)}
+    >
       <img src={url} alt={path} className="max-w-full" />
     </div>
   )

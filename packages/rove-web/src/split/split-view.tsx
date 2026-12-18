@@ -162,12 +162,12 @@ export function SplitPane({
               engineExit={box.id === "leaf-1" ? engineExit : null}
               usageLimit={box.id === "leaf-1" ? usageLimit : null}
               engineProtocol={box.id === "leaf-1" ? (tab.engineProtocol ?? undefined) : undefined}
-              composer={tab.kind === "engine" && box.id === "leaf-1"}
+              composer={shown && tab.kind === "engine" && box.id === "leaf-1"}
               shown={shown}
               taskId={taskId}
               tabId={tab.id}
               leafId={box.id}
-              focused={isActive}
+              focused={shown && isActive}
               onActivate={() => {
                 acknowledgePaneFocus(model, taskId, tab.id, box.id)
                 if (split) setActiveLeaf(taskId, tab.id, split, box.id)

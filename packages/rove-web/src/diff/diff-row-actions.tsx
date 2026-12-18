@@ -6,7 +6,6 @@ import { Mark } from "../ui/glyph.tsx"
 
 export function DiffRowActions(props: {
   showRange: boolean
-  ranged: boolean
   onComment: () => void
   onRange: () => void
   onAsk: () => void
@@ -34,19 +33,17 @@ export function DiffRowActions(props: {
           {t("review.range")}
         </Button>
       )}
-      {props.ranged && (
-        <Button
-          variant="floating"
-          title={t("preview.askInChatHint")}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={(e) => {
-            e.stopPropagation()
-            props.onAsk()
-          }}
-        >
-          {t("preview.askInChat")}
-        </Button>
-      )}
+      <Button
+        variant="floating"
+        title={t("preview.askInChatHint")}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={(e) => {
+          e.stopPropagation()
+          props.onAsk()
+        }}
+      >
+        {t("preview.askInChat")}
+      </Button>
     </div>
   )
 }

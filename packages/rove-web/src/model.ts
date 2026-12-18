@@ -56,6 +56,7 @@ export class AppModel {
   private tabScope: Set<string> | null = new Set()
   private readonly tabSets = new Map<string, string>()
   private readonly tabReads = new Map<string, number>()
+  private readonly lastTabByTask = new Map<string, string>()
   private batchTabsSupported = true
   private syncing: Promise<void> | null = null
   private served: TasksPayload | null = null
@@ -174,9 +175,19 @@ export class AppModel {
     this.commitSelection(taskId, tabId)
   }
 
+  private rememberedTab(taskId: string, tabs: readonly TabRow[]): string | null {
+    const last = this.lastTabByTask.get(taskId)
+    if (last && tabs.some((tab) => tab.id === last)) return last
+    const hit = this.visits
+      .get()
+      .find((v) => v.taskId === taskId && v.tabId !== null && tabs.some((tab) => tab.id === v.tabId))
+    return hit?.tabId ?? null
+  }
+
   private commitSelection(taskId: string, tabId: string | null): void {
     const tabs = this.tabs.get()[taskId] ?? []
-    const next = { taskId, tabId: tabId ?? preferredTab(tabs)?.id ?? null }
+    const next = { taskId, tabId: tabId ?? this.rememberedTab(taskId, tabs) ?? preferredTab(tabs)?.id ?? null }
+    if (next.tabId) this.lastTabByTask.set(taskId, next.tabId)
     this.selection.set(next)
     localStorage.setItem(SELECTION_KEY, JSON.stringify(next))
     const visits = [
@@ -340,6 +351,7 @@ export class AppModel {
       this.tabs.set(Object.fromEntries(Object.entries(known).filter(([id]) => kept.has(id))))
     }
     for (const id of this.tabSets.keys()) if (!kept.has(id)) this.tabSets.delete(id)
+    for (const id of this.lastTabByTask.keys()) if (!kept.has(id)) this.lastTabByTask.delete(id)
     const changed = listed.filter((task) => {
       const set = Object.keys(task.tabStatus ?? {})
         .sort()

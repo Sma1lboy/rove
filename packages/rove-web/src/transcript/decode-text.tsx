@@ -23,20 +23,23 @@ export function noteTyped(text: string, shown: number, now = Date.now()): void {
 
 export function useTyped(text: string, typeFromMountIfTrue = false): string {
   const shown = useRef(typeFromMountIfTrue ? (typedFrom(text) ?? 0) : text.length)
+  const latest = useRef(text)
+  latest.current = text
   const [, tick] = useState(0)
   if (shown.current > text.length) shown.current = 0
   const behind = shown.current < text.length
   useEffect(() => {
     if (!behind || still()) return
     const timer = window.setInterval(() => {
-      const left = text.length - shown.current
+      const cur = latest.current
+      const left = cur.length - shown.current
       if (left <= 0) return window.clearInterval(timer)
       shown.current += Math.min(left, typedStep(left))
-      noteTyped(text, shown.current)
+      noteTyped(cur, shown.current)
       tick((n) => n + 1)
     }, FRAME_MS)
     return () => window.clearInterval(timer)
-  }, [behind, text])
+  }, [behind])
   return !behind || still() ? text : text.slice(0, shown.current)
 }
 

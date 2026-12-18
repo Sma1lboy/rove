@@ -7,7 +7,7 @@ import { usePullDown } from "./pull-down"
 
 const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches
 
-const SCRIM = "fixed inset-x-0 top-0 z-50 flex h-(--vvh,100dvh) items-end bg-[var(--scrim)]"
+const SCRIM = "fixed inset-x-0 top-(--vvt,0px) z-50 flex h-(--vvh,100dvh) items-end bg-[var(--scrim)]"
 const PANEL =
   "static m-0 flex max-h-[85dvh] w-full max-w-none flex-col rounded-t-lg border-0 p-0 text-inherit bg-card pb-[calc(env(safe-area-inset-bottom)+12px)] shadow-dialog focus:outline-none keyboard:max-h-[calc(var(--vvh,100dvh)-24px)] keyboard:pb-3"
 const HEAD = "flex flex-none touch-none flex-col"
@@ -31,6 +31,7 @@ export function Sheet(props: {
   label: string
   title?: string
   header?: (close: () => void) => ReactNode
+  restoreFocus?: { readonly current: boolean }
   onClose: () => void
   children: (close: () => void) => ReactNode
 }) {
@@ -40,12 +41,14 @@ export function Sheet(props: {
   const scrim = useRef<HTMLDivElement>(null)
   const onClose = useRef(props.onClose)
   onClose.current = props.onClose
+  const restoreFocus = useRef(props.restoreFocus)
+  restoreFocus.current = props.restoreFocus
   const close = () => (reducedMotion() ? onClose.current() : setLeaving(true))
   useEffect(() => {
     const before = document.activeElement
     if (!panel.current?.contains(before)) panel.current?.focus()
     return () => {
-      if (before instanceof HTMLElement && before.isConnected) before.focus()
+      if (restoreFocus.current?.current !== false && before instanceof HTMLElement && before.isConnected) before.focus()
     }
   }, [])
   useEffect(() => {

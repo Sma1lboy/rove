@@ -88,6 +88,7 @@ export interface DesktopTerminalBridge {
   destroy(id: string): Promise<void>
   onEvent(listener: (event: DesktopTerminalEvent) => void): () => void
   onFrame(id: string, listener: () => void): () => void
+  benchViewport?(id: string): Promise<string>
 }
 
 const STORAGE_KEY = "rove.desktop.nativeGhostty"

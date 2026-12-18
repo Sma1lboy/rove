@@ -32,7 +32,13 @@ import {
 } from "./transcript-data.ts"
 import { type EntryActs, entryUnchanged, useEntryActs } from "./transcript-entry.ts"
 import { transcriptTarget } from "./transcript-focus.ts"
-import { dayLabel, staysPinned, useThreadFollowsGrowth, useToolRowSeen } from "./transcript-follow.ts"
+import {
+  dayLabel,
+  scrollToEnd,
+  threadScrollHandlers,
+  useThreadFollowsGrowth,
+  useToolRowSeen,
+} from "./transcript-follow.ts"
 import { ImageRef } from "./transcript-image.tsx"
 import { useLiveChat } from "./transcript-live.tsx"
 import { type TranscriptState, useChatPending, useTranscript } from "./transcript-load.ts"
@@ -307,11 +313,12 @@ export function TranscriptView({
     if (anchor.current) {
       el.scrollTop = anchor.current.top + ((el.firstElementChild?.clientHeight ?? 0) - anchor.current.height)
       anchor.current = null
-    } else if (pinned.current) el.scrollTop = el.scrollHeight
+      lastTop.current = el.scrollTop
+    } else if (pinned.current) scrollToEnd(el, lastTop)
   }, [entries, screen])
 
   const place = useReadingPlace(
-    isBot(task) && footer && ready ? `${task.id}/${engineTab}` : null,
+    ready ? `${task.id}/${tab ?? engineTab ?? ""}` : null,
     thread,
     pinned,
     entries.at(-1)?.index ?? -1,
@@ -319,9 +326,9 @@ export function TranscriptView({
   )
   const float = useRef<HTMLDivElement>(null)
   const shown = state.kind === "ready"
-  useThreadFollowsGrowth(thread, float, pinned, shown)
+  useThreadFollowsGrowth(thread, float, pinned, shown, lastTop)
   const statusSlot = useRef<HTMLDivElement>(null)
-  const toolSeen = useToolRowSeen(thread, float, statusSlot, onTool && !!footer, shown)
+  const toolSeen = useToolRowSeen(thread, float, statusSlot, onTool && !!footer, shown, entries.length)
 
   const older = async () => {
     const el = thread.current
@@ -409,7 +416,7 @@ export function TranscriptView({
 
   const toLatest = () => {
     pinned.current = true
-    thread.current?.scrollTo(0, thread.current.scrollHeight)
+    scrollToEnd(thread.current, lastTop)
     place.note()
   }
   const latest = (away || place.unread) && (
@@ -419,7 +426,7 @@ export function TranscriptView({
   const hello = blank && !live && startedOver
   return (
     <TaskTitlesFrom model={model} taskId={task.id}>
-      <CardHostFor key={isBot(task) ? draft : null} model={model} task={task} tabId={engineTab}>
+      <CardHostFor key={task.id} model={model} task={task} tabId={engineTab}>
         <div
           className={s.CHAT}
           data-tp-part="transcript"
@@ -432,25 +439,17 @@ export function TranscriptView({
               ref={thread}
               className={`${footer ? s.CHAT_THREAD_WIDE : s.CHAT_THREAD} ${arrived ? s.CHAT_ARRIVED : ""} ${loader.paged ? s.CHAT_THREAD_END : ""}`}
               data-tp-part="transcript-thread"
-              onScroll={(e) => {
-                const el = e.currentTarget
-                const below = el.scrollHeight - el.scrollTop - el.clientHeight
-                pinned.current = staysPinned(el, pinned.current, lastTop.current, EDGE_PX)
-                lastTop.current = el.scrollTop
-                setAway(below > AWAY_PX)
-                place.note()
-                if (el.scrollTop < EDGE_PX && canOlder) void older()
-              }}
-              onWheel={(e) => {
-                if (e.deltaY < 0 && e.currentTarget.scrollTop === 0 && canOlder) void older()
-              }}
-              onTouchStart={(e) => {
-                touchY.current = e.touches[0]?.clientY ?? 0
-              }}
-              onTouchMove={(e) => {
-                const pull = (e.touches[0]?.clientY ?? 0) - touchY.current
-                if (pull > 24 && e.currentTarget.scrollTop === 0 && canOlder) void older()
-              }}
+              {...threadScrollHandlers({
+                pinned,
+                lastTop,
+                touchY,
+                edge: EDGE_PX,
+                away: AWAY_PX,
+                setAway,
+                note: place.note,
+                canOlder,
+                older: () => void older(),
+              })}
             >
               <div className={s.CHAT_THREAD_ROWS}>
                 {ready?.older && (

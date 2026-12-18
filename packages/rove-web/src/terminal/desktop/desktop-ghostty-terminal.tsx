@@ -89,11 +89,18 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
     }
   }, [])
 
+  const shouldFocus = props.focused === true && props.shown !== false && !quiet
   useEffect(() => {
-    if (props.focused && !quiet && imeRef.current && document.activeElement !== imeRef.current) {
-      imeRef.current.focus({ preventScroll: true })
+    if (shouldFocus) {
+      if (imeRef.current && document.activeElement !== imeRef.current) {
+        imeRef.current.focus({ preventScroll: true })
+      }
+    } else if (props.shown === false) {
+      if (imeRef.current && document.activeElement === imeRef.current) imeRef.current.blur()
+      const id = surfaceIdRef.current
+      if (id) desktopTerminal()?.setFocus(id, false)
     }
-  }, [props.focused, quiet])
+  }, [shouldFocus, props.shown])
 
   const ownSession = !leafId || leafId === "leaf-1"
   const { revive, answeredExit, usageLimit, dismissLimit, reopen } = useGhosttyRevive({

@@ -11,7 +11,8 @@ export function followVisualViewport(): void {
     return el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))
   }
   const sync = () => {
-    const visible = vv.height * vv.scale
+    const visible = Math.round(vv.height)
+    const offsetTop = Math.max(0, Math.round(vv.offsetTop))
     if (window.innerWidth !== width) {
       width = window.innerWidth
       tallest = 0
@@ -23,6 +24,7 @@ export function followVisualViewport(): void {
     const dialog = moved ? document.querySelector<HTMLElement>(".overlay:not(.is-leaving) .dialog") : null
     const from = dialog?.getBoundingClientRect().top
     root.style.setProperty("--vvh", `${visible}px`)
+    root.style.setProperty("--vvt", `${offsetTop}px`)
     root.toggleAttribute("data-keyboard", keyboard)
     if (dialog && from !== undefined && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       const dy = from - dialog.getBoundingClientRect().top
@@ -34,5 +36,7 @@ export function followVisualViewport(): void {
   vv.addEventListener("resize", sync)
   vv.addEventListener("scroll", sync)
   window.addEventListener("scroll", sync, { passive: true })
+  document.addEventListener("focusin", sync)
+  document.addEventListener("focusout", sync)
   sync()
 }

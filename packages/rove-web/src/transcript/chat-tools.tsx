@@ -25,7 +25,7 @@ import {
 import { useContextPercent } from "./context-percent.ts"
 import { type ModeWant, headlessLive, liveKey, modeName, modeVerdict, wantMode } from "./headless-live.ts"
 import { type Unsent, outbox, queueRead } from "./outbox.tsx"
-import { screenFacts } from "./screen-chat.ts"
+import { hasLiveScreen, screenFacts } from "./screen-chat.ts"
 import { parseNotice } from "./transcript-data.ts"
 import { useNoticeLabel } from "./transcript-parts.tsx"
 
@@ -122,6 +122,7 @@ const pause = (ms: number) => new Promise((done) => window.setTimeout(done, ms))
 export async function reclaimStopped(model: AppModel, taskId: string, tabId: string): Promise<string | null> {
   if (headlessLive.get()[liveKey(taskId, tabId)]) return null
   const facts = () => screenFacts.get()[`${taskId}/${tabId}`]
+  if (!hasLiveScreen(model, taskId, tabId) && !facts()) return null
   const key = (data: string) => model.client.request("term.input", { stream: streamKey(taskId, tabId), data })
   let quiet = 0
   for (let waited = 0; waited < RECLAIM_MS; waited += STEP_MS) {

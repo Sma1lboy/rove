@@ -74,13 +74,15 @@ const contentsOf = (capsule: HTMLElement | null, content: HTMLElement | null): E
 function BarContent({ spec }: { spec: PhoneBarSpec }) {
   if (spec.wide)
     return (
-      <span className="flex h-full min-w-0 items-center gap-1.5 pr-[17px] pl-[15px] font-mono">
+      <span className="flex h-full min-w-0 items-center gap-1.5 px-3 font-mono">
         <span className="flex flex-none text-primary">
           <PlusGlyph />
         </span>
         <span className="min-w-0 truncate text-body text-foreground lowercase">{spec.wide.label}</span>
         {spec.wide.note && (
-          <span className="ml-auto flex-none text-meta text-muted-foreground uppercase">{spec.wide.note}</span>
+          <span className="ml-auto flex-none text-[11px] tracking-[0.04em] text-muted-foreground uppercase">
+            {spec.wide.note}
+          </span>
         )}
       </span>
     )
@@ -152,8 +154,13 @@ export function PhoneBarHost({ show }: { show: BarSlot | null }) {
       melted.current = false
       return
     }
+    if (!main.current) {
+      busy.current = false
+      setFrom(null)
+      return
+    }
     melted.current = true
-    const to = frameOf(capsule.current, main.current as HTMLElement)
+    const to = frameOf(capsule.current, main.current)
     const seam = gapCentre(from) ?? gapCentre(to) ?? to.main.left + to.main.width / 2
     const a = barBlobs(from, seam)
     const b = barBlobs(to, seam)
@@ -186,7 +193,7 @@ export function PhoneBarHost({ show }: { show: BarSlot | null }) {
   const piece = from ? "invisible" : ""
   return (
     <div
-      className={`pointer-events-none absolute inset-x-0 bottom-0 z-2 col-1 row-1 flex items-end gap-2.5 ${BAR_LIFT} transition-[translate,opacity] ${SINK} ${drawn.capsule ? "px-4" : "px-3"} ${want ? "" : "translate-y-4 opacity-0"}`}
+      className={`pointer-events-none absolute inset-x-0 bottom-0 z-2 col-1 row-1 flex items-end gap-2 px-3 ${BAR_LIFT} transition-[translate,opacity] ${SINK} ${want ? "" : "translate-y-4 opacity-0"}`}
       ref={bar}
       inert={!want}
       data-bottom-bar

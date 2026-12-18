@@ -1,3 +1,4 @@
+import { useRef } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "../bot-avatar.tsx"
 import { t, useLocale } from "../i18n/index.ts"
@@ -26,6 +27,7 @@ export function InboxBotFilter({ bot, onClear }: { bot: TaskRow; onClear: () => 
 
 export function InboxSheet({ model, botId, onClearBot }: { model: AppModel; botId?: string; onClearBot: () => void }) {
   useLocale()
+  const restoreFocus = useRef(true)
   const {
     filterBot,
     attention,
@@ -43,7 +45,11 @@ export function InboxSheet({ model, botId, onClearBot }: { model: AppModel; botI
     menuOf,
     openTab,
     peeked,
-  } = useInbox(model, botId)
+  } = useInbox(model, botId, {
+    onNavigate: () => {
+      restoreFocus.current = false
+    },
+  })
   const row = (card: Card) => {
     const badge = card.attention ? inboxBadge(card.attention.state) : null
     const peek = peekOf(card)
@@ -99,7 +105,12 @@ export function InboxSheet({ model, botId, onClearBot }: { model: AppModel; botI
   }
 
   return (
-    <Sheet label={t("inbox.phone.title")} title={t("inbox.phone.title")} onClose={closeDialog}>
+    <Sheet
+      label={t("inbox.phone.title")}
+      title={t("inbox.phone.title")}
+      restoreFocus={restoreFocus}
+      onClose={closeDialog}
+    >
       {() => (
         <>
           <div className={`${SHEET_LIST} gap-4`}>

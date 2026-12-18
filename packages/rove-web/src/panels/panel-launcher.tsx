@@ -13,14 +13,14 @@ import { Icon } from "../ui/icon.tsx"
 import { ICON_BUTTON_DOT, PANEL_LAUNCH, iconButton } from "../ui/panel.ts"
 import { LAUNCHED_KINDS } from "./panel-layout.ts"
 import { columnOf } from "./panel-model.ts"
-import { launchPanel, useBrowserUnread, usePanelShown, useTaskPanel } from "./panel-state.ts"
+import { launchPanel, panelUnreadKey, usePanelShown, usePanelUnreadSet, useTaskPanel } from "./panel-state.ts"
 import { ICONS } from "./panel-tabs.tsx"
 
 export function PanelLauncher({ model, taskId }: { model: AppModel; taskId: string }) {
   useLocale()
   const panel = useTaskPanel(taskId)
   const shown = usePanelShown(taskId)
-  const browserHasUnread = useBrowserUnread(taskId)
+  const unreadSet = usePanelUnreadSet()
   const sidebar = useStore(chatSidebar)
   const readable = useChatReadable(model, taskId)
   const task = useStore(model.tasks)?.tasks.find((row) => row.id === taskId)
@@ -38,7 +38,7 @@ export function PanelLauncher({ model, taskId }: { model: AppModel; taskId: stri
       ).map((kind) => {
         const inMain = kind === "chat" && !sidebar
         const on = inMain ? mode : shown && !!columnOf(panel, kind)
-        const badge = kind === "browser" && !on && browserHasUnread
+        const badge = !inMain && !on && unreadSet.has(panelUnreadKey(taskId, kind))
         const ring = kind === "quota" && percent !== null
         const label = ring
           ? t("chatbar.context", { percent: Math.round(percent) })
@@ -56,7 +56,14 @@ export function PanelLauncher({ model, taskId }: { model: AppModel; taskId: stri
             onClick={() => (inMain ? setChatMode(taskId, !mode) : launchPanel(taskId, kind))}
           >
             {ring ? <ContextWedge percent={percent} /> : <Icon name={ICONS[kind]} size="md" />}
-            {badge && <span className={ICON_BUTTON_DOT} data-browser-unread="" aria-hidden="true" />}
+            {badge && (
+              <span
+                className={ICON_BUTTON_DOT}
+                data-browser-unread={kind === "browser" ? "" : undefined}
+                data-panel-unread={kind}
+                aria-hidden="true"
+              />
+            )}
           </button>
         )
       })}

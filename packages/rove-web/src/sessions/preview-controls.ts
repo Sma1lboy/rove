@@ -1,4 +1,5 @@
 import { type KeyboardEvent, type MouseEvent, type RefObject, useEffect, useMemo, useRef, useState } from "react"
+import { deliverToSession } from "../browser/browser-deliver.ts"
 import { useDrawLimit, useRowHandlers } from "../diff/diff-line.tsx"
 import { pairRows } from "../diff/diff-paint.ts"
 import { useDiffSearch } from "../diff/diff-search.tsx"
@@ -9,10 +10,8 @@ import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { openDiff } from "../panels/panel-state.ts"
 import { type Note, locate } from "../review/review-notes.ts"
-import { useStore } from "../store.ts"
-import { termFor } from "../terminal/term-control.ts"
 import { useNoteComposer } from "../transcript/note-composer.tsx"
-import { type Preview, activeStream, toast } from "../ui.ts"
+import { type Preview, toast } from "../ui.ts"
 import type { PreviewData } from "./preview-data.ts"
 import { bridgeError } from "./preview-load.ts"
 
@@ -89,21 +88,19 @@ export function usePreviewControls(args: {
       .then(refreshNotes)
       .catch((e) => toast(bridgeError(e).message, "error"))
 
-  const stream = useStore(activeStream)
   const askInChat = () => {
     const range = noteRange(rows, cursor, anchor)
     if (!range) return
-    if (!stream?.startsWith(`${view.taskId}::`)) {
-      toast(t("files.mentionNoEngine"), "error")
-      return
-    }
-    void c
-      .request("term.input", { stream, data: chatReference(range) })
-      .then(() => {
+    void deliverToSession(model, view.taskId, { text: chatReference(range), inline: true }).then(
+      (ok) => {
+        if (!ok) {
+          toast(t("files.mentionNoEngine"), "error")
+          return
+        }
         setAnchor(null)
-        termFor(stream)?.focus()
-      })
-      .catch((e) => toast(e instanceof Error ? e.message : String(e), "error"))
+      },
+      (e) => toast(e instanceof Error ? e.message : String(e), "error"),
+    )
   }
 
   const send = () => {

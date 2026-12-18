@@ -12,6 +12,7 @@ import type { Terminal } from "@xterm/xterm"
 import { useEffect, useRef, useState } from "react"
 import type { AppModel } from "../model.ts"
 import { createStore, useStore } from "../store.ts"
+import { liveGhosttyScreen } from "../terminal/desktop/desktop-ghostty-pool.ts"
 import { type TermHandle, engineTabId, streamKey } from "../terminal/term-contract.ts"
 import { liveHandle } from "../terminal/term-pool.ts"
 import type { Entry, ToolLine } from "./transcript-data.ts"
@@ -333,6 +334,17 @@ export interface ScreenFacts {
 }
 export const screenFacts = createStore<Readonly<Record<string, ScreenFacts>>>({})
 
+export function hasLiveScreen(model: AppModel, taskId: string, tabId: string): boolean {
+  const stream = streamKey(taskId, tabId)
+  return liveHandle(model.client, stream) !== null || liveGhosttyScreen(stream) !== null
+}
+
+type ScreenSource = TermHandle | NonNullable<TermHandle["screen"]>
+
+function isTermHandle(source: ScreenSource): source is TermHandle {
+  return "term" in source
+}
+
 export function useScreenChat(
   model: AppModel,
   taskId: string,
@@ -347,7 +359,7 @@ export function useScreenChat(
       setChat(null)
       return
     }
-    let handle: TermHandle | null = null
+    let source: ScreenSource | null = null
     let gone = false
     let written: { dispose(): void } | null = null
     let timer: number | null = null
@@ -357,12 +369,13 @@ export function useScreenChat(
     let settle: number | null = null
     const read = () => {
       timer = null
-      const from = handle
+      const from = source
       if (!from) return
-      if (!from.screen) return show(screenRows(from.term))
-      void from.screen.read().then(
+      const asyncScreen = isTermHandle(from) ? from.screen : from
+      if (!asyncScreen) return show(screenRows((from as TermHandle).term))
+      void asyncScreen.read().then(
         (rows) => {
-          if (!gone && from === handle) show(rows)
+          if (!gone && from === source) show(rows)
         },
         () => {},
       )
@@ -388,14 +401,18 @@ export function useScreenChat(
       setChat(next)
     }
     const find = () => {
-      const found = liveHandle(model.client, streamKey(taskId, tabId))
-      if (found === handle) return
+      const stream = streamKey(taskId, tabId)
+      const found: ScreenSource | null = liveHandle(model.client, stream) ?? liveGhosttyScreen(stream)
+      if (found === source) return
       written?.dispose()
-      handle = found
+      source = found
       const later = () => {
         timer ??= window.setTimeout(read, READ_MS)
       }
-      written = found ? (found.screen ? found.screen.onWrite(later) : found.term.onWriteParsed(later)) : null
+      if (!found) written = null
+      else if (isTermHandle(found))
+        written = found.screen ? found.screen.onWrite(later) : found.term.onWriteParsed(later)
+      else written = found.onWrite(later)
       read()
     }
     find()

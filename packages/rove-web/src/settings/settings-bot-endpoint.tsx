@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { remember, useRemembered } from "../lib/remembered.ts"
@@ -17,6 +17,7 @@ interface Endpoint {
 export function BotEndpoint({ client }: { client: BridgeClient }) {
   const { value, stale, failed, error, reload } = useRemembered<Endpoint>(client, "bots.endpoint", undefined)
   const [key, setKey] = useState("")
+  const cancelKey = useRef(false)
   if (!value) return <SectionPending failed={failed} error={error} onRetry={reload} />
   const save = (args: Record<string, string>) =>
     void client.request<Endpoint>("bots.endpointSet", args).then(
@@ -27,7 +28,13 @@ export function BotEndpoint({ client }: { client: BridgeClient }) {
       },
       (e) => toast(errorText(e), "error"),
     )
-  const commitKey = () => key.trim() && save({ token: key })
+  const commitKey = () => {
+    if (cancelKey.current) {
+      cancelKey.current = false
+      return
+    }
+    if (key.trim()) save({ token: key })
+  }
   return (
     <Stale stale={stale}>
       <Group title={t("bots.endpoint")} hint={t("bots.endpointHint")} settingId="bots.endpoint">
@@ -52,7 +59,20 @@ export function BotEndpoint({ client }: { client: BridgeClient }) {
             disabled={!value.baseUrl}
             onChange={(e) => setKey(e.target.value)}
             onBlur={commitKey}
-            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return
+              if (e.key === "Enter") {
+                e.preventDefault()
+                e.currentTarget.blur()
+              } else if (e.key === "Escape") {
+                e.preventDefault()
+                e.stopPropagation()
+                e.nativeEvent.stopImmediatePropagation()
+                cancelKey.current = true
+                setKey("")
+                e.currentTarget.blur()
+              }
+            }}
           />
         </Row>
         <TextRow

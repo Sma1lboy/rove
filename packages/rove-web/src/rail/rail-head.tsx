@@ -45,24 +45,25 @@ export function RailHead({
         <span className={BRACKET}>[</span> rove <span className={BRACKET}>]</span>
       </span>
       <PhoneComputer model={model} />
-      <span className="mr-auto" />
-      {!narrow && (
-        <span className="relative">
-          <button
-            type="button"
-            className={`m-0 text-meta font-medium normal-nums inbox-chip relative ${INBOX_CHIP} ${HEAD_CHIP} ${unread > 0 ? "text-primary" : "text-muted-foreground"}`}
-            onClick={onOpenInbox}
-          >
-            {t("rail.inbox", { count: unread })}
-          </button>
-          <ShortcutBadge model={model} bindingId="inbox.show" head />
-        </span>
-      )}
-      {!narrow && <UpdateChip />}
-      {!narrow && <RefreshRoveButton client={model.client} railBar />}
-      {narrow && <PhoneRoutines model={model} />}
-      {narrow && <ConnectorsButton label={t("settings.sections.connectors")} onClick={() => openConnectors()} />}
-      {narrow && <PhoneExtensions model={model} />}
+      <div className="ml-auto flex shrink-0 items-center gap-2 narrow:gap-1.5">
+        {!narrow && (
+          <span className="relative">
+            <button
+              type="button"
+              className={`m-0 text-meta font-medium normal-nums inbox-chip relative ${INBOX_CHIP} ${HEAD_CHIP} ${unread > 0 ? "text-primary" : "text-muted-foreground"}`}
+              onClick={onOpenInbox}
+            >
+              {t("rail.inbox", { count: unread })}
+            </button>
+            <ShortcutBadge model={model} bindingId="inbox.show" head />
+          </span>
+        )}
+        {!narrow && <UpdateChip />}
+        {!narrow && <RefreshRoveButton client={model.client} railBar />}
+        {narrow && <PhoneRoutines model={model} />}
+        {narrow && <ConnectorsButton label={t("settings.sections.connectors")} onClick={() => openConnectors()} />}
+        {narrow && <PhoneExtensions model={model} />}
+      </div>
     </header>
   )
   if (narrow) {

@@ -46,6 +46,7 @@ import { buildRailModel, railStops, useRailRowHandlers } from "./rail-row-handle
 import { RailRowList } from "./rail-row-list.tsx"
 import type { RailRowProps } from "./rail-row.tsx"
 import { SearchChip } from "./rail-search.tsx"
+import { useHoverFreeze } from "./rail-slide.ts"
 import { inStatusBucket, useStatusFilter } from "./rail-status-filter.ts"
 import { railViews } from "./rail-views.ts"
 import { BOTS_KEY } from "./rail.ts"
@@ -176,10 +177,29 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
     if (!recentWarmKey) return
     return idlePrefetchTranscripts(model, recentWarmKey.split(","))
   }, [model, recentWarmKey])
+  const freezeResetKey = useMemo(
+    () =>
+      JSON.stringify([
+        sort,
+        grouping,
+        statusFilter.filter ?? "",
+        search.active,
+        search.query,
+        [...collapsed],
+        [...hand.folded],
+        [...hand.opened],
+        pins,
+        views,
+      ]),
+    [sort, grouping, statusFilter.filter, search.active, search.query, collapsed, hand, pins, views],
+  )
+  const frozen = useHoverFreeze(rows, { enabled: !narrow && !moving && !search.active, resetKey: freezeResetKey })
+  const displayRows = frozen.rows
+  const rowOrderKey = useMemo(() => displayRows.map((row) => row.id).join("\0"), [displayRows])
   const words = (locale === "zh" ? tasksZh : tasksEn).machine
   const offline = useMemo(() => new Set(machines.filter((m) => m.state !== "online").map((m) => m.alias)), [machines])
-  const drag = useRowDrag(model, shown, !filters.search.active, filters.sort, sortOf)
-  const { place, dragging } = drag.places(rows)
+  const drag = useRowDrag(model, shown, !filters.search.active, filters.sort, sortOf, rowOrderKey)
+  const { place, dragging } = drag.places(displayRows)
   const openSettings = useCallback(() => openSettingsPage(model), [model])
   const closeSettings = useCallback(() => settingsAt.set(null), [])
   const settingsOpen = useStore(settingsAt)
@@ -187,7 +207,11 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
   const openInbox = useCallback(() => openInboxDialog(model), [model])
   const openBotInbox = useCallback((botId: string) => openInboxDialog(model, botId), [model])
   const inbox = useMemo(() => ({ count: unread, onClick: openInbox }), [unread, openInbox])
-  const keys = useRailKeys(model, rows, filters, { selectedId, onNewTask: startNewTask, onSettings: openSettings })
+  const keys = useRailKeys(model, displayRows, filters, {
+    selectedId,
+    onNewTask: startNewTask,
+    onSettings: openSettings,
+  })
   const rail = useRef<HTMLElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const savedScroll = useRef(0)
@@ -202,7 +226,14 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
   const phoneBars = useContext(PhoneBarData)
   const ownHead = !narrow && !!pack?.manifest.slots?.["rail.header"]
   const ownTop = !narrow && !!pack?.manifest.slots?.["shell.topBar"]?.component
-  const { newBotGroup, handlersFor } = useRailRowHandlers({ rows, activeTaskId, keys, filters, model, projectInfo })
+  const { newBotGroup, handlersFor } = useRailRowHandlers({
+    rows: displayRows,
+    activeTaskId,
+    keys,
+    filters,
+    model,
+    projectInfo,
+  })
   const nav = (
     <nav
       data-tp-region="rail"
@@ -264,6 +295,8 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
               data-rail-body
               className={railBody(dragging !== null)}
               {...drag.body}
+              {...frozen.bind}
+              onDragStartCapture={frozen.release}
               onScroll={(e) => {
                 savedScroll.current = e.currentTarget.scrollTop
               }}
@@ -280,7 +313,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
               <RailRowList
                 model={model}
                 narrow={narrow}
-                rows={rows}
+                rows={displayRows}
                 allTasks={allTasks}
                 gates={payload?.gates}
                 byId={byId}

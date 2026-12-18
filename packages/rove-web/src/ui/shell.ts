@@ -22,7 +22,7 @@ export const appClass = (o: {
   dragging: boolean
 }): string =>
   [
-    "app relative grid min-h-0 flex-1 grid-rows-[1fr_auto] transition-[grid-template-columns] duration-180 ease-snap motion-reduce:transition-none",
+    "app relative grid min-h-0 flex-1 grid-rows-[1fr_auto]",
     o.surface
       ? `is-narrow narrow-${o.surface} grid-cols-[minmax(0,1fr)]`
       : o.panel
@@ -237,4 +237,4 @@ export const PHONE_BOT_MAIN =
 export const PHONE_BOT_TOP =
   "pointer-events-none absolute inset-x-1 top-0 z-20 pt-[calc(env(safe-area-inset-top)+--spacing(2))] [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_[data-refresh-rove]]:bg-popover [&_[data-refresh-rove]]:shadow-popover"
 export const HEAD_FLOAT =
-  "absolute top-2 right-1 panel-closed:right-[calc(--spacing(1)+var(--shell-inset-right,0px))] z-20 rounded-sm bg-background transition-[right] duration-180 ease-snap motion-reduce:transition-none"
+  "absolute top-2 right-1 panel-closed:right-[calc(--spacing(1)+var(--shell-inset-right,0px))] z-20 rounded-sm bg-background"

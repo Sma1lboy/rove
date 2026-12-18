@@ -17,8 +17,27 @@ export interface TaskPanel {
 }
 
 export const COLUMN_MIN_PX = 220
+export const COLUMN_NARROW_MIN_PX = 200
+export const COLUMN_WIDE_MIN_PX = 250
 const WEIGHT_TOTAL = 1000
 const WIDE_KINDS: ReadonlySet<PanelKind> = new Set(["bot", "diff", "browser"])
+
+export function columnMinPx(kind: PanelKind): number {
+  return WIDE_KINDS.has(kind) ? COLUMN_WIDE_MIN_PX : COLUMN_NARROW_MIN_PX
+}
+
+export function columnTracks(columns: readonly Column[], shares: readonly number[], narrow: boolean): string {
+  if (narrow || columns.length <= 1) {
+    return shares.map((share, i) => `${i > 0 ? "var(--divider) " : ""}minmax(0, ${share}fr)`).join(" ")
+  }
+  return shares
+    .map((share, i) => {
+      const col = columns[i]
+      const min = col ? `min(100%, ${columnMinPx(col.kind)}px)` : "0"
+      return `${i > 0 ? "var(--divider) " : ""}minmax(${min}, ${share}fr)`
+    })
+    .join(" ")
+}
 
 export function newPanel(): TaskPanel {
   return { columns: [{ kind: "files" }], weights: {} }

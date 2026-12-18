@@ -17,7 +17,7 @@ const RESIZING = "[&.is-resizing_iframe]:pointer-events-none"
 export const sidePanelClass = (narrow: boolean): string =>
   `side-panel ${SIDE_PANEL_FRAME} relative row-1 flex min-h-0 min-w-0 flex-col ${RESIZING} ${narrow ? "flex-1 p-0" : "pt-2 pr-1 pb-1 pl-0"}`
 
-export const SIDE_BODY = `grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] [--divider:5px] ${RESIZING}`
+export const SIDE_BODY = `grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-x-auto [--divider:5px] ${RESIZING}`
 
 export const SIDE_COLUMN = "side-col row-1 flex min-h-0 min-w-0 flex-col"
 
@@ -60,6 +60,8 @@ export const BROWSER_URL =
   "mx-0.5 min-w-[140px] flex-1 self-stretch rounded-sm border-none bg-secondary px-2 py-1 text-foreground [font-size:var(--fs-meta)] focus:bg-accent focus:outline-none aria-invalid:text-muted-foreground"
 export const BROWSER_FRAME =
   "min-w-0 flex-1 rounded-sm border-none bg-card [color-scheme:inherit] transition-opacity duration-150 motion-reduce:transition-none"
+export const ARTIFACT_FRAME =
+  "min-h-0 min-w-0 w-full flex-1 border-none bg-card [color-scheme:inherit] transition-opacity duration-150 motion-reduce:transition-none"
 export const BROWSER_STAGE =
   "relative flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-sm bg-card [color-scheme:inherit]"
 export const BROWSER_PROGRESS_TRACK =
