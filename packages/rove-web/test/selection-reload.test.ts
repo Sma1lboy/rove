@@ -3,7 +3,7 @@ import { expect, spyOn, test } from "bun:test"
 Object.defineProperty(globalThis, "localStorage", {
   configurable: true,
   writable: true,
-  value: { getItem: () => null, setItem() {} },
+  value: { getItem: () => null, setItem() {}, removeItem() {} },
 })
 const { BridgeClient } = await import("../src/bridge.ts")
 const { AppModel } = await import("../src/model.ts")
