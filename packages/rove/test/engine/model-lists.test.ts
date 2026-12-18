@@ -1,7 +1,12 @@
 import { chmodSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { listPiModels, parseOmpModelJson, parsePiModelTable } from "@sma1lboy/rove-core/engine/model-lists.ts"
+import {
+  listPiModels,
+  parseCodexModelCatalog,
+  parseOmpModelJson,
+  parsePiModelTable,
+} from "@sma1lboy/rove-core/engine/model-lists.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 describe("parsePiModelTable", () => {
@@ -41,6 +46,38 @@ describe("parseOmpModelJson", () => {
 
   it("rejects a payload with no models array rather than answering an empty catalog", () => {
     expect(() => parseOmpModelJson("{}")).toThrow(/models/)
+  })
+})
+
+describe("parseCodexModelCatalog", () => {
+  it("lists Codex's own slugs first, then gateway entries grouped by prefix, skipping hidden ones", () => {
+    const json = JSON.stringify({
+      models: [
+        { slug: "gpt-6.3-astra", display_name: "GPT-6.3-Astra", visibility: "list" },
+        { slug: "auto/claude-fable-5-2", display_name: "Claude Fable 5.2", visibility: "list" },
+        { slug: "claude/claude-opus-5-5", visibility: "list" },
+        { slug: "gpt-6-luna", visibility: "list" },
+        { slug: "auto/gemini-4-neon", visibility: "list" },
+        { slug: "gpt-5.6-sol", visibility: "hide" },
+        { slug: "codex/gpt-6.3-astra", visibility: "hide" },
+        { display_name: "no slug" },
+      ],
+    })
+    expect(parseCodexModelCatalog(json).map((m) => m.id)).toEqual([
+      "gpt-6.3-astra",
+      "gpt-6-luna",
+      "auto/claude-fable-5-2",
+      "auto/gemini-4-neon",
+      "claude/claude-opus-5-5",
+    ])
+    expect(parseCodexModelCatalog(json)[0]).toEqual({ id: "gpt-6.3-astra", label: "GPT-6.3-Astra" })
+  })
+
+  it("rejects an unexpected shape so the caller falls back to the built-in list", () => {
+    expect(() => parseCodexModelCatalog("[]")).toThrow(/models/)
+    expect(() => parseCodexModelCatalog(JSON.stringify({ models: [{ slug: "x", visibility: "hide" }] }))).toThrow(
+      /empty/,
+    )
   })
 })
 

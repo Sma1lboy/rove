@@ -10,7 +10,7 @@ const run = promisify(execFile)
 const LIST_TIMEOUT_MS = 15_000
 
 async function stdoutOf(bin: string, args: readonly string[]): Promise<string> {
-  const { stdout } = await run(bin, [...args], { encoding: "utf8", timeout: LIST_TIMEOUT_MS, maxBuffer: 4 << 20 })
+  const { stdout } = await run(bin, [...args], { encoding: "utf8", timeout: LIST_TIMEOUT_MS, maxBuffer: 64 << 20 })
   return stdout
 }
 
@@ -75,11 +75,39 @@ export const CLAUDE_MODELS: readonly EngineModel[] = [{ id: "fable" }, { id: "op
 
 export const CODEX_MODELS: readonly EngineModel[] = [
   { id: "gpt-6.3-astra" },
+  { id: "gpt-6.2-astra" },
+  { id: "gpt-6.2-sol" },
+  { id: "gpt-6.1-terra" },
+  { id: "gpt-6.1-sol" },
   { id: "gpt-6-astra" },
+  { id: "gpt-6-sol" },
+  { id: "gpt-6-luna" },
   { id: "gpt-5.6-luna" },
-  { id: "gpt-5.6-sol" },
-  { id: "gpt-5.5" },
 ]
+
+export function parseCodexModelCatalog(stdout: string): readonly EngineModel[] {
+  const models = (JSON.parse(stdout) as { models?: unknown }).models
+  if (!Array.isArray(models)) throw new Error("codex debug models: no `models` array")
+  const groups = new Map<string, EngineModel[]>([["", []]])
+  for (const m of models as readonly { slug?: unknown; display_name?: unknown; visibility?: unknown }[]) {
+    if (typeof m.slug !== "string" || !m.slug || (m.visibility !== undefined && m.visibility !== "list")) continue
+    const slash = m.slug.indexOf("/")
+    const prefix = slash < 0 ? "" : m.slug.slice(0, slash)
+    const label = typeof m.display_name === "string" && m.display_name ? { label: m.display_name } : {}
+    groups.set(prefix, [...(groups.get(prefix) ?? []), { id: m.slug, ...label }])
+  }
+  const out = [...groups.values()].flat()
+  if (out.length === 0) throw new Error("codex debug models: empty catalog")
+  return out
+}
+
+export async function listCodexModels(): Promise<readonly EngineModel[]> {
+  try {
+    return await cachedModelList("codex", ["debug", "models"], parseCodexModelCatalog)
+  } catch {
+    return CODEX_MODELS
+  }
+}
 
 export function isClaudeFamilyModel(model: string): boolean {
   return /^(claude-|anthropic\/)|^(fable|opus|sonnet|haiku)(\[|$)/i.test(model.trim())

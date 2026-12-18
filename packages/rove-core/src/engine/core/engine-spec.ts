@@ -33,9 +33,9 @@ import { HEADLESS_MODES, HEADLESS_SUBCOMMAND } from "../headless/live.ts"
 import { CONTRIB_ENGINE_IDS, modEngineIds, modEngineMap } from "../routing/mod-engine-ids.ts"
 import {
   CLAUDE_MODELS,
-  CODEX_MODELS,
   isClaudeFamilyModel,
   isOpenAiFamilyModel,
+  listCodexModels,
   listOmpModels,
   listPiModels,
 } from "../routing/model-lists.ts"
@@ -122,9 +122,9 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
     displayName: codexIdentity.shortName,
     defaultCommand: ["codex"],
     installCommand: "npm install -g @openai/codex",
-    effortLevels: ["none", "low", "medium", "high", "xhigh", "max"],
+    effortLevels: ["none", "low", "medium", "high", "xhigh", "max", "ultra"],
     effortArgv: (base, level) => [...base, "-c", `model_reasoning_effort=${level}`],
-    listModels: async () => CODEX_MODELS,
+    listModels: listCodexModels,
     modelArgv: (base, model) => [...base, "--model", model],
     addDirArgv: (base, dirs) => [...base, ...dirs.map((dir) => `--add-dir=${dir}`)],
     permissionBypass: bypassFlag(
