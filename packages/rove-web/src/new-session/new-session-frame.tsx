@@ -27,13 +27,21 @@ export function useFallbackRepo(model: AppModel) {
 export function NewSessionFrame({
   seed,
   scroller,
+  docked,
   children,
 }: {
   seed: NewSessionStart
   scroller: Ref<HTMLDivElement>
+  docked?: boolean | undefined
   children: ReactNode
 }) {
   useCancelAction(seed)
+  if (docked)
+    return (
+      <div ref={scroller} className={`${C.NEW_SESSION} pt-0 keyboard:[container-type:normal]!`}>
+        {children}
+      </div>
+    )
   return (
     <div ref={scroller} className={C.NEW_SESSION}>
       <div className={C.HERO}>

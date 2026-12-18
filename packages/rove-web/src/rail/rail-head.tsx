@@ -5,6 +5,7 @@ import { ShortcutBadge } from "../keys/prefix-guide.tsx"
 import type { AppModel } from "../model.ts"
 import { usePageNav } from "../mods/pages-host.tsx"
 import { openConnectors } from "../shell/layout.ts"
+import { phoneTabsOn } from "../shell/phone-tabs.tsx"
 import { ThemeSlot } from "../theme-package/declarative.tsx"
 import { startNewUngrouped } from "../ui.ts"
 import { INBOX_CHIP } from "../ui/overlay.ts"
@@ -60,9 +61,11 @@ export function RailHead({
         )}
         {!narrow && <UpdateChip />}
         {!narrow && <RefreshRoveButton client={model.client} railBar />}
-        {narrow && <PhoneRoutines model={model} />}
-        {narrow && <ConnectorsButton label={t("settings.sections.connectors")} onClick={() => openConnectors()} />}
-        {narrow && <PhoneExtensions model={model} />}
+        {narrow && !phoneTabsOn && <PhoneRoutines model={model} />}
+        {narrow && !phoneTabsOn && (
+          <ConnectorsButton label={t("settings.sections.connectors")} onClick={() => openConnectors()} />
+        )}
+        {narrow && !phoneTabsOn && <PhoneExtensions model={model} />}
       </div>
     </header>
   )

@@ -63,6 +63,7 @@ import {
   preloadViews,
 } from "./shell/lazy-views.tsx"
 import { Overlays } from "./shell/overlays.tsx"
+import { PhoneDock, PhoneDockSheet, phoneTabsOn } from "./shell/phone-tabs.tsx"
 import { StatusBar } from "./shell/status-bar.tsx"
 import { Workspace } from "./shell/workspace-view.tsx"
 import { useStore } from "./store.ts"
@@ -299,8 +300,9 @@ function Shell({ model }: { model: AppModel }) {
       )}
       <RailView model={model} narrow={narrow} />
       <Workspace model={model} narrow={narrow} />
-      {surface && !ownTabs && <PhoneBarHost show={surface === "sidebar" ? "list" : "page"} />}
+      {surface && !ownTabs && <PhoneBarHost show={surface === "sidebar" ? (phoneTabsOn ? null : "list") : "page"} />}
       {!narrow && !settingsOn && <SidePanel model={model} task={task} remoteHost={remoteTask?.machine?.label} />}
+      {narrow && phoneTabsOn && <PhoneDockSheet model={model} />}
       <PrefixHud model={model} />
       <StatusBar model={model} narrow={narrow} />
       <Overlays />
@@ -362,6 +364,7 @@ function Shell({ model }: { model: AppModel }) {
               fallback={grid}
             />
             {ownTabs && <PhoneSlot slot="phone.tabs" fallback={null} />}
+            {narrow && !ownTabs && phoneTabsOn && <PhoneDock model={model} />}
           </div>
         </PhoneBarData>
       </ShellData>

@@ -52,7 +52,7 @@ import { PreparingWorktree } from "./preparing-worktree.tsx"
 
 export { startNewTask, startNewUngrouped }
 
-export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessionStart }) {
+export function StartComposer({ model, seed, docked }: { model: AppModel; seed: NewSessionStart; docked?: boolean }) {
   useLocale()
   const fallback = useFallbackRepo(model)
   const choice = useEngineChoice(model, seed.engine, undefined, seed)
@@ -228,7 +228,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
   const hasOptions = machines.length > 0 || at_.e2b || showModel || remote || canSchedule
   if (slow) return <PreparingWorktree title={prompt} />
   return (
-    <NewSessionFrame seed={seed} scroller={scroller}>
+    <NewSessionFrame seed={seed} scroller={scroller} docked={docked}>
       <form
         className={C.SESSION_COMPOSER}
         inert={busy}
