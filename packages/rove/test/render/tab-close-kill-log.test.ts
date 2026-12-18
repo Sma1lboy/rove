@@ -17,6 +17,7 @@ beforeAll(async () => {
   process.env.ROVE_HOME_DIR = home
   process.env.ROVE_HOME_DIR = home
   ;({ releaseClosedTabPtys } = await import("../../src/tui-react/workspace/tabs/terminal-tabs-close.ts"))
+  ;(await import("../../src/tui/panes/terminal/pty-hosted-client.ts")).resetSharedPtyClientForTests()
 })
 
 afterAll(() => {
