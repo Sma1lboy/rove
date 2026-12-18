@@ -47,6 +47,18 @@ describe("engineEntry — built-in vendors", () => {
     expect(engineEntry("my-custom-engine").firstMessageDelivery).toBeUndefined()
   })
 
+  it("gives bob its first message as one positional after --, so a leading dash stays text", () => {
+    const bob = engineEntry("bob")
+    expect(bob.firstMessageDelivery).toBeUndefined()
+    expect(bob.firstMessageArgv?.(["bob", "chat", "--trust"], "-v broke\nline 2")).toEqual([
+      "bob",
+      "chat",
+      "--trust",
+      "--",
+      "-v broke\nline 2",
+    ])
+  })
+
   it.each([
     ["codex", "Codex", true],
     ["copilot", "Copilot", false],
