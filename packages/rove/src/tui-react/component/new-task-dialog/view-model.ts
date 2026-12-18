@@ -2,6 +2,7 @@ import { AUTO_ROUTING_TIERS, readAutoRoutingTable } from "@sma1lboy/rove-core/en
 import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import { asAttachmentPaths, captureClipboardAttachment } from "@sma1lboy/rove-core/lib/attachments.ts"
+import type { EnginePick } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
 import { type VendorId, nextVendorWithin, prevVendorWithin } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { AdoptableWorktree } from "@sma1lboy/rove-core/types/worktree.ts"
 import { useEffect, useMemo, useRef, useState } from "react"
@@ -41,6 +42,7 @@ export type NewTaskDialogProps = {
   discoverAdoptable?: (repo: string) => Promise<readonly AdoptableWorktree[]>
   mainRepos?: ReadonlySet<string>
   initialBaseRef?: string
+  recallPick?: (vendor: VendorId) => EnginePick
   focused?: boolean
 }
 
@@ -54,17 +56,31 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
 
   const [tab, setTab] = useState<DialogTab>("existing")
   const vendors = resolveVendorSet(props.availableVendors)
-  const [vendor, setVendor] = useState<VendorId>(() =>
+  const [vendor, setVendorState] = useState<VendorId>(() =>
     resolveInitialVendor(resolveVendorSet(props.availableVendors), props.defaultVendor),
   )
+  const recall = (v: VendorId): EnginePick => props.recallPick?.(v) ?? {}
   const [field, setField] = useState<Field>("prompt")
   const effortLevels = engineEntry(vendor).effortLevels ?? []
-  const [effortPick, setEffortPick] = useState("")
+  const [effortPick, setEffortPick] = useState(() => recall(vendor).modelEffort ?? "")
   const effort = effortLevels.includes(effortPick) ? effortPick : ""
   const tierTable = useMemo(() => readAutoRoutingTable(), [])
   const [tierPick, setTierPick] = useState<TierChoice>("manual")
   const tierApplied = useRef<{ vendor: VendorId; effort: string; model: string } | null>(null)
-  const [modelSeed, setModelSeed] = useState<{ vendor: VendorId; model: string; key: number } | null>(null)
+  const [modelSeed, setModelSeed] = useState<{ vendor: VendorId; model: string; key: number } | null>(() => {
+    const model = recall(vendor).model
+    return model ? { vendor, model, key: 0 } : null
+  })
+
+  function applyPick(next: VendorId, pick: EnginePick): void {
+    setVendorState(next)
+    setEffortPick(pick.modelEffort ?? "")
+    setModelSeed((s) => ({ vendor: next, model: pick.model ?? "", key: (s?.key ?? 0) + 1 }))
+  }
+
+  function setVendor(next: VendorId): void {
+    if (next !== vendor) applyPick(next, recall(next))
+  }
   const [intent, setIntent] = useState<ExistingIntent>("task")
 
   const [submitError, setSubmitError] = useState<string | null>(null)
@@ -184,9 +200,7 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
     }
     const nextEffort = target.effort ?? ""
     const nextModel = target.model ?? ""
-    setVendor(target.engine)
-    setEffortPick(nextEffort)
-    setModelSeed((s) => ({ vendor: target.engine, model: nextModel, key: (s?.key ?? 0) + 1 }))
+    applyPick(target.engine, { model: nextModel, modelEffort: nextEffort })
     tierApplied.current = { vendor: target.engine, effort: nextEffort, model: nextModel }
     setTierPick(choice)
     setSubmitError(null)
@@ -221,7 +235,7 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
   }
 
   const cycleEngine = (dir: 1 | -1): void =>
-    setVendor((v) => (dir === 1 ? nextVendorWithin(vendors, v) : prevVendorWithin(vendors, v)))
+    setVendor(dir === 1 ? nextVendorWithin(vendors, vendor) : prevVendorWithin(vendors, vendor))
 
   function moveCursor(delta: 1 | -1): void {
     if (clone.cloneInFlight) return

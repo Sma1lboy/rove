@@ -67,6 +67,7 @@ Set `ROVE_OPEN_EDITOR` (for example `ROVE_OPEN_EDITOR=zed`) to pick the GUI edit
 | `engineFallback` | comma-separated engine IDs with optional `:model` | empty | Ordered [session handoff](./ENGINES.md#automatic-handoff) and [routine fallback](./ROUTINES-SESSIONS.md#engine-fallback) preferences |
 | `defaultVendor` | engine id | `"claude"` | Fallback default engine |
 | `lastActiveVendor` | engine id | unset | Last picked engine (outranks default) |
+| `lastEnginePicks` | `{ "<engine>": { model?, modelEffort? } }` | unset | Last model and effort started on each engine from the TUI New session page; it opens with them |
 | `engineCommand.<id>` | command string | built-in | Launch command override |
 | `engineName.<id>` | string | built-in | Display name override |
 | `engineIcon.<id>` | data URL (≤200 KB) | unset | Web/Desktop custom engine icon |

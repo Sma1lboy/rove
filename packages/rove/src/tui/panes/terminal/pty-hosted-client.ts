@@ -125,6 +125,11 @@ export function peekSharedPtyClient(): Promise<RoveDaemonClient> | null {
   return shared
 }
 
+export function resetSharedPtyClientForTests(): void {
+  shared = null
+  rejoining = null
+}
+
 export function warmHostedShell(cwd: string, shell: string = defaultShell()): void {
   if ((process.env.ROVE_TERMINAL_BACKEND ?? "hosted") !== "hosted") return
   void getSharedPtyClient()

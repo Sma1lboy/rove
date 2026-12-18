@@ -13,6 +13,7 @@ vi.mock("@sma1lboy/rove-core/engine/account-detect.ts", () => ({
 const mockAvailableEngineIds = vi.fn(async () => ["claude"])
 
 import type { RoveOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
+import type { NewTaskInput } from "../../src/tui/component/new-task-dialog/state"
 import { type CreateTaskContext, createTaskFlow } from "../../src/tui/lib/task-create-flow"
 
 type AdoptItem = { worktreePath: string; branch: string }
@@ -398,5 +399,41 @@ describe("createTaskFlow — No folder", () => {
     expect(openScratch).toHaveBeenCalledWith("claude", "hello", { dir: "/home/u/Work" })
     expect(mockAddSavedRepo).not.toHaveBeenCalled()
     expect(createTask).not.toHaveBeenCalled()
+  })
+})
+
+describe("createTaskFlow — remembers the model and effort per engine", () => {
+  test("a started session remembers its pick; a tier start, an adopt and an open leave it alone", async () => {
+    const rememberPick = vi.fn()
+    const recallPick = vi.fn(() => ({ model: "opus" }))
+    let seenOpts: { recallPick?: unknown } | undefined
+    const start = (input: NewTaskInput) => {
+      const { ctx } = makeCreateCtx({
+        promptNewTask: async (_repo, _repos, opts) => {
+          seenOpts = opts
+          return input
+        },
+      })
+      return createTaskFlow({ ...ctx, rememberPick, recallPick })
+    }
+
+    await start({
+      mode: "create",
+      repo: "/repo",
+      baseRef: "main",
+      vendor: "claude",
+      model: "opus",
+      modelEffort: "high",
+    })
+    expect(seenOpts?.recallPick).toBe(recallPick)
+    expect(rememberPick).toHaveBeenCalledWith("claude", { model: "opus", modelEffort: "high" })
+
+    rememberPick.mockClear()
+    await start({ mode: "create", repo: "/repo", baseRef: "main", vendor: "claude", model: "x", tier: "fast" })
+    await start({ mode: "adopt", repo: "/repo", vendor: "claude", adopt: [] })
+    expect(rememberPick).not.toHaveBeenCalled()
+
+    await start({ mode: "scratch", vendor: "codex", prompt: "hi" })
+    expect(rememberPick).toHaveBeenCalledWith("codex", { model: undefined, modelEffort: undefined })
   })
 })
