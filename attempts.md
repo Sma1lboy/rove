@@ -789,3 +789,11 @@ Run 1 (patched) exited 0, nothing past tolerance: firstFrame 416.1, boot.ready 1
 **Why no attempt.** Unchanged since 12-09: every count above floor waits on an owner call — #2897's sidebar age (12-06), the `openTask` Enter in perf-measure (12-02), the keymap unmount fix as a hand PR (12-13; `useLayoutEffect` still absent from `tui-react/lib/keymap.ts`) — or on the tombstone-burst levers judged not worth a PR (12-08 a–c).
 
 **Sandbox:** as 12-16. `git submodule update --init vendor/opentui`; `ELECTRON_SKIP_BINARY_DOWNLOAD=1 bun install --frozen-lockfile` passed first try; `/tmp/pwshim/chromium_headless_shell-{1228,1243}` dir symlinks → `/opt/pw-browsers/chromium_headless_shell-1243`.
+
+## 2026-12-18 — notes, no attempt (main f51a7c3)
+
+**No regression.** Two runs, both exit 1 on the idle burst only: idle commit.sidebar/root 7, frame 7, commit.workspace 3, stateNotify 4, stateListener 15 in both (#2897's seconds-precision sidebar age plus the tab tombstones, as 12-06 to 12-17). switch commit.root 5.8, workspace 5, sidebar 1.8, overlay 3, paintRow 2.5 with feed 0.8 (the `openTask` Enter swing, 12-02), spawns 0; typing at floor. typing.echo 130 → 40 / 41 ✓ and boot.ready 2474 → 1206 / 956 ✓ are the fast sandbox; baseline not moved. 7 commits since cedb944 (#3657–#3663): iOS/Android parity routines, docs, and #3657 (browser UX, web/desktop); none on the TUI paths. No open `perf:` issues (open issues are all `[hold]` feature requests). Tonight's history line is run 2.
+
+**Why no attempt.** Unchanged since 12-09: every count above floor waits on an owner call — #2897's sidebar age (12-06), the `openTask` Enter in perf-measure (12-02), the keymap unmount fix as a hand PR (12-13; `useLayoutEffect` still absent from `tui-react/lib/keymap.ts`) — or on the tombstone-burst levers judged not worth a PR (12-08 a–c).
+
+**Sandbox:** as 12-17. `git submodule update --init vendor/opentui`; first `bun install --frozen-lockfile` failed on the rove-desktop postinstall, the re-run passed; `/tmp/pwshim/chromium_headless_shell-{1228,1243}` dir symlinks → `/opt/pw-browsers/chromium_headless_shell-1243` (forgetting `PLAYWRIGHT_BROWSERS_PATH=/tmp/pwshim` fails at launch asking for 1228 under `/opt/pw-browsers`).
