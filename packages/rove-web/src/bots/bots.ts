@@ -1,4 +1,4 @@
-import { BOT_QUIET, saysQuiet } from "@sma1lboy/rove-core/bots/quiet.ts"
+import { BOT_QUIET, saysQuiet, withoutQuietLine } from "@sma1lboy/rove-core/bots/quiet.ts"
 import type { GateRow, RowStatus, TaskRow, TaskRowPr } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
@@ -114,7 +114,7 @@ export const isRoveBot = (task: Pick<TaskRow, "repo">): boolean => ROVE_HOME.tes
 
 export const BOT_WAKE = "[wake] "
 const BOT_CHECKIN = "[check-in] "
-export { BOT_QUIET, saysQuiet }
+export { BOT_QUIET, saysQuiet, withoutQuietLine }
 export const botCheckin = (text: string): boolean => text.includes(BOT_CHECKIN)
 export const BOT_ROUTINE_TAG = "bot"
 export const botHidden = (entry: { role: string; text: string; tools?: readonly unknown[] }): boolean =>

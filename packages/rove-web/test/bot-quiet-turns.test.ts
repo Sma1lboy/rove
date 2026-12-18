@@ -30,10 +30,9 @@ describe("a turn the owner did not start and the bot ended quiet leaves nothing 
   it("a turn the engine started itself, whether its first row is a reply or a notice", () => {
     const goal = [text("assistant", "Checking the training run.", true), ...run("a"), text("assistant", "[quiet]")]
     const task = [text("user", "<task-notification>\n<status>completed</status>\n</task-notification>", true)]
-    expect(shown([...owner, ...goal, ...task, ...run("b"), text("assistant", "Nothing new.\n\n[quiet]")])).toEqual([
-      "hi",
-      "hello",
-    ])
+    expect(
+      shown([...owner, ...goal, ...task, ...run("b"), text("assistant", "Nothing new."), text("assistant", "[quiet]")]),
+    ).toEqual(["hi", "hello"])
   })
 
   it("Rove's routine and peer messages, unless the bot said something", () => {
@@ -60,13 +59,25 @@ describe("a turn the owner did not start and the bot ended quiet leaves nothing 
     ])
     expect(shown([...owner, text("assistant", "Looking.", true), ...run("a")])).toEqual(["hi", "hello", "Looking."])
   })
+
+  it("shows what a bot wrote in the same message as the quiet mark, without the mark", () => {
+    expect(shown([text("user", "deploy it"), text("assistant", "done\n\n[quiet]")])).toEqual(["deploy it", "done"])
+    expect(
+      shown([
+        ...owner,
+        text("user", "[check-in] Nobody wrote this."),
+        ...run("a"),
+        text("assistant", "CI 红了，#3700 打回去了。\n\n[quiet]"),
+      ]),
+    ).toEqual(["hi", "hello", "exec", "CI 红了，#3700 打回去了。"])
+  })
 })
 
 describe("saysQuiet reads the quiet mark the way bots write it", () => {
   it.each([
     ["[quiet]", true],
     ["  [quiet]  \n", true],
-    ["done\n\n[quiet]", true],
+    ["done\n\n[quiet]", false],
     ["[quiet] but the build is red", false],
     ["nothing will arrive for me to answer with `[quiet]`.", false],
     ["按规矩回了一个“[quiet]”，界面上就看不到", false],

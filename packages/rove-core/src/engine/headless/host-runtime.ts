@@ -1,6 +1,6 @@
 import { mkdirSync, renameSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
-import { saysQuiet } from "../../bots/quiet.ts"
+import { saysQuiet, withoutQuietLine } from "../../bots/quiet.ts"
 import { cardTextStream } from "../../cards/cards.ts"
 import type { createDaemonReporter } from "../hooks/daemon-reporter.ts"
 import type { EngineActivityDetail, EngineActivityKind } from "../hooks/hook-events.ts"
@@ -248,7 +248,7 @@ function buildHostCallbacks(
         actions.turnStart()
       }
       io.prose.end()
-      live.set({ settled: text, text: "" })
+      live.set({ settled: withoutQuietLine(text), text: "" })
     },
     tool: (label, toolId) => {
       if (label) {

@@ -1,7 +1,7 @@
 import { cardsAsText } from "@sma1lboy/rove-core/cards/cards.ts"
 import { readSentLine, sentLine } from "@sma1lboy/rove-core/lib/connector-sent.ts"
 import type { MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
-import { botHidden, dropQuietTurns, saysQuiet } from "../bots/bots.ts"
+import { botHidden, dropQuietTurns, saysQuiet, withoutQuietLine } from "../bots/bots.ts"
 import {
   type ConnectorCall,
   type ConnectorReply,
@@ -349,7 +349,7 @@ function parsePage(
       return
     }
     if (texts.length === 0 && tools.length === 0 && images.length === 0) return
-    const raw = texts.join("\n\n")
+    const raw = role === "assistant" ? withoutQuietLine(texts.join("\n\n")) : texts.join("\n\n")
     const said = role === "assistant" && tools.length > 0 && saysQuiet(raw) ? "" : raw
     const notice = tools.length === 0 && role !== "assistant" ? parseNotice(said) : null
     const scheduled = opens ? { scheduled: true as const } : {}
