@@ -187,7 +187,7 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
     displayName: "IBM Bob",
     defaultCommand: ["bob", "chat", "--trust"],
     installCommand: "npm install -g @ibm/bob",
-    firstMessageDelivery: "paste",
+    firstMessageArgv: (argv, text) => [...argv, "--", text],
     trustWorktree: trustBobWorktree,
     screenManifest: BOB_SCREEN_MANIFEST,
   },
