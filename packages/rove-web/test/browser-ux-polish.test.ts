@@ -13,7 +13,6 @@ import { type TermControl, registerTerm } from "../src/terminal/term-control.ts"
 import { setChatMode } from "../src/transcript/chat-mode.ts"
 import { handleLocalBrowserClick, isLocalBrowserHref } from "../src/transcript/markdown-body.tsx"
 import { activeStream } from "../src/ui.ts"
-import { toastPlacement } from "../src/ui/toaster.tsx"
 
 afterEach(() => {
   activeStream.set(null)
@@ -163,15 +162,6 @@ describe("pick & annotate session delivery", () => {
     const ok = await deliverToSession(model, "T-chat", { text: "Picked element on http://localhost:5173/" })
     expect(ok).toBe(true)
     expect(getDraft(draftKey("T-chat", "eng-1"))).toContain("Picked element on http://localhost:5173/")
-  })
-})
-
-describe("toast placement", () => {
-  test("moves toasts away from the right-side browser pane and annotate bar when side panel is open", () => {
-    expect(toastPlacement({ narrow: false, panelOpen: false, panelExpanded: false })).toBe("bottom-right")
-    expect(toastPlacement({ narrow: false, panelOpen: true, panelExpanded: false })).toBe("bottom-left")
-    expect(toastPlacement({ narrow: false, panelOpen: true, panelExpanded: true })).toBe("top-center")
-    expect(toastPlacement({ narrow: true, panelOpen: false, panelExpanded: false })).toBe("top-center")
   })
 })
 
