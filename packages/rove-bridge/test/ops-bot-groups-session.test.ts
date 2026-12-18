@@ -16,7 +16,7 @@ import {
   takeWants,
   wakeMember,
 } from "@sma1lboy/rove-core/bots/group-session.ts"
-import { postBotMessage, readThread } from "@sma1lboy/rove-core/bots/group-store.ts"
+import { dissolveGroup, postBotMessage, readThread } from "@sma1lboy/rove-core/bots/group-store.ts"
 import { type GroupThread, groupBusy, groupNamed } from "@sma1lboy/rove-core/bots/group.ts"
 import { createBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import {
@@ -426,6 +426,42 @@ test("a chat that names an idle peer without @ asks that peer's short judge, and
     expect(takeWakes(group.id, 3, 5)).toBe(3)
     await (await post("Writer: the totals changed again")).mentions
     expect([prompts, wakes]).toEqual([[], []])
+  } finally {
+    Object.assign(chatDeps, was)
+  }
+})
+
+test("a name mention reaches only the bot the group entry means: not one rebuilt under that id, not after an engine change, not once the group is dissolved", async () => {
+  const group = await create()
+  const wakes: string[] = []
+  let during = () => {}
+  const was = { ...chatDeps }
+  chatDeps.wakeMember = async (_g, member) => {
+    wakes.push(member.taskId)
+  }
+  chatDeps.run = async () => {
+    during()
+    return JSON.stringify({ speak: true, why: "expertise" })
+  }
+  try {
+    const me = scout(group.id)
+    const say = async (text: string) => {
+      const { seq } = postBotMessage(group.id, text, { author: me, call: `s:${text}` })
+      await (await wakePeers(readThread(group.id).group, me, text, seq)).mentions
+    }
+    during = () => updateBot("writer", { engine: "codex" })
+    await say("Writer, can you check the totals?")
+    updateBot("writer", { engine: "claude" })
+    during = () => updateBot("writer", { taskId: "T-writer-new" })
+    await say("Writer, and the dates?")
+    await say("Writer, one more?")
+    updateBot("writer", { taskId: "T-writer" })
+    during = () => {
+      const { group: now } = readThread(group.id)
+      dissolveGroup(now.id, now.updated)
+    }
+    await say("Writer, last one?")
+    expect(wakes).toEqual([])
   } finally {
     Object.assign(chatDeps, was)
   }

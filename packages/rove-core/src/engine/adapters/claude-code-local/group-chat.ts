@@ -28,7 +28,7 @@ import {
   groupMentions,
   groupNamed,
 } from "../../../bots/group.ts"
-import { botHome, getBot } from "../../../bots/store.ts"
+import { type BotRecord, botHome, getBot } from "../../../bots/store.ts"
 import { chosenMode, headlessModePath } from "../../headless/kept-mode.ts"
 import type { HeadlessHost, HeadlessMode } from "../../headless/live.ts"
 
@@ -56,8 +56,13 @@ function currentMember(groupId: string): { group: BotGroup; me: GroupMember } {
 export const chatDeps = { wakeMember, run: runMember }
 const MENTION_HISTORY = 60
 
-async function judgeMention(group: BotGroup, me: GroupMember, peer: GroupMember, seq: number, trigger: number) {
+function sessionBot(peer: GroupMember): BotRecord | null {
   const bot = getBot(peer.id)
+  return bot && bot.taskId === peer.taskId && runsInSession(bot) ? bot : null
+}
+
+async function judgeMention(group: BotGroup, me: GroupMember, peer: GroupMember, seq: number, trigger: number) {
+  const bot = sessionBot(peer)
   if (!bot) return
   const earlier = historyText(earlierTurns(group.id, seq, true, MENTION_HISTORY), JUDGE_PART)
   const out = await chatDeps
@@ -66,15 +71,17 @@ async function judgeMention(group: BotGroup, me: GroupMember, peer: GroupMember,
   if (!readVerdict(out)?.speak) return
   const now = readThread(group.id).group
   const state = readMemberSession(group.id, peer.taskId)
+  const fresh = sessionBot(peer)
   if (
-    !now.members.some((m) => m.taskId === peer.taskId) ||
+    !fresh ||
+    !now.members.some((m) => m.taskId === peer.taskId && m.id === peer.id) ||
     memberLive(group.id, peer.taskId)?.working ||
     state.heard?.includes(`${seq}`) ||
     state.wants?.some((w) => w.seq === seq) ||
     !takeWakes(group.id, trigger, 1)
   )
     return
-  await chatDeps.wakeMember(now, peer, bot, { trigger, seq, called: false, from: me.name, mention: true })
+  await chatDeps.wakeMember(now, peer, fresh, { trigger, seq, called: false, from: me.name, mention: true })
 }
 
 export async function wakePeers(
@@ -85,10 +92,9 @@ export async function wakePeers(
 ): Promise<{ note: string; mentions: Promise<unknown> }> {
   const named = groupMentions(group.members, text).filter((m) => m.taskId !== me.taskId)
   const trigger = readMemberSession(group.id, me.taskId).trigger ?? seq
-  const said = groupNamed(group.members, text).filter((m) => {
-    const bot = m.taskId === me.taskId || named.includes(m) ? null : getBot(m.id)
-    return !!bot && runsInSession(bot) && !memberLive(group.id, m.taskId)?.working
-  })
+  const said = groupNamed(group.members, text).filter(
+    (m) => m.taskId !== me.taskId && !named.includes(m) && sessionBot(m) && !memberLive(group.id, m.taskId)?.working,
+  )
   const take = named.length ? takeWakes(group.id, trigger, named.length) : 0
   const woken: string[] = []
   for (const peer of named.slice(0, take)) {
