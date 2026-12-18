@@ -1,0 +1,151 @@
+import { createHash, randomBytes } from "node:crypto"
+import { lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs"
+import { basename, join, relative } from "node:path"
+import { acquireSync, releaseSync } from "../orchestrator/index/lockfile.ts"
+import { BOT_FILES, type BotFile, botHome, getBot } from "./store.ts"
+
+export const FILE_LIMIT = 256 * 1024
+const TOPIC = /^[\p{L}\p{N}][\p{L}\p{N}_-]{0,63}$/u
+
+function botFilePath(id: string, file: string, homeDir?: string): string {
+  if (!BOT_FILES.includes(file as BotFile)) throw new Error(`not a bot file: ${file}`)
+  if (!getBot(id, homeDir)) throw new Error(`no bot "${id}"`)
+  return plainFile(join(botHome(id, homeDir), file))
+}
+
+function lockedHome<T>(id: string, homeDir: string | undefined, run: () => T): T {
+  const path = join(botHome(id, homeDir), ".files.lock")
+  const token = acquireSync(path)
+  try {
+    return run()
+  } finally {
+    releaseSync(path, token)
+  }
+}
+
+function readOrEmpty(path: string): string {
+  try {
+    return readFileSync(path, "utf8")
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return ""
+    throw err
+  }
+}
+
+function replace(path: string, text: string, name: string): void {
+  if (Buffer.byteLength(text) > FILE_LIMIT) throw new Error(`${name} is over ${FILE_LIMIT / 1024} KB`)
+  const tmp = `${path}.${process.pid}.tmp`
+  writeFileSync(tmp, text, { mode: 0o600 })
+  renameSync(tmp, path)
+}
+
+export const readBotFile = (id: string, file: string, homeDir?: string): string =>
+  readOrEmpty(botFilePath(id, file, homeDir))
+
+export function writeBotFile(
+  id: string,
+  file: string,
+  text: string,
+  homeDir?: string,
+  expected?: string,
+): { conflict?: string } {
+  const path = botFilePath(id, file, homeDir)
+  return lockedHome(id, homeDir, () => {
+    const current = expected === undefined ? "" : readOrEmpty(path)
+    if (expected !== undefined && current !== expected) return { conflict: current }
+    replace(path, text, file)
+    return {}
+  })
+}
+
+export const memoryVersion = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 16)
+
+function folderIn(home: string, name: string): string {
+  const dir = join(home, name)
+  mkdirSync(dir, { recursive: true, mode: 0o700 })
+  if (relative(realpathSync(home), realpathSync(dir)) !== name)
+    throw new Error(`${name}/ must be a folder in the bot's home`)
+  return dir
+}
+
+function plainFile(path: string): string {
+  if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink())
+    throw new Error(`${basename(path)} is a link; memory files must be plain files in the bot's home`)
+  return path
+}
+
+export function memoryPath(id: string, topic?: string, homeDir?: string): string {
+  if (!getBot(id, homeDir)) throw new Error(`no bot "${id}"`)
+  const home = botHome(id, homeDir)
+  if (topic === undefined) return plainFile(join(home, "MEMORY.md"))
+  if (!TOPIC.test(topic)) throw new Error("a topic is letters, digits, - and _, at most 64")
+  return plainFile(join(folderIn(home, "memory"), `${topic}.md`))
+}
+
+export interface MemoryRead {
+  readonly path: string
+  readonly text: string
+  readonly version: string
+}
+
+export function readMemory(id: string, topic?: string, homeDir?: string): MemoryRead {
+  const path = memoryPath(id, topic, homeDir)
+  const text = readOrEmpty(path)
+  return { path, text, version: memoryVersion(text) }
+}
+
+const bare = (text: string) =>
+  text
+    .split("\n")
+    .map((line) => line.trim().replace(/^[-*+]\s+/, ""))
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim()
+
+export function appendMemory(
+  id: string,
+  topic: string | undefined,
+  entry: string,
+  homeDir?: string,
+): MemoryRead & { added: boolean } {
+  const note = entry.trim()
+  if (!note) throw new Error("nothing to add")
+  const path = memoryPath(id, topic, homeDir)
+  return lockedHome(id, homeDir, () => {
+    const text = readOrEmpty(path)
+    const want = bare(note)
+    const known = note.includes("\n") ? bare(text).includes(want) : text.split("\n").some((line) => bare(line) === want)
+    if (known) return { path, text, version: memoryVersion(text), added: false }
+    const next = `${text}${text && !text.endsWith("\n") ? "\n" : ""}${note}\n`
+    replace(path, next, topic ?? "MEMORY.md")
+    return { path, text: next, version: memoryVersion(next), added: true }
+  })
+}
+
+export type MemoryReplace =
+  | (MemoryRead & { readonly replaced: true })
+  | (MemoryRead & { readonly replaced: false; readonly kept: string })
+
+export function replaceMemory(
+  id: string,
+  topic: string | undefined,
+  text: string,
+  expected: string,
+  homeDir?: string,
+): MemoryReplace {
+  const path = memoryPath(id, topic, homeDir)
+  return lockedHome(id, homeDir, () => {
+    const current = readOrEmpty(path)
+    if (memoryVersion(current) === expected) {
+      replace(path, text, topic ?? "MEMORY.md")
+      return { path, text, version: memoryVersion(text), replaced: true as const }
+    }
+    const home = botHome(id, homeDir)
+    folderIn(home, "memory")
+    const dir = folderIn(home, join("memory", "conflicts"))
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-")
+    const kept = join(dir, `${topic ?? "MEMORY"}-${stamp}-${randomBytes(4).toString("hex")}.md`)
+    writeFileSync(kept, text, { mode: 0o600, flag: "wx" })
+    return { path, text: current, version: memoryVersion(current), replaced: false as const, kept }
+  })
+}

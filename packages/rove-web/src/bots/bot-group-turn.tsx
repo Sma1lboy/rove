@@ -11,8 +11,10 @@ import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "../bot-avatar.tsx"
 import { t } from "../i18n/index.ts"
 import { clock } from "../lib/when.ts"
+import type { AppModel } from "../model.ts"
 import { MarkdownView } from "../transcript/markdown-view.tsx"
 import { ScreenBlocks } from "../transcript/screen-chat-view.tsx"
+import { ImageRef } from "../transcript/transcript-image.tsx"
 import { type MenuItem, menu, toast } from "../ui.ts"
 import { memberTone } from "../ui/bot.ts"
 import { Button } from "../ui/button.tsx"
@@ -44,6 +46,7 @@ export interface StreamActions {
   readonly sent?: readonly GroupHandoff[]
   readonly openSent?: (h: GroupHandoff) => void
   readonly sentNames?: ReadonlyMap<string, string>
+  readonly model?: AppModel
 }
 
 export interface StreamCounts {
@@ -57,16 +60,24 @@ const META = "mt-0.5 flex flex-wrap items-center gap-x-3 font-sans text-meta"
 const FILE =
   "flex min-w-0 max-w-full items-center gap-1 rounded-full border-hairline border-border px-2 py-px text-meta text-muted-foreground"
 
-function Files({ files }: { files: readonly GroupFile[] }) {
+function Files({ files, bot, model }: { files: readonly GroupFile[]; bot: boolean; model?: AppModel }) {
   return (
     <ul className="m-0 mt-1 flex list-none flex-wrap gap-1 p-0" data-group-files="">
-      {files.map((file) => (
-        <li key={file.path} className={FILE}>
-          <Icon name="paperclip" />
-          <span className="truncate">{file.name}</span>
-          {file.kind !== "text" && <span className="flex-none text-subtle-foreground">{t("bots.fileUnread")}</span>}
-        </li>
-      ))}
+      {files.map((file) =>
+        bot && model && file.kind === "image" ? (
+          <li key={file.path} data-group-image="">
+            <ImageRef model={model} path={file.path} />
+          </li>
+        ) : (
+          <li key={file.path} className={FILE}>
+            <Icon name="paperclip" />
+            <span className="truncate">{file.name}</span>
+            {!bot && file.kind !== "text" && (
+              <span className="flex-none text-subtle-foreground">{t("bots.fileUnread")}</span>
+            )}
+          </li>
+        ),
+      )}
     </ul>
   )
 }
@@ -275,7 +286,7 @@ export function Row(props: {
             />
           </div>
         )}
-        {m.files && m.files.length > 0 && <Files files={m.files} />}
+        {m.files && m.files.length > 0 && <Files files={m.files} bot={!!m.who} model={act.model} />}
         {m.offer && act.offer && <OfferCard m={m} room={act.room} take={(picks) => act.offer?.(m, picks)} />}
         {(quoted.length > 0 || threaded > 0 || (m.board?.length ?? 0) > 0 || sent.length > 0) && (
           <div className={META}>

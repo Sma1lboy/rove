@@ -14,6 +14,7 @@ import { ensureHostedSessionHost } from "../engine/session/hosted-session.ts"
 import { roveCliInvocation } from "../lib/node/process/invocation.ts"
 import { quoteShellArg, quoteShellArgv } from "../lib/pure/shell-command.ts"
 import { groupDraftDir, prepareDraft } from "./group-member.ts"
+import { publicMessages, speaker } from "./group-public.ts"
 import { groupDir, lockedGroup, readThread, scanTurns } from "./group-store.ts"
 import { type BotGroup, type GroupMember, type GroupRun, type GroupTurn, excerpt } from "./group.ts"
 import { botEngine, botEngineFlags } from "./session.ts"
@@ -95,19 +96,13 @@ interface Said {
 }
 
 function said(turn: GroupTurn, self: string): Said[] {
-  const out: Said[] = []
-  if (!turn.status && turn.author?.taskId !== self) {
-    const who = turn.author ? `${turn.author.name} (bot)` : "the owner (human)"
-    const quote = turn.quote ? ` (replying to #${turn.quote.ref}: "${excerpt(turn.quote.excerpt)}")` : ""
-    const files = turn.files?.length ? ` [files: ${turn.files.map((f) => f.path).join(", ")}]` : ""
-    out.push({ ref: `${turn.seq}`, seq: turn.seq, text: `#${turn.seq} ${who}${quote}: ${turn.text}${files}` })
-  }
-  turn.replies.forEach((r, i) => {
-    const ref = `${turn.seq}.${r.id ?? i + 1}`
-    if (r.state === "done" && r.text && r.member.taskId !== self)
-      out.push({ ref, seq: turn.seq, text: `#${ref} ${r.member.name} (bot): ${r.text}` })
-  })
-  return out
+  return publicMessages(turn)
+    .filter((m) => m.author?.taskId !== self)
+    .map((m) => {
+      const quote = m.quote ? ` (replying to #${m.quote.ref}: "${excerpt(m.quote.excerpt)}")` : ""
+      const files = m.files ? ` [files: ${m.files.map((f) => f.path).join(", ")}]` : ""
+      return { ref: m.ref, seq: m.seq, text: `#${m.ref} ${speaker(m)}${quote}: ${m.text}${files}` }
+    })
 }
 
 export function catchUp(
@@ -124,12 +119,14 @@ export function catchUp(
     return true
   })
   const asked = new Set(wants.filter((w) => w.called).map((w) => w.seq))
-  const named = new Set(wants.filter((w) => !w.called).map((w) => w.seq))
+  const named = new Map(wants.filter((w) => !w.called).map((w) => [w.seq, w.from]))
   const late = fresh.length - CATCH_UP
   const told = fresh.filter((x, i) => i >= late || asked.has(x.seq) || named.has(x.seq))
   const lines = told.map((x) => {
     const mark = asked.has(x.seq) && !x.ref.includes(".") ? "   ← the owner is asking you" : ""
-    const peer = named.has(x.seq) && !x.ref.includes(".") ? "   ← mentions you" : ""
+    const by = named.get(x.seq)
+    const peer =
+      !named.has(x.seq) || x.ref.includes(".") ? "" : by ? `   ← ${by} asks you to join in` : "   ← mentions you"
     return x.text + mark + peer
   })
   const cue = asked.size
@@ -197,6 +194,7 @@ export interface Wake {
   readonly trigger: number
   readonly seq: number
   readonly called: boolean
+  readonly from?: string
 }
 
 export async function wakeMember(group: BotGroup, member: GroupMember, bot: BotRecord, wake: Wake): Promise<void> {

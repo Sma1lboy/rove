@@ -806,6 +806,15 @@ Measured in a throwaway sandbox with real Claude (Sonnet 5.5), Chromium at 1440 
 
 Cost on the same three messages, list prices with cache writes at 1.25× and reads at 0.1×, so estimates only: Sonnet old $0.205, new $0.147; Haiku old $0.056, new $0.072. The first messages were not equally warm (Sonnet old read 0 cached tokens and new 13,392; Haiku old 13,392 and new 0), so these differences are samples, not a long-run saving. Each group × member pays one session start of about 34k input tokens.
 
+## Round 20: group tools, and one locked way to write memory
+
+The owner's words: give a group bot the tools to look up the group, call a peer, use the board, share files, start work and check on it, without Rove posting task reports for it; changes to who is in the group stay the owner's.
+
+- `rove api group-*` and `memory*` take identity from `verifiedSelfSession`: the hosted PTY session must be an ancestor of the CLI process, and its tab must be a `grp-<uuid>` tab whose group lists the bot that owns that task. Every call re-reads the group, so a removed bot or a dissolved group fails at once, and the private chat tab never counts as a group. `rove api add` from that session records `dispatcher.group`, which is what `group-tasks` filters on.
+- History and search come from the same public view the catch-up uses (`group-public.ts`): turn text and finished replies, no status lines or decisions. `group-call` goes through `takeWakes`, so it and @names share the five wakes per owner message, and a call past the limit is reported, not queued.
+- Files reach the group only as `files` on the `chat` tool. They must resolve inside the bot's group folder, and AGENTS.md, CLAUDE.md, dotfiles and symlinks leading out are refused; they are copied to the attachments folder, so the bot cannot change them after posting.
+- `MEMORY.md` and `memory/<topic>.md` are written under one lock per bot home (`.files.lock`), shared with the panel's `bots.fileSave`. Append skips a line whose text is already there, bullet or not. A save checks the version (sha256 prefix) under the lock; on a mismatch the new text goes to a fresh `memory/conflicts/` file opened with `wx`, never over another. Symlinked memory files or folders are refused. The group hook now denies every Write or Edit to the memory files, pointing at the commands, and a full `SOUL.md` Write. A shell redirect still writes around the lock; that is accepted.
+
 [c-route]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-routing.ts#L85-L155
 [c-proj-ctx]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-projection.ts#L44-L113
 [c-proj]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-projection.ts#L217-L260

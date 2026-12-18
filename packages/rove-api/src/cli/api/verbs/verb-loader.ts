@@ -105,6 +105,23 @@ export const VERB_LOADERS: Readonly<Record<string, VerbLoader>> = {
     () => import("../handlers/handlers-bots.ts").then((m) => m.BOT_VERBS),
     ["bot-create", "bots", "bot-rename"],
   ),
+  ...groupLoaders(
+    () => import("../bot-group/verbs-group.ts").then((m) => m.GROUP_VERBS),
+    [
+      "group-info",
+      "group-history",
+      "group-search",
+      "group-board",
+      "group-board-add",
+      "group-board-done",
+      "group-call",
+      "group-tasks",
+    ],
+  ),
+  ...groupLoaders(
+    () => import("../bot-group/verbs-memory.ts").then((m) => m.MEMORY_VERBS),
+    ["memory", "memory-add", "memory-save"],
+  ),
   "theme-import": () => import("../handlers/handlers-theme.ts").then((m) => m.THEME_IMPORT_VERB),
   todo: () => import("../handlers/handlers-todo.ts").then((m) => m.TODO_VERB),
   ...groupLoaders(loadLifecycle, ["land", "sync", "delete", "archive", "unarchive"]),

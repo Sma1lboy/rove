@@ -2,17 +2,9 @@ import { afterEach, expect, test } from "bun:test"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { readBotFile, writeBotFile } from "@sma1lboy/rove-core/bots/bot-files.ts"
 import { botSessionArchived, botSessionRenamed } from "@sma1lboy/rove-core/bots/session.ts"
-import {
-  botHome,
-  botTrashDir,
-  createBot,
-  getBot,
-  listBots,
-  readBotFile,
-  updateBot,
-  writeBotFile,
-} from "@sma1lboy/rove-core/bots/store.ts"
+import { botHome, botTrashDir, createBot, getBot, listBots, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import { headlessControlPath, headlessLivePath } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { switchDeps } from "../src/ops/bots/bot-engine-switch.ts"
 import { chatDeps, chatOps } from "../src/ops/bots/chat.ts"

@@ -242,6 +242,12 @@
     "./cli/api/verbs": "./src/cli/api/verbs/verbs.ts",
     "./cli/api/web-ipc.ts": "./src/cli/api/runtime/web-ipc.ts",
     "./cli/api/web-ipc": "./src/cli/api/runtime/web-ipc.ts",
+    "./cli/api/group-self.ts": "./src/cli/api/bot-group/group-self.ts",
+    "./cli/api/group-self": "./src/cli/api/bot-group/group-self.ts",
+    "./cli/api/verbs-group.ts": "./src/cli/api/bot-group/verbs-group.ts",
+    "./cli/api/verbs-group": "./src/cli/api/bot-group/verbs-group.ts",
+    "./cli/api/verbs-memory.ts": "./src/cli/api/bot-group/verbs-memory.ts",
+    "./cli/api/verbs-memory": "./src/cli/api/bot-group/verbs-memory.ts",
     "./*": "./src/*"
   },
   "scripts": {

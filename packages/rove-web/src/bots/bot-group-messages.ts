@@ -103,6 +103,7 @@ export function turnMessages(turn: GroupTurn): GroupMsg[] {
         ...(turn.at && { at: turn.at }),
         ...(turn.quote && { quote: turn.quote }),
         ...(turn.fault && { fault: turn.fault }),
+        ...(turn.files && { files: turn.files }),
       },
     ]
   const owner: GroupMsg = {

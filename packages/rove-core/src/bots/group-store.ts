@@ -7,6 +7,7 @@ import {
   type BotGroup,
   GROUP_QUEUE,
   GROUP_TURN_MS,
+  type GroupFile,
   type GroupMember,
   type GroupPost,
   type GroupQueued,
@@ -333,13 +334,21 @@ export function takeQueued(id: string): StartedTurn | null {
 
 const DEDUPE_TURNS = 40
 
-export function postBotMessage(id: string, text: string, by: BotPost, replyTo?: string): { seq: number; again?: true } {
+export function postBotMessage(
+  id: string,
+  text: string,
+  by: BotPost,
+  replyTo?: string,
+  files?: readonly GroupFile[],
+): { seq: number; again?: true } {
   return locked(id, ({ group }) => {
     for (let seq = group.seq; seq > 0 && seq > group.seq - DEDUPE_TURNS && by.call; seq--) {
       const seen = readTurn(id, seq)
       if (seen.call === by.call && seen.author?.taskId === by.author?.taskId) return { seq, again: true as const }
     }
-    return { seq: startTurn(group, resolvePost(id, { text }, replyTo), by).turn.seq }
+    return {
+      seq: startTurn(group, resolvePost(id, { text, ...(files?.length ? { files } : {}) }, replyTo), by).turn.seq,
+    }
   })
 }
 

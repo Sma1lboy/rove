@@ -87,6 +87,17 @@ async function groupSelf(probe?: SelfSessionProbe): Promise<Dispatcher | null> {
   }
 }
 
+async function sessionGroup(taskId: string, tabId: string): Promise<Pick<Dispatcher, "group">> {
+  const { GROUP_TAB_PREFIX, isGroupTab } = await import("@sma1lboy/rove-daemon/daemon/group-tab")
+  if (!isGroupTab(tabId)) return {}
+  const { listBots } = await import("@sma1lboy/rove-core/bots/store.ts")
+  const { readMemberSession } = await import("@sma1lboy/rove-core/bots/group-session.ts")
+  const id = tabId.slice(GROUP_TAB_PREFIX.length)
+  const bot = listBots().find((b) => b.taskId === taskId)
+  if (!bot || !/^[a-f0-9-]{36}$/.test(id)) return {}
+  return { group: { id, seq: readMemberSession(id, taskId).trigger ?? 0, botId: bot.id } }
+}
+
 async function resolveSelfSession(env: NodeJS.ProcessEnv, probe?: SelfSessionProbe): Promise<Dispatcher | null> {
   const taskId = env.ROVE_TASK_ID
   if (!taskId) return groupSelf(probe)
@@ -99,7 +110,7 @@ async function resolveSelfSession(env: NodeJS.ProcessEnv, probe?: SelfSessionPro
       const { hasAncestor, parsePsSnapshot } = await import("@sma1lboy/rove-core/engine/foreground.ts")
       if (hasAncestor(parsePsSnapshot(await p.ps([session.pid, p.pid])), p.pid, session.pid)) {
         identityWarning = null
-        return { taskId, tabId }
+        return { taskId, tabId, ...(await sessionGroup(taskId, tabId)) }
       }
     }
   } catch {}

@@ -1,16 +1,15 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { readBotFile, writeBotFile } from "@sma1lboy/rove-core/bots/bot-files.ts"
 import {
   botHome,
   createBot,
   getBot,
   installBotSkill,
   listBots,
-  readBotFile,
   refreshBotRules,
   updateBot,
-  writeBotFile,
 } from "@sma1lboy/rove-core/bots/store.ts"
 import { afterEach, describe, expect, it } from "vitest"
 

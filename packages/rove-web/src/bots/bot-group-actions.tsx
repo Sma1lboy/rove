@@ -63,6 +63,7 @@ export function useGroupActions(args: {
   }
 
   const act: StreamActions = {
+    model,
     offer: (m, picks) =>
       void model.client
         .request<Partial<Taken>>(picks ? "bots.offerTake" : "bots.offerDecline", {

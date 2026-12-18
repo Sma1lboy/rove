@@ -1,5 +1,6 @@
+import { readBotFile } from "@sma1lboy/rove-core/bots/bot-files.ts"
 import { deleteRole, listRoles, saveRole, soulPurpose } from "@sma1lboy/rove-core/bots/roles.ts"
-import { listBots, readBotFile } from "@sma1lboy/rove-core/bots/store.ts"
+import { listBots } from "@sma1lboy/rove-core/bots/store.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import { optText, taskId, text } from "../args.ts"
 import type { OpTable } from "../types.ts"
