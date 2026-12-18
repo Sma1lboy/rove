@@ -16,12 +16,14 @@ import {
   takeWants,
   wakeMember,
 } from "@sma1lboy/rove-core/bots/group-session.ts"
-import { postBotMessage, readThread } from "@sma1lboy/rove-core/bots/group-store.ts"
-import { type GroupThread, groupBusy } from "@sma1lboy/rove-core/bots/group.ts"
+import { dissolveGroup, postBotMessage, readThread } from "@sma1lboy/rove-core/bots/group-store.ts"
+import { type GroupThread, groupBusy, groupNamed } from "@sma1lboy/rove-core/bots/group.ts"
 import { createBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import {
+  chatDeps,
   groupSessionHooks,
   guardSharedFiles,
+  wakePeers,
   withNews,
 } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/group-chat.ts"
 import type { HeadlessHost } from "@sma1lboy/rove-core/engine/headless/live.ts"
@@ -81,6 +83,10 @@ async function send(id: string, text: string) {
   for (let i = 0; i < 2000 && groupBusy((await read(id)).turn); i++) await tick(1)
   return read(id)
 }
+const readyMembers = () => [
+  { id: "scout", taskId: "T-scout", name: "Scout", handle: "Scout" },
+  { id: "writer", taskId: "T-writer", name: "Writer", handle: "Writer" },
+]
 const scout = (id: string) => readThread(id).group.members.find((m) => m.taskId === "T-scout")!
 
 test("a Claude bot the owner names is woken in its group session instead of answering in one call", async () => {
@@ -351,4 +357,127 @@ test("group news joins a tool result in that result's own shape, or waits for on
     interrupted: false,
   })
   expect(withNews({ filePath: "a.md" }, "N")).toBeUndefined()
+})
+
+test("a peer is named in a chat when its name stands as a word in plain text, not in code, links, quotes or @", () => {
+  const all = readyMembers()
+  const who = (text: string) => groupNamed(all, text).map((m) => m.name)
+  expect(who("I think Writer has the numbers")).toEqual(["Writer"])
+  expect(who("我觉得Writer说得对，Writer 再看看")).toEqual(["Writer"])
+  expect(who("writer's draft")).toEqual(["Writer"])
+  for (const no of [
+    "Writers and Scouting",
+    "run `Writer --fix`",
+    "see https://x.dev/Writer",
+    "> Writer said so",
+    'she said "Writer" twice',
+    "src/Writer.ts",
+  ])
+    expect(who(no)).toEqual([])
+})
+
+test("a chat that names an idle peer without @ asks that peer's short judge, and only a yes starts its session", async () => {
+  const group = await create()
+  const wakes: { member: string; wake: Wake }[] = []
+  const prompts: string[] = []
+  let speak = false
+  const was = { ...chatDeps }
+  chatDeps.wakeMember = async (_g, member, _bot, wake) => {
+    wakes.push({ member: member.taskId, wake })
+  }
+  chatDeps.run = async (_g, bot, input, opts) => {
+    expect([bot.id, opts.judge]).toEqual(["writer", true])
+    prompts.push(input)
+    return JSON.stringify({ speak, why: speak ? "expertise" : "nothing-new" })
+  }
+  try {
+    const me = scout(group.id)
+    changeMemberSession(group.id, "T-scout", (s) => ({ ...s, trigger: 3 }))
+    const post = async (text: string) => {
+      const { seq } = postBotMessage(group.id, text, { author: me, call: `s:${text}` })
+      return wakePeers(readThread(group.id).group, me, text, seq)
+    }
+    const quiet = await post("Done; Writer did the layout earlier, thanks Writer.")
+    expect(quiet.note).toContain("Writer will decide on their own")
+    await quiet.mentions
+    expect(prompts).toHaveLength(1)
+    expect(prompts[0]).toContain("@Scout, another bot, wrote this message and named you without @. It is not the owner")
+    expect(prompts[0]).toContain("@Scout's message:\nDone; Writer did the layout earlier")
+    expect(prompts[0]).not.toContain("The owner's message:")
+    expect(wakes).toEqual([])
+    speak = true
+    await (await post("Writer, the totals changed; can you recheck them?")).mentions
+    expect(wakes).toEqual([
+      { member: "T-writer", wake: { trigger: 3, seq: 2, called: false, from: "Scout", mention: true } },
+    ])
+    expect((await post("I am Scout and I finished")).note).toBe("")
+    wakes.length = 0
+    prompts.length = 0
+    await (await post("@Writer and Writer, please look")).mentions
+    expect([prompts, wakes]).toEqual([[], [{ member: "T-writer", wake: { trigger: 3, seq: 4, called: false } }]])
+    wakes.length = 0
+    const live = headlessLivePath("T-writer", `grp-${group.id}`)
+    mkdirSync(join(live, ".."), { recursive: true })
+    writeFileSync(live, JSON.stringify({ pid: process.pid, working: true }))
+    prompts.length = 0
+    await (await post("Writer, fyi the file moved")).mentions
+    expect([prompts, wakes]).toEqual([[], []])
+    writeFileSync(live, JSON.stringify({ pid: process.pid, working: false }))
+    expect(takeWakes(group.id, 3, 5)).toBe(3)
+    await (await post("Writer: the totals changed again")).mentions
+    expect([prompts, wakes]).toEqual([[], []])
+  } finally {
+    Object.assign(chatDeps, was)
+  }
+})
+
+test("a name mention reaches only the bot the group entry means: not one rebuilt under that id, not after an engine change, not once the group is dissolved", async () => {
+  const group = await create()
+  const wakes: string[] = []
+  let during = () => {}
+  const was = { ...chatDeps }
+  chatDeps.wakeMember = async (_g, member) => {
+    wakes.push(member.taskId)
+  }
+  chatDeps.run = async () => {
+    during()
+    return JSON.stringify({ speak: true, why: "expertise" })
+  }
+  try {
+    const me = scout(group.id)
+    const say = async (text: string) => {
+      const { seq } = postBotMessage(group.id, text, { author: me, call: `s:${text}` })
+      await (await wakePeers(readThread(group.id).group, me, text, seq)).mentions
+    }
+    during = () => updateBot("writer", { engine: "codex" })
+    await say("Writer, can you check the totals?")
+    updateBot("writer", { engine: "claude" })
+    during = () => updateBot("writer", { taskId: "T-writer-new" })
+    await say("Writer, and the dates?")
+    await say("Writer, one more?")
+    updateBot("writer", { taskId: "T-writer" })
+    during = () => {
+      const { group: now } = readThread(group.id)
+      dissolveGroup(now.id, now.updated)
+    }
+    await say("Writer, last one?")
+    expect(wakes).toEqual([])
+  } finally {
+    Object.assign(chatDeps, was)
+  }
+})
+
+test("catch-up marks a name mention as a peer's, not the owner's, and asks for a reply only if there is something new", async () => {
+  const group = await create()
+  const writer = readThread(group.id).group.members.find((m) => m.taskId === "T-writer")!
+  const posted = postBotMessage(group.id, "Scout knows the venue", { author: writer, call: "w:1" })
+  const got = catchUp(
+    readThread(group.id).group,
+    scout(group.id),
+    [],
+    [{ trigger: 1, seq: posted.seq, called: false, from: "Writer", mention: true }],
+  )
+  expect(got.text).toContain("#1 Writer (bot): Scout knows the venue   ← Writer named you (not the owner, no @)")
+  expect(got.text).toContain("Join in with chat only if you add something.")
+  expect(got.text).not.toContain("The owner addressed you")
 })

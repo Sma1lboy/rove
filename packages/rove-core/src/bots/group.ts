@@ -290,6 +290,16 @@ function atNames(members: readonly GroupMember[], raw: string): { named: GroupMe
 
 export const groupMentions = (members: readonly GroupMember[], raw: string) => atNames(members, raw).named
 
+export const groupNamed = (members: readonly GroupMember[], raw: string): GroupMember[] => {
+  const text = plainText(raw)
+  return members.filter((m) =>
+    [m.name, m.handle].some((name) => {
+      const word = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+      return new RegExp(`(?<![A-Za-z0-9_@＠./\\\\-])${word}(?![A-Za-z0-9_-])`, "i").test(text)
+    }),
+  )
+}
+
 export const mentionsEveryone = (text: string) => atNames([], text).all
 
 const CALL_CUE =

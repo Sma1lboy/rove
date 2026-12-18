@@ -4,8 +4,11 @@ import { isAbsolute, relative, resolve } from "node:path"
 import { type HookCallback, type Options, createSdkMcpServer, tool } from "@anthropic-ai/claude-agent-sdk"
 import { z } from "zod"
 import { shareFiles } from "../../../bots/group-files.ts"
+import { runMember } from "../../../bots/group-member.ts"
+import { JUDGE_PART, historyText, judgePrompt, readVerdict } from "../../../bots/group-prompt.ts"
 import {
   changeMemberSession,
+  memberLive,
   openTurns,
   peerNews,
   readMemberSession,
@@ -13,11 +16,19 @@ import {
   takeWakes,
   takeWants,
   wakeMember,
+  wakesLeft,
   watchWants,
 } from "../../../bots/group-session.ts"
-import { postBotMessage, readGroup, readThread } from "../../../bots/group-store.ts"
-import { type BotGroup, GROUP_FILES, type GroupFault, type GroupMember, groupMentions } from "../../../bots/group.ts"
-import { botHome, getBot } from "../../../bots/store.ts"
+import { earlierTurns, postBotMessage, readGroup, readThread, readTurn } from "../../../bots/group-store.ts"
+import {
+  type BotGroup,
+  GROUP_FILES,
+  type GroupFault,
+  type GroupMember,
+  groupMentions,
+  groupNamed,
+} from "../../../bots/group.ts"
+import { type BotRecord, botHome, getBot } from "../../../bots/store.ts"
 import { chosenMode, headlessModePath } from "../../headless/kept-mode.ts"
 import type { HeadlessHost, HeadlessMode } from "../../headless/live.ts"
 
@@ -42,25 +53,67 @@ function currentMember(groupId: string): { group: BotGroup; me: GroupMember } {
   return { group, me }
 }
 
-async function wakePeers(group: BotGroup, me: GroupMember, text: string, seq: number): Promise<string> {
+export const chatDeps = { wakeMember, run: runMember }
+const MENTION_HISTORY = 60
+
+function sessionBot(peer: GroupMember): BotRecord | null {
+  const bot = getBot(peer.id)
+  return bot && bot.taskId === peer.taskId && runsInSession(bot) ? bot : null
+}
+
+async function judgeMention(group: BotGroup, me: GroupMember, peer: GroupMember, seq: number, trigger: number) {
+  const bot = sessionBot(peer)
+  if (!bot) return
+  const earlier = historyText(earlierTurns(group.id, seq, true, MENTION_HISTORY), JUDGE_PART)
+  const out = await chatDeps
+    .run(group, bot, judgePrompt(group, peer, earlier, readTurn(group.id, seq)), { judge: true, seq })
+    .catch(() => "")
+  if (!readVerdict(out)?.speak) return
+  const now = readThread(group.id).group
+  const state = readMemberSession(group.id, peer.taskId)
+  const fresh = sessionBot(peer)
+  if (
+    !fresh ||
+    !now.members.some((m) => m.taskId === peer.taskId && m.id === peer.id) ||
+    memberLive(group.id, peer.taskId)?.working ||
+    state.heard?.includes(`${seq}`) ||
+    state.wants?.some((w) => w.seq === seq) ||
+    !takeWakes(group.id, trigger, 1)
+  )
+    return
+  await chatDeps.wakeMember(now, peer, fresh, { trigger, seq, called: false, from: me.name, mention: true })
+}
+
+export async function wakePeers(
+  group: BotGroup,
+  me: GroupMember,
+  text: string,
+  seq: number,
+): Promise<{ note: string; mentions: Promise<unknown> }> {
   const named = groupMentions(group.members, text).filter((m) => m.taskId !== me.taskId)
-  if (!named.length) return ""
   const trigger = readMemberSession(group.id, me.taskId).trigger ?? seq
-  const take = takeWakes(group.id, trigger, named.length)
+  const said = groupNamed(group.members, text).filter(
+    (m) => m.taskId !== me.taskId && !named.includes(m) && sessionBot(m) && !memberLive(group.id, m.taskId)?.working,
+  )
+  const take = named.length ? takeWakes(group.id, trigger, named.length) : 0
   const woken: string[] = []
   for (const peer of named.slice(0, take)) {
     const bot = getBot(peer.id)
     if (!bot || !runsInSession(bot)) continue
-    await wakeMember(group, peer, bot, { trigger, seq, called: false }).then(
+    await chatDeps.wakeMember(group, peer, bot, { trigger, seq, called: false }).then(
       () => woken.push(peer.name),
       () => {},
     )
   }
+  const asked = wakesLeft(group.id, trigger) > 0 ? said : []
+  const mentions = Promise.all(asked.map((peer) => judgeMention(group, me, peer, seq, trigger).catch(() => {})))
   const asleep = named.filter((m) => !woken.includes(m.name)).map((m) => m.name)
-  return [
+  const note = [
     woken.length ? ` Woke ${woken.join(", ")}.` : "",
     asleep.length ? ` Did not wake ${asleep.join(", ")} (wake limit for this owner message, or not available).` : "",
+    asked.length ? ` ${asked.map((m) => m.name).join(", ")} will decide on their own whether to join in.` : "",
   ].join("")
+  return { note, mentions }
 }
 
 export function postStatus(groupId: string, status: "failed" | "stopped" | "silent", fault?: GroupFault): void {
@@ -159,7 +212,7 @@ export function groupSessionHooks(groupId: string, host: HeadlessHost) {
         const shared = files?.length ? shareFiles(files, process.cwd()) : []
         const posted = postBotMessage(groupId, text.trim(), { author, call }, reply_to, shared)
         changeMemberSession(groupId, author.taskId, (s) => ({ ...s, spoke: true }))
-        const woke = posted.again ? "" : await wakePeers(now, author, text, posted.seq)
+        const woke = posted.again ? "" : (await wakePeers(now, author, text, posted.seq)).note
         return { content: [{ type: "text", text: `Posted as #${posted.seq}.${woke}` }] }
       } catch (err) {
         const why = err instanceof Error ? err.message : String(err)

@@ -115,7 +115,7 @@ export function catchUp(
 ): { text: string; heard: string[] } {
   const known = new Set(heard)
   const asked = new Set(wants.filter((w) => w.called).map((w) => w.seq))
-  const named = new Map(wants.filter((w) => !w.called).map((w) => [w.seq, w.from]))
+  const named = new Map(wants.filter((w) => !w.called).map((w) => [w.seq, w]))
   const fresh: Said[] = []
   scanTurns(group.id, group.seq, -1, (turn, seq) => {
     if (group.seq - seq >= SCAN) return false
@@ -133,7 +133,13 @@ export function catchUp(
     const mark = asked.has(x.seq) && !x.ref.includes(".") ? "   ← the owner is asking you" : ""
     const by = named.get(x.seq)
     const peer =
-      !named.has(x.seq) || x.ref.includes(".") ? "" : by ? `   ← ${by} asks you to join in` : "   ← mentions you"
+      !by || x.ref.includes(".")
+        ? ""
+        : by.mention
+          ? `   ← ${by.from} named you (not the owner, no @)`
+          : by.from
+            ? `   ← ${by.from} asks you to join in`
+            : "   ← mentions you"
     return x.text + mark + peer
   })
   const cue = asked.size
@@ -230,12 +236,19 @@ async function liveSoon(groupId: string, taskId: string): Promise<boolean> {
 
 const wakesFile = (groupId: string) => join(groupDir(groupId), "wakes.json")
 
+function usedWakes(groupId: string): Record<string, number> {
+  try {
+    return JSON.parse(readFileSync(wakesFile(groupId), "utf8"))
+  } catch {
+    return {}
+  }
+}
+
+export const wakesLeft = (groupId: string, trigger: number): number => GROUP_WAKES - (usedWakes(groupId)[trigger] ?? 0)
+
 export function takeWakes(groupId: string, trigger: number, want: number): number {
   return lockedGroup(groupId, () => {
-    let used: Record<string, number> = {}
-    try {
-      used = JSON.parse(readFileSync(wakesFile(groupId), "utf8"))
-    } catch {}
+    const used = usedWakes(groupId)
     const take = Math.max(0, Math.min(want, GROUP_WAKES - (used[trigger] ?? 0)))
     writeFileSync(wakesFile(groupId), JSON.stringify({ ...used, [trigger]: (used[trigger] ?? 0) + take }), {
       mode: 0o600,
@@ -249,6 +262,7 @@ export interface Wake {
   readonly seq: number
   readonly called: boolean
   readonly from?: string
+  readonly mention?: true
 }
 
 export async function wakeMember(group: BotGroup, member: GroupMember, bot: BotRecord, wake: Wake): Promise<void> {
