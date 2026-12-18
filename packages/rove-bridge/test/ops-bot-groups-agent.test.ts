@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test"
+import { afterEach, beforeEach, expect, setDefaultTimeout, spyOn, test } from "bun:test"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -7,7 +7,8 @@ import { writeBotFile } from "@sma1lboy/rove-core/bots/bot-files.ts"
 import { memberDeps } from "@sma1lboy/rove-core/bots/group-member.ts"
 import { groupRunsDir } from "@sma1lboy/rove-core/bots/group-run-record.ts"
 import { wakeMember } from "@sma1lboy/rove-core/bots/group-session.ts"
-import { type BotGroup, type GroupThread, groupBusy } from "@sma1lboy/rove-core/bots/group.ts"
+import { GROUP_REPLY_MS } from "@sma1lboy/rove-core/bots/group-store.ts"
+import { type BotGroup, GROUP_TURN_MS, type GroupThread, groupBusy } from "@sma1lboy/rove-core/bots/group.ts"
 import { botHome, createBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import { verifiedSelfSession } from "@sma1lboy/rove-core/client/dispatch-provenance.ts"
 import { groupDeps, groupOps } from "../src/ops/bots/bot-groups.ts"
@@ -45,7 +46,7 @@ beforeEach(() => {
   Reflect.deleteProperty(process.env, "FAKE_TOOL")
   Reflect.deleteProperty(process.env, "FAKE_TWO")
   Reflect.deleteProperty(process.env, "FAKE_SILENT_DENY")
-  memberDeps.command = () => [process.execPath, FAKE]
+  memberDeps.command = () => ["node", FAKE]
   for (const { id, taskId } of members) {
     createBot({ id, name: id === "scout" ? "Scout" : "Writer", soul: `role-${id}` })
     updateBot(id, { taskId })
@@ -97,7 +98,7 @@ const alive = (pid: number) => {
 }
 
 async function until<T>(get: () => Promise<T | undefined> | T | undefined, ms = 10_000): Promise<T> {
-  for (const end = Date.now() + ms; Date.now() < end; await wait(20)) {
+  for (const end = performance.now() + ms; performance.now() < end; await wait(20)) {
     const got = await get()
     if (got) return got
   }
@@ -136,26 +137,34 @@ test("a group reply's question waits for the owner, binds to its group, message,
 test("while the owner has not answered, neither the reply's clock nor the message's runs out", async () => {
   memberDeps.replyMs = 1500
   groupDeps.budget = { ...budget, ms: 3000 }
-  const group = await run<BotGroup>("groupSave", { name: "Ops", members })
-  const { turn } = await asked(group)
-  const path = join(process.env.ROVE_HOME_DIR ?? "", ".rove", "bot-groups", group.id)
-  const file = readdirSync(path, { recursive: true })
-    .map(String)
-    .find((f) => f.endsWith(`${turn.seq}.json`))
-  expect(file).toBeDefined()
-  const saved = JSON.parse(readFileSync(join(path, file ?? ""), "utf8"))
-  writeFileSync(join(path, file ?? ""), JSON.stringify({ ...saved, deadline: Date.now() - 1 }))
-  await wait(4000)
-  const still = (await read(group.id)).turn
-  expect(groupBusy(still)).toBe(true)
-  expect(still?.replies.find((r) => r.member.id === "scout")).toMatchObject({ state: "pending", ask: { id: "ask-1" } })
-  await run("groupAnswer", { id: group.id, seq: turn.seq, member: "T-scout", askId: "ask-1", key: "deny" })
-  const done = await until(async () => {
-    const t = (await read(group.id)).turn
-    return t && !groupBusy(t) ? t : undefined
-  })
-  expect(done.replies.find((r) => r.member.id === "scout")).toMatchObject({ state: "done", text: "answered deny" })
-}, 30_000)
+  let now = Date.now()
+  const clock = spyOn(Date, "now").mockImplementation(() => now)
+  const timers = spyOn(globalThis, "setInterval")
+  try {
+    const group = await run<BotGroup>("groupSave", { name: "Ops", members })
+    const { turn } = await asked(group)
+    await until(async () =>
+      (await read(group.id)).turn?.replies.some((r) => r.member.id === "writer" && r.state === "silent"),
+    )
+    now += GROUP_TURN_MS + GROUP_REPLY_MS + 1
+    for (const [tick] of timers.mock.calls) (tick as () => void)()
+    const still = (await read(group.id)).turn
+    expect(groupBusy(still)).toBe(true)
+    expect(still?.replies.find((r) => r.member.id === "scout")).toMatchObject({
+      state: "pending",
+      ask: { id: "ask-1" },
+    })
+    await run("groupAnswer", { id: group.id, seq: turn.seq, member: "T-scout", askId: "ask-1", key: "deny" })
+    const done = await until(async () => {
+      const t = (await read(group.id)).turn
+      return t && !groupBusy(t) ? t : undefined
+    })
+    expect(done.replies.find((r) => r.member.id === "scout")).toMatchObject({ state: "done", text: "answered deny" })
+  } finally {
+    clock.mockRestore()
+    timers.mockRestore()
+  }
+})
 
 test("an engine that gives up after the owner declines is shown as declined, not as an engine error", async () => {
   process.env.FAKE_SILENT_DENY = "1"
