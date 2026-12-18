@@ -828,6 +828,14 @@ The owner's words: a bot in the middle of a job should see that another bot has 
 
 Measured with real Claude (Sonnet 5.5) in a throwaway sandbox: the owner first asked Ben by name to post a random code after 30 s, then asked Ada by name to run three 20 s sleeps and report what she knew. Ben's code did not name Ada, and Ada got no second owner turn while working. The code came back appended to the result of Ada's second sleep, and her report used it. Ada's session got one user turn, no wake was counted, and a code Ben posted in another group at the same time never reached her.
 
+## Round 22: a bot named without @ decides for itself
+
+The owner's words: a bot may answer when another bot mentions it without @; sometimes it will, sometimes not.
+
+- `wakePeers` in the `chat` tool also looks for members named as a whole word in the plain text (`groupNamed`: code, links and quotes stripped, not after `@`, `/` or `.`, not inside a longer word, each member once). The author and members it @-named are left out; @ works as before.
+- A named Claude member that is not working gets the same judge call as the old path's follow-up mentions: its own engine, no tools, `judgePrompt` with the post framed as another bot's message, not the owner's. Only a "speak" verdict wakes its session, with `called: false` and a "named you (not the owner, no @)" mark, so there is no reminder and no owner authority. A "no" starts nothing and lights nothing.
+- The judge runs after the `chat` tool has returned, so the author keeps working. Before waking, Rove checks again that the bot is still a member, not working, has not heard that message and has no wake waiting for it, and takes one of the five wakes per owner message; with none left, no judge is called. A working member is skipped and gets the post through its tool results (round 21).
+
 [c-route]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-routing.ts#L85-L155
 [c-proj-ctx]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-projection.ts#L44-L113
 [c-proj]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-projection.ts#L217-L260
