@@ -58,7 +58,11 @@ export function RunLog(props: {
 }) {
   useLocale()
   const { auto } = useCopy()
-  const [outcome, setOutcome] = useState<Outcome | null>(null)
+  const [filter, setFilter] = useState<{ readonly of: string | undefined; readonly outcome: Outcome | null }>({
+    of: props.of,
+    outcome: null,
+  })
+  const outcome = filter.of === props.of ? filter.outcome : null
   const shown = filterRuns(props.runs, outcome)
   const statusText = useRunStatusText()
   return (
@@ -72,7 +76,7 @@ export function RunLog(props: {
             { value: "all" as const, label: t("runLog.all") },
             ...OUTCOMES.map((o) => ({ value: o, label: t(`runLog.outcome.${o}`) })),
           ]}
-          onPick={(next) => setOutcome(next === "all" ? null : next)}
+          onPick={(next) => setFilter({ of: props.of, outcome: next === "all" ? null : next })}
         />
       </div>
       {props.pending ? (

@@ -44,8 +44,10 @@ export function blobType(kind: "svg" | "image" | "pdf", path: string): string {
 
 export const HTML_POLICY = "default-src 'none'; img-src data:; style-src 'unsafe-inline'"
 
-export function htmlDocument(source: string): string {
+export function htmlDocument(source: string, mode?: "light" | "dark"): string {
   const meta = `<meta http-equiv="Content-Security-Policy" content="${HTML_POLICY}">`
+  const theme = mode ? `<style>:where(html,body){color-scheme:${mode};background:canvas;color:canvastext}</style>` : ""
+  const head = `${meta}${theme}`
   const doctype = /^\s*<!doctype[^>]*>/i.exec(source)
-  return doctype ? `${doctype[0]}${meta}${source.slice(doctype[0].length)}` : `${meta}${source}`
+  return doctype ? `${doctype[0]}${head}${source.slice(doctype[0].length)}` : `${head}${source}`
 }

@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t, useLocale } from "../i18n/index.ts"
+import { everyVisible } from "../lib/every-visible.ts"
 import { recall, remember, replyAge, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
+import { toast } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
 import { CK, CK_AGE, CK_GLYPH, CK_HEAD, CK_LOG, CK_NAME, CK_ROW, CK_TOGGLE } from "../ui/checks.ts"
 import { Chevron } from "../ui/chevron.tsx"
@@ -49,6 +51,7 @@ function Checks({ model, task }: { model: AppModel; task: TaskRow }) {
   const [open, setOpen] = useState<boolean | null>(null)
   const [logs, setLogs] = useState<Readonly<Record<string, LogView>>>({})
   const [refresh, setRefresh] = useState(0)
+  const [now, setNow] = useState(() => Date.now())
   const signature = `${pr?.number}:${pr?.checkState}:${pr?.mergeable}:${pr?.reviewDecision}`
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: signature and refresh are triggers the body doesn't read
@@ -65,11 +68,19 @@ function Checks({ model, task }: { model: AppModel; task: TaskRow }) {
       (next) => {
         if (!live) return
         setReply(next)
+        setNow(Date.now())
         setStale(false)
       },
       (err) => {
         if (!live) return
-        setReply({ outcome: "unavailable", detail: err instanceof Error ? err.message : String(err) })
+        const msg = err instanceof Error ? err.message : String(err)
+        setReply((cur) => {
+          if (cur?.outcome === "ok") {
+            toast(msg, "error")
+            return cur
+          }
+          return { outcome: "unavailable", detail: msg }
+        })
         setStale(false)
       },
     )
@@ -106,9 +117,23 @@ function Checks({ model, task }: { model: AppModel; task: TaskRow }) {
 
   const counts = useMemo(() => (reply?.outcome === "ok" ? checkCounts(reply.checks) : null), [reply])
   const merge = useMemo(() => (reply?.outcome === "ok" ? mergeParts(reply) : []), [reply])
+  const pendingCount = counts?.pending ?? 0
+
+  useEffect(() => {
+    if (pendingCount === 0) return
+    return everyVisible(1_000, () => setNow(Date.now()))
+  }, [pendingCount])
 
   const refreshButton = (
-    <Button hit="tight" className="flex-none whitespace-nowrap" onClick={() => setRefresh((n) => n + 1)}>
+    <Button
+      hit="tight"
+      className="flex-none whitespace-nowrap"
+      disabled={stale}
+      onClick={() => {
+        setStale(true)
+        setRefresh((n) => n + 1)
+      }}
+    >
       {t("files.checks.refresh")}
     </Button>
   )
@@ -130,7 +155,6 @@ function Checks({ model, task }: { model: AppModel; task: TaskRow }) {
     )
   }
 
-  const now = Date.now()
   const expanded = open ?? (counts.fail > 0 || counts.pending > 0)
   return (
     <div className={shell} aria-busy={stale || undefined}>

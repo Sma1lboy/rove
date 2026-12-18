@@ -11,6 +11,7 @@ import { enterWorkspace, openCompare, openPage } from "../shell/layout.ts"
 import { focusActiveTerminal } from "../shell/pane-focus.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { useStore } from "../store.ts"
+import { composing } from "../terminal/composer/ime.ts"
 import { findBinding, toast } from "../ui.ts"
 import { talksFirst } from "../voice/dictation-button.tsx"
 import { moveMode, moveRow, setMoveMode } from "./move-mode.ts"
@@ -164,7 +165,7 @@ function handleSearchKey(
   move: (to: number) => void,
 ): void {
   const typing = e.target instanceof HTMLInputElement
-  if (e.metaKey || e.ctrlKey || e.altKey) return
+  if (composing(e) || e.metaKey || e.ctrlKey || e.altKey) return
   if (e.key === "Escape") setSearch({ active: false, query: "" })
   else if (e.key === "Enter") {
     open(row)

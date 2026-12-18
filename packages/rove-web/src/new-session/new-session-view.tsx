@@ -10,7 +10,15 @@ import { SessionAction } from "../sessions/session-action.tsx"
 import { useEngineChoice } from "../sessions/task-dialogs.tsx"
 import { AttachPicker, AttachmentThumbs, useAttachments, useFileDrop } from "../transcript/attachments.tsx"
 import { usePromptField } from "../transcript/prompt-field.ts"
-import { type NewSessionStart, startNewTask, startNewUngrouped } from "../ui.ts"
+import {
+  type NewSessionStart,
+  dialog,
+  menu,
+  newSession,
+  startNewTask,
+  startNewUngrouped,
+  temporarySession,
+} from "../ui.ts"
 import * as C from "../ui/composer.ts"
 import { useGrow, useKeyboardScroll } from "../ui/grow.ts"
 import { FIELD } from "../ui/link-badge.ts"
@@ -39,7 +47,7 @@ import { remoteCheckout, remoteRef } from "./new-session-remote.ts"
 import { RepoChip } from "./new-session-repo-menu.tsx"
 import { useShellPick } from "./new-session-shell.ts"
 import { useSessionSubmit } from "./new-session-submit.ts"
-import { REPO_CAP, modelChoices, startsInPlace, toggleRepo } from "./new-session.ts"
+import { REPO_CAP, canDismissNewSession, modelChoices, startsInPlace, toggleRepo } from "./new-session.ts"
 import { PreparingWorktree } from "./preparing-worktree.tsx"
 
 export { startNewTask, startNewUngrouped }
@@ -133,6 +141,25 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
   useEffect(() => {
     if (!talksFirst(model.client)) area.current?.focus()
   }, [model.client])
+
+  const dismissState = useRef({ empty: true, busy: false })
+  dismissState.current = { empty: prompt.trim() === "" && attachments.length === 0, busy }
+  useEffect(() => {
+    if (temporarySession(seed)) return
+    const onKey = (e: KeyboardEvent) => {
+      if (newSession.get() !== seed) return
+      const popup =
+        dialog.get() !== null ||
+        menu.get() !== null ||
+        document.querySelector('[role="menu"],[role="listbox"],dialog[open]') !== null
+      const targetHasText = e.target instanceof HTMLInputElement && e.target.value.trim() !== ""
+      if (!canDismissNewSession(e, { ...dismissState.current, overlayOpen: popup, targetHasText })) return
+      e.preventDefault()
+      newSession.set(null)
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [seed])
 
   const compareAvailable = !remote && !ungrouped && !inPlace && !sh.on
   const picks = useEnginePicks(sh.choice, compareAvailable)

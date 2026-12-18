@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId, useState } from "react"
+import { type ReactNode, useEffect, useId, useRef, useState } from "react"
 import { codeText } from "./code-text"
 import { Menu } from "./menu"
 import type { MenuState } from "./menu-items"
@@ -192,8 +192,13 @@ export function TextRow(props: {
   const show = props.openMenu ?? setOwn
   const phone = usePhoneWide()
   const [draft, setDraft] = useState(props.value)
+  const cancel = useRef(false)
   useEffect(() => setDraft(props.value), [props.value])
   const commit = (raw: string) => {
+    if (cancel.current) {
+      cancel.current = false
+      return
+    }
     const next = raw.trim()
     if (next !== props.value) props.onCommit(next)
     else setDraft(props.value)
@@ -224,9 +229,15 @@ export function TextRow(props: {
           if (e.key === "Enter") {
             e.preventDefault()
             e.currentTarget.blur()
-          } else if (e.key === "Escape" && draft !== props.value) {
+          } else if (e.key === "Escape") {
+            e.preventDefault()
             e.stopPropagation()
-            setDraft(props.value)
+            e.nativeEvent.stopImmediatePropagation()
+            if (draft !== props.value) {
+              cancel.current = true
+              setDraft(props.value)
+            }
+            e.currentTarget.blur()
           }
         }}
         onOpen={

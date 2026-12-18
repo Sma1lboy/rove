@@ -30,13 +30,17 @@ export function useRepoProbes(model: AppModel, repos: readonly string[]): Readon
   )
   const probed = useRef(new Set<string>())
   useEffect(() => {
-    for (const path of repos) {
-      if (probed.current.has(path)) continue
-      probed.current.add(path)
-      void requestRemembered<ProbeResult>(model, "repo.probe", { path })
-        .then((res) => setProbes((now) => ({ ...now, [path]: res })))
-        .catch(() => {})
-    }
+    return model.client.onOpen(() => {
+      for (const path of repos) {
+        if (probed.current.has(path)) continue
+        probed.current.add(path)
+        void requestRemembered<ProbeResult>(model, "repo.probe", { path })
+          .then((res) => setProbes((now) => ({ ...now, [path]: res })))
+          .catch(() => {
+            probed.current.delete(path)
+          })
+      }
+    })
   }, [model, repos])
   return probes
 }

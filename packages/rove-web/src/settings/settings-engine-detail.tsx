@@ -162,8 +162,11 @@ export function EngineRename(props: {
         placeholder={props.placeholder ?? t("settings.engines.namePlaceholder")}
         onChange={(ev) => setName(ev.target.value)}
         onKeyDown={(ev) => {
+          if (ev.nativeEvent.isComposing || ev.keyCode === 229) return
           if (ev.key === "Escape") {
+            ev.preventDefault()
             ev.stopPropagation()
+            ev.nativeEvent.stopImmediatePropagation()
             props.onCancel()
           }
         }}

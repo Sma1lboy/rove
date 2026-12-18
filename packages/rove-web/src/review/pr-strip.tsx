@@ -1,3 +1,4 @@
+import { useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
@@ -32,17 +33,19 @@ const LABEL: Record<PrAction, string> = {
 }
 
 export function PrStrip({ model, task }: { model: AppModel; task: TaskRow }) {
+  const [busyAction, setBusyAction] = useState<PrAction | null>(null)
   const actions = prActions(task)
   if (actions.length === 0) return null
+  const run = (action: PrAction) => {
+    if (busyAction !== null) return
+    setBusyAction(action)
+    const op = action === "archive" ? archiveFlow(model, task) : prefill(model, task, action)
+    void op.finally(() => setBusyAction((cur) => (cur === action ? null : cur)))
+  }
   return (
     <div className="flex flex-wrap justify-end gap-1.5 px-2 pb-2 font-sans text-meta whitespace-nowrap">
       {actions.map((action) => (
-        <Button
-          key={action}
-          size="sm"
-          className="min-h-7"
-          onClick={() => (action === "archive" ? void archiveFlow(model, task) : void prefill(model, task, action))}
-        >
+        <Button key={action} size="sm" className="min-h-7" disabled={busyAction !== null} onClick={() => run(action)}>
           {t(LABEL[action])}
         </Button>
       ))}

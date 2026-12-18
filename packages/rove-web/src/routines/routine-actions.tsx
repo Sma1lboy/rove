@@ -26,6 +26,13 @@ export function useRoutineActions(args: {
   const c = model.client
 
   const openRun = (taskId: string, tabId?: string) => {
+    const live =
+      payload?.tasks.some((task) => task.id === taskId && !task.deleting) ||
+      payload?.archived?.some((task) => task.id === taskId)
+    if (!live) {
+      toast(t("usage.removedTask"), "info")
+      return
+    }
     const known = model.tabs.get()[taskId]?.some((tab) => tab.id === tabId)
     page.set(null)
     model.select(taskId, known ? (tabId ?? null) : null)
@@ -36,11 +43,18 @@ export function useRoutineActions(args: {
 
   const toggleEnabled = async () => {
     if (!selected || busy) return
+    const nextEnabled = !selected.enabled
     setBusy(selected.id)
+    if (reply)
+      remember(c, "routine.list", undefined, {
+        ...reply,
+        automations: reply.automations.map((a) => (a.id === selected.id ? { ...a, enabled: nextEnabled } : a)),
+      })
     try {
-      await c.request("routine.setEnabled", { id: selected.id, enabled: !selected.enabled })
+      await c.request("routine.setEnabled", { id: selected.id, enabled: nextEnabled })
       reload()
     } catch (err) {
+      if (reply) remember(c, "routine.list", undefined, reply)
       fail(selected.enabled ? auto.disableFailed : auto.enableFailed, selected.name, err)
     } finally {
       setBusy(null)
@@ -56,6 +70,7 @@ export function useRoutineActions(args: {
       setNotice(fill(auto.ranWith, { name: selected.name, status: res.status }))
       reload()
     } catch (err) {
+      setNotice(null)
       fail(auto.runFailed, selected.name, err)
     } finally {
       setBusy(null)
@@ -76,18 +91,16 @@ export function useRoutineActions(args: {
           .filter((task) => !task.deleting)
           .map((task) => ({ id: task.id, title: task.label, repo: task.repo }))}
         defaultRepo={focusRepo}
-        onSubmit={(draft) => {
-          void (async () => {
-            setBusy("new")
-            try {
-              await c.request("routine.create", routineCreateArgs(draft))
-              reload()
-            } catch (err) {
-              toast(fill(auto.createFailed, { error: errorMessage(err) }), "error")
-            } finally {
-              setBusy(null)
-            }
-          })()
+        onSubmit={async (draft) => {
+          setBusy("new")
+          try {
+            await c.request("routine.create", routineCreateArgs(draft))
+            reload()
+          } catch (err) {
+            throw new Error(fill(auto.createFailed, { error: errorMessage(err) }))
+          } finally {
+            setBusy(null)
+          }
         }}
       />,
     )
@@ -101,23 +114,21 @@ export function useRoutineActions(args: {
         repos={[]}
         tasks={[]}
         editing={routine}
-        onSubmit={(draft) => {
-          void (async () => {
-            setBusy(routine.id)
-            try {
-              await c.request("routine.update", {
-                id: routine.id,
-                name: draft.name,
-                prompt: draft.prompt,
-                ...(routine.schedule ? { schedule: draft.schedule } : {}),
-              })
-              reload()
-            } catch (err) {
-              fail(t("pages.routineUpdateFailed"), routine.name, err)
-            } finally {
-              setBusy(null)
-            }
-          })()
+        onSubmit={async (draft) => {
+          setBusy(routine.id)
+          try {
+            await c.request("routine.update", {
+              id: routine.id,
+              name: draft.name,
+              prompt: draft.prompt,
+              ...(routine.schedule ? { schedule: draft.schedule } : {}),
+            })
+            reload()
+          } catch (err) {
+            throw new Error(fill(t("pages.routineUpdateFailed"), { name: routine.name, error: errorMessage(err) }))
+          } finally {
+            setBusy(null)
+          }
         }}
       />,
     )

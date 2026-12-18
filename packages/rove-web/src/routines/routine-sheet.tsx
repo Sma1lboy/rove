@@ -31,9 +31,13 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
   const cronT = useCronTranslate()
   useLocale()
   const statusText = useRunStatusText()
-  const [outcome, setOutcome] = useState<Outcome | "all">("all")
-  const [more, setMore] = useState(false)
   const { routine, runs, busy, when } = props
+  const [filter, setFilter] = useState<{ readonly of: string; readonly outcome: Outcome | "all" }>({
+    of: routine.id,
+    outcome: "all",
+  })
+  const outcome = filter.of === routine.id ? filter.outcome : "all"
+  const [more, setMore] = useState(false)
   const mode = automationTriggerMode(routine)
   const eventsText = formatEventTriggers(routine)
   const triggerLabel =
@@ -116,7 +120,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
                   { value: "all" as const, label: t("runLog.all") },
                   ...OUTCOMES.map((o) => ({ value: o, label: t(`runLog.outcome.${o}`) })),
                 ]}
-                onPick={setOutcome}
+                onPick={(next) => setFilter({ of: routine.id, outcome: next })}
               />
               {props.runsPending ? (
                 <Pending rows={3} className="px-3" />

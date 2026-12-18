@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { resolveTaskTabId } from "../browser/browser-deliver.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { sendReply } from "../inbox/inbox-peek.ts"
 import type { AppModel } from "../model.ts"
@@ -56,19 +57,26 @@ export function ArtifactNotesBar({ model, taskId, path }: { model: AppModel; tas
     setForm({ where: note.where, body: note.body })
   }
   const send = async () => {
-    const message = reviewMessage(path, notes)
-    if (!message || sending) return
-    const tabs = model.tabs.get()[taskId]
-    if (tabs && !tabs.some((tab) => tab.kind === "engine")) {
+    if (sending) return
+    const pendingBody = !editing && form.body.trim() ? form.body.trim() : null
+    if (pendingBody) {
+      addNote(taskId, path, form.where, pendingBody)
+      setForm({ where: "", body: "" })
+    }
+    const list = notesOf(taskId, path)
+    const message = reviewMessage(path, list)
+    if (!message) return
+    const tabId = model.engineTarget(taskId).tabId ?? resolveTaskTabId(model, taskId) ?? undefined
+    if (!tabId) {
       toast(t("artifactNotes.noSession"), "error")
       return
     }
     setSending(true)
-    const delivered = await sendReply(model, taskId, model.engineTarget(taskId).tabId, message)
+    const delivered = await sendReply(model, taskId, tabId, message)
     setSending(false)
     if (!delivered) return
     clearNotes(taskId, path)
-    toast(t("artifactNotes.sent", { count: notes.length }))
+    toast(t("artifactNotes.sent", { count: list.length }))
   }
 
   return (

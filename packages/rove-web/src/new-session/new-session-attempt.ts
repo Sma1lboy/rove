@@ -3,7 +3,7 @@ import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { type NewSessionStart, newSession, toast } from "../ui.ts"
-import { keepDraft, promptDraft } from "./new-session-draft.ts"
+import { ATTACHMENTS_KEY, keepDraft, promptDraft } from "./new-session-draft.ts"
 import { startError } from "./new-session-machine.tsx"
 import { sessionStarting } from "./opening-session.ts"
 
@@ -108,12 +108,23 @@ export function useSessionAttempt(client: BridgeClient, seed?: NewSessionStart) 
   }
 }
 
-export function useLeaveOnOpen(model: AppModel, seed: NewSessionStart, clear: () => void) {
+export function useLeaveOnOpen(
+  model: AppModel,
+  seed: NewSessionStart,
+  clear: () => void,
+  attachmentsKey: string | undefined = seed.retryOf ? undefined : ATTACHMENTS_KEY,
+) {
   const typed = useRef<string | null>(null)
+  const keptAttachments = useRef<string | null>(null)
   const open = (id: string, prompt: string) => {
     const release = model.markOpening(id)
     if (!seed.retryOf) {
       typed.current = prompt
+      if (attachmentsKey) {
+        try {
+          keptAttachments.current = sessionStorage.getItem(attachmentsKey)
+        } catch {}
+      }
       keepDraft("")
       clear()
       if (newSession.get() === seed) newSession.set(null)
@@ -129,6 +140,12 @@ export function useLeaveOnOpen(model: AppModel, seed: NewSessionStart, clear: ()
       } catch (err) {
         if (typed.current === null) throw err
         if (!promptDraft()) keepDraft(typed.current)
+        if (attachmentsKey && keptAttachments.current) {
+          try {
+            const current = sessionStorage.getItem(attachmentsKey)
+            if (!current || current === "[]") sessionStorage.setItem(attachmentsKey, keptAttachments.current)
+          } catch {}
+        }
         toast(startError(err), "error")
       }
     }

@@ -227,6 +227,30 @@ export interface Remembered<T> {
   readonly reload: () => void
 }
 
+export function resolveRemembered<T>(args: {
+  readonly last: { readonly value: T | undefined; readonly kept: boolean }
+  readonly here: {
+    readonly value?: T
+    readonly failed: boolean
+    readonly error?: string
+    readonly code?: string
+  } | null
+  readonly freshHit: boolean
+  readonly reload: () => void
+}): Remembered<T> {
+  const { last, here, freshHit, reload } = args
+  if ((here && !here.failed) || freshHit)
+    return { value: last.kept ? here?.value : (last.value ?? here?.value), stale: false, failed: false, reload }
+  return {
+    value: last.value,
+    stale: last.value !== undefined,
+    failed: here?.failed === true,
+    error: here?.error,
+    code: here?.code,
+    reload,
+  }
+}
+
 export function useRemembered<T>(
   source: Source,
   op: string,
@@ -309,14 +333,5 @@ export function useRemembered<T>(
       const age = replyAge(source, op, params ?? undefined)
       return age !== null && age < freshMs
     })()
-  if ((here && !here.failed) || freshHit)
-    return { value: last.kept ? here?.value : (last.value ?? here?.value), stale: false, failed: false, reload }
-  return {
-    value: last.value,
-    stale: last.value !== undefined && !here?.failed,
-    failed: here?.failed === true,
-    error: here?.error,
-    code: here?.code,
-    reload,
-  }
+  return resolveRemembered({ last, here, freshHit, reload })
 }

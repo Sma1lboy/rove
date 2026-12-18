@@ -14,6 +14,7 @@ import { type Preview, newSession, page } from "../ui.ts"
 import { type PanelPush, applyPlan, planPanelPush } from "./panel-contract.ts"
 import { narrowView, panelExpanded, panelOpen } from "./panel-layout.ts"
 import {
+  type Column,
   type PanelKind,
   type TaskPanel,
   closeColumn,
@@ -47,11 +48,16 @@ function readPanels(): Record<string, TaskPanel> {
   return panels
 }
 
+type DiffColumn = Extract<Column, { readonly kind: "diff" }>
+
 const panels = createStore(readPanels())
 const FRESH: TaskPanel = { columns: [], weights: {} }
 const parkedBrowsers = createStore<Readonly<Record<string, BrowserColumn>>>({})
-const browserDismissed = createStore<ReadonlySet<string>>(new Set())
-const browserUnread = createStore<ReadonlySet<string>>(new Set())
+const parkedDiffs = createStore<Readonly<Record<string, DiffColumn>>>({})
+const panelDismissed = createStore<ReadonlySet<string>>(new Set())
+const panelUnread = createStore<ReadonlySet<string>>(new Set())
+
+const kindKey = (taskId: string, kind: PanelKind): string => `${taskId}\0${kind}`
 
 let activeTaskId: string | null = null
 let activeHostKey: string | undefined
@@ -73,43 +79,78 @@ export function parkedBrowserOf(taskId: string): BrowserColumn | null {
   return parkedBrowsers.get()[taskId] ?? null
 }
 
+export function parkedDiffOf(taskId: string): DiffColumn | null {
+  return parkedDiffs.get()[taskId] ?? null
+}
+
+export function isPanelDismissed(taskId: string, kind: PanelKind): boolean {
+  return panelDismissed.get().has(kindKey(taskId, kind))
+}
+
+export function isPanelUnread(taskId: string, kind: PanelKind): boolean {
+  return panelUnread.get().has(kindKey(taskId, kind))
+}
+
+export function usePanelUnreadSet(): ReadonlySet<string> {
+  return useStore(panelUnread)
+}
+
+export function panelUnreadKey(taskId: string, kind: PanelKind): string {
+  return kindKey(taskId, kind)
+}
+
+export function dismissPanel(taskId: string, kind: PanelKind): void {
+  const key = kindKey(taskId, kind)
+  const prev = panelDismissed.get()
+  if (prev.has(key)) return
+  const next = new Set(prev)
+  next.add(key)
+  panelDismissed.set(next)
+}
+
+export function clearPanelDismissed(taskId: string, kind: PanelKind): void {
+  const key = kindKey(taskId, kind)
+  const dismissed = panelDismissed.get()
+  if (dismissed.has(key)) {
+    const next = new Set(dismissed)
+    next.delete(key)
+    panelDismissed.set(next)
+  }
+  const unread = panelUnread.get()
+  if (unread.has(key)) {
+    const next = new Set(unread)
+    next.delete(key)
+    panelUnread.set(next)
+  }
+}
+
+export function markPanelUnread(taskId: string, kind: PanelKind): void {
+  const key = kindKey(taskId, kind)
+  const prev = panelUnread.get()
+  if (prev.has(key)) return
+  const next = new Set(prev)
+  next.add(key)
+  panelUnread.set(next)
+}
+
 export function useBrowserUnread(taskId: string): boolean {
-  return useStore(browserUnread).has(taskId)
+  return useStore(panelUnread).has(kindKey(taskId, "browser"))
 }
 
 export function isBrowserDismissed(taskId: string): boolean {
-  return browserDismissed.get().has(taskId)
+  return isPanelDismissed(taskId, "browser")
 }
 
 export function dismissBrowser(taskId: string): void {
-  const prev = browserDismissed.get()
-  if (prev.has(taskId)) return
-  const next = new Set(prev)
-  next.add(taskId)
-  browserDismissed.set(next)
+  dismissPanel(taskId, "browser")
 }
 
 export function clearBrowserDismissed(taskId: string): void {
-  const dismissed = browserDismissed.get()
-  if (dismissed.has(taskId)) {
-    const next = new Set(dismissed)
-    next.delete(taskId)
-    browserDismissed.set(next)
-  }
-  const unread = browserUnread.get()
-  if (unread.has(taskId)) {
-    const next = new Set(unread)
-    next.delete(taskId)
-    browserUnread.set(next)
-  }
+  clearPanelDismissed(taskId, "browser")
 }
 
 export function markBrowserUnread(taskId: string): void {
-  const prev = browserUnread.get()
-  if (prev.has(taskId)) return
-  const next = new Set(prev)
-  next.add(taskId)
-  browserUnread.set(next)
+  markPanelUnread(taskId, "browser")
 }
 
 function parkBrowser(taskId: string, col: BrowserColumn): void {
@@ -126,9 +167,28 @@ function unparkBrowser(taskId: string): BrowserColumn | null {
   return col
 }
 
+function parkDiff(taskId: string, col: DiffColumn): void {
+  parkedDiffs.set({ ...parkedDiffs.get(), [taskId]: col })
+}
+
+function unparkDiff(taskId: string): DiffColumn | null {
+  const all = parkedDiffs.get()
+  const col = all[taskId]
+  if (!col) return null
+  const next = { ...all }
+  delete next[taskId]
+  parkedDiffs.set(next)
+  return col
+}
+
 function withRestoredBrowser(taskId: string, panel: TaskPanel): TaskPanel {
   const parked = unparkBrowser(taskId)
   return parked ? restoreBrowser(panel, parked) : panel
+}
+
+function withRestoredDiff(taskId: string, panel: TaskPanel): TaskPanel {
+  const parked = unparkDiff(taskId)
+  return parked ? showDiff(panel, parked.path, parked.scope, parked.at) : panel
 }
 
 export function usePanelShown(taskId: string | null): boolean {
@@ -165,8 +225,16 @@ export function editPanel(
 }
 
 export function showPanel(taskId: string, kind: PanelKind): void {
-  if (kind === "browser") clearBrowserDismissed(taskId)
-  editPanel(taskId, (panel) => showKind(kind === "browser" ? withRestoredBrowser(taskId, panel) : panel, kind))
+  clearPanelDismissed(taskId, kind)
+  editPanel(taskId, (panel) => {
+    const base =
+      kind === "browser"
+        ? withRestoredBrowser(taskId, panel)
+        : kind === "diff"
+          ? withRestoredDiff(taskId, panel)
+          : panel
+    return showKind(base, kind)
+  })
   panelOpen.set(true)
   if (isNarrow()) narrowView.set(kind)
 }
@@ -178,13 +246,13 @@ export function launchPanel(taskId: string, kind: PanelKind): void {
     const existing = columnOf(current, "browser")
     if (open && existing?.kind === "browser") {
       parkBrowser(taskId, existing)
-      dismissBrowser(taskId)
+      dismissPanel(taskId, "browser")
       const next = closeColumn(current, "browser")
       editPanel(taskId, () => next)
       if (next.columns.length === 0) panelExpanded.set(false)
       return
     }
-    clearBrowserDismissed(taskId)
+    clearPanelDismissed(taskId, "browser")
     const parked = unparkBrowser(taskId)
     const next = launch(current, open, "browser")
     const finalPanel = parked ? restoreBrowser(next.panel, parked) : next.panel
@@ -192,6 +260,26 @@ export function launchPanel(taskId: string, kind: PanelKind): void {
     panelOpen.set(true)
     return
   }
+  if (kind === "diff") {
+    const existing = columnOf(current, "diff")
+    if (open && existing?.kind === "diff") {
+      parkDiff(taskId, existing)
+      dismissPanel(taskId, "diff")
+      const next = closeColumn(current, "diff")
+      editPanel(taskId, () => next)
+      if (next.columns.length === 0) panelExpanded.set(false)
+      return
+    }
+    clearPanelDismissed(taskId, "diff")
+    const parked = unparkDiff(taskId)
+    const next = launch(current, open, "diff")
+    const finalPanel = parked ? showDiff(next.panel, parked.path, parked.scope, parked.at) : next.panel
+    editPanel(taskId, () => finalPanel)
+    panelOpen.set(true)
+    return
+  }
+  if (open && columnOf(current, kind)) dismissPanel(taskId, kind)
+  else clearPanelDismissed(taskId, kind)
   const next = launch(current, open, kind)
   editPanel(taskId, () => next.panel)
   if (next.open) panelOpen.set(true)
@@ -199,13 +287,16 @@ export function launchPanel(taskId: string, kind: PanelKind): void {
 }
 
 export function openDiff(view: Preview): void {
+  clearPanelDismissed(view.taskId, "diff")
+  unparkDiff(view.taskId)
   editPanel(view.taskId, (panel) => showDiff(panel, view.path, view.scope))
   panelOpen.set(true)
   if (isNarrow()) narrowView.set("diff")
 }
 
 export function openFile(taskId: string, path: string): void {
-  clearBrowserDismissed(taskId)
+  clearPanelDismissed(taskId, "files")
+  clearPanelDismissed(taskId, "browser")
   editPanel(taskId, (panel) => showFile(withRestoredBrowser(taskId, panel), path))
   panelOpen.set(true)
   if (isNarrow()) narrowView.set("browser")
@@ -250,8 +341,11 @@ export function closePanelColumn(taskId: string, kind: PanelKind): void {
     if (parked) {
       for (const tab of parked.tabs) closeNativePanelTab(taskId, tab.id)
     }
-    dismissBrowser(taskId)
+  } else if (kind === "diff") {
+    const col = columnOf(panels.get()[taskId] ?? FRESH, "diff")
+    if (col?.kind === "diff") parkDiff(taskId, col)
   }
+  dismissPanel(taskId, kind)
   editPanel(taskId, (panel) => closeColumn(panel, kind))
   settleClosed(taskId, kind)
 }
@@ -297,7 +391,12 @@ export function closeDesktopBrowserTab(payload: { readonly id: string; readonly 
   }
 }
 
-function updateSilentBrowser(taskId: string, update: (panel: TaskPanel) => TaskPanel, desktopTabId?: string): void {
+function updateSilentBrowser(
+  taskId: string,
+  update: (panel: TaskPanel) => TaskPanel,
+  desktopTabId?: string,
+  unreadKind: PanelKind = "browser",
+): void {
   const current = panels.get()[taskId] ?? FRESH
   const live = columnOf(current, "browser")
   const seed: TaskPanel =
@@ -313,7 +412,7 @@ function updateSilentBrowser(taskId: string, update: (panel: TaskPanel) => TaskP
   } else {
     parkBrowser(taskId, nextCol)
   }
-  markBrowserUnread(taskId)
+  markPanelUnread(taskId, unreadKind)
 }
 
 export function focusDesktopBrowserTab(opts: {
@@ -362,12 +461,32 @@ export function focusDesktopBrowserTab(opts: {
 
 export function applyPanelPush(push: PanelPush, hereTaskId: string | null): void {
   const plan = planPanelPush(push, { taskId: hereTaskId, narrow: isNarrow() })
-  if (plan.tab === "browser" && !plan.reload && isBrowserDismissed(push.taskId)) {
-    updateSilentBrowser(push.taskId, (panel) => applyPlan(panel, plan, push.at))
+  if (!plan.reload && isPanelDismissed(push.taskId, push.view)) {
+    if (push.view === "browser") {
+      updateSilentBrowser(push.taskId, (panel) => applyPlan(panel, plan, push.at))
+      return
+    }
+    if (push.view === "diff") {
+      const current = panels.get()[push.taskId] ?? FRESH
+      const seed = parkedDiffOf(push.taskId) ?? columnOf(current, "diff")
+      const next = applyPlan(seed ? { columns: [seed], weights: {} } : FRESH, plan, push.at)
+      const nextDiff = columnOf(next, "diff")
+      if (nextDiff?.kind === "diff") parkDiff(push.taskId, nextDiff)
+      markPanelUnread(push.taskId, "diff")
+      return
+    }
+    if (plan.tab === "browser") {
+      updateSilentBrowser(push.taskId, (panel) => applyPlan(panel, plan, push.at), undefined, "files")
+      return
+    }
+    markPanelUnread(push.taskId, "files")
     return
   }
-  editPanel(push.taskId, (panel) =>
-    applyPlan(plan.tab === "browser" && !plan.reload ? withRestoredBrowser(push.taskId, panel) : panel, plan, push.at),
-  )
+  editPanel(push.taskId, (panel) => {
+    let base = panel
+    if (!plan.reload && plan.tab === "browser") base = withRestoredBrowser(push.taskId, base)
+    if (!plan.reload && plan.tab === "diff" && !plan.path) base = withRestoredDiff(push.taskId, base)
+    return applyPlan(base, plan, push.at)
+  })
   if (plan.show) panelOpen.set(true)
 }

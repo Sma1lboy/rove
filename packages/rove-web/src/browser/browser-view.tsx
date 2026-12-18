@@ -349,9 +349,10 @@ export function BrowserView({
       )}
       {path !== null ? (
         <PreviewHost
-          key={`${path}#${reloads}#${tab.read ?? ""}`}
+          key={tab.id}
           model={model}
           view={{ taskId, path, scope: "working", file: true }}
+          reloadAt={`${reloads}:${tab.read ?? ""}`}
           active={shown && !hidden}
           restored={restored}
           onClose={onClose}

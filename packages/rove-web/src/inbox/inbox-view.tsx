@@ -47,6 +47,7 @@ export function InboxDialog({ model, botId }: { model: AppModel; botId?: string 
 
 function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: string; onClearBot: () => void }) {
   useLocale()
+  const restoreFocus = useRef(true)
   const {
     filterBot,
     attention,
@@ -65,24 +66,48 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
     menuOf,
     openTab,
     peeked,
+    closePeek,
     togglePeek,
-  } = useInbox(model, botId)
+  } = useInbox(model, botId, {
+    onNavigate: () => {
+      restoreFocus.current = false
+    },
+  })
   const list = useRef<HTMLDivElement>(null)
   const [index, setIndex] = useState(0)
-  const current = cards[Math.min(index, cards.length - 1)]
+  const clamped = cards.length === 0 ? 0 : Math.min(index, cards.length - 1)
+  const current = cards[clamped]
 
   const keyed = useRef(false)
+  const ignoreHover = useRef(false)
   const move = (by: number) => {
+    if (cards.length === 0) return
     keyed.current = true
-    setIndex((i) => Math.max(0, Math.min(cards.length - 1, i + by)))
+    ignoreHover.current = true
+    if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur()
+    setIndex((i) => Math.max(0, Math.min(cards.length - 1, Math.min(i, cards.length - 1) + by)))
   }
   useEffect(() => {
-    if (keyed.current) list.current?.querySelectorAll("li")[index]?.scrollIntoView({ block: "nearest" })
+    if (keyed.current) {
+      const item = list.current?.querySelectorAll("li")[clamped]
+      item?.scrollIntoView({ block: "nearest" })
+      item?.querySelector<HTMLButtonElement>("[data-inbox-main]")?.focus({ preventScroll: true })
+    }
     keyed.current = false
-  }, [index])
+  }, [clamped])
+
+  const latest = useRef({ move, current, open, later, ack, ackAll, peeked, closePeek })
+  latest.current = { move, current, open, later, ack, ackAll, peeked, closePeek }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const state = latest.current
+      if (e.key === "Escape" && state.peeked !== null && !e.isComposing && e.keyCode !== 229) {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        state.closePeek()
+        return
+      }
       if (
         e.defaultPrevented ||
         e.metaKey ||
@@ -92,18 +117,18 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
       )
         return
       if (e.target instanceof HTMLElement && e.target.closest("input, textarea")) return
-      if (e.key === "ArrowDown" || e.key === "j") move(1)
-      else if (e.key === "ArrowUp" || e.key === "k") move(-1)
-      else if (e.key === "Enter" && current) open(current)
-      else if (e.key === "s" && current) later(current)
-      else if (e.key === "d" && current) ack(current)
-      else if (e.key === "D") ackAll()
+      if (e.key === "ArrowDown" || e.key === "j") state.move(1)
+      else if (e.key === "ArrowUp" || e.key === "k") state.move(-1)
+      else if (e.key === "Enter" && state.current) state.open(state.current)
+      else if (e.key === "s" && state.current) state.later(state.current)
+      else if (e.key === "d" && state.current) state.ack(state.current)
+      else if (e.key === "D") state.ackAll()
       else return
       e.preventDefault()
     }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  })
+    window.addEventListener("keydown", onKey, true)
+    return () => window.removeEventListener("keydown", onKey, true)
+  }, [])
 
   const renderCard = (card: Card) => {
     const badge = card.attention ? inboxBadge(card.attention.state) : null
@@ -116,7 +141,12 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
       <li key={card.key} className="motion-safe:animate-fade-in">
         <div
           className={INBOX_CARD}
-          onMouseEnter={() => setIndex(cards.indexOf(card))}
+          onPointerMove={() => {
+            ignoreHover.current = false
+          }}
+          onMouseEnter={() => {
+            if (!ignoreHover.current) setIndex(cards.indexOf(card))
+          }}
           onContextMenu={(e) => {
             e.preventDefault()
             const items = menuOf(card)
@@ -124,6 +154,7 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
           }}
         >
           <button
+            data-inbox-main=""
             title={done ? t("inbox.jumpReview") : undefined}
             type="button"
             className={`${rowClass({ selected: active })} ${INBOX_CARD_MAIN}`}
@@ -201,7 +232,7 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
   }
 
   return (
-    <DialogShell title={t("inbox.title")} wide>
+    <DialogShell title={t("inbox.title")} wide restoreFocus={restoreFocus}>
       <div ref={list} className={DIALOG_BODY}>
         <div className={INBOX_HINTS_ROW}>
           <p className={`${KICKER} text-muted-foreground ${INBOX_HINTS} touch:hidden!`}>

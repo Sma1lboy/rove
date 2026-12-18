@@ -5,7 +5,7 @@ import { botById, isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { ownFileBrief, roveApiBrief } from "../mods/rove-api-brief.ts"
-import { useStore } from "../store.ts"
+import { useSelector } from "../store.ts"
 import { BOT_AVATAR_ROW, BOT_LINE, BOT_LINE_TEXT, BOT_MADE } from "../ui/bot.ts"
 import { Button } from "../ui/button.tsx"
 import { cn } from "../ui/cn.ts"
@@ -73,7 +73,7 @@ interface MadeBots {
 }
 const Bots = createContext<MadeBots>({ find: () => undefined, open: () => {} })
 
-const RunningOutput = createContext<{ toolId?: string; output?: string; ask?: { id: string } | null } | null>(null)
+const LiveOutputKey = createContext<string | null>(null)
 
 function Elapsed({ since }: { since: number }) {
   const [now, setNow] = useState(Date.now)
@@ -89,12 +89,21 @@ function Elapsed({ since }: { since: number }) {
   )
 }
 
+function taskMetaKey(rows: ReturnType<AppModel["tasks"]["get"]>): string {
+  if (!rows) return ""
+  const tasks = rows.tasks
+    .map((r) => `${r.id}:${r.label}:${r.connector ?? ""}:${r.pr?.lifecycle ?? ""}:${r.pr?.number ?? ""}`)
+    .join("|")
+  const gates = (rows.gates ?? []).map((g) => `${g.id}:${g.status}`).join("|")
+  return `${tasks}#${gates}`
+}
+
 export function TaskTitlesFrom(props: { model: AppModel; taskId?: string; children: ReactNode }) {
-  const { model, children } = props
-  const rows = useStore(model.tasks)
-  const tab = useEngineTab(model, props.taskId ?? "")
-  const output = useStore(headlessLive)[liveKey(props.taskId ?? "", tab ?? "")] ?? null
-  const { taskId } = props
+  const { model, children, taskId } = props
+  const tasksKey = useSelector(model.tasks, taskMetaKey)
+  const tab = useEngineTab(model, taskId ?? "")
+  const outputKey = taskId && tab ? liveKey(taskId, tab) : null
+  const rows = useMemo(() => (tasksKey === "" ? null : model.tasks.get()), [model, tasksKey])
   const bots = useMemo<MadeBots>(
     () => ({
       find: ({ name, id }) => {
@@ -111,7 +120,7 @@ export function TaskTitlesFrom(props: { model: AppModel; taskId?: string; childr
     <TaskTitles.Provider value={titleOf}>
       <Bots.Provider value={bots}>
         <MentionsContext.Provider value={mention}>
-          <RunningOutput.Provider value={output}>{children}</RunningOutput.Provider>
+          <LiveOutputKey.Provider value={outputKey}>{children}</LiveOutputKey.Provider>
         </MentionsContext.Provider>
       </Bots.Provider>
     </TaskTitles.Provider>
@@ -198,7 +207,7 @@ export function NoticeRow({ entry, flash, when }: { entry: Entry; flash: boolean
   )
 }
 
-export function ToolRow(props: {
+type ToolRowProps = {
   tool: ToolLine
   failed: boolean
   declined?: boolean
@@ -208,7 +217,21 @@ export function ToolRow(props: {
   running?: boolean
   show: TranscriptShow
   className?: string
-}) {
+}
+
+type SharedRunning = { toolId?: string; output?: string; ask?: { id: string } | null } | null
+
+function LiveToolRow(props: ToolRowProps) {
+  const key = useContext(LiveOutputKey)
+  const shared = useSelector(headlessLive, (all) => (key ? (all[key] ?? null) : null))
+  return <ToolRowBody {...props} shared={shared} />
+}
+
+export function ToolRow(props: ToolRowProps) {
+  return props.running ? <LiveToolRow {...props} /> : <ToolRowBody {...props} shared={null} />
+}
+
+function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
   const titleOf = useContext(TaskTitles)
   const rove = roveApiBrief(props.tool.input, titleOf)
   const own = ownFileBrief(props.tool, props.running === true, props.failed)
@@ -219,7 +242,7 @@ export function ToolRow(props: {
   const question = asked.length > 0 && picked.length === 0
   const said = question && left?.kind === "said"
   const kept = [...(left?.picked.values() ?? [])]
-  const sharedByRunningCalls = useContext(RunningOutput)
+  const sharedByRunningCalls = props.shared
   const waiting =
     props.running === true && (question || (!!props.tool.callId && sharedByRunningCalls?.ask?.id === props.tool.callId))
   const unseen = rove?.panel === true && /"shown":\s*0\b/.test(props.output ?? "")

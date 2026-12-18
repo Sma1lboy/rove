@@ -1,5 +1,6 @@
-import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react"
+import { type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { DiffFileRow, TaskRow } from "rove-bridge/protocol"
+import { deliverToSession } from "../browser/browser-deliver.ts"
 import { type FileState, STATE_LETTER, STATE_TONE, treeStates } from "../diff/file-status.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { lastReply, recall, replyAge, requestRemembered } from "../lib/remembered.ts"
@@ -11,7 +12,7 @@ import { ChecksSection } from "../review/checks-section.tsx"
 import { PrStrip } from "../review/pr-strip.tsx"
 import { BackgroundSection } from "../settings/background-section.tsx"
 import { useStore } from "../store.ts"
-import { type MenuItem, activeStream, openMenu, toast } from "../ui.ts"
+import { type MenuItem, openMenu, toast } from "../ui.ts"
 import { Chevron } from "../ui/chevron.tsx"
 import { ErrorLine } from "../ui/error-line.tsx"
 import { CHEVRON_CELL, GLYPH, ROW_TITLE, rowClass } from "../ui/row.ts"
@@ -22,7 +23,37 @@ import { buildFileTree, flattenFileTree } from "./file-tree.ts"
 import { PortsStrip } from "./ports-strip.tsx"
 
 const FILES_FRESH_MS = 10_000
+const MAX_FILES_MEMORY = 50
 const lastSeenChange = new Map<string, string>()
+
+interface FilesViewMemory {
+  readonly expanded: ReadonlySet<string>
+  readonly cursor: number
+  readonly scrollTop: number
+}
+
+const filesMemory = new Map<string, FilesViewMemory>()
+
+export function readFilesMemory(taskId: string): FilesViewMemory {
+  const hit = filesMemory.get(taskId)
+  if (!hit) return { expanded: new Set(), cursor: 0, scrollTop: 0 }
+  filesMemory.delete(taskId)
+  filesMemory.set(taskId, hit)
+  return hit
+}
+
+export function writeFilesMemory(taskId: string, patch: Partial<FilesViewMemory>): void {
+  const prev = readFilesMemory(taskId)
+  filesMemory.delete(taskId)
+  filesMemory.set(taskId, { ...prev, ...patch })
+  if (filesMemory.size <= MAX_FILES_MEMORY) return
+  const oldest = filesMemory.keys().next().value
+  if (oldest !== undefined) filesMemory.delete(oldest)
+}
+
+export function clearFilesMemory(): void {
+  filesMemory.clear()
+}
 
 function rememberChange(taskId: string, key: string): void {
   lastSeenChange.delete(taskId)
@@ -60,12 +91,36 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
   const [root, setRoot] = useState<string | null>(null)
   const [truncated, setTruncated] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
-  const [cursor, setCursor] = useState(0)
+  const [expanded, setExpandedState] = useState<ReadonlySet<string>>(() => readFilesMemory(task.id).expanded)
+  const [cursor, setCursorState] = useState(() => readFilesMemory(task.id).cursor)
   const [nonce, setNonce] = useState(0)
   const pane = useRef<HTMLDivElement>(null)
-  const stream = useStore(activeStream)
+  const scroller = useRef<HTMLDivElement>(null)
+  const restoredFor = useRef<string | null>(null)
+  const keyNav = useRef(false)
+  const prevTaskId = useRef(task.id)
   const conn = useStore(model.client.conn)
+
+  if (prevTaskId.current !== task.id) {
+    prevTaskId.current = task.id
+    restoredFor.current = null
+    const saved = readFilesMemory(task.id)
+    setExpandedState(saved.expanded)
+    setCursorState(saved.cursor)
+    setFiles(lastReply<{ files: string[] }>(model, "files.list", { taskId: task.id })?.files ?? null)
+    setStates(treeStates(lastReply<{ files: DiffFileRow[] }>(model, "diff.files", { taskId: task.id })?.files ?? []))
+  }
+
+  const setExpanded = (update: (cur: ReadonlySet<string>) => ReadonlySet<string>) =>
+    setExpandedState((cur) => {
+      const next = update(cur)
+      writeFilesMemory(task.id, { expanded: next })
+      return next
+    })
+  const setCursor = (next: number) => {
+    writeFilesMemory(task.id, { cursor: next })
+    setCursorState(next)
+  }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: changeKey and nonce are refetch triggers.
   useEffect(() => {
@@ -131,6 +186,20 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
   const at = Math.min(cursor, Math.max(0, rows.length - 1))
   const row = rows[at]
 
+  useLayoutEffect(() => {
+    const el = scroller.current
+    if (!el || !loaded || restoredFor.current === task.id) return
+    restoredFor.current = task.id
+    const saved = readFilesMemory(task.id).scrollTop
+    if (saved > 0) el.scrollTop = saved
+  }, [loaded, task.id])
+
+  useEffect(() => {
+    if (!keyNav.current) return
+    keyNav.current = false
+    scroller.current?.querySelector(`[data-row="${at}"]`)?.scrollIntoView({ block: "nearest" })
+  }, [at])
+
   const toggle = (path: string, open?: boolean) =>
     setExpanded((cur) => {
       const next = new Set(cur)
@@ -141,11 +210,12 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
   const open = (path: string) => openFile(task.id, path)
   const openChanges = (path: string) => openDiff({ taskId: task.id, path, scope: "working" })
   const mention = (path: string) => {
-    if (!stream?.startsWith(`${task.id}::`)) {
-      toast(t("files.mentionNoEngine"), "error")
-      return
-    }
-    void model.client.request("term.input", { stream, data: `@${path} ` }).catch((e) => toast(String(e), "error"))
+    void deliverToSession(model, task.id, { text: `@${path} `, inline: true }).then(
+      (ok) => {
+        if (!ok) toast(t("files.mentionNoEngine"), "error")
+      },
+      (e) => toast(e instanceof Error ? e.message : String(e), "error"),
+    )
   }
   const onMac = (op: string, path: string, done?: string) =>
     task.machine
@@ -183,9 +253,13 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
 
   const onKey = (e: KeyboardEvent) => {
     const key = e.key
-    if (key === "j" || key === "ArrowDown") setCursor(Math.min(rows.length - 1, at + 1))
-    else if (key === "k" || key === "ArrowUp") setCursor(Math.max(0, at - 1))
-    else if ((key === "l" || key === "ArrowRight") && row?.dir) toggle(row.path, true)
+    if (key === "j" || key === "ArrowDown") {
+      keyNav.current = true
+      setCursor(Math.min(rows.length - 1, at + 1))
+    } else if (key === "k" || key === "ArrowUp") {
+      keyNav.current = true
+      setCursor(Math.max(0, at - 1))
+    } else if ((key === "l" || key === "ArrowRight") && row?.dir) toggle(row.path, true)
     else if ((key === "h" || key === "ArrowLeft") && row?.dir) toggle(row.path, false)
     else if (key === "r") setNonce((n) => n + 1)
     else if (key === "D" && e.shiftKey) openChanges(".")
@@ -211,7 +285,11 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
       <ChecksSection model={model} task={task} />
       <PortsStrip model={model} task={task} />
       <BackgroundSection model={model} task={task} />
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div
+        ref={scroller}
+        className="min-h-0 flex-1 overflow-y-auto"
+        onScroll={(e) => writeFilesMemory(task.id, { scrollTop: e.currentTarget.scrollTop })}
+      >
         <ErrorLine className="mono">{error}</ErrorLine>
         {!error && loaded && rows.length === 0 && <p className={PLACEHOLDER_LINE}>{t("files.emptyAll")}</p>}
         {!loaded && !error && <Pending rows={8} row={narrow ? "h-9" : "h-6"} className="px-2" />}
@@ -221,6 +299,7 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
               <button
                 type="button"
                 key={r.path}
+                data-row={i}
                 className={rowClass({ selected: i === at, size: narrow ? "file-narrow" : "file" })}
                 style={{ paddingLeft: 8 + r.depth * 14 }}
                 title={r.path}

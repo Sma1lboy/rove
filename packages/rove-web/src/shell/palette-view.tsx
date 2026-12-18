@@ -16,7 +16,7 @@ import { archiveFlow } from "../sessions/task-flows.tsx"
 import { useStore } from "../store.ts"
 import { composing } from "../terminal/composer/ime.ts"
 import { openTranscriptAt } from "../transcript/transcript-focus.ts"
-import { type PageId, closeDialog, dialog, toast } from "../ui.ts"
+import { type PageId, closeDialogWithoutRestore, dialog, toast } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
 import { DialogShell } from "../ui/dialogs.tsx"
 import { DIALOG_BODY } from "../ui/overlay.ts"
@@ -24,6 +24,7 @@ import { PALETTE_INPUT, PALETTE_LIST, PALETTE_NAME, paletteRow } from "../ui/she
 import { type Surface, type WebCommand, allCommands, appliesOn, currentSurface } from "./commands.ts"
 import { enterWorkspace, openPage } from "./layout.ts"
 import { HitEntry, Note, SectionHead, TaskEntry, useConversationHits } from "./palette-search.tsx"
+import { scheduleWorkspaceFocus } from "./pane-focus.ts"
 import { reportProblem } from "./report-problem.ts"
 
 const VISIBLE_ROWS = 10
@@ -73,6 +74,70 @@ export function openPalette(model: AppModel): void {
 }
 
 const MAX_TASKS = 8
+const MAX_RECENT_TASKS = 5
+const WORD_BREAK = /[\s/\-_:.]/
+
+export function paletteMatchScore(query: string, text: string): number {
+  const q = query.trim().toLowerCase()
+  const s = text.toLowerCase()
+  if (!q || !s) return 0
+  if (s === q) return 1000
+  if (s.startsWith(q)) return 800 - Math.min(s.length - q.length, 100)
+  const at = s.indexOf(q)
+  if (at > 0) {
+    const boundary = WORD_BREAK.test(s[at - 1] ?? "")
+    return (boundary ? 650 : 450) - Math.min(at, 100)
+  }
+  return fuzzyMatch(q, text) ? 100 : 0
+}
+
+export function scorePaletteTask(query: string, task: TaskRow, visitRank: number): number {
+  const titleScore = Math.max(paletteMatchScore(query, task.label), paletteMatchScore(query, task.title))
+  const metaScore = Math.max(paletteMatchScore(query, task.branch), paletteMatchScore(query, projectName(task)))
+  const base = Math.max(titleScore > 0 ? titleScore + 50 : 0, metaScore)
+  if (base === 0) return 0
+  const mru = visitRank >= 0 ? Math.max(0, 20 - visitRank) : 0
+  return base + mru - (task.archived ? 200 : 0)
+}
+
+export function rankPaletteTasks(
+  query: string,
+  allTasks: readonly TaskRow[],
+  visits: readonly { readonly taskId: string }[],
+  max = MAX_TASKS,
+): { readonly tasks: TaskRow[]; readonly bestScore: number } {
+  const q = query.trim()
+  const eligible = allTasks.filter((task) => !task.routine && !task.deleting)
+  if (q === "") {
+    const activeById = new Map(eligible.filter((task) => !task.archived).map((task) => [task.id, task]))
+    const picked: TaskRow[] = []
+    const seen = new Set<string>()
+    for (const visit of visits) {
+      if (picked.length >= MAX_RECENT_TASKS) break
+      const task = activeById.get(visit.taskId)
+      if (!task || seen.has(task.id)) continue
+      seen.add(task.id)
+      picked.push(task)
+    }
+    for (const task of activeById.values()) {
+      if (picked.length >= MAX_RECENT_TASKS) break
+      if (seen.has(task.id)) continue
+      seen.add(task.id)
+      picked.push(task)
+    }
+    return { tasks: picked, bestScore: picked.length > 0 ? 1 : 0 }
+  }
+  const visitOrder = new Map<string, number>()
+  visits.forEach((v, i) => {
+    if (!visitOrder.has(v.taskId)) visitOrder.set(v.taskId, i)
+  })
+  const scored = eligible
+    .map((task, index) => ({ task, index, score: scorePaletteTask(q, task, visitOrder.get(task.id) ?? -1) }))
+    .filter((item) => item.score > 0)
+    .sort((a, b) => b.score - a.score || a.index - b.index)
+    .slice(0, max)
+  return { tasks: scored.map((item) => item.task), bestScore: scored[0]?.score ?? 0 }
+}
 
 function PaletteDialog({
   model,
@@ -83,6 +148,7 @@ function PaletteDialog({
   const [query, setQuery] = useState("")
   const [selected, setSelected] = useState(0)
   const list = useRef<HTMLDivElement>(null)
+  const restoreFocus = useRef(true)
   const listId = useId()
   const rowId = (i: number) => `${listId}-${i}`
   const hovered = useRef(-1)
@@ -93,9 +159,18 @@ function PaletteDialog({
   const keys = useStore(userKeys)
   const payload = useStore(model.tasks)
   const remote = useStore(model.remote)
+  const visits = useStore(model.visits)
   // biome-ignore lint/correctness/useExhaustiveDependencies: the user's chords moving re-labels the rows
   const rows = useMemo(() => paletteRows(model, surface), [model, surface, keys])
-  const shown = rows.filter((row) => matchesHelpAction(query, row.name, row.raw))
+  const q = query.trim()
+  const shown = rows
+    .filter((row) => matchesHelpAction(query, row.name, row.raw))
+    .map((row, index) => ({
+      row,
+      index,
+      score: q === "" ? 0 : Math.max(paletteMatchScore(q, row.name), paletteMatchScore(q, row.raw)),
+    }))
+    .sort((a, b) => b.score - a.score || a.index - b.index)
   const machines = useMachines(model)
   const utilities = [
     { name: t("menu.archiveTitle"), kind: "archive" as const },
@@ -104,20 +179,14 @@ function PaletteDialog({
   const reportEntries = [{ name: t("settings.feedback.report") }].filter((entry) =>
     matchesHelpAction(query, entry.name, ""),
   )
-  const q = query.trim()
-  const tasks =
-    q === ""
-      ? []
-      : [...(payload?.tasks ?? []), ...remote, ...(payload?.archived ?? [])]
-          .filter(
-            (task) =>
-              !task.routine &&
-              !task.deleting &&
-              [task.label, task.title, task.branch, projectName(task)].some(
-                (field) => field !== "" && fuzzyMatch(q, field),
-              ),
-          )
-          .slice(0, MAX_TASKS)
+  const allTasks = useMemo(
+    () => [...(payload?.tasks ?? []), ...remote, ...(payload?.archived ?? [])],
+    [payload?.tasks, remote, payload?.archived],
+  )
+  const { tasks, bestScore: bestTaskScore } = useMemo(
+    () => rankPaletteTasks(query, allTasks, visits),
+    [query, allTasks, visits],
+  )
   const issuesOn = useStore(model.installedMods).has("issues")
   const pages: { id: PageId; name: string; source?: IssuesSource }[] = [
     { id: "usage" as const, name: t("usage.title") },
@@ -125,35 +194,50 @@ function PaletteDialog({
   ].filter((entry) => q === "" || fuzzyMatch(q, entry.name))
   const said = useConversationHits(model, query)
   const hits = said.kind === "done" ? said.reply.matches : []
-  const entries: readonly Entry[] = [
-    ...shown.map((row): Entry => ({ kind: "command", row })),
+  const bestActionScore =
+    q === ""
+      ? 0
+      : Math.max(
+          0,
+          shown[0]?.score ?? 0,
+          ...pages.map((entry) => paletteMatchScore(q, entry.name)),
+          ...utilities.map((entry) => paletteMatchScore(q, entry.name)),
+          ...reportEntries.map((entry) => paletteMatchScore(q, entry.name)),
+        )
+  const tasksFirst = tasks.length > 0 && (q === "" || bestTaskScore >= bestActionScore)
+  const actionEntries: readonly Entry[] = [
+    ...shown.map(({ row }): Entry => ({ kind: "command", row })),
     ...pages.map((entry): Entry => ({ kind: "page", ...entry })),
     ...utilities,
     ...reportEntries.map((entry): Entry => ({ kind: "report", ...entry })),
-    ...tasks.map((task): Entry => ({ kind: "task", task })),
+  ]
+  const taskEntries: readonly Entry[] = tasks.map((task): Entry => ({ kind: "task", task }))
+  const entries: readonly Entry[] = [
+    ...(tasksFirst ? [...taskEntries, ...actionEntries] : [...actionEntries, ...taskEntries]),
     ...hits.map((hit): Entry => ({ kind: "hit", hit })),
   ]
   const index = Math.min(selected, Math.max(0, entries.length - 1))
 
-  useEffect(() => () => origin?.focus(), [origin])
   useEffect(() => {
     if (index !== hovered.current) list.current?.querySelector(".is-selected")?.scrollIntoView({ block: "nearest" })
     hovered.current = -1
   }, [index])
 
   const open = (entry: Entry) => {
+    restoreFocus.current = false
     if (entry.kind === "archive") return openArchive(model, [])
     if (entry.kind === "machines") {
       openMachines(model)
       return
     }
-    closeDialog()
-    origin?.focus()
+    closeDialogWithoutRestore()
     if (entry.kind === "report") {
+      origin?.focus()
       reportProblem(model).catch(() => toast(t("settings.feedback.reportFailed"), "error"))
       return
     }
     if (entry.kind === "command") {
+      origin?.focus()
       if (entry.row.command.live?.(model) === false) toast(helpText("unavailable"), "error")
       else entry.row.command.run(model)
       return
@@ -167,6 +251,7 @@ function PaletteDialog({
     if (entry.kind === "task") model.select(entry.task.id)
     else model.select(entry.hit.taskId, entry.hit.tabId ?? null)
     enterWorkspace()
+    scheduleWorkspaceFocus()
     if (entry.kind === "hit") openTranscriptAt(entry.hit.taskId, entry.hit)
   }
 
@@ -182,11 +267,99 @@ function PaletteDialog({
     e.preventDefault()
   }
 
-  const extra = q !== "" && (tasks.length > 0 || q.length >= MIN_CHARS)
+  const extra = tasks.length > 0 || (q !== "" && q.length >= MIN_CHARS)
   let at = 0
   const next = () => at++
+  const renderActions = () => (
+    <>
+      {extra && actionEntries.length > 0 && <SectionHead>{t("search.commands")}</SectionHead>}
+      {shown.map(({ row }) => {
+        const i = next()
+        return (
+          <button
+            type="button"
+            key={row.command.id}
+            id={rowId(i)}
+            className={paletteRow(i === index)}
+            title={row.name}
+            onMouseEnter={() => hover(i)}
+            onClick={() => open({ kind: "command", row })}
+          >
+            <span className={PALETTE_NAME}>{`${i === index ? "› " : "  "}${row.name}`}</span>
+          </button>
+        )
+      })}
+      {pages.map((entry) => {
+        const i = next()
+        return (
+          <Button
+            variant="row"
+            key={entry.id}
+            id={rowId(i)}
+            className={paletteRow(i === index)}
+            title={entry.name}
+            onMouseEnter={() => hover(i)}
+            onClick={() => open({ kind: "page", ...entry })}
+          >
+            <span className={PALETTE_NAME}>{`${i === index ? "› " : "  "}${entry.name}`}</span>
+          </Button>
+        )
+      })}
+      {utilities.map((entry) => {
+        const i = next()
+        return (
+          <Button
+            variant="row"
+            key={entry.kind}
+            id={rowId(i)}
+            className={paletteRow(i === index)}
+            title={entry.name}
+            onMouseEnter={() => hover(i)}
+            onClick={() => open(entry)}
+          >
+            <span className={PALETTE_NAME}>{`${i === index ? "› " : "  "}${entry.name}`}</span>
+          </Button>
+        )
+      })}
+      {reportEntries.map((entry) => {
+        const i = next()
+        return (
+          <Button
+            variant="row"
+            key="report"
+            id={rowId(i)}
+            className={paletteRow(i === index)}
+            title={entry.name}
+            onMouseEnter={() => hover(i)}
+            onClick={() => open({ kind: "report", ...entry })}
+          >
+            <span className={PALETTE_NAME}>{`${i === index ? "› " : "  "}${entry.name}`}</span>
+          </Button>
+        )
+      })}
+    </>
+  )
+  const renderTasks = () => (
+    <>
+      {tasks.length > 0 && <SectionHead>{t("search.tasks")}</SectionHead>}
+      {tasks.map((task) => {
+        const i = next()
+        return (
+          <TaskEntry
+            key={task.id}
+            id={rowId(i)}
+            title={task.label}
+            repo={task.archived ? t("search.archived", { repo: projectName(task) }) : projectName(task)}
+            selected={i === index}
+            onHover={() => hover(i)}
+            onOpen={() => open({ kind: "task", task })}
+          />
+        )
+      })}
+    </>
+  )
   return (
-    <DialogShell title={helpText("palette")} wide>
+    <DialogShell title={helpText("palette")} wide restoreFocus={restoreFocus}>
       <div className={`${DIALOG_BODY} palette`} onKeyDown={onKeyDown}>
         <input
           className={PALETTE_INPUT}
@@ -207,91 +380,22 @@ function PaletteDialog({
           id={listId}
           className={PALETTE_LIST}
           ref={list}
-          style={{ maxHeight: `${(extra ? 18 : VISIBLE_ROWS) * 1.9}em` }}
+          style={{ maxHeight: `${Math.max(18, VISIBLE_ROWS) * 1.9}em` }}
         >
           {entries.length === 0 && said.kind !== "searching" && (
             <p className="text-muted-foreground">{helpText("noResults")}</p>
           )}
-          {extra && shown.length > 0 && <SectionHead>{t("search.commands")}</SectionHead>}
-          {shown.map((row) => {
-            const i = next()
-            return (
-              <button
-                type="button"
-                key={row.command.id}
-                id={rowId(i)}
-                className={paletteRow(i === index)}
-                title={row.name}
-                onMouseEnter={() => hover(i)}
-                onClick={() => open({ kind: "command", row })}
-              >
-                <span className={PALETTE_NAME}>{`${i === index ? "› " : "  "}${row.name}`}</span>
-              </button>
-            )
-          })}
-          {pages.map((entry) => {
-            const i = next()
-            return (
-              <Button
-                variant="row"
-                key={entry.id}
-                id={rowId(i)}
-                className={paletteRow(i === index)}
-                title={entry.name}
-                onMouseEnter={() => hover(i)}
-                onClick={() => open({ kind: "page", ...entry })}
-              >
-                <span className={PALETTE_NAME}>{`${i === index ? "› " : "  "}${entry.name}`}</span>
-              </Button>
-            )
-          })}
-          {utilities.map((entry) => {
-            const i = next()
-            return (
-              <Button
-                variant="row"
-                key={entry.kind}
-                id={rowId(i)}
-                className={paletteRow(i === index)}
-                title={entry.name}
-                onMouseEnter={() => hover(i)}
-                onClick={() => open(entry)}
-              >
-                <span className={PALETTE_NAME}>{`${i === index ? "› " : "  "}${entry.name}`}</span>
-              </Button>
-            )
-          })}
-          {reportEntries.map((entry) => {
-            const i = next()
-            return (
-              <Button
-                variant="row"
-                key="report"
-                id={rowId(i)}
-                className={paletteRow(i === index)}
-                title={entry.name}
-                onMouseEnter={() => hover(i)}
-                onClick={() => open({ kind: "report", ...entry })}
-              >
-                <span className={PALETTE_NAME}>{`${i === index ? "› " : "  "}${entry.name}`}</span>
-              </Button>
-            )
-          })}
-          {tasks.length > 0 && <SectionHead>{t("search.tasks")}</SectionHead>}
-          {tasks.map((task) => {
-            const i = next()
-            return (
-              <TaskEntry
-                key={task.id}
-                id={rowId(i)}
-                title={task.label}
-                repo={task.archived ? t("search.archived", { repo: projectName(task) }) : projectName(task)}
-                selected={i === index}
-                onHover={() => hover(i)}
-                onOpen={() => open({ kind: "task", task })}
-              />
-            )
-          })}
+          {tasksFirst ? (
+            <>
+              {renderTasks()}
+              {renderActions()}
+            </>
+          ) : (
+            <>
+              {renderActions()}
+              {renderTasks()}
+            </>
+          )}
           {said.kind !== "idle" && <SectionHead>{t("search.inConversations")}</SectionHead>}
           {said.kind === "searching" && <Note>{t("search.searching")}</Note>}
           {said.kind === "failed" && <Note error>{said.message}</Note>}

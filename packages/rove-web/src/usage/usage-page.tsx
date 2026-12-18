@@ -219,7 +219,23 @@ function ReceiptBody({
     ]
   }, [payload?.tasks, readersList])
   if (!turns.value || !summary) {
-    if (turns.failed) return <p className="m-0 text-error">{fill(t("usage.failed"), { error: turns.error ?? "" })}</p>
+    if (turns.failed)
+      return (
+        <div className="flex flex-col">
+          <div className="flex flex-wrap items-center gap-2 text-error">
+            <span>{fill(t("usage.failed"), { error: turns.error ?? "" })}</span>
+            <Button variant="link" onClick={turns.reload}>
+              {t("settings.retry")}
+            </Button>
+          </div>
+          {quotaBlock && (
+            <>
+              <UsageRule />
+              {quotaBlock}
+            </>
+          )}
+        </div>
+      )
     return <Pending rows={12} row="h-6" />
   }
   const { window, shown, peak, days, total, models, top } = summary
@@ -227,6 +243,14 @@ function ReceiptBody({
     USG_ENGINE_TONES[Math.max(0, shown.indexOf(engine)) % USG_ENGINE_TONES.length] ?? USG_ENGINE_TONES[0]
   return (
     <Stale stale={turns.stale} className="flex flex-col">
+      {turns.failed && (
+        <div className="mb-2 flex flex-wrap items-center gap-2 text-meta text-error">
+          <span>{fill(t("usage.failed"), { error: turns.error ?? "" })}</span>
+          <Button variant="link" onClick={turns.reload}>
+            {t("settings.retry")}
+          </Button>
+        </div>
+      )}
       <div className={USG_TOP}>
         <div>
           <h1 className={USG_MARK}>

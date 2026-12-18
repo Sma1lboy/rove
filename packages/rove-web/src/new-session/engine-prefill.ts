@@ -1,9 +1,8 @@
+import { deliverToSession } from "../browser/browser-deliver.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { streamKey } from "../terminal/term-contract.ts"
+import { isChatMode } from "../transcript/chat-mode.ts"
 import { toast } from "../ui.ts"
-
-const BRACKETED_PASTE = { start: "\x1b[200~", end: "\x1b[201~" } as const
 
 function engineTab(model: AppModel, taskId: string): string | undefined {
   const picked = model.engineTarget(taskId).tabId
@@ -17,11 +16,12 @@ export async function prefillEngine(model: AppModel, taskId: string, text: strin
     return false
   }
   try {
-    if (model.selection.get().tabId !== tab) model.select(taskId, tab)
-    await model.client.request("term.input", {
-      stream: streamKey(taskId, tab),
-      data: `${BRACKETED_PASTE.start}${text}${BRACKETED_PASTE.end}`,
-    })
+    if (!isChatMode(taskId) && model.selection.get().tabId !== tab) model.select(taskId, tab)
+    const delivered = await deliverToSession(model, taskId, { text, tabId: tab })
+    if (!delivered) {
+      toast(t("files.stripNoEngine"), "error")
+      return false
+    }
     toast(t("files.stripFilled"))
     return true
   } catch (err) {

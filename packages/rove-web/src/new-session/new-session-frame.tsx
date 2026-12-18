@@ -64,6 +64,7 @@ export function HandoffComposer({
   const modelId = selected.engine === target ? selected.model : ""
   const [prompt, setPrompt] = useState("")
   const [busy, setBusy] = useState(false)
+  const submitting = useRef(false)
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<"loading" | "ready" | "failed" | "missing">("loading")
   const uploads = useAttachments(model, setError, undefined, taskId)
@@ -99,7 +100,8 @@ export function HandoffComposer({
   }, [model, taskId, tabId, loading])
   const blocked = busy || !engine || loading || (!prompt.trim() && !attachments.length) || !task
   const send = async () => {
-    if (blocked) return
+    if (submitting.current || blocked) return
+    submitting.current = true
     setBusy(true)
     setError(null)
     try {
@@ -117,6 +119,7 @@ export function HandoffComposer({
     } catch {
       setError(t("newChat.sendFailed"))
     } finally {
+      submitting.current = false
       setBusy(false)
     }
   }

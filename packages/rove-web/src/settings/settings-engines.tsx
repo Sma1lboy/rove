@@ -9,7 +9,7 @@ import { installSkill } from "../mods/skill-status.ts"
 import { startShell } from "../new-session/new-session-shell.ts"
 import { engineIconsChanged, readIconFile, useEngineIcons } from "../sessions/engine-icons.ts"
 import { useNarrow } from "../shell/layout.ts"
-import { type MenuItem, openMenu, toast } from "../ui.ts"
+import { type MenuItem, closeDialogWithoutRestore, openMenu, settingsAt, toast } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
 import { Chevron } from "../ui/chevron.tsx"
 import { errorText } from "../ui/dialogs.tsx"
@@ -374,7 +374,12 @@ function NotInstalled(props: {
   if (props.engines.length === 0) return null
   const install = (command: string) =>
     void startShell((op, args) => props.model.client.request(op, args), null, command)
-      .then((id) => id && props.model.selectWhenListed(id))
+      .then((id) => {
+        if (!id) return
+        closeDialogWithoutRestore()
+        settingsAt.set(null)
+        props.model.selectWhenListed(id)
+      })
       .catch((e) => toast(errorText(e), "error"))
   const rows = props.engines.map((e) => (
     <div key={e.id} className={props.narrow ? ENG_PHONE_ROW : ENG_ABSENT_ROW} data-engine-absent={e.id}>

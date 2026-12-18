@@ -12,14 +12,21 @@ import { ThemeSlot } from "../theme-package/declarative.tsx"
 import { useActiveThemePackage } from "../theme-package/runtime.ts"
 import { ownWorktree } from "../theme-package/slot-extras.ts"
 import { chatSidebar, sideColumns } from "../transcript/chat-mode.ts"
-import { chatPending } from "../transcript/transcript-load.ts"
 import { dragLayout } from "../ui.ts"
 import { SIDE_BODY, SIDE_COLUMN, sidePanelClass } from "../ui/panel.ts"
 import { ResizeGrip } from "../ui/resize-grip.tsx"
 import { tpPaneCardClass } from "../ui/theme-package.ts"
 import { ColumnDivider, ColumnHead, ColumnView } from "./panel-column.tsx"
 import { PANEL_MIN_PX, clampPanelWidth, narrowView, panelExpanded, panelWidth } from "./panel-layout.ts"
-import { type Column, PANEL_KINDS, type PanelKind, columnOf, columnWeights, showKind } from "./panel-model.ts"
+import {
+  type Column,
+  PANEL_KINDS,
+  type PanelKind,
+  columnOf,
+  columnTracks,
+  columnWeights,
+  showKind,
+} from "./panel-model.ts"
 import { editPanel, parkedBrowserOf, usePanelShown, useParkedBrowser, useTaskPanel } from "./panel-state.ts"
 
 export const KEEP_ALIVE_SESSIONS = 4
@@ -126,7 +133,7 @@ function TaskPanel({
 
   const kinds = visible.map((col) => col.kind)
   const shares = narrow ? [1] : columnWeights(panel)
-  const tracks = shares.map((share, i) => `${i > 0 ? "var(--divider) " : ""}minmax(0, ${share}fr)`).join(" ")
+  const tracks = columnTracks(visible, shares, narrow)
   const restored = useRef(visible.map(viewKey))
 
   const pack = useActiveThemePackage()
@@ -135,13 +142,8 @@ function TaskPanel({
   const framed = !narrow && pack?.manifest.slots?.["panel.frame"]?.component !== undefined
   const changes = task.changes && !("unreadable" in task.changes) ? task.changes : undefined
 
-  const waiting = useStore(chatPending) === task.id && !narrow
   const columns = (
-    <div
-      className={`${SIDE_BODY} ${waiting ? "invisible" : "motion-safe:animate-fade-in"}`}
-      ref={body}
-      style={active ? { gridTemplateColumns: tracks } : undefined}
-    >
+    <div className={SIDE_BODY} ref={body} style={active ? { gridTemplateColumns: tracks } : undefined}>
       {rendered.map(({ col, hidden }, index) => (
         <section
           key={col.kind}
@@ -159,7 +161,7 @@ function TaskPanel({
             narrow={narrow}
             restored={restored.current.includes(viewKey(col))}
             index={index}
-            hidden={hidden || !active || waiting}
+            hidden={hidden || !active}
           />
         </section>
       ))}

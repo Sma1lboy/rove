@@ -24,6 +24,7 @@ export function focusOwner(el: FocusProbe | null): FocusOwner {
 
 export interface EscapePress {
   readonly key: string
+  readonly keyCode?: number
   readonly ctrlKey: boolean
   readonly metaKey: boolean
   readonly altKey: boolean
@@ -38,10 +39,30 @@ export interface EscapeScene {
 }
 
 export function escapeGoesToTerminal(press: EscapePress, owner: FocusOwner, scene: EscapeScene): boolean {
-  if (press.key !== "Escape" || press.defaultPrevented || press.isComposing) return false
+  if (press.key !== "Escape" || press.defaultPrevented || press.isComposing || press.keyCode === 229) return false
   if (press.ctrlKey || press.metaKey || press.altKey || press.shiftKey) return false
   if (scene.overlay || !scene.terminal) return false
   return owner === "none" || owner === "loose"
+}
+
+export function escapeInterruptsChat(
+  press: EscapePress,
+  owner: FocusOwner,
+  scene: { readonly overlay: boolean; readonly chat: boolean },
+): boolean {
+  if (press.key !== "Escape" || press.defaultPrevented || press.isComposing || press.keyCode === 229) return false
+  if (press.ctrlKey || press.metaKey || press.altKey || press.shiftKey) return false
+  if (scene.overlay || !scene.chat) return false
+  return owner === "none" || owner === "loose"
+}
+
+let chatInterruptHandler: (() => boolean) | null = null
+
+export function registerChatInterrupt(handler: () => boolean): () => void {
+  chatInterruptHandler = handler
+  return () => {
+    if (chatInterruptHandler === handler) chatInterruptHandler = null
+  }
 }
 
 export const overlayOpen = (): boolean =>
@@ -71,13 +92,21 @@ export function useEscapeInterrupt(): void {
       const input = shownTerminalInput()
       const el = document.activeElement
       const owner = focusOwner(el instanceof HTMLElement ? el : null)
-      if (!escapeGoesToTerminal(e, owner, { overlay: overlayOpen(), terminal: input !== null })) return
-      const stream = input?.closest<HTMLElement>("[data-stream]")?.dataset.stream
-      const control = stream ? termFor(stream) : undefined
-      if (!input || !control) return
-      e.preventDefault()
-      input.focus()
-      control.input("\x1b")
+      const overlay = overlayOpen()
+      if (input !== null) {
+        if (!escapeGoesToTerminal(e, owner, { overlay, terminal: true })) return
+        const stream = input.closest<HTMLElement>("[data-stream]")?.dataset.stream
+        const control = stream ? termFor(stream) : undefined
+        if (!control) return
+        e.preventDefault()
+        input.focus()
+        control.input("\x1b")
+        return
+      }
+      if (!chatInterruptHandler) return
+      const popup = document.querySelector('[role="menu"],[role="listbox"],dialog[open]') !== null
+      if (!escapeInterruptsChat(e, owner, { overlay: overlay || popup, chat: true })) return
+      if (chatInterruptHandler()) e.preventDefault()
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)

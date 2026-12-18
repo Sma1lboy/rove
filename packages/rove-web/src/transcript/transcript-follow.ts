@@ -1,4 +1,5 @@
-import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react"
+import type { RefObject, TouchEvent, UIEvent, WheelEvent } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { clock } from "../lib/when.ts"
 
 export function useThreadFollowsGrowth(
@@ -6,6 +7,7 @@ export function useThreadFollowsGrowth(
   float: RefObject<HTMLDivElement | null>,
   pinned: RefObject<boolean>,
   shown: boolean,
+  lastTop?: RefObject<number>,
 ): void {
   useLayoutEffect(() => {
     const over = float.current
@@ -13,7 +15,10 @@ export function useThreadFollowsGrowth(
     if (!shown || !over || !list) return
     const fit = () => {
       list.style.paddingBottom = `${over.offsetHeight}px`
-      if (pinned.current) list.scrollTop = list.scrollHeight
+      if (pinned.current) {
+        list.scrollTop = list.scrollHeight
+        if (lastTop) lastTop.current = list.scrollTop
+      }
     }
     const watchSizes = new ResizeObserver(fit)
     watchSizes.observe(over)
@@ -30,7 +35,7 @@ export function useThreadFollowsGrowth(
       watchSizes.disconnect()
       list.removeEventListener("toggle", fit, true)
     }
-  }, [shown, thread, float, pinned])
+  }, [shown, thread, float, pinned, lastTop])
 }
 
 export function runningToolInView(list: HTMLElement, bottom: number): boolean {
@@ -48,6 +53,7 @@ export function useToolRowSeen(
   slot: RefObject<HTMLDivElement | null>,
   onTool: boolean,
   shown: boolean,
+  cue = 0,
 ): boolean {
   const [seen, setSeen] = useState(false)
   const check = useRef(() => {})
@@ -56,26 +62,84 @@ export function useToolRowSeen(
     const below = slot.current && !slot.current.hidden ? slot.current : float.current?.lastElementChild
     setSeen(!!list && !!below && onTool && runningToolInView(list, below.getBoundingClientRect().top))
   }
-  useLayoutEffect(() => check.current())
+  // biome-ignore lint/correctness/useExhaustiveDependencies: cue triggers re-measurement when entries change
+  useLayoutEffect(() => {
+    if (!shown || !onTool) {
+      setSeen(false)
+      return
+    }
+    check.current()
+  }, [shown, onTool, cue])
   useEffect(() => {
     const list = thread.current
-    if (!shown || !list) return
-    const run = () => check.current()
+    if (!shown || !onTool || !list) return
+    let raf = 0
+    const run = () => {
+      if (raf) return
+      raf = requestAnimationFrame(() => {
+        raf = 0
+        check.current()
+      })
+    }
     const watch = new ResizeObserver(run)
     for (const el of [list, float.current]) if (el) watch.observe(el)
     list.addEventListener("scroll", run, { passive: true })
     return () => {
+      if (raf) cancelAnimationFrame(raf)
       watch.disconnect()
       list.removeEventListener("scroll", run)
     }
-  }, [shown, thread, float])
+  }, [shown, onTool, thread, float])
   return seen
 }
 
+export function scrollToEnd(el: HTMLElement | null, lastTop: RefObject<number>): void {
+  if (!el) return
+  el.scrollTop = el.scrollHeight
+  lastTop.current = el.scrollTop
+}
+
 export function staysPinned(el: HTMLElement, pinned: boolean, lastTop: number, edge: number): boolean {
-  const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < edge
+  const below = el.scrollHeight - el.scrollTop - el.clientHeight
   const movedUp = el.scrollTop < lastTop
-  return atBottom || (pinned && !movedUp)
+  if (movedUp && below > 0.5) return false
+  return below < edge || pinned
+}
+
+export function threadScrollHandlers(o: {
+  readonly pinned: RefObject<boolean>
+  readonly lastTop: RefObject<number>
+  readonly touchY: RefObject<number>
+  readonly edge: number
+  readonly away: number
+  readonly setAway: (away: boolean) => void
+  readonly note: () => void
+  readonly canOlder: boolean
+  readonly older: () => void
+}) {
+  return {
+    onScroll: (e: UIEvent<HTMLDivElement>) => {
+      const el = e.currentTarget
+      const below = el.scrollHeight - el.scrollTop - el.clientHeight
+      o.pinned.current = staysPinned(el, o.pinned.current, o.lastTop.current, o.edge)
+      o.lastTop.current = el.scrollTop
+      o.setAway(below > o.away)
+      o.note()
+      if (el.scrollTop < o.edge && o.canOlder) o.older()
+    },
+    onWheel: (e: WheelEvent<HTMLDivElement>) => {
+      if (e.deltaY < 0 && e.currentTarget.scrollHeight > e.currentTarget.clientHeight) o.pinned.current = false
+      if (e.deltaY < 0 && e.currentTarget.scrollTop === 0 && o.canOlder) o.older()
+    },
+    onTouchStart: (e: TouchEvent<HTMLDivElement>) => {
+      o.touchY.current = e.touches[0]?.clientY ?? 0
+    },
+    onTouchMove: (e: TouchEvent<HTMLDivElement>) => {
+      const pull = (e.touches[0]?.clientY ?? 0) - o.touchY.current
+      if (pull > 4 && e.currentTarget.scrollHeight > e.currentTarget.clientHeight) o.pinned.current = false
+      if (pull > 24 && e.currentTarget.scrollTop === 0 && o.canOlder) o.older()
+    },
+  }
 }
 
 export function dayLabel(at: string, locale: string): string {

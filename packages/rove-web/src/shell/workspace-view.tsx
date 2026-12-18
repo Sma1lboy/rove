@@ -323,7 +323,14 @@ function CurrentWorkspace({ model, narrow }: WorkspaceProps) {
               <SidePanel model={model} task={task} narrow />
               {view === "chat" && selectedTab?.kind === "engine" && (
                 <>
-                  <TermComposer model={model} taskId={task.id} tabId={selectedTab.id} />
+                  <TermComposer
+                    key={selectedTab.id}
+                    model={model}
+                    taskId={task.id}
+                    tabId={selectedTab.id}
+                    inPackage={{}}
+                    chat
+                  />
                   {chatKeys && (
                     <TermKeyRow
                       to={(data) =>
@@ -339,7 +346,7 @@ function CurrentWorkspace({ model, narrow }: WorkspaceProps) {
             </div>
           )}
           {task && chatOn && (
-            <div key={task.id} className={`${CHAT_MAIN} motion-safe:animate-fade-in`}>
+            <div key={task.id} className={CHAT_MAIN}>
               <Suspense fallback={null}>
                 <TranscriptView
                   model={model}

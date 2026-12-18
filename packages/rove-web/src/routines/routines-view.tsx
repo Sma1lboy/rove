@@ -224,6 +224,14 @@ export function RoutinesView({ model }: { model: AppModel }) {
   const body = (
     <>
       <PendingStarts client={c} tick={tick} reload={reload} />
+      {reply !== null && routines.failed && (
+        <div className="mb-2 flex flex-wrap items-center gap-2 text-meta text-error">
+          <span>{routines.error ?? t("runLog.failed")}</span>
+          <Button variant="link" onClick={routines.reload}>
+            {t("settings.retry")}
+          </Button>
+        </div>
+      )}
 
       {reply === null ? (
         <SectionPending failed={routines.failed} error={routines.error} rows={6} row="h-11" onRetry={routines.reload} />

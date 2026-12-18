@@ -1,6 +1,6 @@
 export const USG_PAGE = "mx-auto flex max-w-[76rem] flex-col font-mono text-meta leading-[1.5]"
 
-export const USG_TOP = "flex items-end justify-between gap-[4ch]"
+export const USG_TOP = "flex flex-wrap items-end justify-between gap-x-[4ch] gap-y-2"
 export const USG_MARK = "m-0 text-title font-bold tracking-[0.02em]"
 export const USG_CAPS = "font-bold tracking-code uppercase"
 export const USG_DIM = "text-muted-foreground"

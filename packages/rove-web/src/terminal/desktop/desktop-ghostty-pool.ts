@@ -1,5 +1,6 @@
 import { finishSessionTerminal } from "../../lib/perf-marks.ts"
-import type { Notice } from "../term-contract.ts"
+import type { Notice, TermHandle } from "../term-contract.ts"
+import { notePainted } from "../term-painted.ts"
 import {
   type DesktopTerminalAppearance,
   type DesktopTerminalBridge,
@@ -9,12 +10,14 @@ import {
 
 const PARKED_MAX = 8
 const PARKED_IDLE_MS = 5 * 60_000
+const GHOSTTY_SCREEN_POLL_MS = 400
 
 export interface PooledGhosttyEntry {
   readonly key: string
   readonly surfaceId: string
   readonly canvas: HTMLCanvasElement
   readonly pooled: boolean
+  readonly bridge: DesktopTerminalBridge
   cols: number
   rows: number
   hasSel: boolean
@@ -23,6 +26,9 @@ export interface PooledGhosttyEntry {
   notice: Notice
   lastSizeKey: string
   lastAppearanceKey: string
+  painted: boolean
+  offFrame: (() => void) | null
+  screen: NonNullable<TermHandle["screen"]> | null
   parkedAt: number | null
   idleTimer: number | null
   activeListener: ((ev: DesktopTerminalEvent) => void) | null
@@ -89,6 +95,8 @@ function clearIdleTimer(entry: PooledGhosttyEntry): void {
 
 function dropEntry(bridge: DesktopTerminalBridge, entry: PooledGhosttyEntry): void {
   clearIdleTimer(entry)
+  entry.offFrame?.()
+  entry.offFrame = null
   entry.activeListener = null
   if (byStream.get(entry.key) === entry) byStream.delete(entry.key)
   bySurface.delete(entry.surfaceId)
@@ -123,6 +131,33 @@ export function appearanceKey(a: DesktopTerminalAppearance): string {
 export function peekParkedSurfaceId(expected: string): string | null {
   const entry = byStream.get(expected)
   return entry && entry.parkedAt !== null ? entry.surfaceId : null
+}
+
+export function liveGhosttyScreen(stream: string): NonNullable<TermHandle["screen"]> | null {
+  const entry = byStream.get(stream)
+  if (!entry || typeof entry.bridge.benchViewport !== "function") return null
+  if (!entry.screen) {
+    const readViewport = entry.bridge.benchViewport.bind(entry.bridge)
+    const bridge = entry.bridge
+    const id = entry.surfaceId
+    entry.screen = {
+      read: async () => {
+        const text = await readViewport(id)
+        return text.split("\n").map((line) => (line ? [{ text: line }] : []))
+      },
+      onWrite: (cb) => {
+        const off = typeof bridge.onFrame === "function" ? bridge.onFrame(id, cb) : () => {}
+        const timer = window.setInterval(cb, GHOSTTY_SCREEN_POLL_MS)
+        return {
+          dispose: () => {
+            off()
+            window.clearInterval(timer)
+          },
+        }
+      },
+    }
+  }
+  return entry.screen
 }
 
 export function leaseGhosttySurface(opts: {
@@ -160,6 +195,8 @@ export function leaseGhosttySurface(opts: {
       void bridge.setAppearance(existing.surfaceId, opts.appearance)
     }
     bridge.setFocus(existing.surfaceId, opts.focus)
+    existing.painted = true
+    notePainted(opts.taskId)
     finishSessionTerminal(opts.taskId, "desktop-pool")
     return {
       entry: existing,
@@ -180,6 +217,7 @@ export function leaseGhosttySurface(opts: {
     surfaceId,
     canvas,
     pooled,
+    bridge,
     cols: 0,
     rows: 0,
     hasSel: false,
@@ -188,12 +226,24 @@ export function leaseGhosttySurface(opts: {
     notice: { kind: "none" },
     lastSizeKey: sizeKey,
     lastAppearanceKey: appKey,
+    painted: false,
+    offFrame: null,
+    screen: null,
     parkedAt: null,
     idleTimer: null,
     activeListener: null,
   }
   bySurface.set(surfaceId, entry)
   if (pooled) byStream.set(expected, entry)
+
+  const markPainted = () => {
+    if (entry.painted) return
+    entry.painted = true
+    entry.offFrame?.()
+    entry.offFrame = null
+    notePainted(opts.taskId)
+  }
+  entry.offFrame = typeof bridge.onFrame === "function" ? bridge.onFrame(surfaceId, markPainted) : null
 
   void Promise.resolve(
     bridge.create({
@@ -208,7 +258,10 @@ export function leaseGhosttySurface(opts: {
       focus: opts.focus,
     }),
   ).then(
-    () => finishSessionTerminal(opts.taskId, "cold"),
+    (ok) => {
+      finishSessionTerminal(opts.taskId, "cold")
+      if (ok && (!opts.visible || !entry.offFrame)) markPainted()
+    },
     () => {},
   )
   if (!opts.visible) bridge.setVisible(surfaceId, false)

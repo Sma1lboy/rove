@@ -131,11 +131,14 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
         tasks={[{ id: task.id, title: task.label, repo: task.repo }]}
         defaultRepo={task.repo}
         defaultTarget={{ kind: "existing-tab", taskId: task.id, tabId }}
-        onSubmit={(draft) =>
-          model.client
-            .request("routine.create", routineCreateArgs(draft))
-            .then(reload, (err) => toast(fill(auto.createFailed, { error: errorMessage(err) }), "error"))
-        }
+        onSubmit={async (draft) => {
+          try {
+            await model.client.request("routine.create", routineCreateArgs(draft))
+            reload()
+          } catch (err) {
+            throw new Error(fill(auto.createFailed, { error: errorMessage(err) }))
+          }
+        }}
       />,
     )
   const setRoutine = (id: string, enabled: boolean): void => {
@@ -143,7 +146,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
     model.client.request("routine.setEnabled" as never, { id, enabled }).then(reload, (err) => {
       setFlipped(({ [id]: _, ...old }) => old)
       reload()
-      toast(err instanceof Error ? err.message : String(err))
+      toast(err instanceof Error ? err.message : String(err), "error")
     })
   }
   const conns: Conn[] = [
