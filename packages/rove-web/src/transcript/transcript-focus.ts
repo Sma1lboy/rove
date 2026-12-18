@@ -2,7 +2,7 @@ import { showPanel } from "../panels/panel-state.ts"
 import { isNarrow } from "../shell/layout.ts"
 import { createStore } from "../store.ts"
 import { chatSidebar, setChatMode } from "./chat-mode.ts"
-import type { HitRef } from "./transcript-data.ts"
+import type { Entry } from "./transcript-data.ts"
 
 export interface TranscriptTarget {
   readonly taskId: string
@@ -18,4 +18,32 @@ export function openTranscriptAt(taskId: string, hit: HitRef): void {
   transcriptTarget.set({ taskId, hit, nonce: ++nonce })
   if (!isNarrow() && !chatSidebar.get()) setChatMode(taskId, true)
   else showPanel(taskId, "chat")
+}
+
+export interface HitRef {
+  readonly at: string
+  readonly role: string
+  readonly snippet: string
+}
+
+const plain = (text: string): string =>
+  text
+    .replace(/[*_`]+/g, "")
+    .replace(/[…\s]+/g, " ")
+    .trim()
+    .toLowerCase()
+
+export function locateHit(entries: readonly Entry[], hit: HitRef): number | null {
+  const exact = entries.find((entry) => entry.at === hit.at && entry.role === hit.role)
+  if (exact) return exact.index
+  const words = plain(hit.snippet)
+  if (!words) return null
+  return entries.find((entry) => entry.role === hit.role && plain(entry.text).includes(words))?.index ?? null
+}
+
+export function hitIsOlder(entries: readonly Entry[], hit: HitRef): boolean {
+  const first = entries[0]
+  if (!first) return true
+  const [a, b] = [Date.parse(first.at), Date.parse(hit.at)]
+  return Number.isNaN(a) || Number.isNaN(b) ? true : a > b
 }

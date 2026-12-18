@@ -124,21 +124,29 @@ export const botHidden = (entry: { role: string; text: string; tools?: readonly 
 const spoke = (entry: Entry): boolean =>
   entry.role === "assistant" && entry.text.trim() !== "" && entry.text.trim() !== BOT_QUIET
 
-export function dropSilentCheckins(entries: readonly Entry[]): Entry[] {
-  const out: Entry[] = []
+const unasked = (entry: Entry): boolean => entry.scheduled === true || (entry.role === "user" && botCheckin(entry.text))
+
+export function quietTurns(entries: readonly Entry[]): Set<number> {
+  const quiet = new Set<number>()
   let turn: Entry[] | null = null
   const close = () => {
-    if (turn?.some(spoke)) out.push(...turn)
+    const end = turn?.at(-1)
+    if (turn && end?.role === "assistant" && end.text.trim() === BOT_QUIET && !turn.some(spoke))
+      for (const entry of turn) quiet.add(entry.index)
     turn = null
   }
   for (const entry of entries) {
-    if (entry.role === "user") close()
-    if (entry.role === "user" && botCheckin(entry.text)) turn = [entry]
-    else if (turn) turn.push(entry)
-    else out.push(entry)
+    if (entry.role === "user" || entry.notice || entry.scheduled) close()
+    if (unasked(entry)) turn = [entry]
+    else turn?.push(entry)
   }
   close()
-  return out
+  return quiet
+}
+
+export function dropQuietTurns(entries: readonly Entry[]): Entry[] {
+  const quiet = quietTurns(entries)
+  return quiet.size === 0 ? [...entries] : entries.filter((entry) => !quiet.has(entry.index))
 }
 
 export const isBot = (task: Pick<TaskRow, "connector"> | null | undefined): boolean => task?.connector === "bot"

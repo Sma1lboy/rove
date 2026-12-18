@@ -47,6 +47,8 @@ export interface Message {
   readonly timestamp: string
   readonly sessionId: string
   readonly via?: MessageVia
+  /** First reply of a turn the engine started on its own schedule, with no prompt from anyone. */
+  readonly scheduled?: true
   readonly usage?: {
     readonly input_tokens: number
     readonly output_tokens: number

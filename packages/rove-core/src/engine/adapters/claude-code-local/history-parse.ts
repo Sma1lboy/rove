@@ -16,15 +16,16 @@ import {
 interface ParseState {
   messages: readonly Message[]
   side: ReadonlySet<string>
+  scheduled: boolean
 }
 
 function foldChunk(chunk: string, prev: ParseState, sessionId: string): ParseState {
-  const next = parseLines(chunk, sessionId, prev.side, prev.messages.at(-1))
-  if (!next.messages.length && next.side === prev.side) return prev
-  return { messages: prev.messages.concat(next.messages), side: next.side }
+  const next = parseLines(chunk, sessionId, prev.side, prev.messages.at(-1), prev.scheduled)
+  if (!next.messages.length && next.side === prev.side && next.scheduled === prev.scheduled) return prev
+  return { messages: prev.messages.concat(next.messages), side: next.side, scheduled: next.scheduled }
 }
 
-const initialState = (): ParseState => ({ messages: [], side: new Set() })
+const initialState = (): ParseState => ({ messages: [], side: new Set(), scheduled: false })
 
 const cache = createAppendParseCache<ParseState, string>({ initial: initialState, parseChunk: foldChunk })
 
@@ -47,9 +48,11 @@ function parseLines(
   sessionId: string,
   sideIn: ReadonlySet<string>,
   earlier?: Message,
-): { messages: Message[]; side: ReadonlySet<string> } {
+  scheduledIn = false,
+): { messages: Message[]; side: ReadonlySet<string>; scheduled: boolean } {
   const out: Message[] = []
   let side = sideIn
+  let scheduled = scheduledIn
   for (const line of raw.split("\n")) {
     const trimmed = line.trim()
     if (!trimmed) continue
@@ -64,6 +67,10 @@ function parseLines(
     const before = side
     side = trackClaudeSideRequest(parsed, side)
     if (side !== before) continue
+    if (parsed.isMeta === true && parsed.turnOrigin === "scheduled") {
+      scheduled = true
+      continue
+    }
     const images = claudeImageSources(parsed)
     if (images) {
       const prev = out.at(-1)
@@ -71,11 +78,13 @@ function parseLines(
       if (prev?.role === "user" && !inline) out[out.length - 1] = { ...prev, blocks: [...prev.blocks, ...images] }
       continue
     }
-    const msg = extractMessage(parsed, sessionId)
+    const extracted = extractMessage(parsed, sessionId)
+    const msg = scheduled && extracted?.role === "assistant" ? { ...extracted, scheduled: true as const } : extracted
+    if (msg) scheduled = false
     const last = parsed.type === "attachment" ? (out.at(-1) ?? earlier) : undefined
     if (msg) out.push(last && msg.timestamp < last.timestamp ? { ...msg, timestamp: last.timestamp } : msg)
   }
-  return { messages: out, side }
+  return { messages: out, side, scheduled }
 }
 
 const PASTE = /<pasted_content id="([^"]*)">\n?([\s\S]*?)\n?<\/pasted_content id="\1">/g

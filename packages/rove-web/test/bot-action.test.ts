@@ -15,13 +15,13 @@ import {
   botNeedsCount,
   botOwners,
   botPanelWorkers,
-  dropSilentCheckins,
+  dropQuietTurns,
   openAsks,
   stepWorkerHold,
   workerGlyphStatus,
 } from "../src/bots/bots.ts"
 import { en, zh } from "../src/i18n/bots.ts"
-import type { Entry } from "../src/transcript/transcript-data.ts"
+import { EMPTY, type Entry, type RawMessage, addPage, visibleEntries } from "../src/transcript/transcript-data.ts"
 
 test("every bot hair and accessory part has a webp asset and en/zh labels", () => {
   const partsDir = join(import.meta.dir, "..", "src", "bot-avatars", "parts")
@@ -63,7 +63,7 @@ test("check-ins and a reply that is only the quiet mark stay out of the chat", (
     { index: 1, role: "assistant", at: "t", text: "[quiet]", tools: [] },
   ] as Entry[]
   expect(
-    dropSilentCheckins(forwarded)
+    dropQuietTurns(forwarded)
       .filter((e) => !botHidden(e))
       .map((e) => e.role),
   ).toEqual(["user"])
@@ -228,4 +228,41 @@ test("botOwners maps each live bot and every worker under it to that bot", () =>
     ["W-1", "BOT-1"],
     ["W-1a", "BOT-1"],
   ])
+})
+
+test("a turn the bot started on its own schedule and closed with only the quiet mark leaves nothing in the chat", () => {
+  const you = (text: string) => ({ role: "user", timestamp: "t", blocks: [{ type: "text", text }] })
+  const say = (text: string, scheduled?: true) => ({
+    role: "assistant",
+    timestamp: "t",
+    blocks: [{ type: "text", text }],
+    ...(scheduled && { scheduled }),
+  })
+  const think = { role: "assistant", timestamp: "t", blocks: [{ type: "thinking", text: "hm" }], scheduled: true }
+  const run = (callId: string) => [
+    {
+      role: "assistant",
+      timestamp: "t",
+      blocks: [{ type: "tool_call", callId, name: "Bash", input: { command: "rove api context" } }],
+    },
+    { role: "user", timestamp: "t", blocks: [{ type: "tool_result", callId, output: "ok" }] },
+  ]
+  const rows = (messages: object[]) =>
+    visibleEntries(addPage(EMPTY, messages as RawMessage[], 0)).map(
+      (e) => e.text || e.tools.map((t) => t.callId).join(),
+    )
+  expect(
+    rows([you("hi"), say("hello"), think, ...run("a"), say("[quiet]"), think, ...run("b"), say("[quiet]")]),
+  ).toEqual(["hi", "hello"])
+  expect(rows([think, ...run("a"), say("PR #3700 went red, I sent it back")])).toEqual([
+    "a",
+    "PR #3700 went red, I sent it back",
+  ])
+  expect(rows([think, ...run("a")])).toEqual(["a"])
+  const peer = you("[ROVE PEER] from task 01X (skill)\n\nmerged")
+  expect(rows([think, ...run("a"), say("[quiet]"), peer, say("Merged and on the preview")])).toEqual([
+    "merged",
+    "Merged and on the preview",
+  ])
+  expect(rows([you("check the repo"), ...run("a"), say("[quiet]")])).toEqual(["check the repo", "a"])
 })

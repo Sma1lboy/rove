@@ -1,7 +1,7 @@
 import { type ReactNode, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotHello, flyFromComposer } from "../bots/bot-hello.tsx"
-import { isBot } from "../bots/bots.ts"
+import { isBot, quietTurns } from "../bots/bots.ts"
 import { CardHostFor, CardOpen } from "../cards/card-host.tsx"
 import { t, useLocale } from "../i18n/index.ts"
 import { clock } from "../lib/when.ts"
@@ -20,18 +20,9 @@ import { failedLine } from "./failed-turn.tsx"
 import { flies } from "./outbox.tsx"
 import { CODEX_SHOW, useEngineTab } from "./screen-chat.ts"
 import { isAsk } from "./tool-results.ts"
-import {
-  EMPTY,
-  type Entry,
-  type ToolLine,
-  dayBreak,
-  hitIsOlder,
-  locateHit,
-  splitImageRefs,
-  visibleEntries,
-} from "./transcript-data.ts"
+import { EMPTY, type Entry, type ToolLine, dayBreak, splitImageRefs, visibleEntries } from "./transcript-data.ts"
 import { type EntryActs, entryUnchanged, useEntryActs } from "./transcript-entry.ts"
-import { transcriptTarget } from "./transcript-focus.ts"
+import { hitIsOlder, locateHit, transcriptTarget } from "./transcript-focus.ts"
 import {
   dayLabel,
   scrollToEnd,
@@ -255,7 +246,10 @@ export function TranscriptView({
   const thinking = useMemo(() => {
     const by = new Map<number, string>()
     if (!show.thinking || !ready) return by
+    const quiet = quietTurns(ready.transcript.entries)
     for (const [index, thought] of ready.transcript.thoughts) {
+      const owner = ready.transcript.entries.find((entry) => entry.index >= index)
+      if (owner && quiet.has(owner.index)) continue
       const at = (entries.find((entry) => entry.index >= index) ?? entries.at(-1))?.index
       if (at !== undefined) by.set(at, by.has(at) ? `${by.get(at)}\n${thought.text}` : thought.text)
     }

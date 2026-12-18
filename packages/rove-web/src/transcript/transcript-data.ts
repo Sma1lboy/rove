@@ -1,7 +1,7 @@
 import { cardsAsText } from "@sma1lboy/rove-core/cards/cards.ts"
 import { readSentLine, sentLine } from "@sma1lboy/rove-core/lib/connector-sent.ts"
 import type { MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
-import { BOT_QUIET, botHidden, dropSilentCheckins } from "../bots/bots.ts"
+import { BOT_QUIET, botHidden, dropQuietTurns } from "../bots/bots.ts"
 import {
   type ConnectorCall,
   type ConnectorReply,
@@ -53,6 +53,7 @@ export interface RawMessage {
   readonly blocks?: readonly RawBlock[]
   readonly via?: MessageVia
   readonly index?: number
+  readonly scheduled?: true
 }
 
 export type RawBlock = {
@@ -91,6 +92,7 @@ export interface Entry {
   readonly via?: MessageVia
   readonly interrupted?: true
   readonly compaction?: { readonly tokensBefore?: number }
+  readonly scheduled?: true
 }
 
 export interface Notice {
@@ -278,10 +280,12 @@ function parsePage(
   const toolImages: [string, string[]][] = []
   const ended: [string, string][] = []
   const thoughts: [number, { at: string; text: string }][] = []
+  let opens = false
   messages.forEach((message, offset) => {
     const index = message.index ?? firstIndex + offset
     const role = roleOf(message.role)
     if (!role) return
+    opens ||= message.scheduled === true
     const texts: string[] = []
     const tools: ToolLine[] = []
     const images: string[] = []
@@ -348,9 +352,11 @@ function parsePage(
     const raw = texts.join("\n\n")
     const said = role === "assistant" && tools.length > 0 && raw === BOT_QUIET ? "" : raw
     const notice = tools.length === 0 && role !== "assistant" ? parseNotice(said) : null
+    const scheduled = opens && role === "assistant" ? { scheduled: true as const } : {}
+    opens &&= role !== "assistant"
     const entry: Entry = notice
       ? { index, role: "system", at: message.timestamp ?? "", text: notice.summary, tools, notice }
-      : { index, role, at: message.timestamp ?? "", text: said, tools }
+      : { index, role, at: message.timestamp ?? "", text: said, tools, ...scheduled }
     entries.push(images.length > 0 ? { ...entry, images } : entry)
   })
   return { entries, failed, declined, outputs, toolImages, ended, thoughts }
@@ -415,34 +421,6 @@ export function foldToolRuns(entries: readonly Entry[]): Entry[] {
   return rows
 }
 
-export interface HitRef {
-  readonly at: string
-  readonly role: string
-  readonly snippet: string
-}
-
-const plain = (text: string): string =>
-  text
-    .replace(/[*_`]+/g, "")
-    .replace(/[…\s]+/g, " ")
-    .trim()
-    .toLowerCase()
-
-export function locateHit(entries: readonly Entry[], hit: HitRef): number | null {
-  const exact = entries.find((entry) => entry.at === hit.at && entry.role === hit.role)
-  if (exact) return exact.index
-  const words = plain(hit.snippet)
-  if (!words) return null
-  return entries.find((entry) => entry.role === hit.role && plain(entry.text).includes(words))?.index ?? null
-}
-
-export function hitIsOlder(entries: readonly Entry[], hit: HitRef): boolean {
-  const first = entries[0]
-  if (!first) return true
-  const [a, b] = [Date.parse(first.at), Date.parse(hit.at)]
-  return Number.isNaN(a) || Number.isNaN(b) ? true : a > b
-}
-
 export function entryMarkdown(entry: Entry, failed: ReadonlySet<string>, declined = EMPTY.declined): string {
   const mark = (id: string) => (declined.has(id) ? " (declined)" : failed.has(id) ? " (failed)" : "")
   const calls = entry.tools.map(
@@ -476,7 +454,7 @@ export function dropConnectorEchoes(entries: readonly Entry[], failed: ReadonlyS
 export function visibleEntries(transcript: Transcript | undefined): Entry[] {
   if (!transcript) return []
   return dropConnectorEchoes(
-    foldToolRuns(dropSilentCheckins(transcript.entries)).filter((entry) => !botHidden(entry)),
+    foldToolRuns(dropQuietTurns(transcript.entries)).filter((entry) => !botHidden(entry)),
     transcript.failed,
   )
 }
