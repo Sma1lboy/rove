@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process"
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -13,6 +14,14 @@ import {
 } from "@sma1lboy/rove-core/bots/store.ts"
 import { afterEach, describe, expect, it } from "vitest"
 
+const PACKAGE_ROOT = new URL("../..", import.meta.url).pathname
+
+function client(h: string, patch: string): Promise<number | null> {
+  const code = `const { updateBot } = await import("@sma1lboy/rove-core/bots/store.ts")
+for (let i = 1; i <= 200; i++) updateBot("b", ${patch}, ${JSON.stringify(h)})`
+  return new Promise((done) => spawn("bun", ["-e", code], { cwd: PACKAGE_ROOT, stdio: "inherit" }).on("close", done))
+}
+
 const homes: string[] = []
 function home(): string {
   const dir = mkdtempSync(join(tmpdir(), "rove-bots-"))
@@ -25,6 +34,18 @@ afterEach(() => {
 })
 
 describe("bot store", () => {
+  it("keeps both clients' changes when two processes update one bot at once", async () => {
+    const h = home()
+    createBot({ name: "b" }, h)
+    const codes = await Promise.all([
+      client(h, "{ model: `m${i}` }"),
+      client(h, "{ look: { color: `#${String(i).padStart(6, '0')}` } }"),
+    ])
+    expect(codes).toEqual([0, 0])
+    const bot = getBot("b", h)
+    expect([bot?.model, bot?.look?.color]).toEqual(["m200", "#000200"])
+  }, 30_000)
+
   it("creates a home an engine can start in, and lists the bot", () => {
     const h = home()
     const bot = createBot({ name: "Rove Butler" }, h)
