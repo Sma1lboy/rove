@@ -3,6 +3,7 @@ import { t, useLocale } from "../i18n/index.ts"
 import { useFrameProbe } from "../lib/use-frame-probe.ts"
 import type { AppModel } from "../model.ts"
 import { PreviewHost } from "../sessions/preview-host.tsx"
+import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { Button } from "../ui/button.tsx"
 import { Icon } from "../ui/icon.tsx"
@@ -92,6 +93,7 @@ export function BrowserView({
   const bridgeSupportsProxy = hello?.localProxy === true
   const proxySupported = bridgeSupportsProxy && canUseLocalProxy()
   const isNative = hasDesktopBrowser()
+  const barless = useNarrow() && path !== null
   const verdict = url && path === null ? canFrame(url, window.location, peerLocal, isNative, proxySupported) : null
 
   useEffect(() => {
@@ -236,7 +238,7 @@ export function BrowserView({
   return (
     <div className={BROWSER}>
       <form
-        className={BROWSER_BAR}
+        className={barless ? "hidden" : BROWSER_BAR}
         onSubmit={(e) => {
           e.preventDefault()
           bar.current?.blur()

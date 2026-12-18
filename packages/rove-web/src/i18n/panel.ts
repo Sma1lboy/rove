@@ -169,6 +169,7 @@ export const en = {
   },
   panel: {
     tabs: "Browser tabs",
+    openTabs: "Open tabs",
     files: "Files",
     chat: "Chat",
     diff: "Diff",
@@ -355,6 +356,7 @@ export const zh: typeof en = {
   },
   panel: {
     tabs: "浏览器标签页",
+    openTabs: "已打开的标签页",
     files: "文件",
     chat: "对话",
     diff: "差异",

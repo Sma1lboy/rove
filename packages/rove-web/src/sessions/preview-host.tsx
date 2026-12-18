@@ -1,8 +1,10 @@
-import { useState } from "react"
 import { ArtifactView } from "../artifacts/artifact-view.tsx"
 import { artifactKind } from "../artifacts/artifact.ts"
+import { fileViewKey, showSource, sourceShown } from "../artifacts/file-view-state.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
+import { useNarrow } from "../shell/layout.ts"
+import { useStore } from "../store.ts"
 import type { Preview } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
 import { PreviewView } from "./preview-view.tsx"
@@ -18,21 +20,31 @@ export function PreviewHost(props: {
   useLocale()
   const { model, view, reloadAt } = props
   const kind = view.path === "." ? null : artifactKind(view.path)
-  const [sourceOf, setSourceOf] = useState<string | null>(null)
+  const key = fileViewKey(view.taskId, view.path)
+  const source = useStore(sourceShown).has(key)
+  const tucked = useNarrow() && view.file === true
   if (!kind) return <PreviewView {...props} />
-  const source = sourceOf === view.path
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="flex gap-x-3 px-2.5 py-1">
-        <Button variant="pill" hit="tight" aria-current={!source} onClick={() => setSourceOf(null)}>
-          {t("artifact.preview")}
-        </Button>
-        <Button variant="pill" hit="tight" aria-current={source} onClick={() => setSourceOf(view.path)}>
-          {t("artifact.source")}
-        </Button>
-      </div>
+      {!tucked && (
+        <div className="flex gap-x-3 px-2.5 py-1">
+          <Button variant="pill" hit="tight" aria-current={!source} onClick={() => showSource(key, false)}>
+            {t("artifact.preview")}
+          </Button>
+          <Button variant="pill" hit="tight" aria-current={source} onClick={() => showSource(key, true)}>
+            {t("artifact.source")}
+          </Button>
+        </div>
+      )}
       <div className={source ? "hidden" : "flex min-h-0 min-w-0 flex-1 flex-col"}>
-        <ArtifactView model={model} taskId={view.taskId} path={view.path} kind={kind} reloadAt={reloadAt} />
+        <ArtifactView
+          model={model}
+          taskId={view.taskId}
+          path={view.path}
+          kind={kind}
+          reloadAt={reloadAt}
+          notesTucked={tucked}
+        />
       </div>
       {source && <PreviewView {...props} />}
     </div>

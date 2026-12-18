@@ -153,6 +153,7 @@ export function NarrowBackBar({
   title,
   action,
   center,
+  onBack = backToTasks,
 }: {
   client: BridgeClient
   taskId?: string
@@ -161,6 +162,7 @@ export function NarrowBackBar({
   title?: string
   action?: ReactNode
   center?: ReactNode
+  onBack?: () => void
 }) {
   useLocale()
   const view = useStore(narrowView)
@@ -168,7 +170,7 @@ export function NarrowBackBar({
   const viewIcon = view === "terminal" ? "terminal" : ICONS[view]
   return (
     <PhoneBar
-      back={{ label: workspaceText("narrowBack"), onClick: backToTasks }}
+      back={{ label: workspaceText("narrowBack"), onClick: onBack }}
       title={center ? undefined : title}
       center={center}
     >

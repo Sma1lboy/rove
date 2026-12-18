@@ -1,8 +1,17 @@
+import { openGroup } from "../bots/bot-groups.ts"
 import type { AppModel } from "../model.ts"
 import { railFolded } from "../rail/rail-layout.ts"
 import type { SettingsSection } from "../settings/settings-sections.ts"
 import { createStore } from "../store.ts"
-import { type NewSessionStart, type PageId, newSession, page, settingsAt, temporarySession } from "../ui.ts"
+import {
+  type NewSessionStart,
+  type PageId,
+  botGroupFocus,
+  newSession,
+  page,
+  settingsAt,
+  temporarySession,
+} from "../ui.ts"
 import { isNarrow, openPage } from "./layout.ts"
 
 export type NavPlace =
@@ -130,4 +139,33 @@ export function go(model: AppModel, dir: -1 | 1): void {
   queueMicrotask(() => {
     traversing = false
   })
+}
+
+type Origin = { readonly taskId: string; readonly tabId: string | null } | { readonly group: string }
+
+let back: { readonly to: string; readonly origin: Origin } | null = null
+
+export function followLinkTo(model: AppModel, to: string): void {
+  const here = model.selection.get()
+  const group = page.get() === "bots" ? botGroupFocus.get() : null
+  const origin: Origin | null = group ? { group } : here.taskId ? { taskId: here.taskId, tabId: here.tabId } : null
+  if (!group && here.taskId === to) return
+  if (group) page.set(null)
+  model.select(to)
+  if (!origin) return
+  back = { to, origin }
+  const off = model.selection.subscribe(() => {
+    if (model.selection.get().taskId === to && page.get() === null) return
+    if (back?.to === to) back = null
+    off()
+  })
+}
+
+export function returnFromLink(model: AppModel): boolean {
+  if (!back || model.selection.get().taskId !== back.to) return false
+  const { origin } = back
+  back = null
+  if ("group" in origin) openGroup(origin.group)
+  else model.select(origin.taskId, origin.tabId)
+  return true
 }
