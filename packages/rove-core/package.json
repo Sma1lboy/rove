@@ -238,6 +238,8 @@
     "./engine/rove-cli-shim.ts": "./src/engine/core/rove-cli-shim.ts",
     "./engine/screen-chat": "./src/engine/screen/screen-chat.ts",
     "./engine/screen-chat.ts": "./src/engine/screen/screen-chat.ts",
+    "./engine/screen-input": "./src/engine/screen/screen-input.ts",
+    "./engine/screen-input.ts": "./src/engine/screen/screen-input.ts",
     "./engine/screen-state": "./src/engine/screen/screen-state.ts",
     "./engine/screen-state.ts": "./src/engine/screen/screen-state.ts",
     "./engine/session-engine-presence": "./src/engine/session/session-engine-presence.ts",

@@ -54,6 +54,8 @@ export const en = {
       worktreeCustom: "Custom worktree folder",
       worktreeCustomNote: "A full path, or one starting with ~ or $project_dir.",
       clearField: "Reset to default",
+      coverEngineInput: "Hide the engine's input box",
+      coverEngineInputNote: "Rove's input bar covers the input box of Claude, Antigravity and Codex.",
       nativeTerminal: "Native Ghostty terminal",
       nativeTerminalNote:
         "Render terminals with macOS native libghostty (Metal) instead of the web renderer. Off by default while in rollout.",
@@ -297,6 +299,8 @@ export const zh: typeof en = {
       worktreeCustom: "自定义 worktree 文件夹",
       worktreeCustomNote: "完整路径，或以 ~ 或 $project_dir 开头。",
       clearField: "恢复默认",
+      coverEngineInput: "隐藏引擎自带的输入框",
+      coverEngineInputNote: "用 Rove 的输入栏盖住 Claude、Antigravity、Codex 的输入框。",
       nativeTerminal: "原生 Ghostty 终端",
       nativeTerminalNote: "在 macOS 桌面端用原生 libghostty（Metal）渲染终端，替代网页渲染器。灰度阶段默认关闭。",
     },

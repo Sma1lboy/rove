@@ -5,6 +5,7 @@ import { t, useLocale } from "../i18n/index.ts"
 import { terminalText } from "../keys/keymap-text.ts"
 import type { AppModel } from "../model.ts"
 import { exitIsReset } from "../sessions/reset-guard.ts"
+import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { toast } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
@@ -12,6 +13,7 @@ import { TERM_BODY, TERM_HOST, TERM_PANE, TERM_QUOTE, TERM_SCROLLED } from "../u
 import { LINK } from "../ui/text.ts"
 import { CtrlDictation, focusedComposer } from "../voice/ctrl-dictation.tsx"
 import { talksFirst, useVoiceHosted } from "../voice/dictation-button.tsx"
+import { coverEngineInput, useInputCover } from "./composer/input-cover.ts"
 import { TermComposer } from "./composer/term-composer.tsx"
 import { TermKeyRow } from "./composer/term-key-row.tsx"
 import { quoteSelection } from "./composer/term-quote.ts"
@@ -166,6 +168,10 @@ function WebTerminal(props: TerminalViewProps) {
     }
   }, [client, taskId, tabId, leafId, termEngine, props.engineProtocol])
 
+  const coverPref = useStore(coverEngineInput)
+  const covering = useNarrow() && coverPref && props.composer === true
+  const cover = useInputCover(handle, host, props.engineProtocol, covering && notice.kind === "none")
+
   const [selected, setSelected] = useState(false)
   useEffect(() => {
     if (!handle) return
@@ -261,8 +267,20 @@ function WebTerminal(props: TerminalViewProps) {
         void (files.length > 0 ? dropFiles(client, handle, files) : pasteClipboardImage(client, handle))
       }}
     >
-      <div className={TERM_BODY}>
-        <div className={TERM_HOST} ref={host} />
+      <div className={TERM_BODY} style={cover.extend > 0 ? { overflow: "clip" } : undefined}>
+        <div
+          className={
+            cover.extend > 0
+              ? `${TERM_HOST} transition-transform duration-150 ease-snap motion-reduce:transition-none`
+              : TERM_HOST
+          }
+          ref={host}
+          style={
+            cover.extend > 0
+              ? { marginBottom: -cover.extend, transform: cover.lift ? `translateY(${-cover.lift}px)` : undefined }
+              : undefined
+          }
+        />
         <TermNotice
           notice={notice}
           engineExit={answeredExit ? null : (props.engineExit ?? null)}
