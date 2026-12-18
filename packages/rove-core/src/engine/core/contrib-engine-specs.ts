@@ -101,7 +101,6 @@ export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
     defaultCommand: ["gemini"],
     screenManifest: GEMINI,
     modelArgv: (base, model) => [...base, "--model", model],
-    // Gemini also splits each value on commas, so a worktree path containing one would break apart.
     addDirArgv: (base, dirs) => [...base, ...dirs.map((dir) => `--include-directories=${dir}`)],
     sessionIdentity: {
       pinFlag: "--session-id",
