@@ -608,7 +608,7 @@
             "id": "gpt-5.5"
           }
         ],
-        "effortLevels": ["low", "medium", "high", "xhigh", "max", "ultra"],
+        "effortLevels": ["low", "medium", "high", "xhigh", "max", "ultra", "persistent"],
         "acceptsModel": true,
         "icon": {
           "viewBox": "0 0 41 41",

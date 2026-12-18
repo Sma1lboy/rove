@@ -1,4 +1,5 @@
 import type { TaskActivityState } from "@sma1lboy/rove-core/engine/hook-events.ts"
+import { CodexTurnDetector } from "@sma1lboy/rove-core/engine/turn-detector.ts"
 import { readActivityLiveness } from "@sma1lboy/rove-daemon/daemon/activity-liveness"
 import {
   type ActivityLivenessProbe,
@@ -162,6 +163,18 @@ describe("activity registry liveness watchdog", () => {
       { tabId: "tab-1", state: "idle" },
     ])
     expect(registry.replaySnapshot().filter((p) => "tabId" in p && p.tabId)).toEqual([])
+  })
+
+  it("keeps a turn running while its transcript holds an open tool call, however long it stays silent", async () => {
+    registry = new DaemonActivityRegistry(
+      bus,
+      TTL,
+      () => Date.now(),
+      async () => ({ mtimeMs: 0, toolOpen: true }),
+    )
+    registry.report("t", "turn-start")
+    await vi.advanceTimersByTimeAsync(TTL * 10)
+    expect(states.t).toEqual(["running"])
   })
 
   it("stops re-arming once the transcript has been unreadable for MAX_UNKNOWN_REARMS probes", async () => {
@@ -343,3 +356,32 @@ describe("readActivityLiveness session scoping", () => {
 import { mkdtemp, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+
+describe("readActivityLiveness on a real codex rollout", () => {
+  const orch = { getTask: () => ({ worktreePath: "/wt" }) }
+  const runtime = {
+    defaultTaskVendor: "codex",
+    createEngineTurnDetector: () => new CodexTurnDetector(),
+  } as unknown as Parameters<typeof readActivityLiveness>[1]
+  const line = (type: string, payload: Record<string, unknown>) =>
+    JSON.stringify({ timestamp: "2026-12-18T08:27:59.000Z", type, payload })
+  const started = line("event_msg", { type: "task_started" })
+  const call = line("response_item", { type: "custom_tool_call", call_id: "c1", name: "exec" })
+  const output = line("response_item", { type: "custom_tool_call_output", call_id: "c1" })
+  const done = line("event_msg", { type: "task_complete" })
+
+  it.each([
+    ["a call still waiting for its output", [started, call], true],
+    ["a call that has its output", [started, call, output], undefined],
+    ["a turn that completed", [started, call, output, done], undefined],
+  ])("%s", async (_, lines, toolOpen) => {
+    const dir = await mkdtemp(join(tmpdir(), "rove-codex-rollout-"))
+    const path = join(dir, "rollout.jsonl")
+    try {
+      await writeFile(path, `${lines.join("\n")}\n`)
+      expect((await readActivityLiveness(orch, runtime, "t", "codex", path))?.toolOpen).toBe(toolOpen)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+})

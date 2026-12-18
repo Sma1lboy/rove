@@ -43,11 +43,12 @@ export function resolveEngineStateTtlMs(): number {
 }
 
 export type ActivityLiveness =
-  | { readonly unknown: true; readonly mtimeMs?: never; readonly completedAt?: never }
+  | { readonly unknown: true; readonly mtimeMs?: never; readonly completedAt?: never; readonly toolOpen?: never }
   | {
       readonly unknown?: false
       readonly mtimeMs?: number
       readonly completedAt?: number
+      readonly toolOpen?: boolean
     }
 
 export function activityStillWorking(
@@ -59,6 +60,7 @@ export function activityStillWorking(
   if (!live) return false
   if (live.unknown) return true
   if (live.completedAt !== undefined && live.completedAt >= at) return false
+  if (live.toolOpen) return true
   return live.mtimeMs !== undefined && live.mtimeMs > now - staleMs
 }
 
