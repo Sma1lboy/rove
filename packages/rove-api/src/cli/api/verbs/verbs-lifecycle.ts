@@ -55,6 +55,7 @@ export const LIFECYCLE_VERBS: readonly VerbSpec[] = [
   },
   {
     name: "sync",
+    brief: "Merge the base branch into a task's worktree.",
     group: "lifecycle",
     summary:
       "Merge the base branch INTO a task's worktree (the inverse of `land`; the sidebar's ↓N drift). Refuses a dirty worktree (SYNC_WORKTREE_DIRTY — commit first, never stash); a conflict is left IN PLACE in the worktree for you to resolve (SYNC_CONFLICT lists the files). Returns { baseRef, alreadyCurrent }. A multi-repo task syncs EVERY repo against its own base and carries `.repos[]` ({ name, ok, baseRef?, alreadyCurrent?, error?, code? }); one repo's conflict does not stop the others, and is raised as the error after all ran.",
@@ -71,6 +72,7 @@ export const LIFECYCLE_VERBS: readonly VerbSpec[] = [
   },
   {
     name: "delete",
+    brief: "Remove a task and its worktree.",
     group: "lifecycle",
     summary:
       "Remove a task and its worktree; the git branch stays unless --delete-branch. Needs --force on a dirty worktree. Returns { queued } — removal itself runs asynchronously in the background; add --wait for the resolved outcome. With --delete-branch / --delete-remote the reply also carries `branch` — { branch, deleted, keptReason?, remote? } — so `the branch went with it` is a fact you read rather than an assumption. Pass --task-ids a,b,c or --group instead of --task-id to delete many tasks concurrently in one call: all targets queue in parallel (and with --wait, resolve in parallel) and return { groupId?, count, failures, results }, recording any per-task refusal rather than aborting the rest. CHILDREN (tasks nested under it by `add`): by default the task's children are promoted — they keep running, re-parented to the deleted task's own parent (or top level); --cascade deletes the whole subtree instead, each worktree still passing the dirty gate before ANY of it is queued. A directory more than one task runs in (an owner and its shared children) is removed only with its last task; deleting a shared child never touches the directory, and an owner leaving hands the directory to a remaining child.",
@@ -118,6 +120,7 @@ export const LIFECYCLE_VERBS: readonly VerbSpec[] = [
   },
   {
     name: "archive",
+    brief: "Hide a task from the sidebar and `list`, and end its sessions.",
     group: "lifecycle",
     summary:
       "Hide a task from the sidebar and the default `list`, and end its sessions: every engine and shell process of the task is stopped, while the worktree, branch, transcript and each tab's conversation stay, so after `unarchive` a tab reopens the conversation it had. `get-task` and `delete` keep working on it by id, while `send`, `tab-new`, `tab-split` and `tab-revive` are refused with TASK_ARCHIVED until it is unarchived. Applies to the task and every descendant (its child tasks, recursively) together; --promote-children archives the task alone and moves its children up one level, where they keep running. Refused with TASK_BUSY while an engine in the subtree is running or waiting on you — pass --force to stop it and archive anyway. Undo with `unarchive`; `list --archived` finds archived tasks. Returns { taskId, archived, ids } — `ids` is every task hidden. Pass --task-ids a,b,c or --group instead of --task-id to archive many tasks concurrently in one call: returns { groupId?, archived: true, count, failures, results }.",

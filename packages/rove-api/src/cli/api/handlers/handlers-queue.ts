@@ -93,6 +93,7 @@ export async function queueIfBusy(
 
 export const QUEUE_LIST_VERB: VerbSpec = {
   name: "queue-list",
+  brief: "List the prompts `send --queue` is holding for busy tabs.",
   group: "read",
   summary:
     "Prompts `send --queue` is holding for a busy tab, oldest first: {items:[{id, taskId, tabId, text, expectReport, at, lastError?}]}. Each is pasted when its tab's turn ends, one per turn; `lastError` says why the last hand-over did not land (it stays at the head). Held in the daemon's memory: a daemon restart drops them.",
@@ -103,6 +104,7 @@ export const QUEUE_LIST_VERB: VerbSpec = {
 
 export const QUEUE_EDIT_VERB: VerbSpec = {
   name: "queue-edit",
+  brief: "Rewrite a prompt `send --queue` is holding, keeping its place in line.",
   group: "drive",
   summary:
     'Rewrite a prompt `send --queue` is holding (`queue-list` gives the id), keeping its id and its place in line: {edited:true, item} or {edited:false, reason:"not-found"|"pasting"}. `pasting` means its turn already came and the old text is going in.',
@@ -120,6 +122,7 @@ export const QUEUE_EDIT_VERB: VerbSpec = {
 
 export const QUEUE_CANCEL_VERB: VerbSpec = {
   name: "queue-cancel",
+  brief: "Take back a prompt `send --queue` is holding.",
   group: "drive",
   summary: "Take back a prompt `send --queue` is holding (`queue-list` gives the id): {cancelled: true|false}.",
   flags: [{ name: "id", type: "string", required: true, placeholder: "q-N", description: "The held prompt's id." }],

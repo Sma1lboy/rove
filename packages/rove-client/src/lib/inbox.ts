@@ -27,3 +27,27 @@ export function orderInbox<T extends Episode>(
     (a, b) => band(a) - band(b) || a.at - b.at || index(a) - index(b) || key(a).localeCompare(key(b)),
   )
 }
+
+export interface Handoff {
+  readonly summary: string
+  readonly added: number
+  readonly deleted: number
+  readonly files: number
+}
+
+export function handoffOf(
+  report: { readonly summary?: string } | null | undefined,
+  pr: { readonly additions?: number; readonly deletions?: number } | null | undefined,
+  changes: { readonly added: number; readonly deleted: number } | null | undefined,
+): Handoff | null {
+  const summary =
+    report?.summary
+      ?.split("\n")
+      .find((line) => line.trim())
+      ?.trim() ?? ""
+  const sized = pr?.additions !== undefined || pr?.deletions !== undefined
+  const added = pr?.additions ?? 0
+  const deleted = pr?.deletions ?? 0
+  const files = sized || !changes ? 0 : changes.added + changes.deleted
+  return summary || added || deleted || files ? { summary, added, deleted, files } : null
+}

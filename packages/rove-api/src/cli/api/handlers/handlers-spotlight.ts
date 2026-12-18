@@ -63,6 +63,7 @@ async function handleSpotlight(ctx: VerbContext): Promise<unknown> {
 
 export const SPOTLIGHT_VERB: VerbSpec = {
   name: "spotlight",
+  brief: "Mirror a task's worktree files live into its main checkout.",
   group: "worktree",
   summary:
     "Mirror a local managed single-repo task's worktree files live into its main repository checkout without changing branches or HEAD, so path-bound tools (Xcode, Android Studio, local servers) run the task's latest code. Requires a clean main repo, records a baseline backup ref (`refs/rove/spotlight/baseline`), watches the worktree with 300ms debounce (ignoring `.git` and gitignored paths), and restores the main repo losslessly on `--off`, task deletion, or daemon exit. Only one task per main repo may hold Spotlight at a time (refuses with `SPOTLIGHT_ACTIVE` if another task is active). Default mode is `--on` when `--task-id` is given, else `--status`.",

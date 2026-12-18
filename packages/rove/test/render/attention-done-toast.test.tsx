@@ -69,14 +69,22 @@ function task(id: string): Task {
 
 let pushEdge: () => void = () => {}
 
-function AttentionScaleProbe(props: { tasks: Task[]; notif: NotificationsContext; next?: TaskEngineState }) {
+function AttentionScaleProbe(props: {
+  tasks: Task[]
+  notif: NotificationsContext
+  next?: TaskEngineState
+  asks?: AttentionInboxItem[]
+}) {
   const [engineState, setEngineState] = useState<ReadonlyMap<string, TaskEngineState>>(
     () => new Map([["task-1", { state: "idle", at: 1 }]]),
   )
-  const inboxItems: AttentionInboxItem[] = []
+  const [inboxItems, setInboxItems] = useState<readonly AttentionInboxItem[]>([])
   useEffect(() => {
-    pushEdge = () => setEngineState(new Map([["task-1", props.next ?? { state: "turn_complete", at: 2 }]]))
-  }, [props.next])
+    pushEdge = () => {
+      setEngineState(new Map([["task-1", props.next ?? { state: "turn_complete", at: 2 }]]))
+      if (props.asks) setInboxItems(props.asks)
+    }
+  }, [props.next, props.asks])
   useAttention({
     tasks: props.tasks,
     engineState,
@@ -101,6 +109,22 @@ test("an idle → turn_complete edge fires a done toast for that task", async ()
   })
   await act(async () => {})
   expect(calls).toEqual([expect.objectContaining({ kind: "done", taskId: "task-1" })])
+})
+
+test("a session that stops on a question for the owner asks for you instead of reporting done", async () => {
+  const { notif, calls } = notifSpy()
+  const asks: AttentionInboxItem[] = [
+    { taskId: "task-1", tabId: "tab-1", state: "decision_needed", unread: true, at: 2 },
+  ]
+  await renderComponent(<AttentionScaleProbe tasks={[task("task-1")]} notif={notif} asks={asks} />, {
+    width: 80,
+    height: 24,
+  })
+  await act(async () => {
+    pushEdge()
+  })
+  await act(async () => {})
+  expect(calls).toEqual([expect.objectContaining({ kind: "needs_input", taskId: "task-1" })])
 })
 
 test("a session archived or being deleted raises no alert when its engine stops", async () => {

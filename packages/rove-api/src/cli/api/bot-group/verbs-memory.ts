@@ -55,6 +55,7 @@ export const MEMORY_VERBS: readonly VerbSpec[] = [
   },
   {
     name: "memory-add",
+    brief: "Append a fact to your MEMORY.md or a topic file.",
     group: "edit",
     summary: `Append a fact to your MEMORY.md (or memory/<topic>.md) under a lock shared by your chat and every group you are in. A fact already there is not added again. ${WHO} Returns { added, path, version }.`,
     flags: [...TEXT_FLAGS, TOPIC],
@@ -62,6 +63,7 @@ export const MEMORY_VERBS: readonly VerbSpec[] = [
   },
   {
     name: "memory-save",
+    brief: "Replace your MEMORY.md or a topic file, if it is still the version you read.",
     group: "edit",
     summary: `Replace your MEMORY.md (or memory/<topic>.md) with new text, only if it is still the version you read. When it changed meanwhile nothing is overwritten: your text is kept in memory/conflicts/ and MEMORY_CHANGED tells you to read again and merge. ${WHO} Returns { saved, path, version }.`,
     flags: [

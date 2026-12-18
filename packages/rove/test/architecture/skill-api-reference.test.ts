@@ -36,6 +36,13 @@ describe("api-flags.md flag tables are generated from the verb specs", () => {
 })
 
 describe("SKILL.md signposts the reference by intent", () => {
+  test("stays short enough to load every session, and links every reference", () => {
+    const body = skill().replace(/^---\n[\s\S]*?\n---\n/, "")
+    expect(body.length, "SKILL.md grew past 15k characters: move detail into references/").toBeLessThanOrEqual(15_000)
+    const files = readdirSync(join(ROOT, ".agents", "skills", "rove", "references"))
+    expect(files.filter((file) => !body.includes(`](references/${file})`))).toEqual([])
+  })
+
   function signpostedSections(): Set<string> {
     const rows = skill()
       .split("\n")

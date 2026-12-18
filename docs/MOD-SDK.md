@@ -39,7 +39,7 @@ All helpers exec `$ROVE_BIN_PATH`. Use them for portable callbacks; use `RoveSoc
 | `roveJson` | `<T>(args, opts?) => Promise<T>` | Runs CLI and parses JSON stdout; throws on error |
 | `notify` | `(title, body?, opts?) => Promise<RoveRunResult>` | Toast in every attached UI (`rove api notify`) |
 | `dispatch` | `(taskId, prompt, opts?) => Promise<RoveRunResult>` | Sends text to a live session (`rove api dispatch`) |
-| `listTasks` | `<T>(opts?) => Promise<T>` | Lists sessions as JSON (`rove api list`) |
+| `listTasks` | `<T>(opts?) => Promise<T>` | Lists sessions as JSON (`rove api list --full`) |
 | `openPane` | `(id, opts?) => Promise<RoveRunResult & { clients?: number }>` | Opens a `[[panes]]` split (`opts.taskId` targets session) |
 | `promptUser` | `(title, opts?) => Promise<string \| null>` | Host input dialog; `null` on cancel/timeout/no UI |
 | `setRowToken` | `(taskId, text, opts?) => Promise<boolean>` | Sets a session row badge; `false` if unsupported |

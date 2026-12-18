@@ -263,6 +263,9 @@ async function startOwnedServer(
     bus,
     (taskId, tabId) => stores.activity.stateOf(taskId, tabId),
     (item) => pasteQueued(handlerContext(0), item),
+    undefined,
+    undefined,
+    (taskId, tabId) => rowStatus.answeredAt(taskId, tabId),
   )
   resources.defer(() => promptQueue.close())
 

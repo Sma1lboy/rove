@@ -26,6 +26,7 @@ async function inDaemon(
 export const GITHUB_VERBS: readonly VerbSpec[] = [
   {
     name: "github-status",
+    brief: "Say whether this machine can use GitHub, and as whom.",
     group: "read",
     summary:
       "Can THIS machine use GitHub? Returns { git, gh (versions or null), account (the signed-in `gh` login or null), host, protocol, scopes, gitUsesGh (git pushes through gh), ssh: { ok, user?, detail? }, login: { state: pending|syncing|failed, code?, url?, error? } | null }. Missing tools are values, never errors. Add --machine <alias> for another machine.",
@@ -34,6 +35,7 @@ export const GITHUB_VERBS: readonly VerbSpec[] = [
   },
   {
     name: "github-login",
+    brief: "Sign this machine's `gh` in to GitHub.",
     group: "edit",
     summary:
       "Sign THIS machine's `gh` in to GitHub with the device flow: returns { state, code, url } — type the code at the URL; poll `github-status` (.login) until `.account` is set. One flow per machine: a second call returns the pending one. --cancel stops it. When it finishes, `git` is set up to use it and the other machines that are signed out receive the same account (never one already signed in as someone else).",
@@ -61,6 +63,7 @@ export const GITHUB_VERBS: readonly VerbSpec[] = [
   },
   {
     name: "github-sync",
+    brief: "Give a registered machine this machine's GitHub account.",
     group: "edit",
     summary:
       "Give a registered machine THIS machine's GitHub account: reads this machine's `gh` token in the daemon and signs the target's `gh` in with it (the token is never printed or stored). Returns the target's github-status. Takes --to, not --machine, because the verb itself runs here. Refused when another machine's hub sends it.",

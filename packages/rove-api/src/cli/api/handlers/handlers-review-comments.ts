@@ -15,6 +15,7 @@ async function handleReviewComments(ctx: VerbContext): Promise<unknown> {
 
 export const REVIEW_COMMENTS_VERB: VerbSpec = {
   name: "review-comments",
+  brief: "List the unresolved review threads on a task's PR.",
   group: "read",
   summary:
     "List the unresolved review threads on a task's PR, each with its `path` and `line`, so an agent can address review feedback. Returns { taskId, prNumber, threads: [{ path, line, outdated, comments: [{ author, body, url }] }], totalUnresolved }; at most 50 threads. `prNumber: null` = the task has no PR yet. `unavailable` = GitHub could not be asked (gh missing or signed out), which says nothing about open threads.",

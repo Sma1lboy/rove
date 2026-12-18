@@ -142,6 +142,7 @@ export function unknownVerbError(verbName: string): ApiError {
 
 const SCHEMA_VERB: VerbSpec = {
   name: "schema",
+  brief: "This index; --verb gives one verb's full spec.",
   group: "discover",
   summary:
     "Explore the API. Default = a COMPACT index (groups + verb summaries, no flags). Drill in with --verb / --group; --all for the full spec.",

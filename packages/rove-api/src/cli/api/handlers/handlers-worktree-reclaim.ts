@@ -99,6 +99,7 @@ async function handleWorktreeReclaim(ctx: VerbContext): Promise<unknown> {
 
 export const WORKTREE_RECLAIM_VERB: VerbSpec = {
   name: "worktree-reclaim",
+  brief: "Remove the worktrees of finished tasks at once, keeping tasks and branches.",
   group: "worktree",
   summary:
     "Remove the worktree of every cleanup candidate at once — the tasks `worktree-usage` lists with the same --merged / --idle-days filters (at least one is required) — keeping each task and its branch, so `ensure-worktree` can bring a checkout back. Never forced: a checkout with uncommitted, untracked or gitignored work, a task whose engine is running or waiting on you, a multi-repo task, a shared directory and the caller's own worktree are skipped with a code, and the rest are still removed. Pre-warmed spare checkouts no task has taken (`worktree.poolSize`) are always removed too and listed under `pool`; Rove warms new ones on the next session. --dry-run reports what would be removed and changes nothing; it does not run the dirty check, which only the removal itself makes. Returns { dryRun, removed: [{ taskId, title, branch, worktreePath, bytes, residue? }], skipped: [{ …same, code, message }], bytes, pool: { worktrees: [{ repo, path, createdAt, ready, bytes }], bytes } } — `bytes` is what the removed checkouts took, null when one could not be measured.",

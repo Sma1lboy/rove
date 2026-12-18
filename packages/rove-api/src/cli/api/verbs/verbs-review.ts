@@ -51,6 +51,7 @@ async function readWorktree<T>(
 export const REVIEW_VERBS: readonly VerbSpec[] = [
   {
     name: "worktree-files",
+    brief: "List a task's worktree files, tracked and untracked.",
     group: "read",
     summary:
       "List a task's worktree files: tracked plus untracked-not-ignored, worktree-relative. Returns { files }. Runs where the worktree lives, so it reads a task on another registered machine too.",
@@ -59,6 +60,7 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
   },
   {
     name: "worktree-file",
+    brief: "Read one previewable file of a task's worktree.",
     group: "read",
     summary:
       "Read one previewable file of a task's worktree for a client to render: markdown, HTML, SVG, PNG/JPEG/GIF/WebP or PDF, at most 5 MB. Returns { path, mime, size, base64 }. Confined: a worktree-relative path whose real path (symlinks resolved) stays inside the worktree, else BAD_ARGS; any other type is NOT_PREVIEWABLE, a larger file TOO_LARGE. Runs where the worktree lives, so it reads a task on another registered machine too.",
@@ -77,6 +79,7 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
   },
   {
     name: "worktree-diff",
+    brief: "List a task's changed files with line counts.",
     group: "read",
     summary:
       "A task's changed files: committed on its branch against the base (`scope: branch`, PR base first), then uncommitted (`scope: working`). Returns { base, files[{ path, status, added, deleted, scope }] }; `base` is null when none resolves.",
@@ -85,6 +88,7 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
   },
   {
     name: "worktree-diff-file",
+    brief: "Read one changed file's diff or preview.",
     group: "read",
     summary:
       "One changed file's preview in a task's worktree: its uncommitted diff (`--scope working`), its committed diff against the base (`--scope branch`), everything since the base, uncommitted and untracked work included (`--scope task`), or one engine turn from its checkpoints (`--scope turn`, `NO_CHECKPOINT` before the first). Returns the Files pane's preview data (diff hunks, or the file for a code/binary view).",
@@ -145,6 +149,7 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
   },
   {
     name: "worktree-refs",
+    brief: "List the refs and checkpoints a task's diff can be compared against.",
     group: "read",
     summary:
       "What a task's diff can be compared against: its repository's local branches, remote branches and tags, plus the worktree branch's recent commits and the session's turn checkpoints. Returns { branches, remotes, tags, commits[{ sha, subject }], turns[{ n, at }] }.",

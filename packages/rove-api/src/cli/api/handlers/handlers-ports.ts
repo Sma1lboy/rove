@@ -60,6 +60,7 @@ async function handlePorts(ctx: VerbContext): Promise<unknown> {
 
 export const PORTS_VERB: VerbSpec = {
   name: "ports",
+  brief: "List the TCP ports a task's processes listen on.",
   group: "read",
   summary:
     "List the TCP ports a task's processes listen on (a dev server, a preview, a debugger), on this machine. A listener belongs to the task whose checkout holds its process's cwd. Returns { taskId, ports: [{ port, host, url, pid, command, cwd }] }; --all lists every listener with its owning `taskId` (null = no task). `ports: null` = the scan could not run, which says nothing about what is listening.",

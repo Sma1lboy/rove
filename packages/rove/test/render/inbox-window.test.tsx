@@ -2,7 +2,7 @@
 
 import { expect, test } from "bun:test"
 import { TextAttributes } from "@opentui/core"
-import type { AttentionInboxItem } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
+import type { AttentionInboxItem, WorktreeChangesMap } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import type { KVContext } from "../../src/tui-react/context/kv"
 import { AttentionInboxPane } from "../../src/tui-react/workspace/inbox/AttentionInboxPane"
@@ -63,11 +63,13 @@ async function pane(
   items: AttentionInboxItem[],
   tasks: Task[],
   size: { width: number; height: number },
+  worktreeChanges?: WorktreeChangesMap,
 ): Promise<string> {
   const { frame } = await renderComponent(
     <AttentionInboxPane
       items={items}
       tasks={tasks}
+      worktreeChanges={worktreeChanges}
       kv={stubKv()}
       onOpen={() => {}}
       onOpenTask={() => {}}
@@ -84,6 +86,20 @@ test("clipped cards surface as +N more instead of vanishing", async () => {
   const items = tasks.map((entry) => item(entry.id, "turn_complete"))
   const text = await pane(items, tasks, { width: 80, height: 30 })
   expect(text).toContain("+3 more")
+})
+
+test("a card says what the session delivered and how much it changed", async () => {
+  const done = task("t-done", {
+    report: { summary: "login fixed\nlong detail", at: "2026-08-01T00:00:00.000Z" },
+    prStatus: { additions: 42, deletions: 7 } as Task["prStatus"],
+  })
+  const text = await pane([item("t-done", "turn_complete")], [done], { width: 80, height: 30 })
+  expect(text).toMatch(/t-done · login fixed +\+42 −7/)
+  expect(text).not.toContain("long detail")
+  const unpushed = { ...done, prStatus: undefined, worktreePath: "/wt/done" }
+  const changes = new Map([["/wt/done", { added: 2, deleted: 1 }]])
+  const local = await pane([item("t-done", "turn_complete")], [unpushed], { width: 80, height: 30 }, changes)
+  expect(local).toMatch(/login fixed +3 files/)
 })
 
 test("the clear hint dims on a RECENT row — only attention rows are dismissible", async () => {

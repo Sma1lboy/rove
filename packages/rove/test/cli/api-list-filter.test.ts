@@ -62,6 +62,7 @@ describe("list filters", () => {
               activity: { state: "permission_needed", at: new Date(now).toISOString(), forMs: expect.any(Number) },
             },
           ],
+      omittedFields: ["prompt", "prStatus", "sessionPrs"],
     })
   })
 

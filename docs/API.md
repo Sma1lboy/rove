@@ -39,7 +39,7 @@ rove api add --repo "$PWD" --agents claude:2,codex:2,copilot:1 \
   --prompt "Try independent approaches to simplify the auth flow."
 
 # 2. Observe without attaching
-rove api read-output --task-id <id>
+rove api read-output --task-id <id> --final
 rove api read-output --task-id <id> --tab tab-3
 
 # 3. Compare and land the winner

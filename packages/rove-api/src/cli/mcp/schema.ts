@@ -2,7 +2,7 @@ import { registeredEngineIds } from "@sma1lboy/rove-core/engine/mod-engines.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
 import { type ApiParams, ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/protocol"
 import type { McpMode } from "@sma1lboy/rove-daemon/mcp/types"
-import { ApiError, type FlagSpec, type VerbSpec } from "../api/verbs/types.ts"
+import { ApiError, type FlagSpec, type VerbSpec, verbBrief } from "../api/verbs/types.ts"
 import { findVerb, unknownVerbError } from "../api/verbs/verbs.ts"
 import {
   MCP_META_INVOKE_TOOL,
@@ -199,7 +199,7 @@ export function buildMcpSchemaPayload(mode: McpMode, args: Readonly<Record<strin
       apiVersion: ROVE_API_VERSION,
       mode,
       group: groupArg,
-      verbs: inGroup.map((v) => ({ name: v.name, tier: classifyMcpVerb(v), summary: v.summary })),
+      verbs: inGroup.map((v) => ({ name: v.name, tier: classifyMcpVerb(v), summary: verbBrief(v) })),
     }
   }
 
@@ -215,7 +215,7 @@ export function buildMcpSchemaPayload(mode: McpMode, args: Readonly<Record<strin
     mode,
     directTools: directMcpVerbs(mode).map((v) => ({ tool: mcpToolNameForVerb(v.name), verb: v.name })),
     groups,
-    verbs: allowed.map((v) => ({ name: v.name, group: v.group, tier: classifyMcpVerb(v), summary: v.summary })),
+    verbs: allowed.map((v) => ({ name: v.name, group: v.group, tier: classifyMcpVerb(v), summary: verbBrief(v) })),
   }
 }
 

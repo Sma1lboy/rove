@@ -17,6 +17,71 @@ the working order and the traps.
 | a page of its own on the rail, in TUI and web | `[process]` (one long-lived process drawing element trees) |
 | an iPhone Home or Lock Screen widget (小组件): a to-do list, a countdown, anything | `[[widgets]]` + `layout.json`; test with `rove mod widget <mod>.<widget>` (`docs/MOD-WIDGETS.md`) |
 
+## A panel in two files
+
+"Add a panel that shows X", "give me a button that does Y": that is a mod with a `[process]`, a
+small program of yours that Rove draws natively in the TUI and the web at
+once. No daemon restart, no Rove source change. Put it in its own directory
+(`~/.config/rove/mods/<name>/` unless the user names one), two files:
+
+```toml
+# rove-mod.toml
+id = "local.todo-board"
+name = "Todo board"
+version = "0.1.0"
+min_rove_version = "0.9.0"
+platforms = ["linux", "macos", "windows"]
+
+[process]
+command = ["node", "mod.mjs"]
+```
+
+```js
+// mod.mjs: JSON lines on stdio. stdout is the protocol; log to stderr.
+import { execFileSync } from "node:child_process"
+import { createInterface } from "node:readline"
+
+const rove = (...args) => JSON.parse(execFileSync(process.env.ROVE_BIN_PATH, ["api", ...args], { encoding: "utf8" }))
+function draw() {
+  const { tasks } = rove("list", "--fields", "id,title")
+  const tree = { type: "box", gap: 1, children: [
+    { type: "text", text: `${tasks.length} tasks`, bold: true },
+    ...tasks.slice(0, 30).map((t) => ({ type: "text", text: t.title, tone: "muted" })),
+    { type: "button", key: "refresh", label: "Refresh" },
+  ] }
+  console.log(JSON.stringify({ type: "pane", id: "main", title: "Todo board", tree }))
+}
+createInterface({ input: process.stdin }).on("line", (line) => {
+  const msg = JSON.parse(line) // {"type":"press","pane","key"} | {"type":"submit",…,"value"} | {"type":"event","event"}
+  if (msg.type === "press" && msg.key === "refresh") draw()
+})
+console.log(JSON.stringify({ type: "subscribe", events: ["task.created", "task.changed"] }))
+draw()
+```
+
+```bash
+rove mod link ~/.config/rove/mods/todo-board   # once; it appears in the rail under its `name` within a second
+rove mod log local.todo-board                  # a refused tree or a crash says why here
+```
+
+- The whole vocabulary: `box` (`direction` row/column, `gap`, `padding` 0-3,
+  `border`, `children`), `text` (`text`, `tone`, `bold`), `button` (`key`,
+  `label` ≤40), `input` (`key`, `placeholder`, `value`), `menu` (`key`, `label`,
+  `items: [{key, label, checked?, disabled?}]`, optional `other: {key, label, placeholder?}`).
+  Menus open locally. Handle `press` on enabled item keys and `submit` on the
+  custom key. All keys must be unique in the tree. Allow up to 1,024 entries
+  across menus and keep each label within 40 characters. `tone` is `info`,
+  `success`, `warning`, `error` or `muted`. Anything else refuses the whole
+  tree and the last good one stays up. No table or list element: build rows
+  from boxes. If the request needs more than this, say so instead of faking it.
+- Saving the file named in `command` restarts the mod on the new code; so does
+  editing the manifest. Nothing else to run. The mod's state is its process's:
+  keep what must survive a restart in `$ROVE_MOD_STATE_DIR`.
+- A mod draws on its own rail page only. It cannot add to a task row (that is
+  `row-token`, `side-panel.md`) or change an existing Rove screen.
+- Any language works; it is only the wire. Details:
+  `docs/MOD-PROCESS.md`.
+
 ## Steps
 
 0. `rove mod list` first. Rove ships first-party mods (Kanban; Issues, which lists a
@@ -61,10 +126,13 @@ the working order and the traps.
 - **Do not confuse a Rove mod with the Claude Code `plugin-authoring` skill.** That
   one covers Claude Code's own interface mods. Rove mods are this file.
 - **`command` is argv.** No pipes or globs in actions, events, startup, or the process. Put
-  pipelines in a script.
+  pipelines in a script. Panes are the exception: they run through `sh -ilc`.
 - **Actions run in `$ROVE_MOD_INVOKE_CWD`.** `cd` there before any `git` or `gh`
   call. Call back into Rove through `$ROVE_BIN_PATH`, not a bare `rove`.
 - **Never write durable state under `$ROVE_MOD_ROOT`.** Use `$ROVE_MOD_STATE_DIR`.
+
+- **GitHub work reads `gh`.** Do not route issues or PRs through the daemon's issue store, which
+  belongs to the Kanban mod.
 
 ## Testing without side effects
 

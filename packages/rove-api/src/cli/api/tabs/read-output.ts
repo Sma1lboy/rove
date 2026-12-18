@@ -14,7 +14,7 @@ import { type PtyScope, ptyScopeFor } from "@sma1lboy/rove-daemon/daemon/pty-ali
 import { samePath } from "@sma1lboy/rove-daemon/path-identity"
 import { daemonOf } from "../handlers/handler-helpers.ts"
 import { resolveActiveTaskId } from "../runtime/runtime.ts"
-import { ApiError, type VerbContext, type VerbSpec } from "../verbs/types.ts"
+import { ApiError, type VerbContext, type VerbSpec, helpStep } from "../verbs/types.ts"
 import { engineScreenError, peekTaskTerminal } from "./engine-screen.ts"
 import {
   type ChainPart,
@@ -24,6 +24,7 @@ import {
   chainLatest,
   readWindow,
 } from "./read-output-chain.ts"
+import { readFinalMessage } from "./read-output-final.ts"
 import {
   DEFAULT_PAGE_MESSAGES,
   DEFAULT_TAIL_LINES,
@@ -330,6 +331,7 @@ export interface ReadOutputFromDaemonOptions {
   readonly source?: ReadSourceArg
   readonly cursor?: string
   readonly limit?: number
+  readonly final?: boolean
   readonly skipLiveness?: boolean
   readonly isTaskRunning?: (taskId: string, argv: readonly string[], scope: PtyScope) => Promise<boolean | null>
 }
@@ -388,20 +390,30 @@ export async function readOutputFromDaemon(
       }
     },
   }
-  const envelope = await readTaskOutput(
-    {
-      taskId,
-      worktree: task.worktreePath ?? null,
-      sharesWorkspace,
-      source: opts.source ?? "auto",
-      tab,
-      cursor: opts.cursor,
-      limit: opts.limit,
-    },
-    deps,
-  )
+  const input: ReadOutputInput = {
+    taskId,
+    worktree: task.worktreePath ?? null,
+    sharesWorkspace,
+    source: opts.source ?? "auto",
+    tab,
+    cursor: opts.cursor,
+    limit: opts.limit,
+  }
+  const envelope = await readTaskOutput(input, deps)
   const engineError =
     !opts.skipLiveness && envelope.source === "history" && !tab ? await engineScreenError(task) : undefined
+  if (opts.final && envelope.source === "history") {
+    const final = await readFinalMessage(envelope, (cursor) => readTaskOutput({ ...input, cursor }, deps))
+    return {
+      vendor: vendor ?? null,
+      ...(running ? { running: await running } : {}),
+      taskId,
+      source: "history",
+      final,
+      cursor: envelope.cursor,
+      ...(engineError ? { engineError } : {}),
+    }
+  }
   const opening = await chainOpening(deps, envelope)
   const startedOver =
     readsStartedOver(task, opts.cursor, opts.source) &&
@@ -419,8 +431,13 @@ async function handleReadOutput(ctx: VerbContext): Promise<unknown> {
   const daemon = daemonOf(ctx)
   const taskId = ctx.args.str("task-id") ?? (await resolveActiveTaskId(daemon))
   if (!taskId) throw new ApiError("no --task-id given and no active task — pass --task-id", "MISSING_TARGET")
+  const final = ctx.args.bool("final") ?? false
+  const paged = ["cursor", "limit"].find((name) => ctx.args.str(name) !== undefined)
+  if (final && paged)
+    throw new ApiError(`--final reads one message; drop --${paged}`, "BAD_FLAG", helpStep("read-output"))
   return readOutputFromDaemon(daemon, {
     taskId,
+    final,
     tab: ctx.args.str("tab"),
     source: ctx.args.enumOf<ReadSourceArg>("source"),
     cursor: ctx.args.str("cursor"),
@@ -431,9 +448,10 @@ async function handleReadOutput(ctx: VerbContext): Promise<unknown> {
 
 export const READ_OUTPUT_VERB: VerbSpec = {
   name: "read-output",
+  brief: "Read what a task's engine did; --final returns only its last message.",
   group: "read",
   summary:
-    "Read what a task's engine is doing, newest first, as bounded JSON: the engine's own structured history when available, else a labeled terminal tail (typed fallbackReason). The first page is the LATEST — the last --limit messages or terminal lines. `cursor` pages forward and, once caught up, is the poll point: re-read with it to get only what the session wrote since (pair with `watch` to know when). `olderCursor` pages back through history. --tab tab-N reads one exact tab: its own conversation when it is an engine tab with one, else its terminal. Read-only — never attaches or types; the cursor stays pinned to one source/session/tab (SOURCE_CHANGED when it moved). A history read also carries `engineError` when the engine's screen ends on an error row it never wrote to its transcript (a turn that failed before replying). A bot's first page (no --cursor, no --source) carries `startedOver: true` when a conversation in its home ended before the one shown began (after /clear).",
+    "Read what a task's engine is doing, newest first, as bounded JSON: the engine's own structured history when available, else a labeled terminal tail (typed fallbackReason). The first page is the LATEST — the last --limit messages or terminal lines. `cursor` pages forward and, once caught up, is the poll point: re-read with it to get only what the session wrote since (pair with `watch` to know when). `olderCursor` pages back through history. --tab tab-N reads one exact tab: its own conversation when it is an engine tab with one, else its terminal. --final returns only the last assistant message, the cheap way to read what a finished task concluded. Read-only — never attaches or types; the cursor stays pinned to one source/session/tab (SOURCE_CHANGED when it moved). A history read also carries `engineError` when the engine's screen ends on an error row it never wrote to its transcript (a turn that failed before replying). A bot's first page (no --cursor, no --source) carries `startedOver: true` when a conversation in its home ended before the one shown began (after /clear).",
   flags: [
     {
       name: "task-id",
@@ -462,6 +480,12 @@ export const READ_OUTPUT_VERB: VerbSpec = {
       placeholder: "C",
       description:
         "Opaque `cursor` (forward / poll) or `olderCursor` (back) from a previous page. Pinned to that page's source, session and tab.",
+    },
+    {
+      name: "final",
+      type: "bool",
+      description:
+        "Return only `.final` ({ index, at, text }): the last message the engine wrote, up to 16k characters with the middle of a longer one left out (null when it wrote none). An engine with no structured history answers with its terminal tail as usual.",
     },
     {
       name: "limit",

@@ -9,6 +9,7 @@ import { ApiError, type VerbSpec } from "./types.ts"
 
 export const MACHINE_UPDATE_VERB: VerbSpec = {
   name: "machine-update",
+  brief: "Update Rove on a registered machine.",
   group: "edit",
   summary:
     "Update Rove on a registered machine, from here: that machine installs the newest build of THIS machine's release channel and restarts its own daemon. Its sessions keep running; anything its daemon was doing is cut off. Returns { alias, from, to, changed }. Takes --to, not --machine, because the verb itself runs here. Can take minutes.",
@@ -39,6 +40,7 @@ export const MACHINE_UPDATE_VERB: VerbSpec = {
 
 export const SESSION_MOVE_VERB: VerbSpec = {
   name: "session-move",
+  brief: "Move a stopped task to another machine.",
   group: "lifecycle",
   summary:
     "Move a stopped managed single-repo task to another machine (`--to <alias>` or `--to local`), from here: its branch commits travel as a git bundle, its uncommitted and untracked files as a snapshot replayed as uncommitted edits, and its engine transcript is copied when the engine says where it keeps one (else `transcriptMoved: false` with `transcriptNote`; the move still happens). The target task is a new row on that machine on the same branch; with a transcript its tab-1 resumes the conversation (`tab-revive`, in `nextCommandArgs`). The source task stays unless --delete-source, which deletes it (branch kept) only after the target matches it (HEAD and changed-file count). Refused: TASK_RUNNING (an engine is running: stop it or wait), TASK_STATE_UNKNOWN, MULTI_REPO_UNSUPPORTED, TASK_NOT_MOVABLE (no own worktree), NOT_A_GIT_REPO, DETACHED_HEAD, SAME_MACHINE, UNKNOWN_MACHINE, NO_REMOTE_CHECKOUT (target has no checkout: clone it or pass --target-repo), BRANCH_EXISTS (target repo already has the branch), BUNDLE_BASE_MISSING. A failure after the target task was made deletes that target task and leaves the source untouched. Returns { dryRun, from, to, branch, head, commits, changedFiles, transcriptFound, transcriptMoved?, targetTaskId?, targetWorktree?, sourceDeleted? }. Takes --to, not --machine, because the verb itself runs here.",

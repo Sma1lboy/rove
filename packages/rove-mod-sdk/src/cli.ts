@@ -65,7 +65,8 @@ export function dispatch(taskId: string, prompt: string, opts?: RoveRunOptions):
 
 /** All tasks, as the daemon serializes them. */
 export function listTasks<T = unknown>(opts?: RoveRunOptions): Promise<T> {
-  return roveJson<T>(["api", "list"], opts)
+  // A host from before `--full` refuses the flag and already lists every key.
+  return roveJson<T>(["api", "list", "--full"], opts).catch(() => roveJson<T>(["api", "list"], opts))
 }
 
 /**

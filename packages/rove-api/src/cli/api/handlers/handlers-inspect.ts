@@ -130,6 +130,7 @@ async function inspect(ctx: VerbContext): Promise<unknown> {
 
 export const INSPECT_VERB: VerbSpec = {
   name: "inspect",
+  brief: "Full diagnostic dump of one task or the fleet: activity, sessions, exits, tabs.",
   group: "read",
   summary:
     "Production diagnostics in one read: daemon activity registry (raw states, probe vendors, watchdogs), pty-host sessions joined with a live process-tree engine walk, durable session death records (exit code/signal/output tail), and the persisted tab snapshots the sidebar renders from. Read-only; missing daemon/host degrade to null.",

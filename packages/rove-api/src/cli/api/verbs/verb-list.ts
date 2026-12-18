@@ -1,7 +1,14 @@
 import { TASK_ACTIVITY_STATES } from "@sma1lboy/rove-core/engine/hook-events.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { daemonOf } from "../handlers/handler-helpers.ts"
-import { filterTaskList, listFields, listFilters, projectTasks } from "../review/list-filter.ts"
+import {
+  HEAVY_FIELDS,
+  filterTaskList,
+  listFields,
+  listFilters,
+  projectTasks,
+  slimTasks,
+} from "../review/list-filter.ts"
 import { TASK_STATUSES } from "../tabs/task-statuses.ts"
 import { F } from "./flags.ts"
 import type { VerbContext, VerbSpec } from "./types.ts"
@@ -18,14 +25,16 @@ export async function list(ctx: VerbContext): Promise<unknown> {
   const result = filters ? { ...merged, ...(await filterTaskList(ctx, daemon, merged.tasks ?? [], filters)) } : merged
   if (!result.tasks) return result
   const tasks = result.tasks.map((t) => (t.extraRepos?.length ? { ...t, repoCount: t.extraRepos.length + 1 } : t))
-  return { ...result, tasks: fields ? projectTasks(tasks, fields) : tasks }
+  if (fields) return { ...result, tasks: projectTasks(tasks, fields) }
+  if (ctx.args.bool("full")) return { ...result, tasks }
+  return { ...result, tasks: slimTasks(tasks), omittedFields: HEAVY_FIELDS }
 }
 
 export const LIST_VERB: VerbSpec = {
   name: "list",
   group: "read",
   summary:
-    "List all tasks. Returns { tasks, activeTaskId } — `activeTaskId` is the shared focus verbs default to when --task-id is omitted (null = no active task), the audit read for any implicit-target delivery. Archived tasks are left out unless --archived. Filters AND together: --repo, --status, --activity (comma lists match any value). --fields id,title,status trims each row to those keys. With --activity each task carries the `.activity` it matched; a task whose state Rove cannot read never matches. `unresolvableRepos` beside `tasks` names task repos --repo could not compare. `unreachableMachines` names registered machines that did not answer within 8s; their tasks are missing from this reply.",
+    "List all tasks. Returns { tasks, activeTaskId } — `activeTaskId` is the shared focus verbs default to when --task-id is omitted (null = no active task), the audit read for any implicit-target delivery. Archived tasks are left out unless --archived. Filters AND together: --repo, --status, --activity (comma lists match any value). Rows leave out `prompt`, `prStatus` and `sessionPrs` (named in `omittedFields`) unless --full; --fields id,title,status trims each row to those keys, and may name the three. With --activity each task carries the `.activity` it matched; a task whose state Rove cannot read never matches. `unresolvableRepos` beside `tasks` names task repos --repo could not compare. `unreachableMachines` names registered machines that did not answer within 8s; their tasks are missing from this reply.",
   flags: [
     F.repo(false),
     {
@@ -45,6 +54,12 @@ export const LIST_VERB: VerbSpec = {
       type: "bool",
       description:
         "List ONLY archived tasks (`archive` hides a task from the default list; `unarchive` brings it back).",
+    },
+    {
+      name: "full",
+      type: "bool",
+      description:
+        "Keep every key on each task, `prompt`, `prStatus` and `sessionPrs` included. Those three are most of a large fleet's list, so name them in --fields when one is all you need.",
     },
     {
       name: "fields",

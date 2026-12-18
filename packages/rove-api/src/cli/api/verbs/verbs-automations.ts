@@ -386,6 +386,7 @@ export const ROUTINE_VERBS: readonly VerbSpec[] = [
   },
   {
     name: "routine-run-now",
+    brief: "Run a routine immediately, skipping its precheck.",
     group: "routine",
     summary:
       "Run a routine immediately, skipping its precheck (asking for it IS the answer). Does not shift its schedule.",
@@ -443,6 +444,7 @@ export const ROUTINE_VERBS: readonly VerbSpec[] = [
   },
   {
     name: "routine-emit",
+    brief: "Emit an event that fires matching event-driven routines.",
     group: "routine",
     summary:
       "Emit a local or custom event into the daemon to fire matching enabled event-driven routines (e.g. from a git hook, CI script, or agent). Runs each matched routine's precheck with ROVE_EVENT_* env vars.",

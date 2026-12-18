@@ -27,6 +27,7 @@ async function search(ctx: VerbContext): Promise<SearchResult> {
 
 export const SEARCH_VERB: VerbSpec = {
   name: "search",
+  brief: "Search every task's engine conversations, newest session first.",
   group: "read",
   summary:
     "Search every task's engine conversations (user and assistant prose, not tool output), newest session first. Returns {query, matches:[{taskId, title, tabId?, role, at, snippet}], skipped:[{taskId, reason}], truncated}; reason is other-machine or engine-unsupported (an engine with no history reader).",

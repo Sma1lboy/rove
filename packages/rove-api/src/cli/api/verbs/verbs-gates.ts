@@ -74,6 +74,7 @@ export const GATE_VERBS: readonly VerbSpec[] = [
   },
   {
     name: "gate-withdraw",
+    brief: "Close a decision gate that no longer needs an answer.",
     group: "drive",
     summary:
       "Close a decision gate that no longer needs an answer (the question went moot), or an answer the engine never received and the owner no longer wants delivered. A delivered one cannot be withdrawn. Deleting a task closes its gates automatically.",

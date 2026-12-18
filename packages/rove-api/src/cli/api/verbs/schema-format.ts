@@ -11,6 +11,7 @@ import {
   type VerbGroup,
   type VerbSpec,
   requireVerbInstalled,
+  verbBrief,
   verbInstalled,
 } from "./types.ts"
 
@@ -89,9 +90,9 @@ export function formatSchemaIndex(
   return {
     apiVersion: API_SCHEMA_VERSION,
     roveVersion: CURRENT_VERSION,
-    hint: `Compact index. Drill into ONE verb: \`${cliName} api schema --verb <name>\` (or \`${cliName} api <verb> --help\`). One group: \`--group <g>\`. Whole spec: \`--all\`.`,
+    hint: `Compact index. Drill into ONE verb: \`${cliName} api schema --verb <name>\` (or \`${cliName} api <verb> --help\`). One group's lines: \`--group <g>\`. Whole spec: \`--all\`.`,
     groups: installedGroups(verbGroups),
-    verbs: installedVerbs(verbs).map((v) => ({ name: v.name, group: v.group, summary: v.summary })),
+    verbs: installedVerbs(verbs).map((v) => ({ name: v.name, group: v.group, summary: verbBrief(v) })),
     globalFlags: GLOBAL_FLAGS,
     aliases: VERB_ALIASES,
   }
@@ -116,7 +117,7 @@ export function formatGroupSchema(
   }
   return {
     group,
-    verbs: matched.map((v) => ({ name: v.name, summary: v.summary })),
+    verbs: matched.map((v) => ({ name: v.name, summary: verbBrief(v) })),
   }
 }
 
@@ -177,7 +178,7 @@ export function verbHelp(verb: VerbSpec): string {
 
 export function formatApiUsage(verbs: readonly VerbSpec[]): string {
   const cliName = ROVE_PRODUCT_NAME
-  const rows = installedVerbs(verbs).map((v) => `  ${v.name.padEnd(18)} ${v.summary}`)
+  const rows = installedVerbs(verbs).map((v) => `  ${v.name.padEnd(18)} ${verbBrief(v)}`)
   return [
     `usage: ${cliName} api <verb> [flags] [--pretty] [--help]`,
     "",

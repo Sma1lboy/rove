@@ -268,6 +268,7 @@ async function handleWeb(ctx: VerbContext): Promise<unknown> {
 
 export const WEB_VERB: VerbSpec = {
   name: "web",
+  brief: "Drive the desktop app's side-panel browser: open, click, type, read, screenshot.",
   group: "drive",
   offline: true,
   summary:

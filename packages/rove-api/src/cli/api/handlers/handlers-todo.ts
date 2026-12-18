@@ -42,6 +42,7 @@ async function todo(ctx: VerbContext): Promise<unknown> {
 
 export const TODO_VERB: VerbSpec = {
   name: "todo",
+  brief: "Read or change a task's notes and checklist.",
   group: "edit",
   summary:
     "Read or change a task's notes and checklist — the owner's own review list (shown in the web Files panel's Notes tab and as `done/total` on the task row). With no flag it lists them. Flags combine in one call and apply together, in this order: --add, --check, --uncheck, --edit/--text, --remove; one refused op (TODO_NOT_FOUND, TODO_EMPTY, TODO_TOO_LONG, TODO_LIMIT) changes nothing. A todo id is `t<N>` as listed. Default target: the calling session's own task. Returns { ok, taskId, notes, todos: [{ id, text, done }], done, total }.",

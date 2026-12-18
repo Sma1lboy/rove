@@ -14,13 +14,27 @@ const sub = (endpoint: string) => ({
   endpoint,
   keys: { p256dh: b64url(ua.getPublicKey()), auth: b64url(Buffer.alloc(16, 1)) },
 })
-const tasks = (states: Record<string, string>) =>
+const tasks = (states: Record<string, string>, over: { row?: object; attention?: object[]; gates?: object[] } = {}) =>
   ({
-    tasks: Object.entries(states).map(([id, state]) => ({ id, title: `T ${id}`, activity: { state, forMs: 0 } })),
+    tasks: Object.entries(states).map(([id, state]) => ({
+      id,
+      title: `T ${id}`,
+      activity: { state, forMs: 0 },
+      ...over.row,
+    })),
+    attention: over.attention ?? [],
+    gates: over.gates ?? [],
   }) as unknown as TasksPayload
 
 function hub(
-  opts: { crossTask?: boolean; valid?: (c: string) => boolean; status?: number; notices?: NoticeFeed } = {},
+  opts: {
+    crossTask?: boolean
+    finished?: boolean
+    holdMs?: number
+    valid?: (c: string) => boolean
+    status?: number
+    notices?: NoticeFeed
+  } = {},
 ) {
   const path = join(mkdtempSync(join(tmpdir(), "rove-push-")), "bridge", "push.json")
   const sent: { endpoint: string; message: PushMessage }[] = []
@@ -37,13 +51,15 @@ function hub(
     },
     notices: opts.notices,
     crossTask: () => opts.crossTask ?? true,
+    finishedAlerts: () => opts.finished ?? true,
+    holdMs: opts.holdMs ?? 0,
     credentialValid: opts.valid ?? (() => true),
     send: async (target, message) => {
       sent.push({ endpoint: target.endpoint, message })
       return opts.status ?? 201
     },
   })
-  const push = (states: Record<string, string>) => h.onTasks(tasks(states))
+  const push = (states: Record<string, string>, over?: Parameters<typeof tasks>[1]) => h.onTasks(tasks(states, over))
   return { h, path, sent, push, following: () => listener !== null }
 }
 
@@ -89,6 +105,56 @@ describe("PushHub", () => {
     await off.push({ a: "running" })
     await off.push({ a: "turn_complete" })
     expect(off.sent).toEqual([])
+  })
+
+  test("a muted session and a session another one started push nothing; with finished alerts off only a stop that needs you does", async () => {
+    for (const row of [{ muted: true }, { dispatcherTaskId: "boss" }]) {
+      const quiet = hub()
+      quiet.h.subscribe(sub(FCM), "phone")
+      await quiet.push({ a: "running" }, { row })
+      await quiet.push({ a: "turn_complete" }, { row })
+      await quiet.push({ a: "permission_needed" }, { row })
+      expect(quiet.sent).toEqual([])
+    }
+    const off = hub({ finished: false })
+    off.h.subscribe(sub(FCM), "phone")
+    await off.push({ a: "running" })
+    await off.push({ a: "turn_complete" })
+    await off.push({ a: "permission_needed" })
+    expect(off.sent.map((s) => s.message.kind)).toEqual(["needs_input"])
+  })
+
+  test("a session that raises a question pushes the question instead of finished, until its next turn", async () => {
+    const { h, sent, push } = hub()
+    h.subscribe(sub(FCM), "phone")
+    const asked = {
+      row: { dispatcherTaskId: "boss" },
+      attention: [{ taskId: "a", tabId: "tab-1", state: "decision_needed", episodeKey: "g-1", gateId: "g-1", at: 5 }],
+      gates: [{ id: "g-1", taskId: "a", question: "Ship it?" }],
+    }
+    await push({ a: "running" })
+    await push({ a: "running" }, asked)
+    await push({ a: "turn_complete" }, asked)
+    expect(sent.map((s) => s.message)).toEqual([{ taskId: "a", kind: "needs_input", title: "T a", body: "Ship it?" }])
+    await push({ a: "running" }, { attention: asked.attention })
+    await push({ a: "turn_complete" }, { attention: asked.attention })
+    expect(sent.map((s) => s.message.kind)).toEqual(["needs_input", "done"])
+  })
+
+  test("a missing report that lands just after the turn ended replaces that turn's finished", async () => {
+    const { h, sent, push } = hub({ holdMs: 20 })
+    h.subscribe(sub(FCM), "phone")
+    await push({ a: "running", b: "running" })
+    await push({ a: "turn_complete", b: "turn_complete" })
+    const attention = [{ taskId: "a", tabId: null, state: "report_missing", episodeKey: "d-1", at: 6 }]
+    await push({ a: "turn_complete", b: "turn_complete" }, { attention })
+    const { promise, resolve } = Promise.withResolvers<void>()
+    setTimeout(resolve, 40)
+    await promise
+    expect(sent.map((s) => [s.message.taskId, s.message.kind])).toEqual([
+      ["a", "needs_input"],
+      ["b", "done"],
+    ])
   })
 
   test("a notice sent with push reaches every phone even while a page is open; one without push never does", async () => {

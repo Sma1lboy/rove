@@ -42,6 +42,7 @@ export const WORK_ITEM_VERBS: readonly VerbSpec[] = [
   },
   {
     name: "workitem-start",
+    brief: "Start a task on one GitHub issue.",
     group: "workitems",
     summary:
       "Start a task on one GitHub issue: creates a worktree + engine session whose first message carries the issue title, body, and URL. The task keeps a link back to the issue.",

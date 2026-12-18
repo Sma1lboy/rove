@@ -69,6 +69,7 @@ async function handleThemeImport(ctx: VerbContext): Promise<unknown> {
 
 export const THEME_IMPORT_VERB: VerbSpec = {
   name: "theme-import",
+  brief: "Import the local terminal's color scheme as a Rove theme.",
   group: "edit",
   summary:
     "Auto-detect local terminal emulator configs (Ghostty, Kitty, Alacritty, WezTerm) and import one as a Rove theme (background, foreground, cursor, ANSI 16 colors, optional fontFamily). Switches Rove to the imported theme unless --no-switch is passed. Pass --list to inspect detected terminals without writing.",

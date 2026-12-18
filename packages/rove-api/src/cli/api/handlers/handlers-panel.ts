@@ -7,6 +7,7 @@ const VIEWER_SHAPE =
 
 export const VIEWERS_VERB: VerbSpec = {
   name: "viewers",
+  brief: "List the UIs showing a task right now.",
   group: "read",
   summary: `Every UI attached and showing a task right now, so an agent knows what the human can see before it drives anything. Returns { viewers: [${VIEWER_SHAPE}] }. A TUI is surface tui (no panel, local). \`panel: true\` = a web page with a side panel, the only screen \`panel-show\` can open; \`nativeBrowser: true\` = Rove Desktop native Chromium (no iframe blocks, supports \`rove api web\`); \`localProxy: true\` = remote web page can load \`http://localhost\` through the bridge proxy. An empty list = nobody is looking. --task-id keeps one task's viewers.`,
   flags: [F.taskId(false)],
@@ -15,6 +16,7 @@ export const VIEWERS_VERB: VerbSpec = {
 
 export const PANEL_SHOW_VERB: VerbSpec = {
   name: "panel-show",
+  brief: "Bring up the web side panel on a view of a task.",
   group: "drive",
   summary:
     'Bring up the web side panel on a view of a task: the Browser (--url), a file in the Files view or the Diff view (--path). Every web client remembers the view for the task; a web page currently on that task with a panel opens it once (no focus steal, no task switch; respects manual collapse). A TUI has no panel: nothing happens there. Task defaults to $ROVE_TASK_ID, then the active task. Returns { shown (pages that open it now), remembered (web pages that keep it for later), viewers (as `viewers`, for the task), url? { reachable, frameable, via?, iframeBlocked?, reason? } }. `url.via: "proxy"` = remote viewer reaches localhost via the bridge proxy; `url.via: "native"` = Rove Desktop renders natively without iframe limits.',

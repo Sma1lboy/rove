@@ -21,8 +21,11 @@ export async function pasteToDispatcher(
   const seat = ctx.orch.getTask(to.taskId)
   if (!seat || seat.deletion || !seat.worktreePath) return false
   const state = ctx.activity.stateOf(to.taskId, to.tabId)
-  if (state === "permission_needed" || awaitingMenu(ctx, to.taskId, to.tabId)) return false
   if (opts.skipWhenRateLimited && state === "rate_limited") return false
+  const atMenu = state === "permission_needed" || awaitingMenu(ctx, to.taskId, to.tabId)
+  const held = ctx.promptQueue?.add({ taskId: to.taskId, tabId: to.tabId, text, notice: true, atMenu })
+  if (held?.queued) return true
+  if (atMenu) return false
   const result = await ctx.runtime
     .deliverPromptToLiveEngineTabDetailed(
       {
