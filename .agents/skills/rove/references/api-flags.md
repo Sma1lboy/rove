@@ -101,6 +101,12 @@ distill-guards      --repo --min-count(2) --limit(200)
 gates               --repo --task-id --status{open|answered|withdrawn|all}(open)
 page-list           --task-id
 bots                (none)
+group-info          (none)
+group-history       --before --limit --thread
+group-search        --query(REQ) --before
+group-board         (none)
+group-tasks         (none)
+memory              --topic
 github-status       (none)
 ```
 <!-- generated:end -->
@@ -190,6 +196,7 @@ gate-raise         --task-id(REQ) --tab --question(REQ) --option --recommend --c
 gate-answer        --gate(REQ) --option --text
 gate-withdraw      --gate(REQ)
 page-publish       --file(REQ) --title --task-id --tab
+group-call         --member(REQ) --about
 ```
 <!-- generated:end -->
 
@@ -276,42 +283,46 @@ clear the shared active task.
 
 <!-- generated:begin create,edit,lifecycle -->
 ```text
-publish         --task-id(REQ) --remote
-pr-attach       --url(REQ) --task-id
-add             --repo(REQ) --clone --fork --workspace{layerfs} --workspace-on
-                --sandbox{e2b} --engine-there --allow-fork --parent --no-parent
-                --no-worktree --handoff-from --no-dispatcher --isolate-in --title --branch
-                --base-branch --base-for --worktree-name --command --effort
-                --tier{swift|standard|deep|auto} --model --profile --count
-                --agents <claude:2,codex:1>
-                --status{backlog|in_progress|in_review|done|canceled|error}(backlog) --pin
-                --require-report --expect-report --activate(false) --worktree-only --start
-                --prompt|--prompt-file
-update          --task-id --task-ids <a,b,c> --title --tab --branch --parent --project
-                --no-project --group --command --model --effort --pinned --kept
-                --connector --require-report{on|off} --auto-fix-ci{on|off}
-                --status{backlog|in_progress|in_review|done|canceled|error}
-                --report-branch --report-pr --report-summary --progress
-theme-import    --list --terminal{ghostty|kitty|alacritty|wezterm} --name --force
-                --no-switch
-bot-create      --name --id --engine --model --look --prompt --soul-file --gate --from
-                --template{rove} --hello --no-hello
-bot-rename      --name --id
-todo            --task-id --add --check --uncheck --edit --text --remove --notes
-                --clear-notes
-land            --task-id(REQ) --verify --dry-run --strategy{merge|squash}(merge)
-                --delete-branch --remove-worktree(true) --repo
-sync            --task-id(REQ) --repo
-delete          --task-id --task-ids <a,b,c> --group --cascade --force --delete-branch
-                --delete-remote --wait
-archive         --task-id --task-ids <a,b,c> --group --force --promote-children
-unarchive       --task-id --task-ids <a,b,c> --group
-github-login    --cancel
-github-logout   (none)
-github-sync     --to(REQ)
-github-apply    --token(REQ)
-machine-update  --to(REQ)
-session-move    --task-id(REQ) --to(REQ) --target-repo --dry-run --delete-source
+publish           --task-id(REQ) --remote
+pr-attach         --url(REQ) --task-id
+add               --repo(REQ) --clone --fork --workspace{layerfs} --workspace-on
+                  --sandbox{e2b} --engine-there --allow-fork --parent --no-parent
+                  --no-worktree --handoff-from --no-dispatcher --isolate-in --title
+                  --branch --base-branch --base-for --worktree-name --command --effort
+                  --tier{swift|standard|deep|auto} --model --profile --count
+                  --agents <claude:2,codex:1>
+                  --status{backlog|in_progress|in_review|done|canceled|error}(backlog)
+                  --pin --require-report --expect-report --activate(false) --worktree-only
+                  --start --prompt|--prompt-file
+update            --task-id --task-ids <a,b,c> --title --tab --branch --parent --project
+                  --no-project --group --command --model --effort --pinned --kept
+                  --connector --require-report{on|off} --auto-fix-ci{on|off}
+                  --status{backlog|in_progress|in_review|done|canceled|error}
+                  --report-branch --report-pr --report-summary --progress
+theme-import      --list --terminal{ghostty|kitty|alacritty|wezterm} --name --force
+                  --no-switch
+bot-create        --name --id --engine --model --look --prompt --soul-file --gate --from
+                  --template{rove} --hello --no-hello
+bot-rename        --name --id
+group-board-add   --kind{point|todo|decision|link}(REQ) --text(REQ) --url
+group-board-done  --item(REQ)
+memory-add        --text --text-file --topic
+memory-save       --text --text-file --topic --expect(REQ)
+todo              --task-id --add --check --uncheck --edit --text --remove --notes
+                  --clear-notes
+land              --task-id(REQ) --verify --dry-run --strategy{merge|squash}(merge)
+                  --delete-branch --remove-worktree(true) --repo
+sync              --task-id(REQ) --repo
+delete            --task-id --task-ids <a,b,c> --group --cascade --force --delete-branch
+                  --delete-remote --wait
+archive           --task-id --task-ids <a,b,c> --group --force --promote-children
+unarchive         --task-id --task-ids <a,b,c> --group
+github-login      --cancel
+github-logout     (none)
+github-sync       --to(REQ)
+github-apply      --token(REQ)
+machine-update    --to(REQ)
+session-move      --task-id(REQ) --to(REQ) --target-repo --dry-run --delete-source
 ```
 <!-- generated:end -->
 

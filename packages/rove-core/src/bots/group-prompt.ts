@@ -1,4 +1,5 @@
 import { closeSync, openSync, readSync } from "node:fs"
+import { readBotFile } from "./bot-files.ts"
 import { BOARD_HOWTO, BOARD_OFFER, boardContext } from "./group-board.ts"
 import {
   type BotGroup,
@@ -13,7 +14,6 @@ import {
   groupOwed,
   wantsBoard,
 } from "./group.ts"
-import { readBotFile } from "./store.ts"
 
 const HISTORY_LIMIT = 48000
 const OLD_REPLY = 1200

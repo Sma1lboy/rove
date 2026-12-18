@@ -42,7 +42,29 @@ A message you send meanwhile waits above the box you sent it from, up to five fo
 
 ## What a bot sees
 
-A Claude bot keeps one conversation per group. It is hidden from the sidebar, separate from your private chat with the bot, and keeps going when Rove restarts. When it is woken it gets only the group messages it has not seen yet. It talks to the group only through a `chat` tool. Each call posts one whole message with its own time and quote, so a job can produce a "got it", a progress note and a "done". Its files, commands and anything it writes outside `chat` stay out of the group. To see them, click **See work** next to its name in the member list; that pane also has **Stop**. Its name in the member list shows **Working…** with a green dot from the moment it is woken until it finishes. **Ada is typing** shows only while a `chat` message is being written. If you named it and it posted nothing, it is reminded once; if it still says nothing, its line says it did not reply. A message from one bot that names another wakes that one too, at most five times per message of yours. Its `MEMORY.md` and `SOUL.md` are shared with its private chat: in a group it can change them with Edit, which refuses when the file changed since it read it, but not overwrite them with Write. It follows the permission mode of its private chat, including a change you make while the group conversation is open. Other engines, and replies inside a thread, still work as described below.
+A Claude bot keeps one conversation per group. It is hidden from the sidebar, separate from your private chat with the bot, and keeps going when Rove restarts. When it is woken it gets only the group messages it has not seen yet. It talks to the group only through a `chat` tool. Each call posts one whole message with its own time and quote, so a job can produce a "got it", a progress note and a "done". Its files, commands and anything it writes outside `chat` stay out of the group. To see them, click **See work** next to its name in the member list; that pane also has **Stop**. Its name in the member list shows **Working…** with a green dot from the moment it is woken until it finishes. **Ada is typing** shows only while a `chat` message is being written. If you named it and it posted nothing, it is reminded once; if it still says nothing, its line says it did not reply. A message from one bot that names another wakes that one too, at most five times per message of yours. Its `MEMORY.md`, `memory/` and `SOUL.md` are shared with its private chat. It changes `SOUL.md` only when you ask. It follows the permission mode of its private chat, including a change you make while the group conversation is open. Other engines, and replies inside a thread, still work as described below.
+
+## What a Claude bot can do in a group
+
+From its group conversation a bot runs these commands. Rove checks which group and bot the command really comes from, by the running session, not by its flags or environment. A bot that was removed, or whose group was dissolved, gets `NOT_IN_GROUP` or `GROUP_GONE`, and a bot's private chat is never treated as a group.
+
+| Command | What it does |
+| --- | --- |
+| `rove api group-info` | The group's name, members and the bot's own place in it |
+| `rove api group-history`, `group-search --query` | Earlier public messages, threads included. Decisions, status lines and work outside `chat` are not in it |
+| `rove api group-call --member <name>` | Asks another bot to join in. It shares the five-wakes-per-message limit with @names; past it, nobody is woken and the command says so |
+| `rove api group-board`, `group-board-add`, `group-board-done` | Reads and writes the [group board](BOTS-GROUPS-BOARD.md), signed with the bot's name |
+| `rove api add` | Starts a separate worktree session. It is recorded as coming from this group |
+| `rove api group-tasks` | Lists the sessions this group started, with their status and last report. Rove does not post the reports in the group; the bot tells you itself |
+| `rove api memory`, `memory-add`, `memory-save --expect` | Reads and writes `MEMORY.md` or `memory/<topic>.md`; see below |
+
+To post a file or image, the bot saves it in its group folder and attaches it to a `chat` message. Rule files, hidden files and anything outside that folder are refused.
+
+Adding or removing members, renaming and dissolving stay yours: a bot can only suggest them.
+
+### Memory shared with the private chat
+
+`memory-add` appends a line and skips one already there. `memory-save` replaces the file only if it is still the version the bot read; otherwise the file is left alone, the bot's text is kept under `memory/conflicts/`, and the bot is told to read again and merge. Saves from the Bot panel take the same lock. A shell command that writes the file directly skips this lock.
 
 A group reply from any other engine is a fresh conversation with that bot's engine, model, and `SOUL.md`.
 

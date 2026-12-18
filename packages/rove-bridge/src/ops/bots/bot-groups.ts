@@ -1,5 +1,6 @@
-import { closeSync, openSync, readSync, realpathSync, statSync } from "node:fs"
+import { realpathSync, statSync } from "node:fs"
 import { basename, dirname } from "node:path"
+import { readBotFile } from "@sma1lboy/rove-core/bots/bot-files.ts"
 import {
   applyBoard,
   boardWrite,
@@ -7,6 +8,7 @@ import {
   removeBoardItem,
   setBoardDone,
 } from "@sma1lboy/rove-core/bots/group-board.ts"
+import { fileKind } from "@sma1lboy/rove-core/bots/group-files.ts"
 import {
   type MemberWaker,
   abortGroupMember,
@@ -46,14 +48,13 @@ import {
   GROUP_FILES,
   GROUP_LIMIT,
   GROUP_MESSAGE_LIMIT,
-  GROUP_TEXT_FILE_BYTES,
   GROUP_TURN_MS,
   type GroupFile,
   groupBusy,
   groupMembers,
   interrupts,
 } from "@sma1lboy/rove-core/bots/group.ts"
-import { BOT_CONNECTOR, botLook, getBot, readBotFile } from "@sma1lboy/rove-core/bots/store.ts"
+import { BOT_CONNECTOR, botLook, getBot } from "@sma1lboy/rove-core/bots/store.ts"
 import { promptAttachmentsDir } from "@sma1lboy/rove-core/env.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { BridgeError } from "../../transport/protocol.ts"
@@ -79,26 +80,6 @@ async function active(api: BridgeApi, id: string, taskId: string) {
   return task?.id === taskId && task.connector === BOT_CONNECTOR && !task.archived && !task.deletion ? bot : null
 }
 
-const KINDS: Record<string, GroupFile["kind"]> = { png: "image", jpg: "image", gif: "image", webp: "image", pdf: "pdf" }
-
-function textLike(path: string, bytes: number): boolean {
-  if (bytes > GROUP_TEXT_FILE_BYTES) return false
-  const buf = Buffer.alloc(Math.min(bytes, 8192))
-  const fd = openSync(path, "r")
-  try {
-    readSync(fd, buf, 0, buf.length, 0)
-  } finally {
-    closeSync(fd)
-  }
-  if (buf.includes(0)) return false
-  try {
-    new TextDecoder("utf-8", { fatal: true }).decode(buf, { stream: true })
-    return true
-  } catch {
-    return false
-  }
-}
-
 function groupFiles(args: Args): GroupFile[] | undefined {
   const list = args.files
   if (list === undefined) return undefined
@@ -122,8 +103,7 @@ function groupFiles(args: Args): GroupFile[] | undefined {
     if (dirname(path) !== root || !stat.isFile() || !/^attach-/.test(basename(path)))
       throw new BridgeError("BAD_ARGS", "Not an uploaded attachment")
     const bytes = stat.size
-    const ext = /\.([A-Za-z0-9]{1,10})$/.exec(path)?.[1]?.toLowerCase() ?? ""
-    const kind = KINDS[ext] ?? (textLike(path, bytes) ? "text" : "file")
+    const kind = fileKind(path, bytes)
     const name = typeof given.name === "string" && given.name.trim() ? given.name.trim().slice(0, 100) : basename(path)
     return { name, path, kind, bytes }
   })

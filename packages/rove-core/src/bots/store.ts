@@ -88,7 +88,6 @@ export interface BotMaker {
 
 const RECORD = "bot.json"
 const ID = /^[a-z0-9][a-z0-9_-]{0,31}$/
-const FILE_LIMIT = 256 * 1024
 const AVATAR_LIMIT = 512 * 1024
 const AVATAR_TYPES = { svg: "image/svg+xml", webp: "image/webp", png: "image/png", gif: "image/gif", jpg: "image/jpeg" }
 
@@ -217,6 +216,11 @@ or act through them, even when they are connected. If a request needs one, say i
 
 - \`MEMORY.md\` is one line per fact. Put detail in \`memory/<topic>.md\` and link it from the line.
 - Write a fact down when it will matter in a later conversation. Remove lines that turned out wrong.
+- Your group chats write the same files at the same time, so do not edit them with file tools: add a fact with
+  \`${cli} api memory-add --text "…"\` (\`--topic <name>\` for \`memory/<name>.md\`; a fact already there is skipped).
+  To change or remove lines, read with \`${cli} api memory\` and save the whole file with
+  \`${cli} api memory-save --expect <version> --text-file <file>\`. If it changed meanwhile, nothing is lost: read
+  it again and merge. A shell command that writes the file directly skips this lock.
 - Change \`SOUL.md\` only when the owner asks you to.
 
 ## Work
@@ -474,27 +478,4 @@ export function readBotAvatar(id: string, homeDir?: string): Partial<Record<BotA
       } catch {}
     }
   return out
-}
-
-function botFilePath(id: string, file: string, homeDir?: string): string {
-  if (!BOT_FILES.includes(file as BotFile)) throw new Error(`not a bot file: ${file}`)
-  if (!getBot(id, homeDir)) throw new Error(`no bot "${id}"`)
-  return join(botHome(id, homeDir), file)
-}
-
-export function readBotFile(id: string, file: string, homeDir?: string): string {
-  try {
-    return readFileSync(botFilePath(id, file, homeDir), "utf8")
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return ""
-    throw err
-  }
-}
-
-export function writeBotFile(id: string, file: string, text: string, homeDir?: string): void {
-  if (Buffer.byteLength(text) > FILE_LIMIT) throw new Error(`${file} is over ${FILE_LIMIT / 1024} KB`)
-  const path = botFilePath(id, file, homeDir)
-  const tmp = `${path}.${process.pid}.tmp`
-  writeFileSync(tmp, text, { mode: 0o600 })
-  renameSync(tmp, path)
 }

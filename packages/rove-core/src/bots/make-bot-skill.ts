@@ -113,8 +113,8 @@ ${cli} api bot-create --name "<name>" --id <id> --soul-file drafts/<id>.md --gat
 
 Tell the owner in one or two lines: the bot's name, that it is now in the Bots list in the sidebar, and that it has
 said hello there. Then stop: do not talk to the new bot for the owner, do not send it more messages, and do not make
-another bot unless they ask (or asked for a team: section 7). Add one line to your \`MEMORY.md\`: which bot you made,
-when, and what for.
+another bot unless they ask (or asked for a team: section 7). Add one line to your memory with
+\`${cli} api memory-add\`: which bot you made, when, and what for.
 
 ## 7. A team of bots
 
@@ -138,6 +138,6 @@ other rows and before section 6's "then stop":
 - You cannot change another bot's \`SOUL.md\`. For a role an existing bot takes, give the owner the one or two lines
   to say in that bot's chat (its team, whom it reports to).
 - Hand over once, after the last bot: each bot and its role, which existing bots take part, and how they report.
-  Write one line in \`MEMORY.md\` for the whole team.
+  Add one line to your memory for the whole team with \`${cli} api memory-add\`.
 `
 }

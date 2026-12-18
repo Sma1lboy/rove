@@ -1,4 +1,5 @@
 import type { Automation } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
+import { readBotFile, writeBotFile } from "@sma1lboy/rove-core/bots/bot-files.ts"
 import { botEndpoint, setBotEndpoint } from "@sma1lboy/rove-core/bots/endpoint.ts"
 import {
   DEFAULT_BOT_ENGINE,
@@ -24,11 +25,9 @@ import {
   isCompactWindow,
   listBots,
   readBotAvatar,
-  readBotFile,
   refreshBotRules,
   roveBotPrompt,
   updateBot,
-  writeBotFile,
 } from "@sma1lboy/rove-core/bots/store.ts"
 import { findClaudeBinary } from "@sma1lboy/rove-core/engine/claude-code-local/binary.ts"
 import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
@@ -475,11 +474,10 @@ export const chatOps: OpTable = {
         throw new BridgeError("BAD_ARGS", `text must be a string of at most ${FILE_MAX} characters`)
       const file = oneOf(args, "file", BOT_FILES)
       const bot = botOf(args)
-      if (args.expected !== undefined) {
-        const current = readBotFile(bot, file)
-        if (current !== args.expected) return { conflict: current }
-      }
-      writeBotFile(bot, file, body)
+      if (args.expected !== undefined && typeof args.expected !== "string")
+        throw new BridgeError("BAD_ARGS", "expected must be the text you started from")
+      const saved = writeBotFile(bot, file, body, undefined, args.expected)
+      if (saved.conflict !== undefined) return { conflict: saved.conflict }
       const task = taskId(args)
       if (readHeadlessLive(headlessLivePath(task, "tab-1")))
         await api

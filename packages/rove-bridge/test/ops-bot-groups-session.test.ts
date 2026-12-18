@@ -137,18 +137,24 @@ test("a member only shows as working while its session runs, never from a dead p
   expect(await interruptMember(group.id, "T-scout", 1)).toBe(false)
 })
 
-test("Write may not overwrite a MEMORY.md that already holds something", async () => {
+test("in a group session memory files are written only through the locked command, and a full SOUL.md only by Edit", async () => {
   const dir = mkdtempSync(join(tmpdir(), "rove-bot-session-guard-"))
   try {
-    const ask = (name: string) =>
-      guardSharedFiles({ tool_input: { file_path: join(dir, name) } } as never, undefined, {
+    const ask = (tool: string, name: string) =>
+      guardSharedFiles(dir)({ tool_name: tool, tool_input: { file_path: join(dir, name) } } as never, undefined, {
         signal: new AbortController().signal,
       })
-    writeFileSync(join(dir, "MEMORY.md"), "- likes tea\n")
+    const denied = { hookSpecificOutput: { permissionDecision: "deny" } }
     writeFileSync(join(dir, "SOUL.md"), "")
-    expect(await ask("MEMORY.md")).toMatchObject({ hookSpecificOutput: { permissionDecision: "deny" } })
-    expect(await ask("SOUL.md")).toEqual({})
-    expect(await ask("notes.md")).toEqual({})
+    expect(await ask("Write", "MEMORY.md")).toMatchObject(denied)
+    expect(await ask("Edit", "MEMORY.md")).toMatchObject(denied)
+    expect(await ask("Write", "memory/people.md")).toMatchObject(denied)
+    expect(await ask("Write", "SOUL.md")).toEqual({})
+    writeFileSync(join(dir, "SOUL.md"), "I am Scout.\n")
+    expect(await ask("Write", "SOUL.md")).toMatchObject(denied)
+    expect(await ask("Edit", "SOUL.md")).toEqual({})
+    expect(await ask("Write", "notes.md")).toEqual({})
+    expect(await ask("Write", "../elsewhere/MEMORY.md")).toEqual({})
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

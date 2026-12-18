@@ -155,5 +155,11 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `REMOTE_WORKTREE_UNSUPPORTED` | `verify`: the task's worktree is on another machine; run it with `--machine` |
 | `VERIFIER_UNAVAILABLE` | `verify`: no other engine is available to check the work |
 | `VERIFIER_FAILED` | `verify`: the checking engine failed or timed out |
+| `NOT_IN_GROUP` | `group-*`: not run from a bot's group session, or the bot is no longer a member of that group |
+| `GROUP_GONE` | `group-*` / `memory*` from a group session: the group was dissolved or deleted |
+| `NOT_A_BOT` | `memory*`: not run from a bot's own session |
+| `BOARD_FULL` | `group-board-add`: the group board already holds its maximum number of items |
+| `BAD_MEMORY` | `memory*`: bad topic name, text over the size limit, or a memory path that is a symlink |
+| `MEMORY_CHANGED` | `memory-save`: the file changed since `--expect`; nothing was overwritten, your text is kept under `memory/conflicts/`, read again and merge |
 
 `DELIVER_FAILED` and `CREATE_FAILED` appear inside `PARTIAL_FANOUT` payloads under `failures[].error.code`.

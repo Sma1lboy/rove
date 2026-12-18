@@ -19,6 +19,7 @@ import { quoteShellArg } from "../lib/pure/shell-command.ts"
 import { ROVE_PRODUCT_NAME } from "../product.ts"
 import { getCustomEngineIds } from "../state/repos.ts"
 import { patchStateFile } from "../state/store.ts"
+import { readBotFile, writeBotFile } from "./bot-files.ts"
 import { soulIntro } from "./soul.ts"
 import {
   BOT_CHECKIN_SCHEDULE,
@@ -32,10 +33,8 @@ import {
   getBot,
   installBotSkill,
   listBots,
-  readBotFile,
   refreshBotRules,
   updateBot,
-  writeBotFile,
 } from "./store.ts"
 
 export const DEFAULT_BOT_ENGINE = "claude"
