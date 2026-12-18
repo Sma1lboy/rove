@@ -202,3 +202,11 @@ export const VIBE: EngineScreenManifest = {
     { state: "working", any: ["esc/ctrl+c to interrupt"] },
   ],
 }
+
+export const CRUSH: EngineScreenManifest = {
+  rules: [
+    { state: "blocked", all: ["enter confirm", "esc deny"] },
+    { state: "blocked", all: ["enter confirm", "↑/↓ choose"] },
+    { state: "working", bottomLines: 2, any: ["esc cancel •"] },
+  ],
+}

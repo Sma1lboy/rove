@@ -1,5 +1,6 @@
 import { join } from "node:path"
 import { antigravityHistoryReader } from "../adapters/antigravity-local/history.ts"
+import { CrushHookAdapter, crushConfigDir } from "../adapters/crush-local/hook-adapter.ts"
 import { cursorHistoryReader } from "../adapters/cursor-local/history.ts"
 import { CursorHookAdapter } from "../adapters/cursor-local/hook-adapter.ts"
 import { DevinHookAdapter } from "../adapters/devin-local/hook-adapter.ts"
@@ -127,6 +128,11 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
     skillsDir: () => skillsDirUnder(claudeStyleConfigDir("CODEBUDDY_CONFIG_DIR", ".codebuddy")),
   },
   vibe: { ...S.vibe!, createHookAdapter: () => new VibeHookAdapter(), skillsDir: () => skillsDirUnder(vibeHome()) },
+  crush: {
+    ...S.crush!,
+    createHookAdapter: () => new CrushHookAdapter(),
+    skillsDir: () => skillsDirUnder(crushConfigDir()),
+  },
 }
 
 export function contribEngineEntry(id: string, base: EngineRegistryEntry): EngineRegistryEntry {

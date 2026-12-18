@@ -9,8 +9,6 @@ import {
   isBuiltinVendor,
 } from "@sma1lboy/rove-core/types/vendor.ts"
 import { ACP_ENGINE_SPEC, ACP_PROTOCOL } from "../adapters/acp-local/adapter.ts"
-import { antigravityCapabilities } from "../adapters/antigravity-local/capabilities.ts"
-import { trustAntigravityWorktree } from "../adapters/antigravity-local/trust.ts"
 import { BOB_SCREEN_MANIFEST } from "../adapters/bob-local/screen.ts"
 import { trustBobWorktree } from "../adapters/bob-local/trust.ts"
 import { claudeCapabilities, claudeIdentity } from "../adapters/claude-code-local/capabilities.ts"
@@ -38,30 +36,10 @@ import {
   CODEX_MODELS,
   isClaudeFamilyModel,
   isOpenAiFamilyModel,
-  listModelLines,
   listOmpModels,
   listPiModels,
 } from "../routing/model-lists.ts"
-import {
-  AMP,
-  ANTIGRAVITY,
-  CLINE,
-  CODEBUDDY,
-  CURSOR,
-  DEVIN,
-  DROID,
-  GEMINI,
-  GROK,
-  HERMES,
-  KILO,
-  KIRO,
-  MAKI,
-  MASTRACODE,
-  OPENCODE,
-  QODERCLI,
-  VIBE,
-} from "../screen/contrib-screen-manifests.ts"
-import type { EngineScreenManifest } from "../screen/screen-state.ts"
+import { CONTRIB_ENGINE_SPECS, type ContribEngineSpec } from "./contrib-engine-specs.ts"
 import type { EngineRegistryEntry } from "./registry.ts"
 import { vendorAgentDir, vendorConfigHome } from "./vendor-home.ts"
 
@@ -76,11 +54,9 @@ export type EngineAdapterKey =
   | "readTurns"
   | "usageLog"
 
-export type EngineSpec = Omit<EngineRegistryEntry, EngineAdapterKey>
+export { CONTRIB_ENGINE_SPECS, type ContribEngineSpec }
 
-export type ContribEngineSpec = Pick<EngineRegistryEntry, "displayName" | "defaultCommand"> & {
-  readonly screenManifest: EngineScreenManifest
-} & Partial<Omit<EngineRegistryEntry, "vendor" | "builtin" | "displayName" | "defaultCommand" | "screenManifest">>
+export type EngineSpec = Omit<EngineRegistryEntry, EngineAdapterKey>
 
 function codexVerbArgv(base: readonly string[], verb: string, id: string): readonly string[] {
   const at = base.findIndex((word) => word === HEADLESS_SUBCOMMAND)
@@ -308,144 +284,6 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
       resumeArgv: (base, id) => [...base, "-r", id],
     },
     screenManifest: OMP_SCREEN_MANIFEST,
-  },
-}
-
-export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
-  antigravity: {
-    displayName: "Antigravity",
-    defaultCommand: ["agy"],
-    processNames: ["antigravity", "antigravity-cli"],
-    screenManifest: ANTIGRAVITY,
-    firstMessageArgv: (argv, text) => [...argv, "-i", text],
-    trustWorktree: trustAntigravityWorktree,
-    listModels: listModelLines("agy", ["models"]),
-    modelArgv: (base, model) => [...base, "--model", model],
-    effortLevels: ["low", "medium", "high", "xhigh", "max"],
-    effortArgv: (base, level) => [...base, "--effort", level],
-    permissionBypass: bypassFlag("--dangerously-skip-permissions"),
-    capabilities: antigravityCapabilities,
-    sessionIdentity: {
-      sessionControlFlags: ["--conversation", "-r", "--resume", "--continue", "-c"],
-      resumeArgv: (base, id) => [...base, "--conversation", id],
-    },
-    headless: {
-      modes: ["default", "acceptEdits", "auto", "plan", "bypassPermissions"],
-      load: () => import("../adapters/acp-local/headless.ts").then((m) => m.acpHeadless(["agy", "acp"])),
-    },
-  },
-  opencode: {
-    displayName: "OpenCode",
-    defaultCommand: ["opencode"],
-    screenManifest: OPENCODE,
-    firstMessageDelivery: "paste",
-    listModels: listModelLines("opencode", ["models"]),
-    modelArgv: (base, model) => [...base, "--model", model],
-  },
-  cursor: {
-    displayName: "Cursor Agent",
-    defaultCommand: ["cursor-agent"],
-    screenManifest: CURSOR,
-    modelArgv: (base, model) => [...base, "--model", model],
-    permissionBypass: bypassFlag("--force", "-f", "--yolo"),
-    sessionIdentity: {
-      sessionControlFlags: ["--resume", "--continue"],
-      resumeArgv: (base, id) => [...base, "--resume", id],
-    },
-  },
-  grok: { displayName: "Grok CLI", defaultCommand: ["grok"], screenManifest: GROK },
-  droid: { displayName: "Droid", defaultCommand: ["droid"], screenManifest: DROID },
-  amp: { displayName: "Amp", defaultCommand: ["amp"], screenManifest: AMP },
-  devin: { displayName: "Devin", defaultCommand: ["devin"], processNames: ["devin-cli"], screenManifest: DEVIN },
-  qodercli: {
-    displayName: "Qoder CLI",
-    defaultCommand: ["qodercli"],
-    processNames: ["qoder", "qoderclicn", "qodercn"],
-    installCommand: "npm install -g @qoder-ai/qodercli",
-    screenManifest: QODERCLI,
-    firstMessageArgv: (argv, text) => [...argv, "-i", text],
-    modelArgv: (base, model) => [...base, "--model", model],
-    effortLevels: ["low", "medium", "high", "xhigh", "max"],
-    effortArgv: (base, level) => [...base, "--reasoning-effort", level],
-    permissionBypass: bypassFlag("--yolo", "--dangerously-skip-permissions"),
-    sessionIdentity: {
-      sessionControlFlags: ["--session-id", "-r", "--resume", "-c", "--continue", "--fork-session"],
-      resumeArgv: (base, id) => [...base, "--resume", id],
-      forkArgv: (base, sourceId) => [...base, "--resume", sourceId, "--fork-session"],
-    },
-  },
-  cline: { displayName: "Cline", defaultCommand: ["cline"], screenManifest: CLINE },
-  kiro: { displayName: "Kiro CLI", defaultCommand: ["kiro-cli"], processNames: ["kiro"], screenManifest: KIRO },
-  maki: { displayName: "Maki", defaultCommand: ["maki"], screenManifest: MAKI },
-  gemini: {
-    displayName: "Gemini CLI",
-    defaultCommand: ["gemini"],
-    screenManifest: GEMINI,
-    modelArgv: (base, model) => [...base, "--model", model],
-  },
-  hermes: {
-    displayName: "Hermes Agent",
-    defaultCommand: ["hermes"],
-    processNames: ["hermes-agent"],
-    screenManifest: HERMES,
-  },
-  kilo: {
-    displayName: "Kilo",
-    defaultCommand: ["kilo"],
-    processNames: ["kilo-code"],
-    screenManifest: KILO,
-    firstMessageDelivery: "paste",
-  },
-  mastracode: {
-    displayName: "MastraCode",
-    defaultCommand: ["mastracode"],
-    processNames: ["mastra-code"],
-    screenManifest: MASTRACODE,
-  },
-  qwen: {
-    displayName: "Qwen Code",
-    defaultCommand: ["qwen"],
-    processNames: ["qwen-code"],
-    installCommand: "npm install -g @qwen-code/qwen-code",
-    screenManifest: GEMINI,
-    firstMessageArgv: (argv, text) => [...argv, "-i", text],
-    modelArgv: (base, model) => [...base, "--model", model],
-    permissionBypass: bypassFlag("--yolo", "-y"),
-    sessionIdentity: {
-      sessionControlFlags: ["--session-id", "-r", "--resume", "-c", "--continue"],
-      resumeArgv: (base, id) => [...base, "--resume", id],
-    },
-  },
-  codebuddy: {
-    displayName: "CodeBuddy Code",
-    defaultCommand: ["codebuddy"],
-    processNames: ["cbc", "codebuddy-code"],
-    installCommand: "npm install -g @tencent-ai/codebuddy-code",
-    screenManifest: CODEBUDDY,
-    modelArgv: (base, model) => [...base, "--model", model],
-    effortLevels: ["minimal", "low", "medium", "high", "xhigh", "max"],
-    effortArgv: (base, level) => [...base, "--effort", level],
-    permissionBypass: bypassFlag("--dangerously-skip-permissions", "-y"),
-    sessionIdentity: {
-      sessionControlFlags: ["--session-id", "-r", "--resume", "-c", "--continue", "--fork-session"],
-      resumeArgv: (base, id) => [...base, "--resume", id],
-      forkArgv: (base, sourceId) => [...base, "--resume", sourceId, "--fork-session"],
-    },
-  },
-  vibe: {
-    displayName: "Mistral Vibe",
-    defaultCommand: ["vibe"],
-    installCommand: "uv tool install --python 3.14 mistral-vibe",
-    screenManifest: VIBE,
-    modelArgv: (base, model) => [...base, "--model", model],
-    effortLevels: ["off", "low", "medium", "high", "xhigh", "max"],
-    effortArgv: (base, level) => [...base, "--thinking", level],
-    permissionBypass: bypassFlag("--auto-approve", "--yolo", "--approval-policy", "--smart-approve"),
-    sessionIdentity: {
-      pinFlag: "--session-id",
-      sessionControlFlags: ["--session-id", "-c", "--continue", "--resume"],
-      resumeArgv: (base, id) => [...base, "--resume", id],
-    },
   },
 }
 
