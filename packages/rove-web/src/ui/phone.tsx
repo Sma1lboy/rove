@@ -192,8 +192,19 @@ export interface PhoneTab {
 }
 export const PHONE_TAB_STRIP = "flex h-13.75 flex-none items-center justify-around px-3"
 export function PhoneTabBar({ label, tabs }: { label: string; tabs: readonly PhoneTab[] }) {
+  const at = tabs.findIndex((tab) => tab.active)
   return (
-    <nav aria-label={label} className={`${PHONE_TAB_STRIP} keyboard:hidden`} data-phone-tabs>
+    <nav aria-label={label} className={`${PHONE_TAB_STRIP} relative keyboard:hidden`} data-phone-tabs>
+      {at >= 0 && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center transition-[translate] duration-180 ease-snap motion-reduce:transition-none"
+          style={{ width: `calc((100% - 24px) / ${tabs.length})`, translate: `${at * 100}% 0` }}
+          data-tab-pill
+        >
+          <span className="h-11 w-15 rounded-full bg-secondary" />
+        </span>
+      )}
       {tabs.map((tab) => (
         <button
           key={tab.id}
@@ -201,7 +212,7 @@ export function PhoneTabBar({ label, tabs }: { label: string; tabs: readonly Pho
           aria-label={tab.label}
           title={tab.label}
           aria-current={tab.active ? "page" : undefined}
-          className={`relative grid h-11 w-15 cursor-pointer place-items-center rounded-full ${EASE_COLORS} active:scale-92 motion-reduce:active:scale-none ${tab.active ? "bg-secondary text-foreground" : tab.lead ? "text-primary" : "text-muted-foreground"}`}
+          className={`relative grid h-11 w-15 cursor-pointer place-items-center rounded-full ${EASE_COLORS} active:scale-92 motion-reduce:active:scale-none ${tab.active ? "text-foreground" : tab.lead ? "text-primary" : "text-muted-foreground"}`}
           data-tab={tab.id}
           onClick={() => {
             haptic()
