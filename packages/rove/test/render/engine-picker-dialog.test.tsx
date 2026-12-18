@@ -69,9 +69,10 @@ describe("EnginePickerDialogView", () => {
     act(() => mockInput.pressArrow("right"))
     act(() => mockInput.pressArrow("right"))
     act(() => mockInput.pressArrow("right"))
+    act(() => mockInput.pressArrow("right"))
     act(() => mockInput.pressEnter())
     await frame()
-    expect(p.picked).toEqual([{ vendor: "codex", effort: "xhigh", model: "" }])
+    expect(p.picked).toEqual([{ vendor: "codex", effort: "ultra", model: "" }])
   })
 
   test("opens ON the task's recorded level, so enter alone never rewrites it", async () => {
