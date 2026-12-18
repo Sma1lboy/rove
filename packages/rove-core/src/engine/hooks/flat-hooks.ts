@@ -13,6 +13,7 @@ export interface FlatHookFormat {
   readonly vendor: string
   readonly eventMap: readonly HookEventSpec[]
   readonly withType?: boolean
+  readonly unversioned?: boolean
 }
 
 export function parseFlatHooks(raw: string | undefined): HookSettingsParse {
@@ -52,5 +53,5 @@ export function mergeFlatHooks(
     if (kept.length > 0) hooks[event] = kept
     else delete hooks[event]
   }
-  return { version: 1, ...rest, hooks }
+  return format.unversioned ? { ...rest, hooks } : { version: 1, ...rest, hooks }
 }

@@ -1,12 +1,9 @@
-import { existsSync } from "node:fs"
-import { dirname, join } from "node:path"
-import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
+import { join } from "node:path"
 import { roveHookInvocation } from "@sma1lboy/rove-core/lib/invocation.ts"
 import { userHome } from "../../core/vendor-home.ts"
+import { FlatHookAdapter } from "../../hooks/flat-hook-adapter.ts"
 import { type FlatHookFormat, mergeFlatHooks, parseFlatHooks } from "../../hooks/flat-hooks.ts"
-import { type EngineHookAdapter, type EngineSessionRef, sessionRefFromPayload } from "../../hooks/hook-adapter-base.ts"
-import { editJsonSettings } from "../../hooks/json-hook-adapter.ts"
-import type { HookEditOutcome, HookEventSpec, HookSettingsParse } from "../../hooks/json-hooks.ts"
+import type { HookEventSpec, HookSettingsParse } from "../../hooks/json-hooks.ts"
 
 export const MASTRACODE_HOOK_EVENT_MAP: readonly HookEventSpec[] = [
   { event: "SessionStart", verb: "session-start" },
@@ -37,57 +34,15 @@ export function mergeMastracodeHooks(
   return mergeFlatHooks(MASTRACODE_FORMAT, current, install, inv)
 }
 
-export class MastracodeHookAdapter implements EngineHookAdapter {
-  readonly vendor = "mastracode" as const
+export function parseMastracodeHooks(raw: string | undefined): HookSettingsParse {
+  return parseFlatHooks(raw)
+}
 
-  supportsHooks(): boolean {
-    return true
-  }
+export class MastracodeHookAdapter extends FlatHookAdapter {
+  readonly vendor = "mastracode" as const
+  protected readonly format = MASTRACODE_FORMAT
 
   globalSettingsPath(): string {
     return mastracodeHooksPath()
   }
-
-  activityDetailFromPayload(kind: EngineActivityKind): EngineActivityDetail | undefined {
-    return kind === "awaiting-input" ? { waiting: "permission" } : undefined
-  }
-
-  sessionFromPayload(payload: Record<string, unknown>): EngineSessionRef | undefined {
-    return sessionRefFromPayload(payload)
-  }
-
-  async installActivityHooks(settingsFilePath: string, opts: { quiet?: boolean } = {}): Promise<HookEditOutcome> {
-    if (!existsSync(dirname(settingsFilePath))) return { ok: true }
-    const outcome = await editJsonSettings(
-      settingsFilePath,
-      (cur) => mergeMastracodeHooks(cur, true),
-      parseMastracodeHooks,
-    )
-    if (!outcome.ok && !opts.quiet) {
-      process.stderr.write(`[rove hooks] mastracode: skipped ${outcome.file}: ${outcome.reason}\n`)
-    }
-    return outcome
-  }
-
-  async removeActivityHooks(settingsFilePath: string): Promise<void> {
-    if (!existsSync(settingsFilePath)) return
-    await editJsonSettings(settingsFilePath, (cur) => mergeMastracodeHooks(cur, false), parseMastracodeHooks)
-  }
-
-  hookConfigRefusal(raw: string): string | undefined {
-    const parsed = parseMastracodeHooks(raw)
-    return parsed.ok ? undefined : parsed.reason
-  }
-
-  supportsWorktreeSync(): boolean {
-    return false
-  }
-
-  async removeWorktreeSyncHook(): Promise<void> {}
-
-  async removeWorktreeWatchHook(): Promise<void> {}
-}
-
-export function parseMastracodeHooks(raw: string | undefined): HookSettingsParse {
-  return parseFlatHooks(raw)
 }

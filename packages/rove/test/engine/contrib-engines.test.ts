@@ -1,9 +1,13 @@
 import { CONTRIB_ENGINES, CONTRIB_ENGINE_IDS } from "@sma1lboy/rove-core/engine/contrib-engines.ts"
+import { CRUSH_HOOK_EVENT_MAP } from "@sma1lboy/rove-core/engine/crush-local/hook-adapter.ts"
 import { engineResumeArgv, withPinnedSessionId } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { mergeFlatHooks } from "@sma1lboy/rove-core/engine/flat-hooks.ts"
 import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import { classifyScreen } from "@sma1lboy/rove-core/engine/screen-state.ts"
 import { isBuiltinVendor } from "@sma1lboy/rove-core/types/vendor.ts"
 import { describe, expect, it } from "vitest"
+
+const CRUSH_FORMAT = { vendor: "crush", eventMap: CRUSH_HOOK_EVENT_MAP, unversioned: true }
 
 describe("contrib engine catalog", () => {
   it("no contrib id shadows a built-in", () => {
@@ -20,11 +24,11 @@ describe("contrib engine catalog", () => {
     expect(gemini.createTurnDetector().supportsCompletionMarkers()).toBe(false)
   })
 
-  const PASTE_DELIVERY = ["opencode", "kilo"]
+  const PASTE_DELIVERY = ["opencode", "kilo", "crush"]
   it("the opencode family declares paste delivery; the rest keep the argv default", () => {
     const declared = CONTRIB_ENGINE_IDS.filter((id) => engineEntry(id).firstMessageDelivery !== undefined)
     expect(declared.sort()).toEqual([...PASTE_DELIVERY].sort())
-    expect(PASTE_DELIVERY.map((id) => engineEntry(id).firstMessageDelivery)).toEqual(["paste", "paste"])
+    expect(PASTE_DELIVERY.map((id) => engineEntry(id).firstMessageDelivery)).toEqual(["paste", "paste", "paste"])
   })
 
   it("antigravity's first message rides -i", () => {
@@ -61,6 +65,37 @@ describe("contrib engine catalog", () => {
       "--fork-session",
     ])
     expect(codebuddy.createHookAdapter().globalSettingsPath()).toMatch(/[\\/]\.codebuddy[\\/]settings\.json$/)
+  })
+
+  it("crush resumes with --session, keeps a user's -C, and bypasses with --yolo", () => {
+    const crush = engineEntry("crush")
+    expect(crush.sessionIdentity?.resumeArgv?.(["crush"], "a76413e")).toEqual(["crush", "--session", "a76413e"])
+    expect(crush.sessionIdentity?.sessionControlFlags).toContain("-C")
+    expect(crush.permissionBypass?.argv(["crush"])).toEqual(["crush", "--yolo"])
+  })
+
+  it("crush's hooks go into its own crush.json as flat entries, beside the user's config and hooks", () => {
+    const user = { options: { debug: true }, hooks: { PreToolUse: [{ matcher: "^bash$", command: "./guard.sh" }] } }
+    const doc = mergeFlatHooks(CRUSH_FORMAT, user, true, ["rove"]) as {
+      options: unknown
+      hooks: Record<string, { command: string }[]>
+    }
+    expect(doc).not.toHaveProperty("version")
+    expect(doc.options).toEqual({ debug: true })
+    expect(doc.hooks.PreToolUse).toEqual([{ matcher: "^bash$", command: "./guard.sh" }])
+    expect(doc.hooks.TurnEnd).toEqual([{ command: "rove hook turn-complete --engine crush --hook-version 1" }])
+    expect(mergeFlatHooks(CRUSH_FORMAT, doc, false, ["rove"])).toEqual({ ...user })
+  })
+
+  it("classifies crush 1.1.0's real permission dialog, running turn and resting composer", () => {
+    const crush = CONTRIB_ENGINES.crush!.screenManifest
+    const footer = (hint: string) => `   > Processing...\n :::\n :::\n  ▼ NORMAL   ${hint}`
+    const dialog =
+      "  touch b.txt\n   Allow      Allow touch for Session      Deny\n ←/→ choose • enter confirm • esc deny\n"
+    expect(classifyScreen(crush, dialog + footer("esc cancel • tab focus chat • shift+tab mode"))).toBe("blocked")
+    expect(classifyScreen(crush, footer("esc cancel • tab focus chat • shift+tab mode"))).toBe("working")
+    expect(classifyScreen(crush, footer("tab focus chat • shift+tab mode • / or ctrl+p commands"))).toBeNull()
+    expect(classifyScreen(crush, " > Find your fave\n GPT-5.4 Mini\n enter confirm • ↑/↓ choose")).toBe("blocked")
   })
 
   it.each(Object.entries(CONTRIB_ENGINES))("%s's manifest declares blocked rules before working rules", (_id, spec) => {

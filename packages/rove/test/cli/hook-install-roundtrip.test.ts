@@ -106,6 +106,13 @@ const ENGINES: readonly Roundtrip[] = [
     sessionId: "codebuddy-82fa",
     cwd: "/repo/worktrees/ibis",
   },
+  {
+    vendor: "crush",
+    adapter: () => engineEntry("crush").createHookAdapter(),
+    relPath: [".config", "crush", "crush.json"],
+    sessionId: "a76413e",
+    cwd: "/repo/worktrees/marten",
+  },
 ]
 
 describe.each(ENGINES)("$vendor: installed command → dispatcher → daemon", (e) => {

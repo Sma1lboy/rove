@@ -47,6 +47,7 @@ import {
   ANTIGRAVITY,
   CLINE,
   CODEBUDDY,
+  CRUSH,
   CURSOR,
   DEVIN,
   DROID,
@@ -445,6 +446,18 @@ export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
       pinFlag: "--session-id",
       sessionControlFlags: ["--session-id", "-c", "--continue", "--resume"],
       resumeArgv: (base, id) => [...base, "--resume", id],
+    },
+  },
+  crush: {
+    displayName: "Crush",
+    defaultCommand: ["crush"],
+    installCommand: "npm install -g @charmland/crush",
+    screenManifest: CRUSH,
+    firstMessageDelivery: "paste",
+    permissionBypass: bypassFlag("--yolo", "-y", "-yy", "--sysadmin", "--normal"),
+    sessionIdentity: {
+      sessionControlFlags: ["-s", "--session", "-C", "--continue"],
+      resumeArgv: (base, id) => [...base, "--session", id],
     },
   },
 }

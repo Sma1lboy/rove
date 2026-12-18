@@ -1,12 +1,10 @@
-import { existsSync } from "node:fs"
-import { dirname, join } from "node:path"
-import type { EngineActivityDetail } from "@sma1lboy/rove-core/engine/hook-events.ts"
+import { join } from "node:path"
 import { roveHookInvocation } from "@sma1lboy/rove-core/lib/invocation.ts"
 import { userHome } from "../../core/vendor-home.ts"
+import { FlatHookAdapter } from "../../hooks/flat-hook-adapter.ts"
 import { type FlatHookFormat, mergeFlatHooks, parseFlatHooks } from "../../hooks/flat-hooks.ts"
-import { type EngineHookAdapter, type EngineSessionRef, firstNonEmptyString } from "../../hooks/hook-adapter-base.ts"
-import { editJsonSettings } from "../../hooks/json-hook-adapter.ts"
-import type { HookEditOutcome, HookEventSpec, HookSettingsParse } from "../../hooks/json-hooks.ts"
+import { type EngineSessionRef, firstNonEmptyString } from "../../hooks/hook-adapter-base.ts"
+import type { HookEventSpec, HookSettingsParse } from "../../hooks/json-hooks.ts"
 
 export const CURSOR_HOOK_EVENT_MAP: readonly HookEventSpec[] = [{ event: "sessionStart", verb: "session-start" }]
 
@@ -29,19 +27,12 @@ export function mergeCursorHooks(
   return mergeFlatHooks(CURSOR_FORMAT, current, install, inv)
 }
 
-export class CursorHookAdapter implements EngineHookAdapter {
+export class CursorHookAdapter extends FlatHookAdapter {
   readonly vendor = "cursor" as const
-
-  supportsHooks(): boolean {
-    return true
-  }
+  protected readonly format = CURSOR_FORMAT
 
   globalSettingsPath(): string {
     return cursorHooksPath()
-  }
-
-  activityDetailFromPayload(): EngineActivityDetail | undefined {
-    return undefined
   }
 
   cwdFromPayload(payload: Record<string, unknown>): string | undefined {
@@ -49,37 +40,10 @@ export class CursorHookAdapter implements EngineHookAdapter {
     return Array.isArray(roots) ? firstNonEmptyString(...roots) : undefined
   }
 
-  sessionFromPayload(payload: Record<string, unknown>): EngineSessionRef | undefined {
+  override sessionFromPayload(payload: Record<string, unknown>): EngineSessionRef | undefined {
     const sessionId = firstNonEmptyString(payload.session_id, payload.conversation_id)
     if (!sessionId) return undefined
     const transcriptPath = firstNonEmptyString(payload.transcript_path)
     return { sessionId, ...(transcriptPath ? { transcriptPath } : {}) }
   }
-
-  async installActivityHooks(settingsFilePath: string, opts: { quiet?: boolean } = {}): Promise<HookEditOutcome> {
-    if (!existsSync(dirname(settingsFilePath))) return { ok: true }
-    const outcome = await editJsonSettings(settingsFilePath, (cur) => mergeCursorHooks(cur, true), parseCursorHooks)
-    if (!outcome.ok && !opts.quiet) {
-      process.stderr.write(`[rove hooks] cursor: skipped ${outcome.file}: ${outcome.reason}\n`)
-    }
-    return outcome
-  }
-
-  async removeActivityHooks(settingsFilePath: string): Promise<void> {
-    if (!existsSync(settingsFilePath)) return
-    await editJsonSettings(settingsFilePath, (cur) => mergeCursorHooks(cur, false), parseCursorHooks)
-  }
-
-  hookConfigRefusal(raw: string): string | undefined {
-    const parsed = parseCursorHooks(raw)
-    return parsed.ok ? undefined : parsed.reason
-  }
-
-  supportsWorktreeSync(): boolean {
-    return false
-  }
-
-  async removeWorktreeSyncHook(): Promise<void> {}
-
-  async removeWorktreeWatchHook(): Promise<void> {}
 }

@@ -298,6 +298,7 @@
     "./engine/claude-code-local/*": "./src/engine/adapters/claude-code-local/*",
     "./engine/codex-local/*": "./src/engine/adapters/codex-local/*",
     "./engine/copilot-local/*": "./src/engine/adapters/copilot-local/*",
+    "./engine/crush-local/*": "./src/engine/adapters/crush-local/*",
     "./engine/cursor-local/*": "./src/engine/adapters/cursor-local/*",
     "./engine/devin-local/*": "./src/engine/adapters/devin-local/*",
     "./engine/droid-local/*": "./src/engine/adapters/droid-local/*",
