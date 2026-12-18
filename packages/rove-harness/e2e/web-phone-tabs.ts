@@ -117,6 +117,20 @@ try {
     check((await current(page)) === "more", "a page opened from More does not light More")
     await page.locator("[data-nav=back]").filter({ visible: true }).click()
     await routines.waitFor()
+    const moreTitleTop = await page.locator("main h1").first().evaluate((el) => el.getBoundingClientRect().top)
+
+    await tab(page, "bots").click()
+    const bots = page.locator("main h1", { hasText: "Bots" })
+    await bots.waitFor()
+    check(!(await backs()), "the Bots page has a back button")
+    check(
+      (await bots.evaluate((el) => el.getBoundingClientRect().top)) === moreTitleTop,
+      "the Bots title does not sit where the More title does",
+    )
+    await page.locator("[data-bots-new]").click()
+    for (const name of ["New group", "New bot"])
+      check(await page.getByRole("menuitem", { name }).isVisible(), `the Bots + menu has no ${name}`)
+    await page.keyboard.press("Escape")
 
     await tab(page, "inbox").click()
     const inbox = page.locator("main h1", { hasText: "Inbox" })
