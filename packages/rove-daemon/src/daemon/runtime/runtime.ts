@@ -26,6 +26,7 @@ export interface EngineTurnDetectorAdapter {
     mtimeMs: number
   } | null>
   supportsCompletionMarkers(): boolean
+  toolCallOpen?(transcriptPath: string): Promise<boolean>
 }
 
 export type { PollCadenceConfig, PollScheduleState } from "./poll-scheduling.ts"

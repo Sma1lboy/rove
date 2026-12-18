@@ -4,7 +4,7 @@ import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import * as claudeHistory from "../adapters/claude-code-local/history"
 import * as codexHistory from "../adapters/codex-local/history"
 import { parseJsonLine } from "../history/file-bounds"
-import { followJsonl, startOfNthLast } from "../history/transcript-tail.ts"
+import { STOP, followJsonl, scanJsonlFromEnd, startOfNthLast } from "../history/transcript-tail.ts"
 
 export type ChatTabTurnState =
   | "idle"
@@ -43,6 +43,8 @@ export abstract class EngineTurnDetector {
   async latestActivityInFile(_transcriptPath: string): Promise<TranscriptScan | null> {
     return null
   }
+
+  toolCallOpen?(transcriptPath: string): Promise<boolean>
 }
 
 interface TranscriptFileDeps {
@@ -177,6 +179,10 @@ export class CodexTurnDetector extends EngineTurnDetector {
       ? ((await this.readCompletion(found.path, found.mtimeMs)) ?? { marker: null, mtimeMs: 0 })
       : { marker: null, mtimeMs: 0 }
   }
+
+  override async toolCallOpen(transcriptPath: string): Promise<boolean> {
+    return (await scanJsonlFromEnd(transcriptPath, codexToolCallState, CODEX_TOOL_NEEDLES)).value === true
+  }
 }
 
 export class UnknownTurnDetector extends EngineTurnDetector {
@@ -195,6 +201,18 @@ export class UnknownTurnDetector extends EngineTurnDetector {
 
 const CLAUDE_TURN_END_STOP_REASONS = new Set(["end_turn", "stop_sequence", "max_tokens", "refusal"])
 const CODEX_ROLLOUT_DONE_EVENTS = new Set(["task_complete", "turn_complete", "turn_aborted"])
+
+const CODEX_TOOL_CALLS = new Set(["function_call", "custom_tool_call", "local_shell_call"])
+const CODEX_TOOL_NEEDLES = ["_call", "task_started", ...CODEX_ROLLOUT_DONE_EVENTS]
+
+function codexToolCallState(record: Record<string, unknown>): boolean | typeof STOP | undefined {
+  const type = isObject(record.payload) ? record.payload.type : undefined
+  if (typeof type !== "string") return undefined
+  if (record.type === "response_item" && CODEX_TOOL_CALLS.has(type)) return true
+  if (record.type === "response_item" && type.endsWith("_call_output")) return STOP
+  if (record.type === "event_msg" && (type === "task_started" || CODEX_ROLLOUT_DONE_EVENTS.has(type))) return STOP
+  return undefined
+}
 
 interface CompletionKind {
   readonly source: "claude" | "codex"

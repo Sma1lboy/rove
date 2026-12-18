@@ -32,9 +32,11 @@ export async function readActivityLiveness(
   try {
     const scoped = await detector.latestActivityInFile(transcriptPath)
     if (!scoped) return { unknown: true }
+    const toolOpen = (await detector.toolCallOpen?.(transcriptPath).catch(() => false)) ?? false
     return {
       ...(scoped.mtimeMs > 0 ? { mtimeMs: scoped.mtimeMs } : {}),
       ...(scoped.marker ? { completedAt: scoped.marker.timestampMs } : {}),
+      ...(toolOpen ? { toolOpen } : {}),
     }
   } catch {
     return { unknown: true }

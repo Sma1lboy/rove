@@ -65,7 +65,7 @@ describe("tierBlock", () => {
     expect(tierBlock({ engine: "copilot", model: "gpt-5" }, deps())).toMatchObject({ kind: "model" })
     expect(tierBlock({ engine: "copilot", effort: "high" }, deps())).toMatchObject({ kind: "effort", levels: [] })
     expect(describeTierBlock(tierBlock({ engine: "codex", effort: "none" }, deps())!)).toMatch(
-      /declares low, medium, high, xhigh, max, ultra$/,
+      /declares low, medium, high, xhigh, max, ultra, persistent$/,
     )
   })
 })

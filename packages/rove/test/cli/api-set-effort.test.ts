@@ -70,7 +70,7 @@ describe("update --effort", () => {
     await expectApiError(
       () => invokeVerb("update", ["--task-id", "t1", "--effort", "none"], { client, runtime: stubRuntime() }),
       "BAD_EFFORT",
-      /declares low, medium, high, xhigh, max, ultra$/,
+      /declares low, medium, high, xhigh, max, ultra, persistent$/,
     )
     expect(client.requests.map((r) => r.name)).toEqual(["task.get"])
   })

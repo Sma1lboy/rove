@@ -122,7 +122,7 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
     displayName: codexIdentity.shortName,
     defaultCommand: ["codex"],
     installCommand: "npm install -g @openai/codex",
-    effortLevels: ["low", "medium", "high", "xhigh", "max", "ultra"],
+    effortLevels: ["low", "medium", "high", "xhigh", "max", "ultra", "persistent"],
     effortArgv: (base, level) => [...base, "-c", `model_reasoning_effort=${level}`],
     listModels: listCodexModels,
     modelArgv: (base, model) => [...base, "--model", model],
