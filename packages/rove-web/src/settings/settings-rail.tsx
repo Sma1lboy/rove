@@ -48,6 +48,8 @@ function backLabel(openPage: PageId | null): string {
     compare: t("compare.title"),
     update: t("rail.update"),
     worktrees: t("settings.general.groupFiles"),
+    inbox: t("inbox.phone.title"),
+    more: t("rail.tabs.more"),
   }
   return t("settings.backTo", { page: name[openPage] })
 }

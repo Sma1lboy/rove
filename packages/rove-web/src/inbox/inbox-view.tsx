@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react"
 import { BotAvatar } from "../bot-avatar.tsx"
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { useNarrow } from "../shell/layout.ts"
 import { menu } from "../ui.ts"
 import { BOT_AVATAR_INLINE } from "../ui/bot.ts"
 import { Button } from "../ui/button.tsx"
@@ -31,18 +30,15 @@ import { GLYPH, rowClass } from "../ui/row.ts"
 import { KICKER } from "../ui/text.ts"
 import { TONE_CLASS } from "../ui/tone.ts"
 import { type Card, useInbox } from "./inbox-data.ts"
+import { InboxBotFilter } from "./inbox-page.tsx"
 import { InboxPeek } from "./inbox-peek.tsx"
-import { InboxBotFilter, InboxSheet } from "./inbox-sheet.tsx"
 import { compactAge, inboxBadge } from "./inbox.ts"
+
+export { InboxPage } from "./inbox-page.tsx"
 
 export function InboxDialog({ model, botId }: { model: AppModel; botId?: string }) {
   const [bot, setBot] = useState(botId)
-  const clearBot = () => setBot(undefined)
-  return useNarrow() ? (
-    <InboxSheet model={model} botId={bot} onClearBot={clearBot} />
-  ) : (
-    <InboxDesk model={model} botId={bot} onClearBot={clearBot} />
-  )
+  return <InboxDesk model={model} botId={bot} onClearBot={() => setBot(undefined)} />
 }
 
 function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: string; onClearBot: () => void }) {

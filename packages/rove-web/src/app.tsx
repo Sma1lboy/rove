@@ -57,9 +57,9 @@ import {
 } from "./shell/layout.ts"
 import {
   ConnectScreen,
-  InboxDialog,
   LoginScreen,
   SettingsDialog,
+  openInbox,
   openSettings,
   preloadViews,
 } from "./shell/lazy-views.tsx"
@@ -323,7 +323,7 @@ function Shell({ model }: { model: AppModel }) {
     pages,
     onNewSession: () => startNewUngrouped(),
     onOpenSettings: () => openSettings(model),
-    onOpenInbox: () => dialog.set(<InboxDialog model={model} />),
+    onOpenInbox: () => openInbox(model),
     packageView: ownView,
     onPackageView: showPackageView,
   }

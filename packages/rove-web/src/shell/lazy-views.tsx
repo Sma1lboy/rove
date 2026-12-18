@@ -4,8 +4,8 @@ import type { AppModel } from "../model.ts"
 import { railFolded } from "../rail/rail-layout.ts"
 import { prefsStore } from "../settings/prefs.ts"
 import { FIRST_SECTION, type SettingsSection } from "../settings/settings-sections.ts"
-import { dialog, dismissSessionAction, settingsAt } from "../ui.ts"
-import { isNarrow } from "./layout.ts"
+import { closeDialog, dialog, dismissSessionAction, inboxBot, settingsAt } from "../ui.ts"
+import { isNarrow, openPage } from "./layout.ts"
 import { registerOpenActions } from "./open-actions.ts"
 
 interface Chunk<M> {
@@ -81,6 +81,8 @@ export const SettingsSearchPane = view(settings, "SettingsSearchPane")
 export const SettingsDialog = view(settings, "SettingsDialog")
 export const ConnectorsView = view(settings, "ConnectorsView")
 export const InboxDialog = view(inbox, "InboxDialog")
+export const InboxPage = view(inbox, "InboxPage")
+export const MorePage = view(pages, "MorePage")
 export const NewSessionView = view(newSession, "NewSessionView")
 export const CompareView = view(pages, "CompareView")
 export const IssuesView = view(pages, "IssuesView")
@@ -115,7 +117,13 @@ export function openClaimDialog(model: AppModel, link: string, taskId?: string):
 }
 
 export function openInbox(model: AppModel, botId?: string): void {
-  dialog.set(<InboxDialog model={model} botId={botId} />)
+  if (!isNarrow()) {
+    dialog.set(<InboxDialog model={model} botId={botId} />)
+    return
+  }
+  inboxBot.set(botId ?? null)
+  closeDialog()
+  openPage("inbox")
 }
 
 export function openCommandPalette(model: AppModel): void {

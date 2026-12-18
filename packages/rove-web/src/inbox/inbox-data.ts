@@ -8,7 +8,7 @@ import { projectName } from "../rail/rail.ts"
 import { enterWorkspace } from "../shell/layout.ts"
 import { scheduleWorkspaceFocus } from "../shell/pane-focus.ts"
 import { useStore } from "../store.ts"
-import { type MenuItem, closeDialogWithoutRestore } from "../ui.ts"
+import { type MenuItem, closeDialogWithoutRestore, page } from "../ui.ts"
 import { openRoutineEpisode, updateEpisode } from "./inbox-open.ts"
 import type { PeekMode } from "./inbox-peek.tsx"
 import { availableAttention, isRoutineState, sortAttention } from "./inbox.ts"
@@ -167,6 +167,7 @@ export function useInbox(model: AppModel, botId?: string, opts?: { readonly onNa
     if (card.taskId && tasks.has(card.taskId)) {
       opts?.onNavigate?.()
       closeDialogWithoutRestore()
+      page.set(null)
       model.select(card.taskId, card.tabId)
       enterWorkspace()
       scheduleWorkspaceFocus()
