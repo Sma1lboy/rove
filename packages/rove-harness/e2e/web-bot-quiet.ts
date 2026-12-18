@@ -2,8 +2,6 @@ import type { Browser } from "@playwright/test"
 
 const STEP_MS = 10_000
 
-// A bot's turns that nobody asked for and that end in [quiet] leave nothing in its chat: pages made only of them
-// are read through on the way up, and one that collapses while it runs does not move what is being read.
 export async function botQuiet(browser: Browser, origin: string, width: number): Promise<string[]> {
   const failures: string[] = []
   const fail = (text: string) => failures.push(`quiet bot turns at ${width}: ${text}`)
