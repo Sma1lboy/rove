@@ -7,8 +7,6 @@ import { PANEL_KINDS, type PanelKind } from "./panel-model.ts"
 export const LAUNCHED_KINDS = ["chat", ...PANEL_KINDS.filter((kind) => kind !== "chat")] as const
 export type NarrowView = "terminal" | PanelKind
 export const narrowView = createStore<NarrowView>("terminal")
-
-/** A phone chat waits at its engine's own menu: the terminal key row takes the tab bar's place to answer it. */
 export const chatAtMenu = (task: TaskRow | null | undefined, tabId: string | null, view: NarrowView): boolean =>
   !!task && view === "chat" && tabId !== null && task.tabStatus?.[tabId]?.kind === "needs-input"
 

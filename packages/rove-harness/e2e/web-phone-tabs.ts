@@ -32,7 +32,6 @@ const top = (page: Page, css: string) =>
 const keys = (page: Page) => page.locator(".term-keys").filter({ visible: true })
 const field = (page: Page, name: string) => page.locator(`form [data-field="${name}"]`)
 
-/** Sets the demo session's first tab to a status and pushes the task list, as the daemon would. */
 const status = (page: Page, kind: string) =>
   page.evaluate((kind) => {
     const demo = Reflect.get(window, "__roveDemo")

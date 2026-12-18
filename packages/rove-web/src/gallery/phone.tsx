@@ -19,8 +19,8 @@ import {
 import { Icon } from "../ui/icon.tsx"
 import { PairDigits } from "../ui/pair-digits.tsx"
 import { ComputerSwitch, PhoneGroupHead, PhoneStatusRow } from "../ui/phone-rows.tsx"
-import { PhoneTabBar } from "../ui/phone-tabs.tsx"
-import { PhoneActions, PhoneBar, PhoneFact, PhoneGroup, PhoneTitle } from "../ui/phone.tsx"
+
+import { PhoneActions, PhoneBar, PhoneFact, PhoneGroup, PhoneTabBar, PhoneTitle } from "../ui/phone.tsx"
 import { projectHead } from "../ui/rail.ts"
 import { StatusDots } from "../ui/status-dots.tsx"
 import { COMPOSER_LAYER, ClipGlyph, SendButton, TermComposerBar, composerAttach } from "../ui/term-composer.tsx"
@@ -219,7 +219,7 @@ function PhonePieces() {
             ))}
         </div>
       </Tile>
-      <Tile name="PhoneTabBar" from="ui/phone-tabs.tsx">
+      <Tile name="PhoneTabBar" from="ui/phone.tsx">
         <div className="w-full max-w-97.5">
           <PhoneTabBar
             label="Pages"

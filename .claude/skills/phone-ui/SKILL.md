@@ -77,8 +77,8 @@ animation unless the product already has them.
   glass control `GLASS_HOVER`. A clickable `div` row adds `select-none` itself (a `button` already suppresses iOS's
   callout).
 - **A phone list row ends with its status dots alone**: no age under them, no count beside a group's name.
-- **Rove's phone tab bar** (`PhoneTabBar` in `packages/rove-web/src/ui/phone-tabs.tsx`, wired in
-  `src/shell/phone-tabs.tsx`): Sessions, Bots, + (new session), Inbox, More, under the list, the new session page,
+- **Rove's phone tab bar** (`PhoneTabBar` in `packages/rove-web/src/ui/phone.tsx`, wired in
+  `src/rail/rail-phone.tsx`): Sessions, Bots, + (new session), Inbox, More, under the list, the new session page,
   pages and chats; a session's terminal has none. It hides while the keyboard is up, and in a chat whose engine waits
   at its own menu the terminal key row takes its place at the same 55px height. A theme that draws `phone.tabs`
   replaces it.

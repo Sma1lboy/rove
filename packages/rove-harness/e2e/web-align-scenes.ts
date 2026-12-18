@@ -4,7 +4,6 @@ interface Scene {
   readonly phone?: readonly string[] | null
 }
 
-// A phone reaches these pages through the More tab.
 const UNDER_MORE = new Set(["Routines", "Connectors", "Settings"])
 const phoneWay = (scene: Scene): Scene =>
   scene.phone === undefined && UNDER_MORE.has(scene.steps[0] ?? "") ? { ...scene, phone: ["More", ...scene.steps] } : scene

@@ -78,13 +78,10 @@ const NO_FOLDER: NewSessionStart = { ungrouped: true }
 type WorkspaceProps = { model: AppModel; narrow: boolean }
 
 function ComposerPane({ model, narrow, seed }: WorkspaceProps & { seed: NewSessionStart }) {
-  // Rove's own tab bar is the way out of a new session; a temporary draft or a theme's own tabs keep the back bar.
   const backBar = usePackageDraws("phone.tabs") || temporarySession(seed)
   return (
     <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
-      {narrow && backBar && (
-        <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />
-      )}
+      {narrow && backBar && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
       <div className={PANE}>
         <Suspense fallback={null}>
           <NewSessionView key={composerKey(seed)} model={model} seed={seed} />
@@ -98,7 +95,6 @@ export function Workspace(props: WorkspaceProps) {
   const drafts = useStore(actionDrafts)
   const active = useStore(newSession)
   const pageOn = useStore(page)
-  // The phone's tab bar stays under a new session; opening another tab hides the draft instead of unmounting it.
   const kept = props.narrow && !temporarySession(active) ? active : null
   return (
     <>

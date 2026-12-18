@@ -16,8 +16,6 @@ export interface MoreLink {
   readonly icon: IconName
   readonly onOpen: () => void
 }
-
-/** The phone's More list: every page link except Bots (its own tab), each open mod pane by name, then Mods. */
 export function morePages(links: readonly MoreLink[], panes: readonly ModPaneView[], openPane: (key: string) => void) {
   const own = panes.map((pane): MoreLink => {
     const key = `${pane.plugin}/${pane.id}`

@@ -15,7 +15,6 @@ const NEXT = join(DIR, "next")
 const VIEWPORTS = { desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } }
 interface Scene {
   readonly click?: string
-  /** On a phone: the tab to press, and the row in the More sheet when that tab is More. */
   readonly phone?: { tab: string; row?: string }
   readonly railKey?: string
   readonly storage?: Record<string, string>

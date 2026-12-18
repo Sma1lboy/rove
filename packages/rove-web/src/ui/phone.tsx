@@ -3,7 +3,9 @@ import { type ReactNode, type Ref, useLayoutEffect, useRef, useState } from "rea
 import { createStore, useStore } from "../store.ts"
 import { GLASS_HOVER_IN, PRESS, SQUARE_BAR, glass } from "./glass.ts"
 import { haptic } from "./haptic.ts"
-import { PlusGlyph } from "./nav-button.tsx"
+import { EASE_COLORS } from "./motion.tsx"
+import { CountBadge, PlusGlyph } from "./nav-button.tsx"
+import { ICON_BUTTON_DOT } from "./panel.ts"
 export type { PhoneAction }
 import { termKey } from "./shell.ts"
 
@@ -16,7 +18,7 @@ export {
   PhoneGroup,
   PhoneTitle,
 } from "@sma1lboy/rove-ui/phone.tsx"
-import { Icon } from "./icon.tsx"
+import { Icon, type IconName } from "./icon.tsx"
 
 export interface PhoneBarSpec {
   readonly wide?: { label: string; note?: string; onClick: () => void }
@@ -25,7 +27,6 @@ export interface PhoneBarSpec {
 
 const barSpec = createStore<PhoneBarSpec | null>(null)
 
-/** The floating bar at the foot of a phone page: one wide button or one action. */
 export function usePhoneBar(spec: PhoneBarSpec | null): void {
   useLayoutEffect(() => barSpec.set(spec))
   useLayoutEffect(() => () => barSpec.set(null), [])
@@ -63,7 +64,6 @@ function BarContent({ spec }: { spec: PhoneBarSpec }) {
   )
 }
 
-/** Draws the page's bar once the page has slid in; a new label fades over the old one. */
 export function PhoneBarHost({ show }: { show: boolean }) {
   const spec = useStore(barSpec)
   const bar = useRef<HTMLDivElement>(null)
@@ -177,5 +177,41 @@ export function HideKeyboardKey({ label }: { label: string }) {
     >
       <Icon name="keyboard-hide" size="lg" className="mx-auto" />
     </button>
+  )
+}
+
+export interface PhoneTab {
+  readonly id: string
+  readonly label: string
+  readonly icon: IconName
+  readonly active: boolean
+  readonly count?: number
+  readonly dot?: boolean
+  readonly lead?: boolean
+  readonly onClick: () => void
+}
+export const PHONE_TAB_STRIP = "flex h-13.75 flex-none items-center justify-around px-3"
+export function PhoneTabBar({ label, tabs }: { label: string; tabs: readonly PhoneTab[] }) {
+  return (
+    <nav aria-label={label} className={`${PHONE_TAB_STRIP} keyboard:hidden`} data-phone-tabs>
+      {tabs.map((tab) => (
+        <button
+          key={tab.id}
+          type="button"
+          aria-label={tab.label}
+          title={tab.label}
+          aria-current={tab.active ? "page" : undefined}
+          className={`relative grid h-11 w-15 cursor-pointer place-items-center rounded-full ${EASE_COLORS} active:scale-92 motion-reduce:active:scale-none ${tab.active ? "bg-secondary text-foreground" : tab.lead ? "text-primary" : "text-muted-foreground"}`}
+          data-tab={tab.id}
+          onClick={() => {
+            haptic()
+            tab.onClick()
+          }}
+        >
+          <Icon name={tab.icon} size="lg" />
+          {tab.count ? <CountBadge count={tab.count} /> : tab.dot && <span className={ICON_BUTTON_DOT} />}
+        </button>
+      ))}
+    </nav>
   )
 }
