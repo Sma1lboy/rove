@@ -1,5 +1,51 @@
 # Changelog
 
+## 0.9.343
+
+### Patch Changes
+
+- [#3693](https://github.com/Sma1lboy/rove/pull/3693) [`a1376bc`](https://github.com/Sma1lboy/rove/commit/a1376bc336c537beca09b0f73eaa7add27f423a3) **tui · web** IBM Bob sessions get their first message on the `bob chat` command line instead of waiting for the composer and pasting it. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3672](https://github.com/Sma1lboy/rove/pull/3672) [`b3ceaf3`](https://github.com/Sma1lboy/rove/commit/b3ceaf3362f68ef42416a9fa850268eb8411847e) **web** /clear in a bot chat no longer makes the message box fade out and slide back in; only the messages clear and the bot greets again. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3671](https://github.com/Sma1lboy/rove/pull/3671) [`aa1725c`](https://github.com/Sma1lboy/rove/commit/aa1725c984310e0148e6efe50c1bfecf717ea08f) **web** A bot that has never run now resumes a conversation from Earlier conversations on the first click, instead of falling back and needing a second try. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3698](https://github.com/Sma1lboy/rove/pull/3698) [`e3644f2`](https://github.com/Sma1lboy/rove/commit/e3644f2023375eca4ff820f6d99bb76957c77955) **tui · web** The Codex model picker lists the models your installed Codex reports (`codex debug models`): Codex's own models first, then local gateway entries grouped by prefix, falling back to a built-in list if the command fails. Codex effort now offers `ultra`. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3689](https://github.com/Sma1lboy/rove/pull/3689) [`e413402`](https://github.com/Sma1lboy/rove/commit/e413402ca8841f06d6c46358c3fab0a003372352) **tui · web** Crush (`crush`, by Charm) is a contrib engine: it shows up when `crush` is on `PATH`, gets its first message pasted, reports working / waiting for permission / done through its hooks, and a restarted tab reopens the same conversation with `--session`. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3687](https://github.com/Sma1lboy/rove/pull/3687) [`b048d3a`](https://github.com/Sma1lboy/rove/commit/b048d3a8d72b6c5b1dd91d846f1ee635f4fbda2d) **tui · web · cli** Deep Agents Code (`dcode`) is an engine: it shows up when the CLI is on your PATH. Sessions report working, done and waiting for permission through its hooks, a reopened tab resumes its thread, and you can pick a model, start with a first message, and bypass permissions with `--yolo`. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3691](https://github.com/Sma1lboy/rove/pull/3691) [`b6bd824`](https://github.com/Sma1lboy/rove/commit/b6bd824fc6a385f93009c988cf2c3aeb4f467bbb) **tui · web · cli** Gemini CLI sessions report working, done and waiting for permission through its hooks, a reopened tab resumes the same conversation, and multi-repo sessions pass the extra worktrees with `--include-directories`. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3669](https://github.com/Sma1lboy/rove/pull/3669) [`1bd59dd`](https://github.com/Sma1lboy/rove/commit/1bd59ddbe8024ecb9371a9c8abe22f5a2f2333e3) **web** Codex bots in a group now reply and decide in a read-only sandbox with approvals, the shell and MCP servers off, and Antigravity and other ACP bots stay in their ask-first mode with every permission request cancelled; a bot's private chat is unchanged. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3690](https://github.com/Sma1lboy/rove/pull/3690) [`9c1ceab`](https://github.com/Sma1lboy/rove/commit/9c1ceabdcecbe7d480e584710359e0bcd0d189b9) **cli** A Claude bot working on something in a group now sees what others post in that group while it works, at its next tool result, without being woken or asked to reply. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3676](https://github.com/Sma1lboy/rove/pull/3676) [`5ffb2da`](https://github.com/Sma1lboy/rove/commit/5ffb2da2bc92d0f3b24a6190ea453ca308db4ab8) **web · daemon** A Claude bot in a group now keeps one conversation per group and talks there only through messages it chooses to send, so a job can show "on it", a progress note and "done" as separate messages. Its name turns green while it works, "is typing" shows only while a message is being written, and **See work** in the member list shows the files and commands behind it. The work survives a Rove restart, and the bot's private chat is no longer marked busy while it works in a group. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3677](https://github.com/Sma1lboy/rove/pull/3677) [`e4f89e3`](https://github.com/Sma1lboy/rove/commit/e4f89e3fcaea82e01649301f572d9c5b7341d7cc) **web** A group left open on one device now shows a message sent from another device, the bot's work light, its replies and the end of the turn within a few seconds, without clicking or switching windows. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3694](https://github.com/Sma1lboy/rove/pull/3694) [`d7b6e8c`](https://github.com/Sma1lboy/rove/commit/d7b6e8c5cd82c314d14d6efd87413ebbe3eae6c2) **cli** When a Claude bot's group message mentions another bot by name without @, that bot decides on its own whether to join in, and starts working only if it has something to add. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3673](https://github.com/Sma1lboy/rove/pull/3673) [`d0ab20d`](https://github.com/Sma1lboy/rove/commit/d0ab20d7cde7945f1701b903fed63e4a7d6a05cd) **web · daemon** A bot answering in a group now works like its private chat: it can write files, run commands, use its skills and start Rove sessions. When it is set to ask first, the approval card shows under its line in the group and only you can answer it. Stop ends the bot and every command it started, even before it has written anything. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3679](https://github.com/Sma1lboy/rove/pull/3679) [`548730f`](https://github.com/Sma1lboy/rove/commit/548730f74699da92352585269c381809ac615452) **cli** A Claude bot in a group can look up the group and its history, call another bot in, use the board, post files and images it made, start a session and check on it, with `rove api group-*`. Bots write `MEMORY.md` through `rove api memory-add` and `memory-save`, so a group and the private chat no longer overwrite each other. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3688](https://github.com/Sma1lboy/rove/pull/3688) [`82cddc8`](https://github.com/Sma1lboy/rove/commit/82cddc852a69fac4f02fce5c4ca0d12d7ae30297) **daemon** Mistral Vibe (`vibe`) is a catalog engine: it shows up when `vibe` is on `PATH`, takes a model, a thinking level and a first message, reports turns through `~/.vibe/hooks.toml`, shows an approval wait as blocked, and resumes the same conversation after a restart. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3670](https://github.com/Sma1lboy/rove/pull/3670) [`95a6105`](https://github.com/Sma1lboy/rove/commit/95a61052487e12c2b65b48a2afa12dfe37989b0c) **web** A new session no longer shows "No open tabs in this session" while its engine is starting. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3692](https://github.com/Sma1lboy/rove/pull/3692) [`d830879`](https://github.com/Sma1lboy/rove/commit/d8308792697307047753e174a497730849e60201) **tui · web · cli** OMP sessions accept the `auto` thinking level, start under a session id Rove picks (`--session-id`) so resume finds the right conversation, and receive a multi-repo session's extra directories through `--add-dir`. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3695](https://github.com/Sma1lboy/rove/pull/3695) [`55ddad1`](https://github.com/Sma1lboy/rove/commit/55ddad180a54459229005e45a32952288d6dfbe9) **web** On a phone, a new setting (Settings → General → Hide the engine's input box, off by default) tucks the input box of Claude Code, Antigravity and Codex under Rove's message box, so the terminal shows only the conversation. It comes back when the engine shows a menu or its own box has text. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3678](https://github.com/Sma1lboy/rove/pull/3678) [`7136794`](https://github.com/Sma1lboy/rove/commit/71367940823535680483d7fa75789eb878eb8255) **web** Polish core web and phone user journeys: Escape dismissal from New Session, transcript scroll and terminal focus preservation across Chat/Terminal and session switches, Stop button reachability while typing, zero-CLS side-panel snapping with readable 3-column widths and dark-safe HTML previews, browser Cmd+K Spotlight ranking and recent sessions, Inbox keyboard focus handoff, Settings inline Escape, and phone composer/sheet ergonomics. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3667](https://github.com/Sma1lboy/rove/pull/3667) [`54eba9f`](https://github.com/Sma1lboy/rove/commit/54eba9fa6b9b5cc5208ea59c72778339035c53d8) **web** Picking several sessions with Shift or Cmd no longer shifts the session list down; the Archive button now floats at the bottom of the list. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3700](https://github.com/Sma1lboy/rove/pull/3700) [`3e83812`](https://github.com/Sma1lboy/rove/commit/3e838126f3e6bfab237cdc0f2e5242505b1f9519) **web** A session terminal that drew before JetBrains Mono finished loading switches to it once it loads, instead of sometimes staying in the fallback font (Menlo). — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.342
 
 ### Patch Changes
