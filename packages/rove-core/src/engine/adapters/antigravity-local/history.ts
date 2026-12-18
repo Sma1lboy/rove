@@ -94,7 +94,6 @@ interface AntigravityState {
   woke?: boolean
 }
 
-// agy runs a new turn on its own when a system message lands after its last turn ended.
 function push(state: AntigravityState, message: Message): void {
   state.messages.push(state.woke ? { ...message, scheduled: true } : message)
   state.woke = false

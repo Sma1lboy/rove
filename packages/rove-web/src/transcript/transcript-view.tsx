@@ -326,7 +326,8 @@ export function TranscriptView({
 
   const older = async () => {
     const el = thread.current
-    if (el) anchor.current = { height: el.firstElementChild?.clientHeight ?? 0, top: el.scrollTop, first: entries[0]?.index }
+    if (el)
+      anchor.current = { height: el.firstElementChild?.clientHeight ?? 0, top: el.scrollTop, first: entries[0]?.index }
     await loader.loadOlder()
   }
   const canOlder = !!ready?.older && !loader.paging

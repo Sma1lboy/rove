@@ -29,7 +29,8 @@ export function quietStart(n: number): void {
 export const quietEnd = (): number => add("assistant", [{ type: "text", text: "[quiet]" }])
 
 for (let turn = 1; turn <= LONG_CHAT.turns; turn++) {
-  if (turn === Math.ceil(LONG_CHAT.turns / 2) + 1) for (let n = 1; n <= quiet; n++) {
+  if (turn === Math.ceil(LONG_CHAT.turns / 2) + 1)
+    for (let n = 1; n <= quiet; n++) {
       quietStart(n)
       quietEnd()
     }

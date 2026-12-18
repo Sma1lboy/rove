@@ -133,8 +133,8 @@ export function quietTurns(entries: readonly Entry[]): Set<number> {
   const quiet = new Set<number>()
   let turn: Entry[] | null = null
   const close = () => {
-    const last = turn?.findLast((entry) => entry.role === "assistant" && entry.text.trim() !== "")
-    if (turn && last && saysQuiet(last.text)) for (const entry of turn) quiet.add(entry.index)
+    const said = turn?.filter((entry) => entry.role === "assistant" && entry.text.trim() !== "").at(-1)
+    if (turn && said && saysQuiet(said.text)) for (const entry of turn) quiet.add(entry.index)
     turn = null
   }
   for (const entry of entries) {

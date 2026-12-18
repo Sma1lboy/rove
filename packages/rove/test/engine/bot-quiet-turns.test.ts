@@ -8,9 +8,7 @@ import { EMPTY, type RawMessage, addPage, visibleEntries } from "../../../rove-w
 
 const jsonl = (rows: object[]) => rows.map((row) => JSON.stringify(row)).join("\n")
 const shown = (messages: readonly Message[]) =>
-  visibleEntries(addPage(EMPTY, messages as RawMessage[], 0)).map(
-    (e) => e.text || e.tools.map((t) => t.name).join(),
-  )
+  visibleEntries(addPage(EMPTY, messages as RawMessage[], 0)).map((e) => e.text || e.tools.map((t) => t.name).join())
 const CHECKIN = "[check-in] Nobody wrote this and the owner does not see it."
 
 describe("a turn the owner did not start and the bot ended quiet leaves nothing in its chat", () => {
@@ -27,10 +25,19 @@ describe("a turn the owner did not start and the bot ended quiet leaves nothing 
       payload: { type: "message", role, content: [{ type: "output_text", text }], ...(phase && { phase }) },
     })
     const run = (s: number, id: string) => [
-      { timestamp: at(s), type: "response_item", payload: { type: "custom_tool_call", call_id: id, name: "exec", input: "ls" } },
-      { timestamp: at(s), type: "response_item", payload: { type: "custom_tool_call_output", call_id: id, output: "ok" } },
+      {
+        timestamp: at(s),
+        type: "response_item",
+        payload: { type: "custom_tool_call", call_id: id, name: "exec", input: "ls" },
+      },
+      {
+        timestamp: at(s),
+        type: "response_item",
+        payload: { type: "custom_tool_call_output", call_id: id, output: "ok" },
+      },
     ]
-    const goal = '<codex_internal_context source="goal">\nContinue working toward the active thread goal.\n</codex_internal_context>'
+    const goal =
+      '<codex_internal_context source="goal">\nContinue working toward the active thread goal.\n</codex_internal_context>'
     const raw = jsonl([
       started(1, null),
       say(2, "user", "hi"),
@@ -73,7 +80,10 @@ describe("a turn the owner did not start and the bot ended quiet leaves nothing 
 
   it("Claude: a background task finishing, and a Rove routine or peer message", () => {
     const user = (content: string, extra = {}) => ({ type: "user", message: { role: "user", content }, ...extra })
-    const reply = (text: string) => ({ type: "assistant", message: { role: "assistant", content: [{ type: "text", text }] } })
+    const reply = (text: string) => ({
+      type: "assistant",
+      message: { role: "assistant", content: [{ type: "text", text }] },
+    })
     const raw = jsonl([
       user("hi"),
       reply("hello"),
