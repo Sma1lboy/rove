@@ -20,6 +20,7 @@ export const CONTRIB_ENGINE_IDS: readonly string[] = [
   "codebuddy",
   "vibe",
   "crush",
+  "dcode",
 ]
 
 export const modEngineMap = new Map<string, unknown>()
