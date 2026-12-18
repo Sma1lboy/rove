@@ -34,8 +34,8 @@ describe("routine engine pins", () => {
     })
     const runtime = stubRuntime()
     await expect(
-      invokeVerb("routine-update", ["--id", "r1", "--effort", "ultra"], { client, runtime }),
-    ).rejects.toThrow(/does not accept effort level "ultra"/)
+      invokeVerb("routine-update", ["--id", "r1", "--effort", "persistent"], { client, runtime }),
+    ).rejects.toThrow(/does not accept effort level "persistent"/)
     await invokeVerb("routine-update", ["--id", "r1", "--effort", "xhigh"], { client, runtime })
     expect(client.requests.find((r) => r.name === "automation.update")?.payload).toEqual({ id: "r1", effort: "xhigh" })
   })
