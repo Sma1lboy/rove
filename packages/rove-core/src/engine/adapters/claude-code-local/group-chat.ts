@@ -6,6 +6,8 @@ import { z } from "zod"
 import { shareFiles } from "../../../bots/group-files.ts"
 import {
   changeMemberSession,
+  openTurns,
+  peerNews,
   readMemberSession,
   runsInSession,
   takeWakes,
@@ -13,7 +15,7 @@ import {
   wakeMember,
   watchWants,
 } from "../../../bots/group-session.ts"
-import { postBotMessage, readThread } from "../../../bots/group-store.ts"
+import { postBotMessage, readGroup, readThread } from "../../../bots/group-store.ts"
 import { type BotGroup, GROUP_FILES, type GroupFault, type GroupMember, groupMentions } from "../../../bots/group.ts"
 import { botHome, getBot } from "../../../bots/store.ts"
 import { chosenMode, headlessModePath } from "../../headless/kept-mode.ts"
@@ -110,6 +112,22 @@ export function groupSessionHooks(groupId: string, host: HeadlessHost) {
   const bot = getBot(me.id)
   let run = randomUUID()
   const calls: string[] = []
+  let since = Number.POSITIVE_INFINITY
+  let open: number[] = []
+  const news =
+    (event: "PostToolUse" | "PostToolUseFailure"): HookCallback =>
+    async (input) => {
+      if ((input as { agent_id?: string }).agent_id) return {}
+      try {
+        if (!open.length && readGroup(groupId).seq <= since) return {}
+        const got = peerNews(groupId, me, since, open)
+        since = got.since
+        open = got.open
+        return got.news ? { hookSpecificOutput: { hookEventName: event, additionalContext: got.news } } : {}
+      } catch {
+        return {}
+      }
+    }
   const chat = tool(
     "chat",
     "Post one finished message to the group chat. This is the only way anyone in the group sees what you say.",
@@ -150,12 +168,18 @@ export function groupSessionHooks(groupId: string, host: HeadlessHost) {
           hooks: [guardSharedFiles(bot ? botHome(bot.id) : process.cwd())],
         },
       ],
+      PostToolUse: [{ hooks: [news("PostToolUse")] }],
+      PostToolUseFailure: [{ hooks: [news("PostToolUseFailure")] }],
     },
   }
   let session: Session | null = null
   let mode: HeadlessMode | null = null
   const turnStart = () => {
     run = randomUUID()
+    try {
+      since = readGroup(groupId).seq
+      open = openTurns(groupId)
+    } catch {}
   }
   const chatStarted = (id: string | undefined) => {
     if (id) calls.push(id)

@@ -15,8 +15,8 @@ import { roveCliInvocation } from "../lib/node/process/invocation.ts"
 import { quoteShellArg, quoteShellArgv } from "../lib/pure/shell-command.ts"
 import { groupDraftDir, prepareDraft } from "./group-member.ts"
 import { publicMessages, speaker } from "./group-public.ts"
-import { groupDir, lockedGroup, readThread, scanTurns } from "./group-store.ts"
-import { type BotGroup, type GroupMember, type GroupRun, type GroupTurn, excerpt } from "./group.ts"
+import { groupDir, lockedGroup, readGroup, readThread, readTurn, scanTurns } from "./group-store.ts"
+import { type BotGroup, type GroupMember, type GroupRun, type GroupTurn, excerpt, groupBusy } from "./group.ts"
 import { botEngine, botEngineFlags } from "./session.ts"
 import { type BotRecord, botsDir, listBots } from "./store.ts"
 
@@ -57,7 +57,9 @@ export function changeMemberSession(
   change: (now: MemberSession) => MemberSession,
 ): MemberSession {
   return lockedGroup(groupId, () => {
-    const next = change(readMemberSession(groupId, taskId))
+    const now = readMemberSession(groupId, taskId)
+    const next = change(now)
+    if (next === now) return now
     const path = sessionFile(groupId, taskId)
     mkdirSync(join(groupDir(groupId), "sessions"), { recursive: true, mode: 0o700 })
     writeFileSync(`${path}.tmp`, JSON.stringify(next), { mode: 0o600 })
@@ -112,14 +114,19 @@ export function catchUp(
   wants: readonly Wake[],
 ): { text: string; heard: string[] } {
   const known = new Set(heard)
+  const asked = new Set(wants.filter((w) => w.called).map((w) => w.seq))
+  const named = new Map(wants.filter((w) => !w.called).map((w) => [w.seq, w.from]))
   const fresh: Said[] = []
   scanTurns(group.id, group.seq, -1, (turn, seq) => {
     if (group.seq - seq >= SCAN) return false
-    if (turn && !turn.thread) fresh.unshift(...said(turn, member.taskId).filter((x) => !known.has(x.ref)))
+    if (turn && !turn.thread)
+      fresh.unshift(
+        ...said(turn, member.taskId).filter(
+          (x) => !known.has(x.ref) || (!x.ref.includes(".") && (asked.has(x.seq) || named.has(x.seq))),
+        ),
+      )
     return true
   })
-  const asked = new Set(wants.filter((w) => w.called).map((w) => w.seq))
-  const named = new Map(wants.filter((w) => !w.called).map((w) => [w.seq, w.from]))
   const late = fresh.length - CATCH_UP
   const told = fresh.filter((x, i) => i >= late || asked.has(x.seq) || named.has(x.seq))
   const lines = told.map((x) => {
@@ -136,6 +143,53 @@ export function catchUp(
     text: `[Group "${group.name}" — messages you have not seen]\n${lines.join("\n")}\n\n${cue}`,
     heard: [...heard, ...told.map((x) => x.ref)].slice(-HEARD),
   }
+}
+
+export function openTurns(groupId: string): number[] {
+  const group = readThread(groupId).group
+  const open: number[] = []
+  scanTurns(group.id, group.seq, -1, (turn, seq) => {
+    if (group.seq - seq >= SCAN) return false
+    if (turn && groupBusy(turn)) open.push(seq)
+    return true
+  })
+  return open
+}
+
+export interface PeerNews {
+  readonly news: string
+  readonly since: number
+  readonly open: number[]
+}
+
+export function peerNews(groupId: string, member: GroupMember, since: number, open: readonly number[]): PeerNews {
+  let got: PeerNews = { news: "", since, open: [...open] }
+  changeMemberSession(groupId, member.taskId, (s) => {
+    const group = readGroup(groupId)
+    if (!group.members.some((m) => m.taskId === member.taskId)) return s
+    const known = new Set(s.heard ?? [])
+    const waking = new Set((s.wants ?? []).map((w) => w.seq))
+    const seqs = [...open.filter((seq) => seq <= since)]
+    for (let seq = Math.max(since + 1, group.seq - SCAN + 1); seq <= group.seq; seq++) seqs.push(seq)
+    const still: number[] = []
+    const fresh: Said[] = []
+    for (const seq of seqs) {
+      let turn: GroupTurn
+      try {
+        turn = readTurn(groupId, seq)
+      } catch {
+        continue
+      }
+      if (groupBusy(turn)) still.push(seq)
+      if (!turn.thread && !waking.has(seq)) fresh.push(...said(turn, member.taskId).filter((x) => !known.has(x.ref)))
+    }
+    const text = fresh.length
+      ? `[Group "${group.name}" — posted while you were working. Background: nobody asked you; carry on, and use it only where it helps]\n${fresh.map((x) => x.text).join("\n")}`
+      : ""
+    got = { news: text, since: group.seq, open: still }
+    return fresh.length ? { ...s, heard: [...(s.heard ?? []), ...fresh.map((x) => x.ref)].slice(-HEARD) } : s
+  })
+  return got
 }
 
 async function openSession(group: BotGroup, bot: BotRecord, member: GroupMember, native?: string): Promise<void> {

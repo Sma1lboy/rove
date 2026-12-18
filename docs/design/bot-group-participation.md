@@ -817,6 +817,15 @@ The owner's words: give a group bot the tools to look up the group, call a peer,
 
 Measured in a throwaway sandbox with real Claude (Sonnet 5.5): a bot ran `group-info`, `group-board-add`, `group-call` (the peer woke and answered), `memory-add` twice (the second skipped), started a session with `rove api add` and read its result with `group-tasks`, and posted a PNG it drew, shown at 1440 and 390. The same commands run with a copied `ROVE_TASK_ID`/`ROVE_TAB_ID` from outside the session, and `group-info` from the bot's private chat, were refused. A direct Write to `MEMORY.md` was denied; a `memory-save` whose file changed during a 45 s sleep returned `MEMORY_CHANGED` and kept both texts. Two groups and the private chat kept three codes apart across a mid-run stop and a bridge restart. On the three benchmark messages, equally warm (both first calls read 13,392 cached tokens), the estimate went from $0.147 to $0.151: cache writes 21,114 → 21,564 tokens, cache reads 199,680 → 202,272, first visible reply 3.0 s → 2.9 s.
 
+## Round 21: a working bot hears the group
+
+The owner's words: a bot in the middle of a job should see that another bot has just said something in the group.
+
+- The group session adds `PostToolUse` and `PostToolUseFailure` hooks. Each returns `additionalContext` with this group's public messages that are new since the run's first message, not the bot's own, not status lines or threads, and not yet in `heard`. They are added to `heard` in the same locked write, so parallel tool calls and the next catch-up never repeat them. Calls from a subagent (`agent_id` set) take nothing, so the main thread gets them.
+- Turns still open when the run starts are re-read until they settle, so a reply another engine appends to an older turn arrives too. Turns with no change are not scanned again; a hook with nothing new reads only the group file.
+- A message that has a wake waiting for this bot is left to `takeWants`, and the catch-up now lists a message that wakes the bot even if a hook already showed it, so the "asks you" mark is never lost. Hooks only run during a run: an idle session gets nothing, no turn is started and no wake is counted.
+- `changeMemberSession` no longer rewrites the file when nothing changed, which also stops `takeWants` from waking its own watcher.
+
 [c-route]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-routing.ts#L85-L155
 [c-proj-ctx]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-projection.ts#L44-L113
 [c-proj]: https://github.com/CodeFox-Repo/Convera/blob/8d3307fe951da141e9787c9e2ded63fade0c0999/packages/app/src/renderer/libs/agent-projection.ts#L217-L260

@@ -58,7 +58,7 @@ function stored(id: string): BotGroup {
   return JSON.parse(readFileSync(meta(id), "utf8"))
 }
 
-function readGroup(id: string): BotGroup {
+export function readGroup(id: string): BotGroup {
   const group = existsSync(meta(id)) ? stored(id) : null
   if (!group || group.dissolved) throw new Error("Unknown group")
   return group
@@ -106,7 +106,7 @@ interface SavedTurn extends GroupTurn {
   readonly deadline: number
 }
 
-function readTurn(id: string, seq: number): GroupTurn {
+export function readTurn(id: string, seq: number): GroupTurn {
   const { pid, deadline, ...turn }: SavedTurn = JSON.parse(readFileSync(file(id, seq), "utf8"))
   if (!groupBusy(turn)) return turn
   try {
