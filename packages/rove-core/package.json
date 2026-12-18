@@ -308,6 +308,7 @@
     "./engine/opencode-local/*": "./src/engine/adapters/opencode-local/*",
     "./engine/pi-local/*": "./src/engine/adapters/pi-local/*",
     "./engine/qodercli-local/*": "./src/engine/adapters/qodercli-local/*",
+    "./engine/vibe-local/*": "./src/engine/adapters/vibe-local/*",
     "./*": "./src/*"
   },
   "scripts": {

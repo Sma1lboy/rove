@@ -24,6 +24,7 @@ Each session has its own worktree and branch. Additional tabs in the same sessio
 | Qoder CLI | `qodercli` | Binary only | Hooks + screen | — | `low`–`max` | `--model` |
 | Qwen Code | `qwen` | Binary only | Hooks + screen | — | — | `--model` |
 | CodeBuddy Code | `codebuddy` | Binary only | Hooks + screen | — | `minimal`–`max` | `--model` |
+| Mistral Vibe | `vibe` | Binary only | Hooks + screen | — | `off`–`max` | `--model` |
 | Droid, Devin, Grok, Hermes | contrib | Binary only | Screen + hook | — | — | — |
 | Kilo | `kilo` | Binary only | Screen + plugin | — | — | — |
 | MastraCode | `mastracode` | Binary only | Hooks | — | — | — |
@@ -33,7 +34,7 @@ Each session has its own worktree and branch. Additional tabs in the same sessio
 
 - **Claude Code** is the default engine. To leave subscription credentials to the CLI, run `rove config` and set `"usage.claudeQuota": false` in the top-level JSON object. This stops background and rate-limit probes for the default account and every Claude profile. The quota probe skips the keychain, credential files and `/api/oauth/usage`. Claude sessions still work, but Claude quota disappears on the next refresh and automatic quota resumes are skipped. Set the key to `true` (the default) to restore checks.
 - **Codex** reports quota from its local rollout logs. The model picker includes `gpt-6.3-astra`. Leave the model unset to use your local Codex default, including when comparing engines in the web app.
-- **Contrib engines** (`antigravity`, `opencode`, `cursor`, `grok`, `droid`, `amp`, `devin`, `qodercli`, `cline`, `kiro`, `maki`, `gemini`, `hermes`, `kilo`, `mastracode`, `qwen`, `codebuddy`) appear automatically when their binary is on `PATH`. They provide launch commands and activity badges without account detection or history.
+- **Contrib engines** (`antigravity`, `opencode`, `cursor`, `grok`, `droid`, `amp`, `devin`, `qodercli`, `cline`, `kiro`, `maki`, `gemini`, `hermes`, `kilo`, `mastracode`, `qwen`, `codebuddy`, `vibe`) appear automatically when their binary is on `PATH`. They provide launch commands and activity badges without account detection or history.
 - **IBM Bob** launches as `bob chat --trust` with pasted first messages. Restarting a Bob tab starts a new conversation rather than resuming.
 - **Images in a new local session** go directly into the first message for Claude Code, Codex and Antigravity. Codex receives one `--image` per attachment. Claude Code and Antigravity receive each image through terminal paste. Rove waits for the attachment count before sending the message. If a startup dialog blocks input or the CLI does not confirm an image, check the terminal before retrying. PDFs, other files and engines without image support keep file references. Engine adapters opt in through `EngineCapabilities.firstPromptImages` with an argument builder or a terminal readiness check (zero for the empty composer, then the number attached).
 - **GitHub Copilot**, **Antigravity** (text only), **Qoder CLI** and **Qwen Code** receive their first prompt via `-i <prompt>`. **OpenCode** and **Kilo** paste the first prompt after launch (waiting up to 20 s for startup dialogs to clear).

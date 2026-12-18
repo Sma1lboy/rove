@@ -10,6 +10,7 @@ import { MastracodeHookAdapter } from "../adapters/mastracode-local/hook-adapter
 import { OpencodeFamilyHookAdapter } from "../adapters/opencode-local/hook-adapter.ts"
 import { opencodeUsageLog } from "../adapters/opencode-local/usage-log.ts"
 import { QodercliHookAdapter } from "../adapters/qodercli-local/hook-adapter.ts"
+import { VibeHookAdapter, vibeHome } from "../adapters/vibe-local/hook-adapter.ts"
 import { ClaudeStyleHookAdapter, claudeStyleConfigDir } from "../hooks/claude-style-hook-adapter.ts"
 import { CONTRIB_ENGINE_IDS, modEngineIds, modEngineMap } from "../routing/mod-engine-ids.ts"
 import {
@@ -125,6 +126,7 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
       new ClaudeStyleHookAdapter("codebuddy", () => claudeStyleConfigDir("CODEBUDDY_CONFIG_DIR", ".codebuddy")),
     skillsDir: () => skillsDirUnder(claudeStyleConfigDir("CODEBUDDY_CONFIG_DIR", ".codebuddy")),
   },
+  vibe: { ...S.vibe!, createHookAdapter: () => new VibeHookAdapter(), skillsDir: () => skillsDirUnder(vibeHome()) },
 }
 
 export function contribEngineEntry(id: string, base: EngineRegistryEntry): EngineRegistryEntry {

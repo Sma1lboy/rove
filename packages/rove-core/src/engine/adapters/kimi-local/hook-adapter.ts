@@ -1,10 +1,8 @@
 import { existsSync } from "node:fs"
-import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
 import { roveHookInvocation } from "@sma1lboy/rove-core/lib/invocation.ts"
 import { quoteShellArgv } from "@sma1lboy/rove-core/lib/shell-command.ts"
-import { parse as parseToml } from "smol-toml"
 import { userHome, vendorConfigHome } from "../../core/vendor-home.ts"
 import type { EngineHookAdapter, EngineSessionRef } from "../../hooks/hook-adapter.ts"
 import {
@@ -12,9 +10,15 @@ import {
   type HookEditOutcome,
   type HookEventSpec,
   hookCommandQuoting,
-  isRoveHook,
   roveHookArgs,
 } from "../../hooks/json-hooks.ts"
+import {
+  appendTomlHookBlock,
+  editTomlConfig,
+  isRoveTomlHookTable,
+  removeTomlHookBlock,
+  wrapTomlHookBlock,
+} from "../../hooks/toml-hook-block.ts"
 
 export const KIMI_HOOK_EVENT_MAP: readonly HookEventSpec[] = [
   { event: "SessionStart", verb: "session-start" },
@@ -35,8 +39,6 @@ export const KIMI_HOOK_EVENT_MAP: readonly HookEventSpec[] = [
 
 export const ROVE_KIMI_HOOK_EVENTS: readonly string[] = [...new Set(KIMI_HOOK_EVENT_MAP.map((e) => e.event))]
 
-const BLOCK_BEGIN = "# >>> rove hooks"
-const BLOCK_END = "# <<< rove hooks"
 const HOOK_TIMEOUT_SECONDS = 10
 
 export function kimiConfigPath(home: string = userHome()): string {
@@ -47,7 +49,7 @@ export function renderKimiHookBlock(
   inv: readonly string[] = roveHookInvocation(),
   opts: { toolEvents?: boolean } = {},
 ): string {
-  const lines: string[] = [BLOCK_BEGIN]
+  const lines: string[] = []
   for (const spec of KIMI_HOOK_EVENT_MAP) {
     if (!opts.toolEvents && GATED_TOOL_VERBS.has(spec.verb)) continue
     const command = quoteShellArgv([...inv, "hook", spec.verb, ...roveHookArgs("kimi")], hookCommandQuoting())
@@ -58,46 +60,13 @@ export function renderKimiHookBlock(
     lines.push(`timeout = ${HOOK_TIMEOUT_SECONDS}`)
     lines.push("")
   }
-  lines.push(BLOCK_END)
-  return lines.join("\n")
+  return wrapTomlHookBlock(lines)
 }
 
 const KIMI_HOOK_VERBS: readonly string[] = KIMI_HOOK_EVENT_MAP.map((spec) => spec.verb)
 
-function isRoveHookTable(body: readonly string[]): boolean {
-  try {
-    const doc = parseToml(["[[hooks]]", ...body].join("\n"))
-    return Array.isArray(doc.hooks) && isRoveHook(doc.hooks[0], KIMI_HOOK_VERBS)
-  } catch {
-    return false
-  }
-}
-
 export function removeKimiHookBlock(content: string): string {
-  const lines = content.split("\n")
-  const out: string[] = []
-  let removed = false
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] ?? ""
-    const trimmed = line.trim()
-    if (trimmed === BLOCK_BEGIN || trimmed === BLOCK_END) {
-      removed = true
-      continue
-    }
-    if (trimmed === "[[hooks]]") {
-      let end = i + 1
-      while (end < lines.length && !/^\s*(\[|#|$)/.test(lines[end] ?? "")) end++
-      if (isRoveHookTable(lines.slice(i + 1, end))) {
-        removed = true
-        i = end - 1
-        continue
-      }
-    }
-    if (removed && trimmed === "" && (out.length === 0 || out[out.length - 1] === "")) continue
-    removed = false
-    out.push(line)
-  }
-  return out.join("\n")
+  return removeTomlHookBlock(content, (body) => isRoveTomlHookTable(body, KIMI_HOOK_VERBS))
 }
 
 export function mergeKimiHooks(
@@ -107,10 +76,7 @@ export function mergeKimiHooks(
   opts: { toolEvents?: boolean } = {},
 ): string {
   const base = removeKimiHookBlock(content)
-  if (!install) return base
-  const trimmed = base.replace(/\n+$/, "")
-  const lead = trimmed.length > 0 ? `${trimmed}\n\n` : ""
-  return `${lead}${renderKimiHookBlock(inv, opts)}\n`
+  return install ? appendTomlHookBlock(base, renderKimiHookBlock(inv, opts)) : base
 }
 
 function kimiFailureDetail(payload: Record<string, unknown>): EngineActivityDetail {
@@ -172,19 +138,4 @@ export class KimiHookAdapter implements EngineHookAdapter {
   async removeWorktreeSyncHook(): Promise<void> {}
 
   async removeWorktreeWatchHook(): Promise<void> {}
-}
-
-async function editTomlConfig(path: string, transform: (current: string) => string): Promise<void> {
-  try {
-    let current = ""
-    try {
-      current = await readFile(path, "utf8")
-    } catch (error) {
-      if (!(error && typeof error === "object" && "code" in error && error.code === "ENOENT")) return
-    }
-    const next = transform(current)
-    if (next === current) return
-    await mkdir(dirname(path), { recursive: true })
-    await writeFile(path, next)
-  } catch {}
 }
