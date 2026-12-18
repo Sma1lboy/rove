@@ -59,6 +59,7 @@ import {
   MASTRACODE,
   OPENCODE,
   QODERCLI,
+  VIBE,
 } from "../screen/contrib-screen-manifests.ts"
 import type { EngineScreenManifest } from "../screen/screen-state.ts"
 import type { EngineRegistryEntry } from "./registry.ts"
@@ -429,6 +430,21 @@ export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
       sessionControlFlags: ["--session-id", "-r", "--resume", "-c", "--continue", "--fork-session"],
       resumeArgv: (base, id) => [...base, "--resume", id],
       forkArgv: (base, sourceId) => [...base, "--resume", sourceId, "--fork-session"],
+    },
+  },
+  vibe: {
+    displayName: "Mistral Vibe",
+    defaultCommand: ["vibe"],
+    installCommand: "uv tool install --python 3.14 mistral-vibe",
+    screenManifest: VIBE,
+    modelArgv: (base, model) => [...base, "--model", model],
+    effortLevels: ["off", "low", "medium", "high", "xhigh", "max"],
+    effortArgv: (base, level) => [...base, "--thinking", level],
+    permissionBypass: bypassFlag("--auto-approve", "--yolo", "--approval-policy", "--smart-approve"),
+    sessionIdentity: {
+      pinFlag: "--session-id",
+      sessionControlFlags: ["--session-id", "-c", "--continue", "--resume"],
+      resumeArgv: (base, id) => [...base, "--resume", id],
     },
   },
 }

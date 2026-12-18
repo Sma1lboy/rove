@@ -195,3 +195,10 @@ export const CODEBUDDY: EngineScreenManifest = {
     { state: "working", any: ["esc to interrupt"] },
   ],
 }
+
+export const VIBE: EngineScreenManifest = {
+  rules: [
+    { state: "blocked", all: ["enter select", "esc reject"], any: ["permission for the", "allow once"] },
+    { state: "working", any: ["esc/ctrl+c to interrupt"] },
+  ],
+}

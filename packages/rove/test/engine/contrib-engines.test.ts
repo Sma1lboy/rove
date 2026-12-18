@@ -1,4 +1,5 @@
 import { CONTRIB_ENGINES, CONTRIB_ENGINE_IDS } from "@sma1lboy/rove-core/engine/contrib-engines.ts"
+import { engineResumeArgv, withPinnedSessionId } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import { classifyScreen } from "@sma1lboy/rove-core/engine/screen-state.ts"
 import { isBuiltinVendor } from "@sma1lboy/rove-core/types/vendor.ts"
@@ -64,6 +65,31 @@ describe("contrib engine catalog", () => {
 
   it.each(Object.entries(CONTRIB_ENGINES))("%s's manifest declares blocked rules before working rules", (_id, spec) => {
     expect(spec.screenManifest.rules.map((r) => r.state).join(" ")).not.toMatch(/working.*blocked/)
+  })
+
+  it("vibe 3.2.4 keeps a positional prompt interactive, pins and resumes by uuid, and reads its real screens", () => {
+    const vibe = engineEntry("vibe")
+    expect(vibe.firstMessageArgv).toBeUndefined()
+    expect(vibe.modelArgv?.(["vibe"], "devstral")).toEqual(["vibe", "--model", "devstral"])
+    expect(vibe.effortArgv?.(["vibe"], "high")).toEqual(["vibe", "--thinking", "high"])
+    const pinned = withPinnedSessionId(["vibe"], "vibe", () => "11111111-2222-4333-8444-555555555555")
+    expect(pinned.argv).toEqual(["vibe", "--session-id", "11111111-2222-4333-8444-555555555555"])
+    expect(withPinnedSessionId(["vibe", "-c"], "vibe").sessionId).toBeNull()
+    expect(engineResumeArgv(["vibe"], "vibe", "s1")).toEqual(["vibe", "--resume", "s1"])
+
+    const screen = vibe.screenManifest!
+    expect(classifyScreen(screen, "  Hello\n ⢲ Generating… (1s Esc/Ctrl+C to interrupt)   ⌕ search\n>")).toBe("working")
+    const approval = [
+      "□ Running echo hi > /tmp/ran.txt",
+      " ⠲ Running command… (0s)",
+      "│ Permission for the file_system.bash tool (shell syntax requiring approval: redirection) │",
+      "│   1. Allow once │",
+      "│ ↑↓/jk navigate  Enter select  Esc reject │",
+    ].join("\n")
+    expect(classifyScreen(screen, approval)).toBe("blocked")
+    expect(classifyScreen(screen, "  Hello from the mock model.\n  ⌕ search\n mock[off] · accept edits\n>")).not.toBe(
+      "working",
+    )
   })
 
   it("classifies opencode 0.6.3's real working and resting footers", () => {

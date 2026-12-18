@@ -145,6 +145,7 @@ export const RESERVED_ENGINE_IDS: readonly string[] = [
   "mastracode",
   "qwen",
   "codebuddy",
+  "vibe",
 ]
 
 export function modManifestPath(root: string): string | null {
