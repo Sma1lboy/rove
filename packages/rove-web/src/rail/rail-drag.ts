@@ -2,6 +2,7 @@ import type { CSSProperties, DragEvent, HTMLAttributes } from "react"
 import { useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
+import { whenDragEnds } from "../lib/drag-end.ts"
 import { useDropSettle } from "../lib/drop-settle.ts"
 import type { AppModel } from "../model.ts"
 import { tc } from "../shell/tui-copy.ts"
@@ -39,6 +40,7 @@ interface Drag {
   readonly to: TaskRow
   readonly side: DropSide
   readonly project: boolean
+  readonly landed?: true
 }
 
 let blank: HTMLImageElement | null = null
@@ -232,8 +234,8 @@ export function useRowDrag(
           side: "above",
           project: current.kind === "project",
         })
+        whenDragEnds(() => live.current && set(null))
       },
-      onDragEnd: () => live.current && set(null),
     }
     dragCache.current.set(rowId, next)
     return next
@@ -257,6 +259,7 @@ export function useRowDrag(
       if (!now) return
       e.preventDefault()
       live.current = null
+      setDrag({ ...now, landed: true })
       land.current = () => setDrag(null)
       commitRowDrop(model, tasks, now, latest.current.pinsOnly, latest.current.tasks, settle, land.current)
     },
@@ -270,10 +273,10 @@ export function useRowDrag(
       const now = matched ? drag : null
       shown.current = now ? previewDrop(rows, now.fromRow, now.toRow, now.side) : rows
       const by = now ? previewShifts(rows, shown.current, slots.current) : new Map<string, number>()
-      const from = now ? rows.findIndex((row) => row.id === now.fromRow) : -1
+      const from = now && !now.landed ? rows.findIndex((row) => row.id === now.fromRow) : -1
       const lifted = new Set(from < 0 ? [] : rows.slice(from, blockEnd(rows, from)).map((row) => row.id))
       return {
-        dragging: now?.fromRow ?? null,
+        dragging: now && !now.landed ? now.fromRow : null,
         place: (row: NavRow): RowPlace => {
           const dy = by.get(row.id)
           return {

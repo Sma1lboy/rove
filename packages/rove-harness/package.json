@@ -17,6 +17,7 @@
     "e2e:controls": "bun e2e/web-controls.ts",
     "e2e:overlays": "bun e2e/web-overlays.ts",
     "e2e:rail-pick": "bun e2e/web-rail-pick.ts",
+    "e2e:rail-drag": "bun e2e/web-rail-drag.ts",
     "e2e:chat-open": "bun e2e/web-chat-open.ts",
     "e2e:bot-return": "bun e2e/web-bot-return.ts",
     "e2e:bot-asks": "bun e2e/web-bot-asks.ts",
