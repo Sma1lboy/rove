@@ -375,7 +375,7 @@ async function handleMessage(msg: MainToWorker): Promise<void> {
       const face = await new FontFace(msg.face.family, msg.face.source, msg.face.descriptors).load()
       scope.fonts?.add(face)
       fontFaces.push(face)
-      r.repaintAll()
+      r.fontsLoaded()
       post({ type: "fontLoaded", requestId: msg.requestId })
       return
     }

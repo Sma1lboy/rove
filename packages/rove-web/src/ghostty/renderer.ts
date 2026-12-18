@@ -119,6 +119,7 @@ export class GhosttyRenderer {
   private blinkVisible = true
   private focused = false
   private ligatures = true
+  private unseenFontListNonce = 0
   private disposed = false
   private recovering: Promise<void> | null = null
   private failedAgain = false
@@ -207,6 +208,11 @@ export class GhosttyRenderer {
   setLigatures(on: boolean): void {
     if (this.ligatures === on) return
     this.ligatures = on
+    this.repaintAll()
+  }
+
+  fontsLoaded(): void {
+    this.unseenFontListNonce++
     this.repaintAll()
   }
 
@@ -380,7 +386,7 @@ export class GhosttyRenderer {
 
       const italic = cell.style.italic ? "italic " : ""
       const weight = cell.style.bold ? m.fontWeightBold : m.fontWeight
-      const font = `${italic}${weight} ${m.fontSize}px ${m.fontFamily}`
+      const font = `${italic}${weight} ${m.fontSize}px ${m.fontFamily}${this.unseenFontListNonce ? `, "rove-font-${this.unseenFontListNonce}"` : ""}`
       if (font !== ink.font) {
         ctx.font = font
         ink.font = font
