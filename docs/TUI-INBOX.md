@@ -4,7 +4,7 @@ Press `ctrl+a` `i` to open the Inbox. `F7` jumps to the next active item.
 
 ![The Inbox modal with a decision, an exception and a turn ready for review](assets/reviews/inbox-triage/after.png)
 
-Web and TUI show decisions and permission prompts first, then exceptions, then finished turns ready for review. Each group starts with its oldest item. The rail counts active items. A dot marks unread items. Recent tabs appear below pending items.
+Web and TUI show decisions and permission prompts first, then exceptions, then finished turns ready for review. Each group starts with its oldest item. The rail counts active items. A dot marks unread items. Recent tabs appear below pending items. When the session reported its work, its row shows the report's first line, and how much it changed: its PR's lines (`+42 −3`), or the number of changed files when it has no PR; the web preview of a selected item shows the same.
 
 - Press `enter` to open the session and tab for review, answer a decision or inspect a failed routine. Opening marks the item read. It stays pending until handled or superseded by new activity. A bot's reply in its own chat is the exception: it leaves the Inbox as soon as that chat is on screen, because reading it is all there is to do.
 - Press `d` to mark one item handled. `D` handles active items together. Both leave decision gates and pending answer deliveries intact. Answer a gate in its dialog or explicitly withdraw it with `rove api gate-withdraw`.

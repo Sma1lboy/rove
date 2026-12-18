@@ -48,6 +48,8 @@ export const en = {
     clearHint: "d handle",
     clearAllHint: "D handle all",
     more: "+{count} more",
+    oneFile: "1 file",
+    files: "{count} files",
     section: {
       decisions: "DECISIONS",
       exceptions: "EXCEPTIONS",
@@ -120,6 +122,8 @@ export const zh: typeof en = {
     clearHint: "d 已处理",
     clearAllHint: "D 全部处理",
     more: "还有 {count} 条",
+    oneFile: "1 个文件",
+    files: "{count} 个文件",
     section: {
       decisions: "需决策",
       exceptions: "异常",

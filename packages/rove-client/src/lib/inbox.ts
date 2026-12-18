@@ -32,9 +32,10 @@ export interface Handoff {
   readonly summary: string
   readonly added: number
   readonly deleted: number
+  readonly files: number
 }
 
-/** What a session left behind: the first line of its last report, and its PR's size or, with no PR, its worktree's. */
+/** What a session left behind: its last report's first line, and its PR's changed lines or, with no PR, how many files its worktree changed. */
 export function handoffOf(
   report: { readonly summary?: string } | null | undefined,
   pr: { readonly additions?: number; readonly deletions?: number } | null | undefined,
@@ -46,7 +47,8 @@ export function handoffOf(
       .find((line) => line.trim())
       ?.trim() ?? ""
   const sized = pr?.additions !== undefined || pr?.deletions !== undefined
-  const added = sized ? (pr?.additions ?? 0) : (changes?.added ?? 0)
-  const deleted = sized ? (pr?.deletions ?? 0) : (changes?.deleted ?? 0)
-  return summary || added > 0 || deleted > 0 ? { summary, added, deleted } : null
+  const added = pr?.additions ?? 0
+  const deleted = pr?.deletions ?? 0
+  const files = sized || !changes ? 0 : changes.added + changes.deleted
+  return summary || added || deleted || files ? { summary, added, deleted, files } : null
 }

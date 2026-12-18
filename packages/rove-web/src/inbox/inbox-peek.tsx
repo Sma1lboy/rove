@@ -81,16 +81,17 @@ function PeekHandoff({ model, taskId }: { model: AppModel; taskId: string }) {
   const changes = task?.changes && !("unreadable" in task.changes) ? task.changes : null
   const handoff = handoffOf(task?.report, task?.pr, changes)
   if (!handoff) return null
-  const { summary, added, deleted } = handoff
+  const { summary, added, deleted, files } = handoff
   return (
     <p className={PEEK_HANDOFF} data-peek-handoff="">
       <span className={PEEK_HANDOFF_LABEL}>{t(summary ? "inbox.delivered" : "inbox.changed")}</span>
       <span className={PEEK_HANDOFF_SUMMARY} title={task?.report?.summary}>
         <Swap on={summary}>{summary}</Swap>
       </span>
-      <Swap on={`${added}/${deleted}`} className={PEEK_HANDOFF_STATS}>
+      <Swap on={`${added}/${deleted}/${files}`} className={PEEK_HANDOFF_STATS}>
         {added > 0 && <span className={TONE.added}>+{added}</span>}
         {deleted > 0 && <span className={TONE.removed}>−{deleted}</span>}
+        {files > 0 && <span>{files === 1 ? t("inbox.oneFile") : t("inbox.files", { count: files })}</span>}
       </Swap>
     </p>
   )

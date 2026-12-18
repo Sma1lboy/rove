@@ -105,6 +105,7 @@ function InboxCard(props: {
 }) {
   const { theme } = useTheme()
   const inks = useDiffInks()
+  const t = useT()
   const dimensions = useTerminalSize()
   const rowCells = Math.min(80, dimensions.width - 2) - 6
   const ageText = `  ${props.age}`
@@ -116,8 +117,11 @@ function InboxCard(props: {
   const identity = truncateEndCells(props.identity, rowCells - cells(ageText) - cells(badgeText), approxCharCells)
   const added = props.handoff?.added ? ` +${props.handoff.added}` : ""
   const deleted = props.handoff?.deleted ? ` −${props.handoff.deleted}` : ""
+  const count = props.handoff?.files ?? 0
+  const files =
+    count === 0 ? "" : ` ${count === 1 ? t("workspace.inbox.oneFile") : t("workspace.inbox.files", { count })}`
   const context = [props.subtitle, props.handoff?.summary].filter(Boolean).join(" · ")
-  const subtitle = truncateEndCells(context, rowCells - cells(added) - cells(deleted), approxCharCells)
+  const subtitle = truncateEndCells(context, rowCells - cells(added) - cells(deleted) - cells(files), approxCharCells)
   const selection = resolveRowSelectionChrome(theme, { cursor: props.active })
   return (
     <box
@@ -170,6 +174,11 @@ function InboxCard(props: {
           {deleted ? (
             <text fg={inks.removed} wrapMode="none" flexShrink={0}>
               {deleted}
+            </text>
+          ) : null}
+          {files ? (
+            <text fg={theme.textMuted} wrapMode="none" flexShrink={0}>
+              {files}
             </text>
           ) : null}
         </box>
