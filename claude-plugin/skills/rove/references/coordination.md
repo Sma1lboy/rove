@@ -231,6 +231,28 @@ a refused tick pastes nothing, replies `{skipped: {…}}` with exit 3 and is
 recorded as a `skipped` delivery. Drop the tick; never queue it for later.
 `get-task` and `collect` carry the same verdict as `runnability`.
 
+## Accepting a delivery: check the chat, not the reply
+
+`delivered: true` says the bytes landed. A `report` summary, a `quiet` status or a
+transcript entry with `role: "user"` say no more. When you are asked to verify that a
+message or result reached someone, open the target's real chat (Web, Desktop or phone) and
+check all four:
+
+1. **Sender.** A peer message is a folded row naming the sending session; a routine run is
+   a folded row naming the routine. A right-side bubble reads as the owner's own words: if
+   they did not write it, the `[ROVE PEER]` header was lost (`send --plain`).
+2. **Direction.** The result the owner should read is the receiving agent's own reply, on
+   the left. A peer message or routine prompt is never drawn as the sender talking.
+3. **Once.** The body is visible once: inside the folded row or as the reply, not again in
+   a bubble. A `--plain` draft the bot repeats shows twice.
+4. **No instructions as speech.** Reply commands (`rove api send --task-id …`), `report
+   --delivery` footers and `[ROVE …]` headers stay out of anything shown as someone's words.
+
+Reports are not chat messages. A routine's `report --summary` is kept with the run on the
+Routines page; a `send --expect-report` report comes back to the sender's tab as a
+`[ROVE REPORT]` line. If the owner should read the result in the target's chat, the agent's
+reply has to say it.
+
 ## A task is finished when it is gone
 
 The dispatcher closes tasks. A worker cannot delete itself, so when it reports
