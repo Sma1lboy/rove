@@ -5,6 +5,7 @@ import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env"
 import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/paths"
 import { CARDS, CARD_KINDS } from "../cards/cards.ts"
 import { copyBundledSkill } from "../lib/node/skill-copy.ts"
+import { acquireSync, releaseSync } from "../orchestrator/index/lockfile.ts"
 import { CHAT_CARDS_SKILL, chatCardsSkill } from "./chat-cards-skill.ts"
 import { MAKE_BOT_SKILL, makeBotSkill } from "./make-bot-skill.ts"
 import { soulMd, withSoulFloor } from "./soul.ts"
@@ -348,6 +349,17 @@ function writeRecord(record: BotRecord, homeDir?: string): void {
   renameSync(tmp, path)
 }
 
+function lockedBot<T>(id: string, homeDir: string | undefined, run: () => T): T {
+  botHome(id, homeDir)
+  const path = join(botsDir(homeDir), `.${id}.lock`)
+  const token = acquireSync(path)
+  try {
+    return run()
+  } finally {
+    releaseSync(path, token)
+  }
+}
+
 export function listBots(homeDir?: string): BotRecord[] {
   let names: string[]
   try {
@@ -384,85 +396,89 @@ export function createBot(input: CreateBotInput, homeDir?: string): BotRecord {
   if (!name) throw new Error("a bot needs a name")
   const id = input.id ?? (slug(name) || `bot-${randomBytes(3).toString("hex")}`)
   if (!ID.test(id)) throw new Error(`bad bot id "${id}": lowercase letters, digits, - and _, at most 32`)
-  if (getBot(id, homeDir)) throw new Error(`a bot with id "${id}" already exists`)
-  const dir = botHome(id, homeDir)
-  mkdirSync(join(dir, "memory"), { recursive: true, mode: 0o700 })
-  writeNew(join(dir, "AGENTS.md"), agentsMd(name, input.cli ?? "rove"))
-  writeNew(join(dir, "CLAUDE.md"), CLAUDE_MD)
-  writeNew(join(dir, "SOUL.md"), input.soul?.trim() ? withSoulFloor(input.soul) : soulMd(name, input.prompt?.trim()))
-  writeNew(join(dir, "MEMORY.md"), "")
-  installBotSkill(id, homeDir, input.cli)
-  const record: BotRecord = {
-    id,
-    name,
-    createdAt: new Date().toISOString(),
-    ...(input.engine ? { engine: input.engine } : {}),
-    ...(input.look ? { look: input.look } : {}),
-    ...(input.madeBy ? { madeBy: input.madeBy } : {}),
-    ...(input.checkins === false ? { wakeOff: true } : {}),
-    ...(input.asks ? { startMode: "default" as const } : {}),
-  }
-  writeRecord(record, homeDir)
-  return record
+  return lockedBot(id, homeDir, () => {
+    if (getBot(id, homeDir)) throw new Error(`a bot with id "${id}" already exists`)
+    const dir = botHome(id, homeDir)
+    mkdirSync(join(dir, "memory"), { recursive: true, mode: 0o700 })
+    writeNew(join(dir, "AGENTS.md"), agentsMd(name, input.cli ?? "rove"))
+    writeNew(join(dir, "CLAUDE.md"), CLAUDE_MD)
+    writeNew(join(dir, "SOUL.md"), input.soul?.trim() ? withSoulFloor(input.soul) : soulMd(name, input.prompt?.trim()))
+    writeNew(join(dir, "MEMORY.md"), "")
+    installBotSkill(id, homeDir, input.cli)
+    const record: BotRecord = {
+      id,
+      name,
+      createdAt: new Date().toISOString(),
+      ...(input.engine ? { engine: input.engine } : {}),
+      ...(input.look ? { look: input.look } : {}),
+      ...(input.madeBy ? { madeBy: input.madeBy } : {}),
+      ...(input.checkins === false ? { wakeOff: true } : {}),
+      ...(input.asks ? { startMode: "default" as const } : {}),
+    }
+    writeRecord(record, homeDir)
+    return record
+  })
 }
 
 export const botTrashDir = (homeDir?: string): string => join(botsDir(homeDir), ".trash")
 
 export function deleteBot(id: string, homeDir?: string): string {
-  const bot = getBot(id, homeDir)
-  if (!bot) throw new Error(`no bot "${id}"`)
-  const { taskId: _t, wake: _w, wakeHidden: _h, ...kept } = bot
-  writeRecord(kept, homeDir)
-  const stamp = new Date().toISOString().replace(/\..*$/, "").replace(/:/g, "")
-  const trash = join(botTrashDir(homeDir), `${id}-${stamp}`)
-  const to = existsSync(trash) ? `${trash}-${randomBytes(2).toString("hex")}` : trash
-  mkdirSync(botTrashDir(homeDir), { recursive: true, mode: 0o700 })
-  renameSync(botHome(id, homeDir), to)
-  return to
+  return lockedBot(id, homeDir, () => {
+    const bot = getBot(id, homeDir)
+    if (!bot) throw new Error(`no bot "${id}"`)
+    const { taskId: _t, wake: _w, wakeHidden: _h, ...kept } = bot
+    writeRecord(kept, homeDir)
+    const stamp = new Date().toISOString().replace(/\..*$/, "").replace(/:/g, "")
+    const trash = join(botTrashDir(homeDir), `${id}-${stamp}`)
+    const to = existsSync(trash) ? `${trash}-${randomBytes(2).toString("hex")}` : trash
+    mkdirSync(botTrashDir(homeDir), { recursive: true, mode: 0o700 })
+    renameSync(botHome(id, homeDir), to)
+    return to
+  })
 }
 
-export function updateBot(
-  id: string,
-  patch: {
-    readonly name?: string
-    readonly paused?: boolean
-    readonly engine?: string
-    readonly model?: string | null
-    readonly compactWindow?: number | null
-    readonly taskId?: string | null
-    readonly look?: BotLook | null
-    readonly wake?: string
-    readonly wakeHidden?: boolean
-    readonly off?: readonly BotConnector[]
-  },
-  homeDir?: string,
-): BotRecord {
-  const bot = getBot(id, homeDir)
-  if (!bot) throw new Error(`no bot "${id}"`)
-  const { paused: _p, model: _m, compactWindow: _c, taskId: _t, look: _l, off: _o, wakeHidden: _w, ...rest } = bot
-  const { wakeOff: _f, ...made } = rest
-  const wakeHidden = patch.wakeHidden ?? bot.wakeHidden
-  const off = patch.off ?? bot.off
-  const look = patch.look === null ? undefined : (patch.look ?? bot.look)
-  const paused = patch.paused ?? bot.paused
-  const model = patch.model === null ? undefined : patch.model?.trim() || bot.model
-  const taskId = patch.taskId === null ? undefined : (patch.taskId ?? bot.taskId)
-  const compactWindow = patch.compactWindow === null ? undefined : (patch.compactWindow ?? bot.compactWindow)
-  const next: BotRecord = {
-    ...(patch.wake ? made : rest),
-    ...(patch.name?.trim() ? { name: patch.name.trim() } : {}),
-    ...(patch.engine ? { engine: patch.engine } : {}),
-    ...(model ? { model } : {}),
-    ...(isCompactWindow(compactWindow) ? { compactWindow } : {}),
-    ...(look ? { look } : {}),
-    ...(paused ? { paused: true } : {}),
-    ...(taskId ? { taskId } : {}),
-    ...(patch.wake ? { wake: patch.wake } : {}),
-    ...(wakeHidden ? { wakeHidden: true } : {}),
-    ...(off?.length ? { off } : {}),
-  }
-  writeRecord(next, homeDir)
-  return next
+export interface BotPatch {
+  readonly name?: string
+  readonly paused?: boolean
+  readonly engine?: string
+  readonly model?: string | null
+  readonly compactWindow?: number | null
+  readonly taskId?: string | null
+  readonly look?: BotLook | null
+  readonly wake?: string
+  readonly wakeHidden?: boolean
+  readonly off?: readonly BotConnector[]
+}
+
+export function updateBot(id: string, patch: BotPatch, homeDir?: string): BotRecord {
+  return lockedBot(id, homeDir, () => {
+    const bot = getBot(id, homeDir)
+    if (!bot) throw new Error(`no bot "${id}"`)
+    const { paused: _p, model: _m, compactWindow: _c, taskId: _t, look: _l, off: _o, wakeHidden: _w, ...rest } = bot
+    const { wakeOff: _f, ...made } = rest
+    const wakeHidden = patch.wakeHidden ?? bot.wakeHidden
+    const off = patch.off ?? bot.off
+    const look = patch.look === null ? undefined : (patch.look ?? bot.look)
+    const paused = patch.paused ?? bot.paused
+    const model = patch.model === null ? undefined : patch.model?.trim() || bot.model
+    const taskId = patch.taskId === null ? undefined : (patch.taskId ?? bot.taskId)
+    const compactWindow = patch.compactWindow === null ? undefined : (patch.compactWindow ?? bot.compactWindow)
+    const next: BotRecord = {
+      ...(patch.wake ? made : rest),
+      ...(patch.name?.trim() ? { name: patch.name.trim() } : {}),
+      ...(patch.engine ? { engine: patch.engine } : {}),
+      ...(model ? { model } : {}),
+      ...(isCompactWindow(compactWindow) ? { compactWindow } : {}),
+      ...(look ? { look } : {}),
+      ...(paused ? { paused: true } : {}),
+      ...(taskId ? { taskId } : {}),
+      ...(patch.wake ? { wake: patch.wake } : {}),
+      ...(wakeHidden ? { wakeHidden: true } : {}),
+      ...(off?.length ? { off } : {}),
+    }
+    writeRecord(next, homeDir)
+    return next
+  })
 }
 
 export function readBotAvatar(id: string, homeDir?: string): Partial<Record<BotAction, string>> {
