@@ -101,6 +101,12 @@ export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
     defaultCommand: ["gemini"],
     screenManifest: GEMINI,
     modelArgv: (base, model) => [...base, "--model", model],
+    addDirArgv: (base, dirs) => [...base, ...dirs.map((dir) => `--include-directories=${dir}`)],
+    sessionIdentity: {
+      pinFlag: "--session-id",
+      sessionControlFlags: ["--session-id", "-r", "--resume", "--session-file"],
+      resumeArgv: (base, id) => [...base, "--resume", id],
+    },
   },
   hermes: {
     displayName: "Hermes Agent",

@@ -58,6 +58,17 @@ const DCODE_HOOK_EVENT_MAP = [
   ),
   { event: "Notification", matcher: "agent_needs_input", verb: "awaiting-input" },
 ] as const
+const GEMINI_HOOK_EVENT_MAP = [
+  { event: "SessionStart", verb: "session-start" },
+  { event: "BeforeAgent", verb: "turn-start" },
+  { event: "AfterAgent", verb: "turn-complete" },
+  { event: "Notification", verb: "awaiting-input" },
+  { event: "SessionEnd", verb: "session-end" },
+  { event: "PreCompress", verb: "pre-compact" },
+  { event: "BeforeTool", verb: "tool-pre" },
+  { event: "AfterTool", verb: "tool-post" },
+] as const
+const geminiHome = () => join(process.env.GEMINI_CLI_HOME?.trim() || userHome(), ".gemini")
 const dcodeHome = () => claudeStyleConfigDir("DEEPAGENTS_HOME", ".deepagents")
 
 export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
@@ -109,7 +120,12 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
   cline: { ...S.cline!, icon: CLINE_ICON },
   kiro: { ...S.kiro!, icon: KIRO_ICON, skillsDir: () => skillsDirUnder(join(userHome(), ".kiro")) },
   maki: S.maki!,
-  gemini: { ...S.gemini!, icon: GEMINI_ICON, skillsDir: () => skillsDirUnder(join(userHome(), ".gemini")) },
+  gemini: {
+    ...S.gemini!,
+    icon: GEMINI_ICON,
+    createHookAdapter: () => new ClaudeStyleHookAdapter("gemini", geminiHome, GEMINI_HOOK_EVENT_MAP),
+    skillsDir: () => skillsDirUnder(geminiHome()),
+  },
   hermes: {
     ...S.hermes!,
     icon: HERMES_ICON,
