@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
-import { mkdtempSync } from "node:fs"
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
@@ -13,7 +13,10 @@ import { act, renderComponent, waitForFrameText } from "./harness"
 let previousHome: string | undefined
 beforeAll(() => {
   previousHome = process.env.ROVE_HOME_DIR
-  process.env.ROVE_HOME_DIR = mkdtempSync(join(tmpdir(), "rove-narrow-back-"))
+  const home = mkdtempSync(join(tmpdir(), "rove-narrow-back-"))
+  process.env.ROVE_HOME_DIR = home
+  mkdirSync(join(home, ".config", "rove"), { recursive: true })
+  writeFileSync(join(home, ".config", "rove", "state.json"), JSON.stringify({ "sidebar.rowStyle": "twoLine" }))
 })
 afterAll(() => {
   if (previousHome === undefined) Reflect.deleteProperty(process.env, "ROVE_HOME_DIR")
