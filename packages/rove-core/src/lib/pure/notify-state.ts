@@ -126,6 +126,96 @@ export function attentionEdges(
   return out
 }
 
+const ASKING_STATES: ReadonlySet<string> = new Set(["decision_needed", "report_missing"])
+const MID_TURN: ReadonlySet<string | undefined> = new Set(["running", "permission_needed"])
+
+/** How long a "finished" waits for the missing-report row the daemon writes right after the turn ends. */
+export const DONE_HOLD_MS = 1500
+
+export interface AskingEpisode {
+  readonly taskId: string | null
+  readonly tabId?: string | null
+  readonly state: string
+  readonly at: number
+  readonly later?: boolean
+  readonly episodeKey?: string
+  readonly gateId?: string
+}
+
+export interface TaskAlert {
+  readonly taskId: string
+  readonly kind: NotificationKind
+  /** The inbox row that asks: "decision_needed" is a question to the owner, whoever started the session. */
+  readonly ask?: AskingEpisode
+}
+
+export function askingEpisodes<T extends AskingEpisode>(items: readonly T[]): T[] {
+  return items.filter((item) => item.taskId !== null && !item.later && ASKING_STATES.has(item.state))
+}
+
+export function silentAlert(alert: Pick<TaskAlert, "ask">, dispatched: boolean): boolean {
+  return dispatched && alert.ask?.state !== "decision_needed"
+}
+
+/** Turns successive session lists into alerts. A session that asks for the owner says so once, in place of "finished". */
+export class AlertWatch {
+  private states: ReadonlyMap<string, string> | null = null
+  private seen: ReadonlySet<string> = new Set()
+  private readonly asking = new Set<string>()
+  private readonly held = new Map<string, ReturnType<typeof setTimeout>>()
+
+  constructor(private readonly holdMs = DONE_HOLD_MS) {}
+
+  next(
+    states: ReadonlyMap<string, string>,
+    episodes: readonly AskingEpisode[],
+    emit: (alert: TaskAlert) => void,
+  ): void {
+    const before = this.states
+    const asks = askingEpisodes(episodes).filter((ask) => ask.taskId !== null && states.has(ask.taskId))
+    const keyOf = (ask: AskingEpisode) => `${ask.episodeKey ?? `${ask.taskId}:${ask.state}`}:${ask.at}`
+    const open = new Set(asks.map((ask) => ask.taskId as string))
+    for (const id of this.asking)
+      if (!open.has(id) || (states.get(id) === "running" && !MID_TURN.has(before?.get(id)))) this.asking.delete(id)
+
+    const asked = new Set<string>()
+    for (const ask of before ? asks : []) {
+      const taskId = ask.taskId as string
+      if (this.seen.has(keyOf(ask))) continue
+      this.asking.add(taskId)
+      clearTimeout(this.held.get(taskId))
+      this.held.delete(taskId)
+      if (asked.has(taskId)) continue
+      asked.add(taskId)
+      emit({ taskId, kind: "needs_input", ask })
+    }
+    for (const { key: taskId, kind } of attentionEdges(before, states, null, attentionKindFor)) {
+      if (kind === "done") this.hold(taskId, emit)
+      else if (kind !== "needs_input" || !asked.has(taskId)) emit({ taskId, kind })
+    }
+    this.states = new Map(states)
+    this.seen = new Set(asks.map(keyOf))
+  }
+
+  close(): void {
+    for (const timer of this.held.values()) clearTimeout(timer)
+    this.held.clear()
+  }
+
+  private hold(taskId: string, emit: (alert: TaskAlert) => void): void {
+    if (this.asking.has(taskId)) return
+    if (this.holdMs === 0) return emit({ taskId, kind: "done" })
+    clearTimeout(this.held.get(taskId))
+    this.held.set(
+      taskId,
+      setTimeout(() => {
+        this.held.delete(taskId)
+        emit({ taskId, kind: "done" })
+      }, this.holdMs),
+    )
+  }
+}
+
 function sanitizeOscBody(body: string): string {
   let out = ""
   let segmentStart = 0

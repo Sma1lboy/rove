@@ -21,7 +21,7 @@ export function awaitingMenu(
 
 export function heldBack(
   ctx: Pick<DaemonHandlerContext, "activity" | "rowStatus" | "promptQueue">,
-  item: QueuedPrompt,
+  item: Pick<QueuedPrompt, "taskId" | "tabId">,
 ): string | null {
   const state = ctx.activity.stateOf(item.taskId, item.tabId)
   if (state === "permission_needed" || awaitingMenu(ctx, item.taskId, item.tabId)) return "awaiting-permission"
@@ -36,7 +36,7 @@ export async function pasteQueued(ctx: DaemonHandlerContext, item: QueuedPrompt)
   if (blocked) return blocked
   let deliveryId: string | null = null
   try {
-    if (item.expectReport || task.requireReport === true) {
+    if (item.expectReport || (task.requireReport === true && !item.notice)) {
       const delivery = await ctx.deliveries.arm({
         taskId: task.id,
         tabId: item.tabId,

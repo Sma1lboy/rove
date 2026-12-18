@@ -1,6 +1,7 @@
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import type { TaskActivityState } from "@sma1lboy/rove-daemon/daemon/attention-contracts"
 import { AttentionInboxStore } from "@sma1lboy/rove-daemon/daemon/attention-inbox"
 import { DeliveriesStore } from "@sma1lboy/rove-daemon/daemon/deliveries-store"
 import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
@@ -9,12 +10,17 @@ import {
   createDaemonHandlerRegistry,
   dispatchDaemonRequest,
 } from "@sma1lboy/rove-daemon/daemon/handlers"
-import { describe, expect, it } from "vitest"
+import { pasteQueued } from "@sma1lboy/rove-daemon/daemon/handlers-queue"
+import { PromptQueue } from "@sma1lboy/rove-daemon/daemon/prompt-queue"
+import { describe, expect, it, vi } from "vitest"
 
 const WORKER = { id: "w1", title: "fix login", branch: "auth/login-fix", dispatcher: { taskId: "m1", tabId: "tab-2" } }
 const SEAT = { id: "m1", kind: "dir", worktreePath: "/repo", vendor: "claude" }
 
-async function harness(seatTabKind?: string, from?: { taskId: string; tabId: string }) {
+async function harness(
+  seat: { state?: TaskActivityState; menu?: boolean } = {},
+  from?: { taskId: string; tabId: string },
+) {
   const dir = mkdtempSync(join(tmpdir(), "rove-report-notice-"))
   const inbox = new AttentionInboxStore(join(dir, "inbox.json"), new DaemonEventBus())
   await inbox.init()
@@ -22,12 +28,17 @@ async function harness(seatTabKind?: string, from?: { taskId: string; tabId: str
   await deliveries.init()
   const pasted: Array<{ id: string; tabId: string; text: string }> = []
   const tasks: Record<string, unknown> = { w1: WORKER, m1: SEAT, s3: { ...SEAT, id: "s3" } }
+  const bus = new DaemonEventBus()
+  const now = { state: seat.state ?? "idle", menu: seat.menu === true, answeredAt: undefined as number | undefined }
   const ctx = {
     deliveries,
     inbox,
     orch: { getTask: (id: string) => tasks[id], listTasks: () => [WORKER, SEAT], setWorkerReport: async () => {} },
-    activity: { stateOf: () => "running" },
-    rowStatus: { list: () => ({ tasks: { m1: { tabs: seatTabKind ? { "tab-2": { kind: seatTabKind } } : {} } } }) },
+    activity: { stateOf: () => now.state },
+    rowStatus: {
+      list: () => ({ tasks: { m1: { tabs: now.menu ? { "tab-2": { kind: "needs-input" } } : {} } } }),
+      answeredAt: () => now.answeredAt,
+    },
     runtime: {
       deliverPromptToLiveEngineTabDetailed: async (t: { id: string; tabId: string }, text: string) => {
         pasted.push({ id: t.id, tabId: t.tabId, text })
@@ -35,6 +46,21 @@ async function harness(seatTabKind?: string, from?: { taskId: string; tabId: str
       },
     },
   } as unknown as DaemonHandlerContext
+  const promptQueue = new PromptQueue(
+    bus,
+    () => now.state,
+    (item) => pasteQueued(ctx, item),
+    Date.now,
+    () => Promise.resolve(),
+    () => now.answeredAt,
+  )
+  Object.assign(ctx, { promptQueue })
+  const seatGoes = (state: TaskActivityState, over: { menu?: boolean; answered?: boolean } = {}) => {
+    now.state = state
+    now.menu = over.menu === true
+    if (over.answered) now.answeredAt = Date.now()
+    bus.publish("engine-state", { taskId: "m1", tabId: "tab-2", state, at: Date.now() })
+  }
   const registry = createDaemonHandlerRegistry()
   const delivery = await deliveries.arm({ taskId: "w1", tabId: "tab-1", source: "send", promptHead: "fix it", from })
   const report = () =>
@@ -44,7 +70,7 @@ async function harness(seatTabKind?: string, from?: { taskId: string; tabId: str
       { deliveryId: delivery.id, outcome: "done", summary: "login fixed\nlong detail", evidence: ["abc123"] },
       ctx,
     )
-  return { pasted, report }
+  return { pasted, report, seatGoes, promptQueue }
 }
 
 describe("delivery.report on a dispatched worker", () => {
@@ -66,9 +92,32 @@ describe("delivery.report on a dispatched worker", () => {
     expect(h.pasted.map((p) => [p.id, p.tabId])).toEqual([["s3", "tab-1"]])
   })
 
-  it("pastes nothing while the dispatcher's tab is at a menu", async () => {
-    const h = await harness("needs-input")
+  it("a menu on the dispatcher's tab holds the report until the menu is answered and that turn ends", async () => {
+    const h = await harness({ state: "permission_needed", menu: true })
+    await h.report()
+    h.seatGoes("turn_complete", { answered: true })
+    await vi.waitFor(() => expect(h.pasted.map((p) => p.text)).toEqual([expect.stringContaining("done: login fixed")]))
+    expect(h.promptQueue.list()).toEqual([])
+  })
+
+  it("a stray Stop over a menu nobody answered pastes nothing", async () => {
+    const h = await harness({ state: "permission_needed", menu: true })
+    await h.report()
+    h.seatGoes("turn_complete")
+    expect(h.promptQueue.list()).toHaveLength(1)
+    h.seatGoes("running")
+    h.seatGoes("turn_complete")
+    await vi.waitFor(() => expect(h.pasted).toHaveLength(1))
+  })
+
+  it("reports that come in mid-turn wait for its end and land as one prompt", async () => {
+    const h = await harness({ state: "running" })
+    await h.report()
     await h.report()
     expect(h.pasted).toEqual([])
+    h.seatGoes("running")
+    h.seatGoes("turn_complete")
+    await vi.waitFor(() => expect(h.pasted).toHaveLength(1))
+    expect(h.pasted[0]?.text.match(/\[ROVE REPORT\]/g)).toHaveLength(2)
   })
 })

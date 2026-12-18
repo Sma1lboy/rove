@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 import { existsSync, readFileSync } from "node:fs"
-import { attentionEdges, attentionKindFor } from "@sma1lboy/rove-core/lib/notify-state.ts"
+import { AlertWatch, type TaskAlert, shouldAlert, silentAlert } from "@sma1lboy/rove-core/lib/notify-state.ts"
 import { writeOwnerOnly } from "../auth/web-password.ts"
 import type { Notice } from "../feeds/notices.ts"
 import { BridgeError, type TasksPayload } from "./protocol.ts"
@@ -36,6 +36,8 @@ interface PushHubDeps {
   readonly feed: { subscribe(listener: (payload: TasksPayload) => void): () => void }
   readonly notices?: { subscribe(listener: (notice: Notice) => void): () => void }
   readonly crossTask: () => boolean
+  readonly finishedAlerts: () => boolean
+  readonly holdMs?: number
   readonly credentialValid: (credential: Credential) => boolean
   readonly send?: (target: PushTarget, message: PushMessage, vapid: VapidKeys) => Promise<number>
   readonly now?: () => Date
@@ -45,12 +47,14 @@ interface PushHubDeps {
 export class PushHub {
   private file: PushFile
   private readonly visible = new Set<string>()
-  private previous: Map<string, string> | null = null
+  private watch: AlertWatch
+  private latest: TasksPayload | null = null
   private unsubscribeFeed: (() => void) | null = null
   private unsubscribeNotices: (() => void) | null = null
 
   constructor(private readonly deps: PushHubDeps) {
     this.file = this.load()
+    this.watch = new AlertWatch(deps.holdMs)
     this.follow()
   }
 
@@ -88,11 +92,12 @@ export class PushHub {
   private follow(): void {
     const want = this.file.subscriptions.length > 0
     if (want && !this.unsubscribeFeed) {
-      this.previous = null
+      this.watch = new AlertWatch(this.deps.holdMs)
       this.unsubscribeFeed = this.deps.feed.subscribe((payload) => void this.onTasks(payload))
       this.unsubscribeNotices = this.deps.notices?.subscribe((notice) => void this.onNotice(notice)) ?? null
     } else if (!want && this.unsubscribeFeed) {
       this.unsubscribeFeed()
+      this.watch.close()
       this.unsubscribeNotices?.()
       this.unsubscribeFeed = null
       this.unsubscribeNotices = null
@@ -114,12 +119,21 @@ export class PushHub {
 
   async onTasks(payload: TasksPayload): Promise<void> {
     const next = new Map<string, string>()
-    for (const task of payload.tasks) if (task.activity) next.set(task.id, task.activity.state)
-    const edges = attentionEdges(this.previous, next, null, attentionKindFor)
-    this.previous = next
-    if (edges.length === 0 || this.visible.size > 0 || !this.deps.crossTask()) return
-    const titles = new Map(payload.tasks.map((task) => [task.id, task.title]))
-    await this.deliver(edges.map(({ key, kind }) => ({ taskId: key, kind, title: titles.get(key) ?? key })))
+    for (const task of payload.tasks) if (!task.deleting) next.set(task.id, task.activity?.state ?? "")
+    this.latest = payload
+    const sent: Promise<void>[] = []
+    this.watch.next(next, payload.attention, (alert) => sent.push(this.onAlert(alert)))
+    await Promise.all(sent)
+  }
+
+  private async onAlert(alert: TaskAlert): Promise<void> {
+    if (this.visible.size > 0 || !this.deps.crossTask()) return
+    const { taskId, kind, ask } = alert
+    const task = this.latest?.tasks.find((row) => row.id === taskId)
+    if (!task || task.muted || silentAlert(alert, task.dispatcherTaskId !== undefined)) return
+    if (!shouldAlert({ kind, turnEnd: true }, this.deps.finishedAlerts())) return
+    const question = ask?.gateId && this.latest?.gates.find((gate) => gate.id === ask.gateId)?.question
+    await this.deliver([{ taskId, kind, title: task.title, ...(question ? { body: question.slice(0, 200) } : {}) }])
   }
 
   private async deliver(messages: readonly PushMessage[]): Promise<void> {

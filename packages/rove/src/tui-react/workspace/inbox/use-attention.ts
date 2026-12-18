@@ -1,13 +1,13 @@
 import type { AttentionInboxItem, TaskEngineState } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { sidebarProjectLabel } from "@sma1lboy/rove-client/sidebar/groups.ts"
-import { attentionEdges, attentionKindFor } from "@sma1lboy/rove-core/lib/notify-state.ts"
+import { AlertWatch, silentAlert } from "@sma1lboy/rove-core/lib/notify-state.ts"
 import { tabTitleStable } from "@sma1lboy/rove-core/tabs/terminal-tab-split.ts"
 import { DEFAULT_TASK_VENDOR, type Task } from "@sma1lboy/rove-core/types/task.ts"
 import { useEffect, useRef } from "react"
 import type { KVContext } from "../../context/kv"
 import type { NotificationsContext } from "../../context/notifications"
 import { activeTabIdFor, knownTaskTab, taskTabExists } from "../tabs/terminal-tabs-shared"
-import { isAttentionInboxItemAvailable, nextAttentionInboxTarget } from "./attention-inbox-core"
+import { attentionInboxKey, isAttentionInboxItemAvailable, nextAttentionInboxTarget } from "./attention-inbox-core"
 
 const CROSS_TASK_KEY = "notifications.crossTask.enabled"
 
@@ -54,35 +54,44 @@ export function useAttention(args: {
 }): { jumpToNextAttention: () => void } {
   const { tasks, engineState, engineTabState, inboxItems, selectedId, kv, notif, openAttention, noTasksMessage } = args
 
-  const prevStates = useRef<Map<string, string> | null>(null)
+  const watch = useRef<AlertWatch | null>(null)
+  watch.current ??= new AlertWatch(0)
 
   useEffect(() => {
     const { states: next, targets } = notifyTargetStates(engineState, engineTabState)
 
-    const edges = attentionEdges(prevStates.current, next, null, attentionKindFor)
-    prevStates.current = next
-    if (kv.get(CROSS_TASK_KEY, true) === false) return
+    const asks = inboxItems.map((item) => {
+      if (item.taskId === null) return item
+      const exact = notifyTargetKey(item.taskId, item.tabId ?? "")
+      const key = next.has(exact) ? exact : [...targets].find(([, target]) => target.taskId === item.taskId)?.[0]
+      if (!key) {
+        next.set(exact, "")
+        targets.set(exact, { taskId: item.taskId, tabId: item.tabId ?? "" })
+      }
+      return { ...item, taskId: key ?? exact, episodeKey: attentionInboxKey(item) }
+    })
+    const enabled = kv.get(CROSS_TASK_KEY, true) !== false
     const repos = [...new Set(tasks.map((t) => t.repo))]
     const taskById = new Map<string, Task>(tasks.map((task) => [task.id, task]))
-    for (const { key, kind } of edges) {
-      const target = targets.get(key)
-      if (!target || target.taskId === selectedId) continue
+    watch.current?.next(next, asks, (alert) => {
+      const target = targets.get(alert.taskId)
+      if (!enabled || !target || target.taskId === selectedId) return
       const task = taskById.get(target.taskId)
-      if (task?.archived === true || task?.deletion) continue
+      if (task?.archived === true || task?.deletion) return
       const project = task ? sidebarProjectLabel(task.repo, repos) : ""
       const tab = target.tabId ? knownTaskTab(kv, target.taskId, target.tabId) : undefined
       const tabLabel = tab ? tabTitleStable(tab, task?.vendor ?? DEFAULT_TASK_VENDOR) : ""
       notif.notify({
-        kind,
+        kind: alert.kind,
         taskId: target.taskId,
         tabId: target.tabId,
         title: task?.title ?? target.taskId,
         body: tabLabel ? `${project} › ${tabLabel}` : project || undefined,
-        silent: task?.dispatcher !== undefined,
+        silent: silentAlert(alert, task?.dispatcher !== undefined),
         turnEnd: true,
       })
-    }
-  }, [engineState, engineTabState, selectedId, tasks, kv, notif])
+    })
+  }, [engineState, engineTabState, inboxItems, selectedId, tasks, kv, notif])
 
   function jumpToNextAttention(): void {
     const order = tasks.filter((t) => !t.deletion).map((t) => t.id)

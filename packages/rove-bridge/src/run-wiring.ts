@@ -316,6 +316,7 @@ function createAuthAndProxy(input: BuildBridgeDepsInput, sockets: CredentialSock
         feed: runtime.feed,
         notices: runtime.notices,
         crossTask: () => PREF_DEFS.crossTask.read(runtime.readState()) === true,
+        finishedAlerts: () => PREF_DEFS.finishedAlerts.read(runtime.readState()) === true,
         credentialValid: (credential) =>
           credential === sharedCredential(token) || listDevices(devicesPath).some((d) => d.name === credential),
         log: (line) => console.error(line),

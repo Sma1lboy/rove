@@ -1,11 +1,11 @@
 import pulseUrl from "@sma1lboy/rove-client/assets/pulse.wav?url"
 import {
+  AlertWatch,
   type NotificationKind,
-  attentionEdges,
-  attentionKindFor,
   shouldAlert,
   shouldPlaySound,
   shouldShowToast,
+  silentAlert,
 } from "@sma1lboy/rove-core/lib/notify-state.ts"
 import { useEffect, useRef } from "react"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
@@ -60,8 +60,9 @@ function showNotice(model: AppModel, task: TaskRow, kind: NotificationKind, tabI
 }
 
 export function useCrossTaskNotices(model: AppModel): void {
-  const previous = useRef<{ states: Map<string, string>; tasks: Map<string, TaskRow> } | null>(null)
+  const previous = useRef<Map<string, TaskRow> | null>(null)
   useEffect(() => {
+    const watch = new AlertWatch()
     const check = () => {
       const payload = model.tasks.get()
       if (!payload) return
@@ -70,37 +71,40 @@ export function useCrossTaskNotices(model: AppModel): void {
       for (const task of payload.tasks) {
         if (task.archived || task.deleting) continue
         tasks.set(task.id, task)
-        if (task.activity) next.set(task.id, task.activity.state)
+        next.set(task.id, task.activity?.state ?? "")
       }
       for (const item of toasts.get()) {
         const id = item.action?.taskId
         if (id && !tasks.has(id)) dismissTaskToasts(id)
       }
       const before = previous.current
-      const edges = attentionEdges(before?.states ?? null, next, null, attentionKindFor)
-      previous.current = { states: next, tasks }
+      previous.current = tasks
       const { prefs } = prefsStore.get()
-      if (!prefs.crossTask) return
       const byTab = new Set<string>()
-      if (before && prefs.finishedAlerts && shouldShowToast("done", prefs.toast)) {
+      if (before && prefs.crossTask && prefs.finishedAlerts && shouldShowToast("done", prefs.toast)) {
         for (const task of tasks.values()) {
-          const replies = newBotReplies(before.tasks.get(task.id), task, model.tabs.get()[task.id])
+          if (task.muted) continue
+          const replies = newBotReplies(before.get(task.id), task, model.tabs.get()[task.id])
           if (!replies) continue
           byTab.add(task.id)
           for (const id of replies) showNotice(model, task, "done", id)
         }
       }
-      for (const { key, kind } of edges) {
-        const task = tasks.get(key)
-        if (!task || !shouldAlert({ kind, turnEnd: true }, prefs.finishedAlerts)) continue
+      watch.next(next, payload.attention, (alert) => {
+        const { taskId: key, kind, ask } = alert
+        const task = model.tasks.get()?.tasks.find((row) => row.id === key)
+        const { prefs } = prefsStore.get()
+        if (!prefs.crossTask || !task || task.deleting) return
+        if (!shouldAlert({ kind, turnEnd: true }, prefs.finishedAlerts, task.muted)) return
         if (shouldShowToast(kind, prefs.toast) && !(kind === "done" && byTab.has(key))) {
-          showNotice(model, task, kind, isBot(task) ? botNoticeTab(task, model.tabs.get()[key]) : undefined)
+          showNotice(model, task, kind, ask?.tabId ?? (isBot(task) ? botNoticeTab(task, model.tabs.get()[key]) : undefined))
         }
-        if (!model.isOpen(key) && shouldPlaySound({}, prefs.sound)) {
+        const silent = silentAlert(alert, task.dispatcherTaskId !== undefined)
+        if (!model.isOpen(key) && shouldPlaySound({ silent }, prefs.sound, task.muted)) {
           chime(prefs.soundVolume)
           desktopNotice(key, kind, task.label)
         }
-      }
+      })
     }
     const clearOpen = () => {
       const { taskId, tabId } = model.selection.get()
@@ -111,6 +115,7 @@ export function useCrossTaskNotices(model: AppModel): void {
     const offTasks = model.tasks.subscribe(check)
     const offSelection = model.selection.subscribe(clearOpen)
     return () => {
+      watch.close()
       offTasks()
       offSelection()
     }

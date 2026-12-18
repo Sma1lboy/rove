@@ -6,6 +6,7 @@ import type { TurnRef } from "@sma1lboy/rove-client/worktree/turn-diff.ts"
 import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { type EngineStatus, detectEngineStatus } from "@sma1lboy/rove-core/engine/engine-status.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
+import { MUTED_TASKS_KEY, mutedTaskIds } from "@sma1lboy/rove-core/lib/notify-state.ts"
 import { isUnlistedCheckout } from "@sma1lboy/rove-core/lib/worktree-only.ts"
 import { getSavedRepos } from "@sma1lboy/rove-core/state/repos.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
@@ -168,6 +169,7 @@ async function buildTasksPayload(
   const pushed = signals?.remoteLive?.()
   const remoteStatus = pushed ? remoteRowStatus(pushed.activity) : null
   const remoteExtras = pushed ? { changes: pushed.changes, tokens: pushed.tokens, labels } : undefined
+  const muted = mutedTaskIds(signals?.readState?.()[MUTED_TASKS_KEY])
   const rowsOf = (archived: boolean): TaskRow[] => {
     const pick = (list: readonly SerializedTask[]) =>
       list.filter((t) => (t.archived === true) === archived && !isUnlistedCheckout(t))
@@ -176,7 +178,7 @@ async function buildTasksPayload(
       ...row,
       order: (row.order ?? 0) + tasks.length,
     }))
-    return [...local, ...remote]
+    return [...local, ...remote].map((row) => (muted.has(row.id) ? { ...row, muted: true as const } : row))
   }
   const archived = rowsOf(true)
   return {

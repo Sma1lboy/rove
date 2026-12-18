@@ -7,6 +7,7 @@ export interface QueuedPrompt {
   readonly tabId: string
   readonly text: string
   readonly expectReport: boolean
+  readonly notice?: true
   readonly at: number
   readonly lastError?: string
 }
@@ -47,6 +48,7 @@ export class PromptQueue {
     private readonly deliver: QueueDeliver,
     private readonly now: () => number = Date.now,
     private readonly settle: () => Promise<void> = () => Bun.sleep(SETTLE_MS),
+    private readonly answeredAt: (taskId: string, tabId: string) => number | undefined = () => undefined,
   ) {
     this.off = bus.onPublish((event) => {
       if (event.channel !== "engine-state") return
@@ -56,16 +58,32 @@ export class PromptQueue {
     })
   }
 
-  add(input: { taskId: string; tabId: string; text: string; expectReport?: boolean }): QueueAddResult {
-    const ahead = this.forTab(input.taskId, input.tabId).length
+  add(input: {
+    taskId: string
+    tabId: string
+    text: string
+    expectReport?: boolean
+    notice?: boolean
+    atMenu?: boolean
+  }): QueueAddResult {
+    const waiting = this.forTab(input.taskId, input.tabId)
+    const ahead = waiting.length
     const state = this.stateOf(input.taskId, input.tabId)
-    if (ahead === 0 && (state === undefined || !BUSY.has(state))) return { queued: false }
+    if (ahead === 0 && !input.atMenu && (state === undefined || !BUSY.has(state))) return { queued: false }
+    const tail = waiting.at(-1)
+    if (input.notice && tail?.notice && !this.pasting.has(tail.id)) {
+      // One turn takes one prompt, so notices that wait together are read together.
+      const item: QueuedPrompt = { ...tail, text: `${tail.text}\n${input.text}` }
+      this.items = this.items.map((i) => (i.id === tail.id ? item : i))
+      return { queued: true, item, position: ahead }
+    }
     const item: QueuedPrompt = {
       id: `q-${this.seq++}`,
       taskId: input.taskId,
       tabId: input.tabId,
       text: input.text,
       expectReport: input.expectReport === true,
+      ...(input.notice ? { notice: true as const } : {}),
       at: this.now(),
     }
     this.items = [...this.items, item]
@@ -123,11 +141,14 @@ export class PromptQueue {
   private observe(taskId: string, tabId: string, state: TaskActivityState): void {
     const key = keyOf(taskId, tabId)
     const prev = this.last.get(key)
+    const answered =
+      prev?.state === "permission_needed" && (this.answeredAt(taskId, tabId) ?? Number.NEGATIVE_INFINITY) >= prev.at
     const unconfirmed =
       DONE.has(state) &&
-      (prev?.state === "permission_needed" || (prev !== undefined && DONE.has(prev.state) && prev.unconfirmed))
+      ((prev?.state === "permission_needed" && !answered) ||
+        (prev !== undefined && DONE.has(prev.state) && prev.unconfirmed))
     this.last.set(key, { state, at: this.now(), unconfirmed })
-    if (prev?.state === "running" && DONE.has(state)) void this.handOver(taskId, tabId)
+    if ((prev?.state === "running" || answered) && DONE.has(state)) void this.handOver(taskId, tabId)
   }
 
   private async handOver(taskId: string, tabId: string): Promise<void> {

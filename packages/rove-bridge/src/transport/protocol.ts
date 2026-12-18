@@ -155,6 +155,7 @@ export interface TaskRow {
   readonly report: { readonly summary: string; readonly at: string } | null
   readonly deleting: boolean
   readonly pinned?: boolean
+  readonly muted?: true
   readonly groupId?: string
   readonly groupTitle?: string
   readonly kept?: boolean
