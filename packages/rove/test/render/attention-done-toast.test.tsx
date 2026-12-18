@@ -69,7 +69,12 @@ function task(id: string): Task {
 
 let pushEdge: () => void = () => {}
 
-function AttentionScaleProbe(props: { tasks: Task[]; notif: NotificationsContext; next?: TaskEngineState; asks?: AttentionInboxItem[] }) {
+function AttentionScaleProbe(props: {
+  tasks: Task[]
+  notif: NotificationsContext
+  next?: TaskEngineState
+  asks?: AttentionInboxItem[]
+}) {
   const [engineState, setEngineState] = useState<ReadonlyMap<string, TaskEngineState>>(
     () => new Map([["task-1", { state: "idle", at: 1 }]]),
   )

@@ -204,7 +204,10 @@ export class AlertWatch {
 
   private hold(taskId: string, emit: (alert: TaskAlert) => void): void {
     if (this.asking.has(taskId)) return
-    if (this.holdMs === 0) return emit({ taskId, kind: "done" })
+    if (this.holdMs === 0) {
+      emit({ taskId, kind: "done" })
+      return
+    }
     clearTimeout(this.held.get(taskId))
     this.held.set(
       taskId,

@@ -86,6 +86,16 @@ test("clipped cards surface as +N more instead of vanishing", async () => {
   expect(text).toContain("+3 more")
 })
 
+test("a card says what the session delivered and how much it changed", async () => {
+  const done = task("t-done", {
+    report: { summary: "login fixed\nlong detail", at: "2026-08-01T00:00:00.000Z" },
+    prStatus: { additions: 42, deletions: 7 } as Task["prStatus"],
+  })
+  const text = await pane([item("t-done", "turn_complete")], [done], { width: 80, height: 30 })
+  expect(text).toMatch(/t-done · login fixed +\+42 −7/)
+  expect(text).not.toContain("long detail")
+})
+
 test("the clear hint dims on a RECENT row — only attention rows are dismissible", async () => {
   const tasks = [task("t-att"), task("t-recent")]
   const items = [item("t-att", "turn_complete")]

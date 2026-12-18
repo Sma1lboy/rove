@@ -97,7 +97,12 @@ export function useCrossTaskNotices(model: AppModel): void {
         if (!prefs.crossTask || !task || task.deleting) return
         if (!shouldAlert({ kind, turnEnd: true }, prefs.finishedAlerts, task.muted)) return
         if (shouldShowToast(kind, prefs.toast) && !(kind === "done" && byTab.has(key))) {
-          showNotice(model, task, kind, ask?.tabId ?? (isBot(task) ? botNoticeTab(task, model.tabs.get()[key]) : undefined))
+          showNotice(
+            model,
+            task,
+            kind,
+            ask?.tabId ?? (isBot(task) ? botNoticeTab(task, model.tabs.get()[key]) : undefined),
+          )
         }
         const silent = silentAlert(alert, task.dispatcherTaskId !== undefined)
         if (!model.isOpen(key) && shouldPlaySound({ silent }, prefs.sound, task.muted)) {

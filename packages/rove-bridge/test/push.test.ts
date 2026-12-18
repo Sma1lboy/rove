@@ -27,7 +27,14 @@ const tasks = (states: Record<string, string>, over: { row?: object; attention?:
   }) as unknown as TasksPayload
 
 function hub(
-  opts: { crossTask?: boolean; finished?: boolean; holdMs?: number; valid?: (c: string) => boolean; status?: number; notices?: NoticeFeed } = {},
+  opts: {
+    crossTask?: boolean
+    finished?: boolean
+    holdMs?: number
+    valid?: (c: string) => boolean
+    status?: number
+    notices?: NoticeFeed
+  } = {},
 ) {
   const path = join(mkdtempSync(join(tmpdir(), "rove-push-")), "bridge", "push.json")
   const sent: { endpoint: string; message: PushMessage }[] = []

@@ -1,11 +1,27 @@
+import { handoffOf } from "@sma1lboy/rove-client/lib/inbox.ts"
 import { useEffect, useRef, useState } from "react"
 import type { GateRow } from "rove-bridge/protocol"
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
+import { useStore } from "../store.ts"
 import { MENU_KEYS } from "../terminal/term-keys.ts"
 import { Button } from "../ui/button.tsx"
 import { Icon } from "../ui/icon.tsx"
-import { PEEK, PEEK_CHOICES, PEEK_CONTEXT, PEEK_FIELD, PEEK_QUESTION, PEEK_REPLY, PEEK_TAIL } from "../ui/inbox-peek.ts"
+import {
+  PEEK,
+  PEEK_CHOICES,
+  PEEK_CONTEXT,
+  PEEK_FIELD,
+  PEEK_HANDOFF,
+  PEEK_HANDOFF_LABEL,
+  PEEK_HANDOFF_STATS,
+  PEEK_HANDOFF_SUMMARY,
+  PEEK_QUESTION,
+  PEEK_REPLY,
+  PEEK_TAIL,
+} from "../ui/inbox-peek.ts"
+import { Arrive, Swap } from "../ui/motion.tsx"
+import { TONE } from "../ui/tone.ts"
 import { GateChoices, GateStepTabs, useGateSteps } from "./gate-asks.tsx"
 import { pressKeys, readTail, sendReply } from "./inbox-peek.ts"
 import { PEEK_LINES, type PeekTail, nextPeekTail } from "./inbox.ts"
@@ -60,6 +76,26 @@ function useTail(model: AppModel, taskId: string, tabId: string | null): { lines
   return { lines, refresh: () => setTick((n) => n + 1) }
 }
 
+function PeekHandoff({ model, taskId }: { model: AppModel; taskId: string }) {
+  const task = useStore(model.tasks)?.tasks.find((row) => row.id === taskId)
+  const changes = task?.changes && !("unreadable" in task.changes) ? task.changes : null
+  const handoff = handoffOf(task?.report, task?.pr, changes)
+  if (!handoff) return null
+  const { summary, added, deleted } = handoff
+  return (
+    <p className={PEEK_HANDOFF} data-peek-handoff="">
+      <span className={PEEK_HANDOFF_LABEL}>{t(summary ? "inbox.delivered" : "inbox.changed")}</span>
+      <span className={PEEK_HANDOFF_SUMMARY} title={task?.report?.summary}>
+        <Swap on={summary}>{summary}</Swap>
+      </span>
+      <Swap on={`${added}/${deleted}`} className={PEEK_HANDOFF_STATS}>
+        {added > 0 && <span className={TONE.added}>+{added}</span>}
+        {deleted > 0 && <span className={TONE.removed}>−{deleted}</span>}
+      </Swap>
+    </p>
+  )
+}
+
 export function InboxPeek(props: {
   model: AppModel
   taskId: string
@@ -105,73 +141,76 @@ export function InboxPeek(props: {
   }
 
   return (
-    <div className={PEEK}>
-      {gate && <GateStepTabs steps={steps} />}
-      {gate && <p className={PEEK_QUESTION}>{gate.question}</p>}
-      {gate?.context && <p className={PEEK_CONTEXT}>{gate.context}</p>}
-      {tabId && (
-        <pre
-          ref={tail}
-          className={PEEK_TAIL}
-          data-peek-lines={PEEK_LINES}
-          onScroll={(e) => {
-            const el = e.currentTarget
-            pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight <= BOTTOM_SLACK_PX
-          }}
-        >
-          {lines === null
-            ? "…"
-            : lines === "unreadable"
-              ? t("inbox.outputUnreadable")
-              : lines.length === 0
-                ? t("inbox.noOutput")
-                : lines.join("\n")}
-        </pre>
-      )}
-      {mode === "gate" && gate && <GateChoices steps={steps} className={PEEK_CHOICES} />}
-      {mode === "menu" && tabId && (
-        <div className={PEEK_CHOICES}>
-          {MENU_KEYS.map((key) => (
-            <Button
-              key={key.id}
-              disabled={busy}
-              onClick={() => void run(() => pressKeys(model, taskId, tabId, key.bytes(false)))}
-            >
-              {key.cap}
-            </Button>
-          ))}
-          <Button onClick={props.onOpenTab}>{t("inbox.openTab")}</Button>
-        </div>
-      )}
-      {(mode === "reply" || mode === "gate") && (
-        <form
-          className={PEEK_REPLY}
-          onSubmit={(e) => {
-            e.preventDefault()
-            void submit()
-          }}
-        >
-          <input
-            className={PEEK_FIELD}
-            value={text}
-            disabled={busy}
-            placeholder={t("inbox.replyPlaceholder")}
-            aria-label={t("inbox.replyPlaceholder")}
-            autoComplete="off"
-            enterKeyHint="send"
-            onChange={(e) => setText(e.target.value)}
-          />
-          <Button
-            variant="icon"
-            type="submit"
-            disabled={busy || text.trim() === ""}
-            aria-label={t("inbox.send")}
-            title={t("inbox.send")}
+    <Arrive fresh plain leave={() => true}>
+      <div className={PEEK}>
+        <PeekHandoff model={model} taskId={taskId} />
+        {gate && <GateStepTabs steps={steps} />}
+        {gate && <p className={PEEK_QUESTION}>{gate.question}</p>}
+        {gate?.context && <p className={PEEK_CONTEXT}>{gate.context}</p>}
+        {tabId && (
+          <pre
+            ref={tail}
+            className={PEEK_TAIL}
+            data-peek-lines={PEEK_LINES}
+            onScroll={(e) => {
+              const el = e.currentTarget
+              pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight <= BOTTOM_SLACK_PX
+            }}
           >
-            <Icon name="arrow-up" />
-          </Button>
-        </form>
-      )}
-    </div>
+            {lines === null
+              ? "…"
+              : lines === "unreadable"
+                ? t("inbox.outputUnreadable")
+                : lines.length === 0
+                  ? t("inbox.noOutput")
+                  : lines.join("\n")}
+          </pre>
+        )}
+        {mode === "gate" && gate && <GateChoices steps={steps} className={PEEK_CHOICES} />}
+        {mode === "menu" && tabId && (
+          <div className={PEEK_CHOICES}>
+            {MENU_KEYS.map((key) => (
+              <Button
+                key={key.id}
+                disabled={busy}
+                onClick={() => void run(() => pressKeys(model, taskId, tabId, key.bytes(false)))}
+              >
+                {key.cap}
+              </Button>
+            ))}
+            <Button onClick={props.onOpenTab}>{t("inbox.openTab")}</Button>
+          </div>
+        )}
+        {(mode === "reply" || mode === "gate") && (
+          <form
+            className={PEEK_REPLY}
+            onSubmit={(e) => {
+              e.preventDefault()
+              void submit()
+            }}
+          >
+            <input
+              className={PEEK_FIELD}
+              value={text}
+              disabled={busy}
+              placeholder={t("inbox.replyPlaceholder")}
+              aria-label={t("inbox.replyPlaceholder")}
+              autoComplete="off"
+              enterKeyHint="send"
+              onChange={(e) => setText(e.target.value)}
+            />
+            <Button
+              variant="icon"
+              type="submit"
+              disabled={busy || text.trim() === ""}
+              aria-label={t("inbox.send")}
+              title={t("inbox.send")}
+            >
+              <Icon name="arrow-up" />
+            </Button>
+          </form>
+        )}
+      </div>
+    </Arrive>
   )
 }

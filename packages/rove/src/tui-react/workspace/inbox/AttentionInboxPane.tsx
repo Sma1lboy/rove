@@ -5,7 +5,9 @@ import type {
   AttentionInboxItem,
   RemoteOrchestrator,
   TaskEngineState,
+  WorktreeChangesMap,
 } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
+import { type Handoff, handoffOf } from "@sma1lboy/rove-client/lib/inbox.ts"
 import { sidebarProjectLabel } from "@sma1lboy/rove-client/sidebar/groups.ts"
 import { approxCharCells } from "@sma1lboy/rove-core/lib/display-width.ts"
 import type { GlyphSet } from "@sma1lboy/rove-core/lib/glyphs.ts"
@@ -15,6 +17,7 @@ import { tabTitleStable } from "@sma1lboy/rove-core/tabs/terminal-tab-split.ts"
 import { DEFAULT_TASK_VENDOR, type Task } from "@sma1lboy/rove-core/types/task.ts"
 import { useEffect, useMemo, useState } from "react"
 import { breathGlyph } from "../../../tui/lib/breathe"
+import { useDiffInks } from "../../context/diff-inks"
 import { bindByIds } from "../../context/keybindings"
 import { type KVContext, useKV } from "../../context/kv"
 import { useTheme } from "../../context/theme"
@@ -94,12 +97,14 @@ function runningBadge(opts: {
 function InboxCard(props: {
   identity: string
   subtitle: string
+  handoff?: Handoff | null
   badge?: { glyph: string; label: string; color: RGBA }
   age: string
   active: boolean
   onOpen: () => void
 }) {
   const { theme } = useTheme()
+  const inks = useDiffInks()
   const dimensions = useTerminalSize()
   const rowCells = Math.min(80, dimensions.width - 2) - 6
   const ageText = `  ${props.age}`
@@ -109,7 +114,10 @@ function InboxCard(props: {
   const dropLabel = props.badge !== undefined && identityRoom < IDENTITY_FLOOR_CELLS
   const badgeText = props.badge ? (dropLabel ? ` ${props.badge.glyph}` : fullBadge) : ""
   const identity = truncateEndCells(props.identity, rowCells - cells(ageText) - cells(badgeText), approxCharCells)
-  const subtitle = truncateEndCells(props.subtitle, rowCells, approxCharCells)
+  const added = props.handoff?.added ? ` +${props.handoff.added}` : ""
+  const deleted = props.handoff?.deleted ? ` −${props.handoff.deleted}` : ""
+  const context = [props.subtitle, props.handoff?.summary].filter(Boolean).join(" · ")
+  const subtitle = truncateEndCells(context, rowCells - cells(added) - cells(deleted), approxCharCells)
   const selection = resolveRowSelectionChrome(theme, { cursor: props.active })
   return (
     <box
@@ -154,6 +162,16 @@ function InboxCard(props: {
           <text fg={theme.textMuted} wrapMode="none" flexBasis={0} flexGrow={1} flexShrink={1}>
             {subtitle}
           </text>
+          {added ? (
+            <text fg={inks.added} wrapMode="none" flexShrink={0}>
+              {added}
+            </text>
+          ) : null}
+          {deleted ? (
+            <text fg={inks.removed} wrapMode="none" flexShrink={0}>
+              {deleted}
+            </text>
+          ) : null}
         </box>
       </box>
     </box>
@@ -166,6 +184,7 @@ export function AttentionInboxPane(props: {
   kv: KVContext
   selectedId?: string | null
   engineStates?: ReadonlyMap<string, TaskEngineState>
+  worktreeChanges?: WorktreeChangesMap | null
   onOpen: (item: AttentionInboxItem, available: boolean) => void
   onOpenTask: (taskId: string, tabId: string | null) => void
   onDelete: (item: AttentionInboxItem) => void
@@ -211,6 +230,8 @@ export function AttentionInboxPane(props: {
   )
   const safeCursor = clampSelectableRow(rows, cursor)
   const { visible, hiddenAbove, hiddenBelow } = windowInboxRows(rows, safeCursor, maxVisibleCards)
+  const handoff = (task: Task | undefined) =>
+    task ? handoffOf(task.report, task.prStatus, props.worktreeChanges?.get(task.worktreePath)) : null
   const repos = [...new Set(props.tasks.map((task) => task.repo))]
 
   useEffect(() => {
@@ -314,6 +335,7 @@ export function AttentionInboxPane(props: {
                   key={row.id}
                   identity={tab ? `${project} › ${tab}` : title === project ? project : `${project} › ${title}`}
                   subtitle={title}
+                  handoff={handoff(row.task)}
                   badge={runningBadge({
                     activity: props.engineStates?.get(row.task.id),
                     task: row.task,
@@ -348,6 +370,7 @@ export function AttentionInboxPane(props: {
                       : project || title
                 }
                 subtitle={routine ? (routine.error ?? routine.status) : gate ? gate.question : contextLine}
+                handoff={routine || gate ? null : handoff(task)}
                 badge={{
                   glyph: gate?.undelivered ? glyphs.done : itemGlyph(item.state, glyphs),
                   label: t(gate?.undelivered ? GATE_ANSWERED_STATE_KEY : itemStateKey(item.state)),
@@ -411,6 +434,7 @@ export function AttentionInboxDialog(props: AttentionInboxDialogProps) {
   const items = useAccessor(props.orchestrator.attentionInboxSignal())
   const tasks = useAccessor(props.orchestrator.tasksSignal())
   const engineStates = useAccessor(props.orchestrator.engineStateSignal())
+  const worktreeChanges = useAccessor(props.orchestrator.worktreeChangesSignal())
   return (
     <AttentionInboxPane
       items={items}
@@ -418,6 +442,7 @@ export function AttentionInboxDialog(props: AttentionInboxDialogProps) {
       kv={kv}
       selectedId={props.selectedId}
       engineStates={engineStates}
+      worktreeChanges={worktreeChanges}
       onOpen={props.onOpen}
       onOpenTask={props.onOpenTask}
       onDelete={props.onDelete}
