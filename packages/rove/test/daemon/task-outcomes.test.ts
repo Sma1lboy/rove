@@ -125,6 +125,13 @@ describe("TaskOutcomesStore", () => {
     expect(await rows()).toEqual([])
   })
 
+  it("dates a PR that had settled before the ledger existed by the session's last change, not today", async () => {
+    const { live, open, rows } = await setup()
+    live.set("t1", task({ prStatus: pr("merged") }))
+    await (await open()).settle("t1")
+    expect(await rows()).toMatchObject([{ endedAt: "2026-12-01T00:00:00.000Z" }])
+  })
+
   it("counts a local land as merged", async () => {
     const { live, open, rows } = await setup()
     live.set("t1", task())

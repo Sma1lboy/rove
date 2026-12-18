@@ -78,7 +78,7 @@ async function pollSessionPr(
       changed = taskId
     }
     const settled = next.lifecycle === "merged" || next.lifecycle === "closed"
-    if (settled) ctx.onSettled?.(taskId, changed !== undefined)
+    if (settled) ctx.onSettled?.(taskId, attached.status?.lifecycle !== next.lifecycle)
     schedule.set(key, runtime.prStatus.nextPoll({ kind: "pr", settled }, prevFailures, now, cfg, rand))
     return changed
   } catch (err) {
