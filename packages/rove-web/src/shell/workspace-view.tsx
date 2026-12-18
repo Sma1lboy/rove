@@ -70,6 +70,7 @@ import {
   WorktreesView,
 } from "./lazy-views.tsx"
 import { trackNav } from "./nav-history.ts"
+import { tabsUnderComposer } from "./phone-bar-mode.ts"
 import { WelcomePane } from "./welcome-view.tsx"
 
 const NO_FOLDER: NewSessionStart = { ungrouped: true }
@@ -92,9 +93,17 @@ function ComposerPane({ model, narrow, seed }: WorkspaceProps & { seed: NewSessi
 export function Workspace(props: WorkspaceProps) {
   const drafts = useStore(actionDrafts)
   const active = useStore(newSession)
+  const pageOn = useStore(page)
+  // With tabs under the new session page, opening another tab hides the draft instead of unmounting it.
+  const kept = props.narrow && tabsUnderComposer && active && !sourceId(active) ? active : null
   return (
     <>
-      <CurrentWorkspace {...props} />
+      <CurrentWorkspace {...props} composerKept={kept !== null} />
+      {kept && (
+        <Activity mode={pageOn ? "hidden" : "visible"}>
+          <ComposerPane {...props} seed={kept} />
+        </Activity>
+      )}
       {drafts.map((seed) => (
         <Activity key={actionKey(seed)} mode={active === seed ? "visible" : "hidden"}>
           <ComposerPane {...props} seed={seed} />
@@ -104,7 +113,7 @@ export function Workspace(props: WorkspaceProps) {
   )
 }
 
-function CurrentWorkspace({ model, narrow }: WorkspaceProps) {
+function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { composerKept: boolean }) {
   const selection = useStore(model.selection)
   const allTabs = useStore(model.tabs)
   const payload = useStore(model.tasks)
@@ -227,7 +236,7 @@ function CurrentWorkspace({ model, narrow }: WorkspaceProps) {
   }
   const blank = !narrow && !task && !remoteTask && !!payload && payload.tasks.length + remote.length > 0
   const seed = composing ?? (blank ? NO_FOLDER : null)
-  if (seed) return sourceId(seed) ? null : <ComposerPane model={model} narrow={narrow} seed={seed} />
+  if (seed) return sourceId(seed) || composerKept ? null : <ComposerPane model={model} narrow={narrow} seed={seed} />
   if (task?.archived) {
     return (
       <main key="archived" data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>

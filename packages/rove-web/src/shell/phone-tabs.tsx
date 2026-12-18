@@ -8,43 +8,39 @@ import { StartComposer } from "../new-session/new-session-view.tsx"
 import { narrowView } from "../panels/panel-layout.ts"
 import { openArchive } from "../rail/rail-archive.tsx"
 import { createStore, useStore } from "../store.ts"
-import { botGroupFocus, dialog, newSession, page, startNewTask } from "../ui.ts"
+import { botGroupFocus, dialog, newSession, page, startNewTask, temporarySession } from "../ui.ts"
 import { Icon, type IconName } from "../ui/icon.tsx"
 import { CountBadge } from "../ui/nav-button.tsx"
 import { SHEET_LIST, SHEET_SEP, Sheet, SheetRow } from "../ui/sheet.tsx"
 import { COMPOSER_FRAME } from "../ui/text.ts"
-import { backToTasks, narrowPane, openPage } from "./layout.ts"
+import { backToTasks, enterWorkspace, narrowPane, openPage } from "./layout.ts"
 import { InboxDialog, openSettings } from "./lazy-views.tsx"
+import { phoneBarMode, tabsUnderComposer } from "./phone-bar-mode.ts"
 
-// ponytail: prototype switch for the phone bottom bar (round 3 proposal); `?bar=sheet|page|off`, remembered per browser.
-type BarMode = "sheet" | "page" | "off"
-const BAR_KEY = "rove.web.phoneBar"
-function readMode(): BarMode {
-  if (typeof window === "undefined") return "off"
-  const asked = new URLSearchParams(window.location.search).get("bar")
-  const valid = (v: string | null): v is BarMode => v === "sheet" || v === "page" || v === "off"
-  try {
-    if (valid(asked)) localStorage.setItem(BAR_KEY, asked)
-    const kept = localStorage.getItem(BAR_KEY)
-    return valid(kept) ? kept : "sheet"
-  } catch {
-    return valid(asked) ? asked : "sheet"
-  }
-}
-export const phoneBarMode: BarMode = readMode()
-export const phoneTabsOn = phoneBarMode !== "off"
+export { phoneTabsOn } from "./phone-bar-mode.ts"
 
 const dockOpen = createStore(false)
 const HOME_SEED = { ungrouped: true } as const
 
-type Tab = "sessions" | "bots" | "inbox" | "more"
-const TAB_ICON: Record<Tab, IconName> = { sessions: "message", bots: "ghost", inbox: "inbox", more: "apps" }
+type Tab = "sessions" | "bots" | "new" | "inbox" | "more"
+const TAB_ICON: Record<Tab, IconName> = { sessions: "message", bots: "ghost", new: "add", inbox: "inbox", more: "apps" }
+const TABS: readonly Tab[] =
+  phoneBarMode === "plus" ? ["sessions", "bots", "new", "inbox", "more"] : ["sessions", "bots", "inbox", "more"]
+
+/** Back to the draft that is already open (its folder, engine and attachments live on), or a new one. */
+function startOrResume(): void {
+  const open = newSession.get()
+  if (!open || temporarySession(open)) return startNewTask()
+  page.set(null)
+  botGroupFocus.set(null)
+  enterWorkspace()
+}
 
 export function PhoneDock({ model }: { model: AppModel }) {
   useLocale()
   const pane = useStore(narrowPane)
   const pageOn = useStore(page)
-  const composing = useStore(newSession) !== null
+  const drafting = useStore(newSession) !== null
   const view = useStore(narrowView)
   const group = useStore(botGroupFocus)
   const open = useStore(dockOpen)
@@ -56,15 +52,20 @@ export function PhoneDock({ model }: { model: AppModel }) {
   }, [pane])
   const task = payload?.tasks.find((row) => row.id === selected)
   const list = pane === "sidebar"
+  const composing = drafting && !list && pageOn === null
   const chat = !list && pageOn === null && !composing && (group !== null || isBot(task) || view === "chat")
   const active: Tab = more
     ? "more"
-    : list || (!pageOn && !isBot(task) && group === null)
-      ? "sessions"
-      : pageOn === "bots" || isBot(task) || group !== null
-        ? "bots"
-        : "more"
-  if (composing || (!list && pageOn === null && !chat)) return null
+    : composing
+      ? phoneBarMode === "plus"
+        ? "new"
+        : "sessions"
+      : list || (!pageOn && !isBot(task) && group === null)
+        ? "sessions"
+        : pageOn === "bots" || isBot(task) || group !== null
+          ? "bots"
+          : "more"
+  if ((composing && !tabsUnderComposer) || (!list && pageOn === null && !chat && !composing)) return null
   const unread = payload?.attention.filter((row) => row.unread).length ?? 0
   const go: Record<Tab, () => void> = {
     sessions: () => {
@@ -72,6 +73,7 @@ export function PhoneDock({ model }: { model: AppModel }) {
       backToTasks()
     },
     bots: () => openPage("bots"),
+    new: startOrResume,
     inbox: () => dialog.set(<InboxDialog model={model} />),
     more: () => setMore(true),
   }
@@ -79,12 +81,12 @@ export function PhoneDock({ model }: { model: AppModel }) {
   return (
     <>
       <div className="relative flex flex-none flex-col bg-background pb-[max(4px,env(safe-area-inset-bottom))]">
-        {list && (
+        {list && phoneBarMode !== "plus" && (
           <button
             type="button"
-            className={`mx-3 mt-1.5 flex h-12 cursor-text items-center gap-2 px-3.5 text-left ${COMPOSER_FRAME}`}
+            className={`mx-4 mt-1.5 mb-1 flex h-12 cursor-text items-center gap-2 px-3.5 text-left ${COMPOSER_FRAME}`}
             data-dock-input
-            onClick={() => (phoneBarMode === "page" ? startNewTask() : dockOpen.set(true))}
+            onClick={() => (phoneBarMode === "sheet" ? dockOpen.set(true) : startOrResume())}
           >
             <Icon name="add" size="md" className="flex-none text-primary" />
             <span className="min-w-0 flex-1 truncate font-sans text-title text-muted-foreground">
@@ -96,7 +98,7 @@ export function PhoneDock({ model }: { model: AppModel }) {
           </button>
         )}
         <nav className="flex items-center justify-around px-3 pt-1.5 keyboard:hidden" data-phone-tabs>
-          {(Object.keys(TAB_ICON) as Tab[]).map((tab) => (
+          {TABS.map((tab) => (
             <button
               key={tab}
               type="button"
@@ -106,7 +108,7 @@ export function PhoneDock({ model }: { model: AppModel }) {
               data-tab={tab}
               onClick={go[tab]}
             >
-              <Icon name={TAB_ICON[tab]} size="lg" />
+              <Icon name={TAB_ICON[tab]} size="lg" className={tab === "new" ? "text-primary" : undefined} />
               {tab === "inbox" && unread > 0 && <CountBadge count={unread} />}
             </button>
           ))}

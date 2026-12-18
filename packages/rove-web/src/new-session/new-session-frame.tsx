@@ -7,6 +7,7 @@ import { useReturnField } from "../lib/soft-return.ts"
 import type { AppModel } from "../model.ts"
 import { CancelAction, SessionAction, actionTitle, useCancelAction } from "../sessions/session-action.tsx"
 import { openTab, useEngineChoice } from "../sessions/task-dialogs.tsx"
+import { tabsUnderComposer } from "../shell/phone-bar-mode.ts"
 import { useStore } from "../store.ts"
 import { AttachPicker, AttachmentThumbs, useAttachments, withRefs } from "../transcript/attachments.tsx"
 import { HandoffEngineChip } from "../transcript/chat-engine-chip.tsx"
@@ -43,7 +44,10 @@ export function NewSessionFrame({
       </div>
     )
   return (
-    <div ref={scroller} className={C.NEW_SESSION}>
+    <div
+      ref={scroller}
+      className={`${C.NEW_SESSION} ${tabsUnderComposer ? "[html:not([data-keyboard])_&]:narrow:pb-0" : ""}`}
+    >
       <div className={C.HERO}>
         <CelestialPlate scene={seed.sky ?? "orbit"} />
         <h1 className="m-0 font-sans text-title font-semibold text-primary">{actionTitle(seed)}</h1>

@@ -15,7 +15,14 @@ export const en = {
     empty: "No sessions yet",
     skillCue: "Skill missing",
     newTask: "New session",
-    tabs: { sessions: "Sessions", bots: "Bots", inbox: "Inbox", more: "More", start: "Start a new session" },
+    tabs: {
+      sessions: "Sessions",
+      bots: "Bots",
+      inbox: "Inbox",
+      more: "More",
+      new: "New session",
+      start: "Start a new session",
+    },
     view: {
       title: "Group and sort",
       groupBy: "Group by",
@@ -135,7 +142,7 @@ export const zh: typeof en = {
     empty: "还没有会话",
     skillCue: "缺少技能",
     newTask: "新建会话",
-    tabs: { sessions: "会话", bots: "Bots", inbox: "收件箱", more: "更多", start: "开始一个新会话" },
+    tabs: { sessions: "会话", bots: "Bots", inbox: "收件箱", more: "更多", new: "新建会话", start: "开始一个新会话" },
     view: {
       title: "分组和排序",
       groupBy: "分组",
