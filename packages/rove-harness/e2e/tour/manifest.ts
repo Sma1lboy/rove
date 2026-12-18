@@ -49,7 +49,7 @@ const phoneComposer: Step[] = [{ click: { t: "newTask.title" } }, { wait: { css:
 const chip = (field: string): Step => ({ click: { css: `[data-field="${field}"]` } })
 const pickProject: Step[] = [chip("repo"), { click: "acme-api" }]
 const inProject: Step[] = [...composer, ...pickProject]
-const extension = (name: string): Step[] => [{ click: { t: "rail.extensions" } }, { click: name }]
+const extension = (name: string): Step[] => [{ click: { t: "rail.tabs.more" } }, { click: name }]
 const railKey = (...keys: string[]): Step[] => keys.map((press) => ({ press, on: ".rail" }))
 const shellFor = (title: string): Step[] => [...open(title), { click: { css: ".xterm" } }]
 
@@ -168,7 +168,7 @@ export const MANIFEST: readonly Entry[] = [
   { id: "inbox", caption: "Inbox", on: ["desktop", "phone"], variants: true, steps: [{ click: { t: "rail.inbox" } }] },
   { id: "inbox-reply", caption: "Inbox: replying to a task", steps: [{ click: { t: "rail.inbox" } }, { click: "[ reply ]" }] },
 
-  { id: "routines", caption: "Routines", on: ["desktop", "phone"], steps: [{ click: "Routines" }] },
+  { id: "routines", caption: "Routines", on: ["desktop", "phone"], steps: [{ click: "Routines" }], phoneSteps: extension("Routines") },
   { id: "routine-ok", caption: "Routines: a passing routine", steps: [{ click: "Routines" }, { click: "Weekly dependency audit" }] },
   { id: "routine-failed-runs", caption: "Routines: runs filtered to failures", steps: [{ click: "Routines" }, { click: "Failed" }] },
   { id: "routine-delete", caption: "Routines: delete confirm", steps: [{ click: "Routines" }, { click: "Delete" }] },
@@ -180,7 +180,7 @@ export const MANIFEST: readonly Entry[] = [
   { id: "kanban-new", caption: "Kanban: new card", steps: [{ click: "Kanban" }, { click: "New issue" }] },
   { id: "kanban-delete", caption: "Kanban: delete confirm", steps: [{ click: "Kanban" }, { right: "Retry failed webhooks" }, { click: "Delete issue" }] },
   { id: "issues", caption: "Issues", on: ["desktop", "phone"], steps: [{ click: "Issues" }], phoneSteps: extension("Issues") },
-  { id: "extensions", caption: "Extensions sheet", on: ["phone"], phoneSteps: [{ click: { t: "rail.extensions" } }, { wait: "Kanban" }] },
+  { id: "extensions", caption: "More sheet", on: ["phone"], phoneSteps: [{ click: { t: "rail.tabs.more" } }, { wait: "Kanban" }] },
 
   { id: "new-task", caption: "New session", on: ["desktop", "phone"], variants: true, steps: composer, phoneSteps: phoneComposer },
   { id: "new-task-project-menu", caption: "New session: project menu", on: ["desktop", "phone"], steps: [...composer, chip("repo")], phoneSteps: [...phoneComposer, chip("repo")] },
@@ -256,7 +256,7 @@ export const MANIFEST: readonly Entry[] = [
   ),
   { id: "settings-engine-claude", caption: "Settings › Engines › Claude", pages: 2, steps: settings("engines", [{ click: "Claude" }]) },
   { id: "connectors-pair-phone", caption: "Connectors › pair a phone (QR)", storage: page("connectors"), steps: [{ click: { css: "[data-pick=phone]" } }, { click: "Show code" }] },
-  { id: "connectors-pair-narrow", caption: "Connectors › pair a device, on a phone", on: ["phone"], steps: [{ click: { css: 'button[aria-label="Connectors"]' } }, { click: { css: "[data-pick=phone]" } }, { click: "Show code" }] },
+  { id: "connectors-pair-narrow", caption: "Connectors › pair a device, on a phone", on: ["phone"], steps: [...extension("Connectors"), { click: { css: "[data-pick=phone]" } }, { click: "Show code" }] },
 
   { id: "bridge-lost", caption: "The bridge went away", on: ["desktop", "phone"], offline: true },
 

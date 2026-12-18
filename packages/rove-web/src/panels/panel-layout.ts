@@ -1,3 +1,4 @@
+import type { TaskRow } from "rove-bridge/protocol"
 import { CELL_PX, MIN_WORKSPACE_WIDTH } from "../shell/layout.ts"
 import { createStore } from "../store.ts"
 import { dragLayout, slideLayout } from "../ui.ts"
@@ -6,6 +7,8 @@ import { PANEL_KINDS, type PanelKind } from "./panel-model.ts"
 export const LAUNCHED_KINDS = ["chat", ...PANEL_KINDS.filter((kind) => kind !== "chat")] as const
 export type NarrowView = "terminal" | PanelKind
 export const narrowView = createStore<NarrowView>("terminal")
+export const chatAtMenu = (task: TaskRow | null | undefined, tabId: string | null, view: NarrowView): boolean =>
+  !!task && view === "chat" && tabId !== null && task.tabStatus?.[tabId]?.kind === "needs-input"
 
 const PHONE_VIEW_KEY = "rove.web.phoneView"
 const PHONE_VIEW_KEPT = 200

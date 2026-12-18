@@ -18,15 +18,9 @@ import {
 } from "../ui/connectors-phone.tsx"
 import { Icon } from "../ui/icon.tsx"
 import { PairDigits } from "../ui/pair-digits.tsx"
-import {
-  ComputerSwitch,
-  ConnectorsButton,
-  ExtensionsButton,
-  PhoneGroupHead,
-  PhoneStatusRow,
-  RoutinesButton,
-} from "../ui/phone-rows.tsx"
-import { PhoneActions, PhoneBar, PhoneFact, PhoneGroup, PhoneTitle } from "../ui/phone.tsx"
+import { ComputerSwitch, PhoneGroupHead, PhoneStatusRow } from "../ui/phone-rows.tsx"
+
+import { PhoneActions, PhoneBar, PhoneFact, PhoneGroup, PhoneTabBar, PhoneTitle } from "../ui/phone.tsx"
 import { projectHead } from "../ui/rail.ts"
 import { StatusDots } from "../ui/status-dots.tsx"
 import { COMPOSER_LAYER, ClipGlyph, SendButton, TermComposerBar, composerAttach } from "../ui/term-composer.tsx"
@@ -225,13 +219,31 @@ function PhonePieces() {
             ))}
         </div>
       </Tile>
-      <Tile
-        name="RoutinesButton, ConnectorsButton, ExtensionsButton, ComputerSwitch, PairDigits"
-        from="ui/phone-rows.tsx"
-      >
-        <RoutinesButton label="Routines" count={3} onClick={() => setSaid("Routines")} />
-        <ConnectorsButton label="Connectors" onClick={() => setSaid("Connectors")} />
-        <ExtensionsButton label="Extensions" onClick={() => setSaid("Extensions")} />
+      <Tile name="PhoneTabBar" from="ui/phone.tsx">
+        <div className="w-full max-w-97.5">
+          <PhoneTabBar
+            label="Pages"
+            tabs={(
+              [
+                ["sessions", "Sessions", "message"],
+                ["bots", "Bots", "ghost"],
+                ["new", "New session", "add"],
+                ["inbox", "Inbox", "inbox"],
+                ["more", "More", "apps"],
+              ] as const
+            ).map(([id, label, icon]) => ({
+              id,
+              label,
+              icon,
+              active: said === label,
+              count: id === "inbox" ? 9 : id === "more" ? 2 : 0,
+              lead: id === "new",
+              onClick: () => setSaid(label),
+            }))}
+          />
+        </div>
+      </Tile>
+      <Tile name="ComputerSwitch, PairDigits" from="ui/phone-rows.tsx">
         <ComputerSwitch name="studio-mac" label="Switch computer" onClick={() => setSaid("Switch computer")} />
         <PairDigits verify="482913" label="Pairing code" />
       </Tile>

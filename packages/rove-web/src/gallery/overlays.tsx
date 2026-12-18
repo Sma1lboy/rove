@@ -9,7 +9,7 @@ import { ChoiceDialog, ConfirmDialog, DialogActions, DialogShell, TextDialog } f
 import { ErrorLine } from "../ui/error-line.tsx"
 import { Icon } from "../ui/icon.tsx"
 import { MenuBackRow } from "../ui/menu-back.tsx"
-import { BarCapsule, CountBadge, DialogClose, NavButton } from "../ui/nav-button.tsx"
+import { CountBadge, DialogClose, NavButton } from "../ui/nav-button.tsx"
 import { DIALOG_BODY } from "../ui/overlay.ts"
 import { PickSheet, SHEET_LIST, Sheet, SheetRow } from "../ui/sheet.tsx"
 import { INPUT } from "../ui/text.ts"
@@ -351,17 +351,9 @@ function Sheets() {
           />
         )}
       </Tile>
-      <Tile name="NavButton, BarCapsule, CountBadge, DialogClose" from="ui/nav-button.tsx">
+      <Tile name="NavButton, CountBadge, DialogClose" from="ui/nav-button.tsx">
         <NavButton kind="back" label="Back" onClick={() => setCount(count + 1)} />
         <NavButton kind="close" label="Close" onClick={() => setCount(0)} />
-        <BarCapsule
-          settings={{
-            label: "Settings",
-            onClick: () => setCount(0),
-            glyph: <Icon name="settings" size="lg" />,
-          }}
-          inbox={{ label: "Inbox", onClick: () => setCount(count + 1), count }}
-        />
         <span className="relative inline-block size-6 rounded-sm bg-raised">
           <CountBadge count={count} />
         </span>

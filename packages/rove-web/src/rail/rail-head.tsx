@@ -4,15 +4,13 @@ import { t } from "../i18n/index.ts"
 import { ShortcutBadge } from "../keys/prefix-guide.tsx"
 import type { AppModel } from "../model.ts"
 import { usePageNav } from "../mods/pages-host.tsx"
-import { openConnectors } from "../shell/layout.ts"
 import { ThemeSlot } from "../theme-package/declarative.tsx"
 import { startNewUngrouped } from "../ui.ts"
 import { INBOX_CHIP } from "../ui/overlay.ts"
-import { ConnectorsButton } from "../ui/phone-rows.tsx"
 import { RAIL_HEAD } from "../ui/rail.ts"
 import { RefreshRoveButton } from "../ui/refresh-rove-button.tsx"
 import { BRACKET, HEAD_CHIP, WORDMARK } from "../ui/shell.ts"
-import { PhoneComputer, PhoneExtensions, PhoneRoutines } from "./rail-phone.tsx"
+import { PhoneComputer } from "./rail-phone.tsx"
 import type { useStatusFilter } from "./rail-status-filter.ts"
 
 export function RailHead({
@@ -60,9 +58,6 @@ export function RailHead({
         )}
         {!narrow && <UpdateChip />}
         {!narrow && <RefreshRoveButton client={model.client} railBar />}
-        {narrow && <PhoneRoutines model={model} />}
-        {narrow && <ConnectorsButton label={t("settings.sections.connectors")} onClick={() => openConnectors()} />}
-        {narrow && <PhoneExtensions model={model} />}
       </div>
     </header>
   )

@@ -25,7 +25,7 @@ export {
 } from "@sma1lboy/rove-ui/popover-recipes.ts"
 
 export const NEW_SESSION =
-  "flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-4 narrow:px-3 keyboard:py-1.5 keyboard:[container-type:size] font-sans text-meta leading-[1.5] font-normal not-italic normal-nums"
+  "flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-4 narrow:px-3 [html:not([data-keyboard])_&]:narrow:pb-0 keyboard:py-1.5 keyboard:[container-type:size] font-sans text-meta leading-[1.5] font-normal not-italic normal-nums"
 export const HERO =
   "flex min-h-0 flex-1 flex-col items-center justify-center gap-1.5 overflow-hidden text-center keyboard:hidden"
 

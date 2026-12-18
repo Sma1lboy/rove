@@ -29,6 +29,7 @@ import { SidePanel } from "./panels/side-panel.tsx"
 import { chatOnScreen, lastGroup, noteChatOpen } from "./rail/phone-return.ts"
 import { RailBar, VIEWS, showNarrowView, viewName } from "./rail/rail-chrome.tsx"
 import { RAIL_DEFAULT_PX, clampRailWidth, peekRail, railFolded, railPeek, railWidth } from "./rail/rail-layout.ts"
+import { PhoneTabs } from "./rail/rail-phone.tsx"
 import { useStatusFilter } from "./rail/rail-status-filter.ts"
 import { RailView } from "./rail/rail-view.tsx"
 import { passwordLoginOn } from "./relay/login.ts"
@@ -299,7 +300,7 @@ function Shell({ model }: { model: AppModel }) {
       )}
       <RailView model={model} narrow={narrow} />
       <Workspace model={model} narrow={narrow} />
-      {surface && !ownTabs && <PhoneBarHost show={surface === "sidebar" ? "list" : "page"} />}
+      {surface && !ownTabs && <PhoneBarHost show={surface === "content"} />}
       {!narrow && !settingsOn && <SidePanel model={model} task={task} remoteHost={remoteTask?.machine?.label} />}
       <PrefixHud model={model} />
       <StatusBar model={model} narrow={narrow} />
@@ -362,6 +363,7 @@ function Shell({ model }: { model: AppModel }) {
               fallback={grid}
             />
             {ownTabs && <PhoneSlot slot="phone.tabs" fallback={null} />}
+            {narrow && !ownTabs && <PhoneTabs model={model} />}
           </div>
         </PhoneBarData>
       </ShellData>

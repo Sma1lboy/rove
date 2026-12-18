@@ -1,9 +1,8 @@
 import { describe, expect, test } from "bun:test"
 import type { TaskRow } from "rove-bridge/protocol"
-import { extPages, sessionLine2 } from "../src/rail/phone-rows.ts"
+import { morePages, sessionLine2 } from "../src/rail/phone-rows.ts"
 import { routineLook, routineNeedsYou } from "../src/routines/routines-data.ts"
 
-const names = { kanban: "Kanban", issues: "Issues" }
 const pane = { plugin: "examples.counter-mod", id: "counter", title: "Counter", tree: { type: "text", text: "" } }
 
 describe("a phone session row's second line", () => {
@@ -21,22 +20,28 @@ describe("a phone session row's second line", () => {
   })
 })
 
-describe("the phone's Extensions list", () => {
-  test("is empty with no extension installed: the sheet is then only Add extension", () => {
-    expect(extPages(new Set(), [], names)).toEqual([])
-  })
-
-  test("lists the installed first-party pages, then one entry per open mod pane", () => {
-    const pages = extPages(new Set(["issues", "kanban"]), [pane as never], names)
-    expect(pages.map((entry) => [entry.id, entry.page, entry.title])).toEqual([
-      ["kanban", "kanban", "Kanban"],
-      ["issues", "issues", "Issues"],
-      ["mod:examples.counter-mod/counter", "mods", "Counter"],
+describe("the phone's More list", () => {
+  const link = (id: string) => ({ id, label: id, icon: "apps" as const, onOpen: () => {} })
+  test("leaves out Bots and the per-mod links, and lists each open mod pane by name before Mods", () => {
+    const opened: string[] = []
+    const links = morePages(
+      ["bots", "kanban", "routines", "connectors", "mod:examples.counter-mod", "mods"].map(link),
+      [pane as never],
+      (key) => opened.push(key),
+    )
+    expect(links.map((entry) => entry.id)).toEqual([
+      "kanban",
+      "routines",
+      "connectors",
+      "pane:examples.counter-mod/counter",
+      "mods",
     ])
+    links[3]?.onOpen()
+    expect(opened).toEqual(["examples.counter-mod/counter"])
   })
 })
 
-describe("the phone's Routines button count", () => {
+describe("the More tab's routine count", () => {
   test("counts a routine whose last run failed, not one that finished or never ran", () => {
     const reply = { lastRunStatus: { broke: "dispatch_failed", fine: "dispatched" } } as const
     expect(["broke", "fine", "new"].filter((id) => routineNeedsYou(reply, id))).toEqual(["broke"])

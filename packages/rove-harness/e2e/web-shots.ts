@@ -3,7 +3,6 @@ import { execFileSync } from "node:child_process"
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import { chromium } from "@playwright/test"
-import { en } from "../../rove-web/src/i18n/index.ts"
 import setupVisualFixture, { ROVE_DIR, VISUAL_ENV, VISUAL_HOME } from "./visual-fixture.ts"
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../..")
@@ -16,17 +15,17 @@ const NEXT = join(DIR, "next")
 const VIEWPORTS = { desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } }
 interface Scene {
   readonly click?: string
-  readonly phoneSheet?: boolean
+  readonly phone?: { tab: string; row?: string }
   readonly railKey?: string
   readonly storage?: Record<string, string>
 }
 const SCENES: Record<string, Scene> = {
-  "new-session": { click: "New session" },
-  kanban: { click: "Kanban", phoneSheet: true },
-  routines: { click: "Routines" },
+  "new-session": { click: "New session", phone: { tab: "new" } },
+  kanban: { click: "Kanban", phone: { tab: "more", row: "kanban" } },
+  routines: { click: "Routines", phone: { tab: "more", row: "routines" } },
   update: { railKey: "u" },
-  issues: { click: "Issues", phoneSheet: true },
-  settings: { click: "Settings" },
+  issues: { click: "Issues", phone: { tab: "more", row: "issues" } },
+  settings: { click: "Settings", phone: { tab: "more", row: "settings" } },
   ...Object.fromEntries(
     ["worktrees", "mods", "compare", "usage"].map((id) => [id, { storage: { "rove.web.page": JSON.stringify(id) } }]),
   ),
@@ -98,7 +97,7 @@ try {
     await page.goto(link)
     await loaded()
     await page.waitForTimeout(6000)
-    for (const [scene, { click, phoneSheet, railKey, storage }] of Object.entries(SCENES)) {
+    for (const [scene, { click, phone, railKey, storage }] of Object.entries(SCENES)) {
       if (storage && viewportName === "phone") continue
       await page.evaluate((entries) => {
         sessionStorage.clear()
@@ -107,9 +106,9 @@ try {
       try {
         await page.reload()
         await loaded()
-        if (phoneSheet && viewportName === "phone") {
-          await page.getByRole("button", { name: en.rail.extensions, exact: true }).click()
-          await page.locator(`[data-ext-row="${scene}"]`).click()
+        if (phone && viewportName === "phone") {
+          await page.locator(`[data-tab="${phone.tab}"]`).click()
+          if (phone.row) await page.locator(`[data-more-row="${phone.row}"]`).click()
         } else if (click)
           await page
             .getByText(new RegExp(`^${click}`))

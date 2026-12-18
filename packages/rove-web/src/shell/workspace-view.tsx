@@ -9,7 +9,7 @@ import { PagesHost } from "../mods/pages-host.tsx"
 import { LaunchView } from "../new-session/launches.tsx"
 import { awaitsTerminal } from "../new-session/opening-session.ts"
 import { PreparingWorktree, useOpening, useSlowSetup } from "../new-session/preparing-worktree.tsx"
-import { type NarrowView, narrowView, openNarrowView } from "../panels/panel-layout.ts"
+import { type NarrowView, chatAtMenu, narrowView, openNarrowView } from "../panels/panel-layout.ts"
 import type { PanelKind } from "../panels/panel-model.ts"
 import { showPanel } from "../panels/panel-state.ts"
 import { SidePanel } from "../panels/side-panel.tsx"
@@ -43,6 +43,7 @@ import {
   page,
   settingsAt,
   sourceId,
+  temporarySession,
   toast,
 } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
@@ -77,9 +78,10 @@ const NO_FOLDER: NewSessionStart = { ungrouped: true }
 type WorkspaceProps = { model: AppModel; narrow: boolean }
 
 function ComposerPane({ model, narrow, seed }: WorkspaceProps & { seed: NewSessionStart }) {
+  const backBar = usePackageDraws("phone.tabs") || temporarySession(seed)
   return (
     <main data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
-      {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
+      {narrow && backBar && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
       <div className={PANE}>
         <Suspense fallback={null}>
           <NewSessionView key={composerKey(seed)} model={model} seed={seed} />
@@ -92,9 +94,16 @@ function ComposerPane({ model, narrow, seed }: WorkspaceProps & { seed: NewSessi
 export function Workspace(props: WorkspaceProps) {
   const drafts = useStore(actionDrafts)
   const active = useStore(newSession)
+  const pageOn = useStore(page)
+  const kept = props.narrow && !temporarySession(active) ? active : null
   return (
     <>
-      <CurrentWorkspace {...props} />
+      <CurrentWorkspace {...props} composerKept={kept !== null} />
+      {kept && (
+        <Activity mode={pageOn ? "hidden" : "visible"}>
+          <ComposerPane {...props} seed={kept} />
+        </Activity>
+      )}
       {drafts.map((seed) => (
         <Activity key={actionKey(seed)} mode={active === seed ? "visible" : "hidden"}>
           <ComposerPane {...props} seed={seed} />
@@ -104,7 +113,7 @@ export function Workspace(props: WorkspaceProps) {
   )
 }
 
-function CurrentWorkspace({ model, narrow }: WorkspaceProps) {
+function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { composerKept: boolean }) {
   const selection = useStore(model.selection)
   const allTabs = useStore(model.tabs)
   const payload = useStore(model.tasks)
@@ -143,8 +152,6 @@ function CurrentWorkspace({ model, narrow }: WorkspaceProps) {
   const floatTop = phoneBot && chatOn
   const selectedTab = tabs.find((tab) => tab.id === selection.tabId)
   const composerTab = selectedTab?.kind === "engine" ? selectedTab.id : isBot(task) ? botTab(tabs) : undefined
-  const tabKind = task && selectedTab ? task.tabStatus?.[selectedTab.id]?.kind : undefined
-  const chatKeys = tabKind === "running" || tabKind === "needs-input"
   useEffect(() => {
     let last = model.selection.get()
     openNarrowView(last.taskId, last.tabId)
@@ -227,7 +234,7 @@ function CurrentWorkspace({ model, narrow }: WorkspaceProps) {
   }
   const blank = !narrow && !task && !remoteTask && !!payload && payload.tasks.length + remote.length > 0
   const seed = composing ?? (blank ? NO_FOLDER : null)
-  if (seed) return sourceId(seed) ? null : <ComposerPane model={model} narrow={narrow} seed={seed} />
+  if (seed) return sourceId(seed) || composerKept ? null : <ComposerPane model={model} narrow={narrow} seed={seed} />
   if (task?.archived) {
     return (
       <main key="archived" data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
@@ -331,14 +338,14 @@ function CurrentWorkspace({ model, narrow }: WorkspaceProps) {
                     inPackage={{}}
                     chat
                   />
-                  {chatKeys && (
+                  {chatAtMenu(task, selectedTab.id, view) && (
                     <TermKeyRow
                       to={(data) =>
                         void model.client
                           .request("term.input", { stream: streamKey(task.id, selectedTab.id), data })
                           .catch((e) => toast(String(e), "error"))
                       }
-                      atMenu={tabKind === "needs-input"}
+                      atMenu
                     />
                   )}
                 </>

@@ -77,10 +77,15 @@ animation unless the product already has them.
   glass control `GLASS_HOVER`. A clickable `div` row adds `select-none` itself (a `button` already suppresses iOS's
   callout).
 - **A phone list row ends with its status dots alone**: no age under them, no count beside a group's name.
-- **A phone screen composes `packages/rove-web/src/ui/phone.tsx` and `packages/rove-web/src/ui/sheet.tsx`.** The bottom
-  bar is one app-level host that stays put while pages push and pop and changes only once the page has landed: old
-  contents fade, the glass melts to its new outline, new contents fade in, never two labels at once. A sheet keeps its
-  own foot. The page branches once (`useNarrow()`) into a phone tree and a desktop tree; don't thread `w-narrow:`
+- **Rove's phone tab bar** (`PhoneTabBar` in `packages/rove-web/src/ui/phone.tsx`, wired in
+  `src/rail/rail-phone.tsx`): Sessions, Bots, + (new session), Inbox, More, under the list, the new session page,
+  pages and chats; a session's terminal has none. It hides while the keyboard is up, and in a chat whose engine waits
+  at its own menu the terminal key row takes its place at the same 55px height. A theme that draws `phone.tabs`
+  replaces it.
+- **A phone screen composes `packages/rove-web/src/ui/phone.tsx` and `packages/rove-web/src/ui/sheet.tsx`.** A page's
+  main action (New routine) floats above the tab bar from one app-level host that stays put while pages push and pop
+  and changes only once the page has landed: old contents fade out, new contents fade in, never two labels at once. A
+  sheet keeps its own foot. The page branches once (`useNarrow()`) into a phone tree and a desktop tree; don't thread `w-narrow:`
   variants through a desktop recipe for a new phone screen.
 - **The iPhone app** (`packages/rove-ios`) is a native shell around rove-web: native only for pairing, mic and camera
   permission, the unreachable page, external links to Safari. Everything users see of sessions is the web; never add

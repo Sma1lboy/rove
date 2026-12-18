@@ -1,36 +1,10 @@
 import { Chevron } from "./chevron.tsx"
 import { Icon } from "./icon.tsx"
-import { CountBadge, GlassButton } from "./nav-button.tsx"
 
 export { PhoneGroupHead, PhoneStatusRow } from "@sma1lboy/rove-ui/phone.tsx"
 
 export function ScriptMark() {
   return <Icon name="terminal" size="md" className="block translate-y-px text-muted-foreground" />
-}
-
-export function RoutinesButton(props: { label: string; count: number; onClick: () => void }) {
-  return (
-    <GlassButton kind="routines" label={props.label} onClick={props.onClick}>
-      <Icon name="clock" size="lg" />
-      {props.count > 0 && <CountBadge count={props.count} />}
-    </GlassButton>
-  )
-}
-
-export function ConnectorsButton(props: { label: string; onClick: () => void }) {
-  return (
-    <GlassButton kind="connectors" label={props.label} onClick={props.onClick}>
-      <Icon name="plug" size="lg" />
-    </GlassButton>
-  )
-}
-
-export function ExtensionsButton(props: { label: string; onClick: () => void }) {
-  return (
-    <GlassButton kind="extensions" label={props.label} onClick={props.onClick}>
-      <Icon name="apps" size="lg" />
-    </GlassButton>
-  )
 }
 
 export function ComputerSwitch(props: { name: string; label: string; onClick: () => void }) {

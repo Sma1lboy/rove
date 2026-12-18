@@ -1,0 +1,131 @@
+import { resolve } from "node:path"
+import { type Page, chromium } from "@playwright/test"
+
+const WEB = resolve(import.meta.dirname, "../../rove-web")
+const STEP_MS = 10_000
+const DRAFT = "Retry failed charges with exponential backoff"
+
+const server = process.env.ROVE_PHONE_TABS_URL
+  ? null
+  : Bun.spawn(["bunx", "vite", "dev"], { cwd: WEB, stdout: "pipe", stderr: "ignore" })
+let origin = process.env.ROVE_PHONE_TABS_URL ?? ""
+if (server) {
+  const decoder = new TextDecoder()
+  let seen = ""
+  for await (const chunk of server.stdout) {
+    seen += decoder.decode(chunk).replace(/\x1b\[[0-9;]*m/g, "")
+    origin = /Local:\s+(http:\/\/\S+?)\/?\s/.exec(seen)?.[1] ?? ""
+    if (origin) break
+  }
+  if (!origin) throw new Error(`vite did not start:\n${seen}`)
+}
+
+const failures: string[] = []
+const check = (ok: boolean, what: string) => {
+  if (!ok) failures.push(what)
+}
+const tabs = (page: Page) => page.locator("[data-phone-tabs]")
+const tab = (page: Page, id: string) => page.locator(`[data-phone-tabs] [data-tab="${id}"]`)
+const current = (page: Page) => page.locator('[data-phone-tabs] [aria-current="page"]').getAttribute("data-tab")
+const top = (page: Page, css: string) =>
+  page.locator(css).filter({ visible: true }).first().evaluate((el) => el.getBoundingClientRect().top)
+const keys = (page: Page) => page.locator(".term-keys").filter({ visible: true })
+const field = (page: Page, name: string) => page.locator(`form [data-field="${name}"]`)
+
+const status = (page: Page, kind: string) =>
+  page.evaluate((kind) => {
+    const demo = Reflect.get(window, "__roveDemo")
+    const tasks = structuredClone(demo.answer("tasks.subscribe"))
+    const row = tasks.tasks.find((task: { id: string }) => task.id === "T-WAIT")
+    row.tabStatus["tab-1"] = { ...row.tabStatus["tab-1"], kind, state: kind === "running" ? "running" : "turn_complete" }
+    demo.put("tasks.subscribe", tasks)
+    demo.push("tasks", tasks)
+  }, kind)
+
+const browser = await chromium.launch()
+try {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  const page = await context.newPage()
+  page.setDefaultTimeout(STEP_MS)
+  await page.goto(`${origin}/demo.html?bots`)
+  await page.getByText("payments-api").first().waitFor()
+
+  try {
+    check((await current(page)) === "sessions", "the home list does not light Sessions")
+    const barTop = await top(page, "[data-phone-tabs]")
+    check((await tab(page, "more").innerText()).trim() === "1", "the More tab lost the routines that need you")
+
+    await tab(page, "new").click()
+    await page.locator("form textarea").waitFor()
+    check((await current(page)) === "new", "the new session page does not light +")
+    check((await top(page, "[data-phone-tabs]")) === barTop, "the tab bar moved on the new session page")
+    check(
+      !(await page.locator("main").getByRole("button", { name: "Sessions", exact: true }).filter({ visible: true }).count()),
+      "the new session page still has a back button",
+    )
+    await page.locator("form textarea").fill(DRAFT)
+    await field(page, "repo").click()
+    await page.getByRole("option", { name: "payments-api" }).click()
+    await field(page, "engine").click()
+    await page.getByRole("option", { name: "Codex", exact: true }).click()
+    const composerTop = await top(page, "form[data-composer], form textarea")
+
+    for (const away of ["bots", "sessions"]) {
+      await tab(page, away).click()
+      await page.locator("form textarea").waitFor({ state: "hidden" })
+      check((await current(page)) === away, `the ${away} tab does not light after pressing it`)
+      await tab(page, "new").click()
+      await page.locator("form textarea").waitFor()
+      check((await page.locator("form textarea").inputValue()) === DRAFT, `going to ${away} and back lost the prompt`)
+      check((await field(page, "repo").innerText()).includes("payments-api"), `going to ${away} and back lost the folder`)
+      check((await field(page, "engine").innerText()).includes("Codex"), `going to ${away} and back lost the engine`)
+      check((await top(page, "form[data-composer], form textarea")) === composerTop, `the composer moved after ${away}`)
+    }
+
+    await tab(page, "more").click()
+    const routines = page.locator('[data-more-row="routines"]')
+    await routines.waitFor()
+    check((await routines.innerText()).includes("1"), "the More sheet's Routines row lost its count")
+    await page.keyboard.press("Escape")
+    await routines.waitFor({ state: "hidden" })
+
+    await tab(page, "sessions").click()
+    await page.getByText("Verify refund webhook signatures").first().click()
+    await page.getByRole("button", { name: "Views: Terminal" }).click()
+    await page.getByText("Chat", { exact: true }).last().click()
+    await page.locator("form[data-composer]").filter({ visible: true }).first().waitFor()
+    check((await keys(page).count()) === 1, "a chat waiting at its engine's menu has no key row")
+    check(!(await tabs(page).isVisible()), "the tab bar shows over the key row while the chat waits at a menu")
+    const atMenu = await top(page, "form[data-composer]")
+
+    await status(page, "idle")
+    await keys(page).first().waitFor({ state: "hidden" })
+    await tabs(page).waitFor()
+    check((await top(page, "form[data-composer]")) === atMenu, "the composer moved when the menu was answered")
+
+    await status(page, "running")
+    await page.waitForTimeout(300)
+    check(!(await keys(page).count()), "a running chat shows the key row")
+    check(await tabs(page).isVisible(), "a running chat lost the tab bar")
+  } catch (err) {
+    failures.push(`phone: ${err instanceof Error ? err.message.split("\n")[0] : String(err)}`)
+  }
+  await context.close()
+
+  const wide = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  wide.setDefaultTimeout(STEP_MS)
+  await wide.goto(`${origin}/demo.html?bots`)
+  await wide.getByText("payments-api").first().waitFor()
+  check(!(await wide.locator("[data-phone-tabs]").count()), "the desktop got the phone tab bar")
+  await wide.close()
+} finally {
+  await browser.close()
+  server?.kill()
+}
+if (failures.length) {
+  console.error(failures.join("\n"))
+  process.exit(1)
+}
+console.log(
+  "phone tabs: Sessions, Bots, +, Inbox and More sit under the list, the new session page and chats; + keeps its prompt, folder and engine across tabs without moving the composer; the routines that need you count on More and its Routines row; a chat shows the key row only while its engine waits at a menu, and the composer stays put when it goes; the desktop has no tab bar",
+)
