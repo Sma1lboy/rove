@@ -1,4 +1,5 @@
 import type { DetectDeps } from "@sma1lboy/rove-core/engine/account-detect.ts"
+import { engineResumeArgv, withPinnedSessionId } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import {
   EMPTY_HISTORY,
   engineEntry,
@@ -157,5 +158,18 @@ describe("engineEntry — custom (user-registered) vendors", () => {
     expect(await detector.latestCompletion("/some/worktree")).toBeNull()
     expect(entry.detectAccount).toBeUndefined()
     expect(entry.createHookAdapter().supportsHooks()).toBe(false)
+  })
+})
+
+describe("omp 19.4.4 launch flags", () => {
+  it("takes auto thinking, pins and resumes its session id, and passes extra directories", () => {
+    const omp = engineEntry("omp")
+    expect(omp.effortLevels).toContain("auto")
+    expect(engineEntry("pi").effortLevels).not.toContain("auto")
+    const id = "11111111-2222-4333-8444-555555555555"
+    expect(withPinnedSessionId(["omp"], "omp", () => id).argv).toEqual(["omp", "--session-id", id])
+    expect(withPinnedSessionId(["omp", "--restore", "s0"], "omp").sessionId).toBeNull()
+    expect(engineResumeArgv(["omp"], "omp", id)).toEqual(["omp", "-r", id])
+    expect(omp.addDirArgv?.(["omp"], ["/a", "/b"])).toEqual(["omp", "--add-dir=/a", "--add-dir=/b"])
   })
 })
