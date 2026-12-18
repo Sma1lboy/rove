@@ -3,7 +3,7 @@ name: rove
 description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use inside a Rove session ($ROVE_TASK_ID set) whenever opening, previewing, inspecting, or verifying a localhost dev server, web page, dashboard, or UI change — prefer Rove's side-panel Browser (`rove api web` in Desktop or `rove api panel-show --view browser` in Web) so the user can watch live and hand off logins or markup. Also use when asked to build or change a Rove mod (模组): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also use when asked to change how Rove looks (外观, 主题, a theme, "make Rove cyberpunk"): write the theme and switch Rove to it in the same turn. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 197 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
+<!-- rove-skill-version: 198 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
 
 # Rove shell control
 
@@ -130,7 +130,7 @@ Pick the entry by what the target's Web chat should show:
 |---|---|---|
 | another session to act on your message | `send --task-id <id>` (keeps `[ROVE PEER]`) | one folded row naming your session; the body opens on click |
 | the text delivered verbatim, with no header | `send --plain` | it can appear as the owner's own right-side bubble; the sending session is lost |
-| a bot to show the owner a scheduled or event result | a routine bound to its chat: `routine-create … --target-task <id> --target-tab tab-N` | a folded routine row, then the bot's own reply on the left; a quiet run leaves only the row |
+| a bot to show the owner a scheduled or event result | a routine bound to its chat: `routine-create … --target-task <id> --target-tab tab-N` | a folded routine row, then the bot's own reply on the left; a run that ends `[quiet]` leaves nothing |
 
 - Rove draws no message "from" a sender: the folded row is all a peer or routine gets. Only
   what the receiving agent writes back appears as its reply.

@@ -293,15 +293,13 @@ describe("who the Web chat says sent a delivered message", () => {
     expect(entries.some((e) => instructions.test(unopened(e)))).toBe(false)
   })
 
-  it("a routine run that ends quiet leaves only its folded row", () => {
+  it("a routine run that ends quiet leaves nothing in the chat", () => {
     const prompt = withRoutineRunHeader(
       { name: "Nightly check", prompt: "Check last night's build." },
       { runNumber: 8 },
       "rove api",
       "d-42",
     )
-    expect(rows(chat([said("user", prompt), said("assistant", "[quiet]")]))).toEqual([
-      ["routine", null, "Nightly check"],
-    ])
+    expect(rows(chat([said("user", prompt), said("assistant", "[quiet]")]))).toEqual([])
   })
 })

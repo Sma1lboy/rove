@@ -134,8 +134,7 @@ export function quietTurns(entries: readonly Entry[]): Set<number> {
   let turn: Entry[] | null = null
   const close = () => {
     const said = turn?.filter((entry) => entry.role === "assistant" && entry.text.trim() !== "").at(-1)
-    if (turn && said && saysQuiet(said.text))
-      for (const entry of turn) if (!FROM_ROVE.has(entry.notice?.rove ?? "")) quiet.add(entry.index)
+    if (turn && said && saysQuiet(said.text)) for (const entry of turn) quiet.add(entry.index)
     turn = null
   }
   for (const entry of entries) {
