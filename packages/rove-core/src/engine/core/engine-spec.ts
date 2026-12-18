@@ -263,10 +263,11 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
     displayName: ompIdentity.shortName,
     defaultCommand: ["omp"],
     installCommand: "npm install -g @oh-my-pi/pi-coding-agent",
-    effortLevels: ["off", "minimal", "low", "medium", "high", "xhigh", "max"],
+    effortLevels: ["off", "minimal", "low", "medium", "high", "xhigh", "max", "auto"],
     effortArgv: (base, level) => [...base, "--thinking", level],
     listModels: listOmpModels,
     modelArgv: (base, model) => [...base, `--model=${model}`],
+    addDirArgv: (base, dirs) => [...base, ...dirs.map((dir) => `--add-dir=${dir}`)],
     profileConfig: {
       configDirEnvVar: "PI_CODING_AGENT_DIR",
       defaultSourceDir: (deps) => vendorAgentDir("omp", deps),
@@ -280,7 +281,8 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
       attentionPrefixes: OMP_ATTENTION_PREFIXES,
     },
     sessionIdentity: {
-      sessionControlFlags: ["-c", "--continue", "-r", "--resume"],
+      pinFlag: "--session-id",
+      sessionControlFlags: ["--session-id", "-c", "--continue", "-r", "--resume", "--restore"],
       resumeArgv: (base, id) => [...base, "-r", id],
     },
     screenManifest: OMP_SCREEN_MANIFEST,

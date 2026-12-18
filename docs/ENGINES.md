@@ -15,7 +15,7 @@ Each session has its own worktree and branch. Additional tabs in the same sessio
 | GitHub Copilot | `copilot` | Yes | Screen | Yes | — | — |
 | Kimi Code | `kimi` | Yes | Hooks | Handoff only | — | `--model` |
 | Pi | `pi` | — | Hooks + screen | Yes | `off`–`max` | `--model` |
-| OMP | `omp` | — | Hooks | Yes | `off`–`max` | `--model=` |
+| OMP | `omp` | — | Hooks | Yes | `off`–`max`, `auto` | `--model=` |
 | IBM Bob | `bob` | Signed in/out | Screen | Yes | — | — |
 | Cursor Agent | `cursor` | Binary only | Screen + hook | — | — | `--model` |
 | Antigravity | `antigravity` | Binary only | Screen | — | `low`–`max` | `--model` |
