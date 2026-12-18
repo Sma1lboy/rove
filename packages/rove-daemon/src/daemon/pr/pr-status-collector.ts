@@ -194,7 +194,7 @@ async function pollRepoPrStatus(
       changedId = task.id
     }
     const settled = next?.lifecycle === "merged" || next?.lifecycle === "closed"
-    if (settled) opts.onSettled?.(task.id, changedId !== undefined)
+    if (settled) opts.onSettled?.(task.id, currentPr?.lifecycle !== next.lifecycle)
     opts.schedule.set(
       key,
       opts.runtime.prStatus.nextPoll({ kind: "pr", settled }, prevFailures, opts.now, cfg, opts.rand),

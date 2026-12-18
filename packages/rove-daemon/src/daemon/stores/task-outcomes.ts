@@ -89,6 +89,7 @@ function parseRow(line: string): TaskOutcome | null {
     return null
   }
 }
+
 export class TaskOutcomesStore {
   private readonly rows = new Map<string, TaskOutcome>()
   private rewriteNext = false
@@ -115,12 +116,14 @@ export class TaskOutcomesStore {
       this.rewriteNext = bad > 0 || (text !== "" && !text.endsWith("\n"))
     })
   }
+
   async settle(taskId: string, how: { readonly landed?: boolean; readonly justNow?: boolean } = {}): Promise<void> {
     const task = this.deps.orch.getTask(taskId)
     if (!task) return
     const at = how.landed || how.justNow ? Date.now() : undefined
     await this.record(task, this.deps.turnsOf(taskId), how.landed ? "merged" : null, at)
   }
+
   async settleDeleted(task: DaemonTask): Promise<void> {
     const turns = this.deps.turnsOf(task.id)
     const couldMerge = workspaceCapabilities(task).ownsBranch && (!task.worktreeOnly || turns.length > 0)
@@ -199,7 +202,7 @@ export class TaskOutcomesStore {
       vendor: kept?.vendor ?? last?.vendor ?? task.vendor ?? null,
       model: kept?.model ?? last?.model ?? task.model ?? null,
       createdAt: task.createdAt,
-      endedAt: prior?.endedAt ?? new Date(at ?? last?.endedAt ?? Date.now()).toISOString(),
+      endedAt: prior?.endedAt ?? new Date(at ?? last?.endedAt ?? task.updatedAt).toISOString(),
       result,
       pr: settled.find((pr) => pr.url)?.url ?? prior?.pr ?? null,
       additions: sumLines(settled, "additions") ?? prior?.additions ?? null,
