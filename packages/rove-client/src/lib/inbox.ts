@@ -35,7 +35,6 @@ export interface Handoff {
   readonly files: number
 }
 
-/** What a session left behind: its last report's first line, and its PR's changed lines or, with no PR, how many files its worktree changed. */
 export function handoffOf(
   report: { readonly summary?: string } | null | undefined,
   pr: { readonly additions?: number; readonly deletions?: number } | null | undefined,

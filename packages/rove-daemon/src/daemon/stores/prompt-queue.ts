@@ -72,7 +72,6 @@ export class PromptQueue {
     if (ahead === 0 && !input.atMenu && (state === undefined || !BUSY.has(state))) return { queued: false }
     const tail = waiting.at(-1)
     if (input.notice && tail?.notice && !this.pasting.has(tail.id)) {
-      // One turn takes one prompt, so notices that wait together are read together.
       const item: QueuedPrompt = { ...tail, text: `${tail.text}\n${input.text}` }
       this.items = this.items.map((i) => (i.id === tail.id ? item : i))
       return { queued: true, item, position: ahead }

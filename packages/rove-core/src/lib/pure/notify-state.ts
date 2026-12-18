@@ -129,7 +129,6 @@ export function attentionEdges(
 const ASKING_STATES: ReadonlySet<string> = new Set(["decision_needed", "report_missing"])
 const MID_TURN: ReadonlySet<string | undefined> = new Set(["running", "permission_needed"])
 
-/** How long a "finished" waits for the missing-report row the daemon writes right after the turn ends. */
 export const DONE_HOLD_MS = 1500
 
 export interface AskingEpisode {
@@ -145,7 +144,6 @@ export interface AskingEpisode {
 export interface TaskAlert {
   readonly taskId: string
   readonly kind: NotificationKind
-  /** The inbox row that asks: "decision_needed" is a question to the owner, whoever started the session. */
   readonly ask?: AskingEpisode
 }
 
@@ -157,7 +155,6 @@ export function silentAlert(alert: Pick<TaskAlert, "ask">, dispatched: boolean):
   return dispatched && alert.ask?.state !== "decision_needed"
 }
 
-/** Turns successive session lists into alerts. A session that asks for the owner says so once, in place of "finished". */
 export class AlertWatch {
   private states: ReadonlyMap<string, string> | null = null
   private seen: ReadonlySet<string> = new Set()

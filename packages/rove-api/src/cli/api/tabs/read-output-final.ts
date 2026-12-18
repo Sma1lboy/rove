@@ -18,7 +18,6 @@ function lastSaid(messages: readonly unknown[]): FinalMessage | null {
   return null
 }
 
-/** The last thing the engine said, paging back over tool calls; null when the pages looked at hold no reply. */
 export async function readFinalMessage(
   newest: ReadOutputEnvelope,
   older: (cursor: string) => Promise<ReadOutputEnvelope>,

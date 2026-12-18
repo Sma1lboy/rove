@@ -105,7 +105,6 @@ export type VerbGroup = (typeof VERB_GROUP_IDS)[number]
 export interface VerbSpec {
   readonly name: string
   readonly group: VerbGroup
-  /** The one line indexes show (100 characters at most); without it, the summary's first sentence. */
   readonly brief?: string
   readonly summary: string
   readonly flags: readonly FlagSpec[]
