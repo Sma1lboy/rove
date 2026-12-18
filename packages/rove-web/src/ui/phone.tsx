@@ -203,21 +203,24 @@ export interface PhoneTab {
   readonly onClick: () => void
 }
 export const PHONE_TAB_STRIP = "flex h-13.75 flex-none items-center justify-around px-3"
+const afterPillPainted = (go: () => void) => requestAnimationFrame(() => requestAnimationFrame(go))
+
 export function PhoneTabBar({ label, tabs }: { label: string; tabs: readonly PhoneTab[] }) {
-  const at = tabs.findIndex((tab) => tab.active)
+  const [pressed, setPressed] = useState<number | null>(null)
+  const at = pressed ?? tabs.findIndex((tab) => tab.active)
   return (
     <nav aria-label={label} className={`${PHONE_TAB_STRIP} relative keyboard:hidden`} data-phone-tabs>
       {at >= 0 && (
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center transition-[translate] duration-180 ease-snap motion-reduce:transition-none"
-          style={{ width: `calc((100% - 24px) / ${tabs.length})`, translate: `${at * 100}% 0` }}
+          className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center transition-transform duration-280 ease-snap motion-reduce:transition-none"
+          style={{ width: `calc((100% - 24px) / ${tabs.length})`, transform: `translateX(${at * 100}%)` }}
           data-tab-pill
         >
-          <span className="h-11 w-15 rounded-full bg-secondary" />
+          <span key={at} className="h-11 w-15 rounded-full bg-secondary motion-reduce:animate-fade-in" />
         </span>
       )}
-      {tabs.map((tab) => (
+      {tabs.map((tab, i) => (
         <button
           key={tab.id}
           type="button"
@@ -228,7 +231,11 @@ export function PhoneTabBar({ label, tabs }: { label: string; tabs: readonly Pho
           data-tab={tab.id}
           onClick={() => {
             haptic()
-            tab.onClick()
+            setPressed(i)
+            afterPillPainted(() => {
+              setPressed(null)
+              tab.onClick()
+            })
           }}
         >
           <Icon name={tab.icon} size="lg" />

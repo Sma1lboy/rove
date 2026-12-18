@@ -55,6 +55,29 @@ try {
     const barTop = await top(page, "[data-phone-tabs]")
     check((await tab(page, "more").innerText()).trim() === "1", "the More tab lost the routines that need you")
 
+    const slide = await page.evaluate(async () => {
+      const pill = document.querySelector("[data-tab-pill]") as HTMLElement
+      const lit = () => document.querySelector('[data-phone-tabs] [aria-current="page"]')?.getAttribute("data-tab")
+      const from = pill.style.transform
+      ;(document.querySelector('[data-phone-tabs] [data-tab="inbox"]') as HTMLElement).click()
+      await new Promise((r) => requestAnimationFrame(r))
+      const first = { to: pill.style.transform, lit: lit() }
+      const seen = new Set<number>()
+      const t0 = performance.now()
+      while (performance.now() - t0 < 400) {
+        await new Promise((r) => requestAnimationFrame(r))
+        seen.add(Math.round(pill.getBoundingClientRect().left))
+      }
+      return { from, first, steps: seen.size }
+    })
+    check(
+      slide.first.to !== slide.from && slide.first.lit === "sessions",
+      "the tab pill waits for the new page to be drawn instead of setting off in the frame the tab is pressed",
+    )
+    check(slide.steps >= 4, `the tab pill jumped instead of sliding (${slide.steps} positions)`)
+    await tab(page, "sessions").click()
+    await page.getByText("payments-api").first().waitFor()
+
     await tab(page, "new").click()
     await page.locator("form textarea").waitFor()
     check((await current(page)) === "new", "the new session page does not light +")
