@@ -2,6 +2,7 @@ import { availableEngineIds } from "@sma1lboy/rove-core/engine/account-detect.ts
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { addSavedRepo, getSavedRepos, resolveMainRepoRoot } from "@sma1lboy/rove-core/state/repos.ts"
+import type { EnginePick } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
 import { DEFAULT_TASK_VENDOR, type VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import type { NewTaskDialogOptions, NewTaskInput } from "../component/new-task-dialog/state"
 import type { TaskActionContext } from "./task-actions"
@@ -24,6 +25,8 @@ export interface CreateTaskContext extends TaskActionContext {
   ) => Promise<NewTaskInput | undefined>
   readonly lastVendor: () => VendorId | undefined
   readonly rememberVendor: (vendor: VendorId) => void
+  readonly recallPick?: (vendor: VendorId) => EnginePick
+  readonly rememberPick?: (vendor: VendorId, pick: EnginePick) => void
   readonly onRepoSaved?: () => void
   readonly selectTask?: (id: string) => void
   readonly enterTask?: (id: string) => void | Promise<void>
@@ -146,11 +149,13 @@ export async function createTaskFlow(ctx: CreateTaskContext, seed?: CreateTaskSe
     availableVendors,
     discoverAdoptable: orch ? (repo) => orch.discoverAdoptableWorktrees(repo) : undefined,
     mainRepos: projectSet(repos),
+    ...(ctx.recallPick ? { recallPick: ctx.recallPick } : {}),
     ...(seed?.baseRef ? { initialBaseRef: seed.baseRef } : {}),
   })
   if (!result) return
   if (result.mode === "scratch") {
     ctx.rememberVendor(result.vendor)
+    ctx.rememberPick?.(result.vendor, { model: result.model, modelEffort: result.modelEffort })
     const { model, modelEffort, dir } = result
     if (dir) ctx.notifyInfo?.(t("newTask.plainFolder"))
     ctx.openScratch?.(result.vendor, result.prompt, {
@@ -163,6 +168,9 @@ export async function createTaskFlow(ctx: CreateTaskContext, seed?: CreateTaskSe
   const repo = addSavedRepo(result.repo).path
   const extraRepos = result.mode === "adopt" || result.mode === "open" ? [] : (result.extraRepos ?? []).map(mainRoot)
   ctx.rememberVendor(result.vendor)
+  if (result.mode !== "adopt" && result.mode !== "open" && !result.tier) {
+    ctx.rememberPick?.(result.vendor, { model: result.model, modelEffort: result.modelEffort })
+  }
   ctx.onRepoSaved?.()
   if (!orch) {
     ctx.logger.error(`${ctx.logPrefix} no daemon; cannot create task`)

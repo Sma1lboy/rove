@@ -1,5 +1,10 @@
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { resolvePreferredVendor, setLastActiveVendor } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
+import {
+  getLastEnginePick,
+  resolvePreferredVendor,
+  setLastActiveVendor,
+  setLastEnginePick,
+} from "@sma1lboy/rove-core/state/vendor-prefs.ts"
 import type { Task, VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { isDeleteBranchOnTaskDeleteEnabled } from "../../state/task-delete-branch.ts"
 import { openTaskEngine } from "../../tui/lib/open-task-engine"
@@ -36,6 +41,8 @@ function taskDialogAdapters(dialog: DialogContext): {
 const vendorPrefAdapters = {
   lastVendor: (): VendorId | undefined => resolvePreferredVendor(),
   rememberVendor: (vendor: VendorId): void => setLastActiveVendor(vendor),
+  recallPick: getLastEnginePick,
+  rememberPick: setLastEnginePick,
 } as const
 
 export interface BaseCreateTaskContextDeps {

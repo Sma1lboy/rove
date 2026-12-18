@@ -29,6 +29,7 @@ export function NewTaskPage(props: NewTaskPageProps) {
           discoverAdoptable={options?.discoverAdoptable}
           mainRepos={options?.mainRepos}
           initialBaseRef={options?.initialBaseRef}
+          recallPick={options?.recallPick}
           focused={props.focused}
           onSubmit={(value) => props.onDone(value)}
           onCancel={() => props.onDone(undefined)}

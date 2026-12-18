@@ -6,9 +6,11 @@ import { patchStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import {
   getGlobalDefaultVendor,
   getLastActiveVendor,
+  getLastEnginePick,
   resolvePreferredVendor,
   setGlobalDefaultVendor,
   setLastActiveVendor,
+  setLastEnginePick,
 } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 
@@ -91,5 +93,24 @@ describe("a disabled engine is not offered by any layer", () => {
     expect(resolvePreferredVendor()).not.toBe("codex")
     setDisabled([])
     expect(resolvePreferredVendor()).toBe("codex")
+  })
+})
+
+describe("the last model and effort are kept per engine", () => {
+  test("each engine recalls its own pick, and a pick back to defaults forgets it", () => {
+    setLastEnginePick("claude", { model: "opus", modelEffort: "high" })
+    setLastEnginePick("codex", { model: "gpt-5" })
+    expect(getLastEnginePick("claude")).toEqual({ model: "opus", modelEffort: "high" })
+    expect(getLastEnginePick("codex")).toEqual({ model: "gpt-5" })
+
+    setLastEnginePick("claude", { model: " ", modelEffort: "" })
+    expect(getLastEnginePick("claude")).toEqual({})
+    expect(getLastEnginePick("codex")).toEqual({ model: "gpt-5" })
+  })
+
+  test("a malformed stored entry recalls nothing", () => {
+    patchStateFile({ lastEnginePicks: { claude: "opus", codex: { model: 7, modelEffort: "low" } } })
+    expect(getLastEnginePick("claude")).toEqual({})
+    expect(getLastEnginePick("codex")).toEqual({ modelEffort: "low" })
   })
 })
