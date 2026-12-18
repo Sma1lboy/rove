@@ -24,7 +24,7 @@ import type { DaemonOrchestrator, UpdateInfo, VendorId } from "../contracts/cont
 import { logDaemonError, logDaemonInfo } from "../infra/crash-log.ts"
 import { DEFAULT_AUTO_FIX_TICK_MS, needsPrPoll, startAutoFixRunner } from "../pr/auto-fix-ci.ts"
 import { makePrRefreshReader } from "../pr/pr-refresh-setting.ts"
-import { DEFAULT_PR_STATUS_POLL_MS, startPrStatusPoller } from "../pr/pr-status-collector.ts"
+import { DEFAULT_PR_STATUS_POLL_MS, type PrSettledListener, startPrStatusPoller } from "../pr/pr-status-collector.ts"
 import type { PtyOwnerResolver } from "../pty/pty-exit-watch.ts"
 import { DEFAULT_AUTO_TITLE_POLL_MS, pinnedConversation, startAutoTitlePoller } from "../quota/auto-title-poller.ts"
 import { evictIdleEngines } from "../quota/engine-idle-evict.ts"
@@ -74,6 +74,7 @@ export interface DaemonCollectorOptions {
   readonly lowDiskTickMs?: number
   readonly ownerOf?: PtyOwnerResolver
   readonly onLiveEngine?: (taskId: string, tabId: string, vendor: string | null) => void
+  readonly onPrSettled?: PrSettledListener
   readonly tabsOf?: (taskId: string) => SharedTabs | null
 }
 
@@ -353,6 +354,7 @@ function startAutomationAndPrCollectors(
         (activity?.workingTaskIds().length ?? 0) > 0,
       undefined,
       makePrRefreshReader(),
+      options.onPrSettled,
     ),
     startQuotaResumeRunner(
       orch,

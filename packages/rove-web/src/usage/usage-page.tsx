@@ -38,8 +38,19 @@ import {
   USG_TABS,
   USG_TOP,
   USG_TOTAL,
+  USG_USD,
 } from "../ui/usage.ts"
-import { type Sum, type TurnRecord, byEngineModel, compactTokens, lastDays, topTasks } from "./usage-data.ts"
+import {
+  EMPTY,
+  type Sum,
+  type TurnRecord,
+  byEngineModel,
+  compactTokens,
+  lastDays,
+  sumUsd,
+  topTasks,
+} from "./usage-data.ts"
+import { UsageOutcomes } from "./usage-outcomes.tsx"
 import { Quota } from "./usage-quota.tsx"
 import { UsageStats } from "./usage-stats.tsx"
 import type { UsageRow } from "./usage-view.tsx"
@@ -64,6 +75,29 @@ interface UsageReply {
   readonly usage: readonly UsageRow[] | null
 }
 
+function TokensAndUsd({ sum }: { sum: Sum }) {
+  return (
+    <>
+      {compactTokens(sum.tokens)}
+      <span className={USG_USD}>{sumUsd(sum)}</span>
+    </>
+  )
+}
+
+function ListHead({ title }: { title: string }) {
+  return (
+    <h2 className={USG_HEAD_SPLIT}>
+      {title}
+      <span className={`${USG_LEGEND} ml-auto`}>
+        <span>
+          {t("usage.tokensHead")}
+          <span className={USG_USD}>{t("usage.usdHead")}</span>
+        </span>
+      </span>
+    </h2>
+  )
+}
+
 function Item({
   name,
   title,
@@ -73,7 +107,7 @@ function Item({
 }: { name: ReactNode; title: string; sum: Sum; sub?: string; open?: (() => void) | null }) {
   const lines = (
     <>
-      <UsageLine name={name} title={title} value={compactTokens(sum.tokens)} />
+      <UsageLine name={name} title={title} value={<TokensAndUsd sum={sum} />} />
       <span className={`block truncate ${USG_SUB}`}>
         {[sub, `${sum.turns}t`, formatDuration(sum.ms)].filter(Boolean).join(" · ")}
       </span>
@@ -171,6 +205,7 @@ function ReceiptBody({
   liveTaskIds,
   nameOf,
   titleOf,
+  outcomesBlock,
   quotaBlock,
 }: {
   model: AppModel
@@ -179,6 +214,7 @@ function ReceiptBody({
   liveTaskIds: ReadonlySet<string>
   nameOf: (id: string) => string
   titleOf: (taskId: string) => string
+  outcomesBlock: ReactNode
   quotaBlock: ReactNode
 }) {
   const records = turns.value?.turns
@@ -200,8 +236,14 @@ function ReceiptBody({
       ),
     )
     const total = window.days.reduce<Sum>(
-      (sum, day) => ({ turns: sum.turns + day.turns, tokens: sum.tokens + day.tokens, ms: sum.ms + day.ms }),
-      { turns: 0, tokens: 0, ms: 0 },
+      (sum, day) => ({
+        turns: sum.turns + day.turns,
+        tokens: sum.tokens + day.tokens,
+        ms: sum.ms + day.ms,
+        usd: sum.usd + day.usd,
+        unpriced: sum.unpriced + day.unpriced,
+      }),
+      EMPTY,
     )
     const models = byEngineModel(records)
     const top = topTasks(records, TOP_TASKS)
@@ -267,6 +309,8 @@ function ReceiptBody({
       {(records?.length ?? 0) === 0 ? (
         <>
           <p className={`m-0 ${USG_DIM}`}>{t("usage.empty")}</p>
+          <UsageRule />
+          {outcomesBlock}
           {quotaBlock && <UsageRule />}
           {quotaBlock}
         </>
@@ -277,7 +321,7 @@ function ReceiptBody({
               <h2 className={USG_HEAD}>{t("usage.total")}</h2>
               <div className={USG_TOTAL}>{compactTokens(total.tokens)}</div>
               <div className={`mt-1.5 ${USG_DIM}`}>
-                {`${fill(t(total.turns === 1 ? "usage.turnsOne" : "usage.turns"), { count: total.turns })} · ${formatDuration(total.ms)}`}
+                {`${fill(t(total.turns === 1 ? "usage.turnsOne" : "usage.turns"), { count: total.turns })} · ${formatDuration(total.ms)} · ${sumUsd(total)}`}
               </div>
             </section>
             <ReceiptChart days={days} shown={shown} peak={peak} toneOf={toneOf} nameOf={nameOf} />
@@ -285,7 +329,7 @@ function ReceiptBody({
           <UsageRule />
           <div className={USG_COLS}>
             <section>
-              <h2 className={USG_HEAD}>{t("usage.byModel")}</h2>
+              <ListHead title={t("usage.byModel")} />
               {models.map((row) => (
                 <Item
                   key={`${row.engine}\0${row.model}`}
@@ -297,7 +341,7 @@ function ReceiptBody({
               ))}
             </section>
             <section>
-              <h2 className={USG_HEAD}>{t("usage.topTasks")}</h2>
+              <ListHead title={t("usage.topTasks")} />
               {top.map((row) => {
                 const live = liveTaskIds.has(row.taskId)
                 const title = titleOf(row.taskId)
@@ -320,6 +364,8 @@ function ReceiptBody({
               })}
             </section>
           </div>
+          <UsageRule />
+          {outcomesBlock}
           {quotaBlock && <UsageRule />}
           {quotaBlock}
         </>
@@ -405,6 +451,7 @@ export function UsageView({ model }: { model: AppModel }) {
             liveTaskIds={liveTaskIds}
             nameOf={nameOf}
             titleOf={titleOf}
+            outcomesBlock={<UsageOutcomes model={model} days={DAYS} cue={tick} />}
             quotaBlock={quotaBlock}
           />
         ) : (

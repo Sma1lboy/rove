@@ -8,7 +8,7 @@ import {
   heatLevel,
   summarize,
 } from "@sma1lboy/rove-core/usage-stats/summary.ts"
-import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from "react"
+import { type CSSProperties, useEffect, useMemo, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
@@ -18,7 +18,7 @@ import { Button } from "../ui/button.tsx"
 import { Chevron } from "../ui/chevron.tsx"
 import { Fold } from "../ui/motion.tsx"
 import { SectionPending, Stale } from "../ui/stale.tsx"
-import { UsageLine, UsageRule } from "../ui/usage-parts.tsx"
+import { UsageFigure as Figure, UsageLine, UsageRule } from "../ui/usage-parts.tsx"
 import {
   USG_BAR,
   USG_BREAKDOWN,
@@ -27,7 +27,6 @@ import {
   USG_DIM,
   USG_ENGINE_TONES,
   USG_FAINT,
-  USG_FIGURE,
   USG_FIGURES,
   USG_FOOT,
   USG_HEAD,
@@ -42,6 +41,7 @@ import {
   USG_SWATCH,
   usgHeatCell,
 } from "../ui/usage.ts"
+import { usd } from "./usage-data.ts"
 
 interface StatsReply {
   readonly rove: RoveStats | null
@@ -61,9 +61,6 @@ const IDLE_POLL_MS = 60_000
 const DAY_MS = 86_400_000
 
 const short = (day: string) => day.slice(5)
-const USD_CENTS = new Intl.NumberFormat(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 2 })
-const USD_WHOLE = new Intl.NumberFormat(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 0 })
-const usd = (n: number) => (n < 100 ? USD_CENTS : USD_WHOLE).format(n)
 const percent = (n: number) =>
   n > 0 && n < 0.01 ? "<1%" : n < 1 && n >= 0.995 ? `${Math.floor(n * 1000) / 10}%` : `${Math.round(n * 100)}%`
 
@@ -90,15 +87,6 @@ function money(sum: TokenSum): string {
     sum.unpricedTokens > 0 ? fill(t("usage.stats.unpriced"), { tokens: compactTokens(sum.unpricedTokens) }) : ""
   if (sum.cost <= 0) return unpriced || t("usage.stats.noPrice")
   return [usd(sum.cost), unpriced].filter(Boolean).join(" · ")
-}
-
-function Figure({ value, label }: { value: ReactNode; label: string }) {
-  return (
-    <div>
-      <div className={USG_FIGURE}>{value}</div>
-      <div className={USG_DIM}>{label}</div>
-    </div>
-  )
 }
 
 function EngineSum({ name, sum }: { name: string; sum: TokenSum }) {

@@ -1,4 +1,5 @@
 import { vendorsWithTurnReader } from "@sma1lboy/rove-core/engine/registry.ts"
+import { tau, turnTokens, turnUsd } from "@sma1lboy/rove-core/usage-stats/prices.ts"
 import type { AgentTurnRecord } from "@sma1lboy/rove-daemon/daemon/contracts"
 import type { VerbContext, VerbSpec } from "../verbs/types.ts"
 import { daemonOf } from "./handler-helpers.ts"
@@ -13,32 +14,41 @@ export interface AgentTurnTotals {
   readonly cacheReadTokens: number
   readonly cacheCreationTokens: number
   readonly durationMs: number
+  readonly tau: number
+  readonly usd: number | null
+  readonly unpricedTurns: number
   readonly byModel: Record<string, number>
 }
 
 export function summarizeTurns(turns: readonly AgentTurnRecord[]): AgentTurnTotals {
   const byModel: Record<string, number> = {}
-  let inputTokens = 0
-  let outputTokens = 0
-  let cacheReadTokens = 0
-  let cacheCreationTokens = 0
+  const tokens = { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 }
   let durationMs = 0
+  let usd = 0
+  let unpricedTurns = 0
   for (const turn of turns) {
-    inputTokens += turn.usage?.input_tokens ?? 0
-    outputTokens += turn.usage?.output_tokens ?? 0
-    cacheReadTokens += turn.usage?.cache_read_input_tokens ?? 0
-    cacheCreationTokens += turn.usage?.cache_creation_input_tokens ?? 0
+    const counts = turnTokens(turn.usage)
+    tokens.input += counts.input
+    tokens.cacheRead += counts.cacheRead
+    tokens.cacheWrite += counts.cacheWrite
+    tokens.output += counts.output
+    const cost = turnUsd(turn)
+    if (cost === null) unpricedTurns++
+    else usd += cost
     durationMs += Math.max(0, turn.endedAt - turn.startedAt)
     const model = turn.model ?? "unknown"
     byModel[model] = (byModel[model] ?? 0) + 1
   }
   return {
     turns: turns.length,
-    inputTokens,
-    outputTokens,
-    cacheReadTokens,
-    cacheCreationTokens,
+    inputTokens: tokens.input,
+    outputTokens: tokens.output,
+    cacheReadTokens: tokens.cacheRead,
+    cacheCreationTokens: tokens.cacheWrite,
     durationMs,
+    tau: tau(tokens),
+    usd: usd > 0 || unpricedTurns === 0 ? usd : null,
+    unpricedTurns,
     byModel,
   }
 }
@@ -57,13 +67,17 @@ async function agentTurns(ctx: VerbContext): Promise<unknown> {
     since,
     limit,
   })
-  return { since: new Date(since).toISOString(), totals: summarizeTurns(turns), turns }
+  return {
+    since: new Date(since).toISOString(),
+    totals: summarizeTurns(turns),
+    turns: turns.map((turn) => ({ ...turn, usd: turnUsd(turn) })),
+  }
 }
 
 export const AGENT_TURNS_VERB: VerbSpec = {
   name: "agent-turns",
   group: "read",
-  summary: `Per-turn agent telemetry: one record per completed engine turn (task/tab/vendor/model/timings/tokens), newest first, plus totals. Engine-produced, daemon-stored; read-only. Engines that report turns: ${vendorsWithTurnReader().join(", ")} — a task on any other engine yields an empty page because that engine has no turn reader, not because it did no work.`,
+  summary: `Per-turn agent telemetry: one record per completed engine turn (task/tab/vendor/model/timings/tokens), newest first, plus totals. usd is an estimate at list prices, null for a model without one; tau is uncached input + 0.2 x cache reads + 4 x output. Engine-produced, daemon-stored; read-only. Engines that report turns: ${vendorsWithTurnReader().join(", ")} — a task on any other engine yields an empty page because that engine has no turn reader, not because it did no work.`,
   flags: [
     { name: "task-id", type: "string", placeholder: "ID", description: "Only this task's turns." },
     {

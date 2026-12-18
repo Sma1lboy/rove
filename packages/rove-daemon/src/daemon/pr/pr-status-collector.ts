@@ -45,7 +45,7 @@ export type PrViewRunner = (
   pinnedOpen?: boolean,
 ) => Promise<PrViewResult>
 
-export type PrUrlRunner = (url: string) => Promise<PrViewResult>
+export type PrUrlRunner = (ref: string, cwd?: string) => Promise<PrViewResult>
 
 export function isPrPollable(task: Task): boolean {
   return isRepoPollable(task, task)
@@ -71,6 +71,8 @@ function pollKey(taskId: string, extraName: string | undefined): string {
   return extraName === undefined ? taskId : `${taskId}${EXTRA_KEY_SEP}${extraName}`
 }
 
+export type PrSettledListener = (taskId: string, justNow: boolean) => void
+
 export interface PrStatusPassOptions {
   readonly runtime: Pick<DaemonRuntimeAdapter, "prStatus">
   readonly run: PrViewRunner
@@ -80,6 +82,7 @@ export interface PrStatusPassOptions {
   readonly schedule: PrPollSchedule
   readonly tickMs?: number
   readonly rand?: () => number
+  readonly onSettled?: PrSettledListener
 }
 
 async function setPrStaleMarker(
@@ -191,6 +194,7 @@ async function pollRepoPrStatus(
       changedId = task.id
     }
     const settled = next?.lifecycle === "merged" || next?.lifecycle === "closed"
+    if (settled) opts.onSettled?.(task.id, changedId !== undefined)
     opts.schedule.set(
       key,
       opts.runtime.prStatus.nextPoll({ kind: "pr", settled }, prevFailures, opts.now, cfg, opts.rand),
@@ -228,6 +232,7 @@ export async function runPrStatusPass(orch: DaemonOrchestrator, opts: PrStatusPa
         schedule: opts.schedule,
         cfg,
         rand: opts.rand,
+        onSettled: opts.onSettled,
       })
     : []
   const total = due.length + sessionJobs.length
@@ -262,6 +267,7 @@ export function startPrStatusPoller(
   hasWorkingAgent?: () => boolean,
   runUrl: PrUrlRunner = makeGhPrUrlRunner(runtime.prStatus.classify, runtime.prStatus.viewFields),
   refreshMs?: () => number | undefined,
+  onSettled?: PrSettledListener,
 ): ReturnType<typeof startTicker> {
   const schedule: PrPollSchedule = new Map()
   return startTicker({
@@ -279,6 +285,7 @@ export function startPrStatusPoller(
         at: new Date().toISOString(),
         schedule,
         tickMs: Math.max(cadence, intervalMs),
+        onSettled,
       })
     },
   })

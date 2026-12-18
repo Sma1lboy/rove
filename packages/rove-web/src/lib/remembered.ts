@@ -22,6 +22,7 @@ const KEPT_OPS: ReadonlySet<string> = new Set([
   "usage.get",
   "usage.stats",
   "turns.list",
+  "repo.digest",
   "engines.list",
   "routine.list",
   "routine.runs",

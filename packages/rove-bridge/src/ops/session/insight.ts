@@ -89,7 +89,7 @@ export const insightOps: OpTable = {
     destructive: false,
     wraps: "rove api digest",
     run(args, { api }) {
-      const argv = [flag("repo", absPath(args, "repo"))]
+      const argv = given(args, "repo") ? [flag("repo", absPath(args, "repo"))] : []
       const days = optInt(args, "sinceDays", 1, 365)
       if (days !== undefined) argv.push(flag("since-days", days))
       return api.verb("digest", argv)

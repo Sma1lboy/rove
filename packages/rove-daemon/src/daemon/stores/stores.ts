@@ -11,6 +11,7 @@ import type { DaemonOrchestrator } from "../contracts/contracts.ts"
 import type { SpotlightController } from "../contracts/spotlight-contracts.ts"
 import { logDaemonError, logDaemonInfo } from "../infra/crash-log.ts"
 import { defaultDeliveriesPath, defaultDispatchesPath, defaultRowTokensPath } from "../infra/paths.ts"
+import { makeGhPrUrlRunner } from "../pr/pr-gh-runner.ts"
 import { QuotaUsageCache } from "../quota/quota-usage-cache.ts"
 import type { DaemonEventBus } from "../runtime/event-bus.ts"
 import type { DaemonRuntimeAdapter } from "../runtime/runtime.ts"
@@ -30,6 +31,7 @@ import { NotesStore, defaultNotesStorePath } from "./notes-store.ts"
 import { PagesStore, checkPageNotes, defaultPagesStorePath } from "./pages.ts"
 import { PendingStartsStore, defaultPendingStartsPath } from "./pending-starts-store.ts"
 import { TabsStore } from "./tabs-store.ts"
+import { TaskOutcomesStore, defaultTaskOutcomesPath } from "./task-outcomes.ts"
 import { WorkItemCache } from "./work-items.ts"
 
 export interface DaemonStores {
@@ -38,6 +40,7 @@ export interface DaemonStores {
   readonly activity: DaemonActivityRegistry
   readonly inbox: AttentionInboxStore
   readonly agentTurns: AgentTurnsStore
+  readonly outcomes: TaskOutcomesStore
   readonly deletions: TaskDeletionRunner
   readonly checkpoints: CheckpointQueue
   readonly issues: IssuesStore
@@ -104,10 +107,17 @@ async function initAttentionAndStateStores(
   })
   const agentTurns = new AgentTurnsStore(defaultAgentTurnsPath(homeDir))
   await agentTurns.init().catch((err) => logDaemonError("agent-turns-init", err))
+  const outcomes = new TaskOutcomesStore(defaultTaskOutcomesPath(homeDir), {
+    orch,
+    turnsOf: (taskId) => agentTurns.list({ taskId, limit: Number.POSITIVE_INFINITY }),
+    runtime,
+    viewPr: makeGhPrUrlRunner(runtime.prStatus.classify, runtime.prStatus.viewFields),
+  })
+  await outcomes.init().catch((err) => logDaemonError("task-outcomes-init", err))
   const deliveries = new DeliveriesStore(defaultDeliveriesPath(homeDir))
   await deliveries.init().catch((err) => logDaemonError("deliveries-init", err))
   const rowTokens = new RowTokenStore(bus, Date.now, defaultRowTokensPath(homeDir))
-  return { activity, inbox, gates, pages, agentTurns, deliveries, rowTokens }
+  return { activity, inbox, gates, pages, agentTurns, outcomes, deliveries, rowTokens }
 }
 
 async function initTabsAndAliases(
@@ -186,6 +196,10 @@ export async function initDaemonStores(
     logError: (err) => logDaemonError("spotlight", err),
     onStateChange: onSpotlightChange,
   })
+  const recordOutcome = async (taskId: string) => {
+    const task = orch.getTask(taskId)
+    if (task) await core.outcomes.settleDeleted(task)
+  }
   const clearTaskState = (taskId: string) =>
     (spotlight
       ? spotlight.stopForTask(taskId).catch((err) => logDaemonError("spotlight-stop-task", err))
@@ -194,6 +208,7 @@ export async function initDaemonStores(
       .then(() => core.gates.withdrawTask(taskId).catch((err) => logDaemonError("gates-withdraw-task", err)))
       .then(() => core.inbox.deleteTaskBestEffort(taskId))
       .finally(() => core.deliveries.deleteTaskBestEffort(taskId))
+      .finally(() => recordOutcome(taskId).catch((err) => logDaemonError("task-outcomes-delete", err)))
       .finally(() => core.agentTurns.deleteTask(taskId).catch((err) => logDaemonError("agent-turns-delete", err)))
       .finally(() => core.activity.clearTask(taskId))
       .finally(() => core.rowTokens.clearTask(taskId))

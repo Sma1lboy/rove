@@ -1,3 +1,4 @@
+import type { EngineUsageSnapshot } from "../types/engine.ts"
 import type { UsageEntry } from "./types.ts"
 
 type Price = readonly [number, number, number, number, number]
@@ -50,10 +51,13 @@ export function priceKey(model: string): string | null {
 export function entryCost(entry: UsageEntry): number | null {
   if (entry.cost !== undefined && entry.cost > 0) return entry.cost
   const key = priceKey(entry.model)
-  const price = key ? PRICES.get(key) : undefined
-  if (!key || !price) return null
   const prompt = entry.input + entry.cacheRead + entry.cacheWrite
-  const tier = LONG_MODELS.has(key) && prompt > LONG_INPUT
+  return key ? listCost(key, entry, LONG_MODELS.has(key) && prompt > LONG_INPUT) : null
+}
+
+function listCost(key: string, entry: Omit<UsageEntry, "at" | "model">, tier: boolean): number | null {
+  const price = PRICES.get(key)
+  if (!price) return null
   const inRate = tier ? 2 : 1
   const outRate = tier ? 1.5 : 1
   const long = Math.min(entry.cacheWrite1h ?? 0, entry.cacheWrite)
@@ -63,4 +67,54 @@ export function entryCost(entry: UsageEntry): number | null {
       outRate * entry.output * price[1]) /
     1_000_000
   )
+}
+
+type TurnUsage = Partial<
+  Pick<
+    EngineUsageSnapshot,
+    | "input_tokens"
+    | "output_tokens"
+    | "cache_read_input_tokens"
+    | "cache_creation_input_tokens"
+    | "cache_creation_1h_input_tokens"
+  >
+>
+
+export interface PricedTurn {
+  readonly model?: string
+  readonly usage?: TurnUsage
+}
+
+export interface TokenCounts {
+  readonly input: number
+  readonly cacheRead: number
+  readonly cacheWrite: number
+  readonly output: number
+}
+
+export function turnTokens(usage: TurnUsage | undefined): TokenCounts {
+  return {
+    input: usage?.input_tokens ?? 0,
+    cacheRead: usage?.cache_read_input_tokens ?? 0,
+    cacheWrite: usage?.cache_creation_input_tokens ?? 0,
+    output: usage?.output_tokens ?? 0,
+  }
+}
+
+export const tokenTotal = (n: TokenCounts): number => n.input + n.cacheRead + n.cacheWrite + n.output
+export const tau = (n: TokenCounts): number => n.input + n.cacheWrite + 0.2 * n.cacheRead + 4 * n.output
+export function turnUsd(turn: PricedTurn): number | null {
+  const counts = turnTokens(turn.usage)
+  if (tokenTotal(counts) === 0) return 0
+  const key = priceKey(turn.model ?? "")
+  return key ? listCost(key, { ...counts, cacheWrite1h: turn.usage?.cache_creation_1h_input_tokens }, false) : null
+}
+export function turnsUsd(turns: readonly PricedTurn[]): number | null {
+  let sum = 0
+  for (const turn of turns) {
+    const usd = turnUsd(turn)
+    if (usd === null) return null
+    sum += usd
+  }
+  return sum
 }

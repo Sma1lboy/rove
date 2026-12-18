@@ -60,6 +60,7 @@ export type EngineUsageSnapshot = {
   readonly output_tokens: number
   readonly cache_read_input_tokens?: number
   readonly cache_creation_input_tokens?: number
+  readonly cache_creation_1h_input_tokens?: number
   readonly context_tokens?: number
   readonly context_tokens_approximate?: boolean
   readonly context_window_tokens?: number

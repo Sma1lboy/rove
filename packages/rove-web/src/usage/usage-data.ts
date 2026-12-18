@@ -7,15 +7,26 @@ export interface TurnRecord {
   readonly startedAt: number
   readonly endedAt: number
   readonly usage?: { readonly input_tokens?: number; readonly output_tokens?: number }
+  readonly usd?: number | null
 }
 
 export interface Sum {
   readonly turns: number
   readonly tokens: number
   readonly ms: number
+  readonly usd: number
+  readonly unpriced: number
 }
 
-const EMPTY: Sum = { turns: 0, tokens: 0, ms: 0 }
+export const EMPTY: Sum = { turns: 0, tokens: 0, ms: 0, usd: 0, unpriced: 0 }
+
+const USD_CENTS = new Intl.NumberFormat(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 2 })
+const USD_WHOLE = new Intl.NumberFormat(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 0 })
+export const usd = (n: number): string => (n < 100 ? USD_CENTS : USD_WHOLE).format(n)
+export function sumUsd(sum: Pick<Sum, "usd" | "unpriced">): string {
+  if (sum.unpriced === 0) return usd(sum.usd)
+  return sum.usd > 0 ? `≥${usd(sum.usd)}` : "—"
+}
 
 const tokensOf = (turn: TurnRecord): number => (turn.usage?.input_tokens ?? 0) + (turn.usage?.output_tokens ?? 0)
 const msOf = (turn: TurnRecord): number => Math.max(0, turn.endedAt - turn.startedAt)
@@ -24,6 +35,8 @@ const add = (sum: Sum, turn: TurnRecord): Sum => ({
   turns: sum.turns + 1,
   tokens: sum.tokens + tokensOf(turn),
   ms: sum.ms + msOf(turn),
+  usd: sum.usd + (turn.usd ?? 0),
+  unpriced: sum.unpriced + (typeof turn.usd === "number" ? 0 : 1),
 })
 
 export const UNKNOWN = "unknown"

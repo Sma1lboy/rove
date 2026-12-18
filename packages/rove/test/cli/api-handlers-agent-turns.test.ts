@@ -23,6 +23,9 @@ describe("summarizeTurns", () => {
   it("sums tokens and wall-clock, and counts turns per model", () => {
     expect(summarizeTurns([turn(), turn({ id: "msg_b", model: "claude-sonnet-5", endedAt: 2_000 })])).toEqual({
       turns: 2,
+      tau: 826,
+      usd: expect.closeTo(0.002565, 9),
+      unpricedTurns: 1,
       inputTokens: 20,
       outputTokens: 200,
       cacheReadTokens: 10,

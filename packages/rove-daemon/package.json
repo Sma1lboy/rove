@@ -37,6 +37,7 @@
     "./daemon/tabs-store": "./src/daemon/stores/tabs-store.ts",
     "./daemon/pty-data-migration": "./src/daemon/pty/pty-data-migration.ts",
     "./daemon/agent-turns-ingest": "./src/daemon/activity/agent-turns-ingest.ts",
+    "./daemon/task-outcomes": "./src/daemon/stores/task-outcomes.ts",
     "./daemon/agent-turns-store": "./src/daemon/activity/agent-turns-store.ts",
     "./daemon/activity-liveness": "./src/daemon/activity/activity-liveness.ts",
     "./daemon/activity-observer": "./src/daemon/activity/activity-observer.ts",
