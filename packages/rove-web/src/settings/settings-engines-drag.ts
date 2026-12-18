@@ -1,5 +1,6 @@
 import type { CSSProperties, DragEvent, HTMLAttributes } from "react"
 import { useRef, useState } from "react"
+import { whenDragEnds } from "../lib/drag-end.ts"
 import { noGhost } from "../rail/rail-drag.ts"
 
 interface Slot {
@@ -51,8 +52,8 @@ export function useEngineDrag(ids: readonly string[], onStart: () => void, onMov
       })
       onStart()
       setDrag({ id, to: ids.indexOf(id) })
+      whenDragEnds(() => setDrag(null))
     },
-    onDragEnd: () => setDrag(null),
   })
   const list = {
     "data-engine-list": "",

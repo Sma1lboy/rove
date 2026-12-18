@@ -157,6 +157,12 @@ export function webAlignJobs(touched, job, bun, harness) {
     jobs.push(job("web overlays", [chromium, bun(["e2e/web-overlays.ts"], harness)]))
   if (touched.some((f) => /rove-web\/src\/(rail\/rail-(view|archive|pick)|ui\/rail\.ts)|e2e\/web-rail-pick/.test(f)))
     jobs.push(job("web rail pick", [chromium, bun(["e2e/web-rail-pick.ts"], harness)]))
+  if (
+    touched.some((f) =>
+      /rove-web\/src\/(rail\/(rail-drag|move-mode)|lib\/(drop-settle|drag-end))|e2e\/web-rail-drag/.test(f),
+    )
+  )
+    jobs.push(job("web rail drag", [chromium, bun(["e2e/web-rail-drag.ts"], harness)]))
   if (touched.some((f) => /widget-(frame|sandbox|card)|rove-bridge\/src\/web-static/.test(f)))
     jobs.push(job("widget sandbox", [chromium, bun(["e2e/widget-sandbox.ts"], harness)]))
   return jobs

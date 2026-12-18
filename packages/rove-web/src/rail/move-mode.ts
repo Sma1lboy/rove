@@ -30,11 +30,13 @@ export function toggleMoveMode(): void {
 
 type Movable = Extract<NavRow, { kind: "task" }>
 
-export async function moveBot(model: AppModel, bot: TaskRow, to: TaskRow, side: "before" | "after"): Promise<void> {
+export async function moveBot(model: AppModel, bot: TaskRow, to: TaskRow, side: "before" | "after"): Promise<boolean> {
   try {
     await model.client.request("project.move", { repo: bot.repo, target: to.repo, side })
+    return true
   } catch (err) {
     toast(tc("tasks", "toast.moveFailed", { error: err instanceof Error ? err.message : String(err) }), "error")
+    return false
   }
 }
 
@@ -44,7 +46,8 @@ export async function moveRow(model: AppModel, row: Movable, delta: -1 | 1): Pro
       .filter(isBot)
       .sort((a, b) => (a.order ?? a.rank) - (b.order ?? b.rank))
     const next = bots[bots.findIndex((bot) => bot.id === row.task.id) + delta]
-    return next && moveBot(model, row.task, next, delta < 0 ? "before" : "after")
+    if (next) await moveBot(model, row.task, next, delta < 0 ? "before" : "after")
+    return
   }
   const direction = delta < 0 ? "up" : "down"
   try {
@@ -54,11 +57,13 @@ export async function moveRow(model: AppModel, row: Movable, delta: -1 | 1): Pro
   }
 }
 
-export async function moveTaskBy(model: AppModel, taskId: string, steps: number): Promise<void> {
+export async function moveTaskBy(model: AppModel, taskId: string, steps: number): Promise<boolean> {
   const direction = steps < 0 ? "up" : "down"
   try {
     for (let i = 0; i < Math.abs(steps); i++) await model.client.request("task.move", { taskId, direction })
+    return true
   } catch (err) {
     toast(tc("tasks", "toast.moveFailed", { error: err instanceof Error ? err.message : String(err) }), "error")
+    return false
   }
 }
