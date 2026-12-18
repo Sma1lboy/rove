@@ -1,8 +1,18 @@
+import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
+import { resetVerifiedSelfSession, verifiedSelfSession } from "@sma1lboy/rove-api/cli/api/dispatcher.ts"
 import { parseJsonl as parseClaude } from "@sma1lboy/rove-core/engine/claude-code-local/history-parse.ts"
 import { parseJsonl as parseCodex } from "@sma1lboy/rove-core/engine/codex-local/history-parse.ts"
-import { describe, expect, it } from "vitest"
-import { EMPTY, addPage, entryMarkdown } from "../../../rove-web/src/transcript/transcript-data.ts"
+import { withRoutineRunHeader } from "@sma1lboy/rove-daemon/daemon/routine-prompt"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import {
+  EMPTY,
+  type Entry,
+  addPage,
+  entryMarkdown,
+  visibleEntries,
+} from "../../../rove-web/src/transcript/transcript-data.ts"
 import { hitIsOlder, locateHit } from "../../../rove-web/src/transcript/transcript-focus.ts"
+import { FakeClient, recordingDelivery, stubRuntime, taskFixture } from "../cli/api-handler-fixtures.ts"
 
 const SID = "11111111-2222-3333-4444-555555555555"
 const line = (o: unknown) => JSON.stringify(o)
@@ -197,5 +207,101 @@ describe("the Chat tab across a compaction", () => {
     ].join("\n")
     const t = addPage(EMPTY, parseCodex(codex, SID), 0)
     expect(t.entries.at(-1)).toMatchObject({ index: 5, role: "system", text: "", compaction: {} })
+  })
+})
+
+describe("who the Web chat says sent a delivered message", () => {
+  const BODY = "succeeded: the nightly build is green again"
+  const REPLY = "Saw it: the nightly build is green, nothing left for you."
+  const DRAFT = "Today's brief: checkout.test.ts failed overnight; two PRs wait for your review."
+  const saved = process.env.ROVE_TASK_ID
+  beforeEach(async () => {
+    process.env.ROVE_TASK_ID = "sender-1"
+    await verifiedSelfSession(
+      { ROVE_TASK_ID: "sender-1", ROVE_TAB_ID: "tab-2" },
+      {
+        pid: 500,
+        sessions: async () => [{ key: "sender-1::tab-2", pid: 100, alive: true }],
+        ps: async () => "  100     1 /bin/zsh -il\n  500   100 bun rove api send",
+      },
+    )
+  })
+  afterEach(() => {
+    resetVerifiedSelfSession()
+    // biome-ignore lint/performance/noDelete: env must fully unset (assigning undefined leaves the string "undefined").
+    if (saved === undefined) delete process.env.ROVE_TASK_ID
+    else process.env.ROVE_TASK_ID = saved
+  })
+
+  const sent = async (body: string, ...flags: string[]): Promise<string> => {
+    const { calls, deliver } = recordingDelivery()
+    await invokeVerb("send", ["--task-id", "bot-1", "--prompt", body, ...flags], {
+      client: new FakeClient({ "task.get": (p) => ({ task: taskFixture({ id: (p as { taskId: string }).taskId }) }) }),
+      runtime: stubRuntime({ deliverPrompt: deliver }),
+    })
+    return calls[0]?.prompt ?? ""
+  }
+  let clock = 0
+  const at = () => new Date(Date.UTC(2026, 11, 18, 9, 0, clock++)).toISOString()
+  const said = (role: "user" | "assistant", text: string) =>
+    line({ type: role, sessionId: SID, timestamp: at(), message: { role, content: [{ type: "text", text }] } })
+  const scheduledQuietTurn = () => [
+    line({
+      type: "user",
+      isMeta: true,
+      turnOrigin: "scheduled",
+      sessionId: SID,
+      timestamp: at(),
+      message: { role: "user", content: "tick" },
+    }),
+    said("assistant", "[quiet]"),
+  ]
+  const chat = (lines: string[]): Entry[] => visibleEntries(addPage(EMPTY, parseClaude(lines.join("\n"), SID), 0))
+  const unopened = (e: Entry) => (e.notice ? e.notice.summary : e.text)
+  const rows = (entries: Entry[]) => entries.map((e) => [e.notice?.rove ?? e.role, e.notice?.from ?? null, unopened(e)])
+  const times = (entries: Entry[], text: string) => entries.filter((e) => unopened(e).includes(text)).length
+  const instructions = /rove api|send --task-id|report --delivery|\[ROVE/
+
+  it("a peer message is one folded row naming the sending session, the reply is the receiver's own, and no reply command shows", async () => {
+    const entries = chat([said("user", await sent(BODY)), said("assistant", REPLY)])
+    expect(rows(entries)).toEqual([
+      ["peer", "sender-1", "the nightly build is green again"],
+      ["assistant", null, REPLY],
+    ])
+    expect(times(entries, "nightly build is green again")).toBe(1)
+    expect(entries.some((e) => instructions.test(unopened(e)))).toBe(false)
+  })
+
+  it("--plain drops the sender: a draft the bot then repeats shows twice, once as the owner's own message", async () => {
+    const entries = chat([said("user", await sent(DRAFT, "--plain")), said("assistant", DRAFT)])
+    expect(rows(entries)).toEqual([
+      ["user", null, DRAFT],
+      ["assistant", null, DRAFT],
+    ])
+    expect(times(entries, DRAFT)).toBe(2)
+  })
+
+  it("a routine carrying the same draft the bot repeats shows it once: a folded row, then the reply", () => {
+    const prompt = withRoutineRunHeader({ name: "Nightly check", prompt: DRAFT }, { runNumber: 7 }, "rove api", "d-41")
+    const entries = chat([...scheduledQuietTurn(), said("user", prompt), said("assistant", DRAFT)])
+    expect(rows(entries)).toEqual([
+      ["routine", null, "Nightly check"],
+      ["assistant", null, DRAFT],
+    ])
+    expect(entries[0]?.notice?.details).toContain(DRAFT)
+    expect(times(entries, DRAFT)).toBe(1)
+    expect(entries.some((e) => instructions.test(unopened(e)))).toBe(false)
+  })
+
+  it("a routine run that ends quiet leaves only its folded row", () => {
+    const prompt = withRoutineRunHeader(
+      { name: "Nightly check", prompt: "Check last night's build." },
+      { runNumber: 8 },
+      "rove api",
+      "d-42",
+    )
+    expect(rows(chat([said("user", prompt), said("assistant", "[quiet]")]))).toEqual([
+      ["routine", null, "Nightly check"],
+    ])
   })
 })

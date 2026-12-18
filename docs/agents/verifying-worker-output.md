@@ -64,6 +64,10 @@ gh run list --workflow=ci.yml --branch <branch>   # what actually ran, when
 gh run view <run-id> --log-failed                 # what actually failed
 ```
 
+## A delivery is checked in the chat it reached
+
+A worker that says it messaged someone or "the result is in the chat" is making the same kind of claim. `delivered: true`, a `report` summary or a transcript entry with `role: "user"` does not show who the owner will see as the sender. Open the real chat and check the four points in the rove skill (`references/coordination.md` § Accepting a delivery): sender, direction, body visible once, no delivery instructions shown as speech. `send --plain` between sessions drops the `[ROVE PEER]` header, so the message can appear as the owner's own. `packages/rove/test/engine/chat-transcript-shape.test.ts` pins how a peer message, a `--plain` send and a routine result read in the Web chat.
+
 ## The brief can be wrong too
 
 Facts in the dispatch brief are claims of the same rank as facts in the report. A triage brief stated two relative-time formatting copies disagreed (floor vs round); on `main` both were `round`. The worker read the source, found the premise false, and declined to "fix" it — **that was the correct outcome**, not insubordination. Verify the premise before scoring a worker against it.

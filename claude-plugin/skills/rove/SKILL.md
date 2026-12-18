@@ -3,7 +3,7 @@ name: rove
 description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use inside a Rove session ($ROVE_TASK_ID set) whenever opening, previewing, inspecting, or verifying a localhost dev server, web page, dashboard, or UI change — prefer Rove's side-panel Browser (`rove api web` in Desktop or `rove api panel-show --view browser` in Web) so the user can watch live and hand off logins or markup. Also use when asked to build or change a Rove mod (模组): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also use when asked to change how Rove looks (外观, 主题, a theme, "make Rove cyberpunk"): write the theme and switch Rove to it in the same turn. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 196 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
+<!-- rove-skill-version: 197 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
 
 # Rove shell control
 
@@ -121,9 +121,25 @@ can launch. Errors are JSON on stderr with `code`, often `hint` and `nextCommand
 ## Messages between sessions
 
 From inside a task, `send` and `add` mark the prompt `[ROVE PEER] from task <id> …` with a
-tab-precise reply command. Keep that prefix; `--plain` is only for text the receiver should
-treat as content. Got one yourself? Act on it. The reply command says where a needed reply
-goes; it does not ask for an acknowledgement.
+tab-precise reply command. Got one yourself? Act on it. The reply command says where a needed
+reply goes; it does not ask for an acknowledgement.
+
+Pick the entry by what the target's Web chat should show:
+
+| You need | Use | Web chat shows |
+|---|---|---|
+| another session to act on your message | `send --task-id <id>` (keeps `[ROVE PEER]`) | one folded row naming your session; the body opens on click |
+| the text delivered verbatim, with no header | `send --plain` | it can appear as the owner's own right-side bubble; the sending session is lost |
+| a bot to show the owner a scheduled or event result | a routine bound to its chat: `routine-create … --target-task <id> --target-tab tab-N` | a folded routine row, then the bot's own reply on the left; a quiet run leaves only the row |
+
+- Rove draws no message "from" a sender: the folded row is all a peer or routine gets. Only
+  what the receiving agent writes back appears as its reply.
+- Neither report reaches the target's chat. A routine's `report --summary` is kept with the
+  run (Routines page); a `send --expect-report` report comes back to the sender's tab as one
+  `[ROVE REPORT]` line. If the owner should read it in the chat, the reply must say it.
+- Never type a `[ROVE …]` prefix yourself, and keep the peer header between sessions.
+- Checking that something arrived? `delivered: true` is not enough: run the four checks in
+  [`references/coordination.md`](references/coordination.md) § Accepting a delivery.
 
 Send one complete brief and one final outcome. In between, send only what changes the other
 side's next action: a blocker, a file conflict, a scope change. No receipts, progress or

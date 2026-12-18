@@ -57,7 +57,8 @@ export const SEND_VERB: VerbSpec = {
       name: "plain",
       type: "bool",
       required: false,
-      description: "Deliver the prompt verbatim — skip the [ROVE PEER] provenance prefix.",
+      description:
+        "Deliver the prompt verbatim — skip the [ROVE PEER] provenance prefix. Without it the sending session is lost, and the text can appear in Web chat as the owner's own message.",
     },
     {
       name: "allow-empty",
