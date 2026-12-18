@@ -16,7 +16,8 @@ import {
   threadKey,
   updateThread,
 } from "./chat-chain.ts"
-import { BOT_CHECKIN, BOT_QUIET, BOT_WAKE } from "./store.ts"
+import { saysQuiet } from "./quiet.ts"
+import { BOT_CHECKIN, BOT_WAKE } from "./store.ts"
 
 const BLOCK = /^\s*<rove-handoff id="([0-9a-f-]{36})">[\s\S]*?<\/rove-handoff id="\1">\s*/
 const SEGMENT_MESSAGES = 40
@@ -97,7 +98,7 @@ export function handoffTurns(messages: readonly Message[]): { turns: Message[]; 
       turns.push({ ...m, blocks: [{ type: "text", text: label }] })
       continue
     }
-    if (checkin || text === BOT_QUIET) continue
+    if (checkin || saysQuiet(text)) continue
     turns.push(m)
   }
   return { turns, owner }

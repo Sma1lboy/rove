@@ -15,6 +15,7 @@ interface CodexParseState {
   readonly messages: readonly Message[]
   readonly latestUsage: EngineUsageSnapshot | undefined
   readonly latestUsageTimestampMs: number | null
+  readonly scheduled?: boolean
 }
 
 const emptyState: CodexParseState = { messages: [], latestUsage: undefined, latestUsageTimestampMs: null }
@@ -104,6 +105,7 @@ function foldRolloutChunk(chunk: string, prev: CodexParseState, sessionId: strin
   }
   let latestUsage = prev.latestUsage
   let latestUsageTimestampMs = prev.latestUsageTimestampMs
+  let scheduled = prev.scheduled === true
 
   for (const line of chunk.split("\n")) {
     const trimmed = line.trim()
@@ -121,8 +123,10 @@ function foldRolloutChunk(chunk: string, prev: CodexParseState, sessionId: strin
       const payload = isObject(parsed.payload) ? parsed.payload : undefined
       if (!payload) continue
       const ts = typeof parsed.timestamp === "string" ? parsed.timestamp : new Date().toISOString()
-      const msg = normalizeCodexResponseItem(payload, ts, sessionId)
-      if (!msg) continue
+      const item = normalizeCodexResponseItem(payload, ts, sessionId)
+      if (!item) continue
+      const msg = scheduled ? { ...item, scheduled: true as const } : item
+      scheduled = false
       const block = msg.blocks[0]
       if (block?.type === "tool_call") calls.set(block.callId, (updatedMessages ?? prev.messages).length)
       if (block?.type === "tool_result" && completed.has(block.callId)) {
@@ -139,6 +143,11 @@ function foldRolloutChunk(chunk: string, prev: CodexParseState, sessionId: strin
         sessionId,
       })
       continue
+    }
+
+    if (parsed.type === "event_msg" && isObject(parsed.payload) && parsed.payload.type === "task_started") {
+      const by = isObject(parsed.payload.turn_attribution) ? parsed.payload.turn_attribution.turn_trigger : undefined
+      scheduled = by === "goal"
     }
 
     if (
@@ -169,7 +178,14 @@ function foldRolloutChunk(chunk: string, prev: CodexParseState, sessionId: strin
     }
   }
 
-  return { calls, completed, messages: updatedMessages ?? prev.messages, latestUsage, latestUsageTimestampMs }
+  return {
+    calls,
+    completed,
+    messages: updatedMessages ?? prev.messages,
+    latestUsage,
+    latestUsageTimestampMs,
+    ...(scheduled ? { scheduled } : {}),
+  }
 }
 
 export function codexContextFromRecord(record: Record<string, unknown>): EngineUsageSnapshot | undefined {

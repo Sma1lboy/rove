@@ -4,7 +4,7 @@ import type { RelayTransport } from "../relay/relay-transport.ts"
 import bots from "./bots-fixture.json"
 import { demoKanban } from "./group-archive.ts"
 import { demoGroups } from "./groups.ts"
-import { LONG_CHAT, longChatRead, longChatSay } from "./long-chat.ts"
+import { LONG_CHAT, longChatAdd, longChatRead, longChatSay, quietEnd, quietStart } from "./long-chat.ts"
 import { demoUsageStats } from "./usage-stats.ts"
 import extras from "./web-fixture.json"
 import { demoWidgets } from "./widgets.ts"
@@ -301,6 +301,10 @@ class DemoSocket {
       },
       push: (event: string, data: Json) => this.onmessage?.({ data: JSON.stringify({ event, data }) }),
       say: (role: string, text: string) => this.said(role, text),
+      quiet: (part: "start" | "end") => {
+        const data = longChatAdd(() => (part === "start" ? quietStart(0) : quietEnd()))
+        this.onmessage?.({ data: JSON.stringify({ event: "transcript.update", data }) })
+      },
     })
     queueMicrotask(() => {
       this.readyState = 1

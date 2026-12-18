@@ -90,6 +90,13 @@ interface AntigravityState {
   readonly messages: Message[]
   readonly pending: string[]
   steps: number
+  idle?: boolean
+  woke?: boolean
+}
+
+function push(state: AntigravityState, message: Message): void {
+  state.messages.push(state.woke ? { ...message, scheduled: true } : message)
+  state.woke = false
 }
 
 function stepAntigravity(line: string, state: AntigravityState, sessionId: string): AntigravityState {
@@ -104,7 +111,12 @@ function stepAntigravity(line: string, state: AntigravityState, sessionId: strin
   const text = typeof step.content === "string" ? step.content : ""
   if (step.type === "USER_INPUT" && text) {
     state.pending.length = 0
+    state.idle = false
+    state.woke = false
     state.messages.push({ role: "user", blocks: [{ type: "text", text: userText(text) }], timestamp, sessionId })
+  } else if (step.type === "SYSTEM_MESSAGE") {
+    if (state.idle) state.woke = true
+    state.idle = false
   } else if (step.type === "PLANNER_RESPONSE") {
     const blocks: ContentBlock[] = text.trim() ? [{ type: "text", text }] : []
     for (const [i, call] of (step.tool_calls ?? []).entries()) {
@@ -112,10 +124,11 @@ function stepAntigravity(line: string, state: AntigravityState, sessionId: strin
       state.pending.push(callId)
       blocks.push({ type: "tool_call", callId, name: String(call.name ?? "tool"), input: call.args })
     }
-    if (blocks.length > 0) state.messages.push({ role: "assistant", blocks, timestamp, sessionId })
+    state.idle = !step.tool_calls?.length
+    if (blocks.length > 0) push(state, { role: "assistant", blocks, timestamp, sessionId })
   } else if (step.type === "GENERIC" && state.pending.length > 0) {
     const callId = state.pending.shift() as string
-    state.messages.push({
+    push(state, {
       role: "user",
       blocks: [{ type: "tool_result", callId, output: text, isError: false }],
       timestamp,

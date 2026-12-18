@@ -8,6 +8,7 @@ import { copyBundledSkill } from "../lib/node/skill-copy.ts"
 import { acquireSync, releaseSync } from "../orchestrator/index/lockfile.ts"
 import { CHAT_CARDS_SKILL, chatCardsSkill } from "./chat-cards-skill.ts"
 import { MAKE_BOT_SKILL, makeBotSkill } from "./make-bot-skill.ts"
+import { BOT_QUIET } from "./quiet.ts"
 import { soulMd, withSoulFloor } from "./soul.ts"
 
 export const BOT_CONNECTOR = "bot"
@@ -16,7 +17,7 @@ export type BotFile = (typeof BOT_FILES)[number]
 
 export const BOT_WAKE = "[wake] "
 export const BOT_CHECKIN = "[check-in] "
-export const BOT_QUIET = "[quiet]"
+export { BOT_QUIET }
 export const BOT_ROUTINE_TAG = "bot"
 export const BOT_RULES_CHANGED =
   "Before anything else: Rove was updated and `AGENTS.md` in this directory changed since this conversation began. Read it again now, and the skills it points at when you next need one."

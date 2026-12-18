@@ -1,7 +1,8 @@
 import { execFile } from "node:child_process"
 import { open, stat } from "node:fs/promises"
 import { StringDecoder } from "node:string_decoder"
-import { BOT_CHECKIN, BOT_QUIET, BOT_WAKE } from "@sma1lboy/rove-core/bots/store.ts"
+import { saysQuiet } from "@sma1lboy/rove-core/bots/quiet.ts"
+import { BOT_CHECKIN, BOT_WAKE } from "@sma1lboy/rove-core/bots/store.ts"
 import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import {
   type EngineHistoryReader,
@@ -62,7 +63,7 @@ export function snippetOf(text: string, needle: string): string | null {
 }
 
 const botHidden = (role: string, text: string): boolean =>
-  role === "user" ? text.startsWith(BOT_WAKE) || text.includes(BOT_CHECKIN) : text.trim() === BOT_QUIET
+  role === "user" ? text.startsWith(BOT_WAKE) || text.includes(BOT_CHECKIN) : saysQuiet(text)
 
 export function matchMessages(
   messages: readonly Message[],

@@ -1,7 +1,7 @@
 import { cardsAsText } from "@sma1lboy/rove-core/cards/cards.ts"
 import { readSentLine, sentLine } from "@sma1lboy/rove-core/lib/connector-sent.ts"
 import type { MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
-import { BOT_QUIET, botHidden, dropQuietTurns } from "../bots/bots.ts"
+import { botHidden, dropQuietTurns, saysQuiet } from "../bots/bots.ts"
 import {
   type ConnectorCall,
   type ConnectorReply,
@@ -350,12 +350,12 @@ function parsePage(
     }
     if (texts.length === 0 && tools.length === 0 && images.length === 0) return
     const raw = texts.join("\n\n")
-    const said = role === "assistant" && tools.length > 0 && raw === BOT_QUIET ? "" : raw
+    const said = role === "assistant" && tools.length > 0 && saysQuiet(raw) ? "" : raw
     const notice = tools.length === 0 && role !== "assistant" ? parseNotice(said) : null
-    const scheduled = opens && role === "assistant" ? { scheduled: true as const } : {}
-    opens &&= role !== "assistant"
+    const scheduled = opens ? { scheduled: true as const } : {}
+    opens = false
     const entry: Entry = notice
-      ? { index, role: "system", at: message.timestamp ?? "", text: notice.summary, tools, notice }
+      ? { index, role: "system", at: message.timestamp ?? "", text: notice.summary, tools, notice, ...scheduled }
       : { index, role, at: message.timestamp ?? "", text: said, tools, ...scheduled }
     entries.push(images.length > 0 ? { ...entry, images } : entry)
   })
@@ -412,8 +412,9 @@ export function foldToolRuns(entries: readonly Entry[]): Entry[] {
       last &&
       entry.text === "" &&
       entry.role === "assistant" &&
+      !entry.scheduled &&
       last.role === "assistant" &&
-      last.text.trim() !== BOT_QUIET
+      !saysQuiet(last.text)
     )
       rows[rows.length - 1] = { ...last, tools: [...last.tools, ...entry.tools] }
     else rows.push(entry)

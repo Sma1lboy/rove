@@ -67,9 +67,9 @@ function parseLines(
     const before = side
     side = trackClaudeSideRequest(parsed, side)
     if (side !== before) continue
-    if (parsed.isMeta === true && parsed.turnOrigin === "scheduled") {
+    if (parsed.turnOrigin === "scheduled" || parsed.turnOrigin === "task_notification") {
       scheduled = true
-      continue
+      if (parsed.isMeta === true) continue
     }
     const images = claudeImageSources(parsed)
     if (images) {
@@ -79,7 +79,7 @@ function parseLines(
       continue
     }
     const extracted = extractMessage(parsed, sessionId)
-    const msg = scheduled && extracted?.role === "assistant" ? { ...extracted, scheduled: true as const } : extracted
+    const msg = scheduled && extracted ? { ...extracted, scheduled: true as const } : extracted
     if (msg) scheduled = false
     const last = parsed.type === "attachment" ? (out.at(-1) ?? earlier) : undefined
     if (msg) out.push(last && msg.timestamp < last.timestamp ? { ...msg, timestamp: last.timestamp } : msg)

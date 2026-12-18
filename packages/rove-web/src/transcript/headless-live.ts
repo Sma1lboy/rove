@@ -1,7 +1,7 @@
 import type { HeadlessLive, HeadlessMode } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import type { ScreenMode } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import { useEffect } from "react"
-import { BOT_QUIET } from "../bots/bots.ts"
+import { BOT_QUIET, saysQuiet } from "../bots/bots.ts"
 import type { AppModel } from "../model.ts"
 import { createStore, useStore } from "../store.ts"
 import type { Entry } from "./transcript-data.ts"
@@ -81,7 +81,7 @@ const RECENT = 12
 
 export function liveQuiet(text: string, streaming = false): boolean {
   const trimmed = text.trim()
-  if (trimmed === BOT_QUIET) return true
+  if (saysQuiet(trimmed)) return true
   return streaming && trimmed !== "" && BOT_QUIET.startsWith(trimmed)
 }
 
