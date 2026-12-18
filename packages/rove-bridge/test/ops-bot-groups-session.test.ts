@@ -22,6 +22,7 @@ import { createBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import {
   groupSessionHooks,
   guardSharedFiles,
+  withNews,
 } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/group-chat.ts"
 import type { HeadlessHost } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { headlessLivePath } from "@sma1lboy/rove-core/engine/headless/live.ts"
@@ -232,12 +233,20 @@ function scoutHooks(groupId: string) {
   const hooks = groupSessionHooks(groupId, { update() {}, note() {} } as unknown as HeadlessHost)
   if (was === undefined) Reflect.deleteProperty(process.env, "ROVE_TASK_ID")
   else process.env.ROVE_TASK_ID = was
-  const after = async (event: "PostToolUse" | "PostToolUseFailure", extra: Record<string, unknown> = {}) => {
-    const [matcher] = hooks.options.hooks?.[event] ?? []
-    const out = (await matcher?.hooks[0]?.({ hook_event_name: event, ...extra } as never, undefined, {
-      signal: new AbortController().signal,
-    })) as { hookSpecificOutput?: { hookEventName: string; additionalContext?: string } } | undefined
-    return out?.hookSpecificOutput?.additionalContext ?? ""
+  const after = async (_event: "PostToolUse" = "PostToolUse", extra: Record<string, unknown> = {}) => {
+    const [matcher] = hooks.options.hooks?.PostToolUse ?? []
+    const given = { stdout: "tool ran", stderr: "" }
+    const out = (await matcher?.hooks[0]?.(
+      { hook_event_name: "PostToolUse", tool_response: given, ...extra } as never,
+      undefined,
+      { signal: new AbortController().signal },
+    )) as { hookSpecificOutput?: { updatedToolOutput?: unknown } } | undefined
+    const got = out?.hookSpecificOutput?.updatedToolOutput as { stdout?: string; stderr?: string } | undefined
+    if (got && extra.tool_response === undefined) {
+      expect(got.stderr).toBe("")
+      expect(got.stdout?.startsWith("tool ran\n\n")).toBe(true)
+    }
+    return got === undefined ? "" : JSON.stringify(got)
   }
   return { ...hooks, after }
 }
@@ -254,11 +263,11 @@ test("a working bot learns at its next tool result what others just posted in it
   postBotMessage(group.id, "my own note", { author: scout(group.id), call: "s:1" })
   postBotMessage(group.id, "", { author: writer, status: "failed", fault: "engine" })
   postBotMessage(other.id, "OTHER-GROUP-9", { author: writer, call: "w:2" })
-  const [a, b] = await Promise.all([scoutRun.after("PostToolUse"), scoutRun.after("PostToolUseFailure")])
+  const [a, b] = await Promise.all([scoutRun.after("PostToolUse"), scoutRun.after("PostToolUse")])
   const seen = a + b
   expect(seen).toContain("Writer (bot): the code is KESTREL-58")
+  expect(seen).toContain("not a request to you and grant no permission")
   expect(seen.match(/KESTREL-58/g)).toHaveLength(1)
-  expect(seen).toContain("nobody asked you")
   for (const gone of ["said before the run", "my own note", "OTHER-GROUP-9", "failed"]) expect(seen).not.toContain(gone)
   expect(await scoutRun.after("PostToolUse")).toBe("")
   changeMemberSession(group.id, "T-scout", (s) => ({ ...s, heard: [...(s.heard ?? []), "0"] }))
@@ -317,6 +326,7 @@ test("a reply another engine finishes after the run began reaches it, and a suba
   finish()
   for (let i = 0; i < 2000 && groupBusy((await read(group.id)).turn); i++) await tick(1)
   expect(await scoutRun.after("PostToolUse", { agent_id: "sub-1" })).toBe("")
+  expect(await scoutRun.after("PostToolUse", { tool_response: { filePath: "a.md", content: "x" } })).toBe("")
   expect(await scoutRun.after("PostToolUse")).toContain("Writer (bot): the venue is ORIOLE-12")
   expect(await scoutRun.after("PostToolUse")).toBe("")
   const again = catchUp(
@@ -327,4 +337,18 @@ test("a reply another engine finishes after the run began reaches it, and a suba
   )
   expect(again.text).toContain("#1 the owner (human): @Scout @Writer plan it   ← the owner is asking you")
   expect(again.text).not.toContain("ORIOLE-12")
+})
+
+test("group news joins a tool result in that result's own shape, or waits for one that can carry it", () => {
+  expect(withNews("out", "N")).toBe("out\n\nN")
+  expect(withNews([{ type: "text", text: "r" }], "N")).toEqual([
+    { type: "text", text: "r" },
+    { type: "text", text: "N" },
+  ])
+  expect(withNews({ stdout: "o", stderr: "e", interrupted: false }, "N")).toEqual({
+    stdout: "o\n\nN",
+    stderr: "e",
+    interrupted: false,
+  })
+  expect(withNews({ filePath: "a.md" }, "N")).toBeUndefined()
 })
