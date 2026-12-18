@@ -62,7 +62,6 @@ import {
   WORKSPACE_FRAME,
 } from "../ui/shell.ts"
 import { tpPaneCardClass } from "../ui/theme-package.ts"
-import { backToTasks } from "./layout.ts"
 import {
   ArchivedPane,
   ExternalMessage,
