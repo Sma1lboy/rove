@@ -162,6 +162,7 @@ export const GROUP_VERBS: readonly VerbSpec[] = [
   },
   {
     name: "group-history",
+    brief: "Read this group's messages, oldest first.",
     group: "read",
     summary: `This group's messages, oldest first: what the owner and each bot said in the group, never anyone's tool calls or thinking. ${SELF} Returns { messages: [{ ref, from, text, at, replyTo?, files?, thread? }], older? }.`,
     flags: [
@@ -199,6 +200,7 @@ export const GROUP_VERBS: readonly VerbSpec[] = [
   },
   {
     name: "group-board",
+    brief: "Read this group's board.",
     group: "read",
     summary: `This group's board: points, to-dos, decisions and links anyone pinned. ${SELF} Returns { items }.`,
     flags: [],
@@ -260,6 +262,7 @@ export const GROUP_VERBS: readonly VerbSpec[] = [
   },
   {
     name: "group-tasks",
+    brief: "List the sessions this group started, with status and latest report.",
     group: "read",
     summary: `Sessions any member started from this group with \`add\`, with their status and latest report. Rove does not post these reports in the group: tell the group what matters yourself. ${SELF} Returns { tasks: [{ taskId, title, status, branch?, pr?, from, by, delivery?, report? }] }.`,
     flags: [],

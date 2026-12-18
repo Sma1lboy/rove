@@ -105,11 +105,17 @@ export type VerbGroup = (typeof VERB_GROUP_IDS)[number]
 export interface VerbSpec {
   readonly name: string
   readonly group: VerbGroup
+  /** The one line indexes show (100 characters at most); without it, the summary's first sentence. */
+  readonly brief?: string
   readonly summary: string
   readonly flags: readonly FlagSpec[]
   readonly offline?: boolean
   readonly cliOnly?: boolean
   readonly handler: VerbHandler
+}
+
+export function verbBrief(verb: Pick<VerbSpec, "brief" | "summary">): string {
+  return verb.brief ?? (verb.summary.split(/(?<=[.:;])\s/)[0] as string)
 }
 
 export const VERB_ALIASES: Readonly<Record<string, string>> = { "spawn-task": "add" }

@@ -7,6 +7,7 @@ import type { VerbSpec } from "./types.ts"
 export const VERIFY_VERBS: readonly VerbSpec[] = [
   {
     name: "verify",
+    brief: "Have a different engine review a task's worktree against its base before merging.",
     group: "drive",
     summary:
       "Run an independent, cross-engine Agentic Rubric verifier on a task's worktree against its base ref before merging. Computes a deterministic risk profile (L0/L1/L2 + side-effect signals), auto-picks a heterogeneous engine different from the session's writer, explores sibling contracts and local diff invariants in read-only mode, returns a structured Evidence Packet, and records the run in ~/.rove/outcomes.jsonl.",
@@ -72,6 +73,7 @@ export const VERIFY_VERBS: readonly VerbSpec[] = [
   },
   {
     name: "outcomes",
+    brief: "Summarize past `verify` verdicts and their costs.",
     group: "read",
     offline: true,
     summary:
@@ -110,6 +112,7 @@ export const VERIFY_VERBS: readonly VerbSpec[] = [
   },
   {
     name: "integrate",
+    brief: "Check whether active branches merge together, without touching any worktree.",
     group: "read",
     summary:
       "Probe cross-branch integration across active sessions without touching any worktree: extracts per-branch file, exported-symbol, import, and side-effect manifests, detects file overlaps and zero-git-conflict semantic collisions, runs in-memory `git merge-tree --write-tree` pairwise and batch merge probes, and optionally executes `--check CMD` on the ephemeral combined tree with per-branch failure isolation.",
@@ -155,6 +158,7 @@ export const VERIFY_VERBS: readonly VerbSpec[] = [
   },
   {
     name: "distill-guards",
+    brief: "Turn recurring `verify` defects into candidate checks and rules.",
     group: "read",
     offline: true,
     summary:

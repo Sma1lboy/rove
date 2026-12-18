@@ -18,6 +18,7 @@ import { daemonOf, requireTargetTaskId, simpleRpc, taskToActOn } from "./handler
 
 export const PANE_VERB: VerbSpec = {
   name: "pane-open",
+  brief: "Open a terminal pane in a task's workspace.",
   group: "drive",
   summary:
     "Open a terminal pane in a task's workspace: split the focused tab (default, or --tab's tab) or open a separate command tab, optionally running a command. Broadcast over the daemon's tab.open channel — an attached TUI showing the task performs the split. Task defaults to $ROVE_TASK_ID, then the active task. Returns the resolved `title` (the label `pane-close --title` must match — derived from the command's first word when --title is omitted) plus `clients` (attached connections, the caller included) and `reached` (false = no front-end subscribes to the channel, so nobody performed the split).",
@@ -78,6 +79,7 @@ export const PANE_VERB: VerbSpec = {
 
 export const PANE_CLOSE_VERB: VerbSpec = {
   name: "pane-close",
+  brief: "Close panes opened by `pane-open`.",
   group: "drive",
   summary:
     "Close panes opened by pane-open: every split pane / command tab in the task whose label matches --title. Broadcast over the daemon's tab.close channel — an attached TUI showing the task performs the close (headless no-op). Task defaults to $ROVE_TASK_ID, then the active task. Returns `clients` (attached connections, the caller included) and `reached` (false = nobody performed the close).",
@@ -208,6 +210,7 @@ async function openShellTab(ctx: VerbContext, daemon: DaemonRpc, task: Serialize
 
 export const TAB_NEW_VERB: VerbSpec = {
   name: "tab-new",
+  brief: "Open a new Terminal Tab with no first message.",
   group: "drive",
   summary:
     "Open a new Terminal Tab with no first message: a login `shell`, or an `engine` conversation that starts idle (the TUI's sidebar \"New shell\" and picker Enter). An `engine` starts in the task's own `tab-1` while the task has no conversation yet, else in a new shared child task of --task-id (same directory; the reply then carries `childTaskId`) whose engine starts in its own `tab-1`, never a second engine tab on one task; it respects engine.maxLiveSessions. Unlike `add --no-worktree` it needs no prompt. A `shell` is always its own row: a new shared child task of --task-id (same directory, title `shell`; the reply carries `childTaskId`) whose own `tab-1` runs the login shell, spawned in the task's worktree (creating it if needed). A fresh, tab-less Ungrouped (scratch) task is the exception: its shell is its `tab-1`, no child. When the shell exits the row stays, empty, and ⏎ starts a fresh shell; nothing deletes it. Three more kinds run something Rove resolves itself, never a command line from the caller: `editor` opens `--file` (relative to the worktree, at `--line` when given) in the editor from Settings → General → Editor / $VISUAL / $EDITOR, in the task's one editor slot (a previous editor tab is closed once the new one is up); `pane` opens a registered mod pane (`--pane <mod>.<pane>`), split into `--tab` (default: the active tab) or as its own tab as the pane's manifest says; `viewport` adds a tab onto another task's first engine session (`--view-task`, same project) without starting anything. Broadcast over the daemon's tab.add channel so an attached TUI absorbs the row (`clients` = attached connections; the non-engine kinds and an Ungrouped task's own shell only). Returns the new `tabId` and its pty `session` key; the tab then lists in get-task .tabs[].",
@@ -350,6 +353,7 @@ export const TAB_NEW_VERB: VerbSpec = {
 
 export const TAB_SPLIT_VERB: VerbSpec = {
   name: "tab-split",
+  brief: "Split or edit one Terminal Tab's panes without a TUI.",
   group: "drive",
   summary:
     "Edit one Terminal Tab's split panes without a TUI: `open` splits a pane (the TUI's ctrl+\\ right / ctrl+= down) into a new login shell in the task's worktree, `close` ends a pane, `rename` names it (F2), `reset` kills a shell pane and spawns a fresh one (F5; engine panes refuse). The layout is the tab's persisted split tree and each pane beyond `leaf-1` is its own hosted session `<taskId>::<tabId>::<leaf>`, so an attached TUI absorbs the new row over tab.add and a later `tab-close` sweeps the panes. The shell is always the login shell: no command line is taken. Returns the pane acted on, whether the tree changed (`false` when the pane is too small to split), and the tab's `split` layout (null once back to one pane).",

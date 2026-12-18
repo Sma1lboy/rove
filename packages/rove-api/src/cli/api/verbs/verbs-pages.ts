@@ -30,6 +30,7 @@ async function pageList(ctx: VerbContext): Promise<unknown> {
 export const PAGE_VERBS: VerbSpec[] = [
   {
     name: "page-publish",
+    brief: "Publish an HTML file to the page server and return its link.",
     group: "drive",
     summary:
       "Publish a self-contained HTML file (inline CSS, scripts and images, at most 4 MB) to the page server in `pages.server` and return { page } with `url`: the link to send. Publishing the same file from the same task again is a new round behind the same link. Readers leave notes on the page; new ones go to the owner's Inbox, and you get the ones the owner sends on. Without --task-id it publishes for your own task. Fails with PAGES_NOT_CONFIGURED when no server is set.",
@@ -53,6 +54,7 @@ export const PAGE_VERBS: VerbSpec[] = [
   },
   {
     name: "page-list",
+    brief: "List published pages, every task's or one task's.",
     group: "read",
     summary: "List published pages (slug, url, title, round, task), every task's or one task's with --task-id.",
     flags: [F.taskId(false)],

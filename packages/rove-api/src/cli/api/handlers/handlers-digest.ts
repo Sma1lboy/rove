@@ -136,6 +136,7 @@ async function digest(ctx: VerbContext): Promise<unknown> {
 
 export const DIGEST_VERB: VerbSpec = {
   name: "digest",
+  brief: "Summarize a repo's recent agent work: tasks touched and routine outcomes.",
   group: "read",
   summary:
     "Aggregate recent agent work: tasks touched in the window, routine run outcomes, and how sessions ended (`outcomes`: merged / closed / abandoned, with tau and estimated USD per merged session; `costPerMerged` also counts what closed and abandoned sessions spent). Reads state Rove already persists — the measurement any workflow change has to move.",

@@ -39,6 +39,20 @@ describe("list --fields", () => {
     expect(result.tasks).toEqual([{ id: "busy", activity: expect.objectContaining({ state: "running" }) }])
   })
 
+  it("leaves the long keys out by default and says which; --full and --fields bring them back", async () => {
+    const rows = async (argv: string[]) =>
+      (await list(argv)) as { omittedFields?: string[]; tasks: Array<Record<string, unknown>> }
+    const slim = await rows([])
+    expect(slim.tasks[0]).toMatchObject({ id: "busy", status: "in_progress" })
+    expect(slim.tasks[0]).not.toHaveProperty("prompt")
+    expect(slim.omittedFields).toEqual(["prompt", "prStatus", "sessionPrs"])
+    for (const argv of [["--full"], ["--fields", "id,prompt"]]) {
+      const kept = await rows(argv)
+      expect(kept.tasks[0]).toHaveProperty("prompt")
+      expect(kept).not.toHaveProperty("omittedFields")
+    }
+  })
+
   it("refuses a misspelled key and names the valid ones", async () => {
     await expectApiError(() => list(["--fields", "id,stauts"]), "BAD_FLAG", /worktreePath/)
   })

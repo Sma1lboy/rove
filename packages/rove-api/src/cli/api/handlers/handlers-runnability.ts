@@ -31,6 +31,7 @@ async function shouldRun(ctx: VerbContext): Promise<unknown> {
 
 export const SHOULD_RUN_VERB: VerbSpec = {
   name: "should-run",
+  brief: "Say whether a tick sent to this task would be used; exits 3 when not.",
   group: "read",
   summary: `Would a tick sent to this task be used? Prints the verdict {run:true} or {run:false, reason, detail?, until?, gateIds?} and exits 0 on run, ${SHOULD_RUN_SKIP_EXIT_CODE} on skip (the verdict is still on stdout). reason, first match wins: ${SKIP_REASONS.join(" | ")}. \`awaiting-owner\` = an open gate (answer or withdraw it), \`report-missing\` = the last non-routine delivery ended unreported (late \`report\`, or dismiss its Inbox row), \`quota\` clears itself at \`until\`, \`engine-error\` / \`engine-dead\` clear on the engine's next turn or a restart, \`awaiting-permission\` = the engine waits on an approval, \`busy\` = a turn is running or the last delivery still awaits its report. A task whose only gate is answered-but-undelivered is runnable: the next tick carries the answer. Without --tab the whole task is judged and a dead engine is not a skip (\`send\` revives it); --tab tab-N judges that tab and a dead engine is \`engine-dead\`; --tab new judges only task-level state. To check and send in one step use \`send --if-runnable\`.`,
   flags: [
@@ -62,6 +63,7 @@ async function attentionDismiss(ctx: VerbContext): Promise<unknown> {
 
 export const ATTENTION_DISMISS_VERB: VerbSpec = {
   name: "attention-dismiss",
+  brief: "Dismiss a `report_missing` Inbox row by its delivery id.",
   group: "drive",
   summary:
     'Dismiss a `report_missing` Inbox row by its delivery id (d-N): the owner\'s deliberate "seen, carry on" for a tick that ended without a report. It unblocks `should-run` for the task. Opening or visiting the row never does this, and a late `report` clears it on its own. Idempotent; an unknown id is DELIVERY_NOT_FOUND.',

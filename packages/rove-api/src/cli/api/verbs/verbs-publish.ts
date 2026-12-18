@@ -21,6 +21,7 @@ async function run(cwd: string, cmd: string, args: readonly string[]): Promise<{
 
 export const PUBLISH_VERB: VerbSpec = {
   name: "publish",
+  brief: "Push a task's branch and open its pull request, or return the open one.",
   group: "lifecycle",
   summary:
     "Push a task's branch to its remote (`origin` unless --remote) and open its pull request with `gh`, or return the one already open. What `land` does for a task on another machine. Returns { branch, pushed, pr: { url } | null, prError? } — `prError` says why no PR (gh missing or not signed in, a non-GitHub remote, no commits ahead); the push still happened. Refuses a task with no worktree or no branch.",

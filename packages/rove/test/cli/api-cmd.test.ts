@@ -119,6 +119,13 @@ describe("API surface (full CRUD)", () => {
     expect(idx.verbs.find((v) => v.name === "add")?.group).toBe("create")
   })
 
+  it("index lines are one short sentence each; --verb keeps the long summary", () => {
+    const idx = schemaIndex() as { verbs: { name: string; summary: string }[] }
+    expect(idx.verbs.filter((v) => v.summary.length > 100)).toEqual([])
+    const engines = verbSchema(findVerb("engine-list")!) as { summary: string }
+    expect(engines.summary.length).toBeGreaterThan(100)
+  })
+
   it("drill-in (verbSchema) carries one verb's full flag detail", () => {
     const add = findVerb("add")!
     const detail = verbSchema(add) as { name: string; flags: { name: string; type: string }[] }

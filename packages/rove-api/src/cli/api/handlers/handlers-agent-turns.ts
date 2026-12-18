@@ -76,6 +76,7 @@ async function agentTurns(ctx: VerbContext): Promise<unknown> {
 
 export const AGENT_TURNS_VERB: VerbSpec = {
   name: "agent-turns",
+  brief: "Per-turn agent telemetry, newest first, with totals.",
   group: "read",
   summary: `Per-turn agent telemetry: one record per completed engine turn (task/tab/vendor/model/timings/tokens), newest first, plus totals. usd is an estimate at list prices, null for a model without one; tau is uncached input + 0.2 x cache reads + 4 x output. Engine-produced, daemon-stored; read-only. Engines that report turns: ${vendorsWithTurnReader().join(", ")} — a task on any other engine yields an empty page because that engine has no turn reader, not because it did no work.`,
   flags: [

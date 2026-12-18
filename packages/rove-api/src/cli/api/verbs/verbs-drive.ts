@@ -69,6 +69,7 @@ export const DRIVE_VERBS: readonly VerbSpec[] = [
   WEB_VERB,
   {
     name: "notify",
+    brief: "Show a toast in every attached Rove UI.",
     group: "drive",
     summary:
       "Show a toast in every attached Rove UI — broadcast over the daemon's notice.event channel. Agents/scripts use it to surface 'done / needs input / error' moments without touching the task's session. Returns `clients` (attached connections; 0 = no UI showed the toast). With --push it also reaches the owner's phone: the way a bot, routine or script tells the owner something while they are away.",
@@ -123,6 +124,7 @@ export const DRIVE_VERBS: readonly VerbSpec[] = [
   },
   {
     name: "prompt",
+    brief: "Ask the human for a line of text through an attached UI.",
     group: "drive",
     summary:
       "Ask the human for a line of text through the attached TUI's input dialog (mods' host-provided prompt). Blocks until answered, cancelled, or timed out; returns { value } or { cancelled, reason }. With no front-end attached it returns at once with reason `no-gui`.",
@@ -156,6 +158,7 @@ export const DRIVE_VERBS: readonly VerbSpec[] = [
   },
   {
     name: "engine-report",
+    brief: "Report an engine-activity event for a task, as the built-in hooks do.",
     group: "drive",
     summary:
       "Report a normalized engine-activity verb for a task — the public face of the same engine.reportEvent RPC the built-in hook adapters use. Lets a mod-contributed engine (or any wrapper script) drive the sidebar badge, attention inbox, and mod event stream without a built-in hook adapter. Kinds: session-start|turn-start|turn-complete|turn-failed|turn-interrupted|awaiting-input|session-end (state kinds) plus tool-pre|tool-post|tool-failed|pre-compact|post-compact|subagent-start|subagent-stop (mod-only).",

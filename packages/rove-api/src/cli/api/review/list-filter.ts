@@ -131,6 +131,17 @@ const TASK_FIELDS = {
 
 export const LIST_FIELDS: readonly string[] = [...Object.keys(TASK_FIELDS), "repoCount", "activity"]
 
+/** The keys that make a fleet's list long; `--full` or `--fields` asks for them. */
+export const HEAVY_FIELDS = ["prompt", "prStatus", "sessionPrs"] as const
+
+export function slimTasks<T extends object>(tasks: readonly T[]): T[] {
+  return tasks.map((task) => {
+    const row = { ...task } as Record<string, unknown>
+    for (const field of HEAVY_FIELDS) delete row[field]
+    return row as T
+  })
+}
+
 export function listFields(ctx: VerbContext): readonly string[] | undefined {
   const fields = csvOf(ctx, "fields", LIST_FIELDS)
   return fields ? [...fields] : undefined

@@ -70,7 +70,8 @@ see both.
 
 <!-- generated:begin read -->
 ```text
-list                --repo --status <S1,S2> --activity <A1,A2> --archived --fields <F1,F2>
+list                --repo --status <S1,S2> --activity <A1,A2> --archived --full
+                    --fields <F1,F2>
 get-task            --task-id(REQ)
 pty-list            (none)
 collect             --task-ids <a,b,c> --group --repo
@@ -78,7 +79,8 @@ context             --repo --limit(20) --text
 digest              --repo --since-days(7)
 agent-turns         --task-id --repo --since-days(7) --limit(200)
 inspect             --task-id
-read-output         --task-id --tab --source{auto|history|terminal}(auto) --cursor --limit
+read-output         --task-id --tab --source{auto|history|terminal}(auto) --cursor --final
+                    --limit
 queue-list          --task-id
 search              --query(REQ) --repo --limit(20)
 watch               --task-ids <a,b,c> --group --until(REQ) <STATE[,STATE]> --timeout

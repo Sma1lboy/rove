@@ -21,6 +21,7 @@ export async function getTask(ctx: VerbContext): Promise<unknown> {
 
 export const GET_TASK_VERB: VerbSpec = {
   name: "get-task",
+  brief: "Read one task's metadata and terminal tabs.",
   group: "read",
   summary:
     "Read one task's metadata + terminal tabs. `.running` = any hosted engine tab is live; `.tabs[]` (id/kind/vendor/liveVendor/lastTitle/alive) is the discovery read for `send --tab tab-N`; `.task.dispatcher` = the Rove session (task+tab) that created it, when one did; `.task.prStatus.checkState` (none|pending|passing|failing|unknown) is Rove's OWN CI truth for the branch's PR — `passing` is what \"CI is green\" means, never a local test run. `.task.worktreePath` is where the files live; the user only ever sees `.task.title` and `.task.branch`, so refer to the task by those.",

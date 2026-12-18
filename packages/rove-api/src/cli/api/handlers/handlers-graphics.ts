@@ -10,6 +10,7 @@ async function readStdin(): Promise<Buffer> {
 
 export const PANE_GRAPHICS_VERB: VerbSpec = {
   name: "pane-graphics",
+  brief: "Write terminal graphics bytes from stdin to every TUI attached to a task.",
   group: "drive",
   cliOnly: true,
   summary:

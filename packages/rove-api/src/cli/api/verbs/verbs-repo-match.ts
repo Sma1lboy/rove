@@ -45,6 +45,7 @@ export async function resolveLocalRepo(
 
 export const REPO_MATCH_VERB: VerbSpec = {
   name: "repo-match",
+  brief: "Find this machine's checkout of a repo by origin, root commit or path.",
   group: "discover",
   summary:
     "Find this machine's checkout of a repo by identity: `--root` (its first commit) or `--origin` (normalized remote URL, `host/owner/name`). `--path` asks about one directory instead: { repo } is its repository root, or null with { folder: true } when it is a folder that is not a git repository (a session there runs in the folder itself). Several checkouts: the primary (`rove machine primary`) wins, else a clean one. A checkout with the same root but another origin is a fork and only matches with --allow-fork. Searches the saved repos and every task's repo. Returns { repo } (null when none matches), { fork } (a fork that was skipped), { checkouts } and { searched }.",
@@ -89,6 +90,7 @@ export const REPO_MATCH_VERB: VerbSpec = {
 
 export const REPO_LIST_VERB: VerbSpec = {
   name: "repo-list",
+  brief: "List this machine's repos by id, with their checkouts.",
   group: "discover",
   summary:
     "This machine's repos by id (`host/owner/name`, or `root:<sha>` with no origin): each with its checkouts and which one is primary. Read from the saved repos and every task's repo. Returns { repos: [{ id, primary, checkouts }] }.",

@@ -12,6 +12,7 @@ import {
   clipStrings,
   readTaskOutput,
 } from "@sma1lboy/rove-api/cli/api/read-output.ts"
+import { readFinalMessage } from "@sma1lboy/rove-api/cli/api/tabs/read-output-final.ts"
 import type { EngineHistoryReader } from "@sma1lboy/rove-core/engine/registry.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { beforeEach, describe, expect, it } from "vitest"
@@ -175,12 +176,23 @@ describe("read-output history paging", () => {
     ).toBe(true)
   })
 
-  it("clips on a code-point boundary so an astral char straddling the cut is not bisected", () => {
-    const value = `${"y".repeat(STRING_CLIP_CHARS - 1)}😀${"z".repeat(10)}`
+  it("finds the last thing the engine said behind a page of tool calls", async () => {
+    const call = { ...msg(""), blocks: [{ type: "tool_call", callId: "c", name: "Bash", input: {} }] } as Message
+    const d = deps(
+      fakeHistory(["s-current"], { "s-current": [msg("earlier"), msg("the verdict"), ...Array(60).fill(call)] }),
+      noTerminal(),
+    )
+    const final = await readFinalMessage(await read(d), (cursor) => read(d, { cursor }))
+    expect(final).toMatchObject({ index: 1, text: "the verdict" })
+  })
+
+  it("clips the middle of a long string on code-point boundaries, keeping both ends", () => {
+    const half = STRING_CLIP_CHARS / 2
+    const value = `${"y".repeat(half - 1)}😀${"z".repeat(10)}😀${"w".repeat(half - 1)}`
     const clipped = clipStrings({ text: value }) as { text: string }
     expect(Buffer.from(clipped.text, "utf8").toString("utf8")).toBe(clipped.text)
     expect(clipped.text).not.toContain("�")
-    expect(clipped.text).toBe(`${"y".repeat(STRING_CLIP_CHARS - 1)}😀…[+10 chars clipped]`)
+    expect(clipped.text).toBe(`${"y".repeat(half - 1)}😀…[10 chars clipped]…😀${"w".repeat(half - 1)}`)
   })
 })
 

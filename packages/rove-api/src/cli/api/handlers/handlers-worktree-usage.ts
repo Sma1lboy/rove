@@ -141,6 +141,7 @@ async function handleWorktreeUsage(ctx: VerbContext): Promise<unknown> {
 
 export const WORKTREE_USAGE_VERB: VerbSpec = {
   name: "worktree-usage",
+  brief: "List the disk each task's worktrees use, largest first.",
   group: "worktree",
   summary:
     "Disk used by each task's own worktrees (extra repos included), largest first, archived tasks too — what `remove-worktree` would reclaim. `ignoredBytes` is the gitignored part (dependencies, build output). A project's own checkout, a directory task and a shared child are never listed; a task whose worktree is not on disk is left out. --idle-days and --merged narrow the list to cleanup candidates (both given: both must hold); totals cover only what is listed. Pre-warmed spare checkouts (`worktree.poolSize`) belong to no task and are reported apart under `pool`, never in the totals. Returns { tasks: [{ taskId, title, branch, archived, status, updatedAt, prLifecycle, bytes, ignoredBytes, checkouts: [{ path, exists, bytes, ignoredBytes }] }], bytes, ignoredBytes, pool: { worktrees: [{ repo, path, createdAt, ready, bytes }], bytes } }; with --task-id, that one row. A null size means it could not be measured, never zero.",

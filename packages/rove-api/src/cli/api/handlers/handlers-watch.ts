@@ -227,6 +227,7 @@ async function watch(ctx: VerbContext): Promise<unknown> {
 
 export const WATCH_VERB: VerbSpec = {
   name: "watch",
+  brief: "Block until a watched task's engine or PR reaches one of --until's states.",
   group: "read",
   cliOnly: true,
   summary:

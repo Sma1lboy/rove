@@ -101,14 +101,17 @@ export function decodeCursor(raw: string, taskId: string): Cursor {
   return c as Cursor
 }
 
+function clipMiddle(value: string): string {
+  if (value.length <= STRING_CLIP_CHARS) return value
+  const points = [...value]
+  const left = points.length - STRING_CLIP_CHARS
+  if (left <= 0) return value
+  const half = STRING_CLIP_CHARS / 2
+  return `${points.slice(0, half).join("")}…[${left} chars clipped]…${points.slice(-half).join("")}`
+}
+
 export function clipStrings(value: unknown): unknown {
-  if (typeof value === "string") {
-    if (value.length <= STRING_CLIP_CHARS) return value
-    const points = [...value]
-    if (points.length <= STRING_CLIP_CHARS) return value
-    const kept = points.slice(0, STRING_CLIP_CHARS).join("")
-    return `${kept}…[+${points.length - STRING_CLIP_CHARS} chars clipped]`
-  }
+  if (typeof value === "string") return clipMiddle(value)
   if (Array.isArray(value)) return value.map(clipStrings)
   if (value !== null && typeof value === "object") {
     const out: Record<string, unknown> = {}

@@ -1,5 +1,5 @@
-import { readFileSync, statSync } from "node:fs"
-import { join } from "node:path"
+import { readFileSync, readdirSync, statSync } from "node:fs"
+import { join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
 import { CLAUDE_HOOK_EVENT_MAP } from "@sma1lboy/rove-core/engine/claude-code-local/hook-adapter.ts"
 import { describe, expect, test } from "vitest"
@@ -47,14 +47,16 @@ describe("claude-plugin hooks.json mirrors the Claude hook adapter", () => {
 })
 
 describe("claude-plugin bundle integrity", () => {
-  test.each(["SKILL.md", join("references", "api-flags.md")])(
-    "bundled %s is byte-identical to the canonical skill",
-    (file) => {
-      const canonical = readFileSync(join(ROOT, ".agents", "skills", "rove", file), "utf8")
-      const bundled = readFileSync(join(PLUGIN, "skills", "rove", file), "utf8")
-      expect(bundled).toBe(canonical)
-    },
-  )
+  test("the bundled skill is byte-identical to the canonical one, file for file", () => {
+    const filesOf = (dir: string) =>
+      Object.fromEntries(
+        readdirSync(dir, { withFileTypes: true, recursive: true })
+          .filter((entry) => entry.isFile())
+          .map((entry) => join(entry.parentPath, entry.name))
+          .map((path) => [relative(dir, path), readFileSync(path, "utf8")]),
+      )
+    expect(filesOf(join(PLUGIN, "skills", "rove"))).toEqual(filesOf(join(ROOT, ".agents", "skills", "rove")))
+  })
 
   test("plugin.json points at hooks.json and names the plugin rove", () => {
     const manifest = JSON.parse(readFileSync(join(PLUGIN, ".claude-plugin", "plugin.json"), "utf8")) as {

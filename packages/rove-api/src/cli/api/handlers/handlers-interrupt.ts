@@ -168,6 +168,7 @@ export async function interruptOne(ctx: VerbContext, taskId: string, tabFlag: st
 
 export const INTERRUPT_VERB: VerbSpec = {
   name: "interrupt",
+  brief: "Stop the turn a task's engine is running; the session and worktree survive.",
   group: "drive",
   summary:
     "Stop the turn a task's engine is currently running — the headless twin of pressing the engine's own interrupt key. Writes the ENGINE-declared interrupt bytes to its pty; the session, its conversation and its worktree all survive, which is what separates this from `tab-close` and `delete`. Use it when a worker runs away: `send` cannot reach it (a busy engine's composer is not quiet), and until now the only levers left destroyed something. Engines that have not declared an interrupt sequence (every `generic` protocol engine) are refused with UNSUPPORTED rather than guessed at — Esc and ctrl-C mean opposite things across engines. Returns { taskId, tabId, vendor, interrupted, bytes }; `interrupted` reports the WRITE, so read `collect`'s .activity.state for the effect. Pass --task-ids a,b,c, --group (one fan-out round) or --all (every task on this machine) instead of --task-id to stop many concurrently: only tabs whose own activity is `running` are written to, and the reply is { groupId?, count, interrupted, failures, results } with one entry per attempted tab, or a skipped entry for a member with no known running tabs. count counts members; interrupted and failures count tabs. Entries have status interrupted, skipped (with its .state) or failed (with .error/.code).",

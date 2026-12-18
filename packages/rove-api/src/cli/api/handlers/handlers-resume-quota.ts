@@ -36,6 +36,7 @@ async function resumeQuota(ctx: VerbContext): Promise<unknown> {
 
 export const RESUME_QUOTA_VERB: VerbSpec = {
   name: "resume-quota",
+  brief: "Continue a task parked on its engine's usage limit now.",
   group: "drive",
   summary:
     "Continue a task parked on its engine's usage limit now, instead of waiting for the quota window to reset — for when the limit was raised or the engine signed in to another account. Types the same continue prompt the reset timer would, into the still-live session, and clears the armed resume. A task counts as waiting when it has an armed quota resume or its engine reports `rate_limited` (a billing stop is excluded: it needs a human). Each task gets the same should-run check the timer uses, minus the quota itself, so a task awaiting its owner, already running or at a permission prompt is declined, not typed into. Returns { count, resumed, failures, results }; each result has taskId and status resumed, not-delivered (no live engine to type into), declined (with the should-run .reason) or failed (.error). --task-id on a task that is not waiting fails with NOT_RATE_LIMITED; --all with none waiting returns count 0.",

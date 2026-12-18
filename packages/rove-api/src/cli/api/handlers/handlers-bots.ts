@@ -307,6 +307,7 @@ async function botRename(ctx: VerbContext): Promise<unknown> {
 export const BOT_VERBS: readonly VerbSpec[] = [
   {
     name: "bot-create",
+    brief: "Make a bot, open its pinned session and send its first message.",
     group: "create",
     summary:
       "Make a bot (a standing personal agent with a home under ~/.rove/bots/<id>/), open its pinned session and send it its first message, so it greets the owner without a separate `send`: one call, and it is in the sidebar and working. `bot-create --name Scout --prompt \"Each morning, tell me which of my pull requests need me.\"` is the whole thing; --hello gives it a first thing to do, --engine/--model/--look the rest. Returns { bot, home, taskId, created, greeted }; talk to it afterwards with `send --task-id <taskId>`. `--from` installs a bot package: a JSON file `{ name, id?, prompt?, soul?, routines?, requires? }` at an https address or a local path; `soul` is written as the whole SOUL.md, otherwise `prompt` goes under “What I am for”; each of `routines` (`{ name, schedule?, events?, eventFilter?, prompt, precheck?, fireOn? }`, a schedule or events or both) becomes a routine delivering into the bot's chat, its precheck running in the bot's home (also $ROVE_ROUTINE_DIR) (returned as `routines`, a failure as `routineError`); `requires` (`{ connectors?, mods?, cli? }`) is checked first and BOT_REQUIREMENTS_MISSING lists what is missing. Read what a package says before installing one you did not write. `greeted: false` with `greetError` means the bot and its session exist but the first message did not go out. A bot calling this from its own session needs the owner's approval first: `--gate g-N` names a gate it raised that the owner answered `create` in the app, and each gate makes one bot (BOT_NEEDS_OWNER_OK otherwise; the make-bot skill in a bot's home is the whole flow). BAD_BOT: empty name, bad id, an id that is taken, or a --soul-file that cannot be read. BAD_BOT_PACKAGE: the package could not be read or is not the shape above. ENGINE_NOT_INSTALLED: the default headless engine needs Claude Code.",
@@ -398,6 +399,7 @@ export const BOT_VERBS: readonly VerbSpec[] = [
   },
   {
     name: "bot-rename",
+    brief: "Rename a bot.",
     group: "edit",
     summary:
       "Rename a bot: its record, its pinned session's title, the name its AGENTS.md gives it, the first line of SOUL.md when Rove wrote it, and its check-in routine, so the bots list and the sidebar show the new name. Its id and home folder keep the name it was created with. From a bot's own session, --id defaults to that bot and may name no other (BOT_RENAME_REFUSED): a bot runs this when the owner asked it to pick or change its name. Returns { bot, taskId }. BAD_BOT: empty or over-long name, unknown id, or a bot with no session yet.",

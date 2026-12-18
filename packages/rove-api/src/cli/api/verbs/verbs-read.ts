@@ -23,6 +23,7 @@ export const READ_VERBS: readonly VerbSpec[] = [
   PTY_LIST_VERB,
   {
     name: "collect",
+    brief: "Health snapshot of a parallel round or a repo: running, activity, diff, PR, report.",
     group: "read",
     summary: `Read-only health snapshot of a parallel round: identity, branch, lineage (.dispatcher, .groupId), .running (pty-host process truth, not a cached status), .activity (engine state + how long it has been in it, null when unknowable), per-tab .tabs with a dead tab's exit cause AND output tail, uncommitted .changes (non-zero = it cannot land; null = could not read git — do NOT treat as clean), and committed .base (ahead count + diffstat — ahead:0 is the \`succeeded but committed nothing\` tell). Select with --group (one fan-out round), --repo, or --task-ids. ${ACTIVITY_STATES_DOC}`,
     flags: [
