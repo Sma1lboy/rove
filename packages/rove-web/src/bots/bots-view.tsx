@@ -7,6 +7,7 @@ import type { AppModel } from "../model.ts"
 import { usePageFocus, usePageKeys } from "../mods/pages-kit.ts"
 import { botManagementItems } from "../rail/row-actions.tsx"
 import { archiveFlow } from "../sessions/task-flows.tsx"
+import { useNarrow } from "../shell/layout.ts"
 import { openInbox } from "../shell/open-actions.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { useStore } from "../store.ts"
@@ -187,6 +188,7 @@ export function BotsView({ model }: { model: AppModel }) {
   const [tab, setTab] = useState<"visible" | "hidden" | "groups">(() => (group ? "groups" : "visible"))
   const [query, setQuery] = useState("")
   const [browsing, setBrowsing] = useState(false)
+  const narrow = useNarrow()
   const { visible, hidden, empty, term, rows } = botDirectory(payload, tab === "hidden" ? tab : "visible", query)
   const openGroup = (id: string) => {
     setTab("groups")
@@ -206,12 +208,16 @@ export function BotsView({ model }: { model: AppModel }) {
   })
   if (group) return <GroupChat key={group} model={model} id={group} back={back} />
   const roles = !!payload && (empty || browsing)
+  const startGroup = () => {
+    setQuery("")
+    newGroup(model)
+  }
   const names = [...(payload?.tasks ?? []), ...(payload?.archived ?? [])].filter(isBot).map((task) => task.label)
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes focus for page navigation
     <div className={`group/pane ${PAGE_SCROLL}`} tabIndex={0} ref={root}>
       <div className="mx-auto w-full max-w-5xl">
-        <div className={`${PG_TOP} items-center narrow:items-start`}>
+        <div className={`${PG_TOP} items-center ${roles ? "narrow:items-start" : ""}`}>
           <h1 className={PAGE_TITLE}>{t("bots.manager")}</h1>
           <div className={PG_ACTIONS}>
             {roles ? (
@@ -219,18 +225,26 @@ export function BotsView({ model }: { model: AppModel }) {
                 {!empty && <Button onClick={() => setBrowsing(false)}>{t("bots.mine")}</Button>}
                 <Button onClick={() => openNewBot(model, undefined, "own")}>{t("bots.custom")}</Button>
               </>
+            ) : narrow ? (
+              <Button
+                variant="icon"
+                className="-my-1 shrink-0 touch:size-10"
+                aria-label={t("bots.newMenu")}
+                title={t("bots.newMenu")}
+                aria-haspopup="menu"
+                data-bots-new
+                onClick={(e) =>
+                  openMenu(e, [
+                    ...(payload ? [{ label: t("bots.newGroup"), run: startGroup }] : []),
+                    { label: t("bots.fresh"), run: () => setBrowsing(true) },
+                  ])
+                }
+              >
+                <Icon name="add" size="lg" />
+              </Button>
             ) : (
               <>
-                {payload && (
-                  <Button
-                    onClick={() => {
-                      setQuery("")
-                      newGroup(model)
-                    }}
-                  >
-                    {t("bots.newGroup")}
-                  </Button>
-                )}
+                {payload && <Button onClick={startGroup}>{t("bots.newGroup")}</Button>}
                 <Button tone="primary" className="gap-1.5" onClick={() => setBrowsing(true)}>
                   <Icon name="add" />
                   {t("bots.fresh")}
@@ -254,14 +268,16 @@ export function BotsView({ model }: { model: AppModel }) {
                 boxed
                 tabs={[
                   { id: "visible", label: `${t("bots.visible")} ${visible}` },
-                  { id: "hidden", label: `${t("bots.hidden")} ${hidden}` },
+                  ...(narrow && !hidden && tab !== "hidden"
+                    ? []
+                    : [{ id: "hidden" as const, label: `${t("bots.hidden")} ${hidden}` }]),
                   { id: "groups", label: t("bots.groups") },
                 ]}
                 value={tab}
                 onChange={setTab}
               />
               <ToolbarSearch
-                className="w-60 narrow:w-full"
+                className="w-60 narrow:w-auto narrow:min-w-36 narrow:flex-1"
                 label={t(tab === "groups" ? "bots.searchGroups" : "bots.search")}
                 value={query}
                 onChange={setQuery}

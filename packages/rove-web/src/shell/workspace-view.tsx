@@ -193,7 +193,12 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
         {narrow && !(pageOn === "bots" && groupOn) && (
           <PhoneSlot
             slot="phone.sessionHeader"
-            fallback={<NarrowBackBar client={model.client} root={pageOn === "inbox" || pageOn === "more"} />}
+            fallback={
+              <NarrowBackBar
+                client={model.client}
+                root={pageOn === "inbox" || pageOn === "more" || pageOn === "bots"}
+              />
+            }
           />
         )}
         <PagesHost model={model} page={pageOn} />
