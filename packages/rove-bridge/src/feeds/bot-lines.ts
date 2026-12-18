@@ -1,5 +1,6 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs"
-import { BOT_CHECKIN, BOT_CONNECTOR, BOT_QUIET, BOT_WAKE } from "@sma1lboy/rove-core/bots/store.ts"
+import { saysQuiet } from "@sma1lboy/rove-core/bots/quiet.ts"
+import { BOT_CHECKIN, BOT_CONNECTOR, BOT_WAKE } from "@sma1lboy/rove-core/bots/store.ts"
 import { cardsAsText } from "@sma1lboy/rove-core/cards/cards.ts"
 import { clippedMarkdownAsPlain, markdownAsPlain } from "@sma1lboy/rove-core/lib/pure/display/markdown-plain.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
@@ -54,7 +55,7 @@ function shown(message: TailMessage): Seen | null {
   if (message.via !== undefined) return message.role === "user" ? forwarded(message.via) : null
   const text = textOf(message)
   if (!text) return null
-  if (message.role === "assistant") return text === BOT_QUIET ? null : { text }
+  if (message.role === "assistant") return saysQuiet(text) ? null : { text }
   if (message.role !== "user") return null
   return hidden(text) || ROVE_NOTICE.test(text) || ROVE_MARKER.test(text) || TAG_BLOCK.test(text)
     ? null

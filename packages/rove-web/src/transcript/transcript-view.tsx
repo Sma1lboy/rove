@@ -233,7 +233,7 @@ export function TranscriptView({
   const [away, setAway] = useState(false)
   const engineTab = useEngineTab(model, task.id)
   const draft = engineTab ? draftKey(task.id, engineTab) : null
-  const anchor = useRef<{ height: number; top: number } | null>(null)
+  const anchor = useRef<{ height: number; top: number; first?: number } | null>(null)
   const target = useStore(transcriptTarget)
 
   const ready = state.kind === "ready" ? state : null
@@ -306,7 +306,7 @@ export function TranscriptView({
     if (!el) return
     if (anchor.current) {
       el.scrollTop = anchor.current.top + ((el.firstElementChild?.clientHeight ?? 0) - anchor.current.height)
-      anchor.current = null
+      if (!loader.paging || entries[0]?.index !== anchor.current.first) anchor.current = null
       lastTop.current = el.scrollTop
     } else if (pinned.current) scrollToEnd(el, lastTop)
   }, [entries, screen])
@@ -326,7 +326,7 @@ export function TranscriptView({
 
   const older = async () => {
     const el = thread.current
-    if (el) anchor.current = { height: el.firstElementChild?.clientHeight ?? 0, top: el.scrollTop }
+    if (el) anchor.current = { height: el.firstElementChild?.clientHeight ?? 0, top: el.scrollTop, first: entries[0]?.index }
     await loader.loadOlder()
   }
   const canOlder = !!ready?.older && !loader.paging

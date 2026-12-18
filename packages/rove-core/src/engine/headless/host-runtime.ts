@@ -1,6 +1,6 @@
 import { mkdirSync, renameSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
-import { BOT_QUIET } from "../../bots/store.ts"
+import { saysQuiet } from "../../bots/quiet.ts"
 import { cardTextStream } from "../../cards/cards.ts"
 import type { createDaemonReporter } from "../hooks/daemon-reporter.ts"
 import type { EngineActivityDetail, EngineActivityKind } from "../hooks/hook-events.ts"
@@ -236,7 +236,7 @@ function buildHostCallbacks(
     },
     settle: (text) => {
       if (text.trim()) turn.accept()
-      if (text.trim() === BOT_QUIET) {
+      if (saysQuiet(text)) {
         if (turn.checkin) return
         io.prose.end()
         live.set({ settled: "", text: "" })

@@ -29,7 +29,10 @@ export function visibleCodexUserText(content: unknown): string | null {
 const ENVELOPE_TAGS = ["environment_context", "recommended_plugins", "user_instructions"] as const
 
 function isTagEnvelope(text: string): boolean {
-  return ENVELOPE_TAGS.some((tag) => text.startsWith(`<${tag}>`) && text.endsWith(`</${tag}>`))
+  return (
+    ENVELOPE_TAGS.some((tag) => text.startsWith(`<${tag}>`) && text.endsWith(`</${tag}>`)) ||
+    (text.startsWith("<codex_internal_context ") && text.endsWith("</codex_internal_context>"))
+  )
 }
 
 function isInstructionsEnvelope(text: string): boolean {

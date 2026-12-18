@@ -1,3 +1,4 @@
+import { BOT_QUIET, saysQuiet } from "@sma1lboy/rove-core/bots/quiet.ts"
 import type { GateRow, RowStatus, TaskRow, TaskRowPr } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
@@ -113,26 +114,27 @@ export const isRoveBot = (task: Pick<TaskRow, "repo">): boolean => ROVE_HOME.tes
 
 export const BOT_WAKE = "[wake] "
 const BOT_CHECKIN = "[check-in] "
-export const BOT_QUIET = "[quiet]"
+export { BOT_QUIET, saysQuiet }
 export const botCheckin = (text: string): boolean => text.includes(BOT_CHECKIN)
 export const BOT_ROUTINE_TAG = "bot"
 export const botHidden = (entry: { role: string; text: string; tools?: readonly unknown[] }): boolean =>
   entry.role === "user"
     ? entry.text.startsWith(BOT_WAKE) || botCheckin(entry.text)
-    : entry.role === "assistant" && entry.text.trim() === BOT_QUIET && (entry.tools?.length ?? 0) === 0
+    : entry.role === "assistant" && saysQuiet(entry.text) && (entry.tools?.length ?? 0) === 0
 
-const spoke = (entry: Entry): boolean =>
-  entry.role === "assistant" && entry.text.trim() !== "" && entry.text.trim() !== BOT_QUIET
+const FROM_ROVE = new Set(["peer", "report", "worker", "routine"])
 
-const unasked = (entry: Entry): boolean => entry.scheduled === true || (entry.role === "user" && botCheckin(entry.text))
+const unasked = (entry: Entry): boolean =>
+  entry.scheduled === true ||
+  (entry.role === "user" && botCheckin(entry.text)) ||
+  FROM_ROVE.has(entry.notice?.rove ?? "")
 
 export function quietTurns(entries: readonly Entry[]): Set<number> {
   const quiet = new Set<number>()
   let turn: Entry[] | null = null
   const close = () => {
-    const end = turn?.at(-1)
-    if (turn && end?.role === "assistant" && end.text.trim() === BOT_QUIET && !turn.some(spoke))
-      for (const entry of turn) quiet.add(entry.index)
+    const last = turn?.findLast((entry) => entry.role === "assistant" && entry.text.trim() !== "")
+    if (turn && last && saysQuiet(last.text)) for (const entry of turn) quiet.add(entry.index)
     turn = null
   }
   for (const entry of entries) {
