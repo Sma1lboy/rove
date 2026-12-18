@@ -212,6 +212,11 @@ test("Stop while a reply waits for the owner ends its engine and every command t
 test("each bot works in its own folder per group thread, told to read only its SOUL.md and MEMORY.md", async () => {
   const group = await run<BotGroup>("groupSave", { name: "Ops", members })
   const { turn } = await asked(group)
+  await run("groupAnswer", { id: group.id, seq: turn.seq, member: "T-scout", askId: "ask-1", key: "deny" })
+  await until(async () => {
+    const t = (await read(group.id)).turn
+    return t && !groupBusy(t) ? t : undefined
+  })
   const reply = rows().find((r) => r.mode === "reply")
   const judge = rows().find((r) => r.mode === "judge")
   expect(reply?.cwd).toBe(join(process.env.ROVE_HOME_DIR ?? "", ".rove", "bot-groups", group.id, "scout", "main"))
@@ -222,7 +227,6 @@ test("each bot works in its own folder per group thread, told to read only its S
   expect(rules).toContain("role-scout")
   expect(rules).toContain("remembered")
   expect(rules).not.toContain("writer")
-  await run("groupAnswer", { id: group.id, seq: turn.seq, member: "T-scout", askId: "ask-1", key: "deny" })
 })
 
 test("a rove api call is the bot's group reply only when that recorded run, with its own nonce, is its ancestor", async () => {
