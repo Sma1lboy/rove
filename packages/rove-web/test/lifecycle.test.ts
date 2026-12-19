@@ -481,3 +481,20 @@ test("a tasks push re-reads tabs only for a task whose set of tabs changed", asy
   const reads = calls.slice(before).filter((call) => call.op === "task.tabs")
   expect(reads.map((call) => call.args.taskId)).toEqual(["B"])
 })
+
+test("a tasks push re-reads tabs when an engine in a tab is found or exits, not on every turn", async () => {
+  const { calls, timers, push } = modelHarness()
+  const rows = (tab: Record<string, unknown>) => ({ tasks: [{ id: "A", tabStatus: { "tab-1": tab } }], attention: [] })
+  calls[0].resolve(rows({ kind: "idle", alive: true, tracked: false }))
+  await flush()
+  timers.shift()?.()
+  const reads = () => calls.filter((call) => call.op === "task.tabs").length
+  push("tasks", rows({ kind: "busy", alive: true, tracked: false }))
+  expect(timers).toHaveLength(0)
+  const found = { kind: "idle", alive: true, tracked: true }
+  for (const [n, tab] of [found, { ...found, alive: false }].entries()) {
+    push("tasks", rows(tab))
+    timers.shift()?.()
+    expect(reads()).toBe(n + 2)
+  }
+})

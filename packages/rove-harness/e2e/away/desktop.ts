@@ -1,9 +1,30 @@
-import { readdir, rename } from "node:fs/promises"
+import { chmod, readdir, rename, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { comeBack, leave, must, restartBridge, restartDaemon, roveAsync, row, taskApi, chatCount, chatShows } from "./harness.ts"
 import { A, type Scenario, WEB_DIST, caughtUp, go, missed, openChat, sendOnce } from "./steps.ts"
 
 export const DESKTOP: readonly Scenario[] = [
+  {
+    id: "desktop-engine-found-late",
+    viewport: "desktop",
+    engine: "chromium",
+    ci: true,
+    async body(run) {
+      const { page, w } = run
+      const title = "Engine found late"
+      await openChat(run, A)
+      const late = join(w.a.home.home, "late-claude")
+      await writeFile(late, `#!/bin/sh\nsleep 6\nexec "${process.execPath}" "${join(import.meta.dirname, "claude.mjs")}" "$@"\n`)
+      await chmod(late, 0o755)
+      taskApi(w, ["add", "--repo", w.a.repo, "--no-parent", "--title", title, "--command", late, "--start"])
+      await run.step("a session whose engine starts a few seconds late shows", () => row(page, title).click())
+      await run.step(
+        "its chat button shows once the engine is found",
+        () => page.locator("button:has(svg.tabler-icon-message-circle)").filter({ visible: true }).first().waitFor({ timeout: 25_000 }),
+        25_000,
+      )
+    },
+  },
   {
     id: "desktop-baseline",
     viewport: "desktop",
