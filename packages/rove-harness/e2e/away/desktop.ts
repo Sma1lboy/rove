@@ -167,6 +167,14 @@ export const DESKTOP: readonly Scenario[] = [
         w.hop.offline(false)
         await run.step("the page comes back", () => comeBack(page, false))
         await run.step("the question asked meanwhile is on screen", () => page.getByText(title).filter({ visible: true }).first().waitFor({ timeout: 20_000 }), 20_000)
+        await run.step("once closed it does not come back after a reload", async () => {
+          await page.keyboard.press("Escape")
+          await page.getByText(title).filter({ visible: true }).first().waitFor({ state: "hidden" })
+          await page.reload()
+          await page.locator("textarea").filter({ visible: true }).first().waitFor()
+          await Bun.sleep(2000)
+          must((await page.getByText(title).filter({ visible: true }).count()) === 0, "the closed question showed again")
+        })
       } finally {
         asked.kill()
       }

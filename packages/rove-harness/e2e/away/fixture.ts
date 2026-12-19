@@ -5,6 +5,7 @@ import { type Home, api, rove, seedHome, stopHome } from "../tour/seed.ts"
 
 const MODEL = "claude-sonnet-5-5"
 export const LONG = "Choose a session store"
+export const BOTS = ["Yuzu", "Alfred"] as const
 
 export interface Chat {
   readonly taskId: string
@@ -94,6 +95,14 @@ export async function seedAway(root: string, roveDir: string, version: string): 
       await say(chat, "assistant", `First answer in ${title}`)
       api(home, ["engine-report", "--task-id", taskId, "--tab", "tab-1", "--kind", "turn-complete"])
       if (title === LONG) for (let i = 1; i <= 40; i++) await say(chat, "assistant", `Long reply ${i}: ${"words ".repeat(30)}`)
+    }
+    for (const name of BOTS) {
+      const made = api(home, ["bot-create", "--name", name, "--hello", `Hello ${name}`]) as { taskId: string; home: string }
+      const chat = await chatFor(home, made.taskId, name, made.home)
+      chats.set(name, chat)
+      await say(chat, "user", `First ask in ${name}`)
+      await say(chat, "assistant", `First answer in ${name}`)
+      api(home, ["engine-report", "--task-id", made.taskId, "--tab", "tab-1", "--kind", "turn-complete"])
     }
     return { home, chats, repo }
   } catch (err) {
