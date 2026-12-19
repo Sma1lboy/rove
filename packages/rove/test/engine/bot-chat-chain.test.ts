@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process"
 import { appendFile, mkdir, mkdtemp, readFile, stat, truncate, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -131,6 +132,14 @@ describe("chat chain", () => {
     expect(readThread("bot-one", threadKey("t1", "tab-1"))?.chain[0]?.sessionId).toBe(SID(1))
     expect(readThread("bot-one", threadKey("t1", "tab-2"))).toBeNull()
     expect(readThread("bot-two", threadKey("t2", "tab-1"))?.chain[0]?.sessionId).toBe(SID(2))
+  })
+
+  it("a writer that died holding the lock doesn't hold up the next write", async () => {
+    await mkdir(botHome("bot-crash"), { recursive: true })
+    const gone = spawnSync(process.execPath, ["-e", ""]).pid
+    await writeFile(path.join(botHome("bot-crash"), ".chain.lock"), `${gone}:dead`)
+    updateThread("bot-crash", threadKey("t1", "tab-1"), () => thread([seg(A, SID(1))]))
+    expect(readThread("bot-crash", threadKey("t1", "tab-1"))?.chain[0]?.sessionId).toBe(SID(1))
   })
 })
 
