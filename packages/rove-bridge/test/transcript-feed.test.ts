@@ -133,6 +133,28 @@ describe("TranscriptFeed", () => {
     expect(feed.watchedCount).toBe(0)
   })
 
+  test("subscribing again with a cursor delivers what was written after it, with no file change", async () => {
+    const feed = new TranscriptFeed({
+      debounceMs: 0,
+      readOutput: async ({ cursor }) => ({
+        source: "history",
+        history: {
+          sessionId: "s1",
+          messages: cursor === "c1" ? [{ role: "assistant", blocks: [{ type: "text", text: "while away" }] }] : [],
+          firstIndex: 4,
+          totalMessages: 5,
+        },
+        cursor: "c2",
+      }),
+    })
+    const received: TranscriptUpdatePush[] = []
+    const unsub = feed.subscribe({ taskId: "T1", cursor: "c1" }, (u) => received.push(u))
+    await waitUntil(() => received.length > 0)
+    expect(received[0]?.history?.messages).toHaveLength(1)
+    expect(received[0]?.cursor).toBe("c2")
+    unsub()
+  })
+
   test("recovers from SOURCE_CHANGED with a reset push", async () => {
     let calls = 0
     const feed = new TranscriptFeed({
@@ -155,7 +177,6 @@ describe("TranscriptFeed", () => {
 
     const received: TranscriptUpdatePush[] = []
     const unsub = feed.subscribe({ taskId: "T1", cursor: "stale" }, (u) => received.push(u))
-    feed.poke("T1")
     await waitUntil(() => received.length === 1)
     expect(calls).toBe(2)
     expect(received[0]?.reset).toBe(true)
