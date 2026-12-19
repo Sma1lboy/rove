@@ -85,6 +85,9 @@ export const BOT_SCENARIOS: readonly Scenario[] = [
       await run.step("the phone sleeps; its connection stays open but dead", async () => {
         await leave(page, false)
         w.hop.zombify()
+        await page.evaluate(() => {
+          for (let i = 0; i < 6; i++) fetch(`/?away=${i}`).catch(() => {})
+        })
       })
       await post(w, "group: posted while away")
       await Bun.sleep(2000)
