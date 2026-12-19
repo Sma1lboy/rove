@@ -86,6 +86,7 @@ export interface UiPromptPayload {
   readonly placeholder?: string
   readonly initial?: string
   readonly at: number
+  readonly timeoutMs?: number
 }
 
 export interface CellPixelSize {
