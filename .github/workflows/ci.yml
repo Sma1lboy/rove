@@ -141,6 +141,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        # Full history: the docs-sync test otherwise unshallows over the network mid-test.
+        with:
+          fetch-depth: 0
+          filter: blob:none
 
       - name: Init OpenTUI submodule
         run: git submodule update --init --depth 1 vendor/opentui
