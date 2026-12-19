@@ -797,3 +797,11 @@ Run 1 (patched) exited 0, nothing past tolerance: firstFrame 416.1, boot.ready 1
 **Why no attempt.** Unchanged since 12-09: every count above floor waits on an owner call — #2897's sidebar age (12-06), the `openTask` Enter in perf-measure (12-02), the keymap unmount fix as a hand PR (12-13; `useLayoutEffect` still absent from `tui-react/lib/keymap.ts`) — or on the tombstone-burst levers judged not worth a PR (12-08 a–c).
 
 **Sandbox:** as 12-17. `git submodule update --init vendor/opentui`; first `bun install --frozen-lockfile` failed on the rove-desktop postinstall, the re-run passed; `/tmp/pwshim/chromium_headless_shell-{1228,1243}` dir symlinks → `/opt/pw-browsers/chromium_headless_shell-1243` (forgetting `PLAYWRIGHT_BROWSERS_PATH=/tmp/pwshim` fails at launch asking for 1228 under `/opt/pw-browsers`).
+
+## 2026-12-19 — notes, no attempt (main ee58e88)
+
+**No regression.** Two runs, both exit 1 on the idle burst only: idle commit.sidebar/root 7, frame 7, commit.workspace 3, stateNotify 4, stateListener 15 in both (#2897's seconds-precision sidebar age plus the tab tombstones, as 12-06 to 12-18). switch commit.root 5.6, workspace 5, sidebar 1.6, overlay 3, paintRow 2 with feed 0.4, spawns 0; typing at floor. typing.echo 130 → 35 ✓ and boot.ready 2474 → 954 / 865 ✓ are the fast sandbox; baseline not moved. 55 commits since f51a7c3; the ones under rove/src, rove-daemon or rove-core are web/bot chat fixes (#3713–#3724), bot record writes (#3711), usage dating (#3707), worker reports (#3708) and the new-session page's per-engine model recall (#3710); none moved a count. No open `perf:` issues. Tonight's history line is run 2.
+
+**Why no attempt.** Unchanged since 12-09: every count above floor waits on an owner call — #2897's sidebar age (12-06), the `openTask` Enter in perf-measure (12-02), the keymap unmount fix as a hand PR (12-13; `useLayoutEffect` still absent from `tui-react/lib/keymap.ts`) — or on the tombstone-burst levers judged not worth a PR (12-08 a–c).
+
+**Sandbox:** as 12-18. `git submodule update --init vendor/opentui`; `ELECTRON_SKIP_BINARY_DOWNLOAD=1 bun install --frozen-lockfile` passed first try; `/tmp/pwshim/chromium_headless_shell-{1228,1243}` dir symlinks → `/opt/pw-browsers/chromium_headless_shell-1243`.
