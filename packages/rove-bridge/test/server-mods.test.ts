@@ -88,4 +88,29 @@ describe("mod input dialog", () => {
     reply = { ok: false }
     expect((await c.call("ui.promptReply", { promptId: "p-1" })).error?.code).toBe("PROMPT_GONE")
   })
+
+  test("a prompt raised while no page is connected reaches the next one that connects, until it is answered or times out", async () => {
+    const prompts = new PromptFeed()
+    const h = start({
+      prompts,
+      areaOps: promptOps,
+      api: {
+        verb: async () => {
+          throw new Error("no verbs")
+        },
+        rpc: async <T>() => ({ ok: true }) as T,
+      },
+    })
+    prompts.push({ promptId: "p-2", title: "Asked while away", at: Date.now(), timeoutMs: 60_000 })
+    prompts.push({ promptId: "p-3", title: "Already over", at: Date.now() - 5_000, timeoutMs: 1_000 })
+    const first = await connect(h.url, AUTH)
+    await first.call("hello")
+    expect(first.pushes.filter((p) => p.event === "prompt").map((p) => (p.data as { title: string }).title)).toEqual([
+      "Asked while away",
+    ])
+    expect((await first.call("ui.promptReply", { promptId: "p-2", value: "x" })).ok).toBe(true)
+    const second = await connect(h.url, AUTH)
+    await second.call("hello")
+    expect(second.pushes.filter((p) => p.event === "prompt")).toEqual([])
+  })
 })

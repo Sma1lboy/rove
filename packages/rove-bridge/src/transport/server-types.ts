@@ -42,7 +42,7 @@ export interface BridgeDeps {
   readonly ops: RoveOps
   readonly feed: Pick<TaskFeed, "current" | "refresh" | "subscribe">
   readonly notices?: Pick<NoticeFeed, "subscribe">
-  readonly prompts?: Pick<PromptFeed, "subscribe">
+  readonly prompts?: Pick<PromptFeed, "subscribe" | "settle">
   readonly panels?: Pick<PanelFeed, "subscribe">
   readonly engineEvents?: Pick<EngineEventFeed, "subscribe">
   readonly mods?: {

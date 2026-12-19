@@ -145,6 +145,7 @@ export const UI_HANDLERS: readonly DaemonRequestHandler[] = [
         ...(placeholder ? { placeholder } : {}),
         ...(initial ? { initial } : {}),
         at: Date.now(),
+        timeoutMs,
       })
       return await result
     },

@@ -257,6 +257,7 @@ async function handleAreaOp(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Re
   const spec = servedOp(deps.areaOps ?? AREA_OPS, req.op, conn.peer.local)
   if (spec.destructive) logDestructive({ log: deps.log, who: conn.who }, req)
   if (req.op === "tab.send") return runTabSend(deps, req.args, conn.streamOwner)
+  if (req.op === "ui.promptReply" && typeof req.args.promptId === "string") deps.prompts?.settle(req.args.promptId)
   const result = await spec.run(req.args, {
     api: deps.api,
     progress: (line) => sendFrame(ws, pushEvent("op.progress", { id: req.id, line })),
