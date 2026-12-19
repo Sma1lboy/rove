@@ -489,12 +489,12 @@ test("a tasks push re-reads tabs when an engine in a tab is found or exits, not 
   await flush()
   timers.shift()?.()
   const reads = () => calls.filter((call) => call.op === "task.tabs").length
-  const first = reads()
   push("tasks", rows({ kind: "busy", alive: true, tracked: false }))
   expect(timers).toHaveLength(0)
-  for (const [n, tab] of [{ alive: true, tracked: true }, { alive: false, tracked: true }].entries()) {
-    push("tasks", rows({ kind: "idle", ...tab }))
+  const found = { kind: "idle", alive: true, tracked: true }
+  for (const [n, tab] of [found, { ...found, alive: false }].entries()) {
+    push("tasks", rows(tab))
     timers.shift()?.()
-    expect(reads()).toBe(first + n + 1)
+    expect(reads()).toBe(n + 2)
   }
 })
