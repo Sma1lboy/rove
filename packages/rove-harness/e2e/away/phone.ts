@@ -27,10 +27,17 @@ export const PHONE: readonly Scenario[] = [
       const thread = page.locator('[data-tp-part="transcript-thread"]').filter({ visible: true }).first()
       let scrolled = 0
       await run.step("scroll up and start a draft", async () => {
-        scrolled = await thread.evaluate((el) => {
-          el.scrollTop = Math.max(0, el.scrollHeight / 2)
-          return el.scrollTop
-        })
+        const box = await thread.boundingBox()
+        if (!box) throw new Error("the chat has no box")
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+        const half = await thread.evaluate((el) => el.scrollHeight / 2)
+        for (let i = 0; i < 60 && (await thread.evaluate((el) => el.scrollTop)) > half; i++) {
+          await page.mouse.wheel(0, -400)
+          await Bun.sleep(50)
+        }
+        await Bun.sleep(500)
+        scrolled = await thread.evaluate((el) => el.scrollTop)
+        must(scrolled <= half + 400, `the wheel left the chat at ${scrolled}, not near ${half}`)
         await composer(page).fill("draft kept across a short trip away")
       })
       await run.step("the phone goes to the home screen", () => leave(page, false))

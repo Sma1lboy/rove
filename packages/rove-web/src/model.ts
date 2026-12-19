@@ -353,7 +353,8 @@ export class AppModel {
     for (const id of this.tabSets.keys()) if (!kept.has(id)) this.tabSets.delete(id)
     for (const id of this.lastTabByTask.keys()) if (!kept.has(id)) this.lastTabByTask.delete(id)
     const changed = listed.filter((task) => {
-      const set = Object.keys(task.tabStatus ?? {})
+      const set = Object.entries(task.tabStatus ?? {})
+        .map(([id, tab]) => `${id}:${tab.alive}:${tab.tracked}:${tab.engine ?? ""}`)
         .sort()
         .join(" ")
       if (this.tabSets.get(task.id) === set) return false
