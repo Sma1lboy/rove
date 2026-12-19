@@ -122,10 +122,10 @@ export const MD_H = "m-0 mt-3 mb-1.5 font-semibold first:mt-0"
 export const MD_LIST = `m-0 mb-2 flex flex-col gap-0.5 ${CHAT_INDENT} last:mb-0`
 export const MD_QUOTE = "m-0 mb-2 border-l-2 border-border pl-2.5 whitespace-pre-wrap text-muted-foreground last:mb-0"
 export const MD_PRE =
-  "m-0 mb-2 overflow-x-auto rounded-sm border-hairline border-border bg-secondary px-2.5 py-2 font-mono text-meta leading-[1.45] last:mb-0 supports-[selector(::-webkit-scrollbar)]:overflow-x-scroll supports-[selector(::-webkit-scrollbar)]:pt-2.5 supports-[selector(::-webkit-scrollbar)]:pb-0"
-export const MD_PRE_BOX = "group/code mb-2 flex items-start gap-0.5 last:mb-0"
+  "m-0 mb-2 overflow-x-auto rounded-sm border-hairline border-border bg-secondary px-2.5 py-2 font-mono text-meta leading-[1.45] last:mb-0 supports-[selector(::-webkit-scrollbar)]:overflow-x-scroll supports-[selector(::-webkit-scrollbar)]:pt-2.5 supports-[selector(::-webkit-scrollbar)]:pb-0 touch:overflow-x-auto touch:py-2 touch:whitespace-pre-wrap touch:wrap-anywhere"
+export const MD_PRE_BOX = "group/code mb-2 flex items-start gap-0.5 last:mb-0 touch:flex-col touch:items-stretch"
 export const MD_PRE_COPY =
-  "touch:size-8 opacity-0 group-hover/code:opacity-100 focus-visible:opacity-100 data-copied:opacity-100 touch:opacity-100"
+  "touch:size-8 touch:-my-1 touch:self-end opacity-0 group-hover/code:opacity-100 focus-visible:opacity-100 data-copied:opacity-100 touch:opacity-100"
 export const MD_CODE = "rounded-xs bg-secondary px-1 font-mono text-meta"
 export const MD_LINK = "text-primary underline"
 export const MD_TABLE =

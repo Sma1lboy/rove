@@ -38,6 +38,26 @@ The total was off by a cent because each line was rounded **before** the sum. Tw
 const total = Math.round(lines.reduce((sum, line) => sum + line.cents, 0))
 \`\`\`
 
+\`\`\`
+Avant-garde techwear poster, side profile of a model in a matte black shell jacket, harsh rim light, acid green accents, grainy film texture, wide margins
+\`\`\`
+
+\`\`\`
+液态金属尖爪、钴蓝底、杂志封面排版，模特侧脸占画面三分之二，标题用拉长的镀铬字体放版本号，背景留大片空白
+\`\`\`
+
+\`\`\`py
+def refund(lines):
+    for line in lines:
+        if line.cents < 0:
+            raise ValueError(line)
+    return sum(line.cents for line in lines)
+\`\`\`
+
+\`\`\`
+sha256-9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08e3b0c44298fc1c149afbf4c8996fb924
+\`\`\`
+
 | Order | Before | After |
 | --- | --- | --- |
 | 1042 | 19.99 | 20.00 |
