@@ -18,7 +18,11 @@ const ONCE_MS = 10 * 60_000
 const ONCE_MAX = 500
 const onceRuns = new Map<string, { readonly at: number; readonly envelope: Promise<ApiEnvelope> }>()
 
-export function runOnce(once: string | undefined, run: () => Promise<ApiEnvelope>, now = Date.now()): Promise<ApiEnvelope> {
+export function runOnce(
+  once: string | undefined,
+  run: () => Promise<ApiEnvelope>,
+  now = Date.now(),
+): Promise<ApiEnvelope> {
   if (!once) return run()
   for (const [key, entry] of onceRuns) if (now - entry.at > ONCE_MS || onceRuns.size >= ONCE_MAX) onceRuns.delete(key)
   const seen = onceRuns.get(once)
