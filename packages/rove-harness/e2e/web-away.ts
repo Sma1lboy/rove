@@ -5,7 +5,7 @@ import { parseArgs } from "node:util"
 import { chromium, webkit } from "@playwright/test"
 import { startBridge, stopBridge } from "./tour/shoot.ts"
 import { seedAway, stopHome } from "./away/fixture.ts"
-import { type Result, type World, runScenario, sh } from "./away/harness.ts"
+import { type Result, type World, bridgeCall, runScenario, sh } from "./away/harness.ts"
 import { hop } from "./away/proxy.ts"
 import { SCENARIOS } from "./away/scenarios.ts"
 
@@ -43,12 +43,19 @@ try {
     a,
     hop: h,
     bridge,
+    group: { id: "", name: "Release planning" },
     out,
     browsers: {
       chromium: engines.has("chromium") ? await chromium.launch() : (null as never),
       webkit: engines.has("webkit") ? await webkit.launch() : (null as never),
     },
   }
+  const bots = [...a.chats.values()].filter((c) => c.title === "Yuzu" || c.title === "Alfred")
+  const made = await bridgeCall<{ id: string }>(w, "bots.groupSave", {
+    name: w.group.name,
+    members: bots.map((b) => ({ id: b.title.toLowerCase(), taskId: b.taskId })),
+  })
+  w.group = { ...w.group, id: made.id }
   for (const s of picked) {
     const t0 = Date.now()
     const r = await runScenario(w, s.id, s.viewport, s.engine, s.body)

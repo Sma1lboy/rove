@@ -7,11 +7,14 @@ import { type AwayHome, type Chat, api, rove } from "./fixture.ts"
 import type { Hop } from "./proxy.ts"
 
 export const STEP_MS = 15_000
+const IPHONE_SAFARI =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1"
 
 export interface World {
   readonly a: AwayHome
   readonly hop: Hop
   bridge: Bridge
+  group: { readonly id: string; readonly name: string }
   readonly out: string
   readonly browsers: { readonly chromium: Browser; readonly webkit: Browser }
 }
@@ -48,6 +51,30 @@ export async function restartBridge(w: World, between?: () => Promise<void>): Pr
   w.hop.retarget(Number(new URL(w.bridge.url).port))
 }
 
+export async function bridgeCall<T>(w: World, op: string, args: Record<string, unknown> = {}): Promise<T> {
+  const token = (await readFile(join(w.a.home.home, ".rove", "web-token"), "utf8")).trim()
+  const ws = new WebSocket(`ws://${new URL(w.bridge.url).host}/ws`, ["rove.v1", `rove.bearer.${token}`])
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`${op}: no reply`)), 10_000)
+      ws.onerror = () => reject(new Error(`${op}: socket error`))
+      ws.onmessage = (ev) => {
+        const frame = JSON.parse(String(ev.data)) as { id?: number; ok?: boolean; result?: T; error?: { message: string } }
+        if (frame.id !== 2) return
+        clearTimeout(timer)
+        if (frame.ok) resolve(frame.result as T)
+        else reject(new Error(`${op}: ${frame.error?.message}`))
+      }
+      ws.onopen = () => {
+        ws.send(JSON.stringify({ id: 1, op: "hello", args: {} }))
+        ws.send(JSON.stringify({ id: 2, op, args }))
+      }
+    })
+  } finally {
+    ws.close()
+  }
+}
+
 export function roveAsync(w: World, args: readonly string[]) {
   return Bun.spawn(["bun", "--conditions=browser", join(w.a.home.roveDir, "src/cli/rove.ts"), ...args], {
     cwd: w.a.home.roveDir,
@@ -61,11 +88,12 @@ export function restartDaemon(w: World): void {
   rove(w.a.home, ["daemon", "restart"])
 }
 
-export async function typedCount(c: Chat, text: string): Promise<number> {
+export async function typedCount(c: Chat, text: string, part = false): Promise<number> {
   const lines = (await readFile(c.file, "utf8")).split("\n").filter(Boolean)
   return lines.filter((l) => {
     const r = JSON.parse(l) as { type: string; message: { content: unknown } }
-    return r.type === "user" && r.message.content === text
+    const said = r.message.content
+    return r.type === "user" && (part ? typeof said === "string" && said.includes(text) : said === text)
   }).length
 }
 
@@ -95,7 +123,13 @@ function visibilitySwitch(): void {
 export async function open(w: World, viewport: Viewport, engine: "chromium" | "webkit"): Promise<{ context: BrowserContext; page: Page }> {
   const context = await w.browsers[engine].newContext(
     viewport === "phone"
-      ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: engine === "webkit" ? undefined : true, deviceScaleFactor: 2 }
+      ? {
+          viewport: { width: 390, height: 844 },
+          hasTouch: true,
+          isMobile: engine === "webkit" ? undefined : true,
+          deviceScaleFactor: 2,
+          userAgent: IPHONE_SAFARI,
+        }
       : { viewport: { width: 1440, height: 900 } },
   )
   await context.addInitScript(chatFirst, [...w.a.chats.values()].map((c) => c.taskId))
