@@ -15,10 +15,11 @@ export function within<T>(work: Promise<T>, ms: number, what: string): Promise<T
 }
 
 function table(): { pid: number; ppid: number; line: string }[] {
-  const out = execFileSync("ps", ["-axEww", "-o", "pid=,ppid=,command="], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })
+  const all = process.platform === "darwin" ? "-axEww" : "axeww"
+  const out = execFileSync("ps", [all, "-o", "pid=,ppid=,command="], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })
   return out.split("\n").flatMap((raw) => {
     const m = /^\s*(\d+)\s+(\d+)\s(.*)$/.exec(raw)
-    return m && !m[3]!.startsWith("ps -axEww") ? [{ pid: Number(m[1]), ppid: Number(m[2]), line: m[3]! }] : []
+    return m && !/^ps -?axE?e?ww/.test(m[3]!) ? [{ pid: Number(m[1]), ppid: Number(m[2]), line: m[3]! }] : []
   })
 }
 
