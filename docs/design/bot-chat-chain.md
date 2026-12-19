@@ -9,7 +9,7 @@ A bot's chat outlives its engine. Switching Claude → Codex → Claude is one c
 - An engine switch closes the current segment at the transcript's current size and appends one for the new engine. A segment that never got a session id is dropped.
 - Going back to an engine this chain used resumes the newest segment of that engine, if the engine can resume and, for the Claude protocol, `magpie-sessions.json` says which of Claude and Magpie owns the id. The new segment starts where the old one ended, so its earlier part is not shown twice.
 - A different session id on the same engine means `/clear`: the chain is archived and a new one starts.
-- Writes take a lock directory next to the file and replace the file atomically. Reading the chat never writes: `read-output` derives the current segment's session id in memory.
+- Writes take the bot's `.chain.lock` (the same pid-stamped lockfile as the other bot stores, so a lock left by a writer that died is taken over at once) and replace the file atomically. Reading the chat never writes: `read-output` derives the current segment's session id in memory.
 
 ## Reading
 

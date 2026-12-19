@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
-import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { LockfileError, acquireSync, releaseSync } from "../orchestrator/index/lockfile.ts"
 import { botHome } from "./store.ts"
 
 export interface ChainPos {
@@ -43,8 +44,6 @@ export const SEGMENT_SPAN = 2 ** 40
 const FILE = "chat-chain.json"
 const PAST_MAX = 30
 const LOCK_WAIT_MS = 3000
-const LOCK_STALE_MS = 15_000
-const PAUSE = new Int32Array(new SharedArrayBuffer(4))
 
 export class ChainUnreadable extends Error {}
 
@@ -105,21 +104,16 @@ export function readThread(botId: string, key: string, homeDir?: string): ChatTh
   return readFile(chainPath(botId, homeDir)).threads[key] ?? null
 }
 
-function lock(path: string): () => void {
-  const dir = `${path}.lock`
-  const until = Date.now() + LOCK_WAIT_MS
-  for (;;) {
-    try {
-      mkdirSync(dir)
-      return () => rmSync(dir, { recursive: true, force: true })
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err
-      try {
-        if (Date.now() - statSync(dir).mtimeMs > LOCK_STALE_MS) rmSync(dir, { recursive: true, force: true })
-      } catch {}
-      if (Date.now() > until) throw new ChainUnreadable(`${FILE} is locked by another writer`)
-      Atomics.wait(PAUSE, 0, 0, 20)
-    }
+function lock(botId: string, homeDir?: string): () => void {
+  const home = botHome(botId, homeDir)
+  if (!existsSync(home)) throw new ChainUnreadable(`no bot "${botId}"`)
+  const path = join(home, ".chain.lock")
+  try {
+    const token = acquireSync(path, LOCK_WAIT_MS)
+    return () => releaseSync(path, token)
+  } catch (err) {
+    if (err instanceof LockfileError) throw new ChainUnreadable(`${FILE} is locked by another writer`)
+    throw err
   }
 }
 
@@ -130,7 +124,7 @@ export function updateThread(
   homeDir?: string,
 ): ChatThread | null {
   const path = chainPath(botId, homeDir)
-  const unlock = lock(path)
+  const unlock = lock(botId, homeDir)
   try {
     const file = readFile(path)
     const before = file.threads[key] ?? null
