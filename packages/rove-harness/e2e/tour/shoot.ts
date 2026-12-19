@@ -56,14 +56,14 @@ export async function freePort(): Promise<number> {
   })
 }
 
-interface Bridge {
+export interface Bridge {
   readonly home: Home
   readonly url: string
   readonly proc: ChildProcess
 }
 
-export async function startBridge(home: Home): Promise<Bridge> {
-  const port = await freePort()
+export async function startBridge(home: Home, port?: number): Promise<Bridge> {
+  port ??= await freePort()
   const proc = spawn("bun", ["--conditions=browser", join(home.roveDir, "src/cli/rove.ts"), "--web", "--port", String(port), "--no-qr"], {
     cwd: home.root,
     env: home.env,
@@ -83,7 +83,7 @@ export async function startBridge(home: Home): Promise<Bridge> {
   return { home, url, proc }
 }
 
-async function stopBridge(bridge: Bridge): Promise<void> {
+export async function stopBridge(bridge: Bridge): Promise<void> {
   if (bridge.proc.exitCode !== null) return
   const gone = new Promise((r) => bridge.proc.once("exit", r))
   bridge.proc.kill("SIGTERM")

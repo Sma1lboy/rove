@@ -23,6 +23,7 @@
     "e2e:phone-tabs": "bun e2e/web-phone-tabs.ts",
     "e2e:code-blocks": "bun e2e/web-code-blocks.ts",
     "e2e:bot-asks": "bun e2e/web-bot-asks.ts",
+    "e2e:away": "bun e2e/web-away.ts",
     "bench:chat": "bun e2e/web-chat-bench.ts",
     "visual": "ROVE_VISUAL=1 playwright test e2e/sandbox.spec.ts",
     "visual:serve": "ROVE_VISUAL=1 bun e2e/visual-serve.ts",

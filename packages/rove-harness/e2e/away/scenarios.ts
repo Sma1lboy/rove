@@ -1,0 +1,5 @@
+import { DESKTOP } from "./desktop.ts"
+import { PHONE } from "./phone.ts"
+import type { Scenario } from "./steps.ts"
+
+export const SCENARIOS: readonly Scenario[] = [DESKTOP[0]!, PHONE[0]!, ...DESKTOP.slice(1), ...PHONE.slice(1)]
