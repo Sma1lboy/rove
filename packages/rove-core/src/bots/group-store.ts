@@ -32,6 +32,25 @@ const file = (id: string, seq: number) => join(dir(id), `${seq}.json`)
 const queueFile = (id: string) => join(dir(id), "queue.json")
 const threadsFile = (id: string) => join(dir(id), "threads.json")
 const stopFile = (id: string, seq: number) => join(dir(id), `${seq}.stop`)
+const onceFile = (id: string) => join(dir(id), "once.json")
+const ONCE_MS = 10 * 60_000
+const ONCE_MAX = 50
+type SentOnce = { readonly at: number; readonly seq?: number; readonly queued?: string }
+
+function readOnce(id: string): Record<string, SentOnce> {
+  try {
+    return JSON.parse(readFileSync(onceFile(id), "utf8")) as Record<string, SentOnce>
+  } catch {
+    return {}
+  }
+}
+
+function rememberOnce(id: string, once: string, sent: SentOnce): void {
+  const kept = Object.entries(readOnce(id))
+    .filter(([, e]) => sent.at - e.at < ONCE_MS)
+    .slice(-(ONCE_MAX - 1))
+  save(onceFile(id), Object.fromEntries([...kept, [once, sent]]))
+}
 
 function save(path: string, value: unknown): void {
   const tmp = `${path}.${process.pid}.tmp`
@@ -294,13 +313,19 @@ export function postGroup(
   updated: number,
   given: GroupPost,
   wait = false,
-  refs: { replyTo?: string; thread?: string } = {},
-): StartedTurn | { queued: string } {
+  refs: { replyTo?: string; thread?: string; once?: string } = {},
+): StartedTurn | { queued: string } | { again: number | null } {
   return locked(id, ({ group, turn, queue = [] }) => {
+    const prior = refs.once ? readOnce(id)[refs.once] : undefined
+    if (prior) return prior.queued ? { queued: prior.queued } : { again: prior.seq ?? null }
     const post = resolvePost(id, given, refs.replyTo, refs.thread)
     const busy = groupBusy(turn) || queue.some((q) => !q.state)
     if (group.updated !== updated || (busy && !wait)) throw new Error("Group changed or busy")
-    if (!busy) return startTurn(group, post)
+    if (!busy) {
+      const started = startTurn(group, post)
+      if (refs.once) rememberOnce(id, refs.once, { at: Date.now(), seq: started.turn.seq })
+      return started
+    }
     if (queue.length >= GROUP_QUEUE) throw new Error("Group queue full")
     const queued: GroupQueued = {
       text: post.text,
@@ -311,6 +336,7 @@ export function postGroup(
       members: roster(group),
     }
     save(queueFile(id), [...queue, queued])
+    if (refs.once) rememberOnce(id, refs.once, { at: Date.now(), queued: queued.id })
     return { queued: queued.id }
   })
 }

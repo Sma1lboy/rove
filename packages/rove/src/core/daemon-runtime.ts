@@ -182,7 +182,13 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
             () => true,
             () => false,
           ),
-        runHere: (p) => executeVerb(verb, { params: p }, { client, caller: daemonCaller(route?.forwarded === true) }),
+        runHere: async (p) => {
+          const run = () =>
+            executeVerb(verb, { params: p }, { client, caller: daemonCaller(route?.forwarded === true) })
+          if (!route?.cursorImages) return run()
+          const { withCursorImages } = await import("@sma1lboy/rove-core/engine/session/session-launch.ts")
+          return withCursorImages(run)
+        },
       })
     } catch (err) {
       return errorEnvelope(err)

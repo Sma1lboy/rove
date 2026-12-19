@@ -254,11 +254,13 @@ export const groupOps: OpTable = {
         started = postGroup(text(args, "id", 36), integer(args, "updated"), post, args.queue === true, {
           replyTo: ref(args, "replyTo"),
           thread: ref(args, "thread"),
+          once: typeof args.once === "string" && args.once !== "" ? args.once : undefined,
         })
       } catch (err) {
         if (err instanceof Error && /not found/.test(err.message)) throw new BridgeError("BAD_ARGS", err.message)
         throw err
       }
+      if ("again" in started) return { seq: started.again }
       if ("queued" in started) {
         if (interrupts(post.text)) halt(text(args, "id", 36))
         return started

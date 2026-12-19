@@ -69,7 +69,7 @@ export function createBridgeApi(
     machineOf: (taskId) => remote?.machineOf(taskId),
     ...(localTask ? { localTask } : {}),
     ...(localTasks ? { localTasks } : {}),
-    async verb<T>(name: string, argv: readonly string[], machine?: string): Promise<T> {
+    async verb<T>(name: string, argv: readonly string[], machine?: string, once?: string): Promise<T> {
       if (machine !== undefined && machine !== "local" && !remote) {
         throw new BridgeError("UNKNOWN_MACHINE", `this bridge serves no machine named "${machine}"`)
       }
@@ -87,6 +87,18 @@ export function createBridgeApi(
         } catch (err) {
           throw asBridgeError(err, "RPC_ERROR")
         }
+        if (envelope.ok) return envelope.result as T
+        const { code, message, ...data } = envelope.error
+        throw new BridgeError(code, message, data)
+      }
+      if (once !== undefined) {
+        const params = argvToParams(name, argv)
+        const envelope = await acrossDaemonRestart(
+          () => client.request<ApiEnvelope>("api.invoke", { verb: name, params, once, cursorImages: true }),
+          daemonWaitMs,
+        ).catch((err) => {
+          throw asBridgeError(err, "RPC_ERROR")
+        })
         if (envelope.ok) return envelope.result as T
         const { code, message, ...data } = envelope.error
         throw new BridgeError(code, message, data)
