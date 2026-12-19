@@ -112,7 +112,7 @@ const MENTIONS: Readonly<Record<string, MentionKind>> = {
           kind="file"
           title={path}
           onClick={() => {
-            if (home.task.id !== taskId) followLinkTo(model, home.task.id)
+            followLinkTo(model, home.task.id)
             openFile(home.task.id, home.rel)
           }}
           lead={<Mark is="file" />}
