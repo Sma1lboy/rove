@@ -1,5 +1,12 @@
 # @sma1lboy/rove-core
 
+## 0.0.35
+
+### Patch Changes
+
+- Updated dependencies [[`9c8506a`](https://github.com/Sma1lboy/rove/commit/9c8506a8ee05a50fafe03035843f57c5b1251875), [`af6536b`](https://github.com/Sma1lboy/rove/commit/af6536b21f97d2a5ceb4e8c6272ab7f7646d2a69), [`a0afdd2`](https://github.com/Sma1lboy/rove/commit/a0afdd2827bcf077903bd1ee895cd54f9d81c307), [`ea28d56`](https://github.com/Sma1lboy/rove/commit/ea28d56e6b5225ce3b1f6b82234ebbb18e52f7b4), [`aeb578f`](https://github.com/Sma1lboy/rove/commit/aeb578ff68d60524c140492a323e81ed516c1578), [`91777e2`](https://github.com/Sma1lboy/rove/commit/91777e2fddbea806f13ca261a0285814ca8cd287), [`3061609`](https://github.com/Sma1lboy/rove/commit/30616096651b41bc2d9f50991ead4e2aa1fa77ec), [`403d31b`](https://github.com/Sma1lboy/rove/commit/403d31bcb8f035b801529cbf7e83f667393fac67), [`675788f`](https://github.com/Sma1lboy/rove/commit/675788f0ae99f60104868d63af108015c393fa2e), [`68dff80`](https://github.com/Sma1lboy/rove/commit/68dff80295608513a31e7b0f09e17bd7ec17b9c2), [`825c631`](https://github.com/Sma1lboy/rove/commit/825c6318df4c493406b6114e99685de583ac7a8a), [`3b1acec`](https://github.com/Sma1lboy/rove/commit/3b1acecd4bccecafb313d49a795533f0b7bac17a), [`b1d01d7`](https://github.com/Sma1lboy/rove/commit/b1d01d763d820640ee54ed05181a47c47657753d), [`3c4fccd`](https://github.com/Sma1lboy/rove/commit/3c4fccde146db1ea3a9a8dc3fad7a8ad7917cbb8), [`fc0b672`](https://github.com/Sma1lboy/rove/commit/fc0b672affb68e3e3d5705db94ca1993cd0363ef), [`8f8db14`](https://github.com/Sma1lboy/rove/commit/8f8db14658a38294d26f1a9d035ddadd296fef35), [`aeb578f`](https://github.com/Sma1lboy/rove/commit/aeb578ff68d60524c140492a323e81ed516c1578), [`e5ff5fd`](https://github.com/Sma1lboy/rove/commit/e5ff5fd2f63378c77641bcd4e79c70130365ec89), [`3d85f4f`](https://github.com/Sma1lboy/rove/commit/3d85f4f5844a67c6badd4063e874f4d3e4c73404), [`26513d6`](https://github.com/Sma1lboy/rove/commit/26513d6089e8e52cbca4288bfc9a695c8b4a72a0)]:
+  - @sma1lboy/rove@0.9.344
+
 ## 0.0.34
 
 ### Patch Changes
