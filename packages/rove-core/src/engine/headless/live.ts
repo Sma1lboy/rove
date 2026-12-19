@@ -2,6 +2,7 @@ import { appendFileSync, mkdirSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env"
 import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/paths"
+import { withoutMemoryCitations } from "../adapters/codex-local/citation.ts"
 
 export const HEADLESS_SUBCOMMAND = "_headless"
 
@@ -90,7 +91,13 @@ function alive(pid: number): boolean {
 export function readHeadlessLive(path: string): HeadlessLive | null {
   try {
     const live = JSON.parse(readFileSync(path, "utf8")) as HeadlessLive
-    return typeof live.pid === "number" && alive(live.pid) ? live : null
+    if (typeof live.pid !== "number" || !alive(live.pid)) return null
+    if (live.engine !== "codex") return live
+    return {
+      ...live,
+      text: withoutMemoryCitations(live.text ?? "", true),
+      settled: withoutMemoryCitations(live.settled ?? ""),
+    }
   } catch {
     return null
   }
