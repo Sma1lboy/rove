@@ -67,6 +67,8 @@ The owner's machine only. The owner's live web is the test build: rove-web.sma1l
 
 - Each scenario prints `✓` or `✗` with the step that failed, its reason and a screenshot under `.scratch/web-away/<time>/`; the exit code is 1 when any failed. `--only <regex>` picks scenarios by id, `--keep` leaves the home, `--build` builds rove-web first.
 - A scenario is a list of named steps in `e2e/away/scenarios.ts`. Add one when a "came back and it was wrong" report comes in: the report's steps, then what the person should see.
+- Every scenario has a 150-second ceiling; past it the scenario counts as failed, its browser is closed, and the run goes on. Each browser opens a blank page before its first scenario; a browser that cannot (WebKit on this Mac has hung there at the system level, below Rove) fails its scenarios at once with that reason instead of hanging the run.
+- The run never leaves processes or its home behind: on success, failure, a ceiling, or SIGINT/SIGTERM/SIGHUP it stops the bridge, the home's daemon and PTY host, and every process whose environment points into the home, waits until they are gone, then removes the home. A run killed with `-9` leaves its home, and the next run cleans it up (each home holds the pid of the run that owns it). Bots and engines in the home find the stand-in first on `PATH`, so nothing reaches a real model.
 - `--ci` runs only the scenarios marked `ci`: the ones that touch nothing outside the throwaway home. `desktop-rebuilt` moves the chunks in this checkout's `rove-web/dist` aside for a moment, and `desktop-daemon-restart` waits on a daemon restart, so both stay local. None is a `pre-pr` gate: the run needs a real daemon, two browsers and minutes of waiting on reconnects.
 
 ## Screenshot tour

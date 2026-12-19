@@ -4,6 +4,7 @@ import { join } from "node:path"
 import type { Browser, BrowserContext, Page } from "@playwright/test"
 import { type Bridge, startBridge, stopBridge } from "../tour/shoot.ts"
 import { type AwayHome, type Chat, api, rove } from "./fixture.ts"
+import { within } from "./cleanup.ts"
 import type { Hop } from "./proxy.ts"
 
 export const STEP_MS = 15_000
@@ -16,10 +17,11 @@ export interface World {
   bridge: Bridge
   group: { readonly id: string; readonly name: string }
   readonly out: string
-  readonly browsers: { readonly chromium: Browser; readonly webkit: Browser }
+  readonly browsers: Partial<Record<Engine, Browser>>
 }
 
 export type Viewport = "desktop" | "phone"
+export type Engine = "chromium" | "webkit"
 
 export interface Result {
   readonly scenario: string
@@ -120,8 +122,10 @@ function visibilitySwitch(): void {
   })
 }
 
-export async function open(w: World, viewport: Viewport, engine: "chromium" | "webkit"): Promise<{ context: BrowserContext; page: Page }> {
-  const context = await w.browsers[engine].newContext(
+export async function open(w: World, viewport: Viewport, engine: Engine): Promise<{ context: BrowserContext; page: Page }> {
+  const browser = w.browsers[engine]
+  if (!browser) throw new Error(`${engine} is not running`)
+  const context = await browser.newContext(
     viewport === "phone"
       ? {
           viewport: { width: 390, height: 844 },
@@ -134,7 +138,10 @@ export async function open(w: World, viewport: Viewport, engine: "chromium" | "w
   )
   await context.addInitScript(chatFirst, [...w.a.chats.values()].map((c) => c.taskId))
   await context.addInitScript(visibilitySwitch)
-  const page = await context.newPage()
+  const page = await within(context.newPage(), STEP_MS, "opening a page").catch(async (err) => {
+    await within(context.close(), 5000, "closing the context").catch(() => {})
+    throw err
+  })
   page.setDefaultTimeout(STEP_MS)
   await page.goto(pageUrl(w))
   return { context, page }
@@ -199,10 +206,13 @@ export async function runScenario(
   w: World,
   scenario: string,
   viewport: Viewport,
-  engine: "chromium" | "webkit",
+  engine: Engine,
   body: (run: Run) => Promise<void>,
 ): Promise<Result> {
-  const { context, page } = await open(w, viewport, engine)
+  const opened = await open(w, viewport, engine).catch((err: unknown) => err as Error)
+  if (opened instanceof Error) return { scenario, engine, steps: 0, failed: { step: "0. (open the page)", why: opened.message.split("\n")[0]!, shot: "" } }
+  const { context, page } = opened
+  const shoot = (path: string) => within(page.screenshot({ path, timeout: 5000 }), 8000, "screenshot").catch(() => {})
   let n = 0
   let failed: Result["failed"]
   const run: Run = {
@@ -219,7 +229,7 @@ export async function runScenario(
         ])
       } catch (err) {
         const shot = join(w.out, `${scenario}-${n}.png`)
-        await page.screenshot({ path: shot, timeout: 5000 }).catch(() => {})
+        await shoot(shot)
         const why = err instanceof Error ? err.message.split("\n")[0]! : String(err)
         failed = { step: `${n}. ${name}`, why, shot }
         throw new StepFailed(why)
@@ -231,12 +241,12 @@ export async function runScenario(
   } catch (err) {
     if (!(err instanceof StepFailed)) {
       const shot = join(w.out, `${scenario}-setup.png`)
-      await page.screenshot({ path: shot, timeout: 5000 }).catch(() => {})
+      await shoot(shot)
       failed ??= { step: `${n + 1}. (setup)`, why: err instanceof Error ? err.message.split("\n")[0]! : String(err), shot }
     }
   } finally {
-    await page.screenshot({ path: join(w.out, `${scenario}-end.png`), timeout: 5000 }).catch(() => {})
-    await context.close().catch(() => {})
+    await shoot(join(w.out, `${scenario}-end.png`))
+    await within(context.close(), 8000, "closing the page").catch(() => {})
   }
   return { scenario, engine, steps: n, ...(failed ? { failed } : {}) }
 }

@@ -77,9 +77,12 @@ function worktreeOf(h: Home, taskId: string): string {
 export async function seedAway(root: string, roveDir: string, version: string): Promise<AwayHome> {
   const home = await seedHome("full", root, roveDir, version)
   try {
-    const bin = join(home.home, "stand-in-claude")
+    const bin = join(home.home, "stand-in", "claude")
+    await mkdir(join(home.home, "stand-in"), { recursive: true })
     await writeFile(bin, STAND_IN)
     await chmod(bin, 0o755)
+    stopHome(home)
+    home.env.PATH = `${join(home.home, "stand-in")}:${home.env.PATH ?? ""}`
     const state = join(home.home, ".config", "rove", "state.json")
     const json = JSON.parse(await Bun.file(state).text())
     await writeFile(state, `${JSON.stringify({ ...json, "engineCommand.claude": bin }, null, 2)}\n`)

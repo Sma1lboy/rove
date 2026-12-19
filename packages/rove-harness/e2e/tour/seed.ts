@@ -186,7 +186,7 @@ function exits(h: Home): number {
 
 export function stopHome(h: Pick<Home, "env" | "roveDir">): void {
   try {
-    execFileSync("bun", ["run", "scripts/dev-sandbox.ts", "reset"], { cwd: h.roveDir, env: h.env, stdio: "ignore" })
+    execFileSync("bun", ["run", "scripts/dev-sandbox.ts", "reset"], { cwd: h.roveDir, env: h.env, stdio: "ignore", timeout: 60_000 })
   } catch {
   }
 }
