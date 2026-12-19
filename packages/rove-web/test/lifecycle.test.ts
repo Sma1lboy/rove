@@ -492,10 +492,9 @@ test("a tasks push re-reads tabs when an engine in a tab is found or exits, not 
   const first = reads()
   push("tasks", rows({ kind: "busy", alive: true, tracked: false }))
   expect(timers).toHaveLength(0)
-  push("tasks", rows({ kind: "idle", alive: true, tracked: true }))
-  timers.shift()?.()
-  expect(reads()).toBe(first + 1)
-  push("tasks", rows({ kind: "idle", alive: false, tracked: true }))
-  timers.shift()?.()
-  expect(reads()).toBe(first + 2)
+  for (const [n, tab] of [{ alive: true, tracked: true }, { alive: false, tracked: true }].entries()) {
+    push("tasks", rows({ kind: "idle", ...tab }))
+    timers.shift()?.()
+    expect(reads()).toBe(first + n + 1)
+  }
 })
