@@ -62,6 +62,7 @@ const SEND_ON_RECONNECT = new Set([
   "task.create",
   "task.openScratch",
   "tab.send",
+  "bots.groupSend",
   "attachment.put",
   "attachment.part",
 ])
@@ -79,6 +80,8 @@ const COALESCED_OPS = new Set([
   "usage.get",
   "worktree.legacyAdopted",
 ])
+
+const onceKey = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
 
 const NOISY_RPC_OPS = new Set(["term.ack", "term.input"])
 
@@ -212,8 +215,9 @@ export class BridgeClient {
       this.inflight.set(key, pending)
       return pending
     }
+    if (op === "bots.groupSend" && typeof args.once !== "string") return this.write<T>(op, { ...args, once: onceKey() })
     if (op !== "tab.send" || typeof args.once === "string") return this.write<T>(op, args, onProgress)
-    const once = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+    const once = onceKey()
     const sent = { ...args, once }
     return new Promise<T>((resolve, reject) => {
       const settle =
@@ -241,7 +245,7 @@ export class BridgeClient {
 
   private write<T>(op: string, args: Record<string, unknown>, onProgress?: (line: string) => void): Promise<T> {
     const once = typeof args.once === "string" ? args.once : null
-    if (once !== null && !this.unsent.has(once)) return new Promise<T>(() => {})
+    if (op === "tab.send" && once !== null && !this.unsent.has(once)) return new Promise<T>(() => {})
     const ws = this.ws
     if (!ws || ws.readyState !== WebSocket.OPEN) {
       const keep = SEND_ON_RECONNECT.has(op)

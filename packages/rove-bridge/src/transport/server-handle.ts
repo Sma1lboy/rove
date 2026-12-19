@@ -30,7 +30,7 @@ import {
   pushEvent,
   str,
 } from "./protocol.ts"
-import { runTabSend } from "./send-post.ts"
+import { runTabSend, sendOnce } from "./send-post.ts"
 import type { BridgeDeps, Conn } from "./server-types.ts"
 
 const ENGINES_LIST_CACHE_MS = 2_000
@@ -258,15 +258,17 @@ async function handleAreaOp(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Re
   if (spec.destructive) logDestructive({ log: deps.log, who: conn.who }, req)
   if (req.op === "tab.send") return runTabSend(deps, req.args, conn.streamOwner)
   if (req.op === "ui.promptReply" && typeof req.args.promptId === "string") deps.prompts?.settle(req.args.promptId)
-  const result = await spec.run(req.args, {
-    api: deps.api,
-    progress: (line) => sendFrame(ws, pushEvent("op.progress", { id: req.id, line })),
-    notify: (event, data) => {
-      try {
-        sendFrame(ws, pushEvent(event, data))
-      } catch {}
-    },
-  })
+  const run = () =>
+    spec.run(req.args, {
+      api: deps.api,
+      progress: (line) => sendFrame(ws, pushEvent("op.progress", { id: req.id, line })),
+      notify: (event, data) => {
+        try {
+          sendFrame(ws, pushEvent(event, data))
+        } catch {}
+      },
+    })
+  const result = await (req.op === "bots.groupSend" ? sendOnce(req.args, run) : run())
   if (req.op === "prefs.set") deps.sockets?.broadcast(pushEvent("prefs", {}), ws)
   return result
 }
