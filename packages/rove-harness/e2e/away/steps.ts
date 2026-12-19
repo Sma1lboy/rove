@@ -1,12 +1,12 @@
 import { resolve } from "node:path"
 import type { Page } from "@playwright/test"
 import { say } from "./fixture.ts"
-import { type Run, type Viewport, chat, chatCount, chatShows, must, row, send, typedCount, until } from "./harness.ts"
+import { type Engine, type Run, type Viewport, chat, chatCount, chatShows, must, row, send, typedCount, until } from "./harness.ts"
 
 export interface Scenario {
   readonly id: string
   readonly viewport: Viewport
-  readonly engine: "chromium" | "webkit"
+  readonly engine: Engine
   readonly ci: boolean
   readonly body: (run: Run) => Promise<void>
 }
