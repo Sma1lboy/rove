@@ -388,6 +388,24 @@ describe("a message sent right before the phone puts the page away", () => {
   })
 })
 
+test("a group message sent or written while the socket drops goes out once it is back, with one key", async () => {
+  const client = await connected()
+  const written = client.request("bots.groupSend", { id: "g", text: "hi" })
+  const first = FakeSocket.all[0].sent.find((s) => s.op === "bots.groupSend") as { args: { once: string } }
+  dropAndWaitForRetry()
+  const queued = client.request("bots.groupSend", { id: "g", text: "later" })
+  const ws = FakeSocket.all.at(-1) as FakeSocket
+  ws.open()
+  ws.answerHello()
+  await Promise.resolve()
+  const sent = ws.sent.filter((s) => s.op === "bots.groupSend") as { id: number; args: { once: string } }[]
+  expect(sent).toHaveLength(2)
+  expect(sent.map((s) => s.args.once)).toContain(first.args.once)
+  for (const s of sent) ws.onmessage?.({ data: JSON.stringify({ id: s.id, ok: true, result: { seq: s.id } }) })
+  expect(await written).toBeDefined()
+  expect(await queued).toBeDefined()
+})
+
 test("a visible phone recovers a missing send acknowledgement with the original delivery key", async () => {
   const savedFetch = globalThis.fetch
   const posts: unknown[] = []

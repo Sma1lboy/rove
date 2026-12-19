@@ -37,6 +37,29 @@ describe("a message posted by a page going to the background", () => {
     expect(runs).toEqual(["hi", "hi"])
   })
 
+  test("a group message sent again with the same key after a reconnect posts once", async () => {
+    const posts: unknown[] = []
+    const h = start({
+      areaOps: {
+        "bots.groupSend": {
+          kind: "write",
+          destructive: false,
+          wraps: "test",
+          async run(a) {
+            posts.push(a.text)
+            return { seq: posts.length }
+          },
+        },
+      },
+    })
+    const first = await connect(h.url, AUTH)
+    expect((await first.call("bots.groupSend", { id: "G1", text: "hi", once: "g1" })).result).toEqual({ seq: 1 })
+    const again = await connect(h.url, AUTH)
+    expect((await again.call("bots.groupSend", { id: "G1", text: "hi", once: "g1" })).result).toEqual({ seq: 1 })
+    await again.call("bots.groupSend", { id: "G1", text: "hi" })
+    expect(posts).toEqual(["hi", "hi"])
+  })
+
   test("needs the bridge token", async () => {
     const { runs, post } = counting()
     expect((await post({ taskId: "T1", prompt: "hi", once: "k3" }, {})).status).toBe(401)
