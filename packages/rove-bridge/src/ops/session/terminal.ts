@@ -219,7 +219,7 @@ async function runTabSend(a: Args, { api, streams }: OpContext) {
     position?: unknown
     reason?: unknown
     targetDetail?: unknown
-  }>("send", argv)
+  }>("send", argv, undefined, typeof a.once === "string" && a.once !== "" ? a.once : undefined)
   if (res.queued === true) return { delivered: false, queued: true, queueId: res.queueId, position: res.position }
   if (res.delivered === true) return { delivered: true }
   return { delivered: false, reason: sendReason(res.targetDetail ?? res.reason) ?? "not confirmed" }

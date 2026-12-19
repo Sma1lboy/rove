@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto"
-import { appendFileSync, mkdirSync, realpathSync } from "node:fs"
+import { appendFileSync, mkdirSync, realpathSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { createInterface } from "node:readline"
 
@@ -68,6 +68,7 @@ function tty() {
   let pending = ""
   process.stdin.on("data", (chunk) => {
     pending += chunk.toString("utf8")
+    const pasted = pending.includes("\x1b[201~")
     pending = pending.replace(/\x1b\[20[01]~/g, "")
     for (;;) {
       const esc = pending.indexOf("\x1b")
@@ -89,6 +90,10 @@ function tty() {
       const seq = /^\x1b(\[[0-9;?]*[ -/]*[@-~]|[^[])/.exec(pending)
       if (!seq) break
       pending = pending.slice(seq[0].length)
+    }
+    if (pasted && line && session) {
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(join(dir, `${session}.pasted`), line)
     }
   })
 }

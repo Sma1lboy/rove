@@ -46,7 +46,12 @@ export interface DaemonRuntimeAdapter {
     verb: string,
     params: ApiParams,
     socketPath: string,
-    route?: { readonly machine?: string; readonly forwarded?: boolean; readonly from?: string },
+    route?: {
+      readonly machine?: string
+      readonly forwarded?: boolean
+      readonly from?: string
+      readonly cursorImages?: boolean
+    },
   ): Promise<ApiEnvelope>
   botInfo?(
     id: string,

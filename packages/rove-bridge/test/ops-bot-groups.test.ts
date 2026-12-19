@@ -450,3 +450,13 @@ test("attached text files reach the bot's prompt; images are named as unreadable
     run("groupSend", { id: later.id, updated: later.updated, text: "x", files: [outside] }),
   ).rejects.toThrow()
 })
+
+test("a group message resent with its key after a bridge restart is not posted again", async () => {
+  const group = await create()
+  expect(await run("groupSend", { id: group.id, updated: group.updated, text: "once", once: "k1" })).toEqual({ seq: 1 })
+  const asked = (await settle(group.id)).turn
+  expect(await run("groupSend", { id: group.id, updated: group.updated, text: "once", once: "k1" })).toEqual({ seq: 1 })
+  const after = await settle(group.id)
+  expect(after.group.seq).toBe(1)
+  expect(after.turn).toEqual(asked)
+})

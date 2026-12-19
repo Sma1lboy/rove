@@ -14,6 +14,23 @@ function isParamValue(value: unknown): boolean {
 }
 
 let invoking = 0
+const ONCE_MS = 10 * 60_000
+const ONCE_MAX = 500
+const onceRuns = new Map<string, { readonly at: number; readonly envelope: Promise<ApiEnvelope> }>()
+
+export function runOnce(once: string | undefined, run: () => Promise<ApiEnvelope>, now = Date.now()): Promise<ApiEnvelope> {
+  if (!once) return run()
+  for (const [key, entry] of onceRuns) if (now - entry.at > ONCE_MS || onceRuns.size >= ONCE_MAX) onceRuns.delete(key)
+  const seen = onceRuns.get(once)
+  if (seen) return seen.envelope
+  const envelope = run()
+  onceRuns.set(once, { at: now, envelope })
+  envelope.then(
+    (e) => e.ok || onceRuns.delete(once),
+    () => onceRuns.delete(once),
+  )
+  return envelope
+}
 
 export function invokingVerbs(): number {
   return invoking
@@ -32,17 +49,21 @@ export const API_HANDLERS: readonly DaemonRequestHandler[] = [
       const params = raw as Record<string, unknown>
       const bad = Object.entries(params).find(([, value]) => !isParamValue(value))
       if (bad) return refusal("BAD_FLAG", `param ${bad[0]} must be a string, number, boolean or string list`)
-      if (!ctx.runtime.invokeApi) return refusal("RPC_ERROR", "this daemon cannot run verbs")
-      invoking++
-      try {
-        return await ctx.runtime.invokeApi(verb, params as ApiParams, ctx.daemon.socketPath, {
-          machine: optionalString(payload, "machine"),
-          forwarded: optionalBoolean(payload, "forwarded"),
-          from: optionalString(payload, "from"),
-        })
-      } finally {
-        invoking--
-      }
+      const invokeApi = ctx.runtime.invokeApi?.bind(ctx.runtime)
+      if (!invokeApi) return refusal("RPC_ERROR", "this daemon cannot run verbs")
+      return runOnce(optionalString(payload, "once"), async () => {
+        invoking++
+        try {
+          return await invokeApi(verb, params as ApiParams, ctx.daemon.socketPath, {
+            machine: optionalString(payload, "machine"),
+            forwarded: optionalBoolean(payload, "forwarded"),
+            from: optionalString(payload, "from"),
+            cursorImages: optionalBoolean(payload, "cursorImages"),
+          })
+        } finally {
+          invoking--
+        }
+      })
     },
   },
 ]

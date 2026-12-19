@@ -227,6 +227,33 @@ export const PHONE: readonly Scenario[] = [
     },
   },
   {
+    id: "phone-bridge-killed-between-paste-and-enter",
+    viewport: "phone",
+    engine: "webkit",
+    ci: true,
+    async body(run) {
+      const { page, w } = run
+      const text = "pasted just before the bridge was killed"
+      await openChat(run, A)
+      const pasted = chat(w, A).file.replace(/\.jsonl$/, ".pasted")
+      await run.step("send; the bridge dies after the paste and before Enter", async () => {
+        await composer(page).fill(text)
+        await composer(page).press("Enter")
+        const seen = async () => (await Bun.file(pasted).text()).includes(text)
+        must(await until(seen, 10_000, 5), "the paste never reached the engine")
+        w.bridge.proc.kill("SIGKILL")
+        await restartBridge(w)
+      })
+      await run.step("the engine got it once, whole and submitted", async () => {
+        must(await until(async () => (await typedCount(chat(w, A), text, true)) >= 1, 20_000), "never submitted")
+        await Bun.sleep(8000)
+        const whole = await typedCount(chat(w, A), text)
+        const any = await typedCount(chat(w, A), text, true)
+        must(whole === 1 && any === 1, `submitted ${any} times, ${whole} of them as the message alone`)
+      }, 30_000)
+    },
+  },
+  {
     id: "phone-send-then-discarded",
     viewport: "phone",
     engine: "webkit",
