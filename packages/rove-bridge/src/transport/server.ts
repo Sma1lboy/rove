@@ -219,8 +219,10 @@ export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; 
     hostname: listen.hostname,
     port: listen.port,
     maxRequestBodySize: 2 * 1024 * 1024,
-    fetch(req, server) {
-      return handleFetch(req, server, deps, localProxy)
+    async fetch(req, server) {
+      const res = await handleFetch(req, server, deps, localProxy)
+      res?.headers.set("Connection", "close")
+      return res
     },
     websocket: {
       open(ws) {
