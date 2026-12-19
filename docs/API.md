@@ -16,7 +16,7 @@ Every verb shares one contract (names, flags, results, error codes) across three
 | Daemon socket | `api.invoke` `{ "verb", "params" }` | `{ apiVersion, ok, result\|error }` |
 | Bridge WebSocket | `api.invoke` `{ "verb", "params" }` | `result` or `error` object |
 
-`params` use flag names (`"task-id"`, not `taskId`) typed per `schema --verb`. Over socket or bridge: paths must be absolute, stdin (`--prompt-file -`) is unavailable, and streaming verbs (`watch`, `pane-graphics`) return `CLI_ONLY_VERB`.
+`params` use flag names (`"task-id"`, not `taskId`) typed per `schema --verb`. A daemon-socket call may add `"once": "<key>"`: a second call with the same key within 10 minutes gets the first call's answer instead of running again (a refusal is not remembered), so a client that lost the answer can safely resend. Over socket or bridge: paths must be absolute, stdin (`--prompt-file -`) is unavailable, and streaming verbs (`watch`, `pane-graphics`) return `CLI_ONLY_VERB`.
 
 ## Run a verb on another machine
 
