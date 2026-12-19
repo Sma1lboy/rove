@@ -131,6 +131,7 @@ export class TranscriptFeed {
       emit,
     }
     target.subscribers.add(sub)
+    if (sub.cursor) void this.flushSubscriber(target, sub)
 
     return () => {
       if (!sub.active) return
