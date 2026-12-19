@@ -4,13 +4,12 @@ import { openGroup, useGroups } from "../bots/bot-groups.ts"
 import type { BridgeClient } from "../bridge.ts"
 import { macHost, useMacToolbar } from "../desktop/mac-host.ts"
 import { t, useLocale } from "../i18n/index.ts"
-import { tasksText, workspaceText } from "../keys/keymap-text.ts"
+import { tasksText } from "../keys/keymap-text.ts"
 import type { AppModel } from "../model.ts"
 import { LAUNCHED_KINDS, type NarrowView, narrowView, pickNarrowView } from "../panels/panel-layout.ts"
 import { showPanel } from "../panels/panel-state.ts"
 import { ICONS } from "../panels/panel-tabs.tsx"
-import { narrowBack } from "../shell/nav-history.ts"
-import { type NavPlace, go, isLive, navState, step } from "../shell/nav-history.ts"
+import { type NavPlace, backLabel, go, isLive, linkBack, narrowBack, navState, step } from "../shell/nav-history.ts"
 import { useSelector, useStore } from "../store.ts"
 import { dragLayout } from "../ui.ts"
 import { Mark } from "../ui/glyph.tsx"
@@ -169,6 +168,8 @@ export function NarrowBackBar({
   useLocale()
   const view = useStore(narrowView)
   const [picking, setPicking] = useState(false)
+  useStore(navState)
+  useStore(linkBack)
   const viewIcon = view === "terminal" ? "terminal" : ICONS[view]
   if (root)
     return (
@@ -177,11 +178,7 @@ export function NarrowBackBar({
       </div>
     )
   return (
-    <PhoneBar
-      back={{ label: workspaceText("narrowBack"), onClick: onBack }}
-      title={center ? undefined : title}
-      center={center}
-    >
+    <PhoneBar back={{ label: backLabel(), onClick: onBack }} title={center ? undefined : title} center={center}>
       {action}
       {taskId && !action && (
         <GlassButton

@@ -1,5 +1,8 @@
 import { openGroup } from "../bots/bot-groups.ts"
+import { t } from "../i18n/index.ts"
+import { workspaceText } from "../keys/keymap-text.ts"
 import type { AppModel } from "../model.ts"
+import { type NarrowView, narrowView } from "../panels/panel-layout.ts"
 import { railFolded } from "../rail/rail-layout.ts"
 import type { SettingsSection } from "../settings/settings-sections.ts"
 import { createStore } from "../store.ts"
@@ -91,13 +94,29 @@ let tracked: AppModel | null = null
 
 const TAB_PAGES: readonly PageId[] = ["bots", "inbox", "more"]
 
-export function narrowBack(): void {
+function fromTab(): "inbox" | "more" | null {
   const { entries, at } = navState.get()
   const here = entries[at]
   const prev = entries[at - 1]
-  const fromTab = prev?.kind === "page" && (prev.id === "inbox" || prev.id === "more")
-  if (tracked && fromTab && !(here?.kind === "page" && TAB_PAGES.includes(here.id))) go(tracked, -1)
+  if (prev?.kind !== "page" || (prev.id !== "inbox" && prev.id !== "more")) return null
+  return here?.kind === "page" && TAB_PAGES.includes(here.id) ? null : prev.id
+}
+
+export function narrowBack(): void {
+  if (tracked && returnFromLink(tracked)) return
+  if (tracked && fromTab()) go(tracked, -1)
   else backToTasks()
+}
+
+export function backLabel(): string {
+  const origin = tracked && linkOrigin(tracked)
+  if (origin) {
+    if ("group" in origin) return t("rail.tabs.bots")
+    const title = tracked?.tasks.get()?.tasks.find((row) => row.id === origin.taskId)?.title
+    if (title) return title
+  }
+  const tab = fromTab()
+  return tab ? t(`rail.tabs.${tab}`) : workspaceText("narrowBack")
 }
 
 export function trackNav(model: AppModel): () => void {
@@ -154,31 +173,52 @@ export function go(model: AppModel, dir: -1 | 1): void {
   })
 }
 
-type Origin = { readonly taskId: string; readonly tabId: string | null } | { readonly group: string }
+type Origin =
+  | { readonly taskId: string; readonly tabId: string | null; readonly view?: NarrowView }
+  | { readonly group: string }
 
-let back: { readonly to: string; readonly origin: Origin } | null = null
+export const linkBack = createStore<{ readonly to: string; readonly origin: Origin } | null>(null)
 
 export function followLinkTo(model: AppModel, to: string): void {
   const here = model.selection.get()
   const group = page.get() === "bots" ? botGroupFocus.get() : null
+  if (!group && here.taskId === to) {
+    if (isNarrow()) sameTaskLink(to, here.tabId)
+    return
+  }
   const origin: Origin | null = group ? { group } : here.taskId ? { taskId: here.taskId, tabId: here.tabId } : null
-  if (!group && here.taskId === to) return
   if (group) page.set(null)
   model.select(to)
   if (!origin) return
-  back = { to, origin }
+  linkBack.set({ to, origin })
   const off = model.selection.subscribe(() => {
     if (model.selection.get().taskId === to && page.get() === null) return
-    if (back?.to === to) back = null
+    if (linkBack.get()?.to === to) linkBack.set(null)
     off()
   })
 }
 
+function sameTaskLink(taskId: string, tabId: string | null): void {
+  const link = { to: taskId, origin: { taskId, tabId, view: narrowView.get() } }
+  linkBack.set(link)
+  const off = narrowView.subscribe(() => {
+    if (narrowView.get() === "browser") return
+    if (linkBack.get() === link) linkBack.set(null)
+    off()
+  })
+}
+
+function linkOrigin(model: AppModel): Origin | null {
+  const link = linkBack.get()
+  return link && page.get() === null && model.selection.get().taskId === link.to ? link.origin : null
+}
+
 export function returnFromLink(model: AppModel): boolean {
-  if (!back || model.selection.get().taskId !== back.to) return false
-  const { origin } = back
-  back = null
+  const origin = linkOrigin(model)
+  if (!origin) return false
+  linkBack.set(null)
   if ("group" in origin) openGroup(origin.group)
+  else if (origin.view) narrowView.set(origin.view)
   else model.select(origin.taskId, origin.tabId)
   return true
 }

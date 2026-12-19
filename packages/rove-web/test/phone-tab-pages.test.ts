@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from "bun:test"
 import type { AppModel } from "../src/model.ts"
 import { narrowPane } from "../src/shell/layout.ts"
-import { type NavPlace, emptyNav, narrowBack, navState, trackNav } from "../src/shell/nav-history.ts"
+import { type NavPlace, backLabel, emptyNav, narrowBack, navState, trackNav } from "../src/shell/nav-history.ts"
 import { createStore } from "../src/store.ts"
 import { page } from "../src/ui.ts"
 
@@ -41,4 +41,13 @@ test("back from a tab page, or from a place not opened on Inbox or More, goes to
   at({ kind: "page", id: "bots" }, task)
   narrowBack()
   expect(narrowPane.get()).toBe("sidebar")
+})
+
+test("the back button is named for where it goes", () => {
+  at({ kind: "page", id: "inbox" }, task)
+  expect(backLabel()).toBe("Inbox")
+  at({ kind: "page", id: "more" }, { kind: "page", id: "routines" })
+  expect(backLabel()).toBe("More")
+  at({ kind: "page", id: "bots" }, task)
+  expect(backLabel()).toBe("Sessions")
 })

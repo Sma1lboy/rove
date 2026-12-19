@@ -71,7 +71,7 @@ import {
   TranscriptView,
   WorktreesView,
 } from "./lazy-views.tsx"
-import { narrowBack, returnFromLink, trackNav } from "./nav-history.ts"
+import { trackNav } from "./nav-history.ts"
 import { WelcomePane } from "./welcome-view.tsx"
 
 const NO_FOLDER: NewSessionStart = { ungrouped: true }
@@ -309,7 +309,6 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
                 center={
                   task && phoneBot && !browserTab ? <PhoneBotHead key={task.id} model={model} task={task} /> : undefined
                 }
-                onBack={() => returnFromLink(model) || narrowBack()}
               />
             }
           />
