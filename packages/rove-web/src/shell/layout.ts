@@ -70,11 +70,7 @@ export function openSessions(repo: string): void {
   openPage("sessions")
 }
 
-let narrowQuery: MediaQueryList | undefined
-const narrowMedia = (): MediaQueryList => {
-  narrowQuery ??= window.matchMedia(NARROW_QUERY)
-  return narrowQuery
-}
+const narrowMedia = (): MediaQueryList => window.matchMedia(NARROW_QUERY)
 export const isNarrow = (): boolean => narrowMedia().matches
 export const onNarrowChange = (listener: () => void): (() => void) => {
   const query = narrowMedia()
