@@ -139,7 +139,7 @@ export class LayerfsBackend implements WorkspaceBackend {
     this.env()
     const dir = worktreePathFor(spec.repo, spec.slug)
     const project = await this.ensureProject(spec.repo)
-    const branch = `${spec.slug}-${Date.now().toString(36)}`
+    const branch = `${layerfsName(spec.slug)}-${Date.now().toString(36)}`
     await this.lfs("branch", "fork", project, branch)
     const s: LayerfsState = { project, ws: "", branch, checkpoints: [] }
     try {
@@ -274,6 +274,15 @@ export class LayerfsBackend implements WorkspaceBackend {
   private save(dir: string, s: LayerfsState): Promise<void> {
     return fs.writeFile(stateFile(dir), `${JSON.stringify(s, null, 2)}\n`)
   }
+}
+
+function layerfsName(slug: string): string {
+  const name = slug
+    .toLowerCase()
+    .replace(/[^a-z0-9_.-]/g, "-")
+    .replace(/^[^a-z0-9]+/, "")
+    .slice(0, 40)
+  return name || "task"
 }
 
 function unavailable(why: string): Error {
