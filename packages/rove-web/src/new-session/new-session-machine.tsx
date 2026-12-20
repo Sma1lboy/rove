@@ -317,7 +317,6 @@ export function MachineChip({
 export interface AgentPlace {
   readonly machine: string
   readonly there: boolean
-  /** The machine is paired through the relay: the agent can only run there. */
   readonly locked?: boolean
   readonly onPick: (there: boolean) => void
 }

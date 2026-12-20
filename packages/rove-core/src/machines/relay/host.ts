@@ -6,7 +6,6 @@ import { type PeerHandler, type RoomPeer, startAgentRoom } from "./agent-room.ts
 import { type HostPairing, noteHostSeen, readHostPairing, readHostPairings, removeHostPairing } from "./store.ts"
 import { DATA_CHUNK, type LinkFrame, type StreamKind } from "./wire.ts"
 
-/** Refuses a request from a paired machine, narrows its payload, or (null) lets it through as sent. */
 export type RelayAuthorize = (request: {
   readonly stream: StreamKind
   readonly name: string
@@ -169,7 +168,6 @@ function servePeer(
       }
       if (peer.buffered() < HIGH_WATER) return
       sock.pause()
-      // ponytail: polls the relay socket's buffer; a drain event if relay throughput ever matters
       const wait = setInterval(() => {
         if (!closed && peer.buffered() >= HIGH_WATER / 4) return
         clearInterval(wait)
@@ -195,7 +193,6 @@ function servePeer(
     if (stream.pending.length > MAX_LINE) drop(sid, "request too large")
   }
   const onFrame = (raw: unknown): void => {
-    // Checked on every frame, so a revoke stops the next keystroke, not the next reconcile.
     if (readHostPairing(id, home)?.secret !== pairing.secret) {
       shutdown()
       peer.close()
@@ -213,7 +210,6 @@ function servePeer(
       try {
         removeHostPairing(id, home)
       } catch (err) {
-        // No "forgot": the other side then says the pairing may still be here, which is true.
         opts.log(`pairing ${id}: could not forget it (${err instanceof Error ? err.message : String(err)})`)
         return
       }

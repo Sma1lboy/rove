@@ -7,7 +7,6 @@ import { homeDir } from "../../env.ts"
 
 export const DEFAULT_RELAY_SERVER = "https://relay.sma1lboy.me"
 
-/** The relay to pair through: --server, else the one `rove --web` was set to, else the hosted one. Throws on a bad URL. */
 export function relayServer(flag?: string, home = homeDir()): string {
   if (flag) return checkedServer(flag)
   const config = join(home, ".rove", "bridge", "config.json")

@@ -15,10 +15,6 @@ import { startAgentRoom } from "./agent-room.ts"
 import { newPairingId, newPairingSecret, saveHostPairing } from "./store.ts"
 import { clientUrl, openSocket, pairingRoomSecret, wireMessage } from "./wire.ts"
 
-// Pairing handshake: ECDH (relay-kit's key schedule, keyed with the short code) plus a hash
-// commitment, so a relay in the middle cannot pick keys that make both screens show the
-// same check code. The host's person types the check code shown on the controller.
-
 export interface PairRequest {
   readonly name: string
   readonly rove: string
@@ -156,9 +152,10 @@ export function offerPairing(opts: {
       const left = Promise.withResolvers<void>()
       const got = Promise.withResolvers<string>()
       const within = async <T>(p: Promise<T>, ms: number): Promise<T | null> => {
-        let t: ReturnType<typeof setTimeout> | undefined
+        const late = Promise.withResolvers<null>()
+        const t = setTimeout(() => late.resolve(null), ms)
         try {
-          return await Promise.race([p, new Promise<null>((r) => (t = setTimeout(() => r(null), ms)))])
+          return await Promise.race([p, late.promise])
         } finally {
           clearTimeout(t)
         }
@@ -181,16 +178,13 @@ export function offerPairing(opts: {
             if (gone || finished) return finish({ ok: false, reason: "handshake" })
             if (!yes) {
               await channel.send({ t: "no" })
-              // The CLI exits once the offer settles; the controller closing after it reads "no" is the receipt.
               await within(left.promise, 3_000)
               return finish({ ok: false, reason: "denied" })
             }
-            // Approved in time: from here only the controller's receipt decides, not the code's expiry.
             clearTimeout(timer)
             const id = newPairingId()
             const secret = newPairingSecret()
             await channel.send({ t: "ok", id, secret, name: hostname(), rove: opts.rove })
-            // Saved only once the controller confirms it holds the secret, so a drop leaves no grant behind.
             if ((await within(got.promise, 10_000)) !== id) return finish({ ok: false, reason: "handshake" })
             saveHostPairing(
               id,
@@ -290,7 +284,6 @@ export async function joinPairing(opts: {
   sock.on("open", () => void channel.start())
   sock.on("message", (data, binary) => channel.onMessage(wireMessage(data, binary)))
   sock.on("error", () => {})
-  // Closed before a check code: no host, or one already busy with this code.
   sock.on("close", (code) =>
     done({ ok: false, reason: !checked || code === 4404 || code === 1011 ? "no-host" : "handshake" }),
   )

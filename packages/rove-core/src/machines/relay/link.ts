@@ -107,8 +107,6 @@ export class RelayLink {
     local.resume()
   }
 
-  // Bun's `ws` cannot be unref'd, so a link with no streams closes itself rather than keep a CLI alive;
-  // the next stream reconnects it.
   private closeWhenIdle(): void {
     if (this.streams.size > 0 || this.idle) return
     this.idle = setTimeout(() => {
@@ -117,7 +115,6 @@ export class RelayLink {
     }, IDLE_CLOSE_MS)
   }
 
-  // ponytail: polls bufferedAmount; a proper drain event if relay throughput ever matters
   private throttle(local: Socket): void {
     const ws = this.ws
     if (!ws || ws.bufferedAmount < HIGH_WATER) return
@@ -129,7 +126,6 @@ export class RelayLink {
     }, 50)
   }
 
-  /** Asks the host to drop this pairing; true only once the host confirmed it. */
   async forget(timeoutMs = 10_000): Promise<boolean> {
     if (!(await this.connect()) || !this.session) return false
     const acked = new Promise<boolean>((resolve) => {
@@ -193,7 +189,6 @@ export async function ensureRelayForwards(
     ] as const) {
       const server = createServer((conn) => void link.attach(kind, conn))
       servers.push(server)
-      // The name carries this process's pid, so whatever is there was left by a dead process.
       rmSync(path, { force: true })
       server.unref()
       await new Promise<void>((resolve, reject) => {

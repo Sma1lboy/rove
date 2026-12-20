@@ -366,7 +366,7 @@ async function remove(argv: readonly string[]): Promise<void> {
   if (argv.length > 1) usageError(`unexpected argument "${argv[1]}"`)
   const config = getMachine(alias)
   if (!config) fail(`no machine named "${alias}" (see \`${CLI_NAME} machine list\`)`)
-  if (isRelayMachine(config)) return removeRelay(alias, { alias, ...config })
+  if (isRelayMachine(config)) return removeRelay(alias, { alias, ...config }, fail)
   if (config.sandbox) {
     const { disposeSandboxMachine } = await import("@sma1lboy/rove-core/machines/sandbox.ts")
     await disposeSandboxMachine(alias).catch((err: unknown) => fail(err instanceof Error ? err.message : String(err)))

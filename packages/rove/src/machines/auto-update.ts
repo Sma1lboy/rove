@@ -57,7 +57,6 @@ export function startMachineAutoUpdate(
   const attempt = async (alias: string, version: string): Promise<void> => {
     const key = `${alias}@${version}`
     const entry = deps.entryOf(alias)
-    // a relay-paired machine has no SSH to run `rove update` through: it updates itself
     if (!entry || isWindowsMachine(entry) || isRelayMachine(entry)) return void tried.add(key)
     const head = await deps.head()
     if (!head || !isNewerSemver(head, version)) return void tried.add(key)

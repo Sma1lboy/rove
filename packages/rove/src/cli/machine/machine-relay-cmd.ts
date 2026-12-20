@@ -213,7 +213,7 @@ export async function doctorRelay(entry: MachineEntry): Promise<boolean> {
   return version !== null
 }
 
-export async function removeRelay(alias: string, entry: MachineEntry): Promise<void> {
+export async function removeRelay(alias: string, entry: MachineEntry, fail: Fail): Promise<void> {
   const id = entry.relay?.id ?? ""
   const creds = readLink(id)
   let forgot = false

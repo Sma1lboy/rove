@@ -2,9 +2,6 @@ import type { RelayAuthorize } from "@sma1lboy/rove-core/machines/relay/host.ts"
 import { isChannelName } from "@sma1lboy/rove-daemon/daemon/channels"
 import { deniedClasses } from "../cli/api/inbound.ts"
 
-// What a machine paired through the relay may ask of this one, by daemon or PTY-host request.
-// Anything not listed is refused. `api.invoke` passes: the daemon stamps it as forwarded and
-// applies `machine inbound` per verb. Every other request is checked against the same classes here.
 const DAEMON: Readonly<Record<string, string>> = {
   hello: "read",
   subscribe: "read",
@@ -136,7 +133,6 @@ const PTY: Readonly<Record<string, string>> = {
   "pty.kill": "terminals",
 }
 
-// Session data only: never this machine's settings, state file, machine list, accounts or UI.
 const CHANNELS: ReadonlySet<string> = new Set([
   "task.snapshot",
   "issue.snapshot",
@@ -173,7 +169,6 @@ export function relayGate(denied: () => readonly string[] = deniedClasses): Rela
     const asked = payload && typeof payload === "object" ? (payload as { channels?: unknown }).channels : undefined
     const wanted = Array.isArray(asked) ? asked : [...CHANNELS]
     const channels = wanted.filter((c) => isChannelName(c) && CHANNELS.has(c))
-    // The daemon reads an empty or missing list as "every channel", so none left means refuse.
     if (channels.length === 0) return { refused: "none of the requested channels is available through the relay" }
     return { payload: { ...(payload as object), channels } }
   }

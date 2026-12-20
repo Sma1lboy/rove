@@ -21,7 +21,6 @@ export interface MachineRow {
   readonly reason?: string | null
   readonly behind?: boolean
   readonly sandbox?: boolean
-  /** Paired through the Rove relay: no SSH, so its sessions' agents always run there. */
   readonly relay?: boolean
   readonly closeFailed?: string
 }

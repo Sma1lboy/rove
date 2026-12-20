@@ -16,9 +16,6 @@ export function machineSocketDir(alias: string, home = homeDir()): string {
 
 const SOCKET_PATH_LIMIT = 100
 
-// A relay machine's sockets belong to one pairing and one process: no process borrows another's
-// link, so an older pairing under a reused alias is never reached and a short CLI never ends up
-// carrying the daemon's traffic (and never waits on it to exit).
 function socketName(kind: "daemon" | "pty", config?: Pick<MachineConfig, "relay">): string {
   if (!config?.relay) return `${kind}.sock`
   return `${kind[0]}.${config.relay.id.slice(0, 8)}.${process.pid.toString(36)}.sock`

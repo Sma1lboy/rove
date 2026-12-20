@@ -21,8 +21,6 @@ export function relayDir(home = homeDir()): string {
   return join(home, ".rove", "machine-relay")
 }
 
-// One file per pairing: saving is an atomic rename and revoking an unlink, so two processes
-// never read-modify-write a shared file and a revoked pairing cannot be written back.
 type Kind = "hosts" | "links" | "seen"
 
 const ID = /^[0-9a-f]{16}$/
@@ -68,8 +66,6 @@ function writeOne(kind: Kind, id: string, value: unknown, home: string): void {
   renameSync(tmp, path)
 }
 
-// false only when there was nothing to remove; any other failure throws, so no caller can
-// report a pairing as gone while its file (and the access it grants) is still there.
 function removeOne(kind: Kind, id: string, home: string): boolean {
   const path = fileOf(kind, id, home)
   if (!path) return false
@@ -131,6 +127,5 @@ export function readHostSeen(home = homeDir()): Record<string, string> {
 }
 
 export function noteHostSeen(id: string, home = homeDir()): void {
-  // A revoked pairing leaves no seen file behind.
   if (readHostPairing(id, home)) writeOne("seen", id, { at: new Date().toISOString() }, home)
 }

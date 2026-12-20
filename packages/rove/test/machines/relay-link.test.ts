@@ -22,8 +22,6 @@ import { afterAll, describe, expect, it } from "vitest"
 import { type WebSocket, WebSocketServer } from "ws"
 import { relayGate } from "../../src/machines/relay-gate.ts"
 
-// The hosted relay's wire protocol (packages/rove-relay), in-process: one agent per room,
-// each client socket a tunnel id.
 function startRelay(): Promise<{ url: string; close(): void }> {
   const agents = new Map<string, WebSocket>()
   const clients = new Map<string, { ws: WebSocket; th: string }>()
@@ -196,7 +194,6 @@ describe("machine relay", () => {
     denied = []
     await client.request("hello", {})
 
-    // A forget the host cannot carry out is not acknowledged, and the pairing keeps working.
     chmodSync(join(relayDir(host), "hosts"), 0o500)
     const stuck = new RelayLink(relay.url, joined.secret)
     expect(await stuck.forget(3_000)).toBe(false)
@@ -206,7 +203,6 @@ describe("machine relay", () => {
     expect(readHostPairings(host)[joined.id]).toBeDefined()
     await client.request("hello", {})
 
-    // The open connection is cut on its next frame, not at the host's next reconcile.
     removeHostPairing(joined.id, host)
     await expect(client.request("hello", {})).rejects.toBeDefined()
     expect(daemon.seen.filter((s) => s.name === "hello").length).toBe(hellos + 2)

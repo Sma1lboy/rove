@@ -68,7 +68,6 @@ export function startAgentRoom(opts: AgentRoomOptions): { stop(): void } {
                 : { t: "wmsg", id, b: Buffer.from(out).toString("base64") },
             ),
           buffered: () => sock.bufferedAmount,
-          // Also works from inside onPeer, before the peer is registered.
           close: () => {
             if (closed) return
             closed = true
