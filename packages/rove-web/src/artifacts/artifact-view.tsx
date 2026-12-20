@@ -173,11 +173,15 @@ type ViewProps = {
   reloadAt?: number | string
 }
 
-export function ArtifactView({ notesTucked, ...props }: ViewProps & { notesTucked?: boolean }) {
+export function ArtifactView({
+  notesTucked,
+  notesTo,
+  ...props
+}: ViewProps & { notesTucked?: boolean; notesTo?: { readonly taskId: string; readonly path: string } }) {
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <ArtifactBody {...props} />
-      <ArtifactNotesBar model={props.model} taskId={props.taskId} path={props.path} tucked={notesTucked} />
+      <ArtifactNotesBar model={props.model} taskId={props.taskId} path={props.path} to={notesTo} tucked={notesTucked} />
     </div>
   )
 }

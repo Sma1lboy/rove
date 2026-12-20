@@ -1970,6 +1970,13 @@
       "*": {
         "automations": []
       }
+    },
+    "diff.file": {
+      "$by": "path",
+      "test/webhook.test.ts": {
+        "kind": "code",
+        "text": "import { expect, test } from \"bun:test\"\nimport { handleRefund } from \"../src/webhook\"\n\ntest(\"refund webhook is idempotent\", async () => {\n  const first = await handleRefund(event)\n  const second = await handleRefund(event)\n  expect(second).toEqual(first)\n})\n"
+      }
     }
   }
 }

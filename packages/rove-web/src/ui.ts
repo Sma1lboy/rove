@@ -87,6 +87,7 @@ export interface Preview {
   readonly path: string
   readonly scope: DiffScope
   readonly file?: true
+  readonly borrowed?: true
 }
 
 export const PAGE_IDS = [

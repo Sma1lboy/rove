@@ -1,6 +1,8 @@
+import type { TaskRow } from "rove-bridge/protocol"
 import { artifactKind } from "../artifacts/artifact.ts"
 import { fileViewKey, notesAsked, showSource, sourceShown } from "../artifacts/file-view-state.ts"
 import { t } from "../i18n/index.ts"
+import type { AppModel } from "../model.ts"
 import { type NarrowView, narrowView } from "../panels/panel-layout.ts"
 import { columnOf } from "../panels/panel-model.ts"
 import { closeBrowserTab, editBrowserColumn, useTaskPanel } from "../panels/panel-state.ts"
@@ -19,6 +21,7 @@ import {
   stepTab,
 } from "./browser-tabs.ts"
 import { filePath } from "./browser-url.ts"
+import { fileReader } from "./file-home.ts"
 
 export const tabName = (tab: BrowserTab): string => browserTabLabel(browserUrl(tab)) || t("panel.browser")
 
@@ -33,6 +36,7 @@ export function phoneBrowserItems(
   tabId: string | null,
   bot: boolean,
   { column, tab }: { column: BrowserColumn; tab: BrowserTab },
+  tasks: readonly TaskRow[] = [],
 ): MenuItem[] {
   const url = browserUrl(tab)
   const path = filePath(url)
@@ -41,8 +45,9 @@ export function phoneBrowserItems(
   if (path !== null) {
     items.push({ label: t("browser.reload"), run: () => edit((col) => rereadFileTab(col, url, Date.now())) })
     if (tab.at > 0) items.push({ label: t("browser.back"), run: () => edit((col) => stepTab(col, tab.id, tab.at - 1)) })
-    if (artifactKind(path)) {
-      const key = fileViewKey(taskId, path)
+    const reader = fileReader(taskId, path, tasks)
+    if (reader && artifactKind(path)) {
+      const key = fileViewKey(reader.taskId, reader.path)
       const source = sourceShown.get().has(key)
       items.push(
         { label: t("artifact.preview"), section: "look", checked: !source, run: () => showSource(key, false) },
@@ -81,7 +86,7 @@ export function phoneBrowserItems(
   return items
 }
 
-export function PhoneBrowserMore(props: { taskId: string; tabId: string | null; bot: boolean }) {
+export function PhoneBrowserMore(props: { model: AppModel; taskId: string; tabId: string | null; bot: boolean }) {
   const shown = usePhoneBrowserTab(props.taskId)
   if (!shown) return null
   return (
@@ -93,7 +98,7 @@ export function PhoneBrowserMore(props: { taskId: string; tabId: string | null; 
           x: 0,
           y: 0,
           fromKeyboard: true,
-          items: phoneBrowserItems(props.taskId, props.tabId, props.bot, shown),
+          items: phoneBrowserItems(props.taskId, props.tabId, props.bot, shown, props.model.tasks.get()?.tasks),
         })
       }
     >

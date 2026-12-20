@@ -165,6 +165,7 @@ export function PreviewView({
                   cursor={inCursor}
                   noted={data.covered.has(i)}
                   actions={
+                    !view.borrowed &&
                     controls.picked &&
                     controls.target &&
                     !controls.composer.node &&
@@ -194,15 +195,17 @@ export function PreviewView({
         <div ref={controls.draw.end} />
         {controls.composer.row === -1 && controls.composer.node}
       </div>
-      <ReviewTray
-        notes={data.unsent}
-        states={data.states}
-        sending={controls.sending}
-        onShow={controls.showNote}
-        onEdit={controls.editNote}
-        onDrop={controls.dropNote}
-        onSend={controls.send}
-      />
+      {!view.borrowed && (
+        <ReviewTray
+          notes={data.unsent}
+          states={data.states}
+          sending={controls.sending}
+          onShow={controls.showNote}
+          onEdit={controls.editNote}
+          onDrop={controls.dropNote}
+          onSend={controls.send}
+        />
+      )}
     </div>
   )
 }

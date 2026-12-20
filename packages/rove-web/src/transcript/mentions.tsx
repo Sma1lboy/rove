@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import type { GateRow, TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { botById } from "../bots/bots.ts"
+import { fileHome } from "../browser/file-home.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { openFile } from "../panels/panel-state.ts"
@@ -53,22 +54,6 @@ const sessionPill = (task: TaskRow | undefined, model: AppModel): ReactNode =>
   task ? <SessionPill task={task} onOpen={(id) => model.select(id)} variant="mention" /> : null
 
 const seenGates = new Map<string, GateRow>()
-
-function fileHome(path: string, tasks: readonly TaskRow[], here?: string): { task: TaskRow; rel: string } | null {
-  const under = (task: TaskRow) => {
-    const root = (task.workspace ?? task.repo).replace(/\/$/, "")
-    return path.startsWith(`${root}/`) ? path.slice(root.length + 1) : null
-  }
-  const current = tasks.find((task) => task.id === here)
-  const rel = current && under(current)
-  if (current && rel) return { task: current, rel }
-  let best: { task: TaskRow; rel: string } | null = null
-  for (const task of tasks) {
-    const rel = under(task)
-    if (rel && (!best || rel.length < best.rel.length)) best = { task, rel }
-  }
-  return best
-}
 
 async function copyPath(path: string): Promise<void> {
   if (await writeClipboard(path)) toast(t("menu.copied", { text: path }))
@@ -130,8 +115,9 @@ const MENTIONS: Readonly<Record<string, MentionKind>> = {
           kind="file"
           title={path}
           onClick={() => {
-            followLinkTo(model, home.task.id)
-            openFile(home.task.id, home.rel)
+            const at = taskId ?? home.task.id
+            followLinkTo(model, at)
+            openFile(at, at === home.task.id ? home.rel : path)
           }}
           lead={<Mark is="file" />}
           label={label}

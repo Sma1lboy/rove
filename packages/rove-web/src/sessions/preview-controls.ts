@@ -152,7 +152,8 @@ export function usePreviewControls(args: {
     else if (k === "v") {
       setAnchor((a) => (a === null ? cursor : null))
       setPicked(true)
-    } else if (k === "c" && !e.ctrlKey) composer.add()
+    } else if (view.borrowed && (k === "c" || k === "x" || k === "s") && !e.ctrlKey) return
+    else if (k === "c" && !e.ctrlKey) composer.add()
     else if (k === "x") {
       const hit = placed.find(({ at }) => at && cursor >= at.first && cursor <= at.last)
       if (hit) dropNote(hit.note)

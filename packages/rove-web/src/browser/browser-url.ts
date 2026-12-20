@@ -7,7 +7,7 @@ export const fileAddress = (path: string): string => `${FILE}${path}`
 export const filePath = (url: string): string | null => (url.startsWith(FILE) ? url.slice(FILE.length) : null)
 
 export function fileShown(path: string, root: string | undefined): string {
-  return root ? `${root.replace(/\/$/, "")}/${path}` : path
+  return root && !path.startsWith("/") ? `${root.replace(/\/$/, "")}/${path}` : path
 }
 
 export function elidePath(path: string, fits: (text: string) => boolean): string {

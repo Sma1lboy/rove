@@ -26,14 +26,22 @@ const drafts = new Map<string, { where: string; body: string }>()
 
 export function ArtifactNotesBar({
   model,
-  taskId,
-  path,
+  taskId: shownId,
+  path: shownPath,
+  to,
   tucked = false,
-}: { model: AppModel; taskId: string; path: string; tucked?: boolean }) {
+}: {
+  model: AppModel
+  taskId: string
+  path: string
+  to?: { readonly taskId: string; readonly path: string }
+  tucked?: boolean
+}) {
   useLocale()
   useStore(artifactNotes)
+  const { taskId, path } = to ?? { taskId: shownId, path: shownPath }
   const notes = notesOf(taskId, path)
-  const key = fileViewKey(taskId, path)
+  const key = fileViewKey(shownId, shownPath)
   const asked = useStore(notesAsked) === key
   const [opened, setOpen] = useState(false)
   const open = opened || asked
