@@ -49,7 +49,7 @@ export const RAIL_BODY_WRAP = "relative flex min-h-0 flex-1 flex-col"
 export const railPickBar = (open: boolean): string =>
   `absolute inset-x-1.5 bottom-2 rounded-md narrow:bottom-20 border-hairline border-border bg-popover p-1 shadow-popover transition-[opacity,translate] motion-reduce:transition-none narrow:inset-x-2 ${open ? "duration-160 ease-snap" : "pointer-events-none translate-y-2 opacity-0 duration-120 ease-in"}`
 export const railBody = (sorting: boolean): string =>
-  `flex-1 overflow-y-auto px-1.5 pt-1 pb-14 narrow:px-2 narrow:pb-38 scrollbar-none ${sorting ? "[&_[data-row]]:[transition:transform_150ms_ease-out,scale_150ms_ease-out,opacity_150ms_ease-out] motion-reduce:[&_[data-row]]:transition-none [&_[data-row]]:[box-shadow:none]! [&_[data-row]:not([data-lifted])]:opacity-45" : ""}`
+  `flex-1 overflow-y-auto px-1.5 pt-1 pb-14 narrow:px-2 narrow:pb-38 scrollbar-none ${sorting ? "[&_[data-row]]:[transition:transform_150ms_ease-out,scale_150ms_ease-out,opacity_150ms_ease-out] motion-reduce:[&_[data-row]]:transition-none [&_[data-row]]:[box-shadow:none]! [&_[data-row]:not([data-lifted])]:opacity-45 [&_[data-row]:hover:not([data-lifted],.bg-selected,.bg-primary-soft)]:bg-transparent [&_*]:cursor-grabbing!" : ""}`
 export const RAIL_CURSOR =
   "group-[:is(:focus-visible,:has(:focus-visible))]/rail:[box-shadow:inset_0_0_0_1px_var(--focus)]"
 

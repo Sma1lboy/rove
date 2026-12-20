@@ -60,7 +60,7 @@ export function useRowTip(
       row.current = el
     },
     onPointerEnter: (e) => {
-      if (e.pointerType === "touch" || !truncated(e.currentTarget)) return
+      if (e.pointerType === "touch" || e.buttons !== 0 || !truncated(e.currentTarget)) return
       showSoon(e.currentTarget)
     },
     onPointerLeave: dismiss,
