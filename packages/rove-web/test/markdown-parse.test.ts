@@ -80,3 +80,23 @@ describe("task lists", () => {
     expect((bullets as unknown as { items: { c: unknown }[] }).items[0]?.c).toEqual([{ t: "text", v: "a" }])
   })
 })
+
+describe("links to files on this computer", () => {
+  const href = (source: string) => {
+    const node = parseInline(source)[0]
+    return node?.t === "link" ? node.href : null
+  }
+  test("an absolute path becomes a file mention; a line number is dropped; angle brackets allow spaces", () => {
+    expect(href("[r](/Users/me/Codex/report.md)")).toBe(
+      `rove://file/${encodeURIComponent("/Users/me/Codex/report.md")}`,
+    )
+    expect(href("[a](/r/src/a.ts:12)")).toBe(`rove://file/${encodeURIComponent("/r/src/a.ts")}`)
+    expect(href("[a](/r/src/a.ts:12:4)")).toBe(`rove://file/${encodeURIComponent("/r/src/a.ts")}`)
+    expect(href("[a](/r/src/a.ts#L12-L20)")).toBe(`rove://file/${encodeURIComponent("/r/src/a.ts")}`)
+    expect(href("[n](</Users/me/my file.md>)")).toBe(`rove://file/${encodeURIComponent("/Users/me/my file.md")}`)
+  })
+  test("a protocol-relative or relative target stays text", () => {
+    expect(href("[x](//evil.example/a)")).toBeNull()
+    expect(href("[x](docs/a.md)")).toBeNull()
+  })
+})

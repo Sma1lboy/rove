@@ -13,7 +13,7 @@ const HELD = /\uE000(\d+)\uE001/g
 const holder = (held: string[], text: string): string => `\uE000${held.push(text) - 1}\uE001`
 const DEST = String.raw`(?:[^()\s]|\([^()\s]*\))*`
 const LINK = new RegExp(
-  String.raw`!?\[([^\[\]]*(?:\[[^\[\]]*\][^\[\]]*)*)\]\(\s*<?${DEST}>?(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)`,
+  String.raw`!?\[([^\[\]]*(?:\[[^\[\]]*\][^\[\]]*)*)\]\(\s*(?:<[^<>\n]*>|${DEST})(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)`,
   "g",
 )
 const CUT_TARGET = /(?<![\w/])!?\[([^\[\]]*)\]\([^)]*$/
