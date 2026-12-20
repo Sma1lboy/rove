@@ -70,6 +70,27 @@ test("each kind resolves from what the page already holds; an unknown kind or id
   expect(html).toContain("</button> x y</p>")
 })
 
+test("a link to a file on this computer opens it when a session holds it, otherwise shows its name and copies the path", () => {
+  const html = render(
+    "[本地完整报告](/Users/me/Documents/Codex/report.md) [a.ts](/r/rove-wt/src/a.ts:12) [n](</r/rove-wt/my notes.md>) [gone](/r/rove-wt/no/such.md)",
+  )
+  expect(html).not.toContain("](")
+  expect(html).not.toContain("<a")
+  expect(html.match(/data-mention="file"/g)?.length).toBe(4)
+  expect(html).toContain(">report.md</span>")
+  expect(html).toContain("Click to copy the path")
+  expect(html).toContain(`title="/r/rove-wt/src/a.ts"`)
+  expect(html).toContain(`title="/r/rove-wt/my notes.md"`)
+  expect(html).toContain(`title="/r/rove-wt/no/such.md"`)
+})
+
+test("outside a chat with sessions, a link to a file on this computer is just its words, never a link", () => {
+  const html = renderToStaticMarkup(<MarkdownView source="see [本地完整报告](/Users/me/Documents/report.md)" />)
+  expect(html).toContain("see 本地完整报告")
+  expect(html).not.toContain("<a")
+  expect(html).not.toContain("/Users/me")
+})
+
 test("outside a chat with sessions, a session link degrades to its title, never a dead link", () => {
   const html = renderToStaticMarkup(<MarkdownView source={`see [pop-in audit](rove://session/${ID})`} />)
   expect(html).toContain("pop-in audit")

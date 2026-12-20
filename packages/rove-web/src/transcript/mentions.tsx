@@ -7,7 +7,9 @@ import { openFile } from "../panels/panel-state.ts"
 import { prEntries, prRepo } from "../review/pr-chip.tsx"
 import { followLinkTo } from "../shell/nav-history.ts"
 import { openClaimDialog } from "../shell/open-actions.ts"
+import { toast } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
+import { writeClipboard } from "../ui/copy-button.tsx"
 import { Mark } from "../ui/glyph.tsx"
 import { Icon } from "../ui/icon.tsx"
 import { PR_LIST_GLYPH } from "../ui/rail.ts"
@@ -68,6 +70,11 @@ function fileHome(path: string, tasks: readonly TaskRow[], here?: string): { tas
   return best
 }
 
+async function copyPath(path: string): Promise<void> {
+  if (await writeClipboard(path)) toast(t("menu.copied", { text: path }))
+  else toast(t("menu.copyFailed"), "error")
+}
+
 const MENTIONS: Readonly<Record<string, MentionKind>> = {
   session: {
     render: (id, { rows, model }) =>
@@ -106,7 +113,18 @@ const MENTIONS: Readonly<Record<string, MentionKind>> = {
     render: (id, { rows, model, taskId }) => {
       const path = id.startsWith("/") ? id : `/${id}`
       const home = fileHome(path, rows?.tasks ?? [], taskId)
-      if (!home) return null
+      const label = path.split("/").pop() || path
+      if (!home) {
+        return (
+          <Badge
+            kind="file"
+            title={t("transcript.mentionFileElsewhere", { path })}
+            onClick={() => void copyPath(path)}
+            lead={<Mark is="file" />}
+            label={label}
+          />
+        )
+      }
       return (
         <Badge
           kind="file"
@@ -116,7 +134,7 @@ const MENTIONS: Readonly<Record<string, MentionKind>> = {
             openFile(home.task.id, home.rel)
           }}
           lead={<Mark is="file" />}
-          label={path.split("/").pop() ?? path}
+          label={label}
         />
       )
     },

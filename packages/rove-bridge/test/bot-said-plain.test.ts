@@ -82,3 +82,11 @@ test("lines saved before this change are cleaned once when loaded, new lines are
   }
   expect(rows.map((r) => r.botSaid?.text)).toEqual(["改完了。 PR: #101…", "数组 arr[0 和 src/**…", "- `**b**` [x](y)"])
 })
+
+test("a link to a file on this computer shows only its words, whichever way the path is written", () => {
+  expect(
+    said(
+      "[本地完整报告](/Users/me/Documents/report.md) [a.ts](/r/src/a.ts:12) [notes](</Users/me/my notes.md>) [shot](/Users/me/live-440-after.png)",
+    ),
+  ).toBe("本地完整报告 a.ts notes shot")
+})

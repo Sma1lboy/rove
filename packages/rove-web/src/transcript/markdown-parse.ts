@@ -23,7 +23,13 @@ export type Block =
   | { readonly t: "table"; readonly rows: readonly (readonly (readonly Inline[])[])[] }
   | { readonly t: "hr" }
 
-const LINK = /^\[([^\]\n]+)\]\((https?:\/\/[^\s)]+|rove:\/\/[a-z]+\/[^\s)]+)\)/
+const LINK = /^\[([^\]\n]+)\]\((https?:\/\/[^\s)]+|rove:\/\/[a-z]+\/[^\s)]+|\/(?!\/)[^\s)]+|<\/(?!\/)[^<>\n]+>)\)/
+const LINE_SUFFIX = /(?::\d+){1,2}$|#L\d+(?:-L?\d+)?$/
+
+const linkHref = (target: string): string => {
+  const path = target.replace(/^<|>$/g, "")
+  return path.startsWith("/") ? `rove://file/${encodeURIComponent(path.replace(LINE_SUFFIX, ""))}` : path
+}
 const BARE_URL = /^https?:\/\/[^\s<>)\]]+/
 const WORD = /[\p{L}\p{N}]/u
 
@@ -67,7 +73,7 @@ export function parseInline(text: string): Inline[] {
       const m = LINK.exec(rest)
       if (m) {
         flush()
-        out.push({ t: "link", href: m[2] as string, c: parseInline(m[1] as string) })
+        out.push({ t: "link", href: linkHref(m[2] as string), c: parseInline(m[1] as string) })
         i += m[0].length
         continue
       }
