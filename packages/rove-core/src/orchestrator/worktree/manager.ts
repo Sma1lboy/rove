@@ -133,9 +133,12 @@ export class GitWorktreeManager implements WorktreeManager {
     baseRef?: string
     onProgress?: (percent: number) => void
     pooled?: boolean
+    root?: "projects"
   }): Promise<WorktreeInfo> {
     const basePath = this.execDeps.remoteBasePath(args.repo)
-    const target = basePath ? remoteWorktreePathFor(basePath, args.slug) : worktreePathFor(args.repo, args.slug)
+    const target = basePath
+      ? remoteWorktreePathFor(basePath, args.slug)
+      : worktreePathFor(args.repo, args.slug, args.root)
     const ctx = this.ctxFor(args.repo)
     const pooled = args.pooled === true && !ctx.remote && !ctx.exec.isRemote
     if (pooled && (await this.pool.claim({ repo: args.repo, target, branch: args.branch, baseRef: args.baseRef }))) {

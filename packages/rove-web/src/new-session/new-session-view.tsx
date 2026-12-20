@@ -257,11 +257,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
               busy={busy}
               onLater={canSchedule ? (at) => void start(at) : undefined}
               onInvalid={setError}
-              agentPlace={
-                remote
-                  ? { machine: machineName, there: engineThere, locked: at_.relayed, onPick: at_.setEngineThere }
-                  : undefined
-              }
+              agentPlace={remote ? { machine: machineName, there: engineThere, onPick: at_.setEngineThere } : undefined}
             />
           </AdvancedOptions>
         )}

@@ -1,6 +1,5 @@
 import { argvToParams } from "@sma1lboy/rove-api/cli/api/invoke.ts"
 import { AUTO_MACHINE } from "@sma1lboy/rove-core/machines/forward.ts"
-import { getMachine, isRelayMachine } from "@sma1lboy/rove-core/machines/registry.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { MULTI_REPO_CAP } from "@sma1lboy/rove-daemon/task-tree"
 import { BridgeError, optBool, optInt } from "../../transport/protocol.ts"
@@ -93,9 +92,7 @@ async function resolveSpawnPlan(raw: Args, ctx: OpContext) {
     throw new BridgeError("BAD_ARGS", "a multi-repo task must keep every repo on this machine")
 
   const parallel = count !== undefined || agentsGiven
-  const relayed = machine !== undefined && machine !== AUTO_MACHINE && isRelayMachine(getMachine(machine) ?? {})
-  const there =
-    machine !== undefined && (optBool(args, "engineThere") === true || parallel || relayed) ? machine : undefined
+  const there = machine !== undefined && (optBool(args, "engineThere") === true || parallel) ? machine : undefined
   if (count !== undefined && agentsGiven) throw new BridgeError("BAD_ARGS", "count and agents are exclusive")
   const noWorktree = optBool(args, "noWorktree") === true
   if (noWorktree && (!machine || there || clone || branch || baseBranch)) {

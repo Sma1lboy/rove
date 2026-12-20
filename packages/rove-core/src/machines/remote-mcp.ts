@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { type MachineMcp, getMachine } from "@sma1lboy/rove-core/machines/registry.ts"
+import { type MachineMcp, getMachine, isRelayMachine } from "@sma1lboy/rove-core/machines/registry.ts"
 import { machineSshArgs } from "@sma1lboy/rove-core/machines/ssh-args.ts"
 
 export interface ForwardedMcp {
@@ -41,7 +41,8 @@ export function forwardedMcp(machine: string, servers: readonly MachineMcp[]): F
 }
 
 export function machineMcp(machine: string): ForwardedMcp[] {
-  return forwardedMcp(machine, getMachine(machine)?.mcp ?? [])
+  const config = getMachine(machine)
+  return config && !isRelayMachine(config) ? forwardedMcp(machine, config.mcp ?? []) : []
 }
 
 export function ensureMcpForwards(machine: string, forwards: readonly ForwardedMcp[]): ForwardedMcp[] {

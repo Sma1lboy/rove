@@ -7,6 +7,7 @@ import {
   defaultLocalWorktreesRoot,
   legacyLocalWorktreesRoot,
   managedWorktreeRootsFor as managedWorktreeRootsForBase,
+  projectsWorktreesRoot,
   repoWorktreeDirName,
   worktreeRootFor as worktreeRootForBase,
 } from "@sma1lboy/rove-daemon/daemon/worktree-paths"
@@ -25,11 +26,11 @@ export function managedWorktreeRootsFor(repo: string): readonly string[] {
   return managedWorktreeRootsForBase(repo, getWorktreeBaseOverride(repo))
 }
 
-export function worktreePathFor(repo: string, slug: string): string {
+export function worktreePathFor(repo: string, slug: string, root?: "projects"): string {
   if (!slug || /[/\\\0]/.test(slug)) {
     throw new Error(`worktreePathFor: invalid slug: ${JSON.stringify(slug)}`)
   }
-  return path.join(worktreeRootFor(repo), slug)
+  return path.join(root ? path.join(projectsWorktreesRoot(), repoWorktreeDirName(repo)) : worktreeRootFor(repo), slug)
 }
 
 export async function listWorktreeDirNames(repo: string): Promise<string[]> {

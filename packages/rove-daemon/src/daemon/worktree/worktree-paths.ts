@@ -67,6 +67,10 @@ export function defaultLocalWorktreesRoot(): string {
   return path.join(resolveProductHomeDir(), ROVE_STATE_DIR_BASENAME, WORKTREE_ROOT_DIR)
 }
 
+export function projectsWorktreesRoot(): string {
+  return path.join(resolveProductHomeDir(), ROVE_STATE_DIR_BASENAME, "projects")
+}
+
 export function legacyLocalWorktreesRoot(): string {
   return path.join(preRenameStateDir(resolveProductHomeDir()), WORKTREE_ROOT_DIR)
 }
@@ -87,6 +91,7 @@ export function managedWorktreeRootsFor(repo: string, override: string | null): 
     ...new Set([
       worktreeRootFor(repo, override),
       path.join(defaultLocalWorktreesRoot(), dirName),
+      path.join(projectsWorktreesRoot(), dirName),
       path.join(legacyLocalWorktreesRoot(), dirName),
       ...REPO_LOCAL_MANAGED_WORKTREE_ROOT_SUBPATHS.map((subpath) => path.join(repo, subpath)),
     ]),

@@ -7,17 +7,40 @@ import type { MachineConfig } from "../registry.ts"
 import { localDaemonSocketPath, localPtySocketPath, machineSocketDir } from "../ssh-args.ts"
 import { daemonAnswers } from "../stdio-forward.ts"
 import { readLink } from "./store.ts"
-import { DATA_CHUNK, type LinkFrame, type StreamKind, clientUrl, heartbeat, openSocket, wireMessage } from "./wire.ts"
+import {
+  DATA_CHUNK,
+  type ExecRequest,
+  type LinkFrame,
+  type StreamKind,
+  clientUrl,
+  heartbeat,
+  openSocket,
+  wireMessage,
+} from "./wire.ts"
 
 const READY_TIMEOUT_MS = 20_000
 const HIGH_WATER = 4 * 1024 * 1024
 const IDLE_CLOSE_MS = 1_500
+const EXEC_FAILED = 255
+
+export interface ExecHandlers {
+  readonly data: (chunk: Buffer, stderr: boolean) => void
+  readonly exit: (code: number, why?: string) => void
+}
+
+export interface ExecControl {
+  write(chunk: Buffer): void
+  end(): void
+  kill(): void
+  congested(): boolean
+}
 
 export class RelayLink {
   private ws: WebSocket | null = null
   private session: E2ESession | null = null
   private ready: Promise<boolean> | null = null
   private readonly streams = new Map<number, Socket>()
+  private readonly execs = new Map<number, ExecHandlers>()
   private nextSid = 1
   private forgot: (() => void) | null = null
   private idle: ReturnType<typeof setTimeout> | null = null
@@ -69,12 +92,19 @@ export class RelayLink {
         this.ready = null
         for (const local of this.streams.values()) local.destroy()
         this.streams.clear()
+        this.failExecs()
       })
     })
   }
 
   private onFrame(frame: LinkFrame): void {
-    if (frame.t === "forgot") this.forgot?.()
+    const exec = "sid" in frame ? this.execs.get(frame.sid) : undefined
+    if (exec && frame.t === "d") exec.data(Buffer.from(frame.b, "base64"), frame.c === 2)
+    else if (exec && frame.t === "x") {
+      this.execs.delete(frame.sid)
+      exec.exit(frame.code ?? EXEC_FAILED, frame.e)
+      this.closeWhenIdle()
+    } else if (frame.t === "forgot") this.forgot?.()
     else if (frame.t === "d") this.streams.get(frame.sid)?.write(Buffer.from(frame.b, "base64"))
     else if (frame.t === "x") {
       const local = this.streams.get(frame.sid)
@@ -107,11 +137,48 @@ export class RelayLink {
     local.resume()
   }
 
+  private failExecs(): void {
+    const running = [...this.execs.values()]
+    this.execs.clear()
+    for (const exec of running) exec.exit(EXEC_FAILED, "the relay link dropped before the command finished")
+  }
+
+  async exec(req: ExecRequest, on: ExecHandlers): Promise<ExecControl> {
+    const session = (await this.connect()) ? this.session : null
+    const off: ExecControl = { write: () => {}, end: () => {}, kill: () => {}, congested: () => false }
+    if (!session) {
+      on.exit(EXEC_FAILED, "that computer does not answer through the relay")
+      return off
+    }
+    const sid = this.nextSid++
+    if (this.idle) clearTimeout(this.idle)
+    this.idle = null
+    this.execs.set(sid, on)
+    const send = (frame: LinkFrame): void => {
+      if (this.execs.get(sid) === on) void session.sendFrame(frame)
+    }
+    send({ t: "open", sid, k: "exec", x: req })
+    return {
+      write: (chunk) => {
+        for (let at = 0; at < chunk.length; at += DATA_CHUNK) {
+          send({ t: "d", sid, b: chunk.subarray(at, at + DATA_CHUNK).toString("base64") })
+        }
+      },
+      end: () => send({ t: "eof", sid }),
+      kill: () => {
+        send({ t: "x", sid })
+        this.execs.delete(sid)
+        this.closeWhenIdle()
+      },
+      congested: () => (this.ws?.bufferedAmount ?? 0) >= HIGH_WATER,
+    }
+  }
+
   private closeWhenIdle(): void {
-    if (this.streams.size > 0 || this.idle) return
+    if (this.streams.size > 0 || this.execs.size > 0 || this.idle) return
     this.idle = setTimeout(() => {
       this.idle = null
-      if (this.streams.size === 0) this.close()
+      if (this.streams.size === 0 && this.execs.size === 0) this.close()
     }, IDLE_CLOSE_MS)
   }
 
@@ -147,6 +214,7 @@ export class RelayLink {
     this.ready = null
     for (const local of this.streams.values()) local.destroy()
     this.streams.clear()
+    this.failExecs()
     sock?.close(1000)
   }
 }

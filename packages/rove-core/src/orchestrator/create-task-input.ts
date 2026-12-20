@@ -15,6 +15,7 @@ export interface CreateTaskInput {
   readonly baseRef?: string
   readonly extraRepos?: readonly ExtraRepoInput[]
   readonly worktreeName?: string
+  readonly worktreeRoot?: "projects"
   readonly vendor?: VendorId
   readonly command?: string
   readonly modelEffort?: string

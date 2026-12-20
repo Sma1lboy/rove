@@ -3,7 +3,7 @@ name: rove
 description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use inside a Rove session ($ROVE_TASK_ID set) whenever opening, previewing, inspecting, or verifying a localhost dev server, web page, dashboard, or UI change — prefer Rove's side-panel Browser (`rove api web` in Desktop or `rove api panel-show --view browser` in Web) so the user can watch live and hand off logins or markup. Also use when asked to build or change a Rove mod (模组): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also use when asked to change how Rove looks (外观, 主题, a theme, "make Rove cyberpunk"): write the theme and switch Rove to it in the same turn. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 198 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
+<!-- rove-skill-version: 199 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
 
 # Rove shell control
 
@@ -229,4 +229,6 @@ Sections of [`references/api-flags.md`](references/api-flags.md):
 | make, rename, move, land or close a task | create / edit / lifecycle |
 | materialize or adopt a checkout | worktree |
 | which engines exist, report a Rove problem | discover / feedback |
+| work on another computer (`rove machine list` names them) | `add --machine <alias>` in create: your engine stays here, the worktree and `rx '<command>'` are there |
+| run one command or move a file on another computer | not a verb: `rove machine exec [--cwd <dir>] [--timeout <s>] <alias> '<command>'` passes stdin, stdout, stderr and the exit code through (255 = Rove's own failure, reason on stderr; after "the relay link dropped" the command may have run, so check before retrying) |
 | an error code came back | Error codes |

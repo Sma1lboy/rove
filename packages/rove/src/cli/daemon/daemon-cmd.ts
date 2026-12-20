@@ -200,14 +200,17 @@ async function startRelayHost(
   onChange: () => void,
 ): Promise<{ stop(): void; keepAlive(): boolean } | null> {
   try {
-    const [{ startMachineRelayHost }, { relayGate }, { defaultPtyHostSocketPath }] = await Promise.all([
-      import("@sma1lboy/rove-core/machines/relay/host.ts"),
-      import("../../machines/relay-gate.ts"),
-      import("@sma1lboy/rove-daemon/daemon/paths"),
-    ])
+    const [{ startMachineRelayHost }, { relayGate }, { defaultPtyHostSocketPath }, { ensurePtyHostReachable }] =
+      await Promise.all([
+        import("@sma1lboy/rove-core/machines/relay/host.ts"),
+        import("../../machines/relay-gate.ts"),
+        import("@sma1lboy/rove-daemon/daemon/paths"),
+        import("@sma1lboy/rove-daemon/client/pty-process"),
+      ])
     return startMachineRelayHost({
       daemonSocket: socketPath,
       ptySocket: defaultPtyHostSocketPath(),
+      ensurePty: ensurePtyHostReachable,
       authorize: relayGate(),
       log: (line) => logDaemonInfo("machine-relay", line),
       onChange,

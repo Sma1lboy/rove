@@ -41,6 +41,7 @@ const DAEMON: Readonly<Record<string, string>> = {
   "automation.runs": "read",
   "task.create": "create",
   "task.spawn": "create",
+  "task.openDir": "create",
   "project.ensure": "create",
   "task.ensureWorktree": "create",
   "attachment.append": "create",
@@ -71,6 +72,7 @@ const DAEMON: Readonly<Record<string, string>> = {
   "pendingStart.retry": "drive",
   "pr.rerunFailedChecks": "drive",
   "task.rename": "edit",
+  "task.worktreeOnly": "edit",
   "task.setBranch": "edit",
   "task.pin": "edit",
   "task.keep": "edit",
@@ -157,7 +159,7 @@ const CHANNELS: ReadonlySet<string> = new Set([
 
 export function relayGate(denied: () => readonly string[] = deniedClasses): RelayAuthorize {
   return ({ stream, name, payload }) => {
-    const cls = (stream === "pty" ? PTY : DAEMON)[name]
+    const cls = stream === "exec" ? "terminals" : (stream === "pty" ? PTY : DAEMON)[name]
     if (cls === undefined) return { refused: `"${name}" is not available to machines paired through the relay` }
     if (cls !== "api" && denied().includes(cls)) {
       return {

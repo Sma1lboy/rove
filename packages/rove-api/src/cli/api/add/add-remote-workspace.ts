@@ -2,8 +2,9 @@ import { remoteNotesFiles } from "@sma1lboy/rove-core/engine/engine-spec.ts"
 import { homeDir } from "@sma1lboy/rove-core/env.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { forwardVerb, machineRequest, requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
-import { type MachineEntry, refuseSshOnRelay } from "@sma1lboy/rove-core/machines/registry.ts"
-import { forwardedMcp } from "@sma1lboy/rove-core/machines/remote-mcp.ts"
+import type { MachineEntry } from "@sma1lboy/rove-core/machines/registry.ts"
+import { machineExecArgv } from "@sma1lboy/rove-core/machines/relay/exec-shim.ts"
+import { machineMcp } from "@sma1lboy/rove-core/machines/remote-mcp.ts"
 import {
   createRemoteLink,
   readRemoteWorkspace,
@@ -12,7 +13,6 @@ import {
   removeRemoteLink,
 } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { NO_GITHUB_IN_SANDBOX, e2bStatus } from "@sma1lboy/rove-core/machines/sandbox.ts"
-import { machineSshArgs } from "@sma1lboy/rove-core/machines/ssh-args.ts"
 import { isWindowsPath } from "@sma1lboy/rove-core/machines/windows-remote.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import type { ApiParams, SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
@@ -53,7 +53,6 @@ export async function addOnMachine(ctx: VerbContext, alias: string, forced: ApiP
   const repos = args.list("repo")
   const prompt = args.promptText()
   const entry = requireMachine(alias)
-  refuseSshOnRelay(entry, "--workspace-on (the agent here, its files on that machine)")
   const title = args.str("title") || (prompt ? deriveTitleFromPrompt(prompt) : "")
   const pass = (flag: string): ApiParams => {
     const value = args.str(flag)
@@ -83,10 +82,10 @@ export async function addOnMachine(ctx: VerbContext, alias: string, forced: ApiP
         ...(there.task.repoId ? { repoId: there.task.repoId } : {}),
       },
       repo: there.task.repo,
-      sshArgv: machineSshArgs(alias, entry),
+      sshArgv: machineExecArgv(alias, entry),
       ...(entry.loginPath ? { loginPath: entry.loginPath } : {}),
       engineNotes: remoteNotesFiles(),
-      mcp: forwardedMcp(alias, entry.mcp ?? []).map((f) => f.server),
+      mcp: machineMcp(alias).map((f) => f.server),
     })
   } catch (err) {
     await undo()
