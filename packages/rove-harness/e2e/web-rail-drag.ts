@@ -270,6 +270,108 @@ try {
     await writes(from),
   )
   await refresh(sub)
+  await page.waitForTimeout(500)
+
+  await page.setViewportSize({ width: 1440, height: 420 })
+  await page.waitForTimeout(300)
+  const railBox = async () => {
+    const box = await page.locator("[data-rail-body]").boundingBox()
+    if (!box) throw new Error("no rail")
+    return box
+  }
+  const scrollTop = () => page.evaluate(() => document.querySelector("[data-rail-body]")?.scrollTop ?? 0)
+  const scrollBy = (dy: number) =>
+    page.evaluate((d) => document.querySelector("[data-rail-body]")?.scrollBy(0, d), dy)
+  const group = () =>
+    page.evaluate(() => {
+      const ids = [...document.querySelectorAll("[data-rail-body] [data-row]")]
+        .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
+        .map((e) => e.getAttribute("data-row") as string)
+      return ids.slice(ids.indexOf("project:/work/payments-api") + 1, ids.indexOf("project:/work/marketing-site"))
+    })
+  const hold = async (until: () => Promise<boolean>) => {
+    for (let i = 0; i < 200 && !(await until()); i++) await page.waitForTimeout(25)
+  }
+  const rows = await group()
+  const first = rows[0] as string
+  const last = rows[rows.length - 1] as string
+  const firstTop = (await row(first).boundingBox())?.y ?? 0
+  await scrollBy(firstTop - (await railBox()).y - 50)
+  await page.waitForTimeout(200)
+  let rail = await railBox()
+  expect("the last row starts out of view", ((await row(last).boundingBox())?.y ?? 0) > rail.y + rail.height, last)
+
+  let start = await row(first).boundingBox()
+  if (!start) throw new Error(`no ${first}`)
+  from = await mark()
+  let top = await scrollTop()
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2)
+  await page.mouse.down()
+  for (let i = 1; i <= 5; i++) await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2 + i * 4)
+  await page.waitForTimeout(600)
+  expect("a drag in the middle of the list does not scroll it", (await scrollTop()) === top, { top, now: await scrollTop() })
+  await page.mouse.move(start.x + start.width / 2, rail.y + rail.height - 6, { steps: 8 })
+  await hold(async () => ((await row(last).boundingBox())?.y ?? 9999) + 32 < rail.y + rail.height - 90)
+  await page.mouse.move(start.x + start.width / 2, rail.y + rail.height - 80)
+  await page.waitForTimeout(300)
+  expect("holding at the bottom edge scrolls down", (await scrollTop()) > top, { top, now: await scrollTop() })
+  let target = await row(last).boundingBox()
+  if (!target) throw new Error(`no ${last}`)
+  await page.mouse.move(target.x + target.width / 2, target.y - 12, { steps: 4 })
+  await page.waitForTimeout(300)
+  target = (await row(last).boundingBox()) ?? target
+  await page.mouse.move(target.x + target.width / 2, target.y + 8)
+  await page.waitForTimeout(300)
+  await page.mouse.up()
+  await page.waitForTimeout(600)
+  let placed = await group()
+  let moves = (await writes(from)).filter((s) => s.op === "task.move")
+  expect("scrolled down, the row lands below one that was out of view", placed.indexOf(first) === placed.indexOf(last) + 1, placed)
+  expect(
+    "scrolled down, every step moves it down",
+    moves.length > 0 && moves.every((s) => s.args.taskId === first && s.args.direction === "down"),
+    moves,
+  )
+  await page.waitForTimeout(3500)
+
+  const again = await group()
+  const head = again[0] as string
+  const tail = again[again.length - 1] as string
+  await row(tail).evaluate((e) => e.scrollIntoView({ block: "end" }))
+  await scrollBy(50)
+  await page.waitForTimeout(200)
+  rail = await railBox()
+  expect("the first row is out of view", ((await row(head).boundingBox())?.y ?? 0) < rail.y, head)
+  start = await row(tail).boundingBox()
+  if (!start) throw new Error(`no ${tail}`)
+  from = await mark()
+  top = await scrollTop()
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2)
+  await page.mouse.down()
+  for (let i = 1; i <= 5; i++) await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2 - i * 4)
+  await page.mouse.move(start.x + start.width / 2, rail.y + 6, { steps: 8 })
+  await hold(async () => ((await row(head).boundingBox())?.y ?? -9999) > rail.y + 90)
+  await page.mouse.move(start.x + start.width / 2, rail.y + 80)
+  await page.waitForTimeout(300)
+  expect("holding at the top edge scrolls up", (await scrollTop()) < top, { top, now: await scrollTop() })
+  target = await row(head).boundingBox()
+  if (!target) throw new Error(`no ${head}`)
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height + 12, { steps: 4 })
+  await page.waitForTimeout(300)
+  target = (await row(head).boundingBox()) ?? target
+  await page.mouse.move(target.x + target.width / 2, target.y + 6)
+  await page.waitForTimeout(300)
+  await page.mouse.up()
+  await page.waitForTimeout(600)
+  placed = await group()
+  moves = (await writes(from)).filter((s) => s.op === "task.move")
+  expect("scrolled up, the row lands above one that was out of view", placed.indexOf(tail) === placed.indexOf(head) - 1, placed)
+  expect(
+    "scrolled up, every step moves it up",
+    moves.length > 0 && moves.every((s) => s.args.taskId === tail && s.args.direction === "up"),
+    moves,
+  )
+  await page.setViewportSize({ width: 1440, height: 900 })
 
   await engines(failures)
   if (failures.length > 0) throw new Error(`rail drag:\n${failures.join("\n")}`)
@@ -319,5 +421,54 @@ async function engines(failures: string[]): Promise<void> {
   if (saves.length !== 1 || (saves[0]?.args.ids as string[]).slice(0, 2).join() !== swapped.split(",").slice(0, 2).join())
     failures.push(`engines save: ${JSON.stringify(saves)}`)
   await page.evaluate(`__roveDemo.load.set("live")`)
+  await context.close()
+  await engineEdge(failures)
+}
+
+async function engineEdge(failures: string[]): Promise<void> {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 240 } })
+  const page: Page = await context.newPage()
+  page.setDefaultTimeout(10_000)
+  await page.addInitScript(spyOps)
+  await page.addInitScript(() => sessionStorage.setItem("rove.web.settings", JSON.stringify({ section: "engines" })))
+  await page.goto(`${origin}/demo.html`)
+  const list = page.locator("[data-engine-list] [data-engine]")
+  await list.nth(2).waitFor({ state: "attached" })
+  await page.waitForTimeout(800)
+  const ids = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>("[data-engine-list] [data-engine]")].map((e) => e.dataset.engine as string),
+  )
+  const box = async (i: number) => {
+    const b = await list.nth(i).boundingBox()
+    if (!b) throw new Error(`no engine ${i}`)
+    return b
+  }
+  const last = ids.length - 1
+  const view = page.viewportSize()?.height ?? 240
+  if ((await box(last)).y + 30 < view) failures.push("engines edge: the last engine starts in view")
+  const a = await box(0)
+  await page.mouse.move(a.x + 200, a.y + 20)
+  await page.mouse.down()
+  for (let i = 1; i <= 5; i++) await page.mouse.move(a.x + 200, a.y + 20 + i * 2)
+  await page.mouse.move(a.x + 200, view - 6, { steps: 8 })
+  for (let i = 0; i < 200 && (await box(last)).y + 62 > view - 90; i++) await page.waitForTimeout(25)
+  await page.mouse.move(a.x + 200, view - 120)
+  await page.waitForTimeout(300)
+  const z = await box(last)
+  await page.mouse.move(a.x + 200, z.y + z.height - 10, { steps: 3 })
+  await page.waitForTimeout(300)
+  const want = [...ids.slice(1), ids[0]].join()
+  const now = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>("[data-engine-list] [data-engine]")]
+      .sort((x, y) => x.getBoundingClientRect().top - y.getBoundingClientRect().top)
+      .map((e) => e.dataset.engine)
+      .join(),
+  )
+  await page.mouse.up()
+  await page.waitForTimeout(300)
+  if (now !== want) failures.push(`engines edge preview before letting go: ${now} (want ${want})`)
+  const saves = await page.evaluate(() => (Reflect.get(window, "__sent") as Sent[]).filter((s) => s.op === "engine.setOrder"))
+  if (saves.length !== 1 || (saves[0]?.args.ids as string[]).join() !== want)
+    failures.push(`engines edge save: ${JSON.stringify(saves)}`)
   await context.close()
 }
