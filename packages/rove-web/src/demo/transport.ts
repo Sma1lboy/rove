@@ -258,7 +258,7 @@ const KEPT_PREFIXES = [
   "rove.web.engines",
 ]
 const held: { send: () => void; fail: () => void }[] = []
-const reads = { count: 0 }
+const reads = { count: 0, at: {} as Record<string, number> }
 const loadWatchers = new Set<() => void>()
 
 export const demoLoad = {
@@ -319,7 +319,10 @@ class DemoSocket {
 
   send(data: string): void {
     const { id, op, args } = JSON.parse(data) as { id: number; op: string; args?: Obj }
-    if (op === "output.read") reads.count++
+    if (op === "output.read") {
+      reads.count++
+      reads.at[String(args?.taskId)] = performance.now()
+    }
     if (op === "task.openScratch" && args?.title === "Review checkout") {
       const error = { code: "SESSION_FAILED", message: "Engine unavailable" }
       queueMicrotask(() => this.onmessage?.({ data: JSON.stringify({ id, ok: false, error }) }))

@@ -1,5 +1,6 @@
 import { resolve } from "node:path"
 import { type Page, chromium } from "@playwright/test"
+import { FRESH_WARM_MS } from "../../rove-web/src/lib/transcript-cache.ts"
 import { botClear } from "./web-bot-clear.ts"
 import { botQuiet } from "./web-bot-quiet.ts"
 import { groupFind } from "./web-group-find.ts"
@@ -117,6 +118,10 @@ async function longChat(): Promise<void> {
   await open(page, "Alfred")
   await page.getByText("退款回调的测试").first().waitFor()
   await replies(page, "hold")
+  await page.waitForFunction(
+    (fresh) => performance.now() - (Reflect.get(window, "__roveDemo").reads.at["B-MOMO"] ?? 0) > fresh,
+    FRESH_WARM_MS,
+  )
   const asked = await reads()
   await watch(page, chat)
   await open(page, "Yuzu")
