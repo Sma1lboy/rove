@@ -11,7 +11,7 @@ import { nextKeepAliveTasks } from "../src/panels/side-panel.tsx"
 import { draftKey, getDraft, setDraft } from "../src/terminal/composer/term-drafts.ts"
 import { type TermControl, registerTerm } from "../src/terminal/term-control.ts"
 import { setChatMode } from "../src/transcript/chat-mode.ts"
-import { handleLocalBrowserClick, isLocalBrowserHref } from "../src/transcript/markdown-body.tsx"
+import { handleLocalBrowserClick, isLocalBrowserHref } from "../src/transcript/markdown/markdown-body.tsx"
 import { activeStream } from "../src/ui.ts"
 
 afterEach(() => {

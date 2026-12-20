@@ -1,2 +1,2 @@
 [test]
-preload = ["../../scripts/strip-rove-session-env.mjs"]
+preload = ["../../scripts/strip-rove-session-env.mjs", "./test/preload-markdown.ts"]

@@ -78,7 +78,7 @@ export default defineConfig({
       output: {
         codeSplitting: {
           groups: [
-            { name: "vendor", test: /node_modules\/(?:\.bun\/)?(react|react-dom|scheduler)/, priority: 30 },
+            { name: "vendor", test: /node_modules\/(?:\.bun\/)?(react|react-dom|scheduler)[@/]/, priority: 30 },
             { name: "shared", tags: ["$initial"], minShareCount: 2, priority: 10 },
           ],
         },
