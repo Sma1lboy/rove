@@ -20,6 +20,28 @@ export const EXEC_USAGE = [
   "                          --cwd is a directory there (default: its home); -t gives the command a terminal",
 ]
 
+const EXEC_SYNOPSIS = `${CLI} [-t] [--cwd <dir>] [--timeout <seconds>] <alias> <command>`
+
+const EXEC_HELP = `usage: ${EXEC_SYNOPSIS}
+
+Run a shell command on <alias> as its user. stdin, stdout, stderr and the exit code pass through.
+
+  -t                   give the command a terminal (not with --timeout)
+  --cwd <dir>          a directory on that machine (default: its home)
+  --timeout <seconds>  end the command after this long; exit code 124
+  -h, --help           show this help
+
+Options go before <alias>; everything after it is the command, so its own flags reach it.
+Exit code 255: the command never ran, or the link dropped and the result is unknown.
+
+examples:
+  ${CLI} gpu 'git status --short'
+  ${CLI} --cwd /home/me/app --timeout 600 gpu 'bun test'
+  ${CLI} gpu 'cat > notes.txt' < notes.txt
+  ${CLI} gpu ls --help
+  ${CLI} -t gpu htop
+`
+
 interface ExecArgs {
   readonly tty: boolean
   readonly cwd?: string
@@ -33,7 +55,7 @@ function note(line: string): void {
   process.stderr.write(`${CLI}: ${line}\n`)
 }
 
-export function parseExecArgs(argv: readonly string[]): ExecArgs | string {
+export function parseExecArgs(argv: readonly string[]): ExecArgs | string | { readonly help: true } {
   const rest = [...argv]
   let tty = false
   let cwd: string | undefined
@@ -45,6 +67,7 @@ export function parseExecArgs(argv: readonly string[]): ExecArgs | string {
     const eq = flag.indexOf("=")
     const name = eq === -1 ? flag : flag.slice(0, eq)
     const value = (): string | undefined => (eq === -1 ? rest.shift() : flag.slice(eq + 1))
+    if (flag === "-h" || flag === "--help") return { help: true }
     if (name === "-t") tty = true
     else if (name === "--cwd") {
       cwd = value()
@@ -74,8 +97,12 @@ export function parseExecArgs(argv: readonly string[]): ExecArgs | string {
 export async function machineExec(argv: readonly string[]): Promise<number> {
   const args = parseExecArgs(argv)
   if (typeof args === "string") {
-    note(`${args}\nusage: ${CLI} [-t] [--cwd <dir>] [--timeout <seconds>] <alias> <command>`)
+    note(`${args}\nusage: ${EXEC_SYNOPSIS}`)
     return OWN_FAILURE
+  }
+  if ("help" in args) {
+    process.stdout.write(EXEC_HELP)
+    return 0
   }
   const config = getMachine(args.alias)
   if (!config) {
