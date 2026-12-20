@@ -44,6 +44,7 @@ export class RelayLink {
   private nextSid = 1
   private forgot: (() => void) | null = null
   private idle: ReturnType<typeof setTimeout> | null = null
+  idleCloseMs = IDLE_CLOSE_MS
 
   constructor(
     private readonly server: string,
@@ -179,7 +180,7 @@ export class RelayLink {
     this.idle = setTimeout(() => {
       this.idle = null
       if (this.streams.size === 0 && this.execs.size === 0) this.close()
-    }, IDLE_CLOSE_MS)
+    }, this.idleCloseMs)
   }
 
   private throttle(local: Socket): void {
@@ -235,18 +236,23 @@ export async function ensureRelayForwards(
   config: MachineConfig,
   home = homeDir(),
   signal?: AbortSignal,
+  idleCloseMs?: number,
 ): Promise<boolean> {
   const key = `${home}\n${alias}`
   const creds = config.relay ? readLink(config.relay.id, home) : null
   const owner = creds && config.relay ? `${config.relay.id}\n${creds.server}\n${creds.secret}` : ""
   const daemonPath = localDaemonSocketPath(alias, home, config)
   const held = forwards.get(key)
-  if (held && held.owner === owner) return daemonAnswers(daemonPath, signal)
+  if (held && held.owner === owner) {
+    if (idleCloseMs) held.link.idleCloseMs = idleCloseMs
+    return daemonAnswers(daemonPath, signal)
+  }
   if (held) stopRelayForwards(alias, home)
   if (!creds) return false
   mkdirSync(machineSocketDir(alias, home), { recursive: true, mode: 0o700 })
   removeOwnSocketsOnExit()
   const link = new RelayLink(creds.server, creds.secret)
+  if (idleCloseMs) link.idleCloseMs = idleCloseMs
   const paths = [daemonPath, localPtySocketPath(alias, home, config)]
   const servers: Server[] = []
   forwards.set(key, { link, servers, paths, owner })

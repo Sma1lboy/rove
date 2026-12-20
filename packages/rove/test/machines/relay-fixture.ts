@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import { type WebSocket, WebSocketServer } from "ws"
 
-export function startRelay(): Promise<{ url: string; close(): void }> {
+export function startRelay(): Promise<{ url: string; close(): void; dialed(): number }> {
   const agents = new Map<string, WebSocket>()
   const clients = new Map<string, { ws: WebSocket; th: string }>()
   let next = 0
@@ -49,7 +49,7 @@ export function startRelay(): Promise<{ url: string; close(): void }> {
   return new Promise((resolve) =>
     wss.on("listening", () => {
       const port = (wss.address() as { port: number }).port
-      resolve({ url: `http://127.0.0.1:${port}`, close: () => wss.close() })
+      resolve({ url: `http://127.0.0.1:${port}`, close: () => wss.close(), dialed: () => next })
     }),
   )
 }
