@@ -30,6 +30,7 @@ export const Rise = createContext(false)
 
 export const MentionsContext = createContext<((href: string) => ReactNode | null) | null>(null)
 export const LocalLinkContext = createContext<((href: string) => boolean) | null>(null)
+export const ImagesContext = createContext<((href: string, fallback: ReactNode) => ReactNode | null) | null>(null)
 
 export function isLocalBrowserHref(href: string): boolean {
   try {

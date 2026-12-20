@@ -1,45 +1,60 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
+import {
+  type MouseEvent,
+  type ReactNode,
+  lazy,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react"
+import { requireChunk } from "../desktop/version-reload.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { LEAVE_MS, closeDialog, dialog } from "../ui.ts"
+import { dialog } from "../ui.ts"
 import { Button } from "../ui/button.tsx"
 import { Icon } from "../ui/icon.tsx"
 import * as s from "../ui/transcript.ts"
-import { type ImageLoader, imageLoaderFor } from "./transcript-image-store.ts"
+import { type ImageRead, findScrollContainer, imageLoaderFor } from "./transcript-image-store.ts"
 
-const RELEASE_GRACE_MS = LEAVE_MS + 100
+const ImageGallery = lazy(() => requireChunk(import("./image-gallery.tsx")).then((m) => ({ default: m.ImageGallery })))
 
-function ImageDialog({ loader, path, url, name }: { loader: ImageLoader; path: string; url: string; name: string }) {
-  useEffect(() => {
-    const release = loader.retain(path)
-    return () => {
-      setTimeout(release, RELEASE_GRACE_MS)
-    }
-  }, [loader, path])
-  useEffect(() => {
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== "Escape") return
-      e.preventDefault()
-      closeDialog()
-    }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [])
-  return (
-    <div className={s.CHAT_IMAGE_OVERLAY} onMouseDown={(e) => e.target === e.currentTarget && closeDialog()}>
-      <dialog open aria-label={name} className={s.CHAT_IMAGE_DIALOG}>
-        <img src={url} alt={name} className={s.CHAT_IMAGE_FULL} />
-      </dialog>
-    </div>
+export function openGallery(from: HTMLImageElement): void {
+  const scope = findScrollContainer(from) ?? document
+  const shown = [...scope.querySelectorAll<HTMLImageElement>("img[data-gallery]")].filter(
+    (img) => img === from || (img.complete && img.naturalWidth > 0),
   )
+  if (!shown.includes(from)) shown.splice(0, shown.length, from)
+  dialog.set(
+    <ImageGallery
+      slides={shown.map((img) => ({ src: img.currentSrc || img.src, alt: img.alt }))}
+      index={shown.indexOf(from)}
+    />,
+  )
+}
+
+export const openGalleryFrom = (e: MouseEvent<HTMLElement>) => {
+  const img = e.currentTarget.querySelector("img")
+  if (img) openGallery(img)
 }
 
 export function ImageRef({
   model,
   path,
+  read,
   large,
   tiny,
-}: { model: AppModel; path: string; large?: boolean; tiny?: boolean }) {
+  inline,
+  fallback,
+}: {
+  model: AppModel
+  path: string
+  read?: ImageRead
+  large?: boolean
+  tiny?: boolean
+  inline?: boolean
+  fallback?: ReactNode
+}) {
   useLocale()
   const loader = imageLoaderFor(model.client)
   const hostRef = useRef<HTMLElement | null>(null)
@@ -48,10 +63,13 @@ export function ImageRef({
   const getSnapshot = useCallback(() => loader.snapshot(path), [loader, path])
   const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 
-  useEffect(() => loader.mount(path, () => hostRef.current), [loader, path])
+  const readRef = useRef(read)
+  readRef.current = read
+  useEffect(() => loader.mount(path, () => hostRef.current, readRef.current), [loader, path])
 
   const name = path.split("/").pop() ?? path
   if (state.kind === "failed") {
+    if (fallback !== undefined) return fallback
     if (tiny) return null
     return (
       <span
@@ -78,7 +96,15 @@ export function ImageRef({
         ref={(el) => {
           hostRef.current = el
         }}
-        className={tiny ? s.CHAT_IMAGE_TINY : large ? s.CHAT_IMAGE_LARGE_LOADING : s.CHAT_IMAGE_LOADING}
+        className={
+          tiny
+            ? s.CHAT_IMAGE_TINY
+            : inline
+              ? s.CHAT_IMAGE_INLINE_LOADING
+              : large
+                ? s.CHAT_IMAGE_LARGE_LOADING
+                : s.CHAT_IMAGE_LOADING
+        }
         data-image-state="loading"
         aria-busy="true"
       />
@@ -91,24 +117,29 @@ export function ImageRef({
         hostRef.current = el
       }}
       variant="row"
-      className={s.CHAT_IMAGE_OPEN}
+      className={inline ? s.CHAT_IMAGE_INLINE_OPEN : s.CHAT_IMAGE_OPEN}
       title={name}
       data-image-state="ready"
-      onClick={() => dialog.set(<ImageDialog loader={loader} path={path} url={state.url} name={name} />)}
+      onClick={openGalleryFrom}
     >
       <img
         src={state.url}
         alt={name}
+        data-gallery={tiny ? undefined : ""}
         className={
           tiny
             ? s.CHAT_IMAGE_TINY
-            : large
+            : inline
               ? animated
-                ? s.CHAT_IMAGE_LARGE_READY
-                : s.CHAT_IMAGE_LARGE
-              : animated
-                ? s.CHAT_IMAGE_READY
-                : s.CHAT_IMAGE
+                ? s.CHAT_IMAGE_INLINE_READY
+                : s.CHAT_IMAGE_INLINE
+              : large
+                ? animated
+                  ? s.CHAT_IMAGE_LARGE_READY
+                  : s.CHAT_IMAGE_LARGE
+                : animated
+                  ? s.CHAT_IMAGE_READY
+                  : s.CHAT_IMAGE
         }
         onError={() => loader.markDecodeFailed(path, state.url)}
       />

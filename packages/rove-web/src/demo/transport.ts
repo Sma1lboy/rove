@@ -2,6 +2,7 @@ import fixture from "../../../rove-ios/Sources/RoveMobile/Demo/demo-fixture.json
 import { sessionStarting } from "../new-session/opening-session.ts"
 import type { RelayTransport } from "../relay/relay-transport.ts"
 import bots from "./bots-fixture.json"
+import { demoImageReply } from "./demo-images.ts"
 import { demoKanban } from "./group-archive.ts"
 import { demoGroups } from "./groups.ts"
 import { LONG_CHAT, longChatAdd, longChatRead, longChatSay, quietEnd, quietStart } from "./long-chat.ts"
@@ -160,6 +161,8 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   if (query.has("archive") && ["builtinMods.list", "repos.list", "issue.repos", "issue.list"].includes(op))
     return demoKanban(op, args) as unknown as Json
   if (op.startsWith("widgets.")) return demoWidgets(op, args) as unknown as Json
+  const image = demoImageReply(op, args)
+  if (image) return image
   if (op === "usage.stats") return demoUsageStats(now) as unknown as Json
   if (op === "tab.send" && /^\/clear\b/i.test(String(args.prompt ?? "").trim())) return { delivered: true }
   if (op === "tasks.tabs" && Array.isArray(args.taskIds)) {
@@ -255,7 +258,7 @@ const KEPT_PREFIXES = [
   "rove.web.engines",
 ]
 const held: { send: () => void; fail: () => void }[] = []
-const reads = { count: 0 }
+const reads = { count: 0, at: {} as Record<string, number> }
 const loadWatchers = new Set<() => void>()
 
 export const demoLoad = {
@@ -316,7 +319,10 @@ class DemoSocket {
 
   send(data: string): void {
     const { id, op, args } = JSON.parse(data) as { id: number; op: string; args?: Obj }
-    if (op === "output.read") reads.count++
+    if (op === "output.read") {
+      reads.count++
+      reads.at[String(args?.taskId)] = performance.now()
+    }
     if (op === "task.openScratch" && args?.title === "Review checkout") {
       const error = { code: "SESSION_FAILED", message: "Engine unavailable" }
       queueMicrotask(() => this.onmessage?.({ data: JSON.stringify({ id, ok: false, error }) }))
