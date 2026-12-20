@@ -1,7 +1,10 @@
-import { describe, expect, test } from "bun:test"
+import { beforeAll, describe, expect, test } from "bun:test"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { ReleaseNotes, parseReleaseNotes } from "../src/desktop/release-notes.tsx"
+import { markdownReady } from "../src/transcript/markdown/markdown-body.tsx"
+
+beforeAll(() => markdownReady)
 
 const body = `### Patch Changes
 

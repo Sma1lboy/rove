@@ -5,12 +5,11 @@ import {
   WEB_NOTE_CLIENTS,
   groupReleaseNotes,
 } from "@sma1lboy/rove-core/lib/release-note-clients.ts"
-import type { ReactNode } from "react"
 import { useLocale } from "../i18n/index.ts"
+import { MarkdownBody } from "../transcript/markdown/markdown-body.tsx"
 import {
   RELEASE_BUMP,
   RELEASE_BUMP_HEAD,
-  RELEASE_HEADING,
   RELEASE_MD,
   RELEASE_OTHER,
   RELEASE_OTHER_BODY,
@@ -50,29 +49,6 @@ export function parseReleaseNotes(body: string): Block[] {
     else push("para", line.trim())
   }
   return blocks.map((block) => (block.kind === "item" ? { ...block, text: trimEntry(block.text) } : block))
-}
-
-const INLINE = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|`([^`]+)`|\*\*([^*]+)\*\*/g
-
-export function inlineMarkdown(text: string): ReactNode[] {
-  const out: ReactNode[] = []
-  let at = 0
-  for (const match of text.matchAll(INLINE)) {
-    const start = match.index ?? 0
-    if (start > at) out.push(text.slice(at, start))
-    const [whole, label, url, code, bold] = match
-    if (label !== undefined && url !== undefined) {
-      out.push(
-        <a key={start} href={url} target="_blank" rel="noopener noreferrer">
-          {inlineMarkdown(label)}
-        </a>,
-      )
-    } else if (code !== undefined) out.push(<code key={start}>{code}</code>)
-    else if (bold !== undefined) out.push(<b key={start}>{bold}</b>)
-    at = start + whole.length
-  }
-  if (at < text.length) out.push(text.slice(at))
-  return out
 }
 
 export function ReleaseNotes({ body }: { body: string }) {
@@ -129,28 +105,13 @@ function GroupedSections({
 
 function NotesBlocks({ body }: { body: string }) {
   const blocks = parseReleaseNotes(body)
-  const out: ReactNode[] = []
-  let items: ReactNode[] = []
-  const flush = () => {
-    if (items.length > 0) out.push(<ul key={`ul-${out.length}`}>{items}</ul>)
-    items = []
-  }
-  for (const block of blocks) {
-    if (block.kind === "item") {
-      items.push(<li key={block.id}>{inlineMarkdown(block.text)}</li>)
-      continue
-    }
-    flush()
-    out.push(
-      block.kind === "heading" ? (
-        <h3 key={block.id} className={RELEASE_HEADING}>
-          {block.text}
-        </h3>
-      ) : (
-        <p key={block.id}>{inlineMarkdown(block.text)}</p>
-      ),
-    )
-  }
-  flush()
-  return out
+  const source = blocks
+    .map((block, i) => {
+      const line =
+        block.kind === "heading" ? `### ${block.text}` : block.kind === "item" ? `- ${block.text}` : block.text
+      const tight = block.kind === "item" && blocks[i - 1]?.kind === "item"
+      return i === 0 ? line : `${tight ? "\n" : "\n\n"}${line}`
+    })
+    .join("")
+  return <MarkdownBody source={source} />
 }
