@@ -136,6 +136,23 @@ export const MANIFEST: readonly Entry[] = [
     steps: [...open("Fix login redirect loop"), { click: { label: "Files" } }, { click: "README.md" }],
   },
   {
+    id: "html-preview-images",
+    caption: "An HTML file from Files, with its relative images",
+    on: ["desktop", "phone"],
+    steps: [{ click: "Fix login redirect loop" }, { click: { label: "Files" } }, { click: "docs" }, { click: "report.html" }, { wait: "Source" }],
+    phoneSteps: [
+      { click: "Fix login redirect loop" },
+      { wait: { css: '[aria-label^="Views"]' } },
+      { click: { css: '[aria-label^="Views"]' } },
+      { type: "" },
+      { click: "Files" },
+      { wait: "README.md" },
+      { click: "docs" },
+      { click: "report.html" },
+      { type: "" },
+    ],
+  },
+  {
     id: "panel-diff",
     caption: "Side panel: Diff",
     on: ["desktop", "phone"],
