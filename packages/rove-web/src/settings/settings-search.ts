@@ -187,6 +187,11 @@ function appearanceSettings(): WebSettingHit[] {
       hint: ts("general.railFoldHint"),
       keywords: ["rail", "sidebar", "fold", "collapse", "glyphs", "initials", "折叠"],
     }),
+    item("appearance", "appearance.railFoldShowsActive", t("settings.appearance.railFoldShowsActive"), {
+      groupLabel: gAppTasks,
+      hint: t("settings.appearance.railFoldShowsActiveNote"),
+      keywords: ["sidebar", "collapse", "fold", "running", "active", "侧栏", "折叠", "正在跑"],
+    }),
     item("appearance", "appearance.railGroup", t("settings.appearance.railGroup"), {
       groupLabel: gAppTasks,
       keywords: ["task list", "rail", "sidebar", "group", "project", "state", "任务列表"],

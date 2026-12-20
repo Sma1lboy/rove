@@ -1,6 +1,7 @@
 import { type DotLook, dotLook } from "@sma1lboy/rove-core/lib/status-dots.ts"
 import type { RowStatus, TabRow, TaskRow, TaskRowPr } from "rove-bridge/protocol"
 import type { MarkName } from "../ui/glyph.tsx"
+import type { TaskNavRow } from "./rail.ts"
 
 export type Tone = "accent" | "muted" | "attention" | "warning" | "success" | "info" | "ink"
 
@@ -30,6 +31,18 @@ export function statusMark(status: RowStatus | undefined): StatusMark {
   const look = dotLook(status)
   return { look, tone: LOOK_TONE[look] }
 }
+
+export const showsWhenFolded = (status: RowStatus | undefined): boolean => dotLook(status) !== "idle"
+
+export const keepsUnderFold =
+  (byId: ReadonlyMap<string, TaskRow>, openId: string | null | undefined) =>
+  (row: TaskNavRow): boolean =>
+    row.task.id === openId ||
+    showsWhenFolded(
+      row.fold?.collapsed
+        ? mostUrgentStatus([row.task, ...row.fold.descendantIds.flatMap((id) => byId.get(id) ?? [])])
+        : row.task.rowStatus,
+    )
 
 export function agentless(task: TaskRow, tabs: readonly TabRow[] | undefined): boolean {
   if (Object.values(task.tabStatus ?? {}).some((tab) => tab.engine)) return false

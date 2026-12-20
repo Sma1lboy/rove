@@ -23,6 +23,7 @@ Every key supported in `~/.config/rove/state.json`, with its valid values, defau
 | `appearance.statusMark` | `both` \| `engine` \| `dots` | `"both"` | Web: engine icon and/or status dots |
 | `appearance.statusGlyph` | `dots` \| `moon` | `"dots"` | Web: dot matrix or moon phase mark |
 | `appearance.sessionWave` | boolean | `true` | Web: opening wave on new sessions |
+| `appearance.railFoldShowsActive` | boolean | `true` | Web: a collapsed sidebar group still lists its sessions that aren't idle |
 | `appearance.monoFont` | font list (≤200 chars) | `""` | Web/Desktop terminal and code font |
 | `appearance.uiFont` | font list (≤200 chars) | `""` | Web/Desktop interface font |
 | `appearance.termFontSize` | integer `9`–`32` | `15` | Web/Desktop terminal font size (px) |

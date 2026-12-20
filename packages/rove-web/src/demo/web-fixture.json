@@ -91,6 +91,7 @@
       "statusMarkNoticeSeen": true,
       "statusGlyph": "dots",
       "sessionWave": true,
+      "railFoldShowsActive": true,
       "monoFont": "",
       "uiFont": "",
       "termFontSize": 13,

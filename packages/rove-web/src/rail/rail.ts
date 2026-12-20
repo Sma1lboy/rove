@@ -48,6 +48,7 @@ export type NavRow =
       readonly level?: number
       readonly fold?: RowFold
       readonly attempt?: string
+      readonly orphan?: true
     })
   | (Remote & {
       readonly id: string
@@ -424,20 +425,70 @@ export function tabLabel(tab: TabRow): string {
   return tab.title ?? tab.engineName ?? (tab.kind === "engine" ? t("tab.engine") : t("tab.shell"))
 }
 
-export function foldProjects(rows: readonly NavRow[], collapsed: ReadonlySet<string>): readonly NavRow[] {
+export type TaskNavRow = Extract<NavRow, { kind: "task" }>
+
+const bodyDepth = (row: NavRow): number =>
+  row.kind === "task" || row.kind === "pane" || row.kind === "round" ? row.depth : 0
+
+function peekRows(body: readonly NavRow[], keep: (row: TaskNavRow) => boolean): NavRow[] {
+  const kept = new Set<NavRow>()
+  let taskKept = false
+  for (const row of body) {
+    if (row.kind === "task") taskKept = keep(row)
+    if ((row.kind === "task" || row.kind === "pane") && taskKept) kept.add(row)
+  }
+  body.forEach((row, i) => {
+    if (row.kind !== "round") return
+    for (let j = i + 1; j < body.length && bodyDepth(body[j] as NavRow) > row.depth; j++)
+      if (kept.has(body[j] as NavRow)) return void kept.add(row)
+  })
+  const stack: number[] = []
+  const out: NavRow[] = []
+  for (const row of body) {
+    if (!kept.has(row) || row.kind === "project" || row.kind === "state") continue
+    while (stack.length > 0 && (stack.at(-1) ?? 0) >= row.depth) stack.pop()
+    const depth = stack.length + 1
+    stack.push(row.depth)
+    if (depth === row.depth) out.push(row)
+    else if (row.kind === "task") {
+      const { level: _level, ...rest } = row
+      out.push({ ...rest, depth, orphan: true })
+    } else out.push({ ...row, depth })
+  }
+  return out
+}
+
+export function foldProjects(
+  rows: readonly NavRow[],
+  collapsed: ReadonlySet<string>,
+  keep?: (row: TaskNavRow) => boolean,
+): readonly NavRow[] {
   if (collapsed.size === 0) return rows
+  const out: NavRow[] = []
   let hiding = false
   let hidingSection = false
-  return rows.filter((row) => {
+  let peek: NavRow[] | null = null
+  const flush = () => {
+    if (peek && keep) out.push(...peekRows(peek, keep))
+    peek = null
+  }
+  for (const row of rows) {
     if (row.kind === "state" && row.parent !== undefined) {
       hidingSection = collapsed.has(row.id)
-      return !hiding
+      if (!hiding) out.push(row)
+      continue
     }
     if (row.kind === "project" || row.kind === "state") {
+      flush()
       hiding = collapsed.has(row.id)
       hidingSection = false
-      return true
+      if (hiding && keep && row.kind === "project" && row.id !== `project:${BOTS_KEY}`) peek = []
+      out.push(row)
+      continue
     }
-    return !hiding && !hidingSection
-  })
+    if (peek) peek.push(row)
+    else if (!hiding && !hidingSection) out.push(row)
+  }
+  flush()
+  return out
 }

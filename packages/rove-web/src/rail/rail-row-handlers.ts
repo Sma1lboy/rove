@@ -13,6 +13,7 @@ import { tc } from "../shell/tui-copy.ts"
 import { taskSplitItems } from "../split/split-actions.tsx"
 import { cancelWarmTranscript, warmTranscript } from "../transcript/transcript-load.ts"
 import { type MenuItem, openMenu, startNewTask, tuckRare } from "../ui.ts"
+import { keepsUnderFold } from "./rail-glyphs.ts"
 import type { RailGroup } from "./rail-group.ts"
 import { openTaskRow, type useRailFilters, type useRailKeys } from "./rail-keys.ts"
 import { repoLabel } from "./rail-labels.ts"
@@ -44,6 +45,8 @@ export function buildRailModel(args: {
   tabs: ReturnType<AppModel["tabs"]["get"]>
   byId: ReadonlyMap<string, TaskRow>
   selectedId: string | null
+  openId?: string | null
+  peekFolded?: boolean
   filters: Pick<ReturnType<typeof useRailFilters>, "sort" | "hand" | "collapsed" | "search">
   grouping: RailGroup
   views: WorkspaceViews
@@ -69,7 +72,13 @@ export function buildRailModel(args: {
   }
   const built = build(filters.search.active ? filters.search.query : "")
   const { groups } = built
-  const rows = filters.search.active ? built.rows : foldProjects(withPanes(built.rows, tabs), filters.collapsed)
+  const rows = filters.search.active
+    ? built.rows
+    : foldProjects(
+        withPanes(built.rows, tabs),
+        filters.collapsed,
+        args.peekFolded ? keepsUnderFold(byId, args.openId) : undefined,
+      )
   const groupCounts = new Map<string, number>()
   const workspaceOf = new Map<string, string>()
   let groupId = ""
