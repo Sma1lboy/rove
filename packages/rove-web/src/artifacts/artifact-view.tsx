@@ -10,7 +10,16 @@ import { ARTIFACT_FRAME } from "../ui/panel.ts"
 import { Pending, staleClass } from "../ui/stale.tsx"
 import { LINK, PLACEHOLDER_LINE } from "../ui/text.ts"
 import { ArtifactNotesBar } from "./artifact-notes-bar.tsx"
-import { type ArtifactKind, blobType, bytesOf, htmlDocument, textOf } from "./artifact.ts"
+import {
+  type ArtifactKind,
+  MAX_PAGE_IMAGE_BYTES,
+  blobType,
+  bytesOf,
+  htmlDocument,
+  inlinePageImages,
+  pageImageRefs,
+  textOf,
+} from "./artifact.ts"
 
 interface FileReply {
   readonly size: number
@@ -104,6 +113,49 @@ function useFile(model: AppModel, taskId: string, path: string, reloadAt?: numbe
   return load
 }
 
+function usePageImages(
+  model: AppModel,
+  taskId: string,
+  path: string,
+  html: string | null,
+  reloadAt?: number | string,
+): ReadonlyMap<string, string> | null {
+  const key = `${taskId}\0${path}\0${reloadAt}`
+  const [done, setDone] = useState<{ key: string; html: string; urls: ReadonlyMap<string, string> } | null>(null)
+  useEffect(() => {
+    if (html === null) return
+    const refs = pageImageRefs(html, path)
+    if (refs.size === 0) {
+      setDone({ key, html, urls: refs })
+      return
+    }
+    let live = true
+    const read = (rel: string) => model.client.request<FileReply>("file.read", { taskId, path: rel }).catch(() => null)
+    const rels = [...new Set(refs.values())]
+    Promise.all(rels.map(read)).then((files) => {
+      if (!live) return
+      const byRel = new Map<string, string>()
+      let total = 0
+      rels.forEach((rel, i) => {
+        const f = files[i]
+        if (!f || total + f.size > MAX_PAGE_IMAGE_BYTES) return
+        total += f.size
+        byRel.set(rel, `data:${blobType(rel.toLowerCase().endsWith(".svg") ? "svg" : "image", rel)};base64,${f.base64}`)
+      })
+      const urls = new Map<string, string>()
+      for (const [src, rel] of refs) {
+        const url = byRel.get(rel)
+        if (url) urls.set(src, url)
+      }
+      setDone({ key, html, urls })
+    })
+    return () => {
+      live = false
+    }
+  }, [model, taskId, path, html, key])
+  return done && done.key === key && done.html === html ? done.urls : null
+}
+
 export function useBlobUrl(base64: string | null, type: string): string | null {
   const url = useMemo(
     () => (base64 === null ? null : URL.createObjectURL(new Blob([bytesOf(base64)], { type }))),
@@ -145,9 +197,11 @@ function ArtifactBody({ model, taskId, path, kind, reloadAt }: ViewProps) {
     () => (readyBase64 !== null && (kind === "md" || kind === "html") ? textOf(readyBase64) : null),
     [readyBase64, kind],
   )
+  const pageHtml = kind === "html" ? decodedText : null
+  const pageImages = usePageImages(model, taskId, path, pageHtml, reloadAt)
   const srcDoc = useMemo(
-    () => (decodedText !== null && kind === "html" ? htmlDocument(decodedText, mode) : undefined),
-    [decodedText, kind, mode],
+    () => (pageHtml !== null && pageImages ? htmlDocument(inlinePageImages(pageHtml, pageImages), mode) : undefined),
+    [pageHtml, pageImages, mode],
   )
   const [frameReady, setFrameReady] = useState(false)
   const prevSrcDoc = useRef<string | undefined>(srcDoc)

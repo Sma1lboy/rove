@@ -1,5 +1,14 @@
 import { describe, expect, test } from "bun:test"
-import { HTML_POLICY, artifactKind, blobType, htmlDocument, textOf } from "../src/artifacts/artifact.ts"
+import {
+  HTML_POLICY,
+  artifactKind,
+  blobType,
+  htmlDocument,
+  inlinePageImages,
+  pageImageRefs,
+  resolveImageRef,
+  textOf,
+} from "../src/artifacts/artifact.ts"
 
 describe("artifact kinds", () => {
   test("the previewable types, by extension and whatever the case; nothing else", () => {
@@ -35,5 +44,37 @@ describe("html preview document", () => {
 describe("file bytes", () => {
   test("base64 decodes as utf-8 text", () => {
     expect(textOf(Buffer.from("héllo ✓", "utf8").toString("base64"))).toBe("héllo ✓")
+  })
+})
+
+describe("html preview images", () => {
+  const page = [
+    '<img src="01.jpg" alt="one">',
+    "<img alt='two' src='shots/02.png'>",
+    '<img src="gone.webp" alt="missing">',
+    '<img src="https://example.com/x.png" alt="remote">',
+    '<img src="../../etc/secret.png" alt="escape">',
+    '<img src="/abs.png"><img src="//host/x.png"><img src="data:image/png;base64,AA==">',
+    '<img data-src="lazy.png" src=bare.gif><img src="notes.txt">',
+  ].join("")
+
+  test("relative images resolve beside the page; remote, absolute, escaping and non-image refs do not", () => {
+    expect([...pageImageRefs(page, "out/report.html")]).toEqual([
+      ["01.jpg", "out/01.jpg"],
+      ["shots/02.png", "out/shots/02.png"],
+      ["gone.webp", "out/gone.webp"],
+      ["bare.gif", "out/bare.gif"],
+    ])
+    expect(resolveImageRef("a/b/r.html", "../img/x%20y.svg?v=2#z")).toBe("a/img/x y.svg")
+    expect(resolveImageRef("r.html", "../x.png")).toBeNull()
+  })
+
+  test("only images that were read are swapped for data URLs; the rest keep src and alt", () => {
+    const url = "data:image/jpeg;base64,AA=="
+    const out = inlinePageImages(page, new Map([["01.jpg", url]]))
+    expect(out).toContain(`<img src="${url}" alt="one">`)
+    expect(out).toContain('<img src="gone.webp" alt="missing">')
+    expect(out).toContain('src="https://example.com/x.png"')
+    expect(HTML_POLICY).toContain("img-src data:")
   })
 })

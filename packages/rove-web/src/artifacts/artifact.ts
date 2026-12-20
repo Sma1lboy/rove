@@ -51,3 +51,47 @@ export function htmlDocument(source: string, mode?: "light" | "dark"): string {
   const doctype = /^\s*<!doctype[^>]*>/i.exec(source)
   return doctype ? `${doctype[0]}${head}${source.slice(doctype[0].length)}` : `${head}${source}`
 }
+
+export const MAX_PAGE_IMAGES = 40
+export const MAX_PAGE_IMAGE_BYTES = 20 * 1024 * 1024
+
+const IMG_SRC = /(<img\b[^>]*?\ssrc\s*=\s*)(?:"([^"]*)"|'([^']*)'|([^\s>"'`=]+))/gi
+
+export function resolveImageRef(pagePath: string, src: string): string | null {
+  const ref = src.trim()
+  if (!ref || /^[a-z][a-z0-9+.-]*:/i.test(ref) || ref.startsWith("/") || ref.startsWith("\\")) return null
+  let rel: string
+  try {
+    rel = decodeURIComponent(ref.replace(/[?#].*$/, ""))
+  } catch {
+    return null
+  }
+  const parts = pagePath.split("/").slice(0, -1)
+  for (const seg of rel.split("/")) {
+    if (seg === "" || seg === ".") continue
+    if (seg !== "..") parts.push(seg)
+    else if (parts.pop() === undefined) return null
+  }
+  const out = parts.join("/")
+  const kind = artifactKind(out)
+  return kind === "image" || kind === "svg" ? out : null
+}
+
+export function pageImageRefs(html: string, pagePath: string): ReadonlyMap<string, string> {
+  const refs = new Map<string, string>()
+  for (const m of html.matchAll(IMG_SRC)) {
+    if (refs.size >= MAX_PAGE_IMAGES) break
+    const src = m[2] ?? m[3] ?? m[4] ?? ""
+    const rel = resolveImageRef(pagePath, src)
+    if (rel !== null) refs.set(src, rel)
+  }
+  return refs
+}
+
+export function inlinePageImages(html: string, urls: ReadonlyMap<string, string>): string {
+  if (urls.size === 0) return html
+  return html.replace(IMG_SRC, (all, pre: string, dq?: string, sq?: string, bare?: string) => {
+    const url = urls.get(dq ?? sq ?? bare ?? "")
+    return url ? `${pre}"${url}"` : all
+  })
+}

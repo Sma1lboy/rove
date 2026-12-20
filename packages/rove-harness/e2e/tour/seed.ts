@@ -136,7 +136,21 @@ printf '\\n## Rate limits\\n\\n20 requests per minute per IP.\\n' >> README.md`,
     root,
     await worktree(h, login.taskId),
     `printf 'export function redirectTo(p: string) {\\n  return p.startsWith("/") ? p : "/"\\n}\\n' > src/redirect.ts
-sed -i '' 's/Demo project./Demo project, now with safe redirects./' README.md`,
+sed -i '' 's/Demo project./Demo project, now with safe redirects./' README.md
+mkdir -p docs/shots
+printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAKAAAABaCAIAAACwpMoFAAAAoklEQVR42u3RAQ0AAAjDsLtEClpxgw9oMgVrpkuHiwWABViABViABViAAQuwAAuwAAuwAAMWYAEWYAEWYAEWYMACLMACLMACLMCABViABViABViAAQuwAAuwAAuwAAswYAEWYAEWYAEWYMACLMACLMACLMCAXQAswAIswAIswAIMWIAFWIAFWIAFGLAAC7AAC7AAC7AAAxZgARZgARZgAf7VAvK99yXPjyelAAAAAElFTkSuQmCC' | base64 -d > docs/01.png
+printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAKAAAABaCAIAAACwpMoFAAAAoklEQVR42u3RAQ0AAAjDsLvEFAZxgw9oMgVrqkeHiwWABViABViABViAAQuwAAuwAAuwAAMWYAEWYAEWYAEWYMACLMACLMACLMCABViABViABViAAQuwAAuwAAuwAAswYAEWYAEWYAEWYMACLMACLMACLMCAXQAswAIswAIswAIMWIAFWIAFWIAFGLAAC7AAC7AAC7AAAxZgARZgARZgAf7VAkgblLC1+FhxAAAAAElFTkSuQmCC' | base64 -d > docs/shots/02.png
+cp docs/01.png ../outside.png && ln -s "$PWD/../outside.png" docs/linked.png
+cat > docs/report.html <<'HTML'
+<!doctype html><body style="font-family:sans-serif">
+<h1>Redirect report</h1>
+<p>beside: <img src="01.jpg" alt="no such jpg"> <img src="01.png" alt="beside the page"></p>
+<p>subfolder: <img src="shots/02.png" alt="in a subfolder"></p>
+<p>missing: <img src="gone.png" alt="missing image"></p>
+<p>remote: <img src="https://example.com/x.png" alt="remote image"></p>
+<p>escape: <img src="../../../../outside.png" alt="path escape"> <img src="linked.png" alt="symlink escape"></p>
+</body>
+HTML`,
     env,
   )
   sh(root, await worktree(h, dark.taskId), `printf ':root { color-scheme: dark; }\\n' > src/theme.css`, env)
