@@ -16,8 +16,9 @@ import {
 } from "@sma1lboy/rove-core/machines/relay/store.ts"
 import { newPairingCode, normalizePairingCode } from "@sma1lboy/rove-core/machines/relay/wire.ts"
 import { localDaemonSocketPath } from "@sma1lboy/rove-core/machines/ssh-args.ts"
+import { RELAY_IDLE_CLOSE_MS } from "@sma1lboy/rove-core/machines/tunnel.ts"
 import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { afterAll, describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it, vi } from "vitest"
 import { relayGate } from "../../src/machines/relay-gate.ts"
 import { startRelay } from "./relay-fixture.ts"
 
@@ -239,6 +240,46 @@ describe("machine relay", () => {
     expect(approvals).toBe(1)
     expect(Object.values(readHostPairings(host)).map((p) => p.peerName)).toEqual(["laptop"])
     relay.close()
+  }, 30_000)
+
+  it("a health check ten seconds after the last one reuses the relay connection", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    const relay = await startRelay()
+    const host = temp()
+    const controller = temp()
+    const id = newPairingId()
+    const secret = "s".repeat(43)
+    saveHostPairing(id, { secret, server: relay.url, peerName: "laptop", createdAt: "" }, host)
+    const daemon = fakeDaemon(join(host, "d.sock"))
+    const stop = startMachineRelayHost({
+      daemonSocket: join(host, "d.sock"),
+      ptySocket: join(host, "p.sock"),
+      authorize: relayGate(() => []),
+      home: host,
+      log: () => {},
+    })
+    saveLink(id, { secret, server: relay.url, hostName: "h" }, controller)
+    const config: MachineConfig = { host: "", auth: { kind: "key" }, relay: { id, server: relay.url, hostName: "h" } }
+    const check = () => ensureRelayForwards("gpu", config, controller, undefined, RELAY_IDLE_CLOSE_MS)
+    try {
+      await expect.poll(check, { timeout: 10_000 }).toBe(true)
+      const dialed = relay.dialed()
+      const idle = () => expect.poll(() => vi.getTimerCount()).toBe(1)
+      await idle()
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(await check()).toBe(true)
+      expect(relay.dialed()).toBe(dialed)
+      await idle()
+      await vi.advanceTimersByTimeAsync(RELAY_IDLE_CLOSE_MS)
+      expect(await check()).toBe(true)
+      expect(relay.dialed()).toBe(dialed + 1)
+    } finally {
+      vi.useRealTimers()
+      stopRelayForwards("gpu", controller)
+      stop.stop()
+      daemon.server.close()
+      relay.close()
+    }
   }, 30_000)
 
   it("keeps each pairing's sockets and grant apart", () => {

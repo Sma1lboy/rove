@@ -39,6 +39,7 @@ export interface StartTunnelOptions {
 const BACKOFF_START_MS = 500
 export const OFFLINE_RETRY_MAX_MS = 30_000
 const HEALTH_INTERVAL_MS = 10_000
+export const RELAY_IDLE_CLOSE_MS = HEALTH_INTERVAL_MS * 3
 
 export function startTunnel(opts: StartTunnelOptions): TunnelHandle {
   const home = opts.home ?? homeDir()
@@ -78,7 +79,7 @@ export function startTunnel(opts: StartTunnelOptions): TunnelHandle {
   const ensure =
     opts.ensureFn ??
     (isRelayMachine(opts.config)
-      ? () => ensureRelayForwards(opts.alias, opts.config, home).catch(() => false)
+      ? () => ensureRelayForwards(opts.alias, opts.config, home, undefined, RELAY_IDLE_CLOSE_MS).catch(() => false)
       : useStdioTransport(undefined, opts.config)
         ? stdio
         : () =>
