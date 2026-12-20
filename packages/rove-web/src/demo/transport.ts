@@ -2,6 +2,7 @@ import fixture from "../../../rove-ios/Sources/RoveMobile/Demo/demo-fixture.json
 import { sessionStarting } from "../new-session/opening-session.ts"
 import type { RelayTransport } from "../relay/relay-transport.ts"
 import bots from "./bots-fixture.json"
+import { demoImageReply } from "./demo-images.ts"
 import { demoKanban } from "./group-archive.ts"
 import { demoGroups } from "./groups.ts"
 import { LONG_CHAT, longChatAdd, longChatRead, longChatSay, quietEnd, quietStart } from "./long-chat.ts"
@@ -160,6 +161,8 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   if (query.has("archive") && ["builtinMods.list", "repos.list", "issue.repos", "issue.list"].includes(op))
     return demoKanban(op, args) as unknown as Json
   if (op.startsWith("widgets.")) return demoWidgets(op, args) as unknown as Json
+  const image = demoImageReply(op, args)
+  if (image) return image
   if (op === "usage.stats") return demoUsageStats(now) as unknown as Json
   if (op === "tab.send" && /^\/clear\b/i.test(String(args.prompt ?? "").trim())) return { delivered: true }
   if (op === "tasks.tabs" && Array.isArray(args.taskIds)) {

@@ -1,4 +1,5 @@
 import type { RawMessage, ReadReply, TranscriptUpdateEvent } from "../transcript/transcript-data.ts"
+import { demoReplyImages, demoUserImages } from "./demo-images.ts"
 
 const query = new URLSearchParams(globalThis.location?.search ?? "")
 const asked = Number(query.get("long"))
@@ -34,7 +35,12 @@ for (let turn = 1; turn <= LONG_CHAT.turns; turn++) {
       quietStart(n)
       quietEnd()
     }
-  add("user", [{ type: "text", text: `Turn ${turn}: check the sample data of module ${turn}.` }])
+  add("user", [
+    {
+      type: "text",
+      text: `Turn ${turn}: check the sample data of module ${turn}.${demoUserImages(turn, LONG_CHAT.turns)}`,
+    },
+  ])
   for (let step = 1; step <= LONG_CHAT.tools; step++) {
     const callId = `long-${turn}-${step}`
     add("assistant", [
@@ -43,7 +49,10 @@ for (let turn = 1; turn <= LONG_CHAT.turns; turn++) {
     add("user", [{ type: "tool_result", callId, output: `module ${turn}, step ${step}: sample output` }])
   }
   add("assistant", [
-    { type: "text", text: `Turn ${turn} done: module ${turn} has ${LONG_CHAT.tools} steps and nothing looks off.` },
+    {
+      type: "text",
+      text: `Turn ${turn} done: module ${turn} has ${LONG_CHAT.tools} steps and nothing looks off.${demoReplyImages(turn, LONG_CHAT.turns)}`,
+    },
   ])
 }
 

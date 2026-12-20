@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
-import { MarkdownView } from "../src/transcript/markdown-view.tsx"
+import { ImagesContext, MarkdownView } from "../src/transcript/markdown-view.tsx"
 import { linkTarget } from "../src/transcript/markdown/markdown-render.tsx"
 
 const html = (source: string, props: { needle?: string; rise?: boolean; cards?: boolean } = {}) =>
@@ -40,10 +40,38 @@ describe("what an agent writes renders as Markdown", () => {
     expect(body(source)).toContain(expected)
   })
 
-  test("an image shows as a link to it; nothing is fetched", () => {
+  test("a web image is a placeholder naming its site until clicked; a bare image URL stays a link", () => {
     const out = body("![shot](https://a.com/x.png)")
-    expect(out).toContain('<a href="https://a.com/x.png" target="_blank" rel="noopener noreferrer">shot</a>')
+    expect(out).toContain('data-image-state="external"')
+    expect(out).toContain("Image from a.com")
     expect(out).not.toContain("<img")
+    expect(out).not.toContain("<link")
+    expect(body("see https://a.com/x.png")).toContain('<a href="https://a.com/x.png"')
+    expect(body("[pic](https://a.com/x.png)")).toContain('<a href="https://a.com/x.png"')
+  })
+
+  test("a local image, written as an image or a link to the file, goes to the chat's image renderer", () => {
+    const asked: string[] = []
+    const image = (href: string) => {
+      asked.push(href)
+      return <i>img</i>
+    }
+    const out = (source: string) =>
+      renderToStaticMarkup(
+        <ImagesContext.Provider value={image}>
+          <MarkdownView source={source} />
+        </ImagesContext.Provider>,
+      )
+    expect(out("![a](/w/shot.png)")).toContain("<i>img</i>")
+    expect(out("[a](/w/shot.svg)")).toContain("<i>img</i>")
+    expect(out("[a](/w/notes.md)")).not.toContain("<i>img</i>")
+    expect(asked).toEqual(["rove://file/%2Fw%2Fshot.png", "rove://file/%2Fw%2Fshot.svg"])
+  })
+
+  test("a local image nobody can read stays the file link it was; an image still being written shows nothing", () => {
+    expect(body("![a](/w/shot.png)")).toBe("<p>a</p>")
+    expect(streamed("看 ![图](/w/sh")).toBe("<p>看 </p>")
+    expect(streamed("看 ![图](https://a.com/x.pn")).not.toContain("a.com")
   })
 
   test("raw HTML is text, and only http(s), mailto, rove:// and local paths link", () => {

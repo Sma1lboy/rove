@@ -12,8 +12,9 @@ import { cn } from "../ui/cn.ts"
 import { ChatFoldRow, ChatRow } from "../ui/transcript-row.tsx"
 import * as s from "../ui/transcript.ts"
 import { compactTokens } from "../usage/usage-data.ts"
+import { renderLocalImage } from "./chat-images.tsx"
 import { headlessLive, liveKey } from "./headless-live.ts"
-import { MarkdownView, MentionsContext } from "./markdown-view.tsx"
+import { ImagesContext, MarkdownView, MentionsContext } from "./markdown-view.tsx"
 import { renderMention } from "./mentions.tsx"
 import { useEngineTab } from "./screen-chat.ts"
 import { askLeft, askedAnswers } from "./tool-results.ts"
@@ -115,12 +116,18 @@ export function TaskTitlesFrom(props: { model: AppModel; taskId?: string; childr
     [rows, model],
   )
   const mention = useCallback((href: string) => renderMention(href, { rows, model, taskId }), [rows, model, taskId])
+  const image = useCallback(
+    (href: string, fallback: ReactNode) => renderLocalImage(href, { rows, model, taskId }, fallback),
+    [rows, model, taskId],
+  )
   const titleOf = useCallback((id: string) => rows?.tasks.find((row) => row.id === id)?.label, [rows])
   return (
     <TaskTitles.Provider value={titleOf}>
       <Bots.Provider value={bots}>
         <MentionsContext.Provider value={mention}>
-          <LiveOutputKey.Provider value={outputKey}>{children}</LiveOutputKey.Provider>
+          <ImagesContext.Provider value={image}>
+            <LiveOutputKey.Provider value={outputKey}>{children}</LiveOutputKey.Provider>
+          </ImagesContext.Provider>
         </MentionsContext.Provider>
       </Bots.Provider>
     </TaskTitles.Provider>

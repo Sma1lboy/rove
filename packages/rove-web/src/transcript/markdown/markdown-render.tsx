@@ -16,8 +16,10 @@ import { cn } from "../../ui/cn.ts"
 import { CopyButton } from "../../ui/copy-button.tsx"
 import { TaskBox } from "../../ui/task-box.tsx"
 import * as s from "../../ui/transcript.ts"
+import { ExternalImage } from "./external-image.tsx"
 import {
   Cards,
+  ImagesContext,
   LocalLinkContext,
   MentionsContext,
   Needle,
@@ -104,6 +106,23 @@ function LinkView({ href, children }: { href: string; children?: ReactNode }) {
   )
 }
 
+const IMAGE_FILE_HREF = /^rove:\/\/file\/.+\.(?:png|jpe?g|gif|webp|svg)$/i
+
+function LinkOrImage({ href, children }: { href: string; children?: ReactNode }) {
+  const image = useContext(ImagesContext)
+  const link = <LinkView href={href}>{children}</LinkView>
+  return (IMAGE_FILE_HREF.test(href) && image?.(href, link)) || link
+}
+
+function MdImage({ src, alt }: { src: string; alt: string }) {
+  const image = useContext(ImagesContext)
+  const streaming = useContext(Rise)
+  if (!src && streaming) return null
+  const link = <LinkView href={src}>{alt || src}</LinkView>
+  if (/^https?:\/\//i.test(src)) return <ExternalImage src={src} alt={alt} fallback={link} />
+  return (src.startsWith("rove://file/") && image?.(src, link)) || link
+}
+
 const textOf = (nodes: readonly ElementContent[]): string =>
   nodes.map((n) => (n.type === "text" ? n.value : n.type === "element" ? textOf(n.children) : "")).join("")
 
@@ -152,8 +171,8 @@ const COMPONENTS: Components = {
   del: ({ children }) => <del>{useWords(children)}</del>,
   code: ({ children }) => <InlineCode text={String(children ?? "")} />,
   pre: CodeBlock,
-  a: ({ href, children }) => <LinkView href={href ?? ""}>{children}</LinkView>,
-  img: ({ src, alt }) => <LinkView href={typeof src === "string" ? src : ""}>{alt || src}</LinkView>,
+  a: ({ href, children }) => <LinkOrImage href={href ?? ""}>{children}</LinkOrImage>,
+  img: ({ src, alt }) => <MdImage src={typeof src === "string" ? src : ""} alt={alt ?? ""} />,
   blockquote: ({ children }) => <blockquote className={s.MD_QUOTE}>{children}</blockquote>,
   hr: () => <hr className={s.MD_RULE} />,
   ul: ({ children }) => <ul className={`${s.MD_LIST} list-disc`}>{children}</ul>,

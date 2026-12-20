@@ -33,8 +33,14 @@ interface MountHandle {
   container: HTMLElement | null
 }
 
+export interface ImageRead {
+  readonly op: "attachment.get" | "file.read"
+  readonly args: Record<string, unknown>
+}
+
 interface Entry {
   readonly path: string
+  read?: ImageRead
   state: ImageState
   pins: number
   inFlight: boolean
@@ -178,8 +184,9 @@ export class ImageLoader {
     }
   }
 
-  mount(path: string, getEl: () => Element | null): () => void {
+  mount(path: string, getEl: () => Element | null, read?: ImageRead): () => void {
     const entry = this.ensure(path)
+    entry.read ??= read
     const release = this.retain(path)
     const handle: MountHandle = { getEl, scroller: null, container: null }
     entry.mounts.add(handle)
@@ -423,12 +430,13 @@ export class ImageLoader {
   private startFetch(entry: Entry, visible: boolean): void {
     entry.inFlight = true
     entry.inFlightVisible = visible
-    this.client.request<{ base64?: string }>("attachment.get", { path: entry.path }).then(
+    const read = entry.read ?? { op: "attachment.get", args: { path: entry.path } }
+    this.client.request<{ base64?: string }>(read.op, read.args).then(
       (file) => {
         if (typeof file?.base64 !== "string" || file.base64.length === 0) {
           throw new Error("empty attachment")
         }
-        const url = this.createUrl(file.base64, blobType("image", entry.path))
+        const url = this.createUrl(file.base64, blobType(/\.svg$/i.test(entry.path) ? "svg" : "image", entry.path))
         entry.inFlight = false
         entry.inFlightVisible = false
         entry.state = { kind: "ready", url }
