@@ -430,9 +430,14 @@ async function createPainterAt(surface: OffscreenCanvas, backend: RendererBacken
   return new WebGl2Painter(surface, gl)
 }
 
+function firstBackground(ua = globalThis.navigator?.userAgent ?? ""): number {
+  const webkitGpuGoesBlackSilently = /AppleWebKit\//.test(ua) && !/Chrome\/|Chromium\//.test(ua)
+  return webkitGpuGoesBlackSilently ? BACKGROUND_ORDER.indexOf("canvas2d") : 0
+}
+
 export async function createBackgroundPainter(
   surfaces: readonly OffscreenCanvas[],
-  from = 0,
+  from = firstBackground(),
 ): Promise<{ readonly painter: BackgroundPainter; readonly order: number; readonly surfaceIndex: number }> {
   for (let i = from; i < BACKGROUND_ORDER.length; i++) {
     const backend = BACKGROUND_ORDER[i]

@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test"
+import { afterEach, beforeEach, expect, test } from "bun:test"
 import type { ViewportSnapshot } from "@gespenst/core/headless"
 import type { RenderMetrics } from "../src/ghostty/protocol.ts"
 import { GhosttyRenderer } from "../src/ghostty/renderer.ts"
@@ -59,21 +59,24 @@ function fakeDevice() {
 const devices: Device[] = []
 let adapterGone = false
 const realGpu = Object.getOwnPropertyDescriptor(navigator, "gpu")
-Object.defineProperty(navigator, "gpu", {
-  configurable: true,
-  value: {
-    getPreferredCanvasFormat: () => "bgra8unorm",
-    requestAdapter: async () =>
-      adapterGone
-        ? null
-        : {
-            requestDevice: async () => {
-              const d = fakeDevice()
-              devices.push(d)
-              return d
+beforeEach(() => {
+  adapterGone = false
+  Object.defineProperty(navigator, "gpu", {
+    configurable: true,
+    value: {
+      getPreferredCanvasFormat: () => "bgra8unorm",
+      requestAdapter: async () =>
+        adapterGone
+          ? null
+          : {
+              requestDevice: async () => {
+                const d = fakeDevice()
+                devices.push(d)
+                return d
+              },
             },
-          },
-  },
+    },
+  })
 })
 afterEach(() => {
   if (realGpu) Object.defineProperty(navigator, "gpu", realGpu)
@@ -135,4 +138,25 @@ test("a lost GPU device is replaced and the background repainted; with no GPU le
   } finally {
     renderer.dispose()
   }
+})
+
+test("Safari and every iPhone browser paint the background with canvas 2D even when WebGPU works", async () => {
+  const realUa = Object.getOwnPropertyDescriptor(navigator, "userAgent")
+  for (const ua of [
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1",
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/143.0 Mobile/15E148 Safari/604.1",
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15",
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
+  ]) {
+    Object.defineProperty(navigator, "userAgent", { configurable: true, value: ua })
+    const surfaces = [canvas("webgpu"), canvas("2d"), canvas("2d")] as unknown as OffscreenCanvas[]
+    const renderer = await GhosttyRenderer.create(surfaces, canvas("2d") as unknown as OffscreenCanvas, metrics, paper)
+    try {
+      expect([ua, renderer.backend]).toEqual([ua, ua.includes("Chrome/") ? "webgpu" : "canvas2d"])
+    } finally {
+      renderer.dispose()
+    }
+  }
+  if (realUa) Object.defineProperty(navigator, "userAgent", realUa)
+  else Reflect.deleteProperty(navigator, "userAgent")
 })
