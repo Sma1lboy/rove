@@ -14,90 +14,81 @@ import type { Run } from "@sma1lboy/rove-core/orchestrator/workspace/layerfs.ts"
 import { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-const CLI = "/opt/layerfs/cli.js"
+const BIN = "/opt/layerfs/target/debug/layerfs"
 
-class FakeRunner {
-  sudo = true
-  stuck = false
-  readonly binds = new Map<string, string>()
+function refuse(error: string, message: string): never {
+  throw new Error(JSON.stringify({ error, message }))
+}
+
+class FakeLayerfs {
+  readonly calls: string[] = []
   readonly busy = new Set<string>()
-  readonly mounts = new Map<string, { branch: string; dirty: boolean; head?: string }>()
-  readonly log: string[] = []
+  readonly mounts = new Map<string, { branch: string; dir: string; dirty: boolean }>()
+  readonly forks: string[][] = []
+  stores = new Set<string>()
+  imported: string | undefined
   private commits = 0
+  private heads = new Map<string, string>()
 
   constructor(private readonly box: string) {}
 
   run: Run = async (file, args) => {
     if (file === "git") return git(...args)
-    if (file === "sudo" && args[1] === "true") {
-      if (!this.sudo) throw new Error("sudo: a password is required")
-      return ""
-    }
-    if (file === "sudo") return JSON.stringify(this.lfs(args.slice(args.indexOf(CLI) + 1)))
-    if (file === "docker") return this.docker(args)
-    throw new Error(`unexpected ${file}`)
+    if (file !== BIN) throw new Error(`unexpected ${file}`)
+    expect(args.slice(-3)).toEqual(["--caller", "rove", "--json"])
+    return JSON.stringify(this.call(args.slice(0, -3)))
   }
 
-  private lfs([family, call, ...rest]: readonly string[]): unknown {
-    this.log.push(`lfs ${family} ${call}`)
-    if (this.stuck) throw new Error('{"code":"Failed","message":"Retained(TeardownCustody … Join)"}')
-    const ws = rest[0] as string
+  private call([family, call, ...rest]: readonly string[]): unknown {
+    this.calls.push(`${family} ${call}`)
     switch (`${family} ${call}`) {
+      case "store get":
+        return this.stores.has(rest[0] as string) ? {} : refuse("NotFound", "no Store")
+      case "store create":
+        this.stores.add(rest[0] as string)
+        return { ok: true }
+      case "project get":
+        return this.imported ? { state: "ready" } : refuse("NotFound", "no project")
+      case "project init":
+        this.imported = rest[0]
+        fs.cpSync(rest[1] as string, this.box, { recursive: true })
+        return { commit: "c0" }
+      case "branch fork":
+        this.forks.push([...rest])
+        return { commit: "c0" }
       case "workspace mount": {
-        const n = this.mounts.size + 1
-        this.mounts.set(`1:/workspaces/${n}`, { branch: rest[1] as string, dirty: false })
-        return { ws: `1:/workspaces/${n}`, path: `/workspaces/${n}` }
+        const dir = rest[rest.indexOf("--path") + 1] as string
+        fs.cpSync(this.box, dir, { recursive: true })
+        const ws = `host:${rest[rest.indexOf("--name") + 1]}`
+        this.mounts.set(ws, { branch: rest[1] as string, dir, dirty: false })
+        return { workspace: ws, path: dir }
       }
       case "workspace unmount": {
-        const m = this.mounts.get(ws)
-        if ([...this.binds.values()].includes(ws.slice(2))) {
-          this.stuck = true
-          throw new Error('{"code":"Failed","message":"Retained(TeardownCustody … Join)"}')
-        }
-        if (m?.dirty && !rest.includes("--discard"))
-          throw new Error('{"code":"Dirty","message":"1 uncommitted change(s)"}')
-        this.mounts.delete(ws)
-        return { kind: "Unmounted" }
+        const m = this.mounts.get(rest[0] as string)
+        if (!m) return refuse("NotFound", "no Workspace")
+        if (this.busy.has(m.dir)) return refuse("Busy", "kernel reported the mount busy")
+        if (m.dirty && !rest.includes("--discard")) return refuse("Dirty", "1 uncommitted change(s)")
+        fs.rmSync(m.dir, { recursive: true })
+        fs.mkdirSync(m.dir)
+        this.mounts.delete(rest[0] as string)
+        return { ok: true }
       }
       case "workspace commit": {
-        const m = this.mounts.get(ws) as { dirty: boolean; head?: string }
-        if (!m.dirty && !rest.includes("--force") && m.head) return { kind: "UpToDate", head: m.head }
-        m.head = `c${++this.commits}`
+        const ws = rest[0] as string
+        const m = this.mounts.get(ws) as { dirty: boolean }
+        const head = this.heads.get(ws)
+        if (!m.dirty && head) return { commit: head, unchanged: true }
         m.dirty = false
-        return { kind: "Committed", head: m.head, commit: { root: `r${this.commits}` } }
+        this.heads.set(ws, `c${++this.commits}`)
+        return { commit: this.heads.get(ws) }
       }
-      case "sandbox create":
-        return { sandbox: "1" }
-      case "sandbox close":
-        return { kind: "Closed" }
-      case "sandbox list_workspaces":
-        return { items: [...this.mounts].map(([w, m]) => ({ path: w.slice(2), changed: m.dirty })) }
+      case "workspace status": {
+        const m = this.mounts.get(rest[0] as string)
+        return { changes: m?.dirty ? [{ path: "/a.txt", change: "modified" }] : [] }
+      }
       default:
-        return {}
+        throw new Error(`unexpected layerfs ${family} ${call}`)
     }
-  }
-
-  private docker(args: readonly string[]): string {
-    if (args[0] === "ps") return "c0ffee\n"
-    if (args[0] === "cp") {
-      fs.copyFileSync(args[1] as string, path.join(this.box, (args[2] as string).split(":")[1] as string))
-      return ""
-    }
-    if (args[0] !== "exec") throw new Error(`docker ${args[0]}`)
-    const i = args.indexOf("c0ffee")
-    const argv = args.slice(i + 1)
-    if (argv[0] === "git")
-      return git("-C", this.box, ...argv.slice(1).map((a) => a.replace(/^\/tmp\//, `${this.box}/tmp/`)))
-    if (argv[0] === "umount") {
-      this.log.push("umount")
-      if (this.busy.has(argv[1] as string)) throw new Error(`umount: ${argv[1]}: target is busy.`)
-      this.binds.delete(argv[1] as string)
-    } else if (argv[0] === "sh" && argv[2]?.includes("mount --bind")) {
-      this.binds.set(argv[4] as string, argv[5] as string)
-    } else if (argv[0] === "sh" && argv[2]?.includes("readlink")) {
-      this.busy.delete(argv[4] as string)
-    }
-    return "abc123\n"
   }
 
   dirty(): void {
@@ -109,9 +100,13 @@ function git(...args: string[]): string {
   return execFileSync("git", args, { encoding: "utf8", stdio: "pipe" })
 }
 
+function commit(repo: string, message: string): void {
+  git("-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", message)
+}
+
 let tmp: string
 let repo: string
-let fake: FakeRunner
+let fake: FakeLayerfs
 let config: string | undefined
 let store: TaskIndexStore
 let orch: Orchestrator
@@ -121,15 +116,11 @@ beforeEach(async () => {
   repo = path.join(tmp, "repo")
   fs.mkdirSync(repo)
   git("-C", repo, "init", "-q", "-b", "main")
-  git("-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "first")
-  git("clone", "-q", repo, path.join(tmp, "box"))
-  fs.mkdirSync(path.join(tmp, "box", "tmp"))
+  commit(repo, "first")
+  fs.writeFileSync(path.join(repo, "ignored.log"), "not in git\n")
   config = path.join(tmp, "layerfs.env")
-  fs.writeFileSync(
-    config,
-    `LAYERFS_CLI=${CLI}\nLAYERFS_NODE=/usr/bin/node\nLAYERFS_HOME=/root/lfs\nLAYERFS_STORE_PATH=/s.sqlite\nexport LAYERFS_IMAGE=sha256:1\n`,
-  )
-  fake = new FakeRunner(path.join(tmp, "box"))
+  fs.writeFileSync(config, `LAYERFS_BIN=${BIN}\nexport LAYERFS_ROOT=/home/u/lfs\n`)
+  fake = new FakeLayerfs(path.join(tmp, "imported"))
   vi.stubEnv("ROVE_HOME_DIR", path.join(tmp, "home"))
   store = new TaskIndexStore({ homeDir: path.join(tmp, "home") })
   await store.load()
@@ -159,26 +150,27 @@ describe("layerfs workspace backend", () => {
     expect(store.list()).toHaveLength(0)
   })
 
-  it("refuses to create a task when sudo would prompt, leaving no row", async () => {
-    fake.sudo = false
+  it("refuses a LayerFS 1.x env file by naming LAYERFS_BIN, leaving no row", async () => {
+    fs.writeFileSync(config as string, "LAYERFS_CLI=/opt/cli.js\nLAYERFS_NODE=/usr/bin/node\n")
     await expect(orch.createTask({ repo, title: "x", workspace: { backend: "layerfs" } })).rejects.toThrow(
-      /^LAYERFS_NEEDS_ROOT: /,
+      /^LAYERFS_UNAVAILABLE: .*LAYERFS_BIN/,
     )
     expect(store.list()).toHaveLength(0)
   })
 
-  it("launches terminals inside the sandbox at the task's own path", async () => {
+  it("host-mounts the task at its own path on its git branch, importing a clean clone once", async () => {
     const { dir } = await layerfsTask()
-    const launch = JSON.parse(fs.readFileSync(path.join(dir, ".rove-launch.json"), "utf8"))
-    expect(launch.prefix).toEqual(expect.arrayContaining(["docker", "exec", "-it", "-w", dir, "c0ffee"]))
-    expect(launch.prefix).toContain("ROVE_LAUNCH={launch}")
-    expect(launch.reap.at(-1)).toBe("ROVE_LAUNCH={launch}")
-    expect(fake.binds.get(dir)).toBe("/workspaces/1")
+    await layerfsTask()
+    expect(fake.calls.filter((c) => c === "project init")).toHaveLength(1)
+    expect([...fake.stores]).toEqual(["rove"])
+    expect(fs.existsSync(path.join(tmp, "imported", "ignored.log"))).toBe(false)
+    expect(git("-C", dir, "branch", "--show-current").trim()).toBe("feat")
+    expect(fs.readdirSync(dir).filter((f) => f.startsWith(".rove"))).toEqual([])
   })
 
   it("starts a task on a commit made after the repo was imported", async () => {
     await layerfsTask()
-    git("-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "later")
+    commit(repo, "later")
     const task = await orch.createTask({
       repo,
       title: "new",
@@ -186,53 +178,62 @@ describe("layerfs workspace backend", () => {
       baseRef: "main",
       workspace: { backend: "layerfs" },
     })
-    await orch.ensureWorktree(task.id)
-    expect(git("-C", path.join(tmp, "box"), "log", "-1", "--format=%s", "later").trim()).toBe("later")
+    const dir = await orch.ensureWorktree(task.id)
+    expect(git("-C", dir, "log", "-1", "--format=%s").trim()).toBe("later")
   })
 
   it("checkpoints through LayerFS commits and skips an unchanged tree", async () => {
     const { id } = await layerfsTask()
     expect(orch.canCheckpoint(id)).toBe(true)
-    const first = await orch.takeCheckpoint(id)
-    expect(first).toMatchObject({ created: true, checkpoint: { n: 1, commit: "c1" } })
+    expect(await orch.takeCheckpoint(id)).toMatchObject({ created: true, checkpoint: { n: 1, commit: "c1" } })
     expect(await orch.takeCheckpoint(id)).toMatchObject({ created: false, checkpoint: { n: 1 } })
     fake.dirty()
     expect(await orch.takeCheckpoint(id)).toMatchObject({ created: true, checkpoint: { n: 2, commit: "c2" } })
     expect((await orch.listCheckpoints(id)).map((c) => c.n)).toEqual([1, 2])
   })
 
-  it("rewinds onto a fork of the checkpoint, re-bound at the same path", async () => {
+  it("rewinds onto a fork at the checkpoint, mounted again at the same path", async () => {
     const { id, dir } = await layerfsTask()
     await orch.takeCheckpoint(id)
     fake.dirty()
     const result = await orch.rewindToCheckpoint(id, 1)
     expect(result).toMatchObject({ target: { n: 1 }, undo: { n: 2 } })
-    expect(fake.stuck).toBe(false)
-    expect(fake.binds.get(dir)).toBe("/workspaces/1")
-    expect([...fake.mounts.values()].map((m) => m.branch)).toEqual([expect.stringMatching(/-r[0-9a-z]+$/)])
+    expect(fake.forks.at(-1)).toEqual([
+      expect.any(String),
+      expect.stringMatching(/-r[0-9a-z]+$/),
+      expect.any(String),
+      "--at",
+      "c1",
+    ])
+    expect([...fake.mounts.values()]).toEqual([{ branch: expect.stringMatching(/-r[0-9a-z]+$/), dir, dirty: false }])
   })
 
-  it("refuses a rewind while a terminal runs in the directory, and changes nothing", async () => {
+  it("refuses a rewind while a terminal runs in the directory, and keeps the mount", async () => {
     const { id, dir } = await layerfsTask()
     await orch.takeCheckpoint(id)
     fake.busy.add(dir)
     await expect(orch.rewindToCheckpoint(id, 1)).rejects.toThrow(/^WORKSPACE_BUSY: /)
-    expect(fake.binds.get(dir)).toBe("/workspaces/1")
     expect(fake.mounts.size).toBe(1)
   })
 
-  it("refuses to delete unsaved work up front, then deletes without leaving the sandbox stuck", async () => {
+  it("refuses to delete unsaved work up front, then unmounts and removes the directory", async () => {
     const { id, dir } = await layerfsTask()
     fake.dirty()
     await expect(orch.deleteTask(id)).rejects.toThrow(/uncommitted|untracked/)
     expect(store.get(id)?.deletion).toBeUndefined()
     await orch.takeCheckpoint(id)
-    fake.busy.add(dir)
     await orch.deleteTask(id)
-    expect(fake.stuck).toBe(false)
-    expect(fake.log.indexOf("umount")).toBeLessThan(fake.log.lastIndexOf("lfs workspace unmount"))
     expect(fake.mounts.size).toBe(0)
     expect(fs.existsSync(dir)).toBe(false)
+    expect(fs.readdirSync(path.dirname(dir)).filter((f) => f.includes("rove-layerfs"))).toEqual([])
     expect(store.get(id)).toBeUndefined()
+  })
+
+  it("exports the task's git branch into the host repo", async () => {
+    const { id, dir } = await layerfsTask()
+    commit(dir, "work")
+    const out = await orch.exportBranch(id)
+    expect(out.branch).toBe("feat")
+    expect(git("-C", repo, "log", "-1", "--format=%s", "feat").trim()).toBe("work")
   })
 })

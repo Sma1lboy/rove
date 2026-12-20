@@ -36,7 +36,7 @@ export const CREATE_VERBS: readonly VerbSpec[] = [
         type: "enum",
         values: ["layerfs"],
         description:
-          "EXPERIMENTAL, Linux only: put the task's files in a LayerFS Workspace inside a per-task Docker sandbox instead of a git worktree (`experimental.layerfs` in state.json names its env file; Store calls need passwordless sudo). Terminals run inside the sandbox at the task's path; checkpoint/rewind use LayerFS commits; `export-branch` brings its git branch back for landing. Refused with LAYERFS_UNAVAILABLE / LAYERFS_NEEDS_ROOT — nothing created — when it cannot run here. Conflicts with --fork, --count, --agents, --no-worktree, --isolate-in and extra repos (CONFLICTING_FLAGS); inside a session it still nests under the caller, as its own layerfs task rather than a worktree cut from the parent.",
+          "EXPERIMENTAL, Linux only: mount a LayerFS 2 Branch at the task's path instead of a git worktree (`experimental.layerfs` in state.json names its env file, which sets LAYERFS_BIN). Terminals run on the host in that mount; checkpoint/rewind use LayerFS commits; `export-branch` brings its git branch back for landing. Refused with LAYERFS_UNAVAILABLE — nothing created — when it cannot run here. Conflicts with --fork, --count, --agents, --no-worktree, --isolate-in and extra repos (CONFLICTING_FLAGS); inside a session it still nests under the caller, as its own layerfs task rather than a worktree cut from the parent.",
       },
       {
         name: "workspace-on",

@@ -392,120 +392,81 @@ flowchart LR
 
 ### TODO
 
-- [ ] Upstream (route C): a Docker-free daemon mode mounting at a
-      caller-chosen host path; route B (propagated mount) as the fallback.
-- [ ] Local macOS trial with macFUSE (above).
-- [x] Spike on Linux + Docker (2026-10-29 pilot on `wsl`): FUSE costs
-      1.1–1.3× on tests and 25–35× on directory scans; Store +0.5–5 MB per
-      commit. A real engine TUI starts under `docker exec -it`.
-- [x] SDK under Bun: not needed. The backend runs the LayerFS CLI under
-      Node through `sudo -n`, one process per call.
+- [x] Upstream (route C): a Docker-free daemon mode mounting at a
+      caller-chosen host path. LayerFS 2.0 ships it as `workspace mount
+      --host --path`; the backend uses it since 2026-12-20.
+- [ ] macOS: LayerFS 2.0 host mounts are loopback NFS (no macFUSE). On
+      macOS 15.1 (2026-12-20) every `open()` in such a mount hung before any
+      READ or READDIR was sent, and the same happened against an unrelated
+      NFS server (`nfsserve` mirrorfs), so it is the OS client. Upstream says
+      parallel builds fail in a macOS host mount anyway.
+- [x] Spike on Linux + Docker (2026-10-29 pilot on `wsl`, LayerFS 1.x):
+      FUSE costs 1.1–1.3× on tests and 25–35× on directory scans; Store
+      +0.5–5 MB per commit. Not re-measured on 2.0 host mounts.
+- [x] SDK under Bun: not needed. The backend runs the `layerfs` command,
+      one process per call, as the user.
 - [x] Phase 0 seam first; then a `layerfs` backend with capabilities
       `{ fork: "committed", checkpoint: true, cheapClone: true, ownsBranch: false, interactive: false }`.
-- [ ] Checkpoints at turn boundaries: `checkpoint` is `workspace.commit`,
-      but engine hooks inside the Sandbox cannot reach the daemon, so no
-      turn-complete report arrives. Needs a hook transport into the container.
-- [ ] `ensureMounted`: after a Docker or machine restart the task does not
-      remount its last Commit.
-- [ ] Runner capability probe in `machine doctor`: Docker, `/dev/fuse`,
-      local ext4/xfs/btrfs; the hub places `layerfs` tasks only there.
-- [ ] Build caches outside the mount: Rove sets `CARGO_TARGET_DIR` and
-      peers to a host dir, seeded by reflink from the parent task
-      (`clone-ignored.ts`), optional shared sccache.
-- [ ] Upstream asks beyond B: a commit path filter or ignore file, store GC,
-      a durable profile; benchmarks for the "0.31" and "0.05 s" claims.
+- [ ] Checkpoints at turn boundaries: with host mounts the engine runs on
+      the host, so its turn-complete report should reach the daemon and
+      trigger `workspace commit`. Not yet run end to end with an engine.
+- [ ] `ensureMounted`: after a machine restart the task does not remount
+      its last Commit.
+- [ ] Runner capability probe in `machine doctor`: `fusermount3`,
+      `/dev/fuse`, local ext4/xfs/btrfs; the hub places `layerfs` tasks only
+      there.
+- [ ] Keep dependencies and build output out of checkpoints (`project
+      hide-path`, or caches outside the mount: `CARGO_TARGET_DIR` and peers
+      on a host dir, seeded by reflink from the parent task).
+- [ ] Upstream asks: store GC, a durable profile; benchmarks for the "0.31"
+      and "0.05 s" claims.
 
 ## LayerFS backend (experimental)
 
 `orchestrator/workspace/layerfs.ts`, created by `rove api add --workspace
 layerfs` when `experimental.layerfs` names an env file (user guide:
-[WORKTREES](../WORKTREES-LAYERFS.md)). It is route A from
-the table above, kept inside the invariant:
+[WORKTREES](../WORKTREES-LAYERFS.md)). It runs LayerFS 2 in host mode:
 
-- **Path.** One Sandbox per task. Its Workspace (`/workspaces/N`) is
-  bind-mounted inside the container at the task's host path
-  (`worktreePathFor(repo, slug)`), so the engine's cwd equals `worktreePath`.
-  The host directory exists and holds `.rove-launch.json` and the backend's
-  `.rove-layerfs.json`.
-- **Launch.** The PTY host reads `.rove-launch.json` in a session's cwd and
-  runs every child behind its `prefix` (`docker exec -it -u 501:20 -w <path>
-  … <container>`), so the neutral layers never name Docker. `reap` runs once
-  the child exits: killing a `docker exec` client does not end the process it
-  started (seen on `wsl`: a closed tab's `bash` kept the bind busy), so each
-  exec carries `ROVE_LAUNCH=<id>` and `reap` kills that id inside the
-  container. The `/proc` scans run as `501:20`, because container root lacks
-  `CAP_SYS_PTRACE` and cannot read another uid's `cwd` or `environ`.
-- **Root.** Every LayerFS call is `sudo -n env LAYERFS_*=… <node> <cli>`. A
-  `sudo -n true` probe refuses with `LAYERFS_NEEDS_ROOT` before any task row
-  exists. Docker calls run as the user (docker group).
-- **Unmount order.** `umount <path>` (the bind) before `workspace unmount`;
-  a refused unmount (`Dirty`) binds the path again. A busy bind refuses with
-  `WORKSPACE_BUSY` and changes nothing. Delete first kills what runs under
-  the path.
-- **Checkpoint and rewind.** `workspace commit`, the first one `--force`d so a
-  clean tree still gets an id; `n → commit` lives in the state file. Rewind
-  commits the current state as `undo`, runs `branch fork <slug>-r<time>
-  <commit>`, unbinds, `workspace unmount --discard`, mounts the fork and binds
-  it at the same path.
-- **Dirty gate.** `sandbox list_workspaces` `changed` answers the delete gate
-  (`dirtyPaths` on the seam), so a dirty task is refused before teardown.
-- **Landing.** `export-branch`: `git bundle create <branch> ^<base>` in the
-  Sandbox, `docker cp` out, `git fetch <bundle> <branch>:refs/heads/<branch>`
-  in the host repo.
+- **Path.** One Branch per task, `<slug>-<time>`, mounted with `workspace
+  mount <store>/<project> <branch> --host --path <worktreePath>` as FUSE
+  owned by the user. The engine and its terminals start in that directory
+  on the host like any worktree session; no launch prefix.
+- **State.** The mount is the task directory, so the backend's state is
+  `.<slug>.rove-layerfs.json` beside it, outside LayerFS.
+- **Import.** The first task of a repo `git clone`s it to a temp folder and
+  runs `project init` on the clone (LayerFS takes every file it finds).
+  `materialize` then `git fetch`es the base commit from the host repo into
+  the mount and checks out the task's branch there.
+- **Calls.** `<LAYERFS_BIN> … --caller rove --json`, with the env file's
+  other lines in the environment. A refusal is the `error` field of the JSON
+  on stderr: `NotFound` creates the Store or project, `Busy` becomes
+  `WORKSPACE_BUSY`, `Dirty` becomes `WORKSPACE_DIRTY`.
+- **Checkpoint and rewind.** `workspace commit`; an `unchanged` answer
+  after the first checkpoint takes none. `n → commit` lives in the state
+  file. Rewind commits the current state as `undo`, runs `branch fork
+  <slug>-r<time> <branch> --at <commit>`, `workspace unmount --discard`, and
+  mounts the fork at the same path.
+- **Dirty gate.** `workspace status` lists uncommitted paths, so a dirty
+  task is refused before teardown.
+- **Landing.** `export-branch` is `git fetch <worktreePath>
+  <branch>:refs/heads/<branch>` in the host repo.
 
-### Building it on a Runner
+### Building it on Linux
 
-Verified on `wsl` (Ubuntu 24.04, Docker 29.1.3 at Engine API 1.52), with the
-user in the `docker` group and passwordless sudo:
+Verified on an E2B sandbox (Ubuntu 24.04, glibc 2.39, `/dev/fuse`) at
+LayerFS `7d910ecd4` (2.0.0 plus fixes), as a non-root user:
 
 ```sh
-export PATH=$HOME/.cargo/bin:$HOME/.local/node/bin:$PATH   # rustup with 1.85.1, node 22
-R=$HOME/rove-layerfs && mkdir -p $R && cd $R
-git clone https://github.com/Ephemeral-AI-Lab/layerfs layerfs && cd layerfs && git checkout 9f97a7e   # v1.1.0
-# LayerFS pins Engine API 1.54; Ubuntu's docker.io serves at most 1.52.
-sed -i 's#/v1\.54/#/v1.52/#g' core/crates/layerfs-sandbox/src/backend/docker/*.rs   # 7 files
-cargo +1.85.1 fetch --locked --manifest-path core/Cargo.toml
-cargo +1.85.1 build --manifest-path core/Cargo.toml --locked --release -p layerfs-daemon -p layerfs-node   # ~75 s on 16 cores
-cp core/target/release/liblayerfs_node.so api/binding/layerfs.node
-(cd api && npm install) && (cd api/agent/cli && npm install)
+sudo apt-get install -y build-essential pkg-config libssl-dev fuse3
+git clone https://github.com/Ephemeral-AI-Lab/layerfs ~/layerfs && cd ~/layerfs
+cargo build --locked -p layerfs-cli -p layerfs-daemon --bin layerfs --bin layerfs-daemon
+# Host mode starts the daemon from the bundle folder next to the command.
+mkdir -p target/bundle/linux-x86_64 && cp target/debug/layerfs-daemon target/bundle/linux-x86_64/
+printf 'LAYERFS_BIN=%s\n' "$HOME/layerfs/target/debug/layerfs" > ~/layerfs.env
 ```
 
-The Sandbox image needs git, the toolchain and the engine CLI; LayerFS copies
-its own daemon into it:
-
-```dockerfile
-FROM ubuntu:24.04
-RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates curl fuse3 procps less openssh-client unzip && rm -rf /var/lib/apt/lists/*
-COPY bun /usr/local/bin/bun
-COPY node /usr/local/node
-ENV PATH=/usr/local/node/bin:$PATH
-RUN ln -s /usr/local/bin/bun /usr/local/bin/bunx && for b in node npm npx; do ln -s /usr/local/node/bin/$b /usr/local/bin/$b; done
-RUN npm install -g @anthropic-ai/claude-code && ln -sf /usr/local/node/bin/claude /usr/local/bin/claude
-```
-
-```sh
-mkdir -p $R/image && cd $R/image && cp ~/.bun/bin/bun bun && cp -a ~/.local/node node   # plus the Dockerfile above
-docker build -t rove-layerfs-sandbox:1 .
-docker volume create rove-lfs-store
-sudo -n install -d -m 700 -o root -g root $R/lfs-home   # LAYERFS_HOME must be root-owned and private
-cat > $R/layerfs.env <<ENV
-LAYERFS_CLI=$R/layerfs/api/agent/cli/src/layerfs.js
-LAYERFS_NODE=$HOME/.local/node/bin/node
-LAYERFS_HOME=$R/lfs-home
-LAYERFS_STORE_PATH=/var/lib/docker/volumes/rove-lfs-store/_data/global/store.sqlite
-LAYERFS_DOCKER=/var/run/docker.sock
-LAYERFS_IMAGE=$(docker inspect -f '{{.Id}}' rove-layerfs-sandbox:1)
-LAYERFS_VOLUME=rove-lfs-store
-LAYERFS_DAEMON=$R/layerfs/core/target/release/layerfs-daemon
-LAYERFS_NATIVE=$R/layerfs/api/binding/layerfs.node
-LAYERFS_CONTAINER_PREFIX=rove-lfs-
-LAYERFS_DAEMON_HOST=127.0.0.1
-ENV
-```
-
-Then set `"experimental.layerfs": "<R>/layerfs.env"` in
-`~/.config/rove/state.json`. `LAYERFS_IMAGE` must be the `sha256:` id, not a
-tag.
+Then set `"experimental.layerfs": "<home>/layerfs.env"` in
+`~/.config/rove/state.json`.
 
 ## Bugs found while surveying (independent of this design)
 
