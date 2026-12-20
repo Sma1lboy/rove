@@ -1,5 +1,12 @@
 # @sma1lboy/rove-core
 
+## 0.0.36
+
+### Patch Changes
+
+- Updated dependencies [[`00f979e`](https://github.com/Sma1lboy/rove/commit/00f979ea5622add8f221120099d87ffdf00a643d), [`679b1a7`](https://github.com/Sma1lboy/rove/commit/679b1a70918fafe40280d5a474b4311f05bad8a7), [`0740d3b`](https://github.com/Sma1lboy/rove/commit/0740d3b8e435928fcd2494d88d57de6e148b0476), [`665ab04`](https://github.com/Sma1lboy/rove/commit/665ab04327c955d47d85e71bc1cb1ae5c315beb7), [`46a700f`](https://github.com/Sma1lboy/rove/commit/46a700f2973b40b7421cbf6f3a4718c51d9837fa), [`962a66d`](https://github.com/Sma1lboy/rove/commit/962a66dd9fc30dd7fda2081e097a643ca1fc8c68), [`055752a`](https://github.com/Sma1lboy/rove/commit/055752a9e11a38e7a3002fb94c94a9cb5276e033), [`7cd694b`](https://github.com/Sma1lboy/rove/commit/7cd694b667a54d1f0ff087cf84bd6e6497ffca7b), [`8bb9df3`](https://github.com/Sma1lboy/rove/commit/8bb9df3e73697c90a313aa770e1e26357ea3f12b), [`a582822`](https://github.com/Sma1lboy/rove/commit/a5828222e555d15c35615287fbdebf80e1dd38d4), [`ee58e88`](https://github.com/Sma1lboy/rove/commit/ee58e88573f01085fac4b862a49940bd770ce879), [`9444e9d`](https://github.com/Sma1lboy/rove/commit/9444e9d1c24dc035f4d696a531aeeb2e2a09a2db), [`70ce9a7`](https://github.com/Sma1lboy/rove/commit/70ce9a77f6b1b56c70a727eb519f4bed3b55f324), [`4d8ae85`](https://github.com/Sma1lboy/rove/commit/4d8ae85dae70412f0d241b6f1fd4ab1ac6ba5400)]:
+  - @sma1lboy/rove@0.9.345
+
 ## 0.0.35
 
 ### Patch Changes

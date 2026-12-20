@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.9.345
+
+### Patch Changes
+
+- [#3735](https://github.com/Sma1lboy/rove/pull/3735) [`00f979e`](https://github.com/Sma1lboy/rove/commit/00f979ea5622add8f221120099d87ffdf00a643d) [bots] Switching a bot's engine right after Rove or the bridge crashed no longer fails with "chat-chain.json is locked by another writer": a lock left by a process that is gone is taken over at once instead of blocking every switch and resumed chat for the next 15 seconds. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3732](https://github.com/Sma1lboy/rove/pull/3732) [`679b1a7`](https://github.com/Sma1lboy/rove/commit/679b1a70918fafe40280d5a474b4311f05bad8a7) **web** A session whose engine is found a moment after its tab appears (an engine that starts slowly, or Claude started inside a plain terminal) shows its chat button without a reload. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3727](https://github.com/Sma1lboy/rove/pull/3727) [`0740d3b`](https://github.com/Sma1lboy/rove/commit/0740d3b8e435928fcd2494d88d57de6e148b0476) **web · ios** A chat that was open while the connection dropped (laptop asleep, phone in the background, the bridge restarting, a network change) shows the replies that arrived meanwhile as soon as it reconnects, instead of waiting for the next message. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3724](https://github.com/Sma1lboy/rove/pull/3724) [`665ab04`](https://github.com/Sma1lboy/rove/commit/665ab04327c955d47d85e71bc1cb1ae5c315beb7) **web** A Codex reply that used its memories no longer ends with the raw `<oai-mem-citation>` block (source lines and IDs) in a bot's chat or its line in the bot list, including replies from before this update and from a bot still running an older process. The Codex rollout on disk is unchanged. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3730](https://github.com/Sma1lboy/rove/pull/3730) [`46a700f`](https://github.com/Sma1lboy/rove/commit/46a700f2973b40b7421cbf6f3a4718c51d9837fa) **web** A group message sent while the connection is dropping or reconnecting is sent once it is back, instead of failing with "Couldn't confirm delivery". — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3738](https://github.com/Sma1lboy/rove/pull/3738) [`962a66d`](https://github.com/Sma1lboy/rove/commit/962a66dd9fc30dd7fda2081e097a643ca1fc8c68) **cli · tui · web · daemon** Two computers can now share one sidebar without SSH: run `rove machine pair` on one and `rove machine add --code ABCD-1234` on the other, then type the check code shown on the second computer into the first to approve. Both connect out to the Rove relay (no public address, open port or VPN), the link is end-to-end encrypted, survives restarts and reconnects by itself, and the host decides what the other computer may do (`rove machine inbound`, now including `terminals`). See and cut off pairings with `rove machine pairs` and `rove machine revoke`. On a relay-paired machine the agent always runs there; anything that needs SSH is refused with `MACHINE_RELAY_NO_SSH`. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3723](https://github.com/Sma1lboy/rove/pull/3723) [`055752a`](https://github.com/Sma1lboy/rove/commit/055752a9e11a38e7a3002fb94c94a9cb5276e033) **web** On a phone, back from a file a bot named in its own chat returns to that chat where you were reading, and the back button says where it goes (the bot, Inbox or More) — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3728](https://github.com/Sma1lboy/rove/pull/3728) [`7cd694b`](https://github.com/Sma1lboy/rove/commit/7cd694b667a54d1f0ff087cf84bd6e6497ffca7b) **web** A question a mod asks while the page has lost its connection shows as soon as the page reconnects, until it is answered or times out, instead of never showing. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3733](https://github.com/Sma1lboy/rove/pull/3733) [`8bb9df3`](https://github.com/Sma1lboy/rove/commit/8bb9df3e73697c90a313aa770e1e26357ea3f12b) **web** A message sent from the phone just before the web bridge restarts reaches the session once, even if the restart lands between pasting it and pressing Enter; a group message resent after a bridge restart is not posted twice. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3737](https://github.com/Sma1lboy/rove/pull/3737) [`a582822`](https://github.com/Sma1lboy/rove/commit/a5828222e555d15c35615287fbdebf80e1dd38d4) **web** On an iPhone or in Safari, a terminal no longer shows a black background behind light-theme text: its background is drawn with the same 2D canvas as its text instead of the GPU canvas WebKit sometimes leaves black without any error. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3725](https://github.com/Sma1lboy/rove/pull/3725) [`ee58e88`](https://github.com/Sma1lboy/rove/commit/ee58e88573f01085fac4b862a49940bd770ce879) **web** On a phone, a code block in a chat wraps its long lines instead of scrolling sideways, keeps even space above and below its text, and puts its copy button under the box instead of beside it. Copying still gives the original text. Desktop is unchanged. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3739](https://github.com/Sma1lboy/rove/pull/3739) [`9444e9d`](https://github.com/Sma1lboy/rove/commit/9444e9d1c24dc035f4d696a531aeeb2e2a09a2db) **web** A chat link to a file on this computer, like `[report](/Users/me/report.md)`, shows as a file badge instead of raw Markdown. A file inside a session opens in the side panel (a trailing `:12` line number is ignored); a file outside every session shows its name, the full path on hover, and copies the path when clicked. Bot sidebar and group lines also drop such links' syntax when the path is in `<angle brackets>`. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3740](https://github.com/Sma1lboy/rove/pull/3740) [`70ce9a7`](https://github.com/Sma1lboy/rove/commit/70ce9a77f6b1b56c70a727eb519f4bed3b55f324) **web** Chat Markdown is now rendered by react-markdown with GFM instead of a hand-written parser, so strikethrough, escapes, nested lists, lists inside quotes, tables without outer pipes and `[text](url (with) parens)` links come out right, and Chinese bold like `这是**重点。**后面继续` closes properly. Raw HTML still shows as text, images show as links, and a bare address stops before following Chinese text. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3734](https://github.com/Sma1lboy/rove/pull/3734) [`4d8ae85`](https://github.com/Sma1lboy/rove/commit/4d8ae85dae70412f0d241b6f1fd4ab1ac6ba5400) **web** A phone that comes back after its connection silently died no longer stays on "Reconnecting" forever: the bridge closes each HTTP connection after its reply, so requests made while the connection was dead cannot hold the browser's connections and block the reconnect. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.344
 
 ### Patch Changes
