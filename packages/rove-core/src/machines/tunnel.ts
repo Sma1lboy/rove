@@ -2,13 +2,14 @@ import { spawn } from "node:child_process"
 import { mkdirSync, rmSync } from "node:fs"
 import { connect as netConnect } from "node:net"
 import { homeDir } from "@sma1lboy/rove-core/env.ts"
-import type { MachineConfig } from "@sma1lboy/rove-core/machines/registry.ts"
+import { type MachineConfig, isRelayMachine } from "@sma1lboy/rove-core/machines/registry.ts"
 import {
   localDaemonSocketPath,
   localPtySocketPath,
   machineSocketDir,
   machineSshArgs,
 } from "@sma1lboy/rove-core/machines/ssh-args.ts"
+import { ensureRelayForwards, stopRelayForwards } from "./relay/link.ts"
 import { ensureStdioForwards, relayAnswers, stopStdioForwards, useStdioTransport } from "./stdio-forward.ts"
 
 const DIR_MODE = 0o700
@@ -41,8 +42,8 @@ const HEALTH_INTERVAL_MS = 10_000
 
 export function startTunnel(opts: StartTunnelOptions): TunnelHandle {
   const home = opts.home ?? homeDir()
-  const daemonSocketPath = localDaemonSocketPath(opts.alias, home)
-  const ptySocketPath = localPtySocketPath(opts.alias, home)
+  const daemonSocketPath = localDaemonSocketPath(opts.alias, home, opts.config)
+  const ptySocketPath = localPtySocketPath(opts.alias, home, opts.config)
   const listeners = new Set<(state: TunnelState) => void>()
   let state: TunnelState = "connecting"
   let stopped = false
@@ -64,7 +65,8 @@ export function startTunnel(opts: StartTunnelOptions): TunnelHandle {
     },
     stop: () => {
       stopped = true
-      if (useStdioTransport(undefined, opts.config)) stopStdioForwards(opts.alias, home)
+      if (isRelayMachine(opts.config)) stopRelayForwards(opts.alias, home)
+      else if (useStdioTransport(undefined, opts.config)) stopStdioForwards(opts.alias, home)
     },
   }
 
@@ -75,16 +77,18 @@ export function startTunnel(opts: StartTunnelOptions): TunnelHandle {
       .catch(() => false)
   const ensure =
     opts.ensureFn ??
-    (useStdioTransport(undefined, opts.config)
-      ? stdio
-      : () =>
-          ensureForwards({
-            alias: opts.alias,
-            config: opts.config,
-            remoteDaemonSocket: opts.remoteDaemonSocket,
-            remotePtySocket: opts.remotePtySocket,
-            home,
-          }))
+    (isRelayMachine(opts.config)
+      ? () => ensureRelayForwards(opts.alias, opts.config, home).catch(() => false)
+      : useStdioTransport(undefined, opts.config)
+        ? stdio
+        : () =>
+            ensureForwards({
+              alias: opts.alias,
+              config: opts.config,
+              remoteDaemonSocket: opts.remoteDaemonSocket,
+              remotePtySocket: opts.remotePtySocket,
+              home,
+            }))
   const check = opts.checkFn ?? (() => socketAnswers(daemonSocketPath))
 
   const attempt = async (): Promise<void> => {
@@ -126,6 +130,8 @@ export async function ensureForwards(args: {
   readonly signal?: AbortSignal
 }): Promise<boolean> {
   const home = args.home ?? homeDir()
+  if (isRelayMachine(args.config))
+    return ensureRelayForwards(args.alias, args.config, home, args.signal).catch(() => false)
   if (useStdioTransport(undefined, args.config)) {
     return ensureStdioForwards({ alias: args.alias, config: args.config, home })
       .then(() => relayAnswers(args.alias, home, args.signal))

@@ -146,6 +146,10 @@ Changes apply to a running daemon with no restart. See [Mod authoring](./MOD-AUT
 
 ```bash
 rove machine add <ssh-target> [--alias <name>] [--port <n>] [--identity <file>] [--yes]
+rove machine add --code <XXXX-XXXX> [--alias <name>] [--server <url>]
+rove machine pair [--server <url>]
+rove machine pairs
+rove machine revoke <id|name>
 rove machine doctor [alias] [--yes]
 rove machine update [alias]
 rove machine remove <alias>
@@ -162,7 +166,7 @@ rove machine sandbox close <alias>
 rove machine sandbox-exec [-t] <id> <command>
 ```
 
-Manage remote SSH machines and shared E2B cloud sandboxes ([Machines](MACHINES.md)).
+Manage remote SSH machines, machines paired through the relay ([Pair through the relay](MACHINES-RELAY.md)) and shared E2B cloud sandboxes ([Machines](MACHINES.md)).
 
 ## weixin
 

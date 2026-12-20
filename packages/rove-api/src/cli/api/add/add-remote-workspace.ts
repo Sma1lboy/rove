@@ -2,7 +2,7 @@ import { remoteNotesFiles } from "@sma1lboy/rove-core/engine/engine-spec.ts"
 import { homeDir } from "@sma1lboy/rove-core/env.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { forwardVerb, machineRequest, requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
-import type { MachineEntry } from "@sma1lboy/rove-core/machines/registry.ts"
+import { type MachineEntry, refuseSshOnRelay } from "@sma1lboy/rove-core/machines/registry.ts"
 import { forwardedMcp } from "@sma1lboy/rove-core/machines/remote-mcp.ts"
 import {
   createRemoteLink,
@@ -53,6 +53,7 @@ export async function addOnMachine(ctx: VerbContext, alias: string, forced: ApiP
   const repos = args.list("repo")
   const prompt = args.promptText()
   const entry = requireMachine(alias)
+  refuseSshOnRelay(entry, "--workspace-on (the agent here, its files on that machine)")
   const title = args.str("title") || (prompt ? deriveTitleFromPrompt(prompt) : "")
   const pass = (flag: string): ApiParams => {
     const value = args.str(flag)

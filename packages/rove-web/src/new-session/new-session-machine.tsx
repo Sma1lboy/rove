@@ -133,7 +133,9 @@ export function useRemoteTarget<E extends { readonly id: string; readonly name: 
   const [sandbox, setSandbox] = useState(false)
   const e2b = e2bReady(model)
   const remoteList = useRemoteRepos(model, machine)
-  const [engineThere, setEngineThere] = useState(false)
+  const [chosenThere, setEngineThere] = useState(false)
+  const relayed = machine !== "" && machines.some((m) => m.alias === machine && m.relay)
+  const engineThere = chosenThere || relayed
   const shown = useEnginesOn(model, engineThere ? machine : "", choice)
   usePrefetchRemoteRepos(model, machines)
   const [pick, setPick] = useState<RemotePick | null>(null)
@@ -163,6 +165,7 @@ export function useRemoteTarget<E extends { readonly id: string; readonly name: 
     machineName: machines.find((m) => m.alias === machine)?.hostLabel || machine,
     remoteList,
     engineThere,
+    relayed,
     setEngineThere,
     shown,
     pick,
@@ -314,27 +317,30 @@ export function MachineChip({
 export interface AgentPlace {
   readonly machine: string
   readonly there: boolean
+  /** The machine is paired through the relay: the agent can only run there. */
+  readonly locked?: boolean
   readonly onPick: (there: boolean) => void
 }
 
 export function AgentPlaceMenu(props: AgentPlace & { onBack: () => void }) {
   const { machine } = props
+  const note = props.locked
+    ? "newSession.agentRelayNote"
+    : props.there
+      ? "newSession.agentThereNote"
+      : "newSession.agentHereNote"
   return (
     <ChoiceMenu
       heading={t("newSession.agentPlace")}
       options={[
-        { id: "", label: t("newSession.thisMachine") },
+        { id: "", label: t("newSession.thisMachine"), disabled: props.locked === true },
         { id: "there", label: machine },
       ]}
       value={props.there ? "there" : ""}
       digits
       onBack={props.onBack}
       onPick={(id) => props.onPick(id !== "")}
-      footer={
-        <p className={`${EMPTY_NOTE} text-muted-foreground`}>
-          {t(props.there ? "newSession.agentThereNote" : "newSession.agentHereNote", { machine })}
-        </p>
-      }
+      footer={<p className={`${EMPTY_NOTE} text-muted-foreground`}>{t(note, { machine })}</p>}
     />
   )
 }

@@ -5,6 +5,7 @@ import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import {
   type MachineEntry,
   dedupeMachines,
+  isRelayMachine,
   listMachines,
   updateMachine,
 } from "@sma1lboy/rove-core/machines/registry.ts"
@@ -37,7 +38,17 @@ export const LOCAL_MACHINE = "local"
 export const HUB_VERBS: ReadonlySet<string> = new Set(["session-move"])
 
 export async function machineDaemonSocket(entry: MachineEntry, signal?: AbortSignal): Promise<string | null> {
-  const socketPath = localDaemonSocketPath(entry.alias)
+  const socketPath = localDaemonSocketPath(entry.alias, undefined, entry)
+  if (isRelayMachine(entry))
+    return (await ensureForwards({
+      alias: entry.alias,
+      config: entry,
+      remoteDaemonSocket: "",
+      remotePtySocket: "",
+      signal,
+    }))
+      ? socketPath
+      : null
   if (await answers(socketPath)) return socketPath
   if (!entry.sockets || !(await forward(entry, entry.sockets, signal))) return null
   if (await answers(socketPath)) return socketPath
@@ -252,7 +263,7 @@ export async function forwardVerb(
     )
   }
   const target = socketPath ?? (await machineDaemonSocket(entry))
-  if (!target) return offline(entry.alias)
+  if (!target) return offline(entry)
   const client = new RoveDaemonClient(target)
   try {
     const repo = await translateRepo(client, entry.alias, params)
@@ -277,6 +288,9 @@ export async function forwardVerb(
   } catch (err) {
     const message = errorMessage(err)
     if (/unknown daemon request:/i.test(message)) return tooOld(entry.alias)
+    if ((err as { name?: string }).name === "RelayDenied") {
+      return failure("MACHINE_INBOUND_DENIED", `machine "${entry.alias}": ${message}`, { machine: entry.alias })
+    }
     return failure("MACHINE_UNREACHABLE", `machine "${entry.alias}": ${message}`, {
       hint: "check the machine is up and reachable over ssh, then retry",
       nextCommandArgs: ["machine", "list"],
@@ -380,9 +394,12 @@ async function translateRepo(
 
 const flagOn = (value: unknown): boolean => value === true || value === "true"
 
-function offline(alias: string): ApiEnvelope {
+function offline(entry: MachineEntry): ApiEnvelope {
+  const alias = entry.alias
   return failure("MACHINE_UNREACHABLE", `machine "${alias}" did not answer`, {
-    hint: `check \`ssh ${alias} true\` works without a prompt, then retry`,
+    hint: isRelayMachine(entry)
+      ? `${alias} is paired through the relay: check its Rove daemon is running there and online, and that it did not revoke this pairing (\`rove machine pairs\` there)`
+      : `check \`ssh ${alias} true\` works without a prompt, then retry`,
     nextCommandArgs: ["machine", "list"],
   })
 }
@@ -399,8 +416,9 @@ function failure(code: string, message: string, data: Record<string, unknown>): 
 
 const NEEDS_ENGINE_THERE = ["count", "agents", "fork", "tier", "worktree-only", "workspace", "isolate-in"]
 
-export function addStaysHere(verb: string, params: ApiParams): boolean {
+export function addStaysHere(verb: string, params: ApiParams, entry?: MachineEntry): boolean {
   if (verb !== "add" || flagOn(params["engine-there"])) return false
+  if (entry && isRelayMachine(entry)) return false
   if (NEEDS_ENGINE_THERE.some((name) => params[name] !== undefined)) return false
   return !Array.isArray(params.repo) || params.repo.length <= 1
 }
@@ -433,7 +451,8 @@ export async function invokeRouted(args: {
     return failure(err.code, err.message, err.data ?? {})
   }
   if (!target) return args.runHere(args.params)
-  if (addStaysHere(args.verb, args.params)) return args.runHere({ ...args.params, "workspace-on": target.alias })
+  if (addStaysHere(args.verb, args.params, target))
+    return args.runHere({ ...args.params, "workspace-on": target.alias })
   return forwardVerb(target, args.verb, withoutEngineThere(args.params))
 }
 
@@ -442,5 +461,5 @@ export async function machinePtySocket(alias: string): Promise<string> {
   if (!(await machineDaemonSocket(entry))) {
     throw new ApiError(`machine "${alias}" did not answer`, "MACHINE_UNREACHABLE")
   }
-  return localPtySocketPath(alias)
+  return localPtySocketPath(alias, undefined, entry)
 }

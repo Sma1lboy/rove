@@ -439,7 +439,7 @@ export function buildBridgeDeps(input: BuildBridgeDepsInput) {
       if (!(await machineDaemonSocket(entry))) {
         throw new BridgeError("MACHINE_UNREACHABLE", `machine "${alias}" did not answer`)
       }
-      return new RoveDaemonClient(localPtySocketPath(alias))
+      return new RoveDaemonClient(localPtySocketPath(alias, undefined, entry))
     },
     roveVersion: CURRENT_VERSION,
     api: runtime.api,

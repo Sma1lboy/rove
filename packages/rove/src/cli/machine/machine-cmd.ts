@@ -8,6 +8,7 @@ import {
   defaultMachineAlias,
   duplicateAliasOf,
   getMachine,
+  isRelayMachine,
   isValidMachineAlias,
   listMachines,
   parseSshTarget,
@@ -18,6 +19,7 @@ import {
   updateMachine,
 } from "@sma1lboy/rove-core/machines/registry.ts"
 import { readMachines } from "@sma1lboy/rove-core/machines/registry.ts"
+import { relayServer } from "@sma1lboy/rove-core/machines/relay/wire.ts"
 import { machineSocketDir } from "@sma1lboy/rove-core/machines/ssh-args.ts"
 import { isWindowsMachine } from "@sma1lboy/rove-core/machines/windows-remote.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
@@ -35,48 +37,11 @@ import { INBOUND_CLASSES, deniedClasses, setInbound } from "../api/inbound.ts"
 import { defaultFixRuntime } from "../doctor/doctor-fix.ts"
 import { machineMcp } from "./machine-mcp.ts"
 import { machinePrimary } from "./machine-primary.ts"
-import { SANDBOX_USAGE, machineSandbox } from "./machine-sandbox.ts"
+import { addByCode, doctorRelay, listPairs, pairHere, removeRelay, revokePair } from "./machine-relay-cmd.ts"
+import { machineSandbox } from "./machine-sandbox.ts"
+import { MACHINE_USAGE } from "./machine-usage.ts"
 
 const CLI_NAME = ROVE_PRODUCT_NAME
-
-const MACHINE_USAGE = [
-  `Usage: ${CLI_NAME} machine <${SUBCOMMAND_VERBS.machine.join("|")}> [options]`,
-  "",
-  "Manage the other computers running Rove. Each one is reached over SSH;",
-  "its tasks appear in the sidebar under a row of its own.",
-  "",
-  "Commands:",
-  "  add <ssh-target>        Register a machine (verifies it, offering fixes, before saving)",
-  "  doctor [alias]          Re-check registered machines and offer the same fixes",
-  "  update [alias]          Update Rove on a machine (all of them without an alias) and restart its daemon",
-  "  remove <alias>          Forget a machine (nothing on it is touched; a sandbox is closed)",
-  "  list                    Show registered machines",
-  "  tunnel <alias>          Keep a reverse tunnel to <alias> so it can reach THIS machine",
-  "  inbound [allow|deny <class>]  What other machines' hubs may run here (default: everything)",
-  "  primary [<path>] [--clear]    The checkout a repo id resolves to here when there are several",
-  "  mcp <alias> [<name> <url>|<name> --clear]  MCP servers on <alias> to forward into sessions whose workspace is there",
-  ...SANDBOX_USAGE,
-  "  sandbox-exec [-t] <id> <command>  Run a command in an E2B sandbox (a sandbox machine's `ssh`)",
-  "",
-  "Add options:",
-  "  --alias <name>          Local name for the machine (default: the target you typed)",
-  "  --port <n>              SSH port (default: whatever ssh_config says)",
-  "  --identity <file>       SSH private key (default: ssh-agent / ssh_config)",
-  "  --yes                   Run every offered fix without asking (add, doctor)",
-  "",
-  "Tunnel options (when <alias> cannot reach this machine, e.g. WSL behind Windows NAT):",
-  "  --install               Run it as a login service (systemd user unit / launchd agent)",
-  "  --uninstall             Stop and remove that service",
-  "  --print                 Print the ssh command and service file; change nothing (default)",
-  "  --remote-port <n>       Port on <alias>'s loopback that leads back here (default 2222)",
-  "  --local-port <n>        This machine's sshd port (default 22)",
-  "  Then on <alias>: machine add <you>@127.0.0.1:<remote-port>",
-  "",
-  "  <ssh-target> is [user@]host[:port] — usually just an ssh_config Host alias.",
-  "  In a terminal, a key the machine rejects or a missing Rove is offered as",
-  "  a fix (a dedicated hub key, the install script) instead of an error.",
-  "",
-].join("\n")
 
 function usageError(message: string): never {
   process.stderr.write(`${CLI_NAME} machine: ${message}\n\n${MACHINE_USAGE}\n`)
@@ -141,6 +106,22 @@ export async function runMachineSubcommand(argv: readonly string[]): Promise<voi
     return list()
   }
   if (verb === "add") return await add(rest)
+  if (verb === "pair") {
+    rejectUnknownFlags(rest, new Set(["--server"]), new Set())
+    if (positionalOf(rest)) usageError(`pair takes no arguments (got "${positionalOf(rest)}")`)
+    let server: string
+    try {
+      server = relayServer(flagValue(rest, "server"))
+    } catch (err) {
+      usageError(err instanceof Error ? err.message : String(err))
+    }
+    return await pairHere(server, fail)
+  }
+  if (verb === "pairs") {
+    if (rest.length > 0) usageError(`pairs takes no arguments (got "${rest[0]}")`)
+    return listPairs()
+  }
+  if (verb === "revoke") return revokePair(rest[0], fail)
   if (verb === "doctor") return await doctor(rest)
   if (verb === "update") return await update(rest)
   if (verb === "remove") return await remove(rest)
@@ -153,7 +134,15 @@ export async function runMachineSubcommand(argv: readonly string[]): Promise<voi
 }
 
 async function add(argv: readonly string[]): Promise<void> {
-  rejectUnknownFlags(argv, new Set(["--alias", "--port", "--identity"]), new Set(["--yes", "-y"]))
+  rejectUnknownFlags(argv, new Set(["--alias", "--port", "--identity", "--code", "--server"]), new Set(["--yes", "-y"]))
+  const code = flagValue(argv, "code")
+  if (code !== undefined) {
+    if (positionalOf(argv)) usageError("--code pairs through the relay: give no ssh target with it")
+    const requested = flagValue(argv, "alias")
+    if (requested && !isValidMachineAlias(requested)) usageError(`--alias must be letters/digits/._- and not "local"`)
+    return addByCode({ code, alias: requested, server: flagValue(argv, "server") }, fail)
+  }
+  if (flagValue(argv, "server") !== undefined) usageError("--server goes with --code")
   const target = positionalOf(argv)
   if (!target) usageError("add needs an ssh target, e.g. `machine add narwhal`")
   const parsed = parseSshTarget(target)
@@ -258,6 +247,10 @@ async function doctor(argv: readonly string[]): Promise<void> {
   const { ensureForwards } = await import("@sma1lboy/rove-core/machines/tunnel.ts")
   let failed = 0
   for (const { alias: name, loginPath: _relearned, ...config } of entries) {
+    if (isRelayMachine(config)) {
+      if (!(await doctorRelay({ alias: name, ...config }))) failed++
+      continue
+    }
     process.stderr.write(`${CLI_NAME} machine: checking ${name} (${sshTargetOf(config)})…\n`)
     const established = await establishMachine(name, config, rt)
     if (!established.ok) {
@@ -299,6 +292,13 @@ async function update(argv: readonly string[]): Promise<void> {
   const { upgradeMachine } = await import("@sma1lboy/rove-core/machines/upgrade.ts")
   let failed = 0
   for (const entry of entries) {
+    if (isRelayMachine(entry)) {
+      failed++
+      process.stdout.write(
+        `${entry.alias}  ✗  paired through the relay: run \`${CLI_NAME} update\` on ${entry.relay?.hostName}\n`,
+      )
+      continue
+    }
     process.stderr.write(`${CLI_NAME} machine: updating ${entry.alias} (${sshTargetOf(entry)})…\n`)
     try {
       const done = await upgradeMachine(entry)
@@ -366,6 +366,7 @@ async function remove(argv: readonly string[]): Promise<void> {
   if (argv.length > 1) usageError(`unexpected argument "${argv[1]}"`)
   const config = getMachine(alias)
   if (!config) fail(`no machine named "${alias}" (see \`${CLI_NAME} machine list\`)`)
+  if (isRelayMachine(config)) return removeRelay(alias, { alias, ...config })
   if (config.sandbox) {
     const { disposeSandboxMachine } = await import("@sma1lboy/rove-core/machines/sandbox.ts")
     await disposeSandboxMachine(alias).catch((err: unknown) => fail(err instanceof Error ? err.message : String(err)))
@@ -460,7 +461,7 @@ function list(): void {
     const duplicate = entry.identity ? duplicateAliasOf(all, entry.alias, entry.identity) : null
     return [
       entry.alias,
-      sshTargetOf(entry),
+      entry.relay ? `relay (${entry.relay.hostName})` : sshTargetOf(entry),
       entry.identity?.hostname ?? "—",
       duplicate ? `same machine as ${duplicate}` : "",
     ]

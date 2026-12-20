@@ -15,7 +15,7 @@ rove api add --machine narwhal --repo /home/nahuel/rove --prompt "fix the flaky 
 rove api add --machine narwhal --engine-there --repo /home/nahuel/rove --prompt "fix the flaky test"
 ```
 
-By default, `add --machine` runs the engine **locally** against the remote worktree ([below](MACHINES-WORKSPACE.md)). Add `--engine-there` to run the engine on the remote machine instead.
+By default, `add --machine` runs the engine **locally** against the remote worktree ([below](MACHINES-WORKSPACE.md)). Add `--engine-there` to run the engine on the remote machine instead. A machine paired through the relay has no SSH, so there the engine always runs on that machine ([Pair through the relay](MACHINES-RELAY.md)).
 
 ### Inbound policy
 
@@ -27,7 +27,9 @@ rove machine inbound deny land         # refuse land and publish
 rove machine inbound allow land
 ```
 
-Classes match `rove api schema --group` (`read`, `create`, `drive`, `edit`, `lifecycle`, …) plus `land` and `credentials`. Refused calls return `INBOUND_DENIED`. Stored locally in `state.json` (`machineInbound`).
+Classes match `rove api schema --group` (`read`, `create`, `drive`, `edit`, `lifecycle`, …) plus `land`, `credentials` and `terminals`. Refused calls return `INBOUND_DENIED`. Stored locally in `state.json` (`machineInbound`).
+
+For an SSH hub the policy covers forwarded `rove api` verbs (it has a shell there anyway). For a computer paired through the relay it covers every request, sidebar and terminals included (`terminals` only matters there), and a refused one returns `MACHINE_INBOUND_DENIED`.
 
 ### GitHub credentials
 

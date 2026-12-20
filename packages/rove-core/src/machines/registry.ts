@@ -1,3 +1,4 @@
+import { ApiError } from "../lib/pure/api-error.ts"
 import type { RemoteAuthConfig } from "../state/remote-repos.ts"
 import { type StateSnapshot, loadStateFile, updateStateFile } from "../state/store.ts"
 
@@ -16,6 +17,28 @@ export interface MachineConfig {
   readonly addedAt?: string
   readonly mcp?: readonly MachineMcp[]
   readonly sandbox?: MachineSandbox
+  readonly relay?: MachineRelay
+}
+
+export interface MachineRelay {
+  readonly id: string
+  readonly server: string
+  readonly hostName: string
+}
+
+export function isRelayMachine(config: Pick<MachineConfig, "relay">): boolean {
+  return config.relay !== undefined
+}
+
+export function refuseSshOnRelay(config: Pick<MachineConfig, "relay">, what = "this"): void {
+  if (!config.relay) return
+  throw new ApiError(
+    `${what} needs SSH, and this machine is paired through the Rove relay (no SSH to ${config.relay.hostName})`,
+    "MACHINE_RELAY_NO_SSH",
+    {
+      hint: "run the session on that machine (`--machine <alias>` runs the agent there), or do this on that machine itself",
+    },
+  )
 }
 
 export interface MachineSandbox {
@@ -83,6 +106,7 @@ export function sanitizeAlias(raw: string): string {
 }
 
 export function sshTargetOf(config: MachineConfig): string {
+  refuseSshOnRelay(config)
   return config.user ? `${config.user}@${config.host}` : config.host
 }
 

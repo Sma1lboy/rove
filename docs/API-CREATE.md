@@ -16,7 +16,7 @@ Key modes and flags:
 - Multi-repo: repeat `--repo` (up to 8 local repos); `--base-for REPO=REF` sets per-repo bases.
 - `--repo`: accepts local path, subdirectory, or repo id (`owner/name`, `host/owner/name`, URL; `--clone` clones to `~/.rove/repos/`).
 - `--fork TASK_ID`: copy-on-write clone of an existing worktree including uncommitted work ([Worktrees](./WORKTREES-FORK.md)).
-- `--workspace-on MACHINE` / `--sandbox e2b` / `--workspace layerfs`: runs agent locally with workspace on SSH machine, shared E2B cloud sandbox ([Machines](./MACHINES-SANDBOX.md)), or Linux LayerFS Docker sandbox ([Worktrees](./WORKTREES-LAYERFS.md)).
+- `--workspace-on MACHINE` / `--sandbox e2b` / `--workspace layerfs`: runs agent locally with workspace on SSH machine (refused on a relay-paired one: `MACHINE_RELAY_NO_SSH`), shared E2B cloud sandbox ([Machines](./MACHINES-SANDBOX.md)), or Linux LayerFS Docker sandbox ([Worktrees](./WORKTREES-LAYERFS.md)).
 - `--parent ID` / `--no-parent`: controls nesting (inside a verified Rove session, `add` nests under the caller's top-level task and cuts from its branch tip unless overridden; `--no-dispatcher` omits reply address).
 - `--no-worktree`: shares parent's directory; add `--handoff-from tab-N` to pass an ~8 KB transcript handoff brief into the new engine.
 - `--isolate-in LINK`: cuts worktree inside a top-level symlinked git repo.

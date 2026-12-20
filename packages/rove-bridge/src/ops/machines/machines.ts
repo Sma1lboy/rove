@@ -129,9 +129,12 @@ const message = (err: unknown): string => (err instanceof Error ? err.message : 
 
 function runMachinesList(store: MachineStore) {
   pruneSoon()
-  const boxes = new Map(listMachines().flatMap((m) => (m.sandbox ? [[m.alias, m.sandbox] as const] : [])))
+  const registered = listMachines()
+  const boxes = new Map(registered.flatMap((m) => (m.sandbox ? [[m.alias, m.sandbox] as const] : [])))
+  const relayed = new Set(registered.flatMap((m) => (m.relay ? [m.alias] : [])))
   const machines = store.get().map((row) => {
     const box = boxes.get(row.alias)
+    if (relayed.has(row.alias)) return { ...row, relay: true }
     if (!box) return row
     const unanswered =
       (row.state !== "online" && row.state !== "mismatch" && Boolean(row.reason)) ||

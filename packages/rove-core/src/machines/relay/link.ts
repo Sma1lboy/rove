@@ -1,0 +1,219 @@
+import { mkdirSync, rmSync } from "node:fs"
+import { type Server, type Socket, createServer } from "node:net"
+import { E2ESession } from "@hsinsekai-nanami/core"
+import WebSocket from "ws"
+import { homeDir } from "../../env.ts"
+import type { MachineConfig } from "../registry.ts"
+import { localDaemonSocketPath, localPtySocketPath, machineSocketDir } from "../ssh-args.ts"
+import { daemonAnswers } from "../stdio-forward.ts"
+import { readLink } from "./store.ts"
+import { DATA_CHUNK, type LinkFrame, type StreamKind, clientUrl, heartbeat, openSocket, wireMessage } from "./wire.ts"
+
+const READY_TIMEOUT_MS = 20_000
+const HIGH_WATER = 4 * 1024 * 1024
+const IDLE_CLOSE_MS = 1_500
+
+export class RelayLink {
+  private ws: WebSocket | null = null
+  private session: E2ESession | null = null
+  private ready: Promise<boolean> | null = null
+  private readonly streams = new Map<number, Socket>()
+  private nextSid = 1
+  private forgot: (() => void) | null = null
+  private idle: ReturnType<typeof setTimeout> | null = null
+
+  constructor(
+    private readonly server: string,
+    private readonly secret: string,
+  ) {}
+
+  connect(): Promise<boolean> {
+    this.ready ??= this.open().catch(() => {
+      this.ready = null
+      return false
+    })
+    return this.ready
+  }
+
+  private async open(): Promise<boolean> {
+    const url = await clientUrl(this.server, this.secret)
+    return new Promise<boolean>((resolve) => {
+      const sock = openSocket(url)
+      this.ws = sock
+      const stopBeat = heartbeat(sock)
+      const timer = setTimeout(() => sock.terminate(), READY_TIMEOUT_MS)
+      const session = new E2ESession({
+        role: "initiator",
+        code: this.secret,
+        send: (data) => {
+          if (sock.readyState === WebSocket.OPEN) sock.send(data)
+        },
+        onReady: () => {
+          clearTimeout(timer)
+          resolve(true)
+        },
+        onFrame: (frame) => this.onFrame(frame as LinkFrame),
+        onError: () => sock.terminate(),
+      })
+      this.session = session
+      sock.on("open", () => void session.start())
+      sock.on("message", (data, binary) => void session.onMessage(wireMessage(data, binary)))
+      sock.on("error", () => {})
+      sock.on("close", () => {
+        stopBeat()
+        clearTimeout(timer)
+        resolve(false)
+        if (this.ws !== sock) return
+        this.ws = null
+        this.session = null
+        this.ready = null
+        for (const local of this.streams.values()) local.destroy()
+        this.streams.clear()
+      })
+    })
+  }
+
+  private onFrame(frame: LinkFrame): void {
+    if (frame.t === "forgot") this.forgot?.()
+    else if (frame.t === "d") this.streams.get(frame.sid)?.write(Buffer.from(frame.b, "base64"))
+    else if (frame.t === "x") {
+      const local = this.streams.get(frame.sid)
+      this.streams.delete(frame.sid)
+      local?.destroy()
+    }
+  }
+
+  async attach(kind: StreamKind, local: Socket): Promise<void> {
+    local.pause()
+    local.on("error", () => {})
+    const session = (await this.connect()) ? this.session : null
+    if (!session || local.destroyed) return void local.destroy()
+    const sid = this.nextSid++
+    if (this.idle) clearTimeout(this.idle)
+    this.idle = null
+    this.streams.set(sid, local)
+    const send = (frame: LinkFrame): void => void session.sendFrame(frame)
+    send({ t: "open", sid, k: kind })
+    local.on("data", (chunk: Buffer) => {
+      for (let at = 0; at < chunk.length; at += DATA_CHUNK) {
+        send({ t: "d", sid, b: chunk.subarray(at, at + DATA_CHUNK).toString("base64") })
+      }
+      this.throttle(local)
+    })
+    local.on("close", () => {
+      if (this.streams.get(sid) === local && this.streams.delete(sid)) send({ t: "x", sid })
+      this.closeWhenIdle()
+    })
+    local.resume()
+  }
+
+  // Bun's `ws` cannot be unref'd, so a link with no streams closes itself rather than keep a CLI alive;
+  // the next stream reconnects it.
+  private closeWhenIdle(): void {
+    if (this.streams.size > 0 || this.idle) return
+    this.idle = setTimeout(() => {
+      this.idle = null
+      if (this.streams.size === 0) this.close()
+    }, IDLE_CLOSE_MS)
+  }
+
+  // ponytail: polls bufferedAmount; a proper drain event if relay throughput ever matters
+  private throttle(local: Socket): void {
+    const ws = this.ws
+    if (!ws || ws.bufferedAmount < HIGH_WATER) return
+    local.pause()
+    const wait = setInterval(() => {
+      if (this.ws === ws && ws.bufferedAmount >= HIGH_WATER / 4) return
+      clearInterval(wait)
+      if (!local.destroyed) local.resume()
+    }, 50)
+  }
+
+  /** Asks the host to drop this pairing; true only once the host confirmed it. */
+  async forget(timeoutMs = 10_000): Promise<boolean> {
+    if (!(await this.connect()) || !this.session) return false
+    const acked = new Promise<boolean>((resolve) => {
+      const timer = setTimeout(() => resolve(false), timeoutMs)
+      this.forgot = () => {
+        clearTimeout(timer)
+        resolve(true)
+      }
+    })
+    await this.session.sendFrame({ t: "forget" })
+    return acked
+  }
+
+  close(): void {
+    if (this.idle) clearTimeout(this.idle)
+    this.idle = null
+    const sock = this.ws
+    this.ws = null
+    this.ready = null
+    for (const local of this.streams.values()) local.destroy()
+    this.streams.clear()
+    sock?.close(1000)
+  }
+}
+
+const forwards = new Map<string, { link: RelayLink; servers: Server[]; paths: string[]; owner: string }>()
+
+let exitHooked = false
+function removeOwnSocketsOnExit(): void {
+  if (exitHooked) return
+  exitHooked = true
+  process.once("exit", () => {
+    for (const held of forwards.values()) for (const path of held.paths) rmSync(path, { force: true })
+  })
+}
+
+export async function ensureRelayForwards(
+  alias: string,
+  config: MachineConfig,
+  home = homeDir(),
+  signal?: AbortSignal,
+): Promise<boolean> {
+  const key = `${home}\n${alias}`
+  const creds = config.relay ? readLink(config.relay.id, home) : null
+  const owner = creds && config.relay ? `${config.relay.id}\n${creds.server}\n${creds.secret}` : ""
+  const daemonPath = localDaemonSocketPath(alias, home, config)
+  const held = forwards.get(key)
+  if (held && held.owner === owner) return daemonAnswers(daemonPath, signal)
+  if (held) stopRelayForwards(alias, home)
+  if (!creds) return false
+  mkdirSync(machineSocketDir(alias, home), { recursive: true, mode: 0o700 })
+  removeOwnSocketsOnExit()
+  const link = new RelayLink(creds.server, creds.secret)
+  const paths = [daemonPath, localPtySocketPath(alias, home, config)]
+  const servers: Server[] = []
+  forwards.set(key, { link, servers, paths, owner })
+  try {
+    for (const [path, kind] of [
+      [paths[0], "daemon"],
+      [paths[1], "pty"],
+    ] as const) {
+      const server = createServer((conn) => void link.attach(kind, conn))
+      servers.push(server)
+      // The name carries this process's pid, so whatever is there was left by a dead process.
+      rmSync(path, { force: true })
+      server.unref()
+      await new Promise<void>((resolve, reject) => {
+        server.once("error", reject)
+        server.listen(path, () => resolve())
+      })
+    }
+  } catch {
+    stopRelayForwards(alias, home)
+    return false
+  }
+  return daemonAnswers(daemonPath, signal)
+}
+
+export function stopRelayForwards(alias: string, home = homeDir()): void {
+  const key = `${home}\n${alias}`
+  const held = forwards.get(key)
+  if (!held) return
+  forwards.delete(key)
+  for (const server of held.servers) server.close()
+  for (const path of held.paths) rmSync(path, { force: true })
+  held.link.close()
+}

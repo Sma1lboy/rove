@@ -1,7 +1,7 @@
 import type { MachineStatus } from "@sma1lboy/rove-client/machines/hub.ts"
 import type { ReadableState } from "@sma1lboy/rove-core/lib/external-store.ts"
 import { machineDaemonSocket } from "@sma1lboy/rove-core/machines/forward.ts"
-import { type MachineEntry, listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
+import { type MachineEntry, isRelayMachine, listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
 import { type UpgradeResult, upgradeMachine } from "@sma1lboy/rove-core/machines/upgrade.ts"
 import { isWindowsMachine } from "@sma1lboy/rove-core/machines/windows-remote.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
@@ -57,7 +57,8 @@ export function startMachineAutoUpdate(
   const attempt = async (alias: string, version: string): Promise<void> => {
     const key = `${alias}@${version}`
     const entry = deps.entryOf(alias)
-    if (!entry || isWindowsMachine(entry)) return void tried.add(key)
+    // a relay-paired machine has no SSH to run `rove update` through: it updates itself
+    if (!entry || isWindowsMachine(entry) || isRelayMachine(entry)) return void tried.add(key)
     const head = await deps.head()
     if (!head || !isNewerSemver(head, version)) return void tried.add(key)
     if (await deps.busy(entry)) {

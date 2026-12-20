@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { shortHomeTag } from "@sma1lboy/rove-daemon/daemon/paths"
 import { homeDir } from "../env.ts"
 import type { MachineConfig } from "./registry.ts"
-import { sshTargetOf } from "./registry.ts"
+import { refuseSshOnRelay, sshTargetOf } from "./registry.ts"
 
 const CONTROL_PERSIST_SECONDS = 300
 
@@ -16,12 +16,20 @@ export function machineSocketDir(alias: string, home = homeDir()): string {
 
 const SOCKET_PATH_LIMIT = 100
 
-export function localDaemonSocketPath(alias: string, home = homeDir()): string {
-  return join(machineSocketDir(alias, home), "daemon.sock")
+// A relay machine's sockets belong to one pairing and one process: no process borrows another's
+// link, so an older pairing under a reused alias is never reached and a short CLI never ends up
+// carrying the daemon's traffic (and never waits on it to exit).
+function socketName(kind: "daemon" | "pty", config?: Pick<MachineConfig, "relay">): string {
+  if (!config?.relay) return `${kind}.sock`
+  return `${kind[0]}.${config.relay.id.slice(0, 8)}.${process.pid.toString(36)}.sock`
 }
 
-export function localPtySocketPath(alias: string, home = homeDir()): string {
-  return join(machineSocketDir(alias, home), "pty.sock")
+export function localDaemonSocketPath(alias: string, home = homeDir(), config?: Pick<MachineConfig, "relay">): string {
+  return join(machineSocketDir(alias, home), socketName("daemon", config))
+}
+
+export function localPtySocketPath(alias: string, home = homeDir(), config?: Pick<MachineConfig, "relay">): string {
+  return join(machineSocketDir(alias, home), socketName("pty", config))
 }
 
 function controlPath(alias: string, home = homeDir()): string {
@@ -57,6 +65,7 @@ export function machineSshArgs(
   config: MachineConfig,
   opts: { readonly home?: string; readonly batch?: boolean; readonly mux?: boolean } = {},
 ): string[] {
+  refuseSshOnRelay(config)
   if (config.sandbox) return [sandboxExecShim(alias, opts.home), config.sandbox.id]
   const argv = ["ssh"]
   if (opts.batch !== false) argv.push("-o", "BatchMode=yes")
