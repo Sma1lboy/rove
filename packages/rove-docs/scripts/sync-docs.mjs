@@ -174,6 +174,7 @@ const MODULES = [
               ["MACHINES.md", "rove/machines"],
               ["MACHINES-RUN.md", "rove/machines/run"],
               ["MACHINES-WORKSPACE.md", "rove/machines/workspace"],
+              ["MACHINES-RELAY.md", "rove/machines/relay"],
               ["MACHINES-TUNNEL.md", "rove/machines/reverse-tunnel"],
               ["MACHINES-SANDBOX.md", "rove/machines/e2b"],
               ["MACHINES-WINDOWS.md", "rove/machines/windows"],

@@ -136,6 +136,7 @@ async function runDaemonStart(socketPath: string, pidPath: string, resident: boo
 
   let core: RoveCore | undefined
   let connectors: readonly ChatConnector[] = []
+  let relayHost: { stop(): void; keepAlive(): boolean } | null = null
   const server = await startDaemonServer(
     async () => {
       const migration = migrateRoveDaemonStateLayout()
@@ -156,16 +157,18 @@ async function runDaemonStart(socketPath: string, pidPath: string, resident: boo
       socketPath,
       pidPath,
       mods: { binPath: resolveModBinPath() },
-      keepAlive: () => connectors.some((connector) => connector.keepAlive()),
+      keepAlive: () => connectors.some((connector) => connector.keepAlive()) || (relayHost?.keepAlive() ?? false),
       resident,
       onStop: async () => {
         cancelAllLogins()
+        relayHost?.stop()
         for (const connector of connectors) connector.stop()
         await core?.close()
       },
     },
   )
   console.log(`${CLI_NAME} daemon: listening on ${server.socketPath}`)
+  relayHost = await startRelayHost(server.socketPath, () => server.reevaluateIdle())
   try {
     for (const { target, error } of refreshOutdatedSkills()) {
       if (error) logDaemonError("skill-refresh", new Error(`${target.dir}: ${error}`))
@@ -190,6 +193,29 @@ async function runDaemonStart(socketPath: string, pidPath: string, resident: boo
   }
   process.once("SIGINT", () => void shutdown())
   process.once("SIGTERM", () => void shutdown())
+}
+
+async function startRelayHost(
+  socketPath: string,
+  onChange: () => void,
+): Promise<{ stop(): void; keepAlive(): boolean } | null> {
+  try {
+    const [{ startMachineRelayHost }, { relayGate }, { defaultPtyHostSocketPath }] = await Promise.all([
+      import("@sma1lboy/rove-core/machines/relay/host.ts"),
+      import("../../machines/relay-gate.ts"),
+      import("@sma1lboy/rove-daemon/daemon/paths"),
+    ])
+    return startMachineRelayHost({
+      daemonSocket: socketPath,
+      ptySocket: defaultPtyHostSocketPath(),
+      authorize: relayGate(),
+      log: (line) => logDaemonInfo("machine-relay", line),
+      onChange,
+    })
+  } catch (err) {
+    logDaemonError("machine-relay", err)
+    return null
+  }
 }
 
 export async function runDaemonSubcommand(argv: readonly string[]): Promise<void> {

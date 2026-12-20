@@ -175,6 +175,8 @@ export const en = {
     agentPlace: "Agent runs on",
     agentHereNote: "Uses this machine's engines and sign-in. Only the files and commands are on {machine}.",
     agentThereNote: "The engine runs on {machine}, so it must be installed and signed in there.",
+    agentRelayNote:
+      "{machine} is paired through the Rove relay, so the engine runs there and must be installed and signed in there.",
     cloneRowOn: "Clone {source} on {machine}",
     cloningOn: "Cloning {source} on {machine}",
     preparing: "Preparing the worktree…",
@@ -421,6 +423,7 @@ export const zh: typeof en = {
     agentPlace: "agent 运行在",
     agentHereNote: "用本机的引擎和登录，只有文件和命令在 {machine} 上。",
     agentThereNote: "引擎在 {machine} 上运行，那边要装好并登录。",
+    agentRelayNote: "{machine} 是通过 Rove 中继配对的，引擎只能在那边运行，那边要装好并登录。",
     cloneRowOn: "在 {machine} 上克隆 {source}",
     cloningOn: "正在 {machine} 上克隆 {source}",
     preparing: "正在准备 worktree…",

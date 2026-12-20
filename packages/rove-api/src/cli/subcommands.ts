@@ -55,6 +55,9 @@ export const SUBCOMMAND_VERBS: Readonly<Record<VerbedSubcommand, readonly string
     "mcp",
     "sandbox",
     "sandbox-exec",
+    "pair",
+    "pairs",
+    "revoke",
   ],
   mod: [
     "install",

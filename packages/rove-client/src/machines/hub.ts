@@ -5,6 +5,7 @@ import {
   type MachineEntry,
   dedupeMachines,
   duplicateAliasOf,
+  isRelayMachine,
   listMachines,
   readMachines,
   setMachineIdentity,
@@ -144,6 +145,12 @@ export class MachineHub {
   private async connect(entry: MachineEntry): Promise<void> {
     const slot = this.slots.get(entry.alias)
     if (!slot || this.disposed) return
+    if (isRelayMachine(entry))
+      return this.watchTunnel(
+        entry,
+        slot,
+        startTunnel({ alias: entry.alias, config: entry, remoteDaemonSocket: "", remotePtySocket: "" }),
+      )
     const found = await discoverMachine(entry.alias, entry)
     if (this.disposed || this.slots.get(entry.alias) !== slot) return
     const sockets = found.ok ? { daemon: found.status.socketPath, pty: found.status.ptySocketPath } : entry.sockets
@@ -161,8 +168,8 @@ export class MachineHub {
       remoteDaemonSocket: sockets.daemon,
       remotePtySocket: sockets.pty,
     })
-    slot.tunnel = tunnel
     if (tunnel.state() === "unsupported") {
+      slot.tunnel = tunnel
       this.setStatus(entry.alias, {
         state: "unsupported",
         error: "SSH unix-socket forwarding is not available on Windows",
@@ -170,6 +177,11 @@ export class MachineHub {
       })
       return
     }
+    await this.watchTunnel(entry, slot, tunnel)
+  }
+
+  private async watchTunnel(entry: MachineEntry, slot: MachineSlot, tunnel: TunnelHandle): Promise<void> {
+    slot.tunnel = tunnel
     tunnel.onState((state) => {
       if (this.slots.get(entry.alias) !== slot) return
       if (state === "online") void this.openOrchestrator(entry, tunnel)
@@ -302,7 +314,11 @@ export function classifyHandshakeFailure(message: string): MachineStatus["state"
 
 function sameAddress(a: MachineEntry, b: MachineEntry): boolean {
   return (
-    a.host === b.host && a.user === b.user && a.port === b.port && JSON.stringify(a.auth) === JSON.stringify(b.auth)
+    a.relay?.id === b.relay?.id &&
+    a.host === b.host &&
+    a.user === b.user &&
+    a.port === b.port &&
+    JSON.stringify(a.auth) === JSON.stringify(b.auth)
   )
 }
 

@@ -25,7 +25,9 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `DAEMON_UNREACHABLE` | Daemon socket refused connection (safe to retry) |
 | `CLI_ONLY_VERB` | Streaming verb called over socket or bridge |
 | `UNKNOWN_MACHINE` | `--machine` names no registered machine |
-| `MACHINE_UNREACHABLE` | Remote machine unreachable over SSH |
+| `MACHINE_UNREACHABLE` | Remote machine unreachable over SSH or the relay |
+| `MACHINE_RELAY_NO_SSH` | Needs SSH, and the machine is paired through the relay |
+| `MACHINE_INBOUND_DENIED` | A relay-paired machine's inbound policy refused the request |
 | `NO_REMOTE_CHECKOUT` | Remote machine has no checkout (pass `--clone`) |
 | `FORK_MATCH` | Remote checkout is a fork (pass `--allow-fork`) |
 | `NO_LOCAL_CHECKOUT` | Local repo id missing (pass `--clone` or path) |

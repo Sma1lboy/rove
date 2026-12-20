@@ -3,7 +3,7 @@ import { findVerb } from "@sma1lboy/rove-api/cli/api/verbs.ts"
 import { loadStateFile, updateStateFile } from "@sma1lboy/rove-core/state/store.ts"
 
 export const INBOUND_KEY = "machineInbound"
-export const INBOUND_CLASSES: readonly string[] = [...VERB_GROUP_IDS, "land", "credentials"]
+export const INBOUND_CLASSES: readonly string[] = [...VERB_GROUP_IDS, "land", "credentials", "terminals"]
 
 const LAND_VERBS: ReadonlySet<string> = new Set(["land", "publish"])
 const CREDENTIAL_VERBS: Readonly<Record<string, true>> = {

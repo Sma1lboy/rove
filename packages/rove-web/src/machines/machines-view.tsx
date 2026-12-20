@@ -21,6 +21,7 @@ export interface MachineRow {
   readonly reason?: string | null
   readonly behind?: boolean
   readonly sandbox?: boolean
+  readonly relay?: boolean
   readonly closeFailed?: string
 }
 

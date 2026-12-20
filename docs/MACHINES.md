@@ -1,13 +1,13 @@
 # Machines
 
-Connect multiple computers over SSH and view all their sessions in one sidebar. Rove opens no network ports: it forwards each remote daemon's Unix socket over SSH.
+Connect multiple computers over SSH and view all their sessions in one sidebar. Rove opens no network ports: it forwards each remote daemon's Unix socket over SSH. Without SSH, pair two computers through the Rove relay instead ([Pair through the relay](MACHINES-RELAY.md)).
 
 ![Local TUI, web, and phone clients talk to the hub daemon, which forwards each remote daemon's Unix socket over SSH without opening network ports](assets/automation/machines-hub.svg)
 
 ## Requirements
 
 - Rove installed on both machines (`curl -fsSL https://rove.run/install.sh | sh`; `machine add` can install it remotely). Either side can be Windows ([below](MACHINES-WINDOWS.md)).
-- SSH access to the remote machine (`~/.ssh/config` `Host` entries work as-is).
+- SSH access to the remote machine (`~/.ssh/config` `Host` entries work as-is), or a relay pairing (`rove machine pair` there, `rove machine add --code` here; [details](MACHINES-RELAY.md)).
 
 Your local daemon holds the SSH connections and shares them with every open TUI, web client, and phone app.
 
@@ -83,6 +83,7 @@ rove api session-move --task-id ID --to local --delete-source
 ## In this section
 
 - [Run work on a machine](MACHINES-RUN.md)
+- [Pair through the relay (no SSH)](MACHINES-RELAY.md)
 - [Agent here, work there](MACHINES-WORKSPACE.md)
 - [Reverse tunnel](MACHINES-TUNNEL.md)
 - [E2B sandbox](MACHINES-SANDBOX.md)
