@@ -1,7 +1,7 @@
 import type { StepsCard } from "@sma1lboy/rove-core/cards/cards.ts"
 import { useState } from "react"
 import { t } from "../i18n/index.ts"
-import { MarkdownBody } from "../transcript/markdown-body.tsx"
+import { MarkdownBody } from "../transcript/markdown/markdown-body.tsx"
 import { Button } from "../ui/button.tsx"
 import { Swap } from "../ui/motion.tsx"
 import { Segmented } from "../ui/segmented.tsx"

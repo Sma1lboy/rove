@@ -1,8 +1,8 @@
 import type { CardKind } from "@sma1lboy/rove-core/cards/cards.ts"
 import { CardView } from "../cards/card-view.tsx"
-import { MarkdownBody } from "./markdown-body.tsx"
+import { MarkdownBody } from "./markdown/markdown-body.tsx"
 
-export { MentionsContext, markText, risePieces, riseText, settleRiseByClock } from "./markdown-body.tsx"
+export { MentionsContext, markText, risePieces, riseText, settleRiseByClock } from "./markdown/markdown-body.tsx"
 
 const renderCard = (kind: CardKind, body: string, open: boolean) => <CardView kind={kind} body={body} open={open} />
 
