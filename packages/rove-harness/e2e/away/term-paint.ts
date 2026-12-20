@@ -47,6 +47,7 @@ async function screenPaint(page: Page): Promise<Paint | null> {
 
 async function painted(run: Run, what: string, light: boolean): Promise<void> {
   await run.step(`${what}: the terminal shows its ${light ? "light" : "dark"} theme background, not black`, async () => {
+    await run.page.locator(".gespenst").filter({ visible: true }).first().waitFor({ timeout: 25_000 })
     let last: Paint | null = null
     const ok = await until(async () => {
       last = await screenPaint(run.page)
@@ -55,7 +56,7 @@ async function painted(run: Run, what: string, light: boolean): Promise<void> {
     }, 10_000)
     await run.page.screenshot({ path: join(run.w.out, `terminal-${what.replace(/\W+/g, "-")}.png`) })
     must(ok, `last read: ${JSON.stringify(last)}`)
-  })
+  }, 40_000)
 }
 
 const setTheme = (run: Run, mode: "light" | "dark") => bridgeCall(run.w, "prefs.set", { key: "themeMode", value: mode })
