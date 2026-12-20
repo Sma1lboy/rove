@@ -1,5 +1,5 @@
 import { resolve } from "node:path"
-import { chromium } from "@playwright/test"
+import { type Page, chromium } from "@playwright/test"
 
 const WEB = resolve(import.meta.dirname, "../../rove-web")
 const server = Bun.spawn(["bunx", "vite", "dev", "--port", "5534", "--strictPort"], { cwd: WEB, stdout: "pipe", stderr: "ignore" })
@@ -12,23 +12,47 @@ for await (const chunk of server.stdout) {
 }
 if (!origin) throw new Error(`vite did not start:\n${seen}`)
 
+type Sent = { op: string; args: Record<string, unknown> }
+function spyOps(): void {
+  const parse = JSON.parse
+  const sent: Sent[] = []
+  Reflect.set(window, "__sent", sent)
+  JSON.parse = function (this: unknown, text: string, reviver?: Parameters<typeof parse>[1]) {
+    const value = parse.call(this, text, reviver)
+    if (value && typeof value === "object" && typeof value.op === "string" && "id" in value)
+      sent.push({ op: value.op, args: value.args ?? {} })
+    return value
+  } as typeof JSON.parse
+}
+
 const browser = await chromium.launch()
+const failures: string[] = []
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   page.setDefaultTimeout(10_000)
+  await page.addInitScript(spyOps)
   await page.goto(`${origin}/demo.html?bots`)
   const row = (id: string) => page.locator(`[data-rail-body] [data-row='${id}']`)
   await row("B-MOMO").waitFor()
-  const state = () =>
-    page.evaluate(() => ({
-      lifted: [...document.querySelectorAll("[data-rail-body] [data-lifted]")].map((e) => e.getAttribute("data-row")),
-      dim: document.querySelector("[data-rail-body]")?.className.includes("opacity-45") ?? false,
-      order: [...document.querySelectorAll("[data-rail-body] [data-row^='B-']")]
-        .map((e) => [e.getAttribute("data-row"), Math.round(e.getBoundingClientRect().top)] as const)
-        .sort((a, b) => a[1] - b[1])
-        .map((e) => e[0])
-        .filter((id) => !id?.startsWith("B-W")),
-    }))
+  const demo = (code: string) => page.evaluate(code)
+  const sent = (from: number) => page.evaluate((n) => (Reflect.get(window, "__sent") as Sent[]).slice(n), from)
+  const mark = () => page.evaluate(() => (Reflect.get(window, "__sent") as Sent[]).length)
+  const writes = async (from: number) =>
+    (await sent(from)).filter((s) => /^(task\.(move|pin|unpin)|project\.move|prefs\.set|bots\.|engine\.setOrder)/.test(s.op))
+  const state = (prefix = "B-") =>
+    page.evaluate(
+      (p) => ({
+        lifted: [...document.querySelectorAll("[data-rail-body] [data-lifted]")].map((e) => e.getAttribute("data-row")),
+        dim: document.querySelector("[data-rail-body]")?.className.includes("opacity-45") ?? false,
+        ring: document.querySelector("[data-rail-body] [data-row][class*='var(--focus)']") !== null,
+        order: [...document.querySelectorAll(`[data-rail-body] [data-row^='${p}']`)]
+          .map((e) => [e.getAttribute("data-row"), Math.round(e.getBoundingClientRect().top)] as const)
+          .sort((a, b) => a[1] - b[1])
+          .map((e) => e[0])
+          .filter((id) => !id?.startsWith("B-W")),
+      }),
+      prefix,
+    )
   const lift = async (id: string) => {
     const box = await row(id).boundingBox()
     if (!box) throw new Error(`no ${id}`)
@@ -36,19 +60,23 @@ try {
     await page.mouse.down()
     for (let i = 1; i <= 5; i++) await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - i * 4)
   }
-  const over = async (id: string) => {
+  const over = async (id: string, at: "top" | "bottom" = "top", prefix = "B-") => {
     const box = await row(id).boundingBox()
     if (!box) throw new Error(`no ${id}`)
-    for (let i = 0; i <= 6; i++) await page.mouse.move(box.x + box.width / 2, box.y + 4 + i)
-    if ((await state()).lifted.length === 0) throw new Error(`the drag over ${id} never started`)
+    const y = at === "top" ? box.y + 4 : box.y + box.height - 10
+    for (let i = 0; i <= 6; i++) await page.mouse.move(box.x + box.width / 2, y + i)
+    await page.waitForTimeout(250)
+    for (let i = 0; i <= 3; i++) await page.mouse.move(box.x + box.width / 2, y + 6 + i)
+    if ((await state(prefix)).lifted.length === 0) throw new Error(`the drag over ${id} never started`)
   }
-  const demo = (code: string) => page.evaluate(code)
-  const failures: string[] = []
-  const check = async (name: string, want: { order?: string[] }) => {
-    const got = await state()
+  const check = async (name: string, want: { order?: string[] }, prefix = "B-") => {
+    const got = await state(prefix)
     if (got.lifted.length > 0 || got.dim) failures.push(`${name}: still lifted ${JSON.stringify(got)}`)
     if (want.order && got.order.join() !== want.order.join())
       failures.push(`${name}: order ${got.order.join()} (want ${want.order.join()})`)
+  }
+  const expect = (name: string, ok: boolean, detail: unknown) => {
+    if (!ok) failures.push(`${name}: ${JSON.stringify(detail)}`)
   }
   const home = ["B-ALFRED", "B-MOMO"]
   const moved = ["B-MOMO", "B-ALFRED"]
@@ -78,18 +106,40 @@ try {
 
   await lift("B-MOMO")
   await over("B-ALFRED")
+  await page.mouse.up()
+  await page.waitForTimeout(600)
+  await check("save lands", { order: moved })
+  await lift("B-MOMO")
+  await over("B-ALFRED", "bottom")
+  await page.mouse.up()
+  await page.waitForTimeout(600)
+  await check("dragged back", { order: home })
+
+  let from = await mark()
+  await lift("B-MOMO")
+  await over("B-ALFRED")
   await page.keyboard.press("Escape")
   await page.mouse.up()
   await page.waitForTimeout(300)
   await check("escape", { order: home })
+  expect("escape writes nothing", (await writes(from)).length === 0, await writes(from))
 
   await lift("B-MOMO")
   await page.mouse.move(900, 400, { steps: 5 })
   await page.mouse.up()
   await page.waitForTimeout(300)
-  await check("let go outside", { order: home })
+  await check("let go outside the sidebar", { order: home })
 
-  const sub = (await demo(`__roveDemo.answer("tasks.subscribe")`)) as { tasks: { id: string }[] }
+  from = await mark()
+  await lift("B-MOMO")
+  await over("B-ALFRED")
+  await page.mouse.move(-40, 300, { steps: 5 })
+  await page.mouse.up()
+  await page.waitForTimeout(300)
+  await check("let go outside the window", { order: home })
+  expect("outside the window writes nothing", (await writes(from)).length === 0, await writes(from))
+
+  const sub = (await demo(`__roveDemo.answer("tasks.subscribe")`)) as { tasks: { id: string; pinned?: boolean }[] }
   const refresh = (payload: unknown) =>
     page.evaluate((p) => {
       const d = (globalThis as unknown as { __roveDemo: { put: (op: string, v: unknown) => void; push: (e: string, v: unknown) => void } }).__roveDemo
@@ -108,9 +158,166 @@ try {
   await page.waitForTimeout(300)
   await check("row rebuilt mid-drag", { order: home })
 
-  if (failures.length > 0) throw new Error(`rail drag left rows up:\n${failures.join("\n")}`)
+  await page.evaluate(() => {
+    const d = Reflect.get(globalThis, "__roveDemo") as { answer: (op: string) => { prefs: object }; put: (op: string, v: unknown) => void; push: (e: string, v: unknown) => void }
+    const p = d.answer("prefs.get")
+    d.put("prefs.get", { ...p, prefs: { ...p.prefs, railSort: "default" } })
+    d.push("prefs", {})
+  })
+  await row("T-WAIT").and(page.locator(".cursor-grab")).waitFor()
+  await page.waitForFunction(() =>
+    document
+      .querySelector("[data-rail-body]")
+      ?.getAnimations({ subtree: true })
+      .every((a) => a.effect?.getTiming().iterations === Number.POSITIVE_INFINITY),
+  )
+  const tasks = await state("T-")
+
+  from = await mark()
+  const work = await row("T-WORK").boundingBox()
+  if (!work) throw new Error("no T-WORK")
+  await page.mouse.move(work.x + 40, work.y + work.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(work.x + 42, work.y + work.height / 2 + 1)
+  expect("a press that barely moves does not lift", (await state("T-")).lifted.length === 0, await state("T-"))
+  await page.mouse.up()
+  await page.waitForTimeout(300)
+  expect("a click opens the row", (await row("T-WORK").getAttribute("class"))?.includes("bg-selected"), await row("T-WORK").getAttribute("class"))
+  expect("a click writes no move", (await writes(from)).length === 0, await writes(from))
+
+  await row("T-WAIT").click()
+  await row("T-REV").click({ modifiers: ["Shift"] })
+  const picked = await page.locator("[data-rail-body] [data-row].bg-primary-soft").count()
+  expect("shift-click picks a range", picked >= 3, picked)
+  await row("T-LAND").click({ modifiers: ["ControlOrMeta"] })
+  const unpicked = await page.locator("[data-rail-body] [data-row].bg-primary-soft").count()
+  expect("cmd-click toggles one", unpicked === picked - 1, { picked, unpicked })
+  await page.keyboard.press("Escape")
+  await row("T-WAIT").click()
+
+  from = await mark()
+  await lift("T-WAIT")
+  await over("T-REV", "bottom", "T-")
+  expect("no cursor ring mid-drag", !(await state("T-")).ring, await state("T-"))
+  await page.mouse.up()
+  await page.waitForTimeout(600)
+  const landed = (await state("T-")).order
+  const steps = (await writes(from)).filter((s) => s.op === "task.move")
+  expect(
+    "a session lands below the row let go on",
+    landed.indexOf("T-WAIT") === landed.indexOf("T-REV") + 1,
+    landed,
+  )
+  expect(
+    "one task.move per place, all one way",
+    steps.length > 0 &&
+      steps.every((s) => s.args.taskId === "T-WAIT" && s.args.direction === "down"),
+    steps,
+  )
+  await page.waitForTimeout(3500)
+
+  from = await mark()
+  await lift("T-WAIT")
+  const idle = await row("T-IDLE").boundingBox()
+  if (!idle) throw new Error("no T-IDLE")
+  await page.mouse.move(idle.x + 60, idle.y + 10, { steps: 8 })
+  await page.mouse.up()
+  await page.waitForTimeout(300)
+  await check("across workspaces", { order: tasks.order }, "T-")
+  expect("across workspaces writes nothing", (await writes(from)).length === 0, await writes(from))
+  await lift("B-MOMO")
+  await page.mouse.move(work.x + 60, work.y + 10, { steps: 8 })
+  await page.mouse.up()
+  await page.waitForTimeout(300)
+  await check("bot onto a session", { order: home })
+  expect("bot onto a session writes nothing", (await writes(from)).length === 0, await writes(from))
+
+  from = await mark()
+  await row("project:/work/marketing-site").scrollIntoViewIfNeeded()
+  await lift("project:/work/marketing-site")
+  await over("project:/work/payments-api", "top", "project:")
+  await page.mouse.up()
+  const projects = (await writes(from)).filter((s) => s.op === "project.move")
+  expect(
+    "a workspace lands above another",
+    projects.length === 1 &&
+      projects[0]?.args.repo === "/work/marketing-site" &&
+      projects[0]?.args.target === "/work/payments-api" &&
+      projects[0]?.args.side === "before",
+    projects,
+  )
+  await page.waitForTimeout(3500)
+
+  const pins = new Set(["T-LAND", "T-REV"])
+  await refresh({ ...sub, tasks: sub.tasks.map((t) => (pins.has(t.id) ? { ...t, pinned: true } : t)) })
+  await page.waitForTimeout(500)
+  const pinnedOrder = (await state("T-")).order.filter((id) => id && pins.has(id))
+  from = await mark()
+  await lift(pinnedOrder[1] as string)
+  await over(pinnedOrder[0] as string, "top", "T-")
+  await page.mouse.up()
+  await page.waitForTimeout(400)
+  const after = (await state("T-")).order.filter((id) => id && pins.has(id))
+  expect("a pinned session takes a new place among pins", after.join() === [...pinnedOrder].reverse().join(), { pinnedOrder, after })
+  from = await mark()
+  await lift("T-WORK")
+  await page.mouse.move(work.x + 60, ((await row(after[0] as string).boundingBox())?.y ?? 0) + 6, { steps: 8 })
+  await page.mouse.up()
+  await page.waitForTimeout(300)
+  expect(
+    "a drag never pins or unpins",
+    (await writes(from)).every((s) => !/^task\.(pin|unpin)$/.test(s.op) && s.op !== "task.move"),
+    await writes(from),
+  )
+  await refresh(sub)
+
+  await engines(failures)
+  if (failures.length > 0) throw new Error(`rail drag:\n${failures.join("\n")}`)
   console.log("rail drag ok")
 } finally {
   await browser.close()
   server.kill()
+}
+
+async function engines(failures: string[]): Promise<void> {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  const page: Page = await context.newPage()
+  page.setDefaultTimeout(10_000)
+  await page.addInitScript(spyOps)
+  await page.addInitScript(() => sessionStorage.setItem("rove.web.settings", JSON.stringify({ section: "engines" })))
+  await page.goto(`${origin}/demo.html`)
+  const list = page.locator("[data-engine-list] [data-engine]")
+  await list.nth(1).waitFor()
+  await page.waitForTimeout(800)
+  const order = () => page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>("[data-engine-list] [data-engine]")]
+      .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
+      .map((e) => e.dataset.engine))
+  const before = await order()
+  const drag = async (escape = false) => {
+    const a = await list.nth(0).boundingBox()
+    const b = await list.nth(1).boundingBox()
+    if (!a || !b) throw new Error("no engine rows")
+    await page.mouse.move(b.x + 200, b.y + 20)
+    await page.mouse.down()
+    await page.mouse.move(a.x + 200, a.y + 10, { steps: 8 })
+    if (escape) await page.keyboard.press("Escape")
+    await page.mouse.up()
+  }
+  await drag(true)
+  await page.waitForTimeout(300)
+  if ((await order()).join() !== before.join()) failures.push(`engines escape: ${(await order()).join()}`)
+  await page.evaluate(`__roveDemo.load.set("hold")`)
+  await drag()
+  const swapped = [before[1], before[0], ...before.slice(2)].join()
+  for (let i = 0; i < 5; i++) {
+    await page.waitForTimeout(100)
+    const now = (await order()).join()
+    if (now !== swapped) failures.push(`engines held drop at ${i * 100}ms: ${now} (want ${swapped})`)
+  }
+  const saves = await page.evaluate(() => (Reflect.get(window, "__sent") as Sent[]).filter((s) => s.op === "engine.setOrder"))
+  if (saves.length !== 1 || (saves[0]?.args.ids as string[]).slice(0, 2).join() !== swapped.split(",").slice(0, 2).join())
+    failures.push(`engines save: ${JSON.stringify(saves)}`)
+  await page.evaluate(`__roveDemo.load.set("live")`)
+  await context.close()
 }

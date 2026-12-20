@@ -139,7 +139,7 @@ export function installTooltips(): void {
   installed = true
   sourceOf()
   document.addEventListener("pointerover", (e) => {
-    if (e.pointerType === "touch") return
+    if (e.pointerType === "touch" || e.buttons !== 0) return
     const el = tipped(e.target)
     if (el) showSoon(el)
     else if (!(anchor && e.target instanceof Node && anchor.contains(e.target))) hideTip()

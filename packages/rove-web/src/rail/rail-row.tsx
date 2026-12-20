@@ -1,3 +1,4 @@
+import { useDraggable } from "@dnd-kit/core"
 import type {
   RailGroupHeaderSlotData,
   RailRowSlotData,
@@ -42,7 +43,7 @@ import { CHIPS, ROW_TITLE_RAIL, ROW_TITLE_RUNNING, rowClass } from "../ui/row.ts
 import { StatusGlyph } from "../ui/status-orb.tsx"
 import { type SwipeAction, SwipeRow } from "../ui/swipe-row.tsx"
 import type { TreeGuide } from "./rail-blocks.ts"
-import type { DragProps, RowPlace } from "./rail-drag.ts"
+import type { RowPlace } from "./rail-drag.ts"
 import { agentless, statusMark } from "./rail-glyphs.ts"
 import { stateOf } from "./rail-states.ts"
 import { BOTS_KEY, type NavRow, type RowFold } from "./rail.ts"
@@ -61,7 +62,7 @@ export interface RailRowProps {
   cursor: boolean
   moving: boolean
   stale: boolean
-  drag?: DragProps
+  drag?: boolean
   dragging: boolean
   place: RowPlace
   collapsed?: boolean
@@ -181,6 +182,7 @@ function RailRowInner(props: RailRowProps) {
   const { row } = props
   const pack = useActiveThemePackage()
   const tip = useRowTip(row.kind === "task" ? row.task.label : "", props.cursor && row.kind === "task")
+  const grip = useDraggable({ id: row.id, disabled: !props.drag })
   const cursor = props.cursor ? RAIL_CURSOR : ""
   if (row.kind === "project" || row.kind === "state") {
     const head = (
@@ -188,7 +190,7 @@ function RailRowInner(props: RailRowProps) {
         className={projectHead({
           moving: props.moving,
           dragging: props.dragging,
-          grab: props.drag !== undefined,
+          grab: props.drag === true,
           section: row.kind === "state" && row.parent !== undefined,
         })}
         onContextMenu={props.onMenu}
@@ -196,7 +198,8 @@ function RailRowInner(props: RailRowProps) {
           if (e.key === "Enter" || e.key === " ") e.stopPropagation()
         }}
         {...props.place}
-        {...props.drag}
+        ref={grip.setNodeRef}
+        {...grip.listeners}
       >
         <GroupActions
           bots={row.id === `project:${BOTS_KEY}`}
@@ -232,8 +235,11 @@ function RailRowInner(props: RailRowProps) {
   const button = (
     <button
       type="button"
-      ref={tip.ref}
-      className={`group/row ${rowClass({ selected: props.selected, moving: props.moving, lifted: props.dragging, grab: props.drag !== undefined, size: "rail" })} ${cursor} ${bot ? BOT_ROW : ""}`}
+      ref={(el) => {
+        tip.ref(el)
+        grip.setNodeRef(el)
+      }}
+      className={`group/row ${rowClass({ selected: props.selected, moving: props.moving, lifted: props.dragging, grab: props.drag === true, size: "rail" })} ${cursor} ${bot ? BOT_ROW : ""}`}
       onClick={props.onClick}
       onContextMenu={props.onMenu}
       onPointerDown={() => {
@@ -248,7 +254,7 @@ function RailRowInner(props: RailRowProps) {
         props.onWarmCancel?.()
       }}
       {...props.place}
-      {...props.drag}
+      {...grip.listeners}
     >
       {props.guides && (
         <span className={CHILD_INDENT} aria-hidden="true">

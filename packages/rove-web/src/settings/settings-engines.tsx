@@ -1,5 +1,6 @@
+import { DndContext, useDraggable } from "@dnd-kit/core"
 import { engineListed } from "@sma1lboy/rove-core/engine/engine-health.ts"
-import { type HTMLAttributes, useId, useRef, useState } from "react"
+import { useId, useRef, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { useDropSettle } from "../lib/drop-settle.ts"
@@ -117,31 +118,32 @@ export function EnginesSection({ model }: { model: AppModel }) {
             <p className={SETTINGS_GROUP_HINT}>
               {ts("engines.hint")} {ts("engines.orderHint")}
             </p>
-            <div className={ENG_LIST} {...drag.list}>
-              {engines.map((e) => {
-                const place = drag.place(e.id)
-                return (
-                  <div
-                    key={e.id}
-                    className={`${engItemClass(drag.active, place.lifted)} ${SETTINGS_FLASH}`}
-                    data-lifted={place.lifted ? "" : undefined}
-                    style={place.style}
-                    data-engine={e.id}
-                    data-setting-id={`engines.item:${e.id}`}
-                    onContextMenu={(ev) => openMenu(ev, moves(e.id))}
-                  >
-                    <EngineItem
-                      engine={e}
-                      icon={icons.get(e.id)}
-                      open={open === e.id}
-                      onToggleOpen={() => setOpen(open === e.id ? null : e.id)}
-                      run={run}
-                      drag={drag.row(e.id)}
-                    />
-                  </div>
-                )
-              })}
-            </div>
+            <DndContext {...drag.context}>
+              <div className={ENG_LIST} {...drag.list}>
+                {engines.map((e) => {
+                  const place = drag.place(e.id)
+                  return (
+                    <div
+                      key={e.id}
+                      className={`${engItemClass(drag.active, place.lifted)} ${SETTINGS_FLASH}`}
+                      data-lifted={place.lifted ? "" : undefined}
+                      style={place.style}
+                      data-engine={e.id}
+                      data-setting-id={`engines.item:${e.id}`}
+                      onContextMenu={(ev) => openMenu(ev, moves(e.id))}
+                    >
+                      <EngineItem
+                        engine={e}
+                        icon={icons.get(e.id)}
+                        open={open === e.id}
+                        onToggleOpen={() => setOpen(open === e.id ? null : e.id)}
+                        run={run}
+                      />
+                    </div>
+                  )
+                })}
+              </div>
+            </DndContext>
           </section>
         )}
         <NotInstalled
@@ -165,15 +167,15 @@ function EngineItem(props: {
   open: boolean
   onToggleOpen: () => void
   run: Run
-  drag: Pick<HTMLAttributes<HTMLElement>, "draggable" | "onDragStart" | "onDragEnd">
 }) {
   const { engine: e, run } = props
+  const grip = useDraggable({ id: e.id })
   const detailId = useId()
   const status = health(e)
   const missing = e.binaryFound === false
   return (
     <>
-      <div className={ENG_ROW} {...props.drag}>
+      <div className={ENG_ROW} ref={grip.setNodeRef} {...grip.listeners}>
         <Button
           variant="row"
           className={ENG_SUMMARY}

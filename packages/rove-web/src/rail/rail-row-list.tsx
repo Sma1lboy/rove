@@ -45,7 +45,7 @@ export function RailRowList(props: {
   collapsed: ReadonlySet<string>
   searchQuery: string
   groupCounts: ReadonlyMap<string, number>
-  dragProps: ReturnType<typeof useRowDrag>["props"]
+  canDrag: ReturnType<typeof useRowDrag>["can"]
   place: ReturnType<ReturnType<typeof useRowDrag>["places"]>["place"]
   picked: ReadonlySet<string>
   moving: boolean
@@ -74,7 +74,7 @@ export function RailRowList(props: {
     collapsed,
     searchQuery,
     groupCounts,
-    dragProps,
+    canDrag,
     place,
     picked,
     moving,
@@ -112,7 +112,7 @@ export function RailRowList(props: {
         stale={row.machine !== undefined && offline.has(row.machine)}
         collapsed={(row.kind === "project" || row.kind === "state") && collapsed.has(row.id)}
         count={groupCounts.get(row.id)}
-        drag={dragProps(row)}
+        drag={canDrag(row)}
         swipe={
           narrow && row.kind === "task" && row.machine === undefined && !row.task.archived
             ? rowSwipe(model, row.task)

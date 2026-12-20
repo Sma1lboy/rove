@@ -143,7 +143,9 @@ export function webAlignJobs(touched, job, bun, harness) {
     jobs.push(job("web bot return", [chromium, bun(["e2e/web-bot-return.ts"], harness)]))
   if (
     touched.some((f) =>
-      /rove-web\/src\/(app\.tsx|shell\/(phone-tabs|workspace-view|layout|nav-history)|ui\/(phone|composer)|rail\/rail-phone|inbox\/inbox-page|panels\/panel-layout|new-session\/|terminal\/composer\/term-key-row|demo\/)|e2e\/web-phone-tabs/.test(f),
+      /rove-web\/src\/(app\.tsx|shell\/(phone-tabs|workspace-view|layout|nav-history)|ui\/(phone|composer)|rail\/rail-phone|inbox\/inbox-page|panels\/panel-layout|new-session\/|terminal\/composer\/term-key-row|demo\/)|e2e\/web-phone-tabs/.test(
+        f,
+      ),
     )
   )
     jobs.push(job("web phone tabs", [chromium, bun(["e2e/web-phone-tabs.ts"], harness)]))
@@ -165,7 +167,9 @@ export function webAlignJobs(touched, job, bun, harness) {
     jobs.push(job("web rail pick", [chromium, bun(["e2e/web-rail-pick.ts"], harness)]))
   if (
     touched.some((f) =>
-      /rove-web\/src\/(rail\/(rail-drag|move-mode)|lib\/(drop-settle|drag-end))|e2e\/web-rail-drag/.test(f),
+      /rove-web\/src\/(rail\/(rail-drag|rail-row|move-mode)|lib\/(drop-settle|drag-pointer)|settings\/settings-engines)|e2e\/web-rail-drag/.test(
+        f,
+      ),
     )
   )
     jobs.push(job("web rail drag", [chromium, bun(["e2e/web-rail-drag.ts"], harness)]))

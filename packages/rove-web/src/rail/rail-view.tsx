@@ -1,3 +1,4 @@
+import { DndContext } from "@dnd-kit/core"
 import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
 import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
@@ -290,56 +291,65 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
           )}
           {!narrow && !ownHead && <PageNav model={model} />}
           <div className={RAIL_BODY_WRAP}>
-            <div
-              ref={bodyRef}
-              data-rail-body
-              className={railBody(dragging !== null)}
-              {...drag.body}
-              {...frozen.bind}
-              onDragStartCapture={frozen.release}
-              onScroll={(e) => {
-                savedScroll.current = e.currentTarget.scrollTop
+            <DndContext
+              {...drag.context}
+              onDragStart={(e) => {
+                frozen.release()
+                drag.context.onDragStart?.(e)
               }}
-              onPointerDownCapture={keys.onPress}
             >
-              {payload && tasks.length + remoteTasks.length + launches.length === 0 && narrow && (
-                <WelcomePane model={model} />
-              )}
-              {payload && tasks.length + remoteTasks.length + launches.length === 0 && !narrow && (
-                <p className={RAIL_EMPTY}>{t("rail.empty")}</p>
-              )}
-              {narrow && <PhoneRecent model={model} task={recent} open={(id) => openTaskRow(model, id)} />}
-              <LaunchRows launches={launches} narrow={narrow} />
-              <RailRowList
-                model={model}
-                narrow={narrow}
-                rows={displayRows}
-                allTasks={allTasks}
-                gates={payload?.gates}
-                byId={byId}
-                machines={machines}
-                words={words}
-                byState={byState}
-                tabs={tabs}
-                engineIcons={engineIcons}
-                activeTaskId={activeTaskId}
-                selectedTabId={selection.tabId}
-                cursor={keys.cursor}
-                dragging={dragging}
-                offline={offline}
-                collapsed={filters.collapsed}
-                searchQuery={filters.search.active ? filters.search.query : ""}
-                groupCounts={groupCounts}
-                dragProps={drag.props}
-                place={place}
-                picked={picked}
-                moving={moving}
-                newBotGroup={newBotGroup}
-                openBotInbox={openBotInbox}
-                handlersFor={handlersFor}
-                setCursor={keys.setCursor}
-              />
-            </div>
+              <div
+                ref={(el) => {
+                  bodyRef.current = el
+                  drag.bodyRef(el)
+                }}
+                data-rail-body
+                className={railBody(dragging !== null)}
+                {...frozen.bind}
+                onScroll={(e) => {
+                  savedScroll.current = e.currentTarget.scrollTop
+                }}
+                onPointerDownCapture={keys.onPress}
+              >
+                {payload && tasks.length + remoteTasks.length + launches.length === 0 && narrow && (
+                  <WelcomePane model={model} />
+                )}
+                {payload && tasks.length + remoteTasks.length + launches.length === 0 && !narrow && (
+                  <p className={RAIL_EMPTY}>{t("rail.empty")}</p>
+                )}
+                {narrow && <PhoneRecent model={model} task={recent} open={(id) => openTaskRow(model, id)} />}
+                <LaunchRows launches={launches} narrow={narrow} />
+                <RailRowList
+                  model={model}
+                  narrow={narrow}
+                  rows={displayRows}
+                  allTasks={allTasks}
+                  gates={payload?.gates}
+                  byId={byId}
+                  machines={machines}
+                  words={words}
+                  byState={byState}
+                  tabs={tabs}
+                  engineIcons={engineIcons}
+                  activeTaskId={activeTaskId}
+                  selectedTabId={selection.tabId}
+                  cursor={keys.cursor}
+                  dragging={dragging}
+                  offline={offline}
+                  collapsed={filters.collapsed}
+                  searchQuery={filters.search.active ? filters.search.query : ""}
+                  groupCounts={groupCounts}
+                  canDrag={drag.can}
+                  place={place}
+                  picked={picked}
+                  moving={moving}
+                  newBotGroup={newBotGroup}
+                  openBotInbox={openBotInbox}
+                  handlersFor={handlersFor}
+                  setCursor={keys.setCursor}
+                />
+              </div>
+            </DndContext>
             <ArchiveButton model={model} picked={picked} clear={clearPick} />
           </div>
           <RailFoot model={model} narrow={narrow} onSettings={openSettings} inbox={inbox} />

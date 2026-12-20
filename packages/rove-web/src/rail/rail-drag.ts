@@ -1,8 +1,9 @@
-import type { CSSProperties, DragEvent, HTMLAttributes } from "react"
+import type { DndContextProps } from "@dnd-kit/core"
+import type { CSSProperties } from "react"
 import { useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
-import { whenDragEnds } from "../lib/drag-end.ts"
+import { POINTER_DRAG, type PointerHit, hitOf, useMouseDrag } from "../lib/drag-pointer.ts"
 import { useDropSettle } from "../lib/drop-settle.ts"
 import type { AppModel } from "../model.ts"
 import { tc } from "../shell/tui-copy.ts"
@@ -25,8 +26,6 @@ import { placePin } from "./rail-pins.ts"
 import { useRowSlide } from "./rail-slide.ts"
 import { BOTS_KEY, type NavRow, type SortMode, isNoProject } from "./rail.ts"
 
-export type DragProps = Pick<HTMLAttributes<HTMLElement>, "draggable" | "onDragStart" | "onDragEnd">
-
 export interface RowPlace {
   readonly "data-row": string
   readonly "data-lifted"?: ""
@@ -41,15 +40,6 @@ interface Drag {
   readonly side: DropSide
   readonly project: boolean
   readonly landed?: true
-}
-
-let blank: HTMLImageElement | null = null
-export const noGhost = (): HTMLImageElement => {
-  if (!blank) {
-    blank = new Image()
-    blank.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
-  }
-  return blank
 }
 
 const nested = (row: NavRow | undefined): boolean =>
@@ -148,8 +138,14 @@ function findDragTarget(
   return { row: row.id, task }
 }
 
+const slides = (body: Element): Animation[] =>
+  body
+    .getAnimations({ subtree: true })
+    .filter((a) => a.playState === "running" && (a as CSSTransition).transitionProperty === "transform")
+
 function nextDragOnOver(
-  e: DragEvent,
+  hit: PointerHit & { readonly target: Element },
+  body: Element,
   now: Drag,
   rows: readonly NavRow[],
   dy: number,
@@ -157,24 +153,24 @@ function nextDragOnOver(
   pinsOnly: boolean,
   taskOf: (row: NavRow) => TaskRow | null,
 ): Drag | null {
-  const id = (e.target as Element).closest<HTMLElement>("[data-row]")?.dataset.row
+  const id = hit.target.closest<HTMLElement>("[data-row]")?.dataset.row
   const at = rows.findIndex((r) => r.id === id)
-  const hit = findDragTarget(rows, at, now, pinsOnly, taskOf)
+  const target = findDragTarget(rows, at, now, pinsOnly, taskOf)
   const from = rows.findIndex((r) => r.id === now.fromRow)
   const onBlock = at >= from && at < blockEnd(rows, from)
   const off =
     at >= 0 ||
     !now.project ||
-    (e.target as Element).closest("[data-group-row]") !== null ||
-    e.clientY > (e.currentTarget.lastElementChild?.getBoundingClientRect().bottom ?? Number.POSITIVE_INFINITY)
-  if (!hit && off && !onBlock && now.toRow !== now.fromRow)
+    hit.target.closest("[data-group-row]") !== null ||
+    hit.y > (body.lastElementChild?.getBoundingClientRect().bottom ?? Number.POSITIVE_INFINITY)
+  if (!target && off && !onBlock && now.toRow !== now.fromRow)
     return { ...now, toRow: now.fromRow, to: now.from, side: "above" }
-  if (!hit || hit.row === now.fromRow) return null
-  const top = e.currentTarget.querySelector(`[data-row="${CSS.escape(now.fromRow)}"]`)?.getBoundingClientRect().top
-  if (top === undefined || (e.clientY >= top && e.clientY < top + blockHeight)) return null
-  const side: DropSide = e.clientY < top ? "above" : "below"
+  if (!target || target.row === now.fromRow) return null
+  const top = body.querySelector(`[data-row="${CSS.escape(now.fromRow)}"]`)?.getBoundingClientRect().top
+  if (top === undefined || (hit.y >= top && hit.y < top + blockHeight)) return null
+  const side: DropSide = hit.y < top ? "above" : "below"
   if (side === "above" ? dy >= 0 : dy <= 0) return null
-  return now.toRow !== hit.row || now.side !== side ? { ...now, toRow: hit.row, to: hit.task, side } : null
+  return now.toRow !== target.row || now.side !== side ? { ...now, toRow: target.row, to: target.task, side } : null
 }
 
 export function useRowDrag(
@@ -186,8 +182,8 @@ export function useRowDrag(
   rowOrderKey: string,
 ) {
   const [drag, setDrag] = useState<Drag | null>(null)
-  const land = useRef<() => void>(() => setDrag(null))
-  const { settling, settle } = useDropSettle(tasks, () => land.current())
+  const land = () => setDrag((d) => (d?.landed ? null : d))
+  const { settling, settle } = useDropSettle(tasks, land)
   const railBody = useRef<Element | null>(null)
   useRowSlide(rowOrderKey, drag !== null || settling)
   const live = useRef<Drag | null>(null)
@@ -195,78 +191,92 @@ export function useRowDrag(
   const slots = useRef(new Map<string, RowSlot>())
   const blockHeight = useRef(0)
   const lastY = useRef(0)
+  const lastHit = useRef<PointerHit | null>(null)
   const grouping = useStore(railGroup)
   const pinsOnly = grouping === "latest"
   const latest = useRef({ tasks, enabled, sortOf, railSortNow, pinsOnly })
   latest.current = { tasks, enabled: enabled && grouping !== "state", sortOf, railSortNow, pinsOnly }
-  const dragCache = useRef(new Map<string, DragProps>())
+  const sensors = useMouseDrag()
   const set = (next: Drag | null) => {
     live.current = next
     setDrag(next)
   }
   const home = (now: Drag) => set({ ...now, toRow: now.fromRow, to: now.from, side: "above" })
   const taskOf = (row: NavRow): TaskRow | null => resolveDragTask(row, latest.current)
-  const props = (row: NavRow): DragProps | undefined => {
-    if (!taskOf(row)) return undefined
-    const cached = dragCache.current.get(row.id)
-    if (cached) return cached
-    const rowId = row.id
-    const next: DragProps = {
-      draggable: true,
-      onDragStart: (e: DragEvent) => {
-        const rows = shown.current
-        const from = rows.findIndex((r) => r.id === rowId)
-        const current = from >= 0 ? rows[from] : undefined
-        const task = current ? taskOf(current) : null
-        if (!current || !task) return
-        e.dataTransfer.effectAllowed = "move"
-        e.dataTransfer.setDragImage(noGhost(), 0, 0)
-        e.dataTransfer.setData("text/plain", task.id)
-        railBody.current = e.currentTarget.closest("[data-rail-body]")
-        slots.current = measureRowSlots(railBody.current)
-        blockHeight.current = rowBlockHeight(rows, from, slots.current)
-        lastY.current = e.clientY
-        set({
-          fromRow: current.id,
-          from: task,
-          toRow: current.id,
-          to: task,
-          side: "above",
-          project: current.kind === "project",
-        })
-        whenDragEnds(() => live.current && set(null))
-      },
-    }
-    dragCache.current.set(rowId, next)
-    return next
+  const start = (rowId: string, y: number) => {
+    const rows = shown.current
+    const from = rows.findIndex((r) => r.id === rowId)
+    const current = from >= 0 ? rows[from] : undefined
+    const task = current ? taskOf(current) : null
+    if (!current || !task) return
+    slots.current = measureRowSlots(railBody.current)
+    blockHeight.current = rowBlockHeight(rows, from, slots.current)
+    lastY.current = y
+    set({
+      fromRow: current.id,
+      from: task,
+      toRow: current.id,
+      to: task,
+      side: "above",
+      project: current.kind === "project",
+    })
   }
-  const body = {
-    onDragOver: (e: DragEvent) => {
-      const now = live.current
-      if (!now) return
-      e.preventDefault()
-      const dy = e.clientY - lastY.current
-      lastY.current = e.clientY
-      const next = nextDragOnOver(e, now, shown.current, dy, blockHeight.current, latest.current.pinsOnly, taskOf)
-      if (next) set(next)
-    },
-    onDragLeave: (e: DragEvent) => {
-      const now = live.current
-      if (now && now.toRow !== now.fromRow && !e.currentTarget.contains(e.relatedTarget as Node | null)) home(now)
-    },
-    onDrop: (e: DragEvent) => {
-      const now = live.current
-      if (!now) return
-      e.preventDefault()
-      live.current = null
-      setDrag({ ...now, landed: true })
-      land.current = () => setDrag(null)
-      commitRowDrop(model, tasks, now, latest.current.pinsOnly, latest.current.tasks, settle, land.current)
-    },
+  const over = (hit: PointerHit | null) => {
+    const now = live.current
+    const body = railBody.current
+    if (!now || !body || !hit) return
+    lastHit.current = hit
+    if (!hit.target || !body.contains(hit.target)) {
+      lastY.current = hit.y
+      if (now.toRow !== now.fromRow) home(now)
+      return
+    }
+    const sliding = hit.target.closest("[data-row]") ? [] : slides(body)
+    if (sliding.length > 0) {
+      void Promise.allSettled(sliding.map((a) => a.finished)).then(() => {
+        if (lastHit.current === hit) over({ ...hit, target: document.elementFromPoint(hit.x, hit.y) })
+      })
+      return
+    }
+    const dy = hit.y - lastY.current
+    lastY.current = hit.y
+    const next = nextDragOnOver(
+      { ...hit, target: hit.target },
+      body,
+      now,
+      shown.current,
+      dy,
+      blockHeight.current,
+      latest.current.pinsOnly,
+      taskOf,
+    )
+    if (next) set(next)
+  }
+  const drop = (hit: PointerHit | null) => {
+    const now = live.current
+    if (!now) return
+    if (!hit?.target || !railBody.current?.contains(hit.target)) {
+      set(null)
+      return
+    }
+    live.current = null
+    setDrag({ ...now, landed: true })
+    commitRowDrop(model, tasks, now, latest.current.pinsOnly, latest.current.tasks, settle, land)
+  }
+  const context: DndContextProps = {
+    sensors,
+    ...POINTER_DRAG,
+    onDragStart: (e) => start(String(e.active.id), (e.activatorEvent as MouseEvent).clientY),
+    onDragMove: (e) => over(hitOf(e)),
+    onDragEnd: (e) => drop(hitOf(e)),
+    onDragCancel: () => live.current && set(null),
   }
   return {
-    props,
-    body,
+    can: (row: NavRow): boolean => taskOf(row) !== null,
+    context,
+    bodyRef: (el: Element | null) => {
+      railBody.current = el
+    },
     places: (rows: readonly NavRow[]) => {
       const measured = [...slots.current.keys()]
       const matched = drag && rows.length === measured.length && rows.every((row, i) => row.id === measured[i])

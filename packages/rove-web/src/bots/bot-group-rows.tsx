@@ -117,7 +117,7 @@ export function GroupRailRows({
           data-group-row={group.id}
           className={`${rowClass({ selected: current === group.id, size: "rail" })} ${BOT_ROW}`}
           onClick={() => openGroup(group.id)}
-          onPointerEnter={() => warmGroup(model, group.id)}
+          onPointerEnter={(e) => e.buttons === 0 && warmGroup(model, group.id)}
           onContextMenu={(e) => menu(e, group)}
         >
           <GroupFace group={group} task={task} />
