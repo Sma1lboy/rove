@@ -1,10 +1,16 @@
 import { cardKind, cardLangPending } from "@sma1lboy/rove-core/cards/cards.ts"
+import { createCjkPlugin } from "@streamdown/cjk"
 import type { Element, ElementContent, Root as HastRoot } from "hast"
 import type { Link, Nodes, Root } from "mdast"
 import { Children, type ReactNode, createContext, useContext } from "react"
-import ReactMarkdown, { type Components, type Options } from "react-markdown"
-import remarkCjkFriendly from "remark-cjk-friendly"
-import remarkGfm from "remark-gfm"
+import {
+  Block,
+  type BlockProps,
+  type Components,
+  Streamdown,
+  type StreamdownProps,
+  defaultRemarkPlugins,
+} from "streamdown/core"
 import { t } from "../../i18n/index.ts"
 import { cn } from "../../ui/cn.ts"
 import { CopyButton } from "../../ui/copy-button.tsx"
@@ -24,7 +30,6 @@ import {
 
 const Source = createContext("")
 const LINE_SUFFIX = /(?::\d+){1,2}$|#L\d+(?:-L?\d+)?$/
-const CJK = /[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef]/
 
 export function linkTarget(url: string): string {
   if (/^(?:https?:|mailto:|rove:\/\/[a-z]+\/)/i.test(url)) return url
@@ -35,6 +40,8 @@ export function linkTarget(url: string): string {
     return ""
   }
 }
+
+const CJK = /[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef]/
 
 function cutBareUrlsAtCjk() {
   const walk = (node: Nodes) => {
@@ -67,7 +74,7 @@ function dropNewlinesBetweenBlocks() {
   return (tree: HastRoot) => walk(tree)
 }
 
-function Words({ children }: { children?: ReactNode }): ReactNode {
+function useWords(children: ReactNode): ReactNode {
   const rise = useContext(Rise)
   const needle = useContext(Needle)
   return Children.map(children, (child) =>
@@ -78,9 +85,10 @@ function Words({ children }: { children?: ReactNode }): ReactNode {
 function LinkView({ href, children }: { href: string; children?: ReactNode }) {
   const mention = useContext(MentionsContext)
   const openLocal = useContext(LocalLinkContext)
+  const words = useWords(children)
   const badge = href ? mention?.(href) : null
   if (badge) return badge
-  if (!href || href.startsWith("rove://")) return <Words>{children}</Words>
+  if (!href || href.startsWith("rove://")) return words
   const localHref = isLocalBrowserHref(href)
   return (
     <a
@@ -91,7 +99,7 @@ function LinkView({ href, children }: { href: string; children?: ReactNode }) {
       data-local-browser={localHref ? "true" : undefined}
       onClick={localHref ? (e) => void handleLocalBrowserClick(e, href, openLocal ?? undefined) : undefined}
     >
-      <Words>{children}</Words>
+      {words}
     </a>
   )
 }
@@ -124,43 +132,24 @@ function CodeBlock({ node }: { node?: Element }) {
   )
 }
 
-const heading =
-  (Tag: "h3" | "h4" | "h5" | "h6") =>
-  ({ children, className }: { children?: ReactNode; className?: string }) => (
-    <Tag className={cn(s.MD_H, className)}>
-      <Words>{children}</Words>
-    </Tag>
-  )
+const heading = (
+  Tag: "h3" | "h4" | "h5" | "h6",
+  { children, className }: { children?: ReactNode; className?: string },
+) => <Tag className={cn(s.MD_H, className)}>{useWords(children)}</Tag>
 
 const isTask = (node?: Element) => (node?.properties.className as string[] | undefined)?.includes("task-list-item")
 
 const COMPONENTS: Components = {
-  h1: heading("h3"),
-  h2: heading("h3"),
-  h3: heading("h4"),
-  h4: heading("h5"),
-  h5: heading("h6"),
-  h6: heading("h6"),
-  p: ({ children }) => (
-    <p className={s.MD_P}>
-      <Words>{children}</Words>
-    </p>
-  ),
-  strong: ({ children }) => (
-    <strong>
-      <Words>{children}</Words>
-    </strong>
-  ),
-  em: ({ children }) => (
-    <em>
-      <Words>{children}</Words>
-    </em>
-  ),
-  del: ({ children }) => (
-    <del>
-      <Words>{children}</Words>
-    </del>
-  ),
+  h1: (p) => heading("h3", p),
+  h2: (p) => heading("h3", p),
+  h3: (p) => heading("h4", p),
+  h4: (p) => heading("h5", p),
+  h5: (p) => heading("h6", p),
+  h6: (p) => heading("h6", p),
+  p: ({ children }) => <p className={s.MD_P}>{useWords(children)}</p>,
+  strong: ({ children }) => <strong>{useWords(children)}</strong>,
+  em: ({ children }) => <em>{useWords(children)}</em>,
+  del: ({ children }) => <del>{useWords(children)}</del>,
   code: ({ children }) => <InlineCode text={String(children ?? "")} />,
   pre: CodeBlock,
   a: ({ href, children }) => <LinkView href={href ?? ""}>{children}</LinkView>,
@@ -173,38 +162,55 @@ const COMPONENTS: Components = {
       {children}
     </ol>
   ),
-  li: ({ node, children }) => (
-    <li className={isTask(node) ? "list-none" : undefined}>
-      <Words>{children}</Words>
-    </li>
-  ),
+  li: ({ node, children }) => <li className={isTask(node) ? "list-none" : undefined}>{useWords(children)}</li>,
   input: ({ checked }) => <TaskBox done={checked === true} />,
   table: ({ children }) => <table className={s.MD_TABLE}>{children}</table>,
-  th: ({ children }) => (
-    <th className={cn(s.MD_CELL, "text-left font-semibold")}>
-      <Words>{children}</Words>
-    </th>
-  ),
-  td: ({ children }) => (
-    <td className={s.MD_CELL}>
-      <Words>{children}</Words>
-    </td>
-  ),
+  th: ({ children }) => <th className={cn(s.MD_CELL, "text-left font-semibold")}>{useWords(children)}</th>,
+  td: ({ children }) => <td className={s.MD_CELL}>{useWords(children)}</td>,
+  thead: "thead",
+  tbody: "tbody",
+  tr: "tr",
+  sup: "sup",
+  sub: "sub",
+  section: "section",
 }
 
 function InlineCode({ text }: { text: string }) {
   return <code className={s.MD_CODE}>{markText(text, useContext(Needle))}</code>
 }
 
-const REHYPE: Options["rehypePlugins"] = [dropNewlinesBetweenBlocks]
-const REMARK: Options["remarkPlugins"] = [[remarkGfm, { singleTilde: false }], remarkCjkFriendly, cutBareUrlsAtCjk]
+function BlockWithSource(props: BlockProps) {
+  return (
+    <Source.Provider value={props.content}>
+      <Block {...props} />
+    </Source.Provider>
+  )
+}
+
+const SHARED: StreamdownProps = {
+  components: COMPONENTS,
+  remarkPlugins: [...Object.values(defaultRemarkPlugins), cutBareUrlsAtCjk],
+  rehypePlugins: [dropNewlinesBetweenBlocks],
+  plugins: { cjk: createCjkPlugin({ singleTilde: false }) },
+  urlTransform: linkTarget,
+  controls: false,
+  prefix: "sd",
+}
+
+const REMEND: StreamdownProps["remend"] = { katex: false, inlineKatex: false }
 
 export function MarkdownRender({ source }: { source: string }) {
+  const streaming = useContext(Rise)
   return (
     <Source.Provider value={source}>
-      <ReactMarkdown remarkPlugins={REMARK} rehypePlugins={REHYPE} components={COMPONENTS} urlTransform={linkTarget}>
+      <Streamdown
+        {...SHARED}
+        mode={streaming ? "streaming" : "static"}
+        remend={REMEND}
+        BlockComponent={BlockWithSource}
+      >
         {source}
-      </ReactMarkdown>
+      </Streamdown>
     </Source.Provider>
   )
 }

@@ -3,12 +3,13 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { MarkdownView } from "../src/transcript/markdown-view.tsx"
 import { linkTarget } from "../src/transcript/markdown/markdown-render.tsx"
 
-const html = (source: string, props: { needle?: string; rise?: boolean } = {}) =>
+const html = (source: string, props: { needle?: string; rise?: boolean; cards?: boolean } = {}) =>
   renderToStaticMarkup(<MarkdownView source={source} {...props} />)
-const body = (source: string) =>
-  html(source)
+const body = (source: string, props: { rise?: boolean; cards?: boolean } = {}) =>
+  html(source, props)
     .replace(/ class="[^"]*"/g, "")
-    .replace(/^<div>|<\/div>$/g, "")
+    .replace(/^<div><div>|<\/div><\/div>$/g, "")
+const streamed = (source: string) => body(source, { rise: true }).replace(/<span>([^<]*)<\/span>/g, "$1")
 
 describe("what an agent writes renders as Markdown", () => {
   test.each([
@@ -72,6 +73,7 @@ describe("what an agent writes renders as Markdown", () => {
     expect(body("看https://a.com/x，然后")).toContain(
       '看<a href="https://a.com/x" target="_blank" rel="noopener noreferrer">https://a.com/x</a>，然后</p>',
     )
+    expect(body("看https://a.com/x然后")).toContain(">https://a.com/x</a>然后</p>")
     expect(body("see https://b.dev/q.")).toContain(">https://b.dev/q</a>.</p>")
   })
 
@@ -101,4 +103,25 @@ test("a local path links as a file; a line number is dropped; angle brackets all
   expect(linkTarget("/r/src/a.ts#L12-L20")).toBe(file("/r/src/a.ts"))
   expect(body("[n](</Users/me/my file.md>)")).toBe("<p>n</p>")
   expect(html("[n](</Users/me/my file.md>)")).not.toContain("/Users")
+})
+
+describe("a reply still being written", () => {
+  test("unfinished bold, code and links close while streaming; a finished reply keeps its stars", () => {
+    expect(streamed("**没写完的加粗")).toBe("<p><strong>没写完的加粗</strong></p>")
+    expect(streamed("看 `没写完的代码")).toBe("<p>看 <code>没写完的代码</code></p>")
+    expect(streamed("[没写完的链接](https://a.com/lo")).toBe("<p>没写完的链接</p>")
+    expect(body("**没写完的加粗")).toBe("<p>**没写完的加粗</p>")
+    expect(body("a *b")).toBe("<p>a *b</p>")
+  })
+
+  test("a table shows from its first row while streaming", () => {
+    expect(streamed("| a | b |\n|---|---|\n| 1 |")).toContain("<td>1</td><td></td>")
+  })
+
+  test("an unfinished card stays open, and completion never writes into its fence", () => {
+    const card = (source: string) => html(source, { rise: true, cards: true })
+    expect(card('intro\n\n```rove-chart\n{"a":1 **b')).toContain("data-card-live")
+    expect(body('intro\n\n```rove-chart\n{"a":1 **b', { rise: true })).toContain("{&quot;a&quot;:1 **b</code>")
+    expect(card("```rove-ch")).not.toContain("<pre")
+  })
 })
