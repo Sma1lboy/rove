@@ -1,5 +1,6 @@
+import { useDraggable } from "@dnd-kit/core"
 import type { en as tasksEn } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
-import { useMemo } from "react"
+import { type ComponentProps, type MouseEvent, type Ref, useMemo } from "react"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { groupMenu } from "../bots/bot-group-dialog.tsx"
 import { GroupRailRows, withGroupRows } from "../bots/bot-group-rows.tsx"
@@ -13,7 +14,7 @@ import { paneEdits } from "../split/split-actions.tsx"
 import { openMenu, startNewUngrouped } from "../ui.ts"
 import { BotArrival } from "./rail-arrive.tsx"
 import { allTreeGuides } from "./rail-blocks.ts"
-import type { useRowDrag } from "./rail-drag.ts"
+import { dragRow, type useRowDrag } from "./rail-drag.ts"
 import { mostUrgentStatus } from "./rail-glyphs.ts"
 import { PaneRowView, openPane } from "./rail-pane-row.tsx"
 import { PhoneRailRow } from "./rail-phone.tsx"
@@ -195,4 +196,17 @@ export function RailRowList(props: {
       />
     ),
   )
+}
+
+export function RailDragBody(props: ComponentProps<"div"> & { bodyRef: Ref<HTMLDivElement> }) {
+  const { bodyRef, onMouseDown, ...rest } = props
+  const grip = useDraggable({ id: "rail" })
+  const press = (e: MouseEvent<HTMLDivElement>) => {
+    onMouseDown?.(e)
+    const row = dragRow(e.target)
+    if (!row) return
+    grip.setNodeRef(row)
+    grip.listeners?.onMouseDown?.(e)
+  }
+  return <div ref={bodyRef} {...rest} onMouseDown={press} />
 }

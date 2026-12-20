@@ -1,4 +1,3 @@
-import { useDraggable } from "@dnd-kit/core"
 import type {
   RailGroupHeaderSlotData,
   RailRowSlotData,
@@ -182,7 +181,6 @@ function RailRowInner(props: RailRowProps) {
   const { row } = props
   const pack = useActiveThemePackage()
   const tip = useRowTip(row.kind === "task" ? row.task.label : "", props.cursor && row.kind === "task")
-  const grip = useDraggable({ id: row.id, disabled: !props.drag })
   const cursor = props.cursor ? RAIL_CURSOR : ""
   if (row.kind === "project" || row.kind === "state") {
     const head = (
@@ -198,8 +196,7 @@ function RailRowInner(props: RailRowProps) {
           if (e.key === "Enter" || e.key === " ") e.stopPropagation()
         }}
         {...props.place}
-        ref={grip.setNodeRef}
-        {...grip.listeners}
+        {...(props.drag ? { "data-drag": "" } : {})}
       >
         <GroupActions
           bots={row.id === `project:${BOTS_KEY}`}
@@ -235,10 +232,7 @@ function RailRowInner(props: RailRowProps) {
   const button = (
     <button
       type="button"
-      ref={(el) => {
-        tip.ref(el)
-        grip.setNodeRef(el)
-      }}
+      ref={tip.ref}
       className={`group/row ${rowClass({ selected: props.selected, moving: props.moving, lifted: props.dragging, grab: props.drag === true, size: "rail" })} ${cursor} ${bot ? BOT_ROW : ""}`}
       onClick={props.onClick}
       onContextMenu={props.onMenu}
@@ -254,7 +248,7 @@ function RailRowInner(props: RailRowProps) {
         props.onWarmCancel?.()
       }}
       {...props.place}
-      {...grip.listeners}
+      {...(props.drag ? { "data-drag": "" } : {})}
     >
       {props.guides && (
         <span className={CHILD_INDENT} aria-hidden="true">

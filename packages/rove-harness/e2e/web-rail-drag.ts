@@ -1,5 +1,6 @@
 import { resolve } from "node:path"
 import { type Page, chromium } from "@playwright/test"
+import { checkRowDraws, countRowDraws } from "./web-row-draws.ts"
 
 const WEB = resolve(import.meta.dirname, "../../rove-web")
 const server = Bun.spawn(["bunx", "vite", "dev", "--port", "5534", "--strictPort"], { cwd: WEB, stdout: "pipe", stderr: "ignore" })
@@ -31,6 +32,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   page.setDefaultTimeout(10_000)
   await page.addInitScript(spyOps)
+  await page.addInitScript(countRowDraws)
   await page.goto(`${origin}/demo.html?bots`)
   const row = (id: string) => page.locator(`[data-rail-body] [data-row='${id}']`)
   await row("B-MOMO").waitFor()
@@ -81,6 +83,9 @@ try {
   const home = ["B-ALFRED", "B-MOMO"]
   const moved = ["B-MOMO", "B-ALFRED"]
   await check("start", { order: home })
+
+  await checkRowDraws(page, { open: "B-MOMO", other: "B-ALFRED", lift, expect })
+  await check("draw count drag cancelled", { order: home })
 
   await demo(`__roveDemo.load.set("hold")`)
   await lift("B-MOMO")
