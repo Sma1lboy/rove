@@ -44,6 +44,7 @@ export async function checkCode(confirm: Uint8Array): Promise<string> {
 interface Channel {
   onMessage(data: string | Uint8Array): void
   send(frame: PairFrame): Promise<void>
+  drained(): Promise<void>
 }
 
 function pairChannel(opts: {
@@ -118,6 +119,7 @@ function pairChannel(opts: {
       if (!out || failed) return
       opts.send(await out.seal(enc.encode(JSON.stringify(frame))))
     },
+    drained: () => chain,
   }
 }
 
@@ -203,11 +205,12 @@ export function offerPairing(opts: {
       })
       return {
         onMessage: (data) => channel.onMessage(data),
-        onClose: () => {
-          gone = true
-          left.resolve()
-          got.resolve("")
-        },
+        onClose: () =>
+          void channel.drained().then(() => {
+            gone = true
+            left.resolve()
+            got.resolve("")
+          }),
       }
     },
   })
@@ -284,8 +287,12 @@ export async function joinPairing(opts: {
   sock.on("open", () => void channel.start())
   sock.on("message", (data, binary) => channel.onMessage(wireMessage(data, binary)))
   sock.on("error", () => {})
-  sock.on("close", (code) =>
-    done({ ok: false, reason: !checked || code === 4404 || code === 1011 ? "no-host" : "handshake" }),
+  sock.on(
+    "close",
+    (code) =>
+      void channel
+        .drained()
+        .then(() => done({ ok: false, reason: !checked || code === 4404 || code === 1011 ? "no-host" : "handshake" })),
   )
   return promise
 }

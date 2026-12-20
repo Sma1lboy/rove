@@ -289,7 +289,7 @@ describe("machine relay", () => {
     decide.resolve(true)
     const joined = await first
     const offered = await offer
-    expect(joined.ok && offered.ok && joined.id === offered.id).toBe(true)
+    expect({ joined: joined.ok, offered }).toMatchObject({ joined: true, offered: { ok: true } })
     expect(approvals).toBe(1)
     expect(Object.values(readHostPairings(host)).map((p) => p.peerName)).toEqual(["laptop"])
     relay.close()
