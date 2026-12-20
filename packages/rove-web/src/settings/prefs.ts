@@ -23,6 +23,7 @@ export interface Prefs {
   readonly statusMarkNoticeSeen: boolean
   readonly statusGlyph: "dots" | "moon"
   readonly sessionWave: boolean
+  readonly railFoldShowsActive: boolean
   readonly monoFont: string
   readonly uiFont: string
   readonly termFontSize: number
@@ -136,6 +137,7 @@ const DEFAULTS: Prefs = {
   statusMarkNoticeSeen: true,
   statusGlyph: "dots",
   sessionWave: true,
+  railFoldShowsActive: true,
   monoFont: "",
   uiFont: "",
   termFontSize: 15,

@@ -282,6 +282,13 @@ export function AppearanceSection({ model }: { model: AppModel }) {
           onPick={setRailGroup}
         />
         <Toggle
+          settingId="appearance.railFoldShowsActive"
+          label={t("settings.appearance.railFoldShowsActive")}
+          hint={t("settings.appearance.railFoldShowsActiveNote")}
+          checked={state.prefs.railFoldShowsActive}
+          onChange={(next) => pick("railFoldShowsActive", next)}
+        />
+        <Toggle
           settingId="appearance.chatSidebar"
           label={t("settings.appearance.chatSidebar")}
           hint={t("settings.appearance.chatSidebarNote")}

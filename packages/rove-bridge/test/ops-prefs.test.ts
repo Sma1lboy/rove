@@ -61,6 +61,7 @@ describe("prefs.get", () => {
       statusMarkNoticeSeen: false,
       statusGlyph: "dots",
       sessionWave: true,
+      railFoldShowsActive: true,
       monoFont: "",
       uiFont: "",
       railSort: "recent",

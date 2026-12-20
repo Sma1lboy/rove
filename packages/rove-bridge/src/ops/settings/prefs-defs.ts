@@ -317,6 +317,7 @@ export const PREF_DEFS: Readonly<Record<string, PrefDef>> = {
   statusMarkNoticeSeen: bool(STATUS_MARK_NOTICE_KEY, false),
   statusGlyph: choice("appearance.statusGlyph", STATUS_GLYPHS, oneOf(STATUS_GLYPHS, "dots")),
   sessionWave: bool("appearance.sessionWave", true),
+  railFoldShowsActive: bool("appearance.railFoldShowsActive", true),
   monoFont: fontPref("appearance.monoFont"),
   uiFont: fontPref("appearance.uiFont"),
   termFontSize: sizePref("appearance.termFontSize", 15, 9, 32),

@@ -14,6 +14,7 @@ import { PageNav, PhoneBotsLink } from "../mods/pages-host.tsx"
 import { LaunchRows, useLaunches } from "../new-session/launches.tsx"
 import { useEngineIcons } from "../sessions/engine-icons.ts"
 import { ResumeActions } from "../sessions/resume-actions.tsx"
+import { prefsStore } from "../settings/prefs.ts"
 import { blurSettingsField } from "../settings/settings-rail-state.ts"
 import { SettingsRail } from "../settings/settings-rail.tsx"
 import { openInbox as openInboxDialog, openSettings as openSettingsPage } from "../shell/open-actions.ts"
@@ -101,6 +102,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
   const views = useStore(railViews)
   const pins = useStore(railPins)
   const { sort, hand, collapsed, search } = filters
+  const peekFolded = useStore(prefsStore).prefs.railFoldShowsActive
   const foldSelectedId = selectedId && byId.get(selectedId)?.parentTaskId !== undefined ? selectedId : null
   const unfilteredTotal = useMemo(() => {
     if (!search.active) return 0
@@ -142,6 +144,8 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
         tabs,
         byId,
         selectedId: foldSelectedId,
+        openId: selectedId,
+        peekFolded,
         filters: { sort, hand, collapsed, search },
         grouping,
         views,
@@ -155,6 +159,8 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
       tabs,
       byId,
       foldSelectedId,
+      selectedId,
+      peekFolded,
       sort,
       hand,
       collapsed,
