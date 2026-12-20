@@ -805,3 +805,11 @@ Run 1 (patched) exited 0, nothing past tolerance: firstFrame 416.1, boot.ready 1
 **Why no attempt.** Unchanged since 12-09: every count above floor waits on an owner call — #2897's sidebar age (12-06), the `openTask` Enter in perf-measure (12-02), the keymap unmount fix as a hand PR (12-13; `useLayoutEffect` still absent from `tui-react/lib/keymap.ts`) — or on the tombstone-burst levers judged not worth a PR (12-08 a–c).
 
 **Sandbox:** as 12-18. `git submodule update --init vendor/opentui`; `ELECTRON_SKIP_BINARY_DOWNLOAD=1 bun install --frozen-lockfile` passed first try; `/tmp/pwshim/chromium_headless_shell-{1228,1243}` dir symlinks → `/opt/pw-browsers/chromium_headless_shell-1243`.
+
+## 2026-12-20 — notes, no attempt (main 8ff1951)
+
+**No regression.** Two runs, both exit 1. Both had the idle burst: commit.sidebar/root 8 then 7, frame 7, commit.workspace 3, stateNotify 4, stateListener 15 (#2897's seconds-precision sidebar age plus the tab tombstones, as 12-06 to 12-19). Run 2 also read switch paintRow/styled 2.8 with feed 0.6, the `openTask` Enter swing (12-02); run 1 read 2.0 with feed 0.4. switch commit.root 5.3 / 5.9, workspace 5, sidebar 1.3 / 1.9, overlay 3, spawns 0; typing at floor. typing.echo 130 → 40 / 35 ✓ and boot.ready 2474 → 1341 / 957 are the fast sandbox; baseline not moved. 29 commits since ee58e88; the ones under rove/src, rove-daemon or rove-core are machines/relay pairing (#3738, #3744, #3745), LayerFS mounts (#3751, #3753), bots lock (#3735) and web chat fixes (#3728, #3733, #3739); none moved a count. No open `perf:` issues. Tonight's history line is run 2.
+
+**Why no attempt.** Unchanged since 12-09: every count above floor waits on an owner call — #2897's sidebar age (12-06), the `openTask` Enter in perf-measure (12-02), the keymap unmount fix as a hand PR (12-13; `useLayoutEffect` still absent from `tui-react/lib/keymap.ts`) — or on the tombstone-burst levers judged not worth a PR (12-08 a–c).
+
+**Sandbox:** as 12-19. `git submodule update --init --recursive` before `bun install --frozen-lockfile` (passed first try); `/tmp/pwshim/chromium_headless_shell-1243/chrome-headless-shell-linux64/` per-file symlinks of `/opt/pw-browsers/chromium_headless_shell-1243/chrome-linux/*` plus `chrome-headless-shell -> headless_shell` worked, and `-1228` as a dir symlink.
