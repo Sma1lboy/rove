@@ -3,7 +3,7 @@ import type { CSSProperties } from "react"
 import { useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
-import { POINTER_DRAG, type PointerHit, hitOf, useMouseDrag } from "../lib/drag-pointer.ts"
+import { POINTER_DRAG, type PointerHit, edgeScroll, hitOf, pointAt, useMouseDrag } from "../lib/drag-pointer.ts"
 import { useDropSettle } from "../lib/drop-settle.ts"
 import type { AppModel } from "../model.ts"
 import { tc } from "../shell/tui-copy.ts"
@@ -211,7 +211,7 @@ export function useRowDrag(
     if (!current || !task) return
     slots.current = measureRowSlots(railBody.current)
     blockHeight.current = rowBlockHeight(rows, from, slots.current)
-    lastY.current = y
+    lastY.current = y + (railBody.current?.scrollTop ?? 0)
     set({
       fromRow: current.id,
       from: task,
@@ -227,19 +227,19 @@ export function useRowDrag(
     if (!now || !body || !hit) return
     lastHit.current = hit
     if (!hit.target || !body.contains(hit.target)) {
-      lastY.current = hit.y
+      lastY.current = hit.y + body.scrollTop
       if (now.toRow !== now.fromRow) home(now)
       return
     }
     const sliding = hit.target.closest("[data-row]") ? [] : slides(body)
     if (sliding.length > 0) {
       void Promise.allSettled(sliding.map((a) => a.finished)).then(() => {
-        if (lastHit.current === hit) over({ ...hit, target: document.elementFromPoint(hit.x, hit.y) })
+        if (lastHit.current === hit) over(pointAt(hit.x, hit.y))
       })
       return
     }
-    const dy = hit.y - lastY.current
-    lastY.current = hit.y
+    const dy = hit.y + body.scrollTop - lastY.current
+    lastY.current = hit.y + body.scrollTop
     const next = nextDragOnOver(
       { ...hit, target: hit.target },
       body,
@@ -266,6 +266,7 @@ export function useRowDrag(
   const context: DndContextProps = {
     sensors,
     ...POINTER_DRAG,
+    autoScroll: drag ? edgeScroll(railBody.current) : false,
     onDragStart: (e) => start(String(e.active.id), (e.activatorEvent as MouseEvent).clientY),
     onDragMove: (e) => over(hitOf(e)),
     onDragEnd: (e) => drop(hitOf(e)),

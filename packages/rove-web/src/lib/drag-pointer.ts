@@ -16,21 +16,32 @@ export interface PointerHit {
 const POINTER = "pointer"
 
 export const pointerHit: CollisionDetection = ({ pointerCoordinates: at }) =>
-  at ? [{ id: POINTER, data: { target: document.elementFromPoint(at.x, at.y), x: at.x, y: at.y } }] : []
+  at ? [{ id: POINTER, data: { x: at.x, y: at.y } }] : []
 
-export const hitOf = (e: { readonly collisions: Collision[] | null }): PointerHit | null =>
-  (e.collisions?.find((c) => c.id === POINTER)?.data as PointerHit | undefined) ?? null
+export const pointAt = (x: number, y: number): PointerHit => ({ x, y, target: document.elementFromPoint(x, y) })
+
+export const hitOf = (e: { readonly collisions: Collision[] | null }): PointerHit | null => {
+  const at = e.collisions?.find((c) => c.id === POINTER)?.data as { x: number; y: number } | undefined
+  return at ? pointAt(at.x, at.y) : null
+}
 
 const silent = () => undefined
 
 export const POINTER_DRAG = {
   collisionDetection: pointerHit,
-  autoScroll: false,
   accessibility: {
     announcements: { onDragStart: silent, onDragOver: silent, onDragEnd: silent, onDragCancel: silent },
     restoreFocus: false,
   },
 } satisfies DndContextProps
+
+const EDGE_PX = 40
+
+export const edgeScroll = (scroller: Element | null | undefined): DndContextProps["autoScroll"] => ({
+  threshold: { x: 0, y: Math.min(0.25, EDGE_PX / (scroller?.clientHeight || window.innerHeight)) },
+  acceleration: 2,
+  canScroll: (el: Element) => el !== document.scrollingElement,
+})
 
 const claimEscape = (e: KeyboardEvent) => {
   if (e.key === "Escape") e.preventDefault()

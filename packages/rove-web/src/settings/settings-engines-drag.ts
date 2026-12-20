@@ -1,7 +1,7 @@
 import type { DndContextProps } from "@dnd-kit/core"
 import type { CSSProperties } from "react"
 import { useRef, useState } from "react"
-import { POINTER_DRAG, hitOf, useMouseDrag } from "../lib/drag-pointer.ts"
+import { POINTER_DRAG, edgeScroll, hitOf, useMouseDrag } from "../lib/drag-pointer.ts"
 
 interface Slot {
   readonly top: number
@@ -40,6 +40,7 @@ export function useEngineDrag(ids: readonly string[], onStart: () => void, onMov
   const context: DndContextProps = {
     sensors,
     ...POINTER_DRAG,
+    autoScroll: edgeScroll(null),
     onDragStart: (e) => {
       const list = listEl.current
       const id = String(e.active.id)
