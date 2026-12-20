@@ -1,0 +1,5 @@
+---
+"@sma1lboy/rove": patch
+---
+
+[cli][web][daemon] A computer paired through the relay can now hold a session's worktree while the agent stays on yours: `rove api add --machine gpu --repo <path there> --prompt …` cuts a git worktree on `gpu` under its `~/.rove/projects/` and runs the session's commands in it, with no SSH, engine or engine account there. `rove machine exec [--cwd <dir>] [--timeout <seconds>] <alias> '<command>'` runs one command on a machine and passes stdin, stdout, stderr and the exit code through, so files travel as input and output. The host still decides: `rove machine inbound deny terminals` there refuses these commands, and `rove machine revoke` ends running ones. `--engine-there` keeps running the engine on the other computer, and the web composer's **Agent runs on** no longer locks that choice for relay machines. Both computers need this version. Deleting a remote session that had shell rows now removes its worktree on the other machine instead of leaving it behind.

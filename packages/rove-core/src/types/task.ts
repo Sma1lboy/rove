@@ -112,6 +112,7 @@ export interface Task {
   readonly prompt?: string
   readonly baseRef?: string
   readonly worktreeName?: string
+  readonly worktreeRoot?: "projects"
   readonly gitRepo?: string
   readonly extraRepos?: readonly TaskExtraRepo[]
   readonly workspace?: WireWorkspace

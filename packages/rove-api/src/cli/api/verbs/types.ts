@@ -61,10 +61,11 @@ export interface ApiCaller {
   readonly cwd?: string
   readonly daemon?: true
   readonly forwarded?: true
+  readonly from?: string
 }
 
-export function daemonCaller(forwarded: boolean): ApiCaller {
-  return { cli: false, daemon: true, ...(forwarded ? { forwarded: true as const } : {}) }
+export function daemonCaller(forwarded: boolean, from?: string): ApiCaller {
+  return { cli: false, daemon: true, ...(forwarded ? { forwarded: true as const, ...(from ? { from } : {}) } : {}) }
 }
 
 export function cliCaller(): ApiCaller {

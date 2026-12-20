@@ -76,7 +76,7 @@ export async function pairHere(server: string, fail: Fail): Promise<void> {
       err(`"${peer.name}" (Rove ${peer.rove}) asks to control this computer's Rove.`)
       err("If you approve, from there it can:")
       err("  - list, start, message, stop and delete sessions here, and read their files and diffs")
-      err(`  - open terminals here and run commands in them as ${process.env.USER ?? "this user"}`)
+      err(`  - open terminals here, run commands and read or write files as ${process.env.USER ?? "this user"}`)
       err(`Narrow that with \`${CLI} inbound deny <class>\`; cut it off with \`${CLI} revoke\`.`)
       const typed = await ask(`Type the check code ${peer.name} shows to approve (Enter refuses): `)
       const ok = typed.replace(/\D/g, "") === check.replace(/\D/g, "")

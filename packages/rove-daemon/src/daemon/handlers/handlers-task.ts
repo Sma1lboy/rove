@@ -136,6 +136,7 @@ export const TASK_HANDLERS: readonly DaemonRequestHandler[] = [
         parentTaskId: optionalString(payload, "parentTaskId"),
         ...(payload.worktreeOnly === true ? { worktreeOnly: true } : {}),
         ...(optionalString(payload, "workspace") === "layerfs" ? { workspace: { backend: "layerfs" } } : {}),
+        ...(payload.worktreeRoot === "projects" ? { worktreeRoot: "projects" as const } : {}),
         dispatcher,
       })
       recordAddDispatch(ctx, dispatcher, task)

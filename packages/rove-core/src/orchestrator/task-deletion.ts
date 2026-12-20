@@ -238,8 +238,13 @@ export class TaskDeletionCoordinator {
         .filter((t) => t.sharesWorkspaceOf === ownerId && !leaving.has(String(t.id)) && !isLeaving(t))
       const [heir, ...rest] = remaining
       if (!heir) continue
-      const extraRepos = this.store.get(ownerId)?.extraRepos
-      await this.store.update(heir.id, { sharesWorkspaceOf: undefined, ...(extraRepos ? { extraRepos } : {}) })
+      const owner = this.store.get(ownerId)
+      const extraRepos = owner?.extraRepos
+      await this.store.update(heir.id, {
+        sharesWorkspaceOf: undefined,
+        ...(extraRepos ? { extraRepos } : {}),
+        ...(owner?.workspace && !heir.workspace ? { workspace: owner.workspace } : {}),
+      })
       if (extraRepos) await this.store.update(ownerId, { extraRepos: undefined })
       for (const sharer of rest) await this.store.update(sharer.id, { sharesWorkspaceOf: heir.id })
       await this.moveCheckpoints(ownerId, String(heir.id))

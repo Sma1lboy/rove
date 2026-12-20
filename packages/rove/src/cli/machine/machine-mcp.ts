@@ -1,5 +1,5 @@
 import { switchFlag } from "@sma1lboy/rove-core/lib/argv.ts"
-import { getMachine, updateMachine } from "@sma1lboy/rove-core/machines/registry.ts"
+import { getMachine, isRelayMachine, updateMachine } from "@sma1lboy/rove-core/machines/registry.ts"
 import { forwardedMcp } from "@sma1lboy/rove-core/machines/remote-mcp.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 
@@ -18,6 +18,11 @@ export function machineMcp(
   if (!alias) usageError("mcp: name the machine: mcp <alias> [<name> <url> | <name> --clear]")
   const config = getMachine(alias)
   if (!config) fail(`no machine named "${alias}" (see \`${ROVE_PRODUCT_NAME} machine list\`)`)
+  if (isRelayMachine(config)) {
+    fail(
+      `${alias} is paired through the Rove relay, which carries Rove's own requests and commands only: it forwards no ports, so no MCP server there can be forwarded here`,
+    )
+  }
   const servers = config.mcp ?? []
   if (!name) {
     if (servers.length === 0) process.stdout.write(`No MCP servers forwarded from ${alias}.\n`)

@@ -1,5 +1,6 @@
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
+import { EXEC_USAGE } from "./machine-exec.ts"
 import { SANDBOX_USAGE } from "./machine-sandbox.ts"
 
 const CLI_NAME = ROVE_PRODUCT_NAME
@@ -25,6 +26,7 @@ export const MACHINE_USAGE = [
   "  add <ssh-target>        Register a machine (verifies it, offering fixes, before saving)",
   "  add --code <code>       Register a machine that ran `machine pair` (through the relay, no SSH)",
   ...RELAY_USAGE,
+  ...EXEC_USAGE,
   "  doctor [alias]          Re-check registered machines and offer the same fixes",
   "  update [alias]          Update Rove on a machine (all of them without an alias) and restart its daemon",
   "  remove <alias>          Forget a machine (nothing on it is touched; a sandbox is closed)",

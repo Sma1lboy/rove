@@ -1,8 +1,9 @@
-import { type Socket, connect } from "node:net"
+import { Socket } from "node:net"
 import { StringDecoder } from "node:string_decoder"
 import { E2ESession } from "@hsinsekai-nanami/core"
 import { homeDir } from "../../env.ts"
 import { type PeerHandler, type RoomPeer, startAgentRoom } from "./agent-room.ts"
+import { EXEC_FAILED, type RunningExec, parseExecRequest, startExec } from "./exec-host.ts"
 import { type HostPairing, noteHostSeen, readHostPairing, readHostPairings, removeHostPairing } from "./store.ts"
 import { DATA_CHUNK, type LinkFrame, type StreamKind } from "./wire.ts"
 
@@ -15,6 +16,7 @@ export type RelayAuthorize = (request: {
 export interface RelayHostOptions {
   readonly daemonSocket: string
   readonly ptySocket: string
+  readonly ensurePty?: () => Promise<unknown>
   readonly authorize: RelayAuthorize
   readonly home?: string
   readonly log: (line: string) => void
@@ -22,6 +24,7 @@ export interface RelayHostOptions {
 }
 
 const MAX_STREAMS = 256
+const MAX_EXECS = 32
 const MAX_LINE = 32 * 1024 * 1024
 const HIGH_WATER = 4 * 1024 * 1024
 
@@ -80,7 +83,26 @@ interface Stream {
   readonly sock: Socket
   readonly kind: StreamKind
   readonly decoder: StringDecoder
+  readonly ready: Promise<unknown>
+  readonly ownPtys: Set<string>
   pending: string
+}
+
+const OWN_PTY_PREFIX = "machine-exec::"
+
+function endStream(stream: Stream, ptySocket: string): void {
+  stream.sock.destroy()
+  if (stream.ownPtys.size === 0) return
+  const keys = [...stream.ownPtys]
+  stream.ownPtys.clear()
+  const sock = new Socket()
+  sock.on("error", () => {})
+  sock.connect(ptySocket, () => {
+    for (const key of keys) {
+      sock.write(`${JSON.stringify({ type: "request", id: key, name: "pty.kill", payload: { key } })}\n`)
+    }
+    setTimeout(() => sock.destroy(), 2_000).unref?.()
+  })
 }
 
 function servePeer(
@@ -91,13 +113,16 @@ function servePeer(
   home: string,
 ): PeerHandler {
   const streams = new Map<number, Stream>()
+  const execs = new Map<number, RunningExec>()
   const from = `relay:${pairing.peerName}`
   let closed = false
   const shutdown = (): void => {
     if (closed) return
     closed = true
-    for (const stream of streams.values()) stream.sock.destroy()
+    for (const stream of streams.values()) endStream(stream, opts.ptySocket)
     streams.clear()
+    for (const exec of execs.values()) exec.kill()
+    execs.clear()
   }
   const send = (frame: LinkFrame): void => {
     if (!closed) void e2e.sendFrame(frame)
@@ -112,7 +137,7 @@ function servePeer(
     const stream = streams.get(sid)
     if (!stream) return
     streams.delete(sid)
-    stream.sock.destroy()
+    endStream(stream, opts.ptySocket)
     send({ t: "x", sid, ...(why ? { e: why } : {}) })
   }
   const forward = (sid: number, stream: Stream, line: string): void => {
@@ -146,11 +171,52 @@ function servePeer(
       )
       return
     }
+    const key = (frame.payload as { key?: unknown } | null)?.key
+    if (stream.kind === "pty" && typeof key === "string" && key.startsWith(OWN_PTY_PREFIX)) {
+      if (frame.name === "pty.open" || frame.name === "pty.openChecked") stream.ownPtys.add(key)
+    }
     if (frame.name === "api.invoke") {
       const payload = frame.payload && typeof frame.payload === "object" ? frame.payload : {}
       frame = { ...frame, payload: { ...payload, forwarded: true, from } }
     }
-    stream.sock.write(`${JSON.stringify(frame)}\n`)
+    const request = `${JSON.stringify(frame)}\n`
+    void stream.ready.then(() => stream.sock.destroyed || stream.sock.write(request))
+  }
+  const exec = (sid: number, raw: unknown): void => {
+    if (!Number.isSafeInteger(sid) || streams.has(sid) || execs.has(sid)) return
+    const req = parseExecRequest(raw)
+    const denied = req ? opts.authorize({ stream: "exec", name: "exec", payload: req }) : null
+    const refused = !req
+      ? "not a command"
+      : denied && "refused" in denied
+        ? denied.refused
+        : execs.size >= MAX_EXECS
+          ? "too many commands running"
+          : null
+    if (!req || refused) {
+      send({ t: "x", sid, e: refused ?? "not a command", code: EXEC_FAILED })
+      return
+    }
+    opts.log(`pairing ${id}: ${pairing.peerName} runs a command in ${req.cwd ?? "~"}`)
+    let ended = false
+    // biome-ignore lint/style/useConst: `exit` can fire inside startExec, before a const would be initialised
+    let running: RunningExec | undefined
+    running = startExec(req, {
+      data: (chunk, stderr) => {
+        for (let at = 0; at < chunk.length; at += DATA_CHUNK) {
+          const b = chunk.subarray(at, at + DATA_CHUNK).toString("base64")
+          send(stderr ? { t: "d", sid, b, c: 2 } : { t: "d", sid, b })
+        }
+      },
+      exit: (code, why) => {
+        if (ended) return
+        ended = true
+        if (running && execs.get(sid) === running) execs.delete(sid)
+        send({ t: "x", sid, code, ...(why ? { e: why } : {}) })
+      },
+      congested: () => peer.buffered() >= HIGH_WATER,
+    })
+    if (!ended) execs.set(sid, running)
   }
   const open = (sid: number, kind: unknown): void => {
     const path = kind === "daemon" ? opts.daemonSocket : kind === "pty" ? opts.ptySocket : null
@@ -159,8 +225,20 @@ function servePeer(
       send({ t: "x", sid, e: path ? "too many streams" : "unknown stream" })
       return
     }
-    const sock = connect(path)
-    const stream: Stream = { sock, kind: kind as StreamKind, decoder: new StringDecoder("utf8"), pending: "" }
+    const sock = new Socket()
+    const terminals = kind === "pty" && opts.authorize({ stream: "pty", name: "pty.open", payload: {} }) === null
+    const ready = (terminals && opts.ensurePty ? opts.ensurePty() : Promise.resolve()).then(
+      () => new Promise<void>((done) => sock.destroyed || sock.connect(path, done)),
+      () => drop(sid, "the terminal host did not start"),
+    )
+    const stream: Stream = {
+      sock,
+      kind: kind as StreamKind,
+      decoder: new StringDecoder("utf8"),
+      pending: "",
+      ready,
+      ownPtys: new Set(),
+    }
     streams.set(sid, stream)
     sock.on("data", (chunk: Buffer) => {
       for (let at = 0; at < chunk.length; at += DATA_CHUNK) {
@@ -176,7 +254,10 @@ function servePeer(
     })
     sock.on("error", () => {})
     sock.on("close", () => {
-      if (streams.get(sid) === stream && streams.delete(sid)) send({ t: "x", sid })
+      if (streams.get(sid) !== stream) return
+      streams.delete(sid)
+      endStream(stream, opts.ptySocket)
+      send({ t: "x", sid })
     })
   }
   const write = (sid: number, b64: string): void => {
@@ -198,13 +279,18 @@ function servePeer(
       peer.close()
       return
     }
-    const frame = raw as { t?: unknown; sid?: unknown; b?: unknown; k?: unknown }
-    if (frame.t === "open") open(Number(frame.sid), frame.k)
+    const frame = raw as { t?: unknown; sid?: unknown; b?: unknown; k?: unknown; x?: unknown }
+    const running = execs.get(Number(frame.sid))
+    if (frame.t === "open" && frame.k === "exec") exec(Number(frame.sid), frame.x)
+    else if (frame.t === "open") open(Number(frame.sid), frame.k)
+    else if (running && frame.t === "d" && typeof frame.b === "string") running.write(Buffer.from(frame.b, "base64"))
+    else if (running && frame.t === "eof") running.end()
+    else if (running && frame.t === "x") running.kill()
     else if (frame.t === "d" && typeof frame.b === "string") write(Number(frame.sid), frame.b)
     else if (frame.t === "x") {
       const stream = streams.get(Number(frame.sid))
       streams.delete(Number(frame.sid))
-      stream?.sock.destroy()
+      if (stream) endStream(stream, opts.ptySocket)
     } else if (frame.t === "forget") {
       opts.log(`pairing ${id}: ${pairing.peerName} removed this machine; forgetting the pairing`)
       try {

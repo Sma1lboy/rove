@@ -95,6 +95,7 @@ export function coerceTask(value: unknown): Task | null {
     ...(typeof v.prompt === "string" && v.prompt.length > 0 ? { prompt: v.prompt } : {}),
     ...(typeof v.baseRef === "string" && v.baseRef.trim().length > 0 ? { baseRef: v.baseRef } : {}),
     ...(typeof v.worktreeName === "string" && v.worktreeName.trim().length > 0 ? { worktreeName: v.worktreeName } : {}),
+    ...(v.worktreeRoot === "projects" ? { worktreeRoot: "projects" as const } : {}),
     ...(typeof v.gitRepo === "string" && v.gitRepo.trim().length > 0 ? { gitRepo: v.gitRepo } : {}),
     ...(extraRepos ? { extraRepos } : {}),
     ...(workspace ? { workspace } : {}),

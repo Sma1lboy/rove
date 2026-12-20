@@ -100,12 +100,19 @@ export function heartbeat(ws: WebSocket): () => void {
   return () => clearInterval(timer)
 }
 
-export type StreamKind = "daemon" | "pty"
+export type StreamKind = "daemon" | "pty" | "exec"
+
+export interface ExecRequest {
+  readonly cmd: string
+  readonly cwd?: string
+  readonly timeoutMs?: number
+}
 
 export type LinkFrame =
-  | { readonly t: "open"; readonly sid: number; readonly k: StreamKind }
-  | { readonly t: "d"; readonly sid: number; readonly b: string }
-  | { readonly t: "x"; readonly sid: number; readonly e?: string }
+  | { readonly t: "open"; readonly sid: number; readonly k: StreamKind; readonly x?: ExecRequest }
+  | { readonly t: "d"; readonly sid: number; readonly b: string; readonly c?: 2 }
+  | { readonly t: "eof"; readonly sid: number }
+  | { readonly t: "x"; readonly sid: number; readonly e?: string; readonly code?: number }
   | { readonly t: "forget" }
   | { readonly t: "forgot" }
 

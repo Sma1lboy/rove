@@ -198,6 +198,9 @@ async function buildAddPayload(
   const title = args.str("title") || (prompt && !fork ? deriveTitleFromPrompt(prompt) : "")
   if (title) payload.title = title
   if (args.bool("worktree-only")) payload.worktreeOnly = true
+  if (payload.worktreeOnly && ctx.caller.forwarded && ctx.caller.from?.startsWith("relay:")) {
+    payload.worktreeRoot = "projects"
+  }
   const branch = args.str("branch")
   if (branch) payload.branch = branch
   const baseRef = args.str("base-branch") ?? repoSet.primaryBaseRef

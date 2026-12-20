@@ -92,6 +92,10 @@ export async function runMachineSubcommand(argv: readonly string[]): Promise<voi
     return
   }
   if (!SUBCOMMAND_VERBS.machine.includes(verb)) usageError(`unknown verb "${verb}"`)
+  if (verb === "exec") {
+    const { machineExec } = await import("./machine-exec.ts")
+    process.exit(await machineExec(rest))
+  }
   if (verb === "sandbox-exec") {
     const { sandboxExec } = await import("@sma1lboy/rove-core/machines/sandbox.ts")
     process.exitCode = await sandboxExec(rest)

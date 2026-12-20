@@ -164,6 +164,7 @@ rove machine sandbox new e2b
 rove machine sandbox list
 rove machine sandbox close <alias>
 rove machine sandbox-exec [-t] <id> <command>
+rove machine exec [-t] [--cwd <dir>] [--timeout <seconds>] <alias> <command>
 ```
 
 Manage remote SSH machines, machines paired through the relay ([Pair through the relay](MACHINES-RELAY.md)) and shared E2B cloud sandboxes ([Machines](MACHINES.md)).

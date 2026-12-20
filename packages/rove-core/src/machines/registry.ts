@@ -36,7 +36,7 @@ export function refuseSshOnRelay(config: Pick<MachineConfig, "relay">, what = "t
     `${what} needs SSH, and this machine is paired through the Rove relay (no SSH to ${config.relay.hostName})`,
     "MACHINE_RELAY_NO_SSH",
     {
-      hint: "run the session on that machine (`--machine <alias>` runs the agent there), or do this on that machine itself",
+      hint: "do this on that machine itself; sessions and commands reach it through the relay (`rove api add --machine <alias>`, `rove machine exec <alias> <command>`)",
     },
   )
 }

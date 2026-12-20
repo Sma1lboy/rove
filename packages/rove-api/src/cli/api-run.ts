@@ -286,12 +286,12 @@ export async function runApiSubcommand(argv: readonly string[]): Promise<void> {
 }
 
 function keepAddHere(
-  addStaysHere: (verbName: string, params: ApiParams, entry?: MachineEntry) => boolean,
+  addStaysHere: (verbName: string, params: ApiParams) => boolean,
   verb: VerbSpec,
   parsed: ParsedArgs,
   entry: MachineEntry,
 ): boolean {
-  const stays = addStaysHere(verb.name, forwardParams(verb, parsed.flags), entry)
+  const stays = addStaysHere(verb.name, forwardParams(verb, parsed.flags))
   if (stays) parsed.flags.set("workspace-on", entry.alias)
   parsed.flags.delete("engine-there")
   return stays

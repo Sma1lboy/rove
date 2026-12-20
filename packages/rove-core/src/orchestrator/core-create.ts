@@ -79,6 +79,7 @@ export async function createTaskRow(deps: CreateDeps, input: CreateTaskInput): P
     ...(extraRepos.length > 0 ? { extraRepos } : {}),
     ...(input.workspace ? { workspace: input.workspace } : {}),
     ...(worktreeName ? { worktreeName } : {}),
+    ...(input.worktreeRoot ? { worktreeRoot: input.worktreeRoot } : {}),
   })
   return task
 }

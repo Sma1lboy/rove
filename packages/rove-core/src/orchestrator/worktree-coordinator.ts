@@ -165,7 +165,8 @@ export class WorktreeCoordinator {
         baseRef,
         onProgress,
         forkFrom,
-        pooled: forkFrom === undefined && (task.extraRepos ?? []).length === 0,
+        ...(task.worktreeRoot ? { root: task.worktreeRoot } : {}),
+        pooled: forkFrom === undefined && (task.extraRepos ?? []).length === 0 && !task.worktreeRoot,
       })
       return { path: handle.path, branch, slug, fresh }
     } catch (err) {

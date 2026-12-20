@@ -87,6 +87,16 @@ describe("deleting tasks that share a directory", { timeout: DURABLE_WRITE_TIMEO
     expect(store.get(second.id)?.sharesWorkspaceOf).toBe(first.id)
   })
 
+  it("hands a workspace on another machine to the heir, so the last row standing removes it there", async () => {
+    const owner = await row("owner")
+    await store.update(owner.id, { workspace: { backend: "remote", machine: "gpu", path: "/there" } })
+    const shell = await row("shell", { parent: owner, shares: owner, kind: "dir" })
+
+    await orch.deleteTask(owner.id)
+
+    expect(store.get(shell.id)?.workspace).toEqual({ backend: "remote", machine: "gpu", path: "/there" })
+  })
+
   it("removes the directory with the last row standing, not with whichever is deleted first", async () => {
     const owner = await row("owner")
     const child = await row("child", { parent: owner, shares: owner })

@@ -17,6 +17,7 @@ export interface MaterializeSpec {
   readonly path?: string
   readonly forkFrom?: string
   readonly pooled?: boolean
+  readonly root?: "projects"
 }
 
 export interface WorkspaceHandle {

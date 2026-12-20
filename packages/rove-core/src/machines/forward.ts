@@ -416,9 +416,8 @@ function failure(code: string, message: string, data: Record<string, unknown>): 
 
 const NEEDS_ENGINE_THERE = ["count", "agents", "fork", "tier", "worktree-only", "workspace", "isolate-in"]
 
-export function addStaysHere(verb: string, params: ApiParams, entry?: MachineEntry): boolean {
+export function addStaysHere(verb: string, params: ApiParams): boolean {
   if (verb !== "add" || flagOn(params["engine-there"])) return false
-  if (entry && isRelayMachine(entry)) return false
   if (NEEDS_ENGINE_THERE.some((name) => params[name] !== undefined)) return false
   return !Array.isArray(params.repo) || params.repo.length <= 1
 }
@@ -451,8 +450,7 @@ export async function invokeRouted(args: {
     return failure(err.code, err.message, err.data ?? {})
   }
   if (!target) return args.runHere(args.params)
-  if (addStaysHere(args.verb, args.params, target))
-    return args.runHere({ ...args.params, "workspace-on": target.alias })
+  if (addStaysHere(args.verb, args.params)) return args.runHere({ ...args.params, "workspace-on": target.alias })
   return forwardVerb(target, args.verb, withoutEngineThere(args.params))
 }
 
