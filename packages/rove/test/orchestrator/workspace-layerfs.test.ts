@@ -15,6 +15,7 @@ import { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/ma
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const BIN = "/opt/layerfs/target/debug/layerfs"
+const LAYERFS_NAME = /^[a-z0-9](?:[a-z0-9_.-]{0,61}[a-z0-9])?$/
 
 function refuse(error: string, message: string): never {
   throw new Error(JSON.stringify({ error, message }))
@@ -54,12 +55,16 @@ class FakeLayerfs {
         fs.cpSync(rest[1] as string, this.box, { recursive: true })
         return { commit: "c0" }
       case "branch fork":
+        expect(rest[1]).toMatch(LAYERFS_NAME)
         this.forks.push([...rest])
         return { commit: "c0" }
       case "workspace mount": {
         const dir = rest[rest.indexOf("--path") + 1] as string
         fs.cpSync(this.box, dir, { recursive: true })
-        const ws = `host:${rest[rest.indexOf("--name") + 1]}`
+        const name = rest[rest.indexOf("--name") + 1] as string
+        if (!LAYERFS_NAME.test(name))
+          return refuse("InvalidInput", `workspace name \`${name}\` must be 1-63 lowercase letters`)
+        const ws = `host:${name}`
         this.mounts.set(ws, { branch: rest[1] as string, dir, dirty: false })
         return { workspace: ws, path: dir }
       }
@@ -166,6 +171,16 @@ describe("layerfs workspace backend", () => {
     expect(fs.existsSync(path.join(tmp, "imported", "ignored.log"))).toBe(false)
     expect(git("-C", dir, "branch", "--show-current").trim()).toBe("feat")
     expect(fs.readdirSync(dir).filter((f) => f.startsWith(".rove"))).toEqual([])
+  })
+
+  it("mounts and rewinds a task whose worktree name LayerFS would refuse as a name", async () => {
+    const worktreeName = `_My.Fix_${"x".repeat(60)}`
+    const task = await orch.createTask({ repo, title: "x", worktreeName, workspace: { backend: "layerfs" } })
+    const dir = await orch.ensureWorktree(task.id)
+    expect(path.basename(dir)).toBe(worktreeName)
+    await orch.takeCheckpoint(String(task.id))
+    await orch.rewindToCheckpoint(String(task.id), 1)
+    expect(fake.mounts.size).toBe(1)
   })
 
   it("starts a task on a commit made after the repo was imported", async () => {
