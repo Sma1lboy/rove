@@ -45,7 +45,7 @@ import { PhoneRailNote } from "./rail-phone.tsx"
 import { clearPick, pickEscape, railPick } from "./rail-pick.tsx"
 import { railPins } from "./rail-pins.ts"
 import { buildRailModel, railStops, useRailRowHandlers } from "./rail-row-handlers.ts"
-import { RailRowList } from "./rail-row-list.tsx"
+import { RailDragBody, RailRowList } from "./rail-row-list.tsx"
 import type { RailRowProps } from "./rail-row.tsx"
 import { SearchChip } from "./rail-search.tsx"
 import { useHoverFreeze } from "./rail-slide.ts"
@@ -304,8 +304,8 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
                 drag.context.onDragStart?.(e)
               }}
             >
-              <div
-                ref={(el) => {
+              <RailDragBody
+                bodyRef={(el) => {
                   bodyRef.current = el
                   drag.bodyRef(el)
                 }}
@@ -354,7 +354,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
                   handlersFor={handlersFor}
                   setCursor={keys.setCursor}
                 />
-              </div>
+              </RailDragBody>
             </DndContext>
             <ArchiveButton model={model} picked={picked} clear={clearPick} />
           </div>

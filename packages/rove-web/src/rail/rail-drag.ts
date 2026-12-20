@@ -26,6 +26,11 @@ import { placePin } from "./rail-pins.ts"
 import { useRowSlide } from "./rail-slide.ts"
 import { BOTS_KEY, type NavRow, type SortMode, isNoProject } from "./rail.ts"
 
+export const dragRow = (target: EventTarget | null | undefined): HTMLElement | null =>
+  target instanceof Element ? target.closest<HTMLElement>("[data-row][data-drag]") : null
+
+const pressedRow = (event: Event | null): string | null => dragRow(event?.target)?.dataset.row ?? null
+
 export interface RowPlace {
   readonly "data-row": string
   readonly "data-lifted"?: ""
@@ -267,7 +272,10 @@ export function useRowDrag(
     sensors,
     ...POINTER_DRAG,
     autoScroll: drag ? edgeScroll(railBody.current) : false,
-    onDragStart: (e) => start(String(e.active.id), (e.activatorEvent as MouseEvent).clientY),
+    onDragStart: (e) => {
+      const row = pressedRow(e.activatorEvent)
+      if (row) start(row, (e.activatorEvent as MouseEvent).clientY)
+    },
     onDragMove: (e) => over(hitOf(e)),
     onDragEnd: (e) => drop(hitOf(e)),
     onDragCancel: () => live.current && set(null),
