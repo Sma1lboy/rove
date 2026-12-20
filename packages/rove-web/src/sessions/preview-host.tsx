@@ -16,6 +16,7 @@ export function PreviewHost(props: {
   restored: boolean
   reloadAt?: number | string
   onClose: () => void
+  notesTo?: { readonly taskId: string; readonly path: string }
 }) {
   useLocale()
   const { model, view, reloadAt } = props
@@ -44,6 +45,7 @@ export function PreviewHost(props: {
           kind={kind}
           reloadAt={reloadAt}
           notesTucked={tucked}
+          notesTo={props.notesTo}
         />
       </div>
       {source && <PreviewView {...props} />}

@@ -29,10 +29,11 @@ Object.defineProperty(globalThis, "window", {
 
 const { createStore } = await import("../src/store.ts")
 const { renderMention } = await import("../src/transcript/mentions.tsx")
-const { backLabel, narrowBack, returnFromLink, trackNav } = await import("../src/shell/nav-history.ts")
+const { backLabel, narrowBack, trackNav } = await import("../src/shell/nav-history.ts")
 const { narrowView } = await import("../src/panels/panel-layout.ts")
 const { narrowPane } = await import("../src/shell/layout.ts")
-const { openFile } = await import("../src/panels/panel-state.ts")
+const { flushPanelsStorage, openFile } = await import("../src/panels/panel-state.ts")
+const { fileReader } = await import("../src/browser/file-home.ts")
 
 const work = { id: "T1", title: "Code review", label: "Code review", repo: "/r/rove" } as unknown as TaskRow
 const other = { id: "T2", title: "Other", label: "Other", repo: "/r/else" } as unknown as TaskRow
@@ -64,19 +65,24 @@ function phone(link = "rove://file/r/rove/.scratch/report.md") {
   return model
 }
 
-test("a file named in a bot's chat opens in the session that holds it, and back returns to that chat", () => {
+test("a file only another session can read opens beside the chat, read through that session", () => {
   const model = phone()
-  expect(model.selection.get().taskId).toBe("T1")
-  expect(returnFromLink(model as never)).toBe(true)
   expect(model.selection.get()).toEqual({ taskId: "B1", tabId: "chat-tab" })
-  expect(returnFromLink(model as never)).toBe(false)
-})
-
-test("once the person has moved on, back on that session goes to the list again", () => {
-  const model = phone()
-  model.select("T2")
-  model.select("T1")
-  expect(returnFromLink(model as never)).toBe(false)
+  expect(narrowView.get()).toBe("browser")
+  flushPanelsStorage()
+  const saved = JSON.parse(stored.get("rove.web.panels") ?? "{}")
+  expect(JSON.stringify(saved.B1)).toContain('"file:/r/rove/.scratch/report.md"')
+  expect(saved.T1).toBeUndefined()
+  expect(fileReader("B1", "/r/rove/.scratch/report.md", rows.tasks)).toEqual({
+    taskId: "T1",
+    path: ".scratch/report.md",
+  })
+  expect(fileReader("B1", "SOUL.md", rows.tasks)).toEqual({ taskId: "B1", path: "SOUL.md" })
+  expect(fileReader("B1", "/nowhere/x.md", rows.tasks)).toBeNull()
+  expect(backLabel()).toBe("Rove")
+  narrowBack()
+  expect(narrowView.get()).toBe("terminal")
+  expect(model.selection.get()).toEqual({ taskId: "B1", tabId: "chat-tab" })
 })
 
 test("back from a bot's own file opened in its chat returns to the chat, named for it", () => {

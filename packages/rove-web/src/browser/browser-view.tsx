@@ -43,6 +43,7 @@ import {
   normalizeUrl,
 } from "./browser-url.ts"
 import { hasDesktopBrowser } from "./desktop-browser.ts"
+import { useFileReader } from "./file-home.ts"
 import { approveProxyPort, canUseLocalProxy } from "./local-proxy-client.ts"
 import { useNativeBrowser } from "./use-native-browser.ts"
 
@@ -73,6 +74,7 @@ export function BrowserView({
   const url = browserUrl(tab)
   const path = filePath(url)
   const address = path === null ? url : fileShown(path, root)
+  const reader = useFileReader(model, taskId, path)
   const [draft, setDraft] = useState(address)
   const [problem, setProblem] = useState<"invalid" | "outside" | null>(null)
   const [reloads, setReloads] = useState(0)
@@ -349,16 +351,21 @@ export function BrowserView({
           onDismiss={() => setDismissedHandoffAt(native.state?.handoffAt ?? 0)}
         />
       )}
-      {path !== null ? (
-        <PreviewHost
-          key={tab.id}
-          model={model}
-          view={{ taskId, path, scope: "working", file: true }}
-          reloadAt={`${reloads}:${tab.read ?? ""}`}
-          active={shown && !hidden}
-          restored={restored}
-          onClose={onClose}
-        />
+      {path !== null && reader === null ? (
+        <p className={SIDE_EMPTY}>{t("browser.fileGone")}</p>
+      ) : path !== null ? (
+        reader && (
+          <PreviewHost
+            key={tab.id}
+            model={model}
+            view={{ ...reader, scope: "working", file: true, ...(reader.taskId === taskId ? {} : { borrowed: true }) }}
+            notesTo={{ taskId, path }}
+            reloadAt={`${reloads}:${tab.read ?? ""}`}
+            active={shown && !hidden}
+            restored={restored}
+            onClose={onClose}
+          />
+        )
       ) : framed ? (
         <div ref={stage} className={BROWSER_STAGE} data-native-browser={native?.state?.id ?? undefined}>
           <BrowserProgressBar loading={isLoading} />
