@@ -33,6 +33,8 @@ Parallel worktrees often pass local tests while colliding semantically at merge 
 - Runs in-memory `git merge-tree --write-tree` probes pairwise and across the full batch.
 - With `--check CMD`, materializes the combined speculative tree into a throwaway directory, runs the command, and isolates individual branches if the batch fails.
 
+It needs a target: `--task-ids a,b`, `--group GROUPID`, or `--repo PATH` (otherwise `MISSING_TARGET`). With `--repo` or `--group` it takes at most `--limit N` (default 12) of the most recently updated unfinished sessions, one per worktree. `--base REF` defaults to `origin/main`, then `main`, then `HEAD`, and `--timeout SEC` caps each `--check` run (default 180).
+
 ## Guard distillation (`distill-guards`)
 
 `rove api distill-guards` clusters recurring findings in `~/.rove/outcomes.jsonl` into:
@@ -40,6 +42,8 @@ Parallel worktrees often pass local tests while colliding semantically at merge 
 - **Deterministic check candidates**: structural signals (`packaging_or_build`, `global_listener`, `dynamic_import_or_worker`, `daemon_or_pty_lifecycle`) that should become `pre-pr` or architecture tests.
 - **Spatio-temporal rules**: path-scoped reminders attached to repeatedly failing files.
 - **Routing calibrations**: writer→verifier pairs with high `BLOCK` rates or clean `L0` streaks.
+
+A candidate needs at least `--min-count N` occurrences (default 2). `--limit N` sets how many of the most recent records it reads (default 200, `0` for all), and `--repo PATH` keeps only that repo's records. `rove api outcomes` takes the same `--repo` and `--limit` (default 50) plus `--task-id`, `--verdict PASS|WARN|BLOCK|SKIPPED`, `--writer VENDOR` and `--verifier VENDOR` filters.
 
 ## How it works
 
