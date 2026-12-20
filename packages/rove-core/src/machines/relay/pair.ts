@@ -155,8 +155,14 @@ export function offerPairing(opts: {
       let asked = false
       const left = Promise.withResolvers<void>()
       const got = Promise.withResolvers<string>()
-      const within = <T>(p: Promise<T>, ms: number) =>
-        Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), ms))])
+      const within = async <T>(p: Promise<T>, ms: number): Promise<T | null> => {
+        let t: ReturnType<typeof setTimeout> | undefined
+        try {
+          return await Promise.race([p, new Promise<null>((r) => (t = setTimeout(() => r(null), ms)))])
+        } finally {
+          clearTimeout(t)
+        }
+      }
       let check = ""
       const channel = pairChannel({
         role: "host",

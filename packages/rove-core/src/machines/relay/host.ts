@@ -210,7 +210,13 @@ function servePeer(
       stream?.sock.destroy()
     } else if (frame.t === "forget") {
       opts.log(`pairing ${id}: ${pairing.peerName} removed this machine; forgetting the pairing`)
-      removeHostPairing(id, home)
+      try {
+        removeHostPairing(id, home)
+      } catch (err) {
+        // No "forgot": the other side then says the pairing may still be here, which is true.
+        opts.log(`pairing ${id}: could not forget it (${err instanceof Error ? err.message : String(err)})`)
+        return
+      }
       send({ t: "forgot" })
     }
   }

@@ -1,15 +1,16 @@
 import { createHash } from "node:crypto"
-import { mkdtempSync, rmSync } from "node:fs"
+import { chmodSync, mkdtempSync, rmSync } from "node:fs"
 import { type Server, createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { MachineConfig } from "@sma1lboy/rove-core/machines/registry.ts"
 import { startMachineRelayHost } from "@sma1lboy/rove-core/machines/relay/host.ts"
-import { ensureRelayForwards, stopRelayForwards } from "@sma1lboy/rove-core/machines/relay/link.ts"
+import { RelayLink, ensureRelayForwards, stopRelayForwards } from "@sma1lboy/rove-core/machines/relay/link.ts"
 import { joinPairing, offerPairing } from "@sma1lboy/rove-core/machines/relay/pair.ts"
 import {
   newPairingId,
   readHostPairings,
+  relayDir,
   removeHostPairing,
   saveHostPairing,
   saveLink,
@@ -195,10 +196,20 @@ describe("machine relay", () => {
     denied = []
     await client.request("hello", {})
 
+    // A forget the host cannot carry out is not acknowledged, and the pairing keeps working.
+    chmodSync(join(relayDir(host), "hosts"), 0o500)
+    const stuck = new RelayLink(relay.url, joined.secret)
+    expect(await stuck.forget(3_000)).toBe(false)
+    stuck.close()
+    expect(() => removeHostPairing(joined.id, host)).toThrow()
+    chmodSync(join(relayDir(host), "hosts"), 0o700)
+    expect(readHostPairings(host)[joined.id]).toBeDefined()
+    await client.request("hello", {})
+
     // The open connection is cut on its next frame, not at the host's next reconcile.
     removeHostPairing(joined.id, host)
     await expect(client.request("hello", {})).rejects.toBeDefined()
-    expect(daemon.seen.filter((s) => s.name === "hello").length).toBe(hellos + 1)
+    expect(daemon.seen.filter((s) => s.name === "hello").length).toBe(hellos + 2)
     client.close()
 
     stopRelayForwards("gpu", controller)

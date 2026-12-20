@@ -68,14 +68,17 @@ function writeOne(kind: Kind, id: string, value: unknown, home: string): void {
   renameSync(tmp, path)
 }
 
+// false only when there was nothing to remove; any other failure throws, so no caller can
+// report a pairing as gone while its file (and the access it grants) is still there.
 function removeOne(kind: Kind, id: string, home: string): boolean {
   const path = fileOf(kind, id, home)
   if (!path) return false
   try {
     unlinkSync(path)
     return true
-  } catch {
-    return false
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return false
+    throw err
   }
 }
 
@@ -100,8 +103,11 @@ export function saveHostPairing(id: string, pairing: HostPairing, home = homeDir
 }
 
 export function removeHostPairing(id: string, home = homeDir()): boolean {
-  removeOne("seen", id, home)
-  return removeOne("hosts", id, home)
+  const removed = removeOne("hosts", id, home)
+  try {
+    removeOne("seen", id, home)
+  } catch {}
+  return removed
 }
 
 export function readLink(id: string, home = homeDir()): ControllerLink | null {

@@ -128,7 +128,13 @@ export function revokePair(target: string | undefined, fail: Fail): void {
   if (hits.length === 0) fail(`no pairing "${target}" (see \`${CLI} pairs\`)`)
   if (hits.length > 1) fail(`"${target}" names ${hits.length} pairings; revoke one by id`)
   const [id, pair] = hits[0] as [string, (typeof pairs)[string]]
-  removeHostPairing(id)
+  try {
+    removeHostPairing(id)
+  } catch (err) {
+    fail(
+      `could not revoke "${pair.peerName}" (${id}): ${err instanceof Error ? err.message : String(err)}. The pairing still works; fix the file permissions under ~/.rove/machine-relay and run this again.`,
+    )
+  }
   out(`${CLI}: revoked "${pair.peerName}" (${id}). Its open connection stops at once; it cannot reconnect.`)
 }
 
@@ -216,7 +222,13 @@ export async function removeRelay(alias: string, entry: MachineEntry): Promise<v
     forgot = await link.forget().catch(() => false)
     link.close()
   }
-  removeLink(id)
+  try {
+    removeLink(id)
+  } catch (err) {
+    fail(
+      `could not delete this computer's key for ${alias} (${err instanceof Error ? err.message : String(err)}); ${alias} was not removed.${forgot ? ` ${entry.relay?.hostName} already forgot the pairing, so the key no longer opens anything there.` : ""}`,
+    )
+  }
   removeMachine(alias)
   out(
     forgot
