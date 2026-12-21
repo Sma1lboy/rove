@@ -37,6 +37,7 @@ beforeEach(() => {
   fs.mkdirSync(repo)
   const git = (...args: string[]) => execFileSync("git", args, { cwd: repo, encoding: "utf8" }).trim()
   git("init", "-q")
+  git("remote", "add", "origin", "git@ghe.corp.example:org/repo.git")
   git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "x")
   head = git("rev-parse", "HEAD")
 })

@@ -14,7 +14,6 @@ import {
 } from "./workspace/index.ts"
 import type { WorktreeResidue } from "./worktree/manager-remove.ts"
 import type { GitWorktreeManager } from "./worktree/manager.ts"
-import type { IgnoredWorkProbe } from "./worktree/salvage-ignored.ts"
 import type { SalvageRecord } from "./worktree/salvage.ts"
 
 export interface TaskDeletionOpts {
@@ -192,15 +191,7 @@ export class TaskDeletionCoordinator {
   }
 
   private async probeDirty(path: string): Promise<Omit<DirtyFinding, "repo"> | null> {
-    let dirty: readonly string[] = []
-    let ignored: IgnoredWorkProbe = []
-    let probed = true
-    try {
-      dirty = await this.worktrees.dirtyPaths(path)
-    } catch {
-      probed = false
-    }
-    if (probed && dirty.length === 0) ignored = await this.worktrees.ignoredWork(path)
+    const { dirty, ignored } = await this.worktrees.pendingWork(path).catch(() => ({ dirty: [], ignored: [] }))
     return dirty.length > 0 || ignored === "unknown" || ignored.length > 0 ? { ignored, dirty } : null
   }
 

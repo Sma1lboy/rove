@@ -39,7 +39,7 @@ async function boot(worktrees: Partial<GitWorktreeManager>): Promise<Fixture> {
   })
   const orch = new Orchestrator({
     store,
-    worktrees: { dirtyPaths: async () => [], ignoredWork: async () => [], ...worktrees } as GitWorktreeManager,
+    worktrees: { pendingWork: async () => ({ dirty: [], ignored: [] }), ...worktrees } as GitWorktreeManager,
   })
   const harness = await bootDaemonHarness({ orchestrator: orch })
   const client = harness.client()
@@ -118,7 +118,7 @@ describe("background deletion over the daemon socket", () => {
 
   it("publishes no deletion at all when the request is refused", async () => {
     const remove = vi.fn(async () => {})
-    const f = await boot({ dirtyPaths: async () => ["notes.md"], remove })
+    const f = await boot({ pendingWork: async () => ({ dirty: ["notes.md"], ignored: [] }), remove })
 
     await expect(f.client.request("task.delete", { taskId: f.task.id })).rejects.toThrow()
 

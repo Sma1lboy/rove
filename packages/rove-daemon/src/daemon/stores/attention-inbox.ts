@@ -108,6 +108,12 @@ export class AttentionInboxStore {
   private projection: () => AttentionInboxItem[] = () => []
   private hidden: (taskId: string) => boolean = () => false
   private loaded = false
+  private staged = { write: false, publish: false }
+  private readonly waiting: {
+    readonly run: () => Promise<unknown>
+    readonly resolve: (value: unknown) => void
+    readonly reject: (err: unknown) => void
+  }[] = []
 
   constructor(
     private readonly path: string,
@@ -178,8 +184,8 @@ export class AttentionInboxStore {
   async claimStatus(at: number): Promise<boolean> {
     return this.enqueue(async () => {
       if (this.loaded && at > this.statusMark) {
-        await writeStore(this.path, [...this.items.values()], this.restoresSeen, at)
         this.statusMark = at
+        this.staged.write = true
       }
       return at > this.statusMarkAtBoot
     })
@@ -347,7 +353,43 @@ export class AttentionInboxStore {
   }
 
   private enqueue<T>(operation: () => Promise<T>): Promise<T> {
-    return serialized(this.path, operation)
+    const done = new Promise<T>((resolve, reject) => {
+      this.waiting.push({ run: operation, resolve: resolve as (value: unknown) => void, reject })
+    })
+    if (this.waiting.length === 1) {
+      serialized(this.path, () => this.runWaiting()).catch((err) => logDaemonError("attention-inbox", err))
+    }
+    return done
+  }
+
+  private async runWaiting(): Promise<void> {
+    const batch = this.waiting.splice(0)
+    const before = { items: [...this.items], restoresSeen: this.restoresSeen, statusMark: this.statusMark }
+    const settle: (() => void)[] = []
+    this.staged = { write: false, publish: false }
+    for (const { run, resolve, reject } of batch) {
+      try {
+        const value = await run()
+        settle.push(() => resolve(value))
+      } catch (err) {
+        settle.push(() => reject(err))
+      }
+    }
+    if (this.staged.write) {
+      try {
+        await writeStore(this.path, [...this.items.values()], this.restoresSeen, this.statusMark)
+      } catch (err) {
+        this.items.clear()
+        for (const [key, item] of before.items) this.items.set(key, item)
+        this.restoresSeen = before.restoresSeen
+        this.statusMark = before.statusMark
+        for (const { reject } of batch) reject(err)
+        this.publish()
+        return
+      }
+    }
+    for (const done of settle) done()
+    if (this.staged.publish) this.publish()
   }
 
   private async commit(
@@ -356,11 +398,10 @@ export class AttentionInboxStore {
   ): Promise<void> {
     if (!this.loaded) throw new Error(`attention inbox never loaded (${this.path}) — refusing to overwrite it`)
     const items = [...next.values()].sort(compareItems).slice(-MAX_EPISODES)
-    await writeStore(this.path, items, restoresSeen, this.statusMark)
     this.restoresSeen = restoresSeen
     this.items.clear()
     for (const item of items) this.items.set(attentionInboxItemKey(item), item)
-    this.publish()
+    this.staged = { write: true, publish: true }
   }
 
   publish(): void {

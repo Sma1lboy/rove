@@ -18,10 +18,9 @@ let store: TaskIndexStore
 let orch: Orchestrator
 let originalHome: string | undefined
 const worktrees = {
-  dirtyPaths: vi.fn(async () => [] as string[]),
+  pendingWork: vi.fn(async () => ({ dirty: [] as string[], ignored: [] as string[] })),
   remove: vi.fn(async () => {}),
   pathExists: vi.fn(async () => true),
-  ignoredWork: vi.fn(async () => [] as string[]),
 }
 
 function seedProject(repo: string): string {

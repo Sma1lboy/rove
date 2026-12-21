@@ -14,11 +14,16 @@ export interface ClientWriterOptions {
 }
 
 export const DEFAULT_WRITE_HIGH_WATER_MARK = 8 * 1024 * 1024
+export const REPLY_HIGH_WATER_FACTOR = 8
+const DELTA_BACKLOG_FRACTION = 1 / 8
+
+type Budget = "event" | "reply" | "snapshot" | "delta"
 
 interface QueuedFrame {
   readonly line: string
   readonly bytes: number
   readonly replaceKey: string | null
+  readonly budget: Budget
 }
 
 export class ClientWriter {
@@ -27,7 +32,7 @@ export class ClientWriter {
   private readonly queue = new Map<number, QueuedFrame>()
   private readonly snapshots = new Map<string, number>()
   private sequence = 0
-  private queuedBytes = 0
+  private readonly held: Record<Budget, number> = { event: 0, reply: 0, snapshot: 0, delta: 0 }
   private paused = false
   private droppedFrames = 0
   private overflowed = false
@@ -44,7 +49,7 @@ export class ClientWriter {
     return this.paused
   }
   get pendingBytes(): number {
-    return this.queuedBytes
+    return this.held.event + this.held.reply + this.held.snapshot + this.held.delta
   }
   get pendingCount(): number {
     return this.queue.size
@@ -53,10 +58,9 @@ export class ClientWriter {
     return this.droppedFrames
   }
 
-  write(line: string, replaceKey: string | null = null): void {
-    if (this.overflowed) return
+  write(line: string, replaceKey: string | null = null, reply = false): void {
     if (!this.paused) {
-      if (!this.safeWrite(line)) this.pause()
+      this.send(line)
       return
     }
     if (replaceKey !== null) {
@@ -66,18 +70,45 @@ export class ClientWriter {
         this.droppedFrames++
       }
     }
+    this.enqueue(line, replaceKey, replaceKey !== null ? "snapshot" : reply ? "reply" : "event")
+  }
+
+  writeDelta(line: string, snapshotKey: string, snapshot: () => string): void {
+    if (!this.paused) {
+      this.send(line)
+      return
+    }
+    if (this.held.delta + Buffer.byteLength(line) <= this.highWaterMark * DELTA_BACKLOG_FRACTION) {
+      this.enqueue(line, null, "delta")
+      return
+    }
+    for (const [id, frame] of this.queue) {
+      if (frame.budget !== "delta") continue
+      this.dequeue(id)
+      this.droppedFrames++
+    }
+    this.write(snapshot(), snapshotKey)
+  }
+
+  private send(line: string): void {
+    if (this.overflowed) return
+    if (!this.safeWrite(line)) this.pause()
+  }
+
+  private enqueue(line: string, replaceKey: string | null, budget: Budget): void {
+    if (this.overflowed) return
     const id = this.sequence++
-    const frame = { line, bytes: Buffer.byteLength(line), replaceKey }
+    const frame = { line, bytes: Buffer.byteLength(line), replaceKey, budget }
     this.queue.set(id, frame)
     if (replaceKey !== null) this.snapshots.set(replaceKey, id)
-    this.queuedBytes += frame.bytes
-    if (this.queuedBytes <= this.highWaterMark) return
-    const queuedBytes = this.queuedBytes
+    this.held[budget] += frame.bytes
+    if (this.held.event <= this.highWaterMark && this.held.reply <= this.highWaterMark * REPLY_HIGH_WATER_FACTOR) return
+    const queuedBytes = this.pendingBytes
     const frames = this.queue.size
     this.overflowed = true
     this.queue.clear()
     this.snapshots.clear()
-    this.queuedBytes = 0
+    Object.assign(this.held, { event: 0, reply: 0, snapshot: 0, delta: 0 })
     this.onOverflow({ queuedBytes, frames, frameBytes: frame.bytes })
   }
 
@@ -85,7 +116,7 @@ export class ClientWriter {
     const frame = this.queue.get(id)
     if (!frame) return
     this.queue.delete(id)
-    this.queuedBytes -= frame.bytes
+    this.held[frame.budget] -= frame.bytes
     if (frame.replaceKey !== null) this.snapshots.delete(frame.replaceKey)
   }
 

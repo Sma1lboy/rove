@@ -13,7 +13,7 @@ import { useStore } from "../store.ts"
 import { BOT_FOLD_TOGGLE } from "../ui/chat/bot.ts"
 import * as s from "../ui/chat/context.ts"
 import { Pending } from "../ui/controls/stale.tsx"
-import { keptMeter } from "./context-percent.ts"
+import { detailed, keptMeter, losesBreakdown, probedMeter } from "./context-percent.ts"
 
 const POLL_MS = 10_000
 const PROBED_TTL_MS = 15_000
@@ -90,12 +90,18 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
     }
     let live = true
     const read = (probe: boolean) =>
-      model.client
-        .request<{ meter: ContextMeter | null }>("context.usage", { taskId: task.id, tabId, probe })
-        .then((reply) => {
-          rememberMeter(session, reply.meter, probe)
-          if (live) setLoad({ kind: "ready", meter: reply.meter })
-          return reply.meter
+      (probe
+        ? probedMeter(model, { taskId: task.id, tabId }, () => live)
+        : model.client
+            .request<{ meter: ContextMeter | null }>("context.usage", { taskId: task.id, tabId, probe })
+            .then((reply) => reply.meter)
+      )
+        .then((read) => {
+          const known = meterCache.get(session)?.meter
+          const meter = probe && known && losesBreakdown(read, known) ? known : read
+          rememberMeter(session, meter, probe)
+          if (live) setLoad({ kind: "ready", meter })
+          return meter
         })
         .catch((err) => {
           if (live) setLoad((prev) => (prev.kind === "ready" ? prev : { kind: "failed", error: errorMessage(err) }))
@@ -108,8 +114,7 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
     void read(false).then((meter) => {
       if (!live) return
       const lastProbed = meterCache.get(session)?.probedAt ?? 0
-      const hasBreakdown = (meter?.rows.length ?? 0) > 1
-      if (!hasBreakdown && Date.now() - lastProbed >= PROBED_TTL_MS) probe()
+      if (!detailed(meter) && Date.now() - lastProbed >= PROBED_TTL_MS) probe()
     })
     const stop = everyVisible(POLL_MS, probe)
     return () => {

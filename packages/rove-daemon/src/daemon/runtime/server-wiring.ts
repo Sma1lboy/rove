@@ -34,7 +34,7 @@ import { taskRetirer } from "../tasks/retire-task.ts"
 import { serializeTask } from "../tasks/serialize-task.ts"
 import { TaskDeltaTracker } from "../tasks/task-delta.ts"
 import { sandboxWatchFromEnv, startSandboxWatch } from "../worktree/sandbox-watch.ts"
-import { type ClientState, broadcast, handleClientLine, writeFrame } from "./client-connection.ts"
+import { type ClientState, broadcast, broadcastTaskDelta, handleClientLine, writeFrame } from "./client-connection.ts"
 import { ClientWriter } from "./client-writer.ts"
 import { startDaemonCollectors } from "./collectors.ts"
 import type { DaemonEventBus } from "./event-bus.ts"
@@ -209,6 +209,7 @@ export function buildHandlerContext(
     readonly lifetime: DaemonLifetime
     readonly clients: Set<ClientState>
     readonly stopSoon: (reason?: DaemonStopReason) => Promise<void>
+    readonly track: (work: Promise<void>) => void
   },
   clientId: number,
 ): DaemonHandlerContext {
@@ -225,6 +226,7 @@ export function buildHandlerContext(
     prompts: deps.prompts,
     tabCloses: deps.tabCloses,
     graphics: deps.graphics,
+    track: deps.track,
     daemon: {
       startedAt: deps.startedAt,
       socketPath: deps.socketPath,
@@ -318,7 +320,7 @@ function wireTaskSnapshotAndCollectors(deps: {
     orch.subscribeTasks((snapshot) => {
       const { state: snap, delta } = taskDeltas.next(snapshot.map(serializeTask))
       bus.publish("task.snapshot", snap)
-      broadcast(clients, { type: "event", name: "task.delta", payload: delta })
+      broadcastTaskDelta(clients, delta, snap)
       sweeper.scheduleSweep()
     }),
   )

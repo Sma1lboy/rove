@@ -40,6 +40,12 @@ export interface OpenListEntry {
   readonly fetchedAt: number
 }
 
+const OPEN_LIST_PAGE = 100
+
+export function listCoversAllOpen(list: OpenListEntry): boolean {
+  return list.prs.length < OPEN_LIST_PAGE
+}
+
 export interface PrDetailEntry {
   readonly headSha: string
   readonly updatedAt: string
@@ -68,6 +74,11 @@ function githubSlug(url: string): string | undefined {
     /^(?:https?:\/\/(?:[^@/]+@)?|ssh:\/\/(?:[^@/]+@)?|[^@/:]+@)github\.com[:/]([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/i.exec(
       url.trim(),
     )
+  return m ? `${m[1]}/${m[2]}`.toLowerCase() : undefined
+}
+
+export function githubSlugOfPr(url: string): string | undefined {
+  const m = /^https:\/\/github\.com\/([^/\s]+)\/([^/\s]+)\/pull\/\d+$/i.exec(url)
   return m ? `${m[1]}/${m[2]}`.toLowerCase() : undefined
 }
 

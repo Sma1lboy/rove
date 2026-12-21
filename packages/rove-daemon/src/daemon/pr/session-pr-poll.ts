@@ -35,7 +35,7 @@ export function sessionPrJobs(
       if (status?.lifecycle === "merged") continue
       const entry = ctx.schedule.get(sessionPrKey(task.id, url))
       if (entry && ctx.now < entry.nextAllowedAt) continue
-      jobs.push(() => pollSessionPr(orch, task.id, url, entry?.failures ?? 0, ctx))
+      jobs.push(() => pollSessionPr(orch, task.id, url, entry?.failures ?? 0, status?.lifecycle === "closed", ctx))
     }
   }
   return jobs
@@ -46,12 +46,13 @@ async function pollSessionPr(
   taskId: string,
   url: string,
   prevFailures: number,
+  closed: boolean,
   ctx: SessionPrPassContext,
 ): Promise<string | undefined> {
   const { runtime, schedule, now, cfg, rand } = ctx
   const key = sessionPrKey(taskId, url)
   try {
-    const result = await ctx.run(url)
+    const result = await ctx.run(url, undefined, closed)
     if (result.kind === "error") {
       logOncePerChange(
         `session-pr:${key}`,

@@ -41,19 +41,21 @@ function createContextOps(usage: UsageStore): OpTable {
       kind: "read",
       destructive: false,
       wraps:
-        "daemon RPC `engine.contextUsage` (the engine history reader's reading; `probe` first asks the engine for its own breakdown), else the usage store's `usage.context` entry",
+        "daemon RPC `engine.contextUsage` (the engine history reader's reading; `probe` first asks the engine for its own breakdown; with `background` it answers at once and `probing` says that breakdown is not in yet), else the usage store's `usage.context` entry",
       async run(args, ctx) {
         const taskId = optText(args, "taskId", 64)
         const tabId = optText(args, "tabId", 32)
         if (!taskId || !tabId) return { meter: null }
         const fresh = await ctx.api
-          .rpc<{ usage: EngineContextUsage | null }>("engine.contextUsage", {
+          .rpc<{ usage: EngineContextUsage | null; probing?: true }>("engine.contextUsage", {
             taskId,
             tabId,
             probe: args.probe === true,
+            ...(args.background === true ? { background: true } : {}),
           })
           .catch(() => null)
-        return { meter: contextMeter(fresh?.usage ?? usage.context(`${taskId}::${tabId}`)) }
+        const meter = contextMeter(fresh?.usage ?? usage.context(`${taskId}::${tabId}`))
+        return { meter, ...(fresh?.probing ? { probing: true } : {}) }
       },
     },
   }
