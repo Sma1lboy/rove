@@ -240,6 +240,7 @@ describe("task feed", () => {
     expect(keys[1]).not.toBe(first.archivedKey)
     const old = (await (await connect(h.url, AUTH)).call("tasks.subscribe")).result as TasksPayload
     expect(old.archived?.map((r) => r.title)).toEqual(["new"])
+    expect(old.archivedKey).toBe(keys[1])
   })
 
   test("a task subscriber gets a tabs push naming the tasks whose tabs changed", async () => {
