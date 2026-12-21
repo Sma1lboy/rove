@@ -48,7 +48,7 @@ public struct RuntimePaths: Sendable {
     static func fit(_ natural: String, home: String, _ role: Role, tmp: String? = nil) -> String {
         if natural.utf8.count <= 100 { return natural }
         let tag = Insecure.SHA1.hash(data: Data(home.utf8)).prefix(4).map { String(format: "%02x", $0) }.joined()
-        var dir = tmp ?? ProcessInfo.processInfo.environment["TMPDIR"]?.nonEmpty ?? "/tmp"
+        var dir = tmp ?? Scratch.inherited ?? "/tmp"
         if dir.count > 1, dir.hasSuffix("/") { dir.removeLast() }
         return "\(dir)/rove-\(tag)-\(role.rawValue).sock"
     }

@@ -38,6 +38,7 @@ public enum Program {
         var env = ProcessInfo.processInfo.environment
         env["PATH"] = ([(command as NSString).deletingLastPathComponent] + searchPath).joined(separator: ":")
         env["NO_COLOR"] = "1"
+        env["TMPDIR"] = Scratch.inherited
         task.environment = env
         task.standardInput = FileHandle.nullDevice
         let pipe = Pipe()

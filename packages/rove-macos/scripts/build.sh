@@ -13,6 +13,9 @@ cp "$bin/Rove" "$app/Contents/MacOS/Rove"
 strip -x "$app/Contents/MacOS/Rove"
 cp -Rf Resources/*.lproj "$res/"
 cp ../rove-core/src/theme/claude.json "$res/"
+cp Resources/THIRD-PARTY-LICENSES.txt "$res/"
+# The About panel shows a file by this name.
+textutil -convert rtf -font "SF Pro Text" -fontsize 10 -output "$res/Credits.rtf" Resources/THIRD-PARTY-LICENSES.txt
 cp -Rf "$bin/GhosttyKit_GhosttyTerminal.bundle" "$res/"
 
 icons=.build/icon.iconset

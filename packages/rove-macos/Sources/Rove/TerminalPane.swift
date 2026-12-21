@@ -3,11 +3,11 @@ import GhosttyTerminal
 import RoveKit
 
 /// The middle: one Ghostty surface fed straight from the PTY host. Switching sessions replays into the same surface.
-final class TerminalPane: NSViewController, TerminalSurfaceOpenURLDelegate {
+final class TerminalPane: NSViewController, TerminalSurfaceOpenURLDelegate, TerminalSurfaceLifecycleDelegate {
     var onReopen: (PtyLink.Target) -> Void = { _ in }
     var onReturnKey: (PtyLink.Target) -> Void = { _ in }
 
-    let terminal = AppTerminalView(frame: .zero)
+    let terminal = Screen(frame: .zero)
     private let link: PtyLink
     private let session: InMemoryTerminalSession
     private let strip = Strip()
@@ -25,6 +25,10 @@ final class TerminalPane: NSViewController, TerminalSurfaceOpenURLDelegate {
         builder.withCustom("macos-option-as-alt", "left")
         // Copying is ⌘C's job on a Mac; selecting leaves the clipboard alone.
         builder.withCustom("copy-on-select", "false")
+        // As in Rove Desktop. With protection on, a paste of several lines into a plain shell is dropped without a word.
+        builder.withCustom("clipboard-paste-protection", "false")
+        builder.withCustom("clipboard-read", "deny")
+        builder.withCustom("clipboard-write", "allow")
         builder.withFontSize(13)
         builder.withWindowPaddingX(12)
         builder.withWindowPaddingY(8)
@@ -51,7 +55,11 @@ final class TerminalPane: NSViewController, TerminalSurfaceOpenURLDelegate {
             session.discardPendingOutput()
             session.receiveReplay(Data("\u{1b}c".utf8) + screen)
         }
-        link.onOutput = { [session] in session.receive($0) }
+        terminal.read = { [session] in session.readViewportText() }
+        link.onOutput = { [session, weak terminal] in
+            session.receive($0)
+            if NSWorkspace.shared.isVoiceOverEnabled { DispatchQueue.main.async { MainActor.assumeIsolated { terminal?.outputArrived() } } }
+        }
         link.onState = { [weak self] target, state in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.became(target, state) } }
         }
@@ -90,7 +98,6 @@ final class TerminalPane: NSViewController, TerminalSurfaceOpenURLDelegate {
         target = next
         state = .opening
         strip.isHidden = true
-        terminal.setAccessibilityLabel(next?.task ?? "")
         link.show(next)
     }
 
@@ -126,6 +133,9 @@ final class TerminalPane: NSViewController, TerminalSurfaceOpenURLDelegate {
         guard let self, let target else { return }
         onReopen(target)
     })) }
+
+    func terminalDidAttachSurface(_ surface: TerminalSurface) { terminal.matchFocusToWindow() }
+    func terminalDidDetachSurface() {}
 
     func terminalDidRequestOpenURL(_ url: String, kind: TerminalOpenURLKind) {
         // Text on screen is the engine's, not the user's: only plain web and mail links open.

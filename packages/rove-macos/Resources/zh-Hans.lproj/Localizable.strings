@@ -62,6 +62,8 @@
 "term.start" = "开始会话";
 "link.connecting" = "正在连接 Rove…";
 "link.starting" = "正在启动 Rove…";
+"link.slow" = "Rove 启动得有点慢";
+"link.slowHint" = "macOS 可能在等你允许访问某个磁盘或文件夹。先回答它的提示，再重试。";
 "new.title" = "新建会话";
 "new.workspace" = "工作区";
 "new.choose" = "选择文件夹…";

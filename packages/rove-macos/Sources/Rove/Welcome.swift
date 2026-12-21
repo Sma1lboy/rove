@@ -5,6 +5,7 @@ import RoveKit
 final class Welcome: NSViewController {
     var onNew: () -> Void = {}
     var onInstalled: () -> Void = {}
+    var onAgain: () -> Void = {}
 
     private let heading = NSTextField(labelWithString: "")
     private let body = NSTextField(wrappingLabelWithString: "")
@@ -81,6 +82,7 @@ final class Welcome: NSViewController {
         switch phase {
         case .connecting: show(L("link.connecting"), wait: true)
         case .starting: show(L("link.starting"), wait: true)
+        case .slow: show(L("link.slow"), L("link.slowHint"), button: L("setup.again")) { [weak self] in self?.onAgain() }
         case .refused(let why): show(L("state.error"), why)
         case .online: show(L("rail.none"), L("rail.noneHint"), button: L("menu.newSession")) { [weak self] in self?.onNew() }
         case .notInstalled: if !installing { offerInstall(L("setup.body")) }

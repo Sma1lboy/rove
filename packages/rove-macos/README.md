@@ -20,11 +20,9 @@ swift test --cache-path .build/spm-cache
 ```
 
 Opening `dist/Rove.app` from Finder uses your real `~/.rove`. `scripts/sandbox.sh app` never does. It also opens the
-window behind the others and writes notifications to stderr.
+window behind the others and writes notifications to stderr; `ROVE_MACOS_BANNERS=1` shows real ones.
 
-Start it with `open` from a shell only when that shell's `TMPDIR` is on the system disk, or pass
-`--env TMPDIR=$(getconf DARWIN_USER_TEMP_DIR)`. With `TMPDIR` on an external disk the app stopped at launch, writing
-Ghostty's config file there, and no window came up. A start from Finder uses the system folder.
+The app's own temporary files always go to the system disk (`RoveKit/Scratch`), even when `TMPDIR` is on another one.
 
 Objects go to `.build`, the app to `dist`. Nothing is written to DerivedData.
 

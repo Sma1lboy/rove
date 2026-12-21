@@ -214,6 +214,10 @@ To find the file for one change, use [Where to look](./agents/where-to-look.md).
   `browser/` (the built-in browser, with `cookies/` for importing from another
   browser), `ghostty/` (the native terminal) and `shell/` (starting Rove, menu,
   setup, updates, logs, snapshots).
+- `packages/rove-macos/` — a trial of a native Mac app in Swift and AppKit, no
+  web view: it speaks to the daemon and PTY host sockets directly and draws the
+  terminal with libghostty. `Sources/RoveKit/` is the logic, `Sources/Rove/` the
+  windows. Nothing releases it yet.
 - `packages/rove-lark/` — the Lark / Feishu chat connector, bundled into the CLI.
 - `packages/rove-weixin/` — the WeChat chat connector, bundled into the CLI.
 - `packages/rove-mod-sdk/` — the typed mod SDK, published as

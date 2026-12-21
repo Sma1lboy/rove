@@ -62,6 +62,8 @@
 "term.start" = "Start session";
 "link.connecting" = "Connecting to Rove…";
 "link.starting" = "Starting Rove…";
+"link.slow" = "Rove is taking a while to start";
+"link.slowHint" = "macOS may be waiting for you to allow access to a disk or folder. Answer its question, then try again.";
 "new.title" = "New session";
 "new.workspace" = "Workspace";
 "new.choose" = "Choose Folder…";

@@ -17,7 +17,7 @@ public struct EngineChoice: Equatable, Sendable {
 @MainActor
 public final class DaemonStore {
     public enum Phase: Equatable, Sendable {
-        case connecting, starting, online, notInstalled
+        case connecting, starting, slow, online, notInstalled
         case refused(String)
     }
 
@@ -96,12 +96,22 @@ public final class DaemonStore {
         attempt += 1
     }
 
+    /// Someone asked for another try after a slow start.
+    public func startAgain() {
+        startedProgram = false
+        connect()
+    }
+
     /// Nobody listens on the socket: any CLI command that needs the daemon starts it.
     private func startProgram() {
         // A daemon that is restarting comes back by itself, so a lost connection waits a little first.
         guard !startedProgram, sessions.isEmpty || attempt >= 3 else { return again() }
         phase = .starting
         startedProgram = true
+        // Most often macOS holding the command back until someone answers its question about a disk or folder.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
+            MainActor.assumeIsolated { if self?.phase == .starting { self?.phase = .slow } }
+        }
         Task.detached { [weak self] in
             guard let program = Program.find() else {
                 await MainActor.run { [weak self] in
@@ -110,8 +120,12 @@ public final class DaemonStore {
                 }
                 return
             }
+            // Keep trying the socket meanwhile: the daemon may be up long before the command returns, or without it.
+            await MainActor.run { [weak self] in
+                self?.attempt = 0
+                self?.again()
+            }
             _ = Program.run(program, ["api", "list", "--fields", "id"], timeout: 30)
-            await MainActor.run { [weak self] in self?.connect() }
         }
     }
 

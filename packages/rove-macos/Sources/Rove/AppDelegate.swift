@@ -10,8 +10,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     /// A run from scripts/sandbox.sh: stays behind other windows and logs its notifications.
     private let quiet = ProcessInfo.processInfo.environment["ROVE_DEV"] == "1"
 
+    /// A quiet run that shows real banners all the same, to check them.
+    private let banners = ProcessInfo.processInfo.environment["ROVE_MACOS_BANNERS"] == "1"
+
     func applicationWillFinishLaunching(_ notification: Notification) {
-        if !quiet { UNUserNotificationCenter.current().delegate = self }
+        if !quiet || banners { UNUserNotificationCenter.current().delegate = self }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -51,7 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     private func post(id: String, _ title: String, _ body: String, session: String?) {
-        if quiet { return NSLog("notification: %@ | %@", title, body) }
+        if quiet, !banners { return NSLog("notification: %@ | %@", title, body) }
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body

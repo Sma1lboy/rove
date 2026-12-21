@@ -83,8 +83,25 @@ final class RoveKitTests: XCTestCase {
     }
 
     func testRepliesTheHostGivesAreNotTyped() {
-        XCTAssertEqual(PtyLink.withoutHostReplies("\u{1b}[?62;22c\u{1b}]11;rgb:14/14/13\u{1b}\\ls\r"), "ls\r")
+        XCTAssertEqual(PtyLink.withoutHostReplies("\u{1b}[?997;1n\u{1b}[?62;22c\u{1b}]11;rgb:14/14/13\u{1b}\\ls\r"), "ls\r")
         XCTAssertEqual(PtyLink.withoutHostReplies("\u{1b}[A\u{1b}[200~你好\u{1b}[201~"), "\u{1b}[A\u{1b}[200~你好\u{1b}[201~")
+    }
+
+    func testSizeReportsFollowTheLastModeSwitch() {
+        func wants(_ replay: String) -> Bool { PtyLink.wantsSizeReports(Data(replay.utf8)) }
+        XCTAssertTrue(wants("\u{1b}[?1049h\u{1b}[?25;2048h text \u{1b}[?25l"))
+        XCTAssertFalse(wants("\u{1b}[?2048h vim \u{1b}[?2048l$ "), "the program left")
+        XCTAssertFalse(wants("\u{1b}[?2048$p\u{1b}[?12048h"), "asking is not switching on")
+    }
+
+    func testScreenTextCountsLikeAccessibility() {
+        let screen = ScreenText(rows: "你好 👋   \n\n$ ls  \n   \n")
+        XCTAssertEqual(screen.text, "你好 👋\n\n$ ls")
+        XCTAssertEqual((0 ... 2).map { screen.substring(screen.range(ofLine: $0)) }, ["你好 👋\n", "\n", "$ ls"])
+        XCTAssertEqual([0, 5, 6, 7, 10].map(screen.line), [0, 0, 1, 2, 2], "👋 is two units")
+        XCTAssertEqual(screen.range(ofLine: 9).location, NSNotFound)
+        XCTAssertNil(screen.substring(NSRange(location: 8, length: 99)))
+        XCTAssertEqual(ScreenText(rows: "").line(at: 0), 0)
     }
 
     func testLabels() {

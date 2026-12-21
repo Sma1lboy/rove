@@ -66,6 +66,7 @@ final class MainWindow: NSWindowController, NSWindowDelegate, NSToolbarDelegate,
         }
         sidebar.onNew = { [weak self] in self?.compose(repo: $0) }
         welcome.onNew = { [weak self] in self?.newSession() }
+        welcome.onAgain = { [weak store] in store?.startAgain() }
         welcome.onInstalled = { [weak store] in store?.connect() }
         pane.onReopen = { [weak self] in self?.reopen($0) }
         pane.onReturnKey = { [weak self] target in
@@ -117,6 +118,7 @@ final class MainWindow: NSWindowController, NSWindowDelegate, NSToolbarDelegate,
             return
         }
         window.title = session.label
+        pane.terminal.setAccessibilityLabel(session.label)
         let workspace = session.ungrouped ? L("rail.ungrouped") : (session.repo as NSString).lastPathComponent
         window.subtitle = [workspace, session.branch == session.label ? "" : session.branch].filter { !$0.isEmpty }.joined(separator: " · ")
         let tabs = session.tabs

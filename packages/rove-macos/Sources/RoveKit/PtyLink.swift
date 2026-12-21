@@ -103,8 +103,14 @@ public final class PtyLink: @unchecked Sendable {
     static func withoutHostReplies(_ text: String) -> String {
         guard text.contains("\u{1b}") else { return text }
         return text.replacingOccurrences(
-            of: "\u{1b}\\[\\?[0-9;]*c|\u{1b}\\[\\??[0-9;]*\\$y|\u{1b}\\](?:10|11);[^\u{07}\u{1b}]*(?:\u{07}|\u{1b}\\\\)",
+            of: "\u{1b}\\[\\?[0-9;]*c|\u{1b}\\[\\??[0-9;]*\\$y|\u{1b}\\[\\?997;[12]n|\u{1b}\\](?:10|11);[^\u{07}\u{1b}]*(?:\u{07}|\u{1b}\\\\)",
             with: "", options: .regularExpression)
+    }
+
+    /// Whether in-band resize (private mode 2048) is on at the end of a replay.
+    static func wantsSizeReports(_ replay: Data) -> Bool {
+        String(decoding: replay, as: UTF8.self).matches(of: #/\u{1b}\[\?([0-9;]*)([hl])/#)
+            .last { $0.1.split(separator: ";").contains("2048") }?.2 == "h"
     }
 
     // MARK: Opening
@@ -161,6 +167,9 @@ public final class PtyLink: @unchecked Sendable {
             offset = start
             opened = true
             attempt = 0
+            // Ghostty says nothing during a replay, so a program that takes its size from the terminal and not from
+            // the system (Neovim) would keep the old one. Setting the mode again makes Ghostty report it.
+            if open["sinceValid"] as? Bool != true, Self.wantsSizeReports(replay) { onOutput(Data("\u{1b}[?2048h".utf8)) }
             for piece in early { take(piece.data, piece.offset) }
             early = []
             // The window may have changed size while this was on its way.
