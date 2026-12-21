@@ -4,7 +4,7 @@ import {
   decodeCapturedChunks,
   exponentialBackoff,
   maybeStartScheduledRun,
-} from "@sma1lboy/rove-core/lib/poll-scheduling.ts"
+} from "@sma1lboy/rove-core/lib/node/process/poll-scheduling.ts"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 
 const CFG = { timeoutMs: 30, slowRetryMs: 60_000, minIntervalMs: 0 }

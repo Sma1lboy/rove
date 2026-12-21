@@ -1,4 +1,4 @@
-import { expandHome } from "@sma1lboy/rove-core/lib/path-helpers.ts"
+import { expandHome } from "@sma1lboy/rove-core/lib/node/path-helpers.ts"
 import { DEFAULT_BASE_REF, getCurrentBranch, listLocalBranches } from "@sma1lboy/rove-core/worktree/git-snapshot.ts"
 import { useEffect, useMemo, useState } from "react"
 import {

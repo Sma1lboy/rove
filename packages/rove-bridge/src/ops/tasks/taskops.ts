@@ -7,7 +7,6 @@ import {
   buildCIPromptForWorktree,
 } from "@sma1lboy/rove-core/github/ci-prompt.ts"
 import { buildPRPrompt } from "@sma1lboy/rove-core/github/pr-prompt.ts"
-import { openExternally, revealInFileManager } from "@sma1lboy/rove-core/lib/open-path-external.ts"
 import {
   expandHome,
   filterSubdirs,
@@ -17,7 +16,8 @@ import {
   normalizePastedPath,
   splitPathForDirSuggest,
   stripTrailingSlash,
-} from "@sma1lboy/rove-core/lib/path-helpers.ts"
+} from "@sma1lboy/rove-core/lib/node/path-helpers.ts"
+import { openExternally, revealInFileManager } from "@sma1lboy/rove-core/lib/node/process/open-path-external.ts"
 import type { TabsState } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import { moveTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import {
@@ -25,7 +25,7 @@ import {
   detectWorktreeOpener,
   openWorktree,
 } from "@sma1lboy/rove-core/worktree/worktree-opener.ts"
-import type { SharedTabs, TabOp } from "@sma1lboy/rove-daemon/daemon/tabs-ops"
+import type { SharedTabs, TabOp } from "@sma1lboy/rove-daemon/daemon/stores/tabs-ops.ts"
 import { BridgeError, optStr } from "../../transport/protocol.ts"
 import { flag, isAbsPath, oneOf, tabId, taskId } from "../args.ts"
 import { attempt, machineOf } from "../machines/machine-outcome.ts"

@@ -1,12 +1,12 @@
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
-import { protocolSpec } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { screenErrorLine } from "@sma1lboy/rove-core/engine/screen-state.ts"
+import { protocolSpec } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { screenErrorLine } from "@sma1lboy/rove-core/engine/screen/screen-state.ts"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { FakeClient, openedTab, recordingDelivery, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
 
 const screen = vi.hoisted(() => ({ error: undefined as string | undefined }))
-vi.mock("@sma1lboy/rove-api/cli/api/engine-screen.ts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@sma1lboy/rove-api/cli/api/engine-screen.ts")>()),
+vi.mock("@sma1lboy/rove-api/cli/api/tabs/engine-screen.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@sma1lboy/rove-api/cli/api/tabs/engine-screen.ts")>()),
   engineScreenError: async () => screen.error,
 }))
 

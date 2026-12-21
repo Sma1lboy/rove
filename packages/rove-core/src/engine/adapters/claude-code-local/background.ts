@@ -1,4 +1,4 @@
-import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
+import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
 import type { BackgroundCommand, Message } from "@sma1lboy/rove-core/types/engine.ts"
 
 const STARTED = /with ID: ([\w-]+)\. Output is being written to: (\S+\.output)/

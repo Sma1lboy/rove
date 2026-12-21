@@ -4,9 +4,13 @@ import {
   buildEventTriggerFromDraft,
   draftTriggerMode,
 } from "@sma1lboy/rove-core/automations/automation-composer-core.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { getSavedRepos } from "@sma1lboy/rove-core/state/repos.ts"
-import type { Automation, AutomationRun, AutomationRunStatus } from "@sma1lboy/rove-daemon/daemon/contracts"
+import type {
+  Automation,
+  AutomationRun,
+  AutomationRunStatus,
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { useEffect, useState } from "react"
 import { useNotifications } from "../context/notifications"
 import { useT } from "../i18n"

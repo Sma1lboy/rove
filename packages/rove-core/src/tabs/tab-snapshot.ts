@@ -1,10 +1,10 @@
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import { engineLaunchArgv } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { engineLaunchArgv } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { terminalTabsKey } from "@sma1lboy/rove-core/state/tabs-persistence.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import type { PtySessionExit } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { type SharedTabs, type TabOp, diffTabs } from "@sma1lboy/rove-daemon/daemon/tabs-ops"
+import type { PtySessionExit } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { type SharedTabs, type TabOp, diffTabs } from "@sma1lboy/rove-daemon/daemon/stores/tabs-ops.ts"
 import { splitLeafPtyKey } from "./split-core.ts"
 import { type WireSplit, wireSplit } from "./split-wire.ts"
 import {

@@ -1,4 +1,4 @@
-import { readFirstNonEmptyRepoFile } from "@sma1lboy/rove-core/lib/repo-config-file.ts"
+import { readFirstNonEmptyRepoFile } from "@sma1lboy/rove-core/lib/node/repo-config-file.ts"
 import { deriveConventionBranch, inferBranchStyle } from "./branch-style.ts"
 
 export const BRANCH_PREFIX_FILENAME = "branch-prefix"

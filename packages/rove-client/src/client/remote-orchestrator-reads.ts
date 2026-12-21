@@ -1,8 +1,8 @@
-import type { ReadableState } from "@sma1lboy/rove-core/lib/external-store.ts"
+import type { ReadableState } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import type { Unsubscribe } from "@sma1lboy/rove-core/orchestrator/core.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { deserializeTask } from "./remote-orchestrator-payloads.ts"
 
 export function subscribeTasksOp(

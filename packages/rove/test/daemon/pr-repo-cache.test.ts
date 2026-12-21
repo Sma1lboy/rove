@@ -2,14 +2,14 @@ import { execFileSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { LEGACY_RECHECK_MS, makeGhPrRunners, makeGhPrViewRunner } from "@sma1lboy/rove-daemon/daemon/pr-gh-runner"
+import { LEGACY_RECHECK_MS, makeGhPrRunners, makeGhPrViewRunner } from "@sma1lboy/rove-daemon/daemon/pr/pr-gh-runner.ts"
 import {
   Lru,
   PR_DETAIL_MAX_AGE_MS,
   detailReusable,
   githubRepoFromRemotes,
   parseGhApiInclude,
-} from "@sma1lboy/rove-daemon/daemon/pr-repo-cache"
+} from "@sma1lboy/rove-daemon/daemon/pr/pr-repo-cache.ts"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 import { daemonRuntime } from "../../src/core/daemon-runtime.ts"
 

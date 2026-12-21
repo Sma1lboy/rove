@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 
-import { GATE_REVIEW_MAX, type GateInboxDetail } from "@sma1lboy/rove-daemon/daemon/contracts"
+import { GATE_REVIEW_MAX, type GateInboxDetail } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { useState } from "react"
 import { clampCursor, isBlankText, stripNewlines } from "../../tui/component/new-task-dialog/state"
 import type { PickerWindow } from "../../tui/component/new-task-dialog/state"

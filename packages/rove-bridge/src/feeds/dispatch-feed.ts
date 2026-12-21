@@ -1,4 +1,4 @@
-import type { DispatchSnapshot } from "@sma1lboy/rove-daemon/daemon/dispatch-ledger"
+import type { DispatchSnapshot } from "@sma1lboy/rove-daemon/daemon/stores/dispatch-ledger.ts"
 
 interface DispatchClient {
   request(name: "dispatch.list"): Promise<unknown>

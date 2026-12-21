@@ -4,12 +4,12 @@ import type {
   OrchestratorSignals,
   TaskEngineState,
 } from "@sma1lboy/rove-client/client/remote-orchestrator-payloads.ts"
-import { foregroundEngineIn, parsePsSnapshot } from "@sma1lboy/rove-core/engine/foreground.ts"
-import { engineTitleTurnHint } from "@sma1lboy/rove-core/engine/registry.ts"
-import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
-import { startActivityObserver } from "@sma1lboy/rove-daemon/daemon/activity-observer"
-import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity-registry"
-import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
+import { engineTitleTurnHint } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import { foregroundEngineIn, parsePsSnapshot } from "@sma1lboy/rove-core/engine/session/foreground.ts"
+import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
+import { startActivityObserver } from "@sma1lboy/rove-daemon/daemon/activity/activity-observer.ts"
+import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity/activity-registry.ts"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { tabRowActivity } from "../../src/tui/panes/sidebar/tree-core"
 

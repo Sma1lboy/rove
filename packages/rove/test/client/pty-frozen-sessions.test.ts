@@ -1,9 +1,9 @@
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { hasFrozenPtySessions } from "@sma1lboy/rove-daemon/client/pty-process"
-import { defaultPtyFreezeDir } from "@sma1lboy/rove-daemon/daemon/paths"
-import { FREEZE_TTL_MS } from "@sma1lboy/rove-daemon/daemon/pty-freeze-store"
+import { hasFrozenPtySessions } from "@sma1lboy/rove-daemon/client/pty-process.ts"
+import { defaultPtyFreezeDir } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import { FREEZE_TTL_MS } from "@sma1lboy/rove-daemon/daemon/pty/pty-freeze-store.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 let home: string

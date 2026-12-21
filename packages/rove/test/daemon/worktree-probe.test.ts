@@ -8,7 +8,7 @@ import {
   readRefSha,
   resolveGitDirs,
   worktreeFingerprint,
-} from "@sma1lboy/rove-daemon/daemon/worktree-probe"
+} from "@sma1lboy/rove-daemon/daemon/worktree/worktree-probe.ts"
 import { afterAll, beforeAll, describe, expect, test } from "vitest"
 
 const AUTHOR = ["-c", "user.email=t@t", "-c", "user.name=t"]

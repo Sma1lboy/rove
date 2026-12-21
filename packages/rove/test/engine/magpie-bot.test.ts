@@ -4,8 +4,7 @@ import type { AddressInfo } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { botHome, createBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
-import { resolveCommandProtocol, sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import type { HeadlessHost, HeadlessSession } from "@sma1lboy/rove-core/engine/headless/live.ts"
+import { resolveCommandProtocol, sessionProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import {
   MAGPIE_APP_KEY,
   MAGPIE_ENGINE,
@@ -16,8 +15,9 @@ import {
   magpieGet,
   magpieStatus,
   runMagpieWith,
-} from "@sma1lboy/rove-core/engine/magpie-bot.ts"
-import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
+} from "@sma1lboy/rove-core/engine/core/magpie-bot.ts"
+import { engineEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import type { HeadlessHost, HeadlessSession } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { describe, expect, it } from "vitest"
 
 const CATALOG = {

@@ -2,15 +2,15 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
-import { verbSchema } from "@sma1lboy/rove-api/cli/api/schema.ts"
-import { findVerb } from "@sma1lboy/rove-api/cli/api/verbs.ts"
-import { GENERIC_PROTOCOL, resolveCommandProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { verbSchema } from "@sma1lboy/rove-api/cli/api/verbs/schema.ts"
+import { findVerb } from "@sma1lboy/rove-api/cli/api/verbs/verbs.ts"
+import { GENERIC_PROTOCOL, resolveCommandProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { ALL_VENDORS } from "@sma1lboy/rove-core/types/vendor.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { FakeClient, openedTab, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
 
-vi.mock("@sma1lboy/rove-core/engine/model-lists.ts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@sma1lboy/rove-core/engine/model-lists.ts")>()),
+vi.mock("@sma1lboy/rove-core/engine/routing/model-lists.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@sma1lboy/rove-core/engine/routing/model-lists.ts")>()),
   listPiModels: async () => [{ id: "openai/gpt-5.1" }],
   listOmpModels: async () => [{ id: "anthropic/claude-opus-5" }],
 }))

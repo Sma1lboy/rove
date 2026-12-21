@@ -1,4 +1,4 @@
-import { autospawnDaemonEnv } from "@sma1lboy/rove-daemon/client/daemon-process"
+import { autospawnDaemonEnv } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
 import { describe, expect, it } from "vitest"
 
 describe("autospawnDaemonEnv", () => {

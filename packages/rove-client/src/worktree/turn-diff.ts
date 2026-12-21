@@ -1,6 +1,6 @@
 import { execHostForWorktreePath } from "@sma1lboy/rove-core/exec/resolve.ts"
-import { ApiError } from "@sma1lboy/rove-core/lib/api-error.ts"
-import { READ_ONLY_GIT_ENV } from "@sma1lboy/rove-core/lib/git-env.ts"
+import { READ_ONLY_GIT_ENV } from "@sma1lboy/rove-core/lib/node/process/git-env.ts"
+import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
 import {
   type CheckpointDeps,
   listCheckpoints,

@@ -1,7 +1,7 @@
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { type TaskRepoView, taskRepos } from "@sma1lboy/rove-daemon/task-tree"
+import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { type TaskRepoView, taskRepos } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { trustEngineWorktree } from "./trust-worktree.ts"
 
 export async function launchReposOf(link: DaemonRpcClient, taskId: string): Promise<TaskRepoView[] | undefined> {

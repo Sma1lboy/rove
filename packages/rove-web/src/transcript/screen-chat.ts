@@ -1,4 +1,4 @@
-import { screenChatParser } from "@sma1lboy/rove-core/engine/screen-chat.ts"
+import { screenChatParser } from "@sma1lboy/rove-core/engine/screen/screen-chat.ts"
 import type {
   ScreenBlock,
   ScreenChat,

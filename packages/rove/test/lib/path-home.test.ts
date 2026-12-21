@@ -1,6 +1,6 @@
 import path from "node:path"
 import { resolve } from "node:path"
-import { expandTilde } from "@sma1lboy/rove-core/lib/path-home.ts"
+import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 
 let prevHome: string | undefined

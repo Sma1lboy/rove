@@ -1,4 +1,4 @@
-import { DaemonLifetime, type LifetimeClient, type ScheduleFn } from "@sma1lboy/rove-daemon/daemon/lifetime"
+import { DaemonLifetime, type LifetimeClient, type ScheduleFn } from "@sma1lboy/rove-daemon/daemon/runtime/lifetime.ts"
 import { describe, expect, it, vi } from "vitest"
 
 function manualClock(): { schedule: ScheduleFn; fire: () => void } {

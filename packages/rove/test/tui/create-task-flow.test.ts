@@ -7,7 +7,7 @@ vi.mock("@sma1lboy/rove-core/state/repos.ts", () => ({
 }))
 const mockMainRoot = vi.fn((path: string) => path)
 const mockAddSavedRepo = vi.fn((path: string) => ({ added: false, path, total: 1 }))
-vi.mock("@sma1lboy/rove-core/engine/account-detect.ts", () => ({
+vi.mock("@sma1lboy/rove-core/engine/routing/account-detect.ts", () => ({
   availableEngineIds: () => mockAvailableEngineIds(),
 }))
 const mockAvailableEngineIds = vi.fn(async () => ["claude"])

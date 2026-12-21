@@ -5,8 +5,8 @@ import {
   type HistoryDeps,
   appendInterruptedUserPrompt,
   encodeCwd,
-} from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
-import * as transcriptTail from "@sma1lboy/rove-core/engine/transcript-tail.ts"
+} from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history.ts"
+import * as transcriptTail from "@sma1lboy/rove-core/engine/history/transcript-tail.ts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const CWD = "/Users/test/proj"

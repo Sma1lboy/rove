@@ -1,6 +1,6 @@
 import { normalizeIndex } from "@sma1lboy/rove-core/orchestrator/index/store-codec.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
-import type { TaskWorkspace } from "@sma1lboy/rove-daemon/workspace"
+import type { TaskWorkspace } from "@sma1lboy/rove-daemon/workspace.ts"
 import { describe, expect, it } from "vitest"
 
 type DeepRequired<T> = {

@@ -1,14 +1,14 @@
 import { mkdtempSync } from "node:fs"
 import { tmpdir, userInfo } from "node:os"
 import { join } from "node:path"
-import { parseResetsAtMs, usageFromClaudePayload } from "@sma1lboy/rove-core/engine/claude-code-local/quota.ts"
-import * as files from "@sma1lboy/rove-core/engine/file-bounds.ts"
+import { parseResetsAtMs, usageFromClaudePayload } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/quota.ts"
+import * as files from "@sma1lboy/rove-core/engine/history/file-bounds.ts"
 import { setPersistedBool } from "@sma1lboy/rove-core/state/store.ts"
 import { describe, expect, it, vi } from "vitest"
 
 const spawnCapture = vi.hoisted(() => vi.fn())
-vi.mock("@sma1lboy/rove-core/lib/poll-scheduling.ts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@sma1lboy/rove-core/lib/poll-scheduling.ts")>()),
+vi.mock("@sma1lboy/rove-core/lib/node/process/poll-scheduling.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@sma1lboy/rove-core/lib/node/process/poll-scheduling.ts")>()),
   spawnCapture,
 }))
 
@@ -85,7 +85,7 @@ describe("fetchClaudeQuotaUsage keychain lookup", () => {
     vi.stubGlobal("fetch", request)
     try {
       setPersistedBool("usage.claudeQuota", false)
-      const { fetchClaudeQuotaUsage } = await import("@sma1lboy/rove-core/engine/claude-code-local/quota.ts")
+      const { fetchClaudeQuotaUsage } = await import("@sma1lboy/rove-core/engine/adapters/claude-code-local/quota.ts")
       expect(await fetchClaudeQuotaUsage()).toBeNull()
       expect(await fetchClaudeQuotaUsage(Date.now, home)).toBeNull()
       expect(spawnCapture).not.toHaveBeenCalled()
@@ -101,7 +101,7 @@ describe("fetchClaudeQuotaUsage keychain lookup", () => {
   it.runIf(process.platform === "darwin")("queries the keychain by account as well as service", async () => {
     spawnCapture.mockResolvedValue({ status: 1, stdout: "", stderr: "" })
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")))
-    const { fetchClaudeQuotaUsage } = await import("@sma1lboy/rove-core/engine/claude-code-local/quota.ts")
+    const { fetchClaudeQuotaUsage } = await import("@sma1lboy/rove-core/engine/adapters/claude-code-local/quota.ts")
 
     expect(await fetchClaudeQuotaUsage()).toBeNull()
 

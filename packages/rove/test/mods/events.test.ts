@@ -1,4 +1,4 @@
-import { ModEventReducer } from "@sma1lboy/rove-daemon/mods/events"
+import { ModEventReducer } from "@sma1lboy/rove-daemon/mods/events.ts"
 import { describe, expect, it } from "vitest"
 
 function task(id: string, extra: Record<string, unknown> = {}) {

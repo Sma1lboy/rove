@@ -1,18 +1,18 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { ROVE_HOOK_VERSION } from "@sma1lboy/rove-core/engine/json-hooks.ts"
 import {
   KimiHookAdapter,
   ROVE_KIMI_HOOK_EVENTS,
   mergeKimiHooks,
   removeKimiHookBlock,
   renderKimiHookBlock,
-} from "@sma1lboy/rove-core/engine/kimi-local/hook-adapter.ts"
-import { LEGACY_PRE_RENAME_RUNTIME_NAME as OLD } from "@sma1lboy/rove-daemon/daemon/pre-rename-runtime"
+} from "@sma1lboy/rove-core/engine/adapters/kimi-local/hook-adapter.ts"
+import { ROVE_HOOK_VERSION } from "@sma1lboy/rove-core/engine/hooks/json-hooks.ts"
+import { LEGACY_PRE_RENAME_RUNTIME_NAME as OLD } from "@sma1lboy/rove-daemon/daemon/infra/pre-rename-runtime.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-vi.mock("@sma1lboy/rove-core/lib/invocation.ts", () => ({
+vi.mock("@sma1lboy/rove-core/lib/node/process/invocation.ts", () => ({
   roveCliInvocation: () => ["rove"],
   roveHookInvocation: () => ["rove"],
 }))

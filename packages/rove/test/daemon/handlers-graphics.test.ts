@@ -1,5 +1,5 @@
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { handleSubscribe } from "@sma1lboy/rove-daemon/daemon/subscribe"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { handleSubscribe } from "@sma1lboy/rove-daemon/daemon/runtime/subscribe.ts"
 import { describe, expect, it } from "vitest"
 import { TASK, dispatch, fakeCtx } from "./handler-test-context.ts"
 

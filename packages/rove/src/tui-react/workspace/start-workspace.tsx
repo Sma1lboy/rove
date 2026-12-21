@@ -1,9 +1,9 @@
 /** @jsxImportSource @opentui/react */
 
 import { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { connectOrStartDaemon } from "@sma1lboy/rove-daemon/client/daemon-process"
-import { CHANNEL_NAMES } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { connectOrStartDaemon } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { CHANNEL_NAMES } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { queryCellPixelSize, takePrimedCellPixelSize } from "../../tui/lib/cell-pixel-size"
 import { createTerminalGraphics, installTerminalGraphics } from "../../tui/lib/terminal-graphics"
 import { getDefaultPtyRegistry } from "../../tui/panes/terminal/registry"

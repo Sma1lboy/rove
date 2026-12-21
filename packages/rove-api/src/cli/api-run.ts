@@ -1,10 +1,10 @@
 import { type DaemonRpc, type DaemonSession, openDaemonSession } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { takeIdentityWarning } from "@sma1lboy/rove-core/client/dispatch-provenance.ts"
-import { parseBoolLiteral, switchFlag } from "@sma1lboy/rove-core/lib/argv.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { parseBoolLiteral, switchFlag } from "@sma1lboy/rove-core/lib/pure/argv.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { type MachineEntry, listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
-import { type ApiEnvelope, type ApiParams, ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry"
+import { type ApiEnvelope, type ApiParams, ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry.ts"
 import { forwardParams, takeMachineFlag } from "./api/runtime/forward-cli.ts"
 import {
   booleanFlagsOf,
@@ -122,7 +122,7 @@ function splitLeadingGlobalFlags(argv: readonly string[]): {
 
 async function maybeLoadModEngines(): Promise<void> {
   if (!loadModRegistry().mods.some((entry) => entry.enabled)) return
-  const { ensureModEnginesLoaded } = await import("@sma1lboy/rove-core/engine/mod-engines.ts")
+  const { ensureModEnginesLoaded } = await import("@sma1lboy/rove-core/engine/routing/mod-engines.ts")
   ensureModEnginesLoaded()
 }
 

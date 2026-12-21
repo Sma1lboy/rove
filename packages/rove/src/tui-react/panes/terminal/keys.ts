@@ -1,6 +1,6 @@
 import { type KeyEvent, decodePasteBytes } from "@opentui/core"
 import { useRenderer } from "@opentui/react"
-import { asAttachmentPaths } from "@sma1lboy/rove-core/lib/attachments.ts"
+import { asAttachmentPaths } from "@sma1lboy/rove-core/lib/node/attachments.ts"
 import { useEffect, useMemo } from "react"
 import {
   COPY_CHORDS,

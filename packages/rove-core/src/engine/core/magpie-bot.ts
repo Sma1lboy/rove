@@ -1,4 +1,4 @@
-import { isBuiltinModInstalled } from "@sma1lboy/rove-daemon/mods/builtin-mods"
+import { isBuiltinModInstalled } from "@sma1lboy/rove-daemon/mods/builtin-mods.ts"
 import { flagValue } from "../../lib/pure/argv.ts"
 import type { ClaudeRoute } from "../adapters/claude-code-local/headless.ts"
 import type { HeadlessHost, HeadlessModel, HeadlessRunner, HeadlessSession } from "../headless/live.ts"

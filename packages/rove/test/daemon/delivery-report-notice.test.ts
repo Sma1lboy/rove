@@ -1,17 +1,17 @@
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import type { TaskActivityState } from "@sma1lboy/rove-daemon/daemon/attention-contracts"
-import { AttentionInboxStore } from "@sma1lboy/rove-daemon/daemon/attention-inbox"
-import { DeliveriesStore } from "@sma1lboy/rove-daemon/daemon/deliveries-store"
-import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
+import type { TaskActivityState } from "@sma1lboy/rove-daemon/daemon/contracts/attention-contracts.ts"
+import { pasteQueued } from "@sma1lboy/rove-daemon/daemon/handlers/handlers-queue.ts"
 import {
   type DaemonHandlerContext,
   createDaemonHandlerRegistry,
   dispatchDaemonRequest,
-} from "@sma1lboy/rove-daemon/daemon/handlers"
-import { pasteQueued } from "@sma1lboy/rove-daemon/daemon/handlers-queue"
-import { PromptQueue } from "@sma1lboy/rove-daemon/daemon/prompt-queue"
+} from "@sma1lboy/rove-daemon/daemon/handlers/handlers.ts"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
+import { AttentionInboxStore } from "@sma1lboy/rove-daemon/daemon/stores/attention-inbox.ts"
+import { DeliveriesStore } from "@sma1lboy/rove-daemon/daemon/stores/deliveries-store.ts"
+import { PromptQueue } from "@sma1lboy/rove-daemon/daemon/stores/prompt-queue.ts"
 import { describe, expect, it, vi } from "vitest"
 
 const WORKER = { id: "w1", title: "fix login", branch: "auth/login-fix", dispatcher: { taskId: "m1", tabId: "tab-2" } }

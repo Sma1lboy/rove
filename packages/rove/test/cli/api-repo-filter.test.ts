@@ -1,5 +1,5 @@
-import { repoFilter } from "@sma1lboy/rove-api/cli/api/handler-helpers.ts"
-import { ApiError } from "@sma1lboy/rove-api/cli/api/types.ts"
+import { repoFilter } from "@sma1lboy/rove-api/cli/api/handlers/handler-helpers.ts"
+import { ApiError } from "@sma1lboy/rove-api/cli/api/verbs/types.ts"
 import { describe, expect, it } from "vitest"
 import { stubRuntime } from "./api-handler-fixtures.ts"
 

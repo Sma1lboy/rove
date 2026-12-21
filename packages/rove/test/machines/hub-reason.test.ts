@@ -21,7 +21,7 @@ vi.mock("@sma1lboy/rove-core/machines/registry.ts", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   updateMachine: () => {},
 }))
-vi.mock("@sma1lboy/rove-daemon/client", () => ({ RoveDaemonClient: class {} }))
+vi.mock("@sma1lboy/rove-daemon/client/index.ts", () => ({ RoveDaemonClient: class {} }))
 vi.mock("@sma1lboy/rove-client/client/remote-orchestrator.ts", () => {
   const signal = <T>(value: T) => ({ get: () => value, subscribe: () => () => {} })
   return {

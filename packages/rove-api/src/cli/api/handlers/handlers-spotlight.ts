@@ -2,7 +2,7 @@ import type {
   SpotlightDisableResult,
   SpotlightEnableResult,
   SpotlightStatusResult,
-} from "@sma1lboy/rove-daemon/daemon/spotlight-contracts"
+} from "@sma1lboy/rove-daemon/daemon/contracts/spotlight-contracts.ts"
 import { F } from "../verbs/flags.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "../verbs/types.ts"
 import { daemonOf } from "./handler-helpers.ts"

@@ -3,7 +3,7 @@ import {
   checkFrame,
   isLoopbackHost,
   parseFrameHeaders,
-} from "@sma1lboy/rove-daemon/daemon/frame-check"
+} from "@sma1lboy/rove-daemon/daemon/infra/frame-check.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import { flag, taskId } from "../args.ts"
 import type { BridgeApi, OpTable } from "../types.ts"

@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { pathIdentity } from "@sma1lboy/rove-daemon/path-identity"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { pathIdentity } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { RemoteOrchestrator } from "../../../../packages/rove/src/client/remote-orchestrator"
 import { createStateCell } from "../../../../packages/rove/src/lib/external-store"
 import { KanbanPage } from "../../../../packages/rove/src/tui-react/component/kanban-page"

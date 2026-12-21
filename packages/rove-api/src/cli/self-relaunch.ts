@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import { type RestorableRenderer, restoreTerminal } from "@sma1lboy/rove-core/lib/restore-terminal.ts"
+import { type RestorableRenderer, restoreTerminal } from "@sma1lboy/rove-core/lib/pure/display/restore-terminal.ts"
 
 export type SelfRefreshPlan =
   | { readonly kind: "unavailable"; readonly reason: "install-gone" }

@@ -1,4 +1,4 @@
-import { localDay } from "@sma1lboy/rove-core/lib/local-day.ts"
+import { localDay } from "@sma1lboy/rove-core/lib/pure/local-day.ts"
 
 export interface TurnRecord {
   readonly taskId: string
@@ -131,7 +131,7 @@ export interface QuotaWindow {
   readonly resetsAt: number | null
 }
 
-export { compactTokens, maskAccountName as maskName } from "@sma1lboy/rove-core/lib/usage-core.ts"
+export { compactTokens, maskAccountName as maskName } from "@sma1lboy/rove-core/lib/pure/display/usage-core.ts"
 
 export type Runway = { readonly kind: "full"; readonly at: number } | { readonly kind: "lasts" }
 

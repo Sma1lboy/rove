@@ -1,10 +1,10 @@
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { PTY_WRITE_FAILED } from "@sma1lboy/rove-daemon/daemon/protocol"
-import type { PtyChild, PtyDriver, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty-driver"
-import { type PtyHostServer, startPtyHostServer } from "@sma1lboy/rove-daemon/daemon/pty-server"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { PTY_WRITE_FAILED } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import type { PtyChild, PtyDriver, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty/pty-driver.ts"
+import { type PtyHostServer, startPtyHostServer } from "@sma1lboy/rove-daemon/daemon/pty/pty-server.ts"
 import { afterEach, beforeEach, expect, it } from "vitest"
 
 let dir: string

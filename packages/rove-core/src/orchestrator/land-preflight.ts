@@ -1,5 +1,5 @@
 import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
-import { READ_ONLY_GIT_ENV } from "@sma1lboy/rove-core/lib/git-env.ts"
+import { READ_ONLY_GIT_ENV } from "@sma1lboy/rove-core/lib/node/process/git-env.ts"
 import { gitRepoOf } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { isDirtyOutput, parseDirtyPaths } from "./dirty-paths.ts"

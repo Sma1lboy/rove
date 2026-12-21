@@ -10,4 +10,4 @@ export {
   taskRepos,
   taskWorktreePaths,
   workspaceOwnerId,
-} from "@sma1lboy/rove-daemon/task-tree"
+} from "@sma1lboy/rove-daemon/task-tree.ts"

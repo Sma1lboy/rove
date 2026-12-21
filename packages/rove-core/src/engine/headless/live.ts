@@ -1,7 +1,7 @@
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env"
-import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/paths"
+import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env.ts"
+import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import { withoutMemoryCitations } from "../adapters/codex-local/citation.ts"
 
 export const HEADLESS_SUBCOMMAND = "_headless"

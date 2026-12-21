@@ -1,12 +1,12 @@
 /** @jsxImportSource @opentui/react */
 
 import type { UsageSnapshotMap } from "@sma1lboy/rove-client/client/remote-orchestrator-payloads.ts"
-import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
-import { charWidth, displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
-import type { ReadableState } from "@sma1lboy/rove-core/lib/external-store.ts"
-import { truncateEndCells } from "@sma1lboy/rove-core/lib/truncate.ts"
-import { quotaSlot } from "@sma1lboy/rove-core/lib/usage-core.ts"
+import { sessionProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
+import type { ReadableState } from "@sma1lboy/rove-core/lib/node/external-store.ts"
+import { charWidth, displayWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
+import { truncateEndCells } from "@sma1lboy/rove-core/lib/pure/display/truncate.ts"
+import { quotaSlot } from "@sma1lboy/rove-core/lib/pure/display/usage-core.ts"
 import { USAGE_SHOW_KEY, normalizeUsageShow } from "@sma1lboy/rove-core/state/usage-show.ts"
 import { QuotaPoolDialog } from "../../component/quota-pool-dialog"
 import { useOptionalKV } from "../../context/kv"

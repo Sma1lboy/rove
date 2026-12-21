@@ -1,7 +1,7 @@
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
-import { logClientError } from "@sma1lboy/rove-daemon/client/client-log"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { type TaskDelta, applyTaskDelta } from "@sma1lboy/rove-daemon/daemon/task-delta"
+import { logClientError } from "@sma1lboy/rove-daemon/client/client-log.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { type TaskDelta, applyTaskDelta } from "@sma1lboy/rove-daemon/daemon/tasks/task-delta.ts"
 import { deserializeTask } from "./remote-orchestrator-payloads.ts"
 
 type Listed = { tasks?: SerializedTask[]; seq?: number }

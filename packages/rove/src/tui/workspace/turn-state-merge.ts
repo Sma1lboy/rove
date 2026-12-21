@@ -1,5 +1,5 @@
-import type { EngineActivityDetail, TaskActivityState } from "@sma1lboy/rove-core/engine/hook-events.ts"
-import type { ChatTabTurnState } from "@sma1lboy/rove-core/engine/turn-detector.ts"
+import type { EngineActivityDetail, TaskActivityState } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
+import type { ChatTabTurnState } from "@sma1lboy/rove-core/engine/hooks/turn-detector.ts"
 
 export interface HookTabState {
   readonly state: TaskActivityState

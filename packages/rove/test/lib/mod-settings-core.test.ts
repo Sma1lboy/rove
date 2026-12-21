@@ -7,7 +7,7 @@ import {
   normalizeNumberInput,
   toggledBooleanValue,
 } from "@sma1lboy/rove-client/lib/mod-settings-core.ts"
-import type { ModSetting } from "@sma1lboy/rove-daemon/mods/manifest"
+import type { ModSetting } from "@sma1lboy/rove-daemon/mods/manifest.ts"
 import { describe, expect, it } from "vitest"
 
 const SOUND: ModSetting = {

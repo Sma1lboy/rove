@@ -1,5 +1,5 @@
-import { runAutomationOnce } from "@sma1lboy/rove-daemon/daemon/automation-runner"
-import { reportDelivery, trackDeliveryTurn } from "@sma1lboy/rove-daemon/daemon/delivery-ops"
+import { runAutomationOnce } from "@sma1lboy/rove-daemon/daemon/automations/automation-runner.ts"
+import { reportDelivery, trackDeliveryTurn } from "@sma1lboy/rove-daemon/daemon/stores/delivery-ops.ts"
 import { expect, it } from "vitest"
 import { NOW, automation, fakeDeps } from "./automation-runner-fixtures.ts"
 import { TAB, TASK, deliveryHarness as harness } from "./delivery-fixtures.ts"

@@ -5,7 +5,7 @@ import { Orchestrator } from "@sma1lboy/rove-core/orchestrator/core.ts"
 import { TaskIndexStore } from "@sma1lboy/rove-core/orchestrator/index/store.ts"
 import { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
-import { pickPr } from "@sma1lboy/rove-daemon/daemon/pr-gh-runner"
+import { pickPr } from "@sma1lboy/rove-daemon/daemon/pr/pr-gh-runner.ts"
 import {
   DEFAULT_PR_STATUS_POLL_MS,
   NO_PR_BACKOFF_MS,
@@ -19,7 +19,7 @@ import {
   isPrPollable,
   runPrStatusPass as runPrStatusPassRaw,
   startPrStatusPoller,
-} from "@sma1lboy/rove-daemon/daemon/pr-status-collector"
+} from "@sma1lboy/rove-daemon/daemon/pr/pr-status-collector.ts"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import { daemonRuntime } from "../../src/core/daemon-runtime.ts"
 

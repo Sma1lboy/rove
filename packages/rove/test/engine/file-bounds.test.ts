@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { readTextFileBounded, readTextFileSyncBounded } from "@sma1lboy/rove-core/engine/file-bounds.ts"
+import { readTextFileBounded, readTextFileSyncBounded } from "@sma1lboy/rove-core/engine/history/file-bounds.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 describe("file-bounds", () => {

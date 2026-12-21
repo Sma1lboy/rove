@@ -7,8 +7,8 @@ import type {
   SpotlightRecord,
   SpotlightStatusResult,
   SpotlightTarget,
-} from "@sma1lboy/rove-daemon/daemon/spotlight-contracts"
-import { samePath } from "@sma1lboy/rove-daemon/path-identity"
+} from "@sma1lboy/rove-daemon/daemon/contracts/spotlight-contracts.ts"
+import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
 import type { CheckpointDeps } from "./checkpoint.ts"
 import { canonicalize } from "./paths.ts"
 import {

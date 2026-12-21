@@ -1,6 +1,6 @@
-import { deliverHostedPrompt } from "@sma1lboy/rove-api/cli/api/pty-delivery.ts"
-import { ApiError } from "@sma1lboy/rove-api/cli/api/types.ts"
-import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty-host"
+import { deliverHostedPrompt } from "@sma1lboy/rove-api/cli/api/tabs/pty-delivery.ts"
+import { ApiError } from "@sma1lboy/rove-api/cli/api/verbs/types.ts"
+import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
 import { describe, expect, it } from "vitest"
 
 function session(key: string, command: string[], alive = true): PtySessionInfo {

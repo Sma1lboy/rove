@@ -1,4 +1,4 @@
-import { countPorcelain } from "@sma1lboy/rove-daemon/daemon/worktree-changes-collector"
+import { countPorcelain } from "@sma1lboy/rove-daemon/daemon/worktree/worktree-changes-collector.ts"
 import { describe, expect, it } from "vitest"
 
 describe("countPorcelain agrees with parsePorcelainRows", () => {

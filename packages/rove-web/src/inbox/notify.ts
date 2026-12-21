@@ -6,7 +6,7 @@ import {
   shouldPlaySound,
   shouldShowToast,
   silentAlert,
-} from "@sma1lboy/rove-core/lib/notify-state.ts"
+} from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 import { useEffect, useRef } from "react"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { botNoticeTab, newBotReplies, openNotice } from "../bots/bot-notice.ts"

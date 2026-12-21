@@ -1,10 +1,10 @@
 import { matchPathGlob } from "@/lib/path-glob"
-import { repoMatchRank, repoMatches } from "@sma1lboy/rove-core/lib/repo-match.ts"
+import { repoMatchRank, repoMatches } from "@sma1lboy/rove-core/lib/pure/repo-match.ts"
 import type { EnginePick } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { AdoptableWorktree } from "@sma1lboy/rove-core/types/worktree.ts"
 import { DEFAULT_BASE_REF } from "@sma1lboy/rove-core/worktree/git-snapshot.ts"
-import { pathIdentity, pathSyntax, samePath } from "@sma1lboy/rove-daemon/path-identity"
+import { pathIdentity, pathSyntax, samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
 
 export type NewTaskInput =
   | {
@@ -197,7 +197,7 @@ export function filterRepos(all: readonly string[], query: string): readonly str
   return all.filter((p) => repoMatches(p, q)).sort((a, b) => repoMatchRank(a, q) - repoMatchRank(b, q))
 }
 
-export { filterBranches } from "@sma1lboy/rove-core/lib/branch-match.ts"
+export { filterBranches } from "@sma1lboy/rove-core/lib/pure/branch-match.ts"
 
 export function windowAround(list: readonly string[], cursor: number, cap = PICKER_MAX_VISIBLE): PickerWindow {
   const total = list.length

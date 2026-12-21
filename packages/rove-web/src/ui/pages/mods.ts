@@ -1,4 +1,4 @@
-import type { ModTone } from "@sma1lboy/rove-core/lib/mods-core.ts"
+import type { ModTone } from "@sma1lboy/rove-core/lib/pure/mods-core.ts"
 
 const MOD_TONE: Readonly<Record<ModTone, string>> = {
   info: "text-info",

@@ -1,6 +1,6 @@
 import { homedir } from "node:os"
-import { tildify } from "@sma1lboy/rove-core/lib/path-home.ts"
-import { truncateStart } from "@sma1lboy/rove-core/lib/truncate.ts"
+import { tildify } from "@sma1lboy/rove-core/lib/node/path-home.ts"
+import { truncateStart } from "@sma1lboy/rove-core/lib/pure/display/truncate.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { repoBasename } from "./groups"
 

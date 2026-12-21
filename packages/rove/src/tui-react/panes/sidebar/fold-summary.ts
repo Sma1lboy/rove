@@ -4,7 +4,7 @@ import {
   type RowStatusReason,
   type TabStatus,
   taskStatus,
-} from "@sma1lboy/rove-daemon/daemon/row-status"
+} from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 import { useMemo, useSyncExternalStore } from "react"
 import { type RowStatusMap, rowStatusCell, taskRowStatus } from "../../workspace/sidebar/row-status-sync"
 

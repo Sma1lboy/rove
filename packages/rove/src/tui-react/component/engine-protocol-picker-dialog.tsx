@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 
-import { ENGINE_PROTOCOLS } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
+import { ENGINE_PROTOCOLS } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { engineEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { useState } from "react"
 import type { PickerWindow } from "../../tui/component/new-task-dialog/state"
 import { clampCursor } from "../../tui/component/new-task-dialog/state"

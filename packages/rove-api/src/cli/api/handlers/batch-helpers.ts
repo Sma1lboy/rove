@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { isAbsolute, resolve } from "node:path"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
-import { expandTilde } from "@sma1lboy/rove-core/lib/path-home.ts"
+import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { ApiError, helpStep, splitDaemonCode } from "../verbs/types.ts"
 
 export const DEFAULT_BATCH_CONCURRENCY = 8

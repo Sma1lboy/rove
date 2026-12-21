@@ -1,5 +1,5 @@
-import { ensureModEnginesLoaded } from "@sma1lboy/rove-core/engine/mod-engines.ts"
-import type { ApiEnvelope, ApiParams } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { ensureModEnginesLoaded } from "@sma1lboy/rove-core/engine/routing/mod-engines.ts"
+import type { ApiEnvelope, ApiParams } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { normalizeWebArgv } from "../handlers/handlers-web.ts"
 import { parseFlags, validateAgainstSpec } from "../verbs/flags.ts"
 import { ApiError, cliCaller } from "../verbs/types.ts"

@@ -1,4 +1,4 @@
-import { startTicker } from "@sma1lboy/rove-daemon/daemon/ticker"
+import { startTicker } from "@sma1lboy/rove-daemon/daemon/runtime/ticker.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 describe("startTicker", () => {

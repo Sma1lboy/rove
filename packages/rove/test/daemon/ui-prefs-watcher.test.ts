@@ -2,13 +2,13 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { patchStateFile } from "@sma1lboy/rove-core/state/store.ts"
-import { type ChannelEvent, DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
-import type { UiPrefsPayload } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { UiPrefsPayload } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { type ChannelEvent, DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
 import {
   defaultUiPrefsStatePath,
   readUiPrefsFromStateFile,
   startUiPrefsWatcher,
-} from "@sma1lboy/rove-daemon/daemon/ui-prefs-watcher"
+} from "@sma1lboy/rove-daemon/daemon/runtime/ui-prefs-watcher.ts"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 
 let tmpHome: string

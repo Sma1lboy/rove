@@ -1,5 +1,9 @@
-import type { PtyChild, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty-driver"
-import { settledWithin, signalProcessGroup, terminatePtyChild } from "@sma1lboy/rove-daemon/daemon/pty-termination"
+import type { PtyChild, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty/pty-driver.ts"
+import {
+  settledWithin,
+  signalProcessGroup,
+  terminatePtyChild,
+} from "@sma1lboy/rove-daemon/daemon/pty/pty-termination.ts"
 import { describe, expect, test } from "vitest"
 
 class FakeChild implements PtyChild {

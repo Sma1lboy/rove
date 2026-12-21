@@ -1,4 +1,4 @@
-import { engineTitleTurnHint } from "@sma1lboy/rove-core/engine/registry.ts"
+import { engineTitleTurnHint } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 
 const INTERRUPT_CONFIRM_MS = 2500

@@ -1,6 +1,6 @@
-import { hostedTaskKeys } from "@sma1lboy/rove-core/engine/hosted-session.ts"
-import type { DaemonOrchestrator, DaemonTask } from "@sma1lboy/rove-daemon/daemon/contracts"
-import { TaskDeletionRunner } from "@sma1lboy/rove-daemon/daemon/task-deletion-runner"
+import { hostedTaskKeys } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
+import type { DaemonOrchestrator, DaemonTask } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import { TaskDeletionRunner } from "@sma1lboy/rove-daemon/daemon/tasks/task-deletion-runner.ts"
 import { describe, expect, it, vi } from "vitest"
 
 function task(id: string, phase: "queued" | "running" | "error"): DaemonTask {

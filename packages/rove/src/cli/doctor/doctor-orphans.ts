@@ -1,6 +1,6 @@
 import { appendFileSync, readFileSync } from "node:fs"
-import { formatDaemonInfo } from "@sma1lboy/rove-daemon/daemon/crash-log"
-import { defaultDaemonLogPath } from "@sma1lboy/rove-daemon/daemon/paths"
+import { formatDaemonInfo } from "@sma1lboy/rove-daemon/daemon/infra/crash-log.ts"
+import { defaultDaemonLogPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 
 const PTY_MARKER = "ROVE_TERMINAL_PTY=1"
 

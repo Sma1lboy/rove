@@ -1,4 +1,4 @@
-import { WORKSPACE_CAPABILITIES } from "@sma1lboy/rove-daemon/workspace"
+import { WORKSPACE_CAPABILITIES } from "@sma1lboy/rove-daemon/workspace.ts"
 import type { GitWorktreeManager } from "../worktree/manager.ts"
 import type { DisposeTarget, MaterializeSpec, WorkspaceBackend, WorkspaceHandle } from "./types.ts"
 

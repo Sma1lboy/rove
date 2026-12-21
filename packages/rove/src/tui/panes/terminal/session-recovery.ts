@@ -1,4 +1,4 @@
-import type { PtyOpenResult } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { PtyOpenResult } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 
 export type SessionRecovery = "live" | "relaunched" | "restored" | null
 

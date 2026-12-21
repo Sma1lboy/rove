@@ -13,7 +13,7 @@ it.each([
   "src/tui-react/workspace/show-workspace.tsx",
   "src/tui-react/workspace/tabs/hooks/use-turn-polls.ts",
   "src/tui/ops/activity-monitor.ts",
-  require.resolve("@sma1lboy/rove-daemon/daemon/activity-liveness"),
+  require.resolve("@sma1lboy/rove-daemon/daemon/activity/activity-liveness.ts"),
 ])("%s keeps directory-wide transcript APIs out of tab activity", (path) => {
   expect(read(path)).not.toMatch(
     /(?:transcriptActivity|sharedActivity|sharedEntry|usingShared|\.latestActivity\(|\.latestCompletion\(|\.latestTranscriptMtime\()/,

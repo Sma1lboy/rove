@@ -8,7 +8,7 @@ const host = vi.hoisted(() => ({
   calls: [] as Array<{ name: string; payload: Record<string, unknown> }>,
   created: true,
 }))
-vi.mock("@sma1lboy/rove-core/engine/hosted-session.ts", async (original) => ({
+vi.mock("@sma1lboy/rove-core/engine/session/hosted-session.ts", async (original) => ({
   ...(await original<object>()),
   ensureHostedSessionHost: async () => ({
     rpc: {
@@ -22,10 +22,10 @@ vi.mock("@sma1lboy/rove-core/engine/hosted-session.ts", async (original) => ({
     close() {},
   }),
 }))
-vi.mock("@sma1lboy/rove-core/engine/trust-worktree.ts", () => ({ trustEngineWorktree() {} }))
+vi.mock("@sma1lboy/rove-core/engine/core/trust-worktree.ts", () => ({ trustEngineWorktree() {} }))
 
 import { ApiError, invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
-import { defaultApiRuntime } from "@sma1lboy/rove-api/cli/api/runtime.ts"
+import { defaultApiRuntime } from "@sma1lboy/rove-api/cli/api/runtime/runtime.ts"
 import { FakeClient, stubRuntime } from "./api-handler-fixtures.ts"
 import { tabsDaemon } from "./tabs-daemon-fake.ts"
 
@@ -96,7 +96,7 @@ it("an engine tab with no recorded conversation starts fresh and records the id 
 it("without $SHELL the relaunch runs in the shell a TUI reattach uses, where a shell-function preset lives", async () => {
   vi.stubEnv("SHELL", "")
   vi.resetModules()
-  const { defaultApiRuntime: fresh } = await import("@sma1lboy/rove-api/cli/api/runtime.ts")
+  const { defaultApiRuntime: fresh } = await import("@sma1lboy/rove-api/cli/api/runtime/runtime.ts")
   const { defaultShell } = await import("../../src/tui/panes/terminal/pty-types.ts")
   const daemon = tabsDaemon({ seed: { t: state(engineRow()) } })
 

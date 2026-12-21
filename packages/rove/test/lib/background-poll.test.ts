@@ -1,4 +1,7 @@
-import { createBackgroundPoller, subscribeBackgroundPolls } from "@sma1lboy/rove-core/lib/background-poll.ts"
+import {
+  createBackgroundPoller,
+  subscribeBackgroundPolls,
+} from "@sma1lboy/rove-core/lib/node/process/background-poll.ts"
 import { afterEach, describe, expect, test, vi } from "vitest"
 
 describe("subscribeBackgroundPolls", () => {

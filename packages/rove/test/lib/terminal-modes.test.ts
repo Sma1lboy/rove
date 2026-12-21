@@ -1,4 +1,8 @@
-import { freshModeTrack, scanTerminalModes, terminalModePreamble } from "@sma1lboy/rove-daemon/daemon/terminal-modes"
+import {
+  freshModeTrack,
+  scanTerminalModes,
+  terminalModePreamble,
+} from "@sma1lboy/rove-daemon/daemon/tasks/terminal-modes.ts"
 import { Terminal } from "@xterm/headless"
 import { describe, expect, it } from "vitest"
 

@@ -1,5 +1,5 @@
-import type { ApiEnvelope, ApiParams } from "@sma1lboy/rove-daemon/daemon/protocol"
-import type { ModPaneView } from "@sma1lboy/rove-daemon/mods/mod-tree"
+import type { ApiEnvelope, ApiParams } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import type { ModPaneView } from "@sma1lboy/rove-daemon/mods/mod-tree.ts"
 import type { AccessVerifier } from "../auth/cf-access.ts"
 import type { CredentialSockets } from "../auth/credential-sockets.ts"
 import type { PairingGate, Where } from "../auth/pairing-gate.ts"

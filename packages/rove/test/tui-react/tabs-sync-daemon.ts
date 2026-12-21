@@ -1,7 +1,7 @@
 import type { TabsTransport } from "@sma1lboy/rove-client/client/remote-orchestrator-tabs.ts"
 import type { TabsState } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
-import type { SharedTabs } from "@sma1lboy/rove-daemon/daemon/tabs-ops"
-import { type TabsChangedPayload, TabsStore } from "@sma1lboy/rove-daemon/daemon/tabs-store"
+import type { SharedTabs } from "@sma1lboy/rove-daemon/daemon/stores/tabs-ops.ts"
+import { type TabsChangedPayload, TabsStore } from "@sma1lboy/rove-daemon/daemon/stores/tabs-store.ts"
 import { attachTabsTransport } from "../../src/tui-react/workspace/tabs/tabs-sync"
 
 export interface TabsSyncDaemon {

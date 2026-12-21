@@ -13,8 +13,8 @@ import {
   prefixTapPresentationRowId,
 } from "@sma1lboy/rove-client/settings/model.ts"
 import { type SettingsSearchEntry, filterSettingsEntries } from "@sma1lboy/rove-client/settings/search.ts"
-import { AUTO_ROUTING_TIERS } from "@sma1lboy/rove-core/engine/auto-routing.ts"
-import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
+import { AUTO_ROUTING_TIERS } from "@sma1lboy/rove-core/engine/routing/auto-routing.ts"
+import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { LOCALES } from "@sma1lboy/rove-core/i18n/catalog.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 

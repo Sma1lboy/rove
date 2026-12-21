@@ -1,4 +1,4 @@
-import { isValidCron, nextCronAfter } from "@sma1lboy/rove-daemon/daemon/cron"
+import { isValidCron, nextCronAfter } from "@sma1lboy/rove-daemon/daemon/automations/cron.ts"
 import { relativeBuckets } from "../lib/pure/display/relative-time"
 
 export { isValidCron }

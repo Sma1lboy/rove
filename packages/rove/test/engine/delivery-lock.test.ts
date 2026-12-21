@@ -1,8 +1,8 @@
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { deliveryLockPath, withDeliveryLock } from "@sma1lboy/rove-core/engine/delivery-lock.ts"
-import { type HostedSessionRpc, writeHostedPrompt } from "@sma1lboy/rove-core/engine/hosted-session.ts"
+import { deliveryLockPath, withDeliveryLock } from "@sma1lboy/rove-core/engine/session/delivery-lock.ts"
+import { type HostedSessionRpc, writeHostedPrompt } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { acquire } from "@sma1lboy/rove-core/orchestrator/index/lockfile.ts"
 import { describe, expect, it } from "vitest"
 

@@ -4,7 +4,7 @@ import { BOT_CHECKIN, BOT_CONNECTOR, BOT_WAKE } from "@sma1lboy/rove-core/bots/s
 import { cardsAsText } from "@sma1lboy/rove-core/cards/cards.ts"
 import { clippedMarkdownAsPlain, markdownAsPlain } from "@sma1lboy/rove-core/lib/pure/display/markdown-plain.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
-import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/engine-tabs"
+import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/stores/engine-tabs.ts"
 import { readBridgeOutput } from "../ops/session/insight.ts"
 import type { BridgeApi } from "../ops/types.ts"
 import type { RoveOps } from "../rove-ops.ts"

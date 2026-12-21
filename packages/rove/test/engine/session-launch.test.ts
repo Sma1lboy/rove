@@ -8,7 +8,7 @@ import {
   engineSessionKey,
   initMarkerSaysFinished,
   withCursorImages,
-} from "@sma1lboy/rove-core/engine/session-launch.ts"
+} from "@sma1lboy/rove-core/engine/session/session-launch.ts"
 import { afterEach, describe, expect, test } from "vitest"
 import { corePath } from "../core-package.ts"
 
@@ -179,7 +179,7 @@ describe("hosted engine session launch", () => {
   })
 
   test("is owned by the engine layer without importing the retiring tmux runtime", () => {
-    const source = fs.readFileSync(corePath("engine/session-launch.ts"), "utf8")
+    const source = fs.readFileSync(corePath("engine/session/session-launch.ts"), "utf8")
     expect(source).not.toMatch(/from ["'][^"']*tmux(?!-shim)/)
   })
 

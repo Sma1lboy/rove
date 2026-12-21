@@ -1,5 +1,5 @@
 import type { Readable, Writable } from "node:stream"
-import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
+import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
 import {
   ACP_PROTOCOL_VERSION,

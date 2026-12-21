@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 
-import { availableEngineIds } from "@sma1lboy/rove-core/engine/account-detect.ts"
-import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { availableEngineIds } from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
+import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { type ReactNode, useEffect, useState } from "react"
 import { useT } from "../i18n"

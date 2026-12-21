@@ -1,15 +1,16 @@
-import { preRenameStateDir } from "@sma1lboy/rove-daemon/daemon/pre-rename-runtime"
+import { preRenameStateDir } from "@sma1lboy/rove-daemon/daemon/infra/pre-rename-runtime.ts"
 
 import { existsSync, statSync } from "node:fs"
 import { join } from "node:path"
-import { hookConfigIssues } from "@sma1lboy/rove-core/engine/hook-config-check.ts"
+import { hookConfigIssues } from "@sma1lboy/rove-core/engine/hooks/hook-config-check.ts"
 import { homeDir, kvStatePath, roveStateDir } from "@sma1lboy/rove-core/env.ts"
-import { formatBytes } from "@sma1lboy/rove-core/lib/format-bytes.ts"
-import { skillOverview } from "@sma1lboy/rove-core/lib/skill-install.ts"
+import { skillOverview } from "@sma1lboy/rove-core/lib/node/skill-install.ts"
+import { formatBytes } from "@sma1lboy/rove-core/lib/pure/display/format-bytes.ts"
 import { readableLegacyIndexPath } from "@sma1lboy/rove-core/orchestrator/index/store-codec.ts"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { isStaleInstallError, resolveRoveSpawn } from "@sma1lboy/rove-daemon/client/daemon-process"
-import { resolveNodeBinary } from "@sma1lboy/rove-daemon/client/pty-process"
+import { isStaleInstallError, resolveRoveSpawn } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { resolveNodeBinary } from "@sma1lboy/rove-daemon/client/pty-process.ts"
+import { isForeignDaemonHome } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import {
   defaultDaemonLogPath,
   defaultDaemonPidPath,
@@ -18,9 +19,8 @@ import {
   defaultPtyHostPidPath,
   defaultPtyHostSocketPath,
   isProcessAlive,
-} from "@sma1lboy/rove-daemon/daemon/paths"
-import { isForeignDaemonHome } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { readPidFile } from "@sma1lboy/rove-daemon/daemon/server"
+} from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import { readPidFile } from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
 
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"

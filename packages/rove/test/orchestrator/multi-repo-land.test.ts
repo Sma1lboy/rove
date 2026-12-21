@@ -7,7 +7,7 @@ import { EmptyBranchError } from "@sma1lboy/rove-core/orchestrator/errors.ts"
 import { TaskIndexStore } from "@sma1lboy/rove-core/orchestrator/index/store.ts"
 import { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
-import { syncRepos } from "@sma1lboy/rove-daemon/daemon/sync-repos"
+import { syncRepos } from "@sma1lboy/rove-daemon/daemon/worktree/sync-repos.ts"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 
 const REPO_INIT = path.resolve(__dirname, "./fixtures/repo-init.sh")

@@ -2,7 +2,7 @@ import { unlinkSync } from "node:fs"
 import { join } from "node:path"
 import { roveStateDir } from "@sma1lboy/rove-core/env.ts"
 import { replaceStateFile } from "@sma1lboy/rove-core/state/store.ts"
-import { restartDaemon } from "@sma1lboy/rove-daemon/client/daemon-process"
+import { restartDaemon } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import type { OpTable } from "../types.ts"
 
@@ -22,7 +22,7 @@ const realDeps: DevDeps = {
     await ensureGlobalRoveHooks({ quiet: true })
   },
   uninstallHooks: async () => {
-    const { activityHookAdapters } = await import("@sma1lboy/rove-core/engine/hook-adapter.ts")
+    const { activityHookAdapters } = await import("@sma1lboy/rove-core/engine/hooks/hook-adapter.ts")
     await Promise.all(
       activityHookAdapters().map(async (adapter) => {
         try {

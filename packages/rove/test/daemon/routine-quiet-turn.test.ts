@@ -1,8 +1,8 @@
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { DeliveriesStore } from "@sma1lboy/rove-daemon/daemon/deliveries-store"
-import { evaluateRunnability } from "@sma1lboy/rove-daemon/daemon/runnability"
+import { evaluateRunnability } from "@sma1lboy/rove-daemon/daemon/quota/runnability.ts"
+import { DeliveriesStore } from "@sma1lboy/rove-daemon/daemon/stores/deliveries-store.ts"
 import { describe, expect, it, vi } from "vitest"
 import { dispatch, fakeCtx } from "./handler-test-context.ts"
 

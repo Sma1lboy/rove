@@ -1,7 +1,7 @@
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import { roveApiInvocation } from "@sma1lboy/rove-core/engine/interactive-command.ts"
+import { roveApiInvocation } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import type { TaskStatus } from "@sma1lboy/rove-core/types/task.ts"
-import { deliveryFooter } from "@sma1lboy/rove-daemon/daemon/contracts"
+import { deliveryFooter } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { modPrompt } from "../runtime/mod-prompt.ts"
 import { type DeliveredPrompt, type PromptTarget, type VerbContext, promptMayHaveLanded } from "../verbs/types.ts"
 

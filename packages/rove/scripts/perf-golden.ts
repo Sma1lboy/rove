@@ -1,7 +1,7 @@
 import { mkdtempSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { setRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
+import { setRoveEnv } from "@sma1lboy/rove-daemon/compat-env.ts"
 
 const JSON_MODE = process.argv.includes("--json")
 const FAST = process.argv.includes("--fast")
@@ -82,9 +82,9 @@ function record(metric: keyof typeof GOLDEN, value: number, unit: string): void 
 }
 
 {
-  const { startDaemonServer } = await import("@sma1lboy/rove-daemon/daemon/server")
+  const { startDaemonServer } = await import("@sma1lboy/rove-daemon/daemon/runtime/server.ts")
   const { daemonRuntime } = await import("../src/core/daemon-runtime.ts")
-  const { RoveDaemonClient } = await import("@sma1lboy/rove-daemon/client")
+  const { RoveDaemonClient } = await import("@sma1lboy/rove-daemon/client/index.ts")
   const dir = mkdtempSync(join(tmpdir(), "rove-perf-daemon-"))
   const orch = {
     subscribeTasks: (listener: (snapshot: unknown[]) => void) => {

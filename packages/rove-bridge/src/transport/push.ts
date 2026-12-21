@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 import { existsSync, readFileSync } from "node:fs"
-import { AlertWatch, type TaskAlert, shouldAlert, silentAlert } from "@sma1lboy/rove-core/lib/notify-state.ts"
+import { AlertWatch, type TaskAlert, shouldAlert, silentAlert } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 import { writeOwnerOnly } from "../auth/web-password.ts"
 import type { Notice } from "../feeds/notices.ts"
 import { BridgeError, type TasksPayload } from "./protocol.ts"

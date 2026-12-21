@@ -1,5 +1,5 @@
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import type { RowStatusPayload } from "@sma1lboy/rove-daemon/daemon/row-status-store"
+import type { RowStatusPayload } from "@sma1lboy/rove-daemon/daemon/stores/row-status-store.ts"
 import { ApiError } from "../verbs/types.ts"
 import type { ActivityView } from "./activity-view.ts"
 

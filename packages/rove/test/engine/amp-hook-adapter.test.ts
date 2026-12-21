@@ -1,10 +1,10 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { AmpHookAdapter, ampPluginPath } from "@sma1lboy/rove-core/engine/amp-local/hook-adapter.ts"
-import { renderAmpPluginSource } from "@sma1lboy/rove-core/engine/amp-local/plugin-source.ts"
-import { engineResumeArgv } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
+import { AmpHookAdapter, ampPluginPath } from "@sma1lboy/rove-core/engine/adapters/amp-local/hook-adapter.ts"
+import { renderAmpPluginSource } from "@sma1lboy/rove-core/engine/adapters/amp-local/plugin-source.ts"
+import { engineResumeArgv } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { engineEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 type Handler = (event: unknown) => unknown

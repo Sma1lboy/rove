@@ -11,7 +11,7 @@ import {
   loadFrozenSessions,
   thawRing,
   thawSession,
-} from "@sma1lboy/rove-daemon/daemon/pty-freeze-store"
+} from "@sma1lboy/rove-daemon/daemon/pty/pty-freeze-store.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 let dir: string

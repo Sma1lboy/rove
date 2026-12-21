@@ -1,4 +1,4 @@
-import type { ToastOptions } from "@sma1lboy/rove-core/lib/notify-state.ts"
+import type { ToastOptions } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 import type { NotificationKind, NotificationsContext } from "../../context/notifications"
 import type { WorktreeGoneEvent } from "./use-workspace-selection"
 

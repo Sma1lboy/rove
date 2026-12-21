@@ -1,5 +1,5 @@
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
-import { argvHasFlag, hasHelpFlag, parseStrictInt } from "@sma1lboy/rove-core/lib/argv.ts"
+import { argvHasFlag, hasHelpFlag, parseStrictInt } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { type DiscoverResult, learnedFrom, sshServerIsWindows } from "@sma1lboy/rove-core/machines/discover.ts"
 import {
   type MachineConfig,

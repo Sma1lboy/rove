@@ -1,8 +1,8 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto"
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
-import { acquireSync, releaseSync } from "@sma1lboy/rove-daemon/daemon/lockfile"
-import { mcpTokenMatches } from "@sma1lboy/rove-daemon/mcp/token"
+import { acquireSync, releaseSync } from "@sma1lboy/rove-daemon/daemon/infra/lockfile.ts"
+import { mcpTokenMatches } from "@sma1lboy/rove-daemon/mcp/token.ts"
 
 export { mcpTokenMatches as tokenMatches }
 

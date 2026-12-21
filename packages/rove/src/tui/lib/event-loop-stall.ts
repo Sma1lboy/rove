@@ -1,4 +1,4 @@
-import { logClient } from "@sma1lboy/rove-daemon/client/client-log"
+import { logClient } from "@sma1lboy/rove-daemon/client/client-log.ts"
 
 export const STALL_HEARTBEAT_MS = 1000
 export const STALL_THRESHOLD_MS = 2000

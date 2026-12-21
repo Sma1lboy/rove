@@ -1,7 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process"
 import { existsSync } from "node:fs"
 import { type Interface, createInterface } from "node:readline"
-import { flagValue, switchFlag } from "@sma1lboy/rove-core/lib/argv.ts"
+import { flagValue, switchFlag } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { createDaemonReporter } from "../../hooks/daemon-reporter.ts"
 import { AcpClient } from "./client.ts"
 import { acpSessionFilePath, appendAcpTranscriptRecord } from "./history.ts"

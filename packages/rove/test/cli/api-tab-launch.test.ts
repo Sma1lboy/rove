@@ -1,14 +1,14 @@
 import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { saveModRegistry } from "@sma1lboy/rove-daemon/mods/registry"
+import { saveModRegistry } from "@sma1lboy/rove-daemon/mods/registry.ts"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 const host = vi.hoisted(() => ({
   calls: [] as Array<{ name: string; payload: Record<string, unknown> }>,
   editor: true,
 }))
-vi.mock("@sma1lboy/rove-core/lib/editor-launch.ts", () => ({
+vi.mock("@sma1lboy/rove-core/lib/node/editor-launch.ts", () => ({
   resolveEditorLaunch: async (_worktree: string, abs: string, line?: number) =>
     host.editor
       ? {
@@ -18,7 +18,7 @@ vi.mock("@sma1lboy/rove-core/lib/editor-launch.ts", () => ({
         }
       : null,
 }))
-vi.mock("@sma1lboy/rove-core/engine/hosted-session.ts", async (original) => ({
+vi.mock("@sma1lboy/rove-core/engine/session/hosted-session.ts", async (original) => ({
   ...(await original<object>()),
   ensureHostedSessionHost: async () => ({
     rpc: {
@@ -33,7 +33,7 @@ vi.mock("@sma1lboy/rove-core/engine/hosted-session.ts", async (original) => ({
   }),
 }))
 
-import { defaultApiRuntime } from "@sma1lboy/rove-api/cli/api/runtime.ts"
+import { defaultApiRuntime } from "@sma1lboy/rove-api/cli/api/runtime/runtime.ts"
 import type { TabsState } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { type TabsDaemon, tabsDaemon } from "./tabs-daemon-fake.ts"
 

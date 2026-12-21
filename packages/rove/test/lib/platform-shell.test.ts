@@ -1,4 +1,8 @@
-import { resolveLoginShell, resolveSessionShell, toPosixPath } from "@sma1lboy/rove-daemon/daemon/platform-shell"
+import {
+  resolveLoginShell,
+  resolveSessionShell,
+  toPosixPath,
+} from "@sma1lboy/rove-daemon/daemon/infra/platform-shell.js"
 import { describe, expect, test } from "vitest"
 
 const GIT_BASH = "C:\\Program Files\\Git\\bin\\bash.exe"

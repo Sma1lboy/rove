@@ -1,7 +1,7 @@
 import { execFile, spawnSync } from "node:child_process"
 import { existsSync, realpathSync } from "node:fs"
 import { promisify } from "node:util"
-import { pathIdentity, samePath } from "@sma1lboy/rove-daemon/path-identity"
+import { pathIdentity, samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { kvStatePath } from "../env.ts"
 import { recordSpawn } from "../lib/node/process/spawn-profile.ts"
 import { probeGitWorktree } from "./git-root-fs.ts"

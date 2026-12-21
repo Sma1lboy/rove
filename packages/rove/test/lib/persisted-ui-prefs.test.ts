@@ -11,7 +11,7 @@ vi.mock("../../src/tui/context/theme-core", () => ({
 }))
 
 const { defaultTransparentBackground, readPersistedUiPrefs } = await import(
-  "@sma1lboy/rove-core/lib/persisted-ui-prefs.ts"
+  "@sma1lboy/rove-core/lib/node/persisted-ui-prefs.ts"
 )
 
 const UNSET_TRANSPARENT = defaultTransparentBackground()

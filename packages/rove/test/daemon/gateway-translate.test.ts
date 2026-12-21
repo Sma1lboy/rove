@@ -5,7 +5,7 @@ import {
   openAiSseToAnthropicSse,
   openAiToAnthropicRequest,
   openAiToAnthropicResponse,
-} from "@sma1lboy/rove-daemon/gateway/translate"
+} from "@sma1lboy/rove-daemon/gateway/translate.ts"
 import { describe, expect, it } from "vitest"
 
 function streamFromChunks(chunks: readonly string[]): ReadableStream<Uint8Array> {

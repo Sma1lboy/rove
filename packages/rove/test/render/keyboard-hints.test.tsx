@@ -8,7 +8,7 @@ import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orc
 import { resetPrefixState } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
 import { PREFIX_GUIDE_DELAY_MS } from "@sma1lboy/rove-client/keys/prefix-hud.ts"
 import { PREFIX_TAP_PRESENTATION_KEY } from "@sma1lboy/rove-client/keys/prefix-tap-presentation.ts"
-import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
+import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import { useEffect } from "react"
 import { StatusKeyHintBar } from "../../src/tui-react/component/keyboard-hints"
 import { PrefixHud } from "../../src/tui-react/component/prefix-hud"

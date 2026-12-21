@@ -1,5 +1,5 @@
 import { ApiError, executeVerb, invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
-import { REMOTE_CALLER } from "@sma1lboy/rove-api/cli/api/types.ts"
+import { REMOTE_CALLER } from "@sma1lboy/rove-api/cli/api/verbs/types.ts"
 import { describe, expect, it } from "vitest"
 import { FakeClient, expectApiError, recordingTearDown, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
 

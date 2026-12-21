@@ -1,8 +1,8 @@
 /** @jsxImportSource @opentui/react */
 
 import { TextAttributes } from "@opentui/core"
-import { charWidth, displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
-import { truncateEndCells } from "@sma1lboy/rove-core/lib/truncate.ts"
+import { charWidth, displayWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
+import { truncateEndCells } from "@sma1lboy/rove-core/lib/pure/display/truncate.ts"
 import { useNotifications } from "../context/notifications"
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"

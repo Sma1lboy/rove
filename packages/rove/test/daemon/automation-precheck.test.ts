@@ -8,7 +8,7 @@ import {
   runAutomationPrecheck,
   tail,
   withWatchdog,
-} from "@sma1lboy/rove-daemon/daemon/automation-precheck"
+} from "@sma1lboy/rove-daemon/daemon/automations/automation-precheck.ts"
 import { describe, expect, it, vi } from "vitest"
 
 const CWD = process.cwd()

@@ -1,7 +1,7 @@
 import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
-import { pathSyntax } from "@sma1lboy/rove-daemon/path-identity"
+import { pathSyntax } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { tildify } from "./path-home"
 
 export function pathLeaf(p: string): string {

@@ -3,7 +3,7 @@ import { once } from "node:events"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry"
+import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry.ts"
 import { afterEach, expect, it } from "vitest"
 
 const WRITER = join(import.meta.dirname, "fixtures", "registry-writer.ts")

@@ -1,4 +1,4 @@
-import type { HostedSessionRpc } from "@sma1lboy/rove-core/engine/hosted-session.ts"
+import type { HostedSessionRpc } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { initialSplit, leaves, removeLeaf, renameLeaf, splitActive } from "@sma1lboy/rove-core/tabs/split-core.ts"
 import { type TabsRpc, patchTabSplit, readDaemonTabs } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { shellIdentityInput } from "@sma1lboy/rove-core/tabs/terminal-tab-spawn.ts"
@@ -11,8 +11,8 @@ import {
   tabPtyKeyFor,
 } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { readPersistedTerminalDefaultColors } from "@sma1lboy/rove-core/theme/terminal-colors.ts"
-import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/platform-shell"
-import type { PtyOpenResult } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { PtyOpenResult } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/infra/platform-shell.js"
 import { ApiError } from "../verbs/types.ts"
 import { killTaskSessions } from "./pty-delivery.ts"
 import { ensureHostFor, sessionFailed } from "./session-failed.ts"

@@ -1,4 +1,4 @@
-import { updaterShell } from "@sma1lboy/rove-core/lib/updater-shell.ts"
+import { updaterShell } from "@sma1lboy/rove-core/lib/node/process/updater-shell.ts"
 import {
   PACKAGE_NAME,
   UPDATE_COMMAND,

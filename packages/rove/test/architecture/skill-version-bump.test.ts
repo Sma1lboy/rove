@@ -2,7 +2,7 @@ import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { ROVE_SKILL_VERSION } from "@sma1lboy/rove-core/lib/skill-install.ts"
+import { ROVE_SKILL_VERSION } from "@sma1lboy/rove-core/lib/node/skill-install.ts"
 import { describe, expect, test } from "vitest"
 
 const ROOT = fileURLToPath(new URL("../../../../", import.meta.url))

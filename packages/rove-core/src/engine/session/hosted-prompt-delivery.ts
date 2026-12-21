@@ -1,5 +1,5 @@
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import type { PtyPeekResult } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { PtyPeekResult } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { engineSpec } from "../core/engine-spec.ts"
 import { withDeliveryLock } from "./delivery-lock.ts"
 import { pasteImages } from "./first-prompt.ts"

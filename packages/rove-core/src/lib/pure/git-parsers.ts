@@ -1,4 +1,4 @@
-export { parsePorcelainRows, unquoteGitPath } from "@sma1lboy/rove-daemon/daemon/git-porcelain"
+export { parsePorcelainRows, unquoteGitPath } from "@sma1lboy/rove-daemon/daemon/worktree/git-porcelain.ts"
 
 export interface NumstatRow {
   readonly path: string

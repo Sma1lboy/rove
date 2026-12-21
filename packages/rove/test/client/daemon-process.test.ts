@@ -11,8 +11,8 @@ import {
   resolveRoveSpawn,
   testDaemonResponds,
   tryAcquireSpawnLock,
-} from "@sma1lboy/rove-daemon/client/daemon-process"
-import { isProcessAlive, stopDaemonProcess } from "@sma1lboy/rove-daemon/daemon/lifecycle"
+} from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import { isProcessAlive, stopDaemonProcess } from "@sma1lboy/rove-daemon/daemon/runtime/lifecycle.ts"
 import { afterEach, describe, expect, it } from "vitest"
 
 const SOCK_DIR = process.platform === "darwin" ? "/tmp" : tmpdir()

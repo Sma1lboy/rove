@@ -1,6 +1,6 @@
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { drainWorktreePool } from "@sma1lboy/rove-core/orchestrator/worktree/pool.ts"
-import { tasksAtWorktreePath } from "@sma1lboy/rove-daemon/daemon/cwd-task"
+import { tasksAtWorktreePath } from "@sma1lboy/rove-daemon/daemon/worktree/cwd-task.ts"
 import { promptlessTasks } from "../review/list-filter.ts"
 import { readActivityRegistry } from "../tabs/activity-view.ts"
 import { ApiError, type VerbContext, type VerbSpec, splitDaemonCode } from "../verbs/types.ts"

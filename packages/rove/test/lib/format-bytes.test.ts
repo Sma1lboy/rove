@@ -1,4 +1,4 @@
-import { formatBytes } from "@sma1lboy/rove-core/lib/format-bytes.ts"
+import { formatBytes } from "@sma1lboy/rove-core/lib/pure/display/format-bytes.ts"
 import { describe, expect, test } from "vitest"
 
 describe("formatBytes", () => {

@@ -1,9 +1,9 @@
 /** @jsxImportSource @opentui/react */
 
 import type { TextareaRenderable } from "@opentui/core"
-import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
-import type { ChatForkPlan } from "@sma1lboy/rove-core/engine/session-handoff-plan.ts"
-import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
+import type { ChatForkPlan } from "@sma1lboy/rove-core/engine/session/session-handoff-plan.ts"
+import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { ALL_VENDORS, type VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { useEffect, useRef, useState } from "react"
 import { useT } from "../i18n"

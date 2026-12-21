@@ -1,7 +1,7 @@
 import { appendFile, mkdtemp, truncate, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { parseCodexTurns, readCodexTurns } from "@sma1lboy/rove-core/engine/codex-local/turns.ts"
+import { parseCodexTurns, readCodexTurns } from "@sma1lboy/rove-core/engine/adapters/codex-local/turns.ts"
 import { describe, expect, test } from "vitest"
 
 const SID = "01a060d6-aae5-7c90-91c0-d5f81da8f343"

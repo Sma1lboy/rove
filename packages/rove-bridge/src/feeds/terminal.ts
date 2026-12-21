@@ -1,13 +1,13 @@
-import { writeHostedPrompt } from "@sma1lboy/rove-core/engine/hosted-session.ts"
-import { reattachPtySession } from "@sma1lboy/rove-daemon/client/pty-reattach"
+import { writeHostedPrompt } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
+import { reattachPtySession } from "@sma1lboy/rove-daemon/client/pty-reattach.ts"
 import type {
   PtyDataEventPayload,
   PtyExitEventPayload,
   PtyOpenResult,
   PtyPeekResult,
   PtySizeEventPayload,
-} from "@sma1lboy/rove-daemon/daemon/protocol"
-import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty-host"
+} from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
 import { tracePerf } from "../ops/session/swr-cache.ts"
 import { BridgeError, pushEvent } from "../transport/protocol.ts"
 import { TermFlow } from "./terminal-flow.ts"

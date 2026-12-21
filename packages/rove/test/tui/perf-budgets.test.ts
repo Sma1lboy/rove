@@ -5,7 +5,7 @@ beforeAll(() => {
   return () => vi.unstubAllEnvs()
 })
 import { type Binding, type RegisteredBinding, dispatchKeyEvent } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
-import { computeNextAllowedAt, shouldPoll } from "@sma1lboy/rove-core/lib/poll-scheduling.ts"
+import { computeNextAllowedAt, shouldPoll } from "@sma1lboy/rove-core/lib/node/process/poll-scheduling.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { breathGlyph } from "../../src/tui/lib/breathe"

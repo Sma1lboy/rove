@@ -4,7 +4,7 @@ import {
   describeTierBlock,
   readAutoRoutingTable,
   tierBlock,
-} from "@sma1lboy/rove-core/engine/auto-routing.ts"
+} from "@sma1lboy/rove-core/engine/routing/auto-routing.ts"
 import { describe, expect, it } from "vitest"
 
 const from = (state: Record<string, unknown>) => (key: string) => state[key]

@@ -1,4 +1,4 @@
-import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { describe, expect, it } from "vitest"
 
 describe("userFacingErrorMessage", () => {

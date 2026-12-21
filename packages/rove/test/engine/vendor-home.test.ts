@@ -4,7 +4,7 @@ import {
   copilotConfigPath,
   kimiCredentialsPath,
   vendorConfigHome,
-} from "@sma1lboy/rove-core/engine/vendor-home.ts"
+} from "@sma1lboy/rove-core/engine/core/vendor-home.ts"
 import { describe, expect, it } from "vitest"
 
 const deps = (env: Record<string, string> = {}, home = "/home/u") => ({

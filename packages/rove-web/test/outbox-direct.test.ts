@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
-import { parseJsonl as claude } from "@sma1lboy/rove-core/engine/claude-code-local/history-parse.ts"
-import { normalizeCodexContent } from "@sma1lboy/rove-core/engine/codex-local/normalize.ts"
+import { parseJsonl as claude } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history-parse.ts"
+import { normalizeCodexContent } from "@sma1lboy/rove-core/engine/adapters/codex-local/normalize.ts"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { t } from "../src/i18n/index.ts"

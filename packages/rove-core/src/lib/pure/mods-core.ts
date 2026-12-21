@@ -1,6 +1,6 @@
-import type { ModNode, ModPaneView } from "@sma1lboy/rove-daemon/mods/mod-tree"
+import type { ModNode, ModPaneView } from "@sma1lboy/rove-daemon/mods/mod-tree.ts"
 
-export { type ModNode, type ModPaneView, type ModTone, parseModUiPayload } from "@sma1lboy/rove-daemon/mods/mod-tree"
+export { type ModNode, type ModPaneView, type ModTone, parseModUiPayload } from "@sma1lboy/rove-daemon/mods/mod-tree.ts"
 
 export interface ModControlRef {
   readonly kind: "button" | "input" | "menu"

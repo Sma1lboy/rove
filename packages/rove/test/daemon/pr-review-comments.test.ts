@@ -2,9 +2,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { MAX_THREADS, readReviewComments } from "@sma1lboy/rove-daemon/daemon/pr-review-comments"
-import { frameToLine } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { frameToLine } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { MAX_THREADS, readReviewComments } from "@sma1lboy/rove-daemon/daemon/pr/pr-review-comments.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 function thread(over: Record<string, unknown> = {}) {

@@ -1,5 +1,5 @@
 import type { ExecHost, ExecResult } from "@sma1lboy/rove-core/exec/exec-host.ts"
-import { READ_ONLY_GIT_ENV } from "@sma1lboy/rove-core/lib/git-env.ts"
+import { READ_ONLY_GIT_ENV } from "@sma1lboy/rove-core/lib/node/process/git-env.ts"
 import { landTask } from "@sma1lboy/rove-core/orchestrator/land.ts"
 import type { WorktreeExecDeps } from "@sma1lboy/rove-core/orchestrator/worktree/exec-deps.ts"
 import { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"

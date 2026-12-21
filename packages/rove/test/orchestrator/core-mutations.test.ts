@@ -11,7 +11,7 @@ import {
 import { TaskIndexStore } from "@sma1lboy/rove-core/orchestrator/index/store.ts"
 import type { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
 import type { TaskPRStatus } from "@sma1lboy/rove-core/types/task.ts"
-import { SESSION_PR_CAP } from "@sma1lboy/rove-daemon/daemon/session-prs"
+import { SESSION_PR_CAP } from "@sma1lboy/rove-daemon/daemon/pr/session-prs.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 let home: string

@@ -1,4 +1,4 @@
-import { unquoteGitPath } from "@sma1lboy/rove-core/lib/git-parsers.ts"
+import { unquoteGitPath } from "@sma1lboy/rove-core/lib/pure/git-parsers.ts"
 import { runWorktreeGit } from "@sma1lboy/rove-core/worktree/content.ts"
 import type { Row } from "./rows"
 

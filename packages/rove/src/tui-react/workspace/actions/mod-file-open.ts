@@ -1,7 +1,7 @@
 import { basename } from "node:path"
-import { roveCliInvocation } from "@sma1lboy/rove-core/lib/invocation.ts"
-import { spawnDetached } from "@sma1lboy/rove-core/lib/spawn-detached.ts"
-import { findFileHandler } from "@sma1lboy/rove-daemon/mods/settings-env"
+import { roveCliInvocation } from "@sma1lboy/rove-core/lib/node/process/invocation.ts"
+import { spawnDetached } from "@sma1lboy/rove-core/lib/node/process/spawn-detached.ts"
+import { findFileHandler } from "@sma1lboy/rove-daemon/mods/settings-env.ts"
 
 export function tryModFileOpen(absPath: string): boolean {
   let handler: { qualifiedAction: string } | null = null

@@ -4,7 +4,7 @@ import {
   entryClients,
   groupReleaseNotes,
   stripEntryClientTag,
-} from "@sma1lboy/rove-core/lib/release-note-clients.ts"
+} from "@sma1lboy/rove-core/lib/pure/release-note-clients.ts"
 import { describe, expect, test } from "vitest"
 
 const PR =

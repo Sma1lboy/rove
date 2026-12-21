@@ -5,10 +5,13 @@ import {
   findRolloutFile,
   latestTranscriptMtimeForWorktree,
   listSessionIdsForWorktree,
-} from "@sma1lboy/rove-core/engine/codex-local/history.ts"
-import { normalizeCodexContent } from "@sma1lboy/rove-core/engine/codex-local/normalize.ts"
-import { isSyntheticCodexUserRow, visibleCodexUserText } from "@sma1lboy/rove-core/engine/codex-local/synthetic.ts"
-import { codexUsageToSnapshot } from "@sma1lboy/rove-core/engine/codex-local/usage.ts"
+} from "@sma1lboy/rove-core/engine/adapters/codex-local/history.ts"
+import { normalizeCodexContent } from "@sma1lboy/rove-core/engine/adapters/codex-local/normalize.ts"
+import {
+  isSyntheticCodexUserRow,
+  visibleCodexUserText,
+} from "@sma1lboy/rove-core/engine/adapters/codex-local/synthetic.ts"
+import { codexUsageToSnapshot } from "@sma1lboy/rove-core/engine/adapters/codex-local/usage.ts"
 import { describe, expect, it } from "vitest"
 
 describe("normalizeCodexContent", () => {

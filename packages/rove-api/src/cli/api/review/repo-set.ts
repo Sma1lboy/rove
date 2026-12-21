@@ -1,8 +1,8 @@
-import { errorMessage, isDiskFull } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { errorMessage, isDiskFull } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { cloneDirFor, cloneRepo, parseRepoRef } from "@sma1lboy/rove-core/machines/repo-ref.ts"
 import { addSavedRepo, isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos.ts"
-import { samePath } from "@sma1lboy/rove-daemon/path-identity"
-import { MULTI_REPO_CAP, repoNameOf, uniqueRepoName } from "@sma1lboy/rove-daemon/task-tree"
+import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
+import { MULTI_REPO_CAP, repoNameOf, uniqueRepoName } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { ApiError, type VerbContext, helpStep } from "../verbs/types.ts"
 import { resolveLocalRepo } from "../verbs/verbs-repo-match.ts"
 

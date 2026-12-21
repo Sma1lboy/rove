@@ -1,4 +1,4 @@
-import { approveCodex, createCodexNotifier } from "@sma1lboy/rove-core/engine/codex-local/headless.ts"
+import { approveCodex, createCodexNotifier } from "@sma1lboy/rove-core/engine/adapters/codex-local/headless.ts"
 import { expect, it } from "vitest"
 
 function record() {

@@ -1,6 +1,6 @@
-import type { PtyChild, PtyDriver, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty-driver"
-import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty-host"
-import type { PtySessionEndInfo } from "@sma1lboy/rove-daemon/daemon/pty-observability"
+import type { PtyChild, PtyDriver, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty/pty-driver.ts"
+import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
+import type { PtySessionEndInfo } from "@sma1lboy/rove-daemon/daemon/pty/pty-observability.ts"
 import { describe, expect, it } from "vitest"
 
 class FakeChild {

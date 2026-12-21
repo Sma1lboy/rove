@@ -1,4 +1,4 @@
-import { type DotLook, STEP_MS, waitingDips } from "@sma1lboy/rove-core/lib/status-dots.ts"
+import { type DotLook, STEP_MS, waitingDips } from "@sma1lboy/rove-core/lib/pure/display/status-dots.ts"
 
 const ALL = [0, 1, 2, 3, 4, 5] as const
 const SETTLED: Readonly<Record<"paused" | "error" | "done", readonly number[]>> = {

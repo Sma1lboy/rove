@@ -1,6 +1,6 @@
-import { availableEngineIds } from "@sma1lboy/rove-core/engine/account-detect.ts"
+import { availableEngineIds } from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { addSavedRepo, getSavedRepos, resolveMainRepoRoot } from "@sma1lboy/rove-core/state/repos.ts"
 import type { EnginePick } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
 import { DEFAULT_TASK_VENDOR, type VendorId } from "@sma1lboy/rove-core/types/task.ts"

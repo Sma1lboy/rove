@@ -1,5 +1,5 @@
 import { join } from "node:path"
-import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
+import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
 import { vendorConfigHome } from "../../core/vendor-home.ts"
 import { type EngineSessionRef, sessionRefFromPayload } from "../../hooks/hook-adapter-base.ts"
 import { JsonHookAdapter } from "../../hooks/json-hook-adapter.ts"

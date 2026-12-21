@@ -1,5 +1,5 @@
 import type { RelayAuthorize } from "@sma1lboy/rove-core/machines/relay/host.ts"
-import { isChannelName } from "@sma1lboy/rove-daemon/daemon/channels"
+import { isChannelName } from "@sma1lboy/rove-daemon/daemon/contracts/channels.ts"
 import { deniedClasses } from "../cli/api/inbound.ts"
 
 const DAEMON: Readonly<Record<string, string>> = {

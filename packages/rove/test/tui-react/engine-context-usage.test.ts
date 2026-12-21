@@ -2,13 +2,13 @@ import { daemonRuntime } from "@/core/daemon-runtime"
 import type { EngineContextSnapshot } from "@sma1lboy/rove-core/types/engine.ts"
 import { describe, expect, test, vi } from "vitest"
 
-vi.mock("@sma1lboy/rove-core/engine/registry.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/engine/registry.ts")>()
+vi.mock("@sma1lboy/rove-core/engine/core/registry.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/engine/core/registry.ts")>()
   return { ...actual, protocolEntry: vi.fn(actual.protocolEntry) }
 })
 
 async function narrow(snapshot: EngineContextSnapshot | undefined) {
-  const { protocolEntry } = await import("@sma1lboy/rove-core/engine/registry.ts")
+  const { protocolEntry } = await import("@sma1lboy/rove-core/engine/core/registry.ts")
   vi.mocked(protocolEntry).mockReturnValueOnce({
     history: { readUsageSnapshot: async () => snapshot },
   } as unknown as ReturnType<typeof protocolEntry>)

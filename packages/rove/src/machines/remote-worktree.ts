@@ -2,7 +2,7 @@ import { type DiffScope, type WorktreeDiff, diffRowsIn } from "@sma1lboy/rove-cl
 import { forwardVerb, requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
 import type { StatusEntry } from "@sma1lboy/rove-core/worktree/git-status.ts"
 import type { PreviewData } from "@sma1lboy/rove-core/worktree/preview-core.ts"
-import type { ApiParams } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { ApiParams } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 
 async function remoteVerb<T>(alias: string, verb: string, params: ApiParams): Promise<T> {
   const envelope = await forwardVerb(requireMachine(alias), verb, params)

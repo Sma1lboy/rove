@@ -3,9 +3,12 @@ import {
   findLatestRolloutForWorktree,
   findRolloutFile,
   listSessionIdsForWorktree,
-} from "@sma1lboy/rove-core/engine/codex-local/history.ts"
-import { MAX_JSONL_LINE_CHARS } from "@sma1lboy/rove-core/engine/file-bounds.ts"
-import { CodexTurnDetector, latestCodexCompletionMarkerFromJsonl } from "@sma1lboy/rove-core/engine/turn-detector.ts"
+} from "@sma1lboy/rove-core/engine/adapters/codex-local/history.ts"
+import { MAX_JSONL_LINE_CHARS } from "@sma1lboy/rove-core/engine/history/file-bounds.ts"
+import {
+  CodexTurnDetector,
+  latestCodexCompletionMarkerFromJsonl,
+} from "@sma1lboy/rove-core/engine/hooks/turn-detector.ts"
 import { describe, expect, it } from "vitest"
 
 function store(count: number) {

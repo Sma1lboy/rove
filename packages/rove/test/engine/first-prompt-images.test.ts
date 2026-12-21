@@ -1,9 +1,9 @@
 import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { writeHostedPrompt } from "@sma1lboy/rove-core/engine/hosted-session.ts"
-import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session-launch.ts"
-import { appendAttachmentRefs, stagePromptImage } from "@sma1lboy/rove-core/lib/attachments.ts"
+import { writeHostedPrompt } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
+import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
+import { appendAttachmentRefs, stagePromptImage } from "@sma1lboy/rove-core/lib/node/attachments.ts"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 
 let home: string

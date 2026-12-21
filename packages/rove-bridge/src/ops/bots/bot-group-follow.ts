@@ -2,7 +2,7 @@ import { readBoard, recordHandoff, sentAlready } from "@sma1lboy/rove-core/bots/
 import { declineOffer, takeOffer } from "@sma1lboy/rove-core/bots/group-offer.ts"
 import { readMessage, readThread } from "@sma1lboy/rove-core/bots/group-store.ts"
 import type { GroupHandoff } from "@sma1lboy/rove-core/bots/group.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import { absPath, flag, oneOf, optText, taskId, text } from "../args.ts"
 import type { Args, OpTable } from "../types.ts"

@@ -1,8 +1,8 @@
 import { discoverSessionId, engineSessionExists } from "@/engine/session-discovery"
 import { deriveTitleFromSessionId } from "@/monitor/auto-title"
-import { protocolSpec } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { engineSessionIdFromTitle } from "@sma1lboy/rove-core/engine/registry.ts"
-import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/task-transcript.ts"
+import { protocolSpec } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { engineSessionIdFromTitle } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/history/task-transcript.ts"
 import {
   type EngineTab,
   type TabsState,

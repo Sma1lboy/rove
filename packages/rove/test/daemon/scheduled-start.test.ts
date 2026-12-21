@@ -1,9 +1,9 @@
-import type { DaemonTask } from "@sma1lboy/rove-daemon/daemon/contracts"
+import type { DaemonTask } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import {
   type ScheduledStartDeps,
   dueScheduledStarts,
   startScheduledNow,
-} from "@sma1lboy/rove-daemon/daemon/scheduled-start"
+} from "@sma1lboy/rove-daemon/daemon/quota/scheduled-start.ts"
 import { describe, expect, it, vi } from "vitest"
 
 const NOW = Date.parse("2026-11-06T22:00:00.000Z")

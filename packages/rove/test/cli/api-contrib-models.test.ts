@@ -2,12 +2,12 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
-import { withEngineModel } from "@sma1lboy/rove-core/engine/interactive-command.ts"
+import { withEngineModel } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { FakeClient, openedTab, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
 
-vi.mock("@sma1lboy/rove-core/engine/model-lists.ts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@sma1lboy/rove-core/engine/model-lists.ts")>()),
+vi.mock("@sma1lboy/rove-core/engine/routing/model-lists.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@sma1lboy/rove-core/engine/routing/model-lists.ts")>()),
   listPiModels: async () => [],
   listOmpModels: async () => [],
 }))

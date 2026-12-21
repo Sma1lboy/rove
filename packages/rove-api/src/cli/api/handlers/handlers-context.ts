@@ -1,5 +1,5 @@
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import type { AttentionInboxItem, Gate } from "@sma1lboy/rove-daemon/daemon/contracts"
+import type { AttentionInboxItem, Gate } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { promptlessTasks } from "../review/list-filter.ts"
 import {
   type ActivityEntry,

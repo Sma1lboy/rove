@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs"
 import { dirname } from "node:path"
-import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
+import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { type FlatHookFormat, mergeFlatHooks, parseFlatHooks } from "./flat-hooks.ts"
 import { type EngineHookAdapter, type EngineSessionRef, sessionRefFromPayload } from "./hook-adapter-base.ts"

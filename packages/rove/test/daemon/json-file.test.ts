@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, readdir, stat } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { writeJsonAtomic } from "@sma1lboy/rove-daemon/daemon/json-file"
+import { writeJsonAtomic } from "@sma1lboy/rove-daemon/daemon/infra/json-file.ts"
 import { describe, expect, it } from "vitest"
 
 describe("writeJsonAtomic", () => {

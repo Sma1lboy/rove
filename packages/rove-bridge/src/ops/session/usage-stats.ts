@@ -1,5 +1,5 @@
 import { join } from "node:path"
-import { engineUsageLogs } from "@sma1lboy/rove-core/engine/registry.ts"
+import { engineUsageLogs } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { roveStateDir } from "@sma1lboy/rove-core/env.ts"
 import { UsageLedger, type UsageLedgerSnapshot, WINDOW_DAYS } from "@sma1lboy/rove-core/usage-stats/ledger.ts"
 import { PRICES_AS_OF, PRICE_SOURCES } from "@sma1lboy/rove-core/usage-stats/prices.ts"

@@ -1,4 +1,4 @@
-import { type ConnectorSent, readSentLine } from "@sma1lboy/rove-core/lib/connector-sent.ts"
+import { type ConnectorSent, readSentLine } from "@sma1lboy/rove-core/lib/pure/connector-sent.ts"
 import { flag, heredoc } from "../mods/rove-api-brief.ts"
 
 export type ConnectorReply = ConnectorSent

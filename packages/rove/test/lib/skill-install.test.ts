@@ -18,7 +18,7 @@ import {
   parseSkillVersion,
   skillOverview,
   skillTargets,
-} from "@sma1lboy/rove-core/lib/skill-install.ts"
+} from "@sma1lboy/rove-core/lib/node/skill-install.ts"
 
 let fx: ReturnType<typeof skillHomeFixture>
 beforeEach(() => {

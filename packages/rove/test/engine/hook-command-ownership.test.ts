@@ -1,11 +1,11 @@
-import { mergeWorktreeSyncHook } from "@sma1lboy/rove-core/engine/claude-code-local/hook-adapter.ts"
+import { mergeWorktreeSyncHook } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/hook-adapter.ts"
 import {
   hasRoveActivityHooks,
   mergeActivityHooks,
   removeWorktreeWatchHook,
-} from "@sma1lboy/rove-core/engine/json-hooks.ts"
-import { quoteShellArgv } from "@sma1lboy/rove-core/lib/shell-command.ts"
-import { LEGACY_PRE_RENAME_RUNTIME_NAME as OLD } from "@sma1lboy/rove-daemon/daemon/pre-rename-runtime"
+} from "@sma1lboy/rove-core/engine/hooks/json-hooks.ts"
+import { quoteShellArgv } from "@sma1lboy/rove-core/lib/pure/shell-command.ts"
+import { LEGACY_PRE_RENAME_RUNTIME_NAME as OLD } from "@sma1lboy/rove-daemon/daemon/infra/pre-rename-runtime.ts"
 import { describe, expect, it } from "vitest"
 
 const events = [{ event: "Stop", verb: "turn-complete" }] as const

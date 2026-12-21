@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
-import { DELIVERY_SUMMARY_MAX_CHARS } from "@sma1lboy/rove-daemon/daemon/contracts"
+import { DELIVERY_SUMMARY_MAX_CHARS } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { FakeClient, expectApiError, recordingDelivery, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
 

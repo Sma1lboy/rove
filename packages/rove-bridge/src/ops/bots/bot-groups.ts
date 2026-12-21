@@ -56,7 +56,7 @@ import {
 } from "@sma1lboy/rove-core/bots/group.ts"
 import { BOT_CONNECTOR, botLook, getBot } from "@sma1lboy/rove-core/bots/store.ts"
 import { promptAttachmentsDir } from "@sma1lboy/rove-core/env.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import { taskId, text } from "../args.ts"
 import type { Args, BridgeApi, OpTable } from "../types.ts"

@@ -1,13 +1,16 @@
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { type ActivityObserverIo, startActivityObserver } from "@sma1lboy/rove-daemon/daemon/activity-observer"
-import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity-registry"
-import { resolvePtyOwner } from "@sma1lboy/rove-daemon/daemon/cwd-task"
-import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
-import { programStatusActivity } from "@sma1lboy/rove-daemon/daemon/program-status-activity"
-import { recordPtyExit } from "@sma1lboy/rove-daemon/daemon/pty-exit-store"
-import { startPtyExitWatch } from "@sma1lboy/rove-daemon/daemon/pty-exit-watch"
+import {
+  type ActivityObserverIo,
+  startActivityObserver,
+} from "@sma1lboy/rove-daemon/daemon/activity/activity-observer.ts"
+import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity/activity-registry.ts"
+import { programStatusActivity } from "@sma1lboy/rove-daemon/daemon/activity/program-status-activity.ts"
+import { recordPtyExit } from "@sma1lboy/rove-daemon/daemon/pty/pty-exit-store.ts"
+import { startPtyExitWatch } from "@sma1lboy/rove-daemon/daemon/pty/pty-exit-watch.ts"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
+import { resolvePtyOwner } from "@sma1lboy/rove-daemon/daemon/worktree/cwd-task.ts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const tasks = [

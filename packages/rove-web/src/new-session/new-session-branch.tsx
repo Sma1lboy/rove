@@ -1,4 +1,4 @@
-import { filterBranches } from "@sma1lboy/rove-core/lib/branch-match.ts"
+import { filterBranches } from "@sma1lboy/rove-core/lib/pure/branch-match.ts"
 import { useState } from "react"
 import { t } from "../i18n/index.ts"
 import { ComposerToggle } from "../ui/chat/composer-toggle.tsx"

@@ -3,7 +3,7 @@ import { locale } from "../src/i18n/index.ts"
 import { roveApiBrief } from "../src/mods/rove-api-brief.ts"
 
 const registry = (path: string): Promise<Record<string, unknown>> => import(path)
-const { API_VERBS } = (await registry("@sma1lboy/rove-api/cli/api/verbs.ts")) as { API_VERBS: readonly string[] }
+const { API_VERBS } = (await registry("@sma1lboy/rove-api/cli/api/verbs/verbs.ts")) as { API_VERBS: readonly string[] }
 const { SUBCOMMAND_VERBS } = (await registry("@sma1lboy/rove-api/cli/subcommands.ts")) as {
   SUBCOMMAND_VERBS: Readonly<Record<string, readonly string[]>>
 }

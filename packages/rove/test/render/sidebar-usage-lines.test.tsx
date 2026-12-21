@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 import { expect, test } from "bun:test"
 import type { UsageSnapshotMap } from "@sma1lboy/rove-client/client/remote-orchestrator-payloads.ts"
-import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
+import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import { patchStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { SidebarUsageLines } from "../../src/tui-react/panes/sidebar/usage-lines"
 import { isolateHome, renderComponent } from "./harness"

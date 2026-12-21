@@ -1,4 +1,4 @@
-import type { EngineQuotaAccount, EngineQuotaUsage } from "@sma1lboy/rove-daemon/daemon/contracts"
+import type { EngineQuotaAccount, EngineQuotaUsage } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import type { VendorId } from "../../types/vendor.ts"
 import { claudeQuotaEnabled } from "../adapters/claude-code-local/quota.ts"
 import { engineEntry } from "../core/registry.ts"

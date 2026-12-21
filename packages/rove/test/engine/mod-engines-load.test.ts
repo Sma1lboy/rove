@@ -1,10 +1,10 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { clearModEngines } from "@sma1lboy/rove-core/engine/contrib-engines.ts"
-import { loadModEngines } from "@sma1lboy/rove-core/engine/mod-engines.ts"
-import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
-import { saveModRegistry } from "@sma1lboy/rove-daemon/mods/registry"
+import { clearModEngines } from "@sma1lboy/rove-core/engine/core/contrib-engines.ts"
+import { engineEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import { loadModEngines } from "@sma1lboy/rove-core/engine/routing/mod-engines.ts"
+import { saveModRegistry } from "@sma1lboy/rove-daemon/mods/registry.ts"
 import { afterEach, describe, expect, it } from "vitest"
 
 const dirs: string[] = []

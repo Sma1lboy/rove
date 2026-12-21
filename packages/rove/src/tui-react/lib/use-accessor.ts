@@ -1,4 +1,4 @@
-import type { ReadableState } from "@sma1lboy/rove-core/lib/external-store.ts"
+import type { ReadableState } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import { useSyncExternalStore } from "react"
 
 export function useAccessor<T>(state: ReadableState<T>): T {

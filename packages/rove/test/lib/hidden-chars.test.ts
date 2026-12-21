@@ -1,4 +1,4 @@
-import { stripHiddenChars } from "@sma1lboy/rove-core/lib/hidden-chars.ts"
+import { stripHiddenChars } from "@sma1lboy/rove-core/lib/pure/display/hidden-chars.ts"
 import { expect, test } from "vitest"
 
 test("visible text that only looks unusual comes through untouched", () => {

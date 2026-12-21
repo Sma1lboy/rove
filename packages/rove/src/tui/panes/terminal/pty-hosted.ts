@@ -1,8 +1,8 @@
-import { pastePromptWhenEngineUp } from "@sma1lboy/rove-core/engine/hosted-session.ts"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { logClientError } from "@sma1lboy/rove-daemon/client/client-log"
-import { reattachPtySession } from "@sma1lboy/rove-daemon/client/pty-reattach"
-import { PTY_WRITE_FAILED, type PtyOpenResult } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { pastePromptWhenEngineUp } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
+import { logClientError } from "@sma1lboy/rove-daemon/client/client-log.ts"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { reattachPtySession } from "@sma1lboy/rove-daemon/client/pty-reattach.ts"
+import { PTY_WRITE_FAILED, type PtyOpenResult } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { SerializeAddon } from "@xterm/addon-serialize"
 import {
   getMachinePtyClient,

@@ -3,7 +3,7 @@ import {
   isNarrowWidth,
   narrowSurface,
   setNarrowBreakpoint,
-} from "@sma1lboy/rove-core/lib/narrow-mode.ts"
+} from "@sma1lboy/rove-core/lib/pure/display/narrow-mode.ts"
 import { afterEach, describe, expect, it } from "vitest"
 
 describe("isNarrowWidth", () => {

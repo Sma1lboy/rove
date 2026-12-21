@@ -4,13 +4,13 @@ import { TaskIndexStore } from "@sma1lboy/rove-core/orchestrator/index/store.ts"
 import { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
 import { isHomeDir } from "@sma1lboy/rove-core/state/project-eligibility.ts"
 import { backfillSavedReposFromProjects, removeSavedRepo, storedRepos } from "@sma1lboy/rove-core/state/repos.ts"
-import { readRoveHomeDirEnv } from "@sma1lboy/rove-daemon/compat-env"
-import { teardownScope } from "@sma1lboy/rove-daemon/daemon/pty-alias"
+import { readRoveHomeDirEnv } from "@sma1lboy/rove-daemon/compat-env.ts"
+import { teardownScope } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
 import {
   auditDeletionBranchKept,
   auditDeletionResidue,
   auditDeletionSalvaged,
-} from "@sma1lboy/rove-daemon/daemon/task-deletion-audit"
+} from "@sma1lboy/rove-daemon/daemon/tasks/task-deletion-audit.ts"
 import { tearDownTaskSessionAdapter } from "./daemon-session-adapter.ts"
 
 export interface RoveCoreOptions {

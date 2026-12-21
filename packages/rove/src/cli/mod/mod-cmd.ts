@@ -3,13 +3,13 @@ import { failureHint } from "../../lib/failure-hint"
 import { spawnSync } from "node:child_process"
 import { readFileSync, rmSync } from "node:fs"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
-import { flagValue } from "@sma1lboy/rove-core/lib/argv.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { flagValue } from "@sma1lboy/rove-core/lib/pure/argv.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { updateModRegistry } from "@sma1lboy/rove-core/state/mod-registry.ts"
-import { defaultDaemonSocketPath } from "@sma1lboy/rove-daemon/daemon/paths"
-import { type BuiltinModId, isBuiltinModId } from "@sma1lboy/rove-daemon/mods/builtin-mods"
-import { buildModEnv } from "@sma1lboy/rove-daemon/mods/env"
+import { defaultDaemonSocketPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import { type BuiltinModId, isBuiltinModId } from "@sma1lboy/rove-daemon/mods/builtin-mods.ts"
+import { buildModEnv } from "@sma1lboy/rove-daemon/mods/env.ts"
 import {
   type ModManifest,
   type ModPlatform,
@@ -17,10 +17,10 @@ import {
   qualifiedActionId,
   readModManifest,
   supportsPlatform,
-} from "@sma1lboy/rove-daemon/mods/manifest"
-import { modCheckoutDir, modConfigDir, modLogPath } from "@sma1lboy/rove-daemon/mods/mod-paths"
-import { buildPaneArgv } from "@sma1lboy/rove-daemon/mods/pane-command"
-import { type ModRegistryEntry, loadModRegistry, removeModEntry } from "@sma1lboy/rove-daemon/mods/registry"
+} from "@sma1lboy/rove-daemon/mods/manifest.ts"
+import { modCheckoutDir, modConfigDir, modLogPath } from "@sma1lboy/rove-daemon/mods/mod-paths.ts"
+import { buildPaneArgv } from "@sma1lboy/rove-daemon/mods/pane-command.ts"
+import { type ModRegistryEntry, loadModRegistry, removeModEntry } from "@sma1lboy/rove-daemon/mods/registry.ts"
 import { resolveModBinPath } from "./mod-bin-path.ts"
 import { builtinModRows, setBuiltinMod } from "./mod-builtin.ts"
 import { ModCliError, installMod, linkMod } from "./mod-install.ts"

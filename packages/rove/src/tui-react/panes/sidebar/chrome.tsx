@@ -1,8 +1,8 @@
 /** @jsxImportSource @opentui/react */
 
 import { MouseButton, TextAttributes } from "@opentui/core"
-import { charWidth, displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
-import { truncateEndCells } from "@sma1lboy/rove-core/lib/truncate.ts"
+import { charWidth, displayWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
+import { truncateEndCells } from "@sma1lboy/rove-core/lib/pure/display/truncate.ts"
 import { useState } from "react"
 import type { SidebarNav } from "../../../tui/panes/sidebar/nav-core"
 import { ShortcutRevealBadge } from "../../component/shortcut-reveal"

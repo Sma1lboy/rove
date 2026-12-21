@@ -1,6 +1,6 @@
-import type { AutomationRun } from "@sma1lboy/rove-daemon/daemon/contracts"
-import type { Delivery } from "@sma1lboy/rove-daemon/daemon/delivery-contracts"
-import { lastRoutineFailure } from "@sma1lboy/rove-daemon/daemon/delivery-ops"
+import type { AutomationRun } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import type { Delivery } from "@sma1lboy/rove-daemon/daemon/contracts/delivery-contracts.ts"
+import { lastRoutineFailure } from "@sma1lboy/rove-daemon/daemon/stores/delivery-ops.ts"
 import { describe, expect, it } from "vitest"
 
 const run = (n: number, fields: Partial<AutomationRun>): AutomationRun => ({

@@ -1,7 +1,7 @@
 import { describe, expect, mock, test } from "bun:test"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import { createBridgeApi } from "../src/ops/api.ts"
 
 describe("a request made while the daemon is restarting", () => {

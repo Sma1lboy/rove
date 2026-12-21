@@ -4,9 +4,9 @@ import { isGitRepo, isRemoteRepoKey, resolveMainRepoRoot } from "@sma1lboy/rove-
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import type { Task, TaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
-import type { SpawnChildInput } from "@sma1lboy/rove-daemon/daemon/child-contracts"
-import type { TaskDispatcher } from "@sma1lboy/rove-daemon/daemon/contracts"
-import { gitRepoOf, lineageRootId, taskCwd } from "@sma1lboy/rove-daemon/task-tree"
+import type { SpawnChildInput } from "@sma1lboy/rove-daemon/daemon/contracts/child-contracts.ts"
+import type { TaskDispatcher } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import { gitRepoOf, lineageRootId, taskCwd } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { canonPath } from "./core-helpers.ts"
 import type { CreateTaskInput } from "./create-task-input.ts"
 import {

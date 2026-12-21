@@ -1,5 +1,5 @@
 import { descendantIds, loopsBack } from "@sma1lboy/rove-client/sidebar/tree-relations.ts"
-import { fuzzyMatch } from "@sma1lboy/rove-core/lib/fuzzy.ts"
+import { fuzzyMatch } from "@sma1lboy/rove-core/lib/pure/display/fuzzy.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"

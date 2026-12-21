@@ -1,4 +1,4 @@
-import type { ChatTabTurnState } from "@sma1lboy/rove-core/engine/turn-detector.ts"
+import type { ChatTabTurnState } from "@sma1lboy/rove-core/engine/hooks/turn-detector.ts"
 
 export const ACTIVITY_POLL_MIN_MS = 2500
 export const ACTIVITY_POLL_MAX_MS = 20000

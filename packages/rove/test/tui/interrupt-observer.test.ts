@@ -1,4 +1,4 @@
-import { engineTitleTurnHint } from "@sma1lboy/rove-core/engine/registry.ts"
+import { engineTitleTurnHint } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { InterruptObserver } from "../../src/tui/workspace/interrupt-observer"
 

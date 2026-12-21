@@ -1,5 +1,5 @@
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { landRefusalText } from "@sma1lboy/rove-core/lib/land-refusal.ts"
+import { landRefusalText } from "@sma1lboy/rove-core/lib/pure/land-refusal.ts"
 
 const LAND_CONFLICT_RE = /LAND_CONFLICT/
 const MAIN_DIRTY_RE = /MAIN_CHECKOUT_DIRTY/

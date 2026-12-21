@@ -1,5 +1,5 @@
 import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
-import { REPO_CONFIG_DIRS } from "@sma1lboy/rove-core/lib/repo-config-file.ts"
+import { REPO_CONFIG_DIRS } from "@sma1lboy/rove-core/lib/node/repo-config-file.ts"
 
 export const TEARDOWN_SCRIPT = "teardown.sh"
 export const TEARDOWN_TIMEOUT_MS = 60_000

@@ -12,8 +12,8 @@ import {
   type PrViewRunner,
   SETTLED_BACKOFF_MS,
   runPrStatusPass as runPrStatusPassRaw,
-} from "@sma1lboy/rove-daemon/daemon/pr-status-collector"
-import { canonicalPrUrl } from "@sma1lboy/rove-daemon/daemon/session-prs"
+} from "@sma1lboy/rove-daemon/daemon/pr/pr-status-collector.ts"
+import { canonicalPrUrl } from "@sma1lboy/rove-daemon/daemon/pr/session-prs.ts"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import { daemonRuntime } from "../../src/core/daemon-runtime.ts"
 

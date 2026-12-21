@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process"
 import { existsSync } from "node:fs"
 import { basename, delimiter, isAbsolute, join } from "node:path"
-import { readRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
+import { readRoveEnv } from "@sma1lboy/rove-daemon/compat-env.ts"
 
 export type WorktreeOpener = {
   readonly id: string

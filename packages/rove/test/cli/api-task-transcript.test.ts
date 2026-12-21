@@ -6,12 +6,12 @@ import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import {
   antigravityMetadataPath,
   antigravityTranscriptPath,
-} from "@sma1lboy/rove-core/engine/antigravity-local/history.ts"
-import { planChatContinuation, planWorktreeHandoff } from "@sma1lboy/rove-core/engine/session-handoff-plan.ts"
+} from "@sma1lboy/rove-core/engine/adapters/antigravity-local/history.ts"
+import { planChatContinuation, planWorktreeHandoff } from "@sma1lboy/rove-core/engine/session/session-handoff-plan.ts"
 import { patchStateFile } from "@sma1lboy/rove-core/state/store.ts"
-import type { DaemonTask } from "@sma1lboy/rove-daemon/daemon/contracts"
-import { launchSessionRecorder } from "@sma1lboy/rove-daemon/daemon/launch-session-recorder"
-import { TabsStore } from "@sma1lboy/rove-daemon/daemon/tabs-store"
+import type { DaemonTask } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import { launchSessionRecorder } from "@sma1lboy/rove-daemon/daemon/quota/launch-session-recorder.ts"
+import { TabsStore } from "@sma1lboy/rove-daemon/daemon/stores/tabs-store.ts"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { FakeClient, expectApiError, recordingDelivery, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
 

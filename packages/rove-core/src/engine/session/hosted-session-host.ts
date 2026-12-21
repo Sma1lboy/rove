@@ -1,9 +1,9 @@
 import { basename } from "node:path"
 import { BUILTIN_VENDORS } from "@sma1lboy/rove-core/types/vendor.ts"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { defaultPtyHostSocketPath } from "@sma1lboy/rove-daemon/daemon/paths"
-import { type TeardownScope, isUnderKey } from "@sma1lboy/rove-daemon/daemon/pty-alias"
-import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty-host"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { defaultPtyHostSocketPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import { type TeardownScope, isUnderKey } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
+import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
 import { engineSpec } from "../core/engine-spec.ts"
 import { isGroupTab } from "./group-tab.ts"
 

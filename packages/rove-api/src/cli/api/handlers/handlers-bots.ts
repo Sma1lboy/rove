@@ -14,10 +14,10 @@ import {
   roveBotPrompt,
   updateBot,
 } from "@sma1lboy/rove-core/bots/store.ts"
-import { findClaudeBinary } from "@sma1lboy/rove-core/engine/claude-code-local/binary.ts"
-import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
+import { findClaudeBinary } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/binary.ts"
+import { engineEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
-import type { Gate } from "@sma1lboy/rove-daemon/daemon/contracts"
+import type { Gate } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import {
   type PackageRequires,
   type PackageRoutine,

@@ -1,4 +1,4 @@
-import type { BuiltinModId } from "@sma1lboy/rove-daemon/mods/builtin-mods"
+import type { BuiltinModId } from "@sma1lboy/rove-daemon/mods/builtin-mods.ts"
 import type { PageHost } from "../tui-react/pages/host-api"
 import type { PageComponent } from "../tui-react/pages/registry"
 import type { PageAction } from "../tui/panes/sidebar/nav-core"

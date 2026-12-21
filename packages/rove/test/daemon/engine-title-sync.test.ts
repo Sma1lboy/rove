@@ -6,8 +6,8 @@ import { TaskIndexStore } from "@sma1lboy/rove-core/orchestrator/index/store.ts"
 import { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
 import { conversationTitle } from "@sma1lboy/rove-core/tabs/terminal-tab-split.ts"
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
-import { syncEngineTitle } from "@sma1lboy/rove-daemon/daemon/engine-title-sync"
-import type { SharedTabs } from "@sma1lboy/rove-daemon/daemon/tabs-ops"
+import { syncEngineTitle } from "@sma1lboy/rove-daemon/daemon/quota/engine-title-sync.ts"
+import type { SharedTabs } from "@sma1lboy/rove-daemon/daemon/stores/tabs-ops.ts"
 import { afterEach, beforeEach, expect, test } from "vitest"
 
 let tmpRoot: string

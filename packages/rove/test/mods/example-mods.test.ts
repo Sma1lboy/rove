@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { readModManifest } from "@sma1lboy/rove-daemon/mods/manifest"
+import { readModManifest } from "@sma1lboy/rove-daemon/mods/manifest.ts"
 import { describe, expect, it } from "vitest"
 
 const EXAMPLES_DIR = join(dirname(fileURLToPath(import.meta.url)), "../../../rove-mod-sdk/examples")

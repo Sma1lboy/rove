@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
-import { isDiskFull, userFacingErrorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { isDiskFull, userFacingErrorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { detectWorktreeOpener, openWorktree } from "@sma1lboy/rove-core/worktree/worktree-opener.ts"
 

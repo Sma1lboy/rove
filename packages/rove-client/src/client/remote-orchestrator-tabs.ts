@@ -1,7 +1,7 @@
 import type { Unsubscribe } from "@sma1lboy/rove-core/orchestrator/core.ts"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import type { SharedTabs, TabOp } from "@sma1lboy/rove-daemon/daemon/tabs-ops"
-import type { TabsChangedPayload } from "@sma1lboy/rove-daemon/daemon/tabs-store"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import type { SharedTabs, TabOp } from "@sma1lboy/rove-daemon/daemon/stores/tabs-ops.ts"
+import type { TabsChangedPayload } from "@sma1lboy/rove-daemon/daemon/stores/tabs-store.ts"
 
 export interface TabsApplyReply {
   readonly state: SharedTabs | null

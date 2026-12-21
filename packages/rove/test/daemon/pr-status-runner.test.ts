@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { makeGhPrViewRunner } from "@sma1lboy/rove-daemon/daemon/pr-gh-runner"
+import { makeGhPrViewRunner } from "@sma1lboy/rove-daemon/daemon/pr/pr-gh-runner.ts"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 import { daemonRuntime } from "../../src/core/daemon-runtime.ts"
 

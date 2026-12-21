@@ -4,7 +4,7 @@ import {
   type NoteScope,
   WEB_NOTE_CLIENTS,
   groupReleaseNotes,
-} from "@sma1lboy/rove-core/lib/release-note-clients.ts"
+} from "@sma1lboy/rove-core/lib/pure/release-note-clients.ts"
 import { useLocale } from "../i18n/index.ts"
 import { MarkdownBody } from "../transcript/markdown/markdown-body.tsx"
 import {

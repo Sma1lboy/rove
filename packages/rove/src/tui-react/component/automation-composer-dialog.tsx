@@ -2,7 +2,7 @@
 
 import { TextAttributes } from "@opentui/core"
 import { sidebarProjectLabel } from "@sma1lboy/rove-client/sidebar/groups.ts"
-import { samePath } from "@sma1lboy/rove-daemon/path-identity"
+import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { useState } from "react"
 import {
   AUTOMATION_EVENT_KINDS,

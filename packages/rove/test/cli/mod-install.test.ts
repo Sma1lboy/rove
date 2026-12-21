@@ -2,8 +2,8 @@ import { EventEmitter } from "node:events"
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { modConfigDir, modStateDir, modsRootDir } from "@sma1lboy/rove-daemon/mods/mod-paths"
-import { loadModRegistry, saveModRegistry } from "@sma1lboy/rove-daemon/mods/registry"
+import { modConfigDir, modStateDir, modsRootDir } from "@sma1lboy/rove-daemon/mods/mod-paths.ts"
+import { loadModRegistry, saveModRegistry } from "@sma1lboy/rove-daemon/mods/registry.ts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({ spawn: vi.fn() }))

@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { defaultDaemonLogPath, defaultPtyHostLogPath } from "@sma1lboy/rove-daemon/daemon/paths"
+import { defaultDaemonLogPath, defaultPtyHostLogPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import { tailNonEmptyLines } from "../runtime/state-file-peek.ts"
 
 const REPORT_ENV_SUFFIXES = [

@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
 import { kvStatePath } from "@sma1lboy/rove-core/env.ts"
-import { binaryAvailable, resolveEditorCommand } from "@sma1lboy/rove-core/lib/editor-launch.ts"
-import { updaterShell } from "@sma1lboy/rove-core/lib/updater-shell.ts"
+import { binaryAvailable, resolveEditorCommand } from "@sma1lboy/rove-core/lib/node/editor-launch.ts"
+import { updaterShell } from "@sma1lboy/rove-core/lib/node/process/updater-shell.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 
 const CLI_NAME = ROVE_PRODUCT_NAME

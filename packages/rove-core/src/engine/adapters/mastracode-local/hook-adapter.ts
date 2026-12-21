@@ -1,5 +1,5 @@
 import { join } from "node:path"
-import { roveHookInvocation } from "@sma1lboy/rove-core/lib/invocation.ts"
+import { roveHookInvocation } from "@sma1lboy/rove-core/lib/node/process/invocation.ts"
 import { userHome } from "../../core/vendor-home.ts"
 import { FlatHookAdapter } from "../../hooks/flat-hook-adapter.ts"
 import { type FlatHookFormat, mergeFlatHooks, parseFlatHooks } from "../../hooks/flat-hooks.ts"

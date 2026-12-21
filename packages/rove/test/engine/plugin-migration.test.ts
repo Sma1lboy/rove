@@ -5,7 +5,7 @@ import {
   detectLegacyInstalls,
   isRovePluginEnabled,
   migrationHint,
-} from "@sma1lboy/rove-core/engine/claude-code-local/plugin-migration.ts"
+} from "@sma1lboy/rove-core/engine/adapters/claude-code-local/plugin-migration.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 let home: string

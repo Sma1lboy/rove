@@ -1,4 +1,4 @@
-import type { PrReviewCommentsResult } from "@sma1lboy/rove-daemon/daemon/pr-review-comments"
+import type { PrReviewCommentsResult } from "@sma1lboy/rove-daemon/daemon/pr/pr-review-comments.ts"
 import { F } from "../verbs/flags.ts"
 import type { VerbContext, VerbSpec } from "../verbs/types.ts"
 import { daemonOf } from "./handler-helpers.ts"

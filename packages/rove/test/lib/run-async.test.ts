@@ -1,4 +1,4 @@
-import { runAsync } from "@sma1lboy/rove-core/lib/run-async.ts"
+import { runAsync } from "@sma1lboy/rove-core/lib/node/process/run-async.ts"
 import { describe, expect, it } from "vitest"
 
 describe("runAsync", () => {

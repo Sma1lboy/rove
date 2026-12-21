@@ -8,8 +8,8 @@ import {
   parseEngineProfiles,
   prepareEngineProfileEnv,
   resolveEngineProfile,
-} from "@sma1lboy/rove-core/engine/profiles.ts"
-import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session-launch.ts"
+} from "@sma1lboy/rove-core/engine/routing/profiles.ts"
+import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
 import { kvStatePath } from "@sma1lboy/rove-core/env.ts"
 import { parse as parseToml } from "smol-toml"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"

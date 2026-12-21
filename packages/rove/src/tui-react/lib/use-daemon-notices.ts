@@ -1,14 +1,14 @@
 import type { TabAddSignal } from "@sma1lboy/rove-client/client/remote-orchestrator-payloads.ts"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
-import type { NotifyInput } from "@sma1lboy/rove-core/lib/notify-state.ts"
+import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
+import type { NotifyInput } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 import type {
   NoticeEventPayload,
   TabClosePayload,
   TabOpenPayload,
   TabRenamePayload,
   UiPromptPayload,
-} from "@sma1lboy/rove-daemon/daemon/protocol"
+} from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { useEffect, useRef } from "react"
 import { RenameTaskDialog } from "../component/rename-task-dialog"
 import { useKV } from "../context/kv"

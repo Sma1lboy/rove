@@ -3,28 +3,32 @@ import { setTimeout as delay } from "node:timers/promises"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
 import { refreshBots } from "@sma1lboy/rove-core/bots/session.ts"
 import type { ChatConnector } from "@sma1lboy/rove-core/connectors/chat-connector.ts"
-import { keepSharedRoveCliShim } from "@sma1lboy/rove-core/engine/rove-cli-shim.ts"
+import { keepSharedRoveCliShim } from "@sma1lboy/rove-core/engine/core/rove-cli-shim.ts"
 import { cancelAllLogins } from "@sma1lboy/rove-core/github/login.ts"
-import { argvHasFlag, hasHelpFlag, switchFlag } from "@sma1lboy/rove-core/lib/argv.ts"
-import { refreshOutdatedSkills } from "@sma1lboy/rove-core/lib/skill-install.ts"
+import { refreshOutdatedSkills } from "@sma1lboy/rove-core/lib/node/skill-install.ts"
+import { argvHasFlag, hasHelpFlag, switchFlag } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { RELAY_PREAMBLE } from "@sma1lboy/rove-core/machines/relay-preamble.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { migrateRoveDaemonStateLayout } from "@sma1lboy/rove-core/state/layout-migration.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { daemonSpawnReason, restartDaemon } from "@sma1lboy/rove-daemon/client/daemon-process"
-import { installDaemonCrashHandlers, logDaemonError, logDaemonInfo } from "@sma1lboy/rove-daemon/daemon/crash-log"
-import { foreignHomeMessage, foreignHomeOf } from "@sma1lboy/rove-daemon/daemon/lifecycle"
-import { rotateLogIfNeeded } from "@sma1lboy/rove-daemon/daemon/log-rotate"
+import { daemonSpawnReason, restartDaemon } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { FOREIGN_HOME_STOP_REFUSED } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import {
+  installDaemonCrashHandlers,
+  logDaemonError,
+  logDaemonInfo,
+} from "@sma1lboy/rove-daemon/daemon/infra/crash-log.ts"
+import { rotateLogIfNeeded } from "@sma1lboy/rove-daemon/daemon/infra/log-rotate.ts"
 import {
   defaultDaemonLogPath,
   defaultDaemonPidPath,
   defaultDaemonSocketPath,
   resolveDaemonHomeDir,
-} from "@sma1lboy/rove-daemon/daemon/paths"
-import { FOREIGN_HOME_STOP_REFUSED } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { dropParentAgentSession } from "@sma1lboy/rove-daemon/daemon/pty-env"
-import { readPidFile, startDaemonServer } from "@sma1lboy/rove-daemon/daemon/server"
+} from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import { dropParentAgentSession } from "@sma1lboy/rove-daemon/daemon/pty/pty-env.js"
+import { foreignHomeMessage, foreignHomeOf } from "@sma1lboy/rove-daemon/daemon/runtime/lifecycle.ts"
+import { readPidFile, startDaemonServer } from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
 import { startChatConnectors } from "../../connectors/registry.ts"
 import { daemonRuntime } from "../../core/daemon-runtime.ts"
 import { type RoveCore, createRoveCore } from "../../core/index.ts"
@@ -58,8 +62,8 @@ async function runDaemonRelay(flags: readonly string[]): Promise<never> {
     process.exit(2)
   }
   const pty = argvHasFlag(flags, "--pty")
-  const { ensureDaemonReachable } = await import("@sma1lboy/rove-daemon/client/daemon-process")
-  const { ensurePtyHostReachable } = await import("@sma1lboy/rove-daemon/client/pty-process")
+  const { ensureDaemonReachable } = await import("@sma1lboy/rove-daemon/client/daemon-process.ts")
+  const { ensurePtyHostReachable } = await import("@sma1lboy/rove-daemon/client/pty-process.ts")
   const target = pty ? await ensurePtyHostReachable() : await ensureDaemonReachable(undefined, "autospawn")
   const { connect } = await import("node:net")
   const socket = connect(target)
@@ -204,8 +208,8 @@ async function startRelayHost(
       await Promise.all([
         import("@sma1lboy/rove-core/machines/relay/host.ts"),
         import("../../machines/relay-gate.ts"),
-        import("@sma1lboy/rove-daemon/daemon/paths"),
-        import("@sma1lboy/rove-daemon/client/pty-process"),
+        import("@sma1lboy/rove-daemon/daemon/infra/paths.ts"),
+        import("@sma1lboy/rove-daemon/client/pty-process.ts"),
       ])
     return startMachineRelayHost({
       daemonSocket: socketPath,

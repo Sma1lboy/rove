@@ -1,6 +1,6 @@
 import { ApiError, type ApiRuntime, type DeliveredPrompt, type PromptTarget } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import type { ChannelName, ChannelPayloads } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { ChannelName, ChannelPayloads } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { expect } from "vitest"
 
 type RpcResponder = (payload: unknown, callIndex: number) => unknown

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { engineInputRows } from "@sma1lboy/rove-core/engine/screen-input.ts"
+import { engineInputRows } from "@sma1lboy/rove-core/engine/screen/screen-input.ts"
 import type { ScreenRow, ScreenRun } from "@sma1lboy/rove-core/types/screen-chat.ts"
 
 const row = (...runs: (string | ScreenRun)[]): ScreenRow =>

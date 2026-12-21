@@ -1,5 +1,5 @@
 import { stat } from "node:fs/promises"
-import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
+import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import * as claudeHistory from "../adapters/claude-code-local/history"
 import * as codexHistory from "../adapters/codex-local/history"

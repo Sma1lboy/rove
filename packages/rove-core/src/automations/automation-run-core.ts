@@ -7,7 +7,7 @@ export {
   hasAutomationEventTrigger,
   routineQueue,
   routineRunResponseState,
-} from "@sma1lboy/rove-daemon/daemon/contracts"
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 export type {
   Automation,
   AutomationEventFilter,
@@ -16,4 +16,4 @@ export type {
   AutomationRun,
   AutomationRunStatus,
   AutomationTriggerMode,
-} from "@sma1lboy/rove-daemon/daemon/contracts"
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"

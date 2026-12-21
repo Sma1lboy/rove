@@ -9,12 +9,12 @@ import {
   PiFamilyHookAdapter,
   piActivityExtensionPath,
   piExtensionsDir,
-} from "@sma1lboy/rove-core/engine/pi-local/hook-adapter.ts"
-import { trustPiWorktree } from "@sma1lboy/rove-core/engine/pi-local/trust.ts"
+} from "@sma1lboy/rove-core/engine/adapters/pi-local/hook-adapter.ts"
+import { trustPiWorktree } from "@sma1lboy/rove-core/engine/adapters/pi-local/trust.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { corePath } from "../core-package.ts"
 
-vi.mock("@sma1lboy/rove-core/lib/invocation.ts", () => ({
+vi.mock("@sma1lboy/rove-core/lib/node/process/invocation.ts", () => ({
   roveCliInvocation: () => ["rove"],
   roveHookInvocation: () => ["rove"],
 }))
@@ -163,7 +163,7 @@ describe("trustPiWorktree", () => {
   })
 
   it("keeps every worktree when two Rove processes trust at once", async () => {
-    const trust = corePath("engine/pi-local/trust.ts")
+    const trust = corePath("engine/adapters/pi-local/trust.ts")
     const go = join(home, "go")
     const client = (name: string) => {
       const script = `

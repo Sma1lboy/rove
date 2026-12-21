@@ -1,4 +1,4 @@
-import { isLoopbackHost } from "@sma1lboy/rove-daemon/daemon/frame-check"
+import { isLoopbackHost } from "@sma1lboy/rove-daemon/daemon/infra/frame-check.ts"
 import { offersWebSubprotocol } from "../auth/auth.ts"
 import type { ViewingFields } from "./protocol.ts"
 

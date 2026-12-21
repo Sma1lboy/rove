@@ -2,8 +2,8 @@ import type {
   CheckpointRecord,
   RewindResult,
   TakeCheckpointResult,
-} from "@sma1lboy/rove-daemon/daemon/checkpoint-contracts"
-import type { WorkspaceBackendId, WorkspaceCapabilities } from "@sma1lboy/rove-daemon/workspace"
+} from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
+import type { WorkspaceBackendId, WorkspaceCapabilities } from "@sma1lboy/rove-daemon/workspace.ts"
 import type { RemoveOpts } from "../worktree/manager-remove.ts"
 
 export type { WorkspaceBackendId, WorkspaceCapabilities }

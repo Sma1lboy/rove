@@ -1,4 +1,4 @@
-import type { EngineContextUsage } from "@sma1lboy/rove-daemon/daemon/contracts"
+import type { EngineContextUsage } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { type UsageStore, usageStore } from "../../feeds/usage-store.ts"
 import { optText } from "../args.ts"
 import type { OpTable } from "../types.ts"

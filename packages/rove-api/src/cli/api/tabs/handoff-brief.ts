@@ -1,9 +1,9 @@
-import { liveSourceProtocol, planWorktreeHandoff } from "@sma1lboy/rove-core/engine/session-handoff-plan.ts"
+import { liveSourceProtocol, planWorktreeHandoff } from "@sma1lboy/rove-core/engine/session/session-handoff-plan.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { readDaemonTabs, readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { daemonOf } from "../handlers/handler-helpers.ts"
 import { ApiError, type VerbContext, helpStep } from "../verbs/types.ts"
 

@@ -1,4 +1,4 @@
-import { ENGINE_ACTIVITY_KINDS } from "@sma1lboy/rove-core/engine/hook-events.ts"
+import { ENGINE_ACTIVITY_KINDS } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
 import { simpleRpc } from "../handlers/handler-helpers.ts"
 import { PANE_GRAPHICS_VERB } from "../handlers/handlers-graphics.ts"
 import { INTERRUPT_VERB } from "../handlers/handlers-interrupt.ts"

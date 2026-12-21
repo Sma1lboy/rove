@@ -5,7 +5,7 @@ import {
   latestTranscriptMtimeForWorktree,
   parseEvents,
   readHistoryWithMetrics,
-} from "@sma1lboy/rove-core/engine/copilot-local/history.ts"
+} from "@sma1lboy/rove-core/engine/adapters/copilot-local/history.ts"
 import { describe, expect, it } from "vitest"
 
 function deps(over: Partial<CopilotHistoryDeps> = {}): CopilotHistoryDeps {
