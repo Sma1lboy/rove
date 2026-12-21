@@ -81,6 +81,12 @@ export function lookupTui(ns: CopyNamespace, key: string): string | undefined {
   return lookup(current, key) ?? lookup(fallback, key)
 }
 
+export function tuiCopy<N extends CopyNamespace>(ns: N): TuiCatalog[N] {
+  const loaded = TUI_CATALOGS[locale.get()] ?? TUI_CATALOGS.en ?? TUI_CATALOGS.zh
+  if (!loaded) throw new Error("tuiCopy before ensureLocale")
+  return loaded[ns]
+}
+
 type Params = Record<string, string | number>
 
 function fill(text: string, params?: Params): string {
@@ -93,6 +99,10 @@ export function t(key: string, params?: Params): string {
   const one = params?.count === 1 ? `${key}One` : null
   const text = (one && (lookup(active, one) ?? lookup(fallback, one))) || lookup(active, key)
   return fill(text ?? lookup(fallback, key) ?? key, params)
+}
+
+export function tTui(ns: CopyNamespace, key: string, params?: Params): string {
+  return fill(lookupTui(ns, key) ?? key, params)
 }
 
 export function tFrom(catalogs: Record<Locale, unknown>, key: string, params?: Params): string {

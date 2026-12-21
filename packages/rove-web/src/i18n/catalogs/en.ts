@@ -1,12 +1,18 @@
+import { en as automations } from "@sma1lboy/rove-core/i18n/messages/automations.ts"
 import { en as common } from "@sma1lboy/rove-core/i18n/messages/common.ts"
 import { en as doctor } from "@sma1lboy/rove-core/i18n/messages/doctor.ts"
 import { en as files } from "@sma1lboy/rove-core/i18n/messages/files.ts"
+import { en as help } from "@sma1lboy/rove-core/i18n/messages/help.ts"
+import { en as kanban } from "@sma1lboy/rove-core/i18n/messages/kanban.ts"
+import { en as keys } from "@sma1lboy/rove-core/i18n/messages/keys.ts"
 import { en as newTask } from "@sma1lboy/rove-core/i18n/messages/newTask.ts"
 import { en as onboarding } from "@sma1lboy/rove-core/i18n/messages/onboarding.ts"
 import { en as quickTask } from "@sma1lboy/rove-core/i18n/messages/quickTask.ts"
+import { en as coreSettings } from "@sma1lboy/rove-core/i18n/messages/settings.ts"
 import { en as tasks } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
 import { en as terminal } from "@sma1lboy/rove-core/i18n/messages/terminal.ts"
 import { en as update } from "@sma1lboy/rove-core/i18n/messages/update.ts"
+import { en as workItems } from "@sma1lboy/rove-core/i18n/messages/workItems.ts"
 import { en as coreWorkspace } from "@sma1lboy/rove-core/i18n/messages/workspace.ts"
 import { en as worktrees } from "@sma1lboy/rove-core/i18n/messages/worktrees.ts"
 import { en as artifact } from "../artifact.ts"
@@ -82,15 +88,21 @@ export const en = Object.assign(
 export type WebCatalog = typeof en
 
 export const tuiEn = {
+  automations,
   common,
   doctor,
   files,
+  help,
+  kanban,
+  keys,
   newTask,
   onboarding,
   quickTask,
+  settings: coreSettings,
   tasks,
   terminal,
   update,
+  workItems,
   workspace: coreWorkspace,
   worktrees,
 } as const

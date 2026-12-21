@@ -1,12 +1,11 @@
 import { DndContext } from "@dnd-kit/core"
-import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
 import { Legend } from "@sma1lboy/rove-ui/legend.tsx"
 import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { isBot, watchNewBots } from "../bots/bots.ts"
 import { loadBotFace } from "../bots/face/face-cache.ts"
 import { UpdateChip } from "../desktop/update-view.tsx"
-import { t, useLocale } from "../i18n/index.ts"
+import { t, tuiCopy, useLocale } from "../i18n/index.ts"
 import { leftToBot } from "../inbox/inbox-helpers.ts"
 import { availableAttention } from "../inbox/inbox.ts"
 import { useMachines } from "../machines/machines-view.tsx"
@@ -58,7 +57,7 @@ export type { RailRowProps }
 const EMPTY_TASKS: readonly TaskRow[] = []
 
 export const RailView = memo(function RailView({ model, narrow }: { model: AppModel; narrow: boolean }) {
-  const locale = useLocale()
+  useLocale()
   const payload: TasksPayload | null = useStore(model.tasks)
   const remoteTasks = useStore(model.remote)
   const machines = useMachines(model)
@@ -203,7 +202,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
   const frozen = useHoverFreeze(rows, { enabled: !narrow && !moving && !search.active, resetKey: freezeResetKey })
   const displayRows = frozen.rows
   const rowOrderKey = useMemo(() => displayRows.map((row) => row.id).join("\0"), [displayRows])
-  const words = (locale === "zh" ? tasksZh : tasksEn).machine
+  const words = tuiCopy("tasks").machine
   const offline = useMemo(() => new Set(machines.filter((m) => m.state !== "online").map((m) => m.alias)), [machines])
   const drag = useRowDrag(model, shown, !filters.search.active, filters.sort, sortOf, rowOrderKey)
   const { place, dragging } = drag.places(displayRows)

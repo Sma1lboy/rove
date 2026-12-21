@@ -1,11 +1,10 @@
-import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { codeText } from "@sma1lboy/rove-ui/code-text.tsx"
 import { DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { t, useLocale } from "../i18n/index.ts"
+import { t, tuiCopy, useLocale } from "../i18n/index.ts"
 import { recall, requestRemembered, useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import type { RemoteRepo } from "../new-session/new-session-remote.ts"
@@ -96,7 +95,7 @@ function Machine(props: {
   model: AppModel
   row: MachineRow
   tasks: readonly TaskRow[]
-  words: (typeof tasksEn)["machine"]
+  words: ReturnType<typeof tuiCopy<"tasks">>["machine"]
 }) {
   const { model, row, tasks, words } = props
   const [shown, setShown] = useState<"tasks" | "repos" | null>(null)
@@ -226,12 +225,12 @@ function NewSandbox({ model }: { model: AppModel }) {
 }
 
 export function MachinesDialog({ model }: { model: AppModel }) {
-  const locale = useLocale()
+  useLocale()
   const machines = useMachines(model)
   const known = recall(model, "machines.list")
   const remote = useStore(model.remote)
   const local = useStore(model.tasks)?.tasks ?? []
-  const words = (locale === "zh" ? tasksZh : tasksEn).machine
+  const words = tuiCopy("tasks").machine
   return (
     <DialogShell title={t("machines.title")} wide>
       <div className={`${DIALOG_BODY} ${MC}`}>

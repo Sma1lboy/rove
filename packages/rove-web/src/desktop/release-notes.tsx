@@ -1,11 +1,10 @@
-import { en as upEn, zh as upZh } from "@sma1lboy/rove-core/i18n/messages/update.ts"
 import {
   type BumpGroup,
   type NoteScope,
   WEB_NOTE_CLIENTS,
   groupReleaseNotes,
 } from "@sma1lboy/rove-core/lib/release-note-clients.ts"
-import { useLocale } from "../i18n/index.ts"
+import { tuiCopy, useLocale } from "../i18n/index.ts"
 import { MarkdownBody } from "../transcript/markdown/markdown-body.tsx"
 import {
   RELEASE_BUMP,
@@ -52,7 +51,8 @@ export function parseReleaseNotes(body: string): Block[] {
 }
 
 export function ReleaseNotes({ body }: { body: string }) {
-  const u = useLocale() === "zh" ? upZh : upEn
+  useLocale()
+  const u = tuiCopy("update")
   const notes = groupReleaseNotes(body, WEB_NOTE_CLIENTS)
   const scopeLabel = (scope: NoteScope) => u.scopes[scope]
   return (

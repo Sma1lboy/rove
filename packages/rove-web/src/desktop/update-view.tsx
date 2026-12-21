@@ -1,4 +1,3 @@
-import { en as upEn, zh as upZh } from "@sma1lboy/rove-core/i18n/messages/update.ts"
 import type { ReleaseChannel } from "@sma1lboy/rove-core/release-channels.ts"
 import type { ReleaseNotesRangeItem, UpdateInfo } from "@sma1lboy/rove-core/version.ts"
 import { Button, buttonClass } from "@sma1lboy/rove-ui/button.tsx"
@@ -9,7 +8,7 @@ import { Sheet } from "@sma1lboy/rove-ui/sheet.tsx"
 import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useRef, useState } from "react"
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
-import { locale, t, useLocale } from "../i18n/index.ts"
+import { locale, t, tuiCopy, useLocale } from "../i18n/index.ts"
 import { usePrefs } from "../settings/prefs.ts"
 import { openPage } from "../shell/layout.ts"
 import { useNarrow } from "../shell/layout.ts"
@@ -50,7 +49,8 @@ const fill = (text: string, p: Record<string, string>) => text.replace(/\{(\w+)\
 const releaseUrl = (version: string) => `https://github.com/Sma1lboy/rove/releases/tag/v${version}`
 
 export function useCatalog() {
-  return useLocale() === "zh" ? upZh : upEn
+  useLocale()
+  return tuiCopy("update")
 }
 
 export function versionLabel(version: string, info: UpdateInfo | null, u: { sourceBuild: string }): string {

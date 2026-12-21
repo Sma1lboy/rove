@@ -1,12 +1,18 @@
+import { zh as automations } from "@sma1lboy/rove-core/i18n/messages/automations.ts"
 import { zh as common } from "@sma1lboy/rove-core/i18n/messages/common.ts"
 import { zh as doctor } from "@sma1lboy/rove-core/i18n/messages/doctor.ts"
 import { zh as files } from "@sma1lboy/rove-core/i18n/messages/files.ts"
+import { zh as help } from "@sma1lboy/rove-core/i18n/messages/help.ts"
+import { zh as kanban } from "@sma1lboy/rove-core/i18n/messages/kanban.ts"
+import { zh as keys } from "@sma1lboy/rove-core/i18n/messages/keys.ts"
 import { zh as newTask } from "@sma1lboy/rove-core/i18n/messages/newTask.ts"
 import { zh as onboarding } from "@sma1lboy/rove-core/i18n/messages/onboarding.ts"
 import { zh as quickTask } from "@sma1lboy/rove-core/i18n/messages/quickTask.ts"
+import { zh as coreSettings } from "@sma1lboy/rove-core/i18n/messages/settings.ts"
 import { zh as tasks } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
 import { zh as terminal } from "@sma1lboy/rove-core/i18n/messages/terminal.ts"
 import { zh as update } from "@sma1lboy/rove-core/i18n/messages/update.ts"
+import { zh as workItems } from "@sma1lboy/rove-core/i18n/messages/workItems.ts"
 import { zh as coreWorkspace } from "@sma1lboy/rove-core/i18n/messages/workspace.ts"
 import { zh as worktrees } from "@sma1lboy/rove-core/i18n/messages/worktrees.ts"
 import { zh as artifact } from "../artifact.ts"
@@ -60,15 +66,21 @@ export const zh: WebCatalog = Object.assign(
 )
 
 export const tuiZh: TuiCatalog = {
+  automations,
   common,
   doctor,
   files,
+  help,
+  kanban,
+  keys,
   newTask,
   onboarding,
   quickTask,
+  settings: coreSettings,
   tasks,
   terminal,
   update,
+  workItems,
   workspace: coreWorkspace,
   worktrees,
 }

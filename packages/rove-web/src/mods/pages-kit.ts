@@ -1,11 +1,6 @@
-import { en as autoEn, zh as autoZh } from "@sma1lboy/rove-core/i18n/messages/automations.ts"
-import { en as commonEn, zh as commonZh } from "@sma1lboy/rove-core/i18n/messages/common.ts"
-import { en as kanbanEn, zh as kanbanZh } from "@sma1lboy/rove-core/i18n/messages/kanban.ts"
-import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
-import { en as itemsEn, zh as itemsZh } from "@sma1lboy/rove-core/i18n/messages/workItems.ts"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { isBot } from "../bots/bots.ts"
-import { useLocale } from "../i18n/index.ts"
+import { tuiCopy, useLocale } from "../i18n/index.ts"
 import { everyVisible } from "../lib/every-visible.ts"
 import type { AppModel } from "../model.ts"
 import { pathParts } from "../rail/rail-labels.ts"
@@ -30,14 +25,15 @@ export function sentenceCase<T>(copy: T): T {
 }
 
 export function useCopy() {
-  const zh = useLocale() === "zh"
+  useLocale()
+  const { nav, group } = tuiCopy("tasks")
   return {
-    kanban: sentenceCase(zh ? kanbanZh : kanbanEn),
-    auto: sentenceCase(zh ? autoZh : autoEn),
-    items: sentenceCase(zh ? itemsZh : itemsEn),
-    nav: (zh ? tasksZh : tasksEn).nav,
-    group: (zh ? tasksZh : tasksEn).group,
-    common: sentenceCase(zh ? commonZh : commonEn),
+    kanban: sentenceCase(tuiCopy("kanban")),
+    auto: sentenceCase(tuiCopy("automations")),
+    items: sentenceCase(tuiCopy("workItems")),
+    nav,
+    group,
+    common: sentenceCase(tuiCopy("common")),
   }
 }
 
