@@ -1,3 +1,4 @@
+import { taskRows } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import {
   DEFAULT_FEEDBACK_KIND,
   FEEDBACK_KINDS,
@@ -26,7 +27,7 @@ export async function collect(ctx: VerbContext): Promise<unknown> {
   if (idsFlag) {
     taskIds = parseTaskIds(idsFlag)
   } else if (repoFlag || groupFlag) {
-    const { tasks } = await daemon.request<{ tasks: SerializedTask[] }>("task.list")
+    const tasks = await taskRows(daemon, ["id", "repo", "groupId"])
     const filter = repoFlag
       ? await repoFilter(
           runtime,

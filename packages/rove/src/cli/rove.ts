@@ -17,6 +17,8 @@ if (subcommand === "--version" || subcommand === "-v" || subcommand === "version
   try {
     const { runApiSubcommand } = await import("@sma1lboy/rove-api/cli/api-run.ts")
     await runApiSubcommand(process.argv.slice(3))
+    await new Promise<void>((resolve) => process.stdout.end(() => resolve()))
+    process.exit()
   } catch (err) {
     const [{ ROVE_PRODUCT_NAME }, { formatCliFailure }] = await Promise.all([
       import("@sma1lboy/rove-core/product.ts"),

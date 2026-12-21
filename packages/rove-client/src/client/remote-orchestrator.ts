@@ -8,7 +8,6 @@ import type { Orchestrator, Unsubscribe } from "@sma1lboy/rove-core/orchestrator
 import type { Task, TaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { CURRENT_VERSION, type UpdateInfo } from "@sma1lboy/rove-core/version.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { logClient } from "@sma1lboy/rove-daemon/client/client-log"
 import { ensureDaemonReachable, restartDaemon } from "@sma1lboy/rove-daemon/client/daemon-process"
 import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc"
 import {
@@ -137,6 +136,7 @@ export class RemoteOrchestrator {
       shouldLogAttempt: shouldLogReconnectAttempt,
       onFatal: (err) => this.staleInstallAcc.set(err instanceof Error ? err.message : String(err)),
       onUnresponsive: this.unresponsiveAcc.set,
+      maxDelayMs: options.reconnectMaxDelayMs,
     })
     this.tabs = new TabsChannel(client)
     this.rowStatus = new RowStatusChannel(client)
@@ -191,14 +191,7 @@ export class RemoteOrchestrator {
       this.engineTabStateAcc.set(new Map())
       this.engineLifecycleAcc.set(new Map())
       this.rawAcc.machines.set(null)
-      const spawnDaemon = this.role === "gui"
-      logClient(
-        "orch",
-        spawnDaemon
-          ? "daemon socket closed — starting silent spawning reconnect loop"
-          : "daemon socket closed — starting non-spawning reconnect loop",
-      )
-      void this.reconnectLoop(spawnDaemon)
+      void this.reconnectLoop(this.role === "gui")
     })
   }
 

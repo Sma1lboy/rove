@@ -6,6 +6,7 @@ import type {
   TaskOutcome,
 } from "@sma1lboy/rove-daemon/daemon/contracts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { promptlessTasks } from "../review/list-filter.ts"
 import type { VerbContext, VerbSpec } from "../verbs/types.ts"
 import { daemonOf, repoFilter } from "./handler-helpers.ts"
 
@@ -95,7 +96,7 @@ async function digest(ctx: VerbContext): Promise<unknown> {
   const repoFlag = args.path("repo")
   const sinceMs = Date.now() - (args.int("since-days") ?? DEFAULT_SINCE_DAYS) * 86_400_000
 
-  const { tasks: allTasks } = await daemon.request<{ tasks: SerializedTask[] }>("task.list")
+  const allTasks = await promptlessTasks(daemon)
   const { automations } = await daemon.request<{ automations: Automation[] }>("automation.list")
   const { outcomes } = await daemon.request<{ outcomes: TaskOutcome[] }>("taskOutcome.list", { since: sinceMs })
   const filter = repoFlag

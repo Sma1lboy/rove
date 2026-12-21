@@ -9,8 +9,15 @@ import {
   machineSocketDir,
   machineSshArgs,
 } from "@sma1lboy/rove-core/machines/ssh-args.ts"
+import { clearUnreachable, markUnreachable } from "./reachability.ts"
 import { ensureRelayForwards, stopRelayForwards } from "./relay/link.ts"
-import { ensureStdioForwards, relayAnswers, stopStdioForwards, useStdioTransport } from "./stdio-forward.ts"
+import {
+  daemonAnswers,
+  ensureStdioForwards,
+  relayAnswers,
+  stopStdioForwards,
+  useStdioTransport,
+} from "./stdio-forward.ts"
 
 const DIR_MODE = 0o700
 
@@ -39,6 +46,7 @@ export interface StartTunnelOptions {
 const BACKOFF_START_MS = 500
 export const OFFLINE_RETRY_MAX_MS = 30_000
 const HEALTH_INTERVAL_MS = 10_000
+const ATTEMPT_SLACK_MS = 45_000
 export const RELAY_IDLE_CLOSE_MS = HEALTH_INTERVAL_MS * 3
 
 export function startTunnel(opts: StartTunnelOptions): TunnelHandle {
@@ -90,13 +98,16 @@ export function startTunnel(opts: StartTunnelOptions): TunnelHandle {
               remotePtySocket: opts.remotePtySocket,
               home,
             }))
-  const check = opts.checkFn ?? (() => socketAnswers(daemonSocketPath))
+  const check =
+    opts.checkFn ??
+    (isRelayMachine(opts.config) ? () => daemonAnswers(daemonSocketPath) : () => socketAnswers(daemonSocketPath))
 
   const attempt = async (): Promise<void> => {
     if (stopped) return
     const up = await ensure()
     if (stopped) return
     if (up) {
+      clearUnreachable(opts.alias, home)
       backoff = BACKOFF_START_MS
       setState("online")
       schedule(() => void health(), HEALTH_INTERVAL_MS)
@@ -105,12 +116,14 @@ export function startTunnel(opts: StartTunnelOptions): TunnelHandle {
     setState("offline")
     const wait = backoff
     backoff = Math.min(backoff * 2, OFFLINE_RETRY_MAX_MS)
+    markUnreachable({ ...opts.config, alias: opts.alias }, wait + ATTEMPT_SLACK_MS, home)
     schedule(() => void attempt(), wait)
   }
 
   const health = async (): Promise<void> => {
     if (stopped) return
     if (await check()) {
+      clearUnreachable(opts.alias, home)
       if (!stopped) schedule(() => void health(), HEALTH_INTERVAL_MS)
       return
     }

@@ -168,7 +168,7 @@ export class RoveDaemonClient implements DaemonRpcClient {
   }
 
   request<T = unknown>(name: DaemonRequestName, payload?: unknown): Promise<T> {
-    if (name !== "task.list" || (payload as { published?: unknown } | undefined)?.published === true) {
+    if (name !== "task.list" || Object.keys(payload ?? {}).length > 0) {
       this.taskListInflight = null
       return this.send<T>(name, payload)
     }

@@ -250,7 +250,7 @@ export async function probeDaemonSocket(
     droppedByPeer = true
   })
   const replied = probe
-    .request("hello", { protocolVersion: DAEMON_PROTOCOL_VERSION })
+    .request("hello", { protocolVersion: DAEMON_PROTOCOL_VERSION, tasks: false })
     .then(() => true)
     .catch(() => true)
   let timer: ReturnType<typeof setTimeout> | undefined

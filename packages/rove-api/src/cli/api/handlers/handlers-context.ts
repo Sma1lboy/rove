@@ -1,6 +1,6 @@
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import type { AttentionInboxItem, Gate } from "@sma1lboy/rove-daemon/daemon/contracts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { promptlessTasks } from "../review/list-filter.ts"
 import {
   type ActivityEntry,
   CONTEXT_TASK_LIMIT,
@@ -31,7 +31,7 @@ export async function loadContext(
   runtime: ApiRuntime,
   opts: LoadContextOptions,
 ): Promise<{ payload: ContextPayload; unresolvableRepos: readonly string[]; gatesUnreadable: boolean }> {
-  const { tasks: allTasks } = await daemon.request<{ tasks: SerializedTask[] }>("task.list")
+  const allTasks = await promptlessTasks(daemon)
   const filter =
     opts.repo === null
       ? null

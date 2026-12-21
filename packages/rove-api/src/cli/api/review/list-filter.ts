@@ -1,4 +1,4 @@
-import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import { type DaemonRpc, taskRows } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { TASK_ACTIVITY_STATES } from "@sma1lboy/rove-core/engine/hook-events.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { repoFilter } from "../handlers/handler-helpers.ts"
@@ -132,6 +132,18 @@ const TASK_FIELDS = {
 export const LIST_FIELDS: readonly string[] = [...Object.keys(TASK_FIELDS), "repoCount", "activity"]
 
 export const HEAVY_FIELDS = ["prompt", "prStatus", "sessionPrs"] as const
+
+type TaskField = keyof SerializedTask
+
+export const isTaskField = (name: string): name is TaskField => name in TASK_FIELDS
+
+export const SLIM_TASK_FIELDS: readonly TaskField[] = Object.keys(TASK_FIELDS)
+  .filter(isTaskField)
+  .filter((name) => !(HEAVY_FIELDS as readonly string[]).includes(name))
+
+export function promptlessTasks(daemon: Pick<DaemonRpc, "request">): Promise<SerializedTask[]> {
+  return taskRows(daemon, [...SLIM_TASK_FIELDS, "prStatus", "sessionPrs"])
+}
 
 export function slimTasks<T extends object>(tasks: readonly T[]): T[] {
   return tasks.map((task) => {

@@ -1,4 +1,5 @@
 import { sep } from "node:path"
+import { taskRows } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import type { ListeningSocket } from "../tabs/listening-ports.ts"
 import { F } from "../verbs/flags.ts"
@@ -10,7 +11,9 @@ export interface PortRow extends ListeningSocket {
   readonly taskId?: string | null
 }
 
-function taskRoots(task: SerializedTask): string[] {
+type RootedTask = Pick<SerializedTask, "id" | "worktreePath" | "extraRepos">
+
+function taskRoots(task: RootedTask): string[] {
   const extras = (task.extraRepos ?? []).map((r) => r.worktreePath)
   return [task.worktreePath, ...extras].filter((p): p is string => typeof p === "string" && p.length > 0)
 }
@@ -26,7 +29,7 @@ function urlOf(host: string, port: number): string {
   return host.includes(":") ? `http://[${host}]:${port}` : `http://${host}:${port}`
 }
 
-export function owningTaskId(tasks: readonly SerializedTask[], cwd: string | null): string | null {
+export function owningTaskId(tasks: readonly RootedTask[], cwd: string | null): string | null {
   if (!cwd) return null
   let best: { id: string; depth: number } | null = null
   for (const task of tasks) {
@@ -46,7 +49,7 @@ async function handlePorts(ctx: VerbContext): Promise<unknown> {
   }
   if (!all && taskId === undefined) throw new ApiError("--task-id is required (or pass --all)", "MISSING_FLAG")
   if (!all) await daemon.request("task.get", { taskId })
-  const tasks = (await daemon.request<{ tasks?: SerializedTask[] }>("task.list")).tasks ?? []
+  const tasks = await taskRows(daemon, ["id", "worktreePath", "extraRepos"])
   const sockets = await ctx.runtime.listeningPorts()
   if (!sockets) return all ? { ports: null } : { taskId, ports: null }
   const rows: PortRow[] = []

@@ -144,7 +144,7 @@ describe("runApiSubcommand", () => {
   test("a daemon-backed verb runs against the session and always closes it", async () => {
     fake.request.mockResolvedValue({ tasks: [] })
     await runApiSubcommand(["list"])
-    expect(fake.request).toHaveBeenCalledWith("task.list")
+    expect(fake.request).toHaveBeenCalledWith("task.list", { fields: expect.arrayContaining(["id", "title"]) })
     expect(fake.closed).toBe(1)
     expect(JSON.parse(stdoutText())).toHaveProperty("tasks")
   })

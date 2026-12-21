@@ -45,6 +45,7 @@ export interface RemoteOrchestratorOptions {
     roveVersion: string
   }) => void
   readonly ensureReachable?: () => Promise<unknown>
+  readonly reconnectMaxDelayMs?: number
   readonly role?: SubscribeRole
   readonly channels?: readonly ChannelName[]
   readonly cellPixelSize?: CellPixelSize | null

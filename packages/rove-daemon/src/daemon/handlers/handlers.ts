@@ -208,7 +208,7 @@ const HELLO_HANDLER: DaemonRequestHandler = {
       clientId: ctx.clientId,
       homeDir: ctx.daemon.homeDir,
       hostname: hostname(),
-      tasks: ctx.orch.listTasks().map(serializeTask),
+      ...(payload.tasks === false ? {} : { tasks: ctx.orch.listTasks().map(serializeTask) }),
     }
   },
 }

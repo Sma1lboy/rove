@@ -193,7 +193,7 @@ async function relayHello(entry: MachineEntry): Promise<string | null> {
     return null
   const client = new RoveDaemonClient(localDaemonSocketPath(entry.alias, undefined, entry))
   try {
-    const hello = await client.request<{ roveVersion?: string; version?: string }>("hello", {})
+    const hello = await client.request<{ roveVersion?: string; version?: string }>("hello", { tasks: false })
     return hello.roveVersion ?? hello.version ?? "?"
   } catch {
     return null

@@ -4,6 +4,7 @@ import { listPoolEntries } from "@sma1lboy/rove-core/orchestrator/worktree/pool.
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { samePath } from "@sma1lboy/rove-daemon/path-identity"
 import { gitRepoOf } from "@sma1lboy/rove-daemon/task-tree"
+import { promptlessTasks } from "../review/list-filter.ts"
 import { F } from "../verbs/flags.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "../verbs/types.ts"
 import { daemonOf } from "./handler-helpers.ts"
@@ -125,7 +126,7 @@ async function handleWorktreeUsage(ctx: VerbContext): Promise<unknown> {
     }
     return usageRow(ctx, task)
   }
-  const tasks = (await daemon.request<{ tasks?: SerializedTask[] }>("task.list")).tasks ?? []
+  const tasks = await promptlessTasks(daemon)
   const owners = tasks.filter((t) => ownedCheckouts(t).length > 0 && !t.deletion && (!keep || keep(t)))
   const rows = (await mapLimited(owners, CONCURRENCY, (t) => usageRow(ctx, t))).filter((r) =>
     r.checkouts.some((c) => c.exists !== false),

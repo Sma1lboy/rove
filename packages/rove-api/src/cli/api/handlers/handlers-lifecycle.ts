@@ -1,5 +1,5 @@
 import { botSessionArchived } from "@sma1lboy/rove-core/bots/session.ts"
-import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import { type DaemonRpc, taskRows } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { resolveCommandProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { DIRTY_WORKTREE_CODE, EMPTY_BRANCH_DIRTY_WORKTREE_CODE } from "@sma1lboy/rove-core/orchestrator/errors.ts"
@@ -11,6 +11,7 @@ import { pathWithin, samePath } from "@sma1lboy/rove-daemon/path-identity"
 import { gitRepoOf } from "@sma1lboy/rove-daemon/task-tree"
 import { workspaceCapabilities } from "@sma1lboy/rove-daemon/workspace"
 import { reportBranchDeletion } from "../review/delete-branch-report.ts"
+import { promptlessTasks } from "../review/list-filter.ts"
 import { type Dispatcher, ownSession } from "../runtime/dispatcher.ts"
 import { ApiError, type VerbContext, splitDaemonCode } from "../verbs/types.ts"
 import { DEFAULT_BATCH_CONCURRENCY, batchFailureRow, mapConcurrent, parseTaskIds } from "./batch-helpers.ts"
@@ -40,7 +41,7 @@ interface QueuedDelete {
 }
 
 async function resolveGroupMemberIds(daemon: DaemonRpc, groupId: string): Promise<string[]> {
-  const { tasks } = await daemon.request<{ tasks: SerializedTask[] }>("task.list")
+  const tasks = await taskRows(daemon, ["id", "groupId"])
   const members = tasks.filter((t) => t.groupId === groupId)
   if (members.length === 0) {
     throw new ApiError(`no tasks in group ${groupId}`, "TASK_NOT_FOUND", {
@@ -143,7 +144,7 @@ async function branchHolder(
   subject: { repo: string; gitRepo?: string; branch?: string; worktreePath?: string },
   gone: readonly string[],
 ): Promise<string | undefined> {
-  const { tasks } = await daemon.request<{ tasks: SerializedTask[] }>("task.list")
+  const tasks = await promptlessTasks(daemon)
   const holder = tasks.find(
     (t) =>
       !gone.includes(t.id) &&
@@ -162,7 +163,7 @@ async function awaitDeletion(
 ): Promise<{ status: "removed" | "failed" | "pending"; error?: string }> {
   const deadline = Date.now() + DELETE_WAIT_TIMEOUT_MS
   for (;;) {
-    const { tasks } = await daemon.request<{ tasks: SerializedTask[] }>("task.list")
+    const tasks = await taskRows(daemon, ["id", "deletion"])
     const task = tasks.find((t) => t.id === taskId)
     if (!task) return { status: "removed" }
     const deletion = task.deletion

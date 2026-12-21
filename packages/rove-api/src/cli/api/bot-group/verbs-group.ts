@@ -5,7 +5,7 @@ import { GROUP_WAKES, runsInSession, takeWakes, wakeMember } from "@sma1lboy/rov
 import { earlierTurns, readMessage, threadTurns } from "@sma1lboy/rove-core/bots/group-store.ts"
 import { BOARD_KINDS, type GroupMember, type GroupTurn, memberLabel } from "@sma1lboy/rove-core/bots/group.ts"
 import { getBot } from "@sma1lboy/rove-core/bots/store.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { taskRows } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { daemonOf } from "../handlers/handler-helpers.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "../verbs/types.ts"
 import { groupSelf } from "./group-self.ts"
@@ -126,7 +126,7 @@ async function call(ctx: VerbContext): Promise<unknown> {
 async function tasks(ctx: VerbContext): Promise<unknown> {
   const { group } = await groupSelf(ctx)
   const daemon = daemonOf(ctx)
-  const { tasks: all } = await daemon.request<{ tasks: SerializedTask[] }>("task.list", {})
+  const all = await taskRows(daemon, ["id", "title", "status", "branch", "prStatus", "dispatcher", "deletion"])
   const ours = all.filter((t) => t.dispatcher?.group?.id === group.id && !t.deletion)
   const rows = await Promise.all(
     ours.map(async (t) => {

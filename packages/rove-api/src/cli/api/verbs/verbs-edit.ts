@@ -1,6 +1,7 @@
 import path from "node:path"
 import { botSessionRenamed } from "@sma1lboy/rove-core/bots/session.ts"
 import { listBots } from "@sma1lboy/rove-core/bots/store.ts"
+import { taskRows } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { GENERIC_PROTOCOL, resolveCommandProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { renameTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { TaskStatus } from "@sma1lboy/rove-core/types/task.ts"
@@ -101,7 +102,7 @@ async function reparentGroup(ctx: VerbContext, groupId: string): Promise<unknown
     )
   }
   const daemon = daemonOf(ctx)
-  const { tasks } = await daemon.request<{ tasks: SerializedTask[] }>("task.list")
+  const tasks = await taskRows(daemon, ["id", "groupId"])
   const members = tasks.filter((t) => t.groupId === groupId)
   if (members.length === 0) {
     throw new ApiError(`no tasks in group ${groupId}`, "TASK_NOT_FOUND", {
