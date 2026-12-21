@@ -45,6 +45,7 @@ export interface EngineProfileSpec {
   readonly defaultSourceDir: (deps?: VendorHomeDeps) => string
   readonly sharedSubdirs?: readonly string[]
   readonly mergeJsonFiles?: readonly string[]
+  readonly settingsFile?: string
 }
 
 export interface EngineHistoryReader {

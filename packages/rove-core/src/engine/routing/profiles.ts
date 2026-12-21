@@ -16,6 +16,7 @@ import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { pathWithin } from "@sma1lboy/rove-daemon/path-identity"
+import { parse as parseToml, stringify as stringifyToml } from "smol-toml"
 import { engineSpec } from "../core/engine-spec.ts"
 import type { EngineProfileSpec } from "../core/registry.ts"
 import type { VendorHomeDeps } from "../core/vendor-home.ts"
@@ -228,11 +229,11 @@ function sameJsonShallow(a: Record<string, unknown>, b: Record<string, unknown>)
   return true
 }
 
-function atomicWriteJson(file: string, data: Record<string, unknown>): void {
+function atomicWriteText(file: string, text: string): void {
   const tmp = `${file}.rove-${process.pid}-${randomBytes(6).toString("hex")}.tmp`
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
   try {
-    writeFileSync(tmp, `${JSON.stringify(data, null, 2)}\n`, { encoding: "utf8", mode: 0o600, flag: "wx" })
+    writeFileSync(tmp, text, { encoding: "utf8", mode: 0o600, flag: "wx" })
     renameSync(tmp, file)
   } finally {
     try {
@@ -245,15 +246,34 @@ function mergeJsonFileAtomic(
   sourceFile: string,
   targetFile: string,
   overrides?: Readonly<Record<string, unknown>>,
+  stray?: Readonly<Record<string, unknown>>,
 ): void {
   const target = readJsonObject(targetFile)
   if (target.data === null) return
   const source = readJsonObject(sourceFile)
   const base = source.data ?? {}
   const merged: Record<string, unknown> = { ...base, ...target.data, ...(overrides ?? {}) }
+  for (const [key, value] of Object.entries(stray ?? {})) {
+    if (!Object.hasOwn(base, key) && JSON.stringify(merged[key]) === JSON.stringify(value)) delete merged[key]
+  }
   if (!target.exists && Object.keys(merged).length === 0) return
   if (target.exists && sameJsonShallow(target.data, merged)) return
-  atomicWriteJson(targetFile, merged)
+  atomicWriteText(targetFile, `${JSON.stringify(merged, null, 2)}\n`)
+}
+
+function mergeTomlSettingsAtomic(file: string, settings: Readonly<Record<string, unknown>>): void {
+  let text = ""
+  try {
+    if (!lstatSync(file).isFile()) return
+    text = readFileSync(file, "utf8")
+  } catch (err) {
+    if (!(err instanceof Error && "code" in err && err.code === "ENOENT")) return
+  }
+  try {
+    const doc = parseToml(text) as Record<string, unknown>
+    if (Object.entries(settings).every(([key, value]) => JSON.stringify(doc[key]) === JSON.stringify(value))) return
+    atomicWriteText(file, `${stringifyToml({ ...doc, ...settings })}\n`)
+  } catch {}
 }
 
 export function materializeEngineProfile(
@@ -272,11 +292,19 @@ export function materializeEngineProfile(
   if (resolve(sourceDir) !== resolve(dir)) {
     const sharedSubdirs = profile.sharedSubdirs ?? spec.sharedSubdirs ?? []
     for (const sub of sharedSubdirs) syncSharedSubdir(sourceDir, dir, sub)
+    const settingsFile = spec.settingsFile
     const mergeFiles = spec.mergeJsonFiles ?? []
     for (let i = 0; i < mergeFiles.length; i++) {
       const relFile = mergeFiles[i]
       if (!relFile || !isSafeRelFile(relFile)) continue
-      mergeJsonFileAtomic(join(sourceDir, relFile), join(dir, relFile), i === 0 ? profile.settings : undefined)
+      const own = relFile === settingsFile
+      const stray = !own && i === 0 ? profile.settings : undefined
+      mergeJsonFileAtomic(join(sourceDir, relFile), join(dir, relFile), own ? profile.settings : undefined, stray)
+    }
+    if (profile.settings && settingsFile && !mergeFiles.includes(settingsFile) && isSafeRelFile(settingsFile)) {
+      const file = join(dir, settingsFile)
+      if (settingsFile.endsWith(".toml")) mergeTomlSettingsAtomic(file, profile.settings)
+      else mergeJsonFileAtomic(file, file, profile.settings)
     }
   }
   const env: Record<string, string> = { ...customEnv, [spec.configDirEnvVar]: dir }
