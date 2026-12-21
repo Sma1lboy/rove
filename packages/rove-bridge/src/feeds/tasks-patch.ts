@@ -50,7 +50,6 @@ export function indexPayload(payload: TasksPayload): PayloadIndex {
   }
 }
 
-/** Names the exact archived rows; "" for none, so a client can tell "none" from "not sent yet". */
 export const archivedKeyOf = ({ archived }: PayloadIndex): string =>
   archived.keys.size === 0 ? "" : Bun.hash([...archived.keys.values()].join("\n")).toString(36)
 

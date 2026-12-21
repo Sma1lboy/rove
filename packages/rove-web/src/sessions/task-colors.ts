@@ -6,7 +6,6 @@ import { createStore, useStore } from "../store.ts"
 
 const MAX_IDS = 500
 
-/** Only the open session shows its color; the bridge refuses more than MAX_IDS ids, so archived ones stay out. */
 export function colorIdsMissing(
   live: readonly { readonly id: string }[],
   open: string | null,

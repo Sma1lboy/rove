@@ -42,7 +42,6 @@ export function clearArchived(): void {
   if (typeof caches !== "undefined") void caches.delete(CACHE).catch(() => {})
 }
 
-/** Archived rows come after the live ones, and not at all when a kept copy has the same key (a hash of the rows). */
 export class ArchivedSync {
   private filling: Promise<void> | null = null
   private keptKey = ""
@@ -65,7 +64,6 @@ export class ArchivedSync {
       this.served.accept({ ...payload, archived: before.archived })
       return
     }
-    // An open archived session is in neither list until the rows arrive, so the first draw waits for them.
     const hold = open !== null && !shown?.archived && !payload.tasks.some((task) => task.id === open)
     if (hold) this.served.hold(payload)
     else this.served.accept(payload)

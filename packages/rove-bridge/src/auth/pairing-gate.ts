@@ -40,7 +40,6 @@ interface PairingGateOpts {
   newDeviceName: () => string
   interactive: boolean
   log: (line: string) => void
-  /** The waiting list may read differently now. */
   onChange?: () => void
   now?: () => Date
 }

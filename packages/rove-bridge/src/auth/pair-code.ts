@@ -126,7 +126,6 @@ export function pairingOp(
 ): unknown {
   const phone = credential.startsWith(PHONE_PREFIX)
   const holder = phone ? null : deps.relayHolder?.()
-  // Its pushes reach its own clients, not ours: `pushed: false` keeps ours polling.
   if (holder && op === "pairing.pending")
     return holder(op, a).then((reply) => ({ ...(reply as object), pushed: false }))
   if (holder) return holder(op, a)

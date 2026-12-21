@@ -90,7 +90,6 @@ function Elapsed({ since }: { since: number }) {
   )
 }
 
-/** Sorted: a status change reorders the rows, and that must not redraw every tool row. */
 export function taskMetaKey(rows: ReturnType<AppModel["tasks"]["get"]>): string {
   if (!rows) return ""
   const tasks = rows.tasks

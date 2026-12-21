@@ -23,7 +23,6 @@ import { HINT } from "../ui/controls/text.ts"
 import { PAIR_ADDRESS, PAIR_MORE, PAIR_VERIFY } from "../ui/pages/pairing.ts"
 
 const POLL_MS = 3000
-/** With pushes, a slow read still covers another `rove --web` taking over the relay. */
 const PUSHED_POLL_MS = 60_000
 
 function usePending(model: AppModel): readonly PairingRequest[] {
