@@ -13,7 +13,7 @@ import { useStore } from "../store.ts"
 import { BOT_FOLD_TOGGLE } from "../ui/chat/bot.ts"
 import * as s from "../ui/chat/context.ts"
 import { Pending } from "../ui/controls/stale.tsx"
-import { keptMeter, losesBreakdown, probedMeter } from "./context-percent.ts"
+import { detailed, keptMeter, losesBreakdown, probedMeter } from "./context-percent.ts"
 
 const POLL_MS = 10_000
 const PROBED_TTL_MS = 15_000
@@ -114,8 +114,7 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
     void read(false).then((meter) => {
       if (!live) return
       const lastProbed = meterCache.get(session)?.probedAt ?? 0
-      const hasBreakdown = (meter?.rows.length ?? 0) > 1
-      if (!hasBreakdown && Date.now() - lastProbed >= PROBED_TTL_MS) probe()
+      if (!detailed(meter) && Date.now() - lastProbed >= PROBED_TTL_MS) probe()
     })
     const stop = everyVisible(POLL_MS, probe)
     return () => {

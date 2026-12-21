@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test"
 import type { AppModel } from "../src/model.ts"
-import { losesBreakdown, probedMeter } from "../src/transcript/context-percent.ts"
+import { detailed, losesBreakdown, probedMeter } from "../src/transcript/context-percent.ts"
 import type { ContextMeter } from "../src/transcript/context-view.tsx"
 
 const bare: ContextMeter = {
@@ -20,6 +20,12 @@ function answering(replies: (n: number) => object) {
   const model = { client: { request: async () => replies(++asked) } } as unknown as AppModel
   return { model, asked: () => asked }
 }
+
+test("used and free space alone are not a breakdown", () => {
+  expect(detailed({ ...bare, rows: [...bare.rows, { key: "free", tokens: 190 }] })).toBe(false)
+  expect(detailed(full)).toBe(true)
+  expect(detailed(null)).toBe(false)
+})
 
 test("asks again until the breakdown is in", async () => {
   const daemon = answering((n) => (n < 3 ? { meter: bare, probing: true } : { meter: full }))
