@@ -223,7 +223,7 @@ struct WebShellView: UIViewRepresentable {
             let mainFrame = action.targetFrame?.isMainFrame ?? true
             if !mainFrame, isPort(url) { return decisionHandler(.cancel) }
             if mainFrame, ["http", "https"].contains(url.scheme?.lowercased() ?? ""), !sameOrigin(url) {
-                UIApplication.shared.open(url)
+                OutsideLink.open(url, from: web)
                 return decisionHandler(.cancel)
             }
             decisionHandler(.allow)
@@ -255,7 +255,7 @@ struct WebShellView: UIViewRepresentable {
             top.present(share, animated: true)
         }
 
-        /// `window.open` / `target=_blank`: the page's own origin stays in the app, anything else goes to Safari.
+        /// `window.open` / `target=_blank`: the page's own origin loads here, anything else opens as an `OutsideLink`.
         func webView(_ web: WKWebView, createWebViewWith config: WKWebViewConfiguration,
                      for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
             if let url = action.request.url {
@@ -264,7 +264,7 @@ struct WebShellView: UIViewRepresentable {
                     web.startDownload(using: action.request) { $0.delegate = self }
                 } else if isPort(url) {
                     ports.present(url, from: web)
-                } else if sameOrigin(url) { web.load(action.request) } else { UIApplication.shared.open(url) }
+                } else if sameOrigin(url) { web.load(action.request) } else { OutsideLink.open(url, from: web) }
             }
             return nil
         }

@@ -45,7 +45,7 @@ does what a web page cannot:
 - Asking for the microphone, so hold-to-talk works inside the page.
 - Haptic feedback on its own buttons and on the page's main actions, swipes and hold-to-talk.
 - A native screen when the computer can't be reached, with **Try again now** and the list of computers; it keeps asking and opens the page once the computer answers.
-- Opening links to other sites in Safari, instead of inside the app.
+- Opening links to other sites in the app that claims them (GitHub and the like) when installed, else in a Safari sheet over the app.
 - Home Screen and Lock Screen widgets, drawn natively. What a "From your mods" widget shows comes from the user's own
   computer as data: text, numbers and a fixed set of layout pieces built into the app. No code is downloaded or run.
 - The demo, served from inside the app.
@@ -95,7 +95,7 @@ sessions and has no content of its own. Every answer is None or No except Unrest
 | Graphic sexual content and nudity | None |
 | Guns or other weapons | None |
 | Contests | None |
-| Unrestricted web access | Yes: the Browser panel can open any frameable https site in an iframe; other links open in Safari |
+| Unrestricted web access | Yes: the Browser panel can open any frameable https site in an iframe; other links open in a Safari sheet (`SFSafariViewController`) or the app that claims them |
 | User-generated content | No: the app shows only the user's own sessions; nothing is shared with other users |
 | Messaging and chat | No: messages go to the user's own coding agents, not to other people |
 | Advertising | No |
