@@ -9,8 +9,8 @@ const INSTALL_SCRIPT = resolve(__dirname, "../../../../scripts/install.sh")
 const FAKE_BUN = `#!/bin/sh
 case "$1" in
   --version) echo 1.4.0 ;;
-  install) mkdir -p "$HOME/.bun/bin" && printf '#!/bin/sh\\necho rove 9.9.9\\n' > "$HOME/.bun/bin/rove" && chmod +x "$HOME/.bun/bin/rove" ;;
-  pm) echo "$HOME/.bun/bin" ;;
+  install) mkdir -p "$HOME/.bun/bin" "$HOME/.bun/install/global" && printf '#!/bin/sh\\necho rove 9.9.9\\n' > "$HOME/.bun/bin/rove" && chmod +x "$HOME/.bun/bin/rove" ;;
+  pm) [ -d "$HOME/.bun/install/global" ] || exit 1; echo "$HOME/.bun/bin" ;;
 esac
 `
 

@@ -127,14 +127,16 @@ if [ -n "$BUN_VERSION" ] && [ "$(version_older "$BUN_VERSION" "$MIN_BUN")" = "1"
   esac
 fi
 
-# Bun's global bin, which is ~/.bun/bin even when Bun came from Homebrew or npm.
-BUN_BIN_DIR="$("$BUN" pm bin -g 2>/dev/null || true)"
-[ -n "$BUN_BIN_DIR" ] || BUN_BIN_DIR="$(dirname "$BUN")"
-
 # 2. Install Rove.
 say "${BOLD}Installing ${PACKAGE}${VERSION:+@$VERSION}${RESET}"
 "$BUN" install -g "${PACKAGE}@${VERSION:-latest}" >/dev/null 2>&1 ||
   die "install failed — retry with output: ${BUN} install -g ${PACKAGE}@${VERSION:-latest}"
+
+# Bun's global bin, which is ~/.bun/bin even when Bun came from Homebrew or npm.
+# `bun pm bin -g` fails until the first global install, so ask after it.
+BUN_BIN_DIR="$("$BUN" pm bin -g 2>/dev/null || true)"
+[ -n "$BUN_BIN_DIR" ] || BUN_BIN_DIR="${BUN_INSTALL:-$HOME/.bun}/bin"
+[ -d "$BUN_BIN_DIR" ] || BUN_BIN_DIR="$(dirname "$BUN")"
 
 # 2b. The rove bin starts with `#!/usr/bin/env node` and hands over to Bun. On a
 # machine with no node, Bun answers to that name from beside the bin.
