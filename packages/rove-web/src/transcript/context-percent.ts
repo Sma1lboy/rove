@@ -16,6 +16,49 @@ export interface ContextRead {
 export const keptMeter = (at: string) => keptEntries<Kept>(KEPT_KEY).find((kept) => kept.at === at)?.meter ?? null
 const detailed = (meter: ContextMeter | null) => (meter?.rows.filter((row) => row.share !== undefined).length ?? 0) > 1
 
+const PROBE_RECHECK_MS = 2_000
+/** Past the daemon's own 30s limit on a probe. */
+const PROBE_RECHECKS = 20
+
+function pageShown(): Promise<void> {
+  if (typeof document === "undefined" || !document.hidden) return Promise.resolve()
+  return new Promise((resolve) => {
+    const check = () => {
+      if (document.hidden) return
+      document.removeEventListener("visibilitychange", check)
+      resolve()
+    }
+    document.addEventListener("visibilitychange", check)
+  })
+}
+
+/** The daemon answers at once and works the breakdown out behind it: ask again, while the page shows, until it is in. */
+export async function probedMeter(
+  model: AppModel,
+  at: { readonly taskId: string; readonly tabId: string },
+  live: () => boolean,
+  waitMs = PROBE_RECHECK_MS,
+): Promise<ContextMeter | null> {
+  let meter: ContextMeter | null = null
+  for (let asked = 0; asked <= PROBE_RECHECKS; asked++) {
+    if (asked > 0) await new Promise((resolve) => setTimeout(resolve, waitMs))
+    await pageShown()
+    if (!live()) break
+    const reply = await model.client.request<{ meter: ContextMeter | null; probing?: true }>("context.usage", {
+      ...at,
+      probe: true,
+      background: true,
+    })
+    meter = reply.meter
+    if (!reply.probing) break
+  }
+  return meter
+}
+
+/** A reading without the breakdown (the probe failed, or is not in yet) never takes a kept breakdown away. */
+export const losesBreakdown = (next: ContextMeter | null, kept: ContextMeter | null | undefined): boolean =>
+  !detailed(next) && detailed(kept ?? null)
+
 export function useContextPercent(model: AppModel, taskId: string, tabId: string | null, cue: unknown): number | null {
   return useContextMeter(model, taskId, tabId, cue).meter?.percent ?? null
 }
@@ -28,14 +71,17 @@ export function useContextMeter(model: AppModel, taskId: string, tabId: string |
   useEffect(() => {
     if (!tabId) return
     let live = true
-    const ask = (probe: boolean) =>
-      model.client.request<{ meter: ContextMeter | null }>("context.usage", { taskId, tabId, probe }).then((reply) => {
-        if (!live || (!probe && !detailed(reply.meter) && detailed(keptMeter(at)))) return
-        setRead({ at, meter: reply.meter })
-        keepEntry<Kept>(KEPT_KEY, KEPT_METERS, (entry) => entry.at === at, reply.meter && { at, meter: reply.meter })
+    const show = (meter: ContextMeter | null) => {
+      if (!live || losesBreakdown(meter, keptMeter(at))) return
+      setRead({ at, meter })
+      keepEntry<Kept>(KEPT_KEY, KEPT_METERS, (entry) => entry.at === at, meter && { at, meter })
+    }
+    model.client
+      .request<{ meter: ContextMeter | null }>("context.usage", { taskId, tabId, probe: false })
+      .then(async (reply) => {
+        show(reply.meter)
+        if (live) show(await probedMeter(model, { taskId, tabId }, () => live))
       })
-    ask(false)
-      .then(() => (live ? ask(true) : undefined))
       .catch(() => {})
     return () => {
       live = false

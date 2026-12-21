@@ -58,6 +58,11 @@ export async function duKb(
 
 export type IgnoredWorkProbe = readonly string[] | "unknown"
 
+export interface PendingWork {
+  readonly dirty: readonly string[]
+  readonly ignored: IgnoredWorkProbe
+}
+
 export async function smallIgnoredPaths(
   exec: ExecHost,
   worktreePath: string,

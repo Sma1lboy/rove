@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
 import { parseDuKb, parseIgnoredPaths } from "@sma1lboy/rove-core/orchestrator/worktree/salvage-ignored.ts"
-import { afterEach, beforeEach, expect, test } from "vitest"
+import { afterEach, beforeEach, expect, test, vi } from "vitest"
 
 let tmpRoot: string
 let repo: string
@@ -137,5 +137,44 @@ test("an ignored file named like a flag does not disarm the ignored-work gate", 
   expect(ignored).toContain("-weird.log")
 
   await expect(new GitWorktreeManager().remove(wt)).rejects.toThrow(/gitignored work/)
+  expect(fs.existsSync(path.join(wt, "HANDOFF.md"))).toBe(true)
+})
+
+test.each<[string, Record<string, string>, number]>([
+  ["nothing ignored", {}, 0],
+  ["only installed dependencies", { "node_modules/a/i.js": "x", "pkg/node_modules/b/i.js": "x" }, 0],
+  ["notes beside dependencies", { "node_modules/a/i.js": "x", "HANDOFF.md": "notes" }, 1],
+  ["an ignored folder", { ".scratch/plan.md": "x" }, 1],
+  ["a loose log in a folder with nothing tracked", { "out/a.log": "x" }, 1],
+  ["dependencies in a folder with nothing tracked", { "loose/node_modules/a/i.js": "x" }, 1],
+  ["a name git quotes", { "node_modules/a/i.js": "x", "笔 记.log": "x" }, 1],
+])("the single status reaches the same verdict as the two it replaced: %s", async (_name, files, fullScans) => {
+  fs.mkdirSync(path.join(repo, "pkg"))
+  fs.writeFileSync(path.join(repo, "pkg", "index.ts"), "x")
+  git(repo, "add", "-A")
+  git(repo, "commit", "-qm", "pkg")
+  const wt = path.join(tmpRoot, "wt")
+  git(repo, "worktree", "add", "-q", wt, "-b", "wt")
+  const manager = new GitWorktreeManager()
+  for (const [file, body] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(wt, file)), { recursive: true })
+    fs.writeFileSync(path.join(wt, file), body)
+  }
+  const full = vi.spyOn(manager, "ignoredWork")
+  const found = await manager.pendingWork(wt)
+  expect(full).toHaveBeenCalledTimes(fullScans)
+  expect(found).toEqual({ dirty: [], ignored: await manager.ignoredWork(wt) })
+
+  fs.writeFileSync(path.join(wt, "new file.ts"), "x")
+  expect(await manager.pendingWork(wt)).toEqual({ dirty: await manager.dirtyPaths(wt), ignored: [] })
+})
+
+test("a check that breaks after the first status refuses instead of clearing the worktree", async () => {
+  const wt = path.join(tmpRoot, "wt")
+  git(repo, "worktree", "add", "-q", wt, "-b", "wt")
+  fs.writeFileSync(path.join(wt, "HANDOFF.md"), "notes")
+  const manager = new GitWorktreeManager()
+  vi.spyOn(manager, "ignoredWork").mockRejectedValue(new Error("boom"))
+  await expect(manager.remove(wt)).rejects.toThrow()
   expect(fs.existsSync(path.join(wt, "HANDOFF.md"))).toBe(true)
 })

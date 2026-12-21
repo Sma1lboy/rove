@@ -11,7 +11,7 @@ let dir: string
 let store: TaskIndexStore
 let orch: Orchestrator
 let worktrees: {
-  dirtyPaths: ReturnType<typeof vi.fn>
+  pendingWork: ReturnType<typeof vi.fn>
   remove: ReturnType<typeof vi.fn>
   pathExists: ReturnType<typeof vi.fn>
 }
@@ -22,7 +22,7 @@ beforeEach(async () => {
   store = new TaskIndexStore({ homeDir: home })
   await store.load()
   worktrees = {
-    dirtyPaths: vi.fn(async () => ["notes.md"]),
+    pendingWork: vi.fn(async () => ({ dirty: ["notes.md"], ignored: [] })),
     remove: vi.fn(async () => {}),
     pathExists: vi.fn(async () => true),
   }
@@ -62,7 +62,7 @@ describe("openDirectoryTask", () => {
     const task = await orch.openDirectoryTask({ dir })
     await orch.deleteTask(task.id)
     expect(orch.getTask(task.id)).toBeUndefined()
-    expect(worktrees.dirtyPaths).not.toHaveBeenCalled()
+    expect(worktrees.pendingWork).not.toHaveBeenCalled()
     expect(worktrees.remove).not.toHaveBeenCalled()
   })
 

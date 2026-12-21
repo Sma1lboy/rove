@@ -128,6 +128,8 @@ describe("an ignored-work probe that did not run is not an empty worktree", () =
       git(repo, "add", "-A")
       git(repo, "commit", "-qm", "base")
       git(repo, "worktree", "add", "-q", "-b", "feature", wt)
+      writeFileSync(join(repo, ".git", "info", "exclude"), "HANDOFF.md\n")
+      writeFileSync(join(wt, "HANDOFF.md"), "notes\n")
 
       await expect(manager.remove(wt, { force: false })).rejects.toThrow(/status --ignored failed/)
       expect(git(repo, "worktree", "list")).toContain(wt)

@@ -108,6 +108,40 @@ describe("ClientWriter backpressure", () => {
     expect(writer.pendingCount).toBe(0)
   })
 
+  it("keeps every delta for a paused client, and swaps a long backlog for one snapshot instead of leaving a gap", () => {
+    const sock = new FakeSocket()
+    const writer = new ClientWriter(sock, { highWaterMark: 80 })
+    sock.accept = false
+    writer.write("PAUSE", null)
+    writer.writeDelta("d1", "task.snapshot", () => "S1")
+    writer.write("STOP!", null)
+    writer.writeDelta("d2", "task.snapshot", () => "S2")
+    sock.accept = true
+    sock.emitDrain()
+    expect(sock.writes).toEqual(["PAUSE", "d1", "STOP!", "d2"])
+
+    sock.accept = false
+    writer.write("PAUSE", null)
+    for (let i = 0; i < 200; i++) writer.writeDelta(`<d${i}>`, "task.snapshot", () => `S${i}`)
+    sock.accept = true
+    sock.emitDrain()
+    const after = sock.writes.slice(5)
+    expect(sock.destroyed).toBe(false)
+    const from = Number(after[0]?.slice(1))
+    expect(after).toEqual([`S${from}`, ...Array.from({ length: 199 - from }, (_, i) => `<d${from + 1 + i}>`)])
+  })
+
+  it("large replies the client asked for do not disconnect it, but have a limit too", () => {
+    const sock = new FakeSocket()
+    const writer = new ClientWriter(sock, { highWaterMark: 1024 })
+    sock.accept = false
+    writer.write("PAUSE", null)
+    for (let i = 0; i < 8; i++) writer.write("x".repeat(1024), null, true)
+    expect(sock.destroyed).toBe(false)
+    writer.write("x", null, true)
+    expect(sock.destroyed).toBe(true)
+  })
+
   it("re-pauses mid-flush if the socket saturates again, losing nothing", () => {
     const sock = new FakeSocket()
     const writer = new ClientWriter(sock)

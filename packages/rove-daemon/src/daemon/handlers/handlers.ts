@@ -119,6 +119,8 @@ export interface DaemonHandlerContext {
     import("../../mods/runtime.ts").ModRuntime,
     "handleEngineReport" | "handleUiReport" | "pressMod" | "submitMod"
   >
+  /** Work a reply does not wait for; shutdown still does. */
+  readonly track?: (work: Promise<void>) => void
   readonly daemon: {
     readonly startedAt: Date
     readonly socketPath: string
@@ -296,6 +298,21 @@ const DEBUG_INSPECT_HANDLER: DaemonRequestHandler = {
   },
 }
 
+// A cached probe answers after one `stat`; past this it is starting the engine's CLI, which takes seconds.
+const CACHED_PROBE_MS = 25
+
+async function settlesWithin(work: Promise<void>, ms: number): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<false>((resolve) => {
+    timer = setTimeout(() => resolve(false), ms)
+  })
+  const settled = work.then(
+    () => true as const,
+    () => true as const,
+  )
+  return await Promise.race([settled, late]).finally(() => clearTimeout(timer))
+}
+
 const ENGINE_CONTEXT_USAGE_HANDLER: DaemonRequestHandler = {
   name: "engine.contextUsage",
   async handle(payload, ctx) {
@@ -307,8 +324,13 @@ const ENGINE_CONTEXT_USAGE_HANDLER: DaemonRequestHandler = {
       ctx.activity.liveSessions().find((state) => state.taskId === taskId && state.tabId === tabId)?.sessionId ??
       (typeof row?.sessionId === "string" && row.sessionId ? row.sessionId : undefined)
     if (!vendor || !sessionId) return { usage: null }
-    if (objectPayload(payload).probe === true) await ctx.runtime.probeEngineContext?.(vendor, sessionId, taskId)
-    return { usage: await ctx.runtime.readEngineContextUsage(vendor, sessionId) }
+    const probe = payload.probe === true ? ctx.runtime.probeEngineContext?.(vendor, sessionId, taskId) : undefined
+    // Only a caller that says it will ask again gets an early answer; older ones still wait for the breakdown.
+    const early = payload.background === true
+    const probing = probe !== undefined && early && !(await settlesWithin(probe, CACHED_PROBE_MS))
+    if (!early) await probe
+    const usage = await ctx.runtime.readEngineContextUsage(vendor, sessionId)
+    return { usage, ...(probing ? { probing } : {}) }
   },
 }
 

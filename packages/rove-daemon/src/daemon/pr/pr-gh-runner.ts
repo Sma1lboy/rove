@@ -14,6 +14,8 @@ import {
   type PrDetailEntry,
   detailReusable,
   githubRepoFromRemotes,
+  githubSlugOfPr,
+  listCoversAllOpen,
   openPrsFromRest,
   parseGhApiInclude,
 } from "./pr-repo-cache.ts"
@@ -22,6 +24,8 @@ import type { GhPrView, PrUrlRunner, PrViewResult, PrViewRunner } from "./pr-sta
 export const PR_VIEW_TIMEOUT_MS = 10_000
 export const SLUG_TTL_MS = 10 * 60_000
 export const LEGACY_RECHECK_MS = 30 * 60_000
+export const LEGACY_RECHECK_MAX_MS = 4 * 60 * 60_000
+export const RESTING_LIST_FRESH_MS = 5 * 60_000
 
 const PR_STATE_RANK: Record<string, number> = { OPEN: 2, MERGED: 1, CLOSED: 1 }
 
@@ -130,16 +134,31 @@ export interface PrViewRunnerOptions {
   readonly cacheMax?: number
 }
 
-function makeOpenPrFastPath(
+type RepoRemote = { readonly slug?: string; readonly none?: boolean }
+
+interface OpenPrLookup {
+  readonly remoteOf: (worktreePath: string) => Promise<RepoRemote>
+  /** `null`: the repo's open list is complete and has no match. `undefined`: the list could not say. */
+  readonly find: (
+    slug: string,
+    cwd: string,
+    match: (pr: OpenPr) => boolean,
+    maxAgeMs?: number,
+  ) => Promise<PrViewResult | null | undefined>
+}
+
+function makeOpenPrLookup(
   classify: GhFailureClassifier,
   viewFields: string,
-  opts: PrViewRunnerOptions,
-): (worktreePath: string, branch: string) => Promise<PrViewResult | null | undefined> {
+  opts: PrViewRunnerOptions = {},
+): OpenPrLookup {
   const now = opts.now ?? Date.now
-  const lists = new Lru<string, OpenListEntry>(opts.cacheMax ?? PR_CACHE_MAX)
-  const slugs = new Lru<string, { slug: string | undefined; at: number }>(opts.cacheMax ?? PR_CACHE_MAX)
-  const details = new Lru<string, PrDetailEntry>(opts.cacheMax ?? PR_CACHE_MAX)
-  const inflight = new Map<string, Promise<OpenListEntry | undefined>>()
+  const max = opts.cacheMax ?? PR_CACHE_MAX
+  const lists = new Lru<string, OpenListEntry>(max)
+  const remotes = new Lru<string, { remote: Promise<RepoRemote>; at: number }>(max)
+  const details = new Lru<string, PrDetailEntry>(max)
+  const inflightLists = new Map<string, Promise<OpenListEntry | undefined>>()
+  const inflightDetails = new Map<string, Promise<PrViewResult>>()
 
   const fetchList = async (slug: string, cwd: string): Promise<OpenListEntry | undefined> => {
     const prev = lists.get(slug)
@@ -161,19 +180,13 @@ function makeOpenPrFastPath(
     return entry
   }
 
-  const openList = (slug: string, cwd: string): Promise<OpenListEntry | undefined> => {
+  const openList = (slug: string, cwd: string, maxAgeMs: number): Promise<OpenListEntry | undefined> => {
     const cached = lists.get(slug)
-    if (cached && now() - cached.fetchedAt < OPEN_LIST_FRESH_MS) return Promise.resolve(cached)
-    const running = inflight.get(slug)
-    if (running) return running
-    const p = fetchList(slug, cwd).finally(() => inflight.delete(slug))
-    inflight.set(slug, p)
-    return p
+    if (cached && now() - cached.fetchedAt < maxAgeMs) return Promise.resolve(cached)
+    return shared(inflightLists, slug, () => fetchList(slug, cwd))
   }
 
-  const detail = async (pr: OpenPr): Promise<PrViewResult> => {
-    const cached = details.get(pr.url)
-    if (cached && detailReusable(cached, pr, now())) return { kind: "pr", view: cached.view }
+  const fetchDetail = async (pr: OpenPr): Promise<PrViewResult> => {
     const res = await ghJson(classify, ["pr", "view", pr.url, "--json", viewFields], os.homedir())
     if (!("json" in res)) return res
     if (!res.json || typeof res.json !== "object" || Array.isArray(res.json)) {
@@ -184,23 +197,52 @@ function makeOpenPrFastPath(
     return { kind: "pr", view }
   }
 
-  const repoSlug = async (worktreePath: string): Promise<string | undefined> => {
-    const hit = slugs.get(worktreePath)
-    if (hit && now() - hit.at < SLUG_TTL_MS) return hit.slug
-    const slug = githubRepoFromRemotes(
-      (await gitOut(worktreePath, ["config", "--get-regexp", "^remote\\..*\\.(url|gh-resolved)$"])) ?? "",
-    )
-    slugs.set(worktreePath, { slug, at: now() })
-    return slug
+  const readRemote = async (worktreePath: string): Promise<RepoRemote> => {
+    const config = await remoteConfig(worktreePath)
+    if (config === undefined) return {}
+    if (!/^remote\..+\.url /m.test(config)) return { none: true }
+    const slug = githubRepoFromRemotes(config)
+    return slug ? { slug } : {}
   }
 
-  return async (worktreePath, branch) => {
-    const slug = await repoSlug(worktreePath)
-    if (!slug) return undefined
-    const list = await openList(slug, worktreePath)
-    if (!list) return undefined
-    const pr = list.prs.find((p) => p.headRef === branch)
-    return pr ? detail(pr) : null
+  return {
+    remoteOf(worktreePath) {
+      const key = resolveGitDirs(worktreePath)?.commonDir ?? worktreePath
+      const hit = remotes.get(key)
+      if (hit && now() - hit.at < SLUG_TTL_MS) return hit.remote
+      const remote = readRemote(worktreePath)
+      remotes.set(key, { remote, at: now() })
+      return remote
+    },
+    async find(slug, cwd, match, maxAgeMs = OPEN_LIST_FRESH_MS) {
+      const list = await openList(slug, cwd, maxAgeMs)
+      if (!list) return undefined
+      const pr = list.prs.find(match)
+      if (!pr) return listCoversAllOpen(list) ? null : undefined
+      const cached = details.get(pr.url)
+      if (cached && detailReusable(cached, pr, now())) return { kind: "pr", view: cached.view }
+      return shared(inflightDetails, pr.url, () => fetchDetail(pr))
+    },
+  }
+}
+
+function shared<T>(inflight: Map<string, Promise<T>>, key: string, start: () => Promise<T>): Promise<T> {
+  const running = inflight.get(key)
+  if (running) return running
+  const p = start().finally(() => inflight.delete(key))
+  inflight.set(key, p)
+  return p
+}
+
+export function makeGhPrRunners(
+  classify: GhFailureClassifier,
+  viewFields: string,
+  opts: PrViewRunnerOptions = {},
+): { readonly run: PrViewRunner; readonly runUrl: PrUrlRunner } {
+  const lookup = makeOpenPrLookup(classify, viewFields, opts)
+  return {
+    run: viewRunner(lookup, classify, viewFields, opts),
+    runUrl: urlRunner(lookup, classify, viewFields),
   }
 }
 
@@ -209,33 +251,59 @@ export function makeGhPrViewRunner(
   viewFields: string,
   opts: PrViewRunnerOptions = {},
 ): PrViewRunner {
+  return makeGhPrRunners(classify, viewFields, opts).run
+}
+
+function viewRunner(
+  lookup: OpenPrLookup,
+  classify: GhFailureClassifier,
+  viewFields: string,
+  opts: PrViewRunnerOptions,
+): PrViewRunner {
   const now = opts.now ?? Date.now
-  const fast = makeOpenPrFastPath(classify, viewFields, opts)
   const legacy = makeLegacyGhPrViewRunner(classify, viewFields)
-  const lastLegacy = new Lru<string, { head: string | null; at: number }>(opts.cacheMax ?? PR_CACHE_MAX)
-  return async (worktreePath, branch, pinned, pinnedOpen) => {
-    const open = await fast(worktreePath, branch).catch(() => undefined)
+  const lastLegacy = new Lru<string, { head: string | null; at: number; waitMs: number }>(opts.cacheMax ?? PR_CACHE_MAX)
+  return async (worktreePath, branch, pinned, pinnedOpen, resting) => {
+    if (!existsSync(worktreePath)) return { kind: "error", error: "worktree-missing" }
+    const remote: RepoRemote = await lookup.remoteOf(worktreePath).catch(() => ({}))
+    if (remote.none) return { kind: "error", error: "no-remote" }
+    const open = remote.slug
+      ? await lookup
+          .find(remote.slug, worktreePath, (pr) => pr.headRef === branch, resting ? RESTING_LIST_FRESH_MS : undefined)
+          .catch(() => undefined)
+      : undefined
     if (open) return open
+    if (resting) return { kind: "empty" }
     const key = `${worktreePath}\0${branch}`
     const dirs = resolveGitDirs(worktreePath)
     const head = dirs ? readHeadSha(dirs) : null
     const last = lastLegacy.get(key)
-    if (open === null && !pinnedOpen && last && last.head === head && now() - last.at < LEGACY_RECHECK_MS) {
-      return { kind: "empty" }
+    const unmoved = last !== undefined && last.head === head
+    if (open === null && !pinnedOpen && unmoved && now() - last.at < last.waitMs) return { kind: "empty" }
+    const result = await legacy(worktreePath, branch, pinned, head)
+    if (result.kind !== "error") {
+      const waitMs = unmoved ? Math.min(last.waitMs * 2, LEGACY_RECHECK_MAX_MS) : LEGACY_RECHECK_MS
+      lastLegacy.set(key, { head, at: now(), waitMs })
     }
-    const result = await legacy(worktreePath, branch, pinned)
-    if (result.kind !== "error") lastLegacy.set(key, { head, at: now() })
     return result
   }
 }
 
-function makeLegacyGhPrViewRunner(classify: GhFailureClassifier, viewFields: string): PrViewRunner {
+function makeLegacyGhPrViewRunner(
+  classify: GhFailureClassifier,
+  viewFields: string,
+): (
+  worktreePath: string,
+  branch: string,
+  pinned: number | undefined,
+  knownHead: string | null,
+) => Promise<PrViewResult> {
   const gh = (args: readonly string[], cwd: string) => ghJson(classify, args, cwd)
   const pick = (json: unknown): PrViewResult => {
     const picked = Array.isArray(json) ? pickPr(json as GhPrView[]) : undefined
     return picked ? { kind: "pr", view: picked } : { kind: "empty" }
   }
-  return async (worktreePath, branch, pinned) => {
+  return async (worktreePath, branch, pinned, knownHead) => {
     const byBranch = await gh(["pr", "list", "--head", branch, "--state", "all", "--json", viewFields], worktreePath)
     if (!("json" in byBranch)) return byBranch
     const listed = pick(byBranch.json)
@@ -248,7 +316,7 @@ function makeLegacyGhPrViewRunner(classify: GhFailureClassifier, viewFields: str
       if ((view.state ?? "").toUpperCase() === "OPEN") return pick([view])
       held.push(view)
     }
-    const head = await gitHead(worktreePath)
+    const head = knownHead ?? (await gitHead(worktreePath))
     if (!head) return pick(held)
     const bySha = await gh(
       [
@@ -278,6 +346,38 @@ export function makeGhPrUrlRunner(classify: GhFailureClassifier, viewFields: str
     }
     return { kind: "pr", view: res.json as GhPrView }
   }
+}
+
+function urlRunner(lookup: OpenPrLookup, classify: GhFailureClassifier, viewFields: string): PrUrlRunner {
+  const view = makeGhPrUrlRunner(classify, viewFields)
+  return async (url, cwd = os.homedir(), closed = false) => {
+    const slug = githubSlugOfPr(url)
+    const open = slug
+      ? await lookup
+          .find(
+            slug,
+            cwd,
+            (pr) => pr.url.toLowerCase() === url.toLowerCase(),
+            closed ? RESTING_LIST_FRESH_MS : undefined,
+          )
+          .catch(() => undefined)
+      : undefined
+    if (open) return open
+    if (open === null && closed) return { kind: "empty" }
+    return view(url, cwd)
+  }
+}
+
+function remoteConfig(cwd: string): Promise<string | undefined> {
+  return new Promise((resolve) => {
+    execFile(
+      gitBinary(),
+      ["config", "--get-regexp", "^remote\\..*\\.(url|gh-resolved)$"],
+      { cwd, timeout: PR_VIEW_TIMEOUT_MS },
+      // git exits 1 when no key matches: the repo has no remote.
+      (err, stdout) => resolve(err ? (err.code === 1 ? "" : undefined) : String(stdout)),
+    )
+  })
 }
 
 function gitOut(cwd: string, args: readonly string[]): Promise<string | undefined> {

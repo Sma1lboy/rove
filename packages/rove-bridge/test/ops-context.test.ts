@@ -12,6 +12,13 @@ const meter = async (usage: unknown) =>
     )
   ).result.meter
 
+test("an unfinished breakdown is passed on as such, and only then", async () => {
+  const ask = async (reply: unknown) =>
+    (await run(contextOps, "context.usage", { taskId: "t1", tabId: "tab-1" }, { "engine.contextUsage": reply })).result
+  expect(await ask({ usage: null, probing: true })).toEqual({ meter: null, probing: true })
+  expect(await ask({ usage: null })).toEqual({ meter: null })
+})
+
 test("a reading with no window or parts does not fill the bar", async () => {
   expect(await meter({ contextTokens: 361_400, approximate: true })).toEqual({
     percent: null,

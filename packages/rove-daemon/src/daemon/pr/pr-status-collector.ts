@@ -4,7 +4,7 @@ import { logDaemonError } from "../infra/crash-log.ts"
 import { logOncePerChange } from "../infra/log-once.ts"
 import type { DaemonRuntimeAdapter } from "../runtime/runtime.ts"
 import { startTicker } from "../runtime/ticker.ts"
-import { makeGhPrUrlRunner, makeGhPrViewRunner } from "./pr-gh-runner.ts"
+import { makeGhPrRunners } from "./pr-gh-runner.ts"
 import { pollableSessionPrs, sessionPrJobs, sessionPrKey } from "./session-pr-poll.ts"
 
 export interface GhPrView {
@@ -43,9 +43,10 @@ export type PrViewRunner = (
   branch: string,
   pinned?: number,
   pinnedOpen?: boolean,
+  resting?: boolean,
 ) => Promise<PrViewResult>
 
-export type PrUrlRunner = (ref: string, cwd?: string) => Promise<PrViewResult>
+export type PrUrlRunner = (ref: string, cwd?: string, closed?: boolean) => Promise<PrViewResult>
 
 export function isPrPollable(task: Task): boolean {
   return isRepoPollable(task, task)
@@ -61,6 +62,7 @@ function isRepoPollable(task: Task, view: { repo: string; branch: string; worktr
 export interface PrPollEntry {
   readonly nextAllowedAt: number
   readonly failures: number
+  readonly resting?: boolean
 }
 
 export type PrPollSchedule = Map<string, PrPollEntry>
@@ -104,6 +106,11 @@ interface DuePollItem {
   readonly extraName: string | undefined
   readonly repo: DuePollRepo
   readonly prevFailures: number
+  readonly resting: boolean
+}
+
+function prOpen(pr: { readonly lifecycle?: string } | undefined): boolean {
+  return pr !== undefined && pr.lifecycle !== "merged" && pr.lifecycle !== "closed"
 }
 
 interface PrPollBackoffConfig {
@@ -116,7 +123,12 @@ interface PrPollBackoffConfig {
   readonly jitterRatio: number
 }
 
-function pruneAndCollectDuePolls(tasks: readonly Task[], schedule: PrPollSchedule, now: number): DuePollItem[] {
+function pruneAndCollectDuePolls(
+  tasks: readonly Task[],
+  schedule: PrPollSchedule,
+  now: number,
+  activeTaskId: string | null,
+): DuePollItem[] {
   const liveKeys = new Set<string>()
   for (const task of tasks) {
     liveKeys.add(task.id)
@@ -139,8 +151,10 @@ function pruneAndCollectDuePolls(tasks: readonly Task[], schedule: PrPollSchedul
         continue
       }
       const entry = schedule.get(key)
-      if (entry && now < entry.nextAllowedAt) continue
-      due.push({ task, extraName, repo, prevFailures: entry?.failures ?? 0 })
+      const resting = task.archived === true && task.id !== activeTaskId && !prOpen(repo.prStatus)
+      const woke = entry?.resting === true && !resting
+      if (entry && !woke && now < entry.nextAllowedAt) continue
+      due.push({ task, extraName, repo, prevFailures: entry?.failures ?? 0, resting })
     }
   }
   return due
@@ -152,13 +166,12 @@ async function pollRepoPrStatus(
   cfg: PrPollBackoffConfig,
   item: DuePollItem,
 ): Promise<string | undefined> {
-  const { task, extraName, repo, prevFailures } = item
+  const { task, extraName, repo, prevFailures, resting } = item
   const key = pollKey(task.id, extraName)
   const label = extraName === undefined ? task.id : `${task.id} repo ${extraName}`
   try {
     const prev = extraName === undefined ? task.prStatus : task.extraRepos?.find((e) => e.name === extraName)?.prStatus
-    const pinnedOpen = prev !== undefined && prev.lifecycle !== "merged" && prev.lifecycle !== "closed"
-    const result = await opts.run(repo.worktreePath ?? "", repo.branch, prev?.number, pinnedOpen)
+    const result = await opts.run(repo.worktreePath ?? "", repo.branch, prev?.number, prOpen(prev), resting)
     if (result.kind === "error") {
       logOncePerChange(
         `pr-poll:${key}`,
@@ -175,7 +188,10 @@ async function pollRepoPrStatus(
     if (result.kind === "empty") {
       logOncePerChange(`pr-poll:${key}`, "pr-status-poller", undefined)
       const marked = await setPrStaleMarker(orch, task.id, extraName, undefined)
-      opts.schedule.set(key, opts.runtime.prStatus.nextPoll({ kind: "empty" }, prevFailures, opts.now, cfg, opts.rand))
+      opts.schedule.set(key, {
+        ...opts.runtime.prStatus.nextPoll({ kind: "empty" }, prevFailures, opts.now, cfg, opts.rand),
+        resting,
+      })
       return marked ? task.id : undefined
     }
     logOncePerChange(`pr-poll:${key}`, "pr-status-poller", undefined)
@@ -222,7 +238,7 @@ export async function runPrStatusPass(orch: DaemonOrchestrator, opts: PrStatusPa
     jitterRatio: PR_POLL_JITTER_RATIO,
   }
   const tasks = orch.listTasks()
-  const due = pruneAndCollectDuePolls(tasks, opts.schedule, opts.now)
+  const due = pruneAndCollectDuePolls(tasks, opts.schedule, opts.now, orch.activeTaskSignal?.()?.() ?? null)
   const sessionJobs = opts.runUrl
     ? sessionPrJobs(orch, tasks, {
         runtime: opts.runtime,
@@ -256,6 +272,7 @@ interface DuePollRepo {
   readonly repo: string
   readonly branch: string
   readonly worktreePath?: string
+  readonly prStatus?: Task["prStatus"]
 }
 
 export function startPrStatusPoller(
@@ -263,13 +280,14 @@ export function startPrStatusPoller(
   runtime: Pick<DaemonRuntimeAdapter, "prStatus">,
   intervalMs: number = DEFAULT_PR_STATUS_POLL_MS,
   hasSubscribers?: () => boolean,
-  run: PrViewRunner = makeGhPrViewRunner(runtime.prStatus.classify, runtime.prStatus.viewFields),
+  run?: PrViewRunner,
   hasWorkingAgent?: () => boolean,
-  runUrl: PrUrlRunner = makeGhPrUrlRunner(runtime.prStatus.classify, runtime.prStatus.viewFields),
+  runUrl?: PrUrlRunner,
   refreshMs?: () => number | undefined,
   onSettled?: PrSettledListener,
 ): ReturnType<typeof startTicker> {
   const schedule: PrPollSchedule = new Map()
+  const gh = makeGhPrRunners(runtime.prStatus.classify, runtime.prStatus.viewFields)
   return startTicker({
     name: "pr-status-poller",
     tickMs: intervalMs,
@@ -279,8 +297,8 @@ export function startPrStatusPoller(
       if (cadence <= 0) return undefined
       return runPrStatusPass(orch, {
         runtime,
-        run,
-        runUrl,
+        run: run ?? gh.run,
+        runUrl: runUrl ?? gh.runUrl,
         now: Date.now(),
         at: new Date().toISOString(),
         schedule,

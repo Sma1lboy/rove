@@ -196,6 +196,10 @@ async function startOwnedServer(
   const startedAt = options.startedAt ?? new Date()
   const clients = new Set<ClientState>()
   const requests = new Set<Promise<void>>()
+  const track = (work: Promise<void>): void => {
+    const pending = work.finally(() => requests.delete(pending))
+    requests.add(pending)
+  }
   let stopReason: DaemonStopReason = "stop"
 
   const state = await initServerRuntimeState(orch, options, resources, socketPath, pidPath, homeDir, clients, (r) =>
@@ -211,7 +215,7 @@ async function startOwnedServer(
     () => serverApi,
   )
   resources.defer(async () => {
-    await Promise.allSettled(requests)
+    while (requests.size > 0) await Promise.allSettled(requests)
   })
 
   const core: DaemonCoreBundle = { orch, runtime, bus, stores, rowStatus, lifetime, clients, socketPath }
@@ -253,6 +257,7 @@ async function startOwnedServer(
         homeDir,
         rawHomeDir: options.homeDir,
         stopSoon,
+        track,
       },
       clientId,
     )

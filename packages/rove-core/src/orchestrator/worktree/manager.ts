@@ -7,7 +7,7 @@ import type {
   TakeCheckpointResult,
 } from "@sma1lboy/rove-daemon/daemon/checkpoint-contracts"
 import type { AdoptableWorktree, WorktreeInfo, WorktreeManager } from "../../types/worktree.ts"
-import { parseDirtyPaths } from "../dirty-paths.ts"
+import { parseDirtyPaths, splitIgnored } from "../dirty-paths.ts"
 import { checkoutProgressReader } from "./checkout-progress.ts"
 import {
   type CheckpointDeps,
@@ -41,7 +41,7 @@ import { type RemoveOpts, removeWorktree } from "./manager-remove.ts"
 import { canonicalize, remoteWorktreePathFor, requireAbsolute, worktreePathFor } from "./paths.ts"
 import { WorktreePool } from "./pool.ts"
 import { resolveWorktreeStart } from "./resolve-start.ts"
-import { type IgnoredWorkProbe, smallIgnoredPaths } from "./salvage-ignored.ts"
+import { type IgnoredWorkProbe, type PendingWork, smallIgnoredPaths } from "./salvage-ignored.ts"
 import type { SalvageRecord } from "./salvage.ts"
 import { parseWorktreeListPorcelain } from "./worktree-list.ts"
 
@@ -162,8 +162,7 @@ export class GitWorktreeManager implements WorktreeManager {
         execForPath: (p) => this.execDeps.execForPath(p),
         findRepoFor: (exec, p) => this.findRepoFor(exec, p),
         currentBranch: (p) => this.currentBranch(p),
-        dirtyPaths: (p) => this.dirtyPaths(p),
-        ignoredWork: (p) => this.ignoredWork(p),
+        pendingWork: (p) => this.pendingWork(p),
         branchDeps: () => this.branchDeps(),
       },
       worktreePath,
@@ -249,6 +248,41 @@ export class GitWorktreeManager implements WorktreeManager {
       readOnly: true,
     })
     return parseDirtyPaths(out.stdout)
+  }
+
+  async pendingWork(worktreePath: string): Promise<PendingWork> {
+    const exec = this.execAt(worktreePath)
+    const both = await this.runGit(exec, ["status", "--porcelain", "--ignored=matching"], {
+      cwd: worktreePath,
+      allowFail: true,
+      readOnly: true,
+    }).catch(() => null)
+    const seen = both?.exitCode === 0 ? splitIgnored(both.stdout) : null
+    const dirty = seen?.dirty ?? (await this.dirtyPaths(worktreePath))
+    if (dirty.length > 0 || seen?.ignored.length === 0) return { dirty, ignored: [] }
+    try {
+      if (seen && (await this.onlyRegenerable(exec, worktreePath, seen.ignored))) return { dirty, ignored: [] }
+      return { dirty, ignored: await this.ignoredWork(worktreePath) }
+    } catch {
+      return { dirty, ignored: "unknown" }
+    }
+  }
+
+  /** A parent with no tracked file makes the full scan report the parent itself, so only the full scan may judge it. */
+  private async onlyRegenerable(exec: ExecHost, worktreePath: string, ignored: readonly string[]): Promise<boolean> {
+    const regenerable = regenerableDirNames(exec, worktreePath, this.cloneDeps(exec))
+    if (!ignored.every((p) => p.endsWith("/") && regenerable.includes(path.posix.basename(p)))) return false
+    const parents = [...new Set(ignored.map((p) => path.posix.dirname(p)))].filter((p) => p !== ".")
+    if (parents.length === 0) return true
+    const out = await this.runGit(exec, ["ls-files", "-z", "--", ...parents], {
+      cwd: worktreePath,
+      allowFail: true,
+      readOnly: true,
+      env: { GIT_LITERAL_PATHSPECS: "1" },
+    })
+    if (out.exitCode !== 0) return false
+    const tracked = out.stdout.split("\0")
+    return parents.every((parent) => tracked.some((file) => file.startsWith(`${parent}/`)))
   }
 
   async ignoredWork(worktreePath: string): Promise<IgnoredWorkProbe> {

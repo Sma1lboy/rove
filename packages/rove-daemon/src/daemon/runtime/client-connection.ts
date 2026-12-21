@@ -1,6 +1,7 @@
 import type { Socket } from "node:net"
 import type { CellPixelSize } from "../contracts/channels-events.ts"
 import { type ChannelName, type DaemonFrame, frameToLine } from "../contracts/protocol.ts"
+import type { TaskDelta, TaskListState } from "../tasks/task-delta.ts"
 import type { ClientWriter } from "./client-writer.ts"
 
 export interface DaemonClientConnection {
@@ -23,7 +24,6 @@ function replacementKey(frame: DaemonFrame): string | null {
   if (frame.type !== "event") return null
   switch (frame.name) {
     case "task.snapshot":
-    case "task.delta":
     case "active-task":
     case "update":
     case "attention.inbox":
@@ -42,7 +42,22 @@ function replacementKey(frame: DaemonFrame): string | null {
 }
 
 export function writeFrame(client: Pick<ClientState, "writer">, frame: DaemonFrame): void {
-  client.writer.write(frameToLine(frame), replacementKey(frame))
+  client.writer.write(frameToLine(frame), replacementKey(frame), frame.type === "response")
+}
+
+export function broadcastTaskDelta(clients: ReadonlySet<ClientState>, delta: TaskDelta, state: TaskListState): void {
+  let line: string | null = null
+  let full: string | null = null
+  const snapshot = (): string => {
+    full ??= frameToLine({ type: "event", name: "task.snapshot", payload: state })
+    return full
+  }
+  for (const client of clients) {
+    if (!client.subscribed || !client.taskDelta) continue
+    if (client.channels && !client.channels.has("task.snapshot")) continue
+    line ??= frameToLine({ type: "event", name: "task.delta", payload: delta })
+    client.writer.writeDelta(line, "task.snapshot", snapshot)
+  }
 }
 
 export function broadcast(clients: ReadonlySet<ClientState>, frame: DaemonFrame): void {
@@ -52,9 +67,7 @@ export function broadcast(clients: ReadonlySet<ClientState>, frame: DaemonFrame)
   for (const client of clients) {
     if (!client.subscribed && frame.type === "event") continue
     if (channel === "task.snapshot" && client.taskDelta) continue
-    if (frame.type === "event" && frame.name === "task.delta") {
-      if (!client.taskDelta || (client.channels && !client.channels.has("task.snapshot"))) continue
-    } else if (channel && client.channels && !client.channels.has(channel)) continue
+    if (channel && client.channels && !client.channels.has(channel)) continue
     line ??= frameToLine(frame)
     client.writer.write(line, replaceKey)
   }

@@ -1,4 +1,5 @@
 import { type Delivery, MAX_DELIVERIES_PER_TASK } from "../contracts/delivery-contracts.ts"
+import { logDaemonError } from "../infra/crash-log.ts"
 import { ptyScopeFor } from "../pty/pty-alias.ts"
 import { type DeliveryDeps, type DeliveryReportInput, reportDelivery } from "../stores/delivery-ops.ts"
 import { pasteToDispatcher, workerLabel } from "../stores/dispatcher-notify.ts"
@@ -85,7 +86,10 @@ export const DELIVERY_HANDLERS: readonly DaemonRequestHandler[] = [
     async handle(payload, ctx) {
       const deliveryId = requireString(payload, "deliveryId")
       const delivery = await reportDelivery(deliveryDepsOf(ctx), deliveryId, reportInputOf(payload))
-      if (delivery) await tellDispatcher(ctx, delivery)
+      if (delivery) {
+        const told = tellDispatcher(ctx, delivery).catch((err) => logDaemonError("dispatcher-notify", err))
+        ctx.track?.(told)
+      }
       return { delivery }
     },
   },
