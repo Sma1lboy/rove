@@ -11,7 +11,7 @@ enum OutsideLink {
             guard var top = view?.window?.rootViewController else { return UIApplication.shared.open(url) }
             while let shown = top.presentedViewController { top = shown }
             let safari = SFSafariViewController(url: url)
-            safari.preferredControlTintColor = UIColor(Theme.accent)
+            safari.preferredControlTintColor = Theme.accentUI
             safari.dismissButtonStyle = .done
             top.present(safari, animated: true)
         }
