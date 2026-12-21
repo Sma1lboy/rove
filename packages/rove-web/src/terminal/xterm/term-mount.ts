@@ -173,6 +173,7 @@ function createXtermStream(d: XtermStreamDeps) {
   let stream: string | null = null
   let alive = false
   let held: Array<{ bytes: Uint8Array; chars: number }> | null = null
+  let latestAttach = 0
 
   const replies = createReplyGate((data) => {
     if (stream && alive) void client.request("term.input", { stream, data }).catch(() => {})
@@ -243,21 +244,25 @@ function createXtermStream(d: XtermStreamDeps) {
   }
 
   const attach = async (): Promise<void> => {
-    held = []
+    const thisAttach = ++latestAttach
+    const queue: Array<{ bytes: Uint8Array; chars: number }> = []
+    held = queue
     stream = null
     try {
       const res = await requestTermAttach(client, o, term.cols, term.rows)
       ownership.markAttached()
-      if (!d.isDisposed()) applyAttached(res, held)
+      if (!d.isDisposed() && thisAttach === latestAttach) applyAttached(res, queue)
     } catch (err) {
-      if (d.isDisposed()) return
+      if (d.isDisposed() || thisAttach !== latestAttach) return
       const notice = noticeForAttachError(err)
       if (notice) o.setNotice(notice)
     } finally {
-      held = null
-      if (!stream) {
-        cover.lower()
-        painted(false)
+      if (thisAttach === latestAttach) {
+        held = null
+        if (!stream) {
+          cover.lower()
+          painted(false)
+        }
       }
     }
   }
