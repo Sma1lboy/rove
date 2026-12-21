@@ -219,7 +219,7 @@ The app is a developer tool showing the user's own coding sessions with no bundl
 | Made for Kids | No | 否 |
 | Age rating override | None — keep computed rating | 无 — 使用系统计算结果 |
 
-**Result:** the rating Apple computes for Unrestricted web access = **Yes**. `WebShellView.swift` sends main-frame navigations to other origins to Safari but allows subframes, so rove-web's Browser panel (reachable on iPhone from the top-right view switcher) can load any frameable `https` site.
+**Result:** the rating Apple computes for Unrestricted web access = **Yes**. `WebShellView.swift` sends main-frame navigations to other origins to a Safari sheet (`SFSafariViewController`, via `OutsideLink.swift`) but allows subframes, so rove-web's Browser panel (reachable on iPhone from the top-right view switcher) can load any frameable `https` site.
 
 ---
 

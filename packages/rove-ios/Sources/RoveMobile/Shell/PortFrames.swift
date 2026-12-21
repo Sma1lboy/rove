@@ -289,7 +289,7 @@ final class PortFrame: NSObject, WKURLSchemeHandler, WKNavigationDelegate, WKUID
     }
 
     private func leave(to url: URL) {
-        if let own = target?.own(url) { web.load(URLRequest(url: own)) } else { UIApplication.shared.open(url) }
+        if let own = target?.own(url) { web.load(URLRequest(url: own)) } else { OutsideLink.open(url, from: web) }
     }
 
     /// Nothing to see until the page has something: a new web view is a white rectangle on a dark panel.
