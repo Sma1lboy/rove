@@ -152,6 +152,7 @@ export function createGhosttyStream(d: GhosttyStreamDeps) {
   let replayed = false
   let stream: string | null = null
   let alive = false
+  let latestAttach = 0
   let early = d.early ?? null
   let held: Array<{ bytes: Uint8Array; chars: number }> | null = early ? early.queued : null
 
@@ -199,14 +200,16 @@ export function createGhosttyStream(d: GhosttyStreamDeps) {
   const attach = async (): Promise<void> => {
     const pre = early
     early = null
-    held = pre ? (held ?? pre.queued) : []
+    const thisAttach = ++latestAttach
+    const queue = pre?.queued ?? []
+    held = queue
     stream = null
     try {
       if (sized()) gterm.fit()
       const { cols, rows } = gterm.geometry
       const res = pre ? await pre.request : await requestTermAttach(client, o, cols, rows)
       ownership.markAttached()
-      if (isDisposed()) return
+      if (isDisposed() || thisAttach !== latestAttach) return
       smooth.reset()
       if (replayed && !cover.raised) cover.raise(cover.snapshot())
       replayed = true
@@ -222,19 +225,21 @@ export function createGhosttyStream(d: GhosttyStreamDeps) {
       replayGhosttyBytes(d, paintFills, replies, res.replay, () => {
         if (!res.alive || !sizeMismatch || current.rows <= 2) lowerCoverSoon(d)
       })
-      for (const h of held) writeAcked(h.bytes, h.chars)
+      for (const h of queue) writeAcked(h.bytes, h.chars)
       stream = res.stream
       alive = res.alive
       finalizeAttachPaint(d, res, sizeMismatch, nudgeRepaint)
     } catch (err) {
-      if (isDisposed()) return
+      if (isDisposed() || thisAttach !== latestAttach) return
       const notice = noticeForAttachError(err)
       if (notice) o.setNotice(notice)
     } finally {
-      held = null
-      if (!stream) {
-        cover.lower()
-        reveal.painted(false)
+      if (thisAttach === latestAttach) {
+        held = null
+        if (!stream) {
+          cover.lower()
+          reveal.painted(false)
+        }
       }
     }
   }
