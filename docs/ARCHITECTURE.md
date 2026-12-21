@@ -128,8 +128,8 @@ To find the file for one change, use [Where to look](./agents/where-to-look.md).
   `hooks/`, `session/`, `history/`, `screen/`, and `headless/`, plus `state/`,
   `types/`, `worktree/`, `machines/`, `github/`, `exec/`, `connectors/`,
   `orchestrator/`, `tabs/`, `bots/`, `automations/`, `usage-stats/`, `verify/`,
-  `env.ts`, `version.ts`, …) with compatibility exports so
-  historical `@sma1lboy/rove-core/<path>.ts` imports keep working. It grows
+  `env.ts`, `version.ts`, …). Modules are
+  imported by their real path, `@sma1lboy/rove-core/<path>.ts`. It grows
   bottom-up: a file moves here only with everything it imports. Also here:
   - `src/orchestrator/` — Worktree lifecycle. `workspace/` is the backend
     seam (`git-worktree`, `borrowed`, and `cow-clone` for forks that keep
@@ -166,8 +166,7 @@ To find the file for one change, use [Where to look](./agents/where-to-look.md).
   - `src/cli/api/` — `rove api` layered into `verbs/` (definitions, flags,
     schema), `handlers/` (verb handlers), `add/` (session creation), `tabs/`
     (PTY/tab delivery & inspection), `review/` (landing/review helpers), and
-    `runtime/` (invocation & dispatch). Root `./cli/api/*` export aliases keep
-    historical import paths working.
+    `runtime/` (invocation & dispatch).
   - `src/cli/` — `api-cmd.ts`, `hook-cmd.ts`, `self-relaunch.ts` and
     `subcommands.ts`.
 - `packages/rove-daemon/` — Unix-socket daemon protocol/server, standalone
@@ -175,8 +174,7 @@ To find the file for one change, use [Where to look](./agents/where-to-look.md).
   (`src/mods/`: manifest, registry, event derivation, daemon-side host —
   see [docs/design/mods.md](./design/mods.md)). `src/daemon/` is layered into
   `contracts/`, `runtime/`, `handlers/`, `pty/`, `stores/`, `activity/`,
-  `automations/`, `pr/`, `quota/`, `tasks/`, `worktree/`, and `infra/`, while
-  preserving every `@sma1lboy/rove-daemon/daemon/*` export path. `src/client/`
+  `automations/`, `pr/`, `quota/`, `tasks/`, `worktree/`, and `infra/`. `src/client/`
   is the socket client, `src/gateway/` the model-provider proxy and `src/mcp/`
   the daemon's MCP server.
 - `packages/rove-harness/` — the `/harness` capture page and its PTY sidecar (see docs/HARNESS.md).
