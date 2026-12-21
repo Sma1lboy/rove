@@ -1,5 +1,4 @@
 import { PlushBot } from "@meowsora/bloub/plush"
-import { IconAlertTriangle, IconCheck, IconDeviceLaptop, IconQuestionMark, IconZzz } from "@tabler/icons-react"
 import { type ReactNode, memo, useRef, useState, useSyncExternalStore } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { PLUSH_STATE, plushOf } from "./bots/bot-plush.ts"
@@ -46,11 +45,11 @@ export function BotPat({ children }: { children: ReactNode }) {
 }
 
 const BADGE = {
-  working: IconDeviceLaptop,
-  waiting: IconQuestionMark,
-  done: IconCheck,
-  failed: IconAlertTriangle,
-  asleep: IconZzz,
+  working: "device-laptop",
+  waiting: "question-mark",
+  done: "check",
+  failed: "alert-triangle",
+  asleep: "zzz",
 } as const
 
 const MARKED: ReadonlySet<BotPose> = new Set(["waiting", "failed"])
@@ -73,6 +72,7 @@ const PlushFace = memo(function PlushFace(props: {
 }) {
   const { pose, lively } = props
   const plush = plushOf(props.repo, props.look)
+  const follow = lively && pose === "idle" && typeof matchMedia === "function" && matchMedia("(pointer: fine)").matches
   const reduced = useSyncExternalStore(typeof matchMedia === "function" ? watchMotion : noWatch, reducedMotion, never)
   return (
     <PlushBot
@@ -82,9 +82,9 @@ const PlushFace = memo(function PlushFace(props: {
       color={plush.color}
       expression={plush.face}
       state={PLUSH_STATE[pose]}
-      follow={lively && pose === "idle"}
-      paused={!lively && pose !== "working"}
-      fps={lively ? undefined : LIST_FPS}
+      follow={follow}
+      paused={!follow && pose !== "working"}
+      fps={follow ? undefined : LIST_FPS}
       frozenAt={props.still || reduced ? 1 : undefined}
       transition={lively ? undefined : "cut"}
     />
@@ -108,7 +108,7 @@ export function BotAvatar(props: {
   const own = face?.images[action]
   const one = face?.images.idle
   if (own && pose === action) return <img className={`${className} ${photoClass}`} src={own} alt="" />
-  const Badge = pose !== "idle" && (one || MARKED.has(pose)) ? BADGE[pose] : null
+  const badge = pose !== "idle" && (one || MARKED.has(pose)) ? BADGE[pose] : null
   return (
     <span className={`${botFace(followEyes)} ${className}`} aria-hidden="true" data-bot-pose={pose}>
       {one ? (
@@ -118,9 +118,9 @@ export function BotAvatar(props: {
       ) : (
         <PlushFace repo={task.repo} look={face?.look} pose={pose} lively={followEyes} still={props.still ?? false} />
       )}
-      {Badge && (
+      {badge && (
         <span className={`${BOT_FACE_BADGE} ${botFaceBadge(pose)}`}>
-          <Badge className={BOT_FACE_ICON} stroke={3} />
+          <Icon name={badge} className={BOT_FACE_ICON} />
         </span>
       )}
     </span>
