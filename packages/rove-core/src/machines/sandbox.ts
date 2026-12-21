@@ -200,13 +200,36 @@ export async function pruneSandboxMachines(): Promise<MachineEntry[]> {
   return boxes.filter((m) => m.sandbox && running.has(m.sandbox.id))
 }
 
+const SANDBOX_EXEC_USAGE = "usage: rove machine sandbox-exec [-t] <sandbox-id> <command>\n"
+
+export function parseSandboxExecArgs(
+  argv: readonly string[],
+): { readonly tty: boolean; readonly id: string; readonly command: string } | { readonly help: true } | string {
+  const rest = [...argv]
+  let tty = false
+  while (rest[0]?.startsWith("-")) {
+    const flag = rest.shift() as string
+    if (flag === "--") break
+    if (flag === "-h" || flag === "--help") return { help: true }
+    if (flag !== "-t") return `unknown flag "${flag}"`
+    tty = true
+  }
+  const [id, ...words] = rest
+  if (!id || words.length === 0) return "needs a sandbox id and a command"
+  return { tty, id, command: words.join(" ") }
+}
+
 export async function sandboxExec(argv: readonly string[]): Promise<number> {
-  const tty = argv[0] === "-t"
-  const [id, command] = tty ? argv.slice(1) : argv
-  if (!id || command === undefined) {
-    process.stderr.write("usage: rove machine sandbox-exec [-t] <sandbox-id> <command>\n")
+  const args = parseSandboxExecArgs(argv)
+  if (typeof args === "string") {
+    process.stderr.write(`rove machine sandbox-exec: ${args}\n${SANDBOX_EXEC_USAGE}`)
     return 255
   }
+  if ("help" in args) {
+    process.stdout.write(SANDBOX_EXEC_USAGE)
+    return 0
+  }
+  const { tty, id, command } = args
   try {
     const { Sandbox, apiKey } = await e2b()
     const sandbox = await Sandbox.connect(id, { apiKey, timeoutMs: SANDBOX_TIMEOUT_MS })
