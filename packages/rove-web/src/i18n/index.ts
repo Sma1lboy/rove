@@ -1,4 +1,4 @@
-import { requireChunk, retryChunk } from "../desktop/version-reload.ts"
+import { importLocaleAgain, requireChunk, retryChunk } from "../desktop/version-reload.ts"
 import { createStore, useStore } from "../store.ts"
 import type { CopyNamespace, TuiCatalog, WebCatalog } from "./catalogs/en.ts"
 import { seedCatalogs } from "./catalogs/seed.ts"
@@ -34,13 +34,17 @@ function lastKnownLocale(): Locale {
 
 export const locale = createStore<Locale>(lastKnownLocale())
 
-async function loadCatalog(lang: Locale): Promise<void> {
+async function loadCatalog(lang: Locale, attempt = 0): Promise<void> {
   if (lang === "zh") {
-    const m = await requireChunk(import("./catalogs/zh.ts"))
+    const m = attempt
+      ? ((await importLocaleAgain("zh")) as typeof import("./catalogs/zh.ts"))
+      : await requireChunk(import("./catalogs/zh.ts"))
     CATALOGS.zh = m.zh
     TUI_CATALOGS.zh = m.tuiZh
   } else {
-    const m = await requireChunk(import("./catalogs/en.ts"))
+    const m = attempt
+      ? ((await importLocaleAgain("en")) as typeof import("./catalogs/en.ts"))
+      : await requireChunk(import("./catalogs/en.ts"))
     CATALOGS.en = m.en
     TUI_CATALOGS.en = { ...tuiBaseEn, ...m.tuiEn }
   }
@@ -51,7 +55,7 @@ export function ensureLocale(lang: Locale, delays: readonly number[] = RETRY_MS)
   if (CATALOGS[lang]) return Promise.resolve()
   const existing = loading[lang]
   if (existing) return existing
-  const task = retryChunk(() => loadCatalog(lang), delays)
+  const task = retryChunk((attempt) => loadCatalog(lang, attempt), delays)
     .then(
       () => failedLocale.set(null),
       async (err) => {

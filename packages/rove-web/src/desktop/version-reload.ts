@@ -191,12 +191,21 @@ function reloadedLately(): boolean {
   }
 }
 
-export async function retryChunk<T>(load: () => Promise<T>, delays: readonly number[]): Promise<T> {
+export async function importLocaleAgain(lang: string, from = import.meta.url): Promise<unknown> {
+  const res = await fetch(new URL(from.includes("/assets/") ? "../build.json" : "/build.json", from), {
+    cache: "no-store",
+  })
+  const file: unknown = (await res.json())?.locales?.[lang]
+  if (typeof file !== "string" || !/^assets\/[\w.-]+\.js$/.test(file)) throw new Error(`no ${lang} file in build.json`)
+  return importOutsideBuild(new URL(`../${file}?again=${Date.now()}`, from).href)
+}
+
+export async function retryChunk<T>(load: (attempt: number) => Promise<T>, delays: readonly number[]): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     const quiet = attempt > 0 || delays.length === 0 || reloadedLately()
     if (quiet) outsideBuild++
     try {
-      return await load()
+      return await load(attempt)
     } catch (err) {
       const wait = delays[attempt]
       if (wait === undefined) throw err
