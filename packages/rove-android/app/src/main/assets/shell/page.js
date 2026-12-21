@@ -44,7 +44,6 @@
   let back = null
   let looking = 0
   const WAYS = '[data-nav="back"],[data-nav="close"],dialog[open],[role="menu"],[role="listbox"]'
-  // Bots, Inbox, More and New session have no back button: Back goes to the Sessions tab. Hidden with the keyboard up, so no rects.
   const TAB_AWAY = '[data-phone-tabs] [aria-current="page"]:not([data-tab="sessions"])'
   const look = () => {
     looking = 0
