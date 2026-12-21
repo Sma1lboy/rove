@@ -9,7 +9,7 @@ import { createStore } from "../store.ts"
 import { streamKey } from "../terminal/term-contract.ts"
 import { termFor } from "../terminal/term-control.ts"
 import { type MenuItem, dialog, toast } from "../ui.ts"
-import { ConfirmDialog, TextDialog } from "../ui/dialogs.tsx"
+import { ConfirmDialog, TextDialog } from "../ui/controls/dialogs.tsx"
 import { hasLivePane, hostsEngine, isSplit, leafNames, leafSignature, leavesOf } from "./split-model.ts"
 
 export const activeLeaves = createStore<Readonly<Record<string, { readonly sig: string; readonly leaf: string }>>>({})

@@ -1,9 +1,10 @@
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { dialog, toast } from "../ui.ts"
-import { ConfirmDialog, errorText } from "../ui/dialogs.tsx"
+import { ConfirmDialog } from "../ui/controls/dialogs.tsx"
 
 async function archiveAttempts(model: AppModel, ids: readonly string[], force: boolean): Promise<void> {
   const live = new Set(model.tasks.get()?.tasks.map((task) => task.id))

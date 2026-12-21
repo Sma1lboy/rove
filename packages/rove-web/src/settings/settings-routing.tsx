@@ -1,31 +1,31 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
+import { codeText } from "@sma1lboy/rove-ui/code-text.tsx"
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
+import { SETTINGS_FLASH, SETTINGS_NAME, SETTINGS_NOTE } from "@sma1lboy/rove-ui/settings-recipes.ts"
+import { Group, ReadOnlyRow, Row } from "@sma1lboy/rove-ui/settings-rows.tsx"
+import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { Chevron } from "../ui/chevron.tsx"
-import { codeText } from "../ui/code-text.tsx"
-import { errorText } from "../ui/dialogs.tsx"
-import { Mark } from "../ui/glyph.tsx"
-import { Segmented } from "../ui/segmented.tsx"
-import { Choice, Group, ReadOnlyRow, Row } from "../ui/settings-rows.tsx"
+import { Choice } from "../ui/controls/settings-rows.tsx"
+import { SectionPending } from "../ui/controls/stale.tsx"
 import {
   SETTINGS_ACTIONS,
   SETTINGS_BODY,
-  SETTINGS_FLASH,
   SETTINGS_INPUT,
-  SETTINGS_NAME,
   SETTINGS_NAV_CHEVRON,
-  SETTINGS_NOTE,
   SETTINGS_OPEN_ROW,
   SETTINGS_TEXT_STACK,
   TIER_EDITOR,
   TIER_HEAD,
   TIER_ROW,
-} from "../ui/settings.ts"
-import { SectionPending, Stale } from "../ui/stale.tsx"
+} from "../ui/pages/settings.ts"
 import { ts, tt } from "./settings-copy.ts"
 
 interface Tier {

@@ -22,7 +22,7 @@ import { jumpToAlertPane, jumpToNextAlertPane, splitAlertsOf } from "../split/sp
 import { isSplit } from "../split/split-model.ts"
 import { TERMINAL } from "../terminal/xterm/term-focus.ts"
 import { dialog, openNewSessionFor, page, toast } from "../ui.ts"
-import { TextDialog } from "../ui/dialogs.tsx"
+import { TextDialog } from "../ui/controls/dialogs.tsx"
 import { chordCandidates } from "./chord.ts"
 
 export function typingInField(target: EventTarget | null): boolean {

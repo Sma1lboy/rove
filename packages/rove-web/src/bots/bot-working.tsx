@@ -1,9 +1,12 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
+import { Arrive, Fold, Swap } from "@sma1lboy/rove-ui/motion.tsx"
+import { Section } from "@sma1lboy/rove-ui/section.tsx"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { RowStatus, TaskRow } from "rove-bridge/protocol"
 import { t, useLocale } from "../i18n/index.ts"
 import { clock, isFarRun, nextRunLabel } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
-import { BotSection } from "../ui/bot-section.tsx"
 import {
   BOT_EMPTY,
   BOT_FOLD_LIST,
@@ -16,12 +19,9 @@ import {
   BOT_LINE_STACK,
   BOT_LINE_TEXT,
   BOT_REPORT,
-} from "../ui/bot.ts"
-import { Button } from "../ui/button.tsx"
-import { Chevron } from "../ui/chevron.tsx"
-import { Arrive, Fold, Swap } from "../ui/motion.tsx"
-import { StatusGlyph } from "../ui/status-orb.tsx"
-import { TONE } from "../ui/tone.ts"
+} from "../ui/chat/bot.ts"
+import { StatusGlyph } from "../ui/status/status-orb.tsx"
+import { TONE } from "../ui/status/tone.ts"
 import {
   BOT_NEW_MS,
   EMPTY_WORKER_HOLD,
@@ -192,7 +192,7 @@ export function BotWorkingSection({
   }, [visibleStopped.length, stoppedOpen])
 
   return (
-    <BotSection title={t("bots.doing")}>
+    <Section title={t("bots.doing")}>
       {working && (
         <div className={BOT_LINE}>
           <StatusGlyph status={task.rowStatus?.kind === "running" ? task.rowStatus : RUNNING_STATUS} />
@@ -242,6 +242,6 @@ export function BotWorkingSection({
           </Fold>
         </div>
       )}
-    </BotSection>
+    </Section>
   )
 }

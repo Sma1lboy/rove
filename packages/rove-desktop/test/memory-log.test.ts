@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { parseMacFootprintSummary, parseMacTopMem } from "../src/memory-log"
+import { parseMacFootprintSummary, parseMacTopMem } from "../src/shell/memory-log"
 
 test("parseMacTopMem converts macOS top memory units to rounded megabytes", () => {
   const sample = [

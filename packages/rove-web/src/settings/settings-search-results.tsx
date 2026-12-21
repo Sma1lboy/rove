@@ -1,15 +1,14 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
+import { PhoneGroup } from "@sma1lboy/rove-ui/phone.tsx"
+import { SETTINGS_NAME, SETTINGS_NOTE } from "@sma1lboy/rove-ui/settings-recipes.ts"
 import { useEffect, useRef } from "react"
-import { Button } from "../ui/button.tsx"
-import { Chevron } from "../ui/chevron.tsx"
-import { PhoneGroup } from "../ui/phone.tsx"
 import {
   SETTINGS_BODY,
   SETTINGS_COLUMN,
   SETTINGS_DESC,
   SETTINGS_HEAD,
-  SETTINGS_NAME,
   SETTINGS_NAV_CHEVRON,
-  SETTINGS_NOTE,
   SETTINGS_OPEN_ROW,
   SETTINGS_RESULTS,
   SETTINGS_RESULT_HEAD,
@@ -19,7 +18,7 @@ import {
   SETTINGS_TEXT_STACK,
   SETTINGS_TITLE,
   settingsResultClass,
-} from "../ui/settings.ts"
+} from "../ui/pages/settings.ts"
 import { ts } from "./settings-copy.ts"
 import type { WebSettingHit } from "./settings-search.ts"
 

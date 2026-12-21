@@ -3,14 +3,14 @@ import { mkdtempSync, rmSync } from "node:fs"
 import { createConnection } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { type BrowserIpcHandler, type BrowserIpcServer, startBrowserIpcServer } from "../src/browser-ipc"
+import { type BrowserIpcHandler, type BrowserIpcServer, startBrowserIpcServer } from "../src/browser/browser-ipc"
 import {
   type IpcResponse,
   desktopBrowserSocketPath,
   isSafeExternalUrl,
   scaleBounds,
   validateBrowserUrl,
-} from "../src/browser-protocol"
+} from "../src/browser/browser-protocol"
 
 function sendLine(socketPath: string, payload: unknown): Promise<IpcResponse> {
   return new Promise((resolve, reject) => {

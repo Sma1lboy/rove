@@ -1,3 +1,15 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import {
+  ACTIONS,
+  DIALOG_BODY,
+  DIALOG_HEAD,
+  DIALOG_TITLE,
+  OVERLAY,
+  dialogClass,
+} from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import { FACTS, Fact } from "@sma1lboy/rove-ui/facts.tsx"
+import { PairDigits } from "@sma1lboy/rove-ui/pair-digits.tsx"
 import { type KeyboardEvent, useEffect, useRef, useState } from "react"
 import { type PairingRequest, describeAgent } from "rove-bridge/protocol"
 import { t, useLocale } from "../i18n/index.ts"
@@ -6,14 +18,8 @@ import type { AppModel } from "../model.ts"
 import { phoneLabel } from "../rail/phone-label.ts"
 import { useStore } from "../store.ts"
 import { toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { errorText } from "../ui/dialogs.tsx"
-import { Fact } from "../ui/fact.tsx"
-import { DIALOG_BODY, DIALOG_HEAD, DIALOG_TITLE, OVERLAY, dialogClass } from "../ui/overlay.ts"
-import { PairDigits } from "../ui/pair-digits.tsx"
-import { PAIR_ADDRESS, PAIR_MORE, PAIR_VERIFY } from "../ui/pairing.ts"
-import { ENG_FACTS } from "../ui/settings.ts"
-import { ACTIONS, HINT } from "../ui/text.ts"
+import { HINT } from "../ui/controls/text.ts"
+import { PAIR_ADDRESS, PAIR_MORE, PAIR_VERIFY } from "../ui/pages/pairing.ts"
 
 const POLL_MS = 3000
 
@@ -86,7 +92,7 @@ export function PairingPrompt({ model }: { model: AppModel }) {
             {digits}
             <span className={HINT}>{t("pairing.match")}</span>
           </div>
-          <dl className={ENG_FACTS}>{facts}</dl>
+          <dl className={FACTS}>{facts}</dl>
           {more}
           <div className={ACTIONS}>
             <Button onClick={() => decide(false)}>{t("pairing.deny")}</Button>

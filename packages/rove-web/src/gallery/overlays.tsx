@@ -1,18 +1,19 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { CardHead } from "@sma1lboy/rove-ui/card-head.tsx"
+import { CountBadge } from "@sma1lboy/rove-ui/count-badge.tsx"
+import { DIALOG_BODY, INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { MenuBackRow } from "@sma1lboy/rove-ui/option-list.tsx"
+import { NavButton } from "@sma1lboy/rove-ui/phone.tsx"
+import { PickSheet, SHEET_LIST, Sheet, SheetRow } from "@sma1lboy/rove-ui/sheet.tsx"
 import { useState } from "react"
 import { BranchesMenu, ChipPopover, ChoiceMenu, SearchList } from "../new-session/new-session-menus.tsx"
 import { ChipRow } from "../review/chip-row.tsx"
 import { type MenuItem, type ToastTone, closeDialog, dialog, menu, toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { ConfirmInline } from "../ui/confirm-inline.tsx"
-import { ConnectorHead } from "../ui/connector-head.tsx"
-import { ChoiceDialog, ConfirmDialog, DialogActions, DialogShell, TextDialog } from "../ui/dialogs.tsx"
-import { ErrorLine } from "../ui/error-line.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { MenuBackRow } from "../ui/menu-back.tsx"
-import { CountBadge, DialogClose, NavButton } from "../ui/nav-button.tsx"
-import { DIALOG_BODY } from "../ui/overlay.ts"
-import { PickSheet, SHEET_LIST, Sheet, SheetRow } from "../ui/sheet.tsx"
-import { INPUT } from "../ui/text.ts"
+import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
+import { ChoiceDialog, ConfirmDialog, DialogActions, DialogShell, TextDialog } from "../ui/controls/dialogs.tsx"
+import { DialogClose } from "../ui/controls/nav-button.tsx"
 import { Tile } from "./tile.tsx"
 
 const wait = () => new Promise<void>((done) => setTimeout(done, 400))
@@ -43,7 +44,7 @@ function Dialogs() {
     setSaid(text)
   }
   return (
-    <Tile name="TextDialog, ConfirmDialog, ChoiceDialog, DialogShell" from="ui/dialogs.tsx" wide>
+    <Tile name="TextDialog, ConfirmDialog, ChoiceDialog, DialogShell" from="ui/controls/dialogs.tsx" wide>
       <Button
         onClick={() =>
           dialog.set(
@@ -185,7 +186,7 @@ function Menus() {
         </Button>
         <Echo text={`picked: ${said}${pinned ? ", pinned" : ""}`} />
       </Tile>
-      <Tile name="toast" from="ui.ts, ui/toaster.tsx">
+      <Tile name="toast" from="ui.ts, ui/controls/toaster.tsx">
         {TONES.map((tone) => (
           <Button key={tone} onClick={() => toast(`A ${tone} toast`, tone)}>
             {tone}
@@ -278,7 +279,7 @@ function Popovers() {
           )}
         </ChipPopover>
       </Tile>
-      <Tile name="ChipRow, MenuBackRow" from="chip-row.tsx, ui/menu-back.tsx">
+      <Tile name="ChipRow, MenuBackRow" from="chip-row.tsx, packages/rove-ui/src/option-list.tsx">
         <ChipRow
           label="Where it runs"
           field="place"
@@ -306,7 +307,7 @@ function Sheets() {
   const [count, setCount] = useState(3)
   return (
     <>
-      <Tile name="Sheet, PickSheet" from="ui/sheet.tsx">
+      <Tile name="Sheet, PickSheet" from="packages/rove-ui/src/sheet.tsx">
         <Button onClick={() => setOpen("sheet")}>Bottom sheet</Button>
         <Button onClick={() => setOpen("pick")}>Pick sheet, {size}px</Button>
         <Echo text={`picked: ${said}`} />
@@ -351,7 +352,7 @@ function Sheets() {
           />
         )}
       </Tile>
-      <Tile name="NavButton, CountBadge, DialogClose" from="ui/nav-button.tsx">
+      <Tile name="NavButton, CountBadge, DialogClose" from="ui/controls/nav-button.tsx">
         <NavButton kind="back" label="Back" onClick={() => setCount(count + 1)} />
         <NavButton kind="close" label="Close" onClick={() => setCount(0)} />
         <span className="relative inline-block size-6 rounded-sm bg-raised">
@@ -371,7 +372,7 @@ function InlineConfirm() {
     toast(text)
   }
   return (
-    <Tile name="ConfirmInline" from="ui/confirm-inline.tsx">
+    <Tile name="ConfirmInline" from="ui/controls/confirm-inline.tsx">
       <div className="flex w-full flex-col gap-2.5">
         <div className="flex gap-2.5">
           <Button onClick={() => setAsking(true)}>Disconnect…</Button>
@@ -396,20 +397,20 @@ function InlineConfirm() {
   )
 }
 
-function CardHead() {
+function CardHeads() {
   const [on, setOn] = useState(true)
   return (
-    <Tile name="ConnectorHead" from="ui/connector-head.tsx">
+    <Tile name="CardHead" from="packages/rove-ui/src/card-head.tsx">
       <div className="flex w-full flex-col gap-4">
-        <ConnectorHead
+        <CardHead
           mark={<Icon name="settings" size="xl" />}
           name="GitHub"
           badge={<span className="text-meta text-muted-foreground">{on ? "@octocat" : "not connected"}</span>}
           note="Pull requests, checks and issues for your sessions."
         >
           <Button onClick={() => setOn(!on)}>{on ? "Disconnect" : "Connect"}</Button>
-        </ConnectorHead>
-        <ConnectorHead name="Phone" note="Pair a phone to follow sessions away from this computer." />
+        </CardHead>
+        <CardHead name="Phone" note="Pair a phone to follow sessions away from this computer." />
       </div>
     </Tile>
   )
@@ -418,7 +419,7 @@ function CardHead() {
 function Errors() {
   const [failed, setFailed] = useState(true)
   return (
-    <Tile name="ErrorLine" from="ui/error-line.tsx">
+    <Tile name="ErrorLine" from="packages/rove-ui/src/error-line.tsx">
       <div className="flex w-full flex-col items-start gap-2.5">
         <Button onClick={() => setFailed(!failed)}>{failed ? "Clear the error" : "Fail"}</Button>
         <ErrorLine>{failed && "Could not reach GitHub: the token was rejected."}</ErrorLine>
@@ -433,7 +434,7 @@ export function OverlayTiles() {
     <>
       <Dialogs />
       <InlineConfirm />
-      <CardHead />
+      <CardHeads />
       <Errors />
       <Menus />
       <Popovers />

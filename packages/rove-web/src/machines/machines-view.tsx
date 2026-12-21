@@ -1,4 +1,6 @@
 import type { en as tasksEn } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { useEffect, useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { everyVisible } from "../lib/every-visible.ts"
@@ -8,10 +10,8 @@ import type { AppModel } from "../model.ts"
 import type { NavRow } from "../rail/rail.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { useStore } from "../store.ts"
-import { Button } from "../ui/button.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { CLOUD_MARK } from "../ui/rail.ts"
-import { REMOTE_NOTICE } from "../ui/shell.ts"
+import { CLOUD_MARK } from "../ui/rail/rail.ts"
+import { REMOTE_NOTICE } from "../ui/shell/shell.ts"
 
 export interface MachineRow {
   readonly alias: string

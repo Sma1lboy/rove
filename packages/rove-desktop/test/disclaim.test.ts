@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { spawnSync } from "node:child_process"
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
-import { NO_DISCLAIM_ENV, resolveDisclaimHelper, wrapSpawnWithDisclaim } from "../src/disclaim"
+import { NO_DISCLAIM_ENV, resolveDisclaimHelper, wrapSpawnWithDisclaim } from "../src/shell/disclaim"
 
 const SOURCE = resolve(import.meta.dir, "../macos/rove-disclaim.c")
 

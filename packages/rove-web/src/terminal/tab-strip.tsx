@@ -21,7 +21,7 @@ import { packageView, showPackageView } from "../theme-package/package-view.ts"
 import { useActiveThemePackage } from "../theme-package/runtime.ts"
 import { ownWorktree } from "../theme-package/slot-extras.ts"
 import { openMenu, tuckRare } from "../ui.ts"
-import { TAB_STRIP, TAB_STRIP_RIGHT } from "../ui/panel.ts"
+import { TAB_STRIP, TAB_STRIP_RIGHT } from "../ui/shell/panel.ts"
 
 export function TabStrip({
   model,

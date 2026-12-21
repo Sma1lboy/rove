@@ -1,8 +1,8 @@
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { useEffect, useState } from "react"
 import { t, useLocale } from "../../i18n/index.ts"
-import { Mark } from "../../ui/glyph.tsx"
-import { HideKeyboardKey } from "../../ui/phone.tsx"
-import { TERM_KEY_ROW, termKey } from "../../ui/shell.ts"
+import { HideKeyboardKey } from "../../ui/phone/phone.tsx"
+import { TERM_KEY_ROW, termKey } from "../../ui/shell/shell.ts"
 import type { TermHandle } from "../term-contract.ts"
 import { type TermKey, keyPages } from "../term-keys.ts"
 

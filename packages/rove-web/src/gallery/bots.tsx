@@ -1,10 +1,10 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import { useState } from "react"
 import { BotAvatar, BotPat } from "../bot-avatar.tsx"
 import { BotHello } from "../bots/bot-hello.tsx"
 import { BotLookPicker } from "../bots/bot-look.tsx"
 import type { BotAction, BotLook } from "../bots/bots.ts"
-import { Button } from "../ui/button.tsx"
-import { Segmented } from "../ui/segmented.tsx"
 import { Named, Tile } from "./tile.tsx"
 
 const ACTIONS: readonly BotAction[] = ["idle", "working", "waiting", "done"]

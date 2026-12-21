@@ -1,3 +1,10 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { CardHead } from "@sma1lboy/rove-ui/card-head.tsx"
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import { FACTS, Fact } from "@sma1lboy/rove-ui/facts.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { SETTINGS_NOTE } from "@sma1lboy/rove-ui/settings-recipes.ts"
+import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { type ReactNode, useEffect, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { ChannelMark } from "../inbox/channel-mark.tsx"
@@ -19,16 +26,11 @@ import type { AppModel } from "../model.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { dialog, page, toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { ConfirmInline } from "../ui/confirm-inline.tsx"
-import { ConnectorHead } from "../ui/connector-head.tsx"
-import { CONNECTOR_ACTIONS } from "../ui/connectors.ts"
-import { errorText } from "../ui/dialogs.tsx"
-import { Fact } from "../ui/fact.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { BENTO, ENG_FACTS, SETTINGS_NOTE, TOKEN_RECENT_ROW, bentoCardClass } from "../ui/settings.ts"
-import { CardFold } from "../ui/showcase.tsx"
-import { SectionPending, staleClass } from "../ui/stale.tsx"
+import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
+import { SectionPending } from "../ui/controls/stale.tsx"
+import { CONNECTOR_ACTIONS } from "../ui/pages/connectors.ts"
+import { BENTO, TOKEN_RECENT_ROW, bentoCardClass } from "../ui/pages/settings.ts"
+import { CardFold } from "../ui/pages/showcase.tsx"
 import { InboxConnectorPhone } from "./settings-inbox-phone.tsx"
 
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
@@ -108,7 +110,7 @@ function TokenCard({
   ].filter(Boolean)
   return (
     <div className={bentoCardClass()}>
-      <ConnectorHead
+      <CardHead
         mark={<ChannelMark model={model} icon={row.icon} size="lg" />}
         name={row.name}
         badge={
@@ -132,8 +134,8 @@ function TokenCard({
         <Button disabled={busy} onClick={() => setConfirming(true)}>
           {c("inboxRevoke")}
         </Button>
-      </ConnectorHead>
-      <dl className={ENG_FACTS}>
+      </CardHead>
+      <dl className={FACTS}>
         {!row.routineId && (
           <Fact term={c("chatAgent")}>
             {chat ? (
@@ -272,7 +274,7 @@ export function InboxConnector({ model, example }: { model: AppModel; example?: 
     <section>
       <div className={`${BENTO} ${status ? staleClass(stale) : ""}`} aria-busy={(status && stale) || undefined}>
         <div className={bentoCardClass(true)}>
-          <ConnectorHead mark={<Icon name="inbox" size="xl" />} name={c("inboxTitle")} note={c("inboxNote")} />
+          <CardHead mark={<Icon name="inbox" size="xl" />} name={c("inboxTitle")} note={c("inboxNote")} />
           {example && <CardFold open={!status?.tokens.length}>{example}</CardFold>}
           <div className={CONNECTOR_ACTIONS}>
             <Button tone="primary" onClick={() => dialog.set(<NewTokenDialog model={model} />)}>
@@ -280,7 +282,7 @@ export function InboxConnector({ model, example }: { model: AppModel; example?: 
             </Button>
           </div>
           {address ? (
-            <dl className={ENG_FACTS}>
+            <dl className={FACTS}>
               <Fact term={c("inboxAddress")}>
                 <code className="min-w-0 select-all break-all">{address.url}</code>
               </Fact>

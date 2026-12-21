@@ -1,8 +1,9 @@
+import { Button, buttonClass } from "@sma1lboy/rove-ui/button.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { usePagePorts } from "../sessions/ports-strip.tsx"
-import { Button, buttonClass } from "../ui/button.tsx"
-import { Icon } from "../ui/icon.tsx"
+import { ROW_TITLE, rowClass } from "../ui/rail/row.ts"
 import {
   BROWSER_ACTIVITY_DOT,
   BROWSER_ACTIVITY_PILL,
@@ -13,8 +14,7 @@ import {
   BROWSER_PROGRESS_TRACK,
   SIDE_EMPTY,
   SIDE_EMPTY_LIST,
-} from "../ui/panel.ts"
-import { ROW_TITLE, rowClass } from "../ui/row.ts"
+} from "../ui/shell/panel.ts"
 import { openBrowserImportWizard } from "./browser-import-wizard.tsx"
 import { hasDesktopBrowser } from "./desktop-browser.ts"
 import { approveProxyPort } from "./local-proxy-client.ts"

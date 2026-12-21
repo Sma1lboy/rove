@@ -1,6 +1,7 @@
 import { firstLine } from "@sma1lboy/rove-client/lib/first-line.ts"
 import { isDiskFull } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { landRefusalText } from "@sma1lboy/rove-core/lib/land-refusal.ts"
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
@@ -9,7 +10,7 @@ import { lastReply } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { dialog, toast } from "../ui.ts"
-import { ConfirmDialog, errorText } from "../ui/dialogs.tsx"
+import { ConfirmDialog } from "../ui/controls/dialogs.tsx"
 
 interface LandPreflight {
   readonly landedOn: string

@@ -1,3 +1,8 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
+import { SETTINGS_NOTE } from "@sma1lboy/rove-ui/settings-recipes.ts"
+import { Row } from "@sma1lboy/rove-ui/settings-rows.tsx"
+import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { type ReactNode, useEffect, useState } from "react"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
@@ -5,12 +10,8 @@ import { askAgent } from "../sessions/ask-agent.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { createStore, useStore } from "../store.ts"
 import { useThemePackages } from "../theme-package/runtime.ts"
-import { Button } from "../ui/button.tsx"
-import { Chevron } from "../ui/chevron.tsx"
-import { Row } from "../ui/settings-rows.tsx"
 import {
   SETTINGS_NAV_CHEVRON,
-  SETTINGS_NOTE,
   THEME_BROWSE_PHONE,
   THEME_CARD_NAME,
   THEME_GRID,
@@ -22,8 +23,7 @@ import {
   THEME_SWATCH_PANE,
   THEME_SWATCH_RAIL,
   themeCardClass,
-} from "../ui/settings.ts"
-import { staleClass } from "../ui/stale.tsx"
+} from "../ui/pages/settings.ts"
 import { type Mode, type PreviewTheme, themePreview, themesFor } from "./prefs-theme.ts"
 import { type ThemeEntry, loadPrefs, setPref } from "./prefs.ts"
 

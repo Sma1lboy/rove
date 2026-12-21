@@ -1,16 +1,17 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { Legend } from "@sma1lboy/rove-ui/legend.tsx"
 import { useEffect, useRef, useState } from "react"
 import { BotAvatar } from "../bot-avatar.tsx"
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { menu } from "../ui.ts"
-import { BOT_AVATAR_INLINE } from "../ui/bot.ts"
-import { Button } from "../ui/button.tsx"
-import { DialogShell } from "../ui/dialogs.tsx"
-import { Mark } from "../ui/glyph.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { Legend } from "../ui/legend.tsx"
+import { BOT_AVATAR_INLINE } from "../ui/chat/bot.ts"
+import { DialogShell } from "../ui/controls/dialogs.tsx"
+import { KICKER } from "../ui/controls/text.ts"
 import {
-  DIALOG_BODY,
   INBOX_ACTIONS,
   INBOX_ACTIONS_REST,
   INBOX_AGE,
@@ -25,10 +26,9 @@ import {
   INBOX_LABEL,
   INBOX_SUB,
   INBOX_TEXT,
-} from "../ui/overlay.ts"
-import { GLYPH, rowClass } from "../ui/row.ts"
-import { KICKER } from "../ui/text.ts"
-import { TONE_CLASS } from "../ui/tone.ts"
+} from "../ui/pages/inbox.ts"
+import { GLYPH, rowClass } from "../ui/rail/row.ts"
+import { TONE_CLASS } from "../ui/status/tone.ts"
 import { type Card, useInbox } from "./inbox-data.ts"
 import { InboxBotFilter } from "./inbox-page.tsx"
 import { InboxPeek } from "./inbox-peek.tsx"

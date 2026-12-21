@@ -1,3 +1,4 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { approveProxyPort } from "../browser/local-proxy-client.ts"
@@ -6,7 +7,6 @@ import { everyVisible } from "../lib/every-visible.ts"
 import type { AppModel } from "../model.ts"
 import { openBrowser } from "../panels/panel-state.ts"
 import { useStore } from "../store.ts"
-import { Button } from "../ui/button.tsx"
 
 export interface PagePort {
   readonly port: number

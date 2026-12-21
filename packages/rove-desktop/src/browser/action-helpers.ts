@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import type { BatchStep, BrowserActionKind } from "../browser-protocol"
+import type { BatchStep, BrowserActionKind } from "./browser-protocol"
 
 export const BROWSER_KEY_CODES: Readonly<Record<string, { key: string; code: string; vk: number; text?: string }>> = {
   Enter: { key: "Enter", code: "Enter", vk: 13, text: "\r" },

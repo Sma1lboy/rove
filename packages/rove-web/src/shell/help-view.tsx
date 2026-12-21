@@ -6,6 +6,7 @@ import {
   matchesHelpAction,
   scopeCategory,
 } from "@sma1lboy/rove-client/keys/help-groups.ts"
+import { DIALOG_BODY, INPUT, LINK } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useLocale } from "../i18n/index.ts"
 import { actionDesc, categoryName, helpText } from "../keys/keymap-text.ts"
@@ -13,10 +14,8 @@ import { prefixCap, prefixKey, userKeys } from "../keys/user-keys.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
 import { closeDialog, dialog } from "../ui.ts"
-import { DialogShell } from "../ui/dialogs.tsx"
-import { DIALOG_BODY } from "../ui/overlay.ts"
-import { HELP_CAP, HELP_CORNER, HELP_HEAD, HELP_ROW, HELP_SCROLL, HELP_SECTION, HELP_TITLE } from "../ui/shell.ts"
-import { INPUT, LINK } from "../ui/text.ts"
+import { DialogShell } from "../ui/controls/dialogs.tsx"
+import { HELP_CAP, HELP_CORNER, HELP_HEAD, HELP_ROW, HELP_SCROLL, HELP_SECTION, HELP_TITLE } from "../ui/shell/shell.ts"
 import { type Surface, boundKeymap, currentSurface, reachability } from "./commands.ts"
 
 const displayCap = (cap: string): string =>

@@ -1,7 +1,7 @@
 import type { BridgeClient } from "../bridge.ts"
 import { requireChunk } from "../desktop/version-reload.ts"
 import { finishSessionTerminal } from "../lib/perf-marks.ts"
-import { TERM_BOX } from "../ui/shell.ts"
+import { TERM_BOX } from "../ui/shell/shell.ts"
 import { type Notice, type TermHandle, streamKey } from "./term-contract.ts"
 import { type TermEngine, activeTermEngine } from "./term-engine.ts"
 import { notePainted } from "./term-painted.ts"

@@ -96,18 +96,17 @@ worktree on the shared branch name. `taskRepos(task)` (in `rove-daemon`'s
 
 ## 2. Package map
 
+To find the file for one change, use [Where to look](./agents/where-to-look.md).
+
 - `packages/rove/` — CLI and PureTUI, published as `@sma1lboy/rove`.
-  - `src/cli/` — command routing, help, API handlers, daemon and PTY-host
-    process entrypoints, layered into `api/`, `commands/`, `daemon/`, `doctor/`,
+  - `src/cli/` — command routing, help, daemon and PTY-host process
+    entrypoints (`rove api` itself is `packages/rove-api/`), layered into `api/`, `commands/`, `daemon/`, `doctor/`,
     `machine/`, `mod/`, `onboarding/`, and `runtime/`.
-  - `src/engine/` — engine registry, command/capability/history adapters,
-    protocols, turn detection, and shared session launch composition.
-  - `src/orchestrator/` — the Task index (`index/`); the rest of the
-    orchestrator lives in `rove-core`.
-  - `src/client/` — framework-free remote Orchestrator client and channel
-    stores.
-  - `src/tabs/` — the terminal-tab model (tabs, splits, argv, titles) shared
-    by the TUI, `rove api` and the web client.
+  - `src/engine/`, `src/orchestrator/`, `src/client/`, `src/tabs/`,
+    `src/state/`, `src/machines/` — the few files of each that still depend on
+    this package. The engine registry and adapters, the orchestrator and Task
+    index, the tab model and saved state are in `packages/rove-core/src/`; the
+    remote Orchestrator client is in `packages/rove-client/src/client/`.
   - `src/tui/` — framework-free keymap, state, terminal, file, sidebar, and
     workspace cores.
   - `src/tui-react/` — the only UI implementation: React 19 over opentui.
@@ -128,7 +127,8 @@ worktree on the shared branch name. `taskRepos(task)` (in `rove-daemon`'s
   and `node/`, `engine/` layered into `core/`, `adapters/`, `routing/`,
   `hooks/`, `session/`, `history/`, `screen/`, and `headless/`, plus `state/`,
   `types/`, `worktree/`, `machines/`, `github/`, `exec/`, `connectors/`,
-  `orchestrator/`, `env.ts`, `version.ts`, …) with compatibility exports so
+  `orchestrator/`, `tabs/`, `bots/`, `automations/`, `usage-stats/`, `verify/`,
+  `env.ts`, `version.ts`, …) with compatibility exports so
   historical `@sma1lboy/rove-core/<path>.ts` imports keep working. It grows
   bottom-up: a file moves here only with everything it imports. Also here:
   - `src/orchestrator/` — Worktree lifecycle. `workspace/` is the backend
@@ -147,6 +147,8 @@ worktree on the shared branch name. `taskRepos(task)` (in `rove-daemon`'s
   layer between `rove-core` and the TUI, bridge and browser clients. Not
   published: the CLI and web builds bundle it. Modules are imported as
   `@sma1lboy/rove-client/<path>.ts`:
+  - `src/client/` — the remote Orchestrator client the TUI and bridge use to
+    read and write sessions through the daemon.
   - `src/keys/` — the keybinding model: bindings table, chord matching,
     prefix dispatch, user overrides and the pure workspace gates. Free of
     opentui and React; the TUI and the web client both read it.
@@ -174,7 +176,9 @@ worktree on the shared branch name. `taskRepos(task)` (in `rove-daemon`'s
   see [docs/design/mods.md](./design/mods.md)). `src/daemon/` is layered into
   `contracts/`, `runtime/`, `handlers/`, `pty/`, `stores/`, `activity/`,
   `automations/`, `pr/`, `quota/`, `tasks/`, `worktree/`, and `infra/`, while
-  preserving every `@sma1lboy/rove-daemon/daemon/*` export path.
+  preserving every `@sma1lboy/rove-daemon/daemon/*` export path. `src/client/`
+  is the socket client, `src/gateway/` the model-provider proxy and `src/mcp/`
+  the daemon's MCP server.
 - `packages/rove-harness/` — the `/harness` capture page and its PTY sidecar (see docs/HARNESS.md).
   **Frozen (2026-07-25):** no new features. It survives because its `/harness`
   route is the only sanctioned visual ground truth for OpenTUI work, not
@@ -193,15 +197,29 @@ worktree on the shared branch name. `taskRepos(task)` (in `rove-daemon`'s
   `transcript/`, `diff/`, `settings/`, `bots/`, `new-session/`, `browser/`,
   `panels/`, `inbox/`, `routines/`, `review/`, `kanban/`, `relay/`, `split/`,
   `usage/`, `artifacts/`, `connectors/`, `machines/`, `mods/`, `sessions/`,
-  `desktop/`, `keys/`, `lib/`, alongside `ui/`, `cards/`, `ghostty/`, `voice/`,
-  `i18n/`, `theme-package/`).
-- `packages/rove-ui/` — Rove UI: component source the web client imports and other projects install with the
-  shadcn CLI (`registry.json`). Imports nothing from `rove-web`. `Button` and `AgentStatus` so far.
+  `desktop/`, `keys/`, `lib/`, alongside `cards/`, `ghostty/`, `voice/`,
+  `widgets/`, `i18n/`, `theme-package/`). `ui/` holds the components and class
+  strings that need rove-web itself, grouped by use into `controls/`, `chat/`,
+  `rail/`, `shell/`, `status/`, `phone/`, `review/`, `brand/`, `pages/` and
+  `widgets/`; generic components come straight from `rove-ui`. `gallery/` and
+  `demo/` show them without a bridge.
+- `packages/rove-ui/` — Rove UI: the generic components (one file each in
+  `src/`) the web client imports and other projects install with the shadcn CLI
+  (`registry.json`). Imports nothing from `rove-web`. `src/` stays flat: the
+  registry installs every file into one folder and they import each other as
+  siblings (`./cn.ts`), so a subfolder here would break an install.
 - `packages/rove-desktop/` — the desktop app: rove-web in its own Electron
-  window against the local Rove (see [docs/DESKTOP.md](./DESKTOP.md)).
+  window against the local Rove (see [docs/DESKTOP.md](./DESKTOP.md)). `src/`
+  holds the two entry files, `main.ts` and `preload.ts`; the rest is in
+  `browser/` (the built-in browser, with `cookies/` for importing from another
+  browser), `ghostty/` (the native terminal) and `shell/` (starting Rove, menu,
+  setup, updates, logs, snapshots).
+- `packages/rove-lark/` — the Lark / Feishu chat connector, bundled into the CLI.
 - `packages/rove-weixin/` — the WeChat chat connector, bundled into the CLI.
 - `packages/rove-mod-sdk/` — the typed mod SDK, published as
   `@sma1lboy/rove-mod-sdk`.
+- `packages/rove-pty-win32/` — an empty package that installs `node-pty` on
+  Windows only.
 - `packages/rove-android/`, `packages/rove-ios/` — the native phone apps.
 - `packages/rove-landing/` — the rove.run landing page.
 - `packages/rove-relay/` — the hosted end-to-end encrypted relay at `relay.sma1lboy.me`: relay-kit's Cloudflare Worker (vendored, MIT) with per-IP, per-pairing and daily byte limits. `bun run deploy` there ships it with `rove-web`'s loader page.
@@ -249,7 +267,7 @@ Each standalone-host Terminal Tab uses `<taskId>::<tabId>`. The initial engine t
 deterministically `<taskId>::tab-1`; API liveness, delivery, and teardown use
 the same address.
 
-`src/engine/session-launch.ts` is the canonical launch builder. It owns shell
+`packages/rove-core/src/engine/session/session-launch.ts` is the canonical launch builder. It owns shell
 quoting, repository init scripts, engine argv/protocol, resume context, and
 first-prompt priority. Both the Workspace Host and headless API automation call
 it.
@@ -313,7 +331,7 @@ this capability refuse capped launches rather than opening without admission.
 ## 6. State
 
 - Task index: `<ROVE_HOME>/.rove/tasks.json` (the pre-rename state directory's `tasks.json`, `pre-rename-runtime.ts`, is copied additively when the new daemon starts, after the old writer stops)
-- Runtime: `<ROVE_HOME>/.rove/{daemon,pty}.{sock,pid,log}` + `client.log`. A socket is the ADDRESS of a live process, so a pre-rename runtime path is still used while the process holding it is alive (`daemon/paths.ts`) — otherwise an upgrade would orphan every engine tab the running PTY host owns.
+- Runtime: `<ROVE_HOME>/.rove/{daemon,pty}.{sock,pid,log}` + `client.log`. A socket is the ADDRESS of a live process, so a pre-rename runtime path is still used while the process holding it is alive (`packages/rove-daemon/src/daemon/infra/paths.ts`) — otherwise an upgrade would orphan every engine tab the running PTY host owns.
 - UI/settings state: `<ROVE_HOME>/.config/rove/state.json`, fixed under the
   home directory (no `XDG_CONFIG_HOME` or platform config directory); the
   pre-rename config directory's `state.json` is copied without overwrite

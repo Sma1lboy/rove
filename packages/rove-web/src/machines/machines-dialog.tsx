@@ -1,4 +1,8 @@
 import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { codeText } from "@sma1lboy/rove-ui/code-text.tsx"
+import { DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t, useLocale } from "../i18n/index.ts"
@@ -9,9 +13,8 @@ import { enterWorkspace } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { startNewTask } from "../ui.ts"
 import { closeDialog, dialog } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { codeText } from "../ui/code-text.tsx"
-import { DialogShell } from "../ui/dialogs.tsx"
+import { DialogShell } from "../ui/controls/dialogs.tsx"
+import { Pending } from "../ui/controls/stale.tsx"
 import {
   MC,
   MC_ACTIONS,
@@ -23,10 +26,8 @@ import {
   MC_NAME,
   MC_NOTE,
   MC_SECTION,
-} from "../ui/machines.ts"
-import { DIALOG_BODY } from "../ui/overlay.ts"
-import { Pending, Stale } from "../ui/stale.tsx"
-import { TONE } from "../ui/tone.ts"
+} from "../ui/pages/machines.ts"
+import { TONE } from "../ui/status/tone.ts"
 import { groupByState, reasonKey, tasksOfMachine } from "./machines-overview.ts"
 import { type MachineRow, e2bReady, machineLabel, useMachines } from "./machines-view.tsx"
 

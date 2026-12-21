@@ -1,12 +1,13 @@
 import { type AutomationRun, routineRunResponseState } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
+import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
+import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { fill, useCopy } from "../mods/pages-kit.ts"
-import { RT_GROW, RT_RUN, RT_RUN_COUNT, RT_RUN_ERROR, RT_RUN_LINE, RT_RUN_OPEN } from "../ui/routines.ts"
-import { Segmented } from "../ui/segmented.tsx"
-import { Pending, Stale } from "../ui/stale.tsx"
-import { LookDots } from "../ui/status-dots.tsx"
-import { KICKER } from "../ui/text.ts"
+import { Pending } from "../ui/controls/stale.tsx"
+import { KICKER } from "../ui/controls/text.ts"
+import { RT_GROW, RT_RUN, RT_RUN_COUNT, RT_RUN_ERROR, RT_RUN_LINE, RT_RUN_OPEN } from "../ui/pages/routines.ts"
+import { LookDots } from "../ui/status/status-dots.tsx"
 import {
   OUTCOMES,
   type Outcome,

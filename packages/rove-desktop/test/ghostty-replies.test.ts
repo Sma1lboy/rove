@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { withoutHostAnswered } from "../src/ghostty-replies"
+import { withoutHostAnswered } from "../src/ghostty/ghostty-replies"
 
 test("the native terminal does not answer the queries the PTY host already answered", () => {
   expect(withoutHostAnswered("\x1b[?62;22c")).toBe("")

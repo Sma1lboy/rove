@@ -1,11 +1,13 @@
 import { type BotGroup, type GroupFound, type GroupHit, foldText, searchTerms } from "@sma1lboy/rove-core/bots/group.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { useEffect, useRef, useState } from "react"
 import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { clock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
-import { Button } from "../ui/button.tsx"
-import { ErrorLine } from "../ui/error-line.tsx"
+import { Pending } from "../ui/controls/stale.tsx"
+import { ToolbarSearch } from "../ui/controls/toolbar-search.tsx"
 import {
   SEARCH_MARK,
   SEARCH_NOTE,
@@ -14,9 +16,7 @@ import {
   SEARCH_ROW_TITLE,
   SEARCH_SNIPPET,
   searchRowClass,
-} from "../ui/search.ts"
-import { Pending } from "../ui/stale.tsx"
-import { ToolbarSearch } from "../ui/toolbar-search.tsx"
+} from "../ui/shell/search.ts"
 import { dayLine } from "./bot-group-messages.ts"
 
 interface Found {

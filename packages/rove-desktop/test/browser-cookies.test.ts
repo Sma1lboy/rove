@@ -18,7 +18,7 @@ import {
   listChromeProfilesSafe,
   normalizeTargetDomains,
   parseLocalStateProfiles,
-} from "../src/browser-cookies"
+} from "../src/browser/cookies/browser-cookies"
 
 interface SqliteExecDb {
   exec(sql: string): void

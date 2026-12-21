@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { whenPainted } from "../terminal/term-painted.ts"
-import { ROW_TITLE_RUNNING } from "../ui/row.ts"
-import { PLACEHOLDER } from "../ui/shell.ts"
-import { BusyDots } from "../ui/status-dots.tsx"
+import { ROW_TITLE_RUNNING } from "../ui/rail/row.ts"
+import { PLACEHOLDER } from "../ui/shell/shell.ts"
+import { BusyDots } from "../ui/status/status-dots.tsx"
 import { placeholderWait } from "./opening-session.ts"
 
 const OPENING_MAX_MS = 10_000

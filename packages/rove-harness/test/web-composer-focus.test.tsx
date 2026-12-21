@@ -8,7 +8,7 @@ import { openTaskRow } from "rove-web/src/rail/rail-keys.ts"
 import { TermComposer } from "rove-web/src/terminal/composer/term-composer.tsx"
 import { draftKey } from "rove-web/src/terminal/composer/term-drafts.ts"
 import { dialog, toast, toasts } from "rove-web/src/ui.ts"
-import { ToastHost } from "rove-web/src/ui/toaster.tsx"
+import { ToastHost } from "rove-web/src/ui/controls/toaster.tsx"
 
 const mediaState = vi.hoisted(() => ({
   coarse: false,

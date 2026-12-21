@@ -1,10 +1,26 @@
+import type { Thumb } from "@sma1lboy/rove-ui/attach.tsx"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { ChatBar, ChatChip, ContextRing, JumpToLatest, SendOrStop, chatTool } from "@sma1lboy/rove-ui/chat-composer.tsx"
+import { INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { PairDigits } from "@sma1lboy/rove-ui/pair-digits.tsx"
+import {
+  PhoneActions,
+  PhoneBar,
+  PhoneFact,
+  PhoneGroup,
+  PhoneGroupHead,
+  PhoneStatusRow,
+  PhoneTitle,
+} from "@sma1lboy/rove-ui/phone.tsx"
 import { useState } from "react"
-import { AttachSheet, AttachTrigger } from "../ui/attach-sheet.tsx"
-import { AttachThumbs, type Thumb } from "../ui/attach-thumbs.tsx"
-import { Button } from "../ui/button.tsx"
-import { ChatBar, ChatChip, ContextRing, JumpToLatest, SendOrStop, chatTool } from "../ui/chat-composer.tsx"
-import { Chip } from "../ui/chip.tsx"
-import { ComposerToggle } from "../ui/composer-toggle.tsx"
+import { AttachSheet, AttachTrigger } from "../ui/chat/attach-sheet.tsx"
+import { AttachThumbs } from "../ui/chat/attach-thumbs.tsx"
+import { ComputerSwitch } from "../ui/phone/phone-rows.tsx"
+import { PhoneTabBar } from "../ui/phone/phone.tsx"
+
+import { ComposerToggle } from "../ui/chat/composer-toggle.tsx"
+import { Chip } from "../ui/controls/chip.tsx"
 import {
   PairCodeButton,
   PhoneConfirmSheet,
@@ -15,16 +31,12 @@ import {
   PhoneConnectorRow,
   PhoneConnectorSection,
   PhoneConnectorStackRow,
-} from "../ui/connectors-phone.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { PairDigits } from "../ui/pair-digits.tsx"
-import { ComputerSwitch, PhoneGroupHead, PhoneStatusRow } from "../ui/phone-rows.tsx"
+} from "../ui/pages/connectors-phone.tsx"
 
-import { PhoneActions, PhoneBar, PhoneFact, PhoneGroup, PhoneTabBar, PhoneTitle } from "../ui/phone.tsx"
-import { projectHead } from "../ui/rail.ts"
-import { StatusDots } from "../ui/status-dots.tsx"
-import { COMPOSER_LAYER, ClipGlyph, SendButton, TermComposerBar, composerAttach } from "../ui/term-composer.tsx"
-import { INPUT } from "../ui/text.ts"
+import { COMPOSER_LAYER, ClipGlyph, SendButton, TermComposerBar, composerAttach } from "../ui/chat/term-composer.tsx"
+import { projectHead } from "../ui/rail/rail.ts"
+import { StatusDots } from "../ui/status/status-dots.tsx"
+
 import { Tile } from "./tile.tsx"
 
 const FILES: readonly Thumb[] = [
@@ -48,7 +60,11 @@ function Composer() {
   const [term, setTerm] = useState("")
   return (
     <>
-      <Tile name="ChatBar, ChatChip, ContextRing, SendOrStop, ComposerToggle" from="ui/chat-composer.tsx" wide>
+      <Tile
+        name="ChatBar, ChatChip, ContextRing, SendOrStop, ComposerToggle"
+        from="packages/rove-ui/src/chat-composer.tsx"
+        wide
+      >
         <form
           className="flex w-full flex-col gap-1 rounded-md border-hairline border-line bg-raised p-1.5"
           onSubmit={(e) => {
@@ -108,7 +124,7 @@ function Composer() {
         </form>
         <Echo text={`sent: ${sent} · context ${percent}% (click the ring)`} />
       </Tile>
-      <Tile name="TermComposerBar (the app shows it on touch screens)" from="ui/term-composer.tsx" wide>
+      <Tile name="TermComposerBar (the app shows it on touch screens)" from="ui/chat/term-composer.tsx" wide>
         <div className="w-full">
           <TermComposerBar
             value={term}
@@ -137,7 +153,7 @@ function Composer() {
           />
         </div>
       </Tile>
-      <Tile name="AttachThumbs, AttachTrigger, AttachSheet" from="ui/attach-thumbs.tsx, ui/attach-sheet.tsx">
+      <Tile name="AttachThumbs, AttachTrigger, AttachSheet" from="ui/chat/attach-thumbs.tsx, ui/chat/attach-sheet.tsx">
         <AttachThumbs items={files} onRemove={(id) => setFiles(files.filter((file) => file.id !== id))} />
         <AttachTrigger className={chatTool()} title="Attach" onClick={() => setSheet(true)}>
           <ClipGlyph />
@@ -154,7 +170,7 @@ function Composer() {
           />
         )}
       </Tile>
-      <Tile name="JumpToLatest" from="ui/chat-composer.tsx">
+      <Tile name="JumpToLatest" from="packages/rove-ui/src/chat-composer.tsx">
         <JumpToLatest label="Jump to latest" onClick={() => setSent("jumped to latest")} />
       </Tile>
     </>
@@ -170,7 +186,7 @@ function PhonePieces() {
   const [linked, setLinked] = useState(true)
   return (
     <>
-      <Tile name="PhoneBar, PhoneTitle, PhoneActions, PhoneFact" from="ui/phone.tsx">
+      <Tile name="PhoneBar, PhoneTitle, PhoneActions, PhoneFact" from="ui/phone/phone.tsx">
         <div className="flex w-full max-w-90 flex-col gap-2.5">
           <PhoneBar back={{ label: "Back", onClick: () => setSaid("Back") }} frame="pane" title="Refund flow" />
           <PhoneTitle>Routines</PhoneTitle>
@@ -188,7 +204,7 @@ function PhonePieces() {
           <Echo text={`pressed: ${said}`} />
         </div>
       </Tile>
-      <Tile name="PhoneGroupHead, PhoneStatusRow" from="ui/phone-rows.tsx">
+      <Tile name="PhoneGroupHead, PhoneStatusRow" from="ui/phone/phone-rows.tsx">
         <div className="flex w-full max-w-90 flex-col">
           <div className={projectHead({ moving: false, dragging: false, grab: false, section: false })}>
             <PhoneGroupHead
@@ -219,7 +235,7 @@ function PhonePieces() {
             ))}
         </div>
       </Tile>
-      <Tile name="PhoneTabBar" from="ui/phone.tsx">
+      <Tile name="PhoneTabBar" from="ui/phone/phone.tsx">
         <div className="w-full max-w-97.5">
           <PhoneTabBar
             label="Pages"
@@ -243,11 +259,11 @@ function PhonePieces() {
           />
         </div>
       </Tile>
-      <Tile name="ComputerSwitch, PairDigits" from="ui/phone-rows.tsx">
+      <Tile name="ComputerSwitch, PairDigits" from="ui/phone/phone-rows.tsx">
         <ComputerSwitch name="studio-mac" label="Switch computer" onClick={() => setSaid("Switch computer")} />
         <PairDigits verify="482913" label="Pairing code" />
       </Tile>
-      <Tile name="PhoneConnector pieces, PhoneConfirmSheet" from="ui/connectors-phone.tsx">
+      <Tile name="PhoneConnector pieces, PhoneConfirmSheet" from="ui/pages/connectors-phone.tsx">
         <div className="flex w-full max-w-90 flex-col gap-2.5">
           <PhoneConnectorSection label="GitHub" hint="Issues and pull requests come from this account.">
             <PhoneConnectorHeader

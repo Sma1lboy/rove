@@ -1,6 +1,6 @@
 import { type ImageBox, type ImageEvent, ghosttyVisibleRuns } from "../../ghostty/images.ts"
 import type { GhosttyTerminal } from "../../ghostty/terminal.ts"
-import { TERM_IMAGES } from "../../ui/shell.ts"
+import { TERM_IMAGES } from "../../ui/shell/shell.ts"
 
 export { ghosttyVisibleRuns }
 

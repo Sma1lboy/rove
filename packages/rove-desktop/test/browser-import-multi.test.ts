@@ -13,11 +13,11 @@ import {
   importBrowserCookiesSafe,
   listBrowserSourcesSafe,
   summarizeSessionCookiesSafe,
-} from "../src/browser-cookies"
-import { readFirefoxCookies } from "../src/browser-cookies-firefox"
-import { parseSafariBinaryCookies } from "../src/browser-cookies-safari"
-import { decodeWindowsWrappedKey } from "../src/browser-keychain"
-import { parseFirefoxProfilesIni } from "../src/browser-sources"
+} from "../src/browser/cookies/browser-cookies"
+import { readFirefoxCookies } from "../src/browser/cookies/browser-cookies-firefox"
+import { parseSafariBinaryCookies } from "../src/browser/cookies/browser-cookies-safari"
+import { decodeWindowsWrappedKey } from "../src/browser/cookies/browser-keychain"
+import { parseFirefoxProfilesIni } from "../src/browser/cookies/browser-sources"
 
 interface SqliteExecDb {
   exec(sql: string): void

@@ -1,11 +1,12 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { MenuBackRow } from "@sma1lboy/rove-ui/option-list.tsx"
+import { CLIP, MENU, rowClass } from "@sma1lboy/rove-ui/popover-recipes.ts"
 import { type ReactNode, useState } from "react"
 import { t } from "../i18n/index.ts"
-import { Button } from "../ui/button.tsx"
-import { Chevron } from "../ui/chevron.tsx"
-import * as C from "../ui/composer.ts"
-import { Mark } from "../ui/glyph.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { MenuBackRow } from "../ui/menu-back.tsx"
+import * as C from "../ui/chat/composer.ts"
 import { LaterField } from "./new-session-later.tsx"
 import { type AgentPlace, AgentPlaceMenu } from "./new-session-machine.tsx"
 import { ChipPopover } from "./new-session-menus.tsx"
@@ -34,7 +35,7 @@ export function ComposerMore(props: {
       {(close) => {
         if (view === "later") {
           return (
-            <div className={`${C.MENU} motion-safe:animate-fade-in`}>
+            <div className={`${MENU} motion-safe:animate-fade-in`}>
               <MenuBackRow label={t("newSession.later")} onClick={() => setView("root")} />
               <LaterField
                 onBack={() => setView("root")}
@@ -60,7 +61,7 @@ export function ComposerMore(props: {
           )
         }
         return (
-          <div role="menu" className={C.MENU}>
+          <div role="menu" className={MENU}>
             {place && (
               <Row
                 label={t("newSession.agentPlace")}
@@ -85,11 +86,11 @@ function Row(props: { label: string; dim?: ReactNode; sub?: boolean; disabled?: 
     <button
       type="button"
       role="menuitem"
-      className={`${C.rowClass({ cursor: false })} enabled:hover:bg-hover`}
+      className={`${rowClass({ cursor: false })} enabled:hover:bg-hover`}
       disabled={props.disabled}
       onClick={props.onClick}
     >
-      <span className={C.CLIP}>{props.label}</span>
+      <span className={CLIP}>{props.label}</span>
       {(props.dim !== undefined || props.sub) && (
         <span className={`${C.SUBMENU_DIM} text-muted-foreground`}>
           {props.dim}

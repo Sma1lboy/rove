@@ -1,3 +1,7 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { Swap } from "@sma1lboy/rove-ui/motion.tsx"
 import { useEffect, useState } from "react"
 import type { DiffFileRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
@@ -6,10 +10,6 @@ import type { AppModel } from "../model.ts"
 import { openDiff } from "../panels/panel-state.ts"
 import { useStore } from "../store.ts"
 import type { Preview } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { Chevron } from "../ui/chevron.tsx"
-import { Mark } from "../ui/glyph.tsx"
-import { Swap } from "../ui/motion.tsx"
 import { PAGE, compareFiles, peers, revision } from "./diff-overlap.ts"
 
 function state(file: DiffFileRow) {

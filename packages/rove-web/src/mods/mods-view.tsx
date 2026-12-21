@@ -8,6 +8,10 @@ import {
   resolveModCursor,
   sameModControl,
 } from "@sma1lboy/rove-core/lib/mods-core.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { MENU } from "@sma1lboy/rove-ui/popover-recipes.ts"
 import { type ReactNode, useRef, useState } from "react"
 import { useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
@@ -16,9 +20,6 @@ import { modPane } from "../rail/phone-rows.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { modFocus, page, toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { MENU } from "../ui/composer.ts"
-import { Mark } from "../ui/glyph.tsx"
 import {
   MODS_EMPTY,
   MODS_PAGE,
@@ -29,10 +30,9 @@ import {
   MOD_PANE_TITLE,
   modPageBoxClass,
   modPageTextClass,
-} from "../ui/mods.ts"
-import { PAGE_SCROLL, PAGE_TITLE, PG_TOP, pgHintClass } from "../ui/page.ts"
-import { PhonePage } from "../ui/phone.tsx"
-import { INPUT } from "../ui/text.ts"
+} from "../ui/pages/mods.ts"
+import { PhonePage } from "../ui/phone/phone.tsx"
+import { PAGE_SCROLL, PAGE_TITLE, PG_TOP, pgHintClass } from "../ui/shell/page.ts"
 import { ModsManager } from "./mods-manager.tsx"
 import { usePageFocus, usePageKeys } from "./pages-kit.ts"
 

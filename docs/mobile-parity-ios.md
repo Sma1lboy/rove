@@ -46,7 +46,7 @@ tour 没覆盖的：任务页的 Chat、Bot、Context、Files、Browser 面板�
 |---|---|---|
 | 麦克风（按住说话） | `voice/` | 已接上：本页 origin 直接授权，iOS 问一次（#2272） |
 | 实时字幕（Web Speech） | — | 不用：iOS 同时只给一路麦克风，识别器会让录音变静音；按住时的文字来自电脑端 `voice.stream` |
-| 触感反馈 | `ui/haptic.ts` → `messageHandlers.haptic` | 已接上 |
+| 触感反馈 | `packages/rove-ui/src/haptic.ts` → `messageHandlers.haptic` | 已接上 |
 | 页面底色、状态栏 | `theme-color` meta | 已接上：外壳读 meta 涂边缘 |
 | 外链 | `window.open`、`target=_blank`、主框架跳转 | **有 PR** [#3757](https://github.com/Sma1lboy/rove/pull/3757)：现在会跳出到 Safari app；PR 改成装了对应 app（GitHub 等）就进那个 app，否则在 app 上盖一层 Safari 页，点完成回到 Rove |
 | 键盘上的 ^ ∨ ✓ 条 | | 已接上：去掉了（#2413） |

@@ -1,7 +1,7 @@
 import type { SerializeAddon } from "@xterm/addon-serialize"
 import type { IDisposable, Terminal } from "@xterm/xterm"
 import { terminalTheme } from "../../settings/prefs-theme.ts"
-import { TERM_SNAPSHOT } from "../../ui/shell.ts"
+import { TERM_SNAPSHOT } from "../../ui/shell/shell.ts"
 import { FONT_FAMILY, XTERM_THEME } from "../term-look.ts"
 
 const COVER_CAP_MS = 1500

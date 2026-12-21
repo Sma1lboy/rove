@@ -12,13 +12,13 @@ import type {
   BrowserTabInfo,
   ChromeCookieImportResult,
   ChromeProfilesResult,
-} from "./browser-protocol"
+} from "./browser/browser-protocol"
 import type {
   NativeTerminalAppearance,
   NativeTerminalCreateOpts,
   NativeTerminalEvent,
   NativeTerminalKeyEvent,
-} from "./ghostty-manager"
+} from "./ghostty/ghostty-manager"
 
 export interface DesktopBrowserBridge {
   attach(opts: { panelKey: string; taskId?: string; url?: string; adoptTabId?: string }): Promise<BrowserTabInfo>

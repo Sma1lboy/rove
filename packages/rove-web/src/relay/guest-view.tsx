@@ -1,3 +1,6 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { useEffect, useMemo, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BridgeRequestError } from "../bridge.ts"
@@ -6,14 +9,13 @@ import { dayClock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
 import { TranscriptView } from "../transcript/transcript-view.tsx"
-import { Button } from "../ui/button.tsx"
-import { errorText } from "../ui/dialogs.tsx"
-import { GUEST_ASK_CARD, GUEST_ASK_FIELD, GUEST_DOT, GUEST_HEAD, GUEST_THREAD, GUEST_TITLE } from "../ui/guest.ts"
-import { Icon } from "../ui/icon.tsx"
-import { RoveWordmark } from "../ui/rove-mark.tsx"
-import { CONNECT, CONNECT_CARD } from "../ui/shell.ts"
-import { KICKER } from "../ui/text.ts"
-import { CHAT_FLOAT } from "../ui/transcript.ts"
+
+import { GUEST_ASK_CARD, GUEST_ASK_FIELD, GUEST_DOT, GUEST_HEAD, GUEST_THREAD, GUEST_TITLE } from "../ui/pages/guest.ts"
+
+import { RoveWordmark } from "../ui/brand/rove-mark.tsx"
+import { CHAT_FLOAT } from "../ui/chat/transcript.ts"
+import { KICKER } from "../ui/controls/text.ts"
+import { CONNECT, CONNECT_CARD } from "../ui/shell/shell.ts"
 
 import { GUEST_TOKEN_PREFIX } from "./auth.ts"
 

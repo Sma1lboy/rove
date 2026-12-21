@@ -1,3 +1,13 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { ACTIONS, DIALOG_BODY, INPUT, TEXTAREA } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { Swap } from "@sma1lboy/rove-ui/motion.tsx"
+import { MenuBackRow } from "@sma1lboy/rove-ui/option-list.tsx"
+import { SECTION_HEAD } from "@sma1lboy/rove-ui/section.tsx"
+import { SETTINGS_VALUE } from "@sma1lboy/rove-ui/settings-recipes.ts"
+import { Group, Row } from "@sma1lboy/rove-ui/settings-rows.tsx"
+import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
 import { type ReactNode, useEffect, useId, useRef, useState } from "react"
 import { BotAvatar } from "../bot-avatar.tsx"
 import { BridgeRequestError } from "../bridge.ts"
@@ -12,7 +22,6 @@ import {
   BOT_AVATAR_START,
   BOT_CONN_NOTE,
   BOT_DIALOG,
-  BOT_HEAD,
   BOT_LOOK_BOX,
   BOT_ROLE_ROW,
   BOT_ROW_TEXT,
@@ -22,19 +31,8 @@ import {
   BOT_START_SUB,
   BOT_START_SUB_ONE,
   BOT_STEP,
-} from "../ui/bot.ts"
-import { Button } from "../ui/button.tsx"
-import { DialogActions, DialogShell, useSubmit } from "../ui/dialogs.tsx"
-import { ErrorLine } from "../ui/error-line.tsx"
-import { TEXTAREA } from "../ui/form.ts"
-import { Icon } from "../ui/icon.tsx"
-import { MenuBackRow } from "../ui/menu-back.tsx"
-import { Swap } from "../ui/motion.tsx"
-import { DIALOG_BODY } from "../ui/overlay.ts"
-import { Group, Row } from "../ui/settings-rows.tsx"
-import { SETTINGS_VALUE } from "../ui/settings.ts"
-import { Switch } from "../ui/switch.tsx"
-import { ACTIONS, INPUT } from "../ui/text.ts"
+} from "../ui/chat/bot.ts"
+import { DialogActions, DialogShell, useSubmit } from "../ui/controls/dialogs.tsx"
 import { useNewBotEngine } from "./bot-engine-picker.tsx"
 import { BotLookPicker, FIRST_LOOK } from "./bot-look.tsx"
 import { RoleDialog, keepRole, useRoles } from "./bot-roles.tsx"
@@ -245,7 +243,7 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
           <p className="text-muted-foreground">{t("bots.starts")}</p>
           {unread && <ErrorLine className="flex-none">{t("bots.roleUnread")}</ErrorLine>}
           <div className={BOT_STARTS}>
-            {roles.length > 0 && <h4 className={`${BOT_HEAD} mx-2`}>{t("bots.roleMine")}</h4>}
+            {roles.length > 0 && <h4 className={`${SECTION_HEAD} mx-2`}>{t("bots.roleMine")}</h4>}
             {(allRoles ? shown : shown.slice(0, ROLES_SHOWN)).map((role) => (
               <div key={role.id} className={BOT_ROLE_ROW}>
                 <Button variant="row" className={BOT_START} onClick={() => pickRole(role)}>
@@ -280,7 +278,7 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
                 {t(allRoles ? "bots.roleFewer" : "bots.roleAll", { count: roles.length })}
               </Button>
             )}
-            {roles.length > 0 && <h4 className={`${BOT_HEAD} mx-2 mt-2`}>{t("bots.roleOther")}</h4>}
+            {roles.length > 0 && <h4 className={`${SECTION_HEAD} mx-2 mt-2`}>{t("bots.roleOther")}</h4>}
             {roles.length > 0 && own}
             {!hasRove &&
               row("rove", "Rove", t("bots.roveHint"), <BotAvatar task={{ repo: "rove" }} className={BOT_AVATAR_ROW} />)}

@@ -1,3 +1,9 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { CardHead } from "@sma1lboy/rove-ui/card-head.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { EASE_COLORS, TOOLBAR_HEIGHT } from "@sma1lboy/rove-ui/recipes.ts"
+import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
+import { Tabs } from "@sma1lboy/rove-ui/tabs.tsx"
 import { type ReactNode, useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "../bot-avatar.tsx"
@@ -12,17 +18,11 @@ import { openInbox } from "../shell/open-actions.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { useStore } from "../store.ts"
 import { botGroupFocus, botGroupFrom, openMenu, page } from "../ui.ts"
-import { BOT_AVATAR, BOT_AVATAR_ROW, BOT_ROW_TEXT } from "../ui/bot.ts"
-import { Button } from "../ui/button.tsx"
-import { ConnectorHead } from "../ui/connector-head.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { EASE_COLORS } from "../ui/motion.tsx"
-import { PAGE_SCROLL, PAGE_TITLE, PG_ACTIONS, PG_PENDING, PG_SUB, PG_TOOLBAR, PG_TOP } from "../ui/page.ts"
-import { bentoCardClass } from "../ui/settings.ts"
-import { Pending, SectionPending, staleClass } from "../ui/stale.tsx"
-import { Tabs } from "../ui/tabs.tsx"
-import { ToolbarSearch } from "../ui/toolbar-search.tsx"
-import { TOOLBAR_HEIGHT } from "../ui/toolbar.ts"
+import { BOT_AVATAR, BOT_AVATAR_ROW, BOT_ROW_TEXT } from "../ui/chat/bot.ts"
+import { Pending, SectionPending } from "../ui/controls/stale.tsx"
+import { ToolbarSearch } from "../ui/controls/toolbar-search.tsx"
+import { bentoCardClass } from "../ui/pages/settings.ts"
+import { PAGE_SCROLL, PAGE_TITLE, PG_ACTIONS, PG_PENDING, PG_SUB, PG_TOOLBAR, PG_TOP } from "../ui/shell/page.ts"
 import { botDetails, botDirectory } from "./bot-directory.ts"
 import { GroupChat } from "./bot-group-chat.tsx"
 import { groupMenu, newGroup } from "./bot-group-dialog.tsx"
@@ -169,13 +169,13 @@ function TryRole({ names, open }: { names: readonly string[]; open: () => void }
   const name = roleName(role)
   return (
     <div className={`${bentoCardClass()} mt-4 animate-blur-in motion-reduce:animate-none`} data-try-role={role}>
-      <ConnectorHead
+      <CardHead
         mark={<RoleFace look={ROLES[role]} name={name} className={`${BOT_AVATAR_ROW} mr-px w-narrow:mr-1`} />}
         name={t("bots.tryRole", { name })}
         note={t("bots.quoted", { text: t(`bots.ask_${role}`) })}
       >
         <Button onClick={open}>{t("bots.seeRoles")}</Button>
-      </ConnectorHead>
+      </CardHead>
     </div>
   )
 }

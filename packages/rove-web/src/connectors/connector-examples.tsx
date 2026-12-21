@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import { t } from "../i18n/index.ts"
-import { Example, ExampleLine, Said, SampleChat } from "../ui/showcase.tsx"
+import { Example, ExampleLine, Said, SampleChat } from "../ui/pages/showcase.tsx"
 import type { ConnectorRow } from "./connector-groups.ts"
 
 const x = (key: string): string => t(`settings.connectors.ex.${key}`)

@@ -1,4 +1,6 @@
 import type { SlotDecision } from "@sma1lboy/rove-core/theme/package/index.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { type KeyboardEvent, type ReactNode, Suspense, createContext, useContext, useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { type AppModel, selectedRow } from "../model.ts"
@@ -6,8 +8,6 @@ import { getTranscriptView } from "../shell/open-actions.ts"
 import { createStore, useStore } from "../store.ts"
 import { TermComposer } from "../terminal/composer/term-composer.tsx"
 import type { TranscriptShow } from "../transcript/transcript-parts.tsx"
-import { Button } from "../ui/button.tsx"
-import { INPUT } from "../ui/text.ts"
 
 export const hostModel = createStore<AppModel | null>(null)
 

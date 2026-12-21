@@ -53,7 +53,7 @@ const pages = chunk(() => import("./lazy-pages.tsx"))
 const panels = chunk(() => import("../panels/lazy-panels.tsx"))
 const bots = chunk(() => import("./boot/lazy-bots.tsx"))
 const auth = chunk(() => import("./boot/lazy-auth.tsx"))
-const toaster = chunk(() => import("../ui/toaster.tsx"))
+const toaster = chunk(() => import("../ui/controls/toaster.tsx"))
 const inbox = chunk(() => import("../inbox/inbox-view.tsx"))
 const newSession = chunk(() => import("../new-session/new-session-page.tsx"))
 

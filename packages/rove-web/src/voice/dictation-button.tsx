@@ -1,10 +1,10 @@
+import { type HapticKind, haptic } from "@sma1lboy/rove-ui/haptic.ts"
 import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { type Store, createStore, useStore } from "../store.ts"
 import { toast } from "../ui.ts"
-import * as C from "../ui/composer.ts"
-import { type HapticKind, haptic } from "../ui/haptic.ts"
+import * as C from "../ui/chat/composer.ts"
 import { Dictation, type DictationPhase, type DictationResult, type DictationScope } from "./dictation.ts"
 import { browserDictation, canRecord, voiceTouch } from "./this-browser.ts"
 

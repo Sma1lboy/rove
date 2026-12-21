@@ -1,10 +1,10 @@
 import type { GroupThread } from "@sma1lboy/rove-core/bots/group.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "../bot-avatar.tsx"
 import { t } from "../i18n/index.ts"
-import { Button } from "../ui/button.tsx"
-import { CopyButton } from "../ui/copy-button.tsx"
-import { CHIPS_ROW, chipClass } from "../ui/form.ts"
+import { CopyButton } from "../ui/controls/copy-button.tsx"
+import { CHIPS_ROW, chipClass } from "../ui/controls/form.ts"
 
 export function EmptyGroup(props: {
   thread: GroupThread

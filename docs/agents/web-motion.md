@@ -30,16 +30,16 @@ The pieces in `packages/rove-web/src/ui` carry their motion. Build with them and
 
 | The change | Use |
 | --- | --- |
-| Press, hover, selected | `Button`, `Tabs`, `Select`, icon buttons: colour and press are eased already (`EASE_COLORS` in `ui/motion.tsx` for a new control) |
+| Press, hover, selected | `Button`, `Tabs`, `Select`, icon buttons: colour and press are eased already (`EASE_COLORS` in `packages/rove-ui/src/motion.tsx` for a new control) |
 | Two or three choices, one picked | `Segmented`: the thumb slides |
 | On / off | `Switch` |
-| Rows open and close | `Fold` in `ui/motion.tsx`, with `Chevron` for the arrow. Not `{open && <X />}`, which has no way out |
-| A box opens in place under the control that was pressed, and is unmounted when closed | `Arrive plain` in `ui/motion.tsx`: it grows on mount and leaves a copy that shrinks back, taking the parent's row gap with it. `ConfirmInline` carries it. `Fold` would keep a gap in a flex column while closed |
-| Text or an icon is replaced by another | `Swap` in `ui/motion.tsx` |
+| Rows open and close | `Fold` in `packages/rove-ui/src/motion.tsx`, with `Chevron` for the arrow. Not `{open && <X />}`, which has no way out |
+| A box opens in place under the control that was pressed, and is unmounted when closed | `Arrive plain` in `packages/rove-ui/src/motion.tsx`: it grows on mount and leaves a copy that shrinks back, taking the parent's row gap with it. `ConfirmInline` carries it. `Fold` would keep a gap in a flex column while closed |
+| Text or an icon is replaced by another | `Swap` in `packages/rove-ui/src/motion.tsx` |
 | A value changes | `usageBar`: the fill travels |
 | Menu, popover, sheet, dialog | `--animate-pop-in` / `--animate-pop-out`, `--animate-sheet-in` / `--animate-sheet-out`, `--animate-rise-in` / `--animate-sink-out` in `tailwind.css`; `leave.ts` plays the exit on a copy after React has removed the node |
 | A new item arrives in a list | `--animate-rise-in` or `--animate-fade-in` |
-| Data from the bridge arrives, or is shown before the bridge confirms it | `Stale` / `staleClass` and `Pending` in `ui/stale.tsx`: the three looks in `packages/rove-web/src/AGENTS.md` § Loading |
+| Data from the bridge arrives, or is shown before the bridge confirms it | `Stale` / `staleClass` and `Pending` in `ui/controls/stale.tsx`: the three looks in `packages/rove-web/src/AGENTS.md` § Loading |
 | Waiting | `--animate-mark-pulse`, `--animate-dot`, `--animate-shimmer` |
 
 `<details>` in chat and the Context panel still fold with their own CSS; they move onto one shared fold after PR #3000, which rewrites those rows.

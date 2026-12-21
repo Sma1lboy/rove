@@ -1,3 +1,4 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
@@ -5,7 +6,6 @@ import type { AppModel } from "../model.ts"
 import { prefillEngine } from "../new-session/engine-prefill.ts"
 import { archiveFlow } from "../sessions/task-flows.tsx"
 import { toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
 import { type PrAction, type PrPromptKind, prActions } from "./pr-strip.ts"
 
 async function prefill(model: AppModel, task: TaskRow, kind: PrPromptKind): Promise<void> {

@@ -1,12 +1,12 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { LINK } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { clock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { openSettings } from "../shell/open-actions.ts"
 import { openNewSessionFor, openNewSessionFrom, toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { termNotice } from "../ui/shell.ts"
-import { LINK } from "../ui/text.ts"
+import { termNotice } from "../ui/shell/shell.ts"
 import type { Notice } from "./term-contract.ts"
 
 export interface EngineExit {

@@ -1,7 +1,7 @@
 import type { ModPaneView } from "@sma1lboy/rove-core/lib/mods-core.ts"
+import type { IconName } from "@sma1lboy/rove-ui/icon.tsx"
 import type { TaskRow } from "rove-bridge/protocol"
 import { createStore } from "../store.ts"
-import type { IconName } from "../ui/icon.tsx"
 
 export function sessionLine2(task: Pick<TaskRow, "branch" | "changes">): { branch: string; behind: string | null } {
   const behind = task.changes && "behind" in task.changes ? (task.changes.behind ?? 0) : 0

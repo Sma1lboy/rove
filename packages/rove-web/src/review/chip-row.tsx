@@ -1,5 +1,5 @@
 import { useRef } from "react"
-import { CHIPS_ROW, chipClass } from "../ui/form.ts"
+import { CHIPS_ROW, chipClass } from "../ui/controls/form.ts"
 
 export interface Chip {
   readonly id: string

@@ -1,5 +1,5 @@
-import { Icon, type IconName } from "../ui/icon.tsx"
-import { SETTINGS_NAV_ICON } from "../ui/settings.ts"
+import { Icon, type IconName } from "@sma1lboy/rove-ui/icon.tsx"
+import { SETTINGS_NAV_ICON } from "../ui/pages/settings.ts"
 import type { SettingsSection } from "./settings-sections.ts"
 
 const ICON: Readonly<Record<SettingsSection, IconName>> = {

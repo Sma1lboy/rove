@@ -39,7 +39,7 @@ const { freezeRowOrder } = await import("../src/rail/rail-slide.ts")
 const { allCommands } = await import("../src/shell/commands.ts")
 const { paletteMatchScore, rankPaletteTasks } = await import("../src/shell/palette-view.tsx")
 const { closeDialogWithoutRestore, dialog } = await import("../src/ui.ts")
-const { SETTINGS_DIALOG, SETTINGS_OVERLAY } = await import("../src/ui/settings.ts")
+const { SETTINGS_DIALOG, SETTINGS_OVERLAY } = await import("../src/ui/pages/settings.ts")
 
 afterAll(() => {
   Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: prevStorage })

@@ -1,12 +1,12 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import { Group } from "@sma1lboy/rove-ui/settings-rows.tsx"
 import { useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { clockSeconds } from "../lib/when.ts"
-import { Button } from "../ui/button.tsx"
-import { errorText } from "../ui/dialogs.tsx"
-import { Group } from "../ui/settings-rows.tsx"
-import { SETTINGS_STATUS } from "../ui/settings.ts"
-import { Pending } from "../ui/stale.tsx"
+import { Pending } from "../ui/controls/stale.tsx"
+import { SETTINGS_STATUS } from "../ui/pages/settings.ts"
 
 interface Stage {
   readonly stage: string

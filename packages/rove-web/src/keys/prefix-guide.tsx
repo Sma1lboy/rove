@@ -23,7 +23,7 @@ import {
   PREFIX_KEY,
   prefixHudLine,
   shortcutBadge,
-} from "../ui/shell.ts"
+} from "../ui/shell/shell.ts"
 import { strokeText } from "./chord.ts"
 import { actionLabel, categoryName, helpText } from "./keymap-text.ts"
 import { GUIDE_DELAY_MS, HUD_TTL_MS, hud } from "./prefix-state.ts"

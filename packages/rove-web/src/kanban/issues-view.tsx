@@ -1,4 +1,6 @@
 import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { deviceHint } from "../keys/key-hints.ts"
@@ -21,7 +23,8 @@ import { issuesSource } from "../review/review-queue.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { page, toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
+import { Pending } from "../ui/controls/stale.tsx"
+import { PhonePage } from "../ui/phone/phone.tsx"
 import {
   PAGE_SCROLL,
   PAGE_TITLE,
@@ -36,9 +39,7 @@ import {
   pgHintClass,
   pgRowClass,
   pgRowNameClass,
-} from "../ui/page.ts"
-import { PhonePage } from "../ui/phone.tsx"
-import { Pending, staleClass } from "../ui/stale.tsx"
+} from "../ui/shell/page.ts"
 
 const LIMIT = 30
 const ISSUES_FRESH_MS = 15_000

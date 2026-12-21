@@ -1,3 +1,7 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { navRowClass } from "@sma1lboy/rove-ui/nav-row.tsx"
 import { useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
@@ -8,13 +12,10 @@ import { archiveFlow } from "../sessions/task-flows.tsx"
 import { tc } from "../shell/tui-copy.ts"
 import { useStore } from "../store.ts"
 import { closeDialog, dialog, toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { DialogShell } from "../ui/dialogs.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { railNavRowClass } from "../ui/page.ts"
-import { railPickBar } from "../ui/rail.ts"
-import { rowClass } from "../ui/row.ts"
-import { HINT, INPUT } from "../ui/text.ts"
+import { DialogShell } from "../ui/controls/dialogs.tsx"
+import { HINT } from "../ui/controls/text.ts"
+import { railPickBar } from "../ui/rail/rail.ts"
+import { rowClass } from "../ui/rail/row.ts"
 import { archiveBatch, archivePlan, archiveRisk } from "./archive-batch.ts"
 import { repoLabel } from "./rail-labels.ts"
 import { archiveMany } from "./rail-pick.tsx"
@@ -37,7 +38,7 @@ export function ArchiveButton({
     <div className={railPickBar(open)} inert={!open} aria-hidden={!open}>
       <Button
         variant="row"
-        className={`rail-nav-row ${railNavRowClass(false)}`}
+        className={`rail-nav-row ${navRowClass(false)}`}
         onClick={() => {
           clear()
           const ids = new Set(picked)

@@ -1,30 +1,30 @@
 import { AGENT_STATES, AgentStatus } from "@sma1lboy/rove-ui/agent-status.tsx"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
+import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
+import { FACTS, Fact } from "@sma1lboy/rove-ui/facts.tsx"
+import { Mark, type MarkName } from "@sma1lboy/rove-ui/glyph.tsx"
+import { Keycap } from "@sma1lboy/rove-ui/keycap.tsx"
+import { Legend } from "@sma1lboy/rove-ui/legend.tsx"
+import { Fold, Swap } from "@sma1lboy/rove-ui/motion.tsx"
+import { NumberField } from "@sma1lboy/rove-ui/number-field.tsx"
+import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
+import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
+import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
+import { Tabs } from "@sma1lboy/rove-ui/tabs.tsx"
+import { TextField } from "@sma1lboy/rove-ui/text-field.tsx"
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react"
 import type { RowStatus } from "rove-bridge/protocol"
 import { Overlays } from "../shell/overlays.tsx"
-import { Button } from "../ui/button.tsx"
-import { Chevron } from "../ui/chevron.tsx"
-import { Chip } from "../ui/chip.tsx"
-import { Dots } from "../ui/dots.tsx"
-import { EngineIcon } from "../ui/engine-icon.tsx"
-import { Fact } from "../ui/fact.tsx"
-import { Mark, type MarkName } from "../ui/glyph.tsx"
-import { Keycap } from "../ui/keycap.tsx"
-import { Legend } from "../ui/legend.tsx"
-import { Fold, Swap } from "../ui/motion.tsx"
-import { NumberField } from "../ui/number-field.tsx"
-import { Segmented } from "../ui/segmented.tsx"
-import { Select } from "../ui/select.tsx"
-import { ENG_FACTS } from "../ui/settings.ts"
-import { Pending, SectionPending, Stale } from "../ui/stale.tsx"
-import { BusyDots, StatusDots } from "../ui/status-dots.tsx"
-import { StatusGlyph, StatusOrb } from "../ui/status-orb.tsx"
-import { Switch } from "../ui/switch.tsx"
-import { Tabs } from "../ui/tabs.tsx"
-import { TextField } from "../ui/text-field.tsx"
-import { TONE, type Tone } from "../ui/tone.ts"
-import { ToolbarSearch } from "../ui/toolbar-search.tsx"
-import { ChatFoldRow, ChatRow } from "../ui/transcript-row.tsx"
+import { EngineIcon } from "../ui/brand/engine-icon.tsx"
+import { ChatFoldRow, ChatRow } from "../ui/chat/transcript-row.tsx"
+import { Chip } from "../ui/controls/chip.tsx"
+import { Select } from "../ui/controls/select.tsx"
+import { Pending, SectionPending } from "../ui/controls/stale.tsx"
+import { ToolbarSearch } from "../ui/controls/toolbar-search.tsx"
+import { BusyDots, StatusDots } from "../ui/status/status-dots.tsx"
+import { StatusGlyph, StatusOrb } from "../ui/status/status-orb.tsx"
+import { TONE, type Tone } from "../ui/status/tone.ts"
 import { CLAUDE_ICON, CODEX_ICON } from "../wall/icons.ts"
 import { BotTiles } from "./bots.tsx"
 import { ChatTiles } from "./chat.tsx"
@@ -98,7 +98,7 @@ function Controls() {
   const [pressed, setPressed] = useState("")
   return (
     <>
-      <Tile name="Button: tone × size" from="ui/button.tsx" wide>
+      <Tile name="Button: tone × size" from="packages/rove-ui/src/button.tsx" wide>
         <div className="flex w-full flex-col gap-4">
           {SIZES.map((size) => (
             <div key={size} className="flex flex-wrap items-start gap-2.5">
@@ -142,24 +142,24 @@ function Controls() {
           </div>
         </div>
       </Tile>
-      <Tile name="Segmented" from="ui/segmented.tsx">
+      <Tile name="Segmented" from="packages/rove-ui/src/segmented.tsx">
         <Segmented label="Theme" value={theme} picks={PICKS} onPick={setTheme} />
       </Tile>
-      <Tile name="Select" from="ui/select.tsx">
+      <Tile name="Select" from="ui/controls/select.tsx">
         <Select label="Theme" value={theme} picks={PICKS} onPick={setTheme} />
       </Tile>
-      <Tile name="Tabs" from="ui/tabs.tsx" wide>
+      <Tile name="Tabs" from="packages/rove-ui/src/tabs.tsx" wide>
         <Tabs tabs={VIEWS} value={view} onChange={setView} />
         <Tabs tabs={VIEWS} value={view} onChange={setView} boxed />
       </Tile>
-      <Tile name="Switch" from="ui/switch.tsx">
+      <Tile name="Switch" from="packages/rove-ui/src/switch.tsx">
         <Switch on={on} aria-label="Shimmer on running tasks" onClick={() => setOn(!on)} />
         <span className="text-meta text-muted-foreground">{on ? "on" : "off"}</span>
       </Tile>
-      <Tile name="NumberField" from="ui/number-field.tsx">
+      <Tile name="NumberField" from="packages/rove-ui/src/number-field.tsx">
         <NumberField label="Parallel attempts" value={count} min={1} max={10} onCommit={setCount} />
       </Tile>
-      <Tile name="TextField" from="ui/text-field.tsx">
+      <Tile name="TextField" from="packages/rove-ui/src/text-field.tsx">
         <TextField
           label="Workspace"
           value={text}
@@ -171,10 +171,10 @@ function Controls() {
           onClear={() => setText("")}
         />
       </Tile>
-      <Tile name="ToolbarSearch" from="ui/toolbar-search.tsx">
+      <Tile name="ToolbarSearch" from="ui/controls/toolbar-search.tsx">
         <ToolbarSearch label="Search bots" value={find} onChange={setFind} />
       </Tile>
-      <Tile name="Keycap" from="ui/keycap.tsx" wide>
+      <Tile name="Keycap" from="packages/rove-ui/src/keycap.tsx" wide>
         {(["idle", "changed", "empty", "active"] as const).map((tone) => (
           <Keycap key={tone} tone={tone} label={tone} onPress={() => setPressed(`keycap ${tone}`)}>
             {tone === "empty" ? "unset" : "⌘K"}
@@ -188,7 +188,7 @@ function Controls() {
 function Marks() {
   return (
     <>
-      <Tile name="Chip" from="ui/chip.tsx" wide>
+      <Tile name="Chip" from="ui/controls/chip.tsx" wide>
         {(Object.keys(TONE) as Tone[]).map((tone) => (
           <Chip key={tone} tone={tone}>
             {tone}
@@ -196,7 +196,7 @@ function Marks() {
         ))}
         <Chip>plain</Chip>
       </Tile>
-      <Tile name="Mark" from="ui/glyph.tsx" wide>
+      <Tile name="Mark" from="packages/rove-ui/src/glyph.tsx" wide>
         {MARKS.map((is) => (
           <Named key={is} name={is}>
             <Mark is={is} />
@@ -209,7 +209,7 @@ function Marks() {
           <Chevron right />
         </Named>
       </Tile>
-      <Tile name="StatusDots · StatusOrb · StatusGlyph" from="ui/status-dots.tsx, ui/status-orb.tsx" wide>
+      <Tile name="StatusDots · StatusOrb · StatusGlyph" from="ui/status/status-dots.tsx, ui/status/status-orb.tsx" wide>
         {STATUSES.map(([name, row]) => (
           <Named key={name} name={name}>
             <span className="inline-flex items-center gap-2">
@@ -233,17 +233,17 @@ function Marks() {
           ))}
         </div>
       </Tile>
-      <Tile name="EngineIcon" from="ui/engine-icon.tsx">
+      <Tile name="EngineIcon" from="ui/brand/engine-icon.tsx">
         <EngineIcon icon={CLAUDE_ICON} name="Claude" />
         <EngineIcon icon={CODEX_ICON} name="Codex" />
         <EngineIcon icon={undefined} name="My Local Agent" seed="local" />
         <EngineIcon icon={CLAUDE_ICON} name="Claude" large />
       </Tile>
-      <Tile name="Legend · Fact" from="ui/legend.tsx, ui/fact.tsx">
+      <Tile name="Legend · Fact" from="packages/rove-ui/src/legend.tsx, packages/rove-ui/src/facts.tsx">
         <span className="text-meta text-subtle">
           <Legend text="↑↓ engine · enter set · esc cancel" />
         </span>
-        <dl className={ENG_FACTS}>
+        <dl className={FACTS}>
           <Fact term="Version">0.9.334</Fact>
           <Fact term="Path">/opt/homebrew/bin/claude</Fact>
         </dl>
@@ -267,7 +267,7 @@ function States() {
   )
   return (
     <>
-      <Tile name="Pending · Stale · SectionPending" from="ui/stale.tsx" wide>
+      <Tile name="Pending · Stale · SectionPending" from="ui/controls/stale.tsx" wide>
         <Segmented label="Load state" value={load} picks={LOADS} onPick={setLoad} />
         <div className="w-full">
           {load === "no value" || load === "failed" ? (
@@ -286,7 +286,7 @@ function States() {
           {load === "no value" && <Pending rows={1} row="h-5" className="w-48" />}
         </div>
       </Tile>
-      <Tile name="Fold · Swap" from="ui/motion.tsx">
+      <Tile name="Fold · Swap" from="packages/rove-ui/src/motion.tsx">
         <Button onClick={() => setOpen(!open)}>{open ? "Close" : "Open"}</Button>
         <Button onClick={() => setWord((n) => n + 1)}>Swap</Button>
         <Swap on={word}>
@@ -298,7 +298,7 @@ function States() {
           </p>
         </Fold>
       </Tile>
-      <Tile name="ChatRow · ChatFoldRow" from="ui/transcript-row.tsx">
+      <Tile name="ChatRow · ChatFoldRow" from="ui/chat/transcript-row.tsx">
         <div className="flex w-full flex-col font-mono text-meta">
           <ChatRow lead="running">Bash bun test test/refunds</ChatRow>
           <ChatRow lead="ok">Read src/webhooks/refund.ts</ChatRow>

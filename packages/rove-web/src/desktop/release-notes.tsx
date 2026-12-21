@@ -17,7 +17,7 @@ import {
   RELEASE_SCOPE_COUNT,
   RELEASE_SCOPE_HEAD,
   RELEASE_SCOPE_TITLE,
-} from "../ui/update.ts"
+} from "../ui/pages/update.ts"
 
 type Block = { kind: "heading" | "item" | "para"; text: string; id: number }
 

@@ -1,16 +1,15 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { INPUT, TEXTAREA } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { useGrow } from "@sma1lboy/rove-ui/grow.ts"
 import { type ReactNode, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import type { DiffRow, NoteTarget } from "../diff/diff.ts"
 import { t } from "../i18n/index.ts"
 import { type Note, locate, noteLabel, quoteRows } from "../review/review-notes.ts"
 import { bridgeError } from "../sessions/preview-load.ts"
-import { Button } from "../ui/button.tsx"
-import { OLD_GUTTER, diffRowClass } from "../ui/diff-row.ts"
-import { ErrorLine } from "../ui/error-line.tsx"
-import { TEXTAREA } from "../ui/form.ts"
-import { Mark } from "../ui/glyph.tsx"
-import { useGrow } from "../ui/grow.ts"
-import { INPUT } from "../ui/text.ts"
+import { OLD_GUTTER, diffRowClass } from "../ui/review/diff-row.ts"
 
 type Composing = { readonly kind: "add"; readonly target: NoteTarget } | { readonly kind: "edit"; readonly note: Note }
 

@@ -1,3 +1,5 @@
+import { LINK } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { BridgeRequestError } from "../bridge.ts"
 import { t, useLocale } from "../i18n/index.ts"
@@ -6,9 +8,9 @@ import type { AppModel } from "../model.ts"
 import { fill } from "../mods/pages-kit.ts"
 import { useMode } from "../sessions/task-colors.ts"
 import { MarkdownView } from "../transcript/markdown-view.tsx"
-import { ARTIFACT_FRAME } from "../ui/panel.ts"
-import { Pending, staleClass } from "../ui/stale.tsx"
-import { LINK, PLACEHOLDER_LINE } from "../ui/text.ts"
+import { Pending } from "../ui/controls/stale.tsx"
+import { PLACEHOLDER_LINE } from "../ui/controls/text.ts"
+import { ARTIFACT_FRAME } from "../ui/shell/panel.ts"
 import { ArtifactNotesBar } from "./artifact-notes-bar.tsx"
 import {
   type ArtifactKind,

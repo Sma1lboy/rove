@@ -1,9 +1,10 @@
 import { type IssueBoardColumn, moveBoardSelection } from "@sma1lboy/rove-core/state/issue-board.ts"
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { errorMessage, fill, type useCopy, usePageKeys } from "../mods/pages-kit.ts"
 import { type MenuItem, dialog, menu, page, toast } from "../ui.ts"
-import { ConfirmDialog, errorText } from "../ui/dialogs.tsx"
+import { ConfirmDialog } from "../ui/controls/dialogs.tsx"
 import {
   type EngineOption,
   ISSUE_STATUSES,

@@ -1,6 +1,6 @@
 import { type DotLook, dotLook } from "@sma1lboy/rove-core/lib/status-dots.ts"
+import type { MarkName } from "@sma1lboy/rove-ui/glyph.tsx"
 import type { RowStatus, TabRow, TaskRow, TaskRowPr } from "rove-bridge/protocol"
-import type { MarkName } from "../ui/glyph.tsx"
 import type { TaskNavRow } from "./rail.ts"
 
 export type Tone = "accent" | "muted" | "attention" | "warning" | "success" | "info" | "ink"

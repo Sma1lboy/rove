@@ -1,3 +1,5 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import {
   type MouseEvent,
   type ReactNode,
@@ -12,9 +14,7 @@ import { requireChunk } from "../desktop/version-reload.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { dialog } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { Icon } from "../ui/icon.tsx"
-import * as s from "../ui/transcript.ts"
+import * as s from "../ui/chat/transcript.ts"
 import { type ImageRead, findScrollContainer, imageLoaderFor } from "./transcript-image-store.ts"
 
 const ImageGallery = lazy(() => requireChunk(import("./image-gallery.tsx")).then((m) => ({ default: m.ImageGallery })))

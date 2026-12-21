@@ -3,6 +3,10 @@ import type {
   RailRowSlotData,
   ThemePackageManifest,
 } from "@sma1lboy/rove-core/theme/package/index.ts"
+import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { type SwipeAction, SwipeRow } from "@sma1lboy/rove-ui/swipe-row.tsx"
 import type { MouseEvent, ReactNode } from "react"
 import { memo } from "react"
 import type { RowStatus, TabRow, TaskRow } from "rove-bridge/protocol"
@@ -23,6 +27,7 @@ import { engineColorForPack } from "../theme-package/apply.ts"
 import { ThemeSlot } from "../theme-package/declarative.tsx"
 import { useActiveThemePackage } from "../theme-package/runtime.ts"
 import { ownWorktree } from "../theme-package/slot-extras.ts"
+import { EngineIcon, type EngineIconData } from "../ui/brand/engine-icon.tsx"
 import {
   BOT_AVATAR_LAND,
   BOT_AVATAR_ROW,
@@ -31,16 +36,11 @@ import {
   BOT_ROW_TEXT,
   BOT_TROUBLE,
   BOT_UNREAD,
-} from "../ui/bot.ts"
-import { Chevron } from "../ui/chevron.tsx"
-import { EngineIcon, type EngineIconData } from "../ui/engine-icon.tsx"
-import { Mark } from "../ui/glyph.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { GroupActions } from "../ui/project-actions.tsx"
-import { CHILD_INDENT, FOLD_OPEN, FOLD_TOGGLE, RAIL_CURSOR, guideClass, projectHead } from "../ui/rail.ts"
-import { CHIPS, ROW_TITLE_RAIL, ROW_TITLE_RUNNING, rowClass } from "../ui/row.ts"
-import { StatusGlyph } from "../ui/status-orb.tsx"
-import { type SwipeAction, SwipeRow } from "../ui/swipe-row.tsx"
+} from "../ui/chat/bot.ts"
+import { GroupActions } from "../ui/rail/project-actions.tsx"
+import { CHILD_INDENT, FOLD_OPEN, FOLD_TOGGLE, RAIL_CURSOR, guideClass, projectHead } from "../ui/rail/rail.ts"
+import { CHIPS, ROW_TITLE_RAIL, ROW_TITLE_RUNNING, rowClass } from "../ui/rail/row.ts"
+import { StatusGlyph } from "../ui/status/status-orb.tsx"
 import type { TreeGuide } from "./rail-blocks.ts"
 import type { RowPlace } from "./rail-drag.ts"
 import { agentless, statusMark } from "./rail-glyphs.ts"

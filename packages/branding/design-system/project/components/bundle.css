@@ -63,7 +63,7 @@ button:focus-visible { outline: var(--hairline) solid var(--focus); outline-offs
 .rv-glyph { width: 1ch; flex: none; text-align: center; font-family: var(--font-mono); }
 .rv-row-chips { display: flex; flex: none; gap: 6px; font: var(--fs-meta) var(--font-mono); }
 
-/* Overlays — ui/overlay.ts */
+/* Overlays — packages/rove-ui/src/dialog-recipes.ts, menu.tsx, toaster.tsx */
 .rv-scrim { position: relative; display: grid; justify-items: center; align-items: start; padding: 28px 16px; background: var(--scrim); }
 .rv-dialog { display: flex; width: min(440px, 100%); flex-direction: column; gap: 12px; border-radius: var(--radius); border: var(--hairline) solid var(--line); background: var(--surface); padding: 18px 20px; box-shadow: var(--shadow-dialog); }
 .rv-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

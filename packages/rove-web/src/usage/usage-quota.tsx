@@ -1,17 +1,16 @@
 import { type QuotaAccountView, quotaGroups } from "@sma1lboy/rove-core/lib/usage-core.ts"
 import { type UsageShow, normalizeUsageShow, shownPercent } from "@sma1lboy/rove-core/state/usage-show.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { Fold, Swap } from "@sma1lboy/rove-ui/motion.tsx"
+import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import { type CSSProperties, Fragment, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { clock, weekdayClock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { fill } from "../mods/pages-kit.ts"
 import { setPref, usePrefs } from "../settings/prefs.ts"
-import { Button } from "../ui/button.tsx"
-import { Chevron } from "../ui/chevron.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { Fold, Swap } from "../ui/motion.tsx"
-import { Segmented } from "../ui/segmented.tsx"
-import { USAGE_TONE, quotaMask, usageBar } from "../ui/shell.ts"
 import {
   USG_ACCOUNT_NAME,
   USG_AVG,
@@ -35,7 +34,8 @@ import {
   USG_WINDOW,
   USG_WINDOW_RESET,
   usgWindows,
-} from "../ui/usage.ts"
+} from "../ui/pages/usage.ts"
+import { USAGE_TONE, quotaMask, usageBar } from "../ui/shell/shell.ts"
 import { type QuotaWindow, runway } from "./usage-data.ts"
 import { setMasked, useMasked } from "./usage-mask.ts"
 import type { UsageRow } from "./usage-view.tsx"

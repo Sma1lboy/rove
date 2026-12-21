@@ -1,6 +1,8 @@
 import { quotaGroups, quotaSlot } from "@sma1lboy/rove-core/lib/usage-core.ts"
 import { type UsageShow, normalizeUsageShow } from "@sma1lboy/rove-core/state/usage-show.ts"
 import type { EngineQuotaUsage } from "@sma1lboy/rove-core/types/engine.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { type CSSProperties, useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { t } from "../i18n/index.ts"
@@ -10,7 +12,6 @@ import { usePrefs } from "../settings/prefs.ts"
 import { openPage } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { closeDialog, reducedMotion } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
 import {
   QUOTA_ACCOUNT_HEAD,
   QUOTA_ACCOUNT_LIVE,
@@ -32,8 +33,7 @@ import {
   quotaPop,
   quotaWindows,
   usageBar,
-} from "../ui/shell.ts"
-import { staleClass } from "../ui/stale.tsx"
+} from "../ui/shell/shell.ts"
 import { useMasked } from "./usage-mask.ts"
 
 const POLL_MS = 10_000

@@ -1,5 +1,5 @@
 import { type RefObject, useCallback, useLayoutEffect, useRef, useState } from "react"
-import { CHAT_FOLD_STILL } from "../ui/transcript.ts"
+import { CHAT_FOLD_STILL } from "../ui/chat/transcript.ts"
 
 const KEY = "rove.web.chatPlace"
 const KEPT = 12

@@ -1,3 +1,4 @@
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import {
   type ClipboardEvent,
   type KeyboardEvent,
@@ -11,8 +12,7 @@ import type { AppModel } from "../model.ts"
 import { createStore, useStore } from "../store.ts"
 import { insertAt } from "../terminal/composer/term-drafts.ts"
 import type { usePromptField } from "../transcript/prompt-field.ts"
-import { Mark } from "../ui/glyph.tsx"
-import * as L from "../ui/link-badge.ts"
+import * as L from "../ui/review/link-badge.ts"
 
 const MARK = "\u2063"
 const SLOT = "\u2003"

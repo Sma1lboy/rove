@@ -1,3 +1,6 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { GATE_STACK, SendOrStop, chatMic, chatTool } from "@sma1lboy/rove-ui/chat-composer.tsx"
+import { GROW_MS } from "@sma1lboy/rove-ui/grow.ts"
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { flushSync } from "react-dom"
 import { isBot } from "../../bots/bots.ts"
@@ -28,9 +31,6 @@ import { headlessLive, liveKey } from "../../transcript/headless-live.ts"
 import { OutboxWaiting, type SendReply, deliver, sendError } from "../../transcript/outbox.tsx"
 import { usePromptField } from "../../transcript/prompt-field.ts"
 import { toast } from "../../ui.ts"
-import { Button } from "../../ui/button.tsx"
-import { GATE_STACK, SendOrStop, chatMic, chatTool } from "../../ui/chat-composer.tsx"
-import { GROW_MS } from "../../ui/grow.ts"
 import {
   COMPOSER_LAYER,
   ClipGlyph,
@@ -40,7 +40,7 @@ import {
   composerAttach,
   composerHoldInBar,
   composerMic,
-} from "../../ui/term-composer.tsx"
+} from "../../ui/chat/term-composer.tsx"
 import { CtrlDictation, focusedComposer } from "../../voice/ctrl-dictation.tsx"
 import { DictationButton, useVoiceHosted } from "../../voice/dictation-button.tsx"
 import { type Heard, afterTake, learnFromSend } from "../../voice/learn.ts"

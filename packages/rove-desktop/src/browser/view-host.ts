@@ -1,6 +1,6 @@
 import { type BrowserWindow, session } from "electron"
-import { type BrowserBounds, sameBounds, scaleBounds } from "../browser-protocol"
-import { BROWSER_PARTITION, type ManagedTab } from "../browser-tab"
+import { type BrowserBounds, sameBounds, scaleBounds } from "./browser-protocol"
+import { BROWSER_PARTITION, type ManagedTab } from "./browser-tab"
 
 const ALLOWED_BROWSER_PERMISSIONS = new Set(["clipboard-sanitized-write", "fullscreen"])
 const SHORTCUT_DEDUP_MS = 150

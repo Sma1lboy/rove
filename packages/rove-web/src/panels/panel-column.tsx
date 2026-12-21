@@ -1,3 +1,5 @@
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { iconButton } from "@sma1lboy/rove-ui/recipes.ts"
 import { type PointerEvent, type RefObject, Suspense, useRef } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { botTab, isBot } from "../bots/bots.ts"
@@ -13,8 +15,7 @@ import { engineColorForPack } from "../theme-package/apply.ts"
 import { ThemeSlot } from "../theme-package/declarative.tsx"
 import { useActiveThemePackage } from "../theme-package/runtime.ts"
 import { useEngineTab } from "../transcript/screen-chat.ts"
-import { Icon } from "../ui/icon.tsx"
-import { COLUMN_TITLE, SIDE_DIVIDER, SIDE_VIEW, iconButton, sideHeadClass } from "../ui/panel.ts"
+import { COLUMN_TITLE, SIDE_DIVIDER, SIDE_VIEW, sideHeadClass } from "../ui/shell/panel.ts"
 import { panelExpanded } from "./panel-layout.ts"
 import {
   COLUMN_MIN_PX,

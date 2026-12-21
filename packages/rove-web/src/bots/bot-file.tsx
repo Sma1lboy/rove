@@ -1,3 +1,7 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { Fold, Swap } from "@sma1lboy/rove-ui/motion.tsx"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
@@ -18,12 +22,8 @@ import {
   BOT_FILE_TOP,
   BOT_FOLD_TOGGLE,
   BOT_LINE_LEAD,
-} from "../ui/bot.ts"
-import { Button } from "../ui/button.tsx"
-import { Chevron } from "../ui/chevron.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { Fold, Swap } from "../ui/motion.tsx"
-import { ToolbarSearch } from "../ui/toolbar-search.tsx"
+} from "../ui/chat/bot.ts"
+import { ToolbarSearch } from "../ui/controls/toolbar-search.tsx"
 import { botTab } from "./bots.ts"
 
 type Draft = { draft: string; base: string; conflict: string | null }

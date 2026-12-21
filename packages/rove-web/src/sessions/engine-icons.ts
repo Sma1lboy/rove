@@ -2,7 +2,7 @@ import { useMemo } from "react"
 import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { createStore, useStore } from "../store.ts"
-import type { EngineIconData } from "../ui/engine-icon.tsx"
+import type { EngineIconData } from "../ui/brand/engine-icon.tsx"
 
 type Reply = { engines: readonly { readonly id: string; readonly icon?: EngineIconData }[] }
 

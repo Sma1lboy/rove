@@ -1,12 +1,11 @@
 import { en as commonEn, zh as commonZh } from "@sma1lboy/rove-core/i18n/messages/common.ts"
+import { DIALOG_BODY, INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { useEffect, useRef, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { useLocale } from "../i18n/index.ts"
 import { dialog } from "../ui.ts"
-import { DialogActions, DialogShell, useSubmit } from "../ui/dialogs.tsx"
-import { ErrorLine } from "../ui/error-line.tsx"
-import { DIALOG_BODY } from "../ui/overlay.ts"
-import { INPUT } from "../ui/text.ts"
+import { DialogActions, DialogShell, useSubmit } from "../ui/controls/dialogs.tsx"
 
 export interface PromptPush {
   readonly promptId: string

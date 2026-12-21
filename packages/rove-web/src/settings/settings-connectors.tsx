@@ -1,3 +1,13 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { CardHead } from "@sma1lboy/rove-ui/card-head.tsx"
+import { PhoneGroup } from "@sma1lboy/rove-ui/phone.tsx"
+import {
+  SETTINGS_GROUP_HINT,
+  SETTINGS_GROUP_LABEL,
+  SETTINGS_NOTE,
+  SETTINGS_VALUE,
+} from "@sma1lboy/rove-ui/settings-recipes.ts"
+import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { type ReactNode, useState } from "react"
 import {
   type GithubStatus,
@@ -14,9 +24,9 @@ import type { MachineRow } from "../machines/machines-view.tsx"
 import type { AppModel } from "../model.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { ConfirmInline } from "../ui/confirm-inline.tsx"
-import { ConnectorHead } from "../ui/connector-head.tsx"
+import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
+import { writeClipboard } from "../ui/controls/copy-button.tsx"
+import { Pending } from "../ui/controls/stale.tsx"
 import {
   PhoneConfirmSheet,
   PhoneConnectorActionRow,
@@ -24,10 +34,8 @@ import {
   PhoneConnectorLink,
   PhoneConnectorSection,
   PhoneConnectorStackRow,
-} from "../ui/connectors-phone.tsx"
-import { CONNECTOR_ACTIONS } from "../ui/connectors.ts"
-import { writeClipboard } from "../ui/copy-button.tsx"
-import { PhoneGroup } from "../ui/phone.tsx"
+} from "../ui/pages/connectors-phone.tsx"
+import { CONNECTOR_ACTIONS } from "../ui/pages/connectors.ts"
 import {
   MACHINE_DETAIL,
   MACHINE_HEAD,
@@ -35,15 +43,10 @@ import {
   MACHINE_MARK,
   MACHINE_NAME,
   MACHINE_ROW,
-  SETTINGS_GROUP_HINT,
-  SETTINGS_GROUP_LABEL,
-  SETTINGS_NOTE,
   SETTINGS_PANEL,
-  SETTINGS_VALUE,
   bentoCardClass,
-} from "../ui/settings.ts"
-import { CardFold } from "../ui/showcase.tsx"
-import { Pending, staleClass } from "../ui/stale.tsx"
+} from "../ui/pages/settings.ts"
+import { CardFold } from "../ui/pages/showcase.tsx"
 
 const MARK_KEY: Readonly<Record<Exclude<Mark, "loading">, string>> = {
   same: "markSame",
@@ -337,7 +340,7 @@ export function GithubCard({ model, example }: { model: AppModel; example?: Reac
 
   return (
     <div className={`${bentoCardClass()} ${look}`} aria-busy={stale || undefined}>
-      <ConnectorHead
+      <CardHead
         mark={<GithubMark />}
         name="GitHub"
         badge={
@@ -352,7 +355,7 @@ export function GithubCard({ model, example }: { model: AppModel; example?: Reac
             {c("disconnect")}
           </Button>
         )}
-      </ConnectorHead>
+      </CardHead>
       {example && <CardFold open={!rove}>{example}</CardFold>}
       {!local && <Pending rows={1} row="h-7" />}
       <CardFold open={!rove && !!local?.status && !flowing}>

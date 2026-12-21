@@ -1,7 +1,7 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Fragment, type MouseEvent, type ReactNode, memo, useEffect, useMemo, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
 import type { Note } from "../review/review-notes.ts"
-import { Button } from "../ui/button.tsx"
 import {
   DIFF_GUTTER,
   OLD_GUTTER,
@@ -10,8 +10,8 @@ import {
   diffCodeClass,
   diffRowClass,
   diffSignClass,
-} from "../ui/diff-row.ts"
-import { SEARCH_MARK } from "../ui/search.ts"
+} from "../ui/review/diff-row.ts"
+import { SEARCH_MARK } from "../ui/shell/search.ts"
 import { matchRanges, paint, wordRanges } from "./diff-paint.ts"
 import { DiffNoteLine } from "./diff-row-actions.tsx"
 import type { Span } from "./diff-syntax.ts"

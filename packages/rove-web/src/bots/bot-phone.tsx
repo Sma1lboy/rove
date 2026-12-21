@@ -1,3 +1,8 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { CountBadge } from "@sma1lboy/rove-ui/count-badge.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { GlassButton } from "@sma1lboy/rove-ui/phone.tsx"
+import { Sheet } from "@sma1lboy/rove-ui/sheet.tsx"
 import { useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "../bot-avatar.tsx"
@@ -13,11 +18,7 @@ import {
   BOT_TOP_FACE,
   BOT_TOP_NAME,
   BOT_TOP_PHOTO,
-} from "../ui/bot.ts"
-import { Button } from "../ui/button.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { CountBadge, GlassButton } from "../ui/nav-button.tsx"
-import { Sheet } from "../ui/sheet.tsx"
+} from "../ui/chat/bot.ts"
 import { inviteBot } from "./bot-group-dialog.tsx"
 import { canGroup } from "./bot-groups.ts"
 import { BotPanel } from "./bot-panel.tsx"

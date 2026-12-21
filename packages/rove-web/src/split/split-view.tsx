@@ -1,3 +1,4 @@
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { useEffect } from "react"
 import type { SplitView, TabRow } from "rove-bridge/protocol"
 import { t, useLocale } from "../i18n/index.ts"
@@ -9,8 +10,7 @@ import { useStore } from "../store.ts"
 import type { EngineExit } from "../terminal/term-notice.tsx"
 import { TerminalView } from "../terminal/terminal-view.tsx"
 import { openMenu } from "../ui.ts"
-import { Mark } from "../ui/glyph.tsx"
-import { SPLIT, splitAlertRing, splitAlertWash, splitLeafClass, splitName } from "../ui/shell.ts"
+import { SPLIT, splitAlertRing, splitAlertWash, splitLeafClass, splitName } from "../ui/shell/shell.ts"
 import {
   activeLeafOf,
   activeLeaves,

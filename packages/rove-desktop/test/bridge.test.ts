@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { preferredPortFor } from "../src/bridge"
+import { preferredPortFor } from "../src/shell/bridge"
 
 describe("preferredPortFor", () => {
   test("derives a deterministic port in [47000, 48999] per profile key", () => {

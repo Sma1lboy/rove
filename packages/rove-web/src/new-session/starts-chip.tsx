@@ -1,6 +1,6 @@
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { t } from "../i18n/index.ts"
 import { weekdayDayClock } from "../lib/when.ts"
-import { Mark } from "../ui/glyph.tsx"
 import { formatStartsAt } from "./schedule-start.ts"
 
 export function StartsChip({ at }: { at: string }) {

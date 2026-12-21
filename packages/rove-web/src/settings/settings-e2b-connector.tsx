@@ -1,3 +1,12 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { CardHead } from "@sma1lboy/rove-ui/card-head.tsx"
+import { CONFIRM_INLINE } from "@sma1lboy/rove-ui/confirm-inline.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { PhoneGroup } from "@sma1lboy/rove-ui/phone.tsx"
+import { SETTINGS_NOTE } from "@sma1lboy/rove-ui/settings-recipes.ts"
+import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
+import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
 import { type ReactNode, useEffect, useState } from "react"
 import { connectorsChanged } from "../connectors/connectors-status.ts"
 import { t } from "../i18n/index.ts"
@@ -5,17 +14,11 @@ import { lastReply, remember, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
-import { Button } from "../ui/button.tsx"
-import { ConfirmInline } from "../ui/confirm-inline.tsx"
-import { ConnectorHead } from "../ui/connector-head.tsx"
-import { PhoneConfirmSheet, PhoneConnectorActionRow, PhoneConnectorHeader } from "../ui/connectors-phone.tsx"
-import { ErrorLine } from "../ui/error-line.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { PhoneGroup } from "../ui/phone.tsx"
-import { CONFIRM_INLINE, SETTINGS_ACTIONS, SETTINGS_INPUT, SETTINGS_NOTE, bentoCardClass } from "../ui/settings.ts"
-import { CardFold } from "../ui/showcase.tsx"
-import { SectionPending, staleClass } from "../ui/stale.tsx"
-import { Switch } from "../ui/switch.tsx"
+import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
+import { SectionPending } from "../ui/controls/stale.tsx"
+import { PhoneConfirmSheet, PhoneConnectorActionRow, PhoneConnectorHeader } from "../ui/pages/connectors-phone.tsx"
+import { SETTINGS_ACTIONS, SETTINGS_INPUT, bentoCardClass } from "../ui/pages/settings.ts"
+import { CardFold } from "../ui/pages/showcase.tsx"
 
 export interface E2bStatus {
   readonly key: "env" | "saved" | "dotenv" | null
@@ -172,7 +175,7 @@ export function E2bConnector({ model, example }: { model: AppModel; example?: Re
   }
   return (
     <div className={`${bentoCardClass()} ${look}`} aria-busy={(status && stale) || undefined}>
-      <ConnectorHead
+      <CardHead
         mark={<Icon name="cloud-computing" size="xl" />}
         name={c("e2bTitle")}
         badge={status?.key && <span className="text-meta text-muted-foreground">{c(`e2bFrom.${status.key}`)}</span>}
@@ -192,7 +195,7 @@ export function E2bConnector({ model, example }: { model: AppModel; example?: Re
             )}
           </span>
         )}
-      </ConnectorHead>
+      </CardHead>
       {example && <CardFold open={!status?.key}>{example}</CardFold>}
       {!status && <SectionPending failed={failed !== null} error={failed ?? ""} rows={1} row="h-8" onRetry={retry} />}
       <CardFold open={!!status && !status.key}>

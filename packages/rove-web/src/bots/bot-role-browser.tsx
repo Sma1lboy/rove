@@ -1,15 +1,15 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { CardHead } from "@sma1lboy/rove-ui/card-head.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { useState } from "react"
 import { BotAvatar } from "../bot-avatar.tsx"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
-import { BOT_AVATAR_ROW, BOT_AVATAR_START } from "../ui/bot.ts"
-import { Button } from "../ui/button.tsx"
-import { ConnectorHead } from "../ui/connector-head.tsx"
-import { ErrorLine } from "../ui/error-line.tsx"
-import { PG_SUB } from "../ui/page.ts"
-import { bentoCardClass } from "../ui/settings.ts"
-import { Example, PickGroup, PickRow, SampleChat, Showcase } from "../ui/showcase.tsx"
+import { BOT_AVATAR_ROW, BOT_AVATAR_START } from "../ui/chat/bot.ts"
+import { bentoCardClass } from "../ui/pages/settings.ts"
+import { Example, PickGroup, PickRow, SampleChat, Showcase } from "../ui/pages/showcase.tsx"
+import { PG_SUB } from "../ui/shell/page.ts"
 import { FIRST_LOOK } from "./bot-look.tsx"
 import { useRoles } from "./bot-roles.tsx"
 import { ROLES, type Role, type RoleWithLook, SAMPLED, type Sampled, roleLooks, roleName } from "./bot-start.ts"
@@ -87,7 +87,7 @@ export function RoleBrowser({ model, first }: { model: AppModel; first?: Role })
       }
     >
       <div className={bentoCardClass()} data-role-card={entry.key}>
-        <ConnectorHead
+        <CardHead
           mark={<RoleFace look={entry.look} name={entry.name} className={BOT_AVATAR_START} />}
           name={entry.name}
           note={own ? t("bots.roleMineOne") : entry.note}
