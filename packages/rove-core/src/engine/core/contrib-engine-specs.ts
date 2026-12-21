@@ -1,7 +1,7 @@
 import { bypassFlag } from "@sma1lboy/rove-core/lib/argv.ts"
 import { antigravityCapabilities } from "../adapters/antigravity-local/capabilities.ts"
 import { trustAntigravityWorktree } from "../adapters/antigravity-local/trust.ts"
-import { listModelLines } from "../routing/model-lists.ts"
+import { listDevinModels, listModelLines } from "../routing/model-lists.ts"
 import {
   AMP,
   ANTIGRAVITY,
@@ -85,7 +85,23 @@ export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
     },
   },
   amp: { displayName: "Amp", defaultCommand: ["amp"], screenManifest: AMP },
-  devin: { displayName: "Devin", defaultCommand: ["devin"], processNames: ["devin-cli"], screenManifest: DEVIN },
+  devin: {
+    displayName: "Devin",
+    defaultCommand: ["devin"],
+    processNames: ["devin-cli"],
+    screenManifest: DEVIN,
+    firstMessageArgv: (argv, text) => [...argv, "--", text],
+    listModels: listDevinModels,
+    modelArgv: (base, model) => [...base, "--model", model],
+    permissionBypass: {
+      argv: (argv) => [...argv, "--permission-mode", "dangerous"],
+      present: ["--permission-mode"],
+    },
+    sessionIdentity: {
+      sessionControlFlags: ["-c", "--continue", "-r", "--resume"],
+      resumeArgv: (base, id) => [...base, "--resume", id],
+    },
+  },
   qodercli: {
     displayName: "Qoder CLI",
     defaultCommand: ["qodercli"],

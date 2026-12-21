@@ -162,3 +162,41 @@ export function parseModelLines(stdout: string): readonly EngineModel[] {
 export function listModelLines(bin: string, args: readonly string[]): () => Promise<readonly EngineModel[]> {
   return () => cachedModelList(bin, args, parseModelLines)
 }
+
+export const DEVIN_MODELS: readonly EngineModel[] = [
+  { id: "opus" },
+  { id: "sonnet" },
+  { id: "swe" },
+  { id: "codex" },
+  { id: "gemini" },
+]
+
+export function parseDevinModelJson(stdout: string): readonly EngineModel[] {
+  const parsed: unknown = JSON.parse(stdout)
+  const list = Array.isArray(parsed) ? parsed : (parsed as { models?: unknown } | null)?.models
+  if (!Array.isArray(list)) throw new Error("devin models list: no model array")
+  const out: EngineModel[] = []
+  for (const m of list as unknown[]) {
+    if (typeof m === "string" && m) {
+      out.push({ id: m })
+      continue
+    }
+    const o = (m ?? {}) as Record<string, unknown>
+    const id = [o.id, o.slug, o.name].find((v): v is string => typeof v === "string" && v.length > 0)
+    if (!id) continue
+    const label = [o.display_name, o.displayName, o.label, o.name].find(
+      (v): v is string => typeof v === "string" && v.length > 0 && v !== id,
+    )
+    out.push({ id, ...(label ? { label } : {}) })
+  }
+  if (out.length === 0) throw new Error("devin models list: empty")
+  return out
+}
+
+export async function listDevinModels(): Promise<readonly EngineModel[]> {
+  try {
+    return await cachedModelList("devin", ["models", "list", "--format", "json"], parseDevinModelJson)
+  } catch {
+    return DEVIN_MODELS
+  }
+}
