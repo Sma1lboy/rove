@@ -57,6 +57,8 @@
 33. A size-less attach never resizes the shared PTY. On older hosts without `cols`/`rows` on open or `pty.size` pushes, `TerminalForwarder` polls `pty.peek` every `SIZE_POLL_MS` (1 s) with `sinceOffset` to avoid transferring the whole ring, and stops polling as soon as a `pty.size` push arrives.
 34. `TermFlow` (`terminal-flow.ts`) pauses live `term.data` past `FLOW_HIGH` (1,000,000 unacked base64 chars, ~730 KiB raw, ~130 ms browser parse) so floods do not queue tens of megabytes or hit Bun's silent backpressure drops. Once `unacked` reaches 0, or after `STALL_MS` (3 s) in case a frame was dropped and can never be acked, it resyncs via `pty.peek` (`term.reset`), holding mid-peek frames and forwarding only those with `offset` past the peek's cut; older hosts without `offset` skip flow control.
 
+    `readPaneEnginesOnOutput` (`pane-engine-reads.ts`) re-reads a split tab's rows to name each side pane for the engine in it. Each read walks `ps`, so it runs at most every 4 s and only after a side pane printed, since an engine cannot start or leave without printing. A read once a minute covers the main pane and output the page never received.
+
 ### Pairing pushes (`pairing-gate.ts`, `relay.ts`, `pair-code.ts`)
 
 35. The bridge broadcasts `pairing` and `phones` as empty hints and clients re-read `pairing.pending` or `phone.list`. Replies carry `pushed: true` only from the bridge that holds the relay: another `rove --web` on the same computer never sees that bridge's pushes, so it answers `pushed: false` and its pages keep polling. Pages told `pushed: true` still read once a minute in case the relay changes hands.

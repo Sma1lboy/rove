@@ -7,10 +7,12 @@ import { tabLabel } from "../rail/rail.ts"
 import { usePrefs } from "../settings/prefs.ts"
 import { registerCommands } from "../shell/commands.ts"
 import { useStore } from "../store.ts"
+import { streamKey } from "../terminal/term-contract.ts"
 import type { EngineExit } from "../terminal/term-notice.tsx"
 import { TerminalView } from "../terminal/terminal-view.tsx"
 import { openMenu } from "../ui.ts"
 import { SPLIT, splitAlertRing, splitAlertWash, splitLeafClass, splitName } from "../ui/shell/shell.ts"
+import { readPaneEnginesOnOutput } from "./pane-engine-reads.ts"
 import {
   activeLeafOf,
   activeLeaves,
@@ -94,8 +96,6 @@ registerCommands(() => [
   },
 ])
 
-const PANE_ENGINE_READ_MS = 4000
-
 const WHOLE: readonly LeafBox[] = [{ id: "leaf-1", x: 0, y: 0, w: 1, h: 1, left: false, top: false }]
 
 export function SplitPane({
@@ -119,11 +119,10 @@ export function SplitPane({
   }, [deadSince, model, taskId])
   useEffect(() => {
     if (!several) return
-    const timer = window.setInterval(() => {
-      if (!document.hidden) void model.refreshTabsNow(taskId)
-    }, PANE_ENGINE_READ_MS)
-    return () => window.clearInterval(timer)
-  }, [several, model, taskId])
+    return readPaneEnginesOnOutput(model.client, `${streamKey(taskId, tab.id)}::`, () => {
+      void model.refreshTabsNow(taskId)
+    })
+  }, [several, model, taskId, tab.id])
   const engineExit: EngineExit | null =
     deadSince !== null && tab.alive !== false ? { code: tab.exit?.code ?? null, since: deadSince } : null
   const usageLimit = tab.kind === "engine" && liveStatus?.reason === "rate_limited" ? { since: liveStatus.since } : null
