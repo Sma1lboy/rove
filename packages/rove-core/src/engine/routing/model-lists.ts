@@ -1,16 +1,14 @@
-import { execFile } from "node:child_process"
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs"
 import { delimiter, dirname, isAbsolute, join } from "node:path"
-import { promisify } from "node:util"
 import { roveStateDir } from "@sma1lboy/rove-core/env.ts"
+import { probe } from "@sma1lboy/rove-core/lib/node/process/probe.ts"
 import type { EngineModel } from "../core/registry.ts"
-
-const run = promisify(execFile)
 
 const LIST_TIMEOUT_MS = 15_000
 
 async function stdoutOf(bin: string, args: readonly string[]): Promise<string> {
-  const { stdout } = await run(bin, [...args], { encoding: "utf8", timeout: LIST_TIMEOUT_MS, maxBuffer: 64 << 20 })
+  const { code, stdout } = await probe(bin, args, LIST_TIMEOUT_MS)
+  if (code !== 0) throw new Error(`${[bin, ...args].join(" ")}: ${code === null ? "timed out" : `exit ${code}`}`)
   return stdout
 }
 
