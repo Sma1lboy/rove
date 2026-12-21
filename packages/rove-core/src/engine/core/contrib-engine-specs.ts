@@ -73,7 +73,17 @@ export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
     },
   },
   grok: { displayName: "Grok CLI", defaultCommand: ["grok"], screenManifest: GROK },
-  droid: { displayName: "Droid", defaultCommand: ["droid"], screenManifest: DROID },
+  droid: {
+    displayName: "Droid",
+    defaultCommand: ["droid"],
+    screenManifest: DROID,
+    permissionBypass: { argv: (argv) => [...argv, "--auto", "high"], present: ["--auto"] },
+    sessionIdentity: {
+      sessionControlFlags: ["-r", "--resume", "--last", "--fork", "--fork-at"],
+      resumeArgv: (base, id) => [...base, "--resume", id],
+      forkArgv: (base, sourceId) => [...base, "--fork", sourceId],
+    },
+  },
   amp: { displayName: "Amp", defaultCommand: ["amp"], screenManifest: AMP },
   devin: { displayName: "Devin", defaultCommand: ["devin"], processNames: ["devin-cli"], screenManifest: DEVIN },
   qodercli: {
