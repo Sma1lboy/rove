@@ -102,7 +102,10 @@ export async function electronWindow(root: string, repo: string): Promise<Window
         await run.page.waitForLoadState("domcontentloaded")
         return run.page
       }
-      if (running?.key !== url) await launch(url, { ...base(join(root, "app-home")), ROVE_DESKTOP_URL: url, ROVE_DESKTOP_BIN: "/usr/bin/true" })
+      if (running?.key !== url) {
+        const run = await launch(url, { ...base(join(root, "app-home")), ROVE_DESKTOP_URL: url, ROVE_DESKTOP_BIN: "/usr/bin/true" })
+        await run.page.waitForURL((at) => at.href.startsWith(url))
+      }
       await running!.page.goto(url)
       return running!.page
     },
