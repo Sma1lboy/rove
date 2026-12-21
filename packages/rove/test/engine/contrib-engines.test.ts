@@ -1,5 +1,6 @@
 import { CONTRIB_ENGINES, CONTRIB_ENGINE_IDS } from "@sma1lboy/rove-core/engine/contrib-engines.ts"
 import { CRUSH_HOOK_EVENT_MAP } from "@sma1lboy/rove-core/engine/crush-local/hook-adapter.ts"
+import { DEVIN_HOOK_EVENT_MAP } from "@sma1lboy/rove-core/engine/devin-local/hook-adapter.ts"
 import { engineResumeArgv, withPinnedSessionId } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { mergeFlatHooks } from "@sma1lboy/rove-core/engine/flat-hooks.ts"
 import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
@@ -81,6 +82,24 @@ describe("contrib engine catalog", () => {
     expect(crush.sessionIdentity?.resumeArgv?.(["crush"], "a76413e")).toEqual(["crush", "--session", "a76413e"])
     expect(crush.sessionIdentity?.sessionControlFlags).toContain("-C")
     expect(crush.permissionBypass?.argv(["crush"])).toEqual(["crush", "--yolo"])
+  })
+
+  it("devin takes its prompt after --, a model, resumes by id, bypasses with --permission-mode dangerous and hooks the turn", () => {
+    const devin = engineEntry("devin")
+    expect(devin.firstMessageArgv?.(["devin"], "-v please")).toEqual(["devin", "--", "-v please"])
+    expect(devin.modelArgv?.(["devin"], "opus")).toEqual(["devin", "--model", "opus"])
+    expect(devin.sessionIdentity?.resumeArgv?.(["devin"], "abc12345")).toEqual(["devin", "--resume", "abc12345"])
+    expect(devin.sessionIdentity?.sessionControlFlags).toEqual(
+      expect.arrayContaining(["-c", "--continue", "-r", "--resume"]),
+    )
+    expect(devin.permissionBypass?.argv(["devin"])).toEqual(["devin", "--permission-mode", "dangerous"])
+    expect(devin.permissionBypass?.present).toContain("--permission-mode")
+    expect(DEVIN_HOOK_EVENT_MAP.map((e) => `${e.event}:${e.verb}`)).toEqual([
+      "SessionStart:session-start",
+      "UserPromptSubmit:turn-start",
+      "PermissionRequest:awaiting-input",
+      "Stop:turn-complete",
+    ])
   })
 
   it("crush's hooks go into its own crush.json as flat entries, beside the user's config and hooks", () => {
