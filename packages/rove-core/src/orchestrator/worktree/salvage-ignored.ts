@@ -2,7 +2,7 @@ import path from "node:path"
 import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
 import { READ_ONLY_GIT_ENV } from "@sma1lboy/rove-core/lib/git-env.ts"
 
-const MAX_IGNORED_ENTRY_KB = 64 * 1024
+export const MAX_IGNORED_ENTRY_KB = 64 * 1024
 
 export function parseIgnoredPaths(stdoutZ: string): string[] {
   return stdoutZ

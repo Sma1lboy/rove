@@ -6,6 +6,7 @@ import type {
   RewindResult,
   TakeCheckpointResult,
 } from "@sma1lboy/rove-daemon/daemon/checkpoint-contracts"
+import { DEFAULT_CLONE_DIRS } from "../../state/worktree-clone.ts"
 import type { AdoptableWorktree, WorktreeInfo, WorktreeManager } from "../../types/worktree.ts"
 import { parseDirtyPaths, splitIgnored } from "../dirty-paths.ts"
 import { checkoutProgressReader } from "./checkout-progress.ts"
@@ -41,7 +42,13 @@ import { type RemoveOpts, removeWorktree } from "./manager-remove.ts"
 import { canonicalize, remoteWorktreePathFor, requireAbsolute, worktreePathFor } from "./paths.ts"
 import { WorktreePool } from "./pool.ts"
 import { resolveWorktreeStart } from "./resolve-start.ts"
-import { type IgnoredWorkProbe, type PendingWork, smallIgnoredPaths } from "./salvage-ignored.ts"
+import {
+  type IgnoredWorkProbe,
+  MAX_IGNORED_ENTRY_KB,
+  type PendingWork,
+  duKb,
+  smallIgnoredPaths,
+} from "./salvage-ignored.ts"
 import type { SalvageRecord } from "./salvage.ts"
 import { parseWorktreeListPorcelain } from "./worktree-list.ts"
 
@@ -261,27 +268,32 @@ export class GitWorktreeManager implements WorktreeManager {
     const dirty = seen?.dirty ?? (await this.dirtyPaths(worktreePath))
     if (dirty.length > 0 || seen?.ignored.length === 0) return { dirty, ignored: [] }
     try {
-      if (seen && (await this.onlyRegenerable(exec, worktreePath, seen.ignored))) return { dirty, ignored: [] }
+      if (seen && (await this.onlyDiscardable(exec, worktreePath, seen.ignored))) return { dirty, ignored: [] }
       return { dirty, ignored: await this.ignoredWork(worktreePath) }
     } catch {
       return { dirty, ignored: "unknown" }
     }
   }
 
-  private async onlyRegenerable(exec: ExecHost, worktreePath: string, ignored: readonly string[]): Promise<boolean> {
-    const regenerable = regenerableDirNames(exec, worktreePath, this.cloneDeps(exec))
-    if (!ignored.every((p) => p.endsWith("/") && regenerable.includes(path.posix.basename(p)))) return false
+  private async onlyDiscardable(exec: ExecHost, worktreePath: string, ignored: readonly string[]): Promise<boolean> {
+    if (!ignored.every((p) => p.endsWith("/") && DEFAULT_CLONE_DIRS.includes(path.posix.basename(p)))) return false
     const parents = [...new Set(ignored.map((p) => path.posix.dirname(p)))].filter((p) => p !== ".")
-    if (parents.length === 0) return true
-    const out = await this.runGit(exec, ["ls-files", "-z", "--", ...parents], {
-      cwd: worktreePath,
-      allowFail: true,
-      readOnly: true,
-      env: { GIT_LITERAL_PATHSPECS: "1" },
-    })
-    if (out.exitCode !== 0) return false
-    const tracked = out.stdout.split("\0")
-    return parents.every((parent) => tracked.some((file) => file.startsWith(`${parent}/`)))
+    if (parents.length > 0) {
+      const out = await this.runGit(exec, ["ls-files", "-z", "--", ...parents], {
+        cwd: worktreePath,
+        allowFail: true,
+        readOnly: true,
+        env: { GIT_LITERAL_PATHSPECS: "1" },
+      })
+      if (out.exitCode !== 0) return false
+      const tracked = out.stdout.split("\0")
+      if (!parents.every((parent) => tracked.some((file) => file.startsWith(`${parent}/`)))) return false
+    }
+    const regenerable = regenerableDirNames(exec, worktreePath, this.cloneDeps(exec))
+    const measured = ignored.filter((p) => !regenerable.includes(path.posix.basename(p)))
+    if (measured.length === 0) return true
+    const sizes = await duKb(exec, worktreePath, measured)
+    return measured.every((p) => (sizes.get(p) ?? 0) > MAX_IGNORED_ENTRY_KB)
   }
 
   async ignoredWork(worktreePath: string): Promise<IgnoredWorkProbe> {
