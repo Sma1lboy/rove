@@ -1,6 +1,7 @@
-import { spawn, spawnSync } from "node:child_process"
+import { spawnSync } from "node:child_process"
 import { statSync } from "node:fs"
 import path from "node:path"
+import { probe } from "@sma1lboy/rove-core/lib/node/process/probe.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/infra/platform-shell.js"
 import { listPresetIds } from "../core/engine-presets"
@@ -49,33 +50,12 @@ function whichOnPath(bin: string): string | null {
 const LOGIN_PROBE_MS = 5000
 const MARK = "__rove_which__"
 
-function whichInLoginShell(bin: string): Promise<string | null> {
-  return new Promise((resolve) => {
-    let out = ""
-    let child: ReturnType<typeof spawn>
-    try {
-      const quoted = `'${bin.replaceAll("'", `'\\''`)}'`
-      child = spawn(resolveSessionShell(), ["-ilc", `printf '\\n${MARK}%s\\n' "$(command -v ${quoted})"`], {
-        stdio: ["ignore", "pipe", "ignore"],
-        detached: true,
-      })
-    } catch {
-      return resolve(null)
-    }
-    const timer = setTimeout(() => child.kill("SIGKILL"), LOGIN_PROBE_MS)
-    child.stdout?.on("data", (b: Buffer) => {
-      out += b.toString()
-    })
-    child.on("error", () => {
-      clearTimeout(timer)
-      resolve(null)
-    })
-    child.on("close", () => {
-      clearTimeout(timer)
-      const line = out.split("\n").find((l) => l.startsWith(MARK))
-      resolve(line?.slice(MARK.length).trim() || null)
-    })
-  })
+async function whichInLoginShell(bin: string): Promise<string | null> {
+  const quoted = `'${bin.replaceAll("'", `'\\''`)}'`
+  const script = `printf '\\n${MARK}%s\\n' "$(command -v ${quoted})"`
+  const { stdout } = await probe(resolveSessionShell(), ["-ilc", script], LOGIN_PROBE_MS).catch(() => ({ stdout: "" }))
+  const line = stdout.split("\n").find((l) => l.startsWith(MARK))
+  return line?.slice(MARK.length).trim() || null
 }
 
 const defaultDeps: EngineStatusDeps = {

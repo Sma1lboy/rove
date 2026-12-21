@@ -64,5 +64,5 @@ if (runningBun) {
     process.stderr.write(message)
     process.exit(1)
   }
-  process.exit(relaunchWithBun(bun, entry, process.argv.slice(2), undefined, cliName))
+  process.exit(await relaunchWithBun(bun, entry, process.argv.slice(2), cliName))
 }

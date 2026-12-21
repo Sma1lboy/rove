@@ -14,6 +14,7 @@ import { type RelayRef, buildBridgeDeps, connectBridgeRuntime } from "./run-wiri
 import { printSetup } from "./setup.ts"
 import { claimRelay, startRelay } from "./transport/relay.ts"
 import { type BridgeDeps, startBridgeServer } from "./transport/server.ts"
+import { exitWithStdinHolder } from "./transport/stdin-lease.ts"
 import { type WebRoot, prewarmWebFiles } from "./transport/web-static.ts"
 
 const TAILSCALE_BINARIES = ["tailscale", "/Applications/Tailscale.app/Contents/MacOS/Tailscale"]
@@ -139,6 +140,7 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
     process.exit(2)
   }
 
+  exitWithStdinHolder(args.port)
   Reflect.deleteProperty(process.env, "ROVE_TASK_ID")
   Reflect.deleteProperty(process.env, "ROVE_TAB_ID")
   ensureModEnginesLoaded()

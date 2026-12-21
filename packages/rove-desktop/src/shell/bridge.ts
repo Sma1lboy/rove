@@ -90,10 +90,10 @@ function fromLoginShell(): Promise<string | null> {
 }
 
 function launch(bin: string, args: string[], env: NodeJS.ProcessEnv): ChildProcess {
-  const stdio: ["ignore", "pipe", "pipe"] = ["ignore", "pipe", "pipe"]
+  const stdio: ["pipe", "pipe", "pipe"] = ["pipe", "pipe", "pipe"]
   if (WINDOWS && /\.(cmd|bat)$/i.test(bin)) return spawn(`"${bin}"`, args, { stdio, env, shell: true })
   const wrapped = wrapSpawnWithDisclaim(bin, args, { env })
-  return spawn(wrapped.command, wrapped.args, { stdio, env })
+  return spawn(wrapped.command, wrapped.args, { stdio, env, detached: !WINDOWS })
 }
 
 export function rememberRove(savedPathFile: string, path: string): void {
@@ -160,7 +160,11 @@ export async function start(opts: {
       PATH: [dirname(opts.bin), ...searchDirs()].join(delimiter),
       FORCE_COLOR: "0",
       NO_COLOR: "1",
+      ROVE_WEB_STDIN_LEASE: String(port),
     })
+    const onAppExit = () => stop(child)
+    process.once("exit", onAppExit)
+    child.once("close", () => process.off("exit", onAppExit))
     try {
       const url = await openLine(child, port)
       return {
@@ -230,13 +234,20 @@ function openLine(child: ChildProcess, port: number): Promise<string> {
 }
 
 function stop(child: ChildProcess): void {
-  if (child.exitCode !== null || child.signalCode !== null) return
-  if (WINDOWS && child.pid) {
+  if (!child.pid || child.exitCode !== null || child.signalCode !== null) return
+  if (WINDOWS) {
     spawnSync("taskkill", ["/pid", String(child.pid), "/t", "/f"], { stdio: "ignore" })
     return
   }
-  child.kill("SIGTERM")
+  signalGroup(child.pid, "SIGTERM")
   setTimeout(() => {
-    if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL")
+    if (child.exitCode === null && child.signalCode === null) signalGroup(child.pid, "SIGKILL")
   }, 3_000).unref()
+}
+
+function signalGroup(pid: number | undefined, signal: NodeJS.Signals): void {
+  if (!pid) return
+  try {
+    process.kill(-pid, signal)
+  } catch {}
 }
