@@ -65,7 +65,7 @@ Set `ROVE_OPEN_EDITOR` (for example `ROVE_OPEN_EDITOR=zed`) to pick the GUI edit
 
 | Key | Values | Default | Effect |
 |---|---|---|---|
-| `engineFallback` | comma-separated engine IDs with optional `:model` | empty | Ordered [session handoff](./ENGINES.md#automatic-handoff) and [routine fallback](./ROUTINES-SESSIONS.md#engine-fallback) preferences |
+| `engineFallback` | comma-separated engine IDs with optional `:model` | empty | Ordered [session handoff](./ENGINES-HANDOFF.md) and [routine fallback](./ROUTINES-SESSIONS.md#engine-fallback) preferences |
 | `defaultVendor` | engine id | `"claude"` | Fallback default engine |
 | `lastActiveVendor` | engine id | unset | Last picked engine (outranks default) |
 | `lastEnginePicks` | `{ "<engine>": { model?, modelEffort? } }` | unset | Last model and effort started on each engine from the TUI New session page; it opens with them |
@@ -76,7 +76,7 @@ Set `ROVE_OPEN_EDITOR` (for example `ROVE_OPEN_EDITOR=zed`) to pick the GUI edit
 | `disabledEngineIds` | `string[]` | `[]` | Engines hidden from pickers |
 | `customEngineIds` | `string[]` | `[]` | User-registered engine ids |
 | `engineProtocol.<id>` | built-in id or `"acp"` | unset | Adapter borrowed by a custom engine |
-| `engineProfiles` | `{ [name]: ProfileConfig }` | `{}` | Named engine profiles for isolated accounts, env vars, and settings overrides ([Engine profiles](ENGINES.md#engine-profiles)) |
+| `engineProfiles` | `{ [name]: ProfileConfig }` | `{}` | Named engine profiles for isolated accounts, env vars, and settings overrides ([Engine profiles](ENGINES-PROFILES.md)) |
 | `engine.maxLiveSessions` | positive integer | unset | Max concurrent `rove api` engine sessions |
 | `engine.idleEvictAbove` | positive integer | unset (off) | Above this many live engines, freeze and stop the least recently active safe ones ([Resume](SESSIONS-RESUME.md)) |
 | `engine.idleEvictAfterMinutes` | integer `1`–`10080` | `30` | Quiet time before an engine can be evicted |
@@ -109,7 +109,7 @@ Each entry under `engineProfiles.<name>` accepts:
 | `sharedSubdirs` | `string[]` | no | Override which subdirectories to symlink from the source config directory |
 | `sourceDir` | path | no | Override the source config directory (supports `~/…`) |
 
-See [Engine profiles](ENGINES.md#engine-profiles) for directory layout and `rove api add --profile` usage.
+See [Engine profiles](ENGINES-PROFILES.md) for directory layout and `rove api add --profile` usage.
 
 ### The tier classifier
 
@@ -250,7 +250,7 @@ rove mod install issues
 rove mod install magpie
 ```
 
-Magpie lets a bot run on any chat model in [Magpie](https://usemagpie.ai) on this computer, with Claude Code as the harness ([Bots on Magpie](./ENGINES.md#bots-on-magpie)). Installed ids live in `~/.rove/builtin-mods.json`. Uninstalling keeps your issue store on disk. See [Mod authoring](./MOD-AUTHORING.md).
+Magpie lets a bot run on any chat model in [Magpie](https://usemagpie.ai) on this computer, with Claude Code as the harness ([Bots on Magpie](./BOTS-MAGPIE.md)). Installed ids live in `~/.rove/builtin-mods.json`. Uninstalling keeps your issue store on disk. See [Mod authoring](./MOD-AUTHORING.md).
 
 ## Provider gateway
 

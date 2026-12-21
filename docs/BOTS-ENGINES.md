@@ -21,7 +21,7 @@ rove bot create "Scout" --engine antigravity
 | Codex | `--engine codex` | `codex app-server` | Ask first, Auto (sandbox) | Codex sign-in and `~/.codex/config.toml` |
 | Antigravity | `--engine antigravity` | `agy acp` | Ask first, Accept edits, Auto, Plan | `agy` sign-in |
 
-With the **Magpie** mod on (**Mods**), an existing bot's Engine menu also offers **Magpie**: Claude Code on a model from [Magpie](https://usemagpie.ai) on this computer. It is picked in the menu, not with `--engine`, and leaves Claude's sign-in and endpoint as they are ([Bots on Magpie](ENGINES.md#bots-on-magpie)).
+With the **Magpie** mod on (**Mods**), an existing bot's Engine menu also offers **Magpie**: Claude Code on a model from [Magpie](https://usemagpie.ai) on this computer. It is picked in the menu, not with `--engine`, and leaves Claude's sign-in and endpoint as they are ([Bots on Magpie](BOTS-MAGPIE.md)).
 
 While a command runs, its row in Chat shows how long it has run. With Claude Code and Codex, open the row to see the last lines the command has printed so far; Antigravity reports output only when the command ends.
 

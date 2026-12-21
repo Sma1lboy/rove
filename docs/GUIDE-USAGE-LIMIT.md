@@ -25,17 +25,13 @@ When a session hits its usage limit, Rove lets the current turn finish, starts t
 
 ## See how much quota is left
 
-The sidebar footer shows the selected session's engine with its tightest usage window and reset time. Click it to see every account Rove can read, including Claude profiles and [Magpie](ENGINES.md#quota-across-accounts) pools.
+The sidebar footer shows the selected session's engine with its tightest usage window and reset time. Click it to see every account Rove can read, including Claude profiles and [Magpie](ENGINES-QUOTA.md) pools.
 
 ## See token use and cost
 
-Open the usage page and choose **Stats**. It reads the Claude Code, Codex, OpenCode, π and OMP logs on this computer and shows the last 42 days by local day: tokens split into new input, output, cache read and cache write, an estimated cost, active days, a daily heat map, and each engine's use per day. Tap a day to see its engines.
-
-- **Cost is an estimate** at public list prices for the models Rove knows. Models without a price are listed as unpriced and left out of the total; they are not counted as free. An OpenCode message that records its own cost uses that cost.
-- **Rove numbers** count engine sessions with at least one recorded turn, the time from start to end of each recorded turn (waits included, latest 10,000 turns), and pull requests linked to sessions still in Rove, once per repository and number.
-- **Nothing leaves the computer.** The first read can take a few seconds on large logs; after that only new lines are read. The page is only served to a browser on the same computer, not through a tunnel or the relay.
+Click the quota bar, then **Open usage**. The page shows tokens per day and model, an estimated cost, and what each merged session cost you ([Token use and cost](ENGINES-USAGE.md)).
 
 ## More
 
 - [Resume and fork conversations](ENGINES-RESUME.md): which engines resume, fork and hand off, and where transcripts are stored.
-- [Engines](ENGINES.md#automatic-handoff): the full rules for automatic handoff.
+- [Automatic handoff](ENGINES-HANDOFF.md): when Rove switches, and when it does not.

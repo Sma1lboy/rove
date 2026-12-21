@@ -27,6 +27,10 @@ rove api worktree-diff --task-id "$ROVE_TASK_ID"
 
 In the web client, code is colored by its language, and when a line was edited rather than added or removed, the words that changed are marked. A line longer than 2,000 characters is cut short; click the note at its end to show the rest.
 
+## Spot edits that overlap
+
+**Changes in other sessions** lists sessions of the same repository that touched the same files, twelve at a time. Click one to open that session's file. It shows overlap only and cannot tell whether a merge will conflict.
+
 ## Leave notes for the agent
 
 Click a line, or Shift-click to select a range.

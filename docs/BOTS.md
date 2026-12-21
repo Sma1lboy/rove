@@ -81,10 +81,12 @@ rove bot pause ID | resume ID
 
 - [Group chats](BOTS-GROUPS.md)
 - [Who replies in a group](BOTS-GROUPS-REPLIES.md)
+- [What a bot sees and does in a group](BOTS-GROUPS-TOOLS.md)
 - [Board and hand-off](BOTS-GROUPS-BOARD.md)
 - [Cards in the chat](BOTS-CARDS.md)
 - [Bot packages](BOTS-PACKAGES.md)
 - [Headless engines and endpoints](BOTS-ENGINES.md)
+- [Bots on Magpie](BOTS-MAGPIE.md)
 - [Web sidebar, faces, and Bot panel](BOTS-PANEL.md)
 - [Check-ins and home files](BOTS-CHECKINS.md)
 - [Rename, hide, or delete a bot](BOTS-MANAGE.md)

@@ -83,7 +83,9 @@ rove api session-move --task-id ID --to local --delete-source
 ## In this section
 
 - [Run work on a machine](MACHINES-RUN.md)
+- [Run one command on a machine](MACHINES-EXEC.md)
 - [Pair through the relay (no SSH)](MACHINES-RELAY.md)
+- [What a paired computer can do](MACHINES-RELAY-ACCESS.md)
 - [Agent here, work there](MACHINES-WORKSPACE.md)
 - [Reverse tunnel](MACHINES-TUNNEL.md)
 - [E2B sandbox](MACHINES-SANDBOX.md)
