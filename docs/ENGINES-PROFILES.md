@@ -39,7 +39,7 @@ Run `rove config` and edit `engineProfiles`:
 | `vendor` | The engine id. Required |
 | `description` | A note shown in `engine-list` |
 | `env` | Environment variables for its sessions |
-| `settings` | Claude Code only: values that win over your `settings.json` |
+| `settings` | Claude Code and Codex: values written into the profile's `settings.json` or `config.toml`, winning over what is there |
 
 ## What is shared
 
@@ -48,7 +48,8 @@ Run `rove config` and edit `engineProfiles`:
 | Sign-in | Separate. Never copied |
 | Skills | Shared, and plugins too on Claude Code |
 | Claude Code `settings.json` | Copied, then the profile's own values win |
-| Codex `hooks.json` | Copied. `config.toml` is not |
+| Codex `hooks.json` | Copied |
+| Codex `config.toml` | Not copied. The profile's own values go in |
 
 This works for Claude Code, Codex, Copilot, Kimi, Pi and OMP. On other engines a profile only sets `env`.
 

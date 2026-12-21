@@ -11,6 +11,7 @@ import {
 } from "@sma1lboy/rove-core/engine/profiles.ts"
 import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session-launch.ts"
 import { kvStatePath } from "@sma1lboy/rove-core/env.ts"
+import { parse as parseToml } from "smol-toml"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 let tmpRoot: string
@@ -174,6 +175,30 @@ describe("engine profile materialization", () => {
     })
     expect(fs.readFileSync(path.join(expectedDir, ".credentials.json"), "utf8")).toBe('{"token":"work-secret"}')
     expect(fs.readdirSync(expectedDir).filter((name) => name.endsWith(".tmp"))).toEqual([])
+  })
+
+  it("writes Codex profile settings into its config.toml, not hooks.json", () => {
+    const codexSource = path.join(fakeUserHome, ".codex")
+    fs.mkdirSync(codexSource, { recursive: true })
+    fs.writeFileSync(path.join(codexSource, "hooks.json"), '{"hooks":{}}')
+    const profilesRoot = path.join(roveHome, ".rove", "profiles")
+    const dir = engineProfileDir("codex", "work", profilesRoot)
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, "config.toml"), 'model = "old"\n\n[projects."/repo"]\ntrust_level = "trusted"\n')
+    const staleHooksFromOlderRove = { hooks: {}, model: "gpt-5" }
+    fs.writeFileSync(path.join(dir, "hooks.json"), JSON.stringify(staleHooksFromOlderRove))
+
+    const profile = parseEngineProfiles({
+      work: { vendor: "codex", settings: { model: "gpt-5", features: { shell_snapshot: false } } },
+    }).work
+    materializeEngineProfile(profile, { profilesRoot, home: fakeUserHome })
+
+    expect(JSON.parse(fs.readFileSync(path.join(dir, "hooks.json"), "utf8"))).toEqual({ hooks: {} })
+    expect(parseToml(fs.readFileSync(path.join(dir, "config.toml"), "utf8"))).toEqual({
+      model: "gpt-5",
+      features: { shell_snapshot: false },
+      projects: { "/repo": { trust_level: "trusted" } },
+    })
   })
 
   it("preserves independently customized subdirs and corrupt profile settings files", () => {
