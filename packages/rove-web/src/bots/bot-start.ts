@@ -1,11 +1,12 @@
 import { t } from "../i18n/index.ts"
-import { BOT_WAKE, type BotLook, HAIRS, HAIR_COLORS } from "./bots.ts"
+import { BODY_COLORS, SHAPE_IDS } from "./bot-plush.ts"
+import { BOT_WAKE, type BotLook } from "./bots.ts"
 
 export const ROLES = {
-  prs: { hair: "short", color: HAIR_COLORS[0] },
-  brief: { hair: "bob", color: HAIR_COLORS[1] },
-  research: { hair: "curly", color: HAIR_COLORS[2] },
-  review: { hair: "spiky", color: HAIR_COLORS[5] },
+  prs: { shape: "circle", color: "#2fbfa0" },
+  brief: { shape: "squircle", color: "#f08a24" },
+  research: { shape: "cloud", color: "#8b5cf6" },
+  review: { shape: "triangle", color: "#3ecf8e" },
 } as const satisfies Record<string, BotLook>
 export type Role = keyof typeof ROLES
 export type Start = Role | "rove" | "own"
@@ -58,9 +59,9 @@ export interface RoleWithLook {
 }
 
 function freeLook(worn: readonly (BotLook | undefined)[]): BotLook {
-  const free = <T extends string>(all: readonly T[], key: "hair" | "color"): T =>
-    all.find((value) => !worn.some((look) => look?.[key] === value)) ?? (all[worn.length % all.length] as T)
-  return { hair: free(HAIRS, "hair"), color: free(HAIR_COLORS, "color") }
+  const free = (all: readonly string[], key: "shape" | "color"): string =>
+    all.find((value) => !worn.some((look) => look?.[key] === value)) ?? (all[worn.length % all.length] as string)
+  return { shape: free(SHAPE_IDS, "shape"), color: free(BODY_COLORS, "color") }
 }
 
 export function roleLooks(count: number, worn: readonly (BotLook | undefined)[]): BotLook[] {

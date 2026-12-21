@@ -8,12 +8,12 @@ import { Button } from "../ui/button.tsx"
 import { DialogShell } from "../ui/dialogs.tsx"
 import { ACTIONS } from "../ui/text.ts"
 import { BotLookPicker } from "./bot-look.tsx"
-import { type BotLook, warmBotParts } from "./bots.ts"
+import type { BotLook } from "./bots.ts"
 import { botFaces } from "./face/face-cache.ts"
 
 const OWNER = "owner"
 const NOBODY = { repo: "" }
-export const OWNER_LOOK: BotLook = { hair: "short", color: "#5a3a30", acc: ["crown"] }
+export const OWNER_LOOK: BotLook = { character: "fred" }
 
 function keep(look: BotLook | null): void {
   const { [OWNER]: _, ...rest } = botFaces.get()
@@ -27,9 +27,11 @@ export function loadOwnerFace(model: AppModel): void {
     .catch(() => {})
 }
 
-export function OwnerAvatar({ className }: { className: string }) {
-  const look = useSelector(botFaces, (faces) => faces[OWNER]?.look)
-  return <BotAvatar task={NOBODY} className={className} face={{ images: {}, look: look ?? OWNER_LOOK }} />
+const OWNER_FACE = { images: {}, look: OWNER_LOOK }
+
+export function OwnerAvatar({ className, followEyes }: { className: string; followEyes?: boolean }) {
+  const face = useSelector(botFaces, (faces) => faces[OWNER])
+  return <BotAvatar task={NOBODY} className={className} face={face?.look ? face : OWNER_FACE} followEyes={followEyes} />
 }
 
 function OwnerLookDialog({ model }: { model: AppModel }) {
@@ -43,7 +45,7 @@ function OwnerLookDialog({ model }: { model: AppModel }) {
   return (
     <DialogShell title={t("bots.ownerFace")}>
       <div className={BOT_DIALOG_BODY} data-owner-look="">
-        <OwnerAvatar className={BOT_AVATAR_NEW} />
+        <OwnerAvatar className={BOT_AVATAR_NEW} followEyes />
         <BotLookPicker look={look ?? OWNER_LOOK} onChange={set} />
         <div className={ACTIONS}>
           <Button disabled={!look} data-owner-look-reset="" onClick={() => set(null)}>
@@ -59,6 +61,5 @@ function OwnerLookDialog({ model }: { model: AppModel }) {
 }
 
 export function openOwnerLook(model: AppModel): void {
-  warmBotParts()
   dialog.set(<OwnerLookDialog model={model} />)
 }

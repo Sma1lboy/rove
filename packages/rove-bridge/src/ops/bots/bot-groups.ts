@@ -335,7 +335,8 @@ export const groupOps: OpTable = {
   "bots.ownerLookSet": {
     kind: "write",
     destructive: false,
-    wraps: "saveOwnerLook: the owner's own hair, hair colour and accessories; a null look brings the default face back",
+    wraps:
+      "saveOwnerLook: the owner's own plush look (a ready-made character, or a shape, colour and face); a null look brings the default face back",
     async run(args) {
       try {
         saveOwnerLook(args.look === null ? null : botLook(args.look))

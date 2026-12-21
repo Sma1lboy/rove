@@ -17,7 +17,7 @@ import { compactAge, inboxBadge } from "./inbox.ts"
 export function InboxBotFilter({ bot, onClear }: { bot: TaskRow; onClear: () => void }) {
   return (
     <Button variant="pill" aria-label={t("inbox.showAll")} title={t("inbox.showAll")} onClick={onClear}>
-      <BotAvatar task={bot} className={BOT_AVATAR_INLINE} />
+      <BotAvatar task={bot} className={BOT_AVATAR_INLINE} still />
       {bot.label}
       <Mark is="x" />
     </Button>
@@ -51,7 +51,7 @@ export function InboxPage({ model }: { model: AppModel }) {
     const items = menuOf(card)
     const body = (
       <PhoneListRow
-        lead={card.bot && <BotAvatar task={card.bot} className={`${BOT_AVATAR_INLINE} mr-1.5`} />}
+        lead={card.bot && <BotAvatar task={card.bot} className={`${BOT_AVATAR_INLINE} mr-1.5`} still />}
         title={`${card.attention?.unread ? "• " : ""}${card.identity}`}
         subtitle={card.subtitle}
         onClick={() => open(card)}

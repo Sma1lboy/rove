@@ -1,4 +1,5 @@
 import { BOT_QUIET, saysQuiet, withoutQuietLine } from "@sma1lboy/rove-core/bots/quiet.ts"
+import { dotLook } from "@sma1lboy/rove-core/lib/status-dots.ts"
 import type { GateRow, RowStatus, TaskRow, TaskRowPr } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
@@ -7,106 +8,21 @@ import type { Entry } from "../transcript/transcript-data.ts"
 
 export type BotAction = "idle" | "working" | "waiting" | "done"
 
-const AVATARS = [
-  {
-    idle: new URL("../bot-avatars/1.png", import.meta.url).href,
-    workingStill: new URL("../bot-avatars/1-typing.webp", import.meta.url).href,
-    working: new URL("../bot-avatars/1-working.webp", import.meta.url).href,
-    waiting: new URL("../bot-avatars/1-waiting.webp", import.meta.url).href,
-    done: new URL("../bot-avatars/1-done.webp", import.meta.url).href,
-  },
-  {
-    idle: new URL("../bot-avatars/2.png", import.meta.url).href,
-    workingStill: new URL("../bot-avatars/2-typing.webp", import.meta.url).href,
-    working: new URL("../bot-avatars/2-working.webp", import.meta.url).href,
-    waiting: new URL("../bot-avatars/2-waiting.webp", import.meta.url).href,
-    done: new URL("../bot-avatars/2-done.webp", import.meta.url).href,
-  },
-] as const
-
-export const HAIRS = [
-  "short",
-  "long",
-  "bob",
-  "twin",
-  "spiky",
-  "pony",
-  "curly",
-  "bun",
-  "straight",
-  "side",
-  "space",
-  "hawk",
-  "pixie",
-] as const
-export const ACCS = [
-  "glasses",
-  "headphones",
-  "cap",
-  "bow",
-  "cat",
-  "crown",
-  "scarf",
-  "star",
-  "sunglasses",
-  "mask",
-  "beret",
-  "beanie",
-  "bunny",
-  "flower",
-  "halo",
-  "bowtie",
-  "bear",
-  "sprout",
-  "pins",
-  "party",
-  "cherries",
-  "drops",
-] as const
-export const HAIR_COLORS = [
-  "#17474f",
-  "#f58a4b",
-  "#7a5ad6",
-  "#f2c94c",
-  "#5a3a30",
-  "#3fa860",
-  "#ec7aa5",
-  "#2b2b30",
-  "#e9e9ee",
-]
+export type BotPose = BotAction | "failed" | "asleep"
 
 export interface BotLook {
   readonly hair?: string
   readonly color?: string
   readonly acc?: readonly string[]
-}
-
-export function visibleLook(look: BotLook): BotLook {
-  const hair = look.hair === "helmet" ? "helmet" : HAIRS.find((id) => id === look.hair)
-  const acc = Array.isArray(look.acc) ? [...new Set(look.acc.filter((id) => ACCS.includes(id)))] : []
-  const color =
-    typeof look.color === "string" && /^#[0-9a-f]{6}$/i.test(look.color) ? look.color.toLowerCase() : undefined
-  return { hair, color, acc }
+  readonly shape?: string
+  readonly face?: string
+  readonly character?: string
 }
 
 export interface BotFace {
   readonly images: Partial<Record<BotAction, string>>
   readonly look?: BotLook
   readonly off?: readonly string[]
-}
-
-export const botPart = (name: string): string => new URL(`../bot-avatars/parts/${name}.webp`, import.meta.url).href
-
-const warmed: HTMLImageElement[] = []
-
-export function warmBotParts(): void {
-  if (warmed.length > 0) return
-  for (const name of ["base", "base-under", ...HAIRS.map((h) => `hair-${h}`), ...ACCS.map((x) => `acc-${x}`)]) {
-    const img = new Image()
-    img.src = botPart(name)
-    void img.decode().catch(() => {})
-    warmed.push(img)
-  }
 }
 
 const ROVE_HOME = /(^|[\\/]bots[\\/])rove$/
@@ -223,23 +139,19 @@ export function botStateLabel(task: TaskRow, asks = 0, status = task.rowStatus):
   return line.kind === "waiting" || line.kind === "working" ? line.text : (line.trouble ?? "")
 }
 
-export type BotLaptop = "mac" | "windows"
-
-export function botLaptop(task: Pick<TaskRow, "repo"> & { id?: string }): BotLaptop {
-  let seed = 2166136261
-  for (const ch of task.id ?? task.repo) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619)
-  return Math.imul(seed ^ (seed >>> 16), 0x85ebca6b) < 0 ? "mac" : "windows"
+export function poseOf(
+  task: Pick<TaskRow, "status" | "rowStatus">,
+  action: BotAction,
+  status = task.rowStatus,
+): BotPose {
+  if (action === "waiting") return action
+  if (status?.kind === "attention") return dotLook(status) === "paused" ? "asleep" : "failed"
+  return task.status === "error" && action === "idle" ? "failed" : action
 }
 
-export function botBuiltinIndex(task: Pick<TaskRow, "repo">): 0 | 1 {
-  if (ROVE_HOME.test(task.repo)) return 1
-  let sum = 0
-  for (const ch of task.repo) sum = (sum * 31 + ch.charCodeAt(0)) >>> 0
-  return (sum % AVATARS.length) as 0 | 1
-}
-
-export function botAvatar(task: Pick<TaskRow, "repo">, action: BotAction | "workingStill" = "idle"): string {
-  return AVATARS[botBuiltinIndex(task)][action]
+export function botPose(task: TaskRow, asks = 0, status = task.rowStatus): BotPose {
+  const action = botAction(status?.kind, asks)
+  return poseOf(task, action === "working" && task.botSaid?.quiet ? "idle" : action, status)
 }
 
 export function botFamily(bot: TaskRow, tasks: readonly TaskRow[]): TaskRow[] {

@@ -10,11 +10,12 @@ Bots keep the order you give them: drag a bot up or down on a computer and it st
 
 ## Faces and custom avatars
 
-A bot's face reacts to live state: idle, working, waiting on you, or done with unseen replies.
+A bot's face is a plush character that acts out what the bot is doing: idle, working (dots over its head), waiting on you (wide eyes and a question mark), done with a reply you have not read (a blue dot), failed (a red warning mark) or paused until its usage limit resets (asleep).
 
-- The **Rove** bot always uses the orange-haired character.
-- For any other bot, pick a hairstyle, hair color, and extras in the New bot dialog, or change them later by right-clicking the bot in the sidebar and choosing **Change look**. Select the rainbow swatch to choose a custom color. You can combine up to 22 extras.
-- For example, `rove api bot-create --name Fern --look '{"hair":"bun","color":"#13a4bc","acc":["sprout"]}'` gives Fern a teal bun with a sprout.
+- The **Rove** bot is always the orange character Nexo.
+- Any other bot gets a shape, colour and face from its id until you choose one. Pick one of six ready-made characters, or a shape, a colour and a face, in the New bot dialog, or change them later by right-clicking the bot in the sidebar and choosing **Change look**. Select the rainbow swatch to choose a custom color.
+- For example, `rove api bot-create --name Fern --look '{"shape":"droplet","color":"#2fbfa0","face":"curious"}'` gives Fern a teal droplet, and `--look '{"character":"vita"}'` one of the characters. A look saved before the plush faces (`hair`, `color`, `acc`) is still read: the colour stays, each hairstyle became one shape, and extras are no longer drawn.
+- The plush faces are [Bloub](https://github.com/meowsora/bloub) (MIT).
 - To use your own image, put `avatar/idle.svg` (or `.png`, `.webp`, `.gif`, `.jpg`, under 512 KB) in `~/.rove/bots/<id>/`. Rove animates it subtly across states, or uses `avatar/working.*`, `avatar/waiting.*`, and `avatar/done.*` when present. SVGs can carry their own CSS animations.
 
 ## Bot panel

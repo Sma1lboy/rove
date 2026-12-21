@@ -1,7 +1,7 @@
 import type { ThemePackageManifest } from "@sma1lboy/rove-core/theme/package/index.ts"
 import { type ReactNode, memo, useEffect } from "react"
 import { BotAvatar } from "../bot-avatar.tsx"
-import { botLine, botMood, freshBots, isBot } from "../bots/bots.ts"
+import { botLine, botPose, freshBots, isBot } from "../bots/bots.ts"
 import type { Hello } from "../bridge.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { lastReply, remember, useRemembered } from "../lib/remembered.ts"
@@ -97,7 +97,7 @@ function PhoneRailRowInner(props: RailRowProps) {
   const status = row.fold?.collapsed ? props.rollup : task.rowStatus
   const bot = isBot(task)
   const fresh = useSelector(freshBots, (ids) => ids.has(task.id))
-  const action = botMood(task, props.asks, status)
+  const action = botPose(task, props.asks, status)
   const said = bot ? botLine(task, props.asks, status) : null
   const native = (
     <PhoneStatusRow

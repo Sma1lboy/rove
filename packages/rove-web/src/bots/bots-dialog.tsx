@@ -50,7 +50,7 @@ import {
   roleLooks,
   roleStart,
 } from "./bot-start.ts"
-import { type BotLook, isBot, warmBotParts } from "./bots.ts"
+import { type BotLook, isBot } from "./bots.ts"
 import { botFaces, loadBotFace } from "./face/face-cache.ts"
 
 const ROVE_HOME = /[\\/]bots[\\/]rove$/
@@ -410,6 +410,5 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
 export const isRoveHome = (repo: string): boolean => ROVE_HOME.test(repo)
 
 export function openNewBot(model: AppModel, back?: BotReturn, first?: Start | RoleWithLook): void {
-  warmBotParts()
   dialog.set(<NewBotDialog model={model} back={back} first={first} />)
 }

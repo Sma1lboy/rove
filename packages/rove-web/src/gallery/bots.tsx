@@ -2,15 +2,19 @@ import { useState } from "react"
 import { BotAvatar, BotPat } from "../bot-avatar.tsx"
 import { BotHello } from "../bots/bot-hello.tsx"
 import { BotLookPicker } from "../bots/bot-look.tsx"
-import type { BotAction, BotLook } from "../bots/bots.ts"
+import type { BotLook, BotPose } from "../bots/bots.ts"
+import { BOT_AVATAR_INLINE, BOT_AVATAR_ROW } from "../ui/bot.ts"
 import { Button } from "../ui/button.tsx"
 import { Segmented } from "../ui/segmented.tsx"
 import { Named, Tile } from "./tile.tsx"
 
-const ACTIONS: readonly BotAction[] = ["idle", "working", "waiting", "done"]
+const POSES: readonly BotPose[] = ["idle", "working", "waiting", "done", "failed", "asleep"]
+const LISTED = Array.from({ length: 30 }, (_, i) => ({ repo: `/bots/listed-${i}` }))
+const OWN =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Ccircle cx='4' cy='4' r='4' fill='%23b8502f'/%3E%3C/svg%3E"
 
 export function BotTiles() {
-  const [action, setAction] = useState<BotAction>("idle")
+  const [action, setAction] = useState<BotPose>("idle")
   const [look, setLook] = useState<BotLook | null>(null)
   const [hello, setHello] = useState(0)
   return (
@@ -20,29 +24,16 @@ export function BotTiles() {
           <Segmented
             label="What the bot is doing"
             value={action}
-            picks={ACTIONS.map((value) => ({ value, label: value }))}
-            onPick={(value) => setAction(value as BotAction)}
+            picks={POSES.map((value) => ({ value, label: value }))}
+            onPick={(value) => setAction(value as BotPose)}
           />
           <div className="flex flex-wrap items-end gap-5">
-            <Named name="built-in 1">
-              <BotAvatar
-                task={{ repo: "/bots/alfred", id: "g-1" }}
-                action={action}
-                className="size-20"
-                face={{ images: {} }}
-              />
-            </Named>
-            <Named name="built-in 2">
-              <BotAvatar
-                task={{ repo: "/bots/yuzu", id: "g-2" }}
-                action={action}
-                className="size-20"
-                face={{ images: {} }}
-              />
+            <Named name="from its id">
+              <BotAvatar task={{ repo: "/bots/alfred" }} action={action} className="size-20" face={{ images: {} }} />
             </Named>
             <Named name="follows the pointer">
               <BotAvatar
-                task={{ repo: "/bots/alfred", id: "g-1" }}
+                task={{ repo: "/bots/yuzu" }}
                 action={action}
                 className="size-20"
                 face={{ images: {} }}
@@ -51,26 +42,42 @@ export function BotTiles() {
             </Named>
             <Named name="its own look (pick below)">
               <BotAvatar
-                task={{ repo: "/bots/alfred", id: "g-3" }}
+                task={{ repo: "/bots/alfred" }}
                 action={action}
                 className="size-20"
-                face={{ images: {}, look: look ?? { hair: "helmet" } }}
+                face={{ images: {}, look: look ?? { character: "nexo" } }}
                 followEyes
+              />
+            </Named>
+            <Named name="a look saved before plush">
+              <BotAvatar
+                task={{ repo: "/bots/old" }}
+                action={action}
+                className="size-20"
+                face={{ images: {}, look: { hair: "pony", color: "#ec7aa5", acc: ["crown"] } }}
+              />
+            </Named>
+            <Named name="its own picture">
+              <BotAvatar
+                task={{ repo: "/bots/photo" }}
+                action={action}
+                className="size-20"
+                face={{ images: { idle: OWN } }}
               />
             </Named>
             <Named name="pat it">
               <BotPat>
-                <BotAvatar
-                  task={{ repo: "/bots/yuzu", id: "g-2" }}
-                  action={action}
-                  className="size-20"
-                  face={{ images: {} }}
-                />
+                <BotAvatar task={{ repo: "/bots/yuzu" }} action={action} className="size-20" face={{ images: {} }} />
               </BotPat>
             </Named>
-            <Named name="not loaded yet">
-              <BotAvatar task={{ repo: "/bots/new", id: "g-4" }} action={action} className="size-20" />
+            <Named name="in a line of text">
+              <BotAvatar task={{ repo: "/bots/yuzu" }} className={BOT_AVATAR_INLINE} still />
             </Named>
+          </div>
+          <div className="flex flex-wrap gap-2" data-bot-list="">
+            {LISTED.map((task) => (
+              <BotAvatar key={task.repo} task={task} action={action} className={BOT_AVATAR_ROW} />
+            ))}
           </div>
         </div>
       </Tile>

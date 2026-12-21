@@ -173,6 +173,8 @@ export function webAlignJobs(touched, job, bun, harness) {
     )
   )
     jobs.push(job("web rail drag", [chromium, bun(["e2e/web-rail-drag.ts"], harness)]))
+  if (touched.some((f) => /rove-web\/(src\/(bot-avatar|bots\/bot-plush|gallery\/bots)|package\.json)|e2e\/web-bot-avatars/.test(f)))
+    jobs.push(job("web bot avatars", [chromium, bun(["e2e/web-bot-avatars.ts"], harness)]))
   if (touched.some((f) => /widget-(frame|sandbox|card)|rove-bridge\/src\/web-static/.test(f)))
     jobs.push(job("widget sandbox", [chromium, bun(["e2e/widget-sandbox.ts"], harness)]))
   return jobs

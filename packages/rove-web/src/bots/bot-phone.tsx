@@ -22,7 +22,7 @@ import { inviteBot } from "./bot-group-dialog.tsx"
 import { canGroup } from "./bot-groups.ts"
 import { BotPanel } from "./bot-panel.tsx"
 import { nextBotReply } from "./bot-replies.ts"
-import { botMood, botNeedsCount, botStateLabel } from "./bots.ts"
+import { botMood, botNeedsCount, botStateLabel, poseOf } from "./bots.ts"
 
 export function PhoneBotHead({ model, task }: { model: AppModel; task: TaskRow }) {
   const [open, setOpen] = useState(false)
@@ -43,7 +43,13 @@ export function PhoneBotHead({ model, task }: { model: AppModel; task: TaskRow }
         onClick={() => setOpen(true)}
       >
         <span className={BOT_TOP_DISC}>
-          <BotAvatar task={task} action={mood} className={BOT_TOP_FACE} photoClass={BOT_TOP_PHOTO} followEyes />
+          <BotAvatar
+            task={task}
+            action={poseOf(task, mood)}
+            className={BOT_TOP_FACE}
+            photoClass={BOT_TOP_PHOTO}
+            followEyes
+          />
         </span>
         <span className={BOT_TOP_NAME}>{task.label}</span>
       </Button>

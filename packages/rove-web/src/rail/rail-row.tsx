@@ -7,7 +7,7 @@ import type { MouseEvent, ReactNode } from "react"
 import { memo } from "react"
 import type { RowStatus, TabRow, TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "../bot-avatar.tsx"
-import { type BotLine, botLine, botMood, freshBots, isBot } from "../bots/bots.ts"
+import { type BotLine, botLine, botPose, freshBots, isBot } from "../bots/bots.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { BotAsks } from "../inbox/bot-asks.tsx"
 import { todoCount } from "../kanban/task-todos.ts"
@@ -227,7 +227,7 @@ function RailRowInner(props: RailRowProps) {
       {row.attempt ?? task.label}
     </span>
   )
-  const action = botMood(task, props.asks, status)
+  const action = botPose(task, props.asks, status)
   const line = bot ? botLine(task, props.asks, status) : null
   const button = (
     <button

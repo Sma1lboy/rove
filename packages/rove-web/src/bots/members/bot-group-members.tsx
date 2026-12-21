@@ -10,6 +10,7 @@ import { stopMember } from "../bot-group-activity.tsx"
 import { engineErrors, typing } from "../bot-group-messages.ts"
 import type { SideProps } from "../bot-group-side.tsx"
 import { OwnerAvatar, openOwnerLook } from "../bot-owner.tsx"
+import { botPose } from "../bots.ts"
 
 const COUNT = "font-normal tabular-nums"
 const ROW = "-mx-2 flex min-h-11 items-center gap-1 rounded-md pr-1 transition-colors duration-120 hover:bg-accent/50"
@@ -83,7 +84,7 @@ export function Members(props: SideProps) {
               >
                 <BotAvatar
                   task={task ?? { repo: member.id }}
-                  action={now || run ? "working" : "idle"}
+                  action={now || run ? "working" : task ? botPose(task) : "idle"}
                   className={BOT_AVATAR_ROW}
                 />
                 <span className="min-w-0 flex-auto">

@@ -341,7 +341,7 @@ export const BOT_VERBS: readonly VerbSpec[] = [
         type: "string",
         placeholder: "JSON",
         description:
-          'Its face in the sidebar: `{"hair":"bob","color":"#7a5ad6","acc":["glasses"]}`, every key optional. Default: a built-in face.',
+          'Its face in the sidebar: `{"shape":"cloud","color":"#8b5cf6","face":"curious"}` or `{"character":"nexo"}`, every key optional. Default: a face drawn from its id.',
       },
       {
         name: "prompt",

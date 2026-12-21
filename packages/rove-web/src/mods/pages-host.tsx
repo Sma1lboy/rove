@@ -1,6 +1,5 @@
 import { modRailRows } from "@sma1lboy/rove-core/lib/mods-core.ts"
-import { Suspense, memo, useEffect } from "react"
-import { warmBotParts } from "../bots/bots.ts"
+import { Suspense, memo } from "react"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { openConnectors, openPage } from "../shell/layout.ts"
@@ -110,10 +109,6 @@ export function PhoneBotsLink() {
 
 export const PageNav = memo(function PageNav({ model }: { model: AppModel }) {
   const items = usePageNav(model)
-  useEffect(() => {
-    const timer = setTimeout(warmBotParts, 1200)
-    return () => clearTimeout(timer)
-  }, [])
   return (
     <div className={RAIL_NAV}>
       <RailNavRow plus icon="edit-box" onSelect={() => startNewTask()}>

@@ -234,6 +234,49 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   return resolve(entry, now)
 }
 
+export const DEMO_POSES = ["idle", "working", "waiting", "done", "failed", "asleep"] as const
+export type DemoPose = (typeof DEMO_POSES)[number]
+const POSE_STATUS: Record<DemoPose, Obj | null> = {
+  idle: null,
+  working: { kind: "running", state: "running" },
+  waiting: { kind: "needs-input", state: "needs_input" },
+  done: { kind: "unseen", state: "turn_complete" },
+  failed: { kind: "attention", reason: "error" },
+  asleep: { kind: "attention", reason: "rate_limited", autoResumes: true },
+}
+const poseWatchers = new Set<() => void>()
+const posed: Record<string, DemoPose> = {}
+
+export const demoPose = {
+  bots: (): { id: string; name: string }[] => {
+    const sub = ops["tasks.subscribe"]
+    const rows = isObj(sub) && Array.isArray(sub.tasks) ? sub.tasks : []
+    const seen = new Set<Json>()
+    return rows.flatMap((row) => {
+      if (!isObj(row) || row.connector !== "bot" || seen.has(row.id)) return []
+      seen.add(row.id)
+      return [{ id: String(row.id), name: String(row.label) }]
+    })
+  },
+  get: (id: string): DemoPose | undefined => posed[id],
+  set(id: string, pose: DemoPose): void {
+    const sub = ops["tasks.subscribe"]
+    if (!isObj(sub) || !Array.isArray(sub.tasks)) return
+    const status = POSE_STATUS[pose]
+    sub.tasks = sub.tasks.map((row) => {
+      if (!isObj(row) || row.id !== id) return row
+      const { rowStatus: _, ...rest } = row
+      return status ? { ...rest, rowStatus: { ...status, since: Date.now() } } : rest
+    })
+    posed[id] = pose
+    for (const tell of poseWatchers) tell()
+  },
+  watch(tell: () => void): () => void {
+    poseWatchers.add(tell)
+    return () => poseWatchers.delete(tell)
+  },
+}
+
 export type DemoLoad = "live" | "slow" | "hold" | "fail"
 const LOAD_KEY = "rove.demo.load"
 const SLOW_MS = 1500
@@ -299,6 +342,7 @@ class DemoSocket {
       answer,
       reads,
       load: demoLoad,
+      pose: demoPose,
       put: (op: string, value: Json) => {
         ops[op] = value
       },
@@ -309,6 +353,9 @@ class DemoSocket {
         this.onmessage?.({ data: JSON.stringify({ event: "transcript.update", data }) })
       },
     })
+    demoPose.watch(() =>
+      this.onmessage?.({ data: JSON.stringify({ event: "tasks", data: answer("tasks.subscribe") }) }),
+    )
     queueMicrotask(() => {
       this.readyState = 1
       this.onopen?.(new Event("open"))
