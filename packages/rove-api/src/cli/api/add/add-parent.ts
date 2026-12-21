@@ -1,4 +1,4 @@
-import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import { type DaemonRpc, taskRows } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos.ts"
 import { resolvePtyOwner } from "@sma1lboy/rove-daemon/daemon/cwd-task"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
@@ -60,16 +60,18 @@ export async function resolveAddParent(
   if (!ctx.caller.cli || ctx.caller.forwarded) return requireOrNull(flags)
   const self = await verifiedSelfSession()
   if (!self) return requireOrNull(flags)
-  const { tasks } = await daemon.request<{ tasks: SerializedTask[] }>("task.list", {}).catch(() => ({ tasks: [] }))
+  const tasks = await taskRows(daemon, ["id", "ptyAlias", "parentTaskId", "archived", "routine", "repo"]).catch(
+    () => [],
+  )
   const caller = tasks.find((task) => task.id === resolvePtyOwner(tasks, self.taskId, self.tabId))
   if (!caller) return requireOrNull(flags)
   if ([caller, tasks.find((task) => task.id === lineageRootId(tasks, caller.id))].some((t) => t?.archived)) {
     return requireOrNull(flags)
   }
-  if (flags.takesParentRepo) return caller
+  if (flags.takesParentRepo) return getParent(daemon, caller.id)
   const root = tasks.find((task) => task.id === lineageRootId(tasks, caller.id))
   if (!root || root.routine || isRemoteRepoKey(root.repo) || repo === undefined) return null
-  return samePath(await ctx.runtime.resolveRepoRoot(root.repo), repo) ? caller : null
+  return samePath(await ctx.runtime.resolveRepoRoot(root.repo), repo) ? getParent(daemon, caller.id) : null
 }
 
 function requireOrNull(flags: ParentFlags): null {

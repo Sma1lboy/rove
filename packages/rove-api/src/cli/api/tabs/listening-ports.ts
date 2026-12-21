@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync, readlinkSync } from "node:fs"
-import { processCwd } from "@sma1lboy/rove-core/engine/process-cwd.ts"
+import { processCwds } from "@sma1lboy/rove-core/engine/process-cwd.ts"
 
 export interface ListeningSocket {
   readonly port: number
@@ -138,7 +138,6 @@ export async function scanListeningPorts(): Promise<ListeningSocket[] | null> {
   const raw = process.platform === "linux" ? readProcListeners() : await readLsofListeners()
   if (!raw) return null
   const rows = dedupeListeners(raw)
-  const cwds = new Map<number, string | null>()
-  for (const pid of new Set(rows.map((r) => r.pid))) cwds.set(pid, await processCwd(pid))
+  const cwds = await processCwds([...new Set(rows.map((r) => r.pid))])
   return rows.map((r) => ({ ...r, cwd: cwds.get(r.pid) ?? null }))
 }

@@ -20,7 +20,10 @@ export async function foreignHomeOf(
 ): Promise<string | null> {
   const { promise: timeout, resolve } = Promise.withResolvers<null>()
   const timer = setTimeout(() => resolve(null), 2000)
-  const hello = await Promise.race([client.request<{ homeDir?: string }>("hello", {}).catch(() => null), timeout])
+  const hello = await Promise.race([
+    client.request<{ homeDir?: string }>("hello", { tasks: false }).catch(() => null),
+    timeout,
+  ])
   clearTimeout(timer)
   const daemonHome = typeof hello?.homeDir === "string" ? hello.homeDir : undefined
   return daemonHome && isForeignDaemonHome(daemonHome, ownHome) ? daemonHome : null

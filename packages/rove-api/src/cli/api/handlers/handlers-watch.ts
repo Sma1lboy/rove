@@ -1,3 +1,4 @@
+import { taskRows } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import type { ChannelName } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { ApiError, type VerbContext, type VerbSpec } from "../verbs/types.ts"
 import { daemonOf } from "./handler-helpers.ts"
@@ -58,7 +59,7 @@ async function resolveTaskIds(ctx: VerbContext): Promise<string[]> {
     if (list.length > 0) return list
   }
   if (!group) throw new ApiError("watch needs --task-ids id1,id2 or --group GROUPID", "MISSING_TARGET")
-  const { tasks } = await daemonOf(ctx).request<{ tasks: { id: string; groupId?: string }[] }>("task.list")
+  const tasks = await taskRows(daemonOf(ctx), ["id", "groupId"])
   const members = tasks.filter((t) => t.groupId === group).map((t) => t.id)
   if (members.length === 0) {
     throw new ApiError(`no tasks in group ${group}`, "TASK_NOT_FOUND", {

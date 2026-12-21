@@ -4,6 +4,7 @@ import type {
   ChannelName,
   ChannelPayloads,
   DaemonRequestName,
+  SerializedTask,
   SubscribeRole,
 } from "@sma1lboy/rove-daemon/daemon/protocol"
 
@@ -11,6 +12,13 @@ export interface DaemonRpc {
   request<T = unknown>(name: DaemonRequestName, payload?: unknown): Promise<T>
   subscribe(opts?: { channels?: readonly ChannelName[]; role?: SubscribeRole }): Promise<unknown>
   onChannel<C extends ChannelName>(channel: C, handler: (payload: ChannelPayloads[C]) => void): () => void
+}
+
+export async function taskRows<K extends keyof SerializedTask>(
+  daemon: Pick<DaemonRpc, "request">,
+  fields: readonly K[],
+): Promise<Pick<SerializedTask, K>[]> {
+  return (await daemon.request<{ tasks: Pick<SerializedTask, K>[] }>("task.list", { fields })).tasks
 }
 
 export interface DaemonSession {

@@ -4,6 +4,7 @@ const discover = vi.hoisted(() => vi.fn())
 const tunnelListeners = vi.hoisted(() => [] as ((state: string) => void)[])
 vi.mock("@sma1lboy/rove-core/machines/discover.ts", () => ({ discoverMachine: discover, learnedFrom: () => ({}) }))
 vi.mock("@sma1lboy/rove-core/machines/tunnel.ts", () => ({
+  OFFLINE_RETRY_MAX_MS: 30_000,
   startTunnel: () => ({
     alias: "box",
     daemonSocketPath: "/tmp/none.sock",

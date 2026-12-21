@@ -296,6 +296,7 @@ describe("a migrated child's PTY env names its parent", () => {
   const createClient = () =>
     new FakeClient({
       "task.list": listed,
+      "task.get": (payload) => ({ task: listed().tasks.find((t) => t.id === requestedTaskId(payload)) }),
       "task.create": () => ({ taskId: "t1", task: taskFixture() }),
       "task.spawn": () => ({ taskId: "t1", task: taskFixture(), parentDirty: false, sharedLinks: [] }),
     })

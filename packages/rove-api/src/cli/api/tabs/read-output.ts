@@ -1,5 +1,5 @@
 import { groupTabSession } from "@sma1lboy/rove-core/bots/group-session.ts"
-import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import { type DaemonRpc, taskRows } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { structuredHistoryReader } from "@sma1lboy/rove-core/engine/history-loaders.ts"
 import type { HistoryRange, HistoryWindow } from "@sma1lboy/rove-core/engine/history-window.ts"
@@ -342,13 +342,10 @@ export async function readOutputFromDaemon(
 ): Promise<unknown> {
   const { taskId, tab } = opts
   const task = opts.task ?? (await daemon.request<{ task: SerializedTask }>("task.get", { taskId })).task
-  let tasksPromise: Promise<readonly SerializedTask[]> | null = opts.allTasks ? Promise.resolve(opts.allTasks) : null
-  const listTasks = (): Promise<readonly SerializedTask[]> => {
-    if (!tasksPromise)
-      tasksPromise = daemon.request<{ tasks: SerializedTask[] }>("task.list", {}).then(
-        (r) => r.tasks,
-        () => [],
-      )
+  type Row = Pick<SerializedTask, "id" | "ptyAlias" | "worktreePath">
+  let tasksPromise: Promise<readonly Row[]> | null = opts.allTasks ? Promise.resolve(opts.allTasks) : null
+  const listTasks = (): Promise<readonly Row[]> => {
+    if (!tasksPromise) tasksPromise = taskRows(daemon, ["id", "ptyAlias", "worktreePath"]).catch(() => [])
     return tasksPromise
   }
   let scopePromise: Promise<PtyScope> | null = null

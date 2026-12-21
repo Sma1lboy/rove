@@ -1,4 +1,4 @@
-import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import { type DaemonRpc, taskRows } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { resolvePtyOwner } from "@sma1lboy/rove-daemon/daemon/cwd-task"
 import { DISPATCH_PROMPT_HEAD_CHARS } from "@sma1lboy/rove-daemon/daemon/dispatch-ledger"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
@@ -131,8 +131,8 @@ export async function ownSession(
 ): Promise<Dispatcher | null> {
   const self = await verifiedSelfSession(env, probe)
   if (!self) return null
-  const listed = await daemon.request<{ tasks: SerializedTask[] }>("task.list", {}).catch(() => ({ tasks: [] }))
-  return { ...self, taskId: resolvePtyOwner(listed.tasks, self.taskId, self.tabId) }
+  const tasks = await taskRows(daemon, ["id", "ptyAlias"]).catch(() => [])
+  return { ...self, taskId: resolvePtyOwner(tasks, self.taskId, self.tabId) }
 }
 
 export async function dispatcherEnvPayload(

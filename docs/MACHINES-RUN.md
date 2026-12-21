@@ -47,7 +47,7 @@ Block remote credential changes on a machine with `rove machine inbound deny cre
 
 Open a remote session in the TUI or web client just like a local one: terminals attach live, dead tabs reopen remotely, and **Files** / diffs read the remote worktree. Opening a file in an external editor and syncing with base stay on the host that holds the files.
 
-- **`--machine auto`:** picks the machine with the lowest load per core among hosts that have the repo (prefers the local machine unless another is lower by more than `0.25`). A machine that does not report its load within 8s is left out.
+- **`--machine auto`:** picks the machine with the lowest load per core among hosts that have the repo (prefers the local machine unless another is lower by more than `0.25`). A machine that does not report its load within 8s, or that [recently failed to answer](API.md#run-a-verb-on-another-machine), is left out.
 - **Base and landing:** an unpushed base branch is refused (`UNPUSHED_BASE`). Running `land` on a remote session pushes the branch and opens a PR (`publish`).
 
 ## Repos are named by id, not path

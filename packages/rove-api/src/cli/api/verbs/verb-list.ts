@@ -3,7 +3,9 @@ import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { daemonOf } from "../handlers/handler-helpers.ts"
 import {
   HEAVY_FIELDS,
+  SLIM_TASK_FIELDS,
   filterTaskList,
+  isTaskField,
   listFields,
   listFilters,
   projectTasks,
@@ -15,13 +17,16 @@ import type { VerbContext, VerbSpec } from "./types.ts"
 
 export async function list(ctx: VerbContext): Promise<unknown> {
   const daemon = daemonOf(ctx)
-  const local = await daemon.request<{ tasks: SerializedTask[] }>("task.list")
+  const fields = listFields(ctx)
+  const wire = ctx.args.bool("full")
+    ? undefined
+    : [...new Set([...SLIM_TASK_FIELDS, ...(fields ?? []).filter(isTaskField)])]
+  const local = await daemon.request<{ tasks: SerializedTask[] }>("task.list", wire && { fields: wire })
   const { mergeTaskList } = await import("@sma1lboy/rove-core/machines/api-merge.ts")
-  const all = ctx.caller.cli ? await mergeTaskList(local) : local
+  const all = ctx.caller.cli ? await mergeTaskList(local, {}, wire) : local
   const wantArchived = ctx.args.bool("archived") ?? false
   const merged = { ...all, tasks: (all.tasks ?? []).filter((task) => (task.archived === true) === wantArchived) }
   const filters = listFilters(ctx)
-  const fields = listFields(ctx)
   const result = filters ? { ...merged, ...(await filterTaskList(ctx, daemon, merged.tasks ?? [], filters)) } : merged
   if (!result.tasks) return result
   const tasks = result.tasks.map((t) => (t.extraRepos?.length ? { ...t, repoCount: t.extraRepos.length + 1 } : t))
@@ -34,7 +39,7 @@ export const LIST_VERB: VerbSpec = {
   name: "list",
   group: "read",
   summary:
-    "List all tasks. Returns { tasks, activeTaskId } — `activeTaskId` is the shared focus verbs default to when --task-id is omitted (null = no active task), the audit read for any implicit-target delivery. Archived tasks are left out unless --archived. Filters AND together: --repo, --status, --activity (comma lists match any value). Rows leave out `prompt`, `prStatus` and `sessionPrs` (named in `omittedFields`) unless --full; --fields id,title,status trims each row to those keys, and may name the three. With --activity each task carries the `.activity` it matched; a task whose state Rove cannot read never matches. `unresolvableRepos` beside `tasks` names task repos --repo could not compare. `unreachableMachines` names registered machines that did not answer within 8s; their tasks are missing from this reply.",
+    "List all tasks. Returns { tasks, activeTaskId } — `activeTaskId` is the shared focus verbs default to when --task-id is omitted (null = no active task), the audit read for any implicit-target delivery. Archived tasks are left out unless --archived. Filters AND together: --repo, --status, --activity (comma lists match any value). Rows leave out `prompt`, `prStatus` and `sessionPrs` (named in `omittedFields`) unless --full; --fields id,title,status trims each row to those keys, and may name the three. With --activity each task carries the `.activity` it matched; a task whose state Rove cannot read never matches. `unresolvableRepos` beside `tasks` names task repos --repo could not compare. `unreachableMachines` names registered machines that did not answer within 8s, now or within the last hour; their tasks are missing from this reply. One that failed recently is skipped without waiting and rechecked in the background, so it is back in a later list once it answers.",
   flags: [
     F.repo(false),
     {

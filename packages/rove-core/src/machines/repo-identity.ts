@@ -1,7 +1,9 @@
-import { spawnSync } from "node:child_process"
+import { execFile, spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"
 import { join } from "node:path"
+import { promisify } from "node:util"
 import { normalizeRemoteUrl } from "@sma1lboy/rove-daemon/repo-id"
+import { probeGitWorktree } from "../state/git-root-fs.ts"
 
 export { normalizeRemoteUrl }
 
@@ -18,9 +20,43 @@ function git(cwd: string, args: readonly string[]): string | null {
 export function repoIdentity(path: string): RepoIdentity | null {
   if (!existsSync(path) || git(path, ["rev-parse", "--git-dir"]) === null) return null
   const origin = git(path, ["remote", "get-url", "origin"])
-  const roots = git(path, ["rev-list", "--max-parents=0", "HEAD"])
+  return identityOf(origin, git(path, ["rev-list", "--max-parents=0", "HEAD"]))
+}
+
+function identityOf(origin: string | null, roots: string | null): RepoIdentity {
   const root = roots?.split("\n").filter(Boolean).sort()[0]
   return { ...(origin ? { origin: normalizeRemoteUrl(origin) } : {}), ...(root ? { root } : {}) }
+}
+
+const execFileAsync = promisify(execFile)
+async function gitAsync(cwd: string, args: readonly string[]): Promise<string | null> {
+  try {
+    return (await execFileAsync("git", ["-C", cwd, ...args], { encoding: "utf8", timeout: 5000 })).stdout.trim()
+  } catch {
+    return null
+  }
+}
+
+export async function repoIdentities(
+  paths: readonly string[],
+  rootEvenWithOrigin: boolean,
+): Promise<Array<{ readonly path: string; readonly identity: RepoIdentity }>> {
+  const found = new Map<string, RepoIdentity>()
+  const todo = paths.filter((path) => probeGitWorktree(path).kind !== "not-git")
+  const worker = async () => {
+    for (let path = todo.pop(); path !== undefined; path = todo.pop()) {
+      const origin = await gitAsync(path, ["remote", "get-url", "origin"])
+      const roots = rootEvenWithOrigin || !origin ? await gitAsync(path, ["rev-list", "--max-parents=0", "HEAD"]) : null
+      if (origin || roots || (await gitAsync(path, ["rev-parse", "--git-dir"])) !== null) {
+        found.set(path, identityOf(origin, roots))
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(16, todo.length) }, worker))
+  return paths.flatMap((path) => {
+    const identity = found.get(path)
+    return identity ? [{ path, identity }] : []
+  })
 }
 
 export function isLocalCheckout(path: string): boolean {

@@ -91,15 +91,21 @@ function recordAddDispatch(ctx: DaemonHandlerContext, dispatcher: TaskDispatcher
   })
 }
 
+function pickFields(fields: readonly unknown[]): (task: DaemonTask) => object {
+  const wanted = new Set(fields)
+  return (task) => Object.fromEntries(Object.entries(serializeTask(task)).filter(([key]) => wanted.has(key)))
+}
+
 export const TASK_HANDLERS: readonly DaemonRequestHandler[] = [
   {
     name: "task.list",
     handle(payload, ctx: DaemonHandlerContext) {
-      const published = (payload as { published?: unknown } | undefined)?.published === true
+      const { published: asked, fields } = (payload ?? {}) as { published?: unknown; fields?: unknown }
+      const published = asked === true
       const state = published ? ctx.bus.latest("task.snapshot") : undefined
       if (state) return { tasks: state.tasks, seq: state.seq, activeTaskId: ctx.orch.activeTaskSignal?.()?.() ?? null }
       return {
-        tasks: ctx.orch.listTasks().map(serializeTask),
+        tasks: ctx.orch.listTasks().map(Array.isArray(fields) ? pickFields(fields) : serializeTask),
         activeTaskId: ctx.orch.activeTaskSignal?.()?.() ?? null,
       }
     },

@@ -1,6 +1,7 @@
 import type { ReadableState } from "@sma1lboy/rove-core/lib/external-store.ts"
 import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
 import { type DiscoverFailure, discoverMachine, learnedFrom } from "@sma1lboy/rove-core/machines/discover.ts"
+import { markUnreachable } from "@sma1lboy/rove-core/machines/reachability.ts"
 import {
   type MachineEntry,
   dedupeMachines,
@@ -12,7 +13,7 @@ import {
   updateMachine,
 } from "@sma1lboy/rove-core/machines/registry.ts"
 import type { SshFailureKind } from "@sma1lboy/rove-core/machines/ssh-failure.ts"
-import { type TunnelHandle, startTunnel } from "@sma1lboy/rove-core/machines/tunnel.ts"
+import { OFFLINE_RETRY_MAX_MS, type TunnelHandle, startTunnel } from "@sma1lboy/rove-core/machines/tunnel.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
@@ -71,6 +72,7 @@ interface MachineSlot {
   tunnel?: TunnelHandle
   orchestrator?: RemoteOrchestrator
   unsubscribe?: () => void
+  retry?: ReturnType<typeof setTimeout>
   tasks: readonly Task[]
 }
 
@@ -137,9 +139,16 @@ export class MachineHub {
     const slot = this.slots.get(alias)
     if (!slot) return
     this.slots.delete(alias)
+    clearTimeout(slot.retry)
     slot.unsubscribe?.()
     slot.orchestrator?.dispose()
     slot.tunnel?.stop()
+  }
+
+  private retryLater(slot: MachineSlot, run: () => void): void {
+    clearTimeout(slot.retry)
+    slot.retry = setTimeout(run, OFFLINE_RETRY_MAX_MS)
+    slot.retry.unref?.()
   }
 
   private async connect(entry: MachineEntry): Promise<void> {
@@ -157,6 +166,8 @@ export class MachineHub {
     const failed = found.ok ? {} : { error: found.message, reason: discoverReason(found) }
     if (!sockets) {
       this.setStatus(entry.alias, { state: "offline", ...failed })
+      markUnreachable(entry, OFFLINE_RETRY_MAX_MS * 2)
+      this.retryLater(slot, () => void this.connect(slot.entry))
       return
     }
     if (!found.ok) this.setStatus(entry.alias, failed)
@@ -196,13 +207,21 @@ export class MachineHub {
 
   private async openOrchestrator(entry: MachineEntry, tunnel: TunnelHandle): Promise<void> {
     const slot = this.slots.get(entry.alias)
-    if (!slot || this.disposed || slot.orchestrator) return
+    if (!slot || this.disposed) return
+    if (slot.orchestrator) {
+      if (!slot.unsubscribe || slot.orchestrator.connectionStateSignal().get() !== "online") return
+      this.setStatus(entry.alias, { state: "online", error: undefined, reason: undefined })
+      this.republishTasks()
+      return
+    }
     const client = new RoveDaemonClient(tunnel.daemonSocketPath)
     const orchestrator = new RemoteOrchestrator(client, {
       role: "gui",
       channels: PEER_CHANNELS,
       expectForeignHome: true,
       onPeerIdentity: (peer) => this.onPeerIdentity(entry.alias, peer),
+      ensureReachable: () => tunnelOnline(tunnel),
+      reconnectMaxDelayMs: OFFLINE_RETRY_MAX_MS,
     })
     slot.orchestrator = orchestrator
     try {
@@ -210,8 +229,14 @@ export class MachineHub {
       if (this.slots.get(entry.alias) !== slot) return
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
+      const repeated = this.machinesAcc.get().find((row) => row.alias === entry.alias)?.error === message
       this.setStatus(entry.alias, { state: classifyHandshakeFailure(message), error: message, reason: "handshake" })
-      logClientError("machines", err)
+      if (!repeated) logClientError("machines", err)
+      orchestrator.dispose()
+      slot.orchestrator = undefined
+      this.retryLater(slot, () => {
+        if (tunnel.state() === "online") void this.openOrchestrator(entry, tunnel)
+      })
       return
     }
     const stopTasks = orchestrator.tasksSignal().subscribe(() => {
@@ -306,6 +331,17 @@ export class MachineHub {
     this.disposed = true
     for (const alias of [...this.slots.keys()]) this.drop(alias)
   }
+}
+
+function tunnelOnline(tunnel: TunnelHandle): Promise<void> {
+  if (tunnel.state() === "online") return Promise.resolve()
+  return new Promise((resolve) => {
+    const off = tunnel.onState((state) => {
+      if (state !== "online") return
+      off()
+      resolve()
+    })
+  })
 }
 
 export function classifyHandshakeFailure(message: string): MachineStatus["state"] {

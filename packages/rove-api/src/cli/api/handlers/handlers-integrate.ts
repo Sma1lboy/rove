@@ -15,6 +15,7 @@ import {
   runSpeculativeTreeCheck,
 } from "@sma1lboy/rove-core/verify/speculative.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { promptlessTasks } from "../review/list-filter.ts"
 import { remoteIntegrate } from "../review/remote-review.ts"
 import { ApiError, type VerbContext } from "../verbs/types.ts"
 import { parseTaskIds } from "./batch-helpers.ts"
@@ -60,7 +61,7 @@ async function loadIntegrationTasks(
       ids.map(async (taskId) => (await daemon.request<{ task: SerializedTask }>("task.get", { taskId })).task),
     )
   }
-  const { tasks } = await daemon.request<{ tasks: SerializedTask[] }>("task.list")
+  const tasks = await promptlessTasks(daemon)
   const filter = repoFlag
     ? await repoFilter(
         ctx.runtime,

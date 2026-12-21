@@ -98,7 +98,7 @@ export async function daemonAnswers(path: string, signal?: AbortSignal): Promise
   const client = new RoveDaemonClient(path)
   signal?.addEventListener("abort", () => client.close(), { once: true })
   try {
-    await client.request("hello", {})
+    await client.request("hello", { tasks: false })
     return true
   } catch {
     return false

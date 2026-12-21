@@ -1,3 +1,4 @@
+import { taskRows } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { getCapabilities } from "@sma1lboy/rove-core/engine/engine-spec.ts"
 import { openHostedSessionHost } from "@sma1lboy/rove-core/engine/hosted-session.ts"
@@ -56,9 +57,7 @@ async function interruptMany(
   explicitIds: readonly string[] | undefined,
 ): Promise<unknown> {
   const daemon = daemonOf(ctx)
-  const { tasks } = await daemon.request<{ tasks: { id: string; groupId?: string; ptyAlias?: AliasRef }[] }>(
-    "task.list",
-  )
+  const tasks = await taskRows(daemon, ["id", "groupId", "ptyAlias"])
   const byId = new Map(tasks.map((t) => [t.id, t]))
   const memberIds =
     explicitIds !== undefined

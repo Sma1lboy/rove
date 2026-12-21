@@ -36,6 +36,7 @@ export async function runReconnectLoop(deps: {
   readonly shouldLogAttempt: (attempt: number) => boolean
   readonly onFatal?: (err: unknown) => void
   readonly onUnresponsive?: (message: string | null) => void
+  readonly maxDelayMs?: number
 }): Promise<void> {
   let delayMs = deps.spawnDaemon ? Math.floor(Math.random() * 400) : 500
   let attempt = 0
@@ -57,7 +58,7 @@ export async function runReconnectLoop(deps: {
       }
       if (isUnresponsiveDaemonError(err)) deps.onUnresponsive?.((err as Error).message)
       if (deps.shouldLogAttempt(attempt)) logClientError("orch-reconnect", err)
-      delayMs = delayMs === 0 ? 500 : Math.min(delayMs * 2, 3000)
+      delayMs = delayMs === 0 ? 500 : Math.min(delayMs * 2, deps.maxDelayMs ?? 3000)
     }
   }
 }
@@ -68,6 +69,12 @@ export function singleFlightReconnect(
   let current: Promise<void> | null = null
   return (spawnDaemon) => {
     if (current) return current
+    logClient(
+      "orch",
+      spawnDaemon
+        ? "daemon socket closed — starting silent spawning reconnect loop"
+        : "daemon socket closed — starting non-spawning reconnect loop",
+    )
     const task = runReconnectLoop({ ...deps, spawnDaemon })
     current = task
     const clear = (): void => {

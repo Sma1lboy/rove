@@ -27,6 +27,7 @@
 11. `runAdoptSubcommand` validates `--vendor` before creating tasks (`coerceVendorId` rejects only `""`, so a typo would fail at launch) and discovers worktrees locally without booting a daemon. Adopting prefers an already-running daemon so a live TUI updates without split-brain index writes.
 12. `formatCliFailure` prefixes the subcommand (`failureSubject`, ignoring flags and paths) rather than saying "failed to start", collapses only git not-a-repository errors via `summarizeCliGitError`, passes unrecognized errors through verbatim, and keeps full stacks when `ROVE_DEBUG=1`.
 13. Subcommand routers (`daemon-cmd.ts`, `machine-cmd.ts`, `mod-cmd.ts`, `repo-cmd.ts`, `theme.ts`) gate verbs against `SUBCOMMAND_VERBS` so every dispatched verb is completable in shells and an added verb with no branch fails loudly.
+    `rove.ts` ends a finished `rove api` call with `process.exit()` after `stdout.end`, so a leftover socket or child handle never delays exit. Only the `end` callback waits for a slow pipe reader; an empty `write` callback fires early and truncates the output at 64 KB.
 
 ### Boot gates and onboarding (`welcome.ts`, `whats-new.ts`, `reset-gate.ts`, `onboarding.ts`)
 

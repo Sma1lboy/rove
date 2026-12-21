@@ -1,3 +1,4 @@
+import { taskRows } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { engineResumeArgv, protocolSpec, withPinnedSessionId } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { awaitEngineProcess } from "@sma1lboy/rove-core/engine/hosted-session-readiness.ts"
 import type { HostedSessionRpc } from "@sma1lboy/rove-core/engine/hosted-session.ts"
@@ -82,7 +83,7 @@ async function withDiscoveredSession(
       const sessionId = await taskSessionId(reader, worktree, task, row.id)
       return sessionId ? { ...row, sessionId, spawned: true } : row
     }
-    const { tasks } = await client.request<{ tasks: { id: string; worktreePath?: string }[] }>("task.list", {})
+    const tasks = await taskRows(client, ["id", "worktreePath"])
     if (tasks.some((task) => task.id !== target.id && task.worktreePath === worktree)) return row
     const tabs = (await readDaemonTabs(client, target.id))?.tabs ?? []
     const claimed = new Set(tabs.flatMap((tab) => (tab.kind === "engine" && tab.sessionId ? [tab.sessionId] : [])))

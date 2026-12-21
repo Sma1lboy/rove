@@ -1,7 +1,7 @@
 import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
 import { drainWorktreePool } from "@sma1lboy/rove-core/orchestrator/worktree/pool.ts"
 import { tasksAtWorktreePath } from "@sma1lboy/rove-daemon/daemon/cwd-task"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { promptlessTasks } from "../review/list-filter.ts"
 import { readActivityRegistry } from "../tabs/activity-view.ts"
 import { ApiError, type VerbContext, type VerbSpec, splitDaemonCode } from "../verbs/types.ts"
 import { daemonOf } from "./handler-helpers.ts"
@@ -42,7 +42,7 @@ async function handleWorktreeReclaim(ctx: VerbContext): Promise<unknown> {
   }
   const dryRun = ctx.args.bool("dry-run") ?? false
   const daemon = daemonOf(ctx)
-  const tasks = (await daemon.request<{ tasks?: SerializedTask[] }>("task.list")).tasks ?? []
+  const tasks = await promptlessTasks(daemon)
   const owners = tasks.filter((t) => ownedCheckouts(t).length > 0 && !t.deletion && keep(t))
   const activity = await readActivityRegistry(daemon)
   if (!activity) {

@@ -31,6 +31,7 @@ import { type MachineLoad, readMachineLoad } from "@sma1lboy/rove-daemon/machine
 import { recordSend } from "../client/dispatch-provenance.ts"
 import { withinDeadline } from "./deadline.ts"
 import { discoverMachine, learnedFrom } from "./discover.ts"
+import { clearUnreachable, knownUnreachable, markUnreachable } from "./reachability.ts"
 import { ensureForwards } from "./tunnel.ts"
 
 export const LOCAL_MACHINE = "local"
@@ -38,6 +39,13 @@ export const LOCAL_MACHINE = "local"
 export const HUB_VERBS: ReadonlySet<string> = new Set(["session-move"])
 
 export async function machineDaemonSocket(entry: MachineEntry, signal?: AbortSignal): Promise<string | null> {
+  const socketPath = await openDaemonSocket(entry, signal)
+  if (socketPath) clearUnreachable(entry.alias)
+  else markUnreachable(entry)
+  return socketPath
+}
+
+async function openDaemonSocket(entry: MachineEntry, signal?: AbortSignal): Promise<string | null> {
   const socketPath = localDaemonSocketPath(entry.alias, undefined, entry)
   if (isRelayMachine(entry))
     return (await ensureForwards({
@@ -96,7 +104,7 @@ export async function machineRequest<T>(
 async function answers(socketPath: string): Promise<boolean> {
   const client = new RoveDaemonClient(socketPath)
   try {
-    await client.request("hello", {})
+    await client.request("hello", { tasks: false })
     return true
   } catch {
     return false
@@ -105,13 +113,18 @@ async function answers(socketPath: string): Promise<boolean> {
   }
 }
 
-export async function machineTasks(entry: MachineEntry, signal?: AbortSignal): Promise<SerializedTask[] | null> {
+export async function machineTasks(
+  entry: MachineEntry,
+  signal?: AbortSignal,
+  fields?: readonly string[],
+): Promise<SerializedTask[] | null> {
+  if (knownUnreachable(entry)) return null
   const socketPath = await machineDaemonSocket(entry, signal)
   if (!socketPath || signal?.aborted) return null
   const client = new RoveDaemonClient(socketPath)
   signal?.addEventListener("abort", () => client.close(), { once: true })
   try {
-    const res = await client.request<{ tasks?: SerializedTask[] }>("task.list")
+    const res = await client.request<{ tasks?: SerializedTask[] }>("task.list", fields && { fields })
     return res.tasks ?? []
   } catch {
     return null
@@ -138,6 +151,7 @@ export const AUTO_MACHINE = "auto"
 const LOCAL_HEAD_START = 0.25
 
 export async function machineLoad(entry: MachineEntry, signal?: AbortSignal): Promise<number | null> {
+  if (knownUnreachable(entry)) return null
   const socketPath = await machineDaemonSocket(entry, signal)
   if (!socketPath || signal?.aborted) return null
   const client = new RoveDaemonClient(socketPath)
@@ -240,7 +254,9 @@ export async function routeTarget(args: {
   if (args.machine === LOCAL_MACHINE || !args.taskId) return null
   const machines = dedupeMachines(listMachines())
   if (machines.length === 0 || (await args.isLocalTask(args.taskId))) return null
-  const answers = await Promise.all(machines.map((entry) => withinDeadline((signal) => machineTasks(entry, signal))))
+  const answers = await Promise.all(
+    machines.map((entry) => withinDeadline((signal) => machineTasks(entry, signal, ["id"]))),
+  )
   return machines.find((_, i) => answers[i]?.some((task) => task.id === args.taskId)) ?? null
 }
 
