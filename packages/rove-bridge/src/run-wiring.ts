@@ -410,6 +410,7 @@ export function buildBridgeDeps(input: BuildBridgeDepsInput) {
     newDeviceName: () => phoneDeviceName(devicesPath, new Date()),
     interactive: process.stdin.isTTY === true && process.stdout.isTTY === true,
     log: (line) => console.log(line),
+    onChange: () => sockets.broadcast(pushEvent("pairing", {})),
   })
   const deps: BridgeDeps = {
     token: sharedToken,

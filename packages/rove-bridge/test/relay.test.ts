@@ -146,7 +146,11 @@ describe("two rove --web on one computer", () => {
 
     expect((await page.call("phone.pair")).result).toEqual(minted)
     gate.claim("0123456789abcdef0123456789abcdef", { name: "studio" })
-    const { pending } = (await page.call("pairing.pending")).result as { pending: { id: string }[] }
+    const { pending, pushed } = (await page.call("pairing.pending")).result as {
+      pending: { id: string }[]
+      pushed: boolean
+    }
+    expect(pushed).toBe(false)
     expect(pending.length).toBe(1)
     expect((await page.call("pairing.decide", { id: pending[0]?.id, allow: true })).result).toEqual({ decided: true })
     expect(gate.list()).toEqual([])

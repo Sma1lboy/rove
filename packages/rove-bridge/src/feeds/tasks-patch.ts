@@ -11,6 +11,7 @@ export interface TasksPatch {
   readonly rev: number
   readonly tasks?: RowsPatch
   readonly archived?: RowsPatch
+  readonly archivedKey?: string
   readonly attention?: TasksPayload["attention"]
   readonly gates?: TasksPayload["gates"]
   readonly inboxChannels?: TasksPayload["inboxChannels"]
@@ -49,6 +50,10 @@ export function indexPayload(payload: TasksPayload): PayloadIndex {
   }
 }
 
+/** Names the exact archived rows; "" for none, so a client can tell "none" from "not sent yet". */
+export const archivedKeyOf = ({ archived }: PayloadIndex): string =>
+  archived.keys.size === 0 ? "" : Bun.hash([...archived.keys.values()].join("\n")).toString(36)
+
 function diffRows(before: Section, after: Section, rows: readonly TaskRow[]): RowsPatch | undefined {
   const upsert = rows.filter((row) => before.keys.get(row.id) !== after.keys.get(row.id))
   const remove = [...before.keys.keys()].filter((id) => !after.keys.has(id))
@@ -73,7 +78,7 @@ export function diffPayload(
     from,
     rev: from + 1,
     ...(tasks ? { tasks } : {}),
-    ...(archived ? { archived } : {}),
+    ...(archived ? { archived, archivedKey: archivedKeyOf(after) } : {}),
     ...(attention ? { attention: payload.attention } : {}),
     ...(gates ? { gates: payload.gates ?? [] } : {}),
     ...(inboxChannels ? { inboxChannels: payload.inboxChannels ?? [] } : {}),
@@ -90,11 +95,13 @@ function applyRows(rows: readonly TaskRow[], patch: RowsPatch | undefined): read
 }
 
 export function applyTasksPatch(base: TasksPayload, patch: TasksPatch): TasksPayload {
+  const awaitingArchived = !!base.archivedKey && !base.archived
   return {
     ...base,
     rev: patch.rev,
     tasks: applyRows(base.tasks, patch.tasks),
-    ...(patch.archived ? { archived: applyRows(base.archived ?? [], patch.archived) } : {}),
+    ...(patch.archived && !awaitingArchived ? { archived: applyRows(base.archived ?? [], patch.archived) } : {}),
+    ...(patch.archivedKey !== undefined ? { archivedKey: patch.archivedKey } : {}),
     ...(patch.attention ? { attention: patch.attention } : {}),
     ...(patch.gates ? { gates: patch.gates } : {}),
     ...(patch.inboxChannels ? { inboxChannels: patch.inboxChannels } : {}),

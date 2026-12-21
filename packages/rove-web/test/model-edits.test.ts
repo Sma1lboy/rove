@@ -134,7 +134,7 @@ test("a closed tab leaves the strip on the click, and comes back if the close wa
 
 test("a patch changes the rows it names; one that starts from another revision asks for the list again", async () => {
   const { model, calls, push } = modelHarness()
-  expect(calls[0].args).toEqual({ patches: true })
+  expect(calls[0].args).toEqual({ patches: true, archived: "later" })
   calls[0].resolve({
     rev: 4,
     tasks: [
@@ -158,6 +158,43 @@ test("a patch changes the rows it names; one that starts from another revision a
   again[1].resolve({ rev: 7, tasks: [{ id: "B", title: "renamed" }], attention: [] })
   await flush()
   expect(model.tasks.get()?.tasks.map((task) => task.id)).toEqual(["B"])
+})
+
+test("archived rows arrive after the live ones, survive a patch that lands in between, and are not read again on reconnect", async () => {
+  const { model, calls, push } = modelHarness()
+  const reads = () => calls.filter((call) => call.op === "tasks.archived")
+  calls[0].resolve({ rev: 1, archivedKey: "k1", tasks: [{ id: "L" }], attention: [] })
+  await flush()
+  expect(model.tasks.get()?.tasks.map((task) => task.id)).toEqual(["L"])
+  expect(reads()).toHaveLength(1)
+
+  const archived = { upsert: [{ id: "B" }], remove: [], order: ["A", "B"] }
+  push("tasks.patch", { from: 1, rev: 2, archived, archivedKey: "k2" })
+  reads()[0]?.resolve({ archivedKey: "k1", archived: [{ id: "A" }] })
+  await flush()
+  expect(reads()).toHaveLength(2)
+  reads()[1]?.resolve({ archivedKey: "k2", archived: [{ id: "A" }, { id: "B" }] })
+  await flush()
+  expect(model.tasks.get()?.archived?.map((task) => task.id)).toEqual(["A", "B"])
+
+  push("tasks.patch", { from: 99, rev: 100 })
+  calls
+    .filter((call) => call.op === "tasks.subscribe")[1]
+    ?.resolve({ rev: 100, archivedKey: "k2", tasks: [{ id: "L" }], attention: [] })
+  await flush()
+  expect(model.tasks.get()?.archived?.map((task) => task.id)).toEqual(["A", "B"])
+  expect(reads()).toHaveLength(2)
+})
+
+test("an open archived session is not drawn as missing while its row is on the way", async () => {
+  const { model, calls } = modelHarness()
+  model.selection.set({ taskId: "A", tabId: null })
+  calls[0].resolve({ rev: 1, archivedKey: "k1", tasks: [{ id: "L" }], attention: [] })
+  await flush()
+  expect(model.tasks.get()).toBeNull()
+  calls.find((call) => call.op === "tasks.archived")?.resolve({ archivedKey: "k1", archived: [{ id: "A" }] })
+  await flush()
+  expect(model.tasks.get()?.archived?.map((task) => task.id)).toEqual(["A"])
 })
 
 test("archiving or deleting a project's first row keeps the project in place before the daemon answers", async () => {

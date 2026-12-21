@@ -126,12 +126,15 @@ export function pairingOp(
 ): unknown {
   const phone = credential.startsWith(PHONE_PREFIX)
   const holder = phone ? null : deps.relayHolder?.()
+  // Its pushes reach its own clients, not ours: `pushed: false` keeps ours polling.
+  if (holder && op === "pairing.pending")
+    return holder(op, a).then((reply) => ({ ...(reply as object), pushed: false }))
   if (holder) return holder(op, a)
   if (op === "phone.pair") {
     if (!deps.pairPhone) throw new BridgeError("UNSUPPORTED", "this bridge cannot pair a phone")
     return deps.pairPhone()
   }
-  if (op === "pairing.pending") return { pending: phone ? [] : (deps.pairingGate?.list() ?? []) }
+  if (op === "pairing.pending") return { pending: phone ? [] : (deps.pairingGate?.list() ?? []), pushed: true }
   if (phone) throw new BridgeError("FORBIDDEN", "a paired device cannot allow another one: answer at the computer")
   return { decided: deps.pairingGate?.decide(str(a, "id"), a.allow === true) ?? false }
 }

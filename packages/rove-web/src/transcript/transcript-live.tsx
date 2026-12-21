@@ -207,7 +207,12 @@ export function useLiveChat(o: {
     !transcript.ended.has(last.callId) &&
     !transcript.failed.has(last.callId)
   const labelsKey = useSelector(model.tasks, (rows) =>
-    open ? (rows?.tasks.map((row) => `${row.id}:${row.label}`).join("|") ?? "") : "",
+    open
+      ? (rows?.tasks
+          .map((row) => `${row.id}:${row.label}`)
+          .sort()
+          .join("|") ?? "")
+      : "",
   )
   const brief = useMemo(
     () =>

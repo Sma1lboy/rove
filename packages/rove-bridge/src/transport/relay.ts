@@ -14,7 +14,7 @@ import {
 } from "../auth/auth.ts"
 import type { CredentialSockets } from "../auth/credential-sockets.ts"
 import { loginDeviceName } from "../auth/web-login.ts"
-import { BridgeError, roveAppOf } from "./protocol.ts"
+import { BridgeError, pushEvent, roveAppOf } from "./protocol.ts"
 import { type BridgeDeps, startBridgeServer } from "./server.ts"
 
 export function startRelay(
@@ -163,9 +163,11 @@ export function pairedPhones(
   sockets: CredentialSockets,
   onRevoked?: (device: string) => void,
 ): NonNullable<BridgeDeps["phones"]> {
+  const changed = () => sockets.broadcast(pushEvent("phones", {}))
   return {
     seen: (credential, userAgent) => {
       noteDeviceSeen(devicesPath, credential, userAgent)
+      if (credential.startsWith(PHONE_PREFIX)) queueMicrotask(changed)
       const deviceId = roveAppOf(userAgent)?.deviceId
       const self = listDevices(devicesPath).find((d) => d.name === credential)
       if (!deviceId || !self || !credential.startsWith(PHONE_PREFIX)) return
@@ -195,6 +197,7 @@ export function pairedPhones(
       if (!device.startsWith(PHONE_PREFIX) || !revokeDevice(devicesPath, device)) return false
       sockets.closeCredential(device, "unpaired")
       onRevoked?.(device)
+      changed()
       return true
     },
   }

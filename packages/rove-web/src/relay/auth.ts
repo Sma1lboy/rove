@@ -1,3 +1,4 @@
+import { clearArchived } from "../shell/boot/archived-rows.ts"
 import { clearBootSnapshot, currentHost } from "../shell/boot/boot-cache.ts"
 
 const STORAGE_KEY = "rove.bridge.token"
@@ -56,4 +57,5 @@ export function forgetToken(): void {
     }
   } catch {}
   clearBootSnapshot()
+  clearArchived()
 }

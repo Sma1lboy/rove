@@ -4,6 +4,18 @@ import { type Mode, resolveMode, themeFor } from "../settings/prefs-theme.ts"
 import { usePrefs } from "../settings/prefs.ts"
 import { createStore, useStore } from "../store.ts"
 
+const MAX_IDS = 500
+
+/** Only the open session shows its color; the bridge refuses more than MAX_IDS ids, so archived ones stay out. */
+export function colorIdsMissing(
+  live: readonly { readonly id: string }[],
+  open: string | null,
+  have: Readonly<Record<string, string>>,
+): string[] {
+  const ids = new Set([...(open ? [open] : []), ...live.map((task) => task.id)])
+  return [...ids].filter((id) => !(id in have)).slice(0, MAX_IDS)
+}
+
 const colors = createStore<Readonly<Record<string, string>>>({})
 let computedFor = ""
 
@@ -40,10 +52,7 @@ export function useTaskColorFeed(model: AppModel): void {
       colors.set({})
     }
     const fetchMissing = () => {
-      const have = colors.get()
-      const payload = model.tasks.get()
-      const rows = [...(payload?.tasks ?? []), ...(payload?.archived ?? [])]
-      const ids = rows.map((task) => task.id).filter((id) => !(id in have))
+      const ids = colorIdsMissing(model.tasks.get()?.tasks ?? [], model.selection.get().taskId, colors.get())
       if (ids.length === 0) return
       void model.client
         .request<{ colors: Record<string, string> }>("theme.taskColors", {
@@ -57,7 +66,10 @@ export function useTaskColorFeed(model: AppModel): void {
         .catch(() => undefined)
     }
     fetchMissing()
-    return model.tasks.subscribe(fetchMissing)
+    const offs = [model.tasks.subscribe(fetchMissing), model.selection.subscribe(fetchMissing)]
+    return () => {
+      for (const off of offs) off()
+    }
   }, [model, mode, state.loaded, state.prefs.taskColors, theme])
 }
 

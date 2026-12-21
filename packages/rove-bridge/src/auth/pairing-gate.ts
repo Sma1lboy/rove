@@ -40,6 +40,8 @@ interface PairingGateOpts {
   newDeviceName: () => string
   interactive: boolean
   log: (line: string) => void
+  /** The waiting list may read differently now. */
+  onChange?: () => void
   now?: () => Date
 }
 
@@ -121,6 +123,7 @@ function decideEntry(state: GateState, id: string, allow: boolean): boolean {
     entry.outcome = { state: "denied" }
   }
   state.prompts.get(id)?.abort()
+  state.opts.onChange?.()
   state.opts.log(allow ? "  ✓ allowed" : "  ✗ not allowed")
   return true
 }
@@ -173,8 +176,11 @@ function openEntry(
   entry.located = where?.().then((at) => {
     entry.ip = clean(at.ip, 45)
     entry.place = clean(at.place, 60)
+    state.opts.onChange?.()
   })
   state.entries.set(id, entry)
+  state.opts.onChange?.()
+  setTimeout(() => state.opts.onChange?.(), state.opts.pairWithinMs + 1000).unref?.()
   state.queue = state.queue.then(() => askEntry(state, id)).catch(() => {})
   return entry
 }

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { applyTasksPatch, diffPayload, indexPayload } from "../src/feeds/tasks-patch.ts"
+import { applyTasksPatch, archivedKeyOf, diffPayload, indexPayload } from "../src/feeds/tasks-patch.ts"
 import type { TaskRow, TasksPayload } from "../src/transport/protocol.ts"
 
 const row = (id: string, more: Record<string, unknown> = {}) => ({ id, title: id, ...more }) as unknown as TaskRow
@@ -26,7 +26,7 @@ test("adds, removes, moves, an archive and an inbox change all survive the round
   const patch = patchOf(before, after)
   expect(patch?.tasks?.order).toEqual(["c", "a", "d"])
   const applied = applyTasksPatch(before, patch as never)
-  expect(applied).toEqual({ ...after, rev: 2 })
+  expect(applied).toEqual({ ...after, rev: 2, archivedKey: archivedKeyOf(indexPayload(after)) })
 })
 
 test("a clock that only ticked is no change", () => {
