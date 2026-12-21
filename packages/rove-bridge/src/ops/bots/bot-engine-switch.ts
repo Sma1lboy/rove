@@ -1,5 +1,5 @@
 import { stat } from "node:fs/promises"
-import { OLD_CONVERSATION } from "@sma1lboy/rove-api/cli/api/handoff-replace.ts"
+import { OLD_CONVERSATION } from "@sma1lboy/rove-api/cli/api/tabs/handoff-replace.ts"
 import {
   type ChainPos,
   type ChainSegment,
@@ -12,11 +12,11 @@ import {
 } from "@sma1lboy/rove-core/bots/chat-chain.ts"
 import { botEngine, ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
 import { type BotRecord, botHome, getBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
+import { engineResumeArgv, sessionProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { MAGPIE_ENGINE } from "@sma1lboy/rove-core/engine/core/magpie-bot.ts"
 import { magpieSessions } from "@sma1lboy/rove-core/engine/core/magpie-sessions.ts"
-import { engineResumeArgv, sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { protocolEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { type HeadlessLive, headlessLivePath, readHeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
-import { MAGPIE_ENGINE } from "@sma1lboy/rove-core/engine/magpie-bot.ts"
-import { protocolEntry } from "@sma1lboy/rove-core/engine/registry.ts"
 import { patchSeededTab, readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { invalidateBotsCache } from "../../feeds/bot-cache.ts"

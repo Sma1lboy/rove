@@ -1,4 +1,4 @@
-import { parseModManifest } from "@sma1lboy/rove-daemon/mods/manifest"
+import { parseModManifest } from "@sma1lboy/rove-daemon/mods/manifest.ts"
 import { describe, expect, it } from "vitest"
 
 const WIDGET = `id = "you.todo"

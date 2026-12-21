@@ -1,9 +1,9 @@
-import type { DetectDeps } from "@sma1lboy/rove-core/engine/account-detect.ts"
+import type { DetectDeps } from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
 import {
   detectEngineStatus,
   detectEngineStatuses,
   probeLaunchBinary,
-} from "@sma1lboy/rove-core/engine/engine-status.ts"
+} from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
 import { describe, expect, it } from "vitest"
 
 function accountDeps(over: Partial<DetectDeps> = {}): DetectDeps {

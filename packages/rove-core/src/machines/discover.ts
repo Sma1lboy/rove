@@ -14,7 +14,7 @@ import {
   windowsNoRoveMessage,
   windowsRoveCommand,
 } from "@sma1lboy/rove-core/machines/windows-remote.ts"
-import { PRE_RENAME_VERSION_KEY } from "@sma1lboy/rove-daemon/daemon/pre-rename-runtime"
+import { PRE_RENAME_VERSION_KEY } from "@sma1lboy/rove-daemon/daemon/infra/pre-rename-runtime.ts"
 import { type SshFailureKind, classifySshFailure, sshFailureRemedy } from "./ssh-failure.ts"
 
 export interface RemoteDaemonStatus {

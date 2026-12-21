@@ -1,4 +1,4 @@
-import { modRailRows } from "@sma1lboy/rove-core/lib/mods-core.ts"
+import { modRailRows } from "@sma1lboy/rove-core/lib/pure/mods-core.ts"
 import type { IconName } from "@sma1lboy/rove-ui/icon.tsx"
 import { Suspense, memo } from "react"
 import { t } from "../i18n/index.ts"

@@ -1,7 +1,11 @@
 /** @jsxImportSource @opentui/react */
 
 import type { TextareaRenderable } from "@opentui/core"
-import { asAttachmentPaths, attachmentLabel, captureClipboardAttachment } from "@sma1lboy/rove-core/lib/attachments.ts"
+import {
+  asAttachmentPaths,
+  attachmentLabel,
+  captureClipboardAttachment,
+} from "@sma1lboy/rove-core/lib/node/attachments.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { nextVendorWithin } from "@sma1lboy/rove-core/types/vendor.ts"
 import { useRef, useState } from "react"

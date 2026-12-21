@@ -1,4 +1,4 @@
-import { type ActivityEntry, buildContext } from "@sma1lboy/rove-api/cli/api/context-view.ts"
+import { type ActivityEntry, buildContext } from "@sma1lboy/rove-api/cli/api/tabs/context-view.ts"
 import {
   type RowTokenMap,
   type WorktreeChangesMap,
@@ -6,19 +6,19 @@ import {
 } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { prChip } from "@sma1lboy/rove-client/sidebar/row-chips.ts"
 import { BOT_CONNECTOR } from "@sma1lboy/rove-core/bots/store.ts"
+import { MAGPIE_ENGINE } from "@sma1lboy/rove-core/engine/core/magpie.ts"
+import { engineEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { HEADLESS_SUBCOMMAND } from "@sma1lboy/rove-core/engine/headless/live.ts"
-import { parseEngineCommand } from "@sma1lboy/rove-core/engine/interactive-command.ts"
-import { MAGPIE_ENGINE } from "@sma1lboy/rove-core/engine/magpie.ts"
-import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
+import { parseEngineCommand } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import {
   type AttentionInboxItem,
   type TaskPRStatus,
   attentionInboxItemKey,
-} from "@sma1lboy/rove-daemon/daemon/contracts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { type TaskStatus, tabStatus, taskStatus } from "@sma1lboy/rove-daemon/daemon/row-status"
-import { rollupPr } from "@sma1lboy/rove-daemon/task-tree"
-import { workspaceCapabilities } from "@sma1lboy/rove-daemon/workspace"
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { type TaskStatus, tabStatus, taskStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
+import { rollupPr } from "@sma1lboy/rove-daemon/task-tree.ts"
+import { workspaceCapabilities } from "@sma1lboy/rove-daemon/workspace.ts"
 import type { EngineRow } from "../rove-ops.ts"
 import type {
   AttentionRow,

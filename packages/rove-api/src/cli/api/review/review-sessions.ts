@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto"
 import { setTimeout as delay } from "node:timers/promises"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import { resolveCommandProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { withEngineHostedArgs, withEngineModel } from "@sma1lboy/rove-core/engine/interactive-command.ts"
-import { quoteShellArgv } from "@sma1lboy/rove-core/lib/shell-command.ts"
+import { resolveCommandProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { withEngineHostedArgs, withEngineModel } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
+import { quoteShellArgv } from "@sma1lboy/rove-core/lib/pure/shell-command.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import {
   type ReviewSession,

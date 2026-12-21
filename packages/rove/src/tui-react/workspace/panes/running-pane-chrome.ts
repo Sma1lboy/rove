@@ -1,6 +1,6 @@
 import { type OptimizedBuffer, type RGBA, type Renderable, TargetChannel } from "@opentui/core"
-import { charWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
-import { truncateEndCells } from "@sma1lboy/rove-core/lib/truncate.ts"
+import { charWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
+import { truncateEndCells } from "@sma1lboy/rove-core/lib/pure/display/truncate.ts"
 import { flowInk, flowPalette, flowPhase, perimeter } from "../../../tui/lib/border-flow"
 import { mixInk } from "../../../tui/lib/breathe"
 

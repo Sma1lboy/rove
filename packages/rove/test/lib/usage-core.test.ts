@@ -1,5 +1,5 @@
-import { displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
-import { ratioBar } from "@sma1lboy/rove-core/lib/progress-bar.ts"
+import { displayWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
+import { ratioBar } from "@sma1lboy/rove-core/lib/pure/display/progress-bar.ts"
 import {
   type FooterChipsView,
   USAGE_BAR_WIDTH,
@@ -10,7 +10,7 @@ import {
   quotaGroups,
   usageChipsBudget,
   usageRows,
-} from "@sma1lboy/rove-core/lib/usage-core.ts"
+} from "@sma1lboy/rove-core/lib/pure/display/usage-core.ts"
 import { describe, expect, it } from "vitest"
 
 const NOW = Date.parse("2026-07-27T12:00:00.000Z")

@@ -1,8 +1,8 @@
-import type { Issue } from "@sma1lboy/rove-daemon/daemon/issues-store"
+import type { Issue } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 import {
   issueProjectPrompt as buildIssueProjectPrompt,
   issueWorktreePrompt as buildIssueWorktreePrompt,
-} from "@sma1lboy/rove-daemon/prompts/issue-prompts"
+} from "@sma1lboy/rove-daemon/prompts/issue-prompts.ts"
 import { ROVE_PRODUCT_NAME } from "../product.ts"
 
 export { nextPlaceholderIndex, withImagePlaceholders } from "../lib/pure/attachment-placeholders.ts"

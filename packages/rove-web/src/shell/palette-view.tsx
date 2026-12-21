@@ -1,5 +1,5 @@
 import { matchesHelpAction } from "@sma1lboy/rove-client/keys/help-groups.ts"
-import { fuzzyMatch } from "@sma1lboy/rove-core/lib/fuzzy.ts"
+import { fuzzyMatch } from "@sma1lboy/rove-core/lib/pure/display/fuzzy.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { useEffect, useId, useMemo, useRef, useState } from "react"

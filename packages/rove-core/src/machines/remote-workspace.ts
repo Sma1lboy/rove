@@ -11,8 +11,8 @@ import {
   writeFileSync,
 } from "node:fs"
 import { basename, dirname, join } from "node:path"
-import { pathWithin } from "@sma1lboy/rove-daemon/path-identity"
-import { REMOTE_WORKSPACE_FILE } from "@sma1lboy/rove-daemon/repo-id"
+import { pathWithin } from "@sma1lboy/rove-daemon/path-identity.ts"
+import { REMOTE_WORKSPACE_FILE } from "@sma1lboy/rove-daemon/repo-id.ts"
 import { homeDir } from "../env.ts"
 import { runAsync } from "../lib/node/process/run-async.ts"
 import { quoteShellArg, quoteShellArgv } from "../lib/pure/shell-command.ts"

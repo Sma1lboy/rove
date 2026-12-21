@@ -1,4 +1,4 @@
-import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
+import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
 import type { ContentBlock, Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { parseJsonLine } from "../../history/file-bounds.ts"
 import type { EngineActivityDetail, EngineActivityKind } from "../../hooks/hook-events.ts"

@@ -1,4 +1,4 @@
-import { legacyAdoptedTasks } from "@sma1lboy/rove-daemon/daemon/legacy-adopted"
+import { legacyAdoptedTasks } from "@sma1lboy/rove-daemon/daemon/infra/legacy-adopted.ts"
 import { expect, it } from "vitest"
 
 const ghost = { id: "ghost", title: "agent-a1", worktreePath: "/repo/.claude/worktrees/agent-a1", status: "backlog" }

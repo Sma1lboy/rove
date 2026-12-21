@@ -1,15 +1,19 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { type TaskActivityState, isEngineActivityKind, reduceActivity } from "@sma1lboy/rove-core/engine/hook-events.ts"
-import { ROVE_HOOK_VERSION } from "@sma1lboy/rove-core/engine/json-hooks.ts"
 import {
   OpencodeFamilyHookAdapter,
   opencodeFamilyConfigDir,
   opencodeFamilyPluginPath,
   opencodeTakesDefinition,
-} from "@sma1lboy/rove-core/engine/opencode-local/hook-adapter.ts"
-import { renderOpencodePluginSource } from "@sma1lboy/rove-core/engine/opencode-local/plugin-source.ts"
+} from "@sma1lboy/rove-core/engine/adapters/opencode-local/hook-adapter.ts"
+import { renderOpencodePluginSource } from "@sma1lboy/rove-core/engine/adapters/opencode-local/plugin-source.ts"
+import {
+  type TaskActivityState,
+  isEngineActivityKind,
+  reduceActivity,
+} from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
+import { ROVE_HOOK_VERSION } from "@sma1lboy/rove-core/engine/hooks/json-hooks.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const INVOCATION = ["rove"]

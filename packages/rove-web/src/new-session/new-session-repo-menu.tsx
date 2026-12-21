@@ -1,4 +1,4 @@
-import { repoMatchRank, repoMatches } from "@sma1lboy/rove-core/lib/repo-match.ts"
+import { repoMatchRank, repoMatches } from "@sma1lboy/rove-core/lib/pure/repo-match.ts"
 import { useEffect, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"

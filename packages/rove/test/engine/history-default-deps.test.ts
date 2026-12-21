@@ -46,17 +46,17 @@ import {
   latestTranscriptMtimeForWorktree,
   listSessionFilesForWorktree,
   readHistory,
-} from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
+} from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history.ts"
 import {
   deleteHistory as codexDeleteHistory,
   findLatestRolloutForWorktree as codexFindLatestRollout,
   readHistoryWithMetrics as codexReadHistory,
-} from "@sma1lboy/rove-core/engine/codex-local/history.ts"
+} from "@sma1lboy/rove-core/engine/adapters/codex-local/history.ts"
 import {
   deleteHistory as copilotDeleteHistory,
   listSessionDirs as copilotListSessionDirs,
   latestTranscriptMtimeForWorktree as copilotMtimeForWorktree,
-} from "@sma1lboy/rove-core/engine/copilot-local/history.ts"
+} from "@sma1lboy/rove-core/engine/adapters/copilot-local/history.ts"
 
 const projectsRoot = path.join(tmpHome, ".claude", "projects")
 

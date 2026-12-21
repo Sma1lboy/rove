@@ -10,9 +10,9 @@ import {
   sidebarProjectKeyResolver,
   sidebarRepoLabel,
 } from "@sma1lboy/rove-client/sidebar/groups.ts"
-import { isUnlistedCheckout } from "@sma1lboy/rove-core/lib/worktree-only.ts"
+import { isUnlistedCheckout } from "@sma1lboy/rove-core/lib/pure/worktree-only.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
-import { workspaceBackendId } from "@sma1lboy/rove-daemon/workspace"
+import { workspaceBackendId } from "@sma1lboy/rove-daemon/workspace.ts"
 import { compareTaskGroup } from "./task-group-view"
 import { SCRATCH_SECTION_ID } from "./tree-ids"
 

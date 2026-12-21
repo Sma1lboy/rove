@@ -5,8 +5,8 @@
  * local copy host-side, which is how silent drift would sneak back in.
  */
 // Workspace devDependency on purpose: this test runs only in-repo.
-import { CHANNEL_NAMES } from "@sma1lboy/rove-daemon/daemon/channels"
-import { MOD_EVENT_NAMES as HOST_EVENT_NAMES } from "@sma1lboy/rove-daemon/mods/manifest"
+import { CHANNEL_NAMES } from "@sma1lboy/rove-daemon/daemon/contracts/channels.ts"
+import { MOD_EVENT_NAMES as HOST_EVENT_NAMES } from "@sma1lboy/rove-daemon/mods/manifest.ts"
 import { DAEMON_CHANNELS, MOD_EVENT_NAMES } from "@sma1lboy/rove-mod-sdk/contract"
 import { describe, expect, it } from "vitest"
 

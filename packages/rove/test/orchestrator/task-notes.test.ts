@@ -1,4 +1,4 @@
-import { applyTodoOps, coerceTodos, parseTodoOps, todoCount } from "@sma1lboy/rove-daemon/task-notes"
+import { applyTodoOps, coerceTodos, parseTodoOps, todoCount } from "@sma1lboy/rove-daemon/task-notes.ts"
 import { describe, expect, it } from "vitest"
 
 const list = [

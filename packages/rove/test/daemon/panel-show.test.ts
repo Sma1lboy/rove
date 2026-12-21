@@ -1,8 +1,8 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { RowStatusStore } from "@sma1lboy/rove-daemon/daemon/row-status-store"
-import type { DaemonHandlerContext } from "@sma1lboy/rove-daemon/daemon/server"
+import type { DaemonHandlerContext } from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
+import { RowStatusStore } from "@sma1lboy/rove-daemon/daemon/stores/row-status-store.ts"
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { TASK, dispatch, fakeCtx } from "./handler-test-context.ts"
 

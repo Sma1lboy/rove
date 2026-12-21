@@ -1,8 +1,8 @@
 import { readFile, stat } from "node:fs/promises"
 import { join, resolve } from "node:path"
-import { createBackgroundPoller, spawnCapture } from "@sma1lboy/rove-core/lib/background-poll.ts"
-import { readOnlyGitProcessEnv } from "@sma1lboy/rove-core/lib/git-env.ts"
-import { recordSpawn } from "@sma1lboy/rove-core/lib/spawn-profile.ts"
+import { createBackgroundPoller, spawnCapture } from "@sma1lboy/rove-core/lib/node/process/background-poll.ts"
+import { readOnlyGitProcessEnv } from "@sma1lboy/rove-core/lib/node/process/git-env.ts"
+import { recordSpawn } from "@sma1lboy/rove-core/lib/node/process/spawn-profile.ts"
 
 const BRANCH_POLL_TIMEOUT_MS = 2_000
 const BRANCH_SLOW_RETRY_MS = 30_000

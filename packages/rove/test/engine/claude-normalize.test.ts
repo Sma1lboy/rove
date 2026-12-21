@@ -1,4 +1,4 @@
-import { normalizeClaudeContent } from "@sma1lboy/rove-core/engine/claude-code-local/normalize.ts"
+import { normalizeClaudeContent } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/normalize.ts"
 import { describe, expect, it } from "vitest"
 
 describe("normalizeClaudeContent", () => {

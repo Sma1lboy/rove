@@ -2,7 +2,7 @@
 
 Open the file in the second column first. What each package is for: [ARCHITECTURE](../ARCHITECTURE.md) section 2.
 
-`rove-core`, `rove-api` and `rove-daemon` also answer to older import paths: `@sma1lboy/rove-core/engine/registry.ts` is `packages/rove-core/src/engine/core/registry.ts`. When an import path is not on disk, look it up under `exports` in that package's `package.json`.
+`rove-core`, `rove-api` and `rove-daemon` also answer to older import paths: `@sma1lboy/rove-core/engine/core/registry.ts` is `packages/rove-core/src/engine/core/registry.ts`. When an import path is not on disk, look it up under `exports` in that package's `package.json`.
 
 ## Daemon, CLI, sessions
 

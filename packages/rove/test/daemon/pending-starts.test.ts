@@ -1,11 +1,14 @@
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import type { DaemonTask } from "@sma1lboy/rove-daemon/daemon/contracts"
-import { SCHEDULE_HANDLERS } from "@sma1lboy/rove-daemon/daemon/handlers-task-schedule"
-import { PendingStartsStore } from "@sma1lboy/rove-daemon/daemon/pending-starts-store"
-import type { ApiParams } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { type ScheduledStartDeps, startScheduledStartRunner } from "@sma1lboy/rove-daemon/daemon/scheduled-start"
+import type { DaemonTask } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import type { ApiParams } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { SCHEDULE_HANDLERS } from "@sma1lboy/rove-daemon/daemon/handlers/handlers-task-schedule.ts"
+import {
+  type ScheduledStartDeps,
+  startScheduledStartRunner,
+} from "@sma1lboy/rove-daemon/daemon/quota/scheduled-start.ts"
+import { PendingStartsStore } from "@sma1lboy/rove-daemon/daemon/stores/pending-starts-store.ts"
 import { describe, expect, it, vi } from "vitest"
 
 const NOW = Date.parse("2026-11-11T09:00:00.000Z")

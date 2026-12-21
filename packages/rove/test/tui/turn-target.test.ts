@@ -1,5 +1,5 @@
-import { foregroundEngineIn, parsePsSnapshot } from "@sma1lboy/rove-core/engine/foreground.ts"
-import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
+import { engineEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import { foregroundEngineIn, parsePsSnapshot } from "@sma1lboy/rove-core/engine/session/foreground.ts"
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { describe, expect, it } from "vitest"
 import { targetFor } from "../../src/tui/workspace/turn-target"

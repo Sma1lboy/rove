@@ -1,8 +1,8 @@
 import type { TabsTransport } from "@sma1lboy/rove-client/client/remote-orchestrator-tabs.ts"
 import { type TabsState, addTab, closeTab, selectTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
-import type { SharedTabs, TabRow } from "@sma1lboy/rove-daemon/daemon/tabs-ops"
-import { diffTabs } from "@sma1lboy/rove-daemon/daemon/tabs-ops"
-import { type TabsChangedPayload, TabsStore } from "@sma1lboy/rove-daemon/daemon/tabs-store"
+import type { SharedTabs, TabRow } from "@sma1lboy/rove-daemon/daemon/stores/tabs-ops.ts"
+import { diffTabs } from "@sma1lboy/rove-daemon/daemon/stores/tabs-ops.ts"
+import { type TabsChangedPayload, TabsStore } from "@sma1lboy/rove-daemon/daemon/stores/tabs-store.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import {
   attachTabsTransport,

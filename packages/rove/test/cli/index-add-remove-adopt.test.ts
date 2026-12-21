@@ -60,7 +60,7 @@ vi.mock("@sma1lboy/rove-core/exec/keychain.ts", () => ({
   deleteKeychainPassword: fake.deleteKeychainPassword,
   isKeychainSupported: vi.fn(() => fake.keychainSupported),
 }))
-vi.mock("@sma1lboy/rove-daemon/client/daemon-process", () => ({
+vi.mock("@sma1lboy/rove-daemon/client/daemon-process.ts", () => ({
   connectIfRunning: vi.fn(async () => fake.daemonClient),
 }))
 

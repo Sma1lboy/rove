@@ -1,7 +1,7 @@
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { roveStateDir } from "@sma1lboy/rove-core/env.ts"
-import { quoteShellArg } from "@sma1lboy/rove-core/lib/shell-command.ts"
+import { quoteShellArg } from "@sma1lboy/rove-core/lib/pure/shell-command.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 
 export const TMUX_SHIM_KEY = "terminal.tmuxShim"

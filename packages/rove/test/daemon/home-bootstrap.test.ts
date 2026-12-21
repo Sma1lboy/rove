@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { startDaemonServer } from "@sma1lboy/rove-daemon/daemon/server"
+import { startDaemonServer } from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { daemonRuntime } from "../../src/core/daemon-runtime.ts"
 import { fakeOrchestrator } from "./harness.ts"

@@ -1,12 +1,12 @@
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { connectIfRunning, connectOrStartDaemon } from "@sma1lboy/rove-daemon/client/daemon-process"
+import { connectIfRunning, connectOrStartDaemon } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import type {
   ChannelName,
   ChannelPayloads,
   DaemonRequestName,
   SerializedTask,
   SubscribeRole,
-} from "@sma1lboy/rove-daemon/daemon/protocol"
+} from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 
 export interface DaemonRpc {
   request<T = unknown>(name: DaemonRequestName, payload?: unknown): Promise<T>

@@ -1,4 +1,4 @@
-import { contextChip } from "@sma1lboy/rove-core/lib/usage-core.ts"
+import { contextChip } from "@sma1lboy/rove-core/lib/pure/display/usage-core.ts"
 import { describe, expect, test } from "vitest"
 
 describe("contextChip", () => {

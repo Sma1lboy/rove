@@ -5,8 +5,8 @@ import path from "node:path"
 import { Orchestrator } from "@sma1lboy/rove-core/orchestrator/core.ts"
 import { TaskIndexStore } from "@sma1lboy/rove-core/orchestrator/index/store.ts"
 import { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
-import { serializeTask } from "@sma1lboy/rove-daemon/daemon/serialize-task"
-import { type ModEvent, ModEventReducer } from "@sma1lboy/rove-daemon/mods/events"
+import { serializeTask } from "@sma1lboy/rove-daemon/daemon/tasks/serialize-task.ts"
+import { type ModEvent, ModEventReducer } from "@sma1lboy/rove-daemon/mods/events.ts"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 
 const REPO_INIT = path.resolve(__dirname, "../orchestrator/fixtures/repo-init.sh")

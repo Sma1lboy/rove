@@ -1,5 +1,5 @@
-import { VERB_GROUP_IDS } from "@sma1lboy/rove-api/cli/api/types.ts"
-import { findVerb } from "@sma1lboy/rove-api/cli/api/verbs.ts"
+import { VERB_GROUP_IDS } from "@sma1lboy/rove-api/cli/api/verbs/types.ts"
+import { findVerb } from "@sma1lboy/rove-api/cli/api/verbs/verbs.ts"
 import { loadStateFile, updateStateFile } from "@sma1lboy/rove-core/state/store.ts"
 
 export const INBOUND_KEY = "machineInbound"

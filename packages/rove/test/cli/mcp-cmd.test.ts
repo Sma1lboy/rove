@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { PassThrough } from "node:stream"
 import { runMcpStdio } from "@sma1lboy/rove-api/cli/mcp/stdio.ts"
 import { loadMcpConfig } from "@sma1lboy/rove-core/state/mcp.ts"
-import { ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { runMcpSubcommand } from "../../src/cli/commands/mcp-cmd.ts"
 

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { readThread, threadKey, updateThread } from "@sma1lboy/rove-core/bots/chat-chain.ts"
 import { botHome, createBot, getBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
-import { encodeCwd } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
+import { encodeCwd } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history.ts"
 import { headlessLivePath } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { patchStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { terminalTabsKey } from "@sma1lboy/rove-core/state/tabs-persistence.ts"
@@ -363,9 +363,9 @@ test("a tab update the daemon drops fails the switch and puts the old engine bac
 
 test("on a 200 MB transcript the list, the handoff and a chat page each read a bounded window", async () => {
   const { truncateSync } = await import("node:fs")
-  const { protocolEntry } = await import("@sma1lboy/rove-core/engine/registry.ts")
+  const { protocolEntry } = await import("@sma1lboy/rove-core/engine/core/registry.ts")
   const { buildChainHandoff } = await import("@sma1lboy/rove-core/bots/chat-handoff.ts")
-  const { readTaskOutput } = await import("@sma1lboy/rove-api/cli/api/read-output.ts")
+  const { readTaskOutput } = await import("@sma1lboy/rove-api/cli/api/tabs/read-output.ts")
   const dir = join(home, "claude", "projects", encodeCwd(realpathSync(botHome("cody"))))
   const big = join(dir, `${S1}.jsonl`)
   truncateSync(big, 200 * 1024 * 1024)

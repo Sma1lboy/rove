@@ -1,5 +1,5 @@
 import { bindByIds } from "@sma1lboy/rove-client/keys/keybindings.ts"
-import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
+import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { SHELL_TASK_TITLE } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { initialShellTabs, openCommandTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { DEFAULT_TASK_VENDOR, type VendorId } from "@sma1lboy/rove-core/types/task.ts"

@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import path from "node:path"
-import { matchTaskByCwd, resolvePtyOwner, tasksAtWorktreePath } from "@sma1lboy/rove-daemon/daemon/cwd-task"
+import { matchTaskByCwd, resolvePtyOwner, tasksAtWorktreePath } from "@sma1lboy/rove-daemon/daemon/worktree/cwd-task.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 let prevHome: string | undefined

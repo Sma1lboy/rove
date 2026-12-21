@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { OpTable } from "../src/ops/types.ts"
 import { AUTH, TOKEN, connect, start, stopServers, upgradeStatus } from "./server-harness.ts"
 

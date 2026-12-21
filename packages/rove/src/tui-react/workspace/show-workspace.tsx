@@ -3,7 +3,7 @@
 import { existsSync } from "node:fs"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { SectionId } from "@sma1lboy/rove-client/settings/model.ts"
-import { engineLaunchArgv } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { engineLaunchArgv } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { remoteKeyForRepo } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { taskCwd, taskRepos } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"

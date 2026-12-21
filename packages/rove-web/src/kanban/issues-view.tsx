@@ -1,4 +1,4 @@
-import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
+import { relativeAge } from "@sma1lboy/rove-core/lib/pure/display/relative-time.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useMemo, useRef, useState } from "react"

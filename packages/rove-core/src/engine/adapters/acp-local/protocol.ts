@@ -1,4 +1,4 @@
-import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
+import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
 
 export const ACP_PROTOCOL_VERSION = 1
 

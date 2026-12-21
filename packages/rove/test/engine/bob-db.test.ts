@@ -1,8 +1,8 @@
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { bobQuery } from "@sma1lboy/rove-core/engine/bob-local/db.ts"
-import { bobDbPath } from "@sma1lboy/rove-core/engine/vendor-home.ts"
+import { bobQuery } from "@sma1lboy/rove-core/engine/adapters/bob-local/db.ts"
+import { bobDbPath } from "@sma1lboy/rove-core/engine/core/vendor-home.ts"
 import { describe, expect, it } from "vitest"
 
 function fixture() {

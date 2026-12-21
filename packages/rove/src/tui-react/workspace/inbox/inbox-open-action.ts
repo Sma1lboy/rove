@@ -1,5 +1,5 @@
 import type { AttentionInboxItem, RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { attentionInboxItemKey } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { attentionInboxItemKey } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { notifyInboxRpcFailure } from "./inbox-rpc-errors"
 
 type InboxOpenRpc = Pick<RemoteOrchestrator, "updateAttention">

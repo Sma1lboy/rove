@@ -3,15 +3,15 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { delimiter, dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import {
   type NodePtyHostResolution,
   bundleWithBun,
   resolveNodeBinary,
   resolveNodePtyHostSpawn,
-} from "@sma1lboy/rove-daemon/client/pty-process"
-import { defaultPtyHostSocketPath } from "@sma1lboy/rove-daemon/daemon/paths"
-import { startPtyHostServer } from "@sma1lboy/rove-daemon/daemon/pty-server"
+} from "@sma1lboy/rove-daemon/client/pty-process.ts"
+import { defaultPtyHostSocketPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import { startPtyHostServer } from "@sma1lboy/rove-daemon/daemon/pty/pty-server.ts"
 import { describe, expect, test } from "vitest"
 
 const DIR = "/pkg/src/client"

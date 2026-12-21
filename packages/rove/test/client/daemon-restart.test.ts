@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { restartDaemon, systemdUnitOf, tryAcquireSpawnLock } from "@sma1lboy/rove-daemon/client/daemon-process"
+import { restartDaemon, systemdUnitOf, tryAcquireSpawnLock } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
 import { describe, expect, it } from "vitest"
 
 describe("restartDaemon", () => {

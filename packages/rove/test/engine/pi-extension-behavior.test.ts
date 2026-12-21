@@ -1,5 +1,5 @@
-import { ROVE_HOOK_VERSION } from "@sma1lboy/rove-core/engine/json-hooks.ts"
-import { renderPiExtensionSource } from "@sma1lboy/rove-core/engine/pi-local/extension-source.ts"
+import { renderPiExtensionSource } from "@sma1lboy/rove-core/engine/adapters/pi-local/extension-source.ts"
+import { ROVE_HOOK_VERSION } from "@sma1lboy/rove-core/engine/hooks/json-hooks.ts"
 import { describe, expect, it } from "vitest"
 
 interface ExecCall {

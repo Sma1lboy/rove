@@ -1,5 +1,5 @@
 import { type MachineEntry, dedupeMachines, listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { MACHINE_LIST_DEADLINE_MS, withinDeadline } from "./deadline.ts"
 
 export { MACHINE_LIST_DEADLINE_MS, withinDeadline }

@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
-import { expandTilde } from "@sma1lboy/rove-core/lib/path-home.ts"
+import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
 import {
   DELIVERY_OUTCOMES,
   DELIVERY_SUMMARY_MAX_CHARS,
   MAX_DELIVERIES_PER_TASK,
-} from "@sma1lboy/rove-daemon/daemon/contracts"
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { assertNotEmptyDoneReport } from "../review/empty-success-guard.ts"
 import { F } from "../verbs/flags.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "../verbs/types.ts"

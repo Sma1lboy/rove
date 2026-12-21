@@ -1,16 +1,16 @@
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { runAutomationOnce, sweepAutomations } from "@sma1lboy/rove-daemon/daemon/automation-runner"
-import { AutomationsStore } from "@sma1lboy/rove-daemon/daemon/automations-store"
-import type { DaemonRequestName } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { scheduleQuotaResume } from "@sma1lboy/rove-daemon/daemon/quota-resume"
-import type { QuotaUsageCache } from "@sma1lboy/rove-daemon/daemon/quota-usage-cache"
+import { runAutomationOnce, sweepAutomations } from "@sma1lboy/rove-daemon/daemon/automations/automation-runner.ts"
+import { AutomationsStore } from "@sma1lboy/rove-daemon/daemon/automations/automations-store.ts"
+import type { DaemonRequestName } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { scheduleQuotaResume } from "@sma1lboy/rove-daemon/daemon/quota/quota-resume.ts"
+import type { QuotaUsageCache } from "@sma1lboy/rove-daemon/daemon/quota/quota-usage-cache.ts"
 import {
   type DaemonHandlerContext,
   createDaemonHandlerRegistry,
   dispatchDaemonRequest,
-} from "@sma1lboy/rove-daemon/daemon/server"
+} from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
 import { describe, expect, it } from "vitest"
 import { fakeDeliveries } from "./automation-runner-fixtures.ts"
 import { fakeCtx } from "./handler-test-context.ts"

@@ -1,9 +1,9 @@
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { type Dispatcher, ownSession } from "@sma1lboy/rove-core/client/dispatch-provenance.ts"
-import { roveApiInvocation } from "@sma1lboy/rove-core/engine/interactive-command.ts"
+import { roveApiInvocation } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { ptyScopeOf } from "../tabs/pty-scope.ts"
 import { ApiError, type ApiRuntime } from "../verbs/types.ts"
 

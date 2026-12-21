@@ -1,6 +1,6 @@
 import type { Orchestrator } from "@sma1lboy/rove-core/orchestrator/core.ts"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process"
+import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 
 export async function openLocalOrchestrator(): Promise<Orchestrator> {
   const { TaskIndexStore } = await import("@sma1lboy/rove-core/orchestrator/index/store.ts")

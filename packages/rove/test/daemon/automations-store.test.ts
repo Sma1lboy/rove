@@ -1,8 +1,8 @@
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { AutomationsStore, pruneRuns } from "@sma1lboy/rove-daemon/daemon/automations-store"
-import type { AutomationRun } from "@sma1lboy/rove-daemon/daemon/contracts"
+import { AutomationsStore, pruneRuns } from "@sma1lboy/rove-daemon/daemon/automations/automations-store.ts"
+import type { AutomationRun } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { afterEach, describe, expect, it } from "vitest"
 
 const NOW = new Date(2026, 6, 31, 10, 0, 0).getTime()

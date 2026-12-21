@@ -1,5 +1,5 @@
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
-import { parseFlags } from "@sma1lboy/rove-api/cli/api/flags.ts"
+import { parseFlags } from "@sma1lboy/rove-api/cli/api/verbs/flags.ts"
 import { describe, expect, it } from "vitest"
 import { FakeClient, expectApiError, stubRuntime } from "./api-handler-fixtures.ts"
 

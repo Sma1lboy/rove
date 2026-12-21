@@ -1,4 +1,4 @@
-import { isDiskFull } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { isDiskFull } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { EMPTY_NOTE } from "@sma1lboy/rove-ui/popover-recipes.ts"

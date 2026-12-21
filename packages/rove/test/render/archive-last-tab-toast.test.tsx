@@ -6,7 +6,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { generalRows, rowIndex } from "@sma1lboy/rove-client/settings/model.ts"
-import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
+import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import {
   ARCHIVE_ON_LAST_TAB_CLOSE_KEY,
   shouldArchiveOnLastTabClose,

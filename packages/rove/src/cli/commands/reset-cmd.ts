@@ -3,18 +3,18 @@ import { unlink } from "node:fs/promises"
 import { join } from "node:path"
 import { createInterface } from "node:readline"
 import { kvStatePath, legacyRoveKvStatePath, legacyRoveStateDir, roveStateDir } from "@sma1lboy/rove-core/env.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { drainWorktreePool, listPoolEntries } from "@sma1lboy/rove-core/orchestrator/worktree/pool.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
-import { stopDaemonProcess } from "@sma1lboy/rove-daemon/daemon/lifecycle"
 import {
   defaultDaemonPidPath,
   defaultDaemonSocketPath,
   defaultPtyFreezeDir,
   defaultPtyHostPidPath,
   defaultPtyHostSocketPath,
-} from "@sma1lboy/rove-daemon/daemon/paths"
-import { clearFrozenSessions } from "@sma1lboy/rove-daemon/daemon/pty-freeze-store"
+} from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import { clearFrozenSessions } from "@sma1lboy/rove-daemon/daemon/pty/pty-freeze-store.ts"
+import { stopDaemonProcess } from "@sma1lboy/rove-daemon/daemon/runtime/lifecycle.ts"
 import { stopLegacyTmux } from "../doctor/legacy-tmux.ts"
 import { stampResetGate } from "../reset-gate.ts"
 import { taskCount } from "../runtime/state-file-peek.ts"

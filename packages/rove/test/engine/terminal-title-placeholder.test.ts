@@ -1,4 +1,4 @@
-import { engineSessionIdFromTitle, isEnginePlaceholderTitle } from "@sma1lboy/rove-core/engine/registry.ts"
+import { engineSessionIdFromTitle, isEnginePlaceholderTitle } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { describe, expect, it } from "vitest"
 
 const CODEX_THREAD_TITLE = "01a00ee9-f0e9-7503-a11c-83b4eface0f6"

@@ -1,4 +1,8 @@
-import type { EngineQuotaAccount, EngineQuotaUsage, EngineQuotaWindow } from "@sma1lboy/rove-daemon/daemon/contracts"
+import type {
+  EngineQuotaAccount,
+  EngineQuotaUsage,
+  EngineQuotaWindow,
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import type { ContentBlock } from "./content"
 import type { EngineTerminalPresentation } from "./terminal-presentation"
 

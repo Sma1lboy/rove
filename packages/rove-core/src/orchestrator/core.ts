@@ -1,4 +1,4 @@
-import { type ReadableState, type StateCell, createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
+import { type ReadableState, type StateCell, createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import { gitRepoOf, pickRepos } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { PLACEHOLDER_TASK_TITLE } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import type {
@@ -9,9 +9,13 @@ import type {
   TaskWorkerReport,
   VendorId,
 } from "@sma1lboy/rove-core/types/task.ts"
-import type { MigratedChildInput } from "@sma1lboy/rove-daemon/daemon/child-contracts"
-import type { LandPreflightResult, ReparentResult, TaskPtyAlias } from "@sma1lboy/rove-daemon/daemon/contracts"
-import { samePath } from "@sma1lboy/rove-daemon/path-identity"
+import type { MigratedChildInput } from "@sma1lboy/rove-daemon/daemon/contracts/child-contracts.ts"
+import type {
+  LandPreflightResult,
+  ReparentResult,
+  TaskPtyAlias,
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { readLastActiveTaskId, writeLastActiveTaskId } from "../state/last-active.ts"
 import type { AdoptableWorktree } from "../types/worktree.ts"
 import { WorkspaceCheckpoints } from "./checkpoints.ts"

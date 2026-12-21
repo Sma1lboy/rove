@@ -2,7 +2,11 @@ import { spawnSync } from "node:child_process"
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { keepSharedRoveCliShim, roveCliShimDir, roveCliShimExport } from "@sma1lboy/rove-core/engine/rove-cli-shim.ts"
+import {
+  keepSharedRoveCliShim,
+  roveCliShimDir,
+  roveCliShimExport,
+} from "@sma1lboy/rove-core/engine/core/rove-cli-shim.ts"
 import { afterEach, describe, expect, test, vi } from "vitest"
 
 afterEach(() => {

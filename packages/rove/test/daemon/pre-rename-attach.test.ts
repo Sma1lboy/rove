@@ -1,10 +1,10 @@
 import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { defaultPtyHostSocketPath, windowsPipePath } from "@sma1lboy/rove-daemon/daemon/paths"
-import { preRenameRuntimePaths, preRenameStateDir } from "@sma1lboy/rove-daemon/daemon/pre-rename-runtime"
-import { startPtyHostServer } from "@sma1lboy/rove-daemon/daemon/pty-server"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { defaultPtyHostSocketPath, windowsPipePath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import { preRenameRuntimePaths, preRenameStateDir } from "@sma1lboy/rove-daemon/daemon/infra/pre-rename-runtime.ts"
+import { startPtyHostServer } from "@sma1lboy/rove-daemon/daemon/pty/pty-server.ts"
 import { afterEach, expect, test } from "vitest"
 
 const homes: string[] = []

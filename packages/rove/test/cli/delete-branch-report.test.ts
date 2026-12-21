@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { reportBranchDeletion } from "@sma1lboy/rove-api/cli/api/delete-branch-report.ts"
+import { reportBranchDeletion } from "@sma1lboy/rove-api/cli/api/review/delete-branch-report.ts"
 import { afterAll, describe, expect, it } from "vitest"
 
 const roots: string[] = []

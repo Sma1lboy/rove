@@ -1,7 +1,7 @@
-import { defaultDaemonSocketPath } from "@sma1lboy/rove-daemon/daemon/paths"
-import type { ModWidget } from "@sma1lboy/rove-daemon/mods/manifest"
-import type { ModRegistryEntry } from "@sma1lboy/rove-daemon/mods/registry"
-import { WidgetError, readWidgetLayout, runWidget } from "@sma1lboy/rove-daemon/mods/widget-run"
+import { defaultDaemonSocketPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import type { ModWidget } from "@sma1lboy/rove-daemon/mods/manifest.ts"
+import type { ModRegistryEntry } from "@sma1lboy/rove-daemon/mods/registry.ts"
+import { WidgetError, readWidgetLayout, runWidget } from "@sma1lboy/rove-daemon/mods/widget-run.ts"
 import { resolveModBinPath } from "./mod-bin-path.ts"
 import { ModCliError } from "./mod-install.ts"
 

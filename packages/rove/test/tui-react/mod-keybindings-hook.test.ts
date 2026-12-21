@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock("node:child_process", () => ({ spawn: mocks.spawn }))
-vi.mock("@sma1lboy/rove-core/lib/invocation.ts", () => ({ roveCliInvocation: mocks.invocation }))
+vi.mock("@sma1lboy/rove-core/lib/node/process/invocation.ts", () => ({ roveCliInvocation: mocks.invocation }))
 vi.mock("../../src/tui/context/keybindings-user", () => ({ modKeybindings: mocks.modBindings }))
 vi.mock("../../src/tui-react/lib/keymap", () => ({ useBindings: mocks.useBindings }))
 

@@ -3,7 +3,7 @@ import {
   parseNumstatRows,
   parsePorcelainRows,
   unquoteGitPath,
-} from "@sma1lboy/rove-core/lib/git-parsers.ts"
+} from "@sma1lboy/rove-core/lib/pure/git-parsers.ts"
 import { describe, expect, test } from "vitest"
 
 describe("unquoteGitPath", () => {

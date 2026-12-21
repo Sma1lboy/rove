@@ -1,4 +1,4 @@
-import { restoreTerminal } from "@sma1lboy/rove-core/lib/restore-terminal.ts"
+import { restoreTerminal } from "@sma1lboy/rove-core/lib/pure/display/restore-terminal.ts"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 
 function fakeRenderer() {

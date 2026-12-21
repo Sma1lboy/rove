@@ -2,16 +2,16 @@ import { type ChildProcess, spawn } from "node:child_process"
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { awaitPasteReady, writeHostedPrompt } from "@sma1lboy/rove-core/engine/hosted-session.ts"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
+import { awaitPasteReady, writeHostedPrompt } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import {
   HANDOFF_FAILED,
   HANDOFF_UNSUPPORTED,
   type PtyDataEventPayload,
   type PtyOpenResult,
-} from "@sma1lboy/rove-daemon/daemon/protocol"
-import type { PtyChild, PtyDriver, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty-driver"
-import { startPtyHostServer } from "@sma1lboy/rove-daemon/daemon/pty-server"
+} from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import type { PtyChild, PtyDriver, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty/pty-driver.ts"
+import { startPtyHostServer } from "@sma1lboy/rove-daemon/daemon/pty/pty-server.ts"
 import { TerminalForwarder } from "rove-bridge/terminal"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { HostedTaskPty } from "../../src/tui/panes/terminal/pty-hosted.ts"

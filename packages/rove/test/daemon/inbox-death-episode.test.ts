@@ -2,8 +2,8 @@ import { mkdtempSync } from "node:fs"
 import { readFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { AttentionInboxStore } from "@sma1lboy/rove-daemon/daemon/attention-inbox"
-import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
+import { AttentionInboxStore } from "@sma1lboy/rove-daemon/daemon/stores/attention-inbox.ts"
 import { describe, expect, it } from "vitest"
 
 describe("inbox death episode", () => {

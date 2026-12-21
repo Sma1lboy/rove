@@ -1,5 +1,5 @@
-import { plainTail } from "@sma1lboy/rove-daemon/daemon/pty-exit-store"
-import { terminalRows } from "@sma1lboy/rove-daemon/daemon/terminal-rows"
+import { plainTail } from "@sma1lboy/rove-daemon/daemon/pty/pty-exit-store.ts"
+import { terminalRows } from "@sma1lboy/rove-daemon/daemon/tasks/terminal-rows.ts"
 import { describe, expect, it } from "vitest"
 
 const ALT_SCREEN_DIALOG =

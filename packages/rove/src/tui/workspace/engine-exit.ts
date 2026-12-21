@@ -1,5 +1,5 @@
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
-import type { TabStatus } from "@sma1lboy/rove-daemon/daemon/row-status"
+import type { TabStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 import type { HookTabState } from "./turn-state-merge"
 
 export interface EngineExitView {

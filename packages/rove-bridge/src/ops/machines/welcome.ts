@@ -1,8 +1,12 @@
 import { basename } from "node:path"
-import { resetAvailableVendorsCache } from "@sma1lboy/rove-core/engine/account-detect.ts"
-import { engineLogin } from "@sma1lboy/rove-core/engine/engine-health.ts"
-import { detectEngineStatuses, probeableEngineIds, summarizeEngines } from "@sma1lboy/rove-core/engine/engine-status.ts"
-import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
+import { resetAvailableVendorsCache } from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
+import { engineLogin } from "@sma1lboy/rove-core/engine/routing/engine-health.ts"
+import {
+  detectEngineStatuses,
+  probeableEngineIds,
+  summarizeEngines,
+} from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
+import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { getSavedRepos, resolveMainRepoRoot } from "@sma1lboy/rove-core/state/repos.ts"
 import { resolvePreferredVendor } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"

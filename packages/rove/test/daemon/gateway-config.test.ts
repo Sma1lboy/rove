@@ -1,4 +1,4 @@
-import { parseProviderGatewayConfig, validateProviderInput } from "@sma1lboy/rove-daemon/gateway/config"
+import { parseProviderGatewayConfig, validateProviderInput } from "@sma1lboy/rove-daemon/gateway/config.ts"
 import { describe, expect, it } from "vitest"
 
 describe("provider gateway config", () => {

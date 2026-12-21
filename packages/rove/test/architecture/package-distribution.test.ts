@@ -1,4 +1,4 @@
-import { preRenameStateDir } from "@sma1lboy/rove-daemon/daemon/pre-rename-runtime"
+import { preRenameStateDir } from "@sma1lboy/rove-daemon/daemon/infra/pre-rename-runtime.ts"
 
 import { execFileSync } from "node:child_process"
 import { existsSync, readFileSync, readdirSync } from "node:fs"

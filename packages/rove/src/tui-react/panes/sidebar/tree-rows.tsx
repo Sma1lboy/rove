@@ -2,21 +2,21 @@
 
 import { TextAttributes } from "@opentui/core"
 import type { RowToken, TaskEngineState } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { GENERIC_PROTOCOL } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
-import { charWidth, displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
-import { GLYPH_SETS } from "@sma1lboy/rove-core/lib/glyphs.ts"
-import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
-import { type DotLook, dotLook } from "@sma1lboy/rove-core/lib/status-dots.ts"
-import type { TreeGuide } from "@sma1lboy/rove-core/lib/tree-guides.ts"
-import { truncateEndCells } from "@sma1lboy/rove-core/lib/truncate.ts"
+import { GENERIC_PROTOCOL } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
+import { charWidth, displayWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
+import { GLYPH_SETS } from "@sma1lboy/rove-core/lib/pure/display/glyphs.ts"
+import { relativeAge } from "@sma1lboy/rove-core/lib/pure/display/relative-time.ts"
+import { type DotLook, dotLook } from "@sma1lboy/rove-core/lib/pure/display/status-dots.ts"
+import type { TreeGuide } from "@sma1lboy/rove-core/lib/pure/display/tree-guides.ts"
+import { truncateEndCells } from "@sma1lboy/rove-core/lib/pure/display/truncate.ts"
 import {
   DEFAULT_RUNNING_TITLE,
   RUNNING_TITLE_KEY,
   normalizeRunningTitle,
 } from "@sma1lboy/rove-core/state/running-title.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
-import type { RowStatus } from "@sma1lboy/rove-daemon/daemon/row-status"
+import type { RowStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 import { memo, useMemo, useState, useSyncExternalStore } from "react"
 import { breathColor } from "../../../tui/lib/breathe"
 import { subscribeSidebarPollClock } from "../../../tui/lib/sidebar-poll-clock"

@@ -1,5 +1,5 @@
-import { modRegistryPath } from "@sma1lboy/rove-daemon/mods/mod-paths"
-import { type ModRegistry, loadModRegistry, saveModRegistry } from "@sma1lboy/rove-daemon/mods/registry"
+import { modRegistryPath } from "@sma1lboy/rove-daemon/mods/mod-paths.ts"
+import { type ModRegistry, loadModRegistry, saveModRegistry } from "@sma1lboy/rove-daemon/mods/registry.ts"
 import { acquireSync, releaseSync } from "../orchestrator/index/lockfile.ts"
 
 export function updateModRegistry(mutate: (registry: ModRegistry) => ModRegistry, homeDir?: string): ModRegistry {

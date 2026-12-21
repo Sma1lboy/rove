@@ -1,6 +1,6 @@
-import { deriveTaskActivity } from "@sma1lboy/rove-daemon/daemon/activity-registry"
-import { tabStatus, taskStatus } from "@sma1lboy/rove-daemon/daemon/row-status"
-import { RowStatusStore, type StatusSession } from "@sma1lboy/rove-daemon/daemon/row-status-store"
+import { deriveTaskActivity } from "@sma1lboy/rove-daemon/daemon/activity/activity-registry.ts"
+import { RowStatusStore, type StatusSession } from "@sma1lboy/rove-daemon/daemon/stores/row-status-store.ts"
+import { tabStatus, taskStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 import { describe, expect, it, vi } from "vitest"
 import { rowStatusGlyph } from "../../src/lib/row-status-glyph"
 

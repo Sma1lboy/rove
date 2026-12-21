@@ -3,7 +3,7 @@ import {
   createDaemonHandlerRegistry,
   dispatchDaemonRequest,
   shapeDaemonError,
-} from "@sma1lboy/rove-daemon/daemon/server"
+} from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
 import { describe, expect, it } from "vitest"
 import { fakeCtx } from "./handler-test-context.ts"
 

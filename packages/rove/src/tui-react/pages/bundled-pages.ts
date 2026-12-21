@@ -1,6 +1,6 @@
 import { unwatchFile, watchFile } from "node:fs"
-import type { BuiltinModId } from "@sma1lboy/rove-daemon/mods/builtin-mods"
-import { builtinModsPath } from "@sma1lboy/rove-daemon/mods/mod-paths"
+import type { BuiltinModId } from "@sma1lboy/rove-daemon/mods/builtin-mods.ts"
+import { builtinModsPath } from "@sma1lboy/rove-daemon/mods/mod-paths.ts"
 import { BUNDLED_MODS, isBundledModInstalled } from "../../bundled-mods"
 import { pageHost } from "./host-api"
 import { setPageSource } from "./registry"

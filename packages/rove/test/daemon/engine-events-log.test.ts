@@ -1,4 +1,4 @@
-import { EngineEventLog, PER_TASK_CAP, TASK_CAP } from "@sma1lboy/rove-daemon/daemon/engine-events-log"
+import { EngineEventLog, PER_TASK_CAP, TASK_CAP } from "@sma1lboy/rove-daemon/daemon/activity/engine-events-log.ts"
 import { describe, expect, it } from "vitest"
 
 function event(kind: string, at = Date.now()): { kind: string; at: number } {

@@ -1,14 +1,14 @@
 /** @jsxImportSource @opentui/react */
 
-import { engineLaunchArgv, withPinnedSessionId } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { engineLaunchArgv, withPinnedSessionId } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { remoteTaskOf } from "../hub-singleton.ts"
 
 import { prefixAction } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
 import type { SectionId } from "@sma1lboy/rove-client/settings/model.ts"
 import { terminalTabsKey } from "@sma1lboy/rove-client/tabs/terminal-tabs-persist.ts"
-import { repoEnv } from "@sma1lboy/rove-core/engine/multi-repo-launch.ts"
-import { getCapabilities } from "@sma1lboy/rove-core/engine/registry.ts"
-import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/task-transcript.ts"
+import { repoEnv } from "@sma1lboy/rove-core/engine/core/multi-repo-launch.ts"
+import { getCapabilities } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/history/task-transcript.ts"
 import { linkedWorktree } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import {
   ARCHIVE_ON_LAST_TAB_CLOSE_KEY,
@@ -35,7 +35,7 @@ import {
 } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { buildDiffReview } from "@sma1lboy/rove-core/worktree/diff-comments.ts"
-import type { TaskRepoView } from "@sma1lboy/rove-daemon/task-tree"
+import type { TaskRepoView } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { type ReactNode, useEffect, useRef, useState } from "react"
 import { terminalDrawsKitty } from "../../../tui/lib/terminal-graphics"
 import { warmHostedShell } from "../../../tui/panes/terminal/pty-hosted"

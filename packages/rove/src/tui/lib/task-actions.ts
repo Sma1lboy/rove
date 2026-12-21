@@ -1,15 +1,15 @@
 import type { RoveOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { BOT_CONNECTOR } from "@sma1lboy/rove-core/bots/store.ts"
-import { availableEngineIds } from "@sma1lboy/rove-core/engine/account-detect.ts"
-import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
+import { availableEngineIds } from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
+import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
-import type { ToastOptions } from "@sma1lboy/rove-core/lib/notify-state.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import type { ToastOptions } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 import { getSavedRepos, isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import { DEFAULT_TASK_VENDOR, type Task, type TaskStatus, type VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { nextVendorWithin } from "@sma1lboy/rove-core/types/vendor.ts"
-import { samePath } from "@sma1lboy/rove-daemon/path-identity"
+import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
 
 export interface TaskActionLogger {
   error(message?: unknown, ...optionalParams: unknown[]): void

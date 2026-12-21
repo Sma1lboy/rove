@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 
 import { TextAttributes } from "@opentui/core"
-import { approxCellWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
+import { approxCellWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
 import { mixInk } from "../../tui/lib/breathe"
 import {
   SIDEBAR_HOVER_TOOLTIP_MAX_WIDTH,

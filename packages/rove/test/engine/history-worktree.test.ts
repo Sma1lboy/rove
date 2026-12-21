@@ -1,4 +1,4 @@
-import { sameHistoryWorktree } from "@sma1lboy/rove-core/engine/history-worktree.ts"
+import { sameHistoryWorktree } from "@sma1lboy/rove-core/engine/history/history-worktree.ts"
 import { expect, it } from "vitest"
 
 it.each([

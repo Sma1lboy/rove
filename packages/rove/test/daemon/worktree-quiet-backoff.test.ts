@@ -1,6 +1,6 @@
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
-import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
-import { WorktreeChangesCollector } from "@sma1lboy/rove-daemon/daemon/worktree-changes-collector"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
+import { WorktreeChangesCollector } from "@sma1lboy/rove-daemon/daemon/worktree/worktree-changes-collector.ts"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 
 function task(id: string): Task {

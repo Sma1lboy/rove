@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
-import { openExternally } from "@sma1lboy/rove-core/lib/open-path-external.ts"
+import { openExternally } from "@sma1lboy/rove-core/lib/node/process/open-path-external.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import {
   type GitScope,
   type StatusEntry,
@@ -10,7 +10,7 @@ import {
   statusFiles,
   statusFilesBranch,
 } from "@sma1lboy/rove-core/worktree/git-status.ts"
-import { readRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
+import { readRoveEnv } from "@sma1lboy/rove-daemon/compat-env.ts"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { remoteChanges, remoteFiles } from "../../../machines/remote-worktree.ts"
 import { cachedFileList, rememberFileList } from "../../../tui/panes/filetree/file-list-cache"

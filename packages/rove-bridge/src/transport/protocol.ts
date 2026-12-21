@@ -1,7 +1,7 @@
-import type { RowStatus, TabStatus } from "@sma1lboy/rove-daemon/daemon/row-status"
+import type { RowStatus, TabStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 
 export type { RowStatus, TabStatus }
-export type { DispatchRow, DispatchSnapshot } from "@sma1lboy/rove-daemon/daemon/dispatch-ledger"
+export type { DispatchRow, DispatchSnapshot } from "@sma1lboy/rove-daemon/daemon/stores/dispatch-ledger.ts"
 export type { WidgetRow, WidgetsPayload } from "../widgets/row.ts"
 
 export const BRIDGE_PROTOCOL_VERSION = 1
@@ -100,7 +100,7 @@ export interface TranscriptUpdatePush {
   readonly startedOver?: boolean
 }
 
-export type { FrameProbe as BrowserProbeResult } from "@sma1lboy/rove-daemon/daemon/frame-check"
+export type { FrameProbe as BrowserProbeResult } from "@sma1lboy/rove-daemon/daemon/infra/frame-check.ts"
 
 export type TaskGroup = "waiting-on-you" | "landing" | "ready-for-review" | "working" | "idle" | "unknown"
 

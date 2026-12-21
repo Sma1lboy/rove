@@ -1,6 +1,6 @@
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { workspaceCapabilities } from "@sma1lboy/rove-daemon/workspace"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { workspaceCapabilities } from "@sma1lboy/rove-daemon/workspace.ts"
 import { ownSession } from "../runtime/dispatcher.ts"
 import { ApiError, type VerbContext } from "../verbs/types.ts"
 

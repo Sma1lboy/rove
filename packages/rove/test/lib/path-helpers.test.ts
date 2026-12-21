@@ -9,7 +9,7 @@ import {
   listSubdirs,
   splitPathForDirSuggest,
   stripTrailingSlash,
-} from "@sma1lboy/rove-core/lib/path-helpers.ts"
+} from "@sma1lboy/rove-core/lib/node/path-helpers.ts"
 import { describe, expect, it } from "vitest"
 
 describe("expandHome", () => {

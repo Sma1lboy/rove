@@ -1,6 +1,10 @@
 import { readFileSync } from "node:fs"
 import { isAbsolute, join } from "node:path"
-import type { EngineQuotaAccount, EngineQuotaOverlay, EngineQuotaWindow } from "@sma1lboy/rove-daemon/daemon/contracts"
+import type {
+  EngineQuotaAccount,
+  EngineQuotaOverlay,
+  EngineQuotaWindow,
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { userHome, vendorConfigHome } from "./vendor-home.ts"
 
 export const MAGPIE_ENGINE = "rove.magpie"

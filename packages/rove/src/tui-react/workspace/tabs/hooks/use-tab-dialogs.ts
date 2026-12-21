@@ -1,6 +1,6 @@
-import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
-import { liveSourceProtocol, planChatContinuation } from "@sma1lboy/rove-core/engine/session-handoff-plan.ts"
-import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/task-transcript.ts"
+import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/history/task-transcript.ts"
+import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
+import { liveSourceProtocol, planChatContinuation } from "@sma1lboy/rove-core/engine/session/session-handoff-plan.ts"
 import { SHELL_TASK_TITLE } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { resolveMainRepoRoot } from "@sma1lboy/rove-core/state/repos.ts"
 import {

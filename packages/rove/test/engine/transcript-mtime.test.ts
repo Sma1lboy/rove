@@ -1,16 +1,16 @@
 import { mkdtemp, utimes, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { latestTranscriptMtimeForWorktree as claudeMtime } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
+import { latestTranscriptMtimeForWorktree as claudeMtime } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history.ts"
 import {
   type HistoryDeps as CodexDeps,
   findLatestRolloutForWorktree as codexFindLatest,
   latestTranscriptMtimeForWorktree as codexMtime,
-} from "@sma1lboy/rove-core/engine/codex-local/history.ts"
+} from "@sma1lboy/rove-core/engine/adapters/codex-local/history.ts"
 import {
   type CopilotHistoryDeps,
   latestTranscriptMtimeForWorktree as copilotMtime,
-} from "@sma1lboy/rove-core/engine/copilot-local/history.ts"
+} from "@sma1lboy/rove-core/engine/adapters/copilot-local/history.ts"
 import { describe, expect, it } from "vitest"
 
 describe("codex latestTranscriptMtimeForWorktree", () => {

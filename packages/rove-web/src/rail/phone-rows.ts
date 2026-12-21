@@ -1,4 +1,4 @@
-import type { ModPaneView } from "@sma1lboy/rove-core/lib/mods-core.ts"
+import type { ModPaneView } from "@sma1lboy/rove-core/lib/pure/mods-core.ts"
 import type { IconName } from "@sma1lboy/rove-ui/icon.tsx"
 import type { TaskRow } from "rove-bridge/protocol"
 import { createStore } from "../store.ts"

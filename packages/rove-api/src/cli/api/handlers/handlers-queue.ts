@@ -7,8 +7,8 @@ import {
   sendHeadlessControl,
 } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
-import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/engine-tabs"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/stores/engine-tabs.ts"
 import { readActivityRegistry } from "../tabs/activity-view.ts"
 import { F } from "../verbs/flags.ts"
 import { ApiError, type DeliveredPrompt, type VerbContext, type VerbSpec, helpStep } from "../verbs/types.ts"

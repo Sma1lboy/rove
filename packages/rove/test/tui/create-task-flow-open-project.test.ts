@@ -5,7 +5,7 @@ vi.mock("@sma1lboy/rove-core/state/repos.ts", () => ({
   getSavedRepos: () => saved.repos,
   addSavedRepo: (path: string) => ({ added: false, path, total: 1 }),
 }))
-vi.mock("@sma1lboy/rove-core/engine/account-detect.ts", () => ({
+vi.mock("@sma1lboy/rove-core/engine/routing/account-detect.ts", () => ({
   availableEngineIds: async () => ["claude"],
 }))
 

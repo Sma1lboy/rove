@@ -1,19 +1,19 @@
 import { readThread, syncedThread, threadKey } from "@sma1lboy/rove-core/bots/chat-chain.ts"
 import { botEngine } from "@sma1lboy/rove-core/bots/session.ts"
 import { listBots } from "@sma1lboy/rove-core/bots/store.ts"
-import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { structuredHistoryReader } from "@sma1lboy/rove-core/engine/history-loaders.ts"
+import { sessionProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import type { EngineHistoryReader } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import { structuredHistoryReader } from "@sma1lboy/rove-core/engine/history/history-loaders.ts"
 import {
   type HistoryPos,
   type HistoryRange,
   type HistoryWindow,
   fullHistory,
-} from "@sma1lboy/rove-core/engine/history-window.ts"
-import type { EngineHistoryReader } from "@sma1lboy/rove-core/engine/registry.ts"
+} from "@sma1lboy/rove-core/engine/history/history-window.ts"
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/engine-tabs"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/stores/engine-tabs.ts"
 import type { HistoryCursor } from "./read-output-page.ts"
 
 export interface ChainPart {

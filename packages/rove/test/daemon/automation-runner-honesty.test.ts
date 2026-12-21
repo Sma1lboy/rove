@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { runAutomationOnce, sweepAutomations } from "@sma1lboy/rove-daemon/daemon/automation-runner"
+import { runAutomationOnce, sweepAutomations } from "@sma1lboy/rove-daemon/daemon/automations/automation-runner.ts"
 import { describe, expect, it } from "vitest"
 import { HOUR, NOW, REPO, automation, fakeDeps, tempStore } from "./automation-runner-fixtures.ts"
 

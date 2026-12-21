@@ -2,17 +2,17 @@ import {
   type HistoryDeps as CodexHistoryDeps,
   findLatestRolloutForWorktree,
   latestTranscriptMtimeForWorktree,
-} from "@sma1lboy/rove-core/engine/codex-local/history.ts"
-import { CodexTurnDetector } from "@sma1lboy/rove-core/engine/turn-detector.ts"
+} from "@sma1lboy/rove-core/engine/adapters/codex-local/history.ts"
+import { CodexTurnDetector } from "@sma1lboy/rove-core/engine/hooks/turn-detector.ts"
 import { type Task, type VendorId, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
-import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
-import type { TranscriptActivityPayload } from "@sma1lboy/rove-daemon/daemon/protocol"
 import {
   TranscriptActivityCollector,
   type TranscriptActivityEntry,
   runTranscriptActivity,
   trackedWorktrees,
-} from "@sma1lboy/rove-daemon/daemon/transcript-activity-collector"
+} from "@sma1lboy/rove-daemon/daemon/activity/transcript-activity-collector.ts"
+import type { TranscriptActivityPayload } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
 import { describe, expect, test } from "vitest"
 
 function task(over: Omit<Partial<Task>, "id"> & { id: string }): Task {

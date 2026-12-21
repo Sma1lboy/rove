@@ -1,4 +1,4 @@
-import { readHeadSha, readRefSha, resolveGitDirs } from "@sma1lboy/rove-daemon/daemon/worktree-probe"
+import { readHeadSha, readRefSha, resolveGitDirs } from "@sma1lboy/rove-daemon/daemon/worktree/worktree-probe.ts"
 
 interface DriftEntry {
   readonly head: string

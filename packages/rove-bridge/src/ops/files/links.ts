@@ -3,7 +3,7 @@ import { request as httpRequest } from "node:http"
 import { request as httpsRequest } from "node:https"
 import { isIP } from "node:net"
 import { Readable } from "node:stream"
-import { refusedAddress } from "@sma1lboy/rove-daemon/daemon/frame-check"
+import { refusedAddress } from "@sma1lboy/rove-daemon/daemon/infra/frame-check.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import type { OpTable } from "../types.ts"
 

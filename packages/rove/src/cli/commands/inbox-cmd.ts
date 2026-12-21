@@ -4,11 +4,11 @@ import { parseArgs } from "node:util"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
 import { listBots } from "@sma1lboy/rove-core/bots/store.ts"
 import { openDaemonSession } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import { hasHelpFlag, parseStrictInt } from "@sma1lboy/rove-core/lib/argv.ts"
+import { hasHelpFlag, parseStrictInt } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
-import { INBOX_ICONS } from "@sma1lboy/rove-daemon/daemon/inbox-icons"
-import { LOGO_MAX_BYTES, LOGO_MAX_SIDE, LOGO_MIN_SIDE } from "@sma1lboy/rove-daemon/daemon/inbox-logos"
-import { encryptEnvelope } from "@sma1lboy/rove-daemon/daemon/relay-inbox"
+import { INBOX_ICONS } from "@sma1lboy/rove-daemon/daemon/contracts/inbox-icons.ts"
+import { LOGO_MAX_BYTES, LOGO_MAX_SIDE, LOGO_MIN_SIDE } from "@sma1lboy/rove-daemon/daemon/stores/inbox/inbox-logos.ts"
+import { encryptEnvelope } from "@sma1lboy/rove-daemon/daemon/stores/inbox/relay-inbox.ts"
 
 const CLI = `${ROVE_PRODUCT_NAME} inbox`
 

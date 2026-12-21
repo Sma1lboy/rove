@@ -1,4 +1,4 @@
-import { preRenameConfigDir, preRenameStateDir } from "@sma1lboy/rove-daemon/daemon/pre-rename-runtime"
+import { preRenameConfigDir, preRenameStateDir } from "@sma1lboy/rove-daemon/daemon/infra/pre-rename-runtime.ts"
 import { retirePreRenameLayout } from "./retire-layout.ts"
 
 import { randomUUID } from "node:crypto"
@@ -25,7 +25,7 @@ import {
 import { homedir } from "node:os"
 import { dirname, join, sep } from "node:path"
 import { ROVE_CONFIG_DIR_BASENAME, ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-core/product.ts"
-import { readRoveHomeDirEnv } from "@sma1lboy/rove-daemon/compat-env"
+import { readRoveHomeDirEnv } from "@sma1lboy/rove-daemon/compat-env.ts"
 
 const CLIENT_MIGRATION_MARKER = ".layout-client-migration-v1"
 const MOD_MIGRATION_MARKER = ".layout-mods-migration-v1"

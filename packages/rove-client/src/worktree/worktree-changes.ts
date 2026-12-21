@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process"
-import { readOnlyGitProcessEnv } from "@sma1lboy/rove-core/lib/git-env.ts"
-import { parsePorcelainRows } from "@sma1lboy/rove-core/lib/git-parsers.ts"
-import { recordSpawn } from "@sma1lboy/rove-core/lib/spawn-profile.ts"
-import type { WorktreeChanges } from "@sma1lboy/rove-daemon/daemon/contracts"
+import { readOnlyGitProcessEnv } from "@sma1lboy/rove-core/lib/node/process/git-env.ts"
+import { recordSpawn } from "@sma1lboy/rove-core/lib/node/process/spawn-profile.ts"
+import { parsePorcelainRows } from "@sma1lboy/rove-core/lib/pure/git-parsers.ts"
+import type { WorktreeChanges } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 
 export type { WorktreeChanges }
 

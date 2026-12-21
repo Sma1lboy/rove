@@ -30,7 +30,7 @@ vi.mock("@sma1lboy/rove-core/machines/tunnel.ts", async (importOriginal) => ({
   }),
 }))
 const logged = vi.hoisted(() => [] as string[])
-vi.mock("@sma1lboy/rove-daemon/client/client-log", () => ({
+vi.mock("@sma1lboy/rove-daemon/client/client-log.ts", () => ({
   logClient: (_src: string, line: string) => logged.push(line),
   logClientError: (_src: string, err: unknown) => logged.push(String(err)),
 }))

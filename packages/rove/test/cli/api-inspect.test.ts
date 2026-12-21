@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
-import { tabsSection } from "@sma1lboy/rove-api/cli/api/handlers-inspect.ts"
+import { tabsSection } from "@sma1lboy/rove-api/cli/api/handlers/handlers-inspect.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 let home: string

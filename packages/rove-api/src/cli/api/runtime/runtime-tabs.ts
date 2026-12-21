@@ -1,15 +1,18 @@
-import { listHostedSessionsOrNull, openHostedSessionHost } from "@sma1lboy/rove-core/engine/hosted-session-host.ts"
+import {
+  listHostedSessionsOrNull,
+  openHostedSessionHost,
+} from "@sma1lboy/rove-core/engine/session/hosted-session-host.ts"
 import { type TaskSessionRow, joinTaskTabs, readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { tabPtyKeyFor } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
-import { resolvePtyOwner } from "@sma1lboy/rove-daemon/daemon/cwd-task"
-import type { PtySessionExit } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { PtySessionExit } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import {
   type AliasRef,
   type AliasTask,
   aliasKey,
   isUnderKey,
   unclaimedSessions,
-} from "@sma1lboy/rove-daemon/daemon/pty-alias"
+} from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
+import { resolvePtyOwner } from "@sma1lboy/rove-daemon/daemon/worktree/cwd-task.ts"
 import { handlePtyList } from "../handlers/handler-helpers.ts"
 import { hasLiveEngineTab } from "../tabs/task-running.ts"
 import type { ApiRuntime } from "../verbs/types.ts"
@@ -50,7 +53,7 @@ const taskTabs: ApiRuntime["taskTabs"] = async (taskId, engineArgv, scope) => {
   let engineAlive: Map<string, boolean> | undefined
   try {
     const { engineProcessIn, foregroundEngineIn, parsePsSnapshot, psSnapshot } = await import(
-      "@sma1lboy/rove-core/engine/foreground.ts"
+      "@sma1lboy/rove-core/engine/session/foreground.ts"
     )
     const walkable = sessions.filter(
       (s) => s.alive && typeof s.pid === "number" && s.pid > 0 && owners.has(ownerOf(s.key)),
@@ -65,7 +68,7 @@ const taskTabs: ApiRuntime["taskTabs"] = async (taskId, engineArgv, scope) => {
   } catch {}
   let exits: Readonly<Record<string, PtySessionExit>> = {}
   try {
-    exits = (await import("@sma1lboy/rove-daemon/daemon/pty-exit-store")).readPtyExitRecords()
+    exits = (await import("@sma1lboy/rove-daemon/daemon/pty/pty-exit-store.ts")).readPtyExitRecords()
   } catch {}
   const sessionIds = new Map(
     (snapshot?.tabs ?? []).map((t) => [t.id, (t as { sessionId?: string | null }).sessionId ?? undefined]),

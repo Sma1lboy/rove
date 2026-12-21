@@ -1,5 +1,5 @@
-import { samePath } from "@sma1lboy/rove-daemon/path-identity"
-import { MULTI_REPO_CAP } from "@sma1lboy/rove-daemon/task-tree"
+import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
+import { MULTI_REPO_CAP } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { useMemo, useState } from "react"
 import {
   type PickerWindow,

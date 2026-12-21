@@ -1,6 +1,6 @@
-import { parseAntigravityTranscript } from "@sma1lboy/rove-core/engine/antigravity-local/history.ts"
-import { parseJsonl as parseClaude } from "@sma1lboy/rove-core/engine/claude-code-local/history-parse.ts"
-import { parseJsonl as parseCodex } from "@sma1lboy/rove-core/engine/codex-local/history-parse.ts"
+import { parseAntigravityTranscript } from "@sma1lboy/rove-core/engine/adapters/antigravity-local/history.ts"
+import { parseJsonl as parseClaude } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history-parse.ts"
+import { parseJsonl as parseCodex } from "@sma1lboy/rove-core/engine/adapters/codex-local/history-parse.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { describe, expect, it } from "vitest"
 

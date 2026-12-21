@@ -1,4 +1,4 @@
-import { roveCliInvocation } from "@sma1lboy/rove-core/lib/invocation.ts"
+import { roveCliInvocation } from "@sma1lboy/rove-core/lib/node/process/invocation.ts"
 import type { EngineCapabilities, EngineIdentity } from "@sma1lboy/rove-core/types/engine.ts"
 import type { EngineSpec } from "../../core/engine-spec.ts"
 

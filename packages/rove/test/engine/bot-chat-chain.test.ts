@@ -2,8 +2,8 @@ import { spawnSync } from "node:child_process"
 import { appendFile, mkdir, mkdtemp, readFile, stat, truncate, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { readTaskOutput } from "@sma1lboy/rove-api/cli/api/read-output.ts"
 import type { ChainPart } from "@sma1lboy/rove-api/cli/api/tabs/read-output-chain.ts"
+import { readTaskOutput } from "@sma1lboy/rove-api/cli/api/tabs/read-output.ts"
 import {
   type ChainSegment,
   type ChatThread,
@@ -22,8 +22,8 @@ import {
   wrapHandoff,
 } from "@sma1lboy/rove-core/bots/chat-handoff.ts"
 import { botHome } from "@sma1lboy/rove-core/bots/store.ts"
-import { claudeHistoryReader, encodeCwd } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
-import type { EngineHistoryReader } from "@sma1lboy/rove-core/engine/registry.ts"
+import { claudeHistoryReader, encodeCwd } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history.ts"
+import type { EngineHistoryReader } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -236,7 +236,9 @@ describe("stitched history", () => {
     const cut = await size(file)
     await transcript(SID(2), [record("user", "b1 call the venue"), record("assistant", "b2 called")])
     await appendFile(file, step("USER_INPUT", "a3") + step("PLANNER_RESPONSE", "a4"))
-    const { antigravityHistoryReader } = await import("@sma1lboy/rove-core/engine/antigravity-local/history.ts")
+    const { antigravityHistoryReader } = await import(
+      "@sma1lboy/rove-core/engine/adapters/antigravity-local/history.ts"
+    )
     const agyReader = antigravityHistoryReader()
     const { reader } = counting()
     const parts: ChainPart[] = [

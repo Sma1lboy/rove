@@ -1,7 +1,7 @@
 import { hostname } from "node:os"
-import { ApiError } from "@sma1lboy/rove-core/lib/api-error.ts"
-import { parseBoolLiteral } from "@sma1lboy/rove-core/lib/argv.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
+import { parseBoolLiteral } from "@sma1lboy/rove-core/lib/pure/argv.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import {
   type MachineEntry,
   dedupeMachines,
@@ -18,16 +18,16 @@ import {
 import { findCheckouts, parseRepoRef } from "@sma1lboy/rove-core/machines/repo-ref.ts"
 import { localDaemonSocketPath, localPtySocketPath } from "@sma1lboy/rove-core/machines/ssh-args.ts"
 import { getSavedRepos } from "@sma1lboy/rove-core/state/repos.ts"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process"
+import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import {
   type ApiEnvelope,
   type ApiParams,
   type DaemonRequestName,
   ROVE_API_VERSION,
   type SerializedTask,
-} from "@sma1lboy/rove-daemon/daemon/protocol"
-import { type MachineLoad, readMachineLoad } from "@sma1lboy/rove-daemon/machine-load"
+} from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { type MachineLoad, readMachineLoad } from "@sma1lboy/rove-daemon/machine-load.ts"
 import { recordSend } from "../client/dispatch-provenance.ts"
 import { withinDeadline } from "./deadline.ts"
 import { discoverMachine, learnedFrom } from "./discover.ts"

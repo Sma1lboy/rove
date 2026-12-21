@@ -1,7 +1,7 @@
-import { reconcileStableRows } from "@sma1lboy/rove-core/lib/stable-rows.ts"
+import { reconcileStableRows } from "@sma1lboy/rove-core/lib/pure/display/stable-rows.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
-import { pathIdentity, pathSyntax } from "@sma1lboy/rove-daemon/path-identity"
+import { pathIdentity, pathSyntax } from "@sma1lboy/rove-daemon/path-identity.ts"
 
 export type TaskSortMode = "default" | "recent" | "attention" | "name"
 

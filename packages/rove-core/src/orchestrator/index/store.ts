@@ -1,4 +1,4 @@
-import { preRenameStateDir } from "@sma1lboy/rove-daemon/daemon/pre-rename-runtime"
+import { preRenameStateDir } from "@sma1lboy/rove-daemon/daemon/infra/pre-rename-runtime.ts"
 
 import { mkdir, open, rename, unlink } from "node:fs/promises"
 import { homedir } from "node:os"
@@ -14,7 +14,7 @@ import { isHomeDir } from "@sma1lboy/rove-core/state/project-eligibility.ts"
 import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/remote-repos.ts"
 import type { Task, TaskId, TaskIndex } from "@sma1lboy/rove-core/types/task.ts"
 import { DEFAULT_TASK_VENDOR, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
-import { readRoveHomeDirEnv } from "@sma1lboy/rove-daemon/compat-env"
+import { readRoveHomeDirEnv } from "@sma1lboy/rove-daemon/compat-env.ts"
 import { ulid } from "./ulid.ts"
 
 export interface TaskIndexStoreOptions {

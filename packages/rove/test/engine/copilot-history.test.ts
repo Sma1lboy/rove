@@ -3,8 +3,8 @@ import {
   listSessionIdsForWorktree,
   parseEvents,
   parseWorkspaceYaml,
-} from "@sma1lboy/rove-core/engine/copilot-local/history.ts"
-import { copilotUsageToSnapshot } from "@sma1lboy/rove-core/engine/copilot-local/usage.ts"
+} from "@sma1lboy/rove-core/engine/adapters/copilot-local/history.ts"
+import { copilotUsageToSnapshot } from "@sma1lboy/rove-core/engine/adapters/copilot-local/usage.ts"
 import { describe, expect, it } from "vitest"
 
 const readFrom = (files: Record<string, string>) => async (p: string) => {

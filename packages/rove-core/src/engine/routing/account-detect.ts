@@ -1,5 +1,5 @@
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
-import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
 import {
   getCustomEngineIds,
   getDisabledEngineIds,

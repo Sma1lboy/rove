@@ -1,4 +1,4 @@
-import { recordPtyExit } from "@sma1lboy/rove-daemon/daemon/pty-exit-store"
+import { recordPtyExit } from "@sma1lboy/rove-daemon/daemon/pty/pty-exit-store.ts"
 const [path, name, count] = process.argv.slice(2)
 for (let i = 0; i < Number(count); i++)
   recordPtyExit(

@@ -1,7 +1,7 @@
 const savedTz = process.env.TZ
 process.env.TZ = "America/New_York"
 
-import { latestCronAtOrBefore, nextCronAfter } from "@sma1lboy/rove-daemon/daemon/cron"
+import { latestCronAtOrBefore, nextCronAfter } from "@sma1lboy/rove-daemon/daemon/automations/cron.ts"
 import { afterAll, describe, expect, it } from "vitest"
 
 afterAll(() => {

@@ -1,4 +1,4 @@
-import { compactTokens } from "@sma1lboy/rove-core/lib/usage-core.ts"
+import { compactTokens } from "@sma1lboy/rove-core/lib/pure/display/usage-core.ts"
 import type { UsageLedgerSnapshot } from "@sma1lboy/rove-core/usage-stats/ledger.ts"
 import type { RoveStats } from "@sma1lboy/rove-core/usage-stats/rove.ts"
 import {

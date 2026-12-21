@@ -4,7 +4,7 @@ import {
   createOscSignals,
   scanOscSignals,
   statusActivity,
-} from "@sma1lboy/rove-daemon/daemon/osc-signals"
+} from "@sma1lboy/rove-daemon/daemon/pty/osc-signals.ts"
 import { describe, expect, it } from "vitest"
 
 function statusAfterSplit(raw: string, split: number) {
@@ -59,8 +59,8 @@ describe("OSC signals", () => {
 })
 
 it("process exit drops transient status while preserving completion", async () => {
-  const { PtyChildController } = await import("@sma1lboy/rove-daemon/daemon/pty-child-controller")
-  const { freshSessionState } = await import("@sma1lboy/rove-daemon/daemon/pty-host-types")
+  const { PtyChildController } = await import("@sma1lboy/rove-daemon/daemon/pty/pty-child-controller.ts")
+  const { freshSessionState } = await import("@sma1lboy/rove-daemon/daemon/pty/pty-host-types.ts")
   const session = freshSessionState("task::tab-1", { cwd: "/fixture", cols: 80, rows: 24 }, ["sh"])
   session.alive = true
   session.oscSignals = createOscSignals()
@@ -71,7 +71,7 @@ it("process exit drops transient status while preserving completion", async () =
 })
 
 it("answers the program-status query before a DA1 support-detection sentinel", async () => {
-  const { PtyChildController } = await import("@sma1lboy/rove-daemon/daemon/pty-child-controller")
+  const { PtyChildController } = await import("@sma1lboy/rove-daemon/daemon/pty/pty-child-controller.ts")
   let output: (data: string) => void = () => {}
   const writes: string[] = []
   const controller = new PtyChildController({

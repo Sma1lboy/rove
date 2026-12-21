@@ -4,7 +4,7 @@ import {
   type PrecheckFireOn,
   ROUTINE_RESPONSE_MAX_CHARS,
   engineQueue,
-} from "@sma1lboy/rove-daemon/daemon/contracts"
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { simpleRpc } from "../handlers/handler-helpers.ts"
 import { assertEngineAcceptsModel, engineListIds, taskEngine } from "../handlers/handlers-engines.ts"
 import { requirePromptText } from "../handlers/handlers-tasks.ts"

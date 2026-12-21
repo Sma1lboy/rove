@@ -1,12 +1,12 @@
 import { appendFile, mkdir, mkdtemp, stat, truncate, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { readTaskOutput } from "@sma1lboy/rove-api/cli/api/read-output.ts"
-import { claudeFold } from "@sma1lboy/rove-core/engine/claude-code-local/history-parse.ts"
-import { claudeHistoryReader } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
-import { codexHistoryReader } from "@sma1lboy/rove-core/engine/codex-local/history.ts"
-import { type HistoryRange, readJsonlWindow } from "@sma1lboy/rove-core/engine/history-window.ts"
-import { piHistoryReader } from "@sma1lboy/rove-core/engine/pi-local/history.ts"
+import { readTaskOutput } from "@sma1lboy/rove-api/cli/api/tabs/read-output.ts"
+import { claudeFold } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history-parse.ts"
+import { claudeHistoryReader } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history.ts"
+import { codexHistoryReader } from "@sma1lboy/rove-core/engine/adapters/codex-local/history.ts"
+import { piHistoryReader } from "@sma1lboy/rove-core/engine/adapters/pi-local/history.ts"
+import { type HistoryRange, readJsonlWindow } from "@sma1lboy/rove-core/engine/history/history-window.ts"
 import { afterEach, expect, it, vi } from "vitest"
 
 afterEach(() => vi.unstubAllEnvs())

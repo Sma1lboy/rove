@@ -3,7 +3,7 @@
 import type { TaskEngineState } from "@sma1lboy/rove-client/client/remote-orchestrator-payloads.ts"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { SectionId } from "@sma1lboy/rove-client/settings/model.ts"
-import { isNarrowWidth, narrowSurface } from "@sma1lboy/rove-core/lib/narrow-mode.ts"
+import { isNarrowWidth, narrowSurface } from "@sma1lboy/rove-core/lib/pure/display/narrow-mode.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { WelcomeRequest } from "../../cli/onboarding/welcome.ts"

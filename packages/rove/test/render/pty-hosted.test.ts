@@ -2,8 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { type PtyHostServer, startPtyHostServer } from "@sma1lboy/rove-daemon/daemon/pty-server"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { type PtyHostServer, startPtyHostServer } from "@sma1lboy/rove-daemon/daemon/pty/pty-server.ts"
 import { HostedTaskPty } from "../../src/tui/panes/terminal/pty-hosted.ts"
 
 const dir = mkdtempSync(join(tmpdir(), "rove-pty-hosted-"))

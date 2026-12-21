@@ -1,6 +1,6 @@
 import { appendFileSync } from "node:fs"
 import { join } from "node:path"
-import { startDaemonServer } from "@sma1lboy/rove-daemon/daemon/server"
+import { startDaemonServer } from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
 import { daemonRuntime } from "../../../src/core/daemon-runtime.ts"
 
 const [homeDir, socketName] = process.argv.slice(2)

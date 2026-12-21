@@ -1,6 +1,6 @@
-import { applyJitter, exponentialBackoff } from "@sma1lboy/rove-core/lib/poll-scheduling.ts"
+import { applyJitter, exponentialBackoff } from "@sma1lboy/rove-core/lib/node/process/poll-scheduling.ts"
 import type { PRCheckState, PRLifecycleState, TaskPRStatus } from "@sma1lboy/rove-core/types/task.ts"
-import type { PrViewErrorKind } from "@sma1lboy/rove-daemon/daemon/pr-status-collector"
+import type { PrViewErrorKind } from "@sma1lboy/rove-daemon/daemon/pr/pr-status-collector.ts"
 
 export type { PrViewErrorKind }
 

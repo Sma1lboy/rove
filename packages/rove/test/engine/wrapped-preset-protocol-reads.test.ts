@@ -1,9 +1,9 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { protocolEntry } from "@sma1lboy/rove-core/engine/registry.ts"
-import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
+import { sessionProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { protocolEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import { engineEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 let home: string

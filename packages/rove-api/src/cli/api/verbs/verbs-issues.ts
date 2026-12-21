@@ -1,4 +1,4 @@
-import { ISSUE_STATUSES, type RepoIssues } from "@sma1lboy/rove-daemon/daemon/issues-store"
+import { ISSUE_STATUSES, type RepoIssues } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 import { daemonOf, simpleRpc } from "../handlers/handler-helpers.ts"
 import { issueUpdate } from "../handlers/handlers-tasks.ts"
 import { csvOf } from "../review/list-filter.ts"

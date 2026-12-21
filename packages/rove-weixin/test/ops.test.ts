@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test"
-import { ApiError } from "@sma1lboy/rove-api/cli/api/types.ts"
+import { ApiError } from "@sma1lboy/rove-api/cli/api/verbs/types.ts"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { createRoveOps } from "../src/ops.ts"
 

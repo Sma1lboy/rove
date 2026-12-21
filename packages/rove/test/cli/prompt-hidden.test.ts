@@ -1,5 +1,5 @@
 import { PassThrough } from "node:stream"
-import { promptHidden } from "@sma1lboy/rove-core/lib/prompt-hidden.ts"
+import { promptHidden } from "@sma1lboy/rove-core/lib/node/process/prompt-hidden.ts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const realStdin = process.stdin

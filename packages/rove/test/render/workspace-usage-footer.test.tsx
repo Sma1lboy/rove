@@ -2,7 +2,7 @@
 
 import { expect, test } from "bun:test"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
+import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import { patchStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import type { EngineQuotaUsage } from "@sma1lboy/rove-core/types/engine.ts"
 import { TopBar } from "../../src/tui-react/workspace/panes/files-button"

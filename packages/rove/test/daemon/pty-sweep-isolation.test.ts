@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs"
 import net from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { sweepPtyHostSessions } from "@sma1lboy/rove-daemon/client/pty-process"
+import { sweepPtyHostSessions } from "@sma1lboy/rove-daemon/client/pty-process.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 describe("sweepPtyHostSessions homeDir isolation", () => {

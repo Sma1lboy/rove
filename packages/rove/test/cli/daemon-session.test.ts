@@ -5,10 +5,10 @@ const mocks = vi.hoisted(() => ({
   connectIfRunning: vi.fn(),
 }))
 
-vi.mock("@sma1lboy/rove-daemon/client/daemon-process", () => mocks)
+vi.mock("@sma1lboy/rove-daemon/client/daemon-process.ts", () => mocks)
 
 import { openDaemonSession, resolveActiveTaskId } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 
 function fakeClient(): RoveDaemonClient & { close: ReturnType<typeof vi.fn> } {
   return { close: vi.fn() } as unknown as RoveDaemonClient & { close: ReturnType<typeof vi.fn> }

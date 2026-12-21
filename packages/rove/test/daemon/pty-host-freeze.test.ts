@@ -1,6 +1,6 @@
-import type { PtyChild, PtyDriver, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty-driver"
-import type { FrozenPtySession, PtyFreezeSink } from "@sma1lboy/rove-daemon/daemon/pty-freeze-store"
-import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty-host"
+import type { PtyChild, PtyDriver, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty/pty-driver.ts"
+import type { FrozenPtySession, PtyFreezeSink } from "@sma1lboy/rove-daemon/daemon/pty/pty-freeze-store.ts"
+import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
 import { describe, expect, it, vi } from "vitest"
 
 class FakeChild {

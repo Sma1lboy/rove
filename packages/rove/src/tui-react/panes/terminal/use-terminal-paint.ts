@@ -1,6 +1,6 @@
 import type { BoxRenderable } from "@opentui/core"
 import { useRenderer } from "@opentui/react"
-import { profileSpan } from "@sma1lboy/rove-core/lib/render-profile.ts"
+import { profileSpan } from "@sma1lboy/rove-core/lib/node/process/render-profile.ts"
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { CursorPos, TerminalRow } from "../../../tui/panes/terminal/pty"
 import { type TerminalRenderColors, overlayCursor } from "../../../tui/panes/terminal/terminal-render"

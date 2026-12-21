@@ -1,6 +1,6 @@
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
-import { defaultDaemonSocketPath } from "@sma1lboy/rove-daemon/daemon/paths"
-import { listPaneLaunches } from "@sma1lboy/rove-daemon/mods/pane-command"
+import { defaultDaemonSocketPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import { listPaneLaunches } from "@sma1lboy/rove-daemon/mods/pane-command.ts"
 import { BridgeError, optStr, str } from "../../transport/protocol.ts"
 import { flag, tabId, taskId } from "../args.ts"
 import type { OpTable } from "../types.ts"

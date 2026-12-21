@@ -1,14 +1,14 @@
 import { displayEndpoint } from "@sma1lboy/rove-client/settings/model.ts"
-import { readClassifierConfig } from "@sma1lboy/rove-core/engine/auto-routing-classifier.ts"
+import { protocolSpec } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { readClassifierConfig } from "@sma1lboy/rove-core/engine/routing/auto-routing-classifier.ts"
 import {
   AUTO_ROUTING_TIERS,
   autoRoutingKey,
   describeTierBlock,
   readAutoRoutingTable,
   tierBlock,
-} from "@sma1lboy/rove-core/engine/auto-routing.ts"
-import { engineOfferable } from "@sma1lboy/rove-core/engine/engine-health.ts"
-import { protocolSpec } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+} from "@sma1lboy/rove-core/engine/routing/auto-routing.ts"
+import { engineOfferable } from "@sma1lboy/rove-core/engine/routing/engine-health.ts"
 import { secretStatus } from "@sma1lboy/rove-core/state/secrets.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import { oneOf } from "../args.ts"

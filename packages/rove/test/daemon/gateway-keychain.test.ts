@@ -9,7 +9,7 @@ import {
   resolveProviderApiKey,
   setGatewayProviderKey,
   unsupportedKeychainMessage,
-} from "@sma1lboy/rove-daemon/gateway/keychain"
+} from "@sma1lboy/rove-daemon/gateway/keychain.ts"
 import { describe, expect, it } from "vitest"
 
 function fakeCredDeps(

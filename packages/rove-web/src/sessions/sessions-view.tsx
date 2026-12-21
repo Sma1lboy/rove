@@ -1,4 +1,4 @@
-import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
+import { relativeAge } from "@sma1lboy/rove-core/lib/pure/display/relative-time.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { TOOLBAR_HEIGHT } from "@sma1lboy/rove-ui/recipes.ts"

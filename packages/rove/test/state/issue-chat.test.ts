@@ -5,8 +5,8 @@ import {
   nextPlaceholderIndex,
   withImagePlaceholders,
 } from "@sma1lboy/rove-core/state/issue-chat.ts"
-import type { Issue } from "@sma1lboy/rove-daemon/daemon/issues-store"
-import { issueMergePrompt } from "@sma1lboy/rove-daemon/prompts/issue-prompts"
+import type { Issue } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
+import { issueMergePrompt } from "@sma1lboy/rove-daemon/prompts/issue-prompts.ts"
 import { describe, expect, test } from "vitest"
 
 const story: Issue = {

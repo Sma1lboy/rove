@@ -4,7 +4,7 @@ import type {
   CheckpointRecord,
   RewindResult,
   TakeCheckpointResult,
-} from "@sma1lboy/rove-daemon/daemon/checkpoint-contracts"
+} from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
 import type { GitRunOpts, GitRunResult } from "./git.ts"
 import { canonicalize } from "./paths.ts"
 

@@ -13,7 +13,7 @@ import {
   writeFileSync,
 } from "node:fs"
 import { dirname, extname, join } from "node:path"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { BridgeError, optInt, optStr, str } from "../../transport/protocol.ts"
 import { absPath } from "../args.ts"
 import type { Args, OpTable } from "../types.ts"

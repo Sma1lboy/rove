@@ -1,7 +1,7 @@
 import path from "node:path"
-import type { BinaryStatus } from "@sma1lboy/rove-core/engine/account-detect.ts"
-import type { EngineStatus } from "@sma1lboy/rove-core/engine/engine-status.ts"
-import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
+import { engineEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import type { BinaryStatus } from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
+import type { EngineStatus } from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { type VersionRunner, parseVersionOutput, runVersionCommand } from "./version-command.ts"
 

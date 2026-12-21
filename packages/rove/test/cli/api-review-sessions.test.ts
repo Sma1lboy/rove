@@ -1,13 +1,13 @@
-import { assistantReply, reviewerCommand, visibleReview } from "@sma1lboy/rove-api/cli/api/review-sessions.ts"
-import { engineLaunchArgv } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { assistantReply, reviewerCommand, visibleReview } from "@sma1lboy/rove-api/cli/api/review/review-sessions.ts"
+import { engineLaunchArgv } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { parseDecisions, parseReview } from "@sma1lboy/rove-core/verify/review-result.ts"
 import { afterEach, expect, it, vi } from "vitest"
 import { FakeClient } from "./api-handler-fixtures.ts"
 
 const verb = vi.hoisted(() => vi.fn())
-vi.mock("@sma1lboy/rove-api/cli/api/invoke.ts", async (original) => ({
-  ...(await original<typeof import("@sma1lboy/rove-api/cli/api/invoke.ts")>()),
+vi.mock("@sma1lboy/rove-api/cli/api/runtime/invoke.ts", async (original) => ({
+  ...(await original<typeof import("@sma1lboy/rove-api/cli/api/runtime/invoke.ts")>()),
   runVerb: verb,
 }))
 afterEach(() => {

@@ -1,4 +1,4 @@
-import type { DaemonHandlerContext } from "@sma1lboy/rove-daemon/daemon/server"
+import type { DaemonHandlerContext } from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
 import { describe, expect, it } from "vitest"
 import { dispatch, fakeCtx } from "./handler-test-context.ts"
 

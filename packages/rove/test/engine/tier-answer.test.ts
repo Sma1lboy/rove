@@ -1,4 +1,4 @@
-import { readChoiceAnswer, readJevAnswer, readPlainAnswer } from "@sma1lboy/rove-core/engine/tier-answer.ts"
+import { readChoiceAnswer, readJevAnswer, readPlainAnswer } from "@sma1lboy/rove-core/engine/routing/tier-answer.ts"
 import { describe, expect, it } from "vitest"
 
 const ok = { choice: "standard", confidence: 0.6, probabilities: { swift: 0.2, standard: 0.5, deep: 0.3 } }

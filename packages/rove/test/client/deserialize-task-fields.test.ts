@@ -1,5 +1,5 @@
 import { deserializeTask } from "@sma1lboy/rove-client/client/remote-orchestrator-payloads.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { describe, expect, it } from "vitest"
 
 type DeepRequired<T> = {

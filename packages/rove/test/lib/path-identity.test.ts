@@ -1,4 +1,4 @@
-import { pathIdentity, pathWithin, samePath } from "@sma1lboy/rove-daemon/path-identity"
+import { pathIdentity, pathWithin, samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { expect, it } from "vitest"
 
 it.each([

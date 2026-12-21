@@ -1,4 +1,4 @@
-import type { EngineEventPayload } from "@sma1lboy/rove-daemon/daemon/channels"
+import type { EngineEventPayload } from "@sma1lboy/rove-daemon/daemon/contracts/channels.ts"
 
 type EngineEventPush = EngineEventPayload
 

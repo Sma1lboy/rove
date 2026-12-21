@@ -1,12 +1,15 @@
-import { engineLaunchArgv } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { type EngineSessionLaunch, buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session-launch.ts"
+import { engineLaunchArgv } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import {
+  type EngineSessionLaunch,
+  buildEngineSessionLaunch,
+} from "@sma1lboy/rove-core/engine/session/session-launch.ts"
 import type { GatewayEndpointEnv } from "@sma1lboy/rove-core/state/provider-gateway.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { engineTabArgv } from "@sma1lboy/rove-core/tabs/terminal-tab-argv.ts"
 import type { EngineTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty-host"
-import type { TaskRepoView } from "@sma1lboy/rove-daemon/task-tree"
+import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
+import type { TaskRepoView } from "@sma1lboy/rove-daemon/task-tree.ts"
 
 export interface RestoredTabRef {
   readonly tab: string

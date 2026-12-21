@@ -1,9 +1,9 @@
-import { type MagpieDeps, magpieQuotaOverlay } from "@sma1lboy/rove-core/engine/magpie.ts"
-import { quotaSlot } from "@sma1lboy/rove-core/lib/usage-core.ts"
-import type { EngineQuotaUsage } from "@sma1lboy/rove-daemon/daemon/contracts"
-import type { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
-import { QuotaUsageCache } from "@sma1lboy/rove-daemon/daemon/quota-usage-cache"
-import type { DaemonRuntimeAdapter } from "@sma1lboy/rove-daemon/daemon/runtime"
+import { type MagpieDeps, magpieQuotaOverlay } from "@sma1lboy/rove-core/engine/core/magpie.ts"
+import { quotaSlot } from "@sma1lboy/rove-core/lib/pure/display/usage-core.ts"
+import type { EngineQuotaUsage } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import { QuotaUsageCache } from "@sma1lboy/rove-daemon/daemon/quota/quota-usage-cache.ts"
+import type { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
+import type { DaemonRuntimeAdapter } from "@sma1lboy/rove-daemon/daemon/runtime/runtime.ts"
 import { describe, expect, it } from "vitest"
 
 const NOW = Date.parse("2026-12-06T12:00:00Z")

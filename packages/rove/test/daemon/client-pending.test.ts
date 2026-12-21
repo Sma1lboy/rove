@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs"
 import { type Server, type Socket, createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { RoveDaemonClient, RpcTimeoutError } from "@sma1lboy/rove-daemon/client"
+import { RoveDaemonClient, RpcTimeoutError } from "@sma1lboy/rove-daemon/client/index.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 function settle(): Promise<void> {

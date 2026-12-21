@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process"
-import { readOnlyGitProcessEnv } from "@sma1lboy/rove-core/lib/git-env.ts"
-import { runAsync } from "@sma1lboy/rove-core/lib/run-async.ts"
+import { readOnlyGitProcessEnv } from "@sma1lboy/rove-core/lib/node/process/git-env.ts"
+import { runAsync } from "@sma1lboy/rove-core/lib/node/process/run-async.ts"
 
 const REMOTE_TIMEOUT_MS = 30_000
 

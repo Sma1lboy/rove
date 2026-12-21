@@ -6,7 +6,7 @@ import {
   WIN_DETACHED_LAUNCHER_PS,
   spawnWindowsDetached,
   windowsCommandLine,
-} from "@sma1lboy/rove-daemon/client/win-detached-launch"
+} from "@sma1lboy/rove-daemon/client/win-detached-launch.ts"
 import { describe, expect, it } from "vitest"
 
 describe("windowsCommandLine (MSVCRT argv quoting)", () => {

@@ -4,7 +4,7 @@ import {
   type AutomationEventKind,
   type AutomationEventTrigger,
   isAutomationEventKind,
-} from "@sma1lboy/rove-daemon/daemon/contracts"
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { ApiError, type FlagSpec, type VerbContext } from "../verbs/types.ts"
 
 const KIND_LIST = AUTOMATION_EVENT_KINDS.join(", ")

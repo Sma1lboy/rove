@@ -1,6 +1,6 @@
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
-import { type ApiEnvelope, type ApiParams, ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/protocol"
-import type { McpMode } from "@sma1lboy/rove-daemon/mcp/types"
+import { type ApiEnvelope, type ApiParams, ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import type { McpMode } from "@sma1lboy/rove-daemon/mcp/types.ts"
 import { errorBody, toApiError } from "../api/runtime/invoke-core.ts"
 import { ApiError } from "../api/verbs/types.ts"
 import {

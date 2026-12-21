@@ -1,15 +1,15 @@
 import { existsSync } from "node:fs"
 import { isAbsolute, join } from "node:path"
-import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/file-watch-trigger"
+import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/automations/file-watch-trigger.ts"
 import {
   type ModWidget,
   currentModPlatform,
   readModManifest,
   supportsPlatform,
-} from "@sma1lboy/rove-daemon/mods/manifest"
-import { modConfigDir } from "@sma1lboy/rove-daemon/mods/mod-paths"
-import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry"
-import { WidgetError, readWidgetLayout, runWidget, widgetWatchPaths } from "@sma1lboy/rove-daemon/mods/widget-run"
+} from "@sma1lboy/rove-daemon/mods/manifest.ts"
+import { modConfigDir } from "@sma1lboy/rove-daemon/mods/mod-paths.ts"
+import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry.ts"
+import { WidgetError, readWidgetLayout, runWidget, widgetWatchPaths } from "@sma1lboy/rove-daemon/mods/widget-run.ts"
 import type { WidgetLayoutFile, WidgetValues } from "@sma1lboy/rove-mod-sdk/contract"
 
 const MINUTE_MS = 60_000

@@ -1,6 +1,6 @@
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { defaultDaemonSocketPath } from "@sma1lboy/rove-daemon/daemon/paths"
-import type { ApiEnvelope } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import type { ApiEnvelope } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { defaultDaemonSocketPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 
 export async function openTaskEngine(taskId: string): Promise<void> {
   const client = new RoveDaemonClient(defaultDaemonSocketPath())

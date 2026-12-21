@@ -1,12 +1,12 @@
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { REPO_HAS_NO_COMMITS_CODE, REPO_HAS_NO_COMMITS_HINT } from "@sma1lboy/rove-core/orchestrator/errors.ts"
 import {
   type ApiEnvelope,
   type ApiErrorBody,
   type ApiParams,
   ROVE_API_VERSION,
-} from "@sma1lboy/rove-daemon/daemon/protocol"
+} from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { REPEAT_SEP, VerbArgs } from "../verbs/flags.ts"
 import {
   type ApiCaller,

@@ -6,7 +6,7 @@ import {
   matchMessages,
   prefilterToken,
   searchTasks,
-} from "@sma1lboy/rove-core/engine/session-search.ts"
+} from "@sma1lboy/rove-core/engine/history/session-search.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { describe, expect, it, vi } from "vitest"
 
@@ -23,12 +23,12 @@ vi.mock("@sma1lboy/rove-core/tabs/tab-snapshot.ts", () => ({
     tabs: (fake.tabs.get(taskId) ?? []).map((sessionId) => ({ id: `tab-${sessionId}`, kind: "engine", sessionId })),
   }),
 }))
-vi.mock("@sma1lboy/rove-core/engine/engine-presets.ts", () => ({
+vi.mock("@sma1lboy/rove-core/engine/core/engine-presets.ts", () => ({
   sessionProtocol: (v: string) => v,
 }))
-vi.mock("@sma1lboy/rove-core/engine/registry.ts", async () => {
-  const { claudeFold } = await import("@sma1lboy/rove-core/engine/claude-code-local/history-parse.ts")
-  const { fullHistory, readJsonlWindow } = await import("@sma1lboy/rove-core/engine/history-window.ts")
+vi.mock("@sma1lboy/rove-core/engine/core/registry.ts", async () => {
+  const { claudeFold } = await import("@sma1lboy/rove-core/engine/adapters/claude-code-local/history-parse.ts")
+  const { fullHistory, readJsonlWindow } = await import("@sma1lboy/rove-core/engine/history/history-window.ts")
   return {
     supportsStructuredHistory: () => true,
     protocolEntry: () => ({

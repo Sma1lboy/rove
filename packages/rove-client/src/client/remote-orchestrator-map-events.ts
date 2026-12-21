@@ -1,5 +1,5 @@
-import { logClientError } from "@sma1lboy/rove-daemon/client/client-log"
-import { parseModUiPayload } from "@sma1lboy/rove-daemon/mods/mod-tree"
+import { logClientError } from "@sma1lboy/rove-daemon/client/client-log.ts"
+import { parseModUiPayload } from "@sma1lboy/rove-daemon/mods/mod-tree.ts"
 import type { OrchestratorSignals } from "./remote-orchestrator-payloads.ts"
 import {
   describePayload,

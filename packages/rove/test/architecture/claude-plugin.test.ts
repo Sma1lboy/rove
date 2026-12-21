@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs"
 import { join, relative } from "node:path"
 import { fileURLToPath } from "node:url"
-import { CLAUDE_HOOK_EVENT_MAP } from "@sma1lboy/rove-core/engine/claude-code-local/hook-adapter.ts"
+import { CLAUDE_HOOK_EVENT_MAP } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/hook-adapter.ts"
 import { describe, expect, test } from "vitest"
 
 const ROOT = fileURLToPath(new URL("../../../../", import.meta.url))

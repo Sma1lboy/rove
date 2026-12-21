@@ -1,9 +1,9 @@
-import type { FirstPrompt } from "@sma1lboy/rove-core/engine/first-prompt.ts"
+import type { FirstPrompt } from "@sma1lboy/rove-core/engine/session/first-prompt.ts"
 /** @jsxImportSource @opentui/react */
 
 import type { BoxRenderable } from "@opentui/core"
 import { sendFileToMachine } from "@sma1lboy/rove-client/machines/send-file.ts"
-import { asAttachmentPaths } from "@sma1lboy/rove-core/lib/attachments.ts"
+import { asAttachmentPaths } from "@sma1lboy/rove-core/lib/node/attachments.ts"
 import { requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
 import type { EngineTerminalPresentation } from "@sma1lboy/rove-core/types/terminal-presentation.ts"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"

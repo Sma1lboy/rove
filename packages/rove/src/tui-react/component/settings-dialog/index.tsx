@@ -16,10 +16,13 @@ import {
   rowIndex,
   sectionRows,
 } from "@sma1lboy/rove-client/settings/model.ts"
-import { engineListed } from "@sma1lboy/rove-core/engine/engine-health.ts"
-import { enginesNeedingHookInstall, enginesWithHooksInstalled } from "@sma1lboy/rove-core/engine/integration-status.ts"
-import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
-import { LOCALE_KEY } from "@sma1lboy/rove-core/lib/persisted-ui-prefs.ts"
+import { engineListed } from "@sma1lboy/rove-core/engine/routing/engine-health.ts"
+import {
+  enginesNeedingHookInstall,
+  enginesWithHooksInstalled,
+} from "@sma1lboy/rove-core/engine/routing/integration-status.ts"
+import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
+import { LOCALE_KEY } from "@sma1lboy/rove-core/lib/node/persisted-ui-prefs.ts"
 import { PERMISSION_BYPASS_KEY } from "@sma1lboy/rove-core/state/permission-bypass.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { useEffect, useMemo, useRef, useState } from "react"

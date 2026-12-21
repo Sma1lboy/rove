@@ -1,14 +1,14 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { modRegistryPath } from "@sma1lboy/rove-daemon/mods/mod-paths"
+import { modRegistryPath } from "@sma1lboy/rove-daemon/mods/mod-paths.ts"
 import {
   type ModRegistryEntry,
   loadModRegistry,
   removeModEntry,
   saveModRegistry,
   upsertModEntry,
-} from "@sma1lboy/rove-daemon/mods/registry"
+} from "@sma1lboy/rove-daemon/mods/registry.ts"
 import { afterEach, describe, expect, it } from "vitest"
 
 const homes: string[] = []

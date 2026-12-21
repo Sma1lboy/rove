@@ -1,14 +1,10 @@
-import { preRenameStateDir } from "@sma1lboy/rove-daemon/daemon/pre-rename-runtime"
+import { preRenameStateDir } from "@sma1lboy/rove-daemon/daemon/infra/pre-rename-runtime.ts"
 
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { roveStateDir } from "@sma1lboy/rove-core/env.ts"
-import { defaultAttentionInboxPath } from "@sma1lboy/rove-daemon/daemon/attention-inbox"
-import { defaultAutomationsPath } from "@sma1lboy/rove-daemon/daemon/automations-store"
-import { defaultIssuesStorePath } from "@sma1lboy/rove-daemon/daemon/issues-store"
-import { defaultKeybindingsPath } from "@sma1lboy/rove-daemon/daemon/keybindings-watcher"
-import { defaultNotesStorePath } from "@sma1lboy/rove-daemon/daemon/notes-store"
+import { defaultAutomationsPath } from "@sma1lboy/rove-daemon/daemon/automations/automations-store.ts"
 import {
   defaultClientLogPath,
   defaultDaemonLogPath,
@@ -19,10 +15,14 @@ import {
   defaultPtyHostPidPath,
   defaultPtyHostSocketPath,
   fitSocketPath,
-} from "@sma1lboy/rove-daemon/daemon/paths"
-import { migrateLegacyPtyHostData } from "@sma1lboy/rove-daemon/daemon/pty-data-migration"
-import { defaultUiPrefsStatePath } from "@sma1lboy/rove-daemon/daemon/ui-prefs-watcher"
-import { modConfigDir, modRegistryPath, modStateDir } from "@sma1lboy/rove-daemon/mods/mod-paths"
+} from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import { migrateLegacyPtyHostData } from "@sma1lboy/rove-daemon/daemon/pty/pty-data-migration.ts"
+import { defaultKeybindingsPath } from "@sma1lboy/rove-daemon/daemon/runtime/keybindings-watcher.ts"
+import { defaultUiPrefsStatePath } from "@sma1lboy/rove-daemon/daemon/runtime/ui-prefs-watcher.ts"
+import { defaultAttentionInboxPath } from "@sma1lboy/rove-daemon/daemon/stores/attention-inbox.ts"
+import { defaultIssuesStorePath } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
+import { defaultNotesStorePath } from "@sma1lboy/rove-daemon/daemon/stores/notes-store.ts"
+import { modConfigDir, modRegistryPath, modStateDir } from "@sma1lboy/rove-daemon/mods/mod-paths.ts"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 
 const PREV = {

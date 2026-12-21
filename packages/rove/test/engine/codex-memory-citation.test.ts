@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { parseJsonl } from "@sma1lboy/rove-core/engine/codex-local/history.ts"
+import { parseJsonl } from "@sma1lboy/rove-core/engine/adapters/codex-local/history.ts"
 import { readHeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { afterAll, describe, expect, it } from "vitest"
 

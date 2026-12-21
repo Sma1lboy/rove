@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync, readlinkSync } from "node:fs"
-import { processCwds } from "@sma1lboy/rove-core/engine/process-cwd.ts"
+import { processCwds } from "@sma1lboy/rove-core/engine/session/process-cwd.ts"
 
 export interface ListeningSocket {
   readonly port: number

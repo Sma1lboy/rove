@@ -3,7 +3,9 @@ import {
   engineResumeArgv,
   sessionProtocol,
   withPinnedSessionId,
-} from "@sma1lboy/rove-core/engine/engine-presets.ts"
+} from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { launchReposOf, trustExtraRepos } from "@sma1lboy/rove-core/engine/core/multi-repo-launch.ts"
+import { trustEngineWorktree } from "@sma1lboy/rove-core/engine/core/trust-worktree.ts"
 import {
   awaitEngineProcess,
   deliverToHostedKey,
@@ -16,11 +18,9 @@ import {
   listHostedSessions,
   openHostedSessionHost,
   pastePromptWhenEngineUp,
-} from "@sma1lboy/rove-core/engine/hosted-session.ts"
-import { launchReposOf, trustExtraRepos } from "@sma1lboy/rove-core/engine/multi-repo-launch.ts"
-import { enginePresence } from "@sma1lboy/rove-core/engine/session-engine-presence.ts"
-import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session-launch.ts"
-import { trustEngineWorktree } from "@sma1lboy/rove-core/engine/trust-worktree.ts"
+} from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
+import { enginePresence } from "@sma1lboy/rove-core/engine/session/session-engine-presence.ts"
+import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
 import { TaskDeletingError } from "@sma1lboy/rove-core/orchestrator/errors.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { type GatewayEndpointEnv, fetchHeadlessGatewayEnv } from "@sma1lboy/rove-core/state/provider-gateway.ts"
@@ -32,12 +32,12 @@ import {
   readDaemonTabs,
 } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
-import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc"
-import type { AutomationEnvPolicy } from "@sma1lboy/rove-daemon/daemon/automation-env"
-import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/platform-shell"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { type PtyScope, type TeardownScope, hostedKeyFor } from "@sma1lboy/rove-daemon/daemon/pty-alias"
-import type { TaskRepoView } from "@sma1lboy/rove-daemon/task-tree"
+import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc.ts"
+import type { AutomationEnvPolicy } from "@sma1lboy/rove-daemon/daemon/automations/automation-env.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/infra/platform-shell.js"
+import { type PtyScope, type TeardownScope, hostedKeyFor } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
+import type { TaskRepoView } from "@sma1lboy/rove-daemon/task-tree.ts"
 
 async function getTask(link: DaemonRpcClient, taskId: string): Promise<SerializedTask> {
   const { task } = await link.request<{ task: SerializedTask }>("task.get", {

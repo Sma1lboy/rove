@@ -2,8 +2,8 @@ import { execFileSync } from "node:child_process"
 import { readlinkSync } from "node:fs"
 import { mkdir, writeFile } from "node:fs/promises"
 import { dirname, join, resolve, sep } from "node:path"
-import { setRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
-import { windowsPipePath } from "@sma1lboy/rove-daemon/daemon/paths"
+import { setRoveEnv } from "@sma1lboy/rove-daemon/compat-env.ts"
+import { windowsPipePath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 
 type HomePolicy = "redirect" | "keep"
 

@@ -2,7 +2,7 @@ import type { AttentionInboxItem } from "@sma1lboy/rove-client/client/remote-orc
 import { type InboxSection, inboxSection, orderInbox } from "@sma1lboy/rove-client/lib/inbox.ts"
 import { compareRecent, taskTime } from "@sma1lboy/rove-client/sidebar/groups.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
-import { attentionInboxItemKey, isRoutineInboxState } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { attentionInboxItemKey, isRoutineInboxState } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { type InboxVisit, inboxVisitIndex } from "./inbox-visits"
 
 export const attentionInboxKey = attentionInboxItemKey

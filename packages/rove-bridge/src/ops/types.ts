@@ -1,4 +1,4 @@
-import type { DaemonRequestName, SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { DaemonRequestName, SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { TerminalForwarder } from "../feeds/terminal.ts"
 
 export type Args = Readonly<Record<string, unknown>>

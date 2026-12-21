@@ -1,4 +1,4 @@
-import { ROW_TOKEN_MAX_TEXT, ROW_TOKEN_TONES } from "@sma1lboy/rove-daemon/daemon/row-tokens"
+import { ROW_TOKEN_MAX_TEXT, ROW_TOKEN_TONES } from "@sma1lboy/rove-daemon/daemon/tasks/row-tokens.ts"
 import { F } from "../verbs/flags.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "../verbs/types.ts"
 import { simpleRpc } from "./handler-helpers.ts"

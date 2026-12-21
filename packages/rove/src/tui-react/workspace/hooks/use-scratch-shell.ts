@@ -1,12 +1,12 @@
 import { homedir } from "node:os"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
-import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { getGlobalDefaultVendor } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
 import { DEFAULT_TASK_VENDOR } from "@sma1lboy/rove-core/types/task.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import { defaultDaemonLogPath } from "@sma1lboy/rove-daemon/daemon/paths"
+import { defaultDaemonLogPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import { shellScratchTasks } from "../tabs/terminal-tabs-shared"
 
 export type ScratchModelPick = { readonly model?: string; readonly modelEffort?: string; readonly dir?: string }

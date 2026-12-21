@@ -5,9 +5,9 @@ import {
   antigravityHistoryReader,
   antigravityMetadataPath,
   parseAntigravityTranscript,
-} from "@sma1lboy/rove-core/engine/antigravity-local/history.ts"
-import { cursorChatsDir, cursorHistoryReader } from "@sma1lboy/rove-core/engine/cursor-local/history.ts"
-import { engineResumeArgv } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+} from "@sma1lboy/rove-core/engine/adapters/antigravity-local/history.ts"
+import { cursorChatsDir, cursorHistoryReader } from "@sma1lboy/rove-core/engine/adapters/cursor-local/history.ts"
+import { engineResumeArgv } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { describe, expect, it } from "vitest"
 
 const METADATA = JSON.stringify({

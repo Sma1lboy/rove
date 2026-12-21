@@ -1,5 +1,5 @@
-import { roveApiInvocation } from "@sma1lboy/rove-core/engine/interactive-command.ts"
-import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { roveApiInvocation } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
+import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import {
   type IssueChatPlacement,
@@ -9,7 +9,7 @@ import {
 import { addSavedRepo } from "@sma1lboy/rove-core/state/repos.ts"
 import { setLastActiveVendor } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
 import type { Task, VendorId } from "@sma1lboy/rove-core/types/task.ts"
-import type { Issue } from "@sma1lboy/rove-daemon/daemon/issues-store"
+import type { Issue } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 import { getDefaultPtyRegistry } from "../../../tui/panes/terminal/registry"
 import { buildIssueChatBackgroundSpawn } from "../../../tui/workspace/issue-chat-spawn"
 import { useT } from "../../i18n"

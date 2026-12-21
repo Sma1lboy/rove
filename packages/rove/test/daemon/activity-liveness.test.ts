@@ -1,13 +1,13 @@
-import type { TaskActivityState } from "@sma1lboy/rove-core/engine/hook-events.ts"
-import { CodexTurnDetector } from "@sma1lboy/rove-core/engine/turn-detector.ts"
-import { readActivityLiveness } from "@sma1lboy/rove-daemon/daemon/activity-liveness"
+import type { TaskActivityState } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
+import { CodexTurnDetector } from "@sma1lboy/rove-core/engine/hooks/turn-detector.ts"
+import { readActivityLiveness } from "@sma1lboy/rove-daemon/daemon/activity/activity-liveness.ts"
 import {
   type ActivityLivenessProbe,
   DaemonActivityRegistry,
   type EngineStatePayload,
   MAX_UNKNOWN_REARMS,
-} from "@sma1lboy/rove-daemon/daemon/activity-registry"
-import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
+} from "@sma1lboy/rove-daemon/daemon/activity/activity-registry.ts"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const TTL = 1_000

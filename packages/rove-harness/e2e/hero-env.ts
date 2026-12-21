@@ -1,5 +1,5 @@
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
-import { stopDaemonProcess } from "@sma1lboy/rove-daemon/daemon/lifecycle"
+import { stopDaemonProcess } from "@sma1lboy/rove-daemon/daemon/runtime/lifecycle.ts"
 import { homedir } from "node:os"
 import { join, resolve } from "node:path"
 import {

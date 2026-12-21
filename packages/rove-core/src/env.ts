@@ -1,14 +1,14 @@
-import { preRenameConfigDir, preRenameStateDir } from "@sma1lboy/rove-daemon/daemon/pre-rename-runtime"
+import { preRenameConfigDir, preRenameStateDir } from "@sma1lboy/rove-daemon/daemon/infra/pre-rename-runtime.ts"
 
 import { createHash } from "node:crypto"
 import { existsSync, renameSync, rmSync, statSync } from "node:fs"
 import { join } from "node:path"
-import { readRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
+import { readRoveEnv } from "@sma1lboy/rove-daemon/compat-env.ts"
 import {
   defaultKeybindingsPath,
   defaultUiPrefsStatePath,
   resolveProductHomeDir,
-} from "@sma1lboy/rove-daemon/daemon/product-paths"
+} from "@sma1lboy/rove-daemon/daemon/infra/product-paths.ts"
 import { ROVE_STATE_DIR_BASENAME } from "./product.ts"
 
 export function isDev(): boolean {

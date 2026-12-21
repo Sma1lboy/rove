@@ -3,8 +3,8 @@ import {
   buildNvimDiffCommand,
   editorWindowLabel,
   relativeToWorktree,
-} from "@sma1lboy/rove-core/lib/editor-launch.ts"
-import { normalizeEditorKind } from "@sma1lboy/rove-core/lib/editor-prefs.ts"
+} from "@sma1lboy/rove-core/lib/node/editor-launch.ts"
+import { normalizeEditorKind } from "@sma1lboy/rove-core/lib/pure/editor-prefs.ts"
 import { describe, expect, it } from "vitest"
 
 describe("buildEditorCommand", () => {

@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import type { ApiEnvelope, DaemonRequestName } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { ApiEnvelope, DaemonRequestName } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { DaemonRpc } from "../client/daemon-session.ts"
 import { ApiError } from "../lib/pure/api-error.ts"
 import { quoteShellArgv } from "../lib/pure/shell-command.ts"

@@ -1,4 +1,4 @@
-import { createDaemonHandlerRegistry, dispatchDaemonRequest } from "@sma1lboy/rove-daemon/daemon/server"
+import { createDaemonHandlerRegistry, dispatchDaemonRequest } from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
 import { expect, it } from "vitest"
 import { fakeCtx } from "./handler-test-context.ts"
 

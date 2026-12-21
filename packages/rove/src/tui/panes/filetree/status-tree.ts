@@ -1,4 +1,4 @@
-import { compareFileEntries } from "@sma1lboy/rove-core/lib/file-order.ts"
+import { compareFileEntries } from "@sma1lboy/rove-core/lib/pure/file-order.ts"
 import type { StatusEntry } from "@sma1lboy/rove-core/worktree/git-status.ts"
 import type { Row } from "./rows"
 

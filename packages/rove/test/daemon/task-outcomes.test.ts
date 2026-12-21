@@ -2,8 +2,8 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { daemonRuntime } from "@/core/daemon-runtime"
-import type { AgentTurnRecord, DaemonTask, TaskPRStatus } from "@sma1lboy/rove-daemon/daemon/contracts"
-import { TaskOutcomesStore } from "@sma1lboy/rove-daemon/daemon/task-outcomes"
+import type { AgentTurnRecord, DaemonTask, TaskPRStatus } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import { TaskOutcomesStore } from "@sma1lboy/rove-daemon/daemon/stores/task-outcomes.ts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 let dir: string | null = null

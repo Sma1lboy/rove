@@ -1,4 +1,4 @@
-import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
+import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { useSyncExternalStore } from "react"
 

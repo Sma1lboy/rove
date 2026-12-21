@@ -8,13 +8,13 @@ import {
   killHostedSessions,
   listHostedSessions,
   openHostedSessionHost,
-} from "@sma1lboy/rove-core/engine/hosted-session.ts"
+} from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { dirtyRefusalReason } from "@sma1lboy/rove-core/orchestrator/errors.ts"
 import { childrenOf } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
-import { type TeardownScope, teardownScope } from "@sma1lboy/rove-daemon/daemon/pty-alias"
+import { type TeardownScope, teardownScope } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
 import type { TaskActionContext, TaskActionLogger } from "./task-actions"
 
 async function stopHostedTask(

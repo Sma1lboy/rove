@@ -1,8 +1,8 @@
 /** @jsxImportSource @opentui/react */
 
 import { TextAttributes } from "@opentui/core"
-import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
-import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
+import { engineEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { useState } from "react"
 import type { PickerWindow } from "../../tui/component/new-task-dialog/state"

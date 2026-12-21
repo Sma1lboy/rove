@@ -1,4 +1,4 @@
-import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
 import { describe, expect, it } from "vitest"
 
 describe("DaemonEventBus", () => {

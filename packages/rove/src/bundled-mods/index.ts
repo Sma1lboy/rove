@@ -2,7 +2,7 @@ import {
   type BuiltinModId,
   isBuiltinModInstalled,
   setBuiltinModInstalled,
-} from "@sma1lboy/rove-daemon/mods/builtin-mods"
+} from "@sma1lboy/rove-daemon/mods/builtin-mods.ts"
 import { issuesMod } from "./issues/mod"
 import { kanbanMod } from "./kanban/mod"
 import type { BundledMod } from "./types"

@@ -1,7 +1,7 @@
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { IssueChatPlacement } from "@sma1lboy/rove-core/state/issue-chat.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
-import type { Issue, IssueStatus } from "@sma1lboy/rove-daemon/daemon/issues-store"
+import type { Issue, IssueStatus } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 
 export interface IssueDetailOptions {
   readonly issue: Issue

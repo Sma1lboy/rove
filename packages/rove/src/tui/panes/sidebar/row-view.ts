@@ -2,10 +2,10 @@ import { type RowTone, rowStatusGlyph } from "@/lib/row-status-glyph"
 import { breathGlyph } from "@/tui/lib/breathe"
 import type { SidebarTone } from "@sma1lboy/rove-client/sidebar/row-chips.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
-import { DEFAULT_GLYPHS, type GlyphSet } from "@sma1lboy/rove-core/lib/glyphs.ts"
+import { DEFAULT_GLYPHS, type GlyphSet } from "@sma1lboy/rove-core/lib/pure/display/glyphs.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { isBuiltinVendor } from "@sma1lboy/rove-core/types/vendor.ts"
-import type { RowStatus } from "@sma1lboy/rove-daemon/daemon/row-status"
+import type { RowStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 
 export type { SidebarTone }
 

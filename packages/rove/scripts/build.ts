@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs"
 import { chmod, cp, mkdir, rm } from "node:fs/promises"
-import { API_VERBS } from "@sma1lboy/rove-api/cli/api/verbs.ts"
+import { API_VERBS } from "@sma1lboy/rove-api/cli/api/verbs/verbs.ts"
 import { SHELLS, generateCompletions, mergeSubVerbs } from "../src/cli/completion-scripts.ts"
 
 const CLI_NAMES = ["rove"] as const

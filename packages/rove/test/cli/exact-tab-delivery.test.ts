@@ -1,6 +1,6 @@
-import { deliverToExactTab } from "@sma1lboy/rove-api/cli/api/exact-tab-delivery.ts"
-import type { ApiError } from "@sma1lboy/rove-api/cli/api/types.ts"
-import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty-host"
+import { deliverToExactTab } from "@sma1lboy/rove-api/cli/api/tabs/exact-tab-delivery.ts"
+import type { ApiError } from "@sma1lboy/rove-api/cli/api/verbs/types.ts"
+import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
 import { describe, expect, it } from "vitest"
 
 function session(key: string, command: string[], alive = true): PtySessionInfo {

@@ -1,4 +1,4 @@
-import type { AdoptableWorktree } from "@sma1lboy/rove-daemon/daemon/contracts"
+import type { AdoptableWorktree } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import type { WorktreeVerdict, WorktreeVerdictReason } from "../orchestrator/worktree/staleness"
 
 export type { AdoptableWorktree }

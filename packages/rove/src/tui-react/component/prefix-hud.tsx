@@ -10,9 +10,9 @@ import {
   prefixHudState,
 } from "@sma1lboy/rove-client/keys/prefix-hud.ts"
 import { DIRECT_GUIDE_PREFIX_ACTION_ID } from "@sma1lboy/rove-client/keys/shortcut-reveal.ts"
-import { charWidth, displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
-import { isNarrowWidth } from "@sma1lboy/rove-core/lib/narrow-mode.ts"
-import { truncateEndCells } from "@sma1lboy/rove-core/lib/truncate.ts"
+import { charWidth, displayWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
+import { isNarrowWidth } from "@sma1lboy/rove-core/lib/pure/display/narrow-mode.ts"
+import { truncateEndCells } from "@sma1lboy/rove-core/lib/pure/display/truncate.ts"
 import { useEffect, useState } from "react"
 import { useTheme } from "../context/theme"
 import { tKeys, useT } from "../i18n"

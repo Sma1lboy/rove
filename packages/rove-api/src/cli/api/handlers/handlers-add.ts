@@ -1,10 +1,10 @@
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { homeDir } from "@sma1lboy/rove-core/env.ts"
-import { isDiskFull } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { isDiskFull } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { DEFAULT_VENDOR } from "@sma1lboy/rove-core/types/vendor.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { pathWithin } from "@sma1lboy/rove-daemon/path-identity"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { pathWithin } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { applyPostCreateFlags, deliverArmed, persistPrompt } from "../add/add-delivery.ts"
 import { addInPlainFolder, isDirectory } from "../add/add-dir-session.ts"
 import {

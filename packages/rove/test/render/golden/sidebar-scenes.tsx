@@ -5,9 +5,9 @@ import { resetRowStatusForTests } from "@/tui-react/workspace/sidebar/row-status
 import { tabsByTask } from "@/tui-react/workspace/tabs/terminal-tabs-shared"
 import type { MachineLayerEntry } from "@/tui/panes/sidebar/machine-layer"
 import type { TaskEngineState } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import type { TaskActivityState } from "@sma1lboy/rove-core/engine/hook-events.ts"
+import type { TaskActivityState } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
-import type { RowStatus } from "@sma1lboy/rove-daemon/daemon/row-status"
+import type { RowStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 import type { ReactNode } from "react"
 
 export const SCENE_NOW = Date.parse("2026-08-03T00:00:00.000Z")

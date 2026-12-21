@@ -1,4 +1,4 @@
-import type { PtyPeekResult } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { PtyPeekResult } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { type EngineScreenManifest, classifyScreen } from "../screen/screen-state.ts"
 import type { HostedSessionRpc } from "./hosted-session.ts"
 

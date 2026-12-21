@@ -4,7 +4,7 @@ export type TaskId = string & { readonly [TaskIdBrand]: never }
 export const toTaskId = (id: string): TaskId => id as TaskId
 
 export type { VendorId } from "./vendor.ts"
-import type { AutoFixState } from "@sma1lboy/rove-daemon/auto-fix-ci"
+import type { AutoFixState } from "@sma1lboy/rove-daemon/auto-fix-ci.ts"
 import type {
   TaskDispatcher,
   TaskExtraRepo,
@@ -13,17 +13,17 @@ import type {
   TaskPtyAlias,
   TaskSessionPr,
   TaskStatus,
-} from "@sma1lboy/rove-daemon/daemon/contracts"
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import type {
   TaskDeletionState,
   TaskProgress,
   TaskQuotaResumeState,
   TaskScheduledStart,
   TaskWorkerReport,
-} from "@sma1lboy/rove-daemon/daemon/task-state-contracts"
-import type { ObservedLanguage } from "@sma1lboy/rove-daemon/prompts/observed-language"
-import type { TaskTodo } from "@sma1lboy/rove-daemon/task-notes"
-import type { TaskWorkspace, WireWorkspace } from "@sma1lboy/rove-daemon/workspace"
+} from "@sma1lboy/rove-daemon/daemon/contracts/task-state-contracts.ts"
+import type { ObservedLanguage } from "@sma1lboy/rove-daemon/prompts/observed-language.ts"
+import type { TaskTodo } from "@sma1lboy/rove-daemon/task-notes.ts"
+import type { TaskWorkspace, WireWorkspace } from "@sma1lboy/rove-daemon/workspace.ts"
 import type { VendorId } from "./vendor.ts"
 
 export type {
