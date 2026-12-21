@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { appendFile, mkdir, readdir, realpath, stat, unlink } from "node:fs/promises"
 import path from "node:path"
-import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
+import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
 import type { EngineContextSnapshot, Message } from "@sma1lboy/rove-core/types/engine.ts"
 import type { EngineHistoryReader } from "../../core/registry.ts"
 import { vendorConfigHome } from "../../core/vendor-home"

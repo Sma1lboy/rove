@@ -1,4 +1,4 @@
-import { type PtyRingView, peekRing } from "@sma1lboy/rove-daemon/daemon/pty-observability"
+import { type PtyRingView, peekRing } from "@sma1lboy/rove-daemon/daemon/pty/pty-observability.ts"
 import { describe, expect, it } from "vitest"
 
 function view(chunks: string[], trimmedBytes = 0, alive = true, pid: number | null = 7): PtyRingView {

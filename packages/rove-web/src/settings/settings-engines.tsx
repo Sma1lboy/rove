@@ -1,5 +1,5 @@
 import { DndContext, useDraggable } from "@dnd-kit/core"
-import { engineListed } from "@sma1lboy/rove-core/engine/engine-health.ts"
+import { engineListed } from "@sma1lboy/rove-core/engine/routing/engine-health.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"

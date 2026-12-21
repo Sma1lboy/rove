@@ -1,6 +1,6 @@
 import { type SelfRefreshInputs, planSelfRefresh, relaunchSelf } from "@sma1lboy/rove-api/cli/self-relaunch.ts"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import type { RestorableRenderer } from "@sma1lboy/rove-core/lib/restore-terminal.ts"
+import type { RestorableRenderer } from "@sma1lboy/rove-core/lib/pure/display/restore-terminal.ts"
 
 export type { SelfRefreshInputs } from "@sma1lboy/rove-api/cli/self-relaunch.ts"
 

@@ -1,4 +1,4 @@
-import { MAGPIE_ICON } from "@sma1lboy/rove-core/engine/engine-icons.ts"
+import { MAGPIE_ICON } from "@sma1lboy/rove-core/engine/screen/engine-icons.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { codeText } from "@sma1lboy/rove-ui/code-text.tsx"
 import { Icon, type IconName } from "@sma1lboy/rove-ui/icon.tsx"

@@ -1,5 +1,5 @@
 import { createConnection } from "node:net"
-import { defaultDesktopBrowserSocketPath } from "@sma1lboy/rove-daemon/daemon/paths"
+import { defaultDesktopBrowserSocketPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import { ApiError } from "../verbs/types.ts"
 
 const DEFAULT_TIMEOUT_MS = 30_000

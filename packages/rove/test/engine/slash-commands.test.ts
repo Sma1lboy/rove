@@ -1,8 +1,8 @@
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { claudeSlashCommands } from "@sma1lboy/rove-core/engine/claude-code-local/slash-commands.ts"
-import { slashCommands } from "@sma1lboy/rove-core/engine/slash-commands.ts"
+import { claudeSlashCommands } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/slash-commands.ts"
+import { slashCommands } from "@sma1lboy/rove-core/engine/core/slash-commands.ts"
 import { afterEach, beforeEach, expect, test } from "vitest"
 
 let root: string

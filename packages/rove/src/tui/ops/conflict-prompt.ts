@@ -1,8 +1,8 @@
 import { existsSync, readFileSync, statSync } from "node:fs"
 import { isAbsolute, join, resolve } from "node:path"
-import { spawnCapture } from "@sma1lboy/rove-core/lib/background-poll.ts"
-import { readOnlyGitProcessEnv } from "@sma1lboy/rove-core/lib/git-env.ts"
-import { recordSpawn } from "@sma1lboy/rove-core/lib/spawn-profile.ts"
+import { spawnCapture } from "@sma1lboy/rove-core/lib/node/process/background-poll.ts"
+import { readOnlyGitProcessEnv } from "@sma1lboy/rove-core/lib/node/process/git-env.ts"
+import { recordSpawn } from "@sma1lboy/rove-core/lib/node/process/spawn-profile.ts"
 
 export type PausedGitOperation = "merge" | "rebase" | "cherry-pick" | "revert"
 

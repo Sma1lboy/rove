@@ -5,8 +5,8 @@ import {
   psSnapshotWith,
   shareInflight,
   terminalScopedPsArgv,
-} from "@sma1lboy/rove-core/engine/foreground.ts"
-import { enginePresence } from "@sma1lboy/rove-core/engine/session-engine-presence.ts"
+} from "@sma1lboy/rove-core/engine/session/foreground.ts"
+import { enginePresence } from "@sma1lboy/rove-core/engine/session/session-engine-presence.ts"
 import { describe, expect, it } from "vitest"
 
 function neverExits(): { spawn: () => PsProcess; killed: () => number } {

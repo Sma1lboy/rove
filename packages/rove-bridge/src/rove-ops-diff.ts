@@ -9,11 +9,11 @@ import {
   worktreeRefs,
 } from "@sma1lboy/rove-client/worktree/review-read.ts"
 import { type TurnRef, worktreeTurnDiff, worktreeTurns } from "@sma1lboy/rove-client/worktree/turn-diff.ts"
-import { ApiError } from "@sma1lboy/rove-core/lib/api-error.ts"
+import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
 import { isRemoteWorkspace } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { resolveBase } from "@sma1lboy/rove-core/worktree/git-status.ts"
 import { loadFileContent, loadPreviewData } from "@sma1lboy/rove-core/worktree/preview-core.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { flag } from "./ops/args.ts"
 import { SwrCache } from "./ops/session/swr-cache.ts"
 import type { BridgeApi } from "./ops/types.ts"

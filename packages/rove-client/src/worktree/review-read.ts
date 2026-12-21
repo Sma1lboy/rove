@@ -1,5 +1,5 @@
 import { isAbsolute, normalize } from "node:path"
-import { ApiError } from "@sma1lboy/rove-core/lib/api-error.ts"
+import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
 import { runWorktreeGit } from "@sma1lboy/rove-core/worktree/content.ts"
 import {
   type StatusEntry,

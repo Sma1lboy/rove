@@ -1,6 +1,6 @@
 import { hostname as osHostname } from "node:os"
-import { TASK_ARCHIVED } from "@sma1lboy/rove-core/lib/api-error.ts"
-import { type ApiParams, ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { TASK_ARCHIVED } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
+import { type ApiParams, ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { ServerWebSocket } from "bun"
 import { DESTRUCTIVE_CORE, DESTRUCTIVE_VERBS, logDestructive, logDestructiveVerb } from "../auth/audit.ts"
 import { guestOp } from "../auth/guest.ts"

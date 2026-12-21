@@ -16,7 +16,7 @@ import { type BindingReachability, bindingReachability } from "@sma1lboy/rove-cl
 import { isKittyModifierKeyName } from "@sma1lboy/rove-client/keys/modifier-keys.ts"
 import { prefixHudHideDirect, prefixHudShowDirect } from "@sma1lboy/rove-client/keys/prefix-hud.ts"
 import { directGuideOptions } from "@sma1lboy/rove-client/keys/shortcut-reveal.ts"
-import { profileTick } from "@sma1lboy/rove-core/lib/render-profile.ts"
+import { profileTick } from "@sma1lboy/rove-core/lib/node/process/render-profile.ts"
 import { createContext, useContext, useEffect, useRef, useSyncExternalStore } from "react"
 import { capturePaletteActions } from "../../keys/palette-actions"
 import { useLatest } from "../lib/use-latest"

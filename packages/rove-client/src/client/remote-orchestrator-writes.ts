@@ -7,13 +7,17 @@ import type { WorktreeResidue } from "@sma1lboy/rove-core/orchestrator/worktree/
 import type { StoredFieldNote } from "@sma1lboy/rove-core/state/field-notes.ts"
 import type { Task, TaskId, TaskStatus, VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import type { AdoptableWorktree, WorktreeProject } from "@sma1lboy/rove-core/types/worktree.ts"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import type { TaskDeleteOptions } from "@sma1lboy/rove-daemon/daemon/child-contracts"
-import type { Automation, AutomationRun, AutomationRunStatus } from "@sma1lboy/rove-daemon/daemon/contracts"
-import type { RepoIssues } from "@sma1lboy/rove-daemon/daemon/issues-store"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
-import type { TeardownScope } from "@sma1lboy/rove-daemon/daemon/pty-alias"
-import type { WorkItem } from "@sma1lboy/rove-daemon/daemon/work-items"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import type { TaskDeleteOptions } from "@sma1lboy/rove-daemon/daemon/contracts/child-contracts.ts"
+import type {
+  Automation,
+  AutomationRun,
+  AutomationRunStatus,
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import type { TeardownScope } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
+import type { RepoIssues } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
+import type { WorkItem } from "@sma1lboy/rove-daemon/daemon/stores/work-items.ts"
 import { type RecentTaskEvent, deserializeTask } from "./remote-orchestrator-payloads.ts"
 
 type ReqName = Parameters<RoveDaemonClient["request"]>[0]

@@ -1,4 +1,4 @@
-import { approxCellWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
+import { approxCellWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
 
 export { approxCellWidth }
 

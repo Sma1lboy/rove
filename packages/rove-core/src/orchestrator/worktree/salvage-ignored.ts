@@ -1,6 +1,6 @@
 import path from "node:path"
 import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
-import { READ_ONLY_GIT_ENV } from "@sma1lboy/rove-core/lib/git-env.ts"
+import { READ_ONLY_GIT_ENV } from "@sma1lboy/rove-core/lib/node/process/git-env.ts"
 
 export const MAX_IGNORED_ENTRY_KB = 64 * 1024
 

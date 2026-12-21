@@ -12,7 +12,7 @@ const spies = vi.hoisted(() => ({
 }))
 
 vi.mock("@sma1lboy/rove-api/cli/hook-cmd.ts", () => ({ ensureGlobalRoveHooks: spies.installHooks }))
-vi.mock("@sma1lboy/rove-daemon/client/daemon-process", () => ({ connectOrStartDaemon: spies.connectDaemon }))
+vi.mock("@sma1lboy/rove-daemon/client/daemon-process.ts", () => ({ connectOrStartDaemon: spies.connectDaemon }))
 vi.mock("../../src/tui-react/workspace/skill-status.ts", () => ({ startSkillStatus: spies.startSkillStatus }))
 vi.mock("../../src/cli/reset-gate.ts", async (importActual) => ({
   ...(await importActual<typeof import("../../src/cli/reset-gate.ts")>()),

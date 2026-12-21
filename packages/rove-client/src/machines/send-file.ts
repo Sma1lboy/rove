@@ -1,9 +1,9 @@
 import { closeSync, openSync, readSync } from "node:fs"
 import { basename } from "node:path"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { machineDaemonSocket } from "@sma1lboy/rove-core/machines/forward.ts"
 import type { MachineEntry } from "@sma1lboy/rove-core/machines/registry.ts"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 
 const PART_BYTES = 1024 * 1024
 

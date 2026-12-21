@@ -3,7 +3,7 @@ import {
   engineCommandKey,
   engineNameKey,
   parseEngineCommand,
-} from "@sma1lboy/rove-core/engine/interactive-command.ts"
+} from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { describe, expect, it } from "vitest"
 
 describe("parseEngineCommand", () => {

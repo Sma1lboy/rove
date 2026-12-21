@@ -3,7 +3,7 @@ import {
   type AutomationRunStatus,
   automationRunNeedsAttention,
 } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
-import type { DotLook } from "@sma1lboy/rove-core/lib/status-dots.ts"
+import type { DotLook } from "@sma1lboy/rove-core/lib/pure/display/status-dots.ts"
 import { day } from "../lib/when.ts"
 import { fill } from "../mods/pages-kit.ts"
 

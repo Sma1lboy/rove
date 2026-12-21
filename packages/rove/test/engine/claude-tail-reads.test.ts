@@ -6,7 +6,7 @@ import {
   encodeCwd,
   probeSessionContext,
   readSessionModel,
-} from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
+} from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history.ts"
 import { expect, it } from "vitest"
 
 const CWD = "/work/repo"

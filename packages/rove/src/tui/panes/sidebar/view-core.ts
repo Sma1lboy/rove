@@ -1,5 +1,5 @@
-import { charWidth, displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
-import { truncateEnd, truncateEndCells } from "@sma1lboy/rove-core/lib/truncate.ts"
+import { charWidth, displayWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
+import { truncateEnd, truncateEndCells } from "@sma1lboy/rove-core/lib/pure/display/truncate.ts"
 import type { SidebarTone } from "./row-view"
 
 export const SIDEBAR_WIDTH = 24

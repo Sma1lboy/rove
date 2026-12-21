@@ -1,12 +1,12 @@
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc"
-import type { DispatchRuntime } from "@sma1lboy/rove-daemon/daemon/automation-dispatch"
-import { AutomationsStore } from "@sma1lboy/rove-daemon/daemon/automations-store"
-import type { Automation, DaemonTask } from "@sma1lboy/rove-daemon/daemon/contracts"
-import type { ArmDeliveryInput } from "@sma1lboy/rove-daemon/daemon/deliveries-store"
-import type { Delivery } from "@sma1lboy/rove-daemon/daemon/delivery-contracts"
+import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc.ts"
+import type { DispatchRuntime } from "@sma1lboy/rove-daemon/daemon/automations/automation-dispatch.ts"
+import { AutomationsStore } from "@sma1lboy/rove-daemon/daemon/automations/automations-store.ts"
+import type { Automation, DaemonTask } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import type { Delivery } from "@sma1lboy/rove-daemon/daemon/contracts/delivery-contracts.ts"
+import type { ArmDeliveryInput } from "@sma1lboy/rove-daemon/daemon/stores/deliveries-store.ts"
 
 export const NOW = new Date(2026, 6, 31, 10, 0, 0).getTime()
 export const HOUR = 3_600_000

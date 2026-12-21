@@ -1,6 +1,6 @@
 import { type DaemonRpc, taskRows } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import { TASK_ACTIVITY_STATES } from "@sma1lboy/rove-core/engine/hook-events.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { TASK_ACTIVITY_STATES } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { repoFilter } from "../handlers/handler-helpers.ts"
 import { type ActivityView, activityView, readActivityRegistry } from "../tabs/activity-view.ts"
 import { TASK_STATUSES } from "../tabs/task-statuses.ts"

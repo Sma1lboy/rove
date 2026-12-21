@@ -1,6 +1,6 @@
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { serializeTask } from "@sma1lboy/rove-daemon/daemon/serialize-task"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { serializeTask } from "@sma1lboy/rove-daemon/daemon/tasks/serialize-task.ts"
 import { describe, expect, it } from "vitest"
 
 type DeepRequired<T> = {

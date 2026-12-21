@@ -1,4 +1,4 @@
-import { narrowUsageChip } from "@sma1lboy/rove-core/lib/usage-core.ts"
+import { narrowUsageChip } from "@sma1lboy/rove-core/lib/pure/display/usage-core.ts"
 import type {
   SlotActivityEvent,
   SlotChangedFile,

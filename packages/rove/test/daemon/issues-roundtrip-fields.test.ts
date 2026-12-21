@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process"
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { type Issue, IssuesStore } from "@sma1lboy/rove-daemon/daemon/issues-store"
+import { type Issue, IssuesStore } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 import { afterEach, expect, it } from "vitest"
 
 type DeepRequired<T> = {

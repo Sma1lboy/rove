@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({ openPtyHost: vi.fn() }))
 
-vi.mock("@sma1lboy/rove-api/cli/api/pty-delivery.ts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@sma1lboy/rove-api/cli/api/pty-delivery.ts")>()),
+vi.mock("@sma1lboy/rove-api/cli/api/tabs/pty-delivery.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@sma1lboy/rove-api/cli/api/tabs/pty-delivery.ts")>()),
   openPtyHost: mocks.openPtyHost,
 }))
 

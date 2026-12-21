@@ -1,5 +1,8 @@
-import { ContextUsageCollector, contextUsageTargets } from "@sma1lboy/rove-daemon/daemon/context-usage-collector"
-import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
+import {
+  ContextUsageCollector,
+  contextUsageTargets,
+} from "@sma1lboy/rove-daemon/daemon/activity/context-usage-collector.ts"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 
 const FAST = { timeoutMs: 1_000, slowRetryMs: 1_000, minIntervalMs: 0, durationFactor: 0 }

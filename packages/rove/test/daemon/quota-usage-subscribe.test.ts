@@ -1,4 +1,4 @@
-import type { DaemonRuntimeAdapter } from "@sma1lboy/rove-daemon/daemon/runtime"
+import type { DaemonRuntimeAdapter } from "@sma1lboy/rove-daemon/daemon/runtime/runtime.ts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { daemonRuntime } from "../../src/core/daemon-runtime.ts"
 import { type DaemonHarness, bootDaemonHarness, waitFor } from "./harness.ts"

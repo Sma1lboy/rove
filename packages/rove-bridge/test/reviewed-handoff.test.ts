@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { argvToParams } from "@sma1lboy/rove-api/cli/api/invoke.ts"
+import { argvToParams } from "@sma1lboy/rove-api/cli/api/runtime/invoke.ts"
 import { newTabInvocation, newTabRequest } from "../src/feeds/new-tab.ts"
 
 test("reviewed handoffs carry exactly the edited message to the selected target", () => {

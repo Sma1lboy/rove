@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { expect, test } from "bun:test"
-import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
+import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import { WorkItemsPage } from "../../src/bundled-mods/issues/work-items-page"
 import { KanbanPage } from "../../src/bundled-mods/kanban/kanban-page"
 import { AutomationsPage } from "../../src/tui-react/component/automations-page"

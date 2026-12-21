@@ -1,5 +1,5 @@
-import { charWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
-import { GLYPH_SETS, type GlyphSet } from "@sma1lboy/rove-core/lib/glyphs.ts"
+import { charWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
+import { GLYPH_SETS, type GlyphSet } from "@sma1lboy/rove-core/lib/pure/display/glyphs.ts"
 import { GLYPH_SET_NAMES } from "@sma1lboy/rove-core/state/glyph-set.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { describe, expect, it } from "vitest"

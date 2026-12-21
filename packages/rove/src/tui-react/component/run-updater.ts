@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process"
-import { type RestorableRenderer, restoreTerminal } from "@sma1lboy/rove-core/lib/restore-terminal.ts"
-import { updaterShell, updaterShellFailureHint } from "@sma1lboy/rove-core/lib/updater-shell.ts"
+import { updaterShell, updaterShellFailureHint } from "@sma1lboy/rove-core/lib/node/process/updater-shell.ts"
+import { type RestorableRenderer, restoreTerminal } from "@sma1lboy/rove-core/lib/pure/display/restore-terminal.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
 
 type UpdaterT = (key: string, params?: Record<string, string>) => string

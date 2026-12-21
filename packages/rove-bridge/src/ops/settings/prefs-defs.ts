@@ -8,15 +8,15 @@ import {
 } from "@sma1lboy/rove-client/keys/prefix-tap-presentation.ts"
 import { appearanceChoices } from "@sma1lboy/rove-client/settings/appearance.ts"
 import { DEFAULT_LOCALE, LOCALES, isLocaleId } from "@sma1lboy/rove-core/i18n/catalog.ts"
+import { defaultTransparentBackground } from "@sma1lboy/rove-core/lib/node/persisted-ui-prefs.ts"
 import {
   DEFAULT_EDITOR_KIND,
   EDITOR_CUSTOM_KEY,
   EDITOR_KINDS,
   EDITOR_KIND_KEY,
   normalizeEditorKind,
-} from "@sma1lboy/rove-core/lib/editor-prefs.ts"
-import { FINISHED_ALERTS_KEY } from "@sma1lboy/rove-core/lib/notify-state.ts"
-import { defaultTransparentBackground } from "@sma1lboy/rove-core/lib/persisted-ui-prefs.ts"
+} from "@sma1lboy/rove-core/lib/pure/editor-prefs.ts"
+import { FINISHED_ALERTS_KEY } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 import { RELEASE_CHANNELS } from "@sma1lboy/rove-core/release-channels.ts"
 import { AUTO_STATUS_KEY } from "@sma1lboy/rove-core/state/auto-status.ts"
 import { COLORBLIND_KEY, DEFAULT_COLORBLIND, normalizeColorblind } from "@sma1lboy/rove-core/state/colorblind.ts"
@@ -93,7 +93,7 @@ import {
   themeSupportsMode,
 } from "@sma1lboy/rove-core/theme/theme-data.ts"
 import { channelOf } from "@sma1lboy/rove-core/version.ts"
-import { SESSION_SHELL_KEY, resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/platform-shell"
+import { SESSION_SHELL_KEY, resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/infra/platform-shell.js"
 import { BridgeError } from "../../transport/protocol.ts"
 import {
   MAX_PINS,

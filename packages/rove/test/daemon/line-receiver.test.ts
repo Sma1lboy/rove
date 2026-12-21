@@ -1,4 +1,4 @@
-import { LineReceiver, MAX_REQUEST_FRAME_BYTES } from "@sma1lboy/rove-daemon/daemon/line-receiver"
+import { LineReceiver, MAX_REQUEST_FRAME_BYTES } from "@sma1lboy/rove-daemon/daemon/runtime/line-receiver.ts"
 import { describe, expect, it } from "vitest"
 
 const BYTES = Buffer.from("任务🚀\nsecond\n\n尾巴")

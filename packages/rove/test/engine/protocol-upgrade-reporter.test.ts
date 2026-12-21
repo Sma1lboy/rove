@@ -1,12 +1,12 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { protocolUpgradeFromLiveSession } from "@sma1lboy/rove-core/engine/protocol-sniff.ts"
-import { engineTitleTurnHint } from "@sma1lboy/rove-core/engine/registry.ts"
-import { startActivityObserver } from "@sma1lboy/rove-daemon/daemon/activity-observer"
-import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity-registry"
-import { createProtocolUpgradeReporter } from "@sma1lboy/rove-daemon/daemon/collectors"
-import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
+import { protocolUpgradeFromLiveSession } from "@sma1lboy/rove-core/engine/core/protocol-sniff.ts"
+import { engineTitleTurnHint } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import { startActivityObserver } from "@sma1lboy/rove-daemon/daemon/activity/activity-observer.ts"
+import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity/activity-registry.ts"
+import { createProtocolUpgradeReporter } from "@sma1lboy/rove-daemon/daemon/runtime/collectors.ts"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 let home: string

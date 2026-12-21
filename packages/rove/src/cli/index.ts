@@ -1,8 +1,8 @@
 #!/usr/bin/env bun
 import { resolve } from "node:path"
-import { hasHelpFlag, matchFlagValue, switchFlag } from "@sma1lboy/rove-core/lib/argv.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
-import { expandTilde } from "@sma1lboy/rove-core/lib/path-home.ts"
+import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
+import { hasHelpFlag, matchFlagValue, switchFlag } from "@sma1lboy/rove-core/lib/pure/argv.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { rejectionReason } from "@sma1lboy/rove-core/state/project-eligibility.ts"
 import { BUILTIN_VENDORS, type VendorId, coerceVendorId, isBuiltinVendor } from "@sma1lboy/rove-core/types/vendor.ts"

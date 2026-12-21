@@ -1,7 +1,7 @@
-import { protocolEntry } from "@sma1lboy/rove-core/engine/registry.ts"
-import { pickUnclaimedSessionId } from "@sma1lboy/rove-core/engine/session-identity.ts"
-import { taskSessionId } from "@sma1lboy/rove-core/engine/task-transcript.ts"
-import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/task-transcript.ts"
+import { protocolEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import { taskSessionId } from "@sma1lboy/rove-core/engine/history/task-transcript.ts"
+import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/history/task-transcript.ts"
+import { pickUnclaimedSessionId } from "@sma1lboy/rove-core/engine/session/session-identity.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 
 async function sessionIds(vendor: VendorId | undefined, worktree: string): Promise<readonly string[]> {

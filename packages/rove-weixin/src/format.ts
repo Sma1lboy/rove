@@ -1,6 +1,6 @@
-import type { ContextPayload } from "@sma1lboy/rove-api/cli/api/context-view.ts"
-import { plainRoveLinks } from "@sma1lboy/rove-core/lib/connector-sent.ts"
-import type { TaskGroup } from "@sma1lboy/rove-core/lib/task-group.ts"
+import type { ContextPayload } from "@sma1lboy/rove-api/cli/api/tabs/context-view.ts"
+import type { TaskGroup } from "@sma1lboy/rove-core/lib/node/task-group.ts"
+import { plainRoveLinks } from "@sma1lboy/rove-core/lib/pure/connector-sent.ts"
 
 export const BUBBLE_CHARS = 1800
 export const MAX_BUBBLES = 3

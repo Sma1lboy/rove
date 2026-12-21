@@ -1,11 +1,11 @@
 import { mkdtempSync, rmSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { AgentTurnsStore } from "@sma1lboy/rove-daemon/daemon/agent-turns-store"
-import { recordPtyExit } from "@sma1lboy/rove-daemon/daemon/pty-exit-store"
-import { fileFreezeSink, freezeSession } from "@sma1lboy/rove-daemon/daemon/pty-freeze-store"
-import { modConfigDir } from "@sma1lboy/rove-daemon/mods/mod-paths"
-import { writeModSettings } from "@sma1lboy/rove-daemon/mods/settings-env"
+import { AgentTurnsStore } from "@sma1lboy/rove-daemon/daemon/activity/agent-turns-store.ts"
+import { recordPtyExit } from "@sma1lboy/rove-daemon/daemon/pty/pty-exit-store.ts"
+import { fileFreezeSink, freezeSession } from "@sma1lboy/rove-daemon/daemon/pty/pty-freeze-store.ts"
+import { modConfigDir } from "@sma1lboy/rove-daemon/mods/mod-paths.ts"
+import { writeModSettings } from "@sma1lboy/rove-daemon/mods/settings-env.ts"
 import { afterEach, describe, expect, it } from "vitest"
 
 const dirs: string[] = []

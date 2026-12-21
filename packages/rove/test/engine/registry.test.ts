@@ -1,5 +1,4 @@
-import type { DetectDeps } from "@sma1lboy/rove-core/engine/account-detect.ts"
-import { engineResumeArgv, withPinnedSessionId } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { engineResumeArgv, withPinnedSessionId } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import {
   EMPTY_HISTORY,
   engineEntry,
@@ -8,7 +7,8 @@ import {
   vendorsWithEffortLevels,
   vendorsWithQuotaProbe,
   vendorsWithTurnReader,
-} from "@sma1lboy/rove-core/engine/registry.ts"
+} from "@sma1lboy/rove-core/engine/core/registry.ts"
+import type { DetectDeps } from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
 import { describe, expect, it } from "vitest"
 
 function deps(over: Partial<DetectDeps> = {}): DetectDeps {

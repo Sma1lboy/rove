@@ -2,7 +2,7 @@
 
 import { TextAttributes } from "@opentui/core"
 import { currentPrefixConfiguration } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
-import { installSkillErrors, skillTargets } from "@sma1lboy/rove-core/lib/skill-install.ts"
+import { installSkillErrors, skillTargets } from "@sma1lboy/rove-core/lib/node/skill-install.ts"
 import type { ReactNode } from "react"
 import { useEffect, useRef, useState } from "react"
 import type { ShellKind } from "../../cli/completion-scripts.ts"

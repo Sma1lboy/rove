@@ -6,7 +6,7 @@ import { setTimeout as delay } from "node:timers/promises"
 import { adoptLegacyConnector } from "@sma1lboy/rove-core/connectors/bot-entry.ts"
 import type { ChatConnector, ChatConnectorContext } from "@sma1lboy/rove-core/connectors/chat-connector.ts"
 import { recordInbound } from "@sma1lboy/rove-core/connectors/inbound-log.ts"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import { LarkStore } from "./store.ts"
 
 const RECHECK_MS = 5_000
@@ -41,7 +41,7 @@ interface ConnectorState {
 }
 
 async function defaultConnectClient(socketPath: string): Promise<RoveDaemonClient> {
-  const { RoveDaemonClient } = await import("@sma1lboy/rove-daemon/client")
+  const { RoveDaemonClient } = await import("@sma1lboy/rove-daemon/client/index.ts")
   const client = new RoveDaemonClient(socketPath)
   await client.connect()
   return client

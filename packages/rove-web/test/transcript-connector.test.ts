@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { HeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
-import { sentLine } from "@sma1lboy/rove-core/lib/connector-sent.ts"
+import { sentLine } from "@sma1lboy/rove-core/lib/pure/connector-sent.ts"
 import { liveQuiet, unsettled } from "../src/transcript/headless-live.ts"
 import { EMPTY, addPage, entryCopyText, visibleEntries } from "../src/transcript/transcript-data.ts"
 

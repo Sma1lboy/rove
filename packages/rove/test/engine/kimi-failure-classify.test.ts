@@ -1,5 +1,5 @@
-import { reduceActivity } from "@sma1lboy/rove-core/engine/hook-events.ts"
-import { KimiHookAdapter } from "@sma1lboy/rove-core/engine/kimi-local/hook-adapter.ts"
+import { KimiHookAdapter } from "@sma1lboy/rove-core/engine/adapters/kimi-local/hook-adapter.ts"
+import { reduceActivity } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
 import { describe, expect, it } from "vitest"
 
 const adapter = new KimiHookAdapter()

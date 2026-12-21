@@ -1,4 +1,4 @@
-import { type TreeGuide, treeGuides as sharedTreeGuides } from "@sma1lboy/rove-core/lib/tree-guides.ts"
+import { type TreeGuide, treeGuides as sharedTreeGuides } from "@sma1lboy/rove-core/lib/pure/display/tree-guides.ts"
 import type { TaskRow } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
 import type { NavRow, SortMode } from "./rail.ts"

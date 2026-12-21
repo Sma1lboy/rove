@@ -1,4 +1,4 @@
-import { recomputeTabActivity } from "@sma1lboy/rove-daemon/daemon/activity-arbitrate"
+import { recomputeTabActivity } from "@sma1lboy/rove-daemon/daemon/activity/activity-arbitrate.ts"
 import { describe, expect, it } from "vitest"
 
 const T = 1_000_000

@@ -11,9 +11,9 @@ import {
   EDITOR_KIND_KEY,
   type EditorKind,
   normalizeEditorKind,
-} from "@sma1lboy/rove-core/lib/editor-prefs.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
-import { FINISHED_ALERTS_KEY } from "@sma1lboy/rove-core/lib/notify-state.ts"
+} from "@sma1lboy/rove-core/lib/pure/editor-prefs.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import { FINISHED_ALERTS_KEY } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 import { RELEASE_CHANNELS, type ReleaseChannel } from "@sma1lboy/rove-core/release-channels.ts"
 import { AUTO_STATUS_KEY } from "@sma1lboy/rove-core/state/auto-status.ts"
 import {

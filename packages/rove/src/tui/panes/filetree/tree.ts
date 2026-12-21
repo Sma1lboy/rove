@@ -1,4 +1,4 @@
-import { compareFileEntries } from "@sma1lboy/rove-core/lib/file-order.ts"
+import { compareFileEntries } from "@sma1lboy/rove-core/lib/pure/file-order.ts"
 
 export type TreeNode = {
   name: string

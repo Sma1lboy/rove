@@ -1,6 +1,6 @@
 import { appendFileSync, closeSync, mkdirSync, openSync, unlinkSync, writeFileSync } from "node:fs"
 import path from "node:path"
-import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
+import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
 import { TomlError, type TomlTable, parse as parseToml } from "smol-toml"
 import { readSharedConfigSync } from "../../core/shared-config-write.ts"
 import { vendorConfigHome, vendorWriteHomeDeps } from "../../core/vendor-home.ts"

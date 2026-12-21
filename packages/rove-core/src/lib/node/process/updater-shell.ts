@@ -1,4 +1,4 @@
-import { resolveLoginShell } from "@sma1lboy/rove-daemon/daemon/platform-shell"
+import { resolveLoginShell } from "@sma1lboy/rove-daemon/daemon/infra/platform-shell.js"
 import { recommendedGlobalInstallCommand } from "../../../version.ts"
 
 type ShellDeps = {

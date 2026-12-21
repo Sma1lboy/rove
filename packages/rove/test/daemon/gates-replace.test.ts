@@ -1,5 +1,5 @@
 import { rm } from "node:fs/promises"
-import type { Gate } from "@sma1lboy/rove-daemon/daemon/contracts"
+import type { Gate } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { afterEach, describe, expect, it } from "vitest"
 import { type Call, TASK, gatesHarness } from "./gates-fixtures.ts"
 

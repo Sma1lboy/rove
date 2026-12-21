@@ -1,4 +1,4 @@
-import { stripEngineStatusPrefix } from "@sma1lboy/rove-core/engine/registry.ts"
+import { stripEngineStatusPrefix } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { type TreeTab, parseRowId, tabRowId } from "../../../tui/panes/sidebar/tree-core"
 

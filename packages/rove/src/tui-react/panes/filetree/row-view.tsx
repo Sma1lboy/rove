@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 
 import { TextAttributes } from "@opentui/core"
-import { displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
+import { displayWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
 import { memo } from "react"
 import { type StatWidths, statCell, statusToken } from "../../../tui/panes/filetree/pane-core"
 import { type Row, truncatePathTail } from "../../../tui/panes/filetree/rows"

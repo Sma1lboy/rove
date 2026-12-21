@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 
 import { afterEach, expect, test } from "bun:test"
-import { isNarrowWidth, setNarrowBreakpoint } from "@sma1lboy/rove-core/lib/narrow-mode.ts"
+import { isNarrowWidth, setNarrowBreakpoint } from "@sma1lboy/rove-core/lib/pure/display/narrow-mode.ts"
 import { useKV } from "../../src/tui-react/context/kv"
 import { NarrowLayoutSync } from "../../src/tui-react/lib/narrow-layout-sync"
 import { useTerminalSize } from "../../src/tui-react/lib/use-terminal-size"

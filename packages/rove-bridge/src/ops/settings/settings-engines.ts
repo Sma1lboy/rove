@@ -1,21 +1,21 @@
-import { installedEngineIds, resetAvailableVendorsCache } from "@sma1lboy/rove-core/engine/account-detect.ts"
-import { engineListed } from "@sma1lboy/rove-core/engine/engine-health.ts"
-import { type EngineStatus, detectEngineStatuses } from "@sma1lboy/rove-core/engine/engine-status.ts"
-import { type EngineIntegration, engineIntegrations } from "@sma1lboy/rove-core/engine/integration-status.ts"
-import {
-  defaultEngineCommand,
-  engineDisplayName,
-  engineInstallCommand,
-  engineRenamedFrom,
-} from "@sma1lboy/rove-core/engine/interactive-command.ts"
+import { engineSpec } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import { installedEngineIds, resetAvailableVendorsCache } from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
+import { engineListed } from "@sma1lboy/rove-core/engine/routing/engine-health.ts"
+import { type EngineStatus, detectEngineStatuses } from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
+import { type EngineIntegration, engineIntegrations } from "@sma1lboy/rove-core/engine/routing/integration-status.ts"
 import {
   ENGINE_PROFILES_STATE_KEY,
   isValidProfileName,
   listProfilesForVendor,
   parseEngineProfiles,
-} from "@sma1lboy/rove-core/engine/profiles.ts"
-import { engineSpec } from "@sma1lboy/rove-core/engine/registry.ts"
-import { installSkillErrors, missingSkillNames } from "@sma1lboy/rove-core/lib/skill-install.ts"
+} from "@sma1lboy/rove-core/engine/routing/profiles.ts"
+import {
+  defaultEngineCommand,
+  engineDisplayName,
+  engineInstallCommand,
+  engineRenamedFrom,
+} from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
+import { installSkillErrors, missingSkillNames } from "@sma1lboy/rove-core/lib/node/skill-install.ts"
 import { inEngineOrder } from "@sma1lboy/rove-core/state/repos.ts"
 import { type StateSnapshot, loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { ALL_VENDORS, isBuiltinVendor } from "@sma1lboy/rove-core/types/vendor.ts"

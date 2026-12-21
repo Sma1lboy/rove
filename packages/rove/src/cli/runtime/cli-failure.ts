@@ -1,4 +1,4 @@
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { failureHint } from "../../lib/failure-hint"
 
 function debugEnabled(env: NodeJS.ProcessEnv): boolean {

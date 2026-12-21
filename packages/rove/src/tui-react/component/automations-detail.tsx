@@ -2,7 +2,11 @@
 
 import { TextAttributes } from "@opentui/core"
 import { routineWebhookPath } from "@sma1lboy/rove-core/automations/automation-trigger-core.ts"
-import { type Automation, type AutomationRun, formatEventTriggers } from "@sma1lboy/rove-daemon/daemon/contracts"
+import {
+  type Automation,
+  type AutomationRun,
+  formatEventTriggers,
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import type { ReactNode } from "react"
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"

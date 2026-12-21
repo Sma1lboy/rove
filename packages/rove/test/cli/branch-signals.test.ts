@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, join } from "node:path"
-import { parseShortstat, readBranchSignals, resolveBaseRef } from "@sma1lboy/rove-api/cli/api/branch-signals.ts"
+import { parseShortstat, readBranchSignals, resolveBaseRef } from "@sma1lboy/rove-api/cli/api/review/branch-signals.ts"
 import { afterEach, describe, expect, it } from "vitest"
 
 const cleanups: string[] = []

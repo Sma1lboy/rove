@@ -1,5 +1,5 @@
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { bornWithWorktree, diffTask } from "@sma1lboy/rove-daemon/mods/task-diff"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { bornWithWorktree, diffTask } from "@sma1lboy/rove-daemon/mods/task-diff.ts"
 import { describe, expect, it } from "vitest"
 
 function task(extra: Partial<SerializedTask> = {}): SerializedTask {

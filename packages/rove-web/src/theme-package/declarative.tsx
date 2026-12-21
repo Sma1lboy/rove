@@ -1,4 +1,4 @@
-import type { ModNode } from "@sma1lboy/rove-core/lib/mods-core.ts"
+import type { ModNode } from "@sma1lboy/rove-core/lib/pure/mods-core.ts"
 import {
   type SlotDataKind,
   type SlotDataMap,

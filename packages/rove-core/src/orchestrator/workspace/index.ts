@@ -3,8 +3,8 @@ export {
   isWorkspaceBackendId,
   workspaceBackendId,
   workspaceCapabilities,
-} from "@sma1lboy/rove-daemon/workspace"
-export type { TaskWorkspace } from "@sma1lboy/rove-daemon/workspace"
+} from "@sma1lboy/rove-daemon/workspace.ts"
+export type { TaskWorkspace } from "@sma1lboy/rove-daemon/workspace.ts"
 export { BorrowedBackend } from "./borrowed.ts"
 export { type CloneEntries, type CloneProbe, type CowCloneDeps, CowCloneBackend } from "./cow-clone.ts"
 export { GitWorktreeBackend } from "./git-worktree.ts"

@@ -1,4 +1,4 @@
-import { isEngineActivityKind, reduceActivity } from "@sma1lboy/rove-core/engine/hook-events.ts"
+import { isEngineActivityKind, reduceActivity } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
 import { describe, expect, it } from "vitest"
 
 describe("reduceActivity", () => {

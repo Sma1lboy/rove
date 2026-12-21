@@ -2,7 +2,7 @@
 
 import { useRenderer } from "@opentui/react"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { isNarrowWidth } from "@sma1lboy/rove-core/lib/narrow-mode.ts"
+import { isNarrowWidth } from "@sma1lboy/rove-core/lib/pure/display/narrow-mode.ts"
 import { linkedWorktree } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import {
   DEFAULT_WORKING_BORDER,

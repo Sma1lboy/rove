@@ -6,8 +6,8 @@ import {
   resolveDueOccurrence,
   runAutomationOnce,
   sweepAutomations,
-} from "@sma1lboy/rove-daemon/daemon/automation-runner"
-import { AutomationsStore } from "@sma1lboy/rove-daemon/daemon/automations-store"
+} from "@sma1lboy/rove-daemon/daemon/automations/automation-runner.ts"
+import { AutomationsStore } from "@sma1lboy/rove-daemon/daemon/automations/automations-store.ts"
 import { describe, expect, it } from "vitest"
 import { HOUR, NOW, REPO, automation, fakeDeps, tempStore } from "./automation-runner-fixtures.ts"
 

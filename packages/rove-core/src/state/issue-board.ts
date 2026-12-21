@@ -1,5 +1,5 @@
-import type { Issue } from "@sma1lboy/rove-daemon/daemon/issues-store"
-import { statusDisposition } from "@sma1lboy/rove-daemon/daemon/status-disposition"
+import { statusDisposition } from "@sma1lboy/rove-daemon/daemon/activity/status-disposition.ts"
+import type { Issue } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 
 export type BoardColumnKey = "backlog" | "in_progress" | "parked" | "done"
 

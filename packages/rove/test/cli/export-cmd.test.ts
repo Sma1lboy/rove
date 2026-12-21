@@ -1,4 +1,4 @@
-import { displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
+import { displayWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { describe, expect, it } from "vitest"
 import { renderExport } from "../../src/cli/commands/export-cmd.ts"

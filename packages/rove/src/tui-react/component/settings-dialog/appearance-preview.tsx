@@ -5,7 +5,7 @@ import {
   type AppearanceSnapshot,
   themeOnScreen,
 } from "@sma1lboy/rove-client/settings/appearance.ts"
-import { GLYPH_SETS } from "@sma1lboy/rove-core/lib/glyphs.ts"
+import { GLYPH_SETS } from "@sma1lboy/rove-core/lib/pure/display/glyphs.ts"
 import type { ThemeJson } from "@sma1lboy/rove-core/theme/theme-data.ts"
 import { diffInks } from "../../../tui/context/theme-core"
 import { TASK_PARTNER_HUE_DEG } from "../../../tui/lib/border-flow"

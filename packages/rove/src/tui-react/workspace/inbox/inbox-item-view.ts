@@ -1,8 +1,8 @@
 import type { RGBA } from "@opentui/core"
 import { intlLocale } from "@sma1lboy/rove-core/i18n/index.ts"
-import { DEFAULT_GLYPHS, type GlyphSet } from "@sma1lboy/rove-core/lib/glyphs.ts"
+import { DEFAULT_GLYPHS, type GlyphSet } from "@sma1lboy/rove-core/lib/pure/display/glyphs.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
-import type { AttentionInboxItem } from "@sma1lboy/rove-daemon/daemon/contracts"
+import type { AttentionInboxItem } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 
 type ThemeColors = { warning: RGBA; success: RGBA; error: RGBA }
 

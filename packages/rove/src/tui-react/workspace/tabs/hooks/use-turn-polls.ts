@@ -1,4 +1,4 @@
-import { engineEntry, stripEngineStatusPrefix } from "@sma1lboy/rove-core/engine/registry.ts"
+import { engineEntry, stripEngineStatusPrefix } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import type { TabsState } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { useCallback, useEffect, useRef } from "react"

@@ -1,4 +1,4 @@
-import type { GlyphSet } from "@sma1lboy/rove-core/lib/glyphs.ts"
+import type { GlyphSet } from "@sma1lboy/rove-core/lib/pure/display/glyphs.ts"
 
 export type GlyphLegendGroup = "rows" | "inbox"
 

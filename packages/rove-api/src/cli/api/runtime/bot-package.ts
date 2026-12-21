@@ -1,17 +1,17 @@
 import { spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"
 import { join } from "node:path"
-import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env"
+import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env.ts"
 import {
   AUTOMATION_EVENT_KINDS,
   type AutomationEventTrigger,
   PRECHECK_FIRE_ON,
   type PrecheckFireOn,
   isAutomationEventKind,
-} from "@sma1lboy/rove-daemon/daemon/contracts"
-import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/paths"
-import { BUILTIN_MODS, isBuiltinModId, isBuiltinModInstalled } from "@sma1lboy/rove-daemon/mods/builtin-mods"
-import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry"
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import { BUILTIN_MODS, isBuiltinModId, isBuiltinModInstalled } from "@sma1lboy/rove-daemon/mods/builtin-mods.ts"
+import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry.ts"
 
 export const PACKAGE_ROUTINES_MAX = 5
 const TEXT_MAX = 8000

@@ -1,12 +1,12 @@
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { resolveRoveSpawn } from "@sma1lboy/rove-daemon/client/daemon-process"
-import { installDaemonCrashHandlers } from "@sma1lboy/rove-daemon/daemon/crash-log"
-import { rotateLogIfNeeded } from "@sma1lboy/rove-daemon/daemon/log-rotate"
-import { defaultPtyHostLogPath, defaultPtyHostSocketPath } from "@sma1lboy/rove-daemon/daemon/paths"
-import { dropParentAgentSession } from "@sma1lboy/rove-daemon/daemon/pty-env"
-import { formatPtyHostLine } from "@sma1lboy/rove-daemon/daemon/pty-host-log"
-import { startPtyHostServer } from "@sma1lboy/rove-daemon/daemon/pty-server"
+import { resolveRoveSpawn } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { installDaemonCrashHandlers } from "@sma1lboy/rove-daemon/daemon/infra/crash-log.ts"
+import { rotateLogIfNeeded } from "@sma1lboy/rove-daemon/daemon/infra/log-rotate.ts"
+import { defaultPtyHostLogPath, defaultPtyHostSocketPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import { dropParentAgentSession } from "@sma1lboy/rove-daemon/daemon/pty/pty-env.js"
+import { formatPtyHostLine } from "@sma1lboy/rove-daemon/daemon/pty/pty-host-log.ts"
+import { startPtyHostServer } from "@sma1lboy/rove-daemon/daemon/pty/pty-server.ts"
 
 export async function runPtyHostSubcommand(argv: readonly string[]): Promise<void> {
   if (argv[0] === "handoff") return runHandoff()

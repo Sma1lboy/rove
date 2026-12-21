@@ -1,4 +1,4 @@
-import { updaterShell, updaterShellFailureHint } from "@sma1lboy/rove-core/lib/updater-shell.ts"
+import { updaterShell, updaterShellFailureHint } from "@sma1lboy/rove-core/lib/node/process/updater-shell.ts"
 import { describe, expect, it } from "vitest"
 
 describe("updaterShell", () => {

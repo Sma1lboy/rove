@@ -1,5 +1,5 @@
 import path from "node:path"
-import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
+import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
 import { type JsonlUsageLog, type UsageEntry, finite } from "../../../usage-stats/types.ts"
 import { type AgentDirVendor, vendorAgentDir } from "../../core/vendor-home.ts"
 

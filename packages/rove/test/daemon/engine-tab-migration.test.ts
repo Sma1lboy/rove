@@ -1,8 +1,8 @@
-import type { MigratedChildInput } from "@sma1lboy/rove-daemon/daemon/child-contracts"
-import type { DaemonOrchestrator, DaemonTask } from "@sma1lboy/rove-daemon/daemon/contracts"
-import { migrateEngineTabs } from "@sma1lboy/rove-daemon/daemon/engine-tab-migration"
-import type { SharedTabs, TabRow } from "@sma1lboy/rove-daemon/daemon/tabs-ops"
-import { TabsStore } from "@sma1lboy/rove-daemon/daemon/tabs-store"
+import type { MigratedChildInput } from "@sma1lboy/rove-daemon/daemon/contracts/child-contracts.ts"
+import type { DaemonOrchestrator, DaemonTask } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import { migrateEngineTabs } from "@sma1lboy/rove-daemon/daemon/stores/engine-tab-migration.ts"
+import type { SharedTabs, TabRow } from "@sma1lboy/rove-daemon/daemon/stores/tabs-ops.ts"
+import { TabsStore } from "@sma1lboy/rove-daemon/daemon/stores/tabs-store.ts"
 import { describe, expect, it } from "vitest"
 
 const engine = (id: string, extra: Record<string, unknown> = {}): TabRow => ({

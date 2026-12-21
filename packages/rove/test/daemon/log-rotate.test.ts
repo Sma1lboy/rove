@@ -1,7 +1,7 @@
 import { mkdtemp, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { rotateLogIfNeeded, shouldRotateLog } from "@sma1lboy/rove-daemon/daemon/log-rotate"
+import { rotateLogIfNeeded, shouldRotateLog } from "@sma1lboy/rove-daemon/daemon/infra/log-rotate.ts"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 
 describe("shouldRotateLog", () => {

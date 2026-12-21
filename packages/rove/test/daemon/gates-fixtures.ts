@@ -1,17 +1,17 @@
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { AttentionInboxStore } from "@sma1lboy/rove-daemon/daemon/attention-inbox"
-import type { AttentionInboxItem, DaemonTask, Gate } from "@sma1lboy/rove-daemon/daemon/contracts"
-import { DeliveriesStore } from "@sma1lboy/rove-daemon/daemon/deliveries-store"
-import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
-import { GatesStore } from "@sma1lboy/rove-daemon/daemon/gates-store"
-import type { DaemonRequestName } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { AttentionInboxItem, DaemonTask, Gate } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import type { DaemonRequestName } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
 import {
   type DaemonHandlerContext,
   createDaemonHandlerRegistry,
   dispatchDaemonRequest,
-} from "@sma1lboy/rove-daemon/daemon/server"
+} from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
+import { AttentionInboxStore } from "@sma1lboy/rove-daemon/daemon/stores/attention-inbox.ts"
+import { DeliveriesStore } from "@sma1lboy/rove-daemon/daemon/stores/deliveries-store.ts"
+import { GatesStore } from "@sma1lboy/rove-daemon/daemon/stores/gates-store.ts"
 import { NOW } from "./automation-runner-fixtures.ts"
 import { fakeCtx } from "./handler-test-context.ts"
 

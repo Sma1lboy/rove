@@ -1,4 +1,4 @@
-import { matchBranch } from "@sma1lboy/rove-core/lib/branch-match.ts"
+import { matchBranch } from "@sma1lboy/rove-core/lib/pure/branch-match.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { useEffect, useState } from "react"

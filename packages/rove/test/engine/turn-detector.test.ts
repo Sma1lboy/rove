@@ -3,7 +3,7 @@ import {
   CodexTurnDetector,
   latestClaudeCompletionMarkerFromJsonl,
   latestCodexCompletionMarkerFromJsonl,
-} from "@sma1lboy/rove-core/engine/turn-detector.ts"
+} from "@sma1lboy/rove-core/engine/hooks/turn-detector.ts"
 import { describe, expect, test } from "vitest"
 
 describe("latestCodexCompletionMarkerFromJsonl", () => {

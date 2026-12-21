@@ -1,5 +1,5 @@
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import type { Gate } from "@sma1lboy/rove-daemon/daemon/contracts"
+import type { Gate } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { ownSession } from "../runtime/dispatcher.ts"
 import { ApiError, type VerbContext, helpStep } from "../verbs/types.ts"
 import { daemonOf } from "./handler-helpers.ts"

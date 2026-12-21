@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { clearModEngines, registerModEngine } from "@sma1lboy/rove-core/engine/contrib-engines.ts"
+import { clearModEngines, registerModEngine } from "@sma1lboy/rove-core/engine/core/contrib-engines.ts"
 import {
   engineProcessIn,
   foregroundEngine,
@@ -9,7 +9,7 @@ import {
   hasAncestor,
   parsePsSnapshot,
   vendorFromArgv,
-} from "@sma1lboy/rove-core/engine/foreground.ts"
+} from "@sma1lboy/rove-core/engine/session/foreground.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 const REAL_TREE = `

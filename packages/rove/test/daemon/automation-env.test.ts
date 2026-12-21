@@ -1,7 +1,7 @@
 import { chmodSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { dispatchAutomation } from "@sma1lboy/rove-daemon/daemon/automation-dispatch"
+import { dispatchAutomation } from "@sma1lboy/rove-daemon/daemon/automations/automation-dispatch.ts"
 import {
   automationEnvPolicy,
   automationSessionEnvPolicy,
@@ -9,10 +9,10 @@ import {
   normalizeEnvAllow,
   parseAutomationEnvPolicy,
   parseEnvAllow,
-} from "@sma1lboy/rove-daemon/daemon/automation-env"
-import { runAutomationPrecheck } from "@sma1lboy/rove-daemon/daemon/automation-precheck"
-import { PtyChildController } from "@sma1lboy/rove-daemon/daemon/pty-child-controller"
-import type { PtyDriver } from "@sma1lboy/rove-daemon/daemon/pty-driver"
+} from "@sma1lboy/rove-daemon/daemon/automations/automation-env.ts"
+import { runAutomationPrecheck } from "@sma1lboy/rove-daemon/daemon/automations/automation-precheck.ts"
+import { PtyChildController } from "@sma1lboy/rove-daemon/daemon/pty/pty-child-controller.ts"
+import type { PtyDriver } from "@sma1lboy/rove-daemon/daemon/pty/pty-driver.ts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { automation, fakeDeps, tempStore } from "./automation-runner-fixtures.ts"
 import { bootDaemonHarness, fakeOrchestrator } from "./harness.ts"

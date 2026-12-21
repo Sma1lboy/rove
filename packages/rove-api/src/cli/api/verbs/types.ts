@@ -1,15 +1,15 @@
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import { ApiError } from "@sma1lboy/rove-core/lib/api-error.ts"
+import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
 import type { CheckoutUsage } from "@sma1lboy/rove-core/orchestrator/worktree/disk-usage.ts"
 import type { TaskTabRow } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import type { AliasTask, PtyScope, TeardownScope } from "@sma1lboy/rove-daemon/daemon/pty-alias"
+import type { AliasTask, PtyScope, TeardownScope } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
 import {
   type BuiltinModId,
   MOD_NOT_INSTALLED,
   builtinModMissingMessage,
   isBuiltinModInstalled,
-} from "@sma1lboy/rove-daemon/mods/builtin-mods"
+} from "@sma1lboy/rove-daemon/mods/builtin-mods.ts"
 import type { ListeningSocket } from "../tabs/listening-ports.ts"
 import type { LaunchSpec, Launched } from "../tabs/tab-launch.ts"
 import type { NewTabKind, OpenedTab } from "../tabs/tab-new.ts"

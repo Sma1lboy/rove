@@ -2,7 +2,7 @@ import {
   HANDOFF_EXCERPT_CHARS,
   buildHandoffPrompt,
   handoffContext,
-} from "@sma1lboy/rove-core/engine/session-handoff.ts"
+} from "@sma1lboy/rove-core/engine/session/session-handoff.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { describe, expect, it } from "vitest"
 

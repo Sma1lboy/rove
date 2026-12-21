@@ -3,7 +3,7 @@ import {
   type BuiltinModId,
   installedBuiltinMods,
   setBuiltinModInstalled,
-} from "@sma1lboy/rove-daemon/mods/builtin-mods"
+} from "@sma1lboy/rove-daemon/mods/builtin-mods.ts"
 
 export function builtinModRows(homeDir?: string): string[] {
   const installed = new Set(installedBuiltinMods(homeDir))

@@ -1,5 +1,5 @@
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
-import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 
 export type InboxRpcAction = "mark read" | "dismiss"
 

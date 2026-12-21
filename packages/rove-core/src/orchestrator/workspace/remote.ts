@@ -1,5 +1,5 @@
 import { readRemoteWorkspace, remoteLinksOn, removeRemoteLink } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
-import { WORKSPACE_CAPABILITIES } from "@sma1lboy/rove-daemon/workspace"
+import { WORKSPACE_CAPABILITIES } from "@sma1lboy/rove-daemon/workspace.ts"
 import { forwardVerb, requireMachine } from "../../machines/forward.ts"
 import { getMachine, listMachines } from "../../machines/registry.ts"
 import { disposeSandboxMachine } from "../../machines/sandbox.ts"

@@ -1,14 +1,14 @@
 import { existsSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { dispatchAutomation } from "@sma1lboy/rove-daemon/daemon/automation-dispatch"
+import { dispatchAutomation } from "@sma1lboy/rove-daemon/daemon/automations/automation-dispatch.ts"
 import {
   runAutomationOnce,
   startAutomationRunner,
   sweepAutomations,
-} from "@sma1lboy/rove-daemon/daemon/automation-runner"
-import { AutomationsStore } from "@sma1lboy/rove-daemon/daemon/automations-store"
-import type { DaemonTask } from "@sma1lboy/rove-daemon/daemon/contracts"
+} from "@sma1lboy/rove-daemon/daemon/automations/automation-runner.ts"
+import { AutomationsStore } from "@sma1lboy/rove-daemon/daemon/automations/automations-store.ts"
+import type { DaemonTask } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { describe, expect, it, vi } from "vitest"
 import { NOW, REPO, automation, fakeDeps } from "./automation-runner-fixtures.ts"
 

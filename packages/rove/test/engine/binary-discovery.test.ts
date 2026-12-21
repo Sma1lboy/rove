@@ -2,12 +2,12 @@ import {
   ClaudeBinaryNotFoundError,
   type BinaryDiscoveryDeps as ClaudeDeps,
   findClaudeBinary,
-} from "@sma1lboy/rove-core/engine/claude-code-local/binary.ts"
+} from "@sma1lboy/rove-core/engine/adapters/claude-code-local/binary.ts"
 import {
   CodexBinaryNotFoundError,
   type BinaryDiscoveryDeps as CodexDeps,
   findCodexBinary,
-} from "@sma1lboy/rove-core/engine/codex-local/binary.ts"
+} from "@sma1lboy/rove-core/engine/adapters/codex-local/binary.ts"
 import { describe, expect, it } from "vitest"
 
 function claudeDeps(over: Partial<ClaudeDeps> = {}): ClaudeDeps {

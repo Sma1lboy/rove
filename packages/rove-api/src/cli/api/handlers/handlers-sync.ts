@@ -1,4 +1,4 @@
-import type { SyncReposResult } from "@sma1lboy/rove-daemon/daemon/contracts"
+import type { SyncReposResult } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { ApiError, type VerbContext, splitDaemonCode } from "../verbs/types.ts"
 import { daemonOf } from "./handler-helpers.ts"
 

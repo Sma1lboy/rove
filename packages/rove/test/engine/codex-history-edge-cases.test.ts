@@ -9,7 +9,7 @@ import {
   readHistory,
   readHistoryWithMetrics,
   rolloutCwd,
-} from "@sma1lboy/rove-core/engine/codex-local/history.ts"
+} from "@sma1lboy/rove-core/engine/adapters/codex-local/history.ts"
 import { afterEach, describe, expect, it } from "vitest"
 
 const SID = "aaaaaaaa-1111-2222-3333-444444444444"

@@ -1,7 +1,12 @@
 import { appendFile, mkdtemp, truncate, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { STOP, followJsonl, scanJsonlFromEnd, startOfNthLast } from "@sma1lboy/rove-core/engine/transcript-tail.ts"
+import {
+  STOP,
+  followJsonl,
+  scanJsonlFromEnd,
+  startOfNthLast,
+} from "@sma1lboy/rove-core/engine/history/transcript-tail.ts"
 import { expect, it } from "vitest"
 
 const tmp = async (name: string) => path.join(await mkdtemp(path.join(tmpdir(), "rove-tail-")), name)

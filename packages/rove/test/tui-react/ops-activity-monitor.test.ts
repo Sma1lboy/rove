@@ -1,4 +1,4 @@
-import type { TranscriptScan } from "@sma1lboy/rove-core/engine/turn-detector.ts"
+import type { TranscriptScan } from "@sma1lboy/rove-core/engine/hooks/turn-detector.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { type TurnSession, startTurnStatusPoll } from "../../src/tui/ops/activity-monitor"
 

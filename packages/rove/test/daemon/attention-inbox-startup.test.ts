@@ -1,4 +1,4 @@
-import { AttentionInboxStore } from "@sma1lboy/rove-daemon/daemon/attention-inbox"
+import { AttentionInboxStore } from "@sma1lboy/rove-daemon/daemon/stores/attention-inbox.ts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { type DaemonHarness, bootDaemonHarness } from "./harness.ts"
 

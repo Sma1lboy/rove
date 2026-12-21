@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { type RGBA, TextAttributes } from "@opentui/core"
-import { charWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
+import { charWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
 import { SHIMMER_CREST, shimmerInk, shimmerIntensity } from "../../tui/lib/shimmer"
 
 export function ShimmerLabel(props: {

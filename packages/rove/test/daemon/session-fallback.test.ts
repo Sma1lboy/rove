@@ -1,6 +1,6 @@
-import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity-registry"
-import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
-import { SessionFallback } from "@sma1lboy/rove-daemon/daemon/session-fallback"
+import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity/activity-registry.ts"
+import { SessionFallback } from "@sma1lboy/rove-daemon/daemon/quota/session-fallback.ts"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
 import { expect, it, vi } from "vitest"
 import { dispatch, fakeCtx } from "./handler-test-context.ts"
 

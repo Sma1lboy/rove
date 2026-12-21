@@ -1,4 +1,4 @@
-import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
+import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
 import type { AgentTurn } from "../../core/agent-turn.ts"
 import { isJsonlLineWithinBound } from "../../history/file-bounds.ts"
 import { followJsonl, startOfNthLast } from "../../history/transcript-tail.ts"

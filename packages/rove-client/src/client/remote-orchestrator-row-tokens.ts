@@ -1,4 +1,4 @@
-import { type RowToken, isRowTokenTone } from "@sma1lboy/rove-daemon/daemon/row-tokens"
+import { type RowToken, isRowTokenTone } from "@sma1lboy/rove-daemon/daemon/tasks/row-tokens.ts"
 
 export type { RowToken }
 

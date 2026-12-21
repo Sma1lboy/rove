@@ -2,9 +2,9 @@
 
 import { TextAttributes } from "@opentui/core"
 import { autoRoutingRows, rowIndex } from "@sma1lboy/rove-client/settings/model.ts"
-import { type AutoRoutingTier, describeTierBlock } from "@sma1lboy/rove-core/engine/auto-routing.ts"
-import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
-import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
+import { engineEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import { type AutoRoutingTier, describeTierBlock } from "@sma1lboy/rove-core/engine/routing/auto-routing.ts"
+import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { effortLabel } from "../../../tui/lib/effort-glyph"
 import { useTheme } from "../../context/theme"
 import { useT } from "../../i18n"

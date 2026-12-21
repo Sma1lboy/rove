@@ -1,4 +1,4 @@
-import type { EngineActivityDetail, TaskActivityState } from "@sma1lboy/rove-core/engine/hook-events.ts"
+import type { EngineActivityDetail, TaskActivityState } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import type {
@@ -8,7 +8,7 @@ import type {
   EngineQuotaWindow,
   SerializedTask,
   UiPrefsPayload,
-} from "@sma1lboy/rove-daemon/daemon/protocol"
+} from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 
 export interface TaskEngineState {
   readonly state: TaskActivityState

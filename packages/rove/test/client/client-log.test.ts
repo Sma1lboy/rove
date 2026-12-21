@@ -7,8 +7,8 @@ import {
   logClient,
   resetClientCrashHandlersForTest,
   setClientLogContext,
-} from "@sma1lboy/rove-daemon/client/client-log"
-import { DEFAULT_LOG_ROTATE_CAP_BYTES } from "@sma1lboy/rove-daemon/daemon/log-rotate"
+} from "@sma1lboy/rove-daemon/client/client-log.ts"
+import { DEFAULT_LOG_ROTATE_CAP_BYTES } from "@sma1lboy/rove-daemon/daemon/infra/log-rotate.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 describe("client-log", () => {

@@ -4,7 +4,7 @@ import {
   resetVerifiedSelfSession,
   takeIdentityWarning,
   verifiedSelfSession,
-} from "@sma1lboy/rove-api/cli/api/dispatcher.ts"
+} from "@sma1lboy/rove-api/cli/api/runtime/dispatcher.ts"
 import { normalizeIndex } from "@sma1lboy/rove-core/orchestrator/index/store-codec.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { FakeClient, expectApiError, recordingDelivery, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"

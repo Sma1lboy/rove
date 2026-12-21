@@ -1,6 +1,6 @@
 import type { Unsubscribe } from "@sma1lboy/rove-core/orchestrator/core.ts"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import type { RowStatusPayload } from "@sma1lboy/rove-daemon/daemon/row-status-store"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import type { RowStatusPayload } from "@sma1lboy/rove-daemon/daemon/stores/row-status-store.ts"
 
 export interface RowStatusTransport {
   list(): Promise<RowStatusPayload>

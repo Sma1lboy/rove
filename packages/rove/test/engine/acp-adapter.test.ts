@@ -6,40 +6,40 @@ import {
   ACP_PROTOCOL,
   ensureAcpBridgeWrapped,
   insertAcpBridgeFlags,
-} from "@sma1lboy/rove-core/engine/acp-local/adapter.ts"
+} from "@sma1lboy/rove-core/engine/adapters/acp-local/adapter.ts"
 import {
   isTranscriptAcpUpdate,
   parseAcpBridgeArgs,
   pickAutoApproveOption,
-} from "@sma1lboy/rove-core/engine/acp-local/bridge-runner.ts"
-import { AcpClient } from "@sma1lboy/rove-core/engine/acp-local/client.ts"
+} from "@sma1lboy/rove-core/engine/adapters/acp-local/bridge-runner.ts"
+import { AcpClient } from "@sma1lboy/rove-core/engine/adapters/acp-local/client.ts"
 import {
   AcpTurnDetector,
   acpHistoryReaderFor,
   appendAcpTranscriptRecord,
-} from "@sma1lboy/rove-core/engine/acp-local/history.ts"
+} from "@sma1lboy/rove-core/engine/adapters/acp-local/history.ts"
 import {
   activityFromAcpStopReason,
   activityFromAcpUpdate,
   latestAcpCompletionMarkerFromJsonl,
   normalizeAcpRecords,
   parseAcpJsonl,
-} from "@sma1lboy/rove-core/engine/acp-local/normalize.ts"
-import { extractAcpToolOutput } from "@sma1lboy/rove-core/engine/acp-local/protocol.ts"
-import { ACP_ENGINE_ENTRY } from "@sma1lboy/rove-core/engine/builtin-engines.ts"
-import { clearModEngines, isContribEngine } from "@sma1lboy/rove-core/engine/contrib-engines.ts"
+} from "@sma1lboy/rove-core/engine/adapters/acp-local/normalize.ts"
+import { extractAcpToolOutput } from "@sma1lboy/rove-core/engine/adapters/acp-local/protocol.ts"
+import { ACP_ENGINE_ENTRY } from "@sma1lboy/rove-core/engine/core/builtin-engines.ts"
+import { clearModEngines, isContribEngine } from "@sma1lboy/rove-core/engine/core/contrib-engines.ts"
 import {
   ENGINE_PROTOCOLS,
   engineLaunchArgv,
   engineResumeArgv,
   resolveCommandProtocol,
-} from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { foregroundEngineIn } from "@sma1lboy/rove-core/engine/foreground.ts"
-import { loadModEngines } from "@sma1lboy/rove-core/engine/mod-engines.ts"
-import { engineEntry, supportsStructuredHistory } from "@sma1lboy/rove-core/engine/registry.ts"
-import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session-launch.ts"
-import { parseModManifest } from "@sma1lboy/rove-daemon/mods/manifest"
-import { saveModRegistry } from "@sma1lboy/rove-daemon/mods/registry"
+} from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { engineEntry, supportsStructuredHistory } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import { loadModEngines } from "@sma1lboy/rove-core/engine/routing/mod-engines.ts"
+import { foregroundEngineIn } from "@sma1lboy/rove-core/engine/session/foreground.ts"
+import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
+import { parseModManifest } from "@sma1lboy/rove-daemon/mods/manifest.ts"
+import { saveModRegistry } from "@sma1lboy/rove-daemon/mods/registry.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 let home: string

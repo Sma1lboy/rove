@@ -1,7 +1,7 @@
 import { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { Orchestrator } from "@sma1lboy/rove-core/orchestrator/core.ts"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { afterEach, describe, expect, it } from "vitest"
 import { type DaemonHarness, type RawWireFrame, bootDaemonHarness, waitFor } from "./harness.ts"
 

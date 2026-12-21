@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 
 import { TextAttributes } from "@opentui/core"
-import { attachmentLabel } from "@sma1lboy/rove-core/lib/attachments.ts"
+import { attachmentLabel } from "@sma1lboy/rove-core/lib/node/attachments.ts"
 import { DEFAULT_BASE_REF } from "@sma1lboy/rove-core/worktree/git-snapshot.ts"
 import { type DialogTab, splitRepoRow } from "../../../tui/component/new-task-dialog/state"
 import { effortLabel } from "../../../tui/lib/effort-glyph"

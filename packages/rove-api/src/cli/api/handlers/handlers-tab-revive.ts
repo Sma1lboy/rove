@@ -1,6 +1,6 @@
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
-import { hostedKeyFor } from "@sma1lboy/rove-daemon/daemon/pty-alias"
+import { hostedKeyFor } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
 import { ptyScopeOf } from "../tabs/pty-scope.ts"
 import { F } from "../verbs/flags.ts"
 import { ApiError, type VerbSpec } from "../verbs/types.ts"

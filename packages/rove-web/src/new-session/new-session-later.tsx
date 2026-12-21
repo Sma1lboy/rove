@@ -1,4 +1,4 @@
-import { displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
+import { displayWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { INPUT_FRAME } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { useState } from "react"

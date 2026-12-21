@@ -1,5 +1,5 @@
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import type { ToastOptions } from "@sma1lboy/rove-core/lib/notify-state.ts"
+import type { ToastOptions } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 
 const BUSY_RE = /\bTASK_BUSY: /

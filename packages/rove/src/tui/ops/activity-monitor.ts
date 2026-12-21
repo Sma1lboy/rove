@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
-import { type EngineScreenManifest, classifyScreen } from "@sma1lboy/rove-core/engine/screen-state.ts"
-import type { ChatTabTurnState, EngineTurnDetector } from "@sma1lboy/rove-core/engine/turn-detector.ts"
+import type { ChatTabTurnState, EngineTurnDetector } from "@sma1lboy/rove-core/engine/hooks/turn-detector.ts"
+import { type EngineScreenManifest, classifyScreen } from "@sma1lboy/rove-core/engine/screen/screen-state.ts"
 import { TURN_STATUS_POLL_MS, nextTurnStatusPollDelay } from "./activity-poll"
 
 export interface TurnSession {

@@ -8,8 +8,8 @@ import {
   moveModCursor,
   resolveModCursor,
   sameModControl,
-} from "@sma1lboy/rove-core/lib/mods-core.ts"
-import type { ModNode, ModPaneView, ModTone } from "@sma1lboy/rove-daemon/mods/mod-tree"
+} from "@sma1lboy/rove-core/lib/pure/mods-core.ts"
+import type { ModNode, ModPaneView, ModTone } from "@sma1lboy/rove-daemon/mods/mod-tree.ts"
 import { type ReactNode, useEffect, useRef, useState } from "react"
 import { useNotifications } from "../context/notifications"
 import { useTheme } from "../context/theme"

@@ -3,16 +3,16 @@ import { open, stat } from "node:fs/promises"
 import { StringDecoder } from "node:string_decoder"
 import { saysQuiet } from "@sma1lboy/rove-core/bots/quiet.ts"
 import { BOT_CHECKIN, BOT_WAKE } from "@sma1lboy/rove-core/bots/store.ts"
-import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { sessionProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import {
   type EngineHistoryReader,
   protocolEntry,
   supportsStructuredHistory,
-} from "@sma1lboy/rove-core/engine/registry.ts"
+} from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { HistoryPos } from "./history-window.ts"
 
 export type SearchableTask = import("./task-transcript.ts").TranscriptOrigin &

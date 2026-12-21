@@ -1,1 +1,1 @@
-export * from "@sma1lboy/rove-core/lib/dev-sandbox-env.ts"
+export * from "@sma1lboy/rove-core/lib/node/dev-sandbox-env.ts"

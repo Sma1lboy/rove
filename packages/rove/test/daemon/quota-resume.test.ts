@@ -1,15 +1,19 @@
-import { vendorsWithQuotaProbe } from "@sma1lboy/rove-core/engine/registry.ts"
-import type { DaemonOrchestrator, DaemonTask, EngineQuotaUsage } from "@sma1lboy/rove-daemon/daemon/contracts"
-import type { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
+import { vendorsWithQuotaProbe } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import type {
+  DaemonOrchestrator,
+  DaemonTask,
+  EngineQuotaUsage,
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import {
   dueQuotaResumes,
   exhaustedResetAtMs,
   quotaResumeContinuePrompt,
   scheduleQuotaResume,
   startQuotaResumeRunner,
-} from "@sma1lboy/rove-daemon/daemon/quota-resume"
-import { QuotaUsageCache } from "@sma1lboy/rove-daemon/daemon/quota-usage-cache"
-import type { DaemonRuntimeAdapter } from "@sma1lboy/rove-daemon/daemon/runtime"
+} from "@sma1lboy/rove-daemon/daemon/quota/quota-resume.ts"
+import { QuotaUsageCache } from "@sma1lboy/rove-daemon/daemon/quota/quota-usage-cache.ts"
+import type { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
+import type { DaemonRuntimeAdapter } from "@sma1lboy/rove-daemon/daemon/runtime/runtime.ts"
 import { describe, expect, it, vi } from "vitest"
 import { daemonRuntime } from "../../src/core/daemon-runtime.ts"
 

@@ -1,4 +1,4 @@
-import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
+import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { HookEditOutcome } from "./json-hooks.ts"
 

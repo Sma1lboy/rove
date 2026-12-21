@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
-import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/task-transcript.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/history/task-transcript.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { taskRows } from "../src/feeds/task-rows.ts"
 import { chatDeps, chatOps } from "../src/ops/bots/chat.ts"
 import { type TerminalOpDeps, terminalOps } from "../src/ops/session/terminal.ts"

@@ -3,14 +3,14 @@ import { createHash } from "node:crypto"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { trustAntigravityWorktree } from "@sma1lboy/rove-core/engine/antigravity-local/trust.ts"
-import { trustCodexWorktree } from "@sma1lboy/rove-core/engine/codex-local/trust.ts"
-import { trustCopilotWorktree } from "@sma1lboy/rove-core/engine/copilot-local/trust.ts"
-import { kimiTrustFilePath, trustKimiWorktree } from "@sma1lboy/rove-core/engine/kimi-local/trust.ts"
+import { trustAntigravityWorktree } from "@sma1lboy/rove-core/engine/adapters/antigravity-local/trust.ts"
+import { trustCodexWorktree } from "@sma1lboy/rove-core/engine/adapters/codex-local/trust.ts"
+import { trustCopilotWorktree } from "@sma1lboy/rove-core/engine/adapters/copilot-local/trust.ts"
+import { kimiTrustFilePath, trustKimiWorktree } from "@sma1lboy/rove-core/engine/adapters/kimi-local/trust.ts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { trustClaudeWorktree } from "../../src/engine/claude-code-local/trust.ts"
 import { corePath } from "../core-package.ts"
-import "@sma1lboy/rove-core/engine/registry.ts"
+import "@sma1lboy/rove-core/engine/core/registry.ts"
 
 const tempDirs: string[] = []
 
@@ -169,7 +169,7 @@ describe("trustCodexWorktree", () => {
   it("parallel spawns for the same worktree append exactly one stanza", async () => {
     const home = tempHome()
     const script = [
-      `import { trustCodexWorktree } from ${JSON.stringify(corePath("engine/codex-local/trust.ts"))}`,
+      `import { trustCodexWorktree } from ${JSON.stringify(corePath("engine/adapters/codex-local/trust.ts"))}`,
       "trustCodexWorktree(process.argv[1], process.argv[2])",
     ].join("\n")
     const children = Array.from({ length: 6 }, () => {
@@ -255,7 +255,7 @@ describe("BUILTIN_ENGINES trust coverage", () => {
   const NO_TRUST_GATE: readonly string[] = ["omp"]
 
   it("every builtin engine pre-trusts a Rove worktree", async () => {
-    const { BUILTIN_ENGINES } = await import("@sma1lboy/rove-core/engine/builtin-engines.ts")
+    const { BUILTIN_ENGINES } = await import("@sma1lboy/rove-core/engine/core/builtin-engines.ts")
     const missing = Object.entries(BUILTIN_ENGINES)
       .filter(([, entry]) => !entry.trustWorktree && !entry.trustWorktreeArgv)
       .map(([vendor]) => vendor)

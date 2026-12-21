@@ -1,7 +1,7 @@
 import { appendFile, mkdtemp, truncate, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { parseClaudeTurns, readClaudeTurns } from "@sma1lboy/rove-core/engine/claude-code-local/turns.ts"
+import { parseClaudeTurns, readClaudeTurns } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/turns.ts"
 import { describe, expect, test } from "vitest"
 
 const SID = "sess-1"

@@ -3,7 +3,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 
 import { mkdtempSync } from "node:fs"
 import { basename, isAbsolute, join, relative, resolve } from "node:path"
 import { createInterface } from "node:readline/promises"
-import { expandTilde } from "@sma1lboy/rove-core/lib/path-home.ts"
+import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
 import { updateModRegistry } from "@sma1lboy/rove-core/state/mod-registry.ts"
 import { CURRENT_VERSION, compareSemver } from "@sma1lboy/rove-core/version.ts"
 import {
@@ -13,9 +13,9 @@ import {
   modManifestPath,
   parseModManifest,
   supportsPlatform,
-} from "@sma1lboy/rove-daemon/mods/manifest"
-import { modCheckoutDir, modConfigDir, modStateDir, modsRootDir } from "@sma1lboy/rove-daemon/mods/mod-paths"
-import { type ModRegistryEntry, loadModRegistry, upsertModEntry } from "@sma1lboy/rove-daemon/mods/registry"
+} from "@sma1lboy/rove-daemon/mods/manifest.ts"
+import { modCheckoutDir, modConfigDir, modStateDir, modsRootDir } from "@sma1lboy/rove-daemon/mods/mod-paths.ts"
+import { type ModRegistryEntry, loadModRegistry, upsertModEntry } from "@sma1lboy/rove-daemon/mods/registry.ts"
 
 const GITHUB_SPEC_RE = /^([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+)(\/.+)?$/
 

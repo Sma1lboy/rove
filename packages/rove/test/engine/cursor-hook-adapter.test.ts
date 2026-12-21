@@ -4,8 +4,8 @@ import {
   cursorHooksPath,
   mergeCursorHooks,
   parseCursorHooks,
-} from "@sma1lboy/rove-core/engine/cursor-local/hook-adapter.ts"
-import { ROVE_HOOK_VERSION } from "@sma1lboy/rove-core/engine/json-hooks.ts"
+} from "@sma1lboy/rove-core/engine/adapters/cursor-local/hook-adapter.ts"
+import { ROVE_HOOK_VERSION } from "@sma1lboy/rove-core/engine/hooks/json-hooks.ts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const PROD = ["rove"]

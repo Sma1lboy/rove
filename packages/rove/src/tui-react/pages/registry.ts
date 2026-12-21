@@ -1,6 +1,6 @@
 import type { TaskEngineState } from "@sma1lboy/rove-client/client/remote-orchestrator-payloads.ts"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
+import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import type { ReactNode } from "react"
 import type { PageAction } from "../../tui/panes/sidebar/nav-core"

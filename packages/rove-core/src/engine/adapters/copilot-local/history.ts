@@ -1,6 +1,6 @@
 import { readdir, rm, stat } from "node:fs/promises"
 import path from "node:path"
-import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
+import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
 import type { ContentBlock } from "@sma1lboy/rove-core/types/content.ts"
 import type { EngineHistory, EngineUsageSnapshot, Message } from "@sma1lboy/rove-core/types/engine.ts"
 import type { EngineHistoryReader } from "../../core/registry.ts"

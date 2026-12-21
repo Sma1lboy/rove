@@ -1,10 +1,10 @@
-import { engineLaunchArgv, withPinnedSessionId } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/platform-shell"
+import { engineLaunchArgv, withPinnedSessionId } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/infra/platform-shell.js"
 
 import { type DaemonRpc, resolveActiveTaskId } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import { launchReposOf, trustExtraRepos } from "@sma1lboy/rove-core/engine/multi-repo-launch.ts"
-import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session-launch.ts"
-import { trustEngineWorktree } from "@sma1lboy/rove-core/engine/trust-worktree.ts"
+import { launchReposOf, trustExtraRepos } from "@sma1lboy/rove-core/engine/core/multi-repo-launch.ts"
+import { trustEngineWorktree } from "@sma1lboy/rove-core/engine/core/trust-worktree.ts"
+import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
 import { persistedMaxLiveEngines } from "@sma1lboy/rove-core/state/engine-limit.ts"
 import { fetchHeadlessGatewayEnv } from "@sma1lboy/rove-core/state/provider-gateway.ts"
 import {

@@ -22,7 +22,7 @@ vi.mock("node:fs", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs")>()
   return { ...actual, statSync: mocks.statSync }
 })
-vi.mock("@sma1lboy/rove-daemon/client/daemon-process", () => ({
+vi.mock("@sma1lboy/rove-daemon/client/daemon-process.ts", () => ({
   connectIfRunning: mocks.connectIfRunning,
 }))
 vi.mock("@sma1lboy/rove-core/state/last-active.ts", () => ({

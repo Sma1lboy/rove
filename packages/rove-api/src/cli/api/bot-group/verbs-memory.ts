@@ -1,5 +1,5 @@
 import { appendMemory, readMemory, replaceMemory } from "@sma1lboy/rove-core/bots/bot-files.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { ApiError, type FlagSpec, type VerbContext, type VerbSpec } from "../verbs/types.ts"
 import { TEXT_FLAGS, selfBot, textOf } from "./group-self.ts"
 

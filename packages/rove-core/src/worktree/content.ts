@@ -1,4 +1,4 @@
-import { readHeadSha, resolveGitDirs } from "@sma1lboy/rove-daemon/daemon/worktree-probe"
+import { readHeadSha, resolveGitDirs } from "@sma1lboy/rove-daemon/daemon/worktree/worktree-probe.ts"
 import type { ExecResult } from "../exec/exec-host.ts"
 import { execHostForWorktreePath } from "../exec/resolve.ts"
 import { READ_ONLY_GIT_ENV } from "../lib/node/process/git-env.ts"

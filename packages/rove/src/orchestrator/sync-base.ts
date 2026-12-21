@@ -1,5 +1,5 @@
-import { readOnlyGitProcessEnv } from "@sma1lboy/rove-core/lib/git-env.ts"
-import { spawnCapture } from "@sma1lboy/rove-core/lib/poll-scheduling.ts"
+import { readOnlyGitProcessEnv } from "@sma1lboy/rove-core/lib/node/process/git-env.ts"
+import { spawnCapture } from "@sma1lboy/rove-core/lib/node/process/poll-scheduling.ts"
 import { parseDirtyPaths } from "@sma1lboy/rove-core/orchestrator/dirty-paths.ts"
 
 export const SYNC_TIMEOUT_MS = 60_000

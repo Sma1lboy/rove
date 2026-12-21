@@ -1,4 +1,4 @@
-import { usageFromRolloutRaw } from "@sma1lboy/rove-core/engine/codex-local/quota.ts"
+import { usageFromRolloutRaw } from "@sma1lboy/rove-core/engine/adapters/codex-local/quota.ts"
 import { describe, expect, it } from "vitest"
 
 const NOW = 1_786_000_000_000

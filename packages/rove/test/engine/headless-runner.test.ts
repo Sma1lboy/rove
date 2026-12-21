@@ -1,25 +1,31 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { pastedLines } from "@sma1lboy/rove-core/engine/acp-local/bridge-runner.ts"
-import { parseAcpHeadlessArgs } from "@sma1lboy/rove-core/engine/acp-local/headless.ts"
-import { parseAntigravitySessionModel } from "@sma1lboy/rove-core/engine/antigravity-local/history.ts"
-import { buildClaudeQueryOptions } from "@sma1lboy/rove-core/engine/claude-code-local/headless-runtime.ts"
+import { pastedLines } from "@sma1lboy/rove-core/engine/adapters/acp-local/bridge-runner.ts"
+import { parseAcpHeadlessArgs } from "@sma1lboy/rove-core/engine/adapters/acp-local/headless.ts"
+import { parseAntigravitySessionModel } from "@sma1lboy/rove-core/engine/adapters/antigravity-local/history.ts"
+import { buildClaudeQueryOptions } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/headless-runtime.ts"
 import {
   claudeLockedModes,
   handleClaudeSystemMessage,
   parseClaudeHeadlessArgs,
   resolveClaudeModels,
-} from "@sma1lboy/rove-core/engine/claude-code-local/headless.ts"
-import { parseClaudeSessionModel } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
-import { findRunningCommandOutputFile, readFileTail } from "@sma1lboy/rove-core/engine/claude-code-local/task-output.ts"
-import { createCodexNotifier, parseCodexHeadlessArgs } from "@sma1lboy/rove-core/engine/codex-local/headless.ts"
-import { parseCodexSessionModel } from "@sma1lboy/rove-core/engine/codex-local/history.ts"
-import { engineSpec } from "@sma1lboy/rove-core/engine/engine-spec.ts"
+} from "@sma1lboy/rove-core/engine/adapters/claude-code-local/headless.ts"
+import { parseClaudeSessionModel } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history.ts"
+import {
+  findRunningCommandOutputFile,
+  readFileTail,
+} from "@sma1lboy/rove-core/engine/adapters/claude-code-local/task-output.ts"
+import {
+  createCodexNotifier,
+  parseCodexHeadlessArgs,
+} from "@sma1lboy/rove-core/engine/adapters/codex-local/headless.ts"
+import { parseCodexSessionModel } from "@sma1lboy/rove-core/engine/adapters/codex-local/history.ts"
+import { engineSpec } from "@sma1lboy/rove-core/engine/core/engine-spec.ts"
+import { headlessEngineIds } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { askPick } from "@sma1lboy/rove-core/engine/headless/host.ts"
 import { isBotHome, keepMode, keptMode, modeToRestore } from "@sma1lboy/rove-core/engine/headless/kept-mode.ts"
 import { typedInput } from "@sma1lboy/rove-core/engine/headless/typed-input.ts"
-import { headlessEngineIds } from "@sma1lboy/rove-core/engine/registry.ts"
 import { describe, expect, it } from "vitest"
 
 function typing() {

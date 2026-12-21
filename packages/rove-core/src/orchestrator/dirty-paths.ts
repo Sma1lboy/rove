@@ -1,4 +1,4 @@
-import { parsePorcelainRows } from "@sma1lboy/rove-core/lib/git-parsers.ts"
+import { parsePorcelainRows } from "@sma1lboy/rove-core/lib/pure/git-parsers.ts"
 
 export function parseDirtyPaths(stdout: string): string[] {
   return parsePorcelainRows(stdout)

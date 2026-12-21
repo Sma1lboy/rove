@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { API_VERBS } from "@sma1lboy/rove-api/cli/api/verbs.ts"
+import { API_VERBS } from "@sma1lboy/rove-api/cli/api/verbs/verbs.ts"
 import { SUBCOMMAND_VERBS, TOP_LEVEL_SUBCOMMANDS } from "@sma1lboy/rove-api/cli/subcommands.ts"
 import { type MockInstance, afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import { runCompletionsSubcommand } from "../../src/cli/commands/completions-cmd.ts"

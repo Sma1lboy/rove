@@ -4,10 +4,10 @@ import {
   FEEDBACK_KINDS,
   isFeedbackKind,
   submitFeedback,
-} from "@sma1lboy/rove-core/lib/feedback.ts"
+} from "@sma1lboy/rove-core/lib/node/feedback.ts"
 import { taskRepos } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { activityView, readActivityRegistry } from "../tabs/activity-view.ts"
 import { ptyScopeOf } from "../tabs/pty-scope.ts"
 import { ApiError, type VerbContext } from "../verbs/types.ts"

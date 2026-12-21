@@ -10,13 +10,13 @@ import {
   projectsWorktreesRoot,
   repoWorktreeDirName,
   worktreeRootFor as worktreeRootForBase,
-} from "@sma1lboy/rove-daemon/daemon/worktree-paths"
-import { pathWithin } from "@sma1lboy/rove-daemon/path-identity"
+} from "@sma1lboy/rove-daemon/daemon/worktree/worktree-paths.ts"
+import { pathWithin } from "@sma1lboy/rove-daemon/path-identity.ts"
 
 export {
   LEGACY_ROVE_WORKTREE_ROOT_SUBPATH,
   REPO_LOCAL_ROVE_WORKTREE_ROOT_SUBPATH,
-} from "@sma1lboy/rove-daemon/daemon/worktree-paths"
+} from "@sma1lboy/rove-daemon/daemon/worktree/worktree-paths.ts"
 
 export function worktreeRootFor(repo: string): string {
   return worktreeRootForBase(repo, getWorktreeBaseOverride(repo))

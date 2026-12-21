@@ -1,10 +1,10 @@
-import { listSessionsOrNull, openPtyHost } from "@sma1lboy/rove-api/cli/api/pty-delivery.ts"
+import { listSessionsOrNull, openPtyHost } from "@sma1lboy/rove-api/cli/api/tabs/pty-delivery.ts"
 import {
   engineProcessIn,
   foregroundEngineIn,
   parsePsSnapshot,
   psSnapshot,
-} from "@sma1lboy/rove-core/engine/foreground.ts"
+} from "@sma1lboy/rove-core/engine/session/foreground.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { terminalTabsKey } from "@sma1lboy/rove-core/state/tabs-persistence.ts"
 import {
@@ -14,10 +14,10 @@ import {
   taskEngineArgv,
 } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { TabsState } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import type { PtySessionExit, SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { ptyScopeFor, unclaimedSessions } from "@sma1lboy/rove-daemon/daemon/pty-alias"
-import { readPtyExitRecords } from "@sma1lboy/rove-daemon/daemon/pty-exit-store"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import type { PtySessionExit, SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { ptyScopeFor, unclaimedSessions } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
+import { readPtyExitRecords } from "@sma1lboy/rove-daemon/daemon/pty/pty-exit-store.ts"
 import type { RoveOps } from "../rove-ops.ts"
 import { BridgeError, type TabRow } from "../transport/protocol.ts"
 import type { RowStatuses } from "./row-status.ts"

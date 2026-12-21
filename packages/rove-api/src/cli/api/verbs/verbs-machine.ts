@@ -1,4 +1,4 @@
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { LOCAL_MACHINE, requireMachine, routeTarget } from "@sma1lboy/rove-core/machines/forward.ts"
 import { localMoveHost, machineMoveHost } from "@sma1lboy/rove-core/machines/session-move-hosts.ts"
 import { moveSession } from "@sma1lboy/rove-core/machines/session-move.ts"

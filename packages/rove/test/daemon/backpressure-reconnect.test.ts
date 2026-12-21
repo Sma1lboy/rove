@@ -1,14 +1,14 @@
 import { createServer } from "node:net"
 import { join } from "node:path"
 import { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { ClientWriter } from "@sma1lboy/rove-daemon/daemon/client-writer"
-import { LineReceiver } from "@sma1lboy/rove-daemon/daemon/line-receiver"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import {
   DAEMON_PROTOCOL_VERSION,
   MIN_COMPATIBLE_PROTOCOL_VERSION,
   frameToLine,
-} from "@sma1lboy/rove-daemon/daemon/protocol"
+} from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { ClientWriter } from "@sma1lboy/rove-daemon/daemon/runtime/client-writer.ts"
+import { LineReceiver } from "@sma1lboy/rove-daemon/daemon/runtime/line-receiver.ts"
 import { expect, it } from "vitest"
 import { bootDaemonHarness, waitFor } from "./harness.ts"
 

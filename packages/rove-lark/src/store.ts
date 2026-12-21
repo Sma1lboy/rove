@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env"
-import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/paths"
+import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env.ts"
+import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 
 const SEEN_CAP = 500
 

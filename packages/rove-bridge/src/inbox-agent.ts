@@ -1,6 +1,6 @@
 import { join } from "node:path"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/file-watch-trigger"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/automations/file-watch-trigger.ts"
 import { cachedListBots } from "./feeds/bot-cache.ts"
 import type { BridgeApi } from "./ops/types.ts"
 import { deliverHook } from "./transport/inbox-hook.ts"

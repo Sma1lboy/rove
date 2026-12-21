@@ -7,7 +7,7 @@ import {
   type NoteScope,
   TUI_NOTE_CLIENTS,
   groupReleaseNotes,
-} from "@sma1lboy/rove-core/lib/release-note-clients.ts"
+} from "@sma1lboy/rove-core/lib/pure/release-note-clients.ts"
 import { useMemo, useState } from "react"
 import type { Theme } from "../../tui/context/theme-core"
 import { useTheme } from "../context/theme"

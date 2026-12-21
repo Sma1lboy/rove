@@ -7,7 +7,7 @@ import {
   parseDevinModelJson,
   parseOmpModelJson,
   parsePiModelTable,
-} from "@sma1lboy/rove-core/engine/model-lists.ts"
+} from "@sma1lboy/rove-core/engine/routing/model-lists.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 describe("parsePiModelTable", () => {

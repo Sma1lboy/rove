@@ -1,4 +1,4 @@
-import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process"
+import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
 import type { EngineActivityDetail, EngineActivityKind } from "./hook-events.ts"
 
 export function createDaemonReporter(cwd: string, engine: string, hidden = false) {

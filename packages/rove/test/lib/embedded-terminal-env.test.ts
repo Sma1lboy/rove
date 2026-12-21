@@ -1,4 +1,4 @@
-import { dropParentAgentSession, embeddedTerminalEnv } from "@sma1lboy/rove-daemon/daemon/pty-env"
+import { dropParentAgentSession, embeddedTerminalEnv } from "@sma1lboy/rove-daemon/daemon/pty/pty-env.js"
 import { describe, expect, it } from "vitest"
 
 describe("embeddedTerminalEnv", () => {

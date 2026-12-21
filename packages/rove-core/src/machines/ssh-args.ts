@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { shortHomeTag } from "@sma1lboy/rove-daemon/daemon/paths"
+import { shortHomeTag } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import { homeDir } from "../env.ts"
 import type { MachineConfig } from "./registry.ts"
 import { refuseSshOnRelay, sshTargetOf } from "./registry.ts"

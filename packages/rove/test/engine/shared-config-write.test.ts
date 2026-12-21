@@ -30,7 +30,9 @@ vi.mock("node:fs/promises", async (importActual) => {
 })
 
 const { trustClaudeWorktree } = await import("../../src/engine/claude-code-local/trust.ts")
-const { updateSharedJson, updateSharedJsonSync } = await import("@sma1lboy/rove-core/engine/shared-config-write.ts")
+const { updateSharedJson, updateSharedJsonSync } = await import(
+  "@sma1lboy/rove-core/engine/core/shared-config-write.ts"
+)
 
 const lockHome = fs.mkdtempSync(path.join(os.tmpdir(), "rove-cas-lockhome-"))
 process.env.ROVE_HOME_DIR = lockHome

@@ -1,4 +1,4 @@
-import { ClientWriter } from "@sma1lboy/rove-daemon/daemon/client-writer"
+import { ClientWriter } from "@sma1lboy/rove-daemon/daemon/runtime/client-writer.ts"
 import { describe, expect, it } from "vitest"
 
 class FakeSocket {

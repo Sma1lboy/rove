@@ -1,9 +1,9 @@
 import { mkdtempSync, realpathSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { lastPrecheck, precheckHold } from "@sma1lboy/rove-daemon/daemon/automation-precheck"
-import { runAutomationOnce } from "@sma1lboy/rove-daemon/daemon/automation-runner"
-import type { AutomationPrecheckResult } from "@sma1lboy/rove-daemon/daemon/contracts"
+import { lastPrecheck, precheckHold } from "@sma1lboy/rove-daemon/daemon/automations/automation-precheck.ts"
+import { runAutomationOnce } from "@sma1lboy/rove-daemon/daemon/automations/automation-runner.ts"
+import type { AutomationPrecheckResult } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { describe, expect, it } from "vitest"
 import { NOW, automation, fakeDeps, tempStore } from "./automation-runner-fixtures.ts"
 

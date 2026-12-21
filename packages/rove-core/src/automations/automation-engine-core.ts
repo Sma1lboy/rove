@@ -1,4 +1,4 @@
-import type { Automation } from "@sma1lboy/rove-daemon/daemon/contracts"
+import type { Automation } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 
 type Launch = Pick<Automation, "script" | "target" | "vendor" | "model" | "modelEffort">
 

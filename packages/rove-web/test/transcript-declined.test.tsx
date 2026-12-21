@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { parseJsonl } from "@sma1lboy/rove-core/engine/claude-code-local/history-parse.ts"
+import { parseJsonl } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history-parse.ts"
 import { APPROVAL_DEFERRED, ASK_DEFERRED, ASK_IN_WORDS } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { renderToStaticMarkup } from "react-dom/server"
 import { locale } from "../src/i18n/index.ts"

@@ -1,5 +1,5 @@
-import type { ReadableState } from "@sma1lboy/rove-core/lib/external-store.ts"
-import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
+import type { ReadableState } from "@sma1lboy/rove-core/lib/node/external-store.ts"
+import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import type { RemoteOrchestrator } from "../client/remote-orchestrator.ts"
 import { type MachineStatus, type RemoteLive, stampOrigin } from "./hub.ts"

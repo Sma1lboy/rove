@@ -1,4 +1,4 @@
-import { displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
+import { displayWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
 import { describe, expect, test } from "vitest"
 import {
   type Row,

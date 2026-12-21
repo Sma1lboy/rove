@@ -6,7 +6,7 @@ import {
   defaultInboxPath,
   newInboxAddress,
   tokenHash,
-} from "@sma1lboy/rove-daemon/daemon/relay-inbox"
+} from "@sma1lboy/rove-daemon/daemon/stores/inbox/relay-inbox.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { type Made, box } from "./relay-inbox-box.ts"
 

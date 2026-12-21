@@ -1,5 +1,5 @@
-import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
-import type { ApiErrorBody, ApiParams } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
+import type { ApiErrorBody, ApiParams } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { errorBody, toApiError } from "../runtime/invoke-core.ts"
 import { ApiError, type VerbContext, type VerbSpec, helpStep } from "../verbs/types.ts"
 import { DEFAULT_BATCH_CONCURRENCY, MAX_BATCH_CONCURRENCY, mapConcurrent, readBatchSource } from "./batch-helpers.ts"

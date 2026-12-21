@@ -3,7 +3,7 @@ import {
   WORKTREE_BASE_KEY,
   hasProjectDirToken,
   normalizeWorktreeBase,
-} from "@sma1lboy/rove-daemon/daemon/worktree-paths"
+} from "@sma1lboy/rove-daemon/daemon/worktree/worktree-paths.ts"
 import { loadStateFile } from "./store.ts"
 
 export { PROJECT_DIR_TOKEN, WORKTREE_BASE_KEY, hasProjectDirToken, normalizeWorktreeBase }

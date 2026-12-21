@@ -1,6 +1,6 @@
 import { useRenderer } from "@opentui/react"
-import type { FirstPrompt } from "@sma1lboy/rove-core/engine/first-prompt.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import type { FirstPrompt } from "@sma1lboy/rove-core/engine/session/first-prompt.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import type {
   CursorPos,

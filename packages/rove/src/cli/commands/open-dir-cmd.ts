@@ -1,8 +1,8 @@
 import { statSync } from "node:fs"
 import { resolve } from "node:path"
-import { expandTilde } from "@sma1lboy/rove-core/lib/path-home.ts"
+import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
-import { pathSyntax } from "@sma1lboy/rove-daemon/path-identity"
+import { pathSyntax } from "@sma1lboy/rove-daemon/path-identity.ts"
 
 export function isPathLikeArg(arg: string): boolean {
   return (

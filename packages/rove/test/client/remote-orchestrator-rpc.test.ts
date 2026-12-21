@@ -1,5 +1,5 @@
 import { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const serializedTask = {

@@ -3,7 +3,7 @@ import {
   formatDaemonError,
   installDaemonCrashHandlers,
   resetDaemonCrashHandlersForTest,
-} from "@sma1lboy/rove-daemon/daemon/crash-log"
+} from "@sma1lboy/rove-daemon/daemon/infra/crash-log.ts"
 import { afterEach, describe, expect, test } from "vitest"
 
 afterEach(() => {

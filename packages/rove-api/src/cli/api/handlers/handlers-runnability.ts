@@ -3,7 +3,7 @@ import {
   type RunnabilityVerdict,
   SHOULD_RUN_SKIP_EXIT_CODE,
   SKIP_REASONS,
-} from "@sma1lboy/rove-daemon/daemon/contracts"
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { F } from "../verbs/flags.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "../verbs/types.ts"
 import { daemonOf } from "./handler-helpers.ts"

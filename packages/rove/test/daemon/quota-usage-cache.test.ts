@@ -1,12 +1,12 @@
-import type { EngineQuotaUsage } from "@sma1lboy/rove-daemon/daemon/contracts"
-import type { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
+import type { EngineQuotaUsage } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import {
   FRESH_POLL_MS,
   MIN_FETCH_INTERVAL_MS,
   QuotaUsageCache,
   RETRY_BASE_MS,
-} from "@sma1lboy/rove-daemon/daemon/quota-usage-cache"
-import type { DaemonRuntimeAdapter } from "@sma1lboy/rove-daemon/daemon/runtime"
+} from "@sma1lboy/rove-daemon/daemon/quota/quota-usage-cache.ts"
+import type { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
+import type { DaemonRuntimeAdapter } from "@sma1lboy/rove-daemon/daemon/runtime/runtime.ts"
 import { describe, expect, it, vi } from "vitest"
 
 const usageAt = (capturedAt: number): EngineQuotaUsage => ({

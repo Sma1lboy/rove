@@ -3,9 +3,9 @@ import { existsSync, mkdirSync, readdirSync, renameSync } from "node:fs"
 import { join } from "node:path"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { updateModRegistry } from "@sma1lboy/rove-core/state/mod-registry.ts"
-import { modCheckoutDir, modConfigDir, modDataDir, modStateDir } from "@sma1lboy/rove-daemon/mods/mod-paths"
-import { writeOutdatedCache } from "@sma1lboy/rove-daemon/mods/outdated-cache"
-import { type ModRegistryEntry, loadModRegistry, removeModEntry } from "@sma1lboy/rove-daemon/mods/registry"
+import { modCheckoutDir, modConfigDir, modDataDir, modStateDir } from "@sma1lboy/rove-daemon/mods/mod-paths.ts"
+import { writeOutdatedCache } from "@sma1lboy/rove-daemon/mods/outdated-cache.ts"
+import { type ModRegistryEntry, loadModRegistry, removeModEntry } from "@sma1lboy/rove-daemon/mods/registry.ts"
 import { ModCliError, installMod } from "./mod-install.ts"
 
 interface OutdatedRow {

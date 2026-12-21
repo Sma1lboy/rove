@@ -6,7 +6,7 @@ import {
   readHubToken,
   syncTo,
 } from "@sma1lboy/rove-core/github/credentials.ts"
-import type { ApiEnvelope } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { ApiEnvelope } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { daemonOf } from "../handlers/handler-helpers.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "./types.ts"
 

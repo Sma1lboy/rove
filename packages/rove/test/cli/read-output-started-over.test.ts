@@ -1,5 +1,9 @@
-import { type SessionTimes, hadEarlierConversation, readsStartedOver } from "@sma1lboy/rove-api/cli/api/read-output.ts"
-import type { EngineHistoryReader } from "@sma1lboy/rove-core/engine/registry.ts"
+import {
+  type SessionTimes,
+  hadEarlierConversation,
+  readsStartedOver,
+} from "@sma1lboy/rove-api/cli/api/tabs/read-output.ts"
+import type { EngineHistoryReader } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import { describe, expect, it } from "vitest"
 

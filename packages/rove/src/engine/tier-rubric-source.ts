@@ -1,5 +1,9 @@
-import { AUTO_ROUTING_TIERS, type AutoRoutingTier, isAutoRoutingTier } from "@sma1lboy/rove-core/engine/auto-routing.ts"
-import type { TierCriterion, TierExample, TierRubric } from "@sma1lboy/rove-core/engine/tier-rubric-types.ts"
+import {
+  AUTO_ROUTING_TIERS,
+  type AutoRoutingTier,
+  isAutoRoutingTier,
+} from "@sma1lboy/rove-core/engine/routing/auto-routing.ts"
+import type { TierCriterion, TierExample, TierRubric } from "@sma1lboy/rove-core/engine/routing/tier-rubric-types.ts"
 
 export function rubricSections(markdown: string): Record<AutoRoutingTier, string> {
   const out = {} as Record<AutoRoutingTier, string>

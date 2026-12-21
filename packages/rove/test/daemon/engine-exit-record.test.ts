@@ -1,14 +1,14 @@
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { startActivityObserver } from "@sma1lboy/rove-daemon/daemon/activity-observer"
+import { startActivityObserver } from "@sma1lboy/rove-daemon/daemon/activity/activity-observer.ts"
 import {
   engineExitCodeFromTail,
   readPtyExitRecords,
   recordEngineExit,
   recordPtyExit,
   wrapperBannerCodeFromTail,
-} from "@sma1lboy/rove-daemon/daemon/pty-exit-store"
+} from "@sma1lboy/rove-daemon/daemon/pty/pty-exit-store.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 let dir: string

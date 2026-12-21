@@ -1,4 +1,4 @@
-import { pathSyntax } from "@sma1lboy/rove-daemon/path-identity"
+import { pathSyntax } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { filterRepos, splitRepoRow } from "./state"
 
 export const NO_FOLDER = ""

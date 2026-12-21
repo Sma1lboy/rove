@@ -1,4 +1,4 @@
-import { foregroundEngineIn, parsePsSnapshot, psSnapshot } from "@sma1lboy/rove-core/engine/foreground.ts"
+import { foregroundEngineIn, parsePsSnapshot, psSnapshot } from "@sma1lboy/rove-core/engine/session/foreground.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { type TaskSessionRow, unregisteredTabIds } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { TabsState } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
@@ -15,7 +15,7 @@ type PtySessionRow = {
 }
 
 async function daemonSection(): Promise<unknown> {
-  const { connectIfRunning } = await import("@sma1lboy/rove-daemon/client/daemon-process")
+  const { connectIfRunning } = await import("@sma1lboy/rove-daemon/client/daemon-process.ts")
   let client: Awaited<ReturnType<typeof connectIfRunning>> = null
   try {
     client = await connectIfRunning()
@@ -31,8 +31,8 @@ async function daemonSection(): Promise<unknown> {
 
 async function sessionsSection(taskId: string | undefined): Promise<unknown> {
   const [{ RoveDaemonClient }, { defaultPtyHostSocketPath }] = await Promise.all([
-    import("@sma1lboy/rove-daemon/client"),
-    import("@sma1lboy/rove-daemon/daemon/paths"),
+    import("@sma1lboy/rove-daemon/client/index.ts"),
+    import("@sma1lboy/rove-daemon/daemon/infra/paths.ts"),
   ])
   const client = new RoveDaemonClient(defaultPtyHostSocketPath())
   let sessions: PtySessionRow[]
@@ -69,7 +69,9 @@ async function sessionsSection(taskId: string | undefined): Promise<unknown> {
 
 async function sessionExitsSection(taskId: string | undefined): Promise<unknown> {
   try {
-    const { compareByExitAtDesc, readPtyExitRecords } = await import("@sma1lboy/rove-daemon/daemon/pty-exit-store")
+    const { compareByExitAtDesc, readPtyExitRecords } = await import(
+      "@sma1lboy/rove-daemon/daemon/pty/pty-exit-store.ts"
+    )
     const records = Object.values(readPtyExitRecords()).sort(compareByExitAtDesc)
     return taskId ? records.filter((r) => r.key.startsWith(`${taskId}::`)) : records
   } catch (err) {

@@ -1,5 +1,5 @@
-import { BLOCKING_RPCS } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { blockingRpcNames, createDaemonHandlerRegistry } from "@sma1lboy/rove-daemon/daemon/server"
+import { BLOCKING_RPCS } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { blockingRpcNames, createDaemonHandlerRegistry } from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
 import { describe, expect, it } from "vitest"
 
 describe("rpc deadline policy", () => {

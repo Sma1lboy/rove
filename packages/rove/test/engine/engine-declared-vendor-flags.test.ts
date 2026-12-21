@@ -13,13 +13,13 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-vi.mock("@sma1lboy/rove-core/lib/invocation.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/lib/invocation.ts")>()
+vi.mock("@sma1lboy/rove-core/lib/node/process/invocation.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/lib/node/process/invocation.ts")>()
   return { ...actual, roveCliInvocation: () => ["bun", ...actual.roveCliInvocation().slice(1)] }
 })
 
-vi.mock("@sma1lboy/rove-core/engine/engine-spec.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/engine/engine-spec.ts")>()
+vi.mock("@sma1lboy/rove-core/engine/core/engine-spec.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/engine/core/engine-spec.ts")>()
   return {
     ...actual,
     engineSpec: (vendor: string) => {
@@ -37,13 +37,13 @@ vi.mock("@sma1lboy/rove-core/engine/engine-spec.ts", async (importOriginal) => {
   }
 })
 
-const { withEngineEffort, withEngineModel } = await import("@sma1lboy/rove-core/engine/interactive-command.ts")
+const { withEngineEffort, withEngineModel } = await import("@sma1lboy/rove-core/engine/session/interactive-command.ts")
 const { setRepoInitOverride } = await import("@sma1lboy/rove-core/state/repos.ts")
-const { engineLaunchArgv } = await import("@sma1lboy/rove-core/engine/engine-presets.ts")
-const { withWorktreeProtocol } = await import("@sma1lboy/rove-core/engine/worktree-protocol.ts")
-const { buildEngineSessionLaunch } = await import("@sma1lboy/rove-core/engine/session-launch.ts")
+const { engineLaunchArgv } = await import("@sma1lboy/rove-core/engine/core/engine-presets.ts")
+const { withWorktreeProtocol } = await import("@sma1lboy/rove-core/engine/core/worktree-protocol.ts")
+const { buildEngineSessionLaunch } = await import("@sma1lboy/rove-core/engine/session/session-launch.ts")
 const { latestTranscriptMtime } = await import("../../src/monitor/activity.ts")
-const { encodeCwd } = await import("@sma1lboy/rove-core/engine/claude-code-local/history.ts")
+const { encodeCwd } = await import("@sma1lboy/rove-core/engine/adapters/claude-code-local/history.ts")
 
 const on = () => true
 

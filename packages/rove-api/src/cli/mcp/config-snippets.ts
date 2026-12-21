@@ -1,4 +1,4 @@
-import type { McpMode } from "@sma1lboy/rove-daemon/mcp/types"
+import type { McpMode } from "@sma1lboy/rove-daemon/mcp/types.ts"
 
 export type McpClientKind = "claude-desktop" | "cursor" | "codex" | "claude-code" | "generic"
 export type McpTransportKind = "stdio" | "http"

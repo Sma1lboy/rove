@@ -1,6 +1,6 @@
 import { MachineHub } from "@sma1lboy/rove-client/machines/hub.ts"
-import type { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
-import type { MachinesPayload } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { MachinesPayload } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import type { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
 import { startMachineAutoUpdate } from "./auto-update.ts"
 
 const PUBLISH_DEBOUNCE_MS = 50

@@ -1,9 +1,9 @@
 import { realpath, stat } from "node:fs/promises"
 import { homedir } from "node:os"
-import type { EngineHistoryReader } from "@sma1lboy/rove-core/engine/registry.ts"
+import type { EngineHistoryReader } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
-import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/engine-tabs"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/stores/engine-tabs.ts"
 
 export const readsStartedOver = (
   task: Pick<SerializedTask, "connector">,

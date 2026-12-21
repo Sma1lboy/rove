@@ -14,7 +14,7 @@ import {
 } from "@sma1lboy/rove-client/keys/prefix-hud.ts"
 import { PREFIX_TAP_PRESENTATION_KEY } from "@sma1lboy/rove-client/keys/prefix-tap-presentation.ts"
 import { currentLang, setLocaleLang } from "@sma1lboy/rove-core/i18n/index.ts"
-import { displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
+import { displayWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
 import { HelpDialog } from "../../src/tui-react/component/help-dialog"
 import { PrefixHud } from "../../src/tui-react/component/prefix-hud"
 import { ShortcutRevealProvider } from "../../src/tui-react/component/shortcut-reveal"

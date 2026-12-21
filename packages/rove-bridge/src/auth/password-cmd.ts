@@ -1,5 +1,5 @@
 import { join } from "node:path"
-import { promptHidden as promptHiddenSecret } from "@sma1lboy/rove-core/lib/prompt-hidden.ts"
+import { promptHidden as promptHiddenSecret } from "@sma1lboy/rove-core/lib/node/process/prompt-hidden.ts"
 import { writeSignInMode } from "./sign-in.ts"
 import {
   EMPTY_LOCKOUT,

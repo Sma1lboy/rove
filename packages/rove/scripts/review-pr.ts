@@ -105,17 +105,17 @@ export async function review({ cwd, base, writer, ledger, run = runVerifier, whi
 }
 
 async function reviewInWorkspace(input: Parameters<typeof runVerifier>[0], head: string, level: VerifyRiskLevel) {
-  const { connectIfRunning } = await import("@sma1lboy/rove-daemon/client/daemon-process")
+  const { connectIfRunning } = await import("@sma1lboy/rove-daemon/client/daemon-process.ts")
   const client = await connectIfRunning()
   if (client) {
     try {
       const { tasks } = await client.request<{
-        tasks: import("@sma1lboy/rove-daemon/daemon/protocol").SerializedTask[]
+        tasks: import("@sma1lboy/rove-daemon/daemon/contracts/protocol.ts").SerializedTask[]
       }>("task.list", {})
       const owners = tasks.filter((t) => t.worktreePath === input.cwd && !t.archived && !t.sharesWorkspaceOf)
       if (owners.length > 1) throw Error("Ambiguous session owner. Run verify with an explicit task ID.")
       if (owners.length === 1) {
-        const { visibleReview } = await import("@sma1lboy/rove-api/cli/api/review-sessions.ts")
+        const { visibleReview } = await import("@sma1lboy/rove-api/cli/api/review/review-sessions.ts")
         return await visibleReview(
           {
             client,

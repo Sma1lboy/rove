@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test"
-import type { TaskStatus } from "@sma1lboy/rove-daemon/daemon/row-status"
+import type { TaskStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 import { RowStatusFeed, type StatusClient } from "../src/feeds/row-status.ts"
 import { AUTH, connect, start, stopServers } from "./server-harness.ts"
 

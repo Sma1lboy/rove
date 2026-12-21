@@ -21,7 +21,7 @@ vi.mock("@sma1lboy/rove-core/client/daemon-session.ts", () => ({
 
 const { runApiSubcommand } = await import("@sma1lboy/rove-api/cli/api-cmd.ts")
 const { resetVerifiedSelfSession, takeIdentityWarning, verifiedSelfSession } = await import(
-  "@sma1lboy/rove-api/cli/api/dispatcher.ts"
+  "@sma1lboy/rove-api/cli/api/runtime/dispatcher.ts"
 )
 
 let stdoutSpy: MockInstance

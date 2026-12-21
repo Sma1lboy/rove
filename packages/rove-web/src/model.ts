@@ -1,4 +1,4 @@
-import { type ModPaneView, parseModUiPayload } from "@sma1lboy/rove-core/lib/mods-core.ts"
+import { type ModPaneView, parseModUiPayload } from "@sma1lboy/rove-core/lib/pure/mods-core.ts"
 import type { InboxChannelRow, TabRow, TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { applyTasksPatch, isTasksPatch } from "rove-bridge/tasks-patch"
 import { type BridgeClient, BridgeRequestError } from "./bridge.ts"

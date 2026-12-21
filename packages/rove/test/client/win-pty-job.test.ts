@@ -10,7 +10,7 @@ import {
   newPtyJobName,
   ptyJobLaunch,
   withoutPtyJob,
-} from "@sma1lboy/rove-daemon/daemon/win-pty-job"
+} from "@sma1lboy/rove-daemon/daemon/pty/win-pty-job.ts"
 import { afterAll, describe, expect, it } from "vitest"
 
 describe("ptyJobLaunch", () => {

@@ -1,4 +1,4 @@
-import { readPersistedUiPrefs } from "@sma1lboy/rove-core/lib/persisted-ui-prefs.ts"
+import { readPersistedUiPrefs } from "@sma1lboy/rove-core/lib/node/persisted-ui-prefs.ts"
 import { resolveThemeSlotHex } from "@sma1lboy/rove-core/theme/hex.ts"
 import { loadUserThemes } from "@sma1lboy/rove-core/theme/loader.ts"
 import { BUNDLED_THEMES, DEFAULT_THEME, type ThemeJson, type ThemeMode } from "@sma1lboy/rove-core/theme/theme-data.ts"
@@ -6,7 +6,7 @@ import {
   DEFAULT_TERMINAL_COLORS,
   type TerminalDefaultColors,
   parseTerminalDefaultColors,
-} from "@sma1lboy/rove-daemon/daemon/terminal-colors"
+} from "@sma1lboy/rove-daemon/daemon/tasks/terminal-colors.ts"
 
 export function terminalDefaultColorsForTheme(theme: ThemeJson, mode: ThemeMode = "dark"): TerminalDefaultColors {
   return (

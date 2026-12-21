@@ -3,8 +3,8 @@ import {
   type GithubPollerIo,
   noteGithubWebhookDelivery,
   pollGithubOnce,
-} from "@sma1lboy/rove-daemon/daemon/automation-github-poller"
-import type { DaemonTask } from "@sma1lboy/rove-daemon/daemon/contracts"
+} from "@sma1lboy/rove-daemon/daemon/automations/automation-github-poller.ts"
+import type { DaemonTask } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { describe, expect, it, vi } from "vitest"
 import { NOW, REPO, fakeDeps, tempStore } from "./automation-runner-fixtures.ts"
 

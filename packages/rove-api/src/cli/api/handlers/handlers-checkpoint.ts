@@ -2,7 +2,7 @@ import type {
   CheckpointRecord,
   RewindResult,
   TakeCheckpointResult,
-} from "@sma1lboy/rove-daemon/daemon/checkpoint-contracts"
+} from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
 import type { VerbContext } from "../verbs/types.ts"
 import { daemonOf } from "./handler-helpers.ts"
 

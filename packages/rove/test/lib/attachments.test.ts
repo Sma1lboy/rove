@@ -7,7 +7,7 @@ import {
   asAttachmentPaths,
   attachmentLabel,
   captureClipboardAttachment,
-} from "@sma1lboy/rove-core/lib/attachments.ts"
+} from "@sma1lboy/rove-core/lib/node/attachments.ts"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 
 const exists = (known: string[]) => (p: string) => known.includes(p)

@@ -1,13 +1,13 @@
 import { join, resolve } from "node:path"
-import { type EngineSessionRef, activityHookAdapters } from "@sma1lboy/rove-core/engine/hook-adapter.ts"
-import type { EngineActivityDetail } from "@sma1lboy/rove-core/engine/hook-events.ts"
-import { isEngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
-import { flagValue } from "@sma1lboy/rove-core/lib/argv.ts"
+import { type EngineSessionRef, activityHookAdapters } from "@sma1lboy/rove-core/engine/hooks/hook-adapter.ts"
+import type { EngineActivityDetail } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
+import { isEngineActivityKind } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
+import { flagValue } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { getPersistedString, setPersistedString } from "@sma1lboy/rove-core/state/repos.ts"
-import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process"
-import { readRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
-import { readModManifest } from "@sma1lboy/rove-daemon/mods/manifest"
-import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry"
+import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import { readRoveEnv } from "@sma1lboy/rove-daemon/compat-env.ts"
+import { readModManifest } from "@sma1lboy/rove-daemon/mods/manifest.ts"
+import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry.ts"
 
 const STDIN_READ_TIMEOUT_MS = 500
 

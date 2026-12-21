@@ -1,12 +1,12 @@
 import { mkdtemp } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { programStatusTurnOver } from "@sma1lboy/rove-core/engine/registry.ts"
-import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity-registry"
-import { AttentionInboxStore } from "@sma1lboy/rove-daemon/daemon/attention-inbox"
-import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
-import { programStatusActivity } from "@sma1lboy/rove-daemon/daemon/program-status-activity"
-import type { ProgramStatusEvent } from "@sma1lboy/rove-daemon/daemon/program-status-event"
+import { programStatusTurnOver } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity/activity-registry.ts"
+import { programStatusActivity } from "@sma1lboy/rove-daemon/daemon/activity/program-status-activity.ts"
+import type { ProgramStatusEvent } from "@sma1lboy/rove-daemon/daemon/activity/program-status-event.ts"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
+import { AttentionInboxStore } from "@sma1lboy/rove-daemon/daemon/stores/attention-inbox.ts"
 import { expect, it, vi } from "vitest"
 
 it("retains same-millisecond transitions, deduplicates recovery, and protects newer hooks on clear", async () => {

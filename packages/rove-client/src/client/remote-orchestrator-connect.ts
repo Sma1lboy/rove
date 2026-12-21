@@ -1,7 +1,7 @@
 import { homeDir } from "@sma1lboy/rove-core/env.ts"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { logClient, logClientError } from "@sma1lboy/rove-daemon/client/client-log"
-import { isStaleInstallError, isUnresponsiveDaemonError } from "@sma1lboy/rove-daemon/client/daemon-process"
+import { logClient, logClientError } from "@sma1lboy/rove-daemon/client/client-log.ts"
+import { isStaleInstallError, isUnresponsiveDaemonError } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import {
   type CellPixelSize,
   type ChannelName,
@@ -11,7 +11,7 @@ import {
   type SubscribeRole,
   isForeignDaemonHome,
   isProtocolCompatible,
-} from "@sma1lboy/rove-daemon/daemon/protocol"
+} from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { type OrchestratorSignals, deserializeTask } from "./remote-orchestrator-payloads.ts"
 
 export interface PerformInitOptions {

@@ -1,15 +1,15 @@
+import { readOnlyGitProcessEnv } from "@sma1lboy/rove-core/lib/node/process/git-env.ts"
+import { recordSpawn } from "@sma1lboy/rove-core/lib/node/process/spawn-profile.ts"
 import {
   AUTO_EDITOR_CANDIDATES,
   EDITOR_CUSTOM_KEY,
   EDITOR_KIND_KEY,
   type EditorKind,
   normalizeEditorKind,
-} from "@sma1lboy/rove-core/lib/editor-prefs.ts"
-import { readOnlyGitProcessEnv } from "@sma1lboy/rove-core/lib/git-env.ts"
-import { quoteShellArg as shellQuote } from "@sma1lboy/rove-core/lib/shell-command.ts"
-import { recordSpawn } from "@sma1lboy/rove-core/lib/spawn-profile.ts"
+} from "@sma1lboy/rove-core/lib/pure/editor-prefs.ts"
+import { quoteShellArg as shellQuote } from "@sma1lboy/rove-core/lib/pure/shell-command.ts"
 import { getPersistedString } from "@sma1lboy/rove-core/state/repos.ts"
-import { pathSyntax, pathWithin } from "@sma1lboy/rove-daemon/path-identity"
+import { pathSyntax, pathWithin } from "@sma1lboy/rove-daemon/path-identity.ts"
 
 const FILE_PLACEHOLDER = "{file}"
 const LINE_PLACEHOLDER = "{line}"

@@ -1,20 +1,24 @@
-import { installedEngineIds, resetAvailableVendorsCache } from "@sma1lboy/rove-core/engine/account-detect.ts"
-import { CONTRIB_ENGINE_IDS } from "@sma1lboy/rove-core/engine/contrib-engines.ts"
+import { CONTRIB_ENGINE_IDS } from "@sma1lboy/rove-core/engine/core/contrib-engines.ts"
 import {
   GENERIC_PROTOCOL,
   describePreset,
   listEnginePresets,
   resolveCommandProtocol,
   sessionProtocol,
-} from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { engineSpec, vendorsWithEffortLevels } from "@sma1lboy/rove-core/engine/engine-spec.ts"
-import { detectEngineStatus } from "@sma1lboy/rove-core/engine/engine-status.ts"
-import { readEngineVersion } from "@sma1lboy/rove-core/engine/engine-version.ts"
-import { ensureModEnginesLoaded } from "@sma1lboy/rove-core/engine/mod-engines.ts"
-import { listProfilesForVendor, loadEngineProfiles, resolveEngineProfile } from "@sma1lboy/rove-core/engine/profiles.ts"
-import type { EngineModel } from "@sma1lboy/rove-core/engine/registry.ts"
+} from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { engineSpec, vendorsWithEffortLevels } from "@sma1lboy/rove-core/engine/core/engine-spec.ts"
+import type { EngineModel } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import { installedEngineIds, resetAvailableVendorsCache } from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
+import { detectEngineStatus } from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
+import { readEngineVersion } from "@sma1lboy/rove-core/engine/routing/engine-version.ts"
+import { ensureModEnginesLoaded } from "@sma1lboy/rove-core/engine/routing/mod-engines.ts"
+import {
+  listProfilesForVendor,
+  loadEngineProfiles,
+  resolveEngineProfile,
+} from "@sma1lboy/rove-core/engine/routing/profiles.ts"
 import { type VendorId, coerceVendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { ApiError, type VerbSpec } from "../verbs/types.ts"
 
 async function listAllEnginePresets() {

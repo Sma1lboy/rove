@@ -1,8 +1,8 @@
-import { repoEnv } from "@sma1lboy/rove-core/engine/multi-repo-launch.ts"
-import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session-launch.ts"
+import { repoEnv } from "@sma1lboy/rove-core/engine/core/multi-repo-launch.ts"
+import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
 import { shellIdentityInput } from "@sma1lboy/rove-core/tabs/terminal-tab-spawn.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import type { TaskRepoView } from "@sma1lboy/rove-daemon/task-tree"
+import type { TaskRepoView } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { describe, expect, test } from "vitest"
 
 const repos: TaskRepoView[] = [

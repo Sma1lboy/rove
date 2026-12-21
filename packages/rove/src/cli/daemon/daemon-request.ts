@@ -1,5 +1,5 @@
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { defaultDaemonSocketPath } from "@sma1lboy/rove-daemon/daemon/paths"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { defaultDaemonSocketPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 
 export async function defaultDaemonRequest<T = unknown>(name: string, payload?: unknown): Promise<T> {
   const client = new RoveDaemonClient(defaultDaemonSocketPath())

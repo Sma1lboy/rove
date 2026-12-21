@@ -1,9 +1,9 @@
 import { type DaemonRpc, resolveActiveTaskId } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import { taskArchivedError } from "@sma1lboy/rove-core/lib/api-error.ts"
+import { taskArchivedError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import type { DaemonRequestName, SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { samePath } from "@sma1lboy/rove-daemon/path-identity"
+import type { DaemonRequestName, SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { ApiError, type PromptTarget, type VerbContext, type VerbSpec } from "../verbs/types.ts"
 
 export function daemonOf(ctx: VerbContext): DaemonRpc {
@@ -92,8 +92,8 @@ export async function simpleRpc<T = unknown>(
 
 export async function handlePtyList(): Promise<unknown> {
   const [{ RoveDaemonClient }, { defaultPtyHostSocketPath }] = await Promise.all([
-    import("@sma1lboy/rove-daemon/client"),
-    import("@sma1lboy/rove-daemon/daemon/paths"),
+    import("@sma1lboy/rove-daemon/client/index.ts"),
+    import("@sma1lboy/rove-daemon/daemon/infra/paths.ts"),
   ])
   const client = new RoveDaemonClient(defaultPtyHostSocketPath())
   try {

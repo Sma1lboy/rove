@@ -3,9 +3,9 @@ import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { release, tmpdir } from "node:os"
 import { join } from "node:path"
-import { runModHook } from "@sma1lboy/rove-daemon/mods/hook-run"
-import { ModHost } from "@sma1lboy/rove-daemon/mods/mod-host"
-import { modLogPath } from "@sma1lboy/rove-daemon/mods/mod-paths"
+import { runModHook } from "@sma1lboy/rove-daemon/mods/hook-run.ts"
+import { ModHost } from "@sma1lboy/rove-daemon/mods/mod-host.ts"
+import { modLogPath } from "@sma1lboy/rove-daemon/mods/mod-paths.ts"
 
 assert.ok(process.versions.bun, "The mod runtime must run under Bun")
 const root = mkdtempSync(join(tmpdir(), "rove-native-mods-"))

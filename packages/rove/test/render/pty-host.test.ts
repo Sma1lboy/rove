@@ -1,8 +1,11 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import type { DaemonFrame } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { PtyHost, foldOscTitle } from "@sma1lboy/rove-daemon/daemon/pty-host"
-import { type PtyRequest, dispatchPtyRequest } from "@sma1lboy/rove-daemon/daemon/pty-server-verbs"
-import { foldDefaultColorQueries, parseTerminalDefaultColors } from "@sma1lboy/rove-daemon/daemon/terminal-colors"
+import type { DaemonFrame } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { PtyHost, foldOscTitle } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
+import { type PtyRequest, dispatchPtyRequest } from "@sma1lboy/rove-daemon/daemon/pty/pty-server-verbs.ts"
+import {
+  foldDefaultColorQueries,
+  parseTerminalDefaultColors,
+} from "@sma1lboy/rove-daemon/daemon/tasks/terminal-colors.ts"
 
 const hosts: PtyHost[] = []
 

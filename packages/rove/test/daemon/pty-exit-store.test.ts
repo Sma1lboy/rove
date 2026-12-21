@@ -9,7 +9,7 @@ import {
   readPtyExitRecords,
   recordEngineExit,
   recordPtyExit,
-} from "@sma1lboy/rove-daemon/daemon/pty-exit-store"
+} from "@sma1lboy/rove-daemon/daemon/pty/pty-exit-store.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 let dir: string

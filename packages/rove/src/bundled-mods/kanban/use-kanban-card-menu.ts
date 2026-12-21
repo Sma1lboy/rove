@@ -1,4 +1,4 @@
-import type { Issue, IssueStatus } from "@sma1lboy/rove-daemon/daemon/issues-store"
+import type { Issue, IssueStatus } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 import { useCallback, useState } from "react"
 import type { ContextMenuEntry } from "../../tui-react/ui/context-menu"
 import { host, hostFn } from "./host"

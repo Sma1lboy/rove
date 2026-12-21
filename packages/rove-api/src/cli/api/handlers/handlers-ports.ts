@@ -1,6 +1,6 @@
 import { sep } from "node:path"
 import { taskRows } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { ListeningSocket } from "../tabs/listening-ports.ts"
 import { F } from "../verbs/flags.ts"
 import { ApiError, type VerbContext, type VerbSpec, helpStep } from "../verbs/types.ts"

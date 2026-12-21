@@ -1,6 +1,6 @@
 import { transcriptOrigin } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/task-transcript.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/history/task-transcript.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { BridgeError } from "../transport/protocol.ts"
 import type { Args, BridgeApi } from "./types.ts"
 

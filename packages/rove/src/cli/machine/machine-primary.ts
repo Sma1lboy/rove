@@ -1,6 +1,6 @@
 import { resolve } from "node:path"
-import { switchFlag } from "@sma1lboy/rove-core/lib/argv.ts"
-import { expandTilde } from "@sma1lboy/rove-core/lib/path-home.ts"
+import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
+import { switchFlag } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { repoIdentity } from "@sma1lboy/rove-core/machines/repo-identity.ts"
 import { primaryCheckouts, repoIdOf, setPrimaryCheckout } from "@sma1lboy/rove-core/machines/repo-ref.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"

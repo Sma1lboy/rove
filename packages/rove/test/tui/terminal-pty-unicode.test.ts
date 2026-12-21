@@ -1,4 +1,4 @@
-import { charWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
+import { charWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
 import { describe, expect, it } from "vitest"
 import { FakeTransportPty } from "./pty-fake"
 

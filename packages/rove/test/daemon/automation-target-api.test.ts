@@ -1,4 +1,4 @@
-import type { Automation } from "@sma1lboy/rove-daemon/daemon/contracts"
+import type { Automation } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { describe, expect, it } from "vitest"
 import { daemonRuntime } from "../../src/core/daemon-runtime.ts"
 import { bootDaemonHarness, fakeOrchestrator } from "./harness.ts"

@@ -1,13 +1,13 @@
-import type { HistoryDeps } from "@sma1lboy/rove-core/engine/codex-local/history.ts"
+import type { HistoryDeps } from "@sma1lboy/rove-core/engine/adapters/codex-local/history.ts"
 import {
   readHistory as readCodexHistory,
   readHistoryWithMetrics as readCodexHistoryWithMetrics,
-} from "@sma1lboy/rove-core/engine/codex-local/history.ts"
-import type { CopilotHistoryDeps } from "@sma1lboy/rove-core/engine/copilot-local/history.ts"
+} from "@sma1lboy/rove-core/engine/adapters/codex-local/history.ts"
+import type { CopilotHistoryDeps } from "@sma1lboy/rove-core/engine/adapters/copilot-local/history.ts"
 import {
   readHistory as readCopilotHistory,
   readHistoryWithMetrics as readCopilotHistoryWithMetrics,
-} from "@sma1lboy/rove-core/engine/copilot-local/history.ts"
+} from "@sma1lboy/rove-core/engine/adapters/copilot-local/history.ts"
 import { describe, expect, it } from "vitest"
 
 const CODEX_UUID = "aaaaaaaa-1111-2222-3333-444444444444"

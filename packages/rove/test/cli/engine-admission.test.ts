@@ -1,10 +1,10 @@
 import { Socket } from "node:net"
-import { countLiveEngineSessions, openAdmittedEngine } from "@sma1lboy/rove-api/cli/api/engine-admission.ts"
-import { normalizeWindowsArgs } from "@sma1lboy/rove-core/engine/win-process-snapshot.ts"
-import { ClientWriter } from "@sma1lboy/rove-daemon/daemon/client-writer"
-import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty-host"
-import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty-host"
-import { type PtyRequest, dispatchPtyRequest } from "@sma1lboy/rove-daemon/daemon/pty-server-verbs"
+import { countLiveEngineSessions, openAdmittedEngine } from "@sma1lboy/rove-api/cli/api/add/engine-admission.ts"
+import { normalizeWindowsArgs } from "@sma1lboy/rove-core/engine/session/win-process-snapshot.ts"
+import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
+import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
+import { type PtyRequest, dispatchPtyRequest } from "@sma1lboy/rove-daemon/daemon/pty/pty-server-verbs.ts"
+import { ClientWriter } from "@sma1lboy/rove-daemon/daemon/runtime/client-writer.ts"
 import { describe, expect, it } from "vitest"
 
 const session: PtySessionInfo = {

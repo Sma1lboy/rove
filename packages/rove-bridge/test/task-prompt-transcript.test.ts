@@ -5,9 +5,9 @@ import { dirname, join } from "node:path"
 import {
   antigravityMetadataPath,
   antigravityTranscriptPath,
-} from "@sma1lboy/rove-core/engine/antigravity-local/history.ts"
+} from "@sma1lboy/rove-core/engine/adapters/antigravity-local/history.ts"
 import { patchStateFile } from "@sma1lboy/rove-core/state/store.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { createBridgeTranscriptFeed } from "../src/feeds/transcript-feed.ts"
 import { readBridgeOutput } from "../src/ops/session/insight.ts"
 import { T, fakeApi } from "./task-ops-harness.ts"

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { parseClaudeScreen } from "@sma1lboy/rove-core/engine/claude-code-local/screen-chat.ts"
+import { parseClaudeScreen } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/screen-chat.ts"
 import type { ScreenRow, ScreenRun } from "@sma1lboy/rove-core/types/screen-chat.ts"
 
 const WHITE = "#ffffff"

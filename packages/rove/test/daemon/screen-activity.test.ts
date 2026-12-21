@@ -1,5 +1,5 @@
-import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity-registry"
-import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
+import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity/activity-registry.ts"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
 import { describe, expect, it, vi } from "vitest"
 import { startTurnStatusPoll } from "../../src/tui/ops/activity-monitor"
 import { bootDaemonHarness, fakeOrchestrator } from "./harness"

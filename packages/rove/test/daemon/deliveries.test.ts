@@ -1,19 +1,19 @@
 import { join } from "node:path"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
-import { runAutomationOnce } from "@sma1lboy/rove-daemon/daemon/automation-runner"
-import { DeliveriesStore } from "@sma1lboy/rove-daemon/daemon/deliveries-store"
-import { DELIVERY_STALL_MS } from "@sma1lboy/rove-daemon/daemon/delivery-contracts"
+import { runAutomationOnce } from "@sma1lboy/rove-daemon/daemon/automations/automation-runner.ts"
+import { DELIVERY_STALL_MS } from "@sma1lboy/rove-daemon/daemon/contracts/delivery-contracts.ts"
+import {
+  type DaemonHandlerContext,
+  createDaemonHandlerRegistry,
+  dispatchDaemonRequest,
+} from "@sma1lboy/rove-daemon/daemon/handlers/handlers.ts"
+import { DeliveriesStore } from "@sma1lboy/rove-daemon/daemon/stores/deliveries-store.ts"
 import {
   markDeliveryMissing,
   reportDelivery,
   sweepStalledDeliveries,
   trackDeliveryTurn,
-} from "@sma1lboy/rove-daemon/daemon/delivery-ops"
-import {
-  type DaemonHandlerContext,
-  createDaemonHandlerRegistry,
-  dispatchDaemonRequest,
-} from "@sma1lboy/rove-daemon/daemon/handlers"
+} from "@sma1lboy/rove-daemon/daemon/stores/delivery-ops.ts"
 import { describe, expect, it } from "vitest"
 import { FakeClient, recordingDelivery, stubRuntime } from "../cli/api-handler-fixtures.ts"
 import { NOW, automation, fakeDeps } from "./automation-runner-fixtures.ts"

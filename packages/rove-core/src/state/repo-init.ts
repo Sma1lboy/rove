@@ -4,9 +4,9 @@ import {
   REPO_CONFIG_DIRS,
   isNonEmptyRepoFile,
   readFirstNonEmptyRepoFile,
-} from "@sma1lboy/rove-core/lib/repo-config-file.ts"
+} from "@sma1lboy/rove-core/lib/node/repo-config-file.ts"
 import { getRepoInitOverride } from "@sma1lboy/rove-core/state/repos.ts"
-import { type ObservedLanguage, detectLanguage } from "@sma1lboy/rove-daemon/prompts/observed-language"
+import { type ObservedLanguage, detectLanguage } from "@sma1lboy/rove-daemon/prompts/observed-language.ts"
 
 export interface ResolvedRepoInit {
   readonly initScript?: string

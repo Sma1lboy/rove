@@ -8,7 +8,7 @@ import {
 import { worktreeTurnDiff, worktreeTurns } from "@sma1lboy/rove-client/worktree/turn-diff.ts"
 import { forwardVerb, requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
 import { linkedWorktree } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
-import type { ApiParams, SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { ApiParams, SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { daemonOf } from "../handlers/handler-helpers.ts"
 import { F } from "./flags.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "./types.ts"

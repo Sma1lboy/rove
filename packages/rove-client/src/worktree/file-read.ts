@@ -1,7 +1,7 @@
 import { open, realpath } from "node:fs/promises"
 import { extname, join, sep } from "node:path"
 import { isWorktreeRelative } from "@sma1lboy/rove-client/worktree/review-read.ts"
-import { ApiError } from "@sma1lboy/rove-core/lib/api-error.ts"
+import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
 
 export const FILE_READ_MAX_BYTES = 5 * 1024 * 1024
 

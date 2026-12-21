@@ -1,8 +1,8 @@
 import assert from "node:assert"
-import type { TaskActivityState } from "@sma1lboy/rove-daemon/daemon/attention-contracts"
-import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
-import { heldBack } from "@sma1lboy/rove-daemon/daemon/handlers-queue"
-import { PromptQueue, type QueuedPrompt } from "@sma1lboy/rove-daemon/daemon/prompt-queue"
+import type { TaskActivityState } from "@sma1lboy/rove-daemon/daemon/contracts/attention-contracts.ts"
+import { heldBack } from "@sma1lboy/rove-daemon/daemon/handlers/handlers-queue.ts"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
+import { PromptQueue, type QueuedPrompt } from "@sma1lboy/rove-daemon/daemon/stores/prompt-queue.ts"
 import { describe, expect, it, vi } from "vitest"
 
 function harness(initial: TaskActivityState | undefined, opts: { landed?: () => boolean; gated?: boolean } = {}) {

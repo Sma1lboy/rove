@@ -1,5 +1,5 @@
-import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
-import { truncateEnd } from "@sma1lboy/rove-core/lib/truncate.ts"
+import { relativeAge } from "@sma1lboy/rove-core/lib/pure/display/relative-time.ts"
+import { truncateEnd } from "@sma1lboy/rove-core/lib/pure/display/truncate.ts"
 import type { RecentTaskEvent } from "../client/remote-orchestrator"
 
 export const EVENT_FEED_LIMIT = 12

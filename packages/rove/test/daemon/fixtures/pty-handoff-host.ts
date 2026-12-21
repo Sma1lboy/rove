@@ -1,5 +1,5 @@
-import { HANDOFF_FDS_ENV } from "@sma1lboy/rove-daemon/daemon/pty-handoff"
-import { startPtyHostServer } from "@sma1lboy/rove-daemon/daemon/pty-server"
+import { HANDOFF_FDS_ENV } from "@sma1lboy/rove-daemon/daemon/pty/pty-handoff.ts"
+import { startPtyHostServer } from "@sma1lboy/rove-daemon/daemon/pty/pty-server.ts"
 
 const [socketPath, pidPath, freezeDir] = process.argv.slice(2) as [string, string, string]
 if (process.env[HANDOFF_FDS_ENV] !== undefined && process.env.ROVE_TEST_FAIL_SUCCESSOR === "1") process.exit(3)

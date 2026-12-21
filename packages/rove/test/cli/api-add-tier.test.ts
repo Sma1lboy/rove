@@ -10,8 +10,8 @@ const classifier = vi.hoisted(() => ({
     | { kind: "declined"; reason: string; detail?: string },
   calls: [] as string[],
 }))
-vi.mock("@sma1lboy/rove-core/engine/auto-routing-classifier.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/engine/auto-routing-classifier.ts")>()
+vi.mock("@sma1lboy/rove-core/engine/routing/auto-routing-classifier.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/engine/routing/auto-routing-classifier.ts")>()
   return {
     ...actual,
     readClassifierConfig: () => ({
@@ -27,8 +27,8 @@ vi.mock("@sma1lboy/rove-core/engine/auto-routing-classifier.ts", async (importOr
     },
   }
 })
-vi.mock("@sma1lboy/rove-core/engine/engine-status.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/engine/engine-status.ts")>()
+vi.mock("@sma1lboy/rove-core/engine/routing/engine-status.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/engine/routing/engine-status.ts")>()
   return {
     ...actual,
     detectEngineStatus: async (vendor: string) => ({
@@ -43,7 +43,7 @@ const { invokeVerb } = await import("@sma1lboy/rove-api/cli/api-cmd.ts")
 const { FakeClient, expectApiError, openedTab, recordingDelivery, stubRuntime, taskFixture } = await import(
   "./api-handler-fixtures.ts"
 )
-const { ApiError } = await import("@sma1lboy/rove-api/cli/api/types.ts")
+const { ApiError } = await import("@sma1lboy/rove-api/cli/api/verbs/types.ts")
 
 const savedEnv = { taskId: process.env.ROVE_TASK_ID, tabId: process.env.ROVE_TAB_ID }
 beforeEach(() => {

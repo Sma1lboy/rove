@@ -1,7 +1,7 @@
 import path from "node:path"
 import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
-import { READ_ONLY_GIT_ENV } from "@sma1lboy/rove-core/lib/git-env.ts"
-import { samePath } from "@sma1lboy/rove-daemon/path-identity"
+import { READ_ONLY_GIT_ENV } from "@sma1lboy/rove-core/lib/node/process/git-env.ts"
+import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { type CheckpointDeps, CheckpointError, headCommit, snapshotTree } from "./checkpoint.ts"
 
 export { headCommit }

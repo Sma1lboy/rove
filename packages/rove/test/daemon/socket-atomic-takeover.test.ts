@@ -5,14 +5,14 @@ import { type Server, type Socket, connect, createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { stopDaemonProcess } from "@sma1lboy/rove-daemon/daemon/lifecycle"
-import { type PtyHostServer, startPtyHostServer } from "@sma1lboy/rove-daemon/daemon/pty-server"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { type PtyHostServer, startPtyHostServer } from "@sma1lboy/rove-daemon/daemon/pty/pty-server.ts"
+import { stopDaemonProcess } from "@sma1lboy/rove-daemon/daemon/runtime/lifecycle.ts"
 import {
   createSocketOwnershipGuard,
   listenOnUnixSocket,
   probeUnixSocket,
-} from "@sma1lboy/rove-daemon/daemon/socket-guard"
+} from "@sma1lboy/rove-daemon/daemon/runtime/socket-guard.ts"
 import { afterEach, describe, expect, it } from "vitest"
 
 const dirs: string[] = []
@@ -241,7 +241,7 @@ describe.skipIf(process.platform === "win32")("atomic unix socket takeover", () 
 
     const script = [
       'import { createServer } from "node:net"',
-      'import { listenOnUnixSocket } from "@sma1lboy/rove-daemon/daemon/socket-guard"',
+      'import { listenOnUnixSocket } from "@sma1lboy/rove-daemon/daemon/runtime/socket-guard.ts"',
       "const label = process.argv[1]",
       "const socketPath = process.argv[2]",
       'const server = createServer((s) => s.once("data", () => s.end(label)))',

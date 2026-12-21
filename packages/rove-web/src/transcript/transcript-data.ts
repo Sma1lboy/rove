@@ -1,5 +1,5 @@
 import { cardsAsText } from "@sma1lboy/rove-core/cards/cards.ts"
-import { readSentLine, sentLine } from "@sma1lboy/rove-core/lib/connector-sent.ts"
+import { readSentLine, sentLine } from "@sma1lboy/rove-core/lib/pure/connector-sent.ts"
 import type { MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
 import { botHidden, dropQuietTurns, saysQuiet, withoutQuietLine } from "../bots/bots.ts"
 import {

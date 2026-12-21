@@ -1,4 +1,4 @@
-import type { ChatTabTurnState } from "@sma1lboy/rove-core/engine/turn-detector.ts"
+import type { ChatTabTurnState } from "@sma1lboy/rove-core/engine/hooks/turn-detector.ts"
 import { describe, expect, it } from "vitest"
 import { activityTurnState, mergeTurnStates } from "../../src/tui/workspace/turn-state-merge"
 

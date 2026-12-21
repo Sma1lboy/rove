@@ -4,8 +4,8 @@ import type {
   AutomationRun,
   AutomationRunStatus,
   TaskOutcome,
-} from "@sma1lboy/rove-daemon/daemon/contracts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { promptlessTasks } from "../review/list-filter.ts"
 import type { VerbContext, VerbSpec } from "../verbs/types.ts"
 import { daemonOf, repoFilter } from "./handler-helpers.ts"

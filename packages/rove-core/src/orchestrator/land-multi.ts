@@ -1,4 +1,4 @@
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { pickRepos } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import type { Task, TaskId } from "@sma1lboy/rove-core/types/task.ts"
 import type {
@@ -6,8 +6,8 @@ import type {
   LandRepoPreflight,
   LandRepoResult,
   LandResult,
-} from "@sma1lboy/rove-daemon/daemon/contracts"
-import type { TaskRepoView } from "@sma1lboy/rove-daemon/task-tree"
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import type { TaskRepoView } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { LandConflictError } from "./errors.ts"
 import { baseRepoCtx, landGit, landPreflight, landRefusalError } from "./land-preflight.ts"
 import { type LandDeps, type LandTaskOpts, finishLanded, landTask } from "./land.ts"

@@ -1,4 +1,4 @@
-import { fuzzyMatch } from "@sma1lboy/rove-core/lib/fuzzy.ts"
+import { fuzzyMatch } from "@sma1lboy/rove-core/lib/pure/display/fuzzy.ts"
 import type { RoveBinding, RoveBindingScope } from "./keybindings"
 import { findBinding } from "./keybindings"
 import type { BindingReachability } from "./keymap-reachability"

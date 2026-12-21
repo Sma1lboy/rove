@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { GatesStore, MAX_CLOSED_GATES } from "@sma1lboy/rove-daemon/daemon/gates-store"
+import { GatesStore, MAX_CLOSED_GATES } from "@sma1lboy/rove-daemon/daemon/stores/gates-store.ts"
 import { afterEach, describe, expect, it } from "vitest"
 
 describe("gates store on disk", () => {

@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from "node:child_process"
-import { parsePsSnapshot } from "@sma1lboy/rove-core/engine/foreground.ts"
+import { parsePsSnapshot } from "@sma1lboy/rove-core/engine/session/foreground.ts"
 import { describe, expect, it, vi } from "vitest"
 import { procDescendantRows } from "../../src/engine/proc-descendants"
 

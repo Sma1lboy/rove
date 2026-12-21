@@ -1,4 +1,4 @@
-import { ghText, parseFailedRunLog, runIdFromDetailsUrl } from "@sma1lboy/rove-daemon/daemon/pr-failing-checks"
+import { ghText, parseFailedRunLog, runIdFromDetailsUrl } from "@sma1lboy/rove-daemon/daemon/pr/pr-failing-checks.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import { optText, taskId, taskWorktree } from "../args.ts"
 import { SwrCache } from "../session/swr-cache.ts"

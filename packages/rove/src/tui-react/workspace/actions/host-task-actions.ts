@@ -1,12 +1,12 @@
 import { useRenderer } from "@opentui/react"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { repoBasename } from "@sma1lboy/rove-client/sidebar/groups.ts"
-import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
-import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
-import type { ToastOptions } from "@sma1lboy/rove-core/lib/notify-state.ts"
+import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
+import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import type { ToastOptions } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 import { listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
 import { DEFAULT_TASK_VENDOR, type Task } from "@sma1lboy/rove-core/types/task.ts"
-import { workspaceCapabilities } from "@sma1lboy/rove-daemon/workspace"
+import { workspaceCapabilities } from "@sma1lboy/rove-daemon/workspace.ts"
 import { copyTextToSystemClipboard } from "../../../tui/lib/clipboard-copy"
 import {
   type TaskCopyField,

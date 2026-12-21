@@ -12,14 +12,14 @@ import {
   readHeadlessLive,
   sendHeadlessControl,
 } from "@sma1lboy/rove-core/engine/headless/live.ts"
-import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
+import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/history/task-transcript.ts"
+import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import {
   type ChatForkPlan,
   liveSourceProtocol,
   planWorktreeHandoff,
-} from "@sma1lboy/rove-core/engine/session-handoff-plan.ts"
-import { buildHandoffPrompt } from "@sma1lboy/rove-core/engine/session-handoff.ts"
-import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/task-transcript.ts"
+} from "@sma1lboy/rove-core/engine/session/session-handoff-plan.ts"
+import { buildHandoffPrompt } from "@sma1lboy/rove-core/engine/session/session-handoff.ts"
 import { promptAttachmentsDir } from "@sma1lboy/rove-core/env.ts"
 import { buildPRPrompt } from "@sma1lboy/rove-core/github/pr-prompt.ts"
 import { requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
@@ -28,7 +28,7 @@ import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { initialTabs } from "@sma1lboy/rove-core/tabs/terminal-tabs-lifecycle.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { BridgeError, optBool, optInt, optStr, str } from "../../transport/protocol.ts"
 import { absPath, flag, optText, sendReason, tabId, taskId, taskOrigin, taskWorktree, text } from "../args.ts"
 import { type AttachmentDeps, attachmentOps } from "../files/attachments.ts"

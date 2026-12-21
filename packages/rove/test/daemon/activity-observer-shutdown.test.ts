@@ -2,13 +2,16 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { type ActivityObserverIo, startActivityObserver } from "@sma1lboy/rove-daemon/daemon/activity-observer"
-import { createActivityObserverIo } from "@sma1lboy/rove-daemon/daemon/activity-observer-io"
-import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity-registry"
-import { createProtocolUpgradeReporter } from "@sma1lboy/rove-daemon/daemon/collectors"
-import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
-import { defaultPtyExitsPath, defaultPtyHostSocketPath } from "@sma1lboy/rove-daemon/daemon/paths"
-import { readPtyExitRecords } from "@sma1lboy/rove-daemon/daemon/pty-exit-store"
+import { createActivityObserverIo } from "@sma1lboy/rove-daemon/daemon/activity/activity-observer-io.ts"
+import {
+  type ActivityObserverIo,
+  startActivityObserver,
+} from "@sma1lboy/rove-daemon/daemon/activity/activity-observer.ts"
+import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity/activity-registry.ts"
+import { defaultPtyExitsPath, defaultPtyHostSocketPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import { readPtyExitRecords } from "@sma1lboy/rove-daemon/daemon/pty/pty-exit-store.ts"
+import { createProtocolUpgradeReporter } from "@sma1lboy/rove-daemon/daemon/runtime/collectors.ts"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
 import { describe, expect, it, vi } from "vitest"
 import { fakeOrchestrator } from "./harness.ts"
 
