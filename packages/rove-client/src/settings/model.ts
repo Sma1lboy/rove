@@ -5,7 +5,7 @@ import {
   type PrefixTapPresentation,
 } from "@sma1lboy/rove-client/keys/prefix-tap-presentation.ts"
 import { APPEARANCE_SETTINGS, type AppearanceSetting } from "@sma1lboy/rove-client/settings/appearance.ts"
-import { AUTO_ROUTING_TIERS, type AutoRoutingTier } from "@sma1lboy/rove-core/engine/auto-routing.ts"
+import { AUTO_ROUTING_TIERS, type AutoRoutingTier } from "@sma1lboy/rove-core/engine/routing/auto-routing.ts"
 import { LOCALES, type LocaleId } from "@sma1lboy/rove-core/i18n/catalog.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 

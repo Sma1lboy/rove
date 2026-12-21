@@ -1,6 +1,6 @@
-import { installedEngineIds } from "@sma1lboy/rove-core/engine/account-detect.ts"
-import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
-import { installSkillErrors, missingSkillNames } from "@sma1lboy/rove-core/lib/skill-install.ts"
+import { installedEngineIds } from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
+import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
+import { installSkillErrors, missingSkillNames } from "@sma1lboy/rove-core/lib/node/skill-install.ts"
 
 export const skillMissing = createStateCell<readonly string[]>([])
 

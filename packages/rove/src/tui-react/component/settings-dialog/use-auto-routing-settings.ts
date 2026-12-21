@@ -5,9 +5,9 @@ import {
   autoRoutingKey,
   readAutoRoutingTable,
   tierBlock,
-} from "@sma1lboy/rove-core/engine/auto-routing.ts"
-import { engineOfferable } from "@sma1lboy/rove-core/engine/engine-health.ts"
-import type { EngineStatus } from "@sma1lboy/rove-core/engine/engine-status.ts"
+} from "@sma1lboy/rove-core/engine/routing/auto-routing.ts"
+import { engineOfferable } from "@sma1lboy/rove-core/engine/routing/engine-health.ts"
+import type { EngineStatus } from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import type { KVContext } from "../../context/kv"
 import type { DialogContext } from "../../ui/dialog"

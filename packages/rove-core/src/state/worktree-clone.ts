@@ -1,4 +1,4 @@
-import { readFirstNonEmptyRepoFile } from "@sma1lboy/rove-core/lib/repo-config-file.ts"
+import { readFirstNonEmptyRepoFile } from "@sma1lboy/rove-core/lib/node/repo-config-file.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 
 export const WORKTREE_CLONE_IGNORED_KEY = "worktree.cloneIgnored"

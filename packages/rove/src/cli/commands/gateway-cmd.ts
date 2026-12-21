@@ -1,6 +1,12 @@
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
-import { argvHasFlag, hasHelpFlag, matchFlagValue, parseStrictInt, switchFlag } from "@sma1lboy/rove-core/lib/argv.ts"
-import { promptHidden } from "@sma1lboy/rove-core/lib/prompt-hidden.ts"
+import { promptHidden } from "@sma1lboy/rove-core/lib/node/process/prompt-hidden.ts"
+import {
+  argvHasFlag,
+  hasHelpFlag,
+  matchFlagValue,
+  parseStrictInt,
+  switchFlag,
+} from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import {
   loadProviderGatewayConfig,
@@ -8,7 +14,7 @@ import {
   setProviderGatewayEnabled,
   upsertGatewayProvider,
 } from "@sma1lboy/rove-core/state/provider-gateway.ts"
-import { validateBindHost, validateProviderId, validateProviderInput } from "@sma1lboy/rove-daemon/gateway/config"
+import { validateBindHost, validateProviderId, validateProviderInput } from "@sma1lboy/rove-daemon/gateway/config.ts"
 import {
   type GatewayCredentialDeps,
   deleteGatewayProviderKey,
@@ -17,8 +23,8 @@ import {
   isGatewayKeychainSupported,
   setGatewayProviderKey,
   unsupportedKeychainMessage,
-} from "@sma1lboy/rove-daemon/gateway/keychain"
-import type { GatewayInjectMode, ProviderGatewayStatus } from "@sma1lboy/rove-daemon/gateway/types"
+} from "@sma1lboy/rove-daemon/gateway/keychain.ts"
+import type { GatewayInjectMode, ProviderGatewayStatus } from "@sma1lboy/rove-daemon/gateway/types.ts"
 import { defaultDaemonRequest } from "../daemon/daemon-request.ts"
 
 const CLI_NAME = ROVE_PRODUCT_NAME

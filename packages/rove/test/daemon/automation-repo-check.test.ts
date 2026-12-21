@@ -1,4 +1,7 @@
-import { assertRoutineBaseRef, assertRoutineRepo } from "@sma1lboy/rove-daemon/daemon/automation-repo-check"
+import {
+  assertRoutineBaseRef,
+  assertRoutineRepo,
+} from "@sma1lboy/rove-daemon/daemon/automations/automation-repo-check.ts"
 import { describe, expect, it } from "vitest"
 
 describe("routine repo validation", () => {

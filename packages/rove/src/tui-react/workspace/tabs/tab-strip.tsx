@@ -1,10 +1,10 @@
 /** @jsxImportSource @opentui/react */
 
 import { type BoxRenderable, MouseButton, TextAttributes } from "@opentui/core"
-import { approxCharCells, displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
-import type { GlyphSet } from "@sma1lboy/rove-core/lib/glyphs.ts"
-import { isNarrowWidth } from "@sma1lboy/rove-core/lib/narrow-mode.ts"
-import { truncateEndCells } from "@sma1lboy/rove-core/lib/truncate.ts"
+import { approxCharCells, displayWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
+import type { GlyphSet } from "@sma1lboy/rove-core/lib/pure/display/glyphs.ts"
+import { isNarrowWidth } from "@sma1lboy/rove-core/lib/pure/display/narrow-mode.ts"
+import { truncateEndCells } from "@sma1lboy/rove-core/lib/pure/display/truncate.ts"
 import {
   TAB_STRIP_HIDE_SINGLE_KEY,
   TAB_STRIP_MODE_KEY,
@@ -14,7 +14,7 @@ import {
 import { tabTitle, visibleNativeStatus } from "@sma1lboy/rove-core/tabs/terminal-tab-split.ts"
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import type { TabStatus } from "@sma1lboy/rove-daemon/daemon/row-status"
+import type { TabStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 import { useEffect, useRef, useState } from "react"
 import { rowStatusGlyph } from "../../../lib/row-status-glyph"
 import { breathGlyph } from "../../../tui/lib/breathe"

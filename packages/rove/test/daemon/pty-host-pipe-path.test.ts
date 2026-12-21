@@ -1,4 +1,4 @@
-import { isWindowsPipePath, windowsPipePath } from "@sma1lboy/rove-daemon/daemon/paths"
+import { isWindowsPipePath, windowsPipePath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import { describe, expect, test } from "vitest"
 
 describe("windowsPipePath", () => {

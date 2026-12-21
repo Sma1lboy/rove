@@ -1,10 +1,10 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { defaultIssuesStorePath } from "@sma1lboy/rove-daemon/daemon/issues-store"
-import { installedBuiltinMods } from "@sma1lboy/rove-daemon/mods/builtin-mods"
-import { modLogPath } from "@sma1lboy/rove-daemon/mods/mod-paths"
-import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry"
+import { defaultIssuesStorePath } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
+import { installedBuiltinMods } from "@sma1lboy/rove-daemon/mods/builtin-mods.ts"
+import { modLogPath } from "@sma1lboy/rove-daemon/mods/mod-paths.ts"
+import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const sessionMocks = vi.hoisted(() => ({

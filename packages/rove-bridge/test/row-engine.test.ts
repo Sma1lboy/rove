@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { engineFor } from "../src/feeds/task-rows.ts"
 import type { BridgeApi } from "../src/ops/types.ts"
 import { type EngineRow, createRoveOps } from "../src/rove-ops.ts"

@@ -1,4 +1,4 @@
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import type { Task, TaskId, TaskStatus } from "@sma1lboy/rove-core/types/task.ts"
 
 export class IllegalTransitionError extends Error {

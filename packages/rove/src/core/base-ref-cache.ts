@@ -1,14 +1,14 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { readOnlyGitProcessEnv } from "@sma1lboy/rove-core/lib/git-env.ts"
-import { spawnCapture } from "@sma1lboy/rove-core/lib/poll-scheduling.ts"
+import { readOnlyGitProcessEnv } from "@sma1lboy/rove-core/lib/node/process/git-env.ts"
+import { spawnCapture } from "@sma1lboy/rove-core/lib/node/process/poll-scheduling.ts"
 import {
   DEFAULT_BASE_REF_CANDIDATES,
   type GitDirs,
   readHeadSha,
   readRefSha,
   resolveGitDirs,
-} from "@sma1lboy/rove-daemon/daemon/worktree-probe"
+} from "@sma1lboy/rove-daemon/daemon/worktree/worktree-probe.ts"
 
 export const BASE_REF_TTL_MS = 5 * 60_000
 

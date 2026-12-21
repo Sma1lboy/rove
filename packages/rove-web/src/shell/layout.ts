@@ -1,4 +1,4 @@
-import { NARROW_BREAKPOINT, narrowSurface } from "@sma1lboy/rove-core/lib/narrow-mode.ts"
+import { NARROW_BREAKPOINT, narrowSurface } from "@sma1lboy/rove-core/lib/pure/display/narrow-mode.ts"
 import { useSyncExternalStore } from "react"
 import { chatLeftOpen, resumesChat } from "../rail/phone-return.ts"
 import { createStore } from "../store.ts"

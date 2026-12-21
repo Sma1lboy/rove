@@ -6,12 +6,12 @@ import {
   readFirstLineBounded,
   readTextFileBounded,
   readTextFileSyncBounded,
-} from "@sma1lboy/rove-core/engine/file-bounds.ts"
+} from "@sma1lboy/rove-core/engine/history/file-bounds.ts"
 import {
   ClaudeTurnDetector,
   CodexTurnDetector,
   latestClaudeCompletionMarkerFromJsonl,
-} from "@sma1lboy/rove-core/engine/turn-detector.ts"
+} from "@sma1lboy/rove-core/engine/hooks/turn-detector.ts"
 import { describe, expect, it, vi } from "vitest"
 
 const at = "2026-01-01T00:00:00Z"

@@ -7,8 +7,8 @@ import {
   shouldLogReconnectAttempt,
 } from "@sma1lboy/rove-client/client/remote-orchestrator-payloads.ts"
 import { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { flushClientLog } from "@sma1lboy/rove-daemon/client/client-log"
+import { flushClientLog } from "@sma1lboy/rove-daemon/client/client-log.ts"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 describe("shouldLogReconnectAttempt", () => {

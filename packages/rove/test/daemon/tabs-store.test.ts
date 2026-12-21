@@ -5,8 +5,12 @@ import {
   diffTabs,
   releaseOrdinals,
   reserveOrdinals,
-} from "@sma1lboy/rove-daemon/daemon/tabs-ops"
-import { type TabsChangedPayload, type TabsPersistence, TabsStore } from "@sma1lboy/rove-daemon/daemon/tabs-store"
+} from "@sma1lboy/rove-daemon/daemon/stores/tabs-ops.ts"
+import {
+  type TabsChangedPayload,
+  type TabsPersistence,
+  TabsStore,
+} from "@sma1lboy/rove-daemon/daemon/stores/tabs-store.ts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const row = (id: string, extra: Record<string, unknown> = {}): TabRow => ({

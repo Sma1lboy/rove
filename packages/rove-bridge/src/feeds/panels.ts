@@ -1,4 +1,4 @@
-import type { ChannelPayloads } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { ChannelPayloads } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { STALE_NOTICE_MS } from "./notices.ts"
 
 export type PanelShowPayload = ChannelPayloads["panel.show"]

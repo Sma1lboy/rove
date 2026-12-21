@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs"
 import { type Server, type Socket, createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { ensurePtyHostReachable } from "@sma1lboy/rove-daemon/client/pty-process"
+import { ensurePtyHostReachable } from "@sma1lboy/rove-daemon/client/pty-process.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 const SOCK_DIR = process.platform === "darwin" ? "/tmp" : tmpdir()

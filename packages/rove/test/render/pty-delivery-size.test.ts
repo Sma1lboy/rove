@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { type HostedSessionRpc, deliverToHostedKey } from "@sma1lboy/rove-core/engine/hosted-session.ts"
-import type { DaemonFrame } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty-host"
+import { type HostedSessionRpc, deliverToHostedKey } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
+import type { DaemonFrame } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
 
 const hosts: PtyHost[] = []
 

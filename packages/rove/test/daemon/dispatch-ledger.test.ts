@@ -1,8 +1,8 @@
 import { mkdtempSync, readdirSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { DispatchLedger, type DispatchSnapshot } from "@sma1lboy/rove-daemon/daemon/dispatch-ledger"
-import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
+import { DispatchLedger, type DispatchSnapshot } from "@sma1lboy/rove-daemon/daemon/stores/dispatch-ledger.ts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 function setup(now = 1_000) {

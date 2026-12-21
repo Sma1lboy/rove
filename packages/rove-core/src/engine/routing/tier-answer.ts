@@ -1,4 +1,4 @@
-import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
+import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
 import { AUTO_ROUTING_TIERS, type AutoRoutingTier, isAutoRoutingTier } from "./auto-routing.ts"
 
 export const SUM_TOLERANCE = 0.02

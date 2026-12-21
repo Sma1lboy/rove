@@ -4,7 +4,7 @@ import {
   latestCronAtOrBefore,
   nextCronAfter,
   parseCron,
-} from "@sma1lboy/rove-daemon/daemon/cron"
+} from "@sma1lboy/rove-daemon/daemon/automations/cron.ts"
 import { describe, expect, it } from "vitest"
 
 function at(y: number, mo: number, d: number, h = 0, mi = 0): number {

@@ -1,4 +1,4 @@
-import * as productEnv from "@sma1lboy/rove-daemon/compat-env"
+import * as productEnv from "@sma1lboy/rove-daemon/compat-env.ts"
 
 export const ROVE_CONFIG_DIR_BASENAME = productEnv.ROVE_CONFIG_DIR_BASENAME
 export const ROVE_PRODUCT_NAME = productEnv.ROVE_PRODUCT_NAME

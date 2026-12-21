@@ -1,7 +1,7 @@
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { makePrRefreshReader } from "@sma1lboy/rove-daemon/daemon/pr-refresh-setting"
+import { makePrRefreshReader } from "@sma1lboy/rove-daemon/daemon/pr/pr-refresh-setting.ts"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 
 let dir: string

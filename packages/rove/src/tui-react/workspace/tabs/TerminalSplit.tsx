@@ -1,4 +1,4 @@
-import type { FirstPrompt } from "@sma1lboy/rove-core/engine/first-prompt.ts"
+import type { FirstPrompt } from "@sma1lboy/rove-core/engine/session/first-prompt.ts"
 /** @jsxImportSource @opentui/react */
 
 import { TextAttributes } from "@opentui/core"

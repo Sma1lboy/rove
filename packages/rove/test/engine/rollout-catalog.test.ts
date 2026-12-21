@@ -6,7 +6,7 @@ import {
   findLatestRolloutForWorktree,
   findRolloutFile,
   listSessionIdsForWorktree,
-} from "@sma1lboy/rove-core/engine/codex-local/history.ts"
+} from "@sma1lboy/rove-core/engine/adapters/codex-local/history.ts"
 import { describe, expect, it, vi } from "vitest"
 
 const SID = "00000000-0000-0000-0000-000000000001"

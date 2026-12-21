@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto"
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { spawnGh } from "@sma1lboy/rove-daemon/daemon/pr-gh-runner"
+import { spawnGh } from "@sma1lboy/rove-daemon/daemon/pr/pr-gh-runner.ts"
 import { describe, expect, test } from "vitest"
 
 describe("spawnGh", () => {

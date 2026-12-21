@@ -4,14 +4,14 @@ import { TextAttributes } from "@opentui/core"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { routineEngineText } from "@sma1lboy/rove-core/automations/automation-engine-core.ts"
 import { routineTriggerSubtitle } from "@sma1lboy/rove-core/automations/automation-trigger-core.ts"
-import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
-import { fuzzyMatch } from "@sma1lboy/rove-core/lib/fuzzy.ts"
+import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
+import { fuzzyMatch } from "@sma1lboy/rove-core/lib/pure/display/fuzzy.ts"
 import {
   type Automation,
   type AutomationRunStatus,
   automationRunNeedsAttention,
-} from "@sma1lboy/rove-daemon/daemon/contracts"
-import { pathSyntax } from "@sma1lboy/rove-daemon/path-identity"
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import { pathSyntax } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { type ReactNode, useEffect, useState } from "react"
 import { clampCursor } from "../../tui/component/new-task-dialog/state"
 import { useTheme } from "../context/theme"

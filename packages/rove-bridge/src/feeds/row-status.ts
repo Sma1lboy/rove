@@ -1,5 +1,5 @@
-import type { TaskStatus } from "@sma1lboy/rove-daemon/daemon/row-status"
-import type { RowStatusPayload } from "@sma1lboy/rove-daemon/daemon/row-status-store"
+import type { RowStatusPayload } from "@sma1lboy/rove-daemon/daemon/stores/row-status-store.ts"
+import type { TaskStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 import type { ViewingFields } from "../transport/protocol.ts"
 
 export interface StatusClient {

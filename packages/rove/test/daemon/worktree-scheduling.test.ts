@@ -1,10 +1,10 @@
-import type { DaemonTask, WorktreeChanges } from "@sma1lboy/rove-daemon/daemon/contracts"
-import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
-import type { WorktreeChangesPayload } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { DaemonTask, WorktreeChanges } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import type { WorktreeChangesPayload } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
 import {
   WORKTREE_CHANGES_PUBLISH_DELAY_MS,
   WorktreeChangesCollector,
-} from "@sma1lboy/rove-daemon/daemon/worktree-changes-collector"
+} from "@sma1lboy/rove-daemon/daemon/worktree/worktree-changes-collector.ts"
 import { afterEach, expect, it, vi } from "vitest"
 
 const tasks = (count: number): DaemonTask[] =>

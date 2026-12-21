@@ -1,13 +1,13 @@
 import type { WorktreeChanges } from "@sma1lboy/rove-client/worktree/worktree-changes.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
-import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
-import type { WorktreeChangesPayload } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { WorktreeChangesPayload } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
 import {
   WORKTREE_CHANGES_PUBLISH_DELAY_MS,
   WorktreeChangesCollector,
   parseAheadBehind,
   trackedWorktreePaths,
-} from "@sma1lboy/rove-daemon/daemon/worktree-changes-collector"
+} from "@sma1lboy/rove-daemon/daemon/worktree/worktree-changes-collector.ts"
 import { describe, expect, test, vi } from "vitest"
 
 function task(over: Omit<Partial<Task>, "id"> & { id: string }): Task {

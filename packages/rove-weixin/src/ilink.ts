@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto"
-import { readRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
+import { readRoveEnv } from "@sma1lboy/rove-daemon/compat-env.ts"
 
 export const ILINK_BASE_URL = "https://ilinkai.weixin.qq.com"
 

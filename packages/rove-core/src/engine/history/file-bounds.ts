@@ -1,6 +1,6 @@
 import { constants, closeSync, fstatSync, openSync, readSync } from "node:fs"
 import { open } from "node:fs/promises"
-import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
+import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
 
 export const MAX_ENGINE_FILE_BYTES = 100 * 1024 * 1024
 export const MAX_JSONL_LINE_CHARS = 8 * 1024 * 1024

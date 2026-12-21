@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { modRailRows } from "@sma1lboy/rove-core/lib/mods-core.ts"
+import { modRailRows } from "@sma1lboy/rove-core/lib/pure/mods-core.ts"
 import { lazyPage } from "../lib/lazy-page"
 import { type PageComponent, type PageEntry, type PageProps, setPageSource } from "./registry"
 

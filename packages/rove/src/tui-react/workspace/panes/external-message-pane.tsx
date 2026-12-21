@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 
 import { bindByIds } from "@sma1lboy/rove-client/keys/keybindings.ts"
-import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc"
+import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc.ts"
 import { type ReactNode, useEffect, useState } from "react"
 import { MarkdownText } from "../../component/release-notes"
 import { useTheme } from "../../context/theme"

@@ -13,11 +13,11 @@ describe("private config permissions", () => {
       import { homedir } from 'node:os';
       import { mkdirSync, writeFileSync, statSync } from 'node:fs';
       import { join } from 'node:path';
-      import { vendorConfigHome } from ${JSON.stringify(corePath("engine/vendor-home.ts"))};
+      import { vendorConfigHome } from ${JSON.stringify(corePath("engine/core/vendor-home.ts"))};
       assert.equal(homedir(), process.env.FIXTURE_HOME);
       for (const v of ['claude','codex','kimi','copilot']) assert(vendorConfigHome(v).startsWith(homedir() + '/'));
-      const { updateSharedJson, updateSharedJsonSync } = await import(${JSON.stringify(corePath("engine/shared-config-write.ts"))});
-      const { trustCodexWorktree } = await import(${JSON.stringify(corePath("engine/codex-local/trust.ts"))});
+      const { updateSharedJson, updateSharedJsonSync } = await import(${JSON.stringify(corePath("engine/core/shared-config-write.ts"))});
+      const { trustCodexWorktree } = await import(${JSON.stringify(corePath("engine/adapters/codex-local/trust.ts"))});
       process.umask(0o022);
       for (const existing of [true, false]) {
         const base = join(homedir(), existing ? 'existing' : 'new');

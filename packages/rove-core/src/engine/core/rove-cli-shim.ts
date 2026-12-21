@@ -2,9 +2,9 @@ import { createHash } from "node:crypto"
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { roveStateDir } from "@sma1lboy/rove-core/env.ts"
-import { roveCliInvocation } from "@sma1lboy/rove-core/lib/invocation.ts"
-import { quoteShellArg } from "@sma1lboy/rove-core/lib/shell-command.ts"
-import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/file-watch-trigger"
+import { roveCliInvocation } from "@sma1lboy/rove-core/lib/node/process/invocation.ts"
+import { quoteShellArg } from "@sma1lboy/rove-core/lib/pure/shell-command.ts"
+import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/automations/file-watch-trigger.ts"
 
 export function roveCliShimDir(invocation: readonly string[]): string {
   const install = createHash("sha1").update(invocation.join("\0")).digest("hex").slice(0, 8)

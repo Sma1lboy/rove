@@ -5,7 +5,7 @@ import { type Server, type Socket, connect, createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { listenOnUnixSocket } from "@sma1lboy/rove-daemon/daemon/socket-guard"
+import { listenOnUnixSocket } from "@sma1lboy/rove-daemon/daemon/runtime/socket-guard.ts"
 import { afterEach, describe, expect, it } from "vitest"
 
 const dirs: string[] = []
@@ -88,7 +88,7 @@ async function withPlatform<T>(platform: NodeJS.Platform, fn: () => Promise<T>):
 function launchBunListener(label: string, socketPath: string): { child: ChildProcess; verdict: Promise<string> } {
   const script = [
     'import { createServer } from "node:net"',
-    'import { listenOnUnixSocket } from "@sma1lboy/rove-daemon/daemon/socket-guard"',
+    'import { listenOnUnixSocket } from "@sma1lboy/rove-daemon/daemon/runtime/socket-guard.ts"',
     "const label = process.argv[1]",
     "const socketPath = process.argv[2]",
     'const server = createServer((s) => s.once("data", () => s.end(label)))',

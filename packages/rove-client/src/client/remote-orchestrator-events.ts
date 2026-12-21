@@ -1,7 +1,8 @@
-import type { EngineActivityDetail, TaskActivityState } from "@sma1lboy/rove-core/engine/hook-events.ts"
+import type { EngineActivityDetail, TaskActivityState } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
 import { isAddedTab } from "@sma1lboy/rove-core/tabs/tabs-adopt.ts"
 import type { UpdateInfo } from "@sma1lboy/rove-core/version.ts"
-import { logClientError } from "@sma1lboy/rove-daemon/client/client-log"
+import { logClientError } from "@sma1lboy/rove-daemon/client/client-log.ts"
+import { parseDaemonStopReason } from "@sma1lboy/rove-daemon/daemon/activity/stop-reason.ts"
 import {
   type GraphicsWritePayload,
   type NoticeEventPayload,
@@ -13,11 +14,10 @@ import {
   type UiPromptPayload,
   isAttentionInboxState,
   isRoutineInboxState,
-} from "@sma1lboy/rove-daemon/daemon/protocol"
-import type { RowStatusPayload } from "@sma1lboy/rove-daemon/daemon/row-status-store"
-import { parseDaemonStopReason } from "@sma1lboy/rove-daemon/daemon/stop-reason"
-import type { TabsChangedPayload } from "@sma1lboy/rove-daemon/daemon/tabs-store"
-import type { TaskDelta } from "@sma1lboy/rove-daemon/daemon/task-delta"
+} from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import type { RowStatusPayload } from "@sma1lboy/rove-daemon/daemon/stores/row-status-store.ts"
+import type { TabsChangedPayload } from "@sma1lboy/rove-daemon/daemon/stores/tabs-store.ts"
+import type { TaskDelta } from "@sma1lboy/rove-daemon/daemon/tasks/task-delta.ts"
 import { handleMapChannel } from "./remote-orchestrator-map-events.ts"
 import {
   type ActiveGate,

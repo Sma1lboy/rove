@@ -8,12 +8,12 @@ import {
   isContribEngine,
   modEngineIds,
   registerModEngine,
-} from "@sma1lboy/rove-core/engine/contrib-engines.ts"
-import { loadModEngines, reloadModEngines } from "@sma1lboy/rove-core/engine/mod-engines.ts"
-import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
+} from "@sma1lboy/rove-core/engine/core/contrib-engines.ts"
+import { engineEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import { loadModEngines, reloadModEngines } from "@sma1lboy/rove-core/engine/routing/mod-engines.ts"
 import { BUILTIN_VENDORS } from "@sma1lboy/rove-core/types/vendor.ts"
-import { RESERVED_ENGINE_IDS, parseModManifest } from "@sma1lboy/rove-daemon/mods/manifest"
-import { saveModRegistry } from "@sma1lboy/rove-daemon/mods/registry"
+import { RESERVED_ENGINE_IDS, parseModManifest } from "@sma1lboy/rove-daemon/mods/manifest.ts"
+import { saveModRegistry } from "@sma1lboy/rove-daemon/mods/registry.ts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 const MANIFEST = `

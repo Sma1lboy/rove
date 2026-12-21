@@ -1,4 +1,4 @@
-import { stripEngineStatusPrefix } from "@sma1lboy/rove-core/engine/registry.ts"
+import { stripEngineStatusPrefix } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { useCallback, useEffect, useRef } from "react"
 import type { TaskPtyLike } from "../../../tui/panes/terminal/pty-types"
 import { getDefaultPtyRegistry } from "../../../tui/panes/terminal/registry"

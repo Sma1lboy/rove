@@ -3,7 +3,7 @@ import {
   statusReportProtocol,
   withWorktreeProtocol,
   worktreeProtocol,
-} from "@sma1lboy/rove-core/engine/worktree-protocol.ts"
+} from "@sma1lboy/rove-core/engine/core/worktree-protocol.ts"
 import { describe, expect, it } from "vitest"
 
 const on = () => true

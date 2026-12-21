@@ -3,8 +3,13 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { encodeKeys, expandFormat, parseTmuxArgv } from "@sma1lboy/rove-api/cli/tmux-shim/parse.ts"
 import { runTmuxShim } from "@sma1lboy/rove-api/cli/tmux-shim/run.ts"
-import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session-launch.ts"
-import { parseTmuxPaneId, tmuxPaneId, tmuxShimDir, tmuxShimEnabled } from "@sma1lboy/rove-core/engine/tmux-shim-env.ts"
+import {
+  parseTmuxPaneId,
+  tmuxPaneId,
+  tmuxShimDir,
+  tmuxShimEnabled,
+} from "@sma1lboy/rove-core/engine/core/tmux-shim-env.ts"
+import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
 import { afterEach, describe, expect, test } from "vitest"
 
 function command(argv: string[]) {

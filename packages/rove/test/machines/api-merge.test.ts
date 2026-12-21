@@ -1,6 +1,6 @@
 import { mergeTaskList } from "@sma1lboy/rove-core/machines/api-merge.ts"
 import type { MachineEntry } from "@sma1lboy/rove-core/machines/registry.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { describe, expect, it } from "vitest"
 
 const machine = (alias: string) => ({ alias }) as MachineEntry

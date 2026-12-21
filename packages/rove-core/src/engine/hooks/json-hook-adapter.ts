@@ -1,4 +1,4 @@
-import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
+import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { updateSharedJson } from "../core/shared-config-write.ts"
 import type { EngineHookAdapter, EngineSessionRef } from "./hook-adapter.ts"

@@ -2,10 +2,14 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { daemonRuntime } from "@/core/daemon-runtime"
-import { ingestAgentTurns } from "@sma1lboy/rove-daemon/daemon/agent-turns-ingest"
-import { AgentTurnsStore } from "@sma1lboy/rove-daemon/daemon/agent-turns-store"
-import type { AgentTurn, AgentTurnRecord, DaemonOrchestrator } from "@sma1lboy/rove-daemon/daemon/contracts"
-import type { DaemonRuntimeAdapter } from "@sma1lboy/rove-daemon/daemon/runtime"
+import { ingestAgentTurns } from "@sma1lboy/rove-daemon/daemon/activity/agent-turns-ingest.ts"
+import { AgentTurnsStore } from "@sma1lboy/rove-daemon/daemon/activity/agent-turns-store.ts"
+import type {
+  AgentTurn,
+  AgentTurnRecord,
+  DaemonOrchestrator,
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import type { DaemonRuntimeAdapter } from "@sma1lboy/rove-daemon/daemon/runtime/runtime.ts"
 import { afterEach, describe, expect, it } from "vitest"
 
 let dir: string | null = null

@@ -1,4 +1,4 @@
-import { quotaGroups, quotaSlot } from "@sma1lboy/rove-core/lib/usage-core.ts"
+import { quotaGroups, quotaSlot } from "@sma1lboy/rove-core/lib/pure/display/usage-core.ts"
 import { type UsageShow, normalizeUsageShow } from "@sma1lboy/rove-core/state/usage-show.ts"
 import type { EngineQuotaUsage } from "@sma1lboy/rove-core/types/engine.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"

@@ -16,15 +16,15 @@ const mocks = vi.hoisted(() => ({
   createRoveCore: vi.fn(),
 }))
 
-vi.mock("@sma1lboy/rove-daemon/client", () => ({
+vi.mock("@sma1lboy/rove-daemon/client/index.ts", () => ({
   RoveDaemonClient: vi.fn().mockImplementation(() => ({
     request: mocks.daemonRequest,
     close: mocks.daemonClose,
   })),
 }))
 
-vi.mock("@sma1lboy/rove-daemon/client/daemon-process", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@sma1lboy/rove-daemon/client/daemon-process")>()
+vi.mock("@sma1lboy/rove-daemon/client/daemon-process.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@sma1lboy/rove-daemon/client/daemon-process.ts")>()
   return {
     ...actual,
     connectOrStartDaemon: mocks.connectOrStartDaemon,
@@ -33,18 +33,18 @@ vi.mock("@sma1lboy/rove-daemon/client/daemon-process", async (importOriginal) =>
   }
 })
 
-vi.mock("@sma1lboy/rove-daemon/daemon/crash-log", () => ({
+vi.mock("@sma1lboy/rove-daemon/daemon/infra/crash-log.ts", () => ({
   installDaemonCrashHandlers: mocks.installDaemonCrashHandlers,
   logDaemonInfo: mocks.logDaemonInfo,
 }))
 
-vi.mock("@sma1lboy/rove-daemon/daemon/lifecycle", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@sma1lboy/rove-daemon/daemon/lifecycle")>()),
+vi.mock("@sma1lboy/rove-daemon/daemon/runtime/lifecycle.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@sma1lboy/rove-daemon/daemon/runtime/lifecycle.ts")>()),
   stopDaemonProcess: mocks.stopDaemonProcess,
 }))
 
-vi.mock("@sma1lboy/rove-daemon/daemon/server", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@sma1lboy/rove-daemon/daemon/server")>()
+vi.mock("@sma1lboy/rove-daemon/daemon/runtime/server.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@sma1lboy/rove-daemon/daemon/runtime/server.ts")>()
   return { ...actual, startDaemonServer: mocks.startDaemonServer }
 })
 

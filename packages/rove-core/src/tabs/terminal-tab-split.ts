@@ -1,12 +1,12 @@
-import { engineSpec } from "@sma1lboy/rove-core/engine/engine-spec.ts"
+import { engineSpec } from "@sma1lboy/rove-core/engine/core/engine-spec.ts"
 import {
   engineStatusPrefixes,
   isEnginePlaceholderTitle,
   stripEngineStatusPrefix,
-} from "@sma1lboy/rove-core/engine/engine-title.ts"
-import { sniffProtocolFromTitle } from "@sma1lboy/rove-core/engine/protocol-sniff.ts"
+} from "@sma1lboy/rove-core/engine/core/engine-title.ts"
+import { sniffProtocolFromTitle } from "@sma1lboy/rove-core/engine/core/protocol-sniff.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
-import { pathLeaf } from "@sma1lboy/rove-core/lib/path-helpers.ts"
+import { pathLeaf } from "@sma1lboy/rove-core/lib/node/path-helpers.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { leaves } from "./split-core"
 import type { TerminalTab } from "./terminal-tabs-core"

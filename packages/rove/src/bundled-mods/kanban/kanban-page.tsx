@@ -1,9 +1,9 @@
 /** @jsxImportSource @opentui/react */
 import { type BoxRenderable, TextAttributes } from "@opentui/core"
 import type { RemoteOrchestrator, TaskEngineState } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import type { TaskGroup } from "@sma1lboy/rove-core/lib/task-group.ts"
+import type { TaskGroup } from "@sma1lboy/rove-core/lib/node/task-group.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
-import type { Issue, IssueStatus } from "@sma1lboy/rove-daemon/daemon/issues-store"
+import type { Issue, IssueStatus } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 import { type ReactNode, useEffect, useRef, useState } from "react"
 import type { IssueChatStart } from "../../tui-react/workspace/hooks/use-issue-chat"
 import { host, hostFn } from "./host"

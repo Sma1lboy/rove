@@ -1,4 +1,4 @@
-import { bypassFlag } from "@sma1lboy/rove-core/lib/argv.ts"
+import { bypassFlag } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { antigravityCapabilities } from "../adapters/antigravity-local/capabilities.ts"
 import { trustAntigravityWorktree } from "../adapters/antigravity-local/trust.ts"
 import { listDevinModels, listModelLines } from "../routing/model-lists.ts"

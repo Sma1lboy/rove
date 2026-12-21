@@ -1,5 +1,5 @@
 import { createInterface } from "node:readline"
-import { promptHidden } from "@sma1lboy/rove-core/lib/prompt-hidden.ts"
+import { promptHidden } from "@sma1lboy/rove-core/lib/node/process/prompt-hidden.ts"
 import { getMachine } from "@sma1lboy/rove-core/machines/registry.ts"
 import {
   SANDBOX_PROVIDERS,

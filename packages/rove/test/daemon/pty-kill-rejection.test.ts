@@ -1,5 +1,5 @@
-import type { PtyChild, PtyDriver, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty-driver"
-import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty-host"
+import type { PtyChild, PtyDriver, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty/pty-driver.ts"
+import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
 import { describe, expect, it, vi } from "vitest"
 
 const SPEC = { cwd: "/wt/t1", command: ["/bin/cat"], cols: 80, rows: 24 }

@@ -1,4 +1,4 @@
-import { switchFlag } from "@sma1lboy/rove-core/lib/argv.ts"
+import { switchFlag } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { getMachine, isRelayMachine, updateMachine } from "@sma1lboy/rove-core/machines/registry.ts"
 import { forwardedMcp } from "@sma1lboy/rove-core/machines/remote-mcp.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"

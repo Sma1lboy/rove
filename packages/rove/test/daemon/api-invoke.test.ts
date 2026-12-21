@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process"
 import { join } from "node:path"
-import { ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { afterEach, describe, expect, it } from "vitest"
 import { type DaemonHarness, bootDaemonHarness } from "./harness.ts"
 

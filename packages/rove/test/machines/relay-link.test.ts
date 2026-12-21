@@ -17,7 +17,7 @@ import {
 import { newPairingCode, normalizePairingCode } from "@sma1lboy/rove-core/machines/relay/wire.ts"
 import { localDaemonSocketPath } from "@sma1lboy/rove-core/machines/ssh-args.ts"
 import { RELAY_IDLE_CLOSE_MS } from "@sma1lboy/rove-core/machines/tunnel.ts"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import { afterAll, describe, expect, it, vi } from "vitest"
 import { relayGate } from "../../src/machines/relay-gate.ts"
 import { startRelay } from "./relay-fixture.ts"

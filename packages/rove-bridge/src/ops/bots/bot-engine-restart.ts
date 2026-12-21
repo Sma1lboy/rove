@@ -1,5 +1,5 @@
+import type { MagpieStatus } from "@sma1lboy/rove-core/engine/core/magpie-bot.ts"
 import { headlessLivePath, readHeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
-import type { MagpieStatus } from "@sma1lboy/rove-core/engine/magpie-bot.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import { flag, text } from "../args.ts"
 import type { Args, BridgeApi } from "../types.ts"

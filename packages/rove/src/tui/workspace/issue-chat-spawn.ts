@@ -1,6 +1,6 @@
-import { withPinnedSessionId } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import type { FirstPrompt } from "@sma1lboy/rove-core/engine/first-prompt.ts"
-import { interactiveEngineCommand } from "@sma1lboy/rove-core/engine/interactive-command.ts"
+import { withPinnedSessionId } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import type { FirstPrompt } from "@sma1lboy/rove-core/engine/session/first-prompt.ts"
+import { interactiveEngineCommand } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 
 import { issueWorktreePrompt } from "@sma1lboy/rove-core/state/issue-chat.ts"
 import { engineTabSpawnFor } from "@sma1lboy/rove-core/tabs/terminal-tab-argv.ts"
@@ -12,7 +12,7 @@ import {
   tabPtyKey,
 } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import type { Issue } from "@sma1lboy/rove-daemon/daemon/issues-store"
+import type { Issue } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 import { terminalDrawsKitty } from "../lib/terminal-graphics"
 import { defaultShell } from "../panes/terminal/pty-types"
 

@@ -7,7 +7,7 @@ import {
   engineLaunchArgv,
   listEnginePresets,
   resolveCommandProtocol,
-} from "@sma1lboy/rove-core/engine/engine-presets.ts"
+} from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 let home: string

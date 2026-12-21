@@ -3,13 +3,13 @@ import {
   type ReadableState,
   createStateCell,
   mapReadableState,
-} from "@sma1lboy/rove-core/lib/external-store.ts"
+} from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import type { Orchestrator, Unsubscribe } from "@sma1lboy/rove-core/orchestrator/core.ts"
 import type { Task, TaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { CURRENT_VERSION, type UpdateInfo } from "@sma1lboy/rove-core/version.ts"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { ensureDaemonReachable, restartDaemon } from "@sma1lboy/rove-daemon/client/daemon-process"
-import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc"
+import { ensureDaemonReachable, restartDaemon } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc.ts"
 import {
   type CellPixelSize,
   type ChannelName,
@@ -22,8 +22,8 @@ import {
   type UiPrefsPayload,
   type UiPromptPayload,
   isDaemonVersionStale,
-} from "@sma1lboy/rove-daemon/daemon/protocol"
-import type { ModPaneView } from "@sma1lboy/rove-daemon/mods/mod-tree"
+} from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import type { ModPaneView } from "@sma1lboy/rove-daemon/mods/mod-tree.ts"
 import { performInit, singleFlightReconnect } from "./remote-orchestrator-connect.ts"
 import { handleOrchestratorEvent, writeGraphicsToStdout } from "./remote-orchestrator-events.ts"
 import {

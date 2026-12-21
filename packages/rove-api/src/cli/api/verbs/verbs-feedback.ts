@@ -1,4 +1,4 @@
-import { DEFAULT_FEEDBACK_KIND, FEEDBACK_KINDS } from "@sma1lboy/rove-core/lib/feedback.ts"
+import { DEFAULT_FEEDBACK_KIND, FEEDBACK_KINDS } from "@sma1lboy/rove-core/lib/node/feedback.ts"
 import { feedback } from "../handlers/handlers-fanout.ts"
 import type { VerbSpec } from "./types.ts"
 

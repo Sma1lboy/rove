@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest"
 
-vi.mock("@sma1lboy/rove-core/engine/account-detect.ts", () => ({
+vi.mock("@sma1lboy/rove-core/engine/routing/account-detect.ts", () => ({
   availableEngineIds: vi.fn(async () => ["claude", "codex"]),
 }))
 

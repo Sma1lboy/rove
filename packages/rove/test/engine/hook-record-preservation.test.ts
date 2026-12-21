@@ -1,5 +1,5 @@
-import { mergeWorktreeSyncHook } from "@sma1lboy/rove-core/engine/claude-code-local/hook-adapter.ts"
-import { mergeActivityHooks, removeWorktreeWatchHook } from "@sma1lboy/rove-core/engine/json-hooks.ts"
+import { mergeWorktreeSyncHook } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/hook-adapter.ts"
+import { mergeActivityHooks, removeWorktreeWatchHook } from "@sma1lboy/rove-core/engine/hooks/json-hooks.ts"
 import { describe, expect, it } from "vitest"
 
 const user = { type: "command", command: "echo user", timeout: 73 }

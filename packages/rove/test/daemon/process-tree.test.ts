@@ -1,4 +1,4 @@
-import { msysDescendantWinpids, msysPsFor, parseMsysPs } from "@sma1lboy/rove-daemon/daemon/process-tree"
+import { msysDescendantWinpids, msysPsFor, parseMsysPs } from "@sma1lboy/rove-daemon/daemon/infra/process-tree.ts"
 import { describe, expect, test } from "vitest"
 
 const PS = [

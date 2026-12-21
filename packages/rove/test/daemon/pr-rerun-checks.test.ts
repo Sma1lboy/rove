@@ -2,9 +2,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { rerunFailedChecks } from "@sma1lboy/rove-daemon/daemon/pr-rerun-checks"
-import { frameToLine } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { frameToLine } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { rerunFailedChecks } from "@sma1lboy/rove-daemon/daemon/pr/pr-rerun-checks.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const ROLLUP = JSON.stringify({

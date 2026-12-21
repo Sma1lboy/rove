@@ -1,4 +1,4 @@
-import type { ModNode } from "@sma1lboy/rove-daemon/mods/mod-tree"
+import type { ModNode } from "@sma1lboy/rove-daemon/mods/mod-tree.ts"
 import type { ColorValue, ThemeJson } from "../theme-data.ts"
 import type { SlotDataKind } from "./slot-data.ts"
 import type { ThemeSlotId } from "./slots.ts"

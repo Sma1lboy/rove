@@ -1,7 +1,7 @@
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { ensurePtyHostReachable } from "@sma1lboy/rove-daemon/client/pty-process"
-import { defaultPtyHostSocketPath } from "@sma1lboy/rove-daemon/daemon/paths"
-import type { PtyDataEventPayload, PtyExitEventPayload } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { ensurePtyHostReachable } from "@sma1lboy/rove-daemon/client/pty-process.ts"
+import type { PtyDataEventPayload, PtyExitEventPayload } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { defaultPtyHostSocketPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import { defaultShell } from "./pty-types"
 
 export interface HostedRoute {

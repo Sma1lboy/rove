@@ -1,5 +1,5 @@
 import { ApiError, invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
-import type { OpenedTab } from "@sma1lboy/rove-api/cli/api/tab-new.ts"
+import type { OpenedTab } from "@sma1lboy/rove-api/cli/api/tabs/tab-new.ts"
 import { describe, expect, it } from "vitest"
 import { FakeClient, expectApiError, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
 

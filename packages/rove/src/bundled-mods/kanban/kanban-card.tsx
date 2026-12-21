@@ -1,8 +1,8 @@
 /** @jsxImportSource @opentui/react */
 import { type BoxRenderable, MouseButton, TextAttributes } from "@opentui/core"
-import type { TaskGroup } from "@sma1lboy/rove-core/lib/task-group.ts"
+import type { TaskGroup } from "@sma1lboy/rove-core/lib/node/task-group.ts"
 import type { BoardColumnKey } from "@sma1lboy/rove-core/state/issue-board.ts"
-import type { Issue } from "@sma1lboy/rove-daemon/daemon/issues-store"
+import type { Issue } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 import type { ReactNode } from "react"
 import { host, hostFn } from "./host"
 

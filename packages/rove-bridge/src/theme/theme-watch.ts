@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { userThemesDir } from "@sma1lboy/rove-core/theme/loader.ts"
 import { THEME_PACKAGE_FILE } from "@sma1lboy/rove-core/theme/package/types.ts"
 import { themePick } from "@sma1lboy/rove-core/theme/theme-data.ts"
-import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/file-watch-trigger"
+import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/automations/file-watch-trigger.ts"
 
 const mtime = (path: string): number => statSync(path, { throwIfNoEntry: false })?.mtimeMs ?? 0
 

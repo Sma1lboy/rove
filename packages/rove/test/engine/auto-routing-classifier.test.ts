@@ -7,8 +7,8 @@ import {
   classifyTier,
   jevRequest,
   readClassifierConfig,
-} from "@sma1lboy/rove-core/engine/auto-routing-classifier.ts"
-import { DEFAULT_TIER_RUBRIC } from "@sma1lboy/rove-core/engine/tier-rubric.generated.ts"
+} from "@sma1lboy/rove-core/engine/routing/auto-routing-classifier.ts"
+import { DEFAULT_TIER_RUBRIC } from "@sma1lboy/rove-core/engine/routing/tier-rubric.generated.ts"
 import { describe, expect, it } from "vitest"
 
 const from = (state: Record<string, unknown>) => (key: string) => state[key]

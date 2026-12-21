@@ -1,5 +1,5 @@
 import { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 describe("RemoteOrchestrator read methods", () => {

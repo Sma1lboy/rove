@@ -1,10 +1,10 @@
-import { quoteShellArgv } from "@sma1lboy/rove-core/lib/shell-command.ts"
+import { quoteShellArgv } from "@sma1lboy/rove-core/lib/pure/shell-command.ts"
 import {
   type RemoteWorkspaceNote,
   readRemoteWorkspace,
   whereThingsRun,
 } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
-import { resolveRoveSpawn } from "@sma1lboy/rove-daemon/client/daemon-process"
+import { resolveRoveSpawn } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
 import { type ForwardedMcp, ensureMcpForwards, machineMcp } from "../../../machines/remote-mcp.ts"
 
 const SERVER = "rove-files"

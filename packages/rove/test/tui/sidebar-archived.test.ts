@@ -1,4 +1,4 @@
-import type { ToastOptions } from "@sma1lboy/rove-core/lib/notify-state.ts"
+import type { ToastOptions } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { describe, expect, test, vi } from "vitest"

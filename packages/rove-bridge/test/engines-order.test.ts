@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { kvStatePath } from "@sma1lboy/rove-core/env.ts"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import type { BridgeApi } from "../src/ops/types.ts"
 import { createRoveOps } from "../src/rove-ops.ts"
 

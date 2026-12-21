@@ -20,9 +20,9 @@ vi.mock("node:crypto", async (importOriginal) => {
   }
   return { ...crypto, createHash: (...args: Parameters<typeof crypto.createHash>) => track(crypto.createHash(...args)) }
 })
-import { parseSessionRaw } from "@sma1lboy/rove-core/engine/claude-code-local/history-parse.ts"
-import { parseRolloutRaw } from "@sma1lboy/rove-core/engine/codex-local/history-parse.ts"
-import { createAppendParseCache } from "@sma1lboy/rove-core/engine/history-cache.ts"
+import { parseSessionRaw } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history-parse.ts"
+import { parseRolloutRaw } from "@sma1lboy/rove-core/engine/adapters/codex-local/history-parse.ts"
+import { createAppendParseCache } from "@sma1lboy/rove-core/engine/history/history-cache.ts"
 
 it("uses bounded O(1) edge hashing during an append instead of hashing the whole prefix", () => {
   const parse = createAppendParseCache<string>({ initial: () => "", parseChunk: (chunk, prev) => prev + chunk })

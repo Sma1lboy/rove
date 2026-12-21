@@ -14,7 +14,7 @@ vi.mock("../../src/tui/component/settings-dialog/actions-core", () => ({
   removeTasksFileForReset: mocks.removeTasks,
 }))
 
-vi.mock("@sma1lboy/rove-core/lib/restore-terminal.ts", () => ({
+vi.mock("@sma1lboy/rove-core/lib/pure/display/restore-terminal.ts", () => ({
   restoreTerminal: mocks.restore,
 }))
 

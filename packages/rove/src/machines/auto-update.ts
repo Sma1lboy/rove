@@ -1,5 +1,5 @@
 import type { MachineStatus } from "@sma1lboy/rove-client/machines/hub.ts"
-import type { ReadableState } from "@sma1lboy/rove-core/lib/external-store.ts"
+import type { ReadableState } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import { machineDaemonSocket } from "@sma1lboy/rove-core/machines/forward.ts"
 import { type MachineEntry, isRelayMachine, listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
 import { type UpgradeResult, upgradeMachine } from "@sma1lboy/rove-core/machines/upgrade.ts"
@@ -7,8 +7,8 @@ import { isWindowsMachine } from "@sma1lboy/rove-core/machines/windows-remote.ts
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { preferredReleaseChannel } from "@sma1lboy/rove-core/state/update-channel.ts"
 import { CURRENT_VERSION, checkLatestVersion, isNewerSemver } from "@sma1lboy/rove-core/version.ts"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { logDaemonInfo } from "@sma1lboy/rove-daemon/daemon/crash-log"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { logDaemonInfo } from "@sma1lboy/rove-daemon/daemon/infra/crash-log.ts"
 
 export const MACHINES_AUTO_UPDATE_KEY = "machines.autoUpdate"
 

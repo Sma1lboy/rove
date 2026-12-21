@@ -1,4 +1,4 @@
-import { stripEngineStatusPrefix } from "@sma1lboy/rove-core/engine/registry.ts"
+import { stripEngineStatusPrefix } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { tabTitle, tabTitleStable } from "@sma1lboy/rove-core/tabs/terminal-tab-split.ts"
 import {
   type TabsState,

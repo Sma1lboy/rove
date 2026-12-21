@@ -1,8 +1,8 @@
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
-import { resetVerifiedSelfSession, verifiedSelfSession } from "@sma1lboy/rove-api/cli/api/dispatcher.ts"
-import { parseJsonl as parseClaude } from "@sma1lboy/rove-core/engine/claude-code-local/history-parse.ts"
-import { parseJsonl as parseCodex } from "@sma1lboy/rove-core/engine/codex-local/history-parse.ts"
-import { withRoutineRunHeader } from "@sma1lboy/rove-daemon/daemon/routine-prompt"
+import { resetVerifiedSelfSession, verifiedSelfSession } from "@sma1lboy/rove-api/cli/api/runtime/dispatcher.ts"
+import { parseJsonl as parseClaude } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history-parse.ts"
+import { parseJsonl as parseCodex } from "@sma1lboy/rove-core/engine/adapters/codex-local/history-parse.ts"
+import { withRoutineRunHeader } from "@sma1lboy/rove-daemon/daemon/automations/routine-prompt.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import {
   EMPTY,

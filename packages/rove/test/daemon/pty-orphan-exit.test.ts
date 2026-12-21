@@ -3,11 +3,11 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { type Socket, createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { isProcessAlive, stopDaemonProcess } from "@sma1lboy/rove-daemon/daemon/lifecycle"
-import { PTY_STOP_REFUSED } from "@sma1lboy/rove-daemon/daemon/protocol"
-import type { PtyChild, PtyDriver, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty-driver"
-import { type PtyHostServer, startPtyHostServer } from "@sma1lboy/rove-daemon/daemon/pty-server"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { PTY_STOP_REFUSED } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import type { PtyChild, PtyDriver, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty/pty-driver.ts"
+import { type PtyHostServer, startPtyHostServer } from "@sma1lboy/rove-daemon/daemon/pty/pty-server.ts"
+import { isProcessAlive, stopDaemonProcess } from "@sma1lboy/rove-daemon/daemon/runtime/lifecycle.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 let dir: string

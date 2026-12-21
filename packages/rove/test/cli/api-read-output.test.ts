@@ -1,3 +1,4 @@
+import { readFinalMessage } from "@sma1lboy/rove-api/cli/api/tabs/read-output-final.ts"
 import {
   DEFAULT_PAGE_MESSAGES,
   DEFAULT_TAIL_LINES,
@@ -11,9 +12,8 @@ import {
   boundedTail,
   clipStrings,
   readTaskOutput,
-} from "@sma1lboy/rove-api/cli/api/read-output.ts"
-import { readFinalMessage } from "@sma1lboy/rove-api/cli/api/tabs/read-output-final.ts"
-import type { EngineHistoryReader } from "@sma1lboy/rove-core/engine/registry.ts"
+} from "@sma1lboy/rove-api/cli/api/tabs/read-output.ts"
+import type { EngineHistoryReader } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { beforeEach, describe, expect, it } from "vitest"
 import { expectApiError } from "./api-handler-fixtures.ts"

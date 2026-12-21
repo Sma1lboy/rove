@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process"
 import { mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { IssuesStore } from "@sma1lboy/rove-daemon/daemon/issues-store"
+import { IssuesStore } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 import { afterEach, describe, expect, it } from "vitest"
 
 const cleanups: string[] = []

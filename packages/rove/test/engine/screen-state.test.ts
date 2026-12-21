@@ -1,6 +1,6 @@
-import { COPILOT_SCREEN_MANIFEST } from "@sma1lboy/rove-core/engine/copilot-local/screen.ts"
-import { KIMI_SCREEN_MANIFEST } from "@sma1lboy/rove-core/engine/kimi-local/screen.ts"
-import { type EngineScreenManifest, classifyScreen } from "@sma1lboy/rove-core/engine/screen-state.ts"
+import { COPILOT_SCREEN_MANIFEST } from "@sma1lboy/rove-core/engine/adapters/copilot-local/screen.ts"
+import { KIMI_SCREEN_MANIFEST } from "@sma1lboy/rove-core/engine/adapters/kimi-local/screen.ts"
+import { type EngineScreenManifest, classifyScreen } from "@sma1lboy/rove-core/engine/screen/screen-state.ts"
 import { describe, expect, it } from "vitest"
 
 describe("classifyScreen", () => {

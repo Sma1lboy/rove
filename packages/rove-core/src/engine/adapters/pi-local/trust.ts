@@ -1,5 +1,5 @@
 import path from "node:path"
-import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
+import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
 import { realPathOrSelf } from "../../../lib/node/real-path.ts"
 import { updateSharedJsonSync } from "../../core/shared-config-write.ts"
 import { type VendorHomeDeps, vendorAgentDir } from "../../core/vendor-home.ts"

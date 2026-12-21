@@ -1,5 +1,5 @@
-import { protocolSpec } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { appendAttachmentRefs, stagePromptImage } from "@sma1lboy/rove-core/lib/attachments.ts"
+import { protocolSpec } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { appendAttachmentRefs, stagePromptImage } from "@sma1lboy/rove-core/lib/node/attachments.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { DEFAULT_BASE_REF, isPlainFolder, validateRepoPath } from "@sma1lboy/rove-core/worktree/git-snapshot.ts"
 import {

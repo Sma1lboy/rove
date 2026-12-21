@@ -2,7 +2,7 @@
 
 import { expect, test } from "bun:test"
 import type { AttentionInboxItem, TaskEngineState } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import type { NotifyInput } from "@sma1lboy/rove-core/lib/notify-state.ts"
+import type { NotifyInput } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { useEffect, useState } from "react"

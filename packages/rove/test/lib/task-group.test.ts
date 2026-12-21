@@ -4,7 +4,7 @@ import {
   type TaskActivitySignal,
   deriveTaskGroup,
   taskGroupRank,
-} from "@sma1lboy/rove-core/lib/task-group.ts"
+} from "@sma1lboy/rove-core/lib/node/task-group.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { describe, expect, it } from "vitest"
 

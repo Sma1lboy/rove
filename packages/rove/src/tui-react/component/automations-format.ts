@@ -1,5 +1,5 @@
 import { intlLocale, t } from "@sma1lboy/rove-core/i18n/index.ts"
-import { relativeBuckets } from "@sma1lboy/rove-core/lib/relative-time.ts"
+import { relativeBuckets } from "@sma1lboy/rove-core/lib/pure/display/relative-time.ts"
 
 export function formatWhen(iso: string | undefined, now: number): string {
   if (!iso) return "—"

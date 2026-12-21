@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { hostname as osHostname } from "node:os"
 import { dirname, join } from "node:path"
 import { RelayAgent } from "@hsinsekai-nanami/agent"
-import { isProcessAlive as alive } from "@sma1lboy/rove-daemon/daemon/paths"
+import { isProcessAlive as alive } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import {
   PAIRED_PREFIX as PHONE_PREFIX,
   listDevices,

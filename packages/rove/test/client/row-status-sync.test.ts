@@ -2,8 +2,8 @@ import { handleOrchestratorEvent } from "@sma1lboy/rove-client/client/remote-orc
 import type { OrchestratorSignals } from "@sma1lboy/rove-client/client/remote-orchestrator-payloads.ts"
 import type { RowStatusTransport } from "@sma1lboy/rove-client/client/remote-orchestrator-row-status.ts"
 import { RowStatusChannel } from "@sma1lboy/rove-client/client/remote-orchestrator-row-status.ts"
-import { DEFAULT_GLYPHS } from "@sma1lboy/rove-core/lib/glyphs.ts"
-import type { RowStatusPayload } from "@sma1lboy/rove-daemon/daemon/row-status-store"
+import { DEFAULT_GLYPHS } from "@sma1lboy/rove-core/lib/pure/display/glyphs.ts"
+import type { RowStatusPayload } from "@sma1lboy/rove-daemon/daemon/stores/row-status-store.ts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { rowStatusGlyph } from "../../src/lib/row-status-glyph.ts"
 import {

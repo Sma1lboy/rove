@@ -1,4 +1,8 @@
-import type { EngineContextUsage, EngineQuotaAccount, EngineQuotaUsage } from "@sma1lboy/rove-daemon/daemon/contracts"
+import type {
+  EngineContextUsage,
+  EngineQuotaAccount,
+  EngineQuotaUsage,
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 
 interface UsageWindowRow {
   readonly kind: string

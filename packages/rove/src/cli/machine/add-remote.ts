@@ -6,9 +6,9 @@ import {
   remoteKeychainRef,
   setKeychainPassword,
 } from "@sma1lboy/rove-core/exec/keychain.ts"
-import { hasHelpFlag, matchFlagValue, parseStrictInt } from "@sma1lboy/rove-core/lib/argv.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
-import { promptHidden } from "@sma1lboy/rove-core/lib/prompt-hidden.ts"
+import { promptHidden } from "@sma1lboy/rove-core/lib/node/process/prompt-hidden.ts"
+import { hasHelpFlag, matchFlagValue, parseStrictInt } from "@sma1lboy/rove-core/lib/pure/argv.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { addRemoteRepo, isRemoteProjectsEnabled } from "@sma1lboy/rove-core/state/repos.ts"
 

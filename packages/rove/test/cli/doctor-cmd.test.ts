@@ -13,29 +13,29 @@ const mocks = vi.hoisted(() => ({
   listPresetIds: vi.fn(),
 }))
 
-vi.mock("@sma1lboy/rove-core/engine/engine-status.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/engine/engine-status.ts")>()
+vi.mock("@sma1lboy/rove-core/engine/routing/engine-status.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/engine/routing/engine-status.ts")>()
   return { ...actual, detectEngineStatuses: mocks.detectEngineStatuses }
 })
 
-vi.mock("@sma1lboy/rove-core/engine/engine-presets.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/engine/engine-presets.ts")>()
+vi.mock("@sma1lboy/rove-core/engine/core/engine-presets.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/engine/core/engine-presets.ts")>()
   return { ...actual, listPresetIds: mocks.listPresetIds }
 })
 
-vi.mock("@sma1lboy/rove-core/engine/account-detect.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/engine/account-detect.ts")>()
+vi.mock("@sma1lboy/rove-core/engine/routing/account-detect.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/engine/routing/account-detect.ts")>()
   return { ...actual, installedEngineIds: async () => [] }
 })
 
-vi.mock("@sma1lboy/rove-daemon/client", () => ({
+vi.mock("@sma1lboy/rove-daemon/client/index.ts", () => ({
   RoveDaemonClient: vi.fn().mockImplementation(() => ({
     request: mocks.request,
     close: mocks.close,
   })),
 }))
 
-vi.mock("@sma1lboy/rove-core/lib/skill-install.ts", () => ({
+vi.mock("@sma1lboy/rove-core/lib/node/skill-install.ts", () => ({
   skillOverview: mocks.skillOverview,
 }))
 
@@ -166,7 +166,7 @@ describe("runDoctorSubcommand", () => {
 
   it("still proposes reset for a WEDGED pty host (live pid, dead socket)", async () => {
     mocks.request.mockRejectedValue(new Error("not running"))
-    const { defaultPtyHostPidPath } = await import("@sma1lboy/rove-daemon/daemon/paths")
+    const { defaultPtyHostPidPath } = await import("@sma1lboy/rove-daemon/daemon/infra/paths.ts")
     const pidPath = defaultPtyHostPidPath()
     mkdirSync(join(pidPath, ".."), { recursive: true })
     writeFileSync(pidPath, String(process.pid))

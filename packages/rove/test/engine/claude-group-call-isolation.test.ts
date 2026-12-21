@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest"
 
 type Options = Record<string, unknown>
 
-const HEADLESS = "@sma1lboy/rove-core/engine/claude-code-local/headless.ts"
+const HEADLESS = "@sma1lboy/rove-core/engine/adapters/claude-code-local/headless.ts"
 const calls: Options[] = []
 
 const core = createRequire(createRequire(import.meta.url).resolve("@sma1lboy/rove-core/package.json"))
@@ -15,7 +15,9 @@ vi.doMock(core.resolve("@anthropic-ai/claude-agent-sdk"), () => ({
     return { supportedModels: async () => [], close: () => {}, [Symbol.asyncIterator]: async function* () {} }
   },
 }))
-vi.mock("@sma1lboy/rove-core/engine/claude-code-local/binary.ts", () => ({ findClaudeBinary: async () => "claude" }))
+vi.mock("@sma1lboy/rove-core/engine/adapters/claude-code-local/binary.ts", () => ({
+  findClaudeBinary: async () => "claude",
+}))
 vi.mock("@sma1lboy/rove-core/bots/endpoint.ts", () => ({ botEndpointEnv: () => ({}) }))
 
 const host = new Proxy({ cwd: "/group/bot" }, { get: (base, key) => base[key as "cwd"] ?? (() => {}) }) as HeadlessHost

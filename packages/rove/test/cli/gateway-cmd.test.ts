@@ -1,9 +1,9 @@
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session-launch.ts"
+import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
 import { loadProviderGatewayConfig } from "@sma1lboy/rove-core/state/provider-gateway.ts"
-import type { GatewayCredentialDeps } from "@sma1lboy/rove-daemon/gateway/keychain"
+import type { GatewayCredentialDeps } from "@sma1lboy/rove-daemon/gateway/keychain.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { runGatewaySubcommand } from "../../src/cli/commands/gateway-cmd.ts"
 

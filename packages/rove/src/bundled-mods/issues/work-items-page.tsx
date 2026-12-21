@@ -2,7 +2,7 @@
 import { TextAttributes } from "@opentui/core"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
-import type { WorkItem } from "@sma1lboy/rove-daemon/daemon/work-items"
+import type { WorkItem } from "@sma1lboy/rove-daemon/daemon/stores/work-items.ts"
 import { type ReactNode, useEffect, useState } from "react"
 import { hostFn } from "./host"
 

@@ -1,4 +1,4 @@
-import { reconcileStableRows } from "@sma1lboy/rove-core/lib/stable-rows.ts"
+import { reconcileStableRows } from "@sma1lboy/rove-core/lib/pure/display/stable-rows.ts"
 import { describe, expect, test } from "vitest"
 
 type Row = { id: string; label: string }

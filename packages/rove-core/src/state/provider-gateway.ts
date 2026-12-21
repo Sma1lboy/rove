@@ -1,11 +1,11 @@
-import { parseProviderGatewayConfig } from "@sma1lboy/rove-daemon/gateway/config"
+import { parseProviderGatewayConfig } from "@sma1lboy/rove-daemon/gateway/config.ts"
 import type {
   GatewayBindHost,
   GatewayInjectMode,
   GatewayProviderConfig,
   ProviderGatewayConfig,
   ProviderGatewaySessionEnv,
-} from "@sma1lboy/rove-daemon/gateway/types"
+} from "@sma1lboy/rove-daemon/gateway/types.ts"
 import { loadStateFile, updateStateFile } from "./store.ts"
 
 export const PROVIDER_GATEWAY_STATE_KEY = "providerGateway"

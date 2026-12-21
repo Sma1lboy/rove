@@ -1,5 +1,5 @@
-import { argvHasFlag, bypassFlag } from "@sma1lboy/rove-core/lib/argv.ts"
-import { roveCliInvocation } from "@sma1lboy/rove-core/lib/invocation.ts"
+import { roveCliInvocation } from "@sma1lboy/rove-core/lib/node/process/invocation.ts"
+import { argvHasFlag, bypassFlag } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import type { RemoteNotesFile } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import type { EngineCapabilities } from "@sma1lboy/rove-core/types/engine.ts"
 import {

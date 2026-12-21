@@ -1,4 +1,4 @@
-import { type TaskTodo, type TodoOp, todoCount } from "@sma1lboy/rove-daemon/task-notes"
+import { type TaskTodo, type TodoOp, todoCount } from "@sma1lboy/rove-daemon/task-notes.ts"
 import { F } from "../verbs/flags.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "../verbs/types.ts"
 import { resolveTarget } from "../verbs/verbs-edit.ts"

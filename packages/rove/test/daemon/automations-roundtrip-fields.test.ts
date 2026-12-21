@@ -1,8 +1,8 @@
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { AutomationsStore } from "@sma1lboy/rove-daemon/daemon/automations-store"
-import type { Automation, AutomationPatch } from "@sma1lboy/rove-daemon/daemon/contracts"
+import { AutomationsStore } from "@sma1lboy/rove-daemon/daemon/automations/automations-store.ts"
+import type { Automation, AutomationPatch } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { describe, expect, it } from "vitest"
 
 type DeepRequired<T> = {

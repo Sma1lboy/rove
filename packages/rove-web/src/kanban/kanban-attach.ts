@@ -2,7 +2,7 @@ import {
   attachmentLabel,
   nextPlaceholderIndex,
   withImagePlaceholders,
-} from "@sma1lboy/rove-core/lib/attachment-placeholders.ts"
+} from "@sma1lboy/rove-core/lib/pure/attachment-placeholders.ts"
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 

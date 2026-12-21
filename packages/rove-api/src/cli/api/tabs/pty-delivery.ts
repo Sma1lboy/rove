@@ -1,4 +1,4 @@
-import type { PsSnapshot } from "@sma1lboy/rove-core/engine/foreground.ts"
+import type { PsSnapshot } from "@sma1lboy/rove-core/engine/session/foreground.ts"
 import {
   type HostedSessionRpc,
   type PromptWriteOutcome,
@@ -14,17 +14,17 @@ import {
   listHostedSessionsOrNull,
   openHostedSessionHost,
   pastePromptWhenEngineUp,
-} from "@sma1lboy/rove-core/engine/hosted-session.ts"
-import { enginePresence } from "@sma1lboy/rove-core/engine/session-engine-presence.ts"
+} from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
+import { enginePresence } from "@sma1lboy/rove-core/engine/session/session-engine-presence.ts"
 import {
   type EngineSessionLaunch,
   initMarkerSaysFinished,
   repoInitRunning,
-} from "@sma1lboy/rove-core/engine/session-launch.ts"
+} from "@sma1lboy/rove-core/engine/session/session-launch.ts"
 import { worktreeInitMarkerPath } from "@sma1lboy/rove-core/env.ts"
 import { readPersistedTerminalDefaultColors } from "@sma1lboy/rove-core/theme/terminal-colors.ts"
-import type { PtyScope } from "@sma1lboy/rove-daemon/daemon/pty-alias"
-import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty-host"
+import type { PtyScope } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
+import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
 import { openAdmittedEngine } from "../add/engine-admission.ts"
 import { ApiError, type DeliveredPrompt } from "../verbs/types.ts"
 import { restoredTabsOf } from "./tab-respawn.ts"

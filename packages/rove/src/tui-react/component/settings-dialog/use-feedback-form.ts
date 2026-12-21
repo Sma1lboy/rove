@@ -1,5 +1,5 @@
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
-import { submitFeedback } from "@sma1lboy/rove-core/lib/feedback.ts"
+import { submitFeedback } from "@sma1lboy/rove-core/lib/node/feedback.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { useRef, useState } from "react"
 import { failureHint } from "../../../lib/failure-hint"
 import { useT } from "../../i18n"

@@ -2,7 +2,7 @@ import { execFile, spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { promisify } from "node:util"
-import { normalizeRemoteUrl } from "@sma1lboy/rove-daemon/repo-id"
+import { normalizeRemoteUrl } from "@sma1lboy/rove-daemon/repo-id.ts"
 import { probeGitWorktree } from "../state/git-root-fs.ts"
 
 export { normalizeRemoteUrl }

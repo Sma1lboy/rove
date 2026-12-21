@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 
 import { type RGBA, TextAttributes } from "@opentui/core"
-import { displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
+import { displayWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { Fragment, useMemo } from "react"
 import { breathColor } from "../../../tui/lib/breathe"

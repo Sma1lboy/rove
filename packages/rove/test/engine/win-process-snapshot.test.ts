@@ -3,8 +3,8 @@ import {
   foregroundEngineIn,
   hasAncestor,
   parsePsSnapshot,
-} from "@sma1lboy/rove-core/engine/foreground.ts"
-import { PsProbeUnavailableError } from "@sma1lboy/rove-core/engine/process-rows.ts"
+} from "@sma1lboy/rove-core/engine/session/foreground.ts"
+import { PsProbeUnavailableError } from "@sma1lboy/rove-core/engine/session/process-rows.ts"
 import {
   WIN_PROBE_TIMEOUT_MS,
   type WinProcessProbe,
@@ -13,7 +13,7 @@ import {
   parseWinProcessList,
   repairConsoleParentage,
   winProcessSnapshot,
-} from "@sma1lboy/rove-core/engine/win-process-snapshot.ts"
+} from "@sma1lboy/rove-core/engine/session/win-process-snapshot.ts"
 import { describe, expect, it } from "vitest"
 
 const CIM = [

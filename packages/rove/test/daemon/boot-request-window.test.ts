@@ -12,8 +12,8 @@ const gate = vi.hoisted(() => {
   return { held, open }
 })
 
-vi.mock("@sma1lboy/rove-daemon/daemon/socket-guard", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@sma1lboy/rove-daemon/daemon/socket-guard")>()
+vi.mock("@sma1lboy/rove-daemon/daemon/runtime/socket-guard.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@sma1lboy/rove-daemon/daemon/runtime/socket-guard.ts")>()
   return {
     ...actual,
     listenOnUnixSocket: async (server: Parameters<typeof actual.listenOnUnixSocket>[0], path: string) => {
@@ -23,8 +23,8 @@ vi.mock("@sma1lboy/rove-daemon/daemon/socket-guard", async (importOriginal) => {
   }
 })
 
-import { DAEMON_PROTOCOL_VERSION } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { type DaemonServer, startDaemonServer } from "@sma1lboy/rove-daemon/daemon/server"
+import { DAEMON_PROTOCOL_VERSION } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { type DaemonServer, startDaemonServer } from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
 import { daemonRuntime } from "../../src/core/daemon-runtime.ts"
 import { fakeOrchestrator } from "./harness.ts"
 

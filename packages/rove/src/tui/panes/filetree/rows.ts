@@ -1,6 +1,6 @@
-import { charWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
-import { reconcileStableRows } from "@sma1lboy/rove-core/lib/stable-rows.ts"
-import { truncateStartCells } from "@sma1lboy/rove-core/lib/truncate.ts"
+import { charWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
+import { reconcileStableRows } from "@sma1lboy/rove-core/lib/pure/display/stable-rows.ts"
+import { truncateStartCells } from "@sma1lboy/rove-core/lib/pure/display/truncate.ts"
 import type { FileStatus, StatusEntry } from "@sma1lboy/rove-core/worktree/git-status.ts"
 import type { TreeNode } from "./tree"
 

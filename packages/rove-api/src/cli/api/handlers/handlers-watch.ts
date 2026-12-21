@@ -1,5 +1,5 @@
 import { taskRows } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import type { ChannelName } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { ChannelName } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "../verbs/types.ts"
 import { daemonOf } from "./handler-helpers.ts"
 

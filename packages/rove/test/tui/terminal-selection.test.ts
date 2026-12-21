@@ -1,4 +1,4 @@
-import { displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
+import { displayWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
 import { Terminal } from "@xterm/headless"
 import { describe, expect, it } from "vitest"
 import { ATTR, type Chunk } from "../../src/tui/panes/terminal/sgr"

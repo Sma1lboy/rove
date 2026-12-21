@@ -1,4 +1,4 @@
-import { quoteShellArg, quoteShellArgv } from "@sma1lboy/rove-core/lib/shell-command.ts"
+import { quoteShellArg, quoteShellArgv } from "@sma1lboy/rove-core/lib/pure/shell-command.ts"
 import { describe, expect, test } from "vitest"
 
 describe("shell-command quoting", () => {

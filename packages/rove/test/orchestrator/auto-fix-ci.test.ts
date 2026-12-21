@@ -1,5 +1,5 @@
-import { AUTO_FIX_MAX, autoFixDecision, coerceAutoFix } from "@sma1lboy/rove-daemon/auto-fix-ci"
-import { type AutoFixDeps, needsPrPoll, runAutoFixPass } from "@sma1lboy/rove-daemon/daemon/auto-fix-ci"
+import { AUTO_FIX_MAX, autoFixDecision, coerceAutoFix } from "@sma1lboy/rove-daemon/auto-fix-ci.ts"
+import { type AutoFixDeps, needsPrPoll, runAutoFixPass } from "@sma1lboy/rove-daemon/daemon/pr/auto-fix-ci.ts"
 import { describe, expect, it } from "vitest"
 
 const red = { lifecycle: "open", checkState: "failing", headSha: "sha-b" }

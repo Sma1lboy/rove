@@ -2,12 +2,12 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { addForkTab } from "@/tui-react/workspace/handoff/fork-chat-tab"
-import { encodeCwd } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
+import { encodeCwd } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history.ts"
 import {
   liveSourceProtocol,
   planChatContinuation,
   tabSessionId,
-} from "@sma1lboy/rove-core/engine/session-handoff-plan.ts"
+} from "@sma1lboy/rove-core/engine/session/session-handoff-plan.ts"
 import { engineTabArgv } from "@sma1lboy/rove-core/tabs/terminal-tab-argv.ts"
 import {
   type EngineTab,

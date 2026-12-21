@@ -1,5 +1,5 @@
-import { claudeBackgroundCommands } from "@sma1lboy/rove-core/engine/claude-code-local/background.ts"
-import { parseJsonl } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
+import { claudeBackgroundCommands } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/background.ts"
+import { parseJsonl } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history.ts"
 import { describe, expect, it } from "vitest"
 
 const OUT = (id: string) => `/private/tmp/claude-501/-work-app/s1/tasks/${id}.output`

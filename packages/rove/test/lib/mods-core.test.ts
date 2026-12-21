@@ -1,13 +1,13 @@
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import type { ModRegistryEntry } from "@sma1lboy/rove-daemon/mods/registry"
-import { saveModRegistry } from "@sma1lboy/rove-daemon/mods/registry"
+import type { ModRegistryEntry } from "@sma1lboy/rove-daemon/mods/registry.ts"
+import { saveModRegistry } from "@sma1lboy/rove-daemon/mods/registry.ts"
 import { afterEach, describe, expect, it } from "vitest"
 
 const NONE: ReadonlySet<string> = new Set()
 import { modRowView, parseLastRun, setModEnabled } from "@sma1lboy/rove-client/lib/mods-core.ts"
-import { clearModEngines, modEngineIds } from "@sma1lboy/rove-core/engine/contrib-engines.ts"
+import { clearModEngines, modEngineIds } from "@sma1lboy/rove-core/engine/core/contrib-engines.ts"
 
 const NOW = Date.parse("2026-07-27T12:00:00.000Z")
 

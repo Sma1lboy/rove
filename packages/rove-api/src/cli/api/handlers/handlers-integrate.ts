@@ -14,7 +14,7 @@ import {
   probeMergeTree,
   runSpeculativeTreeCheck,
 } from "@sma1lboy/rove-core/verify/speculative.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { promptlessTasks } from "../review/list-filter.ts"
 import { remoteIntegrate } from "../review/remote-review.ts"
 import { ApiError, type VerbContext } from "../verbs/types.ts"

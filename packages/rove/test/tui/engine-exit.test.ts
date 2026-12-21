@@ -1,5 +1,5 @@
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
-import type { TabStatus } from "@sma1lboy/rove-daemon/daemon/row-status"
+import type { TabStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 import { describe, expect, it } from "vitest"
 import { engineExitOf } from "../../src/tui/workspace/engine-exit"
 

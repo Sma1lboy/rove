@@ -1,4 +1,5 @@
-import { classifyTier, readClassifierConfig } from "@sma1lboy/rove-core/engine/auto-routing-classifier.ts"
+import { protocolSpec, resolveCommandProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { classifyTier, readClassifierConfig } from "@sma1lboy/rove-core/engine/routing/auto-routing-classifier.ts"
 import {
   type AutoRoutingTier,
   type TierTarget,
@@ -6,9 +7,8 @@ import {
   isAutoRoutingTier,
   readAutoRoutingTable,
   tierBlock,
-} from "@sma1lboy/rove-core/engine/auto-routing.ts"
-import { protocolSpec, resolveCommandProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { detectEngineStatus } from "@sma1lboy/rove-core/engine/engine-status.ts"
+} from "@sma1lboy/rove-core/engine/routing/auto-routing.ts"
+import { detectEngineStatus } from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
 import { DEFAULT_VENDOR, type VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import {
   assertEngineAcceptsEffort,

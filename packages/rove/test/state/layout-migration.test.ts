@@ -17,7 +17,7 @@ import {
   migrateRoveDaemonStateLayout,
   migrateRoveStateLayout,
 } from "@sma1lboy/rove-core/state/layout-migration.ts"
-import { preRenameConfigDir, preRenameStateDir } from "@sma1lboy/rove-daemon/daemon/pre-rename-runtime"
+import { preRenameConfigDir, preRenameStateDir } from "@sma1lboy/rove-daemon/daemon/infra/pre-rename-runtime.ts"
 import { afterEach, describe, expect, test } from "vitest"
 
 let root: string | undefined

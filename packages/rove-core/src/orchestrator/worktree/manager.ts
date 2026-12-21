@@ -1,11 +1,11 @@
 import path from "node:path"
 import { type ExecHost, LocalExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
-import { READ_ONLY_GIT_ENV } from "@sma1lboy/rove-core/lib/git-env.ts"
+import { READ_ONLY_GIT_ENV } from "@sma1lboy/rove-core/lib/node/process/git-env.ts"
 import type {
   CheckpointRecord,
   RewindResult,
   TakeCheckpointResult,
-} from "@sma1lboy/rove-daemon/daemon/checkpoint-contracts"
+} from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
 import { DEFAULT_CLONE_DIRS } from "../../state/worktree-clone.ts"
 import type { AdoptableWorktree, WorktreeInfo, WorktreeManager } from "../../types/worktree.ts"
 import { parseDirtyPaths, splitIgnored } from "../dirty-paths.ts"

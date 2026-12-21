@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 
 import { MouseButton, type RGBA, TextAttributes } from "@opentui/core"
-import { type AutomationRun, routineRunResponseState } from "@sma1lboy/rove-daemon/daemon/contracts"
+import { type AutomationRun, routineRunResponseState } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import type { ReactNode } from "react"
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"

@@ -7,8 +7,8 @@ const mocks = vi.hoisted(() => ({
   submitFeedback: vi.fn(),
 }))
 
-vi.mock("@sma1lboy/rove-core/lib/feedback.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/lib/feedback.ts")>()
+vi.mock("@sma1lboy/rove-core/lib/node/feedback.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/lib/node/feedback.ts")>()
   return { ...actual, submitFeedback: mocks.submitFeedback }
 })
 

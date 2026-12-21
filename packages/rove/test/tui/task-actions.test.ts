@@ -1,8 +1,12 @@
-import { hostedTaskKeys, killHostedSessions, openHostedSessionHost } from "@sma1lboy/rove-core/engine/hosted-session.ts"
+import {
+  hostedTaskKeys,
+  killHostedSessions,
+  openHostedSessionHost,
+} from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { DIRTY_WORKTREE_CODE } from "@sma1lboy/rove-core/orchestrator/errors.ts"
 import { beforeEach, describe, expect, test, vi } from "vitest"
 
-vi.mock("@sma1lboy/rove-core/engine/hosted-session.ts", () => ({
+vi.mock("@sma1lboy/rove-core/engine/session/hosted-session.ts", () => ({
   openHostedSessionHost: vi.fn(),
   listHostedSessions: vi.fn(async () => []),
   hostedTaskKeys: vi.fn((_sessions: unknown, taskId: string) => [`${taskId}::tab-1`]),

@@ -1,5 +1,5 @@
 import { rm } from "node:fs/promises"
-import { askQuestions } from "@sma1lboy/rove-core/engine/codex-local/headless.ts"
+import { askQuestions } from "@sma1lboy/rove-core/engine/adapters/codex-local/headless.ts"
 import {
   ASK_DEFERRED,
   ASK_IN_WORDS,

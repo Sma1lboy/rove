@@ -33,8 +33,11 @@ vi.mock("node:fs/promises", async (importOriginal) => {
     },
   }
 })
-import { defaultHistoryDeps, findLatestRolloutForWorktree } from "@sma1lboy/rove-core/engine/codex-local/history.ts"
-import { readFirstLineBounded, readTextFileBounded } from "@sma1lboy/rove-core/engine/file-bounds.ts"
+import {
+  defaultHistoryDeps,
+  findLatestRolloutForWorktree,
+} from "@sma1lboy/rove-core/engine/adapters/codex-local/history.ts"
+import { readFirstLineBounded, readTextFileBounded } from "@sma1lboy/rove-core/engine/history/file-bounds.ts"
 
 afterEach(() => {
   io.afterStat = async () => {}

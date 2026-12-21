@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import type { ApiParams } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { ApiParams } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { createBridgeApi } from "../src/ops/api.ts"
 import { FakePty, connect, fakeOps, start, stopServers } from "./server-harness.ts"
 

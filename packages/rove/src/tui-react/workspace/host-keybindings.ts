@@ -5,7 +5,7 @@ import {
   workspacePagesClosed,
 } from "@sma1lboy/rove-client/keys/keybinding-gates.ts"
 import { prefixAction } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
-import { restoreTerminal } from "@sma1lboy/rove-core/lib/restore-terminal.ts"
+import { restoreTerminal } from "@sma1lboy/rove-core/lib/pure/display/restore-terminal.ts"
 import { redrawScreen } from "../../tui/lib/screen-refresh"
 import { CommandPalette } from "../component/command-palette"
 import { HelpDialog } from "../component/help-dialog"

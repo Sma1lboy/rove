@@ -7,7 +7,7 @@ import {
   isBooleanOn,
 } from "@sma1lboy/rove-client/lib/mod-settings-core.ts"
 import type { ModRowView } from "@sma1lboy/rove-client/lib/mods-core.ts"
-import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
+import { relativeAge } from "@sma1lboy/rove-core/lib/pure/display/relative-time.ts"
 import { useTheme } from "../../context/theme"
 import { useT } from "../../i18n"
 import type { SectionCursorProps } from "./rows"

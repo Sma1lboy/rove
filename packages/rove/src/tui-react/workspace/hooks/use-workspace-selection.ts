@@ -2,7 +2,7 @@ import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orc
 import type { TabsSnapshotKv } from "@sma1lboy/rove-client/tabs/terminal-tabs-persist.ts"
 import { readLastActiveTaskId } from "@sma1lboy/rove-core/state/last-active.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
-import { aliasedKeys, isUnderKey } from "@sma1lboy/rove-daemon/daemon/pty-alias"
+import { aliasedKeys, isUnderKey } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
 import { useEffect, useRef, useState } from "react"
 import { defaultShell } from "../../../tui/panes/terminal/pty-types"
 import { getDefaultPtyRegistry } from "../../../tui/panes/terminal/registry"

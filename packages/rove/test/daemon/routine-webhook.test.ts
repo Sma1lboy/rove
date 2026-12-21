@@ -1,11 +1,11 @@
 import { createHmac } from "node:crypto"
-import { runAutomationOnce } from "@sma1lboy/rove-daemon/daemon/automation-runner"
+import { runAutomationOnce } from "@sma1lboy/rove-daemon/daemon/automations/automation-runner.ts"
 import {
   newWebhookSecret,
   readWebhookEvent,
   webhookSignatureValid,
-} from "@sma1lboy/rove-daemon/daemon/automation-webhook"
-import { AUTOMATION_HANDLERS } from "@sma1lboy/rove-daemon/daemon/handlers-automations"
+} from "@sma1lboy/rove-daemon/daemon/automations/automation-webhook.ts"
+import { AUTOMATION_HANDLERS } from "@sma1lboy/rove-daemon/daemon/handlers/handlers-automations.ts"
 import { describe, expect, it } from "vitest"
 import { NOW, automation, fakeDeps, tempStore } from "./automation-runner-fixtures.ts"
 

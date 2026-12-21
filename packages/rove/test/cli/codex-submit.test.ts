@@ -1,5 +1,5 @@
-import { deliverToExactTab } from "@sma1lboy/rove-api/cli/api/exact-tab-delivery.ts"
-import { writeHostedPrompt } from "@sma1lboy/rove-core/engine/hosted-session.ts"
+import { deliverToExactTab } from "@sma1lboy/rove-api/cli/api/tabs/exact-tab-delivery.ts"
+import { writeHostedPrompt } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { describe, expect, it, vi } from "vitest"
 
 describe("Codex prompt submission", () => {

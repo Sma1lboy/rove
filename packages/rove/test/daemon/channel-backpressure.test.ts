@@ -1,6 +1,6 @@
-import { writeFrame } from "@sma1lboy/rove-daemon/daemon/client-connection"
-import { ClientWriter } from "@sma1lboy/rove-daemon/daemon/client-writer"
-import type { DaemonFrame } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { DaemonFrame } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { writeFrame } from "@sma1lboy/rove-daemon/daemon/runtime/client-connection.ts"
+import { ClientWriter } from "@sma1lboy/rove-daemon/daemon/runtime/client-writer.ts"
 import { expect, it } from "vitest"
 
 it("a slow consumer recovers final full snapshots without losing commands, per-task state or ordered bytes", () => {

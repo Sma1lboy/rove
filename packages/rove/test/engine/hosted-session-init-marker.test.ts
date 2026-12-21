@@ -1,7 +1,7 @@
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { type HostedSessionRpc, pastePromptWhenEngineUp } from "@sma1lboy/rove-core/engine/hosted-session.ts"
+import { type HostedSessionRpc, pastePromptWhenEngineUp } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { describe, expect, it, vi } from "vitest"
 
 function session(key: string) {

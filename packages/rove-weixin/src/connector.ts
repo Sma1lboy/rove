@@ -18,7 +18,7 @@ export function createWeixinConnector(store = new WeixinStore(), recheckMs = ACC
     activating = true
     try {
       const [{ RoveDaemonClient }, { startWeixinBridge }, { createRoveOps }] = await Promise.all([
-        import("@sma1lboy/rove-daemon/client"),
+        import("@sma1lboy/rove-daemon/client/index.ts"),
         import("./bridge.ts"),
         import("./ops.ts"),
       ])

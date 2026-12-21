@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import { taskOpDeps } from "../src/ops/tasks/tasks-shared.ts"
 import type { BridgeApi } from "../src/ops/types.ts"
 import { createRoveOps } from "../src/rove-ops.ts"

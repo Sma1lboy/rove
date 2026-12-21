@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import { userInfo } from "node:os"
 import path from "node:path"
-import { spawnCapture } from "@sma1lboy/rove-core/lib/poll-scheduling.ts"
+import { spawnCapture } from "@sma1lboy/rove-core/lib/node/process/poll-scheduling.ts"
 import { getPersistedBool } from "@sma1lboy/rove-core/state/store.ts"
 import type { EngineQuotaUsage, EngineQuotaWindow } from "@sma1lboy/rove-core/types/engine.ts"
 import { userHome, vendorConfigHome } from "../../core/vendor-home.ts"

@@ -1,7 +1,7 @@
 import { forwardVerb, requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
 import { linkedWorktree, remoteWorkspacesRoot } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
-import type { ApiParams, SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { pathWithin } from "@sma1lboy/rove-daemon/path-identity"
+import type { ApiParams, SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { pathWithin } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { ApiError, type VerbContext } from "../verbs/types.ts"
 
 function linkFor(ctx: VerbContext, task: SerializedTask) {

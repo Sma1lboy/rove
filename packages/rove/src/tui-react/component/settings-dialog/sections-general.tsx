@@ -13,7 +13,7 @@ import {
   rowIndex,
 } from "@sma1lboy/rove-client/settings/model.ts"
 import { LOCALES, type LocaleId } from "@sma1lboy/rove-core/i18n/catalog.ts"
-import { displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
+import { displayWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
 import { useMemo } from "react"
 import { keyHintsToggleOn, toggleKeyHints } from "../../../tui/lib/keyboard-hints"
 import { useKV } from "../../context/kv"

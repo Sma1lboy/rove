@@ -5,7 +5,7 @@ import { type FSWatcher, mkdirSync, mkdtempSync, rmSync, type watch } from "node
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { PassThrough } from "node:stream"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import { createLarkConnector } from "../src/connector.ts"
 import { LarkStore } from "../src/store.ts"
 

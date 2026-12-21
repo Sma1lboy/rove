@@ -1,10 +1,10 @@
 /** @jsxImportSource @opentui/react */
 
 import { type RGBA, TextAttributes } from "@opentui/core"
-import { type EngineHealthTone, engineHealth, engineLogin } from "@sma1lboy/rove-core/engine/engine-health.ts"
-import type { EngineStatus } from "@sma1lboy/rove-core/engine/engine-status.ts"
-import type { EngineIntegration } from "@sma1lboy/rove-core/engine/integration-status.ts"
-import { displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
+import { type EngineHealthTone, engineHealth, engineLogin } from "@sma1lboy/rove-core/engine/routing/engine-health.ts"
+import type { EngineStatus } from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
+import type { EngineIntegration } from "@sma1lboy/rove-core/engine/routing/integration-status.ts"
+import { displayWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { useRef } from "react"
 import { useTheme } from "../../context/theme"

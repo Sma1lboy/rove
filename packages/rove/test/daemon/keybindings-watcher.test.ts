@@ -1,8 +1,11 @@
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { type ChannelEvent, DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
-import { defaultKeybindingsPath, startKeybindingsWatcher } from "@sma1lboy/rove-daemon/daemon/keybindings-watcher"
+import { type ChannelEvent, DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
+import {
+  defaultKeybindingsPath,
+  startKeybindingsWatcher,
+} from "@sma1lboy/rove-daemon/daemon/runtime/keybindings-watcher.ts"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 import { pokeUntil } from "./fs-watch-helpers.ts"
 

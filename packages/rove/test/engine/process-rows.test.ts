@@ -1,5 +1,5 @@
-import { foregroundEngineIn, parsePsSnapshot } from "@sma1lboy/rove-core/engine/foreground.ts"
-import { serializeProcRows } from "@sma1lboy/rove-core/engine/process-rows.ts"
+import { foregroundEngineIn, parsePsSnapshot } from "@sma1lboy/rove-core/engine/session/foreground.ts"
+import { serializeProcRows } from "@sma1lboy/rove-core/engine/session/process-rows.ts"
 import { describe, expect, it } from "vitest"
 
 describe("process row serialization", () => {

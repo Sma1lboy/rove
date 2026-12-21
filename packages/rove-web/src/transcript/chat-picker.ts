@@ -1,4 +1,4 @@
-import { fuzzyMatch } from "@sma1lboy/rove-core/lib/fuzzy.ts"
+import { fuzzyMatch } from "@sma1lboy/rove-core/lib/pure/display/fuzzy.ts"
 import type { ReactNode } from "react"
 
 export interface PickerTrigger {

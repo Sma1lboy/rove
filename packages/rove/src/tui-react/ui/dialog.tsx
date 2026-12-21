@@ -2,7 +2,7 @@
 
 import type { Renderable } from "@opentui/core"
 import { useRenderer } from "@opentui/react"
-import { isNarrowWidth } from "@sma1lboy/rove-core/lib/narrow-mode.ts"
+import { isNarrowWidth } from "@sma1lboy/rove-core/lib/pure/display/narrow-mode.ts"
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 import { SurfaceThemeProvider, useTheme } from "../context/theme"
 import { ModalScopeContext, useBindings } from "../lib/keymap"

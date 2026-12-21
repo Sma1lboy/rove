@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { expect, spyOn, test } from "bun:test"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import { useEffect, useState } from "react"
 import type { LiveSession } from "../../src/tui-react/panes/sidebar/orphan-tabs"
 import { useHostSessions } from "../../src/tui-react/panes/sidebar/use-host-sessions"

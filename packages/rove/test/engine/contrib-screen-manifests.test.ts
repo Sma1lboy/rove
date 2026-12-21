@@ -1,5 +1,5 @@
-import { CONTRIB_ENGINES } from "@sma1lboy/rove-core/engine/contrib-engines.ts"
-import { type EngineScreenManifest, classifyScreen } from "@sma1lboy/rove-core/engine/screen-state.ts"
+import { CONTRIB_ENGINES } from "@sma1lboy/rove-core/engine/core/contrib-engines.ts"
+import { type EngineScreenManifest, classifyScreen } from "@sma1lboy/rove-core/engine/screen/screen-state.ts"
 import { describe, expect, it } from "vitest"
 
 function manifest(id: string): EngineScreenManifest {

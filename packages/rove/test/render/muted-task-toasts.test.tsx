@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { expect, test } from "bun:test"
-import { MUTED_TASKS_KEY, toggleMutedTask } from "@sma1lboy/rove-core/lib/notify-state.ts"
+import { MUTED_TASKS_KEY, toggleMutedTask } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 import { useEffect } from "react"
 import { ToastOverlay } from "../../src/tui-react/component/toast-overlay"
 import { useKV } from "../../src/tui-react/context/kv"

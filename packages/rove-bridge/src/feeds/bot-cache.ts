@@ -1,8 +1,8 @@
 import { statSync } from "node:fs"
 import { join } from "node:path"
 import { type BotRecord, listBots } from "@sma1lboy/rove-core/bots/store.ts"
-import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env"
-import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/paths"
+import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env.ts"
+import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 
 const BOTS_TTL_MS = 2_000
 

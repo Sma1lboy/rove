@@ -1,4 +1,4 @@
-import type { Gate } from "@sma1lboy/rove-daemon/daemon/contracts"
+import type { Gate } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { head, shortId } from "./format.ts"
 
 export interface GateAnswer {

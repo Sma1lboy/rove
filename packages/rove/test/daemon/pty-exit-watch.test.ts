@@ -1,10 +1,13 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { DaemonActivityRegistry, type EngineStatePayload } from "@sma1lboy/rove-daemon/daemon/activity-registry"
-import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
-import { recordEngineExit, recordPtyExit } from "@sma1lboy/rove-daemon/daemon/pty-exit-store"
-import { lastErrorLine, startPtyExitWatch } from "@sma1lboy/rove-daemon/daemon/pty-exit-watch"
+import {
+  DaemonActivityRegistry,
+  type EngineStatePayload,
+} from "@sma1lboy/rove-daemon/daemon/activity/activity-registry.ts"
+import { recordEngineExit, recordPtyExit } from "@sma1lboy/rove-daemon/daemon/pty/pty-exit-store.ts"
+import { lastErrorLine, startPtyExitWatch } from "@sma1lboy/rove-daemon/daemon/pty/pty-exit-watch.ts"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const dirs: string[] = []

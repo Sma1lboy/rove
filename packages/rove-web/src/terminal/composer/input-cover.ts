@@ -1,4 +1,4 @@
-import { engineInputRows, hasEngineInput } from "@sma1lboy/rove-core/engine/screen-input.ts"
+import { engineInputRows, hasEngineInput } from "@sma1lboy/rove-core/engine/screen/screen-input.ts"
 import type { ScreenRow } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import { type RefObject, useEffect, useState } from "react"
 import { createStore } from "../../store.ts"

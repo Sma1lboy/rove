@@ -6,7 +6,7 @@ import {
   detectCopilotAccount,
   installedEngineIds,
   resetAvailableVendorsCache,
-} from "@sma1lboy/rove-core/engine/account-detect.ts"
+} from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 function deps(over: Partial<DetectDeps> = {}): DetectDeps {

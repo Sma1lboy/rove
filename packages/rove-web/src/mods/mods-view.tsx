@@ -7,7 +7,7 @@ import {
   moveModCursor,
   resolveModCursor,
   sameModControl,
-} from "@sma1lboy/rove-core/lib/mods-core.ts"
+} from "@sma1lboy/rove-core/lib/pure/mods-core.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"

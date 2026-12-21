@@ -1,10 +1,13 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { CodexHookAdapter, ROVE_CODEX_HOOK_EVENTS } from "@sma1lboy/rove-core/engine/codex-local/hook-adapter.ts"
+import {
+  CodexHookAdapter,
+  ROVE_CODEX_HOOK_EVENTS,
+} from "@sma1lboy/rove-core/engine/adapters/codex-local/hook-adapter.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-vi.mock("@sma1lboy/rove-core/lib/invocation.ts", () => ({
+vi.mock("@sma1lboy/rove-core/lib/node/process/invocation.ts", () => ({
   roveCliInvocation: () => ["rove"],
   roveHookInvocation: () => ["rove"],
 }))

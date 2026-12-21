@@ -5,10 +5,10 @@ import {
   ACTIVITY_STATE_KINDS,
   ENGINE_ACTIVITY_KINDS,
   affectsActivityState,
-} from "@sma1lboy/rove-core/engine/hook-events.ts"
-import { lifecycleEventFor } from "@sma1lboy/rove-daemon/mods/events"
-import { saveModRegistry } from "@sma1lboy/rove-daemon/mods/registry"
-import { ModRuntime } from "@sma1lboy/rove-daemon/mods/runtime"
+} from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
+import { lifecycleEventFor } from "@sma1lboy/rove-daemon/mods/events.ts"
+import { saveModRegistry } from "@sma1lboy/rove-daemon/mods/registry.ts"
+import { ModRuntime } from "@sma1lboy/rove-daemon/mods/runtime.ts"
 import { afterEach, describe, expect, it } from "vitest"
 
 const dirs: string[] = []

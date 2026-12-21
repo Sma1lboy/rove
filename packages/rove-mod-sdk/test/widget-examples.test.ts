@@ -3,9 +3,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { readModManifest } from "@sma1lboy/rove-daemon/mods/manifest"
-import { modLogPath, modStateDir } from "@sma1lboy/rove-daemon/mods/mod-paths"
-import { readWidgetLayout, runWidget } from "@sma1lboy/rove-daemon/mods/widget-run"
+import { readModManifest } from "@sma1lboy/rove-daemon/mods/manifest.ts"
+import { modLogPath, modStateDir } from "@sma1lboy/rove-daemon/mods/mod-paths.ts"
+import { readWidgetLayout, runWidget } from "@sma1lboy/rove-daemon/mods/widget-run.ts"
 import { afterEach, describe, expect, it } from "vitest"
 
 const EXAMPLES = join(dirname(fileURLToPath(import.meta.url)), "../examples")

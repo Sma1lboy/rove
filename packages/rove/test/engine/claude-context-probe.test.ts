@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs"
 import { readFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import type { HistoryDeps } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
-import { probeSessionContext, readUsageSnapshot } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
+import type { HistoryDeps } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history.ts"
+import { probeSessionContext, readUsageSnapshot } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history.ts"
 import { describe, expect, it, vi } from "vitest"
 
 function deps(sessionId: string, raw: string): HistoryDeps {

@@ -1,4 +1,4 @@
-import type { DotLook } from "@sma1lboy/rove-core/lib/status-dots.ts"
+import type { DotLook } from "@sma1lboy/rove-core/lib/pure/display/status-dots.ts"
 
 const GOLDEN = Math.PI * (3 - Math.sqrt(5))
 const lattices = new Map<number, { readonly xyz: Float32Array; readonly grain: Float32Array }>()

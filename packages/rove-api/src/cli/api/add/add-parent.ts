@@ -1,9 +1,9 @@
 import { type DaemonRpc, taskRows } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos.ts"
-import { resolvePtyOwner } from "@sma1lboy/rove-daemon/daemon/cwd-task"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { samePath } from "@sma1lboy/rove-daemon/path-identity"
-import { lineageRootId } from "@sma1lboy/rove-daemon/task-tree"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { resolvePtyOwner } from "@sma1lboy/rove-daemon/daemon/worktree/cwd-task.ts"
+import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
+import { lineageRootId } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { verifiedSelfSession } from "../runtime/dispatcher.ts"
 import { ApiError, type VerbContext, helpStep } from "../verbs/types.ts"
 

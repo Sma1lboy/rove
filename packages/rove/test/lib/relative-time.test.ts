@@ -1,4 +1,4 @@
-import { relativeAge, relativeBuckets } from "@sma1lboy/rove-core/lib/relative-time.ts"
+import { relativeAge, relativeBuckets } from "@sma1lboy/rove-core/lib/pure/display/relative-time.ts"
 import { describe, expect, test } from "vitest"
 
 const MIN = 60_000

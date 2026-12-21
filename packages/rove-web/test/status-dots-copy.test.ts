@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import * as core from "@sma1lboy/rove-core/lib/status-dots.ts"
+import * as core from "@sma1lboy/rove-core/lib/pure/display/status-dots.ts"
 import * as ui from "@sma1lboy/rove-ui/status-dots-levels.ts"
 
 test("Rove UI's status dots are the same numbers the TUI draws", () => {

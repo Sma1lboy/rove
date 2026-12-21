@@ -1,10 +1,10 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { deliverHostedPrompt, deliverToKey } from "@sma1lboy/rove-api/cli/api/pty-delivery.ts"
-import { ApiError } from "@sma1lboy/rove-api/cli/api/types.ts"
+import { deliverHostedPrompt, deliverToKey } from "@sma1lboy/rove-api/cli/api/tabs/pty-delivery.ts"
+import { ApiError } from "@sma1lboy/rove-api/cli/api/verbs/types.ts"
 import { worktreeInitMarkerPath } from "@sma1lboy/rove-core/env.ts"
-import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty-host"
+import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
 import { describe, expect, it } from "vitest"
 
 function session(key: string, command: string[], alive = true): PtySessionInfo {

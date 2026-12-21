@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 
-import { tildify } from "@sma1lboy/rove-core/lib/path-home.ts"
+import { tildify } from "@sma1lboy/rove-core/lib/node/path-home.ts"
 import { useEffect } from "react"
 import { t } from "../i18n"
 import { useOptionalKV } from "./kv"

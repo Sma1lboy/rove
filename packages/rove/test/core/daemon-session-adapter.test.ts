@@ -1,5 +1,5 @@
-import type { EnginePresence } from "@sma1lboy/rove-core/engine/session-engine-presence.ts"
-import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc"
+import type { EnginePresence } from "@sma1lboy/rove-core/engine/session/session-engine-presence.ts"
+import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc.ts"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
@@ -33,7 +33,7 @@ const mocks = vi.hoisted(() => ({
   ),
 }))
 
-vi.mock("@sma1lboy/rove-core/engine/hosted-session.ts", () => ({
+vi.mock("@sma1lboy/rove-core/engine/session/hosted-session.ts", () => ({
   ensureHostedSessionHost: mocks.ensureHost,
   openHostedSessionHost: mocks.openHost,
   ensureHostedEngine: mocks.ensureEngine,
@@ -46,8 +46,10 @@ vi.mock("@sma1lboy/rove-core/engine/hosted-session.ts", () => ({
   hostedSessionFailureLine: mocks.failureLine,
   pastePromptWhenEngineUp: mocks.paste,
 }))
-vi.mock("@sma1lboy/rove-core/engine/session-launch.ts", () => ({ buildEngineSessionLaunch: mocks.buildLaunch }))
-vi.mock("@sma1lboy/rove-core/engine/session-engine-presence.ts", () => ({ enginePresence: mocks.enginePresence }))
+vi.mock("@sma1lboy/rove-core/engine/session/session-launch.ts", () => ({ buildEngineSessionLaunch: mocks.buildLaunch }))
+vi.mock("@sma1lboy/rove-core/engine/session/session-engine-presence.ts", () => ({
+  enginePresence: mocks.enginePresence,
+}))
 
 import {
   deliverPromptToLiveEngineAdapter,

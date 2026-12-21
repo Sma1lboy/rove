@@ -1,6 +1,6 @@
 import type { TabsSnapshotKv } from "@sma1lboy/rove-client/tabs/terminal-tabs-persist.ts"
 import { type TabsState, rehydrateTabs, setTabTitle } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
-import type { SharedTabs } from "@sma1lboy/rove-daemon/daemon/tabs-ops"
+import type { SharedTabs } from "@sma1lboy/rove-daemon/daemon/stores/tabs-ops.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { resetTabsSyncForTests } from "../../src/tui-react/workspace/tabs/tabs-sync.ts"
 import { renameTaskTab } from "../../src/tui-react/workspace/tabs/terminal-tabs-rename.ts"

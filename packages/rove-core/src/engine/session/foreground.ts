@@ -1,5 +1,5 @@
 import { basename } from "node:path"
-import { recordSpawn } from "@sma1lboy/rove-core/lib/spawn-profile.ts"
+import { recordSpawn } from "@sma1lboy/rove-core/lib/node/process/spawn-profile.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { ACP_BRIDGE_SUBCOMMAND, ACP_PROTOCOL } from "../adapters/acp-local/adapter.ts"

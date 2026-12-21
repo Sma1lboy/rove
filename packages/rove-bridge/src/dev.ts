@@ -2,7 +2,7 @@ import { spawn, spawnSync } from "node:child_process"
 import { mkdirSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { sandboxChildEnv } from "@sma1lboy/rove-core/lib/dev-sandbox-env.ts"
+import { sandboxChildEnv } from "@sma1lboy/rove-core/lib/node/dev-sandbox-env.ts"
 
 const argv = process.argv.slice(2)
 let name: string | undefined

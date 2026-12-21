@@ -1,6 +1,6 @@
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
-import { summarizeTurns } from "@sma1lboy/rove-api/cli/api/handlers-agent-turns.ts"
-import type { AgentTurnRecord } from "@sma1lboy/rove-daemon/daemon/contracts"
+import { summarizeTurns } from "@sma1lboy/rove-api/cli/api/handlers/handlers-agent-turns.ts"
+import type { AgentTurnRecord } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { describe, expect, it } from "vitest"
 import { FakeClient, stubRuntime } from "./api-handler-fixtures.ts"
 

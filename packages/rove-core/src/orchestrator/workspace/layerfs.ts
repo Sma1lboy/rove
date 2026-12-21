@@ -5,8 +5,11 @@ import os from "node:os"
 import path from "node:path"
 import { promisify } from "node:util"
 import { getPersistedString } from "@sma1lboy/rove-core/state/repos.ts"
-import type { CheckpointRecord, TakeCheckpointResult } from "@sma1lboy/rove-daemon/daemon/checkpoint-contracts"
-import { WORKSPACE_CAPABILITIES } from "@sma1lboy/rove-daemon/workspace"
+import type {
+  CheckpointRecord,
+  TakeCheckpointResult,
+} from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
+import { WORKSPACE_CAPABILITIES } from "@sma1lboy/rove-daemon/workspace.ts"
 import { worktreePathFor } from "../worktree/paths.ts"
 import type {
   DisposeTarget,

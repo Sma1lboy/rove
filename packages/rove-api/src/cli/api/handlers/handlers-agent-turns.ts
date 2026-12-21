@@ -1,6 +1,6 @@
-import { vendorsWithTurnReader } from "@sma1lboy/rove-core/engine/registry.ts"
+import { vendorsWithTurnReader } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { tau, turnTokens, turnUsd } from "@sma1lboy/rove-core/usage-stats/prices.ts"
-import type { AgentTurnRecord } from "@sma1lboy/rove-daemon/daemon/contracts"
+import type { AgentTurnRecord } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import type { VerbContext, VerbSpec } from "../verbs/types.ts"
 import { daemonOf } from "./handler-helpers.ts"
 

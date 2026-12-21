@@ -1,5 +1,5 @@
 import { taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { daemonOf } from "../handlers/handler-helpers.ts"
 import { readRunnability } from "../handlers/handlers-runnability.ts"
 import { ptyScopeOf } from "../tabs/pty-scope.ts"

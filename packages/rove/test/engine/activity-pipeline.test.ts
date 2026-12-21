@@ -1,11 +1,14 @@
 import type { TaskEngineState } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { ClaudeHookAdapter, claudeVerbForHookEvent } from "@sma1lboy/rove-core/engine/claude-code-local/hook-adapter.ts"
-import { isEngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
+import {
+  ClaudeHookAdapter,
+  claudeVerbForHookEvent,
+} from "@sma1lboy/rove-core/engine/adapters/claude-code-local/hook-adapter.ts"
+import { isEngineActivityKind } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
-import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity-registry"
-import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
-import { tabStatus } from "@sma1lboy/rove-daemon/daemon/row-status"
+import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity/activity-registry.ts"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
+import { tabStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 import { describe, expect, it } from "vitest"
 import { buildSidebarRowView } from "../../src/tui/panes/sidebar/row-view.ts"
 

@@ -7,7 +7,7 @@ import {
   joinFailingChecks,
   parseFailedRunLog,
   readFailingChecks,
-} from "@sma1lboy/rove-daemon/daemon/pr-failing-checks"
+} from "@sma1lboy/rove-daemon/daemon/pr/pr-failing-checks.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 describe("failingCheckTargets", () => {

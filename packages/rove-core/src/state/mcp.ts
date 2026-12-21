@@ -1,5 +1,5 @@
-import { parseMcpConfig } from "@sma1lboy/rove-daemon/mcp/config"
-import type { McpConfigurePatch, McpServerConfig } from "@sma1lboy/rove-daemon/mcp/types"
+import { parseMcpConfig } from "@sma1lboy/rove-daemon/mcp/config.ts"
+import type { McpConfigurePatch, McpServerConfig } from "@sma1lboy/rove-daemon/mcp/types.ts"
 import { loadStateFile, updateStateFile } from "./store.ts"
 
 export const MCP_STATE_KEY = "mcp"

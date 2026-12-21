@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   passwordAnswer: "hunter2",
 }))
 
-vi.mock("@sma1lboy/rove-core/lib/prompt-hidden.ts", () => ({
+vi.mock("@sma1lboy/rove-core/lib/node/process/prompt-hidden.ts", () => ({
   promptHidden: vi.fn(async () => mocks.passwordAnswer),
 }))
 

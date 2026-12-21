@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
-import { defaultPtyHostLogPath } from "@sma1lboy/rove-daemon/daemon/paths"
+import { defaultPtyHostLogPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
@@ -10,11 +10,11 @@ const mocks = vi.hoisted(() => ({
   installDaemonCrashHandlers: vi.fn(),
 }))
 
-vi.mock("@sma1lboy/rove-daemon/daemon/pty-server", () => ({
+vi.mock("@sma1lboy/rove-daemon/daemon/pty/pty-server.ts", () => ({
   startPtyHostServer: mocks.startPtyHostServer,
 }))
 
-vi.mock("@sma1lboy/rove-daemon/daemon/crash-log", () => ({
+vi.mock("@sma1lboy/rove-daemon/daemon/infra/crash-log.ts", () => ({
   installDaemonCrashHandlers: mocks.installDaemonCrashHandlers,
 }))
 

@@ -1,4 +1,4 @@
-import { expandHome, joinPicked } from "@sma1lboy/rove-core/lib/path-helpers.ts"
+import { expandHome, joinPicked } from "@sma1lboy/rove-core/lib/node/path-helpers.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import {
   cloneRepo,

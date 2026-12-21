@@ -5,15 +5,15 @@ import {
   DEVIN_HOOK_EVENT_MAP,
   DevinHookAdapter,
   devinSettingsPath,
-} from "@sma1lboy/rove-core/engine/devin-local/hook-adapter.ts"
-import type { EngineHookAdapter } from "@sma1lboy/rove-core/engine/hook-adapter.ts"
-import { ROVE_HOOK_VERSION, mergeActivityHooks, roveHookArgs } from "@sma1lboy/rove-core/engine/json-hooks.ts"
-import type { HookEventSpec } from "@sma1lboy/rove-core/engine/json-hooks.ts"
+} from "@sma1lboy/rove-core/engine/adapters/devin-local/hook-adapter.ts"
 import {
   QODERCLI_HOOK_EVENT_MAP,
   QodercliHookAdapter,
   qodercliSettingsPath,
-} from "@sma1lboy/rove-core/engine/qodercli-local/hook-adapter.ts"
+} from "@sma1lboy/rove-core/engine/adapters/qodercli-local/hook-adapter.ts"
+import type { EngineHookAdapter } from "@sma1lboy/rove-core/engine/hooks/hook-adapter.ts"
+import { ROVE_HOOK_VERSION, mergeActivityHooks, roveHookArgs } from "@sma1lboy/rove-core/engine/hooks/json-hooks.ts"
+import type { HookEventSpec } from "@sma1lboy/rove-core/engine/hooks/json-hooks.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const PROD = ["rove"]

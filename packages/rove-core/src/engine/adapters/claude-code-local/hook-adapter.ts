@@ -1,5 +1,5 @@
-import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
-import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
+import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
+import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { type EngineSessionRef, sessionRefFromPayload } from "../../hooks/hook-adapter-base.ts"
 import { JsonHookAdapter, editJsonSettings } from "../../hooks/json-hook-adapter.ts"

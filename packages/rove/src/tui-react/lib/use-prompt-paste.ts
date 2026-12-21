@@ -1,6 +1,6 @@
 import type { PasteEvent } from "@opentui/core"
 import { usePaste } from "@opentui/react"
-import { stripHiddenChars } from "@sma1lboy/rove-core/lib/hidden-chars.ts"
+import { stripHiddenChars } from "@sma1lboy/rove-core/lib/pure/display/hidden-chars.ts"
 import { useOptionalNotifications } from "../context/notifications"
 import { useT } from "../i18n"
 

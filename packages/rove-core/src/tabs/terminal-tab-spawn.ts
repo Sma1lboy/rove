@@ -1,5 +1,5 @@
-import type { FirstPrompt } from "@sma1lboy/rove-core/engine/first-prompt.ts"
-import { NESTED_ENGINE_ENV_RESET } from "@sma1lboy/rove-core/engine/hook-events.ts"
+import { NESTED_ENGINE_ENV_RESET } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
+import type { FirstPrompt } from "@sma1lboy/rove-core/engine/session/first-prompt.ts"
 import { remoteShellInput } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 
 export interface TabSpawn {

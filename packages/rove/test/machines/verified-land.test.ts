@@ -1,5 +1,5 @@
 import { forwardVerb } from "@sma1lboy/rove-core/machines/forward.ts"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import { afterEach, expect, it, vi } from "vitest"
 
 const target = { alias: "box", host: "example", auth: { kind: "key" as const } }

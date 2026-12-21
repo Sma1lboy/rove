@@ -1,13 +1,13 @@
 import { spawn } from "node:child_process"
 import { randomUUID } from "node:crypto"
-import { quoteShellArg } from "@sma1lboy/rove-core/lib/shell-command.ts"
+import { quoteShellArg } from "@sma1lboy/rove-core/lib/pure/shell-command.ts"
 import { machinePtySocket } from "@sma1lboy/rove-core/machines/forward.ts"
 import { type MachineEntry, getMachine, isRelayMachine } from "@sma1lboy/rove-core/machines/registry.ts"
 import { type ExecControl, RelayLink } from "@sma1lboy/rove-core/machines/relay/link.ts"
 import { readLink } from "@sma1lboy/rove-core/machines/relay/store.ts"
 import { machineSshArgs } from "@sma1lboy/rove-core/machines/ssh-args.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 
 const CLI = `${ROVE_PRODUCT_NAME} machine exec`
 const OWN_FAILURE = 255

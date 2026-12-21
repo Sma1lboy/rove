@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import { kvStatePath } from "@sma1lboy/rove-core/env.ts"
-import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
+import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
 import { updateStateFile } from "@sma1lboy/rove-core/state/store.ts"
 
 export const RENAMED_KEY_PREFIXES: readonly { readonly from: string; readonly to: string }[] = [

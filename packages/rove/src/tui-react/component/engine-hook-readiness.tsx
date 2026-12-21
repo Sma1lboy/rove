@@ -1,6 +1,6 @@
-import { type EngineStatus, detectEngineStatus } from "@sma1lboy/rove-core/engine/engine-status.ts"
-import { createEngineHookAdapter } from "@sma1lboy/rove-core/engine/hook-adapter.ts"
-import { type EngineIntegration, engineIntegrations } from "@sma1lboy/rove-core/engine/integration-status.ts"
+import { createEngineHookAdapter } from "@sma1lboy/rove-core/engine/hooks/hook-adapter.ts"
+import { type EngineStatus, detectEngineStatus } from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
+import { type EngineIntegration, engineIntegrations } from "@sma1lboy/rove-core/engine/routing/integration-status.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 /** @jsxImportSource @opentui/react */
 import { useEffect, useState } from "react"

@@ -26,7 +26,7 @@ import {
 import { localDaemonSocketPath } from "@sma1lboy/rove-core/machines/ssh-args.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 
 const CLI = `${ROVE_PRODUCT_NAME} machine`
 const PAIR_TTL_MS = 10 * 60_000
@@ -92,7 +92,7 @@ export async function pairHere(server: string, fail: Fail): Promise<void> {
     }[result.reason]
     fail(why)
   }
-  const { connectOrStartDaemon } = await import("@sma1lboy/rove-daemon/client/daemon-process")
+  const { connectOrStartDaemon } = await import("@sma1lboy/rove-daemon/client/daemon-process.ts")
   const daemon = await connectOrStartDaemon().catch(() => null)
   daemon?.close()
   out(

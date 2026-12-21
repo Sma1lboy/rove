@@ -23,11 +23,11 @@ const mocks = vi.hoisted(() => ({
   },
 }))
 
-vi.mock("@sma1lboy/rove-daemon/client/daemon-process", () => ({
+vi.mock("@sma1lboy/rove-daemon/client/daemon-process.ts", () => ({
   connectIfRunning: mocks.connectIfRunning,
 }))
 
-vi.mock("@sma1lboy/rove-core/engine/hook-adapter.ts", () => ({
+vi.mock("@sma1lboy/rove-core/engine/hooks/hook-adapter.ts", () => ({
   createEngineHookAdapter: vi.fn((vendor: string) => ({ ...mocks.adapter, vendor })),
   activityHookAdapters: vi.fn(() =>
     HOOK_VENDORS.map((vendor) => ({

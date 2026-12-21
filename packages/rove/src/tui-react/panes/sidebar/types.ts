@@ -2,7 +2,7 @@ import type { UsageSnapshotMap } from "@sma1lboy/rove-client/client/remote-orche
 import type { RowTokenMap, TaskEngineState, TaskJobState } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { TaskSortMode } from "@sma1lboy/rove-client/sidebar/groups.ts"
 import type { WorktreeChanges } from "@sma1lboy/rove-client/worktree/worktree-changes.ts"
-import type { ReadableState } from "@sma1lboy/rove-core/lib/external-store.ts"
+import type { ReadableState } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { TaskCopyField } from "../../../tui/lib/task-actions"

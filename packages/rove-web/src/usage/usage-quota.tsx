@@ -1,4 +1,4 @@
-import { type QuotaAccountView, quotaGroups } from "@sma1lboy/rove-core/lib/usage-core.ts"
+import { type QuotaAccountView, quotaGroups } from "@sma1lboy/rove-core/lib/pure/display/usage-core.ts"
 import { type UsageShow, normalizeUsageShow, shownPercent } from "@sma1lboy/rove-core/state/usage-show.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"

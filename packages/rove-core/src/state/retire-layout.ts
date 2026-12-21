@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmdirSync } from "node:fs"
 import { join } from "node:path"
-import { preRenameConfigDir, preRenameStateDir } from "@sma1lboy/rove-daemon/daemon/pre-rename-runtime"
+import { preRenameConfigDir, preRenameStateDir } from "@sma1lboy/rove-daemon/daemon/infra/pre-rename-runtime.ts"
 
 interface RetirementResult {
   readonly retired: number

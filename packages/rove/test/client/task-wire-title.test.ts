@@ -1,6 +1,6 @@
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
-import { serializeTask } from "@sma1lboy/rove-daemon/daemon/serialize-task"
+import { serializeTask } from "@sma1lboy/rove-daemon/daemon/tasks/serialize-task.ts"
 import { describe, expect, it } from "vitest"
 
 describe("task wire title", () => {

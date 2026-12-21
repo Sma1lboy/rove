@@ -5,8 +5,8 @@ import {
   DROID_HOOK_EVENT_MAP,
   DroidHookAdapter,
   droidSettingsPath,
-} from "@sma1lboy/rove-core/engine/droid-local/hook-adapter.ts"
-import { ROVE_HOOK_VERSION, mergeActivityHooks, roveHookArgs } from "@sma1lboy/rove-core/engine/json-hooks.ts"
+} from "@sma1lboy/rove-core/engine/adapters/droid-local/hook-adapter.ts"
+import { ROVE_HOOK_VERSION, mergeActivityHooks, roveHookArgs } from "@sma1lboy/rove-core/engine/hooks/json-hooks.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const PROD = ["rove"]

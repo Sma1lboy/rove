@@ -10,8 +10,8 @@ import {
   machineSshArgs,
 } from "@sma1lboy/rove-core/machines/ssh-args.ts"
 import { isWindowsMachine } from "@sma1lboy/rove-core/machines/windows-remote.ts"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { logClientError } from "@sma1lboy/rove-daemon/client/client-log"
+import { logClientError } from "@sma1lboy/rove-daemon/client/client-log.ts"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import { remoteRove } from "./discover.ts"
 import { PreambleStripper, RELAY_PREAMBLE } from "./relay-preamble.ts"
 

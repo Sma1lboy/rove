@@ -1,5 +1,5 @@
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import type { RepoIssues } from "@sma1lboy/rove-daemon/daemon/issues-store"
+import type { RepoIssues } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 import { useEffect, useState } from "react"
 import { hostFn } from "./host"
 

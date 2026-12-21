@@ -1,7 +1,7 @@
-import { VERB_LOADERS, loadVerb } from "@sma1lboy/rove-api/cli/api/verb-loader.ts"
-import { API_VERBS, findVerb } from "@sma1lboy/rove-api/cli/api/verbs.ts"
-import { CONTRIB_ENGINES } from "@sma1lboy/rove-core/engine/contrib-engines.ts"
-import { CONTRIB_ENGINE_IDS } from "@sma1lboy/rove-core/engine/mod-engine-ids.ts"
+import { VERB_LOADERS, loadVerb } from "@sma1lboy/rove-api/cli/api/verbs/verb-loader.ts"
+import { API_VERBS, findVerb } from "@sma1lboy/rove-api/cli/api/verbs/verbs.ts"
+import { CONTRIB_ENGINES } from "@sma1lboy/rove-core/engine/core/contrib-engines.ts"
+import { CONTRIB_ENGINE_IDS } from "@sma1lboy/rove-core/engine/routing/mod-engine-ids.ts"
 import { describe, expect, test } from "vitest"
 
 describe("lazy API verb loader", () => {

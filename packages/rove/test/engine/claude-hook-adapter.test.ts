@@ -4,7 +4,7 @@ import {
   mergeActivityHooks,
   mergeWorktreeSyncHook,
   removeWorktreeWatchHook,
-} from "@sma1lboy/rove-core/engine/claude-code-local/hook-adapter.ts"
+} from "@sma1lboy/rove-core/engine/adapters/claude-code-local/hook-adapter.ts"
 import { describe, expect, it } from "vitest"
 
 describe("buildClaudeHooks", () => {

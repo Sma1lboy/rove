@@ -1,7 +1,7 @@
-import { executeVerb } from "@sma1lboy/rove-api/cli/api/invoke.ts"
-import { REMOTE_CALLER } from "@sma1lboy/rove-api/cli/api/types.ts"
+import { executeVerb } from "@sma1lboy/rove-api/cli/api/runtime/invoke.ts"
+import { REMOTE_CALLER } from "@sma1lboy/rove-api/cli/api/verbs/types.ts"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import { ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { describe, expect, it, vi } from "vitest"
 
 function fakeClient() {

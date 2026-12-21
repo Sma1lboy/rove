@@ -4,7 +4,7 @@ import {
   type TerminalDefaultColors,
   formatDefaultColorReply,
   parseTerminalDefaultColors,
-} from "@sma1lboy/rove-daemon/daemon/terminal-colors"
+} from "@sma1lboy/rove-daemon/daemon/tasks/terminal-colors.ts"
 import type { Terminal as XtermHeadless } from "@xterm/headless"
 import type { CellPixelSize } from "../../lib/cell-pixel-size"
 import type { CursorPos, TerminalRow } from "./pty-types"

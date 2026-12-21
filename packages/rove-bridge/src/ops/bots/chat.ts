@@ -29,8 +29,16 @@ import {
   roveBotPrompt,
   updateBot,
 } from "@sma1lboy/rove-core/bots/store.ts"
-import { findClaudeBinary } from "@sma1lboy/rove-core/engine/claude-code-local/binary.ts"
-import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { findClaudeBinary } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/binary.ts"
+import { sessionProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { MAGPIE_ENGINE, type MagpieStatus, magpieStatus } from "@sma1lboy/rove-core/engine/core/magpie-bot.ts"
+import {
+  engineEntry,
+  headlessEngineIds,
+  protocolEntry,
+  supportsStructuredHistory,
+} from "@sma1lboy/rove-core/engine/core/registry.ts"
+import { slashCommands } from "@sma1lboy/rove-core/engine/core/slash-commands.ts"
 import { headlessModePath, keepMode } from "@sma1lboy/rove-core/engine/headless/kept-mode.ts"
 import {
   ASK_REPLIED,
@@ -40,21 +48,13 @@ import {
   readHeadlessLive,
   sendHeadlessControl,
 } from "@sma1lboy/rove-core/engine/headless/live.ts"
-import { MAGPIE_ENGINE, type MagpieStatus, magpieStatus } from "@sma1lboy/rove-core/engine/magpie-bot.ts"
-import {
-  engineEntry,
-  headlessEngineIds,
-  protocolEntry,
-  supportsStructuredHistory,
-} from "@sma1lboy/rove-core/engine/registry.ts"
-import { slashCommands } from "@sma1lboy/rove-core/engine/slash-commands.ts"
-import { type TranscriptOrigin, taskSessionId } from "@sma1lboy/rove-core/engine/task-transcript.ts"
+import { type TranscriptOrigin, taskSessionId } from "@sma1lboy/rove-core/engine/history/task-transcript.ts"
 import { isRemoteWorkspace } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/engine-tabs"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/stores/engine-tabs.ts"
 import { invalidateBotsCache } from "../../feeds/bot-cache.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import { flag, oneOf, optText, tabId, taskId, text } from "../args.ts"

@@ -5,8 +5,8 @@ import { join } from "node:path"
 import {
   claudeRemoteNotes,
   claudeRemoteWorkspaceArgv,
-} from "@sma1lboy/rove-core/engine/claude-code-local/remote-workspace.ts"
-import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session-launch.ts"
+} from "@sma1lboy/rove-core/engine/adapters/claude-code-local/remote-workspace.ts"
+import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
 import { addStaysHere } from "@sma1lboy/rove-core/machines/forward.ts"
 import { forwardPort, forwardedMcp } from "@sma1lboy/rove-core/machines/remote-mcp.ts"
 import {
@@ -21,8 +21,8 @@ import {
   rxScript,
 } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { RX_MARKER, windowsRxScript } from "@sma1lboy/rove-core/machines/windows-remote.ts"
-import { serializeTask } from "@sma1lboy/rove-daemon/daemon/serialize-task"
-import { computeRepoId } from "@sma1lboy/rove-daemon/repo-id"
+import { serializeTask } from "@sma1lboy/rove-daemon/daemon/tasks/serialize-task.ts"
+import { computeRepoId } from "@sma1lboy/rove-daemon/repo-id.ts"
 import { describe, expect, test } from "vitest"
 import {
   bashHookReply,

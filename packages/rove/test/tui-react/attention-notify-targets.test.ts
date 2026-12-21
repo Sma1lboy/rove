@@ -1,5 +1,5 @@
 import type { TaskEngineState } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { attentionEdges, attentionKindFor } from "@sma1lboy/rove-core/lib/notify-state.ts"
+import { attentionEdges, attentionKindFor } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 import { describe, expect, test } from "vitest"
 import { notifyTargetStates } from "../../src/tui-react/workspace/inbox/use-attention"
 

@@ -1,4 +1,4 @@
-import { statusDisposition } from "@sma1lboy/rove-daemon/daemon/status-disposition"
+import { statusDisposition } from "@sma1lboy/rove-daemon/daemon/activity/status-disposition.ts"
 import { describe, expect, test } from "vitest"
 
 describe("statusDisposition", () => {

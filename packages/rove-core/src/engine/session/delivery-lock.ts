@@ -1,6 +1,6 @@
 import path from "node:path"
 import { LockfileError, acquire, release } from "@sma1lboy/rove-core/orchestrator/index/lockfile.ts"
-import { defaultDeliveryLockDir } from "@sma1lboy/rove-daemon/daemon/paths"
+import { defaultDeliveryLockDir } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 
 const DELIVERY_LOCK_TIMEOUT_MS = 5_000
 const DELIVERY_LOCK_RETRY_MS = 20

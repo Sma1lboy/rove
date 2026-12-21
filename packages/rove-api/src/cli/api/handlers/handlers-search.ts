@@ -1,5 +1,5 @@
-import { PER_SESSION, type SearchResult, searchTasks } from "@sma1lboy/rove-core/engine/session-search.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { PER_SESSION, type SearchResult, searchTasks } from "@sma1lboy/rove-core/engine/history/session-search.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "../verbs/types.ts"
 import { daemonOf, repoFilter } from "./handler-helpers.ts"
 

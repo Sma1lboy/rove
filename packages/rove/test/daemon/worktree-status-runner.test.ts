@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process"
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { runGitStatus } from "@sma1lboy/rove-daemon/daemon/worktree-changes-collector"
+import { runGitStatus } from "@sma1lboy/rove-daemon/daemon/worktree/worktree-changes-collector.ts"
 import { expect, it } from "vitest"
 
 it("the extracted runner reads real status and drift, and degrades when the base ref is missing", async () => {

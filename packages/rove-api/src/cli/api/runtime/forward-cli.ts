@@ -1,4 +1,4 @@
-import type { ApiParams } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { ApiParams } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { readBatchSource } from "../handlers/batch-helpers.ts"
 import { REPEAT_SEP, VerbArgs } from "../verbs/flags.ts"
 import { ApiError, type Flags, type VerbSpec } from "../verbs/types.ts"

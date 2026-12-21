@@ -1,1 +1,1 @@
-export * from "@sma1lboy/rove-core/lib/fixture-core.ts"
+export * from "@sma1lboy/rove-core/lib/node/fixture-core.ts"
