@@ -813,3 +813,11 @@ Run 1 (patched) exited 0, nothing past tolerance: firstFrame 416.1, boot.ready 1
 **Why no attempt.** Unchanged since 12-09: every count above floor waits on an owner call — #2897's sidebar age (12-06), the `openTask` Enter in perf-measure (12-02), the keymap unmount fix as a hand PR (12-13; `useLayoutEffect` still absent from `tui-react/lib/keymap.ts`) — or on the tombstone-burst levers judged not worth a PR (12-08 a–c).
 
 **Sandbox:** as 12-19. `git submodule update --init --recursive` before `bun install --frozen-lockfile` (passed first try); `/tmp/pwshim/chromium_headless_shell-1243/chrome-headless-shell-linux64/` per-file symlinks of `/opt/pw-browsers/chromium_headless_shell-1243/chrome-linux/*` plus `chrome-headless-shell -> headless_shell` worked, and `-1228` as a dir symlink.
+
+## 2026-12-21 — notes, no attempt (main dc2b398)
+
+**No regression.** Two runs, both exit 1 on the idle burst only: idle commit.sidebar/root 8, frame 8, commit.workspace 3, stateNotify 4, stateListener 15 in both (#2897's seconds-precision sidebar age plus the tab tombstones, as 12-06 to 12-20). switch commit.root 5.9, workspace 5, sidebar 1.9, overlay 3, paintRow 1.6 / 1.2 with feed 0.5 / 0.2, spawns 0; typing at floor. typing.echo 130 → 42 / 48 ✓ and boot.ready 2474 → 1151 / 1173 ✓ are the fast sandbox; baseline not moved. 3 commits since 8ff1951; the only one under rove/src, rove-daemon or rove-core is #3754 (relay-paired machine keeps one connection), off the measured paths. No open `perf:` issues. Tonight's history line is run 2.
+
+**Why no attempt.** Unchanged since 12-09: every count above floor waits on an owner call — #2897's sidebar age (12-06), the `openTask` Enter in perf-measure (12-02), the keymap unmount fix as a hand PR (12-13; `useLayoutEffect` still absent from `tui-react/lib/keymap.ts`) — or on the tombstone-burst levers judged not worth a PR (12-08 a–c).
+
+**Sandbox:** as 12-20. `git submodule update --init --recursive`; `ELECTRON_SKIP_BINARY_DOWNLOAD=1 bun install --frozen-lockfile` passed first try; `/tmp/pwshim/chromium_headless_shell-{1228,1243}` dir symlinks → `/opt/pw-browsers/chromium_headless_shell-1243`.
