@@ -102,7 +102,6 @@ export function measureAlignment({ min, max, wide }: { min: number; max: number;
   for (const el of document.querySelectorAll("svg,img")) {
     if (!el.parentElement?.closest("svg")) add(el, "icon", el.getBoundingClientRect())
   }
-  // A bot's face is hidden from screen readers and its drawing overhangs its slot, so the slot is what lines up.
   for (const el of document.querySelectorAll("[data-bot-pose]")) add(el, "icon", el.getBoundingClientRect(), true)
   for (const el of document.querySelectorAll("span,i,div")) {
     if (el.childElementCount || el.textContent?.trim()) continue

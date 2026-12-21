@@ -61,6 +61,31 @@ function watchMotion(changed: () => void): () => void {
   return () => query.removeEventListener("change", changed)
 }
 const noWatch = (): (() => void) => () => {}
+
+const REST_MS = 2000
+let moving = false
+let rest: ReturnType<typeof setTimeout> | undefined
+const movers = new Set<() => void>()
+function moved(event: PointerEvent): void {
+  if (event.pointerType === "touch") return
+  clearTimeout(rest)
+  rest = setTimeout(() => {
+    moving = false
+    for (const tell of movers) tell()
+  }, REST_MS)
+  if (moving) return
+  moving = true
+  for (const tell of movers) tell()
+}
+function watchPointer(changed: () => void): () => void {
+  if (!movers.size) addEventListener("pointermove", moved, { passive: true })
+  movers.add(changed)
+  return () => {
+    movers.delete(changed)
+    if (!movers.size) removeEventListener("pointermove", moved)
+  }
+}
+const isMoving = (): boolean => moving
 const never = (): boolean => false
 
 const PlushFace = memo(function PlushFace(props: {
@@ -72,7 +97,8 @@ const PlushFace = memo(function PlushFace(props: {
 }) {
   const { pose, lively } = props
   const plush = plushOf(props.repo, props.look)
-  const follow = lively && pose === "idle" && typeof matchMedia === "function" && matchMedia("(pointer: fine)").matches
+  const follow =
+    useSyncExternalStore(lively ? watchPointer : noWatch, lively ? isMoving : never, never) && lively && pose === "idle"
   const reduced = useSyncExternalStore(typeof matchMedia === "function" ? watchMotion : noWatch, reducedMotion, never)
   return (
     <PlushBot
