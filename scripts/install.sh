@@ -127,7 +127,9 @@ if [ -n "$BUN_VERSION" ] && [ "$(version_older "$BUN_VERSION" "$MIN_BUN")" = "1"
   esac
 fi
 
-BUN_BIN_DIR="$(dirname "$BUN")"
+# Bun's global bin, which is ~/.bun/bin even when Bun came from Homebrew or npm.
+BUN_BIN_DIR="$("$BUN" pm bin -g 2>/dev/null || true)"
+[ -n "$BUN_BIN_DIR" ] || BUN_BIN_DIR="$(dirname "$BUN")"
 
 # 2. Install Rove.
 say "${BOLD}Installing ${PACKAGE}${VERSION:+@$VERSION}${RESET}"

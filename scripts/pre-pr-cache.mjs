@@ -42,6 +42,7 @@ export const SOURCE_EXTERNAL_INPUTS = {
 export const OWN_EXTERNAL_INPUTS = {
   rove: [
     "packages/rove-web/src/",
+    "scripts/install.sh",
     "scripts/update.sh",
     "scripts/throwaway-test-home.mjs",
     "packages/rove-harness/e2e/",
