@@ -32,7 +32,6 @@
     "./daemon/task-delta": "./src/daemon/tasks/task-delta.ts",
     "./daemon/row-status-store": "./src/daemon/stores/row-status-store.ts",
     "./daemon/frame-check": "./src/daemon/infra/frame-check.ts",
-    "./daemon/viewers": "./src/daemon/stores/viewers.ts",
     "./daemon/dispatch-ledger": "./src/daemon/stores/dispatch-ledger.ts",
     "./daemon/tabs-store": "./src/daemon/stores/tabs-store.ts",
     "./daemon/pty-data-migration": "./src/daemon/pty/pty-data-migration.ts",
@@ -68,7 +67,6 @@
     "./daemon/crash-log": "./src/daemon/infra/crash-log.ts",
     "./daemon/graphics-ids": "./src/daemon/infra/graphics-ids.ts",
     "./daemon/subscribe": "./src/daemon/runtime/subscribe.ts",
-    "./daemon/handlers-graphics": "./src/daemon/handlers/handlers-graphics.ts",
     "./daemon/collectors": "./src/daemon/runtime/collectors.ts",
     "./daemon/cwd-task": "./src/daemon/worktree/cwd-task.ts",
     "./daemon/engine-events-log": "./src/daemon/activity/engine-events-log.ts",
@@ -208,7 +206,6 @@
     "./gateway/config": "./src/gateway/config.ts",
     "./gateway/keychain": "./src/gateway/keychain.ts",
     "./gateway/translate": "./src/gateway/translate.ts",
-    "./gateway/router": "./src/gateway/router.ts",
     "./gateway/server": "./src/gateway/server.ts",
     "./gateway/controller": "./src/gateway/controller.ts",
     "./mcp/types": "./src/mcp/types.ts",
@@ -216,8 +213,7 @@
     "./mcp/token": "./src/mcp/token.ts",
     "./mcp/server": "./src/mcp/server.ts",
     "./mcp/controller": "./src/mcp/controller.ts",
-    "./daemon/handlers-mcp": "./src/daemon/handlers/handlers-mcp.ts",
-    "./daemon/serialized-task-shape": "./src/daemon/tasks/serialized-task-shape.ts"
+    "./*": "./src/*"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
