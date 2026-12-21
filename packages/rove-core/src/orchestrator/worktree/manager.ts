@@ -268,7 +268,6 @@ export class GitWorktreeManager implements WorktreeManager {
     }
   }
 
-  /** A parent with no tracked file makes the full scan report the parent itself, so only the full scan may judge it. */
   private async onlyRegenerable(exec: ExecHost, worktreePath: string, ignored: readonly string[]): Promise<boolean> {
     const regenerable = regenerableDirNames(exec, worktreePath, this.cloneDeps(exec))
     if (!ignored.every((p) => p.endsWith("/") && regenerable.includes(path.posix.basename(p)))) return false

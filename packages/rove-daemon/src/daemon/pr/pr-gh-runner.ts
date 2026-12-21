@@ -138,7 +138,6 @@ type RepoRemote = { readonly slug?: string; readonly none?: boolean }
 
 interface OpenPrLookup {
   readonly remoteOf: (worktreePath: string) => Promise<RepoRemote>
-  /** `null`: the repo's open list is complete and has no match. `undefined`: the list could not say. */
   readonly find: (
     slug: string,
     cwd: string,
@@ -374,7 +373,6 @@ function remoteConfig(cwd: string): Promise<string | undefined> {
       gitBinary(),
       ["config", "--get-regexp", "^remote\\..*\\.(url|gh-resolved)$"],
       { cwd, timeout: PR_VIEW_TIMEOUT_MS },
-      // git exits 1 when no key matches: the repo has no remote.
       (err, stdout) => resolve(err ? (err.code === 1 ? "" : undefined) : String(stdout)),
     )
   })

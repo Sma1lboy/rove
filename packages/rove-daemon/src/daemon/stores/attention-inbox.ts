@@ -352,7 +352,6 @@ export class AttentionInboxStore {
     })
   }
 
-  /** Operations that arrive while a write is in flight share the next one, each seeing the result of those before it. */
   private enqueue<T>(operation: () => Promise<T>): Promise<T> {
     const done = new Promise<T>((resolve, reject) => {
       this.waiting.push({ run: operation, resolve: resolve as (value: unknown) => void, reject })

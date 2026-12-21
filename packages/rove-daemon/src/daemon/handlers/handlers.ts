@@ -119,7 +119,6 @@ export interface DaemonHandlerContext {
     import("../../mods/runtime.ts").ModRuntime,
     "handleEngineReport" | "handleUiReport" | "pressMod" | "submitMod"
   >
-  /** Work a reply does not wait for; shutdown still does. */
   readonly track?: (work: Promise<void>) => void
   readonly daemon: {
     readonly startedAt: Date
@@ -298,7 +297,6 @@ const DEBUG_INSPECT_HANDLER: DaemonRequestHandler = {
   },
 }
 
-// A cached probe answers after one `stat`; past this it is starting the engine's CLI, which takes seconds.
 const CACHED_PROBE_MS = 25
 
 async function settlesWithin(work: Promise<void>, ms: number): Promise<boolean> {
@@ -325,7 +323,6 @@ const ENGINE_CONTEXT_USAGE_HANDLER: DaemonRequestHandler = {
       (typeof row?.sessionId === "string" && row.sessionId ? row.sessionId : undefined)
     if (!vendor || !sessionId) return { usage: null }
     const probe = payload.probe === true ? ctx.runtime.probeEngineContext?.(vendor, sessionId, taskId) : undefined
-    // Only a caller that says it will ask again gets an early answer; older ones still wait for the breakdown.
     const early = payload.background === true
     const probing = probe !== undefined && early && !(await settlesWithin(probe, CACHED_PROBE_MS))
     if (!early) await probe

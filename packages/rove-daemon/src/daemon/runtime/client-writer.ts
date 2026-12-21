@@ -14,7 +14,6 @@ export interface ClientWriterOptions {
 }
 
 export const DEFAULT_WRITE_HIGH_WATER_MARK = 8 * 1024 * 1024
-/** Replies are bounded by what the client itself asked for, and one task list alone can be several MiB. */
 export const REPLY_HIGH_WATER_FACTOR = 8
 const DELTA_BACKLOG_FRACTION = 1 / 8
 
@@ -74,7 +73,6 @@ export class ClientWriter {
     this.enqueue(line, replaceKey, replaceKey !== null ? "snapshot" : reply ? "reply" : "event")
   }
 
-  /** Deltas only make sense in full sequence: a backlog too long to keep becomes one snapshot, never a gap. */
   writeDelta(line: string, snapshotKey: string, snapshot: () => string): void {
     if (!this.paused) {
       this.send(line)

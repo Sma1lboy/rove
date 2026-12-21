@@ -17,7 +17,6 @@ export const keptMeter = (at: string) => keptEntries<Kept>(KEPT_KEY).find((kept)
 const detailed = (meter: ContextMeter | null) => (meter?.rows.filter((row) => row.share !== undefined).length ?? 0) > 1
 
 const PROBE_RECHECK_MS = 2_000
-/** Past the daemon's own 30s limit on a probe. */
 const PROBE_RECHECKS = 20
 
 function pageShown(): Promise<void> {
@@ -32,7 +31,6 @@ function pageShown(): Promise<void> {
   })
 }
 
-/** The daemon answers at once and works the breakdown out behind it: ask again, while the page shows, until it is in. */
 export async function probedMeter(
   model: AppModel,
   at: { readonly taskId: string; readonly tabId: string },
@@ -55,7 +53,6 @@ export async function probedMeter(
   return meter
 }
 
-/** A reading without the breakdown (the probe failed, or is not in yet) never takes a kept breakdown away. */
 export const losesBreakdown = (next: ContextMeter | null, kept: ContextMeter | null | undefined): boolean =>
   !detailed(next) && detailed(kept ?? null)
 

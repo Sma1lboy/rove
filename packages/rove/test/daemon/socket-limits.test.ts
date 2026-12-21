@@ -71,7 +71,7 @@ it("the daemon disconnects a stalled reader whose queued RPC responses exceed th
   })
   const slow = await h.rawSocket()
   slow.socket.pause()
-  for (let i = 0; i < 20; i++) slow.request("task.list", {}, `rpc-${i}`)
+  for (let i = 0; i < 80; i++) slow.request("task.list", {}, `rpc-${i}`)
   expect(await waitFor(() => h?.server.clients.size === 0, 3000)).toBe(true)
   const healthy = h.client()
   await expect(healthy.request("daemon.status")).resolves.toBeDefined()
