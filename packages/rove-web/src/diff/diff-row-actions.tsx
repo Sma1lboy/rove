@@ -1,8 +1,8 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { t } from "../i18n/index.ts"
 import type { Note } from "../review/review-notes.ts"
-import { Button } from "../ui/button.tsx"
-import { DIFF_NOTE_TEXT, OLD_GUTTER, diffRowClass } from "../ui/diff-row.ts"
-import { Mark } from "../ui/glyph.tsx"
+import { DIFF_NOTE_TEXT, OLD_GUTTER, diffRowClass } from "../ui/review/diff-row.ts"
 
 export function DiffRowActions(props: {
   showRange: boolean

@@ -1,3 +1,5 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import { type ReactNode, useEffect, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { dayClock } from "../lib/when.ts"
@@ -6,9 +8,7 @@ import { useStore } from "../store.ts"
 import { MarkdownView } from "../transcript/markdown-view.tsx"
 import { ImageRef } from "../transcript/transcript-image.tsx"
 import { toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { errorText } from "../ui/dialogs.tsx"
-import * as s from "../ui/transcript.ts"
+import * as s from "../ui/chat/transcript.ts"
 import { ChannelMark } from "./channel-mark.tsx"
 
 interface Message {

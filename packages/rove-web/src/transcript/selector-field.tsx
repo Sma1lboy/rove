@@ -1,5 +1,5 @@
 import type { KeyboardEvent, ReactNode, Ref } from "react"
-import { KB_GROUP } from "../ui/kanban.ts"
+import { KB_GROUP } from "../ui/pages/kanban.ts"
 
 const ROLE = { choice: "radiogroup", list: "listbox", cells: "group" } as const
 

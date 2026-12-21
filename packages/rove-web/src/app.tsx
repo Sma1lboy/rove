@@ -84,9 +84,9 @@ import {
   settingsAt,
   startNewUngrouped,
 } from "./ui.ts"
-import { PhoneBarHost } from "./ui/phone.tsx"
-import { APP_SHELL, RAIL_PEEK_EDGE, appClass } from "./ui/shell.ts"
-import { tpShellClass } from "./ui/theme-package.ts"
+import { tpShellClass } from "./ui/pages/theme-package.ts"
+import { PhoneBarHost } from "./ui/phone/phone.tsx"
+import { APP_SHELL, RAIL_PEEK_EDGE, appClass } from "./ui/shell/shell.ts"
 import { followIosWidgets } from "./widgets/widget-feed.ts"
 
 export function App({ model }: { model: AppModel }) {

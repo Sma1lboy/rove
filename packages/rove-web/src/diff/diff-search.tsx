@@ -1,10 +1,10 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { TextField } from "@sma1lboy/rove-ui/text-field.tsx"
 import { type KeyboardEvent, useMemo, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { isTouch } from "../keys/key-hints.ts"
 import { composing } from "../terminal/composer/ime.ts"
-import { Button } from "../ui/button.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { TextField } from "../ui/text-field.tsx"
 import { searchHits } from "./diff-paint.ts"
 import type { DiffRow } from "./diff.ts"
 

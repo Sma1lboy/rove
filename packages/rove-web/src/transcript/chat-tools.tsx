@@ -1,3 +1,5 @@
+import { ChatChip, ContextRing, PickerMenu, QueueRows, pickerOptionId } from "@sma1lboy/rove-ui/chat-composer.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { type KeyboardEvent, type RefObject, useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
@@ -11,8 +13,6 @@ import { useSelector, useStore } from "../store.ts"
 import { composing } from "../terminal/composer/ime.ts"
 import { streamKey } from "../terminal/term-contract.ts"
 import { toast } from "../ui.ts"
-import { ChatChip, ContextRing, PickerMenu, QueueRows, pickerOptionId } from "../ui/chat-composer.tsx"
-import { Icon } from "../ui/icon.tsx"
 import { ChatEngineChip } from "./chat-engine-chip.tsx"
 import {
   type PickerCommand,

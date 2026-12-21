@@ -1,7 +1,7 @@
 import type { GroupMember, GroupTurn } from "@sma1lboy/rove-core/bots/group.ts"
 import type { ReactNode } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { CHAT_DAY } from "../ui/transcript.ts"
+import { CHAT_DAY } from "../ui/chat/transcript.ts"
 import { type GroupMsg, dayLine, joinsPrevious, judgeFailures, sameDay, turnMessages } from "./bot-group-messages.ts"
 import { TookNote } from "./bot-group-offer.tsx"
 import { JudgeNote, Row, type StreamActions, type StreamCounts, TurnNote } from "./bot-group-turn.tsx"

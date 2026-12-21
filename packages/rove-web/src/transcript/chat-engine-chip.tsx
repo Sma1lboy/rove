@@ -1,3 +1,8 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { CHAT_ENGINE_COMPACT, CHAT_ENGINE_FULL, CHAT_ENGINE_TEXT } from "@sma1lboy/rove-ui/chat-composer.tsx"
+import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
+import { CLIP, DIM, RULE, rowClass } from "@sma1lboy/rove-ui/popover-recipes.ts"
+import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
 import { useEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import {
@@ -20,12 +25,8 @@ import { type Choice, modelChipLabel, offeredEngines } from "../new-session/new-
 import type { EngineChoice } from "../sessions/task-dialogs.tsx"
 import { tc } from "../shell/tui-copy.ts"
 import { toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { CHAT_ENGINE_COMPACT, CHAT_ENGINE_FULL, CHAT_ENGINE_TEXT } from "../ui/chat-composer.tsx"
-import { Chevron } from "../ui/chevron.tsx"
-import { CLIP, DIM, MENU_NOTE, RULE, SUBMENU_DIM, rowClass } from "../ui/composer.ts"
-import { EngineIcon, type EngineIconData } from "../ui/engine-icon.tsx"
-import { Switch } from "../ui/switch.tsx"
+import { EngineIcon, type EngineIconData } from "../ui/brand/engine-icon.tsx"
+import { MENU_NOTE, SUBMENU_DIM } from "../ui/chat/composer.ts"
 import { liveKey } from "./headless-live.ts"
 import { useEngineTab } from "./screen-chat.ts"
 

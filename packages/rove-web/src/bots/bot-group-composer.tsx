@@ -10,6 +10,10 @@ import {
   type GroupThread,
   groupBusy,
 } from "@sma1lboy/rove-core/bots/group.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { ChatChip, QueueRows, SendOrStop, chatTool } from "@sma1lboy/rove-ui/chat-composer.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { type RefObject, useRef, useState, useSyncExternalStore } from "react"
 import { BotAvatar } from "../bot-avatar.tsx"
 import { t } from "../i18n/index.ts"
@@ -27,13 +31,9 @@ import {
 import { useChatPicker } from "../transcript/chat-tools.tsx"
 import { usePromptField } from "../transcript/prompt-field.ts"
 import { toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { ChatChip, QueueRows, SendOrStop, chatTool } from "../ui/chat-composer.tsx"
-import { ErrorLine } from "../ui/error-line.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { StatusGlyph } from "../ui/status-orb.tsx"
-import { COMPOSER_LAYER, ClipGlyph, TermComposerBar } from "../ui/term-composer.tsx"
-import { HINT } from "../ui/text.ts"
+import { COMPOSER_LAYER, ClipGlyph, TermComposerBar } from "../ui/chat/term-composer.tsx"
+import { HINT } from "../ui/controls/text.ts"
+import { StatusGlyph } from "../ui/status/status-orb.tsx"
 import { type GroupMsg, typing } from "./bot-group-messages.ts"
 
 const MENU_FACE = "block size-5 flex-none object-contain text-muted-foreground"

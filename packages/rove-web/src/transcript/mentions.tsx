@@ -1,3 +1,6 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import type { ReactNode } from "react"
 import type { GateRow, TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { botById } from "../bots/bots.ts"
@@ -9,12 +12,9 @@ import { prEntries, prRepo } from "../review/pr-chip.tsx"
 import { followLinkTo } from "../shell/nav-history.ts"
 import { openClaimDialog } from "../shell/open-actions.ts"
 import { toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { writeClipboard } from "../ui/copy-button.tsx"
-import { Mark } from "../ui/glyph.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { PR_LIST_GLYPH } from "../ui/rail.ts"
-import { SessionPill } from "../ui/session-pill.tsx"
+import { SessionPill } from "../ui/chat/session-pill.tsx"
+import { writeClipboard } from "../ui/controls/copy-button.tsx"
+import { PR_LIST_GLYPH } from "../ui/rail/rail.ts"
 
 export interface MentionScope {
   readonly rows: TasksPayload | null

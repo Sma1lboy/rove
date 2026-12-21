@@ -1,4 +1,14 @@
 import { en as modsEn, zh as modsZh } from "@sma1lboy/rove-core/i18n/messages/mods.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { CardHead } from "@sma1lboy/rove-ui/card-head.tsx"
+import { codeText } from "@sma1lboy/rove-ui/code-text.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { PHONE_ROW, PhoneGroup } from "@sma1lboy/rove-ui/phone.tsx"
+import { TOOLBAR_HEIGHT } from "@sma1lboy/rove-ui/recipes.ts"
+import { SHEET_LIST, SHEET_SEP, Sheet, SheetRow } from "@sma1lboy/rove-ui/sheet.tsx"
+import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
+import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
+import { Tabs } from "@sma1lboy/rove-ui/tabs.tsx"
 import { useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
@@ -7,19 +17,11 @@ import { type ModRow, askRemove, setModEnabled, useBuiltinMods } from "../settin
 import { useNarrow } from "../shell/layout.ts"
 import { openSettings } from "../shell/lazy-views.tsx"
 import { dialog, openMenu, page } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { codeText } from "../ui/code-text.tsx"
-import { ConnectorHead } from "../ui/connector-head.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { MODS_MANAGER, MOD_CARD_META, MOD_GRID, MOD_GROUP, MOD_GROUP_LABEL } from "../ui/mods.ts"
-import { PAGE_SCROLL, PAGE_TITLE, PG_SUB, PG_TOP } from "../ui/page.ts"
-import { PHONE_ROW, PhoneGroup, PhonePage } from "../ui/phone.tsx"
-import { bentoCardClass } from "../ui/settings.ts"
-import { SHEET_LIST, SHEET_SEP, Sheet, SheetRow } from "../ui/sheet.tsx"
-import { SectionPending, staleClass } from "../ui/stale.tsx"
-import { Switch } from "../ui/switch.tsx"
-import { Tabs } from "../ui/tabs.tsx"
-import { TOOLBAR_HEIGHT } from "../ui/toolbar.ts"
+import { SectionPending } from "../ui/controls/stale.tsx"
+import { MODS_MANAGER, MOD_CARD_META, MOD_GRID, MOD_GROUP, MOD_GROUP_LABEL } from "../ui/pages/mods.ts"
+import { bentoCardClass } from "../ui/pages/settings.ts"
+import { PhonePage } from "../ui/phone/phone.tsx"
+import { PAGE_SCROLL, PAGE_TITLE, PG_SUB, PG_TOP } from "../ui/shell/page.ts"
 import { hasIosWidgets } from "../widgets/widget-feed.ts"
 import { WidgetsDialog } from "../widgets/widgets-section.tsx"
 import {
@@ -283,13 +285,13 @@ export function ModsManager({ model }: { model: AppModel }) {
         <List model={model} mods={mods} stale={stale} builtin={builtin} reload={reload} />
         {!hasFlow(mods) && (
           <div className={bentoCardClass()} data-try-mod="flow">
-            <ConnectorHead
+            <CardHead
               mark={<ModMark name="GitHub Flow" glyph="brand-github" />}
               name="GitHub Flow"
               note={t("mods.manage.flowTry")}
             >
               <Button onClick={() => feature("flow")}>{t("mods.manage.preview")}</Button>
-            </ConnectorHead>
+            </CardHead>
           </div>
         )}
         <InstallFromGithub model={model} onDone={reload} />

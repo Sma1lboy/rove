@@ -1,3 +1,6 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { useGrow } from "@sma1lboy/rove-ui/grow.ts"
+import { FORM_HEIGHT } from "@sma1lboy/rove-ui/recipes.ts"
 import { type ReactNode, type Ref, useEffect, useRef, useState } from "react"
 import { isBot } from "../bots/bots.ts"
 import { primaryModifier } from "../browser/desktop-browser.ts"
@@ -12,11 +15,9 @@ import { AttachPicker, AttachmentThumbs, useAttachments, withRefs } from "../tra
 import { HandoffEngineChip } from "../transcript/chat-engine-chip.tsx"
 import { usePromptField } from "../transcript/prompt-field.ts"
 import { type HandoffSource, type NewSessionStart, finishAction, newSession, temporarySession } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import * as C from "../ui/composer.ts"
-import { useGrow, useKeyboardScroll } from "../ui/grow.ts"
-import { ClipGlyph } from "../ui/term-composer.tsx"
-import { FORM_HEIGHT } from "../ui/toolbar.ts"
+import * as C from "../ui/chat/composer.ts"
+import { ClipGlyph } from "../ui/chat/term-composer.tsx"
+import { useKeyboardScroll } from "../ui/controls/grow.ts"
 import { modelChoices } from "./new-session.ts"
 
 export function useFallbackRepo(model: AppModel) {

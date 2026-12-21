@@ -1,12 +1,13 @@
 import { handoffOf } from "@sma1lboy/rove-client/lib/inbox.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { Arrive, Swap } from "@sma1lboy/rove-ui/motion.tsx"
 import { useEffect, useRef, useState } from "react"
 import type { GateRow } from "rove-bridge/protocol"
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
 import { MENU_KEYS } from "../terminal/term-keys.ts"
-import { Button } from "../ui/button.tsx"
-import { Icon } from "../ui/icon.tsx"
 import {
   PEEK,
   PEEK_CHOICES,
@@ -19,9 +20,8 @@ import {
   PEEK_QUESTION,
   PEEK_REPLY,
   PEEK_TAIL,
-} from "../ui/inbox-peek.ts"
-import { Arrive, Swap } from "../ui/motion.tsx"
-import { TONE } from "../ui/tone.ts"
+} from "../ui/pages/inbox-peek.ts"
+import { TONE } from "../ui/status/tone.ts"
 import { GateChoices, GateStepTabs, useGateSteps } from "./gate-asks.tsx"
 import { pressKeys, readTail, sendReply } from "./inbox-peek.ts"
 import { PEEK_LINES, type PeekTail, nextPeekTail } from "./inbox.ts"

@@ -1,6 +1,6 @@
 # Rove
 
-Local-first TUI for parallel AI coding sessions with git worktrees and local engine CLIs. A Session is one conversation in a Workspace (code/CLI still say Task and repo/project; [CONCEPTS](docs/CONCEPTS.md)). Bun monorepo under `packages/`; bare `src/…`/`test/…` mean `packages/rove/`.
+Local-first TUI for parallel AI coding sessions with git worktrees and local engine CLIs. A Session is one conversation in a Workspace (code/CLI still say Task and repo/project; [CONCEPTS](docs/CONCEPTS.md)). Bun monorepo under `packages/` ([where](docs/agents/where-to-look.md)); bare `src/…`/`test/…` mean `packages/rove/`.
 
 **`bun run pre-pr -- --body-file <body>` is the gate.** Failures say what to fix; wrong runner says which to use. This file holds only what no check sees.
 

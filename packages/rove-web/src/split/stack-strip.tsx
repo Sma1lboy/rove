@@ -1,3 +1,5 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { type ReactNode, useEffect, useRef } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t, useLocale } from "../i18n/index.ts"
@@ -5,10 +7,8 @@ import type { AppModel } from "../model.ts"
 import { landFlow } from "../sessions/task-flows.tsx"
 import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
-import { Button } from "../ui/button.tsx"
-import { Mark } from "../ui/glyph.tsx"
-import { PhoneStackLine } from "../ui/phone-stack-line.tsx"
-import { SessionPill } from "../ui/session-pill.tsx"
+import { SessionPill } from "../ui/chat/session-pill.tsx"
+import { PhoneStackLine } from "../ui/phone/phone-stack-line.tsx"
 import { type Stack, bottomUnmerged, isMerged, stackOf } from "./stack-data.ts"
 
 export function StackStrip({ model, taskId }: { model: AppModel; taskId: string }) {

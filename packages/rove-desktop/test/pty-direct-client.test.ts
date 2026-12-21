@@ -3,8 +3,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { type Server, type Socket, createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { streamKeyOf } from "../src/ghostty-types"
-import { PtyDirectClient, resolvePtyHostSocketPath } from "../src/pty-direct-client"
+import { streamKeyOf } from "../src/ghostty/ghostty-types"
+import { PtyDirectClient, resolvePtyHostSocketPath } from "../src/ghostty/pty-direct-client"
 
 const dirs: string[] = []
 const servers: Server[] = []

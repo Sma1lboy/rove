@@ -16,7 +16,7 @@ import {
   KB_CARD_ID,
   kbCardClass,
   kbCardTitleClass,
-} from "../ui/kanban.ts"
+} from "../ui/pages/kanban.ts"
 import type { EngineOption, Issue } from "./kanban-drawer.tsx"
 
 export interface Board {

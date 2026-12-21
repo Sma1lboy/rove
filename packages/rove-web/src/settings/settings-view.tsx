@@ -1,3 +1,7 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { PhoneBar } from "@sma1lboy/rove-ui/phone.tsx"
+import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
@@ -16,9 +20,6 @@ import { narrowPane, useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { composing } from "../terminal/composer/ime.ts"
 import { closeDialog, settingsAt } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { Mark } from "../ui/glyph.tsx"
-import { PhoneBar } from "../ui/phone.tsx"
 import {
   SETTINGS_BODY,
   SETTINGS_CLOSE,
@@ -31,8 +32,7 @@ import {
   SETTINGS_TITLE,
   SETTINGS_USAGE_CARD,
   settingsPageClass,
-} from "../ui/settings.ts"
-import { staleClass } from "../ui/stale.tsx"
+} from "../ui/pages/settings.ts"
 import { UsageChips } from "../usage/usage-view.tsx"
 import { VoiceSection } from "../voice/settings-voice.tsx"
 import { WidgetsSection } from "../widgets/widgets-section.tsx"

@@ -6,15 +6,15 @@ import type { AppModel } from "../model.ts"
 import { statusMark } from "../rail/rail-glyphs.ts"
 import { useEngineIcons } from "../sessions/engine-icons.ts"
 import { useStatusMarkStyle } from "../shell/status-mark.ts"
-import { EngineIcon } from "../ui/engine-icon.tsx"
-import { ROW_TITLE_RAIL, ROW_TITLE_RUNNING } from "../ui/row.ts"
+import { EngineIcon } from "../ui/brand/engine-icon.tsx"
 import {
   SETTINGS_FONT_SAMPLE_MONO,
   SETTINGS_FONT_SAMPLE_UI,
   SETTINGS_SAMPLE_ROW,
   SETTINGS_SAMPLE_ROWS,
-} from "../ui/settings.ts"
-import { StatusGlyph } from "../ui/status-orb.tsx"
+} from "../ui/pages/settings.ts"
+import { ROW_TITLE_RAIL, ROW_TITLE_RUNNING } from "../ui/rail/row.ts"
+import { StatusGlyph } from "../ui/status/status-orb.tsx"
 import { monoFontStack, sansFontStack } from "./prefs-theme.ts"
 
 const SAMPLES: readonly { readonly label: string; readonly status: RowStatus }[] = [

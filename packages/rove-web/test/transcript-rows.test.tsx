@@ -1,10 +1,10 @@
 import { afterAll, beforeEach, expect, test } from "bun:test"
+import { CHAT_FOLD_BODY, CHAT_ROW, CHAT_ROW_LEAD } from "@sma1lboy/rove-ui/chat-row.tsx"
 import { renderToStaticMarkup } from "react-dom/server"
 import { locale } from "../src/i18n/index.ts"
 import { LiveStatus, ScreenBlocks } from "../src/transcript/screen-chat-view.tsx"
 import type { Entry, ToolLine } from "../src/transcript/transcript-data.ts"
 import { NoticeRow, Thinking, ToolRow } from "../src/transcript/transcript-parts.tsx"
-import * as s from "../src/ui/transcript.ts"
 
 const prevWindow = Object.getOwnPropertyDescriptor(globalThis, "window")
 const fakeWindow = { matchMedia: () => ({ matches: false }), setTimeout, clearTimeout }
@@ -61,9 +61,9 @@ test("expandable notices, expandable tool calls, thinking and live notes share o
     for (const html of [noticeHtml, toolHtml, thinkingHtml, liveNoteHtml]) {
       expect(html).toContain('data-row-lead="fold"')
       expect(html).toContain("data-fold-chevron")
-      expect(html).toContain(s.CHAT_ROW_LEAD)
-      expect(html).toContain(s.CHAT_ROW)
-      expect(html).toContain(s.CHAT_FOLD_BODY)
+      expect(html).toContain(CHAT_ROW_LEAD)
+      expect(html).toContain(CHAT_ROW)
+      expect(html).toContain(CHAT_FOLD_BODY)
       expect(html).not.toContain("w-1.5")
       expect(html).not.toContain("group-open/fold")
     }
@@ -95,8 +95,8 @@ test("static, running and live-status rows share the same leading slot width and
   )
 
   for (const html of [runningToolHtml, doneToolHtml, failedToolHtml, liveStatusHtml, liveToolHtml]) {
-    expect(html).toContain(s.CHAT_ROW_LEAD)
-    expect(html).toContain(s.CHAT_ROW)
+    expect(html).toContain(CHAT_ROW_LEAD)
+    expect(html).toContain(CHAT_ROW)
     expect(html).not.toContain("font-sans")
     expect(html).not.toContain("text-body")
   }

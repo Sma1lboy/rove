@@ -1,4 +1,6 @@
 import { matchBranch } from "@sma1lboy/rove-core/lib/branch-match.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { useEffect, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { requestRemembered } from "../lib/remembered.ts"
@@ -7,8 +9,6 @@ import type { AppModel } from "../model.ts"
 import type { DiffScope } from "../panels/panel-model.ts"
 import { SuggestField, type Suggestion } from "../transcript/suggest-field.tsx"
 import { menu } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { Mark } from "../ui/glyph.tsx"
 
 interface Refs {
   readonly branches: readonly string[]

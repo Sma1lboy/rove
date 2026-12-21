@@ -1,11 +1,11 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import { useState } from "react"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { Button } from "../ui/button.tsx"
-import { errorText } from "../ui/dialogs.tsx"
-import { Dots } from "../ui/dots.tsx"
-import { FIELD, FIELD_LABEL } from "../ui/form.ts"
-import { PAIR_SHORT_CODE } from "../ui/pairing.ts"
+import { FIELD, FIELD_LABEL } from "../ui/controls/form.ts"
+import { PAIR_SHORT_CODE } from "../ui/pages/pairing.ts"
 
 interface Pairing {
   readonly code?: string

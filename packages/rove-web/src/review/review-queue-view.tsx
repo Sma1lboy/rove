@@ -1,4 +1,7 @@
 import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { codeText } from "@sma1lboy/rove-ui/code-text.tsx"
+import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useRef, useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { recall, remember, replyAge, requestRemembered } from "../lib/remembered.ts"
@@ -7,8 +10,8 @@ import { errorMessage, usePageFocus, usePageKeys } from "../mods/pages-kit.ts"
 import { SourceSwitch } from "../rail/source-switch.tsx"
 import { useNarrow } from "../shell/layout.ts"
 import { openNewSessionFrom, page, toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { codeText } from "../ui/code-text.tsx"
+import { Pending } from "../ui/controls/stale.tsx"
+import { PhonePage } from "../ui/phone/phone.tsx"
 import {
   PAGE_SCROLL,
   PAGE_TITLE,
@@ -22,9 +25,7 @@ import {
   SOURCE_TOP,
   pgRowClass,
   pgRowNameClass,
-} from "../ui/page.ts"
-import { PhonePage } from "../ui/phone.tsx"
-import { Pending, staleClass } from "../ui/stale.tsx"
+} from "../ui/shell/page.ts"
 import { type ReviewPr, type ReviewQueueReply, reviewSeed } from "./review-queue.ts"
 
 const CHECKS = {

@@ -4,8 +4,8 @@ import { dayClock } from "../../lib/when.ts"
 import type { AppModel } from "../../model.ts"
 import { ChoiceMenu } from "../../new-session/new-session-menus.tsx"
 import { dialog, toast } from "../../ui.ts"
-import { MENU_NOTE } from "../../ui/composer.ts"
-import { ConfirmDialog } from "../../ui/dialogs.tsx"
+import { MENU_NOTE } from "../../ui/chat/composer.ts"
+import { ConfirmDialog } from "../../ui/controls/dialogs.tsx"
 
 interface Target {
   readonly taskId: string

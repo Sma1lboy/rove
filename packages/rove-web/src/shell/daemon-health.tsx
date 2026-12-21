@@ -4,7 +4,7 @@ import { t } from "../i18n/index.ts"
 import { everyVisible } from "../lib/every-visible.ts"
 import { createStore } from "../store.ts"
 import { dialog, toast } from "../ui.ts"
-import { ConfirmDialog } from "../ui/dialogs.tsx"
+import { ConfirmDialog } from "../ui/controls/dialogs.tsx"
 import { scheduleIdle } from "./boot/boot-cache.ts"
 import { tc } from "./tui-copy.ts"
 

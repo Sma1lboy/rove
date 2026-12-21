@@ -1,10 +1,10 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { useEffect, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { compactAge } from "../inbox/inbox.ts"
 import { type Hit, type HitState, type Reply, hitSearch } from "../lib/search-hits.ts"
 import type { AppModel } from "../model.ts"
-import { Button } from "../ui/button.tsx"
-import * as s from "../ui/search.ts"
+import * as s from "../ui/shell/search.ts"
 
 export function useConversationHits(model: AppModel, query: string): HitState {
   const [state, setState] = useState<HitState>({ kind: "idle" })

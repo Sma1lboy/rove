@@ -1,5 +1,5 @@
 import { BuiltFaceEyes } from "../bot-avatar-art.tsx"
-import { BOT_FACE_HANDS, BOT_MESSENGER_PIN, BOT_MESSENGER_WAVE, botMessengerHead, botMitten } from "../ui/bot.ts"
+import { BOT_FACE_HANDS, BOT_MESSENGER_PIN, BOT_MESSENGER_WAVE, botMessengerHead, botMitten } from "../ui/chat/bot.ts"
 import type { EyePairGaze } from "./bot-eye-gaze.ts"
 import type { BotAction } from "./bots.ts"
 

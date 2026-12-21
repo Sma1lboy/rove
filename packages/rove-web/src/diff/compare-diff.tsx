@@ -1,14 +1,22 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useMemo, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { type Loaded, load } from "../sessions/preview-load.ts"
-import { Button } from "../ui/button.tsx"
-import { Chip } from "../ui/chip.tsx"
-import { CMP_DIFF, CMP_DIFF_FILE, CMP_DIFF_NAME } from "../ui/compare.ts"
-import { DIFF_FILE_NAME, DIFF_GUTTER, OLD_GUTTER, diffCodeClass, diffRowClass, diffSignClass } from "../ui/diff-row.ts"
-import { Pending, staleClass } from "../ui/stale.tsx"
-import { PLACEHOLDER_LINE } from "../ui/text.ts"
+import { Chip } from "../ui/controls/chip.tsx"
+import { Pending } from "../ui/controls/stale.tsx"
+import { PLACEHOLDER_LINE } from "../ui/controls/text.ts"
+import { CMP_DIFF, CMP_DIFF_FILE, CMP_DIFF_NAME } from "../ui/review/compare.ts"
+import {
+  DIFF_FILE_NAME,
+  DIFF_GUTTER,
+  OLD_GUTTER,
+  diffCodeClass,
+  diffRowClass,
+  diffSignClass,
+} from "../ui/review/diff-row.ts"
 import { type DiffRow, fileStats } from "./diff.ts"
 
 const MAX_ROWS = 400

@@ -1,10 +1,10 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { ACTIONS, DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { setPref } from "../settings/prefs.ts"
 import { closeDialog } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { DialogShell } from "../ui/dialogs.tsx"
-import { DIALOG_BODY } from "../ui/overlay.ts"
+import { DialogShell } from "../ui/controls/dialogs.tsx"
 import {
   TERM_MODAL_BAR_HIGH,
   TERM_MODAL_BAR_LOW,
@@ -23,8 +23,7 @@ import {
   TERM_MODAL_SCREEN,
   TERM_MODAL_TAG,
   TERM_MODAL_TAG_NEW,
-} from "../ui/term-engine-modal.ts"
-import { ACTIONS } from "../ui/text.ts"
+} from "../ui/pages/term-engine-modal.ts"
 
 const OLD_LOAD_BARS = [
   { id: "o1", cls: TERM_MODAL_BAR_MID },

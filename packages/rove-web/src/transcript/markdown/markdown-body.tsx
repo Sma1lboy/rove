@@ -2,8 +2,8 @@ import type { CardKind } from "@sma1lboy/rove-core/cards/cards.ts"
 import { Children, type MouseEvent, type ReactNode, createContext, useSyncExternalStore } from "react"
 import { isLoopbackHost } from "../../browser/browser-url.ts"
 import { openActiveBrowser } from "../../panels/panel-state.ts"
-import { SEARCH_MARK } from "../../ui/search.ts"
-import * as s from "../../ui/transcript.ts"
+import * as s from "../../ui/chat/transcript.ts"
+import { SEARCH_MARK } from "../../ui/shell/search.ts"
 
 export type CardRenderer = (kind: CardKind, body: string, open: boolean) => ReactNode
 

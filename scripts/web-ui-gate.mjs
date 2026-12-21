@@ -114,7 +114,7 @@ export function check(diff, sheets = []) {
   }
   if (controls > 0)
     errors.push(
-      `${controls} new raw <button>/checkbox outside src/ui: use src/ui/button.tsx (add a variant there if none fits)`,
+      `${controls} new raw <button>/checkbox outside src/ui: use packages/rove-ui/src/button.tsx (add a variant there if none fits)`,
     )
   if (folds > 0)
     errors.push(

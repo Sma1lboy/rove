@@ -1,3 +1,6 @@
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { Icon, type IconName } from "@sma1lboy/rove-ui/icon.tsx"
+import { iconButton } from "@sma1lboy/rove-ui/recipes.ts"
 import { useEffect, useRef, useState } from "react"
 import {
   type BrowserColumn,
@@ -13,9 +16,7 @@ import { browserPanelKey, nativeTabTitles } from "../browser/desktop-browser.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { useStore } from "../store.ts"
 import { type MenuItem, openMenu } from "../ui.ts"
-import { Mark } from "../ui/glyph.tsx"
-import { Icon, type IconName } from "../ui/icon.tsx"
-import { PTABS, PTABS_BOX, PTAB_LABEL, iconButton, ptabClass, ptabCloseClass, ptabMainClass } from "../ui/panel.ts"
+import { PTABS, PTABS_BOX, PTAB_LABEL, ptabClass, ptabCloseClass, ptabMainClass } from "../ui/shell/panel.ts"
 import type { PanelKind } from "./panel-model.ts"
 import { closeBrowserTab, editBrowserColumn } from "./panel-state.ts"
 

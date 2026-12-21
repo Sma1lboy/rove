@@ -1,12 +1,12 @@
+import { Button, type ButtonSize } from "@sma1lboy/rove-ui/button.tsx"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { Tabs } from "@sma1lboy/rove-ui/tabs.tsx"
 import { useEffect, useRef, useState } from "react"
 import type { GateRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { BOT_ASK, BOT_ASK_ANSWERED, BOT_ASK_CHOICES, BOT_ASK_CONTEXT } from "../ui/bot.ts"
-import { Button, type ButtonSize } from "../ui/button.tsx"
-import { Mark } from "../ui/glyph.tsx"
-import { PEEK_QUESTION } from "../ui/inbox-peek.ts"
-import { Tabs } from "../ui/tabs.tsx"
+import { BOT_ASK, BOT_ASK_ANSWERED, BOT_ASK_CHOICES, BOT_ASK_CONTEXT } from "../ui/chat/bot.ts"
+import { PEEK_QUESTION } from "../ui/pages/inbox-peek.ts"
 import { answerGate } from "./inbox-peek.ts"
 
 type GateAnswer = { readonly option: string } | { readonly text: string }

@@ -1,7 +1,7 @@
 import { orderInbox } from "@sma1lboy/rove-client/lib/inbox.ts"
+import type { MarkName } from "@sma1lboy/rove-ui/glyph.tsx"
 import type { AttentionRow, TabRow, TasksPayload } from "rove-bridge/protocol"
 import type { Tone } from "../rail/rail-glyphs.ts"
-import type { MarkName } from "../ui/glyph.tsx"
 
 export interface InboxBadge {
   readonly glyph: string

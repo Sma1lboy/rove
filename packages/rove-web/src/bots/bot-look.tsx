@@ -1,3 +1,6 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { ACTIONS } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { SECTION_HEAD } from "@sma1lboy/rove-ui/section.tsx"
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "../bot-avatar.tsx"
@@ -10,7 +13,6 @@ import {
   BOT_AVATAR_NEW,
   BOT_DIALOG_BODY,
   BOT_EMPTY,
-  BOT_HEAD,
   BOT_LOOK,
   BOT_LOOK_GRID,
   BOT_LOOK_SCROLL,
@@ -20,10 +22,8 @@ import {
   botLookPart,
   botLookSwatch,
   botLookWrap,
-} from "../ui/bot.ts"
-import { Button } from "../ui/button.tsx"
-import { DialogShell } from "../ui/dialogs.tsx"
-import { ACTIONS } from "../ui/text.ts"
+} from "../ui/chat/bot.ts"
+import { DialogShell } from "../ui/controls/dialogs.tsx"
 import { ACCS, type BotLook, HAIRS, HAIR_COLORS, visibleLook, warmBotParts } from "./bots.ts"
 import { botFaces, loadBotFace } from "./face/face-cache.ts"
 
@@ -76,13 +76,13 @@ export function BotLookPicker(props: { look: BotLook | null; onChange: (look: Bo
     <div className={botLookWrap(edge.bottom)}>
       <div ref={scrollRef} className={BOT_LOOK_SCROLL} onScroll={syncScroll}>
         <div className={BOT_LOOK}>
-          <h4 className={BOT_HEAD}>{t("bots.hair")}</h4>
+          <h4 className={SECTION_HEAD}>{t("bots.hair")}</h4>
           <div className={BOT_LOOK_GRID}>
             {part("none", !look.hair, { ...look, hair: undefined }, {})}
             {part("helmet", look.hair === "helmet", { ...look, hair: "helmet" }, { hair: "helmet", color: look.color })}
             {HAIRS.map((hair) => part(hair, look.hair === hair, { ...look, hair }, { hair, color: look.color }))}
           </div>
-          <h4 className={BOT_HEAD}>{t("bots.hairColor")}</h4>
+          <h4 className={SECTION_HEAD}>{t("bots.hairColor")}</h4>
           <div className={BOT_LOOK_SWATCHES}>
             {HAIR_COLORS.map((color) => (
               <Button
@@ -106,7 +106,7 @@ export function BotLookPicker(props: { look: BotLook | null; onChange: (look: Bo
               />
             </label>
           </div>
-          <h4 className={BOT_HEAD}>{t("bots.acc")}</h4>
+          <h4 className={SECTION_HEAD}>{t("bots.acc")}</h4>
           <div className={BOT_LOOK_GRID}>
             {ACCS.map((id) =>
               part(

@@ -1,3 +1,5 @@
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { navRowClass } from "@sma1lboy/rove-ui/nav-row.tsx"
 import { memo } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { ShortcutBadge } from "../keys/prefix-guide.tsx"
@@ -7,8 +9,7 @@ import { ts } from "../settings/settings-copy.ts"
 import { preloadSettings } from "../shell/open-actions.ts"
 import { useStore } from "../store.ts"
 import { ThemeSlot } from "../theme-package/declarative.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { RAIL_FOOT, RAIL_FOOT_ROW, RAIL_NAV_CUE, railNavRowClass } from "../ui/page.ts"
+import { RAIL_FOOT, RAIL_FOOT_ROW, RAIL_NAV_CUE } from "../ui/shell/page.ts"
 import { UsageChips } from "../usage/usage-view.tsx"
 
 export const RailFoot = memo(function RailFoot({
@@ -27,7 +28,7 @@ export const RailFoot = memo(function RailFoot({
       <div className={RAIL_FOOT_ROW}>
         <button
           type="button"
-          className={`rail-nav-row ${railNavRowClass(false)}`}
+          className={`rail-nav-row ${navRowClass(false)}`}
           onMouseEnter={preloadSettings}
           onFocus={preloadSettings}
           onClick={onSettings}

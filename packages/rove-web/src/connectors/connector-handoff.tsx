@@ -3,7 +3,7 @@ import { t } from "../i18n/index.ts"
 import { remember } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { dialog, toast } from "../ui.ts"
-import { ConfirmDialog } from "../ui/dialogs.tsx"
+import { ConfirmDialog } from "../ui/controls/dialogs.tsx"
 
 export interface ChatRows {
   readonly connectors: readonly {

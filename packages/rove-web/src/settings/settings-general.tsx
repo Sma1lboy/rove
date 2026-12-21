@@ -1,3 +1,4 @@
+import { Group, IntRow, Toggle } from "@sma1lboy/rove-ui/settings-rows.tsx"
 import type { BridgeClient } from "../bridge.ts"
 import { SnapshotGroup } from "../desktop/desktop-snapshot.tsx"
 import { t } from "../i18n/index.ts"
@@ -6,7 +7,7 @@ import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { coverEngineInput, setCoverEngineInput } from "../terminal/composer/input-cover.ts"
 import { hasDesktopTerminal, nativeGhosttyPref, setNativeGhosttyPref } from "../terminal/desktop/desktop-terminal.ts"
-import { Choice, Group, IntRow, TextRow, Toggle } from "../ui/settings-rows.tsx"
+import { Choice, TextRow } from "../ui/controls/settings-rows.tsx"
 import { type PrefKey, type Prefs, choicesOf, setPref, usePrefs } from "./prefs.ts"
 import { ts } from "./settings-copy.ts"
 

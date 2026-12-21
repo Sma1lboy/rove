@@ -18,6 +18,24 @@ import {
   splitCron,
   stepSegment,
 } from "@sma1lboy/rove-core/automations/cron-core.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import {
+  ACTIONS,
+  DIALOG_BODY,
+  DIALOG_HEAD,
+  DIALOG_TITLE,
+  INPUT,
+  LINK,
+  OVERLAY,
+  TEXTAREA,
+  dialogClass,
+} from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { useGrow } from "@sma1lboy/rove-ui/grow.ts"
+import { Legend } from "@sma1lboy/rove-ui/legend.tsx"
+import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import { type KeyboardEvent, useEffect, useRef, useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { deviceHint } from "../keys/key-hints.ts"
@@ -25,19 +43,10 @@ import { capital, capitalOr, projectLabel, repoKey, useCopy, useCronTranslate } 
 import { composing } from "../terminal/composer/ime.ts"
 import { SelectorField } from "../transcript/selector-field.tsx"
 import { closeDialog } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { errorText } from "../ui/dialogs.tsx"
-import { ErrorLine } from "../ui/error-line.tsx"
-import { CHIPS_ROW, FIELD, FIELD_LABEL, TEXTAREA, chipClass } from "../ui/form.ts"
-import { Mark } from "../ui/glyph.tsx"
-import { useGrow } from "../ui/grow.ts"
-import { KB_DRAWER, KB_HINT, KB_LABEL, KB_LEGEND } from "../ui/kanban.ts"
-import { Legend } from "../ui/legend.tsx"
-import { DialogClose } from "../ui/nav-button.tsx"
-import { DIALOG_BODY, DIALOG_HEAD, DIALOG_TITLE, OVERLAY, dialogClass } from "../ui/overlay.ts"
-import { RT_CRON, RT_CRON_STEP, RT_CRON_STEP_BUTTON, rtCronCellClass } from "../ui/routines.ts"
-import { Segmented } from "../ui/segmented.tsx"
-import { ACTIONS, INPUT, LINK } from "../ui/text.ts"
+import { CHIPS_ROW, FIELD, FIELD_LABEL, chipClass } from "../ui/controls/form.ts"
+import { DialogClose } from "../ui/controls/nav-button.tsx"
+import { KB_DRAWER, KB_HINT, KB_LABEL, KB_LEGEND } from "../ui/pages/kanban.ts"
+import { RT_CRON, RT_CRON_STEP, RT_CRON_STEP_BUTTON, rtCronCellClass } from "../ui/pages/routines.ts"
 
 export interface TargetTask {
   readonly id: string

@@ -1,6 +1,6 @@
 import type { RenderCell, TerminalBufferRow, TerminalBufferSnapshot } from "@gespenst/core/headless"
 import type { GhosttyTerminal } from "../../ghostty/terminal.ts"
-import { TERM_LINK_BAR } from "../../ui/shell.ts"
+import { TERM_LINK_BAR } from "../../ui/shell/shell.ts"
 import { type Rows, linksAt } from "../xterm/term-links.ts"
 
 export interface GhosttyLinkHit {

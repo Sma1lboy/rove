@@ -3,7 +3,7 @@ import { t } from "../i18n/index.ts"
 import { terminalText } from "../keys/keymap-text.ts"
 import { beginReset, endReset } from "../sessions/reset-guard.ts"
 import { dialog } from "../ui.ts"
-import { ConfirmDialog } from "../ui/dialogs.tsx"
+import { ConfirmDialog } from "../ui/controls/dialogs.tsx"
 import { streamKey } from "./term-contract.ts"
 
 export function confirmTerminalReset(

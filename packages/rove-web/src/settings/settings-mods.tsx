@@ -1,15 +1,15 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { DIALOG_BODY, INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { type FormEvent, useEffect, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
 import { dialog, page, toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { ConfirmDialog, DialogActions, DialogShell, errorText, useSubmit } from "../ui/dialogs.tsx"
-import { ErrorLine } from "../ui/error-line.tsx"
-import { MOD_INSTALL } from "../ui/mods.ts"
-import { DIALOG_BODY } from "../ui/overlay.ts"
-import { INPUT } from "../ui/text.ts"
+import { ConfirmDialog, DialogActions, DialogShell, useSubmit } from "../ui/controls/dialogs.tsx"
+import { MOD_INSTALL } from "../ui/pages/mods.ts"
 
 export interface ModRow {
   readonly id: string

@@ -1,4 +1,9 @@
 import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { TOOLBAR_HEIGHT } from "@sma1lboy/rove-ui/recipes.ts"
+import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
+import { Tabs } from "@sma1lboy/rove-ui/tabs.tsx"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { botLine, isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
@@ -13,8 +18,8 @@ import { tc } from "../shell/tui-copy.ts"
 import { useStore } from "../store.ts"
 import { SessionRecap } from "../transcript/session-recap-view.tsx"
 import { openMenu, page, sessionsRepo, tuckRare } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { Icon } from "../ui/icon.tsx"
+import { Pending } from "../ui/controls/stale.tsx"
+import { ToolbarSearch } from "../ui/controls/toolbar-search.tsx"
 import {
   PAGE,
   PAGE_SCROLL,
@@ -29,12 +34,8 @@ import {
   pgHintClass,
   pgRowClass,
   pgRowNameClass,
-} from "../ui/page.ts"
-import { Pending, staleClass } from "../ui/stale.tsx"
-import { StatusGlyph } from "../ui/status-orb.tsx"
-import { Tabs } from "../ui/tabs.tsx"
-import { ToolbarSearch } from "../ui/toolbar-search.tsx"
-import { TOOLBAR_HEIGHT } from "../ui/toolbar.ts"
+} from "../ui/shell/page.ts"
+import { StatusGlyph } from "../ui/status/status-orb.tsx"
 import { type SessionsTab, matchesSession, sessionRepos, sessionRows } from "./sessions-data.ts"
 import { archiveFlow } from "./task-flows.tsx"
 

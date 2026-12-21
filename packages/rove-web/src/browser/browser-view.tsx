@@ -1,3 +1,6 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { iconButton } from "@sma1lboy/rove-ui/recipes.ts"
 import { useEffect, useRef, useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { useFrameProbe } from "../lib/use-frame-probe.ts"
@@ -5,8 +8,6 @@ import type { AppModel } from "../model.ts"
 import { PreviewHost } from "../sessions/preview-host.tsx"
 import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
-import { Button } from "../ui/button.tsx"
-import { Icon } from "../ui/icon.tsx"
 import {
   BROWSER,
   BROWSER_BAR,
@@ -15,8 +16,7 @@ import {
   BROWSER_STAGE,
   BROWSER_URL,
   SIDE_EMPTY,
-  iconButton,
-} from "../ui/panel.ts"
+} from "../ui/shell/panel.ts"
 import { BrowserAnnotate } from "./browser-annotate.tsx"
 import { canCapture } from "./browser-capture.ts"
 import {

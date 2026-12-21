@@ -1,8 +1,8 @@
 import type { WidgetCard } from "@sma1lboy/rove-core/cards/cards.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { useEffect, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
-import { Button } from "../ui/button.tsx"
-import * as s from "../ui/transcript.ts"
+import * as s from "../ui/chat/transcript.ts"
 import { useCardHost } from "./card-host.tsx"
 
 export const WIDGET_FRAME = "/widget-frame.html"

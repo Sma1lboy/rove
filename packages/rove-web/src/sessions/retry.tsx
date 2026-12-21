@@ -1,10 +1,11 @@
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { actionDrafts, dialog, newSession, openNewSessionFrom, toast } from "../ui.ts"
-import { ConfirmDialog, errorText } from "../ui/dialogs.tsx"
+import { ConfirmDialog } from "../ui/controls/dialogs.tsx"
 import { type RetryBrief, retrySeed } from "./retry-seed.ts"
 
 export async function openRetry(model: AppModel, task: TaskRow): Promise<void> {

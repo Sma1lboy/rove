@@ -1,5 +1,5 @@
 import type { IBufferCell, Terminal } from "@xterm/xterm"
-import { TERM_IMAGES } from "../../ui/shell.ts"
+import { TERM_IMAGES } from "../../ui/shell/shell.ts"
 import { KittyImages, type PlaceholderCell, placeholderDiacritics, resolvePlaceholder } from "./term-kitty.ts"
 
 interface Run extends PlaceholderCell {

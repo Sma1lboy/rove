@@ -1,6 +1,7 @@
+import { INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { useEffect, useRef, useState } from "react"
 import { composing } from "../terminal/composer/ime.ts"
-import { INPUT, SUGGEST_LIST, suggestRowClass } from "../ui/text.ts"
+import { SUGGEST_LIST, suggestRowClass } from "../ui/controls/text.ts"
 
 export interface Suggestion {
   readonly key: string

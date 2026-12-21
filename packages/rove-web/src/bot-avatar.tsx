@@ -1,3 +1,5 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { IconCheck, IconDeviceLaptop, IconQuestionMark } from "@tabler/icons-react"
 import { type ReactNode, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
@@ -40,9 +42,7 @@ import {
   botFace,
   botFaceBadge,
   botFaceMotion,
-} from "./ui/bot.ts"
-import { Button } from "./ui/button.tsx"
-import { Icon } from "./ui/icon.tsx"
+} from "./ui/chat/bot.ts"
 
 const PAT_SQUASH = { scale: ["1 1", "1.08 0.84", "0.97 1.04", "1.04 0.92", "1 1"] }
 

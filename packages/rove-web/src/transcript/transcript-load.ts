@@ -1,3 +1,4 @@
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import {
   type Dispatch,
   type SetStateAction,
@@ -32,7 +33,6 @@ import {
 import type { AppModel } from "../model.ts"
 import { createStore, useSelector } from "../store.ts"
 import { engineTabId, streamKey } from "../terminal/term-contract.ts"
-import { errorText } from "../ui/dialogs.tsx"
 import {
   EMPTY,
   type ReadReply,

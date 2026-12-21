@@ -1,3 +1,5 @@
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { GlassButton } from "@sma1lboy/rove-ui/phone.tsx"
 import type { TaskRow } from "rove-bridge/protocol"
 import { artifactKind } from "../artifacts/artifact.ts"
 import { fileViewKey, notesAsked, showSource, sourceShown } from "../artifacts/file-view-state.ts"
@@ -8,8 +10,6 @@ import { columnOf } from "../panels/panel-model.ts"
 import { closeBrowserTab, editBrowserColumn, useTaskPanel } from "../panels/panel-state.ts"
 import { narrowViewsFor, showNarrowView, viewName } from "../rail/rail-chrome.tsx"
 import { type MenuItem, menu } from "../ui.ts"
-import { Icon } from "../ui/icon.tsx"
-import { GlassButton } from "../ui/nav-button.tsx"
 import {
   type BrowserColumn,
   type BrowserTab,

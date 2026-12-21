@@ -1,3 +1,5 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Group, Row, Toggle } from "@sma1lboy/rove-ui/settings-rows.tsx"
 import { useEffect, useState } from "react"
 import type {
   DesktopSnapshotBridge,
@@ -11,8 +13,7 @@ import { putAttachment } from "../kanban/kanban-attach.ts"
 import type { AppModel } from "../model.ts"
 import { termFor } from "../terminal/term-control.ts"
 import { activeStream, toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { Choice, Group, Row, Toggle } from "../ui/settings-rows.tsx"
+import { Choice } from "../ui/controls/settings-rows.tsx"
 
 const MODIFIERS: readonly SnapshotModifier[] = ["shift", "control", "option", "command"]
 

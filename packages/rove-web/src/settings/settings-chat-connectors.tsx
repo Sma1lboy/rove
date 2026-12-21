@@ -1,3 +1,10 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { CardHead } from "@sma1lboy/rove-ui/card-head.tsx"
+import { FACTS, Fact } from "@sma1lboy/rove-ui/facts.tsx"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { PhoneFact, PhoneGroup } from "@sma1lboy/rove-ui/phone.tsx"
+import { SETTINGS_NOTE } from "@sma1lboy/rove-ui/settings-recipes.ts"
+import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { type ReactNode, useEffect, useState } from "react"
 import { connectorBotName, connectorBots } from "../bots/bot-directory.ts"
 import { handConnector } from "../connectors/connector-handoff.tsx"
@@ -8,9 +15,9 @@ import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { inlineEditKeyDown } from "../terminal/composer/ime.ts"
 import { page, toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { ConfirmInline } from "../ui/confirm-inline.tsx"
-import { ConnectorHead } from "../ui/connector-head.tsx"
+import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
+import { Select } from "../ui/controls/select.tsx"
+import { SectionPending } from "../ui/controls/stale.tsx"
 import {
   PhoneConfirmSheet,
   PhoneConnectorActionRow,
@@ -18,16 +25,11 @@ import {
   PhoneConnectorInlineEdit,
   PhoneConnectorLink,
   PhoneConnectorStackRow,
-} from "../ui/connectors-phone.tsx"
-import { CONNECTOR_ACTIONS } from "../ui/connectors.ts"
-import { Fact } from "../ui/fact.tsx"
-import { Mark } from "../ui/glyph.tsx"
-import { PhoneFact, PhoneGroup } from "../ui/phone.tsx"
-import { Select } from "../ui/select.tsx"
-import { ENG_FACTS, SETTINGS_INPUT, SETTINGS_NOTE, bentoCardClass } from "../ui/settings.ts"
-import { CardFold } from "../ui/showcase.tsx"
-import { SectionPending, Stale } from "../ui/stale.tsx"
-import { TONE } from "../ui/tone.ts"
+} from "../ui/pages/connectors-phone.tsx"
+import { CONNECTOR_ACTIONS } from "../ui/pages/connectors.ts"
+import { SETTINGS_INPUT, bentoCardClass } from "../ui/pages/settings.ts"
+import { CardFold } from "../ui/pages/showcase.tsx"
+import { TONE } from "../ui/status/tone.ts"
 
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
 
@@ -280,13 +282,13 @@ function ChatCard({
 
   return (
     <div className={bentoCardClass()}>
-      <ConnectorHead mark={<ChatMark id={row.id} />} name={c(`${meta.copy}Name`)} note={c(`${meta.copy}Description`)}>
+      <CardHead mark={<ChatMark id={row.id} />} name={c(`${meta.copy}Name`)} note={c(`${meta.copy}Description`)}>
         {row.connected && (
           <Button disabled={busy} onClick={() => setConfirming(true)}>
             {c("disconnect")}
           </Button>
         )}
-      </ConnectorHead>
+      </CardHead>
       {example && <CardFold open={!row.connected}>{example}</CardFold>}
       <CardFold open={!row.connected && row.connectable === true}>
         <div className={CONNECTOR_ACTIONS}>
@@ -300,7 +302,7 @@ function ChatCard({
         <p className={`${SETTINGS_NOTE} m-0`}>{c("chatRunInTerminal", { command: next ?? meta.command })}</p>
       )}
       {row.connected && (
-        <dl className={`${ENG_FACTS} pl-10 w-narrow:pl-0`}>
+        <dl className={`${FACTS} pl-10 w-narrow:pl-0`}>
           {row.account && (
             <Fact term={c("chatBot")}>
               <span title={row.since ? c("chatSince", { date: row.since.slice(0, 10) }) : undefined}>

@@ -1,4 +1,5 @@
 import { modRailRows } from "@sma1lboy/rove-core/lib/mods-core.ts"
+import type { IconName } from "@sma1lboy/rove-ui/icon.tsx"
 import { Suspense, memo, useEffect } from "react"
 import { warmBotParts } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
@@ -20,9 +21,8 @@ import {
 } from "../shell/lazy-views.tsx"
 import { useStore } from "../store.ts"
 import { type PageId, modFocus, page, startNewTask } from "../ui.ts"
-import type { IconName } from "../ui/icon.tsx"
-import { RAIL_NAV, RAIL_NAV_BADGE } from "../ui/page.ts"
-import { RailNavRow } from "../ui/rail-nav.tsx"
+import { RailNavRow } from "../ui/rail/rail-nav.tsx"
+import { RAIL_NAV, RAIL_NAV_BADGE } from "../ui/shell/page.ts"
 import { useCopy } from "./pages-kit.ts"
 
 interface NavItem {

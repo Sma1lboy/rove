@@ -1,10 +1,11 @@
+import { Group, Toggle } from "@sma1lboy/rove-ui/settings-rows.tsx"
 import { useEffect, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { allowDesktopNotices, chime } from "../inbox/notify.ts"
 import type { AppModel } from "../model.ts"
 import { type PushState, disablePush, enablePush, pushState } from "../relay/web-push.ts"
-import { Choice, Group, Toggle } from "../ui/settings-rows.tsx"
+import { Choice } from "../ui/controls/settings-rows.tsx"
 import { type PrefKey, type Prefs, choicesOf, prefsStore, setPref, usePrefs } from "./prefs.ts"
 import { ts } from "./settings-copy.ts"
 

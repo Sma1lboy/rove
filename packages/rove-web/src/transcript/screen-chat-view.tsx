@@ -1,11 +1,11 @@
 import type { ScreenBlock, ScreenMenu, ScreenPart } from "@sma1lboy/rove-core/types/screen-chat.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { Tabs } from "@sma1lboy/rove-ui/tabs.tsx"
 import { Fragment, type ReactNode } from "react"
 import { t } from "../i18n/index.ts"
-import { Button } from "../ui/button.tsx"
-import { Mark } from "../ui/glyph.tsx"
-import { Tabs } from "../ui/tabs.tsx"
-import { ChatFoldRow, ChatRow } from "../ui/transcript-row.tsx"
-import * as s from "../ui/transcript.ts"
+import { ChatFoldRow, ChatRow } from "../ui/chat/transcript-row.tsx"
+import * as s from "../ui/chat/transcript.ts"
 import { type LiveInline, splitWords, useTyped } from "./screen-chat.ts"
 
 function words(piece: LiveInline, offset: number): ReactNode {

@@ -1,10 +1,10 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { useEffect, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { parseUnifiedDiff } from "../diff/diff.ts"
 import { t } from "../i18n/index.ts"
 import { requestRemembered } from "../lib/remembered.ts"
 import { openDiff, openFile } from "../panels/panel-state.ts"
-import { Button } from "../ui/button.tsx"
 
 export function OtherViewLink(props: { taskId: string; path: string; file: boolean }) {
   const open = () =>

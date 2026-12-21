@@ -9,10 +9,10 @@ import type {
   WidgetTone,
   WidgetValues,
 } from "@sma1lboy/rove-mod-sdk/contract"
+import { cn } from "@sma1lboy/rove-ui/cn.ts"
+import { Icon, type IconName, type IconSize } from "@sma1lboy/rove-ui/icon.tsx"
 import type { CSSProperties } from "react"
 import { type Locale, t, useLocale } from "../../i18n/index.ts"
-import { cn } from "../cn.ts"
-import { Icon, type IconName, type IconSize } from "../icon.tsx"
 
 const FRAME: Record<WidgetSize, string> = {
   small: "size-40 rounded-[22px] bg-card p-4 text-foreground shadow-dialog",

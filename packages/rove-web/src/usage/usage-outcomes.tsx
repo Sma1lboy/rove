@@ -1,10 +1,11 @@
+import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { t } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { fill } from "../mods/pages-kit.ts"
-import { SectionPending, Stale } from "../ui/stale.tsx"
-import { UsageFigure } from "../ui/usage-parts.tsx"
-import { USG_DIM, USG_FIGURES, USG_HEAD, USG_NOTE } from "../ui/usage.ts"
+import { SectionPending } from "../ui/controls/stale.tsx"
+import { UsageFigure } from "../ui/pages/usage-parts.tsx"
+import { USG_DIM, USG_FIGURES, USG_HEAD, USG_NOTE } from "../ui/pages/usage.ts"
 import { compactTokens, usd } from "./usage-data.ts"
 
 interface DigestReply {

@@ -1,6 +1,6 @@
 import type { GhosttyTerminal } from "../../ghostty/terminal.ts"
 import { terminalTheme } from "../../settings/prefs-theme.ts"
-import { TERM_SNAPSHOT } from "../../ui/shell.ts"
+import { TERM_SNAPSHOT } from "../../ui/shell/shell.ts"
 import { XTERM_THEME } from "../term-look.ts"
 
 const COVER_CAP_MS = 1500

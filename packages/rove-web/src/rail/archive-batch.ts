@@ -1,10 +1,10 @@
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import { subtree } from "../lib/optimistic.ts"
 import type { AppModel } from "../model.ts"
 import { sandboxRows } from "../sessions/task-flows.tsx"
-import { errorText } from "../ui/dialogs.tsx"
 
 const live = (tabs: readonly TabRow[]) => tabs.some((tab) => tab.alive || tab.engineAlive || tab.status?.alive)
 

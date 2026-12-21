@@ -1,3 +1,4 @@
+import { haptic } from "@sma1lboy/rove-ui/haptic.ts"
 import { type ClipboardEvent, type DragEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from "react"
 import { holdReload } from "../desktop/version-reload.ts"
 import { storeAttachment } from "../kanban/kanban-attach.ts"
@@ -6,9 +7,8 @@ import type { AppModel } from "../model.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { hasNativeAttach, requestNativeAttach } from "../terminal/desktop/native-attach.ts"
 import { toast } from "../ui.ts"
-import { AttachSheet, AttachTrigger } from "../ui/attach-sheet.tsx"
-import { AttachThumbs } from "../ui/attach-thumbs.tsx"
-import { haptic } from "../ui/haptic.ts"
+import { AttachSheet, AttachTrigger } from "../ui/chat/attach-sheet.tsx"
+import { AttachThumbs } from "../ui/chat/attach-thumbs.tsx"
 
 export function fileTargets(attach: (files: File[]) => void, onOver?: (over: boolean) => void) {
   const files = (e: DragEvent) => e.dataTransfer.types.includes("Files")

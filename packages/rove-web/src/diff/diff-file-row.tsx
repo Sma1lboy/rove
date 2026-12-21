@@ -1,9 +1,9 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { memo } from "react"
 import { t } from "../i18n/index.ts"
-import { Button } from "../ui/button.tsx"
-import { Chevron } from "../ui/chevron.tsx"
-import { Chip } from "../ui/chip.tsx"
-import { DIFF_FILE_NAME, diffRowClass } from "../ui/diff-row.ts"
+import { Chip } from "../ui/controls/chip.tsx"
+import { DIFF_FILE_NAME, diffRowClass } from "../ui/review/diff-row.ts"
 
 export const DiffFileRow = memo(function DiffFileRow(props: {
   index: number

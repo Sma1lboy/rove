@@ -2,7 +2,7 @@
 
 The one action control: a filled terracotta button for the primary action, an accent text link for everything else.
 
-Static rendition hand-written from `packages/rove-web/src/ui/button.tsx`.
+Static rendition hand-written from `packages/rove-ui/src/button.tsx`.
 
 ## Variants
 

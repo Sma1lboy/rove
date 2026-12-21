@@ -1,5 +1,5 @@
 import { t } from "../i18n/index.ts"
-import { BOT_ASKS_LINK } from "../ui/bot.ts"
+import { BOT_ASKS_LINK } from "../ui/chat/bot.ts"
 
 export function BotAsks(props: { label: string; className: string; onOpen?: (() => void) | undefined }) {
   if (!props.onOpen) return <span className={props.className}>{props.label}</span>

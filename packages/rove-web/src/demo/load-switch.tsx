@@ -1,9 +1,9 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { glass } from "@sma1lboy/rove-ui/glass.ts"
+import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import { useSyncExternalStore } from "react"
 import { createRoot } from "react-dom/client"
 import { tFrom, useLocale } from "../i18n/index.ts"
-import { Button } from "../ui/button.tsx"
-import { glass } from "../ui/glass.ts"
-import { Segmented } from "../ui/segmented.tsx"
 import { type DemoLoad, demoLoad } from "./transport.ts"
 
 const COPY = {

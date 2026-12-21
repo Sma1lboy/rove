@@ -1,9 +1,9 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { TONE } from "../ui/tone.ts"
+import { TONE } from "../ui/status/tone.ts"
 
 const MAX = 3
 

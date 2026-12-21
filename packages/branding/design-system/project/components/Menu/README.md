@@ -2,7 +2,7 @@
 
 The right-click and dropdown menu: a `surface` panel with items that pair a label with its key.
 
-Static rendition hand-written from `menuClass`, `menuItemClass`, `menuKeyClass` and `MENU_SEP` in `packages/rove-web/src/ui/overlay.ts`.
+Static rendition hand-written from `menuClass`, `menuItemClass`, `menuKeyClass` and `MENU_SEP` in `packages/rove-ui/src/menu.tsx`.
 
 - Panel: `radius`, `line` hairline, 4px padding, `shadow-popover`, minimum width 200px (160px for a submenu). It opens at the pointer, or at the target for Shift+F10, and scales in from 0.96 over 120ms.
 - Item: `fs-body`, 5×10px padding (10px vertical on touch), `radius-xs`. Label and key share a baseline. The highlight is the neutral `hover` wash.

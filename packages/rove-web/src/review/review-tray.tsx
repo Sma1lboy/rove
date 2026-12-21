@@ -1,8 +1,8 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
-import { Button } from "../ui/button.tsx"
-import { Chevron } from "../ui/chevron.tsx"
-import { Chip } from "../ui/chip.tsx"
+import { Chip } from "../ui/controls/chip.tsx"
 import { type Note, type NoteState, noteLabel } from "./review-notes.ts"
 
 export function ReviewTray({

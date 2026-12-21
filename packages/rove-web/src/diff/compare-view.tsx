@@ -1,3 +1,5 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t, useLocale } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
@@ -9,8 +11,9 @@ import { useEngineIcons } from "../sessions/engine-icons.ts"
 import { useStatusMarkStyle } from "../shell/status-mark.ts"
 import { useStore } from "../store.ts"
 import { compareGroup } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { Chip } from "../ui/chip.tsx"
+import { EngineIcon, type EngineIconData } from "../ui/brand/engine-icon.tsx"
+import { Chip } from "../ui/controls/chip.tsx"
+import { SectionPending } from "../ui/controls/stale.tsx"
 import {
   CMP_ACTIONS,
   CMP_BRANCH,
@@ -21,11 +24,9 @@ import {
   CMP_REPLY,
   CMP_SUMMARY,
   cmpColumnClass,
-} from "../ui/compare.ts"
-import { EngineIcon, type EngineIconData } from "../ui/engine-icon.tsx"
-import { PAGE_SCROLL, PAGE_TITLE, PG_TOP } from "../ui/page.ts"
-import { SectionPending, staleClass } from "../ui/stale.tsx"
-import { StatusDots } from "../ui/status-dots.tsx"
+} from "../ui/review/compare.ts"
+import { PAGE_SCROLL, PAGE_TITLE, PG_TOP } from "../ui/shell/page.ts"
+import { StatusDots } from "../ui/status/status-dots.tsx"
 import {
   type AttemptChanges,
   type DiffReply,

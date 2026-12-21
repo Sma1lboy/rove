@@ -1,6 +1,6 @@
 import { CelestialPlate as Planet } from "@sma1lboy/rove-ui/celestial.tsx"
 import { useEffect, useRef } from "react"
-import { STARLING_FRAME } from "../ui/first-run.ts"
+import { STARLING_FRAME } from "../ui/pages/first-run.ts"
 import { starlingPainter } from "./starling-paint.ts"
 import type { SkyScene } from "./visits.ts"
 

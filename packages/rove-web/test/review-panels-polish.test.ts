@@ -13,8 +13,8 @@ import { draftKey, getDraft, setDraft } from "../src/terminal/composer/term-draf
 import { type TermControl, registerTerm } from "../src/terminal/term-control.ts"
 import { setChatMode } from "../src/transcript/chat-mode.ts"
 import { activeStream, dialog, toasts } from "../src/ui.ts"
-import { SIDE_BODY } from "../src/ui/panel.ts"
-import { HEAD_FLOAT, appClass } from "../src/ui/shell.ts"
+import { SIDE_BODY } from "../src/ui/shell/panel.ts"
+import { HEAD_FLOAT, appClass } from "../src/ui/shell/shell.ts"
 
 const savedGlobals = (["localStorage", "window", "document", "HTMLElement"] as const).map(
   (key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const,

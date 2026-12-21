@@ -1,3 +1,4 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ArtifactView } from "../artifacts/artifact-view.tsx"
 import { artifactKind } from "../artifacts/artifact.ts"
 import { fileViewKey, showSource, sourceShown } from "../artifacts/file-view-state.ts"
@@ -6,7 +7,6 @@ import type { AppModel } from "../model.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import type { Preview } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
 import { PreviewView } from "./preview-view.tsx"
 
 export function PreviewHost(props: {

@@ -1,3 +1,4 @@
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import type { KeyboardEvent, MouseEvent } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
@@ -8,7 +9,7 @@ import type { AppModel } from "../model.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { createStore } from "../store.ts"
 import { type MenuItem, dialog, toast } from "../ui.ts"
-import { ConfirmDialog, TextDialog, errorText } from "../ui/dialogs.tsx"
+import { ConfirmDialog, TextDialog } from "../ui/controls/dialogs.tsx"
 import type { NavRow } from "./rail.ts"
 
 export const railPick = createStore<{ readonly ids: ReadonlySet<string>; readonly anchor: string | null }>({

@@ -1,3 +1,4 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Activity, type CSSProperties, type ReactNode, Suspense, useContext, useEffect } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { botTab, isBot } from "../bots/bots.ts"
@@ -47,8 +48,8 @@ import {
   temporarySession,
   toast,
 } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { DitherWave } from "../ui/dither-wave.tsx"
+import { DitherWave } from "../ui/brand/dither-wave.tsx"
+import { tpPaneCardClass } from "../ui/pages/theme-package.ts"
 import {
   CHAT_MAIN,
   HEAD_FLOAT,
@@ -60,8 +61,7 @@ import {
   TERM_UNDER_CHAT,
   WORKSPACE,
   WORKSPACE_FRAME,
-} from "../ui/shell.ts"
-import { tpPaneCardClass } from "../ui/theme-package.ts"
+} from "../ui/shell/shell.ts"
 import {
   ArchivedPane,
   ExternalMessage,

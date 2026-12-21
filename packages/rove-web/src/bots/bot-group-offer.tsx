@@ -1,11 +1,11 @@
 import type { BoardKind, GroupTurn } from "@sma1lboy/rove-core/bots/group.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { CheckRow } from "@sma1lboy/rove-ui/check-row.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { useState } from "react"
 import { t } from "../i18n/index.ts"
 import { toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { CheckRow } from "../ui/check-row.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { HINT } from "../ui/text.ts"
+import { HINT } from "../ui/controls/text.ts"
 import type { GroupMsg } from "./bot-group-messages.ts"
 
 const LEAD = { decision: "flag", point: "point-filled", link: "link" } as const

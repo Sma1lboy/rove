@@ -1,3 +1,4 @@
+import { LINK } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { memo, useEffect, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
@@ -5,9 +6,8 @@ import { type AppModel, selectedRow } from "../model.ts"
 import { useStore } from "../store.ts"
 import { ThemeSlot } from "../theme-package/declarative.tsx"
 import { useActiveThemePackage } from "../theme-package/runtime.ts"
-import { STATUS_BAR, connDot } from "../ui/shell.ts"
-import { LINK } from "../ui/text.ts"
-import { TP_STATUS_BAR } from "../ui/theme-package.ts"
+import { TP_STATUS_BAR } from "../ui/pages/theme-package.ts"
+import { STATUS_BAR, connDot } from "../ui/shell/shell.ts"
 
 const CONNECTING_GRACE_MS = 1500
 export const DOWN_GRACE_MS = 8000

@@ -1,5 +1,5 @@
+import type { MarkName } from "@sma1lboy/rove-ui/glyph.tsx"
 import type { AttentionRow, SplitView, TabRow, TabStatus, TaskRow } from "rove-bridge/protocol"
-import type { MarkName } from "../ui/glyph.tsx"
 import { leafNames, leavesOf } from "./split-model.ts"
 
 export type PaneAlertKind = "permission_needed" | "error" | "rate_limited" | "completed"

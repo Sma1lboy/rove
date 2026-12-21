@@ -5,7 +5,7 @@ import { remember } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { errorMessage, fill, mergeRepos, type useCopy, usePageKeys } from "../mods/pages-kit.ts"
 import { dialog, page, toast } from "../ui.ts"
-import { ConfirmDialog } from "../ui/dialogs.tsx"
+import { ConfirmDialog } from "../ui/controls/dialogs.tsx"
 import { RoutineComposer, routineCreateArgs } from "./routine-composer.tsx"
 import type { RoutinesReply } from "./routines-data.ts"
 

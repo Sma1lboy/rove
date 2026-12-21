@@ -1,7 +1,7 @@
 import { type CardKind, cardProblem, readCard } from "@sma1lboy/rove-core/cards/cards.ts"
 import { useMemo } from "react"
 import { t } from "../i18n/index.ts"
-import * as s from "../ui/transcript.ts"
+import * as s from "../ui/chat/transcript.ts"
 import { ChartCardView } from "./chart-card.tsx"
 import { DiagramCardView } from "./diagram-card.tsx"
 import { DraftCardView } from "./draft-card.tsx"

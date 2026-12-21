@@ -1,9 +1,9 @@
 import type { Automation, AutomationRunStatus } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
+import { PhoneGroup, PhoneStatusRow } from "@sma1lboy/rove-ui/phone.tsx"
 import { t } from "../i18n/index.ts"
-import { EngineIcon, type EngineIconData } from "../ui/engine-icon.tsx"
-import { PhoneStatusRow, ScriptMark } from "../ui/phone-rows.tsx"
-import { PhoneGroup } from "../ui/phone.tsx"
-import { LookDots } from "../ui/status-dots.tsx"
+import { EngineIcon, type EngineIconData } from "../ui/brand/engine-icon.tsx"
+import { ScriptMark } from "../ui/phone/phone-rows.tsx"
+import { LookDots } from "../ui/status/status-dots.tsx"
 import { routineLook } from "./routines-data.ts"
 
 export function RoutinesPhoneList(props: {

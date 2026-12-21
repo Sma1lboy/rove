@@ -1,3 +1,7 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
+import { INPUT, TEXTAREA } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { useGrow } from "@sma1lboy/rove-ui/grow.ts"
 import { useState } from "react"
 import { resolveTaskTabId } from "../browser/browser-deliver.ts"
 import { t, useLocale } from "../i18n/index.ts"
@@ -5,11 +9,6 @@ import { sendReply } from "../inbox/inbox-peek.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
 import { toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { Chevron } from "../ui/chevron.tsx"
-import { TEXTAREA } from "../ui/form.ts"
-import { useGrow } from "../ui/grow.ts"
-import { INPUT } from "../ui/text.ts"
 import {
   type ArtifactNote,
   addNote,

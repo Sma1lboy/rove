@@ -1,4 +1,4 @@
-import { BOT_FACE_BLINK, BOT_FACE_EYE_TRACK, BOT_FACE_HANDS, botMitten } from "../ui/bot.ts"
+import { BOT_FACE_BLINK, BOT_FACE_EYE_TRACK, BOT_FACE_HANDS, botMitten } from "../ui/chat/bot.ts"
 import type { EyePairGaze } from "./bot-eye-gaze.ts"
 import type { BotAction } from "./bots.ts"
 

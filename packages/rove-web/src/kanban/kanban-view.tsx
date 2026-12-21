@@ -1,4 +1,6 @@
 import { type IssueBoardColumn, applyBoardAttention, buildIssueBoard } from "@sma1lboy/rove-core/state/issue-board.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
@@ -6,7 +8,7 @@ import { fill, projectLabel, useCopy, usePageFocus, useReload, useSelectedRepo }
 import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
+import { Pending } from "../ui/controls/stale.tsx"
 import {
   KB_BOARD,
   KB_CARDS,
@@ -25,10 +27,9 @@ import {
   kbLaneClass,
   kbLaneDotClass,
   kbStripTabClass,
-} from "../ui/kanban.ts"
-import { PAGE } from "../ui/page.ts"
-import { PhonePage } from "../ui/phone.tsx"
-import { Pending, staleClass } from "../ui/stale.tsx"
+} from "../ui/pages/kanban.ts"
+import { PhonePage } from "../ui/phone/phone.tsx"
+import { PAGE } from "../ui/shell/page.ts"
 import { useKanbanActions, useKanbanKeys } from "./kanban-actions.tsx"
 import type { Issue } from "./kanban-drawer.tsx"
 import { Card, TONE, useBoards, useCardFocus, useEngines } from "./kanban-parts.tsx"

@@ -12,7 +12,7 @@ import {
   BOT_FACE_WAIT_OPEN,
   BOT_FACE_WAIT_SQUINT,
   botFaceTick,
-} from "./ui/bot.ts"
+} from "./ui/chat/bot.ts"
 
 const BUILTIN_EYES = [
   {

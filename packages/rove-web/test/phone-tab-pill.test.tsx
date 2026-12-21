@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
-import { type PhoneTab, PhoneTabBar } from "../src/ui/phone.tsx"
+import { type PhoneTab, PhoneTabBar } from "../src/ui/phone/phone.tsx"
 
 const tabs = (on: string): PhoneTab[] =>
   ["sessions", "bots", "new", "inbox", "more"].map((id) => ({

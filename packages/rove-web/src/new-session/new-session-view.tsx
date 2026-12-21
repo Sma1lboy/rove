@@ -1,3 +1,4 @@
+import { useGrow } from "@sma1lboy/rove-ui/grow.ts"
 import { useEffect, useRef, useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
@@ -19,9 +20,7 @@ import {
   startNewUngrouped,
   temporarySession,
 } from "../ui.ts"
-import * as C from "../ui/composer.ts"
-import { useGrow, useKeyboardScroll } from "../ui/grow.ts"
-import { FIELD } from "../ui/link-badge.ts"
+import * as C from "../ui/chat/composer.ts"
 import {
   CardMicFace,
   CardTake,
@@ -30,8 +29,10 @@ import {
   SendButton,
   composerAttach,
   composerHold,
-} from "../ui/term-composer.tsx"
-import { useTightBar } from "../ui/tight-bar.ts"
+} from "../ui/chat/term-composer.tsx"
+import { useKeyboardScroll } from "../ui/controls/grow.ts"
+import { useTightBar } from "../ui/controls/tight-bar.ts"
+import { FIELD } from "../ui/review/link-badge.ts"
 import { CtrlDictation } from "../voice/ctrl-dictation.tsx"
 import { DictationButton, talksFirst, useVoiceHosted } from "../voice/dictation-button.tsx"
 import { voiceTouch } from "../voice/this-browser.ts"

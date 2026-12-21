@@ -1,3 +1,6 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
+import { Tabs } from "@sma1lboy/rove-ui/tabs.tsx"
 import { type CSSProperties, type ReactNode, useCallback, useMemo, useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
@@ -6,12 +9,9 @@ import { closePageOnKey, fill, usePageFocus, useReload } from "../mods/pages-kit
 import { formatDuration } from "../routines/routine-run-log.ts"
 import { useStore } from "../store.ts"
 import { page } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { PAGE_SCROLL } from "../ui/page.ts"
-import { RoveWordmark } from "../ui/rove-mark.tsx"
-import { Pending, Stale } from "../ui/stale.tsx"
-import { Tabs } from "../ui/tabs.tsx"
-import { UsageLine, UsageRule } from "../ui/usage-parts.tsx"
+import { RoveWordmark } from "../ui/brand/rove-mark.tsx"
+import { Pending } from "../ui/controls/stale.tsx"
+import { UsageLine, UsageRule } from "../ui/pages/usage-parts.tsx"
 import {
   USG_BAR,
   USG_BARCODE,
@@ -39,7 +39,8 @@ import {
   USG_TOP,
   USG_TOTAL,
   USG_USD,
-} from "../ui/usage.ts"
+} from "../ui/pages/usage.ts"
+import { PAGE_SCROLL } from "../ui/shell/page.ts"
 import {
   EMPTY,
   type Sum,

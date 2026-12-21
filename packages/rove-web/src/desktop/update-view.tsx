@@ -1,6 +1,12 @@
 import { en as upEn, zh as upZh } from "@sma1lboy/rove-core/i18n/messages/update.ts"
 import type { ReleaseChannel } from "@sma1lboy/rove-core/release-channels.ts"
 import type { ReleaseNotesRangeItem, UpdateInfo } from "@sma1lboy/rove-core/version.ts"
+import { Button, buttonClass } from "@sma1lboy/rove-ui/button.tsx"
+import { ACTIONS } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { PhoneActions } from "@sma1lboy/rove-ui/phone.tsx"
+import { Sheet } from "@sma1lboy/rove-ui/sheet.tsx"
+import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useRef, useState } from "react"
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { locale, t, useLocale } from "../i18n/index.ts"
@@ -9,15 +15,8 @@ import { openPage } from "../shell/layout.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { createStore, useStore } from "../store.ts"
 import { closeDialog, dialog, page } from "../ui.ts"
-import { Button, buttonClass } from "../ui/button.tsx"
-import { DialogShell } from "../ui/dialogs.tsx"
-import { Mark } from "../ui/glyph.tsx"
-import { PAGE_TITLE } from "../ui/page.ts"
-import { PhoneActions, PhonePage } from "../ui/phone.tsx"
-import { Sheet } from "../ui/sheet.tsx"
-import { HEAD_CHIP } from "../ui/shell.ts"
-import { Pending, Stale } from "../ui/stale.tsx"
-import { ACTIONS } from "../ui/text.ts"
+import { DialogShell } from "../ui/controls/dialogs.tsx"
+import { Pending } from "../ui/controls/stale.tsx"
 import {
   RELEASE_NOTES,
   UPDATE_LOG_TOGGLE,
@@ -31,7 +30,10 @@ import {
   WHATS_NEW_SHEET_BODY,
   WHATS_NEW_SHEET_FOOT,
   updateStepClass,
-} from "../ui/update.ts"
+} from "../ui/pages/update.ts"
+import { PhonePage } from "../ui/phone/phone.tsx"
+import { PAGE_TITLE } from "../ui/shell/page.ts"
+import { HEAD_CHIP } from "../ui/shell/shell.ts"
 import { ReleaseNotes } from "./release-notes.tsx"
 
 interface CheckReply {

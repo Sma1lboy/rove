@@ -1,4 +1,19 @@
 import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import {
+  ACTIONS,
+  DIALOG_BODY,
+  DIALOG_HEAD,
+  DIALOG_TITLE,
+  INPUT,
+  LINK,
+  OVERLAY,
+  TEXTAREA,
+  dialogClass,
+} from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import { useGrow } from "@sma1lboy/rove-ui/grow.ts"
+import { Legend } from "@sma1lboy/rove-ui/legend.tsx"
 import { type ClipboardEvent, type DragEvent, type KeyboardEvent, useEffect, useRef, useState } from "react"
 import { primaryModifier } from "../browser/desktop-browser.ts"
 import { t } from "../i18n/index.ts"
@@ -8,10 +23,9 @@ import { capital, fill, useCopy } from "../mods/pages-kit.ts"
 import { composing } from "../terminal/composer/ime.ts"
 import { SelectorField } from "../transcript/selector-field.tsx"
 import { closeDialog, toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { errorText } from "../ui/dialogs.tsx"
-import { CHIPS_ROW, FIELD, FIELD_LABEL, TEXTAREA, chipClass } from "../ui/form.ts"
-import { useGrow } from "../ui/grow.ts"
+import { CHIPS_ROW, FIELD, FIELD_LABEL, chipClass } from "../ui/controls/form.ts"
+import { DialogClose } from "../ui/controls/nav-button.tsx"
+import { KICKER } from "../ui/controls/text.ts"
 import {
   KB_AGE,
   KB_BODY,
@@ -23,11 +37,7 @@ import {
   KB_LABEL,
   KB_LEGEND,
   KB_SECTION,
-} from "../ui/kanban.ts"
-import { Legend } from "../ui/legend.tsx"
-import { DialogClose } from "../ui/nav-button.tsx"
-import { DIALOG_BODY, DIALOG_HEAD, DIALOG_TITLE, OVERLAY, dialogClass } from "../ui/overlay.ts"
-import { ACTIONS, INPUT, KICKER, LINK } from "../ui/text.ts"
+} from "../ui/pages/kanban.ts"
 import { MAX_ATTACHMENT_BYTES, putAttachment, withImagePlaceholders } from "./kanban-attach.ts"
 import { PLACEMENTS, type Placement } from "./kanban-start.ts"
 

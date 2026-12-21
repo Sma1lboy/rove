@@ -1,8 +1,8 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
+import { PHONE_LIST, PHONE_ROW, PhoneGroup, PhoneTitle } from "@sma1lboy/rove-ui/phone.tsx"
 import type { ReactNode } from "react"
 import { t } from "../i18n/index.ts"
-import { Button } from "../ui/button.tsx"
-import { Chevron } from "../ui/chevron.tsx"
-import { PHONE_LIST, PHONE_ROW, PhoneGroup, PhoneTitle } from "../ui/phone.tsx"
 import {
   SETTINGS_CARD,
   SETTINGS_NAV,
@@ -12,7 +12,7 @@ import {
   SETTINGS_NAV_TITLE,
   SETTINGS_NAV_TOP,
   settingsNavItemClass,
-} from "../ui/settings.ts"
+} from "../ui/pages/settings.ts"
 import { SectionIcon } from "./settings-icons.tsx"
 import { sectionLabel } from "./settings-search.ts"
 import { type SettingsSection, visibleSectionGroups } from "./settings-sections.ts"

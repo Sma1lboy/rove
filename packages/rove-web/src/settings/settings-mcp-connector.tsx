@@ -1,3 +1,11 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { CardHead } from "@sma1lboy/rove-ui/card-head.tsx"
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import { FACTS, Fact } from "@sma1lboy/rove-ui/facts.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { PhoneGroup } from "@sma1lboy/rove-ui/phone.tsx"
+import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
+import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
 import { type ReactNode, useEffect, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
@@ -5,25 +13,18 @@ import type { AppModel } from "../model.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { ConfirmInline } from "../ui/confirm-inline.tsx"
-import { ConnectorHead } from "../ui/connector-head.tsx"
+import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
+import { CopiedLabel, CopiedNote, CopyButton, useCopied } from "../ui/controls/copy-button.tsx"
+import { Select } from "../ui/controls/select.tsx"
+import { SectionPending } from "../ui/controls/stale.tsx"
 import {
   PhoneConfirmSheet,
   PhoneConnectorActionRow,
   PhoneConnectorHeader,
   PhoneConnectorSection,
-} from "../ui/connectors-phone.tsx"
-import { CopiedLabel, CopiedNote, CopyButton, useCopied } from "../ui/copy-button.tsx"
-import { errorText } from "../ui/dialogs.tsx"
-import { Fact } from "../ui/fact.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { PhoneGroup } from "../ui/phone.tsx"
-import { Select } from "../ui/select.tsx"
-import { BENTO, ENG_FACTS, bentoCardClass } from "../ui/settings.ts"
-import { CardFold } from "../ui/showcase.tsx"
-import { SectionPending, staleClass } from "../ui/stale.tsx"
-import { Switch } from "../ui/switch.tsx"
+} from "../ui/pages/connectors-phone.tsx"
+import { BENTO, bentoCardClass } from "../ui/pages/settings.ts"
+import { CardFold } from "../ui/pages/showcase.tsx"
 
 type McpMode = "readonly" | "standard" | "full"
 
@@ -256,7 +257,7 @@ export function McpConnector({ model, example }: { model: AppModel; example?: Re
     <section>
       <div className={BENTO}>
         <div className={`${bentoCardClass(true)} ${look}`} aria-busy={busyAria}>
-          <ConnectorHead
+          <CardHead
             mark={<Icon name="plug-connected" size="xl" />}
             name={c("mcpTitle")}
             badge={badge && <span className="text-meta text-muted-foreground">{badge}</span>}
@@ -268,11 +269,11 @@ export function McpConnector({ model, example }: { model: AppModel; example?: Re
               aria-label={c("mcpToggle")}
               onClick={() => status && void configure({ enabled: !status.enabled })}
             />
-          </ConnectorHead>
+          </CardHead>
           {example && <CardFold open={!status?.enabled}>{example}</CardFold>}
           {!status && <SectionPending failed={failed !== null} error={failed ?? ""} rows={3} onRetry={retry} />}
           {status && (
-            <dl className={`${ENG_FACTS} pl-10 w-narrow:pl-0`}>
+            <dl className={`${FACTS} pl-10 w-narrow:pl-0`}>
               <Fact term={c("mcpMode")}>
                 <Select
                   label={c("mcpMode")}

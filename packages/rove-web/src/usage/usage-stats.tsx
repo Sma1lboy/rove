@@ -8,17 +8,18 @@ import {
   heatLevel,
   summarize,
 } from "@sma1lboy/rove-core/usage-stats/summary.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
+import { Fold } from "@sma1lboy/rove-ui/motion.tsx"
+import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { type CSSProperties, useEffect, useMemo, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { fill, useReload } from "../mods/pages-kit.ts"
 import { formatDuration } from "../routines/routine-run-log.ts"
-import { Button } from "../ui/button.tsx"
-import { Chevron } from "../ui/chevron.tsx"
-import { Fold } from "../ui/motion.tsx"
-import { SectionPending, Stale } from "../ui/stale.tsx"
-import { UsageFigure as Figure, UsageLine, UsageRule } from "../ui/usage-parts.tsx"
+import { SectionPending } from "../ui/controls/stale.tsx"
+import { UsageFigure as Figure, UsageLine, UsageRule } from "../ui/pages/usage-parts.tsx"
 import {
   USG_BAR,
   USG_BREAKDOWN,
@@ -40,7 +41,7 @@ import {
   USG_SUB,
   USG_SWATCH,
   usgHeatCell,
-} from "../ui/usage.ts"
+} from "../ui/pages/usage.ts"
 import { usd } from "./usage-data.ts"
 
 interface StatsReply {

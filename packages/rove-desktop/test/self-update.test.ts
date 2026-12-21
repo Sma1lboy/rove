@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { assetName, newerAsset } from "../src/self-update"
+import { assetName, newerAsset } from "../src/shell/self-update"
 
 const asset = (updated_at: string) => ({ name: "Rove-mac-arm64.dmg", updated_at, browser_download_url: "https://x/y.dmg" })
 

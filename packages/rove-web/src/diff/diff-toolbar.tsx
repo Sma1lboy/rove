@@ -1,6 +1,6 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import type { ReactNode } from "react"
 import { t } from "../i18n/index.ts"
-import { Button } from "../ui/button.tsx"
 
 export function DiffToolbar(props: {
   picker: ReactNode

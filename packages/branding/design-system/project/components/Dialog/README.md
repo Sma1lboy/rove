@@ -2,7 +2,7 @@
 
 A modal on a `scrim`: title row, body, then trailing actions.
 
-Static rendition hand-written from `OVERLAY`, `dialogClass`, `DIALOG_*` and `ACTIONS` in `packages/rove-web/src/ui/overlay.ts` and `ui/text.ts`.
+Static rendition hand-written from `OVERLAY`, `dialogClass`, `DIALOG_*` and `ACTIONS` in `packages/rove-ui/src/dialog-recipes.ts` and `ui/controls/text.ts`.
 
 - Panel: `surface`, `line` hairline, `radius`, `shadow-dialog`, 18×20px padding, 12px between blocks. It is 440px wide, or 620px (`wide`) for a two-column form, and sits 12vh from the top.
 - Title: sans `fs-title` (14px), 600 weight, `ink`, sentence case. It often quotes the user's own words and is never an uppercase kicker.

@@ -1,4 +1,4 @@
-import type { EngineIconData } from "../ui/engine-icon.tsx"
+import type { EngineIconData } from "../ui/brand/engine-icon.tsx"
 
 const mod = Object.values(
   (

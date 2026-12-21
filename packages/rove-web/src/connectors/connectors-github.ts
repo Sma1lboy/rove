@@ -1,9 +1,9 @@
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import { type MachineRow, useMachines } from "../machines/machines-view.tsx"
 import type { AppModel } from "../model.ts"
 import { toast } from "../ui.ts"
-import { errorText } from "../ui/dialogs.tsx"
 
 export interface LoginState {
   readonly state: "pending" | "syncing" | "failed"

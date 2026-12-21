@@ -1,4 +1,8 @@
 import { CARDS, CARD_KINDS, type CardKind } from "@sma1lboy/rove-core/cards/cards.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Arrive } from "@sma1lboy/rove-ui/motion.tsx"
+import { Section } from "@sma1lboy/rove-ui/section.tsx"
+import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import { useState } from "react"
 import type { DesktopBrowserImportSourceId } from "../browser/desktop-browser.ts"
 import { CardView } from "../cards/card-view.tsx"
@@ -6,15 +10,11 @@ import { RowTokens } from "../rail/row-tokens.tsx"
 import { MarkdownView } from "../transcript/markdown-view.tsx"
 import { ScreenBlocks } from "../transcript/screen-chat-view.tsx"
 import { Thinking, ToolRow, ToolsFold } from "../transcript/transcript-parts.tsx"
-import { BotSection } from "../ui/bot-section.tsx"
-import { BrowserLogo } from "../ui/browser-logo.tsx"
-import { BrowserPickerRow } from "../ui/browser-picker-row.tsx"
-import { Button } from "../ui/button.tsx"
-import { CopyButton } from "../ui/copy-button.tsx"
-import { Arrive } from "../ui/motion.tsx"
-import { RoveMark, RoveWordmark } from "../ui/rove-mark.tsx"
-import { Segmented } from "../ui/segmented.tsx"
-import { CHAT } from "../ui/transcript.ts"
+import { BrowserLogo } from "../ui/brand/browser-logo.tsx"
+import { RoveMark, RoveWordmark } from "../ui/brand/rove-mark.tsx"
+import { CHAT } from "../ui/chat/transcript.ts"
+import { CopyButton } from "../ui/controls/copy-button.tsx"
+import { BrowserPickerRow } from "../ui/pages/browser-picker-row.tsx"
 import { Tile } from "./tile.tsx"
 
 const QUESTIONS = [
@@ -173,18 +173,18 @@ function More() {
           </span>
         </div>
       </Tile>
-      <Tile name="RoveMark, RoveWordmark" from="ui/rove-mark.tsx">
+      <Tile name="RoveMark, RoveWordmark" from="ui/brand/rove-mark.tsx">
         <span className="flex items-center gap-4">
           <RoveMark size={16} />
           <RoveMark size={48} />
           <RoveWordmark />
         </span>
       </Tile>
-      <Tile name="BotSection, RowTokens" from="ui/bot-section.tsx, row-tokens.tsx">
+      <Tile name="Section, RowTokens" from="packages/rove-ui/src/section.tsx, row-tokens.tsx">
         <div className="flex w-full flex-col gap-2">
-          <BotSection title="Working on" trailing={<Button variant="link">See all</Button>}>
+          <Section title="Working on" trailing={<Button variant="link">See all</Button>}>
             <p className="m-0 text-muted-foreground">Two sessions, one waiting on you.</p>
-          </BotSection>
+          </Section>
           <span className="flex items-center gap-2 font-mono text-meta">
             <RowTokens
               tokens={[
@@ -228,7 +228,7 @@ function More() {
           ))}
         </div>
       </Tile>
-      <Tile name="CopyButton, useCopied" from="ui/copy-button.tsx">
+      <Tile name="CopyButton, useCopied" from="ui/controls/copy-button.tsx">
         <span className="flex items-center gap-3">
           <CopyButton label="Copy" text="A reply worth keeping." />
           <CopyButton label="Copy link" text="https://example.com/share">
@@ -239,7 +239,7 @@ function More() {
           </CopyButton>
         </span>
       </Tile>
-      <Tile name="Arrive" from="ui/motion.tsx">
+      <Tile name="Arrive" from="packages/rove-ui/src/motion.tsx">
         <div className="flex w-full flex-col gap-1">
           <span className="flex gap-2">
             <Button onClick={() => setRows([...rows, (rows.at(-1) ?? 0) + 1])}>Add a row</Button>

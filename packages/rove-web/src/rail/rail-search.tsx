@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react"
 import { t } from "../i18n/index.ts"
-import { RAIL_SEARCH, RAIL_SEARCH_FIELD } from "../ui/rail.ts"
+import { RAIL_SEARCH, RAIL_SEARCH_FIELD } from "../ui/rail/rail.ts"
 
 export function SearchChip(props: { query: string; count: string; onChange: (query: string) => void }) {
   const field = useRef<HTMLInputElement>(null)

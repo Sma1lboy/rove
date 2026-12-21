@@ -1,11 +1,11 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { archiveFlow } from "../sessions/task-flows.tsx"
 import { tc } from "../shell/tui-copy.ts"
 import { TranscriptView } from "../transcript/transcript-view.tsx"
-import { Button } from "../ui/button.tsx"
-import { CHAT_BAR } from "../ui/transcript.ts"
+import { CHAT_BAR } from "../ui/chat/transcript.ts"
 
 export function ArchivedPane({ model, task }: { model: AppModel; task: TaskRow }) {
   return (

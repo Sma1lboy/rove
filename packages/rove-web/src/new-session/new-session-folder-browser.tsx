@@ -1,8 +1,6 @@
-import { Fragment, useEffect, useRef, useState } from "react"
-import { t } from "../i18n/index.ts"
-import type { AppModel } from "../model.ts"
-import { composing } from "../terminal/composer/ime.ts"
-import { Button } from "../ui/button.tsx"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { MenuBackRow } from "@sma1lboy/rove-ui/option-list.tsx"
 import {
   CHECK,
   CHECK_AFTER,
@@ -14,11 +12,13 @@ import {
   NAME,
   ROWS,
   RULE,
-  WIDE_MENU,
   rowClass,
-} from "../ui/composer.ts"
-import { Mark } from "../ui/glyph.tsx"
-import { MenuBackRow } from "../ui/menu-back.tsx"
+} from "@sma1lboy/rove-ui/popover-recipes.ts"
+import { Fragment, useEffect, useRef, useState } from "react"
+import { t } from "../i18n/index.ts"
+import type { AppModel } from "../model.ts"
+import { composing } from "../terminal/composer/ime.ts"
+import { WIDE_MENU } from "../ui/chat/composer.ts"
 import { splitRepoRow, stripTrailingSlash } from "./new-task-paths.ts"
 
 interface Listing {
