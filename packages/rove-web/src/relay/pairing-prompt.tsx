@@ -13,6 +13,7 @@ import { PairDigits } from "@sma1lboy/rove-ui/pair-digits.tsx"
 import { type KeyboardEvent, useEffect, useRef, useState } from "react"
 import { type PairingRequest, describeAgent } from "rove-bridge/protocol"
 import { t, useLocale } from "../i18n/index.ts"
+import { everyVisible } from "../lib/every-visible.ts"
 import { clock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { phoneLabel } from "../rail/phone-label.ts"
@@ -22,21 +23,30 @@ import { HINT } from "../ui/controls/text.ts"
 import { PAIR_ADDRESS, PAIR_MORE, PAIR_VERIFY } from "../ui/pages/pairing.ts"
 
 const POLL_MS = 3000
+const PUSHED_POLL_MS = 60_000
 
 function usePending(model: AppModel): readonly PairingRequest[] {
   const open = useStore(model.client.conn).state === "open"
   const [pending, setPending] = useState<readonly PairingRequest[]>([])
+  const [pushed, setPushed] = useState(false)
   useEffect(() => {
     if (!open) return
     const load = () =>
-      model.client.request<{ pending: PairingRequest[] }>("pairing.pending").then(
-        (reply) => setPending(reply.pending),
+      model.client.request<{ pending: PairingRequest[]; pushed?: boolean }>("pairing.pending").then(
+        (reply) => {
+          setPending((old) => (old.length === 0 && reply.pending.length === 0 ? old : reply.pending))
+          setPushed(reply.pushed === true)
+        },
         () => {},
       )
     void load()
-    const id = window.setInterval(() => document.visibilityState === "visible" && void load(), POLL_MS)
-    return () => window.clearInterval(id)
-  }, [open, model])
+    const offPush = model.client.on("pairing", () => void load())
+    const offPoll = everyVisible(pushed ? PUSHED_POLL_MS : POLL_MS, () => void load())
+    return () => {
+      offPush()
+      offPoll()
+    }
+  }, [open, model, pushed])
   return pending
 }
 

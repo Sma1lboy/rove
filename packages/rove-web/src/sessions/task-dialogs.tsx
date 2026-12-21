@@ -18,7 +18,7 @@ export interface EngineChoice {
   readonly setEngine: (id: string) => void
 }
 
-type EnginesReply = { engines: EngineRow[]; preferred?: string }
+type EnginesReply = { engines: EngineRow[]; preferred?: string; replyKey?: string }
 
 const ENGINES_KEY = "rove.web.engines"
 
@@ -49,7 +49,7 @@ export function rememberPreferredEngine(model: AppModel, engineId: string): void
   if (!engineId) return
   const cached = lastReply<EnginesReply>(model, "engines.list") ?? savedEngines()
   if (!cached) return
-  const next: EnginesReply = { ...cached, preferred: engineId }
+  const next: EnginesReply = { ...cached, preferred: engineId, replyKey: undefined }
   remember(model, "engines.list", undefined, next)
   saveEngines(next)
 }

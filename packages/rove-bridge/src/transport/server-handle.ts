@@ -188,7 +188,13 @@ async function handleTaskAndDiffOp(deps: BridgeDeps, ws: ServerWebSocket<Conn>, 
       const snapshot = await deps.feed.current()
       conn.unsubscribeTasks ??= deps.feed.subscribe(taskPusher((frame) => sendFrame(ws, frame), a.patches === true))
       conn.unsubscribeTabs ??= deps.tabs?.subscribe((taskIds) => sendFrame(ws, pushEvent("tabs", { taskIds }))) ?? null
-      return snapshot
+      if (a.archived !== "later") return snapshot
+      const { archived: _later, ...first } = snapshot
+      return first
+    }
+    case "tasks.archived": {
+      const { archived = [], archivedKey } = await deps.feed.current()
+      return { archivedKey, archived }
     }
     case "tasks.list":
       return deps.feed.refresh()
@@ -198,7 +204,9 @@ async function handleTaskAndDiffOp(deps: BridgeDeps, ws: ServerWebSocket<Conn>, 
       const all = optBool(a, "all")
       const opts = { ...(fresh ? { fresh: true } : { maxAgeMs: ENGINES_LIST_CACHE_MS }), ...(all ? { all: true } : {}) }
       const engines = await ops.engines(opts)
-      return { engines, preferred: preferredOfferableEngine(engines, taskOpDeps.preferredEngine(), all) }
+      const reply = { engines, preferred: preferredOfferableEngine(engines, taskOpDeps.preferredEngine(), all) }
+      const replyKey = Bun.hash(JSON.stringify(reply)).toString(36)
+      return a.known === replyKey ? { unchanged: true } : { ...reply, replyKey }
     }
     case "repos.list":
       return { repos: await ops.repos() }
@@ -321,7 +329,7 @@ export async function handleRequest(
     case "pairing.decide":
       return pairingOp(deps, req.op, a, conn.credential)
     case "phone.list":
-      return { phones: deps.phones?.list() ?? [] }
+      return { phones: deps.phones?.list() ?? [], pushed: !deps.relayHolder?.() }
     case "phone.forget":
       return { forgotten: deps.phones?.forget(str(a, "device")) ?? false }
     case "push.key":

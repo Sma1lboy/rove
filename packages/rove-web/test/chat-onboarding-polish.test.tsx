@@ -14,7 +14,7 @@ import { reclaimStopped } from "../src/transcript/chat-tools.tsx"
 import { headlessLive, liveKey } from "../src/transcript/headless-live.ts"
 import { hasLiveScreen, screenFacts } from "../src/transcript/screen-chat.ts"
 import { scrollToEnd, staysPinned, threadScrollHandlers } from "../src/transcript/transcript-follow.ts"
-import { TaskTitlesFrom, ToolRow } from "../src/transcript/transcript-parts.tsx"
+import { TaskTitlesFrom, ToolRow, taskMetaKey } from "../src/transcript/transcript-parts.tsx"
 
 const prevStorage = globalThis.sessionStorage
 const store = new Map<string, string>()
@@ -281,6 +281,16 @@ describe("New Session Escape dismissal", () => {
     expect(canDismissNewSession({ ...esc, keyCode: 229 }, idleEmpty)).toBe(false)
     expect(canDismissNewSession({ ...esc, shiftKey: true }, idleEmpty)).toBe(false)
   })
+})
+
+test("a status change that only reorders the rows does not redraw the transcript's tool rows", () => {
+  const [a, b] = [
+    { id: "A", label: "a", pr: null },
+    { id: "B", label: "b", pr: null },
+  ]
+  const key = (tasks: unknown[]) => taskMetaKey({ tasks, gates: [], attention: [] } as never)
+  expect(key([b, a])).toBe(key([a, b]))
+  expect(key([a, { ...b, label: "renamed" }])).not.toBe(key([a, b]))
 })
 
 describe("ToolRow running output subscription isolation", () => {

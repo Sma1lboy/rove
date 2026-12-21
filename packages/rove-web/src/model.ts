@@ -7,6 +7,7 @@ import { type TasksEdit, provisioned, taskEdit } from "./lib/optimistic.ts"
 import { markPerf, markSessionSwitch, startPerf } from "./lib/perf-marks.ts"
 import { requestRemembered } from "./lib/remembered.ts"
 import { fetchInstalledMods, installedMods } from "./mods/installed-mods.ts"
+import { ArchivedSync } from "./shell/boot/archived-rows.ts"
 import {
   type StoredSelection,
   type StoredVisit,
@@ -60,6 +61,7 @@ export class AppModel {
   private batchTabsSupported = true
   private syncing: Promise<void> | null = null
   private served: TasksPayload | null = null
+  private readonly archived: ArchivedSync
   hasLiveTasks = () => this.served !== null
   private readonly edits = new Map<TasksEdit, boolean>()
   private pendingSelect: string | null = null
@@ -79,6 +81,13 @@ export class AppModel {
     opts?: { readonly cacheBoot?: boolean },
   ) {
     const cacheBoot = opts?.cacheBoot ?? true
+    this.archived = new ArchivedSync(client, cacheBoot, {
+      get: () => this.served,
+      hold: (payload) => {
+        this.served = payload
+      },
+      accept: (payload) => this.acceptTasks(payload),
+    })
     this.bootPersist = createBootPersister(cacheBoot, () => ({
       boot: { tasks: this.tasks.get(), remote: this.remote.get(), tabs: this.tabs.get() },
       selectedTaskId: this.selection.get().taskId,
@@ -134,8 +143,8 @@ export class AppModel {
 
   private resync(): Promise<void> {
     this.syncing ??= this.client
-      .request<TasksPayload>("tasks.subscribe", { patches: true })
-      .then((payload) => this.acceptTasks(payload))
+      .request<TasksPayload>("tasks.subscribe", { patches: true, archived: "later" })
+      .then((payload) => this.archived.snapshot(payload, this.selection.get().taskId, this.tasks.get()))
       .catch(() => {})
       .finally(() => {
         this.syncing = null
@@ -336,7 +345,9 @@ export class AppModel {
     if (nextRemote.length !== prevRemote.length || nextRemote.some((task, i) => task !== prevRemote[i])) {
       this.remote.set(nextRemote)
     }
-    this.tasks.set({ ...payload, tasks: payload.tasks.filter((task) => !task.machine) })
+    const archived = payload.archived ?? (payload.archivedKey ? this.tasks.get()?.archived : undefined)
+    this.tasks.set({ ...payload, archived, tasks: payload.tasks.filter((task) => !task.machine) })
+    this.archived.keep(served)
     if (firstLive) markPerf("boot:tasks-live", { detail: { tasks: payload.tasks.length } })
     this.bootPersist.schedule()
     if (selectedLeft(before, payload.tasks, this.selection.get().taskId)) this.leaveForNewTask()

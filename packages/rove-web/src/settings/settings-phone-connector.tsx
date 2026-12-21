@@ -8,7 +8,7 @@ import { Arrive } from "@sma1lboy/rove-ui/motion.tsx"
 import { PhoneGroup } from "@sma1lboy/rove-ui/phone.tsx"
 import { SETTINGS_NAME, SETTINGS_NOTE } from "@sma1lboy/rove-ui/settings-recipes.ts"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
-import { type ReactNode, useRef, useState } from "react"
+import { type ReactNode, useEffect, useRef, useState } from "react"
 import { type PairedPhone, describeAgent, roveAppOf } from "rove-bridge/protocol"
 import { renderSVG } from "uqr"
 import { t, useLocale } from "../i18n/index.ts"
@@ -44,6 +44,7 @@ interface Pairing {
 }
 
 const PHONES_POLL_MS = 5000
+const PUSHED_POLL_MS = 60_000
 
 export { phoneLabel }
 
@@ -54,7 +55,12 @@ function deviceLabel(userAgent: string | undefined): string | null {
 }
 
 function usePairedPhones(model: AppModel) {
-  const read = useRemembered<{ phones: PairedPhone[] }>(model, "phone.list", undefined, { poll: PHONES_POLL_MS })
+  const [cue, setCue] = useState(0)
+  const [poll, setPoll] = useState(PHONES_POLL_MS)
+  const read = useRemembered<{ phones: PairedPhone[]; pushed?: boolean }>(model, "phone.list", undefined, { poll, cue })
+  const pushed = !read.stale && read.value?.pushed === true
+  useEffect(() => setPoll(pushed ? PUSHED_POLL_MS : PHONES_POLL_MS), [pushed])
+  useEffect(() => model.client.on("phones", () => setCue((n) => n + 1)), [model])
   return { phones: read.value?.phones ?? null, failed: read.failed ? (read.error ?? "") : null, load: read.reload }
 }
 

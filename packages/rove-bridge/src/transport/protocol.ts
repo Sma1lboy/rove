@@ -11,6 +11,7 @@ export const OPS = [
   "api.invoke",
   "tasks.subscribe",
   "tasks.list",
+  "tasks.archived",
   "engines.list",
   "repos.list",
   "task.create",
@@ -232,6 +233,7 @@ export interface TasksPayload {
   readonly attention: readonly AttentionRow[]
   readonly gates: readonly GateRow[]
   readonly archived?: readonly TaskRow[]
+  readonly archivedKey?: string
   readonly inboxChannels?: readonly InboxChannelRow[]
 }
 

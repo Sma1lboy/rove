@@ -1,5 +1,5 @@
 import { type TasksPayload, pushEvent } from "../transport/protocol.ts"
-import { type PayloadIndex, type TasksPatch, diffPayload, indexPayload } from "./tasks-patch.ts"
+import { type PayloadIndex, type TasksPatch, archivedKeyOf, diffPayload, indexPayload } from "./tasks-patch.ts"
 
 const serializedTasks = new WeakMap<TasksPayload, string>()
 const serializedPatches = new WeakMap<TasksPatch, string>()
@@ -34,6 +34,7 @@ export class TaskFeed {
   private latest: { payload: TasksPayload; readAt: number } | null = null
   private index: PayloadIndex | null = null
   private rev = 0
+  private archivedKey = ""
   private readonly listeners = new Set<(payload: TasksPayload, patch: TasksPatch | null) => void>()
   private timer: ReturnType<typeof setTimeout> | null = null
   private lastDone = Number.NEGATIVE_INFINITY
@@ -79,9 +80,10 @@ export class TaskFeed {
       const index = indexPayload(payload)
       const patch = this.index ? diffPayload(this.index, index, payload, this.rev) : null
       const changed = !this.index || patch !== null
+      this.archivedKey = this.index ? (patch?.archivedKey ?? this.archivedKey) : archivedKeyOf(index)
       this.index = index
       if (changed) this.rev += 1
-      const stamped = { ...payload, rev: this.rev }
+      const stamped = { ...payload, rev: this.rev, archivedKey: this.archivedKey }
       this.latest = { payload: stamped, readAt: this.lastDone }
       if (changed) for (const listener of this.listeners) listener(stamped, patch)
       return stamped
