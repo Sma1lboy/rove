@@ -45,3 +45,20 @@ test("concurrent remembered requests for the same op and params share one in-fli
   resolve("recovered")
   expect(await d).toBe("recovered")
 })
+
+test("a reply that carries a key is asked for by it, and `unchanged` keeps the held value", async () => {
+  const held = { engines: ["claude"], replyKey: "k1" }
+  const replies: unknown[] = [held, { unchanged: true }, { engines: ["codex"], replyKey: "k2" }]
+  const asked: unknown[] = []
+  const client = {
+    request: async (_op: string, params: unknown) => {
+      asked.push(params)
+      return replies.shift()
+    },
+  } as unknown as BridgeClient
+  const read = () => requestRemembered<{ engines: string[] }>(client, "engines.list", { all: true })
+  await read()
+  expect(await read()).toBe(held as never)
+  expect((await read()).engines).toEqual(["codex"])
+  expect(asked).toEqual([{ all: true }, { all: true, known: "k1" }, { all: true, known: "k1" }])
+})

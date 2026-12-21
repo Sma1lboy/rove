@@ -91,6 +91,7 @@ It does not replace `web:shots` (one shot per page, compared with the last run, 
 
 - `bun run perf:web:fast` builds `rove-web` (pass `--no-build` to reuse `dist/`), measures bundle sizes and core/bridge micro-benchmarks, and writes JSON under `.scratch/web-perf/`.
 - `bun run perf:web` runs the full suite including headless Chromium E2E on `demo.html?bots` and live HTTP `Server-Timing` checks against `rove-bridge`'s static handler.
+- `bun run perf:web:scale` starts `rove --web` on a throwaway home with 75 live and 685 archived sessions and 12 MB chats, then measures first row, WebSocket bytes by op, session switch, scrolling, redraws per status change and 30 s of idle, at 1440 and 390 px. Build `rove-web` first; `--runs=1` is a quick pass, `--out=<file>` keeps the JSON.
 - Compare runs with `--out=<path>` and `--baseline=<path>` (prints `Before | After | Delta / Speedup` and flags >15% timing or >5% bundle regressions).
 - In the browser console, call `window.__rovePerf.summary()` / `window.__rovePerf.entries()` to inspect live boot, session-switch, view, and RPC spans.
 - Set `ROVE_PERF_TRACE=1` on `rove-bridge` to emit `[perf] <op> <source> <ms>ms` lines on stderr for `SwrCache`, `output.read`, and `term.attach` (off by default).

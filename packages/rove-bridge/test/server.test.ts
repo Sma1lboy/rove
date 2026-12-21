@@ -495,6 +495,17 @@ describe("engines.list", () => {
     await reloaded.call("engines.list")
     expect(calls).toEqual([{ fresh: true }, { maxAgeMs: 2_000 }, { fresh: true }])
   })
+
+  test("a client that names the list it holds is told it is unchanged, and gets the new one once it moves", async () => {
+    let name = "Claude"
+    const engines = (async () => [{ id: "claude", name, enabled: true }]) as unknown as RoveOps["engines"]
+    const c = await connect(start({ ops: { ...fakeOps(), engines } }).url, AUTH)
+    const { replyKey } = (await c.call("engines.list")).result as { replyKey: string }
+    expect((await c.call("engines.list", { known: replyKey })).result).toEqual({ unchanged: true })
+    name = "Claude Code"
+    const moved = (await c.call("engines.list", { known: replyKey })).result as { engines: { name: string }[] }
+    expect(moved.engines[0]?.name).toBe("Claude Code")
+  })
 })
 
 describe("compression", () => {

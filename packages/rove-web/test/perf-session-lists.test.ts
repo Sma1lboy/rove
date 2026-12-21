@@ -7,6 +7,7 @@ import { allTreeGuides, treeGuides } from "../src/rail/rail-blocks.ts"
 import type { NavRow } from "../src/rail/rail.ts"
 import { buildFileTree, flattenFileTree, visibleTree } from "../src/sessions/file-tree.ts"
 import { createStore } from "../src/store.ts"
+import { readSharded } from "../src/transcript/kept.ts"
 
 const origStorage = globalThis.localStorage
 
@@ -130,5 +131,7 @@ describe("universal transcript warm prefetch", () => {
     })
     await joined
     expect(inFlightRead("T-REG-1")).toBeUndefined()
+    const saved = readSharded<{ taskId: string }>("rove.web.transcript", "T-REG-1", "rove.web.transcript", () => true)
+    expect(saved?.taskId).toBe("T-REG-1")
   })
 })

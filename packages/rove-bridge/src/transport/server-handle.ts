@@ -204,7 +204,9 @@ async function handleTaskAndDiffOp(deps: BridgeDeps, ws: ServerWebSocket<Conn>, 
       const all = optBool(a, "all")
       const opts = { ...(fresh ? { fresh: true } : { maxAgeMs: ENGINES_LIST_CACHE_MS }), ...(all ? { all: true } : {}) }
       const engines = await ops.engines(opts)
-      return { engines, preferred: preferredOfferableEngine(engines, taskOpDeps.preferredEngine(), all) }
+      const reply = { engines, preferred: preferredOfferableEngine(engines, taskOpDeps.preferredEngine(), all) }
+      const replyKey = Bun.hash(JSON.stringify(reply)).toString(36)
+      return a.known === replyKey ? { unchanged: true } : { ...reply, replyKey }
     }
     case "repos.list":
       return { repos: await ops.repos() }

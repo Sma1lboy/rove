@@ -165,6 +165,7 @@ function runWarm(model: AppModel, taskId: string, botHint?: boolean): void {
       pages.set(key, keptFrom(reply))
       rememberTranscript(key, ready)
       prefetched.add(key)
+      keepShown(key, target, ready)
       warmedAt.set(key, Date.now())
     }
     return reply

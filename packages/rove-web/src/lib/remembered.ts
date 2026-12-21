@@ -197,11 +197,14 @@ function fetchRemembered<T>(
     byKey = new Map()
     inflight.set(client, byKey)
   }
+  const had = recall<T>(source, op, params).value
+  const known = (had as { replyKey?: unknown } | undefined)?.replyKey
   const req = client
-    .request<T>(op, params)
+    .request<T | { readonly unchanged: true }>(op, typeof known === "string" ? { ...params, known } : params)
     .then((reply) => {
       endOpen?.()
-      return remember(source, op, params, reply)
+      const same = typeof known === "string" && (reply as { unchanged?: unknown } | undefined)?.unchanged === true
+      return remember(source, op, params, (same ? had : reply) as T)
     })
     .finally(() => {
       if (byKey.get(key) === req) byKey.delete(key)
