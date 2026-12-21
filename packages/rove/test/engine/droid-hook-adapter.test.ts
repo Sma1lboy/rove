@@ -48,6 +48,29 @@ describe("droid hook merge", () => {
   })
 })
 
+describe("droid hook events", () => {
+  it("covers the whole turn with only events Droid accepts", () => {
+    const events = new Set(DROID_HOOK_EVENT_MAP.map((e) => e.event))
+    expect(events).toEqual(
+      new Set([
+        "SessionStart",
+        "UserPromptSubmit",
+        "Stop",
+        "Notification",
+        "SessionEnd",
+        "PreCompact",
+        "SubagentStop",
+        "PreToolUse",
+        "PostToolUse",
+      ]),
+    )
+    const doc = merge({}, true)
+    expect(Object.keys(doc.hooks as object)).toEqual(
+      expect.arrayContaining(["UserPromptSubmit", "Stop", "Notification"]),
+    )
+  })
+})
+
 describe("droidSettingsPath", () => {
   it("is ~/.factory/settings.json, with no env override", () => {
     expect(droidSettingsPath("/home/x")).toBe(join("/home/x", ".factory", "settings.json"))

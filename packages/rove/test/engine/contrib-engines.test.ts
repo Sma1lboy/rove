@@ -67,6 +67,15 @@ describe("contrib engine catalog", () => {
     expect(codebuddy.createHookAdapter().globalSettingsPath()).toMatch(/[\\/]\.codebuddy[\\/]settings\.json$/)
   })
 
+  it("droid resumes and forks by id, bypasses with --auto high, and keeps a user's own --auto level", () => {
+    const droid = engineEntry("droid")
+    expect(droid.sessionIdentity?.resumeArgv?.(["droid"], "s1")).toEqual(["droid", "--resume", "s1"])
+    expect(droid.sessionIdentity?.forkArgv?.(["droid"], "s1")).toEqual(["droid", "--fork", "s1"])
+    expect(droid.permissionBypass?.argv(["droid"])).toEqual(["droid", "--auto", "high"])
+    expect(droid.permissionBypass?.present).toContain("--auto")
+    expect(droid.modelArgv).toBeUndefined()
+  })
+
   it("crush resumes with --session, keeps a user's -C, and bypasses with --yolo", () => {
     const crush = engineEntry("crush")
     expect(crush.sessionIdentity?.resumeArgv?.(["crush"], "a76413e")).toEqual(["crush", "--session", "a76413e"])
