@@ -204,12 +204,16 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
   const begin = useSessionAction(deps.selectedId())
   async function confirmRunAgain(id: string): Promise<Task | undefined> {
     const task = tasks().find((t) => t.id === id)
-    if (task?.prompt === undefined) return undefined
+    if (!task) return undefined
     const signal = begin()
+    const original = task.hasPrompt
+      ? await orchestrator.taskPrompt(id).catch((err) => notifyError(userFacingErrorMessage(err)))
+      : task.prompt
+    if (original === undefined || signal.aborted) return undefined
     const baseRef = runAgainBase(task)
     const vendor = task.vendor ?? DEFAULT_TASK_VENDOR
     const target = [repoBasename(task.repo), baseRef, engineDisplayName(vendor)].join(" · ")
-    const prompt = await RunAgainDialog.show(dialog, { taskTitle: task.title, prompt: task.prompt, target, signal })
+    const prompt = await RunAgainDialog.show(dialog, { taskTitle: task.title, prompt: original, target, signal })
     return signal.aborted || prompt === undefined ? undefined : { ...task, baseRef, vendor, prompt }
   }
 

@@ -40,6 +40,7 @@ export interface SerializedTask {
   readonly requireReport?: DaemonTask["requireReport"]
   readonly worktreeOnly?: DaemonTask["worktreeOnly"]
   readonly prompt?: DaemonTask["prompt"]
+  readonly hasPrompt?: true
   readonly baseRef?: DaemonTask["baseRef"]
   readonly worktreeName?: DaemonTask["worktreeName"]
   readonly gitRepo?: DaemonTask["gitRepo"]

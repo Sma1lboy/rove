@@ -102,6 +102,7 @@ export async function performInit(
   }>("hello", {
     protocolVersion: DAEMON_PROTOCOL_VERSION,
     minProtocolVersion: MIN_COMPATIBLE_PROTOCOL_VERSION,
+    tasks: false,
   })
   const daemonVersion = typeof hello.protocolVersion === "number" ? hello.protocolVersion : DAEMON_PROTOCOL_VERSION
   const daemonMin = typeof hello.minProtocolVersion === "number" ? hello.minProtocolVersion : daemonVersion
@@ -139,7 +140,9 @@ export async function performInit(
     role: opts.role,
     channels: opts.channels,
     cellPixelSize: opts.cellPixelSize,
-    ...(opts.subscribesTasks && signals.taskWire ? { taskDelta: true } : {}),
+    ...(opts.subscribesTasks && signals.taskWire
+      ? { taskDelta: true, taskPrompts: opts.expectForeignHome === true }
+      : {}),
   })
   if (hello.capabilities?.includes("worktree.changes")) {
     if (signals.worktreeChangesAcc() === null) signals.setWorktreeChangesSig(new Map())

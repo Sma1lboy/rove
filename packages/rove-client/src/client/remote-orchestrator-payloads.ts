@@ -320,6 +320,7 @@ export function deserializeTask(s: SerializedTask): Task {
     requireReport: s.requireReport,
     ...(s.worktreeOnly ? { worktreeOnly: true } : {}),
     prompt: s.prompt,
+    ...(s.hasPrompt ? { hasPrompt: true } : {}),
     baseRef: s.baseRef,
     worktreeName: s.worktreeName,
     ...(s.gitRepo ? { gitRepo: s.gitRepo } : {}),

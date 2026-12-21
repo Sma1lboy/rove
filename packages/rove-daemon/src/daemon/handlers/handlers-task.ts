@@ -4,7 +4,7 @@ import { coerceDispatcherGroup } from "../../task-tree.ts"
 import type { DaemonTask, TaskDispatcher } from "../contracts/contracts.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
 import { teardownScope } from "../pty/pty-alias.ts"
-import { serializeTask } from "../tasks/serialize-task.ts"
+import { serializeTask, withoutPrompt } from "../tasks/serialize-task.ts"
 import { auditDeletionRequested } from "../tasks/task-deletion-audit.ts"
 import { syncRepos } from "../worktree/sync-repos.ts"
 import {
@@ -100,10 +100,17 @@ export const TASK_HANDLERS: readonly DaemonRequestHandler[] = [
   {
     name: "task.list",
     handle(payload, ctx: DaemonHandlerContext) {
-      const { published: asked, fields } = (payload ?? {}) as { published?: unknown; fields?: unknown }
+      const {
+        published: asked,
+        fields,
+        taskPrompts,
+      } = (payload ?? {}) as { published?: unknown; fields?: unknown; taskPrompts?: unknown }
       const published = asked === true
       const state = published ? ctx.bus.latest("task.snapshot") : undefined
-      if (state) return { tasks: state.tasks, seq: state.seq, activeTaskId: ctx.orch.activeTaskSignal?.()?.() ?? null }
+      if (state) {
+        const tasks = taskPrompts === false ? state.tasks.map(withoutPrompt) : state.tasks
+        return { tasks, seq: state.seq, activeTaskId: ctx.orch.activeTaskSignal?.()?.() ?? null }
+      }
       return {
         tasks: ctx.orch.listTasks().map(Array.isArray(fields) ? pickFields(fields) : serializeTask),
         activeTaskId: ctx.orch.activeTaskSignal?.()?.() ?? null,

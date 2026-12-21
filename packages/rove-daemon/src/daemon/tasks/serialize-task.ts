@@ -62,6 +62,12 @@ export function serializeTask(task: DaemonTask): SerializedTask {
   }
 }
 
+export function withoutPrompt(row: SerializedTask): SerializedTask {
+  if (row.prompt === undefined) return row
+  const { prompt: _prompt, ...rest } = row
+  return { ...rest, hasPrompt: true }
+}
+
 function wireWorkspace(ws: TaskWorkspace, dir: string): WireWorkspace {
   return ws.backend === "remote" ? { ...ws, ...linkedWorkspace(dir) } : ws
 }

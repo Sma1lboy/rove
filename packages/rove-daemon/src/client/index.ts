@@ -135,18 +135,21 @@ export class RoveDaemonClient implements DaemonRpcClient {
       role?: SubscribeRole
       cellPixelSize?: CellPixelSize | null
       taskDelta?: boolean
+      taskPrompts?: boolean
     } = {},
   ): Promise<unknown> {
     const payload: {
       channels?: readonly ChannelName[]
       role?: SubscribeRole
       taskDelta?: boolean
+      taskPrompts?: boolean
       cellPixelWidth?: number
       cellPixelHeight?: number
     } = {}
     if (opts.channels) payload.channels = opts.channels
     if (opts.role) payload.role = opts.role
     if (opts.taskDelta) payload.taskDelta = true
+    if (opts.taskPrompts === false) payload.taskPrompts = false
     if (opts.cellPixelSize) {
       payload.cellPixelWidth = opts.cellPixelSize.width
       payload.cellPixelHeight = opts.cellPixelSize.height
