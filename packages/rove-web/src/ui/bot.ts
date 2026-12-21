@@ -101,8 +101,7 @@ export const BOT_FACE_BODY =
 export const BOT_PLUSH = "absolute -inset-[18%] block size-[136%] max-w-none"
 export const BOT_FACE_LAYER = "absolute inset-0 size-full object-contain"
 export const BOT_FACE_BADGE =
-  "absolute right-0 top-0 grid size-[38%] place-items-center rounded-full border-[1.5px] border-white shadow-[0_0_0_1px_#111]"
-export const BOT_FACE_ICON = "size-[72%]"
+  "absolute right-0 top-0 grid size-[38%] place-items-center rounded-full border-[1.5px] border-white shadow-[0_0_0_1px_#111] [&>svg]:size-[72%]!"
 const FACE_MOTION = {
   idle: "",
   working: "motion-safe:translate-y-[2%] motion-safe:rotate-[-2deg]",

@@ -10,7 +10,6 @@ import { reducedMotion } from "./ui.ts"
 import {
   BOT_FACE_BADGE,
   BOT_FACE_BODY,
-  BOT_FACE_ICON,
   BOT_FACE_LAYER,
   BOT_PAT,
   BOT_PAT_BODY,
@@ -146,7 +145,7 @@ export function BotAvatar(props: {
       )}
       {badge && (
         <span className={`${BOT_FACE_BADGE} ${botFaceBadge(pose)}`}>
-          <Icon name={badge} className={BOT_FACE_ICON} />
+          <Icon name={badge} />
         </span>
       )}
     </span>
