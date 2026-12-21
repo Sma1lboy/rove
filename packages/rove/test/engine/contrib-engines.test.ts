@@ -25,11 +25,11 @@ describe("contrib engine catalog", () => {
     expect(maki.createTurnDetector().supportsCompletionMarkers()).toBe(false)
   })
 
-  const PASTE_DELIVERY = ["opencode", "kilo", "crush"]
+  const PASTE_DELIVERY = ["opencode", "kilo", "crush", "amp"]
   it("the opencode family declares paste delivery; the rest keep the argv default", () => {
     const declared = CONTRIB_ENGINE_IDS.filter((id) => engineEntry(id).firstMessageDelivery !== undefined)
     expect(declared.sort()).toEqual([...PASTE_DELIVERY].sort())
-    expect(PASTE_DELIVERY.map((id) => engineEntry(id).firstMessageDelivery)).toEqual(["paste", "paste", "paste"])
+    expect(PASTE_DELIVERY.map((id) => engineEntry(id).firstMessageDelivery)).toEqual(PASTE_DELIVERY.map(() => "paste"))
   })
 
   it("antigravity's first message rides -i", () => {

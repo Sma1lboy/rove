@@ -89,12 +89,12 @@ describe("the installed shape carries the stamp", () => {
 
 describe("a contrib engine that declares a hook adapter", () => {
   it("reports hooks on cursor's row, not the screen-only shape of the rest of the catalog", () => {
-    const [cursor, amp] = engineIntegrations(["cursor", "amp"])
+    const [cursor, cline] = engineIntegrations(["cursor", "cline"])
     expect(cursor?.hooksSupported).toBe(true)
     expect(cursor?.hookFile).toContain("hooks.json")
     expect(cursor?.screen).toBe(true)
-    expect(amp?.hooksSupported).toBe(false)
-    expect(amp?.screen).toBe(true)
+    expect(cline?.hooksSupported).toBe(false)
+    expect(cline?.screen).toBe(true)
   })
 
   it("stamps its install so the panel can age it like any other engine", () => {

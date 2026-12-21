@@ -84,7 +84,17 @@ export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
       forkArgv: (base, sourceId) => [...base, "--fork", sourceId],
     },
   },
-  amp: { displayName: "Amp", defaultCommand: ["amp"], screenManifest: AMP },
+  amp: {
+    displayName: "Amp",
+    defaultCommand: ["amp"],
+    installCommand: "npm install -g @ampcode/cli",
+    screenManifest: AMP,
+    firstMessageDelivery: "paste",
+    sessionIdentity: {
+      sessionControlFlags: ["threads", "thread", "t", "last", "l"],
+      resumeArgv: (base, id) => [...base.slice(0, 1), "threads", "continue", id, ...base.slice(1)],
+    },
+  },
   devin: {
     displayName: "Devin",
     defaultCommand: ["devin"],

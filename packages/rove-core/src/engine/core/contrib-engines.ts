@@ -1,4 +1,5 @@
 import { join } from "node:path"
+import { AmpHookAdapter } from "../adapters/amp-local/hook-adapter.ts"
 import { antigravityHistoryReader } from "../adapters/antigravity-local/history.ts"
 import { CLAUDE_HOOK_EVENT_MAP } from "../adapters/claude-code-local/hook-config.ts"
 import { CrushHookAdapter, crushConfigDir } from "../adapters/crush-local/hook-adapter.ts"
@@ -104,7 +105,7 @@ export const CONTRIB_ENGINES: Record<string, ContribEngineSpec> = {
     createHookAdapter: () => new DroidHookAdapter(),
     skillsDir: () => skillsDirUnder(join(userHome(), ".factory")),
   },
-  amp: { ...S.amp!, icon: AMP_ICON },
+  amp: { ...S.amp!, icon: AMP_ICON, createHookAdapter: () => new AmpHookAdapter() },
   devin: {
     ...S.devin!,
     icon: DEVIN_ICON,

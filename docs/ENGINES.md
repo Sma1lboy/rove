@@ -32,7 +32,8 @@ Each session has its own worktree and branch. Additional tabs in the same sessio
 | Kilo | `kilo` | Binary only | Screen + plugin | — | — | — |
 | MastraCode | `mastracode` | Binary only | Hooks | — | — | — |
 | Crush | `crush` | Binary only | Hooks + screen | — | — | — |
-| Amp, Cline, Kiro, Maki | contrib | Binary only | Screen | — | — | — |
+| Amp | `amp` | Binary only | Screen + plugin | — | — | — |
+| Cline, Kiro, Maki | contrib | Binary only | Screen | — | — | — |
 | Any ACP CLI | `acp` | Binary only | OSC 7501 | Yes | — | — |
 | Custom | custom | Binary only | — | — | — | — |
 
