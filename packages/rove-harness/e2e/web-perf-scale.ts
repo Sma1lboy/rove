@@ -144,7 +144,7 @@ async function throttled(page: Page, view: keyof typeof VIEWS): Promise<void> {
 }
 
 const sessions = new WeakMap<Page, Promise<CDPSession>>()
-const cpuOf = async (page: Page): Promise<number> => {
+const metricsOf = async (page: Page): Promise<Record<string, number>> => {
   let cdp = sessions.get(page)
   if (!cdp) {
     cdp = page.context().newCDPSession(page).then(async (it) => {
@@ -154,8 +154,9 @@ const cpuOf = async (page: Page): Promise<number> => {
     sessions.set(page, cdp)
   }
   const { metrics } = await (await cdp).send("Performance.getMetrics")
-  return (metrics.find((m) => m.name === "TaskDuration")?.value ?? 0) * 1000
+  return Object.fromEntries(metrics.map((m) => [m.name, m.value]))
 }
+const cpuOf = async (page: Page): Promise<number> => ((await metricsOf(page)).TaskDuration ?? 0) * 1000
 
 const framesSince = (wire: Wire, from: ReadonlyMap<string, { n: number; bytes: number }>) =>
   Object.fromEntries(
@@ -271,7 +272,7 @@ try {
   const url = await link()
   const targets = [...home.big, ...home.live.slice(20, 20 + Math.max(5, RUNS))]
   for (const id of targets) rove("tab-revive", "--task-id", id, "--tab", "tab-1")
-  for (const view of ["desktop", "phone"] as const) {
+  for (const view of (["desktop", "phone"] as const).filter((v) => arg("views", "desktop,phone").split(",").includes(v))) {
     const first: number[] = []
     const cpu: number[] = []
     const again: number[] = []
@@ -377,10 +378,25 @@ try {
       }
     }
     const idleFrom = { frames: new Map(live.frames), bytes: live.wsIn, cpu: await cpuOf(page), draws: (await read(page)).draws }
-    await page.waitForTimeout(30_000)
+    const idleMetrics = await metricsOf(page)
+    const per5s: number[] = []
+    for (let i = 0, was = idleFrom.cpu; i < 6; i++) {
+      await page.waitForTimeout(5000)
+      const now = await cpuOf(page)
+      per5s.push(Math.round(now - was))
+      was = now
+    }
+    const idleEnd = await metricsOf(page)
+    const spent = (name: string) => (idleEnd[name] ?? 0) - (idleMetrics[name] ?? 0)
     results[`${view}.idle30s`] = {
       wsBytes: live.wsIn - idleFrom.bytes,
       cpuMs: Math.round((await cpuOf(page)) - idleFrom.cpu),
+      per5s,
+      scriptMs: Math.round(spent("ScriptDuration") * 1000),
+      styleMs: Math.round(spent("RecalcStyleDuration") * 1000),
+      layoutMs: Math.round(spent("LayoutDuration") * 1000),
+      styles: spent("RecalcStyleCount"),
+      layouts: spent("LayoutCount"),
       draws: (await read(page)).draws - idleFrom.draws,
       frames: framesSince(live, idleFrom.frames),
     }
