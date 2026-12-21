@@ -17,7 +17,7 @@ rove api add --machine narwhal --engine-there --repo /home/nahuel/rove --prompt 
 
 By default, `add --machine` runs the engine **locally** against the remote worktree ([below](MACHINES-WORKSPACE.md)). Add `--engine-there` to run the engine on the remote machine instead. A machine paired through the relay works the same way without SSH ([Pair through the relay](MACHINES-RELAY.md)).
 
-`rove machine exec <alias> '<command>'` runs one shell command on a machine and passes stdin, stdout, stderr and the exit code through ([flags](MACHINES-RELAY.md#run-one-command-there)).
+`rove machine exec <alias> '<command>'` runs one shell command on a machine and passes stdin, stdout, stderr and the exit code through ([Run one command](MACHINES-EXEC.md)).
 
 ### Inbound policy
 

@@ -1,0 +1,41 @@
+# Chat view
+
+Click **Chat** at the top of a session to read it as a conversation instead of a terminal. Bots always open this way.
+
+![The Chat message box with a question card above it: PR 236 is green, merge it now, with Merge, Wait for review and Close it buttons](assets/clients/web-chat-box.png)
+
+To keep the terminal and the chat side by side, turn on **Settings → Appearance → Chat as a side column**.
+
+## The message box
+
+| Control | What it does |
+|---|---|
+| Paperclip | Attach a file |
+| Mode | How much the engine may do without asking |
+| Engine icon | Change the engine or model |
+| Ring | How full the context window is. Click for details |
+| Arrow | Send. Shows Stop while the engine works |
+
+| Type | To |
+|---|---|
+| `Shift Enter` | Start a new line |
+| `⌘ Enter` or `Ctrl Enter` | Hold the message until this turn ends |
+| `/` first | Pick one of the engine's commands |
+| `@` | Mention a file or another session |
+
+Held messages wait above the box, where you can edit or remove them. If you press Stop before the engine began answering, your message goes back into the box.
+
+## Answer a question
+
+A question from the agent shows as a card above the box. Click a choice, or type your own answer. Several questions share one card, with numbered tabs.
+
+If you send a message without answering a bot, it reads your message first and the card stays. A command you allow that way did not run yet, so the bot runs it again and asks once more.
+
+## Images
+
+An image from the session's folder shows in place. An image from a website shows as a box naming the site, and loads only when you click it. Click any picture to page through all of them.
+
+## See also
+
+- [Dictation](WEB-DICTATION.md): talk instead of typing
+- [Bots](BOTS.md)

@@ -13,8 +13,8 @@ Settings → Engines lists the engines installed on this machine. Your default e
 | Engine | Levels | Flag |
 |---|---|---|
 | `claude` | `low`, `medium`, `high`, `xhigh`, `max` | `--effort <level>` |
-| `codex` | `none`, `low`, `medium`, `high`, `xhigh`, `max` | `-c model_reasoning_effort=<level>` |
-| `pi`, `omp` | `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` | `--thinking <level>` |
+| `codex` | `low`, `medium`, `high`, `xhigh`, `max`, `ultra`, `persistent` | `-c model_reasoning_effort=<level>` |
+| `pi`, `omp` | `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` (`omp` adds `auto`) | `--thinking <level>` |
 | `antigravity` | `low`, `medium`, `high`, `xhigh`, `max` | `--effort <level>` |
 
 For Antigravity, model ids with a tier suffix (such as `gemini-4-neon-high`) override `--effort`. Pin the bare id (such as `gemini-4-neon`) to control tier with effort.
