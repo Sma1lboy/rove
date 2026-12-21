@@ -63,6 +63,7 @@ import {
   openSettings,
   preloadViews,
 } from "./shell/lazy-views.tsx"
+import { LocaleNotice } from "./shell/locale-notice.tsx"
 import { Overlays } from "./shell/overlays.tsx"
 import { StatusBar } from "./shell/status-bar.tsx"
 import { Workspace } from "./shell/workspace-view.tsx"
@@ -354,6 +355,7 @@ function Shell({ model }: { model: AppModel }) {
       <ShellData value={shell}>
         <PhoneBarData value={phone}>
           <div className={APP_SHELL}>
+            <LocaleNotice />
             <ThemePackageErrorBanner client={model.client} onOpenSettings={() => openSettings(model, "appearance")} />
             {!narrow && <ThemeSlot slot="shell.topBar" data={shell} fallback={null} />}
             <PhoneSlot slot="phone.topBar" fallback={null} />

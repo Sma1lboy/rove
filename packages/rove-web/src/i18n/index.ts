@@ -1,6 +1,8 @@
+import { requireChunk, retryChunk } from "../desktop/version-reload.ts"
 import { createStore, useStore } from "../store.ts"
 import type { CopyNamespace, TuiCatalog, WebCatalog } from "./catalogs/en.ts"
 import { seedCatalogs } from "./catalogs/seed.ts"
+import { type TuiBase, tuiBaseEn } from "./catalogs/tui-base.ts"
 
 export type Locale = "en" | "zh"
 
@@ -12,6 +14,9 @@ export const zh: WebCatalog = seeded?.zh ?? ({} as WebCatalog)
 const CATALOGS: Partial<Record<Locale, WebCatalog>> = seeded ? { en: seeded.en, zh: seeded.zh } : {}
 const TUI_CATALOGS: Partial<Record<Locale, TuiCatalog>> = seeded ? { en: seeded.tuiEn, zh: seeded.tuiZh } : {}
 const loading: Partial<Record<Locale, Promise<void>>> = {}
+const RETRY_MS = [1000, 3000]
+
+export const failedLocale = createStore<Locale | null>(null)
 const catalogVersion = createStore(seeded ? 1 : 0)
 
 function lastKnownLocale(): Locale {
@@ -29,30 +34,36 @@ function lastKnownLocale(): Locale {
 
 export const locale = createStore<Locale>(lastKnownLocale())
 
-export function ensureLocale(lang: Locale): Promise<void> {
-  if (CATALOGS[lang] && TUI_CATALOGS[lang]) return Promise.resolve()
+async function loadCatalog(lang: Locale): Promise<void> {
+  if (lang === "zh") {
+    const m = await requireChunk(import("./catalogs/zh.ts"))
+    CATALOGS.zh = m.zh
+    TUI_CATALOGS.zh = m.tuiZh
+  } else {
+    const m = await requireChunk(import("./catalogs/en.ts"))
+    CATALOGS.en = m.en
+    TUI_CATALOGS.en = { ...tuiBaseEn, ...m.tuiEn }
+  }
+  catalogVersion.set(catalogVersion.get() + 1)
+}
+
+export function ensureLocale(lang: Locale, delays: readonly number[] = RETRY_MS): Promise<void> {
+  if (CATALOGS[lang]) return Promise.resolve()
   const existing = loading[lang]
   if (existing) return existing
-  const task = (
-    lang === "zh"
-      ? import("./catalogs/zh.ts").then((m) => {
-          CATALOGS.zh = m.zh
-          TUI_CATALOGS.zh = m.tuiZh
-        })
-      : import("./catalogs/en.ts").then((m) => {
-          CATALOGS.en = m.en
-          TUI_CATALOGS.en = m.tuiEn
-        })
-  ).then(
-    () => {
+  const task = retryChunk(() => loadCatalog(lang), delays)
+    .then(
+      () => failedLocale.set(null),
+      async (err) => {
+        failedLocale.set(lang)
+        const other = lang === "zh" ? "en" : "zh"
+        if (!CATALOGS[other]) await retryChunk(() => loadCatalog(other), []).catch(() => {})
+        throw err
+      },
+    )
+    .finally(() => {
       delete loading[lang]
-      catalogVersion.set(catalogVersion.get() + 1)
-    },
-    (err) => {
-      delete loading[lang]
-      throw err
-    },
-  )
+    })
   loading[lang] = task
   return task
 }
@@ -77,14 +88,12 @@ export function lookup(tree: unknown, key: string): string | undefined {
 
 export function lookupTui(ns: CopyNamespace, key: string): string | undefined {
   const current = TUI_CATALOGS[locale.get()]?.[ns]
-  const fallback = TUI_CATALOGS.en?.[ns]
+  const fallback = (TUI_CATALOGS.en ?? TUI_CATALOGS.zh)?.[ns] ?? Reflect.get(tuiBaseEn, ns)
   return lookup(current, key) ?? lookup(fallback, key)
 }
 
-export function tuiCopy<N extends CopyNamespace>(ns: N): TuiCatalog[N] {
-  const loaded = TUI_CATALOGS[locale.get()] ?? TUI_CATALOGS.en ?? TUI_CATALOGS.zh
-  if (!loaded) throw new Error("tuiCopy before ensureLocale")
-  return loaded[ns]
+export function tuiCopy<N extends keyof TuiBase>(ns: N): TuiBase[N] {
+  return TUI_CATALOGS[locale.get()]?.[ns] ?? tuiBaseEn[ns]
 }
 
 type Params = Record<string, string | number>
@@ -95,7 +104,7 @@ function fill(text: string, params?: Params): string {
 
 export function t(key: string, params?: Params): string {
   const active = CATALOGS[locale.get()]
-  const fallback = CATALOGS.en
+  const fallback = CATALOGS.en ?? CATALOGS.zh
   const one = params?.count === 1 ? `${key}One` : null
   const text = (one && (lookup(active, one) ?? lookup(fallback, one))) || lookup(active, key)
   return fill(text ?? lookup(fallback, key) ?? key, params)

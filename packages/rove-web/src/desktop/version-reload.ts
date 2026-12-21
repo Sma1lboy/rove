@@ -165,6 +165,7 @@ export function watchBridgeVersion(client: BridgeClient, deps: VersionWatchDeps 
 
 const CHUNK_RELOAD_AT = "rove-web.chunkReloadAt"
 const CHUNK_RELOAD_GAP_MS = 10_000
+const RELOADED_LATELY_MS = 300_000
 const pending = new Promise<never>(() => {})
 
 let outsideBuild = 0
@@ -179,6 +180,30 @@ export async function importOutsideBuild(url: string): Promise<unknown> {
     return await import(/* @vite-ignore */ url)
   } finally {
     outsideBuild--
+  }
+}
+
+function reloadedLately(): boolean {
+  try {
+    return Date.now() - Number(sessionStorage.getItem(CHUNK_RELOAD_AT) ?? 0) < RELOADED_LATELY_MS
+  } catch {
+    return true
+  }
+}
+
+export async function retryChunk<T>(load: () => Promise<T>, delays: readonly number[]): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    const quiet = attempt > 0 || delays.length === 0 || reloadedLately()
+    if (quiet) outsideBuild++
+    try {
+      return await load()
+    } catch (err) {
+      const wait = delays[attempt]
+      if (wait === undefined) throw err
+      await new Promise((resolve) => setTimeout(resolve, wait))
+    } finally {
+      if (quiet) outsideBuild--
+    }
   }
 }
 

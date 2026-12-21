@@ -1,4 +1,5 @@
 import { type TuiCatalog, type WebCatalog, en, tuiEn } from "./en.ts"
+import { tuiBaseEn } from "./tui-base.ts"
 import { tuiZh, zh } from "./zh.ts"
 
 export interface SeededCatalogs {
@@ -9,5 +10,5 @@ export interface SeededCatalogs {
 }
 
 export function seedCatalogs(): SeededCatalogs | null {
-  return { en, zh, tuiEn, tuiZh }
+  return { en, zh, tuiEn: { ...tuiBaseEn, ...tuiEn }, tuiZh }
 }
