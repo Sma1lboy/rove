@@ -316,7 +316,7 @@ try {
       await page.reload()
       await page.waitForFunction(() => Reflect.get(window, "__scale").firstRow > 0)
       await page.waitForTimeout(6000)
-      results[`${view}.reload6s`] = { wsIn: live.wsIn - before.wsIn, frames: framesOf(live, before.frames) }
+      results[`${view}.reload6s`] = { wsIn: live.wsIn - before.wsIn, frames: framesSince(live, before.frames) }
     }
 
     {
