@@ -49,6 +49,25 @@ describe.skipIf(process.platform === "win32")("probe", () => {
     await expectAllGone(cli.pids())
   })
 
+  it.each([
+    ["once", "before"],
+    ["on", "before"],
+    ["once", "after"],
+    ["on", "after"],
+  ])("lets a host that handles SIGTERM with %s, registered %s the probe, finish its shutdown", async (method, order) => {
+    const cli = stuckCli()
+    const module = JSON.stringify(corePath("lib/node/process/probe.ts"))
+    const listen = `process.${method}("SIGTERM", () => setTimeout(() => process.exit(7), 200));`
+    const start = `void probe(${JSON.stringify(cli.bin)}, [], 60_000);`
+    const script = `import { probe } from ${module}; ${order === "before" ? listen + start : start + listen}`
+    const host = spawn("bun", ["-e", script], { stdio: ["ignore", "ignore", "inherit"] })
+    const exited = new Promise((resolve) => host.once("exit", (code, signal) => resolve(signal ?? code)))
+    await vi.waitFor(() => expect(cli.pids()).toHaveLength(2), { timeout: 5_000 })
+    host.kill("SIGTERM")
+    expect(await exited).toBe(7)
+    await expectAllGone(cli.pids())
+  })
+
   it("ends a command that ignores SIGTERM at the timeout", async () => {
     const cli = stuckCli()
     expect(await probe(cli.bin, [], 500)).toEqual({ code: null, stdout: "" })

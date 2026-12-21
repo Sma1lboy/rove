@@ -22,7 +22,7 @@ function onHostSignal(signal: NodeJS.Signals): void {
 
 function hook(): void {
   process.on("exit", killLive)
-  for (const signal of HOST_SIGNALS) process.on(signal, onHostSignal)
+  for (const signal of HOST_SIGNALS) process.prependListener(signal, onHostSignal)
 }
 
 function unhook(): void {
