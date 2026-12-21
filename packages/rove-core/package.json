@@ -295,6 +295,7 @@
     "./engine/write-if-changed": "./src/engine/core/write-if-changed.ts",
     "./engine/write-if-changed.ts": "./src/engine/core/write-if-changed.ts",
     "./engine/acp-local/*": "./src/engine/adapters/acp-local/*",
+    "./engine/amp-local/*": "./src/engine/adapters/amp-local/*",
     "./engine/antigravity-local/*": "./src/engine/adapters/antigravity-local/*",
     "./engine/bob-local/*": "./src/engine/adapters/bob-local/*",
     "./engine/claude-code-local/*": "./src/engine/adapters/claude-code-local/*",
