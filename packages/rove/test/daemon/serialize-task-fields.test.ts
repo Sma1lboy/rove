@@ -9,7 +9,7 @@ type DeepRequired<T> = {
     : DeepRequired<NonNullable<T[K]>>
 }
 
-const FULL: DeepRequired<Omit<SerializedTask, "origin" | "repoId">> = {
+const FULL: DeepRequired<Omit<SerializedTask, "origin" | "repoId" | "hasPrompt">> = {
   id: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
   title: "wire fixture",
   repo: "/repo",

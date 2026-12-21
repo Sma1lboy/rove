@@ -1,3 +1,4 @@
+import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/task-transcript.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
 import { connectIfRunning, connectOrStartDaemon } from "@sma1lboy/rove-daemon/client/daemon-process"
 import type {
@@ -19,6 +20,17 @@ export async function taskRows<K extends keyof SerializedTask>(
   fields: readonly K[],
 ): Promise<Pick<SerializedTask, K>[]> {
   return (await daemon.request<{ tasks: Pick<SerializedTask, K>[] }>("task.list", { fields })).tasks
+}
+
+export async function taskPrompt(daemon: Pick<DaemonRpc, "request">, taskId: string): Promise<string | undefined> {
+  return (await daemon.request<{ task: SerializedTask }>("task.get", { taskId })).task.prompt
+}
+
+export function transcriptOrigin(
+  daemon: Pick<DaemonRpc, "request">,
+  task: TranscriptOrigin & { readonly id: string; readonly hasPrompt?: true },
+): TranscriptOrigin {
+  return task.hasPrompt ? { ...task, loadPrompt: () => taskPrompt(daemon, task.id) } : task
 }
 
 export interface DaemonSession {
@@ -44,7 +56,7 @@ export async function resolveActiveTaskId(client: DaemonRpc): Promise<string | n
     activeId = payload.taskId
   })
   try {
-    await client.subscribe()
+    await client.subscribe({ channels: ["active-task"] })
   } finally {
     off()
   }

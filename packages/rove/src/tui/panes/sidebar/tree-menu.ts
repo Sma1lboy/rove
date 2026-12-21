@@ -155,7 +155,7 @@ function taskVerbs(task: Task, ctx: TreeMenuContext): TreeMenuItem[] {
     bindingId: "sidebar.pin",
   })
   verbs.push({ action: "reorder", labelKey: "tasks.menu.reorder", bindingId: "sidebar.localMerge" })
-  if (task.prompt !== undefined) verbs.push({ action: "runAgain", labelKey: "tasks.menu.runAgain" })
+  if (task.hasPrompt || task.prompt !== undefined) verbs.push({ action: "runAgain", labelKey: "tasks.menu.runAgain" })
   verbs.push({ action: "setStatus", labelKey: "tasks.menu.setStatus" })
   verbs.push({
     action: "muteNotifications",

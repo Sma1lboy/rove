@@ -1,5 +1,5 @@
 import { groupTabSession } from "@sma1lboy/rove-core/bots/group-session.ts"
-import { type DaemonRpc, taskRows } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import { type DaemonRpc, taskRows, transcriptOrigin } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
 import { structuredHistoryReader } from "@sma1lboy/rove-core/engine/history-loaders.ts"
 import type { HistoryRange, HistoryWindow } from "@sma1lboy/rove-core/engine/history-window.ts"
@@ -303,7 +303,11 @@ async function continueTerminal(
   }
 }
 
-async function snapshotTabHistory(task: SerializedTask, tabId: string | undefined): Promise<TabHistory> {
+async function snapshotTabHistory(
+  daemon: Pick<DaemonRpc, "request">,
+  task: SerializedTask,
+  tabId: string | undefined,
+): Promise<TabHistory> {
   if (tabId && isGroupTab(tabId)) {
     const group = groupTabSession(task.id, tabId)
     const reader = await structuredHistoryReader(sessionProtocol("claude"))
@@ -318,7 +322,7 @@ async function snapshotTabHistory(task: SerializedTask, tabId: string | undefine
   const sessionId =
     tab?.sessionId ??
     (reader.matchSession && task.worktreePath
-      ? await taskSessionId(reader, task.worktreePath, task, tab?.id).catch(() => null)
+      ? await taskSessionId(reader, task.worktreePath, transcriptOrigin(daemon, task), tab?.id).catch(() => null)
       : null)
   return sessionId ? { reader, sessionId } : "history_missing"
 }
@@ -374,8 +378,8 @@ export async function readOutputFromDaemon(
   const chainParts = botChainParts(task, tab, readTabsSnapshot(task.id)?.tabs ?? []).catch(() => null)
   const deps: ReadOutputDeps = {
     history: vendor ? await structuredHistoryReader(sessionProtocol(vendor)) : null,
-    tabHistory: (tabId) => snapshotTabHistory(task, tabId),
-    ownHistory: () => snapshotTabHistory(task, alias?.tabId),
+    tabHistory: (tabId) => snapshotTabHistory(daemon, task, tabId),
+    ownHistory: () => snapshotTabHistory(daemon, task, alias?.tabId),
     chain: () => chainParts,
     peekTerminal: async (tabId, sinceOffset) => {
       const owner = alias && (tabId === undefined || tabId === alias.tabId) ? alias.taskId : taskId

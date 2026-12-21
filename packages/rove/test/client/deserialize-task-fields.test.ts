@@ -81,6 +81,7 @@ const FULL: DeepRequired<Omit<SerializedTask, "origin">> = {
   requireReport: true,
   worktreeOnly: true,
   prompt: "the full task brief — never truncated on the way off the wire",
+  hasPrompt: true,
   baseRef: "release/2.x",
   worktreeName: "probe-1",
   gitRepo: "/work/origin",

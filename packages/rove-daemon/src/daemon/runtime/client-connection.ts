@@ -1,7 +1,8 @@
 import type { Socket } from "node:net"
 import type { CellPixelSize } from "../contracts/channels-events.ts"
 import { type ChannelName, type DaemonFrame, frameToLine } from "../contracts/protocol.ts"
-import type { TaskDelta, TaskListState } from "../tasks/task-delta.ts"
+import { withoutPrompt } from "../tasks/serialize-task.ts"
+import { type TaskDelta, type TaskListState, withoutPrompts } from "../tasks/task-delta.ts"
 import type { ClientWriter } from "./client-writer.ts"
 
 export interface DaemonClientConnection {
@@ -14,6 +15,7 @@ export type ClientState = DaemonClientConnection & {
   writer: ClientWriter
   subscribed: boolean
   taskDelta?: boolean
+  taskPrompts?: boolean
   holdsLifetime: boolean
   channels: ReadonlySet<ChannelName> | null
   cellPixelSize: CellPixelSize | null
@@ -45,18 +47,29 @@ export function writeFrame(client: Pick<ClientState, "writer">, frame: DaemonFra
   client.writer.write(frameToLine(frame), replacementKey(frame), frame.type === "response")
 }
 
-export function broadcastTaskDelta(clients: ReadonlySet<ClientState>, delta: TaskDelta, state: TaskListState): void {
+function deltaLines(delta: TaskDelta, state: () => TaskListState): { delta(): string; snapshot(): string } {
   let line: string | null = null
-  let full: string | null = null
-  const snapshot = (): string => {
-    full ??= frameToLine({ type: "event", name: "task.snapshot", payload: state })
-    return full
+  let snapshot: string | null = null
+  return {
+    delta: () => {
+      line ??= frameToLine({ type: "event", name: "task.delta", payload: delta })
+      return line
+    },
+    snapshot: () => {
+      snapshot ??= frameToLine({ type: "event", name: "task.snapshot", payload: state() })
+      return snapshot
+    },
   }
+}
+
+export function broadcastTaskDelta(clients: ReadonlySet<ClientState>, delta: TaskDelta, state: TaskListState): void {
+  const full = deltaLines(delta, () => state)
+  const lean = deltaLines({ ...delta, upsert: delta.upsert.map(withoutPrompt) }, () => withoutPrompts(state))
   for (const client of clients) {
     if (!client.subscribed || !client.taskDelta) continue
     if (client.channels && !client.channels.has("task.snapshot")) continue
-    line ??= frameToLine({ type: "event", name: "task.delta", payload: delta })
-    client.writer.writeDelta(line, "task.snapshot", snapshot)
+    const lines = client.taskPrompts === false ? lean : full
+    client.writer.writeDelta(lines.delta(), "task.snapshot", lines.snapshot)
   }
 }
 

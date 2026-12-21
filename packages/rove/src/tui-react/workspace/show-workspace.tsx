@@ -4,6 +4,7 @@ import { existsSync } from "node:fs"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { SectionId } from "@sma1lboy/rove-client/settings/model.ts"
 import { engineLaunchArgv } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/task-transcript.ts"
 import { remoteKeyForRepo } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { taskCwd, taskRepos } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
@@ -22,6 +23,10 @@ import { useViewingReport } from "./sidebar/row-status-sync"
 import { TerminalTabs } from "./tabs/TerminalTabs"
 import { RemoteTerminalTabs } from "./tabs/remote-terminal-tabs"
 import { knownTaskTabs, tabsRevision } from "./tabs/terminal-tabs-shared"
+
+function withPromptLoader(orch: RemoteOrchestrator, task: Task | undefined): TranscriptOrigin | undefined {
+  return task?.hasPrompt ? { ...task, loadPrompt: () => orch.taskPrompt(task.id) } : task
+}
 
 export function ShowWorkspace(props: {
   task: Task | undefined
@@ -167,7 +172,7 @@ export function ShowWorkspace(props: {
       onQuickFork={props.onQuickFork}
       initialPrompt={props.initialPrompt}
       hookTabStates={props.task ? engineTabStates.get(props.task.id) : undefined}
-      origin={props.task ?? undefined}
+      origin={withPromptLoader(props.orchestrator, props.task)}
       taskTitle={props.task?.title}
       taskDispatched={props.task?.dispatcher !== undefined}
       onTabVisited={(tabId) => {

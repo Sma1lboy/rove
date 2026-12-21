@@ -57,7 +57,7 @@ import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/engine-tabs"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
 import { invalidateBotsCache } from "../../feeds/bot-cache.ts"
 import { BridgeError } from "../../transport/protocol.ts"
-import { flag, oneOf, optText, tabId, taskId, text } from "../args.ts"
+import { flag, oneOf, optText, tabId, taskId, taskOrigin, text } from "../args.ts"
 import type { Args, BridgeApi, OpTable } from "../types.ts"
 import { magpieModel, restartKeepingConversation } from "./bot-engine-restart.ts"
 import { moveBotEngine, switchPlan } from "./bot-engine-switch.ts"
@@ -103,7 +103,7 @@ const dropBot = (bot: BotRecord, api: BridgeApi): Promise<string> =>
     routine: (id) => api.rpc("automation.delete", { id }),
     routines: async () => (await api.rpc<{ automations: { id: string }[] }>("automation.list", {})).automations,
     session: async (taskId) => {
-      const { tasks } = await api.rpc<{ tasks: { id: string }[] }>("task.list", {})
+      const { tasks } = await api.rpc<{ tasks: { id: string }[] }>("task.list", { fields: ["id"] })
       if (tasks.some((task) => task.id === taskId)) await api.rpc("task.delete", { taskId })
     },
   })
@@ -150,7 +150,9 @@ async function makeBot(args: Args, api: BridgeApi, asks: boolean) {
     } catch {}
   }
   if (old) {
-    const { tasks } = await api.rpc<{ tasks: { id: string; archived?: boolean }[] }>("task.list", {})
+    const { tasks } = await api.rpc<{ tasks: { id: string; archived?: boolean }[] }>("task.list", {
+      fields: ["id", "archived"],
+    })
     if (tasks.find((task) => task.id === id)?.archived) await api.verb("unarchive", [flag("task-id", id)])
   }
   const hello = optText(args, "hello", 400)
@@ -237,7 +239,7 @@ export const chatOps: OpTable = {
       if (engine && worktree && !api.machineOf?.(id) && !isRemoteWorkspace(worktree)) {
         const pinned = tabRow?.kind === "engine" ? (tabRow.sessionId ?? undefined) : undefined
         const observed = await chatDeps
-          .historyModel(engine, worktree, pinned, task ?? undefined, tabRow?.id ?? tab)
+          .historyModel(engine, worktree, pinned, task ? taskOrigin(api, task) : undefined, tabRow?.id ?? tab)
           .catch(() => null)
         if (observed) return { engine, model: observed, source: "history", models, ...compactWindow }
       }

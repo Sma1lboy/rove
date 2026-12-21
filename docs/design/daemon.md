@@ -130,8 +130,12 @@ sequenceDiagram
   Note over TUI,Daemon: bidirectional from here on
 ```
 
-`hello` returns the task list, so there is no separate `task.list` round
-trip. `subscribe` takes an optional channel filter (all channels when
+Replaying the last values brings the task list, so there is no separate
+`task.list` round trip. `hello` returns the list too unless the client sends
+`tasks: false`, which Rove's own windows do; they also subscribe with
+`taskPrompts: false` and read a prompt with `task.get` when they need it
+([ADR 0006](../adr/0006-client-copy-of-daemon-state.md), 11b).
+`subscribe` takes an optional channel filter (all channels when
 omitted); the daemon replays each populated channel's last value to the new
 subscriber, then broadcasts only the channels it asked for.
 

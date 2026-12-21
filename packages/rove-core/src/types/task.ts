@@ -110,6 +110,7 @@ export interface Task {
   readonly engineTitle?: string
   readonly worktreeOnly?: boolean
   readonly prompt?: string
+  readonly hasPrompt?: true
   readonly baseRef?: string
   readonly worktreeName?: string
   readonly worktreeRoot?: "projects"

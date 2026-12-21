@@ -9,7 +9,7 @@ type DeepRequired<T> = {
     : DeepRequired<NonNullable<T[K]>>
 }
 
-const FULL_TASK: DeepRequired<Omit<Task, "origin" | "repoId" | "workspace">> & {
+const FULL_TASK: DeepRequired<Omit<Task, "origin" | "repoId" | "workspace" | "hasPrompt">> & {
   workspace: DeepRequired<TaskWorkspace>
 } = {
   id: toTaskId("01ARZ3NDEKTSV4RRFFQ69G5FAV"),
