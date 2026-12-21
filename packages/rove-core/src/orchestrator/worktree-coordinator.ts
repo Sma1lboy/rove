@@ -187,14 +187,13 @@ export class WorktreeCoordinator {
   }
 
   async discoverAdoptable(repo: string): Promise<readonly AdoptableWorktree[]> {
-    const all = await this.worktrees.listAll(repo)
     const linked = new Set(
       this.store
         .list()
         .flatMap((t) => taskWorktreePaths(t))
         .map((p) => this.canonPath(p)),
     )
-    return all.filter((wt) => !linked.has(this.canonPath(wt.path)))
+    return this.worktrees.listAll(repo, (path) => !linked.has(this.canonPath(path)))
   }
 
   async adopt(input: AdoptWorktreeInput): Promise<Task> {

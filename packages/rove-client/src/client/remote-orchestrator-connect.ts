@@ -58,7 +58,7 @@ export async function runReconnectLoop(deps: {
       }
       if (isUnresponsiveDaemonError(err)) deps.onUnresponsive?.((err as Error).message)
       if (deps.shouldLogAttempt(attempt)) logClientError("orch-reconnect", err)
-      delayMs = delayMs === 0 ? 500 : Math.min(delayMs * 2, deps.maxDelayMs ?? 3000)
+      delayMs = Math.min(Math.max(500, delayMs * 2), deps.maxDelayMs ?? 3000)
     }
   }
 }

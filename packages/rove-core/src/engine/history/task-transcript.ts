@@ -43,6 +43,9 @@ export async function transcriptPrefix(path: string): Promise<string> {
   }
 }
 
+export const withLoadedPrompt = async (origin: TranscriptOrigin): Promise<TranscriptOrigin> =>
+  origin.loadPrompt ? { ...origin, prompt: await origin.loadPrompt() } : origin
+
 export async function taskSessionId(
   reader: EngineHistoryReader,
   worktree: string,
@@ -51,8 +54,7 @@ export async function taskSessionId(
 ): Promise<string | null> {
   if (reader.matchSession) {
     if (tabId !== "tab-1" || !origin) return null
-    const full = origin.loadPrompt ? { ...origin, prompt: await origin.loadPrompt() } : origin
-    return reader.matchSession(worktree, full)
+    return reader.matchSession(worktree, await withLoadedPrompt(origin))
   }
   return (await reader.listSessionIdsForWorktree(worktree)).at(-1) ?? null
 }

@@ -31,8 +31,11 @@ vi.mock("@sma1lboy/rove-core/engine/core/registry.ts", async () => {
   const { fullHistory, readJsonlWindow } = await import("@sma1lboy/rove-core/engine/history/history-window.ts")
   return {
     supportsStructuredHistory: () => true,
-    protocolEntry: () => ({
+    protocolEntry: (vendor: string) => ({
       history: {
+        ...(vendor === "matched"
+          ? { matchSession: async (_dir: string, o: { prompt?: string }) => o.prompt ?? null }
+          : {}),
         listSessionIdsForWorktree: async () => [],
         readHistory: async (id: string) => {
           fake.wholeReads++
@@ -130,6 +133,12 @@ describe("searchTasks", () => {
     const result = await searchTasks([task("t2")], "the   signing", 5)
     expect(result.matches.map((m) => m.snippet)).toEqual(["rotate the signing key today"])
     expect(result.truncated).toBe(false)
+  })
+
+  it("loads the prompt a task list leaves out before matching a session by it", async () => {
+    fake.sessions.set("first message", said("rename the bridge"))
+    const lean = { ...task("t3"), vendor: "matched", loadPrompt: async () => "first message" } as SearchableTask
+    expect((await searchTasks([lean], "bridge", 5)).matches.map((m) => m.taskId)).toEqual(["t3"])
   })
 })
 
