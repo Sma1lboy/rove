@@ -203,7 +203,9 @@ export const TASK_HANDLERS: readonly DaemonRequestHandler[] = [
     name: "task.setBranch",
     async handle(payload, ctx) {
       const taskId = requireString(payload, "taskId")
-      await ctx.orch.setBranch(taskId, requireString(payload, "branch"))
+      await ctx.orch.setBranch(taskId, requireString(payload, "branch"), (name) =>
+        ctx.phases?.push({ name, at: Date.now() }),
+      )
       return {}
     },
   },

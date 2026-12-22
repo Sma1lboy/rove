@@ -240,7 +240,8 @@ export class Orchestrator {
   }
 
   setTitle = (...args: Parameters<TaskEditor["setTitle"]>): Promise<void> => this.editor.setTitle(...args)
-  setBranch = (id: TaskId | string, branch: string): Promise<void> => this.editor.setBranch(id, branch)
+  setBranch = (id: TaskId | string, branch: string, onPhase?: (name: string) => void): Promise<void> =>
+    this.editor.setBranch(id, branch, onPhase)
   observeLanguage = (id: TaskId | string, text: string): Promise<void> => this.editor.observeLanguage(id, text)
   setVendor = (id: TaskId | string, vendor: VendorId, effort?: string, model?: string): Promise<void> =>
     this.editor.setVendor(id, vendor, effort, model)

@@ -1,11 +1,11 @@
 import { join, resolve } from "node:path"
-import { type EngineSessionRef, activityHookAdapters } from "@sma1lboy/rove-core/engine/hooks/hook-adapter.ts"
-import type { EngineActivityDetail } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
+import { activityHookAdapters } from "@sma1lboy/rove-core/engine/hooks/hook-adapter.ts"
 import { isEngineActivityKind } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
-import { flagValue } from "@sma1lboy/rove-core/lib/pure/argv.ts"
+import { hookEnv, hookReport } from "@sma1lboy/rove-core/engine/hooks/hook-report.ts"
 import { getPersistedString, setPersistedString } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
 import { readRoveEnv } from "@sma1lboy/rove-daemon/compat-env.ts"
+import { writeHookRecord } from "@sma1lboy/rove-daemon/daemon/activity/hook-spool.ts"
 import { readModManifest } from "@sma1lboy/rove-daemon/mods/manifest.ts"
 import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry.ts"
 
@@ -74,17 +74,6 @@ function isCompleteJson(text: string): boolean {
   }
 }
 
-async function readStdinPayload(): Promise<Record<string, unknown>> {
-  try {
-    const text = await readTextWithTimeout(() => readStdinText(isCompleteJson))
-    if (!text.trim()) return {}
-    const parsed = JSON.parse(text) as unknown
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {}
-  } catch {
-    return {}
-  }
-}
-
 export async function runHookSubcommand(argv: readonly string[]): Promise<void> {
   const [verb, ...rest] = argv
   if (verb === "--help" || verb === "-h" || verb === "help") {
@@ -109,54 +98,19 @@ export async function runHookSubcommand(argv: readonly string[]): Promise<void> 
     return
   }
   try {
-    if (!verb || !isEngineActivityKind(verb) || readRoveEnv("HEADLESS") === "1") return
-
-    const payload = await readStdinPayload()
-    const payloadFlag = flagValue(rest, "--payload")
-    if (payloadFlag) {
-      try {
-        const extra: unknown = JSON.parse(payloadFlag)
-        if (extra && typeof extra === "object" && !Array.isArray(extra)) {
-          Object.assign(payload, extra as Record<string, unknown>)
-        }
-      } catch {}
-    }
-    const taskId = flagValue(rest, "--task-id")
-    const envTaskId = process.env.ROVE_TASK_ID
-    const envTabId = process.env.ROVE_TAB_ID
-    const engine = flagValue(rest, "--engine")
-    const adapters = activityHookAdapters().filter((a) => !engine || a.vendor === engine)
-    if (!taskId && adapters.some((a) => a.isUnattendedSession?.(process.env) === true)) return
-    let cwd = typeof payload.cwd === "string" && payload.cwd ? payload.cwd : undefined
-    for (const adapter of adapters) {
-      if (cwd) break
-      cwd = adapter.cwdFromPayload?.(payload)
-    }
-    cwd ||= process.cwd()
-    let detail: EngineActivityDetail | undefined
-    for (const adapter of adapters) {
-      detail = adapter.activityDetailFromPayload(verb, payload)
-      if (detail) break
-    }
-    let session: EngineSessionRef | undefined
-    for (const adapter of adapters) {
-      session = adapter.sessionFromPayload(payload)
-      if (session) break
-    }
-
+    if (!verb || !isEngineActivityKind(verb)) return
+    const at = Date.now() - process.uptime() * 1000
+    const stdin = await readTextWithTimeout(() => readStdinText(isCompleteJson)).catch(() => "")
+    const record = { args: argv, cwd: process.cwd(), env: hookEnv(process.env), stdin }
+    const report = hookReport(record)
+    if (!report) return
     const client = await connectIfRunning()
-    if (!client) return
+    if (!client) {
+      if (report.taskId) await writeHookRecord(record, at)
+      return
+    }
     try {
-      const effectiveTaskId = taskId ?? envTaskId
-      await client.request("engine.reportEvent", {
-        ...(effectiveTaskId ? { taskId: effectiveTaskId } : { cwd }),
-        kind: verb,
-        ...(engine ? { engine } : {}),
-        ...(envTabId ? { tabId: envTabId } : {}),
-        ...(detail ? { detail } : {}),
-        ...(session ? { sessionId: session.sessionId } : {}),
-        ...(session?.transcriptPath ? { transcriptPath: session.transcriptPath } : {}),
-      })
+      await client.request("engine.reportEvent", report)
     } finally {
       client.close()
     }

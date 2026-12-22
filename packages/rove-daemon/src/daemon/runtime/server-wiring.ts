@@ -3,6 +3,7 @@ import { sweepPtyHostSessions } from "../../client/pty-process.ts"
 import { readRoveEnv } from "../../compat-env.ts"
 import { type ModRuntime, maybeStartModRuntime } from "../../mods/runtime.ts"
 import { createActivityObserverIo } from "../activity/activity-observer-io.ts"
+import type { HookSpool } from "../activity/hook-spool.ts"
 import type { DaemonStopReason, DaemonStoppingPayload } from "../activity/stop-reason.ts"
 import type { CellPixelSize } from "../contracts/channels-events.ts"
 import type { DaemonOrchestrator } from "../contracts/contracts.ts"
@@ -210,6 +211,7 @@ export function buildHandlerContext(
     readonly clients: Set<ClientState>
     readonly stopSoon: (reason?: DaemonStopReason) => Promise<void>
     readonly track: (work: Promise<void>) => void
+    readonly hookSpool: HookSpool
   },
   clientId: number,
 ): DaemonHandlerContext {
@@ -227,6 +229,7 @@ export function buildHandlerContext(
     tabCloses: deps.tabCloses,
     graphics: deps.graphics,
     track: deps.track,
+    hookSpool: deps.hookSpool,
     daemon: {
       startedAt: deps.startedAt,
       socketPath: deps.socketPath,
@@ -295,6 +298,7 @@ export interface DaemonCoreBundle {
   readonly lifetime: DaemonLifetime
   readonly clients: Set<ClientState>
   readonly socketPath: string
+  readonly hookSpool: HookSpool
 }
 
 function wireTaskSnapshotAndCollectors(deps: {

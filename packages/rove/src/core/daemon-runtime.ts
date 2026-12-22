@@ -14,6 +14,7 @@ import {
   vendorsWithQuotaProbe,
 } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { affectsActivityState, isEngineActivityKind } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
+import { hookReport } from "@sma1lboy/rove-core/engine/hooks/hook-report.ts"
 import { createEngineTurnDetector } from "@sma1lboy/rove-core/engine/hooks/turn-detector.ts"
 import { availableEngineIds } from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
 import { collectQuotaUsage, quotaEnabled } from "@sma1lboy/rove-core/engine/routing/quota-pool.ts"
@@ -226,6 +227,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
   isTaskStatus,
   isEngineActivityKind,
   affectsActivityState,
+  hookReport,
   async foregroundEngines(pids) {
     const rows = parsePsSnapshot(await descendantSnapshot([...pids]))
     const out = new Map<number, { vendor: VendorId; pid: number } | null>()
