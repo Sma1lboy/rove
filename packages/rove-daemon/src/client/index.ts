@@ -56,7 +56,7 @@ export type LifecycleEvent = "close"
 
 export class RoveDaemonClient implements DaemonRpcClient {
   private socket: Socket | null = null
-  private buffer = ""
+  private partialLine: string[] = []
   private nextId = 1
   private readonly pending = new Map<
     string,
@@ -267,7 +267,7 @@ export class RoveDaemonClient implements DaemonRpcClient {
       socket.once("connect", onConnect)
       socket.once("error", onError)
       const decoder = new StringDecoder("utf8")
-      this.buffer = ""
+      this.partialLine = []
       socket.on("data", (chunk) => this.onData(decoder.write(chunk)))
       socket.on("close", () => this.onSocketClose(socket))
     })
@@ -292,13 +292,12 @@ export class RoveDaemonClient implements DaemonRpcClient {
   }
 
   private onData(chunk: string): void {
-    this.buffer += chunk
-    let nl = this.buffer.indexOf("\n")
-    while (nl !== -1) {
-      const line = this.buffer.slice(0, nl)
-      this.buffer = this.buffer.slice(nl + 1)
+    const [head = "", ...lines] = chunk.split("\n")
+    this.partialLine.push(head)
+    for (const next of lines) {
+      const line = this.partialLine.join("")
+      this.partialLine = [next]
       if (line.trim().length > 0) this.onLine(line)
-      nl = this.buffer.indexOf("\n")
     }
   }
 

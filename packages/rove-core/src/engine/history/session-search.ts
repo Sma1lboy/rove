@@ -6,6 +6,7 @@ import { BOT_CHECKIN, BOT_WAKE } from "@sma1lboy/rove-core/bots/store.ts"
 import { sessionProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import {
   type EngineHistoryReader,
+  type MatchSession,
   protocolEntry,
   supportsStructuredHistory,
 } from "@sma1lboy/rove-core/engine/core/registry.ts"
@@ -14,6 +15,7 @@ import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { HistoryPos } from "./history-window.ts"
+import { withLoadedPrompt } from "./task-transcript.ts"
 
 export type SearchableTask = import("./task-transcript.ts").TranscriptOrigin &
   Pick<SerializedTask, "id" | "title" | "repo" | "worktreePath" | "vendor" | "origin">
@@ -97,6 +99,11 @@ async function candidatesOf(
   const pinned: Candidate[] = []
   const unpinned: { task: SearchableTask; reader: EngineHistoryReader; worktree: string }[] = []
   const sharedDirs = new Map<string, number>()
+  const matchers = new Map<EngineHistoryReader, MatchSession | undefined>()
+  const matcherOf = (reader: EngineHistoryReader): MatchSession | undefined => {
+    if (!matchers.has(reader)) matchers.set(reader, reader.sessionMatcher?.() ?? reader.matchSession)
+    return matchers.get(reader)
+  }
   for (const t of tasks) if (t.worktreePath) sharedDirs.set(t.worktreePath, (sharedDirs.get(t.worktreePath) ?? 0) + 1)
 
   for (const task of tasks) {
@@ -123,8 +130,9 @@ async function candidatesOf(
     }
     const worktree = task.worktreePath
     const reader = protocolEntry(vendor).history
-    if (worktree && reader.matchSession) {
-      const sessionId = await reader.matchSession(worktree, task)
+    const matchSession = matcherOf(reader)
+    if (worktree && matchSession) {
+      const sessionId = await matchSession(worktree, await withLoadedPrompt(task).catch(() => task))
       if (sessionId && !claimed.has(sessionId)) {
         claimed.add(sessionId)
         pinned.push({ task, reader, sessionId, path: null, mtimeMs: 0 })

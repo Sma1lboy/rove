@@ -219,8 +219,8 @@ export class GitWorktreeManager implements WorktreeManager {
     return listManaged(this.listDeps(), repo)
   }
 
-  listAll(repo: string): Promise<readonly AdoptableWorktree[]> {
-    return listAllAdoptable(this.listDeps(), repo)
+  listAll(repo: string, wanted?: (path: string) => boolean): Promise<readonly AdoptableWorktree[]> {
+    return listAllAdoptable(this.listDeps(), repo, wanted)
   }
 
   listAdoptablePaths(repo: string): Promise<readonly { readonly path: string; readonly branch: string }[]> {

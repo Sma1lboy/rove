@@ -74,6 +74,8 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.useRealTimers()
+  vi.restoreAllMocks()
+  vi.unstubAllEnvs()
   hub.dispose()
   for (const conn of conns) conn.destroy()
   conns.clear()
@@ -110,16 +112,25 @@ it("backs off from a machine whose daemon hangs up, and reports the loss once", 
   tunnel.to("online")
   await vi.waitFor(() => expect(state()).toBe("online"))
 
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+  vi.stubEnv("ROVE_CONNECT_TIMEOUT_MS", "0")
+  vi.stubEnv("ROVE_RPC_TIMEOUT_MS", "0")
+  vi.spyOn(Math, "random").mockReturnValue(0.0025)
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] })
+  const waitingToRetry = async () => {
+    while (vi.getTimerCount() === 0) await new Promise((resolve) => setImmediate(resolve))
+  }
   answering = false
   hellos = 0
   for (const conn of conns) conn.destroy()
-  for (let elapsed = 0; elapsed < 10 * 60_000; elapsed += 1_000) {
-    await vi.advanceTimersByTimeAsync(1_000)
-    for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve))
+  const waits: number[] = []
+  for (let attempt = 0; attempt < 9; attempt++) {
+    await waitingToRetry()
+    expect(hellos).toBe(attempt)
+    const from = Date.now()
+    vi.advanceTimersToNextTimer()
+    waits.push(Date.now() - from)
   }
-  expect(hellos).toBeGreaterThan(5)
-  expect(hellos).toBeLessThan(30)
+  expect(waits).toEqual([1, 500, 1_000, 2_000, 4_000, 8_000, 16_000, OFFLINE_RETRY_MAX_MS, OFFLINE_RETRY_MAX_MS])
   expect(logged.filter((line) => line.includes("reconnect loop"))).toHaveLength(1)
 })
 

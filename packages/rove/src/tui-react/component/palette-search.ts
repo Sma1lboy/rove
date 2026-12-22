@@ -1,5 +1,6 @@
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { isNamedDir } from "@sma1lboy/rove-client/sidebar/tree-labels.ts"
+import { transcriptOrigin } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { type SearchResult, searchTasks } from "@sma1lboy/rove-core/engine/history/session-search.ts"
 import { fuzzyMatch } from "@sma1lboy/rove-core/lib/pure/display/fuzzy.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
@@ -42,7 +43,8 @@ export function useSaid(search: PaletteSearch | undefined, query: string): SaidS
     }
     const timer = setTimeout(() => {
       setState({ kind: "searching" })
-      searchTasks(orchestrator.listTasks(), q, LIMIT).then(
+      const tasks = orchestrator.listTasks().map((task) => transcriptOrigin(orchestrator.rpc, task))
+      searchTasks(tasks, q, LIMIT).then(
         (result) => mine === seq.current && setState({ kind: "done", result }),
         (err: unknown) =>
           mine === seq.current &&

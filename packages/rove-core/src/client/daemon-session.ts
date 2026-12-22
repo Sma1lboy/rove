@@ -26,10 +26,10 @@ export async function taskPrompt(daemon: Pick<DaemonRpc, "request">, taskId: str
   return (await daemon.request<{ task: SerializedTask }>("task.get", { taskId })).task.prompt
 }
 
-export function transcriptOrigin(
+export function transcriptOrigin<T extends TranscriptOrigin & { readonly id: string; readonly hasPrompt?: true }>(
   daemon: Pick<DaemonRpc, "request">,
-  task: TranscriptOrigin & { readonly id: string; readonly hasPrompt?: true },
-): TranscriptOrigin {
+  task: T,
+): T & TranscriptOrigin {
   return task.hasPrompt ? { ...task, loadPrompt: () => taskPrompt(daemon, task.id) } : task
 }
 

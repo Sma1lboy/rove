@@ -84,9 +84,13 @@ export async function listManaged(deps: ListDeps, repo: string): Promise<readonl
   }))
 }
 
-export async function listAllAdoptable(deps: ListDeps, repo: string): Promise<readonly AdoptableWorktree[]> {
+export async function listAllAdoptable(
+  deps: ListDeps,
+  repo: string,
+  wanted: (path: string) => boolean = () => true,
+): Promise<readonly AdoptableWorktree[]> {
   const ctx = deps.ctxFor(repo)
-  const adoptable = await adoptablePaths(deps, ctx)
+  const adoptable = (await adoptablePaths(deps, ctx)).filter((entry) => wanted(entry.path))
   const infos = await mapWithLimit(adoptable, PROBE_CONCURRENCY, async (entry) => {
     const [dirty, activityMs] = await Promise.all([
       deps.isDirty(entry.path).catch(() => null),

@@ -127,6 +127,7 @@ export function startTunnel(opts: StartTunnelOptions): TunnelHandle {
       if (!stopped) schedule(() => void health(), HEALTH_INTERVAL_MS)
       return
     }
+    markUnreachable({ ...opts.config, alias: opts.alias }, ATTEMPT_SLACK_MS, home)
     setState("offline")
     void attempt()
   }
