@@ -4,6 +4,7 @@ import type { EngineStartFailure } from "@sma1lboy/rove-core/types/start-failure
 import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env.ts"
 import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import { withoutMemoryCitations } from "../adapters/codex-local/citation.ts"
+import type { TurnPhase, TurnPlan, TurnProgress } from "./turn-progress.ts"
 
 export const HEADLESS_SUBCOMMAND = "_headless"
 
@@ -34,6 +35,7 @@ export interface HeadlessLive {
   readonly pid: number
   readonly engine: string
   readonly working: boolean
+  readonly progress?: TurnProgress | null
   readonly checkin?: boolean
   readonly stopped?: boolean
   readonly sessionId?: string
@@ -120,6 +122,8 @@ export interface HeadlessHost {
   settle(text: string): void
   tool(label: string | null, id?: string): void
   output(text: string): void
+  moved(phase?: TurnPhase): void
+  plan(plan: TurnPlan | undefined): void
   compacting(active: boolean): void
   compacted(): void
   update(patch: {

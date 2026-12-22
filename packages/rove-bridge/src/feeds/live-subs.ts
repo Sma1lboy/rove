@@ -28,7 +28,7 @@ function subscribeLive(ws: ServerWebSocket<Conn>, args: Readonly<Record<string, 
     const now = JSON.stringify(live)
     if (now === sent) return
     sent = now
-    sendFrame(ws, pushEvent("live.update", { taskId, tabId, live }))
+    sendFrame(ws, pushEvent("live.update", { taskId, tabId, live, at: Date.now() }))
   }
   mkdirSync(dirname(path), { recursive: true })
   const name = basename(path)
@@ -40,7 +40,7 @@ function subscribeLive(ws: ServerWebSocket<Conn>, args: Readonly<Record<string, 
     watcher.close()
     clearInterval(recheck)
   })
-  return { live }
+  return { live, at: Date.now() }
 }
 
 function unsubscribeLive(ws: ServerWebSocket<Conn>, args: Readonly<Record<string, unknown>>) {

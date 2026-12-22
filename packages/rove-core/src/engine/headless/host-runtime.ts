@@ -16,10 +16,20 @@ import {
   outputTail,
   replyKey,
 } from "./live.ts"
+import type { TurnPhase } from "./turn-progress.ts"
 
 const FLUSH_MS = 50
+const MOVED_MS = 1000
 export const idleTool = { tool: null, toolId: undefined, output: "" }
-export const idleTurn = { working: false, compacting: false, text: "", ask: null, typing: false, ...idleTool }
+export const idleTurn = {
+  working: false,
+  progress: null,
+  compacting: false,
+  text: "",
+  ask: null,
+  typing: false,
+  ...idleTool,
+}
 
 export const errorText = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 
@@ -146,7 +156,14 @@ export function createHeadlessHostBridge(ctx: HeadlessHostContext): {
       return
     }
     if (live.get().working || turn.checkin) return
-    live.set({ working: true, error: null, failure: null, stopped: false })
+    const now = Date.now()
+    live.set({
+      working: true,
+      error: null,
+      failure: null,
+      stopped: false,
+      progress: { startedAt: now, movedAt: now, phase: "preparing" },
+    })
     io.title(true)
     report("turn-start")
   }
@@ -223,6 +240,13 @@ function buildHostCallbacks(
   },
 ): HeadlessHost {
   const { engine, cwd, io, live, turn, report } = ctx
+  const moved = (phase?: TurnPhase): void => {
+    const was = live.get().progress
+    if (!was) return
+    const now = Date.now()
+    if ((!phase || phase === was.phase) && now - was.movedAt < MOVED_MS) return
+    live.set({ progress: { ...was, movedAt: now, phase: phase ?? was.phase } })
+  }
   return {
     cwd,
     say: io.say,
@@ -233,7 +257,9 @@ function buildHostCallbacks(
       if (live.get().text === "") io.fresh()
       io.prose.push(delta)
       actions.turnStart()
-      if (!turn.checkin) live.set({ text: live.get().text + delta })
+      if (turn.checkin) return
+      moved("writing")
+      live.set({ text: live.get().text + delta })
     },
     settle: (text) => {
       if (text.trim()) turn.accept()
@@ -249,6 +275,7 @@ function buildHostCallbacks(
         actions.turnStart()
       }
       io.prose.end()
+      moved("preparing")
       live.set({ settled: withoutQuietLine(text), text: "" })
     },
     tool: (label, toolId) => {
@@ -259,10 +286,20 @@ function buildHostCallbacks(
         io.note(`[tool] ${label}`)
         actions.turnStart()
       }
-      if (!turn.checkin) live.set({ tool: label, toolId, output: "" })
+      if (turn.checkin) return
+      moved(label ? "tool" : "preparing")
+      live.set({ tool: label, toolId, output: "" })
     },
     output: (text) => {
-      if (!turn.checkin && live.get().tool) live.set({ output: outputTail(text) })
+      const tail = outputTail(text)
+      if (turn.checkin || !live.get().tool || tail === live.get().output) return
+      moved()
+      live.set({ output: tail })
+    },
+    moved,
+    plan: (plan) => {
+      const was = live.get().progress
+      if (was) live.set({ progress: { ...was, movedAt: Date.now(), plan } })
     },
     compacting: actions.setCompacting,
     compacted: actions.compacted,
@@ -296,6 +333,7 @@ function buildHostCallbacks(
       return new Promise<string>((resolve) => {
         turn.answer = (key) => {
           turn.answer = null
+          moved()
           live.set({ ask: null })
           report("turn-start")
           resolve(key)

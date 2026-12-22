@@ -2,7 +2,8 @@ import { afterAll, beforeEach, expect, test } from "bun:test"
 import { CHAT_FOLD_BODY, CHAT_ROW, CHAT_ROW_LEAD } from "@sma1lboy/rove-ui/chat-row.tsx"
 import { renderToStaticMarkup } from "react-dom/server"
 import { locale } from "../src/i18n/index.ts"
-import { LiveStatus, ScreenBlocks } from "../src/transcript/screen-chat-view.tsx"
+import { TurnStatus } from "../src/transcript/live/turn-status.tsx"
+import { ScreenBlocks } from "../src/transcript/screen-chat-view.tsx"
 import type { Entry, ToolLine } from "../src/transcript/transcript-data.ts"
 import { NoticeRow, Thinking, ToolRow } from "../src/transcript/transcript-parts.tsx"
 
@@ -84,7 +85,7 @@ test("static, running and live-status rows share the same leading slot width and
   const runningToolHtml = renderToStaticMarkup(<ToolRow tool={staticTool} failed={false} running show={{}} />)
   const doneToolHtml = renderToStaticMarkup(<ToolRow tool={staticTool} failed={false} show={{}} />)
   const failedToolHtml = renderToStaticMarkup(<ToolRow tool={staticTool} failed show={{}} />)
-  const liveStatusHtml = renderToStaticMarkup(<LiveStatus text="Read /tmp/a.png" />)
+  const liveStatusHtml = renderToStaticMarkup(<TurnStatus live="T/tab-1" running="Read a.png" />)
   const liveToolHtml = renderToStaticMarkup(
     <ScreenBlocks
       blocks={[{ kind: "tool", name: "Read", arg: "/tmp/a.png", state: "running", result: [], diff: [] }]}

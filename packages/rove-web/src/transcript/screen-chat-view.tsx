@@ -245,11 +245,3 @@ export function ScreenBlocks({
     </div>
   )
 }
-
-export function LiveStatus({ text }: { text: string }) {
-  return (
-    <ChatRow lead="running" data-tp-part="live-status">
-      <span className={s.LIVE_STATUS_TEXT}>{text}</span>
-    </ChatRow>
-  )
-}
