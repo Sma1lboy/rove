@@ -90,7 +90,6 @@ export interface Task {
   readonly prStatus?: TaskPRStatus
   readonly modelEffort?: string
   readonly model?: string
-  readonly tier?: string
   readonly profile?: string
   readonly groupId?: string
   readonly groupTitle?: string

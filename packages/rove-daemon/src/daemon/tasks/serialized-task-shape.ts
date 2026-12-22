@@ -22,7 +22,6 @@ export interface SerializedTask {
   readonly prStatus?: DaemonTask["prStatus"]
   readonly modelEffort?: string
   readonly model?: string
-  readonly tier?: string
   readonly profile?: string
   readonly groupId?: string
   readonly groupTitle?: string

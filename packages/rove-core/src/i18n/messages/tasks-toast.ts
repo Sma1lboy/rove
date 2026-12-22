@@ -33,7 +33,6 @@ export const en = {
   botDeleted: "Deleted {title}. Its home folder is now {path}",
   renameBranchFailed: "Couldn't rename the branch: {error}",
   switchEngineFailed: "Couldn't switch the engine: {error}",
-  setStatusFailed: "Couldn't set the status: {error}",
   pinFailed: "Couldn't change the pin: {error}",
   moveFailed: "Couldn't move the session: {error}",
   moveToProjectFailed: "Couldn't move the session: {error}",
@@ -43,7 +42,6 @@ export const en = {
   inboxDismissFailed: "Couldn't dismiss it: {error}",
 
   engineSwitched: "Engine → {engine} (applies on reopen)",
-  statusSet: "Status → {status}",
 }
 
 export const zh: typeof en = {
@@ -80,7 +78,6 @@ export const zh: typeof en = {
   botDeleted: "已删除 {title}，家目录移到了 {path}",
   renameBranchFailed: "重命名分支失败：{error}",
   switchEngineFailed: "切换引擎失败：{error}",
-  setStatusFailed: "设置状态失败：{error}",
   pinFailed: "修改置顶状态失败：{error}",
   moveFailed: "移动会话失败：{error}",
   moveToProjectFailed: "移动会话失败：{error}",
@@ -90,5 +87,4 @@ export const zh: typeof en = {
   inboxDismissFailed: "忽略失败：{error}",
 
   engineSwitched: "引擎 → {engine}（重新打开后生效）",
-  statusSet: "状态 → {status}",
 }

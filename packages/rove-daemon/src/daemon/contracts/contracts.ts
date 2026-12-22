@@ -191,7 +191,6 @@ export interface DaemonTask {
   readonly prStatus?: TaskPRStatus
   readonly modelEffort?: string
   readonly model?: string
-  readonly tier?: string
   readonly profile?: string
   readonly groupId?: string
   readonly groupTitle?: string
@@ -245,7 +244,6 @@ export interface DaemonOrchestrator extends CheckpointOrchestrator {
     command?: string
     modelEffort?: string
     model?: string
-    tier?: string
     profile?: string
     groupId?: string
     dispatcher?: TaskDispatcher

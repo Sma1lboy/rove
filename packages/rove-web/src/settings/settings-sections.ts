@@ -3,7 +3,7 @@ import { hasIosWidgets } from "../widgets/widget-feed.ts"
 
 export const SECTION_GROUPS = [
   { id: "preferences", sections: ["general", "appearance", "browser", "notifications", "widgets", "keys"] },
-  { id: "agents", sections: ["engines", "voice", "autoRouting"] },
+  { id: "agents", sections: ["engines", "voice"] },
   { id: "more", sections: ["about", "feedback", "dev"] },
 ] as const
 

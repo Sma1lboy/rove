@@ -25,7 +25,6 @@ export type TreeMenuAction =
   | "moveProjectUp"
   | "moveProjectDown"
   | "runAgain"
-  | "setStatus"
   | "muteNotifications"
   | "copyId"
   | "copyBranch"
@@ -56,7 +55,6 @@ const SECTION_OF: Readonly<Record<TreeMenuAction, TreeMenuSection>> = {
   openEditor: "open",
   rename: "edit",
   pin: "edit",
-  setStatus: "edit",
   moveToTop: "edit",
   moveProjectUp: "edit",
   moveProjectDown: "edit",
@@ -156,7 +154,6 @@ function taskVerbs(task: Task, ctx: TreeMenuContext): TreeMenuItem[] {
   })
   verbs.push({ action: "reorder", labelKey: "tasks.menu.reorder", bindingId: "sidebar.localMerge" })
   if (task.hasPrompt || task.prompt !== undefined) verbs.push({ action: "runAgain", labelKey: "tasks.menu.runAgain" })
-  verbs.push({ action: "setStatus", labelKey: "tasks.menu.setStatus" })
   verbs.push({
     action: "muteNotifications",
     labelKey: ctx.notificationsMuted === true ? "tasks.menu.unmuteNotifications" : "tasks.menu.muteNotifications",

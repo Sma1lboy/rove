@@ -41,7 +41,6 @@ import { KeysSection } from "../settings/settings-keys.tsx"
 import { McpConnector } from "../settings/settings-mcp-connector.tsx"
 import { NotificationsSection } from "../settings/settings-notifications.tsx"
 import { PhoneConnector } from "../settings/settings-phone-connector.tsx"
-import { RoutingSection } from "../settings/settings-routing.tsx"
 import { CrashBoundary } from "../shell/crash-screen.tsx"
 import { WelcomePane } from "../shell/welcome-view.tsx"
 import { StackStrip } from "../split/stack-strip.tsx"
@@ -69,7 +68,6 @@ const SECTIONS: Record<string, () => ReactNode> = {
   Widgets: () => <WidgetsSection client={client} />,
   Keys: () => <KeysSection model={model} />,
   Engines: () => <EnginesSection model={model} />,
-  "Auto routing": () => <RoutingSection client={client} />,
   Voice: () => <VoiceSection client={client} />,
   About: () => <AboutSection client={client} />,
   Feedback: () => <FeedbackSection model={model} />,

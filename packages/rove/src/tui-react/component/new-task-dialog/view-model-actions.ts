@@ -12,7 +12,6 @@ import {
   prevDialogTab,
 } from "../../../tui/component/new-task-dialog/state"
 import type { Binding } from "../../lib/keymap"
-import type { TierChoice } from "./view-model"
 
 export interface SubmitExistingNewTaskArgs {
   readonly prompt: string
@@ -26,7 +25,6 @@ export interface SubmitExistingNewTaskArgs {
   readonly canOpenProject: boolean
   readonly baseRef: string
   readonly effort: string
-  readonly tier: TierChoice
   readonly extraPicked: readonly string[]
   readonly onSubmit: (v: NewTaskInput) => void
   readonly setSubmitError: (err: string | null) => void
@@ -72,7 +70,6 @@ export function submitExistingNewTask(args: SubmitExistingNewTaskArgs): void {
     vendor: args.vendor,
     ...(args.effort ? { modelEffort: args.effort } : {}),
     ...(model ? { model } : {}),
-    ...(args.tier !== "manual" ? { tier: args.tier } : {}),
     ...(firstMessage ? { prompt: firstMessage } : {}),
     ...(args.extraPicked.length > 0 ? { extraRepos: args.extraPicked } : {}),
   })
@@ -89,7 +86,6 @@ export function advanceNewTaskField(opts: {
     extrasVisible: boolean
     effortVisible: boolean
     modelVisible: boolean
-    tierVisible: boolean
   }
 }): Field {
   if (opts.toNoFolder && opts.from === "repo") return "confirm"
@@ -154,7 +150,7 @@ export function buildNewTaskBindings(ctx: {
       : []),
     { key: "up", cmd: () => ctx.moveCursor(-1) },
     { key: "down", cmd: () => ctx.moveCursor(1) },
-    ...(field === "tabs" || field === "tier" || field === "engine" || field === "effort" || field === "intent"
+    ...(field === "tabs" || field === "engine" || field === "effort" || field === "intent"
       ? [
           { key: "left", cmd: () => ctx.stepSelector(-1) },
           { key: "right", cmd: () => ctx.stepSelector(1) },

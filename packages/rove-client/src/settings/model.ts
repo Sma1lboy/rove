@@ -5,13 +5,12 @@ import {
   type PrefixTapPresentation,
 } from "@sma1lboy/rove-client/keys/prefix-tap-presentation.ts"
 import { APPEARANCE_SETTINGS, type AppearanceSetting } from "@sma1lboy/rove-client/settings/appearance.ts"
-import { AUTO_ROUTING_TIERS, type AutoRoutingTier } from "@sma1lboy/rove-core/engine/routing/auto-routing.ts"
 import { LOCALES, type LocaleId } from "@sma1lboy/rove-core/i18n/catalog.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 
 export type NavLevel = "sidebar" | "body"
 
-export type SectionId = "general" | "engines" | "autoRouting" | "mods" | "marketplace" | "keys" | "feedback" | "dev"
+export type SectionId = "general" | "engines" | "mods" | "marketplace" | "keys" | "feedback" | "dev"
 
 export type SectionGroup = "preferences" | "agents" | "more"
 
@@ -19,7 +18,6 @@ export const SECTIONS: ReadonlyArray<{ id: SectionId; label: string; group: Sect
   { id: "general", label: "General", group: "preferences" },
   { id: "keys", label: "Keybindings", group: "preferences" },
   { id: "engines", label: "Engines", group: "agents" },
-  { id: "autoRouting", label: "Auto routing", group: "agents" },
   { id: "mods", label: "Mods", group: "agents" },
   { id: "marketplace", label: "Marketplace", group: "agents" },
   { id: "feedback", label: "Feedback", group: "more" },
@@ -54,11 +52,6 @@ export type SettingsRow =
   | { id: "uninstall-hooks"; kind: "engineHooksUninstall" }
   | { id: "install-skill"; kind: "engineSkillInstall" }
   | { id: "permission-bypass"; kind: "enginePermissionBypass" }
-  | { id: string; kind: "autoRoutingTier"; tier: AutoRoutingTier }
-  | { id: "auto-routing-classifier"; kind: "autoRoutingClassifier" }
-  | { id: "auto-routing-endpoint"; kind: "autoRoutingClassifierEndpoint" }
-  | { id: "auto-routing-threshold"; kind: "autoRoutingClassifierThreshold" }
-  | { id: "auto-routing-key"; kind: "autoRoutingClassifierKey" }
   | { id: string; kind: "keybinding"; bindingId: string }
   | { id: string; kind: "modToggle"; modId: string }
   | { id: string; kind: "modSetting"; modId: string; key: string }
@@ -70,7 +63,6 @@ export type SettingsRow =
   | { id: "dev-restart"; kind: "devRestartDaemon" }
   | { id: "dev-reload"; kind: "devReloadSettings" }
   | { id: "remote-projects"; kind: "devRemoteProjects" }
-  | { id: "auto-status"; kind: "devAutoStatus" }
   | { id: "dispatcher"; kind: "devDispatcher" }
 
 export function languageRowId(locale: LocaleId): string {
@@ -79,10 +71,6 @@ export function languageRowId(locale: LocaleId): string {
 
 export function engineRowId(vendor: VendorId): string {
   return `engine:${vendor}`
-}
-
-function autoRoutingRowId(tier: AutoRoutingTier): string {
-  return `auto-routing:${tier}`
 }
 
 export function prefixTapPresentationRowId(presentation: PrefixTapPresentation): string {
@@ -162,26 +150,6 @@ function marketplaceRows(refs: readonly string[]): SettingsRow[] {
   return refs.map((ref): SettingsRow => ({ id: marketplaceRowId(ref), kind: "modInstall", ref }))
 }
 
-export function autoRoutingRows(): SettingsRow[] {
-  return [
-    ...AUTO_ROUTING_TIERS.map((tier): SettingsRow => ({ id: autoRoutingRowId(tier), kind: "autoRoutingTier", tier })),
-    { id: "auto-routing-classifier", kind: "autoRoutingClassifier" },
-    { id: "auto-routing-endpoint", kind: "autoRoutingClassifierEndpoint" },
-    { id: "auto-routing-threshold", kind: "autoRoutingClassifierThreshold" },
-    { id: "auto-routing-key", kind: "autoRoutingClassifierKey" },
-  ]
-}
-
-export function displayEndpoint(
-  kind: "off" | "jev" | "url" | "refused",
-  storedMode: string,
-  remembered: string,
-): string {
-  if (kind === "url") return storedMode || remembered
-  if (kind === "refused") return storedMode
-  return remembered
-}
-
 export function feedbackRows(): SettingsRow[] {
   return [
     { id: "feedback-title", kind: "feedbackTitle" },
@@ -213,7 +181,6 @@ export function devRows(hasDaemon: boolean): SettingsRow[] {
     ...(hasDaemon ? [{ id: "dev-restart", kind: "devRestartDaemon" } as const] : []),
     { id: "dev-reload", kind: "devReloadSettings" },
     { id: "remote-projects", kind: "devRemoteProjects" },
-    { id: "auto-status", kind: "devAutoStatus" },
     { id: "dispatcher", kind: "devDispatcher" },
   ]
 }
@@ -224,8 +191,6 @@ export function sectionRows(section: SectionId, input: SettingsRowsInput): Setti
       return generalRows()
     case "engines":
       return engineRows(input.engineList)
-    case "autoRouting":
-      return autoRoutingRows()
     case "keys":
       return keybindingRows()
     case "mods":

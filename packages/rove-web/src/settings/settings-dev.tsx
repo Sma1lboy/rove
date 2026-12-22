@@ -12,7 +12,6 @@ import { VoiceTakes } from "./settings-voice-takes.tsx"
 
 const FLAGS: readonly { key: PrefKey; label: string; hint: string }[] = [
   { key: "remoteProjects", label: "dev.remote", hint: "dev.remoteHint" },
-  { key: "autoStatus", label: "dev.autoStatus", hint: "dev.autoStatusHint" },
   { key: "dispatcher", label: "dev.dispatcher", hint: "dev.dispatcherHint" },
 ]
 

@@ -5,7 +5,6 @@ import type { SettingsSection } from "./settings-sections.ts"
 const TUI_SECTION_NAME: Partial<Record<SettingsSection, string>> = {
   general: "sections.general",
   engines: "sections.engines",
-  autoRouting: "sections.autoRouting",
   keys: "sections.keys",
   feedback: "sections.feedback",
   dev: "sections.dev",

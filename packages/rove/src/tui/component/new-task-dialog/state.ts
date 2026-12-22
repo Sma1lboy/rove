@@ -14,7 +14,6 @@ export type NewTaskInput =
       vendor: VendorId
       modelEffort?: string
       model?: string
-      tier?: string
       prompt?: string
       extraRepos?: readonly string[]
       cloned?: { parentDir: string }
@@ -65,7 +64,6 @@ export function prevDialogTab(tab: DialogTab): DialogTab {
 
 export type Field =
   | "tabs"
-  | "tier"
   | "engine"
   | "effort"
   | "model"
@@ -132,13 +130,11 @@ export function nextField(
     extrasVisible?: boolean
     effortVisible?: boolean
     modelVisible?: boolean
-    tierVisible?: boolean
   } = {},
 ): Field {
   if (field === "confirm") return "tabs"
   if (field === "tabs" && tab === "existing") return "prompt"
-  if (field === "tabs" || field === "prompt") return opts.tierVisible ? "tier" : "engine"
-  if (field === "tier") return "engine"
+  if (field === "tabs" || field === "prompt") return "engine"
   if (field === "engine") return opts.modelVisible ? "model" : opts.effortVisible ? "effort" : firstFieldFor(tab)
   if (field === "model") return opts.effortVisible ? "effort" : firstFieldFor(tab)
   if (field === "effort") return firstFieldFor(tab)

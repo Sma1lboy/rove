@@ -10,7 +10,6 @@ const ICON: Readonly<Record<SettingsSection, IconName>> = {
   widgets: "apps",
   keys: "keyboard",
   engines: "terminal",
-  autoRouting: "arrows-split",
   voice: "microphone",
   about: "info-circle",
   feedback: "message",

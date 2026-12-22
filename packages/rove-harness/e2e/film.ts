@@ -3,7 +3,6 @@ import { existsSync } from "node:fs"
 import { castPath, type Film } from "./film/film.ts"
 import { render } from "./film/render.ts"
 import { take } from "./film/take.ts"
-import { autoRouting, prepareAutoRouting } from "./films/auto-routing.ts"
 import { contribEngine } from "./films/contrib-engine.ts"
 import { helloEvents } from "./films/hello-events.ts"
 import { kanban } from "./films/kanban.ts"
@@ -21,11 +20,8 @@ const FILMS: Record<string, Film> = {
   "settings-demo": settingsDemo,
   "hello-events": helloEvents,
   "turn-notify": turnNotify,
-  "auto-routing": autoRouting,
   multirepo,
 }
-
-const PREPARE: Record<string, () => Promise<void>> = { "auto-routing": prepareAutoRouting }
 
 const [command, ...names] = process.argv.slice(2)
 const pick = (name: string): Film => {
@@ -40,7 +36,6 @@ if (command === "setup" && names.length === 1) {
   await film.setup()
 } else if (command === "take" && names.length === 1) {
   const film = pick(names[0] as string)
-  await PREPARE[film.name]?.()
   console.log(await take(film))
 } else if (command === "render") {
   for (const film of names.length > 0 ? names.map(pick) : Object.values(FILMS)) {

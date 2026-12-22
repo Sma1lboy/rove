@@ -95,8 +95,7 @@ spawning agent's engine tab, not as stored state nobody reads.
   the BARE form: an explicit `--task-id <spawner>` skips dispatcher routing
   and lands on that task's canonical engine tab, which can be a different
   agent's session.
-- Neither (the owner started you)? The board status is your signal: with
-  auto status on, Rove's system prompt tells you to set `in_review`. A bare
+- Neither (the owner started you)? Your last message is the signal. A bare
   `send` has no reply address there and is refused (`NO_REPLY_ADDRESS`).
 
 **Name your branch before you report it.** A new task starts on an

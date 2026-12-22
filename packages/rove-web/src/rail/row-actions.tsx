@@ -32,16 +32,6 @@ import { ChoiceDialog, ConfirmDialog, TextDialog } from "../ui/controls/dialogs.
 import { toggleMoveMode } from "./move-mode.ts"
 import { isNoProject } from "./rail.ts"
 
-const STATUSES = ["backlog", "in_progress", "in_review", "done", "canceled", "error"] as const
-const STATUS_KEYS: Record<(typeof STATUSES)[number], string> = {
-  backlog: "status.backlog",
-  in_progress: "status.inProgress",
-  in_review: "status.inReview",
-  done: "status.done",
-  canceled: "status.canceled",
-  error: "status.error",
-}
-
 const bound = (binding: string): Pick<MenuItem, "binding" | "key"> => ({
   binding,
   key: legendCap(binding) ?? undefined,
@@ -351,19 +341,6 @@ function editMenuItems(model: AppModel, task: TaskRow, local: boolean): MenuItem
       run: () => toggleMoveMode(),
     })
   }
-  items.push({
-    label: t("menu.setStatus"),
-    section: "edit",
-    rare: true,
-    children: STATUSES.map(
-      (s): MenuItem => ({
-        label: t(STATUS_KEYS[s]),
-        checked: s === task.status,
-        run: () =>
-          void model.act("task.setStatus", { taskId: task.id, status: s }).catch((e) => toast(String(e), "error")),
-      }),
-    ),
-  })
   if (local && !task.routine && !task.parentTaskId && !task.extraRepoCount) {
     items.push({
       label: tc("tasks", "menu.moveToProject"),

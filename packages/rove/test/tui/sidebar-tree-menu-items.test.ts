@@ -80,7 +80,6 @@ describe("treeMenuItems", () => {
       "rename",
       "pin",
       "reorder",
-      "setStatus",
       "muteNotifications",
       "moveToProject",
       "copyId",
@@ -167,7 +166,7 @@ describe("treeMenuItems", () => {
     expect(actions(worktreeRow())).not.toContain("runAgain")
     const withBrief = actions(worktreeRow({ prompt: "print the third line\n\nthen stop" }))
     const at = withBrief.indexOf("reorder")
-    expect(withBrief.slice(at, at + 3)).toEqual(["reorder", "runAgain", "setStatus"])
+    expect(withBrief.slice(at, at + 2)).toEqual(["reorder", "runAgain"])
   })
 
   test("an empty-string brief still counts — only an ABSENT one hides the entry", () => {
@@ -235,7 +234,7 @@ describe("the chord an entry advertises", () => {
   })
 
   test("the menu-only verbs stay menu-only", () => {
-    const menuOnly = ["setStatus", "copyId", "copyTab", "copyBranch", "copyPath", "runAgain", "fieldNotes", "land"]
+    const menuOnly = ["copyId", "copyTab", "copyBranch", "copyPath", "runAgain", "fieldNotes", "land"]
     const withId = everyItem.flatMap((item) => (item.bindingId ? [item.action] : []))
     expect(withId.filter((action) => menuOnly.includes(action))).toEqual([])
   })

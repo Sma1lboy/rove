@@ -222,8 +222,6 @@ rove api add --repo "$PWD" --command claude --model "<id as the user wrote it>" 
   --prompt "…"                                     # user named a model this turn
 # `--model` is gated per engine (BAD_MODEL when the engine has no model flag);
 # `engine-list` prints each engine's `models` as suggestions, never a closed set.
-# `--tier swift|standard|deep` fills engine+model+effort from Settings → Auto
-# effort instead — exclusive with --command/--model/--effort.
 ```
 
 Omit `--command` to use the repo's default engine. `engine-list`'s `protocol`

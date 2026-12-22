@@ -5,14 +5,13 @@ vi.mock("@sma1lboy/rove-core/engine/routing/account-detect.ts", () => ({
 }))
 
 import type { RoveOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import type { Task, TaskStatus } from "@sma1lboy/rove-core/types/task.ts"
+import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import {
   type TaskActionContext,
   copyTaskFieldFlow,
   cycleVendorFlow,
   renameBranchFlow,
   renameTaskFlow,
-  setStatusFlow,
 } from "../../src/tui/lib/task-actions"
 
 function makeTask(overrides: Omit<Partial<Task>, "id"> & { id: string }): Task {
@@ -32,7 +31,6 @@ type OrchMock = {
   setTitle: ReturnType<typeof vi.fn>
   setBranch: ReturnType<typeof vi.fn>
   setVendor: ReturnType<typeof vi.fn>
-  setStatus: ReturnType<typeof vi.fn>
 }
 
 function makeOrch(overrides: Partial<OrchMock> = {}): OrchMock {
@@ -40,7 +38,6 @@ function makeOrch(overrides: Partial<OrchMock> = {}): OrchMock {
     setTitle: vi.fn(async () => {}),
     setBranch: vi.fn(async () => {}),
     setVendor: vi.fn(async () => {}),
-    setStatus: vi.fn(async () => {}),
     ...overrides,
   }
 }
@@ -49,21 +46,17 @@ function makeCtx(opts: {
   tasks: readonly Task[]
   orch: OrchMock | null
   promptTextResult?: string | undefined
-  pickStatusResult?: TaskStatus | undefined
-  wirePickStatus?: boolean
   wireCopyText?: boolean
   copyTextResult?: boolean
 }): {
   ctx: TaskActionContext
   promptText: ReturnType<typeof vi.fn>
-  pickStatus: ReturnType<typeof vi.fn>
   copyText: ReturnType<typeof vi.fn>
   notifyError: ReturnType<typeof vi.fn>
   notifyInfo: ReturnType<typeof vi.fn>
   reload: ReturnType<typeof vi.fn>
 } {
   const promptText = vi.fn(async () => opts.promptTextResult)
-  const pickStatus = vi.fn(async () => opts.pickStatusResult)
   const copyText = vi.fn(async () => opts.copyTextResult ?? true)
   const notifyError = vi.fn()
   const notifyInfo = vi.fn()
@@ -73,7 +66,6 @@ function makeCtx(opts: {
     tasks: () => opts.tasks,
     confirm: async () => true,
     promptText,
-    ...(opts.wirePickStatus === false ? {} : { pickStatus }),
     ...(opts.wireCopyText === false ? {} : { copyText }),
     logger: { error: vi.fn() },
     logPrefix: "[test]",
@@ -81,7 +73,7 @@ function makeCtx(opts: {
     notifyInfo,
     reload,
   }
-  return { ctx, promptText, pickStatus, copyText, notifyError, notifyInfo, reload }
+  return { ctx, promptText, copyText, notifyError, notifyInfo, reload }
 }
 
 describe("renameTaskFlow", () => {
@@ -219,109 +211,6 @@ describe("cycleVendorFlow", () => {
     const { ctx } = makeCtx({ tasks, orch: null })
 
     await expect(cycleVendorFlow(ctx, "t1")).resolves.toBeUndefined()
-  })
-})
-
-describe("setStatusFlow", () => {
-  test("writes the picked status and reloads", async () => {
-    const tasks = [makeTask({ id: "t1", status: "in_progress" })]
-    const orch = makeOrch()
-    const { ctx, pickStatus, notifyInfo, reload } = makeCtx({ tasks, orch, pickStatusResult: "in_review" })
-
-    await setStatusFlow(ctx, "t1")
-
-    expect(pickStatus).toHaveBeenCalledWith("in_progress")
-    expect(orch.setStatus).toHaveBeenCalledWith("t1", "in_review")
-    expect(notifyInfo).toHaveBeenCalledWith("Status → in_review")
-    expect(reload).toHaveBeenCalledTimes(1)
-  })
-
-  test("relabels only — no worktree, branch, vendor or title RPC rides along", async () => {
-    const tasks = [makeTask({ id: "t1", status: "in_progress" })]
-    const orch = makeOrch()
-    const { ctx } = makeCtx({ tasks, orch, pickStatusResult: "canceled" })
-
-    await setStatusFlow(ctx, "t1")
-
-    expect(orch.setStatus).toHaveBeenCalledWith("t1", "canceled")
-    expect(orch.setBranch).not.toHaveBeenCalled()
-    expect(orch.setTitle).not.toHaveBeenCalled()
-    expect(orch.setVendor).not.toHaveBeenCalled()
-  })
-
-  test("cancelled picker skips the RPC", async () => {
-    const tasks = [makeTask({ id: "t1", status: "backlog" })]
-    const orch = makeOrch()
-    const { ctx, reload } = makeCtx({ tasks, orch, pickStatusResult: undefined })
-
-    await setStatusFlow(ctx, "t1")
-
-    expect(orch.setStatus).not.toHaveBeenCalled()
-    expect(reload).not.toHaveBeenCalled()
-  })
-
-  test("re-picking the current status skips the RPC", async () => {
-    const tasks = [makeTask({ id: "t1", status: "done" })]
-    const orch = makeOrch()
-    const { ctx, reload } = makeCtx({ tasks, orch, pickStatusResult: "done" })
-
-    await setStatusFlow(ctx, "t1")
-
-    expect(orch.setStatus).not.toHaveBeenCalled()
-    expect(reload).not.toHaveBeenCalled()
-  })
-
-  test("RPC failure surfaces a toast and skips reload", async () => {
-    const tasks = [makeTask({ id: "t1", status: "backlog" })]
-    const orch = makeOrch({
-      setStatus: vi.fn(async () => {
-        throw new Error("daemon down")
-      }),
-    })
-    const { ctx, notifyError, notifyInfo, reload } = makeCtx({ tasks, orch, pickStatusResult: "error" })
-
-    await setStatusFlow(ctx, "t1")
-
-    expect(notifyError).toHaveBeenCalledWith("Couldn't set the status: daemon down")
-    expect(notifyInfo).not.toHaveBeenCalled()
-    expect(reload).not.toHaveBeenCalled()
-  })
-
-  test("a transition the orchestrator refuses reports instead of failing quietly", async () => {
-    const tasks = [makeTask({ id: "t1", status: "done" })]
-    const orch = makeOrch({
-      setStatus: vi.fn(async () => {
-        throw new Error("illegal transition for task t1: done -> error")
-      }),
-    })
-    const { ctx, notifyError, reload } = makeCtx({ tasks, orch, pickStatusResult: "error" })
-
-    await setStatusFlow(ctx, "t1")
-
-    expect(notifyError).toHaveBeenCalledWith("Couldn't set the status: illegal transition for task t1: done -> error")
-    expect(reload).not.toHaveBeenCalled()
-  })
-
-  test("a host with no picker adapter never opens one and never writes", async () => {
-    const tasks = [makeTask({ id: "t1", status: "backlog" })]
-    const orch = makeOrch()
-    const { ctx, pickStatus } = makeCtx({ tasks, orch, pickStatusResult: "done", wirePickStatus: false })
-
-    await setStatusFlow(ctx, "t1")
-
-    expect(pickStatus).not.toHaveBeenCalled()
-    expect(orch.setStatus).not.toHaveBeenCalled()
-  })
-
-  test("unknown taskId is a no-op", async () => {
-    const tasks = [makeTask({ id: "t1" })]
-    const orch = makeOrch()
-    const { ctx, pickStatus } = makeCtx({ tasks, orch, pickStatusResult: "done" })
-
-    await setStatusFlow(ctx, "missing")
-
-    expect(pickStatus).not.toHaveBeenCalled()
-    expect(orch.setStatus).not.toHaveBeenCalled()
   })
 })
 

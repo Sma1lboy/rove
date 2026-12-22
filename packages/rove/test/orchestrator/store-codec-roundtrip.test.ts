@@ -50,7 +50,6 @@ const FULL_TASK: DeepRequired<Omit<Task, "origin" | "repoId" | "workspace" | "ha
   },
   modelEffort: "high",
   model: "opus",
-  tier: "standard",
   profile: "work",
   groupId: "01ARZ3NDEKTSV4RRFFQ69G5FB0",
   groupTitle: "Design pass",
@@ -186,6 +185,11 @@ describe("tasks.json codec round-trip", () => {
     const row = { ...JSON.parse(JSON.stringify(FULL_TASK)), kind: "main", fromProjectRow: undefined }
     const [loaded] = normalizeIndex({ version: 3, tasks: [row] }, "round-trip-test").tasks
     expect(loaded).toMatchObject({ kind: "dir", fromProjectRow: true })
+  })
+
+  it("opens a session started by the removed --tier on the engine, model and effort it ran", () => {
+    const row = { ...JSON.parse(JSON.stringify(FULL_TASK)), tier: "deep" }
+    expect(normalizeIndex({ version: 3, tasks: [row] }, "round-trip-test").tasks).toEqual([FULL_TASK])
   })
 
   it("loads an old `scratch` row as an Ungrouped one", () => {

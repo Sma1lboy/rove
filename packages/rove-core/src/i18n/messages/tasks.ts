@@ -28,19 +28,6 @@ export const en = {
     },
   },
   menu: menuEn,
-  status: {
-    backlog: "Backlog",
-    inProgress: "In progress",
-    inReview: "In review",
-    done: "Done",
-    canceled: "Canceled",
-    error: "Error",
-  },
-  setStatus: {
-    title: "Set status",
-    current: "current",
-    footer: "↑↓ choose · enter set · esc cancel",
-  },
   moveToProject: {
     title: "Move session to",
     empty: "No other workspace yet — add one first, or run `rove api update --project PATH`",
@@ -95,17 +82,6 @@ export const en = {
     label: "MODEL",
     placeholder: "engine default",
     loading: "listing models…",
-  },
-  tier: {
-    swift: "swift",
-    standard: "standard",
-    deep: "deep",
-    manual: "manual",
-  },
-  tierDesc: {
-    swift: "small, well-specified edits — the fastest, cheapest setting",
-    standard: "everyday feature work and bug fixes",
-    deep: "hard problems: unclear root causes, large refactors, design decisions",
   },
   runAgain: {
     title: "Run again",
@@ -220,19 +196,6 @@ export const zh: typeof en = {
     },
   },
   menu: menuZh,
-  status: {
-    backlog: "待办",
-    inProgress: "进行中",
-    inReview: "待评审",
-    done: "已完成",
-    canceled: "已取消",
-    error: "出错",
-  },
-  setStatus: {
-    title: "设置状态",
-    current: "当前",
-    footer: "↑↓ 选择 · enter 设置 · esc 取消",
-  },
   moveToProject: {
     title: "移动会话到",
     empty: "还没有其他工作区——先添加一个，或运行 `rove api update --project PATH`",
@@ -287,17 +250,6 @@ export const zh: typeof en = {
     label: "模型",
     placeholder: "引擎默认",
     loading: "正在列出模型…",
-  },
-  tier: {
-    swift: "轻快",
-    standard: "标准",
-    deep: "深入",
-    manual: "手动",
-  },
-  tierDesc: {
-    swift: "小而明确的改动——最快、最省的一档",
-    standard: "日常的功能开发和修 bug",
-    deep: "难题：根因不明、大重构、设计决策",
   },
   runAgain: {
     title: "重新运行",

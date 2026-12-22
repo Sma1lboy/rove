@@ -17,7 +17,6 @@ import {
   moveToProjectFlow,
   pickVendorFlow,
   renameTaskFlow,
-  setStatusFlow,
 } from "../../../tui/lib/task-actions"
 import { type CreateTaskContext, createTaskFlow } from "../../../tui/lib/task-create-flow"
 import { BranchPickerDialog } from "../../component/branch-picker-dialog"
@@ -25,7 +24,6 @@ import { EnginePickerDialog } from "../../component/engine-picker-dialog"
 import { FieldNotesDialog } from "../../component/field-notes-dialog"
 import { ProjectPickerDialog } from "../../component/project-picker-dialog"
 import { RunAgainDialog } from "../../component/run-again-dialog"
-import { StatusPickerDialog } from "../../component/status-picker-dialog"
 import { useLatest } from "../../lib/use-latest"
 import type { DialogContext } from "../../ui/dialog"
 import { DialogChoice } from "../../ui/dialog-choice"
@@ -70,7 +68,6 @@ export type WorkspaceTaskActions = {
   togglePin: (id: string) => Promise<void>
   moveTask: (id: string, delta: -1 | 1) => Promise<void>
   moveProject: (repo: string, target: string, side: "before" | "after") => Promise<void>
-  setStatus: (id: string) => Promise<void>
   moveToProject: (id: string) => Promise<void>
   copyTaskField: (id: string, field: TaskCopyField, tabId?: string) => void
   showFieldNotes: (repo: string) => void
@@ -192,7 +189,6 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
       logPrefix: "[rove workspace]",
       enterTask: deps.activateTask,
     }),
-    pickStatus: (current) => StatusPickerDialog.show(dialog, { current }),
     pickProject: (projects, ungrouped) => ProjectPickerDialog.show(dialog, { projects, ungrouped }),
     pickEngine: (opts) => EnginePickerDialog.show(dialog, opts),
     startWithPrompt: deps.startWithPrompt,
@@ -265,7 +261,6 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
         notifyError(t("tasks.toast.moveFailed", { error: userFacingErrorMessage(err) }))
       })
     },
-    setStatus: (id) => setStatusFlow(taskActions, id),
     moveToProject: (id) => moveToProjectFlow(taskActions, id),
     copyTaskField: (id, field, tabId) => {
       void copyTaskFieldFlow(taskActions, id, field, tabId)

@@ -430,7 +430,7 @@ function failure(code: string, message: string, data: Record<string, unknown>): 
   return { apiVersion: ROVE_API_VERSION, ok: false, error: { message, code, ...data } }
 }
 
-const NEEDS_ENGINE_THERE = ["count", "agents", "fork", "tier", "worktree-only", "workspace", "isolate-in"]
+const NEEDS_ENGINE_THERE = ["count", "agents", "fork", "worktree-only", "workspace", "isolate-in"]
 
 export function addStaysHere(verb: string, params: ApiParams): boolean {
   if (verb !== "add" || flagOn(params["engine-there"])) return false

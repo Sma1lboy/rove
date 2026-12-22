@@ -214,13 +214,6 @@ export function DevSettingsSection(
           prefs.toggleRemoteProjects,
         )}
         {toggleRow(
-          "auto-status",
-          prefs.autoStatusOn(),
-          "settings.dev.autoStatusHint",
-          "settings.dev.autoStatus",
-          prefs.toggleAutoStatus,
-        )}
-        {toggleRow(
           "dispatcher",
           prefs.dispatcherOn(),
           "settings.dev.dispatcherHint",

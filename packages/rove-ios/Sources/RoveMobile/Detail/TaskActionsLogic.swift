@@ -125,15 +125,6 @@ enum TaskActionLogic {
         return m.isEmpty ? String(localized: "the worktree holds uncommitted changes") : m
     }
 
-    // MARK: - Status
-
-    /// Tolerant mapping of a row's raw status (`in_progress`, `in-progress`, `In progress`) to a label.
-    static func statusLabel(_ raw: String) -> TaskStatusLabel? {
-        let key = raw.trimmingCharacters(in: .whitespaces).lowercased()
-            .replacingOccurrences(of: "-", with: "_").replacingOccurrences(of: " ", with: "_")
-        return TaskStatusLabel(rawValue: key)
-    }
-
     // MARK: - Engine / model / effort
 
     /// The engine row a task runs: by engine id first, then by launch command.

@@ -13,7 +13,6 @@ import {
   prefixTapPresentationRowId,
 } from "@sma1lboy/rove-client/settings/model.ts"
 import { type SettingsSearchEntry, filterSettingsEntries } from "@sma1lboy/rove-client/settings/search.ts"
-import { AUTO_ROUTING_TIERS } from "@sma1lboy/rove-core/engine/routing/auto-routing.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { LOCALES } from "@sma1lboy/rove-core/i18n/catalog.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
@@ -185,12 +184,7 @@ function generalCatalogEntries(item: MakeCatalogItem, t: TuiTranslate): TuiSetti
   ]
 }
 
-function engineAndRoutingCatalogEntries(
-  input: TuiSearchCatalogInput,
-  item: MakeCatalogItem,
-  t: TuiTranslate,
-): TuiSettingHit[] {
-  const gClassifier = t("settings.autoRouting.classifierTitle")
+function engineCatalogEntries(input: TuiSearchCatalogInput, item: MakeCatalogItem, t: TuiTranslate): TuiSettingHit[] {
   const engineLabel = (v: VendorId) => input.engineName?.(v) ?? engineDisplayName(v)
   return [
     ...input.engineList.map((vendor) =>
@@ -219,30 +213,6 @@ function engineAndRoutingCatalogEntries(
       hint: t("settings.engines.permissionBypassHint"),
       keywords: ["permission", "bypass", "yolo", "auto approve", "权限"],
     }),
-    ...AUTO_ROUTING_TIERS.map((tier) =>
-      item("autoRouting", `auto-routing:${tier}`, t(`tasks.tier.${tier}`), {
-        hint: t(`tasks.tierDesc.${tier}`),
-        keywords: ["auto routing", "tier", "model", "effort", tier, "自动路由", "档位"],
-      }),
-    ),
-    item("autoRouting", "auto-routing-classifier", t("settings.autoRouting.classifierLabel"), {
-      groupLabel: gClassifier,
-      hint: t("settings.autoRouting.classifierHint"),
-      keywords: ["classifier", "jev", "custom", "auto routing", "分类器"],
-    }),
-    item("autoRouting", "auto-routing-endpoint", t("settings.autoRouting.endpointLabel"), {
-      groupLabel: gClassifier,
-      keywords: ["endpoint", "url", "classifier", "端点"],
-    }),
-    item("autoRouting", "auto-routing-threshold", t("settings.autoRouting.thresholdLabel"), {
-      groupLabel: gClassifier,
-      hint: t("settings.autoRouting.thresholdHint"),
-      keywords: ["threshold", "confidence", "classifier", "阈值"],
-    }),
-    item("autoRouting", "auto-routing-key", t("settings.autoRouting.keyLabel"), {
-      groupLabel: gClassifier,
-      keywords: ["api key", "secret", "classifier", "密钥"],
-    }),
   ]
 }
 
@@ -269,11 +239,6 @@ function devCatalogEntries(input: TuiSearchCatalogInput, item: MakeCatalogItem, 
       groupLabel: gDevExp,
       hint: t("settings.dev.remoteHint"),
       keywords: ["remote", "ssh", "experimental", "dev", "远程工作区", "远程项目"],
-    }),
-    item("dev", "auto-status", t("settings.dev.autoStatus"), {
-      groupLabel: gDevExp,
-      hint: t("settings.dev.autoStatusHint"),
-      keywords: ["auto status", "in_progress", "in_review", "experimental", "dev", "自动状态"],
     }),
     item("dev", "dispatcher", t("settings.dev.dispatcher"), {
       groupLabel: gDevExp,
@@ -349,7 +314,7 @@ export function buildTuiSettingsCatalog(
         keywords: ["keybinding", "shortcut", "hotkey", "chord", b.id, ...b.keys, ...prefixKeys],
       })
     }),
-    ...engineAndRoutingCatalogEntries(input, item, t),
+    ...engineCatalogEntries(input, item, t),
     ...modEntries,
     ...marketplaceEntries,
     item("feedback", "feedback-title", t("settings.feedback.title"), {

@@ -89,7 +89,7 @@ Always screenshot headed. Cost one round of three wrong fixes.
 - **Round 2** (branch `web/round-2`, stacked on round 1): right-click menus
   on project/task/tab rows in `tree-menu.ts` order, new-task dialog
   (`task.spawn`), new-conversation picker (`tab.new`), close tab, rename,
-  rename branch, pin, set status, change engine, copy id/branch/path, land
+  rename branch, pin, change engine, copy id/branch/path, land
   and delete with confirms (force escalation on `DIRTY`), the Inbox dialog
   (ATTENTION + RECENT, Enter / `d`), toasts. #199 answered for real: Claude's
   folder-trust prompt, from the web xterm.

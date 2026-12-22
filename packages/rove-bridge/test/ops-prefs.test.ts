@@ -3,7 +3,6 @@ import { PROJECT_SIBLING_BASE } from "@sma1lboy/rove-core/state/repos/worktree-b
 import { BUNDLED_THEME_JSONS } from "@sma1lboy/rove-core/theme/bundled.ts"
 import { createDevOps } from "../src/ops/machines/dev.ts"
 import { type PrefsDeps, createPrefsOps } from "../src/ops/settings/prefs.ts"
-import { type RoutingDeps, createRoutingOps } from "../src/ops/settings/routing.ts"
 import type { Args, BridgeApi, OpTable } from "../src/ops/types.ts"
 
 type State = Record<string, unknown>
@@ -387,97 +386,6 @@ describe("theme.taskColors", () => {
     expect(b.colors.t1).toBe(a.colors.t1)
     await expect(call(ops, "theme.taskColors", { theme: "x", mode: "dark", taskIds: [] })).rejects.toMatchObject({
       code: "BAD_ARGS",
-    })
-  })
-})
-
-function routing(initial: State = {}, beforeWrite: (state: State) => void = () => {}) {
-  const s = store(initial)
-  const deps = {
-    load: s.load,
-    update: (compute: (fresh: State) => State) => {
-      beforeWrite(s.state)
-      s.patch(compute({ ...s.state }))
-    },
-    installed: async () => [],
-    statuses: async () => [{ vendor: "claude", account: { kind: "none" } }],
-    integrations: () => [],
-    engineName: (id: string) => id.toUpperCase(),
-    defaultCommand: (id: string) => [id],
-    secret: () => "none",
-  } as unknown as RoutingDeps
-  return { s, ops: createRoutingOps(deps) }
-}
-
-describe("autoRouting", () => {
-  test("setTier writes the three keys the TUI picker writes", async () => {
-    const { ops, s } = routing()
-    await call(ops, "autoRouting.setTier", { tier: "deep", engine: "claude", model: "opus-4" })
-    expect(s.state).toMatchObject({
-      "autoRouting.deep.engine": "claude",
-      "autoRouting.deep.model": "opus-4",
-      "autoRouting.deep.effort": "",
-    })
-  })
-
-  test.each([
-    { tier: "deep", engine: "not-an-engine" },
-    { tier: "ultra", engine: "claude" },
-    { tier: "deep", engine: "claude", model: "bad model; rm" },
-    { tier: "deep", engine: "claude", effort: "nonsense" },
-  ] as Args[])("setTier refuses %j", async (args) => {
-    const { ops } = routing()
-    await expect(call(ops, "autoRouting.setTier", args)).rejects.toMatchObject({ code: "BAD_ARGS" })
-  })
-
-  test("get shows each tier with the gate's verdict, and the classifier endpoint as a host only", async () => {
-    const { ops } = routing({
-      "autoRouting.classifier": "https://user:secret@tiers.internal/pick?token=abc",
-      "autoRouting.classifierEndpoint": "https://user:secret@tiers.internal/pick?token=abc",
-    })
-    const r = (await call(ops, "autoRouting.get")) as {
-      tiers: { tier: string; block: string | null }[]
-      classifier: { mode: string; endpointHost: string }
-    }
-    expect(r.tiers.map((t) => t.tier)).toEqual(["swift", "standard", "deep"])
-    expect(r.tiers[0]?.block).toContain("not logged in")
-    expect(r.classifier).toMatchObject({ mode: "custom", endpointHost: "tiers.internal" })
-    expect(JSON.stringify(r)).not.toContain("secret")
-  })
-
-  test("the classifier moves between off, jev and the endpoint the TUI remembered, and never takes a URL", async () => {
-    const { ops, s } = routing()
-    await expect(call(ops, "autoRouting.setClassifier", { mode: "custom" })).rejects.toMatchObject({ code: "BAD_ARGS" })
-    await expect(call(ops, "autoRouting.setClassifier", { mode: "https://evil.example/x" })).rejects.toMatchObject({
-      code: "BAD_ARGS",
-    })
-    await call(ops, "autoRouting.setClassifier", { mode: "jev" })
-    expect(s.state["autoRouting.classifier"]).toBe("jev")
-    s.state["autoRouting.classifierEndpoint"] = "https://tiers.internal/pick"
-    await call(ops, "autoRouting.setClassifier", { mode: "custom" })
-    expect(s.state["autoRouting.classifier"]).toBe("https://tiers.internal/pick")
-    s.state["autoRouting.classifierEndpoint"] = ""
-    await call(ops, "autoRouting.setClassifier", { mode: "off" })
-    expect(s.state).toMatchObject({
-      "autoRouting.classifier": "off",
-      "autoRouting.classifierEndpoint": "https://tiers.internal/pick",
-    })
-  })
-
-  test("leaving custom remembers the endpoint on disk now, not one another client replaced after the op began", async () => {
-    const { ops, s } = routing(
-      {
-        "autoRouting.classifier": "https://old.internal/pick",
-        "autoRouting.classifierEndpoint": "https://old.internal/pick",
-      },
-      (state) => {
-        state["autoRouting.classifier"] = "https://new.internal/pick"
-      },
-    )
-    await call(ops, "autoRouting.setClassifier", { mode: "off" })
-    expect(s.state).toMatchObject({
-      "autoRouting.classifier": "off",
-      "autoRouting.classifierEndpoint": "https://new.internal/pick",
     })
   })
 })

@@ -300,7 +300,6 @@ export function deserializeTask(s: SerializedTask): Task {
     prStatus: s.prStatus,
     modelEffort: s.modelEffort,
     model: s.model,
-    tier: s.tier,
     ...(s.profile ? { profile: s.profile } : {}),
     groupId: s.groupId,
     groupTitle: s.groupTitle,

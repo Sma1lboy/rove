@@ -64,7 +64,7 @@ short terminal loses; the button is not.
 
 Converted: the story drawer, New session (all three tabs), New routine, New
 conversation, the engine picker (its effort row), the quick-task composer
-(its engine row), the set-status picker and the shared rename prompt — which
+(its engine row) and the shared rename prompt — which
 is a single field, so its label reaches it from ~10 call sites; those
 literals moved to CAPS with it (`use-section-data.ts` is the exception: its
 label is a settings KEY, an identifier rather than a name).

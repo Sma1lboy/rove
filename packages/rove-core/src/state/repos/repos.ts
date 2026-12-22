@@ -126,10 +126,6 @@ export function getPersistedString(key: string): string | undefined {
   return typeof value === "string" ? value : undefined
 }
 
-export function getPersistedValue(key: string): unknown {
-  return loadStateFile()[key]
-}
-
 export function setPersistedString(key: string, value: string): void {
   patchStateFile({ [key]: value })
 }

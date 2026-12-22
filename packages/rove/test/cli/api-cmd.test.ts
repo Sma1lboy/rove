@@ -153,6 +153,11 @@ describe("validateAgainstSpec", () => {
     expect(() => validateAgainstSpec(add, flags)).toThrow(/unknown flag --bogus/)
   })
 
+  it("names what replaces --tier instead of running add on another model", () => {
+    const { flags } = parseFlags(["--repo", "/x", "--tier", "deep", "--prompt", "p"])
+    expect(() => validateAgainstSpec(add, flags)).toThrow(/--tier was removed.*--command, --model and --effort/)
+  })
+
   it("rejects a missing required flag with MISSING_FLAG + the verb's help recovery step", () => {
     const { flags } = parseFlags(["--title", "t"])
     try {

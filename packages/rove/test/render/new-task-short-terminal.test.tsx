@@ -25,7 +25,6 @@ function stopsTo(target: Field, opts: { intentVisible?: boolean } = {}): number 
       intentVisible: opts.intentVisible ?? false,
       effortVisible: true,
       modelVisible: true,
-      tierVisible: false,
     })
     if (field === target) return i
   }

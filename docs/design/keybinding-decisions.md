@@ -737,7 +737,7 @@ entry that calls the same `orch.landTask` and confirm dialog as the
 Worktrees page's `l`. Landing is rare, irreversible from the row's point of
 view (the worktree goes with it), and every letter near `p` is either taken
 or too easy to fat-finger into a merge. Menu-only is the same sequencing
-answer `setStatus` and the two copies got: the capability exists now, and a
+answer the two copies got: the capability exists now, and a
 chord can be added later if reaching for the mouse turns out to be the
 friction rather than the safety.
 
@@ -990,10 +990,8 @@ modal and prints its own legend (`tab model`).
 only while the engine under the cursor declares a model flag; for copilot
 (and any engine without one) the row and the binding are both absent.
 
-**Also new, but no new keys:** the new-task dialog's DEPTH (auto-routing
-tier), EFFORT and MODEL rows ride the existing `tab` walk and `←→` chip
-stepping; Settings → Auto routing rows open the picker on the existing
-`enter`. The owner's call is only whether `tab` is the right hop inside the
+**Also new, but no new keys:** the new-task dialog's EFFORT and MODEL rows
+ride the existing `tab` walk and `←→` chip stepping. The owner's call is only whether `tab` is the right hop inside the
 picker, or whether the model input should instead sit behind a letter.
 
 ## Mods page keys (2026-10-19, PROPOSED)

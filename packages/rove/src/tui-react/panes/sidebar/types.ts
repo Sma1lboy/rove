@@ -23,7 +23,6 @@ export type SidebarTaskCallbacks = {
   onPinRequest?: (taskId: string) => void
   isNotificationsMuted?: (taskId: string) => boolean
   onToggleMuteRequest?: (taskId: string) => void
-  onSetStatusRequest?: (taskId: string) => void
   onMoveToProjectRequest?: (taskId: string) => void
   onCopyRequest?: (taskId: string, field: TaskCopyField, tabId?: string) => void
   onNewTaskFromBranchRequest?: (taskId: string) => void

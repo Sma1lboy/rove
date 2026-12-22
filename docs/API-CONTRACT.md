@@ -127,7 +127,6 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `PARENT_ARCHIVED` | `--parent` is archived (or its top-level ancestor is); unarchive it first |
 | `PARENT_IN_GROUP` | `update --group` parent is inside that group |
 | `TASK_NOT_MOVABLE` | Cannot reparent or move a routine session |
-| `TIER_UNAVAILABLE` | Auto-routing tier missing or engine unready |
 | `PARTIAL_FANOUT` | Parallel round had at least one failure (exit 3) |
 | `SKIPPED` | `should-run` or `send --if-runnable` skipped (exit 3) |
 | `UNSUPPORTED` | `interrupt` on engine without interrupt sequence |

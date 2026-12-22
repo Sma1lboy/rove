@@ -83,16 +83,6 @@ Set `ROVE_OPEN_EDITOR` (for example `ROVE_OPEN_EDITOR=zed`) to pick the GUI edit
 | `pty.restoreConcurrency` | integer `0`–`64` | `3` | Frozen tabs starting at once after a PTY host restart (`0` = no limit; read at PTY host start) |
 | `pty.restoreStaggerMs` | integer `0`–`5000` | `120` | Gap between those starts |
 | `engines.permissionBypass` | boolean | `true` | Pass engine skip-permissions flags |
-| `autoRouting.<tier>.engine` | engine id | `"claude"` | Engine for `swift` / `standard` / `deep` |
-| `autoRouting.<tier>.model` | model string | `sonnet` / `opus` / `fable` | Model for that tier |
-| `autoRouting.<tier>.effort` | effort string | unset | Reasoning level for that tier |
-| `autoRouting.classifier` | `off` \| `jev` \| URL | `"off"` | Classifier for `--tier auto` |
-| `autoRouting.classifierThreshold` | number `0`–`1` | `0.5` | Minimum confidence to apply tier |
-| `autoRouting.classifierTimeoutMs` | integer `200`–`60000` | `4000` | Classifier request timeout (ms) |
-| `autoRouting.classifierModel` | string | `"jev-latest"` | Model id for `jev` |
-| `autoRouting.classifierEndpoint` | URL | unset | Remembered custom classifier endpoint |
-| `autoRouting.classifierKeyEnv` | env var name | `"TYPESAFE_API_KEY"` | Env var holding `jev` API key |
-| `autoRouting.classifierCustomKeyEnv` | env var name | unset | Env var holding custom endpoint key |
 
 Clear both `engineCommand.<id>` and `engineName.<id>` to reset an engine to its defaults. In the web and desktop apps, edit launch commands, icons, and engine order directly in **Settings → Engines**.
 
@@ -110,29 +100,6 @@ Each entry under `engineProfiles.<name>` accepts:
 | `sourceDir` | path | no | Override the source config directory (supports `~/…`) |
 
 See [Engine profiles](ENGINES-PROFILES.md) for directory layout and `rove api add --profile` usage.
-
-### The tier classifier
-
-**When enabled, `autoRouting.classifier` sends the first 1,200 characters of your prompt to a third party (`https://api.typesafe.ai/v1/systemone` for `jev`, or your custom URL).** It stays `off` by default.
-
-Configure it in **Settings → Auto routing** or in `state.json`:
-
-```json
-{
-  "autoRouting.classifier": "jev",
-  "autoRouting.classifierThreshold": 0.5,
-  "autoRouting.classifierModel": "jev-latest"
-}
-```
-
-```bash
-export TYPESAFE_API_KEY=...
-rove api add --repo ~/code/app --tier auto --prompt "find the memory leak"
-```
-
-Rove reads the key from the environment variable first, then `~/.rove/secrets.json` (written by **Settings → Auto routing**). On Windows, file permissions do not match POSIX `0600`, so keep sensitive keys in the environment if needed.
-
-A custom endpoint receives `POST {"text": "…"}` and returns `{"tier": "swift|standard|deep", "confidence": 0.0–1.0}`. Plain `http://` is accepted only on loopback (`127.0.0.1`, `localhost`, `::1`). Custom endpoints send no `Authorization` header until you set `autoRouting.classifierCustomKeyEnv`. Any classifier failure or low-confidence result falls back cleanly to normal session creation.
 
 ## Terminal and tabs
 

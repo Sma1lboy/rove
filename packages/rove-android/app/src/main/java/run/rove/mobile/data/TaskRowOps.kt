@@ -13,7 +13,6 @@ import run.rove.mobile.domain.FixChecksResult
 suspend fun RoveRepository.renameTask(taskId: String, title: String) { bridge.request("task.rename", args("taskId" to taskId, "title" to title)) }
 suspend fun RoveRepository.renameBranch(taskId: String, branch: String) { bridge.request("task.setBranch", args("taskId" to taskId, "branch" to branch)) }
 suspend fun RoveRepository.pinTask(taskId: String, pinned: Boolean) { bridge.request("task.pin", args("taskId" to taskId, "pinned" to pinned)) }
-suspend fun RoveRepository.setTaskStatus(taskId: String, status: String) { bridge.request("task.setStatus", args("taskId" to taskId, "status" to status)) }
 
 /** Applies to the task's next session. */
 suspend fun RoveRepository.setTaskEngine(taskId: String, engine: String) { bridge.request("task.setEngine", args("taskId" to taskId, "engine" to engine)) }

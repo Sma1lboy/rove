@@ -54,7 +54,7 @@ Status: **wired**, **PR** (open), **missing** (the shell can do it), **needs bac
 
 ## Pages
 
-The pages are the web's. Run 14 opened these in the app over the relay, and one Back returned to the list from each: Routines, Connectors, the Mods sheet, Session archive, Bots, Settings, Inbox, Update, Computers and New session. Also opened: every Settings page except Dev (General, Appearance, Notifications, Widgets, Keybindings, Engines, Voice, Auto routing, About, Feedback), and every view of a session (Terminal, Chat, Bot, Context, Files, Diff, Browser).
+The pages are the web's. Run 14 opened these in the app over the relay, and one Back returned to the list from each: Routines, Connectors, the Mods sheet, Session archive, Bots, Settings, Inbox, Update, Computers and New session. Also opened: every Settings page except Dev (General, Appearance, Notifications, Widgets, Keybindings, Engines, Voice, About, Feedback), and every view of a session (Terminal, Chat, Bot, Context, Files, Diff, Browser).
 
 Most had little data in them. Not opened: a bot's chat or a group with messages, a pull request, a mod's own page, Machines, Usage.
 

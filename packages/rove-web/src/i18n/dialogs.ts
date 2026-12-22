@@ -44,7 +44,6 @@ export const en = {
     rename: "Rename",
     pin: "Pin",
     unpin: "Unpin",
-    setStatus: "Set status",
     copy: "Copy",
     copyWhat: {
       id: "Session ID",
@@ -290,7 +289,6 @@ export const zh: typeof en = {
     rename: "重命名",
     pin: "置顶",
     unpin: "取消置顶",
-    setStatus: "设置状态",
     copy: "复制",
     copyWhat: {
       id: "会话 ID",

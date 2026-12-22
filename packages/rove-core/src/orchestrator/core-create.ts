@@ -67,7 +67,6 @@ export async function createTaskRow(deps: CreateDeps, input: CreateTaskInput): P
     ...(input.command?.trim() ? { command: input.command.trim() } : {}),
     ...(input.modelEffort ? { modelEffort: input.modelEffort } : {}),
     ...(input.model?.trim() ? { model: input.model.trim() } : {}),
-    ...(input.tier?.trim() ? { tier: input.tier.trim() } : {}),
     ...(input.profile?.trim() ? { profile: input.profile.trim() } : {}),
     ...(input.groupId ? { groupId: input.groupId } : {}),
     ...(input.dispatcher ? { dispatcher: input.dispatcher } : {}),

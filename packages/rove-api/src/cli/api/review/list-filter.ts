@@ -97,7 +97,6 @@ const TASK_FIELDS = {
   prStatus: true,
   modelEffort: true,
   model: true,
-  tier: true,
   profile: true,
   groupId: true,
   groupTitle: true,
