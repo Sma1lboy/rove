@@ -99,6 +99,7 @@ export interface TreeMenuContext {
   readonly operationPaused?: boolean
   readonly notificationsMuted?: boolean
   readonly settled?: boolean
+  readonly codeAway?: "session" | "files"
   readonly scratchSection?: boolean
 }
 
@@ -171,15 +172,16 @@ function taskVerbs(task: Task, ctx: TreeMenuContext): TreeMenuItem[] {
     verbs.push({ action: "fixChecks", labelKey: "tasks.menu.fixChecks", bindingId: "files.fixChecks" })
     verbs.push({ action: "rerunChecks", labelKey: "tasks.menu.rerunChecks" })
   }
-  if (workspaceCapabilities(task).ownsBranch && task.branch !== "") {
+  const lands = ctx.codeAway === "files" || (workspaceCapabilities(task).ownsBranch && task.branch !== "")
+  if (lands) {
     verbs.push({ action: "syncBase", labelKey: "tasks.menu.syncBase", bindingId: "files.syncBase" })
   }
   if (ctx.operationPaused === true) {
     verbs.push({ action: "resolveConflicts", labelKey: "tasks.menu.resolveConflicts" })
     verbs.push({ action: "abortOperation", labelKey: "tasks.menu.abortOperation" })
   }
-  if (workspaceCapabilities(task).ownsBranch && task.branch !== "" && ctx.settled !== true) {
-    verbs.push({ action: "land", labelKey: "tasks.menu.land" })
+  if (lands && ctx.settled !== true) {
+    verbs.push({ action: "land", labelKey: ctx.codeAway ? "tasks.menu.publish" : "tasks.menu.land" })
   }
   verbs.push({ action: "archive", labelKey: task.archived === true ? "tasks.menu.unarchive" : "tasks.menu.archive" })
   verbs.push({

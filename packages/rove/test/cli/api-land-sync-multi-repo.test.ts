@@ -17,6 +17,7 @@ async function caught(run: () => Promise<unknown>): Promise<ApiError> {
 describe("land on a multi-repo task", () => {
   it("sends --repo to the daemon, for the land and for the dry run", async () => {
     const client = new FakeClient({
+      "task.get": () => ({ task: { id: "t1" } }),
       "task.land": () => ({
         result: { branch: "b", strategy: "merge", landedOn: "main", commit: "c", repos: [landed] },
       }),
@@ -24,12 +25,15 @@ describe("land on a multi-repo task", () => {
     })
     await invokeVerb("land", ["--task-id", "t1", "--repo", "api"], { client, runtime: stubRuntime() })
     await invokeVerb("land", ["--task-id", "t1", "--repo", "api", "--dry-run"], { client, runtime: stubRuntime() })
-    expect(client.requests.map((r) => (r.payload as { repo?: string }).repo)).toEqual(["api", "api"])
+    expect(
+      client.requests.filter((r) => r.name !== "task.get").map((r) => (r.payload as { repo?: string }).repo),
+    ).toEqual(["api", "api"])
   })
 
   it("raises a stop as the usual error, with every repo's status and the way to resume", async () => {
     const repos = [landed, { name: "api", status: "conflict", code: "LAND_CONFLICT" }]
     const client = new FakeClient({
+      "task.get": () => ({ task: { id: "t1" } }),
       "task.land": () => {
         throw Object.assign(new Error("LAND_CONFLICT: merging 'b' hit conflicts — conflicted files: x"), {
           name: "LandStoppedError",
@@ -48,6 +52,7 @@ describe("land on a multi-repo task", () => {
 
   it("reports a fully landed multi-repo run as a success carrying .repos", async () => {
     const client = new FakeClient({
+      "task.get": () => ({ task: { id: "t1" } }),
       "task.land": () => ({
         result: { branch: "b", strategy: "merge", landedOn: "main", commit: "c", repos: [landed] },
       }),
@@ -66,6 +71,7 @@ describe("sync on a multi-repo task", () => {
       { name: "api", ok: true, baseRef: "main", alreadyCurrent: true },
     ]
     const client = new FakeClient({
+      "task.get": () => ({ task: { id: "t1" } }),
       "task.syncBase": () => ({ result: { baseRef: "main", alreadyCurrent: false, repos } }),
     })
 
@@ -78,6 +84,7 @@ describe("sync on a multi-repo task", () => {
 
   it("returns the result when every repo synced, forwarding --repo", async () => {
     const client = new FakeClient({
+      "task.get": () => ({ task: { id: "t1" } }),
       "task.syncBase": () => ({
         result: { baseRef: "main", alreadyCurrent: true, repos: [{ name: "api", ok: true }] },
       }),
@@ -86,6 +93,6 @@ describe("sync on a multi-repo task", () => {
     const res = await invokeVerb("sync", ["--task-id", "t1", "--repo", "api"], { client, runtime: stubRuntime() })
 
     expect(res).toMatchObject({ ok: true, baseRef: "main" })
-    expect(client.requests[0]?.payload).toEqual({ taskId: "t1", repo: "api" })
+    expect(client.requests.at(-1)?.payload).toEqual({ taskId: "t1", repo: "api" })
   })
 })

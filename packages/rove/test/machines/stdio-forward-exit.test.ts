@@ -19,9 +19,7 @@ it("a one-shot call exits when its own work is done, even while another process 
   writeFileSync(
     script,
     `import { ensureStdioForwards } from ${JSON.stringify(stdioForward)}
-import { localDaemonSocketPath } from ${JSON.stringify(stdioForward.replace("stdio-forward.ts", "ssh-args.ts"))}
-await ensureStdioForwards({ alias: "m", config: { host: "m", auth: { kind: "agent" } }, home: ${JSON.stringify(dir)} })
-console.log(localDaemonSocketPath("m", ${JSON.stringify(dir)}))
+console.log(await ensureStdioForwards({ alias: "m", config: { host: "m", auth: { kind: "agent" } }, home: ${JSON.stringify(dir)} }))
 for await (const _ of process.stdin) {}
 `,
   )

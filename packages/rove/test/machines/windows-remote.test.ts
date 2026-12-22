@@ -1,5 +1,6 @@
 import { parseLocatedRove, parseStatusJson, remoteRove } from "@sma1lboy/rove-core/machines/discover.ts"
-import { relayCommand, useStdioTransport } from "@sma1lboy/rove-core/machines/stdio-forward.ts"
+import { useStdioTransport } from "@sma1lboy/rove-core/machines/ssh-args.ts"
+import { relayCommand } from "@sma1lboy/rove-core/machines/stdio-forward.ts"
 import {
   WINDOWS_LOCATE_ROVE,
   WINDOWS_ROVE_MISSING,

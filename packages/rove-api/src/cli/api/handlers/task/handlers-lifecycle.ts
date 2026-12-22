@@ -2,6 +2,7 @@ import { botSessionArchived } from "@sma1lboy/rove-core/bots/session.ts"
 import { type DaemonRpc, taskRows } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { resolveCommandProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import { type CodePlace, codeThere, publishPreflight, publishThere } from "@sma1lboy/rove-core/machines/code-there.ts"
 import { DIRTY_WORKTREE_CODE, EMPTY_BRANCH_DIRTY_WORKTREE_CODE } from "@sma1lboy/rove-core/orchestrator/errors.ts"
 import { canonicalize } from "@sma1lboy/rove-core/orchestrator/worktree/paths.ts"
 import type { LandResult } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
@@ -235,6 +236,8 @@ export async function land(ctx: VerbContext): Promise<unknown> {
   const daemon = daemonOf(ctx)
   const taskId = ctx.args.require("task-id")
   const repo = ctx.args.str("repo")
+  const there = codeThere((await daemon.request<{ task: SerializedTask }>("task.get", { taskId })).task)
+  if (there) return landThere(ctx, taskId, there)
   if (ctx.args.bool("dry-run") === true) {
     const res = await daemon.request<{ result: unknown }>("task.landPreflight", {
       taskId,
@@ -261,6 +264,27 @@ export async function land(ctx: VerbContext): Promise<unknown> {
     throw landStoppedError(err, taskId) ?? landRecoveryError(err, taskId)
   }
   return { ok: true, taskId, ...res.result, ...(verification ? { verification } : {}) }
+}
+
+const MERGE_FLAGS = ["strategy", "delete-branch", "remove-worktree", "repo"]
+
+async function landThere(ctx: VerbContext, taskId: string, there: CodePlace): Promise<unknown> {
+  const { machine } = there
+  if (ctx.args.bool("dry-run") === true) return { ...(await publishPreflight(there)), machine }
+  if (ctx.args.bool("verify"))
+    throw new ApiError(
+      `this task's files are on "${machine}"; review them there with verify, then land`,
+      "VERIFY_UNSUPPORTED",
+      { machine, nextCommandArgs: ["api", "verify", "--machine", machine, "--task-id", there.taskId] },
+    )
+  const flag = MERGE_FLAGS.find((name) => ctx.args.present(name))
+  if (flag)
+    throw new ApiError(
+      `--${flag} does nothing here: this task's files are on "${machine}", so land pushes its branch from there and opens a pull request`,
+      "BAD_FLAG",
+      { machine, hint: "run land without it, and merge the pull request" },
+    )
+  return { ...(await publishThere(there)), ok: true, taskId, machine }
 }
 
 interface LandStoppedData {

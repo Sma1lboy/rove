@@ -32,6 +32,14 @@ const worktreeRow = (over: Partial<Task> = {}): TreeRow => ({ kind: "worktree", 
 const actions = (row: TreeRow, ctx = {}) => treeMenuItems(row, ctx).map((item) => item.action)
 
 describe("treeMenuItems", () => {
+  test("a session whose code is on another computer offers to push it there, not to merge here", () => {
+    const row = worktreeRow({ kind: "dir", branch: "" })
+    expect(actions(row)).not.toContain("land")
+    const items = treeMenuItems(row, { codeAway: "files" })
+    expect(items.find((item) => item.action === "land")?.labelKey).toBe("tasks.menu.publish")
+    expect(items.map((item) => item.action)).toContain("syncBase")
+  })
+
   test("a bot's row offers rename, pin, copy, hide and deleting the bot, and none of the session verbs", () => {
     const row = worktreeRow({ kind: "dir", branch: "", connector: "bot" })
     expect(actions(row)).toEqual(["rename", "pin", "copyId", "archive", "delete"])

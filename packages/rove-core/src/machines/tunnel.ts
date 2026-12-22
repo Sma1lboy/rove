@@ -8,16 +8,11 @@ import {
   localPtySocketPath,
   machineSocketDir,
   machineSshArgs,
+  useStdioTransport,
 } from "@sma1lboy/rove-core/machines/ssh-args.ts"
 import { clearUnreachable, markUnreachable } from "./reachability.ts"
 import { ensureRelayForwards, stopRelayForwards } from "./relay/link.ts"
-import {
-  daemonAnswers,
-  ensureStdioForwards,
-  relayAnswers,
-  stopStdioForwards,
-  useStdioTransport,
-} from "./stdio-forward.ts"
+import { daemonAnswers, ensureStdioForwards, stopStdioForwards } from "./stdio-forward.ts"
 
 const DIR_MODE = 0o700
 
@@ -75,14 +70,14 @@ export function startTunnel(opts: StartTunnelOptions): TunnelHandle {
     stop: () => {
       stopped = true
       if (isRelayMachine(opts.config)) stopRelayForwards(opts.alias, home)
-      else if (useStdioTransport(undefined, opts.config)) stopStdioForwards(opts.alias, home)
+      else if (useStdioTransport(undefined, opts.config)) stopStdioForwards(opts.alias, opts.config, home)
     },
   }
 
   const schedule = opts.setTimeoutFn ?? ((fn: () => void, ms: number) => setTimeout(fn, ms))
   const stdio = (): Promise<boolean> =>
     ensureStdioForwards({ alias: opts.alias, config: opts.config, home })
-      .then(() => relayAnswers(opts.alias, home))
+      .then((path) => daemonAnswers(path))
       .catch(() => false)
   const ensure =
     opts.ensureFn ??
@@ -149,7 +144,7 @@ export async function ensureForwards(args: {
     return ensureRelayForwards(args.alias, args.config, home, args.signal).catch(() => false)
   if (useStdioTransport(undefined, args.config)) {
     return ensureStdioForwards({ alias: args.alias, config: args.config, home })
-      .then(() => relayAnswers(args.alias, home, args.signal))
+      .then((path) => daemonAnswers(path, args.signal))
       .catch(() => false)
   }
   const daemonLocal = localDaemonSocketPath(args.alias, home)

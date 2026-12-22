@@ -16,7 +16,7 @@ import {
   unpushedCommits,
 } from "@sma1lboy/rove-core/machines/repo-identity.ts"
 import { findCheckouts, parseRepoRef } from "@sma1lboy/rove-core/machines/repo-ref.ts"
-import { localDaemonSocketPath, localPtySocketPath } from "@sma1lboy/rove-core/machines/ssh-args.ts"
+import { localDaemonSocketPath, localPtySocketPath, useStdioTransport } from "@sma1lboy/rove-core/machines/ssh-args.ts"
 import { getSavedRepos } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
 import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
@@ -57,17 +57,19 @@ async function openDaemonSocket(entry: MachineEntry, signal?: AbortSignal): Prom
     }))
       ? socketPath
       : null
-  if (await answers(socketPath)) return socketPath
+  const stdio = useStdioTransport(undefined, entry)
+  if (!stdio && (await answers(socketPath))) return socketPath
   if (!entry.sockets || !(await forward(entry, entry.sockets, signal))) return null
-  if (await answers(socketPath)) return socketPath
+  if (stdio || (await answers(socketPath))) return socketPath
   if (signal?.aborted) return null
   const found = await discoverMachine(entry.alias, entry, { signal })
   if (!found.ok) return null
   const learned = learnedFrom(found)
   updateMachine(entry.alias, learned)
-  return (await forward({ ...entry, ...learned }, learned.sockets, signal)) && (await answers(socketPath))
-    ? socketPath
-    : null
+  const known = { ...entry, ...learned }
+  if (!(await forward(known, learned.sockets, signal))) return null
+  const learnedPath = localDaemonSocketPath(entry.alias, undefined, known)
+  return useStdioTransport(undefined, known) || (await answers(learnedPath)) ? learnedPath : null
 }
 
 function forward(
@@ -461,5 +463,5 @@ export async function machinePtySocket(alias: string): Promise<string> {
   if (!(await machineDaemonSocket(entry))) {
     throw new ApiError(`machine "${alias}" did not answer`, "MACHINE_UNREACHABLE", { machine: alias })
   }
-  return localPtySocketPath(alias, undefined, entry)
+  return localPtySocketPath(alias, undefined, requireMachine(alias))
 }

@@ -42,7 +42,7 @@ export function thrown(envelope: ApiEnvelope): ApiError {
   return new ApiError(message, code, data)
 }
 
-function tooOld(alias: string): ApiEnvelope {
+export function tooOld(alias: string): ApiEnvelope {
   return failure("MACHINE_VERSION_SKEW", `machine "${alias}" runs a Rove too old for this`, {
     machine: alias,
     hint: `upgrade Rove on ${alias} (\`rove update\` there), then retry`,

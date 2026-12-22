@@ -252,16 +252,18 @@ describe("task lifecycle handlers", () => {
 
   it("plain land leaves removeWorktree undefined (daemon default: remove) and always sends callerCwd", async () => {
     const client = new FakeClient({
+      "task.get": () => ({ task: { id: "t1" } }),
       "task.land": () => ({ result: { branch: "b", strategy: "merge", landedOn: "main", commit: "abc" } }),
     })
     await invokeVerb("land", ["--task-id", "t1"], { client, runtime: stubRuntime() })
-    const payload = client.requests[0]?.payload as { removeWorktree?: boolean; callerCwd?: string }
+    const payload = client.requests.at(-1)?.payload as { removeWorktree?: boolean; callerCwd?: string }
     expect(payload.removeWorktree).toBeUndefined()
     expect(payload.callerCwd).toBe(process.cwd())
   })
 
   it("land maps EMPTY_BRANCH_DIRTY_WORKTREE to an executable recovery send (worker commits its own work)", async () => {
     const client = new FakeClient({
+      "task.get": () => ({ task: { id: "t1" } }),
       "task.land": () => {
         throw new Error(
           "EMPTY_BRANCH_DIRTY_WORKTREE: 'rove/wip' has no commits ahead of 'main' but its worktree /tmp/wt has uncommitted changes (wip.txt) — commit them in the worktree first, then land again",
@@ -289,6 +291,7 @@ describe("task lifecycle handlers", () => {
 
   it("land passes EMPTY_BRANCH (clean worktree) through with no recovery path — a human must look", async () => {
     const client = new FakeClient({
+      "task.get": () => ({ task: { id: "t1" } }),
       "task.land": () => {
         throw new Error(
           "EMPTY_BRANCH: 'rove/nothing' has no commits ahead of 'main' — landing it would be a no-op (the worker may not have delivered anything)",
