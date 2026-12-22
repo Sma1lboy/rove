@@ -13,7 +13,7 @@ import { ThemeSlot } from "../theme-package/declarative.tsx"
 import { useActiveThemePackage } from "../theme-package/runtime.ts"
 import { ownWorktree } from "../theme-package/slot-extras.ts"
 import { chatSidebar, sideColumns } from "../transcript/chat-mode.ts"
-import { dragLayout } from "../ui.ts"
+import { dragLayout, slideLayout } from "../ui.ts"
 import { tpPaneCardClass } from "../ui/pages/theme-package.ts"
 import { SIDE_BODY, SIDE_COLUMN, sidePanelClass } from "../ui/shell/panel.ts"
 import { ColumnDivider, ColumnHead, ColumnView } from "./panel-column.tsx"
@@ -27,16 +27,10 @@ import {
   columnOf,
   columnTracks,
   columnWeights,
+  setPanelWidth,
   showKind,
 } from "./panel-model.ts"
-import {
-  editPanel,
-  parkedBrowserOf,
-  savePanelWidth,
-  usePanelShown,
-  useParkedBrowser,
-  useTaskPanel,
-} from "./panel-state.ts"
+import { editPanel, parkedBrowserOf, usePanelShown, useParkedBrowser, useTaskPanel } from "./panel-state.ts"
 
 export const KEEP_ALIVE_SESSIONS = 4
 
@@ -62,6 +56,11 @@ export function nextKeepAliveTasks(
     push(row)
   }
   return kept.slice(0, cap)
+}
+
+function savePanelWidth(taskId: string, px: number | null): void {
+  slideLayout()
+  editPanel(taskId, (panel) => setPanelWidth(panel, px))
 }
 
 function endDrag(panel: HTMLElement | null): void {

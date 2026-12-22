@@ -179,8 +179,10 @@ try {
   const errors: string[] = []
   page.on("pageerror", (err) => errors.push(err.message))
   await page.evaluate(() => {
-    Storage.prototype.setItem = () => {
-      throw new DOMException("full", "QuotaExceededError")
+    const real = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "rove.web.panels") throw new DOMException("full", "QuotaExceededError")
+      real.call(this, key, value)
     }
   })
   expect("a drag with storage full", await pull(page, 100), 516)
