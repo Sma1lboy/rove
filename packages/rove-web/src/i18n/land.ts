@@ -19,6 +19,7 @@ export const en = {
     button: "Merge PR",
     title: "Merge PR #{number} into {base}?",
     body: "All checks passed. This merges the pull request on GitHub at commit {head}, the way this repository merges by default. Nothing is merged if the PR has changed since.",
+    there: "It merges into {repo}, from {host} with the GitHub sign-in there.",
     localWork: "This worktree has work that is not in the PR. It will not be merged.",
     merged: "Merged PR #{number} into {base}.",
     queued:
@@ -50,6 +51,7 @@ export const zh: typeof en = {
     button: "合并 PR",
     title: "把 PR #{number} 合并进 {base}？",
     body: "检查已全部通过。会在 GitHub 上按这个仓库的默认方式合并提交 {head}。PR 如果在这之后有变化，就什么都不合。",
+    there: "合并的是 {repo}，由 {host} 用那边登录的 GitHub 账号来做。",
     localWork: "这个 worktree 里有不在 PR 里的改动，它们不会被合并。",
     merged: "已把 PR #{number} 合并进 {base}。",
     queued: "GitHub 已接受合并 PR #{number}，但还没显示为已合并，可能在合并队列里。",

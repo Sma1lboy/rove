@@ -3,11 +3,17 @@ import type { TerminalForwarder } from "../feeds/terminal.ts"
 
 export type Args = Readonly<Record<string, unknown>>
 
+export interface CodeHome {
+  readonly machine: string
+  readonly taskId: string
+}
+
 export interface BridgeApi {
   verb<T>(name: string, argv: readonly string[], machine?: string, once?: string): Promise<T>
   rpc<T>(name: DaemonRequestName, payload?: unknown, machine?: string): Promise<T>
   machineOf?(taskId: string): string | undefined
   anyMachine?(): boolean
+  codeOf?(taskId: string): CodeHome | undefined
   localTask?(taskId: string): SerializedTask | undefined
   localTasks?(): readonly SerializedTask[]
 }

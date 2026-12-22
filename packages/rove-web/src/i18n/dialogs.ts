@@ -217,9 +217,9 @@ export const en = {
   },
   taskops: {
     publishTitle: "Publish to the remote",
-    publishBody: "{branch} lives on {host}. Push it from there and open a pull request?",
+    publishBody: "{branch} of {repo} lives on {host}. Push it from there and open a pull request?",
     publishButton: "Push & open PR",
-    publishOpenBody: "{branch} lives on {host}. Push it from there to PR #{number}, which is already open?",
+    publishOpenBody: "{branch} of {repo} lives on {host}. Push it from there to PR #{number}, which is already open?",
     publishOpenButton: "Push to PR",
     publishPrUnread:
       "The Rove there is too old to check for an existing pull request, so this branch may already have one.",
@@ -466,9 +466,9 @@ export const zh: typeof en = {
   },
   taskops: {
     publishTitle: "推送到远端",
-    publishBody: "{branch} 在 {host} 上。要从那台机器推送它并开一个 PR 吗？",
+    publishBody: "{repo} 的 {branch} 在 {host} 上。要从那台机器推送它并开一个 PR 吗？",
     publishButton: "推送并开 PR",
-    publishOpenBody: "{branch} 在 {host} 上，PR #{number} 已经开着。要从那台机器把它推送到这个 PR 吗？",
+    publishOpenBody: "{repo} 的 {branch} 在 {host} 上，PR #{number} 已经开着。要从那台机器把它推送到这个 PR 吗？",
     publishOpenButton: "推送到 PR",
     publishPrUnread: "那边的 Rove 版本太旧，查不了这个分支有没有 PR，可能已经开过一个。",
     publishedPr: "已推送 {branch} — PR {url}",

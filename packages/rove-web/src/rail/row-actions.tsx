@@ -9,6 +9,7 @@ import { openSaveRole } from "../bots/bot-roles.tsx"
 import { isBot, isRoveBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import { prefixHint } from "../keys/user-keys.ts"
+import { codeHost, ownsCode } from "../lib/code-home.ts"
 import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { openChangeEngine } from "../new-session/engine-dialog.tsx"
@@ -383,7 +384,7 @@ function gitAndTailMenuItems(model: AppModel, task: TaskRow): MenuItem[] {
       run: () => void fixChecksFlow(model, task.id),
     })
   }
-  if (task.kind === "task" && task.branch && !task.machine?.stale) {
+  if (ownsCode(task) && task.branch && !task.machine?.stale) {
     items.push({
       label: tc("tasks", "menu.syncBase"),
       section: "git",
@@ -409,9 +410,9 @@ function gitAndTailMenuItems(model: AppModel, task: TaskRow): MenuItem[] {
         ),
     })
   }
-  if (task.kind === "task" && task.branch && !prSettled(task, everyRow(model))) {
+  if (ownsCode(task) && task.branch && !prSettled(task, everyRow(model))) {
     items.push({
-      label: task.machine ? t("taskops.publishButton") : tc("tasks", "menu.land"),
+      label: codeHost(task) ? t("taskops.publishButton") : tc("tasks", "menu.land"),
       section: "git",
       run: () => void landFlow(model, task),
     })

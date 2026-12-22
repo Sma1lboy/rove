@@ -71,6 +71,6 @@ it("keeps the machine's own refusal", async () => {
 })
 
 it("runs the requests that write to a session where the session lives", () => {
-  for (const name of ["pr.merge", "task.syncBase", "task.setVendor", "task.landPreflight"] as const)
-    expect(RPC_HOME[name]).toBe("session")
+  expect(RPC_HOME["task.setVendor"]).toBe("session")
+  for (const name of ["pr.merge", "task.syncBase", "task.landPreflight"] as const) expect(RPC_HOME[name]).toBe("code")
 })

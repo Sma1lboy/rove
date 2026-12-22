@@ -1,10 +1,11 @@
 import { nothingSinceMerge } from "@sma1lboy/rove-core/lib/pure/pr/pr-settled.ts"
 import type { TaskRow, TaskRowPr } from "rove-bridge/protocol"
+import { ownsCode } from "../lib/code-home.ts"
 
 export type PrAction = "commit" | "createPR" | "conflicts" | "fixCI" | "comments" | "land" | "merge" | "archive"
 
 const ownsWorktree = (task: TaskRow): boolean =>
-  task.kind === "task" && !task.noWorktree && !task.machine?.stale && !task.archived
+  ownsCode(task) && !task.noWorktree && !task.machine?.stale && !task.archived
 
 function dirty(task: TaskRow): boolean {
   const changes = task.changes

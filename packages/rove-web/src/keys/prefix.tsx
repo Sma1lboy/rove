@@ -3,6 +3,7 @@ import { useEffect } from "react"
 import { isBot } from "../bots/bots.ts"
 import { MAC_DESKTOP } from "../browser/desktop-browser.ts"
 import { t } from "../i18n/index.ts"
+import { ownsCode } from "../lib/code-home.ts"
 import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { launchPanel } from "../panels/panel-state.ts"
@@ -130,7 +131,10 @@ export const ACTIONS: readonly PrefixAction[] = [
   },
   {
     id: "files.syncBase",
-    live: (m) => aimedTask(m)?.kind === "task",
+    live: (m) => {
+      const task = aimedTask(m)
+      return !!task && ownsCode(task)
+    },
     run: (model) => {
       const task = aimedTask(model)
       if (task) void syncBaseFlow(model, task.id)

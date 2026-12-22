@@ -2,7 +2,7 @@ import { basename, dirname } from "node:path"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { BridgeError, optBool, optInt, optStr } from "../../transport/protocol.ts"
 import { absPath, bool, flag, oneOf, optText, tabId, taskId, text } from "../args.ts"
-import type { Args, OpContext, OpSpec, OpTable } from "../types.ts"
+import type { Args, BridgeApi, OpContext, OpSpec, OpTable } from "../types.ts"
 import { ARCHIVE_OPS } from "./archive.ts"
 import {
   cloneFolder,
@@ -104,6 +104,11 @@ async function legacyCleanup(args: Args, ctx: OpContext): Promise<unknown> {
   return { taskId }
 }
 
+function renameBranch(api: BridgeApi, id: string, branch: string): Promise<unknown> {
+  const code = api.codeOf?.(id)
+  return api.verb("update", [flag("task-id", code?.taskId ?? id), flag("branch", branch)], code?.machine)
+}
+
 export const TASK_WRITE_OPS: OpTable = {
   "task.spawn": write(
     "verb add (`shell`: add --worktree-only + rpc task.worktreeOnly off + tab-new --kind shell --own)",
@@ -113,7 +118,7 @@ export const TASK_WRITE_OPS: OpTable = {
     done(c.api.verb("update", [flag("task-id", taskId(a)), flag("title", text(a, "title", 200))])),
   ),
   "task.setBranch": write("verb update --task-id --branch", (a, c) =>
-    done(c.api.verb("update", [flag("task-id", taskId(a)), flag("branch", gitRef(a, "branch"))])),
+    done(renameBranch(c.api, taskId(a), gitRef(a, "branch"))),
   ),
   "task.moveToProject": write("verb update --task-id --project|--no-project", (a, c) =>
     done(

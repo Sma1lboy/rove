@@ -6,6 +6,7 @@ import { PENDING_BLOCK } from "@sma1lboy/rove-ui/stale.tsx"
 import { useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
+import { codeHost } from "../lib/code-home.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { askAgent } from "../new-session/engine-prefill.ts"
@@ -25,7 +26,7 @@ const label: Record<PrAction, (task: TaskRow) => string> = {
   conflicts: () => t("files.stripConflicts"),
   fixCI: () => tc("tasks", "menu.fixChecks"),
   comments: () => t("files.stripComments"),
-  land: (task) => (task.machine ? t("taskops.publishButton") : tc("tasks", "menu.land")),
+  land: (task) => (codeHost(task) ? t("taskops.publishButton") : tc("tasks", "menu.land")),
   merge: () => t("mergePr.button"),
   archive: () => t("files.stripArchive"),
 }
@@ -48,7 +49,7 @@ function phoneActions(
   if (!first) return []
   const disabled = busy !== null
   const button = (action: PrAction): PhoneAction => ({
-    label: action === "land" && !task.machine ? tc("worktrees", "land.button") : label[action](task),
+    label: action === "land" && !codeHost(task) ? tc("worktrees", "land.button") : label[action](task),
     ...(busy === action ? { busy: true } : {}),
     disabled,
     onClick: () => run(action),

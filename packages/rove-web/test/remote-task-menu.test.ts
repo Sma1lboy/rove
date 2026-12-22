@@ -49,6 +49,15 @@ describe("a task on another machine keeps its menu", () => {
   })
 })
 
+describe("an agent here with its code on another computer", () => {
+  const linked = task({ kind: "dir", workspaceOn: "far" })
+
+  test("can sync and publish that code while the computer answers", () => {
+    expect(labels(linked)).toContain("Push & open PR")
+    expect(labels({ ...linked, ownsBranch: false })).not.toContain("Push & open PR")
+  })
+})
+
 describe("new task from a host branch", () => {
   test("LayerFS rows cannot seed a host worktree", () => {
     expect(labels(task({ ownsBranch: false }))).not.toContain("New session from this branch")

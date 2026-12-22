@@ -26,6 +26,7 @@ import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/prot
 import type { TaskStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 import { readLocalTabsBatch } from "./feeds/batch-tabs.ts"
 import { farAsks } from "./feeds/far/asks.ts"
+import { withCodeThere } from "./feeds/far/code.ts"
 import { gateRows } from "./feeds/gates.ts"
 import { type NewTabRequest, newTabInvocation, validateHandoffTarget } from "./feeds/new-tab.ts"
 import { rowLabels } from "./feeds/row-labels.ts"
@@ -191,10 +192,11 @@ async function buildTasksPayload(
   const asks = farAsks(pushed?.asks, remoteTasks)
   const remoteExtras = pushed ? { changes: pushed.changes, tokens: pushed.tokens, labels } : undefined
   const muted = mutedTaskIds(signals?.readState?.()[MUTED_TASKS_KEY])
+  const checkouts = taskRows(remoteTasks.filter(isUnlistedCheckout), null, engineRows, now, remoteExtras)
   const rowsOf = (archived: boolean): TaskRow[] => {
     const pick = (list: readonly SerializedTask[]) =>
       list.filter((t) => (t.archived === true) === archived && !isUnlistedCheckout(t))
-    const local = taskRows(pick(tasks), localStatus, engineRows, now, localExtras)
+    const local = withCodeThere(taskRows(pick(tasks), localStatus, engineRows, now, localExtras), tasks, checkouts)
     const remote = taskRows(pick(remoteTasks), remoteStatus, engineRows, now, remoteExtras).map((row) => ({
       ...row,
       order: (row.order ?? 0) + tasks.length,
@@ -253,6 +255,7 @@ function readViewedSession(taskId: string, tabId: string, readState?: () => Reco
 }
 
 async function runLandTask(api: BridgeApi, taskId: string, strategy: "merge" | "squash") {
+  const code = api.codeOf?.(taskId)
   const res = await api.verb<{
     landedOn?: string
     commit?: string
@@ -260,7 +263,7 @@ async function runLandTask(api: BridgeApi, taskId: string, strategy: "merge" | "
     pr?: { url: string } | null
     prError?: string
     worktree?: LandResult["worktree"]
-  }>("land", [flag("task-id", taskId), flag("strategy", strategy)])
+  }>("land", [flag("task-id", code?.taskId ?? taskId), flag("strategy", strategy)], code?.machine)
   if (res.landedOn !== undefined)
     return {
       landedOn: res.landedOn,
