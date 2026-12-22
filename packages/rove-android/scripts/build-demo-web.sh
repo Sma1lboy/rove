@@ -4,8 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out="$PWD/app/src/main/assets/demo-web"
-if [ ! -d "../rove-plugin-sdk/dist" ]; then
-  (cd ../rove-plugin-sdk && bun run build >/dev/null)
+if [ ! -d "../rove-mod-sdk/dist" ]; then
+  (cd ../rove-mod-sdk && bun run build >/dev/null)
 fi
 (cd ../rove-web && bunx vite build --config vite.demo.config.ts --outDir "$out" --emptyOutDir --logLevel warn)
 (cd ../rove-web && bun scripts/build-relay-shell.ts >/dev/null)

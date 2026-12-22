@@ -152,7 +152,7 @@ test('bunSupportsParallel enables --parallel only on Bun 1.4+', () => {
   assert.equal(bunSupportsParallel(''), false)
 })
 
-test('packageTestCommand caps bun test at the given workers, when supported', () => {
+test('packageTestCommand caps bun test and vitest at the given workers', () => {
   assert.deepEqual(
     packageTestCommand('/repo/packages/rove-bridge', { name: 'rove-bridge', scripts: { test: 'bun test test' } }, true, 3),
     { args: ['test', '--parallel=3', 'test'], cwd: '/repo/packages/rove-bridge' },
@@ -160,6 +160,10 @@ test('packageTestCommand caps bun test at the given workers, when supported', ()
   assert.deepEqual(
     packageTestCommand('/repo/packages/rove-bridge', { name: 'rove-bridge', scripts: { test: 'bun test test' } }, false),
     { args: ['--filter', 'rove-bridge', 'test'], cwd: null },
+  )
+  assert.deepEqual(
+    packageTestCommand('/repo/packages/rove-harness', { name: 'rove-harness', scripts: { test: 'vitest run' } }, true, 3),
+    { args: ['x', 'vitest', 'run', '--maxWorkers=3'], cwd: '/repo/packages/rove-harness' },
   )
   assert.deepEqual(
     packageTestCommand('/repo/packages/rove-landing', { name: '@sma1lboy/rove-landing', scripts: { test: 'node --test' } }, true),

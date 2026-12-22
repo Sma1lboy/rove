@@ -44,7 +44,7 @@ export async function pool(jobs, size) {
 
 export const WINDOWS_HARNESS = ["test/pty-session-lifecycle.test.ts", "test/pty-sidecar-shutdown.test.mjs"]
 
-export function buildHeavyJobs({ root, touched, manifests, job, bun, packageTestJob, bashPath }) {
+export function buildHeavyJobs({ root, touched, manifests, job, bun, packageTestJob, bashPath, workers }) {
   const rove = join(root, "packages", "rove")
   const harness = join(root, "packages", "rove-harness")
   const areas = touchedAreas(touched)
@@ -58,7 +58,7 @@ export function buildHeavyJobs({ root, touched, manifests, job, bun, packageTest
     ...renderShards,
     job("render track PTY half", [bun(["scripts/render-track.mjs", ...renderArgs, "--half=pty"], rove)]),
     job("rove unit tests", [
-      bun(["x", "vitest", "run", "--passWithNoTests", "--minWorkers=1", "--maxWorkers=8"], rove),
+      bun(["x", "vitest", "run", "--passWithNoTests", "--minWorkers=1", `--maxWorkers=${workers}`], rove),
     ]),
     ...[1, 2].map((i) =>
       job(`daemon socket ${i}/2`, [
@@ -71,7 +71,7 @@ export function buildHeavyJobs({ root, touched, manifests, job, bun, packageTest
             "--pool",
             "forks",
             "--minWorkers=1",
-            "--maxWorkers=4",
+            `--maxWorkers=${workers}`,
             "--passWithNoTests",
             `--shard=${i}/2`,
           ],

@@ -38,7 +38,7 @@ function howToFix(): string {
     .join("\n")
   return [
     "",
-    `Bump ROVE_SKILL_VERSION to ${next} in packages/rove-core/src/lib/skill-install.ts, set the`,
+    `Bump ROVE_SKILL_VERSION to ${next} in packages/rove-core/src/lib/node/skill-install.ts, set the`,
     `\`<!-- rove-skill-version: ${next} -->\` marker in BOTH .agents/skills/rove/SKILL.md`,
     "and claude-plugin/skills/rove/SKILL.md, then paste this into FINGERPRINT:",
     "",

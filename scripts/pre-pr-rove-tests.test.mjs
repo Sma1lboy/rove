@@ -181,6 +181,7 @@ test("buildRoveFastTestJob wires socket env and forks pool when daemon files are
       bun,
       cache: null,
       cachedJob,
+      workers: 3,
     })
     assert.ok(job)
     assert.equal(captured.label, "rove affected unit+socket tests")
@@ -189,6 +190,7 @@ test("buildRoveFastTestJob wires socket env and forks pool when daemon files are
     assert.deepEqual(captured.cmds[0].env, { ROVE_INCLUDE_SOCKET: "1" })
     assert.ok(captured.cmds[0].args.includes("--pool"))
     assert.ok(captured.cmds[0].args.includes("forks"))
+    assert.ok(captured.cmds[0].args.includes("--maxWorkers=3"))
     assert.ok(captured.cmds[0].args.includes("../rove-daemon/src/daemon/tasks/row-status.ts"))
   } finally {
     rmSync(dir, { recursive: true, force: true })
