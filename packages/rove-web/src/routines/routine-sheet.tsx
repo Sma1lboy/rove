@@ -42,7 +42,6 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
   const eventsText = formatEventTriggers(routine)
   const triggerLabel =
     mode === "hybrid" ? auto.triggerHybrid : mode === "event" ? auto.triggerEvent : auto.triggerSchedule
-  const nextAt = routine.nextRunAt ? Date.parse(routine.nextRunAt) : Number.NaN
   const shown = filterRuns(runs, outcome === "all" ? null : outcome)
   const last = filterRuns(runs, null)[0]
   const lastTask = last?.taskId
@@ -68,11 +67,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
                     )}
                   </PhoneFact>
                   <PhoneFact label={t("pages.routineNext")}>
-                    {routine.enabled
-                      ? Number.isFinite(nextAt)
-                        ? `${capital(when(routine.nextRunAt))} · ${nextRunText(routine.nextRunAt ?? "", props.zone)}`
-                        : "—"
-                      : auto.paused}
+                    {routine.enabled ? nextRunText(routine.nextRunAt, props.zone, when) : auto.paused}
                   </PhoneFact>
                 </>
               )}

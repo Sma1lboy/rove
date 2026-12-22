@@ -108,7 +108,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
       cue: tick,
     },
   )
-  const zone = useSchedulePreview(c, selected?.schedule)
+  const zone = useSchedulePreview(c, selected?.schedule).value
   const history = selected ? (selectedRuns.value?.runs ?? (selectedRuns.failed ? null : undefined)) : []
   const runs = history ?? []
 

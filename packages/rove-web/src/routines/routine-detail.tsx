@@ -8,7 +8,7 @@ import { describeCronWith } from "@sma1lboy/rove-core/automations/cron-core.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
-import { capital, capitalOr, fill, useCopy, useCronTranslate } from "../mods/pages-kit.ts"
+import { capitalOr, fill, useCopy, useCronTranslate } from "../mods/pages-kit.ts"
 import { KICKER } from "../ui/controls/text.ts"
 import { RT_HEAD, RT_META, RT_NAME, RT_PROMPT_CLAMP, rtPromptClass } from "../ui/pages/routines.ts"
 import { PG_ACTIONS } from "../ui/shell/page.ts"
@@ -45,7 +45,6 @@ export function RoutineDetail(props: {
   const { routine, busy, when } = props
   const mode = automationTriggerMode(routine)
   const described = routine.schedule ? capitalOr(describeCronWith(routine.schedule, cronT)) : null
-  const nextAt = routine.nextRunAt ? Date.parse(routine.nextRunAt) : Number.NaN
   const eventsText = formatEventTriggers(routine)
   const [openFor, setOpenFor] = useState<string | null>(null)
   const promptOpen = openFor === routine.id
@@ -91,11 +90,7 @@ export function RoutineDetail(props: {
             </dd>
             <dt className="text-muted-foreground">{t("pages.routineNext")}</dt>
             <dd className={routine.enabled ? "" : "text-warning"}>
-              {routine.enabled
-                ? Number.isFinite(nextAt)
-                  ? `${nextAt - Date.now() < 86_400_000 ? `${capital(when(routine.nextRunAt))} · ` : ""}${nextRunText(routine.nextRunAt ?? "", props.zone)}`
-                  : "—"
-                : auto.paused}
+              {routine.enabled ? nextRunText(routine.nextRunAt, props.zone, when) : auto.paused}
             </dd>
           </>
         )}

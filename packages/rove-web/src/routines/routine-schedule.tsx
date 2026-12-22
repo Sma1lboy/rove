@@ -3,6 +3,7 @@ import {
   type SchedulePick,
   cronProblem,
   describeCronWith,
+  nextCronRuns,
   readSchedule,
   writeSchedule,
 } from "@sma1lboy/rove-core/automations/cron-core.ts"
@@ -13,7 +14,7 @@ import type { BridgeClient } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import { sundayBasedWeekday, weekdayDayClock } from "../lib/when.ts"
-import { capitalOr, useCopy, useCronTranslate } from "../mods/pages-kit.ts"
+import { capital, capitalOr, useCopy, useCronTranslate } from "../mods/pages-kit.ts"
 import { ChipRow } from "../ui/controls/chip-row.tsx"
 import { FIELD, FIELD_LABEL, chipClass } from "../ui/controls/form.ts"
 import { Select } from "../ui/controls/select.tsx"
@@ -31,17 +32,38 @@ export interface SchedulePreview {
   readonly computer: string
 }
 
-export function useSchedulePreview(client: BridgeClient, schedule: string | undefined): SchedulePreview | undefined {
+export function useSchedulePreview(client: BridgeClient, schedule: string | undefined) {
   const valid = schedule !== undefined && cronProblem(schedule) === null
-  return useRemembered<SchedulePreview>(client, "routine.preview", valid ? { schedule: spaced(schedule) } : null).value
+  return useRemembered<SchedulePreview>(client, "routine.preview", valid ? { schedule: spaced(schedule) } : null)
 }
 
 export const spaced = (schedule: string): string => schedule.trim().split(/\s+/).join(" ")
 
-export function nextRunText(iso: string, zone: SchedulePreview | undefined): string {
+export function nextRunText(
+  iso: string | undefined,
+  zone: SchedulePreview | undefined,
+  when: (iso: string | undefined) => string,
+): string {
+  const at = iso ? Date.parse(iso) : Number.NaN
+  if (!Number.isFinite(at)) return "—"
   const away = zone && zone.timeZone !== Intl.DateTimeFormat().resolvedOptions().timeZone
-  return `${weekdayDayClock(iso, zone?.timeZone)}${away ? ` · ${t("routineForm.otherClock", { computer: zone.computer })}` : ""}`
+  return [
+    at - Date.now() < 86_400_000 ? capital(when(iso)) : null,
+    weekdayDayClock(at, zone?.timeZone),
+    away ? t("routineForm.otherClock", { computer: zone.computer }) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ")
 }
+
+const daysOf = (pick: SchedulePick | null): readonly number[] =>
+  pick?.kind === "weekly"
+    ? pick.days
+    : pick?.kind === "daily"
+      ? WEEK
+      : pick?.kind === "weekdays"
+        ? WEEK.slice(0, 5)
+        : [1]
 
 const timeOf = (pick: SchedulePick | null): string => (pick && "time" in pick ? pick.time : "09:00")
 
@@ -67,44 +89,51 @@ export function ScheduleField(props: {
   client: BridgeClient
   value: string
   onChange: (schedule: string) => void
+  paused?: boolean
   fieldRef: (el: HTMLElement | null) => void
 }) {
   const { auto } = useCopy()
   const cronT = useCronTranslate()
   const { value, onChange } = props
   const pick = readSchedule(value)
-  const [custom, setCustom] = useState(pick === null)
-  const kind: Kind = custom || !pick ? "custom" : pick.kind
+  const [kind, setKind] = useState<Kind>(pick?.kind ?? "custom")
   const left = useRef(new Map<Kind, string>())
   const time = useRef(timeOf(pick))
   if (pick && "time" in pick) time.current = pick.time
-  const preview = useSchedulePreview(props.client, value)
+  const answer = useSchedulePreview(props.client, value)
+  const problem = problemText(value, auto.cronField)
+  const runs = answer.value?.runs ?? (answer.failed && !problem ? nextCronRuns(value, Date.now(), 3) : undefined)
 
   const choose = (next: Kind) => {
     left.current.set(kind, value)
-    setCustom(next === "custom")
+    setKind(next)
     const before = left.current.get(next)
     const was = before === undefined ? null : readSchedule(before)
-    if (before !== undefined && (!was || !("time" in was) || was.time === time.current)) return onChange(before)
+    if (next === "custom") {
+      if (before !== undefined && !was) onChange(before)
+      return
+    }
+    if (kind === "custom" && pick?.kind === next) return
+    if (before !== undefined && was && (!("time" in was) || was.time === time.current)) return onChange(before)
     const at = time.current
     if (next === "interval") onChange(writeSchedule({ kind: next, unit: "hour", every: 2 }))
-    else if (next === "weekly") onChange(writeSchedule({ kind: next, days: [1], time: at }))
-    else if (next === "monthly") onChange(writeSchedule({ kind: next, day: 1, time: at }))
-    else if (next !== "custom") onChange(writeSchedule({ kind: next, time: at }))
+    else if (next === "weekly") onChange(writeSchedule({ kind: next, days: daysOf(was), time: at }))
+    else if (next === "monthly")
+      onChange(writeSchedule({ kind: next, day: was?.kind === "monthly" ? was.day : 1, time: at }))
+    else onChange(writeSchedule({ kind: next, time: at }))
   }
   const intervalLabel = (id: string) => {
     const [every, unit] = id.split(" ")
     return Number(every) === 1 ? t("routineForm.everyHour") : t(`routineForm.every_${unit}`, { n: Number(every) })
   }
-  const problem = problemText(value, auto.cronField)
-  const said = custom && !problem ? capitalOr(describeCronWith(value, cronT)) : null
+  const said = kind === "custom" && !problem ? capitalOr(describeCronWith(value, cronT)) : null
   const interval = pick?.kind === "interval" ? `${pick.every} ${pick.unit}` : null
   return (
     <div className={FIELD}>
       <span className={FIELD_LABEL}>{t("routineForm.when")}</span>
       <ChipRow
         label={t("routineForm.when")}
-        chosenRef={custom ? undefined : props.fieldRef}
+        chosenRef={kind === "custom" ? undefined : props.fieldRef}
         value={kind}
         onChange={choose}
         choices={KINDS.map((id) => ({ id, label: t(`routineForm.kind.${id}`) }))}
@@ -139,19 +168,19 @@ export function ScheduleField(props: {
         />
       ) : pick ? (
         <>
-          {pick.kind === "weekly" && (
+          {kind === "weekly" && (
             // biome-ignore lint/a11y/useSemanticElements: a fieldset cannot be a grid in every browser
             <div role="group" className={RT_DAYS} aria-label={t("routineForm.days")}>
               {WEEK.map((day) => {
-                const on = pick.days.includes(day)
-                const days = on ? pick.days.filter((d) => d !== day) : [...pick.days, day]
+                const on = daysOf(pick).includes(day)
+                const days = on ? daysOf(pick).filter((d) => d !== day) : [...daysOf(pick), day]
                 return (
                   <button
                     type="button"
                     key={day}
                     aria-pressed={on}
                     className={`${chipClass(on)} ${RT_DAY}`}
-                    onClick={() => days.length > 0 && onChange(writeSchedule({ ...pick, days }))}
+                    onClick={() => days.length > 0 && onChange(writeSchedule({ kind, days, time: pick.time }))}
                   >
                     {sundayBasedWeekday(day)}
                   </button>
@@ -180,17 +209,19 @@ export function ScheduleField(props: {
       ) : null}
       {problem ? (
         <ErrorLine>{problem}</ErrorLine>
-      ) : preview?.runs.length === 0 ? (
+      ) : runs?.length === 0 ? (
         <ErrorLine>{auto.cronNever}</ErrorLine>
       ) : (
         <p className="m-0 min-h-[2lh] text-meta text-muted-foreground" data-next-runs="">
           {said && <span className="text-foreground">{`${said}. `}</span>}
-          {preview &&
-            t("routineForm.next", {
-              runs: preview.runs.map((at) => weekdayDayClock(at, preview.timeZone)).join(" · "),
+          {runs &&
+            t(props.paused ? "routineForm.nextPaused" : "routineForm.next", {
+              runs: runs.map((at) => weekdayDayClock(at, answer.value?.timeZone)).join(" · "),
             })}
-          {preview && <br />}
-          {preview && t("routineForm.zone", { computer: preview.computer, zone: preview.timeZone })}
+          {runs && <br />}
+          {answer.value
+            ? t("routineForm.zone", { computer: answer.value.computer, zone: answer.value.timeZone })
+            : runs && t("routineForm.zoneGuess")}
         </p>
       )}
     </div>

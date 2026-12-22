@@ -240,6 +240,7 @@ export function RoutineComposer(props: {
           <ScheduleField
             client={props.client}
             value={draft.schedule}
+            paused={editing?.enabled === false}
             onChange={(schedule) => patch({ schedule })}
             fieldRef={at("schedule")}
           />
