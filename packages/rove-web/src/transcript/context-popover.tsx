@@ -35,11 +35,11 @@ export function ContextRingChip({ model, task, tabId }: { model: AppModel; task:
       chat
       sans
       className={`${chatTool()} aria-expanded:bg-accent aria-expanded:text-foreground`}
-      title={t("chatbar.context", { percent: Math.round(meter.percent) })}
+      title={t("chatbar.contextOpen", { percent: Math.round(meter.percent) })}
       label={
         <>
           <ContextWedge percent={meter.percent} />
-          <span className="sr-only">{t("chatbar.context", { percent: Math.round(meter.percent) })}</span>
+          <span className="sr-only">{t("chatbar.contextOpen", { percent: Math.round(meter.percent) })}</span>
         </>
       }
     >
