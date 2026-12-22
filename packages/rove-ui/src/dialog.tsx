@@ -3,6 +3,7 @@ import { type ReactNode, type RefObject, useEffect, useRef, useState } from "rea
 import { createPortal, flushSync } from "react-dom"
 import { Button, type ButtonTone } from "./button"
 import { codeText } from "./code-text"
+import { showField, useTypedFields } from "./dialog-parts/typed-fields"
 import {
   ACTIONS,
   CHOICES,
@@ -26,7 +27,6 @@ import { useGrow } from "./grow"
 import { reducedMotion } from "./motion"
 import { usePhoneWide } from "./phone-wide"
 import { usePullDown } from "./pull-down"
-import { showField, useTypedFields } from "./typed-fields"
 
 export interface DialogChrome {
   onClose: () => void

@@ -721,9 +721,9 @@
           "target": "@ui/rove/pull-down.ts"
         },
         {
-          "path": "src/typed-fields.ts",
+          "path": "src/dialog-parts/typed-fields.ts",
           "type": "registry:ui",
-          "target": "@ui/rove/typed-fields.ts"
+          "target": "@ui/rove/dialog-parts/typed-fields.ts"
         },
         {
           "path": "src/follow-viewport.ts",
