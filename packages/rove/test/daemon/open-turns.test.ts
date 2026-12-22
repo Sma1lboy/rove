@@ -116,6 +116,15 @@ describe("interrupted turns", () => {
     expect(inbox.snapshot()).toEqual([])
   })
 
+  it("ignores a late report about an earlier turn", async () => {
+    const turns = await working()
+    await turns.report("task-1", "tab-1", "turn-start", 40)
+    await turns.report("task-1", "tab-1", "turn-complete", 50)
+    expect(turns.list()).toMatchObject([{ startedAt: 100 }])
+    await turns.report("task-1", "tab-1", "turn-complete", 150)
+    expect(turns.list()).toEqual([])
+  })
+
   it("does not judge while the host cannot be read, and never records an archived session", async () => {
     const turns = await working()
     await turns.reconcile(null, 300)

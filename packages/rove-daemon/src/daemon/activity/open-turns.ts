@@ -98,6 +98,8 @@ export class OpenTurns {
   }
 
   async report(taskId: string, tabId: string, kind: EngineActivityKind, at = this.now()): Promise<void> {
+    // Spooled hook events can land late: one older than the open turn is about a turn before it.
+    if (at < (this.turns.get(keyOf(taskId, tabId))?.startedAt ?? 0)) return
     if (kind === "turn-start") {
       const hostPid = await this.deps.hostPid()
       this.turns.set(keyOf(taskId, tabId), { taskId, tabId, startedAt: at, ...(hostPid ? { hostPid } : {}) })
