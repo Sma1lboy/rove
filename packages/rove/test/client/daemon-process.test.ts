@@ -16,6 +16,7 @@ import { isProcessAlive, stopDaemonProcess } from "@sma1lboy/rove-daemon/daemon/
 import { afterEach, describe, expect, it } from "vitest"
 
 const SOCK_DIR = process.platform === "darwin" ? "/tmp" : tmpdir()
+const SHORT_WAITS = { helloMs: 500, busyGraceMs: 2_000, lockWaitMs: 2_000 }
 const servers: Server[] = []
 const openSockets = new Set<import("node:net").Socket>()
 type EventedServer = Server & { once(event: "error", listener: (err: Error) => void): void }
@@ -222,7 +223,7 @@ describe("ensureDaemonReachable under a held spawn lock", () => {
     writeFileSync(pidPath, String(daemon.pid))
     writeFileSync(join(dir, "daemon.pid.spawn-lock"), "")
     try {
-      const err = await ensureDaemonReachable(() => ["true"]).then(
+      const err = await ensureDaemonReachable(() => ["true"], "autospawn", SHORT_WAITS).then(
         () => undefined,
         (e: unknown) => e,
       )
@@ -275,7 +276,7 @@ describe("ensureDaemonReachable when the daemon is busy, not dead", () => {
       expect(busyPid).toBeGreaterThan(0)
       writeFileSync(pidPath, String(busyPid))
 
-      const outcome = await ensureDaemonReachable().then(
+      const outcome = await ensureDaemonReachable(undefined, "autospawn", { helloMs: SHORT_WAITS.helloMs }).then(
         (value) => ({ value, error: undefined }),
         (error: unknown) => ({ value: undefined, error }),
       )
@@ -314,7 +315,11 @@ describe("ensureDaemonReachable when a live daemon never answers", () => {
       writeFileSync(pidPath, String(daemonPid))
       const spawnedBy = join(dir, "spawned-by")
       for (const install of ["global", "source"]) {
-        const err = await ensureDaemonReachable(() => ["/bin/sh", "-c", `echo ${install} >> ${spawnedBy}`]).then(
+        const err = await ensureDaemonReachable(
+          () => ["/bin/sh", "-c", `echo ${install} >> ${spawnedBy}`],
+          "autospawn",
+          SHORT_WAITS,
+        ).then(
           () => undefined,
           (e: unknown) => e,
         )
@@ -358,7 +363,7 @@ describe("ensureDaemonReachable on a stale install", () => {
 
     try {
       writeFileSync(pidPath, String(daemonPid))
-      const err = await ensureDaemonReachable(resolveSpawn).then(
+      const err = await ensureDaemonReachable(resolveSpawn, "autospawn", SHORT_WAITS).then(
         () => undefined,
         (e: unknown) => e,
       )
