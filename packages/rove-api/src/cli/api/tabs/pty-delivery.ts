@@ -6,7 +6,7 @@ import {
   deliverToHostedKey,
   ensureHostedSessionHost,
   findHostedEngineKey,
-  hostedSessionFailureLine,
+  hostedStartFailure,
   hostedTaskKeys,
   isHostedTaskKey,
   killHostedSessions,
@@ -23,6 +23,8 @@ import {
 } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
 import { worktreeInitMarkerPath } from "@sma1lboy/rove-core/env.ts"
 import { readPersistedTerminalDefaultColors } from "@sma1lboy/rove-core/theme/terminal-colors.ts"
+import { DEFAULT_TASK_VENDOR } from "@sma1lboy/rove-core/types/task.ts"
+import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { PtyScope } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
 import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
 import { openAdmittedEngine } from "../add/engine-admission.ts"
@@ -129,7 +131,7 @@ async function deliverToExistingEngine(
 
 async function awaitFreshLaunchOutcome(
   rpc: PtyHostRpc,
-  target: { readonly engineBin?: string },
+  target: { readonly engineBin?: string; readonly vendor?: VendorId },
   launch: EngineSessionLaunch,
   open: Awaited<ReturnType<typeof openAdmittedEngine>>,
   prompt: string,
@@ -188,7 +190,8 @@ async function awaitFreshLaunchOutcome(
       started,
       engineReady: false,
       delivered: false,
-      reason: (await hostedSessionFailureLine(rpc, launch.key)) ?? ENGINE_NOT_OBSERVED_REASON,
+      reason: ENGINE_NOT_OBSERVED_REASON,
+      ...(await hostedStartFailure(rpc, launch.key, target.vendor ?? DEFAULT_TASK_VENDOR)),
       ...disclose,
     }
   }
@@ -206,6 +209,7 @@ export async function deliverHostedPrompt(
   rpc: PtyHostRpc,
   target: {
     readonly id: string
+    readonly vendor?: VendorId
     readonly engineBin?: string
     readonly scope?: PtyScope
     readonly firstConversation?: boolean

@@ -59,7 +59,9 @@ async function scanPtyExitBanner(
     if (wrapperBannerCodeFromTail(plainTail(raw)) === null) {
       return { offset: Math.max(sinceOffset, offset - BANNER_OVERLAP_BYTES), died: false }
     }
-    recordEngineExit({ key, pid: null, at: new Date().toISOString(), tail: raw }, defaultPtyExitsPath(homeDir))
+    const path = defaultPtyExitsPath(homeDir)
+    if (!readPtyExitRecords(path)[`${key}#engine`])
+      recordEngineExit({ key, pid: null, at: new Date().toISOString(), tail: raw }, path)
     logDaemonInfo("engine-exit", `recorded a launch that never ran an engine in ${key}`)
     return { offset, died: true }
   } catch (err) {

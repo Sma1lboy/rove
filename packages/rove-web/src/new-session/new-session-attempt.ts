@@ -2,6 +2,8 @@ import { useCallback, useRef, useState } from "react"
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
+import { draftKey, setDraft } from "../terminal/composer/term-drafts.ts"
+import { type StartFailure, startFailureOf } from "../terminal/engine-failure.tsx"
 import { type NewSessionStart, newSession, toast } from "../ui.ts"
 import { ATTACHMENTS_KEY, keepDraft, promptDraft } from "./new-session-draft.ts"
 import { startError } from "./new-session-machine.tsx"
@@ -76,9 +78,11 @@ export function useSessionAttempt(client: BridgeClient, seed?: NewSessionStart) 
   const pending = useRef(false)
   const [busy, setBusy] = useState(false)
   const [error, show] = useState<string | null>(null)
+  const [failure, setFailure] = useState<StartFailure | undefined>()
   const [retry, setRetry] = useState<{ at?: Date } | null>(null)
   const setError = useCallback((message: string | null) => {
     setRetry(null)
+    setFailure(undefined)
     show(message)
   }, [])
   const run = async (start: (at?: Date) => Promise<void>, at?: Date) => {
@@ -90,6 +94,7 @@ export function useSessionAttempt(client: BridgeClient, seed?: NewSessionStart) 
       await start(at)
     } catch (err) {
       show(startError(err))
+      setFailure(startFailureOf(err))
       if (!writes.uncertain()) setRetry(at ? { at } : {})
     } finally {
       pending.current = false
@@ -103,6 +108,7 @@ export function useSessionAttempt(client: BridgeClient, seed?: NewSessionStart) 
     busy,
     blocked,
     error: blocked ? t("newSession.uncertain") : error,
+    failure: blocked ? undefined : failure,
     setError,
     retry,
   }
@@ -139,6 +145,12 @@ export function useLeaveOnOpen(
         await start(at)
       } catch (err) {
         if (typed.current === null) throw err
+        const failed = startFailureOf(err) && err instanceof BridgeRequestError ? err.detail?.taskId : undefined
+        if (typeof failed === "string") {
+          setDraft(draftKey(failed, "tab-1"), typed.current)
+          void model.refreshTabsNow(failed)
+          return
+        }
         if (!promptDraft()) keepDraft(typed.current)
         if (attachmentsKey && keptAttachments.current) {
           try {

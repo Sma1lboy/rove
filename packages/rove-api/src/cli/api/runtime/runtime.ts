@@ -5,6 +5,7 @@ import { type DaemonRpc, resolveActiveTaskId } from "@sma1lboy/rove-core/client/
 import { launchReposOf, trustExtraRepos } from "@sma1lboy/rove-core/engine/core/multi-repo-launch.ts"
 import { trustEngineWorktree } from "@sma1lboy/rove-core/engine/core/trust-worktree.ts"
 import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
+import { startFailureText } from "@sma1lboy/rove-core/engine/session/start-failure.ts"
 import { fetchHeadlessGatewayEnv } from "@sma1lboy/rove-core/state/integrations/provider-gateway.ts"
 import { persistedMaxLiveEngines } from "@sma1lboy/rove-core/state/prefs/engine-limit.ts"
 import {
@@ -60,6 +61,7 @@ async function deliverHostedExactTab(
   })[0]
   return deliverToExactTab(rpc, target.id, tabId, worktree, prompt, {
     engineBin,
+    vendor: target.vendor,
     maxLiveEngines: persistedMaxLiveEngines(),
     respawnOnlyEvicted: !target.respawn,
     respawn: async () =>
@@ -112,6 +114,7 @@ async function deliverHostedCanonical(
     rpc,
     {
       id: target.id,
+      vendor: target.vendor,
       engineBin: argv[0],
       scope: await ptyScopeOf(client, { id: target.id }),
       ...(target.firstConversation ? { firstConversation: true } : {}),
@@ -127,12 +130,13 @@ async function deliverHostedCanonical(
   if (result.started && !result.delivered) {
     throw sessionFailed(
       target.id,
-      `failed to start hosted engine session for ${target.id}`,
+      result.failure ? startFailureText(result.failure) : `failed to start hosted engine session for ${target.id}`,
       "the session was created but no engine ran in it — fix the task's launch command (`api update --command`), then retry the send",
       {
         session: result.session,
         engineReady: result.engineReady,
         ...(result.reason ? { reason: result.reason } : {}),
+        ...(result.failure ? { failure: result.failure } : {}),
       },
     )
   }

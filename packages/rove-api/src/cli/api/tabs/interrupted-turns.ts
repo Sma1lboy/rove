@@ -26,6 +26,7 @@ interface ResumeResult {
   readonly status: "resumed" | "already-resuming" | "failed"
   readonly error?: string
   readonly code?: string
+  readonly failure?: unknown
 }
 
 export function interruptedContinuePrompt(language: ObservedLanguage | undefined): string {
@@ -106,6 +107,7 @@ async function resumeOne(ctx: VerbContext, cut: CutOff): Promise<ResumeResult> {
       status: "failed",
       error: errorMessage(err),
       ...(err instanceof ApiError ? { code: err.code } : {}),
+      ...(err instanceof ApiError && err.data?.failure ? { failure: err.data.failure } : {}),
     }
   }
   await mark("handle").catch(() => {})

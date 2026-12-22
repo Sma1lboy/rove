@@ -4,10 +4,11 @@ import { protocolEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { trustEngineWorktree } from "@sma1lboy/rove-core/engine/core/trust-worktree.ts"
 import { taskSessionId } from "@sma1lboy/rove-core/engine/history/task-transcript.ts"
 import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/history/task-transcript.ts"
-import { awaitEngineProcess } from "@sma1lboy/rove-core/engine/session/hosted-session-readiness.ts"
+import { awaitEngineProcess, hostedStartFailure } from "@sma1lboy/rove-core/engine/session/hosted-session-readiness.ts"
 import type { HostedSessionRpc } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { pickUnclaimedSessionId } from "@sma1lboy/rove-core/engine/session/session-identity.ts"
 import { RemoteEngineLaunchError, buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
+import { startFailureText } from "@sma1lboy/rove-core/engine/session/start-failure.ts"
 import {
   type GatewayEndpointEnv,
   fetchHeadlessGatewayEnv,
@@ -22,6 +23,7 @@ import {
 import { shellIdentityInput } from "@sma1lboy/rove-core/tabs/terminal-tab-spawn.ts"
 import type { CommandTab, EngineTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { readPersistedTerminalDefaultColors } from "@sma1lboy/rove-core/theme/terminal-colors.ts"
+import { DEFAULT_TASK_VENDOR } from "@sma1lboy/rove-core/types/task.ts"
 import type { PtyOpenResult } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/infra/platform-shell.js"
 import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
@@ -194,13 +196,19 @@ export async function reviveTab(
     if (listed && listed.restored !== true) await host.rpc.request("pty.kill", { key, wait: true })
     if (row.kind !== "engine") return await openCommandTab(host.rpc, target, row, worktree)
     const revived = await openEngineTab(client, host.rpc, target, row, worktree)
-    if (opts.awaitEngine) {
+    if (opts.awaitEngine || opts.replaceExited) {
       const up = await awaitEngineProcess(host.rpc, key, tabEngineBase(target, row)[0], {
         timeoutMs: ENGINE_START_PROBE_MS,
         intervalMs: ENGINE_START_POLL_MS,
       })
-      if (up === null) {
-        throw sessionFailed(target.id, `the engine did not start in tab ${tabId}`, "check the engine's launch command")
+      const { failure } = up ? {} : await hostedStartFailure(host.rpc, key, target.vendor ?? DEFAULT_TASK_VENDOR)
+      if (failure || (up === null && opts.awaitEngine)) {
+        throw sessionFailed(
+          target.id,
+          failure ? startFailureText(failure) : `the engine did not start in tab ${tabId}`,
+          "check the engine's launch command",
+          failure ? { tabId, failure } : { tabId },
+        )
       }
     }
     return revived

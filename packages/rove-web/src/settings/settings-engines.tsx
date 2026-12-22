@@ -17,10 +17,10 @@ import { useDropSettle } from "../lib/drop-settle.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { installSkill } from "../mods/skill-status.ts"
-import { startShell } from "../new-session/new-session-shell.ts"
+import { runInShell } from "../new-session/new-session-shell.ts"
 import { engineIconsChanged, readIconFile, useEngineIcons } from "../sessions/engine-icons.ts"
 import { useNarrow } from "../shell/layout.ts"
-import { type MenuItem, closeDialogWithoutRestore, openMenu, settingsAt, toast } from "../ui.ts"
+import { type MenuItem, openMenu, toast } from "../ui.ts"
 import { EngineIcon, type EngineIconData } from "../ui/brand/engine-icon.tsx"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import {
@@ -376,15 +376,6 @@ function NotInstalled(props: {
   const [open, setOpen] = useState(false)
   const bodyId = useId()
   if (props.engines.length === 0) return null
-  const install = (command: string) =>
-    void startShell((op, args) => props.model.client.request(op, args), null, command)
-      .then((id) => {
-        if (!id) return
-        closeDialogWithoutRestore()
-        settingsAt.set(null)
-        props.model.selectWhenListed(id)
-      })
-      .catch((e) => toast(errorText(e), "error"))
   const rows = props.engines.map((e) => (
     <div key={e.id} className={props.narrow ? ENG_PHONE_ROW : ENG_ABSENT_ROW} data-engine-absent={e.id}>
       <EngineIcon icon={props.icons.get(e.id)} seed={e.name} large />
@@ -393,7 +384,7 @@ function NotInstalled(props: {
         {e.install ? <span className={ENG_ABSENT_COMMAND}>{e.install}</span> : null}
       </span>
       {e.install ? (
-        <Button className={ENG_ACTION_END} onClick={() => install(e.install ?? "")}>
+        <Button className={ENG_ACTION_END} onClick={() => runInShell(props.model, e.install ?? "")}>
           {ts("engines.install")}
         </Button>
       ) : null}

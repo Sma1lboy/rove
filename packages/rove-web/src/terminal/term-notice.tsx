@@ -7,11 +7,13 @@ import type { AppModel } from "../model.ts"
 import { openSettings } from "../shell/open-actions.ts"
 import { openNewSessionFor, openNewSessionFrom, toast } from "../ui.ts"
 import { termNotice } from "../ui/shell/shell.ts"
+import { EngineFailure, type StartFailure } from "./engine-failure.tsx"
 import type { Notice } from "./term-contract.ts"
 
 export interface EngineExit {
   readonly code: number | null
   readonly since: number
+  readonly failure?: StartFailure
 }
 
 export function noticeText(notice: Notice): string {
@@ -73,6 +75,19 @@ export function TermNotice(props: {
             })
           : t("workspace.usageLimit")
         : noticeText(notice)
+
+  if (lostEngine?.failure)
+    return (
+      <div className={termNotice(false)}>
+        <EngineFailure
+          model={model}
+          failure={lostEngine.failure}
+          at={{ taskId, tabId: tabId ?? model.selection.get().tabId ?? "tab-1" }}
+          busy={revive.busy}
+          onRetry={props.onReopen && (() => props.onReopen?.(true))}
+        />
+      </div>
+    )
 
   return (
     <div className={termNotice(notice.kind === "failed" || !!revive.error)}>

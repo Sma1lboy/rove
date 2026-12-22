@@ -4,6 +4,7 @@ import { exitIsReset } from "../../sessions/reset-guard.ts"
 import { terminalTheme } from "../../settings/prefs-theme.ts"
 import { prefsStore } from "../../settings/prefs.ts"
 import { TERM_BODY, TERM_HOST, TERM_PANE } from "../../ui/shell/shell.ts"
+import { startFailureOf } from "../engine-failure.tsx"
 import { type Notice, streamKey } from "../term-contract.ts"
 import { focusedTerm, registerTerm } from "../term-control.ts"
 import { XTERM_THEME, syncTermColors } from "../term-look.ts"
@@ -239,7 +240,8 @@ export function MacTerminal(props: TerminalViewProps) {
       await client.request("term.revive", { taskId, tabId, ...(restartExited ? { restartExited } : {}) })
       retry((n) => n + 1)
     } catch (e) {
-      setNotice({ kind: "failed", message: String(e) })
+      if (startFailureOf(e)) retry((n) => n + 1)
+      else setNotice({ kind: "failed", message: String(e) })
     } finally {
       setReopening(false)
     }

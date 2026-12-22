@@ -1,0 +1,91 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
+import type { TabRow } from "rove-bridge/protocol"
+import { BridgeRequestError } from "../bridge.ts"
+import { t, useLocale } from "../i18n/index.ts"
+import type { AppModel } from "../model.ts"
+import { runInShell } from "../new-session/new-session-shell.ts"
+import { openSettings } from "../shell/open-actions.ts"
+import { useStore } from "../store.ts"
+import { openNewSessionFrom } from "../ui.ts"
+
+export type StartFailure = NonNullable<NonNullable<TabRow["exit"]>["failure"]>
+
+const FIX_LABEL = {
+  notInstalled: "engineFailure.install",
+  signIn: "engineFailure.login",
+  outdated: "engineFailure.update",
+} as const
+
+export function startFailureOf(err: unknown): StartFailure | undefined {
+  const failure = err instanceof BridgeRequestError ? err.detail?.failure : undefined
+  return failure && typeof failure === "object" && "cause" in failure ? (failure as StartFailure) : undefined
+}
+
+export function failureLine(failure: StartFailure): string {
+  const { cause, engine } = failure
+  return t(cause === "unknown" && !failure.output ? "engineFailure.silent" : `engineFailure.${cause}`, { engine })
+}
+
+export function useTabFailure(model: AppModel, taskId: string, tabId: string | null): StartFailure | undefined {
+  const tab = useStore(model.tabs)[taskId]?.find((row) => row.id === tabId)
+  return tab?.engineAlive ? undefined : tab?.exit?.failure
+}
+
+export function EngineFailure(props: {
+  readonly model: AppModel
+  readonly failure: StartFailure
+  readonly at?: { readonly taskId: string; readonly tabId: string }
+  readonly busy?: boolean
+  readonly onRetry?: () => void
+}) {
+  useLocale()
+  const { model, failure, at, busy, onRetry } = props
+  const { cause, fix, output } = failure
+  const label = cause in FIX_LABEL ? FIX_LABEL[cause as keyof typeof FIX_LABEL] : undefined
+  const fixes = label && fix
+  return (
+    <div
+      className="flex min-w-0 flex-col items-start gap-1.5 text-left font-sans text-meta"
+      data-engine-failure={cause}
+    >
+      <ErrorLine className="m-0">{failureLine(failure)}</ErrorLine>
+      {output && (
+        <pre className="m-0 max-h-24 max-w-full overflow-y-auto whitespace-pre-wrap wrap-anywhere font-mono text-meta text-muted-foreground">
+          {output}
+        </pre>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {fixes && (
+          <Button size="sm" tone="primary" title={fix} onClick={() => runInShell(model, fix)}>
+            {t(label)}
+          </Button>
+        )}
+        {cause === "badCommand" && (
+          <Button size="sm" tone="primary" onClick={() => openSettings(model, "engines")}>
+            {t("engineFailure.editCommand")}
+          </Button>
+        )}
+        {onRetry && (
+          <Button size="sm" tone={cause === "unknown" ? "primary" : "neutral"} disabled={busy} onClick={onRetry}>
+            {t(busy ? "engineFailure.retrying" : "workspace.retry")}
+          </Button>
+        )}
+        {at && (
+          <Button
+            size="sm"
+            tone={cause === "usageLimit" ? "primary" : "neutral"}
+            onClick={() => openNewSessionFrom({ handoff: at })}
+          >
+            {t("menu.continueEngine")}
+          </Button>
+        )}
+        {cause !== "badCommand" && !fixes && (
+          <Button size="sm" onClick={() => openSettings(model, "engines")}>
+            {t("workspace.engineSettings")}
+          </Button>
+        )}
+      </div>
+    </div>
+  )
+}

@@ -124,7 +124,9 @@ export function SplitPane({
     })
   }, [several, model, taskId, tab.id])
   const engineExit: EngineExit | null =
-    deadSince !== null && tab.alive !== false ? { code: tab.exit?.code ?? null, since: deadSince } : null
+    deadSince !== null && tab.alive !== false
+      ? { code: tab.exit?.code ?? null, since: deadSince, failure: tab.exit?.failure }
+      : null
   const usageLimit = tab.kind === "engine" && liveStatus?.reason === "rate_limited" ? { since: liveStatus.since } : null
   const boxes = split ? layoutSplit(split.root) : WHOLE
   return (

@@ -1,8 +1,9 @@
 import type { PsSnapshot } from "@sma1lboy/rove-core/engine/session/foreground.ts"
-import { awaitEngineProcess, hostedSessionFailureLine } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
+import { awaitEngineProcess, hostedStartFailure } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { enginePresence } from "@sma1lboy/rove-core/engine/session/session-engine-presence.ts"
 import type { EngineSessionLaunch } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
 import { readPersistedTerminalDefaultColors } from "@sma1lboy/rove-core/theme/terminal-colors.ts"
+import { DEFAULT_TASK_VENDOR } from "@sma1lboy/rove-core/types/task.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
 import { openAdmittedEngine } from "../add/engine-admission.ts"
@@ -27,6 +28,7 @@ export async function deliverToExactTab(
   opts?: {
     readonly maxLiveEngines?: number
     readonly engineBin?: string
+    readonly vendor?: VendorId
     readonly snapshot?: PsSnapshot
     readonly respawn?: () => EngineSessionLaunch | null | Promise<EngineSessionLaunch | null>
     readonly respawnOnlyEvicted?: boolean
@@ -77,7 +79,8 @@ export async function deliverToExactTab(
           respawned: true,
           engineReady: false,
           delivered: false,
-          reason: (await hostedSessionFailureLine(rpc, key)) ?? ENGINE_NOT_OBSERVED_REASON,
+          reason: ENGINE_NOT_OBSERVED_REASON,
+          ...(await hostedStartFailure(rpc, key, opts.vendor ?? DEFAULT_TASK_VENDOR)),
         }
       }
       return await deliverRespawned(rpc, key, prompt, enginePid.vendor)

@@ -282,6 +282,7 @@ export function TermComposerBar(props: {
   dropHint?: string
   onSend: () => void
   inPackage?: { readonly send?: ReactNode }
+  always?: boolean
   faint?: boolean
   bar?: { readonly start?: ReactNode; readonly end: ReactNode }
   menu?: ReactNode
@@ -290,7 +291,7 @@ export function TermComposerBar(props: {
   const grow = useReturnField(useGrow(props.value, props.fieldRef))
   return (
     <form
-      className={props.inPackage ? BAR_ALWAYS : props.voice ? BAR : `${BAR} ${BAR_JOINED}`}
+      className={props.inPackage || props.always ? BAR_ALWAYS : props.voice ? BAR : `${BAR} ${BAR_JOINED}`}
       data-composer={props.composerKey}
       data-voice={props.voice ? "" : undefined}
       data-tp-part="composer"
