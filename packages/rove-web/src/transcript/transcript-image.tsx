@@ -10,8 +10,8 @@ import {
   useState,
   useSyncExternalStore,
 } from "react"
-import { requireChunk } from "../desktop/version-reload.ts"
 import { t, useLocale } from "../i18n/index.ts"
+import { requireChunk } from "../lib/chunk-load.ts"
 import type { AppModel } from "../model.ts"
 import { dialog } from "../ui.ts"
 import * as s from "../ui/chat/transcript.ts"

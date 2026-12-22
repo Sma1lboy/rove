@@ -1,7 +1,7 @@
 import type { CanvasAddon } from "@xterm/addon-canvas"
 import { WebglAddon } from "@xterm/addon-webgl"
 import type { FontWeight, Terminal } from "@xterm/xterm"
-import { requireChunk } from "../../desktop/version-reload.ts"
+import { requireChunk } from "../../lib/chunk-load.ts"
 import { prefsStore } from "../../settings/prefs.ts"
 import { record } from "../../shell/crash-log.ts"
 

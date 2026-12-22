@@ -48,8 +48,13 @@ process.env.ROVE_WEB_BUILD = webBuild
 const buildId: Plugin = {
   name: "build-id",
   apply: "build",
-  generateBundle() {
-    this.emitFile({ type: "asset", fileName: "build.json", source: JSON.stringify({ id: webBuild }) })
+  generateBundle(_, bundle) {
+    const locales: Record<string, string> = {}
+    for (const file of Object.values(bundle)) {
+      const lang = file.type === "chunk" && /\/i18n\/catalogs\/(en|zh)\.ts$/.exec(file.facadeModuleId ?? "")?.[1]
+      if (lang) locales[lang] = file.fileName
+    }
+    this.emitFile({ type: "asset", fileName: "build.json", source: JSON.stringify({ id: webBuild, locales }) })
   },
 }
 

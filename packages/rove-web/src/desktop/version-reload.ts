@@ -1,4 +1,5 @@
 import type { BridgeClient } from "../bridge.ts"
+import { CHUNK_RELOAD_AT, loadingOutsideBuild } from "../lib/chunk-load.ts"
 import { bridgeFetch } from "../relay/relay-transport.ts"
 
 const RELOADED_FOR = "rove-web.reloadedFor"
@@ -163,25 +164,7 @@ export function watchBridgeVersion(client: BridgeClient, deps: VersionWatchDeps 
   }
 }
 
-const CHUNK_RELOAD_AT = "rove-web.chunkReloadAt"
 const CHUNK_RELOAD_GAP_MS = 10_000
-const pending = new Promise<never>(() => {})
-
-let outsideBuild = 0
-
-export function requireChunk<T>(load: Promise<T | undefined>): Promise<T> {
-  return load.then((mod) => (mod === undefined ? pending : mod))
-}
-
-export async function importOutsideBuild(url: string): Promise<unknown> {
-  outsideBuild++
-  try {
-    return await import(/* @vite-ignore */ url)
-  } finally {
-    outsideBuild--
-  }
-}
-
 export function reloadOnStaleChunk(
   target: Pick<EventTarget, "addEventListener"> = window,
   deps: VersionWatchDeps = browserDeps(),
@@ -190,7 +173,7 @@ export function reloadOnStaleChunk(
   let last = 0
   let reloadingAt: number | null = null
   target.addEventListener("vite:preloadError", (event) => {
-    if (outsideBuild > 0) return
+    if (loadingOutsideBuild()) return
     const at = now()
     if (reloadingAt !== null && at - reloadingAt < CHUNK_RELOAD_GAP_MS) {
       event.preventDefault()

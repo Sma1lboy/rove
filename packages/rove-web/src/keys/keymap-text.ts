@@ -1,15 +1,6 @@
 import { macDesktopText } from "@sma1lboy/rove-client/keys/mac-desktop-keys.ts"
-import { en as helpEn, zh as helpZh } from "@sma1lboy/rove-core/i18n/messages/help.ts"
-import { en as keysEn, zh as keysZh } from "@sma1lboy/rove-core/i18n/messages/keys.ts"
-import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
-import { en as terminalEn, zh as terminalZh } from "@sma1lboy/rove-core/i18n/messages/terminal.ts"
-import { en as workspaceEn, zh as workspaceZh } from "@sma1lboy/rove-core/i18n/messages/workspace.ts"
 import { MAC_DESKTOP } from "../browser/desktop-browser.ts"
-import { locale, lookup } from "../i18n/index.ts"
-
-function pick<T>(en: T, zh: T): T {
-  return locale.get() === "zh" ? zh : en
-}
+import { lookupTui, tuiCopy } from "../i18n/index.ts"
 
 function fill(template: string, params?: Record<string, string | number>): string {
   const text = MAC_DESKTOP ? macDesktopText(template) : template
@@ -17,14 +8,14 @@ function fill(template: string, params?: Record<string, string | number>): strin
 }
 
 export const helpText = (key: string, params?: Record<string, string | number>): string =>
-  fill(lookup(pick(helpEn, helpZh), key) ?? lookup(helpEn, key) ?? key, params)
+  fill(lookupTui("help", key) ?? key, params)
 
 export const terminalText = (key: string, params?: Record<string, string | number>): string =>
-  fill(lookup(pick(terminalEn, terminalZh), key) ?? lookup(terminalEn, key) ?? key, params)
+  fill(lookupTui("terminal", key) ?? key, params)
 
 export function actionDesc(id: string): string {
-  const desc: Record<string, string> = pick(keysEn, keysZh).desc
-  return desc[id] ?? keysEn.desc[id as keyof typeof keysEn.desc] ?? id
+  const desc: Record<string, string> = tuiCopy("keys").desc
+  return desc[id] ?? id
 }
 
 export function actionLabel(id: string): string {
@@ -34,12 +25,12 @@ export function actionLabel(id: string): string {
 }
 
 export function categoryName(name: string): string {
-  const category: Record<string, string> = pick(keysEn, keysZh).category
+  const category: Record<string, string> = tuiCopy("keys").category
   return category[name] ?? name
 }
 
 export const workspaceText = (key: string, params?: Record<string, string | number>): string =>
-  fill(lookup(pick(workspaceEn, workspaceZh), key) ?? lookup(workspaceEn, key) ?? key, params)
+  fill(lookupTui("workspace", key) ?? key, params)
 
 export const tasksText = (key: string, params?: Record<string, string | number>): string =>
-  fill(lookup(pick(tasksEn, tasksZh), key) ?? lookup(tasksEn, key) ?? key, params)
+  fill(lookupTui("tasks", key) ?? key, params)

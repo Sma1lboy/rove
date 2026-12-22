@@ -1,9 +1,8 @@
-import { en as wtEn, zh as wtZh } from "@sma1lboy/rove-core/i18n/messages/worktrees.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { t, useLocale } from "../i18n/index.ts"
+import { t, tuiCopy, useLocale } from "../i18n/index.ts"
 import { compactAge } from "../inbox/inbox.ts"
 import { recall, replyAge, requestRemembered } from "../lib/remembered.ts"
 import { requestErrorText } from "../lib/request-error.ts"
@@ -39,8 +38,8 @@ function fill(text: string, params: Record<string, string | number>): string {
 const WORKTREES_FRESH_MS = 15_000
 
 export function WorktreesView({ model }: { model: AppModel }) {
-  const lang = useLocale()
-  const w = lang === "zh" ? wtZh : wtEn
+  useLocale()
+  const w = tuiCopy("worktrees")
   const c = model.client
   const [initial] = useState(() => {
     const net = recall<{ projects: Project[] }>(c, "worktrees.list", { network: true })

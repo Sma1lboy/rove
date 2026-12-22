@@ -43,6 +43,7 @@ import { setPref, usePrefs } from "./settings/prefs.ts"
 import { backSwiping } from "./shell/back-swipe.ts"
 import { scheduleIdle } from "./shell/boot/boot-cache.ts"
 import { useDesktopSnapshot } from "./shell/boot/desktop-snapshot.ts"
+import { LocaleNotice } from "./shell/boot/locale-notice.tsx"
 import { useDaemonHealth } from "./shell/daemon-health.tsx"
 import { DocumentTitle } from "./shell/document-title.tsx"
 import {
@@ -354,6 +355,7 @@ function Shell({ model }: { model: AppModel }) {
       <ShellData value={shell}>
         <PhoneBarData value={phone}>
           <div className={APP_SHELL}>
+            <LocaleNotice />
             <ThemePackageErrorBanner client={model.client} onOpenSettings={() => openSettings(model, "appearance")} />
             {!narrow && <ThemeSlot slot="shell.topBar" data={shell} fallback={null} />}
             <PhoneSlot slot="phone.topBar" fallback={null} />

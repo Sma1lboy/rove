@@ -34,6 +34,8 @@
 18. `PushHub` (`push.ts`) subscribes to `deps.feed` only while at least one subscription exists so idle bridges pay no feed work, seeds state on the first snapshot without sending so restarts never replay old alerts, drops endpoints on HTTP 404/410, and lets only the subscribing credential remove an endpoint. If `push.json` is unreadable it regenerates keys so browsers resubscribe.
 19. `bundleThemePackage` (`theme-bundle.ts`) resolves `pack.dir` with `realpathSync` so symlinked theme directories stay inside `packRoot` when `Bun.build` returns real paths, confines relative imports to `packRoot`, and maps `^react$` to virtual path `"host-react"` rather than `"react"` because Bun's bundler wraps a module named `"react"` as CommonJS and drops the shim's exports.
 
+    `build.json` also names the current language files. A browser does not ask again for a module that failed, and a release removes the old file, so `importLocaleAgain` (`chunk-load.ts`) reads the name there and imports it with a new query. If the retries fail too, the page tries the other language, then the English terminal-app strings bundled with the first screen (`tui-base.ts`), and shows a reload notice. Only strings read as whole groups through `tuiCopy` are bundled; a single missing key already falls back to its name. The relay shell only says pairing and connection text, so `build-relay-shell.ts` leaves the terminal-app strings out of it.
+
 ### Daemon connections and feeds (`run.ts`, `ops/api.ts`, `feed.ts`, `tasks-patch.ts`, `row-status.ts`, `dispatch-feed.ts`, `notices.ts`, `panels.ts`, `prompts.ts`, `tab-feed.ts`, `session-titles.ts`, `rove-ops.ts`, `task-rows.ts`, `transcript-feed.ts`)
 
 20. `runBridge` (`run.ts`) deletes `ROVE_TASK_ID` and `ROVE_TAB_ID` from `process.env` at startup. The bridge acts for remote clients, not the Rove tab that launched it; inherited ids would stamp that tab as every new task's dispatcher.
@@ -56,6 +58,8 @@
 32. In `server.ts`, `term.attach` auto-revives a dead non-split tab and detaches any restored corpse first so its exit cannot race onto the page as the new session's exit; `TASK_ARCHIVED` is never revived. `terminalFor` removes a rejected `openMachinePty` promise from `conn.machineTerminals` so transient machine failures retry on the next attach.
 33. A size-less attach never resizes the shared PTY. On older hosts without `cols`/`rows` on open or `pty.size` pushes, `TerminalForwarder` polls `pty.peek` every `SIZE_POLL_MS` (1 s) with `sinceOffset` to avoid transferring the whole ring, and stops polling as soon as a `pty.size` push arrives.
 34. `TermFlow` (`terminal-flow.ts`) pauses live `term.data` past `FLOW_HIGH` (1,000,000 unacked base64 chars, ~730 KiB raw, ~130 ms browser parse) so floods do not queue tens of megabytes or hit Bun's silent backpressure drops. Once `unacked` reaches 0, or after `STALL_MS` (3 s) in case a frame was dropped and can never be acked, it resyncs via `pty.peek` (`term.reset`), holding mid-peek frames and forwarding only those with `offset` past the peek's cut; older hosts without `offset` skip flow control.
+
+    `readPaneEnginesOnOutput` (`pane-engine-reads.ts`) re-reads a split tab's rows to name each side pane for the engine in it. Each read walks `ps`, so it runs at most every 4 s and only after a side pane printed, since an engine cannot start or leave without printing. A read once a minute covers the main pane and output the page never received.
 
 ### Pairing pushes (`pairing-gate.ts`, `relay.ts`, `pair-code.ts`)
 

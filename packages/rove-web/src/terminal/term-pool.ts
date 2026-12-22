@@ -1,5 +1,5 @@
 import type { BridgeClient } from "../bridge.ts"
-import { requireChunk } from "../desktop/version-reload.ts"
+import { requireChunk } from "../lib/chunk-load.ts"
 import { finishSessionTerminal } from "../lib/perf-marks.ts"
 import { TERM_BOX } from "../ui/shell/shell.ts"
 import { type Notice, type TermHandle, streamKey } from "./term-contract.ts"

@@ -1,11 +1,10 @@
-import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
 import { isDiskFull } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { EMPTY_NOTE } from "@sma1lboy/rove-ui/popover-recipes.ts"
 import { useEffect, useState } from "react"
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
-import { t, useLocale } from "../i18n/index.ts"
+import { t, tuiCopy, useLocale } from "../i18n/index.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import { type MachineRow, e2bReady, machineLabel, useMachines } from "../machines/machines-view.tsx"
 import type { AppModel } from "../model.ts"
@@ -250,7 +249,8 @@ export function MachineChip({
   onPick: (alias: string) => void
   onSilent: () => void
 }) {
-  const words = (useLocale() === "zh" ? tasksZh : tasksEn).machine
+  useLocale()
+  const words = tuiCopy("tasks").machine
   const row = at.machines.find((m) => m.alias === at.picked)
   const name =
     at.picked === AUTO
