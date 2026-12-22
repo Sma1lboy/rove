@@ -21,6 +21,7 @@ function onHostSignal(signal: NodeJS.Signals): void {
 }
 
 function hook(): void {
+  unhook()
   process.on("exit", killLive)
   for (const signal of HOST_SIGNALS) process.prependListener(signal, onHostSignal)
 }
@@ -36,12 +37,12 @@ export function probe(
   timeoutMs: number,
 ): Promise<{ readonly code: number | null; readonly stdout: string }> {
   return new Promise((resolve, reject) => {
+    if (live.size === 0) hook()
     const child = spawn(bin, [...args], {
       stdio: ["ignore", "pipe", "ignore"],
       detached: process.platform !== "win32",
       windowsHide: true,
     })
-    if (live.size === 0) hook()
     live.add(child)
     const timer = setTimeout(() => killProbe(child), timeoutMs)
     let stdout = ""
