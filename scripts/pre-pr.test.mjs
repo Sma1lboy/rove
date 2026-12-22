@@ -152,10 +152,10 @@ test('bunSupportsParallel enables --parallel only on Bun 1.4+', () => {
   assert.equal(bunSupportsParallel(''), false)
 })
 
-test('packageTestCommand adds --parallel only for bun test scripts when supported', () => {
+test('packageTestCommand caps bun test at the given workers, when supported', () => {
   assert.deepEqual(
-    packageTestCommand('/repo/packages/rove-bridge', { name: 'rove-bridge', scripts: { test: 'bun test test' } }, true),
-    { args: ['test', '--parallel', 'test'], cwd: '/repo/packages/rove-bridge' },
+    packageTestCommand('/repo/packages/rove-bridge', { name: 'rove-bridge', scripts: { test: 'bun test test' } }, true, 3),
+    { args: ['test', '--parallel=3', 'test'], cwd: '/repo/packages/rove-bridge' },
   )
   assert.deepEqual(
     packageTestCommand('/repo/packages/rove-bridge', { name: 'rove-bridge', scripts: { test: 'bun test test' } }, false),

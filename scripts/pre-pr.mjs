@@ -167,6 +167,7 @@ async function ensureSdk() {
   return job("rove-mod-sdk build", [bun(["--filter", "@sma1lboy/rove-mod-sdk", "build"])])()
 }
 
+let suiteWorkers = 1
 let cachedParallel = null
 function canUseBunParallel() {
   if (cachedParallel === null) {
@@ -210,10 +211,10 @@ function incrementalJob(cache, name, match, configMatch, full, partial) {
 
 function packageTestJob(name, manifests, cache) {
   const entry = Object.entries(manifests).find(([, pkg]) => pkg?.name === name)
-  const cmds = entry
-    ? [bun(packageTestCommand(join(ROOT, "packages", entry[0]), entry[1], canUseBunParallel()).args, packageTestCommand(join(ROOT, "packages", entry[0]), entry[1], canUseBunParallel()).cwd ?? ROOT)]
-    : [bun(["--filter", name, "test"])]
-  return cachedJob(cache, `${name} tests`, "pkg-test", name, cmds)
+  const { args, cwd } = entry
+    ? packageTestCommand(join(ROOT, "packages", entry[0]), entry[1], canUseBunParallel(), suiteWorkers)
+    : { args: ["--filter", name, "test"], cwd: null }
+  return cachedJob(cache, `${name} tests`, "pkg-test", name, [bun(args, cwd ?? ROOT)])
 }
 
 function typecheckJob(typecheckArgs, manifests, cache) {
@@ -347,6 +348,7 @@ function diffChecks(opts, body, state) {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2))
+  suiteWorkers = opts.jobs
   if (opts.watch) return watchPrePr(ROOT)
   LOGS = mkdtempSync(join(tmpdir(), "rove-pre-pr-"))
   const range = `origin/${opts.base}...HEAD`

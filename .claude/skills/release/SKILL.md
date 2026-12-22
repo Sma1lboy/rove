@@ -51,7 +51,7 @@ On success, don't trust the green check alone:
 
 ```bash
 npm view @sma1lboy/rove@<new-version> version
-npm view @sma1lboy/rove-plugin-sdk@<sdk-version> version   # published when its version is new
+npm view @sma1lboy/rove-mod-sdk@<sdk-version> version   # published when its version is new
 gh release view v<new-version> --json name -q .name
 git merge-base --is-ancestor v<new-version> origin/main
 ```
