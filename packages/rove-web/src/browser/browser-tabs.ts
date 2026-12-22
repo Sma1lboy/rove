@@ -1,3 +1,4 @@
+import { moveTo } from "../lib/slide-order.ts"
 import { filePath, isLoopbackHost } from "./browser-url.ts"
 
 export interface BrowserTab {
@@ -177,6 +178,15 @@ export function closeOtherTabs(col: BrowserColumn, id: string): BrowserColumn {
   if (!keep) return col
   return { ...col, tabs: [keep], active: id, recent: [id] }
 }
+
+export function moveTab(col: BrowserColumn, id: string, to: number): BrowserColumn {
+  const tab = col.tabs.find((row) => row.id === id)
+  if (!tab || !col.tabs[to] || col.tabs[to] === tab) return col
+  return { ...col, tabs: moveTo(col.tabs, tab, to) }
+}
+
+export const tabsInStableFrameOrder = (tabs: readonly BrowserTab[]): BrowserTab[] =>
+  [...tabs].sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)))
 
 export function mountedTabs(prev: readonly string[], active: string, tabs: readonly BrowserTab[]): string[] {
   const live = new Set(tabs.map((tab) => tab.id))

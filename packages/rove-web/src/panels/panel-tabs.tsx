@@ -1,7 +1,8 @@
+import { DndContext, useDraggable } from "@dnd-kit/core"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { Icon, type IconName } from "@sma1lboy/rove-ui/icon.tsx"
 import { iconButton } from "@sma1lboy/rove-ui/recipes.ts"
-import { useEffect, useRef, useState } from "react"
+import { type CSSProperties, type MouseEvent, useEffect, useRef, useState } from "react"
 import {
   type BrowserColumn,
   type BrowserTab,
@@ -10,6 +11,7 @@ import {
   browserTabLabel,
   browserUrl,
   closeOtherTabs,
+  moveTab,
   newTab,
 } from "../browser/browser-tabs.ts"
 import { browserPanelKey, nativeTabTitles } from "../browser/desktop-browser.ts"
@@ -19,6 +21,7 @@ import { type MenuItem, openMenu } from "../ui.ts"
 import { PTABS, PTABS_BOX, PTAB_LABEL, ptabClass, ptabCloseClass, ptabMainClass } from "../ui/shell/panel.ts"
 import type { PanelKind } from "./panel-model.ts"
 import { closeBrowserTab, editBrowserColumn } from "./panel-state.ts"
+import { useTabDrag } from "./panel-tabs-drag.ts"
 
 export const ICONS: Record<PanelKind, IconName> = {
   chat: "message-circle",
@@ -59,7 +62,12 @@ export function tabsFit(labels: readonly string[], width: number): boolean {
 }
 
 function tabMenu(taskId: string, column: BrowserColumn, tab: BrowserTab): MenuItem[] {
-  const items: MenuItem[] = [{ label: t("panel.close"), section: "close", run: () => closeBrowserTab(taskId, tab.id) }]
+  const items: MenuItem[] = []
+  const at = column.tabs.indexOf(tab)
+  const move = (to: number) => () => editBrowserColumn(taskId, (col) => moveTab(col, tab.id, to))
+  if (at > 0) items.push({ label: t("panel.moveLeft"), section: "move", run: move(at - 1) })
+  if (at < column.tabs.length - 1) items.push({ label: t("panel.moveRight"), section: "move", run: move(at + 1) })
+  items.push({ label: t("panel.close"), section: "close", run: () => closeBrowserTab(taskId, tab.id) })
   if (column.tabs.length > 1) {
     items.push({
       label: t("panel.closeOthers"),
@@ -101,50 +109,35 @@ export function BrowserTabStrip({ taskId, column }: { taskId: string; column: Br
     strip.current?.querySelector(".is-active")?.scrollIntoView({ block: "nearest", inline: "nearest" })
   }, [column.active, column.tabs.length, compact])
 
+  const drag = useTabDrag(
+    strip,
+    column.tabs.map((tab) => tab.id),
+    TAB_GAP_PX,
+    (id, to) => editBrowserColumn(taskId, (col) => moveTab(col, id, to)),
+  )
+
   return (
     <div className={PTABS_BOX} ref={box}>
-      <div className={PTABS} role="tablist" aria-label={t("panel.tabs")} ref={strip}>
-        {column.tabs.map((tab, i) => {
-          const active = tab.id === column.active
-          const text = labels[i] ?? t("panel.browser")
-          return (
-            <div
+      <DndContext {...drag.context}>
+        <div className={PTABS} role="tablist" aria-label={t("panel.tabs")} ref={strip}>
+          {column.tabs.map((tab, i) => (
+            <StripTab
               key={tab.id}
-              role="presentation"
-              className={ptabClass({ active, compact })}
-              onMouseDown={(e) => {
-                if (e.button === 1) e.preventDefault()
+              taskId={taskId}
+              tab={tab}
+              text={labels[i] ?? t("panel.browser")}
+              active={tab.id === column.active}
+              compact={compact}
+              dragging={drag.active}
+              place={drag.place(tab.id)}
+              onMenu={(e) => {
+                drag.cancel()
+                openMenu(e, tabMenu(taskId, column, tab))
               }}
-              onAuxClick={(e) => {
-                if (e.button !== 1) return
-                e.preventDefault()
-                closeBrowserTab(taskId, tab.id)
-              }}
-              onContextMenu={(e) => openMenu(e, tabMenu(taskId, column, tab))}
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={active}
-                aria-label={browserUrl(tab) || text}
-                className={ptabMainClass(active)}
-                onClick={() => editBrowserColumn(taskId, (col) => activateTab(col, tab.id))}
-              >
-                <span className={PTAB_LABEL}>{text}</span>
-              </button>
-              <button
-                type="button"
-                className={ptabCloseClass(active)}
-                aria-label={t("panel.close")}
-                tabIndex={-1}
-                onClick={() => closeBrowserTab(taskId, tab.id)}
-              >
-                <Mark is="close" />
-              </button>
-            </div>
-          )
-        })}
-      </div>
+            />
+          ))}
+        </div>
+      </DndContext>
       <button
         type="button"
         className={iconButton({ tool: true })}
@@ -153,6 +146,61 @@ export function BrowserTabStrip({ taskId, column }: { taskId: string; column: Br
         onClick={() => editBrowserColumn(taskId, newTab)}
       >
         <Icon name="add" />
+      </button>
+    </div>
+  )
+}
+
+function StripTab(props: {
+  taskId: string
+  tab: BrowserTab
+  text: string
+  active: boolean
+  compact: boolean
+  dragging: boolean
+  place: { lifted: boolean; style?: CSSProperties }
+  onMenu: (e: MouseEvent) => void
+}) {
+  const { taskId, tab, text, active, place } = props
+  const grip = useDraggable({ id: tab.id })
+  return (
+    <div
+      role="presentation"
+      ref={grip.setNodeRef}
+      data-tab={tab.id}
+      data-lifted={place.lifted ? "" : undefined}
+      style={place.style}
+      className={ptabClass({ active, compact: props.compact, dragging: props.dragging })}
+      {...grip.listeners}
+      onMouseDown={(e) => {
+        if (e.button === 1) e.preventDefault()
+        else grip.listeners?.onMouseDown?.(e)
+      }}
+      onAuxClick={(e) => {
+        if (e.button !== 1) return
+        e.preventDefault()
+        closeBrowserTab(taskId, tab.id)
+      }}
+      onContextMenu={props.onMenu}
+    >
+      <button
+        type="button"
+        role="tab"
+        aria-selected={active}
+        aria-label={browserUrl(tab) || text}
+        className={ptabMainClass(active)}
+        onClick={() => editBrowserColumn(taskId, (col) => activateTab(col, tab.id))}
+      >
+        <span className={PTAB_LABEL}>{text}</span>
+      </button>
+      <button
+        type="button"
+        className={ptabCloseClass(active)}
+        aria-label={t("panel.close")}
+        tabIndex={-1}
+        onClick={() => closeBrowserTab(taskId, tab.id)}
+      >
+        <Mark is="close" />
       </button>
     </div>
   )

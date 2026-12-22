@@ -3,7 +3,14 @@ import { iconButton } from "@sma1lboy/rove-ui/recipes.ts"
 import { type PointerEvent, type RefObject, Suspense, useRef } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { botTab, isBot } from "../bots/bots.ts"
-import { type BrowserColumn, browserUrl, mountedTabs, navigate, stepTab } from "../browser/browser-tabs.ts"
+import {
+  type BrowserColumn,
+  browserUrl,
+  mountedTabs,
+  navigate,
+  stepTab,
+  tabsInStableFrameOrder,
+} from "../browser/browser-tabs.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { todoCount } from "../kanban/task-todos.ts"
 import type { AppModel } from "../model.ts"
@@ -151,7 +158,7 @@ function BrowserTabs({
   const mounted = useRef<string[]>([])
   mounted.current = mountedTabs(mounted.current, column.active, column.tabs)
   const first = useRef(column.tabs.map(tabKey))
-  return column.tabs
+  return tabsInStableFrameOrder(column.tabs)
     .filter((tab) => mounted.current.includes(tab.id))
     .map((tab) => (
       <div key={tab.id} className={SIDE_VIEW} hidden={hidden || tab.id !== column.active}>

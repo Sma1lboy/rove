@@ -3,6 +3,7 @@ import {
   type CollisionDetection,
   type DndContextProps,
   MouseSensor,
+  TouchSensor,
   useSensor,
   useSensors,
 } from "@dnd-kit/core"
@@ -43,6 +44,12 @@ export const edgeScroll = (scroller: Element | null | undefined): DndContextProp
   canScroll: (el: Element) => el !== document.scrollingElement,
 })
 
+export const edgeScrollX = (scroller: Element | null): DndContextProps["autoScroll"] => ({
+  threshold: { x: Math.min(0.25, EDGE_PX / (scroller?.clientWidth || window.innerWidth)), y: 0 },
+  acceleration: 2,
+  canScroll: (el: Element) => el === scroller,
+})
+
 const claimEscape = (e: KeyboardEvent) => {
   if (e.key === "Escape") e.preventDefault()
 }
@@ -65,4 +72,10 @@ class HeldMouseSensor extends MouseSensor {
   }
 }
 
-export const useMouseDrag = () => useSensors(useSensor(HeldMouseSensor, { activationConstraint: { distance: 4 } }))
+const MOUSE = { activationConstraint: { distance: 4 } }
+const HOLD_BEFORE_MENU_MS = 200
+const TOUCH = { activationConstraint: { delay: HOLD_BEFORE_MENU_MS, tolerance: 8 } }
+
+export const useMouseDrag = () => useSensors(useSensor(HeldMouseSensor, MOUSE))
+
+export const usePointerDrag = () => useSensors(useSensor(HeldMouseSensor, MOUSE), useSensor(TouchSensor, TOUCH))
