@@ -10,6 +10,7 @@ import type { AppModel } from "../model.ts"
 import { ChipPopover, ChoiceMenu } from "../new-session/new-session-menus.tsx"
 import { useSelector, useStore } from "../store.ts"
 import { composing } from "../terminal/composer/ime.ts"
+import { draftKey, getDraft, setDraft } from "../terminal/composer/term-drafts.ts"
 import { streamKey } from "../terminal/term-contract.ts"
 import { toast } from "../ui.ts"
 import { ChatEngineChip } from "./chat-engine-chip.tsx"
@@ -87,6 +88,18 @@ export function useQueue(model: AppModel, taskId: string, tabId: string, cue: un
     .filter((item) => !items.some((row) => row.id === item.queueId))
     .map((item) => ({ id: item.queueId ?? `pending-${item.id}`, tabId, text: item.text, pending: !item.queueId }))
   return { items: [...items, ...optimistic], cancel }
+}
+
+const RELAYED = /^\s*\[rove /i
+
+export async function reclaimQueued(model: AppModel, taskId: string, tabId: string): Promise<void> {
+  const { items = [] } = await model.client.request<{ items?: readonly QueueItem[] }>("queue.list", { taskId })
+  const box = draftKey(taskId, tabId)
+  const own = items.filter((item) => item.tabId === tabId && !RELAYED.test(item.text))
+  for (const { id, text } of own.reverse()) {
+    const reply = await model.client.request<{ cancelled?: boolean }>("queue.cancel", { id }).catch(() => null)
+    if (reply?.cancelled) setDraft(box, [text, getDraft(box)].filter(Boolean).join("\n"))
+  }
 }
 
 export function QueueList(props: {

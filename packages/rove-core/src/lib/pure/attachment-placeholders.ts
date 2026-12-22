@@ -6,6 +6,10 @@ export function attachmentLabel(path: string, index: number): string {
   return IMAGE_EXTENSION_REGEX.test(path) ? `images[${index}]` : `files[${index}]`
 }
 
+export function withoutAttachmentLines(body: string): string {
+  return body.replace(/^(?:images|pdf|files)\[\d+\]: (?:\/|[A-Za-z]:[\\/]).*$/gm, "")
+}
+
 export function nextPlaceholderIndex(body: string): number {
   let max = -1
   for (const m of body.matchAll(/^(?:images|pdf|files)\[(\d+)\]:/gm)) {

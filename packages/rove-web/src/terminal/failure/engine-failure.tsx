@@ -57,7 +57,7 @@ export function EngineFailure(props: {
           {output}
         </pre>
       )}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 w-narrow:[&_button]:min-h-11 touch:[&_button]:min-h-11">
         {fixes && (
           <Button size="sm" tone="primary" title={fix} onClick={() => runInShell(model, fix)}>
             {t(label)}

@@ -89,7 +89,11 @@ export const SCHEDULE_HANDLERS: readonly DaemonRequestHandler[] = [
     name: "pendingStart.list",
     async handle(_payload, ctx) {
       const store = ctx.pendingStarts
-      return { starts: store?.listed() ?? [], started: Object.fromEntries(store?.started ?? []) }
+      const starts = (store?.listed() ?? []).map((start) => ({
+        ...start,
+        title: start.title || ctx.runtime.placeholderTaskTitle,
+      }))
+      return { starts, started: Object.fromEntries(store?.started ?? []) }
     },
   },
   {

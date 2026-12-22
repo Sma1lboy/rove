@@ -332,7 +332,7 @@ function WebTerminal(props: TerminalViewProps) {
           taskId={taskId}
           tabId={tabId}
           terminal={notice.kind === "none" && !props.engineExit ? handle : null}
-          stranded={!!props.engineExit}
+          stranded={!!props.engineExit || notice.kind === "exited"}
         />
       )}
       {handle && <TermKeyRow to={handle} atMenu={atMenu} />}

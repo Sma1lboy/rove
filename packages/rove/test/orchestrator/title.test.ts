@@ -33,6 +33,13 @@ describe("deriveTitleFromPrompt", () => {
     expect(deriveTitleFromPrompt("  add   a\n  feature ")).toBe("add a feature")
   })
 
+  it("takes only what the user wrote, not the lines that carry attached files", () => {
+    const attached = "files[0]: /Users/me/.rove/attachments/note.txt\nimages[1]: C:\\shots\\a b.png"
+    expect(deriveTitleFromPrompt(`Read the note\n${attached}`)).toBe("Read the note")
+    expect(deriveTitleFromPrompt(attached)).toBe("")
+    expect(deriveTitleFromPrompt("files[0]: is undefined here")).toBe("files[0]: is undefined here")
+  })
+
   it("truncates with an ellipsis past the cap", () => {
     const long = "x".repeat(TITLE_CHAR_CAP + 20)
     const out = deriveTitleFromPrompt(long)
