@@ -228,7 +228,7 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
   }
   if (start === null)
     return (
-      <DialogShell title={title} typed={purpose.trim() !== given}>
+      <DialogShell title={title}>
         <div className={`${DIALOG_BODY} ${BOT_DIALOG}`}>
           <p className="text-muted-foreground">{t("bots.starts")}</p>
           {unread && <ErrorLine className="flex-none">{t("bots.roleUnread")}</ErrorLine>}

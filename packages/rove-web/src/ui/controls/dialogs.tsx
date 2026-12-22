@@ -5,18 +5,20 @@ import { closeDialog } from "../../ui.ts"
 
 type Own<P> = Omit<P, "onClose" | "closeLabel" | "closeButton" | "cancelLabel" | "unsaved">
 
+export const unsavedWords = () => ({
+  title: t("dialog.discardTitle"),
+  body: t("dialog.discardBody"),
+  discard: t("dialog.discard"),
+  keep: t("dialog.keepEditing"),
+})
+
 function useChrome(onClose: () => void = closeDialog) {
   useLocale()
   return {
     onClose,
     closeLabel: t("dialog.close"),
     cancelLabel: t("dialog.cancel"),
-    unsaved: {
-      title: t("dialog.discardTitle"),
-      body: t("dialog.discardBody"),
-      discard: t("dialog.discard"),
-      keep: t("dialog.keepEditing"),
-    },
+    unsaved: unsavedWords(),
   }
 }
 

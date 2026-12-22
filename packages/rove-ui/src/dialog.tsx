@@ -106,7 +106,19 @@ function leaveCopy(box: HTMLElement | null): void {
 
 export const askingToDiscard = (): boolean => document.querySelector("[data-discard-ask]") !== null
 
-function useUnsaved(form: RefObject<HTMLElement | null>, on: boolean, typed: boolean) {
+export function useUnsaved({
+  form,
+  words,
+  typed = false,
+  closeLabel,
+  onDiscard,
+}: {
+  form: RefObject<HTMLElement | null>
+  words: UnsavedWords | undefined
+  typed?: boolean
+  closeLabel?: string
+  onDiscard: () => void
+}) {
   const before = useRef(new Map<Field, string>())
   const edited = useRef(new Set<Field>())
   const filled = useRef(false)
@@ -117,24 +129,41 @@ function useUnsaved(form: RefObject<HTMLElement | null>, on: boolean, typed: boo
     for (const field of form.current?.querySelectorAll("input, textarea") ?? [])
       if (isTyped(field) && !before.current.has(field)) before.current.set(field, field.value)
   }, [form])
+  const keep = () => {
+    leaveCopy(box.current)
+    flushSync(() => setAsking(false))
+    const field = last.current
+    if (!field?.isConnected) return
+    const { selectionStart, selectionEnd } = field
+    field.focus({ preventScroll: true })
+    if (selectionStart !== null) field.setSelectionRange(selectionStart, selectionEnd)
+  }
   return {
     asking,
-    box,
+    ask:
+      asking &&
+      words &&
+      createPortal(
+        <div ref={box} className="contents" data-discard-ask>
+          <ConfirmDialog
+            title={words.title}
+            body={words.body}
+            confirmLabel={words.discard}
+            cancelLabel={words.keep}
+            closeLabel={closeLabel}
+            restoreFocus={NO_RESTORE}
+            onClose={keep}
+            onConfirm={async () => onDiscard()}
+          />
+        </div>,
+        document.body,
+      ),
     stays: () => {
       const changed = ([field, was]: [Field, string]) =>
         field.isConnected && (filled.current || edited.current.has(field)) && field.value !== was
-      const unsaved = on && (typed || [...before.current].some(changed))
+      const unsaved = words !== undefined && (typed || [...before.current].some(changed))
       if (unsaved) setAsking(true)
       return unsaved
-    },
-    keep: () => {
-      leaveCopy(box.current)
-      flushSync(() => setAsking(false))
-      const field = last.current
-      if (!field?.isConnected) return
-      const { selectionStart, selectionEnd } = field
-      field.focus({ preventScroll: true })
-      if (selectionStart !== null) field.setSelectionRange(selectionStart, selectionEnd)
     },
     watch: {
       onFocus: (e: FocusEvent) => {
@@ -175,7 +204,13 @@ export function DialogShell(
   restoreFocus.current = props.restoreFocus
   const [opener] = useState(() => (typeof document === "undefined" ? null : document.activeElement))
   const narrow = usePhoneWide()
-  const { asking, box, stays, keep, watch } = useUnsaved(ref, props.unsaved !== undefined, props.typed === true)
+  const { asking, ask, stays, watch } = useUnsaved({
+    form: ref,
+    words: props.unsaved,
+    typed: props.typed,
+    closeLabel: props.closeLabel,
+    onDiscard: close,
+  })
   const leave = () => stays() || onClose.current()
   const latestLeave = useRef(leave)
   latestLeave.current = leave
@@ -217,23 +252,7 @@ export function DialogShell(
           {props.children}
         </div>
       </dialog>
-      {asking &&
-        props.unsaved &&
-        createPortal(
-          <div ref={box} className="contents" data-discard-ask>
-            <ConfirmDialog
-              title={props.unsaved.title}
-              body={props.unsaved.body}
-              confirmLabel={props.unsaved.discard}
-              cancelLabel={props.unsaved.keep}
-              closeLabel={props.closeLabel}
-              restoreFocus={NO_RESTORE}
-              onClose={keep}
-              onConfirm={async () => close()}
-            />
-          </div>,
-          document.body,
-        )}
+      {ask}
     </div>
   )
 }
