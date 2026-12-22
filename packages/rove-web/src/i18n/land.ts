@@ -15,6 +15,10 @@ export const en = {
     prMergedNothing: "PR #{number} is already merged, and this branch has no commits after it.",
     prMergedUncommitted: "Commit the uncommitted changes to keep going: {files}.",
   },
+  elsewhere: {
+    editor: "The files are on {host}. Edit them in Files.",
+    fork: "Only sessions on this computer can be forked. Start a new session on {host} instead.",
+  },
   mergePr: {
     button: "Merge PR",
     title: "Merge PR #{number} into {base}?",
@@ -46,6 +50,10 @@ export const zh: typeof en = {
     prMergedTitle: "PR 已合并",
     prMergedNothing: "PR #{number} 已合并，这个分支在那之后没有新提交。",
     prMergedUncommitted: "还有未提交的改动，先提交才能继续：{files}。",
+  },
+  elsewhere: {
+    editor: "文件在 {host} 上，在「文件」里改。",
+    fork: "只有这台电脑上的会话能分叉，请改为在 {host} 上新建会话。",
   },
   mergePr: {
     button: "合并 PR",

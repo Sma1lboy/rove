@@ -262,11 +262,13 @@ export async function fixChecksFlow(model: AppModel, taskId: string): Promise<vo
   }
 }
 
-export async function openEditorFlow(model: AppModel, taskId: string): Promise<void> {
+export async function openEditorFlow(model: AppModel, task: TaskRow): Promise<void> {
+  const host = codeHost(task)
+  if (host) return toast(t("elsewhere.editor", { host }))
   try {
     const res = await model.client.request<{ outcome: "opened" | "noEditor" | "failed"; label?: string }>(
       "task.openEditor",
-      { taskId },
+      { taskId: task.id },
     )
     if (res.outcome === "noEditor") toast(tc("tasks", "toast.noEditor"), "error")
     else if (res.outcome === "failed")

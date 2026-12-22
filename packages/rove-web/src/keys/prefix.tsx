@@ -3,7 +3,7 @@ import { useEffect } from "react"
 import { isBot } from "../bots/bots.ts"
 import { MAC_DESKTOP } from "../browser/desktop-browser.ts"
 import { t } from "../i18n/index.ts"
-import { ownsCode } from "../lib/code-home.ts"
+import { codeHost, ownsCode } from "../lib/code-home.ts"
 import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { launchPanel } from "../panels/panel-state.ts"
@@ -78,10 +78,12 @@ export const ACTIONS: readonly PrefixAction[] = [
   },
   {
     id: "chat.fork.new",
-    live: (m) => !!forkable(m),
+    live: (m) => !!selectedTask(m) && !isBot(selectedTask(m)),
     run: (model) => {
-      const task = forkable(model)
-      if (task) openNewSessionFrom({ forkOf: task.id })
+      const task = selectedTask(model)
+      const host = task && codeHost(task)
+      if (host) toast(t("elsewhere.fork", { host }))
+      else if (task) openNewSessionFrom({ forkOf: task.id })
     },
   },
   {
@@ -150,10 +152,10 @@ export const ACTIONS: readonly PrefixAction[] = [
   },
   {
     id: "task.openEditor",
-    live: (m) => !!aimedTask(m) && !isBot(aimedTask(m)) && !aimedTask(m)?.machine,
+    live: (m) => !!aimedTask(m) && !isBot(aimedTask(m)),
     run: (model) => {
       const task = aimedTask(model)
-      if (task && !isBot(task) && !task.machine) void openEditorFlow(model, task.id)
+      if (task && !isBot(task)) void openEditorFlow(model, task)
     },
   },
 ]

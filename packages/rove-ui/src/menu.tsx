@@ -9,10 +9,10 @@ export * from "./menu-items"
 export const menuClass = (sub = false): string =>
   `menu fixed z-40 flex max-h-[calc(100vh-16px)] max-w-[min(26rem,calc(100vw-16px))] ${sub ? "min-w-40" : "min-w-50"} origin-top-left flex-col overflow-y-auto rounded-md border-hairline border-border bg-popover p-1 shadow-popover motion-safe:animate-menu-in [&.is-leaving]:pointer-events-none [&.is-leaving]:animate-sink-out`
 
-export const menuItemClass = (s: { selected?: boolean; open?: boolean; danger?: boolean }): string =>
+export const menuItemClass = (s: { selected?: boolean; open?: boolean; danger?: boolean; off?: boolean }): string =>
   `flex items-baseline justify-between gap-6 rounded-xs px-2.5 py-1.25 text-left text-body leading-[inherit] focus-visible:outline-none touch:py-2.5 ${
     s.danger && s.selected ? "bg-destructive text-background" : s.selected || s.open ? "bg-accent" : ""
-  } ${s.danger && !s.selected ? "text-destructive" : ""} ${s.selected ? "forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-[Highlight] forced-colors:outline-solid" : ""}`
+  } ${s.off ? "cursor-default text-muted-foreground" : s.danger && !s.selected ? "text-destructive" : ""} ${s.selected ? "forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-[Highlight] forced-colors:outline-solid" : ""}`
 
 const MENU_META = "font-mono text-meta normal-nums"
 export const menuKeyClass = (s: { selected?: boolean; danger?: boolean }): string =>
@@ -20,6 +20,8 @@ export const menuKeyClass = (s: { selected?: boolean; danger?: boolean }): strin
 export const menuChevronClass = (lit: boolean): string =>
   `${MENU_META} ${lit ? "text-foreground" : "text-subtle-foreground"}`
 export const MENU_CHECK = `${MENU_META} text-primary`
+
+export const MENU_WHY = "block text-meta text-subtle-foreground"
 
 export const MENU_SEP = "-mx-1 my-1 h-px flex-none border-none bg-border"
 
@@ -47,12 +49,25 @@ function MenuRow(props: {
       aria-checked={item.checked}
       aria-haspopup={item.children ? "menu" : undefined}
       aria-expanded={item.children ? Boolean(props.open) : undefined}
-      className={menuItemClass({ selected: props.selected, open: props.open, danger: item.danger })}
+      aria-disabled={item.unavailable ? true : undefined}
+      className={menuItemClass({
+        selected: props.selected,
+        open: props.open,
+        danger: item.danger,
+        off: Boolean(item.unavailable),
+      })}
       onMouseEnter={props.onEnter}
       onMouseLeave={props.onLeave}
       onClick={props.onPick}
     >
-      <span className="min-w-0 truncate">{item.label}</span>
+      {item.unavailable ? (
+        <span className="min-w-0">
+          <span className="block truncate">{item.label}</span>
+          <span className={MENU_WHY}>{item.unavailable}</span>
+        </span>
+      ) : (
+        <span className="min-w-0 truncate">{item.label}</span>
+      )}
       {item.children ? (
         <Chevron right className={menuChevronClass(Boolean(props.selected || props.open))} />
       ) : item.checked ? (

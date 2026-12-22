@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState } from "react"
 import { Chevron } from "./chevron"
+import { MENU_WHY } from "./menu"
 import type { MenuItem, MenuState } from "./menu-items"
 import { SHEET_LIST, SHEET_SEP, Sheet, SheetCheck, SheetRow } from "./sheet"
 
@@ -29,6 +30,7 @@ export function MenuSheet({
     >
       {(close) => {
         const pick = (item: MenuItem) => {
+          if (item.unavailable) return
           if (item.children) return setSub(item)
           close()
           item.run?.()
@@ -45,13 +47,17 @@ export function MenuSheet({
               <Fragment key={item.label}>
                 {(i === 0 ? !!sub : item.section !== items[i - 1]?.section) && <hr className={SHEET_SEP} />}
                 <SheetRow
-                  tone={item.danger ? "danger" : "ink"}
+                  tone={item.unavailable ? "muted" : item.danger ? "danger" : "ink"}
+                  aria-disabled={item.unavailable ? true : undefined}
                   role={item.checked === undefined ? "menuitem" : "menuitemradio"}
                   aria-checked={item.checked}
                   aria-haspopup={item.children ? "menu" : undefined}
                   onClick={() => pick(item)}
                 >
-                  <span className="min-w-0 truncate">{item.label}</span>
+                  <span className="min-w-0 truncate">
+                    {item.label}
+                    {item.unavailable && <span className={`${MENU_WHY} whitespace-normal`}>{item.unavailable}</span>}
+                  </span>
                   {item.children ? (
                     <Chevron right className="ml-auto text-subtle-foreground" />
                   ) : (
