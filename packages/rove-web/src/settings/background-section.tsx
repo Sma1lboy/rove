@@ -148,7 +148,7 @@ export function BackgroundSection({ model, task }: { model: AppModel; task: Task
               </span>
               <Button
                 variant="row"
-                className={`${CK_NAME} flex items-baseline gap-1.5 text-left text-ink`}
+                className={`${CK_NAME} flex items-baseline gap-1.5 text-left text-ink touch:min-h-11 touch:items-center`}
                 title={row.command}
                 aria-expanded={shown}
                 onClick={() => toggle(row.id)}

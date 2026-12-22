@@ -187,7 +187,7 @@ export const connDot = (retrying: boolean): string =>
 export const USAGE_LINES =
   "grid min-w-0 grid-cols-[auto_minmax(2rem,1fr)_auto] gap-x-2.5 gap-y-1 pt-2 pb-1 font-sans whitespace-nowrap text-meta text-subtle-foreground normal-nums"
 export const USAGE_LINE =
-  "col-span-3 grid cursor-pointer grid-cols-subgrid items-center text-left hover:text-foreground"
+  "col-span-3 grid cursor-pointer grid-cols-subgrid items-center text-left hover:text-foreground touch:min-h-11"
 export const USAGE_TONE: Readonly<Record<string, string>> = {
   ok: "text-muted-foreground",
   warn: "text-warning",
