@@ -214,156 +214,158 @@ export function IssueDrawer(props: {
   const statusLabel = (value: IssueStatus) => capital(kanban.detail.status[value])
 
   return (
-    <DialogShell title={create ? t("pages.newCard") : `#${issue.id}`} wide onClose={close}>
-      <div className={DIALOG_BODY} onPaste={onPaste} onDrop={onDrop} onDragOver={(e) => e.preventDefault()}>
-        {!create && (
-          <p className={KB_DRAWER_HEAD}>
-            <span className={`${KICKER} ${statusTone}`}>{statusLabel(status)}</span>
-            <span className={`${KICKER} text-muted-foreground`}>
-              {fill(kanban.detail.created, { date: issue.created })}
-            </span>
-            {linkedTaskId && <span className={`${KICKER} text-primary`}>{kanban.detail.linked}</span>}
-          </p>
-        )}
-        <label className={FIELD}>
-          <span className={`${FIELD_LABEL}`}>{kanban.detail.titleLabel}</span>
-          <input
-            ref={at("title")}
-            className={INPUT}
-            spellCheck={false}
-            value={title}
-            onChange={(e) => setTitle(e.target.value.replace(/[\r\n]+/g, " "))}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.ctrlKey && !e.metaKey && !composing(e)) {
-                e.preventDefault()
-                refs.current.description?.focus()
-              }
-            }}
-          />
-        </label>
-        <label className={FIELD}>
-          <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
-            {kanban.detail.description}
-            <span className={`text-muted-foreground ${KB_HINT}`}>
-              {isTouch() ? t("pages.attachHintTouch") : capital(kanban.detail.attachHint)}
-            </span>
-            {uploading && <span className="text-primary">…</span>}
-          </span>
-          <textarea
-            ref={grow}
-            className={`${INPUT} ${TEXTAREA} ${KB_BODY}`}
-            rows={8}
-            spellCheck={false}
-            placeholder={kanban.detail.noDescription}
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-          />
-        </label>
-
-        {!create && (
-          <div className={FIELD}>
-            <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
-              {kanban.detail.statusLabel}
-              <span className={`keys-only text-muted-foreground ${KB_HINT}`}>←/→</span>
-            </span>
-            <ChipRow
-              chosenRef={at("status")}
-              label={kanban.detail.statusLabel}
-              value={status}
-              onChange={setStatus}
-              choices={ISSUE_STATUSES.map((id) => ({ id, label: statusLabel(id) }))}
-            />
-          </div>
-        )}
-
-        {startable ? (
-          <>
-            <div className={FIELD}>
-              <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
-                {kanban.detail.engine}
-                <span className={`keys-only text-muted-foreground ${KB_HINT}`}>←/→</span>
+    <div className="contents" onPaste={onPaste} onDrop={onDrop} onDragOver={(e) => e.preventDefault()}>
+      <DialogShell title={create ? t("pages.newCard") : `#${issue.id}`} wide onClose={close}>
+        <div className={DIALOG_BODY}>
+          {!create && (
+            <p className={KB_DRAWER_HEAD}>
+              <span className={`${KICKER} ${statusTone}`}>{statusLabel(status)}</span>
+              <span className={`${KICKER} text-muted-foreground`}>
+                {fill(kanban.detail.created, { date: issue.created })}
               </span>
-              <ChipRow
-                chosenRef={at("engine")}
-                label={kanban.detail.engine}
-                value={engine}
-                onChange={setEngine}
-                onEnter={commit}
-                choices={props.engines.map((option) => ({ id: option.id, label: option.name }))}
-              />
-            </div>
-            <div className={FIELD}>
-              <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
-                {kanban.detail.workspace}
-                <span className={`keys-only text-muted-foreground ${KB_HINT}`}>↑/↓</span>
-              </span>
-              <ChipRow
-                chosenRef={at("workspace")}
-                label={kanban.detail.workspace}
-                flow="column"
-                stacked
-                value={placement}
-                onChange={setPlacement}
-                onEnter={commit}
-                choices={PLACEMENTS.map((id) => ({ id, label: kanban.detail.placement[id] }))}
-              />
-            </div>
-            <div className={FIELD}>
-              <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
-                {kanban.detail.jumpLabel}
-                <span className={`keys-only text-muted-foreground ${KB_HINT}`}>←/→</span>
-              </span>
-              <ChipRow
-                chosenRef={at("jump")}
-                label={kanban.detail.jumpLabel}
-                value={jump ? "follow" : "stay"}
-                onChange={(id) => setJump(id === "follow")}
-                onEnter={commit}
-                choices={(["stay", "follow"] as const).map((id) => ({ id, label: kanban.detail.jump[id] }))}
-              />
-            </div>
-            <p className={`touch:empty:hidden! text-muted-foreground ${KB_LEGEND}`}>
-              <Legend text={deviceHint(create ? kanban.detail.createLegend : kanban.detail.startLegend)} />
+              {linkedTaskId && <span className={`${KICKER} text-primary`}>{kanban.detail.linked}</span>}
             </p>
-            <div className={ACTIONS}>
-              {create && (
-                <Button variant="link" onClick={saveOnly}>
-                  {t("pages.storySave")}
-                </Button>
-              )}
-              <Button tone="primary" onClick={commit}>
-                {t(create ? "pages.storySaveStart" : "pages.storyStart")}
-              </Button>
-            </div>
-          </>
-        ) : linkedTaskId ? (
-          <>
+          )}
+          <label className={FIELD}>
+            <span className={`${FIELD_LABEL}`}>{kanban.detail.titleLabel}</span>
+            <input
+              ref={at("title")}
+              className={INPUT}
+              spellCheck={false}
+              value={title}
+              onChange={(e) => setTitle(e.target.value.replace(/[\r\n]+/g, " "))}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.ctrlKey && !e.metaKey && !composing(e)) {
+                  e.preventDefault()
+                  refs.current.description?.focus()
+                }
+              }}
+            />
+          </label>
+          <label className={FIELD}>
+            <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
+              {kanban.detail.description}
+              <span className={`text-muted-foreground ${KB_HINT}`}>
+                {isTouch() ? t("pages.attachHintTouch") : capital(kanban.detail.attachHint)}
+              </span>
+              {uploading && <span className="text-primary">…</span>}
+            </span>
+            <textarea
+              ref={grow}
+              className={`${INPUT} ${TEXTAREA} ${KB_BODY}`}
+              rows={8}
+              spellCheck={false}
+              placeholder={kanban.detail.noDescription}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+            />
+          </label>
+
+          {!create && (
             <div className={FIELD}>
-              <span className={`${FIELD_LABEL}`}>{kanban.detail.sessionLabel}</span>
-              <div className={CHIPS_ROW}>
-                <Button
-                  ref={at("open")}
-                  tone="primary"
-                  onClick={() => leave({ kind: "open", taskId: linkedTaskId, ...draft() })}
-                >
-                  {kanban.detail.openAction}
-                </Button>
-                <Button ref={at("unlink")} onClick={() => leave({ kind: "unlink", ...draft() })}>
-                  {kanban.detail.unlinkAction}
+              <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
+                {kanban.detail.statusLabel}
+                <span className={`keys-only text-muted-foreground ${KB_HINT}`}>←/→</span>
+              </span>
+              <ChipRow
+                chosenRef={at("status")}
+                label={kanban.detail.statusLabel}
+                value={status}
+                onChange={setStatus}
+                choices={ISSUE_STATUSES.map((id) => ({ id, label: statusLabel(id) }))}
+              />
+            </div>
+          )}
+
+          {startable ? (
+            <>
+              <div className={FIELD}>
+                <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
+                  {kanban.detail.engine}
+                  <span className={`keys-only text-muted-foreground ${KB_HINT}`}>←/→</span>
+                </span>
+                <ChipRow
+                  chosenRef={at("engine")}
+                  label={kanban.detail.engine}
+                  value={engine}
+                  onChange={setEngine}
+                  onEnter={commit}
+                  choices={props.engines.map((option) => ({ id: option.id, label: option.name }))}
+                />
+              </div>
+              <div className={FIELD}>
+                <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
+                  {kanban.detail.workspace}
+                  <span className={`keys-only text-muted-foreground ${KB_HINT}`}>↑/↓</span>
+                </span>
+                <ChipRow
+                  chosenRef={at("workspace")}
+                  label={kanban.detail.workspace}
+                  flow="column"
+                  stacked
+                  value={placement}
+                  onChange={setPlacement}
+                  onEnter={commit}
+                  choices={PLACEMENTS.map((id) => ({ id, label: kanban.detail.placement[id] }))}
+                />
+              </div>
+              <div className={FIELD}>
+                <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
+                  {kanban.detail.jumpLabel}
+                  <span className={`keys-only text-muted-foreground ${KB_HINT}`}>←/→</span>
+                </span>
+                <ChipRow
+                  chosenRef={at("jump")}
+                  label={kanban.detail.jumpLabel}
+                  value={jump ? "follow" : "stay"}
+                  onChange={(id) => setJump(id === "follow")}
+                  onEnter={commit}
+                  choices={(["stay", "follow"] as const).map((id) => ({ id, label: kanban.detail.jump[id] }))}
+                />
+              </div>
+              <p className={`touch:empty:hidden! text-muted-foreground ${KB_LEGEND}`}>
+                <Legend text={deviceHint(create ? kanban.detail.createLegend : kanban.detail.startLegend)} />
+              </p>
+              <div className={ACTIONS}>
+                {create && (
+                  <Button variant="link" onClick={saveOnly}>
+                    {t("pages.storySave")}
+                  </Button>
+                )}
+                <Button tone="primary" onClick={commit}>
+                  {t(create ? "pages.storySaveStart" : "pages.storyStart")}
                 </Button>
               </div>
-            </div>
-            <EventsFeed model={props.model} taskId={linkedTaskId} />
+            </>
+          ) : linkedTaskId ? (
+            <>
+              <div className={FIELD}>
+                <span className={`${FIELD_LABEL}`}>{kanban.detail.sessionLabel}</span>
+                <div className={CHIPS_ROW}>
+                  <Button
+                    ref={at("open")}
+                    tone="primary"
+                    onClick={() => leave({ kind: "open", taskId: linkedTaskId, ...draft() })}
+                  >
+                    {kanban.detail.openAction}
+                  </Button>
+                  <Button ref={at("unlink")} onClick={() => leave({ kind: "unlink", ...draft() })}>
+                    {kanban.detail.unlinkAction}
+                  </Button>
+                </div>
+              </div>
+              <EventsFeed model={props.model} taskId={linkedTaskId} />
+              <p className={`touch:empty:hidden! text-muted-foreground ${KB_LEGEND}`}>
+                <Legend text={deviceHint(kanban.detail.openLegend)} />
+              </p>
+            </>
+          ) : (
             <p className={`touch:empty:hidden! text-muted-foreground ${KB_LEGEND}`}>
-              <Legend text={deviceHint(kanban.detail.openLegend)} />
+              <Legend text={deviceHint(kanban.detail.doneNote)} />
             </p>
-          </>
-        ) : (
-          <p className={`touch:empty:hidden! text-muted-foreground ${KB_LEGEND}`}>
-            <Legend text={deviceHint(kanban.detail.doneNote)} />
-          </p>
-        )}
-      </div>
-    </DialogShell>
+          )}
+        </div>
+      </DialogShell>
+    </div>
   )
 }

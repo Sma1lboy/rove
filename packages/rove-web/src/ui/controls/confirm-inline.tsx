@@ -23,8 +23,8 @@ export function ConfirmInline(
             tone={props.tone === "primary" ? "action" : "danger"}
             disabled={props.busy}
             onClick={() => {
-              props.onConfirm()
               close()
+              props.onConfirm()
             }}
           >
             {props.action}

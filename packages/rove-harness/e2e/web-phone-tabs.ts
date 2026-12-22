@@ -321,11 +321,11 @@ try {
     const phone = fresh.locator('[data-pick="phone"]')
     await phone.waitFor()
     const seen = await phone.boundingBox()
-    await fresh.waitForTimeout(2500)
+    await fresh.locator('[data-pick="e2b"]', { hasText: "Connected" }).waitFor()
     const x = (seen?.x ?? 0) + (seen?.width ?? 0) / 2
     const y = (seen?.y ?? 0) + (seen?.height ?? 0) / 2
     await fresh.touchscreen.tap(x, y)
-    await fresh.waitForTimeout(600)
+    await fresh.locator('[data-connector="phone"]').waitFor({ timeout: 3000 }).catch(() => {})
     const opened = await fresh.locator("[data-connector]").getAttribute("data-connector")
     check(opened === "phone", `a press where Other devices was first drawn opened ${opened}: the connector rows moved`)
 

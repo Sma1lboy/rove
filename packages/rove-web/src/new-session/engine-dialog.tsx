@@ -107,7 +107,7 @@ export function ChangeEngineDialog(props: {
   const stepEffort = (delta: 1 | -1) => {
     if (choices.length === 0) return
     const at = Math.max(0, choices.indexOf(effort))
-    setEffort(choices[Math.max(0, Math.min(choices.length - 1, at + delta))] ?? "")
+    setEffort(choices[(at + delta + choices.length) % choices.length] ?? "")
   }
 
   const onKeyDown = (e: React.KeyboardEvent) => {

@@ -23,6 +23,7 @@ import { type PageId, modFocus, page, startNewTask } from "../ui.ts"
 import { RailNavRow } from "../ui/rail/rail-nav.tsx"
 import { Page, PageEmpty } from "../ui/shell/page-frame.tsx"
 import { RAIL_NAV, RAIL_NAV_BADGE } from "../ui/shell/page.ts"
+import { modsKnown } from "./installed-mods.ts"
 import { useCopy } from "./pages-kit.ts"
 
 interface NavItem {
@@ -128,7 +129,7 @@ export const PageNav = memo(function PageNav({ model }: { model: AppModel }) {
 export function PagesHost({ model, page: current }: { model: AppModel; page: PageId }) {
   const installed = useStore(model.installedMods)
   const copy = useCopy()
-  const off = NAV.find((item) => item.id === current && item.mod && !installed.has(item.mod))
+  const off = modsKnown(model.client) && NAV.find((item) => item.id === current && item.mod && !installed.has(item.mod))
   const content =
     current === "bots" ? (
       <BotsView model={model} />

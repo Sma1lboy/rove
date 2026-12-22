@@ -36,6 +36,7 @@ export function FieldNotesDialog({ model, repo }: { model: AppModel; repo: strin
   const [cursor, setCursor] = useState(0)
   const [confirming, setConfirming] = useState<FieldNote | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
   const list = useRef<HTMLUListElement>(null)
 
   const load = () =>
@@ -53,15 +54,22 @@ export function FieldNotesDialog({ model, repo }: { model: AppModel; repo: strin
     list.current?.querySelector(".is-selected")?.scrollIntoView({ block: "nearest" })
   }, [cursor])
 
+  const ask = (note: FieldNote | undefined) => {
+    setDeleteError(null)
+    setConfirming(note ?? null)
+  }
   const retire = async (note: FieldNote) => {
     if (note.id === undefined) return
     setDeleteError(null)
+    setDeleting(true)
     try {
       await model.client.request("notes.delete", { repo, id: note.id })
       setConfirming(null)
       await load()
     } catch (err) {
       setDeleteError(errorText(err))
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -69,7 +77,7 @@ export function FieldNotesDialog({ model, repo }: { model: AppModel; repo: strin
     if (confirming) return
     if (e.key === "ArrowDown" || e.key === "j") setCursor((c) => Math.min(notes.length - 1, c + 1))
     else if (e.key === "ArrowUp" || e.key === "k") setCursor((c) => Math.max(0, c - 1))
-    else if (e.key === "d" && notes[cursor]?.id !== undefined) setConfirming(notes[cursor] ?? null)
+    else if (e.key === "d" && notes[cursor]?.id !== undefined) ask(notes[cursor])
     else return
     e.preventDefault()
   }
@@ -115,6 +123,7 @@ export function FieldNotesDialog({ model, repo }: { model: AppModel; repo: strin
             title={tc("tasks", "fieldNotes.confirmDelete.title")}
             body={tc("tasks", "fieldNotes.confirmDelete.body", { text: confirming.text })}
             action={t("taskops.retire")}
+            busy={deleting}
             onCancel={() => setConfirming(null)}
             onConfirm={() => void retire(confirming)}
           />
@@ -127,11 +136,7 @@ export function FieldNotesDialog({ model, repo }: { model: AppModel; repo: strin
               <Button variant="link" onClick={closeDialog}>
                 {t("taskops.close")}
               </Button>
-              <Button
-                tone="dangerQuiet"
-                disabled={notes[cursor]?.id === undefined}
-                onClick={() => setConfirming(notes[cursor] ?? null)}
-              >
+              <Button tone="dangerQuiet" disabled={notes[cursor]?.id === undefined} onClick={() => ask(notes[cursor])}>
                 {t("taskops.retire")}
               </Button>
             </div>

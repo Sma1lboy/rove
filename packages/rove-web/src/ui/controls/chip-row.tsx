@@ -68,7 +68,10 @@ export function ChipRow<T extends string>(props: {
             tabIndex={stop ? 0 : -1}
             className={chipClass(on, chip.dim)}
             title={chip.title}
-            onClick={() => pick(chip.id)}
+            onClick={(e) => {
+              e.currentTarget.focus()
+              pick(chip.id)
+            }}
           >
             {chip.label}
           </button>

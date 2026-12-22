@@ -290,6 +290,20 @@ async function botSetup(page: Page) {
   await dialog.getByRole("switch").nth(0).tap()
   expect((await read()).on).toEqual(["false", "true"])
   await name.fill("Scout")
+  await dialog.locator("[aria-haspopup]").first().tap()
+  const over = page.locator("dialog[aria-modal=true]")
+  await settled(over)
+  const top = (await over.boundingBox())?.y ?? 0
+  const pull = (down: number) => ({ touchPoints: [{ x: 150, y: top + 15 + down }] })
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", ...pull(0) })
+  for (const down of [20, 40, 60]) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", ...pull(down) })
+  await expect(over).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 60)")
+  await expect(dialog.first()).toHaveCSS("transform", "none")
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", ...pull(400) })
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+  await expect(over).toHaveCount(0)
+  await expect(name).toHaveValue("Scout")
+  step("phone: pulling down a sheet opened from a dialog leaves the dialog and its text in place")
   await dialog.getByRole("button", { name: first.back }).tap()
   await expect(dialog.getByRole("button", { name: /^Something else/ })).toBeVisible()
   step("phone: New bot's second step fits one screen, its engine and switches share a right edge, and each switch moves alone")
@@ -339,6 +353,16 @@ async function confirmInView(page: Page) {
   step("confirm: one that opens below the fold scrolls into view")
 }
 
+async function confirmLast(page: Page) {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(`${origin}/gallery.html`)
+  await page.getByRole("button", { name: "Disconnect…" }).tap()
+  await page.locator("dialog[aria-modal=true]").getByRole("button", { name: "Disconnect", exact: true }).tap()
+  const last = () => page.evaluate(async (path) => (await import(path)).toasts.get().at(-1)?.text, "/src/ui.ts")
+  await expect.poll(last).toBe("Confirmed")
+  step("phone: with reduced motion, a confirm sheet closes before its action runs, so closing cannot undo the action")
+}
+
 const browser = await chromium.launch()
 const errors: string[] = []
 try {
@@ -349,6 +373,7 @@ try {
     [confirmInView, { viewport: { width: 1280, height: 480 } }],
     [phone, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [sheetPull, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
+    [confirmLast, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [botSetup, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [dialogFoot, { viewport: { width: 390, height: 600 }, hasTouch: true, isMobile: true }],
   ] as const) {

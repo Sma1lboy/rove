@@ -24,6 +24,7 @@ import type { Probe } from "./connectors-github.ts"
 import { readConnectors } from "./connectors-status.ts"
 
 const FLASH_MS = 1800
+const PLACE_BY_MS = 1500
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
 
 const BODY: Readonly<Record<ConnectorRow, (model: AppModel, example: ReactNode) => ReactNode>> = {
@@ -64,12 +65,15 @@ type Label = { readonly text: string; readonly warn?: boolean }
 function useRows(model: AppModel) {
   const { client } = model
   const [checked, setChecked] = useState(false)
+  const [late, setLate] = useState(false)
   const open = useStore(client.conn).state === "open"
   useEffect(() => {
     let live = true
     if (open) void readConnectors(model).then(() => live && setChecked(true))
+    const timer = open ? window.setTimeout(() => setLate(true), PLACE_BY_MS) : undefined
     return () => {
       live = false
+      window.clearTimeout(timer)
     }
   }, [model, open])
   const github = useLastReply<Probe>(client, "github.status", {})?.status
@@ -81,7 +85,7 @@ function useRows(model: AppModel) {
     phone: phones ? phones.length > 0 : null,
     e2b: e2b ? !!e2b.key : null,
   }
-  const known = checked || !!(github && phones && chats && e2b)
+  const known = checked || !!(chats && (late || (github && phones && e2b)))
   const label: Partial<Record<ConnectorRow, Label>> = {}
   if (github?.account) label.github = { text: `@${github.account}` }
   if (phones?.length) label.phone = { text: c("rowPaired", { count: phones.length }) }
