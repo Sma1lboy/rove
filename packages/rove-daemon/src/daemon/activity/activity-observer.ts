@@ -32,6 +32,8 @@ export interface ActivityObserverIo {
   listSessions(): Promise<readonly ObservedPtySession[] | null>
   foregroundEngines(pids: readonly number[]): Promise<ReadonlyMap<number, { vendor: string; pid: number } | null>>
   titleTurnHint(vendor: string, title: string): "working" | "rest" | null
+  screenAsks?(vendor: string, key: string): Promise<boolean | null>
+  onScreenAsks?(taskId: string, tabId: string, asks: boolean): void | Promise<void>
   onEngineEvidence?(
     taskId: string,
     tabId: string,
@@ -81,6 +83,7 @@ interface SessionTrack {
   bannerWatch?: { offset: number; scannedBytes: number }
   walkedAt?: number
   shellSince?: number
+  screenRead?: { readonly bytes: number; readonly asks: boolean | null }
 }
 
 interface ObserverState {
@@ -270,12 +273,24 @@ function scanExitBanners(
   }
 }
 
+async function readScreen(state: ObserverState, track: SessionTrack, vendor: string, settled: boolean): Promise<void> {
+  const last = track.screenRead
+  const lost = last?.asks === true && state.activity.stateOf(track.taskId, track.tabId) !== "permission_needed"
+  if (last?.bytes === track.lastTotalBytes ? !lost : !settled) return
+  const bytes = track.lastTotalBytes
+  const asks = (await state.io.screenAsks?.(vendor, track.key)) ?? null
+  if (state.stopped) return
+  track.screenRead = { bytes, asks }
+  if (asks !== null) await state.io.onScreenAsks?.(track.taskId, track.tabId, asks)
+}
+
 function evaluateLiveTracks(
   state: ObserverState,
   sessions: readonly ObservedPtySession[],
   live: readonly SessionTrack[],
   now: number,
   effects: Array<void | Promise<void>>,
+  subscribed: boolean,
 ): void {
   for (const track of live) {
     const session = sessions.find((s) => s.key === track.key)
@@ -293,6 +308,7 @@ function evaluateLiveTracks(
         effects.push(state.io.onTurnOver?.(track.taskId, track.tabId))
       continue
     }
+    effects.push(readScreen(state, track, track.vendor, !subscribed || track.lastActivityAt !== now))
     const silentForMs = now - (track.lastActivityAt ?? track.firstSeenAt)
     const hint = state.io.titleTurnHint(track.vendor, session.title)
     const claimWorking = (why: string): void => {
@@ -354,7 +370,7 @@ async function runActivityObserverTick(state: ObserverState): Promise<void> {
     if (!(await walkForegroundEngines(state, listed, live, newborn, walkTick, now, effects))) return
     scanExitBanners(state.io, live, effects)
     if (state.stopped) return
-    evaluateLiveTracks(state, listed, live, now, effects)
+    evaluateLiveTracks(state, listed, live, now, effects, subscribed)
   } catch {
   } finally {
     await Promise.allSettled(effects)

@@ -55,9 +55,11 @@ function stopNotes(going: readonly TaskRow[], checked: readonly ArchivePreflight
   const rows = new Map(checked.map((row) => [row.taskId, row]))
   const live = going.filter((task) => (rows.get(task.id)?.live ?? 0) > 0)
   const lost = going.filter((task) => rows.get(task.id)?.lost)
+  const unsure = going.filter((task) => rows.get(task.id)?.backgroundUnknown)
   return [
     live.length > 0 ? t(live.length === 1 ? "menu.archiveStopsOne" : "menu.archiveStops", { count: live.length }) : "",
     lost.length > 0 ? `${t("menu.archiveLost")}\n${named(lost)}` : "",
+    unsure.length > 0 ? `${t("menu.archiveBackgroundUnknown")}\n${named(unsure)}` : "",
   ].filter(Boolean)
 }
 

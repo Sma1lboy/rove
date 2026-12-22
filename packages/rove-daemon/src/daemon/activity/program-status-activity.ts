@@ -13,6 +13,8 @@ export interface ProgramStatusActivityOptions {
   readonly now?: () => number
   readonly turns?: Pick<OpenTurns, "report">
   readonly turnOver?: (app: string | undefined, msg: string | undefined) => boolean
+  readonly promptClosed?: (taskId: string, tabId: string, at: number) => void
+  readonly reportFailure?: (taskId: string, tabId: string, at: number) => Promise<boolean>
 }
 
 function isStale(previous: ProgramStatusEvent | undefined, event: ProgramStatusEvent): boolean {
@@ -45,6 +47,8 @@ export function programStatusActivity(
     const previous = seen.get(event.key)
     if (isStale(previous?.event, event)) return
     const ownClaim = previous?.owns?.() === true
+    if (previous?.event.status?.state === "blocked" && event.status?.state !== "blocked")
+      options?.promptClosed?.(taskId, tabId, event.at - 1)
     const next: { event: ProgramStatusEvent; owns?: () => boolean } = { event }
     seen.delete(event.key)
     seen.set(event.key, next)
@@ -88,7 +92,11 @@ export function programStatusActivity(
     const { state } = event.status
     if (taken && (state === "idle" || (state !== "working" && inbox?.settledBeforeBoot(taskId, tabId, event.at))))
       return
-    if (!ownClaim && activity.hasHookSince(taskId, tabId, event.at)) return
+    if (!ownClaim && state !== "blocked" && activity.hasHookSince(taskId, tabId, event.at)) return
+    if (state === "error" && !event.status.msg && options?.reportFailure) {
+      if (!taken && (await options.reportFailure(taskId, tabId, event.at))) return
+      if (seen.get(event.key) !== next) return
+    }
     const report = statusActivity(event.status, options?.turnOver?.(event.status.app, event.status.msg))
     next.owns = activity.reportProgramStatus(taskId, tabId, report.kind, report.detail, undefined, event.at)
     await options?.turns?.report(taskId, tabId, report.kind, event.at)

@@ -108,7 +108,7 @@ export interface ContextCost extends ContextCostItem {
 export interface BackgroundCommand {
   readonly id: string
   readonly command: string
-  readonly outputPath: string
+  readonly outputPath?: string
   readonly startedAt: string
   readonly status: "running" | "completed" | "failed" | "stopped"
   readonly endedAt?: string

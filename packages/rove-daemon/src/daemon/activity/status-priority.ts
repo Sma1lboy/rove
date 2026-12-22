@@ -2,8 +2,8 @@ import type { TaskActivityState } from "../contracts/contracts.ts"
 
 export const STATUS_PRIORITY = {
   busy: 0,
-  running: 1,
-  "needs-input": 2,
+  "needs-input": 1,
+  running: 2,
   attention: 3,
   unseen: 4,
   idle: 5,

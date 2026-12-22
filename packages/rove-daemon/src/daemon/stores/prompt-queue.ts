@@ -108,6 +108,16 @@ export class PromptQueue {
     return { cancelled: true }
   }
 
+  withdrawNotice(taskId: string, tabId: string, line: string): void {
+    this.items = this.items.flatMap((item) => {
+      if (!item.notice || item.taskId !== taskId || item.tabId !== tabId || this.pasting.has(item.id)) return [item]
+      const lines = item.text.split("\n")
+      const left = lines.filter((said) => said !== line)
+      if (left.length === lines.length) return [item]
+      return left.length > 0 ? [{ ...item, text: left.join("\n") }] : []
+    })
+  }
+
   restUnconfirmed(taskId: string, tabId: string, answeredAt?: number): boolean {
     const reading = this.last.get(keyOf(taskId, tabId))
     if (!reading || !DONE.has(reading.state) || !reading.unconfirmed) return false

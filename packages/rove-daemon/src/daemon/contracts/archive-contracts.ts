@@ -5,4 +5,5 @@ export interface ArchivePreflightRow {
   readonly live: number
   readonly blocked?: ArchiveBlock
   readonly lost?: true
+  readonly backgroundUnknown?: true
 }

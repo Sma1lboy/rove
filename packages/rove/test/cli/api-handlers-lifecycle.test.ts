@@ -247,7 +247,7 @@ describe("task lifecycle handlers", () => {
       client,
       runtime: stubRuntime({ taskTabs: async () => ({ tabs, running: true }) }),
     })
-    expect(result).toEqual({ task, running: true, tabs })
+    expect(result).toEqual({ task, running: true, activity: null, tabs })
   })
 
   it("plain land leaves removeWorktree undefined (daemon default: remove) and always sends callerCwd", async () => {

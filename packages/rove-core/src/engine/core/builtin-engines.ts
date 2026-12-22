@@ -9,8 +9,10 @@ import { isRovePluginEnabled } from "../adapters/claude-code-local/plugin-migrat
 import { fetchClaudeQuotaUsage } from "../adapters/claude-code-local/quota.ts"
 import { readClaudeTurns } from "../adapters/claude-code-local/turns.ts"
 import { claudeUsageLog } from "../adapters/claude-code-local/usage-log.ts"
+import { codexBackgroundCommands } from "../adapters/codex-local/background.ts"
 import { CodexHookAdapter } from "../adapters/codex-local/hook-adapter.ts"
 import { codexProfileQuotaDeps, fetchCodexQuotaUsage } from "../adapters/codex-local/quota.ts"
+import { readCodexTurnFailure } from "../adapters/codex-local/turn-failure.ts"
 import { readCodexTurns } from "../adapters/codex-local/turns.ts"
 import { codexUsageLog } from "../adapters/codex-local/usage-log.ts"
 import { CopilotHookAdapter } from "../adapters/copilot-local/hook-adapter.ts"
@@ -71,6 +73,8 @@ export const BUILTIN_ENGINES: Record<BuiltinVendorId, EngineRegistryEntry> = {
     skillsDir: () => skillsDirUnder(vendorConfigHome("codex")),
     createTurnDetector: () => new CodexTurnDetector(),
     readTurns: readCodexTurns,
+    readTurnFailure: readCodexTurnFailure,
+    backgroundCommands: codexBackgroundCommands,
     usageLog: codexUsageLog,
     quotaUsage: (configDir) => fetchCodexQuotaUsage(Date.now, configDir ? codexProfileQuotaDeps(configDir) : undefined),
   },

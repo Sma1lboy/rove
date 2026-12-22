@@ -10,6 +10,7 @@ import {
   DEFAULT_TRANSCRIPT_ACTIVITY_TICK_MS,
   startTranscriptActivityCollector,
 } from "../activity/transcript-activity-collector.ts"
+import { failureReporter } from "../activity/turn-failure-report.ts"
 import type { DispatchRunnability } from "../automations/automation-dispatch.ts"
 import { hasPrEventRoutine, startAutomationEventWatcher } from "../automations/automation-events.ts"
 import {
@@ -75,6 +76,7 @@ export interface DaemonCollectorOptions {
   readonly ownerOf?: PtyOwnerResolver
   readonly turns?: import("../activity/open-turns.ts").OpenTurns
   readonly onLiveEngine?: (taskId: string, tabId: string, vendor: string | null) => void
+  readonly onPromptClosed?: (taskId: string, tabId: string, at: number) => void
   readonly onPrSettled?: PrSettledListener
   readonly tabsOf?: (taskId: string) => SharedTabs | null
 }
@@ -172,6 +174,8 @@ function startActivityCollectors(
     ? programStatusActivity(activity, (id) => !!orch.getTask(id), inbox, automations?.deliveryDeps, ownerOf, {
         turns: options.turns,
         turnOver: runtime.programStatusTurnOver?.bind(runtime),
+        promptClosed: options.onPromptClosed,
+        reportFailure: automations && failureReporter(orch, runtime, automations.link, activity, options.tabsOf),
       })
     : undefined
   const stopStatusWatch = receiveStatus
@@ -212,6 +216,13 @@ function startActivityCollectors(
             return titled ? Promise.all([titled, upgraded]).then(() => undefined) : upgraded
           },
           onProgramStatusEvent: receiveStatus,
+          onScreenAsks: async (taskId, tabId, blocked) => {
+            if (!automations) return
+            const link = typeof automations.link === "function" ? automations.link() : automations.link
+            await link
+              .request("engine.reportEvent", { source: "screen", taskId, tabId, blocked })
+              .catch((err: unknown) => logDaemonError("screen-asks", err))
+          },
           onLiveEngines: (engines, now) =>
             evictIdleEngines(engines, now, {
               config: () => idleEvictConfig(defaultUiPrefsStatePath(options.homeDir)),

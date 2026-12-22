@@ -61,11 +61,16 @@ interface TabEntry {
   effective: EffectiveActivity
 }
 
+const HELD_BY_OPEN_PROMPT: ReadonlySet<EngineActivityKind> = new Set(["turn-start", "turn-complete", "awaiting-input"])
+
+const promptKey = (taskId: string, tabId: string): string => `${taskId}::${tabId}`
+
 export type ObserveTabOutcome = "noop" | "observed-running" | "observed-idle" | "corrected-hook-running"
 
 export class DaemonActivityRegistry {
   private readonly activity = new Map<string, ActivityEntry>()
   private readonly tabActivity = new Map<string, Map<string, TabEntry>>()
+  private readonly openPrompts = new Set<string>()
   private readonly tabLineage = new Map<string, Map<string, { state: TaskActivityState; hookAt?: number }>>()
 
   constructor(
@@ -95,13 +100,19 @@ export class DaemonActivityRegistry {
     vendor?: string,
     programAt?: number,
     at: number = this.now(),
-  ): void {
+  ): boolean {
     if (tabId) {
+      const prompt = promptKey(taskId, tabId)
+      if (programAt === undefined) {
+        if (this.openPrompts.has(prompt) && HELD_BY_OPEN_PROMPT.has(kind)) return false
+        this.openPrompts.delete(prompt)
+      } else if (kind === "awaiting-input") this.openPrompts.add(prompt)
+      else this.openPrompts.delete(prompt)
       const tabs = this.tabActivity.get(taskId) ?? new Map<string, TabEntry>()
       const prevTab = tabs.get(tabId)
       const lineage = this.tabLineage.get(taskId) ?? new Map<string, { state: TaskActivityState; hookAt?: number }>()
       const previous = lineage.get(tabId)
-      if (at < Math.max(prevTab?.hook?.at ?? 0, previous?.hookAt ?? 0)) return
+      if (at < Math.max(prevTab?.hook?.at ?? 0, previous?.hookAt ?? 0)) return true
       const state =
         programAt !== undefined && kind === "turn-complete"
           ? "turn_complete"
@@ -143,11 +154,11 @@ export class DaemonActivityRegistry {
       else this.tabActivity.delete(taskId)
       this.bus.publish("engine-state", this.payload(taskId, { state, detail, at: shownAt, session: tabSession }, tabId))
       this.publishRollup(taskId)
-      return
+      return true
     }
 
     const prev = this.activity.get(taskId)
-    if (prev && at < prev.at) return
+    if (prev && at < prev.at) return true
     if (prev?.lapse) clearTimeout(prev.lapse)
     const state = reduceActivity(prev?.state, kind, detail)
     const entry: ActivityEntry = {
@@ -162,6 +173,7 @@ export class DaemonActivityRegistry {
     }
     this.activity.set(taskId, entry)
     this.publishRollup(taskId)
+    return true
   }
 
   hasHookSince(taskId: string, tabId: string, at: number): boolean {
@@ -201,7 +213,7 @@ export class DaemonActivityRegistry {
   entryOf(
     taskId: string,
     tabId: string | null,
-  ): { readonly state: TaskActivityState; readonly detail?: EngineActivityDetail } | undefined {
+  ): Pick<EffectiveActivity, "state" | "at" | "detail" | "session"> | undefined {
     return tabId ? this.tabActivity.get(taskId)?.get(tabId)?.effective : this.rollup(taskId)
   }
 
@@ -215,6 +227,7 @@ export class DaemonActivityRegistry {
   }
 
   clearTab(taskId: string, tabId: string): void {
+    this.openPrompts.delete(promptKey(taskId, tabId))
     const tabs = this.tabActivity.get(taskId)
     const entry = tabs?.get(tabId)
     const lineage = this.tabLineage.get(taskId)
@@ -322,6 +335,7 @@ export class DaemonActivityRegistry {
     const prev = tabs.get(tabId)
     if (prev?.hook && (prev.hook.programAt ?? prev.hook.at) > at) return
     if (prev?.hook?.lapse) clearTimeout(prev.hook.lapse)
+    this.openPrompts.delete(promptKey(taskId, tabId))
     const detail: EngineActivityDetail = {
       exit: {
         ...(exit.code !== undefined ? { code: exit.code } : {}),
@@ -374,6 +388,7 @@ export class DaemonActivityRegistry {
     this.tabLineage.delete(taskId)
     if (tabs) {
       for (const [tabId, tabEntry] of tabs) {
+        this.openPrompts.delete(promptKey(taskId, tabId))
         if (tabEntry.hook?.lapse) clearTimeout(tabEntry.hook.lapse)
         this.bus.publish("engine-state", { taskId, tabId, state: "idle", at: this.now() })
       }

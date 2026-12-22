@@ -24,8 +24,10 @@ export interface BackgroundRow {
   readonly exitCode?: number
 }
 
+export type LoggedCommand = BackgroundCommand & { readonly outputPath: string }
+
 export interface BackgroundDeps {
-  commands(api: BridgeApi, taskId: string): Promise<readonly BackgroundCommand[]>
+  commands(api: BridgeApi, taskId: string): Promise<readonly LoggedCommand[]>
   holders(paths: readonly string[]): Promise<ReadonlyMap<string, readonly Holder[]> | null>
   mtime(path: string): Promise<number | null>
   tail(path: string): Promise<{ text: string; truncated: boolean }>
@@ -35,11 +37,12 @@ export interface BackgroundDeps {
   readonly ownGroup: number
 }
 
-async function sessionCommands(api: BridgeApi, id: string): Promise<readonly BackgroundCommand[]> {
+async function sessionCommands(api: BridgeApi, id: string): Promise<readonly LoggedCommand[]> {
   if (api.machineOf?.(id) !== undefined) return []
   const task = (await api.rpc<{ task: SerializedTask }>("task.get", { taskId: id })).task
   const tab = canonicalEngineTab(readTabsSnapshot(id)?.tabs ?? [])
-  return tabCommands(task, tab?.kind === "engine" ? tab : undefined)
+  const commands = await tabCommands(task, tab?.kind === "engine" ? tab : undefined)
+  return (commands ?? []).filter((command): command is LoggedCommand => command.outputPath !== undefined)
 }
 
 async function readTail(path: string): Promise<{ text: string; truncated: boolean }> {
@@ -85,7 +88,7 @@ const real = (path: string): Promise<string> => realpath(path).catch(() => path)
 export function backgroundOps(deps: BackgroundDeps = realDeps): OpTable {
   const stoppedHere = new Set<string>()
 
-  async function one(api: BridgeApi, args: Readonly<Record<string, unknown>>): Promise<BackgroundCommand> {
+  async function one(api: BridgeApi, args: Readonly<Record<string, unknown>>): Promise<LoggedCommand> {
     const id = text(args, "id", 64)
     if (!ID.test(id)) throw new BridgeError("BAD_ARGS", "id is not a background command id")
     const cmd = (await deps.commands(api, taskId(args))).find((c) => c.id === id)

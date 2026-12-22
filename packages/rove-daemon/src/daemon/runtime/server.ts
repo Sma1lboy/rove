@@ -24,6 +24,7 @@ import { PromptBroker } from "../stores/prompt-broker.ts"
 import { PromptQueue } from "../stores/prompt-queue.ts"
 import { closeDaemonStores, initDaemonStores } from "../stores/stores.ts"
 import { TabCloseBroker } from "../stores/tab-close-broker.ts"
+import { WorkerStops } from "../stores/worker-stops.ts"
 import { createDirectLink } from "../tasks/direct-link.ts"
 import { type ClientState, broadcast } from "./client-connection.ts"
 import { DaemonEventBus } from "./event-bus.ts"
@@ -272,6 +273,8 @@ async function startOwnedServer(
     (taskId, tabId) => rowStatus.answeredAt(taskId, tabId),
   )
   resources.defer(() => promptQueue.close())
+  const workerStops = new WorkerStops(bus, () => handlerContext(0), startedAt.getTime())
+  resources.defer(() => workerStops.close())
 
   await bindAndArmDaemonSocket({
     server,

@@ -20,13 +20,14 @@ export interface EngineTab {
 
 export type CommandOwner = TranscriptOrigin & { readonly worktreePath?: string | null; readonly vendor?: VendorId }
 
-export async function tabCommands(task: CommandOwner, tab?: EngineTab): Promise<readonly BackgroundCommand[]> {
+export async function tabCommands(task: CommandOwner, tab?: EngineTab): Promise<readonly BackgroundCommand[] | null> {
   const worktree = task.worktreePath
-  if (!worktree || isRemoteWorkspace(worktree)) return []
+  if (!worktree) return []
+  if (isRemoteWorkspace(worktree)) return null
   const vendor = (tab?.vendor ?? task.vendor) as VendorId | undefined
   if (!vendor) return []
   const entry = protocolEntry(vendor)
-  if (!entry.backgroundCommands) return []
+  if (!entry.backgroundCommands) return null
   const session = tab?.sessionId ?? (await taskSessionId(entry.history, worktree, task, tab?.id))
   return session ? entry.backgroundCommands(await entry.history.readHistory(session)) : []
 }
@@ -55,11 +56,15 @@ export function fileHolders(paths: readonly string[]): Promise<Map<string, Holde
   })
 }
 
-export async function commandsRunning(task: CommandOwner, tabs: readonly EngineTab[]): Promise<boolean> {
+export async function commandsRunning(task: CommandOwner, tabs: readonly EngineTab[]): Promise<boolean | "unknown"> {
   const all = await Promise.all(tabs.map((tab) => tabCommands(task, tab)))
-  const open = all.flat().filter((command) => command.status === "running")
-  if (open.length === 0) return false
-  const paths = await Promise.all(open.map(({ outputPath }) => realpath(outputPath).catch(() => outputPath)))
-  const held = await fileHolders(paths)
-  return !held || paths.some((path) => held.has(path))
+  const open = all.flatMap((commands) => commands ?? []).filter((command) => command.status === "running")
+  const files = open.flatMap(({ outputPath }) => outputPath ?? [])
+  if (files.length < open.length) return true
+  if (files.length > 0) {
+    const paths = await Promise.all(files.map((path) => realpath(path).catch(() => path)))
+    const held = await fileHolders(paths)
+    if (!held || paths.some((path) => held.has(path))) return true
+  }
+  return all.includes(null) ? "unknown" : false
 }
