@@ -136,6 +136,14 @@ describe("readBranchSignals with a recorded baseRef", () => {
     expect(guessed.ahead).toBe(2)
   })
 
+  it("counts both sides when the base moved on", () => {
+    const repo = makeForkedRepo()
+    git(repo, "checkout", "-q", "main")
+    for (const n of [1, 2, 3]) git(repo, "commit", "-q", "--allow-empty", "-m", `base ${n}`)
+    git(repo, "checkout", "-q", "rove/task")
+    expect(readBranchSignals(repo)).toMatchObject({ baseRef: "main", ahead: 2, behind: 3 })
+  })
+
   it("falls back to the guess when the recorded ref no longer resolves", () => {
     const repo = makeForkedRepo()
     const signals = readBranchSignals(repo, "deleted-branch")
