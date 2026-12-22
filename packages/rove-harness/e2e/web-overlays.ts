@@ -372,6 +372,32 @@ async function gateLook(page: Page) {
   step("phone: an approval card's Change look opens the same sheet as New bot, not a grid inside the card")
 }
 
+async function issueSheet(page: Page) {
+  await page.addInitScript(() => {
+    const sent: string[] = []
+    Reflect.set(window, "__starts", sent)
+    const parse = JSON.parse
+    JSON.parse = function (text: string, reviver?: (k: string, v: unknown) => unknown) {
+      const v = parse.call(this, text, reviver)
+      if (v && v.op === "workitem.start") sent.push(String(v.args?.number))
+      return v
+    }
+  })
+  await page.goto(`${origin}/demo.html?bots`)
+  await page.getByRole("button", { name: /^More/ }).tap()
+  await page.getByRole("button", { name: "Issues", exact: true }).tap()
+  const title = "Refund webhook retries forever on 410"
+  await page.getByText(title).tap()
+  const sheet = page.locator("dialog[aria-modal=true]").filter({ has: page.locator("[data-issue-sheet]") })
+  await expect(sheet.getByRole("heading", { name: title })).toBeVisible()
+  expect(await page.evaluate(() => Reflect.get(window, "__starts"))).toEqual([])
+  await sheet.getByRole("button", { name: "Start work" }).tap()
+  await expect(sheet).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "__starts"))).toEqual(["214"])
+  await expect(page.getByText(`Created ${title}`)).toBeVisible()
+  step("phone: tapping an issue opens its sheet; only Start work there starts it, and the notice names it")
+}
+
 async function menuInPopover(page: Page) {
   await page.goto(`${origin}/demo.html?bots`)
   const field = (name: string) => page.locator(`form [data-field="${name}"]`)
@@ -438,6 +464,7 @@ try {
     [sheetPull, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [confirmLast, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [botSetup, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
+    [issueSheet, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [gateLook, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [newBotFoot, { viewport: { width: 390, height: 600 }, hasTouch: true, isMobile: true }],
   ] as const) {

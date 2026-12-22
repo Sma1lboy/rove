@@ -19,6 +19,7 @@ import {
 import { SourceSwitch } from "../rail/source-switch.tsx"
 import { ReviewQueueView } from "../review/review-queue-view.tsx"
 import { issuesSource } from "../review/review-queue.ts"
+import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { page, toast } from "../ui.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
@@ -33,6 +34,7 @@ import {
   pgRowClass,
   pgRowNameClass,
 } from "../ui/shell/page.ts"
+import { IssueSheet } from "./issue-sheet.tsx"
 
 const LIMIT = 30
 const ISSUES_FRESH_MS = 15_000
@@ -99,6 +101,8 @@ function IssueList({ model }: { model: AppModel }) {
   const [cursor, setCursor] = useState(0)
   const [starting, setStarting] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  const [peek, setPeek] = useState<number | null>(null)
+  const narrow = useNarrow()
   const root = usePageFocus()
   const refresh = useRef(false)
 
@@ -171,9 +175,12 @@ function IssueList({ model }: { model: AppModel }) {
     model.select(taskId)
   }
 
-  const startSelected = async () => {
+  const startSelected = () => {
     const item = rows[at]
-    if (!item || !repo || starting) return
+    if (item) void start(item)
+  }
+  const start = async (item: WorkItem) => {
+    if (!repo || starting) return
     const linked = links[item.number]
     if (linked) {
       setNotice(fill(copy.openingLinked, { title: titleOf(linked) }))
@@ -183,12 +190,12 @@ function IssueList({ model }: { model: AppModel }) {
     setStarting(true)
     setNotice(fill(copy.starting, { number: item.number }))
     try {
-      const res = await c.request<{ started: boolean; taskId: string; title: string }>("workitem.start", {
+      const res = await c.request<{ started: boolean; taskId: string; title?: string }>("workitem.start", {
         repo,
         number: item.number,
       })
       if (res.started) openTask(res.taskId)
-      else setNotice(fill(copy.startedNoEngine, { title: res.title }))
+      else setNotice(fill(copy.startedNoEngine, { title: res.title ?? item.title }))
     } catch (err) {
       toast(fill(copy.startFailed, { number: item.number, error: errorMessage(err) }), "error")
     } finally {
@@ -226,7 +233,7 @@ function IssueList({ model }: { model: AppModel }) {
         setReloadTick((n) => n + 1)
         return true
       case "Enter":
-        void startSelected()
+        startSelected()
         return true
       default:
         return false
@@ -234,6 +241,11 @@ function IssueList({ model }: { model: AppModel }) {
   })
 
   const now = Date.now()
+  const age = (item: WorkItem) => {
+    const updated = Date.parse(item.updatedAt)
+    return Number.isFinite(updated) ? relativeAge(updated, now) : ""
+  }
+  const peeked = narrow ? rows.find((item) => item.number === peek) : undefined
   const body = (
     <>
       {error || items === null ? (
@@ -265,7 +277,13 @@ function IssueList({ model }: { model: AppModel }) {
                 key={item.number}
                 data-row={index}
                 className={pgRowClass(index === at)}
-                onClick={() => (index === at ? void startSelected() : setCursor(index))}
+                onClick={() => {
+                  if (narrow) {
+                    setCursor(index)
+                    setPeek(item.number)
+                  } else if (index === at) startSelected()
+                  else setCursor(index)
+                }}
               >
                 <span className={PG_ROW_LINE}>
                   <span className={pgRowNameClass(false)}>{item.title}</span>
@@ -283,6 +301,15 @@ function IssueList({ model }: { model: AppModel }) {
         </div>
       )}
       {notice && <p className={`text-muted-foreground ${PG_NOTICE}`}>{notice}</p>}
+      {peeked && (
+        <IssueSheet
+          item={{ ...peeked, age: age(peeked) }}
+          linked={links[peeked.number] ? titleOf(links[peeked.number]) : null}
+          busy={starting}
+          onGo={() => void start(peeked)}
+          onClose={() => setPeek(null)}
+        />
+      )}
     </>
   )
   return (
