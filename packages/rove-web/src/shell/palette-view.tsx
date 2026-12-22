@@ -14,7 +14,6 @@ import { e2bReady, useMachines } from "../machines/machines-view.tsx"
 import type { AppModel } from "../model.ts"
 import { projectName } from "../rail/rail.ts"
 import { type IssuesSource, issuesSource } from "../review/review-queue.ts"
-import { archiveFlow } from "../sessions/archive/archive-flow.tsx"
 import { useStore } from "../store.ts"
 import { composing } from "../terminal/composer/ime.ts"
 import { openTranscriptAt } from "../transcript/transcript-focus.ts"
@@ -248,7 +247,6 @@ function PaletteDialog({
       openPage(entry.id)
       return
     }
-    if (entry.kind === "task" && entry.task.archived) void archiveFlow(model, entry.task)
     if (entry.kind === "task") model.select(entry.task.id)
     else model.select(entry.hit.taskId, entry.hit.tabId ?? null)
     enterWorkspace()

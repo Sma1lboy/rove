@@ -17,7 +17,7 @@ Hover a workspace name and click **Group and sort**. The choice applies to that 
 
 Rows drag only in **Manual** sort. The new order shows in every client.
 
-A collapsed group still lists its sessions that are not idle. Turn that off with **Collapsed groups show active sessions** in the same settings.
+A collapsed group still lists its sessions that are not idle, and a pinned session while one of its children is open or not idle. Turn that off with **Collapsed groups show active sessions** in the same settings.
 
 ## Work on several sessions at once
 
@@ -34,7 +34,7 @@ Archiving hides a session and ends its terminals. Its files, branch and conversa
 
 Click a workspace name to open its **Sessions** page. **Active** has a **Select** button for archiving many at once. Ticking a session ticks its children too. Sessions that are working, waiting on you, holding a queued message or running a background command are skipped, with the reason next to them. When some sessions have a merged pull request and nothing newer in their worktree, an **N merged** button ticks all of those. Archiving stops their terminals and keeps files, branches and conversations; **Undo** in the message that follows brings back exactly the sessions it took, and puts children you kept back under their parent. **Archived** has **Unarchive**, which also brings back the session's children. For all workspaces, open **Session archive** from the command palette.
 
-The search box on that page, the sidebar filter and the command palette all find a session by title, branch or pull request: type `420`, `#420` or paste the pull request's link. The page and the palette also search what was said. Sending a message in an archived session unarchives it, reopens its agent and delivers the message.
+The search box on that page, the sidebar filter and the command palette all find a session by title, branch or pull request: type `420`, `#420` or paste the pull request's link. The page and the palette also search what was said. Picking an archived session in the palette opens it to read; **Unarchive** there brings it back. Sending a message in an archived session unarchives it, reopens its agent and delivers the message.
 
 ## Change the marks
 

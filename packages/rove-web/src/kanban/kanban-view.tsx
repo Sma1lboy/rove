@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { fill, projectLabel, useCopy, usePageFocus, useReload, useSelectedRepo } from "../mods/pages-kit.ts"
+import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { toast } from "../ui.ts"
 import { Pending, SectionPending } from "../ui/controls/stale.tsx"
@@ -45,6 +46,7 @@ export function KanbanView({ model }: { model: AppModel }) {
   const [activeRepo, setActiveRepo] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const root = usePageFocus()
+  const phone = useNarrow()
   const [narrow, setNarrow] = useState(false)
   useEffect(() => {
     const el = root.current
@@ -172,7 +174,7 @@ export function KanbanView({ model }: { model: AppModel }) {
             column={col.key}
             selected={issue.id === selectedId}
             badge={badgeOf(issue, col.key)}
-            onSelect={() => setSelectedId(issue.id)}
+            onSelect={() => (phone ? openDetail(issue) : setSelectedId(issue.id))}
             onOpen={() => openDetail(issue)}
             onMenu={(x, y) => openMenuFor(issue, x, y)}
           />

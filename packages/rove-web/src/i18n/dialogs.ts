@@ -205,7 +205,7 @@ export const en = {
   },
   search: {
     tasks: "Sessions",
-    archived: "{repo} · archived, pick to unarchive",
+    archived: "{repo} · archived",
     commands: "Commands",
     inConversations: "In conversations",
     searching: "Searching…",
@@ -454,7 +454,7 @@ export const zh: typeof en = {
   },
   search: {
     tasks: "会话",
-    archived: "{repo} · 已归档，选中即恢复",
+    archived: "{repo} · 已归档",
     commands: "命令",
     inConversations: "在对话里",
     searching: "搜索中…",
