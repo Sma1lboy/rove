@@ -297,7 +297,7 @@ export function PhoneTabBar({ label, tabs }: { label: string; tabs: readonly Pho
           data-tab={tab.id}
           onClick={(event) => {
             haptic()
-            playTabIcon(event.currentTarget.querySelector("svg"), tab.icon)
+            if (event.nativeEvent.isTrusted) playTabIcon(event.currentTarget.querySelector("svg"), tab.icon)
             setPressed(i)
             afterPillPainted(() => {
               setPressed(null)

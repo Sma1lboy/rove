@@ -33,6 +33,46 @@ const top = (page: Page, css: string) =>
 const keys = (page: Page) => page.locator(".term-keys").filter({ visible: true })
 const field = (page: Page, name: string) => page.locator(`form [data-field="${name}"]`)
 
+interface Play {
+  id: string
+  wrong: string
+}
+const plays = (page: Page) => page.evaluate(() => Reflect.get(window, "tabPlays") as Play[])
+const watchPlays = () => {
+  const seen: Play[] = []
+  Reflect.set(window, "tabPlays", seen)
+  const inspect = (copy: HTMLElement) => {
+    const button = copy.closest("[data-tab]") as HTMLElement
+    const icon = button.querySelector("svg") as SVGSVGElement
+    const badge = copy.nextElementSibling
+    const paths = [...copy.querySelectorAll("path")]
+    const drawn = new Set(paths.map((path) => path.getAttribute("d")))
+    const runs = copy.getAnimations({ subtree: true })
+    const poses = new Set<string>()
+    const spots = new Set([JSON.stringify(badge?.getBoundingClientRect())])
+    for (const at of [0, 90, 180, 270, 360]) {
+      for (const run of runs) run.currentTime = at
+      poses.add([copy, ...copy.querySelectorAll("span")].map((el) => getComputedStyle(el).transform).join())
+      spots.add(JSON.stringify(badge?.getBoundingClientRect()))
+    }
+    for (const run of runs) run.currentTime = 0
+    const [from, to] = [icon, copy].map((el) => el.getBoundingClientRect())
+    const wrong = [
+      [...icon.children].some((path) => !drawn.has(path.getAttribute("d"))) && "part of it is missing",
+      paths.some((path) => getComputedStyle(path).visibility !== "visible") && "the moving copy is hidden",
+      getComputedStyle(icon).visibility !== "hidden" && "it shows twice",
+      Math.abs(from.left - to.left) + Math.abs(from.top - to.top) > 0.5 && "it jumps when it starts",
+      poses.size < 4 && `only ${poses.size} poses`,
+      spots.size > 1 && "its badge moves",
+    ].filter(Boolean)
+    seen.push({ id: button.dataset.tab ?? "", wrong: wrong.join(", ") })
+  }
+  new MutationObserver((changes) => {
+    for (const { addedNodes } of changes)
+      for (const node of addedNodes) if (node instanceof HTMLElement && node.dataset.tabPlay) inspect(node)
+  }).observe(document, { childList: true, subtree: true })
+}
+
 const status = (page: Page, kind: string) =>
   page.evaluate((kind) => {
     const demo = Reflect.get(window, "__roveDemo")
@@ -48,6 +88,7 @@ try {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
   const page = await context.newPage()
   page.setDefaultTimeout(STEP_MS)
+  await page.addInitScript(watchPlays)
   await page.goto(`${origin}/demo.html?bots`)
   await page.getByText("payments-api").first().waitFor()
 
@@ -58,39 +99,22 @@ try {
     const captions = await page.locator("[data-phone-tabs] [data-tab]").evaluateAll((all) => all.map((el) => (el as HTMLElement).innerText.split("\n").at(-1)))
     check(captions.join() === "Sessions,Bots,New,Inbox,More", `the tabs are not named: ${captions}`)
 
-    check(!(await page.locator("[data-tab-play]").count()), "a tab icon plays without a tap")
-    const plays = await page.evaluate(async () => {
-      const bad: string[] = []
-      for (const id of ["sessions", "sessions", "bots", "new", "inbox", "more"]) {
-        const button = document.querySelector(`[data-phone-tabs] [data-tab="${id}"]`) as HTMLElement
-        const icon = button.querySelector("svg") as SVGSVGElement
-        const badge = icon.nextElementSibling
-        const at = badge?.getBoundingClientRect().left
-        button.click()
-        button.click()
-        const copies = button.querySelectorAll("[data-tab-play]")
-        const drawn = new Set([...copies].flatMap((copy) => [...copy.querySelectorAll("path")].map((path) => path.getAttribute("d"))))
-        if (copies.length !== 1) bad.push(`${id}: ${copies.length} copies after a double tap`)
-        if ([...icon.children].some((path) => !drawn.has(path.getAttribute("d")))) bad.push(`${id}: part of the icon is missing`)
-        const boxes = new Set<string>()
-        const t0 = performance.now()
-        while (button.querySelector("[data-tab-play]") && performance.now() - t0 < 2000) {
-          const moving = [...button.querySelectorAll("[data-tab-play], [data-tab-play] span")]
-          boxes.add(moving.map((el) => getComputedStyle(el).transform).join())
-          await new Promise((r) => requestAnimationFrame(r))
-        }
-        if (boxes.size < 5) bad.push(`${id}: ${boxes.size} frames`)
-        if (icon.style.visibility || button.querySelector("[data-tab-play]")) bad.push(`${id}: the icon did not come back`)
-        if (badge?.getBoundingClientRect().left !== at) bad.push(`${id}: the badge moved`)
-      }
-      return bad
-    })
-    check(!plays.length, `tab icons: ${plays.join("; ")}`)
+    check((await plays(page)).length === 0, "a tab icon plays without a tap")
+    for (const id of ["sessions", "bots", "new", "inbox", "more"]) {
+      await tab(page, id).click()
+      const play = (await plays(page)).at(-1)
+      check(play?.id === id && !play.wrong, `the ${id} icon: ${play?.id === id ? play.wrong : "did not play"}`)
+    }
+    await tab(page, "sessions").dblclick()
+    await page.locator("[data-tab-play]").first().waitFor({ state: "detached" })
+    const hidden = await page.locator("[data-phone-tabs] svg").evaluateAll((all) => all.filter((el) => getComputedStyle(el).visibility === "hidden").length)
+    check(!hidden, "a tab icon stays hidden after it played")
+    const before = (await plays(page)).length
+    await tab(page, "bots").evaluate((el) => (el as HTMLElement).click())
     await page.emulateMedia({ reducedMotion: "reduce" })
-    await tab(page, "bots").click()
-    check(!(await page.locator("[data-tab-play]").count()), "a tab icon plays with reduced motion")
-    await page.emulateMedia({ reducedMotion: "no-preference" })
     await tab(page, "sessions").click()
+    check((await plays(page)).length === before, "a tab icon plays when the app moves by itself, or with reduced motion")
+    await page.emulateMedia({ reducedMotion: "no-preference" })
     await page.getByText("payments-api").first().waitFor()
 
     const slide = await page.evaluate(async () => {

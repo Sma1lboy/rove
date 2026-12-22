@@ -121,7 +121,7 @@ const PLAYS: Partial<Record<IconName, Layer>> = {
 
 function build(icon: SVGSVGElement, layer: Layer): HTMLElement {
   const box = document.createElement("span")
-  box.className = "absolute inset-0"
+  box.className = "pointer-events-none absolute inset-0"
   if (layer.origin) box.style.transformOrigin = layer.origin
   if (layer.clip) box.style.clipPath = layer.clip
   if (layer.paths || layer.draw) {
@@ -134,7 +134,7 @@ function build(icon: SVGSVGElement, layer: Layer): HTMLElement {
       path.setAttribute("fill", "var(--color-background)")
     }
   }
-  if (layer.keys) box.animate(layer.keys, RUN_MS)
+  if (layer.keys) box.animate(layer.keys, { duration: RUN_MS, fill: "forwards" })
   box.append(...(layer.kids ?? []).map((kid) => build(icon, kid)))
   return box
 }

@@ -17,7 +17,7 @@ Every way the screen can move between its states raises one of the four question
 
 - **It starts where the cause is.** The origin of the motion is the control that was pressed or the edge the thing lives on, not the centre of the screen.
 - **It is short.** 100 to 200 ms for a control or a fold, up to 300 ms for a sheet or a bar that travels far. The person is waiting to do the next thing. Leaving is faster than arriving.
-- **It slows into place.** Use `ease-snap` or an ease-out curve for things that arrive, ease-in for things that leave. Linear motion reads as mechanical, and a bounce reads as a toy. One exception, asked for by the owner on 2026-12-21: the phone tab bar's five icons each play one short action when tapped (`packages/rove-web/src/ui/phone/tab-motion.ts`). It stops at those icons.
+- **It slows into place.** Use `ease-snap` or an ease-out curve for things that arrive, ease-in for things that leave. Linear motion reads as mechanical, and a bounce reads as a toy. One exception, asked for by the owner on 2026-12-21: the phone tab bar's five icons each play one action of about 460 ms when tapped, longer than the limit above and with a little overshoot (`packages/rove-web/src/ui/phone/tab-motion.ts`). It stops at those icons.
 - **It can be interrupted.** Use CSS transitions between states for anything that can be toggled quickly, so a second press turns it round from where it is. Keyframe animations are for things that arrive once.
 - **Only what changed moves.** A switch moves its thumb. It does not also fade the page.
 - **It names its properties.** `transition-all` is refused by the web UI gate. Animate `opacity`, `transform`, `scale`, `translate`, `filter`, colours, and `grid-template-rows` for height.

@@ -290,9 +290,11 @@ const shapeOf = (svg: SVGSVGElement): Shape | null =>
 function useMorphFromLast(name: IconName) {
   const ref = useRef<SVGSVGElement>(null)
   const last = useRef<Shape | null | undefined>(undefined)
+  const drawn = useRef<IconName | null>(null)
   useLayoutEffect(() => {
     const svg = ref.current
-    if (!svg) return
+    if (!svg || drawn.current === name) return
+    drawn.current = name
     const from = last.current
     const to = shapeOf(svg)
     last.current = to
