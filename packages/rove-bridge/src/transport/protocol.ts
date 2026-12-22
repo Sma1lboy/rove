@@ -108,7 +108,13 @@ export type TaskGroup = "waiting-on-you" | "landing" | "ready-for-review" | "wor
 export type PrChipKind = "conflict" | "failing" | "passing"
 
 export type RowChanges =
-  | { readonly added: number; readonly deleted: number; readonly ahead?: number; readonly behind?: number }
+  | {
+      readonly added: number
+      readonly deleted: number
+      readonly ahead?: number
+      readonly behind?: number
+      readonly head?: string
+    }
   | { readonly unreadable: true }
 
 export interface RowTokenChip {
@@ -128,6 +134,9 @@ export interface TaskRowPr {
   readonly checkState: string
   readonly reviewDecision?: string
   readonly mergeable?: string
+  readonly mergeState?: string
+  readonly baseRef?: string
+  readonly headSha?: string
 }
 
 export interface BotSaid {

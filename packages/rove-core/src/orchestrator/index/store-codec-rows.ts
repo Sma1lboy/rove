@@ -280,6 +280,7 @@ function coercePRStatus(value: unknown): TaskPRStatus | undefined {
     ...(typeof v.baseRef === "string" ? { baseRef: v.baseRef } : {}),
     ...(typeof v.reviewDecision === "string" ? { reviewDecision: v.reviewDecision } : {}),
     ...(typeof v.mergeable === "string" ? { mergeable: v.mergeable } : {}),
+    ...(typeof v.mergeState === "string" ? { mergeState: v.mergeState } : {}),
     ...(typeof v.headSha === "string" ? { headSha: v.headSha } : {}),
     ...(typeof v.lastCheckedAt === "string" ? { lastCheckedAt: v.lastCheckedAt } : {}),
     ...(typeof v.lastError === "string" ? { lastError: v.lastError } : {}),

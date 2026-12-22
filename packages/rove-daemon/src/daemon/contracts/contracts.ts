@@ -117,6 +117,7 @@ export interface TaskPRStatus {
   readonly baseRef?: string
   readonly reviewDecision?: string
   readonly mergeable?: string
+  readonly mergeState?: string
   readonly headSha?: string
   readonly lastCheckedAt?: string
   readonly lastError?: string
@@ -391,4 +392,5 @@ export interface WorktreeChanges {
   readonly deleted: number
   readonly behind?: number
   readonly ahead?: number
+  readonly head?: string
 }

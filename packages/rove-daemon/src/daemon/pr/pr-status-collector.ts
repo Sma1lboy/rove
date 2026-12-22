@@ -52,7 +52,7 @@ export function isPrPollable(task: Task): boolean {
   return isRepoPollable(task, task)
 }
 
-function isRepoPollable(task: Task, view: { repo: string; branch: string; worktreePath?: string }): boolean {
+export function isRepoPollable(task: Task, view: { repo: string; branch: string; worktreePath?: string }): boolean {
   if (!workspaceCapabilities(task).ownsBranch) return false
   if (!view.branch || !view.worktreePath) return false
   if (view.repo.startsWith("ssh://") || view.worktreePath.startsWith("ssh://")) return false
@@ -109,7 +109,7 @@ interface DuePollItem {
   readonly resting: boolean
 }
 
-function prOpen(pr: { readonly lifecycle?: string } | undefined): boolean {
+export function prOpen(pr: { readonly lifecycle?: string } | undefined): boolean {
   return pr !== undefined && pr.lifecycle !== "merged" && pr.lifecycle !== "closed"
 }
 

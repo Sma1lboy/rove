@@ -7,7 +7,9 @@ Landing merges a tracked session's branch (`--no-ff`) into the branch currently 
 1. Ensure the base checkout is on the target branch with a clean working tree.
 2. Select the worktree and press `l`, then confirm. In the web client, **Land into base branch** is also in **Files**, **Diff** and the session's right-click menu.
 
-The confirmation says how many commits are merged and where, and whether the worktree will be removed or why it stays. If the session has an open pull request, it says that landing merges locally and leaves the pull request open.
+The confirmation says how many commits are merged and where, and whether the worktree will be removed or why it stays. Rove asks GitHub about the branch before it shows the confirmation. If there is an open pull request, it says that landing merges locally and leaves the pull request open. If the pull request is already merged, it says how many commits came after it. If GitHub cannot be reached, it says that a pull request may exist.
+
+Once the pull request is merged and the worktree has nothing newer, the session's menu in the web client no longer lists **Land into base branch**. **Archive** is the next step.
 
 Rove refuses if the worktree is untracked, the base is dirty or detached, or the branch has no commits ahead. It checks for conflicts before asking. The web client offers the next step in the same dialog:
 

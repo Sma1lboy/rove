@@ -189,6 +189,8 @@ export type DaemonRequestName =
   | "workitem.list"
   | "workitem.start"
   | "session.deliver"
+  | "pr.check"
+  | "pr.merge"
   | "pr.failingChecks"
   | "pr.rerunFailedChecks"
   | "pr.reviewComments"
@@ -247,6 +249,7 @@ export const BLOCKING_RPCS: ReadonlySet<DaemonRequestName> = new Set<DaemonReque
   "automation.emitEvent",
   "task.startScheduledNow",
   "task.resumeQuota",
+  "pr.merge",
   "pr.rerunFailedChecks",
   "pr.reviewComments",
   "task.ensureWorktree",

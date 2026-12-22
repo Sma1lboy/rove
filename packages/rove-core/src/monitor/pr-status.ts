@@ -5,7 +5,7 @@ import type { PrViewErrorKind } from "@sma1lboy/rove-daemon/daemon/pr/pr-status-
 export type { PrViewErrorKind }
 
 export const GH_PR_VIEW_FIELDS =
-  "number,url,title,state,baseRefName,headRefOid,reviewDecision,mergeable,statusCheckRollup,additions,deletions"
+  "number,url,title,state,baseRefName,headRefOid,reviewDecision,mergeable,mergeStateStatus,statusCheckRollup,additions,deletions"
 
 export interface GhCheckEntry {
   readonly __typename?: string
@@ -23,6 +23,7 @@ export interface GhPrView {
   readonly headRefOid?: string
   readonly reviewDecision?: string
   readonly mergeable?: string
+  readonly mergeStateStatus?: string
   readonly statusCheckRollup?: readonly GhCheckEntry[]
   readonly additions?: number
   readonly deletions?: number
@@ -90,6 +91,7 @@ export function mapGhPrView(view: GhPrView | null | undefined, at: string): Task
     baseRef: view.baseRefName,
     reviewDecision: view.reviewDecision || undefined,
     mergeable: view.mergeable || undefined,
+    ...(view.mergeStateStatus ? { mergeState: view.mergeStateStatus } : {}),
     ...(view.headRefOid ? { headSha: view.headRefOid } : {}),
     lastCheckedAt: at,
   }
@@ -110,6 +112,7 @@ export function samePrStatus(a: TaskPRStatus | undefined, b: TaskPRStatus | unde
     a.baseRef === b.baseRef &&
     a.reviewDecision === b.reviewDecision &&
     a.mergeable === b.mergeable &&
+    a.mergeState === b.mergeState &&
     a.headSha === b.headSha
   )
 }

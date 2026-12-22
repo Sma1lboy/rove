@@ -53,6 +53,12 @@ test.each([
   [{ ahead: 0, refusal: "EMPTY_BRANCH_DIRTY_WORKTREE", landed: true, dirtyFiles: ["d.ts"] }, "d.ts", "commit"],
   [{ refusal: "MAIN_CHECKOUT_DIRTY", baseDir: "/repo", dirtyFiles: ["c.ts"] }, "/repo", "task.landPreflight"],
   [{ ahead: 0, refusal: "EMPTY_BRANCH", landed: true }, "main", "task.archive"],
+  [{ prs: [{ state: "merged", number: 9, newCommits: 0 }] }, "#9", "task.archive"],
+  [
+    { prs: [{ state: "merged", number: 9, newCommits: 0 }], keeps: { why: "uncommitted", files: ["e.ts"] } },
+    "e.ts",
+    "commit",
+  ],
 ])("a branch that cannot land says why and its button does the next step: %o", async (preflight, names, next) => {
   const { model, task, calls } = setup(preflight)
   await landFlow(model, task)
@@ -83,8 +89,8 @@ test("the confirm names what stays, and an open PR, and says so only when it is 
   expect(open().body).toContain("then remove this worktree")
   expect(open().body).not.toContain("PR")
   const kept = setup(
-    { keeps: { why: "uncommitted", files: ["n.md"] } },
-    { pr: { number: 7, lifecycle: "open", checkState: "passing" } },
+    { keeps: { why: "uncommitted", files: ["n.md"] }, prs: [{ state: "open", number: 7 }] },
+    {},
     { landedOn: "main", commit: "abcdef123", worktree: { removed: false, reason: "DIRTY" } },
   )
   await landFlow(kept.model, kept.task)

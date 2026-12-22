@@ -58,7 +58,7 @@ export async function landFlow(
   landingTasks.add(task.id)
   let probe: LandPreflight
   try {
-    probe = await model.client.request<LandPreflight>("task.landPreflight", { taskId: task.id })
+    probe = await model.client.request<LandPreflight>("task.landPreflight", { taskId: task.id, prs: true })
   } catch (err) {
     toast(tc("worktrees", "land.failed", { error: errorText(err) }), "error")
     return
@@ -70,14 +70,12 @@ export async function landFlow(
   if (next) return offerNext(model, task, next, () => landFlow(model, task, onLanded, extras))
   if (probe.refusal) return toast(landRefusalText(landText, { ...probe, refusal: probe.refusal }, branch), "error")
   const row = model.tasks.get()?.tasks.find((row) => row.id === task.id)
-  const prOpen = row?.pr?.lifecycle === "open" || row?.pr?.lifecycle === "ready_to_merge"
   const unchecked = openTodos(row ?? {}).length
   const box = (
     <ConfirmDialog
       title={tc("worktrees", "land.confirmTitle")}
       body={[
         landConfirmText(landText, probe, branch),
-        ...(prOpen ? [t("land.prOpen", { number: row.pr?.number ?? "?" })] : []),
         ...(unchecked > 0 ? [t("files.landTodos", { count: unchecked })] : []),
         ...(extras.notes ?? []),
       ].join("\n\n")}

@@ -19,6 +19,7 @@ import { logDaemonError, logDaemonInfo } from "../infra/crash-log.ts"
 import type { GraphicsImageIds } from "../infra/graphics-ids.ts"
 import { writeTextAtomic } from "../infra/json-file.ts"
 import { defaultPtyHostPidPath, defaultPtyHostSocketPath, endpointPathFor } from "../infra/paths.ts"
+import { prSettledInto } from "../pr/pr-now.ts"
 import { aliasedKeys, ptyScopeFor } from "../pty/pty-alias.ts"
 import { type PtyOwnerResolver, startPtyExitWatch } from "../pty/pty-exit-watch.ts"
 import type { PtyLiveHold } from "../pty/pty-live-hold.ts"
@@ -347,8 +348,7 @@ function wireTaskSnapshotAndCollectors(deps: {
         ownerOf: deps.ownerOf,
         turns: stores.openTurns,
         tabsOf: (taskId) => stores.tabs.get(taskId).state,
-        onPrSettled: (taskId, justNow) =>
-          void stores.outcomes.settle(taskId, { justNow }).catch((err) => logDaemonError("task-outcomes-settle", err)),
+        onPrSettled: prSettledInto(stores.outcomes),
         onLiveEngine(taskId, tabId, vendor) {
           rowStatus.setEngine(taskId, tabId, vendor)
           if (vendor) recordLaunch(taskId, tabId, vendor)
