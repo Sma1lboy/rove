@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
-import type { AppModel } from "../model.ts"
+import type { AppModel } from "../../model.ts"
+import { keepEntry, keptEntries } from "../kept.ts"
 import type { ContextMeter } from "./context-view.tsx"
-import { keepEntry, keptEntries } from "./kept.ts"
 
 const KEPT_KEY = "rove.web.context"
 const KEPT_METERS = 12

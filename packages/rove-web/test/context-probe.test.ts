@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test"
 import type { AppModel } from "../src/model.ts"
-import { detailed, losesBreakdown, probedMeter } from "../src/transcript/context-percent.ts"
-import type { ContextMeter } from "../src/transcript/context-view.tsx"
+import { detailed, losesBreakdown, probedMeter } from "../src/transcript/context/context-percent.ts"
+import type { ContextMeter } from "../src/transcript/context/context-view.tsx"
 
 const bare: ContextMeter = {
   percent: 5,

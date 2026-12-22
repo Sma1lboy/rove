@@ -21,7 +21,7 @@ import {
   pickerItems,
   pickerTrigger,
 } from "./chat-picker.ts"
-import { ContextRingChip } from "./context-popover.tsx"
+import { ContextRingChip } from "./context/context-popover.tsx"
 import { type ModeWant, headlessLive, liveKey, modeName, modeVerdict, wantMode } from "./headless-live.ts"
 import { type Unsent, outbox, queueRead } from "./outbox.tsx"
 import { hasLiveScreen, screenFacts } from "./screen-chat.ts"

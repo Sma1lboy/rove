@@ -1,6 +1,6 @@
 export { ArchivedPane } from "../rail/archived-pane.tsx"
 export { BrowserView } from "../browser/browser-view.tsx"
-export { ContextView } from "../transcript/context-view.tsx"
+export { ContextView } from "../transcript/context/context-view.tsx"
 export { FilesView } from "../sessions/files-view.tsx"
 export { ExternalMessage } from "../inbox/inbox-messages.tsx"
 export { PreviewHost } from "../sessions/preview-host.tsx"
