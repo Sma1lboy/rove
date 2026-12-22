@@ -24,6 +24,15 @@ rove api bot-rename --id scout --name "Pathfinder"
 
 A bot renames itself only when you ask it to. `rove api update --title` run inside a bot's own session is refused with `BOT_RENAME_REFUSED`. If the row and the name ever differ, `rove bot open scout` puts the name back on the row.
 
+## Change look from a shell
+
+```bash
+rove api bot-look                                   # every part, and what each bot wears
+rove api bot-look --id scout --look '{"hair":"bun","color":"#3fa860"}'
+```
+
+The new look replaces the old one whole. See [Faces and custom avatars](BOTS-PANEL.md#faces-and-custom-avatars).
+
 ## Hide
 
 **Hide from sidebar** archives the bot's session. The row goes, the bot stops, and its check-ins switch off. Nothing is deleted.

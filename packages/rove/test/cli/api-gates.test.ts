@@ -24,6 +24,8 @@ describe("gate verbs", () => {
         "b",
         "--context",
         "costs a day",
+        "--look",
+        '{"hair":"bob"}',
       ],
       { client, runtime: stubRuntime() },
     )
@@ -41,6 +43,7 @@ describe("gate verbs", () => {
           ],
           recommended: "b",
           context: "costs a day",
+          look: { hair: "bob" },
         },
       },
     ])

@@ -22,7 +22,7 @@ import {
   PEEK_TAIL,
 } from "../ui/pages/inbox-peek.ts"
 import { TONE } from "../ui/status/tone.ts"
-import { GateChoices, GateStepTabs, useGateSteps } from "./gate-asks.tsx"
+import { GateChoices, GateFace, GateStepTabs, useGateSteps } from "./gate-asks.tsx"
 import { pressKeys, readTail, sendReply } from "./inbox-peek.ts"
 import { PEEK_LINES, type PeekTail, nextPeekTail } from "./inbox.ts"
 
@@ -148,6 +148,7 @@ export function InboxPeek(props: {
         {gate && <GateStepTabs steps={steps} />}
         {gate && <p className={PEEK_QUESTION}>{gate.question}</p>}
         {gate?.context && <p className={PEEK_CONTEXT}>{gate.context}</p>}
+        <GateFace steps={steps} />
         {tabId && (
           <pre
             ref={tail}

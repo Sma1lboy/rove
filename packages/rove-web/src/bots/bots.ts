@@ -1,3 +1,4 @@
+import { ACCS, type BotLook, HAIRS, HAIR_COLORS } from "@sma1lboy/rove-core/bots/look.ts"
 import { BOT_QUIET, saysQuiet, withoutQuietLine } from "@sma1lboy/rove-core/bots/quiet.ts"
 import type { GateRow, RowStatus, TaskRow, TaskRowPr } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
@@ -24,62 +25,7 @@ const AVATARS = [
   },
 ] as const
 
-export const HAIRS = [
-  "short",
-  "long",
-  "bob",
-  "twin",
-  "spiky",
-  "pony",
-  "curly",
-  "bun",
-  "straight",
-  "side",
-  "space",
-  "hawk",
-  "pixie",
-] as const
-export const ACCS = [
-  "glasses",
-  "headphones",
-  "cap",
-  "bow",
-  "cat",
-  "crown",
-  "scarf",
-  "star",
-  "sunglasses",
-  "mask",
-  "beret",
-  "beanie",
-  "bunny",
-  "flower",
-  "halo",
-  "bowtie",
-  "bear",
-  "sprout",
-  "pins",
-  "party",
-  "cherries",
-  "drops",
-] as const
-export const HAIR_COLORS = [
-  "#17474f",
-  "#f58a4b",
-  "#7a5ad6",
-  "#f2c94c",
-  "#5a3a30",
-  "#3fa860",
-  "#ec7aa5",
-  "#2b2b30",
-  "#e9e9ee",
-]
-
-export interface BotLook {
-  readonly hair?: string
-  readonly color?: string
-  readonly acc?: readonly string[]
-}
+export { ACCS, type BotLook, HAIRS, HAIR_COLORS }
 
 export function visibleLook(look: BotLook): BotLook {
   const hair = look.hair === "helmet" ? "helmet" : HAIRS.find((id) => id === look.hair)

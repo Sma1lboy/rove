@@ -107,7 +107,7 @@ export const VERB_LOADERS: Readonly<Record<string, VerbLoader>> = {
   ...groupLoaders(loadEdit, ["update"]),
   ...groupLoaders(
     () => import("../handlers/service/handlers-bots.ts").then((m) => m.BOT_VERBS),
-    ["bot-create", "bots", "bot-rename"],
+    ["bot-create", "bots", "bot-rename", "bot-look"],
   ),
   ...groupLoaders(
     () => import("../bot-group/verbs-group.ts").then((m) => m.GROUP_VERBS),

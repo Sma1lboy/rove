@@ -54,6 +54,8 @@ export const BOT_COUNT = "text-warning tabular-nums"
 export const BOT_ASK =
   "flex flex-col gap-1.5 rounded-md border-hairline border-[color-mix(in_srgb,var(--warning)_40%,var(--line))] bg-card px-3 py-2.5"
 export const BOT_ASK_CONTEXT = "m-0 text-meta text-muted-foreground wrap-anywhere"
+export const BOT_ASK_FACE = "flex items-center gap-3"
+export const BOT_ASK_LOOK = `${BOT_LOOK_BOX} [--sidebar:var(--card)]`
 export const BOT_ASK_ANSWERED = "m-0 flex items-baseline gap-1.5 pt-0.5 text-body text-foreground wrap-anywhere"
 export const BOT_ASK_CHOICES = "flex flex-wrap items-center gap-1.5 pt-0.5"
 export const BOT_PENDING_ROW = "h-6 touch:h-7"

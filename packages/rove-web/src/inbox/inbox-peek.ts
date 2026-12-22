@@ -1,3 +1,4 @@
+import type { BotLook } from "@sma1lboy/rove-core/bots/look.ts"
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
@@ -71,7 +72,7 @@ export async function pressKeys(model: AppModel, taskId: string, tabId: string, 
 export async function answerGate(
   model: AppModel,
   gateId: string,
-  answer: { readonly option: string } | { readonly text: string },
+  answer: ({ readonly option: string } | { readonly text: string }) & { readonly look?: BotLook },
 ): Promise<boolean> {
   try {
     const res = await model.client.request<{ delivered: boolean }>("gate.answer", { gateId, ...answer })

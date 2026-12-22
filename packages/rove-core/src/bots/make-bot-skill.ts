@@ -1,3 +1,5 @@
+import { LOOK_EXAMPLE, LOOK_GUIDE } from "./look.ts"
+
 export const MAKE_BOT_SKILL = "make-bot"
 export const MAKE_BOT_OK = "create"
 
@@ -81,6 +83,12 @@ I am <name>. <One or two sentences: whose bot I am and the one job I have.>
   I report to, what, and when, only as the material and the owner describe it. Sending exactly those reports to
   exactly those teammates is approved with this draft; any other message I still ask about.
 
+Pick its face too, without asking: the parts that best fit its name and job, unlike the other bots' faces
+(\`${cli} api bots\` shows each one's \`look\`). It is JSON like
+\`${LOOK_EXAMPLE}\`, every key optional, from only these parts:
+
+- ${LOOK_GUIDE.replaceAll("; ", "\n- ")}
+
 ## 4. Show it and wait for the owner
 
 Open the draft beside the chat, say in two or three lines what the bot will be, then ask:
@@ -89,11 +97,14 @@ Open the draft beside the chat, say in two or three lines what the bot will be, 
 ${cli} api panel-show --view files --path drafts/<id>.md
 ${cli} api gate-raise --task-id "$ROVE_TASK_ID" --question "Create the bot <name>?" \\
   --option ${MAKE_BOT_OK}="Create it" --option change="Change something" --recommend ${MAKE_BOT_OK} \\
+  --look '<its look as JSON>' \\
   --context "<two or three sentences: what it is for, how it talks, what it never does>"
 \`\`\`
 
+The card draws the face and the owner can change it there, so do not ask about it.
+
 Then stop. The answer arrives as \`[ROVE GATE g-N answered] …\`; it is the owner's, tapped in the app. On \`change\` or
-any other text, revise the draft and raise a new gate. Only the option \`${MAKE_BOT_OK}\` lets you go on.
+any other text, revise the draft and raise a new gate; a \`Look picked on the card\` line is the face to raise it with. Only the option \`${MAKE_BOT_OK}\` lets you go on.
 
 ## 5. Create it
 
@@ -103,6 +114,7 @@ ${cli} api bot-create --name "<name>" --id <id> --soul-file drafts/<id>.md --gat
 
 - \`--gate\` is the approval. Without a gate of yours that the owner answered \`${MAKE_BOT_OK}\` in the app, Rove
   refuses (\`BOT_NEEDS_OWNER_OK\`), and a gate that already made a bot does not make another.
+- Its face is the one on the card, with any change the owner made there; no \`--look\` here.
 - Leave the engine, model and permissions alone: no \`--engine\` unless the owner named one.
 - The new bot is sent a first message by Rove: it reads its \`SOUL.md\`, greets the owner and says what it will do.
   Add \`--hello "<text>"\` only when the owner gave it a first thing to do.

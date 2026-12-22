@@ -197,7 +197,7 @@ report               --delivery --outcome{done|partial|blocked|failed} --summary
                      --evidence --next --allow-empty --json
 attention-dismiss    --delivery(REQ)
 gate-raise           --task-id(REQ) --tab --question(REQ) --option --recommend --context
-                     --replaces
+                     --look --replaces
 gate-answer          --gate(REQ) --option --text
 gate-withdraw        --gate(REQ)
 page-publish         --file(REQ) --title --task-id --tab
@@ -308,6 +308,7 @@ theme-import      --list --terminal{ghostty|kitty|alacritty|wezterm} --name --fo
 bot-create        --name --id --engine --model --look --prompt --soul-file --gate --from
                   --template{rove} --hello --no-hello
 bot-rename        --name --id
+bot-look          --id --look
 group-board-add   --kind{point|todo|decision|link}(REQ) --text(REQ) --url
 group-board-done  --item(REQ)
 memory-add        --text --text-file --topic

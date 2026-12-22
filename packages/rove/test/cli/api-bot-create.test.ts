@@ -1,8 +1,9 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { BOT_WAKE, botDeps } from "@sma1lboy/rove-api/cli/api/handlers/service/handlers-bots.ts"
+import { LOOK_PARTS } from "@sma1lboy/rove-core/bots/look.ts"
 import { ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
 import { botHome, createBot, getBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
@@ -289,4 +290,101 @@ it("a package with a malformed routine or requirement is refused", async () => {
       },
     )
   }
+})
+
+it("a bot nobody gave a face gets one no other bot wears; the Rove bot keeps its own", async () => {
+  for (const name of ["One", "Two", "Three"]) await invokeVerb("bot-create", ["--name", name], { client })
+  await invokeVerb("bot-create", ["--template", "rove"], { client })
+  const looks = ["one", "two", "three"].map((id) => getBot(id)?.look)
+  expect(looks.every((look) => look?.hair && look.color)).toBe(true)
+  expect(new Set(looks.map((look) => look?.hair)).size).toBe(3)
+  expect(new Set(looks.map((look) => look?.color)).size).toBe(3)
+  expect(getBot("rove")?.look).toBeUndefined()
+})
+
+it("a part that does not exist is refused with the ones that do, and nothing is made or changed", async () => {
+  const make = (look: string) => invokeVerb("bot-create", ["--name", "Scout", "--look", look], { client })
+  await expect(make('{"hair":"bobb"}')).rejects.toMatchObject({
+    code: "BAD_BOT",
+    message: expect.stringContaining("short, long, bob"),
+  })
+  await expect(make('{"acc":["glasses","monocle"]}')).rejects.toThrow(/"monocle".*headphones/)
+  await expect(make('{"color":"teal"}')).rejects.toThrow(/"teal".*#rrggbb/)
+  await expect(make('{"hat":"cap"}')).rejects.toThrow(/"hat".*acc/)
+  expect(getBot("scout")).toBeNull()
+  await make('{"hair":"bun","color":"#123ABC"}')
+  await expect(invokeVerb("bot-look", ["--id", "scout", "--look", '{"hair":"bobb"}'], { client })).rejects.toThrow(
+    /short, long, bob/,
+  )
+  expect(getBot("scout")?.look).toEqual({ hair: "bun", color: "#123ABC" })
+})
+
+it("bot-look lists the parts and what each bot wears, and changes one bot's face", async () => {
+  createBot({ name: "Scout", look: { hair: "bun" } })
+  expect(await invokeVerb("bot-look", [], { client })).toEqual({
+    parts: LOOK_PARTS,
+    bots: [{ id: "scout", name: "Scout", look: { hair: "bun" } }],
+  })
+  await invokeVerb("bot-look", ["--id", "scout", "--look", '{"color":"#3fa860","acc":["cap"]}'], { client })
+  expect(getBot("scout")?.look).toEqual({ color: "#3fa860", acc: ["cap"] })
+  for (const args of [
+    ["--id", "scout"],
+    ["--look", "{}"],
+  ])
+    await expect(invokeVerb("bot-look", args, { client })).rejects.toMatchObject({ code: "MISSING_FLAG" })
+  for (const id of ["nobody", "rove"])
+    await expect(invokeVerb("bot-look", ["--id", id, "--look", "{}"], { client })).rejects.toMatchObject({
+      code: "BAD_BOT",
+    })
+})
+
+it("a face saved with parts no longer offered is still read, and survives other changes to the bot", () => {
+  const look = { hair: "mohawk-2024", color: "#010203", acc: ["monocle"] }
+  mkdirSync(botHome("old"), { recursive: true })
+  writeFileSync(join(botHome("old"), "bot.json"), JSON.stringify({ id: "old", name: "Old", look }))
+  expect(getBot("old")?.look).toEqual(look)
+  expect(updateBot("old", { model: "opus" }).look).toEqual(look)
+})
+
+it("a package's own face is used; one with unknown parts installs with an automatic face; --look wins", async () => {
+  const install = async (id: string, look: unknown, ...more: string[]) => {
+    botDeps.read = async () => JSON.stringify({ name: id, id, prompt: "p", look })
+    await invokeVerb("bot-create", ["--from", "https://example.test/p.json", ...more], { client })
+    return getBot(id)?.look
+  }
+  expect(await install("own", { hair: "curly", acc: ["star"] })).toEqual({ hair: "curly", acc: ["star"] })
+  expect(await install("newer", { hair: "from-the-future" })).toMatchObject({ hair: "short" })
+  expect(await install("told", { hair: "curly" }, "--look", '{"hair":"side"}')).toEqual({ hair: "side" })
+})
+
+it("a bot made with a gate wears what its card showed: the owner's change, else the look it was raised with", async () => {
+  createBot({ name: "Maker" })
+  updateBot("maker", { taskId: "T-MAKER" })
+  botDeps.self = async () => ({ taskId: "T-MAKER" })
+  const gate = (id: string, answer: object) => ({
+    id,
+    taskId: "T-MAKER",
+    status: "answered",
+    look: { hair: "bob" },
+    answer: { option: "create", by: "bridge", ...answer },
+  })
+  const gated = {
+    request: async (name: string) =>
+      name === "gate.list"
+        ? { gates: [gate("g-1", {}), gate("g-2", { look: { hair: "twin" } })] }
+        : name === "task.list"
+          ? { tasks: [] }
+          : name === "task.openDir"
+            ? { taskId: "T-2" }
+            : {},
+  } as unknown as DaemonRpc
+  const make = (name: string, id: string) =>
+    invokeVerb("bot-create", ["--name", name, "--gate", id, "--look", '{"hair":"hawk"}'], { client: gated })
+  await make("Kept", "g-1")
+  await make("Changed", "g-2")
+  expect(getBot("kept")?.look).toEqual({ hair: "bob" })
+  expect(getBot("changed")?.look).toEqual({ hair: "twin" })
+  botDeps.self = async () => null
+  await make("Shell", "g-2")
+  expect(getBot("shell")?.look).toEqual({ hair: "twin" })
 })

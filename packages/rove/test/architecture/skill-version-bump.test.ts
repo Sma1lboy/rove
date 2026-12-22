@@ -9,11 +9,11 @@ const ROOT = fileURLToPath(new URL("../../../../", import.meta.url))
 const SKILL_DIR = join(ROOT, ".agents", "skills", "rove")
 
 const FINGERPRINT = {
-  version: 202,
+  version: 203,
   sha256: {
-    "SKILL.md": "583394f72deced518fd685832628e1587a808616f2d28aa41bb5a92b48d4227f",
-    "references/api-flags.md": "6480b8184c30ccafabbd3bb9dddd213ca74e8f4ab8e6a31020f3d8f126cfe2cf",
-    "references/bots-and-inbox.md": "8a22eb67756c1a579b89669c850a1fe51399216e1675e54b694b56f94cbe4ddc",
+    "SKILL.md": "7ff11fc1d697624a6a7bd022587094520ee2e9ea6180e27330ee7331dca83702",
+    "references/api-flags.md": "6e23953fab395c210994aad016c286b9392bedf2b451c9eea3c6ec76b973dad3",
+    "references/bots-and-inbox.md": "4493f0a56eedea73c341d534c1276486420a28d40659381c683097d045b0a05d",
     "references/coordination.md": "8db6027988178695f23de1593e829ec979b8f779e1e6ae51e7f8b32efbf4a02d",
     "references/lifecycle.md": "f0c472136c05231983634a1c4fd81395c3349ded087eb2c48ead2e1867b395fc",
     "references/mods.md": "aa15d0fb266c3540e0e1202953c1432d5b07f17a98454d95a40ad8c5437589a4",

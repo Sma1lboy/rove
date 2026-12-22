@@ -1,14 +1,25 @@
+import { type BotLook, newLook } from "@sma1lboy/rove-core/bots/look.ts"
 import { type DaemonRpc, resolveActiveTaskId } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { taskArchivedError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { DaemonRequestName, SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
-import { ApiError, type PromptTarget, type VerbContext, type VerbSpec } from "../verbs/types.ts"
+import { ApiError, type PromptTarget, type VerbContext, type VerbSpec, helpStep } from "../verbs/types.ts"
 
 export function daemonOf(ctx: VerbContext): DaemonRpc {
   if (!ctx.client) throw new ApiError("daemon required", "BAD_DAEMON")
   return ctx.client
+}
+
+export function lookFlag(ctx: VerbContext, verb: string): BotLook | undefined {
+  const raw = ctx.args.str("look")
+  if (raw === undefined) return undefined
+  try {
+    return newLook(JSON.parse(raw))
+  } catch (err) {
+    throw new ApiError(`--look: ${err instanceof Error ? err.message : err}`, "BAD_BOT", helpStep(verb))
+  }
 }
 
 export async function requireTargetTaskId(ctx: VerbContext): Promise<string> {

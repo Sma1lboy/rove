@@ -19,7 +19,7 @@ const USAGE = `Usage:
                                       --soul-file: its whole SOUL.md; --hello: the first thing it does
   ${CLI} install URL|PATH [--id ID] [--engine ENGINE] [--no-hello] [--json]
                                       the same, from a bot package: JSON { name, id?, prompt?, soul?,
-                                      routines?, requires? }
+                                      look?, routines?, requires? }
   ${CLI} list [--json]
   ${CLI} show ID [--json]
   ${CLI} open ID [--json]             make sure the bot has its pinned session; prints the task id

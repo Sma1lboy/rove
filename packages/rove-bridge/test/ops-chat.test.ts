@@ -27,7 +27,7 @@ test("a bot's soul and memory are read and saved through its session, and no oth
   home = mkdtempSync(join(tmpdir(), "rove-chat-ops-"))
   process.env.ROVE_HOME_DIR = home
   createBot({ name: "Alfred" })
-  updateBot("alfred", { taskId: "T-BOT" })
+  updateBot("alfred", { taskId: "T-BOT", look: null })
 
   const read = (await run("bots.files", { taskId: "T-BOT" })) as { files: Record<string, string> }
   expect(Object.keys(read.files)).toEqual(["SOUL.md", "MEMORY.md"])
@@ -54,7 +54,9 @@ test("a bot's soul and memory are read and saved through its session, and no oth
     images: { idle: `data:image/svg+xml;base64,${Buffer.from("<svg/>").toString("base64")}` },
     look: { hair: "bob", color: "#f58a4b", acc: ["glasses"] },
   })
-  await expect(run("bots.lookSet", { taskId: "T-BOT", look: { hair: "../x" } })).rejects.toThrow("look: bad hair")
+  await expect(run("bots.lookSet", { taskId: "T-BOT", look: { hair: "../x" } })).rejects.toThrow(
+    'look: no hair "../x"; pick from: short, long',
+  )
   const many = [
     "glasses",
     "headphones",
@@ -82,7 +84,9 @@ test("a bot's soul and memory are read and saved through its session, and no oth
   const look = { hair: "bun", color: "#13a4bc", acc: many }
   await run("bots.lookSet", { taskId: "T-BOT", look })
   expect(getBot("alfred")?.look).toEqual(look)
-  await expect(run("bots.lookSet", { taskId: "T-BOT", look: { acc: [...many, "extra"] } })).rejects.toThrow("bad acc")
+  await expect(run("bots.lookSet", { taskId: "T-BOT", look: { acc: [...many, "extra"] } })).rejects.toThrow(
+    'no acc "extra"',
+  )
   await run("bots.lookSet", { taskId: "T-BOT", look: null })
   expect(getBot("alfred")?.look).toBeUndefined()
 })
