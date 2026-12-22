@@ -10,7 +10,7 @@ import { approveProxyPort } from "../browser/local-proxy-client.ts"
 import { isNarrow } from "../shell/layout.ts"
 import { createStore, useStore } from "../store.ts"
 import { chatSidebar, sideColumns } from "../transcript/chat-mode.ts"
-import { type Preview, newSession, page } from "../ui.ts"
+import { type Preview, newSession, page, slideLayout } from "../ui.ts"
 import { type PanelPush, applyPlan, planPanelPush } from "./panel-contract.ts"
 import { narrowView, panelExpanded, panelOpen } from "./panel-layout.ts"
 import {
@@ -23,6 +23,7 @@ import {
   launch,
   restoreBrowser,
   restoreDiff,
+  setPanelWidth,
   showBrowser,
   showDiff,
   showFile,
@@ -207,7 +208,11 @@ export function panelShown(taskId: string | null): boolean {
 export const onPanelsChange = (fn: () => void): (() => void) => panels.subscribe(fn)
 
 export function flushPanelsStorage(): void {
-  storage()?.setItem(KEY, JSON.stringify(panels.get()))
+  try {
+    storage()?.setItem(KEY, JSON.stringify(panels.get()))
+  } catch (err) {
+    console.warn("[panels] layout not saved", err)
+  }
 }
 
 export function editPanel(
@@ -218,9 +223,13 @@ export function editPanel(
   const now = panels.get()[taskId] ?? FRESH
   const next = edit(now)
   if (next === now) return
-  const all = remember(panels.get(), taskId, next)
-  panels.set(all)
-  if (opts?.persist !== false) storage()?.setItem(KEY, JSON.stringify(all))
+  panels.set(remember(panels.get(), taskId, next))
+  if (opts?.persist !== false) flushPanelsStorage()
+}
+
+export function savePanelWidth(taskId: string, px: number | null): void {
+  slideLayout()
+  editPanel(taskId, (panel) => setPanelWidth(panel, px))
 }
 
 export function showPanel(taskId: string, kind: PanelKind): void {

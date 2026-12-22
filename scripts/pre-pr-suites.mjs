@@ -175,6 +175,14 @@ export function webAlignJobs(touched, job, bun, harness) {
     jobs.push(job("web rail drag", [chromium, bun(["e2e/web-rail-drag.ts"], harness)]))
   if (
     touched.some((f) =>
+      /rove-web\/src\/(app\.tsx|panels\/(panel-(layout|model|state|storage)|side-panel)|browser\/use-native-browser)|rove-ui\/src\/resize-grip|e2e\/web-panel-width/.test(
+        f,
+      ),
+    )
+  )
+    jobs.push(job("web panel width", [chromium, bun(["e2e/web-panel-width.ts"], harness)]))
+  if (
+    touched.some((f) =>
       /widget-(frame|sandbox|card)|frame-strangers|lib\/sandbox-frame|rove-bridge\/src\/transport\/web-static/.test(f),
     )
   )

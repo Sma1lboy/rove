@@ -1,6 +1,6 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
-import { panelExpanded, panelWidth } from "../panels/panel-layout.ts"
+import { panelDrag, panelExpanded } from "../panels/panel-layout.ts"
 import { railFolded, railWidth } from "../rail/rail-layout.ts"
 import { dialog, layoutMoving, menu, toast } from "../ui.ts"
 import { browserHost } from "./browser-tabs.ts"
@@ -135,7 +135,7 @@ function observeStageBounds(
   if (appEl) resize.observe(appEl)
   const offWidth = railWidth.subscribe(schedule)
   const offFolded = railFolded.subscribe(schedule)
-  const offPanelW = panelWidth.subscribe(schedule)
+  const offPanelW = panelDrag.subscribe(schedule)
   const offPanelExp = panelExpanded.subscribe(schedule)
   const offMoving = layoutMoving.subscribe(trackMotion)
   appEl?.addEventListener("transitionend", schedule)

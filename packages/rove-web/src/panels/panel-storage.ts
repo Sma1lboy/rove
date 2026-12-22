@@ -75,7 +75,8 @@ export function parsePanel(raw: unknown): TaskPanel | null {
     const col = parseColumn(entry)
     if (col && !columns.some((c) => c.kind === col.kind)) columns.push(col)
   }
-  const panel = { columns: inKindOrder(columns), weights: parseWeights(r.weights, columns) }
+  const width = typeof r.width === "number" && Number.isFinite(r.width) && r.width > 0 ? { width: r.width } : {}
+  const panel = { columns: inKindOrder(columns), weights: parseWeights(r.weights, columns), ...width }
   const file = r.columns.find((c) => c?.kind === "file" && typeof c.path === "string" && c.path !== "")
   return file ? showFile(panel, file.path) : panel
 }

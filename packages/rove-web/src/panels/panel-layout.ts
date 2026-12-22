@@ -1,7 +1,7 @@
 import type { TaskRow } from "rove-bridge/protocol"
 import { CELL_PX, MIN_WORKSPACE_WIDTH } from "../shell/layout.ts"
 import { createStore } from "../store.ts"
-import { dragLayout, slideLayout } from "../ui.ts"
+import { dragLayout } from "../ui.ts"
 import { PANEL_KINDS, type PanelKind } from "./panel-model.ts"
 
 export const LAUNCHED_KINDS = ["chat", ...PANEL_KINDS.filter((kind) => kind !== "chat")] as const
@@ -43,8 +43,7 @@ const PANEL_OPEN_KEY = "rove.web.panelOpen"
 
 export const PANEL_BOT_PX = 380
 storage()?.removeItem(PANEL_WIDTH_KEY)
-export const panelWidth = createStore<number | null>(null)
-panelWidth.subscribe(slideLayout)
+export const panelDrag = createStore<{ readonly taskId: string; readonly px: number } | null>(null)
 
 export const panelOpen = createStore<boolean>(storage()?.getItem(PANEL_OPEN_KEY) === "1")
 panelOpen.subscribe(() => storage()?.setItem(PANEL_OPEN_KEY, panelOpen.get() ? "1" : "0"))
@@ -68,6 +67,10 @@ panelExpanded.subscribe(() => {
 panelOpen.subscribe(() => {
   if (!panelOpen.get()) panelExpanded.set(false)
 })
+
+export const panelWidthCss = (px: number | string): string =>
+  `max(${PANEL_MIN_PX}px, min(${typeof px === "number" ? `${px}px` : px}, ` +
+  `calc(100% - var(--rail-w) - ${MIN_WORKSPACE_WIDTH * CELL_PX}px)))`
 
 export function clampPanelWidth(px: number, railPx: number, viewport = window.innerWidth): number {
   const max = Math.max(PANEL_MIN_PX, viewport - railPx - MIN_WORKSPACE_WIDTH * CELL_PX)

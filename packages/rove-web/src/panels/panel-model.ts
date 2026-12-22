@@ -21,6 +21,7 @@ export type Column =
 export interface TaskPanel {
   readonly columns: readonly Column[]
   readonly weights: Readonly<Partial<Record<PanelKind, number>>>
+  readonly width?: number
 }
 
 export const COLUMN_MIN_PX = 220
@@ -124,7 +125,7 @@ export function restoreBrowser(panel: TaskPanel, browser: BrowserColumn): TaskPa
 export function closeColumn(panel: TaskPanel, kind: PanelKind): TaskPanel {
   if (!columnOf(panel, kind)) return panel
   const { [kind]: _gone, ...weights } = panel.weights
-  return { columns: panel.columns.filter((col) => col.kind !== kind), weights }
+  return { ...panel, columns: panel.columns.filter((col) => col.kind !== kind), weights }
 }
 
 export function editBrowser(panel: TaskPanel, edit: (col: BrowserColumn) => BrowserColumn | null): TaskPanel {
@@ -170,6 +171,12 @@ export function setWidths(panel: TaskPanel, widths: readonly number[]): TaskPane
 
 export function resetWidths(panel: TaskPanel): TaskPanel {
   return Object.keys(panel.weights).length === 0 ? panel : { ...panel, weights: {} }
+}
+
+export function setPanelWidth(panel: TaskPanel, px: number | null): TaskPanel {
+  if ((panel.width ?? null) === px) return panel
+  const { width: _old, ...rest } = panel
+  return px === null ? rest : { ...rest, width: px }
 }
 
 export function moveDivider(widths: readonly number[], index: number, delta: number, min: number): number[] {

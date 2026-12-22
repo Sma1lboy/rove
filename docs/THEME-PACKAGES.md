@@ -40,7 +40,7 @@ A theme package is a directory under `~/.rove/themes/<name>/` (overrides `<name>
 | `borderStyle` | `"hairline"`, `"solid"`, `"none"` |
 | `statusBar` | `"auto"` (disconnect only), `"always"`, `"hidden"` |
 
-Dragged column widths always take precedence over `railWidth` and `panelWidth`.
+Dragged column widths always take precedence over `railWidth` and `panelWidth`. The side panel's width is kept per session, so `panelWidth` still applies to a session whose panel was never dragged.
 
 ## Slots
 

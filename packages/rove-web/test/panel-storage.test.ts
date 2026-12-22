@@ -171,6 +171,11 @@ describe("migrating the keys before tabs (panelTab, panelUrl)", () => {
     expect(Object.keys(loaded).sort()).toEqual(["T1", "T2"])
   })
 
+  test("a dragged width comes back, and one that is not a size is dropped", () => {
+    const at = (width: unknown) => parsePanel({ columns: [{ kind: "files" }], weights: {}, width })?.width
+    expect([at(700), at(-1), at("700"), at(null)]).toEqual([700, undefined, undefined, undefined])
+  })
+
   test("only the newest 50 tasks are kept, the old ones older than the stored", () => {
     const tab = Object.fromEntries(Array.from({ length: 60 }, (_, n) => [`T${n}`, "browser"]))
     expect(Object.keys(loadPanels(null, legacy(tab, {})))).toHaveLength(50)
