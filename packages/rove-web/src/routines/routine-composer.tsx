@@ -28,7 +28,7 @@ import { Legend } from "@sma1lboy/rove-ui/legend.tsx"
 import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import { type KeyboardEvent, useEffect, useRef, useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
-import { deviceHint } from "../keys/key-hints.ts"
+import { deviceHint, isTouch } from "../keys/key-hints.ts"
 import { capital, capitalOr, projectLabel, repoKey, useCopy, useCronTranslate } from "../mods/pages-kit.ts"
 import { composing } from "../terminal/composer/ime.ts"
 import { closeDialog } from "../ui.ts"
@@ -242,7 +242,9 @@ export function RoutineComposer(props: {
             value={draft.prompt}
             onChange={(e) => patch({ prompt: e.target.value })}
             onKeyDown={(e) =>
-              e.shiftKey || nextOnEnter(triggerMode === "schedule" ? "schedule" : editing ? "confirm" : "eventKind")(e)
+              e.shiftKey ||
+              isTouch() ||
+              nextOnEnter(triggerMode === "schedule" ? "schedule" : editing ? "confirm" : "eventKind")(e)
             }
           />
         </label>

@@ -1,5 +1,6 @@
 import { resolve } from "node:path"
 import { type Locator, type Page, chromium, expect } from "@playwright/test"
+import { typedLineShows, unsaved } from "./web-overlays-typing.ts"
 
 
 const WEB = resolve(import.meta.dirname, "../../rove-web")
@@ -462,6 +463,8 @@ try {
     [confirmInView, { viewport: { width: 1280, height: 480 } }],
     [phone, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [sheetPull, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
+    [(page: Page) => unsaved(page, origin), { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
+    [(page: Page) => typedLineShows(page, origin), { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [confirmLast, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [botSetup, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [issueSheet, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],

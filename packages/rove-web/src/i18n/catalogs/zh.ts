@@ -35,6 +35,7 @@ import { zh as runLog } from "../run-log.ts"
 import { zh as settings } from "../settings.ts"
 import { zh as snapshot } from "../snapshot.ts"
 import { zh as transcript } from "../transcript.ts"
+import { zh as unsaved } from "../unsaved.ts"
 import { zh as usage } from "../usage.ts"
 import { zh as voice } from "../voice.ts"
 import { zh as workspace } from "../workspace.ts"
@@ -49,6 +50,7 @@ export const zh: WebCatalog = Object.assign(
   settings,
   compare,
   land,
+  unsaved,
   prompts,
   runLog,
   usage,

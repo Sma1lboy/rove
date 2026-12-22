@@ -89,7 +89,7 @@ export function GroupDialog({
       saved(next)
     })
   return (
-    <DialogShell title={t(group ? "bots.editGroup" : "bots.newGroup")}>
+    <DialogShell title={t(group ? "bots.editGroup" : "bots.newGroup")} typed={draftName !== "" && name !== ""}>
       <form
         className={BOT_DIALOG_BODY}
         onSubmit={(e) => {

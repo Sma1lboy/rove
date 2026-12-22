@@ -14,12 +14,16 @@ function scrolledDown(from: EventTarget, panel: HTMLElement): boolean {
   return false
 }
 
-export function usePullDown(onGone: () => void, onLetGo?: () => void) {
+export function usePullDown(onGone: () => void, onLetGo?: () => void, stays?: () => boolean) {
   const drag = useRef<{ y: number; at: number } | null>(null)
   const [pull, setPull] = useState<{ by: number; held: boolean } | null>(null)
   const springBack = () => {
     drag.current = null
     setPull((now) => now && { by: 0, held: false })
+  }
+  const go = () => {
+    onGone()
+    setPull(reducedMotion() ? null : { by: 0, held: false })
   }
   const style: CSSProperties | undefined = pull ? { transform: `translateY(${pull.by}px)` } : undefined
   return {
@@ -29,7 +33,7 @@ export function usePullDown(onGone: () => void, onLetGo?: () => void) {
     bind: {
       onTransitionEnd: (e: TransitionEvent<HTMLElement>) => {
         if (e.target !== e.currentTarget || !pull || pull.held) return
-        if (pull.by > 0) onGone()
+        if (pull.by > 0) go()
         else setPull(null)
       },
       onTouchStart: (e: TouchEvent<HTMLElement>) => {
@@ -57,9 +61,9 @@ export function usePullDown(onGone: () => void, onLetGo?: () => void) {
         if (!from || !pull) return
         const height = e.currentTarget.offsetHeight
         const speed = pull.by / Math.max(e.timeStamp - from.at, 1)
-        const gone = pull.by > height * LET_GO || speed > FLICK_PX_PER_MS
+        const gone = (pull.by > height * LET_GO || speed > FLICK_PX_PER_MS) && !stays?.()
         if (gone) haptic()
-        if (reducedMotion() || pull.by >= height) return gone ? onGone() : setPull(null)
+        if (reducedMotion() || pull.by >= height) return gone ? go() : setPull(null)
         if (gone) onLetGo?.()
         setPull({ by: gone ? height : 0, held: false })
       },

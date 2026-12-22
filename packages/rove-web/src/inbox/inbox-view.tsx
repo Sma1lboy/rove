@@ -1,5 +1,6 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { askingToDiscard } from "@sma1lboy/rove-ui/dialog.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { Legend } from "@sma1lboy/rove-ui/legend.tsx"
@@ -99,6 +100,7 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (askingToDiscard()) return
       const state = latest.current
       if (e.key === "Escape" && state.peeked !== null && !e.isComposing && e.keyCode !== 229) {
         e.preventDefault()

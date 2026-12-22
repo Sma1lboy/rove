@@ -360,7 +360,7 @@ function PaletteDialog({
     </>
   )
   return (
-    <DialogShell title={helpText("palette")} wide restoreFocus={restoreFocus}>
+    <DialogShell title={helpText("palette")} wide keeps restoreFocus={restoreFocus}>
       <div className={`${DIALOG_BODY} palette`} onKeyDown={onKeyDown}>
         <input
           className={PALETTE_INPUT}

@@ -89,7 +89,7 @@ function HelpDialog({
   }, [filtering])
 
   return (
-    <DialogShell title={helpText("title")} wide>
+    <DialogShell title={helpText("title")} wide keeps>
       <div className={`${DIALOG_BODY} help`}>
         <div className={HELP_HEAD}>
           <div>

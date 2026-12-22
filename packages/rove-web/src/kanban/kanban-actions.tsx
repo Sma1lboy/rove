@@ -78,14 +78,24 @@ export function useKanbanActions(args: {
     if (outcome.title !== issue.title) patch.title = outcome.title
     if (outcome.body !== issue.body) patch.body = outcome.body
     if (patch.title !== undefined || patch.body !== undefined) {
-      await mutate("issue.update", { id: issue.id, ...patch }, kanban.updateFailed, issue.id)
+      try {
+        await model.client.request<Board>("issue.update", { repo: board.repoRoot, id: issue.id, ...patch })
+      } catch (err) {
+        throw new Error(fill(kanban.updateFailed, { id: String(issue.id), error: errorMessage(err) }))
+      } finally {
+        reload()
+      }
     }
+    void afterSave(issue, { ...issue, ...patch }, outcome, board.repoRoot)
+  }
+
+  const afterSave = async (issue: Issue, saved: Issue, outcome: Exclude<Outcome, { kind: "create" }>, repo: string) => {
     if (outcome.status !== issue.status) await setStatus(issue, outcome.status)
     if (outcome.kind === "open") openTask(outcome.taskId)
     else if (outcome.kind === "unlink") {
       await mutate("issue.update", { id: issue.id, task: "none" }, kanban.unlinkFailed, issue.id)
     } else if (outcome.kind === "start") {
-      await start(board.repoRoot, { ...issue, ...patch }, outcome)
+      await start(repo, saved, outcome)
     }
   }
 
@@ -99,7 +109,7 @@ export function useKanbanActions(args: {
         mode="detail"
         engines={engines}
         defaultEngine={defaultEngine}
-        onOutcome={(outcome) => void finishDetail(issue, outcome)}
+        onOutcome={(outcome) => finishDetail(issue, outcome)}
       />,
     )
   }
@@ -121,25 +131,19 @@ export function useKanbanActions(args: {
         mode="create"
         engines={engines}
         defaultEngine={defaultEngine}
-        onOutcome={(outcome) => {
+        onOutcome={async (outcome) => {
           if (outcome.kind !== "create") return
-          void (async () => {
-            try {
-              const state = await model.client.request<Board>("issue.create", {
-                repo,
-                title: outcome.title,
-                body: outcome.body,
-              })
-              reload()
-              if (!outcome.start) return
-              const created =
-                state.issues.find((entry) => entry.id === blank.id) ??
-                state.issues.reduce<Issue | null>((max, entry) => (max && max.id > entry.id ? max : entry), null)
-              if (created) await start(repo, created, outcome.start)
-            } catch (err) {
-              toast(fill(kanban.createFailed, { error: errorMessage(err) }), "error")
-            }
-          })()
+          const state = await model.client
+            .request<Board>("issue.create", { repo, title: outcome.title, body: outcome.body })
+            .catch((err) => {
+              throw new Error(fill(kanban.createFailed, { error: errorMessage(err) }))
+            })
+          reload()
+          if (!outcome.start) return
+          const created =
+            state.issues.find((entry) => entry.id === blank.id) ??
+            state.issues.reduce<Issue | null>((max, entry) => (max && max.id > entry.id ? max : entry), null)
+          if (created) void start(repo, created, outcome.start)
         }}
       />,
     )

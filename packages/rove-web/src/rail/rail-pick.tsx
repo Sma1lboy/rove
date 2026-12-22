@@ -91,20 +91,21 @@ function pickMenu(model: AppModel, tasks: readonly TaskRow[]): MenuItem[] {
         {
           label: t("menu.groupMany", { count }),
           section: "edit",
-          run: () =>
+          run: () => {
+            const groupId = crypto.randomUUID()
             dialog.set(
               <TextDialog
                 title={t("menu.groupName")}
                 submitLabel={t("menu.groupSubmit")}
                 onSubmit={async (title) => {
-                  clearPick()
-                  const groupId = crypto.randomUUID()
                   const results = await sendAll(model, tasks, "task.group", () => ({ groupId, title }))
                   const failed = results.flatMap((r) => (r.status === "rejected" ? [errorText(r.reason)] : []))
-                  if (failed.length > 0) toast(failed.join("\n"), "error")
+                  if (failed.length > 0) throw new Error(failed.join("\n"))
+                  clearPick()
                 }}
               />,
-            ),
+            )
+          },
         },
       ]
     : []
