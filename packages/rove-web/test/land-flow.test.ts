@@ -184,6 +184,13 @@ test("a session on another computer is published, and the dialog says what its P
   expect(merged.calls).toEqual(["task.landPreflight", "task.archive"])
 })
 
+test("code on another computer with its agent here is published from there, and the dialog names the computer and the repository", async () => {
+  const linked = setup({ prs: [] }, { workspaceOn: "far", kind: "dir", ownsBranch: true, repo: "/links/demo" })
+  await landFlow(linked.model, linked.task)
+  expect(open().body).toContain("of demo lives on far")
+  expect(open().confirmLabel).toBe("Push & open PR")
+})
+
 test("another computer too old to be asked still publishes and says the PR is unknown; one that is gone opens nothing", async () => {
   const old = setup(new BridgeRequestError("MACHINE_VERSION_SKEW", "old"), away)
   await landFlow(old.model, old.task)

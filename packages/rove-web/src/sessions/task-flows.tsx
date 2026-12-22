@@ -13,6 +13,8 @@ import { openTodos } from "../kanban/task-todos.ts"
 import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { askAgent } from "../new-session/engine-prefill.ts"
+import { repoLabel } from "../rail/rail-labels.ts"
+import { codeHost } from "../review/code-home.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { forgetUnsent } from "../transcript/outbox-store.ts"
 import { closeDialog, dialog, toast } from "../ui.ts"
@@ -41,7 +43,7 @@ export function landErrorText(err: unknown): string {
   return tc("worktrees", "land.failed", { error: msg })
 }
 
-type LandTarget = Pick<TaskRow, "id" | "title" | "branch" | "machine">
+type LandTarget = Pick<TaskRow, "id" | "title" | "branch" | "machine" | "workspaceOn">
 
 interface LandExtras {
   readonly notes?: readonly string[]
@@ -57,8 +59,9 @@ export async function landFlow(
   extras: LandExtras = {},
 ): Promise<void> {
   if (landingTasks.get(task.id)?.() === false) return
+  const host = codeHost(task)
   const wait = (
-    <DialogShell title={task.machine ? t("taskops.publishTitle") : tc("worktrees", "land.confirmTitle")}>
+    <DialogShell title={host ? t("taskops.publishTitle") : tc("worktrees", "land.confirmTitle")}>
       <div className={DIALOG_BODY}>
         <p className="flex items-center gap-2 text-muted-foreground" aria-live="polite">
           {t("files.landChecking")}
@@ -84,11 +87,8 @@ export async function landFlow(
     if (dropped()) return
   } catch (err) {
     if (dropped()) return
-    if (task.machine && err instanceof BridgeRequestError && err.code === "MACHINE_VERSION_SKEW")
-      return publishFlow(model, task, task.machine.label, onLanded, [
-        t("taskops.publishPrUnread"),
-        ...(extras.notes ?? []),
-      ])
+    if (host && err instanceof BridgeRequestError && err.code === "MACHINE_VERSION_SKEW")
+      return publishFlow(model, task, host, onLanded, [t("taskops.publishPrUnread"), ...(extras.notes ?? [])])
     toast(tc("worktrees", "land.failed", { error: errorText(err) }), "error")
     return
   } finally {
@@ -97,19 +97,19 @@ export async function landFlow(
     if (dialog.get() === wait) closeDialog()
   }
   const branch = task.branch || task.title
-  if (task.machine) probe = publishProbe(probe)
+  if (host) probe = publishProbe(probe)
   const next = landNext(probe, branch)
   if (next) return offerNext(model, task, next, () => landFlow(model, task, onLanded, extras))
   if (probe.refusal) return toast(landRefusalText(landText, { ...probe, refusal: probe.refusal }, branch), "error")
   const row = everyRow(model).find((row) => row.id === task.id)
   const unchecked = openTodos(row ?? {}).length
   const todos = unchecked > 0 ? [t("files.landTodos", { count: unchecked })] : []
-  if (task.machine) {
+  if (host) {
     const prs = publishPrs(probe, row)
     return publishFlow(
       model,
       task,
-      task.machine.label,
+      host,
       onLanded,
       [...todos, ...(probe.prs || prs.length > 0 ? [] : [t("taskops.publishPrUnread")]), ...(extras.notes ?? [])],
       prs,
@@ -204,10 +204,11 @@ function publishFlow(
   prs: readonly LandPr[] = [],
 ): void {
   const branch = task.branch || task.title
+  const repo = repoLabel(everyRow(model).find((row) => row.id === task.id)?.repo ?? "")
   const open = prs.length === 1 && prs[0]?.state === "open" ? prs[0] : undefined
   const body = open
-    ? t("taskops.publishOpenBody", { branch, host, number: open.number ?? "?" })
-    : [t("taskops.publishBody", { branch, host }), ...prs.map((pr) => landPrText(landText, pr))].join("\n\n")
+    ? t("taskops.publishOpenBody", { branch, repo, host, number: open.number ?? "?" })
+    : [t("taskops.publishBody", { branch, repo, host }), ...prs.map((pr) => landPrText(landText, pr))].join("\n\n")
   const box = (
     <ConfirmDialog
       title={t("taskops.publishTitle")}
@@ -261,11 +262,13 @@ export async function fixChecksFlow(model: AppModel, taskId: string): Promise<vo
   }
 }
 
-export async function openEditorFlow(model: AppModel, taskId: string): Promise<void> {
+export async function openEditorFlow(model: AppModel, task: TaskRow): Promise<void> {
+  const host = codeHost(task)
+  if (host) return toast(t("elsewhere.editor", { host }))
   try {
     const res = await model.client.request<{ outcome: "opened" | "noEditor" | "failed"; label?: string }>(
       "task.openEditor",
-      { taskId },
+      { taskId: task.id },
     )
     if (res.outcome === "noEditor") toast(tc("tasks", "toast.noEditor"), "error")
     else if (res.outcome === "failed")

@@ -8,6 +8,7 @@ import type { AppModel } from "../model.ts"
 import { launchPanel } from "../panels/panel-state.ts"
 import { toggleMoveMode } from "../rail/move-mode.ts"
 import { aimedTask } from "../rail/rail-aim.ts"
+import { codeHost, ownsCode } from "../review/code-home.ts"
 import { fixChecksFlow, openEditorFlow, syncBaseFlow } from "../sessions/task-flows.tsx"
 import {
   type WebCommand,
@@ -77,10 +78,12 @@ export const ACTIONS: readonly PrefixAction[] = [
   },
   {
     id: "chat.fork.new",
-    live: (m) => !!forkable(m),
+    live: (m) => !!selectedTask(m) && !isBot(selectedTask(m)),
     run: (model) => {
-      const task = forkable(model)
-      if (task) openNewSessionFrom({ forkOf: task.id })
+      const task = selectedTask(model)
+      const host = task && codeHost(task)
+      if (host) toast(t("elsewhere.fork", { host }))
+      else if (task) openNewSessionFrom({ forkOf: task.id })
     },
   },
   {
@@ -130,10 +133,13 @@ export const ACTIONS: readonly PrefixAction[] = [
   },
   {
     id: "files.syncBase",
-    live: (m) => aimedTask(m)?.kind === "task",
+    live: (m) => {
+      const task = aimedTask(m)
+      return !!task && ownsCode(task) && !!task.branch
+    },
     run: (model) => {
       const task = aimedTask(model)
-      if (task) void syncBaseFlow(model, task.id)
+      if (task && ownsCode(task) && task.branch) void syncBaseFlow(model, task.id)
     },
   },
   {
@@ -146,10 +152,10 @@ export const ACTIONS: readonly PrefixAction[] = [
   },
   {
     id: "task.openEditor",
-    live: (m) => !!aimedTask(m) && !isBot(aimedTask(m)) && !aimedTask(m)?.machine,
+    live: (m) => !!aimedTask(m) && !isBot(aimedTask(m)),
     run: (model) => {
       const task = aimedTask(model)
-      if (task && !isBot(task) && !task.machine) void openEditorFlow(model, task.id)
+      if (task && !isBot(task)) void openEditorFlow(model, task)
     },
   },
 ]

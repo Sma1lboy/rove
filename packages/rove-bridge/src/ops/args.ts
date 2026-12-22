@@ -87,6 +87,17 @@ export function optShellLine(args: Args, name: string): string | undefined {
 export const taskOrigin = (api: Pick<BridgeApi, "rpc">, task: SerializedTask): TranscriptOrigin =>
   transcriptOrigin({ request: api.rpc.bind(api) }, task)
 
+export async function codeWorktree<T extends { readonly worktreePath?: string | null }>(
+  api: BridgeApi,
+  id: string,
+): Promise<{ readonly task: T; readonly worktree: string; readonly away: boolean }> {
+  const code = api.codeOf?.(id)
+  if (!code) return { ...(await taskWorktree<T>(api, id)), away: api.machineOf?.(id) !== undefined }
+  const { task } = await api.verb<{ task: T }>("get-task", [flag("task-id", code.taskId)], code.machine)
+  if (!task.worktreePath) throw new BridgeError("NO_WORKTREE", `task ${id} has no worktree yet`)
+  return { task, worktree: task.worktreePath, away: true }
+}
+
 export async function taskWorktree<T extends { readonly worktreePath?: string | null }>(
   api: Pick<BridgeApi, "verb"> & Partial<Pick<BridgeApi, "rpc" | "localTask" | "machineOf">>,
   id: string,

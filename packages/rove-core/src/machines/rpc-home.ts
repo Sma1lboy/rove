@@ -1,6 +1,6 @@
 import type { DaemonRequestName } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 
-export type RpcHome = "session" | "episode" | "here"
+export type RpcHome = "session" | "code" | "episode" | "here"
 
 export const RPC_HOME: Readonly<Record<DaemonRequestName, RpcHome>> = {
   hello: "here",
@@ -13,14 +13,14 @@ export const RPC_HOME: Readonly<Record<DaemonRequestName, RpcHome>> = {
   "task.create": "here",
   "task.spawn": "here",
   "task.rename": "session",
-  "task.setBranch": "session",
+  "task.setBranch": "code",
   "task.observeLanguage": "session",
   "task.setVendor": "session",
   "task.setCommand": "session",
   "task.delete": "session",
-  "task.land": "session",
-  "task.landPreflight": "session",
-  "task.syncBase": "session",
+  "task.land": "code",
+  "task.landPreflight": "code",
+  "task.syncBase": "code",
   "task.pin": "session",
   "task.keep": "session",
   "task.group": "session",
@@ -132,11 +132,11 @@ export const RPC_HOME: Readonly<Record<DaemonRequestName, RpcHome>> = {
   "workitem.list": "here",
   "workitem.start": "here",
   "session.deliver": "session",
-  "pr.check": "session",
-  "pr.merge": "session",
-  "pr.failingChecks": "session",
-  "pr.rerunFailedChecks": "session",
-  "pr.reviewComments": "session",
+  "pr.check": "code",
+  "pr.merge": "code",
+  "pr.failingChecks": "code",
+  "pr.rerunFailedChecks": "code",
+  "pr.reviewComments": "code",
   "task.recentEvents": "session",
   "engine.contextUsage": "session",
   "agentTurn.list": "here",

@@ -29,7 +29,7 @@ import {
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { SharedTabs, TabOp } from "@sma1lboy/rove-daemon/daemon/stores/tabs-ops.ts"
 import { BridgeError, optStr } from "../../transport/protocol.ts"
-import { flag, isAbsPath, oneOf, tabId, taskId } from "../args.ts"
+import { codeWorktree, flag, isAbsPath, oneOf, tabId, taskId } from "../args.ts"
 import { attempt, machineOf } from "../machines/machine-outcome.ts"
 import type { Args, BridgeApi, OpContext, OpTable } from "../types.ts"
 import { engineInputHasText } from "./input-typed.ts"
@@ -131,20 +131,14 @@ function clearable(args: Args, name: string, check: (a: Args, n: string) => stri
   return v === "" ? "" : check(args, name)
 }
 
-async function worktreeAndBranch(ctx: OpContext, id: string) {
-  const res = await ctx.api.verb<{
-    task: { worktreePath?: string; branch?: string; prStatus?: { number?: number; baseRef?: string } }
-    tabs?: readonly TaskTabRow[]
-  }>("get-task", [flag("task-id", id)])
-  const { worktreePath, branch, prStatus } = res.task
-  if (!worktreePath) throw new BridgeError("NO_WORKTREE", `task ${id} has no worktree yet`)
-  return {
-    worktree: worktreePath,
-    branch: branch ?? "",
-    prNumber: prStatus?.number,
-    baseRef: prStatus?.baseRef,
-    tabs: res.tabs ?? [],
-  }
+async function codeOf(ctx: OpContext, id: string) {
+  const { task, worktree, away } = await codeWorktree<{
+    worktreePath?: string
+    branch?: string
+    prStatus?: { number?: number; baseRef?: string }
+  }>(ctx.api, id)
+  const { branch = "", prStatus } = task
+  return { worktree, away, branch, prNumber: prStatus?.number, baseRef: prStatus?.baseRef }
 }
 
 const PR_PROMPT_KINDS = ["commit", "createPR", "conflicts", "landConflicts", "comments"] as const
@@ -226,12 +220,13 @@ async function readFailingChecksPrompt(
 
 async function runTaskFixChecks(deps: TaskOpsDeps, a: Args, ctx: OpContext) {
   const id = taskId(a)
-  const { worktree, branch, prNumber, tabs } = await worktreeAndBranch(ctx, id)
+  const { worktree, branch, prNumber } = await codeOf(ctx, id)
   const built = await readFailingChecksPrompt(deps, ctx, id, worktree, branch, prNumber)
   if (built.outcome !== "ok") return built
   const tab = a.tabId === undefined || a.tabId === null ? undefined : tabId(a)
   if (!ctx.api.machineOf?.(id)) {
     const { tasks } = await ctx.api.rpc<{ tasks: SerializedTask[] }>("task.list")
+    const { tabs = [] } = await ctx.api.verb<{ tabs?: readonly TaskTabRow[] }>("get-task", [flag("task-id", id)])
     if (await deps.inputTyped(tasks, tabs, id, tab))
       throw new BridgeError(
         "INPUT_TYPED",
@@ -247,10 +242,9 @@ async function runTaskFixChecks(deps: TaskOpsDeps, a: Args, ctx: OpContext) {
 async function runTaskPrompt(deps: TaskOpsDeps, a: Args, ctx: OpContext) {
   const id = taskId(a)
   const kind = oneOf(a, "kind", PR_PROMPT_KINDS)
-  const { worktree, branch, prNumber, baseRef } = await worktreeAndBranch(ctx, id)
+  const { worktree, away, branch, prNumber, baseRef } = await codeOf(ctx, id)
   const pr = prNumber === undefined ? "This task's PR" : `PR #${prNumber}`
   if (kind === "createPR") {
-    const away = ctx.api.machineOf?.(id) !== undefined
     return { outcome: "ok", prompt: away ? unreadPRPrompt(branch) : await deps.prPrompt(worktree) }
   }
   if (kind === "commit") return { outcome: "ok", prompt: COMMIT_PROMPT }

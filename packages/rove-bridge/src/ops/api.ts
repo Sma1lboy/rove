@@ -14,7 +14,7 @@ import type {
   SerializedTask,
 } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { BridgeError } from "../transport/protocol.ts"
-import type { BridgeApi } from "./types.ts"
+import type { BridgeApi, CodeHome } from "./types.ts"
 
 function asBridgeError(err: unknown, fallback: string): BridgeError {
   if (err instanceof BridgeError) return err
@@ -49,6 +49,7 @@ interface RemoteVerbs {
   request?(alias: string, name: DaemonRequestName, payload: Record<string, unknown>): Promise<unknown>
   localTasks?: () => readonly SerializedTask[]
   anyMachine?: () => boolean
+  codeOf?(taskId: string): CodeHome | undefined
 }
 
 export async function sessionHome(api: BridgeApi, taskId: string): Promise<string | undefined> {
@@ -88,7 +89,7 @@ export function createBridgeApi(
     const id = payload && typeof payload === "object" && "taskId" in payload ? payload.taskId : undefined
     const taskId = typeof id === "string" ? id : undefined
     const alias = taskId === undefined ? undefined : remote?.machineOf(taskId)
-    if (RPC_HOME[name] !== "session") {
+    if (RPC_HOME[name] !== "session" && RPC_HOME[name] !== "code") {
       if (alias === undefined) return undefined
       throw new BridgeError("MACHINE_UNSUPPORTED", `"${name}" only works for a session on this computer`, {
         machine: alias,
@@ -99,7 +100,12 @@ export function createBridgeApi(
     await acrossDaemonRestart(() => client.request("task.get", { taskId }), daemonWaitMs)
     return undefined
   }
+  const codeOf = (payload: unknown): CodeHome | undefined => {
+    const id = payload && typeof payload === "object" && "taskId" in payload ? payload.taskId : undefined
+    return typeof id === "string" ? remote?.codeOf?.(id) : undefined
+  }
   return {
+    codeOf: (taskId) => remote?.codeOf?.(taskId),
     machineOf: (taskId) => remote?.machineOf(taskId),
     anyMachine: () => remote !== undefined && remote.anyMachine?.() !== false,
     ...(localTask ? { localTask } : {}),
@@ -147,11 +153,15 @@ export function createBridgeApi(
     },
     async rpc<T>(name: DaemonRequestName, payload?: unknown, machine?: string): Promise<T> {
       try {
-        const alias = machine ?? (await homeOf(name, payload))
+        const code = machine === undefined && RPC_HOME[name] === "code" ? codeOf(payload) : undefined
+        const alias = code?.machine ?? machine ?? (await homeOf(name, payload))
         if (alias !== undefined) {
           if (!remote?.request)
             throw new BridgeError("UNKNOWN_MACHINE", `this bridge serves no machine named "${alias}"`)
-          return (await remote.request(alias, name, (payload ?? {}) as Record<string, unknown>)) as T
+          return (await remote.request(alias, name, {
+            ...(payload as Record<string, unknown> | undefined),
+            ...(code ? { taskId: code.taskId } : {}),
+          })) as T
         }
         return await acrossDaemonRestart(() => client.request<T>(name, payload), daemonWaitMs)
       } catch (err) {

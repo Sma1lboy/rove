@@ -6,6 +6,7 @@ export interface MenuItem {
   readonly children?: readonly MenuItem[]
   readonly checked?: boolean
   readonly run?: () => void
+  readonly unavailable?: string
 }
 
 export interface MenuState {

@@ -1,10 +1,10 @@
 import { nothingSinceMerge } from "@sma1lboy/rove-core/lib/pure/pr/pr-settled.ts"
 import type { TaskRow, TaskRowPr } from "rove-bridge/protocol"
+import { codeAway, ownsCode } from "./code-home.ts"
 
 export type PrAction = "commit" | "createPR" | "conflicts" | "fixCI" | "comments" | "land" | "merge" | "archive"
 
-const ownsWorktree = (task: TaskRow): boolean =>
-  task.kind === "task" && !task.noWorktree && !task.machine?.stale && !task.archived
+const ownsWorktree = (task: TaskRow): boolean => ownsCode(task) && !task.noWorktree && !codeAway(task) && !task.archived
 
 function dirty(task: TaskRow): boolean {
   const changes = task.changes
@@ -29,7 +29,7 @@ export function prSettled(task: TaskRow, rows: readonly TaskRow[]): boolean {
 export const asksForPr = (task: TaskRow): boolean => !task.pr && ownsWorktree(task) && !task.sessionPrs?.length
 
 export function prActions(task: TaskRow, prRead = true): readonly PrAction[] {
-  if (task.machine?.stale) return []
+  if (codeAway(task)) return []
   return [...(dirty(task) ? (["commit"] as const) : []), ...prStateActions(task, prRead)]
 }
 

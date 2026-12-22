@@ -33,7 +33,18 @@ import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/prot
 import type { TaskStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 import { BridgeError, optBool, optInt, optStr, str } from "../../transport/protocol.ts"
 import { sessionHome } from "../api.ts"
-import { absPath, flag, optText, sendReason, tabId, taskId, taskOrigin, taskWorktree, text } from "../args.ts"
+import {
+  absPath,
+  codeWorktree,
+  flag,
+  optText,
+  sendReason,
+  tabId,
+  taskId,
+  taskOrigin,
+  taskWorktree,
+  text,
+} from "../args.ts"
 import { type AttachmentDeps, attachmentOps } from "../files/attachments.ts"
 import { taskOpDeps } from "../tasks/tasks-shared.ts"
 import type { Args, BridgeApi, OpContext, OpTable } from "../types.ts"
@@ -276,8 +287,7 @@ async function runTabInterrupt(a: Args, api: BridgeApi) {
 
 async function runTabRequestPR(deps: TerminalOpDeps, a: Args, api: BridgeApi) {
   const id = taskId(a)
-  const { task, worktree } = await taskWorktree<SerializedTask>(api, id)
-  const away = api.machineOf?.(id) !== undefined
+  const { task, worktree, away } = await codeWorktree<SerializedTask>(api, id)
   const prompt = away ? unreadPRPrompt(task.branch) : await deps.prPrompt(worktree)
   const argv = [flag("task-id", id), "--plain", flag("prompt", prompt)]
   if (a.tabId !== undefined && a.tabId !== null) argv.push(flag("tab", tabId(a)))

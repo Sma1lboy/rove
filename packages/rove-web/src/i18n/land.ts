@@ -15,10 +15,15 @@ export const en = {
     prMergedNothing: "PR #{number} is already merged, and this branch has no commits after it.",
     prMergedUncommitted: "Commit the uncommitted changes to keep going: {files}.",
   },
+  elsewhere: {
+    editor: "The files are on {host}. Edit them in Files.",
+    fork: "Only sessions on this computer can be forked. Start a new session on {host} instead.",
+  },
   mergePr: {
     button: "Merge PR",
     title: "Merge PR #{number} into {base}?",
     body: "All checks passed. This merges the pull request on GitHub at commit {head}, the way this repository merges by default. Nothing is merged if the PR has changed since.",
+    there: "It merges into {repo}, from {host} with the GitHub sign-in there.",
     localWork: "This worktree has work that is not in the PR. It will not be merged.",
     merged: "Merged PR #{number} into {base}.",
     queued:
@@ -46,10 +51,15 @@ export const zh: typeof en = {
     prMergedNothing: "PR #{number} 已合并，这个分支在那之后没有新提交。",
     prMergedUncommitted: "还有未提交的改动，先提交才能继续：{files}。",
   },
+  elsewhere: {
+    editor: "文件在 {host} 上，在「文件」里改。",
+    fork: "只有这台电脑上的会话能分叉，请改为在 {host} 上新建会话。",
+  },
   mergePr: {
     button: "合并 PR",
     title: "把 PR #{number} 合并进 {base}？",
     body: "检查已全部通过。会在 GitHub 上按这个仓库的默认方式合并提交 {head}。PR 如果在这之后有变化，就什么都不合。",
+    there: "合并的是 {repo}，由 {host} 用那边登录的 GitHub 账号来做。",
     localWork: "这个 worktree 里有不在 PR 里的改动，它们不会被合并。",
     merged: "已把 PR #{number} 合并进 {base}。",
     queued: "GitHub 已接受合并 PR #{number}，但还没显示为已合并，可能在合并队列里。",

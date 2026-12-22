@@ -33,6 +33,7 @@ import { computerName } from "./computer-name.ts"
 import { botTails, fileLineStore, withBotSaid } from "./feeds/bot-lines.ts"
 import { DispatchFeed } from "./feeds/dispatch-feed.ts"
 import { EngineEventFeed } from "./feeds/engine-events.ts"
+import { codeHome } from "./feeds/far/code.ts"
 import { farStatus } from "./feeds/far/status.ts"
 import { TaskFeed } from "./feeds/feed.ts"
 import { NoticeFeed } from "./feeds/notices.ts"
@@ -241,6 +242,7 @@ export async function connectBridgeRuntime(bridgeDir: string): Promise<BridgeRun
     request: (alias, name, payload) => machineRequest(requireMachine(alias), name, payload),
     localTasks,
     anyMachine: () => machines.get().length > 0,
+    codeOf: (taskId) => codeHome(localTasks().find((task) => task.id === taskId)),
   })
   const transcripts = createBridgeTranscriptFeed({ api, machineOf })
   statusClient.onChannel("engine-state", (ev) => transcripts.poke(ev.taskId))

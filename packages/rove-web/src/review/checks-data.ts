@@ -1,5 +1,6 @@
 import type { TaskRow } from "rove-bridge/protocol"
 import { compactAge } from "../inbox/inbox.ts"
+import { codeAway } from "./code-home.ts"
 
 export type CheckState = "fail" | "pending" | "pass" | "skipped"
 
@@ -34,10 +35,7 @@ export type LogReply =
 export function hasChecks(task: TaskRow): boolean {
   const pr = task.pr
   return (
-    !!pr &&
-    pr.number !== undefined &&
-    !task.machine?.stale &&
-    (pr.lifecycle === "open" || pr.lifecycle === "ready_to_merge")
+    !!pr && pr.number !== undefined && !codeAway(task) && (pr.lifecycle === "open" || pr.lifecycle === "ready_to_merge")
   )
 }
 

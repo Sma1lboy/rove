@@ -39,13 +39,29 @@ const model = {
 const labels = (row: TaskRow) => taskMenu(model, row, null).map((item) => item.label)
 
 describe("a task on another machine keeps its menu", () => {
-  test("it drops only what this machine alone can do: editor, rail order, engine pick, move to project, branch starts, forks, a guest link", () => {
+  test("it drops only what this machine alone can do: rail order, engine pick, move to project, branch starts, a guest link", () => {
     const here = labels(task())
     const there = labels(task({ machine: { id: "mac", label: "mac" } }))
     const dropped = here.filter((label) => !there.includes(label))
-    expect(dropped).toContain("Fork into a new worktree")
-    expect(dropped).toHaveLength(8)
+    expect(dropped).toHaveLength(6)
     expect(there.filter((label) => !here.includes(label))).toEqual(["Push & open PR"])
+  })
+})
+
+describe("an agent here with its code on another computer", () => {
+  const linked = task({ kind: "dir", workspaceOn: "far" })
+
+  test("fork and open in editor stay, say why not, and do nothing", () => {
+    for (const row of [linked, task({ machine: { id: "far", label: "far" } })]) {
+      const off = taskMenu(model, row, null).filter((item) => item.unavailable)
+      expect(off.map((item) => item.label)).toEqual(["Fork into a new worktree", "Open in editor"])
+      expect(off.every((item) => !item.run && item.unavailable?.includes("far"))).toBe(true)
+    }
+  })
+
+  test("can sync and publish that code while the computer answers", () => {
+    expect(labels(linked)).toContain("Push & open PR")
+    expect(labels({ ...linked, ownsBranch: false })).not.toContain("Push & open PR")
   })
 })
 

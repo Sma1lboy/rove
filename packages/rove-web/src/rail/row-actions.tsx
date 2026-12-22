@@ -13,6 +13,7 @@ import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { openChangeEngine } from "../new-session/engine-dialog.tsx"
 import { GuestShareDialog } from "../relay/guest-share-dialog.tsx"
+import { codeHost, ownsCode } from "../review/code-home.ts"
 import { prSettled } from "../review/pr-strip.ts"
 import { archiveFlow } from "../sessions/archive/archive-flow.tsx"
 import { openRetry } from "../sessions/retry.tsx"
@@ -243,7 +244,7 @@ function tabMenuItems(model: AppModel, task: TaskRow, tab: TabRow): MenuItem[] {
   ]
 }
 
-function openMenuItems(model: AppModel, task: TaskRow, tab: TabRow | null, local: boolean): MenuItem[] {
+function openMenuItems(model: AppModel, task: TaskRow, tab: TabRow | null): MenuItem[] {
   const items: MenuItem[] = [{ label: t("menu.newChat"), section: "open", run: () => void newChatHere(model, task.id) }]
   if (!tab || tab.kind === "engine")
     items.push({
@@ -291,7 +292,16 @@ function openMenuItems(model: AppModel, task: TaskRow, tab: TabRow | null, local
           .catch((e) => toast(String(e), "error")),
     })
   }
-  if (task.kind === "task" && !task.machine && !task.noProject && !task.noWorktree) {
+  const host = codeHost(task)
+  if (host && !task.noProject && !task.noWorktree) {
+    items.push({
+      label: t("taskops.forkTitle"),
+      section: "open",
+      rare: true,
+      ...bound("chat.fork.new"),
+      unavailable: t("elsewhere.fork", { host }),
+    })
+  } else if (task.kind === "task" && !task.noProject && !task.noWorktree) {
     items.push({
       label: t("taskops.forkTitle"),
       section: "open",
@@ -312,14 +322,14 @@ function openMenuItems(model: AppModel, task: TaskRow, tab: TabRow | null, local
       run: () => void openRetry(model, task),
     })
   }
-  if (local) {
-    items.push({
-      label: tc("tasks", "menu.openEditor"),
-      section: "open",
-      ...bound("tasks.openWorktree"),
-      run: () => void openEditorFlow(model, task.id),
-    })
-  }
+  items.push({
+    label: tc("tasks", "menu.openEditor"),
+    section: "open",
+    ...bound("tasks.openWorktree"),
+    ...(host
+      ? { rare: true, unavailable: t("elsewhere.editor", { host }) }
+      : { run: () => void openEditorFlow(model, task) }),
+  })
   return items
 }
 
@@ -383,7 +393,7 @@ function gitAndTailMenuItems(model: AppModel, task: TaskRow): MenuItem[] {
       run: () => void fixChecksFlow(model, task.id),
     })
   }
-  if (task.kind === "task" && task.branch && !task.machine?.stale) {
+  if (ownsCode(task) && task.branch && !task.machine?.stale) {
     items.push({
       label: tc("tasks", "menu.syncBase"),
       section: "git",
@@ -409,9 +419,9 @@ function gitAndTailMenuItems(model: AppModel, task: TaskRow): MenuItem[] {
         ),
     })
   }
-  if (task.kind === "task" && task.branch && !prSettled(task, everyRow(model))) {
+  if (ownsCode(task) && task.branch && !prSettled(task, everyRow(model))) {
     items.push({
-      label: task.machine ? t("taskops.publishButton") : tc("tasks", "menu.land"),
+      label: codeHost(task) ? t("taskops.publishButton") : tc("tasks", "menu.land"),
       section: "git",
       run: () => void landFlow(model, task),
     })
@@ -451,7 +461,7 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
   const local = !task.machine
   return [
     ...items,
-    ...openMenuItems(model, task, tab, local),
+    ...openMenuItems(model, task, tab),
     ...editMenuItems(model, task, local),
     ...gitAndTailMenuItems(model, task),
   ]

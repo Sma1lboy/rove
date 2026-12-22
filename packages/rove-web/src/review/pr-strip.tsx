@@ -14,6 +14,7 @@ import { fixChecksFlow, landFlow } from "../sessions/task-flows.tsx"
 import { tc } from "../shell/tui-copy.ts"
 import { menu } from "../ui.ts"
 import { PHONE_ACTION_ROW } from "../ui/phone/phone.tsx"
+import { codeHost } from "./code-home.ts"
 import { mergePrFlow } from "./merge-pr.tsx"
 import { type PrAction, asksForPr, prActions } from "./pr-strip.ts"
 
@@ -25,7 +26,7 @@ const label: Record<PrAction, (task: TaskRow) => string> = {
   conflicts: () => t("files.stripConflicts"),
   fixCI: () => tc("tasks", "menu.fixChecks"),
   comments: () => t("files.stripComments"),
-  land: (task) => (task.machine ? t("taskops.publishButton") : tc("tasks", "menu.land")),
+  land: (task) => (codeHost(task) ? t("taskops.publishButton") : tc("tasks", "menu.land")),
   merge: () => t("mergePr.button"),
   archive: () => t("files.stripArchive"),
 }
@@ -48,7 +49,7 @@ function phoneActions(
   if (!first) return []
   const disabled = busy !== null
   const button = (action: PrAction): PhoneAction => ({
-    label: action === "land" && !task.machine ? tc("worktrees", "land.button") : label[action](task),
+    label: action === "land" && !codeHost(task) ? tc("worktrees", "land.button") : label[action](task),
     ...(busy === action ? { busy: true } : {}),
     disabled,
     onClick: () => run(action),

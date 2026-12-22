@@ -2,9 +2,11 @@ import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
+import { repoLabel } from "../rail/rail-labels.ts"
 import { archiveFlow } from "../sessions/archive/archive-flow.tsx"
 import { dialog, toast } from "../ui.ts"
 import { ConfirmDialog } from "../ui/controls/dialogs.tsx"
+import { codeHost } from "./code-home.ts"
 import { headDiffers } from "./pr-strip.ts"
 
 type MergeReply =
@@ -15,6 +17,7 @@ export function mergePrFlow(model: AppModel, task: TaskRow): void {
   const pr = task.pr
   if (!pr?.url || !pr.headSha) return
   const { url, headSha } = pr
+  const host = codeHost(task)
   const params = { number: pr.number ?? "?", base: pr.baseRef ?? "?" }
   const dirty = !!task.changes && "added" in task.changes && task.changes.added + task.changes.deleted > 0
   const box = (
@@ -22,6 +25,7 @@ export function mergePrFlow(model: AppModel, task: TaskRow): void {
       title={t("mergePr.title", params)}
       body={[
         t("mergePr.body", { ...params, head: headSha.slice(0, 8) }),
+        ...(host ? [t("mergePr.there", { host, repo: repoLabel(task.repo) })] : []),
         ...(dirty || headDiffers(task) ? [t("mergePr.localWork")] : []),
       ].join("\n\n")}
       confirmLabel={t("mergePr.button")}
