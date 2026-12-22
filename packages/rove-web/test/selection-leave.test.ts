@@ -9,9 +9,12 @@ const { BridgeClient } = await import("../src/bridge.ts")
 const { AppModel } = await import("../src/model.ts")
 const { newSession } = await import("../src/ui.ts")
 
+const hadWindow = Object.getOwnPropertyDescriptor(globalThis, "window")
 afterEach(() => {
   mock.restore()
   newSession.set(null)
+  if (hadWindow) Object.defineProperty(globalThis, "window", hadWindow)
+  else Reflect.deleteProperty(globalThis, "window")
 })
 
 async function opened(tasks: readonly Record<string, unknown>[], archived: readonly Record<string, unknown>[] = []) {

@@ -1,4 +1,4 @@
-import { expect, spyOn, test } from "bun:test"
+import { afterEach, expect, spyOn, test } from "bun:test"
 
 Object.defineProperty(globalThis, "localStorage", {
   configurable: true,
@@ -7,6 +7,12 @@ Object.defineProperty(globalThis, "localStorage", {
 })
 const { BridgeClient } = await import("../src/bridge.ts")
 const { AppModel } = await import("../src/model.ts")
+
+const hadWindow = Object.getOwnPropertyDescriptor(globalThis, "window")
+afterEach(() => {
+  if (hadWindow) Object.defineProperty(globalThis, "window", hadWindow)
+  else Reflect.deleteProperty(globalThis, "window")
+})
 
 test("a selected session with no tabs is not re-selected when its tabs load, so an open page survives reload", async () => {
   Object.defineProperty(globalThis, "window", { configurable: true, writable: true, value: { setTimeout: () => 0 } })
