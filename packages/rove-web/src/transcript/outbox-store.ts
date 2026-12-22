@@ -43,7 +43,7 @@ export function keptOutbox(raw: string | null): { items: Held; since: [number, n
           key,
           list.map((item): Unsent => {
             if ((item.wakes || (item.hold && !item.queueId)) && !item.failed)
-              return { ...item, failed: t("chatbar.notArrived") }
+              return { ...item, failed: { unconfirmed: true } }
             if (item.waits && !item.hold && item.failed === t("chatbar.notArrived"))
               return { ...item, failed: { unconfirmed: true } }
             return item

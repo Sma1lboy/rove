@@ -1,5 +1,4 @@
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
-import { t } from "../src/i18n/index.ts"
 import type { AppModel } from "../src/model.ts"
 import { draftKey, getDraft } from "../src/terminal/composer/term-drafts.ts"
 import { deliver, keptOutbox, landed, outbox } from "../src/transcript/outbox.tsx"
@@ -67,7 +66,7 @@ test("while its session wakes, a message is not taken for answered, and after a 
   const old: Entry = { index: 7, role: "assistant", at: "", text: "an old reply", tools: [] }
   expect(landed(items, new Map([[items[0]?.id ?? 0, -1]]), [old])).toEqual([])
   const reloaded = keptOutbox(JSON.stringify({ items: { k: items }, since: [] }))
-  expect(reloaded.items.k?.[0]?.failed).toBe(t("chatbar.notArrived"))
+  expect(reloaded.items.k?.[0]?.failed).toEqual({ unconfirmed: true })
   await sending
   expect(landed(outbox.get()["a3/tab-1"] ?? [], new Map(), [old])).toHaveLength(1)
 })
