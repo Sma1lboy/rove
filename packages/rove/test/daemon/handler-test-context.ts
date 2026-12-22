@@ -108,7 +108,7 @@ export function fakeCtx(orch: Record<string, unknown> = {}): {
       noteTurnStart: () => Promise.resolve(),
       dismiss: () => Promise.resolve(undefined),
     } as unknown as DeliveriesStore,
-    gates: { withdrawTask: () => Promise.resolve() } as unknown as GatesStore,
+    gates: { withdrawTask: () => Promise.resolve(), list: () => [] } as unknown as GatesStore,
     deletions: {
       enqueue: (taskId: string) => rec.deletions.push(taskId),
     },

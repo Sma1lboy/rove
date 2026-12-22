@@ -124,16 +124,24 @@ export const setCommandOp = (
 export const setPinnedOp = (client: RoveDaemonClient, id: TaskId | string, pinned?: boolean): Promise<void> =>
   taskReq(client, "task.pin", id, { pinned })
 
-export const archiveTaskOp = (
+export const archiveTaskOp = async (
   client: RoveDaemonClient,
   id: TaskId | string,
   archived: boolean,
   force?: boolean,
   promote?: boolean,
-): Promise<void> =>
-  taskReq(client, "task.archive", id, { archived, force, promote }).then(() =>
-    botSessionArchived(client, String(id), archived),
-  )
+  only?: readonly string[],
+): Promise<{ readonly changed?: readonly string[] }> => {
+  const res = await client.request<{ changed?: string[] }>("task.archive", {
+    taskId: String(id),
+    archived,
+    force,
+    promote,
+    ...(only ? { only } : {}),
+  })
+  await botSessionArchived(client, String(id), archived)
+  return { ...(res?.changed ? { changed: res.changed } : {}) }
+}
 
 export const moveTaskOp = (client: RoveDaemonClient, id: TaskId | string, delta: -1 | 1): Promise<void> =>
   taskReq(client, "task.move", id, { direction: delta < 0 ? "up" : "down" })

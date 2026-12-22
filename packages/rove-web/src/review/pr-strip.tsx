@@ -1,4 +1,5 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { type PhoneAction, PhoneActions } from "@sma1lboy/rove-ui/phone.tsx"
 import { PENDING_BLOCK } from "@sma1lboy/rove-ui/stale.tsx"
@@ -8,7 +9,8 @@ import { t } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { askAgent } from "../new-session/engine-prefill.ts"
-import { archiveFlow, fixChecksFlow, landFlow } from "../sessions/task-flows.tsx"
+import { archiveFlow } from "../sessions/archive/archive-flow.tsx"
+import { fixChecksFlow, landFlow } from "../sessions/task-flows.tsx"
 import { tc } from "../shell/tui-copy.ts"
 import { menu } from "../ui.ts"
 import { PHONE_ACTION_ROW } from "../ui/phone/phone.tsx"
@@ -36,11 +38,17 @@ function act(model: AppModel, task: TaskRow, action: PrAction): Promise<void> {
   return askAgent(model, task.id, action)
 }
 
-function phoneActions(actions: readonly PrAction[], disabled: boolean, run: (action: PrAction) => void): PhoneAction[] {
+function phoneActions(
+  actions: readonly PrAction[],
+  busy: PrAction | null,
+  run: (action: PrAction) => void,
+): PhoneAction[] {
   const [first, ...rest] = actions
   if (!first) return []
+  const disabled = busy !== null
   const button = (action: PrAction): PhoneAction => ({
     label: action === "land" ? tc("worktrees", "land.button") : label[action](),
+    ...(busy === action ? { busy: true } : {}),
     disabled,
     onClick: () => run(action),
   })
@@ -79,7 +87,7 @@ export function PrStrip({ model, task, narrow = false }: { model: AppModel; task
     return (
       <div className={PHONE_ACTION_ROW}>
         {actions.length > 0 ? (
-          <PhoneActions actions={phoneActions(actions, busyAction !== null, run)} />
+          <PhoneActions actions={phoneActions(actions, busyAction, run)} />
         ) : (
           <span className={`h-13 flex-1 ${PENDING_BLOCK}`} aria-hidden="true" />
         )}
@@ -89,8 +97,15 @@ export function PrStrip({ model, task, narrow = false }: { model: AppModel; task
     <div className="flex flex-wrap justify-end gap-1.5 px-2 pb-2 font-sans text-meta whitespace-nowrap">
       {reading && <span className={`h-7 w-24 touch:h-10 ${PENDING_BLOCK}`} aria-hidden="true" />}
       {actions.map((action) => (
-        <Button key={action} size="sm" className="min-h-7" disabled={busyAction !== null} onClick={() => run(action)}>
+        <Button
+          key={action}
+          size="sm"
+          className="min-h-7 gap-1.5"
+          disabled={busyAction !== null}
+          onClick={() => run(action)}
+        >
           {label[action]()}
+          {busyAction === action && <Dots />}
         </Button>
       ))}
     </div>

@@ -49,10 +49,10 @@ function holdProjectPlace(rows: readonly TaskRow[], id: string): TaskRow[] {
 }
 
 export const archiveEdit =
-  (id: string, archived: boolean, promote = false): TasksEdit =>
+  (id: string, archived: boolean, promote = false, only?: readonly string[]): TasksEdit =>
   (payload) => {
     const from = archived ? holdProjectPlace(payload.tasks, id) : (payload.archived ?? [])
-    const ids = promote ? new Set([id]) : subtree(from, id)
+    const ids = only ? new Set(only) : promote ? new Set([id]) : subtree(from, id)
     const parent = from.find((task) => task.id === id)?.parentTaskId
     const moved = from.filter((task) => ids.has(task.id)).map((task) => ({ ...task, archived }))
     const rest = from
@@ -87,7 +87,7 @@ const EDITS: Readonly<Record<string, (id: string, args: Args) => TasksEdit>> = {
   "task.keep": (id, a) => patch(id, { kept: a.kept === true } as Partial<TaskRow>),
   "task.group": (id, a) => patch(id, { groupId: a.groupId, groupTitle: a.title } as Partial<TaskRow>),
   "task.rename": (id, a) => renameEdit(id, String(a.title)),
-  "task.archive": (id, a) => archiveEdit(id, a.archived === true, a.promote === true),
+  "task.archive": (id, a) => archiveEdit(id, a.archived === true, a.promote === true, a.only as string[] | undefined),
   "task.delete": (id, a) => deleteEdit(id, a.cascade === true),
   "bots.delete": (id) => deleteEdit(id, false),
 }

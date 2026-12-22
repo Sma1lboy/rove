@@ -1,5 +1,6 @@
 import { descendantIds, loopsBack } from "@sma1lboy/rove-client/sidebar/tree-relations.ts"
 import { fuzzyMatch } from "@sma1lboy/rove-core/lib/pure/display/fuzzy.ts"
+import { prMatches } from "@sma1lboy/rove-core/lib/pure/pr/pr-query.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
@@ -219,7 +220,9 @@ export function navRows(
       if (projectHit) return true
       const cached = selfHitMemo.get(task.id)
       if (cached !== undefined) return cached
-      const matched = hit(task.label, task.title, task.branch, projectName(task))
+      const matched =
+        hit(task.label, task.title, task.branch, projectName(task)) ||
+        prMatches(q, [task.pr, ...(task.sessionPrs ?? [])])
       selfHitMemo.set(task.id, matched)
       return matched
     }

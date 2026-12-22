@@ -1,27 +1,30 @@
 import { relativeAge } from "@sma1lboy/rove-core/lib/pure/display/relative-time.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Checkbox } from "@sma1lboy/rove-ui/check-row.tsx"
-import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
+import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useMemo, useRef, useState } from "react"
+import type { TaskRow } from "rove-bridge/protocol"
 import { botLine, isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
-import { everyRow } from "../lib/every-row.ts"
+import type { Hit } from "../lib/search-hits.ts"
 import type { AppModel } from "../model.ts"
 import { projectLabel, repoKey, usePageKeys } from "../mods/pages-kit.ts"
-import { archivePlan } from "../rail/archive-batch.ts"
-import { ArchiveFlags, archiveLabel, useArchiveSubmit } from "../rail/rail-archive.tsx"
 import { BotUnread } from "../rail/rail-row.tsx"
 import { isNoProject } from "../rail/rail.ts"
 import { taskMenu } from "../rail/row-actions.tsx"
+import { prSettled } from "../review/pr-strip.ts"
 import { useNarrow } from "../shell/layout.ts"
+import { HitEntry, Note, SectionHead, useConversationHits } from "../shell/palette-search.tsx"
 import { tc } from "../shell/tui-copy.ts"
 import { useStore } from "../store.ts"
 import { SessionRecap } from "../transcript/session-recap-view.tsx"
-import { openMenu, page, sessionsRepo, sessionsTab, tuckRare } from "../ui.ts"
+import { openTranscriptAt } from "../transcript/transcript-focus.ts"
+import { openMenu, page, sessionsRepo, sessionsSearch, sessionsTab, tuckRare } from "../ui.ts"
 import { Pending } from "../ui/controls/stale.tsx"
 import { ToolbarSearch } from "../ui/controls/toolbar-search.tsx"
+import { PHONE_FLOAT_SEARCH } from "../ui/phone/phone.tsx"
 import { Page, PageEmpty, PageTabs } from "../ui/shell/page-frame.tsx"
 import {
   PG_CARD_ROW,
@@ -34,8 +37,10 @@ import {
   pgRowNameClass,
 } from "../ui/shell/page.ts"
 import { StatusGlyph } from "../ui/status/status-orb.tsx"
+import { ArchiveFlags } from "./archive/archive-button.tsx"
+import { archiveFlow, archiveLabel, archiveMany } from "./archive/archive-flow.tsx"
+import { archivePlan, togglePick } from "./archive/archive-plan.ts"
 import { type SessionsTab, matchesSession, sessionRepos, sessionRows } from "./sessions-data.ts"
-import { archiveFlow } from "./task-flows.tsx"
 
 export function SessionsView({ model }: { model: AppModel }) {
   const scope = useStore(sessionsRepo) ?? ""
@@ -46,16 +51,15 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
   const phone = useNarrow()
   const own = useStore(model.tasks)
   const remote = useStore(model.remote)
-  const payload = useMemo(
-    () => (phone && own && remote.length > 0 ? { ...own, tasks: [...everyRow(model)] } : own),
-    [phone, own, remote, model],
-  )
+  const every = useMemo(() => [...(own?.tasks ?? []), ...remote], [own, remote])
+  const payload = useMemo(() => own && { ...own, tasks: every }, [own, every])
   const [query, setQuery] = useState("")
   const tab = useStore(sessionsTab)
   const [cursor, setCursor] = useState(0)
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null)
-  const { busy, errors, setErrors, submit } = useArchiveSubmit(model, () => setPicked(null))
-  useStore(model.tabs)
+  const [first, setFirst] = useState<ReadonlySet<string>>(new Set())
+  const [busy, setBusy] = useState(false)
+  const said = useConversationHits(model, picked ? "" : query)
   const repos = useMemo(() => sessionRepos(payload), [payload])
   const repo = scope === "" ? null : scope
   const active = useMemo(() => sessionRows(payload, repo, "active"), [payload, repo])
@@ -66,11 +70,27 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
     return map
   }, [repos])
   const needle = query.trim().toLowerCase()
-  const rows = useMemo(() => {
-    const base = (tab === "active" ? active : archived).filter((task) => matchesSession(task, needle))
-    if (picked) base.sort((a, b) => Number(b.pr?.lifecycle === "merged") - Number(a.pr?.lifecycle === "merged"))
-    return base
-  }, [tab, active, archived, needle, picked])
+  const found = useMemo(
+    () => ({
+      active: active.filter((task) => matchesSession(task, needle)),
+      archived: archived.filter((task) => matchesSession(task, needle)),
+    }),
+    [active, archived, needle],
+  )
+  const settled = useMemo(
+    () => new Set(active.filter((task) => prSettled(task, every)).map((task) => task.id)),
+    [active, every],
+  )
+  const picking = picked !== null
+  const rows = useMemo(
+    () => (picking ? [...found[tab]].sort((a, b) => Number(first.has(b.id)) - Number(first.has(a.id))) : found[tab]),
+    [found, tab, picking, first],
+  )
+  const hits = useMemo(() => {
+    const listed = new Set([...active, ...archived].map((task) => task.id))
+    return said.kind === "done" ? said.reply.matches.filter((hit) => listed.has(hit.taskId)) : []
+  }, [said, active, archived])
+  const idle = archivePlan(model, settled).chosen
   const plan = picked && archivePlan(model, picked)
   const chosen = useMemo(
     () => (plan ? active.filter((task) => picked?.has(task.id) && !plan.blocked.has(task.id)) : []),
@@ -82,15 +102,26 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
   )
   const toggle = (id: string) => {
     if (!picked || busy || plan?.blocked.has(id)) return
-    const next = new Set(picked)
-    if (next.has(id)) next.delete(id)
-    else next.add(id)
-    setPicked(next)
+    setPicked(togglePick(every, picked, id))
+  }
+  const pick = (tasks: readonly TaskRow[]) => {
+    const ids = new Set(tasks.map((task) => task.id))
+    setFirst(ids)
+    setPicked(ids)
+    setCursor(0)
+  }
+  const submit = () => {
+    setBusy(true)
+    void archiveMany(model, chosen, () => setPicked(null)).finally(() => setBusy(false))
   }
   const at = Math.min(cursor, Math.max(0, rows.length - 1))
 
   const root = useRef<HTMLDivElement>(null)
-  useEffect(() => root.current?.focus(), [])
+  useEffect(() => {
+    if (!sessionsSearch.get()) return root.current?.focus()
+    sessionsSearch.set(false)
+    root.current?.querySelector<HTMLInputElement>("input[type=search]")?.focus()
+  }, [])
   const list = useRef<HTMLDivElement>(null)
   useEffect(() => {
     list.current?.querySelector(`[data-row="${at}"]`)?.scrollIntoView({ block: "nearest" })
@@ -100,11 +131,14 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
     page.set(null)
     model.select(taskId, tabId)
   }
+  const openHit = (hit: Hit) => {
+    open(hit.taskId, hit.tabId ?? null)
+    openTranscriptAt(hit.taskId, hit)
+  }
   const flip = (next: SessionsTab) => {
     if (busy) return
     setPicked(null)
     sessionsTab.set(next)
-    setQuery("")
     setCursor(0)
   }
   const cycle = (back: boolean) => {
@@ -159,6 +193,19 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
   })
 
   const now = Date.now()
+  const search = (
+    <ToolbarSearch
+      className="min-w-0 w-60 narrow:w-full"
+      size={phone ? "form" : "toolbar"}
+      label={t("menu.archiveSearch")}
+      placeholder={t("menu.searchSessions")}
+      value={query}
+      onChange={(next) => {
+        setQuery(next)
+        setCursor(0)
+      }}
+    />
+  )
   return (
     <Page
       title={t("sessions.title")}
@@ -171,7 +218,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
               label: archiveLabel(chosen.length),
               tone: "accent",
               disabled: busy,
-              onClick: () => void submit(chosen),
+              onClick: submit,
             }
           : undefined
       }
@@ -179,23 +226,20 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
       <div data-align-controls className={PG_TOOLBAR}>
         <PageTabs
           tabs={[
-            { id: "active", label: `${t("sessions.active")} ${active.length}` },
-            { id: "archived", label: `${t("sessions.archived")} ${archived.length}` },
+            { id: "active", label: `${t("sessions.active")} ${found.active.length}` },
+            { id: "archived", label: `${t("sessions.archived")} ${found.archived.length}` },
           ]}
           value={tab}
           onChange={flip}
         />
         <div className="flex min-w-0 flex-wrap items-center gap-2 narrow:w-full">
-          <ToolbarSearch
-            className="min-w-0 w-60 narrow:flex-1"
-            label={t("menu.archiveSearch")}
-            placeholder={t("menu.searchSessions")}
-            value={query}
-            onChange={(next) => {
-              setQuery(next)
-              setCursor(0)
-            }}
-          />
+          {!phone && search}
+          {!picked && tab === "active" && idle.length > 0 && (
+            <Button size="lg" className="gap-1.5" onClick={() => pick(idle)}>
+              <Icon name="archive" />
+              {t("menu.pickMerged", { count: idle.length })}
+            </Button>
+          )}
           {picked ? (
             <Button size="lg" disabled={busy} onClick={() => setPicked(null)}>
               {t("dialog.cancel")}
@@ -203,14 +247,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
           ) : (
             tab === "active" &&
             active.length > 0 && (
-              <Button
-                size="lg"
-                className="gap-1.5"
-                onClick={() => {
-                  setPicked(new Set())
-                  setErrors([])
-                }}
-              >
+              <Button size="lg" className="gap-1.5" onClick={() => pick([])}>
                 <Icon name="select" />
                 {t("menu.selectSessions")}
               </Button>
@@ -223,20 +260,11 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
           <span className="flex-1">{t("menu.archiveNote")}</span>
           {hidden > 0 && <span className="text-warning">{t("menu.archiveHidden", { count: hidden })}</span>}
           {chosen.length > 0 && (
-            <Button
-              tone="primary"
-              className="ml-auto narrow:hidden"
-              disabled={busy}
-              onClick={() => void submit(chosen)}
-            >
+            <Button tone="primary" className="ml-auto narrow:hidden" disabled={busy} onClick={submit}>
               {archiveLabel(chosen.length)}
+              {busy && <Dots />}
             </Button>
           )}
-          {errors.map((message) => (
-            <ErrorLine key={message} className="w-full">
-              {message}
-            </ErrorLine>
-          ))}
         </div>
       )}
       {!picked && payload && tab === "active" && model.hasLiveTasks() ? (
@@ -244,7 +272,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
       ) : null}
       {!payload ? (
         <Pending rows={6} row="h-11" />
-      ) : rows.length === 0 ? (
+      ) : rows.length === 0 && hits.length > 0 ? null : rows.length === 0 ? (
         <PageEmpty>
           {t(needle ? "menu.archiveNone" : tab === "archived" ? "sessions.emptyArchived" : "sessions.emptyActive")}
         </PageEmpty>
@@ -283,7 +311,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
                       {task.label}
                     </span>
                     <span className="truncate font-mono text-meta text-muted-foreground">{task.branch}</span>
-                    <ArchiveFlags task={task} why={why} />
+                    <ArchiveFlags task={task} why={why} settled={settled.has(task.id)} />
                   </span>
                 </label>
               )
@@ -324,7 +352,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
                   </span>
                 </span>
                 <span className={PG_ROW_SUB}>
-                  {task.machine && <span className="flex-none wide:hidden">{task.machine.label}</span>}
+                  {task.machine && <span className="flex-none">{task.machine.label}</span>}
                   {repo === null && !isNoProject(task) && (
                     <span className="flex-none">
                       {isBot(task) ? t("bots.group") : (repoLabels.get(task.repo) ?? projectLabel(task.repo, repos))}
@@ -337,6 +365,24 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
           })}
         </div>
       )}
+      {said.kind !== "idle" && (said.kind !== "done" || hits.length > 0) && (
+        <section className="flex flex-col gap-1">
+          <SectionHead>{t("search.inConversations")}</SectionHead>
+          {said.kind === "searching" && <Note>{t("search.searching")}</Note>}
+          {said.kind === "failed" && <Note error>{said.message}</Note>}
+          {hits.map((hit) => (
+            <HitEntry
+              key={`${hit.taskId}:${hit.tabId ?? ""}:${hit.at}`}
+              hit={hit}
+              query={said.kind === "done" ? said.query : ""}
+              selected={false}
+              onHover={() => {}}
+              onOpen={() => openHit(hit)}
+            />
+          ))}
+        </section>
+      )}
+      {phone && <div className={PHONE_FLOAT_SEARCH}>{search}</div>}
     </Page>
   )
 }

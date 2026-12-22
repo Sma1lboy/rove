@@ -13,10 +13,10 @@ import type { AppModel } from "../model.ts"
 import { openChangeEngine } from "../new-session/engine-dialog.tsx"
 import { GuestShareDialog } from "../relay/guest-share-dialog.tsx"
 import { prSettled } from "../review/pr-strip.ts"
+import { archiveFlow } from "../sessions/archive/archive-flow.tsx"
 import { openRetry } from "../sessions/retry.tsx"
 import { newChatHere, openScratchShell, openTab } from "../sessions/task-dialogs.tsx"
 import {
-  archiveFlow,
   deleteTaskDialog,
   fixChecksFlow,
   forgetProjectDialog,

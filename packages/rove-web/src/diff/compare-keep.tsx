@@ -7,7 +7,8 @@ import { everyRow } from "../lib/every-row.ts"
 import { subtree } from "../lib/optimistic.ts"
 import { requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
-import { landFlow, sandboxRows } from "../sessions/task-flows.tsx"
+import { sandboxRows } from "../sessions/archive/archive-plan.ts"
+import { landFlow } from "../sessions/task-flows.tsx"
 import { dialog, toast } from "../ui.ts"
 import { ConfirmDialog } from "../ui/controls/dialogs.tsx"
 import type { DiffReply } from "./compare-data.ts"
@@ -143,6 +144,7 @@ export async function keepAttempt(model: AppModel, keep: TaskRow, round: readonl
       title={t("compare.archiveTitle")}
       body={[t("compare.archiveBody", { count: plan.targets.length }), ...plan.notes].join("\n\n")}
       confirmLabel={t("compare.archiveConfirm")}
+      tone="primary"
       onConfirm={() => step.run(() => dialog.get() === box)}
       escalate={step.escalate}
     />

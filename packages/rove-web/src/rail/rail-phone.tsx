@@ -2,7 +2,14 @@ import type { ThemePackageManifest } from "@sma1lboy/rove-core/theme/package/ind
 import { CountPill } from "@sma1lboy/rove-ui/count-badge.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { Icon, type IconName } from "@sma1lboy/rove-ui/icon.tsx"
-import { PhoneFoldRow, PhoneGroup, PhoneGroupHead, PhoneNavRow, PhoneStatusRow } from "@sma1lboy/rove-ui/phone.tsx"
+import {
+  GlassButton,
+  PhoneFoldRow,
+  PhoneGroup,
+  PhoneGroupHead,
+  PhoneNavRow,
+  PhoneStatusRow,
+} from "@sma1lboy/rove-ui/phone.tsx"
 import { SwipeRow } from "@sma1lboy/rove-ui/swipe-row.tsx"
 import { type ReactNode, memo, useEffect } from "react"
 import { BotAvatar } from "../bot-avatar.tsx"
@@ -34,11 +41,10 @@ import { botGroupFocus, newSession, page, startNewTask, temporarySession } from 
 import { EngineIcon } from "../ui/brand/engine-icon.tsx"
 import { BOT_AVATAR_LAND, BOT_AVATAR_ROW } from "../ui/chat/bot.ts"
 import { ComputerSwitch } from "../ui/phone/phone-rows.tsx"
-import { PhonePage, type PhoneTab, PhoneTabBar } from "../ui/phone/phone.tsx"
+import { PHONE_FLOAT_BUTTON, PhonePage, type PhoneTab, PhoneTabBar } from "../ui/phone/phone.tsx"
 import { CHILD_INDENT, guideClass, projectHead } from "../ui/rail/rail.ts"
 import { StatusGlyph } from "../ui/status/status-orb.tsx"
 import { modPane, morePages, sessionLine2 } from "./phone-rows.ts"
-import { openArchive } from "./rail-archive.tsx"
 import { agentless } from "./rail-glyphs.ts"
 import { BotLineText, BotUnread, groupSlotData, rowSlotData, sameRailRowProps } from "./rail-row.tsx"
 import { openViewMenu } from "./rail-sort.ts"
@@ -179,6 +185,17 @@ function PhoneRailRowInner(props: RailRowProps) {
 }
 
 export const PhoneRailRow = memo(PhoneRailRowInner, sameRailRowProps)
+
+export function PhoneSearchButton() {
+  useLocale()
+  return (
+    <div className={PHONE_FLOAT_BUTTON}>
+      <GlassButton label={t("menu.searchSessions")} onClick={() => openSessions("", "active", true)}>
+        <Icon name="search" size="lg" />
+      </GlassButton>
+    </div>
+  )
+}
 
 export function PhoneRailNote({ model }: { model: AppModel }) {
   useLocale()
@@ -346,7 +363,7 @@ export function MorePage({ model }: { model: AppModel }) {
         )}
       </PhoneGroup>
       <PhoneGroup>
-        {row("archive", "archive", t("menu.archiveTitle"), () => openArchive(model, []))}
+        {row("archive", "archive", t("menu.archiveTitle"), () => openSessions("", "archived"))}
         {row(
           "settings",
           "settings",

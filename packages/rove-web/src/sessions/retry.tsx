@@ -1,11 +1,11 @@
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import type { TaskRow } from "rove-bridge/protocol"
-import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { actionDrafts, dialog, newSession, openNewSessionFrom, toast } from "../ui.ts"
 import { ConfirmDialog } from "../ui/controls/dialogs.tsx"
+import { archiveFlow } from "./archive/archive-flow.tsx"
 import { type RetryBrief, retrySeed } from "./retry-seed.ts"
 
 export async function openRetry(model: AppModel, task: TaskRow): Promise<void> {
@@ -29,23 +29,13 @@ export async function openRetry(model: AppModel, task: TaskRow): Promise<void> {
 }
 
 export function offerArchiveOriginal(model: AppModel, original: { id: string; label: string }): void {
-  const run = async (force: boolean) => {
-    await model.act("task.archive", { taskId: original.id, archived: true, ...(force ? { force } : {}) })
-    toast(tc("tasks", "archive.done", { title: original.label }))
-  }
   dialog.set(
     <ConfirmDialog
       title={t("newSession.retryArchiveTitle", { title: original.label })}
       body={t("newSession.retryArchiveBody")}
       confirmLabel={tc("tasks", "menu.archive")}
-      onConfirm={() => run(false)}
-      escalate={{
-        when: (err) => err instanceof BridgeRequestError && err.code === "TASK_BUSY",
-        label: tc("tasks", "archive.busyConfirm"),
-        title: tc("tasks", "archive.busyTitle"),
-        body: () => tc("tasks", "archive.busyBody", { title: original.label }),
-        run: () => run(true),
-      }}
+      tone="primary"
+      onConfirm={() => archiveFlow(model, original)}
     />,
   )
 }

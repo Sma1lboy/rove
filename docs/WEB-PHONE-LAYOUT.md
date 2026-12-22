@@ -18,6 +18,8 @@ To open Rove on your phone, go to **Connectors → Other devices** on your compu
 
 The number on **More** counts the routines that need you.
 
+The search button above the bar, on the session list, looks through every session by title, branch or pull request number, and through what was said in them.
+
 ## Gestures
 
 - Long-press a session for its menu.

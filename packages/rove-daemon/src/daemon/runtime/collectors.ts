@@ -20,14 +20,14 @@ import {
 import { DEFAULT_AUTOMATION_TICK_MS, startAutomationRunner } from "../automations/automation-runner.ts"
 import type { AutomationsStore } from "../automations/automations-store.ts"
 import type { ChannelName } from "../contracts/channels.ts"
-import type { DaemonOrchestrator, UpdateInfo, VendorId } from "../contracts/contracts.ts"
+import type { DaemonOrchestrator, UpdateInfo } from "../contracts/contracts.ts"
 import { logDaemonError, logDaemonInfo } from "../infra/crash-log.ts"
 import { DEFAULT_AUTO_FIX_TICK_MS, needsPrPoll, startAutoFixRunner } from "../pr/auto-fix-ci.ts"
 import { makePrRefreshReader } from "../pr/pr-refresh-setting.ts"
 import { DEFAULT_PR_STATUS_POLL_MS, type PrSettledListener, startPrStatusPoller } from "../pr/pr-status-collector.ts"
 import type { PtyOwnerResolver } from "../pty/pty-exit-watch.ts"
 import { DEFAULT_AUTO_TITLE_POLL_MS, pinnedConversation, startAutoTitlePoller } from "../quota/auto-title-poller.ts"
-import { evictIdleEngines } from "../quota/engine-idle-evict.ts"
+import { evictIdleEngines, tabResumes } from "../quota/engine-idle-evict.ts"
 import { idleEvictConfig } from "../quota/engine-lifecycle-config.ts"
 import { syncEngineTitle } from "../quota/engine-title-sync.ts"
 import { DEFAULT_QUOTA_RESUME_TICK_MS, startQuotaResumeRunner } from "../quota/quota-resume.ts"
@@ -213,9 +213,7 @@ function startActivityCollectors(
                 isPinned: (taskId) => orch.getTask(taskId)?.pinned === true,
                 canResume: (taskId, tabId) => {
                   const tab = tabsOf?.(taskId)?.tabs.find((t) => t.id === tabId)
-                  if (tab?.kind !== "engine" || tab.spawned !== true || typeof tab.sessionId !== "string") return false
-                  const vendor = typeof tab.vendor === "string" ? tab.vendor : orch.getTask(taskId)?.vendor
-                  return runtime.canResumeEngine?.(vendor as VendorId | undefined) === true
+                  return tab !== undefined && tabResumes(runtime, tab, orch.getTask(taskId)?.vendor)
                 },
               },
               evict: (key, generation) => evictPtySession(options.homeDir, key, generation),

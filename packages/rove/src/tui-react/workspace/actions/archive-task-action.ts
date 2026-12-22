@@ -44,9 +44,9 @@ export async function archiveTaskAction(
     deps.notifyError(archiving ? t("tasks.archive.failed", { error }) : t("tasks.archive.restoreFailed", { error }))
     return false
   }
-  const restore = async (): Promise<void> => {
+  const restore = async (only?: readonly string[]): Promise<void> => {
     try {
-      await deps.orchestrator.archiveTask(task.id, false, false, false)
+      await deps.orchestrator.archiveTask(task.id, false, false, false, only)
       deps.onUnarchived?.(String(task.id))
       deps.notifyInfo(t("tasks.archive.restored", { title }))
     } catch (err) {
@@ -54,13 +54,13 @@ export async function archiveTaskAction(
     }
   }
   const run = async (force: boolean): Promise<boolean> => {
-    await deps.orchestrator.archiveTask(task.id, archive, force, promote)
+    const res = await deps.orchestrator.archiveTask(task.id, archive, force, promote)
     if (archive) {
       deps.notifyInfo(t("tasks.archive.done", { title }), {
         key: `archive:${task.id}`,
         action: {
           label: t("tasks.archive.undo"),
-          onPress: () => void restore(),
+          onPress: () => void restore(res?.changed),
         },
       })
     } else {

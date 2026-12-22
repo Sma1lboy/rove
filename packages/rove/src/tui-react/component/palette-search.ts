@@ -3,6 +3,7 @@ import { isNamedDir } from "@sma1lboy/rove-client/sidebar/tree-labels.ts"
 import { transcriptOrigin } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { type SearchResult, searchTasks } from "@sma1lboy/rove-core/engine/history/session-search.ts"
 import { fuzzyMatch } from "@sma1lboy/rove-core/lib/pure/display/fuzzy.ts"
+import { prMatches } from "@sma1lboy/rove-core/lib/pure/pr/pr-query.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { useEffect, useMemo, useRef, useState } from "react"
 
@@ -26,7 +27,13 @@ export type SaidState =
 export function matchingTasks(tasks: readonly Task[], query: string): readonly Task[] {
   const q = query.trim()
   if (!q) return []
-  return tasks.filter((task) => (task.kind !== "dir" || isNamedDir(task)) && fuzzyMatch(q, task.title))
+  return tasks.filter(
+    (task) =>
+      (task.kind !== "dir" || isNamedDir(task)) &&
+      (fuzzyMatch(q, task.title) ||
+        task.branch?.toLowerCase().includes(q.toLowerCase()) ||
+        prMatches(q, [task.prStatus, ...(task.sessionPrs ?? [])])),
+  )
 }
 
 export function useSaid(search: PaletteSearch | undefined, query: string): SaidState {

@@ -12,7 +12,11 @@ export interface LandPreflight {
   readonly baseDir?: string
   readonly dirtyFiles?: readonly string[]
   readonly conflicts?: readonly string[]
-  readonly repos?: readonly { readonly name: string; readonly status: string; readonly landedOn: string }[]
+  readonly repos?: readonly (Pick<LandPreflight, "keeps"> & {
+    readonly name: string
+    readonly status: string
+    readonly landedOn: string
+  })[]
   readonly prs?: readonly LandPr[]
   readonly keeps?: { readonly why: "uncommitted" | "ignored" | "shared"; readonly files?: readonly string[] }
 }
@@ -38,6 +42,11 @@ export function keptText(probe: LandPreflight, reason: string | undefined): stri
   if (!probe.keeps || (probe.repos?.length ?? 0) > 1)
     return tc("worktrees", "land.worktreeKept", { reason: reason ?? "?" })
   return t(KEPT[probe.keeps.why], { files: landFiles(probe.keeps.files) })
+}
+
+export function landRemoves(probe: LandPreflight): boolean {
+  const repos = probe.repos ?? []
+  return repos.length > 1 ? repos.some((repo) => repo.status === "ready" && !repo.keeps) : !probe.keeps
 }
 
 export function landNext(probe: LandPreflight, branch: string): LandNext | null {

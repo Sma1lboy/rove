@@ -320,8 +320,9 @@ land              --task-id(REQ) --verify --dry-run --strategy{merge|squash}(mer
 sync              --task-id(REQ) --repo
 delete            --task-id --task-ids <a,b,c> --group --cascade --force --delete-branch
                   --delete-remote --wait
-archive           --task-id --task-ids <a,b,c> --group --force --promote-children
-unarchive         --task-id --task-ids <a,b,c> --group
+archive           --task-id --task-ids <a,b,c> --group --force --dry-run
+                  --promote-children
+unarchive         --task-id --task-ids <a,b,c> --group --only <ID,ID>
 github-login      --cancel
 github-logout     (none)
 github-sync       --to(REQ)

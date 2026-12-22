@@ -110,6 +110,14 @@ test("archiving a row alone leaves its children listed, one level up", async () 
   expect(edited.archived?.map((task) => task.id)).toEqual(["A"])
 })
 
+test("undoing an archive lists only the rows it took, not a child archived earlier", async () => {
+  const { archiveEdit } = await import("../src/lib/optimistic.ts")
+  const archived = [{ id: "A" }, { id: "B", parentTaskId: "A" }, { id: "old", parentTaskId: "A" }]
+  const edited = archiveEdit("A", false, false, ["A", "B"])({ tasks: [], archived, attention: [] } as never)
+  expect(edited.tasks.map((task) => task.id)).toEqual(["A", "B"])
+  expect(edited.archived?.map((task) => task.id)).toEqual(["old"])
+})
+
 test("a closed tab leaves the strip on the click, and comes back if the close was refused", async () => {
   const { model, calls, timers } = modelHarness()
   calls[0].resolve({ tasks: [{ id: "A" }], attention: [] })

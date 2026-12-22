@@ -48,8 +48,8 @@ afterwards, which is what makes this recoverable.
 
 To hide a finished row WITHOUT deleting anything, use `archive --task-id ID`: the row and its
 children leave the sidebar and the default `list`, while the Worktree, branch and sessions
-stay. It is refused with `TASK_BUSY` while an engine in the subtree is running or waiting on
-you (`--force` hides it anyway and stops nothing). `unarchive` brings it back; `list
+stay. It is refused with `TASK_BUSY` while a session in the subtree is working, waiting on
+you, holding a queued prompt or running a background command (`--force` stops it and archives). `unarchive` brings it back; `list
 --archived` finds archived tasks. `send`, `tab-new`, `tab-split` and `tab-revive` on an
 archived task are refused with `TASK_ARCHIVED` and start nothing; `unarchive` it first.
 

@@ -1,3 +1,4 @@
+import { prMatches } from "@sma1lboy/rove-core/lib/pure/pr/pr-query.ts"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
 import { repoKey } from "../mods/pages-kit.ts"
@@ -26,7 +27,9 @@ export function sessionRows(
 
 export function matchesSession(task: TaskRow, needle: string): boolean {
   return (
-    !needle || [task.label, task.title, task.branch, task.repo].some((field) => field?.toLowerCase().includes(needle))
+    !needle ||
+    [task.label, task.title, task.branch, task.repo].some((field) => field?.toLowerCase().includes(needle)) ||
+    prMatches(needle, [task.pr, ...(task.sessionPrs ?? [])])
   )
 }
 

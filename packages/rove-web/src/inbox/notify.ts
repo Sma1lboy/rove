@@ -16,7 +16,7 @@ import type { AppModel } from "../model.ts"
 import { tabLabel } from "../rail/rail.ts"
 import { showTaskNotice } from "../relay/web-push.ts"
 import { prefsStore } from "../settings/prefs.ts"
-import { type ToastTone, dismissTaskToasts, toast, toasts } from "../ui.ts"
+import { type ToastTone, dismissGoneTaskToasts, dismissTaskToasts, toast } from "../ui.ts"
 
 const GLYPH: Record<NotificationKind, string> = { done: "✓", needs_input: "?", error: "✕" }
 const TONE: Record<NotificationKind, ToastTone> = { done: "success", needs_input: "question", error: "error" }
@@ -73,10 +73,7 @@ export function useCrossTaskNotices(model: AppModel): void {
         tasks.set(task.id, task)
         next.set(task.id, task.activity?.state ?? "")
       }
-      for (const item of toasts.get()) {
-        const id = item.action?.taskId
-        if (id && !tasks.has(id)) dismissTaskToasts(id)
-      }
+      dismissGoneTaskToasts(tasks)
       const before = previous.current
       previous.current = tasks
       const { prefs } = prefsStore.get()

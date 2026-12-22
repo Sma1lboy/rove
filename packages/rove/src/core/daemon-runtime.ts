@@ -17,6 +17,7 @@ import { hookReport } from "@sma1lboy/rove-core/engine/hooks/hook-report.ts"
 import { createEngineTurnDetector } from "@sma1lboy/rove-core/engine/hooks/turn-detector.ts"
 import { availableEngineIds } from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
 import { collectQuotaUsage, quotaEnabled } from "@sma1lboy/rove-core/engine/routing/quota-pool.ts"
+import { commandsRunning } from "@sma1lboy/rove-core/engine/session/background-running.ts"
 import { foregroundEngineIn, parsePsSnapshot } from "@sma1lboy/rove-core/engine/session/foreground.ts"
 import { engineDisplayName, roveApiInvocation } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { buildCIPromptForWorktree } from "@sma1lboy/rove-core/github/ci-prompt.ts"
@@ -239,6 +240,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     if (!task.worktreePath || !task.prompt || sessionProtocol(vendor) !== "antigravity") return
     return protocolEntry(vendor).history.matchSession?.(task.worktreePath, task)
   },
+  commandsRunning,
   canResumeEngine: (vendor) => engineResumeArgv([vendor ?? "engine"], vendor, "probe") !== null,
   sessionProtocol,
   resolveProtocolUpgrade: resolveProtocolUpgradeAndLearnPreset,
