@@ -20,7 +20,9 @@ Click **New session** in the sidebar, pick a folder and an engine, type what you
 
 ## Try several engines on one prompt
 
-Choose **Compare engines** in the engine menu and pick two or more. Each gets its own worktree and spends its own quota. When they finish, open **Compare** on their row, read the replies and diffs side by side, and click **Keep this one**.
+Choose **Compare engines** in the engine menu and pick two or more. Each gets its own worktree and spends its own quota. When they finish, open **Compare** on their row, and read the replies, diffs, PR checks and [review verdicts](VERIFY.md) side by side.
+
+Click **Land this one** to merge the winner and archive the rest in one confirmation. The rest are archived only after the merge succeeds, and their worktrees and branches stay, uncommitted changes included. An attempt that owns a sandbox is not archived, because that would close the sandbox. **Keep this one** marks a winner without merging it.
 
 ## Start from another session
 

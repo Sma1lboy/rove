@@ -99,9 +99,15 @@ export async function landPreflightAll(
   const rows = (await probeAll(task, only, deps)).map((p) => p.row)
   const head = rows.find((r) => r.status === "refused") ?? rows.find((r) => r.status === "ready") ?? rows[0]
   if (!head) throw new Error("landPreflight: task has no repos")
-  const { name: _name, status: _status, ...top } = head
+  const { name: _name, status: _status, landed: _landed, ...top } = head
   const nothingToLand = rows.every((r) => r.status === "skipped")
-  return { ...top, ...(nothingToLand && !top.refusal ? { refusal: "EMPTY_BRANCH" as const } : {}), repos: rows }
+  const landed = rows.every((r) => r.landed)
+  return {
+    ...top,
+    ...(landed ? { landed: true as const } : {}),
+    ...(nothingToLand && !top.refusal ? { refusal: "EMPTY_BRANCH" as const } : {}),
+    repos: rows,
+  }
 }
 
 function pendingRow(p: Probed): LandRepoResult {

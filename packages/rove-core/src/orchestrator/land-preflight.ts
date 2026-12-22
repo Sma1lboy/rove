@@ -22,6 +22,7 @@ export interface LandPreflight {
   readonly landedOn: string
   readonly ahead?: number
   readonly baseDirty?: boolean
+  readonly landed?: true
   readonly refusal?: LandRefusal
   readonly dirtyFiles?: readonly string[]
   readonly message?: string
@@ -45,6 +46,20 @@ export async function landGit(
 
 export async function isDirty(exec: ExecHost, dir: string): Promise<boolean> {
   return isDirtyOutput((await landGit(exec, dir, ["status", "--porcelain"], { readOnly: true })).stdout)
+}
+
+async function mergedInto(exec: ExecHost, dir: string, landedOn: string, branch: string): Promise<boolean> {
+  const tip = (
+    await landGit(exec, dir, ["rev-parse", "--verify", "--quiet", `${branch}^{commit}`], { readOnly: true })
+  ).stdout.trim()
+  if (!tip) return false
+  const merges = await landGit(
+    exec,
+    dir,
+    ["log", "--first-parent", "--merges", "--format=%P", `${tip}..${landedOn}`, "--"],
+    { readOnly: true },
+  )
+  return merges.stdout.split("\n").some((parents) => parents.split(" ").slice(1).includes(tip))
 }
 
 export async function landPreflight(task: Task, deps: WorktreeExecDeps = defaultExecDeps): Promise<LandPreflight> {
@@ -83,6 +98,7 @@ export async function landPreflight(task: Task, deps: WorktreeExecDeps = default
     baseDirty,
     baseDir: dir,
     ...(Number.isFinite(parsed) ? { ahead: parsed } : {}),
+    ...(parsed === 0 && (await mergedInto(exec, dir, landedOn, branch)) ? { landed: true as const } : {}),
   }
   if (baseDirty) return refuse(base, "MAIN_CHECKOUT_DIRTY")
   if (base.ahead !== 0) return base

@@ -142,4 +142,18 @@ describe("landPreflight", () => {
     expect(pf.message).toContain("EMPTY_BRANCH")
     expect(pf.message).toContain("feat")
   })
+
+  test("a merged branch reads as landed until it has a new commit; one never committed to does not", async () => {
+    git(["branch", "untouched"], repo)
+    branchOneAhead()
+    git(["merge", "--no-ff", "-m", "Land feat", "feat"], repo)
+    expect(await landPreflight(task())).toMatchObject({ ahead: 0, refusal: "EMPTY_BRANCH", landed: true })
+    expect((await landPreflight(task({ branch: "untouched" }))).landed).toBeUndefined()
+    git(["checkout", "feat"], repo)
+    git(["commit", "--allow-empty", "-m", "more"], repo)
+    git(["checkout", "main"], repo)
+    const again = await landPreflight(task())
+    expect(again.ahead).toBe(1)
+    expect(again.landed).toBeUndefined()
+  })
 })
