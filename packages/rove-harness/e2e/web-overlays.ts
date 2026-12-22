@@ -180,6 +180,42 @@ async function phone(page: Page) {
   step("phone: PickSheet closes on Escape and picks; a popover's sheet closes on a scrim tap")
 }
 
+async function sheetPull(page: Page) {
+  await page.goto(`${origin}/gallery.html`)
+  const sheet = page.locator("dialog[aria-modal=true]")
+  const pick = page.getByRole("button", { name: /Pick sheet/ })
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", ...points: { x: number; y: number; id: number }[]) =>
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points })
+  for (const broken of ["the pressed node is removed", "a second finger lands"]) {
+    await pick.tap()
+    await settled(sheet)
+    const box = await sheet.evaluate((node) => {
+      const pressed = document.createElement("div")
+      pressed.dataset.pressed = ""
+      pressed.style.cssText = "position:absolute;inset:0;z-index:9"
+      const head = node.firstElementChild as HTMLElement
+      head.style.position = "relative"
+      head.append(pressed)
+      return pressed.getBoundingClientRect().toJSON() as DOMRect
+    })
+    const finger = (down: number) => ({ x: 150, y: box.top + 15 + down, id: 0 })
+    await touch("touchStart", finger(0))
+    for (const down of [20, 40, 60]) await touch("touchMove", finger(down))
+    await page.waitForTimeout(200)
+    expect(await sheet.evaluate((node) => (node as HTMLElement).style.transform)).toBe("translateY(60px)")
+    if (broken === "a second finger lands") {
+      await touch("touchStart", finger(60), { x: 300, y: finger(70).y, id: 1 })
+      await touch("touchEnd", finger(60))
+    } else await sheet.evaluate((node) => node.querySelector("[data-pressed]")?.remove())
+    await touch("touchEnd")
+    await expect(sheet, broken).toHaveCSS("transform", "none")
+    await page.keyboard.press("Escape")
+    await expect(sheet).toHaveCount(0)
+  }
+  step("phone: a short pull on a sheet springs back when the pressed node is removed or a second finger lands")
+}
+
 async function dialogFoot(page: Page) {
   await page.goto(`${origin}/demo.html?bots`)
   await page.getByRole("button", { name: "Add bot" }).tap()
@@ -266,6 +302,7 @@ try {
     [desktop, { viewport: { width: 1280, height: 800 } }],
     [tooltip, { viewport: { width: 1280, height: 800 } }],
     [phone, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
+    [sheetPull, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [botSetup, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [dialogFoot, { viewport: { width: 390, height: 600 }, hasTouch: true, isMobile: true }],
   ] as const) {

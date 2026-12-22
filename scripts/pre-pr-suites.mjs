@@ -143,7 +143,7 @@ export function webAlignJobs(touched, job, bun, harness) {
     jobs.push(job("web bot return", [chromium, bun(["e2e/web-bot-return.ts"], harness)]))
   if (
     touched.some((f) =>
-      /rove-web\/src\/(app\.tsx|shell\/(phone-tabs|workspace-view|layout|nav-history)|ui\/(phone|composer)|rail\/rail-phone|inbox\/inbox-page|panels\/panel-layout|new-session\/|terminal\/composer\/term-key-row|demo\/)|e2e\/web-phone-tabs/.test(
+      /rove-web\/src\/(app\.tsx|shell\/(phone-tabs|workspace-view|layout|nav-history|back-swipe)|ui\/(phone|composer)|rail\/rail-phone|inbox\/inbox-page|panels\/panel-layout|new-session\/|terminal\/composer\/term-key-row|demo\/)|e2e\/web-(phone-tabs|back-swipe)/.test(
         f,
       ),
     )
@@ -157,7 +157,7 @@ export function webAlignJobs(touched, job, bun, harness) {
     jobs.push(job("web bot asks", [chromium, bun(["e2e/web-bot-asks.ts"], harness)]))
   if (
     touched.some((f) =>
-      /rove-ui\/src\/dialog|rove-web\/src\/(ui\/(dialogs|overlay)|bots-dialog|bot-engine-picker)|e2e\/web-overlays/.test(
+      /rove-ui\/src\/(dialog|pull-down)|rove-web\/src\/(ui\/(dialogs|overlay)|bots-dialog|bot-engine-picker)|e2e\/web-overlays/.test(
         f,
       ),
     )

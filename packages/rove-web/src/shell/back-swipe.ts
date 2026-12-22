@@ -39,12 +39,13 @@ function scrollsSideways(from: Element): boolean {
 }
 
 export function swipeBackToTasks(): void {
-  let drag: { panel: HTMLElement; x: number; y: number; at: number; dx: number; on: boolean } | null = null
+  let drag: { target: Element; panel: HTMLElement; x: number; y: number; at: number; dx: number; on: boolean } | null =
+    null
 
   const settle = (panel: HTMLElement, dx: number, back: boolean) => {
     const done = () => {
       if (!back) panel.style.removeProperty("--back-x")
-      else if (panel.matches(PANEL)) panel.dispatchEvent(new Event("backswipe"))
+      else if (backSwiping.get() === "panel") panel.dispatchEvent(new Event("backswipe"))
       else narrowBack()
       backSwiping.set(null)
     }
@@ -59,47 +60,54 @@ export function swipeBackToTasks(): void {
       .finished.then(done, done)
   }
 
+  const release = (back: boolean) => {
+    const last = drag
+    drag = null
+    if (!last) return
+    last.target.removeEventListener("touchmove", move, true)
+    last.target.removeEventListener("touchend", end)
+    last.target.removeEventListener("touchcancel", end)
+    if (last.on) settle(last.panel, last.dx, back)
+  }
+  const move = (event: Event) => {
+    const e = event as TouchEvent
+    if (!drag) return
+    const dx = e.touches[0].clientX - drag.x
+    if (!drag.on) {
+      const dy = e.touches[0].clientY - drag.y
+      if (Math.hypot(dx, dy) < SLOP_PX) return
+      if (e.touches.length !== 1 || !startsBack(dx, dy) || !document.getSelection()?.isCollapsed) {
+        release(false)
+        return
+      }
+      drag.on = true
+      backSwiping.set(drag.panel.matches(PANEL) ? "panel" : "app")
+    }
+    e.preventDefault()
+    e.stopPropagation()
+    drag.dx = Math.max(0, dx)
+    drag.panel.style.setProperty("--back-x", `${drag.dx}px`)
+  }
+  const end = (e: Event) => {
+    if (drag) release(e.type === "touchend" && completesBack(drag.dx, window.innerWidth, e.timeStamp - drag.at))
+  }
+
   document.addEventListener(
     "touchstart",
     (e) => {
       const { target } = e
-      drag = null
+      release(false)
       if (backSwiping.get() || e.touches.length !== 1 || !isNarrow() || !(target instanceof Element)) return
       if (target.closest(OWN) || scrollsSideways(target)) return
       const panel = panelFor(target)
-      if (panel) drag = { panel, x: e.touches[0].clientX, y: e.touches[0].clientY, at: e.timeStamp, dx: 0, on: false }
+      if (!panel) return
+      const { clientX: x, clientY: y } = e.touches[0]
+      drag = { target, panel, x, y, at: e.timeStamp, dx: 0, on: false }
+      target.addEventListener("touchmove", move, { capture: true, passive: false })
+      target.addEventListener("touchend", end)
+      target.addEventListener("touchcancel", end)
     },
     { passive: true },
   )
-  document.addEventListener(
-    "touchmove",
-    (e) => {
-      if (!drag) return
-      const dx = e.touches[0].clientX - drag.x
-      if (!drag.on) {
-        const dy = e.touches[0].clientY - drag.y
-        if (Math.hypot(dx, dy) < SLOP_PX) return
-        if (e.touches.length !== 1 || !startsBack(dx, dy) || !document.getSelection()?.isCollapsed) {
-          drag = null
-          return
-        }
-        drag.on = true
-        backSwiping.set(drag.panel.matches(PANEL) ? "panel" : "app")
-      }
-      e.preventDefault()
-      e.stopPropagation()
-      drag.dx = Math.max(0, dx)
-      drag.panel.style.setProperty("--back-x", `${drag.dx}px`)
-    },
-    { capture: true, passive: false },
-  )
-  const end = (e: TouchEvent) => {
-    const last = drag
-    drag = null
-    if (!last?.on) return
-    const back = e.type === "touchend" && completesBack(last.dx, window.innerWidth, e.timeStamp - last.at)
-    settle(last.panel, last.dx, back)
-  }
-  document.addEventListener("touchend", end)
-  document.addEventListener("touchcancel", end)
+  document.addEventListener("touchmove", move, { capture: true, passive: false })
 }
