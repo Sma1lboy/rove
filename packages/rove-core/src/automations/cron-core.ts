@@ -1,7 +1,15 @@
-import { isValidCron, nextCronAfter } from "@sma1lboy/rove-daemon/daemon/automations/cron.ts"
+import {
+  type CronProblem,
+  type ParsedCron,
+  cronProblem,
+  isValidCron,
+  nextCronAfter,
+  nextCronRuns,
+  parseCron,
+} from "@sma1lboy/rove-daemon/daemon/automations/cron.ts"
 import { relativeBuckets } from "../lib/pure/display/relative-time"
 
-export { isValidCron }
+export { type CronProblem, cronProblem, isValidCron, nextCronRuns }
 
 export type Translate = (key: string, params?: Record<string, string | number>) => string
 
@@ -62,20 +70,78 @@ export function setSegment(expression: string, index: number, value: string): st
   return joinCron(parts)
 }
 
-export function describeCronWith(expression: string, t: Translate): string | null {
-  const [minute, hour, dom, month, dow] = splitCron(expression)
-  if (month !== "*" || dom !== "*") return null
-  if (minute === undefined || hour === undefined || dow === undefined) return null
+export type SchedulePick =
+  | { readonly kind: "interval"; readonly unit: "minute" | "hour"; readonly every: number }
+  | { readonly kind: "daily" | "weekdays"; readonly time: string }
+  | { readonly kind: "weekly"; readonly days: readonly number[]; readonly time: string }
+  | { readonly kind: "monthly"; readonly day: number; readonly time: string }
 
+const WEEKDAYS = [1, 2, 3, 4, 5]
+const dowCode = (day: number): string => DOW_CODES[(day + 6) % 7] ?? "MON"
+const mondayFirst = (days: Iterable<number>): number[] => [...days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
+const isEvery = (values: ReadonlySet<number>, every: number, size: number): boolean =>
+  size % every === 0 && values.size === size / every && [...values].every((v) => v % every === 0)
+
+function parsed(expression: string): ParsedCron | null {
+  return isValidCron(expression) ? parseCron(expression) : null
+}
+
+export function readSchedule(expression: string): SchedulePick | null {
+  const rule = parsed(expression)
+  if (!rule || rule.months.size !== 12) return null
+  const { minutes, hours, daysOfMonth, daysOfWeek } = rule
+  const everyDay = daysOfMonth.size === 31 && daysOfWeek.size === 7
+  const [minute = 0] = minutes
+  const [hour = 0] = hours
+  if (everyDay && hours.size === 24 && minutes.size > 1) {
+    const every = 60 / minutes.size
+    return every > 1 && isEvery(minutes, every, 60) ? { kind: "interval", unit: "minute", every } : null
+  }
+  if (minutes.size !== 1) return null
+  if (hours.size > 1) {
+    const every = 24 / hours.size
+    return everyDay && minute === 0 && isEvery(hours, every, 24) ? { kind: "interval", unit: "hour", every } : null
+  }
+  const time = `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`
+  if (everyDay) return { kind: "daily", time }
+  if (daysOfWeek.size === 7 && daysOfMonth.size === 1 && !rule.dayOfWeekRestricted)
+    return { kind: "monthly", day: [...daysOfMonth][0] ?? 1, time }
+  if (daysOfMonth.size !== 31 || rule.dayOfMonthRestricted) return null
+  const days = mondayFirst(daysOfWeek)
+  return days.join() === WEEKDAYS.join() ? { kind: "weekdays", time } : { kind: "weekly", days, time }
+}
+
+export function writeSchedule(pick: SchedulePick): string {
+  if (pick.kind === "interval") {
+    const step = pick.every === 1 ? "*" : `*/${pick.every}`
+    return pick.unit === "minute" ? `${step} * * * *` : `0 ${step} * * *`
+  }
+  const [hour, minute] = pick.time.split(":").map(Number)
+  const at = `${minute} ${hour}`
+  if (pick.kind === "monthly") return `${at} ${pick.day} * *`
+  const days =
+    pick.kind === "weekly" ? mondayFirst(pick.days).map(dowCode).join(",") : pick.kind === "daily" ? "*" : "MON-FRI"
+  return `${at} * * ${days}`
+}
+
+export function describeCronWith(expression: string, t: Translate): string | null {
+  const pick = readSchedule(expression)
+  if (pick?.kind === "monthly") {
+    const at = t("automations.schedule.atClock", { time: pick.time })
+    return t("automations.schedule.monthly", { day: pick.day, at })
+  }
+  const rule = parsed(expression)
+  if (!rule || rule.months.size !== 12 || rule.daysOfMonth.size !== 31 || rule.dayOfMonthRestricted) return null
+  const [minute = "", hour = ""] = splitCron(expression)
   const timeOfDay = describeTimeOfDay(minute, hour, t)
   if (!timeOfDay) return null
   const { at, bare } = timeOfDay
-  if (dow === "*") return bare ? at : t("automations.schedule.everyDay", { at })
-  if (dow === "MON-FRI") return t("automations.schedule.weekdays", { at })
-  if (dow === "SAT,SUN") return t("automations.schedule.weekends", { at })
-  const code = DOW_CODES.find((candidate) => candidate === dow.toUpperCase())
-  if (code) return t("automations.schedule.onWeekday", { weekday: t(`automations.schedule.dow.${code}`), at })
-  return null
+  const days = mondayFirst(rule.daysOfWeek)
+  if (days.length === 7) return bare ? at : t("automations.schedule.everyDay", { at })
+  if (days.join() === WEEKDAYS.join()) return t("automations.schedule.weekdays", { at })
+  if (days.join() === "6,0") return t("automations.schedule.weekends", { at })
+  const weekday = days.map((day) => t(`automations.schedule.dow.${dowCode(day)}`)).join(t("automations.schedule.and"))
+  return t("automations.schedule.onWeekday", { weekday, at })
 }
 
 function describeTimeOfDay(minute: string, hour: string, t: Translate): { at: string; bare: boolean } | null {
@@ -84,10 +150,10 @@ function describeTimeOfDay(minute: string, hour: string, t: Translate): { at: st
     if (minute.startsWith("*/"))
       return { at: t("automations.schedule.everyMinutes", { n: minute.slice(2) }), bare: true }
     if (/^\d+$/.test(minute))
-      return { at: t("automations.schedule.hourlyAt", { minute: minute.padStart(2, "0") }), bare: false }
+      return { at: t("automations.schedule.hourlyAt", { minute: minute.padStart(2, "0") }), bare: true }
     return null
   }
-  if (hour.startsWith("*/") && minute === "0")
+  if (hour.startsWith("*/") && Number(minute) === 0)
     return { at: t("automations.schedule.everyHours", { n: hour.slice(2) }), bare: true }
   if (/^\d+$/.test(hour) && /^\d+$/.test(minute)) {
     const time = `${hour.padStart(2, "0")}:${minute.padStart(2, "0")}`

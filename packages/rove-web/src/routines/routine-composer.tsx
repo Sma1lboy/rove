@@ -9,35 +9,26 @@ import {
   firstIncompleteField,
 } from "@sma1lboy/rove-core/automations/automation-composer-core.ts"
 import type { Automation } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
-import {
-  CRON_SEGMENTS,
-  describeCronWith,
-  moveSegmentCursor,
-  previewScheduleWith,
-  setSegment,
-  splitCron,
-  stepSegment,
-} from "@sma1lboy/rove-core/automations/cron-core.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ACTIONS, DIALOG_BODY, INPUT, TEXTAREA } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
-import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { useGrow } from "@sma1lboy/rove-ui/grow.ts"
 import { Legend } from "@sma1lboy/rove-ui/legend.tsx"
 import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import { type KeyboardEvent, useEffect, useRef, useState } from "react"
-import { t, useLocale } from "../i18n/index.ts"
+import type { BridgeClient } from "../bridge.ts"
+import { t } from "../i18n/index.ts"
 import { deviceHint, isTouch } from "../keys/key-hints.ts"
-import { capital, capitalOr, projectLabel, repoKey, useCopy, useCronTranslate } from "../mods/pages-kit.ts"
+import { capital, projectLabel, repoKey, useCopy } from "../mods/pages-kit.ts"
 import { composing } from "../terminal/composer/ime.ts"
 import { closeDialog } from "../ui.ts"
 import { ChipRow } from "../ui/controls/chip-row.tsx"
 import { DialogShell } from "../ui/controls/dialogs.tsx"
 import { FIELD, FIELD_LABEL } from "../ui/controls/form.ts"
 import { Select } from "../ui/controls/select.tsx"
-import { KB_GROUP, KB_HINT, KB_LABEL, KB_LEGEND } from "../ui/pages/kanban.ts"
-import { RT_CRON, RT_CRON_STEP, RT_CRON_STEP_BUTTON, rtCronCellClass } from "../ui/pages/routines.ts"
+import { KB_HINT, KB_LABEL, KB_LEGEND } from "../ui/pages/kanban.ts"
+import { ScheduleField, spaced } from "./routine-schedule.tsx"
 
 export interface TargetTask {
   readonly id: string
@@ -67,17 +58,17 @@ export function routineCreateArgs(draft: ComposerDraft) {
 }
 
 export function RoutineComposer(props: {
+  client: BridgeClient
   repos: readonly string[]
   tasks: readonly TargetTask[]
   defaultRepo?: string
   defaultTarget?: ComposerDraft["target"]
   editing?: Automation
+  startAt?: "name" | "schedule"
   onSubmit: (draft: ComposerDraft) => Promise<void> | void
 }) {
   const { editing } = props
   const { auto, common } = useCopy()
-  const tr = useCronTranslate()
-  const intl = useLocale() === "zh" ? "zh-CN" : "en-US"
   const [draft, setDraft] = useState<ComposerDraft>(() => ({
     ...EMPTY_DRAFT,
     ...(props.defaultTarget ? { target: props.defaultTarget } : {}),
@@ -92,14 +83,14 @@ export function RoutineComposer(props: {
       props.repos[0] ??
       null,
   }))
-  const [cell, setCell] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const refs = useRef<Record<string, HTMLElement | null>>({})
   const at = (name: string) => (el: HTMLElement | null) => {
     refs.current[name] = el
   }
-  useEffect(() => refs.current.name?.focus(), [])
+  const { startAt = "name" } = props
+  useEffect(() => refs.current[startAt]?.focus(), [startAt])
   const grow = useGrow(draft.prompt)
 
   const patch = (next: Partial<ComposerDraft>) => {
@@ -119,7 +110,7 @@ export function RoutineComposer(props: {
           repo: draft.repo === null ? null : draft.repo.trim(),
           prompt: draft.prompt.trim(),
           triggerMode,
-          schedule: draft.schedule.trim(),
+          schedule: draft.schedule === editing?.schedule ? draft.schedule : spaced(draft.schedule),
           eventKind,
           eventFilter: (draft.eventFilter ?? "").trim(),
           ...(draft.target ? { target: draft.target } : {}),
@@ -146,23 +137,6 @@ export function RoutineComposer(props: {
     e.preventDefault()
     refs.current[next]?.focus()
   }
-  const segments = splitCron(draft.schedule)
-  const stepCell = (delta: 1 | -1) => {
-    const segment = CRON_SEGMENTS[cell]
-    if (segment)
-      patch({ schedule: setSegment(draft.schedule, cell, stepSegment(segment, segments[cell] ?? "*", delta)) })
-  }
-  const scheduleKeys = (e: KeyboardEvent) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return
-    if (e.key === "ArrowLeft" || e.key === "h") setCell(moveSegmentCursor(cell, -1))
-    else if (e.key === "ArrowRight" || e.key === "l") setCell(moveSegmentCursor(cell, 1))
-    else if (e.key === "ArrowUp" || e.key === "ArrowDown") stepCell(e.key === "ArrowUp" ? 1 : -1)
-    else return
-    e.preventDefault()
-  }
-  const preview = previewScheduleWith(draft.schedule, Date.now(), tr, intl)
-  const described = capitalOr(describeCronWith(draft.schedule, tr))
-
   const title = editing ? t("pages.editRoutine") : auto.newTitle
   return (
     <DialogShell title={title} wide>
@@ -263,66 +237,12 @@ export function RoutineComposer(props: {
           </div>
         )}
         {triggerMode === "schedule" ? (
-          <div className={FIELD}>
-            <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
-              {auto.fieldSchedule}
-              <span className={`keys-only text-muted-foreground ${KB_HINT}`}>←/→ ↑/↓</span>
-            </span>
-            <div
-              ref={at("schedule")}
-              // biome-ignore lint/a11y/useSemanticElements: one tab stop for five cells, the arrows move between them
-              role="group"
-              // biome-ignore lint/a11y/noNoninteractiveTabindex: same
-              tabIndex={0}
-              aria-label={auto.fieldSchedule}
-              className={`${KB_GROUP} ${RT_CRON}`}
-              onKeyDown={scheduleKeys}
-            >
-              {CRON_SEGMENTS.map((segment, index) => (
-                <button
-                  type="button"
-                  key={segment}
-                  tabIndex={-1}
-                  className={rtCronCellClass(index === cell)}
-                  onClick={() => {
-                    setCell(index)
-                    refs.current.schedule?.focus()
-                  }}
-                >
-                  {segments[index] ?? "*"}
-                  <span>{auto.cronField[segment]}</span>
-                </button>
-              ))}
-            </div>
-            <div className={RT_CRON_STEP}>
-              {([-1, 1] as const).map((delta) => {
-                const field = auto.cronField[CRON_SEGMENTS[cell] ?? "minute"] ?? ""
-                return (
-                  <button
-                    type="button"
-                    key={delta}
-                    tabIndex={-1}
-                    className={RT_CRON_STEP_BUTTON}
-                    aria-label={t(delta < 0 ? "pages.cronDown" : "pages.cronUp", { field })}
-                    onClick={() => {
-                      stepCell(delta)
-                      refs.current.schedule?.focus()
-                    }}
-                  >
-                    <Mark is={delta < 0 ? "minus" : "plus"} />
-                  </button>
-                )
-              })}
-            </div>
-            {preview.kind === "ok" ? (
-              <p className="font-sans text-meta text-success">
-                {described ? `${described}, ` : ""}
-                {preview.relative}, {preview.absolute}
-              </p>
-            ) : (
-              <ErrorLine>{preview.kind === "never" ? auto.cronNever : auto.cronInvalid}</ErrorLine>
-            )}
-          </div>
+          <ScheduleField
+            client={props.client}
+            value={draft.schedule}
+            onChange={(schedule) => patch({ schedule })}
+            fieldRef={at("schedule")}
+          />
         ) : editing ? null : (
           <>
             <div className={FIELD}>

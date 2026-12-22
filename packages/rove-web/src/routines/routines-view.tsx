@@ -35,6 +35,7 @@ import { PG_NOTICE } from "../ui/shell/page.ts"
 import { useRoutineActions, useRoutineKeys } from "./routine-actions.tsx"
 import { RoutineDetail } from "./routine-detail.tsx"
 import { routineEngineEditor } from "./routine-engine-editor.tsx"
+import { useSchedulePreview } from "./routine-schedule.tsx"
 import { RoutineSheet } from "./routine-sheet.tsx"
 import { type RoutinesReply, routineNeedsYou, whenText } from "./routines-data.ts"
 import { RoutinesDesktopList } from "./routines-list.tsx"
@@ -107,6 +108,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
       cue: tick,
     },
   )
+  const zone = useSchedulePreview(c, selected?.schedule)
   const history = selected ? (selectedRuns.value?.runs ?? (selectedRuns.failed ? null : undefined)) : []
   const runs = history ?? []
 
@@ -199,6 +201,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
     onRunNow: () => void runNow(),
     onToggle: () => void toggleEnabled(),
     onEdit: selected.script ? undefined : editRoutine,
+    zone,
     onDelete: requestDelete,
     onOpenDelivery: delivery ? () => openRun(delivery, selected.target?.tabId) : undefined,
     onChangeEngine: () => editor?.change(0),
@@ -249,6 +252,8 @@ export function RoutinesView({ model }: { model: AppModel }) {
             icons={icons}
             line2={(routine) => `${capital(triggerSub(routine))} · ${timingLabel(routine)}`}
             engine={(routine) => engineOf(routine)?.short}
+            failure={(routine) => (needsYou(routine) ? lastFailure[routine.id] : undefined)}
+            when={when}
             onPick={(routine) => {
               setCursorId(routine.id)
               setSheet(true)

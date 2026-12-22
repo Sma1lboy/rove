@@ -4,18 +4,18 @@ import {
   automationTriggerMode,
   formatEventTriggers,
 } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
-import { routineWebhookPath } from "@sma1lboy/rove-core/automations/automation-trigger-core.ts"
 import { describeCronWith } from "@sma1lboy/rove-core/automations/cron-core.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
-import { weekdayDayClock } from "../lib/when.ts"
 import { capital, capitalOr, fill, useCopy, useCronTranslate } from "../mods/pages-kit.ts"
 import { KICKER } from "../ui/controls/text.ts"
 import { RT_HEAD, RT_META, RT_NAME, RT_PROMPT_CLAMP, rtPromptClass } from "../ui/pages/routines.ts"
 import { PG_ACTIONS } from "../ui/shell/page.ts"
 import { RunLog } from "./routine-run-log.tsx"
 import { RoutineRuns } from "./routine-runs.tsx"
+import { type SchedulePreview, nextRunText } from "./routine-schedule.tsx"
+import { WebhookAddress } from "./routine-webhook.tsx"
 
 export function RoutineDetail(props: {
   routine: Automation
@@ -33,7 +33,8 @@ export function RoutineDetail(props: {
   openRun: (taskId: string, tabId?: string) => void
   onRunNow: () => void
   onToggle: () => void
-  onEdit: (() => void) | undefined
+  onEdit: ((startAt?: "name" | "schedule") => void) | undefined
+  zone: SchedulePreview | undefined
   onDelete: () => void
   onOpenDelivery: (() => void) | undefined
   onChangeEngine: () => void
@@ -63,7 +64,7 @@ export function RoutineDetail(props: {
             {t(routine.enabled ? "pages.routinePause" : "pages.routineEnable")}
           </Button>
           {props.onEdit && (
-            <Button disabled={busy} onClick={props.onEdit}>
+            <Button disabled={busy} onClick={() => props.onEdit?.()}>
               {t("pages.routineEdit")}
             </Button>
           )}
@@ -79,14 +80,20 @@ export function RoutineDetail(props: {
           <>
             <dt className="text-muted-foreground">{t("pages.routineSchedule")}</dt>
             <dd>
-              {described ?? <span className="mono">{routine.schedule}</span>}
+              {props.onEdit ? (
+                <Button variant="link" disabled={busy} onClick={() => props.onEdit?.("schedule")}>
+                  {described ?? <span className="mono">{routine.schedule}</span>}
+                </Button>
+              ) : (
+                (described ?? <span className="mono">{routine.schedule}</span>)
+              )}
               {described && <span className="mono text-muted-foreground">{`  ${routine.schedule}`}</span>}
             </dd>
             <dt className="text-muted-foreground">{t("pages.routineNext")}</dt>
             <dd className={routine.enabled ? "" : "text-warning"}>
               {routine.enabled
                 ? Number.isFinite(nextAt)
-                  ? `${nextAt - Date.now() < 86_400_000 ? `${capital(when(routine.nextRunAt))} · ` : ""}${weekdayDayClock(nextAt)}`
+                  ? `${nextAt - Date.now() < 86_400_000 ? `${capital(when(routine.nextRunAt))} · ` : ""}${nextRunText(routine.nextRunAt ?? "", props.zone)}`
                   : "—"
                 : auto.paused}
             </dd>
@@ -101,7 +108,9 @@ export function RoutineDetail(props: {
         {routine.webhook && (
           <>
             <dt className="text-muted-foreground">{t("pages.routineWebhook")}</dt>
-            <dd className="mono">{routineWebhookPath(routine.id)}</dd>
+            <dd>
+              <WebhookAddress id={routine.id} />
+            </dd>
           </>
         )}
         <dt className="text-muted-foreground">{t("pages.routineProject")}</dt>

@@ -30,9 +30,7 @@ export const rtResponseClass = (mono: boolean): string =>
 export const RT_RUN_HEAD = "flex items-center gap-2.5 text-meta"
 export const RT_RESPONSE_TEXT = "pl-[calc(11px+10px)]"
 
-export const RT_CRON = "flex flex-wrap gap-1.5"
-export const rtCronCellClass = (active: boolean): string =>
-  `flex min-w-[5ch] flex-col gap-0.5 rounded-sm border-hairline px-2.5 py-1 text-left font-mono text-body font-normal normal-nums [&>span]:font-sans [&>span]:text-meta [&>span]:text-subtle-foreground ${active ? "border-primary bg-primary-soft text-foreground" : "border-border hover:bg-accent"}`
-export const RT_CRON_STEP = "hidden gap-2 px-1 pt-0.5 pb-1.5 touch:flex"
-export const RT_CRON_STEP_BUTTON =
-  "grid h-11 w-11 place-items-center touch-manipulation rounded-sm border-hairline border-border bg-secondary text-display text-foreground"
+export const RT_WHEN = "flex flex-wrap items-center gap-2"
+export const RT_TIME = "w-auto min-w-28 touch:min-h-11"
+export const RT_DAYS = "grid grid-cols-7 gap-1.5"
+export const RT_DAY = "min-w-0 px-0! text-center"

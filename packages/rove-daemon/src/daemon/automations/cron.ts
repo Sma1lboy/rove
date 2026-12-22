@@ -39,11 +39,30 @@ const DAY_NAMES: ReadonlyMap<string, number> = new Map([
 
 const MAX_EXPRESSION_LENGTH = 256
 
-function fieldNumber(raw: string, names: ReadonlyMap<string, number> | undefined, field: string): number {
+export type CronField = "minute" | "hour" | "day-of-month" | "month" | "weekday"
+
+export type CronProblem =
+  | { readonly kind: "too-long" }
+  | { readonly kind: "fields"; readonly got: number }
+  | { readonly kind: "invalid" | "range"; readonly field: CronField; readonly part: string }
+
+class CronError extends Error {
+  constructor(
+    message: string,
+    readonly problem: CronProblem,
+  ) {
+    super(message)
+  }
+}
+
+const bad = (field: CronField, part: string, what = ""): CronError =>
+  new CronError(`invalid cron ${field}${what}: ${part}`, { kind: "invalid", field, part })
+
+function fieldNumber(raw: string, names: ReadonlyMap<string, number> | undefined, field: CronField): number {
   const token = raw.toUpperCase()
   const named = names?.get(token)
   if (named !== undefined) return named
-  if (!/^\d+$/.test(token)) throw new Error(`invalid cron ${field}: ${raw}`)
+  if (!/^\d+$/.test(token)) throw bad(field, raw)
   return Number(token)
 }
 
@@ -51,20 +70,20 @@ function parseField(args: {
   value: string
   min: number
   max: number
-  field: string
+  field: CronField
   names?: ReadonlyMap<string, number>
   normalize?: (value: number) => number
 }): Set<number> {
   const out = new Set<number>()
   for (const part of args.value.split(",")) {
-    if (part.length === 0) throw new Error(`invalid cron ${args.field}: ${args.value}`)
+    if (part.length === 0) throw bad(args.field, args.value)
     const [spec, stepRaw, ...extra] = part.split("/")
-    if (extra.length > 0 || spec === undefined) throw new Error(`invalid cron ${args.field}: ${part}`)
+    if (extra.length > 0 || spec === undefined) throw bad(args.field, part)
     let step = 1
     if (stepRaw !== undefined) {
-      if (!/^\d+$/.test(stepRaw)) throw new Error(`invalid cron ${args.field} step: ${part}`)
+      if (!/^\d+$/.test(stepRaw)) throw bad(args.field, part, " step")
       step = Number(stepRaw)
-      if (step < 1) throw new Error(`invalid cron ${args.field} step: ${part}`)
+      if (step < 1) throw bad(args.field, part, " step")
     }
 
     let lo: number
@@ -75,7 +94,7 @@ function parseField(args: {
     } else if (spec.includes("-")) {
       const [loRaw, hiRaw, ...rest] = spec.split("-")
       if (rest.length > 0 || loRaw === undefined || hiRaw === undefined) {
-        throw new Error(`invalid cron ${args.field} range: ${part}`)
+        throw bad(args.field, part, " range")
       }
       lo = fieldNumber(loRaw, args.names, args.field)
       hi = fieldNumber(hiRaw, args.names, args.field)
@@ -85,7 +104,7 @@ function parseField(args: {
     }
 
     if (lo < args.min || hi > args.max || lo > hi) {
-      throw new Error(`cron ${args.field} out of range: ${part}`)
+      throw new CronError(`cron ${args.field} out of range: ${part}`, { kind: "range", field: args.field, part })
     }
     for (let v = lo; v <= hi; v += step) out.add(args.normalize ? args.normalize(v) : v)
   }
@@ -93,10 +112,14 @@ function parseField(args: {
 }
 
 export function parseCron(expression: string): ParsedCron {
-  if (expression.length > MAX_EXPRESSION_LENGTH) throw new Error("cron expression is too long")
+  if (expression.length > MAX_EXPRESSION_LENGTH)
+    throw new CronError("cron expression is too long", { kind: "too-long" })
   const fields = expression.trim().split(/\s+/).filter(Boolean)
   if (fields.length !== 5) {
-    throw new Error(`cron expression needs 5 fields (minute hour day month weekday), got ${fields.length}`)
+    throw new CronError(`cron expression needs 5 fields (minute hour day month weekday), got ${fields.length}`, {
+      kind: "fields",
+      got: fields.length,
+    })
   }
   const [minute, hour, dayOfMonth, month, dayOfWeek] = fields as [string, string, string, string, string]
   return {
@@ -117,14 +140,17 @@ export function parseCron(expression: string): ParsedCron {
   }
 }
 
-export function isValidCron(expression: string): boolean {
+export function cronProblem(expression: string): CronProblem | null {
   try {
     parseCron(expression)
-    return true
-  } catch {
-    return false
+    return null
+  } catch (err) {
+    if (err instanceof CronError) return err.problem
+    throw err
   }
 }
+
+export const isValidCron = (expression: string): boolean => cronProblem(expression) === null
 
 interface LocalDay {
   year: number
@@ -192,6 +218,16 @@ export function nextCronAfter(expression: string, afterMs: number): number {
     fromMinute = 0
   }
   throw new Error(`cron expression never matches: ${expression}`)
+}
+
+export function nextCronRuns(expression: string, afterMs: number, count: number): number[] {
+  const runs: number[] = []
+  try {
+    while (runs.length < count) runs.push(nextCronAfter(expression, runs.at(-1) ?? afterMs))
+  } catch (err) {
+    if (cronProblem(expression)) throw err
+  }
+  return runs
 }
 
 export function latestCronAtOrBefore(expression: string, nowMs: number, notBeforeMs: number): number | null {

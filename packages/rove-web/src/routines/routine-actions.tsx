@@ -67,7 +67,12 @@ export function useRoutineActions(args: {
     setNotice(fill(auto.running, { name: selected.name }))
     try {
       const res = await c.request<{ status: string }>("routine.runNow", { id: selected.id })
-      setNotice(fill(auto.ranWith, { name: selected.name, status: res.status }))
+      setNotice(
+        fill(auto.ranWith, {
+          name: selected.name,
+          status: (auto.runStatus as Record<string, string>)[res.status] ?? res.status,
+        }),
+      )
       reload()
     } catch (err) {
       setNotice(null)
@@ -86,6 +91,7 @@ export function useRoutineActions(args: {
     const repos = mergeRepos(saved, taskRepos)
     dialog.set(
       <RoutineComposer
+        client={c}
         repos={repos}
         tasks={(payload?.tasks ?? [])
           .filter((task) => !task.deleting)
@@ -106,11 +112,13 @@ export function useRoutineActions(args: {
     )
   }
 
-  const editRoutine = () => {
+  const editRoutine = (startAt?: "name" | "schedule") => {
     if (!selected || busy || selected.script) return
     const routine = selected
     dialog.set(
       <RoutineComposer
+        client={c}
+        startAt={startAt}
         repos={[]}
         tasks={[]}
         editing={routine}
@@ -121,7 +129,7 @@ export function useRoutineActions(args: {
               id: routine.id,
               name: draft.name,
               prompt: draft.prompt,
-              ...(routine.schedule ? { schedule: draft.schedule } : {}),
+              ...(draft.schedule === routine.schedule || !routine.schedule ? {} : { schedule: draft.schedule }),
             })
             reload()
           } catch (err) {

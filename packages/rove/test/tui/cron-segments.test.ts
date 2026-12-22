@@ -1,3 +1,4 @@
+import { readSchedule, writeSchedule } from "@sma1lboy/rove-core/automations/cron-core.ts"
 import { describe, expect, test } from "vitest"
 import {
   CRON_SEGMENTS,
@@ -95,22 +96,68 @@ describe("describeCron", () => {
     expect(describeCron(`0 9 * * ${code}`)).toBe(`${name} at 09:00`)
   })
 
+  test("names several weekdays, numbered weekdays and a day of the month", () => {
+    expect(describeCron("0 9 * * MON,WED")).toBe("Mondays, Wednesdays at 09:00")
+    expect(describeCron("0 9 * * 1-5")).toBe("weekdays at 09:00")
+    expect(describeCron("0 9 1 * *")).toBe("day 1 of each month at 09:00")
+  })
+
   test("adds 'every day' only to a specific time — an every-N phrase already recurs", () => {
     expect(describeCron("*/15 * * * *")).toBe("every 15m")
     expect(describeCron("0 */6 * * *")).toBe("every 6h")
     expect(describeCron("* * * * *")).toBe("every minute")
-    expect(describeCron("30 * * * *")).toBe("every day hourly at :30")
+    expect(describeCron("30 * * * *")).toBe("hourly at :30")
   })
 
   test("stays silent on an hourly list/range minute instead of naming a false time", () => {
     expect(describeCron("15,45 * * * *")).toBeNull()
     expect(describeCron("10-20 * * * *")).toBeNull()
-    expect(describeCron("15 * * * *")).toBe("every day hourly at :15")
+    expect(describeCron("15 * * * *")).toBe("hourly at :15")
   })
 
   test("stays silent rather than describing a shape it does not model", () => {
-    expect(describeCron("0 9 1 * *")).toBeNull()
+    expect(describeCron("0 9 1 * MON")).toBeNull()
     expect(describeCron("0 9 * JAN *")).toBeNull()
     expect(describeCron("0 9-17 * * *")).toBeNull()
+  })
+})
+
+describe("readSchedule / writeSchedule", () => {
+  test.each([
+    ["0 9 * * MON-FRI", { kind: "weekdays", time: "09:00" }],
+    ["30 18 * * *", { kind: "daily", time: "18:30" }],
+    ["0 9 * * MON", { kind: "weekly", days: [1], time: "09:00" }],
+    ["5 7 * * WED,SAT,SUN", { kind: "weekly", days: [3, 6, 0], time: "07:05" }],
+    ["0 9 31 * *", { kind: "monthly", day: 31, time: "09:00" }],
+    ["0 */2 * * *", { kind: "interval", unit: "hour", every: 2 }],
+    ["0 * * * *", { kind: "interval", unit: "hour", every: 1 }],
+    ["*/15 * * * *", { kind: "interval", unit: "minute", every: 15 }],
+  ] as const)("%s reads as a choice and writes back the same", (expression, pick) => {
+    expect(readSchedule(expression)).toEqual(pick)
+    expect(writeSchedule(pick)).toBe(expression)
+  })
+
+  test("reads other spellings of the same schedule", () => {
+    expect(readSchedule("00 09 * * 1-5")).toEqual({ kind: "weekdays", time: "09:00" })
+    expect(readSchedule("0 9 * * 7")).toEqual({ kind: "weekly", days: [0], time: "09:00" })
+  })
+
+  test.each([
+    "0 9 1 * MON",
+    "0 9 */2 * MON",
+    "0 9 * JAN *",
+    "0 9,18 * * *",
+    "0 9-17 * * *",
+    "0 */5 * * *",
+    "*/7 * * * *",
+    "30 */2 * * *",
+    "* * * * *",
+    "0 */2 * * MON-FRI",
+    "15 * * * *",
+    "0 9 1-31 * MON",
+    "0 9 * *",
+    "",
+  ])("leaves %s to Custom", (expression) => {
+    expect(readSchedule(expression)).toBeNull()
   })
 })
