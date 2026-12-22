@@ -19,7 +19,10 @@ const mocks = vi.hoisted(() => ({
   awaitEngineProcess: vi.fn(
     async (): Promise<{ pid: number; vendor: "claude" } | null> => ({ pid: 4242, vendor: "claude" }),
   ),
-  failureLine: vi.fn(async () => "⚠ Engine exited (code 127)."),
+  startFailure: vi.fn(async () => ({
+    reason: "Claude is not signed in",
+    failure: { cause: "signIn", engine: "Claude" },
+  })),
   paste: vi.fn(async (): Promise<{ bytes: number } | null> => ({ bytes: 1 })),
   buildLaunch: vi.fn(
     (input: {
@@ -43,7 +46,7 @@ vi.mock("@sma1lboy/rove-core/engine/session/hosted-session.ts", () => ({
   killHostedSessions: mocks.killSessions,
   deliverToHostedKey: mocks.deliver,
   awaitEngineProcess: mocks.awaitEngineProcess,
-  hostedSessionFailureLine: mocks.failureLine,
+  hostedStartFailure: mocks.startFailure,
   pastePromptWhenEngineUp: mocks.paste,
 }))
 vi.mock("@sma1lboy/rove-core/engine/session/session-launch.ts", () => ({ buildEngineSessionLaunch: mocks.buildLaunch }))
@@ -149,7 +152,7 @@ describe("daemon session adapter", () => {
     mocks.awaitEngineProcess.mockResolvedValueOnce(null)
     await expect(startTaskSessionWithPromptAdapter(link(), "task-1", "do the thing")).resolves.toEqual({
       started: false,
-      error: "engine process never started; last session output: ⚠ Engine exited (code 127).",
+      error: "Claude is not signed in",
     })
     expect(mocks.awaitEngineProcess).toHaveBeenCalled()
   })

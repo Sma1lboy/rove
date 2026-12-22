@@ -46,6 +46,7 @@ import { CrashBoundary } from "../shell/crash-screen.tsx"
 import { WelcomePane } from "../shell/welcome-view.tsx"
 import { StackStrip } from "../split/stack-strip.tsx"
 import { createStore, useStore } from "../store.ts"
+import { EngineFailure } from "../terminal/failure/engine-failure.tsx"
 import { TabStrip } from "../terminal/tab-strip.tsx"
 import { ContextView } from "../transcript/context/context-view.tsx"
 import { actionDrafts } from "../ui.ts"
@@ -103,10 +104,32 @@ const PAGES: Record<string, () => ReactNode> = {
   Worktrees: () => <WorktreesView model={model} />,
 }
 
+const FAILURES = [
+  { cause: "notInstalled", engine: "Codex", fix: "npm install -g @openai/codex" },
+  { cause: "signIn", engine: "Claude", fix: "claude auth login" },
+  { cause: "outdated", engine: "Claude", fix: "claude update" },
+  { cause: "usageLimit", engine: "Codex", output: "You've hit your usage limit. Try again at 9:00 PM." },
+  { cause: "badCommand", engine: "Claude", output: "zsh:1: command not found: cluade" },
+  { cause: "unknown", engine: "Claude", output: "panic: could not open the config file" },
+] as const
+
 const PANELS: Record<string, () => ReactNode> = {
   "Bot panel": () => <On id="B-ALFRED" show={(task) => <BotPanel model={model} task={task} />} />,
   Files: () => <On id="T-WORK" show={(task) => <FilesView model={model} task={task} />} />,
   Checks: () => <On id="T-LAND" show={(task) => <ChecksSection model={model} task={task} />} />,
+  "Engine did not start": () => (
+    <div className="flex flex-col gap-4 p-4">
+      {FAILURES.map((failure) => (
+        <EngineFailure
+          key={failure.cause}
+          model={model}
+          failure={failure}
+          at={{ taskId: "T-NIGHTLY", tabId: "tab-1" }}
+          onRetry={() => {}}
+        />
+      ))}
+    </div>
+  ),
   "Background tasks": () => <On id="T-WORK" show={(task) => <BackgroundSection model={model} task={task} />} />,
   Context: () => <On id="B-ALFRED" show={(task) => <ContextView model={model} task={task} active />} />,
 }

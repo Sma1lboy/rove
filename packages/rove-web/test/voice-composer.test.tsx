@@ -218,6 +218,7 @@ describe("voice dictation with attachments stays in the composer until normal se
 
     const model = {
       tasks: createStore({ tasks: [{ id: "B1", engine: { id: "claude" } }], gates: [] }),
+      tabs: createStore({}),
       client,
     } as unknown as AppModel
     const html = renderToStaticMarkup(<TermComposer model={model} taskId="B1" tabId="tab-1" inPackage={{}} chat lead />)
@@ -274,6 +275,7 @@ describe("voice dictation with attachments stays in the composer until normal se
     setVoiceAvailable(client, true)
     const model = {
       tasks: createStore({ tasks: [{ id: "B3", engine: { id: "claude" } }], gates: [] }),
+      tabs: createStore({}),
       client,
     } as unknown as AppModel
 

@@ -1,8 +1,10 @@
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
+import { BridgeRequestError } from "../src/bridge.ts"
 import type { AppModel } from "../src/model.ts"
 import { draftKey, getDraft } from "../src/terminal/composer/term-drafts.ts"
 import { deliver, keptOutbox, landed, outbox } from "../src/transcript/outbox.tsx"
 import type { Entry } from "../src/transcript/transcript-data.ts"
+import { toasts } from "../src/ui.ts"
 
 const page = globalThis.window
 beforeAll(() => {
@@ -83,4 +85,25 @@ test("sending from another tab's selection moves it to the engine tab the messag
   const { model, picked } = archivedModel("a4", new Set())
   await deliver(model, "a4", "tab-1", "go on", false)
   expect(picked).toEqual([["a4", "tab-1"]])
+})
+
+test("when the engine cannot start, the text is back in the message box without a toast, and goes out once after a fix", async () => {
+  const { model, calls } = archivedModel("a5", new Set())
+  const failure = { cause: "signIn", engine: "Claude", fix: "claude auth login" }
+  let signedIn = false
+  const request = model.client.request.bind(model.client)
+  Object.assign(model.client, {
+    request: async (op: string, args: { prompt?: string }) => {
+      if (op === "term.revive" && !signedIn)
+        throw new BridgeRequestError("SESSION_FAILED", "not signed in", { failure })
+      return request(op, args)
+    },
+  })
+  toasts.set([])
+  await expect(deliver(model, "a5", "tab-1", "carry on", false)).rejects.toThrow("not signed in")
+  expect(getDraft(draftKey("a5", "tab-1"))).toBe("carry on")
+  expect(toasts.get()).toEqual([])
+  signedIn = true
+  await deliver(model, "a5", "tab-1", "carry on", false)
+  expect(calls.filter((call) => call === "carry on")).toHaveLength(1)
 })

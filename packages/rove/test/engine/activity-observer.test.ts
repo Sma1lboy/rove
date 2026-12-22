@@ -113,6 +113,17 @@ const waitFor = async (cond: () => boolean, timeoutMs = 1500): Promise<void> => 
 const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms)
 
 describe("activity observer", () => {
+  it("notices an engine whose process ended on the next pass, not on the next full walk", async () => {
+    const w = world({ walkEveryTicks: 100_000, silenceMs: 1_000_000 })
+    const pid = 2 ** 30
+    w.state.sessions = [{ key: KEY, alive: true, pid, title: "⠂ working", totalBytes: 100 }]
+    w.state.engines.set(pid, "claude")
+    await waitFor(() => w.row("tab-1")?.state === "running")
+    w.state.engines.set(pid, null)
+
+    await waitFor(() => w.row("tab-1")?.state !== "running")
+  })
+
   it("re-seeds a busy session's dot on the first pass after a daemon restart", async () => {
     const w = world()
     w.state.sessions = [{ key: KEY, alive: true, pid: 42, title: "⠂ 修复构建失败", totalBytes: 100 }]

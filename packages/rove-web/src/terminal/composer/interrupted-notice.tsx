@@ -10,7 +10,7 @@ import { liveKey } from "../../transcript/headless-live.ts"
 import { outbox } from "../../transcript/outbox-store.ts"
 import { toast } from "../../ui.ts"
 import { INTERRUPTED_NOTICE } from "../../ui/shell/shell.ts"
-import { EngineFailure, startFailureOf, useTabFailure } from "../engine-failure.tsx"
+import { EngineFailure, startFailureOf, useTabFailure } from "../failure/engine-failure.tsx"
 
 export function InterruptedNotice({
   model,

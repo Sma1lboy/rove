@@ -2,6 +2,7 @@ import type { PsSnapshot } from "@sma1lboy/rove-core/engine/session/foreground.t
 import { awaitEngineProcess, hostedStartFailure } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { enginePresence } from "@sma1lboy/rove-core/engine/session/session-engine-presence.ts"
 import type { EngineSessionLaunch } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
+import { startFailureText } from "@sma1lboy/rove-core/engine/session/start-failure.ts"
 import { readPersistedTerminalDefaultColors } from "@sma1lboy/rove-core/theme/terminal-colors.ts"
 import { DEFAULT_TASK_VENDOR } from "@sma1lboy/rove-core/types/task.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
@@ -97,10 +98,14 @@ export async function deliverToExactTab(
   if (presence.kind !== "engine") {
     const waited = await deliverOnceInitDone(rpc, key, opts?.engineBin, cwd, prompt, opts?.snapshot)
     if (waited) return waited
+    const { failure } = await hostedStartFailure(rpc, key, opts?.vendor ?? DEFAULT_TASK_VENDOR)
     throw new ApiError(
-      `tab ${tabId} on task ${taskId} has no live engine process — it is a plain shell right now`,
+      failure
+        ? startFailureText(failure)
+        : `tab ${tabId} on task ${taskId} has no live engine process — it is a plain shell right now`,
       "ENGINE_NOT_RUNNING",
       {
+        ...(failure ? { taskId, tabId, failure } : {}),
         hint: "start a new conversation for this prompt with `add --no-worktree`, or pick an engine tab from pty-list",
         nextCommandArgs: ["api", "pty-list"],
       },

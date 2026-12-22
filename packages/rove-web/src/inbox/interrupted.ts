@@ -4,7 +4,7 @@ import { t } from "../i18n/index.ts"
 import { clock, dayClock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
-import type { StartFailure } from "../terminal/engine-failure.tsx"
+import type { StartFailure } from "../terminal/failure/engine-failure.tsx"
 import { toast } from "../ui.ts"
 
 const RESUME_CLAIM_MS = 3 * 60_000

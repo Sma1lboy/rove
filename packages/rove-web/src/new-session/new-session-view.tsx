@@ -9,7 +9,7 @@ import { useLinkBadges } from "../review/link-badges.tsx"
 import { seededBases, seededRepos } from "../sessions/retry-seed.ts"
 import { SessionAction } from "../sessions/session-action.tsx"
 import { useEngineChoice } from "../sessions/task-dialogs.tsx"
-import { EngineFailure } from "../terminal/engine-failure.tsx"
+import { EngineFailure } from "../terminal/failure/engine-failure.tsx"
 import { AttachPicker, AttachmentThumbs, useAttachments, useFileDrop } from "../transcript/attachments.tsx"
 import { usePromptField } from "../transcript/prompt-field.ts"
 import {

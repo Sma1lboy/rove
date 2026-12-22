@@ -4069,11 +4069,21 @@
           "title": "claude",
           "engineName": "Claude",
           "alive": true,
-          "engineAlive": true,
+          "engineAlive": false,
+          "exit": {
+            "code": 1,
+            "signal": null,
+            "failure": {
+              "cause": "signIn",
+              "engine": "Claude",
+              "fix": "claude auth login"
+            }
+          },
           "conversation": null,
           "status": {
             "kind": "idle",
             "state": "idle",
+            "reason": "dead",
             "since": {
               "$ago_min": 600,
               "$as": "ms"
@@ -4650,6 +4660,7 @@
           "tab-1": {
             "kind": "idle",
             "state": "idle",
+            "reason": "dead",
             "since": {
               "$ago_min": 600,
               "$as": "ms"

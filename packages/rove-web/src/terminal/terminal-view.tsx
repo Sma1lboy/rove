@@ -21,7 +21,7 @@ import { readClipboardFiles as clipboardFiles, copyGhosttyText as copyText } fro
 import { DesktopGhosttyTerminal } from "./desktop/desktop-ghostty-terminal.tsx"
 import { useNativeGhosttyEnabled } from "./desktop/desktop-terminal.ts"
 import { MacTerminal } from "./desktop/mac-terminal.tsx"
-import { startFailureOf } from "./engine-failure.tsx"
+import { startFailureOf } from "./failure/engine-failure.tsx"
 import { type Notice, SCROLL_PAGE_LINES, type TermHandle, streamKey } from "./term-contract.ts"
 import { focusedTerm, registerTerm, termFor } from "./term-control.ts"
 import { dropFiles } from "./term-drop.ts"

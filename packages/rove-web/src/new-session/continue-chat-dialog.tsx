@@ -16,6 +16,7 @@ import { useEngineChoice } from "../sessions/task-dialogs.tsx"
 import { openCompare } from "../shell/layout.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { useStore } from "../store.ts"
+import { EngineFailure } from "../terminal/failure/engine-failure.tsx"
 import { useAttachments, withRefs } from "../transcript/attachments.tsx"
 import { type NewSessionStart, finishAction, newSession, toast } from "../ui.ts"
 import * as C from "../ui/chat/composer.ts"
@@ -41,7 +42,7 @@ export function ForkComposer({ model, taskId, seed }: SourceProps) {
   const [prompt, setPrompt] = useState("")
   const [attempts, setAttempts] = useState("1")
   const [baseRef, setBaseRef] = useState(task?.branch ?? "main")
-  const { busy, error, setError, run } = useSessionAttempt(model.client)
+  const { busy, error, failure, setError, run } = useSessionAttempt(model.client)
   const picks = useEnginePicks(choice, false)
   const uploads = useAttachments(model, setError, undefined, taskId)
   const { attachments, attach, ready } = uploads
@@ -157,7 +158,7 @@ export function ForkComposer({ model, taskId, seed }: SourceProps) {
             />
           </div>
         </div>
-        <ErrorLine>{error}</ErrorLine>
+        {failure ? <EngineFailure model={model} failure={failure} busy={busy} /> : <ErrorLine>{error}</ErrorLine>}
       </form>
     </NewSessionFrame>
   )
@@ -174,7 +175,7 @@ export function RunAgainComposer({ model, taskId, seed }: SourceProps) {
   useLocale()
   const task = useStore(model.tasks)?.tasks.find((row) => row.id === taskId)
   const [brief, setBrief] = useState<BriefTask | null>(null)
-  const { busy, blocked, error, setError, request, run } = useSessionAttempt(model.client, seed)
+  const { busy, blocked, error, failure, setError, request, run } = useSessionAttempt(model.client, seed)
   const area = useRef<HTMLTextAreaElement>(null)
   const grow = useGrow(brief?.prompt ?? "", area)
   const scroller = useKeyboardScroll(brief?.prompt)
@@ -247,7 +248,7 @@ export function RunAgainComposer({ model, taskId, seed }: SourceProps) {
             </Button>
           </div>
         </div>
-        <ErrorLine>{error}</ErrorLine>
+        {failure ? <EngineFailure model={model} failure={failure} busy={busy} /> : <ErrorLine>{error}</ErrorLine>}
       </form>
     </NewSessionFrame>
   )

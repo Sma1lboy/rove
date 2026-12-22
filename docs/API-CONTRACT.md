@@ -98,13 +98,13 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `NO_CONVERSATION` | Source tab holds no conversation yet |
 | `TAB_ALIVE` | `send --replace` on a still-running engine |
 | `NO_TRANSCRIPT` | Source engine keeps no readable transcript |
-| `ENGINE_NOT_RUNNING` | Tab dropped to shell (no live engine) |
+| `ENGINE_NOT_RUNNING` | Tab dropped to shell (no live engine); carries `failure` like `SESSION_FAILED` |
 | `AWAITING_PERMISSION` | Target tab is showing a permission/question menu |
 | `ENGINE_PROBE_FAILED` | Process probe failed or timed out |
 | `DISPATCHER_UNREACHABLE` | Dispatcher tab and task have no live engine |
 | `NOT_DELIVERED` | Task created but prompt never reached engine |
 | `EMPTY_SUCCESS_REPORT` | Success report with 0 commits (pass `--allow-empty`) |
-| `SESSION_FAILED` | Engine session failed to start or write |
+| `SESSION_FAILED` | Engine session failed to start or write; `failure` says why when the engine exited: `{ cause, engine, output?, fix? }`, `cause` one of `notInstalled`, `signIn`, `outdated`, `usageLimit`, `badCommand`, `unknown` |
 | `ENGINE_LIMIT` | Launch would exceed `engine.maxLiveSessions` |
 | `ENGINE_ADMISSION_UNAVAILABLE` | PTY host predates atomic session admission |
 | `ENGINE_ADMISSION_BUSY` | Admission race; retry returned command |

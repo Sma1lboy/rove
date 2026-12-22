@@ -1,13 +1,13 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import type { TabRow } from "rove-bridge/protocol"
-import { BridgeRequestError } from "../bridge.ts"
-import { t, useLocale } from "../i18n/index.ts"
-import type { AppModel } from "../model.ts"
-import { runInShell } from "../new-session/new-session-shell.ts"
-import { openSettings } from "../shell/open-actions.ts"
-import { useStore } from "../store.ts"
-import { openNewSessionFrom } from "../ui.ts"
+import { BridgeRequestError } from "../../bridge.ts"
+import { t, useLocale } from "../../i18n/index.ts"
+import type { AppModel } from "../../model.ts"
+import { runInShell } from "../../new-session/new-session-shell.ts"
+import { openSettings } from "../../shell/open-actions.ts"
+import { useStore } from "../../store.ts"
+import { openNewSessionFrom } from "../../ui.ts"
 
 export type StartFailure = NonNullable<NonNullable<TabRow["exit"]>["failure"]>
 
@@ -43,7 +43,8 @@ export function EngineFailure(props: {
   const { model, failure, at, busy, onRetry } = props
   const { cause, fix, output } = failure
   const label = cause in FIX_LABEL ? FIX_LABEL[cause as keyof typeof FIX_LABEL] : undefined
-  const fixes = label && fix
+  const elsewhere = useStore(model.remote).some((task) => task.id === at?.taskId)
+  const fixes = label && fix && !elsewhere
   return (
     <div
       className="flex min-w-0 flex-col items-start gap-1.5 text-left font-sans text-meta"

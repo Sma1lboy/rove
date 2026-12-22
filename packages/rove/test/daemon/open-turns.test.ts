@@ -196,8 +196,15 @@ describe("interrupted turns", () => {
     await inbox.update(key, at, "resumeFailed")
     expect(await claim()).not.toBeNull()
     expect(await claim()).toBeNull()
+    await inbox.recordEngineDeath("task-1", "tab-1", { exit: { code: 1, signal: null } }, 400)
+    await inbox.update(key, at, "resumeFailed")
+    const later = inbox.snapshot()[0]?.at ?? 0
+    expect(later).not.toBe(at)
+    expect(inbox.snapshot()[0]?.interrupted?.resumingAt).toBeUndefined()
+    expect(await inbox.update(key, later, "resume")).not.toBeNull()
+    expect(await inbox.update(key, later, "resume")).toBeNull()
     clock += RESUME_CLAIM_MS
-    expect(await claim()).not.toBeNull()
+    expect(await inbox.update(key, later, "resume")).not.toBeNull()
   })
 
   it("keeps the cut-off turn on the row when the exit report lands after it", async () => {

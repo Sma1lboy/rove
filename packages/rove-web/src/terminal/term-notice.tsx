@@ -7,7 +7,7 @@ import type { AppModel } from "../model.ts"
 import { openSettings } from "../shell/open-actions.ts"
 import { openNewSessionFor, openNewSessionFrom, toast } from "../ui.ts"
 import { termNotice } from "../ui/shell/shell.ts"
-import { EngineFailure, type StartFailure } from "./engine-failure.tsx"
+import { EngineFailure, type StartFailure } from "./failure/engine-failure.tsx"
 import type { Notice } from "./term-contract.ts"
 
 export interface EngineExit {
