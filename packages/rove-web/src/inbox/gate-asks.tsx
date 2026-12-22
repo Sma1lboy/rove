@@ -1,15 +1,34 @@
+import { type BotLook, botLook } from "@sma1lboy/rove-core/bots/look.ts"
 import { Button, type ButtonSize } from "@sma1lboy/rove-ui/button.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { Tabs } from "@sma1lboy/rove-ui/tabs.tsx"
 import { useEffect, useRef, useState } from "react"
 import type { GateRow } from "rove-bridge/protocol"
+import { BotAvatar } from "../bot-avatar.tsx"
+import { BotLookPicker } from "../bots/bot-look.tsx"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { BOT_ASK, BOT_ASK_ANSWERED, BOT_ASK_CHOICES, BOT_ASK_CONTEXT } from "../ui/chat/bot.ts"
+import {
+  BOT_ASK,
+  BOT_ASK_ANSWERED,
+  BOT_ASK_CHOICES,
+  BOT_ASK_CONTEXT,
+  BOT_ASK_FACE,
+  BOT_ASK_LOOK,
+  BOT_AVATAR_START,
+} from "../ui/chat/bot.ts"
 import { PEEK_QUESTION } from "../ui/pages/inbox-peek.ts"
 import { answerGate } from "./inbox-peek.ts"
 
 type GateAnswer = { readonly option: string } | { readonly text: string }
+
+function shownLook(gate: GateRow | undefined): BotLook | undefined {
+  try {
+    return gate?.look && botLook(gate.look)
+  } catch {
+    return undefined
+  }
+}
 type Answered = GateAnswer & { readonly gate: GateRow }
 
 const raised = (a: GateRow, b: GateRow): number =>
@@ -29,6 +48,7 @@ export function useGateSteps(model: AppModel, gates: readonly GateRow[]) {
   const [at, setAt] = useState<string | null>(null)
   const [last, setLast] = useState<string | null>(null)
   const [sending, setSending] = useState<GateRow | null>(null)
+  const [picked, setPicked] = useState<Readonly<Record<string, BotLook>>>({})
   const inFlight = useRef(false)
   const open = gates.filter((g) => !answered.has(g.id))
   const held = [...answered.values()].map((a) => a.gate)
@@ -51,7 +71,7 @@ export function useGateSteps(model: AppModel, gates: readonly GateRow[]) {
     if (!gate || inFlight.current || answered.has(gate.id)) return false
     inFlight.current = true
     setSending(gate)
-    const ok = await answerGate(model, gate.id, reply)
+    const ok = await answerGate(model, gate.id, { ...reply, ...(picked[gate.id] ? { look: picked[gate.id] } : {}) })
     inFlight.current = false
     setSending(null)
     if (!ok) return false
@@ -61,7 +81,18 @@ export function useGateSteps(model: AppModel, gates: readonly GateRow[]) {
     return true
   }
   const slidFrom = at === null && !sending ? last : null
-  return { steps, current, answered, answer, busy: sending !== null, done, slidFrom, go: setAt }
+  return {
+    steps,
+    current,
+    answered,
+    answer,
+    busy: sending !== null,
+    done,
+    slidFrom,
+    go: setAt,
+    look: (current && picked[current.id]) ?? shownLook(current),
+    setLook: (look: BotLook) => current && setPicked((prev) => ({ ...prev, [current.id]: look })),
+  }
 }
 
 export type GateSteps = ReturnType<typeof useGateSteps>
@@ -79,6 +110,35 @@ export function GateStepTabs({ steps }: { steps: GateSteps }) {
       value={steps.current.id}
       onChange={steps.go}
     />
+  )
+}
+
+export function GateFace({ steps }: { steps: GateSteps }) {
+  const [open, setOpen] = useState<string | null>(null)
+  const { current, look } = steps
+  if (!current || !look) return null
+  const editing = open === current.id && !steps.busy && !steps.answered.has(current.id)
+  return (
+    <>
+      <div className={BOT_ASK_FACE}>
+        <BotAvatar task={{ repo: "" }} className={BOT_AVATAR_START} face={{ images: {}, look }} />
+        {!steps.answered.has(current.id) && (
+          <Button
+            variant="link"
+            disabled={steps.busy}
+            aria-expanded={editing}
+            onClick={() => setOpen(editing ? null : current.id)}
+          >
+            {t("bots.faceEdit")}
+          </Button>
+        )}
+      </div>
+      {editing && (
+        <div className={BOT_ASK_LOOK}>
+          <BotLookPicker look={look} onChange={steps.setLook} />
+        </div>
+      )}
+    </>
   )
 }
 
@@ -137,6 +197,7 @@ function GateCard({ steps }: { steps: GateSteps }) {
       <GateStepTabs steps={steps} />
       <p className={PEEK_QUESTION}>{gate.question}</p>
       {gate.context && <p className={BOT_ASK_CONTEXT}>{gate.context}</p>}
+      <GateFace steps={steps} />
       <GateChoices steps={steps} className={BOT_ASK_CHOICES} size="lg" />
     </div>
   )

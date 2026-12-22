@@ -12,6 +12,7 @@ import {
   type Gate,
   type GateAnswerSurface,
   type GateInboxDetail,
+  type GateLook,
   type GateOption,
   type GateStatus,
 } from "../contracts/gate-contracts.ts"
@@ -42,6 +43,7 @@ export interface RaiseGateInput {
   readonly context?: string
   readonly forward?: string
   readonly group?: string
+  readonly look?: GateLook
   readonly replaces?: string
 }
 
@@ -211,6 +213,7 @@ export class GatesStore {
         ...(input.context ? { context: input.context } : {}),
         ...(input.forward !== undefined ? { forward: input.forward } : {}),
         ...(group ? { group: group.slice(0, 200) } : {}),
+        ...(input.look ? { look: input.look } : {}),
         ...(old ? { replaces: old.id } : {}),
         status: "open",
         createdAt: old?.createdAt ?? this.now().toISOString(),
@@ -221,7 +224,10 @@ export class GatesStore {
     })
   }
 
-  async answer(id: string, input: { option?: string; text?: string; by: GateAnswerSurface }): Promise<Gate> {
+  async answer(
+    id: string,
+    input: { option?: string; text?: string; look?: GateLook; by: GateAnswerSurface },
+  ): Promise<Gate> {
     const text = input.text?.trim() || undefined
     if (input.option === undefined && text === undefined) throw new Error("answer needs an option or text")
     if (text !== undefined && text.length > GATE_ANSWER_TEXT_MAX)
@@ -245,6 +251,7 @@ export class GatesStore {
         answer: {
           ...(input.option !== undefined ? { option: input.option } : {}),
           ...(text !== undefined ? { text } : {}),
+          ...(gate.look && input.look ? { look: input.look } : {}),
           by: input.by,
           at: this.now().toISOString(),
         },

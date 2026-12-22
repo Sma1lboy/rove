@@ -18,7 +18,8 @@ import {
   groupBusy,
   messageAt,
 } from "./group.ts"
-import { type BotLook, botLook, botsDir } from "./store.ts"
+import { type BotLook, botLook } from "./look.ts"
+import { botsDir } from "./store.ts"
 
 const root = () => join(dirname(botsDir()), "bot-groups")
 const valid = /^[a-f0-9-]{36}$/

@@ -1,6 +1,7 @@
 import type { Automation } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
 import { readBotFile, writeBotFile } from "@sma1lboy/rove-core/bots/bot-files.ts"
 import { botEndpoint, setBotEndpoint } from "@sma1lboy/rove-core/bots/endpoint.ts"
+import { type BotLook, newLook } from "@sma1lboy/rove-core/bots/look.ts"
 import {
   DEFAULT_BOT_ENGINE,
   botCheckins,
@@ -14,12 +15,10 @@ import {
   BOT_FILES,
   BOT_ROUTINE_TAG,
   type BotConnector,
-  type BotLook,
   type BotRecord,
   ROVE_BOT,
   botConnectorNote,
   botFileNote,
-  botLook,
   createBot,
   getBot,
   isCompactWindow,
@@ -83,9 +82,9 @@ export const chatDeps = {
   },
 }
 
-function lookOf(args: Args): BotLook {
+export function lookOf(args: Args): BotLook {
   try {
-    return botLook(args.look)
+    return newLook(args.look)
   } catch (err) {
     throw new BridgeError("BAD_ARGS", `look: ${err instanceof Error ? err.message : String(err)}`)
   }

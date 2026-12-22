@@ -82,7 +82,7 @@ test("the owner's own face is saved, read back, refused when malformed and clear
   const look = { hair: "bob", color: "#f58a4b", acc: ["glasses"] }
   await run("ownerLookSet", { look })
   expect(await run<{ look?: unknown }>("ownerLook", {})).toEqual({ look })
-  await expect(run("ownerLookSet", { look: { hair: "../x" } })).rejects.toThrow("look: bad hair")
+  await expect(run("ownerLookSet", { look: { hair: "../x" } })).rejects.toThrow('look: no hair "../x"')
   expect(await run<{ look?: unknown }>("ownerLook", {})).toEqual({ look })
   expect((await run<{ groups: unknown[] }>("groups", {})).groups).toEqual([])
   await run("ownerLookSet", { look: null })

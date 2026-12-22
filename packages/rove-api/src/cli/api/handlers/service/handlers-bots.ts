@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
+import { type BotLook, LOOK_EXAMPLE, LOOK_GUIDE, LOOK_PARTS, botLook, newLook } from "@sma1lboy/rove-core/bots/look.ts"
 import { MAKE_BOT_OK, MAKE_BOT_SKILL } from "@sma1lboy/rove-core/bots/make-bot-skill.ts"
 import { DEFAULT_BOT_ENGINE, botSessionRenamed, ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
 import {
@@ -7,7 +8,6 @@ import {
   type BotMaker,
   ROVE_BOT,
   botHome,
-  botLook,
   createBot,
   getBot,
   listBots,
@@ -15,7 +15,7 @@ import {
   updateBot,
 } from "@sma1lboy/rove-core/bots/store.ts"
 import { findClaudeBinary } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/binary.ts"
-import { engineEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import { engineEntry, headlessEngineIds } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import type { Gate } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import {
@@ -28,7 +28,7 @@ import {
 } from "../../runtime/bot-package.ts"
 import { ownSession } from "../../runtime/dispatcher.ts"
 import { ApiError, type VerbContext, type VerbSpec, helpStep } from "../../verbs/types.ts"
-import { daemonOf } from "../handler-helpers.ts"
+import { daemonOf, lookFlag } from "../handler-helpers.ts"
 
 export { BOT_WAKE }
 const WAKE =
@@ -68,6 +68,7 @@ interface BotPackage {
   readonly id?: string
   readonly prompt?: string
   readonly soul?: string
+  readonly look?: BotLook
   readonly routines: readonly PackageRoutine[]
   readonly requires: PackageRequires
 }
@@ -84,7 +85,7 @@ async function botPackage(src: string): Promise<BotPackage> {
   } catch {
     throw bad("not JSON")
   }
-  const { name, id, prompt, soul, routines, requires } = data ?? {}
+  const { name, id, prompt, soul, look, routines, requires } = data ?? {}
   if (typeof name !== "string" || !name.trim() || name.length > 80) throw bad("needs a `name` of at most 80 characters")
   if (id !== undefined && typeof id !== "string") throw bad("`id` must be text")
   if (prompt !== undefined && (typeof prompt !== "string" || prompt.length > PROMPT_MAX))
@@ -95,37 +96,40 @@ async function botPackage(src: string): Promise<BotPackage> {
   if (typeof jobs === "string") throw bad(jobs)
   const needs = packageRequires(requires)
   if (typeof needs === "string") throw bad(needs)
+  const face = packageLook(look)
   return {
     name,
     ...(id ? { id } : {}),
     ...(prompt ? { prompt } : {}),
     ...(soul?.trim() ? { soul } : {}),
+    ...(face ? { look: face } : {}),
     routines: jobs,
     requires: needs,
   }
 }
 
-async function ownerOk(ctx: VerbContext): Promise<BotMaker | undefined> {
+async function ownerOk(ctx: VerbContext): Promise<{ madeBy?: BotMaker; look?: BotLook }> {
   const self = await botDeps.self(ctx)
   const maker = self && listBots().find((bot) => bot.taskId === self.taskId)
-  if (!self || !maker) return undefined
+  const id = ctx.args.str("gate")
+  const { gates } = id
+    ? await daemonOf(ctx).request<{ gates: Gate[] }>("gate.list", { status: "answered" })
+    : { gates: [] }
+  const gate = gates.find((g) => g.id === id)
+  const shown = gate?.answer?.look ?? gate?.look
+  const look = shown ? { look: botLook(shown) } : {}
+  if (!self || !maker) return look
   const refuse = (why: string) =>
     new ApiError(`a bot makes another bot only after the owner approved it: ${why}`, "BOT_NEEDS_OWNER_OK", {
       hint: `follow the ${MAKE_BOT_SKILL} skill in your home: show the owner the draft, raise a gate with the option \`${MAKE_BOT_OK}\`, wait for their answer, then pass --gate g-N`,
     })
-  const id = ctx.args.str("gate")
   if (!id) throw refuse("pass --gate g-N")
-  const { gates } = await daemonOf(ctx).request<{ gates: Gate[] }>("gate.list", {
-    taskId: self.taskId,
-    status: "answered",
-  })
-  const gate = gates.find((g) => g.id === id && g.taskId === self.taskId)
-  if (!gate) throw refuse(`${id} is not an answered gate of yours`)
+  if (gate?.taskId !== self.taskId) throw refuse(`${id} is not an answered gate of yours`)
   if (gate.answer?.option !== MAKE_BOT_OK) throw refuse(`the owner did not answer ${id} with \`${MAKE_BOT_OK}\``)
   if (gate.answer.by === "cli") throw refuse(`${id} was answered from a shell, not by the owner in Rove`)
   if (listBots().some((bot) => bot.madeBy?.gate === id && bot.madeBy.bot === maker.id))
     throw refuse(`${id} already made a bot; ask again for another`)
-  return { bot: maker.id, gate: id }
+  return { madeBy: { bot: maker.id, gate: id }, ...look }
 }
 
 function soulFile(ctx: VerbContext): string | undefined {
@@ -144,13 +148,11 @@ function soulFile(ctx: VerbContext): string | undefined {
   return text
 }
 
-function lookFlag(ctx: VerbContext): ReturnType<typeof botLook> | undefined {
-  const raw = ctx.args.str("look")
-  if (raw === undefined) return undefined
+function packageLook(value: unknown): BotLook | undefined {
   try {
-    return botLook(JSON.parse(raw))
-  } catch (err) {
-    throw new ApiError(`--look: ${err instanceof Error ? err.message : err}`, "BAD_BOT", helpStep("bot-create"))
+    return value === undefined ? undefined : newLook(value)
+  } catch {
+    return undefined
   }
 }
 
@@ -239,10 +241,11 @@ async function botCreate(ctx: VerbContext): Promise<unknown> {
   const engine = args.str("engine") ?? DEFAULT_BOT_ENGINE
   await validateBotEngine(engine)
   const soul = soulFile(ctx) ?? (args.str("prompt") === undefined ? pkg?.soul : undefined)
-  const look = lookFlag(ctx)
+  const asked = lookFlag(ctx, "bot-create")
   const model = args.str("model")?.trim()
-  const madeBy = await ownerOk(ctx)
-  const base = { engine, cli: ROVE_PRODUCT_NAME, ...(madeBy ? { madeBy } : {}) }
+  const ok = await ownerOk(ctx)
+  const look = ok.look ?? asked ?? pkg?.look
+  const base = { engine, cli: ROVE_PRODUCT_NAME, ...(ok.madeBy ? { madeBy: ok.madeBy } : {}) }
   const old = rove ? getBot(ROVE_BOT) : null
   let bot = old
   try {
@@ -304,13 +307,32 @@ async function botRename(ctx: VerbContext): Promise<unknown> {
   return { ok: true, bot: getBot(id), taskId: bot.taskId }
 }
 
+async function botSetLook(ctx: VerbContext): Promise<unknown> {
+  const look = lookFlag(ctx, "bot-look")
+  const id = ctx.args.str("id")
+  if (!look && !id)
+    return {
+      parts: LOOK_PARTS,
+      bots: listBots().map((bot) => ({ id: bot.id, name: bot.name, look: bot.look ?? null })),
+    }
+  if (!look || !id)
+    throw new ApiError(
+      "pass --id BOT and --look JSON to change a face, or neither to list the parts",
+      "MISSING_FLAG",
+      helpStep("bot-look"),
+    )
+  if (id === ROVE_BOT) throw new ApiError("the Rove bot's face does not change", "BAD_BOT")
+  if (!getBot(id)) throw new ApiError(`no bot "${id}"`, "BAD_BOT", { nextCommandArgs: ["api", "bots"] })
+  return { ok: true, bot: updateBot(id, { look }) }
+}
+
 export const BOT_VERBS: readonly VerbSpec[] = [
   {
     name: "bot-create",
     brief: "Make a bot, open its pinned session and send its first message.",
     group: "create",
     summary:
-      "Make a bot (a standing personal agent with a home under ~/.rove/bots/<id>/), open its pinned session and send it its first message, so it greets the owner without a separate `send`: one call, and it is in the sidebar and working. `bot-create --name Scout --prompt \"Each morning, tell me which of my pull requests need me.\"` is the whole thing; --hello gives it a first thing to do, --engine/--model/--look the rest. Returns { bot, home, taskId, created, greeted }; talk to it afterwards with `send --task-id <taskId>`. `--from` installs a bot package: a JSON file `{ name, id?, prompt?, soul?, routines?, requires? }` at an https address or a local path; `soul` is written as the whole SOUL.md, otherwise `prompt` goes under “What I am for”; each of `routines` (`{ name, schedule?, events?, eventFilter?, prompt, precheck?, fireOn? }`, a schedule or events or both) becomes a routine delivering into the bot's chat, its precheck running in the bot's home (also $ROVE_ROUTINE_DIR) (returned as `routines`, a failure as `routineError`); `requires` (`{ connectors?, mods?, cli? }`) is checked first and BOT_REQUIREMENTS_MISSING lists what is missing. Read what a package says before installing one you did not write. `greeted: false` with `greetError` means the bot and its session exist but the first message did not go out. A bot calling this from its own session needs the owner's approval first: `--gate g-N` names a gate it raised that the owner answered `create` in the app, and each gate makes one bot (BOT_NEEDS_OWNER_OK otherwise; the make-bot skill in a bot's home is the whole flow). BAD_BOT: empty name, bad id, an id that is taken, or a --soul-file that cannot be read. BAD_BOT_PACKAGE: the package could not be read or is not the shape above. ENGINE_NOT_INSTALLED: the default headless engine needs Claude Code.",
+      "Make a bot (a standing personal agent with a home under ~/.rove/bots/<id>/), open its pinned session and send it its first message, so it greets the owner without a separate `send`: one call, and it is in the sidebar and working. `bot-create --name Scout --prompt \"Each morning, tell me which of my pull requests need me.\"` is the whole thing; --hello gives it a first thing to do, --engine/--model/--look the rest. Returns { bot, home, taskId, created, greeted }; talk to it afterwards with `send --task-id <taskId>`. `--from` installs a bot package: a JSON file `{ name, id?, prompt?, soul?, look?, routines?, requires? }` at an https address or a local path; `soul` is written as the whole SOUL.md, otherwise `prompt` goes under “What I am for”; `look` is its face, and one with parts this Rove does not have is replaced by an automatic one; each of `routines` (`{ name, schedule?, events?, eventFilter?, prompt, precheck?, fireOn? }`, a schedule or events or both) becomes a routine delivering into the bot's chat, its precheck running in the bot's home (also $ROVE_ROUTINE_DIR) (returned as `routines`, a failure as `routineError`); `requires` (`{ connectors?, mods?, cli? }`) is checked first and BOT_REQUIREMENTS_MISSING lists what is missing. Read what a package says before installing one you did not write. `greeted: false` with `greetError` means the bot and its session exist but the first message did not go out. A bot calling this from its own session needs the owner's approval first: `--gate g-N` names a gate it raised that the owner answered `create` in the app, and each gate makes one bot (BOT_NEEDS_OWNER_OK otherwise; the make-bot skill in a bot's home is the whole flow). BAD_BOT: empty name, bad id, an id that is taken, a --soul-file that cannot be read, or a --look with a part that does not exist (the message lists the ones that do). BAD_BOT_PACKAGE: the package could not be read or is not the shape above. ENGINE_NOT_INSTALLED: the default headless engine needs Claude Code.",
     flags: [
       {
         name: "name",
@@ -328,7 +350,7 @@ export const BOT_VERBS: readonly VerbSpec[] = [
         name: "engine",
         type: "string",
         placeholder: "ENGINE",
-        description: "Engine id from `engine-list` that can run headless (claude, codex). Default: claude.",
+        description: `Engine id from \`engine-list\` that can run headless (${headlessEngineIds().join(", ")}). Default: ${DEFAULT_BOT_ENGINE}.`,
       },
       {
         name: "model",
@@ -340,8 +362,7 @@ export const BOT_VERBS: readonly VerbSpec[] = [
         name: "look",
         type: "string",
         placeholder: "JSON",
-        description:
-          'Its face in the sidebar: `{"hair":"bob","color":"#7a5ad6","acc":["glasses"]}`, every key optional. Default: a built-in face.',
+        description: `Its face in the sidebar, picked to fit its name and job: \`${LOOK_EXAMPLE}\`, every key optional. ${LOOK_GUIDE}. Default: one the other bots do not wear. With --gate, the look on the card the owner approved wins.`,
       },
       {
         name: "prompt",
@@ -368,7 +389,7 @@ export const BOT_VERBS: readonly VerbSpec[] = [
         type: "string",
         placeholder: "URL|PATH",
         description:
-          "A bot package to install: JSON `{ name, id?, prompt?, soul?, routines?, requires? }` (other keys are ignored) over https or from a file. `soul` is the whole SOUL.md and wins over `prompt`. --name, --id, --prompt and --soul-file override what it says.",
+          "A bot package to install: JSON `{ name, id?, prompt?, soul?, look?, routines?, requires? }` (other keys are ignored) over https or from a file. `soul` is the whole SOUL.md and wins over `prompt`. --name, --id, --prompt, --soul-file and --look override what it says.",
       },
       {
         name: "template",
@@ -393,7 +414,7 @@ export const BOT_VERBS: readonly VerbSpec[] = [
     name: "bots",
     group: "read",
     offline: true,
-    summary: "List the bots on this machine. Returns { bots: [{ id, name, taskId?, engine?, paused?, home }] }.",
+    summary: "List the bots on this machine. Returns { bots: [{ id, name, taskId?, engine?, look?, paused?, home }] }.",
     flags: [],
     handler: async () => ({ bots: listBots().map((bot) => ({ ...bot, home: botHome(bot.id) })) }),
   },
@@ -413,5 +434,23 @@ export const BOT_VERBS: readonly VerbSpec[] = [
       },
     ],
     handler: botRename,
+  },
+  {
+    name: "bot-look",
+    brief: "List the parts a bot's face is made of, or change a bot's face.",
+    group: "edit",
+    offline: true,
+    summary:
+      "With no flags, list what a bot's face can be made of and what each bot wears now: { parts, bots: [{ id, name, look }] }. With --id and --look, give that bot a new face, whole: a part you leave out is taken off. Returns { bot }. An open Rove page shows the new face after a reload. Change a bot's face only when the owner asked. BAD_BOT: unknown id, the Rove bot (its face is fixed), or a part that does not exist (the message lists the ones that do).",
+    flags: [
+      { name: "id", type: "string", placeholder: "BOT", description: "The bot's id from `bots`. Needs --look." },
+      {
+        name: "look",
+        type: "string",
+        placeholder: "JSON",
+        description: `The whole new face: \`${LOOK_EXAMPLE}\`. ${LOOK_GUIDE}.`,
+      },
+    ],
+    handler: botSetLook,
   },
 ]

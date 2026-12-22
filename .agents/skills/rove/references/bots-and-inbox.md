@@ -12,8 +12,11 @@ sidebar and greets the owner with no `send` from you. Returns `bot.id`, `home`, 
 
 - `--soul-file PATH` gives its whole SOUL.md in place of `--prompt`.
 - `--hello TEXT` is its first thing to do; `--no-hello` when you will send it yourself.
-- `--engine`, `--model`, `--look JSON` set the rest.
-- `--from URL|PATH` installs a bot package: JSON `{ name, id?, prompt?, soul?, routines?, requires? }`.
+- `--look JSON` is its face: pick the parts that best fit its name and job, unlike the other bots'.
+  `rove api bot-look` lists the parts and what each bot wears. Left out, Rove picks a free one.
+  `rove api bot-look --id BOT --look JSON` changes a bot's face when the owner asks.
+- `--engine`, `--model` set the rest.
+- `--from URL|PATH` installs a bot package: JSON `{ name, id?, prompt?, soul?, look?, routines?, requires? }`.
   `soul` is its whole SOUL.md, `routines` deliver into its chat, and `requires` stops the
   install with `BOT_REQUIREMENTS_MISSING` when a connector, mod or CLI is missing.
 

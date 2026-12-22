@@ -1,5 +1,6 @@
 import { BridgeError } from "../../transport/protocol.ts"
 import { optText } from "../args.ts"
+import { lookOf } from "../bots/chat.ts"
 import type { Args, OpContext, OpSpec, OpTable } from "../types.ts"
 
 const GATE_ID = /^g-\d{1,9}$/
@@ -20,11 +21,13 @@ async function answer(args: Args, ctx: OpContext): Promise<unknown> {
     throw new BridgeError("BAD_ARGS", "option is not an option key")
   const text = optText(args, "text", TEXT_MAX)
   if (!option && !text) throw new BridgeError("BAD_ARGS", "answer needs an option or text")
+  const look = args.look === undefined ? {} : { look: lookOf(args) }
   try {
     const res = await ctx.api.rpc<{ delivered?: boolean }>("gate.answer", {
       gateId: id,
       ...(option ? { option } : {}),
       ...(text ? { text } : {}),
+      ...look,
       by: "bridge",
     })
     return { delivered: res.delivered === true }

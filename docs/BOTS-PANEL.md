@@ -13,8 +13,8 @@ Bots keep the order you give them: drag a bot up or down on a computer and it st
 A bot's face reacts to live state: idle, working, waiting on you, or done with unseen replies.
 
 - The **Rove** bot always uses the orange-haired character.
-- For any other bot, pick a hairstyle, hair color, and extras in the New bot dialog, or change them later by right-clicking the bot in the sidebar and choosing **Change look**. Select the rainbow swatch to choose a custom color. You can combine up to 22 extras.
-- For example, `rove api bot-create --name Fern --look '{"hair":"bun","color":"#13a4bc","acc":["sprout"]}'` gives Fern a teal bun with a sprout.
+- Every other bot gets a face when it is made, one your other bots do not wear where possible. The New bot dialog starts with one picked, and you can choose another hairstyle, hair color and extras there. When a bot makes a bot for you, it picks a face that fits the name and job; the card that asks for your approval shows it, and **Change look** on the card changes it before you approve. Change a face later by right-clicking the bot in the sidebar and choosing **Change look**. Select the rainbow swatch to choose a custom color. You can combine up to 22 extras.
+- For example, `rove api bot-create --name Fern --look '{"hair":"bun","color":"#13a4bc","acc":["sprout"]}'` gives Fern a teal bun with a sprout. `rove api bot-look` lists every part and what each bot wears; `rove api bot-look --id fern --look JSON` changes a face, and an open Rove page shows it after a reload. A part that does not exist is refused with the list of the ones that do. A face saved earlier keeps working even if one of its parts is no longer offered.
 - To use your own image, put `avatar/idle.svg` (or `.png`, `.webp`, `.gif`, `.jpg`, under 512 KB) in `~/.rove/bots/<id>/`. Rove animates it subtly across states, or uses `avatar/working.*`, `avatar/waiting.*`, and `avatar/done.*` when present. SVGs can carry their own CSS animations.
 
 ## Bot panel

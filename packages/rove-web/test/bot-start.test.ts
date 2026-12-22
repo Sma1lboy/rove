@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test"
-import { ROLE_IDS, botOp, botRequest, botStart, roleLooks, roleStart } from "../src/bots/bot-start.ts"
+import { newLook } from "@sma1lboy/rove-core/bots/look.ts"
+import { OWNER_LOOK } from "../src/bots/bot-owner.tsx"
+import { ROLES, ROLE_IDS, botOp, botRequest, botStart, roleLooks, roleStart } from "../src/bots/bot-start.ts"
 import type { BotLook } from "../src/bots/bots.ts"
 import { locale, t } from "../src/i18n/index.ts"
 
@@ -24,6 +26,10 @@ test("a bot made with a purpose is sent it once and is not told to ask for it ag
     expect(botRequest("rove")).toEqual({ template: "rove", hello: `[wake] ${t("bots.wakeRove")}` })
   }
   locale.set("en")
+})
+
+test("every ready-made look is built from parts a new bot may have", () => {
+  for (const look of [...Object.values(ROLES), OWNER_LOOK, ...roleLooks(20, [])]) expect(newLook(look)).toEqual(look)
 })
 
 test("a second bot from the same role gets its own name", () => {

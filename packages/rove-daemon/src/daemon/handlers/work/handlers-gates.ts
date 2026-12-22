@@ -1,4 +1,11 @@
-import type { Gate, GateAnswerSurface, GateOption, GateStatus } from "../../contracts/gate-contracts.ts"
+import {
+  GATE_LOOK_MAX,
+  type Gate,
+  type GateAnswerSurface,
+  type GateLook,
+  type GateOption,
+  type GateStatus,
+} from "../../contracts/gate-contracts.ts"
 import { logDaemonError } from "../../infra/crash-log.ts"
 import { ptyScopeFor } from "../../pty/pty-alias.ts"
 import { type GateAnswerDelivery, armGateAnswerDelivery, countGateRaiseAsReport } from "../../stores/gate-deliveries.ts"
@@ -18,6 +25,14 @@ function parseOptions(raw: unknown): GateOption[] {
       throw new Error("each option needs a string key and label")
     return { key: o.key, label: o.label, ...(typeof o.detail === "string" && o.detail ? { detail: o.detail } : {}) }
   })
+}
+
+function optionalLook(payload: Record<string, unknown>): { look?: GateLook } {
+  const look = payload.look
+  if (look === undefined || look === null) return {}
+  if (typeof look !== "object" || Array.isArray(look) || JSON.stringify(look).length > GATE_LOOK_MAX)
+    throw new Error(`look must be an object of at most ${GATE_LOOK_MAX} characters of JSON`)
+  return { look: look as GateLook }
 }
 
 const deliveryChains = new Map<string, Promise<unknown>>()
@@ -83,6 +98,7 @@ async function raiseGate(payload: Record<string, unknown>, ctx: DaemonHandlerCon
     ...(context ? { context } : {}),
     ...(forward ? { forward } : {}),
     ...(group ? { group } : {}),
+    ...optionalLook(payload),
     ...(replaces ? { replaces } : {}),
   })
   const same = replaces || forward ? [] : ctx.gates.sameQuestionOpen(gate).map((g) => g.id)
@@ -112,6 +128,7 @@ export const GATE_HANDLERS: readonly DaemonRequestHandler[] = [
       const gate = await ctx.gates.answer(gateId, {
         ...(option !== undefined ? { option } : {}),
         ...(text !== undefined ? { text } : {}),
+        ...optionalLook(payload),
         by: by as GateAnswerSurface,
       })
       const delivered = gate.handoff === "delivered" || (await deliverGateAnswer(ctx, gate))

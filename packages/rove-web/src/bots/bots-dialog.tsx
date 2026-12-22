@@ -1,3 +1,4 @@
+import { freeLook } from "@sma1lboy/rove-core/bots/look.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ACTIONS, DIALOG_BODY, INPUT, TEXTAREA } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
@@ -34,7 +35,7 @@ import {
 } from "../ui/chat/bot.ts"
 import { DialogActions, DialogShell, useSubmit } from "../ui/controls/dialogs.tsx"
 import { useNewBotEngine } from "./bot-engine-picker.tsx"
-import { BotLookPicker, FIRST_LOOK } from "./bot-look.tsx"
+import { BotLookPicker } from "./bot-look.tsx"
 import { RoleDialog, keepRole, useRoles } from "./bot-roles.tsx"
 import {
   type BotRole,
@@ -149,22 +150,20 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
   const [purpose, setPurpose] = useState(seed?.purpose ?? "")
   const [looks, setLooks] = useState(false)
   const { engine, picker } = useNewBotEngine(model)
-  const [look, setLook] = useState<BotLook>(seed?.look ?? FIRST_LOOK)
+  const worn = bots.map((task) => faces[task.id]?.look)
+  const [look, setLook] = useState<BotLook>(() => seed?.look ?? freeLook(worn))
   const [checkins, setCheckins] = useState(true)
   const [asks, setAsks] = useState(false)
   const { roles, unread } = useRoles(model)
   const [mine, setMine] = useState<BotRole | null>(typeof first === "object" ? first.role : null)
   const [given, setGiven] = useState(seed?.purpose.trim() ?? "")
   const [allRoles, setAllRoles] = useState(false)
-  const roleLook = roleLooks(
-    roles.length,
-    bots.map((task) => faces[task.id]?.look),
-  )
+  const roleLook = roleLooks(roles.length, worn)
   const pickRole = (role: BotRole) => {
     const draft = roleStart(
       role,
       bots.map((task) => task.label),
-      roleLook[roles.indexOf(role)] ?? FIRST_LOOK,
+      roleLook[roles.indexOf(role)] ?? freeLook(worn),
     )
     setName(draft.name)
     setPurpose(draft.purpose)
@@ -187,7 +186,7 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
     setName(draft.name)
     setPurpose(draft.purpose)
     setGiven(draft.purpose.trim())
-    setLook(draft.look ?? FIRST_LOOK)
+    setLook(draft.look ?? freeLook(worn))
     setLooks(false)
     setCheckins(true)
     setAsks(false)

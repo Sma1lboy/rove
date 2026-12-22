@@ -45,6 +45,13 @@ export const GATE_VERBS: readonly VerbSpec[] = [
         description: "≤ 4000 chars: why it matters and what each option costs.",
       },
       {
+        name: "look",
+        type: "string",
+        placeholder: "JSON",
+        description:
+          "Only when asking to create a bot: the face you picked for it, as in `bot-create --look`. The card draws it and the owner can change it there; `bot-create --gate` then uses what the card showed.",
+      },
+      {
         name: "replaces",
         type: "string",
         placeholder: "g-N",

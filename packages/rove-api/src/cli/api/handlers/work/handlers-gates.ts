@@ -2,7 +2,7 @@ import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import type { Gate } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { ownSession } from "../../runtime/dispatcher.ts"
 import { ApiError, type VerbContext, helpStep } from "../../verbs/types.ts"
-import { daemonOf } from "../handler-helpers.ts"
+import { daemonOf, lookFlag } from "../handler-helpers.ts"
 
 function parseOption(raw: string): { key: string; label: string } {
   const eq = raw.indexOf("=")
@@ -22,6 +22,7 @@ export async function gateRaise(ctx: VerbContext): Promise<unknown> {
     if (self?.taskId === taskId) tabId = self.tabId
   }
   const replaces = args.str("replaces")
+  const look = lookFlag(ctx, "gate-raise")
   const res = await daemon.request<{ gate: Gate; sameQuestionOpen?: string[] }>(
     replaces ? "gate.replace" : "gate.raise",
     {
@@ -32,6 +33,7 @@ export async function gateRaise(ctx: VerbContext): Promise<unknown> {
       options: args.list("option").map(parseOption),
       ...(args.str("recommend") ? { recommended: args.str("recommend") } : {}),
       ...(args.str("context") ? { context: args.str("context") } : {}),
+      ...(look ? { look } : {}),
     },
   )
   const same = res.sameQuestionOpen ?? []

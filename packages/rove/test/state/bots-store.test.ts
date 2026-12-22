@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { readBotFile, writeBotFile } from "@sma1lboy/rove-core/bots/bot-files.ts"
+import { LOOK_PARTS } from "@sma1lboy/rove-core/bots/look.ts"
 import {
   botHome,
   createBot,
@@ -96,6 +97,10 @@ describe("bot store", () => {
     const skill = join(dir, ".claude", "skills", "make-bot", "SKILL.md")
     const text = readFileSync(skill, "utf8")
     expect(text).toMatch(/^---\nname: make-bot\ndescription: /)
+    for (const [key, values] of Object.entries(LOOK_PARTS)) {
+      expect(text).toContain(`- \`${key}\``)
+      for (const value of values) expect(text).toContain(value)
+    }
     expect(text).toContain("rove api bot-create --name")
     expect(text).toContain("--gate g-N")
     expect(readFileSync(join(dir, ".agents", "skills", "make-bot", "SKILL.md"), "utf8")).toBe(text)

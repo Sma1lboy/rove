@@ -54,7 +54,8 @@ import {
   groupMembers,
   interrupts,
 } from "@sma1lboy/rove-core/bots/group.ts"
-import { BOT_CONNECTOR, botLook, getBot } from "@sma1lboy/rove-core/bots/store.ts"
+import { newLook } from "@sma1lboy/rove-core/bots/look.ts"
+import { BOT_CONNECTOR, getBot } from "@sma1lboy/rove-core/bots/store.ts"
 import { promptAttachmentsDir } from "@sma1lboy/rove-core/env.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { BridgeError } from "../../transport/protocol.ts"
@@ -338,7 +339,7 @@ export const groupOps: OpTable = {
     wraps: "saveOwnerLook: the owner's own hair, hair colour and accessories; a null look brings the default face back",
     async run(args) {
       try {
-        saveOwnerLook(args.look === null ? null : botLook(args.look))
+        saveOwnerLook(args.look === null ? null : newLook(args.look))
       } catch (err) {
         throw new BridgeError("BAD_ARGS", `look: ${err instanceof Error ? err.message : String(err)}`)
       }

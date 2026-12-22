@@ -7,6 +7,7 @@ import { CARDS, CARD_KINDS } from "../cards/cards.ts"
 import { copyBundledSkill } from "../lib/node/skill-copy.ts"
 import { acquireSync, releaseSync } from "../orchestrator/index/lockfile.ts"
 import { CHAT_CARDS_SKILL, chatCardsSkill } from "./chat-cards-skill.ts"
+import { type BotLook, botLook, freeLook } from "./look.ts"
 import { MAKE_BOT_SKILL, makeBotSkill } from "./make-bot-skill.ts"
 import { BOT_QUIET } from "./quiet.ts"
 import { soulMd, withSoulFloor } from "./soul.ts"
@@ -37,28 +38,6 @@ export const botConnectorNote = (id: BotConnector, on: boolean): string =>
 
 export const BOT_ACTIONS = ["idle", "working", "waiting", "done"] as const
 export type BotAction = (typeof BOT_ACTIONS)[number]
-
-export interface BotLook {
-  readonly hair?: string
-  readonly color?: string
-  readonly acc?: readonly string[]
-}
-
-const PART = /^[a-z0-9-]{1,24}$/
-const COLOR = /^#[0-9a-f]{6}$/i
-
-export function botLook(value: unknown): BotLook {
-  if (!value || typeof value !== "object") throw new Error("a look is { hair?, color?, acc? }")
-  const { hair, color, acc } = value as Record<string, unknown>
-  if (hair !== undefined && (typeof hair !== "string" || !PART.test(hair))) throw new Error("bad hair")
-  if (color !== undefined && (typeof color !== "string" || !COLOR.test(color))) throw new Error("bad color")
-  if (
-    acc !== undefined &&
-    !(Array.isArray(acc) && acc.length <= 22 && acc.every((a) => typeof a === "string" && PART.test(a)))
-  )
-    throw new Error("bad acc")
-  return { ...(hair ? { hair } : {}), ...(color ? { color } : {}), ...(acc ? { acc: acc as string[] } : {}) }
-}
 
 export const MIN_COMPACT_WINDOW = 100_000
 
@@ -399,6 +378,7 @@ export function createBot(input: CreateBotInput, homeDir?: string): BotRecord {
   if (!ID.test(id)) throw new Error(`bad bot id "${id}": lowercase letters, digits, - and _, at most 32`)
   return lockedBot(id, homeDir, () => {
     if (getBot(id, homeDir)) throw new Error(`a bot with id "${id}" already exists`)
+    const look = input.look ?? (id === ROVE_BOT ? undefined : freeLook(listBots(homeDir).map((bot) => bot.look)))
     const dir = botHome(id, homeDir)
     mkdirSync(join(dir, "memory"), { recursive: true, mode: 0o700 })
     writeNew(join(dir, "AGENTS.md"), agentsMd(name, input.cli ?? "rove"))
@@ -411,7 +391,7 @@ export function createBot(input: CreateBotInput, homeDir?: string): BotRecord {
       name,
       createdAt: new Date().toISOString(),
       ...(input.engine ? { engine: input.engine } : {}),
-      ...(input.look ? { look: input.look } : {}),
+      ...(look ? { look } : {}),
       ...(input.madeBy ? { madeBy: input.madeBy } : {}),
       ...(input.checkins === false ? { wakeOff: true } : {}),
       ...(input.asks ? { startMode: "default" as const } : {}),
