@@ -1,5 +1,6 @@
 import { resolve } from "node:path"
 import { type Page, chromium } from "@playwright/test"
+import { backSwipe } from "./web-back-swipe.ts"
 
 const WEB = resolve(import.meta.dirname, "../../rove-web")
 const STEP_MS = 10_000
@@ -170,6 +171,8 @@ try {
   }
   await context.close()
 
+  failures.push(...(await backSwipe(browser, origin, process.env.ROVE_BACK_SWIPE_SHOTS)))
+
   const wide = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   wide.setDefaultTimeout(STEP_MS)
   await wide.goto(`${origin}/demo.html?bots`)
@@ -185,5 +188,5 @@ if (failures.length) {
   process.exit(1)
 }
 console.log(
-  "phone tabs: Sessions, Bots, +, Inbox and More sit under the list, the new session page and chats; + keeps its prompt, folder and engine across tabs without moving the composer; Inbox and More are pages with no back button, and back from what they open returns to them; the routines that need you count on More and its Routines row; a chat shows the key row only while its engine waits at a menu, and the composer stays put when it goes; the desktop has no tab bar",
+  "phone tabs: Sessions, Bots, +, Inbox and More sit under the list, the new session page and chats; + keeps its prompt, folder and engine across tabs without moving the composer; Inbox and More are pages with no back button, and back from what they open returns to them; the routines that need you count on More and its Routines row; a chat shows the key row only while its engine waits at a menu, and the composer stays put when it goes; a swipe back whose pressed node is removed, or that a second finger joins, puts the panel back and the next swipe works, in a chat and in Settings; the desktop has no tab bar",
 )

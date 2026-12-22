@@ -17,6 +17,10 @@ function scrolledDown(from: EventTarget, panel: HTMLElement): boolean {
 export function usePullDown(onGone: () => void, onLetGo?: () => void) {
   const drag = useRef<{ y: number; at: number } | null>(null)
   const [pull, setPull] = useState<{ by: number; held: boolean } | null>(null)
+  const springBack = () => {
+    drag.current = null
+    setPull((now) => now && { by: 0, held: false })
+  }
   const style: CSSProperties | undefined = pull ? { transform: `translateY(${pull.by}px)` } : undefined
   return {
     pulling: pull !== null,
@@ -29,6 +33,13 @@ export function usePullDown(onGone: () => void, onLetGo?: () => void) {
         else setPull(null)
       },
       onTouchStart: (e: TouchEvent<HTMLElement>) => {
+        if (e.touches.length > 1) return
+        const pressed = e.target
+        const removed = () => {
+          if (pressed instanceof Node && !pressed.isConnected) springBack()
+        }
+        pressed.addEventListener("touchend", removed, { once: true })
+        pressed.addEventListener("touchcancel", removed, { once: true })
         const y = e.touches[0]?.clientY
         drag.current = y === undefined || scrolledDown(e.target, e.currentTarget) ? null : { y, at: e.timeStamp }
       },
@@ -52,10 +63,7 @@ export function usePullDown(onGone: () => void, onLetGo?: () => void) {
         if (gone) onLetGo?.()
         setPull({ by: gone ? height : 0, held: false })
       },
-      onTouchCancel: () => {
-        drag.current = null
-        if (pull) setPull({ by: 0, held: false })
-      },
+      onTouchCancel: springBack,
     },
   }
 }
