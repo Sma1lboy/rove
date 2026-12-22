@@ -103,7 +103,7 @@ export function EngineIcon(props: {
             strokeWidth="1.8"
           />
           <text
-            className="font-mono font-bold"
+            className={`font-mono font-bold ${props.large ? "" : "narrow:text-[9.5px]"}`}
             x="7"
             y="7.2"
             fontSize="8"
