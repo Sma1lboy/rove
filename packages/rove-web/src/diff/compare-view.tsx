@@ -27,7 +27,7 @@ import {
   CMP_SUMMARY,
   cmpColumnClass,
 } from "../ui/review/compare.ts"
-import { PAGE_SCROLL, PAGE_TITLE, PG_TOP } from "../ui/shell/page.ts"
+import { Page, PageEmpty } from "../ui/shell/page-frame.tsx"
 import { StatusDots } from "../ui/status/status-dots.tsx"
 import {
   type AttemptChanges,
@@ -243,28 +243,20 @@ export function CompareView({ model }: { model: AppModel }) {
   )
   const { prompt, stale: promptStale } = useRoundPrompt(model, round[0]?.id)
   return (
-    <div
-      className={PAGE_SCROLL}
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
-      tabIndex={0}
-      ref={root}
+    <Page
+      title={t("compare.title")}
+      note={round.length > 0 ? t("compare.attempts", { count: round.length }) : undefined}
+      wide
+      rootRef={root}
       onKeyDown={closePageOnKey}
     >
-      <div className={PG_TOP}>
-        <h1 className={PAGE_TITLE}>{t("compare.title")}</h1>
-        {round.length > 0 && (
-          <span className="flex-none font-mono text-meta text-muted-foreground">
-            {t("compare.attempts", { count: round.length })}
-          </span>
-        )}
-      </div>
       {prompt && (
         <p className={`${CMP_PROMPT} ${staleClass(promptStale)}`} title={prompt} aria-busy={promptStale || undefined}>
           {prompt}
         </p>
       )}
       {round.length === 0 ? (
-        <p className="text-muted-foreground">{t("compare.empty")}</p>
+        <PageEmpty>{t("compare.empty")}</PageEmpty>
       ) : (
         <div className={CMP_GRID}>
           {round.map((row) => (
@@ -281,6 +273,6 @@ export function CompareView({ model }: { model: AppModel }) {
           ))}
         </div>
       )}
-    </div>
+    </Page>
   )
 }

@@ -1,4 +1,5 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useMemo, useState } from "react"
 import { t } from "../i18n/index.ts"
@@ -70,9 +71,12 @@ export function CompareDiff(props: {
     )
   return (
     <div key={scope} className={`${CMP_DIFF} ${staleClass(stale)}`} aria-busy={stale || undefined}>
-      {loaded.kind === "text" && (
-        <p className={`${PLACEHOLDER_LINE} ${loaded.error ? "text-error" : ""}`}>{loaded.text}</p>
-      )}
+      {loaded.kind === "text" &&
+        (loaded.error ? (
+          <ErrorLine className="mx-2.5 my-3">{loaded.text}</ErrorLine>
+        ) : (
+          <p className={PLACEHOLDER_LINE}>{loaded.text}</p>
+        ))}
       {rows.slice(0, MAX_ROWS).map((row, i) =>
         row.kind === "file" ? (
           <FileRow
