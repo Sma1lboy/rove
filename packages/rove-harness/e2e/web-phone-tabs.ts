@@ -389,6 +389,35 @@ try {
   }
   await dotted.close()
 
+  const surf = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  const web = await surf.newPage()
+  web.setDefaultTimeout(STEP_MS)
+  try {
+    await web.goto(`${origin}/demo.html?bots`)
+    await web.getByText("Add retry backoff").first().tap()
+    await web.locator("[data-nav]").filter({ visible: true }).last().tap()
+    await web.getByRole("button", { name: "Browser", exact: true }).filter({ visible: true }).first().tap()
+    const address = web.getByRole("textbox", { name: "Address" }).filter({ visible: true })
+    await address.waitFor()
+    const field = await address.boundingBox()
+    check((field?.width ?? 0) > 390 - 48, `the address bar is ${field?.width}px wide, not its own row`)
+    check((field?.height ?? 0) >= 44, `the address bar is ${field?.height}px high`)
+    check(!(await web.locator("[data-browser-tools]").count()), "an empty tab shows buttons it cannot use")
+    await web.evaluate(() =>
+      Reflect.get(window, "__roveDemo").put("browser.probe", { reachable: true, frameable: true }),
+    )
+    await address.fill("https://example.com/")
+    await address.press("Enter")
+    const tools = web.locator("[data-browser-tools]")
+    await tools.waitFor()
+    const row = await tools.boundingBox()
+    check((row?.y ?? 0) > 844 * 0.6, `the browser buttons sit at y=${row?.y}, out of thumb reach`)
+    check(await tools.getByRole("button", { name: "Reload" }).isEnabled(), "Reload is off on a loaded page")
+  } catch (err) {
+    failures.push(`phone browser: ${err instanceof Error ? err.message.split("\n")[0] : String(err)}`)
+  }
+  await surf.close()
+
   const wide = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   wide.setDefaultTimeout(STEP_MS)
   await wide.goto(`${origin}/demo.html?bots`)
