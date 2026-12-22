@@ -30,6 +30,9 @@ export const en = {
     archiveBusy: "Still working, and archiving stops them ({count}): {names}",
     archiveSandbox: "Not archived, because that closes their sandbox ({count}): {names}",
     land: "Land this one",
+    landed: "Landed",
+    landBody:
+      'Merge "{branch}" into {landedOn} (commits: {commits})? The branch is kept. Conflicts abort with a file list.',
     landArchive: "Land and archive",
     landArchives: "Then it archives the other {count} and closes their sessions; their worktrees and branches stay.",
     landArchivesOne: "Then it archives the other one and closes its session; its worktree and branch stay.",
@@ -88,6 +91,8 @@ export const zh: typeof en = {
     archiveBusy: "还在运行，归档会停掉它们（{count} 个）：{names}",
     archiveSandbox: "不归档，因为归档会关掉它们的沙箱（{count} 个）：{names}",
     land: "合入这个",
+    landed: "已合入",
+    landBody: '把 "{branch}" 合入 {landedOn}（提交数：{commits}）？分支会保留。冲突会中止并给出文件清单。',
     landArchive: "合入并归档其余",
     landArchives: "然后归档其余 {count} 个并结束它们的会话；worktree 和分支都保留。",
     landArchivesOne: "然后归档另一个并结束它的会话；worktree 和分支都保留。",

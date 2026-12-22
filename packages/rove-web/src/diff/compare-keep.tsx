@@ -34,7 +34,7 @@ async function archivePlan(model: AppModel, others: readonly TaskRow[]) {
     const ids = subtree(rows, row.id)
     return [row, ...rows.filter((task) => task.id !== row.id && ids.has(task.id))]
   }
-  if (others.some((row) => reach(row).some((task) => task.workspaceOn))) await requestRemembered(model, "machines.list")
+  await requestRemembered(model, "machines.list")
   const owners = new Set(sandboxRows(model).map((row) => row.sandboxOwner))
   const sandboxed = others.filter((row) => reach(row).some((task) => owners.has(task.id)))
   const targets = others.filter((row) => !sandboxed.includes(row))
@@ -150,7 +150,12 @@ export async function keepAttempt(model: AppModel, keep: TaskRow, round: readonl
   dialog.set(box)
 }
 
-export async function landAttempt(model: AppModel, winner: TaskRow, round: readonly TaskRow[]): Promise<void> {
+export async function landAttempt(
+  model: AppModel,
+  winner: TaskRow,
+  round: readonly TaskRow[],
+  onLanded?: () => void,
+): Promise<void> {
   const plan = await planOthers(model, winner, round)
   if (!plan) return
   let uncommitted = 0
@@ -163,7 +168,8 @@ export async function landAttempt(model: AppModel, winner: TaskRow, round: reado
   }
   const count = plan.targets.length
   const step = archiveStep(model, plan, t("compare.leftLanded"))
-  return landFlow(model, winner, undefined, {
+  return landFlow(model, winner, onLanded, {
+    keepsWorktree: uncommitted > 0,
     notes: [
       ...(uncommitted > 0 ? [t("compare.landUncommitted", { count: uncommitted })] : []),
       ...(count > 0 ? [t("compare.landArchives", { count })] : []),

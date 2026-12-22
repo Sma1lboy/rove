@@ -13,11 +13,12 @@ import { tc } from "../shell/tui-copy.ts"
 import { dialog, toast } from "../ui.ts"
 import { ConfirmDialog } from "../ui/controls/dialogs.tsx"
 
-interface LandPreflight {
+export interface LandPreflight {
   readonly landedOn: string
   readonly ahead?: number
   readonly refusal?: string
   readonly message?: string
+  readonly landed?: true
   readonly branch?: string
   readonly dirtyFiles?: readonly string[]
 }
@@ -43,6 +44,7 @@ export function landErrorText(err: unknown): string {
 
 interface LandExtras {
   readonly notes?: readonly string[]
+  readonly keepsWorktree?: boolean
   readonly confirmLabel?: string
   readonly onMerged?: (dialogOpen: () => boolean) => Promise<void>
   readonly escalate?: ComponentProps<typeof ConfirmDialog>["escalate"]
@@ -91,11 +93,13 @@ export async function landFlow(
     <ConfirmDialog
       title={tc("worktrees", "land.confirmTitle")}
       body={[
-        tc("worktrees", probe.ahead === 1 ? "land.confirmBodyOne" : "land.confirmBody", {
-          branch,
-          landedOn: probe.landedOn,
-          commits: probe.ahead ?? "?",
-        }),
+        extras.keepsWorktree
+          ? t("compare.landBody", { branch, landedOn: probe.landedOn, commits: probe.ahead ?? "?" })
+          : tc("worktrees", probe.ahead === 1 ? "land.confirmBodyOne" : "land.confirmBody", {
+              branch,
+              landedOn: probe.landedOn,
+              commits: probe.ahead ?? "?",
+            }),
         ...(unchecked > 0 ? [t("files.landTodos", { count: unchecked })] : []),
         ...(extras.notes ?? []),
       ].join("\n\n")}

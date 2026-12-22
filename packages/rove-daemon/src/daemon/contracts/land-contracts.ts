@@ -3,6 +3,7 @@ export interface LandPreflightResult {
   readonly landedOn: string
   readonly ahead?: number
   readonly baseDirty?: boolean
+  readonly landed?: true
   readonly refusal?:
     | "DETACHED_HEAD"
     | "UNREADABLE_BASE"

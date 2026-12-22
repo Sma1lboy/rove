@@ -1,5 +1,5 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
-import { Arrive } from "@sma1lboy/rove-ui/motion.tsx"
+import { Arrive, Swap } from "@sma1lboy/rove-ui/motion.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t, useLocale } from "../i18n/index.ts"
@@ -9,6 +9,7 @@ import { closePageOnKey, usePageFocus } from "../mods/pages-kit.ts"
 import { openDiff } from "../panels/panel-state.ts"
 import { agentless, prMark, statusMark } from "../rail/rail-glyphs.ts"
 import { useEngineIcons } from "../sessions/engine-icons.ts"
+import type { LandPreflight } from "../sessions/task-flows.tsx"
 import { useStatusMarkStyle } from "../shell/status-mark.ts"
 import { useStore } from "../store.ts"
 import { compareGroup } from "../ui.ts"
@@ -146,7 +147,11 @@ function Attempt(props: {
   const { reply, replyRead, replyStale, changes, changesStale, changesRead, refresh } = useAttemptData(model, row)
   const { look } = statusMark(row.rowStatus)
   const kept = row.kept === true
-  const landable = !row.noWorktree && row.ownsBranch !== false
+  const hasBranch = row.ownsBranch !== false && row.branch !== ""
+  const preflight = useRemembered<LandPreflight>(model, "task.landPreflight", hasBranch ? { taskId: row.id } : null, {
+    cue: refresh,
+  })
+  const landed = preflight.value?.landed === true
   const showDiff = (path: string) => {
     model.select(row.id)
     openDiff({ taskId: row.id, path, scope: changes?.scope ?? "working" })
@@ -157,7 +162,11 @@ function Attempt(props: {
         <AttemptMark model={model} row={row} icon={props.icon} />
         <span className={CMP_ENGINE}>{row.engine?.name ?? row.label}</span>
         <span className="flex-none text-meta text-muted-foreground">{t(`compare.status.${look}`)}</span>
-        {kept && <span className="ml-auto flex-none font-sans text-meta text-primary">{t("compare.kept")}</span>}
+        {(landed || kept) && (
+          <Swap on={landed} className="ml-auto flex-none font-sans text-meta text-primary">
+            {t(landed ? "compare.landed" : "compare.kept")}
+          </Swap>
+        )}
       </div>
       <span className={CMP_BRANCH} title={row.branch}>
         {row.branch}
@@ -189,8 +198,8 @@ function Attempt(props: {
         onOpen={showDiff}
       />
       <div className={CMP_ACTIONS}>
-        {landable && (
-          <Button tone="primary" onClick={() => void landAttempt(model, row, round)}>
+        {hasBranch && !row.noWorktree && !landed && (
+          <Button tone="primary" onClick={() => void landAttempt(model, row, round, preflight.reload)}>
             {t("compare.land")}
           </Button>
         )}

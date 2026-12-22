@@ -60,17 +60,21 @@ const failure = (run: Promise<void>) =>
 const rows = () => [attempt("a"), attempt("b"), attempt("c")]
 
 const page = { window: globalThis.window, document: globalThis.document, HTMLElement: globalThis.HTMLElement }
-beforeEach(() =>
+const storage = Object.getOwnPropertyDescriptor(globalThis, "localStorage")
+beforeEach(() => {
+  Object.defineProperty(globalThis, "localStorage", { value: undefined, configurable: true, writable: true })
   Object.assign(globalThis, {
     window: { setTimeout: () => 0 },
     HTMLElement: class {},
     document: { activeElement: null, body: null, documentElement: {} },
-  }),
-)
+  })
+})
 afterEach(() => {
   dialog.set(null)
   toasts.set([])
   Object.assign(globalThis, page)
+  if (storage) Object.defineProperty(globalThis, "localStorage", storage)
+  else Reflect.deleteProperty(globalThis, "localStorage")
 })
 
 test("landing archives the attempts the dialog listed, and not one that joined while it was open", async () => {
@@ -131,6 +135,7 @@ test("the dialog names running attempts, stops only those, and never archives a 
   await landAttempt(model, round[0] as TaskRow, round)
   const { body, onConfirm } = open()
   expect(body).toContain("in 1 file are not landed")
+  expect(body).not.toContain("remove this worktree")
   expect(body).toContain("(1): b (b-b)")
   expect(body).toContain("(1): c (b-c)")
   await onConfirm()
@@ -166,4 +171,28 @@ test("a failed landing is told in a toast once its dialog is gone, and Keep name
   await keepAttempt(boxed.model, pair[0] as TaskRow, pair)
   expect(toasts.get().some((toast) => String(toast.text).includes("c (b-c)"))).toBe(true)
   expect(boxed.archived).toEqual([])
+})
+
+test("a remembered sandbox that is closed by now does not keep its old owner from being archived", async () => {
+  const store = new Map<string, string>()
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      get length() {
+        return store.size
+      },
+      key: (i: number) => [...store.keys()][i] ?? null,
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    },
+  })
+  const round = rows()
+  const before = setup(round, { owner: "c" })
+  await landAttempt(before.model, round[0] as TaskRow, round)
+  expect(open().body).toContain("c (b-c)")
+  const { model, archived } = setup(round)
+  await landAttempt(model, round[0] as TaskRow, round)
+  await open().onConfirm()
+  expect(archived).toEqual(["b", "c"])
 })
