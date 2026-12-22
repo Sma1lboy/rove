@@ -9,7 +9,11 @@ const BASELINE = "refs/rove/spotlight/baseline"
 let root: string
 let repo: string
 
-const git = (...args: string[]) => execFileSync("git", args, { cwd: repo, encoding: "utf8" }).trim()
+const git = (...args: string[]) =>
+  execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], {
+    cwd: repo,
+    encoding: "utf8",
+  }).trim()
 const put = (file: string, text: string) => writeFileSync(join(repo, file), text)
 const read = (file: string) => readFileSync(join(repo, file), "utf8")
 const hasRef = (ref: string) => spawnSync("git", ["rev-parse", "-q", "--verify", ref], { cwd: repo }).status === 0
@@ -28,8 +32,6 @@ beforeEach(() => {
   repo = join(root, "my repo")
   mkdirSync(repo)
   git("init", "-q", "-b", "main")
-  git("config", "user.name", "t")
-  git("config", "user.email", "t@example.com")
   for (const file of ["changed.txt", "deleted.txt", "untouched.txt"]) put(file, "original\n")
   git("add", ".")
   git("commit", "-qm", "base")
