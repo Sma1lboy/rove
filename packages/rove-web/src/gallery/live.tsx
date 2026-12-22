@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useState } from "react"
+import type { TaskRow } from "rove-bridge/protocol"
 import type { TabRow } from "rove-bridge/protocol"
 import { BotPanel } from "../bots/bot-panel.tsx"
 import { BotsView } from "../bots/bots-view.tsx"
@@ -10,8 +11,8 @@ import { AppModel } from "../model.ts"
 import { ModsManager } from "../mods/mods-manager.tsx"
 import { ModsView } from "../mods/mods-view.tsx"
 import { NewSessionView } from "../new-session/new-session-page.tsx"
-import { ArchivedPane } from "../rail/archived-pane.tsx"
 import { RailView } from "../rail/rail-view.tsx"
+import { RestingPane } from "../rail/resting-pane.tsx"
 import { AutoFixLine } from "../review/auto-fix-line.tsx"
 import { ChecksSection } from "../review/checks-section.tsx"
 import { PrChip } from "../review/pr-chip.tsx"
@@ -222,7 +223,17 @@ const STRIPS: Record<string, () => ReactNode> = {
   "PR strip": () => <On id="T-LAND" show={(task) => <PrStrip model={model} task={task} />} />,
   "PR chip": () => <Tasks show={(tasks) => <PrChip tasks={tasks} />} />,
   "Auto-fix line": () => <On id="T-LAND" show={(task) => <AutoFixLine model={model} task={task} />} />,
-  "Archived pane": () => <On id="T-IDLE" show={(task) => <ArchivedPane model={model} task={task} />} />,
+  "Archived pane": () => (
+    <On id="T-IDLE" show={(task) => <RestingPane model={model} task={{ ...(task as TaskRow), archived: true }} />} />
+  ),
+  "Worktree removed pane": () => (
+    <On
+      id="T-IDLE"
+      show={(task) => (
+        <RestingPane model={model} task={{ ...(task as TaskRow), noWorktree: true, worktreeRemoved: true }} />
+      )}
+    />
+  ),
   "Usage chips": () => <UsageChips model={model} />,
 }
 

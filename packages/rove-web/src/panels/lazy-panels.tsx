@@ -1,4 +1,4 @@
-export { ArchivedPane } from "../rail/archived-pane.tsx"
+export { RestingPane } from "../rail/resting-pane.tsx"
 export { BrowserView } from "../browser/browser-view.tsx"
 export { ContextView } from "../transcript/context/context-view.tsx"
 export { FilesView } from "../sessions/files-view.tsx"

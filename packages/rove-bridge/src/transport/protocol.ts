@@ -189,6 +189,7 @@ export interface TaskRow {
   readonly workspace?: string
   readonly ownsBranch?: boolean
   readonly noWorktree?: true
+  readonly worktreeRemoved?: true
 }
 
 export interface MachineTag {

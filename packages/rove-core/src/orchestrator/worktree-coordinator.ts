@@ -132,7 +132,7 @@ export class WorktreeCoordinator {
     }
     try {
       await this.store.update(task.id, {
-        ...(primary ? { worktreePath: primary.path, branch } : {}),
+        ...(primary ? { worktreePath: primary.path, branch, worktreeRemoved: undefined } : {}),
         ...(extras ? { extraRepos: extras.extraRepos } : {}),
       })
     } catch (err) {

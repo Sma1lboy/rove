@@ -2,6 +2,7 @@ import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
 import { READ_ONLY_GIT_ENV } from "@sma1lboy/rove-core/lib/node/process/git-env.ts"
 import { gitRepoOf } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
+import type { LandOutlook } from "@sma1lboy/rove-daemon/daemon/contracts/land-contracts.ts"
 import { isDirtyOutput, parseDirtyPaths } from "./dirty-paths.ts"
 import { EmptyBranchDirtyWorktreeError, EmptyBranchError, MainCheckoutDirtyError, MissingRefError } from "./errors.ts"
 import { type WorktreeExecDeps, defaultExecDeps } from "./worktree/exec-deps.ts"
@@ -17,7 +18,7 @@ export type LandRefusal =
   | "EMPTY_BRANCH"
   | "EMPTY_BRANCH_DIRTY_WORKTREE"
 
-export interface LandPreflight {
+export interface LandPreflight extends LandOutlook {
   readonly branch: string
   readonly landedOn: string
   readonly ahead?: number
@@ -46,6 +47,10 @@ export async function landGit(
 
 export async function isDirty(exec: ExecHost, dir: string): Promise<boolean> {
   return isDirtyOutput((await landGit(exec, dir, ["status", "--porcelain"], { readOnly: true })).stdout)
+}
+
+async function dirtyIn(exec: ExecHost, dir: string): Promise<string[]> {
+  return parseDirtyPaths((await landGit(exec, dir, ["status", "--porcelain"], { readOnly: true })).stdout)
 }
 
 async function mergedInto(exec: ExecHost, dir: string, landedOn: string, branch: string): Promise<boolean> {
@@ -83,13 +88,16 @@ export async function landPreflight(task: Task, deps: WorktreeExecDeps = default
   }
 
   const baseDirty = await isDirty(exec, dir)
+  const baseFiles = baseDirty ? await dirtyIn(exec, dir) : []
   const aheadOut = await landGit(exec, dir, ["rev-list", "--count", `${landedOn}..${branch}`], { readOnly: true })
   if (aheadOut.exitCode !== 0) {
     const baseHead = await landGit(exec, dir, ["rev-parse", "--verify", "--quiet", "HEAD"], { readOnly: true })
     if (baseHead.exitCode !== 0 || !baseHead.stdout.trim()) {
       return refuse({ branch, landedOn, baseDirty, baseDir: dir }, "UNBORN_BASE")
     }
-    return refuse({ branch, landedOn, baseDirty, baseDir: dir }, baseDirty ? "MAIN_CHECKOUT_DIRTY" : "MISSING_REF")
+    if (baseDirty)
+      return refuse({ branch, landedOn, baseDirty, baseDir: dir, dirtyFiles: baseFiles }, "MAIN_CHECKOUT_DIRTY")
+    return refuse({ branch, landedOn, baseDirty, baseDir: dir }, "MISSING_REF")
   }
   const parsed = Number.parseInt(aheadOut.stdout.trim(), 10)
   const base: LandPreflight = {
@@ -100,7 +108,7 @@ export async function landPreflight(task: Task, deps: WorktreeExecDeps = default
     ...(Number.isFinite(parsed) ? { ahead: parsed } : {}),
     ...(parsed === 0 && (await mergedInto(exec, dir, landedOn, branch)) ? { landed: true as const } : {}),
   }
-  if (baseDirty) return refuse(base, "MAIN_CHECKOUT_DIRTY")
+  if (baseDirty) return refuse({ ...base, dirtyFiles: baseFiles }, "MAIN_CHECKOUT_DIRTY")
   if (base.ahead !== 0) return base
 
   const worktreePath = task.worktreePath.trim()
@@ -114,9 +122,7 @@ export async function landPreflight(task: Task, deps: WorktreeExecDeps = default
     }
     if (dirty) {
       const wtExec = deps.execForPath(worktreePath)
-      const files = parseDirtyPaths(
-        (await landGit(wtExec, worktreePath, ["status", "--porcelain"], { readOnly: true })).stdout,
-      )
+      const files = await dirtyIn(wtExec, worktreePath)
       return refuse({ ...base, dirtyFiles: files }, "EMPTY_BRANCH_DIRTY_WORKTREE")
     }
   }

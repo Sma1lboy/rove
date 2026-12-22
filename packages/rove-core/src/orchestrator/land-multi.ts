@@ -12,6 +12,7 @@ import { LandConflictError } from "./errors.ts"
 import { baseRepoCtx, landGit, landPreflight, landRefusalError } from "./land-preflight.ts"
 import { type LandDeps, type LandTaskOpts, finishLanded, landTask } from "./land.ts"
 import { type WorktreeExecDeps, defaultExecDeps } from "./worktree/exec-deps.ts"
+import { landOutlook } from "./worktree/land-outlook.ts"
 
 export interface LandAllDeps extends Omit<LandDeps, "clearWorktreePath" | "sharesWorktree"> {
   readonly clearRepoWorktreePath: (id: TaskId | string, repoName: string) => Promise<void>
@@ -95,9 +96,23 @@ export async function landPreflightAll(
   task: Task,
   only?: string,
   deps: WorktreeExecDeps = defaultExecDeps,
+  shared: (path: string) => boolean = () => false,
 ): Promise<LandPreflightResult> {
-  const rows = (await probeAll(task, only, deps)).map((p) => p.row)
-  const head = rows.find((r) => r.status === "refused") ?? rows.find((r) => r.status === "ready") ?? rows[0]
+  const probed = await probeAll(task, only, deps)
+  const refused = probed.some((p) => p.row.status === "refused")
+  const rows = await Promise.all(
+    probed.map(
+      async ({ row, repo }): Promise<LandRepoPreflight> =>
+        refused || row.status !== "ready"
+          ? row
+          : { ...row, ...(await landOutlook(repo, row, shared(repo.worktreePath), deps)) },
+    ),
+  )
+  const head =
+    rows.find((r) => r.status === "refused") ??
+    rows.find((r) => r.conflicts) ??
+    rows.find((r) => r.status === "ready") ??
+    rows[0]
   if (!head) throw new Error("landPreflight: task has no repos")
   const { name: _name, status: _status, landed: _landed, ...top } = head
   const nothingToLand = rows.every((r) => r.status === "skipped")
@@ -140,12 +155,16 @@ function summarise(
   stopped: LandResult["stopped"],
 ): LandResult {
   const lead = results.find((r) => r.status === "landed") ?? results.find((r) => r.status === "refused") ?? results[0]
+  const kept = results.length > 1 ? results.find((r) => r.worktree?.removed === false) : undefined
+  const worktree = kept?.worktree
+    ? { ...kept.worktree, reason: `${kept.name}: ${kept.worktree.reason ?? "refused"}` }
+    : lead?.worktree
   return {
     branch: lead?.branch ?? "",
     strategy,
     landedOn: lead?.landedOn ?? "",
     commit: lead?.commit ?? "",
-    ...(lead?.worktree ? { worktree: lead.worktree } : {}),
+    ...(worktree ? { worktree } : {}),
     ...(lead?.branchAnchor ? { branchAnchor: lead.branchAnchor } : {}),
     ...(lead?.branchKept ? { branchKept: lead.branchKept } : {}),
     repos: results,

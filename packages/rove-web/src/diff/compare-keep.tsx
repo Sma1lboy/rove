@@ -150,40 +150,34 @@ export async function keepAttempt(model: AppModel, keep: TaskRow, round: readonl
   dialog.set(box)
 }
 
-export async function landAttempt(
-  model: AppModel,
-  winner: TaskRow,
-  round: readonly TaskRow[],
-  onLanded?: () => void,
-): Promise<void> {
-  const plan = winner.machine ? null : await planOthers(model, winner, round)
-  if (!plan && !winner.machine) return
-  let uncommitted = 0
+async function publishAttempt(model: AppModel, winner: TaskRow, others: number, onLanded?: () => void): Promise<void> {
   try {
     const diff = await model.client.request<DiffReply>("diff.files", { taskId: winner.id })
-    uncommitted = diff.files.filter((file) => file.scope === "working").length
-  } catch (err) {
-    toast(errorText(err), "error")
-    return
-  }
-  if (!plan) {
-    const others = round.length - 1
+    const uncommitted = diff.files.filter((file) => file.scope === "working").length
     return landFlow(model, winner, onLanded, {
       notes: [
         ...(uncommitted > 0 ? [t("compare.publishUncommitted", { count: uncommitted })] : []),
         ...(others > 0 ? [t("compare.publishOthers", { count: others })] : []),
       ],
     })
+  } catch (err) {
+    toast(errorText(err), "error")
   }
+}
+
+export async function landAttempt(
+  model: AppModel,
+  winner: TaskRow,
+  round: readonly TaskRow[],
+  onLanded?: () => void,
+): Promise<void> {
+  if (winner.machine) return publishAttempt(model, winner, round.length - 1, onLanded)
+  const plan = await planOthers(model, winner, round)
+  if (!plan) return
   const count = plan.targets.length
   const step = archiveStep(model, plan, t("compare.leftLanded"))
   return landFlow(model, winner, onLanded, {
-    keepsWorktree: uncommitted > 0,
-    notes: [
-      ...(uncommitted > 0 ? [t("compare.landUncommitted", { count: uncommitted })] : []),
-      ...(count > 0 ? [t("compare.landArchives", { count })] : []),
-      ...plan.notes,
-    ],
+    notes: [...(count > 0 ? [t("compare.landArchives", { count })] : []), ...plan.notes],
     ...(count > 0 ? { confirmLabel: t("compare.landArchive") } : {}),
     onMerged: async (dialogOpen) => {
       await markKept(model, winner, round)

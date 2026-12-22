@@ -209,7 +209,7 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
       return next
     })
   const open = (path: string) => openFile(task.id, path)
-  const openChanges = (path: string) => openDiff({ taskId: task.id, path, scope: "working" })
+  const openChanges = (path: string) => openDiff({ taskId: task.id, path, scope: "working" }, true)
   const mention = (path: string) => {
     void deliverToSession(model, task.id, { text: `@${path} `, inline: true }).then(
       (ok) => {

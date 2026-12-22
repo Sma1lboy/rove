@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { engineInputRows } from "@sma1lboy/rove-core/engine/screen/screen-input.ts"
+import { engineInputRows, engineInputTyped } from "@sma1lboy/rove-core/engine/screen/screen-input.ts"
 import type { ScreenRow, ScreenRun } from "@sma1lboy/rove-core/types/screen-chat.ts"
 
 const row = (...runs: (string | ScreenRun)[]): ScreenRow =>
@@ -29,4 +29,16 @@ test("the rows an engine's empty input box takes at the foot of the screen, and 
   ).toBe(0)
   expect(engineInputRows("claude", [...claude, row()])).toBe(0)
   expect(engineInputRows("opencode", claude)).toBe(0)
+})
+
+test("text typed into an engine's input box is seen, on one line or several, and its placeholder or a reply is not", () => {
+  const claude = (...typed: ScreenRow[]) => [...TALK, RULE, ...typed, RULE, row("  ⏵⏵ auto")]
+  expect(engineInputTyped("claude", claude(row({ text: "❯ ", dim: true }, "fix it")))).toBe(true)
+  expect(engineInputTyped("claude", claude(row({ text: "❯ ", dim: true }, "one"), row("  two")))).toBe(true)
+  expect(engineInputTyped("codex", [...TALK, row("› half a thought"), row(), row("  GPT")])).toBe(true)
+  expect(engineInputTyped("claude", claude(row({ text: "❯ ", dim: true }, { text: "Try a prompt", dim: true })))).toBe(
+    false,
+  )
+  expect(engineInputTyped("claude", TALK)).toBe(false)
+  expect(engineInputTyped("opencode", claude(row("❯ fix it")))).toBe(false)
 })

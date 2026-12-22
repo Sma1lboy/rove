@@ -47,8 +47,18 @@ export const en = {
       'Merge "{branch}" into {landedOn} ({commits} commits), then remove this worktree? The branch is kept. Conflicts abort with a file list.',
     confirmBodyOne:
       'Merge "{branch}" into {landedOn} (1 commit), then remove this worktree? The branch is kept. Conflicts abort with a file list.',
+    confirmKeepsUncommitted:
+      'Merge "{branch}" into {landedOn} (commits: {commits})? This worktree stays: it has uncommitted changes, and they are not merged ({files}).',
+    confirmKeepsIgnored:
+      'Merge "{branch}" into {landedOn} (commits: {commits})? This worktree stays: git ignores some files in it that exist nowhere else ({files}).',
+    confirmKeepsShared:
+      'Merge "{branch}" into {landedOn} (commits: {commits})? This worktree stays: another session still runs in it.',
     noTask: "This worktree isn't tracked as a Rove session — nothing to land.",
     conflict: "Land hit conflicts (merge aborted). Resolve by hand: {files}",
+    conflictAhead:
+      '"{branch}" and {landedOn} change the same lines, so they cannot be merged yet. Nothing was changed. Conflicts: {files}',
+    dirtyBaseAt:
+      "{dir} has uncommitted changes, so nothing can be merged into it yet: {files}. Commit them there. Do not `git stash` them: every worktree of this repository shares one stash.",
     dirtyBase:
       "The base checkout has uncommitted changes — commit them, then land. Never `git stash` here: the stash stack lives in the repo's common dir and is shared by every linked worktree, so a stash can entangle other sessions' work.",
     failed: "Land failed: {error}",
@@ -122,8 +132,16 @@ export const zh: typeof en = {
       '把 "{branch}" 合入 {landedOn}（{commits} 个提交），然后移除这个 worktree？分支会保留。冲突会中止并给出文件清单。',
     confirmBodyOne:
       '把 "{branch}" 合入 {landedOn}（1 个提交），然后移除这个 worktree？分支会保留。冲突会中止并给出文件清单。',
+    confirmKeepsUncommitted:
+      '把 "{branch}" 合入 {landedOn}（{commits} 个提交）？这个 worktree 会保留：里面有未提交的改动，这些改动不会合入（{files}）。',
+    confirmKeepsIgnored:
+      '把 "{branch}" 合入 {landedOn}（{commits} 个提交）？这个 worktree 会保留：里面有 git 忽略、别处没有的文件（{files}）。',
+    confirmKeepsShared: '把 "{branch}" 合入 {landedOn}（{commits} 个提交）？这个 worktree 会保留：还有别的会话在用它。',
     noTask: "该 worktree 未作为 Rove 会话被跟踪——没有可合入的对象。",
     conflict: "合入遇到冲突（已中止）。请手动解决：{files}",
+    conflictAhead: '"{branch}" 和 {landedOn} 改了同样的地方，现在还不能合入。什么都没有改动。冲突文件：{files}',
+    dirtyBaseAt:
+      "{dir} 里有未提交的改动，现在不能往里合入：{files}。先在那里提交。不要用 `git stash`：这个仓库的所有 worktree 共用一个 stash。",
     dirtyBase:
       "基础检出有未提交改动——请先提交再合入。绝不要在这里 `git stash`：stash 栈存放在仓库的 common dir 中，该仓库所有 linked worktree 共享，一次 stash 可能纠缠其他会话的工作。",
     failed: "合入失败：{error}",

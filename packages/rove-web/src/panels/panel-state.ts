@@ -14,7 +14,7 @@ import { type Preview, newSession, page } from "../ui.ts"
 import { type PanelPush, applyPlan, planPanelPush } from "./panel-contract.ts"
 import { narrowView, panelExpanded, panelOpen } from "./panel-layout.ts"
 import {
-  type Column,
+  type DiffColumn,
   type PanelKind,
   type TaskPanel,
   closeColumn,
@@ -22,6 +22,7 @@ import {
   editBrowser,
   launch,
   restoreBrowser,
+  restoreDiff,
   showBrowser,
   showDiff,
   showFile,
@@ -47,8 +48,6 @@ function readPanels(): Record<string, TaskPanel> {
   }
   return panels
 }
-
-type DiffColumn = Extract<Column, { readonly kind: "diff" }>
 
 const panels = createStore(readPanels())
 const FRESH: TaskPanel = { columns: [], weights: {} }
@@ -188,7 +187,7 @@ function withRestoredBrowser(taskId: string, panel: TaskPanel): TaskPanel {
 
 function withRestoredDiff(taskId: string, panel: TaskPanel): TaskPanel {
   const parked = unparkDiff(taskId)
-  return parked ? showDiff(panel, parked.path, parked.scope, parked.at) : panel
+  return parked ? restoreDiff(panel, parked) : panel
 }
 
 export function usePanelShown(taskId: string | null): boolean {
@@ -273,7 +272,7 @@ export function launchPanel(taskId: string, kind: PanelKind): void {
     clearPanelDismissed(taskId, "diff")
     const parked = unparkDiff(taskId)
     const next = launch(current, open, "diff")
-    const finalPanel = parked ? showDiff(next.panel, parked.path, parked.scope, parked.at) : next.panel
+    const finalPanel = parked ? restoreDiff(next.panel, parked) : next.panel
     editPanel(taskId, () => finalPanel)
     panelOpen.set(true)
     return
@@ -286,10 +285,14 @@ export function launchPanel(taskId: string, kind: PanelKind): void {
   else panelExpanded.set(false)
 }
 
-export function openDiff(view: Preview): void {
+export function openDiff(view: Preview, auto?: true): void {
   clearPanelDismissed(view.taskId, "diff")
   unparkDiff(view.taskId)
-  editPanel(view.taskId, (panel) => showDiff(panel, view.path, view.scope))
+  editPanel(view.taskId, (panel) =>
+    auto
+      ? restoreDiff(panel, { kind: "diff", path: view.path, scope: view.scope, auto })
+      : showDiff(panel, view.path, view.scope),
+  )
   panelOpen.set(true)
   if (isNarrow()) narrowView.set("diff")
 }

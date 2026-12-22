@@ -27,7 +27,7 @@ import { createOrForkTask } from "./fork-task.ts"
 import type { TaskIndexStore, TaskIndexUnsubscribe } from "./index/store.ts"
 import { landPreflightAll } from "./land-multi.ts"
 import { landPreflight } from "./land-preflight.ts"
-import { landRouted } from "./land-routed.ts"
+import { landRouted, sharesPath } from "./land-routed.ts"
 import { type LandResult, type LandTaskOpts, assertOwnsBranch } from "./land.ts"
 import { createMigratedChildRow, setPtyAliasRow } from "./migrated-child.ts"
 import { type MoveProjectResult, moveTaskToProjectRow } from "./move-project.ts"
@@ -42,6 +42,7 @@ import {
   workspaceCapabilities,
 } from "./workspace/index.ts"
 import { WorktreeCoordinator } from "./worktree-coordinator.ts"
+import { landOutlook } from "./worktree/land-outlook.ts"
 import type { GitWorktreeManager } from "./worktree/manager.ts"
 
 export type { CreateTaskInput } from "./create-task-input.ts"
@@ -205,7 +206,7 @@ export class Orchestrator {
     if (owner) {
       const path = await this.ensureWorktree(owner.id, opts)
       if (path !== task.worktreePath || owner.branch !== task.branch) {
-        await this.store.update(task.id, { worktreePath: path, branch: owner.branch })
+        await this.store.update(task.id, { worktreePath: path, branch: owner.branch, worktreeRemoved: undefined })
       }
       return path
     }
@@ -234,7 +235,7 @@ export class Orchestrator {
     const gone = canonPath(task.worktreePath)
     for (const holder of this.store.list()) {
       if (holder.kind !== "task" || !holder.worktreePath || canonPath(holder.worktreePath) !== gone) continue
-      await this.store.update(holder.id, { worktreePath: "" })
+      await this.store.update(holder.id, { worktreePath: "", worktreeRemoved: true })
       this.worktreeCoordinator.forget(holder.id)
     }
   }
@@ -307,7 +308,14 @@ export class Orchestrator {
     assertOwnsBranch(task)
     if (task.deletion) throw new TaskDeletingError(String(task.id))
     pickRepos(task, repo)
-    return task.extraRepos?.length ? landPreflightAll(task, repo) : landPreflight(task)
+    const shared = (path: string) => sharesPath(this.store.list(), task, path)
+    if (task.extraRepos?.length) return landPreflightAll(task, repo, undefined, shared)
+    const probe = await landPreflight(task)
+    if (probe.refusal) return probe
+    return {
+      ...probe,
+      ...(await landOutlook({ ...task, repo: gitRepoOf(task) }, probe, shared(task.worktreePath))),
+    }
   }
 
   async landTask(id: TaskId | string, opts?: LandTaskOpts): Promise<LandResult> {

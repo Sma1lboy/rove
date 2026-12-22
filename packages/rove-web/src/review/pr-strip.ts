@@ -1,13 +1,17 @@
 import type { TaskRow } from "rove-bridge/protocol"
 
-export type PrAction = "commit" | "createPR" | "conflicts" | "fixCI" | "comments" | "archive"
+export type PrAction = "commit" | "createPR" | "conflicts" | "fixCI" | "comments" | "land" | "archive"
 
-export type PrPromptKind = Exclude<PrAction, "archive">
+const ownsWorktree = (task: TaskRow): boolean =>
+  task.kind === "task" && !task.noWorktree && !task.machine && !task.archived
 
 function dirty(task: TaskRow): boolean {
-  const own = task.kind === "task" && !task.noWorktree && !task.machine && !task.archived
   const changes = task.changes
-  return own && !!changes && "added" in changes && changes.added + changes.deleted > 0
+  return ownsWorktree(task) && !!changes && "added" in changes && changes.added + changes.deleted > 0
+}
+
+function ahead(task: TaskRow): boolean {
+  return !!task.changes && "added" in task.changes && (task.changes.ahead ?? 0) > 0
 }
 
 export function prActions(task: TaskRow): readonly PrAction[] {
@@ -17,8 +21,8 @@ export function prActions(task: TaskRow): readonly PrAction[] {
 function prStateActions(task: TaskRow): readonly PrAction[] {
   const pr = task.pr
   if (!pr) {
-    const own = task.kind === "task" && !task.noWorktree && !task.machine && !task.archived
-    return own && !task.sessionPrs?.length ? ["createPR"] : []
+    if (!ownsWorktree(task) || task.sessionPrs?.length) return []
+    return ahead(task) ? ["createPR", "land"] : ["createPR"]
   }
   if (pr.lifecycle === "merged") return task.archived ? [] : ["archive"]
   if (pr.lifecycle !== "open" && pr.lifecycle !== "ready_to_merge") return []

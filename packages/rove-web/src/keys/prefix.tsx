@@ -140,7 +140,7 @@ export const ACTIONS: readonly PrefixAction[] = [
     live: (m) => !!aimedTask(m),
     run: (model) => {
       const task = aimedTask(model)
-      if (task) void fixChecksFlow(model, task.id, t("taskops.fixSent"))
+      if (task) void fixChecksFlow(model, task.id)
     },
   },
   {

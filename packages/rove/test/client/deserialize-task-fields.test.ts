@@ -79,6 +79,7 @@ const FULL: DeepRequired<Omit<SerializedTask, "origin">> = {
   ptyAlias: { taskId: "01ARZ3NDEKTSV4RRFFQ69G5FB0", tabId: "tab-2" },
   requireReport: true,
   worktreeOnly: true,
+  worktreeRemoved: true,
   prompt: "the full task brief — never truncated on the way off the wire",
   hasPrompt: true,
   baseRef: "release/2.x",

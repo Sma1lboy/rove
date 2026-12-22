@@ -114,6 +114,7 @@ const TASK_FIELDS = {
   ptyAlias: true,
   requireReport: true,
   worktreeOnly: true,
+  worktreeRemoved: true,
   prompt: true,
   baseRef: true,
   worktreeName: true,

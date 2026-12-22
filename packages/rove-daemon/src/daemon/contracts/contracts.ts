@@ -206,6 +206,7 @@ export interface DaemonTask {
   readonly ptyAlias?: TaskPtyAlias
   readonly requireReport?: boolean
   readonly worktreeOnly?: boolean
+  readonly worktreeRemoved?: boolean
   readonly engineTitle?: string
   readonly prompt?: string
   readonly baseRef?: string

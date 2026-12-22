@@ -14,6 +14,15 @@ describe("prActions", () => {
     expect(prActions(task({ machine: { id: "m", label: "m" } }))).toEqual([])
   })
 
+  test("committed work with no PR can be landed; nothing ahead, a PR or a PR elsewhere leaves Land out", () => {
+    const committed = { added: 0, deleted: 0, ahead: 2 }
+    expect(prActions(task({ changes: committed }))).toEqual(["createPR", "land"])
+    expect(prActions(task({ changes: { ...committed, added: 1 } }))).toEqual(["commit", "createPR", "land"])
+    expect(prActions(task({ changes: { added: 0, deleted: 0, ahead: 0 } }))).toEqual(["createPR"])
+    expect(prActions(task({ changes: committed, pr: pr() }))).toEqual([])
+    expect(prActions(task({ changes: committed, sessionPrs: [pr()] }))).toEqual([])
+  })
+
   test("a PR the session opened elsewhere is not a missing PR", () => {
     expect(prActions(task({ sessionPrs: [pr()] }))).toEqual([])
   })

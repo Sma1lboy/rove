@@ -23,6 +23,7 @@ import { zh as compare } from "../compare.ts"
 import { zh as context } from "../context.ts"
 import { zh as dialogs } from "../dialogs.ts"
 import { zh as guest } from "../guest.ts"
+import { zh as land } from "../land.ts"
 import { zh as machines } from "../machines.ts"
 import { zh as mods } from "../mods.ts"
 import { zh as pairing } from "../pairing.ts"
@@ -47,6 +48,7 @@ export const zh: WebCatalog = Object.assign(
   panel,
   settings,
   compare,
+  land,
   prompts,
   runLog,
   usage,

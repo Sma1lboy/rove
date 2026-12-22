@@ -108,6 +108,7 @@ export interface Task {
   readonly requireReport?: boolean
   readonly engineTitle?: string
   readonly worktreeOnly?: boolean
+  readonly worktreeRemoved?: boolean
   readonly prompt?: string
   readonly hasPrompt?: true
   readonly baseRef?: string

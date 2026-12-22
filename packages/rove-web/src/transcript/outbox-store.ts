@@ -1,6 +1,7 @@
 import { botTab, isBot } from "../bots/bots.ts"
 import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
+import { worktreeGone } from "../lib/optimistic.ts"
 import type { AppModel } from "../model.ts"
 import { createStore, useSelector } from "../store.ts"
 import { draftKey, getDraft, setDraft } from "../terminal/composer/term-drafts.ts"
@@ -145,22 +146,24 @@ export const useWaking = (taskId: string | undefined): boolean =>
     (all) => taskId !== undefined && Object.keys(all).some((key) => key.startsWith(liveKey(taskId, ""))),
   )
 
-function wakeArchived(model: AppModel, taskId: string, tabId: string): Promise<void> | undefined {
+function wakeSession(model: AppModel, taskId: string, tabId: string): Promise<void> | undefined {
   const key = liveKey(taskId, tabId)
   const going = waking.get()[key]
   if (going) return going
   const payload = model.tasks.get()
-  const archived = payload?.tasks.some((row) => row.id === taskId)
-    ? undefined
-    : payload?.archived?.find((row) => row.id === taskId)
-  if (archived) asleep.add(key)
+  const listed = payload?.tasks.find((row) => row.id === taskId)
+  const archived = listed ? undefined : payload?.archived?.find((row) => row.id === taskId)
+  const row = listed ?? archived
+  const gone = row !== undefined && worktreeGone(row)
+  if (archived || gone) asleep.add(key)
   if (!asleep.has(key)) return undefined
   const wake = async () => {
-    if (archived) {
+    if (row && (archived || gone)) {
       const open = model.selection.get()
       if (open.taskId === taskId && open.tabId !== tabId) model.select(taskId, tabId)
-      if (!isBot(archived)) showChat(taskId)
-      await model.act("task.archive", { taskId, archived: false })
+      if (!isBot(row)) showChat(taskId)
+      if (archived) await model.act("task.archive", { taskId, archived: false })
+      if (gone) await model.client.request("task.ensureWorktree", { taskId })
     }
     await model.client.request("term.revive", { taskId, tabId })
     const until = Date.now() + ENGINE_UP_MS
@@ -196,7 +199,7 @@ export async function deliver(
   const id = again ?? ++ids
   shown.add(squash(prompt))
   since.set(id, tip.get(key) ?? -1)
-  const wake = wakeArchived(model, taskId, tabId)
+  const wake = wakeSession(model, taskId, tabId)
   edit(key, (items) => [
     ...items.filter((item) => item.id !== id),
     { id, text: prompt, ...(waits ? { waits } : {}), ...(hold ? { hold } : {}), ...(wake ? { wakes: true } : {}) },

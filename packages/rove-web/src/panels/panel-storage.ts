@@ -13,7 +13,7 @@ function parseColumn(raw: unknown): Column | null {
   const r = raw as Record<string, unknown>
   if (r.kind === "files" || r.kind === "chat" || r.kind === "quota" || r.kind === "bot") return { kind: r.kind }
   if (r.kind === "diff" && typeof r.path === "string" && r.path !== "") {
-    return { kind: "diff", path: r.path, scope: scopeOf(r.scope) }
+    return { kind: "diff", path: r.path, scope: scopeOf(r.scope), ...(r.auto === true ? { auto: true } : {}) }
   }
   return r.kind === "browser" ? parseBrowser(r.tabs, r.active, r.recent, r.next) : null
 }

@@ -266,6 +266,7 @@ export function taskRows(
         ...(task.scheduledStart ? { startsAt: task.scheduledStart.at } : {}),
         prChipStale: chip !== null && pr?.lastError !== undefined,
         ...(task.worktreePath ? { workspace: task.worktreePath } : { noWorktree: true as const }),
+        ...(task.worktreeRemoved && !task.worktreePath ? { worktreeRemoved: true as const } : {}),
       },
     ]
   })

@@ -319,6 +319,7 @@ export function deserializeTask(s: SerializedTask): Task {
     ...(s.sessionPrs?.length ? { sessionPrs: s.sessionPrs } : {}),
     requireReport: s.requireReport,
     ...(s.worktreeOnly ? { worktreeOnly: true } : {}),
+    ...(s.worktreeRemoved ? { worktreeRemoved: true } : {}),
     prompt: s.prompt,
     ...(s.hasPrompt ? { hasPrompt: true } : {}),
     baseRef: s.baseRef,

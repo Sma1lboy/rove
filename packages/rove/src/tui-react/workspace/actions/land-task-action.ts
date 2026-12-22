@@ -1,5 +1,5 @@
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { landRefusalText } from "@sma1lboy/rove-core/lib/pure/land-refusal.ts"
+import { landConfirmText, landFiles, landRefusalText } from "@sma1lboy/rove-core/lib/pure/land-refusal.ts"
 
 const LAND_CONFLICT_RE = /LAND_CONFLICT/
 const MAIN_DIRTY_RE = /MAIN_CHECKOUT_DIRTY/
@@ -25,16 +25,18 @@ export async function landTaskAction(deps: LandTaskDeps, taskId: string, branchL
     return false
   }
   if (preflight.refusal) {
-    if (preflight.refusal === "MAIN_CHECKOUT_DIRTY") deps.notifyNeedsInput(t("worktrees.land.dirtyBase"))
-    else deps.notifyError(landRefusalText(t, { ...preflight, refusal: preflight.refusal }, branchLabel))
+    const notify = preflight.refusal === "MAIN_CHECKOUT_DIRTY" ? deps.notifyNeedsInput : deps.notifyError
+    notify(landRefusalText(t, { ...preflight, refusal: preflight.refusal }, branchLabel))
     return false
   }
-  const body = t(preflight.ahead === 1 ? "worktrees.land.confirmBodyOne" : "worktrees.land.confirmBody", {
-    branch: branchLabel,
-    landedOn: preflight.landedOn,
-    commits: preflight.ahead ?? "?",
-  })
-  if (!(await deps.confirm(body))) return false
+  if (preflight.conflicts) {
+    const files = landFiles(preflight.conflicts)
+    deps.notifyNeedsInput(
+      t("worktrees.land.conflictAhead", { branch: branchLabel, landedOn: preflight.landedOn, files }),
+    )
+    return false
+  }
+  if (!(await deps.confirm(landConfirmText(t, preflight, branchLabel)))) return false
   try {
     const res = await deps.orchestrator.landTask(taskId, { callerCwd: deps.callerCwd })
     deps.notifyInfo(t("worktrees.land.done", { branch: res.branch, landedOn: res.landedOn, commit: res.commit }))

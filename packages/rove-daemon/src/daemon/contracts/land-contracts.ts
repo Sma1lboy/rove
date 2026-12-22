@@ -1,4 +1,9 @@
-export interface LandPreflightResult {
+export interface LandOutlook {
+  readonly conflicts?: readonly string[]
+  readonly keeps?: { readonly why: "uncommitted" | "ignored" | "shared"; readonly files?: readonly string[] }
+}
+
+export interface LandPreflightResult extends LandOutlook {
   readonly branch: string
   readonly landedOn: string
   readonly ahead?: number

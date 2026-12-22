@@ -1,6 +1,6 @@
 import { firstLine } from "@sma1lboy/rove-client/lib/first-line.ts"
 import { isDiskFull } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
-import { landRefusalText } from "@sma1lboy/rove-core/lib/pure/land-refusal.ts"
+import { landConfirmText, landRefusalText } from "@sma1lboy/rove-core/lib/pure/land-refusal.ts"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import type { ComponentProps } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
@@ -9,42 +9,35 @@ import { t } from "../i18n/index.ts"
 import { openTodos } from "../kanban/task-todos.ts"
 import { lastReply } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
+import { askAgent } from "../new-session/engine-prefill.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { dialog, toast } from "../ui.ts"
 import { ConfirmDialog } from "../ui/controls/dialogs.tsx"
-
-export interface LandPreflight {
-  readonly landedOn: string
-  readonly ahead?: number
-  readonly refusal?: string
-  readonly message?: string
-  readonly landed?: true
-  readonly branch?: string
-  readonly dirtyFiles?: readonly string[]
-}
+import { type LandNext, type LandPreflight, keptText, landNext, landText } from "./land/land-next.ts"
 
 interface LandReply {
+  readonly worktree?: { readonly removed: boolean; readonly reason?: string }
   readonly landedOn: string
   readonly commit: string
   readonly published?: { readonly prUrl: string | null; readonly prError: string | null }
 }
 
-const LAND_CONFLICT = /LAND_CONFLICT/
-const MAIN_DIRTY = /MAIN_CHECKOUT_DIRTY/
 const SYNC_CONFLICT = /SYNC_CONFLICT(?:: )?(.*)/
 const SYNC_DIRTY = /SYNC_WORKTREE_DIRTY(?:: )?(.*)/
 const landingTasks = new Set<string>()
 
 export function landErrorText(err: unknown): string {
   const msg = errorText(err)
-  if (LAND_CONFLICT.test(msg)) return tc("worktrees", "land.conflict", { files: msg })
-  if (MAIN_DIRTY.test(msg)) return tc("worktrees", "land.dirtyBase")
+  const code = err instanceof BridgeRequestError ? err.code : msg
+  if (code.includes("LAND_CONFLICT")) return tc("worktrees", "land.conflict", { files: msg })
+  if (code.includes("MAIN_CHECKOUT_DIRTY")) return tc("worktrees", "land.dirtyBase")
   return tc("worktrees", "land.failed", { error: msg })
 }
 
+type LandTarget = Pick<TaskRow, "id" | "title" | "branch" | "machine">
+
 interface LandExtras {
   readonly notes?: readonly string[]
-  readonly keepsWorktree?: boolean
   readonly confirmLabel?: string
   readonly onMerged?: (dialogOpen: () => boolean) => Promise<void>
   readonly escalate?: ComponentProps<typeof ConfirmDialog>["escalate"]
@@ -52,7 +45,7 @@ interface LandExtras {
 
 export async function landFlow(
   model: AppModel,
-  task: Pick<TaskRow, "id" | "title" | "branch" | "machine">,
+  task: LandTarget,
   onLanded?: () => void,
   extras: LandExtras = {},
 ): Promise<void> {
@@ -71,35 +64,19 @@ export async function landFlow(
   } finally {
     landingTasks.delete(task.id)
   }
-  if (probe.refusal) {
-    toast(
-      probe.refusal === "MAIN_CHECKOUT_DIRTY"
-        ? tc("worktrees", "land.dirtyBase")
-        : landRefusalText(
-            (key, params) => {
-              const text = tc("worktrees", key.replace(/^worktrees\./, ""), params)
-              return text === key.replace(/^worktrees\./, "") ? key : text
-            },
-            { ...probe, refusal: probe.refusal },
-            task.branch || task.title,
-          ),
-      "error",
-    )
-    return
-  }
   const branch = task.branch || task.title
-  const unchecked = openTodos(model.tasks.get()?.tasks.find((row) => row.id === task.id) ?? {}).length
+  const next = landNext(probe, branch)
+  if (next) return offerNext(model, task, next, () => landFlow(model, task, onLanded, extras))
+  if (probe.refusal) return toast(landRefusalText(landText, { ...probe, refusal: probe.refusal }, branch), "error")
+  const row = model.tasks.get()?.tasks.find((row) => row.id === task.id)
+  const prOpen = row?.pr?.lifecycle === "open" || row?.pr?.lifecycle === "ready_to_merge"
+  const unchecked = openTodos(row ?? {}).length
   const box = (
     <ConfirmDialog
       title={tc("worktrees", "land.confirmTitle")}
       body={[
-        extras.keepsWorktree
-          ? t("compare.landBody", { branch, landedOn: probe.landedOn, commits: probe.ahead ?? "?" })
-          : tc("worktrees", probe.ahead === 1 ? "land.confirmBodyOne" : "land.confirmBody", {
-              branch,
-              landedOn: probe.landedOn,
-              commits: probe.ahead ?? "?",
-            }),
+        landConfirmText(landText, probe, branch),
+        ...(prOpen ? [t("land.prOpen", { number: row.pr?.number ?? "?" })] : []),
         ...(unchecked > 0 ? [t("files.landTodos", { count: unchecked })] : []),
         ...(extras.notes ?? []),
       ].join("\n\n")}
@@ -114,7 +91,7 @@ export async function landFlow(
           throw new Error(text)
         }
         if (res.published) publishedToast(branch, res.published)
-        else toast(tc("worktrees", "land.done", { branch, landedOn: res.landedOn, commit: res.commit.slice(0, 8) }))
+        else landedToast(model, task, branch, probe, res)
         onLanded?.()
         if (!res.published) await extras.onMerged?.(shown)
       }}
@@ -123,6 +100,38 @@ export async function landFlow(
   )
   const shown = () => dialog.get() === box
   dialog.set(box)
+}
+
+function offerNext(model: AppModel, task: LandTarget, next: LandNext, again: () => Promise<void>): void {
+  const run = () => {
+    if (next.step === "again") return again()
+    return next.step === "archive"
+      ? archiveFlow(model, { id: task.id, label: task.title })
+      : askAgent(model, task.id, next.step)
+  }
+  dialog.set(
+    <ConfirmDialog
+      title={next.title}
+      body={next.body}
+      confirmLabel={next.label}
+      onConfirm={async () => void window.setTimeout(run)}
+    />,
+  )
+}
+
+function landedToast(model: AppModel, task: LandTarget, branch: string, probe: LandPreflight, res: LandReply): void {
+  const done = tc("worktrees", "land.done", { branch, landedOn: res.landedOn, commit: res.commit.slice(0, 8) })
+  if (res.worktree && !res.worktree.removed) {
+    const commit = { label: t("files.stripCommit"), run: () => void askAgent(model, task.id, "commit") }
+    const text = `${done}\n${keptText(probe, res.worktree.reason)}`
+    toast(text, "info", probe.keeps?.why === "uncommitted" ? { ...commit, taskId: task.id } : undefined)
+    return
+  }
+  toast(done, "info", {
+    label: t("files.stripArchive"),
+    run: () => void archiveFlow(model, { id: task.id, label: task.title }),
+    taskId: task.id,
+  })
 }
 
 function publishedToast(branch: string, published: LandReply["published"]): void {
@@ -172,7 +181,7 @@ export async function syncBaseFlow(model: AppModel, taskId: string): Promise<voi
   }
 }
 
-export async function fixChecksFlow(model: AppModel, taskId: string, sent: string): Promise<void> {
+export async function fixChecksFlow(model: AppModel, taskId: string): Promise<void> {
   try {
     const res = await model.client.request<{ outcome: "sent" | "none" | "unavailable"; detail?: string }>(
       "task.fixChecks",
@@ -181,9 +190,12 @@ export async function fixChecksFlow(model: AppModel, taskId: string, sent: strin
     if (res.outcome === "unavailable") {
       toast(tc("files", "toast.ciChecksUnavailable", { detail: firstLine(res.detail ?? "") }), "error")
     } else if (res.outcome === "none") toast(tc("files", "toast.ciNoFailingChecks"), "error")
-    else toast(sent)
+    else toast(t("taskops.fixSent"))
   } catch (err) {
-    toast(errorText(err), "error")
+    toast(
+      err instanceof BridgeRequestError && err.code === "INPUT_TYPED" ? t("land.inputTyped") : errorText(err),
+      "error",
+    )
   }
 }
 

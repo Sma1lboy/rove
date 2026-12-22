@@ -4,6 +4,7 @@ import type { TaskRow } from "rove-bridge/protocol"
 import { botTab, isBot } from "../bots/bots.ts"
 import { PhoneBrowserMore, tabName, usePhoneBrowserTab } from "../browser/phone-browser-more.tsx"
 import { t } from "../i18n/index.ts"
+import { worktreeGone } from "../lib/optimistic.ts"
 import { openMachines } from "../machines/machines-dialog.tsx"
 import { RemoteNotice } from "../machines/machines-view.tsx"
 import { type AppModel, selectedRow } from "../model.ts"
@@ -65,11 +66,11 @@ import {
   WORKSPACE_FRAME,
 } from "../ui/shell/shell.ts"
 import {
-  ArchivedPane,
   ExternalMessage,
   NewSessionView,
   PhoneBotButton,
   PhoneBotHead,
+  RestingPane,
   TranscriptView,
   WorktreesView,
 } from "./lazy-views.tsx"
@@ -248,7 +249,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
   const blank = !narrow && !task && !remoteTask && !!payload && payload.tasks.length + remote.length > 0
   const seed = composing ?? (blank ? NO_FOLDER : null)
   if (seed) return sourceId(seed) || composerKept ? null : <ComposerPane model={model} narrow={narrow} seed={seed} />
-  if (task && (task.archived || waking)) {
+  if (task && (task.archived || waking || (worktreeGone(task) && !starting))) {
     return (
       <main key="archived" data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
         {narrow && (
@@ -256,7 +257,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
         )}
         <div className={PANE}>
           <Suspense fallback={null}>
-            <ArchivedPane model={model} task={task} />
+            <RestingPane model={model} task={task} />
           </Suspense>
         </div>
       </main>

@@ -99,7 +99,7 @@ export const PreviewHost = view(panels, "PreviewHost")
 export const TranscriptView = view(panels, "TranscriptView")
 export const FilesView = view(panels, "FilesView")
 export const ContextView = view(panels, "ContextView")
-export const ArchivedPane = view(panels, "ArchivedPane")
+export const RestingPane = view(panels, "RestingPane")
 export const ExternalMessage = view(panels, "ExternalMessage")
 
 export function openNewChannel(model: AppModel): void {

@@ -90,7 +90,8 @@ test("nothing is archived when the winner does not land", async () => {
   const round = rows()
   const refused = setup(round, { preflight: { landedOn: "main", refusal: "MAIN_CHECKOUT_DIRTY" } })
   await landAttempt(refused.model, round[0] as TaskRow, round)
-  expect(dialog.get()).toBeNull()
+  await open().onConfirm()
+  dialog.set(null)
 
   const conflict = setup(round, {
     land: () => {
@@ -131,10 +132,11 @@ test("the dialog names running attempts, stops only those, and never archives a 
     attempt("c", { workspaceOn: "box" }),
     attempt("d"),
   ]
-  const { model, archived } = setup(round, { owner: "c" })
+  const preflight = { landedOn: "main", ahead: 1, keeps: { why: "uncommitted", files: ["x"] } }
+  const { model, archived } = setup(round, { owner: "c", preflight })
   await landAttempt(model, round[0] as TaskRow, round)
   const { body, onConfirm } = open()
-  expect(body).toContain("in 1 file are not landed")
+  expect(body).toContain("worktree stays")
   expect(body).not.toContain("remove this worktree")
   expect(body).toContain("(1): b (b-b)")
   expect(body).toContain("(1): c (b-c)")

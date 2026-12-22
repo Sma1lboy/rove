@@ -104,6 +104,7 @@ export function coerceTask(value: unknown): Task | null {
     ...(v.requireReport === true ? { requireReport: true } : {}),
     ...(typeof v.engineTitle === "string" && v.engineTitle ? { engineTitle: v.engineTitle } : {}),
     ...(v.worktreeOnly === true ? { worktreeOnly: true } : {}),
+    ...(v.worktreeRemoved === true ? { worktreeRemoved: true } : {}),
     ...(v.archived === true ? { archived: true } : {}),
     createdAt: v.createdAt,
     updatedAt: v.updatedAt,
