@@ -1,4 +1,6 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { type PhoneAction, PhoneActions } from "@sma1lboy/rove-ui/phone.tsx"
 import { PENDING_BLOCK } from "@sma1lboy/rove-ui/stale.tsx"
 import { useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
@@ -8,6 +10,8 @@ import type { AppModel } from "../model.ts"
 import { askAgent } from "../new-session/engine-prefill.ts"
 import { archiveFlow, fixChecksFlow, landFlow } from "../sessions/task-flows.tsx"
 import { tc } from "../shell/tui-copy.ts"
+import { menu } from "../ui.ts"
+import { PHONE_ACTION_ROW } from "../ui/phone/phone.tsx"
 import { mergePrFlow } from "./merge-pr.tsx"
 import { type PrAction, asksForPr, prActions } from "./pr-strip.ts"
 
@@ -32,7 +36,26 @@ function act(model: AppModel, task: TaskRow, action: PrAction): Promise<void> {
   return askAgent(model, task.id, action)
 }
 
-export function PrStrip({ model, task }: { model: AppModel; task: TaskRow }) {
+function phoneActions(actions: readonly PrAction[], disabled: boolean, run: (action: PrAction) => void): PhoneAction[] {
+  const [first, ...rest] = actions
+  if (!first) return []
+  const button = (action: PrAction): PhoneAction => ({
+    label: action === "land" ? tc("worktrees", "land.button") : label[action](),
+    disabled,
+    onClick: () => run(action),
+  })
+  const items = rest.map((action) => ({ label: label[action](), run: () => run(action) }))
+  const more: PhoneAction = {
+    label: t("menu.more"),
+    glyph: <Mark is="more" />,
+    disabled,
+    onClick: () => menu.set({ x: 0, y: 0, items, fromKeyboard: true }),
+  }
+  const others = rest.length > 1 ? [more] : rest.map(button)
+  return [...others, { ...button(first), tone: "accent" }]
+}
+
+export function PrStrip({ model, task, narrow = false }: { model: AppModel; task: TaskRow; narrow?: boolean }) {
   const [busyAction, setBusyAction] = useState<PrAction | null>(null)
   const asks = asksForPr(task)
   const read = useRemembered<{ readonly pr: unknown }>(
@@ -52,6 +75,16 @@ export function PrStrip({ model, task }: { model: AppModel; task: TaskRow }) {
     setBusyAction(action)
     void act(model, task, action).finally(() => setBusyAction((cur) => (cur === action ? null : cur)))
   }
+  if (narrow)
+    return (
+      <div className={PHONE_ACTION_ROW}>
+        {actions.length > 0 ? (
+          <PhoneActions actions={phoneActions(actions, busyAction !== null, run)} />
+        ) : (
+          <span className={`h-13 flex-1 ${PENDING_BLOCK}`} aria-hidden="true" />
+        )}
+      </div>
+    )
   return (
     <div className="flex flex-wrap justify-end gap-1.5 px-2 pb-2 font-sans text-meta whitespace-nowrap">
       {reading && <span className={`h-7 w-24 touch:h-10 ${PENDING_BLOCK}`} aria-hidden="true" />}

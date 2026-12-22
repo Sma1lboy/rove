@@ -22,8 +22,10 @@ export function usePhoneBar(spec: PhoneBarSpec | null): void {
   useLayoutEffect(() => () => barSpec.set(null), [])
 }
 
-const SINK = "duration-180 ease-snap motion-reduce:transition-none"
 const BAR_LIFT = "pb-[max(8px,calc(12px_-_env(safe-area-inset-bottom)))]"
+export const PHONE_ACTION_ROW = `flex flex-none px-3 pt-2 ${BAR_LIFT}`
+
+const SINK = "duration-180 ease-snap motion-reduce:transition-none"
 const FADE_OUT_MS = 80
 const FADE_IN_MS = 120
 const contentKey = (spec: PhoneBarSpec): string =>

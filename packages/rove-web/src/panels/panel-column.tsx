@@ -206,7 +206,7 @@ export function ColumnView({
           {column.kind === "chat" && !narrow && <ChatComposer model={model} taskId={task.id} />}
           {column.kind === "quota" && <ContextView model={model} task={task} active />}
           {column.kind === "bot" && <BotPanel model={model} task={task} />}
-          {withStrip && <PrStrip model={model} task={task} />}
+          {withStrip && !narrow && <PrStrip model={model} task={task} />}
           {column.kind === "diff" && (
             <PreviewHost
               key={task.id}
@@ -218,6 +218,7 @@ export function ColumnView({
               onClose={() => closePanelColumn(task.id, "diff")}
             />
           )}
+          {withStrip && narrow && <PrStrip model={model} task={task} narrow />}
         </Suspense>
       </div>
     )

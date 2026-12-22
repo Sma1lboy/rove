@@ -7,7 +7,7 @@ Once the session's branch has an open pull request, **Files** shows a **Checks**
 - `[ log ]` beside a failed check shows its log.
 - `[ refresh ]` re-reads the status now.
 
-The buttons above the file list, which **Diff** also shows when Files is closed, are the next steps for the branch.
+The buttons above the file list, which **Diff** also shows when Files is closed, are the next steps for the branch. On a phone they are at the bottom of the screen: the first one is the large button, and the rest are beside it or behind **⋯**.
 
 | Button | Shown when | What it does |
 |---|---|---|

@@ -282,7 +282,7 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
       ref={pane}
       onKeyDown={onKey}
     >
-      <PrStrip model={model} task={task} />
+      {!narrow && <PrStrip model={model} task={task} />}
       <ChecksSection model={model} task={task} />
       <PortsStrip model={model} task={task} />
       <BackgroundSection model={model} task={task} />
@@ -330,6 +330,11 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
           <p className={PLACEHOLDER_LINE}>{t("files.truncated", { count: (files?.length ?? 0).toLocaleString() })}</p>
         )}
       </div>
+      {narrow && (
+        <div className="-mx-1.5 -mb-2 flex-none">
+          <PrStrip model={model} task={task} narrow />
+        </div>
+      )}
     </div>
   )
 }
