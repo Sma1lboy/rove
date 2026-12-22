@@ -17,7 +17,7 @@ export function InterruptedNotice({
   const resuming = busy || isResuming(row)
   return (
     <Arrive fresh plain leave={() => true}>
-      <div className={`m-1 ${INTERRUPTED_NOTICE}`} role="status">
+      <output className={`m-1 ${INTERRUPTED_NOTICE}`}>
         <span className="min-w-0 flex-1">{interruptedText(row)}</span>
         <Button variant="link" hit="tight" disabled={resuming} onClick={() => void resume({ taskId, tabId })}>
           {t(resuming ? "workspace.continuing" : "workspace.continue")}
@@ -27,7 +27,7 @@ export function InterruptedNotice({
             {t("workspace.dismiss")}
           </Button>
         )}
-      </div>
+      </output>
     </Arrive>
   )
 }

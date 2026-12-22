@@ -13,14 +13,14 @@ export function InboxInterrupted({ model, cards }: { readonly model: AppModel; r
   const resuming = busy || rows.every((row) => isResuming(row))
   return (
     <Arrive fresh plain leave={() => true}>
-      <div className={INTERRUPTED_NOTICE} role="status">
+      <output className={INTERRUPTED_NOTICE}>
         <span className="min-w-0 flex-1">
           {rows.length === 1 ? t("inbox.interruptedOne") : t("inbox.interrupted", { count: rows.length })}
         </span>
         <Button variant="link" hit="tight" disabled={resuming} onClick={() => void resume()}>
           {t(resuming ? "workspace.continuing" : rows.length === 1 ? "workspace.continue" : "inbox.continueAll")}
         </Button>
-      </div>
+      </output>
     </Arrive>
   )
 }

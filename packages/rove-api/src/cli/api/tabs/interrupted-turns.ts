@@ -5,11 +5,11 @@ import { taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { attentionInboxItemKey } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import type { AttentionInboxItem, TurnInterruption } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import type { ObservedLanguage } from "@sma1lboy/rove-daemon/prompts/observed-language.ts"
-import { ptyScopeOf } from "../tabs/pty-scope.ts"
+import { mapConcurrent } from "../handlers/batch-helpers.ts"
+import { daemonOf, promptTargetOf, taskToActOn } from "../handlers/handler-helpers.ts"
 import { F } from "../verbs/flags.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "../verbs/types.ts"
-import { mapConcurrent } from "./batch-helpers.ts"
-import { daemonOf, promptTargetOf, taskToActOn } from "./handler-helpers.ts"
+import { ptyScopeOf } from "./pty-scope.ts"
 
 // Every continue starts an engine; the PTY host's restore gate paces most of them, and this bounds the rest.
 const RESUME_CONCURRENCY = 3
