@@ -8,6 +8,7 @@ import { type KeyboardEvent, type ReactNode, type Ref, type UIEvent, useLayoutEf
 import { createStore, useStore } from "../../store.ts"
 import { PlusGlyph } from "../controls/nav-button.tsx"
 import { termKey } from "../shell/shell.ts"
+import { playTabIcon } from "./tab-motion.ts"
 
 export interface PhoneBarSpec {
   readonly wide?: { label: string; note?: string; onClick: () => void }
@@ -294,8 +295,9 @@ export function PhoneTabBar({ label, tabs }: { label: string; tabs: readonly Pho
           aria-current={tab.active ? "page" : undefined}
           className={`relative flex h-full min-w-0 flex-1 cursor-pointer flex-col items-center border-none bg-transparent p-0 pt-1.75 font-sans ${EASE_COLORS} active:scale-94 motion-reduce:active:scale-none ${tab.active ? "text-foreground" : tab.lead ? "text-primary" : "text-muted-foreground"}`}
           data-tab={tab.id}
-          onClick={() => {
+          onClick={(event) => {
             haptic()
+            if (event.nativeEvent.isTrusted) playTabIcon(event.currentTarget.querySelector("svg"), tab.icon)
             setPressed(i)
             afterPillPainted(() => {
               setPressed(null)
