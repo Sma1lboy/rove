@@ -1,4 +1,4 @@
-import { engineStartFailure, startFailureText } from "@sma1lboy/rove-core/engine/session/start-failure.ts"
+import { engineStartFailure, knownFailure, startFailureText } from "@sma1lboy/rove-core/engine/session/start-failure.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { describe, expect, it } from "vitest"
 
@@ -42,6 +42,17 @@ describe("why an engine did not start", () => {
     expect(failure).toEqual({ cause: "unknown", engine: failure.engine, output: "two\npanic: boom\nat x" })
     expect(startFailureText(failure)).toContain("at x")
     expect(engineStartFailure("claude", 3, [banner(3)])).toEqual({ cause: "unknown", engine: failure.engine })
+  })
+
+  it("leaves out the line that runs Rove's own launch script", () => {
+    const tail = [" . '/tmp/x/rove-launch-ab12-9.sh'", "", "panic: boom", banner(3), "$ "]
+    expect(engineStartFailure("claude", 3, tail).output).toBe("panic: boom")
+  })
+
+  it("names the cause of a turn that failed while the engine stayed up, and only when it is known", () => {
+    expect(knownFailure("claude", "Not logged in · Please run /login")?.cause).toBe("signIn")
+    expect(knownFailure("codex", "You've hit your usage limit.")?.cause).toBe("usageLimit")
+    expect(knownFailure("claude", "API Error: 529 Overloaded")).toBeNull()
   })
 
   it("does not take a sentence the conversation quoted for the reason", () => {

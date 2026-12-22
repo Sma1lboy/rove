@@ -5,7 +5,8 @@ import { engineSpec } from "../core/engine-spec.ts"
 import { engineDisplayName } from "./interactive-command.ts"
 
 const COMMAND_NOT_FOUND = 127
-const LOOKED_AT_LINES = 10
+const LOOKED_AT_LINES = 20
+const LAUNCH_SCRIPT = /rove-launch-[\w-]+\.sh'?$/
 const OUTPUT_LINES = 3
 const OUTPUT_CHARS = 300
 const MISSING =
@@ -14,7 +15,7 @@ const MISSING =
 function lastOutput(tail: readonly string[]): readonly string[] {
   const end = tail.findLastIndex((line) => ENGINE_EXIT_BANNER.test(line))
   const before = end < 0 ? tail : tail.slice(0, end)
-  const start = before.findLastIndex((line) => ENGINE_EXIT_BANNER.test(line)) + 1
+  const start = before.findLastIndex((line) => ENGINE_EXIT_BANNER.test(line) || LAUNCH_SCRIPT.test(line.trim())) + 1
   return before
     .slice(start)
     .map((line) => line.trim())
@@ -47,6 +48,11 @@ export function engineStartFailure(
     return { cause, engine, ...(fix ? { fix } : {}) }
   }
   return { cause: cause ?? "unknown", engine, ...said }
+}
+
+export function knownFailure(vendor: VendorId, error: string): EngineStartFailure | null {
+  const failure = engineStartFailure(vendor, 1, error.split("\n"))
+  return failure.cause === "unknown" ? null : failure
 }
 
 export function startFailureText({ cause, engine, output }: EngineStartFailure): string {

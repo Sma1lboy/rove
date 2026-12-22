@@ -127,6 +127,7 @@ function buildHeadlessResult(o: {
             task={task}
             tabId={engineTab}
             error={headless.error}
+            failure={headless.failure}
             shown={headless.error === savedError}
             entries={entries}
           />
