@@ -322,7 +322,7 @@ try {
     await phone.waitFor()
     const seen = await phone.boundingBox()
     await fresh.locator('[data-pick="e2b"]', { hasText: "Connected" }).waitFor()
-    const x = (seen?.x ?? 0) + (seen?.width ?? 0) / 2
+    const x = (seen?.x ?? 0) + 24
     const y = (seen?.y ?? 0) + (seen?.height ?? 0) / 2
     await fresh.touchscreen.tap(x, y)
     await fresh.locator('[data-connector="phone"]').waitFor({ timeout: 3000 }).catch(() => {})
