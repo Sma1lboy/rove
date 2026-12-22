@@ -18,6 +18,7 @@ import { DialogShell } from "../ui/controls/dialogs.tsx"
 import { Pending, SectionPending } from "../ui/controls/stale.tsx"
 import {
   RELEASE_NOTES,
+  UPDATE_BODY,
   UPDATE_LOG_TOGGLE,
   UPDATE_OUTPUT,
   UPDATE_SCROLL,
@@ -338,7 +339,7 @@ export function UpdateView({ client }: { client: BridgeClient }) {
       }
       fill
     >
-      {phone ? notesBody : <div className={UPDATE_SCROLL}>{notesBody}</div>}
+      <div className={phone ? UPDATE_BODY : UPDATE_SCROLL}>{notesBody}</div>
       {phone && own && <NotesRange notes={[own]} />}
     </Page>
   )

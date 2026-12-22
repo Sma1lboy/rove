@@ -1,5 +1,6 @@
 export const UPDATE_VERSIONS = "select-text [&_b]:mr-2.5"
-export const UPDATE_SCROLL = "min-h-0 flex-1 overflow-y-auto"
+export const UPDATE_BODY = "[&>p]:my-0 [&>p+*]:mt-3"
+export const UPDATE_SCROLL = `min-h-0 flex-1 overflow-y-auto ${UPDATE_BODY}`
 export const UPDATE_OUTPUT =
   "my-2 max-h-[40vh] overflow-auto whitespace-pre-wrap wrap-anywhere rounded-sm bg-secondary p-2 font-mono text-[length:var(--fs-meta)]"
 export const UPDATE_STEPS = "my-2 flex max-w-90 gap-1"
