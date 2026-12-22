@@ -43,3 +43,7 @@ export const RAIL_FOOT_ROW = "relative flex flex-col"
 export const RAIL_NAV_CUE = "ml-2 min-w-0 truncate text-meta text-subtle-foreground"
 export const RAIL_NAV_BADGE =
   "ml-1.5 rounded-xs bg-primary-soft px-1 py-px font-sans text-meta leading-none text-primary uppercase"
+
+export const ISSUE_SHEET = "flex flex-col gap-1.5 px-5 pt-1"
+export const ISSUE_SHEET_TITLE = "m-0 font-sans text-display font-semibold text-foreground wrap-anywhere"
+export const ISSUE_SHEET_META = "m-0 font-sans text-body text-muted-foreground wrap-anywhere last-of-type:mb-3"

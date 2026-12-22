@@ -4,7 +4,7 @@ const SIZE: Readonly<Record<RowSize, string>> = {
   row: "min-h-6.5 touch:min-h-10 narrow:min-h-13",
   rail: "min-h-(--rail-row) touch:min-h-10 narrow:min-h-13",
   file: "min-h-6 font-mono text-meta touch:min-h-10 narrow:min-h-11",
-  "file-narrow": "min-h-9 font-mono text-meta",
+  "file-narrow": "min-h-9 font-mono text-meta touch:min-h-11",
   pane: "min-h-[calc(var(--rail-row)-4px)] touch:min-h-10 narrow:min-h-11",
 }
 
