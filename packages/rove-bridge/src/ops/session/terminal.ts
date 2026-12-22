@@ -12,6 +12,7 @@ import {
   readHeadlessLive,
   sendHeadlessControl,
 } from "@sma1lboy/rove-core/engine/headless/live.ts"
+import { openQuestion } from "@sma1lboy/rove-core/engine/headless/question.ts"
 import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/history/task-transcript.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import {
@@ -190,13 +191,22 @@ async function runTabSend(a: Args, { api, streams }: OpContext) {
   if (a.tabId !== undefined && a.tabId !== null) {
     const tab = tabId(a)
     const live = api.machineOf?.(id) ? null : readHeadlessLive(headlessLivePath(id, tab))
+    const aside = a.aside === true
+    const ask = aside ? "" : typeof a.ask === "string" ? a.ask : undefined
+    if (live && !aside && ask !== undefined && ask !== openQuestion(live.ask))
+      throw new BridgeError("QUESTION_CHANGED", "the question on screen changed before this message arrived")
     if (a.followUp === true && live?.followUps && a.queue !== true) {
       const token = text(a, "once", 200)
       sendHeadlessControl(headlessControlPath(id, tab), { op: "follow-up", id: token, text: prompt })
       return { delivered: true, followUp: token }
     }
     if (defersOpenCard(live)) {
-      sendHeadlessControl(headlessControlPath(id, tab), { op: "reply", text: prompt, own: true })
+      sendHeadlessControl(headlessControlPath(id, tab), {
+        op: "reply",
+        text: prompt,
+        own: true,
+        ...(ask === undefined ? {} : { ask }),
+      })
       return { delivered: true }
     }
     const stream = `${id}::${tab}`
@@ -325,7 +335,7 @@ export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
       kind: "write",
       destructive: false,
       wraps:
-        "An attached terminal composer with bracketed paste ready writes directly to its stream. Otherwise refreshBotFiles (a bot's AGENTS.md and skills, rewritten when this Rove's differ) + rove api send --plain [--queue] (a message typed in the page's composer, pasted and submitted by the engine's own composer; with `queue`, held for a busy tab until its turn ends). A bot followUp uses its once key to wait in the headless host for the next turn. A headless tab showing a question or approval card, whose host keeps cards (defersCards), takes the message through sendHeadlessControl instead: a question takes the message as its answer and closes, an approval stays open as an Inbox decision, and the agent reads the message now, queued or not; an older host gets the held send",
+        "An attached terminal composer with bracketed paste ready writes directly to its stream. Otherwise refreshBotFiles (a bot's AGENTS.md and skills, rewritten when this Rove's differ) + rove api send --plain [--queue] (a message typed in the page's composer, pasted and submitted by the engine's own composer; with `queue`, held for a busy tab until its turn ends). A bot followUp uses its once key to wait in the headless host for the next turn. A headless tab showing a question or approval card, whose host keeps cards (defersCards), takes the message through sendHeadlessControl instead: a question takes the message as its answer and closes, an approval stays open as an Inbox decision, and the agent reads the message now, queued or not; an older host gets the held send. With `ask` (the id of the question the page showed, empty for none) a headless tab showing another question refuses with QUESTION_CHANGED; without it the message goes to whatever is open. `aside` marks a message that is not an answer (a card button, review notes, an Inbox reply): it is never refused, and an open question stays in the Inbox",
       run: (a, ctx) => runTabSend(a, ctx),
     },
     "queue.list": {

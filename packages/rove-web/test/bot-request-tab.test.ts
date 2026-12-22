@@ -38,7 +38,14 @@ test.each(["MEMORY.md", "SOUL.md"])(
     expect(sent).toEqual([
       {
         op: "tab.send",
-        args: { taskId, tabId, prompt: expect.stringContaining(name), once: expect.any(String), followUp: true },
+        args: {
+          taskId,
+          tabId,
+          prompt: expect.stringContaining(name),
+          once: expect.any(String),
+          aside: true,
+          followUp: true,
+        },
       },
     ])
     const [failed] = outbox.get()[liveKey(taskId, tabId)] ?? []
@@ -52,6 +59,9 @@ test("a file request with no engine selection uses the normal bot startup tab", 
   const { model, sent } = bot()
   await askBotFile({ model, taskId, name: "MEMORY.md", busy: false }, "Send the brief weekly")
   expect(sent).toEqual([
-    { op: "tab.send", args: { taskId, tabId: "tab-1", prompt: expect.any(String), once: expect.any(String) } },
+    {
+      op: "tab.send",
+      args: { taskId, tabId: "tab-1", prompt: expect.any(String), once: expect.any(String), aside: true },
+    },
   ])
 })

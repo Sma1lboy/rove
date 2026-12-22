@@ -43,14 +43,19 @@ function take({ chat, sends: list }: PageRecord<KeptChat>): void {
       continue
     }
     if (Object.values(outbox.get()).some((items) => items.some((item) => item.once === send.once))) continue
-    const { taskId, tabId, queue } = send.args as { taskId: string; tabId?: string; queue?: boolean }
+    const { taskId, tabId, queue, ask } = send.args as {
+      taskId: string
+      tabId?: string
+      queue?: boolean
+      ask?: string
+    }
     const { at, once, files } = send
     const why = files
       ? { files, failed: t("chatbar.filesLost", { names: files }) }
       : send.failed
         ? { failed: t("chatbar.notArrived") }
         : { once, failed: { unconfirmed: true as const }, sending: true, ...(queue ? { hold: true } : {}) }
-    lost.add(leaveUnsent(taskId, tabId ?? botTab([]), { text: wordsOf(send), at, ...why }))
+    lost.add(leaveUnsent(taskId, tabId ?? botTab([]), { text: wordsOf(send), at, ask, ...why }))
   }
 }
 

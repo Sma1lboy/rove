@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 import { act } from "react"
 import { createRoot } from "react-dom/client"
-import { BridgeClient } from "rove-web/src/bridge.ts"
+import { BridgeClient, BridgeRequestError } from "rove-web/src/bridge.ts"
 import { InboxPeek } from "rove-web/src/inbox/inbox-peek.tsx"
 import { AppModel } from "rove-web/src/model.ts"
 import { TermComposer } from "rove-web/src/terminal/composer/term-composer.tsx"
 import { draftKey, getDraft, setDraft } from "rove-web/src/terminal/composer/term-drafts.ts"
+import { headlessLive } from "rove-web/src/transcript/headless-live.ts"
+import { outbox } from "rove-web/src/transcript/outbox-store.ts"
+import { Outbox } from "rove-web/src/transcript/outbox.tsx"
+import { restoreWrittenUnder } from "rove-web/src/terminal/composer/question-hold.ts"
 import { afterEach, expect, test, vi } from "vitest"
 
 vi.hoisted(() => {
@@ -27,6 +31,8 @@ afterEach(async () => {
   await act(async () => root?.unmount())
   root = undefined
   setDraft(draftKey("T1", "tab-1"), "")
+  headlessLive.set({})
+  outbox.set({})
   vi.restoreAllMocks()
 })
 
@@ -110,4 +116,106 @@ test("words waiting behind a turn return to the terminal's box when its engine d
   await show(true)
   await vi.waitFor(() => expect(getDraft(draftKey("T1", "tab-1"))).toBe("then run the tests\nand commit\ntyping"))
   expect(queue.map((item) => item.id)).toEqual(["q-2", "q-3", "q-5"])
+})
+
+const asking = (id: string | null) =>
+  ({ pid: 1, engine: "claude", working: true, ask: id && { id, title: `${id}?`, body: [], options: [], question: true } }) as never
+
+async function chatBox(refuse = false) {
+  let now = 10_000
+  vi.spyOn(performance, "now").mockImplementation(() => now)
+  const { model, request } = start((op) =>
+    refuse && op === "tab.send"
+      ? Promise.reject(new BridgeRequestError("QUESTION_CHANGED", "moved"))
+      : new Promise(() => {}),
+  )
+  const key = draftKey("T1", "tab-1")
+  const show = (id: string | null) => act(async () => headlessLive.set({ [key]: asking(id) }))
+  const enter = async (wait = 0) => {
+    now += wait
+    await act(async () => {
+      container.querySelector("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
+    })
+  }
+  const type = (text: string) => act(async () => setDraft(key, text))
+  const sent = () => request.mock.calls.filter(([op]) => op === "tab.send").map(([, args]) => args)
+  const notice = () => container.querySelector("[data-question-moved]:not([aria-hidden] *)")?.textContent ?? ""
+  await show(null)
+  await act(async () => root?.render(<TermComposer model={model} taskId="T1" tabId="tab-1" chat />))
+  return { key, model, show, enter, type, sent, notice }
+}
+
+test.each([
+  ["another question", "A"],
+  ["no question", null],
+])("words begun under %s are held once a new one is up, and only a separate press sends them to it", async (_name, from) => {
+  const box = await chatBox()
+  await box.show(from)
+  await box.type("the blue one")
+  await box.show("B")
+  await box.enter()
+  await box.enter(200)
+  await box.enter(900)
+  expect(box.sent()).toEqual([])
+  expect(getDraft(box.key)).toBe("the blue one")
+  expect(box.notice()).toContain("Send again to answer it")
+
+  await box.show("C")
+  await box.enter(5000)
+  expect(box.sent()).toEqual([])
+  await box.enter(5000)
+  expect(box.sent()).toMatchObject([{ prompt: "the blue one", ask: "C" }])
+  expect(box.notice()).toBe("")
+})
+
+test("words for a question that closed wait for a second press; a box emptied and written again counts from then", async () => {
+  const box = await chatBox()
+  await box.show("A")
+  await box.type("the blue one")
+  await box.show(null)
+  await box.enter()
+  expect(box.sent()).toEqual([])
+  expect(box.notice()).toContain("no longer open")
+  await box.type("")
+  expect(box.notice()).toBe("")
+  await box.show("B")
+  await box.type("red")
+  await box.enter()
+  expect(box.sent()).toMatchObject([{ prompt: "red", ask: "B" }])
+})
+
+test("a question that changed on the way in puts the words back in the box", async () => {
+  const box = await chatBox(true)
+  await box.show("A")
+  await box.type("the blue one")
+  await box.enter()
+  await vi.waitFor(() => expect(getDraft(box.key)).toBe("the blue one"))
+  expect(box.sent()).toHaveLength(1)
+  expect(box.notice()).toContain("Not sent")
+  expect(outbox.get()[box.key] ?? []).toEqual([])
+})
+
+test("a draft kept over a page reload still belongs to the question it was written under", async () => {
+  const box = await chatBox()
+  await box.show("A")
+  await box.type("the blue one")
+  await act(async () => root?.render(null))
+  restoreWrittenUnder()
+  await box.show("B")
+  await act(async () => root?.render(<TermComposer model={box.model} taskId="T1" tabId="tab-1" chat />))
+  await box.enter()
+  expect(box.sent()).toEqual([])
+  expect(box.notice()).toContain("Send again to answer it")
+})
+
+test("a question is set aside for a waiting message only once that message was taken", async () => {
+  const { model, request } = start(() => new Promise(() => {}))
+  const key = draftKey("T1", "tab-1")
+  const item = { id: 1, text: "also the footer", waits: true, once: "o" }
+  const yields = () => request.mock.calls.filter(([op]) => op === "live.control")
+  await act(async () => outbox.set({ [key]: [item] }))
+  await act(async () => root?.render(<Outbox model={model} taskId="T1" tabId="tab-1" entries={[]} ask="B" />))
+  expect(yields()).toEqual([])
+  await act(async () => outbox.set({ [key]: [{ ...item, once: undefined, followUp: "f" }] }))
+  expect(yields()).toMatchObject([["live.control", { op: "yield", id: "B" }]])
 })

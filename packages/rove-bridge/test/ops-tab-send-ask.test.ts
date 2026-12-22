@@ -58,6 +58,33 @@ test("a message sent while the agent waits on a question closes the card and rea
   }
 })
 
+test("a message written under another question, or before one came up, is refused and never reaches the engine", async () => {
+  const before = process.env.ROVE_HOME_DIR
+  process.env.ROVE_HOME_DIR = mkdtempSync(join(tmpdir(), "rove-ask-moved-"))
+  try {
+    const live = headlessLivePath(TASK, "tab-1")
+    mkdirSync(dirname(live), { recursive: true })
+    const host = { pid: process.pid, engine: "claude", working: true, followUps: true, defersCards: true }
+    const ask = { id: "q:1", title: "Which?", body: [], options: [], question: true }
+    writeFileSync(live, JSON.stringify({ ...host, ask }))
+    for (const args of [{ ask: "q:0" }, { ask: "" }, { ask: "", followUp: true, once: "x" }])
+      await expect(send({ prompt: "blue", ...args })).rejects.toMatchObject({ code: "QUESTION_CHANGED" })
+    await expect(send({ prompt: "blue", ask: "q:1" })).resolves.toMatchObject({ result: { delivered: true } })
+    const lines = readFileSync(headlessControlPath(TASK, "tab-1"), "utf8").trim().split("\n")
+    expect(lines.map((line) => JSON.parse(line))).toEqual([{ op: "reply", text: "blue", own: true, ask: "q:1" }])
+
+    await expect(send({ prompt: "my notes", aside: true })).resolves.toMatchObject({ result: { delivered: true } })
+    const last = readFileSync(headlessControlPath(TASK, "tab-1"), "utf8").trim().split("\n").at(-1) ?? ""
+    expect(JSON.parse(last)).toEqual({ op: "reply", text: "my notes", own: true, ask: "" })
+
+    writeFileSync(live, JSON.stringify({ ...host, ask: null }))
+    await expect(send({ prompt: "blue", ask: "q:1" })).rejects.toMatchObject({ code: "QUESTION_CHANGED" })
+  } finally {
+    if (before === undefined) Reflect.deleteProperty(process.env, "ROVE_HOME_DIR")
+    else process.env.ROVE_HOME_DIR = before
+  }
+})
+
 test("a busy bot holds the follow-up outside the running turn and Send now targets that same message", async () => {
   const before = process.env.ROVE_HOME_DIR
   process.env.ROVE_HOME_DIR = mkdtempSync(join(tmpdir(), "rove-follow-up-"))

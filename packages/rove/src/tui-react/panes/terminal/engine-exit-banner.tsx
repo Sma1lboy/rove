@@ -2,6 +2,7 @@
 
 import { currentPrefixConfiguration } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
 import { shortcutCaption } from "@sma1lboy/rove-client/keys/shortcut-reveal.ts"
+import { ENGINE_STOP_CODES } from "@sma1lboy/rove-daemon/daemon/pty/pty-exit-store.ts"
 import { useKeymapVersion } from "../../context/keybindings"
 import { useTheme } from "../../context/theme"
 import { useT } from "../../i18n"
@@ -9,6 +10,7 @@ import { currentBindingReachability, useBindingStackVersion } from "../../lib/ke
 
 export interface EngineExit {
   readonly code: number | null
+  readonly signal?: string | null
   readonly onRetry: () => void
   readonly onSettings?: () => void
   readonly onAnotherEngine: () => void
@@ -52,6 +54,7 @@ function Action(props: { label: string; bindingId?: string; onPress: () => void;
 export function EngineExitBanner(props: EngineExit & { onRequestFocus?: () => void }) {
   const { theme } = useTheme()
   const t = useT()
+  const stopped = props.code === null ? !!props.signal : ENGINE_STOP_CODES.includes(props.code)
   return (
     <box
       flexDirection="row"
@@ -64,17 +67,19 @@ export function EngineExitBanner(props: EngineExit & { onRequestFocus?: () => vo
       onMouseUp={(event) => event.stopPropagation()}
     >
       <text fg={theme.error} wrapMode="none">
-        {props.code === null
-          ? t("terminal.engineExit.title")
-          : t("terminal.engineExit.titleCode", { code: props.code })}
+        {stopped
+          ? t("terminal.engineExit.stopped")
+          : props.code === null
+            ? t("terminal.engineExit.title")
+            : t("terminal.engineExit.titleCode", { code: props.code })}
       </text>
       <Action
-        label={t("terminal.engineExit.retry")}
+        label={t(stopped ? "terminal.engineExit.resume" : "terminal.engineExit.retry")}
         bindingId="terminal.reset"
         onPress={props.onRetry}
         onRequestFocus={props.onRequestFocus}
       />
-      {props.onSettings ? (
+      {props.onSettings && !stopped ? (
         <Action label={t("terminal.engineExit.settings")} bindingId="settings.open" onPress={props.onSettings} />
       ) : null}
       <Action label={t("terminal.engineExit.another")} bindingId="chat.tab.new" onPress={props.onAnotherEngine} />

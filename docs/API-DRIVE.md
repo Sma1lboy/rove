@@ -18,7 +18,7 @@ Verbs for sending prompts, queuing turns, managing tabs and splits, driving the 
   - Result fields: `engineReady`, `delivered`, `bytes`, `promptEcho` (`"confirmed"|"unconfirmed"`), `reason?`, `frozenTabs?`.
 - `queue-list [--task-id ID]`: lists prompts held by `send --queue` (`{ items }`).
 - `queue-edit --id q-N (--prompt TEXT | --prompt-file PATH)`: edits a queued prompt in place (`{ edited, item|reason }`).
-- `queue-cancel --id q-N`: removes a queued prompt (`{ cancelled }`).
+- `queue-cancel --id q-N`: removes a queued prompt: `{ cancelled: true }`, or `{ cancelled: false, reason }` when it is already going in (`pasting`) or gone (`not-found`).
 - `interrupt (--task-id ID [--tab TAB] | --task-ids a,b,c | --group GROUPID | --all)`: sends the engine's interrupt sequence to running tabs without closing the session.
 - `resume-quota (--task-id ID | --all)`: resumes rate-limited sessions early and clears armed reset timers (`{ count, resumed, failures, results }`).
 - `interrupted-list`: lists turns cut off by an engine crash or a restart (`{ count, interrupted }`).

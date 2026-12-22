@@ -7,6 +7,7 @@ import { isRemoteWorkspace, remoteBinDir } from "@sma1lboy/rove-core/machines/re
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { AutomationEnvPolicy } from "@sma1lboy/rove-daemon/daemon/automations/automation-env.ts"
 import { toPosixPath } from "@sma1lboy/rove-daemon/daemon/infra/platform-shell.js"
+import { ENGINE_STOP_CODES } from "@sma1lboy/rove-daemon/daemon/pty/pty-exit-store.ts"
 import { SHELL_SESSION_MARK } from "@sma1lboy/rove-daemon/daemon/pty/pty-shell-session.ts"
 import type { TaskRepoView } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { readFieldNotes } from "../../state/issues/field-notes.ts"
@@ -39,10 +40,12 @@ export const ENGINE_EXIT_BANNER = /Engine exited \(code (\d+)\)/
 
 export function keepAlive(command: string): string {
   const banner = "\\n  ⚠ Engine exited (code %s). Check Settings → Engines and fix the launch command.\\n\\n"
+  const stopped =
+    "\\n  Engine exited (code %s). It was stopped while it was running; the conversation is still here.\\n\\n"
   const note =
     "\\n\\033[2m  Engine ended. This tab is a shell in the same folder now; run the engine again to continue.\\033[0m\\n\\n"
   const suspended = `[ "$__rc" -gt 128 ] && case "$(kill -l "$__rc" 2>/dev/null)" in TSTP|STOP|TTIN|TTOU) true;; *) false;; esac`
-  return `${command}; __rc=$?; if ${suspended}; then :; elif [ "$__rc" -ne 0 ]; then printf '${banner}' "$__rc"; else printf '${note}'; fi; [ -n "$__rove_shell_session" ] || exec "\${SHELL:-/bin/sh}"`
+  return `${command}; __rc=$?; if ${suspended}; then :; elif case "$__rc" in ${ENGINE_STOP_CODES.join("|")}) true;; *) false;; esac; then printf '${stopped}' "$__rc"; elif [ "$__rc" -ne 0 ]; then printf '${banner}' "$__rc"; else printf '${note}'; fi; [ -n "$__rove_shell_session" ] || exec "\${SHELL:-/bin/sh}"`
 }
 
 export interface EngineInitLaunch {

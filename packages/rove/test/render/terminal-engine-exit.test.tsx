@@ -68,6 +68,20 @@ test("the exit strip names the code and each action fires on click", async () =>
   expect(calls).toEqual(["retry", "settings", "another", "continue"])
 })
 
+test.each([
+  [143, null],
+  [null, "SIGKILL"],
+])(
+  "an engine stopped by a signal (%p, %p) offers the conversation back and does not blame settings",
+  async (code, signal) => {
+    const strip = await mount({ ...exitProps(code), signal })
+    const output = await waitForFrameText(strip.frame, "the conversation is still here")
+    expect(output).not.toContain("Settings → Engines")
+    await clickLabel(strip, "[Resume conversation]")
+    expect(calls).toEqual(["retry"])
+  },
+)
+
 test("an unrecorded code still states that the engine exited", async () => {
   const { frame } = await mount(exitProps(null))
   const output = await waitForFrameText(frame, "Engine exited")

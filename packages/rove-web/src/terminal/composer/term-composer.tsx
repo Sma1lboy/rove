@@ -1,6 +1,8 @@
+import { openQuestion } from "@sma1lboy/rove-core/engine/headless/question.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { GATE_STACK, SendOrStop, chatMic, chatTool } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { GROW_MS } from "@sma1lboy/rove-ui/grow.ts"
+import { Arrive } from "@sma1lboy/rove-ui/motion.tsx"
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { flushSync } from "react-dom"
 import { isBot } from "../../bots/bots.ts"
@@ -43,6 +45,7 @@ import {
   composerHoldInBar,
   composerMic,
 } from "../../ui/chat/term-composer.tsx"
+import { INTERRUPTED_NOTICE } from "../../ui/shell/shell.ts"
 import { holdUploads, sendFromBox } from "../../unsent/box.ts"
 import { LeftUnsent } from "../../unsent/left-notice.tsx"
 import { dropFailed } from "../../unsent/log.ts"
@@ -54,6 +57,7 @@ import { startFailureOf } from "../failure/engine-failure.tsx"
 import { type TermHandle, streamKey } from "../term-contract.ts"
 import { composing } from "./ime.ts"
 import { InterruptedNotice } from "./interrupted-notice.tsx"
+import { useQuestionHold } from "./question-hold.ts"
 import { draftKey, getDraft, insertDraft, leftAfterSend, setDraft, subscribeDrafts } from "./term-drafts.ts"
 
 const MOD_KEY = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl"
@@ -179,8 +183,11 @@ export function TermComposer({
     pendingCaret.current = { at: res.caret, focus }
     setTyping(true)
   }
+  const question = chat && live ? openQuestion(live.ask) : undefined
+  const questionHold = useQuestionHold(key, empty, question)
   const send = async (draft = text, hold = false): Promise<boolean> => {
     if (submitting.current || (draft.trim() === "" && attachments.length === 0)) return false
+    if (questionHold.holds()) return false
     const wipe = (): void => {
       setDraft(key, chat ? leftAfterSend(getDraft(key), draft) : "")
       clear()
@@ -209,7 +216,7 @@ export function TermComposer({
         !payload?.gates?.some((gate) => gate.taskId === taskId && gate.status === "open")
       const terminalEngine = direct ? (tab.engineProtocol ?? task?.engine?.protocol ?? task?.engine?.id) : undefined
       const going = chat
-        ? deliver(model, taskId, tabId, prompt, running && !live?.ask, { hold })
+        ? deliver(model, taskId, tabId, prompt, running && !live?.ask, { hold, ask: question })
         : sendFromBox<SendReply>(model.client, key, "tab.send", { taskId, tabId, prompt, terminalEngine })
       uploaded()
       if (chat) {
@@ -261,9 +268,10 @@ export function TermComposer({
   }
   const editHeld = async (item: { id: string; text: string }) => {
     if (await queue.cancel(item.id)) {
-      setDraft(key, text.trim() ? `${text.trimEnd()}\n${item.text}` : item.text)
+      const typed = getDraft(key)
+      setDraft(key, typed.trim() ? `${typed.trimEnd()}\n${item.text}` : item.text)
       field.current?.focus()
-    } else toast(t("chatbar.queuePasting"), "error")
+    }
   }
   interruptRef.current = () => {
     if (!running || stopping || !empty) return false
@@ -451,6 +459,13 @@ export function TermComposer({
     <>
       {ctrl}
       <InterruptedNotice model={model} taskId={taskId} tabId={tabId} chat={chat} />
+      {questionHold.moved && (
+        <Arrive fresh plain leave={() => true}>
+          <div className={`m-1 ${INTERRUPTED_NOTICE}`} role="alert" data-question-moved="">
+            {t(question ? "chatbar.questionChanged" : "chatbar.questionClosed")}
+          </div>
+        </Arrive>
+      )}
       <LeftUnsent model={model} taskId={taskId} tabId={tabId} cue={turn} chat={chat} />
       {chat && isBot(task) ? (
         <ComposerAsks key={taskId} model={model} gates={gates} className={GATE_STACK} />

@@ -85,7 +85,10 @@ export async function queueIfBusy(
   try {
     await interruptOne(ctx, task.id, tabId)
   } catch (err) {
-    await daemon.request("queue.cancel", { id: reply.item.id }).catch(() => {})
+    const back = await daemon
+      .request<{ cancelled?: boolean; reason?: string }>("queue.cancel", { id: reply.item.id })
+      .catch(() => null)
+    if (back?.cancelled === false) return { ...held, interrupted: false }
     throw err
   }
   return { ...held, interrupted: true }
@@ -124,7 +127,8 @@ export const QUEUE_CANCEL_VERB: VerbSpec = {
   name: "queue-cancel",
   brief: "Take back a prompt `send --queue` is holding.",
   group: "drive",
-  summary: "Take back a prompt `send --queue` is holding (`queue-list` gives the id): {cancelled: true|false}.",
+  summary:
+    'Take back a prompt `send --queue` is holding (`queue-list` gives the id): {cancelled:true} or {cancelled:false, reason:"not-found"|"pasting"}. `pasting` means its turn already came and it is going in.',
   flags: [{ name: "id", type: "string", required: true, placeholder: "q-N", description: "The held prompt's id." }],
   handler: async (ctx) => simpleRpc(ctx, "queue.cancel", { id: ctx.args.require("id") }),
 }

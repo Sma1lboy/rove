@@ -285,7 +285,8 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
   const session = task
     ? {
         ...sessionSlotData(model, task, tabs, selection.tabId, pack?.manifest, mode, narrow, ownView),
-        onSend: (prompt: string) => void sendPlain(model.client, model.engineTarget(task.id), prompt),
+        onSend: (prompt: string) =>
+          void sendPlain(model.client, { ...model.engineTarget(task.id), aside: true }, prompt),
       }
     : null
   const withBody = (pane: ReactNode) =>
