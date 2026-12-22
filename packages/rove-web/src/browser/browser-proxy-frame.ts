@@ -4,6 +4,7 @@ import { relayed } from "../relay/relay-transport.ts"
 import { useStore } from "../store.ts"
 import { loopbackPort } from "./browser-url.ts"
 import {
+  type LocalProxyGrant,
   buildProxyFrameUrl,
   cachedProxyGrant,
   isProxyPortApproved,
@@ -13,11 +14,11 @@ import {
   watchProxyReconnect,
 } from "./local-proxy-client.ts"
 
-export type ProxyFrameState =
+type GrantState =
   | { readonly status: "idle" }
   | { readonly status: "confirm"; readonly port: number; readonly host: string }
   | { readonly status: "loading"; readonly port: number; readonly host: string }
-  | { readonly status: "ready"; readonly port: number; readonly host: string; readonly src: string }
+  | { readonly status: "ready"; readonly port: number; readonly host: string; readonly grant: LocalProxyGrant }
   | {
       readonly status: "error"
       readonly port: number
@@ -26,19 +27,22 @@ export type ProxyFrameState =
       readonly error: string
     }
 
+export type ProxyFrameState =
+  | Exclude<GrantState, { status: "ready" }>
+  | (Extract<GrantState, { status: "ready" }> & { readonly src: string })
+
 function resolveCachedProxyState(
-  url: string,
   enabled: boolean,
   port: number | null,
   host: string,
   approved: boolean,
   reloads: number,
-): ProxyFrameState {
+): GrantState {
   if (!enabled || port === null) return { status: "idle" }
   if (!approved) return { status: "confirm", port, host }
   if (reloads === 0 && isProxyWorkerReady()) {
     const cached = cachedProxyGrant(port)
-    if (cached) return { status: "ready", port, host, src: buildProxyFrameUrl(cached, url) }
+    if (cached) return { status: "ready", port, host, grant: cached }
   }
   return { status: "loading", port, host }
 }
@@ -56,9 +60,7 @@ export function useLocalProxyFrame(
   const approved = port !== null && isProxyPortApproved(port, hostKey)
   const cached =
     enabled && port !== null && approved && reloads === 0 && isProxyWorkerReady() ? cachedProxyGrant(port) : undefined
-  const [state, setState] = useState<ProxyFrameState>(() =>
-    resolveCachedProxyState(url, enabled, port, host, approved, reloads),
-  )
+  const [state, setState] = useState<GrantState>(() => resolveCachedProxyState(enabled, port, host, approved, reloads))
 
   useEffect(() => {
     watchProxyReconnect(client)
@@ -74,7 +76,7 @@ export function useLocalProxyFrame(
       return
     }
     if (cached) {
-      setState({ status: "ready", port, host, src: buildProxyFrameUrl(cached, url) })
+      setState({ status: "ready", port, host, grant: cached })
       return
     }
     let live = true
@@ -82,7 +84,7 @@ export function useLocalProxyFrame(
     requestProxyGrant(client, port, relayed, { refresh: reloads > 0 }).then(
       (grant) => {
         if (!live) return
-        setState({ status: "ready", port, host, src: buildProxyFrameUrl(grant, url) })
+        setState({ status: "ready", port, host, grant })
       },
       (err: unknown) => {
         if (!live) return
@@ -99,7 +101,9 @@ export function useLocalProxyFrame(
     return () => {
       live = false
     }
-  }, [client, url, enabled, port, host, approved, reloads, cached])
+  }, [client, enabled, port, host, approved, reloads, cached])
 
-  return state
+  if (state.status !== "ready") return state
+  if (state.port !== port) return port === null ? { status: "idle" } : { status: "loading", port, host }
+  return { ...state, src: buildProxyFrameUrl(state.grant, url) }
 }

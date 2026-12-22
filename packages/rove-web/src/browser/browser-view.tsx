@@ -30,7 +30,7 @@ import { CookieImportButton } from "./browser-cookies-dialog.tsx"
 import { useLoopbackProbe } from "./browser-loopback-probe.ts"
 import { PickButton } from "./browser-pick.tsx"
 import { useLocalProxyFrame } from "./browser-proxy-frame.ts"
-import { type BrowserTab, browserUrl } from "./browser-tabs.ts"
+import { type BrowserTab, type FrameMove, browserUrl } from "./browser-tabs.ts"
 import {
   canFrame,
   elidePath,
@@ -44,6 +44,7 @@ import {
 } from "./browser-url.ts"
 import { hasDesktopBrowser } from "./desktop-browser.ts"
 import { useFileReader } from "./file-home.ts"
+import { useFramePlace } from "./frame-place.ts"
 import { approveProxyPort, canUseLocalProxy } from "./local-proxy-client.ts"
 import { useNativeBrowser } from "./use-native-browser.ts"
 
@@ -57,6 +58,7 @@ export function BrowserView({
   restored,
   onClose,
   onNavigate,
+  onFollow,
   onStep,
 }: {
   model: AppModel
@@ -68,6 +70,7 @@ export function BrowserView({
   restored: boolean
   onClose: () => void
   onNavigate: (url: string) => void
+  onFollow: (from: string, url: string, how: FrameMove) => void
   onStep: (at: number) => void
 }) {
   useLocale()
@@ -139,7 +142,15 @@ export function BrowserView({
     Boolean(lastFrameSrcRef.current) &&
     (pending || (verdict === "proxy" && proxy.status === "loading"))
   const framed = readyFramed || holdingPrevFrame
-  const frameSrc = readyFramed ? activeFrameSrc : lastFrameSrcRef.current
+  const { src: frameSrc, n: loads } = useFramePlace({
+    taskId,
+    tab,
+    frame,
+    src: !framed ? "" : readyFramed ? activeFrameSrc : lastFrameSrcRef.current,
+    proxied: verdict === "proxy",
+    reloads,
+    onMove: onFollow,
+  })
   const externalHref = verdict === "proxy" ? (proxy.status === "ready" ? proxy.src : null) : url || null
   const native = useNativeBrowser({
     taskId,
@@ -372,7 +383,7 @@ export function BrowserView({
           {!isNative && frameSrc && (
             <iframe
               ref={frame}
-              key={`${tab.id}#${reloads}`}
+              key={`${tab.id}#${reloads}#${loads}`}
               className={`${BROWSER_FRAME} ${iframePainted ? "opacity-100" : "opacity-0"}`}
               src={frameSrc}
               title={url}

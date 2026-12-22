@@ -9,6 +9,7 @@ import {
   browserUrl,
   closeOtherTabs,
   closeTab,
+  followFrame,
   mountedTabs,
   moveTab,
   navigate,
@@ -99,6 +100,23 @@ describe("a tab's own history", () => {
     const col = navigate(blankBrowser(), "t1", "https://a.test/")
     expect(stepTab(col, "t1", 1)).toBe(col)
     expect(stepTab(col, "t1", -1)).toBe(col)
+  })
+})
+
+describe("a page that moves on inside its frame", () => {
+  const col = navigate(navigate(blankBrowser(), "t1", "http://localhost:1/a"), "t1", "http://localhost:1/b")
+  const [A, B, C] = ["http://localhost:1/a", "http://localhost:1/b", "http://localhost:1/c"] as const
+  const shown = (next: BrowserColumn) => [next.tabs[0]?.urls, next.tabs[0]?.at] as unknown
+
+  test("a link adds an address, a rewrite replaces it, the page's own back steps back", () => {
+    expect(shown(followFrame(col, "t1", B, C, "push"))).toEqual([[A, B, C], 2])
+    expect(shown(followFrame(col, "t1", B, C, "replace"))).toEqual([[A, C], 1])
+    expect(shown(followFrame(col, "t1", B, A, "traverse"))).toEqual([[A, B], 0])
+  })
+
+  test("a report from a page the tab has already left changes nothing", () => {
+    expect(followFrame(col, "t1", A, C, "push")).toBe(col)
+    expect(followFrame(col, "t9", B, C, "push")).toBe(col)
   })
 })
 

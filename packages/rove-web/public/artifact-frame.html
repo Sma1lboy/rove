@@ -18,7 +18,7 @@ iframe.on { visibility: visible; }
   const { parent } = window
   const say = (data) => parent.postMessage({ rove: "page", ...data }, "*")
   const seed = document.getElementById("rove-page")
-  const { html, scroll } = JSON.parse(seed.textContent)
+  const { html, place } = JSON.parse(seed.textContent)
   seed.remove()
   document.currentScript.remove()
 
@@ -131,7 +131,36 @@ iframe.on { visibility: visible; }
   document.addEventListener("securitypolicyviolation", (event) => {
     if (/^(https?|wss?):/.test(event.blockedURI)) say({ blocked: event.blockedURI })
   })
-  addEventListener("scroll", () => say({ scroll: Math.round(scrollY) }), { passive: true })
+  // Mirrors src/lib/kept/scroll-hold.ts, which this page's policy keeps out of reach.
+  const boxes = new Map()
+  const boxAt = (path) => (path === "" ? document.scrollingElement : document.querySelector(path))
+  const pathOf = (el) => {
+    let path = ""
+    for (let at = el; at.parentElement; at = at.parentElement) path = ` > :nth-child(${[...at.parentElement.children].indexOf(at) + 1})${path}`
+    return `html${path}`
+  }
+  let holding = Object.keys(place).length > 0
+  let reached = false
+  const tell = () => {
+    const at = [...boxes].filter(([, el]) => el.isConnected).map(([path, el]) => [path, [Math.round(el.scrollTop), Math.round(el.scrollLeft)]])
+    say({ scroll: Math.round(scrollY), place: Object.fromEntries(at) })
+  }
+  const note = (path, el) => {
+    boxes.delete(path)
+    boxes.set(path, el)
+    for (const key of boxes.keys()) if (boxes.size > 5 && key !== "") boxes.delete(key)
+  }
+  addEventListener("scroll", ({ target }) => {
+    if (!(holding && !reached)) {
+      const page = target === document || target === document.scrollingElement
+      if (!page && target.clientWidth * target.clientHeight * 4 < innerWidth * innerHeight) return
+      const path = page ? "" : pathOf(target)
+      if (path.length <= 300) note(path, page ? document.scrollingElement : target)
+      tell()
+    }
+  }, { capture: true, passive: true })
+  for (const name of ["wheel", "touchstart", "pointerdown", "keydown"])
+    addEventListener(name, () => (holding = false), { capture: true, passive: true })
   addEventListener("click", (event) => {
     const link = event.target.closest?.("a")
     const href = link?.getAttribute("href") ?? link?.getAttribute("xlink:href")
@@ -143,9 +172,32 @@ iframe.on { visibility: visible; }
     else if (href === "#") scrollTo(0, 0)
     else location.hash = href
   })
-  const back = () => scroll && scrollTo(0, scroll)
-  document.addEventListener("DOMContentLoaded", back)
-  addEventListener("load", back)
+  const later = setTimeout
+  const placed = new Map()
+  let quietFrom = performance.now()
+  const shownFrom = quietFrom
+  const back = () => {
+    if (!holding) return
+    let all = true
+    for (const [path, [top, left]] of Object.entries(place)) {
+      const el = boxAt(path)
+      if (el?.clientHeight) {
+        const was = placed.get(path)
+        if (was?.el !== el || was.top !== el.scrollTop || was.height !== el.scrollHeight) {
+          note(path, el)
+          el.scrollTo({ top, left, behavior: "instant" })
+          placed.set(path, { el, top: el.scrollTop, height: el.scrollHeight })
+          quietFrom = performance.now()
+        }
+      }
+      if (!el || Math.abs(el.scrollTop - top) > 1) all = false
+    }
+    reached = all
+    const quiet = performance.now() - quietFrom
+    if (quiet > 10_000 || performance.now() - shownFrom > 30_000 || (quiet > 500 && all && document.readyState === "complete")) holding = false
+    else later(back, 50)
+  }
+  document.addEventListener("DOMContentLoaded", back, { once: true })
   new MutationObserver((changes) => {
     for (const { addedNodes } of changes)
       for (const node of addedNodes)
@@ -173,16 +225,16 @@ iframe.on { visibility: visible; }
 <script>
 "use strict"
 const GUARD = document.getElementById("guard").textContent
-const GUARD_HASH = "sha256-CIvdYg49jm2yZJBBy458ts5tPvtEEBWxJxcnxKOGIbk="
+const GUARD_HASH = "sha256-pNh1o5tk08Hgdy0aiMBIKR6vrCrCEwpkur1U+MAgUjY="
 const POLICY = `script-src '${GUARD_HASH}' 'unsafe-eval' blob:; require-trusted-types-for 'script'; trusted-types default`
 let inner = null
 const sandboxed = self.origin === "null"
 const served = location.origin
 const fromParent = (event) => event.source === parent && (served === "null" || event.origin === served)
 
-function show({ html, scroll, scheme }) {
+function show({ html, scroll, place, scheme }) {
   document.documentElement.style.colorScheme = scheme === "dark" ? "dark" : "light"
-  const seed = JSON.stringify({ html: String(html), scroll: Number(scroll) || 0 }).replaceAll("<", "\\u003c")
+  const seed = JSON.stringify({ html: String(html), place: place ?? (Number(scroll) ? { "": [Number(scroll), 0] } : {}) }).replaceAll("<", "\\u003c")
   const frame = document.createElement("iframe")
   frame.setAttribute("sandbox", "allow-scripts")
   frame.referrerPolicy = "no-referrer"
@@ -197,8 +249,8 @@ function show({ html, scroll, scheme }) {
   document.body.append(frame)
 }
 
-function pass({ scroll, blocked, refused }) {
-  if (typeof scroll === "number") parent.postMessage({ rove: "page", scroll }, "*")
+function pass({ scroll, place, blocked, refused }) {
+  if (typeof scroll === "number") parent.postMessage({ rove: "page", scroll, ...(place && typeof place === "object" ? { place } : {}) }, "*")
   if (typeof blocked === "string") parent.postMessage({ rove: "page", blocked: blocked.slice(0, 500) }, "*")
   if (refused === true) parent.postMessage({ rove: "page", refused }, "*")
 }
