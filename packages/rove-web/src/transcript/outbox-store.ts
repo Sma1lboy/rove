@@ -2,9 +2,12 @@ import { botTab, isBot } from "../bots/bots.ts"
 import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { createStore } from "../store.ts"
+import { createStore, useSelector } from "../store.ts"
+import { draftKey, getDraft, setDraft } from "../terminal/composer/term-drafts.ts"
+import { toast } from "../ui.ts"
 import { liveKey } from "./headless-live.ts"
 import type { Entry } from "./transcript-data.ts"
+import { showChat } from "./transcript-focus.ts"
 
 export interface Unsent {
   readonly id: number
@@ -16,6 +19,7 @@ export interface Unsent {
   readonly followUp?: string
   readonly sending?: boolean
   readonly cleared?: boolean
+  readonly wakes?: boolean
 }
 
 export interface SendReply {
@@ -38,7 +42,8 @@ export function keptOutbox(raw: string | null): { items: Held; since: [number, n
         Object.entries(kept.items).map(([key, list]) => [
           key,
           list.map((item): Unsent => {
-            if (item.hold && !item.queueId && !item.failed) return { ...item, failed: t("chatbar.notArrived") }
+            if ((item.wakes || (item.hold && !item.queueId)) && !item.failed)
+              return { ...item, failed: { unconfirmed: true } }
             if (item.waits && !item.hold && item.failed === t("chatbar.notArrived"))
               return { ...item, failed: { unconfirmed: true } }
             return item
@@ -86,7 +91,7 @@ export function sendError(err: unknown): string {
 export function landed(waiting: readonly Unsent[], from: ReadonlyMap<number, number>, entries: readonly Entry[]) {
   const last = entries.at(-1)?.index ?? -1
   return waiting.filter((item) => {
-    if (item.hold || typeof item.failed === "string") return false
+    if (item.hold || item.wakes || typeof item.failed === "string") return false
     const mark = from.get(item.id) ?? -1
     const otherConversation = mark > last
     const clear = /^\/clear\b/i.test(item.text.trim())
@@ -127,6 +132,58 @@ export async function sendNow(model: AppModel, taskId: string, tabId: string, id
   }
 }
 
+const ENGINE_UP_MS = 10_000
+const ENGINE_POLL_MS = 400
+const asleep = new Set<string>(
+  Object.entries(kept.items).flatMap(([key, items]) => (items.some((item) => item.wakes) ? [key] : [])),
+)
+const waking = createStore<Readonly<Record<string, Promise<void>>>>({})
+
+export const useWaking = (taskId: string | undefined): boolean =>
+  useSelector(
+    waking,
+    (all) => taskId !== undefined && Object.keys(all).some((key) => key.startsWith(liveKey(taskId, ""))),
+  )
+
+function wakeArchived(model: AppModel, taskId: string, tabId: string): Promise<void> | undefined {
+  const key = liveKey(taskId, tabId)
+  const going = waking.get()[key]
+  if (going) return going
+  const payload = model.tasks.get()
+  const archived = payload?.tasks.some((row) => row.id === taskId)
+    ? undefined
+    : payload?.archived?.find((row) => row.id === taskId)
+  if (archived) asleep.add(key)
+  if (!asleep.has(key)) return undefined
+  const wake = async () => {
+    if (archived) {
+      const open = model.selection.get()
+      if (open.taskId === taskId && open.tabId !== tabId) model.select(taskId, tabId)
+      if (!isBot(archived)) showChat(taskId)
+      await model.act("task.archive", { taskId, archived: false })
+    }
+    await model.client.request("term.revive", { taskId, tabId })
+    const until = Date.now() + ENGINE_UP_MS
+    while (true) {
+      await model.refreshTabsNow(taskId)
+      if (model.tabs.get()[taskId]?.find((tab) => tab.id === tabId)?.engineAlive) {
+        asleep.delete(key)
+        return
+      }
+      if (Date.now() > until) return
+      await new Promise((resolve) => setTimeout(resolve, ENGINE_POLL_MS))
+    }
+  }
+  const run = Promise.resolve()
+    .then(wake)
+    .finally(() => {
+      const { [key]: _done, ...rest } = waking.get()
+      waking.set(rest)
+    })
+  waking.set({ ...waking.get(), [key]: run })
+  return run
+}
+
 export async function deliver(
   model: AppModel,
   taskId: string,
@@ -139,12 +196,18 @@ export async function deliver(
   const id = again ?? ++ids
   shown.add(squash(prompt))
   since.set(id, tip.get(key) ?? -1)
+  const wake = wakeArchived(model, taskId, tabId)
   edit(key, (items) => [
     ...items.filter((item) => item.id !== id),
-    { id, text: prompt, ...(waits ? { waits } : {}), ...(hold ? { hold } : {}) },
+    { id, text: prompt, ...(waits ? { waits } : {}), ...(hold ? { hold } : {}), ...(wake ? { wakes: true } : {}) },
   ])
-  const fail = (failed: string) =>
-    edit(key, (items) => items.map((item) => (item.id === id ? { ...item, failed } : item)))
+  const fail = (failed: string) => {
+    if (!wake) return edit(key, (items) => items.map((item) => (item.id === id ? { ...item, failed } : item)))
+    edit(key, (items) => items.filter((item) => item.id !== id))
+    const draft = draftKey(taskId, tabId)
+    setDraft(draft, [getDraft(draft).trimEnd(), prompt].filter(Boolean).join("\n"))
+    toast(failed, "error")
+  }
   try {
     const bot = isBot(model.tasks.get()?.tasks.find((row) => row.id === taskId))
     const ask = (tab: boolean) =>
@@ -157,7 +220,12 @@ export async function deliver(
       })
     const coldStart = bot && tabId === botTab([]) && !model.tabs.get()[taskId]?.some((tab) => tab.kind === "engine")
     const cold = (err: unknown) => coldStart && err instanceof BridgeRequestError && err.code === "TAB_NOT_FOUND"
-    const request = ask(true).catch((err) => (cold(err) ? ask(false) : Promise.reject(err)))
+    const awake = () => {
+      since.set(id, tip.get(key) ?? -1)
+      edit(key, (items) => items.map((item) => (item.id === id ? { ...item, wakes: false } : item)))
+      return ask(true)
+    }
+    const request = (wake ? wake.then(awake) : ask(true)).catch((err) => (cold(err) ? ask(false) : Promise.reject(err)))
     pending.set(id, request)
     const res = await request
     if (res.followUp)

@@ -27,6 +27,7 @@ export {
   queueRead,
   sendError,
   sendNow,
+  useWaking,
 } from "./outbox-store.ts"
 
 const STUCK_MS = 4000

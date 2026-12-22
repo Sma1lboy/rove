@@ -1,0 +1,78 @@
+import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
+import type { AppModel } from "../src/model.ts"
+import { draftKey, getDraft } from "../src/terminal/composer/term-drafts.ts"
+import { deliver, keptOutbox, landed, outbox } from "../src/transcript/outbox.tsx"
+import type { Entry } from "../src/transcript/transcript-data.ts"
+
+const page = globalThis.window
+beforeAll(() => {
+  globalThis.window = { matchMedia: () => ({ matches: false }) } as unknown as typeof window
+})
+afterAll(() => {
+  globalThis.window = page
+})
+afterEach(() => outbox.set({}))
+
+function archivedModel(taskId: string, broken: Set<string>) {
+  const calls: string[] = []
+  const picked: unknown[] = []
+  let archived = true
+  let up = false
+  const request = async (op: string, args: { prompt?: string }) => {
+    calls.push(args.prompt ?? op)
+    await Promise.resolve()
+    if (broken.has(op)) throw new Error(`${op} refused`)
+    if (op === "task.archive") archived = false
+    return { delivered: true }
+  }
+  const model = {
+    tasks: { get: () => ({ tasks: [], archived: archived ? [{ id: taskId, archived: true }] : [] }) },
+    tabs: { get: () => ({ [taskId]: [{ id: "tab-1", kind: "engine", engineAlive: up }] }) },
+    act: request,
+    selection: { get: () => ({ taskId, tabId: "tab-2" }) },
+    select: (...to: unknown[]) => picked.push(to),
+    refreshTabsNow: async () => {
+      calls.push("tabs")
+      up = calls.filter((call) => call === "tabs").length > 1
+    },
+    client: { request },
+  } as unknown as AppModel
+  return { model, calls, picked }
+}
+
+test("messages to an archived session unarchive and reopen it once, wait for its engine, then go in the order typed", async () => {
+  const { model, calls } = archivedModel("a1", new Set())
+  await Promise.all([deliver(model, "a1", "tab-1", "one", false), deliver(model, "a1", "tab-1", "two", false)])
+  await deliver(model, "a1", "tab-1", "three", false)
+  expect(calls).toEqual(["task.archive", "term.revive", "tabs", "tabs", "one", "two", "three"])
+})
+
+test("a message whose session did not reopen goes back to the message box, and sending it again reopens first", async () => {
+  const broken = new Set(["term.revive"])
+  const { model, calls } = archivedModel("a2", broken)
+  const both = [deliver(model, "a2", "tab-1", "one", false), deliver(model, "a2", "tab-1", "two", false)]
+  expect((await Promise.allSettled(both)).map((sent) => sent.status)).toEqual(["rejected", "rejected"])
+  expect(outbox.get()["a2/tab-1"]).toEqual([])
+  expect(getDraft(draftKey("a2", "tab-1"))).toBe("one\ntwo")
+  broken.clear()
+  await deliver(model, "a2", "tab-1", "go on", false)
+  expect(calls).toEqual(["task.archive", "term.revive", "term.revive", "tabs", "tabs", "go on"])
+})
+
+test("while its session wakes, a message is not taken for answered, and after a reload it can be sent again", async () => {
+  const { model } = archivedModel("a3", new Set())
+  const sending = deliver(model, "a3", "tab-1", "go on", false)
+  const items = outbox.get()["a3/tab-1"] ?? []
+  const old: Entry = { index: 7, role: "assistant", at: "", text: "an old reply", tools: [] }
+  expect(landed(items, new Map([[items[0]?.id ?? 0, -1]]), [old])).toEqual([])
+  const reloaded = keptOutbox(JSON.stringify({ items: { k: items }, since: [] }))
+  expect(reloaded.items.k?.[0]?.failed).toEqual({ unconfirmed: true })
+  await sending
+  expect(landed(outbox.get()["a3/tab-1"] ?? [], new Map(), [old])).toHaveLength(1)
+})
+
+test("sending from another tab's selection moves it to the engine tab the message goes to", async () => {
+  const { model, picked } = archivedModel("a4", new Set())
+  await deliver(model, "a4", "tab-1", "go on", false)
+  expect(picked).toEqual([["a4", "tab-1"]])
+})

@@ -32,7 +32,7 @@ To undo a group, right-click its name and choose **Ungroup**.
 
 Archiving hides a session and ends its terminals. Its files, branch and conversation stay.
 
-Click a workspace name to open its **Sessions** page. **Active** has a **Select** button for archiving many at once; it skips sessions with a live terminal. **Archived** has a search box and **Unarchive**, which also brings back the session's children. For all workspaces, open **Session archive** from the command palette.
+Click a workspace name to open its **Sessions** page. **Active** has a **Select** button for archiving many at once; it skips sessions with a live terminal. **Archived** has a search box and **Unarchive**, which also brings back the session's children. For all workspaces, open **Session archive** from the command palette. Sending a message in an archived session unarchives it, reopens its agent and delivers the message.
 
 ## Change the marks
 
