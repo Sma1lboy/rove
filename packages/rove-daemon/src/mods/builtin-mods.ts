@@ -1,5 +1,6 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
-import { dirname } from "node:path"
+import { readFileSync } from "node:fs"
+import { writeTextAtomicSync } from "../daemon/infra/json-file.ts"
+import { withLockSync } from "../daemon/infra/lockfile.ts"
 import { OWNER_ONLY_FILE_MODE } from "../daemon/infra/owner-only.ts"
 import { builtinModsPath } from "./mod-paths.ts"
 
@@ -55,13 +56,14 @@ export function isBuiltinModInstalled(id: BuiltinModId, homeDir?: string): boole
 }
 
 export function setBuiltinModInstalled(id: BuiltinModId, installed: boolean, homeDir?: string): void {
-  const current = new Set(installedBuiltinMods(homeDir))
-  if (installed) current.add(id)
-  else current.delete(id)
   const path = builtinModsPath(homeDir)
-  mkdirSync(dirname(path), { recursive: true })
-  const next = BUILTIN_MOD_IDS.filter((mod) => current.has(mod))
-  writeFileSync(path, `${JSON.stringify({ installed: next }, null, 2)}\n`, { mode: OWNER_ONLY_FILE_MODE })
+  withLockSync(`${path}.lock`, () => {
+    const current = new Set(installedBuiltinMods(homeDir))
+    if (installed) current.add(id)
+    else current.delete(id)
+    const next = BUILTIN_MOD_IDS.filter((mod) => current.has(mod))
+    writeTextAtomicSync(path, `${JSON.stringify({ installed: next }, null, 2)}\n`, OWNER_ONLY_FILE_MODE)
+  })
 }
 
 export const MOD_NOT_INSTALLED = "MOD_NOT_INSTALLED"

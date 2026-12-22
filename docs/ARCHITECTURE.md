@@ -341,7 +341,8 @@ this capability refuse capped launches rather than opening without admission.
 - Mods: registry `<ROVE_HOME>/.rove/mods.json` (written under
   a lock by the CLI, TUIs and the bridge; daemon-watched); per-mod
   checkout/config/state/log under
-  `<ROVE_HOME>/.rove/mods/<id>/`. Mod paths resolve only there: the
+  `<ROVE_HOME>/.rove/mods/<id>/`. `builtin-mods.json` and each mod's
+  `config/.env` are written under a lock of their own the same way. Mod paths resolve only there: the
   daemon's start MOVES a pre-rename install across
   (`state/layout-migration.ts`), and until that move succeeds the old tree is
   not read. Commands receive `ROVE_MOD_*` variables.
