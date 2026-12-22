@@ -821,3 +821,11 @@ Run 1 (patched) exited 0, nothing past tolerance: firstFrame 416.1, boot.ready 1
 **Why no attempt.** Unchanged since 12-09: every count above floor waits on an owner call — #2897's sidebar age (12-06), the `openTask` Enter in perf-measure (12-02), the keymap unmount fix as a hand PR (12-13; `useLayoutEffect` still absent from `tui-react/lib/keymap.ts`) — or on the tombstone-burst levers judged not worth a PR (12-08 a–c).
 
 **Sandbox:** as 12-20. `git submodule update --init --recursive`; `ELECTRON_SKIP_BINARY_DOWNLOAD=1 bun install --frozen-lockfile` passed first try; `/tmp/pwshim/chromium_headless_shell-{1228,1243}` dir symlinks → `/opt/pw-browsers/chromium_headless_shell-1243`.
+
+## 2026-12-22 — notes, no attempt (main 094822a)
+
+**No regression.** Two runs, both exit 1 on the idle burst only: idle commit.sidebar/root 8, frame 8, commit.workspace 3, stateNotify 4, stateListener 15 in both (#2897's seconds-precision sidebar age plus the tab tombstones, as 12-06 to 12-21). switch commit.root 6, workspace 5, sidebar 2, overlay 3, paintRow 2.1 / 1.8 with feed 0.5 / 0.6, spawns 0; typing at floor. typing.echo 130 → 43 / 44 ✓ and boot.ready 2474 → 1125 / 951 ✓ are the fast sandbox; baseline not moved. 65 commits since dc2b398; the ones under rove/src, rove-daemon or rove-core are web/sessions features (#3804–#3826), daemon/cli perf (#3771, #3780, #3786, #3788) and refactors (#3773, #3779, #3783, #3793); none moved a TUI count. No open `perf:` issues (open issues are all `[hold]` feature requests). Tonight's history line is run 2.
+
+**Why no attempt.** Unchanged since 12-09: every count above floor waits on an owner call — #2897's sidebar age (12-06), the `openTask` Enter in perf-measure (12-02), the keymap unmount fix as a hand PR (12-13; `useLayoutEffect` still absent from `tui-react/lib/keymap.ts`) — or on the tombstone-burst levers judged not worth a PR (12-08 a–c).
+
+**Sandbox:** as 12-21. `git submodule update --init vendor/opentui`; `bun install --frozen-lockfile` passed first try; `/tmp/pwshim/chromium_headless_shell-1243` dir symlink alone is not enough, the harness launches 1228, so add `-1228` too.
