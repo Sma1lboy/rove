@@ -69,7 +69,7 @@ export const VERB_LOADERS: Readonly<Record<string, VerbLoader>> = {
   ...groupLoaders(loadCreate, ["add"]),
   send: () => import("./verb-send.ts").then((m) => m.SEND_VERB),
   ...groupLoaders(loadDrive, ["note", "note-list", "note-delete", "notify", "prompt", "engine-report", "set-active"]),
-  ...groupLoaders(loadVerify, ["verify", "outcomes", "integrate", "distill-guards"]),
+  ...groupLoaders(loadVerify, ["verify", "outcomes", "integrate"]),
   dispatch: () => import("../handlers/task/handlers-tasks.ts").then((m) => m.DISPATCH_VERB),
   interrupt: () => import("../handlers/session/handlers-interrupt.ts").then((m) => m.INTERRUPT_VERB),
   "resume-quota": () => import("../handlers/session/handlers-resume-quota.ts").then((m) => m.RESUME_QUOTA_VERB),
@@ -142,7 +142,6 @@ export const VERB_LOADERS: Readonly<Record<string, VerbLoader>> = {
   "worktree-usage": () => import("../handlers/worktree/handlers-worktree-usage.ts").then((m) => m.WORKTREE_USAGE_VERB),
   "worktree-reclaim": () =>
     import("../handlers/worktree/handlers-worktree-reclaim.ts").then((m) => m.WORKTREE_RECLAIM_VERB),
-  spotlight: () => import("../handlers/worktree/handlers-spotlight.ts").then((m) => m.SPOTLIGHT_VERB),
   ...groupLoaders(loadGithub, ["github-status", "github-login", "github-logout", "github-sync", "github-apply"]),
   "machine-update": () => import("./verbs-machine.ts").then((m) => m.MACHINE_UPDATE_VERB),
   "session-move": () => import("./verbs-machine.ts").then((m) => m.SESSION_MOVE_VERB),

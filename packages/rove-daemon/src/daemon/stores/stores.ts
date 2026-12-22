@@ -10,7 +10,6 @@ import { OpenTurns } from "../activity/open-turns.ts"
 import { initAutomationsStore } from "../automations/automation-wiring.ts"
 import type { AutomationsStore } from "../automations/automations-store.ts"
 import type { DaemonOrchestrator } from "../contracts/contracts.ts"
-import type { SpotlightController } from "../contracts/spotlight-contracts.ts"
 import { logDaemonError, logDaemonInfo } from "../infra/crash-log.ts"
 import {
   defaultDeliveriesPath,
@@ -67,7 +66,6 @@ export interface DaemonStores {
   readonly pendingStarts: PendingStartsStore
   readonly gateway: ProviderGatewayController
   readonly mcp: McpServerController
-  readonly spotlight?: SpotlightController
 }
 
 const PAGE_NOTES_TICK_MS = 60_000
@@ -169,7 +167,7 @@ async function initExternalControllers(
   runtime: DaemonRuntimeAdapter,
   homeDir: string | undefined,
   socketPath: string | undefined,
-  onSpotlightChange?: () => void,
+  onHoldChange?: () => void,
 ): Promise<{ gateway: ProviderGatewayController; mcp: McpServerController }> {
   const gateway = new ProviderGatewayController({
     loadConfig: () => runtime.loadProviderGatewayConfig?.(),
@@ -185,7 +183,7 @@ async function initExternalControllers(
     homeDir,
     log: (line) => logDaemonInfo("mcp", line),
     logError: (err) => logDaemonError("mcp", err),
-    onStateChange: onSpotlightChange,
+    onStateChange: onHoldChange,
   })
   await mcp.start()
   return { gateway, mcp }
@@ -196,7 +194,7 @@ export async function initDaemonStores(
   runtime: DaemonRuntimeAdapter,
   bus: DaemonEventBus,
   homeDir: string | undefined,
-  onSpotlightChange?: () => void,
+  onHoldChange?: () => void,
   socketPath?: string,
   hookSpool?: Pick<HookSpool, "drain">,
 ): Promise<DaemonStores> {
@@ -223,21 +221,14 @@ export async function initDaemonStores(
       .dropInterruptedExcept(taskId, new Set(state?.tabs.map((tab) => tab.id)))
       .catch((err) => logDaemonError("interrupted-tab-closed", err))
   })
-  const spotlight = runtime.createSpotlightController?.({
-    log: (line) => logDaemonInfo("spotlight", line),
-    logError: (err) => logDaemonError("spotlight", err),
-    onStateChange: onSpotlightChange,
-  })
   const recordOutcome = async (taskId: string) => {
     const task = orch.getTask(taskId)
     if (task) await core.outcomes.settleDeleted(task)
   }
   const clearTaskState = (taskId: string) =>
-    (spotlight
-      ? spotlight.stopForTask(taskId).catch((err) => logDaemonError("spotlight-stop-task", err))
-      : Promise.resolve()
-    )
-      .then(() => core.gates.withdrawTask(taskId).catch((err) => logDaemonError("gates-withdraw-task", err)))
+    core.gates
+      .withdrawTask(taskId)
+      .catch((err) => logDaemonError("gates-withdraw-task", err))
       .then(() => core.inbox.deleteTaskBestEffort(taskId))
       .finally(() => core.deliveries.deleteTaskBestEffort(taskId))
       .finally(() => recordOutcome(taskId).catch((err) => logDaemonError("task-outcomes-delete", err)))
@@ -250,7 +241,7 @@ export async function initDaemonStores(
   const automations = await initAutomationsStore(homeDir)
   const pendingStarts = new PendingStartsStore(defaultPendingStartsPath(homeDir))
   await pendingStarts.init()
-  const { gateway, mcp } = await initExternalControllers(runtime, homeDir, socketPath, onSpotlightChange)
+  const { gateway, mcp } = await initExternalControllers(runtime, homeDir, socketPath, onHoldChange)
   return {
     ...core,
     openTurns,
@@ -268,7 +259,6 @@ export async function initDaemonStores(
     pendingStarts,
     gateway,
     mcp,
-    ...(spotlight ? { spotlight } : {}),
   }
 }
 
@@ -279,5 +269,4 @@ export async function closeDaemonStores(stores: DaemonStores): Promise<void> {
   await stores.dispatches.close()
   await stores.gateway.close()
   await stores.mcp.close()
-  if (stores.spotlight) await stores.spotlight.closeAll()
 }

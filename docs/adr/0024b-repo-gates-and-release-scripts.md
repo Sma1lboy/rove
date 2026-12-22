@@ -18,15 +18,13 @@
 5. `pre-pr-wsl.mjs` runs the POSIX suites on Windows inside a WSL distro against a detached clone under `$HOME/.cache/rove-pre-pr/<name>` fetched from `refs/pre-pr/<name>` in the shared git common dir (`wslJob`, `wslScript`). A Windows worktree's `.git` file holds a Windows path Linux git cannot follow; `wslScript` avoids double quotes because `wsl.exe` re-quotes argv; `pickDistro` strips UTF-16LE null bytes from `wsl.exe -l -q` and skips `docker-desktop*` distros; and `wslJob` starts immediately without waiting for the Windows checkout's `typecheck` because WSL builds its own copy.
 6. `untaggedChangesets` skips empty changesets (`changeset --empty`) because they version no package and emit no changelog entry.
 
-### Static and coverage gates (`no-silent-catch.mjs`, `web-ui-gate.mjs`, `ui-evidence.mjs`, `coverage-gate.mjs`)
+### Static gates (`no-silent-catch.mjs`, `web-ui-gate.mjs`, `ui-evidence.mjs`)
 
 7. `no-silent-catch.mjs` (`node scripts/no-silent-catch.mjs [dir]`, covered by `test/architecture/no-silent-catch.test.ts`) blocks bare `console.error` catch handlers under `packages/rove/src/tui-react` because the TUI runs under the alternate screen where `console.error` only reaches the daemon log and makes a failed gesture look like a no-op; Biome cannot express "console.error inside a catch".
 8. `no-silent-catch.mjs` scans line-by-line for `CATCH_ARROW`, `CATCH_BARE` (`.catch(console.error)`), and single-statement block bodies after `CATCH_BLOCK_OPEN` or `CATCH_ARROW_BLOCK_OPEN` (needed because `\bcatch` misses promise `.catch((err) => {`). Multi-line arrows and multi-statement blocks are deliberately left to code review rather than adding a full parser; `sources` normalizes paths to `/` so `GRANDFATHERED` and GitHub `::error file=` annotations work on Windows.
 9. `no-silent-catch.mjs` accepts `// silent-catch-ok: <reason>` on the log line, the catch-opening line, or the line directly above it.
 10. `web-ui-gate.mjs` (`node scripts/web-ui-gate.mjs [range]`, default `origin/main...HEAD`) enforces static rules on `packages/rove-web/src/` via `check(diff, sheets)`: `tailwind.css` is the sole stylesheet and only gains `SHEET_KEEP` selectors (tokens, reset, scrollbars, xterm internals, at-rules); no typed symbol glyphs in TSX; no cleared Tailwind default type-scale classes (`text-xs`/`text-sm`/`text-base`/`text-lg`/`text-xl` — `tailwind.css` clears `--text-*`); no net-new raw `<button>`, checkbox, or `<details>` outside `src/ui/`; no arbitrary Tailwind bracket values (`ARBITRARY`), raw `<IconChevron*>`, numeric icon `size={...}`, `[&:hover]:`, `transition-all`, or bare `outline-none` outside `src/ui/`. Lines carrying `ui-ok: <reason>` are exempt.
 11. `checkPullRequest` (`ui-evidence.mjs`) fetches the pull request via `github.rest.pulls.get` instead of reading the event payload so workflow reruns after a PR description edit see the current body.
-12. `coverage-gate.mjs` (`BASE_REF=<branch> bun scripts/coverage-gate.mjs`, `ROVE_COVERAGE_MIN`, `ROVE_RENDER_COVERAGE=1`) is no longer run in CI (`docs/HARNESS.md`) but remains for manual per-touched-file checks. `SUBPROCESS_ONLY_EXCLUSIONS` exempts `rove.ts`, `launcher.ts`, and `pty-host-cmd.ts` because importing them triggers CLI/server side effects and `process.exit`, leaving them at 0% under vitest v8 even when `test/behavior/` spawns them; `isRenderTrackOnly` routes `tui-react/*.ts` files with a runtime `RENDER_VALUE_IMPORT` (ignoring `import type`) to the render track because Node vitest never imports them.
-13. `renderCoverageSummary` (`coverage-gate.mjs`) merges `RENDER_COVERAGE_DIRS` (`coverage-render`, `coverage-render-pty`) in two stages: union hit counts only across `DA:` records reporting the exact same executable line set, then take the highest percentage across differing line sets. Last-record-wins overwrote real coverage on 142 shared sources with the PTY half's thinner run, while a plain per-line union inflated denominators when two Bun processes disagreed on which lines were executable.
 
 ### Changeset, release, and postinstall helpers (`check-changeset.mjs`, `next-version.mjs`, `translate-release-notes.mjs`, `fix-node-pty-exec-bit.mjs`)
 
@@ -46,4 +44,4 @@
 
 ## Consequences
 
-`scripts/coverage-gate.mjs` stays unscheduled in CI while line-coverage floors remain retired.
+No script or CI job enforces a line-coverage floor (`docs/HARNESS.md`).
