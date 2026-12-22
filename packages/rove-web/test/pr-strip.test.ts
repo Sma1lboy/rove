@@ -13,21 +13,23 @@ describe("prActions", () => {
   })
 
   test("merge shows for an open PR whose checks passed, and for nothing less certain", () => {
-    const ready = pr({ url: "https://github.com/a/b/pull/7", headSha: "a", mergeable: "MERGEABLE" })
+    const ready = pr({ url: "https://github.com/a/b/pull/7", headSha: "a", mergeState: "CLEAN" })
     expect(prActions(task({ pr: ready }))).toEqual(["merge"])
     for (const checkState of ["pending", "none", "unknown"])
       expect(prActions(task({ pr: { ...ready, checkState } }))).toEqual([])
     expect(prActions(task({ pr: { ...ready, checkState: "failing" } }))).toEqual(["fixCI"])
-    expect(prActions(task({ pr: { ...ready, mergeable: "UNKNOWN" } }))).toEqual([])
-    expect(prActions(task({ pr: { ...ready, reviewDecision: "REVIEW_REQUIRED" } }))).toEqual([])
+    for (const mergeState of ["BLOCKED", "DRAFT", "UNKNOWN", undefined])
+      expect(prActions(task({ pr: { ...ready, mergeState } }))).toEqual([])
     expect(prActions(task({ pr: ready, prChipStale: true }))).toEqual([])
     expect(prActions(task({ pr: ready, machine: { id: "m", label: "m" } }))).toEqual([])
   })
 
   test("a merged PR is settled only when nothing here came after it", () => {
     const merged = pr({ lifecycle: "merged", headSha: "a" })
-    const at = (changes: object, over: Partial<TaskRow> = {}) =>
-      prSettled(task({ pr: merged, changes: { added: 0, deleted: 0, ...changes }, ...over }))
+    const at = (changes: object, over: Partial<TaskRow> = {}, rows: TaskRow[] = []) =>
+      prSettled(task({ pr: merged, changes: { added: 0, deleted: 0, ...changes }, ...over }), rows)
+    const parent = task({ id: "p", branch: "feature-a" })
+    expect(at({ head: "a" }, { pr: { ...merged, baseRef: "feature-a" } }, [parent])).toBe(false)
     expect(at({ head: "a" })).toBe(true)
     expect(at({ head: "b" })).toBe(false)
     expect(at({ head: "a", added: 1 })).toBe(false)

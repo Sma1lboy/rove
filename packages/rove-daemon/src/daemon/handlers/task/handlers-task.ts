@@ -3,7 +3,7 @@ import { deletionTargets, pickRepos } from "../../../task-tree.ts"
 import { coerceDispatcherGroup } from "../../../task-tree.ts"
 import type { DaemonTask, TaskDispatcher } from "../../contracts/contracts.ts"
 import { logDaemonError } from "../../infra/crash-log.ts"
-import { landPrs } from "../../pr/pr-now.ts"
+import { landPrs, prSettledInto } from "../../pr/pr-now.ts"
 import { teardownScope } from "../../pty/pty-alias.ts"
 import { serializeTask, withoutPrompt } from "../../tasks/serialize-task.ts"
 import { auditDeletionRequested } from "../../tasks/task-deletion-audit.ts"
@@ -285,7 +285,9 @@ export const TASK_HANDLERS: readonly DaemonRequestHandler[] = [
       const taskId = requireString(payload, "taskId")
       const result = await ctx.orch.landPreflight(taskId, optionalString(payload, "repo"))
       if (optionalBoolean(payload, "prs") !== true) return { result }
-      return { result: { ...result, prs: await landPrs(ctx.orch, ctx.runtime, taskId, result.landedOn) } }
+      return {
+        result: { ...result, prs: await landPrs(ctx.orch, ctx.runtime, taskId, result, prSettledInto(ctx.outcomes)) },
+      }
     },
   },
   {

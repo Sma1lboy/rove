@@ -30,7 +30,8 @@ export function mergePrFlow(model: AppModel, task: TaskRow): void {
         try {
           const res = await model.client.request<MergeReply>("pr.merge", { taskId: task.id, url, headSha })
           if (res.outcome === "failed") text = t("mergePr.failed", { ...params, detail: res.detail })
-          else if (res.outcome === "moved" || res.outcome === "notReady") text = t(`mergePr.${res.outcome}`, params)
+          else if (res.outcome === "moved" || res.outcome === "notReady")
+            toast(t(`mergePr.${res.outcome}`, params), "error")
           else if (res.outcome === "queued") toast(t("mergePr.queued", params))
           else
             toast(t("mergePr.merged", params), "info", {

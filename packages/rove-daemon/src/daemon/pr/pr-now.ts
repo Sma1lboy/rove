@@ -1,11 +1,13 @@
 import os from "node:os"
 import type { DaemonOrchestrator, DaemonTask, TaskPRStatus } from "../contracts/contracts.ts"
-import type { LandPr, PrRead } from "../contracts/land-contracts.ts"
+import type { LandPr, LandPreflightResult, PrRead } from "../contracts/land-contracts.ts"
+import { logDaemonError } from "../infra/crash-log.ts"
 import type { DaemonRuntimeAdapter } from "../runtime/runtime.ts"
+import type { TaskOutcomesStore } from "../stores/task-outcomes.ts"
 import { runGit } from "../worktree/worktree-status-runner.ts"
 import { ghText } from "./pr-failing-checks.ts"
 import { PR_VIEW_TIMEOUT_MS, makeGhPrRunners } from "./pr-gh-runner.ts"
-import { type PrViewRunner, isRepoPollable, prOpen } from "./pr-status-collector.ts"
+import { type PrSettledListener, type PrViewRunner, isRepoPollable, prOpen } from "./pr-status-collector.ts"
 
 type PrRuntime = Pick<DaemonRuntimeAdapter, "prStatus">
 
@@ -15,14 +17,22 @@ const NO_PR_POSSIBLE = new Set(["no-remote", "worktree-missing"])
 
 const runners = new WeakMap<PrRuntime["prStatus"], PrViewRunner>()
 
+const newRunner = (runtime: PrRuntime): PrViewRunner =>
+  makeGhPrRunners(runtime.prStatus.classify, runtime.prStatus.viewFields).run
+
 function runnerFor(runtime: PrRuntime): PrViewRunner {
   let run = runners.get(runtime.prStatus)
   if (!run) {
-    run = makeGhPrRunners(runtime.prStatus.classify, runtime.prStatus.viewFields).run
+    run = newRunner(runtime)
     runners.set(runtime.prStatus, run)
   }
   return run
 }
+
+export const prSettledInto =
+  (outcomes: Pick<TaskOutcomesStore, "settle"> | undefined): PrSettledListener =>
+  (taskId, justNow) =>
+    void outcomes?.settle(taskId, { justNow }).catch((err) => logDaemonError("task-outcomes-settle", err))
 
 interface RepoView {
   readonly name?: string
@@ -37,12 +47,27 @@ const reposOf = (task: DaemonTask): RepoView[] => [
   ...(task.extraRepos ?? []),
 ]
 
+async function storePr(
+  orch: DaemonOrchestrator,
+  runtime: PrRuntime,
+  taskId: string,
+  view: RepoView,
+  next: TaskPRStatus,
+  onSettled?: PrSettledListener,
+): Promise<void> {
+  const known = view.prStatus
+  if (known && known.lastError === undefined && runtime.prStatus.sameStatus(known, next)) return
+  await orch.setPRStatus(taskId, next, view.name)
+  if (!prOpen(next) && known?.lifecycle !== next.lifecycle) onSettled?.(taskId, true)
+}
+
 async function readRepoPr(
   orch: DaemonOrchestrator,
   runtime: PrRuntime,
   task: DaemonTask,
   view: RepoView,
   run: PrViewRunner,
+  onSettled?: PrSettledListener,
 ): Promise<PrRead> {
   const known = view.prStatus ?? null
   if (!isRepoPollable(task, view)) return { pr: known }
@@ -57,8 +82,7 @@ async function readRepoPr(
     return { pr: known, ...(NO_PR_POSSIBLE.has(result.error) ? {} : { unread: result.error }) }
   if (result.kind === "empty") return { pr: known }
   const next = runtime.prStatus.mapView(result.view, new Date().toISOString())
-  if (next && (known?.lastError !== undefined || !runtime.prStatus.sameStatus(known, next)))
-    await orch.setPRStatus(task.id, next, view.name)
+  if (next) await storePr(orch, runtime, task.id, view, next, onSettled)
   return { pr: next ?? known }
 }
 
@@ -66,24 +90,20 @@ export async function readPrNow(
   orch: DaemonOrchestrator,
   runtime: PrRuntime,
   taskId: string,
+  onSettled?: PrSettledListener,
   run: PrViewRunner = runnerFor(runtime),
 ): Promise<PrRead> {
   const task = orch.getTask(taskId)
-  const [view] = task ? reposOf(task) : []
-  return task && view ? readRepoPr(orch, runtime, task, view, run) : { pr: null }
+  if (!task) return { pr: null }
+  const reads = await Promise.all(reposOf(task).map((view) => readRepoPr(orch, runtime, task, view, run, onSettled)))
+  return reads.find((read) => read.pr) ?? reads.find((read) => read.unread) ?? { pr: null }
 }
 
-async function commitsSince(
-  view: RepoView,
-  headSha: string | undefined,
-  landedOn: string,
-): Promise<number | undefined> {
-  if (!headSha || !view.worktreePath || !landedOn) return undefined
-  const args = ["rev-list", "--count", "HEAD", `^${headSha}`, `^${landedOn}`]
-  const count = Number.parseInt(
-    (await runGit(view.worktreePath, args, AbortSignal.timeout(PR_NOW_TIMEOUT_MS))) ?? "",
-    10,
-  )
+async function commitsSince(view: RepoView, pr: TaskPRStatus, landedOn: string | undefined) {
+  if (!pr.headSha || !view.worktreePath || !landedOn || pr.baseRef !== landedOn) return undefined
+  const args = ["rev-list", "--count", "HEAD", "--not", pr.headSha, landedOn, `--remotes=*/${landedOn}`]
+  const out = await runGit(view.worktreePath, args, AbortSignal.timeout(PR_NOW_TIMEOUT_MS))
+  const count = Number.parseInt(out ?? "", 10)
   return Number.isInteger(count) ? count : undefined
 }
 
@@ -91,21 +111,37 @@ export async function landPrs(
   orch: DaemonOrchestrator,
   runtime: PrRuntime,
   taskId: string,
-  landedOn: string,
-  run: PrViewRunner = runnerFor(runtime),
+  preflight: Pick<LandPreflightResult, "landedOn" | "repos">,
+  onSettled?: PrSettledListener,
+  run: PrViewRunner = newRunner(runtime),
 ): Promise<LandPr[]> {
   const task = orch.getTask(taskId)
   if (!task) return []
+  const { repos = [] } = preflight
+  const extras = new Set((task.extraRepos ?? []).map((extra) => extra.name))
+  const views = reposOf(task).map((view) => ({
+    view,
+    probe: repos.find((row) => (view.name ? row.name === view.name : !extras.has(row.name))),
+  }))
   const rows = await Promise.all(
-    reposOf(task).map(async (view): Promise<LandPr | null> => {
-      const { pr, unread } = await readRepoPr(orch, runtime, task, view, run)
-      if (pr?.lifecycle === "merged") {
-        const newCommits = await commitsSince(view, pr.headSha, landedOn)
-        return { state: "merged", number: pr.number, ...(newCommits === undefined ? {} : { newCommits }) }
-      }
-      if (pr && prOpen(pr)) return { state: "open", number: pr.number }
-      return unread ? { state: "unread", reason: unread } : null
-    }),
+    views
+      .filter(({ probe }) => repos.length === 0 || probe)
+      .map(async ({ view, probe }): Promise<LandPr | null> => {
+        const { pr, unread } = await readRepoPr(orch, runtime, task, view, run, onSettled)
+        const repo = repos.length > 1 && probe ? { repo: probe.name } : {}
+        if (pr?.lifecycle === "merged") {
+          const newCommits = await commitsSince(view, pr, (probe ?? preflight).landedOn)
+          return {
+            ...repo,
+            state: "merged",
+            number: pr.number,
+            base: pr.baseRef,
+            ...(newCommits === undefined ? {} : { newCommits }),
+          }
+        }
+        if (pr && prOpen(pr)) return { ...repo, state: "open", number: pr.number }
+        return unread ? { ...repo, state: "unread", reason: unread } : null
+      }),
   )
   return rows.filter((row): row is LandPr => row !== null)
 }
@@ -114,12 +150,21 @@ export type PrMergeResult =
   | { readonly outcome: "merged" | "queued" | "moved" | "notReady" }
   | { readonly outcome: "failed"; readonly detail: string }
 
+function parsed(stdout: string): unknown {
+  try {
+    return JSON.parse(stdout)
+  } catch {
+    return null
+  }
+}
+
 const METHOD_FLAGS: Readonly<Record<string, string>> = { MERGE: "--merge", SQUASH: "--squash", REBASE: "--rebase" }
 
 export async function mergePr(
   orch: DaemonOrchestrator,
   runtime: PrRuntime,
   opts: { readonly taskId: string; readonly url: string; readonly headSha: string },
+  onSettled?: PrSettledListener,
   gh: typeof ghText = ghText,
 ): Promise<PrMergeResult> {
   const task = orch.getTask(opts.taskId)
@@ -132,16 +177,17 @@ export async function mergePr(
       PR_VIEW_TIMEOUT_MS,
     )
     if (!res.ok) return res.detail
-    const pr = runtime.prStatus.mapView(JSON.parse(res.stdout), new Date().toISOString())
+    const pr = runtime.prStatus.mapView(parsed(res.stdout), new Date().toISOString())
     if (!pr) return "gh returned no pull request"
-    await orch.setPRStatus(opts.taskId, pr, repo.name)
+    await storePr(orch, runtime, opts.taskId, repo, pr, onSettled)
     return pr
   }
   const before = await read()
   if (typeof before === "string") return { outcome: "failed", detail: before }
   if (before.lifecycle === "merged") return { outcome: "merged" }
   if (before.headSha !== opts.headSha) return { outcome: "moved" }
-  if (!prOpen(before) || before.checkState !== "passing") return { outcome: "notReady" }
+  if (!prOpen(before) || before.checkState !== "passing" || before.mergeState !== "CLEAN")
+    return { outcome: "notReady" }
   const slug = opts.url.replace(/^https?:\/\//, "").replace(/\/pull\/\d+$/, "")
   const settings = await gh(
     ["repo", "view", slug, "--json", "viewerDefaultMergeMethod"],
@@ -150,7 +196,9 @@ export async function mergePr(
   )
   if (!settings.ok) return { outcome: "failed", detail: settings.detail }
   const method =
-    METHOD_FLAGS[(JSON.parse(settings.stdout) as { viewerDefaultMergeMethod?: string }).viewerDefaultMergeMethod ?? ""]
+    METHOD_FLAGS[
+      (parsed(settings.stdout) as { viewerDefaultMergeMethod?: string } | null)?.viewerDefaultMergeMethod ?? ""
+    ]
   if (!method) return { outcome: "failed", detail: "gh did not say how this repository merges pull requests" }
   const merged = await gh(
     ["pr", "merge", opts.url, method, "--match-head-commit", opts.headSha],

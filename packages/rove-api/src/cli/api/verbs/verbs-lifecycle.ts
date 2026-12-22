@@ -21,7 +21,7 @@ export const LIFECYCLE_VERBS: readonly VerbSpec[] = [
         name: "dry-run",
         type: "bool",
         description:
-          "Report whether the land would proceed, and write nothing. Returns { branch, landedOn, ahead?, baseDirty?, landed?, refusal?, dirtyFiles?, baseDir } — `landedOn` is the base checkout's CURRENT branch (the merge destination), `ahead` the commits that would land, `landed` true when the branch was already merged there and has nothing new, and `refusal` one of DETACHED_HEAD, UNREADABLE_BASE, UNBORN_BASE, SAME_BRANCH, MAIN_CHECKOUT_DIRTY, MISSING_REF, EMPTY_BRANCH, EMPTY_BRANCH_DIRTY_WORKTREE when the land would be refused. Ignores --strategy/--delete-branch/--remove-worktree.",
+          "Report whether the land would proceed, and write nothing. Returns { branch, landedOn, ahead?, baseDirty?, landed?, refusal?, dirtyFiles?, baseDir, prs } — `landedOn` is the base checkout's CURRENT branch (the merge destination), `ahead` the commits that would land, `landed` true when the branch was already merged there and has nothing new, and `refusal` one of DETACHED_HEAD, UNREADABLE_BASE, UNBORN_BASE, SAME_BRANCH, MAIN_CHECKOUT_DIRTY, MISSING_REF, EMPTY_BRANCH, EMPTY_BRANCH_DIRTY_WORKTREE when the land would be refused. `prs` lists each pull request GitHub has for the branch as { state: open | merged | unread, number?, base?, newCommits? }; landing does not close an open one. Ignores --strategy/--delete-branch/--remove-worktree.",
       },
       {
         name: "strategy",

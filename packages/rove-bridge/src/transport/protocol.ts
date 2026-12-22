@@ -134,6 +134,7 @@ export interface TaskRowPr {
   readonly checkState: string
   readonly reviewDecision?: string
   readonly mergeable?: string
+  readonly mergeState?: string
   readonly baseRef?: string
   readonly headSha?: string
 }

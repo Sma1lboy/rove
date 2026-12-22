@@ -16,6 +16,7 @@ const view = (over: object = {}) => ({
   state: "OPEN",
   baseRefName: "main",
   headRefOid: HEAD,
+  mergeStateStatus: "CLEAN",
   statusCheckRollup: [{ status: "COMPLETED", conclusion: "SUCCESS" }],
   ...over,
 })
@@ -36,14 +37,14 @@ const answers = (result: PrViewResult) => async () => result
 describe("readPrNow", () => {
   test("a pull request the poller has not seen yet is found and stored", async () => {
     const { orch, writes } = orchWith()
-    const read = await readPrNow(orch, daemonRuntime, "t", answers({ kind: "pr", view: view() }))
+    const read = await readPrNow(orch, daemonRuntime, "t", undefined, answers({ kind: "pr", view: view() }))
     expect(read.pr).toMatchObject({ number: 7, lifecycle: "open" })
     expect(writes).toHaveLength(1)
   })
 
   test("no pull request, no remote and no answer are three different replies", async () => {
     const { orch } = orchWith()
-    const read = (result: PrViewResult) => readPrNow(orch, daemonRuntime, "t", answers(result))
+    const read = (result: PrViewResult) => readPrNow(orch, daemonRuntime, "t", undefined, answers(result))
     expect(await read({ kind: "empty" })).toEqual({ pr: null })
     expect(await read({ kind: "error", error: "no-remote" })).toEqual({ pr: null })
     expect(await read({ kind: "error", error: "auth" })).toEqual({ pr: null, unread: "auth" })
@@ -70,12 +71,16 @@ describe("landPrs", () => {
   test("a merged pull request says how many commits came after it, and nothing when its head is unknown here", async () => {
     const head = commit("one")
     const { orch } = orchWith(undefined, dir)
-    const notes = (headRefOid: string) =>
-      landPrs(orch, daemonRuntime, "t", "main", answers({ kind: "pr", view: view({ state: "MERGED", headRefOid }) }))
-    expect(await notes(head)).toEqual([{ state: "merged", number: 7, newCommits: 0 }])
+    const notes = (headRefOid: string, baseRefName = "main") => {
+      const merged = view({ state: "MERGED", headRefOid, baseRefName })
+      return landPrs(orch, daemonRuntime, "t", { landedOn: "main" }, undefined, answers({ kind: "pr", view: merged }))
+    }
+    const note = { state: "merged", number: 7, base: "main" }
+    expect(await notes(head)).toEqual([{ ...note, newCommits: 0 }])
     commit("two")
-    expect(await notes(head)).toEqual([{ state: "merged", number: 7, newCommits: 1 }])
-    expect(await notes(HEAD)).toEqual([{ state: "merged", number: 7 }])
+    expect(await notes(head)).toEqual([{ ...note, newCommits: 1 }])
+    expect(await notes(HEAD)).toEqual([note])
+    expect(await notes(head, "feature-a")).toEqual([{ ...note, base: "feature-a" }])
   })
 })
 
@@ -94,12 +99,16 @@ describe("mergePr", () => {
     }
     return { run, merges: () => calls.filter((args) => args[1] === "merge") }
   }
-  const merge = (fake: ReturnType<typeof gh>, url = URL) =>
-    mergePr(orchWith(known()).orch, daemonRuntime, { taskId: "t", url, headSha: HEAD }, fake.run)
+  const settled: string[] = []
+  const merge = (fake: ReturnType<typeof gh>, url = URL) => {
+    const pr = { taskId: "t", url, headSha: HEAD }
+    return mergePr(orchWith(known()).orch, daemonRuntime, pr, (id) => void settled.push(id), fake.run)
+  }
 
   test("it merges only the commit the person saw, the way the repository merges", async () => {
     const fake = gh({})
     expect(await merge(fake)).toEqual({ outcome: "merged" })
+    expect(settled).toEqual(["t"])
     expect(fake.merges()).toEqual([["pr", "merge", URL, "--squash", "--match-head-commit", HEAD]])
   })
 
@@ -107,6 +116,7 @@ describe("mergePr", () => {
     ["a newer commit", { headRefOid: "b".repeat(40) }, "moved"],
     ["a check still running", { statusCheckRollup: [{ status: "IN_PROGRESS" }] }, "notReady"],
     ["no checks at all", { statusCheckRollup: [] }, "notReady"],
+    ["a rule that still blocks it", { mergeStateStatus: "BLOCKED" }, "notReady"],
     ["a closed pull request", { state: "CLOSED" }, "notReady"],
   ])("%s merges nothing", async (_name, before, outcome) => {
     const fake = gh(before)

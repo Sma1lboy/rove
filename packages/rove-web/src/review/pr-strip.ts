@@ -19,11 +19,15 @@ export function headDiffers(task: TaskRow): boolean {
   return !!head && !!task.pr?.headSha && head !== task.pr.headSha
 }
 
-export function prSettled(task: TaskRow): boolean {
+export function prSettled(task: TaskRow, rows: readonly TaskRow[]): boolean {
   const changes = task.changes
   if (task.pr?.lifecycle !== "merged" || !task.pr.headSha || task.extraRepoCount) return false
   if (!changes || !("added" in changes) || changes.added + changes.deleted > 0) return false
-  return changes.head === task.pr.headSha
+  const base = task.pr.baseRef
+  return (
+    changes.head === task.pr.headSha &&
+    !rows.some((row) => row.kind === "task" && row.repo === task.repo && row.branch === base)
+  )
 }
 
 export const asksForPr = (task: TaskRow): boolean => !task.pr && ownsWorktree(task) && !task.sessionPrs?.length
@@ -34,8 +38,7 @@ export function prActions(task: TaskRow, prRead = true): readonly PrAction[] {
 
 function canMerge(task: TaskRow, pr: TaskRowPr): boolean {
   if (task.machine || task.archived || task.prChipStale || !pr.url || !pr.headSha) return false
-  if ((pr.reviewDecision ?? "").toUpperCase() === "REVIEW_REQUIRED") return false
-  return pr.checkState === "passing" && (pr.mergeable ?? "").toUpperCase() === "MERGEABLE"
+  return pr.checkState === "passing" && pr.mergeState === "CLEAN"
 }
 
 function prStateActions(task: TaskRow, prRead: boolean): readonly PrAction[] {

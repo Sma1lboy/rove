@@ -220,7 +220,11 @@ export async function land(ctx: VerbContext): Promise<unknown> {
   const taskId = ctx.args.require("task-id")
   const repo = ctx.args.str("repo")
   if (ctx.args.bool("dry-run") === true) {
-    const res = await daemon.request<{ result: unknown }>("task.landPreflight", { taskId, ...(repo ? { repo } : {}) })
+    const res = await daemon.request<{ result: unknown }>("task.landPreflight", {
+      taskId,
+      prs: true,
+      ...(repo ? { repo } : {}),
+    })
     return res.result
   }
   const verification = ctx.args.bool("verify")

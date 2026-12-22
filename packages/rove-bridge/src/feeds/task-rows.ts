@@ -107,6 +107,7 @@ function rowPr(pr: TaskPRStatus): TaskRowPr {
     checkState: pr.checkState,
     ...(pr.reviewDecision ? { reviewDecision: pr.reviewDecision } : {}),
     ...(pr.mergeable ? { mergeable: pr.mergeable } : {}),
+    ...(pr.mergeState ? { mergeState: pr.mergeState } : {}),
     ...(pr.baseRef ? { baseRef: pr.baseRef } : {}),
     ...(pr.headSha ? { headSha: pr.headSha } : {}),
   }

@@ -406,7 +406,7 @@ function gitAndTailMenuItems(model: AppModel, task: TaskRow, local: boolean): Me
         ),
     })
   }
-  if (task.kind === "task" && task.branch && !prSettled(task)) {
+  if (task.kind === "task" && task.branch && !prSettled(task, model.tasks.get()?.tasks ?? [])) {
     items.push({ label: tc("tasks", "menu.land"), section: "git", run: () => void landFlow(model, task) })
   }
   const copies: MenuItem[] = [{ label: t("menu.copyWhat.id"), run: () => void copy(task.id, t("menu.what.id")) }]

@@ -21,9 +21,10 @@ export const en = {
     body: "All checks passed. This merges the pull request on GitHub at commit {head}, the way this repository merges by default. Nothing is merged if the PR has changed since.",
     localWork: "This worktree has work that is not in the PR. It will not be merged.",
     merged: "Merged PR #{number} into {base}.",
-    queued: "GitHub accepted PR #{number} but has not merged it yet. It may be in the merge queue.",
+    queued:
+      "GitHub accepted the merge of PR #{number}, but it does not show as merged yet. It may be in the merge queue.",
     moved: "PR #{number} has new commits, so nothing was merged. Look at them, then merge again.",
-    notReady: "PR #{number} is no longer open with all checks passing, so nothing was merged.",
+    notReady: "PR #{number} is not ready to merge any more, so nothing was merged. Its checks and rules are on GitHub.",
     failed: "PR #{number} was not merged: {detail}",
   },
 }
@@ -51,9 +52,9 @@ export const zh: typeof en = {
     body: "检查已全部通过。会在 GitHub 上按这个仓库的默认方式合并提交 {head}。PR 如果在这之后有变化，就什么都不合。",
     localWork: "这个 worktree 里有不在 PR 里的改动，它们不会被合并。",
     merged: "已把 PR #{number} 合并进 {base}。",
-    queued: "GitHub 已接受 PR #{number}，但还没有合并，可能在合并队列里。",
+    queued: "GitHub 已接受合并 PR #{number}，但还没显示为已合并，可能在合并队列里。",
     moved: "PR #{number} 有新提交，什么都没有合。看过之后再合并一次。",
-    notReady: "PR #{number} 已不是「开着且检查全过」的状态，什么都没有合。",
+    notReady: "PR #{number} 现在不能合并了，什么都没有合。检查和规则的情况在 GitHub 上。",
     failed: "PR #{number} 没有合并：{detail}",
   },
 }

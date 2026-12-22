@@ -1,3 +1,7 @@
+import type { LandPr } from "@sma1lboy/rove-daemon/daemon/contracts/land-contracts.ts"
+
+export type { LandPr }
+
 type Translate = (key: string, params?: Record<string, string | number>) => string
 
 const NAMED_FILES = 6
@@ -27,19 +31,13 @@ const UNREAD: Readonly<Record<string, string>> = {
   auth: "worktrees.land.prUnreadAuth",
 }
 
-export interface LandPrNote {
-  readonly state: "open" | "merged" | "unread"
-  readonly number?: number
-  readonly newCommits?: number
-  readonly reason?: string
-}
-
-export function landPrText(t: Translate, pr: LandPrNote): string {
+function landPrText(t: Translate, pr: LandPr): string {
   const number = pr.number ?? "?"
+  if (pr.repo) return `${pr.repo}: ${landPrText(t, { ...pr, repo: undefined })}`
   if (pr.state === "open") return t("worktrees.land.prOpen", { number })
   if (pr.state === "unread") return t(UNREAD[pr.reason ?? ""] ?? "worktrees.land.prUnread")
   return pr.newCommits === undefined
-    ? t("worktrees.land.prMerged", { number })
+    ? t("worktrees.land.prMerged", { number, base: pr.base ?? "?" })
     : t("worktrees.land.prMergedSince", { number, count: pr.newCommits })
 }
 
@@ -47,7 +45,7 @@ type LandingRepo = Landing & { readonly name: string; readonly status: string }
 
 export function landConfirmText(
   t: Translate,
-  pf: Landing & { readonly repos?: readonly LandingRepo[]; readonly prs?: readonly LandPrNote[] },
+  pf: Landing & { readonly repos?: readonly LandingRepo[]; readonly prs?: readonly LandPr[] },
   branch: string,
 ): string {
   return [mergeText(t, pf, branch), ...(pf.prs ?? []).map((pr) => landPrText(t, pr))].join("\n\n")

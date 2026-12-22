@@ -8,6 +8,8 @@ export interface PrRead {
 export interface LandPr {
   readonly state: "open" | "merged" | "unread"
   readonly number?: number
+  readonly repo?: string
+  readonly base?: string
   readonly newCommits?: number
   readonly reason?: string
 }

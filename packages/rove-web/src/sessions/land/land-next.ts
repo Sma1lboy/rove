@@ -1,4 +1,4 @@
-import { type LandPrNote, landFiles, landRefusalText } from "@sma1lboy/rove-core/lib/pure/land-refusal.ts"
+import { type LandPr, landFiles, landRefusalText } from "@sma1lboy/rove-core/lib/pure/land-refusal.ts"
 import { t } from "../../i18n/index.ts"
 import { tc } from "../../shell/tui-copy.ts"
 
@@ -13,7 +13,7 @@ export interface LandPreflight {
   readonly dirtyFiles?: readonly string[]
   readonly conflicts?: readonly string[]
   readonly repos?: readonly { readonly name: string; readonly status: string; readonly landedOn: string }[]
-  readonly prs?: readonly LandPrNote[]
+  readonly prs?: readonly LandPr[]
   readonly keeps?: { readonly why: "uncommitted" | "ignored" | "shared"; readonly files?: readonly string[] }
 }
 

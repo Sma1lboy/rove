@@ -35,11 +35,15 @@ function act(model: AppModel, task: TaskRow, action: PrAction): Promise<void> {
 export function PrStrip({ model, task }: { model: AppModel; task: TaskRow }) {
   const [busyAction, setBusyAction] = useState<PrAction | null>(null)
   const asks = asksForPr(task)
-  const read = useRemembered<{ readonly pr: unknown }>(model, "pr.check", asks ? { taskId: task.id } : null, {
-    poll: PR_READ_MS,
-    cue: task.branch,
-  })
-  const prRead = read.failed || (read.value !== undefined && !read.value.pr)
+  const read = useRemembered<{ readonly pr: unknown }>(
+    model,
+    "pr.check",
+    asks ? { taskId: task.id, branch: task.branch } : null,
+    {
+      poll: PR_READ_MS,
+    },
+  )
+  const prRead = read.failed || (read.value !== undefined && !read.stale && !read.value.pr)
   const actions = prActions(task, prRead)
   const reading = asks && !prRead
   if (actions.length === 0 && !reading) return null
