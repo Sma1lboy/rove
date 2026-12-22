@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { withCodeThere } from "../src/feeds/far/code.ts"
+import { codeHome, linkedCheckouts, withCodeThere } from "../src/feeds/far/code.ts"
 import { createBridgeApi } from "../src/ops/api.ts"
 import { prChecksOps } from "../src/ops/git/pr-checks.ts"
 import { taskOps } from "../src/ops/tasks/taskops.ts"
@@ -76,11 +76,12 @@ test("Create PR, renaming the branch and the list of checks read the branch over
 test("the row shows the branch, changes and PR from there, and cannot finish while that computer is away", () => {
   const row = { id: "link", kind: "dir", branch: "", pr: null } as never
   const tasks = [{ id: "link", workspace: { backend: "remote", machine: "mac", path: PATH } }] as never
-  const checkout = (stale: boolean, workspace = PATH) =>
+  const checkout = (stale: boolean, workspace = PATH, owns = true) =>
     [
       {
         id: "code",
         branch: "feat",
+        ownsBranch: owns,
         workspace,
         machine: { id: "mac", label: "mac", ...(stale ? { stale } : {}) },
         changes: { added: 1, deleted: 0 },
@@ -97,5 +98,19 @@ test("the row shows the branch, changes and PR from there, and cannot finish whi
     changes: { added: 1 },
   })
   expect(withCodeThere([row], tasks, checkout(true))[0]?.ownsBranch).toBe(false)
+  expect(withCodeThere([row], tasks, checkout(false, PATH, false))[0]?.ownsBranch).toBe(false)
   expect(withCodeThere([row], tasks, checkout(false, "/other"))[0]).toBe(row)
+})
+
+test("a session that lost the link to its files is refused, never treated as local", () => {
+  const lost = { id: "link", title: "x", worktreePath: "/nowhere", workspace: { backend: "remote" } } as never
+  expect(() => codeHome(lost)).toThrow("nothing was done")
+  expect(codeHome({ id: "near", worktreePath: "/w" } as never)).toBeUndefined()
+})
+
+test("the record there is found whether or not that computer lists it", () => {
+  const tasks = [{ id: "link", workspace: { backend: "remote", machine: "mac", path: PATH } }] as never
+  const code = { id: "code", worktreePath: PATH }
+  const helper = { id: "helper", worktreePath: PATH, sharesWorkspaceOf: "code" }
+  expect(linkedCheckouts(tasks, [helper, code, { id: "other", worktreePath: "/o" }] as never)).toEqual([code] as never)
 })

@@ -227,7 +227,7 @@ export function ChecksSection({ model, task }: { model: AppModel; task: TaskRow 
   return (
     <div onKeyDown={(e) => e.stopPropagation()}>
       <Checks model={model} task={task} />
-      <AutoFixLine model={model} task={task} />
+      {!task.workspaceOn && <AutoFixLine model={model} task={task} />}
     </div>
   )
 }

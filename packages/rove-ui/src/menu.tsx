@@ -75,7 +75,10 @@ function MenuRow(props: {
           <Mark is="check" />
         </span>
       ) : (
-        item.key && <span className={menuKeyClass({ selected: props.selected, danger: item.danger })}>{item.key}</span>
+        item.key &&
+        !item.unavailable && (
+          <span className={menuKeyClass({ selected: props.selected, danger: item.danger })}>{item.key}</span>
+        )
       )}
     </button>
   )

@@ -135,11 +135,11 @@ export const ACTIONS: readonly PrefixAction[] = [
     id: "files.syncBase",
     live: (m) => {
       const task = aimedTask(m)
-      return !!task && ownsCode(task)
+      return !!task && ownsCode(task) && !!task.branch
     },
     run: (model) => {
       const task = aimedTask(model)
-      if (task) void syncBaseFlow(model, task.id)
+      if (task && ownsCode(task) && task.branch) void syncBaseFlow(model, task.id)
     },
   },
   {

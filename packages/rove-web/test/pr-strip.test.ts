@@ -23,6 +23,9 @@ describe("prActions", () => {
     expect(prActions(task({ pr: ready, prChipStale: true }))).toEqual([])
     expect(prActions(task({ pr: ready, machine: { id: "m", label: "m" } }))).toEqual(["merge"])
     expect(prActions(task({ pr: ready, machine: { id: "m", label: "m", stale: true } }))).toEqual([])
+    const linked = { kind: "dir", workspaceOn: "m", pr: ready } as const
+    expect(prActions(task({ ...linked, ownsBranch: true }))).toEqual(["merge"])
+    expect(prActions(task({ ...linked, ownsBranch: false }))).toEqual([])
   })
 
   test("a merged PR is settled only when nothing here came after it", () => {

@@ -1,12 +1,25 @@
 import { readRemoteWorkspace } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { CodeHome } from "../../ops/types.ts"
-import type { TaskRow } from "../../transport/protocol.ts"
+import { BridgeError, type TaskRow } from "../../transport/protocol.ts"
 
 export function codeHome(task: SerializedTask | undefined): CodeHome | undefined {
-  if (task?.workspace?.backend !== "remote" || !task.worktreePath) return undefined
-  const link = readRemoteWorkspace(task.worktreePath)
-  return link ? { machine: link.machine, taskId: link.taskId } : undefined
+  if (task?.workspace?.backend !== "remote") return undefined
+  const link = task.worktreePath ? readRemoteWorkspace(task.worktreePath) : null
+  if (!link)
+    throw new BridgeError(
+      "NO_WORKTREE",
+      `Rove cannot tell which computer has the files of "${task.title}", so nothing was done`,
+    )
+  return { machine: link.machine, taskId: link.taskId }
+}
+
+export function linkedCheckouts(
+  tasks: readonly SerializedTask[],
+  remoteTasks: readonly SerializedTask[],
+): SerializedTask[] {
+  const paths = new Set(tasks.flatMap((task) => (task.workspace?.machine ? [task.workspace.path] : [])))
+  return remoteTasks.filter((task) => !task.sharesWorkspaceOf && paths.has(task.worktreePath))
 }
 
 const place = (machine: string | undefined, path: string | undefined) => JSON.stringify([machine, path])
@@ -26,7 +39,7 @@ export function withCodeThere(
     return {
       ...row,
       branch: code.branch,
-      ownsBranch: !code.machine?.stale,
+      ownsBranch: code.ownsBranch === true && !code.machine?.stale,
       ...(code.baseRef ? { baseRef: code.baseRef } : {}),
       ...(code.changes ? { changes: code.changes } : {}),
       ...(code.pr ? { pr: code.pr, prChip: code.prChip, prChipStale: code.prChipStale } : {}),
