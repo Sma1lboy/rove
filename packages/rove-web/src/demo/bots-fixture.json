@@ -895,6 +895,32 @@
     },
     "output.read": {
       "$by": "taskId",
+      "T-OLD": {
+        "source": "history",
+        "vendor": "claude",
+        "running": false,
+        "history": {
+          "totalMessages": 2,
+          "limited": false,
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": { "$ago_min": 4320 },
+              "blocks": [{ "type": "text", "text": "Try the ledger as an append-only table and tell me what breaks." }]
+            },
+            {
+              "role": "assistant",
+              "timestamp": { "$ago_min": 4310 },
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "Refunds break: they still update rows in place. The spike is on this branch, with the failing cases listed in the test file."
+                }
+              ]
+            }
+          ]
+        }
+      },
       "B-W1": {
         "source": "history",
         "vendor": "claude",

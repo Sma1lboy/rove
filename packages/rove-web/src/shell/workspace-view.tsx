@@ -33,6 +33,7 @@ import { packageView } from "../theme-package/package-view.ts"
 import { PhoneSlot, ShellData, usePackageDraws } from "../theme-package/phone-slots.tsx"
 import { themePackageStore, useActiveThemePackage } from "../theme-package/runtime.ts"
 import { chatSidebar, useChatMode } from "../transcript/chat-mode.ts"
+import { useWaking } from "../transcript/outbox-store.ts"
 import { useChatReadable } from "../transcript/screen-chat.ts"
 import {
   type NewSessionStart,
@@ -129,6 +130,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
   const settingsOpen = useStore(settingsAt)
   const settingsOn = settingsOpen !== null && !narrow
   const taskInk = useTaskColor(task?.id)
+  const waking = useWaking(task?.id)
   const composing = useStore(newSession)
   const preparing = useSlowSetup(useStore(model.preparing))
   const starting = useStore(model.opening).has(task?.id ?? "")
@@ -245,7 +247,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
   const blank = !narrow && !task && !remoteTask && !!payload && payload.tasks.length + remote.length > 0
   const seed = composing ?? (blank ? NO_FOLDER : null)
   if (seed) return sourceId(seed) || composerKept ? null : <ComposerPane model={model} narrow={narrow} seed={seed} />
-  if (task?.archived) {
+  if (task && (task.archived || waking)) {
     return (
       <main key="archived" data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
         {narrow && (

@@ -15,7 +15,7 @@ import {
   typingGoesToComposer,
 } from "../../keys/esc-interrupt.ts"
 import { isTouch } from "../../keys/key-hints.ts"
-import type { AppModel } from "../../model.ts"
+import { type AppModel, selectedRow } from "../../model.ts"
 import { useLinkBadges } from "../../review/link-badges.tsx"
 import { useStore } from "../../store.ts"
 import { AttachPicker, AttachmentThumbs, useAttachments, useFileDrop, withRefs } from "../../transcript/attachments.tsx"
@@ -72,7 +72,7 @@ export function TermComposer({
   terminal?: TermHandle | null
 }) {
   const payload = useStore(model.tasks)
-  const task = payload?.tasks.find((row) => row.id === taskId)
+  const task = selectedRow(payload, taskId)
   const local = task !== undefined
   const key = draftKey(taskId, tabId)
   const readDraft = () => getDraft(key)
@@ -326,7 +326,7 @@ export function TermComposer({
               start: <ModeChip model={model} task={task} tabId={tabId} />,
               end: (
                 <>
-                  <EngineChips model={model} task={task} tabId={tabId} />
+                  {!task.archived && <EngineChips model={model} task={task} tabId={tabId} />}
                   {!voiceFirst && (
                     <DictationButton {...talk} look={chatMic} face={(state) => <MicFace state={state} />} />
                   )}

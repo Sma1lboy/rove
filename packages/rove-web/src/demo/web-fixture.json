@@ -4047,6 +4047,20 @@
   },
   "task.tabs": {
     "$by": "taskId",
+    "T-OLD": {
+      "tabs": [
+        {
+          "id": "tab-1",
+          "kind": "engine",
+          "title": "claude",
+          "engineName": "Claude",
+          "alive": false,
+          "engineAlive": false,
+          "conversation": null,
+          "status": { "kind": "idle", "since": 0, "alive": false, "restored": false, "tracked": false }
+        }
+      ]
+    },
     "T-NIGHTLY": {
       "tabs": [
         {

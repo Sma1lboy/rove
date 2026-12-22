@@ -16,6 +16,10 @@ let nonce = 0
 
 export function openTranscriptAt(taskId: string, hit: HitRef): void {
   transcriptTarget.set({ taskId, hit, nonce: ++nonce })
+  showChat(taskId)
+}
+
+export function showChat(taskId: string): void {
   if (!isNarrow() && !chatSidebar.get()) setChatMode(taskId, true)
   else showPanel(taskId, "chat")
 }
