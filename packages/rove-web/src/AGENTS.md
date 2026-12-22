@@ -72,6 +72,17 @@ When adding or changing anything in the chat transcript or composer, pick from t
 | Consecutive activity / in-turn row spacing (tools, folds, notices, thinking, unsent alert) | `CHAT_ROW_STEP` (`mt-0.5 first:mt-0`), `CHAT_ROW_AFTER_SAID` (`mt-1.5`), `CHAT_UNSENT`; body indent `CHAT_FOLD_BODY` (`pl-5.5`) | `packages/rove-web/src/ui/chat/transcript.ts` |
 | Buttons & composer controls | `Button`, `ChatBar`, `ChatChip`, `SendOrStop`, `ContextRing`, `PickerMenu`, `QueueRows`, `JumpToLatest`, `TermComposerBar` | `packages/rove-ui/src/button.tsx`, `packages/rove-ui/src/chat-composer.tsx`, `packages/rove-web/src/ui/chat/term-composer.tsx` |
 
+## Pages: one frame, one look per element
+
+| Element | Use | Rule |
+| --- | --- | --- |
+| Page frame and head | `<Page title note tools primary>` (`ui/shell/page-frame.tsx`) | The title is the sidebar's name for the page. One muted line under it at most. The page's main action is `primary`: top right on desktop, the bottom bar on a phone. Switches and secondary buttons go in `tools`. `fill` for a page that scrolls inside itself, `wide` for a board |
+| Nothing here | `<PageEmpty action>` for a page or a tab of one; `HINT` / `PLACEHOLDER_LINE` inside a panel, menu or dialog | One sentence, and the action that fills the page when there is one |
+| A read failed | `<SectionPending failed error onRetry>` | Same line and Retry everywhere, also above values that are still shown |
+| An action failed | `<ErrorLine>` | Never a hand-coloured `text-error` paragraph |
+| List row | `pgRowClass`, `PG_ROW_*`, group label `PG_GROUP_LABEL` | Row actions are icon buttons with `aria-label` and `title`, in `pgRowActionsClass` |
+| Confirm inside a page or card | `<ConfirmInline>` | A dialog's confirm stays `ConfirmDialog` |
+
 ## Loading: one look for every region that shows bridge data
 
 A region that shows something read from the bridge has three looks and no others. The owner asked for this after seeing a list blur into focus on one page and pop in on the next.

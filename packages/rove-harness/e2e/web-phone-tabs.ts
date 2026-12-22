@@ -127,10 +127,10 @@ try {
       (await bots.evaluate((el) => el.getBoundingClientRect().top)) === moreTitleTop,
       "the Bots title does not sit where the More title does",
     )
-    await page.locator("[data-bots-new]").click()
-    for (const name of ["New group", "New bot"])
-      check(await page.getByRole("menuitem", { name }).isVisible(), `the Bots + menu has no ${name}`)
-    await page.keyboard.press("Escape")
+    const primary = page.locator("[data-bottom-bar]:not([inert]) button")
+    await primary.filter({ hasText: "New bot" }).waitFor()
+    await page.locator("main").getByRole("tab", { name: "Groups" }).click()
+    await primary.filter({ hasText: "New group" }).waitFor()
 
     await tab(page, "inbox").click()
     const inbox = page.locator("main h1", { hasText: "Inbox" })

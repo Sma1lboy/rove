@@ -18,6 +18,7 @@ import { Example, ExampleBoard, ExampleLine, PickGroup, PickRow, SampleChat, Sho
 import { RailNavRow } from "../ui/rail/rail-nav.tsx"
 import { projectHead } from "../ui/rail/rail.ts"
 import { CHIPS, ROW_TITLE_RAIL, rowClass } from "../ui/rail/row.ts"
+import { Page, PageEmpty } from "../ui/shell/page-frame.tsx"
 import { PG_GROW, PG_LIST, PG_ROW_LINE, PG_ROW_SUB, PG_ROW_WHEN, pgRowClass, pgRowNameClass } from "../ui/shell/page.ts"
 import { SEARCH_HEAD } from "../ui/shell/search.ts"
 import { StatusDots } from "../ui/status/status-dots.tsx"
@@ -348,6 +349,20 @@ function Pages() {
               </span>
             </Button>
           ))}
+        </div>
+      </Tile>
+      <Tile name="Page (title, note, tools, primary) · PageEmpty" from="ui/shell/page-frame.tsx" wide>
+        <div className="flex h-72 w-full">
+          <Page
+            title="Routines"
+            note="1 of 4 needs you"
+            tools={<Button size="lg">storefront</Button>}
+            primary={{ label: "New routine", onClick: () => setDid("new routine") }}
+          >
+            <PageEmpty action={{ label: "New routine", onClick: () => setDid("new routine") }}>
+              No routines scheduled.
+            </PageEmpty>
+          </Page>
         </div>
       </Tile>
       <Tile name="Group labels" from="ui/pages/settings.ts, ui/rail/rail.ts, ui/shell/search.ts, ui/pages/machines.ts">
