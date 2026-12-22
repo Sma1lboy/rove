@@ -41,8 +41,8 @@ The web client uses the TUI's keys and your own `~/.rove/settings/keybindings.ya
 
 - The standalone `rove` binary has no web client. Install the npm package to use `rove --web`.
 - An open browser tab resizes the shared terminal, so a TUI on the same session redraws at that width.
-- Over the relay, one message is capped near 700 KB, so pasting a large image fails.
-- Over the relay, notification chimes do not play and sixel and iTerm images do not show.
+- Over the relay, the terminal always uses xterm.js, so sixel and iTerm images do not show.
+- Over the relay, interactive widgets and live HTML previews need a relay that serves the current files. An older relay shows a note or the still page instead, and an older phone app shows a note for PDF previews.
 
 ## In this section
 

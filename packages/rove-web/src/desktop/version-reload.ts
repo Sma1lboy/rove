@@ -28,6 +28,7 @@ export interface BuildWatch {
 }
 
 declare const __ROVE_WEB_BUILD__: string | undefined
+export const ownBuild = typeof __ROVE_WEB_BUILD__ === "string" ? __ROVE_WEB_BUILD__ : null
 const RELOADED_FOR_BUILD = "rove-web.reloadedForBuild"
 const BUILD_ID = /^[\w-]{1,64}$/
 
@@ -66,12 +67,11 @@ export function browserDeps(offer?: (reload: () => void) => void): VersionWatchD
   try {
     storage = window.sessionStorage
   } catch {}
-  const own = typeof __ROVE_WEB_BUILD__ === "string" ? __ROVE_WEB_BUILD__ : null
   const reload = () => window.location.reload()
   const build: BuildWatch | undefined =
-    own && offer
+    ownBuild && offer
       ? {
-          own,
+          own: ownBuild,
           served: () => readServedBuild((path) => bridgeFetch(path, { cache: "no-store" })),
           safe: (hidden) => safeToReload(hidden),
           offer,

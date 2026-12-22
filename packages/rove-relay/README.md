@@ -2,7 +2,15 @@
 
 Rove's hosted relay for `rove --web`: a phone opens Settings → Connectors → Phone's QR code and reaches the computer through it, end-to-end encrypted (docs/WEB.md, "Through an encrypted relay").
 
-`src/index.ts` is relay-kit's Worker (https://github.com/nanami-0713/relay-kit, MIT, `LICENSE-relay-kit`) plus the limits a shared relay needs. The page it serves is `rove-web`'s loader (`dist/relay/index.html`), plus `artifact-frame.html`, the sandboxed frame HTML previews run in.
+`src/index.ts` is relay-kit's Worker (https://github.com/nanami-0713/relay-kit, MIT, `LICENSE-relay-kit`) plus the limits a shared relay needs. It serves `rove-web/dist/relay`: the loader page, every file in `rove-web/public` (icons, manifest, service worker, and the sandboxed frames for widget cards and HTML previews), and `_headers`, which gives each frame the same policy the bridge sends (`relayHeadersFile` in `packages/rove-bridge/src/transport/web-static.ts`).
+
+Cloudflare answers `/widget-frame.html` with a 307 to `/widget-frame`, so `_headers` names both paths. A bridge older than the relay ignores the extra files; a client newer than the relay shows a line where a frame is missing. To undo a deploy, run `bunx wrangler@4 rollback`. Before deploying, check the frames against a local copy:
+
+```bash
+bun run build && bunx wrangler@4 dev --local --port 8799
+ROVE_FRAMES_FROM=http://127.0.0.1:8799 bun ../rove-harness/e2e/widget-sandbox.ts
+ROVE_FRAMES_FROM=http://127.0.0.1:8799 bun ../rove-harness/e2e/artifact-sandbox.ts
+```
 
 Deploy after `bun --filter rove-web build`:
 

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { clearWebStaticCache, prewarmWebFiles, serveWebFile } from "../src/transport/web-static.ts"
+import { clearWebStaticCache, prewarmWebFiles, relayHeadersFile, serveWebFile } from "../src/transport/web-static.ts"
 
 test("the widget and artifact frames are served sandboxed with no network, and nothing else gets that policy", async () => {
   const root = mkdtempSync(join(tmpdir(), "rove-web-static-"))
@@ -20,6 +20,24 @@ test("the widget and artifact frames are served sandboxed with no network, and n
       expect(frame).toContain("frame-ancestors 'self'")
     }
     expect(await policy("/index.html")).toContain("frame-ancestors 'none'")
+    expect(await policy("/index.html")).toMatch(/frame-src [^;]*blob:/)
+
+    const relay = new Map(
+      relayHeadersFile()
+        .trim()
+        .split(/\n\n/)
+        .map((rule) => {
+          const [path, ...lines] = rule.split("\n")
+          return [path, new Headers(lines.map((line) => line.trim().split(/: (.*)/, 2) as [string, string]))] as const
+        }),
+    )
+    for (const path of ["/widget-frame.html", "/artifact-frame.html"]) {
+      const direct = await policy(path)
+      expect(relay.get(path)?.get("Content-Security-Policy")).toBe(direct)
+      expect(relay.get(path.replace(".html", ""))?.get("Content-Security-Policy")).toBe(direct)
+    }
+    expect(relay.get("/")?.get("Content-Security-Policy")).toBe("frame-ancestors 'none'")
+    expect(relay.get("/*")?.get("X-Content-Type-Options")).toBe("nosniff")
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

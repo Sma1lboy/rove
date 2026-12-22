@@ -3,6 +3,7 @@ import type { BridgeClient } from "../bridge.ts"
 import { SnapshotGroup } from "../desktop/desktop-snapshot.tsx"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
+import { relayed } from "../relay/relay-transport.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { coverEngineInput, setCoverEngineInput } from "../terminal/composer/input-cover.ts"
@@ -89,7 +90,7 @@ export function GeneralSection({ model }: { model: AppModel }) {
         <Choice<Prefs["termEngine"]>
           settingId="general.termEngine"
           label={t("settings.general.termEngine")}
-          hint={t("settings.general.termEngineNote")}
+          hint={t(relayed ? "settings.general.termEngineRelay" : "settings.general.termEngineNote")}
           value={prefs.termEngine}
           picks={TERM_ENGINES.map((value) => ({
             value,

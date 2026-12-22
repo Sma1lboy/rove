@@ -2,7 +2,7 @@ import type { WidgetCard } from "@sma1lboy/rove-core/cards/cards.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { useEffect, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
-import { SANDBOX_FRAME, tellFrame, useFrameMessages } from "../lib/sandbox-frame.ts"
+import { SANDBOX_FRAME, tellFrame, useFrameMessages, useFrameMissing } from "../lib/sandbox-frame.ts"
 import * as s from "../ui/chat/transcript.ts"
 import { useCardHost } from "./card-host.tsx"
 
@@ -50,6 +50,7 @@ export function WidgetCardView({ card, live }: { card: WidgetCard | null; live: 
   const frame = useRef<HTMLIFrameElement>(null)
   const [ready, setReady] = useState(false)
   const [said, setSaid] = useState<WidgetSaid | null>(null)
+  const { missing, onLoad } = useFrameMissing(ready)
   const [asked, setAsked] = useState("")
   const source = card?.source ?? ""
 
@@ -76,9 +77,11 @@ export function WidgetCardView({ card, live }: { card: WidgetCard | null; live: 
         title={t("transcript.cardWidget")}
         {...SANDBOX_FRAME}
         src={WIDGET_FRAME}
+        onLoad={onLoad}
         className={s.CARD_FRAME}
         style={{ height: said?.height ?? 0 }}
       />
+      {missing && !ready ? <p className={s.CARD_NOTE}>{t("transcript.cardWidgetUnserved")}</p> : null}
       {said?.failed ? <p className={s.CARD_NOTE}>{t("transcript.cardWidgetFailed")}</p> : null}
       {host && send && !live ? (
         <div className={s.CARD_FOOT}>

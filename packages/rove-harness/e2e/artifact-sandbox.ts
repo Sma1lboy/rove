@@ -3,18 +3,16 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { type Page, chromium, webkit } from "@playwright/test"
+import { bareFrame, checklist, refusesStrangers, relayedFrame } from "./frame-strangers.ts"
 import { serveWebFile } from "../../rove-bridge/src/transport/web-static.ts"
 
 const ROOT = resolve(import.meta.dirname, "../../rove-web/public")
 const WEBKIT = process.argv.includes("webkit")
+const FRAMES_FROM = process.env.ROVE_FRAMES_FROM
 const SETTLE_MS = 700
 const hits: string[] = []
 const packets: number[] = []
-const failures: string[] = []
-const expect = (ok: boolean, what: string): void => {
-  console.log(`${ok ? "ok  " : "FAIL"} ${what}`)
-  if (!ok) failures.push(what)
-}
+const { failures, expect } = checklist("artifact sandbox")
 
 const stun = createSocket("udp4")
 stun.on("message", (m) => packets.push(m.length))
@@ -56,13 +54,14 @@ const server = Bun.serve({
     if (url.pathname === "/control")
       return new Response(`<!doctype html>${hints("control")}`, { headers: { "Content-Type": "text/html" } })
     if (url.pathname === "/artifact-frame.html" && unguarded) return new Response(UNGUARDED, { headers: { "Content-Type": "text/html" } })
+    if (FRAMES_FROM && url.pathname.startsWith("/artifact-frame")) return relayedFrame(FRAMES_FROM, url.pathname)
     if (url.pathname.startsWith("/leak")) {
       hits.push(url.pathname + url.search)
       return new Response("<script>top.postMessage('LEAK PAGE RAN','*')</script>", {
         headers: { "Access-Control-Allow-Origin": "*", "Content-Type": "text/html" },
       })
     }
-    return (await serveWebFile({ root: ROOT }, req)) ?? new Response("no", { status: 404 })
+    return bareFrame(url.pathname) ?? (await serveWebFile({ root: ROOT }, req)) ?? new Response("no", { status: 404 })
   },
 })
 const base = `http://127.0.0.1:${server.port}`
@@ -304,6 +303,8 @@ const p=trustedTypes.createPolicy("lit-html",{createHTML:(x)=>x});const d=docume
   expect((await alone.evaluate(() => origin)) === "null", "opened by itself, the frame is still sandboxed")
   await alone.close()
 
+  await refusesStrangers(context, "artifact", { rove: "page", html: "<p>PLANTED</p>" }, base, `http://localhost:${server.port}`, expect)
+
   const q = (s: string) => JSON.stringify(s).replaceAll("<", "\\x3c")
   const control = await context.newPage()
   await control.goto(`${base}/control`)
@@ -359,6 +360,7 @@ const p=trustedTypes.createPolicy("lit-html",{createHTML:(x)=>x});const d=docume
   unguarded = false
 } finally {
   await context.close()
+  await context.browser()?.close()
   server.stop(true)
   stun.close()
 }

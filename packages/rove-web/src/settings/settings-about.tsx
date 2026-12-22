@@ -6,11 +6,13 @@ import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { checkForUpdate, updateState, useCatalog, versionLabel } from "../desktop/update-view.tsx"
+import { ownBuild, readServedBuild } from "../desktop/version-reload.ts"
 import { t } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import { capital } from "../mods/pages-kit.ts"
 import { saveToken } from "../relay/auth.ts"
 import { signOut } from "../relay/login.ts"
+import { bridgeFetch } from "../relay/relay-transport.ts"
 import { openPage } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { closeDialog } from "../ui.ts"
@@ -195,20 +197,13 @@ function SignInRows({ client }: { client: BridgeClient }) {
 }
 
 function BuildRow() {
-  const mine = document
-    .querySelector<HTMLScriptElement>('script[src*="assets/index-"]')
-    ?.src.match(/index-([\w-]+)\.js/)?.[1]
+  const mine = ownBuild
   const [served, setServed] = useState<string | null>(null)
   useEffect(() => {
-    void fetch(document.baseURI, { cache: "no-store" })
-      .then((res) => res.text())
-      .then(
-        (html) => setServed(html.match(/assets\/index-([\w-]+)\.js/)?.[1] ?? null),
-        () => setServed(null),
-      )
+    void readServedBuild((path) => bridgeFetch(path, { cache: "no-store" })).then(setServed)
   }, [])
-  if (!mine) return null
-  const old = served !== null && served !== mine
+  if (!mine || served === null) return null
+  const old = served !== mine
   return (
     <Row
       settingId="about.build"

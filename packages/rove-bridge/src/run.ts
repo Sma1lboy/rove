@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process"
-import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs"
-import { join } from "node:path"
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs"
+import { dirname, join } from "node:path"
 import { ensureModEnginesLoaded } from "@sma1lboy/rove-core/engine/routing/mod-engines.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { resolveProductHomeDir } from "@sma1lboy/rove-daemon/daemon/infra/product-paths.ts"
@@ -92,12 +92,9 @@ async function handleBridgeAction(
     }
     const dir = args.relayShellDir ?? "."
     mkdirSync(dir, { recursive: true })
-    copyFileSync(shell, join(dir, "index.html"))
-    console.log(`wrote ${join(dir, "index.html")}`)
-    const sw = join(opts.web.root, "relay", "sw.js")
-    if (existsSync(sw)) {
-      copyFileSync(sw, join(dir, "sw.js"))
-      console.log(`wrote ${join(dir, "sw.js")}`)
+    for (const file of readdirSync(dirname(shell))) {
+      copyFileSync(join(dirname(shell), file), join(dir, file))
+      console.log(`wrote ${join(dir, file)}`)
     }
     return true
   }

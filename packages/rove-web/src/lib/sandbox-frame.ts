@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef } from "react"
+import { type RefObject, useEffect, useRef, useState } from "react"
 
 export const SANDBOX_FRAME = { sandbox: "allow-scripts", referrerPolicy: "no-referrer" } as const
 
@@ -16,6 +16,19 @@ export function useFrameMessages(frame: RefObject<HTMLIFrameElement | null>, hea
 
 export function tellFrame(frame: RefObject<HTMLIFrameElement | null>, data: Record<string, unknown>): void {
   frame.current?.contentWindow?.postMessage(data, "*")
+}
+
+const READY_WAIT_MS = 1_000
+
+export function useFrameMissing(ready: boolean): { readonly missing: boolean; readonly onLoad: () => void } {
+  const [loaded, setLoaded] = useState(false)
+  const [missing, setMissing] = useState(false)
+  useEffect(() => {
+    if (!loaded || ready) return
+    const timer = setTimeout(() => setMissing(true), READY_WAIT_MS)
+    return () => clearTimeout(timer)
+  }, [loaded, ready])
+  return { missing, onLoad: () => setLoaded(true) }
 }
 
 const TYPING_MS = 500

@@ -19,7 +19,7 @@ const BASE_HEADERS: Readonly<Record<string, string>> = {
 
 const csp = (relay?: string): string => {
   const connect = relay ? `'self' ${relay} ${relay.replace(/^http/, "ws")}` : "'self'"
-  return `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src ${connect}; worker-src 'self' blob:; frame-src https: http://localhost:* http://127.0.0.1:* 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`
+  return `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src ${connect}; worker-src 'self' blob:; frame-src https: http://localhost:* http://127.0.0.1:* 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`
 }
 
 const FRAME_CSP: Readonly<Record<string, string>> = {
@@ -27,6 +27,20 @@ const FRAME_CSP: Readonly<Record<string, string>> = {
     "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
   "/artifact-frame.html":
     "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline' data:; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+}
+
+export function relayHeadersFile(): string {
+  const rule = (path: string, headers: Readonly<Record<string, string>>): string =>
+    `${path}\n${Object.entries(headers)
+      .map(([name, value]) => `  ${name}: ${value}\n`)
+      .join("")}`
+  const policy = (paths: readonly string[], value: string): string[] =>
+    paths.map((path) => rule(path, { "Content-Security-Policy": value }))
+  return [
+    rule("/*", BASE_HEADERS),
+    ...policy(["/", "/index", "/index.html"], "frame-ancestors 'none'"),
+    ...Object.entries(FRAME_CSP).flatMap(([path, value]) => policy([path, path.replace(/\.html$/, "")], value)),
+  ].join("\n")
 }
 
 const COMPRESSIBLE = new Set([".html", ".js", ".mjs", ".css", ".json", ".svg", ".map", ".txt", ".wasm", ".webmanifest"])

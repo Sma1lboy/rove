@@ -1,7 +1,7 @@
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
-import { SANDBOX_FRAME, tellFrame, useFrameMessages, useKeepFocus } from "../lib/sandbox-frame.ts"
+import { SANDBOX_FRAME, tellFrame, useFrameMessages, useFrameMissing, useKeepFocus } from "../lib/sandbox-frame.ts"
 import type { AppModel } from "../model.ts"
 import { fill } from "../mods/pages-kit.ts"
 import { useMode } from "../sessions/task-colors.ts"
@@ -11,7 +11,6 @@ import { HTML_POLICY, htmlDocument } from "./artifact.ts"
 import { type FileReply, NAMES_SHOWN, type PageBundle, bundlePage, notLoadedNames, pageSaid } from "./page-bundle.ts"
 
 export const ARTIFACT_PAGE = "/artifact-frame.html"
-const READY_WAIT_MS = 1_000
 const MAX_BLOCKED = 20
 
 export function PageView(props: {
@@ -30,7 +29,9 @@ export function PageView(props: {
   const [bundle, setBundle] = useState<PageBundle | null>(null)
   const [ready, setReady] = useState(false)
   const [shown, setShown] = useState(false)
-  const [scriptsOff, setScriptsOff] = useState(false)
+  const [refused, setRefused] = useState(false)
+  const { missing, onLoad } = useFrameMissing(ready)
+  const scriptsOff = refused || missing
   const [blocked, setBlocked] = useState<readonly string[]>([])
 
   const reading = useRef<{ readonly source: string; again: boolean } | null>(null)
@@ -72,7 +73,7 @@ export function PageView(props: {
     if (!said) return
     if (said.ready) setReady(true)
     if (said.shown) setShown(true)
-    if (said.refused) setScriptsOff(true)
+    if (said.refused) setRefused(true)
     if (said.scroll !== null) writeArtifactScroll(scrollKey, said.scroll)
     const uri = said.blocked
     if (uri) setBlocked((prev) => (prev.includes(uri) || prev.length >= MAX_BLOCKED ? prev : [...prev, uri]))
@@ -84,13 +85,6 @@ export function PageView(props: {
     const html = htmlDocument(bundle.html, mode)
     tellFrame(frame, { rove: "page", html, scheme: mode, scroll: readArtifactScroll(scrollKey) })
   }, [ready, bundle, scriptsOff, mode, scrollKey])
-
-  const [loaded, setLoaded] = useState(false)
-  useEffect(() => {
-    if (!loaded || ready) return
-    const timer = setTimeout(() => setScriptsOff(true), READY_WAIT_MS)
-    return () => clearTimeout(timer)
-  }, [loaded, ready])
 
   const names = notLoadedNames(bundle?.notLoaded ?? [], blocked)
   const listed = names.slice(0, NAMES_SHOWN).join(", ")
@@ -118,7 +112,7 @@ export function PageView(props: {
           title={path}
           {...SANDBOX_FRAME}
           src={ARTIFACT_PAGE}
-          onLoad={() => setLoaded(true)}
+          onLoad={onLoad}
           className={`${ARTIFACT_FRAME} ${shown ? staleClass(stale) : "opacity-0"}`}
         />
       )}
