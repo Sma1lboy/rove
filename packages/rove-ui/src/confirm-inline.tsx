@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { type ReactNode, useEffect, useRef } from "react"
 import { Button, type ButtonTone } from "./button"
 import { Arrive } from "./motion"
 
@@ -16,8 +16,14 @@ export function ConfirmInline(props: {
   onCancel: () => void
   onConfirm: () => void
 }) {
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = box.current
+    const grown = el?.getAnimations?.().map((run) => run.finished) ?? []
+    void Promise.allSettled(grown).then(() => el?.isConnected && el.scrollIntoView?.({ block: "nearest" }))
+  }, [])
   return (
-    <Arrive fresh plain leave={() => true}>
+    <Arrive fresh plain leave={() => true} ref={box}>
       <div className={CONFIRM_INLINE}>
         {props.title && <strong>{props.title}</strong>}
         <p>{props.body}</p>

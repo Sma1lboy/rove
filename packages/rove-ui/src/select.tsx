@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { type Ref, useState } from "react"
 import { Chevron } from "./chevron"
 import { Menu } from "./menu"
 import type { MenuState } from "./menu-items"
@@ -11,6 +11,7 @@ export function Select<T extends string | number>({
   value,
   picks,
   onPick,
+  buttonRef,
   openMenu,
   narrow = isPhoneWide,
 }: {
@@ -18,6 +19,7 @@ export function Select<T extends string | number>({
   value: T
   picks: readonly { readonly value: T; readonly label: string }[]
   onPick: (next: T) => void
+  buttonRef?: Ref<HTMLButtonElement>
   openMenu?: (state: MenuState) => void
   narrow?: () => boolean
 }) {
@@ -52,6 +54,7 @@ export function Select<T extends string | number>({
       {!openMenu && <Menu state={own} onClose={() => setOwn(null)} />}
       {sheet && <PickSheet title={label} value={value} picks={picks} onPick={onPick} onClose={() => setSheet(false)} />}
       <button
+        ref={buttonRef}
         type="button"
         aria-label={`${label}: ${picks.find((pick) => pick.value === value)?.label ?? value}`}
         aria-haspopup="menu"

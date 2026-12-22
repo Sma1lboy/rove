@@ -1,4 +1,5 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { SETTINGS_VALUE } from "@sma1lboy/rove-ui/settings-recipes.ts"
@@ -7,10 +8,10 @@ import { useCallback, useEffect, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
-import { FIELD_LABEL } from "../ui/controls/form.ts"
+import { FIELD, FIELD_LABEL } from "../ui/controls/form.ts"
 import { Choice } from "../ui/controls/settings-rows.tsx"
 import { SectionPending } from "../ui/controls/stale.tsx"
-import { SETTINGS_ACTIONS, SETTINGS_FIELD, SETTINGS_INPUT, SETTINGS_STATUS } from "../ui/pages/settings.ts"
+import { SETTINGS_ACTIONS, SETTINGS_STATUS } from "../ui/pages/settings.ts"
 import { setVoiceAvailable } from "./dictation-button.tsx"
 import { ThisBrowserRow } from "./this-browser-row.tsx"
 
@@ -195,10 +196,10 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
               setApiKey("")
             }}
           >
-            <label className={SETTINGS_FIELD}>
+            <label className={FIELD}>
               <span className={FIELD_LABEL}>{t("voice.setup.baseURL")}</span>
               <input
-                className={`${SETTINGS_INPUT} font-mono`}
+                className={`${INPUT} font-mono`}
                 value={baseURL}
                 placeholder="https://api.openai.com/v1"
                 spellCheck={false}
@@ -206,10 +207,10 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
                 onChange={(e) => setBaseURL(e.target.value)}
               />
             </label>
-            <label className={SETTINGS_FIELD}>
+            <label className={FIELD}>
               <span className={FIELD_LABEL}>{t("voice.setup.model")}</span>
               <input
-                className={`${SETTINGS_INPUT} font-mono`}
+                className={`${INPUT} font-mono`}
                 value={model}
                 placeholder="gpt-4o-mini-transcribe"
                 spellCheck={false}
@@ -217,10 +218,10 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
                 onChange={(e) => setModel(e.target.value)}
               />
             </label>
-            <label className={SETTINGS_FIELD}>
+            <label className={FIELD}>
               <span className={FIELD_LABEL}>{t("voice.setup.apiKey")}</span>
               <input
-                className={`${SETTINGS_INPUT} font-mono`}
+                className={`${INPUT} font-mono`}
                 type="password"
                 value={apiKey}
                 placeholder={setup.cloud?.hasKey ? t("voice.setup.keySaved") : ""}

@@ -300,6 +300,57 @@ try {
 
   failures.push(...(await backSwipe(browser, origin, process.env.ROVE_BACK_SWIPE_SHOTS)))
 
+  const visit = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  const fresh = await visit.newPage()
+  fresh.setDefaultTimeout(STEP_MS)
+  try {
+    await fresh.goto(`${origin}/demo.html?bots`)
+    await fresh.getByText("payments-api").first().waitFor()
+    await fresh.evaluate(() => {
+      const demo = Reflect.get(window, "__roveDemo")
+      const github = demo.answer("github.status")
+      demo.put("github.status", { status: { ...github.status, account: null, login: null } })
+      demo.put("phone.list", { phones: [] })
+      demo.put("connectors.chat", { connectors: [{ id: "lark", connectable: true, connected: false }] })
+      demo.put("e2b.status", { key: "env", github: null })
+      for (const key of Object.keys(localStorage)) if (key.startsWith("rove.web.reply.")) localStorage.removeItem(key)
+      demo.load.set("slow")
+    })
+    await tab(fresh, "more").click()
+    await fresh.getByText("Connectors", { exact: true }).last().click()
+    const phone = fresh.locator('[data-pick="phone"]')
+    await phone.waitFor()
+    const seen = await phone.boundingBox()
+    await fresh.waitForTimeout(2500)
+    const x = (seen?.x ?? 0) + (seen?.width ?? 0) / 2
+    const y = (seen?.y ?? 0) + (seen?.height ?? 0) / 2
+    await fresh.touchscreen.tap(x, y)
+    await fresh.waitForTimeout(600)
+    const opened = await fresh.locator("[data-connector]").getAttribute("data-connector")
+    check(opened === "phone", `a press where Other devices was first drawn opened ${opened}: the connector rows moved`)
+
+    const kanban = (installed: boolean) =>
+      fresh.evaluate((installed) => {
+        const demo = Reflect.get(window, "__roveDemo")
+        demo.load.set("live")
+        demo.put("builtinMods.list", { mods: [{ id: "kanban", installed }] })
+        document.dispatchEvent(new Event("visibilitychange"))
+      }, installed)
+    await kanban(true)
+    await tab(fresh, "more").click()
+    await fresh.locator('[data-more-row="kanban"]').click()
+    const board = fresh.locator("main h1", { hasText: "Kanban" }).filter({ visible: true })
+    await board.waitFor()
+    await kanban(false)
+    await fresh.getByText("Kanban is turned off.").waitFor()
+    check(await board.isVisible(), "the Kanban page lost its title when its mod was turned off")
+    await fresh.getByRole("button", { name: "Open Mods" }).click()
+    await fresh.locator("main h1", { hasText: "Mods" }).filter({ visible: true }).waitFor()
+  } catch (err) {
+    failures.push(`fresh phone: ${err instanceof Error ? err.message.split("\n")[0] : String(err)}`)
+  }
+  await visit.close()
+
   const wide = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   wide.setDefaultTimeout(STEP_MS)
   await wide.goto(`${origin}/demo.html?bots`)

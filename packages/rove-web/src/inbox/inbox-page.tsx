@@ -14,7 +14,7 @@ import { useStore } from "../store.ts"
 import { inboxBot, menu } from "../ui.ts"
 import { EngineIcon } from "../ui/brand/engine-icon.tsx"
 import { BOT_AVATAR_INLINE, BOT_AVATAR_ROW } from "../ui/chat/bot.ts"
-import { PhoneConfirmSheet } from "../ui/pages/connectors-phone.tsx"
+import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
 import { PhonePage } from "../ui/phone/phone.tsx"
 import { PageEmpty } from "../ui/shell/page-frame.tsx"
 import { TONE_CLASS } from "../ui/status/tone.ts"
@@ -158,13 +158,12 @@ export function InboxPage({ model }: { model: AppModel }) {
       ))}
       {recent.length > 0 && <PhoneGroup label={t("inbox.recent")}>{recent.map((card) => row(card, false))}</PhoneGroup>}
       {confirming && (
-        <PhoneConfirmSheet
+        <ConfirmInline
           title={t("inbox.phone.ackAllTitle", { count: active })}
           body={t("inbox.phone.ackAllBody")}
-          confirmLabel={t("inbox.phone.ackAll")}
-          cancelLabel={t("dialog.cancel")}
+          action={t("inbox.phone.ackAll")}
           onConfirm={ackAll}
-          onClose={() => setConfirming(false)}
+          onCancel={() => setConfirming(false)}
         />
       )}
     </PhonePage>

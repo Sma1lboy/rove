@@ -295,12 +295,58 @@ async function botSetup(page: Page) {
   step("phone: New bot's second step fits one screen, its engine and switches share a right edge, and each switch moves alone")
 }
 
+async function menuInPopover(page: Page) {
+  await page.goto(`${origin}/demo.html?bots`)
+  const field = (name: string) => page.locator(`form [data-field="${name}"]`)
+  await field("repo").click()
+  await page.getByRole("option", { name: /payments-api/ }).first().click()
+  await field("repo").click()
+  await page.getByRole("option", { name: /marketing-site/ }).first().click({ modifiers: ["Meta"] })
+  await page.keyboard.press("Escape")
+  await field("branch").click()
+  const base = page.getByRole("button", { name: /^marketing-site:/ })
+  await base.click()
+  const pick = page.getByRole("menuitemradio", { checked: false }).last()
+  const branch = (await pick.textContent()) ?? ""
+  await pick.click()
+  await expect(base).toHaveText(branch)
+  await base.click()
+  await page.keyboard.press("Escape")
+  await expect(page.locator(".menu[role=menu]")).toHaveCount(0)
+  await expect(base).toBeVisible()
+  step("menu: a menu opened inside a popover draws above it, and picking or Escape leaves the popover open")
+}
+
+async function confirmInView(page: Page) {
+  await page.goto(`${origin}/demo.html?bots`)
+  await page.getByText("payments-api").first().waitFor()
+  await page.evaluate(() => {
+    const demo = Reflect.get(window, "__roveDemo")
+    const status = structuredClone(demo.answer("voice.status"))
+    status.setup.backend = "cloud"
+    status.setup.cloud = { baseURL: "https://api.openai.com/v1", model: "gpt-transcribe", hasKey: true }
+    demo.put("voice.status", status)
+  })
+  await page.getByRole("button", { name: "Settings", exact: true }).click()
+  await page.getByRole("button", { name: "Voice", exact: true }).click()
+  const forget = page.getByRole("button", { name: "Forget", exact: true }).first()
+  await forget.waitFor()
+  await forget.evaluate((el) => {
+    el.scrollIntoView({ block: "end" })
+  })
+  await forget.click()
+  await expect(page.getByRole("button", { name: "Cancel", exact: true })).toBeInViewport({ ratio: 1 })
+  step("confirm: one that opens below the fold scrolls into view")
+}
+
 const browser = await chromium.launch()
 const errors: string[] = []
 try {
   for (const [run, options] of [
     [desktop, { viewport: { width: 1280, height: 800 } }],
     [tooltip, { viewport: { width: 1280, height: 800 } }],
+    [menuInPopover, { viewport: { width: 1280, height: 800 } }],
+    [confirmInView, { viewport: { width: 1280, height: 480 } }],
     [phone, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [sheetPull, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [botSetup, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],

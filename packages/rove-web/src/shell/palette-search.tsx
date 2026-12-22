@@ -1,4 +1,5 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { useEffect, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { compactAge } from "../inbox/inbox.ts"
@@ -43,7 +44,7 @@ export function SectionHead({ children }: { children: string }) {
 }
 
 export function Note({ children, error }: { children: string; error?: boolean }) {
-  return <p className={`${s.SEARCH_NOTE} ${error ? "text-error" : ""}`}>{children}</p>
+  return <div className={s.SEARCH_NOTE}>{error ? <ErrorLine>{children}</ErrorLine> : children}</div>
 }
 
 export function TaskEntry(props: {

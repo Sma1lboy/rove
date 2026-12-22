@@ -1,5 +1,5 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
-import { ACTIONS, DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { ACTIONS, DIALOG_BODY, INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { useEffect, useState } from "react"
 import { t } from "../i18n/index.ts"
@@ -10,7 +10,7 @@ import { openConnectors } from "../shell/layout.ts"
 import { DialogShell } from "../ui/controls/dialogs.tsx"
 import { FIELD, FIELD_LABEL } from "../ui/controls/form.ts"
 import { Select } from "../ui/controls/select.tsx"
-import { SETTINGS_INPUT } from "../ui/pages/settings.ts"
+
 import { IconChoices, type IconPick, iconEdit } from "./channel-mark.tsx"
 import { type Created, SecretDialog, botChoices, botsSupported, channelError, supports } from "./inbox-channel.tsx"
 import { ModeChoices, type WebhookMade, type WebhookMode, WebhookSecretDialog } from "./inbox-webhook.tsx"
@@ -97,7 +97,7 @@ export function NewTokenDialog({ model }: { model: AppModel }) {
         <label className={FIELD}>
           <span className={FIELD_LABEL}>{c("inboxName")}</span>
           <input
-            className={SETTINGS_INPUT}
+            className={INPUT}
             // biome-ignore lint/a11y/noAutofocus: the dialog's first field
             autoFocus
             spellCheck={false}
@@ -143,7 +143,7 @@ export function NewTokenDialog({ model }: { model: AppModel }) {
           <label className={FIELD}>
             <span className={FIELD_LABEL}>{c("inboxBurst")}</span>
             <input
-              className={`${SETTINGS_INPUT} w-20`}
+              className={`${INPUT} max-w-20`}
               inputMode="numeric"
               value={burst}
               onChange={(e) => setBurst(e.target.value.replace(/\D/g, ""))}

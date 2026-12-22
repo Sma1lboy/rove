@@ -9,8 +9,9 @@ import { NavButton } from "@sma1lboy/rove-ui/phone.tsx"
 import { PickSheet, SHEET_LIST, Sheet, SheetRow } from "@sma1lboy/rove-ui/sheet.tsx"
 import { useState } from "react"
 import { BranchesMenu, ChipPopover, ChoiceMenu, SearchList } from "../new-session/new-session-menus.tsx"
-import { ChipRow } from "../review/chip-row.tsx"
+import { isNarrow } from "../shell/layout.ts"
 import { type MenuItem, type ToastTone, closeDialog, dialog, menu, toast } from "../ui.ts"
+import { ChipRow } from "../ui/controls/chip-row.tsx"
 import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
 import { ChoiceDialog, ConfirmDialog, DialogActions, DialogShell, TextDialog } from "../ui/controls/dialogs.tsx"
 import { DialogClose } from "../ui/controls/nav-button.tsx"
@@ -365,7 +366,7 @@ function Sheets() {
 }
 
 function InlineConfirm() {
-  const [asking, setAsking] = useState(true)
+  const [asking, setAsking] = useState(() => !isNarrow())
   const [title, setTitle] = useState(false)
   const done = (text: string) => {
     setAsking(false)

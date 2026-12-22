@@ -1,5 +1,7 @@
 import { RELEASE_CHANNELS } from "@sma1lboy/rove-core/release-channels.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { SETTINGS_VALUE } from "@sma1lboy/rove-ui/settings-recipes.ts"
 import { Group, Row, Toggle } from "@sma1lboy/rove-ui/settings-rows.tsx"
 import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
@@ -18,7 +20,7 @@ import { useStore } from "../store.ts"
 import { closeDialog } from "../ui.ts"
 import { Choice } from "../ui/controls/settings-rows.tsx"
 import { SectionPending } from "../ui/controls/stale.tsx"
-import { SETTINGS_INPUT } from "../ui/pages/settings.ts"
+
 import { type Prefs, setPref, usePrefs } from "./prefs.ts"
 import { ts } from "./settings-copy.ts"
 
@@ -168,16 +170,14 @@ function SignInRows({ client }: { client: BridgeClient }) {
             label={t(status.hasPassword ? "settings.about.passwordChange" : "settings.about.passwordSet")}
             hint={
               error ? (
-                <span role="alert" className="text-destructive">
-                  {error}
-                </span>
+                <ErrorLine as="span">{error}</ErrorLine>
               ) : (
                 t("settings.about.passwordHint", { min: status.minPassword })
               )
             }
           >
             <input
-              className={`${SETTINGS_INPUT} w-48`}
+              className={`${INPUT} max-w-48`}
               type="password"
               autoComplete="new-password"
               aria-label={t("settings.about.passwordField")}

@@ -1,6 +1,6 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { codeText } from "@sma1lboy/rove-ui/code-text.tsx"
-import { ACTIONS, DIALOG_TITLE, INPUT, LINK } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { ACTIONS, DIALOG_TITLE, INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
@@ -30,9 +30,11 @@ export function ConnectScreen({ failing = false }: { failing?: boolean }) {
       >
         <RoveWordmark size={32} />
         <h1 className={DIALOG_TITLE}>{t("connect.title")}</h1>
-        <p className={failing ? "text-error" : "text-muted-foreground"}>
-          {codeText(failing ? t("connect.failing") : t("connect.body"))}
-        </p>
+        {failing ? (
+          <ErrorLine>{codeText(t("connect.failing"))}</ErrorLine>
+        ) : (
+          <p className="text-muted-foreground">{codeText(t("connect.body"))}</p>
+        )}
         <input
           className={INPUT}
           // biome-ignore lint/a11y/noAutofocus: the only control on the page
@@ -48,16 +50,15 @@ export function ConnectScreen({ failing = false }: { failing?: boolean }) {
         {invalid && <ErrorLine>{codeText(t("connect.invalid"))}</ErrorLine>}
         <div className={ACTIONS}>
           {failing && (
-            <button
-              type="button"
-              className={LINK}
+            <Button
+              variant="link"
               onClick={() => {
                 forgetToken()
                 window.location.reload()
               }}
             >
               {t("connect.forget")}
-            </button>
+            </Button>
           )}
           <Button type="submit" tone="primary">
             {t("connect.submit")}

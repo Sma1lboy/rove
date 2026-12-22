@@ -1,7 +1,6 @@
 import { cn } from "@sma1lboy/rove-ui/cn.ts"
 import { PhoneChevron } from "@sma1lboy/rove-ui/phone.tsx"
 import { FIELD_EDGE } from "@sma1lboy/rove-ui/recipes.ts"
-import { SHEET_LIST, SHEET_SEP, Sheet, SheetRow } from "@sma1lboy/rove-ui/sheet.tsx"
 import { type ReactNode, useState } from "react"
 import { inlineEditKeyDown } from "../../terminal/composer/ime.ts"
 import { PAIR_SHORT_CODE } from "./pairing.ts"
@@ -211,40 +210,5 @@ export function PhoneConnectorInlineEdit(props: {
         </PhoneConnectorLink>
       </div>
     </div>
-  )
-}
-
-export function PhoneConfirmSheet(props: {
-  title: string
-  body: string
-  confirmLabel: string
-  cancelLabel: string
-  busy?: boolean
-  onConfirm: () => void
-  onClose: () => void
-}) {
-  return (
-    <Sheet label={props.title} title={props.title} onClose={props.onClose}>
-      {(close) => (
-        <div className={SHEET_LIST}>
-          <p className="m-0 px-2 pb-3 font-sans text-meta leading-[1.45] text-muted-foreground">{props.body}</p>
-          <hr className={SHEET_SEP} />
-          <SheetRow
-            tone="danger"
-            disabled={props.busy}
-            onClick={() => {
-              props.onConfirm()
-              close()
-            }}
-          >
-            {props.confirmLabel}
-          </SheetRow>
-          <hr className={SHEET_SEP} />
-          <SheetRow tone="cancel" onClick={close}>
-            {props.cancelLabel}
-          </SheetRow>
-        </div>
-      )}
-    </Sheet>
   )
 }

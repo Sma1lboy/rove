@@ -21,6 +21,7 @@ import {
 import { useStore } from "../store.ts"
 import { type PageId, modFocus, page, startNewTask } from "../ui.ts"
 import { RailNavRow } from "../ui/rail/rail-nav.tsx"
+import { Page, PageEmpty } from "../ui/shell/page-frame.tsx"
 import { RAIL_NAV, RAIL_NAV_BADGE } from "../ui/shell/page.ts"
 import { useCopy } from "./pages-kit.ts"
 
@@ -126,14 +127,22 @@ export const PageNav = memo(function PageNav({ model }: { model: AppModel }) {
 
 export function PagesHost({ model, page: current }: { model: AppModel; page: PageId }) {
   const installed = useStore(model.installedMods)
+  const copy = useCopy()
+  const off = NAV.find((item) => item.id === current && item.mod && !installed.has(item.mod))
   const content =
     current === "bots" ? (
       <BotsView model={model} />
-    ) : current === "kanban" && installed.has("kanban") ? (
+    ) : off ? (
+      <Page title={copy.nav[off.label]}>
+        <PageEmpty action={{ label: t("mods.manage.openMods"), onClick: () => openPage("mods") }}>
+          {t("mods.manage.pageOff", { name: copy.nav[off.label] })}
+        </PageEmpty>
+      </Page>
+    ) : current === "kanban" ? (
       <KanbanView model={model} />
     ) : current === "routines" ? (
       <RoutinesView model={model} />
-    ) : current === "issues" && installed.has("issues") ? (
+    ) : current === "issues" ? (
       <IssuesView model={model} />
     ) : current === "mods" ? (
       <ModsView model={model} />

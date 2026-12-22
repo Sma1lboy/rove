@@ -10,6 +10,7 @@ import { t } from "../i18n/index.ts"
 import { hideTip } from "../lib/tooltip.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { BRANCHES, type ChipYield, FIELD, chipClass, chipWrap } from "../ui/chat/composer.ts"
+import { Select } from "../ui/controls/select.tsx"
 
 export { type PickRow, SearchList } from "@sma1lboy/rove-ui/option-list.tsx"
 
@@ -106,29 +107,20 @@ export function BranchesMenu(props: {
         />
       </label>
       {props.repos.map((repo) => (
-        <label key={repo.path} className={FIELD}>
+        <div key={repo.path} className={FIELD}>
           <span>
             {repo.name}
             {repo.primary && <span className="text-muted-foreground"> {t("newSession.primary")}</span>}
           </span>
-          <select
-            className={INPUT}
-            aria-label={repo.name}
+          <Select
+            label={repo.name}
             value={repo.base || repo.current}
-            onChange={(e) => props.onBase(repo.path, e.target.value)}
-          >
-            {(repo.branches.includes(repo.base || repo.current)
-              ? repo.branches
-              : [repo.base || repo.current, ...repo.branches]
-            )
-              .filter((name) => name !== "")
-              .map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-          </select>
-        </label>
+            picks={[...new Set([repo.base || repo.current, ...repo.branches])]
+              .filter(Boolean)
+              .map((name) => ({ value: name, label: name }))}
+            onPick={(ref) => props.onBase(repo.path, ref)}
+          />
+        </div>
       ))}
     </div>
   )

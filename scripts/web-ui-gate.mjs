@@ -22,6 +22,9 @@ const BANNED = [
   [/\btransition-all\b|transition:\s*all\b/, "transition-all animates layout; name the properties"],
   [/\boutline-none\b(?!.*focus-visible:)/, "outline-none with no focus-visible: replacement"],
   [/<IconChevron[A-Z]\w*\b/, 'raw IconChevron outside src/ui; use <Chevron> or <Mark is="fold|down|back" />'],
+  [/<select\b/, "native <select> outside src/ui; use Select (packages/rove-ui/src/select.tsx)"],
+  [/\brole="radio(?:group)?"/, "hand-made choice outside src/ui; use Segmented, ChipRow or Choice"],
+  [/<p\b[^>]*\btext-(?:error|destructive)\b/, "hand-coloured error paragraph; use ErrorLine"],
   [/<Icon[A-Z]\w*\b[^>]*\bsize=\{/, "numeric icon size={} outside src/ui; size via src/ui or Tailwind size-3.5/size-4"],
 ]
 const OLD_COLOUR =
