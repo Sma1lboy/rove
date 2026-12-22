@@ -1,11 +1,12 @@
 import { describe, expect, test } from "bun:test"
 import { type Holder, parseLsof } from "@sma1lboy/rove-core/engine/session/background-running.ts"
-import { type BackgroundDeps, type LoggedCommand, backgroundOps } from "../src/ops/session/background.ts"
+import type { BackgroundCommand } from "@sma1lboy/rove-core/types/engine.ts"
+import { type BackgroundDeps, backgroundOps } from "../src/ops/session/background.ts"
 import { T, fakeApi } from "./task-ops-harness.ts"
 
 const NOW = Date.parse("2026-01-01T01:00:00Z")
 const ago = (min: number) => new Date(NOW - min * 60_000).toISOString()
-const cmd = (id: string, more: Partial<LoggedCommand> = {}): LoggedCommand => ({
+const cmd = (id: string, more: Partial<BackgroundCommand> = {}): BackgroundCommand => ({
   id,
   command: `run ${id}`,
   outputPath: `/tmp/claude/tasks/${id}.output`,
@@ -14,7 +15,7 @@ const cmd = (id: string, more: Partial<LoggedCommand> = {}): LoggedCommand => ({
   ...more,
 })
 
-function harness(commands: LoggedCommand[], held: Record<string, Holder[]> | null, groups = new Set<number>()) {
+function harness(commands: BackgroundCommand[], held: Record<string, Holder[]> | null, groups = new Set<number>()) {
   const signals: Array<[number, string | number]> = []
   const deps: BackgroundDeps = {
     commands: async () => commands,

@@ -273,7 +273,7 @@ async function startOwnedServer(
     (taskId, tabId) => rowStatus.answeredAt(taskId, tabId),
   )
   resources.defer(() => promptQueue.close())
-  const workerStops = new WorkerStops(bus, () => handlerContext(0), startedAt.getTime())
+  const workerStops = new WorkerStops(bus, () => handlerContext(0))
   resources.defer(() => workerStops.close())
 
   await bindAndArmDaemonSocket({

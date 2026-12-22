@@ -10,7 +10,7 @@ Do not poll workers in a loop. Every `send` consumes a turn on the receiver; let
 
 - **Armed prompts** (`send --expect-report` or `add --require-report`): worker runs `rove api report --delivery d-<n> ...`. Rove posts one `[ROVE REPORT]` line into the dispatcher's tab.
 - **Usage or billing limits:** Rove posts one `[ROVE WORKER]` notice into the dispatcher's tab when a worker hits a limit.
-- **A worker that waits for an answer or stops on an error:** after 5 seconds Rove posts one `[ROVE WORKER]` line naming the session, the tab, what it asks and the command that shows its screen; for a signed-out engine, the sign-in command. A line the dispatcher has not received yet is withdrawn if the wait ends first.
+- **A worker that waits for an answer or stops on an error:** after 5 seconds Rove posts one `[ROVE WORKER]` line naming the session, the tab, what it asks when the engine says so, and the command that shows its screen; for a signed-out engine, the sign-in command. A line the dispatcher has not received yet is withdrawn if the wait ends first.
 - **While the dispatcher is busy:** a line from Rove waits until the dispatcher's turn ends, also when it sits at a menu or a permission prompt. Lines that arrive meanwhile are delivered together as one message. The wait is held in the daemon's memory, so a daemon restart drops it; `rove api deliveries` still has the report.
 - **Unarmed prompts:** worker runs one bare `send` (no `--task-id`), routed automatically to its dispatcher:
 

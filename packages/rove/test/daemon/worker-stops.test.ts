@@ -45,9 +45,14 @@ function harness(seatState?: TaskActivityState) {
     (id, tab) => activity.stateOf(id, tab),
     async () => "held",
   )
-  const rowStatus = { answeredAt: () => undefined, awaitingAnswer: () => false, list: () => ({ tasks: {}, rev: 0 }) }
+  let answered: number | undefined
+  const answer = () => {
+    answered = Date.now()
+    bus.publish("row.status", { tasks: {}, rev: 1 })
+  }
+  const rowStatus = { answeredAt: () => answered, awaitingAnswer: () => false, list: () => ({ tasks: {}, rev: 0 }) }
   const ctx = { ...base, bus, runtime, activity, promptQueue, rowStatus } as unknown as DaemonHandlerContext
-  const stops = new WorkerStops(bus, () => ctx, Date.now())
+  const stops = new WorkerStops(bus, () => ctx)
   closers.push(
     () => stops.close(),
     () => promptQueue.close(),
@@ -56,7 +61,7 @@ function harness(seatState?: TaskActivityState) {
   if (seatState === "running") activity.report("m1", "turn-start", undefined, "tab-2")
   const asks = (note: string, id = "w1") => activity.report(id, "awaiting-input", { note }, "tab-1")
   const settle = () => vi.advanceTimersByTimeAsync(HOLD_MS)
-  return { activity, promptQueue, pasted, asks, settle }
+  return { activity, promptQueue, pasted, asks, settle, answer }
 }
 
 it("tells the dispatcher once which session waits, for what, and how to see it", async () => {
@@ -91,6 +96,24 @@ it("takes back a notice the busy dispatcher has not read once the wait is over",
   h.activity.report("w1", "turn-start", undefined, "tab-1")
   expect(h.promptQueue.list("m1")).toEqual([])
   expect(h.pasted).toEqual([])
+})
+
+it("tells a second prompt of the same turn, but none that was answered in the web or the TUI", async () => {
+  const h = harness()
+  h.asks("Bash?")
+  await vi.advanceTimersByTimeAsync(1000)
+  h.answer()
+  await h.settle()
+  expect(h.pasted).toEqual([])
+  h.asks("Bash?")
+  await h.settle()
+  expect(h.pasted).toHaveLength(1)
+
+  const busy = harness("running")
+  busy.asks("Bash?")
+  await busy.settle()
+  busy.answer()
+  expect(busy.promptQueue.list("m1")).toEqual([])
 })
 
 it("names the sign-in command when the engine is signed out", async () => {

@@ -85,6 +85,15 @@ it("keeps a subagent's approval while another subagent's hooks report, until the
     afterRestart.report("task", "turn-complete", undefined, "tab-1")
     await programStatusActivity(afterRestart, () => true)({ ...event(1, "blocked"), at: 1000 })
     expect(afterRestart.stateOf("task", "tab-1")).toBe("permission_needed")
+    const signedOut = new DaemonActivityRegistry(bus, 60_000, () => now)
+    signedOut.report("task", "turn-failed", { note: "Please run /login" }, "tab-1")
+    await programStatusActivity(signedOut, () => true, undefined, undefined, undefined, { authGraceMs: 0 })({
+      ...event(1, "blocked"),
+      at: 1000,
+      status: { id: "", state: "blocked", at: 1000, kind: "auth" },
+    })
+    expect(signedOut.stateOf("task", "tab-1")).toBe("error")
+    signedOut.close()
     afterRestart.close()
     now += 1000
     await accept(event(2, "working"))

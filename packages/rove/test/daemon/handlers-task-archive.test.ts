@@ -176,7 +176,7 @@ describe("task.archive", () => {
       dispatch("task.archivePreflight", { taskIds: ["p", "c"] }, { ...ctx, tabs, rowStatus }),
     ).resolves.toEqual({
       tasks: [
-        { taskId: "g", live: 1, lost: true },
+        { taskId: "g", live: 1, backgroundUnknown: true, lost: true },
         { taskId: "c", live: 0, blocked: "working" },
         { taskId: "p", live: 1 },
       ],

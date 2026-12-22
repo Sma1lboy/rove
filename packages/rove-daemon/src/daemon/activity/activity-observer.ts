@@ -83,7 +83,7 @@ interface SessionTrack {
   bannerWatch?: { offset: number; scannedBytes: number }
   walkedAt?: number
   shellSince?: number
-  screenRead?: { readonly bytes: number; readonly asks: boolean | null }
+  screenRead?: { readonly bytes: number; readonly asks: boolean }
 }
 
 interface ObserverState {
@@ -181,6 +181,7 @@ function reconcileSessionTracks(
   for (const [key, track] of state.tracks) {
     if (seen.has(key) && sessions.some((s) => s.key === key && s.alive)) continue
     applyRestObservation(state, track, "session gone")
+    void readScreen(state, track, null).catch(() => {})
     state.tracks.delete(key)
   }
   return { live, newborn }
@@ -273,15 +274,18 @@ function scanExitBanners(
   }
 }
 
-async function readScreen(state: ObserverState, track: SessionTrack, vendor: string, settled: boolean): Promise<void> {
+async function readScreen(state: ObserverState, track: SessionTrack, vendor: string | null): Promise<void> {
   const last = track.screenRead
-  const lost = last?.asks === true && state.activity.stateOf(track.taskId, track.tabId) !== "permission_needed"
-  if (last?.bytes === track.lastTotalBytes ? !lost : !settled) return
   const bytes = track.lastTotalBytes
-  const asks = (await state.io.screenAsks?.(vendor, track.key)) ?? null
-  if (state.stopped) return
+  let asks: boolean | null = false
+  if (vendor === null) {
+    if (!last?.asks) return
+  } else if (last?.bytes !== bytes) asks = (await state.io.screenAsks?.(vendor, track.key)) ?? null
+  else if (last.asks && state.activity.stateOf(track.taskId, track.tabId) !== "permission_needed") asks = true
+  else return
+  if (asks === null || state.stopped) return
+  await state.io.onScreenAsks?.(track.taskId, track.tabId, asks)
   track.screenRead = { bytes, asks }
-  if (asks !== null) await state.io.onScreenAsks?.(track.taskId, track.tabId, asks)
 }
 
 function evaluateLiveTracks(
@@ -290,7 +294,6 @@ function evaluateLiveTracks(
   live: readonly SessionTrack[],
   now: number,
   effects: Array<void | Promise<void>>,
-  subscribed: boolean,
 ): void {
   for (const track of live) {
     const session = sessions.find((s) => s.key === track.key)
@@ -302,13 +305,13 @@ function evaluateLiveTracks(
       effects.push(state.io.onProgramStatusEvent(session.programStatusEvent))
       if (session.programStatusEvent.status !== null) continue
     }
+    effects.push(readScreen(state, track, track.vendor))
     if (track.vendor === null) {
       applyRestObservation(state, track, "no engine in foreground")
       if (track.walkedAt === now && track.shellSince !== now)
         effects.push(state.io.onTurnOver?.(track.taskId, track.tabId))
       continue
     }
-    effects.push(readScreen(state, track, track.vendor, !subscribed || track.lastActivityAt !== now))
     const silentForMs = now - (track.lastActivityAt ?? track.firstSeenAt)
     const hint = state.io.titleTurnHint(track.vendor, session.title)
     const claimWorking = (why: string): void => {
@@ -370,7 +373,7 @@ async function runActivityObserverTick(state: ObserverState): Promise<void> {
     if (!(await walkForegroundEngines(state, listed, live, newborn, walkTick, now, effects))) return
     scanExitBanners(state.io, live, effects)
     if (state.stopped) return
-    evaluateLiveTracks(state, listed, live, now, effects, subscribed)
+    evaluateLiveTracks(state, listed, live, now, effects)
   } catch {
   } finally {
     await Promise.allSettled(effects)

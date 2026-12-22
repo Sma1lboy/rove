@@ -219,9 +219,7 @@ function startActivityCollectors(
           onScreenAsks: async (taskId, tabId, blocked) => {
             if (!automations) return
             const link = typeof automations.link === "function" ? automations.link() : automations.link
-            await link
-              .request("engine.reportEvent", { source: "screen", taskId, tabId, blocked })
-              .catch((err: unknown) => logDaemonError("screen-asks", err))
+            await link.request("engine.reportEvent", { source: "screen", taskId, tabId, blocked })
           },
           onLiveEngines: (engines, now) =>
             evictIdleEngines(engines, now, {

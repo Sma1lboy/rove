@@ -22,14 +22,13 @@ export type CommandOwner = TranscriptOrigin & { readonly worktreePath?: string |
 
 export async function tabCommands(task: CommandOwner, tab?: EngineTab): Promise<readonly BackgroundCommand[] | null> {
   const worktree = task.worktreePath
-  if (!worktree) return []
-  if (isRemoteWorkspace(worktree)) return null
+  if (!worktree || isRemoteWorkspace(worktree)) return null
   const vendor = (tab?.vendor ?? task.vendor) as VendorId | undefined
-  if (!vendor) return []
+  if (!vendor) return null
   const entry = protocolEntry(vendor)
   if (!entry.backgroundCommands) return null
   const session = tab?.sessionId ?? (await taskSessionId(entry.history, worktree, task, tab?.id))
-  return session ? entry.backgroundCommands(await entry.history.readHistory(session)) : []
+  return session ? entry.backgroundCommands(await entry.history.readHistory(session)) : null
 }
 
 export function parseLsof(out: string): Map<string, Holder[]> {
@@ -59,12 +58,9 @@ export function fileHolders(paths: readonly string[]): Promise<Map<string, Holde
 export async function commandsRunning(task: CommandOwner, tabs: readonly EngineTab[]): Promise<boolean | "unknown"> {
   const all = await Promise.all(tabs.map((tab) => tabCommands(task, tab)))
   const open = all.flatMap((commands) => commands ?? []).filter((command) => command.status === "running")
-  const files = open.flatMap(({ outputPath }) => outputPath ?? [])
-  if (files.length < open.length) return true
-  if (files.length > 0) {
-    const paths = await Promise.all(files.map((path) => realpath(path).catch(() => path)))
-    const held = await fileHolders(paths)
-    if (!held || paths.some((path) => held.has(path))) return true
-  }
-  return all.includes(null) ? "unknown" : false
+  const none = all.includes(null) ? "unknown" : false
+  if (open.length === 0) return none
+  const paths = await Promise.all(open.map(({ outputPath }) => realpath(outputPath).catch(() => outputPath)))
+  const held = await fileHolders(paths)
+  return !held || paths.some((path) => held.has(path)) || none
 }

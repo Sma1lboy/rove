@@ -116,15 +116,25 @@ const waitFor = async (cond: () => boolean, timeoutMs = 1500): Promise<void> => 
 const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms)
 
 describe("activity observer", () => {
-  it("shows a question on an engine's screen with no terminal view open, until the screen drops it", async () => {
-    let asks = true
+  it("shows a question on an engine's screen with no terminal view open, until the screen drops it or the engine quits", async () => {
+    let asks: boolean | null = null
     const w = world({ asks: () => asks })
     const session = { key: KEY, alive: true, pid: 42, title: "opencode", totalBytes: 100 }
     w.state.sessions = [session]
     w.state.engines.set(42, "opencode")
+    await wait(60)
+    asks = true
     await waitFor(() => w.row("tab-1")?.state === "permission_needed")
     asks = false
-    w.state.sessions = [{ ...session, totalBytes: 200 }]
+    for (let bytes = 200; w.row("tab-1")?.state === "permission_needed"; bytes += 100) {
+      expect(bytes).toBeLessThan(1000)
+      w.state.sessions = [{ ...session, totalBytes: bytes }]
+      await wait(15)
+    }
+    asks = true
+    w.state.sessions = [{ ...session, totalBytes: 5000 }]
+    await waitFor(() => w.row("tab-1")?.state === "permission_needed")
+    w.state.engines.set(42, null)
     await waitFor(() => w.row("tab-1")?.state !== "permission_needed")
   })
 

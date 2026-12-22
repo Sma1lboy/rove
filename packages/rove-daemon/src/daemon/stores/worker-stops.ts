@@ -9,11 +9,13 @@ const NOTE_CHARS = 300
 const STOPPED: ReadonlySet<TaskActivityState> = new Set(["permission_needed", "error"])
 
 interface Stop {
+  readonly taskId: string
+  readonly tabId: string
   readonly state: TaskActivityState
   readonly note: string
-  readonly since: number
+  readonly seenAt: number
   timer?: ReturnType<typeof setTimeout>
-  told?: { readonly text: string; readonly at: number }
+  told?: string
 }
 
 const oneLine = (note: string): string => {
@@ -23,15 +25,18 @@ const oneLine = (note: string): string => {
 
 export class WorkerStops {
   private readonly stops = new Map<string, Stop>()
+  private readonly startedAt = Date.now()
   private readonly off: () => void
 
   constructor(
     bus: Pick<DaemonEventBus, "onPublish">,
     private readonly ctx: () => DaemonHandlerContext,
-    private readonly startedAt: number,
-    private readonly holdMs = HOLD_MS,
   ) {
     this.off = bus.onPublish(({ channel, payload }) => {
+      if (channel === "row.status") {
+        for (const stop of this.stops.values()) if (this.answered(stop)) this.retract(stop)
+        return
+      }
       if (channel !== "engine-state") return
       const p = payload as { taskId?: string; tabId?: string; state?: TaskActivityState; at?: number }
       if (p.taskId && p.tabId && p.state) this.see(p.taskId, p.tabId, p.state, p.at ?? Date.now())
@@ -48,51 +53,50 @@ export class WorkerStops {
     const key = `${taskId}::${tabId}`
     const known = this.stops.get(key)
     if (!STOPPED.has(state)) {
-      if (known) this.drop(key, known)
+      this.stops.delete(key)
+      if (known) this.retract(known)
       return
     }
     const ctx = this.ctx()
-    if (!ctx.orch.getTask(taskId)?.dispatcher) return
+    if (!ctx.orch.getTask(taskId)?.dispatcher || since < this.startedAt - HOLD_MS) return
     const note = oneLine(ctx.activity.entryOf(taskId, tabId)?.detail?.note ?? "")
-    if (known?.state === state) {
-      const answered = (ctx.rowStatus?.answeredAt(taskId, tabId) ?? 0) > (known.told?.at ?? Number.POSITIVE_INFINITY)
-      if (!answered && (note === known.note || !note)) return
-    }
-    if (known) this.drop(key, known)
-    if (since < this.startedAt - this.holdMs) return
-    const stop: Stop = { state, note, since }
-    stop.timer = setTimeout(() => void this.tell(key, stop, taskId, tabId), this.holdMs)
+    if (known?.state === state && !this.answered(known) && (note === known.note || !note)) return
+    if (known) this.retract(known)
+    const stop: Stop = { taskId, tabId, state, note, seenAt: Date.now() }
+    stop.timer = setTimeout(() => void this.tell(stop), HOLD_MS)
     stop.timer.unref?.()
     this.stops.set(key, stop)
   }
 
-  private drop(key: string, stop: Stop): void {
-    clearTimeout(stop.timer)
-    this.stops.delete(key)
-    if (!stop.told) return
-    const [taskId = ""] = key.split("::")
-    const ctx = this.ctx()
-    const to = ctx.orch.getTask(taskId)?.dispatcher
-    if (to) ctx.promptQueue?.withdrawNotice(to.taskId, to.tabId, stop.told.text)
+  private answered({ taskId, tabId, seenAt }: Stop): boolean {
+    return (this.ctx().rowStatus?.answeredAt(taskId, tabId) ?? 0) >= seenAt
   }
 
-  private async tell(key: string, stop: Stop, taskId: string, tabId: string): Promise<void> {
-    if (this.stops.get(key) !== stop) return
+  private retract(stop: Stop): void {
+    clearTimeout(stop.timer)
+    if (!stop.told) return
     const ctx = this.ctx()
-    if ((ctx.rowStatus?.answeredAt(taskId, tabId) ?? 0) >= stop.since) return
+    const to = ctx.orch.getTask(stop.taskId)?.dispatcher
+    if (to) ctx.promptQueue?.withdrawNotice(to.taskId, to.tabId, stop.told)
+  }
+
+  private async tell(stop: Stop): Promise<void> {
+    if (this.answered(stop)) return
+    const { taskId, tabId, state, note } = stop
+    const ctx = this.ctx()
     const worker = ctx.orch.getTask(taskId)
     if (!worker || worker.deletion || worker.archived) return
     const api = ctx.runtime.roveApiInvocation()
-    const reason = stop.note ? `: ${stop.note}` : ""
-    const signIn = ctx.runtime.signInCommand?.(worker.vendor, stop.note)
+    const reason = note ? `: ${note}` : ""
+    const vendor = ctx.tabs?.get(taskId).state?.tabs.find((tab) => tab.id === tabId)?.vendor
+    const signIn = ctx.runtime.signInCommand?.(typeof vendor === "string" ? vendor : worker.vendor, note)
     const what =
-      stop.state === "permission_needed"
+      state === "permission_needed"
         ? `is waiting for an answer in ${tabId}${reason}. It takes no messages until the user answers in that terminal. See the question: \`${api} read-output --task-id ${taskId} --tab ${tabId} --source terminal\``
         : signIn
           ? `is signed out in ${tabId}${reason}. Ask the user to run \`${signIn}\`, then send it a message to continue`
           : `stopped on an error in ${tabId}${reason}. Send it a message to continue, or ask the user`
-    const text = `[ROVE WORKER] ${workerLabel(worker)} ${what}.`
-    stop.told = { text, at: Date.now() }
-    await pasteToDispatcher(ctx, worker, text).catch((err) => logDaemonError("worker-stops", err))
+    stop.told = `[ROVE WORKER] ${workerLabel(worker)} ${what}.`
+    await pasteToDispatcher(ctx, worker, stop.told).catch((err) => logDaemonError("worker-stops", err))
   }
 }

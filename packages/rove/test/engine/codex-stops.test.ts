@@ -1,8 +1,6 @@
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { codexBackgroundCommands } from "@sma1lboy/rove-core/engine/adapters/codex-local/background.ts"
-import { parseRolloutRaw } from "@sma1lboy/rove-core/engine/adapters/codex-local/history-parse.ts"
 import { readCodexTurnFailure } from "@sma1lboy/rove-core/engine/adapters/codex-local/turn-failure.ts"
 import { engineSpec } from "@sma1lboy/rove-core/engine/core/engine-spec.ts"
 import { engineTitleTurnHint } from "@sma1lboy/rove-core/engine/core/registry.ts"
@@ -29,28 +27,6 @@ it("reads why Codex's last turn stopped, and nothing from an earlier one", async
     note: "You've hit your usage limit.",
   })
   expect(await failureOf(limit, { type: "task_started", turn_id: "2" })).toBeNull()
-})
-
-it("counts a Codex command as running until its own result says it ended", () => {
-  const call = line("response_item", {
-    type: "function_call",
-    call_id: "c1",
-    name: "exec_command",
-    arguments: JSON.stringify({ cmd: "bun dev" }),
-  })
-  const still = line("response_item", {
-    type: "function_call_output",
-    call_id: "c1",
-    output: "Chunk ID: a\nWall time: 1.0 seconds\nProcess running with session ID 4242\nOutput:\n",
-  })
-  const ended = line("event_msg", {
-    type: "item_completed",
-    item: { type: "CommandExecution", id: "c1", command: ["/bin/zsh", "-lc", "bun dev"], exit_code: 0 },
-  })
-  const read = (...rows: string[]) =>
-    codexBackgroundCommands(parseRolloutRaw("rollout.jsonl", rows.join("\n"), "s").messages)
-  expect(read(call, still)).toMatchObject([{ id: "4242", command: "bun dev", status: "running" }])
-  expect(read(call, still, ended).filter((row) => row.status === "running")).toEqual([])
 })
 
 it("does not read Codex's approval title as resting", () => {

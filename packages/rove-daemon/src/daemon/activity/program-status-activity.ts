@@ -92,7 +92,8 @@ export function programStatusActivity(
     const { state } = event.status
     if (taken && (state === "idle" || (state !== "working" && inbox?.settledBeforeBoot(taskId, tabId, event.at))))
       return
-    if (!ownClaim && state !== "blocked" && activity.hasHookSince(taskId, tabId, event.at)) return
+    const dialog = state === "blocked" && event.status.kind !== "auth"
+    if (!ownClaim && !dialog && activity.hasHookSince(taskId, tabId, event.at)) return
     if (state === "error" && !event.status.msg && options?.reportFailure) {
       if (!taken && (await options.reportFailure(taskId, tabId, event.at))) return
       if (seen.get(event.key) !== next) return
