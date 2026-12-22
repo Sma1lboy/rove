@@ -1,5 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process"
 import type { HeadlessAsk, HeadlessHost, HeadlessMode, HeadlessRunner, HeadlessSession } from "../../headless/live.ts"
+import { planOf } from "../../headless/turn-progress.ts"
 import { pickAutoApproveOption } from "./bridge-runner.ts"
 import { AcpClient } from "./client.ts"
 import { type AcpNewSessionResult, type AcpSessionUpdate, extractAcpText } from "./protocol.ts"
@@ -79,6 +80,10 @@ function createAcpHeadlessClient(child: ChildProcess, state: AcpHeadlessState, h
         const text = extractAcpText(update.content)
         state.reply += text
         host.stream(text)
+      } else if (kind === "agent_thought_chunk") host.moved("thinking")
+      else if (kind === "plan") {
+        const steps = Array.isArray(update.entries) ? (update.entries as { status?: unknown }[]) : []
+        host.plan(planOf(steps.map((step) => step.status)))
       } else if (kind === "tool_call" || kind === "tool_call_update") {
         const id = String(update.toolCallId ?? "")
         if (update.name === "ask_question") {

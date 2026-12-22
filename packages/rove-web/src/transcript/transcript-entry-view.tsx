@@ -1,0 +1,186 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { memo, useCallback, useMemo, useRef, useState } from "react"
+import { flyFromComposer } from "../bots/bot-hello.tsx"
+import { t } from "../i18n/index.ts"
+import { clock } from "../lib/when.ts"
+import type { AppModel } from "../model.ts"
+import { wroteSoul } from "../mods/rove-api-brief.ts"
+import * as s from "../ui/chat/transcript.ts"
+import { CopyButton } from "../ui/controls/copy-button.tsx"
+import { ReplyMarkdown, typedFrom } from "./decode-text.tsx"
+import { failedLine } from "./failed-turn.tsx"
+import { foldedSteps } from "./live/turn.ts"
+import { flies } from "./outbox.tsx"
+import { isAsk } from "./tool-results.ts"
+import { type Entry, type ToolLine, splitImageRefs } from "./transcript-data.ts"
+import { type EntryActs, entryUnchanged } from "./transcript-entry.ts"
+import { ImageRef } from "./transcript-image.tsx"
+import { CompactionRow, NoticeRow, Thinking, ToolRow, ToolsFold, type TranscriptShow } from "./transcript-parts.tsx"
+import { FileThumbs, SentReplies, ViaLabel } from "./transcript-via.tsx"
+
+const timeOf = (at: string): string => (Number.isNaN(Date.parse(at)) ? "" : clock(at))
+
+const INTERRUPTED = /^\[Request interrupted by user[^\]]*\]$/
+
+export const EntryView = memo(function EntryView(props: {
+  model: AppModel
+  entry: Entry
+  failed: ReadonlySet<string>
+  declined: ReadonlySet<string>
+  outputs: ReadonlyMap<string, string>
+  toolImages: ReadonlyMap<string, readonly string[]>
+  ended: ReadonlyMap<string, string>
+  live: boolean
+  tail: number
+  thinking?: string
+  show: TranscriptShow
+  flash: boolean
+  locale: string
+  acts: EntryActs
+}) {
+  const { entry, acts } = props
+  const said = useMemo(() => splitImageRefs(entry.text), [entry.text])
+  const fresh = useRef(flies(entry)).current
+  const typing = useRef(
+    entry.role === "assistant" && (typedFrom(said.text) ?? said.text.length) < said.text.length,
+  ).current
+  const images = [...new Set([...said.images, ...(entry.images ?? [])])]
+  const hasSaid = said.text !== "" || images.length > 0 || !!entry.files
+  const sent = entry.tools.filter((tool) => tool.reply && !props.failed.has(tool.callId))
+  const answered = entry.tools.filter(
+    (tool) =>
+      isAsk(tool.input, props.outputs.get(tool.callId), props.failed.has(tool.callId)) ||
+      (props.outputs.has(tool.callId) && wroteSoul(tool, props.failed.has(tool.callId))),
+  )
+  const steps = entry.tools.filter((tool) => !sent.includes(tool) && !answered.includes(tool))
+  const { tail } = props
+  const [reading, setReading] = useState(false)
+  const foldedWas = useRef(0)
+  const watchReading = useCallback((box: HTMLDivElement) => {
+    const look = () => setReading(box.querySelector("details[open]") !== null)
+    box.addEventListener("toggle", look, true)
+    return () => box.removeEventListener("toggle", look, true)
+  }, [])
+  const folded = reading ? foldedWas.current : foldedSteps(steps.length, tail)
+  foldedWas.current = folded
+  const row = (tool: ToolLine, i: number) => {
+    const began = Date.parse(tool.at ?? entry.at)
+    const ended = Date.parse(props.ended.get(tool.callId) ?? "")
+    return (
+      <ToolRow
+        key={i}
+        tool={tool}
+        failed={props.failed.has(tool.callId)}
+        declined={props.declined.has(tool.callId)}
+        output={props.outputs.get(tool.callId)}
+        ran={ended >= began ? ended - began : undefined}
+        began={began}
+        running={props.live && !props.ended.has(tool.callId) && !props.outputs.has(tool.callId)}
+        plain={tail > 0 && i >= folded}
+        show={props.show}
+      />
+    )
+  }
+  const lines = steps.map(row)
+  const shots = [...new Set(entry.tools.flatMap((tool) => props.toolImages.get(tool.callId) ?? []))]
+  const bad = (folded > 0 ? steps.slice(0, folded) : steps).filter(
+    (tool) => props.failed.has(tool.callId) && !props.declined.has(tool.callId),
+  ).length
+  const side = entry.via?.connector === "inbox" ? "assistant" : entry.via && !entry.via.owner ? "other" : entry.role
+  if (entry.compaction) return <CompactionRow entry={entry} flash={props.flash} when={timeOf(entry.at)} />
+  if (entry.notice) return <NoticeRow entry={entry} flash={props.flash} when={timeOf(entry.at)} />
+  const lost = failedLine(entry)
+  if (lost) return lost
+  if (entry.interrupted || (entry.role === "user" && INTERRUPTED.test(entry.text)))
+    return (
+      <p className={s.CHAT_INTERRUPTED} data-index={entry.index} data-tp-part="interrupted">
+        {t("transcript.interrupted")}
+      </p>
+    )
+  return (
+    <article
+      className={s.chatTurnClass({ ...props, role: side })}
+      data-index={entry.index}
+      data-tp-part="entry"
+      data-role={entry.role}
+      data-lead={!hasSaid && (steps.length > 0 || sent.length === 0) ? "tool" : undefined}
+      onContextMenu={acts.menu && ((e) => acts.menu?.(e, entry))}
+    >
+      {props.thinking && <Thinking text={props.thinking} />}
+      {entry.role === "system" && (
+        <span className={s.chatWho(entry.role)} data-tp-part="entry-who">
+          {t("transcript.system")}
+        </span>
+      )}
+      {entry.via && <ViaLabel model={props.model} via={entry.via} at={entry.at} />}
+      {hasSaid && (
+        <div ref={fresh && side !== "assistant" ? flyFromComposer : undefined} className={s.chatSaidClass(side, fresh)}>
+          {said.text !== "" && (
+            <div data-tp-part="entry-text">
+              <ReplyMarkdown typing={typing} cards={entry.role === "assistant"} source={said.text} />
+            </div>
+          )}
+          {images.length > 0 && (
+            <div className={s.CHAT_IMAGES}>
+              {images.map((path) => (
+                <ImageRef key={path} model={props.model} path={path} />
+              ))}
+            </div>
+          )}
+          {entry.files && <FileThumbs paths={entry.files} />}
+        </div>
+      )}
+      {folded > 0 && (
+        <ToolsFold
+          count={folded}
+          earlier={folded < steps.length}
+          bad={bad}
+          open={props.show.open}
+          className={hasSaid ? s.CHAT_ROW_AFTER_SAID : s.CHAT_ROW_STEP}
+        >
+          {lines.slice(0, folded)}
+        </ToolsFold>
+      )}
+      {folded < steps.length && (
+        <div
+          ref={watchReading}
+          className={folded === 0 && hasSaid ? s.CHAT_ROW_AFTER_SAID : s.CHAT_ROW_STEP}
+          data-tp-part="recent-steps"
+        >
+          {lines.slice(folded)}
+        </div>
+      )}
+      {answered.map((tool, i) => row(tool, steps.length + i))}
+      {sent.length > 0 && <SentReplies sent={sent} said={said.text} />}
+      {shots.length > 0 && (
+        <div className={s.CHAT_IMAGES} data-tp-part="tool-images">
+          {shots.map((path) => (
+            <ImageRef key={path} model={props.model} path={path} />
+          ))}
+        </div>
+      )}
+      {(said.text !== "" || sent.length > 0) && entry.role !== "user" && (
+        <footer className={s.CHAT_FOOT} data-tp-part="entry-head">
+          <CopyButton
+            label={t("transcript.copy")}
+            title={`${t("transcript.copy")} · ${timeOf(entry.at)}`}
+            data-tp-part="entry-copy"
+            text={() => acts.text(entry)}
+          />
+          {acts.quote && (
+            <Button
+              variant="icon"
+              aria-label={t("chatbar.quote")}
+              title={t("chatbar.quote")}
+              data-tp-part="entry-quote"
+              onClick={() => acts.quote?.(entry)}
+            >
+              <Icon name="reply" />
+            </Button>
+          )}
+        </footer>
+      )}
+    </article>
+  )
+}, entryUnchanged)

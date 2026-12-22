@@ -13,7 +13,7 @@ export const CHAT_THREAD_ROWS = "mt-auto min-w-0 flex-none"
 export const CHAT_FLOAT =
   "pointer-events-none absolute inset-x-0 bottom-0 z-5 mx-auto flex w-full max-w-[calc(var(--container-3xl)+--spacing(7))] flex-col bg-[linear-gradient(transparent,var(--paper)_45%)] px-1 pt-6 pb-2 [&>*]:pointer-events-auto"
 export const CHAT_FLOAT_STATUS =
-  "relative -mx-1 -mb-1.5 bg-paper pb-1.5 px-[max(--spacing(3),calc((100%-var(--container-3xl))/2+--spacing(1)))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-[linear-gradient(transparent,var(--paper))]"
+  "group/status relative -mx-1 -mb-1.5 bg-paper pb-1.5 px-[max(--spacing(3),calc((100%-var(--container-3xl))/2+--spacing(1)))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-[linear-gradient(transparent,var(--paper))]"
 export const CHAT_BAR_STATUS = "px-3"
 export const CHAT_JUMP = "pointer-events-none absolute inset-x-0 bottom-0 z-5 flex [&>*]:pointer-events-auto"
 export const QUOTE_FLOAT =
@@ -193,6 +193,12 @@ export const liveDiffLine = (kind: "add" | "del" | "ctx"): string =>
   `block px-2 ${kind === "add" ? "bg-diff-added-bg text-diff-added" : kind === "del" ? "bg-diff-removed-bg text-diff-removed" : "text-muted-foreground"}`
 export const LIVE_STATUS_TEXT =
   "min-w-0 flex-1 truncate bg-[linear-gradient(90deg,var(--muted)_0%,var(--muted)_35%,var(--ink)_50%,var(--muted)_65%,var(--muted)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-muted-foreground"
+export const LIVE_STATUS_WRAP = "narrow:max-h-[2lh] narrow:whitespace-normal"
+export const LIVE_STATUS_UNSEEN = "group-data-tool-seen/status:hidden"
+export const LIVE_STATUS_SEEN = "hidden group-data-tool-seen/status:block"
+export const LIVE_STATUS_COUNTS = "flex flex-none gap-2.5"
+export const LIVE_STATUS_META = `${LIVE_STATUS_COUNTS} narrow:flex-col narrow:items-end narrow:gap-0`
+export const LIVE_STATUS_QUIET = "flex-none text-warning tabular-nums"
 
 export const LIVE_MENU = `mt-3 flex flex-col gap-1 rounded-md border-hairline border-border bg-secondary p-1.5 ${BOT_WIDTH} group-data-bot/chat:min-w-[min(100%,22rem)] group-data-bot/chat:rounded-3xl group-data-bot/chat:border-none group-data-bot/chat:bg-card group-data-bot/chat:p-3`
 export const LIVE_MENU_TABS =

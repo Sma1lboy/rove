@@ -103,6 +103,8 @@ const host = (asked: string[], turnEnd: (error?: string) => void): HeadlessHost 
     settle: ignore,
     tool: ignore,
     output: ignore,
+    moved: ignore,
+    plan: ignore,
     compacting: ignore,
     compacted: ignore,
     update: ignore,

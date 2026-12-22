@@ -14,6 +14,7 @@ import * as s from "../ui/chat/transcript.ts"
 import { compactTokens } from "../usage/usage-data.ts"
 import { renderLocalImage } from "./chat-images.tsx"
 import { headlessLive, liveKey } from "./headless-live.ts"
+import { stepBrief } from "./live/step-brief.ts"
 import { ImagesContext, MarkdownView, MentionsContext } from "./markdown-view.tsx"
 import { renderMention } from "./mentions.tsx"
 import { useEngineTab } from "./screen-chat.ts"
@@ -35,6 +36,11 @@ export function duration(ms: number): string {
   if (ms < 1000) return `${Math.max(1, Math.round(ms))}ms`
   if (ms < 60_000) return `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)}s`
   return `${Math.floor(ms / 60_000)}m ${String(Math.round((ms % 60_000) / 1000)).padStart(2, "0")}s`
+}
+
+export function runFor(ms: number): string {
+  const secs = Math.max(1, Math.floor(ms / 1000))
+  return secs < 60 ? `${secs}s` : duration(secs * 1000)
 }
 
 function editSides(input: unknown): { before: string; after: string } | null {
@@ -82,10 +88,9 @@ function Elapsed({ since }: { since: number }) {
     const timer = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(timer)
   }, [])
-  const secs = Math.max(1, Math.floor((now - since) / 1000))
   return (
     <span className={s.CHAT_ROW_WHEN} data-tp-part="tool-time">
-      {secs < 60 ? `${secs}s` : duration(secs * 1000)}
+      {runFor(now - since)}
     </span>
   )
 }
@@ -223,6 +228,7 @@ type ToolRowProps = {
   ran?: number
   began?: number
   running?: boolean
+  plain?: boolean
   show: TranscriptShow
   className?: string
 }
@@ -312,10 +318,14 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
                   }),
               ...(kept.length > 0 && { summary: kept.join(" · ") }),
             }
-          : props.tool
+          : props.plain
+            ? { ...props.tool, full: props.tool.full ?? props.tool.summary, ...stepBrief(props.tool, titleOf, false) }
+            : props.tool
   const { show } = props
   const edit = show.edits ? editSides(tool.input) : null
-  const matched = !sharedByRunningCalls?.toolId || sharedByRunningCalls.toolId === props.tool.callId
+  const liveId = sharedByRunningCalls?.toolId
+  const inThisScript = typeof props.tool.input === "string" && liveId?.startsWith("exec-")
+  const matched = !liveId || liveId === props.tool.callId || inThisScript
   const output = props.output ?? (props.running && matched ? sharedByRunningCalls?.output : "")
   const tail =
     !props.declined && picked.length === 0 && (show.output || props.running) && output
@@ -412,6 +422,7 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
 
 export function ToolsFold(props: {
   count: number
+  earlier?: boolean
   bad: number
   open?: boolean
   className?: string
@@ -426,7 +437,7 @@ export function ToolsFold(props: {
       summaryPart="tools-summary"
       summary={
         <>
-          <span>{t("transcript.tools", { count: props.count })}</span>
+          <span>{t(props.earlier ? "transcript.toolsEarlier" : "transcript.tools", { count: props.count })}</span>
           {props.bad > 0 && (
             <span className={s.CHAT_TOOL_FAILED}>{t("transcript.toolsFailed", { count: props.bad })}</span>
           )}

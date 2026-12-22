@@ -119,6 +119,8 @@ export async function runGroupReply([engine = "", model, mode, botId = ""]: stri
     },
     tool: ignore,
     output: ignore,
+    moved: ignore,
+    plan: ignore,
     compacting: ignore,
     compacted: ignore,
     update: ignore,

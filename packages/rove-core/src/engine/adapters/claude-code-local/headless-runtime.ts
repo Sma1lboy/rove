@@ -192,9 +192,16 @@ export async function readClaudeStream(params: {
       if (model) modelState.currentModel = model
       continue
     }
-    if (m.parent_tool_use_id) continue
+    if (m.parent_tool_use_id) {
+      host.moved()
+      continue
+    }
     if (m.type === "stream_event" && m.event) {
       const e = m.event
+      const block = e.type === "content_block_start" ? e.content_block?.type : undefined
+      if (block === "thinking" || block === "redacted_thinking") host.moved("thinking")
+      else if (block === "tool_use") host.moved("preparing")
+      else if (e.type === "content_block_delta") host.moved()
       if (e.type === "content_block_delta" && e.delta?.type === "text_delta" && e.delta.text) host.stream(e.delta.text)
       else if (e.type === "content_block_start" && e.content_block?.name === CHAT_TOOL)
         params.onChat?.(e.content_block.id)

@@ -27,7 +27,7 @@ const RUNNERS = new Set(["bun", "bunx", "node", "npx", "tsx", "deno"])
 const PREFIXES = new Set(["env", "exec", "command", "time", "nohup"])
 const ROVE = /(?:^|\/)rove(?:\.(?:ts|js|mjs))?$/
 
-function commandSegments(command: string): string[][] {
+export function commandSegments(command: string): string[][] {
   const text = command.replace(HEREDOC_BODY, "$1")
   const out: string[][] = []
   let words: string[] = []
@@ -59,7 +59,7 @@ function commandSegments(command: string): string[][] {
   return out
 }
 
-function roveWords(words: readonly string[]): readonly string[] | null {
+export function roveWords(words: readonly string[]): readonly string[] | null {
   let i = 0
   while (i < words.length && (/^[A-Za-z_]\w*=/.test(words[i] as string) || PREFIXES.has(words[i] as string))) i++
   if (RUNNERS.has(base(words[i] ?? ""))) {

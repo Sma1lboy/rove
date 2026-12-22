@@ -1,4 +1,5 @@
 import type { HeadlessLive, HeadlessMode } from "@sma1lboy/rove-core/engine/headless/live.ts"
+import type { TurnProgress } from "@sma1lboy/rove-core/engine/headless/turn-progress.ts"
 import type { ScreenMode } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import { useEffect } from "react"
 import { BOT_QUIET, saysQuiet } from "../bots/bots.ts"
@@ -7,6 +8,11 @@ import { createStore, useStore } from "../store.ts"
 import type { Entry } from "./transcript-data.ts"
 
 export const headlessLive = createStore<Readonly<Record<string, HeadlessLive | null>>>({})
+interface HeldProgress {
+  readonly progress: TurnProgress | null
+  readonly skew: number
+}
+export const turnProgress = createStore<Readonly<Record<string, HeldProgress>>>({})
 export const doing = createStore<Readonly<Record<string, string>>>({})
 export const liveKey = (taskId: string, tabId: string): string => `${taskId}/${tabId}`
 
@@ -14,6 +20,7 @@ interface LiveUpdate {
   readonly taskId: string
   readonly tabId: string
   readonly live: HeadlessLive | null
+  readonly at?: number
 }
 
 export function useHeadlessLive(
@@ -25,15 +32,23 @@ export function useHeadlessLive(
   const key = tabId ? liveKey(taskId, tabId) : ""
   useEffect(() => {
     if (!on || !tabId) return
-    const put = (live: HeadlessLive | null) => headlessLive.set({ ...headlessLive.get(), [key]: live })
+    let last = ""
+    const put = ({ live, at }: Pick<LiveUpdate, "live" | "at">) => {
+      const { progress = null, ...rest } = live ?? {}
+      turnProgress.set({ ...turnProgress.get(), [key]: { progress, skew: at === undefined ? 0 : at - Date.now() } })
+      const now = JSON.stringify(live && rest)
+      if (now === last) return
+      last = now
+      headlessLive.set({ ...headlessLive.get(), [key]: live && (rest as HeadlessLive) })
+    }
     let gone = false
     const offEvent = model.client.on("live.update", (data) => {
       const update = data as LiveUpdate
-      if (update.taskId === taskId && update.tabId === tabId) put(update.live)
+      if (update.taskId === taskId && update.tabId === tabId) put(update)
     })
     const offOpen = model.client.onOpen(() => {
-      model.client.request<{ live: HeadlessLive | null }>("live.subscribe", { taskId, tabId }).then(
-        (reply) => gone || put(reply.live),
+      model.client.request<Pick<LiveUpdate, "live" | "at">>("live.subscribe", { taskId, tabId }).then(
+        (reply) => gone || put(reply),
         () => {},
       )
     })
