@@ -1,4 +1,5 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Checkbox } from "@sma1lboy/rove-ui/check-row.tsx"
 import { INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
@@ -140,10 +141,9 @@ function SessionArchive({ model, initial }: { model: AppModel; initial: readonly
               </div>
             )
           return (
+            // biome-ignore lint/a11y/noLabelWithoutControl: Checkbox is the control
             <label key={task.id} className={rowClass({ selected: checked })}>
-              <input
-                type="checkbox"
-                className="accent-primary"
+              <Checkbox
                 disabled={busy || !!why}
                 checked={checked}
                 onChange={() => {

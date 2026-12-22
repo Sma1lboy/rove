@@ -51,6 +51,21 @@ const pickProject: Step[] = [chip("repo"), { click: "acme-api" }]
 const inProject: Step[] = [...composer, ...pickProject]
 const extension = (name: string): Step[] => [{ click: { t: "rail.tabs.more" } }, { click: name }]
 const railKey = (...keys: string[]): Step[] => keys.map((press) => ({ press, on: ".rail" }))
+const phonePage: Readonly<Record<string, readonly Step[]>> = {
+  bots: [{ click: { t: "rail.tabs.bots" } }],
+  routines: extension("Routines"),
+  connectors: extension("Connectors"),
+  mods: extension("Mods"),
+  more: [{ click: { t: "rail.tabs.more" } }],
+  worktrees: railKey("w"),
+  update: railKey("u"),
+  usage: [...railKey("Control+a", "/"), { wait: { css: ".palette input" } }, { type: "usage" }, { click: { css: ".palette [role=option], .palette button" } }],
+}
+const phoneSettings = (section: string): Step[] => [
+  { click: { t: "rail.tabs.more" } },
+  { click: { t: "rail.settings" } },
+  { click: { css: `[data-section="${section}"]` } },
+]
 const shellFor = (title: string): Step[] => [...open(title), { click: { css: ".xterm" } }]
 
 const themed = (id: string, caption: string, title?: string, more: Partial<Entry> = {}): Entry => ({
@@ -108,11 +123,11 @@ export const MANIFEST: readonly Entry[] = [
   },
 
   { id: "welcome", caption: "First run: welcome checklist", home: "empty", on: ["desktop", "phone"], variants: true, steps: [{ wait: { css: "[data-field=first-run-checks]" } }] },
-  { id: "empty-routines", caption: "Routines, none yet", home: "empty", on: ["desktop", "phone"], storage: page("routines") },
+  { id: "empty-routines", caption: "Routines, none yet", home: "empty", on: ["desktop", "phone"], storage: page("routines"), phoneSteps: phonePage.routines },
   { id: "empty-inbox", caption: "Inbox, empty", home: "empty", steps: [{ click: { t: "rail.inbox" } }] },
   { id: "empty-settings-engines", caption: "Settings › Engines on a fresh home", home: "empty", pages: 3, steps: settings("engines") },
   ...PAGE_IDS.filter((id) => !["routines", "inbox", "kanban", "issues"].includes(id)).map(
-    (id): Entry => ({ id: `empty-${id}`, caption: `${id} on a fresh home`, home: "empty", on: ["desktop", "phone"], storage: page(id) }),
+    (id): Entry => ({ id: `empty-${id}`, caption: `${id} on a fresh home`, home: "empty", on: phonePage[id] ? ["desktop", "phone"] : ["desktop"], storage: page(id), phoneSteps: phonePage[id] }),
   ),
   { id: "sign-in", caption: "Sign in: token required", home: "token", on: ["desktop", "phone"] },
 
@@ -218,14 +233,14 @@ export const MANIFEST: readonly Entry[] = [
     steps: [...inProject, { click: { css: "textarea" } }, { type: "Add a /health endpoint that reports the build sha" }],
   },
 
-  { id: "page-worktrees", caption: "Worktrees", on: ["desktop", "phone"], variants: true, storage: page("worktrees") },
-  { id: "page-usage", caption: "Usage", on: ["desktop", "phone"], variants: true, storage: page("usage") },
-  { id: "page-sessions", caption: "Sessions of a project (its name in the sidebar)", variants: true, steps: [{ click: "acme-api" }] },
+  { id: "page-worktrees", caption: "Worktrees", on: ["desktop", "phone"], variants: true, storage: page("worktrees"), phoneSteps: phonePage.worktrees },
+  { id: "page-usage", caption: "Usage", on: ["desktop", "phone"], variants: true, storage: page("usage"), phoneSteps: phonePage.usage },
+  { id: "page-sessions", caption: "Sessions of a project (its name in the sidebar)", on: ["desktop", "phone"], variants: true, steps: [{ click: "acme-api" }] },
   { id: "page-sessions-archived", caption: "Sessions: archived", steps: [{ click: "acme-api" }, { click: "Archived" }] },
-  { id: "page-bots", caption: "Bots", on: ["desktop", "phone"], variants: true, storage: page("bots") },
-  { id: "page-mods", caption: "Mods", on: ["desktop", "phone"], variants: true, storage: page("mods") },
-  { id: "page-connectors", caption: "Connectors", on: ["desktop", "phone"], variants: true, storage: page("connectors") },
-  { id: "page-update", caption: "Update", on: ["desktop", "phone"], variants: true, storage: page("update") },
+  { id: "page-bots", caption: "Bots", on: ["desktop", "phone"], variants: true, storage: page("bots"), phoneSteps: phonePage.bots },
+  { id: "page-mods", caption: "Mods", on: ["desktop", "phone"], variants: true, storage: page("mods"), phoneSteps: phonePage.mods },
+  { id: "page-connectors", caption: "Connectors", on: ["desktop", "phone"], variants: true, storage: page("connectors"), phoneSteps: phonePage.connectors },
+  { id: "page-update", caption: "Update", on: ["desktop", "phone"], variants: true, storage: page("update"), phoneSteps: phonePage.update },
   { id: "page-compare-empty", caption: "Compare with no round", storage: page("compare") },
   { id: "page-compare", caption: "Compare: a round's two attempts", on: ["desktop", "phone"], variants: true, steps: [{ click: "Try two navbar layouts" }] },
   { id: "compare-land", caption: "Compare › Land this one: confirm", on: ["desktop", "phone"], steps: [{ click: "Try two navbar layouts" }, { wait: "src/menu.ts" }, { click: { t: "compare.land" } }, { wait: { t: "compare.landArchive" } }] },
@@ -272,6 +287,7 @@ export const MANIFEST: readonly Entry[] = [
         ...(section === "browser" ? { electron: "desktop" as const } : {}),
         variants: true,
         steps: settings(section),
+        phoneSteps: phoneSettings(section),
       }),
     ),
   ),

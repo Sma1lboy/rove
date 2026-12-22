@@ -238,7 +238,7 @@ export function RoutineComposer(props: {
                   fieldRef={at("repo")}
                   kind="list"
                   label={auto.fieldRepo}
-                  className={`${CHIPS_ROW} flex-col items-start`}
+                  className={CHIPS_ROW}
                   onKeyDown={lists(pickRepo)}
                 >
                   {places.map((repo) => (

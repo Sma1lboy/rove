@@ -16,13 +16,7 @@ export const PG_GROUP_LABEL =
   "m-0 flex items-center gap-2 px-2 pb-1 font-sans text-meta font-medium normal-nums text-muted-foreground"
 export const PAGE_NOTE = "m-0 text-body text-muted-foreground"
 export const PG_SUB = "m-0 text-meta text-muted-foreground"
-export const pgHintClass = (mono: boolean): string => `min-w-0 truncate text-meta ${mono ? "" : "leading-[inherit]"}`
 export const PG_ACTIONS = "flex flex-wrap items-center gap-2"
-export const PG_ACTION_LINK = {
-  row: "touch:after:-inset-x-0.75 touch:after:-inset-y-0.5",
-  kanban: "touch:after:-inset-x-0.75 touch:after:-top-1.5 touch:after:-bottom-1",
-  header: "touch:after:-inset-x-0.75 touch:after:-top-2.5 touch:after:-bottom-1.25",
-} as const
 export const PG_LIST = "flex flex-col"
 export const PG_TOOLBAR = "mb-3 flex flex-wrap items-center justify-between gap-2 border-b-hairline border-line pb-3"
 export const PG_NOTICE = "mx-0 mt-2 mb-0 text-meta leading-[inherit]"

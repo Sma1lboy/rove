@@ -1,5 +1,6 @@
 import { relativeAge } from "@sma1lboy/rove-core/lib/pure/display/relative-time.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Checkbox } from "@sma1lboy/rove-ui/check-row.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { TOOLBAR_HEIGHT } from "@sma1lboy/rove-ui/recipes.ts"
@@ -234,17 +235,16 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
               const why = plan.blocked.get(task.id)
               const checked = picked.has(task.id) && !why
               return (
+                // biome-ignore lint/a11y/noLabelWithoutControl: Checkbox is the control
                 <label
                   key={task.id}
                   data-row={index}
                   className={`flex shrink-0 items-center gap-2 rounded-sm px-2.5 py-1.5 ${checked ? "bg-menu" : "hover:bg-hover"} ${why ? "cursor-default" : "cursor-pointer"}`}
                 >
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     aria-label={task.label}
                     checked={checked}
                     disabled={busy || !!why}
-                    className="accent-primary"
                     onKeyDown={(e) => {
                       if (e.key === "Escape" && !busy) {
                         e.preventDefault()

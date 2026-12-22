@@ -32,16 +32,12 @@ const contentKey = (spec: PhoneBarSpec): string =>
 function BarContent({ spec }: { spec: PhoneBarSpec }) {
   if (spec.wide)
     return (
-      <span className="flex h-full min-w-0 items-center gap-1.5 px-3 font-mono">
+      <span className="flex h-full min-w-0 items-center gap-1.5 px-3 font-sans">
         <span className="flex flex-none text-primary">
           <PlusGlyph />
         </span>
-        <span className="min-w-0 truncate text-body text-foreground lowercase">{spec.wide.label}</span>
-        {spec.wide.note && (
-          <span className="ml-auto flex-none text-[11px] tracking-[0.04em] text-muted-foreground uppercase">
-            {spec.wide.note}
-          </span>
-        )}
+        <span className="min-w-0 truncate text-body font-semibold text-foreground">{spec.wide.label}</span>
+        {spec.wide.note && <span className="ml-auto flex-none text-meta text-muted-foreground">{spec.wide.note}</span>}
       </span>
     )
   const accent = spec.action?.tone === "accent"

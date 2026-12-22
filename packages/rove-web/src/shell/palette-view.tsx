@@ -285,7 +285,7 @@ function PaletteDialog({
             onMouseEnter={() => hover(i)}
             onClick={() => open({ kind: "command", row })}
           >
-            <span className={PALETTE_NAME}>{`${i === index ? "› " : "  "}${row.name}`}</span>
+            <span className={PALETTE_NAME}>{row.name}</span>
           </button>
         )
       })}
@@ -301,7 +301,7 @@ function PaletteDialog({
             onMouseEnter={() => hover(i)}
             onClick={() => open({ kind: "page", ...entry })}
           >
-            <span className={PALETTE_NAME}>{`${i === index ? "› " : "  "}${entry.name}`}</span>
+            <span className={PALETTE_NAME}>{entry.name}</span>
           </Button>
         )
       })}
@@ -317,7 +317,7 @@ function PaletteDialog({
             onMouseEnter={() => hover(i)}
             onClick={() => open(entry)}
           >
-            <span className={PALETTE_NAME}>{`${i === index ? "› " : "  "}${entry.name}`}</span>
+            <span className={PALETTE_NAME}>{entry.name}</span>
           </Button>
         )
       })}
@@ -333,7 +333,7 @@ function PaletteDialog({
             onMouseEnter={() => hover(i)}
             onClick={() => open({ kind: "report", ...entry })}
           >
-            <span className={PALETTE_NAME}>{`${i === index ? "› " : "  "}${entry.name}`}</span>
+            <span className={PALETTE_NAME}>{entry.name}</span>
           </Button>
         )
       })}
