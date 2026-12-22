@@ -27,7 +27,7 @@ import { awaitingChoiceError, tabsAwaitingChoice } from "../../tabs/send-menu-gu
 import { F } from "../../verbs/flags.ts"
 import { ApiError, type VerbContext, type VerbSpec, helpStep, promptMayHaveLanded } from "../../verbs/types.ts"
 import { daemonOf, simpleRpc, taskToActOn } from "../handler-helpers.ts"
-import { assertQueueFlags, openCardTab, queueIfBusy, replyPastCard } from "../session/handlers-queue.ts"
+import { assertQueueFlags, giveToHost, hostTakes, queueIfBusy } from "../session/handlers-queue.ts"
 import { markGateAnswersDelivered, takeOwedGateAnswers } from "../work/handlers-gates.ts"
 export { getTask } from "../../verbs/verb-get-task.ts"
 export { list } from "../../verbs/verb-list.ts"
@@ -243,10 +243,10 @@ async function deliverSendPrompt(
   task: SerializedTask,
   tab: string | undefined,
   respawn: boolean | undefined,
-  card: ReturnType<typeof openCardTab>,
   text: string,
 ): Promise<Awaited<ReturnType<typeof ctx.runtime.deliverPrompt>>> {
-  if (card) return replyPastCard(task.id, card, text)
+  const given = await giveToHost(ctx, task, tab, text)
+  if (given) return given
   const alias = task.ptyAlias
   return ctx.runtime.deliverPrompt(
     daemon,
@@ -291,11 +291,11 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
   }
   const woke = await wakeExitedBot(daemon, ctx.runtime, task, tab)
   const plain = ctx.args.bool("plain") ? prompt : modPrompt(await withPeerProvenance(daemon, taskId, prompt))
-  const card = openCardTab(ctx, task, tab)
-  const held = card ? null : await queueIfBusy(ctx, daemon, task, tab, plain)
+  const host = hostTakes(ctx, task, tab)
+  const held = host === "card" ? null : await queueIfBusy(ctx, daemon, task, tab, plain)
   if (held) return held
   const target = await activityView(await readActivityRegistry(daemon), task, tab)
-  const waiting = card ? null : await tabsAwaitingChoice(daemon, taskId, tab, target)
+  const waiting = host ? null : await tabsAwaitingChoice(daemon, taskId, tab, target)
   if (waiting) throw awaitingChoiceError(taskId, waiting)
   const owed = opts.reviewed ? undefined : await takeOwedGateAnswers(daemon, taskId, tab)
   const withAnswers = owed ? `${owed.text}\n\n${plain}` : plain
@@ -312,9 +312,11 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
   }
   let delivered: Awaited<ReturnType<typeof ctx.runtime.deliverPrompt>>
   try {
-    delivered = await deliverSendPrompt(ctx, daemon, taskId, task, tab, opts.respawn, card, text)
+    delivered = await deliverSendPrompt(ctx, daemon, taskId, task, tab, opts.respawn, text)
   } catch (err) {
-    await settle(false)
+    const mayLand = err instanceof ApiError && err.code === "UNCONFIRMED"
+    if (mayLand) rollback.undo = undefined
+    await settle(mayLand)
     throw err
   }
   if (!delivered.delivered) {

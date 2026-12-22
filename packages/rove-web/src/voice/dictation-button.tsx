@@ -173,7 +173,7 @@ export function DictationButton(props: {
         ? t("voice.working")
         : (props.idle ?? t("voice.say"))
   const recording = view.phase === "recording"
-  useEffect(() => latest.current.onRecording?.(recording), [recording])
+  useEffect(() => void latest.current.onRecording?.(recording), [recording])
   const state: DictationFace = {
     phase: view.phase,
     time: clock(view.seconds),

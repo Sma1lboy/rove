@@ -51,7 +51,7 @@ describe("the launch wrapper's last line", () => {
 
   it.each([129, 130, 137, 143])("a stop by a signal (%i) says so, and is still read back", (code) => {
     const tail = ran(code)
-    expect(tail.join("\n")).toContain("It was stopped while it was running; the conversation is still here.")
+    expect(tail.join("\n")).toContain("It was stopped from outside; it did not fail on its own.")
     expect(tail.join("\n")).not.toContain("Check Settings")
     expect(wrapperBannerCodeFromTail(tail)).toBe(code)
     expect(engineExitCodeFromTail(tail)).toBe(code)

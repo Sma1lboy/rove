@@ -45,7 +45,7 @@ async function acrossDaemonRestart<T>(run: () => Promise<T>, waitMs: number): Pr
 
 interface RemoteVerbs {
   machineOf(taskId: string): string | undefined
-  forward(alias: string, verb: string, params: ApiParams): Promise<ApiEnvelope>
+  forward(alias: string, verb: string, params: ApiParams, once?: string): Promise<ApiEnvelope>
   request?(alias: string, name: DaemonRequestName, payload: Record<string, unknown>): Promise<unknown>
   localTasks?: () => readonly SerializedTask[]
   anyMachine?: () => boolean
@@ -124,7 +124,7 @@ export function createBridgeApi(
       if (alias !== undefined && remote) {
         let envelope: ApiEnvelope
         try {
-          envelope = await remote.forward(alias, name, argvToParams(name, argv))
+          envelope = await remote.forward(alias, name, argvToParams(name, argv), once)
         } catch (err) {
           throw asBridgeError(err, "RPC_ERROR")
         }

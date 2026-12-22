@@ -1,5 +1,6 @@
 export function followUps(busy: () => boolean, submit: (text: string) => void, interrupt: () => void) {
   const waiting: { id: string; text: string }[] = []
+  const known = new Set<string>()
   const drain = () => {
     if (busy()) return
     const next = waiting.shift()
@@ -8,6 +9,8 @@ export function followUps(busy: () => boolean, submit: (text: string) => void, i
   return {
     drain,
     add(id: string, text: string) {
+      if (known.has(id)) return
+      known.add(id)
       waiting.push({ id, text })
       drain()
     },

@@ -89,7 +89,7 @@ test("an engine stopped by a signal once it was running is called stopped, witho
 test("an engine that ended by itself, or was stopped as it started, still shows what it printed, free of terminal codes", () => {
   const output = "Resume this session with:\nclaude --resume 3f0c2d1e-5a64"
   expect(failureAfter(`${GOODBYE}${banner(3)}`)).toEqual({ cause: "unknown", engine: "Claude", output })
-  expect(failureAfter(`${GOODBYE}${banner(143)}`, { atStart: true })).toMatchObject({ cause: "unknown", output })
+  expect(failureAfter(`${GOODBYE}${banner(143)}`, { atStart: true })).toEqual({ cause: "stopped", engine: "Claude", output })
 })
 
 test("a terminal the system killed by signal, with no exit code, is called stopped too", () => {

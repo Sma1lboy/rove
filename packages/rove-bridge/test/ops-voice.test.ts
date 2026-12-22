@@ -1,10 +1,14 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test"
-import { mkdtempSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
+import { headlessLivePath } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import type { Server } from "bun"
 import type { BridgeApi } from "../src/ops/types.ts"
 import { voiceOps } from "../src/ops/voice/voice.ts"
+import { ownHome } from "./own-home.ts"
+
+ownHome()
 
 let sent: Record<string, unknown> | null = null
 let server: Server<undefined>
@@ -115,6 +119,27 @@ test("a take voice.send could not deliver comes back to the phone with its words
     event: "voice.sendFailed",
     data: { taskId: "t1", tabId: null, session: "take-2", text: "heard", prefix: "", reason: "tab is gone" },
   })
+})
+
+test("a take spoken under another question comes back as moved, and asking again tells its outcome without sending", async () => {
+  const live = headlessLivePath("t1", "tab-1")
+  mkdirSync(dirname(live), { recursive: true })
+  const ask = { id: "B", title: "B?", body: [], options: [], question: true }
+  writeFileSync(live, JSON.stringify({ pid: process.pid, engine: "claude", defersCards: true, ask }))
+  const sends: unknown[] = []
+  const verb = (async (name: string) => name === "send" && sends.push(name)) as unknown as BridgeApi["verb"]
+  const outcome = async () => {
+    const told = Promise.withResolvers<unknown>()
+    await voiceOps["voice.send"]?.run(
+      { taskId: "t1", tabId: "tab-1", session: "take-moved", wav: "00", ask: "A" },
+      { api: api(verb), notify: (event, data) => event !== "voice.stage" && told.resolve({ event, data }) },
+    )
+    return told.promise
+  }
+  const moved = { event: "voice.sendFailed", data: { code: "QUESTION_CHANGED", text: "heard" } }
+  expect(await outcome()).toMatchObject(moved)
+  expect(await outcome()).toMatchObject(moved)
+  expect(sends).toEqual([])
 })
 
 test("a take voice.send delivered marks its stages, then tells the phone it went out", async () => {

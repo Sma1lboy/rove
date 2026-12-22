@@ -4,7 +4,7 @@ export const en = {
   engineExit: {
     title: "Engine exited",
     titleCode: "Engine exited (code {code})",
-    stopped: "Engine was stopped while running; the conversation is still here",
+    stopped: "Engine was stopped from outside; it did not fail on its own",
     retry: "Retry",
     resume: "Resume conversation",
     settings: "Settings → Engines",
@@ -83,7 +83,7 @@ export const zh: typeof en = {
   engineExit: {
     title: "引擎已退出",
     titleCode: "引擎已退出（退出码 {code}）",
-    stopped: "引擎在运行时被结束了，对话还在",
+    stopped: "引擎是被外部结束的，不是自己出错",
     retry: "重试",
     resume: "接回对话",
     settings: "设置 → 引擎",

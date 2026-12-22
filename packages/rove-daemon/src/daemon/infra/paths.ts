@@ -183,6 +183,10 @@ export function defaultDeliveryLockDir(homeDir = readRoveHomeDirEnv() ?? homedir
   return runtimeDataPath(homeDir, "delivery-locks")
 }
 
+export function defaultSentOnceDir(homeDir = readRoveHomeDirEnv() ?? homedir()): string {
+  return runtimeDataPath(homeDir, "sent-once")
+}
+
 export function defaultDesktopBrowserSocketPath(
   homeDir?: string,
   platform: NodeJS.Platform = process.platform,

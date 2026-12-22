@@ -137,13 +137,20 @@ export class BridgeClient {
         body: JSON.stringify(u.args),
       })
         .then(
-          (res) => res.json() as Promise<{ ok?: boolean; result?: unknown; error?: { code: string; message: string } }>,
+          (res) =>
+            res.json() as Promise<{
+              ok?: boolean
+              result?: unknown
+              error?: Record<string, unknown> & { code: string; message: string }
+            }>,
         )
         .then(
           (reply) =>
             reply.ok
               ? u.resolve(reply.result)
-              : u.reject(new BridgeRequestError(reply.error?.code ?? "INTERNAL", reply.error?.message ?? "")),
+              : u.reject(
+                  new BridgeRequestError(reply.error?.code ?? "INTERNAL", reply.error?.message ?? "", reply.error),
+                ),
           () => {
             u.posted = false
           },

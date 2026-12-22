@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { TERMINAL_OPS } from "../src/ops/session/terminal.ts"
+import { ownHome } from "./own-home.ts"
 import { AUTH, connect, start, stopServers } from "./server-harness.ts"
 
+ownHome()
 afterEach(stopServers)
 
 function counting() {

@@ -30,6 +30,7 @@ import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts
 import { initialTabs } from "@sma1lboy/rove-core/tabs/terminal-tabs-lifecycle.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { SEND_UNKNOWN, type SentNote, claimSend, noteSend } from "@sma1lboy/rove-daemon/daemon/infra/sent-once.ts"
 import type { TaskStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 import { BridgeError, optBool, optInt, optStr, str } from "../../transport/protocol.ts"
 import { sessionHome } from "../api.ts"
@@ -193,48 +194,57 @@ async function runTabHandoff(deps: TerminalOpDeps, a: Args, api: BridgeApi) {
       : { kind: plan.kind }
 }
 
-async function runTabSend(a: Args, { api, streams }: OpContext) {
+async function sendDirect(a: Args, prompt: string, bot: boolean, { api, streams }: OpContext, began: () => void) {
+  if (a.tabId === undefined || a.tabId === null) return null
   const id = taskId(a)
-  const bot = listBots().find((row) => row.taskId === id)
-  if (bot) refreshBotFiles(bot)
-  const prompt = text(a, "prompt", PROMPT_MAX)
-  const argv = [flag("task-id", id), "--plain", flag("prompt", prompt)]
-  if (a.tabId !== undefined && a.tabId !== null) {
-    const tab = tabId(a)
-    const live = api.machineOf?.(id) ? null : readHeadlessLive(headlessLivePath(id, tab))
-    const aside = a.aside === true
-    const ask = aside ? "" : typeof a.ask === "string" ? a.ask : undefined
-    if (live && !aside && ask !== undefined && ask !== openQuestion(live.ask))
-      throw new BridgeError("QUESTION_CHANGED", "the question on screen changed before this message arrived")
-    if (a.followUp === true && live?.followUps && a.queue !== true) {
-      const token = text(a, "once", 200)
-      sendHeadlessControl(headlessControlPath(id, tab), { op: "follow-up", id: token, text: prompt })
-      return { delivered: true, followUp: token }
-    }
-    if (defersOpenCard(live)) {
-      sendHeadlessControl(headlessControlPath(id, tab), {
-        op: "reply",
-        text: prompt,
-        own: true,
-        ...(ask === undefined ? {} : { ask }),
-      })
-      return { delivered: true }
-    }
-    const stream = `${id}::${tab}`
-    const terminal = streams?.get(stream)
-    if (terminal && !bot && !live && !a.queue && !a.followUp && typeof a.terminalEngine === "string") {
-      if (prompt.includes("\x1b")) throw new BridgeError("BAD_ARGS", "unexpected terminal escape in prompt")
-      const engine = text(a, "terminalEngine", 128)
-      try {
-        await terminal.submit(stream, prompt, engine)
-        return { delivered: true }
-      } catch (err) {
-        return { delivered: false, reason: err instanceof Error ? err.message : String(err) }
-      }
-    }
-    argv.push(flag("tab", tab))
+  const tab = tabId(a)
+  const live = api.machineOf?.(id) ? null : readHeadlessLive(headlessLivePath(id, tab))
+  const { ask } = a
+  const waits = a.followUp === true && a.queue !== true && live?.followUps === true
+  if (typeof ask === "string" && a.aside !== true && live && (waits || !live.took) && ask !== openQuestion(live.ask))
+    throw new BridgeError("QUESTION_CHANGED", "the question on screen changed before this message arrived")
+  if (waits) {
+    const token = text(a, "once", 200)
+    began()
+    sendHeadlessControl(headlessControlPath(id, tab), { op: "follow-up", id: token, text: prompt })
+    return { delivered: true, followUp: token }
   }
+  if (defersOpenCard(live) && !live?.took) {
+    began()
+    sendHeadlessControl(headlessControlPath(id, tab), {
+      op: "reply",
+      text: prompt,
+      own: true,
+      ...(a.aside === true ? { ask: "" } : typeof ask === "string" ? { ask } : {}),
+    })
+    return { delivered: true }
+  }
+  const stream = `${id}::${tab}`
+  const terminal = streams?.get(stream)
+  if (!terminal || bot || live || a.queue || a.followUp || typeof a.terminalEngine !== "string") return null
+  if (prompt.includes("\x1b")) throw new BridgeError("BAD_ARGS", "unexpected terminal escape in prompt")
+  const engine = text(a, "terminalEngine", 128)
+  began()
+  try {
+    await terminal.submit(stream, prompt, engine)
+    return { delivered: true }
+  } catch (err) {
+    return { delivered: false, reason: err instanceof Error ? err.message : String(err) }
+  }
+}
+
+function writtenFor(a: Args, api: BridgeApi): string[] {
+  const id = taskId(a)
+  if (a.aside === true || a.tabId === undefined || a.tabId === null || api.machineOf?.(id)) return []
+  if (!readHeadlessLive(headlessLivePath(id, tabId(a)))?.took) return []
+  return [flag("ask", typeof a.ask === "string" ? a.ask || "none" : "any")]
+}
+
+async function sendByVerb(a: Args, prompt: string, api: BridgeApi) {
+  const argv = [flag("task-id", taskId(a)), "--plain", flag("prompt", prompt)]
+  if (a.tabId !== undefined && a.tabId !== null) argv.push(flag("tab", tabId(a)))
   if (a.queue === true) argv.push("--queue")
+  const once = typeof a.once === "string" && a.once !== "" ? a.once : undefined
   const res = await api.verb<{
     delivered?: boolean
     queued?: boolean
@@ -242,10 +252,41 @@ async function runTabSend(a: Args, { api, streams }: OpContext) {
     position?: unknown
     reason?: unknown
     targetDetail?: unknown
-  }>("send", argv, undefined, typeof a.once === "string" && a.once !== "" ? a.once : undefined)
+  }>("send", [...argv, ...writtenFor(a, api)], undefined, once)
   if (res.queued === true) return { delivered: false, queued: true, queueId: res.queueId, position: res.position }
   if (res.delivered === true) return { delivered: true }
   return { delivered: false, reason: sendReason(res.targetDetail ?? res.reason) ?? "not confirmed" }
+}
+
+export async function runTabSend(a: Args, ctx: OpContext) {
+  const id = taskId(a)
+  const prompt = text(a, "prompt", PROMPT_MAX)
+  const once = typeof a.once === "string" && a.once !== "" ? a.once : undefined
+  const before = once === undefined ? null : claimSend("bridge", once)
+  if (before?.result) return before.result
+  if (before?.step === "direct") throw new BridgeError("UNCONFIRMED", SEND_UNKNOWN, { spent: true })
+  const note = (what: SentNote | null) => once !== undefined && noteSend("bridge", once, what)
+  let step = before?.step
+  try {
+    const bot = listBots().find((row) => row.taskId === id)
+    if (bot) refreshBotFiles(bot)
+    const direct = step
+      ? null
+      : await sendDirect(a, prompt, bot !== undefined, ctx, () => {
+          step = "direct"
+          note({ step })
+        })
+    if (!direct) {
+      step = "verb"
+      note({ step })
+    }
+    const result = direct ?? (await sendByVerb(a, prompt, ctx.api))
+    note({ step, result })
+    return result
+  } catch (err) {
+    if (step !== "verb") note(null)
+    throw err
+  }
 }
 
 async function runTabStates(a: Args, api: BridgeApi) {

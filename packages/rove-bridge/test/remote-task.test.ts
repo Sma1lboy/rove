@@ -102,6 +102,19 @@ describe("verbs for a task on another machine", () => {
     expect(api.machineOf?.("far")).toBe("mac")
   })
 
+  test("a message keeps its key on the way there, so that machine can tell a repeat from a new one", async () => {
+    const keys: (string | undefined)[] = []
+    const api = createBridgeApi(client, {
+      machineOf: () => "mac",
+      forward: async (_alias, _verb, _params, once) => {
+        keys.push(once)
+        return { apiVersion: 1, ok: true, result: { delivered: true } } as never
+      },
+    })
+    await api.verb("send", ["--task-id=far", "--prompt=hi"], undefined, "k1")
+    expect(keys).toEqual(["k1"])
+  })
+
   test("a verb aimed at a machine by name runs there with no task id to route by", async () => {
     const forwarded: string[] = []
     const api = createBridgeApi(client, {

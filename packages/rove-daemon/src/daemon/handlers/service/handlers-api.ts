@@ -1,10 +1,11 @@
 import { ROVE_API_VERSION } from "@sma1lboy/rove-mod-sdk/contract"
 import type { ApiEnvelope, ApiParams } from "@sma1lboy/rove-mod-sdk/contract"
+import { SEND_UNKNOWN, claimSend, noteSend } from "../../infra/sent-once.ts"
 import { optionalBoolean, optionalString, requireString } from "../handler-validators.ts"
 import type { DaemonRequestHandler } from "../handlers.ts"
 
-function refusal(code: string, message: string): ApiEnvelope {
-  return { apiVersion: ROVE_API_VERSION, ok: false, error: { code, message } }
+function refusal(code: string, message: string, data?: object): ApiEnvelope {
+  return { apiVersion: ROVE_API_VERSION, ok: false, error: { code, message, ...data } }
 }
 
 function isParamValue(value: unknown): boolean {
@@ -22,17 +23,25 @@ export function runOnce(
   once: string | undefined,
   run: () => Promise<ApiEnvelope>,
   now = Date.now(),
+  kept = false,
 ): Promise<ApiEnvelope> {
   if (!once) return run()
   for (const [key, entry] of onceRuns) if (now - entry.at > ONCE_MS || onceRuns.size >= ONCE_MAX) onceRuns.delete(key)
   const seen = onceRuns.get(once)
   if (seen) return seen.envelope
+  const earlier = kept ? claimSend("daemon", once) : null
+  if (earlier)
+    return Promise.resolve((earlier.result as ApiEnvelope) ?? refusal("UNCONFIRMED", SEND_UNKNOWN, { spent: true }))
   const envelope = run()
   onceRuns.set(once, { at: now, envelope })
-  envelope.then(
-    (e) => e.ok || onceRuns.delete(once),
-    () => onceRuns.delete(once),
-  )
+  const forget = () => {
+    onceRuns.delete(once)
+    if (kept) noteSend("daemon", once, null)
+  }
+  envelope.then((e) => {
+    if (!e.ok) forget()
+    else if (kept) noteSend("daemon", once, { result: e })
+  }, forget)
   return envelope
 }
 
@@ -55,7 +64,7 @@ export const API_HANDLERS: readonly DaemonRequestHandler[] = [
       if (bad) return refusal("BAD_FLAG", `param ${bad[0]} must be a string, number, boolean or string list`)
       const invokeApi = ctx.runtime.invokeApi?.bind(ctx.runtime)
       if (!invokeApi) return refusal("RPC_ERROR", "this daemon cannot run verbs")
-      return runOnce(optionalString(payload, "once"), async () => {
+      const run = async (): Promise<ApiEnvelope> => {
         invoking++
         try {
           return await invokeApi(verb, params as ApiParams, ctx.daemon.socketPath, {
@@ -63,11 +72,13 @@ export const API_HANDLERS: readonly DaemonRequestHandler[] = [
             forwarded: optionalBoolean(payload, "forwarded"),
             from: optionalString(payload, "from"),
             cursorImages: optionalBoolean(payload, "cursorImages"),
+            once: optionalString(payload, "once"),
           })
         } finally {
           invoking--
         }
-      })
+      }
+      return runOnce(optionalString(payload, "once"), run, Date.now(), verb === "send")
     },
   },
 ]

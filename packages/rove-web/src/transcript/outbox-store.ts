@@ -34,6 +34,7 @@ export interface Unsent {
 interface Target {
   readonly taskId: string
   readonly tabId?: string
+  readonly ask?: string
   readonly aside?: true
 }
 
@@ -158,6 +159,25 @@ export function sendError(err: unknown): string {
 
 export const unconfirmed = (err: unknown): boolean => err instanceof BridgeRequestError && err.code === "UNCONFIRMED"
 
+const questionChanged = (err: unknown): boolean => err instanceof BridgeRequestError && err.code === "QUESTION_CHANGED"
+
+export const keyAfter = (err: unknown, once: string): string =>
+  err instanceof BridgeRequestError && err.detail?.spent === true ? onceKey() : once
+
+export function backToBox(taskId: string, tabId: string, prompt: string, moved = true): void {
+  const draft = draftKey(taskId, tabId)
+  recordSend({
+    once: onceKey(),
+    at: Date.now(),
+    op: "tab.send",
+    args: { taskId, tabId, prompt },
+    box: draft,
+    failed: true,
+  })
+  setDraft(draft, [getDraft(draft).trimEnd(), prompt].filter(Boolean).join("\n"))
+  if (moved) tellQuestionMoved(draft)
+}
+
 export async function sendPlain(client: BridgeClient, to: Target, prompt: string): Promise<boolean> {
   const [once, at, tabId] = [onceKey(), Date.now(), to.tabId ?? botTab([])]
   const fail = (failed: string) => {
@@ -171,8 +191,9 @@ export async function sendPlain(client: BridgeClient, to: Target, prompt: string
       ? fail(t("layout.composerNotSent", { reason: res.reason ?? "" }))
       : true
   } catch (err) {
-    if (!unconfirmed(err)) return fail(sendError(err))
-    leaveUnsent(to.taskId, tabId, { text: prompt, at, once, failed: { unconfirmed: true } })
+    if (questionChanged(err)) backToBox(to.taskId, tabId, prompt)
+    else if (!unconfirmed(err)) return fail(sendError(err))
+    else leaveUnsent(to.taskId, tabId, { text: prompt, at, once: keyAfter(err, once), failed: { unconfirmed: true } })
     return false
   }
 }
@@ -338,13 +359,9 @@ export async function deliver(
     else if (!wake && !toBox)
       return edit(key, (items) => items.map((item) => (item.id === id ? { ...item, failed, sending: false } : item)))
     edit(key, (items) => items.filter((item) => item.id !== id))
-    const draft = draftKey(taskId, tabId)
-    const args = { taskId, tabId, prompt }
-    recordSend({ once: onceKey(), at: Date.now(), op: "tab.send", args, box: draft, failed: true })
-    setDraft(draft, [getDraft(draft).trimEnd(), prompt].filter(Boolean).join("\n"))
+    backToBox(taskId, tabId, prompt, toBox && !notStarted)
     if (notStarted) void model.refreshTabsNow(taskId)
-    else if (toBox) tellQuestionMoved(draft)
-    else toast(failed, "error")
+    else if (!toBox) toast(failed, "error")
   }
   try {
     const bot = isBot(model.tasks.get()?.tasks.find((row) => row.id === taskId))
@@ -388,16 +405,12 @@ export async function deliver(
     return res
   } catch (err) {
     if (unconfirmed(err)) {
-      const doubt = { failed: { unconfirmed: true as const }, sending: false }
+      const doubt = { once: keyAfter(err, once), failed: { unconfirmed: true as const }, sending: false }
       edit(key, (items) => items.map((item) => (item.id === id ? { ...item, ...doubt } : item)))
       throw err
     }
     answered()
-    fail(
-      sendError(err),
-      startFailureOf(err) !== undefined,
-      err instanceof BridgeRequestError && err.code === "QUESTION_CHANGED",
-    )
+    fail(sendError(err), startFailureOf(err) !== undefined, questionChanged(err))
     throw err
   } finally {
     pending.delete(id)

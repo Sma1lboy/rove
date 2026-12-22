@@ -1,0 +1,128 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { executeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
+import { createControlDispatch } from "@sma1lboy/rove-core/engine/headless/host-control.ts"
+import {
+  type HostTurnState,
+  createHeadlessHostBridge,
+  createHostIO,
+  createLiveState,
+} from "@sma1lboy/rove-core/engine/headless/host-runtime.ts"
+import {
+  ASK_REPLIED,
+  ASK_SAID,
+  headlessControlPath,
+  headlessLivePath,
+} from "@sma1lboy/rove-core/engine/headless/live.ts"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { FakeClient, recordingDelivery, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
+
+beforeEach(() => {
+  vi.stubEnv("ROVE_HOME_DIR", mkdtempSync(`${tmpdir()}/rove-confirmed-`))
+  vi.spyOn(process.stdout, "write").mockReturnValue(true)
+})
+afterEach(() => {
+  vi.unstubAllEnvs()
+  vi.restoreAllMocks()
+})
+
+function bot() {
+  const read: string[] = []
+  const kept: string[] = []
+  const live = createLiveState("claude", [], headlessLivePath("t1", "tab-1"))
+  const turn = { sessionId: "", stops: 0, answer: null, accept: () => {} } as unknown as HostTurnState
+  turn.submit = (text) => void read.push(text)
+  const raiseGate = async ({ question }: { question: string }) => kept.push(question)
+  const reporter = { report: async () => {}, raiseGate } as never
+  const io = createHostIO("Claude")
+  const bridge = createHeadlessHostBridge({ engine: "claude", cwd: "/", io, live, reporter, turn, report: () => {} })
+  const control = createControlDispatch({ ...bridge, live, turn } as never)
+  live.set({ took: [] })
+  live.writeNow()
+  const path = headlessControlPath("t1", "tab-1")
+  let seen = 0
+  const arrived = () =>
+    vi.waitFor(() => {
+      const lines = readFileSync(path, "utf8").trim().split("\n")
+      expect(lines.length).toBeGreaterThan(seen)
+      return lines
+    })
+  return {
+    read,
+    kept,
+    arrived,
+    show: live.writeNow,
+    ask: (id: string) => bridge.host.ask({ id, title: `${id}?`, body: [], options: [], question: true }),
+    take: async () => {
+      const lines = await arrived()
+      for (const line of lines.slice(seen)) control(line)
+      seen = lines.length
+      live.writeNow()
+    },
+  }
+}
+
+function send(params: Record<string, string>, once = "k1") {
+  const client = new FakeClient({
+    "task.get": () => ({ task: taskFixture({ id: "t1", vendor: "claude" }) }),
+    "send.check": () => ({ awaiting: [], settleMs: 0 }),
+  })
+  const pasted = recordingDelivery()
+  const reply = executeVerb(
+    "send",
+    { params: { "task-id": "t1", tab: "tab-1", prompt: "the blue one", ...params } },
+    { client, runtime: stubRuntime({ deliverPrompt: pasted.deliver }), once },
+  )
+  return { reply, pasted: pasted.calls }
+}
+
+it("a question that opens just before the message arrives does not take it as its answer", async () => {
+  const host = bot()
+  const { reply, pasted } = send({ ask: "none" })
+  await host.arrived()
+  const answered = vi.fn()
+  void host.ask("B").then(answered)
+  await host.take()
+  expect(await reply).toMatchObject({ ok: false, error: { code: "QUESTION_CHANGED" } })
+  expect([host.read, host.kept, pasted, answered.mock.calls]).toEqual([[], [], [], []])
+})
+
+it("a message from another session that meets a new question is read, and the question stays for the owner", async () => {
+  const host = bot()
+  const { reply } = send({})
+  await host.arrived()
+  const answer = host.ask("B")
+  await host.take()
+  expect(await reply).toMatchObject({ ok: true, result: { delivered: true } })
+  expect(await answer).toBe(ASK_REPLIED)
+  expect([host.read, host.kept]).toEqual([["the blue one"], ["B?"]])
+})
+
+it("an answer sent again after the next question came up is still one answer, and still delivered", async () => {
+  const host = bot()
+  const first = host.ask("A")
+  const one = send({ ask: "any" })
+  await host.take()
+  expect(await one.reply).toMatchObject({ ok: true })
+  expect(await first).toBe(ASK_SAID)
+  void host.ask("B")
+  host.show()
+  expect(await send({ ask: "A" }).reply).toMatchObject({ ok: true, result: { delivered: true } })
+  expect(host.read).toEqual(["the blue one"])
+})
+
+it("a session that goes away before it confirms is reported as unknown, not as sent or unsent", async () => {
+  const host = bot()
+  const { reply } = send({ ask: "none" })
+  await host.arrived()
+  rmSync(headlessLivePath("t1", "tab-1"))
+  expect(await reply).toMatchObject({ ok: false, error: { code: "UNCONFIRMED" } })
+})
+
+it("an answer for a question of a session that is gone is refused, not typed into the new one", async () => {
+  bot()
+  writeFileSync(headlessLivePath("t1", "tab-1"), "{}")
+  const { reply, pasted } = send({ ask: "A" })
+  expect(await reply).toMatchObject({ ok: false, error: { code: "QUESTION_CHANGED" } })
+  expect(pasted).toEqual([])
+})

@@ -2,6 +2,7 @@ import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { bridgeScriptUrl, relayed } from "../relay/relay-transport.ts"
 import { type Store, createStore } from "../store.ts"
+import { backToBox, leaveUnsent } from "../transcript/outbox-store.ts"
 import { toast } from "../ui.ts"
 import { browserMic } from "./this-browser.ts"
 
@@ -37,6 +38,8 @@ export interface Handoff {
   readonly taskId: string
   readonly tabId?: string
   readonly prefix: string
+  readonly ask?: string
+  readonly aside?: true
 }
 
 export type AutoStop = "limit" | "stalled"
@@ -123,9 +126,11 @@ const takeId = () => `${Date.now().toString(36)}${Math.random().toString(36).sli
 interface Held {
   readonly args: Record<string, unknown>
   readonly retried: boolean
+  readonly at: number
 }
 
 const HELD_MAX = 8
+const ASK_AGAIN_MS = 2 * 60_000
 const held = new Map<string, Held>()
 const watching = new WeakSet<BridgeClient>()
 
@@ -137,10 +142,11 @@ function hold(session: string, take: Held): void {
 function resend(client: BridgeClient, take: Held): void {
   const session = takeId()
   const args = { ...take.args, session }
-  hold(session, { args, retried: true })
+  const next = { args, retried: true, at: Date.now() }
+  hold(session, next)
   client.request("voice.send", args).catch((err: unknown) => {
     held.delete(session)
-    offerResend(client, { args, retried: true }, err instanceof Error ? err.message : String(err))
+    offerResend(client, next, err instanceof Error ? err.message : String(err))
   })
 }
 
@@ -151,16 +157,32 @@ function offerResend(client: BridgeClient, take: Held, reason: string): void {
 function watchHandoffs(client: BridgeClient): void {
   if (watching.has(client)) return
   watching.add(client)
+  client.onOpen(() => {
+    for (const { args, at } of held.values())
+      if (Date.now() - at < ASK_AGAIN_MS) client.request("voice.send", args).catch(() => {})
+  })
   client.on("voice.sent", (data) => {
     const session = (data as { session?: string }).session
     if (session) held.delete(session)
   })
   client.on("voice.sendFailed", (data) => {
-    const failed = data as { session?: string; text?: string; reason?: string }
+    const failed = data as { session?: string; text?: string; reason?: string; code?: string }
     const take = failed.session ? held.get(failed.session) : undefined
     if (!take || !failed.session) return
     held.delete(failed.session)
     if (failed.reason === "nothing was heard") return
+    const { taskId, tabId, prefix } = take.args as { taskId: string; tabId?: string; prefix?: string }
+    if (failed.text && tabId) {
+      const text = [prefix, failed.text].filter(Boolean).join(" ")
+      if (failed.code === "QUESTION_CHANGED") return backToBox(taskId, tabId, text)
+      if (failed.code === "UNCONFIRMED")
+        return void leaveUnsent(taskId, tabId, {
+          text,
+          at: take.at,
+          once: `voice-${failed.session}`,
+          failed: { unconfirmed: true },
+        })
+    }
     if (!failed.text && !take.retried) return resend(client, take)
     offerResend(client, take, failed.reason ?? "")
   })
@@ -401,7 +423,7 @@ export class Dictation {
     for (let attempt = 0; ; attempt++) {
       try {
         await this.client.request("voice.send", args)
-        hold(String(base.session), { args: whole(), retried: false })
+        hold(String(base.session), { args: whole(), retried: false, at: Date.now() })
         return String(base.session)
       } catch (err) {
         const code = err instanceof BridgeRequestError ? err.code : undefined

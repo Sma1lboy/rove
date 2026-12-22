@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { type RefObject, useEffect, useRef } from "react"
 import { createStore, useStore } from "../../store.ts"
 
 const DOUBLE_PRESS_MS = 1000
@@ -34,7 +34,59 @@ function clearTold(key: string): void {
   toldAt.set(rest)
 }
 
-export function useQuestionHold(key: string, empty: boolean, question: string | undefined) {
+export function wholeSelected(field: HTMLTextAreaElement | null): boolean {
+  return (
+    field !== null &&
+    field.value.trim() !== "" &&
+    field.selectionStart === 0 &&
+    field.selectionEnd === field.value.length
+  )
+}
+
+function useReplacedDraft(
+  key: string,
+  text: string,
+  question: string | undefined,
+  field: RefObject<HTMLTextAreaElement | null>,
+): void {
+  const replaced = useRef<{ readonly key: string; readonly text: string; readonly under: string } | null>(null)
+  useEffect(() => {
+    const el = field.current
+    if (!el || question === undefined) return
+    const starts = (e: Event) => {
+      const kind = e instanceof InputEvent ? e.inputType : ""
+      if (kind === "insertCompositionText" || (e instanceof InputEvent && !kind.startsWith("insert"))) return
+      if (e.type === "paste" && !(e as ClipboardEvent).clipboardData?.getData("text")) return
+      const under = writtenUnder.get(key)
+      if (under === undefined || under === question || !wholeSelected(el)) return
+      replaced.current = { key, text: el.value, under }
+      wroteUnder(key, question)
+    }
+    const events = ["beforeinput", "compositionstart", "paste"]
+    for (const name of events) el.addEventListener(name, starts, true)
+    return () => {
+      for (const name of events) el.removeEventListener(name, starts, true)
+    }
+  }, [key, question, field])
+  const last = useRef(text)
+  useEffect(() => {
+    const was = replaced.current
+    if (last.current !== text && was?.key === key && was.text === text) {
+      wroteUnder(key, was.under)
+      replaced.current = null
+    }
+    last.current = text
+  }, [key, text])
+}
+
+export function useQuestionHold(
+  key: string,
+  text: string,
+  empty: boolean,
+  question: string | undefined,
+  field: RefObject<HTMLTextAreaElement | null>,
+) {
+  useReplacedDraft(key, text, question, field)
   useEffect(() => {
     const under = writtenUnder.get(key)
     if (empty) {

@@ -61,9 +61,12 @@ export function engineExitFailure(
   { code, signal, tail, layer, atStart }: Omit<TabExit, "at">,
 ): EngineStartFailure | undefined {
   const own = layer === "pty" ? engineExitCodeFromTail(tail ?? []) : code
-  if (!atStart && (own === null ? signal : ENGINE_STOP_CODES.includes(own)))
-    return { cause: "stopped", engine: engineDisplayName(vendor) }
   const ended = own ?? code
+  if (own === null ? signal : ENGINE_STOP_CODES.includes(own)) {
+    if (!atStart) return { cause: "stopped", engine: engineDisplayName(vendor) }
+    const failure = engineStartFailure(vendor, ended, tail)
+    return failure.cause === "unknown" ? { ...failure, cause: "stopped" } : failure
+  }
   return ended ? engineStartFailure(vendor, ended, tail) : undefined
 }
 
@@ -86,7 +89,7 @@ export function startFailureText({ cause, engine, output }: EngineStartFailure):
     case "usageLimit":
       return `${engine} reached its usage limit${last ? `: ${last}` : ""}`
     case "stopped":
-      return `${engine} was stopped while it was running`
+      return `${engine} was stopped from outside; it did not fail on its own`
     case "unknown":
       return `${engine} exited as it started${last ? `: ${last}` : ""}`
   }

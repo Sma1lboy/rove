@@ -51,6 +51,7 @@ export interface DaemonRuntimeAdapter {
       readonly forwarded?: boolean
       readonly from?: string
       readonly cursorImages?: boolean
+      readonly once?: string
     },
   ): Promise<ApiEnvelope>
   botInfo?(
