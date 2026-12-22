@@ -74,12 +74,24 @@ export function tryAcquireSpawnLock(lockPath: string, staleMs: number = SPAWN_LO
   }
 }
 
+export interface DaemonReachWaits {
+  readonly helloMs: number
+  readonly busyGraceMs: number
+  readonly lockWaitMs: number
+}
+
 export async function ensureDaemonReachable(
   resolveSpawn: (subcommand: readonly string[]) => string[] = resolveRoveSpawn,
   spawnReason: DaemonSpawnReason = "autospawn",
+  waits: Partial<DaemonReachWaits> = {},
 ): Promise<string> {
+  const {
+    helloMs = DAEMON_HELLO_TIMEOUT_MS,
+    busyGraceMs = BUSY_DAEMON_GRACE_MS,
+    lockWaitMs = SPAWN_LOCK_WAIT_MS,
+  } = waits
   const socketPath = defaultDaemonSocketPath()
-  const state = await probeDaemonSocket(socketPath)
+  const state = await probeDaemonSocket(socketPath, helloMs)
   if (state === "alive") return socketPath
 
   if (state === "wedged" && insideEngineSession()) {
@@ -90,9 +102,9 @@ export async function ensureDaemonReachable(
 
   const lockPath = `${defaultDaemonPidPath()}.spawn-lock`
   if (!tryAcquireSpawnLock(lockPath)) {
-    const deadline = Date.now() + SPAWN_LOCK_WAIT_MS
+    const deadline = Date.now() + lockWaitMs
     while (Date.now() < deadline) {
-      if (await testDaemonResponds(socketPath)) return socketPath
+      if (await testDaemonResponds(socketPath, helloMs)) return socketPath
       await new Promise((resolveTimer) => setTimeout(resolveTimer, 50))
     }
     const waitedOn = await readPidFile(defaultDaemonPidPath())
@@ -104,14 +116,14 @@ export async function ensureDaemonReachable(
     )
   }
   try {
-    if ((await probeDaemonSocket(socketPath)) === "alive") return socketPath
+    if ((await probeDaemonSocket(socketPath, helloMs)) === "alive") return socketPath
 
     const livePid = await readPidFile(defaultDaemonPidPath())
     if (livePid !== null && livePid !== process.pid && isProcessAlive(livePid)) {
-      const deadline = Date.now() + BUSY_DAEMON_GRACE_MS
+      const deadline = Date.now() + busyGraceMs
       while (Date.now() < deadline) {
         await new Promise((resolveTimer) => setTimeout(resolveTimer, 250))
-        if (await testDaemonResponds(socketPath)) return socketPath
+        if (await testDaemonResponds(socketPath, helloMs)) return socketPath
         if (!isProcessAlive(livePid)) break
       }
     }
@@ -126,7 +138,7 @@ export async function ensureDaemonReachable(
 
     const deadline = Date.now() + SPAWNED_BOOT_WAIT_MS
     while (Date.now() < deadline) {
-      if (await testDaemonResponds(socketPath)) return socketPath
+      if (await testDaemonResponds(socketPath, helloMs)) return socketPath
       await new Promise((resolveTimer) => setTimeout(resolveTimer, 50))
     }
     throw new Error(
