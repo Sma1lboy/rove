@@ -171,6 +171,7 @@ function pinItem(model: AppModel, task: TaskRow): MenuItem {
   return {
     label: task.pinned ? t("menu.unpin") : t("menu.pin"),
     section: "edit",
+    phoneTop: true,
     ...bound("sidebar.pin"),
     run: () =>
       void model.act("task.pin", { taskId: task.id, pinned: !task.pinned }).catch((e) => toast(String(e), "error")),
@@ -446,6 +447,7 @@ function gitAndTailMenuItems(model: AppModel, task: TaskRow, local: boolean): Me
   items.push({
     label: tc("tasks", task.archived ? "menu.unarchive" : "menu.archive"),
     section: "danger",
+    phoneTop: true,
     run: () => void archiveFlow(model, task),
   })
   items.push({

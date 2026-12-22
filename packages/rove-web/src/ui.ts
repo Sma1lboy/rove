@@ -14,6 +14,7 @@ export interface MenuItem extends UiMenuItem {
   readonly binding?: string
   readonly children?: readonly MenuItem[]
   readonly rare?: boolean
+  readonly phoneTop?: boolean
 }
 
 export function tuckRare(items: readonly MenuItem[], label: string): MenuItem[] {
@@ -27,6 +28,22 @@ export function tuckRare(items: readonly MenuItem[], label: string): MenuItem[] 
   const more: MenuItem = { label, section: "more", children: rare.map(tucked) }
   const at = rest.findIndex((item) => item.section === "danger")
   return at < 0 ? [...rest, more] : [...rest.slice(0, at), more, ...rest.slice(at)]
+}
+
+export function phoneRowMenu(items: readonly MenuItem[], label: string): MenuItem[] {
+  const top = items.filter((item) => item.phoneTop)
+  const rest = items.filter((item) => !item.phoneTop)
+  const rename = rest.filter((item) => item.binding === "sidebar.rename")
+  const sections = [...new Set(rest.map((item) => item.section))]
+  const more = [
+    ...rename,
+    ...sections.flatMap((section) => {
+      const own = rest.filter((item) => item.section === section && !rename.includes(item))
+      return [...own.filter((item) => !item.rare), ...own.filter((item) => item.rare)]
+    }),
+  ]
+  const strip = ({ section: _, ...item }: MenuItem): MenuItem => item
+  return [...top.map(strip), ...(more.length ? [{ label, children: more }] : [])]
 }
 
 export function findBinding(items: readonly MenuItem[], binding: string): MenuItem | undefined {

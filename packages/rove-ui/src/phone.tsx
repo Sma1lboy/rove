@@ -235,6 +235,22 @@ export function PhoneStatusRow(
   )
 }
 
+export function PhoneFoldRow(props: { label: string; a11y: string; expanded: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      className="-mt-2 flex min-h-11 w-full cursor-pointer items-center gap-1 rounded-sm border-none bg-transparent py-0 pr-3 pl-10.5 text-left font-sans text-meta text-muted-foreground select-none hover:bg-accent active:bg-accent"
+      aria-label={props.a11y}
+      aria-expanded={props.expanded}
+      data-phone-fold
+      onClick={props.onToggle}
+    >
+      <span className="truncate">{props.label}</span>
+      <Chevron right={!props.expanded} className={props.expanded ? "rotate-180" : ""} />
+    </button>
+  )
+}
+
 const HEAD_BUTTON =
   "flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-1.5 border-none bg-transparent p-0 pl-1 text-left text-inherit [font:inherit] hover:text-foreground"
 const HEAD_ACTION =

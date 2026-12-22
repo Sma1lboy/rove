@@ -30,6 +30,23 @@ const botTurns = [
 const unreadDemo = query.has("unread") && query.has("bots")
 const longDemo = query.has("long") && query.has("bots")
 const lag = Number(query.get("lag")) || 0
+if (query.has("children"))
+  also(
+    "tasks.subscribe",
+    "tasks",
+    ["Invoice list query", "Cursor encoding", "Page size limit", "API docs", "Client SDK", "Load test"].map(
+      (title, i): Json => ({
+        id: `T-WORK-${i + 1}`,
+        kind: "task",
+        status: i < 2 ? "in_progress" : "done",
+        repo: "/work/payments-api",
+        label: title,
+        title,
+        parentTaskId: "T-WORK",
+        branch: `feat/pagination-${i + 1}`,
+      }),
+    ),
+  )
 if (query.has("bots")) {
   const extra = bots as unknown as { tasks: Json[]; gates: Json[]; routines: Json[]; tabs: Obj; ops: Obj }
   also("tasks.subscribe", "tasks", [
