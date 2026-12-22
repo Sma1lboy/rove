@@ -58,6 +58,41 @@ try {
     const captions = await page.locator("[data-phone-tabs] [data-tab]").evaluateAll((all) => all.map((el) => (el as HTMLElement).innerText.split("\n").at(-1)))
     check(captions.join() === "Sessions,Bots,New,Inbox,More", `the tabs are not named: ${captions}`)
 
+    check(!(await page.locator("[data-tab-play]").count()), "a tab icon plays without a tap")
+    const plays = await page.evaluate(async () => {
+      const bad: string[] = []
+      for (const id of ["sessions", "sessions", "bots", "new", "inbox", "more"]) {
+        const button = document.querySelector(`[data-phone-tabs] [data-tab="${id}"]`) as HTMLElement
+        const icon = button.querySelector("svg") as SVGSVGElement
+        const badge = icon.nextElementSibling
+        const at = badge?.getBoundingClientRect().left
+        button.click()
+        button.click()
+        const copies = button.querySelectorAll("[data-tab-play]")
+        const drawn = new Set([...copies].flatMap((copy) => [...copy.querySelectorAll("path")].map((path) => path.getAttribute("d"))))
+        if (copies.length !== 1) bad.push(`${id}: ${copies.length} copies after a double tap`)
+        if ([...icon.children].some((path) => !drawn.has(path.getAttribute("d")))) bad.push(`${id}: part of the icon is missing`)
+        const boxes = new Set<string>()
+        const t0 = performance.now()
+        while (button.querySelector("[data-tab-play]") && performance.now() - t0 < 2000) {
+          const moving = [...button.querySelectorAll("[data-tab-play], [data-tab-play] span")]
+          boxes.add(moving.map((el) => getComputedStyle(el).transform).join())
+          await new Promise((r) => requestAnimationFrame(r))
+        }
+        if (boxes.size < 5) bad.push(`${id}: ${boxes.size} frames`)
+        if (icon.style.visibility || button.querySelector("[data-tab-play]")) bad.push(`${id}: the icon did not come back`)
+        if (badge?.getBoundingClientRect().left !== at) bad.push(`${id}: the badge moved`)
+      }
+      return bad
+    })
+    check(!plays.length, `tab icons: ${plays.join("; ")}`)
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    await tab(page, "bots").click()
+    check(!(await page.locator("[data-tab-play]").count()), "a tab icon plays with reduced motion")
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    await tab(page, "sessions").click()
+    await page.getByText("payments-api").first().waitFor()
+
     const slide = await page.evaluate(async () => {
       const pill = document.querySelector("[data-tab-pill]") as HTMLElement
       const lit = () => document.querySelector('[data-phone-tabs] [aria-current="page"]')?.getAttribute("data-tab")
@@ -256,5 +291,5 @@ if (failures.length) {
   process.exit(1)
 }
 console.log(
-  "phone tabs: Sessions, Bots, +, Inbox and More sit under the list, the new session page and chats; + keeps its prompt, folder and engine across tabs without moving the composer; Inbox and More are pages with no back button, and back from what they open returns to them; the routines that need you count on More and its Routines row; a chat shows the key row only while its engine waits at a menu, and the composer stays put when it goes; a swipe back whose pressed node is removed, or that a second finger joins, puts the panel back and the next swipe works, in a chat and in Settings; the desktop has no tab bar",
+  "phone tabs: Sessions, Bots, +, Inbox and More sit under the list, the new session page and chats; + keeps its prompt, folder and engine across tabs without moving the composer; Inbox and More are pages with no back button, and back from what they open returns to them; the routines that need you count on More and its Routines row; a chat shows the key row only while its engine waits at a menu, and the composer stays put when it goes; a swipe back whose pressed node is removed, or that a second finger joins, puts the panel back and the next swipe works, in a chat and in Settings; the desktop has no tab bar; a tapped icon plays once and comes back whole",
 )

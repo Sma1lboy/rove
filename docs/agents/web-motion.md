@@ -17,12 +17,12 @@ Every way the screen can move between its states raises one of the four question
 
 - **It starts where the cause is.** The origin of the motion is the control that was pressed or the edge the thing lives on, not the centre of the screen.
 - **It is short.** 100 to 200 ms for a control or a fold, up to 300 ms for a sheet or a bar that travels far. The person is waiting to do the next thing. Leaving is faster than arriving.
-- **It slows into place.** Use `ease-snap` or an ease-out curve for things that arrive, ease-in for things that leave. Linear motion reads as mechanical, and a bounce reads as a toy.
+- **It slows into place.** Use `ease-snap` or an ease-out curve for things that arrive, ease-in for things that leave. Linear motion reads as mechanical, and a bounce reads as a toy. One exception, asked for by the owner on 2026-12-21: the phone tab bar's five icons each play one short action when tapped (`packages/rove-web/src/ui/phone/tab-motion.ts`). It stops at those icons.
 - **It can be interrupted.** Use CSS transitions between states for anything that can be toggled quickly, so a second press turns it round from where it is. Keyframe animations are for things that arrive once.
 - **Only what changed moves.** A switch moves its thumb. It does not also fade the page.
 - **It names its properties.** `transition-all` is refused by the web UI gate. Animate `opacity`, `transform`, `scale`, `translate`, `filter`, colours, and `grid-template-rows` for height.
 - **It has a still version.** Every transition and animation carries `motion-reduce:transition-none` or `motion-reduce:animate-none`. The state still changes, at once. When the motion is the only sign the press landed (the phone tab bar's pill), the still version fades in where it lands instead (`motion-reduce:animate-fade-in`).
-- **It sets off before the heavy work.** A transition starts its clock when its style changes. If that change lands in the same commit as a page switch, drawing the page eats the first part of the slide, and on an iPhone it eats all of it. Change the moving piece first and switch the page after that frame is painted (`PhoneTabBar` waits two `requestAnimationFrame`s).
+- **It sets off before the heavy work.** A transition starts its clock when its style changes. If that change lands in the same commit as a page switch, drawing the page eats the first part of the slide, and on an iPhone it eats all of it. Change the moving piece first and switch the page after that frame is painted (`PhoneTabBar` waits two `requestAnimationFrame`s). Motion that must keep running through the switch moves whole HTML layers by `transform` and `opacity`: iOS Safari draws those off the main thread, but redraws a shape inside an SVG on it.
 
 ## What to use
 

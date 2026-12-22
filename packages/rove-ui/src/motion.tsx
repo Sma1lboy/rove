@@ -1,7 +1,7 @@
 import { type ReactNode, type Ref, useLayoutEffect, useRef } from "react"
 import { cn } from "./cn"
 
-const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches
+export const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches
 
 export function Fold({ open, className, children }: { open: boolean; className?: string; children: ReactNode }) {
   return (
