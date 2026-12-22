@@ -298,13 +298,14 @@ export function useGhosttySurface(args: {
 
 export function useGhosttyRevive(args: {
   client: BridgeClient
+  model: TerminalViewProps["model"]
   taskId: string
   tabId: string
   surfaceId: string
   engineExit: TerminalViewProps["engineExit"]
   usageLimit: TerminalViewProps["usageLimit"]
 }) {
-  const { client, taskId, tabId, surfaceId, engineExit } = args
+  const { client, model, taskId, tabId, surfaceId, engineExit } = args
   const [revive, setRevive] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null })
   const [answered, setAnswered] = useState<number | null>(null)
   const answeredExit = engineExit?.since === answered
@@ -318,12 +319,12 @@ export function useGhosttyRevive(args: {
     setRevive({ busy: true, error: null })
     try {
       await client.request("term.revive", { taskId, tabId, ...(restartExited ? { restartExited } : {}) })
-      await desktopTerminal()?.reattach(surfaceId)
+      await Promise.all([desktopTerminal()?.reattach(surfaceId), model.refreshTabsNow(taskId)])
       setAnswered(engineExit?.since ?? null)
       setRevive({ busy: false, error: null })
     } catch (err) {
       const known = startFailureOf(err) !== undefined
-      if (known) await desktopTerminal()?.reattach(surfaceId)
+      if (known) await Promise.all([desktopTerminal()?.reattach(surfaceId), model.refreshTabsNow(taskId)])
       setRevive({ busy: false, error: known ? null : err instanceof Error ? err.message : String(err) })
     } finally {
       reopening.current = false

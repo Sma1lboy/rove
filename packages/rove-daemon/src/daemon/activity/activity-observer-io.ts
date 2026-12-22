@@ -61,7 +61,7 @@ async function scanPtyExitBanner(
     }
     const path = defaultPtyExitsPath(homeDir)
     if (!readPtyExitRecords(path)[`${key}#engine`])
-      recordEngineExit({ key, pid: null, at: new Date().toISOString(), tail: raw, atStart: true }, path)
+      recordEngineExit({ key, pid: null, at: new Date().toISOString(), tail: raw }, path)
     logDaemonInfo("engine-exit", `recorded a launch that never ran an engine in ${key}`)
     return { offset, died: true }
   } catch (err) {
