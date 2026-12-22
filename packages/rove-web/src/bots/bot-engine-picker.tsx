@@ -21,5 +21,6 @@ export function useNewBotEngine(model: AppModel) {
         <Select label={t("bots.engine")} value={engine} picks={picks} onPick={setChosen} />
       </Row>
     ))
-  return { engine, picker }
+  const label = picks.find((p) => p.value === engine)?.label ?? engine
+  return { engine, label, picker }
 }

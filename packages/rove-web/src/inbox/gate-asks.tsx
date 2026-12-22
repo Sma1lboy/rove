@@ -5,9 +5,10 @@ import { Tabs } from "@sma1lboy/rove-ui/tabs.tsx"
 import { useEffect, useRef, useState } from "react"
 import type { GateRow } from "rove-bridge/protocol"
 import { BotAvatar } from "../bot-avatar.tsx"
-import { BotLookPicker } from "../bots/bot-look.tsx"
+import { BotLookPicker, LookSheet } from "../bots/bot-look.tsx"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
+import { useNarrow } from "../shell/layout.ts"
 import {
   BOT_ASK,
   BOT_ASK_ANSWERED,
@@ -115,9 +116,11 @@ export function GateStepTabs({ steps }: { steps: GateSteps }) {
 
 export function GateFace({ steps }: { steps: GateSteps }) {
   const [open, setOpen] = useState<string | null>(null)
+  const narrow = useNarrow()
   const { current, look } = steps
   if (!current || !look) return null
   const editing = open === current.id && !steps.busy && !steps.answered.has(current.id)
+  const sheet = narrow && editing
   return (
     <>
       <div className={BOT_ASK_FACE}>
@@ -127,13 +130,15 @@ export function GateFace({ steps }: { steps: GateSteps }) {
             variant="link"
             disabled={steps.busy}
             aria-expanded={editing}
+            aria-haspopup={narrow ? "dialog" : undefined}
             onClick={() => setOpen(editing ? null : current.id)}
           >
             {t("bots.faceEdit")}
           </Button>
         )}
       </div>
-      {editing && (
+      {sheet && <LookSheet look={look} onChange={steps.setLook} onClose={() => setOpen(null)} />}
+      {editing && !sheet && (
         <div className={BOT_ASK_LOOK}>
           <BotLookPicker look={look} onChange={steps.setLook} />
         </div>

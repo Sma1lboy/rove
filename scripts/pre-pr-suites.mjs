@@ -157,7 +157,7 @@ export function webAlignJobs(touched, job, bun, harness) {
     jobs.push(job("web bot asks", [chromium, bun(["e2e/web-bot-asks.ts"], harness)]))
   if (
     touched.some((f) =>
-      /rove-ui\/src\/(dialog|pull-down|sheet|menu|select|popover|confirm-inline)|rove-web\/src\/(ui\/(dialogs|overlay|controls\/(dialogs|confirm-inline))|bots-dialog|bot-engine-picker|new-session\/new-session-menus)|e2e\/web-overlays/.test(
+      /rove-ui\/src\/(dialog|pull-down|sheet|menu|select|popover|confirm-inline)|rove-web\/src\/(ui\/(dialogs|overlay|controls\/(dialogs|confirm-inline))|bots-dialog|bots\/(bot-engine-picker|bot-look|new\/)|inbox\/gate-asks|ui\/phone\/bot-new|new-session\/new-session-menus)|e2e\/web-overlays/.test(
         f,
       ),
     )

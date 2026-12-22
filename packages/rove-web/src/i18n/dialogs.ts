@@ -5,6 +5,7 @@ export const en = {
     cancel: "Cancel",
     save: "Save",
     close: "Close",
+    done: "Done",
   },
   crash: {
     title: "This page hit an error. Copy the report below before reloading.",
@@ -249,6 +250,7 @@ export const zh: typeof en = {
     cancel: "取消",
     save: "保存",
     close: "关闭",
+    done: "完成",
   },
   crash: {
     title: "页面出错了。刷新前先把下面的报告复制下来。",

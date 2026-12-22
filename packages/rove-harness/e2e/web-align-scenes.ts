@@ -99,7 +99,7 @@ const ALL: readonly Scene[] = [
   {
     name: "bot-group-new-bot-return",
     steps: ["Bots", "New group", "Make a new bot", "Cancel"],
-    phone: ["Bots", "Groups", "New group", "Make a new bot", "Cancel"],
+    phone: ["Bots", "Groups", "New group", "Make a new bot", "Close"],
   },
   { name: "bot-group-dissolve", steps: ["Release planning", "Group actions", "Dissolve group", "Dissolve"] },
   { name: "bot-unread", steps: ["Alfred"] },
