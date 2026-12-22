@@ -3,7 +3,7 @@ import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { Fold } from "@sma1lboy/rove-ui/motion.tsx"
 import { Stale, staleClass } from "@sma1lboy/rove-ui/stale.tsx"
-import { useEffect, useRef, useState } from "react"
+import { type ReactNode, useEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t, useLocale } from "../i18n/index.ts"
 import { everyVisible } from "../lib/every-visible.ts"
@@ -55,13 +55,27 @@ interface ContextRow {
   readonly itemCount?: number
   readonly deferred?: true
 }
+export interface ContextCostItem extends ContextItem {
+  readonly path?: string
+}
+export interface ContextCost extends ContextCostItem {
+  readonly kind: "file" | "mcp" | "skills" | "agents"
+  readonly count?: number
+  readonly items?: readonly ContextCostItem[]
+}
 export interface ContextMeter {
   readonly percent: number | null
   readonly used: number
   readonly window: number | null
   readonly rows: readonly ContextRow[]
   readonly approximate: boolean
+  readonly estimated?: true
+  readonly fixed?: number
+  readonly costs?: readonly ContextCost[]
 }
+
+export const contextSource = (meter: ContextMeter, engine: string): string =>
+  t(meter.estimated ? "context.estimated" : "context.reported", { engine })
 
 type Load = { kind: "loading" } | { kind: "ready"; meter: ContextMeter | null } | { kind: "failed"; error: string }
 
@@ -125,9 +139,10 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
   }, [model, active, conn.state, task.id, tabId])
 
   const session = `${task.id}::${tabId}`
+  const engine = task.engine?.name ?? ""
   if (load.kind === "loading") {
     const kept = tabId ? keptMeter(`${task.id}/${tabId}`) : null
-    if (kept) return <ContextReading key={session} meter={kept} stale />
+    if (kept) return <ContextReading key={session} meter={kept} engine={engine} stale />
     return (
       <div className={s.CTX} data-align-left="panel">
         <Pending rows={1} row="h-5" />
@@ -148,7 +163,7 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
         {t("context.none")}
       </p>
     )
-  return <ContextReading key={session} meter={load.meter} probing={probing} />
+  return <ContextReading key={session} meter={load.meter} engine={engine} probing={probing} />
 }
 
 export function ContextPending() {
@@ -165,8 +180,17 @@ export function ContextReading({
   meter,
   probing,
   compact,
+  brief,
+  engine = "",
   stale = false,
-}: { meter: ContextMeter; probing?: boolean; compact?: boolean; stale?: boolean }) {
+}: {
+  meter: ContextMeter
+  probing?: boolean
+  compact?: boolean
+  brief?: ReactNode
+  engine?: string
+  stale?: boolean
+}) {
   const [pointed, setPointed] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
   const shared = meter.rows.filter((row) => row.share !== undefined)
@@ -179,14 +203,14 @@ export function ContextReading({
   const lit = shared.some((row) => row.key === pointed) ? pointed : null
   const point = (row: ContextRow) => (row.share === undefined ? undefined : () => setPointed(row.key))
   const unpoint = () => setPointed(null)
-  const used = `${meter.approximate ? "~" : ""}${tokens(meter.used)}`
+  const used = `${meter.approximate ? "~" : ""}${tokensText(meter.used)}`
   const summary =
     meter.percent === null
       ? t("context.usedTokens", { tokens: used })
       : t("context.used", { percent: percentText(meter.percent) })
   const capacity = meter.window !== null && (
     <span className="text-muted-foreground">
-      {used} / {tokens(meter.window)}
+      {used} / {tokensText(meter.window)}
     </span>
   )
   const bar = (
@@ -230,7 +254,10 @@ export function ContextReading({
                 </span>
                 {row.items && <Mark is="fold" className={s.CTX_CHEVRON} />}
               </span>
-              <span className={s.CTX_VALUE}>{tokens(row.tokens)}</span>
+              <span className={s.CTX_VALUE}>
+                {meter.estimated && row.key !== "free" && "~"}
+                {tokensText(row.tokens)}
+              </span>
               <span className={s.CTX_PCT}>
                 {row.deferred
                   ? "—"
@@ -264,6 +291,7 @@ export function ContextReading({
           )
         })}
       </ul>
+      {meter.fixed !== undefined && <p className={s.CTX_NOTE}>{contextSource(meter, engine)}</p>}
       {probing && shared.length < 2 && <p className={s.CTX_NOTE}>{t("context.probing")}</p>}
     </>
   )
@@ -289,13 +317,25 @@ export function ContextReading({
         </Fold>
       </Stale>
     )
-  return (
-    <div className={`${s.CTX} ${staleClass(stale)}`} data-align-left="panel" aria-busy={stale || undefined}>
+  const head = (
+    <>
       <div className={s.CTX_HEAD}>
         <span className={s.CTX_HEAD_USED}>{summary}</span>
         {capacity}
       </div>
       {bar}
+    </>
+  )
+  if (brief)
+    return (
+      <div className={s.CTX_BRIEF}>
+        {head}
+        {brief}
+      </div>
+    )
+  return (
+    <div className={`${s.CTX} ${staleClass(stale)}`} data-align-left="panel" aria-busy={stale || undefined}>
+      {head}
       {breakdown}
     </div>
   )
@@ -309,19 +349,19 @@ function Item({ name, tokens: count }: ContextItem) {
         {cut > 0 && <span className={s.CTX_ITEM_DIR}>{name.slice(0, cut)}</span>}
         <span className={cut > 0 ? s.CTX_ITEM_LEAF : s.CTX_ITEM_DIR}>{name.slice(cut)}</span>
       </span>
-      <span className={s.CTX_ITEM_VALUE}>{tokens(Math.max(0, count))}</span>
+      <span className={s.CTX_ITEM_VALUE}>{tokensText(Math.max(0, count))}</span>
       <span className={s.CTX_ITEM_PAD} />
     </li>
   )
 }
 
-function tokens(n: number): string {
+export function tokensText(n: number): string {
   if (n >= 1_000_000) return `${+(n / 1_000_000).toFixed(1)}M`
   if (n >= 1000) return `${+(n / 1000).toFixed(1)}k`
   return String(n)
 }
 
-function percentText(n: number): string {
+export function percentText(n: number): string {
   if (n > 0 && n < 0.1) return "<0.1%"
   return `${n < 10 ? +n.toFixed(1) : Math.round(n)}%`
 }

@@ -365,7 +365,13 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
       {(context.meter || !context.settled) && (
         <Section title={t("panel.quota")}>
           {context.meter ? (
-            <ContextReading key={task.id} meter={context.meter} compact stale={!context.settled} />
+            <ContextReading
+              key={task.id}
+              meter={context.meter}
+              engine={task.engine?.name}
+              compact
+              stale={!context.settled}
+            />
           ) : (
             <ContextPending />
           )}

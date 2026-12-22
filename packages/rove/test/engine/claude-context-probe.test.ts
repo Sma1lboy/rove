@@ -88,6 +88,43 @@ describe("Claude context probe", () => {
     expect(snapshot?.context_window_tokens).toBeUndefined()
   })
 
+  it("ranks what costs most, and counts MCP tools as loaded when tool search is off", async () => {
+    vi.stubEnv("CLAUDE_CONFIG_DIR", "/cfg")
+    const response = (request_id: string, body: object) =>
+      JSON.stringify({ type: "control_response", response: { subtype: "success", request_id, response: body } })
+    const out = [
+      response("mcp_status", { mcpServers: [{ name: "my chrome", scope: "user" }, { name: "plug", scope: "dynamic" }] }),
+      response("get_context_usage", {
+        categories: [
+          { id: "mcp_tools", name: "MCP tools", tokens: 9_000, kind: "used" },
+          { id: "skills", name: "Skills", tokens: 5_000, kind: "used" },
+        ],
+        mcpTools: [
+          { name: "mcp__my_chrome__click", tokens: 3_000, isLoaded: false },
+          { name: "mcp__my_chrome__open", tokens: 4_000, isLoaded: false },
+          { name: "mcp__plug__a", tokens: 2_000, isLoaded: false },
+        ],
+        skills: { skillFrontmatter: [{ name: "rove", path: "/s/rove/SKILL.md", tokens: 5_000 }] },
+      }),
+    ].join("\n")
+    const d = deps("probe-6", turn("claude-opus-5-5", 50_000))
+    await probeSessionContext("probe-6", d, async () => out)
+    vi.unstubAllEnvs()
+    const snapshot = await readUsageSnapshot("probe-6", d)
+    expect(snapshot?.context_costs).toEqual([
+      { kind: "mcp", name: "my_chrome", tokens: 7_000, count: 2, path: "/cfg/.claude.json" },
+      {
+        kind: "skills",
+        name: "skills",
+        tokens: 5_000,
+        count: 1,
+        items: [{ name: "rove", path: "/s/rove/SKILL.md", tokens: 5_000 }],
+      },
+      { kind: "mcp", name: "plug", tokens: 2_000, count: 1 },
+    ])
+    expect(snapshot?.context_parts?.[0]?.items).toHaveLength(3)
+  })
+
   it("reports one total when the conversation shrank under the probed fixed parts", async () => {
     const d = deps("probe-3", turn("claude-opus-5-5", 9_000))
     await probeSessionContext("probe-3", d, async () => reply("claude-opus-5-5"))

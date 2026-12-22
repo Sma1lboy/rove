@@ -126,6 +126,7 @@ export function parseContextUsagePayload(payload: unknown): Map<string, ContextU
       ...(typeof v.contextWindowTokens === "number" ? { contextWindowTokens: v.contextWindowTokens } : {}),
       ...(v.approximate === true ? { approximate: true } : {}),
       ...(Array.isArray(parts) ? { parts: parts.map(contextPart) } : {}),
+      ...(v.partsEstimated === true ? { partsEstimated: true } : {}),
     })
   }
   return map

@@ -13,7 +13,7 @@ To keep the terminal and the chat side by side, turn on **Settings → Appearanc
 | Paperclip | Attach a file |
 | Mode | How much the engine may do without asking |
 | Engine icon | Change the engine or model |
-| Ring | How full the context window is. Click for details |
+| Ring | How full the context window is. Click to see [what fills it](#what-fills-the-context) |
 | Arrow | Send. Shows Stop while the engine works |
 
 | Type | To |
@@ -24,6 +24,18 @@ To keep the terminal and the chat side by side, turn on **Settings → Appearanc
 | `@` | Mention a file or another session |
 
 Held messages wait above the box, where you can edit or remove them. If you press Stop before the engine began answering, your message goes back into the box.
+
+## What fills the context
+
+Click the ring to see how much is fixed, meaning loaded before you type anything, and how much is messages. Below that are the biggest fixed items: rule files, MCP servers and skills.
+
+Click an item to open its file. A Markdown file in the session's folder opens in Rove; anything else opens in the editor on the computer running Rove. **Full breakdown** opens the Context panel.
+
+| Engine | Where the sizes come from |
+|---|---|
+| Claude Code | Claude Code's own count |
+| Codex | Estimated from the session's log, marked with `~`. Only the total comes from Codex |
+| Others | A total at most, no breakdown |
 
 ## Answer a question
 

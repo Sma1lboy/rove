@@ -153,7 +153,7 @@ async function findSessionPath(sessionId: string, deps: Pick<HistoryDeps, "proje
 function probedParts(
   sessionId: string,
   context: number,
-): Pick<EngineContextSnapshot, "context_parts" | "context_window_tokens"> {
+): Pick<EngineContextSnapshot, "context_parts" | "context_costs" | "context_window_tokens"> {
   const probe = probedContext(sessionId)
   if (!probe) return {}
   const counted = probe.parts.filter((part) => !part.deferred)
@@ -165,6 +165,7 @@ function probedParts(
       { key: "messages", tokens: context - fixed },
       ...probe.parts.filter((part) => part.deferred),
     ],
+    ...(probe.costs.length ? { context_costs: probe.costs } : {}),
     ...(probe.windowTokens && probe.windowTokens >= context ? { context_window_tokens: probe.windowTokens } : {}),
   }
 }
