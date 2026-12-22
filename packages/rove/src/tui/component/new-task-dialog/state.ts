@@ -1,6 +1,6 @@
 import { matchPathGlob } from "@/lib/path-glob"
 import { repoMatchRank, repoMatches } from "@sma1lboy/rove-core/lib/pure/repo-match.ts"
-import type { EnginePick } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
+import type { EnginePick } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { AdoptableWorktree } from "@sma1lboy/rove-core/types/worktree.ts"
 import { DEFAULT_BASE_REF } from "@sma1lboy/rove-core/worktree/git-snapshot.ts"

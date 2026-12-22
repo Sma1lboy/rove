@@ -1,5 +1,5 @@
 import type { BotGroup, GroupHandoff } from "@sma1lboy/rove-core/bots/group.ts"
-import { buildIssueBoard } from "@sma1lboy/rove-core/state/issue-board.ts"
+import { buildIssueBoard } from "@sma1lboy/rove-core/state/issues/issue-board.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"

@@ -1,5 +1,5 @@
 import { RGBA } from "@opentui/core"
-import { normalizeSplitStyle } from "@sma1lboy/rove-core/state/split-style.ts"
+import { normalizeSplitStyle } from "@sma1lboy/rove-core/state/prefs/split-style.ts"
 import { describe, expect, it } from "vitest"
 import { groupChrome, leafOnEdge, paneBoxProps, paneChrome } from "../../src/tui/workspace/split-chrome"
 

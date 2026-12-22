@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { TextAttributes, type TextareaRenderable } from "@opentui/core"
-import type { IssueChatPlacement } from "@sma1lboy/rove-core/state/issue-chat.ts"
+import type { IssueChatPlacement } from "@sma1lboy/rove-core/state/issues/issue-chat.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import type { IssueStatus } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 import { useRef, useState } from "react"

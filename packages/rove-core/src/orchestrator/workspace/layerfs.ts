@@ -4,7 +4,7 @@ import { promises as fs, readFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { promisify } from "node:util"
-import { getPersistedString } from "@sma1lboy/rove-core/state/repos.ts"
+import { getPersistedString } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import type {
   CheckpointRecord,
   TakeCheckpointResult,

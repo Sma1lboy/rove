@@ -6,7 +6,7 @@ import { BOT_WAKE, botDeps } from "@sma1lboy/rove-api/cli/api/handlers/handlers-
 import { ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
 import { botHome, createBot, getBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import { getCustomEngineIds } from "@sma1lboy/rove-core/state/repos.ts"
+import { getCustomEngineIds } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { patchStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { afterEach, beforeEach, expect, it } from "vitest"
 

@@ -1,5 +1,5 @@
 import type { RemoteNotesFile } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
-import { getCustomEngineIds } from "@sma1lboy/rove-core/state/repos.ts"
+import { getCustomEngineIds } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import type {
   BackgroundCommand,
   EngineCapabilities,

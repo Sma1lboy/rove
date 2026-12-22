@@ -3,8 +3,8 @@ import { launchReposOf, repoEnv, trustExtraRepos } from "@sma1lboy/rove-core/eng
 import { trustEngineWorktree } from "@sma1lboy/rove-core/engine/core/trust-worktree.ts"
 import type { HostedSessionRpc } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
-import { persistedMaxLiveEngines } from "@sma1lboy/rove-core/state/engine-limit.ts"
-import { fetchHeadlessGatewayEnv } from "@sma1lboy/rove-core/state/provider-gateway.ts"
+import { fetchHeadlessGatewayEnv } from "@sma1lboy/rove-core/state/integrations/provider-gateway.ts"
+import { persistedMaxLiveEngines } from "@sma1lboy/rove-core/state/prefs/engine-limit.ts"
 import {
   type TabsRpc,
   allocateTab,

@@ -1,5 +1,5 @@
 import { isPlaceholderDerivedBranch, sanitizeTaskTitle } from "@sma1lboy/rove-core/orchestrator/title.ts"
-import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos.ts"
+import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import type {
   Task,
   TaskId,

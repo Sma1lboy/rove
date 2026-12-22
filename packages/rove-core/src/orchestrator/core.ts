@@ -16,7 +16,7 @@ import type {
   TaskPtyAlias,
 } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
-import { readLastActiveTaskId, writeLastActiveTaskId } from "../state/last-active.ts"
+import { readLastActiveTaskId, writeLastActiveTaskId } from "../state/sidebar/last-active.ts"
 import type { AdoptableWorktree } from "../types/worktree.ts"
 import { WorkspaceCheckpoints } from "./checkpoints.ts"
 import { type OpenDirectoryTaskInput, openDirectoryTaskRow } from "./core-create.ts"

@@ -5,7 +5,7 @@ import {
   getDisabledEngineIds,
   getEngineOrder,
   inEngineOrder,
-} from "@sma1lboy/rove-core/state/repos.ts"
+} from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { BUILTIN_VENDORS, type BuiltinVendorId, type VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { findBobBinary } from "../adapters/bob-local/binary"
 import { findClaudeBinary } from "../adapters/claude-code-local/binary"

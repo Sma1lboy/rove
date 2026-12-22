@@ -4,7 +4,7 @@ import {
   resolvePreferredVendor,
   setLastActiveVendor,
   setLastEnginePick,
-} from "@sma1lboy/rove-core/state/vendor-prefs.ts"
+} from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
 import type { Task, VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { isDeleteBranchOnTaskDeleteEnabled } from "../../state/task-delete-branch.ts"
 import { openTaskEngine } from "../../tui/lib/open-task-engine"

@@ -33,18 +33,18 @@ import {
 import { type Orchestrator, PLACEHOLDER_TASK_TITLE } from "@sma1lboy/rove-core/orchestrator/core.ts"
 import { startWorktreePoolSweep } from "@sma1lboy/rove-core/orchestrator/worktree/pool.ts"
 import { SpotlightManager } from "@sma1lboy/rove-core/orchestrator/worktree/spotlight.ts"
-import { patchMcpConfig, readRawMcpConfig } from "@sma1lboy/rove-core/state/mcp.ts"
-import { readRawProviderGatewayConfig } from "@sma1lboy/rove-core/state/provider-gateway.ts"
+import { patchMcpConfig, readRawMcpConfig } from "@sma1lboy/rove-core/state/integrations/mcp.ts"
+import { readRawProviderGatewayConfig } from "@sma1lboy/rove-core/state/integrations/provider-gateway.ts"
+import { preferredReleaseChannel, updateDelayHours } from "@sma1lboy/rove-core/state/prefs/update-channel.ts"
+import { resolvePreferredVendor } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
 import {
   getCustomEngineIds,
   getPersistedString,
   getSavedRepos,
   setPersistedString,
-} from "@sma1lboy/rove-core/state/repos.ts"
+} from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { stateFileTabsPersistence } from "@sma1lboy/rove-core/state/tabs-persistence.ts"
-import { preferredReleaseChannel, updateDelayHours } from "@sma1lboy/rove-core/state/update-channel.ts"
-import { resolvePreferredVendor } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import { conversationTitle } from "@sma1lboy/rove-core/tabs/terminal-tab-split.ts"
 import { DEFAULT_TASK_VENDOR, isTaskStatus } from "@sma1lboy/rove-core/types/task.ts"

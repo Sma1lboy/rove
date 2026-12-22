@@ -6,7 +6,7 @@ import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactiv
 import type { ReadableState } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import { ratioBar } from "@sma1lboy/rove-core/lib/pure/display/progress-bar.ts"
 import { USAGE_BAR_WIDTH, maskAccountName, quotaGroups } from "@sma1lboy/rove-core/lib/pure/display/usage-core.ts"
-import { USAGE_MASK_NAMES_KEY, USAGE_SHOW_KEY, normalizeUsageShow } from "@sma1lboy/rove-core/state/usage-show.ts"
+import { USAGE_MASK_NAMES_KEY, USAGE_SHOW_KEY, normalizeUsageShow } from "@sma1lboy/rove-core/state/prefs/usage-show.ts"
 import { useOptionalKV } from "../context/kv"
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"

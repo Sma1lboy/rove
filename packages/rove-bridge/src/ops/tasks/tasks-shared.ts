@@ -6,8 +6,8 @@ import { promptAttachmentsDir } from "@sma1lboy/rove-core/env.ts"
 import { autoMachineFor, requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
 import { repoIdentity } from "@sma1lboy/rove-core/machines/repo-identity.ts"
 import { cloneDirFor, parseRepoRef } from "@sma1lboy/rove-core/machines/repo-ref.ts"
-import { getSavedRepos } from "@sma1lboy/rove-core/state/repos.ts"
-import { resolvePreferredVendor, setLastActiveVendor } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
+import { resolvePreferredVendor, setLastActiveVendor } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
+import { getSavedRepos } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import {
   cloneRepo,

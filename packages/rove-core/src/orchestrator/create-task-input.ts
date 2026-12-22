@@ -1,4 +1,4 @@
-import type { ProjectIntent } from "@sma1lboy/rove-core/state/project-eligibility.ts"
+import type { ProjectIntent } from "@sma1lboy/rove-core/state/repos/project-eligibility.ts"
 import type {
   TaskDispatcher,
   TaskId,

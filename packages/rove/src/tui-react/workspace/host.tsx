@@ -8,7 +8,7 @@ import {
   DEFAULT_WORKING_BORDER,
   WORKING_BORDER_KEY,
   normalizeWorkingBorder,
-} from "@sma1lboy/rove-core/state/working-border.ts"
+} from "@sma1lboy/rove-core/state/prefs/working-border.ts"
 import { isValidElement, useEffect, useRef, useState } from "react"
 import { PrefixHud } from "../component/prefix-hud"
 import { ToastOverlay } from "../component/toast-overlay"

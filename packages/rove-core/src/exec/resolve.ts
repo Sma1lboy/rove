@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs"
 import { homeDir, remoteControlSocketPath } from "../env.ts"
-import { type RemoteRepoConfig, getRemoteRepoConfig, getRemoteRepos, isRemoteRepoKey } from "../state/repos.ts"
+import { type RemoteRepoConfig, getRemoteRepoConfig, getRemoteRepos, isRemoteRepoKey } from "../state/repos/repos.ts"
 import { type ExecHost, LocalExecHost, type RemoteAuth, RemoteExecHost, type RemoteSpec } from "./exec-host.ts"
 import { getKeychainPassword } from "./keychain.ts"
 

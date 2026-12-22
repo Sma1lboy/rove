@@ -1,6 +1,6 @@
 import { kvStatePath } from "@sma1lboy/rove-core/env.ts"
 import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
-import { SIDEBAR_COLLAPSED_KEY, SIDEBAR_WIDTH_KEY } from "@sma1lboy/rove-core/state/sidebar-collapsed.ts"
+import { SIDEBAR_COLLAPSED_KEY, SIDEBAR_WIDTH_KEY } from "@sma1lboy/rove-core/state/sidebar/sidebar-collapsed.ts"
 import {
   loadStateFile,
   readStateFileStrict,

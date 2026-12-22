@@ -3,7 +3,7 @@
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { isNarrowWidth } from "@sma1lboy/rove-core/lib/pure/display/narrow-mode.ts"
 import { contextChip } from "@sma1lboy/rove-core/lib/pure/display/usage-core.ts"
-import { USAGE_SHOW_KEY, normalizeUsageShow } from "@sma1lboy/rove-core/state/usage-show.ts"
+import { USAGE_SHOW_KEY, normalizeUsageShow } from "@sma1lboy/rove-core/state/prefs/usage-show.ts"
 import type { ReactNode } from "react"
 import { StatusKeyHintBar, useStatusKeyHintItems } from "../../component/keyboard-hints"
 import { ShortcutRevealProvider } from "../../component/shortcut-reveal"

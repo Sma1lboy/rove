@@ -1,4 +1,4 @@
-import { isGitRepo, isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos.ts"
+import { isGitRepo, isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import type { Task, TaskExtraRepo } from "@sma1lboy/rove-core/types/task.ts"
 import { MULTI_REPO_CAP, repoNameOf, uniqueRepoName } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { uniqueBranchName } from "./branch-style.ts"

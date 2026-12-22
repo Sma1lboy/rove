@@ -2,7 +2,7 @@ import { execSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { addSavedRepo } from "@sma1lboy/rove-core/state/repos.ts"
+import { addSavedRepo } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import {
   type DaemonHandlerContext,
   createDaemonHandlerRegistry,

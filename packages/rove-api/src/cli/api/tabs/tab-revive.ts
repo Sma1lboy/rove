@@ -8,8 +8,11 @@ import { awaitEngineProcess } from "@sma1lboy/rove-core/engine/session/hosted-se
 import type { HostedSessionRpc } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { pickUnclaimedSessionId } from "@sma1lboy/rove-core/engine/session/session-identity.ts"
 import { RemoteEngineLaunchError, buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
-import { persistedMaxLiveEngines } from "@sma1lboy/rove-core/state/engine-limit.ts"
-import { type GatewayEndpointEnv, fetchHeadlessGatewayEnv } from "@sma1lboy/rove-core/state/provider-gateway.ts"
+import {
+  type GatewayEndpointEnv,
+  fetchHeadlessGatewayEnv,
+} from "@sma1lboy/rove-core/state/integrations/provider-gateway.ts"
+import { persistedMaxLiveEngines } from "@sma1lboy/rove-core/state/prefs/engine-limit.ts"
 import {
   type TabsRpc,
   markCliTabSession,

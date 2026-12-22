@@ -4,7 +4,7 @@ import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
 import { hasHelpFlag, matchFlagValue, switchFlag } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
-import { rejectionReason } from "@sma1lboy/rove-core/state/project-eligibility.ts"
+import { rejectionReason } from "@sma1lboy/rove-core/state/repos/project-eligibility.ts"
 import { BUILTIN_VENDORS, type VendorId, coerceVendorId, isBuiltinVendor } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { AdoptableWorktree } from "@sma1lboy/rove-core/types/worktree.ts"
 import { matchPathGlob } from "../lib/path-glob.ts"
@@ -52,7 +52,7 @@ async function runAddSubcommand(rest: readonly string[]): Promise<void> {
     process.exit(2)
   }
   const target = resolve(process.cwd(), expandTilde(arg && arg.length > 0 ? arg : "."))
-  const { addSavedRepo } = await import("@sma1lboy/rove-core/state/repos.ts")
+  const { addSavedRepo } = await import("@sma1lboy/rove-core/state/repos/repos.ts")
   const result = addSavedRepo(target)
   if (result.rejected) {
     process.stderr.write(
@@ -107,7 +107,9 @@ async function runRemoveSubcommand(rest: readonly string[]): Promise<void> {
     process.stderr.write(`${CLI_NAME} remove: unexpected argument "${positional[1]}"\n\n${REMOVE_USAGE}`)
     process.exit(2)
   }
-  const { getRemoteRepoConfig, getSavedRepos, resolveRepoRoot } = await import("@sma1lboy/rove-core/state/repos.ts")
+  const { getRemoteRepoConfig, getSavedRepos, resolveRepoRoot } = await import(
+    "@sma1lboy/rove-core/state/repos/repos.ts"
+  )
   const saved = getSavedRepos()
   if (saved.length === 0) {
     console.log("no saved projects to remove.")
@@ -249,7 +251,7 @@ async function runAdoptSubcommand(args: readonly string[]): Promise<void> {
     }
   }
 
-  const { getCustomEngineIds, resolveRepoRoot } = await import("@sma1lboy/rove-core/state/repos.ts")
+  const { getCustomEngineIds, resolveRepoRoot } = await import("@sma1lboy/rove-core/state/repos/repos.ts")
   const repo = resolveRepoRoot(resolve(process.cwd(), expandTilde(repoArg && repoArg.length > 0 ? repoArg : ".")))
 
   const typed = vendorArg?.trim()

@@ -19,7 +19,7 @@ import {
   isRemoteRepoKey,
   remoteRepoKey,
   resolveRepoRoot,
-} from "@sma1lboy/rove-core/state/repos.ts"
+} from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const getKeychainPassword = vi.hoisted(() => vi.fn((_ref: { service: string; account: string }) => "s3cret"))

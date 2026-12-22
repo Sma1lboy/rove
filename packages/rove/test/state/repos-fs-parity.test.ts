@@ -2,8 +2,8 @@ import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { probeGitWorktree } from "@sma1lboy/rove-core/state/git-root-fs.ts"
-import { inspectRepo, isGitRepo, resolveMainRepoRoot, resolveRepoRoot } from "@sma1lboy/rove-core/state/repos.ts"
+import { probeGitWorktree } from "@sma1lboy/rove-core/state/repos/git-root-fs.ts"
+import { inspectRepo, isGitRepo, resolveMainRepoRoot, resolveRepoRoot } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest"
 
 const GIT_ENV = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" }

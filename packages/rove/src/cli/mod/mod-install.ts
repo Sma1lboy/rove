@@ -4,7 +4,7 @@ import { mkdtempSync } from "node:fs"
 import { basename, isAbsolute, join, relative, resolve } from "node:path"
 import { createInterface } from "node:readline/promises"
 import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
-import { updateModRegistry } from "@sma1lboy/rove-core/state/mod-registry.ts"
+import { updateModRegistry } from "@sma1lboy/rove-core/state/integrations/mod-registry.ts"
 import { CURRENT_VERSION, compareSemver } from "@sma1lboy/rove-core/version.ts"
 import {
   MOD_MANIFEST_FILENAMES,

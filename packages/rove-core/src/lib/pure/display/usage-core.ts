@@ -1,4 +1,4 @@
-import { type UsageShow, shownPercent } from "../../../state/usage-show.ts"
+import { type UsageShow, shownPercent } from "../../../state/prefs/usage-show.ts"
 import type { EngineQuotaAccount, EngineQuotaUsage, EngineQuotaWindow } from "../../../types/engine.ts"
 import { approxCharCells, charWidth, displayWidth, padEndCells } from "./display-width.ts"
 import { ratioBar } from "./progress-bar.ts"

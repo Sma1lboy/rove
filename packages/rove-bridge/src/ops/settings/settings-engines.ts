@@ -16,7 +16,7 @@ import {
   engineRenamedFrom,
 } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { installSkillErrors, missingSkillNames } from "@sma1lboy/rove-core/lib/node/skill-install.ts"
-import { inEngineOrder } from "@sma1lboy/rove-core/state/repos.ts"
+import { inEngineOrder } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { type StateSnapshot, loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { ALL_VENDORS, isBuiltinVendor } from "@sma1lboy/rove-core/types/vendor.ts"
 import { BridgeError } from "../../transport/protocol.ts"

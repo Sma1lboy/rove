@@ -1,4 +1,4 @@
-import { normalizeMaxLiveEngines } from "@sma1lboy/rove-core/state/engine-limit.ts"
+import { normalizeMaxLiveEngines } from "@sma1lboy/rove-core/state/prefs/engine-limit.ts"
 import { describe, expect, it } from "vitest"
 
 describe("normalizeMaxLiveEngines", () => {

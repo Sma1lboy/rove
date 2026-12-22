@@ -5,7 +5,7 @@ import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactiv
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import type { ToastOptions } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
-import { getSavedRepos, isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos.ts"
+import { getSavedRepos, isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import { DEFAULT_TASK_VENDOR, type Task, type TaskStatus, type VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { nextVendorWithin } from "@sma1lboy/rove-core/types/vendor.ts"

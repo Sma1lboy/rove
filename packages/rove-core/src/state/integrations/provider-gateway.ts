@@ -6,7 +6,7 @@ import type {
   ProviderGatewayConfig,
   ProviderGatewaySessionEnv,
 } from "@sma1lboy/rove-daemon/gateway/types.ts"
-import { loadStateFile, updateStateFile } from "./store.ts"
+import { loadStateFile, updateStateFile } from "../store.ts"
 
 export const PROVIDER_GATEWAY_STATE_KEY = "providerGateway"
 

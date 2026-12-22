@@ -1,7 +1,7 @@
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { SHELL_TASK_TITLE } from "@sma1lboy/rove-core/orchestrator/title.ts"
-import { resolvePreferredVendor } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
+import { resolvePreferredVendor } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
 import { wireSplit } from "@sma1lboy/rove-core/tabs/split-wire.ts"
 import { readDaemonTabs } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"

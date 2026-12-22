@@ -6,7 +6,7 @@ const state = vi.hoisted(() => ({
   diffExitCode: 1,
 }))
 
-vi.mock("@sma1lboy/rove-core/state/repos.ts", () => ({
+vi.mock("@sma1lboy/rove-core/state/repos/repos.ts", () => ({
   getPersistedString: (key: string) => state.persisted[key],
 }))
 vi.mock("@sma1lboy/rove-core/lib/node/process/git-env.ts", () => ({ readOnlyGitProcessEnv: () => ({}) }))

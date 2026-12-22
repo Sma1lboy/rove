@@ -4,8 +4,8 @@ import { updaterShell, updaterShellFailureHint } from "@sma1lboy/rove-core/lib/n
 import { restartDaemon } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
 
 import { DEFAULT_RELEASE_CHANNEL, type ReleaseChannel } from "@sma1lboy/rove-core/release-channels.ts"
+import { normalizeReleaseChannel, preferredReleaseChannel } from "@sma1lboy/rove-core/state/prefs/update-channel.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
-import { normalizeReleaseChannel, preferredReleaseChannel } from "@sma1lboy/rove-core/state/update-channel.ts"
 import {
   CURRENT_VERSION,
   type NotesLocale,

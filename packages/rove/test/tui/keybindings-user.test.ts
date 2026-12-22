@@ -6,7 +6,7 @@ const fileState = vi.hoisted(() => ({
   warnings: [] as string[],
 }))
 
-vi.mock("@sma1lboy/rove-core/state/keybindings-file.ts", () => ({
+vi.mock("@sma1lboy/rove-core/state/prefs/keybindings-file.ts", () => ({
   readKeybindingsFile: vi.fn(() => ({
     path: "/home/user/.rove/settings/keybindings.yaml",
     exists: fileState.exists,
@@ -141,7 +141,7 @@ describe("applyUserKeybindings", () => {
   })
 
   test("the report is cached — a second call does not re-read the file", async () => {
-    const { readKeybindingsFile } = await import("@sma1lboy/rove-core/state/keybindings-file.ts")
+    const { readKeybindingsFile } = await import("@sma1lboy/rove-core/state/prefs/keybindings-file.ts")
     fileState.doc = { bindings: { [ID]: "ctrl+r" } }
     userKb.reloadUserKeybindings()
     vi.mocked(readKeybindingsFile).mockClear()

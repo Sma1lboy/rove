@@ -13,7 +13,7 @@ import {
   removeGatewayProvider,
   setProviderGatewayEnabled,
   upsertGatewayProvider,
-} from "@sma1lboy/rove-core/state/provider-gateway.ts"
+} from "@sma1lboy/rove-core/state/integrations/provider-gateway.ts"
 import { validateBindHost, validateProviderId, validateProviderInput } from "@sma1lboy/rove-daemon/gateway/config.ts"
 import {
   type GatewayCredentialDeps,

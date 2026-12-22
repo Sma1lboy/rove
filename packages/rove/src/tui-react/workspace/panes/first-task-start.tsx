@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 import { execFile } from "node:child_process"
 import { promisify } from "node:util"
-import { inspectRepo } from "@sma1lboy/rove-core/state/repos.ts"
+import { inspectRepo } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { useEffect, useState } from "react"
 import { QuickTaskComposer, type QuickTaskResult } from "../../component/quick-task-composer"
 import { useTheme } from "../../context/theme"

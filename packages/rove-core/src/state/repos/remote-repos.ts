@@ -1,4 +1,4 @@
-import { type StateSnapshot, getPersistedBool, loadStateFile, readSavedRepos, updateStateFile } from "./store.ts"
+import { type StateSnapshot, getPersistedBool, loadStateFile, readSavedRepos, updateStateFile } from "../store.ts"
 
 export type RemoteAuthConfig =
   | { readonly kind: "key"; readonly keyPath?: string }

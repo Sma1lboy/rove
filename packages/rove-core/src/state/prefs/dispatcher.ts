@@ -1,4 +1,4 @@
-import { getPersistedBool } from "./store.ts"
+import { getPersistedBool } from "../store.ts"
 
 export const DISPATCHER_KEY = "experimental.dispatcher"
 

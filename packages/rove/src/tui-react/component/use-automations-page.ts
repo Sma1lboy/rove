@@ -5,7 +5,7 @@ import {
   draftTriggerMode,
 } from "@sma1lboy/rove-core/automations/automation-composer-core.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
-import { getSavedRepos } from "@sma1lboy/rove-core/state/repos.ts"
+import { getSavedRepos } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import type {
   Automation,
   AutomationRun,

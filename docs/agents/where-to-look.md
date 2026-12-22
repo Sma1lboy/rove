@@ -19,7 +19,8 @@ An import path is the file path without `src/`: `@sma1lboy/rove-core/engine/core
 | Routines | `packages/rove-daemon/src/daemon/automations/automation-runner.ts` |
 | PR status and checks | `packages/rove-daemon/src/daemon/pr/pr-status-collector.ts` |
 | Other machines over SSH | `packages/rove-core/src/machines/` |
-| Settings saved on disk | `packages/rove-core/src/state/store.ts` |
+| Settings saved on disk | `packages/rove-core/src/state/store.ts`; one setting's key and default: `packages/rove-core/src/state/prefs/` |
+| Saved projects, their init script, worktree location | `packages/rove-core/src/state/repos/` |
 | Mods: manifest, install, running them | `packages/rove-daemon/src/mods/` |
 
 ## Engines

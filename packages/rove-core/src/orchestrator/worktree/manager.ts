@@ -6,7 +6,7 @@ import type {
   RewindResult,
   TakeCheckpointResult,
 } from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
-import { DEFAULT_CLONE_DIRS } from "../../state/worktree-clone.ts"
+import { DEFAULT_CLONE_DIRS } from "../../state/repos/worktree-clone.ts"
 import type { AdoptableWorktree, WorktreeInfo, WorktreeManager } from "../../types/worktree.ts"
 import { parseDirtyPaths, splitIgnored } from "../dirty-paths.ts"
 import { checkoutProgressReader } from "./checkout-progress.ts"

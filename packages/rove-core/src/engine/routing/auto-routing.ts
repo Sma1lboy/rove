@@ -1,4 +1,4 @@
-import { getPersistedString } from "@sma1lboy/rove-core/state/repos.ts"
+import { getPersistedString } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { protocolSpec } from "../core/engine-presets.ts"
 

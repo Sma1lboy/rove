@@ -38,7 +38,7 @@ vi.mock("@sma1lboy/rove-core/engine/core/engine-spec.ts", async (importOriginal)
 })
 
 const { withEngineEffort, withEngineModel } = await import("@sma1lboy/rove-core/engine/session/interactive-command.ts")
-const { setRepoInitOverride } = await import("@sma1lboy/rove-core/state/repos.ts")
+const { setRepoInitOverride } = await import("@sma1lboy/rove-core/state/repos/repos.ts")
 const { engineLaunchArgv } = await import("@sma1lboy/rove-core/engine/core/engine-presets.ts")
 const { withWorktreeProtocol } = await import("@sma1lboy/rove-core/engine/core/worktree-protocol.ts")
 const { buildEngineSessionLaunch } = await import("@sma1lboy/rove-core/engine/session/session-launch.ts")

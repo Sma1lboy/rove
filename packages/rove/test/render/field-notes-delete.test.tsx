@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 
 import { expect, test } from "bun:test"
-import type { StoredFieldNote } from "@sma1lboy/rove-core/state/field-notes.ts"
+import type { StoredFieldNote } from "@sma1lboy/rove-core/state/issues/field-notes.ts"
 import { useEffect, useRef } from "react"
 import { FieldNotesDialog, FieldNotesDialogView } from "../../src/tui-react/component/field-notes-dialog"
 import { useDialog } from "../../src/tui-react/ui/dialog"

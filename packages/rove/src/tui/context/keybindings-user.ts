@@ -2,7 +2,7 @@ import { type UserKeybindingsReport, resolveUserKeybindings } from "@sma1lboy/ro
 import { RoveKeymap, bumpKeymapVersion, resetKeymapToDefaults } from "@sma1lboy/rove-client/keys/keybindings.ts"
 import { configurePrefix, resetPrefixConfiguration } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
 import type { ModKeyBinding } from "@sma1lboy/rove-client/keys/keymap-mod-bindings.ts"
-import { readKeybindingsFile, resetKeybindingsFileCache } from "@sma1lboy/rove-core/state/keybindings-file.ts"
+import { readKeybindingsFile, resetKeybindingsFileCache } from "@sma1lboy/rove-core/state/prefs/keybindings-file.ts"
 
 export type { UserKeybindingsReport }
 

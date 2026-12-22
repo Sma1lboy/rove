@@ -4,7 +4,7 @@ import type { LandPreflight } from "@sma1lboy/rove-core/orchestrator/land-prefli
 import type { LandResult } from "@sma1lboy/rove-core/orchestrator/land.ts"
 import type { SpawnChildInput, SpawnChildResult } from "@sma1lboy/rove-core/orchestrator/spawn-child.ts"
 import type { WorktreeResidue } from "@sma1lboy/rove-core/orchestrator/worktree/manager-remove.ts"
-import type { StoredFieldNote } from "@sma1lboy/rove-core/state/field-notes.ts"
+import type { StoredFieldNote } from "@sma1lboy/rove-core/state/issues/field-notes.ts"
 import type { Task, TaskId, TaskStatus, VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import type { AdoptableWorktree, WorktreeProject } from "@sma1lboy/rove-core/types/worktree.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"

@@ -3,9 +3,9 @@ import {
   issueProjectPrompt as buildIssueProjectPrompt,
   issueWorktreePrompt as buildIssueWorktreePrompt,
 } from "@sma1lboy/rove-daemon/prompts/issue-prompts.ts"
-import { ROVE_PRODUCT_NAME } from "../product.ts"
+import { ROVE_PRODUCT_NAME } from "../../product.ts"
 
-export { nextPlaceholderIndex, withImagePlaceholders } from "../lib/pure/attachment-placeholders.ts"
+export { nextPlaceholderIndex, withImagePlaceholders } from "../../lib/pure/attachment-placeholders.ts"
 
 export type IssueChatPlacement = "worktree" | "project"
 
