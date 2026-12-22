@@ -1,5 +1,4 @@
 import { OVERLAY_BASE } from "@sma1lboy/rove-ui/dialog-recipes.ts"
-import { FIELD_FRAME, FORM_HEIGHT } from "@sma1lboy/rove-ui/recipes.ts"
 
 export const SETTINGS_OVERLAY = `${OVERLAY_BASE} w-narrow:top-(--vvt,0px) w-narrow:bottom-auto w-narrow:h-(--vvh,100dvh) w-narrow:pt-0`
 export const SETTINGS_DIALOG =
@@ -60,10 +59,8 @@ export const FEEDBACK_BAR =
 
 export const SETTINGS_STATUS = "m-0 py-3 text-body text-muted-foreground"
 
-export const SETTINGS_INPUT = `${FIELD_FRAME} ${FORM_HEIGHT} px-2.5 py-1.5 font-sans text-meta`
 export const SETTINGS_FONT_SAMPLE_MONO = "min-w-0 truncate font-mono text-meta text-foreground"
 export const SETTINGS_FONT_SAMPLE_UI = "min-w-0 truncate font-sans text-body text-foreground"
-export const SETTINGS_FIELD = "flex flex-col gap-1.5"
 export const SETTINGS_ACTIONS =
   "flex flex-wrap items-center justify-end gap-2.5 [&>button:not([role])]:min-h-8 touch:[&>button:not([role])]:min-h-11"
 

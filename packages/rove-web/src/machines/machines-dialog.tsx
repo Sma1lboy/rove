@@ -174,17 +174,16 @@ function Machine(props: {
             {shown === "repos" ? t("machines.hide") : t("machines.repos")}
           </Button>
         )}
-        {row.sandbox && closing === null && (
-          <Button hit="tight" onClick={() => setClosing("ask")}>
+        {row.sandbox && closing !== "ask" && (
+          <Button hit="tight" disabled={closing === "busy"} onClick={() => setClosing("ask")}>
             {t("machines.closeSandbox")}
           </Button>
         )}
       </div>
-      {closing !== null && (
+      {closing === "ask" && (
         <ConfirmInline
           body={t("machines.closeSandboxBody")}
           action={t("machines.closeSandboxYes")}
-          busy={closing === "busy"}
           onCancel={() => setClosing(null)}
           onConfirm={closeSandbox}
         />

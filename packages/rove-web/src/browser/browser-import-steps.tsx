@@ -137,7 +137,7 @@ export function BrowserImportDoneStep({
                   {item.ok ? (
                     <span className="truncate font-sans text-meta text-muted-foreground">{item.profileName}</span>
                   ) : (
-                    <span className="font-sans text-meta text-error">{item.error}</span>
+                    <ErrorLine>{item.error}</ErrorLine>
                   )}
                 </div>
               </div>

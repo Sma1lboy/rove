@@ -1,5 +1,4 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
-import { LINK } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { useEffect, useRef, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { macHost } from "../desktop/mac-host.ts"
@@ -317,12 +316,12 @@ function WebTerminal(props: TerminalViewProps) {
         {scrolled > 0 && handle && (
           <div className={`mono ${TERM_SCROLLED}`}>
             <span className="text-warning">{terminalText("scrolledBack", { lines: scrolled })}</span>
-            <button type="button" className={LINK} onClick={() => handle.scrollToTop()}>
+            <Button variant="link" onClick={() => handle.scrollToTop()}>
               {terminalText("scrollFirst")}
-            </button>
-            <button type="button" className={LINK} onClick={() => handle.scrollToBottom()}>
+            </Button>
+            <Button variant="link" onClick={() => handle.scrollToBottom()}>
               {terminalText("scrollLatest")}
-            </button>
+            </Button>
           </div>
         )}
       </div>

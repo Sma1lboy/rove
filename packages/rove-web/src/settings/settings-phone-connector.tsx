@@ -23,7 +23,6 @@ import { CopiedLabel, CopiedNote, CopyButton, useCopied, writeClipboard } from "
 import { SectionPending } from "../ui/controls/stale.tsx"
 import {
   PairCodeButton,
-  PhoneConfirmSheet,
   PhoneConnectorActionRow,
   PhoneConnectorHeader,
   PhoneConnectorLink,
@@ -106,14 +105,13 @@ function PhoneRow({ phone, model, onForgot }: { phone: PairedPhone; model: AppMo
           <p className="m-0 font-mono text-meta text-subtle">{deviceId}</p>
         </PhoneConnectorStackRow>
         {confirming && (
-          <PhoneConfirmSheet
+          <ConfirmInline
             title={deviceLabel(phone.userAgent) ?? c("phoneUnknown")}
             body={c("phoneForgetBody")}
-            confirmLabel={c("phoneForget")}
-            cancelLabel={t("dialog.cancel")}
+            action={c("phoneForget")}
             busy={busy}
             onConfirm={() => void forget()}
-            onClose={() => setConfirming(false)}
+            onCancel={() => setConfirming(false)}
           />
         )}
       </>

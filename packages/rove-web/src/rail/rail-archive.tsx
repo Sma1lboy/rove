@@ -4,6 +4,7 @@ import { INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { navRowClass } from "@sma1lboy/rove-ui/nav-row.tsx"
+import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import { useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
@@ -85,23 +86,20 @@ function SessionArchive({ model, initial }: { model: AppModel; initial: readonly
   const hidden = chosen.filter((task) => !visible.has(task)).length
   return (
     <DialogShell wide title={t("menu.archiveTitle")} onClose={busy ? () => {} : closeDialog}>
-      <div className="flex gap-2">
-        {([false, true] as const).map((mode) => (
-          <Button
-            key={String(mode)}
-            disabled={busy}
-            tone={mode === archived ? "primary" : "neutral"}
-            aria-pressed={mode === archived}
-            onClick={() => {
-              setArchived(mode)
-              setQuery("")
-              setErrors([])
-            }}
-          >
-            {t(mode ? "sessions.archived" : "sessions.active")}
-          </Button>
-        ))}
-      </div>
+      <Segmented
+        label={t("menu.archiveTitle")}
+        value={archived ? "archived" : "active"}
+        picks={[
+          { value: "active", label: t("sessions.active") },
+          { value: "archived", label: t("sessions.archived") },
+        ]}
+        onPick={(tab) => {
+          if (busy) return
+          setArchived(tab === "archived")
+          setQuery("")
+          setErrors([])
+        }}
+      />
       <input
         className={INPUT}
         type="search"

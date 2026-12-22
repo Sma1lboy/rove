@@ -1,6 +1,6 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { codeText } from "@sma1lboy/rove-ui/code-text.tsx"
-import { ACTIONS, TEXTAREA } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { ACTIONS, INPUT, TEXTAREA } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import { useGrow } from "@sma1lboy/rove-ui/grow.ts"
 import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
@@ -10,7 +10,7 @@ import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { reportProblem } from "../shell/report-problem.ts"
 import { toast } from "../ui.ts"
-import { FEEDBACK_BAR, FEEDBACK_FOOTNOTE, SETTINGS_INPUT } from "../ui/pages/settings.ts"
+import { FEEDBACK_BAR, FEEDBACK_FOOTNOTE } from "../ui/pages/settings.ts"
 
 type Kind = "bug" | "idea" | "question"
 type Reply = { filed: boolean; url: string; number?: number; hint?: string }
@@ -54,7 +54,7 @@ export function FeedbackSection({ model }: { model: AppModel }) {
       <p className={`m-0 ${SETTINGS_NOTE} ${FEEDBACK_FOOTNOTE}`}>{codeText(t("settings.feedback.hint"))}</p>
       <textarea
         ref={grow}
-        className={`${SETTINGS_INPUT} ${TEXTAREA} w-full`}
+        className={`${INPUT} ${TEXTAREA}`}
         aria-label={t("settings.feedback.prompt")}
         placeholder={t("settings.feedback.prompt")}
         value={text}

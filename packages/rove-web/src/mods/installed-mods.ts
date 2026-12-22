@@ -10,6 +10,8 @@ export const installedMods = (client: BridgeClient): ReadonlySet<string> =>
       .map((mod) => mod.id),
   )
 
+export const modsKnown = (client: BridgeClient): boolean => lastReply(client, "builtinMods.list") !== undefined
+
 export async function fetchInstalledMods(client: BridgeClient): Promise<ReadonlySet<string>> {
   remember(client, "builtinMods.list", undefined, await client.request<ModsReply>("builtinMods.list"))
   return installedMods(client)

@@ -32,6 +32,15 @@ test("arbitrary values only inside src/ui", () => {
   assert.deepEqual(check(diff("packages/rove-web/src/x.tsx", "+const a = rows[i - 1]")), [])
 })
 
+test("choices and errors come from the shared pieces", () => {
+  const bad = (file, l) => check(diff(`packages/rove-web/src/${file}`, l)).length
+  assert.equal(bad("x.tsx", "+<select value={at}>"), 1)
+  assert.equal(bad("x.tsx", '+<div role="radiogroup">'), 1)
+  assert.equal(bad("x.tsx", '+<p className="m-0 text-error">'), 1)
+  assert.equal(bad("x.tsx", "+<Select value={at}>"), 0)
+  assert.equal(bad("ui/controls/chip-row.tsx", '+<div role="radiogroup">'), 0)
+})
+
 test("the two colour names that changed meaning are refused as text or line colours", () => {
   const bad = (l) => check(diff("packages/rove-web/src/x.tsx", l)).length
   assert.equal(bad('+<p className="text-muted">'), 1)

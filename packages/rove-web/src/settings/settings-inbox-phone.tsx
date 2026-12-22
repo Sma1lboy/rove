@@ -8,9 +8,9 @@ import { type BoundBot, EditButton, canBind, targetText } from "../inbox/inbox-c
 import { WebhookControls, type WebhookView, recentText } from "../inbox/inbox-webhook.tsx"
 import { dayClock, weekdayDayClock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
+import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import {
-  PhoneConfirmSheet,
   PhoneConnectorActionRow,
   PhoneConnectorHeader,
   PhoneConnectorLink,
@@ -170,22 +170,20 @@ function PhoneTokenCard({
         </PhoneConnectorActionRow>
       </PhoneGroup>
       {reissue && (
-        <PhoneConfirmSheet
+        <ConfirmInline
           title={row.name}
           body={c("inboxReissueBody")}
-          confirmLabel={c("inboxReissue")}
-          cancelLabel={t("dialog.cancel")}
+          action={c("inboxReissue")}
           busy={busy}
           onConfirm={issue}
-          onClose={() => setReissue(false)}
+          onCancel={() => setReissue(false)}
         />
       )}
       {confirming && (
-        <PhoneConfirmSheet
+        <ConfirmInline
           title={row.name}
           body={c("inboxRevokeBody", { name: row.name })}
-          confirmLabel={c("inboxRevoke")}
-          cancelLabel={t("dialog.cancel")}
+          action={c("inboxRevoke")}
           busy={busy}
           onConfirm={() => {
             setBusy(true)
@@ -194,7 +192,7 @@ function PhoneTokenCard({
               setConfirming(false)
             })
           }}
-          onClose={() => setConfirming(false)}
+          onCancel={() => setConfirming(false)}
         />
       )}
     </>
@@ -286,17 +284,16 @@ export function InboxConnectorPhone(props: {
         </div>
       </PhoneConnectorSection>
       {confirmRotate && (
-        <PhoneConfirmSheet
+        <ConfirmInline
           title={c("inboxRotate")}
           body={c("inboxRotateBody")}
-          confirmLabel={c("inboxRotate")}
-          cancelLabel={t("dialog.cancel")}
+          action={c("inboxRotate")}
           busy={props.busy}
           onConfirm={() => {
             props.onRotate()
             setConfirmRotate(false)
           }}
-          onClose={() => setConfirmRotate(false)}
+          onCancel={() => setConfirmRotate(false)}
         />
       )}
     </>

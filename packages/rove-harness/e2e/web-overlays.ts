@@ -290,9 +290,77 @@ async function botSetup(page: Page) {
   await dialog.getByRole("switch").nth(0).tap()
   expect((await read()).on).toEqual(["false", "true"])
   await name.fill("Scout")
+  await dialog.locator("[aria-haspopup]").first().tap()
+  const over = page.locator("dialog[aria-modal=true]")
+  await settled(over)
+  const top = (await over.boundingBox())?.y ?? 0
+  const pull = (down: number) => ({ touchPoints: [{ x: 150, y: top + 15 + down }] })
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", ...pull(0) })
+  for (const down of [20, 40, 60]) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", ...pull(down) })
+  await expect(over).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 60)")
+  await expect(dialog.first()).toHaveCSS("transform", "none")
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", ...pull(400) })
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+  await expect(over).toHaveCount(0)
+  await expect(name).toHaveValue("Scout")
+  step("phone: pulling down a sheet opened from a dialog leaves the dialog and its text in place")
   await dialog.getByRole("button", { name: first.back }).tap()
   await expect(dialog.getByRole("button", { name: /^Something else/ })).toBeVisible()
   step("phone: New bot's second step fits one screen, its engine and switches share a right edge, and each switch moves alone")
+}
+
+async function menuInPopover(page: Page) {
+  await page.goto(`${origin}/demo.html?bots`)
+  const field = (name: string) => page.locator(`form [data-field="${name}"]`)
+  await field("repo").click()
+  await page.getByRole("option", { name: /payments-api/ }).first().click()
+  await field("repo").click()
+  await page.getByRole("option", { name: /marketing-site/ }).first().click({ modifiers: ["Meta"] })
+  await page.keyboard.press("Escape")
+  await field("branch").click()
+  const base = page.getByRole("button", { name: /^marketing-site:/ })
+  await base.click()
+  const pick = page.getByRole("menuitemradio", { checked: false }).last()
+  const branch = (await pick.textContent()) ?? ""
+  await pick.click()
+  await expect(base).toHaveText(branch)
+  await base.click()
+  await page.keyboard.press("Escape")
+  await expect(page.locator(".menu[role=menu]")).toHaveCount(0)
+  await expect(base).toBeVisible()
+  step("menu: a menu opened inside a popover draws above it, and picking or Escape leaves the popover open")
+}
+
+async function confirmInView(page: Page) {
+  await page.goto(`${origin}/demo.html?bots`)
+  await page.getByText("payments-api").first().waitFor()
+  await page.evaluate(() => {
+    const demo = Reflect.get(window, "__roveDemo")
+    const status = structuredClone(demo.answer("voice.status"))
+    status.setup.backend = "cloud"
+    status.setup.cloud = { baseURL: "https://api.openai.com/v1", model: "gpt-transcribe", hasKey: true }
+    demo.put("voice.status", status)
+  })
+  await page.getByRole("button", { name: "Settings", exact: true }).click()
+  await page.getByRole("button", { name: "Voice", exact: true }).click()
+  const forget = page.getByRole("button", { name: "Forget", exact: true }).first()
+  await forget.waitFor()
+  await forget.evaluate((el) => {
+    el.scrollIntoView({ block: "end" })
+  })
+  await forget.click()
+  await expect(page.getByRole("button", { name: "Cancel", exact: true })).toBeInViewport({ ratio: 1 })
+  step("confirm: one that opens below the fold scrolls into view")
+}
+
+async function confirmLast(page: Page) {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(`${origin}/gallery.html`)
+  await page.getByRole("button", { name: "Disconnect…" }).tap()
+  await page.locator("dialog[aria-modal=true]").getByRole("button", { name: "Disconnect", exact: true }).tap()
+  const last = () => page.evaluate(async (path) => (await import(path)).toasts.get().at(-1)?.text, "/src/ui.ts")
+  await expect.poll(last).toBe("Confirmed")
+  step("phone: with reduced motion, a confirm sheet closes before its action runs, so closing cannot undo the action")
 }
 
 const browser = await chromium.launch()
@@ -301,8 +369,11 @@ try {
   for (const [run, options] of [
     [desktop, { viewport: { width: 1280, height: 800 } }],
     [tooltip, { viewport: { width: 1280, height: 800 } }],
+    [menuInPopover, { viewport: { width: 1280, height: 800 } }],
+    [confirmInView, { viewport: { width: 1280, height: 480 } }],
     [phone, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [sheetPull, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
+    [confirmLast, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [botSetup, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [dialogFoot, { viewport: { width: 390, height: 600 }, hasTouch: true, isMobile: true }],
   ] as const) {

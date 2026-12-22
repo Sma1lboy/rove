@@ -104,5 +104,7 @@ export function handConnector(model: AppModel, o: Handoff & { readonly done: (ro
   }
   if (kind === "give") return void move().catch((err) => toast(said(err), "error"))
   const copy = handoffCopy(kind, names)
-  dialog.set(<ConfirmDialog title={copy.title} body={copy.body} confirmLabel={copy.confirm} onConfirm={move} />)
+  dialog.set(
+    <ConfirmDialog tone="primary" title={copy.title} body={copy.body} confirmLabel={copy.confirm} onConfirm={move} />,
+  )
 }

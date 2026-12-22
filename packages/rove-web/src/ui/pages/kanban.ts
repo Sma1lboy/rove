@@ -28,8 +28,7 @@ export const KB_CARD_BODY = `line-clamp-2 whitespace-pre-wrap wrap-anywhere text
 export const KB_CARD_FOOT = "flex items-center justify-between gap-2 pt-0.5 font-sans text-meta text-subtle-foreground"
 export const KB_CARD_BADGE = "rounded-xs bg-secondary px-1.5 py-px font-sans text-meta"
 
-export const KB_DRAWER = "w-[min(680px,calc(100vw-32px))]!"
-export const KB_DRAWER_HEAD = "flex items-baseline gap-3.5"
+export const KB_DRAWER_HEAD = "m-0 flex flex-wrap items-baseline gap-x-3.5"
 export const KB_LABEL = "flex items-baseline gap-2.5 touch:flex-col touch:items-start touch:gap-0.5"
 export const KB_HINT = "tracking-[0] normal-case"
 export const KB_BODY = "min-h-40 font-mono touch:max-h-none w-narrow:max-h-none"

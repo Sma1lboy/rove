@@ -28,7 +28,6 @@ import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
 import { writeClipboard } from "../ui/controls/copy-button.tsx"
 import { Pending } from "../ui/controls/stale.tsx"
 import {
-  PhoneConfirmSheet,
   PhoneConnectorActionRow,
   PhoneConnectorHeader,
   PhoneConnectorLink,
@@ -324,14 +323,13 @@ export function GithubCard({ model, example }: { model: AppModel; example?: Reac
           )}
         </PhoneGroup>
         {confirming && (
-          <PhoneConfirmSheet
+          <ConfirmInline
             title="GitHub"
             body={c("disconnectBody")}
-            confirmLabel={c("disconnect")}
-            cancelLabel={t("dialog.cancel")}
+            action={c("disconnect")}
             busy={busy}
             onConfirm={() => void disconnect()}
-            onClose={() => setConfirming(false)}
+            onCancel={() => setConfirming(false)}
           />
         )}
       </div>

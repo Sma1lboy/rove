@@ -14,6 +14,7 @@ import { PhoneConnector } from "../settings/settings-phone-connector.tsx"
 import { openPage } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { connectorFocus } from "../ui.ts"
+import { Pending } from "../ui/controls/stale.tsx"
 import { PickGroup, PickRow, Showcase } from "../ui/pages/showcase.tsx"
 import { Page } from "../ui/shell/page-frame.tsx"
 import { PG_SUB } from "../ui/shell/page.ts"
@@ -23,6 +24,7 @@ import type { Probe } from "./connectors-github.ts"
 import { readConnectors } from "./connectors-status.ts"
 
 const FLASH_MS = 1800
+const PLACE_BY_MS = 1500
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
 
 const BODY: Readonly<Record<ConnectorRow, (model: AppModel, example: ReactNode) => ReactNode>> = {
@@ -63,12 +65,15 @@ type Label = { readonly text: string; readonly warn?: boolean }
 function useRows(model: AppModel) {
   const { client } = model
   const [checked, setChecked] = useState(false)
+  const [late, setLate] = useState(false)
   const open = useStore(client.conn).state === "open"
   useEffect(() => {
     let live = true
     if (open) void readConnectors(model).then(() => live && setChecked(true))
+    const timer = open ? window.setTimeout(() => setLate(true), PLACE_BY_MS) : undefined
     return () => {
       live = false
+      window.clearTimeout(timer)
     }
   }, [model, open])
   const github = useLastReply<Probe>(client, "github.status", {})?.status
@@ -80,6 +85,7 @@ function useRows(model: AppModel) {
     phone: phones ? phones.length > 0 : null,
     e2b: e2b ? !!e2b.key : null,
   }
+  const known = checked || !!(chats && (late || (github && phones && e2b)))
   const label: Partial<Record<ConnectorRow, Label>> = {}
   if (github?.account) label.github = { text: `@${github.account}` }
   if (phones?.length) label.phone = { text: c("rowPaired", { count: phones.length }) }
@@ -93,7 +99,7 @@ function useRows(model: AppModel) {
   const rows = CONNECTOR_ROWS.filter(
     (id) => !chats || (id !== "lark" && id !== "weixin") || chats.some((one) => one.id === id),
   )
-  return { rows, on, label, checked }
+  return { rows, on, label, checked, known }
 }
 
 function Tip({ id, on, pick }: { id: ConnectorRow; on: boolean; pick: (id: ConnectorRow) => void }) {
@@ -113,8 +119,10 @@ function Tip({ id, on, pick }: { id: ConnectorRow; on: boolean; pick: (id: Conne
 export function ConnectorsView({ model }: { model: AppModel }) {
   const focus = useStore(connectorFocus)
   const root = useRef<HTMLDivElement>(null)
-  const { rows, on, label, checked } = useRows(model)
+  const { rows, on, label, checked, known } = useRows(model)
   const [picked, setPicked] = useState<ConnectorRow | undefined>(() => (focus ? connectorOf(focus) : undefined))
+  const [placed, setPlaced] = useState<ReturnType<typeof groupConnectors> | null>(null)
+  if (known && !placed) setPlaced(groupConnectors(rows, on))
   const first = firstConnector(on)
   if (checked && !picked) setPicked(first)
   const wanted = picked ?? first
@@ -137,22 +145,24 @@ export function ConnectorsView({ model }: { model: AppModel }) {
   const body = (
     <Showcase
       shown={shown}
-      picker={groupConnectors(rows, on).map((group) => (
-        <PickGroup key={group.id} label={c(`group.${group.id}`)}>
-          {group.items.map((id) => (
-            <PickRow
-              key={id}
-              id={id}
-              mark={MARK[id]()}
-              title={TITLE[id]()}
-              note={c(`rowNote.${id}`)}
-              state={label[id]}
-              on={id === shown}
-              onPick={() => setPicked(id)}
-            />
-          ))}
-        </PickGroup>
-      ))}
+      picker={
+        placed?.map((group) => (
+          <PickGroup key={group.id} label={c(`group.${group.id}`)}>
+            {group.items.map((id) => (
+              <PickRow
+                key={id}
+                id={id}
+                mark={MARK[id]()}
+                title={TITLE[id]()}
+                note={c(`rowNote.${id}`)}
+                state={label[id]}
+                on={id === shown}
+                onPick={() => setPicked(id)}
+              />
+            ))}
+          </PickGroup>
+        )) ?? <Pending rows={rows.length} row="h-13" />
+      }
     >
       <div data-connector={shown} className={SETTINGS_FLASH}>
         {BODY[shown](model, connectorExample(shown))}

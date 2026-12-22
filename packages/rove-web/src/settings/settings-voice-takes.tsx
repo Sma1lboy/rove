@@ -1,5 +1,6 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Group } from "@sma1lboy/rove-ui/settings-rows.tsx"
 import { useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
@@ -86,7 +87,7 @@ function Partials({ take }: { take: VoiceTake }) {
               {partial.audio.toFixed(1)}s · {partial.ms} ms
             </span>
             {partial.error ? (
-              <span className="text-meta text-error">{partial.error}</span>
+              <ErrorLine>{partial.error}</ErrorLine>
             ) : (
               <Revision before={shown[i - 1]?.text ?? ""} after={partial.text} />
             )}

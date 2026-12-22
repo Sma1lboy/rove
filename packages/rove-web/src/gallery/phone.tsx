@@ -16,6 +16,7 @@ import {
 import { useState } from "react"
 import { AttachSheet, AttachTrigger } from "../ui/chat/attach-sheet.tsx"
 import { AttachThumbs } from "../ui/chat/attach-thumbs.tsx"
+import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
 import { ComputerSwitch } from "../ui/phone/phone-rows.tsx"
 import { PhoneTabBar } from "../ui/phone/phone.tsx"
 
@@ -23,7 +24,6 @@ import { ComposerToggle } from "../ui/chat/composer-toggle.tsx"
 import { Chip } from "../ui/controls/chip.tsx"
 import {
   PairCodeButton,
-  PhoneConfirmSheet,
   PhoneConnectorActionRow,
   PhoneConnectorHeader,
   PhoneConnectorInlineEdit,
@@ -263,7 +263,7 @@ function PhonePieces() {
         <ComputerSwitch name="studio-mac" label="Switch computer" onClick={() => setSaid("Switch computer")} />
         <PairDigits verify="482913" label="Pairing code" />
       </Tile>
-      <Tile name="PhoneConnector pieces, PhoneConfirmSheet" from="ui/pages/connectors-phone.tsx">
+      <Tile name="PhoneConnector pieces, ConfirmInline" from="ui/pages/connectors-phone.tsx">
         <div className="flex w-full max-w-90 flex-col gap-2.5">
           <PhoneConnectorSection label="GitHub" hint="Issues and pull requests come from this account.">
             <PhoneConnectorHeader
@@ -314,16 +314,15 @@ function PhonePieces() {
             )}
           </PhoneConnectorSection>
           {confirm && (
-            <PhoneConfirmSheet
+            <ConfirmInline
               title="Disconnect GitHub?"
               body="Issues and pull requests stop loading until you connect again."
-              confirmLabel="Disconnect"
-              cancelLabel="Cancel"
+              action="Disconnect"
               onConfirm={() => {
                 setLinked(false)
                 setConfirm(false)
               }}
-              onClose={() => setConfirm(false)}
+              onCancel={() => setConfirm(false)}
             />
           )}
         </div>

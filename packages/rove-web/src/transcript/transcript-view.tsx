@@ -1,6 +1,7 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { JumpToLatest } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { type ReactNode, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
@@ -393,11 +394,13 @@ export function TranscriptView({
       </output>
     ) : state.kind === "error" ? (
       <div className="contents">
-        <p className={`${s.CHAT_NOTE} text-error`}>
-          {state.gone
-            ? t("transcript.gone", { error: state.message })
-            : t("transcript.error", { error: state.message })}
-        </p>
+        <div className={s.CHAT_NOTE}>
+          <ErrorLine>
+            {state.gone
+              ? t("transcript.gone", { error: state.message })
+              : t("transcript.error", { error: state.message })}
+          </ErrorLine>
+        </div>
         <p className={s.CHAT_NOTE}>
           <Button onClick={loader.reload}>{t("transcript.retry")}</Button>
         </p>

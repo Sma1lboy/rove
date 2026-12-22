@@ -54,6 +54,7 @@ export function refreshRove(client: BridgeClient): void {
   }
   dialog.set(
     <ConfirmDialog
+      tone="primary"
       title={tc("update", "refresh.confirmTitle")}
       body={t("layout.refreshConfirm")}
       confirmLabel={tc("update", "refresh.confirmLabel")}

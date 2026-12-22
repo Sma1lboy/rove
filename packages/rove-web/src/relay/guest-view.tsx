@@ -1,5 +1,6 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { useEffect, useMemo, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
@@ -73,8 +74,8 @@ function AskBox({ model }: { model: AppModel }) {
       }}
     >
       {note && (
-        <output className={`mb-2 px-1 text-meta ${note.error ? "text-error" : "text-muted-foreground"}`}>
-          {note.text}
+        <output className="mb-2 px-1 text-meta text-muted-foreground">
+          {note.error ? <ErrorLine as="span">{note.text}</ErrorLine> : note.text}
         </output>
       )}
       <div className={GUEST_ASK_CARD}>

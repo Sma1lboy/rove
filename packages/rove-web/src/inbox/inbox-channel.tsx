@@ -1,5 +1,5 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
-import { ACTIONS, DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { ACTIONS, DIALOG_BODY, INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
@@ -15,7 +15,7 @@ import { CopyButton } from "../ui/controls/copy-button.tsx"
 import { DialogShell } from "../ui/controls/dialogs.tsx"
 import { FIELD, FIELD_LABEL } from "../ui/controls/form.ts"
 import { Select } from "../ui/controls/select.tsx"
-import { SETTINGS_INPUT } from "../ui/pages/settings.ts"
+
 import { IconChoices, type IconPick, iconEdit } from "./channel-mark.tsx"
 
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
@@ -236,7 +236,7 @@ function EditDialog({ model, row, onDone }: { model: AppModel; row: ChannelRow; 
       >
         <label className={FIELD}>
           <span className={FIELD_LABEL}>{c("inboxName")}</span>
-          <input className={SETTINGS_INPUT} spellCheck={false} value={name} onChange={(e) => setName(e.target.value)} />
+          <input className={INPUT} spellCheck={false} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <IconChoices model={model} value={pick} onPick={setPick} />
         <ErrorLine>{error}</ErrorLine>

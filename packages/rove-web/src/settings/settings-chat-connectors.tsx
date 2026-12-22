@@ -1,5 +1,6 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { CardHead } from "@sma1lboy/rove-ui/card-head.tsx"
+import { INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { FACTS, Fact } from "@sma1lboy/rove-ui/facts.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { PhoneFact, PhoneGroup } from "@sma1lboy/rove-ui/phone.tsx"
@@ -19,7 +20,6 @@ import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
 import { Select } from "../ui/controls/select.tsx"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import {
-  PhoneConfirmSheet,
   PhoneConnectorActionRow,
   PhoneConnectorHeader,
   PhoneConnectorInlineEdit,
@@ -27,7 +27,7 @@ import {
   PhoneConnectorStackRow,
 } from "../ui/pages/connectors-phone.tsx"
 import { CONNECTOR_ACTIONS } from "../ui/pages/connectors.ts"
-import { SETTINGS_INPUT, bentoCardClass } from "../ui/pages/settings.ts"
+import { bentoCardClass } from "../ui/pages/settings.ts"
 import { CardFold } from "../ui/pages/showcase.tsx"
 import { TONE } from "../ui/status/tone.ts"
 
@@ -80,7 +80,7 @@ function InlineEdit(props: {
     <input
       // biome-ignore lint/a11y/noAutofocus: opened by the click that asked for it
       autoFocus
-      className={`${SETTINGS_INPUT} min-w-0 flex-1 py-0`}
+      className={`${INPUT} min-w-0 flex-1 py-0`}
       placeholder={props.placeholder}
       value={value}
       spellCheck={false}
@@ -266,14 +266,13 @@ function ChatCard({
           )}
         </PhoneGroup>
         {confirming && (
-          <PhoneConfirmSheet
+          <ConfirmInline
             title={c(`${meta.copy}Name`)}
             body={c("chatDisconnectBody", { name: c(`${meta.copy}Name`), command: meta.command })}
-            confirmLabel={c("disconnect")}
-            cancelLabel={t("dialog.cancel")}
+            action={c("disconnect")}
             busy={busy}
             onConfirm={() => void run("connectors.chatDisconnect").then(() => setConfirming(false))}
-            onClose={() => setConfirming(false)}
+            onCancel={() => setConfirming(false)}
           />
         )}
       </>

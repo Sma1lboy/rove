@@ -6,9 +6,10 @@ import { useState } from "react"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { dialog, toast } from "../ui.ts"
+import { ChipRow } from "../ui/controls/chip-row.tsx"
 import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
 import { DialogShell } from "../ui/controls/dialogs.tsx"
-import { CHIPS_ROW, FIELD, FIELD_LABEL, chipClass } from "../ui/controls/form.ts"
+import { FIELD, FIELD_LABEL } from "../ui/controls/form.ts"
 import { type BoundBot, Secret, channelError } from "./inbox-channel.tsx"
 
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
@@ -56,19 +57,12 @@ export function ModeChoices({
   return (
     <div className={FIELD}>
       <span className={FIELD_LABEL}>{c("hookReceives")}</span>
-      <div className={CHIPS_ROW}>
-        {modes.map((mode) => (
-          <Button
-            key={mode || "token"}
-            variant="row"
-            aria-pressed={value === mode}
-            className={chipClass(value === mode)}
-            onClick={() => onPick(mode)}
-          >
-            {c(`hookMode.${mode || "token"}`)}
-          </Button>
-        ))}
-      </div>
+      <ChipRow
+        label={c("hookReceives")}
+        value={value}
+        onChange={onPick}
+        choices={modes.map((mode) => ({ id: mode, label: c(`hookMode.${mode || "token"}`) }))}
+      />
       <p className={`${SETTINGS_NOTE} m-0`}>{c(`hookModeNote.${value || "token"}`)}</p>
     </div>
   )

@@ -18,12 +18,7 @@ import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
 import { CopiedLabel, CopiedNote, CopyButton, useCopied } from "../ui/controls/copy-button.tsx"
 import { Select } from "../ui/controls/select.tsx"
 import { SectionPending } from "../ui/controls/stale.tsx"
-import {
-  PhoneConfirmSheet,
-  PhoneConnectorActionRow,
-  PhoneConnectorHeader,
-  PhoneConnectorSection,
-} from "../ui/pages/connectors-phone.tsx"
+import { PhoneConnectorActionRow, PhoneConnectorHeader, PhoneConnectorSection } from "../ui/pages/connectors-phone.tsx"
 import { BENTO, bentoCardClass } from "../ui/pages/settings.ts"
 import { CardFold } from "../ui/pages/showcase.tsx"
 
@@ -240,14 +235,13 @@ export function McpConnector({ model, example }: { model: AppModel; example?: Re
           </div>
         </PhoneConnectorSection>
         {confirmRotate && (
-          <PhoneConfirmSheet
+          <ConfirmInline
             title={c("mcpTitle")}
             body={c("mcpRotateBody")}
-            confirmLabel={c("mcpRotate")}
-            cancelLabel={t("dialog.cancel")}
+            action={c("mcpRotate")}
             busy={busy}
             onConfirm={() => void rotateToken()}
-            onClose={() => setConfirmRotate(false)}
+            onCancel={() => setConfirmRotate(false)}
           />
         )}
       </>

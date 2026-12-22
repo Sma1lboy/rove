@@ -35,7 +35,7 @@ const RULES: readonly (readonly [RegExp, string])[] = [
     "Session strips and status",
   ],
   [
-    /^(chip-row|selector-field|suggest-field|source-switch|row-tokens|link-badges|mentions|prefix-guide|file-mode)/,
+    /^(chip-row|suggest-field|source-switch|row-tokens|link-badges|mentions|prefix-guide|file-mode)/,
     "Shared pieces outside src/ui",
   ],
   [/^(decode-text|outbox)/, "Chat and transcript"],

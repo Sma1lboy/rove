@@ -1,6 +1,6 @@
 import { bindLayer, keepFocus } from "@ui-sdk/core"
 import { type ReactNode, useEffect, useRef, useState } from "react"
-import { Button } from "./button"
+import { Button, type ButtonTone } from "./button"
 import { codeText } from "./code-text"
 import {
   ACTIONS,
@@ -13,7 +13,6 @@ import {
   DIALOG_HEAD,
   DIALOG_TITLE,
   INPUT,
-  LINK,
   OVERLAY,
   TEXTAREA,
   choiceRowClass,
@@ -203,6 +202,7 @@ export function ConfirmDialog(
     title: string
     body: string
     confirmLabel: string
+    tone?: Extract<ButtonTone, "danger" | "primary">
     cancelLabel?: string
     onConfirm: () => Promise<void>
     secondary?: { readonly label: string; readonly onConfirm: () => Promise<void> }
@@ -244,15 +244,15 @@ export function ConfirmDialog(
         </p>
         {error && !(escalated && props.escalate?.body) && <ErrorLine>{error}</ErrorLine>}
         <div className={ACTIONS}>
-          <button type="button" className={LINK} onClick={props.onClose}>
+          <Button variant="link" onClick={props.onClose}>
             {props.cancelLabel ?? "Cancel"}
-          </button>
+          </Button>
           {props.secondary && !escalated && (
             <Button tone="danger" disabled={busy} onClick={() => go(true)}>
               {sentence(props.secondary.label)}
             </Button>
           )}
-          <Button ref={confirm} tone="danger" disabled={busy} onClick={() => go(false)}>
+          <Button ref={confirm} tone={escalated ? "danger" : (props.tone ?? "danger")} disabled={busy} onClick={() => go(false)}>
             {sentence(escalated && props.escalate ? props.escalate.label : props.confirmLabel)}
           </Button>
         </div>
@@ -333,9 +333,9 @@ export function DialogActions({
 }) {
   return (
     <div className={ACTIONS}>
-      <button type="button" className={LINK} onClick={onCancel}>
+      <Button variant="link" onClick={onCancel}>
         {cancelLabel}
-      </button>
+      </Button>
       <Button type="submit" tone="primary" disabled={busy}>
         {sentence(submitLabel)}
       </Button>

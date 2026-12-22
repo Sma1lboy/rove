@@ -33,7 +33,7 @@ export function usePullDown(onGone: () => void, onLetGo?: () => void) {
         else setPull(null)
       },
       onTouchStart: (e: TouchEvent<HTMLElement>) => {
-        if (e.touches.length > 1) return
+        if (e.touches.length > 1 || !(e.target instanceof Node && e.currentTarget.contains(e.target))) return
         const pressed = e.target
         const removed = () => {
           if (pressed instanceof Node && !pressed.isConnected) springBack()

@@ -6,7 +6,8 @@ import {
   matchesHelpAction,
   scopeCategory,
 } from "@sma1lboy/rove-client/keys/help-groups.ts"
-import { DIALOG_BODY, INPUT, LINK } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { DIALOG_BODY, INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useLocale } from "../i18n/index.ts"
 import { actionDesc, categoryName, helpText } from "../keys/keymap-text.ts"
@@ -101,9 +102,9 @@ function HelpDialog({
           </div>
           <div className={HELP_CORNER}>
             <span className="subtle">{helpText("scrollKeys")}</span>
-            <button type="button" className={LINK} onClick={closeDialog}>
+            <Button variant="link" onClick={closeDialog}>
               {helpText("esc")}
-            </button>
+            </Button>
           </div>
         </div>
         {filtering ? (

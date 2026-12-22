@@ -81,12 +81,15 @@ When adding or changing anything in the chat transcript or composer, pick from t
 | A read failed | `<SectionPending failed error onRetry>` | Same line and Retry everywhere, also above values that are still shown |
 | An action failed | `<ErrorLine>` | Never a hand-coloured `text-error` paragraph |
 | List row | `pgRowClass`, `PG_ROW_*`, group label `PG_GROUP_LABEL` | Row actions are icon buttons with `aria-label` and `title`, in `pgRowActionsClass` |
-| Confirm inside a page or card | `<ConfirmInline>` | A dialog's confirm stays `ConfirmDialog` |
+| Confirm inside a page or card | `<ConfirmInline>` | Opens in place on desktop and as a sheet on a phone. A dialog's confirm stays `ConfirmDialog` |
+| Pick one of two or three | `<Segmented>` | Never two buttons with one coloured |
+| Pick one of a few, or of a set that wraps | `<ChipRow>` (`ui/controls/chip-row.tsx`) | One tab stop; arrows and `h` / `l` move the pick |
+| Pick one of many | `<Select>`, or `PickerMenu` in the composer | Never a native `<select>` |
 | Phone page | `<Page>`, or `<PhoneScreen>` for a settings overlay | Large title that shrinks into the top bar as the list scrolls; content runs under both bars; every left edge at 16px. A page never draws its own title or back button |
 | Phone list | `<PhoneGroup label>` with `<PhoneListRow>`, `<PhoneNavRow>` or `<PhoneStatusRow>`; shared desktop rows get the same card from `PG_LIST` / `SETTINGS_ROWS` | One card per group. Mark, text and trailing value each keep a column; separators start at the text (`data-rule`, or `--rule-x` on a hand-made row) and run to the right edge. Only a row that opens something ends in `<PhoneChevron>` |
 | Phone row text | Title first, up to two lines; then what happened, then where | Never a path before the title, a text bullet, or a state its group label already says |
 | Phone tab bar | `<PhoneTabBar>` | Every icon has a caption, and its count sits on the icon's corner. The bars are translucent, and solid without `backdrop-filter` or with reduced transparency. Tapping a tab plays its icon's one short action (`tab-motion.ts`); nothing else sets it off |
-| Phone bulk action | A quiet button in the title's `trailing`, 44px high | Asks in a `PhoneConfirmSheet` when it cannot be undone |
+| Phone bulk action | A quiet button in the title's `trailing`, 44px high | Asks with `<ConfirmInline>` when it cannot be undone |
 
 ## Loading: one look for every region that shows bridge data
 

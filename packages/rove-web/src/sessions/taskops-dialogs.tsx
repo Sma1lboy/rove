@@ -9,9 +9,10 @@ import { dayClock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { closeDialog } from "../ui.ts"
+import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
 import { DialogShell } from "../ui/controls/dialogs.tsx"
-import { Pending } from "../ui/controls/stale.tsx"
-import { HINT, INSET_BOX, NOTES, noteClass } from "../ui/controls/text.ts"
+import { SectionPending } from "../ui/controls/stale.tsx"
+import { HINT, NOTES, noteClass } from "../ui/controls/text.ts"
 
 interface FieldNote {
   readonly id?: number
@@ -35,6 +36,7 @@ export function FieldNotesDialog({ model, repo }: { model: AppModel; repo: strin
   const [cursor, setCursor] = useState(0)
   const [confirming, setConfirming] = useState<FieldNote | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
   const list = useRef<HTMLUListElement>(null)
 
   const load = () =>
@@ -52,15 +54,22 @@ export function FieldNotesDialog({ model, repo }: { model: AppModel; repo: strin
     list.current?.querySelector(".is-selected")?.scrollIntoView({ block: "nearest" })
   }, [cursor])
 
+  const ask = (note: FieldNote | undefined) => {
+    setDeleteError(null)
+    setConfirming(note ?? null)
+  }
   const retire = async (note: FieldNote) => {
     if (note.id === undefined) return
     setDeleteError(null)
+    setDeleting(true)
     try {
       await model.client.request("notes.delete", { repo, id: note.id })
       setConfirming(null)
       await load()
     } catch (err) {
       setDeleteError(errorText(err))
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -68,7 +77,7 @@ export function FieldNotesDialog({ model, repo }: { model: AppModel; repo: strin
     if (confirming) return
     if (e.key === "ArrowDown" || e.key === "j") setCursor((c) => Math.min(notes.length - 1, c + 1))
     else if (e.key === "ArrowUp" || e.key === "k") setCursor((c) => Math.max(0, c - 1))
-    else if (e.key === "d" && notes[cursor]?.id !== undefined) setConfirming(notes[cursor] ?? null)
+    else if (e.key === "d" && notes[cursor]?.id !== undefined) ask(notes[cursor])
     else return
     e.preventDefault()
   }
@@ -77,8 +86,15 @@ export function FieldNotesDialog({ model, repo }: { model: AppModel; repo: strin
     <DialogShell title={tc("tasks", "fieldNotes.title")} wide>
       <div className={DIALOG_BODY} onKeyDown={onKeyDown}>
         <p className="font-mono text-meta break-all text-muted-foreground">{repo}</p>
-        {state.kind === "loading" && <Pending rows={3} row="h-12" />}
-        {state.kind === "error" && <ErrorLine>{state.message}</ErrorLine>}
+        {(state.kind === "loading" || state.kind === "error") && (
+          <SectionPending
+            failed={state.kind === "error"}
+            error={state.kind === "error" ? state.message : ""}
+            rows={3}
+            row="h-12"
+            onRetry={() => void load()}
+          />
+        )}
         {state.kind === "ready" && notes.length === 0 && (
           <p className="text-muted-foreground">{tc("tasks", "fieldNotes.empty")}</p>
         )}
@@ -103,24 +119,16 @@ export function FieldNotesDialog({ model, repo }: { model: AppModel; repo: strin
           </ul>
         )}
         {confirming && (
-          <div className={INSET_BOX}>
-            <p>
-              <strong>{tc("tasks", "fieldNotes.confirmDelete.title")}</strong>
-            </p>
-            <p className="text-muted-foreground">
-              {tc("tasks", "fieldNotes.confirmDelete.body", { text: confirming.text })}
-            </p>
-            <ErrorLine>{deleteError}</ErrorLine>
-            <div className={ACTIONS}>
-              <Button variant="link" onClick={() => setConfirming(null)}>
-                {t("dialog.cancel")}
-              </Button>
-              <Button tone="danger" onClick={() => void retire(confirming)}>
-                {t("taskops.retire")}
-              </Button>
-            </div>
-          </div>
+          <ConfirmInline
+            title={tc("tasks", "fieldNotes.confirmDelete.title")}
+            body={tc("tasks", "fieldNotes.confirmDelete.body", { text: confirming.text })}
+            action={t("taskops.retire")}
+            busy={deleting}
+            onCancel={() => setConfirming(null)}
+            onConfirm={() => void retire(confirming)}
+          />
         )}
+        <ErrorLine>{deleteError}</ErrorLine>
         {!confirming && (
           <>
             <p className={`keys-only ${HINT}`}>{tc("tasks", "fieldNotes.footerDeletable")}</p>
@@ -128,11 +136,7 @@ export function FieldNotesDialog({ model, repo }: { model: AppModel; repo: strin
               <Button variant="link" onClick={closeDialog}>
                 {t("taskops.close")}
               </Button>
-              <Button
-                tone="dangerQuiet"
-                disabled={notes[cursor]?.id === undefined}
-                onClick={() => setConfirming(notes[cursor] ?? null)}
-              >
+              <Button tone="dangerQuiet" disabled={notes[cursor]?.id === undefined} onClick={() => ask(notes[cursor])}>
                 {t("taskops.retire")}
               </Button>
             </div>

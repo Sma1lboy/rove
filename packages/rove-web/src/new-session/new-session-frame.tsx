@@ -166,14 +166,14 @@ export function HandoffComposer({
             hint={replace ? t("newChat.replace") : t("newChat.review")}
           />
           {(status === "failed" || status === "missing") && (
-            <div role="alert">
+            <ErrorLine>
               {status === "missing" ? t("newChat.transcriptMissing") : t("newChat.failed")}{" "}
               {!prompt && (
                 <Button variant="link" onClick={() => setStatus("loading")}>
                   {t("newSession.retry")}
                 </Button>
               )}
-            </div>
+            </ErrorLine>
           )}
           <ErrorLine>{error}</ErrorLine>
         </div>

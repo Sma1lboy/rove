@@ -1,6 +1,7 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { CardHead } from "@sma1lboy/rove-ui/card-head.tsx"
 import { CONFIRM_INLINE } from "@sma1lboy/rove-ui/confirm-inline.tsx"
+import { INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { PhoneGroup } from "@sma1lboy/rove-ui/phone.tsx"
@@ -16,8 +17,8 @@ import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
 import { SectionPending } from "../ui/controls/stale.tsx"
-import { PhoneConfirmSheet, PhoneConnectorActionRow, PhoneConnectorHeader } from "../ui/pages/connectors-phone.tsx"
-import { SETTINGS_ACTIONS, SETTINGS_INPUT, bentoCardClass } from "../ui/pages/settings.ts"
+import { PhoneConnectorActionRow, PhoneConnectorHeader } from "../ui/pages/connectors-phone.tsx"
+import { SETTINGS_ACTIONS, bentoCardClass } from "../ui/pages/settings.ts"
 import { CardFold } from "../ui/pages/showcase.tsx"
 
 export interface E2bStatus {
@@ -99,7 +100,7 @@ export function E2bConnector({ model, example }: { model: AppModel; example?: Re
           )}
           <CardFold open={!!status && !status.key} row>
             <input
-              className={`${SETTINGS_INPUT} w-full`}
+              className={INPUT}
               type="password"
               autoComplete="off"
               spellCheck={false}
@@ -160,14 +161,13 @@ export function E2bConnector({ model, example }: { model: AppModel; example?: Re
           )}
         </PhoneGroup>
         {confirming && status?.key === "saved" && (
-          <PhoneConfirmSheet
+          <ConfirmInline
             title={c("e2bTitle")}
             body={c("e2bDisconnectBody")}
-            confirmLabel={c("disconnect")}
-            cancelLabel={t("dialog.cancel")}
+            action={c("disconnect")}
             busy={busy}
             onConfirm={disconnect}
-            onClose={() => setConfirming(false)}
+            onCancel={() => setConfirming(false)}
           />
         )}
       </div>
@@ -201,7 +201,7 @@ export function E2bConnector({ model, example }: { model: AppModel; example?: Re
       <CardFold open={!!status && !status.key}>
         <div className="flex min-w-0 items-stretch gap-2.5">
           <input
-            className={`${SETTINGS_INPUT} min-w-0 flex-1`}
+            className={`${INPUT} min-w-0 flex-1`}
             type="password"
             autoComplete="off"
             spellCheck={false}

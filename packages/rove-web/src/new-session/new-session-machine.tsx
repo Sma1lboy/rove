@@ -1,5 +1,6 @@
 import { isDiskFull } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { EMPTY_NOTE } from "@sma1lboy/rove-ui/popover-recipes.ts"
 import { type ReactNode, useEffect, useState } from "react"
@@ -434,13 +435,12 @@ export function ComposerNote(props: {
       )}
       {error && (
         <div
-          role="alert"
-          className="flex min-w-0 items-center gap-2 text-error motion-safe:animate-fade-in"
+          className="flex min-w-0 items-center gap-2 motion-safe:animate-fade-in"
           data-field={isDiskFull(error) ? "no-disk-space" : "start-error"}
         >
-          <span className="min-w-0 flex-1 max-h-24 overflow-y-auto [overflow-wrap:anywhere]">
+          <ErrorLine className="min-w-0 flex-1 max-h-24 overflow-y-auto">
             {isDiskFull(error) ? tc("tasks", "toast.noDiskSpace") : error}
-          </span>
+          </ErrorLine>
           {props.onRetry && (
             <Button hit="tight" disabled={props.busy} onClick={props.onRetry}>
               {t("newSession.retry")}

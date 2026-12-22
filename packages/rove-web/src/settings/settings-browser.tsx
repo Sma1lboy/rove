@@ -1,5 +1,6 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ACTIONS, DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Group, Row } from "@sma1lboy/rove-ui/settings-rows.tsx"
 import { useCallback, useEffect, useState } from "react"
 import { createPortal } from "react-dom"
@@ -161,7 +162,7 @@ export function BrowserSettingsSection() {
       loading ? (
         <Pending rows={1} row="h-5" className="w-48" />
       ) : (
-        t("settings.loadFailed", { error: loadError ?? "" })
+        <ErrorLine as="span">{t("settings.loadFailed", { error: loadError ?? "" })}</ErrorLine>
       )
     ) : summary.count > 0 ? (
       t("browserImport.savedCount", { count: summary.count, domains: summary.totalDomains })
@@ -177,7 +178,7 @@ export function BrowserSettingsSection() {
     loading && sources === null ? (
       <Pending rows={1} row="h-5" className="w-48" />
     ) : loadError ? (
-      t("settings.loadFailed", { error: loadError })
+      <ErrorLine as="span">{t("settings.loadFailed", { error: loadError })}</ErrorLine>
     ) : !sources || sources.length === 0 ? (
       t("browserImport.noBrowsers")
     ) : (
