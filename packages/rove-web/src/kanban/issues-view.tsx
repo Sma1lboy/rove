@@ -30,7 +30,6 @@ import {
   PG_ROW_LINE,
   PG_ROW_SUB,
   PG_ROW_WHEN,
-  PG_SUB,
   pgRowClass,
   pgRowNameClass,
 } from "../ui/shell/page.ts"
@@ -58,7 +57,7 @@ function useErrorHint() {
       case "auth":
         return items.errorHint.auth
       default:
-        return fill(items.errorHint.fallback, { message: error })
+        return error
     }
   }
 }
@@ -238,19 +237,16 @@ function IssueList({ model }: { model: AppModel }) {
   const body = (
     <>
       {error || items === null ? (
-        <>
-          <SectionPending
-            failed={error !== null}
-            error={error ?? ""}
-            rows={6}
-            row="h-11"
-            onRetry={() => {
-              refresh.current = true
-              setReloadTick((n) => n + 1)
-            }}
-          />
-          {error && <p className={PG_SUB}>{deviceHint(hint(error))}</p>}
-        </>
+        <SectionPending
+          failed={error !== null}
+          error={error ? deviceHint(hint(error)) : ""}
+          rows={6}
+          row="h-11"
+          onRetry={() => {
+            refresh.current = true
+            setReloadTick((n) => n + 1)
+          }}
+        />
       ) : rows.length === 0 ? (
         <PageEmpty>{copy.empty}</PageEmpty>
       ) : (
