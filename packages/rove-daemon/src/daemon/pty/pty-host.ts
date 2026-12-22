@@ -38,7 +38,6 @@ const LOGGED_WRITE_BYTES = 1024
 
 export const DEFAULT_SCROLLBACK_CAP = 512 * 1024
 const EXIT_TAIL_BYTES = 16 * 1024
-// Esc or Ctrl+C, as a plain byte or as the kitty keyboard protocol sends it.
 const INTERRUPT_KEYS: ReadonlySet<string> = new Set(["\x1b", "\x03", "\x1b[27u", "\x1b[27;1u", "\x1b[99;5u"])
 
 function fullReplay(session: PtySessionState, ring: Buffer): Buffer {
@@ -101,7 +100,6 @@ export class PtyHost {
         }
         this.opts.log?.("pty", `session ${session.key} exited${describeExit(exit)}`)
         this.maybeFreeze(session, true)
-        // A host going down takes its engines with it: that is a restart, not an engine that quit.
         if (!session.closedByRequest && !this.shuttingDown) {
           try {
             this.opts.onSessionExit?.({

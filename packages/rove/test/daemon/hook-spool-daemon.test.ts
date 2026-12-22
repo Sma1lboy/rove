@@ -57,12 +57,15 @@ describe("hook events spooled around a daemon restart", () => {
     const startedAt = Date.now() - 60_000
     const tasks = [task, { ...task, id: "T2" }]
     const start = HookSpool.prototype.start
-    // The rest of a boot can take longer than the second the judge waits for a lost host.
     vi.spyOn(HookSpool.prototype, "start").mockImplementation(async function (this: HookSpool, ...args) {
       await new Promise((resolve) => setTimeout(resolve, 1_500))
       return await start.apply(this, args)
     })
-    const tabs = { tabs: [{ id: "tab-1", kind: "engine" as const, label: "", ordinal: 1 }], activeId: "tab-1", nextOrdinal: 2 }
+    const tabs = {
+      tabs: [{ id: "tab-1", kind: "engine" as const, label: "", ordinal: 1 }],
+      activeId: "tab-1",
+      nextOrdinal: 2,
+    }
     daemon = await bootDaemonHarness({
       orchestrator: fakeOrchestrator({
         listTasks: () => tasks,

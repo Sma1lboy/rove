@@ -303,7 +303,6 @@ function evaluateLiveTracks(
     else if (silentForMs >= state.silenceMs) {
       applyRestObservation(state, track, `no output for ${Math.round(silentForMs / 1000)}s`)
     }
-    // Only right after a walk saw the engine: a dead one also goes quiet, before its exit is noticed.
     if (track.walkedAt === now && state.activity.stateOf(track.taskId, track.tabId) === "idle") {
       effects.push(state.io.onTurnOver?.(track.taskId, track.tabId))
     }

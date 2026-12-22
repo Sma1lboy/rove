@@ -11,7 +11,6 @@ import { F } from "../verbs/flags.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "../verbs/types.ts"
 import { ptyScopeOf } from "./pty-scope.ts"
 
-// Every continue starts an engine; the PTY host's restore gate paces most of them, and this bounds the rest.
 const RESUME_CONCURRENCY = 3
 
 interface CutOff extends TurnInterruption {

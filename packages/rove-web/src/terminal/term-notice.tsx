@@ -45,7 +45,6 @@ export function TermNotice(props: {
   readonly onRetryAttach?: () => void
   readonly usageLimit?: boolean
   readonly onDismissLimit?: () => void
-  /** A composer sits under this terminal, and its notice already covers an interrupted turn. */
   readonly composer?: boolean
 }) {
   useLocale()

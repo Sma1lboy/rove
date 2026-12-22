@@ -31,7 +31,6 @@ export interface RestoredSession {
 
 export const MAX_EPISODES = 500
 
-// Longer than a revive plus a delivery can take; after it a claim whose client died may be taken again.
 export const RESUME_CLAIM_MS = 3 * 60_000
 
 export type InboxAction = "read" | "later" | "restore" | "handle" | "resume" | "resumeFailed"

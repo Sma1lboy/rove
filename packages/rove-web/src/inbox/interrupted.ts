@@ -6,7 +6,6 @@ import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
 import { toast } from "../ui.ts"
 
-// The daemon lets a continue whose client died be claimed again after this long.
 const RESUME_CLAIM_MS = 3 * 60_000
 
 export type InterruptedRow = AttentionRow & { readonly interrupted: NonNullable<AttentionRow["interrupted"]> }
@@ -23,7 +22,7 @@ export function interruptedText({ interrupted: { reason, stoppedAt } }: Interrup
 
 export function useInterrupted(model: AppModel, taskId: string, tabId: string | null): InterruptedRow | undefined {
   return useStore(model.tasks)
-    ?.attention.filter(isInterrupted)
+    ?.attention?.filter(isInterrupted)
     .find((row) => row.taskId === taskId && row.tabId === tabId)
 }
 
@@ -31,7 +30,6 @@ interface ResumeReply {
   readonly results: readonly { readonly status: string; readonly error?: string }[]
 }
 
-/** Continue the given tabs, or every interrupted session without `tabs`. The daemon sends each one once. */
 export function useResumeInterrupted(model: AppModel) {
   const [busy, setBusy] = useState(false)
   const resume = async (

@@ -39,7 +39,6 @@ export function judgeTurn(turn: OpenTurn, session: TurnSession | undefined, host
     if (session.restored) return "restart"
     return !session.exit || exitedByUser(session.exit) ? "close" : "engine_exit"
   }
-  // A PTY that vanished under a host still running was closed on request; only a new host means it was lost.
   return turn.hostPid === hostPid ? "close" : "restart"
 }
 
@@ -49,7 +48,6 @@ export interface OpenTurnsDeps {
   readonly hostGone: () => Promise<boolean>
   readonly resumable: (taskId: string, tabId: string) => boolean
   readonly onInterrupted: (taskId: string, tabId: string, cut: TurnInterruption, at: number) => Promise<void>
-  /** Applies the hook events that are already written but not read yet. */
   readonly drain?: () => Promise<void>
   readonly ownerOf?: (taskId: string, tabId: string) => string
   readonly now?: () => number
@@ -57,7 +55,6 @@ export interface OpenTurnsDeps {
 }
 
 const SEEN_EVERY_MS = 60_000
-// A host that just handed its sessions over still answers, with an empty list, until it exits.
 const ABSENT_MS = 5_000
 
 const keyOf = (taskId: string, tabId: string) => `${taskId}::${tabId}`
@@ -102,7 +99,6 @@ export class OpenTurns {
 
   async report(taskId: string, tabId: string, kind: EngineActivityKind, at = this.now()): Promise<void> {
     const key = keyOf(taskId, tabId)
-    // Hook events can land late or out of order: one older than what is known is about a turn before it.
     if (at < Math.max(this.turns.get(key)?.startedAt ?? 0, this.endedAt.get(key) ?? 0)) return
     if (kind === "turn-start") {
       const turn = { taskId, tabId, startedAt: at }
@@ -139,7 +135,6 @@ export class OpenTurns {
     await this.settle(turn, exitedByUser(exit) ? "close" : "engine_exit", at, at)
   }
 
-  /** `listed` is what the PTY host answered to a request sent at `askedAt`; null = it did not answer. */
   async reconcile(listed: readonly TurnSession[] | null, askedAt: number): Promise<void> {
     if (this.reconciling || this.turns.size === 0) return
     this.reconciling = true
@@ -183,7 +178,6 @@ export class OpenTurns {
     }
   }
 
-  // A host handing its sessions to its successor is unreachable for a moment too.
   private async confirmHostGone(): Promise<boolean> {
     if (!(await this.deps.hostGone())) return false
     await new Promise((resolve) => setTimeout(resolve, this.deps.confirmMs ?? 1_000))
