@@ -207,7 +207,11 @@ export function panelShown(taskId: string | null): boolean {
 export const onPanelsChange = (fn: () => void): (() => void) => panels.subscribe(fn)
 
 export function flushPanelsStorage(): void {
-  storage()?.setItem(KEY, JSON.stringify(panels.get()))
+  try {
+    storage()?.setItem(KEY, JSON.stringify(panels.get()))
+  } catch (err) {
+    console.warn("[panels] layout not saved", err)
+  }
 }
 
 export function editPanel(
@@ -218,9 +222,8 @@ export function editPanel(
   const now = panels.get()[taskId] ?? FRESH
   const next = edit(now)
   if (next === now) return
-  const all = remember(panels.get(), taskId, next)
-  panels.set(all)
-  if (opts?.persist !== false) storage()?.setItem(KEY, JSON.stringify(all))
+  panels.set(remember(panels.get(), taskId, next))
+  if (opts?.persist !== false) flushPanelsStorage()
 }
 
 export function showPanel(taskId: string, kind: PanelKind): void {

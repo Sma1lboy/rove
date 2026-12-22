@@ -18,11 +18,10 @@ import { checkSkill } from "./mods/skill-status.ts"
 import {
   type NarrowView,
   PANEL_BOT_PX,
-  PANEL_MIN_PX,
-  clampPanelWidth,
   narrowView,
+  panelDrag,
   panelExpanded,
-  panelWidth,
+  panelWidthCss,
 } from "./panels/panel-layout.ts"
 import { usePanelShown, useTaskPanel } from "./panels/panel-state.ts"
 import { SidePanel } from "./panels/side-panel.tsx"
@@ -46,16 +45,7 @@ import { useDesktopSnapshot } from "./shell/boot/desktop-snapshot.ts"
 import { LocaleNotice } from "./shell/boot/locale-notice.tsx"
 import { useDaemonHealth } from "./shell/daemon-health.tsx"
 import { DocumentTitle } from "./shell/document-title.tsx"
-import {
-  CELL_PX,
-  MIN_WORKSPACE_WIDTH,
-  backToTasks,
-  enterWorkspace,
-  narrowPane,
-  surfaceFor,
-  taskOnScreen,
-  useNarrow,
-} from "./shell/layout.ts"
+import { backToTasks, enterWorkspace, narrowPane, surfaceFor, taskOnScreen, useNarrow } from "./shell/layout.ts"
 import {
   ConnectScreen,
   LoginScreen,
@@ -208,7 +198,7 @@ function Shell({ model }: { model: AppModel }) {
   const pinned = useStore(railWidth)
   const pane = useStore(narrowPane)
   const backing = useStore(backSwiping) === "app"
-  const panelPinned = useStore(panelWidth)
+  const panelDragged = useStore(panelDrag)
   const panelWide = useStore(panelExpanded)
   const pageOn = useStore(page)
   const dragging = useStore(layoutMoving) === "drag"
@@ -218,7 +208,8 @@ function Shell({ model }: { model: AppModel }) {
   const task = selectedRow(payload, selection.taskId) ?? reachable ?? null
   const remoteTask = reachable ? undefined : remote.find((row) => row.id === selection.taskId)
   const panelShown = usePanelShown(task?.id ?? null)
-  const sideCols = useTaskPanel(task?.id ?? "").columns
+  const taskPanel = useTaskPanel(task?.id ?? "")
+  const sideCols = taskPanel.columns
   const panelColumns = sideCols.length
   const botOnly = panelColumns > 0 && sideCols.every((col) => col.kind === "bot")
   const ownView = useStore(packageView)
@@ -261,16 +252,13 @@ function Shell({ model }: { model: AppModel }) {
   useEffect(() => packageView.set(null), [pack?.id])
   const pages = usePageNav(model)
   const openPx = clampRailWidth(pinned ?? packRailWidth ?? RAIL_DEFAULT_PX)
+  const panelPinned = panelDragged && panelDragged.taskId === task?.id ? panelDragged.px : taskPanel.width
   const panelWant = panelPinned ?? packPanelWidth ?? (botOnly ? PANEL_BOT_PX : null)
-  const panelPx = panelWant === null ? null : clampPanelWidth(panelWant, folded ? 0 : openPx)
   const share = Math.max(1, panelColumns)
-  const autoW =
-    `max(${PANEL_MIN_PX}px, min(calc((100% - var(--rail-w)) * ${share} / ${share + 2}), ` +
-    `calc(100% - var(--rail-w) - ${MIN_WORKSPACE_WIDTH * CELL_PX}px)))`
   const railVars = {
     "--rail-w": folded ? "0px" : settingsOn ? `max(${openPx}px, calc(50% - ${380 - openPx / 2}px))` : `${openPx}px`,
     "--rail-open-w": `${folded ? clampRailWidth(RAIL_DEFAULT_PX) : openPx}px`,
-    "--panel-w": panelPx !== null ? `${panelPx}px` : autoW,
+    "--panel-w": panelWidthCss(panelWant ?? `calc((100% - var(--rail-w)) * ${share} / ${share + 2})`),
   } as CSSProperties
   const grid = (
     <div

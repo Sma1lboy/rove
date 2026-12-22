@@ -13,11 +13,11 @@ import { ThemeSlot } from "../theme-package/declarative.tsx"
 import { useActiveThemePackage } from "../theme-package/runtime.ts"
 import { ownWorktree } from "../theme-package/slot-extras.ts"
 import { chatSidebar, sideColumns } from "../transcript/chat-mode.ts"
-import { dragLayout } from "../ui.ts"
+import { dragLayout, slideLayout } from "../ui.ts"
 import { tpPaneCardClass } from "../ui/pages/theme-package.ts"
 import { SIDE_BODY, SIDE_COLUMN, sidePanelClass } from "../ui/shell/panel.ts"
 import { ColumnDivider, ColumnHead, ColumnView } from "./panel-column.tsx"
-import { PANEL_MIN_PX, clampPanelWidth, narrowView, panelExpanded, panelWidth } from "./panel-layout.ts"
+import { PANEL_MIN_PX, clampPanelWidth, narrowView, panelDrag, panelExpanded } from "./panel-layout.ts"
 import {
   type Column,
   type DiffScope,
@@ -27,6 +27,7 @@ import {
   columnOf,
   columnTracks,
   columnWeights,
+  setPanelWidth,
   showKind,
 } from "./panel-model.ts"
 import { editPanel, parkedBrowserOf, usePanelShown, useParkedBrowser, useTaskPanel } from "./panel-state.ts"
@@ -57,32 +58,54 @@ export function nextKeepAliveTasks(
   return kept.slice(0, cap)
 }
 
-function PanelGrip({ panel }: { panel: RefObject<HTMLElement | null> }) {
+function savePanelWidth(taskId: string, px: number | null): void {
+  slideLayout()
+  editPanel(taskId, (panel) => setPanelWidth(panel, px))
+}
+
+function endDrag(panel: HTMLElement | null): void {
+  panelDrag.set(null)
+  panel?.classList.remove("is-resizing")
+  dragLayout(false)
+}
+
+function PanelGrip({ taskId, panel }: { taskId: string; panel: RefObject<HTMLElement | null> }) {
   useLocale()
-  const from = useRef<{ width: number; kept: number | null }>({ width: 0, kept: null })
-  const width = useStore(panelWidth)
+  const from = useRef(0)
+  const saved = useTaskPanel(taskId).width
+  const dragged = useStore(panelDrag)
   const railPx = () => (railFolded.get() ? 0 : clampRailWidth(railWidth.get() ?? RAIL_DEFAULT_PX))
-  const measured = () => panel.current?.getBoundingClientRect().width ?? 0
+  const measured = () => Math.round(panel.current?.getBoundingClientRect().width ?? 0)
+  const save = (px: number, shown: number) => {
+    if (px !== shown) savePanelWidth(taskId, px)
+  }
+  useEffect(
+    () => () => {
+      if (panelDrag.get()?.taskId === taskId) endDrag(panel.current)
+    },
+    [taskId, panel],
+  )
   return (
     <ResizeGrip
       edge="left"
       title={t("panel.resize")}
-      aria-valuenow={width ?? undefined}
+      aria-valuenow={dragged?.px ?? saved}
       aria-valuemin={PANEL_MIN_PX}
       onResizeStart={() => {
-        from.current = { width: measured(), kept: panelWidth.get() }
+        from.current = measured()
+        panelDrag.set({ taskId, px: from.current })
         panel.current?.classList.add("is-resizing")
         dragLayout(true)
       }}
-      onResize={(dx) => panelWidth.set(clampPanelWidth(from.current.width - dx, railPx()))}
+      onResize={(dx) => panelDrag.set({ taskId, px: clampPanelWidth(from.current - dx, railPx()) })}
       onResizeEnd={(how) => {
         if (how === "press") return
-        if (how === "cancel") panelWidth.set(from.current.kept)
-        panel.current?.classList.remove("is-resizing")
-        dragLayout(false)
+        const px = panelDrag.get()?.px
+        if (how === "drop" && px !== undefined) save(px, from.current)
+        endDrag(panel.current)
       }}
-      onNudge={(dx) => panelWidth.set(clampPanelWidth((panelWidth.get() ?? measured()) - dx, railPx()))}
-      onDoubleClick={() => panelWidth.set(null)}
+      onNudge={(dx) => save(clampPanelWidth(measured() - dx, railPx()), measured())}
+      onDoubleClick={() => savePanelWidth(taskId, null)}
     />
   )
 }
@@ -207,7 +230,7 @@ function TaskPanel({
       ref={aside}
       style={active && framed ? { padding: 0 } : undefined}
     >
-      {active && !narrow && !expanded && <PanelGrip panel={aside} />}
+      {active && !narrow && !expanded && <PanelGrip taskId={task.id} panel={aside} />}
       {narrow ? (
         columns
       ) : (
