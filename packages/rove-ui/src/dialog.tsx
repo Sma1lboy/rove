@@ -87,9 +87,11 @@ const isTyped = (el: EventTarget): el is Field =>
   el instanceof HTMLTextAreaElement ||
   (el instanceof HTMLInputElement && !el.readOnly && /^(text|url|email|tel|password|number)$/.test(el.type))
 
-const showField = (e: { readonly target: EventTarget }): void => {
-  if (e.target instanceof HTMLTextAreaElement && e.target === document.activeElement)
-    e.target.scrollIntoView({ block: "nearest" })
+const showField = ({ target }: { readonly target: EventTarget }): void => {
+  if (!(target instanceof HTMLTextAreaElement)) return
+  requestAnimationFrame(() => {
+    if (target === document.activeElement) target.scrollIntoView({ block: "nearest" })
+  })
 }
 
 const LEAVE_MS = 200
