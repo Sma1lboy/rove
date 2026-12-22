@@ -23,6 +23,7 @@ export function ChipPopover(props: {
   sans?: boolean
   chat?: boolean
   part?: string
+  className?: string
   action?: { id: string; onFocus: () => void; className?: string }
   onOpen?: () => void
   onClose?: () => void
@@ -48,7 +49,7 @@ export function ChipPopover(props: {
         props.action
           ? `${buttonClass()} min-w-0 gap-1 ${props.action.className ?? ""}`
           : props.chat
-            ? CHAT_CHIP
+            ? (props.className ?? CHAT_CHIP)
             : chipClass()
       }
       button={{

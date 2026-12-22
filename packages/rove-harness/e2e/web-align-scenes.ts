@@ -52,6 +52,11 @@ const ALL: readonly Scene[] = [
     steps: ["Fix flaky refund webhook test", "Chat", "3 tool calls"],
     phone: ["Fix flaky refund webhook test", "Views: Terminal", "Chat", "3 tool calls"],
   },
+  {
+    name: "context-popover",
+    steps: ["Fix flaky refund webhook test", "Chat", "See what fills it", "164 skills"],
+    phone: ["Fix flaky refund webhook test", "Views: Terminal", "Chat", "See what fills it", "164 skills"],
+  },
   { name: "routine-tab", steps: ["Routines", "Friday week review"] },
   { name: "routine-tab-open", steps: ["Routines", "Friday week review", "run:tab-2"] },
   { name: "new-folder", steps: ["Choose folder"], phone: null },

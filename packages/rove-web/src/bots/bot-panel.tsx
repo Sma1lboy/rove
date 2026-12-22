@@ -23,8 +23,8 @@ import { useEngineIcons } from "../sessions/engine-icons.ts"
 import { openConnectors, openPage } from "../shell/layout.ts"
 import { createStore, useStore } from "../store.ts"
 import { engineTabId } from "../terminal/term-contract.ts"
-import { useContextMeter } from "../transcript/context-percent.ts"
-import { ContextPending, ContextReading } from "../transcript/context-view.tsx"
+import { useContextMeter } from "../transcript/context/context-percent.ts"
+import { ContextPending, ContextReading } from "../transcript/context/context-view.tsx"
 import { doing, headlessLive } from "../transcript/headless-live.ts"
 import { dialog, routineFocus, toast } from "../ui.ts"
 import { EngineIcon } from "../ui/brand/engine-icon.tsx"
@@ -365,7 +365,13 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
       {(context.meter || !context.settled) && (
         <Section title={t("panel.quota")}>
           {context.meter ? (
-            <ContextReading key={task.id} meter={context.meter} compact stale={!context.settled} />
+            <ContextReading
+              key={task.id}
+              meter={context.meter}
+              engine={task.engine?.name}
+              compact
+              stale={!context.settled}
+            />
           ) : (
             <ContextPending />
           )}

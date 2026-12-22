@@ -1,4 +1,4 @@
-import { ChatChip, ContextRing, PickerMenu, QueueRows, pickerOptionId } from "@sma1lboy/rove-ui/chat-composer.tsx"
+import { ChatChip, PickerMenu, QueueRows, pickerOptionId } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { type KeyboardEvent, type RefObject, useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
@@ -8,7 +8,6 @@ import { caretPoint } from "../lib/caret.ts"
 import { everyVisible } from "../lib/every-visible.ts"
 import type { AppModel } from "../model.ts"
 import { ChipPopover, ChoiceMenu } from "../new-session/new-session-menus.tsx"
-import { launchPanel } from "../panels/panel-state.ts"
 import { useSelector, useStore } from "../store.ts"
 import { composing } from "../terminal/composer/ime.ts"
 import { streamKey } from "../terminal/term-contract.ts"
@@ -22,7 +21,7 @@ import {
   pickerItems,
   pickerTrigger,
 } from "./chat-picker.ts"
-import { useContextPercent } from "./context-percent.ts"
+import { ContextRingChip } from "./context/context-popover.tsx"
 import { type ModeWant, headlessLive, liveKey, modeName, modeVerdict, wantMode } from "./headless-live.ts"
 import { type Unsent, outbox, queueRead } from "./outbox.tsx"
 import { hasLiveScreen, screenFacts } from "./screen-chat.ts"
@@ -248,18 +247,11 @@ export function ModeChip({ model, task, tabId }: { model: AppModel; task: TaskRo
 }
 
 export function EngineChips({ model, task, tabId }: { model: AppModel; task: TaskRow; tabId: string }) {
-  const percent = useContextPercent(model, task.id, tabId, task.tabStatus?.[tabId]?.kind)
   const engine = task.model || task.engine?.name || ""
   return (
     <>
       {(engine || isBot(task)) && <ChatEngineChip model={model} task={task} tabId={tabId} label={engine} />}
-      {percent !== null && (
-        <ContextRing
-          percent={percent}
-          label={t("chatbar.context", { percent: Math.round(percent) })}
-          onClick={() => launchPanel(task.id, "quota")}
-        />
-      )}
+      <ContextRingChip key={tabId} model={model} task={task} tabId={tabId} />
     </>
   )
 }

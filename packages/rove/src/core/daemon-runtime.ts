@@ -311,6 +311,8 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
       ...(snapshot.context_window_tokens === undefined ? {} : { contextWindowTokens: snapshot.context_window_tokens }),
       ...(snapshot.context_tokens_approximate ? { approximate: true } : {}),
       ...(snapshot.context_parts ? { parts: snapshot.context_parts } : {}),
+      ...(snapshot.context_parts_estimated ? { partsEstimated: true } : {}),
+      ...(snapshot.context_costs?.length ? { costs: snapshot.context_costs } : {}),
     }
   },
   probeEngineContext: async (vendor, sessionId, taskId) => {

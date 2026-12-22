@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
-import type { AppModel } from "../model.ts"
+import type { AppModel } from "../../model.ts"
+import { keepEntry, keptEntries } from "../kept.ts"
 import type { ContextMeter } from "./context-view.tsx"
-import { keepEntry, keptEntries } from "./kept.ts"
 
 const KEPT_KEY = "rove.web.context"
 const KEPT_METERS = 12
@@ -11,6 +11,7 @@ type Kept = { at: string; meter: ContextMeter }
 export interface ContextRead {
   readonly meter: ContextMeter | null
   readonly settled: boolean
+  readonly probed: boolean
 }
 
 export const keptMeter = (at: string) => keptEntries<Kept>(KEPT_KEY).find((kept) => kept.at === at)?.meter ?? null
@@ -55,7 +56,7 @@ export async function probedMeter(
 }
 
 export const losesBreakdown = (next: ContextMeter | null, kept: ContextMeter | null | undefined): boolean =>
-  !detailed(next) && detailed(kept)
+  !detailed(next) && detailed(kept) && !(next && kept?.estimated)
 
 export function useContextPercent(model: AppModel, taskId: string, tabId: string | null, cue: unknown): number | null {
   return useContextMeter(model, taskId, tabId, cue).meter?.percent ?? null
@@ -64,6 +65,7 @@ export function useContextPercent(model: AppModel, taskId: string, tabId: string
 export function useContextMeter(model: AppModel, taskId: string, tabId: string | null, cue: unknown): ContextRead {
   const at = `${taskId}/${tabId}`
   const [read, setRead] = useState<{ at: string; meter: ContextMeter | null } | null>(null)
+  const [probed, setProbed] = useState("")
   const kept = useMemo(() => (tabId ? keptMeter(at) : null), [at, tabId])
   // biome-ignore lint/correctness/useExhaustiveDependencies: `cue` is the tab's status: occupancy moves once a turn
   useEffect(() => {
@@ -81,9 +83,14 @@ export function useContextMeter(model: AppModel, taskId: string, tabId: string |
         if (live) show(await probedMeter(model, { taskId, tabId }, () => live))
       })
       .catch(() => {})
+      .finally(() => live && setProbed(at))
     return () => {
       live = false
     }
   }, [model, taskId, tabId, at, cue])
-  return read?.at === at ? { meter: read.meter, settled: true } : { meter: kept, settled: false }
+  return {
+    meter: read?.at === at ? read.meter : kept,
+    settled: read?.at === at,
+    probed: probed === at,
+  }
 }

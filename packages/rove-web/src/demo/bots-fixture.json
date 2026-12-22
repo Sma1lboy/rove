@@ -777,6 +777,101 @@
     },
     "context.usage": {
       "$by": "taskId",
+      "B-W1": {
+        "meter": {
+          "percent": 35,
+          "used": 70000,
+          "window": 200000,
+          "approximate": false,
+
+          "costs": [
+            {
+              "kind": "mcp",
+              "name": "chrome",
+              "tokens": 14200,
+              "count": 57,
+              "path": "/Users/you/.claude.json"
+            },
+            {
+              "kind": "skills",
+              "name": "skills",
+              "tokens": 9900,
+              "count": 164,
+              "items": [
+                {
+                  "name": "lark-apps",
+                  "tokens": 412,
+                  "path": "/Users/you/.claude/skills/lark-apps/SKILL.md"
+                },
+                {
+                  "name": "release",
+                  "tokens": 265,
+                  "path": "/Users/you/.claude/skills/release/SKILL.md"
+                },
+                {
+                  "name": "screenshot",
+                  "tokens": 168,
+                  "path": "/Users/you/.claude/skills/screenshot/SKILL.md"
+                }
+              ]
+            },
+            {
+              "kind": "file",
+              "name": "~/.claude/projects/payments-api/memory/MEMORY.md",
+              "tokens": 7100,
+              "path": "/Users/you/.claude/projects/payments-api/memory/MEMORY.md"
+            },
+            {
+              "kind": "file",
+              "name": "~/.claude/CLAUDE.md",
+              "tokens": 1600,
+              "path": "/Users/you/.claude/CLAUDE.md"
+            },
+            {
+              "kind": "mcp",
+              "name": "linear",
+              "tokens": 1200,
+              "count": 9
+            }
+          ],
+          "rows": [
+            {
+              "key": "messages",
+              "tokens": 26000,
+              "share": 13
+            },
+            {
+              "key": "mcp_tools",
+              "tokens": 15400,
+              "share": 7.7
+            },
+            {
+              "key": "skills",
+              "tokens": 9900,
+              "share": 4.95
+            },
+            {
+              "key": "memory_files",
+              "tokens": 8700,
+              "share": 4.35
+            },
+            {
+              "key": "system_tools",
+              "tokens": 7600,
+              "share": 3.8
+            },
+            {
+              "key": "system_prompt",
+              "tokens": 2400,
+              "share": 1.2
+            },
+            {
+              "key": "free",
+              "tokens": 130000
+            }
+          ]
+        }
+      },
       "B-MOMO": {
         "meter": {
           "percent": null,

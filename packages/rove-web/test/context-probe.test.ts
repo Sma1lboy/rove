@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test"
 import type { AppModel } from "../src/model.ts"
-import { detailed, losesBreakdown, probedMeter } from "../src/transcript/context-percent.ts"
-import type { ContextMeter } from "../src/transcript/context-view.tsx"
+import { detailed, losesBreakdown, probedMeter } from "../src/transcript/context/context-percent.ts"
+import type { ContextMeter } from "../src/transcript/context/context-view.tsx"
 
 const bare: ContextMeter = {
   percent: 5,
@@ -40,6 +40,11 @@ test("a probe that never finishes is given up on, and its bare reading does not 
   expect(losesBreakdown(meter, full)).toBe(true)
   expect(losesBreakdown(full, full)).toBe(false)
   expect(losesBreakdown(bare, bare)).toBe(false)
+})
+
+test("an estimated breakdown gives way to a newer total: its engine recomputes it on every read", () => {
+  expect(losesBreakdown(bare, { ...full, estimated: true })).toBe(false)
+  expect(losesBreakdown(null, { ...full, estimated: true })).toBe(true)
 })
 
 test("a bridge that does not know about background probes is asked once", async () => {

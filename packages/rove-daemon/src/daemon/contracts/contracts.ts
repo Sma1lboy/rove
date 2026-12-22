@@ -385,7 +385,7 @@ export interface UpdateInfo {
   readonly hasUpdate: boolean
 }
 
-export type { EngineContextUsage } from "../activity/engine-context-usage.ts"
+export type { EngineContextCost, EngineContextUsage } from "../activity/engine-context-usage.ts"
 
 export interface WorktreeChanges {
   readonly added: number
