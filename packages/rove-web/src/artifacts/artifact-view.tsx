@@ -1,32 +1,20 @@
 import { LINK } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { BridgeRequestError } from "../bridge.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { fill } from "../mods/pages-kit.ts"
-import { useMode } from "../sessions/task-colors.ts"
 import { MarkdownView } from "../transcript/markdown-view.tsx"
 import { Pending } from "../ui/controls/stale.tsx"
 import { PLACEHOLDER_LINE } from "../ui/controls/text.ts"
-import { ARTIFACT_FRAME } from "../ui/shell/panel.ts"
 import { ArtifactNotesBar } from "./artifact-notes-bar.tsx"
-import {
-  type ArtifactKind,
-  MAX_PAGE_IMAGE_BYTES,
-  blobType,
-  bytesOf,
-  htmlDocument,
-  inlinePageImages,
-  pageImageRefs,
-  textOf,
-} from "./artifact.ts"
-
-interface FileReply {
-  readonly size: number
-  readonly base64: string
-}
+import { readArtifactScroll, writeArtifactScroll } from "./artifact-scroll.ts"
+import { type ArtifactKind, blobType, bytesOf, textOf } from "./artifact.ts"
+import { rereadEvery, useLiveReload } from "./live-reload.ts"
+import { type FileReply, type PageBundle, svgIsLive, svgPage } from "./page-bundle.ts"
+import { PageView } from "./page-view.tsx"
 
 type Load =
   | { readonly kind: "loading" }
@@ -34,28 +22,8 @@ type Load =
   | { readonly kind: "failed"; readonly key: string; readonly text: string }
 
 const FILE_FRESH_MS = 5_000
-const MAX_SCROLL_MEMORY = 50
-const artifactScrollMemory = new Map<string, number>()
-
-export function readArtifactScroll(key: string): number {
-  const hit = artifactScrollMemory.get(key)
-  if (hit === undefined) return 0
-  artifactScrollMemory.delete(key)
-  artifactScrollMemory.set(key, hit)
-  return hit
-}
-
-export function writeArtifactScroll(key: string, top: number): void {
-  artifactScrollMemory.delete(key)
-  artifactScrollMemory.set(key, top)
-  if (artifactScrollMemory.size <= MAX_SCROLL_MEMORY) return
-  const oldest = artifactScrollMemory.keys().next().value
-  if (oldest !== undefined) artifactScrollMemory.delete(oldest)
-}
-
-export function clearArtifactScroll(): void {
-  artifactScrollMemory.clear()
-}
+const FILE_ERRORS: readonly string[] = ["TOO_LARGE", "NOT_PREVIEWABLE", "NOT_FOUND"]
+const isFileError = (err: unknown): boolean => err instanceof BridgeRequestError && FILE_ERRORS.includes(err.code)
 
 function failure(err: unknown): string {
   if (err instanceof BridgeRequestError) {
@@ -79,7 +47,6 @@ function useFile(model: AppModel, taskId: string, path: string, reloadAt?: numbe
   })
   const prevRef = useRef({ key, reloadAt })
   const switched = prevRef.current.key !== key
-  const reloaded = !switched && prevRef.current.reloadAt !== reloadAt
 
   if (switched) {
     prevRef.current = { key, reloadAt }
@@ -90,6 +57,7 @@ function useFile(model: AppModel, taskId: string, path: string, reloadAt?: numbe
   }
 
   useEffect(() => {
+    const reloaded = prevRef.current.reloadAt !== reloadAt
     prevRef.current = { key, reloadAt }
     let live = true
     requestRemembered<FileReply>(
@@ -106,56 +74,19 @@ function useFile(model: AppModel, taskId: string, path: string, reloadAt?: numbe
             : { kind: "ready", key, file, stale: false },
         )
       },
-      (err) => live && setLoad({ kind: "failed", key, text: failure(err) }),
+      (err) =>
+        live &&
+        setLoad((prev) =>
+          prev.kind === "ready" && prev.key === key && !prev.stale && !isFileError(err)
+            ? prev
+            : { kind: "failed", key, text: failure(err) },
+        ),
     )
     return () => {
       live = false
     }
-  }, [model, taskId, path, key, reloadAt, reloaded])
+  }, [model, taskId, path, key, reloadAt])
   return load
-}
-
-function usePageImages(
-  model: AppModel,
-  taskId: string,
-  path: string,
-  html: string | null,
-  reloadAt?: number | string,
-): ReadonlyMap<string, string> | null {
-  const key = `${taskId}\0${path}\0${reloadAt}`
-  const [done, setDone] = useState<{ key: string; html: string; urls: ReadonlyMap<string, string> } | null>(null)
-  useEffect(() => {
-    if (html === null) return
-    const refs = pageImageRefs(html, path)
-    if (refs.size === 0) {
-      setDone({ key, html, urls: refs })
-      return
-    }
-    let live = true
-    const read = (rel: string) => model.client.request<FileReply>("file.read", { taskId, path: rel }).catch(() => null)
-    const rels = [...new Set(refs.values())]
-    Promise.all(rels.map(read)).then((files) => {
-      if (!live) return
-      const byRel = new Map<string, string>()
-      let total = 0
-      rels.forEach((rel, i) => {
-        const f = files[i]
-        if (!f || total + f.size > MAX_PAGE_IMAGE_BYTES) return
-        total += f.size
-        byRel.set(rel, `data:${blobType(rel.toLowerCase().endsWith(".svg") ? "svg" : "image", rel)};base64,${f.base64}`)
-      })
-      const urls = new Map<string, string>()
-      for (const [src, rel] of refs) {
-        const url = byRel.get(rel)
-        if (url) urls.set(src, url)
-      }
-      setDone({ key, html, urls })
-    })
-    return () => {
-      live = false
-    }
-  }, [model, taskId, path, html, key])
-  return done && done.key === key && done.html === html ? done.urls : null
 }
 
 export function useBlobUrl(base64: string | null, type: string): string | null {
@@ -180,41 +111,45 @@ export function ArtifactView({
   notesTo,
   ...props
 }: ViewProps & { notesTucked?: boolean; notesTo?: { readonly taskId: string; readonly path: string } }) {
+  const box = useRef<HTMLDivElement>(null)
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <ArtifactBody {...props} />
+    <div ref={box} className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <ArtifactBody {...props} box={box} />
       <ArtifactNotesBar model={props.model} taskId={props.taskId} path={props.path} to={notesTo} tucked={notesTucked} />
     </div>
   )
 }
 
-function ArtifactBody({ model, taskId, path, kind, reloadAt }: ViewProps) {
+function ArtifactBody({
+  model,
+  taskId,
+  path,
+  kind,
+  reloadAt,
+  box,
+}: ViewProps & { box: RefObject<HTMLElement | null> }) {
   useLocale()
-  const mode = useMode()
-  const load = useFile(model, taskId, path, reloadAt)
+  const [every, setEvery] = useState(rereadEvery(0, 1))
+  const cue = useLiveReload(model, taskId, kind === "html" || kind === "svg" ? every : null, box)
+  const onRead = useCallback((page: PageBundle) => setEvery(rereadEvery(page.bytes, page.reads)), [])
+  const reload = `${reloadAt}|${cue}`
+  const load = useFile(model, taskId, path, reload)
   const scrollKey = `${taskId}\0${path}`
   const scroller = useRef<HTMLDivElement>(null)
   const restoredFor = useRef<string | null>(null)
   const readyBase64 = load.kind === "ready" ? load.file.base64 : null
   const readyStale = load.kind === "ready" && load.stale
-  const blobBase64 = readyBase64 !== null && (kind === "svg" || kind === "image" || kind === "pdf") ? readyBase64 : null
-  const url = useBlobUrl(blobBase64, kind === "md" || kind === "html" ? "" : blobType(kind, path))
   const decodedText = useMemo(
-    () => (readyBase64 !== null && (kind === "md" || kind === "html") ? textOf(readyBase64) : null),
+    () => (readyBase64 !== null && (kind === "md" || kind === "html" || kind === "svg") ? textOf(readyBase64) : null),
     [readyBase64, kind],
   )
-  const pageHtml = kind === "html" ? decodedText : null
-  const pageImages = usePageImages(model, taskId, path, pageHtml, reloadAt)
-  const srcDoc = useMemo(
-    () => (pageHtml !== null && pageImages ? htmlDocument(inlinePageImages(pageHtml, pageImages), mode) : undefined),
-    [pageHtml, pageImages, mode],
-  )
-  const [frameReady, setFrameReady] = useState(false)
-  const prevSrcDoc = useRef<string | undefined>(srcDoc)
-  if (prevSrcDoc.current !== srcDoc) {
-    prevSrcDoc.current = srcDoc
-    if (frameReady) setFrameReady(false)
-  }
+  const page = useMemo(() => {
+    if (decodedText === null || kind === "md") return null
+    if (kind === "html") return decodedText
+    return svgIsLive(decodedText) ? svgPage(decodedText) : null
+  }, [decodedText, kind])
+  const drawn = kind === "image" || kind === "pdf" || (kind === "svg" && page === null)
+  const url = useBlobUrl(drawn ? readyBase64 : null, kind === "md" || kind === "html" ? "" : blobType(kind, path))
 
   useLayoutEffect(() => {
     const el = scroller.current
@@ -237,14 +172,17 @@ function ArtifactBody({ model, taskId, path, kind, reloadAt }: ViewProps) {
       </div>
     )
   }
-  if (kind === "html") {
+  if (page !== null) {
     return (
-      <iframe
-        title={path}
-        sandbox=""
-        srcDoc={srcDoc}
-        onLoad={() => setFrameReady(true)}
-        className={`${ARTIFACT_FRAME} ${frameReady ? "opacity-100" : "opacity-0"}`}
+      <PageView
+        key={load.key}
+        model={model}
+        taskId={taskId}
+        path={load.key.slice(load.key.indexOf("\0") + 1)}
+        source={page}
+        stale={readyStale}
+        reloadAt={reload}
+        onRead={onRead}
       />
     )
   }

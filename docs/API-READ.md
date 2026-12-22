@@ -38,7 +38,7 @@ Read-only `rove api` verbs for inspecting schema, engines, sessions, output, dif
 - `ports (--task-id ID | --all)`: lists local TCP listeners owned by task checkouts (`{ taskId, ports }`; `ports: null` means scan failed).
 - `viewers [--task-id ID]`: lists UIs currently showing a task (`surface`: `tui|web|phone`, `panel`, `panelOpen`, `narrow`, `local`).
 - `worktree-files --task-id ID`: lists tracked and non-ignored untracked worktree-relative paths (`{ files }`).
-- `worktree-file --task-id ID --path PATH`: returns base64 preview (`{ path, mime, size, base64 }`) for Markdown, HTML, SVG, PNG/JPEG/GIF/WebP, or PDF up to 5 MB.
+- `worktree-file --task-id ID --path PATH`: returns base64 preview (`{ path, mime, size, base64 }`) for Markdown, HTML, SVG, PNG/JPEG/GIF/WebP, PDF, or the CSS, JS and font files (WOFF, WOFF2, TTF, OTF) an HTML page uses, up to 5 MB.
 - `worktree-diff --task-id ID`: lists changed files (`branch` vs `working`) with line counts (`{ base, files }`).
 - `worktree-diff-file --task-id ID --path PATH --scope branch|working|task|turn [--ignore-whitespace] [--base REF] [--turn N]`: returns diff hunks or file preview for one path (`--path .` with `--scope task` diffs everything). `--scope turn` diffs one engine turn from its checkpoints: the work since the newest checkpoint, or that checkpoint against the one before it when nothing changed since; `--turn N` picks an earlier turn. It fails with `NO_CHECKPOINT` before the first checkpoint and carries `turn: { n, live }`.
 - `worktree-refs --task-id ID`: lists local branches, remote branches, tags, and recent commits, plus the session's turn checkpoints (`{ branches, remotes, tags, commits, turns }`).

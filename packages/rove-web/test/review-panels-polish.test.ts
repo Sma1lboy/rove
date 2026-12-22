@@ -1,7 +1,7 @@
 import { afterAll, afterEach, describe, expect, test } from "bun:test"
 import type { ReactElement } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { htmlDocument } from "../src/artifacts/artifact.ts"
+import { HTML_POLICY, htmlDocument } from "../src/artifacts/artifact.ts"
 import { BridgeRequestError } from "../src/bridge.ts"
 import { deliverToSession, sessionTarget } from "../src/browser/browser-deliver.ts"
 import { browserUrl } from "../src/browser/browser-tabs.ts"
@@ -56,7 +56,7 @@ Object.defineProperty(globalThis, "window", {
 })
 
 const { clearArtifactScroll, readArtifactScroll, writeArtifactScroll } = await import(
-  "../src/artifacts/artifact-view.tsx"
+  "../src/artifacts/artifact-scroll.ts"
 )
 const { clearFilesMemory, readFilesMemory, writeFilesMemory } = await import("../src/sessions/files-view.tsx")
 const { clearPreviewScroll, readPreviewScroll, writePreviewScroll } = await import("../src/sessions/preview-view.tsx")
@@ -309,7 +309,7 @@ describe("side-panel CLS snap & 3-column min-widths", () => {
 
 describe("HTML artifact dark-mode document wrapper", () => {
   test("injects zero-specificity color-scheme style without any script tag", () => {
-    const doc = htmlDocument("<!doctype html><html><body><h1>Hi</h1></body></html>", "dark")
+    const doc = htmlDocument("<!doctype html><html><body><h1>Hi</h1></body></html>", "dark", HTML_POLICY)
     expect(doc.startsWith('<!doctype html><meta http-equiv="Content-Security-Policy"')).toBe(true)
     expect(doc).toContain(":where(html,body){color-scheme:dark;background:canvas;color:canvastext}")
     expect(doc).not.toContain("<script")

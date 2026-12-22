@@ -2,6 +2,7 @@ import type { WidgetCard } from "@sma1lboy/rove-core/cards/cards.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { useEffect, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
+import { SANDBOX_FRAME, tellFrame, useFrameMessages } from "../lib/sandbox-frame.ts"
 import * as s from "../ui/chat/transcript.ts"
 import { useCardHost } from "./card-host.tsx"
 
@@ -52,27 +53,19 @@ export function WidgetCardView({ card, live }: { card: WidgetCard | null; live: 
   const [asked, setAsked] = useState("")
   const source = card?.source ?? ""
 
-  useEffect(() => {
-    const hear = (event: MessageEvent) => {
-      if (!frame.current || event.source !== frame.current.contentWindow) return
-      const next = widgetSaid(event.data)
-      if (!next) return
-      if (next.ready) setReady(true)
-      else setSaid(next)
-    }
-    window.addEventListener("message", hear)
-    return () => window.removeEventListener("message", hear)
-  }, [])
+  useFrameMessages(frame, (data) => {
+    const next = widgetSaid(data)
+    if (!next) return
+    if (next.ready) setReady(true)
+    else setSaid(next)
+  })
 
   useEffect(() => {
     if (!ready) return
     const root = document.documentElement
     const look = getComputedStyle(root)
     const theme = Object.fromEntries(THEME.map((name) => [name, look.getPropertyValue(`--${name}`).trim()]))
-    frame.current?.contentWindow?.postMessage(
-      { rove: "widget", html: source, done: !live, theme, scheme: look.colorScheme },
-      "*",
-    )
+    tellFrame(frame, { rove: "widget", html: source, done: !live, theme, scheme: look.colorScheme })
   }, [ready, source, live])
 
   const send = said?.send ?? null
@@ -81,8 +74,7 @@ export function WidgetCardView({ card, live }: { card: WidgetCard | null; live: 
       <iframe
         ref={frame}
         title={t("transcript.cardWidget")}
-        sandbox="allow-scripts"
-        referrerPolicy="no-referrer"
+        {...SANDBOX_FRAME}
         src={WIDGET_FRAME}
         className={s.CARD_FRAME}
         style={{ height: said?.height ?? 0 }}
