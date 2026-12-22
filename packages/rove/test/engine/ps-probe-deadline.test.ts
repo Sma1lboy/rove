@@ -2,12 +2,13 @@ import {
   PS_PROBE_TIMEOUT_MS,
   PsProbeUnavailableError,
   type PsProcess,
+  psSnapshot,
   psSnapshotWith,
   shareInflight,
   terminalScopedPsArgv,
 } from "@sma1lboy/rove-core/engine/session/foreground.ts"
 import { enginePresence } from "@sma1lboy/rove-core/engine/session/session-engine-presence.ts"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, onTestFinished, vi } from "vitest"
 
 function neverExits(): { spawn: () => PsProcess; killed: () => number } {
   let kills = 0
@@ -111,13 +112,24 @@ describe("overlapping snapshots", () => {
 })
 
 describe("terminal-scoped ps", () => {
-  it("lists only the anchors' terminals", () => {
-    expect(terminalScopedPsArgv("ttys003\nttys007\nttys003\n")).toEqual(["ps", "-t", "ttys003,ttys007", "-o", "pid=,ppid=,args="])
+  it.skipIf(process.platform === "win32")("reads one anchor's terminal, and the whole table for several", async () => {
+    const ran: string[] = []
+    vi.stubGlobal("Bun", {
+      spawn: (argv: string[]) => {
+        ran.push(argv.slice(0, 3).join(" "))
+        return { stdout: argv.includes("tty=") ? "ttys003\n" : PS_LINE, kill: () => {} }
+      },
+    })
+    onTestFinished(() => void vi.unstubAllGlobals())
+    await psSnapshot([7, 7])
+    expect(ran.splice(0)).toEqual(["ps -o tty=", "ps -t ttys003"])
+    await psSnapshot([7, 8])
+    expect(ran).toEqual(["ps -A -o"])
   })
 
-  it("falls back to the whole table when an anchor has no terminal or none answered", () => {
-    expect(terminalScopedPsArgv("ttys003\n??\n")).toBeNull()
-    expect(terminalScopedPsArgv("pts/1\n?\n")).toBeNull()
+  it("falls back to the whole table when the anchor has no terminal or none answered", () => {
+    expect(terminalScopedPsArgv("??\n")).toBeNull()
+    expect(terminalScopedPsArgv("?\n")).toBeNull()
     expect(terminalScopedPsArgv("")).toBeNull()
   })
 })

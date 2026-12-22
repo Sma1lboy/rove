@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process"
 import { readOnlyGitProcessEnv } from "@sma1lboy/rove-core/lib/node/process/git-env.ts"
 import { DEFAULT_BASE_REF_CANDIDATES } from "@sma1lboy/rove-daemon/daemon/worktree/worktree-probe.ts"
+import { parseAheadBehind } from "@sma1lboy/rove-daemon/daemon/worktree/worktree-status-runner.ts"
 
 export interface BranchSignals {
   readonly baseRef: string | null
@@ -45,7 +46,6 @@ function baseCheckoutBranch(worktreePath: string): string | null {
 export function resolveBaseRef(worktreePath: string): string | null {
   const head = git(worktreePath, ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"])
   for (const guess of [...(head ? [head] : []), ...DEFAULT_BASE_REF_CANDIDATES]) {
-    if (git(worktreePath, ["rev-parse", "--verify", "--quiet", guess]) === null) continue
     if (sharesHistory(worktreePath, guess)) return guess
   }
   const base = baseCheckoutBranch(worktreePath)
@@ -75,14 +75,8 @@ export function readBranchSignals(worktreePath: string, recordedBaseRef?: string
   if (!worktreePath) return NONE
   const baseRef = resolveMeasureBase(worktreePath, recordedBaseRef)
   if (!baseRef) return NONE
-  const count = (range: string): number | null => {
-    const out = git(worktreePath, ["rev-list", "--count", range])
-    if (out === null) return null
-    const n = Number.parseInt(out, 10)
-    return Number.isNaN(n) ? null : n
-  }
-  const ahead = count(`${baseRef}..HEAD`)
-  const behind = count(`HEAD..${baseRef}`)
+  const counts = git(worktreePath, ["rev-list", "--left-right", "--count", `${baseRef}...HEAD`])
+  const { ahead, behind } = parseAheadBehind(counts) ?? NONE
   const statOut = git(worktreePath, ["diff", "--shortstat", `${baseRef}...HEAD`])
   const diff = statOut === null ? null : parseShortstat(statOut)
   return { baseRef, ahead, behind, diff }
