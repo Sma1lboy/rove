@@ -23,6 +23,7 @@ export type TabExit = PtySessionExit & {
   readonly tail?: readonly string[]
   readonly layer?: "pty" | "engine"
   readonly atApproximate?: true
+  readonly atStart?: true
   readonly vendor?: string
 }
 
@@ -189,13 +190,14 @@ export function joinTaskTabs(
   const engineExit = (key: string): TaskTabRow["exit"] => {
     const record = persistedExits[`${key}#engine`]
     if (!record) return null
-    const { code, signal, at, tail, atApproximate, vendor } = record
+    const { code, signal, at, tail, atApproximate, atStart, vendor } = record
     return {
       code,
       signal,
       at,
       layer: "engine",
       ...(atApproximate ? { atApproximate } : {}),
+      ...(atStart ? { atStart } : {}),
       ...(vendor ? { vendor } : {}),
       ...(tail && tail.length > 0 ? { tail } : {}),
     }

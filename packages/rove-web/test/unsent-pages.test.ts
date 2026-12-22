@@ -62,6 +62,7 @@ import type { Entry } from "../src/transcript/transcript-data.ts"
 const PAGE = "rove.unsent."
 const at = { taskId: "T-UNSENT", tabId: "tab-1" }
 const key = "T-UNSENT/tab-1"
+const keptDraft = (box: string) => JSON.parse(session.getItem("rove.web.drafts") ?? "{}")[box]
 type Call = { op: string; args: Record<string, unknown> }
 
 function page(answer: (call: Call) => unknown) {
@@ -207,9 +208,9 @@ test("while a box waits for the answer a restored tab does not get the text twic
   setDraft(box, "fix the build")
   void sendFromBox(silent().model.client, box, "tab.send", { ...at, prompt: "fix the build" })
   expect(getDraft(box)).toBe("fix the build")
-  expect(session.getItem("rove.web.drafts")).toBe("{}")
+  expect(keptDraft(box)).toBeUndefined()
   setDraft(box, "fix the build and then the docs")
-  expect(session.getItem("rove.web.drafts")).toContain("and then the docs")
+  expect(keptDraft(box)).toContain("and then the docs")
 })
 
 test("a refused send stays in its box, and is offered after a kill only", async () => {
@@ -217,7 +218,7 @@ test("a refused send stays in its box, and is offered after a kill only", async 
   setDraft(box, "hello")
   const refused = page(() => new BridgeRequestError("ENGINE_NOT_RUNNING", "no engine"))
   await sendFromBox(refused.model.client, box, "tab.send", { ...at, tabId: "tab-2", prompt: "hello" }).catch(() => {})
-  expect(JSON.parse(session.getItem("rove.web.drafts") ?? "{}")[box]).toBe("hello")
+  expect(keptDraft(box)).toBe("hello")
   kill()
   await reopen(reads())
   expect(outbox.get()[box] ?? []).toEqual([])

@@ -238,6 +238,7 @@ export function MacTerminal(props: TerminalViewProps) {
     setReopening(true)
     try {
       await client.request("term.revive", { taskId, tabId, ...(restartExited ? { restartExited } : {}) })
+      await props.model.refreshTabsNow(taskId)
       retry((n) => n + 1)
     } catch (e) {
       if (startFailureOf(e)) retry((n) => n + 1)

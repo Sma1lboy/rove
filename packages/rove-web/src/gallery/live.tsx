@@ -110,6 +110,7 @@ const FAILURES = [
   { cause: "outdated", engine: "Claude", fix: "claude update" },
   { cause: "usageLimit", engine: "Codex", output: "You've hit your usage limit. Try again at 9:00 PM." },
   { cause: "badCommand", engine: "Claude", output: "zsh:1: command not found: cluade" },
+  { cause: "stopped", engine: "Claude" },
   { cause: "unknown", engine: "Claude", output: "panic: could not open the config file" },
 ] as const
 

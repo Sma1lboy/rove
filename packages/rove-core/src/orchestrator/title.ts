@@ -1,3 +1,5 @@
+import { withoutAttachmentLines } from "../lib/pure/attachment-placeholders.ts"
+
 export const TITLE_CHAR_CAP = 40
 
 export const PLACEHOLDER_TASK_TITLE = "(new task)"
@@ -11,7 +13,7 @@ export function sanitizeTaskTitle(title: string): string {
 
 export function deriveTitleFromPrompt(prompt: string): string {
   if (typeof prompt !== "string") return ""
-  const collapsed = prompt.replace(/\s+/g, " ").trim()
+  const collapsed = withoutAttachmentLines(prompt).replace(/\s+/g, " ").trim()
   if (collapsed.length === 0) return ""
   const points = [...collapsed]
   if (points.length <= TITLE_CHAR_CAP) return collapsed

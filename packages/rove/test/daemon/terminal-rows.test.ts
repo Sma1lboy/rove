@@ -12,6 +12,23 @@ const ALT_SCREEN_DIALOG =
   "\r\x1b[3C\x1b[2B\x1b[3mEnter to confirm · Esc to cancel\x1b[23m\x1b[39m"
 
 describe("terminalRows", () => {
+  it("drops every kind of control sequence, private parameters and device strings included", () => {
+    const codes = [
+      "[>4m",
+      "[>4;2m",
+      "[<u",
+      "[>1u",
+      "[=0u",
+      "[?25h",
+      "[0 q",
+      "[!p",
+      "[31m",
+      "P>|xterm 1\x1b\\",
+      "_Ga=d\x1b\\",
+    ]
+    for (const code of codes) expect(terminalRows(`\x1b${code}hi`)).toEqual(["hi"])
+  })
+
   it("recovers the rows of an alt-screen paint that contains no newline", () => {
     expect(ALT_SCREEN_DIALOG).not.toContain("\n")
 

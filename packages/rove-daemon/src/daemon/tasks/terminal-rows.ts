@@ -5,7 +5,7 @@ const CURSOR_POSITION_RE = /\x1b\[[\d;]*[Hf]/g
 const MAX_ROWS_PER_ESCAPE = 200
 
 // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping raw ANSI escapes is the point
-const ANSI_RE = /\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?|\x1b[ -/]*[0-~]/g
+const ANSI_RE = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b[PX^_][^\x1b]*\x1b\\|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?|\x1b[ -/]*[0-~]/g
 
 // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping raw control bytes is the point
 const CONTROL_RE = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g

@@ -34,5 +34,11 @@ it("a reopened session that is still starting is not blamed for the exit in its 
 
   const died = await hostedStartFailure(host(`panic: boom\r\n${banner}`), "t::tab-1", "claude", launchedAt)
   expect(died.failure).toMatchObject({ cause: "unknown", output: "panic: boom" })
-  expect(readPtyExitRecords()["t::tab-1#engine"]).toMatchObject({ code: 1, vendor: "claude" })
+  expect(readPtyExitRecords()["t::tab-1#engine"]).toMatchObject({ code: 1, vendor: "claude", atStart: true })
+})
+
+it("a message to an engine that was stopped earlier says it was stopped, not that it failed to start", async () => {
+  const goodbye = "Resume this session with:\r\nclaude --resume 3f0c\r\n"
+  const { reason } = await hostedStartFailure(host(`${goodbye}${banner.replace("1", "143")}`), "t::tab-1", "claude")
+  expect(reason).toBe("Claude was stopped while it was running")
 })

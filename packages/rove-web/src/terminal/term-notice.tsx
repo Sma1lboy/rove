@@ -7,7 +7,7 @@ import type { AppModel } from "../model.ts"
 import { openSettings } from "../shell/open-actions.ts"
 import { openNewSessionFor, openNewSessionFrom, toast } from "../ui.ts"
 import { termNotice } from "../ui/shell/shell.ts"
-import { EngineFailure, type StartFailure } from "./failure/engine-failure.tsx"
+import { EngineFailure, type StartFailure, useTabFailure } from "./failure/engine-failure.tsx"
 import type { Notice } from "./term-contract.ts"
 
 export interface EngineExit {
@@ -56,6 +56,7 @@ export function TermNotice(props: {
   const limited = notice.kind === "none" && !lostEngine && props.usageLimit === true && !revive.error
   const [resuming, setResuming] = useState(false)
   const interrupted = useInterrupted(model, taskId, tabId ?? null)
+  const exit = useTabFailure(model, taskId, tabId ?? null)
   if (notice.kind === "none" && !lostEngine && !limited) return null
   if (props.composer && interrupted && notice.kind !== "failed" && !revive.error) return null
   const resumeAt = limited
@@ -76,15 +77,16 @@ export function TermNotice(props: {
           : t("workspace.usageLimit")
         : noticeText(notice)
 
-  if (lostEngine?.failure)
+  const failure = lostEngine?.failure ?? (reopenable && !revive.error && exit?.cause === "stopped" ? exit : undefined)
+  if (failure)
     return (
       <div className={termNotice(false)}>
         <EngineFailure
           model={model}
-          failure={lostEngine.failure}
+          failure={failure}
           at={{ taskId, tabId: tabId ?? model.selection.get().tabId ?? "tab-1" }}
           busy={revive.busy}
-          onRetry={props.onReopen && (() => props.onReopen?.(true))}
+          onRetry={props.onReopen && (() => props.onReopen?.(lostEngine !== null))}
         />
       </div>
     )

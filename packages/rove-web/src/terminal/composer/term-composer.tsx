@@ -23,6 +23,7 @@ import {
   EngineChips,
   ModeChip,
   QueueList,
+  reclaimQueued,
   reclaimStopped,
   useChatPicker,
   useQueue,
@@ -94,6 +95,9 @@ export function TermComposer({
     `rove.web.attach.${key}`,
     taskId,
   )
+  useEffect(() => {
+    if (stranded) void reclaimQueued(model, taskId, tabId).catch(() => {})
+  }, [stranded, model, taskId, tabId])
   const field = useRef<HTMLTextAreaElement>(null)
   const submitting = useRef(false)
   const running = turn === "running" || live?.working === true

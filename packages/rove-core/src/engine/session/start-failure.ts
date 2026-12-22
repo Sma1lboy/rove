@@ -1,10 +1,12 @@
 import type { EngineFailureKind, EngineStartFailure } from "@sma1lboy/rove-core/types/start-failure.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import { ENGINE_EXIT_BANNER } from "@sma1lboy/rove-daemon/daemon/pty/pty-exit-store.ts"
+import { ENGINE_EXIT_BANNER, engineExitCodeFromTail } from "@sma1lboy/rove-daemon/daemon/pty/pty-exit-store.ts"
+import type { TabExit } from "../../tabs/tab-snapshot.ts"
 import { engineSpec } from "../core/engine-spec.ts"
 import { engineDisplayName } from "./interactive-command.ts"
 
 const COMMAND_NOT_FOUND = 127
+const SIGNAL_CODES = new Set([129, 130, 137, 143])
 const LOOKED_AT_LINES = 20
 const LAUNCH_SCRIPT = /[0-9a-f]{4}\.sh'$/
 const LAUNCH_SCRIPT_AT = /^\S*rove-launch-\S+?:\d+: /
@@ -51,6 +53,17 @@ export function engineStartFailure(
   return { cause: cause ?? "unknown", engine, ...said }
 }
 
+export function engineExitFailure(
+  vendor: VendorId,
+  { code, signal, tail, layer, atStart }: Omit<TabExit, "at">,
+): EngineStartFailure | undefined {
+  const own = layer === "pty" ? engineExitCodeFromTail(tail ?? []) : code
+  if (!atStart && (own === null ? signal : SIGNAL_CODES.has(own)))
+    return { cause: "stopped", engine: engineDisplayName(vendor) }
+  const ended = own ?? code
+  return ended ? engineStartFailure(vendor, ended, tail) : undefined
+}
+
 export function knownFailure(vendor: VendorId, error: string): EngineStartFailure | null {
   const failure = engineStartFailure(vendor, 1, error.split("\n"))
   return failure.cause === "unknown" ? null : failure
@@ -69,6 +82,8 @@ export function startFailureText({ cause, engine, output }: EngineStartFailure):
       return `this version of ${engine} is too old to start`
     case "usageLimit":
       return `${engine} reached its usage limit${last ? `: ${last}` : ""}`
+    case "stopped":
+      return `${engine} was stopped while it was running`
     case "unknown":
       return `${engine} exited as it started${last ? `: ${last}` : ""}`
   }

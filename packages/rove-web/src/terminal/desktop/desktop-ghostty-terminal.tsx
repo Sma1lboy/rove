@@ -105,6 +105,7 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
   const ownSession = !leafId || leafId === "leaf-1"
   const { revive, answeredExit, usageLimit, dismissLimit, reopen } = useGhosttyRevive({
     client,
+    model: props.model,
     taskId,
     tabId,
     surfaceId,

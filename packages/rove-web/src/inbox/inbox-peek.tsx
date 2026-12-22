@@ -112,7 +112,10 @@ export function InboxPeek(props: {
   const { lines, refresh } = useTail(model, taskId, tabId)
   const tail = useRef<HTMLPreElement>(null)
   const pinned = useRef(true)
-  const [text, setText] = useState("")
+  const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({})
+  const about = mode === "gate" && gate ? gate.id : ""
+  const text = drafts[about] ?? ""
+  const setText = (next: string) => setDrafts((all) => ({ ...all, [about]: next }))
   const [busy, setBusy] = useState(false)
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: lines is the trigger

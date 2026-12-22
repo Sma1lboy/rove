@@ -96,6 +96,20 @@ describe("pending starts", () => {
     expect(store.list()).toMatchObject([{ error: "NOT_A_REPO: gone" }])
   })
 
+  it("with only files attached list under the usual new-session name, which the session itself is not given", async () => {
+    const store = new PendingStartsStore(home())
+    await store.init()
+    await store.add({ ...later, title: "", create: { via: "dir", dir: "/w/app", project: true } })
+
+    const list = SCHEDULE_HANDLERS.find((handler) => handler.name === "pendingStart.list")
+    const ctx = { pendingStarts: store, runtime: { placeholderTaskTitle: "(new task)" } }
+    expect(await list?.handle({}, ctx as never)).toMatchObject({ starts: [{ title: "(new task)" }] })
+
+    const { deps, calls } = harness(store, () => ({ ok: true, result: {} }))
+    await tickAt(deps, NOW)
+    expect(calls[0]).toBe("openDir:/w/app:undefined")
+  })
+
   it("open a project's own checkout as a session with the prompt", async () => {
     const store = new PendingStartsStore(home())
     await store.init()
