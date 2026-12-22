@@ -391,4 +391,5 @@ export interface WorktreeChanges {
   readonly deleted: number
   readonly behind?: number
   readonly ahead?: number
+  readonly head?: string
 }

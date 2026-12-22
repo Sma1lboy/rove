@@ -78,6 +78,7 @@ function rowChanges(map: WorktreeChangesMap | null, worktreePath: string): RowCh
     deleted: c.deleted,
     ...(c.ahead !== undefined ? { ahead: c.ahead } : {}),
     ...(c.behind !== undefined ? { behind: c.behind } : {}),
+    ...(c.head ? { head: c.head } : {}),
   }
 }
 
@@ -106,6 +107,8 @@ function rowPr(pr: TaskPRStatus): TaskRowPr {
     checkState: pr.checkState,
     ...(pr.reviewDecision ? { reviewDecision: pr.reviewDecision } : {}),
     ...(pr.mergeable ? { mergeable: pr.mergeable } : {}),
+    ...(pr.baseRef ? { baseRef: pr.baseRef } : {}),
+    ...(pr.headSha ? { headSha: pr.headSha } : {}),
   }
 }
 

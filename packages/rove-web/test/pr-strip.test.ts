@@ -1,11 +1,41 @@
 import { describe, expect, test } from "bun:test"
 import type { TaskRow, TaskRowPr } from "rove-bridge/protocol"
-import { prActions } from "../src/review/pr-strip.ts"
+import { prActions, prSettled } from "../src/review/pr-strip.ts"
 
 const pr = (over: Partial<TaskRowPr> = {}): TaskRowPr => ({ lifecycle: "open", checkState: "passing", ...over })
 const task = (over: Partial<TaskRow> = {}): TaskRow => ({ id: "t", kind: "task", pr: null, ...over }) as TaskRow
 
 describe("prActions", () => {
+  test("until GitHub has said there is no PR, only Commit shows", () => {
+    const changes = { added: 1, deleted: 0, ahead: 2 }
+    expect(prActions(task({ changes }), false)).toEqual(["commit"])
+    expect(prActions(task({ changes }), true)).toEqual(["commit", "createPR", "land"])
+  })
+
+  test("merge shows for an open PR whose checks passed, and for nothing less certain", () => {
+    const ready = pr({ url: "https://github.com/a/b/pull/7", headSha: "a", mergeable: "MERGEABLE" })
+    expect(prActions(task({ pr: ready }))).toEqual(["merge"])
+    for (const checkState of ["pending", "none", "unknown"])
+      expect(prActions(task({ pr: { ...ready, checkState } }))).toEqual([])
+    expect(prActions(task({ pr: { ...ready, checkState: "failing" } }))).toEqual(["fixCI"])
+    expect(prActions(task({ pr: { ...ready, mergeable: "UNKNOWN" } }))).toEqual([])
+    expect(prActions(task({ pr: { ...ready, reviewDecision: "REVIEW_REQUIRED" } }))).toEqual([])
+    expect(prActions(task({ pr: ready, prChipStale: true }))).toEqual([])
+    expect(prActions(task({ pr: ready, machine: { id: "m", label: "m" } }))).toEqual([])
+  })
+
+  test("a merged PR is settled only when nothing here came after it", () => {
+    const merged = pr({ lifecycle: "merged", headSha: "a" })
+    const at = (changes: object, over: Partial<TaskRow> = {}) =>
+      prSettled(task({ pr: merged, changes: { added: 0, deleted: 0, ...changes }, ...over }))
+    expect(at({ head: "a" })).toBe(true)
+    expect(at({ head: "b" })).toBe(false)
+    expect(at({ head: "a", added: 1 })).toBe(false)
+    expect(at({})).toBe(false)
+    expect(at({ head: "a" }, { extraRepoCount: 1 })).toBe(false)
+    expect(at({ head: "a" }, { pr: pr({ headSha: "a" }) })).toBe(false)
+  })
+
   test("a worktree task with no PR offers create; other kinds, remote and archived rows do not", () => {
     expect(prActions(task())).toEqual(["createPR"])
     expect(prActions(task({ kind: "dir" }))).toEqual([])

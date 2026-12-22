@@ -1,3 +1,17 @@
+import type { TaskPRStatus } from "./contracts.ts"
+
+export interface PrRead {
+  readonly pr: TaskPRStatus | null
+  readonly unread?: string
+}
+
+export interface LandPr {
+  readonly state: "open" | "merged" | "unread"
+  readonly number?: number
+  readonly newCommits?: number
+  readonly reason?: string
+}
+
 export interface LandOutlook {
   readonly conflicts?: readonly string[]
   readonly keeps?: { readonly why: "uncommitted" | "ignored" | "shared"; readonly files?: readonly string[] }
@@ -21,6 +35,7 @@ export interface LandPreflightResult extends LandOutlook {
   readonly dirtyFiles?: readonly string[]
   readonly baseDir: string
   readonly repos?: readonly LandRepoPreflight[]
+  readonly prs?: readonly LandPr[]
 }
 
 export interface LandResult {

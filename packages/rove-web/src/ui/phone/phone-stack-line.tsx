@@ -76,7 +76,7 @@ export function PhoneStackLine(props: {
       </div>
       {props.onLand && (
         <button type="button" className={`${LINK} text-primary`} onClick={props.onLand}>
-          {t("compare.landBottomPhone")}
+          {t("compare.landBottom")}
         </button>
       )}
     </nav>

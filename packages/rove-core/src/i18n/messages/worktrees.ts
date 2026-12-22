@@ -53,6 +53,12 @@ export const en = {
       'Merge "{branch}" into {landedOn} (commits: {commits})? This worktree stays: git ignores some files in it that exist nowhere else ({files}).',
     confirmKeepsShared:
       'Merge "{branch}" into {landedOn} (commits: {commits})? This worktree stays: another session still runs in it.',
+    prOpen: "PR #{number} is still open. This merges on this computer only and leaves the PR open.",
+    prMerged: "PR #{number} is already merged.",
+    prMergedSince: "PR #{number} is already merged. New commits here since then: {count}.",
+    prUnread: "GitHub did not answer, so this branch may already have a pull request.",
+    prUnreadNoGh: "The GitHub CLI (gh) is not installed, so this branch may already have a pull request.",
+    prUnreadAuth: "gh is not signed in to GitHub, so this branch may already have a pull request.",
     noTask: "This worktree isn't tracked as a Rove session — nothing to land.",
     conflict: "Land hit conflicts (merge aborted). Resolve by hand: {files}",
     conflictAhead:
@@ -137,6 +143,12 @@ export const zh: typeof en = {
     confirmKeepsIgnored:
       '把 "{branch}" 合入 {landedOn}（{commits} 个提交）？这个 worktree 会保留：里面有 git 忽略、别处没有的文件（{files}）。',
     confirmKeepsShared: '把 "{branch}" 合入 {landedOn}（{commits} 个提交）？这个 worktree 会保留：还有别的会话在用它。',
+    prOpen: "PR #{number} 还开着。这次只在本机合并，PR 不会关闭。",
+    prMerged: "PR #{number} 已合并。",
+    prMergedSince: "PR #{number} 已合并，这里还有 {count} 个新提交。",
+    prUnread: "GitHub 没有回应，这个分支可能已经有 PR。",
+    prUnreadNoGh: "没有安装 GitHub 命令行工具（gh），这个分支可能已经有 PR。",
+    prUnreadAuth: "gh 还没有登录 GitHub，这个分支可能已经有 PR。",
     noTask: "该 worktree 未作为 Rove 会话被跟踪——没有可合入的对象。",
     conflict: "合入遇到冲突（已中止）。请手动解决：{files}",
     conflictAhead: '"{branch}" 和 {landedOn} 改了同样的地方，现在还不能合入。什么都没有改动。冲突文件：{files}',

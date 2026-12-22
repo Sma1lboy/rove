@@ -12,11 +12,16 @@ The buttons above the file list, which **Diff** also shows when Files is closed,
 | Button | Shown when | What it does |
 |---|---|---|
 | **Commit** | There are uncommitted changes | Writes a prompt in the agent's input. You press Enter |
-| **Create PR** | There is no PR yet | Same |
+| **Create PR** | GitHub was asked and there is no PR yet | Same |
 | **Resolve conflicts** | The PR conflicts with its base | Same |
 | **Address comments** | A reviewer requested changes | Same. The prompt includes the open threads |
 | **Fix failing checks** | Checks are failing | Sends the agent the failing checks and their logs |
-| **Land into base branch** | There is no PR and the branch has commits to merge | Asks first, then [merges locally](WORKTREES-LAND.md) |
+| **Land into base branch** | GitHub was asked, there is no PR, and the branch has commits to merge | Asks first, then [merges locally](WORKTREES-LAND.md) |
+| **Merge PR** | The PR is open, every check passed, GitHub says it can merge, and no required review is missing | Asks first, then merges on GitHub |
 | **Archive** | The PR is merged | Hides the session |
+
+**Merge PR** names the pull request and its target branch, and merges the way the repository merges by default. Rove reads the PR again first. If it has new commits, or a check is no longer passing, nothing is merged and the dialog says so. The button does not show for a PR without checks, or for a session on another machine. Rove never turns on auto-merge, and it keeps the branch.
+
+While a session without a PR has **Files** or **Diff** open, Rove asks GitHub again every 30 seconds, so a PR the agent just opened shows up. If GitHub cannot be reached, **Create PR** and **Land** still show, and the land confirmation says a PR may exist.
 
 **Fix failing checks** sends right away from every place it appears. If the agent's input already holds text you have not sent, nothing is sent and your text stays as it is. Rove can read that input for Claude Code, Codex and Antigravity sessions on this machine.

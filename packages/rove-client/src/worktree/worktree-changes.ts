@@ -10,7 +10,9 @@ const ZERO: WorktreeChanges = { added: 0, deleted: 0 }
 
 export function sameWorktreeChanges(a: WorktreeChanges | null, b: WorktreeChanges | null): boolean {
   if (a === null || b === null) return a === b
-  return a.added === b.added && a.deleted === b.deleted && a.behind === b.behind && a.ahead === b.ahead
+  return (
+    a.added === b.added && a.deleted === b.deleted && a.behind === b.behind && a.ahead === b.ahead && a.head === b.head
+  )
 }
 
 export function pickPushedChanges(

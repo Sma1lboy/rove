@@ -1,4 +1,3 @@
-import { parsePorcelain } from "@sma1lboy/rove-client/worktree/worktree-changes.ts"
 import { getBot, listBots } from "@sma1lboy/rove-core/bots/store.ts"
 import { engineProtocolKey, engineResumeArgv, sessionProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { MAGPIE_ENGINE, magpieQuotaOverlay } from "@sma1lboy/rove-core/engine/core/magpie.ts"
@@ -54,7 +53,7 @@ import { CURRENT_VERSION, checkLatestVersion } from "@sma1lboy/rove-core/version
 import { logDaemonInfo } from "@sma1lboy/rove-daemon/daemon/infra/crash-log.ts"
 import type { DaemonRuntimeAdapter } from "@sma1lboy/rove-daemon/daemon/runtime/runtime.ts"
 import { gitBinary } from "@sma1lboy/rove-daemon/daemon/worktree/git-binary.ts"
-import { parseAheadBehind } from "@sma1lboy/rove-daemon/daemon/worktree/worktree-changes-collector.ts"
+import { parseAheadBehind, runGitStatus } from "@sma1lboy/rove-daemon/daemon/worktree/worktree-changes-collector.ts"
 import { descendantSnapshot } from "../engine/proc-descendants.ts"
 import { latestTranscriptMtime } from "../monitor/activity.ts"
 import { deriveTitleFromSession, deriveTitleFromSessionId } from "../monitor/auto-title.ts"
@@ -255,13 +254,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
   conversationTitle: (tab, vendor, rawTitle) => conversationTitle(tab as unknown as TerminalTab, vendor, rawTitle),
   createEngineTurnDetector: (vendor) => createEngineTurnDetector(sessionProtocol(vendor)),
   async runWorktreeStatus(worktreePath, signal, baseRef) {
-    const result = await spawnCapture(gitBinary(), ["status", "--porcelain=v1"], {
-      cwd: worktreePath,
-      env: readOnlyGitProcessEnv(),
-      signal,
-    })
-    if (result.status !== 0) throw new Error("git status failed")
-    const counts = parsePorcelain(result.stdout)
+    const counts = await runGitStatus(worktreePath, signal)
     const base = await resolveBaseRefCached(worktreePath, baseRef, signal)
     if (!base) return counts
     const drift = await driftCached(worktreePath, base, async () => {

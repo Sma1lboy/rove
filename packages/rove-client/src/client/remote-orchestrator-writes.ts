@@ -1,6 +1,5 @@
 import { botSessionArchived, botSessionRenamed } from "@sma1lboy/rove-core/bots/session.ts"
 import type { CIFailingCheck, CIFailingChecksRead } from "@sma1lboy/rove-core/github/ci-prompt.ts"
-import type { LandPreflight } from "@sma1lboy/rove-core/orchestrator/land-preflight.ts"
 import type { LandResult } from "@sma1lboy/rove-core/orchestrator/land.ts"
 import type { SpawnChildInput, SpawnChildResult } from "@sma1lboy/rove-core/orchestrator/spawn-child.ts"
 import type { WorktreeResidue } from "@sma1lboy/rove-core/orchestrator/worktree/manager-remove.ts"
@@ -14,6 +13,7 @@ import type {
   AutomationRun,
   AutomationRunStatus,
 } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import type { LandPreflightResult } from "@sma1lboy/rove-daemon/daemon/contracts/land-contracts.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { TeardownScope } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
 import type { RepoIssues } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
@@ -230,8 +230,9 @@ export const markAttentionReadOp = async (
     })
   ).updated
 
-export const landPreflightOp = async (client: RoveDaemonClient, id: TaskId | string): Promise<LandPreflight> =>
-  (await client.request<{ result: LandPreflight }>("task.landPreflight", { taskId: String(id) })).result
+export const landPreflightOp = async (client: RoveDaemonClient, id: TaskId | string): Promise<LandPreflightResult> =>
+  (await client.request<{ result: LandPreflightResult }>("task.landPreflight", { taskId: String(id), prs: true }))
+    .result
 
 export const landTaskOp = async (
   client: RoveDaemonClient,

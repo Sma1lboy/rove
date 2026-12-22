@@ -362,7 +362,10 @@ export function taskOps(deps: TaskOpsDeps = realDeps): OpTable {
         const id = taskId(a)
         if (api.machineOf?.(id) !== undefined)
           return api.verb<unknown>("land", [flag("task-id", id), flag("dry-run", "true")])
-        const res = await api.rpc<{ result: unknown }>("task.landPreflight", { taskId: id })
+        const res = await api.rpc<{ result: unknown }>("task.landPreflight", {
+          taskId: id,
+          ...(a.prs === true ? { prs: true } : {}),
+        })
         return res.result
       },
     },

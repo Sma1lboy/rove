@@ -1,4 +1,4 @@
-import { landFiles, landRefusalText } from "@sma1lboy/rove-core/lib/pure/land-refusal.ts"
+import { type LandPrNote, landFiles, landRefusalText } from "@sma1lboy/rove-core/lib/pure/land-refusal.ts"
 import { t } from "../../i18n/index.ts"
 import { tc } from "../../shell/tui-copy.ts"
 
@@ -13,6 +13,7 @@ export interface LandPreflight {
   readonly dirtyFiles?: readonly string[]
   readonly conflicts?: readonly string[]
   readonly repos?: readonly { readonly name: string; readonly status: string; readonly landedOn: string }[]
+  readonly prs?: readonly LandPrNote[]
   readonly keeps?: { readonly why: "uncommitted" | "ignored" | "shared"; readonly files?: readonly string[] }
 }
 
@@ -41,6 +42,20 @@ export function keptText(probe: LandPreflight, reason: string | undefined): stri
 
 export function landNext(probe: LandPreflight, branch: string): LandNext | null {
   const { landedOn } = probe
+  const merged = (probe.repos?.length ?? 0) > 1 ? undefined : probe.prs?.find((pr) => pr.newCommits === 0)
+  if (merged) {
+    const title = t("land.prMergedTitle")
+    const body = t("land.prMergedNothing", { number: merged.number ?? "?" })
+    const files =
+      probe.refusal === "EMPTY_BRANCH_DIRTY_WORKTREE"
+        ? probe.dirtyFiles
+        : probe.keeps?.why === "uncommitted"
+          ? probe.keeps.files
+          : undefined
+    if (!files) return { title, body, label: t("files.stripArchive"), step: "archive" }
+    const left = t("land.prMergedUncommitted", { files: landFiles(files) })
+    return { title, body: `${body}\n\n${left}`, label: t("files.stripCommit"), step: "commit" }
+  }
   if (probe.conflicts) {
     const ahead = tc("worktrees", "land.conflictAhead", { branch, landedOn, files: landFiles(probe.conflicts) })
     return {

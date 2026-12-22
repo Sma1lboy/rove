@@ -24,6 +24,8 @@ const LOG_TTL_MS = 60_000
 const MAX_CACHED = 24
 const LOG_LINES = 40
 const LOG_CHARS = 4000
+const PR_URL = /^https:\/\/[\w.-]+\/[\w.-]+\/[\w.-]+\/pull\/\d+$/
+const SHA = /^[0-9a-f]{40,64}$/
 const RUN_ID = /^\d{1,15}$/
 const RANK: Record<CheckState, number> = { fail: 0, pending: 1, pass: 2, skipped: 3 }
 
@@ -145,6 +147,26 @@ export function prChecksOps(deps: PrChecksDeps = realDeps): OpTable {
           },
           { fresh: a.fresh === true, shouldCache: (res) => res.outcome === "ok" },
         )
+      },
+    },
+
+    "pr.check": {
+      kind: "read",
+      destructive: false,
+      wraps: "rpc pr.check: asks GitHub now whether the session's branch has a pull request",
+      run: (a: Args, { api }: OpContext) => api.rpc("pr.check", { taskId: taskId(a) }),
+    },
+
+    "pr.merge": {
+      kind: "write",
+      destructive: true,
+      wraps: "rpc pr.merge: gh pr merge --match-head-commit, only while the head is the one named and checks pass",
+      async run(a: Args, { api }: OpContext) {
+        const url = optText(a, "url", 300) ?? ""
+        const headSha = optText(a, "headSha", 64) ?? ""
+        if (!PR_URL.test(url)) throw new BridgeError("BAD_ARGS", "url must be a pull request")
+        if (!SHA.test(headSha)) throw new BridgeError("BAD_ARGS", "headSha must be a commit")
+        return api.rpc("pr.merge", { taskId: taskId(a), url, headSha })
       },
     },
 

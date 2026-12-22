@@ -12,6 +12,7 @@ import { prefixHint } from "../keys/user-keys.ts"
 import type { AppModel } from "../model.ts"
 import { openChangeEngine } from "../new-session/engine-dialog.tsx"
 import { GuestShareDialog } from "../relay/guest-share-dialog.tsx"
+import { prSettled } from "../review/pr-strip.ts"
 import { openRetry } from "../sessions/retry.tsx"
 import { newChatHere, openScratchShell, openTab } from "../sessions/task-dialogs.tsx"
 import {
@@ -405,8 +406,8 @@ function gitAndTailMenuItems(model: AppModel, task: TaskRow, local: boolean): Me
         ),
     })
   }
-  if (task.kind === "task" && task.branch) {
-    items.push({ label: t("menu.land"), section: "git", run: () => void landFlow(model, task) })
+  if (task.kind === "task" && task.branch && !prSettled(task)) {
+    items.push({ label: tc("tasks", "menu.land"), section: "git", run: () => void landFlow(model, task) })
   }
   const copies: MenuItem[] = [{ label: t("menu.copyWhat.id"), run: () => void copy(task.id, t("menu.what.id")) }]
   if (task.branch)

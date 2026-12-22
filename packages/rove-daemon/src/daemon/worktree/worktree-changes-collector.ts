@@ -16,7 +16,9 @@ function isRemoteRepoKey(value: string): boolean {
 }
 
 function sameWorktreeChanges(a: WorktreeChanges, b: WorktreeChanges): boolean {
-  return a.added === b.added && a.deleted === b.deleted && a.behind === b.behind && a.ahead === b.ahead
+  return (
+    a.added === b.added && a.deleted === b.deleted && a.behind === b.behind && a.ahead === b.ahead && a.head === b.head
+  )
 }
 
 export const DEFAULT_WORKTREE_CHANGES_TICK_MS = 2_000
