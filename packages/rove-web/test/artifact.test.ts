@@ -1,14 +1,8 @@
 import { describe, expect, test } from "bun:test"
-import {
-  HTML_POLICY,
-  artifactKind,
-  blobType,
-  htmlDocument,
-  inlinePageImages,
-  pageImageRefs,
-  resolveImageRef,
-  textOf,
-} from "../src/artifacts/artifact.ts"
+import { createHash } from "node:crypto"
+import { HTML_POLICY, artifactKind, blobType, htmlDocument, textOf } from "../src/artifacts/artifact.ts"
+import { rereadEvery } from "../src/artifacts/live-reload.ts"
+import { notLoadedNames, pageSaid, resolveRef, svgIsLive, svgPage } from "../src/artifacts/page-bundle.ts"
 
 describe("artifact kinds", () => {
   test("the previewable types, by extension and whatever the case; nothing else", () => {
@@ -28,16 +22,23 @@ describe("artifact kinds", () => {
 
 describe("html preview document", () => {
   test("the policy comes before any content, after a doctype that must stay first", () => {
-    const withDoctype = htmlDocument("<!DOCTYPE html><html><script>x()</script></html>")
+    const withDoctype = htmlDocument("<!DOCTYPE html><html><script>x()</script></html>", undefined, HTML_POLICY)
     expect(withDoctype.startsWith('<!DOCTYPE html><meta http-equiv="Content-Security-Policy"')).toBe(true)
     expect(withDoctype.indexOf(HTML_POLICY)).toBeLessThan(withDoctype.indexOf("<script>"))
-    const bare = htmlDocument("<script>x()</script>")
+    const bare = htmlDocument("<script>x()</script>", undefined, HTML_POLICY)
     expect(bare.startsWith('<meta http-equiv="Content-Security-Policy"')).toBe(true)
   })
 
   test("the policy loads nothing from the network and allows no script", () => {
     expect(HTML_POLICY).toContain("default-src 'none'")
     expect(HTML_POLICY).not.toMatch(/script-src|https?:|\*/)
+  })
+
+  test("without scripts, tags that connect despite the policy are inert", () => {
+    const hints =
+      '<link rel=preconnect href=//x.test title=stylesheet><LINK/rel=dns-prefetch href=//y><iframe srcdoc="&lt;link>"></iframe>'
+    expect(htmlDocument(hints, "light", HTML_POLICY)).not.toMatch(/<(link|iframe)\b/i)
+    expect(htmlDocument("<linked-list>", "light", HTML_POLICY)).toContain("<linked-list>")
   })
 })
 
@@ -47,34 +48,52 @@ describe("file bytes", () => {
   })
 })
 
-describe("html preview images", () => {
-  const page = [
-    '<img src="01.jpg" alt="one">',
-    "<img alt='two' src='shots/02.png'>",
-    '<img src="gone.webp" alt="missing">',
-    '<img src="https://example.com/x.png" alt="remote">',
-    '<img src="../../etc/secret.png" alt="escape">',
-    '<img src="/abs.png"><img src="//host/x.png"><img src="data:image/png;base64,AA==">',
-    '<img data-src="lazy.png" src=bare.gif><img src="notes.txt">',
-  ].join("")
+test("a reference resolves beside its page and never above the worktree", () => {
+  expect(resolveRef("a/b/r.html", "../img/x%20y.svg?v=2#z")).toBe("a/img/x y.svg")
+  for (const ref of [
+    "../../x.png",
+    "%2e%2e/%2e%2e/x.png",
+    "/abs.png",
+    "//host/x.png",
+    "\\\\host\\x.js",
+    "file:///etc/x.js",
+  ])
+    expect(resolveRef("a/r.html", ref)).toBeNull()
+})
 
-  test("relative images resolve beside the page; remote, absolute, escaping and non-image refs do not", () => {
-    expect([...pageImageRefs(page, "out/report.html")]).toEqual([
-      ["01.jpg", "out/01.jpg"],
-      ["shots/02.png", "out/shots/02.png"],
-      ["gone.webp", "out/gone.webp"],
-      ["bare.gif", "out/bare.gif"],
-    ])
-    expect(resolveImageRef("a/b/r.html", "../img/x%20y.svg?v=2#z")).toBe("a/img/x y.svg")
-    expect(resolveImageRef("r.html", "../x.png")).toBeNull()
+describe("the page's frame", () => {
+  test("only known fields of the right type come through, and our own origin is dropped from names", () => {
+    expect(pageSaid({ rove: "widget", ready: true }, "http://h")).toBeNull()
+    expect(pageSaid("x", "http://h")).toBeNull()
+    expect(pageSaid({ rove: "page", scroll: "9", blocked: { a: 1 }, ready: 1 }, "http://h")).toEqual({
+      ready: false,
+      shown: false,
+      refused: false,
+      scroll: null,
+      blocked: null,
+    })
+    expect(pageSaid({ rove: "page", blocked: "http://h/data.json" }, "http://h")?.blocked).toBe("data.json")
+    expect(pageSaid({ rove: "page", blocked: "javascript:x" }, "http://h")?.blocked).toBeNull()
+    expect(pageSaid({ rove: "page", blocked: `https://${"x".repeat(900)}` }, "http://h")?.blocked?.length).toBe(200)
+    expect(notLoadedNames(["./a.css", "b.js"], ["a.css"])).toEqual(["a.css", "b.js"])
   })
 
-  test("only images that were read are swapped for data URLs; the rest keep src and alt", () => {
-    const url = "data:image/jpeg;base64,AA=="
-    const out = inlinePageImages(page, new Map([["01.jpg", url]]))
-    expect(out).toContain(`<img src="${url}" alt="one">`)
-    expect(out).toContain('<img src="gone.webp" alt="missing">')
-    expect(out).toContain('src="https://example.com/x.png"')
-    expect(HTML_POLICY).toContain("img-src data:")
+  test("the frame file allows exactly its own first script", async () => {
+    const frame = await Bun.file(new URL("../public/artifact-frame.html", import.meta.url)).text()
+    const guard = /id="guard">([\s\S]*?)<\/script>/.exec(frame)?.[1] ?? ""
+    expect(frame).toContain(`"sha256-${createHash("sha256").update(guard).digest("base64")}"`)
+  })
+
+  test("an SVG with scripts, handlers, hover or tooltips opens as a page; a drawing stays an image", () => {
+    expect(svgIsLive('<svg><rect onclick="x()"/></svg>')).toBe(true)
+    expect(svgIsLive("<svg><circle><title>9</title></circle></svg>")).toBe(true)
+    expect(svgIsLive('<svg><path d="M0 0"/></svg>')).toBe(false)
+    expect(svgPage('<?xml version="1.0"?><!DOCTYPE svg [<!ENTITY a "b">]><svg/>')).toEndWith("</style><svg/>")
+  })
+
+  test("a larger page is read again less often", () => {
+    expect(rereadEvery(10, 1)).toBe(2_000)
+    expect(rereadEvery(5 * 1024 * 1024, 1)).toBeGreaterThan(60_000)
+    expect(rereadEvery(10, 60)).toBe(12_000)
   })
 })

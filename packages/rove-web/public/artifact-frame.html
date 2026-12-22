@@ -1,0 +1,212 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline' data:; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; visibility: hidden; color-scheme: inherit; }
+iframe.on { visibility: visible; }
+</style>
+</head>
+<body>
+<script type="text/plain" id="guard">
+"use strict";
+(() => {
+  const { apply } = Reflect
+  const { defineProperty, defineProperties, getOwnPropertyNames } = Object
+  const { parent } = window
+  const say = (data) => parent.postMessage({ rove: "page", ...data }, "*")
+  const seed = document.getElementById("rove-page")
+  const { html, scroll } = JSON.parse(seed.textContent)
+  seed.remove()
+  document.currentScript.remove()
+
+  for (const name of getOwnPropertyNames(window)) if (/^(webkit|moz)?RTC/.test(name)) delete window[name]
+  if ("RTCPeerConnection" in window || "webkitRTCPeerConnection" in window || !window.trustedTypes) return say({ refused: true })
+
+  const fixed = (re) => defineProperties(re, { exec: { value: re.exec }, flags: { value: re.flags } })
+  const swap = RegExp.prototype[Symbol.replace]
+  const test = RegExp.prototype.test
+  const TAG = fixed(/<(?:[^\s<>\/:]*:)?(?:link|iframe|frame|frameset|object|embed|portal|fencedframe)(?![a-z0-9-])/gi)
+  const NAME = fixed(/^(?:[^:]*:)?(?:link|iframe|frame|frameset|object|embed|portal|fencedframe)$/i)
+  const OPEN_TAIL = fixed(/<[a-z]*$/i)
+  const clean = (text) => apply(swap, TAG, [`${text}`, "<rove-off"])
+  const named = (name) => (apply(test, NAME, [name]) ? "rove-off" : name)
+  try {
+    trustedTypes.createPolicy("default", { createHTML: clean, createScript: (text) => text, createScriptURL: (url) => url })
+  } catch {
+    return say({ refused: true })
+  }
+
+  const ownPolicy = (name, rules = {}) => {
+    const made = (rule) => (...args) => `${rule ? rule(...args) : args[0]}`
+    return { name, createHTML: made(rules.createHTML), createScript: made(rules.createScript), createScriptURL: made(rules.createScriptURL) }
+  }
+  defineProperty(TrustedTypePolicyFactory.prototype, "createPolicy", { value: ownPolicy, writable: true, configurable: true })
+  class Store {
+    getItem(key) {
+      return Object.hasOwn(this, key) ? this[key] : null
+    }
+    setItem(key, value) {
+      this[key] = `${value}`
+    }
+    removeItem(key) {
+      delete this[key]
+    }
+    clear() {
+      for (const key of Object.keys(this)) delete this[key]
+    }
+    key(at) {
+      return Object.keys(this)[at] ?? null
+    }
+    get length() {
+      return Object.keys(this).length
+    }
+  }
+  for (const name of ["localStorage", "sessionStorage"]) defineProperty(window, name, { value: new Store(), configurable: true })
+  defineProperty(document, "cookie", { value: "", writable: true, configurable: true })
+
+  const wrap = (owner, name, make) => {
+    const native = owner?.prototype[name]
+    if (native) defineProperty(owner.prototype, name, { value: make(native), writable: true, configurable: true })
+  }
+  wrap(Document, "createElement", (native) => function createElement(name, options) {
+    return apply(native, this, [named(`${name}`), options])
+  })
+  wrap(Document, "createElementNS", (native) => function createElementNS(space, name, options) {
+    return apply(native, this, [space, named(`${name}`), options])
+  })
+  wrap(DOMImplementation, "createDocument", (native) => function createDocument(space, name, type = null) {
+    return apply(native, this, [space, name ? named(`${name}`) : name, type])
+  })
+  wrap(Document, "execCommand", (native) => function execCommand(command, ui, value) {
+    return apply(native, this, [`${command}`, ui, clean(value ?? "")])
+  })
+  const byTag = Document.prototype.getElementsByTagNameNS
+  const count = Object.getOwnPropertyDescriptor(HTMLCollection.prototype, "length").get
+  const FOREIGN = ["link", "iframe", "frame", "frameset", "object", "embed"]
+  wrap(DOMParser, "parseFromString", (native) => function parseFromString(text, type) {
+    const doc = apply(native, this, [`${text}`, `${type}`])
+    for (let i = 0; i < FOREIGN.length; i++)
+      if (apply(count, apply(byTag, doc, ["http://www.w3.org/1999/xhtml", FOREIGN[i]]), [])) throw new TypeError("not available in a preview")
+    return doc
+  })
+  const write = Document.prototype.write
+  const put = (doc, text) => apply(write, doc, [apply(test, OPEN_TAIL, [text]) ? `${text} ` : text])
+  const joined = (parts) => {
+    let text = ""
+    for (let i = 0; i < parts.length; i++) text += `${parts[i]}`
+    return clean(text)
+  }
+  wrap(Document, "write", () => function write(...parts) {
+    put(this, joined(parts))
+  })
+  wrap(Document, "writeln", () => function writeln(...parts) {
+    put(this, `${joined(parts)}\n`)
+  })
+  const JS = /^(|module|(text|application)\/(x-)?(java|ecma)script)$/i
+  const external = (script, code) =>
+    script.setAttribute(script.namespaceURI.endsWith("svg") ? "href" : "src", URL.createObjectURL(new Blob([code], { type: "text/javascript" })))
+  const runnable = (node) => {
+    if (node instanceof HTMLScriptElement && !node.src && node.text && JS.test(node.type)) external(node, node.text)
+  }
+  for (const [owner, names] of [
+    [Node, ["appendChild", "insertBefore", "replaceChild"]],
+    [Element, ["append", "prepend", "before", "after", "replaceWith"]],
+    [DocumentFragment, ["append", "prepend"]],
+  ])
+    for (const name of names)
+      wrap(owner, name, (native) => ({ [name](...nodes) {
+        if (this.isConnected) nodes.forEach(runnable)
+        return apply(native, this, nodes)
+      } })[name])
+  const KEPT = /^(innerHTML|outerHTML|insertAdjacentHTML|getHTML|setHTMLUnsafe|parseHTMLUnsafe)$/
+  for (const owner of [Element.prototype, ShadowRoot.prototype, Document.prototype, Document, Range.prototype])
+    for (const name of getOwnPropertyNames(owner)) if (/HTML/.test(name) && !KEPT.test(name)) delete owner[name]
+  delete window.XSLTProcessor
+  for (const name of ["Link", "IFrame", "Frame", "FrameSet", "Object", "Embed", "FencedFrame", "Portal"])
+    if (`HTML${name}Element` in window) defineProperty(window, `HTML${name}Element`, { value: class {}, writable: true, configurable: true })
+
+  document.addEventListener("securitypolicyviolation", (event) => {
+    if (/^(https?|wss?):/.test(event.blockedURI)) say({ blocked: event.blockedURI })
+  })
+  addEventListener("scroll", () => say({ scroll: Math.round(scrollY) }), { passive: true })
+  addEventListener("click", (event) => {
+    const link = event.target.closest?.("a")
+    const href = link?.getAttribute("href") ?? link?.getAttribute("xlink:href")
+    if (!href || event.defaultPrevented) return
+    event.preventDefault()
+    if (!href.startsWith("#")) return say({ blocked: `${link.href?.baseVal ?? link.href ?? href}` })
+    const target = href === "#" ? null : document.getElementById(decodeURIComponent(href.slice(1)))
+    if (target && location.hash === href) target.scrollIntoView()
+    else if (href === "#") scrollTo(0, 0)
+    else location.hash = href
+  })
+  const back = () => scroll && scrollTo(0, scroll)
+  document.addEventListener("DOMContentLoaded", back)
+  addEventListener("load", back)
+  new MutationObserver((changes) => {
+    for (const { addedNodes } of changes)
+      for (const node of addedNodes)
+        if (node.nodeType === 1)
+          for (const el of [node, ...node.querySelectorAll("*")])
+            for (const { name, value } of el.attributes)
+              if (name.startsWith("on") && el[name] === null) el[name] = new Function("event", `with(document)with(this.form??{})with(this){${value}\n}`)
+  }).observe(document, { childList: true, subtree: true })
+
+  const page = new DOMParser().parseFromString(html, "text/html")
+  for (const script of page.querySelectorAll("script")) {
+    if (!JS.test(script.getAttribute("type") ?? "")) continue
+    const from = ["src", "href", "xlink:href"].map((name) => script.getAttribute(name)).find((ref) => ref !== null)
+    if (from === undefined) external(script, script.textContent)
+    else if (from.startsWith("data:")) {
+      const body = from.slice(from.indexOf(",") + 1)
+      const packed = /^data:[^,]*;base64,/.test(from)
+      external(script, packed ? Uint8Array.from(atob(body), (c) => c.charCodeAt(0)) : decodeURIComponent(body))
+    }
+    if (from === undefined) script.textContent = ""
+  }
+  apply(write, document, [clean(page.documentElement.outerHTML)])
+})()
+</script>
+<script>
+"use strict"
+const GUARD = document.getElementById("guard").textContent
+const GUARD_HASH = "sha256-CIvdYg49jm2yZJBBy458ts5tPvtEEBWxJxcnxKOGIbk="
+const POLICY = `script-src '${GUARD_HASH}' 'unsafe-eval' blob:; require-trusted-types-for 'script'; trusted-types default`
+let inner = null
+
+function show({ html, scroll, scheme }) {
+  document.documentElement.style.colorScheme = scheme === "dark" ? "dark" : "light"
+  const seed = JSON.stringify({ html: String(html), scroll: Number(scroll) || 0 }).replaceAll("<", "\\u003c")
+  const frame = document.createElement("iframe")
+  frame.setAttribute("sandbox", "allow-scripts")
+  frame.referrerPolicy = "no-referrer"
+  frame.srcdoc = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${POLICY}"><meta http-equiv="x-dns-prefetch-control" content="off"><script type="application/json" id="rove-page">${seed}<\/script><script>${GUARD}<\/script>`
+  frame.onload = () => {
+    if (inner !== frame) return
+    for (const old of document.querySelectorAll("iframe")) if (old !== frame) old.remove()
+    frame.className = "on"
+    parent.postMessage({ rove: "page", shown: true }, "*")
+  }
+  inner = frame
+  document.body.append(frame)
+}
+
+function pass({ scroll, blocked, refused }) {
+  if (typeof scroll === "number") parent.postMessage({ rove: "page", scroll }, "*")
+  if (typeof blocked === "string") parent.postMessage({ rove: "page", blocked: blocked.slice(0, 500) }, "*")
+  if (refused === true) parent.postMessage({ rove: "page", refused }, "*")
+}
+
+addEventListener("message", (event) => {
+  const data = event.data
+  if (!data || data.rove !== "page" || self.origin !== "null") return
+  if (event.source === parent) show(data)
+  else if (inner && event.source === inner.contentWindow) pass(data)
+})
+if (self.origin === "null") parent.postMessage({ rove: "page", ready: true }, "*")
+</script>
+</body>
+</html>

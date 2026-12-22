@@ -22,9 +22,12 @@ const csp = (relay?: string): string => {
   return `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src ${connect}; worker-src 'self' blob:; frame-src https: http://localhost:* http://127.0.0.1:* 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`
 }
 
-export const WIDGET_FRAME_PATH = "/widget-frame.html"
-export const WIDGET_FRAME_CSP =
-  "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+const FRAME_CSP: Readonly<Record<string, string>> = {
+  "/widget-frame.html":
+    "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+  "/artifact-frame.html":
+    "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline' data:; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+}
 
 const COMPRESSIBLE = new Set([".html", ".js", ".mjs", ".css", ".json", ".svg", ".map", ".txt", ".wasm", ".webmanifest"])
 
@@ -279,7 +282,7 @@ export async function serveWebFile(web: WebRoot, req: Request, relay?: string): 
       ? BASE_HEADERS
       : {
           ...BASE_HEADERS,
-          "Content-Security-Policy": isFile && pathname === WIDGET_FRAME_PATH ? WIDGET_FRAME_CSP : csp(relay),
+          "Content-Security-Policy": (isFile && FRAME_CSP[pathname]) || csp(relay),
         }
 
   const cached = assets.get(path)

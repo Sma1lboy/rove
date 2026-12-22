@@ -173,7 +173,13 @@ export function webAlignJobs(touched, job, bun, harness) {
     )
   )
     jobs.push(job("web rail drag", [chromium, bun(["e2e/web-rail-drag.ts"], harness)]))
-  if (touched.some((f) => /widget-(frame|sandbox|card)|rove-bridge\/src\/web-static/.test(f)))
+  if (touched.some((f) => /widget-(frame|sandbox|card)|lib\/sandbox-frame|rove-bridge\/src\/transport\/web-static/.test(f)))
     jobs.push(job("widget sandbox", [chromium, bun(["e2e/widget-sandbox.ts"], harness)]))
+  if (
+    touched.some((f) =>
+      /artifact-(frame|sandbox)|artifacts\/page-|lib\/sandbox-frame|rove-bridge\/src\/transport\/web-static/.test(f),
+    )
+  )
+    jobs.push(job("artifact sandbox", [chromium, bun(["e2e/artifact-sandbox.ts"], harness)]))
   return jobs
 }

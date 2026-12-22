@@ -51,6 +51,17 @@ describe("readPreviewFile", () => {
     expect(await refused("linkdir/secret.md")).toBe("BAD_ARGS")
   })
 
+  it("reads the css, js and fonts a page uses, with the same confinement", async () => {
+    writeFileSync(join(tree, "docs", "app.js"), "go()")
+    expect((await readPreviewFile(tree, "docs/app.js")).mime).toBe("text/javascript")
+    writeFileSync(join(outside, "secret.js"), "secret")
+    symlinkSync(join(outside, "secret.js"), join(tree, "link.js"))
+    writeFileSync(join(tree, ".env"), "KEY=1")
+    symlinkSync(join(tree, ".env"), join(tree, "env.js"))
+    expect(await refused("link.js")).toBe("BAD_ARGS")
+    expect(await refused("env.js")).toBe("NOT_PREVIEWABLE")
+  })
+
   it("follows a symlink that stays inside, typed by its target", async () => {
     symlinkSync(join(tree, "docs", "report.md"), join(tree, "alias.png"))
     const file = await readPreviewFile(tree, "alias.png")

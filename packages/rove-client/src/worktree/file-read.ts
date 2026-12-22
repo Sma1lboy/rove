@@ -17,6 +17,13 @@ const MIME: Readonly<Record<string, string>> = {
   gif: "image/gif",
   webp: "image/webp",
   pdf: "application/pdf",
+  css: "text/css",
+  js: "text/javascript",
+  mjs: "text/javascript",
+  woff: "font/woff",
+  woff2: "font/woff2",
+  ttf: "font/ttf",
+  otf: "font/otf",
 }
 
 export interface PreviewFile {
@@ -45,9 +52,13 @@ export async function readPreviewFile(worktreePath: string, rel: string): Promis
   }
   const mime = MIME[extname(real).slice(1).toLowerCase()]
   if (!mime) {
-    throw new ApiError("only markdown, HTML, SVG, images and PDFs preview", "NOT_PREVIEWABLE", {
-      hint: "read other files through the Files pane's diff or code view",
-    })
+    throw new ApiError(
+      "only markdown, HTML, SVG, images, PDFs and the CSS, JS and fonts a page uses preview",
+      "NOT_PREVIEWABLE",
+      {
+        hint: "read other files through the Files pane's diff or code view",
+      },
+    )
   }
   const file = await open(real, "r")
   try {

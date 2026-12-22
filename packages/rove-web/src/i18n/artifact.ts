@@ -7,6 +7,8 @@ export const en = {
     notPreviewable: "This file cannot be previewed.",
     gone: "The file is gone.",
     failed: "Could not read the file: {error}",
+    notLoaded: "Could not load {files}; previews have no network access.",
+    scriptsOff: "Scripts are off: this browser or connection cannot run the page safely.",
   },
   artifactNotes: {
     title: "Notes",
@@ -38,6 +40,8 @@ export const zh: typeof en = {
     notPreviewable: "这个文件无法预览。",
     gone: "文件已不存在。",
     failed: "无法读取文件：{error}",
+    notLoaded: "未能加载 {files}；预览不联网。",
+    scriptsOff: "页面脚本已关闭：当前浏览器或连接无法安全运行它。",
   },
   artifactNotes: {
     title: "批注",
