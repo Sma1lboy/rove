@@ -286,6 +286,7 @@ export interface DaemonOrchestrator extends CheckpointOrchestrator {
   setParent(id: string, parentId: string | null, replyTab?: string): Promise<ReparentResult>
   setArchived(id: string, archived: boolean): Promise<void>
   promoteChildren(id: string): Promise<void>
+  adoptChildren(id: string, childIds: readonly string[]): Promise<void>
   setRequireReport(id: string, required: boolean): Promise<void>
   setWorktreeOnly(id: string, on: boolean): Promise<void>
   moveTask(id: string, delta: -1 | 1): Promise<void>

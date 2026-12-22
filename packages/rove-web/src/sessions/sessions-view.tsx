@@ -11,6 +11,7 @@ import { t } from "../i18n/index.ts"
 import type { Hit } from "../lib/search-hits.ts"
 import type { AppModel } from "../model.ts"
 import { projectLabel, repoKey, usePageKeys } from "../mods/pages-kit.ts"
+import { sessionRowMenu } from "../rail/rail-row-handlers.ts"
 import { BotUnread } from "../rail/rail-row.tsx"
 import { isNoProject } from "../rail/rail.ts"
 import { taskMenu } from "../rail/row-actions.tsx"
@@ -195,8 +196,8 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
   const now = Date.now()
   const search = (
     <ToolbarSearch
-      className="min-w-0 w-60 narrow:w-full"
-      size={phone ? "form" : "toolbar"}
+      className={`min-w-0 w-60 ${picked ? "narrow:flex-1" : "narrow:w-full"}`}
+      size={phone && !picked ? "form" : "toolbar"}
       label={t("menu.archiveSearch")}
       placeholder={t("menu.searchSessions")}
       value={query}
@@ -233,7 +234,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
           onChange={flip}
         />
         <div className="flex min-w-0 flex-wrap items-center gap-2 narrow:w-full">
-          {!phone && search}
+          {(!phone || picked) && search}
           {!picked && tab === "active" && idle.length > 0 && (
             <Button size="lg" className="gap-1.5" onClick={() => pick(idle)}>
               <Icon name="archive" />
@@ -326,7 +327,12 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
                 onClick={() => open(task.id)}
                 onContextMenu={(e) => {
                   setCursor(index)
-                  openMenu(e, tuckRare(taskMenu(model, task, null), t("menu.more")))
+                  openMenu(
+                    e,
+                    phone && !isBot(task)
+                      ? sessionRowMenu(model, task, undefined, () => {}, true)
+                      : tuckRare(taskMenu(model, task, null), t("menu.more")),
+                  )
                 }}
               >
                 <span className={PG_ROW_LINE} title={task.label}>
@@ -382,7 +388,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
           ))}
         </section>
       )}
-      {phone && <div className={PHONE_FLOAT_SEARCH}>{search}</div>}
+      {phone && !picked && <div className={PHONE_FLOAT_SEARCH}>{search}</div>}
     </Page>
   )
 }

@@ -116,11 +116,23 @@ async function runArchiveTask(
   await archiveTaskAction(
     {
       orchestrator,
-      confirmBusy: (title) =>
+      preflight: (taskId) => orchestrator.archivePreflight(taskId),
+      confirmLost: (title, lost) =>
+        DialogConfirm.show(
+          dialog,
+          t("tasks.archive.lostTitle", { title }),
+          t("tasks.archive.lostBody", { titles: lost.join(", ") }),
+          t("common.cancel"),
+          t("tasks.menu.archive"),
+        ).then((ok: unknown) => ok === true),
+      confirmBusy: (title, lost) =>
         DialogConfirm.show(
           dialog,
           t("tasks.archive.busyTitle"),
-          t("tasks.archive.busyBody", { title }),
+          [
+            t("tasks.archive.busyBody", { title }),
+            ...(lost.length > 0 ? [t("tasks.archive.lostBody", { titles: lost.join(", ") })] : []),
+          ].join("\n\n"),
           t("common.cancel"),
           t("tasks.archive.busyConfirm"),
         ).then((ok: unknown) => ok === true),

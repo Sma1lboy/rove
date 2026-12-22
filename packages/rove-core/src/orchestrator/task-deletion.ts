@@ -28,6 +28,7 @@ function isLeaving(task: Task): boolean {
 
 export class TaskDeletionCoordinator {
   private readonly pathLocks = new Map<string, Promise<void>>()
+  private readonly promotedFrom = new Map<string, Task>()
 
   constructor(
     private readonly store: TaskIndexStore,
@@ -252,7 +253,22 @@ export class TaskDeletionCoordinator {
 
   async promoteChildrenOf(id: TaskId | string): Promise<void> {
     const task = this.store.get(id)
-    if (task) await this.promoteChildren(task)
+    if (!task) return
+    for (const child of this.store.list()) if (child.parentTaskId === task.id) this.promotedFrom.set(child.id, child)
+    await this.promoteChildren(task)
+  }
+
+  async adoptChildren(id: TaskId | string, childIds: readonly string[]): Promise<void> {
+    const parent = this.store.get(id)
+    if (!parent) return
+    for (const childId of childIds) {
+      const child = this.store.get(childId)
+      const was = this.promotedFrom.get(childId)
+      if (!child || child.deletion || was?.parentTaskId !== parent.id) continue
+      this.promotedFrom.delete(childId)
+      if (child.parentTaskId === parent.parentTaskId && child.repo === was.repo)
+        await this.store.update(child.id, { parentTaskId: parent.id, noProject: was.noProject })
+    }
   }
 
   private async promoteChildren(deleted: Task): Promise<void> {

@@ -77,6 +77,8 @@ export const ARCHIVE_HANDLERS: readonly DaemonRequestHandler[] = [
       const ids = withOwnedCheckouts(before, promote ? [taskId] : subtreeIds(before, taskId)).filter(
         (id) => !only || only.has(id),
       )
+      const adopt = archived || payload.adopt === undefined ? [] : stringList(payload.adopt, "adopt")
+      const promoted = promote ? before.filter((row) => row.parentTaskId === taskId).map((row) => row.id as string) : []
       const stateOf = new Map(before.map((row) => [row.id as string, row.archived]))
       const changed = ids.filter((id) => stateOf.get(id) !== archived)
       if (archived && optionalBoolean(payload, "force") !== true) {
@@ -90,6 +92,7 @@ export const ARCHIVE_HANDLERS: readonly DaemonRequestHandler[] = [
       }
       if (promote) await ctx.orch.promoteChildren(taskId)
       for (const id of ids) await ctx.orch.setArchived(id, archived)
+      if (adopt.length > 0) await ctx.orch.adoptChildren(taskId, adopt)
       if (archived) {
         const tasks = ctx.orch.listTasks()
         const leaving = new Set(ids)
@@ -100,7 +103,7 @@ export const ARCHIVE_HANDLERS: readonly DaemonRequestHandler[] = [
         }
       }
       ctx.inbox.publish()
-      return { archived: ids, changed }
+      return { archived: ids, changed, ...(promoted.length > 0 ? { promoted } : {}) }
     },
   },
 ]

@@ -19,8 +19,16 @@ async function archive(args: Args, ctx: OpContext): Promise<unknown> {
   if (archived && optBool(args, "force")) argv.push(flag("force", "true"))
   if (archived && optBool(args, "promote")) argv.push(flag("promote-children", "true"))
   if (!archived && args.only !== undefined) argv.push(flag("only", taskIds(args, "only").join(",")))
-  const res = await ctx.api.verb<{ ids?: string[]; changed?: string[] }>(archived ? "archive" : "unarchive", argv)
-  return { ids: res.ids ?? [], ...(res.changed ? { changed: res.changed } : {}) }
+  if (!archived && args.adopt !== undefined) argv.push(flag("adopt", taskIds(args, "adopt").join(",")))
+  const res = await ctx.api.verb<{ ids?: string[]; changed?: string[]; promoted?: string[] }>(
+    archived ? "archive" : "unarchive",
+    argv,
+  )
+  return {
+    ids: res.ids ?? [],
+    ...(res.changed ? { changed: res.changed } : {}),
+    ...(res.promoted ? { promoted: res.promoted } : {}),
+  }
 }
 
 type Preflight = { readonly tasks: readonly ArchivePreflightRow[] }
@@ -41,7 +49,7 @@ export const ARCHIVE_OPS: OpTable = {
   "task.archive": {
     kind: "write",
     destructive: false,
-    wraps: "verb archive|unarchive --task-id [--force] [--promote-children] [--only]",
+    wraps: "verb archive|unarchive --task-id [--force] [--promote-children] [--only] [--adopt]",
     run: archive,
   },
   "task.archivePreflight": {

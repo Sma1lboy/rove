@@ -61,10 +61,26 @@ describe("task.archive", () => {
     await expect(dispatch("task.archive", { taskId: "p", archived: true, promote: true }, ctx)).resolves.toEqual({
       archived: ["p"],
       changed: ["p"],
+      promoted: ["c"],
     })
     expect(promoted).toEqual(["p"])
     expect(calls).toEqual([["p", true]])
     expect(stopped).toEqual(["p"])
+  })
+
+  it("undoing a promote restores the task first, then puts the named children back", async () => {
+    const { ctx, calls } = archiveCtx()
+    const orch = {
+      ...ctx.orch,
+      adoptChildren: async (id: string, ids: readonly string[]) => {
+        calls.push([`${id}<${ids.join()}`, true])
+      },
+    } as typeof ctx.orch
+    await dispatch("task.archive", { taskId: "p", archived: false, only: ["p"], adopt: ["c"] }, { ...ctx, orch })
+    expect(calls).toEqual([
+      ["p", false],
+      ["p<c", true],
+    ])
   })
 
   it("takes along a bare checkout the task cut, which has no row to archive it from", async () => {

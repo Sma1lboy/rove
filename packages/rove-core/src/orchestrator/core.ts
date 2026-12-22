@@ -260,6 +260,8 @@ export class Orchestrator {
     this.editor.setParent(id, parentId, replyTab)
   setArchived = (id: TaskId | string, archived: boolean): Promise<void> => this.editor.setArchived(id, archived)
   promoteChildren = (id: TaskId | string): Promise<void> => this.deletions.promoteChildrenOf(id)
+  adoptChildren = (id: TaskId | string, childIds: readonly string[]): Promise<void> =>
+    this.deletions.adoptChildren(id, childIds)
   setWorktreeOnly = (id: TaskId | string, on: boolean): Promise<void> => this.editor.setWorktreeOnly(id, on)
   setRequireReport = (id: TaskId | string, required: boolean): Promise<void> =>
     this.editor.setRequireReport(id, required)

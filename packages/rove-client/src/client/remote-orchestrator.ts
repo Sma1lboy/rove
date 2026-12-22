@@ -310,6 +310,7 @@ export class RemoteOrchestrator {
   readonly setCommand = this.bind(writes.setCommandOp)
   readonly setPinned = this.bind(writes.setPinnedOp)
   readonly archiveTask = this.bind(writes.archiveTaskOp)
+  readonly archivePreflight = this.bind(writes.archivePreflightOp)
   readonly moveTask = this.bind(writes.moveTaskOp)
   readonly moveProject = this.bind(writes.moveProjectOp)
   readonly setStatus = this.bind(writes.setStatusOp)

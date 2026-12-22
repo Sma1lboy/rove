@@ -359,6 +359,8 @@ describe("task.archive", () => {
     expect(restored.calls.at(-1)).toEqual({ verb: "unarchive", argv: [`--task-id=${T}`] })
     const undone = await run("task.archive", { taskId: T, archived: false, only: [T, "c"] }, { unarchive: {} })
     expect(undone.calls.at(-1)).toEqual({ verb: "unarchive", argv: [`--task-id=${T}`, `--only=${T},c`] })
+    const adopted = await run("task.archive", { taskId: T, archived: false, adopt: ["c"] }, { unarchive: {} })
+    expect(adopted.calls.at(-1)).toEqual({ verb: "unarchive", argv: [`--task-id=${T}`, "--adopt=c"] })
   })
 
   test.each([["TASK_BUSY: an engine is still working or waiting on you in t1", "TASK_BUSY"]])(

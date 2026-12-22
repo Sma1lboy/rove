@@ -118,6 +118,17 @@ test("undoing an archive lists only the rows it took, not a child archived earli
   expect(edited.archived?.map((task) => task.id)).toEqual(["old"])
 })
 
+test("undoing an archive that kept the children puts them back under their parent", async () => {
+  const { archiveEdit } = await import("../src/lib/optimistic.ts")
+  const payload = { tasks: [{ id: "B" }, { id: "C" }], archived: [{ id: "A" }], attention: [] } as never
+  const edited = archiveEdit("A", false, false, ["A"], ["B"])(payload)
+  expect(edited.tasks.map((task) => [task.id, task.parentTaskId])).toEqual([
+    ["B", "A"],
+    ["C", undefined],
+    ["A", undefined],
+  ])
+})
+
 test("a closed tab leaves the strip on the click, and comes back if the close was refused", async () => {
   const { model, calls, timers } = modelHarness()
   calls[0].resolve({ tasks: [{ id: "A" }], attention: [] })

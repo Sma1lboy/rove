@@ -25,6 +25,7 @@ export function usePhoneBar(spec: PhoneBarSpec | null): void {
 const BAR_LIFT = "pb-[max(8px,calc(12px_-_env(safe-area-inset-bottom)))]"
 export const PHONE_ACTION_ROW = `flex flex-none px-3 pt-2 ${BAR_LIFT}`
 
+const COVER_GAP = "before:absolute before:inset-x-0 before:top-6 before:bottom-0 before:bg-background"
 const SINK = "duration-180 ease-snap motion-reduce:transition-none"
 const FADE_OUT_MS = 80
 const FADE_IN_MS = 120
@@ -106,7 +107,7 @@ export function PhoneBarHost({ show }: { show: boolean }) {
   const onPress = drawn.wide?.onClick ?? drawn.action?.onClick
   return (
     <div
-      className={`pointer-events-none absolute inset-x-0 bottom-0 z-2 col-1 row-1 flex items-end gap-2 px-4 ${BAR_LIFT} transition-[translate,opacity] ${SINK} ${want ? "" : "translate-y-4 opacity-0"}`}
+      className={`pointer-events-none absolute inset-x-0 bottom-0 z-2 col-1 row-1 flex items-end gap-2 px-4 ${BAR_LIFT} transition-[translate,opacity] ${SINK} ${accent ? COVER_GAP : ""} ${want ? "" : "translate-y-4 opacity-0"}`}
       ref={bar}
       inert={!want}
       data-bottom-bar

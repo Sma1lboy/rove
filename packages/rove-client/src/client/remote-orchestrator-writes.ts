@@ -7,6 +7,7 @@ import type { StoredFieldNote } from "@sma1lboy/rove-core/state/issues/field-not
 import type { Task, TaskId, TaskStatus, VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import type { AdoptableWorktree, WorktreeProject } from "@sma1lboy/rove-core/types/worktree.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import type { ArchivePreflightRow } from "@sma1lboy/rove-daemon/daemon/contracts/archive-contracts.ts"
 import type { TaskDeleteOptions } from "@sma1lboy/rove-daemon/daemon/contracts/child-contracts.ts"
 import type {
   Automation,
@@ -124,23 +125,35 @@ export const setCommandOp = (
 export const setPinnedOp = (client: RoveDaemonClient, id: TaskId | string, pinned?: boolean): Promise<void> =>
   taskReq(client, "task.pin", id, { pinned })
 
+export interface ArchiveResult {
+  readonly changed?: readonly string[]
+  readonly promoted?: readonly string[]
+}
+
+export const archivePreflightOp = async (
+  client: RoveDaemonClient,
+  id: TaskId | string,
+): Promise<readonly ArchivePreflightRow[]> =>
+  (await client.request<{ tasks: ArchivePreflightRow[] }>("task.archivePreflight", { taskIds: [String(id)] })).tasks
+
 export const archiveTaskOp = async (
   client: RoveDaemonClient,
   id: TaskId | string,
   archived: boolean,
   force?: boolean,
   promote?: boolean,
-  only?: readonly string[],
-): Promise<{ readonly changed?: readonly string[] }> => {
-  const res = await client.request<{ changed?: string[] }>("task.archive", {
+  back?: ArchiveResult,
+): Promise<ArchiveResult> => {
+  const res = await client.request<ArchiveResult>("task.archive", {
     taskId: String(id),
     archived,
     force,
     promote,
-    ...(only ? { only } : {}),
+    ...(back?.changed ? { only: back.changed } : {}),
+    ...(back?.promoted ? { adopt: back.promoted } : {}),
   })
   await botSessionArchived(client, String(id), archived)
-  return { ...(res?.changed ? { changed: res.changed } : {}) }
+  return res ?? {}
 }
 
 export const moveTaskOp = (client: RoveDaemonClient, id: TaskId | string, delta: -1 | 1): Promise<void> =>
