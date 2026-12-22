@@ -6,7 +6,7 @@ import { engineDisplayName } from "./interactive-command.ts"
 
 const COMMAND_NOT_FOUND = 127
 const LOOKED_AT_LINES = 20
-const LAUNCH_SCRIPT = /rove-launch-[\w-]+\.sh'?$/
+const LAUNCH_SCRIPT = /[0-9a-f]{4}\.sh'$/
 const OUTPUT_LINES = 3
 const OUTPUT_CHARS = 300
 const MISSING =

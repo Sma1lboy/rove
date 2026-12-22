@@ -6,7 +6,7 @@ import { botTab, isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { ownFileBrief, roveApiBrief } from "../mods/rove-api-brief.ts"
-import { useSelector } from "../store.ts"
+import { useSelector, useStore } from "../store.ts"
 import { streamKey } from "../terminal/term-contract.ts"
 import { toast } from "../ui.ts"
 import { ChatRow } from "../ui/chat/transcript-row.tsx"
@@ -243,6 +243,7 @@ export function useLiveChat(o: {
   const lastEntry = entries.at(-1)
   const savedError = lastEntry?.role === "system" ? lastEntry.text : undefined
   const sendTab = engineTab ?? (isBot(task) ? botTab([]) : null)
+  const dead = useStore(model.tabs)[task.id]?.find((row) => row.id === sendTab)?.engineAlive === false
   if (headless && engineTab) {
     return buildHeadlessResult({
       model,
@@ -270,7 +271,9 @@ export function useLiveChat(o: {
             {screen.error}
           </ChatRow>
         )}
-        {sendTab && <Outbox model={model} taskId={task.id} tabId={sendTab} entries={entries} />}
+        {sendTab && (
+          <Outbox model={model} taskId={task.id} tabId={sendTab} entries={entries} dead={dead} refresh={o.refresh} />
+        )}
         {tail && (
           <ScreenBlocks
             blocks={tail.blocks}

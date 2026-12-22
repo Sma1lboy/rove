@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
 import type { AppModel } from "../src/model.ts"
+import { paneExit } from "../src/split/split-view.tsx"
 import { createStore } from "../src/store.ts"
 import { InterruptedNotice } from "../src/terminal/composer/interrupted-notice.tsx"
 import { EngineFailure, type StartFailure } from "../src/terminal/failure/engine-failure.tsx"
@@ -49,4 +50,13 @@ test("a session whose engine runs on another computer is not offered a sign-in s
   const html = renderToStaticMarkup(<EngineFailure model={model([{ id: "T1" }])} failure={failure} at={at} />)
   expect(html).toContain("not signed in")
   expect(html).not.toContain("Sign in<")
+})
+
+test("a known failure shows without waiting for the daemon to call the tab dead; an unexplained exit waits", () => {
+  const row = (cause: StartFailure["cause"], engineAlive = false) =>
+    ({ ...tab, alive: true, engineAlive, exit: { code: 1, signal: null, failure: { ...failure, cause } } }) as never
+  expect(paneExit(row("signIn"), null)?.failure?.cause).toBe("signIn")
+  expect(paneExit(row("signIn", true), null)).toBeNull()
+  expect(paneExit(row("unknown"), null)).toBeNull()
+  expect(paneExit(row("unknown"), 5)?.since).toBe(5)
 })

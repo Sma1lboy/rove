@@ -13,6 +13,7 @@ An engine can fail to start because it is missing, signed out, too old, out of q
 2. Exit code 127 is read by the shell's own message: the engine's default binary is `notInstalled`, anything else is `badCommand`.
 3. An exit no pattern matches is `unknown` and shows the engine's last three lines. Patterns are added only from output seen from a real engine.
 4. Every web entry draws `EngineFailure`. Install, sign in and update open a shell with the command typed in; nothing runs without a press. A session whose engine lives on another computer gets no such button, because the shell opens on this one.
-5. Retry never replays a prompt. Text that was not sent goes back to the message box of the session it was meant for, so it is delivered once.
+5. Retry never replays a prompt. Text that was not sent goes back to the message box of the session it was meant for, so it is delivered once. A tab that died is started again first (`tab-revive --restart-exited`), then the text is sent. After a bot's failed turn, Retry sends that one message again.
 6. A start that fails records the engine's exit at once. The activity observer also checks a known engine's process on every pass, so a later death shows within one pass (10 s) instead of at the next full walk (60 s).
 7. `resumeFailed` frees a continue claim even when the row's time changed, because the failed start records an exit and moves it.
+8. A bot's engine can stay up and fail each turn instead of exiting (a signed-out Claude does). The headless host puts the same `failure` next to `error` in its live state, only when a pattern matches, so the chat draws the same note. The host prints no runtime warnings, because they would push the engine's own last lines out.

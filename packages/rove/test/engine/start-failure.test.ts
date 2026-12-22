@@ -45,7 +45,7 @@ describe("why an engine did not start", () => {
   })
 
   it("leaves out the line that runs Rove's own launch script", () => {
-    const tail = [" . '/tmp/x/rove-launch-ab12-9.sh'", "", "panic: boom", banner(3), "$ "]
+    const tail = [" . '/tmp/x/rove-laun", "ch-b7d7ed50-581905fbe4ae.sh'", "", "panic: boom", banner(3), "$ "]
     expect(engineStartFailure("claude", 3, tail).output).toBe("panic: boom")
   })
 

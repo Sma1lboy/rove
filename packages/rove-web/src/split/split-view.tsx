@@ -98,6 +98,13 @@ registerCommands(() => [
 
 const WHOLE: readonly LeafBox[] = [{ id: "leaf-1", x: 0, y: 0, w: 1, h: 1, left: false, top: false }]
 
+export function paneExit(tab: TabRow, deadSince: number | null): EngineExit | null {
+  const failure = tab.exit?.failure
+  const known = tab.engineAlive === false && failure !== undefined && failure.cause !== "unknown"
+  if ((deadSince === null && !known) || tab.alive === false) return null
+  return { code: tab.exit?.code ?? null, since: deadSince ?? 0, failure }
+}
+
 export function SplitPane({
   model,
   taskId,
@@ -123,10 +130,7 @@ export function SplitPane({
       void model.refreshTabsNow(taskId)
     })
   }, [several, model, taskId, tab.id])
-  const engineExit: EngineExit | null =
-    deadSince !== null && tab.alive !== false
-      ? { code: tab.exit?.code ?? null, since: deadSince, failure: tab.exit?.failure }
-      : null
+  const engineExit = paneExit(tab, deadSince)
   const usageLimit = tab.kind === "engine" && liveStatus?.reason === "rate_limited" ? { since: liveStatus.since } : null
   const boxes = split ? layoutSplit(split.root) : WHOLE
   return (
