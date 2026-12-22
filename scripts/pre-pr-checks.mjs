@@ -237,5 +237,8 @@ export function packageTestCommand(pkgDir, pkg, parallelSupported, workers) {
     const rest = script.slice(script.indexOf("test") + 4).trim()
     return { args: ["test", `--parallel=${workers}`, ...rest.split(/\s+/).filter(Boolean)], cwd: pkgDir }
   }
+  if (/^vitest run(\s|$)/.test(script ?? "")) {
+    return { args: ["x", ...script.split(/\s+/), `--maxWorkers=${workers}`], cwd: pkgDir }
+  }
   return { args: ["--filter", pkg.name, "test"], cwd: null }
 }

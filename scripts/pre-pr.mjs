@@ -129,7 +129,7 @@ const ROVE = join(ROOT, "packages", "rove")
 const HARNESS = join(ROOT, "packages", "rove-harness")
 const bun = (args, cwd, env) => ({ cmd: "bun", args, cwd, env })
 
-const harnessJob = (tests) => job("harness PTY lifecycle", [bun(["run", "test", ...tests], HARNESS)])
+const harnessJob = (tests) => job("harness PTY lifecycle", [bun(["run", "test", ...tests, `--maxWorkers=${suiteWorkers}`], HARNESS)])
 
 const heavyJobs = (touched) =>
   buildHeavyJobs({
@@ -140,6 +140,7 @@ const heavyJobs = (touched) =>
     bun,
     packageTestJob,
     bashPath,
+    workers: suiteWorkers,
   })
 
 const SCRIPT_TESTS = [
@@ -250,10 +251,10 @@ function fastJobs(touched, includeAlways = true, cache = null) {
   if (includeAlways)
     jobs.unshift(
       cachedJob(cache, "rove architecture guards", "arch-guards", null, [
-        bun(["x", "vitest", "run", "test/architecture"], ROVE),
+        bun(["x", "vitest", "run", "test/architecture", "--minWorkers=1", `--maxWorkers=${suiteWorkers}`], ROVE),
       ]),
     )
-  const roveJob = buildRoveFastTestJob({ root: ROOT, roveDir: ROVE, touched, bun, cache, cachedJob })
+  const roveJob = buildRoveFastTestJob({ root: ROOT, roveDir: ROVE, touched, bun, cache, cachedJob, workers: suiteWorkers })
   if (roveJob) jobs.push(roveJob)
   if (touchedAreas(touched).docs) jobs.push(job("docs site build", [bun(["run", "--filter", "@sma1lboy/rove-docs", "build"])]))
   if (touchedAreas(touched).uiDocs)
@@ -395,7 +396,7 @@ async function main() {
     if (opts.full) {
       buildPromise = job("build", [buildCmd])()
     } else if (!distro) {
-      p.add(cachedJob(cache, "rove architecture guards", "arch-guards", null, [bun(["x", "vitest", "run", "test/architecture"], ROVE)]))
+      p.add(cachedJob(cache, "rove architecture guards", "arch-guards", null, [bun(["x", "vitest", "run", "test/architecture", "--minWorkers=1", `--maxWorkers=${suiteWorkers}`], ROVE)]))
       for (const name of ALWAYS) p.add(packageTestJob(name, manifests, cache))
     }
   }
