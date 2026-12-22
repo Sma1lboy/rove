@@ -224,7 +224,7 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
           const saved = Reflect.get(window, "__roveDemo").answer("routine.list").automations.find((row: { id: string }) => row.id === "r-skip")
           return saved.prompt === text && saved.schedule === "0 9 * * MON-FRI"
         }, typed, { timeout: STEP_MS })
-        for (const step of steps.slice(size <= 390 ? 1 : 2)) await click(page, step)
+        for (const step of steps.slice(2)) await click(page, step)
       }
       if (scene.name === "routine-delivery") {
         await page.waitForFunction(() => JSON.parse(localStorage.getItem("rove.web.selection") ?? "{}").taskId === "B-ALFRED", null, { timeout: STEP_MS })

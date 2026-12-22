@@ -53,7 +53,7 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
     canHandle,
     later,
     laterLabel,
-    hasActive,
+    active: pending,
     recent,
     cards,
     now,
@@ -237,7 +237,7 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
             <Legend text={t("inbox.hints")} />
           </p>
           {filterBot && <InboxBotFilter bot={filterBot} onClear={onClearBot} />}
-          {hasActive && (
+          {pending > 0 && (
             <Button variant="pill" onClick={ackAll}>
               {t("inbox.phone.ackAll")}
             </Button>

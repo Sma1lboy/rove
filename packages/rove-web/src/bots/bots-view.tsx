@@ -22,7 +22,7 @@ import { Pending, SectionPending } from "../ui/controls/stale.tsx"
 import { ToolbarSearch } from "../ui/controls/toolbar-search.tsx"
 import { bentoCardClass } from "../ui/pages/settings.ts"
 import { Page, PageEmpty, PageTabs } from "../ui/shell/page-frame.tsx"
-import { PG_ACTIONS, PG_TOOLBAR } from "../ui/shell/page.ts"
+import { PG_ACTIONS, PG_CARD, PG_CARD_ROW, PG_TOOLBAR } from "../ui/shell/page.ts"
 import { botDetails, botDirectory } from "./bot-directory.ts"
 import { GroupChat } from "./bot-group-chat.tsx"
 import { groupMenu, newGroup } from "./bot-group-dialog.tsx"
@@ -36,13 +36,15 @@ import { botMood, botNeedsCount, botStateLabel, isBot, warmBotParts } from "./bo
 import { loadBotFace } from "./face/face-cache.ts"
 
 function DirectoryRow({ children, open, action }: { children: ReactNode; open?: () => void; action?: ReactNode }) {
-  const row = "flex min-w-0 flex-1 items-center gap-3 py-3 text-left"
+  const row = "flex min-w-0 flex-1 items-center gap-3 py-3 text-left narrow:pl-4"
   return (
-    <li className="flex items-center gap-2 border-b-hairline border-line last:border-0">
+    <li
+      className={`flex items-center gap-2 border-b-hairline border-line last:border-0 ${PG_CARD_ROW} narrow:gap-0 narrow:pr-2 narrow:before:left-19`}
+    >
       {open ? (
         <Button
           variant="row"
-          className={`${row} ${EASE_COLORS} rounded-sm hover:bg-hover active:scale-99 motion-reduce:active:scale-none`}
+          className={`${row} ${EASE_COLORS} rounded-sm narrow:rounded-none hover:bg-hover active:scale-99 motion-reduce:active:scale-none`}
           onClick={open}
         >
           {children}
@@ -98,7 +100,7 @@ function BotRow({ model, task, asks }: { model: AppModel; task: TaskRow; asks: n
         task.archived ? (
           <Button
             variant="icon"
-            className="shrink-0 touch:size-10"
+            className="shrink-0 touch:size-11"
             aria-label={tc("tasks", "menu.showBot")}
             title={tc("tasks", "menu.showBot")}
             onClick={() => void archiveFlow(model, task)}
@@ -108,7 +110,7 @@ function BotRow({ model, task, asks }: { model: AppModel; task: TaskRow; asks: n
         ) : (
           <Button
             variant="icon"
-            className="shrink-0 touch:size-10"
+            className="shrink-0 touch:size-11"
             aria-label={manage}
             title={manage}
             aria-haspopup="menu"
@@ -139,7 +141,7 @@ function GroupRows({ model, term, open }: { model: AppModel; term: string; open:
       </PageEmpty>
     )
   return (
-    <ul className={`m-0 list-none p-0 ${staleClass(read.stale)}`}>
+    <ul className={`m-0 list-none p-0 ${PG_CARD} ${staleClass(read.stale)}`}>
       {groups.map((group) => (
         <DirectoryRow
           key={group.id}
@@ -147,7 +149,7 @@ function GroupRows({ model, term, open }: { model: AppModel; term: string; open:
           action={
             <Button
               variant="icon"
-              className="shrink-0 touch:size-10"
+              className="shrink-0 touch:size-11"
               aria-label={t("bots.groupActions")}
               title={t("bots.groupActions")}
               aria-haspopup="menu"
@@ -278,7 +280,7 @@ export function BotsView({ model }: { model: AppModel }) {
           {tab === "groups" ? (
             <GroupRows model={model} term={term} open={openGroup} />
           ) : rows.length ? (
-            <ul key={tab} className={`m-0 list-none p-0 ${staleClass(!model.hasLiveTasks())}`}>
+            <ul key={tab} className={`m-0 list-none p-0 ${PG_CARD} ${staleClass(!model.hasLiveTasks())}`}>
               {rows.map((task) => (
                 <BotRow
                   key={task.id}

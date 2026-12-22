@@ -29,26 +29,15 @@ export function NavButton(props: { kind: keyof typeof ICONS; label: string; onCl
   )
 }
 
-const BAR = {
-  pane: "flex items-center gap-2.5 px-1",
-  screen: "flex flex-none items-center gap-3 px-3 py-2",
-} as const
 const CENTER_BAR =
   "@container grid grid-cols-[1fr_minmax(0,auto)_1fr] items-start gap-2.5 px-1 [--bar-side:2.75rem] has-[>:last-child>:nth-child(2)]:[--bar-side:6.125rem]"
-const BAR_TITLE = {
-  name: "min-w-0 flex-1 truncate font-sans text-body font-normal text-foreground",
-  heading: "m-0 font-sans text-display font-semibold normal-nums text-foreground",
-} as const
 
 export function PhoneBar(props: {
   back: { label: string; onClick: () => void; kind?: "back" | "close" }
-  frame?: keyof typeof BAR
   title?: string
-  titleKind?: keyof typeof BAR_TITLE
   center?: ReactNode
   children?: ReactNode
 }) {
-  const kind = props.titleKind ?? "name"
   const back = <NavButton kind={props.back.kind ?? "back"} label={props.back.label} onClick={props.back.onClick} />
   if (props.center)
     return (
@@ -61,53 +50,51 @@ export function PhoneBar(props: {
       </div>
     )
   return (
-    <div className={BAR[props.frame ?? "pane"]}>
+    <div className="flex items-center gap-2.5 px-1">
       {back}
-      {props.title &&
-        (kind === "heading" ? (
-          <h1 className={BAR_TITLE.heading}>{props.title}</h1>
-        ) : (
-          <span className={BAR_TITLE.name}>{props.title}</span>
-        ))}
+      {props.title && (
+        <span className="min-w-0 flex-1 truncate font-sans text-body font-normal text-foreground">{props.title}</span>
+      )}
       {props.children}
     </div>
   )
 }
 
-export const PHONE_LIST = "flex min-h-0 w-full flex-1 flex-col gap-4 overflow-y-auto scrollbar-none px-3 pt-0 pb-8"
+export const PHONE_LIST = "flex min-h-0 w-full flex-1 flex-col gap-5 overflow-y-auto scrollbar-none px-3 pt-(--head-h,0px) pb-[calc(2rem+var(--tabs-h,0px))] scroll-pt-(--head-h,0px) scroll-pb-(--tabs-h,0px)"
 
-export function PhoneTitle({ children }: { children: ReactNode }) {
+export function PhoneTitle({ children, trailing }: { children: ReactNode; trailing?: ReactNode }) {
   return (
-    <h1 className="m-0 px-0 pb-0.5 font-sans text-[28px] leading-[1.2] font-semibold normal-nums text-foreground">
-      {children}
-    </h1>
-  )
-}
-
-export function PhoneGroup({
-  label,
-  inset,
-  flush,
-  children,
-}: { label?: string; inset?: boolean; flush?: boolean; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      {label && (
-        <p className={`m-0 pb-0 font-sans text-meta font-normal text-subtle-foreground ${flush ? "px-0" : "px-3"}`}>
-          {label}
-        </p>
-      )}
-      <div
-        className={`flex flex-col overflow-hidden rounded-lg [&>*+*]:border-t-hairline [&>*+*]:border-t-border ${inset ? "bg-secondary" : "bg-card"}`}
-      >
+    <div className="flex min-h-11 items-center gap-3">
+      <h1 className="m-0 min-w-0 flex-1 font-sans text-[30px] leading-[1.2] font-bold normal-nums text-balance text-foreground">
         {children}
-      </div>
+      </h1>
+      {trailing}
     </div>
   )
 }
 
+const GROUP_RULES =
+  "[&>*+*:not(:has([data-rule]))]:relative [&>*+*:not(:has([data-rule]))]:before:pointer-events-none [&>*+*:not(:has([data-rule]))]:before:absolute [&>*+*:not(:has([data-rule]))]:before:top-0 [&>*+*:not(:has([data-rule]))]:before:right-0 [&>*+*:not(:has([data-rule]))]:before:left-[var(--rule-x,--spacing(4))] [&>*+*:not(:has([data-rule]))]:before:border-t-hairline [&>*+*:not(:has([data-rule]))]:before:border-t-border [&>*+*_[data-rule]]:border-t-hairline [&_[data-rule]]:border-t-border"
+
+export function PhoneGroup({
+  label,
+  inset,
+  children,
+}: { label?: string; inset?: boolean; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-1.5">
+      {label && <h2 className="m-0 px-4 font-sans text-meta font-medium text-muted-foreground">{label}</h2>}
+      <div
+        className={`flex flex-col overflow-hidden rounded-lg ${GROUP_RULES} ${inset ? "bg-secondary" : "bg-card"}`}
+      >
+        {children}
+      </div>
+    </section>
+  )
+}
+
 export const PHONE_ROW =
-  "flex min-h-13 items-center gap-3 rounded-none px-3 py-1.25 text-left font-sans text-title text-foreground hover:bg-accent"
+  "flex min-h-13 items-center gap-3 rounded-none px-4 py-1.25 text-left font-sans text-title text-foreground hover:bg-accent"
 
 export interface PhoneAction {
   readonly label: string
@@ -161,44 +148,83 @@ export function PhoneActions({ actions }: { actions: readonly PhoneAction[] }) {
 
 export function PhoneFact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex min-h-13 items-center gap-4 px-3 py-2 font-sans text-body">
+    <div className="flex min-h-13 items-center gap-4 px-4 py-2 font-sans text-body">
       <span className="flex-none text-muted-foreground">{label}</span>
       <span className="ml-auto line-clamp-2 min-w-0 text-right wrap-anywhere text-foreground">{children}</span>
     </div>
   )
 }
 
+const LIST_ROW =
+  "flex w-full cursor-pointer items-stretch border-none bg-transparent p-0 pl-4 text-left font-sans text-foreground transition-colors duration-120 hover:bg-accent active:bg-accent focus-visible:bg-accent focus-visible:outline-none motion-reduce:transition-none"
+const LIST_LEAD = "mr-3 grid flex-none items-center justify-items-start"
+const LIST_BODY = "flex min-w-0 flex-1 pr-4"
+
 export function PhoneListRow(props: {
   lead?: ReactNode
+  unread?: string | false
   title: string
   trailing?: ReactNode
-  subtitle?: string
+  subtitle?: ReactNode
   onClick: () => void
   onContextMenu?: (e: MouseEvent<HTMLButtonElement>) => void
 }) {
   return (
     <button
       type="button"
-      className="flex min-h-13 w-full flex-col justify-center gap-0.5 px-3 py-2 text-left hover:bg-accent active:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+      className={`${LIST_ROW} relative`}
       onClick={props.onClick}
       onContextMenu={props.onContextMenu}
     >
-      <span className="flex w-full min-w-0 items-baseline gap-2">
-        <span className="min-w-0 flex-1 truncate font-sans text-body text-foreground">
-          {props.lead}
-          {props.title}
+      {props.unread && (
+        <span
+          className="absolute inset-y-0 left-0 grid w-4 place-items-center"
+          data-align-skip="hangs in the card's margin"
+        >
+          <span className="size-2 rounded-full bg-primary" data-unread />
+          <span className="sr-only">{props.unread}</span>
         </span>
-        {props.trailing}
-      </span>
-      {props.subtitle && (
-        <span className="w-full truncate font-sans text-meta text-muted-foreground">{props.subtitle}</span>
       )}
+      {props.lead && <span className={`${LIST_LEAD} w-8`}>{props.lead}</span>}
+      <span className={`${LIST_BODY} min-h-16 flex-col justify-center gap-0.5 py-2.5`} data-rule>
+        <span className="flex min-w-0 items-baseline gap-3">
+          <span className="line-clamp-2 min-w-0 flex-1 text-title leading-[1.25] wrap-anywhere">{props.title}</span>
+          {props.trailing}
+        </span>
+        {props.subtitle && (
+          <span className="truncate text-meta leading-[1.3] text-muted-foreground">{props.subtitle}</span>
+        )}
+      </span>
+    </button>
+  )
+}
+
+export const PhoneChevron = () => (
+  <Icon name="chevron-right" size="sm" className="flex-none text-subtle-foreground opacity-60" />
+)
+
+export function PhoneNavRow(
+  props: Omit<ComponentProps<"button">, "className" | "type" | "children"> & {
+    icon: ReactNode
+    label: string
+    note?: ReactNode
+  },
+) {
+  const { icon, label, note, ...rest } = props
+  return (
+    <button type="button" className={LIST_ROW} {...rest}>
+      <span className={`${LIST_LEAD} w-6 text-muted-foreground`}>{icon}</span>
+      <span className={`${LIST_BODY} min-h-13 items-center gap-2 py-2`} data-rule>
+        <span className="min-w-0 flex-1 text-title leading-[1.25] wrap-anywhere">{label}</span>
+        {note}
+        <PhoneChevron />
+      </span>
     </button>
   )
 }
 
 const ROW =
-  "relative flex min-h-15 w-full items-center gap-3 rounded-sm px-3 py-2 text-left active:not-has-[[data-pr-chip]:active]:bg-accent focus-visible:bg-accent focus-visible:outline-none [&>svg]:translate-y-0"
+  "relative flex min-h-16 w-full items-stretch gap-3 rounded-none px-4 text-left active:not-has-[[data-pr-chip]:active]:bg-accent focus-visible:bg-accent focus-visible:outline-none [&>svg]:translate-y-0"
 const FLASH =
   "pointer-events-none absolute inset-0 rounded-[inherit] bg-accent animate-[fade-out_560ms_ease-in_forwards] motion-reduce:hidden"
 const LINE2 = "flex min-w-0 items-center gap-1.5 font-sans text-meta leading-[1.3] text-muted-foreground empty:hidden"
@@ -220,17 +246,23 @@ export function PhoneStatusRow(
     <button type="button" className={`${ROW} hover:bg-accent data-menu-open:bg-accent`} data-phone-row {...rest}>
       {!!flash && <span key={flash} className={FLASH} aria-hidden="true" data-row-flash />}
       {lead}
-      {mark}
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span
-          className={`row-title truncate font-sans text-title ${dim ? "text-muted-foreground" : "text-foreground"}`}
-        >
-          {title}
+      <span className="grid w-8 flex-none items-center justify-items-start self-center">{mark}</span>
+      <span className="-mr-4 flex min-w-0 flex-1 items-stretch gap-3 pr-4" data-rule>
+        <span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 py-2.5">
+          <span
+            className={`row-title truncate font-sans text-title ${dim ? "text-muted-foreground" : "text-foreground"}`}
+          >
+            {title}
+          </span>
+          <span className={LINE2}>{line2}</span>
         </span>
-        <span className={LINE2}>{line2}</span>
+        {(trail || status) && (
+          <span className="flex flex-none items-center gap-3 self-center">
+            {trail}
+            {status}
+          </span>
+        )}
       </span>
-      {trail}
-      {status}
     </button>
   )
 }
@@ -239,7 +271,7 @@ export function PhoneFoldRow(props: { label: string; a11y: string; expanded: boo
   return (
     <button
       type="button"
-      className="-mt-2 flex min-h-11 w-full cursor-pointer items-center gap-1 rounded-sm border-none bg-transparent py-0 pr-3 pl-10.5 text-left font-sans text-meta text-muted-foreground select-none hover:bg-accent active:bg-accent"
+      className="-mt-2 flex min-h-11 w-full cursor-pointer items-center gap-1 rounded-none border-none bg-transparent py-0 pr-4 pl-15 text-left font-sans text-meta text-muted-foreground select-none hover:bg-accent active:bg-accent"
       aria-label={props.a11y}
       aria-expanded={props.expanded}
       data-phone-fold
@@ -252,7 +284,7 @@ export function PhoneFoldRow(props: { label: string; a11y: string; expanded: boo
 }
 
 const HEAD_BUTTON =
-  "flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-1.5 border-none bg-transparent p-0 pl-1 text-left text-inherit [font:inherit] hover:text-foreground"
+  "flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-1.5 border-none bg-transparent p-0 text-left text-inherit [font:inherit] hover:text-foreground"
 const HEAD_ACTION =
   "grid size-11 flex-none cursor-pointer place-items-center border-none bg-transparent text-muted-foreground hover:text-foreground active:text-foreground"
 

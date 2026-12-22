@@ -1,3 +1,4 @@
+import { EDGE_PX } from "@sma1lboy/rove-ui/swipe-row.tsx"
 import { createStore } from "../store.ts"
 import { isNarrow, narrowPane } from "./layout.ts"
 import { narrowBack } from "./nav-history.ts"
@@ -99,6 +100,7 @@ export function swipeBackToTasks(): void {
       release(false)
       if (backSwiping.get() || e.touches.length !== 1 || !isNarrow() || !(target instanceof Element)) return
       if (target.closest(OWN) || scrollsSideways(target)) return
+      if (e.touches[0].clientX > EDGE_PX && target.closest("[data-swipes-right]")) return
       const panel = panelFor(target)
       if (!panel) return
       const { clientX: x, clientY: y } = e.touches[0]

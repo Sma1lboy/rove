@@ -10,7 +10,7 @@ import { errorMessage, fill, projectLabel } from "../mods/pages-kit.ts"
 import { toast } from "../ui.ts"
 
 import { RT_ROW_SUB } from "../ui/pages/routines.ts"
-import { PG_GROUP_LABEL, PG_ROW_LINE, PG_ROW_WHEN, pgRowClass, pgRowNameClass } from "../ui/shell/page.ts"
+import { PG_GROUP_LABEL, PG_LIST, PG_ROW_LINE, PG_ROW_WHEN, pgRowClass, pgRowNameClass } from "../ui/shell/page.ts"
 import { formatStartsAt } from "./schedule-start.ts"
 
 interface PendingStart {
@@ -58,30 +58,32 @@ export function PendingStarts(props: { client: BridgeClient; tick: number; reloa
   return (
     <section data-field="later" className={`mt-2.5 ${staleClass(stale)}`} aria-busy={stale || undefined}>
       <h2 className={PG_GROUP_LABEL}>{t("pages.laterStarts")}</h2>
-      {later.map((start) => (
-        <div key={start.id} className={pgRowClass(false)}>
-          <span className={PG_ROW_LINE}>
-            <span className={pgRowNameClass(false)}>{start.title}</span>
-            <span className={`mono text-muted-foreground ${PG_ROW_WHEN}`} title={weekdayDayClock(start.at)}>
-              {formatStartsAt(new Date(start.at))}
+      <div className={PG_LIST}>
+        {later.map((start) => (
+          <div key={start.id} className={pgRowClass(false)}>
+            <span className={PG_ROW_LINE}>
+              <span className={pgRowNameClass(false)}>{start.title}</span>
+              <span className={`mono text-muted-foreground ${PG_ROW_WHEN}`} title={weekdayDayClock(start.at)}>
+                {formatStartsAt(new Date(start.at))}
+              </span>
+              <Button
+                variant="icon"
+                aria-label={t("pages.laterCancel")}
+                title={t("pages.laterCancel")}
+                onClick={() => void cancel(start)}
+              >
+                <Icon name="close" />
+              </Button>
             </span>
-            <Button
-              variant="icon"
-              aria-label={t("pages.laterCancel")}
-              title={t("pages.laterCancel")}
-              onClick={() => void cancel(start)}
-            >
-              <Icon name="close" />
-            </Button>
-          </span>
-          <span className={`mono text-muted-foreground ${RT_ROW_SUB}`}>{projectLabel(start.repo, repos)}</span>
-          {start.error && (
-            <span className={`mono text-warning ${RT_ROW_SUB}`} title={start.error}>
-              {fill(t("pages.laterFailed"), { error: start.error })}
-            </span>
-          )}
-        </div>
-      ))}
+            <span className={`mono text-muted-foreground ${RT_ROW_SUB}`}>{projectLabel(start.repo, repos)}</span>
+            {start.error && (
+              <span className={`mono text-warning ${RT_ROW_SUB}`} title={start.error}>
+                {fill(t("pages.laterFailed"), { error: start.error })}
+              </span>
+            )}
+          </div>
+        ))}
+      </div>
     </section>
   )
 }

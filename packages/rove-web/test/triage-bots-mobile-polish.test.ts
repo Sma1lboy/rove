@@ -156,7 +156,7 @@ describe("Mobile ergonomics and phone views sheet", () => {
   test("SETTINGS_DIALOG uses --vvh and clears bottom padding when keyboard is open", () => {
     expect(SETTINGS_DIALOG).toContain("w-narrow:h-(--vvh,100dvh)")
     expect(SETTINGS_DIALOG).not.toContain("w-narrow:h-dvh")
-    expect(SETTINGS_DIALOG).toContain("keyboard:pb-0")
+    expect(SETTINGS_DIALOG).toContain("w-narrow:pb-0")
     expect(SETTINGS_OVERLAY).toContain("w-narrow:top-(--vvt,0px)")
   })
 

@@ -94,7 +94,7 @@ let tracked: AppModel | null = null
 
 const TAB_PAGES: readonly PageId[] = ["bots", "inbox", "more"]
 
-function fromTab(): "inbox" | "more" | null {
+export function fromTab(): "inbox" | "more" | null {
   const { entries, at } = navState.get()
   const here = entries[at]
   const prev = entries[at - 1]

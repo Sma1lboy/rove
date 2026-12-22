@@ -11,7 +11,7 @@ const META = "text-meta leading-[inherit]"
 const FONT_RESET = "font-normal normal-nums"
 const HIT = "touch:relative touch:after:absolute touch:after:content-['']"
 
-export const APP_SHELL = "flex h-full flex-col"
+export const APP_SHELL = "flex h-full flex-col has-[>.app:first-child]:[--bar-top:env(safe-area-inset-top)]"
 
 export const appClass = (o: {
   panel: boolean
@@ -20,6 +20,7 @@ export const appClass = (o: {
   folded: boolean
   peek: boolean
   dragging: boolean
+  tabs?: boolean
 }): string =>
   [
     "app relative grid min-h-0 flex-1 grid-rows-[1fr_auto]",
@@ -28,6 +29,9 @@ export const appClass = (o: {
       : o.panel
         ? "is-panel-open grid-cols-[var(--rail-w,minmax(220px,280px))_minmax(0,1fr)_minmax(0,var(--panel-w,33%))]"
         : "grid-cols-[var(--rail-w,minmax(220px,280px))_1fr]",
+    o.tabs
+      ? "[--tabs-h:calc(--spacing(13.75)+env(safe-area-inset-bottom))] has-[>footer]:[--tabs-h:0px] keyboard:[--tabs-h:0px]"
+      : "",
     o.expanded ? "is-panel-expanded transition-none" : "",
     o.folded ? "is-rail-folded" : "",
     o.peek ? "is-rail-peek" : "",
@@ -174,7 +178,7 @@ export const TERM_SNAPSHOT =
 export const termNotice = (error: boolean): string =>
   `absolute right-2.5 bottom-2.5 z-5 flex max-w-[calc(100%-20px)] flex-wrap items-center gap-x-3 gap-y-1 rounded-sm border-hairline border-border bg-secondary px-2.5 py-1.25 font-sans text-meta ${FONT_RESET} ${error ? "text-destructive" : "text-muted-foreground"} [&_.link:disabled]:pointer-events-none [&_.link:disabled]:opacity-60 [&_button]:whitespace-nowrap`
 
-export const INTERRUPTED_NOTICE = `flex flex-wrap items-center gap-x-3 gap-y-1 rounded-sm border-hairline border-border bg-secondary px-1.75 py-1.25 font-sans text-meta ${FONT_RESET} text-muted-foreground [&_button]:whitespace-nowrap`
+export const INTERRUPTED_NOTICE = `narrow:min-h-13 narrow:rounded-lg narrow:border-0 narrow:bg-card narrow:px-4 narrow:text-body narrow:text-foreground narrow:[&_button]:min-h-11 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-sm border-hairline border-border bg-secondary px-1.75 py-1.25 font-sans text-meta ${FONT_RESET} text-muted-foreground [&_button]:whitespace-nowrap`
 
 export const STATUS_BAR = `col-span-full touch:[&_.link]:after:inset-[-2px_-6px_-4px] flex min-w-0 items-center gap-2 [border-top:var(--hairline)_solid_var(--line)] bg-card px-3 py-1 font-sans text-meta ${FONT_RESET} whitespace-nowrap text-muted-foreground`
 export const connDot = (retrying: boolean): string =>

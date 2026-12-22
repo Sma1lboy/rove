@@ -3,7 +3,7 @@ import { FIELD_FRAME, FORM_HEIGHT } from "@sma1lboy/rove-ui/recipes.ts"
 
 export const SETTINGS_OVERLAY = `${OVERLAY_BASE} w-narrow:top-(--vvt,0px) w-narrow:bottom-auto w-narrow:h-(--vvh,100dvh) w-narrow:pt-0`
 export const SETTINGS_DIALOG =
-  "dialog relative m-0 flex h-[min(640px,80vh)] w-[min(880px,calc(100vw-32px))] overflow-hidden rounded-md border-hairline border-border bg-popover text-inherit shadow-dialog focus:outline-none motion-safe:animate-rise-in [.is-leaving_&]:animate-sink-out w-narrow:motion-safe:animate-push-in w-narrow:[.is-leaving_&]:animate-push-out w-narrow:bg-background w-narrow:h-(--vvh,100dvh) w-narrow:w-screen w-narrow:flex-col w-narrow:rounded-none w-narrow:border-0 w-narrow:pt-[env(safe-area-inset-top)] w-narrow:translate-x-[var(--back-x,0px)] w-narrow:px-0 w-narrow:pb-[env(safe-area-inset-bottom)] keyboard:pb-0 short:h-[calc(100dvh-24px)]"
+  "dialog relative m-0 flex h-[min(640px,80vh)] w-[min(880px,calc(100vw-32px))] overflow-hidden rounded-md border-hairline border-border bg-popover text-inherit shadow-dialog focus:outline-none motion-safe:animate-rise-in [.is-leaving_&]:animate-sink-out w-narrow:motion-safe:animate-push-in w-narrow:[.is-leaving_&]:animate-push-out w-narrow:bg-background w-narrow:h-(--vvh,100dvh) w-narrow:w-screen w-narrow:flex-col w-narrow:rounded-none w-narrow:border-0 w-narrow:pt-0 w-narrow:translate-x-[var(--back-x,0px)] w-narrow:px-0 w-narrow:pb-0 short:h-[calc(100dvh-24px)]"
 export const SETTINGS_CLOSE =
   "absolute top-3 right-3 z-1 grid size-7 place-items-center rounded-sm text-display leading-none text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:bg-secondary focus-visible:text-foreground touch:size-10"
 export const settingsPageClass = (swiping: boolean): string =>
@@ -36,15 +36,15 @@ export const settingsNavItemClass = (active: boolean): string =>
   `flex min-h-(--rail-row) items-center gap-2 rounded-sm px-2 py-0.5 text-left font-sans text-body text-foreground touch:min-h-10 ${active ? "bg-selected" : "hover:bg-accent"}`
 export const SETTINGS_NAV_CHEVRON = "ml-auto block text-subtle-foreground"
 export const SETTINGS_NAV_ICON = "block text-muted-foreground"
-export const SETTINGS_USAGE_CARD = "rounded-lg bg-card px-3 py-1"
+export const SETTINGS_USAGE_CARD = "rounded-lg bg-card px-4 py-1"
 
 export const SETTINGS_SCROLL = "min-h-0 min-w-0 flex-1 overflow-y-auto scrollbar-none"
 export const SETTINGS_COLUMN =
-  "flex w-full max-w-[760px] flex-col gap-7 px-10 pt-7 pb-10 rail-folded:mx-auto rail-folded:pt-11 w-narrow:gap-4 w-narrow:px-3 w-narrow:pt-0 w-narrow:pb-10"
-export const SETTINGS_HEAD = "flex flex-col gap-1 pr-8 w-narrow:pr-0"
+  "flex w-full max-w-[760px] flex-col gap-7 px-10 pt-7 pb-10 rail-folded:mx-auto rail-folded:pt-11"
+export const SETTINGS_HEAD = "flex flex-col gap-1 pr-8"
 export const SETTINGS_TITLE = "m-0 font-sans text-display font-semibold normal-nums text-foreground"
-export const SETTINGS_DESC = "m-0 text-body text-muted-foreground w-narrow:px-3 w-narrow:text-meta"
-export const SETTINGS_BODY = "flex flex-col gap-7 w-narrow:gap-4"
+export const SETTINGS_DESC = "m-0 text-body text-muted-foreground w-narrow:-mt-4 w-narrow:text-meta"
+export const SETTINGS_BODY = "flex flex-col gap-7 w-narrow:gap-5"
 
 export const SETTINGS_SAMPLE_ROWS = "flex min-w-0 flex-wrap gap-x-4 text-meta"
 export const SETTINGS_SAMPLE_ROW = "inline-flex min-h-6.5 min-w-0 items-center gap-2"
@@ -100,12 +100,11 @@ export const ENG_PILL =
 export const ENG_MAKE_DEFAULT =
   "rounded-full border-hairline border-border px-3 py-0.5 text-meta leading-[inherit] whitespace-nowrap text-muted-foreground opacity-0 transition-opacity duration-120 ease-[ease] group-hover/eng:opacity-100 group-focus-within/eng:opacity-100 hover:border-border-strong hover:text-foreground motion-reduce:transition-none touch:opacity-100"
 
-export const ENG_PHONE_ROW = "relative flex min-h-13 items-center gap-3 px-3 py-2"
+export const ENG_PHONE_ROW = "relative flex min-h-13 items-center gap-3 px-4 py-2 [--rule-x:--spacing(14)]"
 export const ENG_PHONE_OPEN =
   "flex min-w-0 flex-1 items-center gap-3 text-left after:absolute after:inset-0 after:content-[''] active:after:bg-accent focus-visible:outline-none focus-visible:after:bg-accent"
 export const ENG_PHONE_NAME = "truncate font-sans text-title text-foreground"
 export const ENG_PHONE_TRAIL = "relative z-1 flex flex-none items-center"
-export const ENG_PHONE_CHEVRON = "block text-subtle-foreground"
 export const ENG_PHONE_DEFAULT = "text-primary capitalize"
 export const ENG_SHEET_FACTS = "px-2 pt-1 pb-3"
 
@@ -146,7 +145,7 @@ export const THEME_CARD_NAME = "flex min-w-0 items-baseline gap-1.5 font-sans te
 export const BENTO = "grid grid-cols-2 gap-2.5 @max-[40rem]:grid-cols-1 w-narrow:grid-cols-1"
 export const BENTO_SPAN = "col-span-2 @max-[40rem]:col-span-1 w-narrow:col-span-1"
 export const bentoCardClass = (wide = false): string =>
-  `flex min-w-0 flex-col gap-2.5 rounded-md border-hairline border-border bg-card p-3.5 w-narrow:rounded-lg w-narrow:border-0 w-narrow:p-3 ${wide ? BENTO_SPAN : ""}`
+  `flex min-w-0 flex-col gap-2.5 rounded-md border-hairline border-border bg-card p-3.5 w-narrow:rounded-lg w-narrow:border-0 w-narrow:p-4 ${wide ? BENTO_SPAN : ""}`
 export const MACHINE_LIST =
   "m-0 flex list-none flex-col rounded-md border-hairline border-border bg-card px-3.5 py-0 [&>li+li]:border-t-hairline [&>li+li]:border-t-border"
 export const MACHINE_HEAD = "flex items-center justify-between gap-3 pb-1.5 [&>h2]:pb-0"

@@ -1,8 +1,8 @@
 import type { ThemePackageManifest } from "@sma1lboy/rove-core/theme/package/index.ts"
+import { CountPill } from "@sma1lboy/rove-ui/count-badge.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { Icon, type IconName } from "@sma1lboy/rove-ui/icon.tsx"
-import { PhoneFoldRow, PhoneGroupHead, PhoneStatusRow } from "@sma1lboy/rove-ui/phone.tsx"
-import { SHEET_SEP, SheetRow } from "@sma1lboy/rove-ui/sheet.tsx"
+import { PhoneFoldRow, PhoneGroup, PhoneGroupHead, PhoneNavRow, PhoneStatusRow } from "@sma1lboy/rove-ui/phone.tsx"
 import { SwipeRow } from "@sma1lboy/rove-ui/swipe-row.tsx"
 import { type ReactNode, memo, useEffect } from "react"
 import { BotAvatar } from "../bot-avatar.tsx"
@@ -24,6 +24,7 @@ import { type RoutinesReply, routineNeedsYou } from "../routines/routines-data.t
 import { useMode } from "../sessions/task-colors.ts"
 import { backToTasks, enterWorkspace, listReturns, narrowPane, openPage, openSessions } from "../shell/layout.ts"
 import { openInbox, openSettings } from "../shell/lazy-views.tsx"
+import { fromTab, navState } from "../shell/nav-history.ts"
 import { DOWN_GRACE_MS, useDownFor } from "../shell/status-bar.tsx"
 import { tc } from "../shell/tui-copy.ts"
 import { useSelector, useStore } from "../store.ts"
@@ -249,6 +250,7 @@ export function PhoneTabs({ model }: { model: AppModel }) {
   useLocale()
   const pane = useStore(narrowPane)
   const pageOn = useStore(page)
+  useStore(navState)
   const draft = useStore(newSession)
   const view = useStore(narrowView)
   const group = useStore(botGroupFocus)
@@ -270,7 +272,7 @@ export function PhoneTabs({ model }: { model: AppModel }) {
         ? "bots"
         : pageOn === "inbox"
           ? "inbox"
-          : pageOn === null || pageOn === "sessions" || pageOn === "compare"
+          : pageOn === null || (pageOn === "sessions" && fromTab() !== "more") || pageOn === "compare"
             ? "sessions"
             : "more"
   const go: Record<Tab, () => void> = {
@@ -290,6 +292,7 @@ export function PhoneTabs({ model }: { model: AppModel }) {
   const tabs: PhoneTab[] = ORDER.map((id) => ({
     id,
     label: t(`rail.tabs.${id}`),
+    caption: id === "new" ? t("rail.tabs.newShort") : undefined,
     icon: ICONS[id],
     active: current === id,
     count: counts[id],
@@ -314,16 +317,19 @@ export function MorePage({ model }: { model: AppModel }) {
     modPane.set(key)
     openPage("mods")
   })
-  const row = (key: string, icon: IconName, label: string, run: () => void, note?: string) => (
-    <SheetRow key={key} data-more-row={key} onClick={run}>
-      <Icon name={icon} size="md" className="flex-none text-muted-foreground" />
-      <span className="min-w-0 flex-1 truncate">{label}</span>
-      {note && <span className="flex-none font-sans text-meta font-semibold text-primary tabular-nums">{note}</span>}
-    </SheetRow>
+  const row = (key: string, icon: IconName, label: string, run: () => void, note?: ReactNode) => (
+    <PhoneNavRow
+      key={key}
+      data-more-row={key}
+      icon={<Icon name={icon} size="lg" />}
+      label={label}
+      note={note}
+      onClick={run}
+    />
   )
   return (
     <PhonePage title={t("rail.tabs.more")} keep="more">
-      <div className="flex flex-col">
+      <PhoneGroup>
         {pages.map((link) =>
           row(
             link.id,
@@ -335,19 +341,22 @@ export function MorePage({ model }: { model: AppModel }) {
                   link.onOpen()
                 }
               : link.onOpen,
-            link.id === "routines" && routines > 0 ? `${routines}` : undefined,
+            link.id === "routines" && routines > 0 ? <CountPill count={routines} /> : undefined,
           ),
         )}
-        <hr className={SHEET_SEP} />
+      </PhoneGroup>
+      <PhoneGroup>
         {row("archive", "archive", t("menu.archiveTitle"), () => openArchive(model, []))}
         {row(
           "settings",
           "settings",
           t("rail.settings"),
           () => openSettings(model),
-          skillGap ? t("rail.skillCue") : undefined,
+          skillGap ? (
+            <span className="flex-none font-sans text-meta text-primary">{t("rail.skillCue")}</span>
+          ) : undefined,
         )}
-      </div>
+      </PhoneGroup>
     </PhonePage>
   )
 }

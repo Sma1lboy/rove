@@ -18,6 +18,7 @@ import { ICONS } from "../panels/panel-tabs.tsx"
 import { type NavPlace, backLabel, go, isLive, linkBack, narrowBack, navState, step } from "../shell/nav-history.ts"
 import { useSelector, useStore } from "../store.ts"
 import { dragLayout } from "../ui.ts"
+import { PHONE_HEAD_ROW, PhonePageHead } from "../ui/phone/phone.tsx"
 import { RefreshRoveButton } from "../ui/rail/refresh-rove-button.tsx"
 import { GLYPH, ROW_TITLE, rowClass } from "../ui/rail/row.ts"
 import { ICON_BUTTON_DOT, RAIL_BAR } from "../ui/shell/panel.ts"
@@ -154,6 +155,7 @@ export function NarrowBackBar({
   center,
   onBack = narrowBack,
   root = false,
+  page = false,
 }: {
   client: BridgeClient
   taskId?: string
@@ -164,6 +166,7 @@ export function NarrowBackBar({
   center?: ReactNode
   onBack?: () => void
   root?: boolean
+  page?: boolean
 }) {
   useLocale()
   const view = useStore(narrowView)
@@ -173,11 +176,14 @@ export function NarrowBackBar({
   const viewIcon = view === "terminal" ? "terminal" : ICONS[view]
   if (root)
     return (
-      <div className="flex h-11 items-center justify-end px-1">
-        <RefreshRoveButton client={client} />
-      </div>
+      <>
+        <PhonePageHead />
+        <div className={`pointer-events-none flex justify-end px-1 *:pointer-events-auto ${PHONE_HEAD_ROW}`}>
+          <RefreshRoveButton client={client} />
+        </div>
+      </>
     )
-  return (
+  const bar = (
     <PhoneBar back={{ label: backLabel(), onClick: onBack }} title={center ? undefined : title} center={center}>
       {action}
       {taskId && !action && (
@@ -201,6 +207,13 @@ export function NarrowBackBar({
       <RefreshRoveButton client={client} />
     </PhoneBar>
   )
+  if (!page) return bar
+  return (
+    <>
+      <PhonePageHead />
+      <div className={PHONE_HEAD_ROW}>{bar}</div>
+    </>
+  )
 }
 
 export function PhoneRecent(props: { model: AppModel; task: TaskRow | null; open: (taskId: string) => void }) {
@@ -215,7 +228,7 @@ export function PhoneRecent(props: { model: AppModel; task: TaskRow | null; open
 function RecentRow({ title, onOpen }: { title: string; onOpen: () => void }) {
   useLocale()
   return (
-    <button type="button" className={rowClass({ size: "rail" })} data-recent="" onClick={onOpen}>
+    <button type="button" className={`${rowClass({ size: "rail" })} narrow:px-4`} data-recent="" onClick={onOpen}>
       <span className={`${GLYPH} font-bold text-primary`}>
         <Mark is="jump" />
       </span>

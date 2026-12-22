@@ -30,7 +30,7 @@ import { dialog, routineFocus } from "../ui.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import { RT_BODY, RT_DETAIL } from "../ui/pages/routines.ts"
 
-import { Page, PageEmpty } from "../ui/shell/page-frame.tsx"
+import { Page, PageEmpty, PageTabs } from "../ui/shell/page-frame.tsx"
 import { PG_NOTICE } from "../ui/shell/page.ts"
 import { useRoutineActions, useRoutineKeys } from "./routine-actions.tsx"
 import { RoutineDetail } from "./routine-detail.tsx"
@@ -208,18 +208,23 @@ export function RoutinesView({ model }: { model: AppModel }) {
   const triggerSub = (routine: Automation) => routineTriggerSubtitle(routine, cronT)
   const timingLabel = (routine: Automation) =>
     routine.enabled ? (routine.nextRunAt ? when(routine.nextRunAt) : auto.eventModeBadge) : auto.paused
-  const modePicker = listed.length > 0 && (
-    <Segmented
-      label={t("pages.routinesFilter")}
-      value={modeFilter}
-      picks={[
-        { value: "all" as const, label: t("pages.routinesFilterAll") },
-        { value: "schedule" as const, label: t("pages.routinesFilterSchedule") },
-        { value: "event" as const, label: t("pages.routinesFilterEvent") },
-      ]}
-      onPick={setModeFilter}
-    />
-  )
+  const modes = [
+    { value: "all" as const, label: t("pages.routinesFilterAll") },
+    { value: "schedule" as const, label: t("pages.routinesFilterSchedule") },
+    { value: "event" as const, label: t("pages.routinesFilterEvent") },
+  ]
+  const modePicker =
+    listed.length > 0 &&
+    (phone ? (
+      <PageTabs
+        label={t("pages.routinesFilter")}
+        value={modeFilter}
+        tabs={modes.map((mode) => ({ id: mode.value, label: mode.label }))}
+        onChange={setModeFilter}
+      />
+    ) : (
+      <Segmented label={t("pages.routinesFilter")} value={modeFilter} picks={modes} onPick={setModeFilter} />
+    ))
   const none = visible.length === 0 && (
     <p className="m-0 px-2 narrow:px-0 text-muted-foreground">{t("pages.routinesFilterEmpty")}</p>
   )
@@ -235,8 +240,8 @@ export function RoutinesView({ model }: { model: AppModel }) {
       ) : listed.length === 0 ? (
         <PageEmpty>{auto.empty}</PageEmpty>
       ) : phone ? (
-        <Stale stale={routines.stale}>
-          <div className="mb-2 grid">{modePicker}</div>
+        <Stale stale={routines.stale} className="flex flex-col gap-5">
+          {modePicker}
           {none}
           <RoutinesPhoneList
             sections={sections}

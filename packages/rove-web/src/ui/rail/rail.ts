@@ -1,6 +1,6 @@
 import { railFrame } from "../shell/shell.ts"
 
-export const CHILD_INDENT = "-mr-0.5 ml-0 flex flex-none self-stretch"
+export const CHILD_INDENT = "-mr-0.5 narrow:mr-0 ml-0 flex flex-none self-stretch"
 
 const LINE =
   "before:absolute before:top-0 before:ml-1 before:content-[''] before:[border-left:var(--hairline)_solid_var(--line-active)]"
@@ -37,7 +37,7 @@ export const PR_LIST_STATS = "ml-auto flex gap-1.5 pl-3 tabular-nums"
 export const CLOUD_MARK = "inline-flex flex-none items-center text-subtle-foreground"
 
 export const railClass = (flushTop = false): string =>
-  `group/rail rail @container row-1 flex min-h-0 flex-col focus:outline-none ${railFrame(flushTop)}`
+  `group/rail rail @container row-1 flex min-h-0 flex-col focus:outline-none narrow:-mb-(--tabs-h,0px) ${railFrame(flushTop)}`
 export const RAIL = railClass(false)
 export const RAIL_HEAD =
   "flex min-w-0 items-center gap-2.5 overflow-hidden px-3.5 pt-3.5 pb-2.5 whitespace-nowrap wide:pt-1 narrow:gap-1.5 narrow:px-4"
@@ -47,14 +47,14 @@ export const RAIL_SEARCH_FIELD =
 export const RAIL_EMPTY = "m-0 px-2 py-3 font-sans text-meta text-subtle-foreground"
 export const RAIL_BODY_WRAP = "relative flex min-h-0 flex-1 flex-col"
 export const railPickBar = (open: boolean): string =>
-  `absolute inset-x-1.5 bottom-2 rounded-md narrow:bottom-20 border-hairline border-border bg-popover p-1 shadow-popover transition-[opacity,translate] motion-reduce:transition-none narrow:inset-x-2 ${open ? "duration-160 ease-snap" : "pointer-events-none translate-y-2 opacity-0 duration-120 ease-in"}`
+  `absolute inset-x-1.5 bottom-2 rounded-md narrow:bottom-[calc(--spacing(2)+var(--tabs-h,0px))] border-hairline border-border bg-popover p-1 shadow-popover transition-[opacity,translate] motion-reduce:transition-none narrow:inset-x-2 ${open ? "duration-160 ease-snap" : "pointer-events-none translate-y-2 opacity-0 duration-120 ease-in"}`
 export const railBody = (sorting: boolean): string =>
-  `flex-1 overflow-y-auto px-1.5 pt-1 pb-14 narrow:px-2 narrow:pb-38 scrollbar-none ${sorting ? "[&_[data-row]]:[transition:transform_150ms_ease-out,scale_150ms_ease-out,opacity_150ms_ease-out] motion-reduce:[&_[data-row]]:transition-none [&_[data-row]]:[box-shadow:none]! [&_[data-row]:not([data-lifted])]:opacity-45 [&_[data-row]:hover:not([data-lifted],.bg-selected,.bg-primary-soft)]:bg-transparent [&_*]:cursor-grabbing!" : ""}`
+  `flex-1 overflow-y-auto px-1.5 pt-1 pb-14 narrow:px-0 narrow:pb-[calc(--spacing(8)+var(--tabs-h,0px))] scrollbar-none ${sorting ? "[&_[data-row]]:[transition:transform_150ms_ease-out,scale_150ms_ease-out,opacity_150ms_ease-out] motion-reduce:[&_[data-row]]:transition-none [&_[data-row]]:[box-shadow:none]! [&_[data-row]:not([data-lifted])]:opacity-45 [&_[data-row]:hover:not([data-lifted],.bg-selected,.bg-primary-soft)]:bg-transparent [&_*]:cursor-grabbing!" : ""}`
 export const RAIL_CURSOR =
   "group-[:is(:focus-visible,:has(:focus-visible))]/rail:[box-shadow:inset_0_0_0_1px_var(--focus)]"
 
 export const projectHead = (o: { moving: boolean; dragging: boolean; grab: boolean; section?: boolean }): string =>
-  `group/head mx-2 mb-1 flex items-center gap-1 font-sans text-meta normal-nums ${o.section ? "mt-2 pl-2 font-medium" : "mt-1.5 font-semibold not-first:mt-4.5"} ${o.dragging ? "origin-left scale-[1.03] cursor-grabbing text-foreground motion-reduce:scale-none" : "text-subtle-foreground"} ${o.grab && !o.dragging ? "cursor-grab [&>button:first-child]:cursor-grab" : ""} ${o.moving ? "bg-primary-soft after:font-mono after:text-meta after:font-medium after:normal-nums after:text-primary after:content-['move']" : ""}`
+  `group/head mx-2 narrow:mx-4 mb-1 flex items-center gap-1 font-sans text-meta normal-nums ${o.section ? "mt-2 pl-2 font-medium" : "mt-1.5 font-semibold not-first:mt-4.5"} ${o.dragging ? "origin-left scale-[1.03] cursor-grabbing text-foreground motion-reduce:scale-none" : "text-subtle-foreground"} ${o.grab && !o.dragging ? "cursor-grab [&>button:first-child]:cursor-grab" : ""} ${o.moving ? "bg-primary-soft after:font-mono after:text-meta after:font-medium after:normal-nums after:text-primary after:content-['move']" : ""}`
 const PROJECT_BUTTON =
   "inline-flex min-w-0 cursor-pointer items-center gap-1 rounded-xs border-none bg-transparent px-1 py-0.5 text-inherit [font:inherit] hover:text-foreground touch:min-h-11"
 export const PROJECT_NAME = `-ml-1 ${PROJECT_BUTTON}`
