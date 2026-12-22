@@ -47,6 +47,11 @@ describe("why an engine did not start", () => {
   it("leaves out the line that runs Rove's own launch script", () => {
     const tail = [" . '/tmp/x/rove-laun", "ch-b7d7ed50-581905fbe4ae.sh'", "", "panic: boom", banner(3), "$ "]
     expect(engineStartFailure("claude", 3, tail).output).toBe("panic: boom")
+    const typo = ["/tmp/x/rove-launch-9d914fd8.sh:6: command not found: cluade", banner(127)]
+    expect(engineStartFailure("claude", 127, typo)).toMatchObject({
+      cause: "badCommand",
+      output: "command not found: cluade",
+    })
   })
 
   it("names the cause of a turn that failed while the engine stayed up, and only when it is known", () => {

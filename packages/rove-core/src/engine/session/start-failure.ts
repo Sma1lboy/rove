@@ -7,6 +7,7 @@ import { engineDisplayName } from "./interactive-command.ts"
 const COMMAND_NOT_FOUND = 127
 const LOOKED_AT_LINES = 20
 const LAUNCH_SCRIPT = /[0-9a-f]{4}\.sh'$/
+const LAUNCH_SCRIPT_AT = /^\S*rove-launch-\S+?:\d+: /
 const OUTPUT_LINES = 3
 const OUTPUT_CHARS = 300
 const MISSING =
@@ -18,7 +19,7 @@ function lastOutput(tail: readonly string[]): readonly string[] {
   const start = before.findLastIndex((line) => ENGINE_EXIT_BANNER.test(line) || LAUNCH_SCRIPT.test(line.trim())) + 1
   return before
     .slice(start)
-    .map((line) => line.trim())
+    .map((line) => line.replace(LAUNCH_SCRIPT_AT, "").trim())
     .filter((line) => line.length > 0)
     .slice(-LOOKED_AT_LINES)
 }
