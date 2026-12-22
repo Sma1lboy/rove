@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
-import type { TaskRow } from "rove-bridge/protocol"
+import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import type { AppModel } from "../src/model.ts"
 
 const g = globalThis as Record<string, unknown>
@@ -19,6 +19,7 @@ g.sessionStorage ??= g.localStorage
 g.location ??= { hash: "", search: "", pathname: "/", origin: "http://localhost", href: "http://localhost/" }
 const { sessionRowMenu } = await import("../src/rail/rail-row-handlers.ts")
 const { PhoneFoldRow } = await import("@sma1lboy/rove-ui/phone.tsx")
+const { sessionTabMenu } = await import("../src/rail/row-actions.tsx")
 
 const task = {
   id: "t1",
@@ -72,4 +73,15 @@ test("the fold row is a button of its own that says whether it is open", () => {
   )
   expect(html).toMatch(/^<button[^>]*aria-label="Expand children"[^>]*aria-expanded="false"/)
   expect(html.match(/<button/g)).toHaveLength(1)
+})
+
+test("a phone's long-press on a session tab keeps close, pin, archive and More on top", () => {
+  const tab = { id: "tab-1", title: "claude", engineName: "claude" } as TabRow
+  const phone = sessionTabMenu(model, task, tab, true)
+  expect(labels(phone)).toEqual(["Close tab", "Pin", "Archive", "More"])
+  expect(phone.at(-1)?.children?.[0]?.label).toBe("Rename")
+  const all = every(phone)
+  for (const label of every(sessionTabMenu(model, task, tab, false)))
+    expect([label, label.replace(/…$/, "")].some((l) => all.includes(l))).toBe(true)
+  expect(labels(sessionTabMenu(model, task, tab, false))[0]).toBe("Close tab")
 })
