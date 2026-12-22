@@ -157,7 +157,7 @@ export function PhoneFact({ label, children }: { label: string; children: ReactN
 
 const LIST_ROW =
   "flex w-full cursor-pointer items-stretch border-none bg-transparent p-0 pl-4 text-left font-sans text-foreground transition-colors duration-120 hover:bg-accent active:bg-accent focus-visible:bg-accent focus-visible:outline-none motion-reduce:transition-none"
-const LIST_LEAD = "mr-3 grid flex-none place-items-center"
+const LIST_LEAD = "mr-3 grid flex-none items-center justify-items-start"
 const LIST_BODY = "flex min-w-0 flex-1 pr-4"
 
 export function PhoneListRow(props: {
@@ -177,7 +177,10 @@ export function PhoneListRow(props: {
       onContextMenu={props.onContextMenu}
     >
       {props.unread && (
-        <span className="absolute inset-y-0 left-0 grid w-4 place-items-center">
+        <span
+          className="absolute inset-y-0 left-0 grid w-4 place-items-center"
+          data-align-skip="hangs in the card's margin"
+        >
           <span className="size-2 rounded-full bg-primary" data-unread />
           <span className="sr-only">{props.unread}</span>
         </span>
@@ -243,7 +246,7 @@ export function PhoneStatusRow(
     <button type="button" className={`${ROW} hover:bg-accent data-menu-open:bg-accent`} data-phone-row {...rest}>
       {!!flash && <span key={flash} className={FLASH} aria-hidden="true" data-row-flash />}
       {lead}
-      <span className="grid w-8 flex-none place-items-center self-center">{mark}</span>
+      <span className="grid w-8 flex-none items-center justify-items-start self-center">{mark}</span>
       <span className="-mr-4 flex min-w-0 flex-1 items-stretch gap-3 pr-4" data-rule>
         <span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 py-2.5">
           <span
