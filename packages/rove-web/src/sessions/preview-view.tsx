@@ -1,3 +1,4 @@
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useLayoutEffect, useRef } from "react"
 import { DiffScopeMenu } from "../diff/diff-base-picker.tsx"
@@ -133,9 +134,12 @@ export function PreviewView({
         {!data.loaded && <Pending rows={12} row="h-5" className="px-3" />}
         {data.loaded && (
           <div className={staleClass(data.stale)} aria-busy={data.stale || undefined}>
-            {data.loaded.kind === "text" && (
-              <p className={`${PLACEHOLDER_LINE} ${data.loaded.error ? "text-error" : ""}`}>{data.loaded.text}</p>
-            )}
+            {data.loaded.kind === "text" &&
+              (data.loaded.error ? (
+                <ErrorLine className="mx-2.5 my-3">{data.loaded.text}</ErrorLine>
+              ) : (
+                <p className={PLACEHOLDER_LINE}>{data.loaded.text}</p>
+              ))}
             {data.shown.slice(0, controls.draw.count).map((i) => {
               const row = data.rows[i] as DiffRow
               const inCursor = i >= controls.lo && i <= controls.hi

@@ -13,13 +13,13 @@ export interface PickProps {
 
 export function Checkbox({ checked, disabled, ...rest }: Omit<ComponentProps<"input">, "type" | "className">) {
   return (
-    <span className="relative grid flex-none">
+    <span className={cn("relative grid flex-none", disabled && "opacity-50")}>
       <input type="checkbox" className="peer sr-only" checked={checked} disabled={disabled} {...rest} />
       <span
         aria-hidden="true"
         className={cn(
           "grid size-4 flex-none place-items-center rounded-sm border-hairline transition-colors peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring",
-          checked && !disabled
+          checked
             ? "border-primary bg-primary text-primary-foreground"
             : "border-border-strong bg-card text-transparent",
         )}
@@ -53,7 +53,7 @@ export function CheckRow({
           disabled ? "cursor-default" : "cursor-pointer",
         )}
       >
-        <Checkbox checked={checked} disabled={disabled} onChange={onToggle} />
+        <Checkbox checked={checked && !disabled} disabled={disabled} onChange={onToggle} />
         {icon}
         <span className="flex min-w-0 flex-col">
           <span className="truncate font-sans text-body font-medium text-foreground">{name}</span>

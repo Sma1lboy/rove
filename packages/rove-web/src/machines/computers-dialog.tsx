@@ -1,6 +1,7 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { PairDigits } from "@sma1lboy/rove-ui/pair-digits.tsx"
 import { useEffect, useRef, useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
@@ -110,15 +111,15 @@ function PairByCode({ relay, onPaired }: { relay: string; onPaired: (computer: C
           </Button>
         </div>
       )}
-      {status && (
-        <p
-          className={status.tone === "error" ? "text-error" : HINT}
-          role={status.tone === "error" ? "alert" : "status"}
-        >
-          {status.text}
-          {busy && <Dots />}
-        </p>
-      )}
+      {status &&
+        (status.tone === "error" ? (
+          <ErrorLine>{status.text}</ErrorLine>
+        ) : (
+          <output className={`block ${HINT}`}>
+            {status.text}
+            {busy && <Dots />}
+          </output>
+        ))}
     </form>
   )
 }

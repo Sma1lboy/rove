@@ -4,7 +4,7 @@ import { haptic } from "@sma1lboy/rove-ui/haptic.ts"
 import { Icon, type IconName } from "@sma1lboy/rove-ui/icon.tsx"
 import { PHONE_LIST, type PhoneAction, PhoneTitle } from "@sma1lboy/rove-ui/phone.tsx"
 import { EASE_COLORS } from "@sma1lboy/rove-ui/recipes.ts"
-import { type ReactNode, type Ref, useLayoutEffect, useRef, useState } from "react"
+import { type KeyboardEvent, type ReactNode, type Ref, useLayoutEffect, useRef, useState } from "react"
 import { createStore, useStore } from "../../store.ts"
 import { PlusGlyph } from "../controls/nav-button.tsx"
 import { ICON_BUTTON_DOT } from "../shell/panel.ts"
@@ -137,6 +137,7 @@ export function PhonePage(props: {
   primary?: { label: string; onClick: () => void }
   action?: PhoneAction
   rootRef?: Ref<HTMLDivElement>
+  onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void
   keep?: string
   children: ReactNode
 }) {
@@ -147,7 +148,12 @@ export function PhonePage(props: {
     if (keep && list.current) list.current.scrollTop = keptScroll.get(keep) ?? 0
   }, [keep])
   return (
-    <div ref={props.rootRef} tabIndex={-1} className="relative flex min-h-0 flex-1 flex-col focus:outline-none">
+    <div
+      ref={props.rootRef}
+      tabIndex={-1}
+      onKeyDown={props.onKeyDown}
+      className="relative flex min-h-0 flex-1 flex-col focus:outline-none"
+    >
       <div
         ref={list}
         onScroll={keep ? (e) => keptScroll.set(keep, e.currentTarget.scrollTop) : undefined}

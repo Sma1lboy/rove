@@ -31,7 +31,7 @@ import { GLYPH, rowClass } from "../ui/rail/row.ts"
 import { PageEmpty } from "../ui/shell/page-frame.tsx"
 import { TONE_CLASS } from "../ui/status/tone.ts"
 import { type Card, useInbox } from "./inbox-data.ts"
-import { InboxInterrupted } from "./inbox-interrupted.tsx"
+import type { InboxInterrupted } from "./inbox-interrupted.tsx"
 import { InboxBotFilter } from "./inbox-page.tsx"
 import { InboxPeek } from "./inbox-peek.tsx"
 import { compactAge, inboxBadge } from "./inbox.ts"
@@ -243,8 +243,7 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
             </Button>
           )}
         </div>
-        <InboxInterrupted model={model} cards={attention} filtered={botId !== undefined} />
-        {attention.length === 0 && <PageEmpty>{t("inbox.empty")}</PageEmpty>}
+        {attention.length === 0 && recent.length === 0 && <PageEmpty>{t("inbox.empty")}</PageEmpty>}
         {groups.map((group) => (
           <section key={group.section}>
             <h2 className={`${KICKER} text-muted-foreground ${INBOX_KICKER}`}>{t(`inbox.${group.section}`)}</h2>

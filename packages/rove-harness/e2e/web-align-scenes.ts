@@ -87,7 +87,7 @@ const ALL: readonly Scene[] = [
   { name: "bots", steps: ["Bots"] },
   { name: "bots-roles", steps: ["Bots", "See roles"] },
   { name: "bots-role-prs", steps: ["Bots", "See roles", "pick:prs"] },
-  { name: "bot-group-new", steps: ["Bots", "New group"], phone: ["Bots", "New bot or group", "New group"] },
+  { name: "bot-group-new", steps: ["Bots", "New group"], phone: ["Bots", "Groups", "New group"] },
   { name: "bot-group-chat", steps: ["Bots", "Groups", "Release planning"] },
   { name: "bot-group-mention", steps: ["Bots", "Groups", "Release planning", "Mention a bot"] },
   { name: "bot-group-invite", steps: ["Alfred", "Add to group"] },
@@ -98,7 +98,7 @@ const ALL: readonly Scene[] = [
   {
     name: "bot-group-new-bot-return",
     steps: ["Bots", "New group", "Make a new bot", "Cancel"],
-    phone: ["Bots", "New bot or group", "New group", "Make a new bot", "Cancel"],
+    phone: ["Bots", "Groups", "New group", "Make a new bot", "Cancel"],
   },
   { name: "bot-group-dissolve", steps: ["Release planning", "Group actions", "Dissolve group", "Dissolve"] },
   { name: "bot-unread", steps: ["Alfred"] },

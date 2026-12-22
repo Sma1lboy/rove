@@ -43,6 +43,7 @@ export function Page(props: {
         action={props.action}
         keep={props.keep}
         rootRef={props.rootRef}
+        onKeyDown={props.onKeyDown}
       >
         {tools}
         {props.children}

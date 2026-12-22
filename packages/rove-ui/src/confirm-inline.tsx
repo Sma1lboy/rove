@@ -22,7 +22,7 @@ export function ConfirmInline(props: {
         {props.title && <strong>{props.title}</strong>}
         <p>{props.body}</p>
         <div className={ACTIONS}>
-          <Button onClick={props.onCancel}>{props.cancelLabel ?? "Cancel"}</Button>
+          <Button disabled={props.busy} onClick={props.onCancel}>{props.cancelLabel ?? "Cancel"}</Button>
           <Button tone={props.tone ?? "danger"} disabled={props.busy} onClick={props.onConfirm}>
             {props.action}
           </Button>

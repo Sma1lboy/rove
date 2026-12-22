@@ -212,11 +212,14 @@ export function WorktreesView({ model }: { model: AppModel }) {
                       className={`group/row ${pgRowClass(n === at)}`}
                       onClick={() => setCursor(n)}
                     >
-                      <div className={`${PG_ROW_LINE} min-h-6`}>
-                        <span className={`${pgRowNameClass(false)} font-mono select-text`}>
+                      <div className={`${PG_ROW_LINE} min-h-6 w-narrow:flex-wrap`}>
+                        <span
+                          className={`${pgRowNameClass(false)} font-mono select-text`}
+                          title={row.branch || undefined}
+                        >
                           {row.branch || w.row.detached}
                         </span>
-                        <span className={PG_ROW_WHEN}>
+                        <span className={`${PG_ROW_WHEN} w-narrow:order-last w-narrow:w-full w-narrow:flex-wrap`}>
                           {row.roveManaged && <Chip>{w.badge.roveManaged}</Chip>}
                           {row.dirty === true && <Chip tone="warning">{w.badge.dirty}</Chip>}
                           {row.dirty === null && <Chip>{w.badge.dirtyUnknown}</Chip>}

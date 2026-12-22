@@ -169,7 +169,7 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
               )
             )}
           </Row>
-          {asking === "local" && (
+          {asking === "local" && current && (
             <ConfirmInline
               body={t("voice.setup.uninstallAsk")}
               action={t("voice.setup.uninstall")}
