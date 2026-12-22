@@ -123,7 +123,7 @@ export const LIFECYCLE_VERBS: readonly VerbSpec[] = [
     brief: "Hide a task from the sidebar and `list`, and end its sessions.",
     group: "lifecycle",
     summary:
-      "Hide a task from the sidebar and the default `list`, and end its sessions: every engine and shell process of the task is stopped, while the worktree, branch, transcript and each tab's conversation stay, so after `unarchive` a tab reopens the conversation it had. `get-task` and `delete` keep working on it by id, while `send`, `tab-new`, `tab-split` and `tab-revive` are refused with TASK_ARCHIVED until it is unarchived. Applies to the task and every descendant (its child tasks, recursively) together; --promote-children archives the task alone and moves its children up one level, where they keep running. Refused with TASK_BUSY while an engine in the subtree is running or waiting on you — pass --force to stop it and archive anyway. Undo with `unarchive`; `list --archived` finds archived tasks. Returns { taskId, archived, ids } — `ids` is every task hidden. Pass --task-ids a,b,c or --group instead of --task-id to archive many tasks concurrently in one call: returns { groupId?, archived: true, count, failures, results }.",
+      "Hide a task from the sidebar and the default `list`, and end its sessions: every engine and shell process of the task is stopped, while the worktree, branch, transcript and each tab's conversation stay, so after `unarchive` a tab reopens the conversation it had. `get-task` and `delete` keep working on it by id, while `send`, `tab-new`, `tab-split` and `tab-revive` are refused with TASK_ARCHIVED until it is unarchived. Applies to the task and every descendant (its child tasks, recursively) together; --promote-children archives the task alone and moves its children up one level, where they keep running. Refused with TASK_BUSY while a task in the subtree is working, waiting on you, holding a queued prompt or running a background command — pass --force to stop it and archive anyway. Undo with `unarchive`; `list --archived` finds archived tasks. Returns { taskId, archived, ids, changed } — `ids` is every task hidden, `changed` leaves out those that were archived before this call; give it to `unarchive --only` for an exact undo. Pass --task-ids a,b,c or --group instead of --task-id to archive many tasks concurrently in one call: returns { groupId?, archived: true, count, failures, results }.",
     flags: [
       F.taskId(false),
       F.taskIds("Comma-separated task ids to archive concurrently. Mutually exclusive with --task-id and --group."),
@@ -137,7 +137,14 @@ export const LIFECYCLE_VERBS: readonly VerbSpec[] = [
       {
         name: "force",
         type: "bool",
-        description: "Archive even though an engine in the subtree is running or waiting on you; it is stopped.",
+        description:
+          "Archive even though a task in the subtree is working, waiting on you, holding a queued prompt or running a background command; it is stopped.",
+      },
+      {
+        name: "dry-run",
+        type: "bool",
+        description:
+          "Archive nothing. Returns { tasks: [{ taskId, live, blocked?, lost? }] } for the task and its descendants that are not archived yet: how many terminals would stop, what would refuse it (`working`, `waiting`, `queued`, `background`, or `unknown` when that could not be read), and `lost` when a running engine has no conversation it could reopen afterwards.",
       },
       {
         name: "promote-children",
@@ -152,7 +159,7 @@ export const LIFECYCLE_VERBS: readonly VerbSpec[] = [
     name: "unarchive",
     group: "lifecycle",
     summary:
-      "Bring an archived task back into the sidebar and `list`, together with its archived descendants. A child unarchived on its own while its parent is still archived shows as a top-level row until the parent returns. Returns { taskId, archived: false, ids }. Pass --task-ids a,b,c or --group instead of --task-id to unarchive many tasks concurrently in one call: returns { groupId?, archived: false, count, failures, results }.",
+      "Bring an archived task back into the sidebar and `list`, together with its archived descendants. A child unarchived on its own while its parent is still archived shows as a top-level row until the parent returns. Returns { taskId, archived: false, ids, changed }. Pass --task-ids a,b,c or --group instead of --task-id to unarchive many tasks concurrently in one call: returns { groupId?, archived: false, count, failures, results }.",
     flags: [
       F.taskId(false),
       F.taskIds("Comma-separated task ids to unarchive concurrently. Mutually exclusive with --task-id and --group."),
@@ -162,6 +169,13 @@ export const LIFECYCLE_VERBS: readonly VerbSpec[] = [
         placeholder: "GROUPID",
         description:
           "Unarchive every task of one fan-out round (the `groupId` that `add --count` returns). Mutually exclusive with --task-id and --task-ids.",
+      },
+      {
+        name: "only",
+        type: "string",
+        placeholder: "ID,ID",
+        description:
+          "Bring back only these of the task and its descendants (the `changed` list `archive` returned), leaving children that were archived earlier where they are. Default: all of them.",
       },
     ],
     handler: unarchiveTask,

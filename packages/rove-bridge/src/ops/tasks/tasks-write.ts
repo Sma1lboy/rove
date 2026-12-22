@@ -3,6 +3,7 @@ import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts
 import { BridgeError, optBool, optInt, optStr } from "../../transport/protocol.ts"
 import { absPath, bool, flag, oneOf, optText, tabId, taskId, text } from "../args.ts"
 import type { Args, OpContext, OpSpec, OpTable } from "../types.ts"
+import { ARCHIVE_OPS } from "./archive.ts"
 import {
   cloneFolder,
   cloneSource,
@@ -103,16 +104,6 @@ async function legacyCleanup(args: Args, ctx: OpContext): Promise<unknown> {
   return { taskId }
 }
 
-async function archive(args: Args, ctx: OpContext): Promise<unknown> {
-  const id = taskId(args)
-  const archived = bool(args, "archived")
-  const argv = [flag("task-id", id)]
-  if (archived && optBool(args, "force")) argv.push(flag("force", "true"))
-  if (archived && optBool(args, "promote")) argv.push(flag("promote-children", "true"))
-  const res = await ctx.api.verb<{ ids?: string[] }>(archived ? "archive" : "unarchive", argv)
-  return { ids: res.ids ?? [] }
-}
-
 export const TASK_WRITE_OPS: OpTable = {
   "task.spawn": write(
     "verb add (`shell`: add --worktree-only + rpc task.worktreeOnly off + tab-new --kind shell --own)",
@@ -203,7 +194,7 @@ export const TASK_WRITE_OPS: OpTable = {
       a.taskId === undefined ? ["--all"] : [flag("task-id", taskId(a)), flag("tab", tabId(a))],
     ),
   ),
-  "task.archive": write("verb archive|unarchive --task-id [--force] [--promote-children]", archive),
+  ...ARCHIVE_OPS,
   "task.move": write("rpc task.move", (a, c) =>
     done(c.api.rpc("task.move", { taskId: taskId(a), direction: oneOf(a, "direction", DIRECTIONS) })),
   ),

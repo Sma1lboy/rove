@@ -1,5 +1,6 @@
 import type { ComponentProps, MouseEvent, ReactNode } from "react"
 import { Chevron } from "./chevron"
+import { Dots } from "./dots"
 import { GLASS_HOVER, PRESS, SQUARE, SQUARE_BAR, glass } from "./glass"
 import { haptic } from "./haptic"
 import { Icon } from "./icon"
@@ -60,7 +61,8 @@ export function PhoneBar(props: {
   )
 }
 
-export const PHONE_LIST = "flex min-h-0 w-full flex-1 flex-col gap-5 overflow-y-auto scrollbar-none px-3 pt-(--head-h,0px) pb-[calc(2rem+var(--tabs-h,0px))] scroll-pt-(--head-h,0px) scroll-pb-(--tabs-h,0px)"
+export const PHONE_LIST =
+  "flex min-h-0 w-full flex-1 flex-col gap-5 overflow-y-auto scrollbar-none px-3 pt-(--head-h,0px) pb-[calc(2rem+var(--tabs-h,0px))] scroll-pt-(--head-h,0px) scroll-pb-(--tabs-h,0px)"
 
 export function PhoneTitle({ children, trailing }: { children: ReactNode; trailing?: ReactNode }) {
   return (
@@ -76,17 +78,11 @@ export function PhoneTitle({ children, trailing }: { children: ReactNode; traili
 const GROUP_RULES =
   "[&>*+*:not(:has([data-rule]))]:relative [&>*+*:not(:has([data-rule]))]:before:pointer-events-none [&>*+*:not(:has([data-rule]))]:before:absolute [&>*+*:not(:has([data-rule]))]:before:top-0 [&>*+*:not(:has([data-rule]))]:before:right-0 [&>*+*:not(:has([data-rule]))]:before:left-[var(--rule-x,--spacing(4))] [&>*+*:not(:has([data-rule]))]:before:border-t-hairline [&>*+*:not(:has([data-rule]))]:before:border-t-border [&>*+*_[data-rule]]:border-t-hairline [&_[data-rule]]:border-t-border"
 
-export function PhoneGroup({
-  label,
-  inset,
-  children,
-}: { label?: string; inset?: boolean; children: ReactNode }) {
+export function PhoneGroup({ label, inset, children }: { label?: string; inset?: boolean; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-1.5">
       {label && <h2 className="m-0 px-4 font-sans text-meta font-medium text-muted-foreground">{label}</h2>}
-      <div
-        className={`flex flex-col overflow-hidden rounded-lg ${GROUP_RULES} ${inset ? "bg-secondary" : "bg-card"}`}
-      >
+      <div className={`flex flex-col overflow-hidden rounded-lg ${GROUP_RULES} ${inset ? "bg-secondary" : "bg-card"}`}>
         {children}
       </div>
     </section>
@@ -101,6 +97,7 @@ export interface PhoneAction {
   readonly tone?: "accent"
   readonly glyph?: ReactNode
   readonly disabled?: boolean
+  readonly busy?: boolean
   readonly href?: string
   readonly onClick?: () => void
 }
@@ -110,7 +107,12 @@ export function PhoneActions({ actions }: { actions: readonly PhoneAction[] }) {
     <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-2.5" data-phone-actions>
       {actions.map((action) => {
         const cls = `grid h-13 cursor-pointer place-items-center px-2.5 font-sans text-body font-semibold no-underline disabled:opacity-50 ${SQUARE_BAR} ${GLASS_HOVER} ${PRESS} ${action.glyph ? "w-13 flex-none" : "min-w-0 flex-1"} ${action.tone === "accent" ? "border-hairline border-transparent bg-primary text-primary-foreground shadow-popover" : `${glass()} text-foreground`}`
-        const content = action.glyph ?? <span className="max-w-full truncate">{action.label}</span>
+        const content = action.glyph ?? (
+          <span className="flex max-w-full min-w-0 items-center gap-2">
+            <span className="truncate">{action.label}</span>
+            {action.busy && <Dots />}
+          </span>
+        )
         const press = () => {
           haptic()
           action.onClick?.()

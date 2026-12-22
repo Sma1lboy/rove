@@ -98,6 +98,7 @@ export interface TreeMenuContext {
   readonly projectLast?: boolean
   readonly operationPaused?: boolean
   readonly notificationsMuted?: boolean
+  readonly settled?: boolean
   readonly scratchSection?: boolean
 }
 
@@ -177,7 +178,7 @@ function taskVerbs(task: Task, ctx: TreeMenuContext): TreeMenuItem[] {
     verbs.push({ action: "resolveConflicts", labelKey: "tasks.menu.resolveConflicts" })
     verbs.push({ action: "abortOperation", labelKey: "tasks.menu.abortOperation" })
   }
-  if (workspaceCapabilities(task).ownsBranch && task.branch !== "") {
+  if (workspaceCapabilities(task).ownsBranch && task.branch !== "" && ctx.settled !== true) {
     verbs.push({ action: "land", labelKey: "tasks.menu.land" })
   }
   verbs.push({ action: "archive", labelKey: task.archived === true ? "tasks.menu.unarchive" : "tasks.menu.archive" })

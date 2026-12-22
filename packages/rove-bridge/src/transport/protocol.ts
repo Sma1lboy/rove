@@ -2,6 +2,7 @@ import type { EngineStartFailure } from "@sma1lboy/rove-core/types/start-failure
 import type { RowStatus, TabStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 
 export type { RowStatus, TabStatus }
+export type { ArchiveBlock, ArchivePreflightRow } from "@sma1lboy/rove-daemon/daemon/contracts/archive-contracts.ts"
 export type { DispatchRow, DispatchSnapshot } from "@sma1lboy/rove-daemon/daemon/stores/dispatch-ledger.ts"
 export type { WidgetRow, WidgetsPayload } from "../widgets/row.ts"
 

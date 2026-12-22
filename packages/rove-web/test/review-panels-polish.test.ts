@@ -8,7 +8,8 @@ import { browserUrl } from "../src/browser/browser-tabs.ts"
 import type { AppModel } from "../src/model.ts"
 import { prefillEngine } from "../src/new-session/engine-prefill.ts"
 import { columnMinPx, columnTracks, columnWeights, newPanel, showDiff, showFile } from "../src/panels/panel-model.ts"
-import { archiveFlow, deleteTaskDialog } from "../src/sessions/task-flows.tsx"
+import { archiveFlow } from "../src/sessions/archive/archive-flow.tsx"
+import { deleteTaskDialog } from "../src/sessions/task-flows.tsx"
 import { draftKey, getDraft, setDraft } from "../src/terminal/composer/term-drafts.ts"
 import { type TermControl, registerTerm } from "../src/terminal/term-control.ts"
 import { setChatMode } from "../src/transcript/chat-mode.ts"
@@ -357,6 +358,7 @@ describe("async ConfirmDialog safety", () => {
   test("archiveFlow ConfirmDialog awaits task.archive instead of closing early", async () => {
     let resolveArchive!: () => void
     const model = {
+      remote: { get: () => [] },
       tasks: {
         get: () => ({
           tasks: [{ id: "child-1", parentTaskId: "T-arch" } as TaskRow],

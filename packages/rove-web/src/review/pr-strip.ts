@@ -1,3 +1,4 @@
+import { nothingSinceMerge } from "@sma1lboy/rove-core/lib/pure/pr/pr-settled.ts"
 import type { TaskRow, TaskRowPr } from "rove-bridge/protocol"
 
 export type PrAction = "commit" | "createPR" | "conflicts" | "fixCI" | "comments" | "land" | "merge" | "archive"
@@ -20,14 +21,8 @@ export function headDiffers(task: TaskRow): boolean {
 }
 
 export function prSettled(task: TaskRow, rows: readonly TaskRow[]): boolean {
-  const changes = task.changes
-  if (task.pr?.lifecycle !== "merged" || !task.pr.headSha || task.extraRepoCount) return false
-  if (!changes || !("added" in changes) || changes.added + changes.deleted > 0) return false
-  const base = task.pr.baseRef
-  return (
-    changes.head === task.pr.headSha &&
-    !rows.some((row) => row.kind === "task" && row.repo === task.repo && row.branch === base)
-  )
+  const changes = task.changes && "added" in task.changes ? task.changes : null
+  return !task.extraRepoCount && nothingSinceMerge(task.pr, changes, task.repo, rows)
 }
 
 export const asksForPr = (task: TaskRow): boolean => !task.pr && ownsWorktree(task) && !task.sessionPrs?.length

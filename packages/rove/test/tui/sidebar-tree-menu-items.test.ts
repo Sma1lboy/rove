@@ -95,6 +95,11 @@ describe("treeMenuItems", () => {
     ])
   })
 
+  test("a merged session with nothing new since is not offered Land", () => {
+    expect(actions(worktreeRow(), { settled: true })).not.toContain("land")
+    expect(actions(worktreeRow(), { settled: true })).toContain("archive")
+  })
+
   test("the mute entry reads Unmute while the task is muted", () => {
     const label = (notificationsMuted: boolean) =>
       treeMenuItems(worktreeRow(), { notificationsMuted }).find((item) => item.action === "muteNotifications")?.labelKey

@@ -357,6 +357,8 @@ describe("task.archive", () => {
     expect(forced.calls.at(-1)).toEqual({ verb: "archive", argv: [`--task-id=${T}`, "--force=true"] })
     const restored = await run("task.archive", { taskId: T, archived: false, force: true }, { unarchive: { ids: [T] } })
     expect(restored.calls.at(-1)).toEqual({ verb: "unarchive", argv: [`--task-id=${T}`] })
+    const undone = await run("task.archive", { taskId: T, archived: false, only: [T, "c"] }, { unarchive: {} })
+    expect(undone.calls.at(-1)).toEqual({ verb: "unarchive", argv: [`--task-id=${T}`, `--only=${T},c`] })
   })
 
   test.each([["TASK_BUSY: an engine is still working or waiting on you in t1", "TASK_BUSY"]])(
@@ -377,6 +379,8 @@ describe("task.archive", () => {
     await refused("task.archive", { taskId: T })
     await refused("task.archive", { taskId: T, archived: "true" })
     await refused("task.archive", { taskId: "--x", archived: true })
+    await refused("task.archive", { taskId: T, archived: false, only: ["--x"] })
+    await refused("task.archivePreflight", { taskIds: [] })
   })
 })
 

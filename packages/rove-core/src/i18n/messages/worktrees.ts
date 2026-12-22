@@ -61,6 +61,7 @@ export const en = {
     prUnreadAuth: "gh is not signed in to GitHub, so this branch may already have a pull request.",
     noTask: "This worktree isn't tracked as a Rove session — nothing to land.",
     conflict: "Land hit conflicts (merge aborted). Resolve by hand: {files}",
+    checking: "Checking the branch and its pull request…",
     conflictAhead:
       '"{branch}" and {landedOn} change the same lines, so they cannot be merged yet. Nothing was changed. Conflicts: {files}',
     dirtyBaseAt:
@@ -151,6 +152,7 @@ export const zh: typeof en = {
     prUnreadAuth: "gh 还没有登录 GitHub，这个分支可能已经有 PR。",
     noTask: "该 worktree 未作为 Rove 会话被跟踪——没有可合入的对象。",
     conflict: "合入遇到冲突（已中止）。请手动解决：{files}",
+    checking: "正在检查分支和它的 PR…",
     conflictAhead: '"{branch}" 和 {landedOn} 改了同样的地方，现在还不能合入。什么都没有改动。冲突文件：{files}',
     dirtyBaseAt:
       "{dir} 里有未提交的改动，现在不能往里合入：{files}。先在那里提交。不要用 `git stash`：这个仓库的所有 worktree 共用一个 stash。",

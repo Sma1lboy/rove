@@ -2,12 +2,67 @@ import { logDaemonError } from "../../infra/crash-log.ts"
 import { teardownScope } from "../../pty/pty-alias.ts"
 
 import { subtreeIds, withOwnedCheckouts } from "../../../task-tree.ts"
+import type { ArchiveBlock, ArchivePreflightRow } from "../../contracts/archive-contracts.ts"
+import { tabResumes } from "../../quota/engine-idle-evict.ts"
 import { optionalBoolean, requireString } from "../handler-validators.ts"
-import type { DaemonRequestHandler } from "../handlers.ts"
+import type { DaemonHandlerContext, DaemonRequestHandler } from "../handlers.ts"
 
-const ENGINE_BUSY: Readonly<Record<string, true>> = { running: true, permission_needed: true }
+function archiveBlock(ctx: DaemonHandlerContext, id: string): ArchiveBlock | undefined {
+  const state = ctx.activity.stateOf(id, null)
+  if (state === "permission_needed" || ctx.gates.list({ taskId: id }).length > 0) return "waiting"
+  if (state === "running") return "working"
+  return ctx.promptQueue?.list(id).length ? "queued" : undefined
+}
+
+function liveTabs(ctx: DaemonHandlerContext, id: string) {
+  const status = ctx.rowStatus?.list().tasks[id]?.tabs ?? {}
+  return (ctx.tabs?.get(id).state?.tabs ?? []).filter((tab) => status[tab.id]?.alive)
+}
+
+async function stopBlock(ctx: DaemonHandlerContext, id: string): Promise<ArchiveBlock | undefined> {
+  const blocked = archiveBlock(ctx, id)
+  const task = ctx.orch.getTask(id)
+  const engines = liveTabs(ctx, id).filter((tab) => tab.kind === "engine")
+  if (blocked || !task || engines.length === 0) return blocked
+  try {
+    return (await ctx.runtime.commandsRunning?.(task, engines)) ? "background" : undefined
+  } catch (err) {
+    logDaemonError("task-archive-background-check", err)
+    return "unknown"
+  }
+}
+
+async function preflightRow(ctx: DaemonHandlerContext, id: string): Promise<ArchivePreflightRow> {
+  const blocked = await stopBlock(ctx, id)
+  const vendor = ctx.orch.getTask(id)?.vendor
+  const live = liveTabs(ctx, id)
+  const lost = live.some(
+    (tab) => tab.kind === "engine" && tab.spawned === true && !tabResumes(ctx.runtime, tab, vendor),
+  )
+  return { taskId: id, live: live.length, ...(blocked ? { blocked } : {}), ...(lost ? { lost: true } : {}) }
+}
+
+function stringList(value: unknown, name: string): string[] {
+  if (!Array.isArray(value) || value.length === 0 || value.some((id) => typeof id !== "string"))
+    throw new Error(`${name} must be a list of task ids`)
+  return value as string[]
+}
 
 export const ARCHIVE_HANDLERS: readonly DaemonRequestHandler[] = [
+  {
+    name: "task.archivePreflight",
+    async handle(payload, ctx) {
+      const before = ctx.orch.listTasks()
+      const archived = new Set(before.filter((task) => task.archived).map((task) => task.id as string))
+      const ids = new Set(
+        stringList(payload.taskIds, "taskIds").flatMap((id) => withOwnedCheckouts(before, subtreeIds(before, id))),
+      )
+      const open = [...ids].filter((id) => !archived.has(id))
+      const tasks: ArchivePreflightRow[] = []
+      for (const id of open) tasks.push(await preflightRow(ctx, id))
+      return { tasks }
+    },
+  },
   {
     name: "task.archive",
     async handle(payload, ctx) {
@@ -18,12 +73,18 @@ export const ARCHIVE_HANDLERS: readonly DaemonRequestHandler[] = [
       if (!task) throw new Error(`task not found: ${taskId}`)
       const promote = archived && optionalBoolean(payload, "promote") === true
       const before = ctx.orch.listTasks()
-      const ids = withOwnedCheckouts(before, promote ? [taskId] : subtreeIds(before, taskId))
+      const only = payload.only === undefined ? null : new Set(stringList(payload.only, "only"))
+      const ids = withOwnedCheckouts(before, promote ? [taskId] : subtreeIds(before, taskId)).filter(
+        (id) => !only || only.has(id),
+      )
+      const stateOf = new Map(before.map((row) => [row.id as string, row.archived]))
+      const changed = ids.filter((id) => stateOf.get(id) !== archived)
       if (archived && optionalBoolean(payload, "force") !== true) {
-        const busy = ids.filter((id) => ENGINE_BUSY[ctx.activity.stateOf(id, null) ?? "idle"] === true)
+        const busy: string[] = []
+        for (const id of ids) if (await stopBlock(ctx, id)) busy.push(id)
         if (busy.length > 0) {
           throw new Error(
-            `TASK_BUSY: ${busy.length === 1 ? "an engine is" : `${busy.length} engines are`} still working or waiting on you in ${busy.join(", ")}; archive would stop it. Pass force to archive anyway.`,
+            `TASK_BUSY: ${busy.length === 1 ? "a session is" : `${busy.length} sessions are`} still working, waiting on you, holding a queued prompt or running a background command: ${busy.join(", ")}; archive would stop it. Pass force to archive anyway.`,
           )
         }
       }
@@ -39,7 +100,7 @@ export const ARCHIVE_HANDLERS: readonly DaemonRequestHandler[] = [
         }
       }
       ctx.inbox.publish()
-      return { archived: ids }
+      return { archived: ids, changed }
     },
   },
 ]

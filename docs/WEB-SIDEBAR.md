@@ -24,7 +24,7 @@ A collapsed group still lists its sessions that are not idle. Turn that off with
 ⌘-click or Shift-click sessions (Ctrl-click on Windows and Linux), then right-click:
 
 - **Group N sessions** puts them under one name. They must be top-level sessions of one workspace.
-- **Archive N sessions** hides them all. If some are still working, Rove asks once and lists them.
+- **Archive N sessions** hides them all. Rove first lists what goes, how many running sessions it stops, and which ones it skips because they are still busy.
 
 To undo a group, right-click its name and choose **Ungroup**.
 
@@ -32,7 +32,9 @@ To undo a group, right-click its name and choose **Ungroup**.
 
 Archiving hides a session and ends its terminals. Its files, branch and conversation stay.
 
-Click a workspace name to open its **Sessions** page. **Active** has a **Select** button for archiving many at once; it skips sessions with a live terminal. **Archived** has a search box and **Unarchive**, which also brings back the session's children. For all workspaces, open **Session archive** from the command palette. Sending a message in an archived session unarchives it, reopens its agent and delivers the message.
+Click a workspace name to open its **Sessions** page. **Active** has a **Select** button for archiving many at once. Ticking a session ticks its children too. Sessions that are working, waiting on you, holding a queued message or running a background command are skipped, with the reason next to them. When some sessions have a merged pull request and nothing newer in their worktree, an **N merged** button ticks all of those. Archiving stops their terminals and keeps files, branches and conversations; **Undo** in the message that follows brings back exactly the sessions it took. **Archived** has **Unarchive**, which also brings back the session's children. For all workspaces, open **Session archive** from the command palette.
+
+The search box on that page, the sidebar filter and the command palette all find a session by title, branch or pull request: type `420`, `#420` or paste the pull request's link. The page and the palette also search what was said. Sending a message in an archived session unarchives it, reopens its agent and delivers the message.
 
 ## Change the marks
 

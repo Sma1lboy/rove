@@ -140,6 +140,11 @@ export const PHONE_HEAD_ROW = "absolute inset-x-3 top-0 z-2 pt-[calc(var(--bar-t
 export const PHONE_HEAD_ROOT =
   "[--head-h:calc(var(--bar-top,0px)+--spacing(2))] has-[[data-refresh-rove]]:[--head-h:calc(var(--bar-top,0px)+--spacing(15))]"
 export const PHONE_HEAD_PUSHED = "[--head-h:calc(var(--bar-top,0px)+--spacing(15))]"
+export const PHONE_FLOAT_BUTTON =
+  "pointer-events-none absolute right-4 bottom-[calc(var(--tabs-h,0px)+--spacing(3))] z-2"
+
+export const PHONE_FLOAT_SEARCH = `sticky bottom-0 z-2 mt-auto rounded-lg ${glass()}`
+
 export const PHONE_UNDER_TABS = "relative -mb-(--tabs-h,0px) pb-0!"
 export const PHONE_UNDER_BARS = `${PHONE_UNDER_TABS} -mt-(--bar-top,0px) pt-0!`
 

@@ -87,6 +87,7 @@ export type DaemonRequestName =
   | "task.autoFixCi"
   | "task.setParent"
   | "task.archive"
+  | "task.archivePreflight"
   | "task.scheduleStart"
   | "task.cancelScheduledStart"
   | "task.startScheduledNow"

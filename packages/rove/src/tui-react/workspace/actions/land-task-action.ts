@@ -3,6 +3,7 @@ import { landConfirmText, landFiles, landRefusalText } from "@sma1lboy/rove-core
 
 const LAND_CONFLICT_RE = /LAND_CONFLICT/
 const MAIN_DIRTY_RE = /MAIN_CHECKOUT_DIRTY/
+const LAND_WAIT_MS = 400
 
 export interface LandTaskDeps {
   readonly orchestrator: Pick<RemoteOrchestrator, "landTask" | "landPreflight">
@@ -17,12 +18,15 @@ export interface LandTaskDeps {
 export async function landTaskAction(deps: LandTaskDeps, taskId: string, branchLabel: string): Promise<boolean> {
   const { t } = deps
   let preflight: Awaited<ReturnType<RemoteOrchestrator["landPreflight"]>>
+  const slow = setTimeout(() => deps.notifyInfo(t("worktrees.land.checking")), LAND_WAIT_MS)
   try {
     preflight = await deps.orchestrator.landPreflight(taskId)
   } catch (err) {
     deps.notifyError(t("worktrees.land.failed", { error: err instanceof Error ? err.message : String(err) }))
     console.error("[rove land] preflight failed:", err)
     return false
+  } finally {
+    clearTimeout(slow)
   }
   if (preflight.refusal) {
     const notify = preflight.refusal === "MAIN_CHECKOUT_DIRTY" ? deps.notifyNeedsInput : deps.notifyError

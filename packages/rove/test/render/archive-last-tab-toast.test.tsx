@@ -72,6 +72,7 @@ function CloseLastTabHarness({ scenario }: { scenario: Scenario }) {
           orchestrator: {
             archiveTask: async (...args: unknown[]) => {
               scenario.archiveCalls.push(args)
+              return {}
             },
           },
           confirmBusy: async () => true,

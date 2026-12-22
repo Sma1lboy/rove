@@ -176,14 +176,16 @@ async function awaitDeletion(
 }
 
 async function archiveOne(ctx: VerbContext, taskId: string, archived: boolean) {
-  const res = await daemonOf(ctx).request<{ archived: string[] }>("task.archive", {
+  const only = archived ? undefined : ctx.args.str("only")
+  const res = await daemonOf(ctx).request<{ archived: string[]; changed?: string[] }>("task.archive", {
     taskId,
     archived,
     force: archived && (ctx.args.bool("force") ?? false),
     ...(archived && ctx.args.bool("promote-children") ? { promote: true } : {}),
+    ...(only !== undefined ? { only: parseTaskIds(only) } : {}),
   })
   await botSessionArchived(daemonOf(ctx), taskId, archived)
-  return { taskId, archived, ids: res.archived }
+  return { taskId, archived, ids: res.archived, ...(res.changed ? { changed: res.changed } : {}) }
 }
 
 async function setArchived(ctx: VerbContext, archived: boolean): Promise<unknown> {
@@ -197,9 +199,12 @@ async function setArchived(ctx: VerbContext, archived: boolean): Promise<unknown
   if (selectors === 0) {
     throw new ApiError(`${verb} needs --task-id ID, --task-ids id1,id2 or --group GROUPID`, "MISSING_TARGET")
   }
-  if (taskIdFlag !== undefined) return archiveOne(ctx, taskIdFlag, archived)
+  const dryRun = archived && ctx.args.bool("dry-run") === true
+  if (taskIdFlag !== undefined && !dryRun) return archiveOne(ctx, taskIdFlag, archived)
 
-  const ids = taskIdsFlag !== undefined ? parseTaskIds(taskIdsFlag) : await resolveGroupMemberIds(daemon, groupId!)
+  const listed = taskIdFlag ?? taskIdsFlag
+  const ids = listed !== undefined ? parseTaskIds(listed) : await resolveGroupMemberIds(daemon, groupId!)
+  if (dryRun) return daemon.request("task.archivePreflight", { taskIds: ids })
   const results = await mapConcurrent(ids, DEFAULT_BATCH_CONCURRENCY, async (id) => {
     try {
       const done = await archiveOne(ctx, id, archived)

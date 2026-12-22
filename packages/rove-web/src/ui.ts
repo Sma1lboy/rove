@@ -66,6 +66,7 @@ export interface Toast {
 }
 
 export interface ToastAction {
+  readonly outlivesTask?: true
   readonly label: string
   readonly run: () => void
   readonly taskId?: string
@@ -175,6 +176,7 @@ export const sessionsRepo = keptAcrossReload<string>("rove.web.sessionsRepo", (r
   typeof raw === "string" ? raw : null,
 )
 export const sessionsTab = createStore<"active" | "archived">("active")
+export const sessionsSearch = createStore(false)
 export const activeStream = createStore<string | null>(null)
 export interface HandoffSource {
   readonly taskId: string
@@ -377,6 +379,11 @@ export function dismissTaskToasts(taskId: string, tabId?: string | null): void {
     if (action?.taskId === taskId && (tabId === undefined || !action.tabId || action.tabId === tabId))
       dismissToast(item.id)
   }
+}
+
+export function dismissGoneTaskToasts(here: ReadonlySet<string> | ReadonlyMap<string, unknown>): void {
+  for (const { action } of toasts.get())
+    if (action?.taskId && !action.outlivesTask && !here.has(action.taskId)) dismissTaskToasts(action.taskId)
 }
 
 export function closeDialog(): void {

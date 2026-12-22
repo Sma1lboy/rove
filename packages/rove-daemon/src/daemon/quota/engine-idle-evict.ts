@@ -1,4 +1,16 @@
+import type { VendorId } from "../contracts/contracts.ts"
+import type { DaemonRuntimeAdapter } from "../runtime/runtime.ts"
 import type { IdleEvictConfig } from "./engine-lifecycle-config.ts"
+
+export function tabResumes(
+  runtime: Pick<DaemonRuntimeAdapter, "canResumeEngine">,
+  tab: { readonly kind?: unknown; readonly spawned?: unknown; readonly sessionId?: unknown; readonly vendor?: unknown },
+  taskVendor: VendorId | undefined,
+): boolean {
+  if (tab.kind !== "engine" || tab.spawned !== true || typeof tab.sessionId !== "string") return false
+  const vendor = typeof tab.vendor === "string" ? (tab.vendor as VendorId) : taskVendor
+  return runtime.canResumeEngine?.(vendor) === true
+}
 
 export interface LiveEngine {
   readonly key: string

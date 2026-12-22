@@ -2,7 +2,7 @@ import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { archiveFlow } from "../sessions/task-flows.tsx"
+import { archiveFlow } from "../sessions/archive/archive-flow.tsx"
 import { dialog, toast } from "../ui.ts"
 import { ConfirmDialog } from "../ui/controls/dialogs.tsx"
 import { headDiffers } from "./pr-strip.ts"
@@ -25,6 +25,7 @@ export function mergePrFlow(model: AppModel, task: TaskRow): void {
         ...(dirty || headDiffers(task) ? [t("mergePr.localWork")] : []),
       ].join("\n\n")}
       confirmLabel={t("mergePr.button")}
+      tone="primary"
       onConfirm={async () => {
         let text: string | null = null
         try {

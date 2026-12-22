@@ -1,20 +1,24 @@
 import { firstLine } from "@sma1lboy/rove-client/lib/first-line.ts"
 import { isDiskFull } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { landConfirmText, landRefusalText } from "@sma1lboy/rove-core/lib/pure/land-refusal.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { ACTIONS, DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import type { ComponentProps } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { openTodos } from "../kanban/task-todos.ts"
-import { lastReply } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { askAgent } from "../new-session/engine-prefill.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { forgetUnsent } from "../transcript/outbox-store.ts"
-import { dialog, toast } from "../ui.ts"
-import { ConfirmDialog } from "../ui/controls/dialogs.tsx"
-import { type LandNext, type LandPreflight, keptText, landNext, landText } from "./land/land-next.ts"
+import { closeDialog, dialog, toast } from "../ui.ts"
+import { ConfirmDialog, DialogShell } from "../ui/controls/dialogs.tsx"
+import { archiveFlow } from "./archive/archive-flow.tsx"
+import { sandboxRows } from "./archive/archive-plan.ts"
+import { type LandNext, type LandPreflight, keptText, landNext, landRemoves, landText } from "./land/land-next.ts"
 
 interface LandReply {
   readonly worktree?: { readonly removed: boolean; readonly reason?: string }
@@ -25,7 +29,8 @@ interface LandReply {
 
 const SYNC_CONFLICT = /SYNC_CONFLICT(?:: )?(.*)/
 const SYNC_DIRTY = /SYNC_WORKTREE_DIRTY(?:: )?(.*)/
-const landingTasks = new Set<string>()
+const landingTasks = new Map<string, () => boolean>()
+const LAND_WAIT_MS = 400
 
 export function landErrorText(err: unknown): string {
   const msg = errorText(err)
@@ -54,16 +59,39 @@ export async function landFlow(
     publishFlow(model, task, task.machine.label, onLanded, extras.notes)
     return
   }
-  if (landingTasks.has(task.id)) return
-  landingTasks.add(task.id)
+  if (landingTasks.get(task.id)?.() === false) return
+  const wait = (
+    <DialogShell title={tc("worktrees", "land.confirmTitle")}>
+      <div className={DIALOG_BODY}>
+        <p className="flex items-center gap-2 text-muted-foreground" aria-live="polite">
+          {t("files.landChecking")}
+          <Dots />
+        </p>
+        <div className={ACTIONS}>
+          <Button onClick={closeDialog}>{t("dialog.cancel")}</Button>
+        </div>
+      </div>
+    </DialogShell>
+  )
+  let asked = false
+  const dropped = () => asked && dialog.get() !== wait
+  landingTasks.set(task.id, dropped)
+  const slow = setTimeout(() => {
+    if (dialog.get()) return
+    asked = true
+    dialog.set(wait)
+  }, LAND_WAIT_MS)
   let probe: LandPreflight
   try {
     probe = await model.client.request<LandPreflight>("task.landPreflight", { taskId: task.id, prs: true })
+    if (dropped()) return
   } catch (err) {
-    toast(tc("worktrees", "land.failed", { error: errorText(err) }), "error")
+    if (!dropped()) toast(tc("worktrees", "land.failed", { error: errorText(err) }), "error")
     return
   } finally {
-    landingTasks.delete(task.id)
+    clearTimeout(slow)
+    if (landingTasks.get(task.id) === dropped) landingTasks.delete(task.id)
+    if (dialog.get() === wait) closeDialog()
   }
   const branch = task.branch || task.title
   const next = landNext(probe, branch)
@@ -80,6 +108,7 @@ export async function landFlow(
         ...(extras.notes ?? []),
       ].join("\n\n")}
       confirmLabel={extras.confirmLabel ?? tc("worktrees", "land.button")}
+      tone={landRemoves(probe) ? "danger" : "primary"}
       onConfirm={async () => {
         let res: LandReply
         try {
@@ -113,6 +142,7 @@ function offerNext(model: AppModel, task: LandTarget, next: LandNext, again: () 
       title={next.title}
       body={next.body}
       confirmLabel={next.label}
+      tone="primary"
       onConfirm={async () => void window.setTimeout(run)}
     />,
   )
@@ -151,6 +181,7 @@ function publishFlow(
       title={t("taskops.publishTitle")}
       body={[t("taskops.publishBody", { branch, host }), ...notes].join("\n\n")}
       confirmLabel={t("taskops.publishButton")}
+      tone="primary"
       onConfirm={async () => {
         try {
           const res = await model.client.request<LandReply>("task.land", { taskId: task.id })
@@ -222,14 +253,6 @@ function childrenOf(model: AppModel, id: string): readonly TaskRow[] {
   return [...(payload?.tasks ?? []), ...(payload?.archived ?? [])].filter((task) => task.parentTaskId === id)
 }
 
-export function sandboxRows(model: AppModel): readonly { alias: string; sandboxOwner?: string }[] {
-  const rows = lastReply<{ machines?: { alias: string; sandbox?: boolean; sandboxOwner?: string }[] }>(
-    model,
-    "machines.list",
-  )?.machines
-  return (rows ?? []).filter((row) => row.sandbox)
-}
-
 function deleteBody(model: AppModel, task: Pick<TaskRow, "id" | "kind" | "workspaceOn">): string {
   const machine = task.workspaceOn
   if (!machine) return tc("tasks", task.kind === "dir" ? "confirm.deleteBodyDir" : "confirm.deleteBodyTask")
@@ -276,67 +299,6 @@ export function deleteTaskDialog(
         run: (secondary) => remove(secondary ? { cascade: true, force: true } : { force: true }),
       }}
     />
-  )
-}
-
-export async function archiveFlow(
-  model: AppModel,
-  task: Pick<TaskRow, "id" | "label" | "archived">,
-  doneKey = "archive.done",
-): Promise<void> {
-  const archived = task.archived !== true
-  const title = task.label
-  const run = async (opts: { readonly force?: true; readonly promote?: true }) => {
-    await model.act("task.archive", { taskId: task.id, archived, ...opts })
-    toast(tc("tasks", archived ? doneKey : "archive.restored", { title }))
-  }
-  const busyEscalate = (optsFor: (secondary: boolean) => { readonly promote?: true }) => ({
-    when: (err: unknown) => archived && err instanceof BridgeRequestError && err.code === "TASK_BUSY",
-    title: tc("tasks", "archive.busyTitle"),
-    body: () => tc("tasks", "archive.busyBody", { title }),
-    label: tc("tasks", "archive.busyConfirm"),
-    run: (secondary: boolean) => run({ ...optsFor(secondary), force: true }),
-  })
-  const attempt = async (opts: { readonly promote?: true }) => {
-    try {
-      await run(opts)
-    } catch (err) {
-      if (archived && err instanceof BridgeRequestError && err.code === "TASK_BUSY") {
-        dialog.set(
-          <ConfirmDialog
-            title={tc("tasks", "archive.busyTitle")}
-            body={tc("tasks", "archive.busyBody", { title })}
-            confirmLabel={tc("tasks", "archive.busyConfirm")}
-            onConfirm={() => run({ ...opts, force: true })}
-          />,
-        )
-        return
-      }
-      toast(tc("tasks", archived ? "archive.failed" : "archive.restoreFailed", { error: errorText(err) }), "error")
-    }
-  }
-  const children = archived ? (model.tasks.get()?.tasks ?? []).filter((row) => row.parentTaskId === task.id) : []
-  const box = archived ? sandboxRows(model).find((row) => row.sandboxOwner === task.id) : undefined
-  if (box)
-    return dialog.set(
-      <ConfirmDialog
-        title={tc("tasks", "confirm.archiveSandboxTitle", { title })}
-        body={tc("tasks", "confirm.archiveSandboxBody", { machine: box.alias })}
-        confirmLabel={tc("tasks", "confirm.archiveSandboxConfirm")}
-        onConfirm={() => run({})}
-        escalate={busyEscalate(() => ({}))}
-      />,
-    )
-  if (children.length === 0) return attempt({})
-  dialog.set(
-    <ConfirmDialog
-      title={tc("tasks", "confirm.childrenTitle", { title, count: String(children.length) })}
-      body={tc("tasks", "confirm.archiveChildrenBody")}
-      confirmLabel={tc("tasks", "confirm.childrenPromote")}
-      onConfirm={() => run({ promote: true })}
-      secondary={{ label: tc("tasks", "confirm.archiveChildrenAll"), onConfirm: () => run({}) }}
-      escalate={busyEscalate((secondary) => (secondary ? {} : { promote: true }))}
-    />,
   )
 }
 

@@ -1,5 +1,6 @@
 import { matchesHelpAction } from "@sma1lboy/rove-client/keys/help-groups.ts"
 import { fuzzyMatch } from "@sma1lboy/rove-core/lib/pure/display/fuzzy.ts"
+import { prMatches } from "@sma1lboy/rove-core/lib/pure/pr/pr-query.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { useEffect, useId, useMemo, useRef, useState } from "react"
@@ -11,10 +12,9 @@ import { type Hit, MIN_CHARS } from "../lib/search-hits.ts"
 import { openMachines } from "../machines/machines-dialog.tsx"
 import { e2bReady, useMachines } from "../machines/machines-view.tsx"
 import type { AppModel } from "../model.ts"
-import { openArchive } from "../rail/rail-archive.tsx"
 import { projectName } from "../rail/rail.ts"
 import { type IssuesSource, issuesSource } from "../review/review-queue.ts"
-import { archiveFlow } from "../sessions/task-flows.tsx"
+import { archiveFlow } from "../sessions/archive/archive-flow.tsx"
 import { useStore } from "../store.ts"
 import { composing } from "../terminal/composer/ime.ts"
 import { openTranscriptAt } from "../transcript/transcript-focus.ts"
@@ -22,7 +22,7 @@ import { type PageId, closeDialogWithoutRestore, dialog, toast } from "../ui.ts"
 import { DialogShell } from "../ui/controls/dialogs.tsx"
 import { PALETTE_INPUT, PALETTE_LIST, PALETTE_NAME, paletteRow } from "../ui/shell/shell.ts"
 import { type Surface, type WebCommand, allCommands, appliesOn, currentSurface } from "./commands.ts"
-import { enterWorkspace, openPage } from "./layout.ts"
+import { enterWorkspace, openPage, openSessions } from "./layout.ts"
 import { HitEntry, Note, SectionHead, TaskEntry, useConversationHits } from "./palette-search.tsx"
 import { scheduleWorkspaceFocus } from "./pane-focus.ts"
 import { reportProblem } from "./report-problem.ts"
@@ -94,7 +94,8 @@ export function paletteMatchScore(query: string, text: string): number {
 export function scorePaletteTask(query: string, task: TaskRow, visitRank: number): number {
   const titleScore = Math.max(paletteMatchScore(query, task.label), paletteMatchScore(query, task.title))
   const metaScore = Math.max(paletteMatchScore(query, task.branch), paletteMatchScore(query, projectName(task)))
-  const base = Math.max(titleScore > 0 ? titleScore + 50 : 0, metaScore)
+  const prScore = prMatches(query, [task.pr, ...(task.sessionPrs ?? [])]) ? 900 : 0
+  const base = Math.max(titleScore > 0 ? titleScore + 50 : 0, metaScore, prScore)
   if (base === 0) return 0
   const mru = visitRank >= 0 ? Math.max(0, 20 - visitRank) : 0
   return base + mru - (task.archived ? 200 : 0)
@@ -225,12 +226,12 @@ function PaletteDialog({
 
   const open = (entry: Entry) => {
     restoreFocus.current = false
-    if (entry.kind === "archive") return openArchive(model, [])
     if (entry.kind === "machines") {
       openMachines(model)
       return
     }
     closeDialogWithoutRestore()
+    if (entry.kind === "archive") return openSessions("", "archived")
     if (entry.kind === "report") {
       origin?.focus()
       reportProblem(model).catch(() => toast(t("settings.feedback.reportFailed"), "error"))
@@ -348,7 +349,7 @@ function PaletteDialog({
           <TaskEntry
             key={task.id}
             id={rowId(i)}
-            title={task.label}
+            task={task}
             repo={task.archived ? t("search.archived", { repo: projectName(task) }) : projectName(task)}
             selected={i === index}
             onHover={() => hover(i)}

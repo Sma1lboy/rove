@@ -12,6 +12,7 @@ const DAEMON: Readonly<Record<string, string>> = {
   "task.status": "read",
   "task.recentEvents": "read",
   "task.landPreflight": "read",
+  "task.archivePreflight": "read",
   "task.checkpointList": "read",
   "task.runnability": "read",
   "task.rowToken": "read",

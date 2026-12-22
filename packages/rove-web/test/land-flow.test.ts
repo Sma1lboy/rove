@@ -102,3 +102,56 @@ test("the confirm names what stays, and an open PR, and says so only when it is 
   toasts.get()[0]?.action?.run()
   expect(kept.calls.at(-1)).toBe("commit")
 })
+
+test("the confirm is red only when landing removes a worktree", async () => {
+  const keeps = { why: "uncommitted", files: ["n.md"] }
+  const repo = { status: "ready", landedOn: "main", ahead: 1, keeps }
+  const tone = async (preflight: object) => {
+    const { model, task } = setup(preflight)
+    await landFlow(model, task)
+    return (dialog.get() as ReactElement<{ tone: string }>).props.tone
+  }
+  expect(await tone({})).toBe("danger")
+  expect(await tone({ keeps })).toBe("primary")
+  expect(
+    await tone({
+      repos: [
+        { ...repo, name: "a" },
+        { ...repo, name: "b" },
+      ],
+    }),
+  ).toBe("primary")
+  expect(
+    await tone({
+      repos: [
+        { ...repo, name: "a" },
+        { ...repo, name: "b", keeps: undefined },
+      ],
+    }),
+  ).toBe("danger")
+})
+
+test("a slow PR check shows at once that it is looking, and closing that drops the answer", async () => {
+  const { model, task } = setup({ prs: [] })
+  let answer = (_: object) => {}
+  model.client.request = (() =>
+    new Promise((resolve) => {
+      answer = resolve
+    })) as never
+  const landing = landFlow(model, task)
+  await Bun.sleep(450)
+  expect(dialog.get()).not.toBeNull()
+  dialog.set(null)
+  const first = answer
+  const again = landFlow(model, task)
+  expect(answer).not.toBe(first)
+  first({ landedOn: "main", ahead: 1 })
+  await landing
+  expect(dialog.get()).toBeNull()
+  const second = answer
+  await landFlow(model, task)
+  expect(answer).toBe(second)
+  second({ landedOn: "main", ahead: 1 })
+  await again
+  expect(dialog.get()).not.toBeNull()
+})

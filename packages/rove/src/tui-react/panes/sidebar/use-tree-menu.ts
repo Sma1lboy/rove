@@ -1,5 +1,7 @@
 import { formatChord } from "@sma1lboy/rove-client/keys/chord-glyphs.ts"
 import { legendCap } from "@sma1lboy/rove-client/keys/help-groups.ts"
+import { pickPushedChanges } from "@sma1lboy/rove-client/worktree/worktree-changes.ts"
+import { nothingSinceMerge } from "@sma1lboy/rove-core/lib/pure/pr/pr-settled.ts"
 import { resolvePreferredVendor } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { pausedGitOperation } from "../../../tui/ops/conflict-prompt"
@@ -15,7 +17,7 @@ import {
 import { useT } from "../../i18n"
 import { useGlobalMouseDown } from "../../lib/use-global-mouse-down"
 import type { ContextMenuEntry, ContextSubmenu } from "../../ui/context-menu"
-import type { SidebarTaskCallbacks } from "./types"
+import type { SidebarProps, SidebarTaskCallbacks } from "./types"
 import type { TreeState } from "./use-tree-state"
 
 export interface TreeMenu {
@@ -41,7 +43,7 @@ export interface TreeMenuDeps {
   readonly setCursorIndex: (index: number) => void
   readonly onAddTask?: (repo?: string) => void
   readonly onNewTab?: (taskId: string, kind: "chat" | "shell" | "continue") => void
-  readonly actions: SidebarTaskCallbacks
+  readonly actions: SidebarTaskCallbacks & Pick<SidebarProps, "tasks" | "worktreeChanges">
 }
 
 function menuCap(bindingId: string | undefined): string | undefined {
@@ -180,9 +182,14 @@ export function useTreeMenu(deps: TreeMenuDeps): TreeMenu {
       const local = (row.task.origin?.machineId ?? "local") === "local"
       const operationPaused = local && pausedGitOperation(row.task.worktreePath) !== null
       const notificationsMuted = actions.isNotificationsMuted?.(row.task.id) === true
-      openAt(row, { operationPaused, notificationsMuted }, x, y)
+      const changes = pickPushedChanges(actions.worktreeChanges, row.task.worktreePath)
+      const settled =
+        !row.task.extraRepos?.length &&
+        changes !== "unknown" &&
+        nothingSinceMerge(row.task.prStatus, changes, row.task.repo, actions.tasks)
+      openAt(row, { operationPaused, notificationsMuted, settled }, x, y)
     },
-    [tree.rows, openAt, setCursorIndex, actions.isNotificationsMuted],
+    [tree.rows, openAt, setCursorIndex, actions.isNotificationsMuted, actions.worktreeChanges, actions.tasks],
   )
 
   const openForProject = useCallback(

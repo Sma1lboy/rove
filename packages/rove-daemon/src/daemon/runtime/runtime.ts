@@ -15,6 +15,12 @@ import type {
 } from "../contracts/contracts.ts"
 import type { PtyScope, TeardownScope } from "../pty/pty-alias.ts"
 
+export interface EngineTabRef {
+  readonly id: string
+  readonly vendor?: string
+  readonly sessionId?: string | null
+}
+
 export interface EngineTurnDetectorAdapter {
   latestActivity(worktreePath: string): Promise<{
     marker: { id: string; timestampMs: number } | null
@@ -88,6 +94,7 @@ export interface DaemonRuntimeAdapter {
   requiresTaskSession?(vendor: VendorId): boolean
   matchLaunchedSession?(task: DaemonTask, vendor: VendorId): Promise<string | null> | undefined
   canResumeEngine?(vendor: VendorId | undefined): boolean
+  commandsRunning?(task: DaemonTask, tabs: readonly EngineTabRef[]): Promise<boolean>
   sessionProtocol(vendor: VendorId | undefined): VendorId
   resolveProtocolUpgrade?(
     task: Pick<DaemonTask, "vendor" | "command">,
