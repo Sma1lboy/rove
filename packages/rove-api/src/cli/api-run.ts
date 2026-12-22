@@ -247,7 +247,9 @@ export async function runApiSubcommand(argv: readonly string[]): Promise<void> {
   if (!verb) {
     const { unknownVerbError } = await import("./api/verbs/verbs.ts")
     const err = unknownVerbError(verbName)
-    fail(err.message, err.code, out, 2, err.data)
+    const { spotlightLeftover } = await import("./api/handlers/worktree/spotlight-leftover.ts")
+    const leftover = verbName === "spotlight" ? spotlightLeftover(rest, process.cwd()) : null
+    fail(err.message, err.code, out, 2, leftover ? { ...err.data, hint: leftover } : err.data)
   }
 
   const checked = await parseVerbArguments(verb, rest, out)

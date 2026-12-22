@@ -19,7 +19,6 @@ import {
   ROVE_API_VERSION,
   isProtocolCompatible,
 } from "../contracts/protocol.ts"
-import type { SpotlightController } from "../contracts/spotlight-contracts.ts"
 import { logDaemonInfo } from "../infra/crash-log.ts"
 import { defaultPtyHostSocketPath } from "../infra/paths.ts"
 import type { QuotaUsageCache } from "../quota/quota-usage-cache.ts"
@@ -69,7 +68,6 @@ import { ISSUE_HANDLERS } from "./work/handlers-issues.ts"
 import { PR_HANDLERS } from "./work/handlers-pr.ts"
 import { WORK_ITEM_HANDLERS } from "./work/handlers-work-items.ts"
 import { CHECKPOINT_HANDLERS } from "./worktree/handlers-checkpoint.ts"
-import { SPOTLIGHT_HANDLERS } from "./worktree/handlers-spotlight.ts"
 import { WORKTREE_HANDLERS } from "./worktree/handlers-worktree.ts"
 
 export {
@@ -99,7 +97,6 @@ export interface DaemonHandlerContext {
   readonly promptQueue?: PromptQueue
   readonly deletions: TaskDeletionScheduler
   readonly checkpoints: CheckpointQueue
-  readonly spotlight?: SpotlightController
   readonly issues: IssuesStore
   readonly notes?: NotesStore
   readonly pendingStarts?: import("../stores/pending-starts-store.ts").PendingStartsStore
@@ -372,7 +369,6 @@ export function createDaemonHandlerRegistry(): ReadonlyMap<DaemonRequestName, Da
     ...SCRATCH_HANDLERS,
     ...ATTACHMENT_HANDLERS,
     ...WORKTREE_HANDLERS,
-    ...SPOTLIGHT_HANDLERS,
     ...ATTENTION_HANDLERS,
     ...GATE_HANDLERS,
     ...PAGE_HANDLERS,

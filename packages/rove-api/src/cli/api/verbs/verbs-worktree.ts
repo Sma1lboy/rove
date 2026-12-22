@@ -1,7 +1,6 @@
 import { simpleRpc } from "../handlers/handler-helpers.ts"
 import { adopt, removeTaskWorktree } from "../handlers/task/handlers-lifecycle.ts"
 import { checkpoint, checkpointList, rewind } from "../handlers/worktree/handlers-checkpoint.ts"
-import { SPOTLIGHT_VERB } from "../handlers/worktree/handlers-spotlight.ts"
 import { WORKTREE_RECLAIM_VERB } from "../handlers/worktree/handlers-worktree-reclaim.ts"
 import { WORKTREE_USAGE_VERB } from "../handlers/worktree/handlers-worktree-usage.ts"
 import { F } from "./flags.ts"
@@ -87,7 +86,6 @@ export const WORKTREE_VERBS: readonly VerbSpec[] = [
   },
   WORKTREE_USAGE_VERB,
   WORKTREE_RECLAIM_VERB,
-  SPOTLIGHT_VERB,
   {
     name: "discover-adoptable",
     group: "worktree",

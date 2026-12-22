@@ -33,7 +33,6 @@ import {
 } from "@sma1lboy/rove-core/monitor/pr-status.ts"
 import { type Orchestrator, PLACEHOLDER_TASK_TITLE } from "@sma1lboy/rove-core/orchestrator/core.ts"
 import { startWorktreePoolSweep } from "@sma1lboy/rove-core/orchestrator/worktree/pool.ts"
-import { SpotlightManager } from "@sma1lboy/rove-core/orchestrator/worktree/spotlight.ts"
 import { patchMcpConfig, readRawMcpConfig } from "@sma1lboy/rove-core/state/integrations/mcp.ts"
 import { readRawProviderGatewayConfig } from "@sma1lboy/rove-core/state/integrations/provider-gateway.ts"
 import { preferredReleaseChannel, updateDelayHours } from "@sma1lboy/rove-core/state/prefs/update-channel.ts"
@@ -93,9 +92,6 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
   tabsPersistence: stateFileTabsPersistence,
   startAttachmentSweep,
   startWorktreePoolSweep,
-  createSpotlightController(opts) {
-    return new SpotlightManager(opts)
-  },
   startMachineHub(bus) {
     let stop: (() => void) | null = null
     let stopped = false

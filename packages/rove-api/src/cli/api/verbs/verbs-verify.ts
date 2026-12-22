@@ -1,5 +1,5 @@
 import { VERIFY_ENGINES } from "@sma1lboy/rove-core/verify/runner.ts"
-import { handleDistillGuards, handleIntegrate } from "../handlers/task/handlers-integrate.ts"
+import { handleIntegrate } from "../handlers/task/handlers-integrate.ts"
 import { handleOutcomes, handleVerify } from "../handlers/task/handlers-verify.ts"
 import { F } from "./flags.ts"
 import type { VerbSpec } from "./types.ts"
@@ -155,31 +155,5 @@ export const VERIFY_VERBS: readonly VerbSpec[] = [
       },
     ],
     handler: handleIntegrate,
-  },
-  {
-    name: "distill-guards",
-    brief: "Turn recurring `verify` defects into candidate checks and rules.",
-    group: "read",
-    offline: true,
-    summary:
-      "Cluster recurring defects and risk signals from ~/.rove/outcomes.jsonl into deterministic check candidates, path-scoped spatio-temporal rules, and writer->verifier routing calibration hints.",
-    flags: [
-      F.repo(false),
-      {
-        name: "min-count",
-        type: "uint",
-        default: "2",
-        placeholder: "N",
-        description: "Minimum occurrences required before surfacing a guard or calibration candidate.",
-      },
-      {
-        name: "limit",
-        type: "uint",
-        default: "200",
-        placeholder: "N",
-        description: "Maximum most-recent outcome records to inspect (0 = all).",
-      },
-    ],
-    handler: handleDistillGuards,
   },
 ]

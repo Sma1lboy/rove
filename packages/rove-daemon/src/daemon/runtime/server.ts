@@ -93,11 +93,7 @@ async function initServerRuntimeState(
     idleGraceMs: resolveIdleGraceMs(),
     ...(process.env.ROVE_DAEMON_AUTOSPAWNED === "1" ? { firstGuiGraceMs: FIRST_GUI_GRACE_MS } : {}),
     keepAlive: () =>
-      stores.automations.hasEnabled() ||
-      ptyHold.isHeld() ||
-      (stores.spotlight?.hasActive() ?? false) ||
-      stores.mcp.isRunning() ||
-      (options.keepAlive?.() ?? false),
+      stores.automations.hasEnabled() || ptyHold.isHeld() || stores.mcp.isRunning() || (options.keepAlive?.() ?? false),
     resident,
     onIdleStop: () => void stopSoon("idle").catch((err) => logDaemonError("daemon-idle-shutdown", err)),
   })

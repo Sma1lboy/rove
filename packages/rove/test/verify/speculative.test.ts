@@ -2,14 +2,12 @@ import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { distillGuards } from "@sma1lboy/rove-core/verify/distill.ts"
 import {
   detectBranchCollisions,
   extractBranchManifest,
   probeBatchSpeculativeMerge,
   runSpeculativeTreeCheck,
 } from "@sma1lboy/rove-core/verify/speculative.ts"
-import type { OutcomeRecord } from "@sma1lboy/rove-core/verify/types.ts"
 import { afterEach, describe, expect, test } from "vitest"
 
 const dirs: string[] = []
@@ -192,50 +190,5 @@ describe("speculative integration and semantic collision detection", () => {
     expect(batch.failedTaskId).toBe("task-b")
     expect(batch.treeOid).toBeNull()
     expect(git(repo, "status", "--porcelain")).toBe("")
-  })
-})
-
-describe("distillGuards", () => {
-  test("clusters recurring signals, hot files, and high-block vendor pairs", () => {
-    const mk = (id: string, verdict: OutcomeRecord["verdict"], signals: string[], files: string[]): OutcomeRecord => ({
-      id,
-      ts: new Date().toISOString(),
-      taskId: id,
-      repo: "/repo/rove",
-      branch: `fix/${id}`,
-      baseRef: "origin/main",
-      writerVendor: "claude",
-      verifierVendor: "codex",
-      verifierModel: null,
-      riskLevel: "L2",
-      riskSignals: signals,
-      verdict,
-      findingCount: verdict === "BLOCK" ? 1 : 0,
-      highMedCount: verdict === "BLOCK" ? 1 : 0,
-      liveCheckCount: 0,
-      findingFiles: files,
-      findingTitles: verdict === "BLOCK" ? ["Missing sidecar module in build list"] : [],
-      elapsedMs: 1000,
-      usage: { inputTokens: 100, cachedInputTokens: 80, outputTokens: 20 },
-      repairSent: false,
-    })
-
-    const out = distillGuards(
-      [
-        mk("t1", "BLOCK", ["packaging_or_build"], ["packages/rove/scripts/build.ts"]),
-        mk("t2", "BLOCK", ["packaging_or_build"], ["packages/rove/scripts/build.ts"]),
-        mk("t3", "PASS", ["cross_package"], []),
-      ],
-      2,
-    )
-
-    expect(out.recordsAnalyzed).toBe(3)
-    expect(out.deterministicChecks).toHaveLength(1)
-    expect(out.deterministicChecks[0]?.target).toBe("packaging_or_build")
-    expect(out.spatioTemporalRules).toHaveLength(1)
-    expect(out.spatioTemporalRules[0]?.target).toBe("packages/rove/scripts/build.ts")
-    expect(out.routingCalibrations).toHaveLength(1)
-    expect(out.routingCalibrations[0]?.vendorPair).toBe("claude->codex")
-    expect(out.routingCalibrations[0]?.blockRate).toBeCloseTo(0.667, 2)
   })
 })

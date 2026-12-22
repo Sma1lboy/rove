@@ -450,7 +450,7 @@ export async function handleOutcomes(ctx: VerbContext): Promise<unknown> {
   const verdict = ctx.args.str("verdict")
   const writerVendor = ctx.args.str("writer")
   const verifierVendor = ctx.args.str("verifier")
-  const limit = ctx.args.int("limit") ?? 50
+  const limit = ctx.args.nonNegativeInt("limit") ?? 50
   const records = readOutcomes({ repo, taskId, verdict, writerVendor, verifierVendor, limit })
   return {
     summary: summarizeOutcomes(records),

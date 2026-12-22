@@ -2,8 +2,6 @@ import { execFile } from "node:child_process"
 import { promisify } from "node:util"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { linkedWorktree } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
-import { distillGuards } from "@sma1lboy/rove-core/verify/distill.ts"
-import { readOutcomes } from "@sma1lboy/rove-core/verify/outcomes.ts"
 import {
   type BranchManifest,
   type BranchTarget,
@@ -242,12 +240,4 @@ export async function handleIntegrate(ctx: VerbContext): Promise<unknown> {
     check,
     ...(isolation ? { isolation } : {}),
   }
-}
-
-export async function handleDistillGuards(ctx: VerbContext): Promise<unknown> {
-  const repo = ctx.args.path("repo")
-  const minCount = ctx.args.int("min-count") ?? 2
-  const limit = ctx.args.int("limit") ?? 200
-  const records = readOutcomes({ repo, limit })
-  return distillGuards(records, minCount)
 }

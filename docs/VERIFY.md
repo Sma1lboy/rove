@@ -19,9 +19,6 @@ rove api outcomes --repo "$PWD"
 
 # Probe cross-branch file overlaps, semantic collisions, and in-memory merges
 rove api integrate --repo "$PWD" --check "bun run typecheck"
-
-# Distill recurring defects into deterministic checks and path-scoped rules
-rove api distill-guards --repo "$PWD"
 ```
 
 ## Speculative integration (`integrate`)
@@ -35,15 +32,9 @@ Parallel worktrees often pass local tests while colliding semantically at merge 
 
 It needs a target: `--task-ids a,b`, `--group GROUPID`, or `--repo PATH` (otherwise `MISSING_TARGET`). With `--repo` or `--group` it takes at most `--limit N` (default 12) of the most recently updated unfinished sessions, one per worktree. `--base REF` defaults to `origin/main`, then `main`, then `HEAD`, and `--timeout SEC` caps each `--check` run (default 180).
 
-## Guard distillation (`distill-guards`)
+## Reading the history (`outcomes`)
 
-`rove api distill-guards` clusters recurring findings in `~/.rove/outcomes.jsonl` into:
-
-- **Deterministic check candidates**: structural signals (`packaging_or_build`, `global_listener`, `dynamic_import_or_worker`, `daemon_or_pty_lifecycle`) that should become `pre-pr` or architecture tests.
-- **Spatio-temporal rules**: path-scoped reminders attached to repeatedly failing files.
-- **Routing calibrations**: writer→verifier pairs with high `BLOCK` rates or clean `L0` streaks.
-
-A candidate needs at least `--min-count N` occurrences (default 2). `--limit N` sets how many of the most recent records it reads (default 200, `0` for all), and `--repo PATH` keeps only that repo's records. `rove api outcomes` takes the same `--repo` and `--limit` (default 50) plus `--task-id`, `--verdict PASS|WARN|BLOCK|SKIPPED`, `--writer VENDOR` and `--verifier VENDOR` filters.
+`rove api outcomes` takes `--repo`, `--limit N` (default 50, `0` for all), `--task-id`, `--verdict PASS|WARN|BLOCK|SKIPPED`, `--writer VENDOR` and `--verifier VENDOR`.
 
 ## How it works
 
@@ -51,7 +42,7 @@ A candidate needs at least `--min-count N` occurrences (default 2). `--limit N` 
 2. **Heterogeneous engine selection**: Picks a read-only verifier engine different from the session's writer (`claude` → `codex`, `codex` → `claude`) so same-model blind spots do not repeat. Pass `--engine` to choose explicitly or `--allow-same-engine` when only one CLI is installed.
 3. **Dual-track Agentic Rubric**: The verifier explores the worktree in read-only mode, builds a 3–6 item repository-grounded rubric covering both local diff-hunk invariants and repo-wide sibling contracts, and returns a structured Evidence Packet (`verdict`, `rubric`, `findings`, `topFindings`, `liveChecksNeeded`, `usage`).
 4. **Optional self-repair (`--repair`)**: When the verdict is `BLOCK`, Rove formats the top ranked high/medium findings into a concise repair prompt and sends it back to the session with `--expect-report`.
-5. **Outcome ledger (`~/.rove/outcomes.jsonl`)**: Every verification run appends metadata (risk signals, writer→verifier pair, verdict, hot files, latency, token usage) to power ongoing routing and guardrail decisions.
+5. **Outcome ledger (`~/.rove/outcomes.jsonl`)**: Every verification run appends metadata (risk signals, writer→verifier pair, verdict, hot files, latency, token usage).
 
 ## Multi-repository verification
 

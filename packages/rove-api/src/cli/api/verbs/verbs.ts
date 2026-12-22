@@ -76,6 +76,14 @@ const RETIRED_VERBS: Readonly<Record<string, { hint: string; nextCommandArgs: re
       },
     ]),
   ),
+  "distill-guards": {
+    hint: "distill-guards was removed: `outcomes` lists the past `verify` findings it was built from",
+    nextCommandArgs: ["api", "outcomes", "--help"],
+  },
+  spotlight: {
+    hint: "spotlight was removed: point the tool at the task's own worktree (`.task.worktreePath` in `get-task`)",
+    nextCommandArgs: ["api", "get-task", "--help"],
+  },
   "issue-set-status": {
     hint: "issue-set-status was folded into `issue-update`: pass --status",
     nextCommandArgs: ["api", "issue-update", "--help"],
