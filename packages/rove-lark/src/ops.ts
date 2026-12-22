@@ -1,6 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
-import { loadContext } from "@sma1lboy/rove-api/cli/api/handlers/handlers-context.ts"
+import { loadContext } from "@sma1lboy/rove-api/cli/api/handlers/task/handlers-context.ts"
 import { defaultApiRuntime } from "@sma1lboy/rove-api/cli/api/runtime/runtime.ts"
 import { ApiError } from "@sma1lboy/rove-api/cli/api/verbs/types.ts"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"

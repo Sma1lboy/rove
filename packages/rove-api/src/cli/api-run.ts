@@ -134,7 +134,7 @@ async function parseVerbArguments(
   let parsed: ParsedArgs
   try {
     const verbArgv =
-      verb.name === "web" ? (await import("./api/handlers/handlers-web.ts")).normalizeWebArgv(rest) : rest
+      verb.name === "web" ? (await import("./api/handlers/session/handlers-web.ts")).normalizeWebArgv(rest) : rest
     parsed = parseFlags(verbArgv, booleanFlagsOf(verb), repeatableFlagsOf(verb), knownFlagsOf(verb))
   } catch (err) {
     if (err instanceof ApiError) fail(err.message, err.code, out, 2, err.data)

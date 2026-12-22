@@ -11,12 +11,14 @@ const MAX_FILES_PER_DIR = 25
 
 const LAYERED_ROOT_CAPS: Record<string, number> = {
   "packages/rove-api/src/cli/api": 0,
+  "packages/rove-api/src/cli/api/handlers": 3,
   "packages/rove-bridge/src": 13,
   "packages/rove-bridge/src/ops": 6,
   "packages/rove-core/src/engine": 0,
   "packages/rove-core/src/lib": 0,
   "packages/rove-core/src/state": 4,
   "packages/rove-daemon/src/daemon": 0,
+  "packages/rove-daemon/src/daemon/handlers": 2,
   "packages/rove-web/src": 8,
   "packages/rove-web/src/terminal": 15,
   "packages/rove/src/cli": 11,
@@ -24,12 +26,10 @@ const LAYERED_ROOT_CAPS: Record<string, number> = {
 }
 
 const KNOWN_DENSE: Record<string, number> = {
-  "packages/rove-api/src/cli/api/handlers": 39,
   "packages/rove-api/src/cli/api/verbs": 28,
   "packages/rove-client/src/keys": 31,
   "packages/rove-core/src/i18n/messages": 30,
   "packages/rove-core/src/orchestrator": 26,
-  "packages/rove-daemon/src/daemon/handlers": 36,
   "packages/rove-daemon/src/daemon/pty": 26,
   "packages/rove-daemon/src/daemon/stores": 30,
   "packages/rove-ui/src": 62,

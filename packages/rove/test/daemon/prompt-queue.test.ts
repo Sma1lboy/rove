@@ -1,6 +1,6 @@
 import assert from "node:assert"
 import type { TaskActivityState } from "@sma1lboy/rove-daemon/daemon/contracts/attention-contracts.ts"
-import { heldBack } from "@sma1lboy/rove-daemon/daemon/handlers/handlers-queue.ts"
+import { heldBack } from "@sma1lboy/rove-daemon/daemon/handlers/session/handlers-queue.ts"
 import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
 import { PromptQueue, type QueuedPrompt } from "@sma1lboy/rove-daemon/daemon/stores/prompt-queue.ts"
 import { describe, expect, it, vi } from "vitest"

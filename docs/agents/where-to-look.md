@@ -8,9 +8,9 @@ An import path is the file path without `src/`: `@sma1lboy/rove-core/engine/core
 
 | To change | Start at |
 | --- | --- |
-| What a daemon request does (`task.create`, `pr.*`, `gates.*`) | `packages/rove-daemon/src/daemon/handlers/`: one `handlers-*.ts` per family, joined in `handlers.ts` |
+| What a daemon request does (`task.create`, `pr.*`, `gates.*`) | `packages/rove-daemon/src/daemon/handlers/<task, worktree, session, work or service>/`: one `handlers-*.ts` per family, joined in `handlers.ts` |
 | The request names and payload types | `packages/rove-daemon/src/daemon/contracts/protocol.ts` |
-| Flags and help of a `rove api` verb | `packages/rove-api/src/cli/api/verbs/`; what it does is in `packages/rove-api/src/cli/api/handlers/` |
+| Flags and help of a `rove api` verb | `packages/rove-api/src/cli/api/verbs/`; what it does is in `packages/rove-api/src/cli/api/handlers/`, in the same five folders |
 | Another `rove` subcommand | `packages/rove/src/cli/index-commands.ts` maps the word to its file |
 | Creating, moving, deleting a session | `packages/rove-core/src/orchestrator/core.ts` |
 | Worktrees; landing a branch | `packages/rove-core/src/orchestrator/worktree/`; `packages/rove-core/src/orchestrator/land.ts` |

@@ -2,7 +2,11 @@ import { DEFAULT_TASK_VENDOR } from "@sma1lboy/rove-core/types/task.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { Automation } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { daemonOf } from "../handlers/handler-helpers.ts"
-import { assertEngineAcceptsEffort, assertEngineAcceptsModel, taskEngine } from "../handlers/handlers-engines.ts"
+import {
+  assertEngineAcceptsEffort,
+  assertEngineAcceptsModel,
+  taskEngine,
+} from "../handlers/session/handlers-engines.ts"
 import type { VerbContext } from "../verbs/types.ts"
 
 type RoutineRow = Pick<Automation, "id" | "persistentSession" | "repo" | "vendor" | "model" | "modelEffort">

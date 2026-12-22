@@ -1,8 +1,8 @@
 import type { DaemonTask } from "../contracts/contracts.ts"
 import { type Delivery, deliveryFooter } from "../contracts/delivery-contracts.ts"
 import type { Gate } from "../contracts/gate-contracts.ts"
-import { deliveryDepsOf } from "../handlers/handlers-deliveries.ts"
 import type { DaemonHandlerContext } from "../handlers/handlers.ts"
+import { deliveryDepsOf } from "../handlers/session/handlers-deliveries.ts"
 import { reportCurrentDelivery } from "./delivery-ops.ts"
 
 export async function countGateRaiseAsReport(ctx: DaemonHandlerContext, gate: Gate): Promise<Delivery | null> {

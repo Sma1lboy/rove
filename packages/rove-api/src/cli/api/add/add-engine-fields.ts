@@ -15,7 +15,7 @@ import {
   assertEngineAcceptsModel,
   assertEngineAcceptsProfile,
   engineListIds,
-} from "../handlers/handlers-engines.ts"
+} from "../handlers/session/handlers-engines.ts"
 import { ApiError, type VerbContext, helpStep } from "../verbs/types.ts"
 
 export interface EngineChoice {

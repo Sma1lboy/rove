@@ -1,4 +1,4 @@
-import { send } from "../handlers/handlers-tasks.ts"
+import { send } from "../handlers/task/handlers-tasks.ts"
 import { F } from "./flags.ts"
 import type { VerbSpec } from "./types.ts"
 

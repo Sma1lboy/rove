@@ -7,7 +7,7 @@ import { expect, it, vi } from "vitest"
 import { FakeClient, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
 
 const review = vi.hoisted(() => vi.fn())
-vi.mock("@sma1lboy/rove-api/cli/api/handlers/handlers-verify.ts", () => ({
+vi.mock("@sma1lboy/rove-api/cli/api/handlers/task/handlers-verify.ts", () => ({
   handleVerify: review,
   handleOutcomes: vi.fn(),
 }))

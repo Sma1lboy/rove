@@ -7,12 +7,12 @@ import type {
   EngineActivityDetail,
   TaskActivityState,
 } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
-import { runnabilityDepsOf } from "@sma1lboy/rove-daemon/daemon/handlers/handlers-runnability.ts"
 import {
   type DaemonHandlerContext,
   createDaemonHandlerRegistry,
   dispatchDaemonRequest,
 } from "@sma1lboy/rove-daemon/daemon/handlers/handlers.ts"
+import { runnabilityDepsOf } from "@sma1lboy/rove-daemon/daemon/handlers/session/handlers-runnability.ts"
 import { startQuotaResumeRunner } from "@sma1lboy/rove-daemon/daemon/quota/quota-resume.ts"
 import { evaluateRunnability } from "@sma1lboy/rove-daemon/daemon/quota/runnability.ts"
 import { DeliveriesStore } from "@sma1lboy/rove-daemon/daemon/stores/deliveries-store.ts"

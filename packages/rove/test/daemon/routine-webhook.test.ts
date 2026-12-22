@@ -5,7 +5,7 @@ import {
   readWebhookEvent,
   webhookSignatureValid,
 } from "@sma1lboy/rove-daemon/daemon/automations/automation-webhook.ts"
-import { AUTOMATION_HANDLERS } from "@sma1lboy/rove-daemon/daemon/handlers/handlers-automations.ts"
+import { AUTOMATION_HANDLERS } from "@sma1lboy/rove-daemon/daemon/handlers/work/handlers-automations.ts"
 import { describe, expect, it } from "vitest"
 import { NOW, automation, fakeDeps, tempStore } from "./automation-runner-fixtures.ts"
 

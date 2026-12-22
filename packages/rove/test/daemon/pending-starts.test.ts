@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { DaemonTask } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import type { ApiParams } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
-import { SCHEDULE_HANDLERS } from "@sma1lboy/rove-daemon/daemon/handlers/handlers-task-schedule.ts"
+import { SCHEDULE_HANDLERS } from "@sma1lboy/rove-daemon/daemon/handlers/task/handlers-task-schedule.ts"
 import {
   type ScheduledStartDeps,
   startScheduledStartRunner,
