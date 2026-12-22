@@ -243,7 +243,7 @@ Three pieces, in the layer each already belongs to:
    unsolved; the measurement above shows it is one query, and terminals that
    answer `0` or nothing simply report no capability.
 2. **A verb + channel**, alongside
-   [`handlers-ui.ts`](../../packages/rove-daemon/src/daemon/handlers/handlers-ui.ts)'s
+   [`handlers-ui.ts`](../../packages/rove-daemon/src/daemon/handlers/session/handlers-ui.ts)'s
    `tab.open`: take opaque bytes plus a tab id, allocate the image id in the
    daemon (per-tab, which is the id-namespacing blocker the prior gate listed),
    broadcast to every attached GUI, reply with the id and the cell size — or

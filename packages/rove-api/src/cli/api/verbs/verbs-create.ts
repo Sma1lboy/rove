@@ -1,4 +1,4 @@
-import { add } from "../handlers/handlers-add.ts"
+import { add } from "../handlers/task/handlers-add.ts"
 import { TASK_STATUSES } from "../tabs/task-statuses.ts"
 import { F, FANOUT_CAP } from "./flags.ts"
 import type { VerbSpec } from "./types.ts"

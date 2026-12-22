@@ -1,4 +1,4 @@
-import { gateAnswer, gateRaise, gateWithdraw, gates } from "../handlers/handlers-gates.ts"
+import { gateAnswer, gateRaise, gateWithdraw, gates } from "../handlers/work/handlers-gates.ts"
 import { F } from "./flags.ts"
 import type { VerbSpec } from "./types.ts"
 

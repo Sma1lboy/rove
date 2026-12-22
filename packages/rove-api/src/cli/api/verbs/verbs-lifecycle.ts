@@ -1,5 +1,5 @@
-import { archiveTask, deleteTask, land, unarchiveTask } from "../handlers/handlers-lifecycle.ts"
-import { sync } from "../handlers/handlers-sync.ts"
+import { archiveTask, deleteTask, land, unarchiveTask } from "../handlers/task/handlers-lifecycle.ts"
+import { sync } from "../handlers/task/handlers-sync.ts"
 import { F } from "./flags.ts"
 import type { VerbSpec } from "./types.ts"
 

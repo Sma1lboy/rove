@@ -2,12 +2,12 @@ import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { TaskActivityState } from "@sma1lboy/rove-daemon/daemon/contracts/attention-contracts.ts"
-import { pasteQueued } from "@sma1lboy/rove-daemon/daemon/handlers/handlers-queue.ts"
 import {
   type DaemonHandlerContext,
   createDaemonHandlerRegistry,
   dispatchDaemonRequest,
 } from "@sma1lboy/rove-daemon/daemon/handlers/handlers.ts"
+import { pasteQueued } from "@sma1lboy/rove-daemon/daemon/handlers/session/handlers-queue.ts"
 import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
 import { AttentionInboxStore } from "@sma1lboy/rove-daemon/daemon/stores/attention-inbox.ts"
 import { DeliveriesStore } from "@sma1lboy/rove-daemon/daemon/stores/deliveries-store.ts"

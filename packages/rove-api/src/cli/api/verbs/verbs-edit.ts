@@ -15,7 +15,7 @@ import {
   assertEngineAcceptsModel,
   taskEngine,
   vendorToRecord,
-} from "../handlers/handlers-engines.ts"
+} from "../handlers/session/handlers-engines.ts"
 import { ownSession, replyTabOf } from "../runtime/dispatcher.ts"
 import { TASK_STATUSES } from "../tabs/task-statuses.ts"
 import { F } from "./flags.ts"

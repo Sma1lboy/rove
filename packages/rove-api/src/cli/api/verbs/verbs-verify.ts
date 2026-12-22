@@ -1,6 +1,6 @@
 import { VERIFY_ENGINES } from "@sma1lboy/rove-core/verify/runner.ts"
-import { handleDistillGuards, handleIntegrate } from "../handlers/handlers-integrate.ts"
-import { handleOutcomes, handleVerify } from "../handlers/handlers-verify.ts"
+import { handleDistillGuards, handleIntegrate } from "../handlers/task/handlers-integrate.ts"
+import { handleOutcomes, handleVerify } from "../handlers/task/handlers-verify.ts"
 import { F } from "./flags.ts"
 import type { VerbSpec } from "./types.ts"
 

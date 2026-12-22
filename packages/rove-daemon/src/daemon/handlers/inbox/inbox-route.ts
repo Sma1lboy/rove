@@ -12,8 +12,8 @@ import {
   defaultInboxDir,
   defaultInboxImagesDir,
 } from "../../stores/inbox/relay-inbox.ts"
-import { runnerDepsOf } from "../handlers-automations.ts"
 import type { DaemonHandlerContext } from "../handlers.ts"
+import { runnerDepsOf } from "../work/handlers-automations.ts"
 import { inboxStore, messages } from "./handlers-inbox-edit.ts"
 
 const QUEUED: ReadonlySet<AutomationRunStatus> = new Set(["dispatched", "revived", "ran", "skipped_precheck"])

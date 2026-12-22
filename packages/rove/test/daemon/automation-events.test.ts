@@ -13,7 +13,7 @@ import {
   type DaemonTask,
   automationTriggerMode,
 } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
-import { AUTOMATION_HANDLERS } from "@sma1lboy/rove-daemon/daemon/handlers/handlers-automations.ts"
+import { AUTOMATION_HANDLERS } from "@sma1lboy/rove-daemon/daemon/handlers/work/handlers-automations.ts"
 import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
 import { describe, expect, it } from "vitest"
 import { NOW, REPO, fakeDeps, tempStore } from "./automation-runner-fixtures.ts"
