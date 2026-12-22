@@ -18,7 +18,7 @@ import { capital, capitalOr, useCopy, useCronTranslate } from "../mods/pages-kit
 import { ChipRow } from "../ui/controls/chip-row.tsx"
 import { FIELD, FIELD_LABEL, chipClass } from "../ui/controls/form.ts"
 import { Select } from "../ui/controls/select.tsx"
-import { RT_DAY, RT_DAYS, RT_TIME, RT_WHEN } from "../ui/pages/routines.ts"
+import { RT_DAY, RT_DAYS, RT_NEXT, RT_TIME, RT_WHEN } from "../ui/pages/routines.ts"
 
 const KINDS = ["weekdays", "daily", "weekly", "monthly", "interval", "custom"] as const
 type Kind = (typeof KINDS)[number]
@@ -212,7 +212,7 @@ export function ScheduleField(props: {
       ) : runs?.length === 0 ? (
         <ErrorLine>{auto.cronNever}</ErrorLine>
       ) : (
-        <p className="m-0 min-h-[2lh] text-meta text-muted-foreground" data-next-runs="">
+        <p className={RT_NEXT} data-next-runs="">
           {said && <span className="text-foreground">{`${said}. `}</span>}
           {runs &&
             t(props.paused ? "routineForm.nextPaused" : "routineForm.next", {

@@ -34,3 +34,5 @@ export const RT_WHEN = "flex flex-wrap items-center gap-2"
 export const RT_TIME = "w-auto! min-w-28 touch:min-h-11"
 export const RT_DAYS = "grid grid-cols-7 gap-1.5"
 export const RT_DAY = "min-w-0 px-0! text-center"
+
+export const RT_NEXT = "m-0 min-h-[2lh] text-meta text-muted-foreground"
