@@ -3,7 +3,8 @@ import { type BridgeClient, BridgeRequestError } from "../src/bridge.ts"
 import { draftKey, getDraft } from "../src/terminal/composer/term-drafts.ts"
 import { outbox } from "../src/transcript/outbox-store.ts"
 import { toasts } from "../src/ui.ts"
-import { Dictation, Downsampler, landed } from "../src/voice/dictation.ts"
+import { Dictation, landed } from "../src/voice/dictation.ts"
+import { Downsampler } from "../src/voice/pcm.ts"
 
 let grant: (() => void) | null = null
 let liveTracks = 0
