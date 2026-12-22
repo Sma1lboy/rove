@@ -1,5 +1,4 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
-
 import { useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { useInterrupted } from "../inbox/interrupted.ts"
