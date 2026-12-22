@@ -4,7 +4,7 @@ import {
   matchesRoutineFilter,
   routineTriggerSubtitle,
 } from "@sma1lboy/rove-core/automations/automation-trigger-core.ts"
-import { Button } from "@sma1lboy/rove-ui/button.tsx"
+
 import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import { Stale, staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useRef, useState } from "react"
@@ -28,9 +28,10 @@ import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { dialog, routineFocus } from "../ui.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
-import { RT_BODY, RT_DETAIL, RT_PAGE } from "../ui/pages/routines.ts"
-import { PhonePage } from "../ui/phone/phone.tsx"
-import { PAGE, PAGE_TITLE, PG_ACTIONS, PG_LIST, PG_NOTICE, PG_TOP } from "../ui/shell/page.ts"
+import { RT_BODY, RT_DETAIL } from "../ui/pages/routines.ts"
+
+import { Page, PageEmpty } from "../ui/shell/page-frame.tsx"
+import { PG_NOTICE } from "../ui/shell/page.ts"
 import { useRoutineActions, useRoutineKeys } from "./routine-actions.tsx"
 import { RoutineDetail } from "./routine-detail.tsx"
 import { routineEngineEditor } from "./routine-engine-editor.tsx"
@@ -226,21 +227,15 @@ export function RoutinesView({ model }: { model: AppModel }) {
     <>
       <PendingStarts client={c} tick={tick} reload={reload} />
       {reply !== null && routines.failed && (
-        <div className="mb-2 flex flex-wrap items-center gap-2 text-meta text-error">
-          <span>{routines.error ?? t("runLog.failed")}</span>
-          <Button variant="link" onClick={routines.reload}>
-            {t("settings.retry")}
-          </Button>
-        </div>
+        <SectionPending failed error={routines.error ?? t("runLog.failed")} onRetry={routines.reload} />
       )}
 
       {reply === null ? (
         <SectionPending failed={routines.failed} error={routines.error} rows={6} row="h-11" onRetry={routines.reload} />
       ) : listed.length === 0 ? (
-        <div className={PG_LIST}>
-          <p className="text-muted-foreground">{auto.empty}</p>
-          <p className="keys-only">{auto.emptyHint}</p>
-        </div>
+        <PageEmpty action={{ label: t("pages.newRoutine"), onClick: () => void createRoutine() }}>
+          {auto.empty}
+        </PageEmpty>
       ) : phone ? (
         <Stale stale={routines.stale}>
           <div className="mb-2">{modePicker}</div>
@@ -291,40 +286,23 @@ export function RoutinesView({ model }: { model: AppModel }) {
       {notice && <p className={`text-muted-foreground ${PG_NOTICE}`}>{notice}</p>}
     </>
   )
-  if (phone)
-    return (
-      <PhonePage
-        title={nav.automations}
-        rootRef={root}
-        note={
-          needAttention > 0
-            ? fill(t("pages.routinesNeedYouCount"), { count: String(needAttention), total: String(rows.length) })
-            : undefined
-        }
-        primary={{ label: t("pages.newRoutine"), onClick: () => void createRoutine() }}
-      >
-        {body}
-        {sheet && !dialogOpen && detailProps && <RoutineSheet {...detailProps} onClose={() => setSheet(false)} />}
-      </PhonePage>
-    )
   return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
-    <div className={`${PAGE} ${RT_PAGE}`} tabIndex={0} ref={root}>
-      <div className={PG_TOP}>
-        <h1 className={PAGE_TITLE}>{t("pages.routinesTitle")}</h1>
-        <span className={PG_ACTIONS}>
-          {needAttention > 0 && (
-            <span className="text-error">
-              {fill(t("pages.routinesNeedYouCount"), { count: String(needAttention), total: String(rows.length) })}
-            </span>
-          )}
-          <Button tone="primary" onClick={() => void createRoutine()}>
-            {t("pages.routineNew")}
-          </Button>
-        </span>
-      </div>
-
+    <Page
+      title={nav.automations}
+      note={
+        needAttention > 0
+          ? fill(t("pages.routinesNeedYouCount"), { count: String(needAttention), total: String(rows.length) })
+          : undefined
+      }
+      primary={{ label: t("pages.newRoutine"), onClick: () => void createRoutine() }}
+      rootRef={root}
+      fill
+      wide
+    >
       {body}
-    </div>
+      {phone && sheet && !dialogOpen && detailProps && (
+        <RoutineSheet {...detailProps} onClose={() => setSheet(false)} />
+      )}
+    </Page>
   )
 }

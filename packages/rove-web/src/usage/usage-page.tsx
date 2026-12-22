@@ -1,4 +1,5 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { TOOLBAR_HEIGHT } from "@sma1lboy/rove-ui/recipes.ts"
 import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { Tabs } from "@sma1lboy/rove-ui/tabs.tsx"
 import { type CSSProperties, type ReactNode, useCallback, useMemo, useState } from "react"
@@ -10,7 +11,7 @@ import { formatDuration } from "../routines/routine-run-log.ts"
 import { useStore } from "../store.ts"
 import { page } from "../ui.ts"
 import { RoveWordmark } from "../ui/brand/rove-mark.tsx"
-import { Pending } from "../ui/controls/stale.tsx"
+import { Pending, SectionPending } from "../ui/controls/stale.tsx"
 import { UsageLine, UsageRule } from "../ui/pages/usage-parts.tsx"
 import {
   USG_BAR,
@@ -35,12 +36,12 @@ import {
   USG_STRIPE,
   USG_SUB,
   USG_SWATCH,
-  USG_TABS,
   USG_TOP,
   USG_TOTAL,
   USG_USD,
 } from "../ui/pages/usage.ts"
-import { PAGE_SCROLL } from "../ui/shell/page.ts"
+import { Page } from "../ui/shell/page-frame.tsx"
+
 import {
   EMPTY,
   type Sum,
@@ -265,12 +266,7 @@ function ReceiptBody({
     if (turns.failed)
       return (
         <div className="flex flex-col">
-          <div className="flex flex-wrap items-center gap-2 text-error">
-            <span>{fill(t("usage.failed"), { error: turns.error ?? "" })}</span>
-            <Button variant="link" onClick={turns.reload}>
-              {t("settings.retry")}
-            </Button>
-          </div>
+          <SectionPending failed error={turns.error} onRetry={turns.reload} />
           {quotaBlock && (
             <>
               <UsageRule />
@@ -286,19 +282,12 @@ function ReceiptBody({
     USG_ENGINE_TONES[Math.max(0, shown.indexOf(engine)) % USG_ENGINE_TONES.length] ?? USG_ENGINE_TONES[0]
   return (
     <Stale stale={turns.stale} className="flex flex-col">
-      {turns.failed && (
-        <div className="mb-2 flex flex-wrap items-center gap-2 text-meta text-error">
-          <span>{fill(t("usage.failed"), { error: turns.error ?? "" })}</span>
-          <Button variant="link" onClick={turns.reload}>
-            {t("settings.retry")}
-          </Button>
-        </div>
-      )}
+      {turns.failed && <SectionPending failed error={turns.error} onRetry={turns.reload} />}
       <div className={USG_TOP}>
         <div>
-          <h1 className={USG_MARK}>
+          <div className={USG_MARK}>
             <RoveWordmark size={20} />
-          </h1>
+          </div>
           <div>
             <span className={USG_CAPS}>{t("usage.receipt")}</span>
             <span className={USG_DIM}>{`  ${window.days[0]?.day.slice(5)} → ${window.days.at(-1)?.day.slice(5)}`}</span>
@@ -425,17 +414,14 @@ export function UsageView({ model }: { model: AppModel }) {
   )
 
   return (
-    <div
-      className={PAGE_SCROLL}
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
-      tabIndex={0}
-      ref={root}
+    <Page
+      title={t("usage.title")}
+      rootRef={root}
       onKeyDown={closePageOnKey}
-    >
-      <div className={USG_PAGE}>
+      tools={
         <Tabs
           boxed
-          className={USG_TABS}
+          className={TOOLBAR_HEIGHT}
           label={t("usage.view")}
           value={view}
           onChange={setView}
@@ -444,6 +430,9 @@ export function UsageView({ model }: { model: AppModel }) {
             { id: "stats", label: t("usage.tabStats") },
           ]}
         />
+      }
+    >
+      <div className={USG_PAGE}>
         {view === "receipt" ? (
           <ReceiptBody
             model={model}
@@ -459,6 +448,6 @@ export function UsageView({ model }: { model: AppModel }) {
           <UsageStats model={model} nameOf={nameOf} />
         )}
       </div>
-    </div>
+    </Page>
   )
 }

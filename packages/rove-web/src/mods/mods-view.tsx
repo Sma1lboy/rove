@@ -21,7 +21,6 @@ import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { modFocus, page, toast } from "../ui.ts"
 import {
-  MODS_EMPTY,
   MODS_PAGE,
   MOD_BUTTON_CURSOR,
   MOD_FIELD,
@@ -31,8 +30,9 @@ import {
   modPageBoxClass,
   modPageTextClass,
 } from "../ui/pages/mods.ts"
-import { PhonePage } from "../ui/phone/phone.tsx"
-import { PAGE_SCROLL, PAGE_TITLE, PG_TOP, pgHintClass } from "../ui/shell/page.ts"
+
+import { Page, PageEmpty } from "../ui/shell/page-frame.tsx"
+
 import { ModsManager } from "./mods-manager.tsx"
 import { usePageFocus, usePageKeys } from "./pages-kit.ts"
 
@@ -282,10 +282,7 @@ function ModPanes({ model, open, phone }: { model: AppModel; open: readonly ModP
 
   const body =
     panes.length === 0 ? (
-      <div className={MODS_EMPTY}>
-        <p>{copy.empty}</p>
-        <p className="text-muted-foreground">{copy.emptyHint}</p>
-      </div>
+      <PageEmpty>{copy.empty}</PageEmpty>
     ) : (
       panes.map((pane) => (
         <section className={MOD_PANE} key={`${pane.plugin}/${pane.id}`}>
@@ -302,20 +299,13 @@ function ModPanes({ model, open, phone }: { model: AppModel; open: readonly ModP
         </section>
       ))
     )
-  if (phone)
-    return (
-      <PhonePage title={picked[0]?.title ?? copy.title} note={picked[0]?.plugin} rootRef={root}>
-        {body}
-      </PhonePage>
-    )
   return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
-    <div className={`${PAGE_SCROLL} ${MODS_PAGE}`} tabIndex={0} ref={root}>
-      <div className={PG_TOP}>
-        <h1 className={PAGE_TITLE}>{open[0]?.name ?? copy.title}</h1>
-        <span className={`keys-only touch:empty:hidden! text-muted-foreground ${pgHintClass(false)}`}>{copy.keys}</span>
-      </div>
-      {body}
-    </div>
+    <Page
+      title={phone ? (picked[0]?.title ?? copy.title) : (open[0]?.name ?? copy.title)}
+      note={phone ? picked[0]?.plugin : undefined}
+      rootRef={root}
+    >
+      {phone ? body : <div className={MODS_PAGE}>{body}</div>}
+    </Page>
   )
 }

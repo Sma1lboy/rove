@@ -125,7 +125,7 @@ function TurnOnDialog({ model, row, onDone }: { model: AppModel; row: WebhookRow
       <div className={DIALOG_BODY}>
         <ModeChoices value={mode} onPick={(m) => m && setMode(m)} />
         {agentOnly(row) && <p className="m-0 text-warning">{c("hookNeverAgent")}</p>}
-        <ErrorLine className="m-0">{error}</ErrorLine>
+        <ErrorLine>{error}</ErrorLine>
         <div className={ACTIONS}>
           <Button onClick={close}>{t("dialog.cancel")}</Button>
           <Button tone="primary" disabled={busy} onClick={() => void save()}>

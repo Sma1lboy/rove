@@ -1,4 +1,5 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
@@ -64,8 +65,13 @@ export function PendingStarts(props: { client: BridgeClient; tick: number; reloa
             <span className={`mono text-muted-foreground ${PG_ROW_WHEN}`} title={weekdayDayClock(start.at)}>
               {formatStartsAt(new Date(start.at))}
             </span>
-            <Button className="font-sans" hit="tight" onClick={() => void cancel(start)}>
-              {t("pages.laterCancel")}
+            <Button
+              variant="icon"
+              aria-label={t("pages.laterCancel")}
+              title={t("pages.laterCancel")}
+              onClick={() => void cancel(start)}
+            >
+              <Icon name="close" />
             </Button>
           </span>
           <span className={`mono text-muted-foreground ${RT_ROW_SUB}`}>{projectLabel(start.repo, repos)}</span>

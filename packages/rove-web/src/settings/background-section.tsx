@@ -1,6 +1,7 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { Mark, type MarkName } from "@sma1lboy/rove-ui/glyph.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { Fold } from "@sma1lboy/rove-ui/motion.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
@@ -158,12 +159,13 @@ export function BackgroundSection({ model, task }: { model: AppModel; task: Task
               <span className={CK_AGE}>{timing(row, now)}</span>
               {row.status === "running" && (
                 <Button
-                  hit="tight"
-                  className="flex-none whitespace-nowrap"
+                  variant="icon"
+                  aria-label={t("files.background.stop")}
+                  title={t("files.background.stop")}
                   disabled={stopping.has(row.id)}
                   onClick={() => stop(row.id)}
                 >
-                  {t("files.background.stop")}
+                  <Icon name="stop" />
                 </Button>
               )}
             </div>

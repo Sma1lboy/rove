@@ -164,7 +164,15 @@ function SignInRows({ client }: { client: BridgeClient }) {
         {shown === "password" && (
           <Row
             label={t(status.hasPassword ? "settings.about.passwordChange" : "settings.about.passwordSet")}
-            hint={error ?? t("settings.about.passwordHint", { min: status.minPassword })}
+            hint={
+              error ? (
+                <span role="alert" className="text-destructive">
+                  {error}
+                </span>
+              ) : (
+                t("settings.about.passwordHint", { min: status.minPassword })
+              )
+            }
           >
             <input
               className={`${SETTINGS_INPUT} w-48`}

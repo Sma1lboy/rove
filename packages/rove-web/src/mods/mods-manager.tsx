@@ -18,10 +18,11 @@ import { useNarrow } from "../shell/layout.ts"
 import { openSettings } from "../shell/lazy-views.tsx"
 import { dialog, openMenu, page } from "../ui.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
-import { MODS_MANAGER, MOD_CARD_META, MOD_GRID, MOD_GROUP, MOD_GROUP_LABEL } from "../ui/pages/mods.ts"
+import { MOD_CARD_META, MOD_GRID, MOD_GROUP, MOD_GROUP_LABEL } from "../ui/pages/mods.ts"
 import { bentoCardClass } from "../ui/pages/settings.ts"
-import { PhonePage } from "../ui/phone/phone.tsx"
-import { PAGE_SCROLL, PAGE_TITLE, PG_SUB, PG_TOP } from "../ui/shell/page.ts"
+
+import { Page } from "../ui/shell/page-frame.tsx"
+import { PG_SUB } from "../ui/shell/page.ts"
 import { hasIosWidgets } from "../widgets/widget-feed.ts"
 import { WidgetsDialog } from "../widgets/widgets-section.tsx"
 import {
@@ -257,7 +258,7 @@ export function ModsManager({ model }: { model: AppModel }) {
   const feature = (id: Featured) => {
     setTab("market")
     setFeatured(id)
-    root.current?.querySelector("[data-mods-top]")?.scrollIntoView({ block: "end" })
+    root.current?.querySelector("h1")?.scrollIntoView({ block: "end" })
   }
   const tabs = (
     <Tabs
@@ -297,31 +298,11 @@ export function ModsManager({ model }: { model: AppModel }) {
         <InstallFromGithub model={model} onDone={reload} />
       </>
     )
-  if (phone)
-    return (
-      <PhonePage title={copy.title} note={t("mods.manage.about")} rootRef={root}>
-        <span data-mods-top className="-mb-4" />
-        {tabs}
-        <div key={tab} className="@container flex flex-col gap-4 animate-blur-in motion-reduce:animate-none">
-          {body}
-        </div>
-      </PhonePage>
-    )
   return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
-    <div className={PAGE_SCROLL} tabIndex={0} ref={root}>
-      <div className={MODS_MANAGER}>
-        <div data-mods-top>
-          <div className={`${PG_TOP} items-center`}>
-            <h1 className={PAGE_TITLE}>{copy.title}</h1>
-            {tabs}
-          </div>
-          <p className={PG_SUB}>{t("mods.manage.about")}</p>
-        </div>
-        <div key={tab} className="flex flex-col gap-5 animate-blur-in motion-reduce:animate-none">
-          {body}
-        </div>
+    <Page title={copy.title} note={t("mods.manage.about")} tools={tabs} rootRef={root}>
+      <div key={tab} className="flex flex-col gap-5 narrow:gap-4 animate-blur-in motion-reduce:animate-none">
+        {body}
       </div>
-    </div>
+    </Page>
   )
 }

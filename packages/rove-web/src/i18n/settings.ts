@@ -173,8 +173,6 @@ export const en = {
   },
   pages: {
     attachTooLarge: "{name} is larger than 500 MB",
-    routinesTitle: "Routines",
-    routineNew: "New routine",
     routineRunNow: "Run now",
     routineDelete: "Delete",
     routineEdit: "Edit",
@@ -412,8 +410,6 @@ export const zh: typeof en = {
   },
   pages: {
     attachTooLarge: "{name} 超过 500 MB",
-    routinesTitle: "例行任务",
-    routineNew: "新建例行任务",
     routineRunNow: "立即运行",
     routineDelete: "删除",
     routineEdit: "编辑",

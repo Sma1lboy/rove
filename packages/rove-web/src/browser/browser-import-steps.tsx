@@ -47,7 +47,7 @@ export function BrowserImportFdaStep({
           <Icon name="shield-lock" size="lg" className="mt-0.5 text-primary" />
           <p className="text-body text-ink">{t("browserImport.fdaBody")}</p>
         </div>
-        {stillDenied && <ErrorLine className="text-meta">{t("browserImport.fdaStillDenied")}</ErrorLine>}
+        {stillDenied && <ErrorLine>{t("browserImport.fdaStillDenied")}</ErrorLine>}
         <div className={ACTIONS}>
           <Button variant="link" onClick={onBack} disabled={checking}>
             {t("dialog.cancel")}

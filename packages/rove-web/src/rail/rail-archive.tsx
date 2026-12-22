@@ -1,5 +1,6 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { navRowClass } from "@sma1lboy/rove-ui/nav-row.tsx"
 import { useRef, useState } from "react"
@@ -108,9 +109,7 @@ function SessionArchive({ model, initial }: { model: AppModel; initial: readonly
       <div className={HINT}>{t(archived ? "menu.archiveRestore" : "menu.archiveNote")}</div>
       <div className="-mx-2 flex min-h-0 flex-col gap-1 overflow-y-auto [&>*]:shrink-0">
         {errors.map((error) => (
-          <div key={error} className="text-meta text-error wrap-anywhere">
-            {error}
-          </div>
+          <ErrorLine key={error}>{error}</ErrorLine>
         ))}
         {!rows.length && <div className={HINT}>{t("menu.archiveNone")}</div>}
         {rows.map((task) => {
@@ -130,11 +129,13 @@ function SessionArchive({ model, initial }: { model: AppModel; initial: readonly
               <div key={task.id} className={rowClass({})}>
                 {info}
                 <Button
-                  size="sm"
+                  variant="icon"
+                  aria-label={tc("tasks", "menu.unarchive")}
+                  title={tc("tasks", "menu.unarchive")}
                   disabled={task.deleting || task.machine?.stale}
                   onClick={() => void archiveFlow(model, task)}
                 >
-                  {tc("tasks", "menu.unarchive")}
+                  <Icon name="archive-off" />
                 </Button>
               </div>
             )

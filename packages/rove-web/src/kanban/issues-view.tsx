@@ -1,8 +1,7 @@
 import { relativeAge } from "@sma1lboy/rove-core/lib/pure/display/relative-time.ts"
-import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { t } from "../i18n/index.ts"
+
 import { deviceHint } from "../keys/key-hints.ts"
 import { lastReply, recall, remember, replyAge, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
@@ -20,23 +19,18 @@ import {
 import { SourceSwitch } from "../rail/source-switch.tsx"
 import { ReviewQueueView } from "../review/review-queue-view.tsx"
 import { issuesSource } from "../review/review-queue.ts"
-import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { page, toast } from "../ui.ts"
-import { Pending } from "../ui/controls/stale.tsx"
-import { PhonePage } from "../ui/phone/phone.tsx"
+import { SectionPending } from "../ui/controls/stale.tsx"
+import { Page, PageEmpty } from "../ui/shell/page-frame.tsx"
 import {
-  PAGE_SCROLL,
-  PAGE_TITLE,
   PG_GROW,
   PG_LIST,
   PG_NOTICE,
-  PG_PENDING,
   PG_ROW_LINE,
   PG_ROW_SUB,
   PG_ROW_WHEN,
-  SOURCE_TOP,
-  pgHintClass,
+  PG_SUB,
   pgRowClass,
   pgRowNameClass,
 } from "../ui/shell/page.ts"
@@ -71,7 +65,6 @@ function useErrorHint() {
 
 function IssueList({ model }: { model: AppModel }) {
   const { items: copy, nav } = useCopy()
-  const phone = useNarrow()
   const hint = useErrorHint()
   const c = model.client
   const payload = useStore(model.tasks)
@@ -244,25 +237,22 @@ function IssueList({ model }: { model: AppModel }) {
   const now = Date.now()
   const body = (
     <>
-      {error ? (
-        <div className={PG_LIST}>
-          <p className="text-error">{error}</p>
-          <p className="text-muted-foreground">{deviceHint(hint(error))}</p>
-          <p>
-            <Button
-              onClick={() => {
-                refresh.current = true
-                setReloadTick((n) => n + 1)
-              }}
-            >
-              {t("settings.retry")}
-            </Button>
-          </p>
-        </div>
-      ) : items === null ? (
-        <Pending rows={6} row="h-11" className={PG_PENDING} />
+      {error || items === null ? (
+        <>
+          <SectionPending
+            failed={error !== null}
+            error={error ?? ""}
+            rows={6}
+            row="h-11"
+            onRetry={() => {
+              refresh.current = true
+              setReloadTick((n) => n + 1)
+            }}
+          />
+          {error && <p className={PG_SUB}>{deviceHint(hint(error))}</p>}
+        </>
       ) : rows.length === 0 ? (
-        <p className="text-muted-foreground">{copy.empty}</p>
+        <PageEmpty>{copy.empty}</PageEmpty>
       ) : (
         <div
           key={`${repo} ${mine}`}
@@ -299,26 +289,17 @@ function IssueList({ model }: { model: AppModel }) {
       {notice && <p className={`text-muted-foreground ${PG_NOTICE}`}>{notice}</p>}
     </>
   )
-  if (phone)
-    return (
-      <PhonePage title={nav.issues} rootRef={root} note={repo ? projectLabel(repo, repos) : copy.noRepo}>
-        <SourceSwitch />
-        {body}
-      </PhonePage>
-    )
   return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
-    <div className={PAGE_SCROLL} tabIndex={0} ref={root}>
-      <div className={SOURCE_TOP}>
-        <h1 className={`${PAGE_TITLE} min-w-0 flex-1`}>{nav.issues}</h1>
-        <span className={`touch:empty:hidden! text-muted-foreground ${pgHintClass(false)}`}>
-          {repo ? projectLabel(repo, repos) : copy.noRepo}
-          {mine ? `  ${copy.assignedFilter}` : ""}
-        </span>
-        <SourceSwitch />
-      </div>
+    <Page
+      title={nav.issues}
+      note={[repo ? projectLabel(repo, repos) : copy.noRepo, mine ? copy.assignedFilter : ""]
+        .filter(Boolean)
+        .join(" · ")}
+      tools={<SourceSwitch />}
+      rootRef={root}
+    >
       {body}
-    </div>
+    </Page>
   )
 }
 

@@ -1,5 +1,6 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { Chip } from "../ui/controls/chip.tsx"
@@ -60,11 +61,21 @@ export function ReviewTray({
                     <Chip tone="warning">{t("review.moved")}</Chip>
                   </span>
                 )}
-                <Button hit="tight" onClick={() => onEdit(note)}>
-                  {t("review.edit")}
+                <Button
+                  variant="icon"
+                  aria-label={t("review.edit")}
+                  title={t("review.edit")}
+                  onClick={() => onEdit(note)}
+                >
+                  <Icon name="edit" />
                 </Button>
-                <Button hit="tight" onClick={() => onDrop(note)}>
-                  {t("review.drop")}
+                <Button
+                  variant="icon"
+                  aria-label={t("review.drop")}
+                  title={t("review.drop")}
+                  onClick={() => onDrop(note)}
+                >
+                  <Icon name="delete" />
                 </Button>
               </div>
               <p className="m-0 line-clamp-2 whitespace-pre-wrap wrap-anywhere text-muted-foreground">{note.body}</p>

@@ -376,9 +376,7 @@ export function RoutineComposer(props: {
                   {preview.relative}, {preview.absolute}
                 </p>
               ) : (
-                <p className="font-sans text-meta text-destructive">
-                  {preview.kind === "never" ? auto.cronNever : auto.cronInvalid}
-                </p>
+                <ErrorLine>{preview.kind === "never" ? auto.cronNever : auto.cronInvalid}</ErrorLine>
               )}
             </div>
           ) : editing ? null : (

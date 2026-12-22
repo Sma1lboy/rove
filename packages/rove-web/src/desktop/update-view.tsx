@@ -20,7 +20,6 @@ import {
   RELEASE_NOTES,
   UPDATE_LOG_TOGGLE,
   UPDATE_OUTPUT,
-  UPDATE_PAGE,
   UPDATE_SCROLL,
   UPDATE_STEPS,
   UPDATE_VERSIONS,
@@ -30,8 +29,8 @@ import {
   WHATS_NEW_SHEET_FOOT,
   updateStepClass,
 } from "../ui/pages/update.ts"
-import { PhonePage } from "../ui/phone/phone.tsx"
-import { PAGE_TITLE } from "../ui/shell/page.ts"
+import { Page } from "../ui/shell/page-frame.tsx"
+import { PG_ACTIONS } from "../ui/shell/page.ts"
 import { HEAD_CHIP } from "../ui/shell/shell.ts"
 import { ReleaseNotes } from "./release-notes.tsx"
 
@@ -290,54 +289,54 @@ export function UpdateView({ client }: { client: BridgeClient }) {
     </>
   )
   const actions = (
-    <div className={`${ACTIONS} pt-2.5`}>
+    <div className={PG_ACTIONS}>
       {url ? (
-        <a className={buttonClass()} href={url} target="_blank" rel="noopener noreferrer" aria-keyshortcuts="r">
+        <a
+          className={buttonClass({ size: "lg" })}
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-keyshortcuts="r"
+        >
           {u.actions.openRelease}
         </a>
       ) : (
-        <span className="text-muted-foreground">{u.releaseUrlUnavailable}</span>
+        <span className="text-meta text-muted-foreground">{u.releaseUrlUnavailable}</span>
       )}
       {installed && (
-        <Button tone="primary" disabled={restarting} onClick={() => activate("restart")}>
+        <Button tone="primary" size="lg" disabled={restarting} onClick={() => activate("restart")}>
           {u.webRestart}
         </Button>
       )}
       {canUpdate && (
-        <Button tone="primary" aria-keyshortcuts="u" onClick={() => activate("update")}>
+        <Button tone="primary" size="lg" aria-keyshortcuts="u" onClick={() => activate("update")}>
           {u.actions.updateNow}
         </Button>
       )}
     </div>
   )
-  if (phone)
-    return (
-      <PhonePage
-        title={t("rail.update")}
-        rootRef={host}
-        action={
-          installed
-            ? { label: u.webRestart, tone: "accent", disabled: restarting, onClick: () => activate("restart") }
-            : canUpdate
-              ? {
-                  label: t("pages.phone.updateTo", { version: latest }),
-                  tone: "accent",
-                  onClick: () => activate("update"),
-                }
-              : { label: t("pages.phone.viewNotes"), disabled: !url, onClick: () => activate("release") }
-        }
-      >
-        {notesBody}
-        {own && <NotesRange notes={[own]} />}
-      </PhonePage>
-    )
   return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
-    <div className={UPDATE_PAGE} tabIndex={0} ref={host} onKeyDown={onKey}>
-      <h1 className={PAGE_TITLE}>{t("rail.update")}</h1>
-      <div className={UPDATE_SCROLL}>{notesBody}</div>
-      {actions}
-    </div>
+    <Page
+      title={t("rail.update")}
+      rootRef={host}
+      onKeyDown={onKey}
+      tools={phone ? undefined : actions}
+      action={
+        installed
+          ? { label: u.webRestart, tone: "accent", disabled: restarting, onClick: () => activate("restart") }
+          : canUpdate
+            ? {
+                label: t("pages.phone.updateTo", { version: latest }),
+                tone: "accent",
+                onClick: () => activate("update"),
+              }
+            : { label: t("pages.phone.viewNotes"), disabled: !url, onClick: () => activate("release") }
+      }
+      fill
+    >
+      {phone ? notesBody : <div className={UPDATE_SCROLL}>{notesBody}</div>}
+      {phone && own && <NotesRange notes={[own]} />}
+    </Page>
   )
 }
 

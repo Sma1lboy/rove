@@ -1,14 +1,6 @@
 const META = "text-meta leading-[inherit]"
 const MONO_META = "text-meta"
 
-export const KB_PAGE = "flex flex-col gap-3 overflow-hidden"
-export const KB_TOP =
-  "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 panel-closed:pr-[var(--shell-inset-right,0px)]"
-export const KB_TOP_TITLE = "m-0 font-sans text-title leading-8 font-semibold normal-nums"
-export const KB_PROJECT = "flex min-w-0 items-baseline gap-3"
-export const KB_PROJECT_NAME =
-  "font-sans text-meta whitespace-nowrap text-primary touch:relative touch:after:absolute touch:after:-inset-x-2 touch:after:-inset-y-3.5 touch:after:content-['']"
-export const KB_EMPTY = `ml-auto ${META}`
 export const KB_BOARD = "grid min-h-0 flex-1 grid-cols-4 items-start gap-3"
 export const KB_SINGLE = "flex min-h-0 flex-1 flex-col gap-2"
 export const KB_STRIP = "-mx-1 flex flex-none gap-0.5 overflow-x-auto px-1 scrollbar-none"

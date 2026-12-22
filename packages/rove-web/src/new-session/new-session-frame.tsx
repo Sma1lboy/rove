@@ -1,4 +1,5 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { useGrow } from "@sma1lboy/rove-ui/grow.ts"
 import { FORM_HEIGHT } from "@sma1lboy/rove-ui/recipes.ts"
 import { type ReactNode, type Ref, useEffect, useRef, useState } from "react"
@@ -174,11 +175,7 @@ export function HandoffComposer({
               )}
             </div>
           )}
-          {error && (
-            <div role="alert" className="text-error">
-              {error}
-            </div>
-          )}
+          <ErrorLine>{error}</ErrorLine>
         </div>
         <ActionCard
           prompt={prompt}

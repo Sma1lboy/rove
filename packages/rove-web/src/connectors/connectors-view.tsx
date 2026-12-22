@@ -11,13 +11,12 @@ import { E2bConnector, type E2bStatus } from "../settings/settings-e2b-connector
 import { InboxConnector } from "../settings/settings-inbox-connector.tsx"
 import { McpConnector } from "../settings/settings-mcp-connector.tsx"
 import { PhoneConnector } from "../settings/settings-phone-connector.tsx"
-import { openPage, useNarrow } from "../shell/layout.ts"
+import { openPage } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { connectorFocus } from "../ui.ts"
-import { CONNECTORS_COLUMN } from "../ui/pages/connectors.ts"
 import { PickGroup, PickRow, Showcase } from "../ui/pages/showcase.tsx"
-import { PhonePage } from "../ui/phone/phone.tsx"
-import { PAGE_SCROLL, PAGE_TITLE, PG_SUB, PG_TOP } from "../ui/shell/page.ts"
+import { Page } from "../ui/shell/page-frame.tsx"
+import { PG_SUB } from "../ui/shell/page.ts"
 import { connectorExample } from "./connector-examples.tsx"
 import { CONNECTOR_ROWS, type ConnectorRow, connectorOf, firstConnector, groupConnectors } from "./connector-groups.ts"
 import type { Probe } from "./connectors-github.ts"
@@ -112,7 +111,6 @@ function Tip({ id, on, pick }: { id: ConnectorRow; on: boolean; pick: (id: Conne
 }
 
 export function ConnectorsView({ model }: { model: AppModel }) {
-  const narrow = useNarrow()
   const focus = useStore(connectorFocus)
   const root = useRef<HTMLDivElement>(null)
   const { rows, on, label, checked } = useRows(model)
@@ -163,21 +161,9 @@ export function ConnectorsView({ model }: { model: AppModel }) {
     </Showcase>
   )
 
-  if (narrow)
-    return (
-      <PhonePage title={t("settings.sections.connectors")} note={t("settings.pages.connectors")} rootRef={root}>
-        {body}
-      </PhonePage>
-    )
   return (
-    <div className={PAGE_SCROLL} ref={root}>
-      <div className={CONNECTORS_COLUMN}>
-        <div className={PG_TOP}>
-          <h1 className={PAGE_TITLE}>{t("settings.sections.connectors")}</h1>
-        </div>
-        <p className={PG_SUB}>{t("settings.pages.connectors")}</p>
-        {body}
-      </div>
-    </div>
+    <Page title={t("settings.sections.connectors")} note={t("settings.pages.connectors")} rootRef={root}>
+      {body}
+    </Page>
   )
 }

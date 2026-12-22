@@ -1,6 +1,7 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { CardHead } from "@sma1lboy/rove-ui/card-head.tsx"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { FACTS, Fact } from "@sma1lboy/rove-ui/facts.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { PhoneGroup } from "@sma1lboy/rove-ui/phone.tsx"
@@ -221,7 +222,7 @@ export function McpConnector({ model, example }: { model: AppModel; example?: Re
                   )}
                   {status.lastError && (
                     <div className="px-3 py-2.5">
-                      <p className="m-0 text-meta text-error">{status.lastError}</p>
+                      <ErrorLine>{status.lastError}</ErrorLine>
                     </div>
                   )}
                   <PhoneConnectorActionRow tone="accent" disabled={busy} onClick={() => void configCopy.copy(config)}>
@@ -318,7 +319,7 @@ export function McpConnector({ model, example }: { model: AppModel; example?: Re
               </Fact>
             </dl>
           )}
-          {status?.lastError && <p className="m-0 text-meta text-error">{status.lastError}</p>}
+          <ErrorLine>{status?.lastError}</ErrorLine>
           {confirmRotate && (
             <ConfirmInline
               body={c("mcpRotateBody")}

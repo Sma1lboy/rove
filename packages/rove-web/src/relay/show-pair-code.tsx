@@ -1,6 +1,7 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { useState } from "react"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
@@ -64,9 +65,7 @@ export function ShowPairCode({ model }: { model: AppModel }) {
         </div>
       )}
       {typeof state === "object" && "error" in state && (
-        <p className="text-error" role="alert">
-          {t("settings.connectors.phoneFailed", { error: state.error })}
-        </p>
+        <ErrorLine>{t("settings.connectors.phoneFailed", { error: state.error })}</ErrorLine>
       )}
     </div>
   )

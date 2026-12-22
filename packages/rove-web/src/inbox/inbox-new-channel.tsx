@@ -162,7 +162,7 @@ export function NewTokenDialog({ model }: { model: AppModel }) {
             />
           </div>
         </div>
-        <ErrorLine className="m-0">{error}</ErrorLine>
+        <ErrorLine>{error}</ErrorLine>
         <div className={ACTIONS}>
           <Button onClick={close}>{t("dialog.cancel")}</Button>
           <Button type="submit" tone="primary" disabled={busy || !name.trim() || pick.reading}>

@@ -9,31 +9,25 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { fill, projectLabel, useCopy, usePageFocus, useReload, useSelectedRepo } from "../mods/pages-kit.ts"
-import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { toast } from "../ui.ts"
-import { Pending } from "../ui/controls/stale.tsx"
+import { Pending, SectionPending } from "../ui/controls/stale.tsx"
 import {
   KB_BOARD,
   KB_CARDS,
   KB_CARDS_NOTE,
-  KB_EMPTY,
   KB_LANE_ATTENTION,
   KB_LANE_COUNT,
   KB_LANE_HEAD,
-  KB_PAGE,
-  KB_PROJECT,
-  KB_PROJECT_NAME,
   KB_SINGLE,
   KB_STRIP,
-  KB_TOP,
-  KB_TOP_TITLE,
   kbLaneClass,
   kbLaneDotClass,
   kbStripTabClass,
 } from "../ui/pages/kanban.ts"
-import { PhonePage } from "../ui/phone/phone.tsx"
-import { PAGE } from "../ui/shell/page.ts"
+
+import { Page, PageEmpty } from "../ui/shell/page-frame.tsx"
+
 import { useKanbanActions, useKanbanKeys } from "./kanban-actions.tsx"
 import type { Issue } from "./kanban-drawer.tsx"
 import { Card, TONE, useBoards, useCardFocus, useEngines } from "./kanban-parts.tsx"
@@ -43,7 +37,6 @@ const MIN_BOARD_PX = 760
 
 export function KanbanView({ model }: { model: AppModel }) {
   const { kanban, group, nav } = useCopy()
-  const phone = useNarrow()
   const [tick, reload] = useReload(POLL_MS)
   const { boards, stale } = useBoards(model, tick)
   const { engines, defaultEngine } = useEngines(model)
@@ -200,25 +193,11 @@ export function KanbanView({ model }: { model: AppModel }) {
     boards === null ? (
       <Pending rows={6} row="h-14" />
     ) : !board ? (
-      <p className="text-muted-foreground">{kanban.noRepos}</p>
+      <PageEmpty>{kanban.noRepos}</PageEmpty>
     ) : (
       <>
-        {phone && (
-          <div className={KB_PROJECT}>
-            <button type="button" className={KB_PROJECT_NAME} onClick={() => cycleProject(1)}>
-              {projectLabel(board.repoRoot, repoRoots)}
-              {list.length > 1 && <span className="text-muted-foreground">{` ${index + 1}/${list.length}`}</span>}
-            </button>
-            {board.issues.length === 0 && !board.readError && (
-              <span className={`text-muted-foreground ${KB_EMPTY}`}>{kanban.empty}</span>
-            )}
-          </div>
-        )}
         {board.readError ? (
-          <p className="text-error">
-            {fill(kanban.readFailed, { error: board.readError })}{" "}
-            <Button onClick={reload}>{t("settings.retry")}</Button>
-          </p>
+          <SectionPending failed error={board.readError} onRetry={reload} />
         ) : narrow && activeLane ? (
           <div
             key={board.repoRoot}
@@ -262,35 +241,29 @@ export function KanbanView({ model }: { model: AppModel }) {
         )}
       </>
     )
-  if (phone)
-    return (
-      <PhonePage
-        title={nav.kanban}
-        rootRef={root}
-        primary={board ? { label: t("pages.newCard"), onClick: openIntake } : undefined}
-      >
-        {body}
-      </PhonePage>
-    )
   return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
-    <div className={`${PAGE} ${KB_PAGE}`} tabIndex={0} ref={root}>
-      <div className={KB_TOP}>
-        <h1 className={KB_TOP_TITLE}>{kanban.title}</h1>
-        {board && (
-          <Button variant="pill" className="max-w-full" title={board.repoRoot} onClick={() => cycleProject(1)}>
+    <Page
+      title={nav.kanban}
+      note={board && board.issues.length === 0 && !board.readError ? kanban.empty : undefined}
+      tools={
+        board && (
+          <Button
+            size="lg"
+            className="max-w-60 gap-1.5 narrow:max-w-full narrow:self-start"
+            title={board.repoRoot}
+            onClick={() => cycleProject(1)}
+          >
             <span className="truncate">{projectLabel(board.repoRoot, repoRoots)}</span>
             {list.length > 1 && <span className="text-subtle">{`${index + 1}/${list.length}`}</span>}
           </Button>
-        )}
-        {board && board.issues.length === 0 && !board.readError && (
-          <span className="text-meta text-muted-foreground">{kanban.empty}</span>
-        )}
-        <Button tone="primary" className="ml-auto whitespace-nowrap" disabled={!board} onClick={openIntake}>
-          {t("pages.newCard")}
-        </Button>
-      </div>
+        )
+      }
+      primary={{ label: t("pages.newCard"), onClick: openIntake, disabled: !board }}
+      rootRef={root}
+      fill
+      wide
+    >
       {body}
-    </div>
+    </Page>
   )
 }

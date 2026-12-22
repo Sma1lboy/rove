@@ -444,7 +444,7 @@ export function BrowserImportWizard({
         <p className={HINT}>{t("browserImport.oneTimeNote")}</p>
         {anyChromiumSelected && <p className={HINT}>{t("browserImport.keychainNote")}</p>}
         {anyRunningSelected && <p className={HINT}>{t("browserImport.runningNote")}</p>}
-        <ErrorLine className="text-meta">{error}</ErrorLine>
+        <ErrorLine>{error}</ErrorLine>
 
         <div className={ACTIONS}>
           <Button variant="link" onClick={dismiss}>
