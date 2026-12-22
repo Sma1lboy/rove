@@ -259,7 +259,12 @@ export function useRemembered<T>(
   source: Source,
   op: string,
   params: Record<string, unknown> | undefined | null,
-  { poll, cue, freshMs }: { readonly poll?: number; readonly cue?: unknown; readonly freshMs?: number } = {},
+  {
+    poll,
+    cue,
+    freshMs,
+    hold = false,
+  }: { readonly poll?: number; readonly cue?: unknown; readonly freshMs?: number; readonly hold?: boolean } = {},
 ): Remembered<T> {
   const client = clientOf(source)
   const key = params === null ? null : keyOf(op, params)
@@ -282,7 +287,7 @@ export function useRemembered<T>(
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for params; tick and cue are re-read triggers
   useEffect(() => {
     const params = asked.current
-    if (params === null || !open) return
+    if (params === null || !open || hold) return
     const forced = forcedRef.current
     forcedRef.current = false
     let live = true
@@ -325,7 +330,7 @@ export function useRemembered<T>(
       if (staleTimer !== undefined) clearTimeout(staleTimer)
       stop?.()
     }
-  }, [client, op, key, open, poll, tick, cue, freshMs])
+  }, [client, op, key, open, poll, tick, cue, freshMs, hold])
   const last = key === null ? { value: undefined, kept: false } : recall<T>(source, op, params ?? undefined)
   const here = read?.key === key ? read : null
   const freshHit =
@@ -337,5 +342,6 @@ export function useRemembered<T>(
       const age = replyAge(source, op, params ?? undefined)
       return age !== null && age < freshMs
     })()
-  return resolveRemembered({ last, here, freshHit, reload })
+  const reply = resolveRemembered({ last, here, freshHit, reload })
+  return hold ? { value: reply.value, stale: false, failed: false, reload } : reply
 }

@@ -27,17 +27,23 @@ export function CompareDiff(props: {
   taskId: string
   scope: "working" | "branch"
   refresh: string
+  offline: boolean
   onOpen: (path: string) => void
 }) {
-  const { model, taskId, scope } = props
+  const { model, taskId, scope, offline } = props
   const params = { taskId, path: ".", scope }
-  const [loaded, setLoaded] = useState<Loaded | null>(() => {
+  const lastRead = (): Loaded | null => {
     const last = lastReply<unknown>(model, "diff.file", params)
     return last === undefined ? null : load(last, ".", false)
-  })
+  }
+  const [loaded, setLoaded] = useState(lastRead)
   const [stale, setStale] = useState(loaded !== null)
   // biome-ignore lint/correctness/useExhaustiveDependencies: refresh is the reread trigger
   useEffect(() => {
+    if (offline) {
+      setLoaded(lastRead())
+      return setStale(false)
+    }
     let live = true
     requestRemembered<unknown>(model, "diff.file", { taskId, path: ".", scope }).then(
       (data) => {
@@ -54,7 +60,7 @@ export function CompareDiff(props: {
     return () => {
       live = false
     }
-  }, [model, taskId, scope, props.refresh])
+  }, [model, taskId, scope, props.refresh, offline])
 
   const rows = useMemo(
     () => (loaded?.kind === "rows" ? loaded.rows.filter((row) => row.kind !== "meta") : []),
@@ -63,6 +69,7 @@ export function CompareDiff(props: {
   const stats = useMemo(() => fileStats(rows), [rows])
   const more = rows.length - MAX_ROWS
 
+  if (!loaded && offline) return null
   if (!loaded)
     return (
       <div className={CMP_DIFF}>

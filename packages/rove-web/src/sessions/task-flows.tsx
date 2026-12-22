@@ -57,7 +57,7 @@ export async function landFlow(
   extras: LandExtras = {},
 ): Promise<void> {
   if (task.machine) {
-    publishFlow(model, task, task.machine.label, onLanded)
+    publishFlow(model, task, task.machine.label, onLanded, extras.notes)
     return
   }
   if (landingTasks.has(task.id)) return
@@ -135,20 +135,27 @@ function publishFlow(
   task: Pick<TaskRow, "id" | "title" | "branch">,
   host: string,
   onLanded?: () => void,
+  notes: readonly string[] = [],
 ): void {
   const branch = task.branch || task.title
-  dialog.set(
+  const box = (
     <ConfirmDialog
       title={t("taskops.publishTitle")}
-      body={t("taskops.publishBody", { branch, host })}
+      body={[t("taskops.publishBody", { branch, host }), ...notes].join("\n\n")}
       confirmLabel={t("taskops.publishButton")}
       onConfirm={async () => {
-        const res = await model.client.request<LandReply>("task.land", { taskId: task.id })
-        publishedToast(branch, res.published)
+        try {
+          const res = await model.client.request<LandReply>("task.land", { taskId: task.id })
+          publishedToast(branch, res.published)
+        } catch (err) {
+          if (dialog.get() !== box) toast(errorText(err), "error")
+          throw err
+        }
         onLanded?.()
       }}
-    />,
+    />
   )
+  dialog.set(box)
 }
 
 export async function syncBaseFlow(model: AppModel, taskId: string): Promise<void> {

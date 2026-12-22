@@ -31,8 +31,8 @@ function setup(
   const archived: string[] = []
   const live = [...rows]
   const model = {
-    remote: { get: () => [] },
-    tasks: { get: () => ({ tasks: live }) },
+    remote: { get: () => live.filter((row) => row.machine) },
+    tasks: { get: () => ({ tasks: live.filter((row) => !row.machine) }) },
     client: {
       request: async (op: string) => {
         if (op === "task.landPreflight") return over.preflight ?? { landedOn: "main", ahead: 1 }
@@ -195,4 +195,21 @@ test("a remembered sandbox that is closed by now does not keep its old owner fro
   await landAttempt(model, round[0] as TaskRow, round)
   await open().onConfirm()
   expect(archived).toEqual(["b", "c"])
+})
+
+test("a round on another machine: landing publishes and archives nothing, Keep archives the rest over there", async () => {
+  const machine = { id: "deck", label: "Deck" }
+  const round = [attempt("a", { machine }), attempt("b", { machine }), attempt("c", { machine })]
+  const pushed = setup(round, { land: () => ({ landedOn: "", commit: "", published: { prUrl: "u", prError: null } }) })
+  await landAttempt(pushed.model, round[0] as TaskRow, round)
+  expect(open().body).toContain("Deck")
+  expect(open().body).toContain("The other 2 attempts stay")
+  expect(open().body).toContain("1 file are not pushed")
+  await open().onConfirm()
+  expect(pushed.archived).toEqual([])
+
+  const kept = setup(round)
+  await keepAttempt(kept.model, round[0] as TaskRow, round)
+  await open().onConfirm()
+  expect(kept.archived).toEqual(["b", "c"])
 })

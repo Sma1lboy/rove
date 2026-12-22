@@ -94,6 +94,7 @@ A region that shows something read from the bridge has three looks and no others
 | Loaded | The same wrapper, sharp. It comes into focus from a blur when it mounts | the same `Stale` / `staleClass` |
 
 - Read with `useRemembered(source, op, params, { poll, cue })` (`packages/rove-web/src/lib/remembered.ts`). It returns `{ value, stale, failed, error, reload }`. Do not hand-wire `useState(() => lastReply(...))` plus an effect, and do not add another private `useRead`.
+- A machine that is offline: pass `hold`, so nothing is sent to it. What was read before stays sharp, and one line names the machine (`compare-view.tsx`).
 - Mount the wrapper when the value arrives (`value ? <Stale …> : <Pending …>`), and give it a `key` when the person switches what it shows (a tab, a segment, a picked repo or bot), so it blurs in again.
 - A read that fails stops the placeholder: show the reason and a Retry (`SectionPending` in `ui/controls/stale.tsx` does both). Bars that never end tell the person to keep waiting.
 - No "Loading…" line and no blank hole. The empty-state sentence ("No routines yet") shows only after a reply that is actually empty.

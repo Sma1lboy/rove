@@ -1,0 +1,16 @@
+import type { TaskRow } from "rove-bridge/protocol"
+import type { AppModel } from "../model.ts"
+import { useStore } from "../store.ts"
+
+type Rows = Pick<AppModel, "tasks" | "remote">
+
+export const everyRow = (model: Rows): readonly TaskRow[] => [
+  ...(model.tasks.get()?.tasks ?? []),
+  ...model.remote.get(),
+]
+
+export function useEveryRow(model: Rows): readonly TaskRow[] {
+  useStore(model.tasks)
+  useStore(model.remote)
+  return everyRow(model)
+}
