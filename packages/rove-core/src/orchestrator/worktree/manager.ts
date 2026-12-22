@@ -353,8 +353,8 @@ export class GitWorktreeManager implements WorktreeManager {
     return hasLocalBranch(this.branchDeps(), worktreePath, branch)
   }
 
-  renameBranch(worktreePath: string, from: string, to: string): Promise<void> {
-    return renameBranch(this.branchDeps(), worktreePath, from, to)
+  renameBranch(worktreePath: string, from: string, to: string, onPhase?: (name: string) => void): Promise<void> {
+    return renameBranch(this.branchDeps(), worktreePath, from, to, onPhase)
   }
 
   private async tryDescribe(ctx: ExecCtx, worktreePath: string): Promise<WorktreeInfo | null> {

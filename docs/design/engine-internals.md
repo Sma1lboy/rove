@@ -176,9 +176,14 @@ Worktree. A session starting in a worktree Rove did not create adds no task.
 legacy binary name on purpose — a hook file outlives the launcher that wrote
 it, so `roveHookInvocation()` persists the guaranteed `rove` alias rather than
 a name a future PATH may not carry. Two guarantees
-are load-bearing — it **never spawns the daemon** (an idle-stopped daemon
-means the event is simply dropped), and it **always exits 0** (a hook must
-never fail the engine's action).
+are load-bearing — it **never spawns the daemon** (a session's event waits in
+`~/.rove/hook-spool` for the next daemon; any other event is dropped), and it
+**always exits 0** (a hook must never fail the engine's action).
+
+Inside a Rove session the `rove` on `PATH` is a small zsh script. While a
+daemon is reading `~/.rove/hook-spool`, the script writes the event there and
+exits without starting the CLI ([ADR 0009c](../adr/0009c-hooks-and-self-relaunch.md) 5a–5f).
+Set `ROVE_HOOK_DEBUG=1` to force the CLI path.
 
 ## Activity state detection
 

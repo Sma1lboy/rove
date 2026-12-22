@@ -3,10 +3,11 @@ import { dirname } from "node:path"
 import { ptyHostHasLiveSessions } from "../../client/pty-process.ts"
 import { tightenInstalledModPermissions } from "../../mods/permissions.ts"
 import { warmRepoIds } from "../../repo-id.ts"
+import { HookSpool } from "../activity/hook-spool.ts"
 import type { DaemonStopReason } from "../activity/stop-reason.ts"
 import type { DaemonOrchestrator } from "../contracts/contracts.ts"
 import { pasteQueued } from "../handlers/handlers-queue.ts"
-import { type DaemonHandlerContext, createDaemonHandlerRegistry } from "../handlers/handlers.ts"
+import { type DaemonHandlerContext, createDaemonHandlerRegistry, dispatchDaemonRequest } from "../handlers/handlers.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
 import { GraphicsImageIds } from "../infra/graphics-ids.ts"
 import { acquireHomeClaim } from "../infra/home-owner.ts"
@@ -112,6 +113,7 @@ async function initServerRuntimeState(
     broadcast(clients, { type: "event", name: event.channel, payload: event.payload })
   })
 
+  const hookSpool = new HookSpool(homeDir)
   const stores = await initDaemonStores(
     orch,
     options.runtime,
@@ -131,7 +133,7 @@ async function initServerRuntimeState(
   await mkdir(dirname(pidPath), { recursive: true })
   tightenInstalledModPermissions(options.homeDir)
 
-  return { residentMarker, resident, lifetime, ptyHold, bus, stores, rowStatus }
+  return { residentMarker, resident, lifetime, ptyHold, bus, stores, rowStatus, hookSpool }
 }
 
 function createServerBrokers(resources: DaemonResources) {
@@ -205,7 +207,7 @@ async function startOwnedServer(
   const state = await initServerRuntimeState(orch, options, resources, socketPath, pidPath, homeDir, clients, (r) =>
     stopSoon(r),
   )
-  const { residentMarker, resident, lifetime, ptyHold, bus, stores, rowStatus } = state
+  const { residentMarker, resident, lifetime, ptyHold, bus, stores, rowStatus, hookSpool } = state
   const serverApi = createServerApi(socketPath, pidPath, startedAt, clients, lifetime, resources)
   const stopSoon = createStopSoon(
     lifetime,
@@ -218,7 +220,7 @@ async function startOwnedServer(
     while (requests.size > 0) await Promise.allSettled(requests)
   })
 
-  const core: DaemonCoreBundle = { orch, runtime, bus, stores, rowStatus, lifetime, clients, socketPath }
+  const core: DaemonCoreBundle = { orch, runtime, bus, stores, rowStatus, lifetime, clients, socketPath, hookSpool }
   const { handlers, graphics, prompts, tabCloses } = createServerBrokers(resources)
   const server = createDaemonSocketServer({
     clients,
@@ -287,6 +289,11 @@ async function startOwnedServer(
     stopSoon,
     resources,
   })
+  resources.defer(() => hookSpool.stop())
+  await hookSpool.start(async (record, at) => {
+    const report = runtime.hookReport?.(record)
+    if (report) await dispatchDaemonRequest(handlers, "engine.reportEvent", { ...report, at }, handlerContext(0))
+  }, socketPath)
   ptyHold.start()
   return serverApi
 }

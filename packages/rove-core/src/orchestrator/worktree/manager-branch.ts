@@ -74,12 +74,20 @@ export async function hasLocalBranch(deps: BranchDeps, worktreePath: string, bra
   return out.exitCode === 0
 }
 
-export async function renameBranch(deps: BranchDeps, worktreePath: string, from: string, to: string): Promise<void> {
+export async function renameBranch(
+  deps: BranchDeps,
+  worktreePath: string,
+  from: string,
+  to: string,
+  onPhase?: (name: string) => void,
+): Promise<void> {
   const exec = deps.execAt(worktreePath)
   if (from === to) return
   const repo = await deps.findRepoFor(exec, worktreePath)
+  onPhase?.("git-find-repo")
   if (!repo) throw new Error(`renameBranch(): ${worktreePath} is not a git worktree`)
   const out = await deps.runGit(exec, ["branch", "-m", from, to], { cwd: repo, allowFail: true })
+  onPhase?.("git-branch-m")
   if (out.exitCode === 0) return
   const ctx: ExecCtx = { exec, dir: repo, remote: exec.isRemote }
   if (!(await branchExists(deps, ctx, from)) && (await branchExists(deps, ctx, to))) return

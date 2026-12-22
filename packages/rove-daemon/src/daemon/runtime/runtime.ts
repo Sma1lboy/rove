@@ -87,6 +87,7 @@ export interface DaemonRuntimeAdapter {
   isTaskStatus(value: unknown): value is DaemonTask["status"]
   isEngineActivityKind(value: string): value is EngineActivityKind
   affectsActivityState(value: string): boolean
+  hookReport?(record: import("../activity/hook-spool.ts").HookRecord): Record<string, unknown> | undefined
   foregroundEngines(pids: readonly number[]): Promise<ReadonlyMap<number, { vendor: VendorId; pid: number } | null>>
   titleTurnHint(vendor: VendorId, title: string): "working" | "rest" | null
   programStatusTurnOver?(app: string | undefined, msg: string | undefined): boolean

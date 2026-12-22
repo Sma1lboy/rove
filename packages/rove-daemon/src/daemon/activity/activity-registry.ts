@@ -94,13 +94,14 @@ export class DaemonActivityRegistry {
     session?: EngineSessionInfo,
     vendor?: string,
     programAt?: number,
+    at: number = this.now(),
   ): void {
-    const at = this.now()
     if (tabId) {
       const tabs = this.tabActivity.get(taskId) ?? new Map<string, TabEntry>()
       const prevTab = tabs.get(tabId)
       const lineage = this.tabLineage.get(taskId) ?? new Map<string, { state: TaskActivityState; hookAt?: number }>()
       const previous = lineage.get(tabId)
+      if (at < Math.max(prevTab?.hook?.at ?? 0, previous?.hookAt ?? 0)) return
       const state =
         programAt !== undefined && kind === "turn-complete"
           ? "turn_complete"
@@ -146,6 +147,7 @@ export class DaemonActivityRegistry {
     }
 
     const prev = this.activity.get(taskId)
+    if (prev && at < prev.at) return
     if (prev?.lapse) clearTimeout(prev.lapse)
     const state = reduceActivity(prev?.state, kind, detail)
     const entry: ActivityEntry = {
