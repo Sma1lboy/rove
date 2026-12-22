@@ -124,7 +124,7 @@ async function initServerRuntimeState(
     hookSpool,
   )
   resources.defer(() => closeDaemonStores(stores))
-  const rowStatus = createRowStatusStore({ bus, homeDir: options.homeDir, runtime: options.runtime, stores, lifetime })
+  const rowStatus = createRowStatusStore({ bus, homeDir: options.homeDir, stores, lifetime })
   resources.defer(() => rowStatus.close())
   resources.defer(() => stores.deletions.drain())
   resources.defer(() => stores.checkpoints.drain())

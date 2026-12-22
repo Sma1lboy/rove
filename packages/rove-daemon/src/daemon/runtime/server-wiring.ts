@@ -2,7 +2,7 @@ import { type Server, createServer } from "node:net"
 import { sweepPtyHostSessions } from "../../client/pty-process.ts"
 import { readRoveEnv } from "../../compat-env.ts"
 import { type ModRuntime, maybeStartModRuntime } from "../../mods/runtime.ts"
-import { createActivityObserverIo } from "../activity/activity-observer-io.ts"
+import { listObservedPtyHost } from "../activity/activity-observer-io.ts"
 import type { HookSpool } from "../activity/hook-spool.ts"
 import type { DaemonStopReason, DaemonStoppingPayload } from "../activity/stop-reason.ts"
 import type { CellPixelSize } from "../contracts/channels-events.ts"
@@ -54,19 +54,17 @@ export type DaemonRequestFrame = Extract<DaemonFrame, { type: "request" }>
 export function createRowStatusStore(deps: {
   readonly bus: DaemonEventBus
   readonly homeDir: string | undefined
-  readonly runtime: DaemonRuntimeAdapter
   readonly stores: DaemonStores
   readonly lifetime: DaemonLifetime
 }): RowStatusStore {
-  const { bus, homeDir, runtime, stores, lifetime } = deps
-  const { listSessions } = createActivityObserverIo(homeDir, runtime, stores.activity)
+  const { bus, homeDir, stores, lifetime } = deps
   return new RowStatusStore({
     bus,
     listSessions: async () => {
       const askedAt = Date.now()
-      const sessions = await listSessions()
-      await stores.openTurns.reconcile(sessions, askedAt).catch((err) => logDaemonError("open-turns", err))
-      return sessions
+      const host = await listObservedPtyHost(homeDir)
+      await stores.openTurns.reconcile(host, askedAt).catch((err) => logDaemonError("open-turns", err))
+      return host?.sessions ?? null
     },
     onSessions: (sessions) =>
       void stores.aliases.reconcile(sessions).catch((err) => logDaemonError("alias-reconcile", err)),

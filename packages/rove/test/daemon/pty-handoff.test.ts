@@ -175,7 +175,7 @@ describe.skipIf(process.platform === "win32")("pty host live handoff", () => {
         .then(() => probe.request<{ pid: number; sessions: TurnSession[] }>("pty.list"))
         .catch(() => null)
         .finally(() => probe.close())
-      await turns.reconcile(listed?.sessions ?? null, askedAt)
+      await turns.reconcile(listed, askedAt)
       return listed?.pid ?? null
     }
     await turns.report("t5", "tab-1", "turn-start", Date.now() - 1)

@@ -22,6 +22,11 @@ export interface TurnSession {
   readonly interruptedAt?: number
 }
 
+export interface HostListing {
+  readonly pid: number | null
+  readonly sessions: readonly TurnSession[]
+}
+
 export type TurnVerdict = "keep" | "close" | "engine_exit" | "restart"
 
 const SIGINT_CODE = 130
@@ -135,14 +140,14 @@ export class OpenTurns {
     await this.settle(turn, exitedByUser(exit) ? "close" : "engine_exit", at, at)
   }
 
-  async reconcile(listed: readonly TurnSession[] | null, askedAt: number): Promise<void> {
+  async reconcile(host: HostListing | null, askedAt: number): Promise<void> {
     if (this.reconciling || this.turns.size === 0) return
     this.reconciling = true
     try {
       await this.deps.drain?.()
-      if (!listed && !(await this.confirmHostGone())) return
-      const sessions = listed ?? []
-      const hostPid = listed ? await this.deps.hostPid() : null
+      if (!host && !(await this.confirmHostGone())) return
+      const sessions = host?.sessions ?? []
+      const hostPid = host?.pid ?? null
       const byKey = new Map(
         sessions.map((s) => {
           const [taskId = "", tabId = ""] = s.key.split("::")
@@ -155,7 +160,7 @@ export class OpenTurns {
         const session = byKey.get(key)
         const verdict = judgeTurn(turn, session, hostPid)
         if (session) this.absentSince.delete(key)
-        else if (verdict === "close") {
+        else if (host) {
           const since = this.absentSince.get(key) ?? askedAt
           this.absentSince.set(key, since)
           if (askedAt - since < ABSENT_MS) continue

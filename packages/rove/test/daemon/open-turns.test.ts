@@ -18,6 +18,7 @@ describe("interrupted turns", () => {
   let resumable = true
 
   const now = () => clock
+  const host = (sessions: TurnSession[], pid = hostPid) => ({ pid, sessions })
   const boot = async (drain?: () => Promise<void>) => {
     inbox = new AttentionInboxStore(join(dir, "attention-inbox.json"), new DaemonEventBus(), now)
     await inbox.init()
@@ -39,7 +40,7 @@ describe("interrupted turns", () => {
     clock = 100
     await turns.report("task-1", "tab-1", "turn-start")
     clock = 200
-    await turns.reconcile([live], clock)
+    await turns.reconcile(host([live]), clock)
     clock = 300
     return turns
   }
@@ -58,7 +59,7 @@ describe("interrupted turns", () => {
     await turns.died("task-1", "tab-1", { code: 137, signal: null }, 300)
     expect(reasons()).toEqual([["dead", "engine_exit"]])
     const again = await boot()
-    await again.reconcile([live], 400)
+    await again.reconcile(host([live]), 400)
     expect(reasons()).toEqual([["dead", "engine_exit"]])
   })
 
@@ -73,23 +74,23 @@ describe("interrupted turns", () => {
   it("records a turn whose session came back frozen under a new host", async () => {
     await working()
     hostPid = 11
-    await (await boot()).reconcile([{ ...live, alive: false, restored: true }], 400)
+    await (await boot()).reconcile(host([{ ...live, alive: false, restored: true }]), 400)
     expect(reasons()).toEqual([["restored", "restart"]])
   })
 
   const quiet: Array<[string, (turns: OpenTurns) => Promise<void>]> = [
     ["the turn finished", (t) => t.report("task-1", "tab-1", "turn-complete")],
-    ["the user pressed the interrupt key", (t) => t.reconcile([{ ...live, interruptedAt: 250 }], 300)],
+    ["the user pressed the interrupt key", (t) => t.reconcile(host([{ ...live, interruptedAt: 250 }]), 300)],
     ["the engine quit cleanly", (t) => t.died("task-1", "tab-1", { code: 0, signal: null }, 300)],
     ["Ctrl+C ended the engine", (t) => t.died("task-1", "tab-1", { code: 130, signal: null }, 300)],
     [
       "the tab was closed",
       async (t) => {
-        await t.reconcile([], 300)
-        await t.reconcile([], 6_000)
+        await t.reconcile(host([]), 300)
+        await t.reconcile(host([]), 6_000)
       },
     ],
-    ["the engine was replaced on purpose", (t) => t.reconcile([{ ...live, generation: "g2" }], 300)],
+    ["the engine was replaced on purpose", (t) => t.reconcile(host([{ ...live, generation: "g2" }]), 300)],
     ["the task was deleted", (t) => t.closeTask("task-1")],
   ]
   it.each(quiet)("stays quiet when %s, even if the machine restarts later", async (_why, end) => {
@@ -102,7 +103,7 @@ describe("interrupted turns", () => {
   it("stays quiet when only the daemon restarted, and still catches the next death", async () => {
     await working()
     const turns = await boot()
-    await turns.reconcile([live], 400)
+    await turns.reconcile(host([live]), 400)
     expect(inbox.snapshot()).toEqual([])
     await turns.died("task-1", "tab-1", { code: null, signal: "SIGKILL" }, 500)
     expect(reasons()).toEqual([["dead", "engine_exit"]])
@@ -110,11 +111,35 @@ describe("interrupted turns", () => {
 
   it("keeps the turn when a host that is handing over answers with an empty list", async () => {
     const turns = await working()
-    await turns.reconcile([], 300)
+    await turns.reconcile(host([]), 300)
     hostPid = 11
-    await turns.reconcile([live], 400)
+    await turns.reconcile(host([live]), 400)
     expect(turns.list()).toMatchObject([{ generation: "g1", hostPid: 11 }])
     expect(inbox.snapshot()).toEqual([])
+  })
+
+  it("stays quiet when the old host answers after its successor has written the pid file", async () => {
+    await working()
+    const turns = await boot(async () => {
+      hostPid = 11
+    })
+    await turns.reconcile(host([], 10), 300)
+    expect(turns.list()).toHaveLength(1)
+    await turns.reconcile(host([], 10), 6_000)
+    expect(inbox.snapshot()).toEqual([])
+  })
+
+  it("keeps a turn that starts during a handoff, and records one its new host never got back", async () => {
+    const turns = await boot()
+    hostPid = 11
+    await turns.report("task-1", "tab-1", "turn-start", 100)
+    await turns.reconcile(host([], 10), 300)
+    await turns.reconcile(host([live], 11), 400)
+    expect(turns.list()).toMatchObject([{ generation: "g1", hostPid: 11 }])
+    await turns.reconcile(host([], 12), 500)
+    expect(inbox.snapshot()).toEqual([])
+    await turns.reconcile(host([], 12), 6_000)
+    expect(reasons()).toEqual([["restored", "restart"]])
   })
 
   it("ignores a late report about an earlier turn", async () => {

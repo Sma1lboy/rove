@@ -70,11 +70,14 @@ async function scanPtyExitBanner(
   }
 }
 
-async function listObservedPtySessions(homeDir: string | undefined): Promise<readonly ObservedPtySession[] | null> {
+export async function listObservedPtyHost(
+  homeDir: string | undefined,
+): Promise<{ readonly pid: number | null; readonly sessions: readonly ObservedPtySession[] } | null> {
   const client = new RoveDaemonClient(defaultPtyHostSocketPath(homeDir))
   try {
     await client.connect()
     const result = await client.request<{
+      pid?: number
       sessions?: Array<{
         key?: string
         alive?: boolean
@@ -89,7 +92,7 @@ async function listObservedPtySessions(homeDir: string | undefined): Promise<rea
         interruptedAt?: number
       }>
     }>("pty.list")
-    return (result.sessions ?? []).map((s) => ({
+    const sessions = (result.sessions ?? []).map((s) => ({
       key: s.key ?? "",
       programStatusEvent: s.programStatusEvent,
       alive: s.alive === true,
@@ -102,6 +105,7 @@ async function listObservedPtySessions(homeDir: string | undefined): Promise<rea
       interruptedAt: s.interruptedAt,
       command: Array.isArray(s.command) ? s.command.filter((arg): arg is string => typeof arg === "string") : undefined,
     }))
+    return { pid: result.pid ?? null, sessions }
   } catch {
     return null
   } finally {
@@ -156,7 +160,7 @@ export function createActivityObserverIo(
     onEngineAbsentAtStart: ({ key }) => handleEngineAbsentAtStart(homeDir, key, activity, ownerOf, turns),
     onTurnOver: (taskId, tabId) => turns?.close(taskId, tabId),
     scanEngineExitBanner: ({ key, sinceOffset }) => scanPtyExitBanner(homeDir, key, sinceOffset),
-    listSessions: () => listObservedPtySessions(homeDir),
+    listSessions: async () => (await listObservedPtyHost(homeDir))?.sessions ?? null,
     foregroundEngines: (pids) => runtime.foregroundEngines(pids),
     titleTurnHint: (vendor, title) => runtime.titleTurnHint(vendor, title),
   }
