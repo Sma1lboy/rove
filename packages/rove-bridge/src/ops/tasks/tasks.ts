@@ -137,7 +137,11 @@ interface CollectRow {
 
 async function taskInfo(args: Args, ctx: OpContext): Promise<unknown> {
   const id = taskId(args)
-  const res = await ctx.api.verb<{ tasks?: readonly CollectRow[] }>("collect", [flag("task-ids", id)])
+  const res = await ctx.api.verb<{ tasks?: readonly CollectRow[] }>(
+    "collect",
+    [flag("task-ids", id)],
+    ctx.api.machineOf?.(id),
+  )
   const row = res.tasks?.[0]
   if (!row) throw new BridgeError("NOT_FOUND", `no task ${id}`)
   return {

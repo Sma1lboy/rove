@@ -5,8 +5,8 @@ import { Arrive, Swap } from "@sma1lboy/rove-ui/motion.tsx"
 import { useEffect, useRef, useState } from "react"
 import type { GateRow } from "rove-bridge/protocol"
 import { t, useLocale } from "../i18n/index.ts"
+import { useEveryRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
-import { useStore } from "../store.ts"
 import { MENU_KEYS } from "../terminal/term-keys.ts"
 import {
   PEEK,
@@ -77,7 +77,7 @@ function useTail(model: AppModel, taskId: string, tabId: string | null): { lines
 }
 
 function PeekHandoff({ model, taskId }: { model: AppModel; taskId: string }) {
-  const task = useStore(model.tasks)?.tasks.find((row) => row.id === taskId)
+  const task = useEveryRow(model).find((row) => row.id === taskId)
   const changes = task?.changes && !("unreadable" in task.changes) ? task.changes : null
   const handoff = handoffOf(task?.report, task?.pr, changes)
   if (!handoff) return null

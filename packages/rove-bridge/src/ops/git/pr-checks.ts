@@ -1,3 +1,4 @@
+import { homedir } from "node:os"
 import { ghText, parseFailedRunLog, runIdFromDetailsUrl } from "@sma1lboy/rove-daemon/daemon/pr/pr-failing-checks.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import { optText, taskId, taskWorktree } from "../args.ts"
@@ -84,8 +85,11 @@ function checkRows(rollup: readonly unknown[]): CheckRow[] {
 
 interface PrTask {
   readonly worktreePath?: string
-  readonly prStatus?: { readonly number?: number }
+  readonly prStatus?: { readonly number?: number; readonly url?: string }
 }
+
+const slugOf = (url: string | undefined): string | undefined =>
+  url && PR_URL.test(url) ? url.replace(/^https:\/\//, "").replace(/\/pull\/\d+$/, "") : undefined
 
 type ChecksReply =
   | { readonly outcome: "ok"; readonly [k: string]: unknown }
@@ -112,6 +116,9 @@ export function prChecksOps(deps: PrChecksDeps = realDeps): OpTable {
         const { task, worktree } = await taskWorktree<PrTask>(ctx.api, id)
         const pr = task.prStatus?.number
         if (pr === undefined) return { outcome: "none" }
+        const away = ctx.api.machineOf?.(id) !== undefined
+        const url = task.prStatus?.url
+        if (away && !slugOf(url)) return { outcome: "unavailable", detail: "the pull request has no address to read" }
         const key = `${id}:${pr}`
         return checks.get(
           key,
@@ -120,11 +127,11 @@ export function prChecksOps(deps: PrChecksDeps = realDeps): OpTable {
               [
                 "pr",
                 "view",
-                String(pr),
+                away && url ? url : String(pr),
                 "--json",
                 "statusCheckRollup,mergeable,mergeStateStatus,reviewDecision,isDraft",
               ],
-              worktree,
+              away ? homedir() : worktree,
               VIEW_TIMEOUT_MS,
             )
             if (!read.ok) return { outcome: "unavailable", detail: read.detail }
@@ -180,11 +187,18 @@ export function prChecksOps(deps: PrChecksDeps = realDeps): OpTable {
         if (!RUN_ID.test(run)) throw new BridgeError("BAD_ARGS", "runId must be a run number")
         const job = optText(a, "job", 200) ?? ""
         if (!job) throw new BridgeError("BAD_ARGS", "job is required")
-        const { worktree } = await taskWorktree<PrTask>(ctx.api, id)
+        const { task, worktree } = await taskWorktree<PrTask>(ctx.api, id)
+        const away = ctx.api.machineOf?.(id) !== undefined
+        const slug = away ? slugOf(task.prStatus?.url) : undefined
+        if (away && !slug) return { outcome: "unavailable", detail: "the pull request has no address to read" }
         const loaded = await logs.get(
           `${worktree}:${run}`,
           async (): Promise<LogLoadResult> => {
-            const read = await deps.gh(["run", "view", run, "--log-failed"], worktree, LOG_TIMEOUT_MS)
+            const read = await deps.gh(
+              ["run", "view", run, "--log-failed", ...(slug ? ["-R", slug] : [])],
+              away ? homedir() : worktree,
+              LOG_TIMEOUT_MS,
+            )
             if (!read.ok) return { ok: false, detail: read.detail }
             return { ok: true, byJob: parseFailedRunLog(read.stdout, LOG_LINES) }
           },

@@ -6,6 +6,7 @@ export type Outcome<T> = { ok: true; result: T } | { ok: false; reason: Reason; 
 
 const REASON_BY_CODE: Readonly<Record<string, Reason>> = {
   MACHINE_UNREACHABLE: "offline",
+  MACHINE_NO_ANSWER: "offline",
   MACHINE_VERSION_SKEW: "outdated",
   UNKNOWN_VERB: "outdated",
   INBOUND_DENIED: "denied",

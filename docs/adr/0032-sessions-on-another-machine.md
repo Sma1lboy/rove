@@ -1,0 +1,19 @@
+# ADR 0032 — One path for sessions here and on another machine
+
+- Status: accepted
+- Date: 2026-12-21
+
+## Context
+
+The bridge sent `rove api` verbs to the machine a session is on, but sent daemon requests to the local daemon. For a session elsewhere those failed with "task not found", or answered as if there were no pull request, checks or events. Its questions never reached the inbox.
+
+## Decision
+
+1. `RPC_HOME` (`packages/rove-core/src/machines/rpc-home.ts`) says for every daemon request where it runs: with the session, with an inbox item, or here. It is typed over all request names, so a new request without an entry fails the typecheck.
+2. A session no machine lists is an error. It is never treated as local. A request that only works here is refused for a session elsewhere (`MACHINE_UNSUPPORTED`).
+3. A request is sent once. Failing to connect is `MACHINE_UNREACHABLE` (nothing happened). A drop after sending is `MACHINE_NO_ANSWER` (unknown), and nothing retries it.
+4. An unknown request or verb is `MACHINE_VERSION_SKEW`, never an empty result.
+5. The hub daemon subscribes to each machine's `row.status` and `attention.inbox`, reads `status.list` and `gate.list`, and publishes them on the `machines` channel. The bridge merges them into the same tasks payload the page and phone alerts read. The relay already allows all four. Older daemons lack some of them, and then those sessions show only what they showed before.
+6. A machine counts as online only after its inbox is read. The first look at a machine rings nothing, and while it is away its sessions keep their last state, so a reconnect rings only for what changed.
+7. Two machines can both have a gate `g-1`. A gate from elsewhere is `g-1@<alias>` on the web, and the bridge takes the suffix off before answering there.
+8. Land on a session elsewhere means push and open a PR. The dialog reads the preflight there and names an open, merged or unread PR. The state of the main checkout there does not matter, because nothing is merged into it.

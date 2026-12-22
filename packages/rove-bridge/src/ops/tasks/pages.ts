@@ -14,6 +14,7 @@ import { BridgeError, optBool, optInt, optStr } from "../../transport/protocol.t
 import { absPath, bool, flag, oneOf, optOneOf, optText, tabId, taskId, text } from "../args.ts"
 import { SwrCache } from "../session/swr-cache.ts"
 import type { Args, BridgeApi, OpTable } from "../types.ts"
+import { gateId } from "./gates.ts"
 import { effortLevel, engineId, model } from "./tasks-shared.ts"
 
 const ISSUE_STATUSES = ["open", "doing", "hold", "done"] as const
@@ -223,7 +224,8 @@ export const pagesOps: OpTable = {
           }))
         return { events: rows }
       } catch (err) {
-        if (err instanceof Error && /task not found/i.test(err.message)) return { events: [] }
+        if (api.machineOf?.(id) === undefined && err instanceof Error && /task not found/i.test(err.message))
+          return { events: [] }
         throw err
       }
     },
@@ -347,12 +349,18 @@ export const pagesOps: OpTable = {
     kind: "write",
     destructive: false,
     wraps: "daemon RPC attention.update",
-    run: (args, { api }) =>
-      api.rpc("attention.update", {
-        action: oneOf(args, "action", ["read", "later", "restore", "handle"]),
-        at: optInt(args, "at", 0, Number.MAX_SAFE_INTEGER),
-        ...(args.gateId ? { gateId: taskId(args, "gateId") } : { key: text(args, "key", 1024) }),
-      }),
+    run: (args, { api }) => {
+      const gate = args.gateId ? gateId(args) : undefined
+      return api.rpc(
+        "attention.update",
+        {
+          action: oneOf(args, "action", ["read", "later", "restore", "handle"]),
+          at: optInt(args, "at", 0, Number.MAX_SAFE_INTEGER),
+          ...(gate ? { gateId: gate.id } : { key: text(args, "key", 1024) }),
+        },
+        gate ? gate.machine : args.taskId ? api.machineOf?.(taskId(args)) : undefined,
+      )
+    },
   },
   "attention.dismissRoutine": {
     kind: "write",

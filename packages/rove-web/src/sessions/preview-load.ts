@@ -1,6 +1,7 @@
 import { BridgeRequestError } from "../bridge.ts"
 import { type DiffRow, codeRows, parseUnifiedDiff } from "../diff/diff.ts"
 import { t } from "../i18n/index.ts"
+import { rowOf } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { orderByGroup } from "../review/review-shape.ts"
 import type { Preview } from "../ui.ts"
@@ -56,7 +57,7 @@ export function bridgeError(err: unknown): Error {
 }
 
 export function diffCacheId(model: AppModel, taskId: string): string {
-  const row = model.tasks.get()?.tasks.find((task) => task.id === taskId)
+  const row = rowOf(model, taskId)
   return row?.workspace ? `${row.machine?.id ?? ""}:${row.workspace}` : taskId
 }
 

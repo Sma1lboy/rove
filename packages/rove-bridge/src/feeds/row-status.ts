@@ -7,6 +7,13 @@ export interface StatusClient {
   on(name: "row.status", handler: (frame: { payload: unknown }) => void): () => void
 }
 
+export interface FarStatus {
+  machineOf(taskId: string): string | undefined
+  tabKind(taskId: string, tabId: string): string | undefined
+  request(alias: string, name: "ui.viewing" | "activity.answered", payload: unknown): Promise<unknown>
+  onOnline(listener: (alias: string) => void): () => void
+}
+
 export type RowStatuses = Readonly<Record<string, TaskStatus>>
 
 function isPayload(value: unknown): value is RowStatusPayload {
@@ -27,8 +34,15 @@ export class RowStatusFeed {
   private readonly viewing = new Map<string, { taskId: string; tabId: string | null; fields: ViewingFields }>()
   private readonly listeners = new Set<() => void>()
 
-  constructor(private readonly client: StatusClient) {
+  constructor(
+    private readonly client: StatusClient,
+    private readonly far?: FarStatus,
+  ) {
     client.on("row.status", (frame) => this.accept(frame.payload, false))
+    far?.onOnline((alias) => {
+      for (const [viewer, view] of this.viewing)
+        if (far.machineOf(view.taskId) === alias) this.sendViewing(viewer, view.taskId, view.tabId, view.fields)
+    })
   }
 
   current(): RowStatuses | null {
@@ -47,27 +61,42 @@ export class RowStatusFeed {
 
   setViewing(viewer: string, taskId: string | null, tabId: string | null, fields: ViewingFields = {}): void {
     const known = this.viewing.get(viewer)
+    const left = known && this.far?.machineOf(known.taskId)
     if (taskId === null) {
       if (!this.viewing.delete(viewer)) return
+      this.sendViewing(viewer, null, null, fields, left)
     } else {
       if (known?.taskId === taskId && known.tabId === tabId && JSON.stringify(known.fields) === JSON.stringify(fields))
         return
       this.viewing.set(viewer, { taskId, tabId, fields })
+      if (known && left !== this.far?.machineOf(taskId)) this.sendViewing(viewer, null, null, fields, left)
+      this.sendViewing(viewer, taskId, tabId, fields)
     }
-    this.sendViewing(viewer, taskId, tabId, fields)
   }
 
   noteInput(stream: string, data: string): void {
     if (!(data === "\r" || data.endsWith("\r"))) return
     const [taskId, tabId] = stream.split("::")
     if (!taskId || !tabId) return
-    if (this.statuses?.[taskId]?.tabs[tabId]?.kind !== "needs-input") return
-    this.client.request("activity.answered", { taskId, tabId }).catch(() => {})
+    const alias = this.far?.machineOf(taskId)
+    const kind = alias ? this.far?.tabKind(taskId, tabId) : this.statuses?.[taskId]?.tabs[tabId]?.kind
+    if (kind === "needs-input") this.send(alias, "activity.answered", { taskId, tabId })
   }
 
-  private sendViewing(viewer: string, taskId: string | null, tabId: string | null, fields: ViewingFields): void {
+  private send(alias: string | undefined, name: "ui.viewing" | "activity.answered", payload: unknown): void {
+    const sent = alias ? this.far?.request(alias, name, payload) : this.client.request(name, payload)
+    sent?.catch(() => {})
+  }
+
+  private sendViewing(
+    viewer: string,
+    taskId: string | null,
+    tabId: string | null,
+    fields: ViewingFields,
+    alias = taskId === null ? undefined : this.far?.machineOf(taskId),
+  ): void {
     const extra = taskId !== null ? { ...(tabId ? { tabId } : {}), ...fields } : {}
-    this.client.request("ui.viewing", { viewer, taskId, ...extra }).catch(() => {})
+    this.send(alias, "ui.viewing", { viewer, taskId, ...extra })
   }
 
   private accept(payload: unknown, reset: boolean): void {

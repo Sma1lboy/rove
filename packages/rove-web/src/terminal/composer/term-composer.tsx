@@ -15,7 +15,8 @@ import {
   typingGoesToComposer,
 } from "../../keys/esc-interrupt.ts"
 import { isTouch } from "../../keys/key-hints.ts"
-import { type AppModel, selectedRow } from "../../model.ts"
+import { useRow } from "../../lib/every-row.ts"
+import type { AppModel } from "../../model.ts"
 import { useLinkBadges } from "../../review/link-badges.tsx"
 import { useStore } from "../../store.ts"
 import { AttachPicker, AttachmentThumbs, useAttachments, useFileDrop, withRefs } from "../../transcript/attachments.tsx"
@@ -79,7 +80,7 @@ export function TermComposer({
   stranded?: boolean
 }) {
   const payload = useStore(model.tasks)
-  const task = selectedRow(payload, taskId)
+  const task = useRow(model, taskId)
   const local = task !== undefined
   const key = draftKey(taskId, tabId)
   const readDraft = () => getDraft(key)

@@ -34,7 +34,10 @@ export type LogReply =
 export function hasChecks(task: TaskRow): boolean {
   const pr = task.pr
   return (
-    !!pr && pr.number !== undefined && !task.machine && (pr.lifecycle === "open" || pr.lifecycle === "ready_to_merge")
+    !!pr &&
+    pr.number !== undefined &&
+    !task.machine?.stale &&
+    (pr.lifecycle === "open" || pr.lifecycle === "ready_to_merge")
   )
 }
 

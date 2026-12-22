@@ -24,7 +24,7 @@ export class RemoteBackend implements WorkspaceBackend {
       wait: true,
       ...(opts.force ? { force: true } : {}),
     })
-    const unanswered = sandbox && !gone.ok && gone.error.code === "MACHINE_UNREACHABLE"
+    const unanswered = sandbox && !gone.ok && ["MACHINE_UNREACHABLE", "MACHINE_NO_ANSWER"].includes(gone.error.code)
     if (!gone.ok && gone.error.code !== "TASK_NOT_FOUND" && !opts.force && !unanswered)
       throw new Error(gone.error.message)
     removeRemoteLink(target.path)

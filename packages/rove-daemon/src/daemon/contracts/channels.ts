@@ -42,6 +42,7 @@ import type { DispatchSnapshot } from "../stores/dispatch-ledger.ts"
 import type { RepoIssues } from "../stores/issues-store.ts"
 import type { RowStatusPayload } from "../stores/row-status-store.ts"
 import type { TabsChangedPayload } from "../stores/tabs-store.ts"
+import type { TaskStatus } from "../tasks/row-status.ts"
 import type { RowTokenMap } from "../tasks/row-tokens.ts"
 import type { SerializedTask } from "./protocol.ts"
 
@@ -124,6 +125,11 @@ export interface MachineStatusWire {
   readonly error?: string
 }
 
+export interface MachineAsks {
+  readonly attention: readonly AttentionInboxItem[]
+  readonly gates: readonly unknown[]
+}
+
 export interface MachinesPayload {
   readonly machines: readonly MachineStatusWire[]
   readonly tasks: readonly SerializedTask[]
@@ -132,6 +138,8 @@ export interface MachinesPayload {
     readonly changes: Readonly<Record<string, unknown>>
     readonly tokens: Readonly<Record<string, unknown>>
     readonly tabs?: Readonly<Record<string, number>>
+    readonly status?: Readonly<Record<string, TaskStatus>>
+    readonly asks?: Readonly<Record<string, MachineAsks>>
   }
 }
 

@@ -244,3 +244,13 @@ test("isOpen treats pendingSelect and markOpening tasks as open when tasks notif
   expect(openDuringTasksPush).toBe(true)
   expect(model.selection.get().taskId).toBe("new-1")
 })
+
+test("a tapped notification opens a session on another computer that is already listed", async () => {
+  const { model, calls } = modelHarness()
+  calls[0].resolve({ rev: 1, tasks: [{ id: "far-1", machine: { id: "mac", label: "mac" } }], attention: [] })
+  await flush()
+  model.selectWhenListed("far-1")
+  expect(model.selection.get().taskId).toBe("far-1")
+  model.select("other")
+  expect(model.isOpen("far-1")).toBe(false)
+})

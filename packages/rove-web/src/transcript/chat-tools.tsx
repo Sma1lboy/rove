@@ -77,7 +77,7 @@ export function useQueue(model: AppModel, taskId: string, tabId: string, cue: un
   const holding = items.length > 0 || watch || held.length > 0
   useEffect(() => (holding ? everyVisible(QUEUE_POLL_MS, () => void refresh()) : undefined), [holding, refresh])
   const cancel = async (id: string): Promise<boolean> => {
-    const reply = await model.client.request<{ cancelled?: boolean }>("queue.cancel", { id }).catch((e) => {
+    const reply = await model.client.request<{ cancelled?: boolean }>("queue.cancel", { id, taskId }).catch((e) => {
       toast(String(e), "error")
       return null
     })
@@ -97,7 +97,7 @@ export async function reclaimQueued(model: AppModel, taskId: string, tabId: stri
   const box = draftKey(taskId, tabId)
   const own = items.filter((item) => item.tabId === tabId && !RELAYED.test(item.text))
   for (const { id, text } of own.reverse()) {
-    const reply = await model.client.request<{ cancelled?: boolean }>("queue.cancel", { id }).catch(() => null)
+    const reply = await model.client.request<{ cancelled?: boolean }>("queue.cancel", { id, taskId }).catch(() => null)
     if (reply?.cancelled) setDraft(box, [text, getDraft(box)].filter(Boolean).join("\n"))
   }
 }

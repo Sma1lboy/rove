@@ -3,19 +3,19 @@ import { optText } from "../args.ts"
 import { lookOf } from "../bots/chat.ts"
 import type { Args, OpContext, OpSpec, OpTable } from "../types.ts"
 
-const GATE_ID = /^g-\d{1,9}$/
+const GATE_ID = /^(g-\d{1,9})(?:@([\w.-]{1,64}))?$/
 const OPTION_KEY = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/
 const TEXT_MAX = 4000
 const DAEMON_CODE = /^(GATE_NOT_FOUND|GATE_NOT_OPEN|BAD_OPTION): /
 
-function gateId(args: Args): string {
-  const v = args.gateId
-  if (typeof v !== "string" || !GATE_ID.test(v)) throw new BridgeError("BAD_ARGS", "gateId is not a gate id")
-  return v
+export function gateId(args: Args): { readonly id: string; readonly machine?: string } {
+  const [, id, machine] = (typeof args.gateId === "string" && GATE_ID.exec(args.gateId)) || []
+  if (!id) throw new BridgeError("BAD_ARGS", "gateId is not a gate id")
+  return { id, ...(machine ? { machine } : {}) }
 }
 
 async function answer(args: Args, ctx: OpContext): Promise<unknown> {
-  const id = gateId(args)
+  const { id, machine } = gateId(args)
   const option = args.option
   if (option !== undefined && option !== null && (typeof option !== "string" || !OPTION_KEY.test(option)))
     throw new BridgeError("BAD_ARGS", "option is not an option key")
@@ -23,13 +23,11 @@ async function answer(args: Args, ctx: OpContext): Promise<unknown> {
   if (!option && !text) throw new BridgeError("BAD_ARGS", "answer needs an option or text")
   const look = args.look === undefined ? {} : { look: lookOf(args) }
   try {
-    const res = await ctx.api.rpc<{ delivered?: boolean }>("gate.answer", {
-      gateId: id,
-      ...(option ? { option } : {}),
-      ...(text ? { text } : {}),
-      ...look,
-      by: "bridge",
-    })
+    const res = await ctx.api.rpc<{ delivered?: boolean }>(
+      "gate.answer",
+      { gateId: id, ...(option ? { option } : {}), ...(text ? { text } : {}), ...look, by: "bridge" },
+      machine,
+    )
     return { delivered: res.delivered === true }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)

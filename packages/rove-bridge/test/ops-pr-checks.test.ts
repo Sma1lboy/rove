@@ -154,3 +154,27 @@ describe("pr.checkLog", () => {
     expect(h.ran).toEqual([])
   })
 })
+
+test("a pull request of a session on another machine is read by its address, never from a folder of the same name here", async () => {
+  const ran: { args: readonly string[]; cwd: string }[] = []
+  const ops = prChecksOps({
+    gh: async (args, cwd) => {
+      ran.push({ args, cwd })
+      return { ok: true, stdout: JSON.stringify(view) }
+    },
+    now: () => 0,
+  })
+  const far = (url?: string) => ({
+    ...fakeApi({ "get-task": { task: { worktreePath: "/wt", prStatus: { number: 7, url } } } }).api,
+    machineOf: () => "mac",
+  })
+  await ops["pr.checks"]?.run({ taskId: T }, { api: far("https://github.com/o/r/pull/7") })
+  await ops["pr.checkLog"]?.run({ taskId: T, runId: "12", job: "test" }, { api: far("https://github.com/o/r/pull/7") })
+  expect(ran.map((r) => r.args.slice(0, 3))).toEqual([
+    ["pr", "view", "https://github.com/o/r/pull/7"],
+    ["run", "view", "12"],
+  ])
+  expect(ran[1]?.args.slice(-2)).toEqual(["-R", "github.com/o/r"])
+  expect(ran.some((r) => r.cwd === "/wt")).toBe(false)
+  expect(await ops["pr.checks"]?.run({ taskId: `${T}` }, { api: far() })).toMatchObject({ outcome: "unavailable" })
+})

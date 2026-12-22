@@ -2,9 +2,7 @@ import type { ReadableState } from "@sma1lboy/rove-core/lib/node/external-store.
 import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import type { RemoteOrchestrator } from "../client/remote-orchestrator.ts"
-import { type MachineStatus, type RemoteLive, stampOrigin } from "./hub.ts"
-
-const NO_LIVE: RemoteLive = { activity: new Map(), changes: new Map(), tokens: new Map(), tabs: new Map() }
+import { type MachineStatus, NO_LIVE, type RemoteLive, stampOrigin } from "./hub.ts"
 
 interface Remote {
   readonly machines: readonly MachineStatus[]
@@ -18,8 +16,11 @@ export function decodeMachines(payload: unknown): Remote | null {
   const map = (value: unknown) =>
     new Map(value && typeof value === "object" ? Object.entries(value as Record<string, never>) : [])
   const activity = map(p.live.activity)
+  const status = map(p.live.status)
   for (const task of p.tasks as Task[]) {
-    if (task?.origin?.stale) activity.delete(String(task.id))
+    if (!task?.origin?.stale) continue
+    activity.delete(String(task.id))
+    status.delete(String(task.id))
   }
   return {
     machines: p.machines as MachineStatus[],
@@ -29,6 +30,8 @@ export function decodeMachines(payload: unknown): Remote | null {
       changes: map(p.live.changes),
       tokens: map(p.live.tokens),
       tabs: map(p.live.tabs),
+      status,
+      asks: map(p.live.asks),
     },
   }
 }
@@ -47,7 +50,7 @@ export class MachineFeed {
     const take = (): void => {
       const payload = raw.get()
       if (payload === null) {
-        this.liveAcc.set(NO_LIVE)
+        this.liveAcc.set({ ...this.liveAcc.get(), activity: new Map() })
         return
       }
       const next = decodeMachines(payload)

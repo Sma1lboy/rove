@@ -4,6 +4,7 @@ import type { BridgeClient } from "../bridge.ts"
 import { macHost } from "../desktop/mac-host.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { terminalText } from "../keys/keymap-text.ts"
+import { useEveryRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { exitIsReset } from "../sessions/reset-guard.ts"
 import { useNarrow } from "../shell/layout.ts"
@@ -67,8 +68,7 @@ export function TerminalView(props: TerminalViewProps) {
 function WebTerminal(props: TerminalViewProps) {
   const { client, taskId, tabId, leafId } = props
   const termEngine = useTermEngine()
-  const atMenu =
-    useStore(props.model.tasks)?.tasks.find((t) => t.id === taskId)?.tabStatus?.[tabId]?.kind === "needs-input"
+  const atMenu = useEveryRow(props.model).find((t) => t.id === taskId)?.tabStatus?.[tabId]?.kind === "needs-input"
   useLocale()
   const host = useRef<HTMLDivElement>(null)
   const [notice, setNotice] = useState<Notice>({ kind: "none" })

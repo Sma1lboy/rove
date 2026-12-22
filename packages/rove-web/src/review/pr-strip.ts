@@ -4,7 +4,7 @@ import type { TaskRow, TaskRowPr } from "rove-bridge/protocol"
 export type PrAction = "commit" | "createPR" | "conflicts" | "fixCI" | "comments" | "land" | "merge" | "archive"
 
 const ownsWorktree = (task: TaskRow): boolean =>
-  task.kind === "task" && !task.noWorktree && !task.machine && !task.archived
+  task.kind === "task" && !task.noWorktree && !task.machine?.stale && !task.archived
 
 function dirty(task: TaskRow): boolean {
   const changes = task.changes
@@ -22,17 +22,19 @@ export function headDiffers(task: TaskRow): boolean {
 
 export function prSettled(task: TaskRow, rows: readonly TaskRow[]): boolean {
   const changes = task.changes && "added" in task.changes ? task.changes : null
-  return !task.extraRepoCount && nothingSinceMerge(task.pr, changes, task.repo, rows)
+  const there = rows.filter((row) => row.machine?.id === task.machine?.id)
+  return !task.extraRepoCount && nothingSinceMerge(task.pr, changes, task.repo, there)
 }
 
 export const asksForPr = (task: TaskRow): boolean => !task.pr && ownsWorktree(task) && !task.sessionPrs?.length
 
 export function prActions(task: TaskRow, prRead = true): readonly PrAction[] {
+  if (task.machine?.stale) return []
   return [...(dirty(task) ? (["commit"] as const) : []), ...prStateActions(task, prRead)]
 }
 
 function canMerge(task: TaskRow, pr: TaskRowPr): boolean {
-  if (task.machine || task.archived || task.prChipStale || !pr.url || !pr.headSha) return false
+  if (task.archived || task.prChipStale || !pr.url || !pr.headSha) return false
   return pr.checkState === "passing" && pr.mergeState === "CLEAN"
 }
 

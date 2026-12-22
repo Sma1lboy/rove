@@ -19,13 +19,13 @@ import { type PrAction, asksForPr, prActions } from "./pr-strip.ts"
 
 const PR_READ_MS = 30_000
 
-const label: Record<PrAction, () => string> = {
+const label: Record<PrAction, (task: TaskRow) => string> = {
   commit: () => t("files.stripCommit"),
   createPR: () => t("files.stripCreate"),
   conflicts: () => t("files.stripConflicts"),
   fixCI: () => tc("tasks", "menu.fixChecks"),
   comments: () => t("files.stripComments"),
-  land: () => tc("tasks", "menu.land"),
+  land: (task) => (task.machine ? t("taskops.publishButton") : tc("tasks", "menu.land")),
   merge: () => t("mergePr.button"),
   archive: () => t("files.stripArchive"),
 }
@@ -39,6 +39,7 @@ function act(model: AppModel, task: TaskRow, action: PrAction): Promise<void> {
 }
 
 function phoneActions(
+  task: TaskRow,
   actions: readonly PrAction[],
   busy: PrAction | null,
   run: (action: PrAction) => void,
@@ -47,12 +48,12 @@ function phoneActions(
   if (!first) return []
   const disabled = busy !== null
   const button = (action: PrAction): PhoneAction => ({
-    label: action === "land" ? tc("worktrees", "land.button") : label[action](),
+    label: action === "land" && !task.machine ? tc("worktrees", "land.button") : label[action](task),
     ...(busy === action ? { busy: true } : {}),
     disabled,
     onClick: () => run(action),
   })
-  const items = rest.map((action) => ({ label: label[action](), run: () => run(action) }))
+  const items = rest.map((action) => ({ label: label[action](task), run: () => run(action) }))
   const more: PhoneAction = {
     label: t("menu.more"),
     glyph: <Mark is="more" />,
@@ -87,7 +88,7 @@ export function PrStrip({ model, task, narrow = false }: { model: AppModel; task
     return (
       <div className={PHONE_ACTION_ROW}>
         {actions.length > 0 ? (
-          <PhoneActions actions={phoneActions(actions, busyAction, run)} />
+          <PhoneActions actions={phoneActions(task, actions, busyAction, run)} />
         ) : (
           <span className={`h-13 flex-1 ${PENDING_BLOCK}`} aria-hidden="true" />
         )}
@@ -104,7 +105,7 @@ export function PrStrip({ model, task, narrow = false }: { model: AppModel; task
           disabled={busyAction !== null}
           onClick={() => run(action)}
         >
-          {label[action]()}
+          {label[action](task)}
           {busyAction === action && <Dots />}
         </Button>
       ))}

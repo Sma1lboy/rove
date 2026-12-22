@@ -15,6 +15,7 @@ it("never substitutes a remote publish for verified land", async () => {
   expect(rpc).not.toHaveBeenCalled()
 })
 it("keeps remote land's plain publish and read-only preflight paths", async () => {
+  vi.spyOn(RoveDaemonClient.prototype, "connect").mockResolvedValue(undefined as never)
   const rpc = vi.spyOn(RoveDaemonClient.prototype, "request").mockResolvedValue({ ok: true })
   await forwardVerb(target, "land", { "task-id": "t1", verify: false }, "unused")
   await forwardVerb(target, "land", { "task-id": "t1", verify: true, "dry-run": "true" }, "unused")

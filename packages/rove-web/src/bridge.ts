@@ -1,4 +1,5 @@
 import { markPerf, perfNow, recordPerf } from "./lib/perf-marks.ts"
+import { machineErrorText } from "./machines/machine-error.ts"
 import { forgetToken } from "./relay/auth.ts"
 import { openBridgeSocket, relayed } from "./relay/relay-transport.ts"
 import { type Store, createStore } from "./store.ts"
@@ -394,7 +395,8 @@ export class BridgeClient {
     const error = "error" in frame && frame.error && typeof frame.error === "object" ? frame.error : {}
     const code = "code" in error && typeof error.code === "string" ? error.code : "INTERNAL"
     const message = "message" in error && typeof error.message === "string" ? error.message : code
-    pending.reject(new BridgeRequestError(code, message, error as Readonly<Record<string, unknown>>))
+    const detail = error as Readonly<Record<string, unknown>>
+    pending.reject(new BridgeRequestError(code, machineErrorText(code, detail.machine) ?? message, detail))
   }
 
   retryNow(): void {

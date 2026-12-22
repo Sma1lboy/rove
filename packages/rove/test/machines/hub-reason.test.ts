@@ -33,6 +33,8 @@ vi.mock("@sma1lboy/rove-client/client/remote-orchestrator.ts", () => {
       engineStateSignal = () => signal(new Map())
       worktreeChangesSignal = () => signal(new Map())
       rowTokensSignal = () => signal(new Map())
+      attentionInboxSignal = () => signal([])
+      rowStatus = { onChanged: () => () => {}, list: async () => ({ tasks: {} }) }
       tabs = { onChanged: () => () => {} }
       daemonVersionSignal = () => signal("0.9.300")
     },

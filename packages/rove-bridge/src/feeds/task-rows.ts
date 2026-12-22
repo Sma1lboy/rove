@@ -163,13 +163,16 @@ interface RowStatusInput {
   readonly liveness: boolean
 }
 
-export function remoteRowStatus(activity: ReadonlyMap<string, ActivityEntry>): RowStatusInput {
+export function remoteRowStatus(
+  activity: ReadonlyMap<string, ActivityEntry>,
+  status?: ReadonlyMap<string, TaskStatus>,
+): RowStatusInput {
   const tasks: Record<string, TaskStatus> = {}
   for (const [taskId, entry] of activity) {
     const tabless = tabStatus({ activity: { state: entry.state as never, at: entry.at }, viewed: false })
     tasks[taskId] = { task: taskStatus({}, { tabless }), tabs: {} }
   }
-  return { tasks, liveness: false }
+  return { tasks: { ...tasks, ...Object.fromEntries(status ?? []) }, liveness: false }
 }
 
 function groupingInputs(status: RowStatusInput | null): {

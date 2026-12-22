@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 import type { AttentionRow, GateRow, TaskRow } from "rove-bridge/protocol"
 import { botOwners } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
+import { useEveryRow } from "../lib/every-row.ts"
 import type { AppModel, Visit } from "../model.ts"
 import { projectName } from "../rail/rail.ts"
 import { enterWorkspace } from "../shell/layout.ts"
@@ -122,7 +123,12 @@ function buildPeek(
   const gate = found?.status === "open" ? found : undefined
   const tabId = card.tabId ?? gate?.tabId ?? null
   const peekable =
-    !!row && !!task && !task.machine && !isRoutineState(row.state) && (!row.gateId || !!gate) && (!!tabId || !!gate)
+    !!row &&
+    !!task &&
+    !task.machine?.stale &&
+    !isRoutineState(row.state) &&
+    (!row.gateId || !!gate) &&
+    (!!tabId || !!gate)
   if (!peekable) return null
   const atMenu = row?.state === "permission_needed" || (!!tabId && task?.tabStatus?.[tabId]?.kind === "needs-input")
   const mode: PeekMode = gate ? "gate" : row?.state === "dead" ? "readonly" : atMenu ? "menu" : "reply"
@@ -133,7 +139,9 @@ function buildPeek(
 }
 
 export function useInbox(model: AppModel, botId?: string, opts?: { readonly onNavigate?: () => void }) {
-  const payload = useStore(model.tasks)
+  const served = useStore(model.tasks)
+  const rows = useEveryRow(model)
+  const payload = served && { ...served, tasks: rows }
   const visits = useStore(model.visits)
   const tabs = useStore(model.tabs)
   const [now, setNow] = useState(Date.now())

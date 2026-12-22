@@ -3,6 +3,7 @@ import { MAC_DESKTOP } from "../browser/desktop-browser.ts"
 import { t } from "../i18n/index.ts"
 import { openRoutineEpisode, updateEpisode } from "../inbox/inbox-open.ts"
 import { availableAttention, isRoutineState, nextAttention } from "../inbox/inbox.ts"
+import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { tabLabel } from "../rail/rail.ts"
 import { openTab } from "../sessions/task-dialogs.tsx"
@@ -199,7 +200,7 @@ export function jumpToNextAttention(model: AppModel): void {
   }
   const row = nextAttention(
     availableAttention(payload, model.tabs.get()),
-    payload.tasks.map((task) => task.id),
+    everyRow(model).map((task) => task.id),
     selected,
   )
   if (!row) {

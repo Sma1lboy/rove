@@ -9,6 +9,7 @@ import { openSaveRole } from "../bots/bot-roles.tsx"
 import { isBot, isRoveBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import { prefixHint } from "../keys/user-keys.ts"
+import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { openChangeEngine } from "../new-session/engine-dialog.tsx"
 import { GuestShareDialog } from "../relay/guest-share-dialog.tsx"
@@ -371,7 +372,7 @@ function editMenuItems(model: AppModel, task: TaskRow, local: boolean): MenuItem
   return items
 }
 
-function gitAndTailMenuItems(model: AppModel, task: TaskRow, local: boolean): MenuItem[] {
+function gitAndTailMenuItems(model: AppModel, task: TaskRow): MenuItem[] {
   const c = model.client
   const items: MenuItem[] = []
   if (task.pr?.checkState === "failing") {
@@ -382,7 +383,7 @@ function gitAndTailMenuItems(model: AppModel, task: TaskRow, local: boolean): Me
       run: () => void fixChecksFlow(model, task.id),
     })
   }
-  if (task.kind === "task" && task.branch && local) {
+  if (task.kind === "task" && task.branch && !task.machine?.stale) {
     items.push({
       label: tc("tasks", "menu.syncBase"),
       section: "git",
@@ -408,8 +409,12 @@ function gitAndTailMenuItems(model: AppModel, task: TaskRow, local: boolean): Me
         ),
     })
   }
-  if (task.kind === "task" && task.branch && !prSettled(task, model.tasks.get()?.tasks ?? [])) {
-    items.push({ label: tc("tasks", "menu.land"), section: "git", run: () => void landFlow(model, task) })
+  if (task.kind === "task" && task.branch && !prSettled(task, everyRow(model))) {
+    items.push({
+      label: task.machine ? t("taskops.publishButton") : tc("tasks", "menu.land"),
+      section: "git",
+      run: () => void landFlow(model, task),
+    })
   }
   const copies: MenuItem[] = [{ label: t("menu.copyWhat.id"), run: () => void copy(task.id, t("menu.what.id")) }]
   if (task.branch)
@@ -448,6 +453,6 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
     ...items,
     ...openMenuItems(model, task, tab, local),
     ...editMenuItems(model, task, local),
-    ...gitAndTailMenuItems(model, task, local),
+    ...gitAndTailMenuItems(model, task),
   ]
 }

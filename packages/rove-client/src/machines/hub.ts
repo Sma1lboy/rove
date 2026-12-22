@@ -18,8 +18,11 @@ import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { logClient, logClientError } from "@sma1lboy/rove-daemon/client/client-log.ts"
 import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import type { AttentionInboxItem } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import type { ChannelName } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
-import type { TaskEngineState } from "../client/remote-orchestrator-payloads.ts"
+import type { RowStatusPayload } from "@sma1lboy/rove-daemon/daemon/stores/row-status-store.ts"
+import type { TaskStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
+import type { ActiveGate, TaskEngineState } from "../client/remote-orchestrator-payloads.ts"
 import type { RowTokenMap } from "../client/remote-orchestrator-row-tokens.ts"
 import type { WorktreeChangesMap } from "../client/remote-orchestrator-worktree-changes.ts"
 import { RemoteOrchestrator } from "../client/remote-orchestrator.ts"
@@ -63,9 +66,23 @@ export interface RemoteLive {
   readonly changes: WorktreeChangesMap
   readonly tokens: RowTokenMap
   readonly tabs: ReadonlyMap<string, number>
+  readonly status: ReadonlyMap<string, TaskStatus>
+  readonly asks: ReadonlyMap<string, RemoteAsks>
 }
 
-const NO_LIVE: RemoteLive = { activity: new Map(), changes: new Map(), tokens: new Map(), tabs: new Map() }
+export interface RemoteAsks {
+  readonly attention: readonly AttentionInboxItem[]
+  readonly gates: readonly ActiveGate[]
+}
+
+export const NO_LIVE: RemoteLive = {
+  activity: new Map(),
+  changes: new Map(),
+  tokens: new Map(),
+  tabs: new Map(),
+  status: new Map(),
+  asks: new Map(),
+}
 
 interface MachineSlot {
   entry: MachineEntry
@@ -74,9 +91,18 @@ interface MachineSlot {
   unsubscribe?: () => void
   retry?: ReturnType<typeof setTimeout>
   tasks: readonly Task[]
+  status: RowStatusPayload | null
+  asks: RemoteAsks
 }
 
-const PEER_CHANNELS: readonly ChannelName[] = ["task.snapshot", "engine-state", "worktree.changes", "task.tokens"]
+const PEER_CHANNELS: readonly ChannelName[] = [
+  "task.snapshot",
+  "engine-state",
+  "worktree.changes",
+  "task.tokens",
+  "row.status",
+  "attention.inbox",
+]
 
 export class MachineHub {
   private readonly slots = new Map<string, MachineSlot>()
@@ -115,7 +141,7 @@ export class MachineHub {
     }
     for (const entry of entries) {
       if (this.slots.has(entry.alias)) continue
-      this.slots.set(entry.alias, { entry, tasks: [] })
+      this.slots.set(entry.alias, { entry, tasks: [], status: null, asks: { attention: [], gates: [] } })
       fresh.push(entry)
     }
     if (fresh.length === 0 && wanted.size === this.slots.size && this.machinesAcc.get().length === wanted.size) return
@@ -244,13 +270,16 @@ export class MachineHub {
       this.republishTasks()
     })
     const stopConnection = orchestrator.connectionStateSignal().subscribe(() => {
-      const connected = orchestrator.connectionStateSignal().get() === "online"
       if (this.slots.get(entry.alias) !== slot) return
-      this.setStatus(
-        entry.alias,
-        connected ? { state: "online", error: undefined, reason: undefined } : { state: "offline", reason: "lost" },
-      )
-      this.republishTasks()
+      if (orchestrator.connectionStateSignal().get() !== "online") {
+        this.setStatus(entry.alias, { state: "offline", reason: "lost" })
+        return this.republishTasks()
+      }
+      void this.readAsks(slot).then(() => {
+        if (this.slots.get(entry.alias) !== slot || orchestrator.connectionStateSignal().get() !== "online") return
+        this.setStatus(entry.alias, { state: "online", error: undefined, reason: undefined })
+        this.republishTasks()
+      })
     })
     const live = [
       orchestrator.engineStateSignal(),
@@ -258,6 +287,8 @@ export class MachineHub {
       orchestrator.rowTokensSignal(),
     ].map((signal) => signal.subscribe(() => this.republishLive()))
     live.push(
+      orchestrator.rowStatus.onChanged((payload) => this.takeStatus(slot, payload)),
+      orchestrator.attentionInboxSignal().subscribe(() => void this.readGates(slot)),
       orchestrator.tabs.onChanged(({ taskId }) => {
         this.tabRevs.set(taskId, (this.tabRevs.get(taskId) ?? 0) + 1)
         this.republishLive()
@@ -269,6 +300,8 @@ export class MachineHub {
       for (const stop of live) stop()
     }
     slot.tasks = orchestrator.tasksSignal().get()
+    await this.readAsks(slot)
+    if (this.slots.get(entry.alias) !== slot || orchestrator.connectionStateSignal().get() !== "online") return
     this.setStatus(entry.alias, {
       state: "online",
       version: orchestrator.daemonVersionSignal().get() ?? undefined,
@@ -280,7 +313,36 @@ export class MachineHub {
     logClient("machines", `${entry.alias} online (${slot.tasks.length} tasks)`)
   }
 
+  private takeStatus(slot: MachineSlot, payload: RowStatusPayload): void {
+    slot.status = payload
+    this.republishLive()
+  }
+
+  private async readAsks(slot: MachineSlot): Promise<void> {
+    const status = slot.orchestrator?.rowStatus.list().catch(() => null)
+    await Promise.all([
+      status?.then((payload) => payload?.tasks && this.takeStatus(slot, payload)),
+      this.readGates(slot),
+    ])
+  }
+
+  private async readGates(slot: MachineSlot): Promise<void> {
+    const orchestrator = slot.orchestrator
+    if (!orchestrator) return
+    const attention = orchestrator.attentionInboxSignal().get()
+    let gates: readonly ActiveGate[] = []
+    if (attention.some((item) => item.state === "decision_needed")) {
+      const read = await orchestrator.rpc.request<{ gates?: ActiveGate[] }>("gate.list").catch(() => null)
+      if (orchestrator.attentionInboxSignal().get() !== attention) return
+      gates = read?.gates ?? slot.asks.gates
+    }
+    slot.asks = { attention, gates }
+    this.republishLive()
+  }
+
   private republishLive(): void {
+    const status = new Map<string, TaskStatus>()
+    const asks = new Map<string, RemoteAsks>()
     const activity = new Map<string, TaskEngineState>()
     const changes = new Map<string, WorktreeChangesMap extends ReadonlyMap<string, infer V> ? V : never>()
     const tokens = new Map<string, RowTokenMap extends ReadonlyMap<string, infer V> ? V : never>()
@@ -290,8 +352,11 @@ export class MachineHub {
       for (const [id, state] of o.engineStateSignal().get()) activity.set(id, state)
       for (const [path, change] of o.worktreeChangesSignal().get() ?? []) changes.set(path, change)
       for (const [id, chips] of o.rowTokensSignal().get()) tokens.set(id, chips)
+      for (const [id, row] of Object.entries(slot.status?.tasks ?? {})) status.set(id, row)
+      if (this.machinesAcc.get().find((row) => row.alias === slot.entry.alias)?.duplicateOf) continue
+      asks.set(slot.entry.alias, slot.asks)
     }
-    this.liveAcc.set({ activity, changes, tokens, tabs: new Map(this.tabRevs) })
+    this.liveAcc.set({ activity, changes, tokens, tabs: new Map(this.tabRevs), status, asks })
   }
 
   private onPeerIdentity(
