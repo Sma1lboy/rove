@@ -1,0 +1,64 @@
+import { type Page, expect } from "@playwright/test"
+
+const lineRoom = (page: Page) =>
+  page.evaluate(async () => {
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+    const field = document.activeElement as HTMLTextAreaElement
+    const style = getComputedStyle(field)
+    const copy = document.createElement("div")
+    for (const name of ["font", "letter-spacing", "padding", "border", "box-sizing", "overflow-wrap"])
+      copy.style.setProperty(name, style.getPropertyValue(name))
+    Object.assign(copy.style, {
+      position: "fixed",
+      top: "0",
+      width: `${field.offsetWidth}px`,
+      whiteSpace: "pre-wrap",
+      visibility: "hidden",
+    })
+    const mark = document.createElement("span")
+    mark.textContent = "|"
+    copy.append(field.value.slice(0, field.selectionStart), mark)
+    document.body.append(copy)
+    const at = mark.getBoundingClientRect()
+    copy.remove()
+    const box = field.getBoundingClientRect()
+    const form = field.closest(".dialog-body") as HTMLElement
+    const bar = (form.querySelector(".actions") as HTMLElement).getBoundingClientRect()
+    const top = box.top + at.top - field.scrollTop
+    const bottom = top + at.height
+    return {
+      below: Math.min(bar.top, box.bottom) - bottom,
+      above: top - Math.max(form.getBoundingClientRect().top, box.top),
+      bar: window.innerHeight - bar.bottom,
+    }
+  })
+
+export async function typedLineShows(page: Page, origin: string) {
+  for (const [place, button] of [
+    ["kanban", "New issue"],
+    ["routines", "New routine"],
+  ] as const) {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(`${origin}/demo.html?bots&archive`)
+    await page.locator('[data-tab="more"]').tap()
+    await page.locator(`[data-more-row="${place}"]`).tap()
+    await page.getByRole("button", { name: button }).last().tap()
+    const field = page.locator("dialog textarea")
+    await field.tap()
+    await page.setViewportSize({ width: 390, height: 508 })
+    await expect(page.locator("html[data-keyboard]")).toHaveCount(1)
+    await field.evaluate((node) =>
+      Promise.all((node.closest("dialog") as HTMLElement).getAnimations().map((a) => a.finished)),
+    )
+    const type = async (text: string) => {
+      await page.keyboard.type(text)
+      const room = await lineRoom(page)
+      expect(Math.min(room.below, room.above, room.bar), `${button}: ${text} ${JSON.stringify(room)}`).toBeGreaterThan(-1)
+    }
+    for (let i = 1; i <= 40; i++) await type(`line ${i}\n`)
+    await type("last")
+    for (let i = 0; i < 20; i++) await page.keyboard.press("ArrowUp")
+    for (let i = 1; i <= 3; i++) await type(`middle ${i}\n`)
+  }
+  console.log("ok  phone: with the keyboard up, the line being typed stays above the buttons at the end and in the middle")
+}
