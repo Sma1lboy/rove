@@ -2,16 +2,16 @@ import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } f
 import { Icon } from "./icon"
 
 const BAR_INSET = "px-1"
-export const CHAT_BAR = `@container/chatbar flex min-w-0 basis-full items-center gap-0.5 ${BAR_INSET} pb-1`
+export const CHAT_BAR = `@container/chatbar flex min-w-0 basis-full items-center gap-0.5 touch:flex-wrap touch:gap-5 ${BAR_INSET} pb-1`
 export const CHAT_BAR_START = "flex min-w-8 flex-1 items-center gap-0.5 touch:gap-5 empty:min-w-0"
-export const CHAT_BAR_END = "flex min-w-0 flex-initial items-center gap-0.5 touch:gap-5"
+export const CHAT_BAR_END = "flex min-w-0 flex-initial items-center gap-0.5 touch:ml-auto touch:gap-5"
 const TOOL =
   "relative grid size-8 flex-none cursor-pointer place-items-center rounded-md border-none bg-transparent p-0 touch:after:absolute touch:after:content-[''] touch:after:-inset-1.5 transition-colors duration-120 disabled:cursor-default disabled:opacity-40 has-[:disabled]:opacity-40 [&_svg]:size-4"
 export const chatTool = (on = false): string =>
   `${TOOL} ${on ? "text-primary" : "text-muted-foreground enabled:hover:bg-accent enabled:hover:text-foreground has-[:enabled]:hover:bg-accent"}`
 export const chatMic = (recording: boolean): string =>
   recording
-    ? "flex h-8 flex-none cursor-pointer items-center rounded-md border-none bg-primary-soft px-2 text-primary [&_svg]:size-4"
+    ? "relative flex h-8 flex-none cursor-pointer items-center rounded-md border-none bg-primary-soft px-2 text-primary touch:after:absolute touch:after:content-[''] touch:after:-inset-1.5 [&_svg]:size-4"
     : chatTool()
 export const CHAT_CHIP =
   "relative flex h-8 min-w-0 max-w-full flex-initial cursor-pointer items-center gap-1.5 overflow-hidden touch:overflow-visible touch:after:absolute touch:after:content-[''] touch:after:-inset-1.5 rounded-md border-none bg-transparent px-2 font-sans text-meta text-muted-foreground whitespace-nowrap transition-[scale,background-color,color] duration-120 ease-snap hover:bg-accent hover:text-foreground active:scale-97 active:bg-accent active:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground disabled:cursor-default disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-none [&_svg]:block [&_svg]:size-4 [&_svg]:flex-none"
