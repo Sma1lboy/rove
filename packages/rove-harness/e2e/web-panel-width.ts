@@ -193,6 +193,18 @@ try {
   expect("double-click", await settled(page), botDefault)
   expect("double-click, reloaded", await reload(page), botDefault)
   expect("session B kept its own", await open(page, SESSION), 360)
+
+  await page.evaluate(() => {
+    const kept = JSON.parse(localStorage.getItem("rove.web.panels") ?? "{}")
+    for (let n = 0; n < 60; n++) kept[`T-OTHER-${n}`] = { columns: [{ kind: "files" }], weights: {} }
+    localStorage.setItem("rove.web.panels", JSON.stringify(kept))
+  })
+  await page.reload()
+  await row(page, SESSION).waitFor()
+  await page.waitForTimeout(500)
+  check("60 other panels later, session B opens with no panel", (await panel(page).count()) === 0)
+  expect("60 other panels later, session B's width", await withBrowser(page, SESSION), 360)
+  expect("60 other panels later, untouched C", await withBrowser(page, UNTOUCHED), untouched)
   await page.close()
 
   const bot = await browser.newPage({ viewport: WIDE })

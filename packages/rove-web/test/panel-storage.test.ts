@@ -1,7 +1,15 @@
 import { describe, expect, test } from "bun:test"
 import { type BrowserColumn, browserUrl } from "../src/browser/browser-tabs.ts"
-import { type TaskPanel, newPanel, setWidths, showBrowser, showDiff, showKind } from "../src/panels/panel-model.ts"
-import { REMEMBERED_TASKS, loadPanels, parsePanel, remember } from "../src/panels/panel-storage.ts"
+import {
+  type TaskPanel,
+  newPanel,
+  setPanelWidth,
+  setWidths,
+  showBrowser,
+  showDiff,
+  showKind,
+} from "../src/panels/panel-model.ts"
+import { REMEMBERED_TASKS, REMEMBERED_WIDTHS, loadPanels, parsePanel, remember } from "../src/panels/panel-storage.ts"
 
 const kinds = (panel: TaskPanel) => panel.columns.map((col) => col.kind)
 const col = (panel: TaskPanel, kind: string) => panel.columns.find((c) => c.kind === kind)
@@ -59,6 +67,20 @@ describe("what is stored", () => {
     expect(Object.keys(all)).toHaveLength(REMEMBERED_TASKS)
     expect(all.T0).toBeUndefined()
     expect(remember(all, "T10", newPanel()) && Object.keys(remember(all, "T10", newPanel())).at(-1)).toBe("T10")
+  })
+
+  test("a dragged width outlives its panel, without columns, and an undragged session leaves nothing", () => {
+    const fill = (from: Record<string, TaskPanel>, count: number, panel: TaskPanel) =>
+      Array.from({ length: count }, (_, n) => `W${n}`).reduce((kept, id) => remember(kept, id, panel), from)
+    const start = remember(remember({}, "A", setPanelWidth(newPanel(), 700)), "C", newPanel())
+    const after = loadPanels(JSON.stringify(fill(start, 60, newPanel())), { tab: null, url: null })
+    expect(after.A).toEqual({ columns: [], weights: {}, width: 700 })
+    expect(after.C).toBeUndefined()
+    expect(Object.values(after).filter((panel) => panel.columns.length > 0)).toHaveLength(REMEMBERED_TASKS)
+
+    const many = fill(after, REMEMBERED_WIDTHS + REMEMBERED_TASKS, setPanelWidth(newPanel(), 500))
+    expect(many.A).toBeUndefined()
+    expect(Object.keys(many)).toHaveLength(REMEMBERED_WIDTHS + REMEMBERED_TASKS)
   })
 })
 
