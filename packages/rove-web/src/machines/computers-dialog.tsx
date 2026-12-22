@@ -22,6 +22,7 @@ import {
   PAIR_CODE_INPUT,
   PAIR_CODE_ROW,
 } from "../ui/pages/pairing.ts"
+import { forgetPages } from "../unsent/pages.ts"
 import {
   type Computer,
   PAIR_HASH,
@@ -175,6 +176,7 @@ function ComputersDialog({ model }: { model: AppModel }) {
                     if (!relayed)
                       return kept(client.request<Paired>("computers.forget", { server: c.server, code: c.code }))
                     const current = isCurrent(c)
+                    forgetPages(c)
                     forgetComputer(c)
                     if (current) reloadTo(PAIR_HASH)
                     else setList(savedComputers())

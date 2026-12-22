@@ -25,6 +25,8 @@ To keep the terminal and the chat side by side, turn on **Settings → Appearanc
 
 Held messages wait above the box, where you can edit or remove them. If you press Stop before the engine began answering, your message goes back into the box.
 
+If the page closes before a message gets an answer, the message waits above the box the next time you open Rove, with **Send again**, **Edit** and **Remove**. Rove never sends it again by itself. It checks the transcript first, so a message that did arrive is not shown. After 10 minutes a second send can arrive twice, and the row says so.
+
 ## What fills the context
 
 Click the ring to see how much is fixed, meaning loaded before you type anything, and how much is messages. Below that are the biggest fixed items: rule files, MCP servers and skills.

@@ -1,3 +1,5 @@
+import { createStore } from "../../store.ts"
+
 const KEPT = "rove.web.drafts"
 const drafts = new Map<string, string>()
 const listeners = new Set<() => void>()
@@ -16,12 +18,46 @@ export const draftKey = (taskId: string, tabId: string): string => `${taskId}/${
 
 export const getDraft = (key: string): string => drafts.get(key) ?? ""
 
+const sending = createStore<Readonly<Record<string, { readonly by: number; readonly text: string } | undefined>>>({})
+export const draftHeld = (key: string): boolean => sending.get()[key] !== undefined
+export const onDraftHeld = (listener: () => void): (() => void) => sending.subscribe(listener)
+
+const unsaid = (key: string, now: string): string => {
+  const held = sending.get()[key]
+  return held ? leftAfterSend(now, held.text) : now
+}
+
+function save(): void {
+  try {
+    sessionStorage.setItem(
+      KEPT,
+      JSON.stringify(
+        Object.fromEntries(
+          [...drafts].flatMap(([key, text]) => {
+            const rest = unsaid(key, text)
+            return rest ? [[key, rest]] : []
+          }),
+        ),
+      ),
+    )
+  } catch {}
+}
+
+export function holdDraft(key: string): () => void {
+  const step = (by: number) => {
+    const held = sending.get()[key]
+    const now = (held?.by ?? 0) + by
+    sending.set({ ...sending.get(), [key]: now > 0 ? { by: now, text: held?.text ?? getDraft(key) } : undefined })
+    save()
+  }
+  step(1)
+  return () => step(-1)
+}
+
 export function setDraft(key: string, text: string): void {
   if (text === "") drafts.delete(key)
   else drafts.set(key, text)
-  try {
-    sessionStorage.setItem(KEPT, JSON.stringify(Object.fromEntries(drafts)))
-  } catch {}
+  save()
   for (const listener of listeners) listener()
 }
 

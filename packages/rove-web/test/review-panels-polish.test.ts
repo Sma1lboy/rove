@@ -127,7 +127,9 @@ describe("deliverToSession & prefillEngine handoffs", () => {
       tasks: { get: () => ({ tasks: [] }) },
     } as unknown as AppModel
     expect(await deliverToSession(chatModel, "T-chat", { text: "ship it", submit: true })).toBe(true)
-    expect(sent).toEqual([{ op: "tab.send", params: { taskId: "T-chat", tabId: "eng-1", text: "ship it" } }])
+    expect(sent).toEqual([
+      { op: "tab.send", params: { taskId: "T-chat", tabId: "eng-1", prompt: "ship it", once: expect.any(String) } },
+    ])
 
     const pasted: string[] = []
     const inputs: string[] = []

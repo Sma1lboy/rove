@@ -6,6 +6,7 @@ import { createPortal } from "react-dom"
 import type { BridgeClient } from "../bridge.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { createStore, useStore } from "../store.ts"
+import { sendPlain } from "../transcript/outbox-store.ts"
 import { toast } from "../ui.ts"
 import { words } from "../ui/chat/term-composer.tsx"
 import { PILL, PILL_BAR, PILL_HEARD, PILL_HINT, PILL_SLOT, PILL_STACK, PILL_WAVE } from "../ui/shell/shell.ts"
@@ -35,9 +36,7 @@ async function sendTake(
     else if (result.reason !== "short") toast(t("voice.nothing", { reason: result.reason ?? "" }))
     return
   }
-  await client.request("tab.send", { ...to, prompt: result.text }).catch((err: unknown) => {
-    toast(t("voice.failed", { error: err instanceof Error ? err.message : String(err) }), "error")
-  })
+  await sendPlain(client, to, result.text)
 }
 
 function PillWave({ level, seconds }: { level: number; seconds: number }) {

@@ -27,6 +27,7 @@ import { CrashBoundary } from "./shell/crash-screen.tsx"
 import "./tailwind.css"
 import { preloadTerminal } from "./terminal/term-pool.ts"
 import { toast } from "./ui.ts"
+import { watchUnsent } from "./unsent/claim.ts"
 
 const localeReady = ensureLocale(locale.get()).catch(() => {})
 installPerfGlobal()
@@ -62,7 +63,10 @@ function start(token: string): void {
   )
   if (model.selection.get().taskId) preloadTerminal()
   client.start()
-  void localeReady.then(() => show(<App model={model} />))
+  void localeReady.then(() => {
+    watchUnsent(model)
+    show(<App model={model} />)
+  })
 }
 
 function startGuest(token: string): void {

@@ -2,6 +2,7 @@ import { markPerf, perfNow, recordPerf } from "./lib/perf-marks.ts"
 import { forgetToken } from "./relay/auth.ts"
 import { openBridgeSocket, relayed } from "./relay/relay-transport.ts"
 import { type Store, createStore } from "./store.ts"
+import { dropSend, logged, onceKey, recordSend } from "./unsent/log.ts"
 
 export type ConnState = "connecting" | "open" | "retrying"
 
@@ -49,6 +50,7 @@ interface Unsent {
   posted: boolean
 }
 
+const DEDUPED_MS = 10 * 60_000
 const BACKOFF_MS = [500, 1000, 2000, 4000, 8000, 15000]
 const SEND_ACK_MS = 2000
 const PROBE_MS = 8000
@@ -81,8 +83,6 @@ const COALESCED_OPS = new Set([
   "worktree.legacyAdopted",
 ])
 
-const onceKey = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-
 const NOISY_RPC_OPS = new Set(["term.ack", "term.input"])
 
 export class BridgeClient {
@@ -101,6 +101,7 @@ export class BridgeClient {
   private listening: number | null = null
   private heardAt = 0
   private readonly unsent = new Map<string, Unsent>()
+  private readonly tried = new Map<string, number>()
 
   constructor(
     private readonly url: string,
@@ -124,6 +125,7 @@ export class BridgeClient {
     for (const u of this.unsent.values()) {
       if (u.posted || (only && only !== u)) continue
       u.posted = true
+      this.triedNow(String(u.args.once))
       fetch("/send", {
         method: "POST",
         keepalive: true,
@@ -146,6 +148,10 @@ export class BridgeClient {
           },
         )
     }
+  }
+
+  private triedNow(once: string): void {
+    if (!this.tried.has(once)) this.tried.set(once, Date.now())
   }
 
   private quietFor(): number {
@@ -215,16 +221,23 @@ export class BridgeClient {
       this.inflight.set(key, pending)
       return pending
     }
-    if (op === "bots.groupSend" && typeof args.once !== "string") return this.write<T>(op, { ...args, once: onceKey() })
-    if (op !== "tab.send" || typeof args.once === "string") return this.write<T>(op, args, onProgress)
-    const once = onceKey()
+    if (op !== "tab.send" && op !== "bots.groupSend") return this.write<T>(op, args, onProgress)
+    const once = typeof args.once === "string" ? args.once : onceKey()
     const sent = { ...args, once }
+    if (!logged(once)) recordSend({ once, at: Date.now(), op, args })
+    if (op === "bots.groupSend")
+      return this.write<T>(op, sent).finally(() => {
+        this.tried.delete(once)
+        dropSend(once)
+      })
     return new Promise<T>((resolve, reject) => {
       const settle =
         <V>(done: (v: V) => void) =>
         (v: V) => {
           if (!this.unsent.delete(once)) return
           window.clearTimeout(timer)
+          this.tried.delete(once)
+          dropSend(once)
           done(v)
         }
       const u: Unsent = {
@@ -246,6 +259,9 @@ export class BridgeClient {
   private write<T>(op: string, args: Record<string, unknown>, onProgress?: (line: string) => void): Promise<T> {
     const once = typeof args.once === "string" ? args.once : null
     if (op === "tab.send" && once !== null && !this.unsent.has(once)) return new Promise<T>(() => {})
+    const tried = once === null ? undefined : this.tried.get(once)
+    if (tried !== undefined && Date.now() - tried > DEDUPED_MS)
+      return Promise.reject(new BridgeRequestError("UNCONFIRMED", "no answer, and too late to send again safely"))
     const ws = this.ws
     if (!ws || ws.readyState !== WebSocket.OPEN) {
       const keep = SEND_ON_RECONNECT.has(op)
@@ -277,6 +293,7 @@ export class BridgeClient {
         bytes: frame.length,
         ...(again ? { again } : {}),
       })
+      if (once !== null && (op === "tab.send" || op === "bots.groupSend")) this.triedNow(once)
       ws.send(frame)
     })
     if (this.quietFor() >= QUIET_BEFORE_REQUEST_PROBE_MS) this.checkNow()

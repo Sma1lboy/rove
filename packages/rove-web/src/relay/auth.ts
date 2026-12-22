@@ -1,5 +1,6 @@
 import { clearArchived } from "../shell/boot/archived-rows.ts"
 import { clearBootSnapshot, currentHost } from "../shell/boot/boot-cache.ts"
+import { forgetPages } from "../unsent/pages.ts"
 
 const STORAGE_KEY = "rove.bridge.token"
 const OPEN_AUTH_KEY = "rove.bridge.openAuth"
@@ -50,6 +51,7 @@ export function rememberOpenAuth(open: boolean): void {
 }
 
 export function forgetToken(): void {
+  forgetPages()
   try {
     if (typeof localStorage !== "undefined") {
       localStorage.removeItem(STORAGE_KEY)

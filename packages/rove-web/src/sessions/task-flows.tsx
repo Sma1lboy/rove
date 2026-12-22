@@ -11,6 +11,7 @@ import { lastReply } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { askAgent } from "../new-session/engine-prefill.ts"
 import { tc } from "../shell/tui-copy.ts"
+import { forgetUnsent } from "../transcript/outbox-store.ts"
 import { dialog, toast } from "../ui.ts"
 import { ConfirmDialog } from "../ui/controls/dialogs.tsx"
 import { type LandNext, type LandPreflight, keptText, landNext, landText } from "./land/land-next.ts"
@@ -251,7 +252,9 @@ export function deleteTaskDialog(
   const children = childrenOf(model, task.id)
   const hasChildren = children.length > 0
   const remove = (opts: { readonly force?: true; readonly cascade?: true }) =>
-    model.act("task.delete", { taskId: task.id, ...opts }).then(() => {})
+    model.act("task.delete", { taskId: task.id, ...opts }).then(() => {
+      for (const row of opts.cascade ? [task, ...children] : [task]) forgetUnsent(row.id)
+    })
   const forceBody = (err: unknown) =>
     `${tc("worktrees", "delete.forceBody", { branch: task.branch || task.title })}\n\n${tc("worktrees", "delete.forceReason", { reason: errorText(err).replace(`task ${task.id} `, "") })}`
   return (

@@ -27,6 +27,7 @@ import { FieldNotesDialog } from "../sessions/taskops-dialogs.tsx"
 import { openCompare, openSessions } from "../shell/layout.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { splitMenu } from "../split/split-actions.tsx"
+import { forgetUnsent } from "../transcript/outbox-store.ts"
 import { type MenuItem, dialog, openNewSessionFrom, startNewTask, startNewUngrouped, toast } from "../ui.ts"
 import { ChoiceDialog, ConfirmDialog, TextDialog } from "../ui/controls/dialogs.tsx"
 import { toggleMoveMode } from "./move-mode.ts"
@@ -208,9 +209,10 @@ function botMenu(model: AppModel, task: TaskRow): MenuItem[] {
             body={tc("tasks", "confirm.deleteBotBody")}
             confirmLabel={tc("tasks", "confirm.deleteBotConfirm")}
             onConfirm={() =>
-              model
-                .act<{ trash?: string }>("bots.delete", { taskId: task.id })
-                .then((res) => toast(tc("tasks", "toast.botDeleted", { title: task.label, path: res?.trash ?? "" })))
+              model.act<{ trash?: string }>("bots.delete", { taskId: task.id }).then((res) => {
+                forgetUnsent(task.id)
+                toast(tc("tasks", "toast.botDeleted", { title: task.label, path: res?.trash ?? "" }))
+              })
             }
           />,
         ),

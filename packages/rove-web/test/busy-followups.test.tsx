@@ -101,7 +101,7 @@ test("a quick Send now uses the bot's receipt even if the original send is still
   ack.resolve({ delivered: true, followUp: "once-1" })
   await Promise.all([sent, now])
   expect(calls).toEqual([
-    ["tab.send", { taskId, tabId, prompt: "redirect", followUp: true }],
+    ["tab.send", { taskId, tabId, prompt: "redirect", once: expect.any(String), followUp: true }],
     ["tab.interrupt", { taskId, tabId, followUp: "once-1" }],
   ])
 })
