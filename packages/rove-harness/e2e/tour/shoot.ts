@@ -216,7 +216,7 @@ async function shootEntry({ entry, viewport, variant, name, kind, bridges, conte
         for (const [k, v] of Object.entries(storage)) sessionStorage.setItem(k, v)
       }, entry.storage ?? {})
       await page.reload()
-      await runSteps(page, [{ wait: opts.theme ? { has: THEME_READY } : READY[kind] }], locale, false)
+      await runSteps(page, [{ wait: opts.theme ? { has: THEME_READY } : kind === "empty" && viewport === "phone" ? { css: "[data-phone-tabs]" } : READY[kind] }], locale, false)
     }
     const steps = (viewport === "phone" ? (entry.phoneSteps ?? entry.steps) : entry.steps) ?? []
     await runSteps(page, steps, locale, viewport === "phone", bridge && ((event) => reportEvent(bridge.home, event)))

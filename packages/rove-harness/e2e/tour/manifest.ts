@@ -36,7 +36,7 @@ export interface Entry {
   readonly theme?: true
 }
 
-const open = (title: string): Step[] => [{ click: title }, { wait: { css: ".xterm canvas" } }]
+const open = (title: string): Step[] => [{ click: title }, { wait: { css: ".xterm-screen" } }]
 const settings = (section: string, extra: Step[] = []): Step[] => [
   { click: { t: "rail.settings" } },
   { click: { css: `[data-section="${section}"]` } },
@@ -111,7 +111,7 @@ export const MANIFEST: readonly Entry[] = [
   { id: "empty-routines", caption: "Routines, none yet", home: "empty", on: ["desktop", "phone"], storage: page("routines") },
   { id: "empty-inbox", caption: "Inbox, empty", home: "empty", steps: [{ click: { t: "rail.inbox" } }] },
   { id: "empty-settings-engines", caption: "Settings › Engines on a fresh home", home: "empty", pages: 3, steps: settings("engines") },
-  ...PAGE_IDS.filter((id) => id !== "routines" && id !== "inbox").map(
+  ...PAGE_IDS.filter((id) => !["routines", "inbox", "kanban", "issues"].includes(id)).map(
     (id): Entry => ({ id: `empty-${id}`, caption: `${id} on a fresh home`, home: "empty", on: ["desktop", "phone"], storage: page(id) }),
   ),
   { id: "sign-in", caption: "Sign in: token required", home: "token", on: ["desktop", "phone"] },
@@ -186,7 +186,7 @@ export const MANIFEST: readonly Entry[] = [
   { id: "rail-folded", caption: "Sidebar folded", steps: [...open("Fix login redirect loop"), { click: { label: "Fold the task list" } }] },
 
   { id: "inbox", caption: "Inbox", on: ["desktop", "phone"], variants: true, steps: [{ click: { t: "rail.inbox" } }] },
-  { id: "inbox-reply", caption: "Inbox: replying to a task", steps: [{ click: { t: "rail.inbox" } }, { click: "[ reply ]" }] },
+  { id: "inbox-reply", caption: "Inbox: replying to a task", steps: [{ click: { t: "rail.inbox" } }, { hover: "Add rate limiting to /auth" }, { click: { css: "[role=dialog] [aria-expanded=false]" } }] },
 
   { id: "routines", caption: "Routines", on: ["desktop", "phone"], variants: true, steps: [{ click: "Routines" }], phoneSteps: extension("Routines") },
   { id: "routine-ok", caption: "Routines: a passing routine", steps: [{ click: "Routines" }, { click: "Weekly dependency audit" }] },
