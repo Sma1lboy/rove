@@ -38,7 +38,21 @@ for (const f of ["index.html", ...readdirSync(`${client}/assets`).map((a) => `as
   if (next !== text) writeFileSync(`${client}/${f}`, next)
 }
 
-const built = await Bun.build({ entrypoints: ["src/relay/relay-shell.ts"], target: "browser", minify: true })
+const withoutTerminalAppStrings: Bun.BunPlugin = {
+  name: "without-terminal-app-strings",
+  setup(shell) {
+    shell.onLoad({ filter: /rove-core\/src\/i18n\/messages\/[^/]+\.ts$/ }, () => ({
+      contents: "export const en = {}, zh = {}",
+      loader: "ts",
+    }))
+  },
+}
+const built = await Bun.build({
+  entrypoints: ["src/relay/relay-shell.ts"],
+  target: "browser",
+  minify: true,
+  plugins: [withoutTerminalAppStrings],
+})
 if (!built.success) throw new AggregateError(built.logs, "relay shell build failed")
 const js = (await built.outputs[0]?.text()) ?? ""
 if (js.includes("</script")) throw new Error("relay shell bundle contains </script; it cannot be inlined")
