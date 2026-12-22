@@ -51,7 +51,7 @@ export function SessionRecap({
   }, [key, baseline])
   if (!changes.length) return null
   return (
-    <section className={PG_LIST} aria-label={t("sessions.recap")}>
+    <section className={`${PG_LIST} mb-3`} aria-label={t("sessions.recap")}>
       <Button
         variant="row"
         aria-expanded={expanded}
