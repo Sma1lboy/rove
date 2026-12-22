@@ -10,10 +10,12 @@ import {
   closeOtherTabs,
   closeTab,
   mountedTabs,
+  moveTab,
   navigate,
   newTab,
   openUrl,
   stepTab,
+  tabsInStableFrameOrder,
 } from "../src/browser/browser-tabs.ts"
 
 const urls = (col: BrowserColumn) => col.tabs.map(browserUrl)
@@ -44,6 +46,18 @@ describe("tabs", () => {
     expect(col.tabs).toHaveLength(MAX_TABS)
     expect(urls(col)).toContain(`https://${MAX_TABS + 1}.test/`)
     expect(urls(col)).not.toContain("https://0.test/")
+  })
+
+  test("moving a tab keeps the shown tab, and the pages keep one drawing order", () => {
+    const col = many(3)
+    const moved = moveTab(col, "t3", 0)
+    expect(moved.tabs.map((tab) => tab.id)).toEqual(["t3", "t1", "t2"])
+    expect(moveTab(moved, "t3", 2)).toEqual(col)
+    expect(moved.active).toBe(col.active)
+    expect(moved.recent).toEqual(col.recent)
+    expect(tabsInStableFrameOrder(moved.tabs)).toEqual([...col.tabs])
+    expect(moveTab(col, "t1", 3)).toBe(col)
+    expect(moveTab(col, "gone", 0)).toBe(col)
   })
 
   test("same-origin routes reuse the active tab with history unless newTab is requested", () => {

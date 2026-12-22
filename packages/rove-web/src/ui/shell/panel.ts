@@ -10,7 +10,7 @@ const RAIL_SPACE = "[--rail-tools-width:100px] touch:[--rail-tools-width:136px]"
 export const TAB_STRIP =
   "flex min-w-0 items-center gap-0.5 font-sans text-meta/body rail-folded:min-h-7 touch:rail-folded:min-h-10"
 
-const RESIZING = "[&.is-resizing_iframe]:pointer-events-none"
+const RESIZING = "[&.is-resizing_iframe]:pointer-events-none [&:has([data-lifted])_iframe]:pointer-events-none"
 
 export const sidePanelClass = (narrow: boolean): string =>
   `side-panel ${SIDE_PANEL_FRAME} relative row-1 flex min-h-0 min-w-0 flex-col ${RESIZING} ${narrow ? "flex-1 p-0" : "pt-2 pr-1 pb-1 pl-0"}`
@@ -29,8 +29,8 @@ export const PTABS_BOX = "flex min-w-0 flex-1 items-center gap-0.5"
 
 export const PTABS = "scrollbar-none flex min-w-0 gap-0.5 overflow-x-auto"
 
-export const ptabClass = (o: { active: boolean; compact: boolean }): string =>
-  `group/ptab relative flex min-w-12 max-w-40 items-center hover:text-foreground ${o.active ? "is-active text-foreground" : "text-muted-foreground"} ${o.compact && !o.active ? "max-w-24 flex-none" : "flex-initial"}`
+export const ptabClass = (o: { active: boolean; compact: boolean; dragging: boolean }): string =>
+  `group/ptab relative flex min-w-12 max-w-40 items-center rounded-sm touch:select-none touch:touch-callout-none data-lifted:z-1 data-lifted:bg-primary-soft hover:text-foreground ${o.dragging ? "transition-transform duration-120 ease-out motion-reduce:transition-none" : ""} ${o.active ? "is-active text-foreground" : "text-muted-foreground"} ${o.compact && !o.active ? "max-w-24 flex-none" : "flex-initial"}`
 
 export const ptabMainClass = (active: boolean): string =>
   `flex min-w-0 cursor-pointer items-center gap-1.5 border-none bg-transparent py-1 pl-1.5 text-inherit [font:inherit] ${active ? "pr-0.5" : "pr-1.5"}`
@@ -38,7 +38,7 @@ export const ptabMainClass = (active: boolean): string =>
 export const PTAB_LABEL = "truncate"
 
 export const ptabCloseClass = (active: boolean): string =>
-  `touch:relative grid size-4 flex-none cursor-pointer place-items-center rounded-xs border-none p-0 font-mono text-title leading-none text-subtle-foreground hover:bg-accent hover:text-foreground touch:after:absolute touch:after:-inset-1.5 touch:after:-left-1 touch:after:content-[''] ${active ? "mr-0.5 bg-transparent" : "absolute top-1/2 right-0.5 -translate-y-1/2 bg-background opacity-0 group-hover/ptab:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"}`
+  `touch:relative grid size-4 flex-none cursor-pointer place-items-center rounded-xs border-none p-0 font-mono text-title leading-none text-subtle-foreground hover:bg-accent hover:text-foreground touch:after:absolute touch:after:-inset-1.5 touch:after:-left-1 touch:after:content-[''] ${active ? "mr-0.5 bg-transparent" : "absolute top-1/2 right-0.5 -translate-y-1/2 bg-background opacity-0 group-data-lifted/ptab:invisible group-hover/ptab:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"}`
 
 export const TAB_STRIP_RIGHT = "ml-auto flex min-w-0 items-center gap-1.5"
 export const PANEL_LAUNCH = "flex gap-0.5"

@@ -8,6 +8,8 @@ Open a local dev server, a file, or any web page beside your session, and send a
 
 Click **Browser** in a session's top bar and enter a URL, or pick a running dev server from the blank tab. On a phone, switch to **Browser** in the view switcher.
 
+Drag a tab to reorder it (press and hold first on a touch screen), or right-click it and pick **Move left** / **Move right**. The order is kept per session.
+
 From a shell:
 
 ```bash
