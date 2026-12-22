@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
-import { importLocaleAgain, retryChunk } from "../src/desktop/version-reload.ts"
+import { importLocaleAgain, retryChunk } from "../src/lib/chunk-load.ts"
 
 function render(failing: string) {
   const run = Bun.spawnSync([process.execPath, join(import.meta.dir, "fixtures/locale-chunks-fail.tsx"), failing])

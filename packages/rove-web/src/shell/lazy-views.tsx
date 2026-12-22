@@ -1,5 +1,5 @@
 import { type ComponentType, useEffect, useReducer, useState } from "react"
-import { requireChunk } from "../desktop/version-reload.ts"
+import { requireChunk } from "../lib/chunk-load.ts"
 import type { AppModel } from "../model.ts"
 import { railFolded } from "../rail/rail-layout.ts"
 import { prefsStore } from "../settings/prefs.ts"

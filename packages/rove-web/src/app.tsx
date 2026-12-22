@@ -43,6 +43,7 @@ import { setPref, usePrefs } from "./settings/prefs.ts"
 import { backSwiping } from "./shell/back-swipe.ts"
 import { scheduleIdle } from "./shell/boot/boot-cache.ts"
 import { useDesktopSnapshot } from "./shell/boot/desktop-snapshot.ts"
+import { LocaleNotice } from "./shell/boot/locale-notice.tsx"
 import { useDaemonHealth } from "./shell/daemon-health.tsx"
 import { DocumentTitle } from "./shell/document-title.tsx"
 import {
@@ -63,7 +64,6 @@ import {
   openSettings,
   preloadViews,
 } from "./shell/lazy-views.tsx"
-import { LocaleNotice } from "./shell/locale-notice.tsx"
 import { Overlays } from "./shell/overlays.tsx"
 import { StatusBar } from "./shell/status-bar.tsx"
 import { Workspace } from "./shell/workspace-view.tsx"

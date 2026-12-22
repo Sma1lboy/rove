@@ -2,13 +2,12 @@ import { expect, test } from "bun:test"
 import type { BridgeClient, ConnView } from "../src/bridge.ts"
 import {
   type BuildWatch,
-  importOutsideBuild,
   readServedBuild,
   reloadOnStaleChunk,
-  requireChunk,
   versionAction,
   watchBridgeVersion,
 } from "../src/desktop/version-reload.ts"
+import { importOutsideBuild, requireChunk } from "../src/lib/chunk-load.ts"
 import { createStore } from "../src/store.ts"
 
 test("the first hello names the version the page was served with", () => {

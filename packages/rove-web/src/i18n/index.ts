@@ -1,4 +1,4 @@
-import { importLocaleAgain, requireChunk, retryChunk } from "../desktop/version-reload.ts"
+import { importLocaleAgain, requireChunk, retryChunk } from "../lib/chunk-load.ts"
 import { createStore, useStore } from "../store.ts"
 import type { CopyNamespace, TuiCatalog, WebCatalog } from "./catalogs/en.ts"
 import { seedCatalogs } from "./catalogs/seed.ts"

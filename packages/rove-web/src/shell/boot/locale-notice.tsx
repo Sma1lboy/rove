@@ -1,8 +1,8 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
-import { LOAD_FAILED } from "../i18n/catalogs/load-failed.ts"
-import { failedLocale, tFrom, useLocale } from "../i18n/index.ts"
-import { useStore } from "../store.ts"
-import { TP_ERROR_ACTIONS, TP_ERROR_BANNER } from "../ui/pages/theme-package.ts"
+import { LOAD_FAILED } from "../../i18n/catalogs/load-failed.ts"
+import { failedLocale, tFrom, useLocale } from "../../i18n/index.ts"
+import { useStore } from "../../store.ts"
+import { TP_ERROR_ACTIONS, TP_ERROR_BANNER } from "../../ui/pages/theme-package.ts"
 
 export function LocaleNotice() {
   const current = useLocale()

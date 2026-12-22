@@ -17,7 +17,7 @@ Bun.plugin({
 const { ensureLocale, locale, t, tuiCopy } = await import("../../src/i18n/index.ts")
 const { actionDesc } = await import("../../src/keys/keymap-text.ts")
 const { useCopy } = await import("../../src/mods/pages-kit.ts")
-const { LocaleNotice } = await import("../../src/shell/locale-notice.tsx")
+const { LocaleNotice } = await import("../../src/shell/boot/locale-notice.tsx")
 
 function Page() {
   const copy = useCopy()

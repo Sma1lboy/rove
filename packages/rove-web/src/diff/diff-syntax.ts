@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { requireChunk } from "../desktop/version-reload.ts"
+import { requireChunk } from "../lib/chunk-load.ts"
 import type { DiffRow } from "./diff.ts"
 
 export type SyntaxKind = "comment" | "string" | "keyword" | "number" | "function" | "type" | "operator"

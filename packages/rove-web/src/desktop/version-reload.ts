@@ -1,4 +1,5 @@
 import type { BridgeClient } from "../bridge.ts"
+import { CHUNK_RELOAD_AT, loadingOutsideBuild } from "../lib/chunk-load.ts"
 import { bridgeFetch } from "../relay/relay-transport.ts"
 
 const RELOADED_FOR = "rove-web.reloadedFor"
@@ -163,59 +164,7 @@ export function watchBridgeVersion(client: BridgeClient, deps: VersionWatchDeps 
   }
 }
 
-const CHUNK_RELOAD_AT = "rove-web.chunkReloadAt"
 const CHUNK_RELOAD_GAP_MS = 10_000
-const RELOADED_LATELY_MS = 300_000
-const pending = new Promise<never>(() => {})
-
-let outsideBuild = 0
-
-export function requireChunk<T>(load: Promise<T | undefined>): Promise<T> {
-  return load.then((mod) => (mod === undefined ? pending : mod))
-}
-
-export async function importOutsideBuild(url: string): Promise<unknown> {
-  outsideBuild++
-  try {
-    return await import(/* @vite-ignore */ url)
-  } finally {
-    outsideBuild--
-  }
-}
-
-function reloadedLately(): boolean {
-  try {
-    return Date.now() - Number(sessionStorage.getItem(CHUNK_RELOAD_AT) ?? 0) < RELOADED_LATELY_MS
-  } catch {
-    return true
-  }
-}
-
-export async function importLocaleAgain(lang: string, from = import.meta.url): Promise<unknown> {
-  const res = await fetch(new URL(from.includes("/assets/") ? "../build.json" : "/build.json", from), {
-    cache: "no-store",
-  })
-  const file: unknown = (await res.json())?.locales?.[lang]
-  if (typeof file !== "string" || !/^assets\/[\w.-]+\.js$/.test(file)) throw new Error(`no ${lang} file in build.json`)
-  return importOutsideBuild(new URL(`../${file}?again=${Date.now()}`, from).href)
-}
-
-export async function retryChunk<T>(load: (attempt: number) => Promise<T>, delays: readonly number[]): Promise<T> {
-  for (let attempt = 0; ; attempt++) {
-    const quiet = attempt > 0 || delays.length === 0 || reloadedLately()
-    if (quiet) outsideBuild++
-    try {
-      return await load(attempt)
-    } catch (err) {
-      const wait = delays[attempt]
-      if (wait === undefined) throw err
-      await new Promise((resolve) => setTimeout(resolve, wait))
-    } finally {
-      if (quiet) outsideBuild--
-    }
-  }
-}
-
 export function reloadOnStaleChunk(
   target: Pick<EventTarget, "addEventListener"> = window,
   deps: VersionWatchDeps = browserDeps(),
@@ -224,7 +173,7 @@ export function reloadOnStaleChunk(
   let last = 0
   let reloadingAt: number | null = null
   target.addEventListener("vite:preloadError", (event) => {
-    if (outsideBuild > 0) return
+    if (loadingOutsideBuild()) return
     const at = now()
     if (reloadingAt !== null && at - reloadingAt < CHUNK_RELOAD_GAP_MS) {
       event.preventDefault()
