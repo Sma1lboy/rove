@@ -43,7 +43,7 @@ export function MenuSheet({
             )}
             {items.map((item, i) => (
               <Fragment key={item.label}>
-                {(sub ? i === 0 : i > 0 && item.section !== items[i - 1]?.section) && <hr className={SHEET_SEP} />}
+                {(i === 0 ? !!sub : item.section !== items[i - 1]?.section) && <hr className={SHEET_SEP} />}
                 <SheetRow
                   tone={item.danger ? "danger" : "ink"}
                   role={item.checked === undefined ? "menuitem" : "menuitemradio"}

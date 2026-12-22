@@ -8,11 +8,12 @@ import { t } from "../i18n/index.ts"
 import { isInboxGroup } from "../inbox/inbox-helpers.ts"
 import type { useMachines } from "../machines/machines-view.tsx"
 import type { AppModel } from "../model.ts"
+import { isNarrow } from "../shell/layout.ts"
 import { openNewChannel } from "../shell/open-actions.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { taskSplitItems } from "../split/split-actions.tsx"
 import { cancelWarmTranscript, warmTranscript } from "../transcript/transcript-load.ts"
-import { type MenuItem, openMenu, startNewTask, tuckRare } from "../ui.ts"
+import { type MenuItem, openMenu, phoneRowMenu, startNewTask, tuckRare } from "../ui.ts"
 import { keepsUnderFold } from "./rail-glyphs.ts"
 import type { RailGroup } from "./rail-group.ts"
 import { openTaskRow, type useRailFilters, type useRailKeys } from "./rail-keys.ts"
@@ -194,18 +195,8 @@ export function useRailRowHandlers(latest: {
         const many = pickRowMenu(cur.model, row.id, cur.rows)
         if (many) return openMenu(e, many)
         if (isBot(row.task)) return openMenu(e, taskMenu(cur.model, row.task, null))
-        openMenu(
-          e,
-          tuckRare(
-            withSplitEntries(
-              withFoldEntry(taskMenu(cur.model, row.task, null), row.fold, () =>
-                cur.filters.toggleTaskFold(row.id, row.fold?.collapsed === true),
-              ),
-              taskSplitItems(cur.model, row.task.id),
-            ),
-            t("menu.more"),
-          ),
-        )
+        const toggle = () => cur.filters.toggleTaskFold(row.id, row.fold?.collapsed === true)
+        openMenu(e, sessionRowMenu(cur.model, row.task, row.fold, toggle, isNarrow()))
       },
     }
     handlersRef.current.set(rowId, next)
@@ -215,12 +206,27 @@ export function useRailRowHandlers(latest: {
   return { newBotGroup, handlersFor }
 }
 
+export function sessionRowMenu(
+  model: AppModel,
+  task: TaskRow,
+  fold: RowFold | undefined,
+  toggle: () => void,
+  phone: boolean,
+): MenuItem[] {
+  const items = withSplitEntries(
+    withFoldEntry(taskMenu(model, task, null), fold, toggle),
+    taskSplitItems(model, task.id),
+  )
+  return (phone ? phoneRowMenu : tuckRare)(items, t("menu.more"))
+}
+
 function withFoldEntry(items: MenuItem[], fold: RowFold | undefined, toggle: () => void): MenuItem[] {
   if (!fold) return items
   const entry: MenuItem = {
     label: tc("tasks", fold.collapsed ? "menu.expandChildren" : "menu.collapseChildren"),
     section: "open",
     rare: true,
+    phoneTop: true,
     run: toggle,
   }
   const at = items.map((item) => item.section).lastIndexOf("open")

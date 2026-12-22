@@ -1,7 +1,7 @@
 import type { ThemePackageManifest } from "@sma1lboy/rove-core/theme/package/index.ts"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { Icon, type IconName } from "@sma1lboy/rove-ui/icon.tsx"
-import { PhoneGroupHead, PhoneStatusRow } from "@sma1lboy/rove-ui/phone.tsx"
+import { PhoneFoldRow, PhoneGroupHead, PhoneStatusRow } from "@sma1lboy/rove-ui/phone.tsx"
 import { SHEET_SEP, SheetRow } from "@sma1lboy/rove-ui/sheet.tsx"
 import { SwipeRow } from "@sma1lboy/rove-ui/swipe-row.tsx"
 import { type ReactNode, memo, useEffect } from "react"
@@ -25,6 +25,7 @@ import { useMode } from "../sessions/task-colors.ts"
 import { backToTasks, enterWorkspace, listReturns, narrowPane, openPage, openSessions } from "../shell/layout.ts"
 import { openInbox, openSettings } from "../shell/lazy-views.tsx"
 import { DOWN_GRACE_MS, useDownFor } from "../shell/status-bar.tsx"
+import { tc } from "../shell/tui-copy.ts"
 import { useSelector, useStore } from "../store.ts"
 import { ThemeSlot } from "../theme-package/declarative.tsx"
 import { useActiveThemePackage } from "../theme-package/runtime.ts"
@@ -41,7 +42,7 @@ import { agentless } from "./rail-glyphs.ts"
 import { BotLineText, BotUnread, groupSlotData, rowSlotData, sameRailRowProps } from "./rail-row.tsx"
 import { openViewMenu } from "./rail-sort.ts"
 import type { RailRowProps } from "./rail-view.tsx"
-import { BOTS_KEY } from "./rail.ts"
+import { AUTO_FOLD_CHILDREN, BOTS_KEY } from "./rail.ts"
 
 function PhoneRowThemedSlot({
   props,
@@ -138,7 +139,6 @@ function PhoneRailRowInner(props: RailRowProps) {
           {props.repo && <span className="max-w-24 flex-none truncate text-subtle">{props.repo}</span>}
           {line.branch && <span className="min-w-0 truncate font-mono">{line.branch}</span>}
           {line.behind && <span className="flex-none tabular-nums">{line.behind}</span>}
-          {row.fold?.collapsed && <span className="flex-none text-subtle">+{row.fold.count}</span>}
           {task.pinned && !bot && <Mark is="pin" className="text-subtle" />}
           {props.cloud && <CloudMark label={props.cloud} />}
         </>
@@ -155,12 +155,25 @@ function PhoneRailRowInner(props: RailRowProps) {
   ) : (
     native
   )
-  return props.swipe ? (
+  const swiped = props.swipe ? (
     <SwipeRow left={props.swipe.left} right={props.swipe.right} ground="paper">
       {button}
     </SwipeRow>
   ) : (
     button
+  )
+  const fold = row.fold
+  if (!fold || (!fold.collapsed && fold.count <= AUTO_FOLD_CHILDREN)) return swiped
+  return (
+    <>
+      {swiped}
+      <PhoneFoldRow
+        label={fold.collapsed ? t("rail.children.show", { count: fold.count }) : t("rail.children.hide")}
+        a11y={tc("tasks", fold.collapsed ? "menu.expandChildren" : "menu.collapseChildren")}
+        expanded={!fold.collapsed}
+        onToggle={props.onToggleFold}
+      />
+    </>
   )
 }
 
