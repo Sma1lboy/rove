@@ -8,7 +8,6 @@ import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
 import { draftKey, getDraft, setDraft } from "../terminal/composer/term-drafts.ts"
-import { EngineFailure } from "../terminal/failure/engine-failure.tsx"
 import { toast } from "../ui.ts"
 import * as s from "../ui/chat/transcript.ts"
 import { liveKey } from "./headless-live.ts"
@@ -104,11 +103,6 @@ export function Outbox({
     setDraft(draft, typed.trim() ? `${item.text}\n${typed}` : item.text)
     edit(key, (old) => old.filter((one) => one.id !== item.id))
   }
-  const resend = (item: Unsent): void =>
-    void deliver(model, taskId, tabId, item.text, item.waits === true, {
-      again: item.id,
-      hold: item.hold === true,
-    }).catch(() => {})
   return items.map((item) => (
     <article key={item.id} className={s.chatTurnClass({ flash: false, role: "user" })} data-tp-part="unsent">
       <div
@@ -128,20 +122,20 @@ export function Outbox({
           <Dots />
         </output>
       )}
-      {item.failed !== undefined && item.failure && (
-        <div className="mt-1 flex max-w-full flex-col items-end gap-1.5">
-          <EngineFailure model={model} failure={item.failure} at={{ taskId, tabId }} onRetry={() => resend(item)} />
-          <Button variant="link" onClick={() => back(item)}>
-            {t("chatbar.queueEdit")}
-          </Button>
-        </div>
-      )}
-      {item.failed !== undefined && !item.failure && (
+      {item.failed !== undefined && (
         <div className={s.CHAT_UNSENT} role="alert">
           <span className="min-w-0 truncate">
             {typeof item.failed === "string" ? item.failed : t("chatbar.notArrived")}
           </span>
-          <Button variant="link" onClick={() => resend(item)}>
+          <Button
+            variant="link"
+            onClick={() =>
+              void deliver(model, taskId, tabId, item.text, item.waits === true, {
+                again: item.id,
+                hold: item.hold === true,
+              }).catch(() => {})
+            }
+          >
             {t("chatbar.resend")}
           </Button>
           <Button variant="link" onClick={() => back(item)}>

@@ -5,7 +5,7 @@ import { worktreeGone } from "../lib/optimistic.ts"
 import type { AppModel } from "../model.ts"
 import { createStore, useSelector } from "../store.ts"
 import { draftKey, getDraft, setDraft } from "../terminal/composer/term-drafts.ts"
-import { type StartFailure, startFailureOf } from "../terminal/failure/engine-failure.tsx"
+import { startFailureOf } from "../terminal/failure/engine-failure.tsx"
 import { toast } from "../ui.ts"
 import { liveKey } from "./headless-live.ts"
 import type { Entry } from "./transcript-data.ts"
@@ -22,7 +22,6 @@ export interface Unsent {
   readonly sending?: boolean
   readonly cleared?: boolean
   readonly wakes?: boolean
-  readonly failure?: StartFailure
 }
 
 export interface SendReply {
@@ -206,12 +205,13 @@ export async function deliver(
     ...items.filter((item) => item.id !== id),
     { id, text: prompt, ...(waits ? { waits } : {}), ...(hold ? { hold } : {}), ...(wake ? { wakes: true } : {}) },
   ])
-  const fail = (failed: string, failure?: StartFailure) => {
-    if (!wake) return edit(key, (items) => items.map((item) => (item.id === id ? { ...item, failed, failure } : item)))
+  const fail = (failed: string, notStarted = false) => {
+    if (notStarted) asleep.add(key)
+    else if (!wake) return edit(key, (items) => items.map((item) => (item.id === id ? { ...item, failed } : item)))
     edit(key, (items) => items.filter((item) => item.id !== id))
     const draft = draftKey(taskId, tabId)
     setDraft(draft, [getDraft(draft).trimEnd(), prompt].filter(Boolean).join("\n"))
-    if (failure) void model.refreshTabsNow(taskId)
+    if (notStarted) void model.refreshTabsNow(taskId)
     else toast(failed, "error")
   }
   try {
@@ -247,7 +247,7 @@ export async function deliver(
       edit(key, (items) => items.map((item) => (item.id === id ? { ...item, cleared: true } : item)))
     return res
   } catch (err) {
-    fail(sendError(err), startFailureOf(err))
+    fail(sendError(err), startFailureOf(err) !== undefined)
     throw err
   } finally {
     pending.delete(id)

@@ -107,3 +107,28 @@ test("when the engine cannot start, the text is back in the message box without 
   await deliver(model, "a5", "tab-1", "carry on", false)
   expect(calls.filter((call) => call === "carry on")).toHaveLength(1)
 })
+
+test("a message to a session whose engine died comes back to the box, and the next send starts the engine first", async () => {
+  const calls: string[] = []
+  let up = false
+  const model = {
+    tasks: { get: () => ({ tasks: [{ id: "d1" }], archived: [] }) },
+    tabs: { get: () => ({ d1: [{ id: "tab-1", kind: "engine", engineAlive: up }] }) },
+    selection: { get: () => ({ taskId: "d1", tabId: "tab-1" }) },
+    refreshTabsNow: async () => {},
+    client: {
+      request: async (op: string, args: { prompt?: string }) => {
+        if (op === "term.revive") up = true
+        else if (!up)
+          throw new BridgeRequestError("ENGINE_NOT_RUNNING", "", { failure: { cause: "signIn", engine: "Claude" } })
+        calls.push(args.prompt ?? op)
+        return { delivered: true }
+      },
+    },
+  } as unknown as AppModel
+  await expect(deliver(model, "d1", "tab-1", "carry on", false)).rejects.toThrow()
+  expect(outbox.get()["d1/tab-1"]).toEqual([])
+  expect(getDraft(draftKey("d1", "tab-1"))).toBe("carry on")
+  await deliver(model, "d1", "tab-1", "carry on", false)
+  expect(calls).toEqual(["term.revive", "carry on"])
+})

@@ -408,6 +408,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
               <EngineFailure
                 model={model}
                 failure={failure}
+                elsewhere={remote && engineThere}
                 busy={busy}
                 onRetry={retry ? () => void start(retry.at) : undefined}
               />

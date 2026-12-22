@@ -88,7 +88,11 @@ export interface RoveOps {
   dismissAttention(taskId: string, tabId?: string, deliveryId?: string): Promise<void>
 }
 
-export function tabRows(rows: readonly TaskTabRow[], statuses?: RowStatuses[string]["tabs"]): TabRow[] {
+export function tabRows(
+  rows: readonly TaskTabRow[],
+  statuses?: RowStatuses[string]["tabs"],
+  taskVendor?: string,
+): TabRow[] {
   const nameOf = (vendor: string | null): string | null => (vendor ? engineDisplayName(vendor as VendorId) : null)
   return rows.map((t) => ({
     id: t.id,
@@ -114,16 +118,16 @@ export function tabRows(rows: readonly TaskTabRow[], statuses?: RowStatuses[stri
         : null,
     alive: t.alive,
     engineAlive: t.engineAlive,
-    ...(t.exit ? { exit: { code: t.exit.code, signal: t.exit.signal, ...exitFailure(t) } } : {}),
+    ...(t.exit ? { exit: { code: t.exit.code, signal: t.exit.signal, ...exitFailure(t, taskVendor) } } : {}),
     ...(t.split ? { split: { activeLeafId: t.split.activeLeafId, root: splitView(t.split.root, nameOf) } } : {}),
     ...(t.viewOf ? { viewOf: t.viewOf } : {}),
     ...(statuses?.[t.id] ? { status: statuses[t.id] } : {}),
   }))
 }
 
-function exitFailure(tab: TaskTabRow): { readonly failure?: EngineStartFailure } {
+function exitFailure(tab: TaskTabRow, taskVendor?: string): { readonly failure?: EngineStartFailure } {
   if (tab.kind !== "engine" || !tab.exit?.code) return {}
-  const vendor = (tab.vendor ?? tab.liveVendor ?? DEFAULT_TASK_VENDOR) as VendorId
+  const vendor = (tab.exit.vendor ?? tab.vendor ?? tab.liveVendor ?? taskVendor ?? DEFAULT_TASK_VENDOR) as VendorId
   return { failure: engineStartFailure(vendor, tab.exit.code, tab.exit.tail) }
 }
 
@@ -216,8 +220,10 @@ async function readTabsBatch(
     Promise.all(
       remoteIds.map(async (id): Promise<[string, TabRow[]] | null> => {
         try {
-          const res = await api.verb<{ tabs?: readonly TaskTabRow[] }>("get-task", [flag("task-id", id)])
-          return [id, tabRows(res.tabs ?? [], signals?.rowStatus?.()?.[id]?.tabs)]
+          const res = await api.verb<{ task?: { vendor?: string }; tabs?: readonly TaskTabRow[] }>("get-task", [
+            flag("task-id", id),
+          ])
+          return [id, tabRows(res.tabs ?? [], signals?.rowStatus?.()?.[id]?.tabs, res.task?.vendor)]
         } catch {
           return null
         }
@@ -336,8 +342,10 @@ export function createRoveOps(
         const rows = batch[taskId]
         if (rows) return rows
       }
-      const res = await api.verb<{ tabs?: readonly TaskTabRow[] }>("get-task", [flag("task-id", taskId)])
-      return tabRows(res.tabs ?? [], signals?.rowStatus?.()?.[taskId]?.tabs)
+      const res = await api.verb<{ task?: { vendor?: string }; tabs?: readonly TaskTabRow[] }>("get-task", [
+        flag("task-id", taskId),
+      ])
+      return tabRows(res.tabs ?? [], signals?.rowStatus?.()?.[taskId]?.tabs, res.task?.vendor)
     },
 
     tabsBatch: (taskIds) => readTabsBatch(client, api, signals, taskIds),

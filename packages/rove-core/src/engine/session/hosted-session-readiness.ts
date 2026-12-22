@@ -75,9 +75,13 @@ export async function hostedStartFailure(
   rpc: HostedSessionRpc,
   key: string,
   vendor: VendorId,
+  launchedAt?: number,
 ): Promise<{ readonly reason?: string; readonly failure?: EngineStartFailure }> {
   try {
-    const peek = await rpc.request<PtyPeekResult>("pty.peek", { key })
+    const peek = await rpc.request<PtyPeekResult>("pty.peek", {
+      key,
+      ...(launchedAt ? { sinceOffset: launchedAt } : {}),
+    })
     const raw = Buffer.from(peek.data, "base64").toString("utf8")
     const tail = plainTail(raw)
     const code = engineExitCodeFromTail(tail)
@@ -85,7 +89,7 @@ export async function hostedStartFailure(
       const last = tail.findLast((row) => row.trim().length > 0)?.trim()
       return last ? { reason: last.slice(0, 200) } : {}
     }
-    if (!readPtyExitRecords()[`${key}#engine`])
+    if (launchedAt !== undefined && !readPtyExitRecords()[`${key}#engine`])
       recordEngineExit({ key, vendor, pid: null, at: new Date().toISOString(), tail: raw })
     const failure = engineStartFailure(vendor, code, tail)
     return { failure, reason: startFailureText(failure) }

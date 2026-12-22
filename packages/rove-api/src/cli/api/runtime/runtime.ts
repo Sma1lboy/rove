@@ -61,7 +61,10 @@ async function deliverHostedExactTab(
   })[0]
   return deliverToExactTab(rpc, target.id, tabId, worktree, prompt, {
     engineBin,
-    vendor: target.vendor,
+    vendor: async () => {
+      const row = (await readDaemonTabs(client, target.id).catch(() => undefined))?.tabs.find((tab) => tab.id === tabId)
+      return (row?.kind === "engine" ? row.vendor : undefined) ?? target.vendor
+    },
     maxLiveEngines: persistedMaxLiveEngines(),
     respawnOnlyEvicted: !target.respawn,
     respawn: async () =>

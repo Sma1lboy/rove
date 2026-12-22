@@ -150,7 +150,12 @@ export async function startTaskSessionWithPromptAdapter(
       }
       return {
         started: false,
-        error: await startFailureReason(host.rpc, launch.key, task.vendor ?? DEFAULT_TASK_VENDOR),
+        error: await startFailureReason(
+          host.rpc,
+          launch.key,
+          task.vendor ?? DEFAULT_TASK_VENDOR,
+          (opened.respawned && opened.offset) || 0,
+        ),
         key: launch.key,
       }
     }
@@ -175,8 +180,9 @@ async function startFailureReason(
   rpc: Parameters<typeof hostedStartFailure>[0],
   key: string,
   vendor: VendorId,
+  launchedAt: number,
 ): Promise<string> {
-  const { reason, failure } = await hostedStartFailure(rpc, key, vendor)
+  const { reason, failure } = await hostedStartFailure(rpc, key, vendor, launchedAt)
   if (failure && reason) return reason
   const base = "engine process never started"
   return reason ? `${base}; last session output: ${reason}` : base

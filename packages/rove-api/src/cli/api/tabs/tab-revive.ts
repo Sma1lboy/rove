@@ -201,7 +201,14 @@ export async function reviveTab(
         timeoutMs: ENGINE_START_PROBE_MS,
         intervalMs: ENGINE_START_POLL_MS,
       })
-      const { failure } = up ? {} : await hostedStartFailure(host.rpc, key, target.vendor ?? DEFAULT_TASK_VENDOR)
+      const { failure } = up
+        ? {}
+        : await hostedStartFailure(
+            host.rpc,
+            key,
+            row.vendor ?? target.vendor ?? DEFAULT_TASK_VENDOR,
+            (listed?.restored && listed.totalBytes) || 0,
+          )
       if (failure || (up === null && opts.awaitEngine)) {
         throw sessionFailed(
           target.id,

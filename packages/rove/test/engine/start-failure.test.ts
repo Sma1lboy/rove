@@ -12,6 +12,7 @@ describe("why an engine did not start", () => {
     ["claude", 127, ["zsh:1: no such file or directory: /opt/claude"], "badCommand", undefined],
     ["claude", 1, ["error: unknown option '--x'"], "badCommand", undefined],
     ["codex", 2, ["error: unexpected argument '--x' found", "", "Usage: codex [OPTIONS]"], "badCommand", undefined],
+    ["claude", 1, ["Login expired · Please run /login"], "signIn", "claude auth login"],
     ["claude", 1, ["Not logged in · Please run /login"], "signIn", "claude auth login"],
     ["codex", 1, ["Error: Not logged in. Run `codex login` or set CODEX_API_KEY."], "signIn", "codex login"],
     [
@@ -41,6 +42,12 @@ describe("why an engine did not start", () => {
     expect(failure).toEqual({ cause: "unknown", engine: failure.engine, output: "two\npanic: boom\nat x" })
     expect(startFailureText(failure)).toContain("at x")
     expect(engineStartFailure("claude", 3, [banner(3)])).toEqual({ cause: "unknown", engine: failure.engine })
+  })
+
+  it("does not take a sentence the conversation quoted for the reason", () => {
+    const claude = engineStartFailure("claude", 1, ["The docs say: Please run /login first", banner(1)])
+    const codex = engineStartFailure("codex", 1, ["the banner reads You've hit your usage limit", banner(1)])
+    expect([claude.cause, codex.cause]).toEqual(["unknown", "unknown"])
   })
 
   it("reads only what the last launch printed", () => {

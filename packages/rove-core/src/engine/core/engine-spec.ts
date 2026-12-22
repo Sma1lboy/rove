@@ -74,7 +74,7 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
     loginCommand: "claude auth login",
     updateCommand: "claude update",
     startFailures: {
-      signIn: /^Not logged in\b|^Invalid API key\b|\bPlease run \/login\b/,
+      signIn: /^(Not logged in|Invalid API key|Login expired)\b/,
       outdated: /^It looks like your version of Claude Code \(.*\) needs an update/,
       usageLimit: /^You've hit your [\w ]*limit\b|^Credit balance is too low\b/,
       badCommand: /^error: (unknown option|option .* argument)/,
@@ -133,8 +133,8 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
     installCommand: "npm install -g @openai/codex",
     loginCommand: "codex login",
     startFailures: {
-      signIn: /^(Error: )?Not logged in\b|\bPlease log out and sign in again\b/,
-      usageLimit: /\bYou['’]ve hit your usage limit\b/,
+      signIn: /^(Error: )?(Not logged in\b|Your .*\bPlease log out and sign in again\b)/,
+      usageLimit: /^(Error: )?You['’]ve hit your usage limit\b/,
       badCommand: /^error: (unexpected argument|invalid value|a value is required)/,
     },
     effortLevels: ["low", "medium", "high", "xhigh", "max", "ultra", "persistent"],

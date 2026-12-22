@@ -200,7 +200,7 @@ describe("interrupted turns", () => {
     await inbox.update(key, at, "resumeFailed")
     const later = inbox.snapshot()[0]?.at ?? 0
     expect(later).not.toBe(at)
-    expect(inbox.snapshot()[0]?.interrupted?.resumingAt).toBeUndefined()
+    expect(inbox.snapshot()[0]?.detail?.interrupted?.resumingAt).toBeUndefined()
     expect(await inbox.update(key, later, "resume")).not.toBeNull()
     expect(await inbox.update(key, later, "resume")).toBeNull()
     clock += RESUME_CLAIM_MS

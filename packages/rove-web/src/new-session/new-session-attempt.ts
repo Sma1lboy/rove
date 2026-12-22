@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from "react"
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { draftKey, setDraft } from "../terminal/composer/term-drafts.ts"
+import { draftKey, getDraft, setDraft } from "../terminal/composer/term-drafts.ts"
 import { type StartFailure, startFailureOf } from "../terminal/failure/engine-failure.tsx"
 import { type NewSessionStart, newSession, toast } from "../ui.ts"
 import { ATTACHMENTS_KEY, keepDraft, promptDraft } from "./new-session-draft.ts"
@@ -18,8 +18,15 @@ function startedBy(op: string, args: Args, result: unknown): readonly string[] {
   return Array.isArray(result.taskIds) ? result.taskIds.filter((id) => typeof id === "string") : []
 }
 
+function failedTab(err: BridgeRequestError): string {
+  const { tabId, session } = err.detail ?? {}
+  if (typeof tabId === "string") return tabId
+  return (typeof session === "string" && session.split("::")[1]) || "tab-1"
+}
+
 function resumable(client: BridgeClient, seed?: NewSessionStart) {
   const opened = new Map<string, string>()
+  const dead = new Map<string, string>()
   let uncertain = false
   const request = async <T>(op: string, args: Args = {}): Promise<T> => {
     if (seed && newSession.get() !== seed) throw new Error(t("dialog.cancel"))
@@ -29,7 +36,10 @@ function resumable(client: BridgeClient, seed?: NewSessionStart) {
     try {
       if (taskId) {
         if (op !== "task.spawn" && op !== "tab.new") return { taskId } as T
-        const sent = await client.request<{ delivered: boolean }>("tab.send", { taskId, prompt })
+        const tabId = dead.get(key)
+        if (tabId) await client.request("term.revive", { taskId, tabId, restartExited: true })
+        const at = tabId ? { taskId, tabId } : { taskId }
+        const sent = await client.request<{ delivered: boolean }>("tab.send", { ...at, prompt })
         if (!sent.delivered) throw new BridgeRequestError("BAD_RESULT", t("newSession.uncertain"))
         return (op === "tab.new" ? sent : { taskIds: [taskId] }) as T
       }
@@ -55,13 +65,15 @@ function resumable(client: BridgeClient, seed?: NewSessionStart) {
           [
             "SESSION_FAILED",
             "NOT_DELIVERED",
+            "ENGINE_NOT_RUNNING",
             "ENGINE_LIMIT",
             "ENGINE_ADMISSION_BUSY",
             "ENGINE_ADMISSION_UNAVAILABLE",
           ].includes(err.code)
-        )
+        ) {
           opened.set(key, id)
-        else if (
+          if (startFailureOf(err)) dead.set(key, failedTab(err))
+        } else if (
           ((op === "task.spawn" || op === "tab.new") && typeof id === "string") ||
           ["NOT_CONNECTED", "BAD_RESULT", "PARTIAL_FANOUT"].includes(err.code)
         )
@@ -121,11 +133,13 @@ export function useLeaveOnOpen(
   attachmentsKey: string | undefined = seed.retryOf ? undefined : ATTACHMENTS_KEY,
 ) {
   const typed = useRef<string | null>(null)
+  const withFiles = useRef("")
   const keptAttachments = useRef<string | null>(null)
-  const open = (id: string, prompt: string) => {
+  const open = (id: string, prompt: string, sent = prompt) => {
     const release = model.markOpening(id)
     if (!seed.retryOf) {
       typed.current = prompt
+      withFiles.current = sent
       if (attachmentsKey) {
         try {
           keptAttachments.current = sessionStorage.getItem(attachmentsKey)
@@ -147,7 +161,8 @@ export function useLeaveOnOpen(
         if (typed.current === null) throw err
         const failed = startFailureOf(err) && err instanceof BridgeRequestError ? err.detail?.taskId : undefined
         if (typeof failed === "string") {
-          setDraft(draftKey(failed, "tab-1"), typed.current)
+          const draft = draftKey(failed, failedTab(err as BridgeRequestError))
+          setDraft(draft, [getDraft(draft).trimEnd(), withFiles.current].filter(Boolean).join("\n"))
           void model.refreshTabsNow(failed)
           return
         }

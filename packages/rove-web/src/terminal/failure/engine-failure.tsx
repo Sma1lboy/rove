@@ -37,14 +37,15 @@ export function EngineFailure(props: {
   readonly failure: StartFailure
   readonly at?: { readonly taskId: string; readonly tabId: string }
   readonly busy?: boolean
+  readonly elsewhere?: boolean
   readonly onRetry?: () => void
 }) {
   useLocale()
   const { model, failure, at, busy, onRetry } = props
   const { cause, fix, output } = failure
   const label = cause in FIX_LABEL ? FIX_LABEL[cause as keyof typeof FIX_LABEL] : undefined
-  const elsewhere = useStore(model.remote).some((task) => task.id === at?.taskId)
-  const fixes = label && fix && !elsewhere
+  const far = useStore(model.remote).some((task) => task.id === at?.taskId) || props.elsewhere === true
+  const fixes = label && fix && !far
   return (
     <div
       className="flex min-w-0 flex-col items-start gap-1.5 text-left font-sans text-meta"

@@ -33,7 +33,7 @@ export async function readLocalTabsBatch(
   client: RoveDaemonClient,
   taskIds: readonly string[],
   statuses: RowStatuses | null | undefined,
-  toRows: (rows: readonly TaskTabRow[], status?: RowStatuses[string]["tabs"]) => TabRow[],
+  toRows: (rows: readonly TaskTabRow[], status?: RowStatuses[string]["tabs"], vendor?: string) => TabRow[],
   localTasks?: () => readonly SerializedTask[],
   readState?: () => Record<string, unknown>,
 ): Promise<Record<string, TabRow[]>> {
@@ -117,7 +117,7 @@ export async function readLocalTabsBatch(
     const rawSnap = stateFile[terminalTabsKey(task.id)] as TabsState | undefined
     const snapshot = rawSnap && Array.isArray(rawSnap.tabs) ? rawSnap : undefined
     const joined = joinTaskTabs(snapshot, task.id, visible, exits, liveVendors, engineAlive)
-    out[task.id] = toRows(joined, statuses?.[task.id]?.tabs)
+    out[task.id] = toRows(joined, statuses?.[task.id]?.tabs, task.vendor)
   }
   return out
 }

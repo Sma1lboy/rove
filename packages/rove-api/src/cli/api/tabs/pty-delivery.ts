@@ -21,6 +21,7 @@ import {
   initMarkerSaysFinished,
   repoInitRunning,
 } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
+import { startFailureText } from "@sma1lboy/rove-core/engine/session/start-failure.ts"
 import { worktreeInitMarkerPath } from "@sma1lboy/rove-core/env.ts"
 import { readPersistedTerminalDefaultColors } from "@sma1lboy/rove-core/theme/terminal-colors.ts"
 import { DEFAULT_TASK_VENDOR } from "@sma1lboy/rove-core/types/task.ts"
@@ -101,7 +102,7 @@ export async function deliverOnceInitDone(
 
 async function deliverToExistingEngine(
   rpc: PtyHostRpc,
-  target: { readonly id: string; readonly engineBin?: string },
+  target: { readonly id: string; readonly engineBin?: string; readonly vendor?: VendorId },
   existingKey: string,
   sessions: readonly PtySessionInfo[],
   cwd: string,
@@ -116,10 +117,14 @@ async function deliverToExistingEngine(
   if (presence.kind !== "engine") {
     const waited = await deliverOnceInitDone(rpc, existingKey, target.engineBin, cwd, prompt, snapshot)
     if (waited) return waited
+    const { failure } = await hostedStartFailure(rpc, existingKey, target.vendor ?? DEFAULT_TASK_VENDOR)
     throw new ApiError(
-      `task ${target.id}'s engine tab (${existingKey}) has no live engine process — its engine exited into a plain shell`,
+      failure
+        ? startFailureText(failure)
+        : `task ${target.id}'s engine tab (${existingKey}) has no live engine process — its engine exited into a plain shell`,
       "ENGINE_NOT_RUNNING",
       {
+        ...(failure ? { taskId: target.id, tabId: existingKey.split("::")[1], failure } : {}),
         hint: "start a new conversation for this prompt with `add --no-worktree`",
         nextCommandArgs: ["api", "add", "--parent", target.id, "--no-worktree", "--prompt", prompt],
       },
@@ -136,6 +141,7 @@ async function awaitFreshLaunchOutcome(
   open: Awaited<ReturnType<typeof openAdmittedEngine>>,
   prompt: string,
   disclose: { readonly frozenTabs?: ReturnType<typeof restoredTabsOf> },
+  launchedAt: number,
   snapshot?: PsSnapshot,
 ): Promise<DeliveredPrompt> {
   const started = open.created !== false || open.respawned === true
@@ -191,7 +197,7 @@ async function awaitFreshLaunchOutcome(
       engineReady: false,
       delivered: false,
       reason: ENGINE_NOT_OBSERVED_REASON,
-      ...(await hostedStartFailure(rpc, launch.key, target.vendor ?? DEFAULT_TASK_VENDOR)),
+      ...(await hostedStartFailure(rpc, launch.key, target.vendor ?? DEFAULT_TASK_VENDOR, launchedAt)),
       ...disclose,
     }
   }
@@ -241,6 +247,7 @@ export async function deliverHostedPrompt(
 
   const frozen = restoredTabsOf(sessions, target.id, launch.key)
   const disclose = frozen.length > 0 ? { frozenTabs: frozen } : {}
+  const launchedAt = sessions.find((session) => session.key === launch.key && session.restored)?.totalBytes ?? 0
   const staleCanonical = sessions.find((session) => session.key === launch.key && !session.alive)
   if (staleCanonical && staleCanonical.restored !== true) await rpc.request("pty.kill", { key: launch.key })
 
@@ -260,7 +267,7 @@ export async function deliverHostedPrompt(
     },
   )
   try {
-    return await awaitFreshLaunchOutcome(rpc, target, launch, open, prompt, disclose, opts?.snapshot)
+    return await awaitFreshLaunchOutcome(rpc, target, launch, open, prompt, disclose, launchedAt, opts?.snapshot)
   } finally {
     await rpc.request("pty.detach", { key: launch.key }).catch(() => {})
   }

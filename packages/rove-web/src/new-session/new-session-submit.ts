@@ -181,7 +181,7 @@ export function useSessionSubmit(input: SessionSubmitInput) {
       let created: string | undefined
       let compared: string | undefined
       const launched = (id: string) => showLaunch(model.client, id)
-      const mark = (id: string) => early.open(id, prompt)
+      const mark = (id: string) => early.open(id, prompt, first)
       const picked = list.map((path, i) => ({ repo: fresh[i]?.repo ?? path, baseRef: bases[path] ?? "" }))
       const only = (list.length + clones.length === 1 && !worktree) || plainNow
       const checkout = only ? (picked[0]?.repo ?? clones[0] ?? "") : null

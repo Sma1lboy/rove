@@ -29,13 +29,14 @@ export async function deliverToExactTab(
   opts?: {
     readonly maxLiveEngines?: number
     readonly engineBin?: string
-    readonly vendor?: VendorId
+    readonly vendor?: () => Promise<VendorId | undefined>
     readonly snapshot?: PsSnapshot
     readonly respawn?: () => EngineSessionLaunch | null | Promise<EngineSessionLaunch | null>
     readonly respawnOnlyEvicted?: boolean
   },
 ): Promise<DeliveredPrompt> {
   const key = `${taskId}::${tabId}`
+  const tabVendor = async () => (await opts?.vendor?.()) ?? DEFAULT_TASK_VENDOR
   const { sessions = [] } = await rpc.request<{ sessions?: PtySessionInfo[] }>("pty.list", {})
   const session = sessions.find((s) => s.key === key)
   if (!session?.alive) {
@@ -81,7 +82,7 @@ export async function deliverToExactTab(
           engineReady: false,
           delivered: false,
           reason: ENGINE_NOT_OBSERVED_REASON,
-          ...(await hostedStartFailure(rpc, key, opts.vendor ?? DEFAULT_TASK_VENDOR)),
+          ...(await hostedStartFailure(rpc, key, await tabVendor(), session.totalBytes ?? 0)),
         }
       }
       return await deliverRespawned(rpc, key, prompt, enginePid.vendor)
@@ -98,7 +99,7 @@ export async function deliverToExactTab(
   if (presence.kind !== "engine") {
     const waited = await deliverOnceInitDone(rpc, key, opts?.engineBin, cwd, prompt, opts?.snapshot)
     if (waited) return waited
-    const { failure } = await hostedStartFailure(rpc, key, opts?.vendor ?? DEFAULT_TASK_VENDOR)
+    const { failure } = await hostedStartFailure(rpc, key, await tabVendor())
     throw new ApiError(
       failure
         ? startFailureText(failure)
