@@ -211,8 +211,8 @@ function publishFlow(
   const box = (
     <ConfirmDialog
       title={t("taskops.publishTitle")}
-      body={[t("taskops.publishBody", { branch, host }), ...notes].join("\n\n")}
-      confirmLabel={t("taskops.publishButton")}
+      body={[body, ...notes].join("\n\n")}
+      confirmLabel={t(open ? "taskops.publishOpenButton" : "taskops.publishButton")}
       tone="primary"
       onConfirm={async () => {
         try {
