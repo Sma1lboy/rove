@@ -26,7 +26,11 @@ export function itemGlyph(state: AttentionInboxItem["state"], glyphs: GlyphSet =
 
 export const GATE_ANSWERED_STATE_KEY = "workspace.inbox.state.gateAnswered"
 
-export function itemStateKey(state: AttentionInboxItem["state"]): string {
+export function itemStateKey(
+  state: AttentionInboxItem["state"],
+  detail?: Pick<NonNullable<AttentionInboxItem["detail"]>, "interrupted">,
+): string {
+  if (detail?.interrupted) return "workspace.inbox.state.interrupted"
   if (state === "permission_needed") return "workspace.inbox.state.needsInput"
   if (state === "turn_complete") return "workspace.inbox.state.done"
   if (state === "rate_limited") return "workspace.inbox.state.rateLimited"

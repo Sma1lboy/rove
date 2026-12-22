@@ -1,7 +1,7 @@
 import { basename, dirname } from "node:path"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { BridgeError, optBool, optInt, optStr } from "../../transport/protocol.ts"
-import { absPath, bool, flag, oneOf, optText, taskId, text } from "../args.ts"
+import { absPath, bool, flag, oneOf, optText, tabId, taskId, text } from "../args.ts"
 import type { Args, OpContext, OpSpec, OpTable } from "../types.ts"
 import {
   cloneFolder,
@@ -196,6 +196,12 @@ export const TASK_WRITE_OPS: OpTable = {
   ),
   "task.resumeQuota": write("rpc task.resumeQuota", (a, c) =>
     done(c.api.rpc("task.resumeQuota", { taskId: taskId(a) })),
+  ),
+  "task.resumeInterrupted": write("verb interrupted-resume --task-id --tab|--all", (a, c) =>
+    c.api.verb(
+      "interrupted-resume",
+      a.taskId === undefined ? ["--all"] : [flag("task-id", taskId(a)), flag("tab", tabId(a))],
+    ),
   ),
   "task.archive": write("verb archive|unarchive --task-id [--force] [--promote-children]", archive),
   "task.move": write("rpc task.move", (a, c) =>

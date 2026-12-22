@@ -23,6 +23,11 @@ export const en = {
     resumingQuota: "Resuming…",
     usageLimit: "Usage limit reached",
     dismiss: "Dismiss",
+    interruptedExit: "The engine quit unexpectedly at {time}, before this turn finished",
+    interruptedRestart: "A restart cut this turn off, last active at {time}",
+    interruptedFailed: "Could not continue {count}: {message}",
+    continue: "Continue",
+    continuing: "Continuing…",
     openTask: "Open",
     paneAlert: {
       permission_needed: "Needs input",
@@ -186,6 +191,11 @@ export const zh: typeof en = {
     resumingQuota: "正在继续…",
     usageLimit: "已达到用量上限",
     dismiss: "忽略",
+    interruptedExit: "引擎在 {time} 意外退出，这一轮没做完",
+    interruptedRestart: "重启打断了这一轮，最后活动在 {time}",
+    interruptedFailed: "{count} 个没能继续：{message}",
+    continue: "继续",
+    continuing: "正在继续…",
     openTask: "打开",
     paneAlert: {
       permission_needed: "需要输入",

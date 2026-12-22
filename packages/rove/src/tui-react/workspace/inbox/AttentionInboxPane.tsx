@@ -382,7 +382,7 @@ export function AttentionInboxPane(props: {
                 handoff={routine || gate ? null : handoff(task)}
                 badge={{
                   glyph: gate?.undelivered ? glyphs.done : itemGlyph(item.state, glyphs),
-                  label: t(gate?.undelivered ? GATE_ANSWERED_STATE_KEY : itemStateKey(item.state)),
+                  label: t(gate?.undelivered ? GATE_ANSWERED_STATE_KEY : itemStateKey(item.state, item.detail)),
                   color: itemColor(item.state, theme),
                 }}
                 age={`${item.unread ? "• " : ""}${relativeAge(item.at, now)}`}

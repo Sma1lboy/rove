@@ -174,6 +174,8 @@ export const TERM_SNAPSHOT =
 export const termNotice = (error: boolean): string =>
   `absolute right-2.5 bottom-2.5 z-5 flex max-w-[calc(100%-20px)] flex-wrap items-center gap-x-3 gap-y-1 rounded-sm border-hairline border-border bg-secondary px-2.5 py-1.25 font-sans text-meta ${FONT_RESET} ${error ? "text-destructive" : "text-muted-foreground"} [&_.link:disabled]:pointer-events-none [&_.link:disabled]:opacity-60 [&_button]:whitespace-nowrap`
 
+export const INTERRUPTED_NOTICE = `flex flex-wrap items-center gap-x-3 gap-y-1 rounded-sm border-hairline border-border bg-secondary px-2.5 py-1.25 font-sans text-meta ${FONT_RESET} text-muted-foreground [&_button]:whitespace-nowrap`
+
 export const STATUS_BAR = `col-span-full touch:[&_.link]:after:inset-[-2px_-6px_-4px] flex min-w-0 items-center gap-2 [border-top:var(--hairline)_solid_var(--line)] bg-card px-3 py-1 font-sans text-meta ${FONT_RESET} whitespace-nowrap text-muted-foreground`
 export const connDot = (retrying: boolean): string =>
   `size-1.5 rounded-full ${retrying ? "bg-warning" : "bg-subtle-foreground"}`

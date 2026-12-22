@@ -210,6 +210,12 @@ export interface AttentionRow {
   readonly deliveryId?: string
   readonly automationId?: string
   readonly gateId?: string
+  readonly interrupted?: {
+    readonly reason: "engine_exit" | "restart"
+    readonly startedAt: number
+    readonly stoppedAt: number
+    readonly resumingAt?: number
+  }
 }
 
 export interface GateRow {

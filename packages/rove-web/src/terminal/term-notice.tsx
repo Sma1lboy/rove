@@ -2,6 +2,7 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { LINK } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
+import { useInterrupted } from "../inbox/interrupted.ts"
 import { clock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { openSettings } from "../shell/open-actions.ts"
@@ -52,7 +53,10 @@ export function TermNotice(props: {
   const lostEngine = notice.kind === "none" ? engineExit : null
   const limited = notice.kind === "none" && !lostEngine && props.usageLimit === true && !revive.error
   const [resuming, setResuming] = useState(false)
+  const interrupted = useInterrupted(model, taskId, tabId ?? null)
   if (notice.kind === "none" && !lostEngine && !limited) return null
+  // The notice above the composer already says why this stopped and offers the way on.
+  if (interrupted && notice.kind !== "failed" && !revive.error) return null
   const resumeAt = limited
     ? model.tasks.get()?.attention.find((row) => row.taskId === taskId && row.state === "rate_limited")?.resumeAt
     : undefined

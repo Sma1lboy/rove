@@ -71,6 +71,16 @@ describe("task.resumeQuota", () => {
   })
 })
 
+describe("task.resumeInterrupted", () => {
+  test("continues one tab, or everything when no session is named", async () => {
+    const one = await run("task.resumeInterrupted", { taskId: T, tabId: "tab-2" })
+    expect(one.calls).toEqual([{ verb: "interrupted-resume", argv: [`--task-id=${T}`, "--tab=tab-2"] }])
+    const all = await run("task.resumeInterrupted", {})
+    expect(all.calls).toEqual([{ verb: "interrupted-resume", argv: ["--all"] }])
+    await refused("task.resumeInterrupted", { taskId: T })
+  })
+})
+
 describe("a background start returns at once with a launch the daemon runs", () => {
   test("a new sandbox records the add with its flags, the prompt apart, and creates nothing now", async () => {
     const { calls, result } = await run(
