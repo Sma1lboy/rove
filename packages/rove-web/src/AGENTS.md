@@ -76,8 +76,8 @@ When adding or changing anything in the chat transcript or composer, pick from t
 
 | Element | Use | Rule |
 | --- | --- | --- |
-| Page frame and head | `<Page title note tools primary>` (`ui/shell/page-frame.tsx`) | The title is the sidebar's name for the page. One muted line under it at most. The page's main action is `primary`: top right on desktop, the bottom bar on a phone. Switches and secondary buttons go in `tools`. `fill` for a page that scrolls inside itself, `wide` for a board |
-| Nothing here | `<PageEmpty action>` for a page or a tab of one; `HINT` / `PLACEHOLDER_LINE` inside a panel, menu or dialog | One sentence, and the action that fills the page when there is one |
+| Page frame and head | `<Page title note tools primary>`, `<PageTabs>` (`ui/shell/page-frame.tsx`) | The title is the sidebar's name for the page. One muted line under it at most. The page's main action is `primary`: top right on desktop, the bottom bar on a phone. Switches and secondary buttons go in `tools`. `fill` for a page that scrolls inside itself, `wide` for a board |
+| Nothing here | `<PageEmpty action>` for a page or a tab of one; `HINT` / `PLACEHOLDER_LINE` inside a panel, menu or dialog | One sentence, and an action only when the page head has no button for it |
 | A read failed | `<SectionPending failed error onRetry>` | Same line and Retry everywhere, also above values that are still shown |
 | An action failed | `<ErrorLine>` | Never a hand-coloured `text-error` paragraph |
 | List row | `pgRowClass`, `PG_ROW_*`, group label `PG_GROUP_LABEL` | Row actions are icon buttons with `aria-label` and `title`, in `pgRowActionsClass` |

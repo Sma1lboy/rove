@@ -233,12 +233,10 @@ export function RoutinesView({ model }: { model: AppModel }) {
       {reply === null ? (
         <SectionPending failed={routines.failed} error={routines.error} rows={6} row="h-11" onRetry={routines.reload} />
       ) : listed.length === 0 ? (
-        <PageEmpty action={{ label: t("pages.newRoutine"), onClick: () => void createRoutine() }}>
-          {auto.empty}
-        </PageEmpty>
+        <PageEmpty>{auto.empty}</PageEmpty>
       ) : phone ? (
         <Stale stale={routines.stale}>
-          <div className="mb-2">{modePicker}</div>
+          <div className="mb-2 grid">{modePicker}</div>
           {none}
           <RoutinesPhoneList
             sections={sections}

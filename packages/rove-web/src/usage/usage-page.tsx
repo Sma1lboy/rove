@@ -1,7 +1,5 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
-import { TOOLBAR_HEIGHT } from "@sma1lboy/rove-ui/recipes.ts"
 import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
-import { Tabs } from "@sma1lboy/rove-ui/tabs.tsx"
 import { type CSSProperties, type ReactNode, useCallback, useMemo, useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
@@ -40,7 +38,7 @@ import {
   USG_TOTAL,
   USG_USD,
 } from "../ui/pages/usage.ts"
-import { Page } from "../ui/shell/page-frame.tsx"
+import { Page, PageTabs } from "../ui/shell/page-frame.tsx"
 
 import {
   EMPTY,
@@ -419,9 +417,7 @@ export function UsageView({ model }: { model: AppModel }) {
       rootRef={root}
       onKeyDown={closePageOnKey}
       tools={
-        <Tabs
-          boxed
-          className={TOOLBAR_HEIGHT}
+        <PageTabs
           label={t("usage.view")}
           value={view}
           onChange={setView}

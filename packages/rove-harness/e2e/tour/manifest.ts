@@ -36,7 +36,7 @@ export interface Entry {
   readonly theme?: true
 }
 
-const open = (title: string): Step[] => [{ click: title }, { wait: { css: ".xterm-screen" } }]
+const open = (title: string): Step[] => [{ click: title }, { wait: { css: ".term-host canvas" } }]
 const settings = (section: string, extra: Step[] = []): Step[] => [
   { click: { t: "rail.settings" } },
   { click: { css: `[data-section="${section}"]` } },
@@ -57,7 +57,7 @@ const phonePage: Readonly<Record<string, readonly Step[]>> = {
   connectors: extension("Connectors"),
   mods: extension("Mods"),
   more: [{ click: { t: "rail.tabs.more" } }],
-  worktrees: railKey("w"),
+  worktrees: railKey("x"),
   update: railKey("u"),
   usage: [...railKey("Control+a", "/"), { wait: { css: ".palette input" } }, { type: "usage" }, { click: { css: ".palette [role=option], .palette button" } }],
 }
@@ -66,7 +66,7 @@ const phoneSettings = (section: string): Step[] => [
   { click: { t: "rail.settings" } },
   { click: { css: `[data-section="${section}"]` } },
 ]
-const shellFor = (title: string): Step[] => [...open(title), { click: { css: ".xterm" } }]
+const shellFor = (title: string): Step[] => [...open(title), { click: { css: ".term-host" } }]
 
 const themed = (id: string, caption: string, title?: string, more: Partial<Entry> = {}): Entry => ({
   id: `theme-${id}`,
@@ -201,7 +201,7 @@ export const MANIFEST: readonly Entry[] = [
   { id: "rail-folded", caption: "Sidebar folded", steps: [...open("Fix login redirect loop"), { click: { label: "Fold the task list" } }] },
 
   { id: "inbox", caption: "Inbox", on: ["desktop", "phone"], variants: true, steps: [{ click: { t: "rail.inbox" } }] },
-  { id: "inbox-reply", caption: "Inbox: replying to a task", steps: [{ click: { t: "rail.inbox" } }, { hover: "Add rate limiting to /auth" }, { click: { css: "[role=dialog] [aria-expanded=false]" } }] },
+  { id: "inbox-reply", caption: "Inbox: replying to a task", steps: [{ click: { t: "rail.inbox" } }, { click: { css: '[role=dialog] [aria-label="Reply"]' } }] },
 
   { id: "routines", caption: "Routines", on: ["desktop", "phone"], variants: true, steps: [{ click: "Routines" }], phoneSteps: extension("Routines") },
   { id: "routine-ok", caption: "Routines: a passing routine", steps: [{ click: "Routines" }, { click: "Weekly dependency audit" }] },
@@ -223,8 +223,8 @@ export const MANIFEST: readonly Entry[] = [
   { id: "new-task-model-menu", caption: "New session: model menu", steps: [...composer, chip("model")] },
   { id: "new-task-in-project", caption: "New session from a project's +", steps: [{ click: { css: 'button[title="New session"]' } }] },
   { id: "new-task-project", caption: "New session with a project picked", on: ["desktop", "phone"], steps: inProject, phoneSteps: [...phoneComposer, ...pickProject] },
-  { id: "new-task-more-menu", caption: "New session: more options", steps: [...inProject, chip("more")] },
-  { id: "new-task-later", caption: "New session: start later", steps: [...inProject, chip("more"), { click: { t: "newSession.later" } }] },
+  { id: "new-task-more-menu", caption: "New session: more options", steps: [...inProject, { click: { css: "textarea" } }, { type: "Add a health check" }, chip("more")] },
+  { id: "new-task-later", caption: "New session: start later", steps: [...inProject, { click: { css: "textarea" } }, { type: "Add a health check" }, chip("more"), { click: { t: "newSession.later" } }] },
   { id: "new-task-branch-menu", caption: "New session: base branch", steps: [...inProject, chip("branch")] },
   { id: "new-task-worktree-off", caption: "New session: worktree off", steps: [...inProject, { click: { t: "newSession.worktreeOn" } }] },
   {
@@ -235,7 +235,7 @@ export const MANIFEST: readonly Entry[] = [
 
   { id: "page-worktrees", caption: "Worktrees", on: ["desktop", "phone"], variants: true, storage: page("worktrees"), phoneSteps: phonePage.worktrees },
   { id: "page-usage", caption: "Usage", on: ["desktop", "phone"], variants: true, storage: page("usage"), phoneSteps: phonePage.usage },
-  { id: "page-sessions", caption: "Sessions of a project (its name in the sidebar)", on: ["desktop", "phone"], variants: true, steps: [{ click: "acme-api" }] },
+  { id: "page-sessions", caption: "Sessions of a project (its name in the sidebar)", variants: true, steps: [{ click: "acme-api" }] },
   { id: "page-sessions-archived", caption: "Sessions: archived", steps: [{ click: "acme-api" }, { click: "Archived" }] },
   { id: "page-bots", caption: "Bots", on: ["desktop", "phone"], variants: true, storage: page("bots"), phoneSteps: phonePage.bots },
   { id: "page-mods", caption: "Mods", on: ["desktop", "phone"], variants: true, storage: page("mods"), phoneSteps: phonePage.mods },
@@ -251,7 +251,7 @@ export const MANIFEST: readonly Entry[] = [
   { id: "help-keys", caption: "Keybindings help (F1)", steps: railKey("F1") },
 
   { id: "row-menu", caption: "Task row menu", steps: rowMenu("Fix login redirect loop") },
-  { id: "row-menu-status", caption: "Row menu › Set status", steps: rowMenu("Fix login redirect loop", { hover: "Set status" }) },
+  { id: "row-menu-status", caption: "Row menu › Set status", steps: rowMenu("Fix login redirect loop", { hover: "More" }, { hover: "Set status" }) },
   { id: "row-menu-copy", caption: "Row menu › Copy", steps: rowMenu("Fix login redirect loop", { hover: "Copy" }) },
   { id: "row-menu-more", caption: "Row menu › More", steps: rowMenu("Fix login redirect loop", { hover: "More" }) },
   { id: "rename", caption: "Rename a task", steps: rowMenu("Fix login redirect loop", { click: "Rename" }) },

@@ -2,7 +2,7 @@ import { relativeAge } from "@sma1lboy/rove-core/lib/pure/display/relative-time.
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useMemo, useRef, useState } from "react"
 
-import { deviceHint } from "../keys/key-hints.ts"
+import { touchHint } from "../keys/key-hints.ts"
 import { lastReply, recall, remember, replyAge, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import {
@@ -239,7 +239,7 @@ function IssueList({ model }: { model: AppModel }) {
       {error || items === null ? (
         <SectionPending
           failed={error !== null}
-          error={error ? deviceHint(hint(error)) : ""}
+          error={error ? touchHint(hint(error)) : ""}
           rows={6}
           row="h-11"
           onRetry={() => {

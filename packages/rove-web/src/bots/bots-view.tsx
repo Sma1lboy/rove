@@ -1,9 +1,8 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { CardHead } from "@sma1lboy/rove-ui/card-head.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
-import { EASE_COLORS, TOOLBAR_HEIGHT } from "@sma1lboy/rove-ui/recipes.ts"
+import { EASE_COLORS } from "@sma1lboy/rove-ui/recipes.ts"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
-import { Tabs } from "@sma1lboy/rove-ui/tabs.tsx"
 import { type ReactNode, useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "../bot-avatar.tsx"
@@ -22,7 +21,7 @@ import { BOT_AVATAR, BOT_AVATAR_ROW, BOT_ROW_TEXT } from "../ui/chat/bot.ts"
 import { Pending, SectionPending } from "../ui/controls/stale.tsx"
 import { ToolbarSearch } from "../ui/controls/toolbar-search.tsx"
 import { bentoCardClass } from "../ui/pages/settings.ts"
-import { Page, PageEmpty } from "../ui/shell/page-frame.tsx"
+import { Page, PageEmpty, PageTabs } from "../ui/shell/page-frame.tsx"
 import { PG_ACTIONS, PG_TOOLBAR } from "../ui/shell/page.ts"
 import { botDetails, botDirectory } from "./bot-directory.ts"
 import { GroupChat } from "./bot-group-chat.tsx"
@@ -135,7 +134,7 @@ function GroupRows({ model, term, open }: { model: AppModel; term: string; open:
   )
   if (!groups.length)
     return (
-      <PageEmpty action={term ? undefined : { label: t("bots.newGroup"), onClick: () => newGroup(model) }}>
+      <PageEmpty>
         {t(term ? "bots.noGroupMatch" : tasks.filter(canGroup).length >= 2 ? "bots.noGroups" : "bots.needAnother")}
       </PageEmpty>
     )
@@ -258,9 +257,7 @@ export function BotsView({ model }: { model: AppModel }) {
       ) : (
         <>
           <div data-align-controls className={PG_TOOLBAR}>
-            <Tabs
-              className={TOOLBAR_HEIGHT}
-              boxed
+            <PageTabs
               tabs={[
                 { id: "visible", label: `${t("bots.visible")} ${visible}` },
                 ...(narrow && !hidden && tab !== "hidden"

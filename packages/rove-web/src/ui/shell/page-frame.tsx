@@ -1,7 +1,9 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import type { PhoneAction } from "@sma1lboy/rove-ui/phone.tsx"
-import type { KeyboardEvent, ReactNode, Ref } from "react"
+import { TOOLBAR_HEIGHT } from "@sma1lboy/rove-ui/recipes.ts"
+import { Tabs } from "@sma1lboy/rove-ui/tabs.tsx"
+import type { ComponentProps, KeyboardEvent, ReactNode, Ref } from "react"
 import { useNarrow } from "../../shell/layout.ts"
 import { PhonePage } from "../phone/phone.tsx"
 import {
@@ -97,4 +99,11 @@ export function PageEmpty(props: {
       {props.action && <Button onClick={props.action.onClick}>{props.action.label}</Button>}
     </div>
   )
+}
+
+export function PageTabs<Id extends string>(
+  props: Pick<ComponentProps<typeof Tabs<Id>>, "tabs" | "value" | "onChange" | "label">,
+) {
+  const phone = useNarrow()
+  return <Tabs {...props} boxed={!phone} full={phone} className={phone ? "" : TOOLBAR_HEIGHT} />
 }

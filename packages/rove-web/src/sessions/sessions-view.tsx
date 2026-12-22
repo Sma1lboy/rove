@@ -3,9 +3,7 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Checkbox } from "@sma1lboy/rove-ui/check-row.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
-import { TOOLBAR_HEIGHT } from "@sma1lboy/rove-ui/recipes.ts"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
-import { Tabs } from "@sma1lboy/rove-ui/tabs.tsx"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { botLine, isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
@@ -22,7 +20,7 @@ import { SessionRecap } from "../transcript/session-recap-view.tsx"
 import { openMenu, page, sessionsRepo, tuckRare } from "../ui.ts"
 import { Pending } from "../ui/controls/stale.tsx"
 import { ToolbarSearch } from "../ui/controls/toolbar-search.tsx"
-import { Page, PageEmpty } from "../ui/shell/page-frame.tsx"
+import { Page, PageEmpty, PageTabs } from "../ui/shell/page-frame.tsx"
 import {
   PG_LIST,
   PG_ROW_LINE,
@@ -160,9 +158,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
       fill={!!picked}
     >
       <div data-align-controls className={PG_TOOLBAR}>
-        <Tabs
-          className={TOOLBAR_HEIGHT}
-          boxed
+        <PageTabs
           tabs={[
             { id: "active", label: `${t("sessions.active")} ${active.length}` },
             { id: "archived", label: `${t("sessions.archived")} ${archived.length}` },
