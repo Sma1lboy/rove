@@ -243,8 +243,7 @@ export class AppModel {
   }
 
   selectWhenListed(taskId: string): void {
-    const it = (task: TaskRow) => task.id === taskId
-    if (this.tasks.get()?.tasks.some(it) || this.remote.get().some(it)) this.select(taskId)
+    if ([...(this.tasks.get()?.tasks ?? []), ...this.remote.get()].some((t) => t.id === taskId)) this.select(taskId)
     else this.pendingSelect = taskId
   }
 
