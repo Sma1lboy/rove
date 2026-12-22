@@ -1,14 +1,6 @@
 import { createHash } from "node:crypto"
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs"
+import { cpSync, existsSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { relayHeadersFile } from "rove-bridge/web-static"
 import { build } from "vite"
 import { relayClientUrl } from "./relay-client-urls.ts"
 
@@ -62,11 +54,12 @@ const csp = [
   `script-src 'sha256-${hash}' blob:`,
   "style-src 'unsafe-inline'",
   "font-src blob: data:",
-  "img-src data: blob:",
+  "img-src 'self' data: blob:",
+  "manifest-src 'self'",
   "media-src data: blob:",
   "connect-src 'self' ws: wss:",
   "worker-src 'self'",
-  "frame-src 'self' https:",
+  "frame-src 'self' https: blob:",
   "base-uri 'none'",
   "form-action 'none'",
 ].join("; ")
@@ -121,6 +114,9 @@ const html = `<!doctype html>
     <meta name="referrer" content="no-referrer" />
     <meta http-equiv="Content-Security-Policy" content="${csp}" />
     <title>rove</title>
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <style>${css}</style>
   </head>
   <body>
@@ -129,9 +125,9 @@ const html = `<!doctype html>
   </body>
 </html>
 `
-mkdirSync(`${out}/relay`, { recursive: true })
+cpSync("public", `${out}/relay`, { recursive: true })
 writeFileSync(`${out}/relay/index.html`, html)
-if (existsSync("public/sw.js")) copyFileSync("public/sw.js", `${out}/relay/sw.js`)
+writeFileSync(`${out}/relay/_headers`, relayHeadersFile())
 if (staged) {
   const old = `${staged}-old`
   rmSync(old, { recursive: true, force: true })

@@ -33,6 +33,9 @@ svg { display: block; width: 100%; height: 96px; overflow: visible; }
 <script>
 "use strict"
 const root = document.getElementById("root")
+const sandboxed = self.origin === "null"
+const served = location.origin
+const fromParent = (event) => event.source === parent && (served === "null" || event.origin === served)
 const TAGS = ["rove-title", "rove-row", "rove-slider", "rove-select", "rove-value", "rove-chart"]
 const inputs = new Map()
 const outputs = new Map()
@@ -211,13 +214,13 @@ function render(html, done) {
 
 addEventListener("message", (event) => {
   const data = event.data
-  if (event.source !== parent || !data || data.rove !== "widget") return
+  if (!sandboxed || !fromParent(event) || !data || data.rove !== "widget") return
   for (const [key, value] of Object.entries(data.theme ?? {})) document.documentElement.style.setProperty(`--${key}`, String(value))
   document.documentElement.style.colorScheme = data.scheme === "dark" ? "dark" : "light"
   render(String(data.html ?? ""), data.done === true)
 })
 new ResizeObserver(report).observe(root)
-parent.postMessage({ rove: "widget", ready: true }, "*")
+if (sandboxed) parent.postMessage({ rove: "widget", ready: true }, "*")
 </script>
 </body>
 </html>

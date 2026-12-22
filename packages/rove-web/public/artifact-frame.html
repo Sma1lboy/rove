@@ -176,6 +176,9 @@ const GUARD = document.getElementById("guard").textContent
 const GUARD_HASH = "sha256-CIvdYg49jm2yZJBBy458ts5tPvtEEBWxJxcnxKOGIbk="
 const POLICY = `script-src '${GUARD_HASH}' 'unsafe-eval' blob:; require-trusted-types-for 'script'; trusted-types default`
 let inner = null
+const sandboxed = self.origin === "null"
+const served = location.origin
+const fromParent = (event) => event.source === parent && (served === "null" || event.origin === served)
 
 function show({ html, scroll, scheme }) {
   document.documentElement.style.colorScheme = scheme === "dark" ? "dark" : "light"
@@ -202,11 +205,11 @@ function pass({ scroll, blocked, refused }) {
 
 addEventListener("message", (event) => {
   const data = event.data
-  if (!data || data.rove !== "page" || self.origin !== "null") return
-  if (event.source === parent) show(data)
+  if (!data || data.rove !== "page" || !sandboxed) return
+  if (fromParent(event)) show(data)
   else if (inner && event.source === inner.contentWindow) pass(data)
 })
-if (self.origin === "null") parent.postMessage({ rove: "page", ready: true }, "*")
+if (sandboxed) parent.postMessage({ rove: "page", ready: true }, "*")
 </script>
 </body>
 </html>

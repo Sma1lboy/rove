@@ -9,6 +9,7 @@ import type { AppModel } from "../model.ts"
 import { fill } from "../mods/pages-kit.ts"
 import { MarkdownView } from "../transcript/markdown-view.tsx"
 import { Pending } from "../ui/controls/stale.tsx"
+import { ARTIFACT_NOTE } from "../ui/shell/panel.ts"
 import { ArtifactNotesBar } from "./artifact-notes-bar.tsx"
 import { readArtifactScroll, writeArtifactScroll } from "./artifact-scroll.ts"
 import { type ArtifactKind, blobType, bytesOf, textOf } from "./artifact.ts"
@@ -187,16 +188,7 @@ function ArtifactBody({
     )
   }
   if (!url) return null
-  if (kind === "pdf") {
-    return (
-      <div className="flex min-h-0 flex-1 flex-col">
-        <a className={`${LINK} px-3 py-1 font-mono text-meta`} href={url} target="_blank" rel="noreferrer noopener">
-          {t("artifact.open")}
-        </a>
-        <iframe title={path} src={url} className="min-h-0 w-full flex-1 border-none" />
-      </div>
-    )
-  }
+  if (kind === "pdf") return <PdfView path={path} url={url} />
   return (
     <div
       ref={scroller}
@@ -204,6 +196,29 @@ function ArtifactBody({
       onScroll={(e) => writeArtifactScroll(scrollKey, e.currentTarget.scrollTop)}
     >
       <img src={url} alt={path} className="max-w-full" />
+    </div>
+  )
+}
+
+function PdfView({ path, url }: { path: string; url: string }) {
+  const [blocked, setBlocked] = useState(navigator.pdfViewerEnabled === false)
+  useEffect(() => {
+    const onBlocked = (event: SecurityPolicyViolationEvent) => {
+      if (event.effectiveDirective === "frame-src" && event.blockedURI.startsWith("blob")) setBlocked(true)
+    }
+    document.addEventListener("securitypolicyviolation", onBlocked)
+    return () => document.removeEventListener("securitypolicyviolation", onBlocked)
+  }, [])
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <a className={`${LINK} px-3 py-1 font-mono text-meta`} href={url} target="_blank" rel="noreferrer noopener">
+        {t("artifact.open")}
+      </a>
+      {blocked ? (
+        <p className={ARTIFACT_NOTE}>{t("artifact.pdfElsewhere")}</p>
+      ) : (
+        <iframe title={path} src={url} className="min-h-0 w-full flex-1 border-none" />
+      )}
     </div>
   )
 }

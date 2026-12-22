@@ -9,7 +9,8 @@
     ".": "./src/index.ts",
     "./protocol": "./src/transport/protocol.ts",
     "./tasks-patch": "./src/feeds/tasks-patch.ts",
-    "./terminal": "./src/feeds/terminal.ts"
+    "./terminal": "./src/feeds/terminal.ts",
+    "./web-static": "./src/transport/web-static.ts"
   },
   "scripts": {
     "dev": "bun run src/dev.ts",

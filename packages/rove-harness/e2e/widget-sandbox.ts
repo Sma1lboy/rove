@@ -1,8 +1,11 @@
 import { resolve } from "node:path"
-import { chromium } from "@playwright/test"
+import { chromium, webkit } from "@playwright/test"
+import { bareFrame, checklist, refusesStrangers, relayedFrame } from "./frame-strangers.ts"
 import { serveWebFile } from "../../rove-bridge/src/transport/web-static.ts"
 
 const ROOT = resolve(import.meta.dirname, "../../rove-web/public")
+const FRAMES_FROM = process.env.ROVE_FRAMES_FROM
+const WEBKIT = process.argv.includes("webkit")
 const STEP_MS = 8_000
 const hits: string[] = []
 
@@ -11,7 +14,8 @@ document.cookie = "session=secret; path=/"
 localStorage.setItem("token", "secret")
 window.said = []
 addEventListener("message", (e) => window.said.push(e.data))
-window.mount = (html) => new Promise((done) => {
+window.mount = (html) => new Promise((done, fail) => {
+  setTimeout(() => fail(new Error("the widget frame never said it was ready")), 8000)
   const frame = document.createElement("iframe")
   frame.setAttribute("sandbox", "allow-scripts")
   frame.src = "/widget-frame.html"
@@ -59,18 +63,16 @@ const server = Bun.serve({
       hits.push(url.search)
       return new Response("leaked", { headers: { "Access-Control-Allow-Origin": "*" } })
     }
+    if (FRAMES_FROM && url.pathname.startsWith("/widget-frame")) return relayedFrame(FRAMES_FROM, url.pathname)
     if (url.pathname === "/host") return new Response(HOST, { headers: { "Content-Type": "text/html" } })
-    return (await serveWebFile({ root: ROOT }, req)) ?? new Response("no", { status: 404 })
+    return bareFrame(url.pathname) ?? (await serveWebFile({ root: ROOT }, req)) ?? new Response("no", { status: 404 })
   },
 })
 const base = `http://127.0.0.1:${server.port}`
-const failures: string[] = []
-const expect = (ok: boolean, what: string): void => {
-  console.log(`${ok ? "ok  " : "FAIL"} ${what}`)
-  if (!ok) failures.push(what)
-}
+const away = `http://localhost:${server.port}`
+const { failures, expect } = checklist("widget sandbox")
 
-const browser = await chromium.launch()
+const browser = await (WEBKIT ? webkit : chromium).launch()
 try {
   const page = await browser.newPage()
   page.setDefaultTimeout(STEP_MS)
@@ -87,7 +89,7 @@ try {
   }
   expect((await frame.locator("#root").locator("img, a, iframe, link, form, meta, script, [onclick], [style]").count()) === 0, "tags and attributes outside the building blocks are dropped")
 
-  const inside = page.frames().find((f) => f.url().endsWith("/widget-frame.html"))
+  const inside = page.frames().find((f) => f.url().includes("/widget-frame"))
   const reach = await inside?.evaluate(async () => {
     const out: Record<string, string> = {}
     const attempt = async (name: string, fn: () => unknown): Promise<void> => {
@@ -126,6 +128,7 @@ try {
   const direct = await browser.newPage()
   await direct.goto(`${base}/widget-frame.html`)
   expect((await direct.evaluate(() => origin)) === "null", "opened by itself, the frame is still sandboxed")
+  await refusesStrangers(browser, "widget", { rove: "widget", html: "<rove-title>PLANTED</rove-title>", done: true }, base, away, expect)
 } finally {
   await browser.close()
   server.stop(true)

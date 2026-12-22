@@ -85,6 +85,8 @@ npx wrangler login && npx wrangler deploy
 rove --web --preset relay --relay-server https://your-worker.your-account.workers.dev
 ```
 
+`--relay-shell` writes the page, its icons, the frames that widget cards and HTML previews run in, and a `_headers` file with their security headers. A host other than Cloudflare needs those headers set by hand. After a Rove update that changes the page, run `--relay-shell` and `wrangler deploy` again.
+
 Run `rove --web --rotate-relay` to mint a new pairing code and disconnect every relayed browser.
 
 Hosted relay limits: 60 connections/min per IP, 8 browsers per pairing, and 2 GB relayed per pairing per UTC day. The relay cannot read content, but it can drop or delay traffic and observe sizes and timing.

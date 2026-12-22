@@ -66,7 +66,7 @@ const BRIDGE_USAGE = `usage: rove-bridge [--preset tailscale|cf|relay] [--host <
                        your own relay-kit Worker; the browser reaches this machine through it.
                        The bearer token still applies.
   --rotate-relay       mint a new relay pairing code, unpairing every relay browser
-  --relay-shell <dir>  write the page the relay Worker serves (index.html), then exit
+  --relay-shell <dir>  write the files the relay Worker serves, then exit
   --port <n>           TCP port (default ${DEFAULT_BRIDGE_PORT})
   --rotate-token       mint a new pairing token, revoking every paired phone
   --no-qr              print the pairing URL without a QR code
