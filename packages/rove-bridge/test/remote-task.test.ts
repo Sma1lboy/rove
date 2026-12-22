@@ -127,4 +127,54 @@ describe("verbs for a task on another machine", () => {
     })
     await expect(api.verb("worktree-files", ["--task-id=far"])).rejects.toMatchObject({ code: "NO_WORKTREE" })
   })
+
+  test("a verb the other Rove does not know is reported as too old", async () => {
+    const api = createBridgeApi(client, {
+      machineOf: () => "mac",
+      forward: async () => ({ apiVersion: 1, ok: false, error: { code: "UNKNOWN_VERB", message: "no" } }) as never,
+    })
+    await expect(api.verb("archive", ["--task-id=far"])).rejects.toMatchObject({
+      code: "MACHINE_VERSION_SKEW",
+      detail: { machine: "mac" },
+    })
+  })
+})
+
+describe("daemon requests for a session on another machine", () => {
+  const setup = () => {
+    const here: string[] = []
+    const there: string[] = []
+    const client = {
+      request: async (name: string, payload: { taskId?: string }) => {
+        here.push(`${name}:${payload?.taskId ?? ""}`)
+        if (name === "task.get") throw Object.assign(new Error("task not found"), { code: "TASK_NOT_FOUND" })
+        return {}
+      },
+    } as never
+    const api = createBridgeApi(client, {
+      machineOf: (id) => (id === "far" ? "mac" : undefined),
+      forward: async () => ({}) as never,
+      request: async (alias, name) => {
+        there.push(`${alias}:${name}`)
+        return {}
+      },
+      localTasks: () => [{ id: "near" }] as never,
+    })
+    return { api, here, there }
+  }
+
+  test("go to the machine the session is on, once", async () => {
+    const { api, here, there } = setup()
+    await api.rpc("pr.merge", { taskId: "far" })
+    await api.rpc("pr.merge", { taskId: "near" })
+    expect(there).toEqual(["mac:pr.merge"])
+    expect(here).toEqual(["pr.merge:near"])
+  })
+
+  test("a session nobody knows is an error, never run here", async () => {
+    const { api, here } = setup()
+    await expect(api.rpc("pr.merge", { taskId: "lost" })).rejects.toMatchObject({ code: "TASK_NOT_FOUND" })
+    await expect(api.rpc("pr.merge", {})).rejects.toMatchObject({ code: "BAD_ARGS" })
+    expect(here).toEqual(["task.get:lost"])
+  })
 })

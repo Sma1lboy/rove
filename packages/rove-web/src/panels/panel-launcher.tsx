@@ -6,6 +6,7 @@ import { inviteBot } from "../bots/bot-group-dialog.tsx"
 import { canGroup } from "../bots/bot-groups.ts"
 import { isBot } from "../bots/bots.ts"
 import { t, useLocale } from "../i18n/index.ts"
+import { useRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
 import { chatSidebar, setChatMode, useChatMode } from "../transcript/chat-mode.ts"
@@ -24,7 +25,7 @@ export function PanelLauncher({ model, taskId }: { model: AppModel; taskId: stri
   const unreadSet = usePanelUnreadSet()
   const sidebar = useStore(chatSidebar)
   const readable = useChatReadable(model, taskId)
-  const task = useStore(model.tasks)?.tasks.find((row) => row.id === taskId)
+  const task = useRow(model, taskId)
   const bot = isBot(task)
   const mode = useChatMode(taskId)
   const selection = useStore(model.selection)

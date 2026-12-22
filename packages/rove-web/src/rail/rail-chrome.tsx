@@ -11,12 +11,13 @@ import type { BridgeClient } from "../bridge.ts"
 import { macHost, useMacToolbar } from "../desktop/mac-host.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { tasksText } from "../keys/keymap-text.ts"
+import { useEveryRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { LAUNCHED_KINDS, type NarrowView, narrowView, pickNarrowView } from "../panels/panel-layout.ts"
 import { showPanel } from "../panels/panel-state.ts"
 import { ICONS } from "../panels/panel-tabs.tsx"
 import { type NavPlace, backLabel, go, isLive, linkBack, narrowBack, navState, step } from "../shell/nav-history.ts"
-import { useSelector, useStore } from "../store.ts"
+import { useStore } from "../store.ts"
 import { dragLayout } from "../ui.ts"
 import { PHONE_HEAD_ROW, PhonePageHead } from "../ui/phone/phone.tsx"
 import { RefreshRoveButton } from "../ui/rail/refresh-rove-button.tsx"
@@ -82,7 +83,7 @@ export const RailBar = memo(function RailBar({ model, hidden = false }: { model:
   useLocale()
   const nav = useStore(navState)
   const folded = useStore(railFolded)
-  const hasWaiting = useSelector(model.tasks, (payload) => (payload?.tasks ?? []).some(needsPerson))
+  const hasWaiting = useEveryRow(model).some(needsPerson)
   const live = (place: NavPlace) => isLive(model, place)
   const fold = folded ? t("layout.railUnfold") : t("layout.railFold")
   const waiting = folded && hasWaiting

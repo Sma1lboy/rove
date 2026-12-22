@@ -24,6 +24,14 @@ export const en = {
     closeFailed: "Couldn't close it: {message}",
     closeStuck:
       "Rove could not kill this sandbox ({message}), so it may still be running and billing. Close it here or in the E2B dashboard.",
+    error: {
+      unreachable: "{machine} is not answering, so nothing was done. Make sure it is awake and online, then try again.",
+      noAnswer:
+        "The link to {machine} dropped before it answered. This may or may not have happened: check the session before trying again.",
+      tooOld: "The Rove on {machine} is too old for this. Update Rove there, then try again.",
+      denied: "{machine} does not let this computer do that. Allow it in Rove's settings there, or do it there.",
+      unsupported: "This only works for sessions on this computer. Do it on {machine} instead.",
+    },
     reason: {
       refused: "SSH was refused (nothing is listening or a firewall is in the way)",
       timeout: "SSH timed out",
@@ -68,6 +76,13 @@ export const zh: typeof en = {
     closeSandboxYes: "关掉",
     closeFailed: "关闭失败：{message}",
     closeStuck: "Rove 没能销毁这个沙箱（{message}），它可能还在运行、还在计费。在这里或 E2B 控制台手动关掉它。",
+    error: {
+      unreachable: "{machine} 没有响应，什么都没做。确认它醒着并且联网，再试一次。",
+      noAnswer: "和 {machine} 的连接在它答复之前断了，不确定有没有做成。先看看那个会话，再决定要不要重试。",
+      tooOld: "{machine} 上的 Rove 版本太旧，做不了这个。先更新那边的 Rove，再试一次。",
+      denied: "{machine} 不允许这台电脑做这个。到那边的 Rove 设置里允许，或者直接在那边做。",
+      unsupported: "这个只能用在本机的会话上。请到 {machine} 上做。",
+    },
     reason: {
       refused: "ssh 被拒绝（没有进程在监听，或被防火墙挡住）",
       timeout: "ssh 超时",

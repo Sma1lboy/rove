@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import type { ReactElement } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
+import { BridgeRequestError } from "../src/bridge.ts"
 import type { AppModel } from "../src/model.ts"
 import { landFlow } from "../src/sessions/task-flows.tsx"
 import { dialog, toasts } from "../src/ui.ts"
@@ -28,12 +29,13 @@ function setup(
   const calls: string[] = []
   const request = async (op: string, args: { kind?: string }) => {
     calls.push(args.kind ?? op)
+    if (op === "task.landPreflight" && preflight instanceof Error) throw preflight
     if (op === "task.landPreflight") return { landedOn: "main", ahead: 1, ...preflight }
     return op === "task.land" ? land : { prompt: "p" }
   }
   const model = {
-    tasks: { get: () => ({ tasks: [task] }) },
-    remote: { get: () => [] },
+    tasks: { get: () => ({ tasks: row.machine ? [] : [task] }) },
+    remote: { get: () => (row.machine ? [task] : []) },
     tabs: { get: () => ({}) },
     selection: { get: () => ({ taskId: "t", tabId: null }) },
     engineTarget: () => ({ taskId: "t" }),
@@ -154,4 +156,44 @@ test("a slow PR check shows at once that it is looking, and closing that drops t
   second({ landedOn: "main", ahead: 1 })
   await again
   expect(dialog.get()).not.toBeNull()
+})
+
+const away = { machine: { id: "far", label: "far" } }
+
+test("a session on another computer is published, and the dialog says what its PR is", async () => {
+  const open7 = setup(
+    { refusal: "MAIN_CHECKOUT_DIRTY", conflicts: ["a.ts"], prs: [{ state: "open", number: 7 }] },
+    away,
+    { landedOn: "main", commit: "abcdef123", published: { prUrl: "https://github.com/o/r/pull/7", prError: null } },
+  )
+  await landFlow(open7.model, open7.task)
+  expect(open().body).toContain("far")
+  expect(open().body).toContain("PR #7, which is already open")
+  expect(open().confirmLabel).toBe("Push to PR")
+  await open().onConfirm()
+  expect(open7.calls).toEqual(["task.landPreflight", "task.land"])
+
+  const unread = setup({ prs: [{ state: "unread" }] }, away)
+  await landFlow(unread.model, unread.task)
+  expect(open().body).not.toContain("too old to check")
+  expect(open().body).toContain("GitHub did not answer")
+
+  const merged = setup({ prs: [{ state: "merged", number: 7, newCommits: 0 }] }, away)
+  await landFlow(merged.model, merged.task)
+  await open().onConfirm()
+  expect(merged.calls).toEqual(["task.landPreflight", "task.archive"])
+})
+
+test("another computer too old to be asked still publishes and says the PR is unknown; one that is gone opens nothing", async () => {
+  const old = setup(new BridgeRequestError("MACHINE_VERSION_SKEW", "old"), away)
+  await landFlow(old.model, old.task)
+  expect(open().body).toContain("too old to check")
+  const ignored = setup({}, away)
+  await landFlow(ignored.model, ignored.task)
+  expect(open().body).toContain("too old to check")
+  dialog.set(null)
+  const gone = setup(new BridgeRequestError("MACHINE_UNREACHABLE", "far is not answering"), away)
+  await landFlow(gone.model, gone.task)
+  expect(dialog.get()).toBeNull()
+  expect(toasts.get().at(-1)?.text).toContain("far is not answering")
 })

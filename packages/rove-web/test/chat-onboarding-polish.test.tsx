@@ -198,6 +198,7 @@ describe("Desktop Ghostty paint notification and live screen chat", () => {
 describe("Chat composer Stop button, Phone Send button, Escape interrupt, and WebKit IME", () => {
   function modelFor(status: "running" | "idle") {
     return {
+      remote: createStore([]),
       tasks: createStore({
         tasks: [{ id: "T1", label: "Fix login", tabStatus: { "tab-1": { kind: status } } }],
         gates: [],
@@ -296,6 +297,7 @@ test("a status change that only reorders the rows does not redraw the transcript
 describe("ToolRow running output subscription isolation", () => {
   test("running ToolRow reads live output via TaskTitlesFrom while settled ToolRow ignores it", () => {
     const model = {
+      remote: createStore([]),
       tasks: createStore({ tasks: [{ id: "T1", label: "Work" }], gates: [] }),
       tabs: createStore({ T1: [{ id: "tab-1", kind: "engine" }] }),
       selection: createStore({ taskId: "T1", tabId: "tab-1" }),

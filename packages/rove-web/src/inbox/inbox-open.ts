@@ -10,7 +10,7 @@ export async function updateEpisode(
   if (action === "read" && !row.unread) return
   if ((row.gateId || row.state === "decision_needed") && action !== "read") return
   await model.client
-    .request("attention.update", { key: row.episodeKey, gateId: row.gateId, at: row.at, action })
+    .request("attention.update", { key: row.episodeKey, gateId: row.gateId, taskId: row.taskId, at: row.at, action })
     .catch((err) => toast(String(err), "error"))
 }
 

@@ -4,7 +4,13 @@ import { executeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { REMOTE_CALLER } from "@sma1lboy/rove-api/cli/api/verbs/types.ts"
 import { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { MachineFeed } from "@sma1lboy/rove-client/machines/feed.ts"
-import { forwardVerb, invokeRouted, machineDaemonSocket, requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
+import {
+  forwardVerb,
+  invokeRouted,
+  machineDaemonSocket,
+  machineRequest,
+  requireMachine,
+} from "@sma1lboy/rove-core/machines/forward.ts"
 import { localPtySocketPath } from "@sma1lboy/rove-core/machines/ssh-args.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
 import { ensureDaemonReachable } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
@@ -27,11 +33,12 @@ import { computerName } from "./computer-name.ts"
 import { botTails, fileLineStore, withBotSaid } from "./feeds/bot-lines.ts"
 import { DispatchFeed } from "./feeds/dispatch-feed.ts"
 import { EngineEventFeed } from "./feeds/engine-events.ts"
+import { farStatus } from "./feeds/far/status.ts"
 import { TaskFeed } from "./feeds/feed.ts"
 import { NoticeFeed } from "./feeds/notices.ts"
 import { PanelFeed } from "./feeds/panels.ts"
 import { PromptFeed } from "./feeds/prompts.ts"
-import { RowStatusFeed } from "./feeds/row-status.ts"
+import { type FarStatus, RowStatusFeed } from "./feeds/row-status.ts"
 import { TabFeed } from "./feeds/tab-feed.ts"
 import { createBridgeTranscriptFeed } from "./feeds/transcript-feed.ts"
 import { usageStore } from "./feeds/usage-store.ts"
@@ -111,9 +118,9 @@ function createStateReader(statePath: string): () => Record<string, unknown> {
   }
 }
 
-async function connectStatusClient(daemonSocket: string) {
+async function connectStatusClient(daemonSocket: string, far: FarStatus) {
   const statusClient = new RoveDaemonClient(daemonSocket)
-  const rowStatus = new RowStatusFeed(statusClient)
+  const rowStatus = new RowStatusFeed(statusClient, far)
   const dispatches = new DispatchFeed(statusClient)
   const panels = new PanelFeed()
   statusClient.onChannel("panel.show", (panel) => panels.push(panel))
@@ -223,12 +230,17 @@ export async function connectBridgeRuntime(bridgeDir: string): Promise<BridgeRun
   }
   const statePath = defaultUiPrefsStatePath()
   const readState = createStateReader(statePath)
-  const { statusClient, rowStatus, dispatches, panels, engineEvents } = await connectStatusClient(daemonSocket)
+  const { statusClient, rowStatus, dispatches, panels, engineEvents } = await connectStatusClient(
+    daemonSocket,
+    farStatus(hub, machineOf),
+  )
   const localTasks = () => orchestrator.serializedTasks()
   const api = createBridgeApi(verbClient, {
     machineOf,
     forward: (alias, verb, params) => forwardVerb(requireMachine(alias), verb, params),
+    request: (alias, name, payload) => machineRequest(requireMachine(alias), name, payload),
     localTasks,
+    anyMachine: () => machines.get().length > 0,
   })
   const transcripts = createBridgeTranscriptFeed({ api, machineOf })
   statusClient.onChannel("engine-state", (ev) => transcripts.poke(ev.taskId))
@@ -438,7 +450,7 @@ export function buildBridgeDeps(input: BuildBridgeDepsInput) {
     openMachinePty: async (alias) => {
       const entry = requireMachine(alias)
       if (!(await machineDaemonSocket(entry))) {
-        throw new BridgeError("MACHINE_UNREACHABLE", `machine "${alias}" did not answer`)
+        throw new BridgeError("MACHINE_UNREACHABLE", `machine "${alias}" did not answer`, { machine: alias })
       }
       return new RoveDaemonClient(localPtySocketPath(alias, undefined, entry))
     },

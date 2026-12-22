@@ -20,17 +20,17 @@ import { localDaemonSocketPath, localPtySocketPath } from "@sma1lboy/rove-core/m
 import { getSavedRepos } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
 import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
-import {
-  type ApiEnvelope,
-  type ApiParams,
-  type DaemonRequestName,
-  ROVE_API_VERSION,
-  type SerializedTask,
+import type {
+  ApiEnvelope,
+  ApiParams,
+  DaemonRequestName,
+  SerializedTask,
 } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { type MachineLoad, readMachineLoad } from "@sma1lboy/rove-daemon/machine-load.ts"
 import { recordSend } from "../client/dispatch-provenance.ts"
 import { withinDeadline } from "./deadline.ts"
 import { discoverMachine, learnedFrom } from "./discover.ts"
+import { failure, machineFailure, offline, thrown } from "./failure.ts"
 import { clearUnreachable, knownUnreachable, markUnreachable } from "./reachability.ts"
 import { ensureForwards } from "./tunnel.ts"
 
@@ -90,12 +90,16 @@ export async function machineRequest<T>(
   payload: Record<string, unknown>,
 ): Promise<T> {
   const socketPath = await machineDaemonSocket(entry)
-  if (!socketPath) {
-    throw new ApiError(`machine "${entry.alias}" cannot be reached`, "MACHINE_UNREACHABLE", { machine: entry.alias })
-  }
+  if (!socketPath) throw thrown(offline(entry))
   const client = new RoveDaemonClient(socketPath)
   try {
+    await client.connect().catch(() => {
+      throw thrown(offline(entry))
+    })
     return await client.request<T>(method, payload)
+  } catch (err) {
+    const known = err instanceof ApiError ? null : machineFailure(entry, err)
+    throw known ? thrown(known) : err
   } finally {
     client.close()
   }
@@ -282,6 +286,13 @@ export async function forwardVerb(
   if (!target) return offline(entry)
   const client = new RoveDaemonClient(target)
   try {
+    if (
+      await client.connect().then(
+        () => false,
+        () => true,
+      )
+    )
+      return offline(entry)
     const repo = await translateRepo(client, entry.alias, params)
     if (repo.failure) return repo.failure
     if (verb === "land" && params["dry-run"] === undefined) {
@@ -302,15 +313,10 @@ export async function forwardVerb(
     await recordHere(verb, params, envelope)
     return envelope
   } catch (err) {
-    const message = errorMessage(err)
-    if (/unknown daemon request:/i.test(message)) return tooOld(entry.alias)
-    if ((err as { name?: string }).name === "RelayDenied") {
-      return failure("MACHINE_INBOUND_DENIED", `machine "${entry.alias}": ${message}`, { machine: entry.alias })
-    }
-    return failure("MACHINE_UNREACHABLE", `machine "${entry.alias}": ${message}`, {
-      hint: "check the machine is up and reachable over ssh, then retry",
-      nextCommandArgs: ["machine", "list"],
-    })
+    return (
+      machineFailure(entry, err) ??
+      failure("RPC_ERROR", `machine "${entry.alias}": ${errorMessage(err)}`, { machine: entry.alias })
+    )
   } finally {
     client.close()
   }
@@ -410,26 +416,6 @@ async function translateRepo(
 
 const flagOn = (value: unknown): boolean => value === true || value === "true"
 
-function offline(entry: MachineEntry): ApiEnvelope {
-  const alias = entry.alias
-  return failure("MACHINE_UNREACHABLE", `machine "${alias}" did not answer`, {
-    hint: isRelayMachine(entry)
-      ? `${alias} is paired through the relay: check its Rove daemon is running there and online, and that it did not revoke this pairing (\`rove machine pairs\` there)`
-      : `check \`ssh ${alias} true\` works without a prompt, then retry`,
-    nextCommandArgs: ["machine", "list"],
-  })
-}
-
-function tooOld(alias: string): ApiEnvelope {
-  return failure("MACHINE_VERSION_SKEW", `machine "${alias}" runs a Rove too old to accept forwarded verbs`, {
-    hint: `upgrade Rove on ${alias} (\`rove update\` there), then retry`,
-  })
-}
-
-function failure(code: string, message: string, data: Record<string, unknown>): ApiEnvelope {
-  return { apiVersion: ROVE_API_VERSION, ok: false, error: { message, code, ...data } }
-}
-
 const NEEDS_ENGINE_THERE = ["count", "agents", "fork", "worktree-only", "workspace", "isolate-in"]
 
 export function addStaysHere(verb: string, params: ApiParams): boolean {
@@ -473,7 +459,7 @@ export async function invokeRouted(args: {
 export async function machinePtySocket(alias: string): Promise<string> {
   const entry = requireMachine(alias)
   if (!(await machineDaemonSocket(entry))) {
-    throw new ApiError(`machine "${alias}" did not answer`, "MACHINE_UNREACHABLE")
+    throw new ApiError(`machine "${alias}" did not answer`, "MACHINE_UNREACHABLE", { machine: alias })
   }
   return localPtySocketPath(alias, undefined, entry)
 }

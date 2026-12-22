@@ -1,5 +1,6 @@
 import type { ActivityEntry } from "@sma1lboy/rove-api/cli/api/tabs/context-view.ts"
 import type { ActiveGate, RowTokenMap, WorktreeChangesMap } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
+import type { RemoteAsks } from "@sma1lboy/rove-client/machines/hub.ts"
 import { terminalTabsKey } from "@sma1lboy/rove-client/tabs/terminal-tabs-persist.ts"
 import type { DiffRefs, PreviewScope } from "@sma1lboy/rove-client/worktree/review-read.ts"
 import type { TurnRef } from "@sma1lboy/rove-client/worktree/turn-diff.ts"
@@ -22,7 +23,9 @@ import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import type { AttentionInboxItem } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import type { LandResult } from "@sma1lboy/rove-daemon/daemon/contracts/land-contracts.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import type { TaskStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 import { readLocalTabsBatch } from "./feeds/batch-tabs.ts"
+import { farAsks } from "./feeds/far/asks.ts"
 import { gateRows } from "./feeds/gates.ts"
 import { type NewTabRequest, newTabInvocation, validateHandoffTarget } from "./feeds/new-tab.ts"
 import { rowLabels } from "./feeds/row-labels.ts"
@@ -160,6 +163,8 @@ interface LiveRowSignals {
     readonly activity: ReadonlyMap<string, ActivityEntry>
     readonly changes: WorktreeChangesMap | null
     readonly tokens: RowTokenMap
+    readonly status?: ReadonlyMap<string, TaskStatus>
+    readonly asks?: ReadonlyMap<string, RemoteAsks>
   }
 }
 
@@ -182,7 +187,8 @@ async function buildTasksPayload(
   const labels = rowLabels([...tasks, ...remoteTasks])
   const localExtras = signals ? { changes: signals.changes(), tokens: signals.tokens(), labels } : undefined
   const pushed = signals?.remoteLive?.()
-  const remoteStatus = pushed ? remoteRowStatus(pushed.activity) : null
+  const remoteStatus = pushed ? remoteRowStatus(pushed.activity, pushed.status) : null
+  const asks = farAsks(pushed?.asks, remoteTasks)
   const remoteExtras = pushed ? { changes: pushed.changes, tokens: pushed.tokens, labels } : undefined
   const muted = mutedTaskIds(signals?.readState?.()[MUTED_TASKS_KEY])
   const rowsOf = (archived: boolean): TaskRow[] => {
@@ -198,8 +204,8 @@ async function buildTasksPayload(
   const archived = rowsOf(true)
   return {
     tasks: rowsOf(false),
-    attention: attentionRows(inbox?.items ?? [], tasks),
-    gates: gateRows(signals?.gates() ?? [], tasks),
+    attention: [...attentionRows(inbox?.items ?? [], tasks), ...asks.attention],
+    gates: [...gateRows(signals?.gates() ?? [], tasks), ...asks.gates],
     ...(archived.length > 0 ? { archived } : {}),
   }
 }
@@ -224,7 +230,7 @@ async function readTabsBatch(
           const res = await api.verb<{ task?: { vendor?: string }; tabs?: readonly TaskTabRow[] }>("get-task", [
             flag("task-id", id),
           ])
-          return [id, tabRows(res.tabs ?? [], signals?.rowStatus?.()?.[id]?.tabs, res.task?.vendor)]
+          return [id, tabRows(res.tabs ?? [], signals?.remoteLive?.().status?.get(id)?.tabs, res.task?.vendor)]
         } catch {
           return null
         }
@@ -346,7 +352,8 @@ export function createRoveOps(
       const res = await api.verb<{ task?: { vendor?: string }; tabs?: readonly TaskTabRow[] }>("get-task", [
         flag("task-id", taskId),
       ])
-      return tabRows(res.tabs ?? [], signals?.rowStatus?.()?.[taskId]?.tabs, res.task?.vendor)
+      const status = signals?.remoteLive?.().status?.get(taskId) ?? signals?.rowStatus?.()?.[taskId]
+      return tabRows(res.tabs ?? [], status?.tabs, res.task?.vendor)
     },
 
     tabsBatch: (taskIds) => readTabsBatch(client, api, signals, taskIds),
@@ -387,7 +394,7 @@ export function createRoveOps(
     ...diff,
 
     async dismissAttention(taskId, tabId, deliveryId) {
-      await client.request("attention.dismiss", {
+      await api.rpc("attention.dismiss", {
         taskId,
         ...(tabId ? { tabId } : {}),
         ...(deliveryId ? { deliveryId } : {}),

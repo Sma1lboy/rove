@@ -217,6 +217,7 @@ describe("voice dictation with attachments stays in the composer until normal se
     expect(getDraft(key)).toBe("看下这个框也去掉吧")
 
     const model = {
+      remote: createStore([]),
       tasks: createStore({ tasks: [{ id: "B1", engine: { id: "claude" } }], gates: [] }),
       tabs: createStore({}),
       client,
@@ -274,6 +275,7 @@ describe("voice dictation with attachments stays in the composer until normal se
     } as unknown as BridgeClient
     setVoiceAvailable(client, true)
     const model = {
+      remote: createStore([]),
       tasks: createStore({ tasks: [{ id: "B3", engine: { id: "claude" } }], gates: [] }),
       tabs: createStore({}),
       client,

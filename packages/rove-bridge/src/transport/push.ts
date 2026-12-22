@@ -1,6 +1,12 @@
 import { createHash } from "node:crypto"
 import { existsSync, readFileSync } from "node:fs"
-import { AlertWatch, type TaskAlert, shouldAlert, silentAlert } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
+import {
+  AlertWatch,
+  type TaskAlert,
+  farSessions,
+  shouldAlert,
+  silentAlert,
+} from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 import { writeOwnerOnly } from "../auth/web-password.ts"
 import type { Notice } from "../feeds/notices.ts"
 import { BridgeError, type TasksPayload } from "./protocol.ts"
@@ -122,7 +128,7 @@ export class PushHub {
     for (const task of payload.tasks) if (!task.deleting) next.set(task.id, task.activity?.state ?? "")
     this.latest = payload
     const sent: Promise<void>[] = []
-    this.watch.next(next, payload.attention, (alert) => sent.push(this.onAlert(alert)))
+    this.watch.next(next, payload.attention, (alert) => sent.push(this.onAlert(alert)), farSessions(payload.tasks))
     await Promise.all(sent)
   }
 

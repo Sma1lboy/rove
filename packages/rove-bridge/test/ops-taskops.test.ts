@@ -440,3 +440,31 @@ describe("file.reveal / file.openTerminal", () => {
     await expect(run("file.openTerminal", { taskId: T, path: "a\nrm -rf x/b" }, reply)).rejects.toThrow()
   })
 })
+
+test("Create PR for a session on another machine names its own branch, not what git says at that path here", async () => {
+  const { api } = fakeApi({ "get-task": { task: { worktreePath: "/wt", branch: "feat", baseRef: "origin/main" } } })
+  const spec = taskOps(deps())["task.prompt"]
+  const reply = await spec?.run({ taskId: T, kind: "createPR" }, { api: { ...api, machineOf: () => "mac" } })
+  const { prompt } = reply as { prompt: string }
+  expect(prompt).toContain("The current branch is feat.")
+  expect(prompt).not.toContain("--base")
+  expect(prompt).not.toContain("{{")
+  expect(prompt).not.toContain("/wt")
+})
+
+test("a file of a session on another machine opens a terminal there, and is never looked up on this disk", async () => {
+  const { api, calls } = fakeApi({ "tab-new": { tabId: "tab-3" } })
+  const far = { api: { ...api, machineOf: () => "mac" } }
+  const ops = taskOps(
+    deps({
+      canonical: () => {
+        throw new Error("read this disk")
+      },
+    }),
+  )
+  await ops["file.openTerminal"]?.run({ taskId: T, path: "src/a.ts" }, far)
+  expect(calls).toMatchObject([{ verb: "tab-new", argv: expect.arrayContaining([expect.stringContaining("'src'")]) }])
+  await expect(ops["file.reveal"]?.run({ taskId: T, path: "src/a.ts" }, far)).rejects.toMatchObject({
+    code: "MACHINE_UNSUPPORTED",
+  })
+})

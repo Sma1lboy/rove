@@ -26,6 +26,8 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `CLI_ONLY_VERB` | Streaming verb called over socket or bridge |
 | `UNKNOWN_MACHINE` | `--machine` names no registered machine |
 | `MACHINE_UNREACHABLE` | Remote machine unreachable over SSH or the relay |
+| `MACHINE_NO_ANSWER` | The link dropped after the request was sent, so it may or may not have happened; check before retrying |
+| `MACHINE_UNSUPPORTED` | The web client asked for something that only works on a session on this computer |
 | `MACHINE_RELAY_NO_SSH` | Needs SSH, and the machine is paired through the relay |
 | `MACHINE_INBOUND_DENIED` | A relay-paired machine's inbound policy refused the request |
 | `NO_REMOTE_CHECKOUT` | Remote machine has no checkout (pass `--clone`) |
@@ -36,7 +38,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `INBOUND_DENIED` | Remote machine inbound policy refused verb |
 | `MCP_FORBIDDEN` | Verb disallowed by the active `rove mcp` permission mode or excluded from MCP |
 | `PUSH_FAILED` | Branch push failed during `publish` or `land` |
-| `MACHINE_VERSION_SKEW` | Remote Rove predates forwarded verbs |
+| `MACHINE_VERSION_SKEW` | Remote Rove is too old for the request |
 | `SESSION_MOVE_FORWARDED` | `session-move` run through another machine instead of the one that registered both ends |
 | `MISSING_TARGET` | No `--task-id`, calling session, or active task |
 | `NO_REPLY_ADDRESS` | Bare `send` with no recorded `dispatcher` |

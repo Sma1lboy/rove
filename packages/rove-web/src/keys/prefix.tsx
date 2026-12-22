@@ -3,6 +3,7 @@ import { useEffect } from "react"
 import { isBot } from "../bots/bots.ts"
 import { MAC_DESKTOP } from "../browser/desktop-browser.ts"
 import { t } from "../i18n/index.ts"
+import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { launchPanel } from "../panels/panel-state.ts"
 import { toggleMoveMode } from "../rail/move-mode.ts"
@@ -36,12 +37,12 @@ interface PrefixAction {
 
 const selectedTask = (model: AppModel) => {
   const { taskId } = model.selection.get()
-  return model.tasks.get()?.tasks.find((task) => task.id === taskId) ?? null
+  return everyRow(model).find((task) => task.id === taskId) ?? null
 }
 
 const forkable = (model: AppModel) => {
   const task = selectedTask(model)
-  return task && !isBot(task) ? task : null
+  return task && !task.machine && !isBot(task) ? task : null
 }
 
 const unsplit = (model: AppModel): boolean => {
@@ -124,7 +125,7 @@ export const ACTIONS: readonly PrefixAction[] = [
   { id: "workItems.open", live: (m) => m.installedMods.get().has("issues"), run: () => openPage("issues") },
   {
     id: "task.moveMode",
-    live: (m) => !!aimedTask(m),
+    live: (m) => !!aimedTask(m) && !aimedTask(m)?.machine,
     run: () => toggleMoveMode(),
   },
   {
@@ -145,10 +146,10 @@ export const ACTIONS: readonly PrefixAction[] = [
   },
   {
     id: "task.openEditor",
-    live: (m) => !!aimedTask(m) && !isBot(aimedTask(m)),
+    live: (m) => !!aimedTask(m) && !isBot(aimedTask(m)) && !aimedTask(m)?.machine,
     run: (model) => {
       const task = aimedTask(model)
-      if (task && !isBot(task)) void openEditorFlow(model, task.id)
+      if (task && !isBot(task) && !task.machine) void openEditorFlow(model, task.id)
     },
   },
 ]

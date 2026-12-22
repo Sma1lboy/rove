@@ -2,6 +2,7 @@ import pulseUrl from "@sma1lboy/rove-client/assets/pulse.wav?url"
 import {
   AlertWatch,
   type NotificationKind,
+  farSessions,
   shouldAlert,
   shouldPlaySound,
   shouldShowToast,
@@ -12,6 +13,7 @@ import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { botNoticeTab, newBotReplies, openNotice } from "../bots/bot-notice.ts"
 import { isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
+import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { tabLabel } from "../rail/rail.ts"
 import { showTaskNotice } from "../relay/web-push.ts"
@@ -68,7 +70,8 @@ export function useCrossTaskNotices(model: AppModel): void {
       if (!payload) return
       const tasks = new Map<string, TaskRow>()
       const next = new Map<string, string>()
-      for (const task of payload.tasks) {
+      const rows = everyRow(model)
+      for (const task of rows) {
         if (task.archived || task.deleting) continue
         tasks.set(task.id, task)
         next.set(task.id, task.activity?.state ?? "")
@@ -87,26 +90,31 @@ export function useCrossTaskNotices(model: AppModel): void {
           for (const id of replies) showNotice(model, task, "done", id)
         }
       }
-      watch.next(next, payload.attention, (alert) => {
-        const { taskId: key, kind, ask } = alert
-        const task = model.tasks.get()?.tasks.find((row) => row.id === key)
-        const { prefs } = prefsStore.get()
-        if (!prefs.crossTask || !task || task.deleting) return
-        if (!shouldAlert({ kind, turnEnd: true }, prefs.finishedAlerts, task.muted)) return
-        if (shouldShowToast(kind, prefs.toast) && !(kind === "done" && byTab.has(key))) {
-          showNotice(
-            model,
-            task,
-            kind,
-            ask?.tabId ?? (isBot(task) ? botNoticeTab(task, model.tabs.get()[key]) : undefined),
-          )
-        }
-        const silent = silentAlert(alert, task.dispatcherTaskId !== undefined)
-        if (!model.isOpen(key) && shouldPlaySound({ silent }, prefs.sound, task.muted)) {
-          chime(prefs.soundVolume)
-          desktopNotice(key, kind, task.label)
-        }
-      })
+      watch.next(
+        next,
+        payload.attention,
+        (alert) => {
+          const { taskId: key, kind, ask } = alert
+          const task = everyRow(model).find((row) => row.id === key)
+          const { prefs } = prefsStore.get()
+          if (!prefs.crossTask || !task || task.deleting) return
+          if (!shouldAlert({ kind, turnEnd: true }, prefs.finishedAlerts, task.muted)) return
+          if (shouldShowToast(kind, prefs.toast) && !(kind === "done" && byTab.has(key))) {
+            showNotice(
+              model,
+              task,
+              kind,
+              ask?.tabId ?? (isBot(task) ? botNoticeTab(task, model.tabs.get()[key]) : undefined),
+            )
+          }
+          const silent = silentAlert(alert, task.dispatcherTaskId !== undefined)
+          if (!model.isOpen(key) && shouldPlaySound({ silent }, prefs.sound, task.muted)) {
+            chime(prefs.soundVolume)
+            desktopNotice(key, kind, task.label)
+          }
+        },
+        farSessions(rows),
+      )
     }
     const clearOpen = () => {
       const { taskId, tabId } = model.selection.get()

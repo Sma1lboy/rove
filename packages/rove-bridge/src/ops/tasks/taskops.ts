@@ -6,7 +6,7 @@ import {
   type CIFailingChecksRead,
   buildCIPromptForWorktree,
 } from "@sma1lboy/rove-core/github/ci-prompt.ts"
-import { buildPRPrompt } from "@sma1lboy/rove-core/github/pr-prompt.ts"
+import { buildPRPrompt, unreadPRPrompt } from "@sma1lboy/rove-core/github/pr-prompt.ts"
 import {
   expandHome,
   filterSubdirs,
@@ -172,11 +172,21 @@ function commentsPrompt(pr: string): string {
 const COMMIT_PROMPT =
   "Commit the uncommitted changes in this worktree. Review them with `git status` and `git diff`, split them into logical commits when they are unrelated, write each message in the style of this repo's recent `git log`, and do not push."
 
-async function confinedPath(deps: TaskOpsDeps, a: Args, api: BridgeApi): Promise<string> {
+function relativePath(a: Args): string {
   const rel = optStr(a, "path") ?? ""
   if (!rel || rel.length > PATH_MAX || rel.startsWith("/") || rel.includes("\0") || rel.split(/[\\/]/).includes("..")) {
     throw new BridgeError("BAD_ARGS", "path must be relative to the worktree")
   }
+  return rel
+}
+
+const typedCd = (dir: string) => `cd -- '${dir.replaceAll("'", "'\\''")}'`
+
+async function confinedPath(deps: TaskOpsDeps, a: Args, api: BridgeApi): Promise<string> {
+  const rel = relativePath(a)
+  const away = api.machineOf?.(taskId(a))
+  if (away !== undefined)
+    throw new BridgeError("MACHINE_UNSUPPORTED", "that file is on another machine", { machine: away })
   const got = await api.verb<{ task: { worktreePath?: string | null } }>("get-task", [flag("task-id", taskId(a))])
   const worktree = got.task.worktreePath
   if (!worktree) throw new BridgeError("NO_WORKTREE", "this task has no worktree yet")
@@ -237,9 +247,12 @@ async function runTaskFixChecks(deps: TaskOpsDeps, a: Args, ctx: OpContext) {
 async function runTaskPrompt(deps: TaskOpsDeps, a: Args, ctx: OpContext) {
   const id = taskId(a)
   const kind = oneOf(a, "kind", PR_PROMPT_KINDS)
-  const { worktree, prNumber, baseRef } = await worktreeAndBranch(ctx, id)
+  const { worktree, branch, prNumber, baseRef } = await worktreeAndBranch(ctx, id)
   const pr = prNumber === undefined ? "This task's PR" : `PR #${prNumber}`
-  if (kind === "createPR") return { outcome: "ok", prompt: await deps.prPrompt(worktree) }
+  if (kind === "createPR") {
+    const away = ctx.api.machineOf?.(id) !== undefined
+    return { outcome: "ok", prompt: away ? unreadPRPrompt(branch) : await deps.prPrompt(worktree) }
+  }
   if (kind === "commit") return { outcome: "ok", prompt: COMMIT_PROMPT }
   if (kind === "conflicts") return { outcome: "ok", prompt: conflictsPrompt(pr, baseRef || "its base branch") }
   if (kind === "landConflicts") return { outcome: "ok", prompt: await landConflictsPrompt(ctx, id) }
@@ -277,14 +290,23 @@ async function runTaskOpenScratch(deps: TaskOpsDeps, a: Args, ctx: OpContext) {
   return { taskId: res.taskId }
 }
 
+async function terminalFolder(deps: TaskOpsDeps, a: Args, api: BridgeApi): Promise<string[]> {
+  if (api.machineOf?.(taskId(a)) !== undefined) {
+    const rel = relativePath(a)
+    return [`${typedCd(rel)} 2>/dev/null || ${typedCd(dirname(rel))}`]
+  }
+  const abs = await confinedPath(deps, a, api)
+  const rel = relativePath(a)
+  const dir = deps.isDir(abs) ? rel : dirname(rel)
+  return dir === "." ? [] : [typedCd(dir)]
+}
+
 async function runFileOpenTerminal(deps: TaskOpsDeps, a: Args, api: BridgeApi) {
   const id = taskId(a)
   const rel = (optStr(a, "path") ?? "").replace(/\/+$/, "")
   if ([...rel].some((ch) => ch < " " || ch === "\x7f"))
     throw new BridgeError("BAD_ARGS", "path has a control character")
-  const abs = await confinedPath(deps, { ...a, path: rel }, api)
-  const dir = deps.isDir(abs) ? rel : dirname(rel)
-  const extra = dir === "." ? [] : [flag("type", `cd -- '${dir.replaceAll("'", "'\\''")}'`)]
+  const extra = (await terminalFolder(deps, { ...a, path: rel }, api)).map((typed) => flag("type", typed))
   const opened = await api.verb<{ tabId?: string }>("tab-new", [flag("task-id", id), flag("kind", "shell"), ...extra])
   if (!opened.tabId) throw new BridgeError("SESSION_FAILED", "the shell tab did not open")
   return { tabId: opened.tabId }
@@ -357,13 +379,10 @@ export function taskOps(deps: TaskOpsDeps = realDeps): OpTable {
     "task.landPreflight": {
       kind: "read",
       destructive: false,
-      wraps: "rpc task.landPreflight; verb land --dry-run for a task on another machine",
+      wraps: "rpc task.landPreflight",
       async run(a, { api }) {
-        const id = taskId(a)
-        if (api.machineOf?.(id) !== undefined)
-          return api.verb<unknown>("land", [flag("task-id", id), flag("dry-run", "true")])
         const res = await api.rpc<{ result: unknown }>("task.landPreflight", {
-          taskId: id,
+          taskId: taskId(a),
           ...(a.prs === true ? { prs: true } : {}),
         })
         return res.result

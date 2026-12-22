@@ -2,6 +2,7 @@ import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { useEffect } from "react"
 import type { SplitView, TabRow } from "rove-bridge/protocol"
 import { t, useLocale } from "../i18n/index.ts"
+import { useRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { tabLabel } from "../rail/rail.ts"
 import { usePrefs } from "../settings/prefs.ts"
@@ -119,7 +120,7 @@ export function SplitPane({
   const names = split ? leafNames(split, tabLabel(tab)) : new Map<string, string>()
   const several = isSplit(split)
   const { prefs } = usePrefs()
-  const liveStatus = useStore(model.tasks)?.tasks.find((row) => row.id === taskId)?.tabStatus?.[tab.id] ?? tab.status
+  const liveStatus = useRow(model, taskId)?.tabStatus?.[tab.id] ?? tab.status
   const deadSince = tab.kind === "engine" && liveStatus?.reason === "dead" ? liveStatus.since : null
   useEffect(() => {
     if (deadSince !== null) void model.refreshTabsNow(taskId)

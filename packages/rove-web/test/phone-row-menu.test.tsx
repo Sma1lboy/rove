@@ -34,6 +34,7 @@ const task = {
 } as TaskRow
 const model = {
   tasks: { get: () => ({ tasks: [] }) },
+  remote: { get: () => [] },
   tabs: { get: () => ({}) },
   selection: { get: () => ({ taskId: null, tabId: null }) },
   client: { request: async () => ({}) },

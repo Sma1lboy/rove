@@ -13,13 +13,14 @@ const view = { mergeable: "MERGEABLE", mergeState: "CLEAN", review: "", draft: f
 const keys = (v: Parameters<typeof mergeParts>[0]) => mergeParts(v).map((p) => p.key)
 
 describe("checks section", () => {
-  test("only an open PR on this machine's own row has checks to read", () => {
+  test("an open PR has checks to read, on any computer that is online", () => {
     expect(hasChecks(task())).toBe(true)
     expect(hasChecks(task({ pr: pr({ lifecycle: "ready_to_merge" }) }))).toBe(true)
     expect(hasChecks(task({ pr: pr({ lifecycle: "merged" }) }))).toBe(false)
     expect(hasChecks(task({ pr: pr({ number: undefined }) }))).toBe(false)
     expect(hasChecks(task({ pr: null }))).toBe(false)
-    expect(hasChecks(task({ machine: { id: "m", label: "m" } }))).toBe(false)
+    expect(hasChecks(task({ machine: { id: "m", label: "m" } }))).toBe(true)
+    expect(hasChecks(task({ machine: { id: "m", label: "m", stale: true } }))).toBe(false)
   })
 
   test("durations read compactly across the minute and hour boundaries", () => {

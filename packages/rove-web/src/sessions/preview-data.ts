@@ -14,6 +14,7 @@ import {
 import { type DiffRow, fileStats, visibleIndexes } from "../diff/diff.ts"
 import { hasWorkingDiff } from "../diff/file-status.ts"
 import { t } from "../i18n/index.ts"
+import { useRow } from "../lib/every-row.ts"
 import { lastReply, remember, requestRemembered } from "../lib/remembered.ts"
 import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
@@ -78,7 +79,7 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean, 
   const prevFoldKey = useRef(foldKey)
   const c = model.client
   const connState = useStore(c.conn).state
-  const task = useStore(model.tasks)?.tasks.find((row) => row.id === view.taskId)
+  const task = useRow(model, view.taskId)
   const taskChangeKey = JSON.stringify(task?.changes ?? null)
   const turnKind = task?.rowStatus?.kind ?? "idle"
   const cueRef = useRef({

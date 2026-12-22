@@ -31,7 +31,7 @@ const UNREAD: Readonly<Record<string, string>> = {
   auth: "worktrees.land.prUnreadAuth",
 }
 
-function landPrText(t: Translate, pr: LandPr): string {
+export function landPrText(t: Translate, pr: LandPr): string {
   const number = pr.number ?? "?"
   if (pr.repo) return `${pr.repo}: ${landPrText(t, { ...pr, repo: undefined })}`
   if (pr.state === "open") return t("worktrees.land.prOpen", { number })

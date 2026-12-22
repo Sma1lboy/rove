@@ -21,7 +21,8 @@ describe("prActions", () => {
     for (const mergeState of ["BLOCKED", "DRAFT", "UNKNOWN", undefined])
       expect(prActions(task({ pr: { ...ready, mergeState } }))).toEqual([])
     expect(prActions(task({ pr: ready, prChipStale: true }))).toEqual([])
-    expect(prActions(task({ pr: ready, machine: { id: "m", label: "m" } }))).toEqual([])
+    expect(prActions(task({ pr: ready, machine: { id: "m", label: "m" } }))).toEqual(["merge"])
+    expect(prActions(task({ pr: ready, machine: { id: "m", label: "m", stale: true } }))).toEqual([])
   })
 
   test("a merged PR is settled only when nothing here came after it", () => {
@@ -38,12 +39,13 @@ describe("prActions", () => {
     expect(at({ head: "a" }, { pr: pr({ headSha: "a" }) })).toBe(false)
   })
 
-  test("a worktree task with no PR offers create; other kinds, remote and archived rows do not", () => {
+  test("a worktree task with no PR offers create; other kinds, archived rows and an offline computer do not", () => {
     expect(prActions(task())).toEqual(["createPR"])
     expect(prActions(task({ kind: "dir" }))).toEqual([])
     expect(prActions(task({ noWorktree: true }))).toEqual([])
     expect(prActions(task({ archived: true }))).toEqual([])
-    expect(prActions(task({ machine: { id: "m", label: "m" } }))).toEqual([])
+    expect(prActions(task({ machine: { id: "m", label: "m" } }))).toEqual(["createPR"])
+    expect(prActions(task({ machine: { id: "m", label: "m", stale: true } }))).toEqual([])
   })
 
   test("committed work with no PR can be landed; nothing ahead, a PR or a PR elsewhere leaves Land out", () => {
@@ -85,7 +87,7 @@ describe("prActions", () => {
     expect(prActions(task({ changes: { added: 0, deleted: 0 } }))).toEqual(["createPR"])
     expect(prActions(task({ changes: { unreadable: true } }))).toEqual(["createPR"])
     expect(prActions(task({ changes: dirty, kind: "dir" }))).toEqual([])
-    expect(prActions(task({ changes: dirty, machine: { id: "m", label: "m" } }))).toEqual([])
+    expect(prActions(task({ changes: dirty, machine: { id: "m", label: "m" } }))).toEqual(["commit", "createPR"])
   })
 })
 

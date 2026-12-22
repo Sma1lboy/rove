@@ -1,9 +1,10 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { useRow } from "../lib/every-row.ts"
 
 import { memo, useEffect, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
-import { type AppModel, selectedRow } from "../model.ts"
+import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
 import { ThemeSlot } from "../theme-package/declarative.tsx"
 import { useActiveThemePackage } from "../theme-package/runtime.ts"
@@ -41,9 +42,8 @@ export const StatusBar = memo(function StatusBar({ model, narrow }: { model: App
 function StatusBarBody({ model, late }: { model: AppModel; late: boolean }) {
   const client = model.client
   const conn = useStore(client.conn)
-  const payload = useStore(model.tasks)
   const selection = useStore(model.selection)
-  const task = selectedRow(payload, selection.taskId)
+  const task = useRow(model, selection.taskId)
 
   const diffStats =
     task?.changes && !("unreadable" in task.changes)

@@ -1,4 +1,5 @@
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
+import { rowOf } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { isBot } from "./bots.ts"
 
@@ -34,7 +35,7 @@ export function botNoticeTab(task: TaskRow, tabs?: Tabs): string | undefined {
 }
 
 export function openNotice(model: AppModel, taskId: string, tabId: string | undefined): void {
-  const task = model.tasks.get()?.tasks.find((row) => row.id === taskId)
+  const task = rowOf(model, taskId)
   if (!task || task.archived || task.deleting) return
   const live = model.tabs.get()[taskId]?.some((tab) => tab.id === tabId && tab.kind === "engine")
   model.select(taskId, live && tabId ? tabId : null)

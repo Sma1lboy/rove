@@ -45,10 +45,15 @@ Block remote credential changes on a machine with `rove machine inbound deny cre
 
 ## Working on a remote task
 
-Open a remote session in the TUI or web client just like a local one: terminals attach live, dead tabs reopen remotely, and **Files** / diffs read the remote worktree. Opening a file in an external editor and syncing with base stay on the host that holds the files.
+Open a remote session in the TUI or web client just like a local one: terminals attach live, dead tabs reopen remotely, and **Files** / diffs read the remote worktree. Opening a file in an external editor stays on the host that holds the files.
 
 - **`--machine auto`:** picks the machine with the lowest load per core among hosts that have the repo (prefers the local machine unless another is lower by more than `0.25`). A machine that does not report its load within 8s, or that [recently failed to answer](API.md#run-a-verb-on-another-machine), is left out.
 - **Base and landing:** an unpushed base branch is refused (`UNPUSHED_BASE`). Running `land` on a remote session pushes the branch and opens a PR (`publish`).
+
+- **Questions, approvals and finished turns** from the remote session reach the web inbox and its alerts. Connecting, or reconnecting after a drop, does not repeat what was already waiting.
+- **Pull requests:** the web client's Commit, Create PR, Push & open PR, Merge PR and checks work on a remote session. Rove on the remote machine opens and merges the PR with its own `gh` login; the list of checks is read with this computer's.
+- **A dropped link:** a request is sent once. If the link drops before the answer, Rove says it may or may not have happened (`MACHINE_NO_ANSWER`) and does not try again.
+- **An older Rove there** answers `MACHINE_VERSION_SKEW`. Its sessions still open; without inbox support there, nothing from it reaches your inbox.
 
 ## Repos are named by id, not path
 

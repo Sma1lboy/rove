@@ -21,7 +21,7 @@ import {
 } from "@sma1lboy/rove-core/engine/session/session-handoff-plan.ts"
 import { buildHandoffPrompt } from "@sma1lboy/rove-core/engine/session/session-handoff.ts"
 import { promptAttachmentsDir } from "@sma1lboy/rove-core/env.ts"
-import { buildPRPrompt } from "@sma1lboy/rove-core/github/pr-prompt.ts"
+import { buildPRPrompt, unreadPRPrompt } from "@sma1lboy/rove-core/github/pr-prompt.ts"
 import { requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
@@ -29,7 +29,9 @@ import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts
 import { initialTabs } from "@sma1lboy/rove-core/tabs/terminal-tabs-lifecycle.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import type { TaskStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 import { BridgeError, optBool, optInt, optStr, str } from "../../transport/protocol.ts"
+import { sessionHome } from "../api.ts"
 import { absPath, flag, optText, sendReason, tabId, taskId, taskOrigin, taskWorktree, text } from "../args.ts"
 import { type AttachmentDeps, attachmentOps } from "../files/attachments.ts"
 import { taskOpDeps } from "../tasks/tasks-shared.ts"
@@ -227,6 +229,14 @@ async function runTabSend(a: Args, { api, streams }: OpContext) {
 
 async function runTabStates(a: Args, api: BridgeApi) {
   const id = taskId(a)
+  const machine = api.machineOf?.(id)
+  if (machine !== undefined) {
+    const { tasks } = await api.rpc<{ tasks: Record<string, TaskStatus> }>("status.list", {}, machine)
+    const there = Object.entries(tasks[id]?.tabs ?? {}).flatMap(([tab, { state, since }]) =>
+      state ? [[tab, { state, at: since }]] : [],
+    )
+    return { tabs: Object.fromEntries(there) }
+  }
   const res = await api.rpc<{
     activity?: { tabs?: Record<string, Record<string, { state?: unknown; at?: unknown }>> }
   }>("debug.inspect")
@@ -256,11 +266,18 @@ async function runTabInterrupt(a: Args, api: BridgeApi) {
 
 async function runTabRequestPR(deps: TerminalOpDeps, a: Args, api: BridgeApi) {
   const id = taskId(a)
-  const { worktree } = await taskWorktree<SerializedTask>(api, id)
-  const argv = [flag("task-id", id), "--plain", flag("prompt", await deps.prPrompt(worktree))]
+  const { task, worktree } = await taskWorktree<SerializedTask>(api, id)
+  const away = api.machineOf?.(id) !== undefined
+  const prompt = away ? unreadPRPrompt(task.branch) : await deps.prPrompt(worktree)
+  const argv = [flag("task-id", id), "--plain", flag("prompt", prompt)]
   if (a.tabId !== undefined && a.tabId !== null) argv.push(flag("tab", tabId(a)))
   await api.verb("send", argv)
   return {}
+}
+
+async function heldHome(a: Args, api: BridgeApi): Promise<string | undefined> {
+  if (a.taskId === undefined && api.anyMachine?.() === false) return undefined
+  return await sessionHome(api, taskId(a))
 }
 
 export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
@@ -324,7 +341,11 @@ export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
       async run(a, { api }) {
         const id = str(a, "id")
         if (!/^q-\d+$/.test(id)) throw new BridgeError("BAD_ARGS", "id must look like q-N")
-        return await api.verb("queue-edit", [flag("id", id), flag("prompt", str(a, "text"))])
+        return await api.verb(
+          "queue-edit",
+          [flag("id", id), flag("prompt", str(a, "text"))],
+          await sessionHome(api, taskId(a)),
+        )
       },
     },
     "queue.cancel": {
@@ -334,7 +355,7 @@ export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
       async run(a, { api }) {
         const id = str(a, "id")
         if (!/^q-\d+$/.test(id)) throw new BridgeError("BAD_ARGS", "id must look like q-N")
-        return await api.verb("queue-cancel", [flag("id", id)])
+        return await api.verb("queue-cancel", [flag("id", id)], await heldHome(a, api))
       },
     },
     ...attachmentOps(deps),

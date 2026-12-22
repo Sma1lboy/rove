@@ -63,8 +63,10 @@ describe("MachineFeed", () => {
     expect(feed.tasksSignal().get()[1]?.origin?.stale).toBe(true)
     machines.set(online)
     expect(activity()).toBeDefined()
+    machines.set({ ...online, live: { ...online.live, asks: { box: { attention: [], gates: [] } } } })
     machines.set(null)
     expect(activity()).toBeUndefined()
+    expect(feed.liveSignal().get().asks.has("box")).toBe(true)
     expect(feed.tasksSignal().get()[1]).toBe(remote)
   })
 

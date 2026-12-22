@@ -1,6 +1,7 @@
 import { openGroup } from "../bots/bot-groups.ts"
 import { t } from "../i18n/index.ts"
 import { workspaceText } from "../keys/keymap-text.ts"
+import { everyRow, rowOf } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { type NarrowView, narrowView } from "../panels/panel-layout.ts"
 import { railFolded } from "../rail/rail-layout.ts"
@@ -85,7 +86,7 @@ function currentPlace(model: AppModel): NavPlace | null {
 export function isLive(model: AppModel, place: NavPlace): boolean {
   if (place.kind === "new") return !temporarySession(place.start)
   if (place.kind !== "task") return true
-  const task = model.tasks.get()?.tasks.find((row) => row.id === place.taskId)
+  const task = everyRow(model).find((row) => row.id === place.taskId)
   return task !== undefined && !task.deleting
 }
 
@@ -112,7 +113,7 @@ export function backLabel(): string {
   const origin = tracked && linkOrigin(tracked)
   if (origin) {
     if ("group" in origin) return t("rail.tabs.bots")
-    const title = tracked?.tasks.get()?.tasks.find((row) => row.id === origin.taskId)?.title
+    const title = tracked && rowOf(tracked, origin.taskId)?.title
     if (title) return title
   }
   const tab = fromTab()

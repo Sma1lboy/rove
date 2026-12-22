@@ -1,7 +1,7 @@
 import { type RefObject, useEffect, useState } from "react"
+import { useRow } from "../lib/every-row.ts"
 import { everyVisible } from "../lib/every-visible.ts"
 import type { AppModel } from "../model.ts"
-import { useStore } from "../store.ts"
 
 const MIN_EVERY_MS = 2_000
 const BYTES_PER_MS = 50
@@ -16,7 +16,7 @@ export function useLiveReload(
   every: number | null,
   box: RefObject<HTMLElement | null>,
 ): string {
-  const task = useStore(model.tasks)?.tasks.find((row) => row.id === taskId)
+  const task = useRow(model, taskId)
   const kind = task?.rowStatus?.kind
   const working = kind === "busy" || kind === "running"
   const [beat, setBeat] = useState(0)

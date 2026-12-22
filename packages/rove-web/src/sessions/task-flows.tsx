@@ -1,6 +1,6 @@
 import { firstLine } from "@sma1lboy/rove-client/lib/first-line.ts"
 import { isDiskFull } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
-import { landConfirmText, landRefusalText } from "@sma1lboy/rove-core/lib/pure/land-refusal.ts"
+import { type LandPr, landConfirmText, landPrText, landRefusalText } from "@sma1lboy/rove-core/lib/pure/land-refusal.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ACTIONS, DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
@@ -10,6 +10,7 @@ import type { TaskRow } from "rove-bridge/protocol"
 import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { openTodos } from "../kanban/task-todos.ts"
+import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { askAgent } from "../new-session/engine-prefill.ts"
 import { tc } from "../shell/tui-copy.ts"
@@ -55,13 +56,9 @@ export async function landFlow(
   onLanded?: () => void,
   extras: LandExtras = {},
 ): Promise<void> {
-  if (task.machine) {
-    publishFlow(model, task, task.machine.label, onLanded, extras.notes)
-    return
-  }
   if (landingTasks.get(task.id)?.() === false) return
   const wait = (
-    <DialogShell title={tc("worktrees", "land.confirmTitle")}>
+    <DialogShell title={task.machine ? t("taskops.publishTitle") : tc("worktrees", "land.confirmTitle")}>
       <div className={DIALOG_BODY}>
         <p className="flex items-center gap-2 text-muted-foreground" aria-live="polite">
           {t("files.landChecking")}
@@ -86,7 +83,13 @@ export async function landFlow(
     probe = await model.client.request<LandPreflight>("task.landPreflight", { taskId: task.id, prs: true })
     if (dropped()) return
   } catch (err) {
-    if (!dropped()) toast(tc("worktrees", "land.failed", { error: errorText(err) }), "error")
+    if (dropped()) return
+    if (task.machine && err instanceof BridgeRequestError && err.code === "MACHINE_VERSION_SKEW")
+      return publishFlow(model, task, task.machine.label, onLanded, [
+        t("taskops.publishPrUnread"),
+        ...(extras.notes ?? []),
+      ])
+    toast(tc("worktrees", "land.failed", { error: errorText(err) }), "error")
     return
   } finally {
     clearTimeout(slow)
@@ -94,19 +97,28 @@ export async function landFlow(
     if (dialog.get() === wait) closeDialog()
   }
   const branch = task.branch || task.title
+  if (task.machine) probe = publishProbe(probe)
   const next = landNext(probe, branch)
   if (next) return offerNext(model, task, next, () => landFlow(model, task, onLanded, extras))
   if (probe.refusal) return toast(landRefusalText(landText, { ...probe, refusal: probe.refusal }, branch), "error")
-  const row = model.tasks.get()?.tasks.find((row) => row.id === task.id)
+  const row = everyRow(model).find((row) => row.id === task.id)
   const unchecked = openTodos(row ?? {}).length
+  const todos = unchecked > 0 ? [t("files.landTodos", { count: unchecked })] : []
+  if (task.machine) {
+    const prs = publishPrs(probe, row)
+    return publishFlow(
+      model,
+      task,
+      task.machine.label,
+      onLanded,
+      [...todos, ...(probe.prs || prs.length > 0 ? [] : [t("taskops.publishPrUnread")]), ...(extras.notes ?? [])],
+      prs,
+    )
+  }
   const box = (
     <ConfirmDialog
       title={tc("worktrees", "land.confirmTitle")}
-      body={[
-        landConfirmText(landText, probe, branch),
-        ...(unchecked > 0 ? [t("files.landTodos", { count: unchecked })] : []),
-        ...(extras.notes ?? []),
-      ].join("\n\n")}
+      body={[landConfirmText(landText, probe, branch), ...todos, ...(extras.notes ?? [])].join("\n\n")}
       confirmLabel={extras.confirmLabel ?? tc("worktrees", "land.button")}
       tone={landRemoves(probe) ? "danger" : "primary"}
       onConfirm={async () => {
@@ -128,6 +140,21 @@ export async function landFlow(
   )
   const shown = () => dialog.get() === box
   dialog.set(box)
+}
+
+const PUBLISH_REFUSALS: ReadonlySet<string | undefined> = new Set([
+  "EMPTY_BRANCH",
+  "EMPTY_BRANCH_DIRTY_WORKTREE",
+  "MISSING_REF",
+])
+
+const publishProbe = ({ conflicts: _, refusal, ...probe }: LandPreflight): LandPreflight =>
+  refusal && PUBLISH_REFUSALS.has(refusal) ? { ...probe, refusal } : probe
+
+function publishPrs(probe: LandPreflight, row: TaskRow | undefined): readonly LandPr[] {
+  if (probe.prs) return probe.prs
+  const open = row?.pr?.lifecycle === "open" || row?.pr?.lifecycle === "ready_to_merge"
+  return open ? [{ state: "open", number: row?.pr?.number }] : []
 }
 
 function offerNext(model: AppModel, task: LandTarget, next: LandNext, again: () => Promise<void>): void {
@@ -174,8 +201,13 @@ function publishFlow(
   host: string,
   onLanded?: () => void,
   notes: readonly string[] = [],
+  prs: readonly LandPr[] = [],
 ): void {
   const branch = task.branch || task.title
+  const open = prs.length === 1 && prs[0]?.state === "open" ? prs[0] : undefined
+  const body = open
+    ? t("taskops.publishOpenBody", { branch, host, number: open.number ?? "?" })
+    : [t("taskops.publishBody", { branch, host }), ...prs.map((pr) => landPrText(landText, pr))].join("\n\n")
   const box = (
     <ConfirmDialog
       title={t("taskops.publishTitle")}

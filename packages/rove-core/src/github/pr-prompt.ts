@@ -109,6 +109,20 @@ function loadTemplate(worktree: string): string {
   return readFirstNonEmptyRepoFile(worktree, PR_INSTRUCTION_FILENAME) ?? DEFAULT_PR_PROMPT_TEMPLATE
 }
 
+const DEFAULT_BRANCH = "the repository's default branch"
+
+export function unreadPRPrompt(branch: string): string {
+  const text = DEFAULT_PR_PROMPT_TEMPLATE.replace(
+    "{{dirtyCountSentence}}",
+    "Check `git status` for uncommitted changes.",
+  )
+    .replace("{{upstreamSentence}}\n", "")
+    .replace(" --base {{targetBranch}}", "")
+    .replaceAll("{{branch}}", () => branch)
+    .replaceAll("{{targetBranch}}", () => DEFAULT_BRANCH)
+  return `${text}\n\nIf this worktree has .rove/${PR_INSTRUCTION_FILENAME}, follow it.`
+}
+
 export async function buildPRPrompt(worktree: string, state?: PRPromptState): Promise<string> {
   const resolved = state ?? (await gatherPRPromptState(worktree))
   return renderPRPrompt(loadTemplate(worktree), resolved)

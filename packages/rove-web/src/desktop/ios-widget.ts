@@ -1,4 +1,5 @@
 import type { TaskRow } from "rove-bridge/protocol"
+import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { rowRepo, stateOf } from "../rail/rail-states.ts"
 
@@ -36,22 +37,21 @@ export function followIosShell(model: AppModel): () => void {
   if (!shell) return () => {}
   let last = ""
   const report = () => {
-    const payload = model.tasks.get()
-    if (!payload) return
-    const body = `sessions:${JSON.stringify(widgetSessions(payload.tasks))}`
+    if (!model.tasks.get()) return
+    const body = `sessions:${JSON.stringify(widgetSessions(everyRow(model)))}`
     if (body === last) return
     last = body
     shell.postMessage(body)
   }
   report()
-  const off = model.tasks.subscribe(report)
+  const offs = [model.tasks.subscribe(report), model.remote.subscribe(report)]
   const open = (event: Event) => {
     const id = (event as CustomEvent<unknown>).detail
     if (typeof id === "string" && id) model.selectWhenListed(id)
   }
   window.addEventListener("rove-open-task", open)
   return () => {
-    off()
+    for (const off of offs) off()
     window.removeEventListener("rove-open-task", open)
   }
 }
