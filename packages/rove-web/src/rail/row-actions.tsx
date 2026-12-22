@@ -376,7 +376,7 @@ function gitAndTailMenuItems(model: AppModel, task: TaskRow, local: boolean): Me
       label: tc("tasks", "menu.fixChecks"),
       section: "git",
       key: prefixHint("files.fixChecks"),
-      run: () => void fixChecksFlow(model, task.id, t("taskops.fixSent")),
+      run: () => void fixChecksFlow(model, task.id),
     })
   }
   if (task.kind === "task" && task.branch && local) {

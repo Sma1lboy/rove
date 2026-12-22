@@ -3,7 +3,7 @@ import type { InboxChannelRow, TabRow, TaskRow, TasksPayload } from "rove-bridge
 import { applyTasksPatch, isTasksPatch } from "rove-bridge/tasks-patch"
 import { type BridgeClient, BridgeRequestError } from "./bridge.ts"
 import { nextSky } from "./celestial/visits.ts"
-import { type TasksEdit, provisioned, taskEdit } from "./lib/optimistic.ts"
+import { type TasksEdit, needsWorktree, provisioned, taskEdit } from "./lib/optimistic.ts"
 import { markPerf, markSessionSwitch, startPerf } from "./lib/perf-marks.ts"
 import { requestRemembered } from "./lib/remembered.ts"
 import { fetchInstalledMods, installedMods } from "./mods/installed-mods.ts"
@@ -170,12 +170,12 @@ export class AppModel {
     this.preparing.set(null)
   }
 
-  select(taskId: string, tabId: string | null = null): void {
+  select(taskId: string, tabId: string | null = null, reopen = false): void {
     markSessionSwitch(taskId)
     this.onSelect()
     const intent = ++this.selectIntent
     this.preparing.set(null)
-    if (this.tasks.get()?.tasks.find((task) => task.id === taskId)?.noWorktree) {
+    if (needsWorktree(this.tasks.get()?.tasks, taskId, reopen)) {
       this.preparing.set(taskId)
       if (this.provisioning.has(taskId)) this.provisioning.set(taskId, { intent, tabId })
       else void this.provisionThenSelect(taskId, { intent, tabId })

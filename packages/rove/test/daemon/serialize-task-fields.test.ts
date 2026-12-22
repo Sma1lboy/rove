@@ -80,6 +80,7 @@ const FULL: DeepRequired<Omit<SerializedTask, "origin" | "repoId" | "hasPrompt">
   ptyAlias: { taskId: "01ARZ3NDEKTSV4RRFFQ69G5FB0", tabId: "tab-2" },
   requireReport: true,
   worktreeOnly: true,
+  worktreeRemoved: true,
   prompt: "the full task brief — never truncated on the way to the wire",
   baseRef: "release/2.x",
   worktreeName: "probe-1",

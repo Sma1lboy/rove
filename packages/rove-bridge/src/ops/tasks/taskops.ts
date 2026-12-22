@@ -18,6 +18,7 @@ import {
   stripTrailingSlash,
 } from "@sma1lboy/rove-core/lib/node/path-helpers.ts"
 import { openExternally, revealInFileManager } from "@sma1lboy/rove-core/lib/node/process/open-path-external.ts"
+import type { TaskTabRow } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { TabsState } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import { moveTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import {
@@ -25,11 +26,13 @@ import {
   detectWorktreeOpener,
   openWorktree,
 } from "@sma1lboy/rove-core/worktree/worktree-opener.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { SharedTabs, TabOp } from "@sma1lboy/rove-daemon/daemon/stores/tabs-ops.ts"
 import { BridgeError, optStr } from "../../transport/protocol.ts"
 import { flag, isAbsPath, oneOf, tabId, taskId } from "../args.ts"
 import { attempt, machineOf } from "../machines/machine-outcome.ts"
 import type { Args, BridgeApi, OpContext, OpTable } from "../types.ts"
+import { engineInputHasText } from "./input-typed.ts"
 import { effortLevel, engineId, model, optModel, taskOpDeps } from "./tasks-shared.ts"
 
 const SUBDIR_CAP = 200
@@ -39,6 +42,7 @@ export interface TaskOpsDeps {
   homeDir(): string
   buildCIPrompt: typeof buildCIPromptForWorktree
   prPrompt(worktree: string): Promise<string>
+  inputTyped: typeof engineInputHasText
   reorderTab(taskId: string, tabId: string, delta: -1 | 1, api: BridgeApi): Promise<boolean>
   openExternal(absPath: string): void
   reveal(absPath: string): void
@@ -92,6 +96,7 @@ const realDeps: TaskOpsDeps = {
   homeDir: homedir,
   buildCIPrompt: buildCIPromptForWorktree,
   prPrompt: buildPRPrompt,
+  inputTyped: engineInputHasText,
   reorderTab: reorderDaemonTab,
 }
 
@@ -129,16 +134,35 @@ function clearable(args: Args, name: string, check: (a: Args, n: string) => stri
 async function worktreeAndBranch(ctx: OpContext, id: string) {
   const res = await ctx.api.verb<{
     task: { worktreePath?: string; branch?: string; prStatus?: { number?: number; baseRef?: string } }
+    tabs?: readonly TaskTabRow[]
   }>("get-task", [flag("task-id", id)])
   const { worktreePath, branch, prStatus } = res.task
   if (!worktreePath) throw new BridgeError("NO_WORKTREE", `task ${id} has no worktree yet`)
-  return { worktree: worktreePath, branch: branch ?? "", prNumber: prStatus?.number, baseRef: prStatus?.baseRef }
+  return {
+    worktree: worktreePath,
+    branch: branch ?? "",
+    prNumber: prStatus?.number,
+    baseRef: prStatus?.baseRef,
+    tabs: res.tabs ?? [],
+  }
 }
 
-const PR_PROMPT_KINDS = ["commit", "createPR", "fixCI", "conflicts", "comments"] as const
+const PR_PROMPT_KINDS = ["commit", "createPR", "conflicts", "landConflicts", "comments"] as const
 
 function conflictsPrompt(pr: string, base: string): string {
   return `${pr} has merge conflicts with ${base}. Fetch, merge ${base} into this branch, resolve every conflict keeping the intent of both sides, run the project's checks, then commit the merge and push.`
+}
+
+async function landConflictsPrompt(ctx: OpContext, id: string): Promise<string> {
+  const { result } = await ctx.api.rpc<{
+    result: { landedOn: string; baseDir: string; repos?: readonly { name: string; conflicts?: readonly string[] }[] }
+  }>("task.landPreflight", {
+    taskId: id,
+  })
+  const { landedOn, baseDir, repos = [] } = result
+  const repo = repos.length > 1 ? repos.find((row) => row.conflicts)?.name : undefined
+  const where = repo ? `this session's worktree of the ${repo} repository` : "this worktree"
+  return `${repo ? `The branch in ${where}` : "This branch"} has merge conflicts with the local branch ${landedOn}, which is checked out at ${baseDir}. Leave that checkout alone. In ${where}, commit anything uncommitted, run \`git merge ${landedOn}\`, resolve every conflict keeping the intent of both sides, run the project's checks, then commit the merge. Do not push.`
 }
 
 function commentsPrompt(pr: string): string {
@@ -192,11 +216,20 @@ async function readFailingChecksPrompt(
 
 async function runTaskFixChecks(deps: TaskOpsDeps, a: Args, ctx: OpContext) {
   const id = taskId(a)
-  const { worktree, branch, prNumber } = await worktreeAndBranch(ctx, id)
+  const { worktree, branch, prNumber, tabs } = await worktreeAndBranch(ctx, id)
   const built = await readFailingChecksPrompt(deps, ctx, id, worktree, branch, prNumber)
   if (built.outcome !== "ok") return built
+  const tab = a.tabId === undefined || a.tabId === null ? undefined : tabId(a)
+  if (!ctx.api.machineOf?.(id)) {
+    const { tasks } = await ctx.api.rpc<{ tasks: SerializedTask[] }>("task.list")
+    if (await deps.inputTyped(tasks, tabs, id, tab))
+      throw new BridgeError(
+        "INPUT_TYPED",
+        "The agent's input has text you have not sent. Send or clear it, then try again.",
+      )
+  }
   const argv = [flag("task-id", id), "--plain", flag("prompt", built.prompt)]
-  if (a.tabId !== undefined && a.tabId !== null) argv.push(flag("tab", tabId(a)))
+  if (tab) argv.push(flag("tab", tab))
   await ctx.api.verb("send", argv)
   return { outcome: "sent" }
 }
@@ -204,13 +237,13 @@ async function runTaskFixChecks(deps: TaskOpsDeps, a: Args, ctx: OpContext) {
 async function runTaskPrompt(deps: TaskOpsDeps, a: Args, ctx: OpContext) {
   const id = taskId(a)
   const kind = oneOf(a, "kind", PR_PROMPT_KINDS)
-  const { worktree, branch, prNumber, baseRef } = await worktreeAndBranch(ctx, id)
+  const { worktree, prNumber, baseRef } = await worktreeAndBranch(ctx, id)
   const pr = prNumber === undefined ? "This task's PR" : `PR #${prNumber}`
   if (kind === "createPR") return { outcome: "ok", prompt: await deps.prPrompt(worktree) }
   if (kind === "commit") return { outcome: "ok", prompt: COMMIT_PROMPT }
   if (kind === "conflicts") return { outcome: "ok", prompt: conflictsPrompt(pr, baseRef || "its base branch") }
-  if (kind === "comments") return { outcome: "ok", prompt: commentsPrompt(pr) }
-  return readFailingChecksPrompt(deps, ctx, id, worktree, branch, prNumber)
+  if (kind === "landConflicts") return { outcome: "ok", prompt: await landConflictsPrompt(ctx, id) }
+  return { outcome: "ok", prompt: commentsPrompt(pr) }
 }
 
 async function runTaskOpenEditor(deps: TaskOpsDeps, a: Args, api: BridgeApi) {
@@ -349,7 +382,7 @@ export function taskOps(deps: TaskOpsDeps = realDeps): OpTable {
       kind: "read",
       destructive: false,
       wraps:
-        "buildPRPrompt | rpc pr.failingChecks + buildCIPromptForWorktree | fixed text (commit, conflicts, comments); returns the prompt, sends nothing",
+        "buildPRPrompt | rpc task.landPreflight (landConflicts) | fixed text (commit, conflicts, comments); returns the prompt, sends nothing",
       run: (a, ctx) => runTaskPrompt(deps, a, ctx),
     },
     "task.openEditor": {

@@ -38,6 +38,7 @@ export interface SerializedTask {
   readonly ptyAlias?: DaemonTask["ptyAlias"]
   readonly requireReport?: DaemonTask["requireReport"]
   readonly worktreeOnly?: DaemonTask["worktreeOnly"]
+  readonly worktreeRemoved?: DaemonTask["worktreeRemoved"]
   readonly prompt?: DaemonTask["prompt"]
   readonly hasPrompt?: true
   readonly baseRef?: DaemonTask["baseRef"]

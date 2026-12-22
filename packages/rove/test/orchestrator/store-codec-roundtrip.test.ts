@@ -85,6 +85,7 @@ const FULL_TASK: DeepRequired<Omit<Task, "origin" | "repoId" | "workspace" | "ha
   requireReport: true,
   engineTitle: "fix the login redirect",
   worktreeOnly: true,
+  worktreeRemoved: true,
   prompt: "the full task brief — never truncated on the way to disk",
   baseRef: "release/2.x",
   worktreeName: "probe-1",

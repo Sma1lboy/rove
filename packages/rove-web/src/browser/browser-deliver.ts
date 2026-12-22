@@ -26,7 +26,7 @@ function mountedComposerTab(taskId: string): string | null {
   const prefix = `${taskId}/`
   for (const el of document.querySelectorAll<HTMLElement>("[data-composer]")) {
     const key = el.dataset.composer
-    if (key?.startsWith(prefix)) return key.slice(prefix.length)
+    if (key?.startsWith(prefix) && getComputedStyle(el).display !== "none") return key.slice(prefix.length)
   }
   return null
 }
@@ -77,6 +77,10 @@ function composerTarget(taskId: string, tabId: string): SessionTarget {
       focus: focusField,
     },
   }
+}
+
+export function sessionShown(taskId: string, tabId: string): boolean {
+  return isChatMode(taskId) || mountedComposerTab(taskId) !== null || termFor(streamKey(taskId, tabId)) !== undefined
 }
 
 export function sessionTarget(

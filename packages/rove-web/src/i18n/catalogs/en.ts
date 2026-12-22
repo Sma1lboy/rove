@@ -15,6 +15,7 @@ import { en as compare } from "../compare.ts"
 import { en as context } from "../context.ts"
 import { en as dialogs } from "../dialogs.ts"
 import { en as guest } from "../guest.ts"
+import { en as land } from "../land.ts"
 import { en as machines } from "../machines.ts"
 import { en as mods } from "../mods.ts"
 import { en as pairing } from "../pairing.ts"
@@ -39,6 +40,7 @@ export const en = Object.assign(
   panel,
   settings,
   compare,
+  land,
   prompts,
   runLog,
   usage,
@@ -62,6 +64,7 @@ export const en = Object.assign(
   typeof panel &
   typeof settings &
   typeof compare &
+  typeof land &
   typeof prompts &
   typeof runLog &
   typeof usage &

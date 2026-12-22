@@ -7,6 +7,7 @@ import { type BrowserColumn, browserUrl, mountedTabs, navigate, stepTab } from "
 import { t, useLocale } from "../i18n/index.ts"
 import { todoCount } from "../kanban/task-todos.ts"
 import type { AppModel } from "../model.ts"
+import { PrStrip } from "../review/pr-strip.tsx"
 import { useMode } from "../sessions/task-colors.ts"
 import { BotPanel, BrowserView, ContextView, FilesView, PreviewHost, TranscriptView } from "../shell/lazy-views.tsx"
 import { useStore } from "../store.ts"
@@ -178,10 +179,12 @@ export function ColumnView({
   restored,
   index,
   hidden = false,
+  filesOpen,
 }: {
   model: AppModel
   task: TaskRow
   column: Column
+  filesOpen: boolean
   narrow: boolean
   restored: boolean
   index: number
@@ -189,6 +192,7 @@ export function ColumnView({
 }) {
   const pack = useActiveThemePackage()
   const mode = useMode()
+  const withStrip = column.kind === "diff" && (narrow || !filesOpen)
   const defaultBody =
     column.kind === "browser" ? (
       <Suspense fallback={null}>
@@ -202,6 +206,7 @@ export function ColumnView({
           {column.kind === "chat" && !narrow && <ChatComposer model={model} taskId={task.id} />}
           {column.kind === "quota" && <ContextView model={model} task={task} active />}
           {column.kind === "bot" && <BotPanel model={model} task={task} />}
+          {withStrip && <PrStrip model={model} task={task} />}
           {column.kind === "diff" && (
             <PreviewHost
               key={task.id}

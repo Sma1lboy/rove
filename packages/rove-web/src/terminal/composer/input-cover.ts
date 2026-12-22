@@ -1,8 +1,8 @@
 import { engineInputRows, hasEngineInput } from "@sma1lboy/rove-core/engine/screen/screen-input.ts"
+import { screenRows } from "@sma1lboy/rove-core/engine/screen/screen-rows.ts"
 import type { ScreenRow } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import { type RefObject, useEffect, useState } from "react"
 import { createStore } from "../../store.ts"
-import { screenRows } from "../../transcript/screen-chat.ts"
 import type { TermHandle } from "../term-contract.ts"
 
 const KEY = "rove.coverEngineInput"

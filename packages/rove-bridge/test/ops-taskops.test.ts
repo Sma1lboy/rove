@@ -13,6 +13,7 @@ const deps = (over: Partial<TaskOpsDeps> = {}): TaskOpsDeps => ({
   homeDir: () => "/home/me",
   buildCIPrompt: async (wt, s) => `fix ${s.branch} in ${wt}: ${s.checks.map((c) => c.jobName).join(",")}`,
   prPrompt: async (wt) => `open a PR from ${wt}`,
+  inputTyped: async () => false,
   reorderTab: async () => true,
   openExternal: () => {},
   reveal: () => {},
@@ -68,42 +69,6 @@ describe("task.syncBase", () => {
   })
 })
 
-describe("task.fixChecks", () => {
-  const task = { task: { worktreePath: "/wt", branch: "feat", prStatus: { number: 7 } } }
-  const failing = { checks: [{ jobName: "lint", conclusion: "failure", url: "u", tail: "t" }], totalFailing: 1 }
-
-  test("sends the rendered prompt to the engine as plain text on the asked tab", async () => {
-    const { result, calls } = await run(
-      "task.fixChecks",
-      { taskId: T, tabId: "tab-2" },
-      { "get-task": task, "pr.failingChecks": failing },
-    )
-    expect(result).toEqual({ outcome: "sent" })
-    expect(calls.at(-1)).toEqual({
-      verb: "send",
-      argv: [`--task-id=${T}`, "--plain", "--prompt=fix feat in /wt: lint", "--tab=tab-2"],
-    })
-  })
-
-  test("`gh` not answering and nothing red are different outcomes, and nothing is sent", async () => {
-    const down = await run(
-      "task.fixChecks",
-      { taskId: T },
-      { "get-task": task, "pr.failingChecks": { unavailable: { reason: "gh", detail: "gh: not logged in" } } },
-    )
-    expect(down.result).toEqual({ outcome: "unavailable", detail: "gh: not logged in" })
-    const green = await run("task.fixChecks", { taskId: T }, { "get-task": task, "pr.failingChecks": { checks: [] } })
-    expect(green.result).toEqual({ outcome: "none" })
-    expect([...down.calls, ...green.calls].some((c) => "verb" in c && c.verb === "send")).toBe(false)
-  })
-
-  test("a task with no worktree is refused before any log is fetched", async () => {
-    await expect(run("task.fixChecks", { taskId: T }, { "get-task": { task: {} } })).rejects.toMatchObject({
-      code: "NO_WORKTREE",
-    })
-  })
-})
-
 describe("task.prompt", () => {
   const task = (pr: object) => ({ task: { worktreePath: "/wt", branch: "feat", prStatus: pr } })
   const sent = (calls: readonly object[]) => calls.some((c) => "verb" in c && c.verb === "send")
@@ -137,23 +102,17 @@ describe("task.prompt", () => {
     expect((result as { prompt: string }).prompt).toContain("This task's PR has merge conflicts with its base branch")
   })
 
-  test("fixCI renders the failing checks; no red check or no `gh` is not a prompt", async () => {
-    const failing = { checks: [{ jobName: "lint", conclusion: "failure", url: "u", tail: "t" }], totalFailing: 1 }
-    const info = task({ number: 7 })
-    const ok = await run("task.prompt", { taskId: T, kind: "fixCI" }, { "get-task": info, "pr.failingChecks": failing })
-    expect(ok.result).toEqual({ outcome: "ok", prompt: "fix feat in /wt: lint" })
-    const none = await run(
+  test("landConflicts names the local base branch and its checkout, not a PR", async () => {
+    const { result } = await run(
       "task.prompt",
-      { taskId: T, kind: "fixCI" },
-      { "get-task": info, "pr.failingChecks": { checks: [] } },
+      { taskId: T, kind: "landConflicts" },
+      { "get-task": task({}), "task.landPreflight": { result: { landedOn: "main", baseDir: "/repo" } } },
     )
-    expect(none.result).toEqual({ outcome: "none" })
-    const down = await run(
-      "task.prompt",
-      { taskId: T, kind: "fixCI" },
-      { "get-task": info, "pr.failingChecks": { unavailable: { reason: "gh", detail: "gh: down" } } },
-    )
-    expect(down.result).toEqual({ outcome: "unavailable", detail: "gh: down" })
+    const prompt = (result as { prompt: string }).prompt
+    expect(prompt).toContain("git merge main")
+    expect(prompt).toContain("/repo")
+    expect(prompt).toContain("Do not push")
+    expect(prompt).not.toContain("PR")
   })
 
   test("an unknown kind is refused", async () => {

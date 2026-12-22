@@ -13,16 +13,17 @@ export interface LandRoutedDeps {
   clearRepoWorktreePath(id: TaskId | string, repoName: string): Promise<void>
 }
 
+export function sharesPath(tasks: readonly Task[], landed: Pick<Task, "id">, path: string): boolean {
+  return tasks.some(
+    (t) =>
+      t.id !== landed.id &&
+      ((t.worktreePath && canonPath(t.worktreePath) === canonPath(path)) || t.sharesWorkspaceOf === landed.id),
+  )
+}
+
 export async function landRouted(task: Task, opts: LandTaskOpts, deps: LandRoutedDeps): Promise<LandResult> {
   pickRepos(task, opts.repo)
-  const sharing = (landed: Task, path: string): boolean =>
-    deps
-      .list()
-      .some(
-        (t) =>
-          t.id !== landed.id &&
-          ((t.worktreePath && canonPath(t.worktreePath) === canonPath(path)) || t.sharesWorkspaceOf === landed.id),
-      )
+  const sharing = (landed: Task, path: string): boolean => sharesPath(deps.list(), landed, path)
   if (task.extraRepos?.length) {
     return landTaskAll(
       task,

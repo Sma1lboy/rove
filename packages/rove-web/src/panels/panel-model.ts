@@ -1,3 +1,4 @@
+import type { RowChanges } from "rove-bridge/protocol"
 import { type BrowserColumn, blankBrowser, openFileTab, openUrl, rereadFileTab } from "../browser/browser-tabs.ts"
 import { fileAddress } from "../browser/browser-url.ts"
 
@@ -8,7 +9,13 @@ export type DiffScope = "working" | "branch" | "task" | "turn"
 
 export type Column =
   | { readonly kind: "files" | "chat" | "quota" | "bot" }
-  | { readonly kind: "diff"; readonly path: string; readonly scope: DiffScope; readonly at?: number }
+  | {
+      readonly kind: "diff"
+      readonly path: string
+      readonly scope: DiffScope
+      readonly auto?: true
+      readonly at?: number
+    }
   | BrowserColumn
 
 export interface TaskPanel {
@@ -66,7 +73,7 @@ function addColumn(panel: TaskPanel, col: Column): TaskPanel {
 export function showKind(panel: TaskPanel, kind: PanelKind): TaskPanel {
   if (columnOf(panel, kind)) return panel
   const col: Column =
-    kind === "diff" ? { kind, path: ".", scope: "working" } : kind === "browser" ? blankBrowser() : { kind }
+    kind === "diff" ? { kind, path: ".", scope: "working", auto: true } : kind === "browser" ? blankBrowser() : { kind }
   return addColumn(panel, col)
 }
 
@@ -81,13 +88,27 @@ export function rereadFile(panel: TaskPanel, path: string, at: number): TaskPane
   return editBrowser(panel, (col) => rereadFileTab(col, fileAddress(path), at))
 }
 
-export function showDiff(panel: TaskPanel, path: string, scope: DiffScope, at?: number): TaskPanel {
-  const col: Column = at === undefined ? { kind: "diff", path, scope } : { kind: "diff", path, scope, at }
+export type DiffColumn = Extract<Column, { kind: "diff" }>
+
+export function restoreDiff(panel: TaskPanel, col: DiffColumn): TaskPanel {
   const open = columnOf(panel, "diff")
-  if (!open) return addColumn(panel, col)
-  return open.kind === "diff" && open.path === path && open.scope === scope && (at === undefined || open.at === at)
-    ? panel
-    : replaceColumn(panel, col)
+  if (open?.kind !== "diff") return addColumn(panel, col)
+  const { auto, ...rest } = col
+  const next: DiffColumn = auto && !open.auto && open.scope === col.scope ? rest : col
+  const same = open.path === next.path && open.scope === next.scope && open.auto === next.auto && open.at === next.at
+  return same ? panel : replaceColumn(panel, next)
+}
+
+export function showDiff(panel: TaskPanel, path: string, scope: DiffScope, at?: number): TaskPanel {
+  const open = columnOf(panel, "diff")
+  const same = open?.kind === "diff" && !open.auto && open.path === path && open.scope === scope
+  if (same && (at === undefined || open.at === at)) return panel
+  return restoreDiff(panel, { kind: "diff", path, scope, ...(at === undefined ? {} : { at }) })
+}
+
+export function autoScope(changes: RowChanges | undefined, was: DiffScope): DiffScope {
+  if (was === "task" || !changes || "unreadable" in changes) return was
+  return changes.added + changes.deleted === 0 && (changes.ahead ?? 0) > 0 ? "task" : was
 }
 
 export function showBrowser(panel: TaskPanel, url: string, opts?: { readonly newTab?: boolean }): TaskPanel {

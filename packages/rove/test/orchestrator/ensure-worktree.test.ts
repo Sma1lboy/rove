@@ -3,8 +3,11 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { Orchestrator } from "@sma1lboy/rove-core/orchestrator/core.ts"
+import { coerceTask } from "@sma1lboy/rove-core/orchestrator/index/store-codec-rows.ts"
 import { TaskIndexStore } from "@sma1lboy/rove-core/orchestrator/index/store.ts"
 import { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
+import type { Task } from "@sma1lboy/rove-core/types/task.ts"
+import { serializeTask } from "@sma1lboy/rove-daemon/daemon/tasks/serialize-task.ts"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 
 const REPO_INIT = path.resolve(__dirname, "./fixtures/repo-init.sh")
@@ -77,6 +80,17 @@ describe("ensureWorktree — happy path", () => {
     expect(a).toBe(b)
     expect((await new GitWorktreeManager().list(repo)).length).toBe(1)
   })
+})
+
+test("a removed worktree is told apart from one never made, also after a restart", async () => {
+  const task = await orch.createTask({ repo, branch: "feat" })
+  expect(serializeTask(orch.getTask(task.id) as Task).worktreeRemoved).toBeUndefined()
+  spawnSync("git", ["worktree", "remove", await orch.ensureWorktree(task.id)], { cwd: repo })
+  await orch.clearWorktreePath(task.id)
+  const stored = coerceTask(JSON.parse(JSON.stringify(orch.getTask(task.id)))) as Task
+  expect(serializeTask(stored).worktreeRemoved).toBe(true)
+  await orch.ensureWorktree(task.id)
+  expect(orch.getTask(task.id)?.worktreeRemoved).toBeUndefined()
 })
 
 describe("ensureWorktree — partial-failure cleanup (no orphans)", () => {

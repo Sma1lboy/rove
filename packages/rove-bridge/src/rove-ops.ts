@@ -18,6 +18,7 @@ import { DEFAULT_TASK_VENDOR } from "@sma1lboy/rove-core/types/task.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import type { AttentionInboxItem } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import type { LandResult } from "@sma1lboy/rove-daemon/daemon/contracts/land-contracts.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { readLocalTabsBatch } from "./feeds/batch-tabs.ts"
 import { gateRows } from "./feeds/gates.ts"
@@ -60,6 +61,7 @@ export interface RoveOps {
   ): Promise<{
     landedOn: string
     commit: string
+    worktree?: LandResult["worktree"]
     published?: { branch: string; prUrl: string | null; prError: string | null }
   }>
   tabs(taskId: string): Promise<readonly TabRow[]>
@@ -236,8 +238,14 @@ async function runLandTask(api: BridgeApi, taskId: string, strategy: "merge" | "
     branch?: string
     pr?: { url: string } | null
     prError?: string
+    worktree?: LandResult["worktree"]
   }>("land", [flag("task-id", taskId), flag("strategy", strategy)])
-  if (res.landedOn !== undefined) return { landedOn: res.landedOn, commit: res.commit ?? "" }
+  if (res.landedOn !== undefined)
+    return {
+      landedOn: res.landedOn,
+      commit: res.commit ?? "",
+      ...(res.worktree ? { worktree: res.worktree } : {}),
+    }
   return {
     landedOn: res.pr?.url ?? `${res.branch ?? "branch"} (pushed)`,
     commit: "",

@@ -49,6 +49,7 @@ export function serializeTask(task: DaemonTask): SerializedTask {
     ...(task.sessionPrs?.length ? { sessionPrs: task.sessionPrs } : {}),
     requireReport: task.requireReport,
     ...(task.worktreeOnly ? { worktreeOnly: true } : {}),
+    ...(task.worktreeRemoved ? { worktreeRemoved: true } : {}),
     prompt: task.prompt,
     baseRef: task.baseRef,
     worktreeName: task.worktreeName,

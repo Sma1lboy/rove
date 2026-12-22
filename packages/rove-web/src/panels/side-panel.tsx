@@ -20,8 +20,10 @@ import { ColumnDivider, ColumnHead, ColumnView } from "./panel-column.tsx"
 import { PANEL_MIN_PX, clampPanelWidth, narrowView, panelExpanded, panelWidth } from "./panel-layout.ts"
 import {
   type Column,
+  type DiffScope,
   PANEL_KINDS,
   type PanelKind,
+  autoScope,
   columnOf,
   columnTracks,
   columnWeights,
@@ -87,6 +89,17 @@ function PanelGrip({ panel }: { panel: RefObject<HTMLElement | null> }) {
 
 const viewKey = (col: Column): string => (col.kind === "diff" ? `diff:${col.path}:${col.scope}` : col.kind)
 
+function useSettledDiff(task: TaskRow, columns: readonly Column[]): readonly Column[] {
+  const settled = useRef<{ readonly key: string; readonly scope: DiffScope } | null>(null)
+  return columns.map((col) => {
+    if (col.kind !== "diff" || !col.auto) return col
+    const key = `${task.id}:${col.path}`
+    const was = settled.current?.key === key ? settled.current.scope : col.scope
+    settled.current = { key, scope: autoScope(task.changes, was) }
+    return { ...col, scope: settled.current.scope }
+  })
+}
+
 function TaskPanel({
   model,
   task,
@@ -112,7 +125,10 @@ function TaskPanel({
   }, [active, narrow, chosen, kind, task.id])
 
   useStore(chatSidebar)
-  const visible = active ? (narrow ? (chosen ? [chosen] : []) : sideColumns(panel.columns, false)) : []
+  const visible = useSettledDiff(
+    task,
+    active ? (narrow ? (chosen ? [chosen] : []) : sideColumns(panel.columns, false)) : [],
+  )
   const liveBrowser = columnOf(panel, "browser")
   const keptBrowser =
     liveBrowser?.kind === "browser"
@@ -162,6 +178,7 @@ function TaskPanel({
             restored={restored.current.includes(viewKey(col))}
             index={index}
             hidden={hidden || !active}
+            filesOpen={kinds.includes("files")}
           />
         </section>
       ))}

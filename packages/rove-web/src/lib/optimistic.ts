@@ -7,7 +7,7 @@ const patch =
   (id: string, change: Partial<TaskRow>): TasksEdit =>
   (payload) => ({ ...payload, tasks: payload.tasks.map((task) => (task.id === id ? { ...task, ...change } : task)) })
 
-export const provisioned = (id: string): TasksEdit => patch(id, { noWorktree: undefined })
+export const provisioned = (id: string): TasksEdit => patch(id, { noWorktree: undefined, worktreeRemoved: undefined })
 
 const renameEdit =
   (id: string, title: string): TasksEdit =>
@@ -96,4 +96,12 @@ export const EDITED_OPS: readonly string[] = Object.keys(EDITS)
 
 export function taskEdit(op: string, args: Args): TasksEdit | null {
   return EDITS[op]?.(String(args.taskId), args) ?? null
+}
+
+export const worktreeGone = (task: Pick<TaskRow, "worktreeRemoved" | "machine">): boolean =>
+  task.worktreeRemoved === true && !task.machine
+
+export function needsWorktree(rows: readonly TaskRow[] | undefined, taskId: string, reopen: boolean): boolean {
+  const row = rows?.find((task) => task.id === taskId)
+  return row?.noWorktree === true && (reopen || !worktreeGone(row))
 }

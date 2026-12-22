@@ -1,12 +1,25 @@
-import { deliverToSession } from "../browser/browser-deliver.ts"
+import { deliverToSession, sessionShown } from "../browser/browser-deliver.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
+import { narrowView } from "../panels/panel-layout.ts"
+import { isNarrow } from "../shell/layout.ts"
 import { isChatMode } from "../transcript/chat-mode.ts"
 import { toast } from "../ui.ts"
 
 function engineTab(model: AppModel, taskId: string): string | undefined {
   const picked = model.engineTarget(taskId).tabId
   return picked ?? model.tabs.get()[taskId]?.find((row) => row.kind === "engine")?.id
+}
+
+const SHOW_MS = 3000
+const SHOW_POLL_MS = 50
+
+async function shownSoon(taskId: string, tab: string): Promise<boolean> {
+  for (const until = Date.now() + SHOW_MS; !sessionShown(taskId, tab); ) {
+    if (Date.now() > until) return false
+    await new Promise((resolve) => setTimeout(resolve, SHOW_POLL_MS))
+  }
+  return true
 }
 
 export async function prefillEngine(model: AppModel, taskId: string, text: string): Promise<boolean> {
@@ -16,7 +29,13 @@ export async function prefillEngine(model: AppModel, taskId: string, text: strin
     return false
   }
   try {
-    if (!isChatMode(taskId) && model.selection.get().tabId !== tab) model.select(taskId, tab)
+    const shown = model.selection.get()
+    if (shown.taskId !== taskId || (!isChatMode(taskId) && shown.tabId !== tab)) model.select(taskId, tab)
+    if (isNarrow()) narrowView.set("terminal")
+    if (!(await shownSoon(taskId, tab))) {
+      toast(t("files.stripNoEngine"), "error")
+      return false
+    }
     const delivered = await deliverToSession(model, taskId, { text, tabId: tab })
     if (!delivered) {
       toast(t("files.stripNoEngine"), "error")
@@ -27,5 +46,16 @@ export async function prefillEngine(model: AppModel, taskId: string, text: strin
   } catch (err) {
     toast(err instanceof Error ? err.message : String(err), "error")
     return false
+  }
+}
+
+export type AgentAsk = "commit" | "createPR" | "conflicts" | "landConflicts" | "comments"
+
+export async function askAgent(model: AppModel, taskId: string, kind: AgentAsk): Promise<void> {
+  try {
+    const { prompt } = await model.client.request<{ prompt: string }>("task.prompt", { taskId, kind })
+    await prefillEngine(model, taskId, prompt)
+  } catch (err) {
+    toast(err instanceof Error ? err.message : String(err), "error")
   }
 }

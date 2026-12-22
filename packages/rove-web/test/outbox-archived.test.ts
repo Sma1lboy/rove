@@ -71,6 +71,14 @@ test("while its session wakes, a message is not taken for answered, and after a 
   expect(landed(outbox.get()["a3/tab-1"] ?? [], new Map(), [old])).toHaveLength(1)
 })
 
+test("a message to a session whose worktree was removed builds it again first, and unarchives nothing", async () => {
+  const { model, calls } = archivedModel("a5", new Set())
+  const row = { id: "a5", kind: "task", branch: "feat", noWorktree: true, worktreeRemoved: true }
+  Object.assign(model.tasks, { get: () => ({ tasks: [row], archived: [] }) })
+  await deliver(model, "a5", "tab-1", "go on", false)
+  expect(calls).toEqual(["task.ensureWorktree", "term.revive", "tabs", "tabs", "go on"])
+})
+
 test("sending from another tab's selection moves it to the engine tab the message goes to", async () => {
   const { model, picked } = archivedModel("a4", new Set())
   await deliver(model, "a4", "tab-1", "go on", false)
