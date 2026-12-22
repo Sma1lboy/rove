@@ -1,5 +1,5 @@
 import { botTab, isBot } from "../bots/bots.ts"
-import { BridgeRequestError } from "../bridge.ts"
+import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { worktreeGone } from "../lib/optimistic.ts"
 import type { AppModel } from "../model.ts"
@@ -7,6 +7,8 @@ import { createStore, useSelector } from "../store.ts"
 import { draftKey, getDraft, setDraft } from "../terminal/composer/term-drafts.ts"
 import { startFailureOf } from "../terminal/failure/engine-failure.tsx"
 import { toast } from "../ui.ts"
+import { dropSends, keepChat, onceKey, recordSend } from "../unsent/log.ts"
+import { OUTBOX, signedOut } from "../unsent/pages.ts"
 import { liveKey } from "./headless-live.ts"
 import type { Entry } from "./transcript-data.ts"
 import { showChat } from "./transcript-focus.ts"
@@ -22,6 +24,14 @@ export interface Unsent {
   readonly sending?: boolean
   readonly cleared?: boolean
   readonly wakes?: boolean
+  readonly once?: string
+  readonly at?: number
+  readonly files?: string
+}
+
+interface Target {
+  readonly taskId: string
+  readonly tabId?: string
 }
 
 export interface SendReply {
@@ -32,8 +42,12 @@ export interface SendReply {
   readonly reason?: string
 }
 
-type Held = Readonly<Record<string, readonly Unsent[]>>
-const KEPT = "rove.outbox"
+export type Held = Readonly<Record<string, readonly Unsent[]>>
+export interface KeptChat {
+  readonly items: Held
+  readonly since: readonly (readonly [number, number])[]
+}
+const KEPT = OUTBOX
 const disk = typeof sessionStorage === "undefined" ? null : sessionStorage
 
 export function keptOutbox(raw: string | null): { items: Held; since: [number, number][] } {
@@ -44,6 +58,7 @@ export function keptOutbox(raw: string | null): { items: Held; since: [number, n
         Object.entries(kept.items).map(([key, list]) => [
           key,
           list.map((item): Unsent => {
+            if (item.once) return { ...item, failed: { unconfirmed: true }, sending: true }
             if ((item.wakes || (item.hold && !item.queueId)) && !item.failed)
               return { ...item, failed: { unconfirmed: true } }
             if (item.waits && !item.hold && item.failed === t("chatbar.notArrived"))
@@ -70,8 +85,56 @@ let ids = Math.max(0, ...kept.since.map(([id]) => id))
 outbox.subscribe(() => {
   const items = outbox.get()
   const live = new Set(Object.values(items).flatMap((list) => list.map((item) => item.id)))
-  disk?.setItem(KEPT, JSON.stringify({ items, since: [...since].filter(([id]) => live.has(id)) }))
+  const marks = [...since].filter(([id]) => live.has(id))
+  const open = Object.fromEntries(
+    Object.entries(items).flatMap(([key, list]) => {
+      const own = list.filter((item) => item.once || item.failed !== undefined)
+      return own.length > 0 ? [[key, own]] : []
+    }),
+  )
+  keepChat(Object.keys(open).length > 0 ? { items: open, since: marks } : null)
+  try {
+    if (signedOut()) disk?.removeItem(KEPT)
+    else disk?.setItem(KEPT, JSON.stringify({ items, since: marks }))
+  } catch {}
 })
+
+export const unanswered = (item: Unsent): boolean => item.once !== undefined && item.failed !== undefined
+
+export const lost = new Set<number>(
+  Object.values(kept.items).flatMap((list) => list.filter(unanswered).map((item) => item.id)),
+)
+
+export function adopt(chat: KeptChat, fresh: (at: number) => boolean): void {
+  const marks = new Map(chat.since)
+  for (const [key, list] of Object.entries(chat.items)) {
+    const here = outbox.get()[key] ?? []
+    const news = list
+      .filter((item) => fresh(item.at ?? 0) && !here.some((one) => one.at === item.at && one.text === item.text))
+      .map((item): Unsent => {
+        const { waits: _waits, wakes, sending: _sending, queueId: _queueId, followUp: _followUp, ...rest } = item
+        if (wakes) asleep.add(key)
+        const id = ++ids
+        since.set(id, marks.get(item.id) ?? -1)
+        lost.add(id)
+        return { ...rest, id, ...(item.once ? { failed: { unconfirmed: true }, sending: true } : {}) }
+      })
+    if (news.length > 0) edit(key, (items) => [...news, ...items])
+  }
+}
+
+export function leaveUnsent(taskId: string, tabId: string, item: Omit<Unsent, "id">): number {
+  const id = ++ids
+  since.set(id, -1)
+  edit(liveKey(taskId, tabId), (items) => [...items, { ...item, id }])
+  return id
+}
+
+export function forgetUnsent(taskId: string): void {
+  dropSends((send) => send.args.taskId === taskId)
+  for (const key of Object.keys(outbox.get())) if (key.startsWith(liveKey(taskId, ""))) edit(key, () => [])
+}
+
 export const pending = new Map<number, Promise<SendReply>>()
 
 export const flies = (entry: Entry): boolean =>
@@ -90,15 +153,55 @@ export function sendError(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
 
-export function landed(waiting: readonly Unsent[], from: ReadonlyMap<number, number>, entries: readonly Entry[]) {
+export const unconfirmed = (err: unknown): boolean => err instanceof BridgeRequestError && err.code === "UNCONFIRMED"
+
+export async function sendPlain(client: BridgeClient, to: Target, prompt: string): Promise<boolean> {
+  const [once, at, tabId] = [onceKey(), Date.now(), to.tabId ?? botTab([])]
+  const fail = (failed: string) => {
+    leaveUnsent(to.taskId, tabId, { text: prompt, at, failed })
+    toast(failed, "error")
+    return false
+  }
+  try {
+    const res = await client.request<SendReply>("tab.send", { ...to, prompt, once })
+    return res.delivered === false && !res.queued
+      ? fail(t("layout.composerNotSent", { reason: res.reason ?? "" }))
+      : true
+  } catch (err) {
+    if (!unconfirmed(err)) return fail(sendError(err))
+    leaveUnsent(to.taskId, tabId, { text: prompt, at, once, failed: { unconfirmed: true } })
+    return false
+  }
+}
+
+const WHOLE_CHARS = 12
+const same = (said: string, text: string): boolean => {
+  const [there, here] = [squash(said), squash(text)]
+  return there === here || (here.length >= WHOLE_CHARS && there.includes(here))
+}
+
+export const saidSince = (text: string, at: string | number | undefined, item: Pick<Unsent, "text" | "at">): boolean =>
+  same(text, item.text) && !((typeof at === "string" ? Date.parse(at) : (at ?? Number.NaN)) < (item.at ?? 0))
+
+export function landed(waiting: readonly Unsent[], from: Map<number, number>, entries: readonly Entry[]) {
   const last = entries.at(-1)?.index ?? -1
-  return waiting.filter((item) => {
-    if (item.hold || item.wakes || typeof item.failed === "string") return false
+  const used = new Set<number>()
+  const gone = waiting.filter((item) => {
+    if (typeof item.failed === "string" || (!unanswered(item) && (item.hold || item.wakes))) return false
     const mark = from.get(item.id) ?? -1
     const otherConversation = mark > last
     const clear = /^\/clear\b/i.test(item.text.trim())
     if (clear && (otherConversation || (item.cleared && entries.length === 0))) return true
     const after = entries.filter((entry) => entry.index > (otherConversation ? -1 : mark))
+    if (item.once) {
+      const seen = !otherConversation && mark >= 0
+      const said = after.find(
+        ({ index, role, text, at }) =>
+          role === "user" && !used.has(index) && saidSince(text, seen ? undefined : at, item),
+      )
+      if (said) used.add(said.index)
+      return said !== undefined
+    }
     return after.some(
       (entry) =>
         (entry.role === "assistant" && !item.waits) ||
@@ -106,6 +209,12 @@ export function landed(waiting: readonly Unsent[], from: ReadonlyMap<number, num
         (entry.role === "user" && squash(entry.text).includes(squash(item.text))),
     )
   })
+  const spent = entries.filter((entry) => used.has(entry.index)).reverse()
+  for (const item of waiting) {
+    const mark = spent.find((entry) => item.once && !gone.includes(item) && same(entry.text, item.text))
+    if (mark) from.set(item.id, Math.max(from.get(item.id) ?? -1, mark.index))
+  }
+  return gone
 }
 
 export function queueRead(key: string, seen: readonly Unsent[]): void {
@@ -198,18 +307,34 @@ export async function deliver(
 ): Promise<SendReply> {
   const key = liveKey(taskId, tabId)
   const id = again ?? ++ids
+  const before = outbox.get()[key]?.find((item) => item.id === again && item.once)
+  let once = before?.once ?? onceKey()
+  lost.delete(id)
   shown.add(squash(prompt))
-  since.set(id, tip.get(key) ?? -1)
+  if (!before) since.set(id, tip.get(key) ?? -1)
   const wake = wakeSession(model, taskId, tabId)
   edit(key, (items) => [
     ...items.filter((item) => item.id !== id),
-    { id, text: prompt, ...(waits ? { waits } : {}), ...(hold ? { hold } : {}), ...(wake ? { wakes: true } : {}) },
+    {
+      id,
+      text: prompt,
+      once,
+      at: before?.at ?? Date.now(),
+      ...(waits ? { waits } : {}),
+      ...(hold ? { hold } : {}),
+      ...(wake ? { wakes: true } : {}),
+    },
   ])
+  const answered = () =>
+    edit(key, (items) => items.map((item) => (item.id === id ? { ...item, once: undefined } : item)))
   const fail = (failed: string, notStarted = false) => {
     if (notStarted) asleep.add(key)
-    else if (!wake) return edit(key, (items) => items.map((item) => (item.id === id ? { ...item, failed } : item)))
+    else if (!wake)
+      return edit(key, (items) => items.map((item) => (item.id === id ? { ...item, failed, sending: false } : item)))
     edit(key, (items) => items.filter((item) => item.id !== id))
     const draft = draftKey(taskId, tabId)
+    const args = { taskId, tabId, prompt }
+    recordSend({ once: onceKey(), at: Date.now(), op: "tab.send", args, box: draft, failed: true })
     setDraft(draft, [getDraft(draft).trimEnd(), prompt].filter(Boolean).join("\n"))
     if (notStarted) void model.refreshTabsNow(taskId)
     else toast(failed, "error")
@@ -221,19 +346,26 @@ export async function deliver(
         taskId,
         ...(tab ? { tabId } : {}),
         prompt,
+        once,
         ...(hold ? { queue: true } : {}),
         ...(bot && waits && !hold && tab ? { followUp: true } : {}),
       })
     const coldStart = bot && tabId === botTab([]) && !model.tabs.get()[taskId]?.some((tab) => tab.kind === "engine")
+    const askCold = () => {
+      once = onceKey()
+      edit(key, (items) => items.map((item) => (item.id === id ? { ...item, once } : item)))
+      return ask(false)
+    }
     const cold = (err: unknown) => coldStart && err instanceof BridgeRequestError && err.code === "TAB_NOT_FOUND"
     const awake = () => {
-      since.set(id, tip.get(key) ?? -1)
+      if (!before) since.set(id, tip.get(key) ?? -1)
       edit(key, (items) => items.map((item) => (item.id === id ? { ...item, wakes: false } : item)))
       return ask(true)
     }
-    const request = (wake ? wake.then(awake) : ask(true)).catch((err) => (cold(err) ? ask(false) : Promise.reject(err)))
+    const request = (wake ? wake.then(awake) : ask(true)).catch((err) => (cold(err) ? askCold() : Promise.reject(err)))
     pending.set(id, request)
     const res = await request
+    answered()
     if (res.followUp)
       edit(key, (items) => items.map((item) => (item.id === id ? { ...item, followUp: res.followUp } : item)))
     else if (res.queued)
@@ -247,6 +379,12 @@ export async function deliver(
       edit(key, (items) => items.map((item) => (item.id === id ? { ...item, cleared: true } : item)))
     return res
   } catch (err) {
+    if (unconfirmed(err)) {
+      const doubt = { failed: { unconfirmed: true as const }, sending: false }
+      edit(key, (items) => items.map((item) => (item.id === id ? { ...item, ...doubt } : item)))
+      throw err
+    }
+    answered()
     fail(sendError(err), startFailureOf(err) !== undefined)
     throw err
   } finally {

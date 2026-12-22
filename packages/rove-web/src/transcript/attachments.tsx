@@ -5,6 +5,7 @@ import { storeAttachment } from "../kanban/kanban-attach.ts"
 import { isTouch } from "../keys/key-hints.ts"
 import type { AppModel } from "../model.ts"
 import { useNarrow } from "../shell/layout.ts"
+import { draftHeld, onDraftHeld } from "../terminal/composer/term-drafts.ts"
 import { hasNativeAttach, requestNativeAttach } from "../terminal/desktop/native-attach.ts"
 import { toast } from "../ui.ts"
 import { AttachSheet, AttachTrigger } from "../ui/chat/attach-sheet.tsx"
@@ -160,22 +161,43 @@ function loadKept(key: string | undefined): readonly Attachment[] {
 
 let nextId = 0
 
+const ATTACH = "rove.web.attach."
+
 export function useAttachments(model: AppModel, onError: (message: string) => void, keepKey?: string, task?: string) {
+  const box = keepKey?.startsWith(ATTACH) ? keepKey.slice(ATTACH.length) : ""
   const [attachments, setAttachments] = useState<readonly Attachment[]>(() => loadKept(keepKey))
   const list = useRef(attachments)
   const uploads = useRef(new Set<Promise<void>>())
   const update = (change: (now: readonly Attachment[]) => readonly Attachment[]): void => {
     list.current = change(list.current)
     setAttachments(list.current)
+    save()
+  }
+  const save = (): void => {
     if (!keepKey) return
+    const kept = draftHeld(box) ? [] : list.current.filter((a) => a.path !== undefined)
     try {
-      sessionStorage.setItem(keepKey, JSON.stringify(list.current.filter((a) => a.path !== undefined)))
+      sessionStorage.setItem(keepKey, JSON.stringify(kept))
     } catch {}
   }
+  const saveNow = useRef(save)
+  saveNow.current = save
+  useEffect(() => {
+    if (!box) return
+    let gone = false
+    const off = onDraftHeld(() => {
+      if (list.current.length > 0) saveNow.current()
+      if (gone && !draftHeld(box)) off()
+    })
+    return () => {
+      gone = true
+      if (!draftHeld(box)) off()
+    }
+  }, [box])
   const upload = async (file: File): Promise<void> => {
     const id = `${Date.now()}-${nextId++}`
-    const thumb = await thumbOf(file)
-    update((now) => [...now, { id, name: file.name, size: file.size, mime: file.type, ...(thumb ? { thumb } : {}) }])
+    update((now) => [...now, { id, name: file.name, size: file.size, mime: file.type }])
+    void thumbOf(file).then((thumb) => thumb && update((now) => now.map((a) => (a.id === id ? { ...a, thumb } : a))))
     try {
       const res = await storeAttachment(model.client, file, task)
       update((now) => now.map((a) => (a.id === id ? { ...a, path: res.path, kind: res.kind } : a)))
@@ -200,7 +222,8 @@ export function useAttachments(model: AppModel, onError: (message: string) => vo
   useEffect(() => (unsaved ? holdReload() : undefined), [unsaved])
   const restore = (files: readonly { readonly path: string; readonly name: string }[]) =>
     update((now) => [...now, ...files.map((f) => ({ id: `${Date.now()}-${nextId++}`, size: 0, mime: "", ...f }))])
-  return { attachments, attach, remove, ready, restore, clear: () => update(() => []) }
+  const uploading = () => list.current.filter((a) => a.path === undefined).map((a) => a.name)
+  return { attachments, attach, remove, ready, uploading, restore, clear: () => update(() => []) }
 }
 
 export function AttachmentThumbs(props: {

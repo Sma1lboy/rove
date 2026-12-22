@@ -34,6 +34,7 @@ import { packageView } from "../theme-package/package-view.ts"
 import { PhoneSlot, ShellData, usePackageDraws } from "../theme-package/phone-slots.tsx"
 import { themePackageStore, useActiveThemePackage } from "../theme-package/runtime.ts"
 import { chatSidebar, useChatMode } from "../transcript/chat-mode.ts"
+import { sendPlain } from "../transcript/outbox-store.ts"
 import { useWaking } from "../transcript/outbox-store.ts"
 import { useChatReadable } from "../transcript/screen-chat.ts"
 import {
@@ -284,10 +285,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
   const session = task
     ? {
         ...sessionSlotData(model, task, tabs, selection.tabId, pack?.manifest, mode, narrow, ownView),
-        onSend: (prompt: string) =>
-          void model.client
-            .request("tab.send", { ...model.engineTarget(task.id), prompt })
-            .catch((e) => toast(String(e), "error")),
+        onSend: (prompt: string) => void sendPlain(model.client, model.engineTarget(task.id), prompt),
       }
     : null
   const withBody = (pane: ReactNode) =>

@@ -14,6 +14,7 @@ import { type MenuItem, botGroupFocus, closeDialog, dialog } from "../ui.ts"
 import { BOT_AVATAR_ROW, BOT_DIALOG_BODY, BOT_ROW_SUB } from "../ui/chat/bot.ts"
 import { ConfirmDialog, DialogActions, DialogShell, useSubmit } from "../ui/controls/dialogs.tsx"
 import { SectionPending } from "../ui/controls/stale.tsx"
+import { dropSends } from "../unsent/log.ts"
 import { forgetGroup } from "./bot-group-messages.ts"
 import { GroupFace } from "./bot-group-rows.tsx"
 import {
@@ -267,6 +268,7 @@ export function dissolveGroup(model: AppModel, group: BotGroup) {
         })
         goneGroups.add(group.id)
         forgetGroup(group.id)
+        dropSends((send) => send.args.id === group.id)
         groupsChanged()
         if (botGroupFocus.get() === group.id) botGroupFocus.set(null)
       }}

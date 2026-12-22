@@ -7,6 +7,7 @@ import { streamKey } from "../terminal/term-contract.ts"
 import { termFor } from "../terminal/term-control.ts"
 import { liveHandle } from "../terminal/term-pool.ts"
 import { isChatMode } from "../transcript/chat-mode.ts"
+import { sendPlain } from "../transcript/outbox-store.ts"
 import { activeStream, toast } from "../ui.ts"
 import { focusDesktopRenderer } from "./desktop-browser.ts"
 
@@ -145,7 +146,7 @@ export async function deliverToSession(
   const target = sessionTarget(model, taskId, payload.tabId ? { tabId: payload.tabId } : undefined)
   if (!target) return false
   if (payload.submit && target.kind === "composer" && payload.text && !payload.files?.length) {
-    await model.client.request("tab.send", { taskId, tabId: target.tabId, text: payload.text })
+    await sendPlain(model.client, { taskId, tabId: target.tabId }, payload.text)
     target.term.focus()
     return true
   }

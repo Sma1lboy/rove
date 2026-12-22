@@ -1,4 +1,3 @@
-import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { QueueRows } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
@@ -7,12 +6,25 @@ import { flyFromComposer } from "../bots/bot-hello.tsx"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
-import { draftKey, getDraft, setDraft } from "../terminal/composer/term-drafts.ts"
 import { toast } from "../ui.ts"
 import * as s from "../ui/chat/transcript.ts"
+import { LeftActions, editLeft } from "../unsent/left-notice.tsx"
 import { liveKey } from "./headless-live.ts"
 import { MarkdownView } from "./markdown-view.tsx"
-import { type Unsent, deliver, edit, landed, outbox, pending, sendError, sendNow, since, tip } from "./outbox-store.ts"
+import {
+  type Unsent,
+  deliver,
+  edit,
+  landed,
+  lost,
+  outbox,
+  pending,
+  sendError,
+  sendNow,
+  since,
+  tip,
+  unanswered,
+} from "./outbox-store.ts"
 import { type Entry, splitImageRefs } from "./transcript-data.ts"
 import { ImageRef } from "./transcript-image.tsx"
 
@@ -90,7 +102,9 @@ export function Outbox({
         await refresh?.()
         if (!cancelled)
           edit(key, (old) =>
-            old.map((item) => (stuck.includes(item) ? { ...item, failed: { unconfirmed: true } } : item)),
+            old.map((item) =>
+              stuck.includes(item) ? { ...item, failed: { unconfirmed: true }, sending: false } : item,
+            ),
           )
       },
       dead ? 0 : STUCK_MS,
@@ -101,14 +115,12 @@ export function Outbox({
     }
   }, [idle, dead, all, key, refresh])
   const items = (all ?? []).filter(
-    (item) => !done.includes(item) && ((!item.hold && (!item.waits || item.sending)) || item.failed !== undefined),
+    (item) =>
+      !done.includes(item) &&
+      !lost.has(item.id) &&
+      ((!item.hold && (!item.waits || item.sending)) || item.failed !== undefined),
   )
-  const back = (item: Unsent): void => {
-    const draft = draftKey(taskId, tabId)
-    const typed = getDraft(draft)
-    setDraft(draft, typed.trim() ? `${item.text}\n${typed}` : item.text)
-    edit(key, (old) => old.filter((one) => one.id !== item.id))
-  }
+  const back = (item: Unsent) => editLeft(taskId, tabId, item)
   return items.map((item) => (
     <article key={item.id} className={s.chatTurnClass({ flash: false, role: "user" })} data-tp-part="unsent">
       <div
@@ -123,30 +135,25 @@ export function Outbox({
       >
         <Sent model={model} text={item.text} />
       </div>
-      {item.sending && !item.failed && (
+      {item.sending && (item.failed === undefined || unanswered(item)) && (
         <output className="text-subtle" aria-label={t("chatbar.sending")}>
           <Dots />
         </output>
       )}
-      {item.failed !== undefined && (
+      {item.failed !== undefined && !item.sending && (
         <div className={s.CHAT_UNSENT} role="alert">
-          <span className="min-w-0 truncate">
-            {typeof item.failed === "string" ? item.failed : t("chatbar.notArrived")}
-          </span>
-          <Button
-            variant="link"
-            onClick={() =>
+          <LeftActions
+            item={item}
+            why={typeof item.failed === "string" ? item.failed : unanswered(item) ? undefined : t("chatbar.notArrived")}
+            onAgain={() =>
               void deliver(model, taskId, tabId, item.text, item.waits === true, {
                 again: item.id,
                 hold: item.hold === true,
               }).catch(() => {})
             }
-          >
-            {t("chatbar.resend")}
-          </Button>
-          <Button variant="link" onClick={() => back(item)}>
-            {t("chatbar.queueEdit")}
-          </Button>
+            onEdit={() => back(item)}
+            onRemove={() => edit(key, (old) => old.filter((one) => one.id !== item.id))}
+          />
         </div>
       )}
     </article>

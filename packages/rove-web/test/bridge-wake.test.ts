@@ -433,3 +433,18 @@ test("a visible phone recovers a missing send acknowledgement with the original 
     globalThis.fetch = savedFetch
   }
 })
+
+test("an unanswered send is not repeated on its own once the other side has forgotten its key", async () => {
+  for (const op of ["tab.send", "bots.groupSend"]) {
+    FakeSocket.all = []
+    const client = await connected()
+    const sent = client.request(op, { taskId: "t", prompt: "hi" }).catch((err) => err.code)
+    now += 11 * 60_000
+    dropAndWaitForRetry()
+    const ws = FakeSocket.all.at(-1) as FakeSocket
+    ws.open()
+    ws.answerHello()
+    expect(await sent).toBe("UNCONFIRMED")
+    expect(ws.sent.some((s) => s.op === op)).toBe(false)
+  }
+})

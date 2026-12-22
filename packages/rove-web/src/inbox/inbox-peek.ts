@@ -5,6 +5,7 @@ import { streamKey } from "../terminal/term-contract.ts"
 import { termFor } from "../terminal/term-control.ts"
 import { hasParked } from "../terminal/term-pool.ts"
 import { toast } from "../ui.ts"
+import { sendFromBox } from "../unsent/box.ts"
 import { PEEK_LINES, type TerminalReply, tailOf } from "./inbox.ts"
 
 export async function readTail(client: BridgeClient, taskId: string, tabId: string): Promise<string[]> {
@@ -25,7 +26,11 @@ export async function sendReply(
   prompt: string,
 ): Promise<boolean> {
   try {
-    const res = await model.client.request<SendReply>("tab.send", { taskId, tabId, prompt })
+    const res = await sendFromBox<SendReply>(model.client, `reply/${taskId}/${tabId}`, "tab.send", {
+      taskId,
+      tabId,
+      prompt,
+    })
     if (!res.delivered) {
       toast(t("layout.composerNotSent", { reason: res.reason ?? "" }), "error")
       return false

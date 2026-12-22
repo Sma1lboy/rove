@@ -8,6 +8,7 @@ import { taskEdit } from "../lib/optimistic.ts"
 import type { AppModel } from "../model.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { createStore } from "../store.ts"
+import { forgetUnsent } from "../transcript/outbox-store.ts"
 import { type MenuItem, dialog, toast } from "../ui.ts"
 import { ConfirmDialog, TextDialog } from "../ui/controls/dialogs.tsx"
 import type { NavRow } from "./rail.ts"
@@ -153,6 +154,7 @@ function sendAll(
       const params = { taskId: task.id, ...args(task) }
       const lane = task.machine?.id ?? ""
       const send = (lanes.get(lane) ?? Promise.resolve()).then(() => model.client.request(op, params))
+      if (op === "task.delete") void send.then(() => forgetUnsent(task.id)).catch(() => {})
       lanes.set(
         lane,
         send.catch(() => {}),

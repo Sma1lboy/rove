@@ -14,7 +14,7 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ChatChip, QueueRows, SendOrStop, chatTool } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
-import { type RefObject, useRef, useState, useSyncExternalStore } from "react"
+import { type RefObject, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { BotAvatar } from "../bot-avatar.tsx"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
@@ -34,6 +34,9 @@ import { toast } from "../ui.ts"
 import { COMPOSER_LAYER, ClipGlyph, TermComposerBar } from "../ui/chat/term-composer.tsx"
 import { HINT } from "../ui/controls/text.ts"
 import { StatusGlyph } from "../ui/status/status-orb.tsx"
+import { holdUploads, sendFromBox } from "../unsent/box.ts"
+import { LeftInGroup, typeBack } from "../unsent/left-notice.tsx"
+import { dropFailed } from "../unsent/log.ts"
 import { type GroupMsg, typing } from "./bot-group-messages.ts"
 
 const MENU_FACE = "block size-5 flex-none object-contain text-muted-foreground"
@@ -122,7 +125,7 @@ export function GroupComposer({
   const replyNow = useRef(reply)
   replyNow.current = reply
   const field = fieldRef ?? own
-  const { attachments, attach, remove, ready, restore, clear } = useAttachments(
+  const { attachments, attach, remove, ready, uploading, restore, clear } = useAttachments(
     model,
     (message) => toast(message, "error"),
     `rove.web.attach.${key}`,
@@ -200,6 +203,13 @@ export function GroupComposer({
     if (!ready_) return
     setFailed(null)
     setSending(true)
+    const post = {
+      id: group.id,
+      text: message,
+      ...(reply && { replyTo: reply.ref }),
+      ...(inThread && { thread: inThread }),
+    }
+    const uploaded = holdUploads(key, "bots.groupSend", post, uploading())
     try {
       const files = (await ready()).flatMap((a) => (a.path ? [{ path: a.path, name: a.name }] : []))
       const now = disabled && confirm ? (await confirm()).group : group
@@ -212,15 +222,14 @@ export function GroupComposer({
         setFailed(t("bots.groupMembersChanged"))
         return
       }
-      await model.client.request("bots.groupSend", {
-        id: now.id,
+      const going = sendFromBox(model.client, key, "bots.groupSend", {
+        ...post,
         updated: now.updated,
-        text: message,
         queue: true,
         ...(files.length && { files }),
-        ...(reply && { replyTo: reply.ref }),
-        ...(inThread && { thread: inThread }),
       })
+      uploaded()
+      await going
       setText("")
       clear()
       clearReply?.()
@@ -234,6 +243,7 @@ export function GroupComposer({
             : t("bots.groupSendError"),
       )
     } finally {
+      uploaded()
       reload()
       setSending(false)
     }
@@ -269,8 +279,23 @@ export function GroupComposer({
   }
   const resumable = !groupBusy(turn) && queue.some((q) => !q.state)
   const scope = fileScope(attachments)
+  useEffect(() => {
+    if (text === "") dropFailed(key)
+  }, [text, key])
   return (
     <>
+      <LeftInGroup
+        model={model}
+        id={group.id}
+        thread={inThread}
+        updated={group.updated}
+        onEdit={(words, files) => {
+          typeBack(key, words)
+          if (files.length) restore(files)
+          field.current?.focus()
+        }}
+        onSent={reload}
+      />
       <ErrorLine>{error ?? failed}</ErrorLine>
       {scope && (
         <p className="m-0 px-3 pb-1 text-meta text-muted-foreground" data-group-file-scope="">

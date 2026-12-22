@@ -41,6 +41,9 @@ import {
   composerHoldInBar,
   composerMic,
 } from "../../ui/chat/term-composer.tsx"
+import { holdUploads, sendFromBox } from "../../unsent/box.ts"
+import { LeftUnsent } from "../../unsent/left-notice.tsx"
+import { dropFailed } from "../../unsent/log.ts"
 import { CtrlDictation, focusedComposer } from "../../voice/ctrl-dictation.tsx"
 import { DictationButton, useVoiceHosted } from "../../voice/dictation-button.tsx"
 import { type Heard, afterTake, learnFromSend } from "../../voice/learn.ts"
@@ -85,7 +88,7 @@ export function TermComposer({
   const turn = task?.tabStatus?.[tabId]?.kind
   const live = useStore(headlessLive)[liveKey(taskId, tabId)]
   const queue = useQueue(model, taskId, tabId, turn, chat, live?.ask != null)
-  const { attachments, attach, remove, ready, clear } = useAttachments(
+  const { attachments, attach, remove, ready, uploading, clear } = useAttachments(
     model,
     (message) => toast(message, "error"),
     `rove.web.attach.${key}`,
@@ -145,6 +148,9 @@ export function TermComposer({
     },
     [key],
   )
+  useEffect(() => {
+    if (text === "") dropFailed(key)
+  }, [text, key])
   const picker = useChatPicker({ model, task, on: chat, text, setText: (next) => setDraft(key, next), field })
   const fileDrop = useFileDrop(attach)
   const badges = useLinkBadges({
@@ -177,6 +183,12 @@ export function TermComposer({
     let released = false
     submitting.current = true
     setBusy(true)
+    const uploaded = holdUploads(
+      key,
+      "tab.send",
+      { taskId, tabId, prompt: withRefs(badges.expand(draft).trim(), attachments).trim() },
+      uploading(),
+    )
     try {
       const prompt = withRefs(badges.expand(draft).trim(), await ready()).trim()
       if (!prompt) return false
@@ -193,7 +205,8 @@ export function TermComposer({
       const terminalEngine = direct ? (tab.engineProtocol ?? task?.engine?.protocol ?? task?.engine?.id) : undefined
       const going = chat
         ? deliver(model, taskId, tabId, prompt, running && !live?.ask, { hold })
-        : model.client.request<SendReply>("tab.send", { taskId, tabId, prompt, terminalEngine })
+        : sendFromBox<SendReply>(model.client, key, "tab.send", { taskId, tabId, prompt, terminalEngine })
+      uploaded()
       if (chat) {
         released = true
         submitting.current = false
@@ -217,6 +230,7 @@ export function TermComposer({
       else if (!released) toast(sendError(err), "error")
       return chat && released
     } finally {
+      uploaded()
       if (!released) {
         submitting.current = false
         setBusy(false)
@@ -432,6 +446,7 @@ export function TermComposer({
     <>
       {ctrl}
       <InterruptedNotice model={model} taskId={taskId} tabId={tabId} chat={chat} />
+      <LeftUnsent model={model} taskId={taskId} tabId={tabId} cue={turn} chat={chat} />
       {chat && isBot(task) ? (
         <ComposerAsks key={taskId} model={model} gates={gates} className={GATE_STACK} />
       ) : (
