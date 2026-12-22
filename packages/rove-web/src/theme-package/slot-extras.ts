@@ -26,6 +26,9 @@ import { EMPTY, type ReadReply, addPage } from "../transcript/transcript-data.ts
 import { useTranscript } from "../transcript/transcript-load.ts"
 import { engineColorForPack } from "./apply.ts"
 
+const contextTotals = (meter?: SlotContext | null): SlotContext | null =>
+  meter ? { percent: meter.percent, used: meter.used, window: meter.window } : null
+
 const POLL_MS = 15_000
 const ACTIVITY_SESSIONS = 24
 const LIVE_REREAD_MS = 1_200
@@ -332,7 +335,7 @@ export function useSlotExtras(
       : {}),
     ...(want("transcript") ? { transcript: transcript ?? [] } : {}),
     ...(want("usage") ? { usage: usageReadings(usage?.usage ?? [], manifest, mode) } : {}),
-    ...(want("context") ? { context: meter?.meter ?? null } : {}),
+    ...(want("context") ? { context: contextTotals(meter?.meter) } : {}),
     ...(want("checks") ? { checks: checks?.checks ?? [] } : {}),
     ...(want("activity") ? { activity: activity ?? [] } : {}),
     ...(want("decisions")

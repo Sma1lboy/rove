@@ -70,9 +70,13 @@ export interface ContextMeter {
   readonly rows: readonly ContextRow[]
   readonly approximate: boolean
   readonly estimated?: true
-  readonly fixed?: number
   readonly costs?: readonly ContextCost[]
 }
+
+export const fixedTokens = (meter: ContextMeter): number | null =>
+  detailed(meter)
+    ? meter.rows.reduce((sum, row) => sum + (row.share === undefined || row.key === "messages" ? 0 : row.tokens), 0)
+    : null
 
 export const contextSource = (meter: ContextMeter, engine: string): string =>
   t(meter.estimated ? "context.estimated" : "context.reported", { engine })
@@ -282,16 +286,22 @@ export function ContextReading({
                 <summary className={`${rowClass} ${s.CTX_SUMMARY}`}>{cells}</summary>
                 <ul className={s.CTX_ITEMS}>
                   {row.items.map((item) => (
-                    <Item key={item.name} name={item.name} tokens={item.tokens} />
+                    <Item key={item.name} name={item.name} tokens={item.tokens} about={meter.estimated} />
                   ))}
-                  {more > 0 && <Item name={t("context.more", { count: more })} tokens={row.tokens - listed} />}
+                  {more > 0 && (
+                    <Item
+                      name={t("context.more", { count: more })}
+                      tokens={row.tokens - listed}
+                      about={meter.estimated}
+                    />
+                  )}
                 </ul>
               </details>
             </li>
           )
         })}
       </ul>
-      {meter.fixed !== undefined && <p className={s.CTX_NOTE}>{contextSource(meter, engine)}</p>}
+      {detailed(meter) && <p className={s.CTX_NOTE}>{contextSource(meter, engine)}</p>}
       {probing && shared.length < 2 && <p className={s.CTX_NOTE}>{t("context.probing")}</p>}
     </>
   )
@@ -341,7 +351,7 @@ export function ContextReading({
   )
 }
 
-function Item({ name, tokens: count }: ContextItem) {
+function Item({ name, tokens: count, about }: ContextItem & { about?: true }) {
   const cut = name.lastIndexOf("/") + 1
   return (
     <li className={s.CTX_ITEM} title={name}>
@@ -349,7 +359,10 @@ function Item({ name, tokens: count }: ContextItem) {
         {cut > 0 && <span className={s.CTX_ITEM_DIR}>{name.slice(0, cut)}</span>}
         <span className={cut > 0 ? s.CTX_ITEM_LEAF : s.CTX_ITEM_DIR}>{name.slice(cut)}</span>
       </span>
-      <span className={s.CTX_ITEM_VALUE}>{tokensText(Math.max(0, count))}</span>
+      <span className={s.CTX_ITEM_VALUE}>
+        {about && "~"}
+        {tokensText(Math.max(0, count))}
+      </span>
       <span className={s.CTX_ITEM_PAD} />
     </li>
   )

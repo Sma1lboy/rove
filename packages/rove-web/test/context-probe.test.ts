@@ -42,6 +42,11 @@ test("a probe that never finishes is given up on, and its bare reading does not 
   expect(losesBreakdown(bare, bare)).toBe(false)
 })
 
+test("an estimated breakdown gives way to a newer total: its engine recomputes it on every read", () => {
+  expect(losesBreakdown(bare, { ...full, estimated: true })).toBe(false)
+  expect(losesBreakdown(null, { ...full, estimated: true })).toBe(true)
+})
+
 test("a bridge that does not know about background probes is asked once", async () => {
   const daemon = answering(() => ({ meter: full }))
   expect(await probedMeter(daemon.model, at, () => true, 0)).toEqual(full)

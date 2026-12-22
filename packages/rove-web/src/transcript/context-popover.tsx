@@ -5,14 +5,15 @@ import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { Fold } from "@sma1lboy/rove-ui/motion.tsx"
 import { useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
+import { BridgeRequestError } from "../bridge.ts"
 import { fileHome } from "../browser/file-home.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
+import { errorMessage } from "../mods/pages-kit.ts"
 import { ChipPopover } from "../new-session/new-session-menus.tsx"
 import { openFile, showPanel } from "../panels/panel-state.ts"
 import { toast } from "../ui.ts"
 import * as s from "../ui/chat/context.ts"
-import { writeClipboard } from "../ui/controls/copy-button.tsx"
 import { useContextMeter } from "./context-percent.ts"
 import {
   type ContextCost,
@@ -20,6 +21,7 @@ import {
   type ContextMeter,
   ContextReading,
   contextSource,
+  fixedTokens,
   percentText,
   tokensText,
 } from "./context-view.tsx"
@@ -84,17 +86,13 @@ function openCost(model: AppModel, task: TaskRow, tabId: string, item: ContextCo
     openFile(task.id, home.rel)
     return
   }
-  if (task.machine) {
-    const { label } = task.machine
-    void writeClipboard(path).then((ok) =>
-      ok ? toast(t("context.copied", { host: label })) : toast(t("menu.copyFailed"), "error"),
-    )
-    return
-  }
   model.client
     .request<{ label: string }>("context.openFile", { taskId: task.id, tabId, path })
     .then(({ label }) => toast(t("context.opened", { name: leaf(path), app: label })))
-    .catch((e) => toast(e instanceof Error ? e.message : String(e), "error"))
+    .catch((e) => {
+      const stale = e instanceof BridgeRequestError && e.code === "STALE_READING"
+      toast(stale ? t("context.stale") : errorMessage(e), "error")
+    })
 }
 
 const leaf = (path: string): string => path.split(/[\\/]/).pop() || path
@@ -106,15 +104,16 @@ function Costs(props: {
   onOpen: (item: ContextCostItem) => void
 }) {
   const { meter, engine } = props
-  if (meter.fixed === undefined)
+  const fixed = fixedTokens(meter)
+  if (fixed === null)
     return <p className={s.CTX_NOTE}>{props.probed ? t("context.noParts", { engine }) : t("context.probing")}</p>
   const about = meter.estimated ? "~" : ""
   const costs = (meter.costs ?? []).slice(0, TOP)
   return (
     <>
       <div>
-        <Total name={t("context.fixed")} tokens={meter.fixed} meter={meter} about={about} />
-        <Total name={t("context.part.messages")} tokens={meter.used - meter.fixed} meter={meter} about={about} />
+        <Total name={t("context.fixed")} tokens={fixed} meter={meter} about={about} />
+        <Total name={t("context.part.messages")} tokens={meter.used - fixed} meter={meter} about={about} />
       </div>
       {costs.length > 0 && (
         <div>

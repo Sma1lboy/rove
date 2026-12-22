@@ -783,7 +783,7 @@
           "used": 70000,
           "window": 200000,
           "approximate": false,
-          "fixed": 44000,
+          
           "costs": [
             {
               "kind": "mcp",

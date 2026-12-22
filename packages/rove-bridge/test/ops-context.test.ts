@@ -55,8 +55,8 @@ const costly = {
   ],
 }
 
-test("fixed is everything loaded besides messages, and an estimate stays marked", async () => {
-  expect(await meter(costly)).toMatchObject({ fixed: 6_000, estimated: true, costs: costly.costs })
+test("an estimate stays marked, and what costs most is passed on", async () => {
+  expect(await meter(costly)).toMatchObject({ estimated: true, costs: costly.costs })
 })
 
 test("only a text file the conversation's own reading names can be opened", async () => {
@@ -73,5 +73,13 @@ test("only a text file the conversation's own reading names can be opened", asyn
   expect((await open("/s/a/SKILL.md")).result).toEqual({ label: "VS Code" })
   await expect(open("/etc/passwd.md")).rejects.toThrow("not one of")
   await expect(open("/c/run.command")).rejects.toThrow("not a text file")
+  await expect(
+    run(
+      ops,
+      "context.openFile",
+      { taskId: "t1", tabId: "tab-1", path: "/s/a/SKILL.md" },
+      { "engine.contextUsage": { usage: null } },
+    ),
+  ).rejects.toMatchObject({ code: "STALE_READING" })
   expect(opened).toEqual(["/s/a/SKILL.md"])
 })

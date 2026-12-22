@@ -14,7 +14,7 @@ export const en = {
     reported: "Sizes reported by {engine}.",
     estimated: "Sizes estimated by Rove; only the total comes from {engine}.",
     opened: "Opened {name} in {app} on your computer",
-    copied: "This file is on {host}. Path copied.",
+    stale: "This reading is out of date. It refreshes after the next reply.",
     cost: {
       skills: "{count} skills",
       agents: "{count} custom agents",
@@ -54,7 +54,7 @@ export const zh: typeof en = {
     reported: "大小由 {engine} 报告。",
     estimated: "大小由 Rove 估算，只有总数来自 {engine}。",
     opened: "已在电脑上用 {app} 打开 {name}",
-    copied: "这个文件在 {host} 上，路径已复制。",
+    stale: "这份读数已过期，下次回复后会刷新。",
     cost: {
       skills: "{count} 个技能",
       agents: "{count} 个自定义 agent",

@@ -24,7 +24,6 @@ export interface ContextMeter {
   readonly rows: readonly ContextRow[]
   readonly approximate: boolean
   readonly estimated?: true
-  readonly fixed?: number
   readonly costs?: readonly EngineContextCost[]
 }
 
@@ -39,14 +38,12 @@ function contextMeter(ctx: EngineContextUsage | null): ContextMeter | null {
     : [{ key: "used", tokens: used, ...(window ? { share: share(used) } : {}) }]
   if (window) rows.push({ key: "free", tokens: Math.max(0, window - used) })
   rows.push(...(ctx.parts ?? []).filter((part) => part.deferred))
-  const fixed = counted.reduce((sum, part) => sum + (part.key === "messages" ? 0 : part.tokens), 0)
   return {
     percent: window ? share(used) : null,
     used,
     window,
     rows,
     approximate: ctx.approximate === true,
-    ...(counted.length ? { fixed } : {}),
     ...(ctx.partsEstimated ? { estimated: true } : {}),
     ...(ctx.costs?.length ? { costs: ctx.costs } : {}),
   }
@@ -103,7 +100,8 @@ export function createContextOps(usage: UsageStore, files: ContextFileDeps = rea
           taskId: id,
           tabId: tabId(args),
         })
-        const named = (reading?.costs ?? []).flatMap((cost) => [cost, ...(cost.items ?? [])])
+        if (!reading?.costs) throw new BridgeError("STALE_READING", "no current breakdown for this conversation")
+        const named = reading.costs.flatMap((cost) => [cost, ...(cost.items ?? [])])
         if (!path || !named.some((item) => item.path === path)) {
           throw new BridgeError("BAD_ARGS", "path is not one of this conversation's context files")
         }

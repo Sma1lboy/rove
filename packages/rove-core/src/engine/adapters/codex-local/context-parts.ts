@@ -1,4 +1,5 @@
 import { createReadStream } from "node:fs"
+import { stat } from "node:fs/promises"
 import path from "node:path"
 import { createInterface } from "node:readline"
 import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
@@ -22,10 +23,12 @@ const RULE_FILES = ["AGENTS.override.md", "AGENTS.md"] as const
 
 interface Head {
   readonly tools: readonly Record<string, unknown>[]
+  readonly late: readonly Record<string, unknown>[]
   readonly developer: readonly string[]
   readonly user: readonly string[]
   readonly hasImage: boolean
   readonly reported: number
+  readonly settled: boolean
 }
 
 interface Fixed {
@@ -34,12 +37,20 @@ interface Fixed {
   readonly tokens: number
 }
 
-const known = new Map<string, Promise<Fixed | null>>()
+interface Reading {
+  readonly fixed: Fixed | null
+  readonly settled: boolean
+}
+
+const known = new Map<string, { readonly size: number; readonly reading: Promise<Reading> }>()
 
 async function readHead(file: string): Promise<Head | null> {
   const stream = createReadStream(file, { end: MAX_HEAD_BYTES })
   const lines = createInterface({ input: stream, crlfDelay: Number.POSITIVE_INFINITY })
   const tools: Record<string, unknown>[] = []
+  const late: Record<string, unknown>[] = []
+  let reported = 0
+  const head = (settled: boolean): Head => ({ tools, late, developer, user, hasImage, reported, settled })
   const developer: string[] = []
   const user: string[] = []
   let hasImage = false
@@ -48,13 +59,18 @@ async function readHead(file: string): Promise<Head | null> {
     for await (const line of lines) {
       const record = parseJsonLine(line)
       if (!record || !isObject(record.payload)) continue
-      const reported = codexContextFromRecord(record)?.context_tokens
-      if (reported) return { tools, developer, user, hasImage, reported }
+      const count = codexContextFromRecord(record)?.context_tokens
+      if (count && reported) return head(true)
+      if (count) reported = count
       const item = record.payload
-      if (record.type !== "response_item" || answered) continue
+      if (record.type !== "response_item") continue
       if (item.type === "additional_tools") {
-        if (Array.isArray(item.tools)) tools.push(...item.tools.filter(isObject))
-      } else if (item.type === "message" && (item.role === "developer" || item.role === "user")) {
+        const seen = new Set([...tools, ...late].map((tool) => tool.name))
+        const added = Array.isArray(item.tools) ? item.tools.filter(isObject).filter((t) => !seen.has(t.name)) : []
+        const into = answered || reported ? late : tools
+        into.push(...added)
+      } else if (answered || reported) continue
+      else if (item.type === "message" && (item.role === "developer" || item.role === "user")) {
         for (const block of Array.isArray(item.content) ? item.content : []) {
           if (!isObject(block)) continue
           if (block.type === "input_image") hasImage = true
@@ -62,7 +78,7 @@ async function readHead(file: string): Promise<Head | null> {
         }
       } else answered = true
     }
-    return null
+    return reported ? head(stream.bytesRead > MAX_HEAD_BYTES) : null
   } finally {
     lines.close()
     stream.destroy()
@@ -126,9 +142,14 @@ async function mcpCosts(tools: readonly Record<string, unknown>[]): Promise<Cont
   })
 }
 
-async function measure(file: string): Promise<Fixed | null> {
+async function measure(file: string): Promise<Reading> {
   const head = await readHead(file)
-  if (!head?.tools.length || !head.developer.length) return null
+  return { fixed: head && (await fixedOf(head)), settled: head?.settled ?? false }
+}
+
+async function fixedOf(head: Head): Promise<Fixed | null> {
+  if (!head.tools.length || !head.developer.length) return null
+  const tools = [...head.tools, ...head.late]
   const isMcp = (tool: Record<string, unknown>) => typeof tool.name === "string" && tool.name.startsWith("mcp__")
   const isSkills = (text: string) => text.trimStart().startsWith("<skills_instructions>")
   const isMemory = (text: string) => text.includes("MEMORY_SUMMARY BEGINS")
@@ -145,14 +166,14 @@ async function measure(file: string): Promise<Fixed | null> {
   ]
   const prompt = sum(head.user.filter((text) => !isRules(text) && !isEnvironment(text)))
 
-  const mcp = await mcpCosts(head.tools.filter(isMcp))
+  const mcp = await mcpCosts(tools.filter(isMcp))
   const skills = skillTexts.flatMap(skillItems)
   const files = (await Promise.all(ruleTexts.map(ruleItems))).flat()
   if (memoryTexts.length) {
     const summary = path.join(vendorConfigHome("codex"), "memories", "memory_summary.md")
     files.push({ name: shortPath(summary), tokens: sum(memoryTexts), path: summary })
   }
-  const systemTools = head.tools.filter((tool) => !isMcp(tool))
+  const systemTools = tools.filter((tool) => !isMcp(tool))
   const listed = (key: string, tokens: number, rows: readonly ContextCostItem[]): ContextPart => ({
     key,
     tokens,
@@ -177,7 +198,7 @@ async function measure(file: string): Promise<Fixed | null> {
     listed("memory_files", sum([...ruleTexts, ...memoryTexts]), files),
   ].filter((part) => part.tokens > 0)
   const tokens = parts.reduce((total, part) => total + part.tokens, 0)
-  const counted = tokens + prompt
+  const counted = tokens + prompt - sum(head.late.map((tool) => JSON.stringify(tool)))
   if (counted > head.reported * (1 + TOLERANCE)) return null
   if (!head.hasImage && counted < head.reported * (1 - TOLERANCE)) return null
   const costs = rankCosts([
@@ -192,14 +213,15 @@ export async function codexContextParts(
   file: string,
   context: number,
 ): Promise<Pick<EngineContextSnapshot, "context_parts" | "context_parts_estimated" | "context_costs">> {
-  let reading = known.get(file)
-  if (!reading) {
-    reading = measure(file).catch(() => null)
-    known.set(file, reading)
+  let held = known.get(file)
+  const size = async () => (await stat(file)).size
+  if (!held || (!(await held.reading).settled && held.size !== (await size()))) {
+    held = { size: await size(), reading: measure(file).catch(() => ({ fixed: null, settled: true })) }
+    known.set(file, held)
     const oldest = known.keys().next().value
     if (known.size > MAX_CACHED && oldest !== undefined) known.delete(oldest)
   }
-  const fixed = await reading
+  const { fixed } = await held.reading
   if (!fixed || fixed.tokens >= context) return {}
   return {
     context_parts: [...fixed.parts, { key: "messages", tokens: context - fixed.tokens }],

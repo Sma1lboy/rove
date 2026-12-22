@@ -56,7 +56,7 @@ export async function probedMeter(
 }
 
 export const losesBreakdown = (next: ContextMeter | null, kept: ContextMeter | null | undefined): boolean =>
-  !detailed(next) && detailed(kept)
+  !detailed(next) && detailed(kept) && !(next && kept?.estimated)
 
 export function useContextPercent(model: AppModel, taskId: string, tabId: string | null, cue: unknown): number | null {
   return useContextMeter(model, taskId, tabId, cue).meter?.percent ?? null

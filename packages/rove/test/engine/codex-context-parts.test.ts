@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises"
+import { appendFile, mkdir, mkdtemp, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { codexContextParts } from "@sma1lboy/rove-core/engine/adapters/codex-local/context-parts.ts"
@@ -101,4 +101,17 @@ test("an image in the first message is unmeasured, so a larger first total is st
 test("a conversation smaller than its opening shows no parts", async () => {
   const { file } = await session({ reported: (n) => n })
   expect(await codexContextParts(file, 10)).toEqual({})
+})
+
+test("an MCP server that connects after the first answer joins the breakdown", async () => {
+  const { file } = await session({ reported: (n) => n })
+  await codexContextParts(file, 50_000)
+  const tools = [{ type: "namespace", name: "mcp__slow", description: prose(100), tools: [{ name: "a" }] }]
+  await appendFile(
+    file,
+    `\n${JSON.stringify({ type: "response_item", payload: { type: "additional_tools", role: "developer", tools } })}`,
+  )
+  const read = await codexContextParts(file, 50_000)
+  expect(read.context_costs?.map((cost) => cost.name)).toContain("slow")
+  expect(read.context_parts?.reduce((sum, part) => sum + part.tokens, 0)).toBe(50_000)
 })
