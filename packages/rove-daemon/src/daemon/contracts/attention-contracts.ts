@@ -17,7 +17,15 @@ export type EngineActivityKind =
   | "subagent-start"
   | "subagent-stop"
 
+export interface TurnInterruption {
+  readonly reason: "engine_exit" | "restart"
+  readonly startedAt: number
+  readonly stoppedAt: number
+  readonly resumingAt?: number
+}
+
 export interface EngineActivityDetail {
+  readonly interrupted?: TurnInterruption
   readonly failure?: "rate_limit" | "billing" | "transient" | "other"
   readonly waiting?: "permission" | "input"
   readonly tool?: { readonly name?: string; readonly id?: string }

@@ -2,6 +2,11 @@ import { ENGINE_ACTIVITY_KINDS } from "@sma1lboy/rove-core/engine/hooks/hook-eve
 import { simpleRpc } from "../handlers/handler-helpers.ts"
 import { PANE_GRAPHICS_VERB } from "../handlers/handlers-graphics.ts"
 import { INTERRUPT_VERB } from "../handlers/handlers-interrupt.ts"
+import {
+  INTERRUPTED_DISMISS_VERB,
+  INTERRUPTED_LIST_VERB,
+  INTERRUPTED_RESUME_VERB,
+} from "../handlers/handlers-interrupted.ts"
 import { PANE_CLOSE_VERB, PANE_VERB, TAB_CLOSE_VERB, TAB_NEW_VERB, TAB_SPLIT_VERB } from "../handlers/handlers-pane.ts"
 import { PANEL_SHOW_VERB } from "../handlers/handlers-panel.ts"
 import { QUEUE_CANCEL_VERB, QUEUE_EDIT_VERB } from "../handlers/handlers-queue.ts"
@@ -20,6 +25,9 @@ export const DRIVE_VERBS: readonly VerbSpec[] = [
   DISPATCH_VERB,
   INTERRUPT_VERB,
   RESUME_QUOTA_VERB,
+  INTERRUPTED_LIST_VERB,
+  INTERRUPTED_RESUME_VERB,
+  INTERRUPTED_DISMISS_VERB,
   QUEUE_EDIT_VERB,
   QUEUE_CANCEL_VERB,
   {

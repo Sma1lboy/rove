@@ -1,5 +1,6 @@
 import type { ModRuntime } from "../../mods/runtime.ts"
 import type { DaemonActivityRegistry } from "../activity/activity-registry.ts"
+import type { OpenTurns } from "../activity/open-turns.ts"
 import { startFileWatchTrigger } from "../automations/file-watch-trigger.ts"
 import { defaultPtyExitsPath } from "../infra/paths.ts"
 import type { AttentionInboxStore } from "../stores/attention-inbox.ts"
@@ -22,6 +23,7 @@ export interface PtyExitWatchOptions {
   readonly activity?: Pick<DaemonActivityRegistry, "recordEngineDeath">
   readonly inbox?: Pick<AttentionInboxStore, "recordEngineDeath">
   readonly deliveries?: DeliveryDeps
+  readonly turns?: Pick<OpenTurns, "died" | "close">
   readonly log?: (line: string) => void
   readonly onStartupFailure?: (taskId: string, tabId: string) => void
   readonly ownerOf?: PtyOwnerResolver
@@ -54,7 +56,11 @@ export function startPtyExitWatch(opts: PtyExitWatchOptions): () => void {
     const registry = opts.activity
     if (!registry && !opts.inbox && !opts.deliveries && !opts.onStartupFailure) return
     const death = engineDeathOf(record)
-    if (!death) return
+    if (!death) {
+      const [, quitTask, quitTab] = KEY_RE.exec(record.key) ?? []
+      if (quitTask && quitTab) void opts.turns?.close(ownerOf(quitTask, quitTab, finiteTime(record.at)), quitTab)
+      return
+    }
     const { taskId: keyTask, tabId, exit, at } = death
     const taskId = ownerOf(keyTask, tabId, at)
     if (
@@ -66,6 +72,7 @@ export function startPtyExitWatch(opts: PtyExitWatchOptions): () => void {
     )
       opts.onStartupFailure?.(taskId, tabId)
     registry?.recordEngineDeath(taskId, tabId, exit, at)
+    void opts.turns?.died(taskId, tabId, exit, at).catch((err) => opts.log?.(`pty-exit turn: ${String(err)}`))
     opts.inbox
       ?.recordEngineDeath(taskId, tabId, { exit }, at)
       .catch((err) => opts.log?.(`pty-exit inbox: ${String(err)}`))

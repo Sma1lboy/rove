@@ -21,6 +21,9 @@ Verbs for sending prompts, queuing turns, managing tabs and splits, driving the 
 - `queue-cancel --id q-N`: removes a queued prompt (`{ cancelled }`).
 - `interrupt (--task-id ID [--tab TAB] | --task-ids a,b,c | --group GROUPID | --all)`: sends the engine's interrupt sequence to running tabs without closing the session.
 - `resume-quota (--task-id ID | --all)`: resumes rate-limited sessions early and clears armed reset timers (`{ count, resumed, failures, results }`).
+- `interrupted-list`: lists turns cut off by an engine crash or a restart (`{ count, interrupted }`).
+- `interrupted-resume (--task-id ID [--tab TAB] | --all)`: reopens each interrupted tab and sends one continue message (`{ count, resumed, failures, results }`). Concurrent callers send it once.
+- `interrupted-dismiss (--task-id ID [--tab TAB] | --all)`: clears the interrupted mark without continuing (`{ dismissed }`).
 - `dispatch --task-id ID (--prompt TEXT | --prompt-file PATH) [--tab TAB]`: delivers into an already-hosted session without spawning one (`{ delivered, tabId?, reason?, clients? }`).
 - `note --task-id ID --text TEXT`: appends a repo-level field note injected into future sessions.
 - `note-list --repo PATH`: lists repo field notes newest first (`{ notes }`).

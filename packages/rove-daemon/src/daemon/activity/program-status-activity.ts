@@ -3,6 +3,7 @@ import { statusActivity } from "../pty/osc-signals"
 import type { AttentionInboxStore } from "../stores/attention-inbox"
 import { type DeliveryDeps, trackDeliveryTurn } from "../stores/delivery-ops"
 import type { DaemonActivityRegistry } from "./activity-registry"
+import type { OpenTurns } from "./open-turns"
 import type { ProgramStatusEvent } from "./program-status-event"
 
 const DEFAULT_AUTH_GRACE_MS = 3_000
@@ -10,6 +11,7 @@ const DEFAULT_AUTH_GRACE_MS = 3_000
 export interface ProgramStatusActivityOptions {
   readonly authGraceMs?: number
   readonly now?: () => number
+  readonly turns?: Pick<OpenTurns, "report">
   readonly turnOver?: (app: string | undefined, msg: string | undefined) => boolean
 }
 
@@ -61,6 +63,7 @@ export function programStatusActivity(
     if (!ownClaim && activity.hasHookSince(taskId, tabId, event.at)) return
     const report = statusActivity(event.status, options?.turnOver?.(event.status.app, event.status.msg))
     next.owns = activity.reportProgramStatus(taskId, tabId, report.kind, report.detail, undefined, event.at)
+    await options?.turns?.report(taskId, tabId, report.kind, event.at)
     const closed = deliveries ? await trackDeliveryTurn(deliveries, taskId, tabId, report.kind, report.detail) : false
     if (event.status.state === "idle") await inbox?.deleteEpisode(taskId, tabId)
     else if (!closed && (previous || (await fresh) !== false))

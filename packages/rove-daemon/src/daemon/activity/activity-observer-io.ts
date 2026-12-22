@@ -12,6 +12,7 @@ import { type PtyOwnerResolver, engineDeathOf } from "../pty/pty-exit-watch.ts"
 import type { DaemonRuntimeAdapter } from "../runtime/runtime.ts"
 import type { ActivityObserverIo, ObservedPtySession } from "./activity-observer.ts"
 import type { DaemonActivityRegistry } from "./activity-registry.ts"
+import type { OpenTurns } from "./open-turns.ts"
 
 const BANNER_OVERLAP_BYTES = 256
 
@@ -84,6 +85,8 @@ async function listObservedPtySessions(homeDir: string | undefined): Promise<rea
         generation?: string
         command?: readonly unknown[]
         programStatusEvent?: import("./program-status-event").ProgramStatusEvent
+        exit?: { code: number | null; signal: string | null } | null
+        interruptedAt?: number
       }>
     }>("pty.list")
     return (result.sessions ?? []).map((s) => ({
@@ -95,6 +98,8 @@ async function listObservedPtySessions(homeDir: string | undefined): Promise<rea
       totalBytes: typeof s.totalBytes === "number" ? s.totalBytes : 0,
       restored: s.restored === true,
       generation: typeof s.generation === "string" ? s.generation : undefined,
+      exit: s.exit,
+      interruptedAt: s.interruptedAt,
       command: Array.isArray(s.command) ? s.command.filter((arg): arg is string => typeof arg === "string") : undefined,
     }))
   } catch {
@@ -109,6 +114,7 @@ function handleEngineAbsentAtStart(
   key: string,
   activity: Pick<DaemonActivityRegistry, "recordEngineDeath"> | undefined,
   ownerOf: PtyOwnerResolver,
+  turns: Pick<OpenTurns, "died"> | undefined,
 ): void | Promise<void> {
   const path = defaultPtyExitsPath(homeDir)
   const existing = readPtyExitRecords(path)[`${key}#engine`]
@@ -117,6 +123,7 @@ function handleEngineAbsentAtStart(
     if (death) {
       const owner = ownerOf(death.taskId, death.tabId, death.at)
       activity?.recordEngineDeath(owner, death.tabId, death.exit, death.at)
+      return turns?.died(owner, death.tabId, death.exit, death.at)
     }
     return
   }
@@ -134,6 +141,7 @@ export function createActivityObserverIo(
   runtime: Pick<DaemonRuntimeAdapter, "foregroundEngines" | "titleTurnHint">,
   activity?: Pick<DaemonActivityRegistry, "recordEngineDeath">,
   ownerOf: PtyOwnerResolver = (taskId) => taskId,
+  turns?: OpenTurns,
 ): ActivityObserverIo {
   return {
     onEngineExit({ key, vendor, pid }) {
@@ -145,7 +153,8 @@ export function createActivityObserverIo(
       logDaemonInfo("engine-exit", `${vendor} (pid ${pid ?? "?"}) gone from live session ${key}`)
       return pending
     },
-    onEngineAbsentAtStart: ({ key }) => handleEngineAbsentAtStart(homeDir, key, activity, ownerOf),
+    onEngineAbsentAtStart: ({ key }) => handleEngineAbsentAtStart(homeDir, key, activity, ownerOf, turns),
+    onTurnOver: (taskId, tabId) => turns?.close(taskId, tabId),
     scanEngineExitBanner: ({ key, sinceOffset }) => scanPtyExitBanner(homeDir, key, sinceOffset),
     listSessions: () => listObservedPtySessions(homeDir),
     foregroundEngines: (pids) => runtime.foregroundEngines(pids),

@@ -204,6 +204,7 @@ export class PtyHost {
     if (data.length >= LOGGED_WRITE_BYTES) {
       this.opts.log?.("pty", `wrote ${data.length} bytes to ${key}`)
     }
+    if (data === "\x1b" || data === "\x03") session.interruptedAt = Date.now()
     try {
       session.proc?.write(data)
       return true

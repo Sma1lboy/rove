@@ -59,9 +59,15 @@ export function createRowStatusStore(deps: {
   readonly lifetime: DaemonLifetime
 }): RowStatusStore {
   const { bus, homeDir, runtime, stores, lifetime } = deps
+  const { listSessions } = createActivityObserverIo(homeDir, runtime, stores.activity)
   return new RowStatusStore({
     bus,
-    listSessions: createActivityObserverIo(homeDir, runtime, stores.activity).listSessions,
+    listSessions: async () => {
+      const askedAt = Date.now()
+      const sessions = await listSessions()
+      await stores.openTurns.reconcile(sessions, askedAt).catch((err) => logDaemonError("open-turns", err))
+      return sessions
+    },
     onSessions: (sessions) =>
       void stores.aliases.reconcile(sessions).catch((err) => logDaemonError("alias-reconcile", err)),
     readEpisode: (taskId, tabId, at) => stores.inbox.markRead(taskId, tabId, at),
@@ -341,6 +347,7 @@ function wireTaskSnapshotAndCollectors(deps: {
       {
         ...deps.options,
         ownerOf: deps.ownerOf,
+        turns: stores.openTurns,
         tabsOf: (taskId) => stores.tabs.get(taskId).state,
         onPrSettled: (taskId, justNow) =>
           void stores.outcomes.settle(taskId, { justNow }).catch((err) => logDaemonError("task-outcomes-settle", err)),
@@ -406,6 +413,7 @@ export function wireDaemonWatchers(deps: {
       mods: () => modRuntime,
       activity,
       inbox,
+      turns: stores.openTurns,
       deliveries: deliveryDeps,
       ownerOf,
       onStartupFailure: (taskId, tabId) => {

@@ -5,16 +5,24 @@ import { readActivityLiveness } from "../activity/activity-liveness.ts"
 import { type ActivityLivenessProbe, DaemonActivityRegistry } from "../activity/activity-registry.ts"
 import { AgentTurnsStore, defaultAgentTurnsPath } from "../activity/agent-turns-store.ts"
 import { EngineEventLog } from "../activity/engine-events-log.ts"
+import { OpenTurns } from "../activity/open-turns.ts"
 import { initAutomationsStore } from "../automations/automation-wiring.ts"
 import type { AutomationsStore } from "../automations/automations-store.ts"
 import type { DaemonOrchestrator } from "../contracts/contracts.ts"
 import type { SpotlightController } from "../contracts/spotlight-contracts.ts"
 import { logDaemonError, logDaemonInfo } from "../infra/crash-log.ts"
-import { defaultDeliveriesPath, defaultDispatchesPath, defaultRowTokensPath } from "../infra/paths.ts"
+import {
+  defaultDeliveriesPath,
+  defaultDispatchesPath,
+  defaultOpenTurnsPath,
+  defaultPtyHostPidPath,
+  defaultRowTokensPath,
+} from "../infra/paths.ts"
 import { makeGhPrUrlRunner } from "../pr/pr-gh-runner.ts"
 import { QuotaUsageCache } from "../quota/quota-usage-cache.ts"
 import type { DaemonEventBus } from "../runtime/event-bus.ts"
 import type { DaemonRuntimeAdapter } from "../runtime/runtime.ts"
+import { readPidFile } from "../runtime/socket-guard.ts"
 import { startTicker } from "../runtime/ticker.ts"
 import { AliasKeeper } from "../tasks/alias-keeper.ts"
 import { RowTokenStore } from "../tasks/row-tokens.ts"
@@ -40,6 +48,7 @@ export interface DaemonStores {
   readonly activity: DaemonActivityRegistry
   readonly inbox: AttentionInboxStore
   readonly agentTurns: AgentTurnsStore
+  readonly openTurns: OpenTurns
   readonly outcomes: TaskOutcomesStore
   readonly deletions: TaskDeletionRunner
   readonly checkpoints: CheckpointQueue
@@ -191,6 +200,19 @@ export async function initDaemonStores(
 ): Promise<DaemonStores> {
   const core = await initAttentionAndStateStores(orch, runtime, bus, homeDir)
   const { tabs, aliases } = await initTabsAndAliases(orch, runtime, bus, homeDir)
+  const openTurns = new OpenTurns({
+    path: defaultOpenTurnsPath(homeDir),
+    hostPid: () => readPidFile(defaultPtyHostPidPath(homeDir)),
+    hostGone: async () => (await listPtyHostSessions(homeDir))?.length === 0,
+    resumable: (taskId, tabId) => {
+      const task = orch.getTask(taskId)
+      const listed = tabs.get(taskId).state?.tabs.some((tab) => tab.id === tabId)
+      return !!task && !task.archived && !task.deletion && listed === true
+    },
+    onInterrupted: (taskId, tabId, cut, at) => core.inbox.recordInterrupted(taskId, tabId, cut, at),
+    ownerOf: (taskId, tabId) => aliases.ownerOf(taskId, tabId),
+  })
+  await openTurns.init()
   const spotlight = runtime.createSpotlightController?.({
     log: (line) => logDaemonInfo("spotlight", line),
     logError: (err) => logDaemonError("spotlight", err),
@@ -210,6 +232,7 @@ export async function initDaemonStores(
       .finally(() => core.deliveries.deleteTaskBestEffort(taskId))
       .finally(() => recordOutcome(taskId).catch((err) => logDaemonError("task-outcomes-delete", err)))
       .finally(() => core.agentTurns.deleteTask(taskId).catch((err) => logDaemonError("agent-turns-delete", err)))
+      .finally(() => openTurns.closeTask(taskId))
       .finally(() => core.activity.clearTask(taskId))
       .finally(() => core.rowTokens.clearTask(taskId))
       .finally(() => tabs.forget(taskId))
@@ -220,6 +243,7 @@ export async function initDaemonStores(
   const { gateway, mcp } = await initExternalControllers(runtime, homeDir, socketPath, onSpotlightChange)
   return {
     ...core,
+    openTurns,
     deletions,
     checkpoints: new CheckpointQueue(),
     issues: new IssuesStore(defaultIssuesStorePath(homeDir)),

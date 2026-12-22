@@ -20,6 +20,7 @@ export interface PtySessionInfo {
   readonly exit?: PtySessionExit | null
   readonly restored?: boolean
   readonly evicted?: boolean
+  readonly interruptedAt?: number
 }
 
 export function sessionInfo(s: {
@@ -38,6 +39,7 @@ export function sessionInfo(s: {
   exit: PtySessionExit | null
   restored: boolean
   evicted?: boolean
+  interruptedAt?: number
 }): PtySessionInfo {
   return {
     key: s.key,
@@ -56,6 +58,7 @@ export function sessionInfo(s: {
     exit: s.exit,
     restored: s.restored || undefined,
     evicted: s.evicted || undefined,
+    interruptedAt: s.interruptedAt,
   }
 }
 

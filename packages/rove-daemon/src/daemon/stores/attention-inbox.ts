@@ -7,6 +7,7 @@ import {
   type AttentionInboxState,
   type EngineActivityDetail,
   type EngineActivityKind,
+  type TurnInterruption,
   attentionInboxItemKey,
   isAttentionInboxState,
   isRoutineInboxState,
@@ -29,6 +30,16 @@ export interface RestoredSession {
 }
 
 export const MAX_EPISODES = 500
+
+// Longer than a revive plus a delivery can take; after it a claim whose client died may be taken again.
+export const RESUME_CLAIM_MS = 3 * 60_000
+
+export type InboxAction = "read" | "later" | "restore" | "handle" | "resume" | "resumeFailed"
+
+const keepingCut = (prior: AttentionInboxItem | undefined, detail: EngineActivityDetail | undefined) => {
+  const interrupted = prior?.detail?.interrupted
+  return interrupted ? { ...detail, interrupted } : detail
+}
 
 export function defaultAttentionInboxPath(homeDir = readRoveHomeDirEnv() ?? homedir()): string {
   return join(homeDir, ROVE_STATE_DIR_BASENAME, "attention-inbox.json")
@@ -167,12 +178,13 @@ export class AttentionInboxStore {
       } else {
         const state = stateFor(kind, detail)
         if (!state || (prior?.at === at && prior.state === state)) return
+        const kept = kind === "awaiting-input" ? keepingCut(prior, detail) : detail
         next.delete(key)
         next.set(key, {
           taskId,
           tabId,
           state,
-          ...(detail ? { detail } : {}),
+          ...(kept ? { detail: kept } : {}),
           unread: true,
           at,
         })
@@ -195,8 +207,21 @@ export class AttentionInboxStore {
     await this.enqueue(async () => {
       const key = attentionInboxItemKey({ taskId, tabId })
       const next = new Map(this.items)
+      const kept = keepingCut(next.get(key), detail)
       next.delete(key)
-      next.set(key, { taskId, tabId, state: "dead", detail, unread: true, at })
+      next.set(key, { taskId, tabId, state: "dead", detail: kept, unread: true, at })
+      await this.commit(next)
+    })
+  }
+
+  async recordInterrupted(taskId: string, tabId: string, interrupted: TurnInterruption, at: number): Promise<void> {
+    await this.enqueue(async () => {
+      const key = attentionInboxItemKey({ taskId, tabId })
+      const next = new Map(this.items)
+      const prior = next.get(key)
+      next.delete(key)
+      const state = interrupted.reason === "engine_exit" ? "dead" : "restored"
+      next.set(key, { taskId, tabId, state, detail: { ...prior?.detail, interrupted }, unread: true, at })
       await this.commit(next)
     })
   }
@@ -212,7 +237,7 @@ export class AttentionInboxStore {
       for (const { taskId, tabId } of fresh) {
         const key = attentionInboxItemKey({ taskId, tabId })
         const prior = next.get(key)
-        if (prior && (prior.later || prior.state !== "restored")) continue
+        if (prior && (prior.later || prior.state !== "restored" || prior.detail?.interrupted)) continue
         if (gates.some((g) => g.taskId === taskId && (g.tabId === null || g.tabId === tabId))) continue
         next.set(key, { taskId, tabId, state: "restored", unread: true, at: this.now() })
       }
@@ -257,14 +282,11 @@ export class AttentionInboxStore {
     return !!(await this.update(attentionInboxItemKey({ taskId, tabId }), at, "read"))
   }
 
-  async update(
-    key: string,
-    at: number,
-    action: "read" | "later" | "restore" | "handle",
-  ): Promise<AttentionInboxItem | null> {
+  async update(key: string, at: number, action: InboxAction): Promise<AttentionInboxItem | null> {
     return this.enqueue(async () => {
       const item = this.items.get(key)
       if (!item || item.at !== at || item.state === "decision_needed") return null
+      if (action === "resume" || action === "resumeFailed") return await this.claimResume(key, item, action)
       const later = action === "read" ? item.later : action === "later"
       if (action !== "handle" && !item.unread && !!later === !!item.later) return null
       const next = new Map(this.items)
@@ -273,6 +295,22 @@ export class AttentionInboxStore {
       await this.commit(next)
       return item
     })
+  }
+
+  private async claimResume(
+    key: string,
+    item: AttentionInboxItem,
+    action: "resume" | "resumeFailed",
+  ): Promise<AttentionInboxItem | null> {
+    const cut = item.detail?.interrupted
+    if (!cut) return null
+    const { resumingAt, ...idle } = cut
+    if (action === "resume" && resumingAt !== undefined && this.now() - resumingAt < RESUME_CLAIM_MS) return null
+    const interrupted = action === "resume" ? { ...idle, resumingAt: this.now() } : idle
+    const next = new Map(this.items)
+    next.set(key, { ...item, unread: false, detail: { ...item.detail, interrupted } })
+    await this.commit(next)
+    return item
   }
 
   async deleteEpisode(taskId: string, tabId: string | null, at?: number): Promise<boolean> {

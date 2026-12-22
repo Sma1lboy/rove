@@ -51,6 +51,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `VERIFY_UNSUPPORTED` | `land --verify` requires a single local worktree without a repo selector |
 | `VERIFY_WORKTREE_MISMATCH` | Check out the task branch at its current tip and commit all changes before review |
 | `NOT_RATE_LIMITED` | `resume-quota` on non-rate-limited task |
+| `NOT_INTERRUPTED` | `interrupted-resume` or `interrupted-dismiss` on a task with no interrupted turn |
 | `MISSING_TEXT` | `row-token` without `--text` or `--clear` |
 | `TASK_NOT_FOUND` | Named task id not found |
 | `TAB_NOT_FOUND` | Named `--tab` missing or dead |

@@ -123,6 +123,11 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
     const spooledAt = optionalNumber(payload, "at")
     if (spooledAt === undefined) await ctx.hookSpool?.drain()
     const at = spooledAt ?? Date.now()
+    if (payload.source === "stop") {
+      const tab = requireString(payload, "tabId")
+      await ctx.openTurns?.close(resolvePtyOwner(ctx.orch.listTasks(), requireString(payload, "taskId"), tab), tab)
+      return {}
+    }
     const kind = requireString(payload, "kind")
     if (!ctx.runtime.isEngineActivityKind(kind)) throw new Error(`BAD_EVENT_KIND: unknown engine event kind: ${kind}`)
     const tabId = optionalString(payload, "tabId")
@@ -147,6 +152,7 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
     let routineTurn = false
     if (ctx.runtime.affectsActivityState(kind)) {
       ctx.activity.report(taskId, kind, detail, tabId, session, vendor, undefined, at)
+      if (explicitId && tabId) await ctx.openTurns?.report(taskId, tabId, kind, at)
       if (kind === "session-start" && tabId) ctx.rowStatus?.setAnswered(taskId, tabId)
       if (explicitId) {
         const closed = await trackDeliveryTurn(deliveryDepsOf(ctx), taskId, tabId ?? null, kind, detail)
