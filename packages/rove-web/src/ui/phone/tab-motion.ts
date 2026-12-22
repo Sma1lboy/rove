@@ -82,10 +82,10 @@ const PLAYS: Partial<Record<IconName, Layer>> = {
       { paths: [0] },
       {
         keys: [
-          { transform: "translateY(0)", easing: "ease-out" },
-          { transform: "translateY(2px)", offset: 0.25 },
-          { transform: "translateY(2px)", offset: 0.7, easing: "ease-in" },
-          { transform: "translateY(0)" },
+          { transform: "translateY(0) scaleX(1)", easing: "ease-out" },
+          { transform: "translateY(2px) scaleX(0.94)", offset: 0.25 },
+          { transform: "translateY(2px) scaleX(0.94)", offset: 0.7, easing: "ease-in" },
+          { transform: "translateY(0) scaleX(1)" },
         ],
         kids: [
           {
