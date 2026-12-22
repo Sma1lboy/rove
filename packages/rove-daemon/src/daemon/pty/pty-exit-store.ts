@@ -19,6 +19,7 @@ export interface PtyExitRecord {
   readonly vendor?: string
   readonly parentAlive?: boolean
   readonly atApproximate?: true
+  readonly atStart?: true
 }
 
 const MAX_RECORDS = 50
@@ -151,6 +152,7 @@ export interface EngineExitInfo {
   readonly at: string
   readonly tail: string
   readonly atApproximate?: true
+  readonly atStart?: true
 }
 
 export function recordEngineExit(info: EngineExitInfo, path = defaultPtyExitsPath()): void {
@@ -168,6 +170,7 @@ export function recordEngineExit(info: EngineExitInfo, path = defaultPtyExitsPat
       layer: "engine",
       ...(info.vendor ? { vendor: info.vendor } : {}),
       ...(info.atApproximate ? { atApproximate: true as const } : {}),
+      ...(info.atStart ? { atStart: true as const } : {}),
       parentAlive: true,
     },
     path,

@@ -40,7 +40,9 @@ export function InterruptedNotice({
     )
   }
   const resuming = busy || isResuming(row)
-  const why = alive ? undefined : (failure ?? (exit?.cause === "unknown" ? undefined : exit))
+  const why = alive
+    ? undefined
+    : (failure ?? (exit?.cause === "unknown" || exit?.cause === "stopped" ? undefined : exit))
   return (
     <Arrive fresh plain leave={() => true}>
       <output className={`m-1 ${INTERRUPTED_NOTICE}`}>

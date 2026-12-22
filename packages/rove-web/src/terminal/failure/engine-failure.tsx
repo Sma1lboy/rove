@@ -69,8 +69,13 @@ export function EngineFailure(props: {
           </Button>
         )}
         {onRetry && (
-          <Button size="sm" tone={cause === "unknown" ? "primary" : "neutral"} disabled={busy} onClick={onRetry}>
-            {t(busy ? "engineFailure.retrying" : "workspace.retry")}
+          <Button
+            size="sm"
+            tone={cause === "unknown" || cause === "stopped" ? "primary" : "neutral"}
+            disabled={busy}
+            onClick={onRetry}
+          >
+            {t(busy ? "engineFailure.retrying" : cause === "stopped" ? "engineFailure.resume" : "workspace.retry")}
           </Button>
         )}
         {at && (
@@ -82,7 +87,7 @@ export function EngineFailure(props: {
             {t("menu.continueEngine")}
           </Button>
         )}
-        {cause !== "badCommand" && !fixes && (
+        {cause !== "badCommand" && cause !== "stopped" && !fixes && (
           <Button size="sm" onClick={() => openSettings(model, "engines")}>
             {t("workspace.engineSettings")}
           </Button>

@@ -21,7 +21,7 @@ import { awaitUnblockedScreen } from "./hosted-screen-readiness.ts"
 import type { HostedSessionRpc } from "./hosted-session-host.ts"
 import { enginePresence } from "./session-engine-presence.ts"
 import { REPO_INIT_TIMEOUT_SECONDS, initMarkerSaysFinished } from "./session-launch.ts"
-import { engineStartFailure, startFailureText } from "./start-failure.ts"
+import { engineExitFailure, engineStartFailure, startFailureText } from "./start-failure.ts"
 
 const FIRST_MESSAGE_ENGINE_TIMEOUT_MS = 20_000
 const FIRST_MESSAGE_POLL_INTERVAL_MS = 500
@@ -90,8 +90,10 @@ export async function hostedStartFailure(
       return last ? { reason: last.slice(0, 200) } : {}
     }
     if (launchedAt !== undefined && !readPtyExitRecords()[`${key}#engine`])
-      recordEngineExit({ key, vendor, pid: null, at: new Date().toISOString(), tail: raw })
-    const failure = engineStartFailure(vendor, code, tail)
+      recordEngineExit({ key, vendor, pid: null, at: new Date().toISOString(), tail: raw, atStart: true })
+    const failure =
+      (launchedAt === undefined && engineExitFailure(vendor, { code, signal: null, tail })) ||
+      engineStartFailure(vendor, code, tail)
     return { failure, reason: startFailureText(failure) }
   } catch {
     return {}

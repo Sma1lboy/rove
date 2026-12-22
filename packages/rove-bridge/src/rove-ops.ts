@@ -6,7 +6,7 @@ import type { TurnRef } from "@sma1lboy/rove-client/worktree/turn-diff.ts"
 import { sessionProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { type EngineStatus, detectEngineStatus } from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
-import { engineStartFailure } from "@sma1lboy/rove-core/engine/session/start-failure.ts"
+import { engineExitFailure } from "@sma1lboy/rove-core/engine/session/start-failure.ts"
 import { MUTED_TASKS_KEY, mutedTaskIds } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 import { isUnlistedCheckout } from "@sma1lboy/rove-core/lib/pure/worktree-only.ts"
 import { getSavedRepos } from "@sma1lboy/rove-core/state/repos/repos.ts"
@@ -126,9 +126,10 @@ export function tabRows(
 }
 
 function exitFailure(tab: TaskTabRow, taskVendor?: string): { readonly failure?: EngineStartFailure } {
-  if (tab.kind !== "engine" || !tab.exit?.code) return {}
+  if (tab.kind !== "engine" || !tab.exit) return {}
   const vendor = (tab.exit.vendor ?? tab.vendor ?? tab.liveVendor ?? taskVendor ?? DEFAULT_TASK_VENDOR) as VendorId
-  return { failure: engineStartFailure(vendor, tab.exit.code, tab.exit.tail) }
+  const failure = engineExitFailure(vendor, tab.exit)
+  return failure ? { failure } : {}
 }
 
 function splitView(node: WireSplitNode, nameOf: (vendor: string | null) => string | null): SplitNodeView {

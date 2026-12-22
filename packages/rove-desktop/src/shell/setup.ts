@@ -47,7 +47,7 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>Rove</title>
 
 function plain(chunk: string): string {
   // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping terminal escapes is the point
-  return chunk.replace(/\u001b\[[0-9;?]*[A-Za-z]/g, "").replace(/\r\n?/g, "\n")
+  return chunk.replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, "").replace(/\r\n?/g, "\n")
 }
 
 export interface Setup {

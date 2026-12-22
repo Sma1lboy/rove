@@ -45,6 +45,30 @@ test("the terminal, a chat and a cut-off turn say the same sentence with the sam
   expect(note(stopped)).toBe(note(terminal))
 })
 
+test("an engine that was stopped offers its conversation back everywhere, not the engine settings", () => {
+  const stopped: StartFailure = { cause: "stopped", engine: "Claude" }
+  const dead = model()
+  dead.tabs.set({ T1: [{ ...tab, exit: { code: 143, signal: null, failure: stopped } }] } as never)
+  const at = { model: dead, taskId: "T1", tabId: "tab-1" }
+  const revive = { busy: false, error: null }
+  const exits = [
+    <TermNotice
+      key="engine"
+      {...at}
+      notice={{ kind: "none" }}
+      engineExit={{ code: 143, since: 1, failure: stopped }}
+      revive={revive}
+      onReopen={() => {}}
+    />,
+    <TermNotice key="pty" {...at} notice={{ kind: "notLive" }} engineExit={null} revive={revive} onReopen={() => {}} />,
+    <InterruptedNotice key="chat" {...at} chat />,
+  ]
+  for (const card of exits)
+    expect(note(renderToStaticMarkup(card))).toMatch(
+      /conversation is still here\.\|Resume conversation\|Continue in another engine…\|$/,
+    )
+})
+
 test("a session whose engine runs on another computer is not offered a sign-in shell on this one", () => {
   const at = { taskId: "T1", tabId: "tab-1" }
   const html = renderToStaticMarkup(<EngineFailure model={model([{ id: "T1" }])} failure={failure} at={at} />)
