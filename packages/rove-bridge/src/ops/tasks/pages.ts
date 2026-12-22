@@ -1,5 +1,6 @@
 import type { RecentTaskEvent } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { detailFragment } from "@sma1lboy/rove-client/lib/issue-events-core.ts"
+import { nextCronRuns } from "@sma1lboy/rove-core/automations/cron-core.ts"
 import { roveApiInvocation } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import {
   issueChatTaskTitle,
@@ -7,7 +8,6 @@ import {
   issueWorktreePrompt,
 } from "@sma1lboy/rove-core/state/issues/issue-chat.ts"
 import { ALL_VENDORS } from "@sma1lboy/rove-core/types/vendor.ts"
-import { nextCronRuns } from "@sma1lboy/rove-core/automations/cron-core.ts"
 import { AUTOMATION_EVENT_KINDS } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import type { Issue } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
