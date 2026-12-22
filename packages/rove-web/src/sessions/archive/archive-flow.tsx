@@ -12,10 +12,11 @@ import { ConfirmDialog } from "../../ui/controls/dialogs.tsx"
 import { WHY, archivePlan, sandboxRows } from "./archive-plan.ts"
 
 type Target = Pick<TaskRow, "id" | "label" | "archived">
-type ArchiveReply = { readonly changed?: readonly string[] } | undefined
+type ArchiveReply = { readonly changed?: readonly string[]; readonly promoted?: readonly string[] } | undefined
 interface Gone {
   readonly id: string
   readonly only?: readonly string[]
+  readonly adopt?: readonly string[]
 }
 
 const NAMED = 8
@@ -62,11 +63,11 @@ function stopNotes(going: readonly TaskRow[], checked: readonly ArchivePreflight
 
 async function undo(model: AppModel, gone: readonly Gone[], open: { taskId: string | null; tabId: string | null }) {
   const rows = model.tasks.get()?.archived ?? []
-  const only = new Map(gone.map((row) => [row.id, row.only]))
+  const byId = new Map(gone.map((row) => [row.id, row]))
   const back = gone.map(({ id }) => rows.find((row) => row.id === id) ?? ({ id, label: id } as TaskRow))
   const results = await sendAll(model, back, "task.archive", ({ id }) => {
-    const ids = only.get(id)
-    return { archived: false, ...(ids ? { only: ids } : {}) }
+    const { only, adopt } = byId.get(id) ?? {}
+    return { archived: false, ...(only ? { only } : {}), ...(adopt ? { adopt } : {}) }
   })
   const failed = results.flatMap((r) => (r.status === "rejected" ? [errorText(r.reason)] : []))
   if (failed.length > 0) toast(tc("tasks", "archive.restoreFailed", { error: failed.join("\n") }), "error")
@@ -154,8 +155,14 @@ export async function archiveFlow(
     const open = openNow(model)
     const res = await model.act<ArchiveReply>("task.archive", { taskId: task.id, archived, ...opts })
     if (!archived) toast(tc("tasks", "archive.restored", { title }))
-    else if (opts.promote) toast(tc("tasks", doneKey, { title }))
-    else archivedToast(model, tc("tasks", doneKey, { title }), [{ id: task.id, only: res?.changed }], open)
+    else if (opts.promote && !res?.promoted) toast(tc("tasks", doneKey, { title }))
+    else
+      archivedToast(
+        model,
+        tc("tasks", doneKey, { title }),
+        [{ id: task.id, only: res?.changed, adopt: res?.promoted }],
+        open,
+      )
     done()
   }
   const busyEscalate = (optsFor: (secondary: boolean) => { readonly promote?: true }) => ({

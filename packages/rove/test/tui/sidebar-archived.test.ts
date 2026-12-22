@@ -125,7 +125,7 @@ describe("archiveTaskAction", () => {
     await Promise.resolve()
     expect(calls).toEqual([
       ["a", true, false, false],
-      ["a", false, false, false, ["a"]],
+      ["a", false, false, false, { changed: ["a"] }],
     ])
     expect(h.unarchived).toEqual(["a"])
     expect(h.info).toEqual(['tasks.archive.done {"title":"Fix"}', 'tasks.archive.restored {"title":"Fix"}'])
@@ -166,6 +166,41 @@ describe("archiveTaskAction", () => {
     expect(await archiveTaskAction(deps(true), { id: toTaskId("a"), title: "Fix" })).toBe(true)
     expect(await archiveTaskAction(deps(false), { id: toTaskId("a"), title: "Fix", archived: true })).toBe(true)
     expect(asked).toEqual(["Fix box-1", "Fix box-1"])
+  })
+
+  test("a conversation that can't reopen is named before anything stops, and a failed check doesn't block", async () => {
+    const calls: unknown[] = []
+    const h = harness(async (...args) => {
+      calls.push(args)
+      return { changed: ["a"] }
+    })
+    const asked: unknown[] = []
+    const deps = (agree: boolean) => ({
+      ...h.deps,
+      tasks: () => [{ id: toTaskId("kid"), title: "Kid", parentTaskId: toTaskId("a") }],
+      preflight: async () => [
+        { taskId: "a", live: 1 },
+        { taskId: "kid", live: 1, lost: true as const },
+      ],
+      confirmLost: async (title: string, lost: readonly string[]) => {
+        asked.push([title, lost])
+        return agree
+      },
+    })
+    const row = { id: toTaskId("a"), title: "Fix" }
+    expect(await archiveTaskAction(deps(false), row)).toBe(false)
+    expect(calls).toEqual([])
+    expect(await archiveTaskAction(deps(true), row)).toBe(true)
+    expect(asked).toEqual([
+      ["Fix", ["Kid"]],
+      ["Fix", ["Kid"]],
+    ])
+    expect(await archiveTaskAction({ ...deps(false), pickChildren: async () => "promote" as const }, row)).toBe(true)
+    const old = async () => {
+      throw new Error("unknown request: task.archivePreflight")
+    }
+    expect(await archiveTaskAction({ ...deps(false), preflight: old }, row)).toBe(true)
+    expect(asked).toHaveLength(2)
   })
 
   test("declining leaves the task as it was, with no toast", async () => {

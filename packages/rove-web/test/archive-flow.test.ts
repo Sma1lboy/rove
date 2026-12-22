@@ -146,6 +146,23 @@ test("one idle session goes at once with an undo; one that would lose its conver
   expect(asked()?.body).toContain(t("menu.archiveLost"))
 })
 
+test("archiving a session and keeping its children offers an undo that puts them back", async () => {
+  const { model, tasks, writes } = fixture([{ id: "a" }, { id: "kid", parentTaskId: "a" }])
+  const act = model.act
+  Object.assign(model, {
+    act: async (op: string, args: Record<string, unknown>) => {
+      await act(op, args)
+      return { changed: ["a"], promoted: ["kid"] }
+    },
+  })
+  await archiveFlow(model, tasks[0] as TaskRow)
+  await asked()?.onConfirm()
+  writes.length = 0
+  toasts.get()[0]?.action?.run()
+  await Bun.sleep(0)
+  expect(writes).toEqual([{ taskId: "a", archived: false, only: ["a"], adopt: ["kid"] }])
+})
+
 test("a live session nobody could check is skipped in a batch and asked about alone", async () => {
   const { model, tasks, writes } = fixture([{ id: "a", tabStatus: ALIVE }, { id: "b" }])
   await archiveMany(model, tasks)

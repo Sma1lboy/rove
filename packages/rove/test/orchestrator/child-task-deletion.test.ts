@@ -138,6 +138,36 @@ describe("deleting a task that has children", { timeout: DURABLE_WRITE_TIMEOUT_M
     expect(store.get(leaf.id)?.parentTaskId).toBeUndefined()
   })
 
+  it("adopting promoted children back leaves one that was moved elsewhere where it is", async () => {
+    const grand = await row("grand")
+    const mid = await row("mid", { parent: grand })
+    const leaf = await row("leaf", { parent: mid })
+    const moved = await row("moved", { parent: mid })
+    const reposted = await row("reposted", { parent: mid })
+    const other = await row("other")
+
+    await orch.promoteChildren(mid.id)
+    await store.update(moved.id, { parentTaskId: other.id })
+    await store.update(reposted.id, { repo: "/elsewhere" })
+    await orch.adoptChildren(other.id, [leaf.id])
+    expect(store.get(leaf.id)?.parentTaskId).toBe(grand.id)
+    await orch.adoptChildren(mid.id, [leaf.id, moved.id, reposted.id, "gone"])
+
+    expect(store.get(leaf.id)?.parentTaskId).toBe(mid.id)
+    expect(store.get(moved.id)?.parentTaskId).toBe(other.id)
+    expect(store.get(reposted.id)?.parentTaskId).toBe(grand.id)
+  })
+
+  it("adopting back under an Ungrouped parent gives a project's child its project again", async () => {
+    const scratch = await row("scratch", { kind: "dir", noProject: true })
+    const child = await row("child", { kind: "dir", parent: scratch })
+    await orch.promoteChildren(scratch.id)
+    expect(store.get(child.id)?.noProject).toBe(true)
+    await orch.adoptChildren(scratch.id, [child.id])
+    expect(store.get(child.id)).toMatchObject({ parentTaskId: scratch.id })
+    expect(store.get(child.id)?.noProject).toBeUndefined()
+  })
+
   it("keeps children of an Ungrouped parent Ungrouped once it is gone", async () => {
     const scratch = await row("scratch", { kind: "dir", noProject: true })
     const child = await row("child", { kind: "dir", parent: scratch, shares: scratch })

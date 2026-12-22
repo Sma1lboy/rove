@@ -125,7 +125,7 @@ describe("archive on last tab close toast", () => {
     const afterUndo = await frame()
     expect(scenario.archiveCalls).toEqual([
       ["t1", true, false, false],
-      ["t1", false, false, false],
+      ["t1", false, false, false, {}],
     ])
     expect(scenario.unarchived).toEqual(["t1"])
     expect(afterUndo).toContain("Restored Fix the lamp")

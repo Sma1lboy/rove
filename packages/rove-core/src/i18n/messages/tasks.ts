@@ -57,6 +57,8 @@ export const en = {
     busyBody:
       "{title} is still working, waiting on you, holding a message or running a background command. Archiving stops it.",
     busyConfirm: "Archive anyway",
+    lostTitle: 'Archive "{title}"?',
+    lostBody: "Can't pick up the conversation after you restore: {titles}",
     failed: "Couldn't archive: {error}",
     restoreFailed: "Couldn't restore: {error}",
   },
@@ -225,6 +227,8 @@ export const zh: typeof en = {
     busyTitle: "它还在工作，仍要归档？",
     busyBody: "{title} 还在干活、在等你、有排队的消息或有后台命令在运行。归档会把它停掉。",
     busyConfirm: "仍要归档",
+    lostTitle: "归档「{title}」？",
+    lostBody: "恢复后接不回原来的对话：{titles}",
     failed: "归档失败：{error}",
     restoreFailed: "恢复失败：{error}",
   },

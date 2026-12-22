@@ -177,15 +177,26 @@ async function awaitDeletion(
 
 async function archiveOne(ctx: VerbContext, taskId: string, archived: boolean) {
   const only = archived ? undefined : ctx.args.str("only")
-  const res = await daemonOf(ctx).request<{ archived: string[]; changed?: string[] }>("task.archive", {
+  const adopt = archived ? undefined : ctx.args.str("adopt")
+  const res = await daemonOf(ctx).request<{ archived: string[]; changed?: string[]; promoted?: string[] }>(
+    "task.archive",
+    {
+      taskId,
+      archived,
+      force: archived && (ctx.args.bool("force") ?? false),
+      ...(archived && ctx.args.bool("promote-children") ? { promote: true } : {}),
+      ...(only !== undefined ? { only: parseTaskIds(only) } : {}),
+      ...(adopt !== undefined ? { adopt: parseTaskIds(adopt) } : {}),
+    },
+  )
+  await botSessionArchived(daemonOf(ctx), taskId, archived)
+  return {
     taskId,
     archived,
-    force: archived && (ctx.args.bool("force") ?? false),
-    ...(archived && ctx.args.bool("promote-children") ? { promote: true } : {}),
-    ...(only !== undefined ? { only: parseTaskIds(only) } : {}),
-  })
-  await botSessionArchived(daemonOf(ctx), taskId, archived)
-  return { taskId, archived, ids: res.archived, ...(res.changed ? { changed: res.changed } : {}) }
+    ids: res.archived,
+    ...(res.changed ? { changed: res.changed } : {}),
+    ...(res.promoted ? { promoted: res.promoted } : {}),
+  }
 }
 
 async function setArchived(ctx: VerbContext, archived: boolean): Promise<unknown> {

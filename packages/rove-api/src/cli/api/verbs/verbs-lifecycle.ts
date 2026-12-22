@@ -123,7 +123,7 @@ export const LIFECYCLE_VERBS: readonly VerbSpec[] = [
     brief: "Hide a task from the sidebar and `list`, and end its sessions.",
     group: "lifecycle",
     summary:
-      "Hide a task from the sidebar and the default `list`, and end its sessions: every engine and shell process of the task is stopped, while the worktree, branch, transcript and each tab's conversation stay, so after `unarchive` a tab reopens the conversation it had. `get-task` and `delete` keep working on it by id, while `send`, `tab-new`, `tab-split` and `tab-revive` are refused with TASK_ARCHIVED until it is unarchived. Applies to the task and every descendant (its child tasks, recursively) together; --promote-children archives the task alone and moves its children up one level, where they keep running. Refused with TASK_BUSY while a task in the subtree is working, waiting on you, holding a queued prompt or running a background command — pass --force to stop it and archive anyway. Undo with `unarchive`; `list --archived` finds archived tasks. Returns { taskId, archived, ids, changed } — `ids` is every task hidden, `changed` leaves out those that were archived before this call; give it to `unarchive --only` for an exact undo. Pass --task-ids a,b,c or --group instead of --task-id to archive many tasks concurrently in one call: returns { groupId?, archived: true, count, failures, results }.",
+      "Hide a task from the sidebar and the default `list`, and end its sessions: every engine and shell process of the task is stopped, while the worktree, branch, transcript and each tab's conversation stay, so after `unarchive` a tab reopens the conversation it had. `get-task` and `delete` keep working on it by id, while `send`, `tab-new`, `tab-split` and `tab-revive` are refused with TASK_ARCHIVED until it is unarchived. Applies to the task and every descendant (its child tasks, recursively) together; --promote-children archives the task alone and moves its children up one level, where they keep running. Refused with TASK_BUSY while a task in the subtree is working, waiting on you, holding a queued prompt or running a background command — pass --force to stop it and archive anyway. Undo with `unarchive`; `list --archived` finds archived tasks. Returns { taskId, archived, ids, changed } — `ids` is every task hidden, `changed` leaves out those that were archived before this call; give it to `unarchive --only` for an exact undo. With --promote-children the reply also has `promoted`, the children it moved up, for `unarchive --adopt`. Pass --task-ids a,b,c or --group instead of --task-id to archive many tasks concurrently in one call: returns { groupId?, archived: true, count, failures, results }.",
     flags: [
       F.taskId(false),
       F.taskIds("Comma-separated task ids to archive concurrently. Mutually exclusive with --task-id and --group."),
@@ -176,6 +176,13 @@ export const LIFECYCLE_VERBS: readonly VerbSpec[] = [
         placeholder: "ID,ID",
         description:
           "Bring back only these of the task and its descendants (the `changed` list `archive` returned), leaving children that were archived earlier where they are. Default: all of them.",
+      },
+      {
+        name: "adopt",
+        type: "string",
+        placeholder: "ID,ID",
+        description:
+          "Put these sessions back under the task (the `promoted` list `archive --promote-children` returned). One that was moved to another parent or project since stays where it is, and so do all of them once the daemon has restarted.",
       },
     ],
     handler: unarchiveTask,
