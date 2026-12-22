@@ -23,7 +23,7 @@ export function Segmented<T extends string | number>({
         const pick = picks.find((p) => String(p.value) === next)
         if (pick && pick.value !== value) onPick(pick.value)
       }}
-      className="relative m-0 inline-flex min-h-8 min-w-0 flex-wrap gap-0.5 rounded-sm border-hairline border-border bg-secondary p-0.5 [&:has(>[data-visible])>[data-checked]]:bg-transparent"
+      className="relative m-0 inline-flex min-h-8 min-w-0 flex-wrap gap-0.5 touch:gap-2 rounded-sm border-hairline border-border bg-secondary p-0.5 [&:has(>[data-visible])>[data-checked]]:bg-transparent"
     >
       <SegmentedControlIndicator className={THUMB} />
       {picks.map((pick) => (
@@ -31,7 +31,7 @@ export function Segmented<T extends string | number>({
           key={pick.value}
           value={String(pick.value)}
           className={cn(
-            "relative flex-1 rounded-xs px-2.5 py-1 text-center font-sans text-meta whitespace-nowrap transition-colors duration-120 min-h-6.5 touch:min-h-10 w-narrow:min-h-10",
+            "relative flex-1 rounded-xs px-2.5 py-1 text-center font-sans text-meta whitespace-nowrap transition-colors duration-120 min-h-6.5 w-narrow:min-h-10 touch:min-h-11 w-narrow:touch:min-h-11 touch:min-w-11",
             "active:scale-97 motion-reduce:active:scale-none",
             "focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring",
             "data-checked:bg-selected data-checked:text-foreground data-unchecked:text-muted-foreground data-unchecked:hover:bg-accent",

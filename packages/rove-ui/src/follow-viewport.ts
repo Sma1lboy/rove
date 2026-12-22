@@ -3,6 +3,7 @@ export function followVisualViewport(): void {
   if (!vv) return
   const root = document.documentElement
   const KEYBOARD_PX = 120
+  const TAP_MS = 150
   const touch = window.matchMedia("(pointer: coarse)")
   let tallest = 0
   let width = 0
@@ -35,10 +36,14 @@ export function followVisualViewport(): void {
       document.activeElement?.scrollIntoView({ block: "nearest" })
     if (vv.scale === 1 && window.scrollY !== 0) window.scrollTo(0, 0)
   }
+  const focusMoved = () => {
+    if (typing()) sync()
+    else setTimeout(sync, TAP_MS)
+  }
   vv.addEventListener("resize", sync)
   vv.addEventListener("scroll", sync)
   window.addEventListener("scroll", sync, { passive: true })
-  document.addEventListener("focusin", sync)
-  document.addEventListener("focusout", sync)
+  document.addEventListener("focusin", focusMoved)
+  document.addEventListener("focusout", focusMoved)
   sync()
 }

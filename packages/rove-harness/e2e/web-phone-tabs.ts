@@ -1,6 +1,7 @@
 import { resolve } from "node:path"
 import { type Page, chromium } from "@playwright/test"
 import { backSwipe } from "./web-back-swipe.ts"
+import { chatTaps } from "./web-phone-taps.ts"
 
 const WEB = resolve(import.meta.dirname, "../../rove-web")
 const STEP_MS = 10_000
@@ -299,6 +300,7 @@ try {
   await context.close()
 
   failures.push(...(await backSwipe(browser, origin, process.env.ROVE_BACK_SWIPE_SHOTS)))
+  failures.push(...(await chatTaps(browser, origin)))
 
   const visit = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
   const fresh = await visit.newPage()
@@ -366,5 +368,5 @@ if (failures.length) {
   process.exit(1)
 }
 console.log(
-  "phone tabs: Sessions, Bots, +, Inbox and More sit under the list, the new session page and chats; + keeps its prompt, folder and engine across tabs without moving the composer; Inbox and More are pages with no back button, and back from what they open returns to them; the routines that need you count on More and its Routines row; a chat shows the key row only while its engine waits at a menu, and the composer stays put when it goes; a swipe back whose pressed node is removed, or that a second finger joins, puts the panel back and the next swipe works, in a chat and in Settings; the desktop has no tab bar; a tapped icon plays once and comes back whole",
+  "phone tabs: Sessions, Bots, +, Inbox and More sit under the list, the new session page and chats; + keeps its prompt, folder and engine across tabs without moving the composer; Inbox and More are pages with no back button, and back from what they open returns to them; the routines that need you count on More and its Routines row; a chat shows the key row only while its engine waits at a menu, and the composer stays put when it goes; a swipe back whose pressed node is removed, or that a second finger joins, puts the panel back and the next swipe works, in a chat and in Settings; the desktop has no tab bar; a tapped icon plays once and comes back whole; a bot chat's bar, question numbers, step numbers and reply versions take taps on 44 px with 8 px between, and Send works on the first tap with the keyboard up",
 )
