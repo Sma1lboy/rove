@@ -115,7 +115,7 @@ export function IconChoices({
         }}
       />
       <p className={`${SETTINGS_NOTE} m-0`}>{c("inboxLogoNote")}</p>
-      <ErrorLine className="m-0">{error}</ErrorLine>
+      <ErrorLine>{error}</ErrorLine>
     </div>
   )
 }

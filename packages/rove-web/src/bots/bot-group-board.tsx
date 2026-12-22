@@ -6,6 +6,7 @@ import {
   type GroupHandoff,
 } from "@sma1lboy/rove-core/bots/group.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Checkbox } from "@sma1lboy/rove-ui/check-row.tsx"
 import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
@@ -60,20 +61,13 @@ function Item(props: {
       data-board-kind={item.kind}
     >
       {item.kind === "todo" ? (
+        // biome-ignore lint/a11y/noLabelWithoutControl: Checkbox is the control
         <label className="mt-0.5 flex-none cursor-pointer">
-          <input
-            type="checkbox"
-            className="peer sr-only"
+          <Checkbox
             checked={done}
             aria-label={item.text}
             onChange={() => props.run("bots.boardDone", { item: item.id, done: !done })}
           />
-          <span
-            aria-hidden="true"
-            className={`grid size-4 place-items-center rounded-sm border-hairline transition-colors peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring ${done ? "border-primary bg-primary text-primary-foreground" : "border-border-strong bg-card text-transparent"}`}
-          >
-            <Icon name="check" size="xs" />
-          </span>
         </label>
       ) : (
         <span

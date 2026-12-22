@@ -423,7 +423,7 @@ function Errors() {
       <div className="flex w-full flex-col items-start gap-2.5">
         <Button onClick={() => setFailed(!failed)}>{failed ? "Clear the error" : "Fail"}</Button>
         <ErrorLine>{failed && "Could not reach GitHub: the token was rejected."}</ErrorLine>
-        <ErrorLine className="m-0 text-meta">{failed && "The same line, small, inside a settings card."}</ErrorLine>
+        <ErrorLine>{failed && "The same line, small, inside a settings card."}</ErrorLine>
       </div>
     </Tile>
   )

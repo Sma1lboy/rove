@@ -332,9 +332,7 @@ export function JudgeNote({ turn }: { turn: GroupTurn }) {
     <div className="ml-12.5 mt-1 flex flex-col gap-1" data-group-judge-failed="">
       {[...failed].map(([fault, members]) => (
         <div key={fault} data-judge-fault={fault} data-judge-names={members.map((m) => m.handle).join(" ")}>
-          <ErrorLine className="m-0 text-pretty font-sans text-meta">
-            {t(`bots.judgeFailed_${fault}`, { names: members.map((m) => m.name).join(", ") })}
-          </ErrorLine>
+          <ErrorLine>{t(`bots.judgeFailed_${fault}`, { names: members.map((m) => m.name).join(", ") })}</ErrorLine>
         </div>
       ))}
     </div>

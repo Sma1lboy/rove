@@ -1,10 +1,7 @@
-export const RT_PAGE = "flex flex-col overflow-hidden @container"
 export const RT_BODY =
-  "mt-3 grid min-h-0 flex-1 grid-cols-[minmax(260px,2fr)_minmax(0,3fr)] gap-4 rt-narrow:flex rt-narrow:flex-col rt-narrow:overflow-y-auto"
+  "grid min-h-0 flex-1 grid-cols-[minmax(260px,2fr)_minmax(0,3fr)] gap-4 rt-narrow:flex rt-narrow:flex-col rt-narrow:overflow-y-auto"
 export const RT_LIST =
   "flex min-h-0 flex-col gap-3 overflow-y-auto scrollbar-none rt-narrow:shrink-0 rt-narrow:overflow-visible"
-export const RT_GROUP =
-  "m-0 flex items-center gap-2 px-2 pt-0 pb-1 font-sans text-meta font-medium text-muted-foreground"
 export const RT_GROUP_COUNT = "font-normal text-subtle-foreground"
 
 export const RT_ROW_SUB = "truncate text-meta text-muted-foreground"

@@ -1,6 +1,7 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ACTIONS, DIALOG_BODY, INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
@@ -66,11 +67,7 @@ export function GuestShareDialog({ model, task }: { model: AppModel; task: TaskR
           <p className="text-meta text-muted-foreground">{t("guest.expires", { time: timeOf(share.expiresAt) })}</p>
         )}
         {share && !share.link && <p className="text-meta text-muted-foreground">{t("guest.remakeHint")}</p>}
-        {error && (
-          <p className="text-error" role="alert">
-            {error}
-          </p>
-        )}
+        <ErrorLine>{error}</ErrorLine>
         <div className={ACTIONS}>
           {share && (
             <Button disabled={busy} onClick={stop}>

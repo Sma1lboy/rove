@@ -1,5 +1,4 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
-import { LINK } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { useInterrupted } from "../inbox/interrupted.ts"
@@ -79,19 +78,14 @@ export function TermNotice(props: {
     <div className={termNotice(notice.kind === "failed" || !!revive.error)}>
       <span>{text}</span>
       {props.onReopen && (reopenable || lostEngine) && (
-        <button
-          type="button"
-          className={LINK}
-          disabled={revive.busy}
-          onClick={() => props.onReopen?.(lostEngine !== null)}
-        >
+        <Button variant="link" hit="tight" disabled={revive.busy} onClick={() => props.onReopen?.(lostEngine !== null)}>
           {revive.busy ? t("workspace.reopening") : lostEngine ? t("workspace.retry") : t("workspace.reopen")}
-        </button>
+        </Button>
       )}
       {notice.kind === "failed" && props.onRetryAttach && (
-        <button type="button" className={LINK} onClick={props.onRetryAttach}>
+        <Button variant="link" hit="tight" onClick={props.onRetryAttach}>
           {t("workspace.retry")}
-        </button>
+        </Button>
       )}
       {limited && (
         <>
@@ -119,16 +113,16 @@ export function TermNotice(props: {
       )}
       {gone && (
         <>
-          <button type="button" className={LINK} onClick={() => openSettings(model, "engines")}>
+          <Button variant="link" hit="tight" onClick={() => openSettings(model, "engines")}>
             {t("workspace.engineSettings")}
-          </button>
-          <button
-            type="button"
-            className={LINK}
+          </Button>
+          <Button
+            variant="link"
+            hit="tight"
             onClick={() => openNewSessionFor(model.tasks.get()?.tasks.find((row) => row.id === taskId))}
           >
             {t("menu.newTask")}
-          </button>
+          </Button>
           <Button variant="link" hit="tight" onClick={handoff}>
             {t("menu.continueEngine")}
           </Button>

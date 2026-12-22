@@ -1,9 +1,8 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { CardHead } from "@sma1lboy/rove-ui/card-head.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
-import { EASE_COLORS, TOOLBAR_HEIGHT } from "@sma1lboy/rove-ui/recipes.ts"
+import { EASE_COLORS } from "@sma1lboy/rove-ui/recipes.ts"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
-import { Tabs } from "@sma1lboy/rove-ui/tabs.tsx"
 import { type ReactNode, useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "../bot-avatar.tsx"
@@ -22,7 +21,8 @@ import { BOT_AVATAR, BOT_AVATAR_ROW, BOT_ROW_TEXT } from "../ui/chat/bot.ts"
 import { Pending, SectionPending } from "../ui/controls/stale.tsx"
 import { ToolbarSearch } from "../ui/controls/toolbar-search.tsx"
 import { bentoCardClass } from "../ui/pages/settings.ts"
-import { PAGE_SCROLL, PAGE_TITLE, PG_ACTIONS, PG_PENDING, PG_SUB, PG_TOOLBAR, PG_TOP } from "../ui/shell/page.ts"
+import { Page, PageEmpty, PageTabs } from "../ui/shell/page-frame.tsx"
+import { PG_ACTIONS, PG_TOOLBAR } from "../ui/shell/page.ts"
 import { botDetails, botDirectory } from "./bot-directory.ts"
 import { GroupChat } from "./bot-group-chat.tsx"
 import { groupMenu, newGroup } from "./bot-group-dialog.tsx"
@@ -96,8 +96,14 @@ function BotRow({ model, task, asks }: { model: AppModel; task: TaskRow; asks: n
       }
       action={
         task.archived ? (
-          <Button size="sm" title={tc("tasks", "menu.showBot")} onClick={() => void archiveFlow(model, task)}>
-            {t("bots.restore")}
+          <Button
+            variant="icon"
+            className="shrink-0 touch:size-10"
+            aria-label={tc("tasks", "menu.showBot")}
+            title={tc("tasks", "menu.showBot")}
+            onClick={() => void archiveFlow(model, task)}
+          >
+            <Icon name="archive-off" />
           </Button>
         ) : (
           <Button
@@ -126,14 +132,14 @@ function GroupRows({ model, term, open }: { model: AppModel; term: string; open:
   const groups = read.value.groups.filter((group) =>
     [group.name, ...group.members.map((m) => m.name)].some((name) => name.toLowerCase().includes(term)),
   )
+  if (!groups.length)
+    return (
+      <PageEmpty>
+        {t(term ? "bots.noGroupMatch" : tasks.filter(canGroup).length >= 2 ? "bots.noGroups" : "bots.needAnother")}
+      </PageEmpty>
+    )
   return (
     <ul className={`m-0 list-none p-0 ${staleClass(read.stale)}`}>
-      {!groups.length && (
-        <li className="my-10 flex flex-col items-center gap-3 text-center text-muted-foreground">
-          {t(term ? "bots.noGroupMatch" : tasks.filter(canGroup).length >= 2 ? "bots.noGroups" : "bots.needAnother")}
-          {!term && <Button onClick={() => newGroup(model)}>{t("bots.newGroup")}</Button>}
-        </li>
-      )}
       {groups.map((group) => (
         <DirectoryRow
           key={group.id}
@@ -214,103 +220,90 @@ export function BotsView({ model }: { model: AppModel }) {
     newGroup(model)
   }
   const names = [...(payload?.tasks ?? []), ...(payload?.archived ?? [])].filter(isBot).map((task) => task.label)
+  const fresh = { label: t("bots.fresh"), onClick: () => setBrowsing(true) }
+  const addGroup = { label: t("bots.newGroup"), onClick: startGroup }
   return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes focus for page navigation
-    <div className={`group/pane ${PAGE_SCROLL}`} tabIndex={0} ref={root}>
-      <div className="mx-auto w-full max-w-5xl">
-        <div className={`${PG_TOP} items-center ${roles ? "narrow:items-start" : ""}`}>
-          <h1 className={PAGE_TITLE}>{t("bots.manager")}</h1>
+    <Page
+      title={t("bots.manager")}
+      note={roles ? t("bots.about") : undefined}
+      rootRef={root}
+      tools={
+        roles ? (
           <div className={PG_ACTIONS}>
-            {roles ? (
-              <>
-                {!empty && <Button onClick={() => setBrowsing(false)}>{t("bots.mine")}</Button>}
-                <Button onClick={() => openNewBot(model, undefined, "own")}>{t("bots.custom")}</Button>
-              </>
-            ) : narrow ? (
-              <Button
-                variant="icon"
-                className="-my-1 shrink-0 touch:size-10"
-                aria-label={t("bots.newMenu")}
-                title={t("bots.newMenu")}
-                aria-haspopup="menu"
-                data-bots-new
-                onClick={(e) =>
-                  openMenu(e, [
-                    ...(payload ? [{ label: t("bots.newGroup"), run: startGroup }] : []),
-                    { label: t("bots.fresh"), run: () => setBrowsing(true) },
-                  ])
-                }
-              >
-                <Icon name="add" size="lg" />
+            {!empty && (
+              <Button size="lg" onClick={() => setBrowsing(false)}>
+                {t("bots.mine")}
               </Button>
-            ) : (
-              <>
-                {payload && <Button onClick={startGroup}>{t("bots.newGroup")}</Button>}
-                <Button tone="primary" className="gap-1.5" onClick={() => setBrowsing(true)}>
-                  <Icon name="add" />
-                  {t("bots.fresh")}
-                </Button>
-              </>
             )}
+            <Button size="lg" onClick={() => openNewBot(model, undefined, "own")}>
+              {t("bots.custom")}
+            </Button>
           </div>
-        </div>
-        {!payload ? (
-          <Pending rows={3} row="h-18" className={PG_PENDING} />
-        ) : roles ? (
-          <>
-            <p className={`${PG_SUB} narrow:mb-3`}>{t("bots.about")}</p>
-            <RoleBrowser model={model} first={roleToTry(names)} />
-          </>
         ) : (
-          <>
-            <div data-align-controls className={PG_TOOLBAR}>
-              <Tabs
-                className={TOOLBAR_HEIGHT}
-                boxed
-                tabs={[
-                  { id: "visible", label: `${t("bots.visible")} ${visible}` },
-                  ...(narrow && !hidden && tab !== "hidden"
-                    ? []
-                    : [{ id: "hidden" as const, label: `${t("bots.hidden")} ${hidden}` }]),
-                  { id: "groups", label: t("bots.groups") },
-                ]}
-                value={tab}
-                onChange={setTab}
-              />
-              <ToolbarSearch
-                className="w-60 narrow:w-auto narrow:min-w-36 narrow:flex-1"
-                label={t(tab === "groups" ? "bots.searchGroups" : "bots.search")}
-                value={query}
-                onChange={setQuery}
-              />
-            </div>
-            {tab === "groups" ? (
-              <GroupRows model={model} term={term} open={openGroup} />
-            ) : rows.length ? (
-              <ul key={tab} className={`m-0 list-none p-0 ${staleClass(!model.hasLiveTasks())}`}>
-                {rows.map((task) => (
-                  <BotRow
-                    key={task.id}
-                    task={task}
-                    model={model}
-                    asks={task.archived ? 0 : botNeedsCount(task, payload.tasks, payload.gates)}
-                  />
-                ))}
-              </ul>
-            ) : (
-              <div className="my-10 flex animate-blur-in flex-col items-center gap-3 text-center text-muted-foreground motion-reduce:animate-none">
-                <output>{t(term ? "bots.noMatch" : tab === "hidden" ? "bots.noHidden" : "bots.noVisible")}</output>
-                {term ? (
-                  <Button onClick={() => setQuery("")}>{t("bots.clearSearch")}</Button>
-                ) : (
-                  tab === "visible" && <Button onClick={() => setTab("hidden")}>{t("bots.showHidden")}</Button>
-                )}
-              </div>
-            )}
-            {tab === "visible" && !term && <TryRole names={names} open={() => setBrowsing(true)} />}
-          </>
-        )}
-      </div>
-    </div>
+          payload &&
+          !narrow && (
+            <Button size="lg" onClick={startGroup}>
+              {t("bots.newGroup")}
+            </Button>
+          )
+        )
+      }
+      primary={roles ? undefined : narrow && payload && tab === "groups" ? addGroup : fresh}
+    >
+      {!payload ? (
+        <Pending rows={3} row="h-18" />
+      ) : roles ? (
+        <RoleBrowser model={model} first={roleToTry(names)} />
+      ) : (
+        <>
+          <div data-align-controls className={PG_TOOLBAR}>
+            <PageTabs
+              tabs={[
+                { id: "visible", label: `${t("bots.visible")} ${visible}` },
+                ...(narrow && !hidden && tab !== "hidden"
+                  ? []
+                  : [{ id: "hidden" as const, label: `${t("bots.hidden")} ${hidden}` }]),
+                { id: "groups", label: t("bots.groups") },
+              ]}
+              value={tab}
+              onChange={setTab}
+            />
+            <ToolbarSearch
+              className="w-60 narrow:w-auto narrow:min-w-36 narrow:flex-1"
+              label={t(tab === "groups" ? "bots.searchGroups" : "bots.search")}
+              value={query}
+              onChange={setQuery}
+            />
+          </div>
+          {tab === "groups" ? (
+            <GroupRows model={model} term={term} open={openGroup} />
+          ) : rows.length ? (
+            <ul key={tab} className={`m-0 list-none p-0 ${staleClass(!model.hasLiveTasks())}`}>
+              {rows.map((task) => (
+                <BotRow
+                  key={task.id}
+                  task={task}
+                  model={model}
+                  asks={task.archived ? 0 : botNeedsCount(task, payload.tasks, payload.gates)}
+                />
+              ))}
+            </ul>
+          ) : (
+            <PageEmpty
+              action={
+                term
+                  ? { label: t("bots.clearSearch"), onClick: () => setQuery("") }
+                  : tab === "visible"
+                    ? { label: t("bots.showHidden"), onClick: () => setTab("hidden") }
+                    : undefined
+              }
+            >
+              {t(term ? "bots.noMatch" : tab === "hidden" ? "bots.noHidden" : "bots.noVisible")}
+            </PageEmpty>
+          )}
+          {tab === "visible" && !term && <TryRole names={names} open={() => setBrowsing(true)} />}
+        </>
+      )}
+    </Page>
   )
 }

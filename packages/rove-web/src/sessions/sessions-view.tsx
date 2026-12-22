@@ -1,9 +1,9 @@
 import { relativeAge } from "@sma1lboy/rove-core/lib/pure/display/relative-time.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Checkbox } from "@sma1lboy/rove-ui/check-row.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
-import { TOOLBAR_HEIGHT } from "@sma1lboy/rove-ui/recipes.ts"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
-import { Tabs } from "@sma1lboy/rove-ui/tabs.tsx"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { botLine, isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
@@ -20,18 +20,13 @@ import { SessionRecap } from "../transcript/session-recap-view.tsx"
 import { openMenu, page, sessionsRepo, tuckRare } from "../ui.ts"
 import { Pending } from "../ui/controls/stale.tsx"
 import { ToolbarSearch } from "../ui/controls/toolbar-search.tsx"
+import { Page, PageEmpty, PageTabs } from "../ui/shell/page-frame.tsx"
 import {
-  PAGE,
-  PAGE_SCROLL,
-  PAGE_TITLE,
   PG_LIST,
-  PG_PENDING,
   PG_ROW_LINE,
   PG_ROW_SUB,
   PG_ROW_WHEN,
   PG_TOOLBAR,
-  PG_TOP,
-  pgHintClass,
   pgRowClass,
   pgRowNameClass,
 } from "../ui/shell/page.ts"
@@ -155,20 +150,15 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
   })
 
   const now = Date.now()
-  const layout = picked ? `${PAGE} flex flex-col overflow-y-auto` : PAGE_SCROLL
   return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
-    <div className={`group/pane ${layout}`} tabIndex={0} ref={root}>
-      <div className={`${PG_TOP} narrow:flex-col narrow:gap-1`}>
-        <h1 className={PAGE_TITLE}>{t("sessions.title")}</h1>
-        <span className={`touch:empty:hidden! text-muted-foreground ${pgHintClass(false)}`}>
-          {repo ? projectLabel(repo, repos) : t("sessions.allProjects")}
-        </span>
-      </div>
+    <Page
+      title={t("sessions.title")}
+      note={repo ? projectLabel(repo, repos) : t("sessions.allProjects")}
+      rootRef={root}
+      fill={!!picked}
+    >
       <div data-align-controls className={PG_TOOLBAR}>
-        <Tabs
-          className={TOOLBAR_HEIGHT}
-          boxed
+        <PageTabs
           tabs={[
             { id: "active", label: `${t("sessions.active")} ${active.length}` },
             { id: "archived", label: `${t("sessions.archived")} ${archived.length}` },
@@ -219,9 +209,9 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
             </Button>
           )}
           {errors.map((message) => (
-            <span key={message} role="alert" className="w-full text-error wrap-anywhere">
+            <ErrorLine key={message} className="w-full">
               {message}
-            </span>
+            </ErrorLine>
           ))}
         </div>
       )}
@@ -229,11 +219,11 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
         <SessionRecap key={repoKey(scope)} scope={repoKey(scope)} rows={active} payload={payload} open={open} />
       ) : null}
       {!payload ? (
-        <Pending rows={6} row="h-11" className={PG_PENDING} />
+        <Pending rows={6} row="h-11" />
       ) : rows.length === 0 ? (
-        <p className="text-muted-foreground">
+        <PageEmpty>
           {t(needle ? "menu.archiveNone" : tab === "archived" ? "sessions.emptyArchived" : "sessions.emptyActive")}
-        </p>
+        </PageEmpty>
       ) : (
         <div key={tab} className={`${picked ? `${PG_LIST} overflow-y-auto` : PG_LIST} ${staleClass(false)}`} ref={list}>
           {rows.map((task, index) => {
@@ -241,17 +231,16 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
               const why = plan.blocked.get(task.id)
               const checked = picked.has(task.id) && !why
               return (
+                // biome-ignore lint/a11y/noLabelWithoutControl: Checkbox is the control
                 <label
                   key={task.id}
                   data-row={index}
                   className={`flex shrink-0 items-center gap-2 rounded-sm px-2.5 py-1.5 ${checked ? "bg-menu" : "hover:bg-hover"} ${why ? "cursor-default" : "cursor-pointer"}`}
                 >
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     aria-label={task.label}
                     checked={checked}
                     disabled={busy || !!why}
-                    className="accent-primary"
                     onKeyDown={(e) => {
                       if (e.key === "Escape" && !busy) {
                         e.preventDefault()
@@ -319,6 +308,6 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
           })}
         </div>
       )}
-    </div>
+    </Page>
   )
 }

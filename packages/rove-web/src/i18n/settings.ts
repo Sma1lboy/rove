@@ -173,8 +173,6 @@ export const en = {
   },
   pages: {
     attachTooLarge: "{name} is larger than 500 MB",
-    routinesTitle: "Routines",
-    routineNew: "New routine",
     routineRunNow: "Run now",
     routineDelete: "Delete",
     routineEdit: "Edit",
@@ -215,6 +213,7 @@ export const en = {
       precheck: "Precheck",
       responses: "Responses",
       noResponses: "No run has reported back yet.",
+      updateUnreachable: "the npm registry did not answer",
       viewNotes: "View release notes",
       updateTo: "Update to v{version}",
     },
@@ -412,8 +411,6 @@ export const zh: typeof en = {
   },
   pages: {
     attachTooLarge: "{name} 超过 500 MB",
-    routinesTitle: "例行任务",
-    routineNew: "新建例行任务",
     routineRunNow: "立即运行",
     routineDelete: "删除",
     routineEdit: "编辑",
@@ -454,6 +451,7 @@ export const zh: typeof en = {
       precheck: "预检",
       responses: "回报",
       noResponses: "还没有运行回报。",
+      updateUnreachable: "连不上 npm registry",
       viewNotes: "查看发布说明",
       updateTo: "更新到 v{version}",
     },

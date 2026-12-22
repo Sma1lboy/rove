@@ -6,7 +6,7 @@ import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { PhoneActions } from "@sma1lboy/rove-ui/phone.tsx"
 import { Sheet } from "@sma1lboy/rove-ui/sheet.tsx"
 import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { locale, t, tuiCopy, useLocale } from "../i18n/index.ts"
 import { usePrefs } from "../settings/prefs.ts"
@@ -15,12 +15,12 @@ import { useNarrow } from "../shell/layout.ts"
 import { createStore, useStore } from "../store.ts"
 import { closeDialog, dialog, page } from "../ui.ts"
 import { DialogShell } from "../ui/controls/dialogs.tsx"
-import { Pending } from "../ui/controls/stale.tsx"
+import { Pending, SectionPending } from "../ui/controls/stale.tsx"
 import {
   RELEASE_NOTES,
+  UPDATE_BODY,
   UPDATE_LOG_TOGGLE,
   UPDATE_OUTPUT,
-  UPDATE_PAGE,
   UPDATE_SCROLL,
   UPDATE_STEPS,
   UPDATE_VERSIONS,
@@ -30,8 +30,8 @@ import {
   WHATS_NEW_SHEET_FOOT,
   updateStepClass,
 } from "../ui/pages/update.ts"
-import { PhonePage } from "../ui/phone/phone.tsx"
-import { PAGE_TITLE } from "../ui/shell/page.ts"
+import { Page } from "../ui/shell/page-frame.tsx"
+import { PG_ACTIONS } from "../ui/shell/page.ts"
 import { HEAD_CHIP } from "../ui/shell/shell.ts"
 import { ReleaseNotes } from "./release-notes.tsx"
 
@@ -149,10 +149,14 @@ export function UpdateView({ client }: { client: BridgeClient }) {
   const { run, setRun, poll } = useUpdateRun(client)
   const host = useRef<HTMLDivElement>(null)
   const phone = useNarrow()
-  useEffect(() => {
-    host.current?.focus()
+  const check = useCallback(() => {
+    setChecked(false)
     void checkForUpdate(client).finally(() => setChecked(true))
   }, [client])
+  useEffect(() => {
+    host.current?.focus()
+    check()
+  }, [check])
 
   const info = state?.info ?? null
   const current = state?.current ?? ""
@@ -235,14 +239,14 @@ export function UpdateView({ client }: { client: BridgeClient }) {
         <span className="text-muted-foreground">{u.current}</span> <b>{versionLabel(current, info, u)}</b>{" "}
         <span className="text-muted-foreground">{u.latest}</span>{" "}
         {latestUnknown ? (
-          <b className="text-muted-foreground">{u.latestUnknown}</b>
+          <b className="text-muted-foreground">–</b>
         ) : checked ? (
           <b className={hasUpdate ? "text-warning" : "text-success"}>v{latest}</b>
         ) : (
           <span className="text-muted-foreground">…</span>
         )}
       </p>
-      {latestUnknown && <p className="text-muted-foreground">{u.registryRetry}</p>}
+      {latestUnknown && <SectionPending failed error={t("pages.phone.updateUnreachable")} onRetry={check} />}
       {upToDate && (
         <p className={info.source ? "text-muted-foreground" : "text-success"}>
           {info.source ? u.sourceNote : u.upToDate}
@@ -290,54 +294,54 @@ export function UpdateView({ client }: { client: BridgeClient }) {
     </>
   )
   const actions = (
-    <div className={`${ACTIONS} pt-2.5`}>
+    <div className={PG_ACTIONS}>
       {url ? (
-        <a className={buttonClass()} href={url} target="_blank" rel="noopener noreferrer" aria-keyshortcuts="r">
+        <a
+          className={buttonClass({ size: "lg" })}
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-keyshortcuts="r"
+        >
           {u.actions.openRelease}
         </a>
       ) : (
-        <span className="text-muted-foreground">{u.releaseUrlUnavailable}</span>
+        <span className="text-meta text-muted-foreground">{u.releaseUrlUnavailable}</span>
       )}
       {installed && (
-        <Button tone="primary" disabled={restarting} onClick={() => activate("restart")}>
+        <Button tone="primary" size="lg" disabled={restarting} onClick={() => activate("restart")}>
           {u.webRestart}
         </Button>
       )}
       {canUpdate && (
-        <Button tone="primary" aria-keyshortcuts="u" onClick={() => activate("update")}>
+        <Button tone="primary" size="lg" aria-keyshortcuts="u" onClick={() => activate("update")}>
           {u.actions.updateNow}
         </Button>
       )}
     </div>
   )
-  if (phone)
-    return (
-      <PhonePage
-        title={t("rail.update")}
-        rootRef={host}
-        action={
-          installed
-            ? { label: u.webRestart, tone: "accent", disabled: restarting, onClick: () => activate("restart") }
-            : canUpdate
-              ? {
-                  label: t("pages.phone.updateTo", { version: latest }),
-                  tone: "accent",
-                  onClick: () => activate("update"),
-                }
-              : { label: t("pages.phone.viewNotes"), disabled: !url, onClick: () => activate("release") }
-        }
-      >
-        {notesBody}
-        {own && <NotesRange notes={[own]} />}
-      </PhonePage>
-    )
   return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
-    <div className={UPDATE_PAGE} tabIndex={0} ref={host} onKeyDown={onKey}>
-      <h1 className={PAGE_TITLE}>{t("rail.update")}</h1>
-      <div className={UPDATE_SCROLL}>{notesBody}</div>
-      {actions}
-    </div>
+    <Page
+      title={t("rail.update")}
+      rootRef={host}
+      onKeyDown={onKey}
+      tools={phone ? undefined : actions}
+      action={
+        installed
+          ? { label: u.webRestart, tone: "accent", disabled: restarting, onClick: () => activate("restart") }
+          : canUpdate
+            ? {
+                label: t("pages.phone.updateTo", { version: latest }),
+                tone: "accent",
+                onClick: () => activate("update"),
+              }
+            : { label: t("pages.phone.viewNotes"), disabled: !url, onClick: () => activate("release") }
+      }
+      fill
+    >
+      <div className={phone ? UPDATE_BODY : UPDATE_SCROLL}>{notesBody}</div>
+      {phone && own && <NotesRange notes={[own]} />}
+    </Page>
   )
 }
 

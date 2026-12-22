@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import type { ComponentProps, ReactNode } from "react"
 import { cn } from "./cn"
 import { Icon } from "./icon"
 
@@ -9,6 +9,25 @@ export interface PickProps {
   readonly disabled?: boolean
   readonly onToggle: () => void
   readonly right?: ReactNode
+}
+
+export function Checkbox({ checked, disabled, ...rest }: Omit<ComponentProps<"input">, "type" | "className">) {
+  return (
+    <span className={cn("relative grid flex-none", disabled && "opacity-50")}>
+      <input type="checkbox" className="peer absolute inset-0 m-0 size-full cursor-[inherit] opacity-0" checked={checked} disabled={disabled} {...rest} />
+      <span
+        aria-hidden="true"
+        className={cn(
+          "pointer-events-none grid size-4 flex-none place-items-center rounded-sm border-hairline transition-colors peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring",
+          checked
+            ? "border-primary bg-primary text-primary-foreground"
+            : "border-border-strong bg-card text-transparent",
+        )}
+      >
+        <Icon name="check" size="xs" />
+      </span>
+    </span>
+  )
 }
 
 export function CheckRow({
@@ -34,18 +53,7 @@ export function CheckRow({
           disabled ? "cursor-default" : "cursor-pointer",
         )}
       >
-        <input type="checkbox" className="peer sr-only" checked={checked} disabled={disabled} onChange={onToggle} />
-        <span
-          aria-hidden="true"
-          className={cn(
-            "grid size-4 flex-none place-items-center rounded-sm border-hairline transition-colors peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring",
-            checked && !disabled
-              ? "border-primary bg-primary text-primary-foreground"
-              : "border-border-strong bg-card text-transparent",
-          )}
-        >
-          <Icon name="check" size="xs" />
-        </span>
+        <Checkbox checked={checked && !disabled} disabled={disabled} onChange={onToggle} />
         {icon}
         <span className="flex min-w-0 flex-col">
           <span className="truncate font-sans text-body font-medium text-foreground">{name}</span>

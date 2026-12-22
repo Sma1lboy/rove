@@ -1,4 +1,4 @@
-export const USG_PAGE = "mx-auto flex max-w-[76rem] flex-col font-mono text-meta leading-[1.5]"
+export const USG_PAGE = "flex flex-col font-mono text-meta leading-[1.5]"
 
 export const USG_TOP = "flex flex-wrap items-end justify-between gap-x-[4ch] gap-y-2"
 export const USG_MARK = "m-0 text-title font-bold tracking-[0.02em]"
@@ -61,7 +61,6 @@ export const USG_BARCODE = "flex h-9 flex-none items-stretch text-foreground"
 export const USG_STRIPE = "flex-none bg-current"
 export const USG_FOOT = "flex flex-wrap items-baseline justify-between gap-x-[4ch] gap-y-1 text-subtle-foreground"
 
-export const USG_TABS = "mb-4"
 export const USG_FIGURES = "grid grid-cols-[repeat(auto-fit,minmax(min(100%,16ch),1fr))] gap-x-[4ch] gap-y-3"
 export const USG_FIGURE = "text-display leading-tight font-bold tracking-[-0.01em] text-foreground"
 export const USG_NOTE = "mt-1.5 text-subtle-foreground"

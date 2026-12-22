@@ -159,7 +159,7 @@ export function BindDialog({ model, row, onDone }: { model: AppModel; row: Chann
         <p className="m-0 text-warning">
           {c("inboxBindRisk")} {c("inboxBindLater")}
         </p>
-        <ErrorLine className="m-0">{error}</ErrorLine>
+        <ErrorLine>{error}</ErrorLine>
         <div className={ACTIONS}>
           <Button onClick={close}>{t("dialog.cancel")}</Button>
           <Button tone="primary" disabled={busy || pick === (row.bot?.id ?? "")} onClick={() => void save()}>
@@ -239,7 +239,7 @@ function EditDialog({ model, row, onDone }: { model: AppModel; row: ChannelRow; 
           <input className={SETTINGS_INPUT} spellCheck={false} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <IconChoices model={model} value={pick} onPick={setPick} />
-        <ErrorLine className="m-0">{error}</ErrorLine>
+        <ErrorLine>{error}</ErrorLine>
         <div className={ACTIONS}>
           <Button onClick={close}>{t("dialog.cancel")}</Button>
           <Button type="submit" tone="primary" disabled={busy || !name.trim() || pick.reading}>
@@ -306,7 +306,7 @@ export function ClaimDialog({ model, link, taskId }: { model: AppModel; link: st
           </>
         )}
         {view.state === "refused" && <p className="m-0">{view.why}</p>}
-        <ErrorLine className="m-0">{error}</ErrorLine>
+        <ErrorLine>{error}</ErrorLine>
         <div className={ACTIONS}>
           <Button onClick={close}>{t("dialog.cancel")}</Button>
           {view.state === "ready" && (

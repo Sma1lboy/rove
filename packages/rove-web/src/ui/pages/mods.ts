@@ -9,7 +9,6 @@ const MOD_TONE: Readonly<Record<ModTone, string>> = {
 }
 
 export const MODS_PAGE = "flex flex-col gap-3"
-export const MODS_EMPTY = "[&_p]:mx-0 [&_p]:my-1"
 export const MOD_PANE = "flex min-w-0 flex-col gap-2 font-sans text-body"
 export const MOD_PANE_TITLE = "text-meta font-medium text-muted-foreground"
 export const modBoxClass = (row: boolean, framed: boolean): string =>
@@ -25,7 +24,6 @@ export const MOD_INSTALL = "flex min-w-0 items-center gap-2 [&>input]:min-w-0 [&
 export const MOD_FIELD = "flex min-w-0 max-w-[40em] self-stretch"
 export const MOD_FIELD_INPUT = "w-full font-mono"
 
-export const MODS_MANAGER = "@container mx-auto flex w-full max-w-5xl flex-col gap-5"
 export const MOD_GROUP = "flex min-w-0 flex-col gap-2.5"
 export const MOD_GROUP_HEAD = "flex min-h-7 items-center justify-between gap-3"
 export const MOD_GROUP_LABEL = "m-0 font-sans text-meta font-medium normal-nums text-muted-foreground"

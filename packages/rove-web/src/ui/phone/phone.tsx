@@ -4,7 +4,7 @@ import { haptic } from "@sma1lboy/rove-ui/haptic.ts"
 import { Icon, type IconName } from "@sma1lboy/rove-ui/icon.tsx"
 import { PHONE_LIST, type PhoneAction, PhoneTitle } from "@sma1lboy/rove-ui/phone.tsx"
 import { EASE_COLORS } from "@sma1lboy/rove-ui/recipes.ts"
-import { type ReactNode, type Ref, useLayoutEffect, useRef, useState } from "react"
+import { type KeyboardEvent, type ReactNode, type Ref, useLayoutEffect, useRef, useState } from "react"
 import { createStore, useStore } from "../../store.ts"
 import { PlusGlyph } from "../controls/nav-button.tsx"
 import { ICON_BUTTON_DOT } from "../shell/panel.ts"
@@ -32,16 +32,12 @@ const contentKey = (spec: PhoneBarSpec): string =>
 function BarContent({ spec }: { spec: PhoneBarSpec }) {
   if (spec.wide)
     return (
-      <span className="flex h-full min-w-0 items-center gap-1.5 px-3 font-mono">
+      <span className="flex h-full min-w-0 items-center gap-1.5 px-3 font-sans">
         <span className="flex flex-none text-primary">
           <PlusGlyph />
         </span>
-        <span className="min-w-0 truncate text-body text-foreground lowercase">{spec.wide.label}</span>
-        {spec.wide.note && (
-          <span className="ml-auto flex-none text-[11px] tracking-[0.04em] text-muted-foreground uppercase">
-            {spec.wide.note}
-          </span>
-        )}
+        <span className="min-w-0 truncate text-body font-semibold text-foreground">{spec.wide.label}</span>
+        {spec.wide.note && <span className="ml-auto flex-none text-meta text-muted-foreground">{spec.wide.note}</span>}
       </span>
     )
   const accent = spec.action?.tone === "accent"
@@ -141,6 +137,7 @@ export function PhonePage(props: {
   primary?: { label: string; onClick: () => void }
   action?: PhoneAction
   rootRef?: Ref<HTMLDivElement>
+  onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void
   keep?: string
   children: ReactNode
 }) {
@@ -151,7 +148,12 @@ export function PhonePage(props: {
     if (keep && list.current) list.current.scrollTop = keptScroll.get(keep) ?? 0
   }, [keep])
   return (
-    <div ref={props.rootRef} tabIndex={-1} className="relative flex min-h-0 flex-1 flex-col focus:outline-none">
+    <div
+      ref={props.rootRef}
+      tabIndex={-1}
+      onKeyDown={props.onKeyDown}
+      className="relative flex min-h-0 flex-1 flex-col focus:outline-none"
+    >
       <div
         ref={list}
         onScroll={keep ? (e) => keptScroll.set(keep, e.currentTarget.scrollTop) : undefined}

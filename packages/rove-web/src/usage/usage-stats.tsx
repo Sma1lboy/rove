@@ -10,6 +10,7 @@ import {
 } from "@sma1lboy/rove-core/usage-stats/summary.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Fold } from "@sma1lboy/rove-ui/motion.tsx"
 import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { type CSSProperties, useEffect, useMemo, useState } from "react"
@@ -267,14 +268,7 @@ export function UsageStats({ model, nameOf }: { model: AppModel; nameOf: (id: st
       : ""
   return (
     <Stale stale={read.stale} className="flex flex-col">
-      {read.failed && (
-        <div className="mb-2 flex flex-wrap items-center gap-2 text-meta text-error">
-          <span>{fill(t("usage.stats.failed"), { error: read.error ?? "" })}</span>
-          <Button variant="link" onClick={read.reload}>
-            {t("settings.retry")}
-          </Button>
-        </div>
-      )}
+      {read.failed && <SectionPending failed error={read.error} onRetry={read.reload} />}
       <section>
         <h2 className={USG_HEAD}>{t("usage.stats.rove")}</h2>
         {rove ? (
@@ -311,7 +305,7 @@ export function UsageStats({ model, nameOf }: { model: AppModel; nameOf: (id: st
         <Tokens reply={now} nameOf={nameOf} retry={read.reload} />
       </section>
       {now.error && now.tokens && (
-        <p className="m-0 mt-2 text-error">{fill(t("usage.stats.failed"), { error: now.error })}</p>
+        <ErrorLine className="mt-2">{fill(t("usage.stats.failed"), { error: now.error })}</ErrorLine>
       )}
       <UsageRule />
       <div className={`${USG_FOOT} flex-col items-start`}>

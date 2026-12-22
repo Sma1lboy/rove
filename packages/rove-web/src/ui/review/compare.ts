@@ -1,6 +1,7 @@
 export const CMP_PROMPT =
-  "m-0 mt-1.5 line-clamp-4 max-w-[90ch] whitespace-pre-wrap wrap-anywhere rounded-sm bg-secondary px-3 py-2 text-foreground"
-export const CMP_GRID = "mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,24rem),1fr))] items-stretch gap-3"
+  "m-0 line-clamp-4 max-w-[90ch] whitespace-pre-wrap wrap-anywhere rounded-sm bg-secondary px-3 py-2 text-foreground"
+export const CMP_GRID =
+  "grid not-first:mt-3 grid-cols-[repeat(auto-fit,minmax(min(100%,24rem),1fr))] items-stretch gap-3"
 export const cmpColumnClass = (kept: boolean): string =>
   `flex min-w-0 flex-col gap-2 rounded-md border-hairline bg-secondary px-3 pt-2.5 pb-3 ${kept ? "border-primary" : "border-transparent"}`
 export const CMP_HEAD = "flex min-w-0 items-center gap-2"

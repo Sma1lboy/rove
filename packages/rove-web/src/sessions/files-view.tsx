@@ -291,7 +291,7 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
         className="min-h-0 flex-1 overflow-y-auto"
         onScroll={(e) => writeFilesMemory(task.id, { scrollTop: e.currentTarget.scrollTop })}
       >
-        <ErrorLine className="mono">{error}</ErrorLine>
+        <ErrorLine>{error}</ErrorLine>
         {!error && loaded && rows.length === 0 && <p className={PLACEHOLDER_LINE}>{t("files.emptyAll")}</p>}
         {!loaded && !error && <Pending rows={8} row={narrow ? "h-9" : "h-6"} className="px-2" />}
         {loaded && (

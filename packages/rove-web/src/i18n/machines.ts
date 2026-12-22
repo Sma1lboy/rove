@@ -21,7 +21,6 @@ export const en = {
     closeSandbox: "Close sandbox",
     closeSandboxBody: "This kills the sandbox: whatever its sessions left there is gone.",
     closeSandboxYes: "Close it",
-    cancel: "Cancel",
     closeFailed: "Couldn't close it: {message}",
     closeStuck:
       "Rove could not kill this sandbox ({message}), so it may still be running and billing. Close it here or in the E2B dashboard.",
@@ -67,7 +66,6 @@ export const zh: typeof en = {
     closeSandbox: "关闭沙箱",
     closeSandboxBody: "沙箱会被销毁：会话留在里面的东西都没了。",
     closeSandboxYes: "关掉",
-    cancel: "取消",
     closeFailed: "关闭失败：{message}",
     closeStuck: "Rove 没能销毁这个沙箱（{message}），它可能还在运行、还在计费。在这里或 E2B 控制台手动关掉它。",
     reason: {

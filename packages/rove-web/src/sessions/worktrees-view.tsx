@@ -1,17 +1,29 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Chip } from "@sma1lboy/rove-ui/chip.tsx"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { t, tuiCopy, useLocale } from "../i18n/index.ts"
+import { tuiCopy, useLocale } from "../i18n/index.ts"
 import { compactAge } from "../inbox/inbox.ts"
 import { recall, replyAge, requestRemembered } from "../lib/remembered.ts"
 import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
 import { dialog, page, toast } from "../ui.ts"
 import { ConfirmDialog } from "../ui/controls/dialogs.tsx"
-import { Pending } from "../ui/controls/stale.tsx"
-import { WT_BRANCH, WT_GROUP, WT_LINE, WT_LINE_META, WT_PATH, wtRowClass } from "../ui/pages/update.ts"
-import { PAGE_SCROLL, PAGE_TITLE } from "../ui/shell/page.ts"
+import { SectionPending } from "../ui/controls/stale.tsx"
+import { Page, PageEmpty } from "../ui/shell/page-frame.tsx"
+import {
+  PG_GROUP_LABEL,
+  PG_GROW,
+  PG_ROW_LINE,
+  PG_ROW_SUB,
+  PG_ROW_WHEN,
+  PG_SUB,
+  pgRowActionsClass,
+  pgRowClass,
+  pgRowNameClass,
+} from "../ui/shell/page.ts"
 import { landFlow } from "./task-flows.tsx"
 
 interface WorktreeRow {
@@ -173,74 +185,92 @@ export function WorktreesView({ model }: { model: AppModel }) {
 
   let base = 0
   return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
-    <div className={PAGE_SCROLL} tabIndex={0} ref={host} onKeyDown={onKey}>
-      <h1 className={PAGE_TITLE}>{w.title}</h1>
-      {loadError !== null && (
-        <p className="flex flex-wrap items-baseline gap-3 text-error">
-          {fill(w.loadFailed, { message: loadError })}
-          <Button onClick={refetch}>{t("workspace.retry")}</Button>
-        </p>
+    <Page title={w.title} rootRef={host} onKeyDown={onKey}>
+      {(projects === null || loadError !== null) && (
+        <SectionPending failed={loadError !== null} error={loadError ?? ""} rows={6} row="h-11" onRetry={refetch} />
       )}
-      {projects === null ? (
-        loadError === null && <Pending rows={6} row="h-9" />
-      ) : visible.length === 0 ? (
-        <p className="text-muted-foreground">{w.noProjects}</p>
+      {projects !== null && visible.length === 0 ? (
+        <PageEmpty>{w.noProjects}</PageEmpty>
       ) : (
-        <Stale stale={stale}>
+        <Stale stale={stale} className="flex flex-col gap-4">
           {visible.map((project) => {
             const start = base
             base += project.worktrees.length
             return (
-              <section key={project.repo} className={WT_GROUP}>
-                <h2 className="mt-1.5 mr-2 mb-1 ml-0 flex items-center gap-1 font-mono text-meta font-semibold normal-nums text-subtle">
-                  <span className="select-text">{project.repo}</span>
-                  <span className="rule" />
+              <section key={project.repo}>
+                <h2 className={PG_GROUP_LABEL}>
+                  <span className="min-w-0 truncate select-text">{project.repo}</span>
                 </h2>
-                {project.worktrees.length === 0 && <p className="mono text-muted-foreground">{w.noWorktrees}</p>}
+                {project.worktrees.length === 0 && <p className={`${PG_SUB} px-2`}>{w.noWorktrees}</p>}
                 {project.worktrees.map((row, i) => {
                   const n = start + i
                   return (
                     // biome-ignore lint/a11y/useKeyWithClickEvents: the page's keys (j/k) move the cursor
-                    <div key={row.path} data-row={n} className={wtRowClass(n === at)} onClick={() => setCursor(n)}>
-                      <div className={`${WT_LINE} min-h-6 items-center`}>
-                        <span className={WT_BRANCH}>{row.branch || w.row.detached}</span>
-                        {row.roveManaged && <span className="chip text-muted-foreground">{w.badge.roveManaged}</span>}
-                        {row.dirty === true && <span className="chip text-warning">{w.badge.dirty}</span>}
-                        {row.dirty === null && (
-                          <span className="chip text-muted-foreground">{w.badge.dirtyUnknown}</span>
-                        )}
+                    <div
+                      key={row.path}
+                      data-row={n}
+                      className={`group/row ${pgRowClass(n === at)}`}
+                      onClick={() => setCursor(n)}
+                    >
+                      <div className={`${PG_ROW_LINE} min-h-6 w-narrow:flex-wrap`}>
                         <span
-                          className={`chip ${row.branchOnRemote === true ? "text-success" : row.branchOnRemote === false ? "text-warning" : "text-muted-foreground"}`}
+                          className={`${pgRowNameClass(false)} font-mono select-text`}
+                          title={row.branch || undefined}
                         >
-                          {row.branchOnRemote === true
-                            ? w.badge.remoteOn
-                            : row.branchOnRemote === false
-                              ? w.badge.remoteOff
-                              : w.badge.remoteUnknown}
+                          {row.branch || w.row.detached}
                         </span>
-                        {row.verdictReason !== "dirty" && row.verdictReason !== "fresh" && (
-                          <span
-                            className={`chip ${row.verdict === "merged" ? "text-success" : row.verdict === "stale" ? "text-warning" : "text-primary"}`}
+                        <span className={`${PG_ROW_WHEN} w-narrow:order-last w-narrow:w-full w-narrow:flex-wrap`}>
+                          {row.roveManaged && <Chip>{w.badge.roveManaged}</Chip>}
+                          {row.dirty === true && <Chip tone="warning">{w.badge.dirty}</Chip>}
+                          {row.dirty === null && <Chip>{w.badge.dirtyUnknown}</Chip>}
+                          <Chip
+                            tone={
+                              row.branchOnRemote === true
+                                ? "success"
+                                : row.branchOnRemote === false
+                                  ? "warning"
+                                  : undefined
+                            }
                           >
-                            {(w.verdict as Record<string, string>)[row.verdictReason] ?? row.verdictReason}
-                          </span>
-                        )}
-                        {n === at && (
-                          <span className="ml-auto flex flex-none gap-1.5">
-                            {row.taskId && (
-                              <Button size="sm" onClick={() => requestLand(row)}>
-                                {w.land.button}
-                              </Button>
-                            )}
-                            <Button size="sm" tone="dangerQuiet" onClick={() => requestDelete(row)}>
-                              {w.delete.button}
+                            {row.branchOnRemote === true
+                              ? w.badge.remoteOn
+                              : row.branchOnRemote === false
+                                ? w.badge.remoteOff
+                                : w.badge.remoteUnknown}
+                          </Chip>
+                          {row.verdictReason !== "dirty" && row.verdictReason !== "fresh" && (
+                            <Chip
+                              tone={
+                                row.verdict === "merged" ? "success" : row.verdict === "stale" ? "warning" : "primary"
+                              }
+                            >
+                              {(w.verdict as Record<string, string>)[row.verdictReason] ?? row.verdictReason}
+                            </Chip>
+                          )}
+                        </span>
+                        <span className={pgRowActionsClass(n === at)}>
+                          {row.taskId && (
+                            <Button
+                              variant="icon"
+                              aria-label={w.land.button}
+                              title={w.land.button}
+                              onClick={() => requestLand(row)}
+                            >
+                              <Icon name="git-merge" />
                             </Button>
-                          </span>
-                        )}
+                          )}
+                          <Button
+                            variant="icon"
+                            aria-label={w.delete.button}
+                            title={w.delete.button}
+                            onClick={() => requestDelete(row)}
+                          >
+                            <Icon name="delete" />
+                          </Button>
+                        </span>
                       </div>
-                      <div className={`${WT_LINE_META} text-meta text-muted-foreground`}>
-                        <span className={`font-mono ${WT_PATH}`}>{row.path}</span>
+                      <div className={PG_ROW_SUB}>
+                        <span className={`${PG_GROW} font-mono select-text`}>{row.path}</span>
                         {row.createdAtMs > 0 && (
                           <span className="flex-none">
                             {fill(w.row.created, { age: compactAge(Date.now() - row.createdAtMs) })}
@@ -255,6 +285,6 @@ export function WorktreesView({ model }: { model: AppModel }) {
           })}
         </Stale>
       )}
-    </div>
+    </Page>
   )
 }

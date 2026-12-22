@@ -60,7 +60,7 @@ export const FEEDBACK_BAR =
 
 export const SETTINGS_STATUS = "m-0 py-3 text-body text-muted-foreground"
 
-export const SETTINGS_INPUT = `${FIELD_FRAME} ${FORM_HEIGHT} px-2.5 py-1.5 font-sans text-body`
+export const SETTINGS_INPUT = `${FIELD_FRAME} ${FORM_HEIGHT} px-2.5 py-1.5 font-sans text-meta`
 export const SETTINGS_FONT_SAMPLE_MONO = "min-w-0 truncate font-mono text-meta text-foreground"
 export const SETTINGS_FONT_SAMPLE_UI = "min-w-0 truncate font-sans text-body text-foreground"
 export const SETTINGS_FIELD = "flex flex-col gap-1.5"

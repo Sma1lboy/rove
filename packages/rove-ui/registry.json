@@ -602,7 +602,7 @@
       "type": "registry:ui",
       "title": "Pending and Stale",
       "description": "The two looks of content that is still loading: Pending is pulsing bars where it will be; Stale shows the last known value dimmed and slightly blurred, and brings it into focus when the fresh one lands. SectionPending adds the failed state with a Retry.",
-      "registryDependencies": ["@rove/theme", "@rove/button"],
+      "registryDependencies": ["@rove/theme", "@rove/button", "@rove/error-line"],
       "files": [
         {
           "path": "src/stale.tsx",

@@ -136,16 +136,16 @@ export const PREFIX_GUIDE_ROW =
 
 export const PALETTE_LIST = "mx-0 my-2 overflow-x-hidden overflow-y-auto scrollbar-none"
 export const paletteRow = (selected: boolean): string =>
-  `flex w-full min-w-0 justify-between gap-4 rounded-sm px-1.5 py-0.75 text-left font-mono text-meta ${FONT_RESET} whitespace-pre text-foreground touch:py-2.5 ${selected ? "is-selected bg-accent" : ""}`
-export const PALETTE_NAME = "min-w-0 overflow-hidden text-ellipsis"
+  `flex w-full min-w-0 justify-between gap-4 rounded-sm px-1.5 py-1 text-left font-sans text-body ${FONT_RESET} text-foreground touch:py-2.5 ${selected ? "is-selected bg-accent" : ""}`
+export const PALETTE_NAME = "min-w-0 truncate"
 export const PALETTE_INPUT =
-  "w-full rounded-none border-0 [border-bottom:var(--hairline)_solid_var(--line)] bg-transparent px-1.5 py-2 font-mono text-meta font-normal normal-nums text-foreground focus-visible:outline-none"
+  "w-full rounded-none border-0 [border-bottom:var(--hairline)_solid_var(--line)] bg-transparent px-1.5 py-2 font-sans text-body font-normal normal-nums text-foreground focus-visible:outline-none"
 
 export const HELP_HEAD = "flex justify-between gap-4"
 export const HELP_CORNER = `flex flex-col items-end ${META}`
 export const HELP_SCROLL = "mt-2 max-h-[52vh] overflow-y-auto"
 export const HELP_SECTION = "mb-2.5"
-export const HELP_TITLE = "m-0 mb-1 font-sans text-meta font-semibold normal-nums text-primary"
+export const HELP_TITLE = "m-0 mb-1 font-sans text-meta font-medium normal-nums text-muted-foreground"
 export const HELP_ROW = `flex gap-3 py-px ${META}`
 export const HELP_CAP = "min-w-[14ch] text-foreground"
 

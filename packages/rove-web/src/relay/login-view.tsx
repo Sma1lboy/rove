@@ -1,6 +1,7 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { codeText } from "@sma1lboy/rove-ui/code-text.tsx"
 import { ACTIONS, DIALOG_TITLE, INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { RoveWordmark } from "../ui/brand/rove-mark.tsx"
@@ -65,11 +66,7 @@ export function LoginScreen() {
             setOutcome(null)
           }}
         />
-        {error && (
-          <p className="text-error" role="alert">
-            {codeText(error)}
-          </p>
-        )}
+        <ErrorLine>{error && codeText(error)}</ErrorLine>
         <div className={ACTIONS}>
           <Button type="submit" tone="primary" disabled={busy || !password}>
             {busy ? t("login.checking") : t("login.submit")}

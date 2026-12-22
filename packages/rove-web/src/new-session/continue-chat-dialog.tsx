@@ -1,6 +1,7 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { INPUT_FRAME } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { useGrow } from "@sma1lboy/rove-ui/grow.ts"
 import { FORM_HEIGHT } from "@sma1lboy/rove-ui/recipes.ts"
 import { useEffect, useRef, useState } from "react"
@@ -156,11 +157,7 @@ export function ForkComposer({ model, taskId, seed }: SourceProps) {
             />
           </div>
         </div>
-        {error && (
-          <p role="alert" className="text-error">
-            {error}
-          </p>
-        )}
+        <ErrorLine>{error}</ErrorLine>
       </form>
     </NewSessionFrame>
   )
@@ -250,11 +247,7 @@ export function RunAgainComposer({ model, taskId, seed }: SourceProps) {
             </Button>
           </div>
         </div>
-        {error && (
-          <p role="alert" className="text-error">
-            {error}
-          </p>
-        )}
+        <ErrorLine>{error}</ErrorLine>
       </form>
     </NewSessionFrame>
   )

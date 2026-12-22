@@ -140,7 +140,7 @@ export function NoteComposer(props: {
             }
           }}
         />
-        <ErrorLine className="m-0">{error}</ErrorLine>
+        <ErrorLine>{error}</ErrorLine>
         <div className="flex items-center gap-3">
           <Button hit="tight" disabled={busy || !body} onClick={() => void submit()}>
             {t(editing ? "review.noteSave" : "review.noteAdd")}

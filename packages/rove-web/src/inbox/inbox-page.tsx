@@ -10,6 +10,7 @@ import { useStore } from "../store.ts"
 import { inboxBot, menu } from "../ui.ts"
 import { BOT_AVATAR_INLINE } from "../ui/chat/bot.ts"
 import { PhonePage } from "../ui/phone/phone.tsx"
+import { PageEmpty } from "../ui/shell/page-frame.tsx"
 import { TONE_CLASS } from "../ui/status/tone.ts"
 import { type Card, useInbox } from "./inbox-data.ts"
 import { InboxInterrupted } from "./inbox-interrupted.tsx"
@@ -113,9 +114,7 @@ export function InboxPage({ model }: { model: AppModel }) {
         </div>
       )}
       <InboxInterrupted model={model} cards={attention} filtered={botId !== undefined} />
-      {attention.length === 0 && recent.length === 0 && (
-        <p className="m-0 py-3 font-sans text-body text-muted-foreground">{t("inbox.phone.empty")}</p>
-      )}
+      {attention.length === 0 && recent.length === 0 && <PageEmpty>{t("inbox.phone.empty")}</PageEmpty>}
       {groups.map((group) => (
         <PhoneGroup key={group.section} label={t(`inbox.${group.section}`)} flush>
           {group.rows.map(row)}

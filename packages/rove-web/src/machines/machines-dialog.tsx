@@ -12,6 +12,7 @@ import { enterWorkspace } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { startNewTask } from "../ui.ts"
 import { closeDialog, dialog } from "../ui.ts"
+import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
 import { DialogShell } from "../ui/controls/dialogs.tsx"
 import { Pending } from "../ui/controls/stale.tsx"
 import {
@@ -179,16 +180,14 @@ function Machine(props: {
           </Button>
         )}
       </div>
-      {closing !== null && <p className={MC_NOTE}>{t("machines.closeSandboxBody")}</p>}
       {closing !== null && (
-        <div className={MC_ACTIONS}>
-          <Button hit="tight" disabled={closing === "busy"} onClick={() => setClosing(null)}>
-            {t("machines.cancel")}
-          </Button>
-          <Button variant="linkDanger" hit="tight" disabled={closing === "busy"} onClick={closeSandbox}>
-            {t("machines.closeSandboxYes")}
-          </Button>
-        </div>
+        <ConfirmInline
+          body={t("machines.closeSandboxBody")}
+          action={t("machines.closeSandboxYes")}
+          busy={closing === "busy"}
+          onCancel={() => setClosing(null)}
+          onConfirm={closeSandbox}
+        />
       )}
       {shown === "tasks" && <TaskList model={model} tasks={tasks} />}
       {shown === "repos" && <RepoList model={model} alias={row.alias} />}

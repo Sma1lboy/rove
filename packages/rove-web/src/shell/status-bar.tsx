@@ -1,4 +1,5 @@
-import { LINK } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+
 import { memo, useEffect, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
@@ -53,9 +54,9 @@ function StatusBarBody({ model, late }: { model: AppModel; late: boolean }) {
       <span className={connDot(conn.state === "retrying")} />
       <span>{conn.state === "retrying" ? t("status.retrying", { count: conn.failures }) : t("status.connecting")}</span>
       {conn.state === "retrying" && (
-        <button type="button" className={LINK} onClick={() => client.retryNow()}>
+        <Button variant="link" hit="tight" onClick={() => client.retryNow()}>
           {t("status.retry")}
-        </button>
+        </Button>
       )}
     </footer>
   ) : (

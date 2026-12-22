@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 import { Button } from "./button"
+import { ErrorLine } from "./error-line"
 
 export const PENDING_BLOCK = "rounded-xs bg-accent motion-safe:animate-mark-pulse"
 
@@ -53,8 +54,9 @@ export function SectionPending(props: {
     return <Pending rows={props.rows ?? 4} row={props.row} className={props.className} label={props.label} />
   const failedText = props.failedText ?? ((error: string) => `Could not load: ${error}`)
   return (
-    <p className="m-0 py-3 text-body text-muted-foreground">
-      {failedText(props.error ?? "")} <Button onClick={props.onRetry}>{props.retryLabel ?? "Retry"}</Button>
-    </p>
+    <ErrorLine className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
+      <span className="min-w-0">{failedText(props.error ?? "")}</span>
+      <Button onClick={props.onRetry}>{props.retryLabel ?? "Retry"}</Button>
+    </ErrorLine>
   )
 }
