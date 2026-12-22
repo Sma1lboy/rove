@@ -45,6 +45,8 @@ export function TermNotice(props: {
   readonly onRetryAttach?: () => void
   readonly usageLimit?: boolean
   readonly onDismissLimit?: () => void
+  /** A composer sits under this terminal, and its notice already covers an interrupted turn. */
+  readonly composer?: boolean
 }) {
   useLocale()
   const { notice, engineExit, model, taskId, tabId, revive } = props
@@ -55,8 +57,7 @@ export function TermNotice(props: {
   const [resuming, setResuming] = useState(false)
   const interrupted = useInterrupted(model, taskId, tabId ?? null)
   if (notice.kind === "none" && !lostEngine && !limited) return null
-  // The notice above the composer already says why this stopped and offers the way on.
-  if (interrupted && notice.kind !== "failed" && !revive.error) return null
+  if (props.composer && interrupted && notice.kind !== "failed" && !revive.error) return null
   const resumeAt = limited
     ? model.tasks.get()?.attention.find((row) => row.taskId === taskId && row.state === "rate_limited")?.resumeAt
     : undefined

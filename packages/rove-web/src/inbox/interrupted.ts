@@ -31,14 +31,18 @@ interface ResumeReply {
   readonly results: readonly { readonly status: string; readonly error?: string }[]
 }
 
-/** Continue one tab, or every interrupted session when `at` is absent. The daemon sends each one once. */
+/** Continue the given tabs, or every interrupted session without `tabs`. The daemon sends each one once. */
 export function useResumeInterrupted(model: AppModel) {
   const [busy, setBusy] = useState(false)
-  const resume = async (at?: { readonly taskId: string; readonly tabId: string | null }): Promise<void> => {
+  const resume = async (
+    tabs?: readonly { readonly taskId: string | null; readonly tabId: string | null }[],
+  ): Promise<void> => {
     setBusy(true)
     try {
-      const { results } = await model.client.request<ResumeReply>("task.resumeInterrupted", at ?? {})
-      const failed = results.filter((result) => result.status === "failed")
+      const replies = await Promise.all(
+        (tabs ?? [{}]).map((at) => model.client.request<ResumeReply>("task.resumeInterrupted", at)),
+      )
+      const failed = replies.flatMap((reply) => reply.results).filter((result) => result.status === "failed")
       if (failed.length > 0)
         toast(t("workspace.interruptedFailed", { count: failed.length, message: failed[0]?.error ?? "" }), "error")
     } catch (err) {

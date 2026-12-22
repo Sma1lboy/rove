@@ -38,7 +38,7 @@ import { IssuesStore, defaultIssuesStorePath } from "./issues-store.ts"
 import { NotesStore, defaultNotesStorePath } from "./notes-store.ts"
 import { PagesStore, checkPageNotes, defaultPagesStorePath } from "./pages.ts"
 import { PendingStartsStore, defaultPendingStartsPath } from "./pending-starts-store.ts"
-import { TabsStore } from "./tabs-store.ts"
+import { type TabsChangedPayload, TabsStore } from "./tabs-store.ts"
 import { TaskOutcomesStore, defaultTaskOutcomesPath } from "./task-outcomes.ts"
 import { WorkItemCache } from "./work-items.ts"
 
@@ -213,6 +213,13 @@ export async function initDaemonStores(
     ownerOf: (taskId, tabId) => aliases.ownerOf(taskId, tabId),
   })
   await openTurns.init()
+  bus.onPublish((event) => {
+    if (event.channel !== "tabs.changed") return
+    const { taskId, state } = event.payload as TabsChangedPayload
+    core.inbox
+      .dropInterruptedExcept(taskId, new Set(state?.tabs.map((tab) => tab.id)))
+      .catch((err) => logDaemonError("interrupted-tab-closed", err))
+  })
   const spotlight = runtime.createSpotlightController?.({
     log: (line) => logDaemonInfo("spotlight", line),
     logError: (err) => logDaemonError("spotlight", err),

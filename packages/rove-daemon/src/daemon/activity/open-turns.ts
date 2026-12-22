@@ -77,6 +77,7 @@ export class OpenTurns {
   private readonly turns = new Map<string, OpenTurn>()
   private readonly now: () => number
   private readonly absentSince = new Map<string, number>()
+  private readonly endedAt = new Map<string, number>()
   private reconciling = false
 
   constructor(private readonly deps: OpenTurnsDeps) {
@@ -98,13 +99,17 @@ export class OpenTurns {
   }
 
   async report(taskId: string, tabId: string, kind: EngineActivityKind, at = this.now()): Promise<void> {
-    // Spooled hook events can land late: one older than the open turn is about a turn before it.
-    if (at < (this.turns.get(keyOf(taskId, tabId))?.startedAt ?? 0)) return
+    const key = keyOf(taskId, tabId)
+    // Hook events can land late or out of order: one older than what is known is about a turn before it.
+    if (at < Math.max(this.turns.get(key)?.startedAt ?? 0, this.endedAt.get(key) ?? 0)) return
     if (kind === "turn-start") {
+      const turn = { taskId, tabId, startedAt: at }
+      this.turns.set(key, turn)
       const hostPid = await this.deps.hostPid()
-      this.turns.set(keyOf(taskId, tabId), { taskId, tabId, startedAt: at, ...(hostPid ? { hostPid } : {}) })
+      if (hostPid && this.turns.get(key) === turn) this.turns.set(key, { ...turn, hostPid })
       await this.save()
     } else if (kind === "turn-complete" || kind === "turn-failed" || kind === "turn-interrupted") {
+      this.endedAt.set(key, at)
       await this.close(taskId, tabId)
     }
   }

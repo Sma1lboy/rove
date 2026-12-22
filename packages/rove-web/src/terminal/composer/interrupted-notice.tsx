@@ -19,7 +19,7 @@ export function InterruptedNotice({
     <Arrive fresh plain leave={() => true}>
       <output className={`m-1 ${INTERRUPTED_NOTICE}`}>
         <span className="min-w-0 flex-1">{interruptedText(row)}</span>
-        <Button variant="link" hit="tight" disabled={resuming} onClick={() => void resume({ taskId, tabId })}>
+        <Button variant="link" hit="tight" disabled={resuming} onClick={() => void resume([{ taskId, tabId }])}>
           {t(resuming ? "workspace.continuing" : "workspace.continue")}
         </Button>
         {!resuming && (

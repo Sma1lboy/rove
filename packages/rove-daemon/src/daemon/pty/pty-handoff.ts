@@ -39,6 +39,7 @@ export interface HandoffSession {
   readonly ringModes: unknown
   readonly modes: unknown
   readonly defaultColors: unknown
+  readonly interruptedAt?: number
 }
 
 export interface HandoffCandidate {
@@ -102,6 +103,7 @@ export function toHandoffSession(candidate: HandoffCandidate): HandoffSession {
     ringModes: session.ringModes.modes,
     modes: session.modes.modes,
     defaultColors: session.defaultColors,
+    ...(session.interruptedAt ? { interruptedAt: session.interruptedAt } : {}),
   }
 }
 
@@ -140,6 +142,7 @@ export function fromHandoffSession(record: HandoffSession): PtySessionState {
     restored: false,
     lastFreezeAtMs: 0,
     frozenTotalBytes: record.totalBytes,
+    ...(typeof record.interruptedAt === "number" ? { interruptedAt: record.interruptedAt } : {}),
   }
 }
 

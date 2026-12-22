@@ -325,6 +325,15 @@ export class AttentionInboxStore {
     })
   }
 
+  async dropInterruptedExcept(taskId: string, openTabs: ReadonlySet<string>): Promise<void> {
+    await this.enqueue(async () => {
+      const kept = [...this.items].filter(
+        ([, item]) => item.taskId !== taskId || !item.detail?.interrupted || !item.tabId || openTabs.has(item.tabId),
+      )
+      if (kept.length < this.items.size) await this.commit(new Map(kept))
+    })
+  }
+
   async deleteTask(taskId: string): Promise<void> {
     await this.enqueue(async () => {
       const next = new Map(this.items)

@@ -242,7 +242,7 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
             </Button>
           )}
         </div>
-        <InboxInterrupted model={model} cards={attention} />
+        <InboxInterrupted model={model} cards={attention} filtered={botId !== undefined} />
         {attention.length === 0 && <p className="mono text-muted-foreground">{t("inbox.empty")}</p>}
         {groups.map((group) => (
           <section key={group.section}>

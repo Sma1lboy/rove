@@ -6,7 +6,11 @@ import { INTERRUPTED_NOTICE } from "../ui/shell/shell.ts"
 import type { Card } from "./inbox-data.ts"
 import { isInterrupted, isResuming, useResumeInterrupted } from "./interrupted.ts"
 
-export function InboxInterrupted({ model, cards }: { readonly model: AppModel; readonly cards: readonly Card[] }) {
+export function InboxInterrupted({
+  model,
+  cards,
+  filtered,
+}: { readonly model: AppModel; readonly cards: readonly Card[]; readonly filtered: boolean }) {
   const { busy, resume } = useResumeInterrupted(model)
   const rows = cards.map((card) => card.attention).filter(isInterrupted)
   if (rows.length === 0) return null
@@ -17,7 +21,12 @@ export function InboxInterrupted({ model, cards }: { readonly model: AppModel; r
         <span className="min-w-0 flex-1">
           {rows.length === 1 ? t("inbox.interruptedOne") : t("inbox.interrupted", { count: rows.length })}
         </span>
-        <Button variant="link" hit="tight" disabled={resuming} onClick={() => void resume()}>
+        <Button
+          variant="link"
+          hit="tight"
+          disabled={resuming}
+          onClick={() => void resume(filtered ? rows.map(({ taskId, tabId }) => ({ taskId, tabId })) : undefined)}
+        >
           {t(resuming ? "workspace.continuing" : rows.length === 1 ? "workspace.continue" : "inbox.continueAll")}
         </Button>
       </output>

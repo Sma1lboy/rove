@@ -150,8 +150,10 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
       (failure === "rate_limit" || failure === "billing") &&
       ctx.activity.stateOf(taskId, tabId ?? null) === "rate_limited"
     let routineTurn = false
+    const at = optionalNumber(payload, "at")
     if (ctx.runtime.affectsActivityState(kind)) {
       ctx.activity.report(taskId, kind, detail, tabId, session, vendor, undefined, at)
+      if (explicitId && tabId) await ctx.openTurns?.report(taskId, tabId, kind, at)
       if (explicitId && tabId) await ctx.openTurns?.report(taskId, tabId, kind, at)
       if (kind === "session-start" && tabId) ctx.rowStatus?.setAnswered(taskId, tabId)
       if (explicitId) {

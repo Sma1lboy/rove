@@ -112,7 +112,7 @@ export function InboxPage({ model }: { model: AppModel }) {
           <InboxBotFilter bot={filterBot} onClear={() => inboxBot.set(null)} />
         </div>
       )}
-      <InboxInterrupted model={model} cards={attention} />
+      <InboxInterrupted model={model} cards={attention} filtered={botId !== undefined} />
       {attention.length === 0 && recent.length === 0 && (
         <p className="m-0 py-3 font-sans text-body text-muted-foreground">{t("inbox.phone.empty")}</p>
       )}

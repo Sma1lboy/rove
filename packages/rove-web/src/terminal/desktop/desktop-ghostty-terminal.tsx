@@ -255,6 +255,7 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
           />
         </div>
         <TermNotice
+          composer={props.composer}
           notice={notice}
           engineExit={answeredExit ? null : (props.engineExit ?? null)}
           model={props.model}

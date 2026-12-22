@@ -125,6 +125,25 @@ describe("interrupted turns", () => {
     expect(turns.list()).toEqual([])
   })
 
+  it("does not reopen a finished turn when its start is reported last or its end overtakes it", async () => {
+    const turns = await boot()
+    await turns.report("task-1", "tab-1", "turn-complete", 150)
+    await turns.report("task-1", "tab-1", "turn-start", 100)
+    expect(turns.list()).toEqual([])
+    const start = turns.report("task-1", "tab-1", "turn-start", 200)
+    await turns.report("task-1", "tab-1", "turn-complete", 250)
+    await start
+    expect(turns.list()).toEqual([])
+  })
+
+  it("forgets a cut-off turn when its tab is closed, and keeps the task's other tabs", async () => {
+    await boot()
+    for (const tab of ["tab-1", "tab-2"])
+      await inbox.recordInterrupted("task-1", tab, { reason: "restart", startedAt: 1, stoppedAt: 2 }, 3)
+    await inbox.dropInterruptedExcept("task-1", new Set(["tab-1"]))
+    expect(inbox.snapshot().map((item) => item.tabId)).toEqual(["tab-1"])
+  })
+
   it("does not judge while the host cannot be read, and never records an archived session", async () => {
     const turns = await working()
     await turns.reconcile(null, 300)
