@@ -62,7 +62,7 @@ describe("hook events spooled around a daemon restart", () => {
       await new Promise((resolve) => setTimeout(resolve, 1_500))
       return await start.apply(this, args)
     })
-    const tabs = { tabs: [{ id: "tab-1", kind: "engine", label: "" }], activeId: "tab-1", nextOrdinal: 2 }
+    const tabs = { tabs: [{ id: "tab-1", kind: "engine" as const, label: "", ordinal: 1 }], activeId: "tab-1", nextOrdinal: 2 }
     daemon = await bootDaemonHarness({
       orchestrator: fakeOrchestrator({
         listTasks: () => tasks,
