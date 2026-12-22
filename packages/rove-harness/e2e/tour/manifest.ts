@@ -225,6 +225,7 @@ export const MANIFEST: readonly Entry[] = [
   { id: "page-update", caption: "Update (sidebar key u)", steps: railKey("u") },
   { id: "page-compare-empty", caption: "Compare with no round", storage: page("compare") },
   { id: "page-compare", caption: "Compare: a round's two attempts", on: ["desktop", "phone"], steps: [{ click: "Try two navbar layouts" }] },
+  { id: "compare-land", caption: "Compare › Land this one: confirm", on: ["desktop", "phone"], steps: [{ click: "Try two navbar layouts" }, { wait: "src/menu.ts" }, { click: { t: "compare.land" } }, { wait: { t: "compare.landArchive" } }] },
 
   { id: "prefix-guide", caption: "Prefix guide (ctrl+a)", steps: railKey("Control+a") },
   { id: "palette", caption: "Command palette (ctrl+a /)", steps: [...railKey("Control+a", "/"), { wait: { css: ".palette input" } }] },

@@ -1,4 +1,5 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Arrive } from "@sma1lboy/rove-ui/motion.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t, useLocale } from "../i18n/index.ts"
@@ -6,7 +7,7 @@ import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { closePageOnKey, usePageFocus } from "../mods/pages-kit.ts"
 import { openDiff } from "../panels/panel-state.ts"
-import { agentless, statusMark } from "../rail/rail-glyphs.ts"
+import { agentless, prMark, statusMark } from "../rail/rail-glyphs.ts"
 import { useEngineIcons } from "../sessions/engine-icons.ts"
 import { useStatusMarkStyle } from "../shell/status-mark.ts"
 import { useStore } from "../store.ts"
@@ -29,14 +30,17 @@ import { PAGE_SCROLL, PAGE_TITLE, PG_TOP } from "../ui/shell/page.ts"
 import { StatusDots } from "../ui/status/status-dots.tsx"
 import {
   type AttemptChanges,
+  type AttemptVerdict,
   type DiffReply,
   type OutputReply,
+  type VerdictsReply,
   attemptChanges,
   attemptsOf,
   replyExcerpt,
+  verdictCue,
 } from "./compare-data.ts"
 import { CompareDiff } from "./compare-diff.tsx"
-import { keepAttempt, unkeepAttempt } from "./compare-keep.tsx"
+import { keepAttempt, landAttempt, unkeepAttempt } from "./compare-keep.tsx"
 
 function useAttemptData(model: AppModel, row: TaskRow) {
   const statusKey = `${row.rowStatus?.kind ?? ""}:${row.rowStatus?.since ?? 0}`
@@ -82,6 +86,7 @@ function Changes(props: {
         <span>{t("compare.files", { count: changes.files.length })}</span>
         {changes.added > 0 && <Chip tone="added">+{changes.added}</Chip>}
         {changes.deleted > 0 && <Chip tone="removed">−{changes.deleted}</Chip>}
+        {changes.scope === "working" && <Chip tone="warning">{t("compare.uncommitted")}</Chip>}
       </p>
       <CompareDiff
         model={props.model}
@@ -91,6 +96,28 @@ function Changes(props: {
         onOpen={props.onOpen}
       />
     </>
+  )
+}
+
+const VERDICT_POLL_MS = 15_000
+const VERDICT_TONE = { PASS: "success", WARN: "warning", BLOCK: "attention", SKIPPED: "muted" } as const
+const CHECK_TONE = { passing: "success", pending: "muted", failing: "attention", conflict: "warning" } as const
+
+function Evidence({ row, verdict, stale }: { row: TaskRow; verdict: AttemptVerdict | undefined; stale: boolean }) {
+  const checks = prMark(row)?.checks
+  if (!checks && !verdict) return null
+  const said = verdict && t(`compare.verdict.${verdict.verdict}`, { count: verdict.findings })
+  return (
+    <p className={CMP_SUMMARY}>
+      {checks && <Chip tone={CHECK_TONE[checks]}>{t(`rail.pr.checks.${checks}`)}</Chip>}
+      {verdict && said && (
+        <span className={staleClass(stale)} aria-busy={stale || undefined}>
+          <Chip tone={verdict.current ? VERDICT_TONE[verdict.verdict] : "muted"}>
+            {verdict.current ? said : t("compare.outdated", { verdict: said })}
+          </Chip>
+        </span>
+      )}
+    </p>
   )
 }
 
@@ -112,11 +139,14 @@ function Attempt(props: {
   row: TaskRow
   round: readonly TaskRow[]
   icon: EngineIconData | undefined
+  verdict: AttemptVerdict | undefined
+  verdictStale: boolean
 }) {
   const { model, row, round } = props
   const { reply, replyRead, replyStale, changes, changesStale, changesRead, refresh } = useAttemptData(model, row)
   const { look } = statusMark(row.rowStatus)
   const kept = row.kept === true
+  const landable = !row.noWorktree && row.ownsBranch !== false
   const showDiff = (path: string) => {
     model.select(row.id)
     openDiff({ taskId: row.id, path, scope: changes?.scope ?? "working" })
@@ -148,6 +178,7 @@ function Attempt(props: {
           {reply || t("compare.noReply")}
         </p>
       )}
+      <Evidence row={row} verdict={props.verdict} stale={props.verdictStale} />
       <Changes
         model={model}
         row={row}
@@ -158,12 +189,17 @@ function Attempt(props: {
         onOpen={showDiff}
       />
       <div className={CMP_ACTIONS}>
+        {landable && (
+          <Button tone="primary" onClick={() => void landAttempt(model, row, round)}>
+            {t("compare.land")}
+          </Button>
+        )}
         {kept ? (
           <Button hit="tight" onClick={() => void unkeepAttempt(model, row)}>
             {t("compare.unkeep")}
           </Button>
         ) : (
-          <Button tone="primary" onClick={() => void keepAttempt(model, row, round)}>
+          <Button hit="tight" onClick={() => void keepAttempt(model, row, round)}>
             {t("compare.keep")}
           </Button>
         )}
@@ -190,6 +226,12 @@ export function CompareView({ model }: { model: AppModel }) {
   const root = usePageFocus()
   const icons = useEngineIcons(model)
   const round = groupId && payload ? attemptsOf(payload.tasks, groupId) : []
+  const verdicts = useRemembered<VerdictsReply>(
+    model,
+    "verify.verdicts",
+    round.length > 0 ? { taskIds: round.map((row) => row.id) } : null,
+    { cue: verdictCue(payload?.tasks ?? [], round), poll: VERDICT_POLL_MS },
+  )
   const { prompt, stale: promptStale } = useRoundPrompt(model, round[0]?.id)
   return (
     <div
@@ -217,7 +259,16 @@ export function CompareView({ model }: { model: AppModel }) {
       ) : (
         <div className={CMP_GRID}>
           {round.map((row) => (
-            <Attempt key={row.id} model={model} row={row} round={round} icon={icons.get(row.engine?.id ?? "")} />
+            <Arrive key={row.id} fresh={false} leave={() => true}>
+              <Attempt
+                model={model}
+                row={row}
+                round={round}
+                icon={icons.get(row.engine?.id ?? "")}
+                verdict={verdicts.value?.verdicts[row.id]}
+                verdictStale={verdicts.stale}
+              />
+            </Arrive>
           ))}
         </div>
       )}

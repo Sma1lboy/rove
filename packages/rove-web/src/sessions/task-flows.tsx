@@ -2,6 +2,7 @@ import { firstLine } from "@sma1lboy/rove-client/lib/first-line.ts"
 import { isDiskFull } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { landRefusalText } from "@sma1lboy/rove-core/lib/pure/land-refusal.ts"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import type { ComponentProps } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
@@ -21,6 +22,12 @@ interface LandPreflight {
   readonly dirtyFiles?: readonly string[]
 }
 
+interface LandReply {
+  readonly landedOn: string
+  readonly commit: string
+  readonly published?: { readonly prUrl: string | null; readonly prError: string | null }
+}
+
 const LAND_CONFLICT = /LAND_CONFLICT/
 const MAIN_DIRTY = /MAIN_CHECKOUT_DIRTY/
 const SYNC_CONFLICT = /SYNC_CONFLICT(?:: )?(.*)/
@@ -34,10 +41,18 @@ export function landErrorText(err: unknown): string {
   return tc("worktrees", "land.failed", { error: msg })
 }
 
+interface LandExtras {
+  readonly notes?: readonly string[]
+  readonly confirmLabel?: string
+  readonly onMerged?: (dialogOpen: () => boolean) => Promise<void>
+  readonly escalate?: ComponentProps<typeof ConfirmDialog>["escalate"]
+}
+
 export async function landFlow(
   model: AppModel,
   task: Pick<TaskRow, "id" | "title" | "branch" | "machine">,
   onLanded?: () => void,
+  extras: LandExtras = {},
 ): Promise<void> {
   if (task.machine) {
     publishFlow(model, task, task.machine.label, onLanded)
@@ -72,7 +87,7 @@ export async function landFlow(
   }
   const branch = task.branch || task.title
   const unchecked = openTodos(model.tasks.get()?.tasks.find((row) => row.id === task.id) ?? {}).length
-  dialog.set(
+  const box = (
     <ConfirmDialog
       title={tc("worktrees", "land.confirmTitle")}
       body={[
@@ -82,21 +97,33 @@ export async function landFlow(
           commits: probe.ahead ?? "?",
         }),
         ...(unchecked > 0 ? [t("files.landTodos", { count: unchecked })] : []),
+        ...(extras.notes ?? []),
       ].join("\n\n")}
-      confirmLabel={tc("worktrees", "land.button")}
+      confirmLabel={extras.confirmLabel ?? tc("worktrees", "land.button")}
       onConfirm={async () => {
+        let res: LandReply
         try {
-          const res = await model.client.request<{ landedOn: string; commit: string }>("task.land", {
-            taskId: task.id,
-          })
-          toast(tc("worktrees", "land.done", { branch, landedOn: res.landedOn, commit: res.commit.slice(0, 8) }))
-          onLanded?.()
+          res = await model.client.request<LandReply>("task.land", { taskId: task.id })
         } catch (err) {
-          throw new Error(landErrorText(err))
+          const text = landErrorText(err)
+          if (!shown()) toast(text, "error")
+          throw new Error(text)
         }
+        if (res.published) publishedToast(branch, res.published)
+        else toast(tc("worktrees", "land.done", { branch, landedOn: res.landedOn, commit: res.commit.slice(0, 8) }))
+        onLanded?.()
+        if (!res.published) await extras.onMerged?.(shown)
       }}
-    />,
+      escalate={extras.escalate}
+    />
   )
+  const shown = () => dialog.get() === box
+  dialog.set(box)
+}
+
+function publishedToast(branch: string, published: LandReply["published"]): void {
+  if (published?.prUrl) toast(t("taskops.publishedPr", { branch, url: published.prUrl }))
+  else toast(t("taskops.publishedNoPr", { branch, reason: firstLine(published?.prError ?? "") }), "error")
 }
 
 function publishFlow(
@@ -112,12 +139,8 @@ function publishFlow(
       body={t("taskops.publishBody", { branch, host })}
       confirmLabel={t("taskops.publishButton")}
       onConfirm={async () => {
-        const res = await model.client.request<{
-          published?: { prUrl: string | null; prError: string | null }
-        }>("task.land", { taskId: task.id })
-        const pr = res.published?.prUrl
-        if (pr) toast(t("taskops.publishedPr", { branch, url: pr }))
-        else toast(t("taskops.publishedNoPr", { branch, reason: firstLine(res.published?.prError ?? "") }), "error")
+        const res = await model.client.request<LandReply>("task.land", { taskId: task.id })
+        publishedToast(branch, res.published)
         onLanded?.()
       }}
     />,

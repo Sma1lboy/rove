@@ -12,6 +12,7 @@ import { githubAuthOps } from "./git/github-auth.ts"
 import { githubOps } from "./git/github.ts"
 import { PR_CHECKS_OPS } from "./git/pr-checks.ts"
 import { reviewOps } from "./git/review-queue.ts"
+import { VERDICT_OPS } from "./git/verdicts.ts"
 import { computerOps } from "./machines/computers.ts"
 import { devOps } from "./machines/dev.ts"
 import { machineOps } from "./machines/machines.ts"
@@ -93,6 +94,7 @@ export const AREA_OPS: OpTable = mergeOpTables(
   findOps,
   followOps,
   PR_CHECKS_OPS,
+  VERDICT_OPS,
   BACKGROUND_OPS,
   contextOps,
   voiceOps,

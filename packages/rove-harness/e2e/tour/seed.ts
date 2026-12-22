@@ -179,7 +179,24 @@ HTML`,
     api(h, ["add", "--repo", web$, "--no-parent", "--count", "2", "--command", SHELL, "--prompt", "echo layout", "--title", "Try two navbar layouts"])
   } catch {
   }
+  await seedRound(h)
   if (theme) await seedTheme(h, { api: api$, web: web$ }, theme)
+}
+
+async function seedRound(h: Home): Promise<void> {
+  const tasks = (api(h, ["list"]) as { tasks: { id: string; title: string; repo: string }[] }).tasks
+  const round = tasks.filter((task) => task.title.startsWith("Try two navbar layouts"))
+  const ledger: string[] = []
+  for (const [i, task] of round.entries()) {
+    const dir = await worktree(h, task.id)
+    const commit = (file: string, body: string) =>
+      sh(h.root, dir, `printf '${body}' > src/${file} && git add -A && git commit -qm "navbar: ${file}"`, h.env)
+    commit("navbar.ts", `export const NAVBAR = "${i === 0 ? "top" : "side"}"\\nexport const HEIGHT = ${i === 0 ? 48 : 0}\\n`)
+    const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir, env: h.env, encoding: "utf8" }).trim()
+    ledger.push(JSON.stringify({ id: `out-${i}`, taskId: task.id, repo: task.repo, verdict: i === 0 ? "PASS" : "BLOCK", findingCount: i * 2, head }))
+    if (i > 0) commit("menu.ts", "export const MENU = [\"home\", \"docs\"]\\n")
+  }
+  await writeFile(join(h.home, ".rove", "outcomes.jsonl"), `${ledger.join("\n")}\n`)
 }
 
 export async function settled(h: Home): Promise<void> {
