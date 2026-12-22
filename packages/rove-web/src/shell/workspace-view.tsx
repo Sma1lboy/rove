@@ -52,6 +52,7 @@ import {
 } from "../ui.ts"
 import { DitherWave } from "../ui/brand/dither-wave.tsx"
 import { tpPaneCardClass } from "../ui/pages/theme-package.ts"
+import { PHONE_HEAD_PUSHED, PHONE_HEAD_ROOT, PHONE_UNDER_BARS, PHONE_UNDER_TABS } from "../ui/phone/phone.tsx"
 import {
   CHAT_MAIN,
   HEAD_FLOAT,
@@ -147,6 +148,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
   const ownView = useStore(packageView)
   const shell = useContext(ShellData)
   const drawsView = usePackageDraws("package.view")
+  const ownHead = usePackageDraws("phone.sessionHeader")
   const panelOn = view !== "terminal" && narrow && !!task
   const chatPicked = useChatMode(task?.id)
   const chatSide = useStore(chatSidebar)
@@ -181,10 +183,14 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
       </main>
     )
   }
+  const drawsHead = narrow && !ownHead
+  const underTabs = narrow ? PHONE_UNDER_TABS : ""
+  const rootPage = drawsHead ? `${PHONE_UNDER_BARS} ${PHONE_HEAD_ROOT}` : underTabs
+  const pushedPage = drawsHead ? `${PHONE_UNDER_BARS} ${PHONE_HEAD_PUSHED}` : underTabs
   if (pageOn === "worktrees") {
     return (
-      <main key="worktrees" data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
-        {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
+      <main key="worktrees" data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME} ${pushedPage}`}>
+        {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} page />} />}
         <Suspense fallback={null}>
           <WorktreesView model={model} />
         </Suspense>
@@ -192,18 +198,16 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
     )
   }
   if (pageOn) {
+    const inGroup = pageOn === "bots" && groupOn
+    const root = pageOn === "inbox" || pageOn === "more" || pageOn === "bots"
     return (
-      <main key="page" data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
-        {narrow && !(pageOn === "bots" && groupOn) && (
-          <PhoneSlot
-            slot="phone.sessionHeader"
-            fallback={
-              <NarrowBackBar
-                client={model.client}
-                root={pageOn === "inbox" || pageOn === "more" || pageOn === "bots"}
-              />
-            }
-          />
+      <main
+        key="page"
+        data-tp-region="workspace"
+        className={`${WORKSPACE} ${WORKSPACE_FRAME} ${inGroup ? "" : root ? rootPage : pushedPage}`}
+      >
+        {narrow && !inGroup && (
+          <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} root={root} page />} />
         )}
         <PagesHost model={model} page={pageOn} />
       </main>

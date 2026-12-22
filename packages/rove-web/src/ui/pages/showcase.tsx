@@ -2,9 +2,11 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { Icon, type IconName } from "@sma1lboy/rove-ui/icon.tsx"
 import { Fold, Swap } from "@sma1lboy/rove-ui/motion.tsx"
+import { PhoneChevron } from "@sma1lboy/rove-ui/phone.tsx"
 import { EASE_COLORS } from "@sma1lboy/rove-ui/recipes.ts"
 import { SETTINGS_NAME, SETTINGS_NOTE } from "@sma1lboy/rove-ui/settings-recipes.ts"
 import { type ReactNode, useEffect, useRef, useState } from "react"
+import { useNarrow } from "../../shell/layout.ts"
 import { TONE } from "../status/tone.ts"
 
 const calm = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -34,10 +36,10 @@ export function Showcase({ shown, picker, children }: { shown: string; picker: R
 export function PickGroup({ label, children }: { label: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-1">
-      <h2 className="m-0 animate-blur-in px-2 @max-[40rem]:px-3 font-sans text-meta font-medium text-muted-foreground normal-nums motion-reduce:animate-none">
+      <h2 className="m-0 animate-blur-in px-2 @max-[40rem]:px-4 font-sans text-meta font-medium text-muted-foreground normal-nums motion-reduce:animate-none">
         {label}
       </h2>
-      <div className="flex flex-col gap-0.5 @max-[40rem]:gap-0 @max-[40rem]:overflow-hidden @max-[40rem]:rounded-lg @max-[40rem]:bg-card @max-[40rem]:[&>*+*]:border-t-hairline @max-[40rem]:[&>*+*]:border-t-border">
+      <div className="flex flex-col gap-0.5 @max-[40rem]:gap-0 @max-[40rem]:overflow-hidden @max-[40rem]:rounded-lg @max-[40rem]:bg-card @max-[40rem]:[&>*+*]:before:pointer-events-none @max-[40rem]:[&>*+*]:before:absolute @max-[40rem]:[&>*+*]:before:top-0 @max-[40rem]:[&>*+*]:before:right-0 @max-[40rem]:[&>*+*]:before:left-15 @max-[40rem]:[&>*+*]:before:border-t-hairline @max-[40rem]:[&>*+*]:before:border-t-border">
         {children}
       </div>
     </section>
@@ -53,12 +55,13 @@ export function PickRow(props: {
   on: boolean
   onPick: () => void
 }) {
+  const phone = useNarrow()
   return (
     <Button
       variant="row"
       data-pick={props.id}
       aria-pressed={props.on}
-      className={`flex min-h-13 w-full min-w-0 animate-blur-in items-center gap-3 motion-reduce:animate-none rounded-sm px-2 py-1.5 text-left ${EASE_COLORS} active:scale-99 motion-reduce:active:scale-none focus-visible:outline-1 focus-visible:outline-ring @max-[40rem]:rounded-none @max-[40rem]:px-3 @max-[40rem]:focus-visible:-outline-offset-1 ${props.on ? "bg-selected" : "hover:bg-accent"}`}
+      className={`relative flex min-h-13 w-full min-w-0 animate-blur-in items-center gap-3 motion-reduce:animate-none rounded-sm px-2 py-1.5 text-left ${EASE_COLORS} active:scale-99 motion-reduce:active:scale-none focus-visible:outline-1 focus-visible:outline-ring @max-[40rem]:rounded-none @max-[40rem]:px-4 @max-[40rem]:focus-visible:-outline-offset-1 ${props.on ? "bg-selected" : "hover:bg-accent"}`}
       onClick={props.onPick}
     >
       <span className="grid size-8 flex-none items-center justify-items-start">{props.mark}</span>
@@ -73,6 +76,8 @@ export function PickRow(props: {
         >
           {props.state.text}
         </Swap>
+      ) : phone ? (
+        <PhoneChevron />
       ) : (
         <span className="flex-none text-subtle-foreground">
           <Chevron right />
@@ -96,8 +101,8 @@ export function Example({ label, note, children }: { label: string; note: string
 
 export function CardFold({ open, row, children }: { open: boolean; row?: boolean; children: ReactNode }) {
   return (
-    <Fold open={open} className={row ? (open ? "" : "border-t-0!") : "-mt-2.5"}>
-      <div className={row ? "flex flex-col gap-2 px-3 py-2.5" : "flex flex-col gap-2.5 pt-2.5"}>{children}</div>
+    <Fold open={open} className={row ? (open ? "" : "before:hidden") : "-mt-2.5"}>
+      <div className={row ? "flex flex-col gap-2 px-4 py-2.5" : "flex flex-col gap-2.5 pt-2.5"}>{children}</div>
     </Fold>
   )
 }

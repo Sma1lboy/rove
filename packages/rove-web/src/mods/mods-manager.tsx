@@ -65,13 +65,13 @@ function PhoneModRow(props: {
 }) {
   const text = (
     <>
-      <span className="w-full truncate font-sans text-body text-ink">{props.name}</span>
+      <span className="w-full truncate font-sans text-title text-foreground">{props.name}</span>
       <span className="w-full truncate font-sans text-meta text-muted-foreground">{props.meta}</span>
     </>
   )
   const TEXT = "flex min-h-11 min-w-0 flex-1 flex-col justify-center text-left"
   return (
-    <div className={PHONE_ROW}>
+    <div className={`${PHONE_ROW} [--rule-x:--spacing(15)]`}>
       <ModMark name={props.name} icon={props.icon} glyph={props.glyph} />
       {props.onOpen ? (
         <Button

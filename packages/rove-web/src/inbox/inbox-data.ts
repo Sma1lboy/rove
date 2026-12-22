@@ -18,13 +18,13 @@ export interface Card {
   readonly section: "attention" | "recent"
   readonly taskId: string | null
   readonly tabId: string | null
-  readonly identity: string
   readonly project: string
   readonly label: string
   readonly subtitle: string
   readonly at: number
   readonly attention?: AttentionRow
   readonly bot?: TaskRow
+  readonly task?: TaskRow
 }
 
 export interface Peek {
@@ -40,10 +40,10 @@ function identityOf(
   task: TaskRow | undefined,
   fallback: string,
   bot?: TaskRow,
-): Pick<Card, "identity" | "project" | "label" | "bot"> {
-  if (!task) return { identity: fallback, project: "", label: fallback }
+): Pick<Card, "project" | "label" | "bot" | "task"> {
+  if (!task) return { project: "", label: fallback }
   const project = bot && bot !== task ? bot.label : projectName(task)
-  return { identity: `${project} › ${task.label}`, project, label: task.label, bot }
+  return { project, label: task.label, bot, task }
 }
 
 function buildAttentionCards(
@@ -206,7 +206,7 @@ export function useInbox(model: AppModel, botId?: string, opts?: { readonly onNa
     canHandle,
     later,
     laterLabel,
-    hasActive: active.length > 0,
+    active: active.length,
     recent,
     cards,
     now,

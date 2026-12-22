@@ -281,6 +281,7 @@ function Shell({ model }: { model: AppModel }) {
         folded: folded && !narrow,
         peek: folded && peek && !narrow,
         dragging,
+        tabs: narrow && !ownTabs,
       })} ${!narrow ? tpShellClass(packFrame) : ""}`}
       style={narrow ? undefined : railVars}
     >

@@ -1,5 +1,5 @@
-import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { cn } from "@sma1lboy/rove-ui/cn.ts"
+import { PhoneChevron } from "@sma1lboy/rove-ui/phone.tsx"
 import { FIELD_EDGE } from "@sma1lboy/rove-ui/recipes.ts"
 import { SHEET_LIST, SHEET_SEP, Sheet, SheetRow } from "@sma1lboy/rove-ui/sheet.tsx"
 import { type ReactNode, useState } from "react"
@@ -15,9 +15,9 @@ export function PhoneConnectorSection(props: {
   return (
     <section className="flex flex-col gap-2">
       {(props.label || props.trailing) && (
-        <div className="flex items-center justify-between gap-3 px-3">
+        <div className="flex items-center justify-between gap-3 px-4">
           {props.label ? (
-            <h2 className="m-0 font-sans text-meta font-normal text-subtle-foreground">{props.label}</h2>
+            <h2 className="m-0 font-sans text-meta font-medium text-muted-foreground">{props.label}</h2>
           ) : (
             <span />
           )}
@@ -25,7 +25,7 @@ export function PhoneConnectorSection(props: {
         </div>
       )}
       <div className="flex flex-col gap-3">{props.children}</div>
-      {props.hint && <p className="m-0 px-3 font-sans text-meta text-subtle-foreground">{props.hint}</p>}
+      {props.hint && <p className="m-0 px-4 font-sans text-meta text-subtle-foreground">{props.hint}</p>}
     </section>
   )
 }
@@ -37,7 +37,7 @@ export function PhoneConnectorHeader(props: {
   note?: ReactNode
 }) {
   return (
-    <div className="flex flex-col gap-1 px-3 py-3">
+    <div className="flex flex-col gap-1 px-4 py-3">
       <div className="flex min-w-0 items-center gap-2.5">
         {props.icon}
         <span className="min-w-0 flex-1 truncate font-sans text-title font-medium text-foreground">{props.title}</span>
@@ -68,18 +68,18 @@ export function PhoneConnectorRow(props: {
         )}
       >
         {props.value && <span className="min-w-0 truncate">{props.value}</span>}
-        {props.chevron && <Chevron right className="flex-none text-subtle-foreground" />}
+        {props.chevron && <PhoneChevron />}
       </span>
     </>
   )
   if (!props.onClick) {
-    return <div className="flex min-h-12 items-center gap-3 px-3 py-2">{body}</div>
+    return <div className="flex min-h-12 items-center gap-3 px-4 py-2">{body}</div>
   }
   return (
     <button
       type="button"
       disabled={props.disabled}
-      className="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left hover:bg-accent active:bg-accent focus-visible:bg-accent focus-visible:outline-none disabled:opacity-50"
+      className="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left hover:bg-accent active:bg-accent focus-visible:bg-accent focus-visible:outline-none disabled:opacity-50"
       onClick={props.onClick}
     >
       {body}
@@ -104,7 +104,7 @@ export function PhoneConnectorActionRow(props: {
       type="button"
       disabled={props.disabled}
       className={cn(
-        "flex min-h-12 w-full items-center justify-center px-3 py-2 font-sans text-body hover:bg-accent active:bg-accent focus-visible:bg-accent focus-visible:outline-none disabled:opacity-50",
+        "flex min-h-12 w-full items-center justify-center px-4 py-2 font-sans text-body hover:bg-accent active:bg-accent focus-visible:bg-accent focus-visible:outline-none disabled:opacity-50",
         ACTION_TONE[props.tone ?? "ink"],
       )}
       onClick={props.onClick}
@@ -163,7 +163,7 @@ export function PhoneConnectorStackRow(props: {
   children?: ReactNode
 }) {
   return (
-    <div className="flex flex-col gap-1 px-3 py-2.5">
+    <div className="flex flex-col gap-1 px-4 py-2.5">
       <div className="flex min-w-0 items-center justify-between gap-3">
         <span className="min-w-0 font-sans text-meta text-muted-foreground">{props.label}</span>
         {props.trailing}

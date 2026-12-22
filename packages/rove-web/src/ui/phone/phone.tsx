@@ -2,12 +2,11 @@ import { CountBadge } from "@sma1lboy/rove-ui/count-badge.tsx"
 import { GLASS_HOVER_IN, PRESS, SQUARE_BAR, glass } from "@sma1lboy/rove-ui/glass.ts"
 import { haptic } from "@sma1lboy/rove-ui/haptic.ts"
 import { Icon, type IconName } from "@sma1lboy/rove-ui/icon.tsx"
-import { PHONE_LIST, type PhoneAction, PhoneTitle } from "@sma1lboy/rove-ui/phone.tsx"
+import { PHONE_LIST, type PhoneAction, PhoneBar, PhoneTitle } from "@sma1lboy/rove-ui/phone.tsx"
 import { EASE_COLORS } from "@sma1lboy/rove-ui/recipes.ts"
-import { type KeyboardEvent, type ReactNode, type Ref, useLayoutEffect, useRef, useState } from "react"
+import { type KeyboardEvent, type ReactNode, type Ref, type UIEvent, useLayoutEffect, useRef, useState } from "react"
 import { createStore, useStore } from "../../store.ts"
 import { PlusGlyph } from "../controls/nav-button.tsx"
-import { ICON_BUTTON_DOT } from "../shell/panel.ts"
 import { termKey } from "../shell/shell.ts"
 
 export interface PhoneBarSpec {
@@ -104,7 +103,7 @@ export function PhoneBarHost({ show }: { show: boolean }) {
   const onPress = drawn.wide?.onClick ?? drawn.action?.onClick
   return (
     <div
-      className={`pointer-events-none absolute inset-x-0 bottom-0 z-2 col-1 row-1 flex items-end gap-2 px-3 ${BAR_LIFT} transition-[translate,opacity] ${SINK} ${want ? "" : "translate-y-4 opacity-0"}`}
+      className={`pointer-events-none absolute inset-x-0 bottom-0 z-2 col-1 row-1 flex items-end gap-2 px-4 ${BAR_LIFT} transition-[translate,opacity] ${SINK} ${want ? "" : "translate-y-4 opacity-0"}`}
       ref={bar}
       inert={!want}
       data-bottom-bar
@@ -131,8 +130,84 @@ export function PhoneBarHost({ show }: { show: boolean }) {
 
 const keptScroll = new Map<string, number>()
 
+const HEAD_AT_PX = 36
+const BAR_GLASS =
+  "bg-background/75 backdrop-blur-lg backdrop-saturate-150 opaque:bg-background opaque:backdrop-filter-none"
+export const PHONE_HEAD_ROW = "absolute inset-x-3 top-0 z-2 pt-[calc(var(--bar-top,0px)+--spacing(2))]"
+export const PHONE_HEAD_ROOT =
+  "[--head-h:calc(var(--bar-top,0px)+--spacing(2))] has-[[data-refresh-rove]]:[--head-h:calc(var(--bar-top,0px)+--spacing(15))]"
+export const PHONE_HEAD_PUSHED = "[--head-h:calc(var(--bar-top,0px)+--spacing(15))]"
+export const PHONE_UNDER_TABS = "relative -mb-(--tabs-h,0px) pb-0!"
+export const PHONE_UNDER_BARS = `${PHONE_UNDER_TABS} -mt-(--bar-top,0px) pt-0!`
+
+export function usePhoneScroll(keep?: string) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [scrolled, setScrolled] = useState(false)
+  useLayoutEffect(() => {
+    if (!ref.current) return
+    if (keep) ref.current.scrollTop = keptScroll.get(keep) ?? 0
+    setScrolled(ref.current.scrollTop > HEAD_AT_PX)
+  }, [keep])
+  const onScroll = (e: UIEvent<HTMLElement>) => {
+    const { scrollTop } = e.currentTarget
+    if (keep) keptScroll.set(keep, scrollTop)
+    setScrolled(scrollTop > HEAD_AT_PX)
+  }
+  return { ref, scrolled, onScroll }
+}
+
+export function PhoneHead({ title, scrolled }: { title: string; scrolled: boolean }) {
+  return (
+    <div
+      aria-hidden
+      className={`pointer-events-none absolute inset-x-0 top-0 z-1 box-content flex h-13 items-center justify-center border-b-hairline border-border px-16 pt-[var(--bar-top,0px)] transition-opacity duration-150 motion-reduce:transition-none ${BAR_GLASS} ${scrolled ? "" : "opacity-0"}`}
+      data-phone-head={scrolled ? "small" : "large"}
+    >
+      <span className="translate-y-1 truncate font-sans text-title font-semibold text-foreground">{title}</span>
+    </div>
+  )
+}
+
+export function PhoneScreen(props: {
+  title: string
+  back: { label: string; onClick: () => void }
+  scrollRef?: { current: HTMLDivElement | null }
+  children: ReactNode
+}) {
+  const { ref, scrolled, onScroll } = usePhoneScroll()
+  return (
+    <div
+      className={`relative isolate flex min-h-0 flex-1 flex-col px-1 ${PHONE_HEAD_PUSHED} [--bar-top:env(safe-area-inset-top)] [--tabs-h:env(safe-area-inset-bottom)]`}
+    >
+      <PhoneHead title={props.title} scrolled={scrolled} />
+      <div className={PHONE_HEAD_ROW}>
+        <PhoneBar back={props.back} />
+      </div>
+      <div
+        ref={(el) => {
+          ref.current = el
+          if (props.scrollRef) props.scrollRef.current = el
+        }}
+        className={PHONE_LIST}
+        onScroll={onScroll}
+      >
+        <PhoneTitle>{props.title}</PhoneTitle>
+        {props.children}
+      </div>
+    </div>
+  )
+}
+
+const pageHead = createStore<{ readonly title: string; readonly scrolled: boolean } | null>(null)
+
+export function PhonePageHead() {
+  const head = useStore(pageHead)
+  return head && <PhoneHead {...head} />
+}
+
 export function PhonePage(props: {
   title: string
+  trailing?: ReactNode
   note?: ReactNode
   primary?: { label: string; onClick: () => void }
   action?: PhoneAction
@@ -142,11 +217,10 @@ export function PhonePage(props: {
   children: ReactNode
 }) {
   usePhoneBar(props.primary ? { wide: props.primary } : props.action ? { action: props.action } : null)
-  const list = useRef<HTMLDivElement>(null)
-  const { keep } = props
-  useLayoutEffect(() => {
-    if (keep && list.current) list.current.scrollTop = keptScroll.get(keep) ?? 0
-  }, [keep])
+  const { title } = props
+  const { ref, scrolled, onScroll } = usePhoneScroll(props.keep)
+  useLayoutEffect(() => pageHead.set({ title, scrolled }), [title, scrolled])
+  useLayoutEffect(() => () => pageHead.set(null), [])
   return (
     <div
       ref={props.rootRef}
@@ -155,12 +229,12 @@ export function PhonePage(props: {
       className="relative flex min-h-0 flex-1 flex-col focus:outline-none"
     >
       <div
-        ref={list}
-        onScroll={keep ? (e) => keptScroll.set(keep, e.currentTarget.scrollTop) : undefined}
-        className={`${PHONE_LIST} ${props.primary || props.action ? "pb-20" : ""}`}
+        ref={ref}
+        onScroll={onScroll}
+        className={`${PHONE_LIST} ${props.primary || props.action ? "pb-[calc(5rem+var(--tabs-h,0px))]!" : ""}`}
       >
         <div className="flex flex-col gap-1">
-          <PhoneTitle>{props.title}</PhoneTitle>
+          <PhoneTitle trailing={props.trailing}>{title}</PhoneTitle>
           {props.note && <p className="m-0 font-sans text-meta text-muted-foreground">{props.note}</p>}
         </div>
         {props.children}
@@ -185,6 +259,7 @@ export function HideKeyboardKey({ label }: { label: string }) {
 export interface PhoneTab {
   readonly id: string
   readonly label: string
+  readonly caption?: string
   readonly icon: IconName
   readonly active: boolean
   readonly count?: number
@@ -192,32 +267,32 @@ export interface PhoneTab {
   readonly lead?: boolean
   readonly onClick: () => void
 }
-export const PHONE_TAB_STRIP = "flex h-13.75 flex-none items-center justify-around px-3"
+const TAB_BAR = `relative z-3 -mb-[env(safe-area-inset-bottom)] flex h-[calc(--spacing(13.75)+env(safe-area-inset-bottom))] flex-none items-center justify-around border-t-hairline border-border px-1 pb-[env(safe-area-inset-bottom)] keyboard:hidden ${BAR_GLASS}`
 const afterPillPainted = (go: () => void) => requestAnimationFrame(() => requestAnimationFrame(go))
 
 export function PhoneTabBar({ label, tabs }: { label: string; tabs: readonly PhoneTab[] }) {
   const [pressed, setPressed] = useState<number | null>(null)
   const at = pressed ?? tabs.findIndex((tab) => tab.active)
   return (
-    <nav aria-label={label} className={`${PHONE_TAB_STRIP} relative keyboard:hidden`} data-phone-tabs>
+    <nav aria-label={label} className={TAB_BAR} data-phone-tabs>
       {at >= 0 && (
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center transition-transform duration-280 ease-snap motion-reduce:transition-none"
-          style={{ width: `calc((100% - 24px) / ${tabs.length})`, transform: `translateX(${at * 100}%)` }}
+          className="pointer-events-none absolute top-0 left-1 flex justify-center pt-1.75 transition-transform duration-280 ease-snap motion-reduce:transition-none"
+          style={{ width: `calc((100% - 8px) / ${tabs.length})`, transform: `translateX(${at * 100}%)` }}
           data-tab-pill
         >
-          <span key={at} className="h-11 w-15 rounded-full bg-secondary motion-reduce:animate-fade-in" />
+          <span key={at} className="h-7 w-13 rounded-full bg-secondary motion-reduce:animate-fade-in" />
         </span>
       )}
       {tabs.map((tab, i) => (
         <button
           key={tab.id}
           type="button"
-          aria-label={tab.label}
+          aria-label={tab.count ? `${tab.label}, ${tab.count}` : tab.label}
           title={tab.label}
           aria-current={tab.active ? "page" : undefined}
-          className={`relative grid h-11 w-15 cursor-pointer place-items-center rounded-full ${EASE_COLORS} active:scale-92 motion-reduce:active:scale-none ${tab.active ? "text-foreground" : tab.lead ? "text-primary" : "text-muted-foreground"}`}
+          className={`relative flex h-full min-w-0 flex-1 cursor-pointer flex-col items-center border-none bg-transparent p-0 pt-1.75 font-sans ${EASE_COLORS} active:scale-94 motion-reduce:active:scale-none ${tab.active ? "text-foreground" : tab.lead ? "text-primary" : "text-muted-foreground"}`}
           data-tab={tab.id}
           onClick={() => {
             haptic()
@@ -228,8 +303,21 @@ export function PhoneTabBar({ label, tabs }: { label: string; tabs: readonly Pho
             })
           }}
         >
-          <Icon name={tab.icon} size="lg" />
-          {tab.count ? <CountBadge count={tab.count} /> : tab.dot && <span className={ICON_BUTTON_DOT} />}
+          <span className="grid h-7 place-items-center">
+            <span className="relative grid">
+              <Icon name={tab.icon} size="lg" />
+              {tab.count ? (
+                <CountBadge count={tab.count} onIcon />
+              ) : (
+                tab.dot && <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-primary" />
+              )}
+            </span>
+          </span>
+          <span
+            className={`max-w-full truncate px-0.5 text-[12px] leading-[15px] ${tab.active ? "font-semibold" : "font-medium"}`}
+          >
+            {tab.caption ?? tab.label}
+          </span>
         </button>
       ))}
     </nav>

@@ -174,6 +174,7 @@ export const botGroupFrom = keptAcrossReload<"rail" | "list">("rove.web.botGroup
 export const sessionsRepo = keptAcrossReload<string>("rove.web.sessionsRepo", (raw) =>
   typeof raw === "string" ? raw : null,
 )
+export const sessionsTab = createStore<"active" | "archived">("active")
 export const activeStream = createStore<string | null>(null)
 export interface HandoffSource {
   readonly taskId: string

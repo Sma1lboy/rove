@@ -25,7 +25,7 @@ export function RoundRowView(props: {
   return (
     <button // ui-ok: a rail row is a button in the row recipe (`rowClass`), as the pane and task rows are
       type="button"
-      className={`${rowClass({ size: "pane" })} ${props.cursor ? RAIL_CURSOR : ""}`}
+      className={`${rowClass({ size: "pane" })} narrow:px-4 ${props.cursor ? RAIL_CURSOR : ""}`}
       title={manual ? row.title : t("compare.menu")}
       onClick={() => {
         props.onClick()

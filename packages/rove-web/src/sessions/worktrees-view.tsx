@@ -16,6 +16,7 @@ import { Page, PageEmpty } from "../ui/shell/page-frame.tsx"
 import {
   PG_GROUP_LABEL,
   PG_GROW,
+  PG_LIST,
   PG_ROW_LINE,
   PG_ROW_SUB,
   PG_ROW_WHEN,
@@ -201,85 +202,87 @@ export function WorktreesView({ model }: { model: AppModel }) {
                 <h2 className={PG_GROUP_LABEL}>
                   <span className="min-w-0 truncate select-text">{project.repo}</span>
                 </h2>
-                {project.worktrees.length === 0 && <p className={`${PG_SUB} px-2`}>{w.noWorktrees}</p>}
-                {project.worktrees.map((row, i) => {
-                  const n = start + i
-                  return (
-                    // biome-ignore lint/a11y/useKeyWithClickEvents: the page's keys (j/k) move the cursor
-                    <div
-                      key={row.path}
-                      data-row={n}
-                      className={`group/row ${pgRowClass(n === at)}`}
-                      onClick={() => setCursor(n)}
-                    >
-                      <div className={`${PG_ROW_LINE} min-h-6 w-narrow:flex-wrap`}>
-                        <span
-                          className={`${pgRowNameClass(false)} font-mono select-text`}
-                          title={row.branch || undefined}
-                        >
-                          {row.branch || w.row.detached}
-                        </span>
-                        <span className={`${PG_ROW_WHEN} w-narrow:order-last w-narrow:w-full w-narrow:flex-wrap`}>
-                          {row.roveManaged && <Chip>{w.badge.roveManaged}</Chip>}
-                          {row.dirty === true && <Chip tone="warning">{w.badge.dirty}</Chip>}
-                          {row.dirty === null && <Chip>{w.badge.dirtyUnknown}</Chip>}
-                          <Chip
-                            tone={
-                              row.branchOnRemote === true
-                                ? "success"
-                                : row.branchOnRemote === false
-                                  ? "warning"
-                                  : undefined
-                            }
+                {project.worktrees.length === 0 && <p className={`${PG_SUB} px-2 narrow:px-4`}>{w.noWorktrees}</p>}
+                <div className={PG_LIST}>
+                  {project.worktrees.map((row, i) => {
+                    const n = start + i
+                    return (
+                      // biome-ignore lint/a11y/useKeyWithClickEvents: the page's keys (j/k) move the cursor
+                      <div
+                        key={row.path}
+                        data-row={n}
+                        className={`group/row ${pgRowClass(n === at)}`}
+                        onClick={() => setCursor(n)}
+                      >
+                        <div className={`${PG_ROW_LINE} min-h-6 w-narrow:flex-wrap`}>
+                          <span
+                            className={`${pgRowNameClass(false)} font-mono select-text`}
+                            title={row.branch || undefined}
                           >
-                            {row.branchOnRemote === true
-                              ? w.badge.remoteOn
-                              : row.branchOnRemote === false
-                                ? w.badge.remoteOff
-                                : w.badge.remoteUnknown}
-                          </Chip>
-                          {row.verdictReason !== "dirty" && row.verdictReason !== "fresh" && (
+                            {row.branch || w.row.detached}
+                          </span>
+                          <span className={`${PG_ROW_WHEN} w-narrow:order-last w-narrow:w-full w-narrow:flex-wrap`}>
+                            {row.roveManaged && <Chip>{w.badge.roveManaged}</Chip>}
+                            {row.dirty === true && <Chip tone="warning">{w.badge.dirty}</Chip>}
+                            {row.dirty === null && <Chip>{w.badge.dirtyUnknown}</Chip>}
                             <Chip
                               tone={
-                                row.verdict === "merged" ? "success" : row.verdict === "stale" ? "warning" : "primary"
+                                row.branchOnRemote === true
+                                  ? "success"
+                                  : row.branchOnRemote === false
+                                    ? "warning"
+                                    : undefined
                               }
                             >
-                              {(w.verdict as Record<string, string>)[row.verdictReason] ?? row.verdictReason}
+                              {row.branchOnRemote === true
+                                ? w.badge.remoteOn
+                                : row.branchOnRemote === false
+                                  ? w.badge.remoteOff
+                                  : w.badge.remoteUnknown}
                             </Chip>
-                          )}
-                        </span>
-                        <span className={pgRowActionsClass(n === at)}>
-                          {row.taskId && (
+                            {row.verdictReason !== "dirty" && row.verdictReason !== "fresh" && (
+                              <Chip
+                                tone={
+                                  row.verdict === "merged" ? "success" : row.verdict === "stale" ? "warning" : "primary"
+                                }
+                              >
+                                {(w.verdict as Record<string, string>)[row.verdictReason] ?? row.verdictReason}
+                              </Chip>
+                            )}
+                          </span>
+                          <span className={pgRowActionsClass(n === at)}>
+                            {row.taskId && (
+                              <Button
+                                variant="icon"
+                                aria-label={w.land.button}
+                                title={w.land.button}
+                                onClick={() => requestLand(row)}
+                              >
+                                <Icon name="git-merge" />
+                              </Button>
+                            )}
                             <Button
                               variant="icon"
-                              aria-label={w.land.button}
-                              title={w.land.button}
-                              onClick={() => requestLand(row)}
+                              aria-label={w.delete.button}
+                              title={w.delete.button}
+                              onClick={() => requestDelete(row)}
                             >
-                              <Icon name="git-merge" />
+                              <Icon name="delete" />
                             </Button>
-                          )}
-                          <Button
-                            variant="icon"
-                            aria-label={w.delete.button}
-                            title={w.delete.button}
-                            onClick={() => requestDelete(row)}
-                          >
-                            <Icon name="delete" />
-                          </Button>
-                        </span>
-                      </div>
-                      <div className={PG_ROW_SUB}>
-                        <span className={`${PG_GROW} font-mono select-text`}>{row.path}</span>
-                        {row.createdAtMs > 0 && (
-                          <span className="flex-none">
-                            {fill(w.row.created, { age: compactAge(Date.now() - row.createdAtMs) })}
                           </span>
-                        )}
+                        </div>
+                        <div className={PG_ROW_SUB}>
+                          <span className={`${PG_GROW} font-mono select-text`}>{row.path}</span>
+                          {row.createdAtMs > 0 && (
+                            <span className="flex-none">
+                              {fill(w.row.created, { age: compactAge(Date.now() - row.createdAtMs) })}
+                            </span>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  )
-                })}
+                    )
+                  })}
+                </div>
               </section>
             )
           })}

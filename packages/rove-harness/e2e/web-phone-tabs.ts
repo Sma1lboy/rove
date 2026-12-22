@@ -54,7 +54,9 @@ try {
   try {
     check((await current(page)) === "sessions", "the home list does not light Sessions")
     const barTop = await top(page, "[data-phone-tabs]")
-    check((await tab(page, "more").innerText()).trim() === "1", "the More tab lost the routines that need you")
+    check((await tab(page, "more").getAttribute("aria-label")) === "More, 1", "the More tab lost the routines that need you")
+    const captions = await page.locator("[data-phone-tabs] [data-tab]").evaluateAll((all) => all.map((el) => (el as HTMLElement).innerText.split("\n").at(-1)))
+    check(captions.join() === "Sessions,Bots,New,Inbox,More", `the tabs are not named: ${captions}`)
 
     const slide = await page.evaluate(async () => {
       const pill = document.querySelector("[data-tab-pill]") as HTMLElement
@@ -118,6 +120,24 @@ try {
     check((await current(page)) === "more", "a page opened from More does not light More")
     await page.locator("[data-nav=back]").filter({ visible: true }).click()
     await routines.waitFor()
+    await page.locator('[data-more-row="archive"]').click()
+    const sessions = page.locator("main h1", { hasText: "Sessions" })
+    await sessions.waitFor()
+    check(
+      (await page.locator("main").getByRole("tab", { name: /^Archived/ }).getAttribute("aria-selected")) === "true",
+      "Session archive on the More page does not open the archived sessions",
+    )
+    check((await current(page)) === "more", "Session archive opened from More does not light More")
+    await page.locator("main").getByRole("tab", { name: /^Active/ }).click()
+    const list = page.locator("main [data-row]")
+    await list.first().waitFor()
+    const cut = await list.first().evaluate((el) => {
+      const card = el.parentElement as HTMLElement
+      return card.scrollHeight - card.clientHeight
+    })
+    check(cut <= 1, `the Sessions list cuts off ${cut}px of its rows`)
+    await page.locator("[data-nav=back]").filter({ visible: true }).click()
+    await routines.waitFor()
     const moreTitleTop = await page.locator("main h1").first().evaluate((el) => el.getBoundingClientRect().top)
 
     await tab(page, "bots").click()
@@ -139,6 +159,53 @@ try {
     await review.waitFor()
     check((await current(page)) === "inbox", "the Inbox page does not light Inbox")
     check(!(await backs()), "the Inbox page has a back button")
+    const small = page.locator("[data-phone-head]")
+    check((await small.getAttribute("data-phone-head")) === "large", "the Inbox opens with its title already in the top bar")
+    await review.evaluate((el) => {
+      let box = el.parentElement
+      while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement
+      const pad = document.createElement("div")
+      pad.style.cssText = "flex:none;height:1200px"
+      box?.append(pad)
+      if (box) box.scrollTop = 200
+    })
+    await page.locator('[data-phone-head="small"]').waitFor()
+    await review.evaluate((el) => {
+      let box = el.parentElement
+      while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement
+      if (box) {
+        box.scrollTop = 0
+        box.lastElementChild?.remove()
+      }
+    })
+    const unread = await page.locator("main [data-unread]").count()
+    const touch = await context.newCDPSession(page)
+    const drag = async (from: number, to: number, y: number, held?: () => Promise<void>) => {
+      const at = (x: number) => [{ x, y }]
+      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(from) })
+      for (let i = 1; i <= 8; i++) {
+        await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(from + ((to - from) * i) / 8) })
+        await page.waitForTimeout(16)
+      }
+      await held?.()
+      await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+      await page.waitForTimeout(350)
+    }
+    const rowBox = await review.boundingBox()
+    if (!rowBox) throw new Error("the Inbox row to swipe is not on screen")
+    let moved = 0
+    await drag(120, 330, rowBox.y + rowBox.height / 2, async () => {
+      moved = ((await review.boundingBox())?.x ?? 0) - rowBox.x
+    })
+    check(moved > 40, `an Inbox row moved ${moved}px under a 210px swipe to the right`)
+    check((await current(page)) === "inbox", "swiping an Inbox row right to put it off also left the Inbox")
+    check(unread > 0, "the demo Inbox has nothing unread, so cancelling Handle all proves nothing")
+    await page.getByRole("button", { name: "Handle all" }).click()
+    const sheet = page.getByRole("dialog", { name: /^Handle all \d+\?$/ })
+    await sheet.waitFor()
+    await sheet.getByRole("button", { name: "Cancel" }).click()
+    await sheet.waitFor({ state: "hidden" })
+    check((await page.locator("main [data-unread]").count()) === unread, "cancelling Handle all changed the Inbox")
     await review.click()
     await inbox.waitFor({ state: "hidden" })
     await page.locator("[data-nav=back]").filter({ visible: true }).click()
@@ -160,7 +227,8 @@ try {
     await status(page, "idle")
     await keys(page).first().waitFor({ state: "hidden" })
     await tabs(page).waitFor()
-    check((await top(page, "form[data-composer]")) === atMenu, "the composer moved when the menu was answered")
+    const answered = await top(page, "form[data-composer]")
+    check(answered === atMenu, `the composer moved from ${atMenu} to ${answered} when the menu was answered`)
 
     await status(page, "running")
     await page.waitForTimeout(300)

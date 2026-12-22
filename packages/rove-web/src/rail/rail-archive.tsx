@@ -12,6 +12,7 @@ import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { matchesSession, sessionRows } from "../sessions/sessions-data.ts"
 import { archiveFlow } from "../sessions/task-flows.tsx"
+import { isNarrow, openSessions } from "../shell/layout.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { useStore } from "../store.ts"
 import { closeDialog, dialog, toast } from "../ui.ts"
@@ -26,6 +27,7 @@ import { archiveMany } from "./rail-pick.tsx"
 export const archiveLabel = (count: number) => (count === 1 ? t("menu.archiveOne") : t("menu.archiveMany", { count }))
 
 export function openArchive(model: AppModel, ids: readonly string[]) {
+  if (isNarrow()) return openSessions("", "archived")
   dialog.set(<SessionArchive model={model} initial={ids} />)
 }
 

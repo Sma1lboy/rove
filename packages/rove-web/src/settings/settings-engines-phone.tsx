@@ -1,6 +1,5 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
-import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
-import { PhoneGroup } from "@sma1lboy/rove-ui/phone.tsx"
+import { PhoneChevron, PhoneGroup } from "@sma1lboy/rove-ui/phone.tsx"
 import { SETTINGS_FLASH } from "@sma1lboy/rove-ui/settings-recipes.ts"
 import { SHEET_LIST, SHEET_SEP, Sheet, SheetRow } from "@sma1lboy/rove-ui/sheet.tsx"
 import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
@@ -8,7 +7,6 @@ import { useState } from "react"
 import { t } from "../i18n/index.ts"
 import { EngineIcon, type EngineIconData } from "../ui/brand/engine-icon.tsx"
 import {
-  ENG_PHONE_CHEVRON,
   ENG_PHONE_DEFAULT,
   ENG_PHONE_NAME,
   ENG_PHONE_OPEN,
@@ -71,7 +69,7 @@ function EngineRow(props: { engine: EngineSetting; icon: EngineIconData | undefi
           />
         </span>
       )}
-      <Chevron right className={ENG_PHONE_CHEVRON} />
+      <PhoneChevron />
     </div>
   )
 }

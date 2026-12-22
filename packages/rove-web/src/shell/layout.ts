@@ -12,6 +12,7 @@ import {
   dismissSessionAction,
   page,
   sessionsRepo,
+  sessionsTab,
   settingsAt,
 } from "../ui.ts"
 
@@ -65,8 +66,9 @@ export function openCompare(groupId: string): void {
   compareGroup.set(groupId)
   openPage("compare")
 }
-export function openSessions(repo: string): void {
+export function openSessions(repo: string, tab: "active" | "archived" = "active"): void {
   sessionsRepo.set(repo)
+  sessionsTab.set(tab)
   openPage("sessions")
 }
 

@@ -13,19 +13,23 @@ export const PG_TOP =
 export const PG_EMPTY =
   "my-10 flex animate-blur-in flex-col items-center gap-3 text-center font-sans text-body text-muted-foreground motion-reduce:animate-none"
 export const PG_GROUP_LABEL =
-  "m-0 flex items-center gap-2 px-2 pb-1 font-sans text-meta font-medium normal-nums text-muted-foreground"
+  "m-0 flex items-center gap-2 px-2 pb-1 font-sans text-meta font-medium normal-nums text-muted-foreground narrow:px-4"
 export const PAGE_NOTE = "m-0 text-body text-muted-foreground"
 export const PG_SUB = "m-0 text-meta text-muted-foreground"
 export const PG_ACTIONS = "flex flex-wrap items-center gap-2"
-export const PG_LIST = "flex flex-col"
-export const PG_TOOLBAR = "mb-3 flex flex-wrap items-center justify-between gap-2 border-b-hairline border-line pb-3"
+export const PG_CARD = "narrow:flex-none narrow:overflow-hidden narrow:rounded-lg narrow:bg-card"
+export const PG_CARD_ROW =
+  "narrow:not-first:before:pointer-events-none narrow:not-first:before:absolute narrow:not-first:before:top-0 narrow:not-first:before:right-0 narrow:not-first:before:border-t-hairline narrow:not-first:before:border-border narrow:relative narrow:rounded-none narrow:border-0"
+export const PG_LIST = `flex flex-col ${PG_CARD}`
+export const PG_TOOLBAR =
+  "mb-3 flex flex-wrap items-center justify-between gap-2 border-b-hairline border-line pb-3 narrow:mb-0 narrow:border-0 narrow:pb-0"
 export const PG_NOTICE = "mx-0 mt-2 mb-0 text-meta leading-[inherit]"
 
 export const pgRowClass = (cursor: boolean): string =>
-  `flex min-w-0 cursor-pointer flex-col gap-0.5 rounded-sm px-2 py-1.5 select-none ${cursor ? "bg-selected" : "hover:bg-accent"}`
+  `flex min-w-0 cursor-pointer flex-col gap-0.5 rounded-sm px-2 py-1.5 select-none ${PG_CARD_ROW} narrow:min-h-16 narrow:justify-center narrow:px-4 narrow:py-2.5 narrow:not-first:before:left-4 narrow:active:bg-accent ${cursor ? "bg-selected" : "hover:bg-accent"}`
 export const PG_ROW_LINE = "flex min-w-0 items-center gap-2.5"
 export const pgRowNameClass = (off: boolean): string =>
-  `min-w-0 flex-1 truncate font-medium ${off ? "text-muted-foreground" : "text-foreground"}`
+  `min-w-0 flex-1 truncate font-medium narrow:text-title narrow:leading-[1.25] narrow:font-normal ${off ? "text-muted-foreground" : "text-foreground"}`
 export const PG_ROW_WHEN = "flex flex-none items-center gap-2 whitespace-nowrap text-meta text-muted-foreground"
 export const PG_ROW_SUB = "flex min-w-0 gap-2.5 text-meta text-muted-foreground"
 export const pgRowActionsClass = (cursor: boolean): string =>

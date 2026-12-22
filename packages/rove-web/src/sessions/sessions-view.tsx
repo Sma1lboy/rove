@@ -7,6 +7,7 @@ import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { botLine, isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
+import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { projectLabel, repoKey, usePageKeys } from "../mods/pages-kit.ts"
 import { archivePlan } from "../rail/archive-batch.ts"
@@ -14,14 +15,16 @@ import { ArchiveFlags, archiveLabel, useArchiveSubmit } from "../rail/rail-archi
 import { BotUnread } from "../rail/rail-row.tsx"
 import { isNoProject } from "../rail/rail.ts"
 import { taskMenu } from "../rail/row-actions.tsx"
+import { useNarrow } from "../shell/layout.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { useStore } from "../store.ts"
 import { SessionRecap } from "../transcript/session-recap-view.tsx"
-import { openMenu, page, sessionsRepo, tuckRare } from "../ui.ts"
+import { openMenu, page, sessionsRepo, sessionsTab, tuckRare } from "../ui.ts"
 import { Pending } from "../ui/controls/stale.tsx"
 import { ToolbarSearch } from "../ui/controls/toolbar-search.tsx"
 import { Page, PageEmpty, PageTabs } from "../ui/shell/page-frame.tsx"
 import {
+  PG_CARD_ROW,
   PG_LIST,
   PG_ROW_LINE,
   PG_ROW_SUB,
@@ -40,14 +43,19 @@ export function SessionsView({ model }: { model: AppModel }) {
 }
 
 function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel }) {
-  const payload = useStore(model.tasks)
+  const phone = useNarrow()
+  const own = useStore(model.tasks)
+  const remote = useStore(model.remote)
+  const payload = useMemo(
+    () => (phone && own && remote.length > 0 ? { ...own, tasks: [...everyRow(model)] } : own),
+    [phone, own, remote, model],
+  )
   const [query, setQuery] = useState("")
-  const [tab, setTab] = useState<SessionsTab>("active")
+  const tab = useStore(sessionsTab)
   const [cursor, setCursor] = useState(0)
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null)
   const { busy, errors, setErrors, submit } = useArchiveSubmit(model, () => setPicked(null))
   useStore(model.tabs)
-  useStore(model.remote)
   const repos = useMemo(() => sessionRepos(payload), [payload])
   const repo = scope === "" ? null : scope
   const active = useMemo(() => sessionRows(payload, repo, "active"), [payload, repo])
@@ -95,7 +103,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
   const flip = (next: SessionsTab) => {
     if (busy) return
     setPicked(null)
-    setTab(next)
+    sessionsTab.set(next)
     setQuery("")
     setCursor(0)
   }
@@ -103,6 +111,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
     const scopes = ["", ...repos]
     const here = scopes.findIndex((s) => (s === "" ? scope === "" : repoKey(s) === repoKey(scope)))
     sessionsRepo.set(scopes[(Math.max(0, here) + (back ? scopes.length - 1 : 1)) % scopes.length] ?? "")
+    sessionsTab.set("active")
     setCursor(0)
   }
 
@@ -156,6 +165,16 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
       note={repo ? projectLabel(repo, repos) : t("sessions.allProjects")}
       rootRef={root}
       fill={!!picked}
+      action={
+        chosen.length > 0
+          ? {
+              label: archiveLabel(chosen.length),
+              tone: "accent",
+              disabled: busy,
+              onClick: () => void submit(chosen),
+            }
+          : undefined
+      }
     >
       <div data-align-controls className={PG_TOOLBAR}>
         <PageTabs
@@ -201,10 +220,15 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
       </div>
       {picked && (
         <div className="mb-2 flex min-h-10 flex-wrap items-center gap-2 text-meta text-muted-foreground">
-          <span className={chosen.length ? "flex-1 narrow:hidden" : "flex-1"}>{t("menu.archiveNote")}</span>
+          <span className="flex-1">{t("menu.archiveNote")}</span>
           {hidden > 0 && <span className="text-warning">{t("menu.archiveHidden", { count: hidden })}</span>}
           {chosen.length > 0 && (
-            <Button tone="primary" className="ml-auto" disabled={busy} onClick={() => void submit(chosen)}>
+            <Button
+              tone="primary"
+              className="ml-auto narrow:hidden"
+              disabled={busy}
+              onClick={() => void submit(chosen)}
+            >
               {archiveLabel(chosen.length)}
             </Button>
           )}
@@ -225,7 +249,11 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
           {t(needle ? "menu.archiveNone" : tab === "archived" ? "sessions.emptyArchived" : "sessions.emptyActive")}
         </PageEmpty>
       ) : (
-        <div key={tab} className={`${picked ? `${PG_LIST} overflow-y-auto` : PG_LIST} ${staleClass(false)}`} ref={list}>
+        <div
+          key={tab}
+          className={`${picked ? `${PG_LIST} wide:overflow-y-auto` : PG_LIST} ${staleClass(false)}`}
+          ref={list}
+        >
           {rows.map((task, index) => {
             if (picked && plan) {
               const why = plan.blocked.get(task.id)
@@ -235,7 +263,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
                 <label
                   key={task.id}
                   data-row={index}
-                  className={`flex shrink-0 items-center gap-2 rounded-sm px-2.5 py-1.5 ${checked ? "bg-menu" : "hover:bg-hover"} ${why ? "cursor-default" : "cursor-pointer"}`}
+                  className={`flex shrink-0 items-center gap-2 rounded-sm px-2.5 py-1.5 ${PG_CARD_ROW} narrow:min-h-16 narrow:gap-3 narrow:px-4 narrow:not-first:before:left-12 ${checked ? "bg-menu" : "hover:bg-hover"} ${why ? "cursor-default" : "cursor-pointer"}`}
                 >
                   <Checkbox
                     aria-label={task.label}
@@ -266,7 +294,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
               <div
                 key={task.id}
                 data-row={index}
-                className={pgRowClass(index === at)}
+                className={pgRowClass(index === at && !phone)}
                 onClick={() => open(task.id)}
                 onContextMenu={(e) => {
                   setCursor(index)
@@ -296,6 +324,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
                   </span>
                 </span>
                 <span className={PG_ROW_SUB}>
+                  {task.machine && <span className="flex-none wide:hidden">{task.machine.label}</span>}
                   {repo === null && !isNoProject(task) && (
                     <span className="flex-none">
                       {isBot(task) ? t("bots.group") : (repoLabels.get(task.repo) ?? projectLabel(task.repo, repos))}

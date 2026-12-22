@@ -188,7 +188,7 @@ function PhonePieces() {
     <>
       <Tile name="PhoneBar, PhoneTitle, PhoneActions, PhoneFact" from="ui/phone/phone.tsx">
         <div className="flex w-full max-w-90 flex-col gap-2.5">
-          <PhoneBar back={{ label: "Back", onClick: () => setSaid("Back") }} frame="pane" title="Refund flow" />
+          <PhoneBar back={{ label: "Back", onClick: () => setSaid("Back") }} title="Refund flow" />
           <PhoneTitle>Routines</PhoneTitle>
           <PhoneGroup label="About">
             <PhoneFact label="Engine">Claude Code</PhoneFact>
