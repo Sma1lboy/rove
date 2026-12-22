@@ -15,7 +15,7 @@ export const NB_PROMPT = "m-0 px-4 font-sans text-body text-muted-foreground"
 export const NB_HERO = "flex flex-col items-center gap-3 pt-3"
 export const NB_FACE = "relative rounded-full active:scale-96 motion-reduce:active:scale-none"
 export const NB_FACE_BADGE =
-  "absolute right-1 bottom-1 grid size-8 place-items-center rounded-full border-2 border-background bg-secondary text-foreground"
+  "absolute right-1 bottom-1 grid size-8 place-items-center short:-right-1.5 short:-bottom-0.5 short:size-6 short:border-1 rounded-full border-2 border-background bg-secondary text-foreground"
 export const NB_NAME =
   "w-full max-w-80 border-0 border-b-hairline border-border bg-transparent px-2 pb-2 text-center font-sans text-[22px] leading-[1.3] font-semibold text-foreground outline-none placeholder:font-normal placeholder:text-subtle-foreground focus:border-primary"
 export const NB_ROVE_NOTE = "m-0 max-w-80 text-center font-sans text-body text-muted-foreground"
