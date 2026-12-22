@@ -1,4 +1,8 @@
-import { type Page, expect } from "@playwright/test"
+import { type Locator, type Page, expect } from "@playwright/test"
+
+const step = (name: string) => console.log(`ok  ${name}`)
+const settled = (el: Locator) =>
+  el.evaluate((node) => Promise.all(node.getAnimations({ subtree: true }).map((a) => a.finished)))
 
 const lineRoom = (page: Page) =>
   page.evaluate(async () => {
@@ -60,5 +64,43 @@ export async function typedLineShows(page: Page, origin: string) {
     for (let i = 0; i < 20; i++) await page.keyboard.press("ArrowUp")
     for (let i = 1; i <= 3; i++) await type(`middle ${i}\n`)
   }
-  console.log("ok  phone: with the keyboard up, the line being typed stays above the buttons at the end and in the middle")
+  step("phone: with the keyboard up, the line being typed stays above the buttons at the end and in the middle")
+}
+
+export async function unsaved(page: Page, origin: string) {
+  await page.goto(`${origin}/gallery.html`)
+  const dialog = page.locator(".overlay:not(.is-leaving) > dialog")
+  const field = dialog.locator("input")
+  const ask = dialog.filter({ hasText: "Discard what you typed?" })
+  const opener = page.getByRole("button", { name: "Text", exact: true })
+  const outside = async () => {
+    await settled(dialog.last())
+    await page.touchscreen.tap(195, 5)
+  }
+  await opener.tap()
+  await settled(dialog)
+  const box = await dialog.boundingBox()
+  expect([box?.x, box?.width, (box?.y ?? 0) + (box?.height ?? 0)]).toEqual([0, 390, 844])
+  const was = await field.inputValue()
+  await field.fill("Typed")
+  await field.fill(was)
+  await outside()
+  await expect(dialog).toHaveCount(0)
+  step("phone: a dialog sits on the bottom edge at full width, and one whose text is back as it was closes at once")
+  await opener.tap()
+  await field.fill("Typed")
+  await field.evaluate((el: HTMLInputElement) => el.setSelectionRange(2, 2))
+  for (const dismiss of [outside, () => page.keyboard.press("Escape"), () => dialog.first().getByRole("button", { name: "Close" }).tap()]) {
+    await dismiss()
+    await expect(ask).toBeVisible()
+    await settled(ask)
+    await ask.getByRole("button", { name: "Keep editing" }).tap()
+    await expect(dialog).toHaveCount(1)
+    await expect(field).toBeFocused()
+    expect(await field.evaluate((el: HTMLInputElement) => [el.value, el.selectionStart])).toEqual(["Typed", 2])
+  }
+  await outside()
+  await ask.getByRole("button", { name: "Discard", exact: true }).tap()
+  await expect(dialog).toHaveCount(0)
+  step("phone: typed text is asked about before a tap outside, Escape or the close button drops it, and Keep editing keeps the text and cursor")
 }

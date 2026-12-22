@@ -27,6 +27,7 @@ import { en as runLog } from "../run-log.ts"
 import { en as settings } from "../settings.ts"
 import { en as snapshot } from "../snapshot.ts"
 import { en as transcript } from "../transcript.ts"
+import { en as unsaved } from "../unsaved.ts"
 import { en as usage } from "../usage.ts"
 import { en as voice } from "../voice.ts"
 import { en as workspace } from "../workspace.ts"
@@ -41,6 +42,7 @@ export const en = Object.assign(
   settings,
   compare,
   land,
+  unsaved,
   prompts,
   runLog,
   usage,
@@ -65,6 +67,7 @@ export const en = Object.assign(
   typeof settings &
   typeof compare &
   typeof land &
+  typeof unsaved &
   typeof prompts &
   typeof runLog &
   typeof usage &

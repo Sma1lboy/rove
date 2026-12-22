@@ -6,10 +6,10 @@ import { closeDialog } from "../../ui.ts"
 type Own<P> = Omit<P, "onClose" | "closeLabel" | "closeButton" | "cancelLabel" | "unsaved">
 
 export const unsavedWords = () => ({
-  title: t("dialog.discardTitle"),
-  body: t("dialog.discardBody"),
-  discard: t("dialog.discard"),
-  keep: t("dialog.keepEditing"),
+  title: t("unsaved.title"),
+  body: t("unsaved.body"),
+  discard: t("unsaved.discard"),
+  keep: t("unsaved.keep"),
 })
 
 function useChrome(onClose: () => void = closeDialog) {

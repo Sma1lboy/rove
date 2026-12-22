@@ -1,15 +1,5 @@
 import { bindLayer, keepFocus } from "@ui-sdk/core"
-import {
-  type ClipboardEvent,
-  type DragEvent,
-  type FocusEvent,
-  type FormEvent,
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useRef,
-  useState,
-} from "react"
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react"
 import { createPortal, flushSync } from "react-dom"
 import { Button, type ButtonTone } from "./button"
 import { codeText } from "./code-text"
@@ -36,6 +26,7 @@ import { useGrow } from "./grow"
 import { reducedMotion } from "./motion"
 import { usePhoneWide } from "./phone-wide"
 import { usePullDown } from "./pull-down"
+import { showField, useTypedFields } from "./typed-fields"
 
 export interface DialogChrome {
   onClose: () => void
@@ -81,19 +72,6 @@ export function DialogClose({ label = "Close", onClick }: { label?: string; onCl
   )
 }
 
-type Field = HTMLInputElement | HTMLTextAreaElement
-
-const isTyped = (el: EventTarget): el is Field =>
-  el instanceof HTMLTextAreaElement ||
-  (el instanceof HTMLInputElement && !el.readOnly && /^(text|url|email|tel|password|number)$/.test(el.type))
-
-const showField = ({ target }: { readonly target: EventTarget }): void => {
-  if (!(target instanceof HTMLTextAreaElement)) return
-  requestAnimationFrame(() => {
-    if (target === document.activeElement) target.scrollIntoView({ block: "nearest" })
-  })
-}
-
 const LEAVE_MS = 200
 
 function leaveCopy(box: HTMLElement | null): void {
@@ -121,24 +99,13 @@ export function useUnsaved({
   closeLabel?: string
   onDiscard: () => void
 }) {
-  const before = useRef(new Map<Field, string>())
-  const edited = useRef(new Set<Field>())
-  const filled = useRef(false)
-  const last = useRef<Field | null>(null)
+  const { changed, refocus, watch } = useTypedFields(form)
   const box = useRef<HTMLDivElement>(null)
   const [asking, setAsking] = useState(false)
-  useEffect(() => {
-    for (const field of form.current?.querySelectorAll("input, textarea") ?? [])
-      if (isTyped(field) && !before.current.has(field)) before.current.set(field, field.value)
-  }, [form])
   const keep = () => {
     leaveCopy(box.current)
     flushSync(() => setAsking(false))
-    const field = last.current
-    if (!field?.isConnected) return
-    const { selectionStart, selectionEnd } = field
-    field.focus({ preventScroll: true })
-    if (selectionStart !== null) field.setSelectionRange(selectionStart, selectionEnd)
+    refocus()
   }
   return {
     asking,
@@ -161,30 +128,11 @@ export function useUnsaved({
         document.body,
       ),
     stays: () => {
-      const changed = ([field, was]: [Field, string]) =>
-        field.isConnected && (filled.current || edited.current.has(field)) && field.value !== was
-      const unsaved = words !== undefined && (typed || [...before.current].some(changed))
+      const unsaved = words !== undefined && (typed || changed())
       if (unsaved) setAsking(true)
       return unsaved
     },
-    watch: {
-      onFocus: (e: FocusEvent) => {
-        if (!isTyped(e.target)) return
-        last.current = e.target
-        if (!filled.current && !edited.current.has(e.target)) before.current.set(e.target, e.target.value)
-      },
-      onInput: (e: FormEvent) => {
-        if (isTyped(e.target)) edited.current.add(e.target)
-        else if (e.target instanceof HTMLInputElement && e.target.type === "file") filled.current = true
-        showField(e)
-      },
-      onPaste: (e: ClipboardEvent) => {
-        if (e.clipboardData.files.length > 0) filled.current = true
-      },
-      onDrop: (e: DragEvent) => {
-        if (e.dataTransfer.files.length > 0) filled.current = true
-      },
-    },
+    watch,
   }
 }
 
