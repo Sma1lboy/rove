@@ -4,6 +4,7 @@ import { t } from "../i18n/index.ts"
 import { worktreeGone } from "../lib/optimistic.ts"
 import type { AppModel } from "../model.ts"
 import { createStore, useSelector } from "../store.ts"
+import { tellQuestionMoved } from "../terminal/composer/question-hold.ts"
 import { draftKey, getDraft, setDraft } from "../terminal/composer/term-drafts.ts"
 import { startFailureOf } from "../terminal/failure/engine-failure.tsx"
 import { toast } from "../ui.ts"
@@ -27,11 +28,13 @@ export interface Unsent {
   readonly once?: string
   readonly at?: number
   readonly files?: string
+  readonly ask?: string
 }
 
 interface Target {
   readonly taskId: string
   readonly tabId?: string
+  readonly aside?: true
 }
 
 export interface SendReply {
@@ -303,11 +306,13 @@ export async function deliver(
   tabId: string,
   prompt: string,
   waits: boolean,
-  { again, hold = false }: { again?: number; hold?: boolean } = {},
+  { again, hold = false, ask: shownAsk }: { again?: number; hold?: boolean; ask?: string } = {},
 ): Promise<SendReply> {
   const key = liveKey(taskId, tabId)
   const id = again ?? ++ids
-  const before = outbox.get()[key]?.find((item) => item.id === again && item.once)
+  const old = outbox.get()[key]?.find((item) => item.id === again)
+  const before = old?.once ? old : undefined
+  const question = shownAsk ?? old?.ask
   let once = before?.once ?? onceKey()
   lost.delete(id)
   shown.add(squash(prompt))
@@ -322,14 +327,15 @@ export async function deliver(
       at: before?.at ?? Date.now(),
       ...(waits ? { waits } : {}),
       ...(hold ? { hold } : {}),
+      ...(question === undefined ? {} : { ask: question }),
       ...(wake ? { wakes: true } : {}),
     },
   ])
   const answered = () =>
     edit(key, (items) => items.map((item) => (item.id === id ? { ...item, once: undefined } : item)))
-  const fail = (failed: string, notStarted = false) => {
+  const fail = (failed: string, notStarted = false, toBox = false) => {
     if (notStarted) asleep.add(key)
-    else if (!wake)
+    else if (!wake && !toBox)
       return edit(key, (items) => items.map((item) => (item.id === id ? { ...item, failed, sending: false } : item)))
     edit(key, (items) => items.filter((item) => item.id !== id))
     const draft = draftKey(taskId, tabId)
@@ -337,6 +343,7 @@ export async function deliver(
     recordSend({ once: onceKey(), at: Date.now(), op: "tab.send", args, box: draft, failed: true })
     setDraft(draft, [getDraft(draft).trimEnd(), prompt].filter(Boolean).join("\n"))
     if (notStarted) void model.refreshTabsNow(taskId)
+    else if (toBox) tellQuestionMoved(draft)
     else toast(failed, "error")
   }
   try {
@@ -347,6 +354,7 @@ export async function deliver(
         ...(tab ? { tabId } : {}),
         prompt,
         once,
+        ...(question === undefined ? { aside: true } : { ask: question }),
         ...(hold ? { queue: true } : {}),
         ...(bot && waits && !hold && tab ? { followUp: true } : {}),
       })
@@ -385,7 +393,11 @@ export async function deliver(
       throw err
     }
     answered()
-    fail(sendError(err), startFailureOf(err) !== undefined)
+    fail(
+      sendError(err),
+      startFailureOf(err) !== undefined,
+      err instanceof BridgeRequestError && err.code === "QUESTION_CHANGED",
+    )
     throw err
   } finally {
     pending.delete(id)

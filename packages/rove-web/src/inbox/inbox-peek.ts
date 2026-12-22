@@ -31,6 +31,7 @@ export async function sendReply(
       taskId,
       tabId,
       prompt,
+      aside: true,
     })
     if (!res.delivered) {
       toast(t("layout.composerNotSent", { reason: res.reason ?? "" }), "error")

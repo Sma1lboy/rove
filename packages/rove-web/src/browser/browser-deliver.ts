@@ -146,7 +146,7 @@ export async function deliverToSession(
   const target = sessionTarget(model, taskId, payload.tabId ? { tabId: payload.tabId } : undefined)
   if (!target) return false
   if (payload.submit && target.kind === "composer" && payload.text && !payload.files?.length) {
-    await sendPlain(model.client, { taskId, tabId: target.tabId }, payload.text)
+    await sendPlain(model.client, { taskId, tabId: target.tabId, aside: true }, payload.text)
     target.term.focus()
     return true
   }

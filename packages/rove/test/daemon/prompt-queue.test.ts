@@ -121,7 +121,7 @@ describe("PromptQueue", () => {
     await vi.waitFor(() => expect(queue.list()).toMatchObject([{ text: "lost?", lastError: "no-engine" }]))
     expect(pasted).toEqual([])
     assert(added.queued)
-    expect(queue.cancel(added.item.id)).toBe(true)
+    expect(queue.cancel(added.item.id)).toEqual({ cancelled: true })
     expect(queue.list()).toEqual([])
   })
 
@@ -137,7 +137,7 @@ describe("PromptQueue", () => {
     expect(queue.edit(first.item.id, "too late")).toEqual({ edited: false, reason: "not-found" })
   })
 
-  it("refuses to edit a prompt whose paste has started, so the reply never claims text that did not land", async () => {
+  it("refuses to edit or take back a prompt whose paste has started, so a reply never claims what did not happen", async () => {
     const bus = new DaemonEventBus()
     const landing = Promise.withResolvers<string | null>()
     const pasted: string[] = []
@@ -156,8 +156,23 @@ describe("PromptQueue", () => {
     bus.publish("engine-state", { taskId: "t", tabId: "tab-1", state: "turn_complete", at: 0 })
     await vi.waitFor(() => expect(pasted).toEqual(["old"]))
     expect(queue.edit(added.item.id, "new")).toEqual({ edited: false, reason: "pasting" })
+    expect(queue.cancel(added.item.id)).toEqual({ cancelled: false, reason: "pasting" })
+    expect(queue.list()).toHaveLength(1)
     landing.resolve(null)
     await vi.waitFor(() => expect(queue.list()).toEqual([]))
+    expect(queue.cancel(added.item.id)).toEqual({ cancelled: false, reason: "not-found" })
+  })
+
+  it("never pastes a prompt taken back while its turn was settling", async () => {
+    const { queue, pasted, to, release, attempts } = harness("running", { gated: true })
+    const added = queue.add({ taskId: "t", tabId: "tab-1", text: "no longer" })
+    queue.add({ taskId: "t", tabId: "tab-1", text: "still wanted" })
+    assert(added.queued)
+    to("turn_complete")
+    await vi.waitFor(() => expect(attempts()).toBe(1))
+    expect(queue.cancel(added.item.id)).toEqual({ cancelled: true })
+    release()
+    await vi.waitFor(() => expect(pasted).toEqual(["still wanted"]))
   })
 })
 

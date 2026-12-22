@@ -23,7 +23,7 @@ Open the **Bot** panel on the right of a bot session to inspect and edit its set
 
 | Section | What you can do |
 | --- | --- |
-| Needs you | Answer open questions (also shown above the Chat box). When the bot asks several at once, the card in Chat has a tab for each: answered ones are ticked, and you can go back to any of them until the last one is answered. You can also type your answer in the Chat box instead of picking: the bot takes your message as the answer, the question closes, and it asks again only if your message did not answer it. An approval is different: typing never allows anything, and the request stays here until you choose |
+| Needs you | Answer open questions (also shown above the Chat box). When the bot asks several at once, the card in Chat has a tab for each: answered ones are ticked, and you can go back to any of them until the last one is answered. You can also type your answer in the Chat box instead of picking: the bot takes your message as the answer, the question closes, and it asks again only if your message did not answer it. If a different question came up while you were writing, the first press sends nothing: your words stay in the box with a line saying so, and pressing again sends them to the question you see now. An approval is different: typing never allows anything, and the request stays here until you choose |
 | Working on | Jump to coding sessions this bot started |
 | Routines | The bot's check-in and every routine that delivers into its chat, each with its next run and an on/off switch. The list follows changes the bot makes in chat |
 | Connectors | Pick this bot to answer on Lark or WeChat; allow or stop its use of GitHub |

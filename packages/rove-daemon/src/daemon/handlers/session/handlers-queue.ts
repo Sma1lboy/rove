@@ -106,7 +106,7 @@ export const QUEUE_HANDLERS: readonly DaemonRequestHandler[] = [
   {
     name: "queue.cancel",
     handle(payload, ctx) {
-      return { cancelled: queueOf(ctx).cancel(requireString(payload, "id")) }
+      return queueOf(ctx).cancel(requireString(payload, "id"))
     },
   },
   {

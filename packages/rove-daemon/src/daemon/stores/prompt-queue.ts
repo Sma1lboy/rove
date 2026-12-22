@@ -20,6 +20,10 @@ export type QueueEditResult =
   | { readonly edited: true; readonly item: QueuedPrompt }
   | { readonly edited: false; readonly reason: "not-found" | "pasting" }
 
+export type QueueCancelResult =
+  | { readonly cancelled: true }
+  | { readonly cancelled: false; readonly reason: "not-found" | "pasting" }
+
 export type QueueDeliver = (item: QueuedPrompt) => Promise<string | null>
 
 const BUSY: ReadonlySet<TaskActivityState> = new Set(["running", "permission_needed", "rate_limited"])
@@ -97,10 +101,11 @@ export class PromptQueue {
     return taskId ? this.items.filter((i) => i.taskId === taskId) : this.items
   }
 
-  cancel(id: string): boolean {
-    const before = this.items.length
+  cancel(id: string): QueueCancelResult {
+    if (this.pasting.has(id)) return { cancelled: false, reason: "pasting" }
+    if (!this.items.some((i) => i.id === id)) return { cancelled: false, reason: "not-found" }
     this.items = this.items.filter((i) => i.id !== id)
-    return this.items.length < before
+    return { cancelled: true }
   }
 
   restUnconfirmed(taskId: string, tabId: string, answeredAt?: number): boolean {

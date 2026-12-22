@@ -77,10 +77,14 @@ export function useQueue(model: AppModel, taskId: string, tabId: string, cue: un
   const holding = items.length > 0 || watch || held.length > 0
   useEffect(() => (holding ? everyVisible(QUEUE_POLL_MS, () => void refresh()) : undefined), [holding, refresh])
   const cancel = async (id: string): Promise<boolean> => {
-    const reply = await model.client.request<{ cancelled?: boolean }>("queue.cancel", { id, taskId }).catch((e) => {
-      toast(String(e), "error")
-      return null
-    })
+    const reply = await model.client
+      .request<{ cancelled?: boolean; reason?: string }>("queue.cancel", { id, taskId })
+      .catch((e) => {
+        toast(String(e), "error")
+        return null
+      })
+    if (reply && !reply.cancelled)
+      toast(t(reply.reason === "not-found" ? "chatbar.queueGone" : "chatbar.queuePasting"), "error")
     await refresh()
     return reply?.cancelled === true
   }

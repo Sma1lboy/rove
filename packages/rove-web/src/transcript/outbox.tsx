@@ -81,7 +81,9 @@ export function Outbox({
 }) {
   const key = liveKey(taskId, tabId)
   const all = useStore(outbox)[key]
-  const ahead = (all ?? []).some((item) => item.waits && !item.hold && item.failed === undefined)
+  const ahead = (all ?? []).some(
+    (item) => item.waits && !item.hold && item.failed === undefined && item.once === undefined,
+  )
   useEffect(() => {
     if (ask && ahead) void model.client.request("live.control", { taskId, tabId, op: "yield", id: ask }).catch(() => {})
   }, [ask, ahead, model, taskId, tabId])

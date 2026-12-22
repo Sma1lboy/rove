@@ -4,6 +4,7 @@ import type { HookTabState } from "./turn-state-merge"
 
 export interface EngineExitView {
   readonly code: number | null
+  readonly signal?: string | null
 }
 
 export function engineExitOf(
@@ -15,6 +16,6 @@ export function engineExitOf(
 ): EngineExitView | null {
   if (tab.kind !== "engine" || status?.reason !== "dead" || engineRunning) return null
   if (retriedSince === status.since) return null
-  const code = hook?.detail?.exit?.code
-  return { code: typeof code === "number" ? code : null }
+  const { code, signal } = hook?.detail?.exit ?? {}
+  return { code: typeof code === "number" ? code : null, ...(signal ? { signal } : {}) }
 }

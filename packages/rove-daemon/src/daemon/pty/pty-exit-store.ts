@@ -40,7 +40,7 @@ export function engineExitCodeFromTail(tail: readonly string[]): number | null {
   return null
 }
 
-const WRAPPER_BANNER_ROW = /^\s*(?:⚠\s*)?Engine exited \(code (\d+)\)\. Check Settings/
+const WRAPPER_BANNER_ROW = /^\s*(?:⚠\s*)?Engine exited \(code (\d+)\)\. (?:Check Settings|It was stopped)/
 
 export function wrapperBannerCodeFromTail(tail: readonly string[]): number | null {
   for (let i = tail.length - 1; i >= 0; i--) {
@@ -49,6 +49,8 @@ export function wrapperBannerCodeFromTail(tail: readonly string[]): number | nul
   }
   return null
 }
+
+export const ENGINE_STOP_CODES: readonly number[] = [129, 130, 137, 143]
 
 export const ENGINE_EXIT_BANNER = /Engine exited \(code (\d+)\)/
 

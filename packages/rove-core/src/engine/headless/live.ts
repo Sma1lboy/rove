@@ -64,8 +64,8 @@ export interface HeadlessLive {
 export type HeadlessControl =
   | { readonly op: "follow-up"; readonly id: string; readonly text: string }
   | { readonly op: "send-now"; readonly id: string }
-  | { readonly op: "answer"; readonly id: string; readonly key: string; readonly own?: true }
-  | { readonly op: "reply"; readonly text: string; readonly own?: true }
+  | { readonly op: "answer"; readonly id: string; readonly key: string }
+  | { readonly op: "reply"; readonly text: string; readonly own?: true; readonly ask?: string }
   | { readonly op: "mode"; readonly mode: HeadlessMode }
   | { readonly op: "model"; readonly model: string }
   | { readonly op: "compactWindow"; readonly window: number | null }

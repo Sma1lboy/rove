@@ -15,6 +15,7 @@ import {
   type HeadlessSession,
   LOCKED_MODE_MESSAGE,
 } from "./live.ts"
+import { openQuestion } from "./question.ts"
 import { typedInput } from "./typed-input.ts"
 
 export function createModeSetter(opts: {
@@ -87,9 +88,10 @@ export function createControlDispatch(opts: {
     const state = live.get()
     if (got.op === "follow-up") pending.add(got.id, got.text)
     else if (got.op === "send-now") pending.now(got.id)
-    else if (got.op === "answer" && state.ask?.id === got.id && got.key === ASK_REPLIED) defer(got.own === true)
+    else if (got.op === "answer" && state.ask?.id === got.id && got.key === ASK_REPLIED) defer()
     else if (got.op === "answer" && state.ask?.id === got.id) turn.answer?.(got.key)
-    else if (got.op === "reply" && typeof got.text === "string" && got.text.trim()) reply(got.text, got.own === true)
+    else if (got.op === "reply" && typeof got.text === "string" && got.text.trim())
+      reply(got.text, got.own === true && (got.ask === undefined || got.ask === openQuestion(state.ask)))
     else if (got.op === "mode" && HEADLESS_MODES.includes(got.mode)) setMode(got.mode)
     else if (got.op === "model" && typeof got.model === "string" && got.model)
       session.setModel(got.model).then(
@@ -212,6 +214,17 @@ export function createSubmitter(opts: {
   }
 }
 
+export function takeLine(
+  { live, turn, defer }: Pick<Parameters<typeof wireHostStdin>[0], "live" | "turn" | "defer">,
+  words: string,
+): void {
+  const picked = askPick(live.get().ask, words)
+  if (picked) return void turn.answer?.(picked.key)
+  if (!words) return
+  defer(!words.startsWith("[ROVE "))
+  turn.submit(words)
+}
+
 export function wireHostStdin(opts: {
   readonly io: HostIO
   readonly live: LiveStateStore
@@ -235,12 +248,7 @@ export function wireHostStdin(opts: {
     interrupt: (hard) => turn.interrupt(hard),
     line: (text) => {
       io.say("\n")
-      const words = text.trim()
-      const picked = askPick(live.get().ask, words)
-      if (picked) return void turn.answer?.(picked.key)
-      if (!words) return
-      defer(true)
-      turn.submit(words)
+      takeLine({ live, turn, defer }, text.trim())
     },
   })
   if (process.stdin.isTTY) process.stdin.setRawMode(true)
