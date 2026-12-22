@@ -216,10 +216,10 @@ function startActivityCollectors(
             return titled ? Promise.all([titled, upgraded]).then(() => undefined) : upgraded
           },
           onProgramStatusEvent: receiveStatus,
-          onScreenAsks: async (taskId, tabId, blocked) => {
+          onScreenAsks: async (taskId, tabId, blocked, since) => {
             if (!automations) return
             const link = typeof automations.link === "function" ? automations.link() : automations.link
-            await link.request("engine.reportEvent", { source: "screen", taskId, tabId, blocked })
+            await link.request("engine.reportEvent", { source: "screen", taskId, tabId, blocked, since })
           },
           onLiveEngines: (engines, now) =>
             evictIdleEngines(engines, now, {

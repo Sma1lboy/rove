@@ -116,6 +116,23 @@ it("tells a second prompt of the same turn, but none that was answered in the we
   expect(busy.promptQueue.list("m1")).toEqual([])
 })
 
+it("counts a prompt that never left the screen as one wait when another subagent reports work", async () => {
+  const h = harness()
+  const shownAt = Date.now()
+  h.activity.reportScreen("w1", "tab-1", true, undefined, shownAt)
+  await h.settle()
+  h.activity.report("w1", "turn-start", undefined, "tab-1")
+  await vi.advanceTimersByTimeAsync(10)
+  h.activity.reportScreen("w1", "tab-1", true, undefined, shownAt)
+  await h.settle()
+  expect(h.pasted).toHaveLength(1)
+  h.activity.report("w1", "turn-start", undefined, "tab-1")
+  await vi.advanceTimersByTimeAsync(10)
+  h.activity.reportScreen("w1", "tab-1", true, undefined, Date.now())
+  await h.settle()
+  expect(h.pasted).toHaveLength(2)
+})
+
 it("names the sign-in command when the engine is signed out", async () => {
   const h = harness()
   h.activity.report("w1", "turn-failed", { failure: "other", note: "Please run /login · API Error: 401" }, "tab-1")

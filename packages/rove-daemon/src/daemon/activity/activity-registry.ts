@@ -57,7 +57,7 @@ interface TabHookEntry extends HookSlot {
 interface TabEntry {
   hook?: TabHookEntry
   observed?: ObservedSlot
-  screen?: { readonly at: number }
+  screen?: { readonly at: number; readonly since?: number }
   effective: EffectiveActivity
 }
 
@@ -213,7 +213,7 @@ export class DaemonActivityRegistry {
   entryOf(
     taskId: string,
     tabId: string | null,
-  ): Pick<EffectiveActivity, "state" | "at" | "detail" | "session"> | undefined {
+  ): Pick<EffectiveActivity, "state" | "at" | "detail" | "session" | "askingSince"> | undefined {
     return tabId ? this.tabActivity.get(taskId)?.get(tabId)?.effective : this.rollup(taskId)
   }
 
@@ -263,13 +263,13 @@ export class DaemonActivityRegistry {
     return this.activity.get(target.taskId)
   }
 
-  reportScreen(taskId: string, tabId: string, blocked: boolean, at = this.now()): boolean {
+  reportScreen(taskId: string, tabId: string, blocked: boolean, at = this.now(), since?: number): boolean {
     if (!this.taskExists(taskId)) return false
     const tabs = this.tabActivity.get(taskId) ?? new Map<string, TabEntry>()
     const entry = tabs.get(tabId)
     const hook = entry?.hook
     if ((hook && STICKY_STATES.has(hook.state)) || blocked === Boolean(entry?.screen)) return false
-    const screen = blocked ? { at } : undefined
+    const screen = blocked ? { at, since } : undefined
     const observed = entry?.observed ?? (hook ? undefined : { state: "idle" as const, at })
     const effective = recomputeTabActivity({ hook, observed, screen }, at)
     if (!effective) return false

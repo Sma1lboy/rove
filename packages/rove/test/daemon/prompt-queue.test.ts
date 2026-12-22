@@ -59,6 +59,35 @@ describe("PromptQueue", () => {
     expect(pasted).toEqual(["next"])
   })
 
+  it("sends the next prompt when the turn the last one started ends before its paste is confirmed", async () => {
+    const bus = new DaemonEventBus()
+    let state: TaskActivityState = "running"
+    const pasted: string[] = []
+    const confirmed = Promise.withResolvers<null>()
+    const queue = new PromptQueue(
+      bus,
+      () => state,
+      (item) => {
+        pasted.push(item.text)
+        return confirmed.promise
+      },
+      Date.now,
+      async () => {},
+    )
+    const to = (next: TaskActivityState) => {
+      state = next
+      bus.publish("engine-state", { taskId: "t", tabId: "tab-1", state: next, at: 0 })
+    }
+    queue.add({ taskId: "t", tabId: "tab-1", text: "one" })
+    to("turn_complete")
+    await vi.waitFor(() => expect(pasted).toEqual(["one"]))
+    to("running")
+    queue.add({ taskId: "t", tabId: "tab-1", text: "two" })
+    to("turn_complete")
+    confirmed.resolve(null)
+    await vi.waitFor(() => expect(pasted).toEqual(["one", "two"]))
+  })
+
   it("never pastes into a permission menu; the turn has to end first", async () => {
     const { queue, pasted, to } = harness("running")
     queue.add({ taskId: "t", tabId: "tab-1", text: "after" })

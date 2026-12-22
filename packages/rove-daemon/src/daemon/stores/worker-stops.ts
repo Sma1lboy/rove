@@ -16,6 +16,7 @@ interface Stop {
   readonly seenAt: number
   timer?: ReturnType<typeof setTimeout>
   told?: string
+  leftAt?: number
 }
 
 const oneLine = (note: string): string => {
@@ -53,14 +54,22 @@ export class WorkerStops {
     const key = `${taskId}::${tabId}`
     const known = this.stops.get(key)
     if (!STOPPED.has(state)) {
-      this.stops.delete(key)
-      if (known) this.retract(known)
+      if (!known || known.leftAt !== undefined) return
+      if (this.retract(known) || !known.told) this.stops.delete(key)
+      else known.leftAt = Date.now()
       return
     }
     const ctx = this.ctx()
     if (!ctx.orch.getTask(taskId)?.dispatcher || since < this.startedAt - HOLD_MS) return
-    const note = oneLine(ctx.activity.entryOf(taskId, tabId)?.detail?.note ?? "")
-    if (known?.state === state && !this.answered(known) && (note === known.note || !note)) return
+    const entry = ctx.activity.entryOf(taskId, tabId)
+    const note = oneLine(entry?.detail?.note ?? "")
+    if (known?.state === state && !this.answered(known)) {
+      const same = known.leftAt === undefined ? note === known.note || !note : this.stillAsking(entry, known.leftAt)
+      if (same) {
+        known.leftAt = undefined
+        return
+      }
+    }
     if (known) this.retract(known)
     const stop: Stop = { taskId, tabId, state, note, seenAt: Date.now() }
     stop.timer = setTimeout(() => void this.tell(stop), HOLD_MS)
@@ -72,12 +81,16 @@ export class WorkerStops {
     return (this.ctx().rowStatus?.answeredAt(taskId, tabId) ?? 0) >= seenAt
   }
 
-  private retract(stop: Stop): void {
+  private stillAsking(entry: { readonly askingSince?: number } | undefined, leftAt: number): boolean {
+    return entry?.askingSince !== undefined && entry.askingSince <= leftAt
+  }
+
+  private retract(stop: Stop): boolean {
     clearTimeout(stop.timer)
-    if (!stop.told) return
+    if (!stop.told) return false
     const ctx = this.ctx()
     const to = ctx.orch.getTask(stop.taskId)?.dispatcher
-    if (to) ctx.promptQueue?.withdrawNotice(to.taskId, to.tabId, stop.told)
+    return !!to && ctx.promptQueue?.withdrawNotice(to.taskId, to.tabId, stop.told) === true
   }
 
   private async tell(stop: Stop): Promise<void> {

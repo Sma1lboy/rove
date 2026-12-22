@@ -33,7 +33,7 @@ export interface ActivityObserverIo {
   foregroundEngines(pids: readonly number[]): Promise<ReadonlyMap<number, { vendor: string; pid: number } | null>>
   titleTurnHint(vendor: string, title: string): "working" | "rest" | null
   screenAsks?(vendor: string, key: string): Promise<boolean | null>
-  onScreenAsks?(taskId: string, tabId: string, asks: boolean): void | Promise<void>
+  onScreenAsks?(taskId: string, tabId: string, asks: boolean, since?: number): void | Promise<void>
   onEngineEvidence?(
     taskId: string,
     tabId: string,
@@ -83,7 +83,7 @@ interface SessionTrack {
   bannerWatch?: { offset: number; scannedBytes: number }
   walkedAt?: number
   shellSince?: number
-  screenRead?: { readonly bytes: number; readonly asks: boolean }
+  screenRead?: { readonly bytes: number; readonly asks: boolean; readonly since?: number }
 }
 
 interface ObserverState {
@@ -284,8 +284,9 @@ async function readScreen(state: ObserverState, track: SessionTrack, vendor: str
   else if (last.asks && state.activity.stateOf(track.taskId, track.tabId) !== "permission_needed") asks = true
   else return
   if (asks === null || state.stopped) return
-  await state.io.onScreenAsks?.(track.taskId, track.tabId, asks)
-  track.screenRead = { bytes, asks }
+  const since = asks ? (last?.since ?? Date.now()) : undefined
+  await state.io.onScreenAsks?.(track.taskId, track.tabId, asks, since)
+  track.screenRead = { bytes, asks, since }
 }
 
 function evaluateLiveTracks(
