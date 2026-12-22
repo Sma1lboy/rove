@@ -1,12 +1,12 @@
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
-import { codeHost } from "../lib/code-home.ts"
 import type { AppModel } from "../model.ts"
 import { repoLabel } from "../rail/rail-labels.ts"
 import { archiveFlow } from "../sessions/archive/archive-flow.tsx"
 import { dialog, toast } from "../ui.ts"
 import { ConfirmDialog } from "../ui/controls/dialogs.tsx"
+import { codeHost } from "./code-home.ts"
 import { headDiffers } from "./pr-strip.ts"
 
 type MergeReply =

@@ -1,6 +1,6 @@
 import type { TaskRow } from "rove-bridge/protocol"
 import { compactAge } from "../inbox/inbox.ts"
-import { codeAway } from "../lib/code-home.ts"
+import { codeAway } from "./code-home.ts"
 
 export type CheckState = "fail" | "pending" | "pass" | "skipped"
 

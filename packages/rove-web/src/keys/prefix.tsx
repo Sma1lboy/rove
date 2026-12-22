@@ -3,12 +3,12 @@ import { useEffect } from "react"
 import { isBot } from "../bots/bots.ts"
 import { MAC_DESKTOP } from "../browser/desktop-browser.ts"
 import { t } from "../i18n/index.ts"
-import { codeHost, ownsCode } from "../lib/code-home.ts"
 import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { launchPanel } from "../panels/panel-state.ts"
 import { toggleMoveMode } from "../rail/move-mode.ts"
 import { aimedTask } from "../rail/rail-aim.ts"
+import { codeHost, ownsCode } from "../review/code-home.ts"
 import { fixChecksFlow, openEditorFlow, syncBaseFlow } from "../sessions/task-flows.tsx"
 import {
   type WebCommand,

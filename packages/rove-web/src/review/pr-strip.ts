@@ -1,6 +1,6 @@
 import { nothingSinceMerge } from "@sma1lboy/rove-core/lib/pure/pr/pr-settled.ts"
 import type { TaskRow, TaskRowPr } from "rove-bridge/protocol"
-import { codeAway, ownsCode } from "../lib/code-home.ts"
+import { codeAway, ownsCode } from "./code-home.ts"
 
 export type PrAction = "commit" | "createPR" | "conflicts" | "fixCI" | "comments" | "land" | "merge" | "archive"
 
