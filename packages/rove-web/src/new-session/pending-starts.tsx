@@ -8,9 +8,9 @@ import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import { weekdayDayClock } from "../lib/when.ts"
 import { errorMessage, fill, projectLabel } from "../mods/pages-kit.ts"
 import { toast } from "../ui.ts"
-import { KICKER } from "../ui/controls/text.ts"
-import { RT_GROUP, RT_ROW_SUB } from "../ui/pages/routines.ts"
-import { PG_ROW_LINE, PG_ROW_WHEN, pgRowClass, pgRowNameClass } from "../ui/shell/page.ts"
+
+import { RT_ROW_SUB } from "../ui/pages/routines.ts"
+import { PG_GROUP_LABEL, PG_ROW_LINE, PG_ROW_WHEN, pgRowClass, pgRowNameClass } from "../ui/shell/page.ts"
 import { formatStartsAt } from "./schedule-start.ts"
 
 interface PendingStart {
@@ -57,7 +57,7 @@ export function PendingStarts(props: { client: BridgeClient; tick: number; reloa
   }
   return (
     <section data-field="later" className={`mt-2.5 ${staleClass(stale)}`} aria-busy={stale || undefined}>
-      <h2 className={`${KICKER} ${RT_GROUP} text-muted-foreground`}>{t("pages.laterStarts")}</h2>
+      <h2 className={PG_GROUP_LABEL}>{t("pages.laterStarts")}</h2>
       {later.map((start) => (
         <div key={start.id} className={pgRowClass(false)}>
           <span className={PG_ROW_LINE}>

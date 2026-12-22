@@ -2,7 +2,7 @@ export const PAGE =
   "page min-h-0 flex-1 rounded-md border-hairline border-border bg-background px-4.5 py-3.5 focus:outline-none narrow:rounded-none narrow:border-0 narrow:bg-transparent narrow:px-3 narrow:pt-0 narrow:pb-8"
 export const PAGE_SCROLL = `${PAGE} overflow-y-auto`
 export const PAGE_TITLE =
-  "page-title mx-0 mt-0 mb-1.5 font-sans text-title leading-8 font-semibold normal-nums narrow:text-[28px] narrow:leading-[1.2]"
+  "page-title mx-0 mt-0 mb-1.5 font-sans text-display leading-8 font-semibold normal-nums narrow:text-[28px] narrow:leading-[1.2]"
 
 export const PAGE_COLUMN = "@container mx-auto w-full"
 export const PAGE_COLUMN_FILL = "@container mx-auto flex min-h-0 w-full flex-1 flex-col"
@@ -14,6 +14,7 @@ export const PG_EMPTY =
   "my-10 flex animate-blur-in flex-col items-center gap-3 text-center font-sans text-body text-muted-foreground motion-reduce:animate-none"
 export const PG_GROUP_LABEL =
   "m-0 flex items-center gap-2 px-2 pb-1 font-sans text-meta font-medium normal-nums text-muted-foreground"
+export const PAGE_NOTE = "m-0 text-body text-muted-foreground"
 export const PG_SUB = "m-0 text-meta text-muted-foreground"
 export const pgHintClass = (mono: boolean): string => `min-w-0 truncate text-meta ${mono ? "" : "leading-[inherit]"}`
 export const PG_ACTIONS = "flex flex-wrap items-center gap-2"

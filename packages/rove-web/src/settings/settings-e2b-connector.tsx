@@ -99,7 +99,7 @@ export function E2bConnector({ model, example }: { model: AppModel; example?: Re
           )}
           <CardFold open={!!status && !status.key} row>
             <input
-              className={`${SETTINGS_INPUT} w-full text-display`}
+              className={`${SETTINGS_INPUT} w-full`}
               type="password"
               autoComplete="off"
               spellCheck={false}

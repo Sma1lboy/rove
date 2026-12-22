@@ -2,8 +2,8 @@ import type { Automation, AutomationRunStatus } from "@sma1lboy/rove-core/automa
 import type { ReactNode, RefObject } from "react"
 import { t } from "../i18n/index.ts"
 import { fill } from "../mods/pages-kit.ts"
-import { RT_GROUP, RT_GROUP_COUNT, RT_LIST, RT_ROW_FAIL, RT_ROW_SUB } from "../ui/pages/routines.ts"
-import { PG_ROW_LINE, PG_ROW_WHEN, pgRowClass, pgRowNameClass } from "../ui/shell/page.ts"
+import { RT_GROUP_COUNT, RT_LIST, RT_ROW_FAIL, RT_ROW_SUB } from "../ui/pages/routines.ts"
+import { PG_GROUP_LABEL, PG_ROW_LINE, PG_ROW_WHEN, pgRowClass, pgRowNameClass } from "../ui/shell/page.ts"
 import { LookDots } from "../ui/status/status-dots.tsx"
 import { runErrorText } from "./routine-run-text.ts"
 import { routineLook } from "./routines-data.ts"
@@ -29,7 +29,7 @@ export function RoutinesDesktopList(props: {
       {props.sections.map((section) =>
         section.rows.length === 0 ? null : (
           <section key={section.key}>
-            <h2 className={RT_GROUP}>
+            <h2 className={PG_GROUP_LABEL}>
               {t(section.key)}
               <span className={RT_GROUP_COUNT}>{section.rows.length}</span>
             </h2>

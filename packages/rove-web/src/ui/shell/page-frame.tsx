@@ -10,11 +10,11 @@ import {
   PAGE_BODY_FILL,
   PAGE_COLUMN,
   PAGE_COLUMN_FILL,
+  PAGE_NOTE,
   PAGE_SCROLL,
   PAGE_TITLE,
   PG_ACTIONS,
   PG_EMPTY,
-  PG_SUB,
   PG_TOP,
 } from "./page.ts"
 
@@ -60,7 +60,7 @@ export function Page(props: {
         <header className={PG_TOP} data-page-head>
           <div className="min-w-0 flex-1">
             <h1 className={PAGE_TITLE}>{title}</h1>
-            {note && <p className={PG_SUB}>{note}</p>}
+            {note && <p className={PAGE_NOTE}>{note}</p>}
           </div>
           {(tools || primary) && (
             <div className={PG_ACTIONS}>
