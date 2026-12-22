@@ -23,6 +23,8 @@ To keep the terminal and the chat side by side, turn on **Settings → Appearanc
 | `/` first | Pick one of the engine's commands |
 | `@` | Mention a file or another session |
 
+To reply to part of a message, select the words and click **Quote** beside them. They go into the box as a quote, after anything you typed. `Esc` hides the button.
+
 Held messages wait above the box, where you can edit or remove them. If you press Stop before the engine began answering, your message goes back into the box.
 
 If the page closes before a message gets an answer, the message waits above the box the next time you open Rove, with **Send again**, **Edit** and **Remove**. Rove never sends it again by itself. It checks the transcript first, so a message that did arrive is not shown. After 10 minutes a second send can arrive twice, and the row says so.

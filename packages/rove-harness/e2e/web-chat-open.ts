@@ -3,6 +3,7 @@ import { type Page, chromium } from "@playwright/test"
 import { FRESH_WARM_MS } from "../../rove-web/src/lib/transcript-cache.ts"
 import { botClear } from "./web-bot-clear.ts"
 import { botQuiet } from "./web-bot-quiet.ts"
+import { chatQuote } from "./web-chat-quote.ts"
 import { groupFind } from "./web-group-find.ts"
 import { groupFollow } from "./web-group-follow.ts"
 import { groupOutbox } from "./web-group-outbox.ts"
@@ -412,6 +413,7 @@ try {
   failures.push(...(await groupFollow(browser, origin, process.env.ROVE_FOLLOW_SHOTS)))
   failures.push(...(await groupOutbox(browser, origin, process.env.ROVE_OUTBOX_SHOTS)))
   failures.push(...(await messageCopy(browser, origin, process.env.ROVE_COPY_SHOTS)))
+  failures.push(...(await chatQuote(browser, origin, process.env.ROVE_QUOTE_SHOTS)))
   failures.push(...(await botClear(browser, origin)))
   for (const width of [1440, 390]) failures.push(...(await botQuiet(browser, origin, width)))
 } finally {

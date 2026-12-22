@@ -37,6 +37,8 @@ Hover a message (tap it on a phone, or Tab to it) for five actions:
 - **Hand off** sends that one message to a Kanban card or a session.
 - **Copy** copies its text.
 
+To answer only part of a message, select the words and click **Quote** beside them. They go into the message box as a quote.
+
 The board and hand-off are in [Board and hand-off](BOTS-GROUPS-BOARD.md).
 
 Reading back up doesn't move when new messages arrive; **Latest** takes you down again.

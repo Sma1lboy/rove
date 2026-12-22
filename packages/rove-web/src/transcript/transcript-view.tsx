@@ -437,6 +437,7 @@ export function TranscriptView({
               ref={thread}
               className={`${footer ? s.CHAT_THREAD_WIDE : s.CHAT_THREAD} ${arrived ? s.CHAT_ARRIVED : ""} ${loader.paged ? s.CHAT_THREAD_END : ""}`}
               data-tp-part="transcript-thread"
+              data-quote-to={draft ?? undefined}
               {...threadScrollHandlers({
                 pinned,
                 lastTop,

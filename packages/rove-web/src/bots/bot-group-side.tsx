@@ -25,7 +25,7 @@ import { dialog, toast } from "../ui.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import { ActivityStrip } from "./bot-group-activity.tsx"
 import { BoardPane } from "./bot-group-board.tsx"
-import { GroupComposer } from "./bot-group-composer.tsx"
+import { GroupComposer, groupDraftKey } from "./bot-group-composer.tsx"
 import { dissolveGroup } from "./bot-group-dialog.tsx"
 import { type GroupMsg, turnIn } from "./bot-group-messages.ts"
 import { SearchPane } from "./bot-group-search.tsx"
@@ -196,7 +196,11 @@ function ThreadPane(props: SideProps & { root: string }) {
             </strong>
             {read.value.quote.excerpt}
           </Button>
-          <div ref={box} className="mt-2 min-h-0 flex-1 overflow-y-auto border-t-hairline border-border pb-2">
+          <div
+            ref={box}
+            className="mt-2 min-h-0 flex-1 overflow-y-auto border-t-hairline border-border pb-2"
+            data-quote-to={groupDraftKey(group.id, root)}
+          >
             {more && (
               <Button variant="link" className="mx-auto block" data-thread-older="" onClick={() => void older()}>
                 {t("transcript.older")}

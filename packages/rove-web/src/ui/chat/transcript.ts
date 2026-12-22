@@ -16,6 +16,8 @@ export const CHAT_FLOAT_STATUS =
   "relative -mx-1 -mb-1.5 bg-paper pb-1.5 px-[max(--spacing(3),calc((100%-var(--container-3xl))/2+--spacing(1)))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-[linear-gradient(transparent,var(--paper))]"
 export const CHAT_BAR_STATUS = "px-3"
 export const CHAT_JUMP = "pointer-events-none absolute inset-x-0 bottom-0 z-5 flex [&>*]:pointer-events-auto"
+export const QUOTE_FLOAT =
+  "invisible fixed top-0 left-0 z-51 scale-[0.96] opacity-0 transition-[opacity,scale,visibility] duration-120 ease-in data-[side=bottom]:origin-top data-[side=top]:origin-bottom data-[open=true]:visible data-[open=true]:scale-100 data-[open=true]:opacity-100 data-[open=true]:ease-snap active:scale-97 motion-reduce:transition-none touch:min-h-11 touch:px-4 touch:text-body"
 export const CHAT_NOTE = "m-0 px-3 py-2 font-sans text-meta text-subtle-foreground"
 export const CHAT_TAIL =
   "m-0 whitespace-pre-wrap px-3 pb-3 font-mono text-meta leading-[1.45] text-muted-foreground wrap-anywhere"
