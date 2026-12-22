@@ -53,7 +53,6 @@ import {
   setSettingsSelected,
   settingsSearch,
 } from "./settings-rail-state.ts"
-import { RoutingSection } from "./settings-routing.tsx"
 import { SettingsSearchField } from "./settings-search-field.tsx"
 import { DesktopSearchResults, PhoneSearchResults } from "./settings-search-results.tsx"
 import { type SearchEngineItem, type WebSettingHit, searchWebSettings, sectionLabel } from "./settings-search.ts"
@@ -68,7 +67,6 @@ const BODY: Record<SettingsSection, (model: AppModel) => ReactNode> = {
   widgets: (m) => <WidgetsSection client={m.client} />,
   keys: (m) => <KeysSection model={m} />,
   engines: (m) => <EnginesSection model={m} />,
-  autoRouting: (m) => <RoutingSection client={m.client} />,
   voice: (m) => <VoiceSection client={m.client} />,
   about: (m) => <AboutSection client={m.client} />,
   feedback: (m) => <FeedbackSection model={m} />,

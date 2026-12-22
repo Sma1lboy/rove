@@ -25,7 +25,7 @@ Web 手机版（`packages/rove-web`，390 宽）是功能和布局的参照，�
 | New session 和它的项目、引擎菜单 | `new-task`、`new-task-project`、`new-task-project-menu`、`new-task-engine-menu` |
 | Routines（含空态）、Kanban、Issues、Mods 菜单 | `routines`、`empty-routines`、`kanban`、`issues`、`extensions` |
 | Bots、Connectors（含配对其他设备） | `page-bots`、`page-connectors`、`connectors-pair-narrow` |
-| Settings 各节 | `settings-general`、`-appearance`、`-notifications`、`-keys`、`-engines`、`-autoRouting`、`-voice`、`-about`、`-feedback`、`-dev` |
+| Settings 各节 | `settings-general`、`-appearance`、`-notifications`、`-keys`、`-engines`、`-voice`、`-about`、`-feedback`、`-dev` |
 | 断线 | `bridge-lost` |
 
 tour 没覆盖的：任务页的 Chat、Bot、Context、Files、Browser 面板，机器人的私聊和群聊，PRs、Session archive、Search、Machines、Usage、Update 页。第 14 轮在 app 里打开过 Browser 面板，其余没打开。

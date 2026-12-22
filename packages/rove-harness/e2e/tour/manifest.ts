@@ -251,7 +251,6 @@ export const MANIFEST: readonly Entry[] = [
   { id: "help-keys", caption: "Keybindings help (F1)", steps: railKey("F1") },
 
   { id: "row-menu", caption: "Task row menu", steps: rowMenu("Fix login redirect loop") },
-  { id: "row-menu-status", caption: "Row menu › Set status", steps: rowMenu("Fix login redirect loop", { hover: "More" }, { hover: "Set status" }) },
   { id: "row-menu-copy", caption: "Row menu › Copy", steps: rowMenu("Fix login redirect loop", { hover: "Copy" }) },
   { id: "row-menu-more", caption: "Row menu › More", steps: rowMenu("Fix login redirect loop", { hover: "More" }) },
   { id: "rename", caption: "Rename a task", steps: rowMenu("Fix login redirect loop", { click: "Rename" }) },

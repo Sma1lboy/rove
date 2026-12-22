@@ -403,7 +403,7 @@ describe("createTaskFlow — No folder", () => {
 })
 
 describe("createTaskFlow — remembers the model and effort per engine", () => {
-  test("a started session remembers its pick; a tier start, an adopt and an open leave it alone", async () => {
+  test("a started session remembers its pick; an adopt and an open leave it alone", async () => {
     const rememberPick = vi.fn()
     const recallPick = vi.fn(() => ({ model: "opus" }))
     let seenOpts: { recallPick?: unknown } | undefined
@@ -429,7 +429,6 @@ describe("createTaskFlow — remembers the model and effort per engine", () => {
     expect(rememberPick).toHaveBeenCalledWith("claude", { model: "opus", modelEffort: "high" })
 
     rememberPick.mockClear()
-    await start({ mode: "create", repo: "/repo", baseRef: "main", vendor: "claude", model: "x", tier: "fast" })
     await start({ mode: "adopt", repo: "/repo", vendor: "claude", adopt: [] })
     expect(rememberPick).not.toHaveBeenCalled()
 

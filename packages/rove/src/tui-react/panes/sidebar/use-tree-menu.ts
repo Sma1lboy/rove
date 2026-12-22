@@ -119,7 +119,6 @@ function dispatchTaskMenuAction(
       if (!actions.moveMode) actions.onLocalMergeRequest?.(taskId)
     },
     runAgain: () => actions.onRunAgainRequest?.(taskId),
-    setStatus: () => actions.onSetStatusRequest?.(taskId),
     muteNotifications: () => actions.onToggleMuteRequest?.(taskId),
     moveToProject: () => actions.onMoveToProjectRequest?.(taskId),
     copyId: () => actions.onCopyRequest?.(taskId, "id"),

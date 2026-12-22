@@ -508,16 +508,6 @@
     "@" : {
       "shouldTranslate" : false
     },
-    "A label only: the worktree, branch and session stay as they are. Canceled stops nothing; delete the task to end it." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "只是一个标签：worktree、分支和会话保持不变。canceled 不会停止任何东西；要结束任务请删除它。"
-          }
-        }
-      }
-    },
     "A worktree with uncommitted changes is refused until you confirm again." : {
       "localizations" : {
         "zh-Hans" : {
@@ -2388,16 +2378,6 @@
         }
       }
     },
-    "Set status…" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "设置状态…"
-          }
-        }
-      }
-    },
     "Settings" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3886,16 +3866,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "cron + 提示词"
-          }
-        }
-      }
-    },
-    "current" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "当前"
           }
         }
       }
@@ -7876,16 +7846,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "设置分支"
-          }
-        }
-      }
-    },
-    "set status" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "设置状态"
           }
         }
       }

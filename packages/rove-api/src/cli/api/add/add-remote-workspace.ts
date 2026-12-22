@@ -20,7 +20,7 @@ import { daemonOf } from "../handlers/handler-helpers.ts"
 import { ApiError, type VerbContext, helpStep } from "../verbs/types.ts"
 import { openDirSession, startDirSession } from "./add-dir-session.ts"
 
-const LOCAL_ONLY = ["count", "agents", "fork", "workspace", "isolate-in", "worktree-only", "tier"]
+const LOCAL_ONLY = ["count", "agents", "fork", "workspace", "isolate-in", "worktree-only"]
 const NEW_WORKTREE_FLAGS = ["branch", "base-branch", "clone", "allow-fork"]
 
 export function checkAddOnMachine(ctx: VerbContext): void {

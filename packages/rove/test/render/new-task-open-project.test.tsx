@@ -64,7 +64,6 @@ function stopsTo(target: Field, opts: { intentVisible?: boolean; extrasVisible?:
       extrasVisible: opts.extrasVisible ?? false,
       effortVisible: true,
       modelVisible: true,
-      tierVisible: false,
     })
     if (field === target) return i
   }
@@ -81,7 +80,6 @@ function stopsFromTo(
       intentVisible: opts.intentVisible ?? false,
       effortVisible: true,
       modelVisible: true,
-      tierVisible: false,
     })
   let field: Field = from
   for (let i = 1; i <= 24; i++) {

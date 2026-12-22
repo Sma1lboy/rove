@@ -15,7 +15,6 @@ import {
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { FINISHED_ALERTS_KEY } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 import { RELEASE_CHANNELS, type ReleaseChannel } from "@sma1lboy/rove-core/release-channels.ts"
-import { AUTO_STATUS_KEY } from "@sma1lboy/rove-core/state/prefs/auto-status.ts"
 import {
   COLORBLIND_KEY,
   type ColorblindMode,
@@ -162,9 +161,6 @@ function appearanceAndChromePrefs(kv: KVContext) {
   function remoteProjectsEnabled(): boolean {
     return kv.get("experimental.remoteProjects", false) === true
   }
-  function autoStatusOn(): boolean {
-    return kv.get(AUTO_STATUS_KEY, false) === true
-  }
   function dispatcherOn(): boolean {
     return kv.get(DISPATCHER_KEY, false) === true
   }
@@ -201,8 +197,6 @@ function appearanceAndChromePrefs(kv: KVContext) {
       kv.set(USAGE_SHOW_KEY, USAGE_SHOWS[(USAGE_SHOWS.indexOf(usageShow()) + 1) % USAGE_SHOWS.length]),
     remoteProjectsEnabled,
     toggleRemoteProjects: () => kv.set("experimental.remoteProjects", !remoteProjectsEnabled()),
-    autoStatusOn,
-    toggleAutoStatus: () => kv.set(AUTO_STATUS_KEY, !autoStatusOn()),
     dispatcherOn,
     toggleDispatcher: () => kv.set(DISPATCHER_KEY, !dispatcherOn()),
     railFoldStyle,

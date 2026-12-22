@@ -130,10 +130,6 @@ export const ENG_UPTODATE = "text-meta leading-[inherit] text-success"
 export const LINE_ROW = "flex items-center gap-3 py-2.5"
 export const LINE_MAIN = "flex min-w-0 flex-1 flex-col gap-0.5"
 
-export const TIER_ROW = "flex flex-col gap-1 py-3 w-narrow:py-0"
-export const TIER_HEAD = "flex items-baseline gap-3"
-export const TIER_EDITOR = "flex flex-col gap-2.5 pt-2 w-narrow:pb-3"
-
 export const THEME_GRID = "grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2"
 export const THEME_BROWSE_PHONE = "flex min-h-11 w-full items-center gap-3 text-left"
 export const THEME_GROUP_LABEL = "m-0 pb-1.5 text-meta font-medium text-muted-foreground"

@@ -31,7 +31,6 @@ const FULL: DeepRequired<Omit<SerializedTask, "origin" | "repoId" | "hasPrompt">
   observedLanguage: "zh",
   modelEffort: "high",
   model: "opus",
-  tier: "standard",
   profile: "work",
   groupId: "01ARZ3NDEKTSV4RRFFQ69G5FAW",
   groupTitle: "Design pass",

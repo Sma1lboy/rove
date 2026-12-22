@@ -20,7 +20,6 @@ export const en = {
 
   field: {
     mode: "MODE",
-    tier: "DEPTH",
     engine: "ENGINE",
     effort: "EFFORT",
     repo: "REPO",
@@ -117,8 +116,6 @@ export const en = {
     cloneFailed: "git clone failed: {error}",
     noAdoptable: "no adoptable worktrees to import",
     repoAmbiguous: "more than one saved repo is named {name} — pick the one you mean from the list",
-    tierUnavailable:
-      "{tier} points at engine {engine}, which is not available here — retarget it in Settings → Auto routing",
   },
 }
 
@@ -144,7 +141,6 @@ export const zh: typeof en = {
 
   field: {
     mode: "模式",
-    tier: "深度",
     engine: "引擎",
     effort: "推理强度",
     repo: "仓库",
@@ -241,6 +237,5 @@ export const zh: typeof en = {
     cloneFailed: "git clone 失败：{error}",
     noAdoptable: "没有可接管的 worktree",
     repoAmbiguous: "有多个已保存仓库都叫 {name} — 请从列表中选择你要的那个",
-    tierUnavailable: "{tier} 指向的引擎 {engine} 在这台机器上不可用——去 设置 → 自动路由 重新指定",
   },
 }

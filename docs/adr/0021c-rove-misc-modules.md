@@ -5,7 +5,7 @@
 
 ## Context
 
-`packages/rove/src/` holds small domain modules outside `cli/`, `core/`, `tui/`, and `bundled-mods/` (`client/`, `connectors/`, `engine/`, `keys/`, `lib/`, `machines/`, `monitor/`, `orchestrator/`, `state/`, `tabs/`). These rules were comments in that code until ADR 0004 moved them here. Auto-routing rubric measurements live in [`docs/design/auto-routing-classifier-interface.md`](../design/auto-routing-classifier-interface.md), and terminal/workspace session rules live in [ADR 0012c](./0012c-tui-terminal-and-workspace.md).
+`packages/rove/src/` holds small domain modules outside `cli/`, `core/`, `tui/`, and `bundled-mods/` (`client/`, `connectors/`, `engine/`, `keys/`, `lib/`, `machines/`, `monitor/`, `orchestrator/`, `state/`, `tabs/`). These rules were comments in that code until ADR 0004 moved them here. Terminal/workspace session rules live in [ADR 0012c](./0012c-tui-terminal-and-workspace.md).
 
 ## Decision
 
@@ -15,12 +15,11 @@
 2. `connectors/registry.ts` is the sole place Rove names chat connector packages, loads them lazily so plain CLI commands never pay their import cost, and catches per-connector load/start failures in `startChatConnectors` so one broken connector cannot take the daemon down.
 3. `capturePaletteActions` (`keys/palette-actions.ts`) re-queries `availableActions` at invoke time and matches the originating `owner`, `id`, `key`, and `prefix` after closing the palette's modal barrier. Running a captured handler blindly would execute actions that became disabled or unmounted while the palette was open.
 
-### Engine helpers (`engine/claude-code-local/trust.ts`, `engine/proc-descendants.ts`, `engine/session-discovery.ts`, `engine/tier-rubric-source.ts`)
+### Engine helpers (`engine/claude-code-local/trust.ts`, `engine/proc-descendants.ts`, `engine/session-discovery.ts`)
 
 4. `trustClaudeWorktree` (`engine/claude-code-local/trust.ts`) merges `hasTrustDialogAccepted` via `updateSharedJsonSync` (refusing symlinked config files) and prefers a populated legacy `.config.json` over `~/.claude.json` when present. Hosted sessions cannot answer Claude's folder-trust prompt, overwriting would drop `allowedTools` and MCP settings, and Claude still prefers a non-empty legacy store even when the newer file exists.
 5. `procDescendantRows` (`engine/proc-descendants.ts`) walks `/proc/<pid>/task/<tid>/children` on Linux (falling back to `psSnapshot` when unavailable or off Linux) with a `visited` set and treats `ENOENT`/`ESRCH` (`gone`) as a vanished child rather than a failed probe. Reading only the anchor subtrees avoids forking `ps -A` every 2 s, checking every thread catches children forked by non-main threads, and `visited` bounds pid-reuse cycles; callers cannot use `descendantSnapshot` for ancestry checks outside the anchors.
 6. `engineSessionExists` and `discoverSessionId` (`engine/session-discovery.ts`) check existence through `listSessionIdsForWorktree` rather than `readHistory(id).length > 0`, returning `[]` on reader errors. Engines with paths-only readers (such as Kimi) would otherwise read as missing and respawn blank on restart.
-7. `buildTierRubric` (`engine/tier-rubric-source.ts`) extracts the rubric at build time (`packages/rove/scripts/build-tier-rubric.ts`, verified by `test/engine/tier-rubric-generated.test.ts`) from the three `docs/design/auto-routing/` files and throws on any unrecognized shape rather than degrading. The published CLI ships `src/` without `docs/`, and silent degradation would alter classifier behavior without failing the build.
 8. `rubricSections` matches `"## <tier> "` with a trailing space so a prefix cannot match a longer heading, `buildTierRubric` keeps the upstream criteria key `边界` verbatim because the model reads JSON keys as prompt text, and `slice` names its remainder `tail` instead of `rest` so `test/architecture/argv-flag-guards.test.ts` does not mistake `rest.indexOf(` for a CLI flag probe.
 
 ### Shared lib helpers (`lib/clipboard-command.ts`, `lib/failure-hint.ts`, `lib/open-external.ts`, `lib/path-glob.ts`, `lib/row-status-glyph.ts`)

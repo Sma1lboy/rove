@@ -20,7 +20,7 @@ test("a menu's shown key runs its item; other letters walk the labels", () => {
 
 test("a rare item with its own choices sits under More and reopens the menu on them", () => {
   const choices: MenuItem[] = [{ label: "Done" }]
-  const items = tuckRare([{ label: "Rename" }, { label: "Set status", rare: true, children: choices }], "More")
+  const items = tuckRare([{ label: "Rename" }, { label: "Move to", rare: true, children: choices }], "More")
   expect(items.map((item) => item.label)).toEqual(["Rename", "More"])
   menu.set({ x: 3, y: 4, items })
   menu.set(null)

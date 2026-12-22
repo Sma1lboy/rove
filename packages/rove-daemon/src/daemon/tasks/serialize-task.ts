@@ -30,7 +30,6 @@ export function serializeTask(task: DaemonTask): SerializedTask {
     prStatus: task.prStatus,
     modelEffort: task.modelEffort,
     model: task.model,
-    tier: task.tier,
     ...(task.profile ? { profile: task.profile } : {}),
     groupId: task.groupId,
     groupTitle: task.groupTitle,

@@ -14,7 +14,7 @@ rove config --path   # print the path to state.json
 | Path | Purpose | Edited by |
 |---|---|---|
 | `~/.config/rove/state.json` | Flat JSON preferences | Rove or you |
-| `~/.rove/secrets.json` | Stored API keys (never printed) | Settings → Auto routing |
+| `~/.rove/secrets.json` | Stored API keys (never printed) | Connectors → Bot endpoint |
 | `~/.rove/themes/` | User themes and [theme packages](./THEME-PACKAGES.md) | `rove theme add` or you |
 | `~/.rove/profiles/<vendor>/<name>/` | Isolated per-profile engine config directories ([Engine profiles](./ENGINES-PROFILES.md)) | Rove |
 | `~/.rove/attachments/` | Prompt and transcript attachments | Rove |

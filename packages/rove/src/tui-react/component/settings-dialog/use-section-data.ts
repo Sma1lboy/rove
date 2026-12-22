@@ -33,12 +33,11 @@ export function useAccountProbes(section: SectionId, vendors: readonly VendorId[
   const [statuses, setStatuses] = useState<readonly EngineStatus[] | null>(null)
   const key = vendors.join(",")
   useEffect(() => {
-    if (section !== "engines" && section !== "autoRouting") return
+    if (section !== "engines") return
     let cancelled = false
     void detectEngineStatuses(key ? key.split(",") : []).then(async (s) => {
       if (cancelled) return
       setStatuses(s)
-      if (section !== "engines") return
       const versioned = await withEngineVersions(s)
       if (!cancelled) setStatuses(versioned)
     })

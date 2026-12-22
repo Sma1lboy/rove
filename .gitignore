@@ -95,7 +95,6 @@ packages/rove-daemon/.cache/
 .vercel
 .env*
 
-# Python bytecode. `docs/design/auto-routing/jev-head.py` is a reference
-# implementation people run by hand; running it writes a __pycache__ beside it.
+# Python bytecode.
 __pycache__/
 *.pyc

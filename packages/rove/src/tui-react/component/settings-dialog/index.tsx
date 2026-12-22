@@ -45,8 +45,6 @@ import { SettingsSearchBar, SettingsSearchResults } from "./search-results"
 import { SettingsSectionBody } from "./section-body"
 import { SettingsSectionSidebar } from "./sections-general"
 import { useAppearanceSettings } from "./use-appearance-settings"
-import { useAutoRoutingSettings } from "./use-auto-routing-settings"
-import { useClassifierSettings } from "./use-classifier-settings"
 import { useEngineSettings } from "./use-engine-settings"
 import { useFeedbackForm } from "./use-feedback-form"
 import { useKeybindingEditor } from "./use-keybinding-editor"
@@ -125,8 +123,6 @@ export function SettingsDialog(props: SettingsDialogProps) {
     setSkillError(installSkillNow())
     integrations.reprobe()
   }
-  const autoRouting = useAutoRoutingSettings(props.kv, dialog, engines.engineList, engineStatuses)
-  const classifier = useClassifierSettings(props.kv, dialog, section === "autoRouting")
   const keyEditor = useKeybindingEditor()
   const mods = useModSettings(section, dialog)
   const marketplace = useMarketplace(section, dialog, mods)
@@ -208,8 +204,6 @@ export function SettingsDialog(props: SettingsDialogProps) {
     appearance,
     updateCheck,
     engines,
-    autoRouting,
-    classifier,
     keyEditor,
     mods,
     marketplace,
@@ -292,8 +286,6 @@ export function SettingsDialog(props: SettingsDialogProps) {
               onInstallSkill={runSkillInstall}
               permissionBypass={permissionBypass()}
               onTogglePermissionBypass={() => props.kv.set(PERMISSION_BYPASS_KEY, !permissionBypass())}
-              autoRouting={autoRouting}
-              classifier={classifier}
               mods={mods}
               marketplace={marketplace}
               keyEditor={keyEditor}

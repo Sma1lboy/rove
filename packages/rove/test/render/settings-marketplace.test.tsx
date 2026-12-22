@@ -71,7 +71,7 @@ test("Marketplace marks installed mods and reports an install it refused", async
       return await waitForFrameText(frame, outcome)
     }
 
-    await repeat(5, () => press("j"))
+    await repeat(4, () => press("j"))
     const listing = await waitForFrameText(frame, "you/rove-thing")
     expect(listing).toContain("installed")
     expect(listing).not.toContain("★12")

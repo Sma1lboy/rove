@@ -142,13 +142,6 @@ final class TasksParityTests: XCTestCase {
         expectation(for: renamed, evaluatedWith: element("taskTitle"))
         waitForExpectations(timeout: 20)
 
-        // Status
-        act("actionStatus")
-        waitFor(element("status-in_review"), "status tiles").tap()
-        shot("16-status")
-        element("statusConfirm").tap()
-        Thread.sleep(forTimeInterval: 1)
-
         // Pin
         act("actionPin")
         Thread.sleep(forTimeInterval: 1.5)

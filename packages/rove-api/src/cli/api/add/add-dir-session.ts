@@ -21,7 +21,6 @@ const NEEDS_GIT = [
   "fork",
   "count",
   "agents",
-  "tier",
   "parent",
   "no-worktree",
   "isolate-in",

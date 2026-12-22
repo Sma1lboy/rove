@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
-  statusPickerShow: vi.fn(),
   runAgainShow: vi.fn(),
   copyTextToSystemClipboard: vi.fn(),
   copyToClipboardOSC52: vi.fn(),
@@ -20,9 +19,6 @@ vi.mock("../../src/tui/lib/clipboard-copy", () => ({
   copyTextToSystemClipboard: mocks.copyTextToSystemClipboard,
 }))
 
-vi.mock("../../src/tui-react/component/status-picker-dialog", () => ({
-  StatusPickerDialog: { show: mocks.statusPickerShow },
-}))
 vi.mock("../../src/tui-react/component/run-again-dialog", () => ({ RunAgainDialog: { show: mocks.runAgainShow } }))
 vi.mock("../../src/tui-react/component/branch-picker-dialog", () => ({
   BranchPickerDialog: { show: vi.fn() },
@@ -60,11 +56,10 @@ function task(id: string, over: Partial<Task> = {}): Task {
 }
 
 function makeActions(tasks: readonly Task[]) {
-  const setStatus = vi.fn(async (_id: string, _status: string) => {})
   const taskPrompt = vi.fn(async (_id: string): Promise<string | undefined> => "print line 3\n")
   const notifyError = vi.fn()
   const actions = useWorkspaceTaskActions({
-    orchestrator: { setStatus, taskPrompt } as unknown as RemoteOrchestrator,
+    orchestrator: { taskPrompt } as unknown as RemoteOrchestrator,
     tasks: () => tasks,
     promptNewTask: async () => undefined,
     dialog: DIALOG,
@@ -78,24 +73,8 @@ function makeActions(tasks: readonly Task[]) {
     activateTask: vi.fn(async () => {}),
     forgetTaskTabs: vi.fn(),
   })
-  return { actions, setStatus, taskPrompt, notifyError }
+  return { actions, taskPrompt, notifyError }
 }
-
-describe("setStatus (workspace host)", () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-  })
-
-  test("opens the picker on the task's CURRENT status and writes the pick", async () => {
-    mocks.statusPickerShow.mockResolvedValueOnce("in_review")
-    const { actions, setStatus } = makeActions([task("a", { status: "in_progress" })])
-
-    await actions.setStatus("a")
-
-    expect(mocks.statusPickerShow).toHaveBeenCalledWith(DIALOG, { current: "in_progress" })
-    expect(setStatus).toHaveBeenCalledWith("a", "in_review")
-  })
-})
 
 describe("copyTaskField (workspace host)", () => {
   beforeEach(() => {

@@ -7,7 +7,7 @@ import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import type { ToastOptions } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 import { getSavedRepos, isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
-import { DEFAULT_TASK_VENDOR, type Task, type TaskStatus, type VendorId } from "@sma1lboy/rove-core/types/task.ts"
+import { DEFAULT_TASK_VENDOR, type Task, type VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { nextVendorWithin } from "@sma1lboy/rove-core/types/vendor.ts"
 import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
 
@@ -53,7 +53,6 @@ export interface TaskActionContext {
   readonly tasks: () => readonly Task[]
   readonly confirm: (prompt: ConfirmPrompt) => Promise<boolean>
   readonly promptText: (initial: string, opts?: TextPromptOpts) => Promise<string | undefined>
-  readonly pickStatus?: (current: TaskStatus) => Promise<TaskStatus | undefined>
   readonly pickEngine?: (opts: EnginePickOpts) => Promise<EnginePick | undefined>
   readonly pickProject?: (projects: readonly string[], ungrouped: boolean) => Promise<string | null | undefined>
   readonly copyText?: (text: string) => Promise<boolean>
@@ -149,22 +148,6 @@ export async function cycleVendorFlow(ctx: TaskActionContext, taskId: string): P
   const engines = await availableEngineIds()
   const next = nextVendorWithin(engines, task.vendor ?? DEFAULT_TASK_VENDOR)
   if (!(await applyVendorChange(ctx, taskId, next))) return
-  await ctx.reload?.()
-}
-
-export async function setStatusFlow(ctx: TaskActionContext, taskId: string): Promise<void> {
-  const task = ctx.tasks().find((t) => t.id === taskId)
-  if (!task || !ctx.orch || !ctx.pickStatus) return
-  const next = await ctx.pickStatus(task.status)
-  if (!next || next === task.status) return
-  try {
-    await ctx.orch.setStatus(taskId, next)
-  } catch (err) {
-    ctx.logger.error(`${ctx.logPrefix} task.status failed:`, err)
-    ctx.notifyError?.(t("tasks.toast.setStatusFailed", { status: task.status, error: errorMessage(err) }))
-    return
-  }
-  ctx.notifyInfo?.(t("tasks.toast.statusSet", { status: next }))
   await ctx.reload?.()
 }
 

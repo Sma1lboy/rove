@@ -177,11 +177,20 @@ export function parseFlags(
   return { flags, pretty, help }
 }
 
+const RETIRED_FLAGS: Readonly<Record<string, string>> = {
+  "add --tier":
+    "--tier was removed: name the engine yourself with --command, --model and --effort (`rove api engine-list` shows what each engine takes)",
+}
+
 export function validateAgainstSpec(verb: VerbSpec, flags: Flags): void {
   const known = new Set(verb.flags.map((f) => f.name))
   for (const key of flags.keys()) {
     if (!known.has(key)) {
-      throw new ApiError(`unknown flag --${key} for "${verb.name}"`, "BAD_FLAG", helpStep(verb.name))
+      throw new ApiError(
+        RETIRED_FLAGS[`${verb.name} --${key}`] ?? `unknown flag --${key} for "${verb.name}"`,
+        "BAD_FLAG",
+        helpStep(verb.name),
+      )
     }
   }
   for (const f of verb.flags) {

@@ -295,8 +295,7 @@ add               --repo(REQ) --clone --fork --workspace{layerfs} --workspace-on
                   --sandbox{e2b} --engine-there --allow-fork --parent --no-parent
                   --no-worktree --handoff-from --no-dispatcher --isolate-in --title
                   --branch --base-branch --base-for --worktree-name --command --effort
-                  --tier{swift|standard|deep|auto} --model --profile --count
-                  --agents <claude:2,codex:1>
+                  --model --profile --count --agents <claude:2,codex:1>
                   --status{backlog|in_progress|in_review|done|canceled|error}(backlog)
                   --pin --require-report --expect-report --activate(false) --worktree-only
                   --start --prompt|--prompt-file

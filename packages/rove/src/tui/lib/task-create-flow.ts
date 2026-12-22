@@ -13,7 +13,6 @@ export interface FirstPromptStart {
   readonly baseRef: string
   readonly modelEffort?: string
   readonly model?: string
-  readonly tier?: string
   readonly extraRepos?: readonly string[]
 }
 
@@ -102,7 +101,6 @@ async function createWorktreeAndStartEngine(
     readonly vendor: VendorId
     readonly modelEffort?: string
     readonly model?: string
-    readonly tier?: string
   },
   extraRepos: readonly string[],
 ): Promise<{ createdId?: string; engineFailed: boolean; aborted: boolean }> {
@@ -114,7 +112,6 @@ async function createWorktreeAndStartEngine(
       vendor: result.vendor,
       ...(result.modelEffort ? { modelEffort: result.modelEffort } : {}),
       ...(result.model ? { model: result.model } : {}),
-      ...(result.tier ? { tier: result.tier } : {}),
       ...(extraRepos.length > 0 ? { extraRepos: extraRepos.map((repo) => ({ repo })) } : {}),
     })
     createdId = task.id
@@ -168,7 +165,7 @@ export async function createTaskFlow(ctx: CreateTaskContext, seed?: CreateTaskSe
   const repo = addSavedRepo(result.repo).path
   const extraRepos = result.mode === "adopt" || result.mode === "open" ? [] : (result.extraRepos ?? []).map(mainRoot)
   ctx.rememberVendor(result.vendor)
-  if (result.mode !== "adopt" && result.mode !== "open" && !result.tier) {
+  if (result.mode !== "adopt" && result.mode !== "open") {
     ctx.rememberPick?.(result.vendor, { model: result.model, modelEffort: result.modelEffort })
   }
   ctx.onRepoSaved?.()
@@ -196,7 +193,6 @@ export async function createTaskFlow(ctx: CreateTaskContext, seed?: CreateTaskSe
       baseRef: result.baseRef,
       ...(result.modelEffort ? { modelEffort: result.modelEffort } : {}),
       ...(result.model ? { model: result.model } : {}),
-      ...(result.tier ? { tier: result.tier } : {}),
       ...(extraRepos.length > 0 ? { extraRepos } : {}),
     })
     return

@@ -5112,57 +5112,6 @@
       }
     ]
   },
-  "autoRouting.get": {
-    "configured": true,
-    "tiers": [
-      {
-        "tier": "swift",
-        "engine": "claude",
-        "engineName": "Claude",
-        "model": "sonnet",
-        "effort": "low",
-        "block": null
-      },
-      {
-        "tier": "standard",
-        "engine": "claude",
-        "engineName": "Claude",
-        "model": "opus",
-        "effort": "medium",
-        "block": null
-      },
-      {
-        "tier": "deep",
-        "engine": "codex",
-        "engineName": "Codex",
-        "model": null,
-        "effort": "high",
-        "block": null
-      }
-    ],
-    "engines": [
-      {
-        "id": "claude",
-        "name": "Claude",
-        "effortLevels": ["low", "medium", "high"],
-        "takesModel": true
-      },
-      {
-        "id": "codex",
-        "name": "Codex",
-        "effortLevels": ["low", "medium", "high"],
-        "takesModel": true
-      }
-    ],
-    "classifier": {
-      "mode": "jev",
-      "endpointHost": "api.example.com",
-      "canCustom": true,
-      "threshold": 0.6,
-      "keyConfigured": true,
-      "keySource": "file"
-    }
-  },
   "inbox.status": {
     "address": {
       "url": "https://inbox.example.com/in/demo",

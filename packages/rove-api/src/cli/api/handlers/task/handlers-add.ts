@@ -16,8 +16,6 @@ import {
   launchedEngine,
   modelFor,
   profileFor,
-  tierFields,
-  withTierNote,
 } from "../../add/add-engine-fields.ts"
 import { addParallel } from "../../add/add-parallel.ts"
 import { type Placement, parentFlags, placeAdd, placedRequest, resolveAddParent } from "../../add/add-parent.ts"
@@ -143,7 +141,7 @@ async function typedEngineFields(ctx: VerbContext, repo: string): Promise<Engine
 const deliveryTarget = (task: SerializedTask, newTask = false): PromptTarget =>
   promptTargetOf(task, { multiRepo: Boolean(task.extraRepos?.length || task.sharesWorkspaceOf), newTask })
 
-const CREATE_ONLY_ENGINE_FLAGS = ["effort", "model", "tier", "profile"] as const
+const CREATE_ONLY_ENGINE_FLAGS = ["effort", "model", "profile"] as const
 
 async function parentOwnConversation(
   ctx: VerbContext,
@@ -175,24 +173,16 @@ async function buildAddPayload(
 ): Promise<{
   payload: Record<string, unknown>
   title: string
-  tierNote: Record<string, string>
   warned: { readonly warnings?: readonly string[] }
 }> {
   const { args } = ctx
-  const picked = await tierFields(ctx, prompt)
-  const fields: EngineFields = picked.fields
-    ? {
-        ...picked.fields,
-        profile: profileFor(ctx, picked.fields.choice.vendor ? [picked.fields.choice.vendor] : []),
-      }
-    : await typedEngineFields(ctx, repo)
-  const tierNote: Record<string, string> = picked.note ? { tierAuto: picked.note } : {}
+  const fields = await typedEngineFields(ctx, repo)
   const warnings = foreignModelWarnings([fields.choice.vendor ?? DEFAULT_VENDOR], fields.model)
   const warned = warnings.length > 0 ? { warnings } : {}
   const payload: Record<string, unknown> = {
     repo,
     ...(replies ? await dispatcherEnvPayload(daemon) : {}),
-    ...enginePayload(fields.choice, fields.effort, fields.model, fields.tier, fields.profile),
+    ...enginePayload(fields.choice, fields.effort, fields.model, fields.profile),
   }
   const fork = args.str("fork")
   const title = args.str("title") || (prompt && !fork ? deriveTitleFromPrompt(prompt) : "")
@@ -211,7 +201,7 @@ async function buildAddPayload(
   if (repoSet.extraRepos.length > 0) payload.extraRepos = repoSet.extraRepos
   const worktreeName = args.str("worktree-name")
   if (worktreeName) payload.worktreeName = worktreeName
-  return { payload, title, tierNote, warned }
+  return { payload, title, warned }
 }
 
 async function finishUnpromptedAdd(
@@ -306,7 +296,7 @@ async function addOne(
       ? [await handoffBrief(ctx, parent, handoffFrom, "add"), typed].filter(Boolean).join("\n\n")
       : typed
   const replies = args.bool("no-dispatcher") !== true
-  const { payload, title, tierNote, warned } = await buildAddPayload(ctx, daemon, repo, repoSet, prompt, replies)
+  const { payload, title, warned } = await buildAddPayload(ctx, daemon, repo, repoSet, prompt, replies)
 
   const own = await parentOwnConversation(ctx, placement, parent, title)
   const request = placedRequest(placement, payload)
@@ -332,8 +322,8 @@ async function addOne(
 
   const brief = replies ? await withPeerProvenance(daemon, taskId, prompt) : prompt
   const target = own ? { ...deliveryTarget(task), firstConversation: true } : deliveryTarget(task, true)
-  const delivered = await withTierNote(tierNote, () => deliverArmed(ctx, daemon, taskId, target, brief)).catch(
-    (err: unknown) => handleDeliveryFailure(daemon, ctx, placement, taskId, own, replies, prompt, err),
+  const delivered = await deliverArmed(ctx, daemon, taskId, target, brief).catch((err: unknown) =>
+    handleDeliveryFailure(daemon, ctx, placement, taskId, own, replies, prompt, err),
   )
   if (!delivered.delivered) {
     throw new ApiError(
@@ -343,7 +333,6 @@ async function addOne(
         taskId,
         engine: launchedEngine(task),
         ...placed,
-        ...tierNote,
         ...warned,
       },
     )
@@ -365,7 +354,6 @@ async function addOne(
     ...(delivered.promptEcho ? { promptEcho: delivered.promptEcho } : {}),
     ...(delivered.reason ? { reason: delivered.reason } : {}),
     ...(promptPersisted ? {} : { promptPersisted: false }),
-    ...tierNote,
     ...warned,
   }
 }

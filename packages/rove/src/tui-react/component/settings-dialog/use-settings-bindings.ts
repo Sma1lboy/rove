@@ -16,8 +16,6 @@ import { pageCloseBindings, useBindings } from "../../lib/keymap"
 import type { DialogContext } from "../../ui/dialog"
 import { confirmResetState, confirmRestartDaemon, reloadSettingsStatus } from "./actions"
 import type { useAppearanceSettings } from "./use-appearance-settings"
-import type { useAutoRoutingSettings } from "./use-auto-routing-settings"
-import type { useClassifierSettings } from "./use-classifier-settings"
 import type { useEngineSettings } from "./use-engine-settings"
 import type { useFeedbackForm } from "./use-feedback-form"
 import type { useKeybindingEditor } from "./use-keybinding-editor"
@@ -46,8 +44,6 @@ export interface SettingsDialogBindingsArgs {
   readonly appearance: ReturnType<typeof useAppearanceSettings>
   readonly updateCheck: ReturnType<typeof useUpdateCheck>
   readonly engines: ReturnType<typeof useEngineSettings>
-  readonly autoRouting: ReturnType<typeof useAutoRoutingSettings>
-  readonly classifier: ReturnType<typeof useClassifierSettings>
   readonly keyEditor: ReturnType<typeof useKeybindingEditor>
   readonly mods: ReturnType<typeof useModSettings>
   readonly marketplace: ReturnType<typeof useMarketplace>
@@ -66,7 +62,7 @@ export interface SettingsDialogBindingsArgs {
 function buildRowActivators(args: SettingsDialogBindingsArgs): {
   [K in SettingsRow["kind"]]: (row: Extract<SettingsRow, { kind: K }>) => void
 } {
-  const { kv, dialog, renderer, prefs, appearance, updateCheck, engines, autoRouting, classifier, keyEditor } = args
+  const { kv, dialog, renderer, prefs, appearance, updateCheck, engines, keyEditor } = args
   return {
     appearance: (row) => appearance.open(row.setting),
     language: (row) => args.selectLanguage(row.locale),
@@ -95,11 +91,6 @@ function buildRowActivators(args: SettingsDialogBindingsArgs): {
     engineHooksUninstall: () => void args.runHookUninstall(),
     engineSkillInstall: () => args.runSkillInstall(),
     enginePermissionBypass: () => kv.set(PERMISSION_BYPASS_KEY, !args.permissionBypass()),
-    autoRoutingTier: (row) => void autoRouting.edit(row.tier),
-    autoRoutingClassifier: () => classifier.cycle(),
-    autoRoutingClassifierEndpoint: () => void classifier.editEndpoint(),
-    autoRoutingClassifierThreshold: () => void classifier.editThreshold(),
-    autoRoutingClassifierKey: () => void classifier.editKey(),
     keybinding: (row) => keyEditor.record(row.bindingId),
     modToggle: (row) => args.mods.toggle(row.modId),
     modSetting: (row) => void args.mods.editSetting(row.modId, row.key),
@@ -111,7 +102,6 @@ function buildRowActivators(args: SettingsDialogBindingsArgs): {
     devRestartDaemon: () => void confirmRestartDaemon(dialog, args.orchestrator, renderer),
     devReloadSettings: () => args.setReloadStatus(reloadSettingsStatus(kv)),
     devRemoteProjects: () => prefs.toggleRemoteProjects(),
-    devAutoStatus: () => prefs.toggleAutoStatus(),
     devDispatcher: () => prefs.toggleDispatcher(),
   }
 }

@@ -5,7 +5,6 @@ import type { SectionId } from "@sma1lboy/rove-client/settings/model.ts"
 import type { LocaleId } from "@sma1lboy/rove-core/i18n/catalog.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { SectionCursorProps } from "./rows"
-import { AutoRoutingSettingsSection } from "./sections-auto-routing"
 import { EngineSettingsSection } from "./sections-engines"
 import { GeneralSettingsSection } from "./sections-general"
 import { KeybindingsSettingsSection } from "./sections-keybindings"
@@ -13,8 +12,6 @@ import { MarketplaceSettingsSection } from "./sections-marketplace"
 import { DevSettingsSection, FeedbackSettingsSection } from "./sections-misc"
 import { ModSettingsSection } from "./sections-mods"
 import type { AppearanceSettings } from "./use-appearance-settings"
-import type { AutoRoutingSettings } from "./use-auto-routing-settings"
-import type { ClassifierSettings } from "./use-classifier-settings"
 import type { useEngineSettings } from "./use-engine-settings"
 import type { useFeedbackForm } from "./use-feedback-form"
 import type { KeybindingEditor } from "./use-keybinding-editor"
@@ -46,8 +43,6 @@ export type SettingsSectionBodyProps = SectionCursorProps & {
   onInstallSkill: () => void
   permissionBypass: boolean
   onTogglePermissionBypass: () => void
-  autoRouting: AutoRoutingSettings
-  classifier: ClassifierSettings
   mods: ModSettings
   marketplace: MarketplaceSection
   keyEditor: KeybindingEditor
@@ -109,10 +104,6 @@ export function SettingsSectionBody(props: SettingsSectionBodyProps) {
           permissionBypass={props.permissionBypass}
           onTogglePermissionBypass={props.onTogglePermissionBypass}
         />
-      )
-    case "autoRouting":
-      return (
-        <AutoRoutingSettingsSection {...cursorProps} autoRouting={props.autoRouting} classifier={props.classifier} />
       )
     case "mods":
       return (

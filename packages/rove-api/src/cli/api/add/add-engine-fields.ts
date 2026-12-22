@@ -1,22 +1,11 @@
 import { protocolSpec, resolveCommandProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
-import { classifyTier, readClassifierConfig } from "@sma1lboy/rove-core/engine/routing/auto-routing-classifier.ts"
-import {
-  type AutoRoutingTier,
-  type TierTarget,
-  describeTierBlock,
-  isAutoRoutingTier,
-  readAutoRoutingTable,
-  tierBlock,
-} from "@sma1lboy/rove-core/engine/routing/auto-routing.ts"
-import { detectEngineStatus } from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
 import { DEFAULT_VENDOR, type VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import {
   assertEngineAcceptsEffort,
   assertEngineAcceptsModel,
   assertEngineAcceptsProfile,
-  engineListIds,
 } from "../handlers/session/handlers-engines.ts"
-import { ApiError, type VerbContext, helpStep } from "../verbs/types.ts"
+import type { VerbContext } from "../verbs/types.ts"
 
 export interface EngineChoice {
   readonly command?: string
@@ -34,7 +23,6 @@ export function enginePayload(
   choice: EngineChoice,
   effort?: string,
   model?: string,
-  tier?: string,
   profile?: string,
 ): Record<string, string> {
   return {
@@ -42,7 +30,6 @@ export function enginePayload(
     ...(choice.vendor ? { vendor: choice.vendor } : {}),
     ...(effort ? { effort } : {}),
     ...(model ? { model } : {}),
-    ...(tier ? { tier } : {}),
     ...(profile ? { profile } : {}),
   }
 }
@@ -51,108 +38,7 @@ export interface EngineFields {
   readonly choice: EngineChoice
   readonly effort?: string
   readonly model?: string
-  readonly tier?: string
   readonly profile?: string
-}
-
-export interface TierOutcome {
-  readonly fields?: EngineFields
-  readonly note?: string
-}
-
-async function autoTier(prompt: string | undefined): Promise<{ tier?: AutoRoutingTier; note: string }> {
-  if (!prompt?.trim()) {
-    throw new ApiError(
-      "--tier auto classifies the first message — pass --prompt/--prompt-file, or name a tier explicitly",
-      "BAD_FLAG",
-      helpStep("add"),
-    )
-  }
-  const outcome = await classifyTier(prompt, readClassifierConfig())
-  if (outcome.kind === "picked") {
-    const { tier, confidence } = outcome.verdict
-    return { tier, note: `auto → ${tier} (confidence ${confidence.toFixed(2)})` }
-  }
-  const detail = outcome.detail ? `: ${outcome.detail}` : ""
-  return { note: `auto → no tier (${outcome.reason}${detail})` }
-}
-
-export async function tierFields(ctx: VerbContext, prompt?: string): Promise<TierOutcome> {
-  const requested = ctx.args.str("tier")?.trim()
-  if (!requested) return {}
-  if (requested !== "auto" && !isAutoRoutingTier(requested)) {
-    throw new ApiError(
-      `--tier must be one of swift, standard, deep, auto (got ${JSON.stringify(requested)})`,
-      "BAD_FLAG",
-      helpStep("add"),
-    )
-  }
-  for (const flag of ["command", "model", "effort", "agents"] as const) {
-    if (ctx.args.str(flag)) {
-      throw new ApiError(
-        `--${flag} conflicts with --tier, which already fills the engine, model and effort from the auto-routing table — pass one or the other`,
-        "CONFLICTING_FLAGS",
-        helpStep("add"),
-      )
-    }
-  }
-  const table = readAutoRoutingTable()
-  if (!table) {
-    if (requested === "auto") return { note: "auto → no tier (auto routing is not configured)" }
-    throw new ApiError(
-      "auto routing is not configured — a tier has no engine (autoRouting.<tier>.engine in state.json); set it in Settings → Auto routing",
-      "TIER_UNAVAILABLE",
-      helpStep("add"),
-    )
-  }
-  let tier: AutoRoutingTier
-  let note: string | undefined
-  if (requested === "auto") {
-    const picked = await autoTier(prompt)
-    note = picked.note
-    if (!picked.tier) return { note }
-    tier = picked.tier
-  } else {
-    tier = requested
-  }
-  const target: TierTarget = table[tier]
-  const status = await detectEngineStatus(target.engine)
-  const block = tierBlock(target, {
-    engineIds: new Set(await engineListIds()),
-    binaryFound: () => status.binary.found,
-    accountKind: () => status.account?.kind ?? null,
-  })
-  if (block) {
-    if (requested === "auto") return { note: `${note} — unusable: ${describeTierBlock(block)}` }
-    throw new ApiError(`tier ${tier} cannot start: ${describeTierBlock(block)}`, "TIER_UNAVAILABLE", {
-      tier,
-      block,
-      hint: "Retarget the tier in Settings → Auto routing, or pass --command/--model/--effort by hand.",
-      nextCommandArgs: ["api", "engine-list"],
-    })
-  }
-  const vendor = resolveCommandProtocol(target.engine)
-  try {
-    if (target.model) assertEngineAcceptsModel(vendor, target.model, ["api", "engine-list"])
-    if (target.effort) assertEngineAcceptsEffort(vendor, target.effort, ["api", "engine-list"])
-  } catch (err) {
-    if (requested !== "auto") throw err
-    return { note: `${note} — unusable: ${err instanceof Error ? err.message : String(err)}` }
-  }
-  return {
-    fields: { choice: { command: target.engine, vendor }, effort: target.effort, model: target.model, tier },
-    ...(note ? { note } : {}),
-  }
-}
-
-export async function withTierNote<T>(note: Record<string, string>, body: () => Promise<T>): Promise<T> {
-  if (Object.keys(note).length === 0) return body()
-  try {
-    return await body()
-  } catch (err) {
-    if (!(err instanceof ApiError)) throw err
-    throw new ApiError(err.message, err.code, { ...err.data, ...note })
-  }
 }
 
 export function modelFor(ctx: VerbContext, engines: readonly VendorId[]): string | undefined {

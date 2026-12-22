@@ -4,7 +4,7 @@ import { hasDesktopBrowser } from "../browser/desktop-browser.ts"
 import { t } from "../i18n/index.ts"
 import { actionDesc, categoryName } from "../keys/keymap-text.ts"
 import { hasIosWidgets } from "../widgets/widget-feed.ts"
-import { ts, tt } from "./settings-copy.ts"
+import { ts } from "./settings-copy.ts"
 import { sectionLabel } from "./settings-label.ts"
 import type { SettingsSection } from "./settings-sections.ts"
 
@@ -335,34 +335,8 @@ function keysAndEngineSettings(engines: readonly SearchEngineItem[]): WebSetting
   ]
 }
 
-function routingAndVoiceSettings(): WebSettingHit[] {
-  const gRoutingCls = ts("autoRouting.classifierTitle")
-  const gRoutingConn = t("prefs.classifierConnection")
+function voiceSettings(): WebSettingHit[] {
   return [
-    ...(["swift", "standard", "deep"] as const).map((tier) =>
-      item("autoRouting", `autoRouting.tier.${tier}`, tt(`tier.${tier}`), {
-        groupLabel: ts("sections.autoRouting"),
-        hint: tt(`tierDesc.${tier}`),
-        keywords: ["auto routing", "tier", "model", "effort", tier, "自动路由", "档位"],
-      }),
-    ),
-    item("autoRouting", "autoRouting.classifier", ts("autoRouting.classifierLabel"), {
-      groupLabel: gRoutingCls,
-      hint: ts("autoRouting.classifierHint"),
-      keywords: ["classifier", "jev", "custom", "auto routing", "分类器"],
-    }),
-    item("autoRouting", "autoRouting.endpoint", ts("autoRouting.endpointLabel"), {
-      groupLabel: gRoutingConn,
-      keywords: ["endpoint", "url", "classifier", "端点"],
-    }),
-    item("autoRouting", "autoRouting.threshold", ts("autoRouting.thresholdLabel"), {
-      groupLabel: gRoutingConn,
-      keywords: ["threshold", "confidence", "classifier", "阈值"],
-    }),
-    item("autoRouting", "autoRouting.key", ts("autoRouting.keyLabel"), {
-      groupLabel: gRoutingConn,
-      keywords: ["api key", "secret", "classifier", "密钥"],
-    }),
     item("voice", "voice.dictation", t("voice.setup.dictation"), {
       hint: t("settings.pages.voice"),
       keywords: ["voice", "dictation", "speech", "microphone", "whisper", "transcribe", "asr", "语音", "口述"],
@@ -430,11 +404,6 @@ function aboutAndDevSettings(): WebSettingHit[] {
       hint: ts("dev.remoteHint"),
       keywords: ["remote", "ssh", "experimental", "dev", "远程项目"],
     }),
-    item("dev", "dev.autoStatus", ts("dev.autoStatus"), {
-      groupLabel: gDevExp,
-      hint: ts("dev.autoStatusHint"),
-      keywords: ["auto status", "in_progress", "in_review", "experimental", "dev", "自动状态"],
-    }),
     item("dev", "dev.dispatcher", ts("dev.dispatcher"), {
       groupLabel: gDevExp,
       hint: ts("dev.dispatcherHint"),
@@ -457,7 +426,7 @@ export function buildWebSettingsCatalog(engines: readonly SearchEngineItem[] = [
     ...appearanceSettings(),
     ...browserAndNotificationSettings(),
     ...keysAndEngineSettings(engines),
-    ...routingAndVoiceSettings(),
+    ...voiceSettings(),
     ...aboutAndDevSettings(),
   ]
 }

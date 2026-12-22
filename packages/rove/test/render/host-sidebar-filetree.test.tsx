@@ -46,7 +46,6 @@ function sidebarProps(over: Partial<HostSidebarProps> = {}): HostSidebarProps {
     isNotificationsMuted: () => false,
     onToggleMuteRequest: NOOP,
     onArchiveRequest: NOOP,
-    onSetStatusRequest: NOOP,
     onMoveToProjectRequest: NOOP,
     onCopyRequest: NOOP,
     onOpenEditorRequest: NOOP,

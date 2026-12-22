@@ -33,13 +33,7 @@ Models pass verbatim in each engine's spelling (Claude alias or id, Codex slug, 
 
 Set a model with `rove api add --model MODEL`, **Change engine** / New session, or `rove api update --task-id ID --model MODEL`. Engines with no model flag reject `--model` up front (`BAD_MODEL`). Switching a session to a different engine clears its pinned model and effort.
 
-The TUI New session page remembers the model and effort you last started each engine with and opens on them, also when you switch engines on the page. Clear the model and pick no effort to go back to the engine defaults. Starting by depth leaves the remembered pick alone.
-
-## Auto routing
-
-Start a session by depth (`swift`, `standard`, `deep`) instead of picking engine, model, and effort manually. Configure tiers in Settings → **Auto routing** (`autoRouting.<tier>.*` in [Configuration](CONFIGURATION.md)). Invalid or logged-out tiers fail early with `TIER_UNAVAILABLE`.
-
-Pass `--tier auto` to classify depth from your prompt (off until configured in Settings).
+The TUI New session page remembers the model and effort you last started each engine with and opens on them, also when you switch engines on the page. Clear the model and pick no effort to go back to the engine defaults.
 
 ## Workspace trust
 

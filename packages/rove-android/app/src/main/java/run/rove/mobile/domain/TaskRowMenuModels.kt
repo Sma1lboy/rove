@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable data class OpenedTab(val tabId: String, val taskId: String? = null)
 
-enum class RowMenuItem { NewConversation, NewShell, Rename, Pin, Unpin, SetStatus, FixChecks, Land, Copy, MoveToProject, ChangeEngine, SyncBase, RenameBranch, Archive, Unarchive, Remove }
+enum class RowMenuItem { NewConversation, NewShell, Rename, Pin, Unpin, FixChecks, Land, Copy, MoveToProject, ChangeEngine, SyncBase, RenameBranch, Archive, Unarchive, Remove }
 
 /** The projects a header's `project.move` lands it beside: this machine's, in list order; null where that move is dead. */
 data class ProjectMoves(val top: String?, val above: String?, val below: String?) {
@@ -29,15 +29,12 @@ sealed interface SyncRefusal {
 }
 
 object TaskRowMenuLogic {
-    val STATUSES = listOf("backlog", "in_progress", "in_review", "done", "canceled", "error")
-
     /** A project's main row cannot be pinned or removed here; archiving it hides the project until it is unarchived or opened again. */
     fun items(row: TaskRow): List<RowMenuItem> = buildList {
         add(RowMenuItem.NewConversation)
         add(RowMenuItem.NewShell)
         add(RowMenuItem.Rename)
         if (row.kind != "main") add(if (row.pinned) RowMenuItem.Unpin else RowMenuItem.Pin)
-        add(RowMenuItem.SetStatus)
         if (row.pr?.checkState == "failing") add(RowMenuItem.FixChecks)
         if (row.kind == "task" && row.branch.isNotEmpty()) add(RowMenuItem.Land)
         add(RowMenuItem.Copy)

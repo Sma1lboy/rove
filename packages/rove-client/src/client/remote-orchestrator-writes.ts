@@ -41,7 +41,6 @@ export async function createTaskOp(
     vendor?: VendorId
     modelEffort?: string
     model?: string
-    tier?: string
     profile?: string
     groupId?: string
     forkFrom?: string

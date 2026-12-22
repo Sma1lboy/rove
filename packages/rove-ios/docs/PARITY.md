@@ -30,7 +30,6 @@
 | T16 | 重新排序（`shift+m`，任务/项目） | 已有 | 任务行 `…` → move up / down / to top；项目标题 `···` → 项目上移 / 下移 / 到顶（移动该项目的 main 任务，和 TUI 一样，default 排序下生效）（`task.move`） |
 | T16b | 重新排序 tab（同一任务内） | 缺失 | tab 顺序只存在 TUI 的 state.json 里，daemon 没有移动 tab 的接口；bridge 直接写 state.json 会被已连接的 TUI 覆盖（kv 只在启动时读一次）。已提需（rove issue #121） |
 | T17 | 删除：按类型区分（忘掉项目 / 只删目录任务记录 / 删任务+worktree，脏 worktree 二次确认） | 已有 | 菜单 → delete：main 行 `project.forget`，dir 行只删记录，其余 `task.delete`；脏 worktree 被拒后第二次红色确认再 `force` |
-| T18 | 设置状态（右键 Set status，六种） | 已有 | 菜单 → set status…（`task.setStatus`，六种标签） |
 | T19 | 复制分支名 / 复制路径 | 已有 | 菜单 → copy branch / copy path（路径来自 `task.get`） |
 | T20 | Run again：用原 brief 新建一个任务 | 已有 | 菜单 → run again（`task.get` 取原 prompt → `task.spawn`）；没存 prompt 时置灰 |
 | T21 | Land into base branch（merge / squash） | 已有 | 详情页 `land`，确认后选策略 |

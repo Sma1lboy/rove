@@ -57,7 +57,6 @@ function stopsTo(target: Field, extrasVisible = false): number {
       extrasVisible,
       effortVisible: true,
       modelVisible: true,
-      tierVisible: false,
     })
     if (field === target) return i
   }

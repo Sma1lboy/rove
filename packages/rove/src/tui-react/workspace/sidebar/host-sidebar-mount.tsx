@@ -106,7 +106,6 @@ export function HostSidebarMount(props: HostSidebarMountProps) {
       onPinRequest={(id) => void actions.togglePin(id)}
       isNotificationsMuted={(id) => mutedTaskIds(kv.get(MUTED_TASKS_KEY)).has(id)}
       onToggleMuteRequest={(id) => void kv.update(MUTED_TASKS_KEY, (current) => toggleMutedTask(current, id))}
-      onSetStatusRequest={(id) => void actions.setStatus(id)}
       onMoveToProjectRequest={(id) => void actions.moveToProject(id)}
       onCopyRequest={(id, field, tabId) => actions.copyTaskField(id, field, tabId)}
       onOpenEditorRequest={props.openTaskWorktree}

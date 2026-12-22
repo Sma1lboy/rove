@@ -39,7 +39,6 @@ export interface QuickTaskResult {
   readonly attempts: number
   readonly modelEffort?: string
   readonly model?: string
-  readonly tier?: string
   readonly extraRepos?: readonly string[]
 }
 
