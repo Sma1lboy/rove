@@ -1,4 +1,5 @@
 import { LINK } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { BridgeRequestError } from "../bridge.ts"
@@ -8,7 +9,6 @@ import type { AppModel } from "../model.ts"
 import { fill } from "../mods/pages-kit.ts"
 import { MarkdownView } from "../transcript/markdown-view.tsx"
 import { Pending } from "../ui/controls/stale.tsx"
-import { PLACEHOLDER_LINE } from "../ui/controls/text.ts"
 import { ArtifactNotesBar } from "./artifact-notes-bar.tsx"
 import { readArtifactScroll, writeArtifactScroll } from "./artifact-scroll.ts"
 import { type ArtifactKind, blobType, bytesOf, textOf } from "./artifact.ts"
@@ -160,7 +160,7 @@ function ArtifactBody({
   }, [load.kind, scrollKey])
 
   if (load.kind === "loading") return <Pending rows={6} className="px-3 py-2" />
-  if (load.kind === "failed") return <p className={`${PLACEHOLDER_LINE} text-error`}>{load.text}</p>
+  if (load.kind === "failed") return <ErrorLine className="mx-2.5 my-3">{load.text}</ErrorLine>
   if (kind === "md") {
     return (
       <div
