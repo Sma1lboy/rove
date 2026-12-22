@@ -324,9 +324,12 @@ export function taskOps(deps: TaskOpsDeps = realDeps): OpTable {
     "task.landPreflight": {
       kind: "read",
       destructive: false,
-      wraps: "rpc task.landPreflight",
+      wraps: "rpc task.landPreflight; verb land --dry-run for a task on another machine",
       async run(a, { api }) {
-        const res = await api.rpc<{ result: unknown }>("task.landPreflight", { taskId: taskId(a) })
+        const id = taskId(a)
+        if (api.machineOf?.(id) !== undefined)
+          return api.verb<unknown>("land", [flag("task-id", id), flag("dry-run", "true")])
+        const res = await api.rpc<{ result: unknown }>("task.landPreflight", { taskId: id })
         return res.result
       },
     },

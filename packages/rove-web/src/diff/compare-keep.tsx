@@ -3,6 +3,7 @@ import type { ComponentProps } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
+import { everyRow } from "../lib/every-row.ts"
 import { subtree } from "../lib/optimistic.ts"
 import { requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
@@ -29,7 +30,7 @@ const leftNames = (left: readonly Left[]): string =>
   left.map(({ row, reason }) => t("compare.leftItem", { name: attemptName(row), reason })).join("\n")
 
 async function archivePlan(model: AppModel, others: readonly TaskRow[]) {
-  const rows = model.tasks.get()?.tasks ?? []
+  const rows = everyRow(model)
   const reach = (row: TaskRow) => {
     const ids = subtree(rows, row.id)
     return [row, ...rows.filter((task) => task.id !== row.id && ids.has(task.id))]
@@ -57,8 +58,7 @@ async function archiveAttempts(model: AppModel, rows: readonly TaskRow[], force:
   const left: Left[] = []
   let count = 0
   for (const row of rows) {
-    const listed = model.tasks.get()
-    if (listed && !listed.tasks.some((task) => task.id === row.id)) continue
+    if (model.tasks.get() && !everyRow(model).some((task) => task.id === row.id)) continue
     try {
       if ((await archivePlan(model, [row])).targets.length === 0) throw new Error(t("compare.leftSandbox"))
       await model.act("task.archive", {
@@ -156,8 +156,8 @@ export async function landAttempt(
   round: readonly TaskRow[],
   onLanded?: () => void,
 ): Promise<void> {
-  const plan = await planOthers(model, winner, round)
-  if (!plan) return
+  const plan = winner.machine ? null : await planOthers(model, winner, round)
+  if (!plan && !winner.machine) return
   let uncommitted = 0
   try {
     const diff = await model.client.request<DiffReply>("diff.files", { taskId: winner.id })
@@ -165,6 +165,15 @@ export async function landAttempt(
   } catch (err) {
     toast(errorText(err), "error")
     return
+  }
+  if (!plan) {
+    const others = round.length - 1
+    return landFlow(model, winner, onLanded, {
+      notes: [
+        ...(uncommitted > 0 ? [t("compare.publishUncommitted", { count: uncommitted })] : []),
+        ...(others > 0 ? [t("compare.publishOthers", { count: others })] : []),
+      ],
+    })
   }
   const count = plan.targets.length
   const step = archiveStep(model, plan, t("compare.leftLanded"))

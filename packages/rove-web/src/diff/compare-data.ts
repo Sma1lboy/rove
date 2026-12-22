@@ -69,6 +69,7 @@ export interface AttemptVerdict {
 
 export interface VerdictsReply {
   readonly verdicts: Readonly<Record<string, AttemptVerdict>>
+  readonly unread?: readonly string[]
 }
 
 export function verdictCue(rows: readonly TaskRow[], round: readonly TaskRow[]): string {

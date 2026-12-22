@@ -2,6 +2,7 @@ import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
+import { everyRow } from "../lib/every-row.ts"
 import { subtree } from "../lib/optimistic.ts"
 import type { AppModel } from "../model.ts"
 import { sandboxRows } from "../sessions/task-flows.tsx"
@@ -28,7 +29,7 @@ export function archiveRisk(task: TaskRow) {
 }
 
 export function archivePlan(model: AppModel, picked: ReadonlySet<string>) {
-  const tasks = [...(model.tasks.get()?.tasks ?? []), ...model.remote.get()]
+  const tasks = everyRow(model)
   const owners = new Set(sandboxRows(model).map((row) => row.sandboxOwner ?? ""))
   const blocked = new Map<string, string>()
   for (const task of tasks) {

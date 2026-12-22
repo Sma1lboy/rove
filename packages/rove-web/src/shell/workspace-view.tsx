@@ -54,6 +54,7 @@ import { tpPaneCardClass } from "../ui/pages/theme-package.ts"
 import {
   CHAT_MAIN,
   HEAD_FLOAT,
+  HEAD_ROW,
   PANE,
   PANE_COVER,
   PHONE_BOT_MAIN,
@@ -316,13 +317,15 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
           />
         </div>
       )}
-      {task && !phoneBot && (
-        <div className={chatOn || !narrow ? HEAD_FLOAT : "contents"}>
-          <TabStrip model={model} task={task} tabs={tabs} narrow={narrow} />
-        </div>
-      )}
-      {task && !task.groupId && <StackStrip model={model} taskId={task.id} />}
-      {task?.groupId && <AttemptsStrip model={model} taskId={task.id} groupId={task.groupId} />}
+      <div className={chatOn || !narrow ? HEAD_ROW : "contents"}>
+        {task && !phoneBot && (
+          <div className={chatOn || !narrow ? HEAD_FLOAT : "contents"}>
+            <TabStrip model={model} task={task} tabs={tabs} narrow={narrow} />
+          </div>
+        )}
+        {task && !task.groupId && <StackStrip model={model} taskId={task.id} />}
+        {task?.groupId && <AttemptsStrip model={model} taskId={task.id} groupId={task.groupId} />}
+      </div>
       {withBody(
         <div className={PANE} style={taskInk ? ({ "--task-ink": taskInk } as CSSProperties) : undefined}>
           {task && <DitherWave key={task.id} id={task.id} createdAt={task.createdAt} />}

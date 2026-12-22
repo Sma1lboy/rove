@@ -8,6 +8,7 @@ import { useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
 import { t, useLocale } from "../i18n/index.ts"
+import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { matchesSession, sessionRows } from "../sessions/sessions-data.ts"
 import { archiveFlow } from "../sessions/task-flows.tsx"
@@ -46,7 +47,7 @@ export function ArchiveButton({
           const ids = new Set(picked)
           void archiveMany(
             model,
-            [...(model.tasks.get()?.tasks ?? []), ...model.remote.get()].filter((task) => ids.has(task.id)),
+            everyRow(model).filter((task) => ids.has(task.id)),
           )
         }}
       >
