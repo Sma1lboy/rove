@@ -1,7 +1,7 @@
 import { relativeAge } from "@sma1lboy/rove-core/lib/pure/display/relative-time.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ACTIONS, DIALOG_BODY, INPUT, TEXTAREA } from "@sma1lboy/rove-ui/dialog-recipes.ts"
-import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import { askingToDiscard, errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { useGrow } from "@sma1lboy/rove-ui/grow.ts"
 import { Legend } from "@sma1lboy/rove-ui/legend.tsx"
@@ -163,6 +163,7 @@ export function IssueDrawer(props: {
   latest.current = { commit, saveOnly }
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
+      if (askingToDiscard()) return
       const act =
         e.key === "Enter" && (e.ctrlKey || e.metaKey)
           ? latest.current.commit
@@ -206,6 +207,16 @@ export function IssueDrawer(props: {
     if (files.length > 0) void attach(files)
   }
 
+  const failed = error && (
+    <>
+      <ErrorLine>{error}</ErrorLine>
+      {!create && (
+        <Button className="self-start" disabled={busy} onClick={() => leave({ kind: "close", ...draft() })}>
+          {t("dialog.save")}
+        </Button>
+      )}
+    </>
+  )
   const statusTone =
     status === "done"
       ? "text-success"
@@ -280,7 +291,6 @@ export function IssueDrawer(props: {
             </div>
           )}
 
-          {!startable && <ErrorLine>{error}</ErrorLine>}
           {startable ? (
             <>
               <div className={FIELD}>
@@ -330,7 +340,7 @@ export function IssueDrawer(props: {
               <p className={`touch:empty:hidden! text-muted-foreground ${KB_LEGEND}`}>
                 <Legend text={deviceHint(create ? kanban.detail.createLegend : kanban.detail.startLegend)} />
               </p>
-              <ErrorLine>{error}</ErrorLine>
+              {failed}
               <div className={ACTIONS}>
                 {create && (
                   <Button variant="link" disabled={busy} onClick={saveOnly}>
@@ -344,6 +354,7 @@ export function IssueDrawer(props: {
             </>
           ) : linkedTaskId ? (
             <>
+              {failed}
               <div className={FIELD}>
                 <span className={`${FIELD_LABEL}`}>{kanban.detail.sessionLabel}</span>
                 <div className={CHIPS_ROW}>
@@ -365,9 +376,12 @@ export function IssueDrawer(props: {
               </p>
             </>
           ) : (
-            <p className={`touch:empty:hidden! text-muted-foreground ${KB_LEGEND}`}>
-              <Legend text={deviceHint(kanban.detail.doneNote)} />
-            </p>
+            <>
+              {failed}
+              <p className={`touch:empty:hidden! text-muted-foreground ${KB_LEGEND}`}>
+                <Legend text={deviceHint(kanban.detail.doneNote)} />
+              </p>
+            </>
           )}
         </div>
       </DialogShell>

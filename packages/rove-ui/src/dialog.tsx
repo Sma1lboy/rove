@@ -1,5 +1,15 @@
 import { bindLayer, keepFocus } from "@ui-sdk/core"
-import { type FocusEvent, type ReactNode, useEffect, useRef, useState } from "react"
+import {
+  type ClipboardEvent,
+  type DragEvent,
+  type FocusEvent,
+  type FormEvent,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from "react"
 import { createPortal, flushSync } from "react-dom"
 import { Button, type ButtonTone } from "./button"
 import { codeText } from "./code-text"
@@ -11,6 +21,7 @@ import {
   DIALOG_BODY,
   DIALOG_CLOSE,
   DIALOG_CLOSE_GLASS,
+  DIALOG_GRAB,
   DIALOG_HEAD,
   DIALOG_TITLE,
   INPUT,
@@ -93,16 +104,26 @@ function leaveCopy(box: HTMLElement | null): void {
   window.setTimeout(() => ghost.remove(), LEAVE_MS)
 }
 
-function useUnsaved(on: boolean) {
-  const opened = useRef(new Map<Field, string>())
+export const askingToDiscard = (): boolean => document.querySelector("[data-discard-ask]") !== null
+
+function useUnsaved(form: RefObject<HTMLElement | null>, on: boolean, typed: boolean) {
+  const before = useRef(new Map<Field, string>())
+  const edited = useRef(new Set<Field>())
+  const filled = useRef(false)
   const last = useRef<Field | null>(null)
   const box = useRef<HTMLDivElement>(null)
   const [asking, setAsking] = useState(false)
+  useEffect(() => {
+    for (const field of form.current?.querySelectorAll("input, textarea") ?? [])
+      if (isTyped(field) && !before.current.has(field)) before.current.set(field, field.value)
+  }, [form])
   return {
     asking,
     box,
     stays: () => {
-      const unsaved = on && [...opened.current].some(([field, was]) => field.isConnected && field.value !== was)
+      const changed = ([field, was]: [Field, string]) =>
+        field.isConnected && (filled.current || edited.current.has(field)) && field.value !== was
+      const unsaved = on && (typed || [...before.current].some(changed))
       if (unsaved) setAsking(true)
       return unsaved
     },
@@ -115,10 +136,23 @@ function useUnsaved(on: boolean) {
       field.focus({ preventScroll: true })
       if (selectionStart !== null) field.setSelectionRange(selectionStart, selectionEnd)
     },
-    onFocus: (e: FocusEvent) => {
-      if (!isTyped(e.target)) return
-      last.current = e.target
-      if (!opened.current.has(e.target)) opened.current.set(e.target, e.target.value)
+    watch: {
+      onFocus: (e: FocusEvent) => {
+        if (!isTyped(e.target)) return
+        last.current = e.target
+        if (!filled.current && !edited.current.has(e.target)) before.current.set(e.target, e.target.value)
+      },
+      onInput: (e: FormEvent) => {
+        if (isTyped(e.target)) edited.current.add(e.target)
+        else if (e.target instanceof HTMLInputElement && e.target.type === "file") filled.current = true
+        showField(e)
+      },
+      onPaste: (e: ClipboardEvent) => {
+        if (e.clipboardData.files.length > 0) filled.current = true
+      },
+      onDrop: (e: DragEvent) => {
+        if (e.dataTransfer.files.length > 0) filled.current = true
+      },
     },
   }
 }
@@ -127,6 +161,7 @@ export function DialogShell(
   props: {
     title: string
     children: ReactNode
+    typed?: boolean
     wide?: boolean
     restoreFocus?: { readonly current: boolean }
   } & DialogChrome,
@@ -140,14 +175,14 @@ export function DialogShell(
   restoreFocus.current = props.restoreFocus
   const [opener] = useState(() => (typeof document === "undefined" ? null : document.activeElement))
   const narrow = usePhoneWide()
-  const { asking, box, stays, keep, onFocus } = useUnsaved(props.unsaved !== undefined)
+  const { asking, box, stays, keep, watch } = useUnsaved(ref, props.unsaved !== undefined, props.typed === true)
   const leave = () => stays() || onClose.current()
   const latestLeave = useRef(leave)
   latestLeave.current = leave
   const pull = usePullDown(close, undefined, stays)
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new onClose is the trigger to pull focus back in, as before
   useEffect(() => {
-    if (ref.current && !ref.current.contains(document.activeElement)) ref.current.focus()
+    if (!asking && ref.current && !ref.current.contains(document.activeElement)) ref.current.focus()
   }, [close])
   useEffect(() => {
     const el = ref.current
@@ -169,7 +204,7 @@ export function DialogShell(
         ref={ref}
         tabIndex={-1}
         open
-        className={`${dialogClass(props.wide)} ${pull.className}`}
+        className={`${dialogClass(props.wide)} ${DIALOG_GRAB} ${pull.className}`}
         style={pull.style}
         aria-label={props.title}
         {...(narrow ? pull.bind : {})}
@@ -178,14 +213,14 @@ export function DialogShell(
           <h1 className={DIALOG_TITLE}>{props.title}</h1>
           {props.closeButton ?? <DialogClose label={props.closeLabel} onClick={leave} />}
         </div>
-        <div className="contents" onFocus={onFocus} onInput={showField} onTransitionEnd={showField}>
+        <div className="contents" {...watch} onTransitionEnd={showField}>
           {props.children}
         </div>
       </dialog>
       {asking &&
         props.unsaved &&
         createPortal(
-          <div ref={box} className="contents">
+          <div ref={box} className="contents" data-discard-ask>
             <ConfirmDialog
               title={props.unsaved.title}
               body={props.unsaved.body}
