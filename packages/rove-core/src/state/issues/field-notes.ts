@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { roveStateDir } from "@sma1lboy/rove-core/env.ts"
-import { realPathOrSelf } from "../lib/node/real-path.ts"
+import { realPathOrSelf } from "../../lib/node/real-path.ts"
 
 export const NOTE_INJECTION_CAP = 15
 

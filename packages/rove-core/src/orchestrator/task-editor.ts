@@ -1,5 +1,5 @@
 import { isPlaceholderDerivedBranch, sanitizeTaskTitle } from "@sma1lboy/rove-core/orchestrator/title.ts"
-import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos.ts"
+import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import type {
   Task,
   TaskId,
@@ -75,7 +75,7 @@ export class TaskEditor {
     }
   }
 
-  async setBranch(id: TaskId | string, branch: string): Promise<void> {
+  async setBranch(id: TaskId | string, branch: string, onPhase?: (name: string) => void): Promise<void> {
     const trimmed = branch.trim()
     if (!trimmed) throw new Error("setBranch: branch is required (empty or whitespace-only rejected)")
     const task = this.requireTask(id)
@@ -87,11 +87,11 @@ export class TaskEditor {
     const renamed: { path: string; from: string }[] = []
     try {
       if (task.worktreePath) {
-        await this.worktrees.renameBranch(task.worktreePath, task.branch, trimmed)
+        await this.worktrees.renameBranch(task.worktreePath, task.branch, trimmed, onPhase)
         renamed.push({ path: task.worktreePath, from: task.branch })
       }
       for (const extra of extras) {
-        await this.worktrees.renameBranch(extra.worktreePath, extra.branch, trimmed)
+        await this.worktrees.renameBranch(extra.worktreePath, extra.branch, trimmed, onPhase)
         renamed.push({ path: extra.worktreePath, from: extra.branch })
       }
     } catch (err) {
@@ -105,11 +105,13 @@ export class TaskEditor {
         ? { extraRepos: task.extraRepos.map((x) => (extras.includes(x) ? { ...x, branch: trimmed } : x)) }
         : {}),
     })
+    onPhase?.("store")
     if (!task.worktreePath) return
     for (const holder of this.store.list()) {
       if (holder.id === task.id || holder.kind !== "task" || holder.branch !== task.branch) continue
       if (holder.worktreePath && samePath(holder.worktreePath, task.worktreePath)) {
         await this.store.update(holder.id, { branch: trimmed })
+        onPhase?.("store-shared")
       }
     }
   }

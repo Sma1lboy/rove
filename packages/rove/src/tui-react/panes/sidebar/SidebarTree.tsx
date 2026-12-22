@@ -2,7 +2,7 @@
 
 import type { BoxRenderable, ScrollBoxRenderable } from "@opentui/core"
 import { subscribeBackgroundPolls } from "@sma1lboy/rove-core/lib/node/process/background-poll.ts"
-import { SIDEBAR_ROWS_KEY, normalizeSidebarRows } from "@sma1lboy/rove-core/state/sidebar-rows.ts"
+import { SIDEBAR_ROWS_KEY, normalizeSidebarRows } from "@sma1lboy/rove-core/state/sidebar/sidebar-rows.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { type MutableRefObject, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createSidebarController } from "../../../tui/panes/sidebar/controller"

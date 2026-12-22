@@ -21,8 +21,8 @@ export function isPathLikeArg(arg: string): boolean {
 }
 
 async function projectRootFor(dir: string): Promise<string | null> {
-  const { isGitRepo, resolveRepoRoot } = await import("@sma1lboy/rove-core/state/repos.ts")
-  const { projectRejection } = await import("@sma1lboy/rove-core/state/project-eligibility.ts")
+  const { isGitRepo, resolveRepoRoot } = await import("@sma1lboy/rove-core/state/repos/repos.ts")
+  const { projectRejection } = await import("@sma1lboy/rove-core/state/repos/project-eligibility.ts")
   const top = resolveRepoRoot(dir)
   if (top !== dir) return null
   return projectRejection(top, isGitRepo, "explicit") ? null : top
@@ -52,7 +52,7 @@ export async function runOpenDirectory(arg: string): Promise<void> {
     },
     local: async (orch) => {
       const task = await orch.openDirectoryTask({ dir: projectRoot ? await orch.ensureProject(projectRoot) : dir })
-      const { writeLastActiveTaskId } = await import("@sma1lboy/rove-core/state/last-active.ts")
+      const { writeLastActiveTaskId } = await import("@sma1lboy/rove-core/state/sidebar/last-active.ts")
       writeLastActiveTaskId(String(task.id))
     },
   })

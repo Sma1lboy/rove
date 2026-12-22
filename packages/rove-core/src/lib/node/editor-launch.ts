@@ -8,7 +8,7 @@ import {
   normalizeEditorKind,
 } from "@sma1lboy/rove-core/lib/pure/editor-prefs.ts"
 import { quoteShellArg as shellQuote } from "@sma1lboy/rove-core/lib/pure/shell-command.ts"
-import { getPersistedString } from "@sma1lboy/rove-core/state/repos.ts"
+import { getPersistedString } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { pathSyntax, pathWithin } from "@sma1lboy/rove-daemon/path-identity.ts"
 
 const FILE_PLACEHOLDER = "{file}"

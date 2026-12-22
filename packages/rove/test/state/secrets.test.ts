@@ -2,7 +2,13 @@ import { spawn } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { readSecret, resolveSecret, secretHint, secretStatus, writeSecret } from "@sma1lboy/rove-core/state/secrets.ts"
+import {
+  readSecret,
+  resolveSecret,
+  secretHint,
+  secretStatus,
+  writeSecret,
+} from "@sma1lboy/rove-core/state/integrations/secrets.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { corePath } from "../core-package.ts"
 
@@ -107,7 +113,7 @@ describe("writeSecret / readSecret", () => {
 
 describe("concurrent writers", () => {
   it("keeps EVERY key when separate processes store different ones at once", async () => {
-    const module = corePath("state/secrets.ts")
+    const module = corePath("state/integrations/secrets.ts")
     const writers = ["ALPHA", "BRAVO", "CHARLIE", "DELTA", "ECHO", "FOXTROT", "GOLF", "HOTEL"]
     const startAt = String(Date.now() + 1500)
     const children = writers.map((name) =>

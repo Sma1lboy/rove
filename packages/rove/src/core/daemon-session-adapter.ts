@@ -23,8 +23,11 @@ import { enginePresence } from "@sma1lboy/rove-core/engine/session/session-engin
 import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
 import { TaskDeletingError } from "@sma1lboy/rove-core/orchestrator/errors.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
-import { type GatewayEndpointEnv, fetchHeadlessGatewayEnv } from "@sma1lboy/rove-core/state/provider-gateway.ts"
-import type { PromptDeliveryIntent } from "@sma1lboy/rove-core/state/repo-init.ts"
+import {
+  type GatewayEndpointEnv,
+  fetchHeadlessGatewayEnv,
+} from "@sma1lboy/rove-core/state/integrations/provider-gateway.ts"
+import type { PromptDeliveryIntent } from "@sma1lboy/rove-core/state/repos/repo-init.ts"
 import {
   applyTabOps,
   markCliTabSession,

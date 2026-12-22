@@ -2,7 +2,7 @@
 
 import { TextAttributes } from "@opentui/core"
 import type { ScrollBoxRenderable } from "@opentui/core"
-import type { StoredFieldNote } from "@sma1lboy/rove-core/state/field-notes.ts"
+import type { StoredFieldNote } from "@sma1lboy/rove-core/state/issues/field-notes.ts"
 import { useEffect, useRef, useState } from "react"
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"

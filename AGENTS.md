@@ -37,4 +37,4 @@ Local-first TUI for parallel AI coding sessions with git worktrees and local eng
 - Engine adapter owns identity, capabilities, history, telemetry; panes extend the engine contract first.
 - **rove-web motion:** press-triggered changes ship with motion in v1—show press, origin/return, and change via `packages/rove-web/src/ui` ([web-motion](docs/agents/web-motion.md)).
 - Tests pin user-visible boundary behavior once, at the highest level that sees it. No change detectors or fixed sleeps.
-- A comment says what code can't in one line. Checkable rules become checks, not lines here. Match user's language; don't assume their name.
+- No code comments; decisions: `docs/adr`. Checkable rules become checks, not lines here. Match user's language; don't assume their name.

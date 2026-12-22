@@ -3,7 +3,7 @@ import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { promisify } from "node:util"
 import { normalizeRemoteUrl } from "@sma1lboy/rove-daemon/repo-id.ts"
-import { probeGitWorktree } from "../state/git-root-fs.ts"
+import { probeGitWorktree } from "../state/repos/git-root-fs.ts"
 
 export { normalizeRemoteUrl }
 

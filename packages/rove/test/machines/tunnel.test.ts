@@ -1,12 +1,18 @@
+import { mkdtempSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { knownUnreachable } from "@sma1lboy/rove-core/machines/reachability.ts"
 import type { MachineConfig } from "@sma1lboy/rove-core/machines/registry.ts"
 import { OFFLINE_RETRY_MAX_MS, startTunnel } from "@sma1lboy/rove-core/machines/tunnel.ts"
 import { describe, expect, it } from "vitest"
 
 const config: MachineConfig = { host: "narwhal", auth: { kind: "key" } }
 
+const home = mkdtempSync(join(tmpdir(), "rove-tunnel-"))
+
 const POSIX = process.platform !== "win32"
 
-function harness(answers: { ensure: boolean[]; check: boolean[] }) {
+function harness(answers: { ensure: boolean[]; check: boolean[]; hangAfter?: number }) {
   const pending: Array<() => void> = []
   const delays: number[] = []
   const ensureCalls: number[] = []
@@ -15,9 +21,10 @@ function harness(answers: { ensure: boolean[]; check: boolean[] }) {
     config,
     remoteDaemonSocket: "/r/daemon.sock",
     remotePtySocket: "/r/pty.sock",
-    home: "/tmp/rove-tunnel-test",
+    home,
     ensureFn: async () => {
       ensureCalls.push(1)
+      if (ensureCalls.length > (answers.hangAfter ?? Number.POSITIVE_INFINITY)) await new Promise(() => {})
       return answers.ensure.shift() ?? false
     },
     checkFn: async () => answers.check.shift() ?? true,
@@ -68,6 +75,15 @@ describe.skipIf(!POSIX)("startTunnel", () => {
     await h.tick()
     expect(h.handle.state()).toBe("online")
     expect(h.ensureCalls.length).toBe(2)
+  })
+
+  it("tells other processes the machine is gone while it is still trying to get it back", async () => {
+    const h = harness({ ensure: [true], check: [false], hangAfter: 1 })
+    await h.tick()
+    expect(knownUnreachable({ alias: "narwhal", ...config }, home)).toBe(false)
+    await h.tick()
+    expect(h.handle.state()).toBe("offline")
+    expect(knownUnreachable({ alias: "narwhal", ...config }, home)).toBe(true)
   })
 
   it("stops trying once stopped", async () => {

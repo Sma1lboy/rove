@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   openDirectoryTask: vi.fn(async (args: { dir: string }) => ({ id: 123, dir: args.dir })),
 }))
 
-vi.mock("@sma1lboy/rove-core/state/repos.ts", () => ({
+vi.mock("@sma1lboy/rove-core/state/repos/repos.ts", () => ({
   resolveRepoRoot: mocks.repoRootOf,
   isGitRepo: mocks.isGitRepo,
 }))
@@ -25,7 +25,7 @@ vi.mock("node:fs", async (importOriginal) => {
 vi.mock("@sma1lboy/rove-daemon/client/daemon-process.ts", () => ({
   connectIfRunning: mocks.connectIfRunning,
 }))
-vi.mock("@sma1lboy/rove-core/state/last-active.ts", () => ({
+vi.mock("@sma1lboy/rove-core/state/sidebar/last-active.ts", () => ({
   writeLastActiveTaskId: mocks.writeLastActiveTaskId,
 }))
 vi.mock("../../src/tui/lib/outer-terminal-title.ts", () => ({

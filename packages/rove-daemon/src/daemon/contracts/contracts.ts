@@ -270,7 +270,7 @@ export interface DaemonOrchestrator extends CheckpointOrchestrator {
   ensureWorktree(id: string, opts?: { onProgress?: (percent: number) => void }): Promise<string>
   forgetProject(repo: string): Promise<void>
   setTitle(id: string, title: string, opts?: { fromEngine?: boolean }): Promise<void>
-  setBranch(id: string, branch: string): Promise<void>
+  setBranch(id: string, branch: string, onPhase?: (name: string) => void): Promise<void>
   observeLanguage(id: string, text: string): Promise<void>
   setVendor(id: string, vendor: VendorId, effort?: string, model?: string): Promise<void>
   setCommand(id: string, command: string, vendor?: VendorId): Promise<void>

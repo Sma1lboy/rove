@@ -3,8 +3,8 @@ import { type RoundOrchestrator, runQuickForkRound } from "@/tui-react/workspace
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { describe, expect, it, vi } from "vitest"
 
-vi.mock("@sma1lboy/rove-core/state/repos.ts", () => ({ addSavedRepo: () => {} }))
-vi.mock("@sma1lboy/rove-core/state/vendor-prefs.ts", () => ({ setLastActiveVendor: () => {} }))
+vi.mock("@sma1lboy/rove-core/state/repos/repos.ts", () => ({ addSavedRepo: () => {} }))
+vi.mock("@sma1lboy/rove-core/state/prefs/vendor-prefs.ts", () => ({ setLastActiveVendor: () => {} }))
 
 describe("planRound", () => {
   it("a single attempt is not a round", () => {

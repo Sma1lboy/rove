@@ -15,7 +15,7 @@ import {
   switchFlag,
 } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
-import { loadMcpConfig, patchMcpConfig } from "@sma1lboy/rove-core/state/mcp.ts"
+import { loadMcpConfig, patchMcpConfig } from "@sma1lboy/rove-core/state/integrations/mcp.ts"
 import {
   DEFAULT_MCP_MODE,
   mcpEndpointUrl,

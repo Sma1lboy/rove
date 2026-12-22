@@ -1,5 +1,5 @@
 import { arch, platform, release } from "node:os"
-import { getGlobalDefaultVendor } from "../../state/vendor-prefs.ts"
+import { getGlobalDefaultVendor } from "../../state/prefs/vendor-prefs.ts"
 import { DEFAULT_TASK_VENDOR } from "../../types/task.ts"
 import { CURRENT_VERSION, owningNpmPrefix, repoSlug } from "../../version.ts"
 import { type RunResult, runAsync } from "./process/run-async.ts"

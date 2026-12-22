@@ -4,6 +4,7 @@ import { join } from "node:path"
 import {
   antigravityHistoryReader,
   antigravityMetadataPath,
+  antigravityTranscriptPath,
   parseAntigravityTranscript,
 } from "@sma1lboy/rove-core/engine/adapters/antigravity-local/history.ts"
 import { cursorChatsDir, cursorHistoryReader } from "@sma1lboy/rove-core/engine/adapters/cursor-local/history.ts"
@@ -34,6 +35,27 @@ describe("resuming a contrib engine's saved conversation", () => {
       "newer",
     ])
     expect(engineResumeArgv(["agy", "--continue"], "antigravity", "newer")).toBeNull()
+  })
+
+  it("matches many Antigravity tasks after reading each file once", async () => {
+    const at = "2026-12-06T23:30:00Z"
+    const said = (content: string) => JSON.stringify({ type: "USER_INPUT", created_at: at, content })
+    const files = new Map([
+      [antigravityMetadataPath(), METADATA],
+      [antigravityTranscriptPath("newer"), said("fix the login")],
+      [antigravityTranscriptPath("elsewhere"), said("write the docs")],
+    ])
+    const reads: string[] = []
+    const reader = antigravityHistoryReader(async (file) => {
+      reads.push(file)
+      return files.get(file) ?? ""
+    })
+    const match = reader.sessionMatcher?.()
+    const ask = (dir: string, prompt: string) => match?.(dir, { prompt, createdAt: at })
+    expect(await ask("/wt", "fix the login")).toBe("newer")
+    expect(await ask("/wt", "something else")).toBeNull()
+    expect(await ask("/other", "write the docs")).toBe("elsewhere")
+    expect([...reads].sort()).toEqual([...files.keys()].sort())
   })
 
   it("lists a Cursor worktree's chats oldest first and resumes one by id", async () => {

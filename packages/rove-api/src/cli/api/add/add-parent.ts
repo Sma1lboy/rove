@@ -1,5 +1,5 @@
 import { type DaemonRpc, taskRows } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos.ts"
+import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { resolvePtyOwner } from "@sma1lboy/rove-daemon/daemon/worktree/cwd-task.ts"
 import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"

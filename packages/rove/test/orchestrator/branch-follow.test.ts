@@ -48,6 +48,14 @@ function gitBranches(): string[] {
 }
 
 describe("branch follows title", () => {
+  test("a branch rename reports each phase it finished, for the slow-request log", async () => {
+    const task = await orch.createTask({ repo })
+    await orch.ensureWorktree(task.id)
+    const phases: string[] = []
+    await orch.setBranch(task.id, "renamed", (name) => phases.push(name))
+    expect(phases).toEqual(["git-find-repo", "git-branch-m", "store"])
+  })
+
   test("renames the placeholder-derived branch when the title is set", async () => {
     const task = await orch.createTask({ repo })
     await orch.ensureWorktree(task.id)

@@ -1,4 +1,8 @@
-import { type IssueBoardColumn, applyBoardAttention, buildIssueBoard } from "@sma1lboy/rove-core/state/issue-board.ts"
+import {
+  type IssueBoardColumn,
+  applyBoardAttention,
+  buildIssueBoard,
+} from "@sma1lboy/rove-core/state/issues/issue-board.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useMemo, useRef, useState } from "react"

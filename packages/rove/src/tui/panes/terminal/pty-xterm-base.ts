@@ -1,5 +1,5 @@
 import { profileSpan, profileTick } from "@sma1lboy/rove-core/lib/node/process/render-profile.ts"
-import { persistedScrollbackRows } from "@sma1lboy/rove-core/state/scrollback.ts"
+import { persistedScrollbackRows } from "@sma1lboy/rove-core/state/prefs/scrollback.ts"
 import { Unicode11Addon } from "@xterm/addon-unicode11"
 import { Terminal as XtermHeadless } from "@xterm/headless"
 import { hostTargetFps } from "../../lib/host-render-options"

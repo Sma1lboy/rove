@@ -56,7 +56,7 @@ flowchart LR
 | `NotesStore` | `rove-daemon/src/daemon/stores/notes-store.ts` | Append-only, keyed by git common-dir (the issue-store convention), newest `NOTES_RETENTION_CAP` (50) kept per repo. |
 | `note.file` (extended) | `handlers-ui.ts` | **Persists first, then routes.** A note filed with no dispatcher seat is no longer a loss; a store failure degrades to routing-only and never errors the author. |
 | `note.list` RPC + `rove api note-list --repo` | `handlers-ui.ts` / `verbs.ts` | Read the accumulated notes back. |
-| `readFieldNotes` | `rove-core/src/state/field-notes.ts` | Sync launch-path reader (matches on `repoRoot`). A missing or corrupt store is "no notes" — recall must never block a session from starting. |
+| `readFieldNotes` | `rove-core/src/state/issues/field-notes.ts` | Sync launch-path reader (matches on `repoRoot`). A missing or corrupt store is "no notes" — recall must never block a session from starting. |
 | `noteRecallProtocol` | `engine/interactive-command.ts` | Renders the newest `NOTE_INJECTION_CAP` (15) into the worktree session's existing `--append-system-prompt`, as **claims with provenance, not instructions** — a stale note must lose to what the session observes. |
 
 Recall rides the same `experimental.dispatcher` switch and the same single injection point as note filing.

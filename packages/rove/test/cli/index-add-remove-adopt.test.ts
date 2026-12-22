@@ -22,7 +22,7 @@ const fake = vi.hoisted(() => ({
   daemonClient: null as null | { request: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn> },
 }))
 
-vi.mock("@sma1lboy/rove-core/state/repos.ts", () => ({
+vi.mock("@sma1lboy/rove-core/state/repos/repos.ts", () => ({
   addSavedRepo: fake.addSavedRepo,
   isGitRepo: vi.fn(() => fake.isGitRepo),
   getSavedRepos: vi.fn(() => fake.savedRepos),

@@ -10,8 +10,8 @@ import {
   recoverIndexFromDisk,
 } from "@sma1lboy/rove-core/orchestrator/index/store-codec.ts"
 import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-core/product.ts"
-import { isHomeDir } from "@sma1lboy/rove-core/state/project-eligibility.ts"
-import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/remote-repos.ts"
+import { isHomeDir } from "@sma1lboy/rove-core/state/repos/project-eligibility.ts"
+import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos/remote-repos.ts"
 import type { Task, TaskId, TaskIndex } from "@sma1lboy/rove-core/types/task.ts"
 import { DEFAULT_TASK_VENDOR, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { readRoveHomeDirEnv } from "@sma1lboy/rove-daemon/compat-env.ts"

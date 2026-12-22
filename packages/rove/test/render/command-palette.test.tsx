@@ -10,8 +10,12 @@ import { useDialog } from "../../src/tui-react/ui/dialog"
 import { act, renderComponent, settle } from "./harness"
 
 const searched: string[] = []
+const real = { ...(await import("@sma1lboy/rove-core/engine/history/session-search.ts")) }
 mock.module("@sma1lboy/rove-core/engine/history/session-search.ts", () => ({
-  searchTasks: async (_tasks: unknown, query: string) => {
+  ...real,
+  searchTasks: async (...args: Parameters<typeof real.searchTasks>) => {
+    const query = args[1]
+    if (query !== "restart") return real.searchTasks(...args)
     searched.push(query)
     return {
       query,

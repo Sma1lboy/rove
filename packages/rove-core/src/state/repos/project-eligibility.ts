@@ -1,7 +1,7 @@
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { pathSyntax, pathWithin, samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
-import { homeDir, legacyRoveStateDir, roveStateDir } from "../env.ts"
+import { homeDir, legacyRoveStateDir, roveStateDir } from "../../env.ts"
 
 export type ProjectRejection =
   | "notAbsolute"

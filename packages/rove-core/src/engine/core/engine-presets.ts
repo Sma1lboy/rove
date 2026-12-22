@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto"
-import { getCustomEngineIds, getPersistedString } from "@sma1lboy/rove-core/state/repos.ts"
+import { getCustomEngineIds, getPersistedString } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { BUILTIN_VENDORS, type VendorId, isBuiltinVendor } from "@sma1lboy/rove-core/types/vendor.ts"
 import { ACP_PROTOCOL } from "../adapters/acp-local/adapter.ts"
 import { HEADLESS_SUBCOMMAND } from "../headless/live.ts"

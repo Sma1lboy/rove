@@ -6,7 +6,7 @@ import { scheduleQuotaResume } from "../quota/quota-resume.ts"
 import { trackDeliveryTurn } from "../stores/delivery-ops.ts"
 import { tellDispatcherQuotaWall } from "../stores/dispatcher-notify.ts"
 import { matchTaskByCwd, resolvePtyOwner } from "../worktree/cwd-task.ts"
-import { optionalActivityDetail, optionalString, requireString } from "./handler-validators.ts"
+import { optionalActivityDetail, optionalNumber, optionalString, requireString } from "./handler-validators.ts"
 import { deliveryDepsOf } from "./handlers-deliveries.ts"
 import type { DaemonHandlerContext, DaemonRequestHandler } from "./handlers.ts"
 
@@ -120,6 +120,9 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
   name: "engine.reportEvent",
   async handle(payload, ctx) {
     if (payload.source === "screen") return await handleScreenReport(payload, ctx)
+    const spooledAt = optionalNumber(payload, "at")
+    if (spooledAt === undefined) await ctx.hookSpool?.drain()
+    const at = spooledAt ?? Date.now()
     const kind = requireString(payload, "kind")
     if (!ctx.runtime.isEngineActivityKind(kind)) throw new Error(`BAD_EVENT_KIND: unknown engine event kind: ${kind}`)
     const tabId = optionalString(payload, "tabId")
@@ -143,14 +146,14 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
       ctx.activity.stateOf(taskId, tabId ?? null) === "rate_limited"
     let routineTurn = false
     if (ctx.runtime.affectsActivityState(kind)) {
-      ctx.activity.report(taskId, kind, detail, tabId, session, vendor)
+      ctx.activity.report(taskId, kind, detail, tabId, session, vendor, undefined, at)
       if (kind === "session-start" && tabId) ctx.rowStatus?.setAnswered(taskId, tabId)
       if (explicitId) {
         const closed = await trackDeliveryTurn(deliveryDepsOf(ctx), taskId, tabId ?? null, kind, detail)
         routineTurn = closed
         if (!closed) {
           await ctx.inbox
-            .record(taskId, kind, detail, tabId ?? null)
+            .record(taskId, kind, detail, tabId ?? null, at)
             .catch((err) => logDaemonError("attention-inbox-record", err))
         }
       }
@@ -160,19 +163,19 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
       ...(tabId ? { tabId } : {}),
       ...(vendor ? { vendor } : {}),
       ...(detail ? { detail } : {}),
-      at: Date.now(),
+      at,
     })
     const about = detail?.tool?.name ?? detail?.subagent?.type
     ctx.bus.publish("engine.event", {
       taskId,
       kind,
-      at: Date.now(),
+      at,
       ...(tabId ? { tabId } : {}),
       ...(about ? { detail: about } : {}),
     })
     if (kind === "pre-compact" || kind === "post-compact") await markCompacted(ctx, taskId, tabId ?? null)
     if (kind === "pre-compact" || kind === "post-compact" || kind === "subagent-start" || kind === "subagent-stop") {
-      ctx.bus.publish("engine.lifecycle", { taskId, kind, ...(tabId ? { tabId } : {}), at: Date.now() })
+      ctx.bus.publish("engine.lifecycle", { taskId, kind, ...(tabId ? { tabId } : {}), at })
     }
     const modReport = {
       kind,

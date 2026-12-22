@@ -1,7 +1,7 @@
 import { closeSync, openSync, readFileSync, readSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { reloadModEngines } from "@sma1lboy/rove-core/engine/routing/mod-engines.ts"
-import { updateModRegistry } from "@sma1lboy/rove-core/state/mod-registry.ts"
+import { updateModRegistry } from "@sma1lboy/rove-core/state/integrations/mod-registry.ts"
 import {
   currentModPlatform,
   modManifestPath,

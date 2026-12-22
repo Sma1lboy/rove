@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { Orchestrator } from "@sma1lboy/rove-core/orchestrator/core.ts"
 import { TaskIndexStore } from "@sma1lboy/rove-core/orchestrator/index/store.ts"
 import type { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
-import { addSavedRepo, storedRepos } from "@sma1lboy/rove-core/state/repos.ts"
+import { addSavedRepo, storedRepos } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { createRoveCore } from "../../src/core/index.ts"
 

@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs"
-import { updateModRegistry } from "@sma1lboy/rove-core/state/mod-registry.ts"
+import { updateModRegistry } from "@sma1lboy/rove-core/state/integrations/mod-registry.ts"
 import { upsertModEntry } from "@sma1lboy/rove-daemon/mods/registry.ts"
 
 const [home, client, count, gate] = process.argv.slice(2) as [string, string, string, string]

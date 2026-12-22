@@ -16,8 +16,8 @@ import {
   humanizeSlug,
 } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
-import { inEngineOrder } from "@sma1lboy/rove-core/state/repos.ts"
-import { getGlobalDefaultVendor, setGlobalDefaultVendor } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
+import { getGlobalDefaultVendor, setGlobalDefaultVendor } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
+import { inEngineOrder } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { DEFAULT_TASK_VENDOR, type VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { ALL_VENDORS, isBuiltinVendor } from "@sma1lboy/rove-core/types/vendor.ts"
 import { useEffect, useState } from "react"

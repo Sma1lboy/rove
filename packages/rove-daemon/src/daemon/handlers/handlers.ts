@@ -135,6 +135,13 @@ export interface DaemonHandlerContext {
     reevaluateIdle(): void
   }
   readonly clientId: number
+  readonly hookSpool?: Pick<import("../activity/hook-spool.ts").HookSpool, "drain">
+  readonly phases?: RequestPhase[]
+}
+
+export interface RequestPhase {
+  readonly name: string
+  readonly at: number
 }
 
 export interface DaemonRequestHandler {
@@ -162,6 +169,12 @@ export function shapeDaemonError(err: unknown): DaemonError {
 
 const SLOW_REQUEST_MS = 2_000
 
+function phaseSummary(phases: readonly RequestPhase[], startedAt: number): string {
+  if (phases.length === 0) return ""
+  const parts = phases.map(({ name, at }, i) => `${name} ${at - (phases[i - 1]?.at ?? startedAt)}ms`)
+  return ` (${parts.join(", ")})`
+}
+
 export async function dispatchDaemonRequest(
   registry: ReadonlyMap<DaemonRequestName, DaemonRequestHandler>,
   name: string,
@@ -171,12 +184,13 @@ export async function dispatchDaemonRequest(
   const entry = registry.get(name as DaemonRequestName)
   if (!entry) throw new Error(`unknown daemon request: ${name}`)
   const startedAt = Date.now()
+  const phases: RequestPhase[] = []
   try {
-    return await entry.handle(objectPayload(payload), ctx)
+    return await entry.handle(objectPayload(payload), { ...ctx, phases })
   } finally {
     const tookMs = Date.now() - startedAt
     if (tookMs >= SLOW_REQUEST_MS && !BLOCKING_RPCS.has(entry.name)) {
-      logDaemonInfo("slow-request", `${name} took ${tookMs}ms`)
+      logDaemonInfo("slow-request", `${name} took ${tookMs}ms${phaseSummary(phases, startedAt)}`)
     }
   }
 }

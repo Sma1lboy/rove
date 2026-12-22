@@ -20,8 +20,8 @@ const mocks = vi.hoisted(() => ({
   publishCliTabSnapshot: vi.fn(),
 }))
 
-vi.mock("@sma1lboy/rove-core/state/repos.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/state/repos.ts")>()
+vi.mock("@sma1lboy/rove-core/state/repos/repos.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/state/repos/repos.ts")>()
   return {
     ...actual,
     resolveMainRepoRoot: mocks.resolveMainRepoRoot,

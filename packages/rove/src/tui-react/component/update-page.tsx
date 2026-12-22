@@ -3,7 +3,7 @@
 import { TextAttributes } from "@opentui/core"
 import { useRenderer } from "@opentui/react"
 import { openExternally } from "@sma1lboy/rove-core/lib/node/process/open-path-external.ts"
-import { preferredReleaseChannel } from "@sma1lboy/rove-core/state/update-channel.ts"
+import { preferredReleaseChannel } from "@sma1lboy/rove-core/state/prefs/update-channel.ts"
 import {
   CURRENT_VERSION,
   type ReleaseNotesRangeItem,

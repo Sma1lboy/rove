@@ -1,5 +1,5 @@
 import type { RemoteNotesFile } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
-import { getCustomEngineIds } from "@sma1lboy/rove-core/state/repos.ts"
+import { getCustomEngineIds } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import type {
   BackgroundCommand,
   EngineCapabilities,
@@ -48,11 +48,14 @@ export interface EngineProfileSpec {
   readonly settingsFile?: string
 }
 
+export type MatchSession = (
+  worktree: string,
+  origin: import("../history/task-transcript.ts").TranscriptOrigin,
+) => Promise<string | null>
+
 export interface EngineHistoryReader {
-  matchSession?(
-    worktree: string,
-    origin: import("../history/task-transcript.ts").TranscriptOrigin,
-  ): Promise<string | null>
+  matchSession?: MatchSession
+  sessionMatcher?(): MatchSession
   listSessionIdsForWorktree(worktree: string): Promise<readonly string[]>
   readHistory(sessionId: string): Promise<readonly Message[]>
   readHistoryWindow?(sessionId: string, range: HistoryRange): Promise<HistoryWindow>

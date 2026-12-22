@@ -1,4 +1,4 @@
-import { autoStatusEnabled } from "@sma1lboy/rove-core/state/auto-status.ts"
+import { autoStatusEnabled } from "@sma1lboy/rove-core/state/prefs/auto-status.ts"
 import type { Task, TaskStatus } from "@sma1lboy/rove-core/types/task.ts"
 
 export interface StatusRuleOrchestrator {

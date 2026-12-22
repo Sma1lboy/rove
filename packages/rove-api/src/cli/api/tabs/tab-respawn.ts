@@ -3,7 +3,7 @@ import {
   type EngineSessionLaunch,
   buildEngineSessionLaunch,
 } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
-import type { GatewayEndpointEnv } from "@sma1lboy/rove-core/state/provider-gateway.ts"
+import type { GatewayEndpointEnv } from "@sma1lboy/rove-core/state/integrations/provider-gateway.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { engineTabArgv } from "@sma1lboy/rove-core/tabs/terminal-tab-argv.ts"
 import type { EngineTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"

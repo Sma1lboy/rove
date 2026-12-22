@@ -1,6 +1,6 @@
 import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
 import { execHostForRepo, execHostForWorktreePath } from "@sma1lboy/rove-core/exec/resolve.ts"
-import { getRemoteRepoConfig } from "@sma1lboy/rove-core/state/repos.ts"
+import { getRemoteRepoConfig } from "@sma1lboy/rove-core/state/repos/repos.ts"
 
 export interface WorktreeExecDeps {
   execForRepo(repoKey: string): ExecHost

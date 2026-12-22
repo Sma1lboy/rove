@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { NOTE_INJECTION_CAP, readFieldNotes } from "@sma1lboy/rove-core/state/field-notes.ts"
+import { NOTE_INJECTION_CAP, readFieldNotes } from "@sma1lboy/rove-core/state/issues/field-notes.ts"
 import { afterEach, describe, expect, it } from "vitest"
 
 const cleanups: string[] = []

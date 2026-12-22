@@ -17,7 +17,7 @@ import {
 } from "@sma1lboy/rove-core/machines/repo-identity.ts"
 import { findCheckouts, parseRepoRef } from "@sma1lboy/rove-core/machines/repo-ref.ts"
 import { localDaemonSocketPath, localPtySocketPath } from "@sma1lboy/rove-core/machines/ssh-args.ts"
-import { getSavedRepos } from "@sma1lboy/rove-core/state/repos.ts"
+import { getSavedRepos } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
 import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import {

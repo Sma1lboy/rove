@@ -1,4 +1,4 @@
-import { loadStateFile } from "./store"
+import { loadStateFile } from "../store"
 
 export const SCROLLBACK_ROWS_KEY = "terminal.scrollbackRows"
 

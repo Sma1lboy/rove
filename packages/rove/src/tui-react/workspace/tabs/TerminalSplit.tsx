@@ -3,7 +3,7 @@ import type { FirstPrompt } from "@sma1lboy/rove-core/engine/session/first-promp
 
 import { TextAttributes } from "@opentui/core"
 import { prefixAction } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
-import { SPLIT_STYLE_KEY, normalizeSplitStyle } from "@sma1lboy/rove-core/state/split-style.ts"
+import { SPLIT_STYLE_KEY, normalizeSplitStyle } from "@sma1lboy/rove-core/state/prefs/split-style.ts"
 import {
   type SplitLeaf,
   type SplitNode,

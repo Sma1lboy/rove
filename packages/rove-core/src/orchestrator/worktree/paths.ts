@@ -1,8 +1,8 @@
 import fs from "node:fs"
 import path from "node:path"
 import { execHostForRepo } from "@sma1lboy/rove-core/exec/resolve.ts"
-import { getRemoteRepoConfig, isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos.ts"
-import { getWorktreeBaseOverride } from "@sma1lboy/rove-core/state/worktree-base.ts"
+import { getRemoteRepoConfig, isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos/repos.ts"
+import { getWorktreeBaseOverride } from "@sma1lboy/rove-core/state/repos/worktree-base.ts"
 import {
   defaultLocalWorktreesRoot,
   legacyLocalWorktreesRoot,

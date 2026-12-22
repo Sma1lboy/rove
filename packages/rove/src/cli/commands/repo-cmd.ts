@@ -119,7 +119,7 @@ export async function runRepoSubcommand(args: readonly string[]): Promise<void> 
   }
 
   const { getRepoInitOverride, setRepoInitOverride, resolveRepoRoot } = await import(
-    "@sma1lboy/rove-core/state/repos.ts"
+    "@sma1lboy/rove-core/state/repos/repos.ts"
   )
 
   if (verb === "show") {
@@ -131,7 +131,7 @@ export async function runRepoSubcommand(args: readonly string[]): Promise<void> 
     }
     const repo = resolveRepoRoot(resolve(process.cwd(), expandTilde(pathArg ?? ".")))
     const override = getRepoInitOverride(repo)
-    const { describeRepoInitSources } = await import("@sma1lboy/rove-core/state/repo-init.ts")
+    const { describeRepoInitSources } = await import("@sma1lboy/rove-core/state/repos/repo-init.ts")
     const sources = describeRepoInitSources(repo)
     console.log(`repo: ${repo}`)
     for (const group of [sources.script, sources.prompt]) {

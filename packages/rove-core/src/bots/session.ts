@@ -17,7 +17,7 @@ import { engineCommandKey, engineNameKey } from "../engine/session/interactive-c
 import { roveCliInvocation } from "../lib/node/process/invocation.ts"
 import { quoteShellArg } from "../lib/pure/shell-command.ts"
 import { ROVE_PRODUCT_NAME } from "../product.ts"
-import { getCustomEngineIds } from "../state/repos.ts"
+import { getCustomEngineIds } from "../state/repos/repos.ts"
 import { patchStateFile } from "../state/store.ts"
 import { readBotFile, writeBotFile } from "./bot-files.ts"
 import { soulIntro } from "./soul.ts"

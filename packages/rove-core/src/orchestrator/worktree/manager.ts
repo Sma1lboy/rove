@@ -6,7 +6,7 @@ import type {
   RewindResult,
   TakeCheckpointResult,
 } from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
-import { DEFAULT_CLONE_DIRS } from "../../state/worktree-clone.ts"
+import { DEFAULT_CLONE_DIRS } from "../../state/repos/worktree-clone.ts"
 import type { AdoptableWorktree, WorktreeInfo, WorktreeManager } from "../../types/worktree.ts"
 import { parseDirtyPaths, splitIgnored } from "../dirty-paths.ts"
 import { checkoutProgressReader } from "./checkout-progress.ts"
@@ -219,8 +219,8 @@ export class GitWorktreeManager implements WorktreeManager {
     return listManaged(this.listDeps(), repo)
   }
 
-  listAll(repo: string): Promise<readonly AdoptableWorktree[]> {
-    return listAllAdoptable(this.listDeps(), repo)
+  listAll(repo: string, wanted?: (path: string) => boolean): Promise<readonly AdoptableWorktree[]> {
+    return listAllAdoptable(this.listDeps(), repo, wanted)
   }
 
   listAdoptablePaths(repo: string): Promise<readonly { readonly path: string; readonly branch: string }[]> {
@@ -353,8 +353,8 @@ export class GitWorktreeManager implements WorktreeManager {
     return hasLocalBranch(this.branchDeps(), worktreePath, branch)
   }
 
-  renameBranch(worktreePath: string, from: string, to: string): Promise<void> {
-    return renameBranch(this.branchDeps(), worktreePath, from, to)
+  renameBranch(worktreePath: string, from: string, to: string, onPhase?: (name: string) => void): Promise<void> {
+    return renameBranch(this.branchDeps(), worktreePath, from, to, onPhase)
   }
 
   private async tryDescribe(ctx: ExecCtx, worktreePath: string): Promise<WorktreeInfo | null> {

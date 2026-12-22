@@ -8,7 +8,7 @@ import {
   primaryCheckouts,
   repoIdOf,
 } from "@sma1lboy/rove-core/machines/repo-ref.ts"
-import { getSavedRepos } from "@sma1lboy/rove-core/state/repos.ts"
+import { getSavedRepos } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { isDirectory } from "../add/add-dir-session.ts"
 import { daemonOf } from "../handlers/handler-helpers.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "./types.ts"

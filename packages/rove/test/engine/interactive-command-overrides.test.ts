@@ -9,8 +9,8 @@ import {
   interactiveEngineCommand,
   withEngineEffort,
 } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
-import { PERMISSION_BYPASS_KEY } from "@sma1lboy/rove-core/state/permission-bypass.ts"
-import { setPersistedString } from "@sma1lboy/rove-core/state/repos.ts"
+import { PERMISSION_BYPASS_KEY } from "@sma1lboy/rove-core/state/prefs/permission-bypass.ts"
+import { setPersistedString } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { setPersistedBool } from "@sma1lboy/rove-core/state/store.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 

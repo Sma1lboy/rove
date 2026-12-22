@@ -6,7 +6,7 @@ vi.mock("../../src/tui/panes/terminal/registry.ts", () => ({
   getDefaultPtyRegistry: () => ({ release: () => {} }),
 }))
 
-import { shouldArchiveOnLastTabClose } from "@sma1lboy/rove-core/state/sidebar-archive.ts"
+import { shouldArchiveOnLastTabClose } from "@sma1lboy/rove-core/state/sidebar/sidebar-archive.ts"
 import {
   type TabsState,
   type TerminalTab,

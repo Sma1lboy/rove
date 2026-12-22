@@ -1,8 +1,8 @@
 import { mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs"
 import { basename, dirname, join } from "node:path"
-import { secretsPath } from "../env.ts"
-import { isObject } from "../lib/pure/is-object.ts"
-import { acquireSync, releaseSync } from "../orchestrator/index/lockfile.ts"
+import { secretsPath } from "../../env.ts"
+import { isObject } from "../../lib/pure/is-object.ts"
+import { acquireSync, releaseSync } from "../../orchestrator/index/lockfile.ts"
 
 const HINT_TAIL = 4
 

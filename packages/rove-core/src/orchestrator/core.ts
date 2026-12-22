@@ -16,7 +16,7 @@ import type {
   TaskPtyAlias,
 } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
-import { readLastActiveTaskId, writeLastActiveTaskId } from "../state/last-active.ts"
+import { readLastActiveTaskId, writeLastActiveTaskId } from "../state/sidebar/last-active.ts"
 import type { AdoptableWorktree } from "../types/worktree.ts"
 import { WorkspaceCheckpoints } from "./checkpoints.ts"
 import { type OpenDirectoryTaskInput, openDirectoryTaskRow } from "./core-create.ts"
@@ -240,7 +240,8 @@ export class Orchestrator {
   }
 
   setTitle = (...args: Parameters<TaskEditor["setTitle"]>): Promise<void> => this.editor.setTitle(...args)
-  setBranch = (id: TaskId | string, branch: string): Promise<void> => this.editor.setBranch(id, branch)
+  setBranch = (id: TaskId | string, branch: string, onPhase?: (name: string) => void): Promise<void> =>
+    this.editor.setBranch(id, branch, onPhase)
   observeLanguage = (id: TaskId | string, text: string): Promise<void> => this.editor.observeLanguage(id, text)
   setVendor = (id: TaskId | string, vendor: VendorId, effort?: string, model?: string): Promise<void> =>
     this.editor.setVendor(id, vendor, effort, model)

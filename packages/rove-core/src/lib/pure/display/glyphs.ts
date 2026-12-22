@@ -1,5 +1,5 @@
 import { DEFAULT_SPINNER_FRAMES } from "../../../engine/screen/spinner-frames"
-import type { GlyphSetName } from "../../../state/glyph-set"
+import type { GlyphSetName } from "../../../state/prefs/glyph-set"
 import { TERMINAL_CLOUD_DOT_ROWS, brailleOf } from "./cloud-dots"
 
 export interface GlyphSet {

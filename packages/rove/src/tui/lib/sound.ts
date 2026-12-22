@@ -2,7 +2,7 @@ import { existsSync, mkdirSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, delimiter, extname, isAbsolute, join, resolve } from "node:path"
 import pulseAssetRaw from "@sma1lboy/rove-client/assets/pulse.wav" with { type: "file" }
-import { persistedSoundVolume } from "@sma1lboy/rove-core/state/sound-volume.ts"
+import { persistedSoundVolume } from "@sma1lboy/rove-core/state/prefs/sound-volume.ts"
 import { scaleWavVolume } from "./wav-volume"
 
 const pulseAsset = isAbsolute(pulseAssetRaw) ? pulseAssetRaw : resolve(import.meta.dir, pulseAssetRaw)

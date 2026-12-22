@@ -7,7 +7,7 @@ import {
   type SettingsRow,
   rowAt,
 } from "@sma1lboy/rove-client/settings/model.ts"
-import { PERMISSION_BYPASS_KEY } from "@sma1lboy/rove-core/state/permission-bypass.ts"
+import { PERMISSION_BYPASS_KEY } from "@sma1lboy/rove-core/state/prefs/permission-bypass.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { toggleKeyHints } from "../../../tui/lib/keyboard-hints"
 import type { KVContext } from "../../context/kv"

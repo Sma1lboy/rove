@@ -7,7 +7,7 @@ import type { ReadableState } from "@sma1lboy/rove-core/lib/node/external-store.
 import { charWidth, displayWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
 import { truncateEndCells } from "@sma1lboy/rove-core/lib/pure/display/truncate.ts"
 import { quotaSlot } from "@sma1lboy/rove-core/lib/pure/display/usage-core.ts"
-import { USAGE_SHOW_KEY, normalizeUsageShow } from "@sma1lboy/rove-core/state/usage-show.ts"
+import { USAGE_SHOW_KEY, normalizeUsageShow } from "@sma1lboy/rove-core/state/prefs/usage-show.ts"
 import { QuotaPoolDialog } from "../../component/quota-pool-dialog"
 import { useOptionalKV } from "../../context/kv"
 import { useTheme } from "../../context/theme"

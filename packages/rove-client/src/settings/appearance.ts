@@ -1,9 +1,9 @@
-import { COLORBLIND_MODES, type ColorblindMode } from "@sma1lboy/rove-core/state/colorblind.ts"
-import { GLYPH_SET_NAMES, type GlyphSetName } from "@sma1lboy/rove-core/state/glyph-set.ts"
-import { RUNNING_TITLES, type RunningTitle } from "@sma1lboy/rove-core/state/running-title.ts"
-import { SPLIT_STYLES, type SplitStyle } from "@sma1lboy/rove-core/state/split-style.ts"
-import { TASK_COLORS, type TaskColors } from "@sma1lboy/rove-core/state/task-colors.ts"
-import { WORKING_BORDERS, type WorkingBorder } from "@sma1lboy/rove-core/state/working-border.ts"
+import { COLORBLIND_MODES, type ColorblindMode } from "@sma1lboy/rove-core/state/prefs/colorblind.ts"
+import { GLYPH_SET_NAMES, type GlyphSetName } from "@sma1lboy/rove-core/state/prefs/glyph-set.ts"
+import { RUNNING_TITLES, type RunningTitle } from "@sma1lboy/rove-core/state/prefs/running-title.ts"
+import { SPLIT_STYLES, type SplitStyle } from "@sma1lboy/rove-core/state/prefs/split-style.ts"
+import { TASK_COLORS, type TaskColors } from "@sma1lboy/rove-core/state/prefs/task-colors.ts"
+import { WORKING_BORDERS, type WorkingBorder } from "@sma1lboy/rove-core/state/prefs/working-border.ts"
 import {
   type FocusAccentSlot,
   THEME_MODE_PREFERENCES,
