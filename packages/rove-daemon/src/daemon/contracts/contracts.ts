@@ -22,6 +22,7 @@ export type {
   EngineActivityDetail,
   EngineActivityKind,
   TaskActivityState,
+  TurnInterruption,
 } from "./attention-contracts.ts"
 export {
   ATTENTION_INBOX_STATES,

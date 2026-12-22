@@ -1,10 +1,14 @@
-import { hookSpoolDir, writeHookRecord } from "@sma1lboy/rove-daemon/daemon/activity/hook-spool.ts"
+import { mkdir, writeFile } from "node:fs/promises"
+import { dirname } from "node:path"
+import { HookSpool, hookSpoolDir, writeHookRecord } from "@sma1lboy/rove-daemon/daemon/activity/hook-spool.ts"
 import {
   type DaemonHandlerContext,
   type DaemonRequestHandler,
   dispatchDaemonRequest,
 } from "@sma1lboy/rove-daemon/daemon/handlers/handlers.ts"
+import { defaultOpenTurnsPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import { afterEach, describe, expect, test, vi } from "vitest"
+import { daemonRuntime } from "../../src/core/daemon-runtime.ts"
 import { type DaemonHarness, bootDaemonHarness, fakeOrchestrator } from "./harness.ts"
 
 let daemon: DaemonHarness | undefined
@@ -47,6 +51,45 @@ describe("hook events spooled around a daemon restart", () => {
     const items = await inbox(daemon)
     expect(items).toMatchObject([{ taskId: "T1", state: "turn_complete" }])
     expect(Math.abs((items[0]?.at ?? 0) - ended)).toBeLessThan(2)
+  })
+
+  test("a turn that finished while the daemon was down is not called interrupted; one that did not, is", async () => {
+    const startedAt = Date.now() - 60_000
+    const tasks = [task, { ...task, id: "T2" }]
+    const start = HookSpool.prototype.start
+    vi.spyOn(HookSpool.prototype, "start").mockImplementation(async function (this: HookSpool, ...args) {
+      await new Promise((resolve) => setTimeout(resolve, 1_500))
+      return await start.apply(this, args)
+    })
+    const tabs = {
+      tabs: [{ id: "tab-1", kind: "engine" as const, label: "", ordinal: 1 }],
+      activeId: "tab-1",
+      nextOrdinal: 2,
+    }
+    daemon = await bootDaemonHarness({
+      orchestrator: fakeOrchestrator({
+        listTasks: () => tasks,
+        getTask: (id: string) => tasks.find((t) => t.id === id),
+      }),
+      server: {
+        runtime: { ...daemonRuntime, tabsPersistence: { load: () => ({ T1: tabs, T2: tabs }), save: () => {} } },
+      },
+      seedHome: async (dir) => {
+        const turns = tasks.map(({ id }) => ({ taskId: id, tabId: "tab-1", startedAt, hostPid: 2 ** 30 }))
+        const path = defaultOpenTurnsPath(dir)
+        await mkdir(dirname(path), { recursive: true })
+        await writeFile(path, JSON.stringify({ version: 1, turns }))
+        await writeHookRecord(event("turn-complete"), startedAt + 5_000, hookSpoolDir(dir))
+      },
+    })
+    await vi.waitFor(
+      async () =>
+        expect((await inbox(daemon as DaemonHarness)).map(({ taskId, state }) => [taskId, state]).sort()).toEqual([
+          ["T1", "turn_complete"],
+          ["T2", "restored"],
+        ]),
+      { timeout: 5_000 },
+    )
   })
 
   test("a late event does not undo what a newer one already said", async () => {

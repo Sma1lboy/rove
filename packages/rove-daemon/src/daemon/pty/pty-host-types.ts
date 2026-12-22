@@ -71,6 +71,7 @@ export interface PtySessionState {
   parkedScreenBytes: number
   exit: PtySessionExit | null
   closedByRequest?: boolean
+  interruptedAt?: number
   restored: boolean
   evicted?: boolean
   handedOff?: boolean

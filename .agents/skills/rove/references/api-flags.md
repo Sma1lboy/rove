@@ -150,55 +150,59 @@ needs numbers, not when you want to know what a task is doing.
 
 <!-- generated:begin drive -->
 ```text
-send               --task-id --repo --prompt|--prompt-file --tab --replace
-                   --reviewed-handoff --command --respawn --plain --allow-empty
-                   --expect-report --if-runnable --queue --interrupt
-dispatch           --task-id(REQ) --prompt|--prompt-file(REQ) --tab
-interrupt          --task-id --task-ids <a,b,c> --group --all --tab
-resume-quota       --task-id --all
-queue-edit         --id(REQ) --prompt|--prompt-file(REQ)
-queue-cancel       --id(REQ)
-note               --task-id(REQ) --text(REQ)
-note-list          --repo(REQ)
-note-delete        --repo(REQ) --id(REQ)
-pane-open          --task-id --tab --command --direction{right|down}(right)
-                   --placement{split|tab}(split) --title
-pane-close         --task-id --title(REQ) --tab
-pane-graphics      --task-id --tab(REQ) --image-id
-tab-close          --task-id(REQ) --tab(REQ)
-tab-new            --task-id(REQ) --kind{shell|engine|editor|pane|viewport}(REQ) --command
-                   --latest --file --line --pane --tab --view-task --type --own
-tab-split          --task-id(REQ) --tab(REQ) --action{open|close|rename|reset}(REQ)
-                   --direction{right|down}(right) --leaf --title --cols --rows
-tab-revive         --task-id(REQ) --tab(REQ) --restart-exited
-panel-show         --task-id --view{browser|files|diff}(REQ) --url --path
-web                --action{tab|nav|snap|batch|eval|fetch|handoff|screenshot}(REQ)
-                   --tab-action{list|new|close|focus|handoff}(list) --id --task-id --url
-                   --go{back|forward|reload}
-                   --wait-until{load|domcontentloaded|none}(load) --interactive --root
-                   --max-nodes --expr --await(true) --steps --steps-file --method(GET)
-                   --headers --body --owner{human|agent} --reason --out --background
-                   --force --timeout
-notify             --title(REQ) --body --kind(done) --task-id --source --push
-prompt             --title(REQ) --placeholder --initial --timeout
-engine-report      --task-id
-                   --kind{session-start|turn-start|turn-complete|turn-failed|turn-interrupted|awaiting-input|session-end|tool-pre|tool-post|tool-failed|pre-compact|post-compact|subagent-start|subagent-stop}(REQ)
-                   --engine --tab --detail
-row-token          --task-id(REQ) --text --ttl(60) --keep --key(default)
-                   --tone{info|success|warning|error|muted} --clear
-set-active         --task-id --none
-verify             --task-id(REQ) --base --engine{codex|claude} --model --risk-only
-                   --if-risky --repair --allow-same-engine --dry-run --timeout(180)
-batch              --ops --file --concurrency(8) --sequential --stop-on-error
-report             --delivery --outcome{done|partial|blocked|failed} --summary --evidence
-                   --next --allow-empty --json
-attention-dismiss  --delivery(REQ)
-gate-raise         --task-id(REQ) --tab --question(REQ) --option --recommend --context
-                   --replaces
-gate-answer        --gate(REQ) --option --text
-gate-withdraw      --gate(REQ)
-page-publish       --file(REQ) --title --task-id --tab
-group-call         --member(REQ) --about
+send                 --task-id --repo --prompt|--prompt-file --tab --replace
+                     --reviewed-handoff --command --respawn --plain --allow-empty
+                     --expect-report --if-runnable --queue --interrupt
+dispatch             --task-id(REQ) --prompt|--prompt-file(REQ) --tab
+interrupt            --task-id --task-ids <a,b,c> --group --all --tab
+resume-quota         --task-id --all
+interrupted-list     (none)
+interrupted-resume   --task-id --tab --all
+interrupted-dismiss  --task-id --tab --all
+queue-edit           --id(REQ) --prompt|--prompt-file(REQ)
+queue-cancel         --id(REQ)
+note                 --task-id(REQ) --text(REQ)
+note-list            --repo(REQ)
+note-delete          --repo(REQ) --id(REQ)
+pane-open            --task-id --tab --command --direction{right|down}(right)
+                     --placement{split|tab}(split) --title
+pane-close           --task-id --title(REQ) --tab
+pane-graphics        --task-id --tab(REQ) --image-id
+tab-close            --task-id(REQ) --tab(REQ)
+tab-new              --task-id(REQ) --kind{shell|engine|editor|pane|viewport}(REQ)
+                     --command --latest --file --line --pane --tab --view-task --type
+                     --own
+tab-split            --task-id(REQ) --tab(REQ) --action{open|close|rename|reset}(REQ)
+                     --direction{right|down}(right) --leaf --title --cols --rows
+tab-revive           --task-id(REQ) --tab(REQ) --restart-exited
+panel-show           --task-id --view{browser|files|diff}(REQ) --url --path
+web                  --action{tab|nav|snap|batch|eval|fetch|handoff|screenshot}(REQ)
+                     --tab-action{list|new|close|focus|handoff}(list) --id --task-id --url
+                     --go{back|forward|reload}
+                     --wait-until{load|domcontentloaded|none}(load) --interactive --root
+                     --max-nodes --expr --await(true) --steps --steps-file --method(GET)
+                     --headers --body --owner{human|agent} --reason --out --background
+                     --force --timeout
+notify               --title(REQ) --body --kind(done) --task-id --source --push
+prompt               --title(REQ) --placeholder --initial --timeout
+engine-report        --task-id
+                     --kind{session-start|turn-start|turn-complete|turn-failed|turn-interrupted|awaiting-input|session-end|tool-pre|tool-post|tool-failed|pre-compact|post-compact|subagent-start|subagent-stop}(REQ)
+                     --engine --tab --detail
+row-token            --task-id(REQ) --text --ttl(60) --keep --key(default)
+                     --tone{info|success|warning|error|muted} --clear
+set-active           --task-id --none
+verify               --task-id(REQ) --base --engine{codex|claude} --model --risk-only
+                     --if-risky --repair --allow-same-engine --dry-run --timeout(180)
+batch                --ops --file --concurrency(8) --sequential --stop-on-error
+report               --delivery --outcome{done|partial|blocked|failed} --summary
+                     --evidence --next --allow-empty --json
+attention-dismiss    --delivery(REQ)
+gate-raise           --task-id(REQ) --tab --question(REQ) --option --recommend --context
+                     --replaces
+gate-answer          --gate(REQ) --option --text
+gate-withdraw        --gate(REQ)
+page-publish         --file(REQ) --title --task-id --tab
+group-call           --member(REQ) --about
 ```
 <!-- generated:end -->
 

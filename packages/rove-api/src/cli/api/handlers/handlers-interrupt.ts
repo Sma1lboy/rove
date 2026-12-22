@@ -152,10 +152,14 @@ export async function interruptOne(ctx: VerbContext, taskId: string, tabFlag: st
       )
     }
     await host.rpc.request("pty.write", { key, data: sequence })
+    const tabId = key.split("::")[1] ?? "tab-1"
+    await daemonOf(ctx)
+      .request("engine.reportEvent", { source: "stop", taskId, tabId })
+      .catch(() => {})
     return {
       ok: true,
       taskId,
-      tabId: key.split("::")[1] ?? "tab-1",
+      tabId,
       vendor: task.vendor,
       interrupted: true,
       bytes: Buffer.byteLength(sequence, "utf8"),

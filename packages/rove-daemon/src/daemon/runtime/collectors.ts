@@ -73,6 +73,7 @@ export interface DaemonCollectorOptions {
   readonly githubPollMs?: number
   readonly lowDiskTickMs?: number
   readonly ownerOf?: PtyOwnerResolver
+  readonly turns?: import("../activity/open-turns.ts").OpenTurns
   readonly onLiveEngine?: (taskId: string, tabId: string, vendor: string | null) => void
   readonly onPrSettled?: PrSettledListener
   readonly tabsOf?: (taskId: string) => SharedTabs | null
@@ -169,6 +170,7 @@ function startActivityCollectors(
 ): Array<() => void | Promise<void>> {
   const receiveStatus = activity
     ? programStatusActivity(activity, (id) => !!orch.getTask(id), inbox, automations?.deliveryDeps, ownerOf, {
+        turns: options.turns,
         turnOver: runtime.programStatusTurnOver?.bind(runtime),
       })
     : undefined
@@ -192,7 +194,7 @@ function startActivityCollectors(
     ? startActivityObserver(
         activity,
         {
-          ...createActivityObserverIo(options.homeDir, runtime, activity, ownerOf),
+          ...createActivityObserverIo(options.homeDir, runtime, activity, ownerOf, options.turns),
           onEngineEvidence: (taskId, tabId, evidence) => {
             options.onLiveEngine?.(taskId, tabId, evidence.walkVendor)
             const titled = engineTitle?.(taskId, tabId, evidence.title)

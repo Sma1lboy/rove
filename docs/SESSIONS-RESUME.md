@@ -14,6 +14,7 @@ rove api send --task-id <id> --tab tab-1 --respawn --prompt "Continue from where
 
 - **Idle engines put away to save memory:** with `engine.idleEvictAbove` set, Rove freezes and stops the least recently active engines once more than that many run. It only picks a tab nobody has open, idle past `engine.idleEvictAfterMinutes`, with no pending delivery or routine, not pinned, and resumable by its engine. Opening the tab or `send --tab` (no `--respawn` needed) resumes it.
 - **Restart bursts:** after a PTY host restart, frozen tabs start a few at a time (`pty.restoreConcurrency`, spaced `pty.restoreStaggerMs` apart). The tab you are looking at goes first.
+- **Interrupted turns:** when an engine dies or the machine goes down mid-turn, the session shows when it stopped, with **Continue** and **Dismiss** above the composer in the web client, and the Inbox offers **Continue all**. Continue reopens the tab with its own conversation and sends one message, however many browsers press it. A turn you stopped, a clean quit, and an archived or deleted session are not offered. Headless: `rove api interrupted-list`, `interrupted-resume` and `interrupted-dismiss`. This needs an engine that reports its turns through Rove's hooks.
 - **Reopen without sending:** run `rove api tab-revive --task-id <id> --tab tab-1` (or click **Reopen session** in the web client). When an engine exited to its fallback shell, click **Retry** (or pass `--restart-exited`).
 
 ## Continue in another engine

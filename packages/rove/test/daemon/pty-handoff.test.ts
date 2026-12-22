@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { awaitPasteReady, writeHostedPrompt } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { OpenTurns, type TurnSession } from "@sma1lboy/rove-daemon/daemon/activity/open-turns.ts"
 import {
   HANDOFF_FAILED,
   HANDOFF_UNSUPPORTED,
@@ -150,6 +151,49 @@ describe.skipIf(process.platform === "win32")("pty host live handoff", () => {
     expect(await exited).toMatchObject({ key: "t1::tab-1", pid: childPid })
     const list = await second.client.request<{ sessions: { key: string; alive: boolean }[] }>("pty.list")
     expect(list.sessions.find((s) => s.key === "t1::tab-1")?.alive).toBe(false)
+  }, 30_000)
+
+  it("does not report a working turn as interrupted while or after the host is replaced", async () => {
+    await bootHost()
+    const { client } = await connect()
+    await openLoop(client, "t5::tab-1")
+    const hostPid = async () => Number(readFileSync(pidPath, "utf8")) || null
+    const cut: string[] = []
+    const turns = new OpenTurns({
+      path: join(dir, "open-turns.json"),
+      hostPid,
+      hostGone: async () => !alive((await hostPid()) ?? 0),
+      resumable: () => true,
+      onInterrupted: async (_task, _tab, { reason }) => void cut.push(reason),
+      confirmMs: 0,
+    })
+    const poll = async (): Promise<number | null> => {
+      const askedAt = Date.now()
+      const probe = new RoveDaemonClient(socketPath)
+      const listed = await probe
+        .connect()
+        .then(() => probe.request<{ pid: number; sessions: TurnSession[] }>("pty.list"))
+        .catch(() => null)
+        .finally(() => probe.close())
+      await turns.reconcile(listed, askedAt)
+      return listed?.pid ?? null
+    }
+    await turns.report("t5", "tab-1", "turn-start", Date.now() - 1)
+    await poll()
+
+    let done = false
+    const handoff = client.request<{ pid: number }>("pty.handoff").finally(() => {
+      done = true
+    })
+    while (!done) await poll()
+    const { pid } = await handoff
+    await until(async () => (await poll()) === pid, "the new host to answer")
+    expect(cut).toEqual([])
+    expect(turns.list()).toMatchObject([{ taskId: "t5", hostPid: pid }])
+
+    kill(pid, "SIGKILL")
+    await until(async () => (await poll()) === null && turns.list().length === 0, "the lost host to be noticed")
+    expect(cut).toEqual(["restart"])
   }, 30_000)
 
   it("keeps serving when the successor fails before commit", async () => {

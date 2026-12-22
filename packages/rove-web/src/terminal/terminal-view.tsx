@@ -282,6 +282,7 @@ function WebTerminal(props: TerminalViewProps) {
           }
         />
         <TermNotice
+          composer={props.composer}
           notice={notice}
           engineExit={answeredExit ? null : (props.engineExit ?? null)}
           model={props.model}

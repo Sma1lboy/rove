@@ -4701,6 +4701,27 @@
         }
       },
       {
+        "taskId": "T-IDLE",
+        "tabId": "tab-1",
+        "state": "restored",
+        "unread": true,
+        "at": {
+          "$ago_min": 30,
+          "$as": "ms"
+        },
+        "interrupted": {
+          "reason": "restart",
+          "startedAt": {
+            "$ago_min": 45,
+            "$as": "ms"
+          },
+          "stoppedAt": {
+            "$ago_min": 35,
+            "$as": "ms"
+          }
+        }
+      },
+      {
         "state": "routine_failed",
         "automationId": "r-bad",
         "label": "flaky test hunter",

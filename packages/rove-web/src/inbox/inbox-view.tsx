@@ -30,6 +30,7 @@ import {
 import { GLYPH, rowClass } from "../ui/rail/row.ts"
 import { TONE_CLASS } from "../ui/status/tone.ts"
 import { type Card, useInbox } from "./inbox-data.ts"
+import { InboxInterrupted } from "./inbox-interrupted.tsx"
 import { InboxBotFilter } from "./inbox-page.tsx"
 import { InboxPeek } from "./inbox-peek.tsx"
 import { compactAge, inboxBadge } from "./inbox.ts"
@@ -127,7 +128,7 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
   }, [])
 
   const renderCard = (card: Card) => {
-    const badge = card.attention ? inboxBadge(card.attention.state) : null
+    const badge = card.attention ? inboxBadge(card.attention.state, !!card.attention.interrupted) : null
     const done = badge?.tone === "success"
     const active = card === current
     const peek = peekOf(card)
@@ -241,6 +242,7 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
             </Button>
           )}
         </div>
+        <InboxInterrupted model={model} cards={attention} filtered={botId !== undefined} />
         {attention.length === 0 && <p className="mono text-muted-foreground">{t("inbox.empty")}</p>}
         {groups.map((group) => (
           <section key={group.section}>

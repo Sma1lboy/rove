@@ -26,6 +26,12 @@ describe("quotaResumeNote", () => {
 })
 
 describe("inbox item glyphs", () => {
+  it("names a cut-off turn instead of the state an older client falls back to", () => {
+    const interrupted = { reason: "restart", startedAt: 1, stoppedAt: 2 } as const
+    expect(itemStateKey("restored", { interrupted })).toBe("workspace.inbox.state.interrupted")
+    expect(itemStateKey("restored")).toBe("workspace.inbox.state.restored")
+  })
+
   it("keeps rate limited distinct from error", () => {
     expect(itemGlyph("rate_limited")).not.toBe(itemGlyph("error"))
     expect(itemStateKey("rate_limited")).not.toBe(itemStateKey("error"))

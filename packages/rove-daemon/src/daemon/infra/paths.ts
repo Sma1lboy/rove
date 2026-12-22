@@ -151,6 +151,10 @@ export function defaultDeliveriesPath(homeDir = readRoveHomeDirEnv() ?? homedir(
   return join(homeDir, ROVE_STATE_DIR_BASENAME, "deliveries.json")
 }
 
+export function defaultOpenTurnsPath(homeDir = readRoveHomeDirEnv() ?? homedir()): string {
+  return join(homeDir, ROVE_STATE_DIR_BASENAME, "open-turns.json")
+}
+
 export function defaultDispatchesPath(homeDir = readRoveHomeDirEnv() ?? homedir()): string {
   return join(homeDir, ROVE_STATE_DIR_BASENAME, "dispatches.json")
 }

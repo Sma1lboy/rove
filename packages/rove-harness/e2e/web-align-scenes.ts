@@ -40,6 +40,7 @@ const ALL: readonly Scene[] = [
   { name: "session-setup", steps: ["Prepare payment retries"] },
   { name: "session-opening", steps: ["Add retry backoff"] },
   { name: "session-terminal", steps: ["Add pagination to invoices"] },
+  { name: "session-interrupted", steps: ["Fix layout shift on the pricing page"] },
   {
     name: "session-chat",
     steps: ["Fix flaky refund webhook test", "Chat"],
@@ -75,7 +76,7 @@ const ALL: readonly Scene[] = [
   { name: "mods", steps: ["Mods"], phone: ["More", "Mods"] },
   { name: "mods-market", steps: ["Mods", "Market"], phone: ["More", "Mods", "Market"] },
   { name: "mods-installed", steps: ["Mods", "Installed"], phone: ["More", "Mods", "Installed"] },
-  { name: "inbox", steps: ["Inbox 9"], phone: ["Inbox"] },
+  { name: "inbox", steps: ["Inbox 10"], phone: ["Inbox"] },
   { name: "inbox-bot", steps: ["Waiting for you"] },
   { name: "bots", steps: ["Bots"] },
   { name: "bots-roles", steps: ["Bots", "See roles"] },

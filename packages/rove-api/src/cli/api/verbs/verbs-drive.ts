@@ -10,6 +10,7 @@ import { ROW_TOKEN_VERB } from "../handlers/handlers-row-token.ts"
 import { TAB_REVIVE_VERB } from "../handlers/handlers-tab-revive.ts"
 import { DISPATCH_VERB, note, setActive } from "../handlers/handlers-tasks.ts"
 import { WEB_VERB } from "../handlers/handlers-web.ts"
+import { INTERRUPTED_DISMISS_VERB, INTERRUPTED_LIST_VERB, INTERRUPTED_RESUME_VERB } from "../tabs/interrupted-turns.ts"
 import { F } from "./flags.ts"
 import { ApiError, helpStep } from "./types.ts"
 import type { VerbSpec } from "./types.ts"
@@ -20,6 +21,9 @@ export const DRIVE_VERBS: readonly VerbSpec[] = [
   DISPATCH_VERB,
   INTERRUPT_VERB,
   RESUME_QUOTA_VERB,
+  INTERRUPTED_LIST_VERB,
+  INTERRUPTED_RESUME_VERB,
+  INTERRUPTED_DISMISS_VERB,
   QUEUE_EDIT_VERB,
   QUEUE_CANCEL_VERB,
   {

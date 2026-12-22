@@ -38,6 +38,7 @@ export const MCP_DESTRUCTIVE_VERBS: ReadonlySet<string> = new Set([
 ])
 
 const EXTRA_READONLY_VERBS: ReadonlySet<string> = new Set([
+  "interrupted-list",
   "note-list",
   "issue-list",
   "routine-list",

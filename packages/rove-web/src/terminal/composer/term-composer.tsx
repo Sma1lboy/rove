@@ -47,6 +47,7 @@ import { type Heard, afterTake, learnFromSend } from "../../voice/learn.ts"
 import { voiceTouch } from "../../voice/this-browser.ts"
 import { type TermHandle, streamKey } from "../term-contract.ts"
 import { composing } from "./ime.ts"
+import { InterruptedNotice } from "./interrupted-notice.tsx"
 import { draftKey, getDraft, insertDraft, leftAfterSend, setDraft, subscribeDrafts } from "./term-drafts.ts"
 
 const MOD_KEY = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl"
@@ -422,6 +423,7 @@ export function TermComposer({
   return (
     <>
       {ctrl}
+      <InterruptedNotice model={model} taskId={taskId} tabId={tabId} />
       {chat && isBot(task) ? (
         <ComposerAsks key={taskId} model={model} gates={gates} className={GATE_STACK} />
       ) : (

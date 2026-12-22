@@ -12,6 +12,7 @@ import { BOT_AVATAR_INLINE } from "../ui/chat/bot.ts"
 import { PhonePage } from "../ui/phone/phone.tsx"
 import { TONE_CLASS } from "../ui/status/tone.ts"
 import { type Card, useInbox } from "./inbox-data.ts"
+import { InboxInterrupted } from "./inbox-interrupted.tsx"
 import { InboxPeek } from "./inbox-peek.tsx"
 import { compactAge, inboxBadge } from "./inbox.ts"
 
@@ -47,7 +48,7 @@ export function InboxPage({ model }: { model: AppModel }) {
     peeked,
   } = useInbox(model, botId)
   const row = (card: Card) => {
-    const badge = card.attention ? inboxBadge(card.attention.state) : null
+    const badge = card.attention ? inboxBadge(card.attention.state, !!card.attention.interrupted) : null
     const peek = peekOf(card)
     const items = menuOf(card)
     const body = (
@@ -111,6 +112,7 @@ export function InboxPage({ model }: { model: AppModel }) {
           <InboxBotFilter bot={filterBot} onClear={() => inboxBot.set(null)} />
         </div>
       )}
+      <InboxInterrupted model={model} cards={attention} filtered={botId !== undefined} />
       {attention.length === 0 && recent.length === 0 && (
         <p className="m-0 py-3 font-sans text-body text-muted-foreground">{t("inbox.phone.empty")}</p>
       )}

@@ -21,9 +21,12 @@ export interface ObservedPtySession {
   readonly restored?: boolean
   readonly command?: readonly string[]
   readonly generation?: string
+  readonly exit?: { readonly code: number | null; readonly signal: string | null } | null
+  readonly interruptedAt?: number
 }
 
 export interface ActivityObserverIo {
+  onTurnOver?(taskId: string, tabId: string): void | Promise<void>
   onProgramStatusEvent?(event: ProgramStatusEvent): void | Promise<void>
   listSessions(): Promise<readonly ObservedPtySession[] | null>
   foregroundEngines(pids: readonly number[]): Promise<ReadonlyMap<number, { vendor: string; pid: number } | null>>
@@ -75,6 +78,8 @@ interface SessionTrack {
   enginePid: number | null
   generation?: string
   bannerWatch?: { offset: number; scannedBytes: number }
+  walkedAt?: number
+  shellSince?: number
 }
 
 interface ObserverState {
@@ -217,6 +222,8 @@ async function walkForegroundEngines(
       } else if (found === null && track.vendor === undefined && bootWalk) {
         effects.push(state.io.onEngineAbsentAtStart?.({ taskId: track.taskId, tabId: track.tabId, key: track.key }))
       }
+      track.walkedAt = now
+      track.shellSince = found ? undefined : (track.shellSince ?? now)
       track.vendor = found?.vendor ?? null
       track.enginePid = found?.pid ?? null
       if (found) {
@@ -276,6 +283,8 @@ function evaluateLiveTracks(
     }
     if (track.vendor === null) {
       applyRestObservation(state, track, "no engine in foreground")
+      if (track.walkedAt === now && track.shellSince !== now)
+        effects.push(state.io.onTurnOver?.(track.taskId, track.tabId))
       continue
     }
     const silentForMs = now - (track.lastActivityAt ?? track.firstSeenAt)
@@ -293,6 +302,9 @@ function evaluateLiveTracks(
     else if (hint === "working" && silentForMs < state.silenceMs) claimWorking("working title frame")
     else if (silentForMs >= state.silenceMs) {
       applyRestObservation(state, track, `no output for ${Math.round(silentForMs / 1000)}s`)
+    }
+    if (track.walkedAt === now && state.activity.stateOf(track.taskId, track.tabId) === "idle") {
+      effects.push(state.io.onTurnOver?.(track.taskId, track.tabId))
     }
   }
   effects.push(
