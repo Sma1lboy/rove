@@ -18,7 +18,7 @@ describe("interrupted turns", () => {
   let resumable = true
 
   const now = () => clock
-  const boot = async () => {
+  const boot = async (drain?: () => Promise<void>) => {
     inbox = new AttentionInboxStore(join(dir, "attention-inbox.json"), new DaemonEventBus(), now)
     await inbox.init()
     const turns = new OpenTurns({
@@ -28,6 +28,7 @@ describe("interrupted turns", () => {
       resumable: () => resumable,
       onInterrupted: (...args) => inbox.recordInterrupted(...args),
       now,
+      ...(drain ? { drain } : {}),
       confirmMs: 0,
     })
     await turns.init()
@@ -123,6 +124,13 @@ describe("interrupted turns", () => {
     expect(turns.list()).toMatchObject([{ startedAt: 100 }])
     await turns.report("task-1", "tab-1", "turn-complete", 150)
     expect(turns.list()).toEqual([])
+  })
+
+  it("reads the waiting hook events before it judges an engine that exited", async () => {
+    const turns: OpenTurns = await boot(async () => await turns.report("task-1", "tab-1", "turn-complete", 250))
+    await turns.report("task-1", "tab-1", "turn-start", 100)
+    await turns.died("task-1", "tab-1", { code: 137, signal: null }, 300)
+    expect(inbox.snapshot()).toEqual([])
   })
 
   it("does not reopen a finished turn when its start is reported last or its end overtakes it", async () => {

@@ -5,6 +5,7 @@ import { readActivityLiveness } from "../activity/activity-liveness.ts"
 import { type ActivityLivenessProbe, DaemonActivityRegistry } from "../activity/activity-registry.ts"
 import { AgentTurnsStore, defaultAgentTurnsPath } from "../activity/agent-turns-store.ts"
 import { EngineEventLog } from "../activity/engine-events-log.ts"
+import type { HookSpool } from "../activity/hook-spool.ts"
 import { OpenTurns } from "../activity/open-turns.ts"
 import { initAutomationsStore } from "../automations/automation-wiring.ts"
 import type { AutomationsStore } from "../automations/automations-store.ts"
@@ -197,6 +198,7 @@ export async function initDaemonStores(
   homeDir: string | undefined,
   onSpotlightChange?: () => void,
   socketPath?: string,
+  hookSpool?: Pick<HookSpool, "drain">,
 ): Promise<DaemonStores> {
   const core = await initAttentionAndStateStores(orch, runtime, bus, homeDir)
   const { tabs, aliases } = await initTabsAndAliases(orch, runtime, bus, homeDir)
@@ -210,6 +212,7 @@ export async function initDaemonStores(
       return !!task && !task.archived && !task.deletion && listed === true
     },
     onInterrupted: (taskId, tabId, cut, at) => core.inbox.recordInterrupted(taskId, tabId, cut, at),
+    drain: () => hookSpool?.drain() ?? Promise.resolve(),
     ownerOf: (taskId, tabId) => aliases.ownerOf(taskId, tabId),
   })
   await openTurns.init()

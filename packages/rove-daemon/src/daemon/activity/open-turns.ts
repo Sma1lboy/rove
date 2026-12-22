@@ -49,6 +49,8 @@ export interface OpenTurnsDeps {
   readonly hostGone: () => Promise<boolean>
   readonly resumable: (taskId: string, tabId: string) => boolean
   readonly onInterrupted: (taskId: string, tabId: string, cut: TurnInterruption, at: number) => Promise<void>
+  /** Applies the hook events that are already written but not read yet. */
+  readonly drain?: () => Promise<void>
   readonly ownerOf?: (taskId: string, tabId: string) => string
   readonly now?: () => number
   readonly confirmMs?: number
@@ -131,6 +133,7 @@ export class OpenTurns {
     exit: { readonly code?: number | null; readonly signal?: string | null },
     at: number,
   ): Promise<void> {
+    await this.deps.drain?.()
     const turn = this.turns.get(keyOf(taskId, tabId))
     if (!turn || turn.startedAt > at) return
     await this.settle(turn, exitedByUser(exit) ? "close" : "engine_exit", at, at)
@@ -141,6 +144,7 @@ export class OpenTurns {
     if (this.reconciling || this.turns.size === 0) return
     this.reconciling = true
     try {
+      await this.deps.drain?.()
       if (!listed && !(await this.confirmHostGone())) return
       const sessions = listed ?? []
       const hostPid = listed ? await this.deps.hostPid() : null

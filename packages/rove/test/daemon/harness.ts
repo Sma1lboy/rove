@@ -55,7 +55,7 @@ export interface DaemonHarnessOptions {
   orchestrator?: Orchestrator
   server?: Partial<DaemonServerOptions>
   env?: Record<string, string>
-  seedHome?: (dir: string) => void
+  seedHome?: (dir: string) => void | Promise<void>
 }
 
 export interface DaemonHarness {
@@ -80,7 +80,7 @@ export async function bootDaemonHarness(opts: DaemonHarnessOptions = {}): Promis
   }
   setEnv("ROVE_HOME_DIR", dir)
   for (const [key, value] of Object.entries(opts.env ?? {})) setEnv(key, value)
-  opts.seedHome?.(dir)
+  await opts.seedHome?.(dir)
 
   const server = await startDaemonServer(() => opts.orchestrator ?? fakeOrchestrator(), {
     runtime: daemonRuntime,
