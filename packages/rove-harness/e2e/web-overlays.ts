@@ -218,6 +218,44 @@ async function sheetPull(page: Page) {
   step("phone: a short pull on a sheet springs back when the pressed node is removed or a second finger lands")
 }
 
+async function unsaved(page: Page) {
+  await page.goto(`${origin}/gallery.html`)
+  const dialog = page.locator(".overlay:not(.is-leaving) > dialog")
+  const field = dialog.locator("input")
+  const ask = dialog.filter({ hasText: "Discard what you typed?" })
+  const opener = page.getByRole("button", { name: "Text", exact: true })
+  const outside = async () => {
+    await settled(dialog.last())
+    await page.touchscreen.tap(195, 5)
+  }
+  await opener.tap()
+  await settled(dialog)
+  const box = await dialog.boundingBox()
+  expect([box?.x, box?.width, (box?.y ?? 0) + (box?.height ?? 0)]).toEqual([0, 390, 844])
+  const was = await field.inputValue()
+  await field.fill("Typed")
+  await field.fill(was)
+  await outside()
+  await expect(dialog).toHaveCount(0)
+  step("phone: a dialog sits on the bottom edge at full width, and one whose text is back as it was closes at once")
+  await opener.tap()
+  await field.fill("Typed")
+  await field.evaluate((el: HTMLInputElement) => el.setSelectionRange(2, 2))
+  for (const dismiss of [outside, () => page.keyboard.press("Escape"), () => dialog.first().getByRole("button", { name: "Close" }).tap()]) {
+    await dismiss()
+    await expect(ask).toBeVisible()
+    await settled(ask)
+    await ask.getByRole("button", { name: "Keep editing" }).tap()
+    await expect(dialog).toHaveCount(1)
+    await expect(field).toBeFocused()
+    expect(await field.evaluate((el: HTMLInputElement) => [el.value, el.selectionStart])).toEqual(["Typed", 2])
+  }
+  await outside()
+  await ask.getByRole("button", { name: "Discard", exact: true }).tap()
+  await expect(dialog).toHaveCount(0)
+  step("phone: typed text is asked about before a tap outside, Escape or the close button drops it, and Keep editing keeps the text and cursor")
+}
+
 async function newBotFoot(page: Page) {
   await page.goto(`${origin}/demo.html?bots`)
   await page.getByRole("button", { name: "Add bot" }).tap()
@@ -462,6 +500,7 @@ try {
     [confirmInView, { viewport: { width: 1280, height: 480 } }],
     [phone, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [sheetPull, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
+    [unsaved, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [confirmLast, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [botSetup, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [issueSheet, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],

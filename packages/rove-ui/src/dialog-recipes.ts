@@ -3,9 +3,9 @@ import { FIELD_FRAME, FORM_HEIGHT } from "./recipes"
 
 export const OVERLAY_BASE =
   "overlay fixed inset-0 z-20 grid justify-items-center [align-items:start] bg-(--scrim) pt-[12vh] motion-safe:animate-fade-in [&.is-leaving]:pointer-events-none [&.is-leaving]:animate-fade-out short:pt-3"
-export const OVERLAY = `${OVERLAY_BASE} w-narrow:top-(--vvt,0px) w-narrow:bottom-auto w-narrow:h-(--vvh,100%) w-narrow:[align-items:end] w-narrow:pt-3 w-narrow:pb-(--dialog-lift,18vh) keyboard:[--dialog-lift:12px]`
+export const OVERLAY = `${OVERLAY_BASE} w-narrow:top-(--vvt,0px) w-narrow:bottom-auto w-narrow:h-(--vvh,100%) w-narrow:[align-items:end] w-narrow:pt-0`
 export const dialogClass = (wide = false): string =>
-  `dialog static m-0 flex max-h-[76vh] ${wide ? "w-[min(620px,calc(100vw-32px))]" : "w-[min(440px,calc(100vw-32px))]"} flex-col gap-3 rounded-md border-hairline border-border bg-popover px-5 py-4.5 text-inherit shadow-dialog focus:outline-none motion-safe:animate-rise-in [.is-leaving_&]:animate-sink-out w-narrow:motion-safe:animate-sheet-in w-narrow:[.is-leaving_&]:animate-sheet-out short:max-h-[calc(100dvh-24px)] short:px-4 short:py-3 keyboard:max-h-[calc(var(--vvh,100dvh)-24px)]`
+  `dialog static m-0 flex max-h-[76vh] ${wide ? "w-[min(620px,calc(100vw-32px))]" : "w-[min(440px,calc(100vw-32px))]"} flex-col gap-3 rounded-md border-hairline border-border bg-popover px-5 py-4.5 text-inherit shadow-dialog focus:outline-none motion-safe:animate-rise-in [.is-leaving_&]:animate-sink-out w-narrow:motion-safe:animate-sheet-in w-narrow:[.is-leaving_&]:animate-sheet-out short:max-h-[calc(100dvh-24px)] short:px-4 short:py-3 w-narrow:relative w-narrow:max-h-[calc(var(--vvh,100dvh)-env(safe-area-inset-top)-12px)] w-narrow:w-full w-narrow:max-w-none w-narrow:rounded-b-none w-narrow:rounded-t-lg w-narrow:border-x-0 w-narrow:border-b-0 w-narrow:px-4 w-narrow:pt-5 w-narrow:pb-[calc(env(safe-area-inset-bottom)+12px)] w-narrow:before:absolute w-narrow:before:top-2 w-narrow:before:left-1/2 w-narrow:before:h-1 w-narrow:before:w-9 w-narrow:before:-translate-x-1/2 w-narrow:before:rounded-full w-narrow:before:bg-border-strong w-narrow:before:content-[''] keyboard:w-narrow:pb-3`
 export const DIALOG_HEAD = "flex items-center justify-between gap-3"
 export const DIALOG_TITLE =
   "m-0 min-w-0 font-sans text-title leading-[1.4] font-semibold normal-nums text-foreground wrap-anywhere"
@@ -14,7 +14,7 @@ export const DIALOG_CLOSE =
 export const DIALOG_CLOSE_GLASS =
   "grid size-11 flex-none cursor-pointer place-items-center rounded-lg border-hairline border-[color-mix(in_srgb,var(--foreground)_12%,transparent)] bg-[color-mix(in_srgb,var(--secondary)_60%,transparent)] text-[22px] text-foreground backdrop-blur-md backdrop-saturate-150 [box-shadow:inset_0_1px_0_color-mix(in_srgb,white_14%,transparent),var(--shadow-popover)] transition-transform duration-120 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-none"
 export const DIALOG_BODY =
-  "dialog-body -m-0.5 flex min-h-0 flex-col gap-3 overflow-y-auto p-0.5 [&_p]:m-0 [&>.actions]:sticky [&>.actions]:bottom-0 [&>.actions]:-mt-3 [&>.actions]:bg-popover [&>.actions]:shadow-[0_2px_0_var(--popover)] [&>.actions]:contain-layout [&>.actions]:pt-3 [&>.actions]:pb-0.5 [.dialog-body+div>&]:mt-3.5"
+  "dialog-body -m-0.5 flex min-h-0 flex-col gap-3 overflow-y-auto p-0.5 has-[>.actions]:scroll-pb-16 [&_p]:m-0 [&>.actions]:sticky [&>.actions]:bottom-0 [&>.actions]:-mt-3 [&>.actions]:bg-popover [&>.actions]:shadow-[0_2px_0_var(--popover)] [&>.actions]:contain-layout [&>.actions]:pt-3 [&>.actions]:pb-0.5 [.dialog-body+div>&]:mt-3.5"
 export const LINK =
   "link text-primary hover:underline touch:relative touch:after:absolute touch:after:-inset-x-1.5 touch:after:-inset-y-3 touch:after:content-['']"
 export const INPUT_FRAME = `${FIELD_FRAME} font-sans text-meta font-normal normal-nums`

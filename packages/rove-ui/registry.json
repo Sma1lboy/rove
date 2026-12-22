@@ -691,7 +691,7 @@
       "name": "dialog",
       "type": "registry:ui",
       "title": "Dialog",
-      "description": "A centred dialog that closes on Escape, the scrim or its close button, through the onClose you pass. DialogShell is the frame for your own content; TextDialog, ConfirmDialog and ChoiceDialog are whole dialogs that run an async action, show its error and close when it succeeds. On a phone it rises from the bottom, has a larger glass close button, drags down to dismiss, and followVisualViewport() keeps it above the keyboard.",
+      "description": "A centred dialog that closes on Escape, the scrim or its close button, through the onClose you pass. DialogShell is the frame for your own content; TextDialog, ConfirmDialog and ChoiceDialog are whole dialogs that run an async action, show its error and close when it succeeds. On a phone it is a full-width sheet on the bottom edge, has a larger glass close button, drags down to dismiss, and followVisualViewport() keeps it and the line being typed above the keyboard. Pass unsaved words and it asks before a dismissal drops text that was changed.",
       "registryDependencies": ["@rove/theme", "@rove/icons", "@rove/button", "@rove/error-line"],
       "dependencies": ["@ui-sdk/core@0.1.0-beta.25"],
       "files": [

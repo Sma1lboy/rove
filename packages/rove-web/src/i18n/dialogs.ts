@@ -6,6 +6,10 @@ export const en = {
     save: "Save",
     close: "Close",
     done: "Done",
+    discardTitle: "Discard what you typed?",
+    discardBody: "It has not been saved.",
+    discard: "Discard",
+    keepEditing: "Keep editing",
   },
   crash: {
     title: "This page hit an error. Copy the report below before reloading.",
@@ -255,6 +259,10 @@ export const zh: typeof en = {
     save: "保存",
     close: "关闭",
     done: "完成",
+    discardTitle: "放弃已填的内容？",
+    discardBody: "这些内容还没保存。",
+    discard: "放弃",
+    keepEditing: "继续编辑",
   },
   crash: {
     title: "页面出错了。刷新前先把下面的报告复制下来。",

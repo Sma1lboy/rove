@@ -1,5 +1,6 @@
 import { bindLayer, keepFocus } from "@ui-sdk/core"
-import { type ReactNode, useEffect, useRef, useState } from "react"
+import { type FocusEvent, type ReactNode, useEffect, useRef, useState } from "react"
+import { createPortal, flushSync } from "react-dom"
 import { Button, type ButtonTone } from "./button"
 import { codeText } from "./code-text"
 import {
@@ -21,6 +22,7 @@ import {
 import { ErrorLine } from "./error-line"
 import { Mark } from "./glyph"
 import { useGrow } from "./grow"
+import { reducedMotion } from "./motion"
 import { usePhoneWide } from "./phone-wide"
 import { usePullDown } from "./pull-down"
 
@@ -28,13 +30,24 @@ export interface DialogChrome {
   onClose: () => void
   closeLabel?: string
   closeButton?: ReactNode
+  unsaved?: UnsavedWords
 }
 
-const chromeOf = ({ onClose, closeLabel, closeButton }: DialogChrome): DialogChrome => ({
+export interface UnsavedWords {
+  readonly title: string
+  readonly body: string
+  readonly discard: string
+  readonly keep: string
+}
+
+const chromeOf = ({ onClose, closeLabel, closeButton, unsaved }: DialogChrome): DialogChrome => ({
   onClose,
   closeLabel,
   closeButton,
+  unsaved,
 })
+
+const NO_RESTORE = { current: false }
 
 const sentence = (label: string): string => label.charAt(0).toUpperCase() + label.slice(1)
 
@@ -57,6 +70,59 @@ export function DialogClose({ label = "Close", onClick }: { label?: string; onCl
   )
 }
 
+type Field = HTMLInputElement | HTMLTextAreaElement
+
+const isTyped = (el: EventTarget): el is Field =>
+  el instanceof HTMLTextAreaElement ||
+  (el instanceof HTMLInputElement && !el.readOnly && /^(text|url|email|tel|password|number)$/.test(el.type))
+
+const showField = (e: { readonly target: EventTarget }): void => {
+  if (e.target instanceof HTMLTextAreaElement && e.target === document.activeElement)
+    e.target.scrollIntoView({ block: "nearest" })
+}
+
+const LEAVE_MS = 200
+
+function leaveCopy(box: HTMLElement | null): void {
+  const ghost = box?.firstElementChild?.cloneNode(true)
+  if (!(ghost instanceof HTMLElement) || reducedMotion()) return
+  ghost.classList.add("is-leaving")
+  ghost.inert = true
+  ghost.setAttribute("aria-hidden", "true")
+  document.body.append(ghost)
+  window.setTimeout(() => ghost.remove(), LEAVE_MS)
+}
+
+function useUnsaved(on: boolean) {
+  const opened = useRef(new Map<Field, string>())
+  const last = useRef<Field | null>(null)
+  const box = useRef<HTMLDivElement>(null)
+  const [asking, setAsking] = useState(false)
+  return {
+    asking,
+    box,
+    stays: () => {
+      const unsaved = on && [...opened.current].some(([field, was]) => field.isConnected && field.value !== was)
+      if (unsaved) setAsking(true)
+      return unsaved
+    },
+    keep: () => {
+      leaveCopy(box.current)
+      flushSync(() => setAsking(false))
+      const field = last.current
+      if (!field?.isConnected) return
+      const { selectionStart, selectionEnd } = field
+      field.focus({ preventScroll: true })
+      if (selectionStart !== null) field.setSelectionRange(selectionStart, selectionEnd)
+    },
+    onFocus: (e: FocusEvent) => {
+      if (!isTyped(e.target)) return
+      last.current = e.target
+      if (!opened.current.has(e.target)) opened.current.set(e.target, e.target.value)
+    },
+  }
+}
+
 export function DialogShell(
   props: {
     title: string
@@ -74,7 +140,11 @@ export function DialogShell(
   restoreFocus.current = props.restoreFocus
   const [opener] = useState(() => (typeof document === "undefined" ? null : document.activeElement))
   const narrow = usePhoneWide()
-  const pull = usePullDown(close)
+  const { asking, box, stays, keep, onFocus } = useUnsaved(props.unsaved !== undefined)
+  const leave = () => stays() || onClose.current()
+  const latestLeave = useRef(leave)
+  latestLeave.current = leave
+  const pull = usePullDown(close, undefined, stays)
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new onClose is the trigger to pull focus back in, as before
   useEffect(() => {
     if (ref.current && !ref.current.contains(document.activeElement)) ref.current.focus()
@@ -85,7 +155,7 @@ export function DialogShell(
     const unbind = bindLayer(el, {
       modal: true,
       contains: (node) => !overlay.current?.contains(node),
-      onDismiss: () => onClose.current(),
+      onDismiss: () => latestLeave.current(),
     })
     return () => {
       unbind()
@@ -106,10 +176,29 @@ export function DialogShell(
       >
         <div className={DIALOG_HEAD}>
           <h1 className={DIALOG_TITLE}>{props.title}</h1>
-          {props.closeButton ?? <DialogClose label={props.closeLabel} onClick={close} />}
+          {props.closeButton ?? <DialogClose label={props.closeLabel} onClick={leave} />}
         </div>
-        {props.children}
+        <div className="contents" onFocus={onFocus} onInput={showField} onTransitionEnd={showField}>
+          {props.children}
+        </div>
       </dialog>
+      {asking &&
+        props.unsaved &&
+        createPortal(
+          <div ref={box} className="contents">
+            <ConfirmDialog
+              title={props.unsaved.title}
+              body={props.unsaved.body}
+              confirmLabel={props.unsaved.discard}
+              cancelLabel={props.unsaved.keep}
+              closeLabel={props.closeLabel}
+              restoreFocus={NO_RESTORE}
+              onClose={keep}
+              onConfirm={async () => close()}
+            />
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }
@@ -204,6 +293,7 @@ export function ConfirmDialog(
     confirmLabel: string
     tone?: Extract<ButtonTone, "danger" | "primary">
     cancelLabel?: string
+    restoreFocus?: { readonly current: boolean }
     onConfirm: () => Promise<void>
     secondary?: { readonly label: string; readonly onConfirm: () => Promise<void> }
     escalate?: {
@@ -237,7 +327,11 @@ export function ConfirmDialog(
       }
     })
   return (
-    <DialogShell title={(escalated && props.escalate?.title) || props.title} {...chromeOf(props)}>
+    <DialogShell
+      title={(escalated && props.escalate?.title) || props.title}
+      restoreFocus={props.restoreFocus}
+      {...chromeOf(props)}
+    >
       <div className={DIALOG_BODY}>
         <p className="whitespace-pre-line text-muted-foreground">
           {codeText(escalated && props.escalate?.body ? props.escalate.body(refusal) : props.body)}
@@ -252,7 +346,12 @@ export function ConfirmDialog(
               {sentence(props.secondary.label)}
             </Button>
           )}
-          <Button ref={confirm} tone={escalated ? "danger" : (props.tone ?? "danger")} disabled={busy} onClick={() => go(false)}>
+          <Button
+            ref={confirm}
+            tone={escalated ? "danger" : (props.tone ?? "danger")}
+            disabled={busy}
+            onClick={() => go(false)}
+          >
             {sentence(escalated && props.escalate ? props.escalate.label : props.confirmLabel)}
           </Button>
         </div>

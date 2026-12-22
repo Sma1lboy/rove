@@ -2,18 +2,30 @@ import * as Base from "@sma1lboy/rove-ui/dialog.tsx"
 import type { ComponentProps } from "react"
 import { t, useLocale } from "../../i18n/index.ts"
 import { closeDialog } from "../../ui.ts"
-import { DialogClose } from "./nav-button.tsx"
 
-type Own<P> = Omit<P, "onClose" | "closeLabel" | "closeButton" | "cancelLabel">
+type Own<P> = Omit<P, "onClose" | "closeLabel" | "closeButton" | "cancelLabel" | "unsaved">
 
 function useChrome(onClose: () => void = closeDialog) {
   useLocale()
-  return { onClose, closeButton: <DialogClose onClick={onClose} />, cancelLabel: t("dialog.cancel") }
+  return {
+    onClose,
+    closeLabel: t("dialog.close"),
+    cancelLabel: t("dialog.cancel"),
+    unsaved: {
+      title: t("dialog.discardTitle"),
+      body: t("dialog.discardBody"),
+      discard: t("dialog.discard"),
+      keep: t("dialog.keepEditing"),
+    },
+  }
 }
 
-export function DialogShell(props: Own<ComponentProps<typeof Base.DialogShell>> & { onClose?: () => void }) {
-  const { cancelLabel: _, ...chrome } = useChrome(props.onClose)
-  return <Base.DialogShell {...props} {...chrome} />
+export function DialogShell({
+  keeps,
+  ...props
+}: Own<ComponentProps<typeof Base.DialogShell>> & { onClose?: () => void; keeps?: boolean }) {
+  const { cancelLabel: _, unsaved, ...chrome } = useChrome(props.onClose)
+  return <Base.DialogShell {...props} {...chrome} unsaved={keeps ? undefined : unsaved} />
 }
 
 export const TextDialog = (props: Own<ComponentProps<typeof Base.TextDialog>>) => (

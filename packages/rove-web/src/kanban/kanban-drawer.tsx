@@ -2,6 +2,7 @@ import { relativeAge } from "@sma1lboy/rove-core/lib/pure/display/relative-time.
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ACTIONS, DIALOG_BODY, INPUT, TEXTAREA } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { useGrow } from "@sma1lboy/rove-ui/grow.ts"
 import { Legend } from "@sma1lboy/rove-ui/legend.tsx"
 import { type ClipboardEvent, type DragEvent, useEffect, useRef, useState } from "react"
@@ -13,7 +14,7 @@ import { capital, fill, useCopy } from "../mods/pages-kit.ts"
 import { composing } from "../terminal/composer/ime.ts"
 import { closeDialog, toast } from "../ui.ts"
 import { ChipRow } from "../ui/controls/chip-row.tsx"
-import { DialogShell } from "../ui/controls/dialogs.tsx"
+import { DialogShell, useSubmit } from "../ui/controls/dialogs.tsx"
 import { CHIPS_ROW, FIELD, FIELD_LABEL } from "../ui/controls/form.ts"
 import { KICKER } from "../ui/controls/text.ts"
 import {
@@ -112,7 +113,7 @@ export function IssueDrawer(props: {
   mode: "detail" | "create"
   engines: readonly EngineOption[]
   defaultEngine: string
-  onOutcome: (outcome: Outcome) => void
+  onOutcome: (outcome: Outcome) => Promise<void>
 }) {
   const { kanban } = useCopy()
   const { issue, mode } = props
@@ -126,6 +127,7 @@ export function IssueDrawer(props: {
   const [placement, setPlacement] = useState<Placement>(PLACEMENTS[0] as Placement)
   const [jump, setJump] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const { busy, error, submit } = useSubmit()
   const refs = useRef<Partial<Record<Field, HTMLElement | null>>>({})
   const at = (field: Field) => (el: HTMLElement | null) => {
     refs.current[field] = el
@@ -137,8 +139,9 @@ export function IssueDrawer(props: {
   const draft = (): Draft => ({ title: title.trim() || issue.title, body, status })
   const choice = (): StartChoice => ({ engine, placement, jump })
   const leave = (outcome: Outcome | null) => {
-    closeDialog()
-    if (outcome) props.onOutcome(outcome)
+    if (busy) return
+    if (outcome) void submit(() => props.onOutcome(outcome))
+    else closeDialog()
   }
   const needTitle = () => {
     if (title.trim()) return true
@@ -154,7 +157,7 @@ export function IssueDrawer(props: {
   const saveOnly = () => {
     if (create && needTitle()) leave({ kind: "create", title: title.trim(), body, start: null })
   }
-  const close = () => leave(create ? null : { kind: "close", ...draft() })
+  const close = () => leave(create || error ? null : { kind: "close", ...draft() })
 
   const latest = useRef({ commit, saveOnly })
   latest.current = { commit, saveOnly }
@@ -215,7 +218,7 @@ export function IssueDrawer(props: {
 
   return (
     <div className="contents" onPaste={onPaste} onDrop={onDrop} onDragOver={(e) => e.preventDefault()}>
-      <DialogShell title={create ? t("pages.newCard") : `#${issue.id}`} wide onClose={close}>
+      <DialogShell title={create ? t("pages.newCard") : `#${issue.id}`} wide keeps={!create && !error} onClose={close}>
         <div className={DIALOG_BODY}>
           {!create && (
             <p className={KB_DRAWER_HEAD}>
@@ -277,6 +280,7 @@ export function IssueDrawer(props: {
             </div>
           )}
 
+          {!startable && <ErrorLine>{error}</ErrorLine>}
           {startable ? (
             <>
               <div className={FIELD}>
@@ -326,13 +330,14 @@ export function IssueDrawer(props: {
               <p className={`touch:empty:hidden! text-muted-foreground ${KB_LEGEND}`}>
                 <Legend text={deviceHint(create ? kanban.detail.createLegend : kanban.detail.startLegend)} />
               </p>
+              <ErrorLine>{error}</ErrorLine>
               <div className={ACTIONS}>
                 {create && (
-                  <Button variant="link" onClick={saveOnly}>
+                  <Button variant="link" disabled={busy} onClick={saveOnly}>
                     {t("pages.storySave")}
                   </Button>
                 )}
-                <Button tone="primary" onClick={commit}>
+                <Button tone="primary" disabled={busy} onClick={commit}>
                   {t(create ? "pages.storySaveStart" : "pages.storyStart")}
                 </Button>
               </div>

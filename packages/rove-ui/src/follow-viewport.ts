@@ -31,6 +31,8 @@ export function followVisualViewport(): void {
       if (dy)
         dialog.animate({ translate: [`0 ${dy}px`, "0 0"] }, { duration: 240, easing: "cubic-bezier(0.2, 0, 0, 1)" })
     }
+    if (keyboard && dialog?.contains(document.activeElement))
+      document.activeElement?.scrollIntoView({ block: "nearest" })
     if (vv.scale === 1 && window.scrollY !== 0) window.scrollTo(0, 0)
   }
   vv.addEventListener("resize", sync)
