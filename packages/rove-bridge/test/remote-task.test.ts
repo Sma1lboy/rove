@@ -115,6 +115,16 @@ describe("verbs for a task on another machine", () => {
     expect(keys).toEqual(["k1"])
   })
 
+  test("a link that drops before the answer leaves the message unknown, so it keeps its key", async () => {
+    const api = createBridgeApi(client, {
+      machineOf: () => "mac",
+      forward: async () =>
+        ({ apiVersion: 1, ok: false, error: { code: "MACHINE_NO_ANSWER", message: "lost" } }) as never,
+    })
+    const send = api.verb("send", ["--task-id=far", "--prompt=hi"], undefined, "k1")
+    await expect(send).rejects.toMatchObject({ code: "UNCONFIRMED", detail: undefined })
+  })
+
   test("a verb aimed at a machine by name runs there with no task id to route by", async () => {
     const forwarded: string[] = []
     const api = createBridgeApi(client, {

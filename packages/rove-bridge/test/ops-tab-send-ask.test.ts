@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { headlessControlPath, headlessLivePath } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { type TerminalOpDeps, terminalOps } from "../src/ops/session/terminal.ts"
+import { BridgeError } from "../src/transport/protocol.ts"
 import { ownHome } from "./own-home.ts"
 import { isolateTaskOpDeps } from "./task-ops-harness.ts"
 
@@ -98,6 +99,22 @@ test("a bot that confirms each message gets it through the send verb, which name
   expect(await named({ ask: "" })).toEqual(["--ask=none"])
   expect(await named({})).toEqual(["--ask=any"])
   expect(await named({ aside: true })).toEqual([])
+})
+
+test("a daemon too old to know the question flag does not stop a message to a bot that confirms", async () => {
+  const live = headlessLivePath(TASK, "tab-1")
+  mkdirSync(dirname(live), { recursive: true })
+  const host = { pid: process.pid, engine: "claude", defersCards: true, ask: null }
+  writeFileSync(live, JSON.stringify({ ...host, took: [{ id: "k1" }] }))
+  const verb = async () => {
+    throw new BridgeError("BAD_FLAG", 'unknown flag --ask for "send"')
+  }
+  const args = { taskId: TASK, tabId: "tab-1", prompt: "blue", ask: "", once: "k1" }
+  const api = { verb, rpc: async () => ({}) } as never
+  const op = terminalOps({} as TerminalOpDeps)["tab.send"]
+  expect(await op?.run(args, { api })).toEqual({ delivered: true })
+  writeFileSync(live, JSON.stringify({ ...host, took: [{ id: "k2", refused: true }] }))
+  await expect(op?.run({ ...args, once: "k2" }, { api })).rejects.toMatchObject({ code: "QUESTION_CHANGED" })
 })
 
 test("a busy bot holds the follow-up outside the running turn and Send now targets that same message", async () => {

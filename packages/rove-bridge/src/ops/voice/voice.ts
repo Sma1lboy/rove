@@ -226,8 +226,8 @@ async function sendTake(a: Args, ctx: OpContext, prefix: string): Promise<Outcom
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err)
     console.error(`[rove-bridge] voice.send task=${String(a.taskId)} failed: ${reason}`)
-    const code = err instanceof BridgeError ? err.code : undefined
-    return ["voice.sendFailed", { ...target(a), text: said, prefix, reason, ...(code ? { code } : {}) }]
+    const known = err instanceof BridgeError ? { code: err.code, ...(err.detail?.spent ? { spent: true } : {}) } : {}
+    return ["voice.sendFailed", { ...target(a), text: said, prefix, reason, ...known }]
   }
 }
 

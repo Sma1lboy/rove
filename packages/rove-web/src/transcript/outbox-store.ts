@@ -193,7 +193,14 @@ export async function sendPlain(client: BridgeClient, to: Target, prompt: string
   } catch (err) {
     if (questionChanged(err)) backToBox(to.taskId, tabId, prompt)
     else if (!unconfirmed(err)) return fail(sendError(err))
-    else leaveUnsent(to.taskId, tabId, { text: prompt, at, once: keyAfter(err, once), failed: { unconfirmed: true } })
+    else
+      leaveUnsent(to.taskId, tabId, {
+        text: prompt,
+        ask: to.ask,
+        at,
+        once: keyAfter(err, once),
+        failed: { unconfirmed: true },
+      })
     return false
   }
 }

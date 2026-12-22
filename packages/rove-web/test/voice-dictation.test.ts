@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, expect, jest, test } from "bun:test"
 import { type BridgeClient, BridgeRequestError } from "../src/bridge.ts"
 import { draftKey, getDraft } from "../src/terminal/composer/term-drafts.ts"
+import { outbox } from "../src/transcript/outbox-store.ts"
 import { toasts } from "../src/ui.ts"
-import { Dictation, Downsampler } from "../src/voice/dictation.ts"
+import { Dictation, Downsampler, landed } from "../src/voice/dictation.ts"
 
 let grant: (() => void) | null = null
 let liveTracks = 0
@@ -401,4 +402,27 @@ test("a spoken take that never got its answer is asked about again, and one for 
   expect(getDraft(draftKey("moved", "tab-1"))).toBe("the blue one")
   for (const open of opens) open()
   expect(sent.filter((take) => take.taskId === "moved")).toHaveLength(2)
+})
+
+test("a take whose outcome arrives before the reply is not lost, and an unsure answer keeps its question", async () => {
+  const handlers = new Map<string, (data: unknown) => void>()
+  const host = {
+    request: async (_op: string, args: Record<string, unknown>) => {
+      const known = { session: args.session, text: "the blue one", code: "UNCONFIRMED", spent: true }
+      handlers.get("voice.sendFailed")?.(known)
+      return { accepted: true }
+    },
+    on: (event: string, run: (data: unknown) => void) => handlers.set(event, run),
+    onOpen: () => () => {},
+  } as unknown as BridgeClient
+  const dictation = new Dictation(host, () => ({ draft: "" }))
+  const starting = dictation.start(true)
+  grant?.()
+  await starting
+  lastNode?.port.onmessage?.({ data: new Float32Array(24_000).fill(0.2) })
+  const take = await dictation.stop(async () => ({ taskId: "unsure", tabId: "tab-1", prefix: "", ask: "A" }))
+  const [left] = outbox.get()["unsure/tab-1"] ?? []
+  expect(left).toMatchObject({ text: "the blue one", ask: "A", failed: { unconfirmed: true } })
+  expect(left?.once).not.toContain("voice-")
+  await landed(host, String(take?.session), () => {})
 })

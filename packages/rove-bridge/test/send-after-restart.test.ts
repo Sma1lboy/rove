@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
 import { headlessControlPath, headlessLivePath } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { claimSend, noteSend } from "@sma1lboy/rove-daemon/daemon/infra/sent-once.ts"
+import { createBridgeApi } from "../src/ops/api.ts"
 import { type TerminalOpDeps, terminalOps } from "../src/ops/session/terminal.ts"
 import type { runTabSend } from "../src/transport/send-post.ts"
 import { ownHome } from "./own-home.ts"
@@ -92,6 +93,32 @@ test("a message already on its way to the daemon goes back to the daemon, not in
   const again = await bridge()
   expect(await again.send({ terminalEngine: "codex" }, again.attached)).toEqual({ delivered: true })
   expect([again.pasted, again.verbs.length]).toEqual([[], 1])
+})
+
+test("a daemon that restarts during a send is asked again about that same message", async () => {
+  const asked: { once?: string; again?: boolean }[] = []
+  const client = (last: () => unknown) =>
+    ({
+      request: async (_name: string, payload: { once?: string; again?: boolean }) => {
+        asked.push({ once: payload.once, again: payload.again })
+        if (asked.length === 1) throw new Error("daemon connection closed")
+        return last()
+      },
+    }) as never
+  const send = (last: () => unknown) =>
+    createBridgeApi(client(last), undefined, 0).verb("send", ["--task-id=t", "--prompt=hi"], undefined, "k1")
+  await expect(send(() => ({ ok: true }))).rejects.toMatchObject({ code: "UNCONFIRMED" })
+  asked.length = 0
+  const waits = createBridgeApi(
+    client(() => ({ ok: true, result: { delivered: true } })),
+    undefined,
+    5000,
+  )
+  expect(await waits.verb<object>("send", ["--task-id=t", "--prompt=hi"], undefined, "k1")).toEqual({ delivered: true })
+  expect(asked).toEqual([
+    { once: "k1", again: undefined },
+    { once: "k1", again: true },
+  ])
 })
 
 test("a refusal is not kept: the same message can be sent once the question is right", async () => {

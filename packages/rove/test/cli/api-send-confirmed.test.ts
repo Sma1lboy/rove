@@ -62,7 +62,7 @@ function bot() {
   }
 }
 
-function send(params: Record<string, string>, once = "k1") {
+function send(params: Record<string, string | boolean>, once = "k1") {
   const client = new FakeClient({
     "task.get": () => ({ task: taskFixture({ id: "t1", vendor: "claude" }) }),
     "send.check": () => ({ awaiting: [], settleMs: 0 }),
@@ -73,7 +73,7 @@ function send(params: Record<string, string>, once = "k1") {
     { params: { "task-id": "t1", tab: "tab-1", prompt: "the blue one", ...params } },
     { client, runtime: stubRuntime({ deliverPrompt: pasted.deliver }), once },
   )
-  return { reply, pasted: pasted.calls }
+  return { reply, client, pasted: pasted.calls }
 }
 
 it("a question that opens just before the message arrives does not take it as its answer", async () => {
@@ -109,6 +109,13 @@ it("an answer sent again after the next question came up is still one answer, an
   host.show()
   expect(await send({ ask: "A" }).reply).toMatchObject({ ok: true, result: { delivered: true } })
   expect(host.read).toEqual(["the blue one"])
+})
+
+it("an answer sent to wait in line is refused once its question closed, instead of waiting as something else", async () => {
+  bot()
+  const { reply, client } = send({ ask: "A", queue: true })
+  expect(await reply).toMatchObject({ ok: false, error: { code: "QUESTION_CHANGED" } })
+  expect(client.requests.map((r) => r.name)).not.toContain("queue.add")
 })
 
 it("a session that goes away before it confirms is reported as unknown, not as sent or unsent", async () => {

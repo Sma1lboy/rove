@@ -40,6 +40,12 @@ it("a message the last daemon was still delivering is reported as unknown", asyn
   expect(again).not.toHaveBeenCalled()
 })
 
+it("a message cut off with a daemon that kept no record is reported as unknown, not delivered a second time", async () => {
+  const again = vi.fn(async () => sent)
+  expect(await (await daemon())("k1", again, Date.now(), true, true)).toMatchObject({ error: { code: "UNCONFIRMED" } })
+  expect(again).not.toHaveBeenCalled()
+})
+
 it("a refused message leaves no record, so sending it again really sends it", async () => {
   await (await daemon())("k1", async () => refused, Date.now(), true)
   expect(await (await daemon())("k1", async () => sent, Date.now(), true)).toEqual(sent)

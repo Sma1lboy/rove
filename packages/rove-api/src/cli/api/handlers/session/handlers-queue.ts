@@ -63,6 +63,12 @@ function writtenFor(ctx: VerbContext): { readonly own?: true; readonly ask?: str
   return ask === "any" ? { own: true } : { own: true, ask: ask === "none" ? "" : ask }
 }
 
+const changed = (taskId: string, tabId: string | undefined) =>
+  new ApiError("not sent: the question on screen changed before this message arrived", "QUESTION_CHANGED", {
+    taskId,
+    tabId,
+  })
+
 export async function giveToHost(
   ctx: VerbContext,
   task: SerializedTask,
@@ -72,16 +78,11 @@ export async function giveToHost(
   const tabId = targetTab(task, tab)
   const live = tabId ? readHeadlessLive(headlessLivePath(task.id, tabId)) : null
   const written = writtenFor(ctx)
-  const changed = () =>
-    new ApiError("not sent: the question on screen changed before this message arrived", "QUESTION_CHANGED", {
-      taskId: task.id,
-      tabId,
-    })
-  if (!live?.took && written.ask !== undefined && written.ask !== openQuestion(live?.ask)) throw changed()
+  if (!live?.took && written.ask !== undefined && written.ask !== openQuestion(live?.ask)) throw changed(task.id, tabId)
   if (!tabId || !live || (!live.took && (!defersOpenCard(live) || assertsOwnTurn(ctx)))) return null
   if (live.took) {
     const outcome = await handOver(task.id, tabId, { id: ctx.once ?? randomUUID(), text, ...written })
-    if (outcome === "refused") throw changed()
+    if (outcome === "refused") throw changed(task.id, tabId)
     if (outcome === "unknown")
       throw new ApiError("the session did not say whether it took this message", "UNCONFIRMED", {
         taskId: task.id,
@@ -104,6 +105,8 @@ export async function queueIfBusy(
   const live = readHeadlessLive(headlessLivePath(task.id, tabId))
   const askingOwner = !assertsOwnTurn(ctx) && live?.ask != null && !live.took
   if (!holds(ctx) && !askingOwner) return null
+  const { ask } = writtenFor(ctx)
+  if (ask !== undefined && ask !== openQuestion(live?.ask)) throw changed(task.id, tabId)
   const interrupt = ctx.args.bool("interrupt") === true
   if (interrupt) interruptSequenceFor(task)
   const reply = await daemon.request<QueueAddReply>("queue.add", {

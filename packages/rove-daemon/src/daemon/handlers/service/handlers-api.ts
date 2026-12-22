@@ -24,14 +24,15 @@ export function runOnce(
   run: () => Promise<ApiEnvelope>,
   now = Date.now(),
   kept = false,
+  again = false,
 ): Promise<ApiEnvelope> {
   if (!once) return run()
   for (const [key, entry] of onceRuns) if (now - entry.at > ONCE_MS || onceRuns.size >= ONCE_MAX) onceRuns.delete(key)
   const seen = onceRuns.get(once)
   if (seen) return seen.envelope
   const earlier = kept ? claimSend("daemon", once) : null
-  if (earlier)
-    return Promise.resolve((earlier.result as ApiEnvelope) ?? refusal("UNCONFIRMED", SEND_UNKNOWN, { spent: true }))
+  if (earlier || again)
+    return Promise.resolve((earlier?.result as ApiEnvelope) ?? refusal("UNCONFIRMED", SEND_UNKNOWN, { spent: true }))
   const envelope = run()
   onceRuns.set(once, { at: now, envelope })
   const forget = () => {
@@ -78,7 +79,7 @@ export const API_HANDLERS: readonly DaemonRequestHandler[] = [
           invoking--
         }
       }
-      return runOnce(optionalString(payload, "once"), run, Date.now(), verb === "send")
+      return runOnce(optionalString(payload, "once"), run, Date.now(), verb === "send", payload.again === true)
     },
   },
 ]

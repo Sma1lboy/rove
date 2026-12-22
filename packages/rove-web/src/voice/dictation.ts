@@ -4,6 +4,7 @@ import { bridgeScriptUrl, relayed } from "../relay/relay-transport.ts"
 import { type Store, createStore } from "../store.ts"
 import { backToBox, leaveUnsent } from "../transcript/outbox-store.ts"
 import { toast } from "../ui.ts"
+import { onceKey } from "../unsent/log.ts"
 import { browserMic } from "./this-browser.ts"
 
 const WORKLET_URL = "/dictation-worklet.js"
@@ -139,6 +140,14 @@ function hold(session: string, take: Held): void {
   for (const old of held.keys()) if (held.size > HELD_MAX) held.delete(old)
 }
 
+const over = new Set<string>()
+
+function settled(session: string): void {
+  held.delete(session)
+  over.add(session)
+  for (const old of over) if (over.size > HELD_MAX) over.delete(old)
+}
+
 function resend(client: BridgeClient, take: Held): void {
   const session = takeId()
   const args = { ...take.args, session }
@@ -163,23 +172,29 @@ function watchHandoffs(client: BridgeClient): void {
   })
   client.on("voice.sent", (data) => {
     const session = (data as { session?: string }).session
-    if (session) held.delete(session)
+    if (session) settled(session)
   })
   client.on("voice.sendFailed", (data) => {
-    const failed = data as { session?: string; text?: string; reason?: string; code?: string }
+    const failed = data as { session?: string; text?: string; reason?: string; code?: string; spent?: boolean }
     const take = failed.session ? held.get(failed.session) : undefined
     if (!take || !failed.session) return
-    held.delete(failed.session)
+    settled(failed.session)
     if (failed.reason === "nothing was heard") return
-    const { taskId, tabId, prefix } = take.args as { taskId: string; tabId?: string; prefix?: string }
+    const { taskId, tabId, prefix, ask } = take.args as {
+      taskId: string
+      tabId?: string
+      prefix?: string
+      ask?: string
+    }
     if (failed.text && tabId) {
       const text = [prefix, failed.text].filter(Boolean).join(" ")
       if (failed.code === "QUESTION_CHANGED") return backToBox(taskId, tabId, text)
       if (failed.code === "UNCONFIRMED")
         return void leaveUnsent(taskId, tabId, {
           text,
+          ask,
           at: take.at,
-          once: `voice-${failed.session}`,
+          once: failed.spent ? onceKey() : `voice-${failed.session}`,
           failed: { unconfirmed: true },
         })
     }
@@ -199,6 +214,7 @@ export function landed(
   onStage: (now: LandingStage) => void,
   waitMs = 20_000,
 ): Promise<void> {
+  if (over.has(session)) return Promise.resolve()
   return new Promise((resolve) => {
     const mine = (data: unknown) => (data as { session?: string }).session === session
     const offStage = client.on("voice.stage", (data) => {
@@ -420,16 +436,22 @@ export class Dictation {
         ? { ...base, seq: live.seq, pcm: toHex(pcmBytes(live.resample.push(this.chunks.slice(live.sent)))) }
         : whole()
     watchHandoffs(this.client)
+    hold(base.session, { args: whole(), retried: false, at: Date.now() })
     for (let attempt = 0; ; attempt++) {
       try {
         await this.client.request("voice.send", args)
-        hold(String(base.session), { args: whole(), retried: false, at: Date.now() })
-        return String(base.session)
+        return base.session
       } catch (err) {
         const code = err instanceof BridgeRequestError ? err.code : undefined
-        if (code === "UNKNOWN_OP") return null
+        if (code === "UNKNOWN_OP") {
+          held.delete(base.session)
+          return null
+        }
         if (code === "NOT_CONNECTED" && attempt < 2 && (await this.reconnected())) continue
-        if ("wav" in args) throw err
+        if ("wav" in args) {
+          held.delete(base.session)
+          throw err
+        }
         args = whole()
       }
     }

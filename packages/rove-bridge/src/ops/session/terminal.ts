@@ -1,10 +1,11 @@
-import { randomBytes } from "node:crypto"
+import { randomBytes, randomUUID } from "node:crypto"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { sendFileToMachine } from "@sma1lboy/rove-client/machines/send-file.ts"
 import { terminalTabsKey } from "@sma1lboy/rove-client/tabs/terminal-tabs-persist.ts"
 import { refreshBotFiles } from "@sma1lboy/rove-core/bots/session.ts"
 import { listBots } from "@sma1lboy/rove-core/bots/store.ts"
+import { handOver } from "@sma1lboy/rove-core/engine/headless/hand-over.ts"
 import {
   defersOpenCard,
   headlessControlPath,
@@ -240,19 +241,40 @@ function writtenFor(a: Args, api: BridgeApi): string[] {
   return [flag("ask", typeof a.ask === "string" ? a.ask || "none" : "any")]
 }
 
+interface VerbReply {
+  readonly delivered?: boolean
+  readonly queued?: boolean
+  readonly queueId?: unknown
+  readonly position?: unknown
+  readonly reason?: unknown
+  readonly targetDetail?: unknown
+}
+
+async function pastOlderDaemon(a: Args, prompt: string, once: string | undefined): Promise<VerbReply> {
+  const outcome = await handOver(taskId(a), tabId(a), {
+    id: once ?? randomUUID(),
+    text: prompt,
+    own: true,
+    ...(typeof a.ask === "string" ? { ask: a.ask } : {}),
+  })
+  if (outcome === "refused")
+    throw new BridgeError("QUESTION_CHANGED", "the question on screen changed before this message arrived")
+  if (outcome === "unknown")
+    throw new BridgeError("UNCONFIRMED", "the session did not say whether it took this message")
+  return { delivered: true }
+}
+
 async function sendByVerb(a: Args, prompt: string, api: BridgeApi) {
   const argv = [flag("task-id", taskId(a)), "--plain", flag("prompt", prompt)]
   if (a.tabId !== undefined && a.tabId !== null) argv.push(flag("tab", tabId(a)))
   if (a.queue === true) argv.push("--queue")
   const once = typeof a.once === "string" && a.once !== "" ? a.once : undefined
-  const res = await api.verb<{
-    delivered?: boolean
-    queued?: boolean
-    queueId?: unknown
-    position?: unknown
-    reason?: unknown
-    targetDetail?: unknown
-  }>("send", [...argv, ...writtenFor(a, api)], undefined, once)
+  const written = writtenFor(a, api)
+  const res = await api.verb<VerbReply>("send", [...argv, ...written], undefined, once).catch((err) => {
+    if (written.length > 0 && err instanceof BridgeError && err.code === "BAD_FLAG" && err.message.includes("--ask"))
+      return pastOlderDaemon(a, prompt, once)
+    throw err
+  })
   if (res.queued === true) return { delivered: false, queued: true, queueId: res.queueId, position: res.position }
   if (res.delivered === true) return { delivered: true }
   return { delivered: false, reason: sendReason(res.targetDetail ?? res.reason) ?? "not confirmed" }

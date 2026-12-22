@@ -20,9 +20,10 @@ export async function sendFromBox<T>(client: BridgeClient, box: string, op: stri
     if (unconfirmed(err)) {
       if (op === "bots.groupSend") recordSend({ ...send, left: true })
       else {
-        const { taskId, tabId, prompt } = args as { taskId: string; tabId: string; prompt: string }
+        const { taskId, tabId, prompt, ask } = args as { taskId: string; tabId: string; prompt: string; ask?: string }
         leaveUnsent(taskId, tabId, {
           text: prompt,
+          ask,
           at: send.at,
           once: keyAfter(err, send.once),
           failed: { unconfirmed: true },
