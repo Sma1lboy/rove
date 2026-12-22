@@ -3,19 +3,16 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ACTIONS, DIALOG_BODY, INPUT, TEXTAREA } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
-import { Swap } from "@sma1lboy/rove-ui/motion.tsx"
 import { MenuBackRow } from "@sma1lboy/rove-ui/option-list.tsx"
+import { PhoneGroup } from "@sma1lboy/rove-ui/phone.tsx"
 import { SECTION_HEAD } from "@sma1lboy/rove-ui/section.tsx"
-import { SETTINGS_VALUE } from "@sma1lboy/rove-ui/settings-recipes.ts"
-import { Group, Row } from "@sma1lboy/rove-ui/settings-rows.tsx"
-import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
-import { type ReactNode, useEffect, useId, useRef, useState } from "react"
+import { type ReactNode, useEffect, useRef, useState } from "react"
 import { BotAvatar } from "../bot-avatar.tsx"
 import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
-import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { launchPanel } from "../panels/panel-state.ts"
+import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { closeDialog, dialog, page, toast } from "../ui.ts"
 import {
@@ -26,7 +23,6 @@ import {
   BOT_LOOK_BOX,
   BOT_ROLE_ROW,
   BOT_ROW_TEXT,
-  BOT_SETUP,
   BOT_START,
   BOT_STARTS,
   BOT_START_SUB,
@@ -51,6 +47,8 @@ import {
 } from "./bot-start.ts"
 import { type BotLook, isBot, warmBotParts } from "./bots.ts"
 import { botFaces, loadBotFace } from "./face/face-cache.ts"
+import { BotDefaults, BotRunsRow } from "./new/bot-defaults.tsx"
+import { NewBotScreen, PhoneBotIdentity, PhoneCreate, type PhoneRole, PhoneRoles } from "./new/new-bot-phone.tsx"
 
 const ROVE_HOME = /[\\/]bots[\\/]rove$/
 const ROLES_SHOWN = 3
@@ -58,69 +56,6 @@ const ROLES_SHOWN = 3
 export interface BotReturn {
   readonly made: (taskId: string) => void
   readonly cancelled: () => void
-}
-
-function BotDefaults({
-  model,
-  needsGithub,
-  engine,
-  checkins,
-  onCheckins,
-  asks,
-  onAsks,
-}: {
-  model: AppModel
-  needsGithub: boolean
-  engine: ReactNode
-  checkins: boolean | null
-  onCheckins: (on: boolean) => void
-  asks: boolean | null
-  onAsks: (on: boolean) => void
-}) {
-  const hub = useRemembered<{ status: { account: string | null } | null }>(model, "github.status", {}).value
-  const account = hub?.status?.account
-  const asksId = useId()
-  const checkinsId = useId()
-  const missing = needsGithub && !!hub && !account
-  return (
-    <div className={BOT_SETUP}>
-      <Group>
-        {engine}
-        {checkins === null || asks === null ? (
-          <Row label={t("bots.setupKept")} hint={t("bots.setupKeptHint")} />
-        ) : (
-          <>
-            <Row
-              label={t("bots.checkins")}
-              labelId={checkinsId}
-              hint={<Swap on={checkins}>{t(checkins ? "bots.setupCheckins" : "bots.setupQuiet")}</Swap>}
-              inline
-            >
-              <Switch on={checkins} aria-labelledby={checkinsId} onClick={() => onCheckins(!checkins)} />
-            </Row>
-            <Row
-              label={t("bots.asksFirst")}
-              labelId={asksId}
-              hint={<Swap on={asks}>{t(asks ? "bots.setupAsks" : "bots.setupActs")}</Swap>}
-              inline
-            >
-              <Switch on={asks} aria-labelledby={asksId} onClick={() => onAsks(!asks)} />
-            </Row>
-          </>
-        )}
-        <Row
-          label={t("bots.setupConnectors")}
-          hint={
-            <span className={missing ? "text-warning" : undefined}>
-              {t(missing ? "bots.setupNoPrs" : "bots.setupChat")}
-            </span>
-          }
-        >
-          {hub && <span className={SETTINGS_VALUE}>{account ? `GitHub · ${account}` : t("bots.setupNoGithub")}</span>}
-        </Row>
-      </Group>
-    </div>
-  )
 }
 
 function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotReturn; first?: Start | RoleWithLook }) {
@@ -149,9 +84,11 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
   const [name, setName] = useState(seed?.name ?? "")
   const [purpose, setPurpose] = useState(seed?.purpose ?? "")
   const [looks, setLooks] = useState(false)
-  const { engine, picker } = useNewBotEngine(model)
+  const { engine, label: engineLabel, picker } = useNewBotEngine(model)
+  const narrow = useNarrow()
   const worn = bots.map((task) => faces[task.id]?.look)
   const [look, setLook] = useState<BotLook>(() => seed?.look ?? freeLook(worn))
+  const [drafted, setDrafted] = useState({ name, look })
   const [checkins, setCheckins] = useState(true)
   const [asks, setAsks] = useState(false)
   const { roles, unread } = useRoles(model)
@@ -169,6 +106,7 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
     setPurpose(draft.purpose)
     setGiven(draft.purpose.trim())
     setLook(draft.look)
+    setDrafted({ name: draft.name, look: draft.look })
     setLooks(false)
     setCheckins(true)
     setAsks(false)
@@ -186,7 +124,9 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
     setName(draft.name)
     setPurpose(draft.purpose)
     setGiven(draft.purpose.trim())
-    setLook(draft.look ?? freeLook(worn))
+    const drawn = draft.look ?? freeLook(worn)
+    setLook(drawn)
+    setDrafted({ name: draft.name, look: drawn })
     setLooks(false)
     setCheckins(true)
     setAsks(false)
@@ -235,6 +175,57 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
     <BotAvatar task={{ repo: "" }} className={BOT_AVATAR_ROW} face={{ images: {}, look: {} }} />,
   )
   const shown = [...roles].reverse()
+  const more = roles.length > ROLES_SHOWN && (
+    <Button variant="link" className="mx-2 self-start" aria-expanded={allRoles} onClick={() => setAllRoles(!allRoles)}>
+      {t(allRoles ? "bots.roleFewer" : "bots.roleAll", { count: roles.length })}
+    </Button>
+  )
+  if (start === null && narrow) {
+    const face = (repo: string, look?: BotLook) => (
+      <BotAvatar task={{ repo }} className={BOT_AVATAR_ROW} face={look && { images: {}, look }} />
+    )
+    const ownRole: PhoneRole = {
+      key: "own",
+      name: t("bots.own"),
+      note: t("bots.ownHint"),
+      face: <BotAvatar task={{ repo: "" }} className={BOT_AVATAR_ROW} face={{ images: {}, look: {} }} />,
+      onPick: () => pick("own"),
+    }
+    const others: PhoneRole[] = [
+      ...(!hasRove
+        ? [{ key: "rove", name: "Rove", note: t("bots.roveHint"), face: face("rove"), onPick: () => pick("rove") }]
+        : []),
+      ...ROLE_IDS.map((id) => ({
+        key: id,
+        name: t(`bots.role_${id}`),
+        note: t(`bots.roleFor_${id}`),
+        face: face(id, ROLES[id]),
+        onPick: () => pick(id),
+      })),
+    ]
+    return (
+      <NewBotScreen
+        title={title}
+        step="roles"
+        back={{ kind: "close", label: t("dialog.close"), onClick: closeDialog }}
+        onClose={closeDialog}
+      >
+        <PhoneRoles
+          unread={unread}
+          more={more}
+          mine={(allRoles ? shown : shown.slice(0, ROLES_SHOWN)).map((role) => ({
+            key: role.id,
+            name: role.name,
+            note: role.purpose,
+            face: face(role.id, roleLook[roles.indexOf(role)] ?? {}),
+            onPick: () => pickRole(role),
+            onEdit: () => dialog.set(<RoleDialog model={model} role={role} onDone={reopen} />),
+          }))}
+          others={roles.length > 0 ? [ownRole, ...others] : [...others, ownRole]}
+        />
+      </NewBotScreen>
+    )
+  }
   if (start === null)
     return (
       <DialogShell title={title}>
@@ -267,16 +258,7 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
                 </Button>
               </div>
             ))}
-            {roles.length > ROLES_SHOWN && (
-              <Button
-                variant="link"
-                className="mx-2 self-start"
-                aria-expanded={allRoles}
-                onClick={() => setAllRoles(!allRoles)}
-              >
-                {t(allRoles ? "bots.roleFewer" : "bots.roleAll", { count: roles.length })}
-              </Button>
-            )}
+            {more}
             {roles.length > 0 && <h4 className={`${SECTION_HEAD} mx-2 mt-2`}>{t("bots.roleOther")}</h4>}
             {roles.length > 0 && own}
             {!hasRove &&
@@ -323,14 +305,69 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
       {t(mine ? "bots.roleUpdate" : "bots.roleKeep", { name: mine?.name ?? "" })}
     </Button>
   )
+  const send = () => {
+    if (busy || !ready) return
+    void create(botRequest(rove ? "rove" : { name, purpose, look }, restores || checkins))
+  }
+  const defaults = {
+    model,
+    engine: !restores && picker,
+    needsGithub: start === "prs",
+    checkins: restores ? null : checkins,
+    onCheckins: setCheckins,
+    asks: restores ? null : asks,
+    onAsks: setAsks,
+  }
+  const errorText = taken ? t("bots.nameTaken", { name: called }) : error
+  if (narrow)
+    return (
+      <NewBotScreen
+        title={title}
+        step="form"
+        dirty={name !== drafted.name || purpose.trim() !== given || look !== drafted.look || !checkins || asks}
+        back={{ kind: "back", label: t("bots.setupBack"), onClick: () => setStart(null) }}
+        onClose={closeDialog}
+        onSubmit={send}
+        foot={
+          <PhoneCreate
+            label={t(rove ? "bots.use" : "bots.create")}
+            disabled={busy || !ready}
+            error={errorText}
+            onCreate={send}
+          />
+        }
+      >
+        <PhoneBotIdentity
+          rove={rove}
+          name={name}
+          onName={setName}
+          autoFocus={start === "own"}
+          look={look}
+          onLook={setLook}
+          purpose={purpose}
+          onPurpose={setPurpose}
+          note={
+            mine ? (
+              <>
+                {t("bots.roleCopies", { name: mine.name })} {edited && keep}
+              </>
+            ) : (
+              edited && keep
+            )
+          }
+        />
+        <PhoneGroup label={t("bots.runs")}>
+          <BotRunsRow {...defaults} engineLabel={restores ? undefined : engineLabel} />
+        </PhoneGroup>
+      </NewBotScreen>
+    )
   return (
     <DialogShell title={title}>
       <form
         className={`${DIALOG_BODY} ${BOT_DIALOG} ${BOT_STEP}`}
         onSubmit={(e) => {
           e.preventDefault()
-          if (busy || !ready) return
-          void create(botRequest(rove ? "rove" : { name, purpose, look }, restores || checkins))
+          send()
         }}
       >
         <MenuBackRow label={t("bots.setupBack")} ruled={false} onClick={() => setStart(null)} />
@@ -388,16 +425,8 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
             {!mine && edited && keep}
           </>
         )}
-        <BotDefaults
-          model={model}
-          engine={!restores && picker}
-          needsGithub={start === "prs"}
-          checkins={restores ? null : checkins}
-          onCheckins={setCheckins}
-          asks={restores ? null : asks}
-          onAsks={setAsks}
-        />
-        <ErrorLine className="flex-none">{taken ? t("bots.nameTaken", { name: called }) : error}</ErrorLine>
+        <BotDefaults {...defaults} />
+        <ErrorLine className="flex-none">{errorText}</ErrorLine>
         <DialogActions busy={busy || !ready} submitLabel={t(rove ? "bots.use" : "bots.create")} />
       </form>
     </DialogShell>

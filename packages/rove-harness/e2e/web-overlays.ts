@@ -27,6 +27,8 @@ const step = (name: string) => console.log(`ok  ${name}`)
 const focusedText = (page: Page) => page.evaluate(() => document.activeElement?.textContent?.trim() ?? "")
 const settled = (el: Locator) =>
   el.evaluate((node) => Promise.all(node.getAnimations({ subtree: true }).map((a) => a.finished)))
+const landed = (el: Locator) =>
+  el.evaluate((node) => Promise.all(node.getAnimations().map((a) => a.finished)))
 const menuOver = (page: Page, label: string) =>
   page.evaluate(
     async ([label, path]) => {
@@ -216,97 +218,158 @@ async function sheetPull(page: Page) {
   step("phone: a short pull on a sheet springs back when the pressed node is removed or a second finger lands")
 }
 
-async function dialogFoot(page: Page) {
+async function newBotFoot(page: Page) {
   await page.goto(`${origin}/demo.html?bots`)
   await page.getByRole("button", { name: "Add bot" }).tap()
-  const dialog = page.locator("dialog[open]")
-  await settled(dialog)
-  const foot = () =>
-    dialog.evaluate((node) => {
-      const body = node.querySelector(".dialog-body") as HTMLElement
-      const bar = (body.querySelector(":scope > .actions") as HTMLElement).getBoundingClientRect()
-      const rows = [...body.querySelectorAll(":scope > :not(.actions) button")].map((row) => row.getBoundingClientRect())
-      return {
-        top: bar.top,
-        bottom: bar.bottom,
-        room: body.scrollHeight - body.clientHeight,
-        lastRow: Math.max(...rows.map((row) => row.bottom)),
-        x: bar.left + bar.width / 2,
-        y: bar.top + bar.height / 2,
-      }
-    })
+  const screen = page.locator("dialog[data-new-bot]")
+  await screen.getByRole("button", { name: /^Researcher/ }).tap()
+  await expect(screen).toHaveAttribute("data-new-bot", "form")
+  await landed(screen)
+  const body = screen.locator("[data-new-bot-body]")
+  const create = screen.getByRole("button", { name: "Create", exact: true })
+  const foot = async () => {
+    const box = (await create.boundingBox()) as { y: number; height: number }
+    const { room, last } = await body.evaluate((node) => ({
+      room: node.scrollHeight - node.clientHeight,
+      last: (node.lastElementChild as HTMLElement).getBoundingClientRect().bottom,
+    }))
+    return { top: box.y, bottom: box.y + box.height, room, last }
+  }
   const before = await foot()
   expect(before.room).toBeGreaterThan(40)
-  await dialog.locator(".dialog-body").evaluate((body) => body.scrollTo(0, body.scrollHeight))
+  await body.evaluate((node) => node.scrollTo(0, node.scrollHeight))
   const after = await foot()
   expect([after.top, after.bottom]).toEqual([before.top, before.bottom])
-  expect(after.lastRow).toBeLessThan(after.top + 1)
-  await page.touchscreen.tap(after.x, after.y)
-  await expect(dialog).toHaveCount(0)
-  step("phone: a dialog's buttons stay where they are when its list is scrolled to the end, clear of the last row")
+  expect(after.last).toBeLessThan(after.top + 1)
+  const name = screen.getByRole("textbox", { name: "Name" })
+  await body.evaluate((node) => node.scrollTo(0, 0))
+  await name.focus()
+  await page.setViewportSize({ width: 390, height: 380 })
+  await expect.poll(async () => (await foot()).bottom).toBeLessThanOrEqual(380)
+  await expect(name).toBeInViewport()
+  step("phone: New bot's Create stays put while the form scrolls, clear of the last row, and above the keyboard")
 }
 
 async function botSetup(page: Page) {
+  await page.addInitScript(() => {
+    const sent: { op: string; args: Record<string, unknown> }[] = []
+    Reflect.set(window, "__sent", sent)
+    const parse = JSON.parse
+    JSON.parse = function (text: string, reviver?: (k: string, v: unknown) => unknown) {
+      const v = parse.call(this, text, reviver)
+      if (v && typeof v.op === "string" && v.op.startsWith("bots.create")) sent.push({ op: v.op, args: v.args })
+      return v
+    }
+  })
   await page.goto(`${origin}/demo.html?bots`)
+  await page.getByRole("button", { name: "Add bot" }).waitFor()
+  await page.evaluate(() => Reflect.get(window, "__roveDemo").put("bots.create", { taskId: "B-NEW", checkins: true }))
   await page.getByRole("button", { name: "Add bot" }).tap()
-  const dialog = page.locator("dialog[open]")
-  await dialog.getByRole("button", { name: /^Something else/ }).tap()
-  const name = dialog.getByRole("textbox", { name: "Name" })
+  const screen = page.locator("dialog[data-new-bot]")
+  await expect(screen).toHaveAttribute("data-new-bot", "roles")
+  const box = await screen.boundingBox()
+  expect([box?.x, box?.width]).toEqual([0, 390])
+  await expect(screen.getByRole("button", { name: "Cancel" })).toHaveCount(0)
+  await screen.getByRole("button", { name: /^Researcher/ }).tap()
+  await screen.getByRole("button", { name: "All roles" }).tap()
+  await expect(screen).toHaveAttribute("data-new-bot", "roles")
+  await expect(page.getByRole("button", { name: "Discard" })).toHaveCount(0)
+  await screen.getByRole("button", { name: /^Something else/ }).tap()
+  const name = screen.getByRole("textbox", { name: "Name" })
   await name.waitFor()
+  await expect(screen.locator("h1")).toHaveCount(1)
+  await expect(screen.getByRole("switch")).toHaveCount(0)
+  const runs = screen.locator("[data-bot-runs]")
+  await expect(runs).toContainText("Acts without asking")
+  await expect(runs).toContainText("uses quota")
+  await expect(screen).not.toContainText("not connected")
+  step(
+    "phone: New bot is one full screen with one head, and its setup folds into one line that still says it acts unasked and spends quota",
+  )
+
+  const face = screen.getByRole("button", { name: "Change look" })
+  const drawn = () => face.evaluate((el) => el.innerHTML)
+  const was = await drawn()
+  await face.tap()
+  const look = page.locator("dialog[aria-modal=true]").filter({ has: page.locator("[data-look-sheet]") })
+  await landed(look)
+  await look.locator("[data-look-sheet] button[aria-pressed=false]").first().tap()
+  await look.getByRole("button", { name: "Done" }).tap()
+  await expect(look).toHaveCount(0)
+  expect(await drawn()).not.toBe(was)
+  step("phone: tapping the face opens Change look as a sheet, and what is picked there shows on the face")
+
+  await runs.tap()
+  const sheet = page.locator("dialog[aria-modal=true]")
+  await settled(sheet)
   const read = () =>
-    dialog.evaluate((node) => {
-      const body = node.querySelector(".dialog-body") as HTMLElement
+    sheet.evaluate((node) => {
       const right = (el: Element) => Math.round(el.getBoundingClientRect().right)
-      const engine = body.querySelector("[aria-haspopup]")
+      const engine = node.querySelector("[aria-haspopup]")
       return {
         engine: engine ? right(engine) : -1,
-        switches: [...body.querySelectorAll("[role=switch]")].map(right),
-        on: [...body.querySelectorAll("[role=switch]")].map((el) => el.getAttribute("aria-checked")),
-        room: body.scrollHeight - body.clientHeight,
-        left: body.scrollLeft,
-        words: (body.innerText.match(/[A-Za-z0-9:'-]+/g) ?? []).length,
-        back: (body.querySelector("button") as HTMLElement).innerText.trim(),
-        hint: (body.querySelector("textarea") as HTMLTextAreaElement).placeholder,
+        switches: [...node.querySelectorAll("[role=switch]")].map(right),
+        on: [...node.querySelectorAll("[role=switch]")].map((el) => el.getAttribute("aria-checked")),
       }
     })
   const first = await read()
   expect(first.switches.length).toBe(2)
   expect(first.switches).toEqual([first.engine, first.engine])
-  expect(first.room).toBe(0)
-  expect(first.words).toBeLessThan(70)
-  expect(first.hint.startsWith(first.back)).toBe(false)
-  const cdp = await page.context().newCDPSession(page)
-  const touch = (type: "touchStart" | "touchMove", x: number) =>
-    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: [{ x, y: 430 }] })
-  await touch("touchStart", 300)
-  for (const x of [270, 240, 210, 180, 150]) {
-    await touch("touchMove", x)
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)))
-  }
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
-  expect((await read()).left).toBe(0)
-  await dialog.getByRole("switch").nth(1).tap()
+  await sheet.getByRole("switch").nth(1).tap()
   expect((await read()).on).toEqual(["true", "true"])
-  await dialog.getByRole("switch").nth(0).tap()
+  await sheet.getByRole("switch").nth(0).tap()
   expect((await read()).on).toEqual(["false", "true"])
+  await sheet.getByRole("button", { name: "Done" }).tap()
+  await expect(sheet).toHaveCount(0)
+  await expect(runs).toContainText("No check-ins")
+  await expect(runs).toContainText("Asks first")
+  step("phone: the setup sheet keeps engine and switches on one right edge, each switch moves alone, and the line follows")
+
   await name.fill("Scout")
-  await dialog.locator("[aria-haspopup]").first().tap()
-  const over = page.locator("dialog[aria-modal=true]")
-  await settled(over)
-  const top = (await over.boundingBox())?.y ?? 0
-  const pull = (down: number) => ({ touchPoints: [{ x: 150, y: top + 15 + down }] })
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", ...pull(0) })
-  for (const down of [20, 40, 60]) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", ...pull(down) })
-  await expect(over).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 60)")
-  await expect(dialog.first()).toHaveCSS("transform", "none")
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", ...pull(400) })
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
-  await expect(over).toHaveCount(0)
+  await screen.getByRole("button", { name: "All roles" }).tap()
+  await page.getByRole("button", { name: "Keep editing" }).tap()
   await expect(name).toHaveValue("Scout")
-  step("phone: pulling down a sheet opened from a dialog leaves the dialog and its text in place")
-  await dialog.getByRole("button", { name: first.back }).tap()
-  await expect(dialog.getByRole("button", { name: /^Something else/ })).toBeVisible()
-  step("phone: New bot's second step fits one screen, its engine and switches share a right edge, and each switch moves alone")
+  await screen.getByRole("button", { name: "All roles" }).tap()
+  await page.getByRole("button", { name: "Discard" }).tap()
+  step("phone: leaving New bot asks first only once something was changed")
+  await screen.getByRole("button", { name: /^Researcher/ }).tap()
+  await screen.getByRole("button", { name: "Create", exact: true }).tap()
+  await expect(screen).toHaveCount(0)
+  const sent = (await page.evaluate(() => Reflect.get(window, "__sent"))) as { args: { look?: unknown } }[]
+  expect(sent.length).toBe(1)
+  expect(sent[0].args.look).toBeTruthy()
+  step("phone: Add bot, a role, Create is still three taps and sends a look")
+}
+
+async function gateLook(page: Page) {
+  await page.goto(`${origin}/demo.html?bots`)
+  await page.getByRole("button", { name: /^Alfred/ }).first().tap()
+  await page.getByPlaceholder("Message the agent").waitFor()
+  await page.evaluate(() => {
+    const demo = Reflect.get(window, "__roveDemo")
+    const tasks = demo.answer("tasks.subscribe")
+    const gate = {
+      id: "g-look",
+      taskId: "B-ALFRED",
+      tabId: "tab-1",
+      status: "open",
+      label: "Alfred",
+      createdAt: new Date().toISOString(),
+      question: "Create a bot called Scout?",
+      look: { hair: "bob", color: "#7a5cff" },
+      options: [{ key: "y", label: "Create" }],
+    }
+    demo.put("tasks.subscribe", { ...tasks, gates: [gate] })
+    demo.push("tasks", demo.answer("tasks.subscribe"))
+  })
+  const ask = page.locator('[data-tp-part="gate-ask"]')
+  await ask.getByRole("button", { name: "Change look" }).tap()
+  const sheet = page.locator("dialog[aria-modal=true]").filter({ has: page.locator("[data-look-sheet]") })
+  await landed(sheet)
+  await expect(ask.locator("[data-look-sheet]")).toHaveCount(0)
+  await sheet.getByRole("button", { name: "Done" }).tap()
+  await expect(sheet).toHaveCount(0)
+  step("phone: an approval card's Change look opens the same sheet as New bot, not a grid inside the card")
 }
 
 async function menuInPopover(page: Page) {
@@ -375,7 +438,8 @@ try {
     [sheetPull, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [confirmLast, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [botSetup, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
-    [dialogFoot, { viewport: { width: 390, height: 600 }, hasTouch: true, isMobile: true }],
+    [gateLook, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
+    [newBotFoot, { viewport: { width: 390, height: 600 }, hasTouch: true, isMobile: true }],
   ] as const) {
     const page = await (await browser.newContext(options)).newPage()
     page.on("pageerror", (e) => errors.push(String(e)))

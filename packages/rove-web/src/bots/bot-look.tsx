@@ -1,6 +1,7 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ACTIONS } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { SECTION_HEAD } from "@sma1lboy/rove-ui/section.tsx"
+import { Sheet, SheetRow } from "@sma1lboy/rove-ui/sheet.tsx"
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "../bot-avatar.tsx"
@@ -24,6 +25,7 @@ import {
   botLookWrap,
 } from "../ui/chat/bot.ts"
 import { DialogShell } from "../ui/controls/dialogs.tsx"
+import { NB_LOOK_BODY } from "../ui/phone/bot-new.ts"
 import { ACCS, type BotLook, HAIRS, HAIR_COLORS, visibleLook, warmBotParts } from "./bots.ts"
 import { botFaces, loadBotFace } from "./face/face-cache.ts"
 
@@ -122,6 +124,26 @@ export function BotLookPicker(props: { look: BotLook | null; onChange: (look: Bo
       <div className={botLookFade("top", edge.top)} aria-hidden="true" />
       <div className={botLookFade("bottom", edge.bottom)} aria-hidden="true" />
     </div>
+  )
+}
+
+export function LookSheet(props: { look: BotLook; onChange: (look: BotLook) => void; onClose: () => void }) {
+  return (
+    <Sheet label={t("bots.faceEdit")} title={t("bots.faceEdit")} onClose={props.onClose}>
+      {(close) => (
+        <>
+          <BotAvatar task={NOBODY} className={BOT_AVATAR_NEW} face={{ images: {}, look: props.look }} followEyes />
+          <div className={NB_LOOK_BODY} data-look-sheet>
+            <BotLookPicker look={props.look} onChange={props.onChange} />
+          </div>
+          <div className="px-3">
+            <SheetRow tone="action" onClick={close}>
+              {t("dialog.done")}
+            </SheetRow>
+          </div>
+        </>
+      )}
+    </Sheet>
   )
 }
 
