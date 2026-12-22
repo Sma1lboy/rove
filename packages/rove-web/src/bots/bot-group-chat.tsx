@@ -250,7 +250,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
         ) : (
           <GroupBack back={back} />
         )}
-        <div className={CHAT_THREAD} ref={scroll} onScroll={onScroll}>
+        <div className={CHAT_THREAD} ref={scroll} onScroll={onScroll} data-quote-to={groupDraftKey(id)}>
           <div ref={list} className="mx-auto w-full max-w-3xl pt-3 pb-2">
             {!group &&
               (gone ? (

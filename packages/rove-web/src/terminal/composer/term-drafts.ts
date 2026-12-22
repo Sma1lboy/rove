@@ -130,9 +130,14 @@ export function appendQuote(key: string, quote: string): void {
   setDraft(key, typed === "" ? quote : `${typed}\n\n${quote}`)
 }
 
+export const composerFor = (key: string) =>
+  document.querySelector<HTMLFormElement>(`[data-composer="${CSS.escape(key)}"]`)
+
 export function appendAndFocus(key: string, text: string): void {
   appendQuote(key, text)
-  const field = document.querySelector<HTMLTextAreaElement>(`[data-composer="${CSS.escape(key)}"] textarea`)
+  const field = composerFor(key)?.querySelector("textarea")
+  const openIosKeyboardWithinTap = () => field?.focus()
+  openIosKeyboardWithinTap()
   requestAnimationFrame(() => {
     field?.focus()
     field?.setSelectionRange(field.value.length, field.value.length)

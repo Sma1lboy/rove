@@ -304,6 +304,7 @@ export function GroupComposer({
       )}
       {reply && clearReply && <ReplyPreview m={reply} cancel={clearReply} />}
       <TermComposerBar
+        composerKey={key}
         value={text}
         placeholder={t(inThread ? "bots.threadPrompt" : "bots.groupPrompt")}
         fieldRef={field}
