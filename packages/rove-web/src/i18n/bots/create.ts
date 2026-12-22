@@ -79,6 +79,9 @@ export const en = {
   runsAsks: "Asks first",
   runsActs: "Acts without asking",
   lookTap: "Tap to change look",
+  leaveTitle: "Discard this bot?",
+  leaveDiscard: "Discard",
+  leaveKeep: "Keep editing",
 }
 
 export const zh: typeof en = {
@@ -158,4 +161,7 @@ export const zh: typeof en = {
   runsAsks: "先问再动手",
   runsActs: "不问就动手",
   lookTap: "点头像换外观",
+  leaveTitle: "放弃这个 Bot？",
+  leaveDiscard: "放弃",
+  leaveKeep: "继续填写",
 }

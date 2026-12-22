@@ -270,6 +270,10 @@ async function botSetup(page: Page) {
   const box = await screen.boundingBox()
   expect([box?.x, box?.width]).toEqual([0, 390])
   await expect(screen.getByRole("button", { name: "Cancel" })).toHaveCount(0)
+  await screen.getByRole("button", { name: /^Researcher/ }).tap()
+  await screen.getByRole("button", { name: "All roles" }).tap()
+  await expect(screen).toHaveAttribute("data-new-bot", "roles")
+  await expect(page.getByRole("button", { name: "Discard" })).toHaveCount(0)
   await screen.getByRole("button", { name: /^Something else/ }).tap()
   const name = screen.getByRole("textbox", { name: "Name" })
   await name.waitFor()
@@ -323,13 +327,18 @@ async function botSetup(page: Page) {
 
   await name.fill("Scout")
   await screen.getByRole("button", { name: "All roles" }).tap()
+  await page.getByRole("button", { name: "Keep editing" }).tap()
+  await expect(name).toHaveValue("Scout")
+  await screen.getByRole("button", { name: "All roles" }).tap()
+  await page.getByRole("button", { name: "Discard" }).tap()
+  step("phone: leaving New bot asks first only once something was changed")
   await screen.getByRole("button", { name: /^Researcher/ }).tap()
   await screen.getByRole("button", { name: "Create", exact: true }).tap()
   await expect(screen).toHaveCount(0)
   const sent = (await page.evaluate(() => Reflect.get(window, "__sent"))) as { args: { look?: unknown } }[]
   expect(sent.length).toBe(1)
   expect(sent[0].args.look).toBeTruthy()
-  step("phone: All roles goes back, and Add bot, a role, Create is still three taps and sends a look")
+  step("phone: Add bot, a role, Create is still three taps and sends a look")
 }
 
 async function gateLook(page: Page) {

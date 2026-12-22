@@ -3,6 +3,7 @@ import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { useGrow } from "@sma1lboy/rove-ui/grow.ts"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { PhoneActions, PhoneBar, PhoneGroup, PhoneListRow } from "@sma1lboy/rove-ui/phone.tsx"
+import { SHEET_LIST, Sheet, SheetRow } from "@sma1lboy/rove-ui/sheet.tsx"
 import { bindLayer } from "@ui-sdk/core"
 import { type ReactNode, useEffect, useRef, useState } from "react"
 import { BotAvatar } from "../../bot-avatar.tsx"
@@ -35,16 +36,21 @@ export function NewBotScreen(props: {
   back: { kind: "back" | "close"; label: string; onClick: () => void }
   onClose: () => void
   onSubmit?: () => void
+  dirty?: boolean
   foot?: ReactNode
   children: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const overlay = useRef<HTMLDivElement>(null)
+  const [asking, setAsking] = useState<{ go: () => void; n: number } | null>(null)
+  const dirty = useRef(props.dirty)
+  dirty.current = props.dirty
+  const leave = (go: () => void) => (dirty.current ? setAsking((was) => ({ go, n: (was?.n ?? 0) + 1 })) : go())
   const onClose = useRef(props.onClose)
-  onClose.current = props.onClose
+  onClose.current = () => leave(props.onClose)
   const [first] = useState(props.step)
   const goBack = useRef(props.back.onClick)
-  goBack.current = props.back.onClick
+  goBack.current = () => leave(props.back.onClick)
   const [swipe] = useState(() => backPanel(() => goBack.current()))
   useEffect(() => {
     const el = ref.current
@@ -71,7 +77,10 @@ export function NewBotScreen(props: {
         data-new-bot={props.step}
       >
         <div className={NB_TOP}>
-          <PhoneBar back={props.back} center={<h1 className={NB_TITLE}>{props.title}</h1>} />
+          <PhoneBar
+            back={{ ...props.back, onClick: () => goBack.current() }}
+            center={<h1 className={NB_TITLE}>{props.title}</h1>}
+          />
         </div>
         <Body
           className="contents"
@@ -86,6 +95,31 @@ export function NewBotScreen(props: {
           {props.foot && <div className={NB_FOOT}>{props.foot}</div>}
         </Body>
       </dialog>
+      {asking && (
+        <Sheet
+          key={asking.n}
+          label={t("bots.leaveTitle")}
+          title={t("bots.leaveTitle")}
+          onClose={() => setAsking((now) => (now?.n === asking.n ? null : now))}
+        >
+          {(close) => (
+            <div className={SHEET_LIST}>
+              <SheetRow
+                tone="danger"
+                onClick={() => {
+                  setAsking(null)
+                  asking.go()
+                }}
+              >
+                {t("bots.leaveDiscard")}
+              </SheetRow>
+              <SheetRow tone="cancel" onClick={close}>
+                {t("bots.leaveKeep")}
+              </SheetRow>
+            </div>
+          )}
+        </Sheet>
+      )}
     </div>
   )
 }

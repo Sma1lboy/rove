@@ -88,6 +88,7 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
   const narrow = useNarrow()
   const worn = bots.map((task) => faces[task.id]?.look)
   const [look, setLook] = useState<BotLook>(() => seed?.look ?? freeLook(worn))
+  const [drafted, setDrafted] = useState({ name, look })
   const [checkins, setCheckins] = useState(true)
   const [asks, setAsks] = useState(false)
   const { roles, unread } = useRoles(model)
@@ -105,6 +106,7 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
     setPurpose(draft.purpose)
     setGiven(draft.purpose.trim())
     setLook(draft.look)
+    setDrafted({ name: draft.name, look: draft.look })
     setLooks(false)
     setCheckins(true)
     setAsks(false)
@@ -122,7 +124,9 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
     setName(draft.name)
     setPurpose(draft.purpose)
     setGiven(draft.purpose.trim())
-    setLook(draft.look ?? freeLook(worn))
+    const drawn = draft.look ?? freeLook(worn)
+    setLook(drawn)
+    setDrafted({ name: draft.name, look: drawn })
     setLooks(false)
     setCheckins(true)
     setAsks(false)
@@ -320,6 +324,7 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
       <NewBotScreen
         title={title}
         step="form"
+        dirty={name !== drafted.name || purpose.trim() !== given || look !== drafted.look || !checkins || asks}
         back={{ kind: "back", label: t("bots.setupBack"), onClick: () => setStart(null) }}
         onClose={closeDialog}
         onSubmit={send}
