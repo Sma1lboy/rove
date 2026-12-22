@@ -89,7 +89,7 @@ test("archiving several names what goes, what goes along, what stops and what is
   const { model, tasks, writes, selected } = fixture(
     [{ id: "a", tabStatus: ALIVE }, { id: "kid", parentTaskId: "a" }, { id: "b" }, { id: "busy" }],
     [
-      { taskId: "a", live: 1, lost: true },
+      { taskId: "a", live: 1, lost: true, backgroundUnknown: true },
       { taskId: "kid", live: 0 },
       { taskId: "b", live: 0 },
       { taskId: "busy", live: 1, blocked: "background" },
@@ -105,6 +105,7 @@ test("archiving several names what goes, what goes along, what stops and what is
   expect(box?.body).toContain(`${t("menu.archiveAlong")}\nkid`)
   expect(box?.body).toContain(t("menu.archiveStopsOne"))
   expect(box?.body).toContain(`${t("menu.archiveLost")}\na`)
+  expect(box?.body).toContain(`${t("menu.archiveBackgroundUnknown")}\na`)
   expect(box?.body).toContain(`busy · ${t("menu.archiveBackground")}`)
 
   await box?.onConfirm()
