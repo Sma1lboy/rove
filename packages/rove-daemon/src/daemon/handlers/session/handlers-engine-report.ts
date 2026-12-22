@@ -38,8 +38,13 @@ async function handleScreenReport(
   const tabId = requireString(payload, "tabId")
   const taskId = resolvePtyOwner(ctx.orch.listTasks(), requireString(payload, "taskId"), tabId)
   if (typeof payload.blocked !== "boolean") throw new Error("blocked must be a boolean")
-  if (ctx.activity.reportScreen(taskId, tabId, payload.blocked)) {
-    await ctx.inbox.record(taskId, payload.blocked ? "awaiting-input" : "turn-start", undefined, tabId)
+  if (payload.blocked && ctx.inbox.screenHandledBeforeBoot(taskId, tabId)) return {}
+  const held = payload.blocked ? ctx.inbox.held(taskId, tabId) : undefined
+  const asked = held?.detail?.screen ? held.at : undefined
+  const changed = ctx.activity.reportScreen(taskId, tabId, payload.blocked, asked)
+  if (changed || !payload.blocked) await ctx.inbox.noteScreen(taskId, tabId, payload.blocked)
+  if (changed && asked === undefined) {
+    await ctx.inbox.record(taskId, payload.blocked ? "awaiting-input" : "turn-start", { screen: true }, tabId)
   }
   return {}
 }

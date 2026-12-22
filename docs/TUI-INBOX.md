@@ -8,6 +8,7 @@ Web and TUI show decisions and permission prompts first, then exceptions, then f
 
 - Press `enter` to open the session and tab for review, answer a decision or inspect a failed routine. Opening marks the item read. It stays pending until handled or superseded by new activity. A bot's reply in its own chat is the exception: it leaves the Inbox as soon as that chat is on screen, because reading it is all there is to do.
 - An item reads "interrupted" when a crash or restart cut a turn off before it finished. The web Inbox continues all of them at once; from a shell, run `rove api interrupted-resume --all`.
+- After a daemon restart the sidebar shows again what the Inbox still holds: a question, an error or a limit whose engine is still running. Handled items stay quiet, and nothing alerts twice.
 - Press `d` to mark one item handled. `D` handles active items together. Both leave decision gates and pending answer deliveries intact. Answer a gate in its dialog or explicitly withdraw it with `rove api gate-withdraw`.
 - **PROPOSED** — Press `s` to move an item to Later or return it to its group. Later stays visible across restarts, outside the rail count, `F7` cycle and bulk handling. Gates stay in Decisions.
 

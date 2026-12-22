@@ -5,6 +5,7 @@ import { useDesktopMenu } from "./desktop/desktop-menu.ts"
 import { followIosShell } from "./desktop/ios-widget.ts"
 import { checkForUpdate, maybeShowWhatsNew } from "./desktop/update-view.tsx"
 import { t, useLocale } from "./i18n/index.ts"
+import { pendingCount } from "./inbox/inbox.ts"
 import { useEscapeInterrupt } from "./keys/esc-interrupt.ts"
 import { useModChords } from "./keys/mod-keys.ts"
 import { PrefixHud } from "./keys/prefix-guide.tsx"
@@ -35,7 +36,7 @@ import { passwordLoginOn } from "./relay/login.ts"
 import { PairWaitScreen, usePairWait } from "./relay/pair-wait.tsx"
 import { PairingPrompt } from "./relay/pairing-prompt.tsx"
 import { relayed } from "./relay/relay-transport.ts"
-import { followTaskLinks } from "./relay/web-push.ts"
+import { askFromTerminal, followTaskLinks, startPush } from "./relay/web-push.ts"
 import { usePrefsApply } from "./settings/prefs-apply.ts"
 import { resolveMode } from "./settings/prefs-theme.ts"
 import { setPref, usePrefs } from "./settings/prefs.ts"
@@ -57,7 +58,7 @@ import {
 import { Overlays } from "./shell/overlays.tsx"
 import { StatusBar } from "./shell/status-bar.tsx"
 import { Workspace } from "./shell/workspace-view.tsx"
-import { useStore } from "./store.ts"
+import { useSelector, useStore } from "./store.ts"
 import { preloadTerminal } from "./terminal/term-pool.ts"
 import { ThemePackageBoundary, ThemePackageErrorBanner } from "./theme-package/boundaries.tsx"
 import { SlotExtrasProvider, ThemeSlot } from "./theme-package/declarative.tsx"
@@ -68,6 +69,7 @@ import {
   botGroupFocus,
   dialog,
   dismissSessionAction,
+  launchFocus,
   layoutMoving,
   newSession,
   openNewSessionFromLink,
@@ -180,6 +182,8 @@ function Shell({ model }: { model: AppModel }) {
     }
   }, [model])
   useEffect(() => followTaskLinks(model), [model])
+  useEffect(() => askFromTerminal(model), [model])
+  useEffect(() => model.client.onOpen(() => void startPush(model.client).catch(() => undefined)), [model])
   useEffect(() => followIosShell(model), [model])
   useEffect(() => followIosWidgets(model.client, (id) => openSettings(model, "widgets", id)), [model])
   const selection = useStore(model.selection)
@@ -217,10 +221,9 @@ function Shell({ model }: { model: AppModel }) {
   const surface = narrow
     ? surfaceFor(pane, !!task || !!remoteTask || preparing, pageOn !== null || composing || viewOn)
     : null
-  useEffect(
-    () => model.setTaskShown(taskOnScreen(surface, pageOn !== null || composing, preparing)),
-    [model, surface, pageOn, composing, preparing],
-  )
+  const launching = useStore(launchFocus) !== null
+  const covered = pageOn !== null || composing || settingsOn || viewOn || launching
+  useEffect(() => model.setTaskShown(taskOnScreen(surface, covered, preparing)), [model, surface, covered, preparing])
   const groupOn = useStore(botGroupFocus)
   const shownId = task?.id ?? null
   const shownBot = isBot(task)
@@ -251,6 +254,7 @@ function Shell({ model }: { model: AppModel }) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: the package is the trigger
   useEffect(() => packageView.set(null), [pack?.id])
   const pages = usePageNav(model)
+  const unread = useSelector(model.tabs, (tabs) => pendingCount(payload, tabs))
   const openPx = clampRailWidth(pinned ?? packRailWidth ?? RAIL_DEFAULT_PX)
   const panelPinned = panelDragged && panelDragged.taskId === task?.id ? panelDragged.px : taskPanel.width
   const panelWant = panelPinned ?? packPanelWidth ?? (botOnly ? PANEL_BOT_PX : null)
@@ -309,7 +313,7 @@ function Shell({ model }: { model: AppModel }) {
     onToggleRail: () => railFolded.set(!folded),
     mode,
     onSetMode: (next) => void setPref(model.client, "themeMode", next),
-    unreadCount: payload?.attention.filter((row) => row.unread).length ?? 0,
+    unreadCount: unread,
     pages,
     onNewSession: () => startNewUngrouped(),
     onOpenSettings: () => openSettings(model),

@@ -205,6 +205,10 @@ export class DaemonActivityRegistry {
     return tabId ? this.tabActivity.get(taskId)?.get(tabId)?.effective : this.rollup(taskId)
   }
 
+  tablessOf(taskId: string): { readonly state: TaskActivityState; readonly at: number } | undefined {
+    return this.activity.get(taskId)
+  }
+
   private publishRollup(taskId: string): void {
     const derived = this.rollup(taskId)
     this.bus.publish("engine-state", this.payload(taskId, derived ?? { state: "idle", at: this.now() }))
@@ -246,13 +250,12 @@ export class DaemonActivityRegistry {
     return this.activity.get(target.taskId)
   }
 
-  reportScreen(taskId: string, tabId: string, blocked: boolean): boolean {
+  reportScreen(taskId: string, tabId: string, blocked: boolean, at = this.now()): boolean {
     if (!this.taskExists(taskId)) return false
     const tabs = this.tabActivity.get(taskId) ?? new Map<string, TabEntry>()
     const entry = tabs.get(tabId)
     const hook = entry?.hook
     if ((hook && STICKY_STATES.has(hook.state)) || blocked === Boolean(entry?.screen)) return false
-    const at = this.now()
     const screen = blocked ? { at } : undefined
     const observed = entry?.observed ?? (hook ? undefined : { state: "idle" as const, at })
     const effective = recomputeTabActivity({ hook, observed, screen }, at)

@@ -67,8 +67,19 @@ function taskContext(task: SerializedTask | undefined): ModEvent["task"] {
   return { id, title, repo, branch, worktreePath, vendor, status }
 }
 
+function filedAt(items: ChannelPayloads["attention.inbox"]["items"]): Map<string, number> {
+  const at = new Map<string, number>()
+  for (const item of items)
+    for (const tab of [item.tabId ?? "", ""]) {
+      const key = `${item.taskId}\0${tab}`
+      at.set(key, Math.max(at.get(key) ?? 0, item.at))
+    }
+  return at
+}
+
 export class ModEventReducer {
   private tasks: Map<string, SerializedTask> | undefined
+  private filed: Map<string, number> | undefined
   private readonly agentState = new Map<string, EngineState["state"]>()
   private readonly limitedSince = new Map<string, number>()
   private readonly tabbed = new Set<string>()
@@ -88,6 +99,9 @@ export class ModEventReducer {
         return this.reduceTasks((event.payload as ChannelPayloads["task.snapshot"]).tasks)
       case "engine-state":
         return this.reduceEngine(event.payload as EngineState)
+      case "attention.inbox":
+        this.filed ??= filedAt((event.payload as ChannelPayloads["attention.inbox"]).items)
+        return []
       default:
         return []
     }
@@ -153,7 +167,8 @@ export class ModEventReducer {
       ...(payload.tabId ? { tabId: payload.tabId } : {}),
       at,
     }
-    const out: ModEvent[] = [{ event, ...base }]
+    const heard = payload.at !== undefined && payload.at <= (this.filed?.get(key) ?? -1)
+    const out: ModEvent[] = heard ? [] : [{ event, ...base }]
     const recovered = this.trackRateLimit(key, payload, at)
     if (recovered !== undefined) {
       out.push({

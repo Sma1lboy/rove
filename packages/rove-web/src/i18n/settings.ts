@@ -110,7 +110,7 @@ export const en = {
     },
   },
   prefs: {
-    soundHint: "Chime, plus a desktop notification while this tab is in the background",
+    soundHint: "Chime, plus a desktop notification while you are in another tab or app",
     push: "Notify when this page is closed",
     pushHint:
       "This browser gets a notification when a session finishes, needs you or fails, even with no Rove page open. Follows the cross-session switch.",
@@ -347,7 +347,7 @@ export const zh: typeof en = {
     },
   },
   prefs: {
-    soundHint: "提示音；本页在后台时另发桌面通知",
+    soundHint: "提示音；你在别的标签页或应用里时，另发桌面通知",
     push: "页面关闭时也通知",
     pushHint: "会话完成、需要你或出错时，即使没有打开任何 Rove 页面，这个浏览器也会收到通知。跟随「跨会话通知」开关。",
     pushUnsupported: "这个浏览器在这里收不到推送：需要 https（或 localhost），iPhone/iPad 上还要先把页面添加到主屏幕。",

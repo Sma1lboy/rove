@@ -4,20 +4,21 @@ import type { BridgeClient } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { allowDesktopNotices, chime } from "../inbox/notify.ts"
 import type { AppModel } from "../model.ts"
-import { type PushState, disablePush, enablePush, pushState } from "../relay/web-push.ts"
+import { disablePush, enablePush, pushNow, pushState } from "../relay/web-push.ts"
+import { useStore } from "../store.ts"
 import { Choice } from "../ui/controls/settings-rows.tsx"
 import { type PrefKey, type Prefs, choicesOf, prefsStore, setPref, usePrefs } from "./prefs.ts"
 import { ts } from "./settings-copy.ts"
 
 function PushToggle({ client }: { client: BridgeClient }) {
-  const [state, setState] = useState<PushState | null>(null)
+  const state = useStore(pushNow)
   const [failed, setFailed] = useState<string | null>(null)
   useEffect(() => {
-    pushState(client).then(setState, () => setState("off"))
+    pushState(client).then(pushNow.set, () => pushNow.set("off"))
   }, [client])
   const flip = (next: boolean) => {
     setFailed(null)
-    ;(next ? enablePush(client) : disablePush(client)).then(setState, (err: unknown) =>
+    ;(next ? enablePush(client) : disablePush(client)).then(pushNow.set, (err: unknown) =>
       setFailed(err instanceof Error ? err.message : String(err)),
     )
   }

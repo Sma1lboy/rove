@@ -19,6 +19,7 @@ import {
 import { isTouch } from "../../keys/key-hints.ts"
 import { useRow } from "../../lib/every-row.ts"
 import type { AppModel } from "../../model.ts"
+import { askForPush } from "../../relay/web-push.ts"
 import { useLinkBadges } from "../../review/link-badges.tsx"
 import { useStore } from "../../store.ts"
 import { AttachPicker, AttachmentThumbs, useAttachments, useFileDrop, withRefs } from "../../transcript/attachments.tsx"
@@ -204,6 +205,7 @@ export function TermComposer({
     try {
       const prompt = withRefs(badges.expand(draft).trim(), await ready()).trim()
       if (!prompt) return false
+      askForPush(model.client)
       const tab = terminal && model.tabs.get()[taskId]?.find((row) => row.id === tabId)
       const direct =
         terminal &&

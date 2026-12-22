@@ -24,7 +24,10 @@ function isStale(previous: ProgramStatusEvent | undefined, event: ProgramStatusE
 export function programStatusActivity(
   activity: DaemonActivityRegistry,
   taskExists: (id: string) => boolean,
-  inbox?: Pick<AttentionInboxStore, "record" | "deleteEpisode" | "claimStatus">,
+  inbox?: Pick<
+    AttentionInboxStore,
+    "record" | "deleteEpisode" | "claimStatus" | "takenBeforeBoot" | "settledBeforeBoot" | "held"
+  >,
   deliveries?: DeliveryDeps,
   ownerOf: (taskId: string, tabId: string) => string = (id) => id,
   options?: ProgramStatusActivityOptions,
@@ -49,25 +52,49 @@ export function programStatusActivity(
       const first = seen.keys().next().value
       if (first !== undefined) seen.delete(first)
     }
-    const fresh = inbox?.claimStatus(event.at).catch((err) => {
-      logDaemonError("program-status-mark", err)
-      return true
-    })
+    await take(
+      event,
+      taskId,
+      tabId,
+      next,
+      ownClaim,
+      !previous && inbox?.takenBeforeBoot(taskId, tabId, event.at) === true,
+    )
+    await inbox?.claimStatus(taskId, tabId, event.at).catch((err) => logDaemonError("program-status-mark", err))
+  }
+
+  const take = async (
+    event: ProgramStatusEvent,
+    taskId: string,
+    tabId: string,
+    next: { owns?: () => boolean },
+    ownClaim: boolean,
+    taken: boolean,
+  ): Promise<void> => {
     if (event.status === null) {
       if (ownClaim) {
         activity.reportProgramStatus(taskId, tabId, "turn-interrupted", undefined, undefined, event.at)
         await inbox?.deleteEpisode(taskId, tabId)
+      } else if (
+        !taken &&
+        (inbox?.held(taskId, tabId)?.at ?? event.at) < event.at &&
+        !activity.hasHookSince(taskId, tabId, 0)
+      ) {
+        activity.reportProgramStatus(taskId, tabId, "turn-interrupted", undefined, undefined, event.at)
+        await inbox?.record(taskId, "session-end", undefined, tabId, event.at)
       }
       return
     }
+    const { state } = event.status
+    if (taken && (state === "idle" || (state !== "working" && inbox?.settledBeforeBoot(taskId, tabId, event.at))))
+      return
     if (!ownClaim && activity.hasHookSince(taskId, tabId, event.at)) return
     const report = statusActivity(event.status, options?.turnOver?.(event.status.app, event.status.msg))
     next.owns = activity.reportProgramStatus(taskId, tabId, report.kind, report.detail, undefined, event.at)
     await options?.turns?.report(taskId, tabId, report.kind, event.at)
     const closed = deliveries ? await trackDeliveryTurn(deliveries, taskId, tabId, report.kind, report.detail) : false
-    if (event.status.state === "idle") await inbox?.deleteEpisode(taskId, tabId)
-    else if (!closed && (previous || (await fresh) !== false))
-      await inbox?.record(taskId, report.kind, report.detail, tabId, event.at)
+    if (state === "idle") await inbox?.deleteEpisode(taskId, tabId)
+    else if (!closed && !taken) await inbox?.record(taskId, report.kind, report.detail, tabId, event.at)
   }
 
   return async (event) => {

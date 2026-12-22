@@ -3,6 +3,8 @@ import type { InboxChannelRow, TabRow, TaskRow, TasksPayload } from "rove-bridge
 import { applyTasksPatch, isTasksPatch } from "rove-bridge/tasks-patch"
 import { type BridgeClient, BridgeRequestError } from "./bridge.ts"
 import { nextSky } from "./celestial/visits.ts"
+import { onAttended } from "./inbox/attended.ts"
+import { ViewingReport } from "./inbox/viewing.ts"
 import { type TasksEdit, needsWorktree, provisioned, taskEdit } from "./lib/optimistic.ts"
 import { markPerf, markSessionSwitch, startPerf } from "./lib/perf-marks.ts"
 import { requestRemembered } from "./lib/remembered.ts"
@@ -27,7 +29,6 @@ import { SELECTION_KEY, newSession, temporarySession, toast } from "./ui.ts"
 export type Selection = StoredSelection
 export type Visit = StoredVisit
 
-const NOTHING_SHOWN = "null"
 const TAB_READ_GAP_MS = 300
 const VISITS_KEY = "rove.web.visits"
 const VISITS_MAX = 20
@@ -41,6 +42,8 @@ export function selectedLeft(before: readonly TaskRow[], after: readonly TaskRow
   const live = (rows: readonly TaskRow[], id: string) => rows.some((task) => task.id === id && !task.deleting)
   return taskId !== null && live(before, taskId) && !live(after, taskId)
 }
+
+const pageHidden = () => typeof document !== "undefined" && document.visibilityState === "hidden"
 
 export class AppModel {
   readonly tasks: Store<TasksPayload | null> = createStore<TasksPayload | null>(null)
@@ -69,7 +72,7 @@ export class AppModel {
   readonly preparing = createStore<string | null>(null)
   private selectIntent = 0
   private readonly provisioning = new Map<string, { intent: number; tabId: string | null }>()
-  private viewingSent = NOTHING_SHOWN
+  readonly viewing: ViewingReport
   private taskShown = true
   private readonly bootPersist: { readonly schedule: () => void; readonly flush: () => void }
   private cancelIdleMods: (() => void) | null = null
@@ -81,6 +84,7 @@ export class AppModel {
     opts?: { readonly cacheBoot?: boolean },
   ) {
     const cacheBoot = opts?.cacheBoot ?? true
+    this.viewing = new ViewingReport(client)
     this.archived = new ArchivedSync(client, cacheBoot, {
       get: () => this.served,
       hold: (payload) => {
@@ -105,7 +109,7 @@ export class AppModel {
     }
     client.onOpen(() => {
       void this.resync()
-      this.viewingSent = NOTHING_SHOWN
+      this.viewing.reset()
       this.reportViewing()
       if (canPersistBoot()) {
         this.cancelIdleMods?.()
@@ -124,6 +128,7 @@ export class AppModel {
       })
     }
     if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      onAttended(() => this.reportViewing())
       window.addEventListener("pagehide", () => {
         this.reportViewing(true)
         this.bootPersist.flush()
@@ -212,15 +217,9 @@ export class AppModel {
 
   reportViewing(leaving = false): void {
     const { taskId, tabId } = this.selection.get()
-    const hidden = leaving || (typeof document !== "undefined" && document.visibilityState === "hidden")
-    const shown =
-      hidden || !taskId || !this.taskShown ? null : { taskId, ...(tabId ? { tabId } : {}), ...this.viewingExtras() }
-    const key = JSON.stringify(shown)
-    if (key === this.viewingSent) return
-    this.viewingSent = key
-    void this.client.request("ui.viewing", shown ?? { taskId: null }).catch(() => {
-      if (this.viewingSent === key) this.viewingSent = NOTHING_SHOWN
-    })
+    const hidden = leaving || pageHidden()
+    const shown = !hidden && taskId && this.taskShown
+    this.viewing.send(shown ? { taskId, ...(tabId ? { tabId } : {}), ...this.viewingExtras() } : null, leaving)
   }
 
   private async provisionThenSelect(taskId: string, request: { intent: number; tabId: string | null }): Promise<void> {
@@ -253,6 +252,7 @@ export class AppModel {
   }
 
   isOpen(taskId: string): boolean {
+    if (!this.taskShown || pageHidden()) return false
     return this.selection.get().taskId === taskId || this.pendingSelect === taskId || this.opening.get().has(taskId)
   }
 

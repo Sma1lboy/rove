@@ -34,6 +34,7 @@ export interface RowStatusDeps {
   readonly dropEpisode?: (taskId: string, tabId: string | null, at: number) => Promise<unknown>
   readonly anyGui: () => boolean
   readonly tabIdsOf?: (taskId: string) => readonly string[] | null
+  readonly tablessOf?: (taskId: string) => { readonly state: TaskActivityState; readonly at: number } | undefined
   readonly onSessions?: (sessions: readonly StatusSession[]) => void
   readonly onRestored?: (sessions: readonly RestoredSession[]) => void
   readonly now?: () => number
@@ -85,7 +86,6 @@ function addTaskTabKey(tabsByTask: Map<string, Set<string>>, key: string): void 
 
 export class RowStatusStore {
   private readonly tabActivity = new Map<string, { state: TaskActivityState; at: number }>()
-  private readonly taskActivity = new Map<string, { state: TaskActivityState; at: number }>()
   private inbox: readonly AttentionInboxItem[] = []
   private tasks: readonly SerializedTask[] = []
   private botTaskIds = new Set<string>()
@@ -181,9 +181,10 @@ export class RowStatusStore {
     if (channel === "engine-state") {
       const p = payload as { taskId?: string; tabId?: string; state?: TaskActivityState; at?: number }
       if (typeof p.taskId !== "string" || typeof p.state !== "string") return false
-      const entry = { state: p.state, at: typeof p.at === "number" ? p.at : this.now() }
-      if (typeof p.tabId === "string" && p.tabId) this.tabActivity.set(tabKey(p.taskId, p.tabId), entry)
-      else this.taskActivity.set(p.taskId, entry)
+      if (typeof p.tabId === "string" && p.tabId) {
+        const at = typeof p.at === "number" ? p.at : this.now()
+        this.tabActivity.set(tabKey(p.taskId, p.tabId), { state: p.state, at })
+      }
       return true
     }
     if (channel === "attention.inbox") {
@@ -319,7 +320,7 @@ export class RowStatusStore {
           ...(autoResumes ? { autoResumes: true } : {}),
         })
       }
-      const tablessActivity = this.taskActivity.get(task.id)
+      const tablessActivity = this.deps.tablessOf?.(task.id)
       const tablessPending = pending.get(`${task.id}::`)
       const tabless: RowStatus | undefined =
         tablessPending && !viewedTasks.has(task.id) && tablessPending.state === "turn_complete"

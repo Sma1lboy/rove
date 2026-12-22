@@ -1,23 +1,24 @@
 import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { BrowserWindow, Menu, app, dialog, ipcMain, screen, session, shell } from "electron"
-import { type Started, findRove, preferredPortFor, redact, rememberRove, start } from "./shell/bridge"
 import { type BrowserIpcServer, startBrowserIpcServer } from "./browser/browser-ipc"
-import { registerKeychainNativeDir } from "./browser/cookies/browser-keychain"
 import { BrowserManager } from "./browser/browser-manager"
 import { isSafeExternalUrl } from "./browser/browser-protocol"
 import { registerBrowserRendererIpc } from "./browser/browser-renderer-ipc"
+import { registerKeychainNativeDir } from "./browser/cookies/browser-keychain"
+import { GhosttyManager } from "./ghostty/ghostty-manager"
+import { registerGhosttyRendererIpc } from "./ghostty/ghostty-renderer-ipc"
+import { type Started, findRove, preferredPortFor, redact, rememberRove, start } from "./shell/bridge"
 import { fromRemote, watchComputers } from "./shell/computers"
 import { exportDiagnostics } from "./shell/diagnostics"
 import { registerDisclaimSearchDir, resolveDisclaimHelper } from "./shell/disclaim"
 import { watchFolders } from "./shell/folders"
-import { GhosttyManager } from "./ghostty/ghostty-manager"
-import { registerGhosttyRendererIpc } from "./ghostty/ghostty-renderer-ipc"
 import { openLog, watchMemory, writeLog } from "./shell/memory-log"
 import { type MenuKeys, chordSet, cleanKeys, commandItem, menuTemplate, pageOwns, sameKeys } from "./shell/menu-keys"
 import { findUpdate } from "./shell/self-update"
 import { type Setup, openSetup } from "./shell/setup"
 import { watchSnapshots } from "./shell/snapshot"
+import { reportWindowFocus } from "./shell/window-focus"
 
 const APP_NAME = "Rove"
 const PAPER = "#141413"
@@ -222,6 +223,7 @@ function createWindow(started: Started): void {
     win.on("enter-full-screen", markShell)
     win.on("leave-full-screen", markShell)
   }
+  reportWindowFocus(win)
   if (process.env.ROVE_DESKTOP_DEBUG) win.webContents.on("console-message", (e) => log(`page: ${e.message}`))
   win.on("page-title-updated", (_e, title) => app.setBadgeCount(Number(/^\((\d+)\)/.exec(title)?.[1] ?? 0)))
   smokeTest(win)

@@ -4,6 +4,7 @@ import { readRoveEnv } from "../../compat-env.ts"
 import { type ModRuntime, maybeStartModRuntime } from "../../mods/runtime.ts"
 import { listObservedPtyHost } from "../activity/activity-observer-io.ts"
 import type { HookSpool } from "../activity/hook-spool.ts"
+import { claimRestorer } from "../activity/restore-claim.ts"
 import type { DaemonStopReason, DaemonStoppingPayload } from "../activity/stop-reason.ts"
 import type { CellPixelSize } from "../contracts/channels-events.ts"
 import type { DaemonOrchestrator } from "../contracts/contracts.ts"
@@ -75,6 +76,7 @@ export function createRowStatusStore(deps: {
       void stores.inbox.recordRestored(sessions).catch((err) => logDaemonError("inbox-restored", err)),
     anyGui: () => lifetime.guiCount() > 0,
     tabIdsOf: (taskId) => stores.tabs.get(taskId).state?.tabs.map((tab) => tab.id) ?? null,
+    tablessOf: (taskId) => stores.activity.tablessOf(taskId),
   })
 }
 
@@ -337,6 +339,7 @@ function wireTaskSnapshotAndCollectors(deps: {
   bus.publish("active-task", { taskId: orch.activeTaskSignal?.()?.() ?? null })
 
   const recordLaunch = launchSessionRecorder(orch, runtime, stores.tabs)
+  const restoreClaim = claimRestorer(inbox, activity)
   deps.resources.defer(
     startDaemonCollectors(
       orch,
@@ -351,7 +354,9 @@ function wireTaskSnapshotAndCollectors(deps: {
         onPrSettled: prSettledInto(stores.outcomes),
         onLiveEngine(taskId, tabId, vendor) {
           rowStatus.setEngine(taskId, tabId, vendor)
-          if (vendor) recordLaunch(taskId, tabId, vendor)
+          if (!vendor) return
+          recordLaunch(taskId, tabId, vendor)
+          restoreClaim(taskId, tabId)
         },
       },
       quotaUsage,

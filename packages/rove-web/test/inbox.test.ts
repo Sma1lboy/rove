@@ -6,6 +6,7 @@ import {
   inboxBadge,
   nextAttention,
   nextPeekTail,
+  pendingCount,
   sortAttention,
   tailOf,
 } from "../src/inbox/inbox.ts"
@@ -65,6 +66,8 @@ test("a known closed tab hides its engine item but keeps independent gates and d
   }
   expect(availableAttention(payload, {})).toEqual(payload.attention)
   expect(availableAttention(payload, { a: [{ id: "tab-2" }] })).toEqual([gate, delivery])
+  expect(pendingCount(payload, {})).toBe(payload.attention.length)
+  expect(pendingCount({ ...payload, attention: [{ ...gate, later: true }, delivery] }, {})).toBe(1)
 })
 
 test("a Webhooks row whose channel went to a bot leaves the rail until a session opens on it", () => {
