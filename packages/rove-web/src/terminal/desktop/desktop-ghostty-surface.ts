@@ -12,6 +12,7 @@ import { exitIsReset } from "../../sessions/reset-guard.ts"
 import { terminalFontFamily, terminalFontSize, terminalTheme } from "../../settings/prefs-theme.ts"
 import { prefsStore } from "../../settings/prefs.ts"
 import { activeStream } from "../../ui.ts"
+import { startFailureOf } from "../failure/engine-failure.tsx"
 import { type Notice, SCROLL_PAGE_LINES } from "../term-contract.ts"
 import { focusedTerm, registerTerm } from "../term-control.ts"
 import { confirmTerminalReset } from "../terminal-reset.tsx"
@@ -321,7 +322,9 @@ export function useGhosttyRevive(args: {
       setAnswered(engineExit?.since ?? null)
       setRevive({ busy: false, error: null })
     } catch (err) {
-      setRevive({ busy: false, error: err instanceof Error ? err.message : String(err) })
+      const known = startFailureOf(err) !== undefined
+      if (known) await desktopTerminal()?.reattach(surfaceId)
+      setRevive({ busy: false, error: known ? null : err instanceof Error ? err.message : String(err) })
     } finally {
       reopening.current = false
     }

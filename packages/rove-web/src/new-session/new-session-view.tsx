@@ -9,6 +9,7 @@ import { useLinkBadges } from "../review/link-badges.tsx"
 import { seededBases, seededRepos } from "../sessions/retry-seed.ts"
 import { SessionAction } from "../sessions/session-action.tsx"
 import { useEngineChoice } from "../sessions/task-dialogs.tsx"
+import { EngineFailure } from "../terminal/failure/engine-failure.tsx"
 import { AttachPicker, AttachmentThumbs, useAttachments, useFileDrop } from "../transcript/attachments.tsx"
 import { usePromptField } from "../transcript/prompt-field.ts"
 import {
@@ -78,7 +79,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
   const [repoQuery, setRepoQuery] = useState("")
   const [prompt, setPrompt] = usePromptDraft(seed.prompt, !seed.retryOf)
   const [pickedModel, setPickedModel] = useState("")
-  const { run, request, busy, blocked, error, setError, retry } = useSessionAttempt(
+  const { run, request, busy, blocked, error, failure, setError, retry } = useSessionAttempt(
     model.client,
     seed.retryOf ? seed : undefined,
   )
@@ -402,6 +403,17 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
         <ComposerNote
           progress={busy ? progress : ""}
           error={error}
+          failure={
+            failure && (
+              <EngineFailure
+                model={model}
+                failure={failure}
+                elsewhere={remote && engineThere}
+                busy={busy}
+                onRetry={retry ? () => void start(retry.at) : undefined}
+              />
+            )
+          }
           busy={busy}
           onRetry={retry ? () => void start(retry.at) : undefined}
         />

@@ -1,7 +1,13 @@
+import type { EngineStartFailure } from "@sma1lboy/rove-core/types/start-failure.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { PtyPeekResult } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import {
+  engineExitCodeFromTail,
+  plainTail,
+  readPtyExitRecords,
+  recordEngineExit,
+} from "@sma1lboy/rove-daemon/daemon/pty/pty-exit-store.ts"
 import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
-import { terminalRows } from "@sma1lboy/rove-daemon/daemon/tasks/terminal-rows.ts"
 import { engineSpec } from "../core/engine-spec.ts"
 import type { FirstPrompt } from "./first-prompt.ts"
 import type { PsSnapshot } from "./foreground.ts"
@@ -14,7 +20,8 @@ import {
 import { awaitUnblockedScreen } from "./hosted-screen-readiness.ts"
 import type { HostedSessionRpc } from "./hosted-session-host.ts"
 import { enginePresence } from "./session-engine-presence.ts"
-import { ENGINE_EXIT_BANNER, REPO_INIT_TIMEOUT_SECONDS, initMarkerSaysFinished } from "./session-launch.ts"
+import { REPO_INIT_TIMEOUT_SECONDS, initMarkerSaysFinished } from "./session-launch.ts"
+import { engineStartFailure, startFailureText } from "./start-failure.ts"
 
 const FIRST_MESSAGE_ENGINE_TIMEOUT_MS = 20_000
 const FIRST_MESSAGE_POLL_INTERVAL_MS = 500
@@ -64,20 +71,30 @@ export async function awaitEngineProcess(
   return null
 }
 
-export async function hostedSessionFailureLine(
+export async function hostedStartFailure(
   rpc: HostedSessionRpc,
   key: string,
-  limit = 200,
-): Promise<string | undefined> {
+  vendor: VendorId,
+  launchedAt?: number,
+): Promise<{ readonly reason?: string; readonly failure?: EngineStartFailure }> {
   try {
-    const peek = await rpc.request<PtyPeekResult>("pty.peek", { key })
-    const lines = terminalRows(Buffer.from(peek.data, "base64").toString("utf8"))
-      .map((row) => row.trim())
-      .filter((row) => row.length > 0)
-    const line = lines.findLast((row) => ENGINE_EXIT_BANNER.test(row)) ?? lines.at(-1)
-    return line === undefined ? undefined : line.slice(0, limit)
+    const peek = await rpc.request<PtyPeekResult>("pty.peek", {
+      key,
+      ...(launchedAt ? { sinceOffset: launchedAt } : {}),
+    })
+    const raw = Buffer.from(peek.data, "base64").toString("utf8")
+    const tail = plainTail(raw)
+    const code = engineExitCodeFromTail(tail)
+    if (code === null) {
+      const last = tail.findLast((row) => row.trim().length > 0)?.trim()
+      return last ? { reason: last.slice(0, 200) } : {}
+    }
+    if (launchedAt !== undefined && !readPtyExitRecords()[`${key}#engine`])
+      recordEngineExit({ key, vendor, pid: null, at: new Date().toISOString(), tail: raw })
+    const failure = engineStartFailure(vendor, code, tail)
+    return { failure, reason: startFailureText(failure) }
   } catch {
-    return undefined
+    return {}
   }
 }
 

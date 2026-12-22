@@ -8,6 +8,7 @@ import type {
   EngineQuotaUsage,
   Message,
 } from "@sma1lboy/rove-core/types/engine.ts"
+import type { EngineFailureKind } from "@sma1lboy/rove-core/types/start-failure.ts"
 import { type VendorId, isBuiltinVendor } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { EngineUsageLog } from "../../usage-stats/types.ts"
 import { ACP_PROTOCOL } from "../adapters/acp-local/adapter.ts"
@@ -81,6 +82,9 @@ export interface EngineRegistryEntry {
   readonly icon?: EngineIcon
   readonly defaultCommand: readonly string[]
   readonly installCommand?: string
+  readonly loginCommand?: string
+  readonly updateCommand?: string
+  readonly startFailures?: Partial<Readonly<Record<EngineFailureKind, RegExp>>>
   readonly effortLevels?: readonly string[]
   readonly effortArgv?: (base: readonly string[], level: string) => readonly string[]
   readonly listModels?: () => Promise<readonly EngineModel[]>

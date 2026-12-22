@@ -4,6 +4,7 @@ import { saysQuiet, withoutQuietLine } from "../../bots/quiet.ts"
 import { cardTextStream } from "../../cards/cards.ts"
 import type { createDaemonReporter } from "../hooks/daemon-reporter.ts"
 import type { EngineActivityDetail, EngineActivityKind } from "../hooks/hook-events.ts"
+import { knownFailure } from "../session/start-failure.ts"
 import { followUps } from "./follow-ups.ts"
 import {
   ASK_REPLIED,
@@ -145,7 +146,7 @@ export function createHeadlessHostBridge(ctx: HeadlessHostContext): {
       return
     }
     if (live.get().working || turn.checkin) return
-    live.set({ working: true, error: null, stopped: false })
+    live.set({ working: true, error: null, failure: null, stopped: false })
     io.title(true)
     report("turn-start")
   }
@@ -158,7 +159,7 @@ export function createHeadlessHostBridge(ctx: HeadlessHostContext): {
       if (!turn.checkin) {
         if (!state.working) {
           turn.compactingIdle = true
-          live.set({ working: true, compacting: true, ...idleTool, error: null })
+          live.set({ working: true, compacting: true, ...idleTool, error: null, failure: null })
           io.title(true)
           report("turn-start")
         } else {
@@ -273,7 +274,8 @@ function buildHostCallbacks(
       io.fresh()
       if (turn.interrupted) io.note("Interrupted.")
       else if (error) io.say(`\x1b[31m${error}\x1b[0m\n`)
-      live.set({ ...idleTurn, error: turn.interrupted ? null : (error ?? null) })
+      const said = turn.interrupted ? undefined : error
+      live.set({ ...idleTurn, error: said ?? null, failure: said ? knownFailure(engine, said) : null })
       io.title(false)
       if (!turn.checkin) report(turn.interrupted ? "turn-interrupted" : error ? "turn-failed" : "turn-complete")
       if (!turn.interrupted && !error) turn.accept()

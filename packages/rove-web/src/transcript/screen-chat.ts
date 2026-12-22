@@ -14,6 +14,8 @@ import { createStore, useStore } from "../store.ts"
 import { liveGhosttyScreen } from "../terminal/desktop/desktop-ghostty-pool.ts"
 import { type TermHandle, engineTabId, streamKey } from "../terminal/term-contract.ts"
 import { liveHandle } from "../terminal/term-pool.ts"
+import { liveKey } from "./headless-live.ts"
+import { outbox } from "./outbox-store.ts"
 import type { Entry, ToolLine } from "./transcript-data.ts"
 
 export const CODEX_SHOW = { output: true, edits: true }
@@ -283,7 +285,10 @@ export function useChatReadable(model: AppModel, taskId: string | undefined): bo
   const picked = useStore(model.selection).tabId
   const tab =
     tabs?.find((row) => row.id === picked && row.kind === "engine") ?? tabs?.find((row) => row.kind === "engine")
-  return tab !== undefined && tab.engineAlive !== false && screenChatParser(tab.engineProtocol ?? undefined) !== null
+  const engine = useStore(model.tasks)?.tasks.find((row) => row.id === taskId)?.engine
+  const unsent = useStore(outbox)[liveKey(taskId ?? "", tab?.id ?? "")]
+  if (!tab || (tab.engineAlive === false && !unsent?.length)) return false
+  return screenChatParser(tab.engineProtocol ?? engine?.protocol ?? engine?.id ?? undefined) !== null
 }
 
 export function useEngineTab(model: AppModel, taskId: string): string | undefined {

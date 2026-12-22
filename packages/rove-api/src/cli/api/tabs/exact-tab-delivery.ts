@@ -1,8 +1,10 @@
 import type { PsSnapshot } from "@sma1lboy/rove-core/engine/session/foreground.ts"
-import { awaitEngineProcess, hostedSessionFailureLine } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
+import { awaitEngineProcess, hostedStartFailure } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { enginePresence } from "@sma1lboy/rove-core/engine/session/session-engine-presence.ts"
 import type { EngineSessionLaunch } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
+import { startFailureText } from "@sma1lboy/rove-core/engine/session/start-failure.ts"
 import { readPersistedTerminalDefaultColors } from "@sma1lboy/rove-core/theme/terminal-colors.ts"
+import { DEFAULT_TASK_VENDOR } from "@sma1lboy/rove-core/types/task.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
 import { openAdmittedEngine } from "../add/engine-admission.ts"
@@ -27,12 +29,14 @@ export async function deliverToExactTab(
   opts?: {
     readonly maxLiveEngines?: number
     readonly engineBin?: string
+    readonly vendor?: () => Promise<VendorId | undefined>
     readonly snapshot?: PsSnapshot
     readonly respawn?: () => EngineSessionLaunch | null | Promise<EngineSessionLaunch | null>
     readonly respawnOnlyEvicted?: boolean
   },
 ): Promise<DeliveredPrompt> {
   const key = `${taskId}::${tabId}`
+  const tabVendor = async () => (await opts?.vendor?.()) ?? DEFAULT_TASK_VENDOR
   const { sessions = [] } = await rpc.request<{ sessions?: PtySessionInfo[] }>("pty.list", {})
   const session = sessions.find((s) => s.key === key)
   if (!session?.alive) {
@@ -77,7 +81,8 @@ export async function deliverToExactTab(
           respawned: true,
           engineReady: false,
           delivered: false,
-          reason: (await hostedSessionFailureLine(rpc, key)) ?? ENGINE_NOT_OBSERVED_REASON,
+          reason: ENGINE_NOT_OBSERVED_REASON,
+          ...(await hostedStartFailure(rpc, key, await tabVendor(), session.totalBytes ?? 0)),
         }
       }
       return await deliverRespawned(rpc, key, prompt, enginePid.vendor)
@@ -94,10 +99,14 @@ export async function deliverToExactTab(
   if (presence.kind !== "engine") {
     const waited = await deliverOnceInitDone(rpc, key, opts?.engineBin, cwd, prompt, opts?.snapshot)
     if (waited) return waited
+    const { failure } = await hostedStartFailure(rpc, key, await tabVendor())
     throw new ApiError(
-      `tab ${tabId} on task ${taskId} has no live engine process — it is a plain shell right now`,
+      failure
+        ? startFailureText(failure)
+        : `tab ${tabId} on task ${taskId} has no live engine process — it is a plain shell right now`,
       "ENGINE_NOT_RUNNING",
       {
+        ...(failure ? { taskId, tabId, failure } : {}),
         hint: "start a new conversation for this prompt with `add --no-worktree`, or pick an engine tab from pty-list",
         nextCommandArgs: ["api", "pty-list"],
       },

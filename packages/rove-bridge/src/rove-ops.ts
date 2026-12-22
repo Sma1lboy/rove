@@ -6,6 +6,7 @@ import type { TurnRef } from "@sma1lboy/rove-client/worktree/turn-diff.ts"
 import { sessionProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { type EngineStatus, detectEngineStatus } from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
+import { engineStartFailure } from "@sma1lboy/rove-core/engine/session/start-failure.ts"
 import { MUTED_TASKS_KEY, mutedTaskIds } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 import { isUnlistedCheckout } from "@sma1lboy/rove-core/lib/pure/worktree-only.ts"
 import { getSavedRepos } from "@sma1lboy/rove-core/state/repos/repos.ts"
@@ -14,6 +15,7 @@ import type { WireSplitNode } from "@sma1lboy/rove-core/tabs/split-wire.ts"
 import type { TaskTabRow } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { conversationTitle } from "@sma1lboy/rove-core/tabs/terminal-tab-split.ts"
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
+import type { EngineStartFailure } from "@sma1lboy/rove-core/types/start-failure.ts"
 import { DEFAULT_TASK_VENDOR } from "@sma1lboy/rove-core/types/task.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
@@ -86,7 +88,11 @@ export interface RoveOps {
   dismissAttention(taskId: string, tabId?: string, deliveryId?: string): Promise<void>
 }
 
-export function tabRows(rows: readonly TaskTabRow[], statuses?: RowStatuses[string]["tabs"]): TabRow[] {
+export function tabRows(
+  rows: readonly TaskTabRow[],
+  statuses?: RowStatuses[string]["tabs"],
+  taskVendor?: string,
+): TabRow[] {
   const nameOf = (vendor: string | null): string | null => (vendor ? engineDisplayName(vendor as VendorId) : null)
   return rows.map((t) => ({
     id: t.id,
@@ -112,11 +118,17 @@ export function tabRows(rows: readonly TaskTabRow[], statuses?: RowStatuses[stri
         : null,
     alive: t.alive,
     engineAlive: t.engineAlive,
-    ...(t.exit ? { exit: { code: t.exit.code, signal: t.exit.signal } } : {}),
+    ...(t.exit ? { exit: { code: t.exit.code, signal: t.exit.signal, ...exitFailure(t, taskVendor) } } : {}),
     ...(t.split ? { split: { activeLeafId: t.split.activeLeafId, root: splitView(t.split.root, nameOf) } } : {}),
     ...(t.viewOf ? { viewOf: t.viewOf } : {}),
     ...(statuses?.[t.id] ? { status: statuses[t.id] } : {}),
   }))
+}
+
+function exitFailure(tab: TaskTabRow, taskVendor?: string): { readonly failure?: EngineStartFailure } {
+  if (tab.kind !== "engine" || !tab.exit?.code) return {}
+  const vendor = (tab.exit.vendor ?? tab.vendor ?? tab.liveVendor ?? taskVendor ?? DEFAULT_TASK_VENDOR) as VendorId
+  return { failure: engineStartFailure(vendor, tab.exit.code, tab.exit.tail) }
 }
 
 function splitView(node: WireSplitNode, nameOf: (vendor: string | null) => string | null): SplitNodeView {
@@ -208,8 +220,10 @@ async function readTabsBatch(
     Promise.all(
       remoteIds.map(async (id): Promise<[string, TabRow[]] | null> => {
         try {
-          const res = await api.verb<{ tabs?: readonly TaskTabRow[] }>("get-task", [flag("task-id", id)])
-          return [id, tabRows(res.tabs ?? [], signals?.rowStatus?.()?.[id]?.tabs)]
+          const res = await api.verb<{ task?: { vendor?: string }; tabs?: readonly TaskTabRow[] }>("get-task", [
+            flag("task-id", id),
+          ])
+          return [id, tabRows(res.tabs ?? [], signals?.rowStatus?.()?.[id]?.tabs, res.task?.vendor)]
         } catch {
           return null
         }
@@ -328,8 +342,10 @@ export function createRoveOps(
         const rows = batch[taskId]
         if (rows) return rows
       }
-      const res = await api.verb<{ tabs?: readonly TaskTabRow[] }>("get-task", [flag("task-id", taskId)])
-      return tabRows(res.tabs ?? [], signals?.rowStatus?.()?.[taskId]?.tabs)
+      const res = await api.verb<{ task?: { vendor?: string }; tabs?: readonly TaskTabRow[] }>("get-task", [
+        flag("task-id", taskId),
+      ])
+      return tabRows(res.tabs ?? [], signals?.rowStatus?.()?.[taskId]?.tabs, res.task?.vendor)
     },
 
     tabsBatch: (taskIds) => readTabsBatch(client, api, signals, taskIds),

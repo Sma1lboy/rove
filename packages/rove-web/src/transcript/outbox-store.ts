@@ -5,6 +5,7 @@ import { worktreeGone } from "../lib/optimistic.ts"
 import type { AppModel } from "../model.ts"
 import { createStore, useSelector } from "../store.ts"
 import { draftKey, getDraft, setDraft } from "../terminal/composer/term-drafts.ts"
+import { startFailureOf } from "../terminal/failure/engine-failure.tsx"
 import { toast } from "../ui.ts"
 import { liveKey } from "./headless-live.ts"
 import type { Entry } from "./transcript-data.ts"
@@ -165,7 +166,7 @@ function wakeSession(model: AppModel, taskId: string, tabId: string): Promise<vo
       if (archived) await model.act("task.archive", { taskId, archived: false })
       if (gone) await model.client.request("task.ensureWorktree", { taskId })
     }
-    await model.client.request("term.revive", { taskId, tabId })
+    await model.client.request("term.revive", { taskId, tabId, restartExited: true })
     const until = Date.now() + ENGINE_UP_MS
     while (true) {
       await model.refreshTabsNow(taskId)
@@ -204,12 +205,14 @@ export async function deliver(
     ...items.filter((item) => item.id !== id),
     { id, text: prompt, ...(waits ? { waits } : {}), ...(hold ? { hold } : {}), ...(wake ? { wakes: true } : {}) },
   ])
-  const fail = (failed: string) => {
-    if (!wake) return edit(key, (items) => items.map((item) => (item.id === id ? { ...item, failed } : item)))
+  const fail = (failed: string, notStarted = false) => {
+    if (notStarted) asleep.add(key)
+    else if (!wake) return edit(key, (items) => items.map((item) => (item.id === id ? { ...item, failed } : item)))
     edit(key, (items) => items.filter((item) => item.id !== id))
     const draft = draftKey(taskId, tabId)
     setDraft(draft, [getDraft(draft).trimEnd(), prompt].filter(Boolean).join("\n"))
-    toast(failed, "error")
+    if (notStarted) void model.refreshTabsNow(taskId)
+    else toast(failed, "error")
   }
   try {
     const bot = isBot(model.tasks.get()?.tasks.find((row) => row.id === taskId))
@@ -244,7 +247,7 @@ export async function deliver(
       edit(key, (items) => items.map((item) => (item.id === id ? { ...item, cleared: true } : item)))
     return res
   } catch (err) {
-    fail(sendError(err))
+    fail(sendError(err), startFailureOf(err) !== undefined)
     throw err
   } finally {
     pending.delete(id)

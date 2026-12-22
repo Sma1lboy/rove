@@ -133,7 +133,7 @@ describe("deliverHostedPrompt", () => {
       { snapshot: psWith("/bin/zsh") },
     )
     expect(result).toMatchObject({ started: true, engineReady: false, delivered: false })
-    expect(result.reason).toContain("Engine exited (code 127)")
+    expect(result.failure).toEqual({ cause: "unknown", engine: "Claude" })
   })
 
   it("delivers once when another caller wins the create race", async () => {

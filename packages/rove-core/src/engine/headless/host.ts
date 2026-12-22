@@ -104,6 +104,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
   }
   const modes = entry.headless.modes
   setRoveEnv("HEADLESS", "1")
+  process.removeAllListeners("warning").on("warning", () => {})
   const name = entry.displayName
   const cwd = process.cwd()
   const { livePath, controlPath, modePath, modeHome, group } = resolveHostPaths(cwd)

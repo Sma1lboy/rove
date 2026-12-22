@@ -12,7 +12,7 @@ import {
   ensureHostedEngine,
   ensureHostedSessionHost,
   findHostedEngineKey,
-  hostedSessionFailureLine,
+  hostedStartFailure,
   hostedTaskKeys,
   killHostedSessions,
   listHostedSessions,
@@ -34,7 +34,7 @@ import {
   publishCliTabSnapshot,
   readDaemonTabs,
 } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
-import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
+import { DEFAULT_TASK_VENDOR, type VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc.ts"
 import type { AutomationEnvPolicy } from "@sma1lboy/rove-daemon/daemon/automations/automation-env.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
@@ -148,7 +148,16 @@ export async function startTaskSessionWithPromptAdapter(
         const error = "NOT_DELIVERED: tab-1 was already open and the prompt could not be pasted into its engine"
         return { started: false, error, key: launch.key }
       }
-      return { started: false, error: await startFailureReason(host.rpc, launch.key), key: launch.key }
+      return {
+        started: false,
+        error: await startFailureReason(
+          host.rpc,
+          launch.key,
+          task.vendor ?? DEFAULT_TASK_VENDOR,
+          (opened.respawned && opened.offset) || 0,
+        ),
+        key: launch.key,
+      }
     }
     if (resumeArgv) {
       const resumed = await start(resumeArgv, options.resumedPrompt ?? prompt)
@@ -167,10 +176,16 @@ export async function startTaskSessionWithPromptAdapter(
   }
 }
 
-async function startFailureReason(rpc: Parameters<typeof hostedSessionFailureLine>[0], key: string): Promise<string> {
-  const tail = await hostedSessionFailureLine(rpc, key)
+async function startFailureReason(
+  rpc: Parameters<typeof hostedStartFailure>[0],
+  key: string,
+  vendor: VendorId,
+  launchedAt: number,
+): Promise<string> {
+  const { reason, failure } = await hostedStartFailure(rpc, key, vendor, launchedAt)
+  if (failure && reason) return reason
   const base = "engine process never started"
-  return tail ? `${base}; last session output: ${tail}` : base
+  return reason ? `${base}; last session output: ${reason}` : base
 }
 
 function taskEngineLaunch(

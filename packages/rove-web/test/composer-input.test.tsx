@@ -186,6 +186,7 @@ describe("a draft survives leaving", () => {
     kept.set(`rove.web.attach.${draftKey("T1", "tab-1")}`, JSON.stringify([shot]))
     const model = {
       tasks: createStore({ tasks: [{ id: "T1" }, { id: "T2" }], gates: [] }),
+      tabs: createStore({}),
       client: { on: () => () => {}, request: async () => ({}) },
     } as unknown as AppModel
     const chat = (taskId: string) =>

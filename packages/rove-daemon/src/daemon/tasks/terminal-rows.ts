@@ -23,7 +23,7 @@ function breakRowsOnCursorMotion(raw: string): string {
 }
 
 export function terminalRows(raw: string, maxLineChars?: number): string[] {
-  const plain = stripTerminalControls(breakRowsOnCursorMotion(raw)).replace(/\r\n/g, "\n")
+  const plain = stripTerminalControls(breakRowsOnCursorMotion(raw)).replace(/\r+\n/g, "\n")
   return plain.split("\n").map((line) => {
     const overwritten = line.split("\r").pop() ?? ""
     return maxLineChars === undefined ? overwritten : overwritten.slice(0, maxLineChars)

@@ -1,5 +1,6 @@
 import { type DaemonRpc, resolveActiveTaskId } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { roveApiInvocation } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
+import { startFailureText } from "@sma1lboy/rove-core/engine/session/start-failure.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
@@ -320,7 +321,12 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
     const mayLand = promptMayHaveLanded(delivered)
     if (mayLand) rollback.undo = undefined
     await settle(mayLand, mayLand ? delivered.session : undefined)
-    throw new ApiError(`prompt was not confirmed in ${taskId}'s engine (paste did not land)`, "NOT_DELIVERED")
+    const { failure } = delivered
+    throw new ApiError(
+      failure ? startFailureText(failure) : `prompt was not confirmed in ${taskId}'s engine (paste did not land)`,
+      "NOT_DELIVERED",
+      failure ? { taskId, failure } : undefined,
+    )
   }
   await settle(true, delivered.session)
   if (owed) await markGateAnswersDelivered(daemon, owed.gateIds)

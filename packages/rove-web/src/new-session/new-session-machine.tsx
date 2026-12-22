@@ -2,7 +2,7 @@ import { isDiskFull } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { EMPTY_NOTE } from "@sma1lboy/rove-ui/popover-recipes.ts"
-import { useEffect, useState } from "react"
+import { type ReactNode, useEffect, useState } from "react"
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { t, tuiCopy, useLocale } from "../i18n/index.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
@@ -417,10 +417,12 @@ export async function spawnInSandbox(
 export function ComposerNote(props: {
   progress: string | null
   error: string | null
+  failure?: ReactNode
   busy: boolean
   onRetry: (() => void) | undefined
 }) {
   const { progress, error } = props
+  if (props.failure && !progress) return <div className={NOTE}>{props.failure}</div>
   if (!progress && !error) return null
   return (
     <div className={NOTE}>

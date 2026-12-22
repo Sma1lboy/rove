@@ -296,7 +296,9 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
           </div>
         )}
       </div>
-      {props.composer && <TermComposer model={props.model} taskId={taskId} tabId={tabId} />}
+      {props.composer && (
+        <TermComposer model={props.model} taskId={taskId} tabId={tabId} stranded={!!props.engineExit} />
+      )}
     </div>
   )
 }

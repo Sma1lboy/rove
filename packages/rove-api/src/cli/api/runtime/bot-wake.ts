@@ -17,7 +17,8 @@ export async function wakeExitedBot(
   if (task.connector !== BOT_CONNECTOR || task.archived || !cwd) return false
   const { tabs } = await runtime.taskTabs(task.id, taskEngineArgv(task), await ptyScopeOf(daemon, task))
   const row = tabs.find((t) => t.id === tab && t.kind === "engine")
-  if (!row || (row.alive && row.engineAlive !== false)) return false
+  const lostRow = !row && tabs.length === 0 && tab === "tab-1"
+  if (!lostRow && (!row || (row.alive && row.engineAlive !== false))) return false
   await runtime.reviveTab(daemon, promptTargetOf(task, { worktreePath: cwd }), tab, cwd, {
     replaceExited: true,
     awaitEngine: true,

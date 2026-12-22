@@ -21,6 +21,7 @@ import { readClipboardFiles as clipboardFiles, copyGhosttyText as copyText } fro
 import { DesktopGhosttyTerminal } from "./desktop/desktop-ghostty-terminal.tsx"
 import { useNativeGhosttyEnabled } from "./desktop/desktop-terminal.ts"
 import { MacTerminal } from "./desktop/mac-terminal.tsx"
+import { startFailureOf } from "./failure/engine-failure.tsx"
 import { type Notice, SCROLL_PAGE_LINES, type TermHandle, streamKey } from "./term-contract.ts"
 import { focusedTerm, registerTerm, termFor } from "./term-control.ts"
 import { dropFiles } from "./term-drop.ts"
@@ -242,7 +243,9 @@ function WebTerminal(props: TerminalViewProps) {
       setAnswered(props.engineExit?.since ?? null)
       setRevive({ busy: false, error: null })
     } catch (err) {
-      setRevive({ busy: false, error: err instanceof Error ? err.message : String(err) })
+      const known = startFailureOf(err) !== undefined
+      if (known) await Promise.all([mounted.reattach(), props.model.refreshTabsNow(taskId)]).catch(() => {})
+      setRevive({ busy: false, error: known ? null : err instanceof Error ? err.message : String(err) })
     } finally {
       reopening.current = false
     }
@@ -329,6 +332,7 @@ function WebTerminal(props: TerminalViewProps) {
           taskId={taskId}
           tabId={tabId}
           terminal={notice.kind === "none" && !props.engineExit ? handle : null}
+          stranded={!!props.engineExit}
         />
       )}
       {handle && <TermKeyRow to={handle} atMenu={atMenu} />}

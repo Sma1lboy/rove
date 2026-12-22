@@ -284,7 +284,8 @@ export class AttentionInboxStore {
   async update(key: string, at: number, action: InboxAction): Promise<AttentionInboxItem | null> {
     return this.enqueue(async () => {
       const item = this.items.get(key)
-      if (!item || item.at !== at || item.state === "decision_needed") return null
+      if (!item || item.state === "decision_needed") return null
+      if (item.at !== at && action !== "resumeFailed") return null
       if (action === "resume" || action === "resumeFailed") return await this.claimResume(key, item, action)
       const later = action === "read" ? item.later : action === "later"
       if (action !== "handle" && !item.unread && !!later === !!item.later) return null

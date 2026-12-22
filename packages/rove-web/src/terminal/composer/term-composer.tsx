@@ -45,6 +45,7 @@ import { CtrlDictation, focusedComposer } from "../../voice/ctrl-dictation.tsx"
 import { DictationButton, useVoiceHosted } from "../../voice/dictation-button.tsx"
 import { type Heard, afterTake, learnFromSend } from "../../voice/learn.ts"
 import { voiceTouch } from "../../voice/this-browser.ts"
+import { startFailureOf } from "../failure/engine-failure.tsx"
 import { type TermHandle, streamKey } from "../term-contract.ts"
 import { composing } from "./ime.ts"
 import { InterruptedNotice } from "./interrupted-notice.tsx"
@@ -61,6 +62,7 @@ export function TermComposer({
   chat = false,
   lead = false,
   terminal,
+  stranded = false,
 }: {
   model: AppModel
   taskId: string
@@ -70,6 +72,7 @@ export function TermComposer({
   chat?: boolean
   lead?: boolean
   terminal?: TermHandle | null
+  stranded?: boolean
 }) {
   const payload = useStore(model.tasks)
   const task = selectedRow(payload, taskId)
@@ -122,6 +125,9 @@ export function TermComposer({
   const hosted = useVoiceHosted(model.client)
   const activeComposer = useStore(focusedComposer)
   const [typing, setTyping] = useState(false)
+  const [rescued, setRescued] = useState(false)
+  if (!rescued && stranded && text.trim() !== "") setRescued(true)
+  if (rescued && text === "" && activeComposer !== key) setRescued(false)
   const prompt = usePromptField({ onChange: (next) => setDraft(key, next), onEnter: () => void send() })
   const heard = useRef<Heard | null>(null)
   const sent = useRef("")
@@ -207,7 +213,8 @@ export function TermComposer({
       heard.current = null
       return true
     } catch (err) {
-      if (!released) toast(sendError(err), "error")
+      if (startFailureOf(err)) void model.refreshTabsNow(taskId)
+      else if (!released) toast(sendError(err), "error")
       return chat && released
     } finally {
       if (!released) {
@@ -366,6 +373,7 @@ export function TermComposer({
           />
         ) : undefined
       }
+      always={rescued}
       faint={faint}
       composerKey={key}
       fieldRef={field}
@@ -423,7 +431,7 @@ export function TermComposer({
   return (
     <>
       {ctrl}
-      <InterruptedNotice model={model} taskId={taskId} tabId={tabId} />
+      <InterruptedNotice model={model} taskId={taskId} tabId={tabId} chat={chat} />
       {chat && isBot(task) ? (
         <ComposerAsks key={taskId} model={model} gates={gates} className={GATE_STACK} />
       ) : (

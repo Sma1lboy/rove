@@ -2,6 +2,7 @@ import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
 import type { CheckoutUsage } from "@sma1lboy/rove-core/orchestrator/worktree/disk-usage.ts"
 import type { TaskTabRow } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
+import type { EngineStartFailure } from "@sma1lboy/rove-core/types/start-failure.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { AliasTask, PtyScope, TeardownScope } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
 import {
@@ -164,6 +165,7 @@ export interface DeliveredPrompt {
   readonly frozenTabs?: readonly RestoredTabRef[]
   readonly respawned?: true
   readonly reason?: string
+  readonly failure?: EngineStartFailure
 }
 
 export function promptMayHaveLanded(delivered: DeliveredPrompt): boolean {

@@ -1,5 +1,6 @@
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
+import type { EngineStartFailure } from "@sma1lboy/rove-core/types/start-failure.ts"
 import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env.ts"
 import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import { withoutMemoryCitations } from "../adapters/codex-local/citation.ts"
@@ -55,6 +56,7 @@ export interface HeadlessLive {
   readonly modelError?: string | null
   readonly compactWindow?: number | null
   readonly error?: string | null
+  readonly failure?: EngineStartFailure | null
 }
 
 export type HeadlessControl =

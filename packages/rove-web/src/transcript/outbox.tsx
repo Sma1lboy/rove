@@ -54,6 +54,7 @@ export function Outbox({
   tabId,
   entries,
   idle,
+  dead,
   refresh,
   ask,
 }: {
@@ -62,6 +63,7 @@ export function Outbox({
   tabId: string
   entries: readonly Entry[]
   idle?: boolean
+  dead?: boolean
   refresh?: () => Promise<void>
   ask?: string
 }) {
@@ -77,23 +79,27 @@ export function Outbox({
     if (done.length > 0) edit(key, (old) => old.filter((item) => !done.includes(item)))
   }, [done, entries, key])
   useEffect(() => {
-    const stuck = idle ? (all ?? []).filter((item) => item.waits && !item.hold && item.failed === undefined) : []
+    const stuck =
+      idle || dead ? (all ?? []).filter((item) => item.waits && !item.hold && item.failed === undefined) : []
     if (stuck.length === 0) return
     let cancelled = false
-    const timer = window.setTimeout(async () => {
-      await Promise.allSettled(stuck.map((item) => pending.get(item.id)))
-      if (cancelled) return
-      await refresh?.()
-      if (!cancelled)
-        edit(key, (old) =>
-          old.map((item) => (stuck.includes(item) ? { ...item, failed: { unconfirmed: true } } : item)),
-        )
-    }, STUCK_MS)
+    const timer = window.setTimeout(
+      async () => {
+        await Promise.allSettled(stuck.map((item) => pending.get(item.id)))
+        if (cancelled) return
+        await refresh?.()
+        if (!cancelled)
+          edit(key, (old) =>
+            old.map((item) => (stuck.includes(item) ? { ...item, failed: { unconfirmed: true } } : item)),
+          )
+      },
+      dead ? 0 : STUCK_MS,
+    )
     return () => {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [idle, all, key, refresh])
+  }, [idle, dead, all, key, refresh])
   const items = (all ?? []).filter(
     (item) => !done.includes(item) && ((!item.hold && (!item.waits || item.sending)) || item.failed !== undefined),
   )

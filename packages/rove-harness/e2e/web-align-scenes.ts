@@ -41,6 +41,7 @@ const ALL: readonly Scene[] = [
   { name: "session-setup", steps: ["Prepare payment retries"] },
   { name: "session-opening", steps: ["Add retry backoff"] },
   { name: "session-terminal", steps: ["Add pagination to invoices"] },
+  { name: "session-engine-failed", steps: ["open:T-NIGHTLY"] },
   { name: "session-interrupted", steps: ["Fix layout shift on the pricing page"] },
   {
     name: "session-chat",

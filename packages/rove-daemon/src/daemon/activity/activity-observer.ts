@@ -2,6 +2,7 @@ import { isGroupTab } from "../tasks/group-tab.ts"
 import type { ProgramStatusEvent } from "./program-status-event"
 
 import { logDaemonInfo } from "../infra/crash-log.ts"
+import { isProcessAlive } from "../infra/paths.ts"
 import type { DaemonActivityRegistry } from "./activity-registry.ts"
 
 export const DEFAULT_OBSERVER_POLL_MS = 10_000
@@ -192,7 +193,12 @@ async function walkForegroundEngines(
   effects: Array<void | Promise<void>>,
 ): Promise<boolean> {
   const toWalk = live.filter(
-    (t) => walkTick || newborn.has(t.key) || t.vendor === undefined || (t.vendor === null && t.lastActivityAt === now),
+    (t) =>
+      walkTick ||
+      newborn.has(t.key) ||
+      t.vendor === undefined ||
+      (t.vendor === null && t.lastActivityAt === now) ||
+      (typeof t.vendor === "string" && t.enginePid !== null && !isProcessAlive(t.enginePid)),
   )
   if (toWalk.length === 0) return true
   const pidByKey = new Map<string, number>()

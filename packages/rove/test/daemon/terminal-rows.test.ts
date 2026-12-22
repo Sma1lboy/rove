@@ -24,6 +24,14 @@ describe("terminalRows", () => {
     expect(rows.some((l) => l.includes("hit your weekly limit"))).toBe(true)
   })
 
+  it("keeps a line a headless engine ended with an extra carriage return", () => {
+    expect(terminalRows("needs an update.\r\r\nrun claude update\r\n10%\r20%")).toEqual([
+      "needs an update.",
+      "run claude update",
+      "20%",
+    ])
+  })
+
   it("breaks a row on absolute cursor positioning too", () => {
     expect(terminalRows("footer\x1b[44;1Hstatus")).toEqual(["footer", "status"])
   })

@@ -1,3 +1,4 @@
+import type { EngineStartFailure } from "@sma1lboy/rove-core/types/start-failure.ts"
 import type { RowStatus, TabStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 
 export type { RowStatus, TabStatus }
@@ -260,7 +261,11 @@ export interface TabRow {
   readonly conversation: string | null
   readonly alive: boolean | null
   readonly engineAlive: boolean | null
-  readonly exit?: { readonly code: number | null; readonly signal: string | null }
+  readonly exit?: {
+    readonly code: number | null
+    readonly signal: string | null
+    readonly failure?: EngineStartFailure
+  }
   readonly split?: SplitView
   readonly viewOf?: string
   readonly status?: TabStatus

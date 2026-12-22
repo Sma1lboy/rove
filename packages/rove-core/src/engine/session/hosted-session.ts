@@ -84,7 +84,7 @@ export {
 } from "./hosted-session-host.ts"
 export {
   awaitEngineProcess,
-  hostedSessionFailureLine,
+  hostedStartFailure,
   type PasteFirstMessageOptions,
   pastePromptWhenEngineUp,
 } from "./hosted-session-readiness.ts"

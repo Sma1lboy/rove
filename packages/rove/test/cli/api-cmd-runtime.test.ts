@@ -244,7 +244,7 @@ describe("realPromptDeliveryOps (deliverPrompt with the default ops)", () => {
     )
     expect(mocks.deliverHostedPrompt).toHaveBeenCalledWith(
       expect.anything(),
-      { id: "t1", engineBin: "claude", scope: { claimed: ["t1::tab-3"] } },
+      { id: "t1", vendor: "claude", engineBin: "claude", scope: { claimed: ["t1::tab-3"] } },
       "/wt/t1",
       "go",
       expect.objectContaining({ key: "t1::tab-1" }),
