@@ -1,6 +1,6 @@
 import { homedir } from "node:os"
 import { join } from "node:path"
-import { pathRejection, projectRejection } from "@sma1lboy/rove-core/state/project-eligibility.ts"
+import { pathRejection, projectRejection } from "@sma1lboy/rove-core/state/repos/project-eligibility.ts"
 import { describe, expect, it } from "vitest"
 
 const REPO_ROOT = new URL("../..", import.meta.url).pathname.replace(/\/$/, "")

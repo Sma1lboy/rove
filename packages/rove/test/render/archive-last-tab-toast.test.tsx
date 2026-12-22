@@ -10,7 +10,7 @@ import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import {
   ARCHIVE_ON_LAST_TAB_CLOSE_KEY,
   shouldArchiveOnLastTabClose,
-} from "@sma1lboy/rove-core/state/sidebar-archive.ts"
+} from "@sma1lboy/rove-core/state/sidebar/sidebar-archive.ts"
 import { initialShellTabs } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { useEffect, useRef, useState } from "react"

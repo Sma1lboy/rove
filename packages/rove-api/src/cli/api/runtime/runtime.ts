@@ -5,15 +5,15 @@ import { type DaemonRpc, resolveActiveTaskId } from "@sma1lboy/rove-core/client/
 import { launchReposOf, trustExtraRepos } from "@sma1lboy/rove-core/engine/core/multi-repo-launch.ts"
 import { trustEngineWorktree } from "@sma1lboy/rove-core/engine/core/trust-worktree.ts"
 import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
-import { persistedMaxLiveEngines } from "@sma1lboy/rove-core/state/engine-limit.ts"
-import { fetchHeadlessGatewayEnv } from "@sma1lboy/rove-core/state/provider-gateway.ts"
+import { fetchHeadlessGatewayEnv } from "@sma1lboy/rove-core/state/integrations/provider-gateway.ts"
+import { persistedMaxLiveEngines } from "@sma1lboy/rove-core/state/prefs/engine-limit.ts"
 import {
   inspectRepo,
   isGitRepo,
   isRemoteRepoKey,
   isValidBranchName,
   resolveMainRepoRoot,
-} from "@sma1lboy/rove-core/state/repos.ts"
+} from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { type TerminalTab, tabPtyKeyFor } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 
 export { resolveActiveTaskId }
@@ -262,7 +262,9 @@ export const defaultApiRuntime: ApiRuntime = {
   isUsableRepo: async (absPath) => isRemoteRepoKey(absPath) || isGitRepo(absPath),
   isValidBranchName: async (branch) => isValidBranchName(branch),
   defaultVendor: async () => {
-    const { getGlobalDefaultVendor, getLastActiveVendor } = await import("@sma1lboy/rove-core/state/vendor-prefs.ts")
+    const { getGlobalDefaultVendor, getLastActiveVendor } = await import(
+      "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
+    )
     return getLastActiveVendor() ?? getGlobalDefaultVendor()
   },
   readWorktreeChanges: async (worktreePath) =>

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { PROJECT_SIBLING_BASE } from "@sma1lboy/rove-core/state/worktree-base.ts"
+import { PROJECT_SIBLING_BASE } from "@sma1lboy/rove-core/state/repos/worktree-base.ts"
 import { BUNDLED_THEME_JSONS } from "@sma1lboy/rove-core/theme/bundled.ts"
 import { createDevOps } from "../src/ops/machines/dev.ts"
 import { type PrefsDeps, createPrefsOps } from "../src/ops/settings/prefs.ts"

@@ -5,9 +5,9 @@ import {
   type IssueChatPlacement,
   issueChatTaskTitle,
   issueProjectPrompt,
-} from "@sma1lboy/rove-core/state/issue-chat.ts"
-import { addSavedRepo } from "@sma1lboy/rove-core/state/repos.ts"
-import { setLastActiveVendor } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
+} from "@sma1lboy/rove-core/state/issues/issue-chat.ts"
+import { setLastActiveVendor } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
+import { addSavedRepo } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import type { Task, VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import type { Issue } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 import { getDefaultPtyRegistry } from "../../../tui/panes/terminal/registry"

@@ -10,7 +10,7 @@ import {
   TAB_STRIP_MODE_KEY,
   resolveTabStripMode,
   tabStripVisible,
-} from "@sma1lboy/rove-core/state/tab-strip.ts"
+} from "@sma1lboy/rove-core/state/prefs/tab-strip.ts"
 import { tabTitle, visibleNativeStatus } from "@sma1lboy/rove-core/tabs/terminal-tab-split.ts"
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"

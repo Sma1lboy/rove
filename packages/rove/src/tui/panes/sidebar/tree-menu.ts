@@ -1,6 +1,6 @@
 import { BOT_CONNECTOR } from "@sma1lboy/rove-core/bots/store.ts"
 import { rollupPr } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
-import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos.ts"
+import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { workspaceCapabilities } from "@sma1lboy/rove-daemon/workspace.ts"
 import type { TreeRow } from "./tree-core"

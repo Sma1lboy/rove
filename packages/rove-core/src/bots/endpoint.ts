@@ -1,5 +1,5 @@
-import { getPersistedString, setPersistedString } from "../state/repos.ts"
-import { resolveSecret, secretStatus, writeSecret } from "../state/secrets.ts"
+import { resolveSecret, secretStatus, writeSecret } from "../state/integrations/secrets.ts"
+import { getPersistedString, setPersistedString } from "../state/repos/repos.ts"
 
 const URL_KEY = "bots.baseUrl"
 const MODEL_KEY = "bots.model"

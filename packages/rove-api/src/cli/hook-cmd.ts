@@ -3,7 +3,7 @@ import { type EngineSessionRef, activityHookAdapters } from "@sma1lboy/rove-core
 import type { EngineActivityDetail } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
 import { isEngineActivityKind } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
 import { flagValue } from "@sma1lboy/rove-core/lib/pure/argv.ts"
-import { getPersistedString, setPersistedString } from "@sma1lboy/rove-core/state/repos.ts"
+import { getPersistedString, setPersistedString } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
 import { readRoveEnv } from "@sma1lboy/rove-daemon/compat-env.ts"
 import { readModManifest } from "@sma1lboy/rove-daemon/mods/manifest.ts"

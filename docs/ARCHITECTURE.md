@@ -119,7 +119,7 @@ To find the file for one change, use [Where to look](./agents/where-to-look.md).
     that show only once installed (`rove-daemon/src/mods/builtin-mods.ts`):
     page factories that reach Rove only through the host API
     (`test/architecture/bundled-mods.test.ts`). The board logic and copy
-    they share with `rove --web` stay in core (`state/issue-board.ts`, the
+    they share with `rove --web` stay in core (`state/issues/issue-board.ts`, the
     `kanban` / `workItems` catalogs).
 - `packages/rove-core/` — `@sma1lboy/rove-core`, the UI-free core the CLI,
   TUI, bridge and clients share. Not published: the CLI build bundles it. It

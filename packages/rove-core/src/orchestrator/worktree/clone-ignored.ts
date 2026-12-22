@@ -2,7 +2,7 @@ import fs from "node:fs/promises"
 import path from "node:path"
 import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
 import { READ_ONLY_GIT_ENV } from "@sma1lboy/rove-core/lib/node/process/git-env.ts"
-import { DEFAULT_CLONE_DIRS, isCloneIgnoredEnabled, resolveCloneDirs } from "../../state/worktree-clone.ts"
+import { DEFAULT_CLONE_DIRS, isCloneIgnoredEnabled, resolveCloneDirs } from "../../state/repos/worktree-clone.ts"
 
 export interface CloneIgnoredDeps {
   readonly platform: NodeJS.Platform

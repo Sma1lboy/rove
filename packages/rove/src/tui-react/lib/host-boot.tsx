@@ -6,7 +6,7 @@ import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orc
 import { type PersistedUiPrefs, readPersistedUiPrefs } from "@sma1lboy/rove-core/lib/node/persisted-ui-prefs.ts"
 import { profileMark, profileTick, renderProfileOn } from "@sma1lboy/rove-core/lib/node/process/render-profile.ts"
 import { setNarrowBreakpoint } from "@sma1lboy/rove-core/lib/pure/display/narrow-mode.ts"
-import { NARROW_BELOW_KEY } from "@sma1lboy/rove-core/state/narrow-layout.ts"
+import { NARROW_BELOW_KEY } from "@sma1lboy/rove-core/state/prefs/narrow-layout.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { loadUserThemes } from "@sma1lboy/rove-core/theme/loader.ts"
 import { installClientCrashHandlers, setClientLogContext } from "@sma1lboy/rove-daemon/client/client-log.ts"

@@ -9,7 +9,7 @@ import {
   tierBlock,
 } from "@sma1lboy/rove-core/engine/routing/auto-routing.ts"
 import { engineOfferable } from "@sma1lboy/rove-core/engine/routing/engine-health.ts"
-import { secretStatus } from "@sma1lboy/rove-core/state/secrets.ts"
+import { secretStatus } from "@sma1lboy/rove-core/state/integrations/secrets.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import { oneOf } from "../args.ts"
 import { optModel } from "../tasks/tasks-shared.ts"

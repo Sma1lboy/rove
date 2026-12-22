@@ -14,7 +14,7 @@ import {
   DEFAULT_RUNNING_TITLE,
   RUNNING_TITLE_KEY,
   normalizeRunningTitle,
-} from "@sma1lboy/rove-core/state/running-title.ts"
+} from "@sma1lboy/rove-core/state/prefs/running-title.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import type { RowStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 import { memo, useMemo, useState, useSyncExternalStore } from "react"

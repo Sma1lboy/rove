@@ -13,7 +13,7 @@ import {
   type KeybindingsFile,
   readKeybindingsFile,
   resetKeybindingsFileCache,
-} from "@sma1lboy/rove-core/state/keybindings-file.ts"
+} from "@sma1lboy/rove-core/state/prefs/keybindings-file.ts"
 import { BridgeError, str } from "../../transport/protocol.ts"
 import type { Args, OpTable } from "../types.ts"
 

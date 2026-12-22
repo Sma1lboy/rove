@@ -5,7 +5,7 @@ import { type MarketplaceResult, fetchMarketplace } from "@sma1lboy/rove-client/
 import { type ModRowView, readModRows, setModEnabled } from "@sma1lboy/rove-client/lib/mods-core.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { FEEDBACK_KINDS, isFeedbackKind } from "@sma1lboy/rove-core/lib/node/feedback.ts"
-import { updateModRegistry } from "@sma1lboy/rove-core/state/mod-registry.ts"
+import { updateModRegistry } from "@sma1lboy/rove-core/state/integrations/mod-registry.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
 import { isDaemonVersionStale } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import {

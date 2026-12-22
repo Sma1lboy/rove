@@ -3,7 +3,7 @@ import {
   SCROLLBACK_ROWS_MAX,
   SCROLLBACK_ROWS_MIN,
   normalizeScrollbackRows,
-} from "@sma1lboy/rove-core/state/scrollback.ts"
+} from "@sma1lboy/rove-core/state/prefs/scrollback.ts"
 import { describe, expect, it } from "vitest"
 
 describe("normalizeScrollbackRows", () => {

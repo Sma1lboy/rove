@@ -1,6 +1,6 @@
 import { displayEndpoint } from "@sma1lboy/rove-client/settings/model.ts"
 import { readClassifierConfig } from "@sma1lboy/rove-core/engine/routing/auto-routing-classifier.ts"
-import { type SecretSource, secretStatus, writeSecret } from "@sma1lboy/rove-core/state/secrets.ts"
+import { type SecretSource, secretStatus, writeSecret } from "@sma1lboy/rove-core/state/integrations/secrets.ts"
 import type { KVContext } from "../../context/kv"
 import { useT } from "../../i18n"
 import type { DialogContext } from "../../ui/dialog"

@@ -10,11 +10,11 @@ import { repoEnv } from "@sma1lboy/rove-core/engine/core/multi-repo-launch.ts"
 import { getCapabilities } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/history/task-transcript.ts"
 import { linkedWorktree } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
+import { resolvePreferredVendor } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
 import {
   ARCHIVE_ON_LAST_TAB_CLOSE_KEY,
   shouldArchiveOnLastTabClose,
-} from "@sma1lboy/rove-core/state/sidebar-archive.ts"
-import { resolvePreferredVendor } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
+} from "@sma1lboy/rove-core/state/sidebar/sidebar-archive.ts"
 import { engineTabSpawnFor } from "@sma1lboy/rove-core/tabs/terminal-tab-argv.ts"
 import { shellTabInput } from "@sma1lboy/rove-core/tabs/terminal-tab-spawn.ts"
 import type { TabSpawn } from "@sma1lboy/rove-core/tabs/terminal-tab-spawn.ts"

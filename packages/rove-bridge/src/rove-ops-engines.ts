@@ -4,7 +4,7 @@ import { type EngineIcon, engineEntry } from "@sma1lboy/rove-core/engine/core/re
 import { resetAvailableVendorsCache } from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
 import { engineOfferable } from "@sma1lboy/rove-core/engine/routing/engine-health.ts"
 import type { EngineStatus } from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
-import { inEngineOrder } from "@sma1lboy/rove-core/state/repos.ts"
+import { inEngineOrder } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { loadStateFile, nonEmptyStrings } from "@sma1lboy/rove-core/state/store.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { EngineIdentityRow } from "./feeds/task-rows.ts"

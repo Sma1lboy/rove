@@ -1,4 +1,4 @@
-import { pathRejection } from "@sma1lboy/rove-core/state/project-eligibility.ts"
+import { pathRejection } from "@sma1lboy/rove-core/state/repos/project-eligibility.ts"
 import { describe, expect, it } from "vitest"
 
 describe("project admission across path spellings", () => {

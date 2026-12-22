@@ -1,4 +1,4 @@
-import { UPDATE_DELAY_KEY, updateDelayHours } from "@sma1lboy/rove-core/state/update-channel.ts"
+import { UPDATE_DELAY_KEY, updateDelayHours } from "@sma1lboy/rove-core/state/prefs/update-channel.ts"
 import { describe, expect, it } from "vitest"
 
 describe("update.delayHours", () => {

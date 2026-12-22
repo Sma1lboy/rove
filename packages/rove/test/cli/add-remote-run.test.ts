@@ -31,7 +31,7 @@ vi.mock("@sma1lboy/rove-core/exec/keychain.ts", () => ({
   remoteKeychainRef: mocks.remoteKeychainRef,
 }))
 
-import { getRemoteRepos, getSavedRepos } from "@sma1lboy/rove-core/state/repos.ts"
+import { getRemoteRepos, getSavedRepos } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { updateStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { runAddRemote } from "../../src/cli/machine/add-remote.ts"
 

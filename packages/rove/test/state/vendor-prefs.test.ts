@@ -1,8 +1,6 @@
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { setPersistedString } from "@sma1lboy/rove-core/state/repos.ts"
-import { patchStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import {
   getGlobalDefaultVendor,
   getLastActiveVendor,
@@ -11,7 +9,9 @@ import {
   setGlobalDefaultVendor,
   setLastActiveVendor,
   setLastEnginePick,
-} from "@sma1lboy/rove-core/state/vendor-prefs.ts"
+} from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
+import { setPersistedString } from "@sma1lboy/rove-core/state/repos/repos.ts"
+import { patchStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 
 let tmpHome: string

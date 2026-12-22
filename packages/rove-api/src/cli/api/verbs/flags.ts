@@ -4,7 +4,7 @@ import { knownRegisteredEngineIds } from "@sma1lboy/rove-core/engine/routing/mod
 import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
 import { parseBoolLiteral } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
-import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/remote-repos.ts"
+import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos/remote-repos.ts"
 import { ALL_VENDORS, type VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import {
   type ApiCaller,

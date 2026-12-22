@@ -3,7 +3,7 @@ import {
   TAB_STRIP_MODES,
   resolveTabStripMode,
   tabStripVisible,
-} from "@sma1lboy/rove-core/state/tab-strip.ts"
+} from "@sma1lboy/rove-core/state/prefs/tab-strip.ts"
 import { describe, expect, it } from "vitest"
 
 describe("the default mode", () => {

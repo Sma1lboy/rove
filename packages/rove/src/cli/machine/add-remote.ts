@@ -10,7 +10,7 @@ import { promptHidden } from "@sma1lboy/rove-core/lib/node/process/prompt-hidden
 import { hasHelpFlag, matchFlagValue, parseStrictInt } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
-import { addRemoteRepo, isRemoteProjectsEnabled } from "@sma1lboy/rove-core/state/repos.ts"
+import { addRemoteRepo, isRemoteProjectsEnabled } from "@sma1lboy/rove-core/state/repos/repos.ts"
 
 const CLI_NAME = ROVE_PRODUCT_NAME
 

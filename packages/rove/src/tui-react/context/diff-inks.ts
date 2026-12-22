@@ -1,4 +1,4 @@
-import { COLORBLIND_KEY, DEFAULT_COLORBLIND, normalizeColorblind } from "@sma1lboy/rove-core/state/colorblind.ts"
+import { COLORBLIND_KEY, DEFAULT_COLORBLIND, normalizeColorblind } from "@sma1lboy/rove-core/state/prefs/colorblind.ts"
 import { useMemo } from "react"
 import { type DiffInks, diffInks } from "../../tui/context/theme-core"
 import { useOptionalKV } from "./kv"

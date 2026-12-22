@@ -1,5 +1,5 @@
 import { ApiError } from "../lib/pure/api-error.ts"
-import type { RemoteAuthConfig } from "../state/remote-repos.ts"
+import type { RemoteAuthConfig } from "../state/repos/remote-repos.ts"
 import { type StateSnapshot, loadStateFile, updateStateFile } from "../state/store.ts"
 
 const LOCAL_MACHINE_ID = "local"

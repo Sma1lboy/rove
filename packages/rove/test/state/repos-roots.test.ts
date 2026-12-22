@@ -12,7 +12,7 @@ import {
   resolveRepoRoot,
   statePath,
   storedRepos,
-} from "@sma1lboy/rove-core/state/repos.ts"
+} from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 
 let tmpHome: string

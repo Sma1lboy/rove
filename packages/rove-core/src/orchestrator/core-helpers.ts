@@ -1,4 +1,4 @@
-import { getRemoteRepoConfig, isRemoteRepoKey, resolveRepoRoot } from "@sma1lboy/rove-core/state/repos.ts"
+import { getRemoteRepoConfig, isRemoteRepoKey, resolveRepoRoot } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { canonicalize } from "./worktree/paths.ts"
 
 export const canonPath = canonicalize

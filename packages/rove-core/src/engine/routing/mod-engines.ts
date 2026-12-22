@@ -1,5 +1,5 @@
 import { bypassFlag } from "@sma1lboy/rove-core/lib/pure/argv.ts"
-import { getCustomEngineIds } from "@sma1lboy/rove-core/state/repos.ts"
+import { getCustomEngineIds } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { type ModEngine, readModManifest } from "@sma1lboy/rove-daemon/mods/manifest.ts"
 import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry.ts"
 import { ACP_PROTOCOL } from "../adapters/acp-local/adapter.ts"

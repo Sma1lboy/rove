@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 import { TextAttributes } from "@opentui/core"
 import type { TaskGroup } from "@sma1lboy/rove-core/lib/node/task-group.ts"
-import type { BoardColumnKey, IssueBoardColumn } from "@sma1lboy/rove-core/state/issue-board.ts"
+import type { BoardColumnKey, IssueBoardColumn } from "@sma1lboy/rove-core/state/issues/issue-board.ts"
 import type { Issue } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 import type { ReactNode } from "react"
 import type { CursorFollow } from "../../tui-react/lib/use-cursor-follow"

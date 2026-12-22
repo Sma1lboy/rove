@@ -1,6 +1,6 @@
 import { lstatSync, readdirSync, realpathSync } from "node:fs"
 import { join } from "node:path"
-import { isGitRepo, resolveRepoRoot } from "@sma1lboy/rove-core/state/repos.ts"
+import { isGitRepo, resolveRepoRoot } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { pathWithin, samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
 
 export interface LinkedRepo {

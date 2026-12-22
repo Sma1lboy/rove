@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest"
 
-vi.mock("@sma1lboy/rove-core/state/repos.ts", () => ({
+vi.mock("@sma1lboy/rove-core/state/repos/repos.ts", () => ({
   getSavedRepos: () => ["/repo"],
   addSavedRepo: (p: string) => mockAddSavedRepo(p),
   resolveMainRepoRoot: (p: string) => mockMainRoot(p),

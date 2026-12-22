@@ -8,7 +8,7 @@ import { type EngineStatus, detectEngineStatus } from "@sma1lboy/rove-core/engin
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { MUTED_TASKS_KEY, mutedTaskIds } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 import { isUnlistedCheckout } from "@sma1lboy/rove-core/lib/pure/worktree-only.ts"
-import { getSavedRepos } from "@sma1lboy/rove-core/state/repos.ts"
+import { getSavedRepos } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import type { WireSplitNode } from "@sma1lboy/rove-core/tabs/split-wire.ts"
 import type { TaskTabRow } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"

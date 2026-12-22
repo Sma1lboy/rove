@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { missingDependenciesCoda } from "@sma1lboy/rove-core/state/repo-init.ts"
+import { missingDependenciesCoda } from "@sma1lboy/rove-core/state/repos/repo-init.ts"
 import { quotaResumeContinuePrompt } from "@sma1lboy/rove-daemon/daemon/quota/quota-resume.ts"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 

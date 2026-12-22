@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process"
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { addSavedRepo } from "@sma1lboy/rove-core/state/repos.ts"
+import { addSavedRepo } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import {
   listUnreadableWorktreesAdapter,

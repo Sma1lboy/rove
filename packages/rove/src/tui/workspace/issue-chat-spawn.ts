@@ -2,7 +2,7 @@ import { withPinnedSessionId } from "@sma1lboy/rove-core/engine/core/engine-pres
 import type { FirstPrompt } from "@sma1lboy/rove-core/engine/session/first-prompt.ts"
 import { interactiveEngineCommand } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 
-import { issueWorktreePrompt } from "@sma1lboy/rove-core/state/issue-chat.ts"
+import { issueWorktreePrompt } from "@sma1lboy/rove-core/state/issues/issue-chat.ts"
 import { engineTabSpawnFor } from "@sma1lboy/rove-core/tabs/terminal-tab-argv.ts"
 import {
   type EngineTab,

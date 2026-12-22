@@ -1,5 +1,5 @@
 import { RGBA } from "@opentui/core"
-import { normalizeRunningTitle } from "@sma1lboy/rove-core/state/running-title.ts"
+import { normalizeRunningTitle } from "@sma1lboy/rove-core/state/prefs/running-title.ts"
 import { describe, expect, it } from "vitest"
 import {
   SHIMMER_CELLS_PER_TICK,

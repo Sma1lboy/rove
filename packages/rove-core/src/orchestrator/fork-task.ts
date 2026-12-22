@@ -1,5 +1,5 @@
 import { gitRepoOf } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
-import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos.ts"
+import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import type { Task, TaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { type CreateDeps, createTaskRow } from "./core-create.ts"
 import type { CreateTaskInput } from "./create-task-input.ts"

@@ -1,4 +1,4 @@
-import { type IssueBoardColumn, moveBoardSelection } from "@sma1lboy/rove-core/state/issue-board.ts"
+import { type IssueBoardColumn, moveBoardSelection } from "@sma1lboy/rove-core/state/issues/issue-board.ts"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"

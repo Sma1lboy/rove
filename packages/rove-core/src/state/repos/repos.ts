@@ -2,11 +2,8 @@ import { execFile, spawnSync } from "node:child_process"
 import { existsSync, realpathSync } from "node:fs"
 import { promisify } from "node:util"
 import { pathIdentity, samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
-import { kvStatePath } from "../env.ts"
-import { recordSpawn } from "../lib/node/process/spawn-profile.ts"
-import { probeGitWorktree } from "./git-root-fs.ts"
-import { type ProjectIntent, type ProjectRejection, projectRejection } from "./project-eligibility.ts"
-import { isRemoteRepoKey, readRemoteRepos } from "./remote-repos.ts"
+import { kvStatePath } from "../../env.ts"
+import { recordSpawn } from "../../lib/node/process/spawn-profile.ts"
 import {
   type StateSnapshot,
   loadStateFile,
@@ -14,7 +11,10 @@ import {
   patchStateFile,
   readSavedRepos,
   updateStateFile,
-} from "./store.ts"
+} from "../store.ts"
+import { probeGitWorktree } from "./git-root-fs.ts"
+import { type ProjectIntent, type ProjectRejection, projectRejection } from "./project-eligibility.ts"
+import { isRemoteRepoKey, readRemoteRepos } from "./remote-repos.ts"
 
 const run = promisify(execFile)
 

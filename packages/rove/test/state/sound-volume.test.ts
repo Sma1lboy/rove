@@ -3,7 +3,7 @@ import {
   SOUND_VOLUME_STEPS,
   nextSoundVolume,
   normalizeSoundVolume,
-} from "@sma1lboy/rove-core/state/sound-volume.ts"
+} from "@sma1lboy/rove-core/state/prefs/sound-volume.ts"
 import { describe, expect, it } from "vitest"
 
 describe("normalizeSoundVolume", () => {

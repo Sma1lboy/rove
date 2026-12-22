@@ -1,4 +1,4 @@
-import { loadStateFile } from "./store"
+import { loadStateFile } from "../store"
 
 export const SOUND_VOLUME_KEY = "notifications.sound.volume"
 

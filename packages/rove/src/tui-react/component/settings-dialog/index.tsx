@@ -23,7 +23,7 @@ import {
 } from "@sma1lboy/rove-core/engine/routing/integration-status.ts"
 import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import { LOCALE_KEY } from "@sma1lboy/rove-core/lib/node/persisted-ui-prefs.ts"
-import { PERMISSION_BYPASS_KEY } from "@sma1lboy/rove-core/state/permission-bypass.ts"
+import { PERMISSION_BYPASS_KEY } from "@sma1lboy/rove-core/state/prefs/permission-bypass.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { KVContext } from "../../context/kv"

@@ -8,10 +8,14 @@ import { isNarrowWidth } from "@sma1lboy/rove-core/lib/pure/display/narrow-mode.
 import { relativeAge } from "@sma1lboy/rove-core/lib/pure/display/relative-time.ts"
 import { truncateEnd } from "@sma1lboy/rove-core/lib/pure/display/truncate.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
-import { applyBoardAttention, buildIssueBoard, moveBoardSelection } from "@sma1lboy/rove-core/state/issue-board.ts"
-import { ISSUE_CHAT_PLACEMENTS, withImagePlaceholders } from "@sma1lboy/rove-core/state/issue-chat.ts"
-import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/remote-repos.ts"
-import { getSavedRepos } from "@sma1lboy/rove-core/state/repos.ts"
+import {
+  applyBoardAttention,
+  buildIssueBoard,
+  moveBoardSelection,
+} from "@sma1lboy/rove-core/state/issues/issue-board.ts"
+import { ISSUE_CHAT_PLACEMENTS, withImagePlaceholders } from "@sma1lboy/rove-core/state/issues/issue-chat.ts"
+import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos/remote-repos.ts"
+import { getSavedRepos } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { ISSUE_STATUSES } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 import { pathIdentity, samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { clampCursor, stripNewlines } from "../../tui/component/new-task-dialog/state"

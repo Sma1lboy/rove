@@ -2,7 +2,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { readAutoRoutingTable } from "@sma1lboy/rove-core/engine/routing/auto-routing.ts"
-import { getPersistedString } from "@sma1lboy/rove-core/state/repos.ts"
+import { getPersistedString } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { migrateRenamedStateKeys } from "../../src/state/state-key-migration.ts"
 

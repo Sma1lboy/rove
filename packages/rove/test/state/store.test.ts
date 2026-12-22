@@ -2,7 +2,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { acquireSync, releaseSync } from "@sma1lboy/rove-core/orchestrator/index/lockfile.ts"
-import { setPersistedString } from "@sma1lboy/rove-core/state/repos.ts"
+import { setPersistedString } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import {
   getPersistedBool,
   loadStateFile,
