@@ -171,7 +171,7 @@ export async function checkAgentEngines(plan: ReadonlyArray<{ id: string }>, ctx
 export async function knownRepo(args: Args, ctx: OpContext, name = "repo"): Promise<string> {
   const repo = absPath(args, name)
   if (taskOpDeps.savedRepos().includes(repo)) return repo
-  const { tasks } = await ctx.api.rpc<{ tasks: ReadonlyArray<{ repo: string }> }>("task.list")
+  const { tasks } = await ctx.api.rpc<{ tasks: ReadonlyArray<{ repo: string }> }>("task.list", { fields: ["repo"] })
   if (!tasks.some((t) => t.repo === repo)) throw new BridgeError("UNKNOWN_REPO", `${repo} is not a known project`)
   return repo
 }

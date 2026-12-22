@@ -1,6 +1,6 @@
 import { ensureBotSession } from "../bots/session.ts"
 import { BOT_CONNECTOR, BOT_QUIET, ROVE_BOT, getBot, listBots } from "../bots/store.ts"
-import type { DaemonRpc } from "../client/daemon-session.ts"
+import { type DaemonRpc, taskRows } from "../client/daemon-session.ts"
 
 type Rpc = Pick<DaemonRpc, "request">
 
@@ -30,9 +30,7 @@ export async function botSession(client: Rpc, botId: string | null | undefined):
 export async function adoptLegacyConnector(client: Rpc, connector: string, heldBy?: string): Promise<string | null> {
   const bots = listBots()
   const tidy = async (): Promise<void> => {
-    const { tasks } = await client.request<{ tasks: { id: string; connector?: string; archived?: boolean }[] }>(
-      "task.list",
-    )
+    const tasks = await taskRows(client, ["id", "connector", "archived"])
     for (const task of tasks) {
       if (task.connector !== connector || task.archived) continue
       if (bots.some((bot) => bot.taskId === task.id))

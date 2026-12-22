@@ -3,6 +3,7 @@ import type { CellPixelSize } from "../contracts/channels-events.ts"
 import { type ChannelName, normalizeChannelFilter } from "../contracts/channels.ts"
 import type { DaemonEventName } from "../contracts/protocol.ts"
 import { logDaemonInfo } from "../infra/crash-log.ts"
+import { type TaskListState, withoutPrompts } from "../tasks/task-delta.ts"
 import type { DaemonEventBus } from "./event-bus.ts"
 import type { DaemonLifetime } from "./lifetime.ts"
 
@@ -10,6 +11,7 @@ export interface SubscribingClient {
   readonly id: number
   subscribed: boolean
   taskDelta?: boolean
+  taskPrompts?: boolean
   holdsLifetime: boolean
   channels: ReadonlySet<ChannelName> | null
   cellPixelSize: CellPixelSize | null
@@ -40,6 +42,7 @@ export function handleSubscribe(
   const wasSubscribed = client.subscribed
   client.subscribed = true
   client.taskDelta = payload.taskDelta === true
+  client.taskPrompts = !client.taskDelta || payload.taskPrompts !== false
   const role = payload.role === "gui" ? "gui" : "pane"
   client.holdsLifetime = role === "gui"
   client.channels = normalizeChannelFilter(payload.channels)
@@ -52,7 +55,9 @@ export function handleSubscribe(
   )
   for (const event of deps.bus.snapshot()) {
     if (client.channels && !client.channels.has(event.channel)) continue
-    deps.writeEvent(client, event.channel as DaemonEventName, event.payload)
+    const lean = event.channel === "task.snapshot" && !client.taskPrompts
+    const payload = lean ? withoutPrompts(event.payload as TaskListState) : event.payload
+    deps.writeEvent(client, event.channel as DaemonEventName, payload)
   }
   if (!client.channels || client.channels.has("engine-state")) {
     for (const payload of deps.activity.replaySnapshot()) {

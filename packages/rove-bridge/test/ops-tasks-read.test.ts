@@ -220,7 +220,7 @@ describe("repo-scoped reads", () => {
     taskOpDeps.getCurrentBranch = () => "dev"
     const { result, calls } = await run("repo.branches", { repo: REPO })
     expect(result).toEqual({ branches: ["main", "dev"], current: "dev" })
-    expect(calls).toEqual([{ rpc: "task.list", payload: undefined }])
+    expect(calls).toEqual([{ rpc: "task.list", payload: { fields: ["repo"] } }])
   })
 
   test("a saved project counts as known even with no tasks", async () => {

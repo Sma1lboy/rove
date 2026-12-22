@@ -59,7 +59,7 @@ async function taskGet(args: Args, ctx: OpContext): Promise<unknown> {
   let t: GetTaskResult["task"] | undefined
   if (ctx.api.localTask && ctx.api.machineOf?.(id) === undefined) {
     const cached = ctx.api.localTask(id)
-    if (cached) t = cached as unknown as GetTaskResult["task"]
+    if (cached && !cached.hasPrompt) t = cached as unknown as GetTaskResult["task"]
     else t = (await ctx.api.rpc<GetTaskResult>("task.get", { taskId: id })).task
   }
   if (!t) {

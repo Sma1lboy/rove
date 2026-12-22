@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
   statusPickerShow: vi.fn(),
+  runAgainShow: vi.fn(),
   copyTextToSystemClipboard: vi.fn(),
   copyToClipboardOSC52: vi.fn(),
 }))
@@ -9,7 +10,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@opentui/react", () => ({
   useRenderer: () => ({ copyToClipboardOSC52: mocks.copyToClipboardOSC52 }),
 }))
-vi.mock("../../src/tui-react/workspace/actions/use-session-action", () => ({ useSessionAction: () => vi.fn() }))
+vi.mock("../../src/tui-react/workspace/actions/use-session-action", () => ({
+  useSessionAction: () => () => new AbortController().signal,
+}))
 vi.mock("../../src/tui-react/lib/use-latest", () => ({
   useLatest: <T>(value: T) => ({ current: value }),
 }))
@@ -20,6 +23,7 @@ vi.mock("../../src/tui/lib/clipboard-copy", () => ({
 vi.mock("../../src/tui-react/component/status-picker-dialog", () => ({
   StatusPickerDialog: { show: mocks.statusPickerShow },
 }))
+vi.mock("../../src/tui-react/component/run-again-dialog", () => ({ RunAgainDialog: { show: mocks.runAgainShow } }))
 vi.mock("../../src/tui-react/component/branch-picker-dialog", () => ({
   BranchPickerDialog: { show: vi.fn() },
 }))
@@ -57,9 +61,10 @@ function task(id: string, over: Partial<Task> = {}): Task {
 
 function makeActions(tasks: readonly Task[]) {
   const setStatus = vi.fn(async (_id: string, _status: string) => {})
+  const taskPrompt = vi.fn(async (_id: string): Promise<string | undefined> => "print line 3\n")
   const notifyError = vi.fn()
   const actions = useWorkspaceTaskActions({
-    orchestrator: { setStatus } as unknown as RemoteOrchestrator,
+    orchestrator: { setStatus, taskPrompt } as unknown as RemoteOrchestrator,
     tasks: () => tasks,
     promptNewTask: async () => undefined,
     dialog: DIALOG,
@@ -73,7 +78,7 @@ function makeActions(tasks: readonly Task[]) {
     activateTask: vi.fn(async () => {}),
     forgetTaskTabs: vi.fn(),
   })
-  return { actions, setStatus, notifyError }
+  return { actions, setStatus, taskPrompt, notifyError }
 }
 
 describe("setStatus (workspace host)", () => {
@@ -107,5 +112,32 @@ describe("copyTaskField (workspace host)", () => {
     expect(text).toBe("feat/copy-me")
     osc52("payload")
     expect(mocks.copyToClipboardOSC52).toHaveBeenCalledWith("payload")
+  })
+})
+
+describe("Run again (workspace host)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  test("opens with the stored prompt, reading it only when the list left it out", async () => {
+    mocks.runAgainShow.mockImplementation(async (_dialog, opts: { prompt: string }) => `${opts.prompt}edited`)
+    const { actions, taskPrompt } = makeActions([
+      task("lean", { hasPrompt: true, baseRef: "main" }),
+      task("full", { prompt: "from an older daemon\n", baseRef: "main" }),
+      task("none", { baseRef: "main" }),
+    ])
+    expect(await actions.confirmRunAgain("lean")).toMatchObject({ id: "lean", prompt: "print line 3\nedited" })
+    expect(await actions.confirmRunAgain("full")).toMatchObject({ prompt: "from an older daemon\nedited" })
+    expect(await actions.confirmRunAgain("none")).toBeUndefined()
+    expect(taskPrompt.mock.calls).toEqual([["lean"]])
+  })
+
+  test("a prompt that cannot be read says so and opens nothing", async () => {
+    const { actions, taskPrompt, notifyError } = makeActions([task("lean", { hasPrompt: true, baseRef: "main" })])
+    taskPrompt.mockRejectedValueOnce(new Error("daemon went away"))
+    expect(await actions.confirmRunAgain("lean")).toBeUndefined()
+    expect(notifyError).toHaveBeenCalledWith(expect.stringContaining("daemon went away"))
+    expect(mocks.runAgainShow).not.toHaveBeenCalled()
   })
 })

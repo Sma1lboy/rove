@@ -30,7 +30,7 @@ import { initialTabs } from "@sma1lboy/rove-core/tabs/terminal-tabs-lifecycle.ts
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { BridgeError, optBool, optInt, optStr, str } from "../../transport/protocol.ts"
-import { absPath, flag, optText, sendReason, tabId, taskId, taskWorktree, text } from "../args.ts"
+import { absPath, flag, optText, sendReason, tabId, taskId, taskOrigin, taskWorktree, text } from "../args.ts"
 import { type AttachmentDeps, attachmentOps } from "../files/attachments.ts"
 import { taskOpDeps } from "../tasks/tasks-shared.ts"
 import type { Args, BridgeApi, OpContext, OpTable } from "../types.ts"
@@ -150,7 +150,7 @@ async function runTabHandoff(deps: TerminalOpDeps, a: Args, api: BridgeApi) {
   const tabVendor = ((active.kind === "engine" ? active.vendor : undefined) ?? task.vendor) as VendorId
   const source = liveSourceProtocol(active, tabVendor)
   const review = optBool(a, "review")
-  const plan = await deps.planHandoff(active, source, worktree, task.title, review, task)
+  const plan = await deps.planHandoff(active, source, worktree, task.title, review, taskOrigin(api, task))
   if (plan.kind === "no-transcript" && plan.unmatched) return { kind: plan.kind, engine: plan.engine }
   if (plan.kind !== "handoff" && active.kind === "engine") {
     const reply = await api

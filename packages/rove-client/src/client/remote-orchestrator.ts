@@ -1,3 +1,4 @@
+import { taskPrompt } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import {
   type ExternalStore,
   type ReadableState,
@@ -73,7 +74,10 @@ export type RoveOrchestrator = Orchestrator | RemoteOrchestrator
 export class RemoteOrchestrator {
   private readonly tasksAcc = createStateCell<Task[]>([], "orchestrator.tasks")
   private readonly taskWire = new TaskWire(this.tasksAcc.set, () =>
-    this.client.request<{ tasks?: SerializedTask[]; seq?: number }>("task.list", { published: true }),
+    this.client.request<{ tasks?: SerializedTask[]; seq?: number }>("task.list", {
+      published: true,
+      taskPrompts: this.expectForeignHome,
+    }),
   )
   private readonly activeTaskAcc = createStateCell<string | null>(null, "orchestrator.active-task")
   private readonly updateAcc = createStateCell<UpdateInfo | null>(null)
@@ -282,6 +286,8 @@ export class RemoteOrchestrator {
   readonly listTasks = (): Task[] => this.tasksAcc()
   readonly serializedTasks = (): readonly SerializedTask[] => this.taskWire.rows
   readonly getTask = (id: TaskId | string): Task | undefined => this.tasksAcc().find((task) => task.id === id)
+
+  readonly taskPrompt = (id: TaskId | string): Promise<string | undefined> => taskPrompt(this.client, String(id))
 
   subscribeTasks(listener: (snapshot: readonly Task[]) => void): Unsubscribe {
     return subscribeTasksOp(this.tasksAcc, listener)

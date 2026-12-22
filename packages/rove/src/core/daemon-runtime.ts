@@ -126,7 +126,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
       if (bot.paused) throw unavailable("paused")
       const { tasks } = await client.request<{
         tasks: { id: string; archived?: boolean; deletion?: { phase?: string } }[]
-      }>("task.list")
+      }>("task.list", { fields: ["id", "archived", "deletion"] })
       const task = tasks.find((row) => row.id === bot.taskId)
       if (!task || task.archived || task.deletion?.phase === "queued" || task.deletion?.phase === "running")
         throw unavailable("its session is gone or being deleted")

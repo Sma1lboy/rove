@@ -1,4 +1,4 @@
-import { type SpawnSyncReturns, spawnSync } from "node:child_process"
+import { type SpawnSyncReturns, spawn, spawnSync } from "node:child_process"
 import { constants, accessSync } from "node:fs"
 import { homedir } from "node:os"
 import { basename, delimiter, dirname, join } from "node:path"
@@ -224,15 +224,18 @@ export function relaunchWithBun(
   bun: string,
   entry: string,
   argv: readonly string[],
-  spawn: Spawn = spawnSync,
   cliName: string = ROVE_PRODUCT_NAME,
-): number {
-  const result = spawn(bun, [entry, ...argv], { stdio: "inherit" })
-  if (result.error) {
-    process.stderr.write(
-      `${cliName}: could not start Bun at ${bun}: ${result.error.message}. Check that this path is executable, or reinstall Bun from https://bun.sh.\n`,
-    )
-    return 1
-  }
-  return exitCodeOf(result)
+): Promise<number> {
+  const child = spawn(bun, [entry, ...argv], { stdio: "inherit" })
+  const forward = (): void => void child.kill("SIGTERM")
+  process.on("SIGTERM", forward)
+  return new Promise<number>((resolve) => {
+    child.once("error", (error) => {
+      process.stderr.write(
+        `${cliName}: could not start Bun at ${bun}: ${error.message}. Check that this path is executable, or reinstall Bun from https://bun.sh.\n`,
+      )
+      resolve(1)
+    })
+    child.once("exit", (status, signal) => resolve(exitCodeOf({ status, signal })))
+  }).finally(() => process.off("SIGTERM", forward))
 }

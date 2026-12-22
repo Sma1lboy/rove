@@ -172,6 +172,7 @@ describe("treeMenuItems", () => {
 
   test("an empty-string brief still counts — only an ABSENT one hides the entry", () => {
     expect(actions(worktreeRow({ prompt: "" }))).toContain("runAgain")
+    expect(actions(worktreeRow({ hasPrompt: true }))).toContain("runAgain")
   })
 
   test("pin reads the task's own state", () => {

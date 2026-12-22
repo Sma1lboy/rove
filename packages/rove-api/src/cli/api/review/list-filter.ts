@@ -127,7 +127,7 @@ const TASK_FIELDS = {
   repoId: true,
   createdAt: true,
   updatedAt: true,
-} satisfies Record<keyof SerializedTask, true>
+} satisfies Record<Exclude<keyof SerializedTask, "hasPrompt">, true>
 
 export const LIST_FIELDS: readonly string[] = [...Object.keys(TASK_FIELDS), "repoCount", "activity"]
 

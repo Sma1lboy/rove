@@ -176,25 +176,18 @@ describe("installBun", () => {
 })
 
 describe("relaunchWithBun", () => {
-  it("hands the entry and argv to Bun with inherited stdio", () => {
-    let seen: { cmd: string; args: readonly string[]; options: { stdio?: string } } | null = null
-    const code = relaunchWithBun("/usr/bin/bun", "/dist/rove-run.js", ["api", "--pretty"], (cmd, args, options) => {
-      seen = { cmd, args, options }
-      return spawnResult({ status: 3 })
-    })
-
-    expect(code).toBe(3)
-    expect(seen).toEqual({
-      cmd: "/usr/bin/bun",
-      args: ["/dist/rove-run.js", "api", "--pretty"],
-      options: { stdio: "inherit" },
-    })
+  it("hands argv to the runtime and returns its exit code", async () => {
+    expect(await relaunchWithBun(process.execPath, "-e", ["process.exit(process.argv.length)", "--", "a", "b"])).toBe(3)
   })
 
-  it("reports a Bun that cannot be started instead of exiting 0", () => {
-    expect(
-      relaunchWithBun("/gone/bun", "/dist/rove-run.js", [], () => spawnResult({ error: new Error("ENOENT") })),
-    ).toBe(1)
+  it("passes SIGTERM on, so stopping the launcher does not leave Bun running", async () => {
+    const code = relaunchWithBun(process.execPath, "-e", ["setInterval(() => {}, 1000)"])
+    process.emit("SIGTERM")
+    expect(await code).toBe(143)
+  })
+
+  it("reports a Bun that cannot be started instead of exiting 0", async () => {
+    expect(await relaunchWithBun("/gone/bun", "/dist/rove-run.js", [])).toBe(1)
   })
 })
 
