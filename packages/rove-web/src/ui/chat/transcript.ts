@@ -59,7 +59,8 @@ export const CHAT_ROW_STEP = "mt-0.5 first:mt-0"
 export const CHAT_ROW_AFTER_SAID = "mt-1.5"
 export const CHAT_ROW_WHEN = "flex-none text-subtle-foreground tabular-nums"
 export const CHAT_TOOL_NAME = "min-w-0 truncate text-muted-foreground"
-export const CHAT_TOOL_TEXT = "min-w-0 flex-1 truncate"
+export const CHAT_TOOL_TEXT =
+  "min-w-0 flex-1 truncate [[open]>summary>&]:whitespace-normal [[open]>summary>&]:wrap-anywhere [p>&]:whitespace-normal [p>&]:wrap-anywhere"
 export const CHAT_TOOL_TEXT_RUNNING = `${CHAT_TOOL_TEXT} bg-[linear-gradient(90deg,var(--muted)_0%,var(--muted)_35%,var(--ink)_50%,var(--muted)_65%,var(--muted)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-muted-foreground`
 export const CHAT_TOOL_FAILED = "flex-none text-destructive"
 export const CHAT_TOOL_FULL =
@@ -193,7 +194,7 @@ export const liveDiffLine = (kind: "add" | "del" | "ctx"): string =>
   `block px-2 ${kind === "add" ? "bg-diff-added-bg text-diff-added" : kind === "del" ? "bg-diff-removed-bg text-diff-removed" : "text-muted-foreground"}`
 export const LIVE_STATUS_TEXT =
   "min-w-0 flex-1 truncate bg-[linear-gradient(90deg,var(--muted)_0%,var(--muted)_35%,var(--ink)_50%,var(--muted)_65%,var(--muted)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-muted-foreground"
-export const LIVE_STATUS_WRAP = "narrow:max-h-[2lh] narrow:whitespace-normal"
+export const LIVE_STATUS_WRAP = "whitespace-normal wrap-anywhere narrow:max-h-[2lh]"
 export const LIVE_STATUS_UNSEEN = "group-data-tool-seen/status:hidden"
 export const LIVE_STATUS_SEEN = "hidden group-data-tool-seen/status:block"
 export const LIVE_STATUS_COUNTS = "flex flex-none gap-2.5"

@@ -371,12 +371,7 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
   if (!tool.full && !edit && !tail)
     return (
       <>
-        <ChatRow
-          lead={broke ? "failed" : props.running && !waiting ? "running" : "ok"}
-          className={spacing}
-          title={`${question ? props.tool.name : tool.name} ${tool.summary}`}
-          {...marks}
-        >
+        <ChatRow lead={broke ? "failed" : props.running && !waiting ? "running" : "ok"} className={spacing} {...marks}>
           {line}
         </ChatRow>
         {made}
@@ -390,10 +385,6 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
         className={spacing}
         summary={line}
         summaryPart="tool-line"
-        summaryTitle={`${question ? props.tool.name : tool.name} ${rove ? tool.summary : (tool.full ?? tool.summary)}`.slice(
-          0,
-          600,
-        )}
         {...marks}
       >
         {tool.full && (

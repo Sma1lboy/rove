@@ -36,10 +36,7 @@ export function TurnStatus({
   const text = turnText(facts, progress?.phase)
   return (
     <ChatRow lead="running" data-tp-part="live-status">
-      <span
-        className={`${s.LIVE_STATUS_TEXT} ${s.LIVE_STATUS_WRAP} ${facts.running ? s.LIVE_STATUS_UNSEEN : ""}`}
-        title={text}
-      >
+      <span className={`${s.LIVE_STATUS_TEXT} ${s.LIVE_STATUS_WRAP} ${facts.running ? s.LIVE_STATUS_UNSEEN : ""}`}>
         {text}
       </span>
       {facts.running && (

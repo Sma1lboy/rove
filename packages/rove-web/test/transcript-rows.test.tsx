@@ -5,7 +5,7 @@ import { locale } from "../src/i18n/index.ts"
 import { TurnStatus } from "../src/transcript/live/turn-status.tsx"
 import { ScreenBlocks } from "../src/transcript/screen-chat-view.tsx"
 import type { Entry, ToolLine } from "../src/transcript/transcript-data.ts"
-import { NoticeRow, Thinking, ToolRow } from "../src/transcript/transcript-parts.tsx"
+import { NoticeRow, Thinking, ToolRow, ToolsFold } from "../src/transcript/transcript-parts.tsx"
 
 const prevWindow = Object.getOwnPropertyDescriptor(globalThis, "window")
 const fakeWindow = { matchMedia: () => ({ matches: false }), setTimeout, clearTimeout }
@@ -106,4 +106,23 @@ test("static, running and live-status rows share the same leading slot width and
   expect(liveToolHtml).toContain('data-row-lead="running"')
   expect(doneToolHtml).toContain('data-row-lead="ok"')
   expect(failedToolHtml).toContain('data-row-lead="failed"')
+})
+
+test("hovering a tool call pops nothing up: no row, fold, group or status text carries a title", () => {
+  const tool: ToolLine = { callId: "c1", name: "Bash", summary: "git log", full: "git log --oneline -n 20" }
+  const html = renderToStaticMarkup(
+    <ToolsFold count={2} bad={1}>
+      <ToolRow tool={{ callId: "c2", name: "Read", summary: "a.ts" }} failed={false} show={{}} />
+      <ToolRow tool={tool} failed show={{}} />
+      <ToolRow tool={tool} failed={false} running show={{}} />
+      <ScreenBlocks
+        blocks={[{ kind: "tool", state: "ok", name: "Read", arg: "a.ts", result: [], diff: [] }]}
+        details={NO_DETAILS}
+        menu={null}
+        onAnswer={() => {}}
+      />
+      <TurnStatus live="t" running="Read a.ts" />
+    </ToolsFold>,
+  )
+  expect(html).not.toContain("title=")
 })
