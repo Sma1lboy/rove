@@ -5,6 +5,7 @@ import { Row } from "@sma1lboy/rove-ui/settings-rows.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { type ReactNode, useEffect, useState } from "react"
 import { t } from "../i18n/index.ts"
+import { isTouch } from "../keys/key-hints.ts"
 import type { AppModel } from "../model.ts"
 import { askAgent } from "../sessions/ask-agent.ts"
 import { useNarrow } from "../shell/layout.ts"
@@ -199,7 +200,12 @@ export function ThemeGallery(props: {
   const installedNames = new Set(props.themes.map((th) => th.name))
   const more = themesFor(hosted?.themes ?? [], props.mode).filter((th) => !installedNames.has(th.name))
   return (
-    <Row settingId="appearance.theme" label={props.label} hint={t("prefs.themePreviewHint")} stack>
+    <Row
+      settingId="appearance.theme"
+      label={props.label}
+      hint={t(isTouch() ? "prefs.themeTapHint" : "prefs.themePreviewHint")}
+      stack
+    >
       {props.head && <div>{props.head}</div>}
       <div>
         <p className={THEME_GROUP_LABEL}>{t("prefs.themeInstalled")}</p>

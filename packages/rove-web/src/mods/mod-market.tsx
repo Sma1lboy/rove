@@ -1,5 +1,5 @@
 import { MAGPIE_ICON } from "@sma1lboy/rove-core/engine/screen/engine-icons.ts"
-import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Button, ROOMY_HIT } from "@sma1lboy/rove-ui/button.tsx"
 import { codeText } from "@sma1lboy/rove-ui/code-text.tsx"
 import { Icon, type IconName } from "@sma1lboy/rove-ui/icon.tsx"
 import { Fold } from "@sma1lboy/rove-ui/motion.tsx"
@@ -216,7 +216,7 @@ export function ModMarket(props: {
               </Button>
             )}
             <a
-              className="inline-flex items-center gap-1 text-meta text-primary hover:underline"
+              className={`${ROOMY_HIT} inline-flex items-center gap-1 text-meta text-primary hover:underline`}
               href={manifestUrl(flow.ref) ?? undefined}
               target="_blank"
               rel="noreferrer"
