@@ -10,7 +10,7 @@ import { type MockInput, type MockMouse, type TestRenderer, createTestRenderer }
 import { type Root, createRoot } from "@opentui/react"
 import { setPrefixHudClock } from "@sma1lboy/rove-client/keys/prefix-hud.ts"
 import { SIDEBAR_ROWS_KEY } from "@sma1lboy/rove-core/state/sidebar/sidebar-rows.ts"
-import { type ReactNode, act } from "react"
+import { type ReactNode, act, useEffect } from "react"
 import { FocusProvider } from "../../src/tui-react/context/focus"
 import { KVProvider, useKV } from "../../src/tui-react/context/kv"
 import { NotificationsProvider } from "../../src/tui-react/context/notifications"
@@ -102,6 +102,12 @@ export function installAdvanceablePrefixHudClock(): { advance(ms: number): void 
   }
 }
 
+function FlushOnUnmount() {
+  const { flush } = useKV()
+  useEffect(() => () => void flush(), [flush])
+  return null
+}
+
 function AnsweredPrompts(props: { children: ReactNode }): ReactNode {
   const kv = useKV()
   if (kv.get(SIDEBAR_ROWS_KEY, undefined) === undefined) kv.setQuiet(SIDEBAR_ROWS_KEY, "twoLine")
@@ -115,7 +121,13 @@ function withProviders(ui: ReactNode, flags: ProviderFlags | undefined): ReactNo
   if (dialog) node = <DialogProvider>{node}</DialogProvider>
   if (focus) node = <FocusProvider>{node}</FocusProvider>
   if (kv === "answered") node = <AnsweredPrompts>{node}</AnsweredPrompts>
-  if (kv) node = <KVProvider>{node}</KVProvider>
+  if (kv)
+    node = (
+      <KVProvider>
+        <FlushOnUnmount />
+        {node}
+      </KVProvider>
+    )
   if (theme) node = <ThemeProvider theme="claude">{node}</ThemeProvider>
   return node
 }
