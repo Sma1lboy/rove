@@ -7,7 +7,7 @@ import { assertNotEmptyDoneReport } from "../../review/empty-success-guard.ts"
 import { F } from "../../verbs/flags.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "../../verbs/types.ts"
 import { daemonOf, simpleRpc } from "../handler-helpers.ts"
-import { type ReportBody, readReportBody } from "../report-body.ts"
+import { type ReportBody, readReportBody } from "./report-body.ts"
 
 const FIELD_FLAGS = ["delivery", "outcome", "summary", "next"] as const
 

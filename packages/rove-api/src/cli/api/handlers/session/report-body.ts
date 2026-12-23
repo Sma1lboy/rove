@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
-import { ApiError } from "../verbs/types.ts"
+import { ApiError } from "../../verbs/types.ts"
 
 export interface ReportBody {
   readonly delivery?: string

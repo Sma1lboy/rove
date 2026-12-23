@@ -5,7 +5,7 @@ import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
 import type { ApiParams } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { parseBatchEntries, readBatchSource } from "../handlers/batch-helpers.ts"
-import { readReportBody } from "../handlers/report-body.ts"
+import { readReportBody } from "../handlers/session/report-body.ts"
 import { REPEAT_SEP } from "../verbs/flags.ts"
 import { ApiError, type Flags, type VerbSpec, helpStep } from "../verbs/types.ts"
 
@@ -74,7 +74,7 @@ function opWithText(raw: unknown): unknown {
   if (isObject(params)) {
     const read = Object.entries(params).map(([name, value]) => {
       const text = textFlag(verb, name)
-      return text && typeof value === "string" ? [text, readHere(name, value)] : [name, value]
+      return text && !(text in params) && typeof value === "string" ? [text, readHere(name, value)] : [name, value]
     })
     return { ...raw, params: Object.fromEntries(read) }
   }
