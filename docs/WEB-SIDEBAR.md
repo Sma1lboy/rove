@@ -36,6 +36,8 @@ Click a workspace name to open its **Sessions** page. **Active** has a **Select*
 
 The search box on that page, the sidebar filter and the command palette all find a session by title, branch or pull request: type `420`, `#420` or paste the pull request's link. The page and the palette also search what was said. Picking an archived session in the palette opens it to read; **Unarchive** there brings it back. Sending a message in an archived session unarchives it, reopens its agent and delivers the message.
 
+With text in its search box, the Sessions page lists active and archived sessions together and marks the archived ones. Below them it lists what was said, and says if it stopped early or could not search some sessions. Clear the box to get the two tabs back.
+
 ## Change the marks
 
 **Settings → Appearance → Session status** shows the engine's icon, the status dots, or both. **Status shape** swaps the dots for a dotted moon.

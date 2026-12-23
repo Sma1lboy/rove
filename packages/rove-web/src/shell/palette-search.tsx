@@ -5,18 +5,21 @@ import type { TaskRow } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import { compactAge } from "../inbox/inbox.ts"
-import { type Hit, type HitState, type Reply, hitSearch } from "../lib/search-hits.ts"
+import { type Hit, type HitState, type Reply, hitSearch, searchSaid } from "../lib/search-hits.ts"
 import type { AppModel } from "../model.ts"
 import * as s from "../ui/shell/search.ts"
 import { StatusGlyph } from "../ui/status/status-orb.tsx"
 
-export function useConversationHits(model: AppModel, query: string): HitState {
+export function useConversationHits(model: AppModel, query: string, repo: string | null = null): HitState {
   const [state, setState] = useState<HitState>({ kind: "idle" })
   useEffect(() => {
-    const search = hitSearch((q) => model.client.request<Reply>("sessions.search", { query: q }), setState)
+    const search = hitSearch(
+      (q) => searchSaid((args) => model.client.request<Reply>("sessions.search", { ...args }), q, repo),
+      setState,
+    )
     search.run(query)
     return search.stop
-  }, [model, query])
+  }, [model, query, repo])
   return state
 }
 
@@ -80,9 +83,13 @@ export function TaskEntry(props: {
   )
 }
 
+export const hitPlace = (task: TaskRow | undefined, workspace?: string): string =>
+  [workspace, task?.archived && t("sessions.archived")].filter(Boolean).join(" · ")
+
 export function HitEntry(props: {
   id?: string
   hit: Hit
+  place: string
   query: string
   selected: boolean
   onHover: () => void
@@ -103,6 +110,7 @@ export function HitEntry(props: {
           {t(hit.role === "user" ? "search.you" : "search.agent")} · {compactAge(Date.now() - Date.parse(hit.at))}
         </span>
       </span>
+      {props.place && <span className={`${s.SEARCH_ROW_META} truncate`}>{props.place}</span>}
       <span className={s.SEARCH_SNIPPET}>{marked(hit.snippet, props.query)}</span>
     </Button>
   )

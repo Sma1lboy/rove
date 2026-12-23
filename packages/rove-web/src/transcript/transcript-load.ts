@@ -66,6 +66,7 @@ export interface TranscriptLoader {
   readonly loadAll: () => Promise<Transcript | null>
   readonly refresh: () => Promise<void>
   readonly reload: () => void
+  readonly isFresh: () => boolean
 }
 
 export function applyTranscriptUpdate(cur: TranscriptState, ev: TranscriptUpdateEvent): TranscriptState {
@@ -380,5 +381,6 @@ export function useTranscript(
     loadAll,
     refresh,
     reload,
+    isFresh: () => isRecentlyWarmed(key),
   }
 }

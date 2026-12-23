@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { botLine, isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
-import type { Hit } from "../lib/search-hits.ts"
+import { type Hit, MIN_CHARS } from "../lib/search-hits.ts"
 import type { AppModel } from "../model.ts"
 import { projectLabel, repoKey, usePageKeys } from "../mods/pages-kit.ts"
 import { sessionRowMenu } from "../rail/rail-row-handlers.ts"
@@ -17,7 +17,7 @@ import { isNoProject } from "../rail/rail.ts"
 import { taskMenu } from "../rail/row-actions.tsx"
 import { prSettled } from "../review/pr-strip.ts"
 import { useNarrow } from "../shell/layout.ts"
-import { HitEntry, Note, SectionHead, useConversationHits } from "../shell/palette-search.tsx"
+import { HitEntry, Note, SectionHead, hitPlace, useConversationHits } from "../shell/palette-search.tsx"
 import { tc } from "../shell/tui-copy.ts"
 import { useStore } from "../store.ts"
 import { SessionRecap } from "../transcript/session-recap-view.tsx"
@@ -31,6 +31,7 @@ import {
   PG_CARD_ROW,
   PG_LIST,
   PG_ROW_LINE,
+  PG_ROW_MARK,
   PG_ROW_SUB,
   PG_ROW_WHEN,
   PG_TOOLBAR,
@@ -41,7 +42,7 @@ import { StatusGlyph } from "../ui/status/status-orb.tsx"
 import { ArchiveFlags } from "./archive/archive-button.tsx"
 import { archiveFlow, archiveLabel, archiveMany } from "./archive/archive-flow.tsx"
 import { archivePlan, togglePick } from "./archive/archive-plan.ts"
-import { type SessionsTab, matchesSession, sessionRepos, sessionRows } from "./sessions-data.ts"
+import { type SessionsTab, matchesSession, saidIn, sessionRepos, sessionRows, sessionsFound } from "./sessions-data.ts"
 
 export function SessionsView({ model }: { model: AppModel }) {
   const scope = useStore(sessionsRepo) ?? ""
@@ -60,9 +61,9 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null)
   const [first, setFirst] = useState<ReadonlySet<string>>(new Set())
   const [busy, setBusy] = useState(false)
-  const said = useConversationHits(model, picked ? "" : query)
   const repos = useMemo(() => sessionRepos(payload), [payload])
   const repo = scope === "" ? null : scope
+  const said = useConversationHits(model, picked ? "" : query, repo)
   const active = useMemo(() => sessionRows(payload, repo, "active"), [payload, repo])
   const archived = useMemo(() => sessionRows(payload, repo, "archived"), [payload, repo])
   const repoLabels = useMemo(() => {
@@ -83,14 +84,24 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
     [active, every],
   )
   const picking = picked !== null
-  const rows = useMemo(
-    () => (picking ? [...found[tab]].sort((a, b) => Number(first.has(b.id)) - Number(first.has(a.id))) : found[tab]),
-    [found, tab, picking, first],
+  const searching = !picking && needle !== ""
+  const rows = useMemo(() => {
+    if (searching) return sessionsFound(active, archived, needle)
+    return picking ? [...found[tab]].sort((a, b) => Number(first.has(b.id)) - Number(first.has(a.id))) : found[tab]
+  }, [found, tab, picking, first, searching, active, archived, needle])
+  const byId = useMemo(() => new Map([...active, ...archived].map((task) => [task.id, task])), [active, archived])
+  const { hits, unread } = useMemo(
+    () => (said.kind === "done" ? saidIn([...byId.values()], said.reply) : { hits: [], unread: 0 }),
+    [said, byId],
   )
-  const hits = useMemo(() => {
-    const listed = new Set([...active, ...archived].map((task) => task.id))
-    return said.kind === "done" ? said.reply.matches.filter((hit) => listed.has(hit.taskId)) : []
-  }, [said, active, archived])
+  const cut = said.kind === "done" && said.reply.truncated
+  const waiting = searching && needle.length >= MIN_CHARS && said.kind !== "done" && said.kind !== "failed"
+  const workspaceOf = (task: TaskRow) =>
+    repo !== null || isNoProject(task)
+      ? undefined
+      : isBot(task)
+        ? t("bots.group")
+        : (repoLabels.get(task.repo) ?? projectLabel(task.repo, repos))
   const idle = archivePlan(model, settled).chosen
   const plan = picked && archivePlan(model, picked)
   const chosen = useMemo(
@@ -107,6 +118,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
   }
   const pick = (tasks: readonly TaskRow[]) => {
     const ids = new Set(tasks.map((task) => task.id))
+    sessionsTab.set("active")
     setFirst(ids)
     setPicked(ids)
     setCursor(0)
@@ -180,7 +192,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
         cycle(e.shiftKey)
         return true
       case "a":
-        flip(tab === "active" ? "archived" : "active")
+        if (!searching) flip(tab === "active" ? "archived" : "active")
         return true
       case "Enter":
         if (row) {
@@ -225,17 +237,19 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
       }
     >
       <div data-align-controls className={PG_TOOLBAR}>
-        <PageTabs
-          tabs={[
-            { id: "active", label: `${t("sessions.active")} ${found.active.length}` },
-            { id: "archived", label: `${t("sessions.archived")} ${found.archived.length}` },
-          ]}
-          value={tab}
-          onChange={flip}
-        />
+        <div className={searching ? "invisible narrow:hidden" : "contents"}>
+          <PageTabs
+            tabs={[
+              { id: "active", label: `${t("sessions.active")} ${found.active.length}` },
+              { id: "archived", label: `${t("sessions.archived")} ${found.archived.length}` },
+            ]}
+            value={tab}
+            onChange={flip}
+          />
+        </div>
         <div className="flex min-w-0 flex-wrap items-center gap-2 narrow:w-full">
           {(!phone || picked) && search}
-          {!picked && tab === "active" && idle.length > 0 && (
+          {!picked && (searching || tab === "active") && idle.length > 0 && (
             <Button size="lg" className="gap-1.5" onClick={() => pick(idle)}>
               <Icon name="archive" />
               {t("menu.pickMerged", { count: idle.length })}
@@ -246,7 +260,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
               {t("dialog.cancel")}
             </Button>
           ) : (
-            tab === "active" &&
+            (searching || tab === "active") &&
             active.length > 0 && (
               <Button size="lg" className="gap-1.5" onClick={() => pick([])}>
                 <Icon name="select" />
@@ -269,17 +283,19 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
         </div>
       )}
       {!picked && payload && tab === "active" && model.hasLiveTasks() ? (
-        <SessionRecap key={repoKey(scope)} scope={repoKey(scope)} rows={active} payload={payload} open={open} />
+        <div className={searching ? "hidden" : "contents"}>
+          <SessionRecap key={repoKey(scope)} scope={repoKey(scope)} rows={active} payload={payload} open={open} />
+        </div>
       ) : null}
       {!payload ? (
         <Pending rows={6} row="h-11" />
-      ) : rows.length === 0 && hits.length > 0 ? null : rows.length === 0 ? (
+      ) : rows.length === 0 && (hits.length > 0 || waiting) ? null : rows.length === 0 ? (
         <PageEmpty>
           {t(needle ? "menu.archiveNone" : tab === "archived" ? "sessions.emptyArchived" : "sessions.emptyActive")}
         </PageEmpty>
       ) : (
         <div
-          key={tab}
+          key={searching ? "found" : tab}
           className={`${picked ? `${PG_LIST} wide:overflow-y-auto` : PG_LIST} ${staleClass(false)}`}
           ref={list}
         >
@@ -339,31 +355,31 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
                   <span className={pgRowNameClass(false)}>{task.label}</span>
                   <span className={PG_ROW_WHEN}>
                     {Number.isFinite(changed) ? relativeAge(changed, now) : ""}
-                    {tab === "active" &&
+                    {!task.archived &&
                       (isBot(task) ? botLine(task).unread && <BotUnread /> : <StatusGlyph status={task.rowStatus} />)}
-                    {tab === "archived" && (
-                      <Button
-                        variant="icon"
-                        title={tc("tasks", "menu.unarchive")}
-                        aria-label={tc("tasks", "menu.unarchive")}
-                        disabled={task.deleting || task.machine?.stale}
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          void archiveFlow(model, task)
-                        }}
-                      >
-                        <Icon name="archive-off" />
-                      </Button>
+                    {task.archived && (
+                      <span className={PG_ROW_MARK}>
+                        <Button
+                          variant="icon"
+                          hit="tight"
+                          title={tc("tasks", "menu.unarchive")}
+                          aria-label={tc("tasks", "menu.unarchive")}
+                          disabled={task.deleting || task.machine?.stale}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            void archiveFlow(model, task)
+                          }}
+                        >
+                          <Icon name="archive-off" narrow="lg" />
+                        </Button>
+                      </span>
                     )}
                   </span>
                 </span>
                 <span className={PG_ROW_SUB}>
+                  {searching && task.archived && <span className="flex-none">{t("sessions.archived")}</span>}
                   {task.machine && <span className="flex-none">{task.machine.label}</span>}
-                  {repo === null && !isNoProject(task) && (
-                    <span className="flex-none">
-                      {isBot(task) ? t("bots.group") : (repoLabels.get(task.repo) ?? projectLabel(task.repo, repos))}
-                    </span>
-                  )}
+                  {workspaceOf(task) && <span className="flex-none">{workspaceOf(task)}</span>}
                   {task.branch && <span className="truncate font-mono">{task.branch}</span>}
                 </span>
               </div>
@@ -371,21 +387,28 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
           })}
         </div>
       )}
-      {said.kind !== "idle" && (said.kind !== "done" || hits.length > 0) && (
-        <section className="flex flex-col gap-1">
+      {said.kind !== "idle" && (said.kind !== "done" || hits.length > 0 || cut || unread > 0) && (
+        <section className={`flex flex-col gap-1 ${rows.length > 0 ? "wide:mt-5" : ""}`}>
           <SectionHead>{t("search.inConversations")}</SectionHead>
           {said.kind === "searching" && <Note>{t("search.searching")}</Note>}
           {said.kind === "failed" && <Note error>{said.message}</Note>}
-          {hits.map((hit) => (
-            <HitEntry
-              key={`${hit.taskId}:${hit.tabId ?? ""}:${hit.at}`}
-              hit={hit}
-              query={said.kind === "done" ? said.query : ""}
-              selected={false}
-              onHover={() => {}}
-              onOpen={() => openHit(hit)}
-            />
-          ))}
+          {said.kind === "done" && hits.length === 0 && <Note>{t("search.none", { query: said.query })}</Note>}
+          {hits.map((hit) => {
+            const task = byId.get(hit.taskId)
+            return (
+              <HitEntry
+                key={`${hit.taskId}:${hit.tabId ?? ""}:${hit.at}`}
+                hit={hit}
+                place={hitPlace(task, task && workspaceOf(task))}
+                query={said.kind === "done" ? said.query : ""}
+                selected={false}
+                onHover={() => {}}
+                onOpen={() => openHit(hit)}
+              />
+            )
+          })}
+          {cut && <Note>{t("search.truncated")}</Note>}
+          {unread > 0 && <Note>{t("search.skipped", { count: unread })}</Note>}
         </section>
       )}
       {phone && !picked && <div className={PHONE_FLOAT_SEARCH}>{search}</div>}

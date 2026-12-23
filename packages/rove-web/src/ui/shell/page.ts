@@ -31,6 +31,7 @@ export const PG_ROW_LINE = "flex min-w-0 items-center gap-2.5"
 export const pgRowNameClass = (off: boolean): string =>
   `min-w-0 flex-1 truncate font-medium narrow:text-title narrow:leading-[1.25] narrow:font-normal ${off ? "text-muted-foreground" : "text-foreground"}`
 export const PG_ROW_WHEN = "flex flex-none items-center gap-2 whitespace-nowrap text-meta text-muted-foreground"
+export const PG_ROW_MARK = "flex size-[11px] flex-none items-center justify-center narrow:size-4"
 export const PG_ROW_SUB = "flex min-w-0 gap-2.5 text-meta text-muted-foreground"
 export const pgRowActionsClass = (cursor: boolean): string =>
   `flex flex-none items-center gap-0.5 transition-opacity duration-120 motion-reduce:transition-none touch:opacity-100 ${cursor ? "" : "opacity-0 group-hover/row:opacity-100 focus-within:opacity-100"}`

@@ -9,8 +9,32 @@ export interface Hit {
 
 export interface Reply {
   readonly matches: readonly Hit[]
-  readonly skipped: readonly unknown[]
+  readonly skipped: readonly { readonly taskId: string }[]
   readonly truncated: boolean
+}
+
+export const MIN_CHARS = 2
+const MAX_HITS = 100
+
+export interface SaidQuery {
+  readonly query: string
+  readonly repo?: string
+  readonly limit?: number
+}
+
+export async function searchSaid(
+  ask: (args: SaidQuery) => Promise<Reply>,
+  query: string,
+  repo?: string | null,
+): Promise<Reply> {
+  if (!repo) return ask({ query })
+  if (repo.includes("://")) return ask({ query, limit: MAX_HITS })
+  try {
+    return await ask({ query, repo })
+  } catch (err) {
+    if ((err as { code?: unknown } | null)?.code !== "REPO_UNRESOLVABLE") throw err
+    return ask({ query, limit: MAX_HITS })
+  }
 }
 
 export type HitState =
@@ -19,7 +43,6 @@ export type HitState =
   | { readonly kind: "done"; readonly query: string; readonly reply: Reply }
   | { readonly kind: "failed"; readonly message: string }
 
-export const MIN_CHARS = 2
 export const DEBOUNCE_MS = 300
 
 export interface HitSearch {
