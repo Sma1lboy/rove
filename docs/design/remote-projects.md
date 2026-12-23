@@ -47,6 +47,10 @@ A task resolves its `ExecHost` **once** from its project's remote config: `execH
 
 The sidebar polls `git status` / branch every 2s **per row**, the file tree refreshes, diffs open — over SSH each would be a fresh ~100-300ms handshake. So `RemoteExecHost` MUST reuse **one multiplexed SSH connection** per remote project via `ControlMaster=auto` + a `ControlPath` socket under `<ROVE_HOME>/.rove/ssh/<host-user-port>.sock` + `ControlPersist`. First call opens the master; every later call opens a sub-channel (sub-ms).
 
+### Stopping a command
+
+ssh without a tty passes no signal on, so ending the local `ssh` leaves the remote command running. When `run` gets a `signal`, `stoppableCommand` (`exec/remote-stop.ts`) runs the command under a POSIX `sh` that watches its stdin. When stdin closes (cancelled, timed out, connection closed) or brings no heartbeat for 60 s (connection lost without a word; the local side sends one every 15 s), it ends the command and its children with TERM, then KILL 2 s later. A command without a `signal` is sent as is and runs to its end even when the connection drops.
+
 ## Data model
 
 Stored in `state.json`, mirroring `repoConfigs`:
