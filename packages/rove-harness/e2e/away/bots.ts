@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test"
 import { say } from "./fixture.ts"
 import {
   type Run,
+  SLEPT_MS,
   type World,
   bridgeCall,
   chat,
@@ -90,8 +91,7 @@ export const BOT_SCENARIOS: readonly Scenario[] = [
         })
       })
       await post(w, "group: posted while away")
-      await Bun.sleep(2000)
-      await run.step("back", () => comeBack(page, false))
+      await run.step("back", () => comeBack(page, false, SLEPT_MS))
       await run.step("the message box and its draft stay on screen while the page reconnects", async () => {
         const end = Date.now() + 15_000
         while (Date.now() < end) {

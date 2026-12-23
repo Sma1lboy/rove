@@ -8,6 +8,7 @@ import { within } from "./cleanup.ts"
 import type { Hop } from "./proxy.ts"
 
 export const STEP_MS = 15_000
+export const SLEPT_MS = 60_000
 const IPHONE_SAFARI =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1"
 
@@ -115,8 +116,12 @@ function visibilitySwitch(): void {
   let hidden = false
   Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (hidden ? "hidden" : "visible") })
   Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden })
-  Reflect.set(window, "__awaySetHidden", (on: boolean) => {
+  const now = Date.now.bind(Date)
+  let slept = 0
+  Date.now = () => now() + slept
+  Reflect.set(window, "__awaySetHidden", (on: boolean, sleptMs = 0) => {
     hidden = on
+    slept += sleptMs
     document.dispatchEvent(new Event("visibilitychange"))
     window.dispatchEvent(new Event(on ? "blur" : "focus"))
   })
@@ -156,13 +161,13 @@ export async function leave(page: Page, freeze: boolean): Promise<void> {
   }
 }
 
-export async function comeBack(page: Page, frozen: boolean): Promise<void> {
+export async function comeBack(page: Page, frozen: boolean, sleptMs = 0): Promise<void> {
   if (frozen) {
     const cdp = await page.context().newCDPSession(page)
     await cdp.send("Page.setWebLifecycleState", { state: "active" })
     await cdp.detach()
   }
-  await page.evaluate(() => Reflect.get(window, "__awaySetHidden")(false))
+  await page.evaluate((ms) => Reflect.get(window, "__awaySetHidden")(false, ms), sleptMs)
 }
 
 export const row = (page: Page, title: string) =>
