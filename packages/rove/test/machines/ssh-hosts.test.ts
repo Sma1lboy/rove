@@ -36,3 +36,24 @@ it("offers the computers ~/.ssh/config names, not patterns, git hosts or names s
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+it("reads Include globs and HostName tokens the way ssh does", () => {
+  const dir = mkdtempSync(join(tmpdir(), "rove-ssh-hosts-"))
+  try {
+    mkdirSync(join(dir, "conf.d"))
+    writeFileSync(join(dir, "conf.d", "10-lab.conf"), "Host lab\n  HostName %h.tail1.ts.net\n")
+    writeFileSync(join(dir, "conf.d", "1-old.conf"), "Host old\n")
+    writeFileSync(join(dir, "conf.d", "20-lab.conf.bak"), "Host backup\n")
+    writeFileSync(join(dir, "conf.d", ".10-hidden.conf"), "Host hidden\n")
+    writeFileSync(
+      join(dir, "config"),
+      ["Include conf.d/??-*.conf", "Host gitlab", "  HostName %h.com", "Host pct", "  HostName 100%%.lan"].join("\n"),
+    )
+    expect(sshConfigHosts(join(dir, "config"))).toEqual([
+      { host: "lab", address: "lab.tail1.ts.net" },
+      { host: "pct", address: "100%.lan" },
+    ])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
