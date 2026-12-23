@@ -10,7 +10,7 @@ import { type ImageRead, attachmentRead } from "./transcript-image-store.ts"
 import { ImageRef } from "./transcript-image.tsx"
 
 type PlayerProps = Parameters<typeof import("../artifacts/media.tsx").LocalMedia>[0]
-const LinkOnly = ({ fallback }: PlayerProps) => fallback
+const LinkOnly = ({ fallback }: PlayerProps) => fallback ?? null
 const LocalMedia = lazy(() =>
   requireChunk(import("../artifacts/media.tsx")).then(
     (m) => ({ default: m.LocalMedia }),
