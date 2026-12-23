@@ -5,8 +5,6 @@ export interface PreviewSite {
   readonly rove: string
 }
 
-export const OPEN_PATH = "/__rove/open"
-export const HERE_PATH = "/__rove/here"
 export const TO_PATH = "/__rove/to"
 export const COOKIE_PATH = "/__rove/cookie"
 

@@ -1,22 +1,23 @@
 import { createHash } from "node:crypto"
 import { CATALOGS } from "@sma1lboy/rove-core/i18n/catalog.ts"
 import { lookup } from "@sma1lboy/rove-core/i18n/lookup.ts"
+import { OPEN_PATH, PREVIEW_PASS_SCRIPT } from "@sma1lboy/rove-core/lib/pure/preview-pass.ts"
 import { buildLocalProxyShim, injectHtmlShim } from "../local-proxy-shim.ts"
-import { COOKIE_PATH, HERE_PATH, OPEN_PATH, type PreviewSite, TO_PATH, revisionName } from "./preview-gate.ts"
+import { COOKIE_PATH, type PreviewSite, TO_PATH, revisionName } from "./preview-gate.ts"
 
 const ENTRY_SCRIPT = `(async function(){
-  var here=function(){return fetch("${HERE_PATH}",{cache:"no-store"}).then(function(r){return r.ok},function(){return false})};
+  ${PREVIEW_PASS_SCRIPT}
   var go=function(){location.replace("${TO_PATH}#"+location.pathname+location.search+location.hash)};
   if(location.pathname==="${TO_PATH}"){
     var to=location.hash.slice(1);
     return location.replace(/^\\/(?!\\/)/.test(to)?location.origin+to:"/");
   }
-  if(await here())return go();
+  if(!document.referrer.endsWith("${TO_PATH}")&&await here()===204)return go();
   if(parent===window){document.getElementById("closed").hidden=false;return}
   addEventListener("message",async function(e){
     if(e.source!==parent||!e.data||e.data.type!=="rove.preview.ticket")return;
-    await fetch("${OPEN_PATH}",{method:"POST",body:String(e.data.ticket)}).catch(function(){});
-    if(await here())go();
+    await redeem(String(e.data.ticket));
+    if(await here()===204){await dropWorkers();go()}
     else parent.postMessage({type:"rove.preview.refused"},e.origin);
   });
   parent.postMessage({type:"rove.preview.open"},"*");

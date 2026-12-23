@@ -200,20 +200,32 @@ async function named(name: string, on: Browser, token: string, task: string): Pr
   check(`${name}, preview names: a local page inside the page opens`, inner.text === "SECRET-A", inner)
   const worker = [await frame.evaluate(installWorker, "/worker.js"), await frame.evaluate(askWorker)]
   check(`${name}, preview names: a page's own service worker installs and answers`, worker.join() === "installed,by the worker", worker)
-  const reopen = async () => {
-    await context.clearCookies({ name: "__Host-rove_preview" })
+  await frame.evaluate(() => {
+    localStorage.setItem("kept", "yes")
+    return fetch("/login")
+  })
+  const reload = async (fresh: boolean, secret: string) => {
+    if (fresh) await context.clearCookies({ name: "__Host-rove_preview" })
     await page.reload()
     await page.locator(`[data-row='${task}']`).filter({ visible: true }).first().click()
     await tab(1)
-    return framed("#secret:text('SECRET-A')")
+    return framed(`#secret:text('${secret}')`)
   }
-  const again = await reopen()
-  const kept = await again.evaluate(askWorker)
-  check(`${name}, preview names: a preview with a service worker opens again`, kept === "by the worker", kept)
-  await again.evaluate(installWorker, "/offline.js")
-  const offline = await reopen()
-  const reached = await until("the dev server behind a kept page", () => offline.evaluate(() => fetch("/data.json").then((r) => r.ok)))
-  check(`${name}, preview names: a page its worker kept for offline use reaches the dev server again`, reached)
+  const holds = (on: Frame) => on.evaluate(async () => `${localStorage.getItem("kept")} ${await fetch("/me").then((r) => r.text())}`)
+  const used = await (await reload(false, "SECRET-A")).evaluate(askWorker)
+  check(`${name}, preview names: the worker is still there after a reload`, used === "by the worker", used)
+  const fresh = await reload(true, "SECRET-A")
+  const [gone, held] = [await fresh.evaluate(askWorker), await holds(fresh)]
+  check(`${name}, preview names: a preview opened afresh has no old worker, and keeps storage and login`, gone === "no worker" && held === "yes owner", [gone, held])
+  await fresh.evaluate(installWorker, "/offline.js")
+  const offline = await (await reload(false, "SECRET-A")).evaluate(askWorker)
+  check(`${name}, preview names: a worker that keeps the page for offline use is there after a reload too`, offline === "by the worker", offline)
+  a.become("SECRET-C")
+  const next = await reload(true, "SECRET-C")
+  const [left, still] = [await next.evaluate(askWorker), await holds(next)]
+  check(`${name}, preview names: the next project on that port opens at once, with storage and login kept`, left === "no worker" && still === "yes owner", [left, still])
+  a.become("SECRET-A")
+  await next.evaluate(() => fetch("/logout"))
   await tab(2)
   const live = await framed("#word:text('first')")
   await live.waitForFunction(() => document.querySelector("#who")?.textContent !== "")

@@ -44,7 +44,8 @@ const page = (body: string) =>
     headers: { "Content-Type": "text/html" },
   })
 
-export function plainSite(secret: string) {
+export function plainSite(first: string) {
+  let secret = first
   const hits: string[] = []
   const server = Bun.serve({
     port: 0,
@@ -54,13 +55,19 @@ export function plainSite(secret: string) {
       hits.push(`${req.headers.get("upgrade") ? "WS" : req.method} ${pathname}${search}`)
       if (srv.upgrade(req)) return undefined
       if (pathname === "/data.json") return Response.json({ secret })
+      if (pathname === "/login") return new Response("in", { headers: { "Set-Cookie": "session=ok; HttpOnly; Path=/" } })
+      if (pathname === "/logout") return new Response("out", { headers: { "Set-Cookie": "session=; Max-Age=0; Path=/" } })
+      if (pathname === "/me") return new Response(req.headers.get("cookie")?.includes("session=ok") ? "owner" : "nobody")
       if (WORKERS[pathname]) return new Response(WORKERS[pathname], { headers: { "Content-Type": "text/javascript" } })
       if (pathname === "/go") return new Response(null, { status: 302, headers: { Location: "/next?x=2" } })
       return page(`<p id="secret">${secret}</p><button id="pop" onclick="window.pop=window.open('/popup')">open</button><a id="next" href="/next?x=1">next</a>${pathname === "/holder" ? '<iframe src="/inside"></iframe>' : ""}`)
     },
     websocket: { message: (ws, said) => void ws.send(`${secret}:${said}`) },
   })
-  return { port: server.port as number, hits, stop: () => server.stop(true) }
+  const become = (next: string) => {
+    secret = next
+  }
+  return { port: server.port as number, hits, become, stop: () => server.stop(true) }
 }
 
 export async function innerPage(page: Page, frame: Frame, hits: readonly string[]): Promise<{ asked: boolean; text: string }> {
