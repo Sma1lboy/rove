@@ -96,6 +96,10 @@ export class TextDoc {
     this.slot = slotOf(source.key)
   }
 
+  get unstored(): Drafts["unstored"] {
+    return this.drafts.unstored
+  }
+
   private put(patch: Partial<TextState>): void {
     this.state.set({ ...this.state.get(), ...patch })
   }

@@ -212,25 +212,35 @@ export const TOGETHER: readonly Scene[] = [
     check("opening the file again asks about nothing", asked === 0, asked)
   }],
   ["the browser has no room for the text", async ({ browser, at, check }, file) => {
-    const path = await file("full.txt", "one")
-    const { page, type, conflict, text } = await openEditor(await browser.newContext(WIDE), at, path)
-    await type(" first")
-    await writeFile(path, "theirs")
-    check("text on a full browser is asked about", await conflict())
-    await page.evaluate(() => {
-      for (let size = 4_000_000; size > 0; size = Math.floor(size / 2))
-        try {
-          localStorage.setItem(`fill${size}`, "x".repeat(size))
-        } catch {}
-    })
-    await type(" and more than fits")
-    await Bun.sleep(1_500)
-    const asked = page.waitForEvent("dialog", { timeout: 10_000 }).catch(() => null)
-    await page.close({ runBeforeUnload: true })
-    const dialog = await asked
-    check("closing the page asks when the text has no room", dialog?.type() === "beforeunload")
-    await dialog?.dismiss()
-    check("and the text is still in the editor", (await text()).includes("and more than fits"), await text())
+    for (const [name, look] of [["desktop", WIDE], ["phone", PHONE]] as const) {
+      const path = await file(`full-${name}.txt`, "one")
+      const { page, type, conflict, text } = await openEditor(await browser.newContext(look), at, path)
+      const note = page.getByText("Not stored yet: save or copy this text.").filter({ visible: true })
+      await type(" first")
+      await writeFile(path, "theirs")
+      check(`${name}: text on a full browser is asked about`, await conflict())
+      check(`${name}: text that is stored has no note`, (await note.count()) === 0)
+      await page.evaluate(() => {
+        for (let size = 4_000_000; size > 0; size = Math.floor(size / 2))
+          try {
+            localStorage.setItem(`fill${size}`, "x".repeat(size))
+          } catch {}
+      })
+      await type(" and more than fits")
+      check(`${name}: the editor says the text is not stored`, await until(() => note.isVisible()))
+      const cut = await note.evaluate((one) => one.scrollWidth > one.clientWidth).catch(() => true)
+      check(`${name}: and says it in full`, !cut)
+      const asked = page.waitForEvent("dialog", { timeout: 10_000 }).catch(() => null)
+      await page.close({ runBeforeUnload: true })
+      const dialog = await asked
+      check(`${name}: closing the page asks when the text has no room`, dialog?.type() === "beforeunload")
+      await dialog?.dismiss()
+      check(`${name}: and the text is still in the editor`, (await text()).includes("and more than fits"), await text())
+      await page.evaluate(() => {
+        for (const key of Object.keys(localStorage)) if (key.startsWith("fill")) localStorage.removeItem(key)
+      })
+      check(`${name}: the note goes once there is room`, await until(async () => (await note.count()) === 0))
+    }
   }],
   ["desktop and phone", async ({ browser, at, check }, file) => {
     const path = await file("devices.txt", "one")

@@ -11,16 +11,19 @@ import { type TextDoc, unsaved, withKept } from "./text-doc.ts"
 export function SaveNote({ doc }: { doc: TextDoc }) {
   useLocale()
   const s = useStore(doc.state)
-  if (s.phase !== "ready" || ((s.conflict || s.locked) && !s.error)) return null
-  const text = s.error
-    ? t(s.conflict ? "editor.notSaved" : "editor.failed", { error: s.error })
-    : s.held
-      ? t("editor.held")
-      : unsaved(s)
-        ? t("editor.saving")
-        : t("editor.saved")
+  const unstored = useStore(doc.unstored).has(doc.slot) && unsaved(s)
+  if (s.phase !== "ready" || ((s.conflict || s.locked) && !s.error && !unstored)) return null
+  const text = unstored
+    ? t("editor.unstored")
+    : s.error
+      ? t(s.conflict ? "editor.notSaved" : "editor.failed", { error: s.error })
+      : s.held
+        ? t("editor.held")
+        : unsaved(s)
+          ? t("editor.saving")
+          : t("editor.saved")
   return (
-    <output className={SAVE_NOTE} data-tone={s.error ? "error" : undefined} title={text}>
+    <output className={SAVE_NOTE} data-tone={s.error || unstored ? "error" : undefined} title={text}>
       {text}
     </output>
   )

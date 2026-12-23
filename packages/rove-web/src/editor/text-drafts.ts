@@ -1,8 +1,11 @@
+import { type Store, createStore } from "../store.ts"
+
 const PREFIX = "rove.web.textDraft "
 const WINDOW = "rove.web.textWindow"
 const DONE = "rove.web.textDone "
 const DONE_KEPT_MS = 7 * 24 * 60 * 60 * 1000
 const WRITE_AFTER_MS = 1000
+const RETRY_MS = 5000
 
 export interface Draft {
   readonly text: string
@@ -29,7 +32,7 @@ export interface Drafts {
   move(from: string, to: string): void
   leave(key: string): void
   flush(): void
-  unstored(): boolean
+  readonly unstored: Store<ReadonlySet<string>>
 }
 
 export type DraftStorage = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">
@@ -45,7 +48,15 @@ export function textDrafts(
   const mine = new Map<string, Draft>()
   const found = new Map<string, readonly Slot[]>()
   const waiting = new Set<string>()
-  const failed = new Set<string>()
+  const unstored = createStore<ReadonlySet<string>>(new Set())
+  const fails = (key: string) => unstored.get().has(key)
+  const failed = (key: string, now: boolean) => {
+    if (fails(key) === now) return
+    const next = new Set(unstored.get())
+    if (now) next.add(key)
+    else next.delete(key)
+    unstored.set(next)
+  }
   let timer: ReturnType<typeof setTimeout> | undefined
   const at = (key: string) => `${PREFIX}${owner} ${key}`
 
@@ -76,6 +87,16 @@ export function textDrafts(
   }
   const overOf = (key: string) =>
     (found.get(key) ?? readOwn(key)?.over ?? []).filter(({ slot, at }) => read(slot)?.at === at)
+  const outdated = (except: string) => {
+    const prefix = at("")
+    const written = Array.from({ length: storage?.length ?? 0 }, (_, i) => storage?.key(i) ?? "")
+      .filter((slot) => slot.startsWith(prefix))
+      .map((slot) => slot.slice(prefix.length))
+    return [...new Set([...written, ...Object.keys(earlier)])]
+      .filter((key) => key !== except)
+      .flatMap((key) => (read(at(key)) ?? read(earlier[key]?.slot ?? ""))?.over ?? [])
+      .filter(({ slot, at, shared }) => shared !== undefined && read(slot)?.at === at)
+  }
   const write = (key: string, text: string) => {
     if (!storage) throw new Error("this browser keeps nothing")
     const before = earlier[key]
@@ -97,10 +118,10 @@ export function textDrafts(
         storage.removeItem(slot)
         return store()
       })
-    const oldestFirst = () => [...overOf(key)].sort((a, b) => a.at - b.at).map(({ slot }) => slot)
     if (!store() && !storeInPlaceOf(replaced ? [replaced] : [])) {
-      dropDone(storage)
-      if (!store() && !storeInPlaceOf(oldestFirst())) {
+      const open = [...mine.keys()].flatMap((key) => [at(key), earlier[key]?.slot ?? ""])
+      dropDone(storage, 0, open)
+      if (!store() && !storeInPlaceOf(oldestFirst(overOf(key))) && !storeInPlaceOf(oldestFirst(outdated(key)))) {
         for (const [slot, old] of cleared)
           try {
             storage.setItem(slot, old)
@@ -120,17 +141,21 @@ export function textDrafts(
           const stored: Stored = { ...draft, at: Date.now(), over: overOf(key) }
           write(key, JSON.stringify(stored))
         }
-        failed.delete(key)
+        failed(key, false)
       } catch {
-        failed.add(key)
+        failed(key, true)
       }
     }
     waiting.clear()
+    if (unstored.get().size > 0) timer = setTimeout(flush, RETRY_MS)
   }
   const drafts: Drafts = {
     take(key) {
       const open = mine.get(key)
-      if (open) return open
+      if (open) {
+        const own = readOwn(key)
+        return { ...open, held: open.held || (own?.text === open.text && own.held) }
+      }
       const own = readOwn(key)
       if (own) {
         const { text, base, held, over } = own
@@ -140,7 +165,7 @@ export function textDrafts(
       }
       const [slot, left] = newestElsewhere(key) ?? []
       if (!slot || !left) return undefined
-      found.set(key, [...left.over, { slot, at: left.at }])
+      found.set(key, [...left.over.map(({ slot, at }) => ({ slot, at })), { slot, at: left.at }])
       return { text: left.text, base: left.base, held: true }
     },
     has: (key) => mine.has(key) || readOwn(key) !== undefined || newestElsewhere(key) !== undefined,
@@ -154,7 +179,7 @@ export function textDrafts(
       const over = overOf(key)
       mine.delete(key)
       waiting.delete(key)
-      failed.delete(key)
+      failed(key, false)
       forget(key)
       found.delete(key)
       try {
@@ -170,19 +195,21 @@ export function textDrafts(
       drafts.set(to, draft)
       flush()
       drafts.delete(from)
-      if (failed.has(to)) flush()
+      if (fails(to)) flush()
     },
     leave(key) {
       flush()
-      if (failed.has(key)) return
+      if (fails(key)) return
       mine.delete(key)
       found.delete(key)
     },
     flush,
-    unstored: () => failed.size > 0,
+    unstored,
   }
   return drafts
 }
+
+const oldestFirst = (slots: readonly Slot[]) => [...slots].sort((a, b) => a.at - b.at).map(({ slot }) => slot)
 
 function readSlot(storage: DraftStorage | null, slot: string): Stored | undefined {
   try {
@@ -198,8 +225,8 @@ function readSlot(storage: DraftStorage | null, slot: string): Stored | undefine
 const isDone = (storage: DraftStorage | null, slot: string, at: number) =>
   storage?.getItem(DONE + slot)?.startsWith(`${at} `) === true
 
-function dropDone(storage: DraftStorage | null, keptMs = 0, except: Earlier = {}): void {
-  const mine = new Set(Object.values(except).map(({ slot }) => slot))
+function dropDone(storage: DraftStorage | null, keptMs: number, except: readonly string[]): void {
+  const mine = new Set(except)
   for (const key of Array.from({ length: storage?.length ?? 0 }, (_, i) => storage?.key(i))) {
     if (!key?.startsWith(DONE)) continue
     const slot = key.slice(DONE.length)
@@ -233,7 +260,8 @@ export function windowDrafts(tab: DraftStorage | null, storage: DraftStorage | n
     }
     for (const [key, { slot, at }] of Object.entries(earlier))
       if (readSlot(storage, slot)?.at !== at) delete earlier[key]
-    dropDone(storage, DONE_KEPT_MS, earlier)
+    const own = Object.values(earlier).map(({ slot }) => slot)
+    dropDone(storage, DONE_KEPT_MS, own)
   } catch {}
   const claim = (left = false) => {
     try {
@@ -266,7 +294,7 @@ function browserDrafts(): Drafts {
     addEventListener("visibilitychange", drafts.flush)
     addEventListener("beforeunload", (e) => {
       drafts.flush()
-      if (drafts.unstored()) e.preventDefault()
+      if (drafts.unstored.get().size > 0) e.preventDefault()
     })
   }
   return drafts
