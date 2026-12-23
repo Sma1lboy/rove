@@ -240,6 +240,7 @@ describe("webhook filtering and local event hooks", () => {
       runtime: deps.runtime,
       selfLink: deps.link,
       inbox: deps.inbox,
+      daemon: {},
     } as never
 
     const listEvents = (await listHandler.handle({ mode: "event" }, ctx)) as { automations: Automation[] }

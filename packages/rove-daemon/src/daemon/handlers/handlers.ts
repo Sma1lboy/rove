@@ -125,6 +125,7 @@ export interface DaemonHandlerContext {
     readonly ptySocketPath?: () => string
     readonly pid: number
     readonly resident?: boolean
+    readonly stopSignal?: AbortSignal
     guiCount(): number
     guiCellSizes?(): readonly import("../contracts/channels-events.ts").CellPixelSize[]
     clientCount(): number

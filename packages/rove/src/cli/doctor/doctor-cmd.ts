@@ -18,8 +18,8 @@ import {
   defaultPtyHostLogPath,
   defaultPtyHostPidPath,
   defaultPtyHostSocketPath,
-  isProcessAlive,
 } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import { runningDaemonPid } from "@sma1lboy/rove-daemon/daemon/runtime/lifecycle.ts"
 import { readPidFile } from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
 
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
@@ -126,9 +126,10 @@ async function appendUnavailableProcess(
   socketPath: string,
 ): Promise<"wedged" | "down"> {
   const pid = await readPidFile(pidPath)
-  const wedged = pid !== null && pid !== undefined && isProcessAlive(pid)
-  if (wedged) out.push(`${label}: ✗ WEDGED — process alive (pid ${pid}) but socket is unreachable`)
-  else if (pid) out.push(`${label}: ✗ not running (stale pidfile → pid ${pid} is gone)`)
+  const alive = await runningDaemonPid(socketPath, pidPath)
+  const wedged = alive !== null
+  if (wedged) out.push(`${label}: ✗ WEDGED — process alive (pid ${alive}) but socket is unreachable`)
+  else if (pid) out.push(`${label}: ✗ not running (stale pidfile → pid ${pid} is not Rove)`)
   else out.push(`${label}: ✗ not running (no pidfile)`)
   if (existsSync(socketPath)) out.push(`          orphan socket file present: ${socketPath}`)
   return wedged ? "wedged" : "down"

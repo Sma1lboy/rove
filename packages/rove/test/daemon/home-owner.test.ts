@@ -1,11 +1,8 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import {
-  acquireHomeClaim,
-  daemonHomeOwnerPath,
-  parseHomeOwnerClaim,
-} from "@sma1lboy/rove-daemon/daemon/infra/home-owner.ts"
+import { daemonHomeOwnerPath, parseHomeOwnerClaim } from "@sma1lboy/rove-daemon/daemon/infra/home-lease.ts"
+import { acquireHomeClaim } from "@sma1lboy/rove-daemon/daemon/infra/home-owner.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 const absent = async () => "absent" as const

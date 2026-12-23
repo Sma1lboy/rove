@@ -47,6 +47,7 @@ async function inbox(
     orch,
     automations: store,
     selfLink: link,
+    daemon: {},
   } as never
   const added = (await handler("inbox.tokenAdd").handle(
     { name: "grokbot", ...("to" in token ? {} : { to: `routine:${routine.id}` }), ...token },

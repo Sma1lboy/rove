@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -169,9 +170,10 @@ describe("runDoctorSubcommand", () => {
     const { defaultPtyHostPidPath } = await import("@sma1lboy/rove-daemon/daemon/infra/paths.ts")
     const pidPath = defaultPtyHostPidPath()
     mkdirSync(join(pidPath, ".."), { recursive: true })
-    writeFileSync(pidPath, String(process.pid))
+    const host = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)", "pty-host"], { stdio: "ignore" })
+    writeFileSync(pidPath, String(host.pid))
 
-    await runDoctorSubcommand(["--fix"])
+    await runDoctorSubcommand(["--fix"]).finally(() => host.kill("SIGKILL"))
 
     expect(output()).toContain("WEDGED")
     expect(output()).toMatch(/(rove|rove) reset/)

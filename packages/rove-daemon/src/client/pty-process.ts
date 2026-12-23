@@ -10,6 +10,7 @@ import {
   defaultPtyHostPidPath,
   defaultPtyHostSocketPath,
 } from "../daemon/infra/paths.ts"
+import { processOfRecord } from "../daemon/infra/process-record.ts"
 import { isUnderKey } from "../daemon/pty/pty-alias.ts"
 import { FREEZE_TTL_MS } from "../daemon/pty/pty-freeze-store.ts"
 import type { PtySessionInfo } from "../daemon/pty/pty-observability.ts"
@@ -196,7 +197,12 @@ export async function ensurePtyHostReachable(): Promise<string> {
 
   const recordedPid = await readPidFile(defaultPtyHostPidPath())
   const hostPid =
-    recordedPid !== null && recordedPid !== process.pid && isProcessAlive(recordedPid) ? recordedPid : null
+    recordedPid !== null &&
+    recordedPid !== process.pid &&
+    isProcessAlive(recordedPid) &&
+    processOfRecord(recordedPid, defaultPtyHostPidPath()) !== "other"
+      ? recordedPid
+      : null
   if (hostPid !== null || firstProbe === "wedged") {
     const deadline = Date.now() + BUSY_PTY_HOST_GRACE_MS
     let state: DaemonSocketState = firstProbe

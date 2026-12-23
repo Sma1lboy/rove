@@ -158,38 +158,31 @@ describe("rove daemon stop", () => {
       name === "hello" && homeDir !== undefined ? { protocolVersion: 2, homeDir } : {},
     )
 
-  it("requests daemon.stop and reports success", async () => {
-    daemonServing(home)
+  it.each([
+    ["graceful", "rove daemon: stopped", undefined],
+    ["sigkill", "was killed", undefined],
+    ["absent", "no daemon running at", undefined],
+    ["survived", "is still running (pid 7)", 1],
+    ["refused", "refused to stop", 1],
+  ])("says what happened to the process: %s", async (method, said, exitCode) => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined)
+    daemonServing(method === "graceful" ? undefined : home)
+    mocks.stopDaemonProcess.mockResolvedValue({ pid: 7, method })
     await runDaemonSubcommand(["stop"])
-    expect(mocks.daemonRequest).toHaveBeenCalledWith("daemon.stop", { homeDir: home })
-    expect(output()).toContain("stop requested")
-    expect(mocks.daemonClose).toHaveBeenCalledTimes(1)
-  })
-
-  it("still stops a daemon too old to report its home in hello", async () => {
-    daemonServing(undefined)
-    await runDaemonSubcommand(["stop"])
-    expect(mocks.daemonRequest).toHaveBeenCalledWith("daemon.stop", { homeDir: home })
-    expect(output()).toContain("stop requested")
+    expect(output() + errorSpy.mock.calls.join("\n")).toContain(said)
+    expect(process.exitCode).toBe(exitCode)
+    errorSpy.mockRestore()
   })
 
   it("refuses to stop a daemon that serves another home, and says why", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined)
     daemonServing("/Users/someone-else")
     await runDaemonSubcommand(["stop"])
-    expect(mocks.daemonRequest.mock.calls.map(([name]) => name)).toEqual(["hello"])
+    expect(mocks.stopDaemonProcess).not.toHaveBeenCalled()
     expect(errorSpy.mock.calls.join("\n")).toContain("serves /Users/someone-else")
     expect(process.exitCode).toBe(1)
     errorSpy.mockRestore()
     process.exitCode = undefined
-  })
-
-  it("exits cleanly (no error) when no daemon is running", async () => {
-    mocks.daemonRequest.mockRejectedValue(new Error("ECONNREFUSED"))
-    await runDaemonSubcommand(["stop"])
-    expect(output()).toContain("no daemon running at")
-    expect(exitSpy).not.toHaveBeenCalled()
-    expect(process.exitCode).toBeUndefined()
   })
 })
 
@@ -214,7 +207,7 @@ describe("rove daemon start", () => {
     mocks.startDaemonServer.mockImplementation(async (create: () => Promise<unknown>) => {
       expect(mocks.createRoveCore).not.toHaveBeenCalled()
       expect(await create()).toBe(core.orchestrator)
-      return { socketPath: "/tmp/x.sock", close: vi.fn() }
+      return { socketPath: "/tmp/x.sock", close: vi.fn(), closed: new Promise(() => {}) }
     })
 
     await runDaemonSubcommand(["start"])

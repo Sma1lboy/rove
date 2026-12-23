@@ -1,6 +1,7 @@
 import { type Server, createServer } from "node:net"
 import { sweepPtyHostSessions } from "../../client/pty-process.ts"
 import { readRoveEnv } from "../../compat-env.ts"
+import { SHUTDOWN_GRACE_MS } from "../../mods/hook-run.ts"
 import { type ModRuntime, maybeStartModRuntime } from "../../mods/runtime.ts"
 import { listObservedPtyHost } from "../activity/activity-observer-io.ts"
 import type { HookSpool } from "../activity/hook-spool.ts"
@@ -52,6 +53,8 @@ import { createSocketOwnershipGuard, listenOnUnixSocket } from "./socket-guard.t
 import { handleSubscribe } from "./subscribe.ts"
 
 export type DaemonRequestFrame = Extract<DaemonFrame, { type: "request" }>
+
+const COLLECTORS_STOP_MS = 2_000
 
 export function createRowStatusStore(deps: {
   readonly bus: DaemonEventBus
@@ -193,7 +196,7 @@ export function wireSandboxWatch(deps: {
     await deps.stopSoon("stop")
   }
   const everyMs = Number(readRoveEnv("SANDBOX_WATCH_MS")) || undefined
-  deps.resources.defer(startSandboxWatch(sandboxWatch, retire, everyMs))
+  deps.resources.defer("sandbox watch", startSandboxWatch(sandboxWatch, retire, everyMs))
 }
 
 export function buildHandlerContext(
@@ -244,6 +247,7 @@ export function buildHandlerContext(
       ptySocketPath: () => defaultPtyHostSocketPath(deps.rawHomeDir),
       pid: process.pid,
       resident: deps.lifetime.isResident(),
+      stopSignal: deps.lifetime.stopSignal,
       guiCount: () => deps.lifetime.guiCount(),
       guiCellSizes: () => {
         const sizes: CellPixelSize[] = []
@@ -326,9 +330,10 @@ function wireTaskSnapshotAndCollectors(deps: {
     runtime.defaultTaskVendor,
   )
   const sweeper = createPtySessionSweeper({ orch, lifetime, homeDir: deps.options.homeDir })
-  deps.resources.defer(() => sweeper.drain())
+  deps.resources.defer("session sweep", () => sweeper.drain())
   const taskDeltas = new TaskDeltaTracker()
   deps.resources.defer(
+    "task feed",
     orch.subscribeTasks((snapshot) => {
       const { state: snap, delta } = taskDeltas.next(snapshot.map(serializeTask))
       bus.publish("task.snapshot", snap)
@@ -342,6 +347,7 @@ function wireTaskSnapshotAndCollectors(deps: {
   const recordLaunch = launchSessionRecorder(orch, runtime, stores.tabs)
   const restoreClaim = claimRestorer(inbox, activity)
   deps.resources.defer(
+    "collectors",
     startDaemonCollectors(
       orch,
       runtime,
@@ -374,10 +380,12 @@ function wireTaskSnapshotAndCollectors(deps: {
         dispatches: stores.dispatches,
         pendingStarts: stores.pendingStarts,
         socketPath,
+        stopping: lifetime.stopSignal,
       },
       activity,
       inbox,
     ),
+    COLLECTORS_STOP_MS,
   )
 }
 
@@ -402,7 +410,7 @@ export function wireDaemonWatchers(deps: {
   }
   const ownerOf: PtyOwnerResolver = (taskId, tabId, at) => stores.aliases.ownerOf(taskId, tabId, at)
   const modRuntime = maybeStartModRuntime(bus, deps.options, socketPath, (line) => logDaemonInfo("mod-runtime", line))
-  deps.resources.defer(() => modRuntime?.stop())
+  deps.resources.defer("mods", () => modRuntime?.stop(), SHUTDOWN_GRACE_MS + 500)
   wireTaskSnapshotAndCollectors({
     core: deps.core,
     options: deps.options,
@@ -416,6 +424,7 @@ export function wireDaemonWatchers(deps: {
   wireSandboxWatch({ homeDir: deps.options.homeDir, stopSoon: deps.stopSoon, resources: deps.resources })
   const sessionFallback = new SessionFallback()
   deps.resources.defer(
+    "pty exits",
     startPtyExitWatch({
       ...(deps.options.homeDir ? { homeDir: deps.options.homeDir } : {}),
       mods: () => modRuntime,
@@ -459,7 +468,7 @@ export async function bindAndArmDaemonSocket(deps: {
       void deps.stopSoon("socket-lost").catch((err) => logDaemonError("daemon-socket-lost-shutdown", err))
     },
   })
-  resources.defer(async () => {
+  resources.defer("socket", async () => {
     const payload: DaemonStoppingPayload = { reason: deps.getStopReason(), roveVersion: deps.currentVersion }
     broadcast(clients, { type: "event", name: "daemon.stopping", payload })
     for (const client of clients) client.socket.destroy()
@@ -471,7 +480,7 @@ export async function bindAndArmDaemonSocket(deps: {
   await writeTextAtomic(endpointPathFor(pidPath), `${socketPath}\n`)
   if (deps.resident) {
     writeResidentMarker(deps.residentMarker)
-    resources.defer(() => {
+    resources.defer("resident marker", () => {
       if (deps.getStopReason() === "stop") clearResidentMarker(deps.residentMarker)
     })
   }

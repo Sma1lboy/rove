@@ -9,12 +9,14 @@ Control the background daemon, diagnose environment issues with `rove doctor`, o
 ```bash
 rove daemon status                         # status JSON; exit 1 if stopped
 rove daemon start [--resident]             # run in foreground
-rove daemon stop
+rove daemon stop                           # returns once the process is gone
 rove daemon restart                        # stop and respawn in background
 rove daemon relay [--pty] [--preamble]     # bridge stdio to daemon/PTY socket
 ```
 
 Bare `rove daemon` runs `status`. Logs write to `~/.rove/daemon.log`.
+
+`stop` prints `stopped` only when the old process has exited, normally within a few seconds. A daemon that does not finish is killed (`stopped (pid N did not stop in time and was killed)`). It exits `1` if the daemon refused or its process is still running. Hosted sessions keep running. A precheck or script that was running is cut off and [recorded that way](./ROUTINES-REPORTS.md#run-outcomes-and-reports). `daemon.log` names any part of the daemon that did not finish in time (`[daemon-shutdown]`).
 
 ### Headless hosts: `--resident`
 

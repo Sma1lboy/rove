@@ -5,8 +5,7 @@ import { fileURLToPath } from "node:url"
 import { ROVE_PRODUCT_NAME } from "../compat-env.ts"
 import { DAEMON_PROTOCOL_VERSION } from "../daemon/contracts/protocol.ts"
 import { defaultDaemonLogPath, defaultDaemonPidPath, defaultDaemonSocketPath } from "../daemon/infra/paths.ts"
-import { isProcessAlive, stopDaemonProcess } from "../daemon/runtime/lifecycle.ts"
-import { readPidFile } from "../daemon/runtime/socket-guard.ts"
+import { isProcessAlive, runningDaemonPid, stopDaemonProcess } from "../daemon/runtime/lifecycle.ts"
 import { spawnDetachedDaemon } from "./detached-spawn.ts"
 import { RoveDaemonClient } from "./index.ts"
 
@@ -107,8 +106,8 @@ export async function ensureDaemonReachable(
       if (await testDaemonResponds(socketPath, helloMs)) return socketPath
       await new Promise((resolveTimer) => setTimeout(resolveTimer, 50))
     }
-    const waitedOn = await readPidFile(defaultDaemonPidPath())
-    if (waitedOn !== null && waitedOn !== process.pid && isProcessAlive(waitedOn)) {
+    const waitedOn = await runningDaemonPid(socketPath, defaultDaemonPidPath())
+    if (waitedOn !== null && waitedOn !== process.pid) {
       throw unresponsiveDaemonError(waitedOn, socketPath)
     }
     throw new Error(
@@ -118,7 +117,7 @@ export async function ensureDaemonReachable(
   try {
     if ((await probeDaemonSocket(socketPath, helloMs)) === "alive") return socketPath
 
-    const livePid = await readPidFile(defaultDaemonPidPath())
+    const livePid = await runningDaemonPid(socketPath, defaultDaemonPidPath())
     if (livePid !== null && livePid !== process.pid && isProcessAlive(livePid)) {
       const deadline = Date.now() + busyGraceMs
       while (Date.now() < deadline) {
@@ -190,11 +189,14 @@ export async function restartDaemon(overrides: Partial<RestartDeps> = {}): Promi
   const pidPath = defaultDaemonPidPath()
   const deps: RestartDeps = {
     resolveSpawn: resolveRoveSpawn,
-    stop: () => stopDaemonProcess(socketPath, pidPath, { reason: "restart" }),
+    stop: async () => {
+      const { pid, method } = await stopDaemonProcess(socketPath, pidPath, { reason: "restart" })
+      if (method === "survived") throw survivingDaemonError(pid)
+    },
     spawn: (command, args) =>
       spawnDetachedDaemon(command, args, autospawnDaemonEnv(process.env, "explicit-restart"), defaultDaemonLogPath()),
     responds: () => testDaemonResponds(socketPath),
-    supervisor: async () => readSupervisor(await readPidFile(pidPath)),
+    supervisor: async () => readSupervisor(await runningDaemonPid(socketPath, pidPath)),
     restartUnit,
     lockPath: `${pidPath}.spawn-lock`,
     waitMs: SPAWN_LOCK_WAIT_MS,
@@ -209,7 +211,9 @@ export async function restartDaemon(overrides: Partial<RestartDeps> = {}): Promi
   try {
     const [command, ...args] = deps.resolveSpawn(DAEMON_START_ARGS)
     const unit = await deps.supervisor().catch(() => null)
-    await deps.stop().catch(() => {})
+    await deps.stop().catch((err: unknown) => {
+      if (err instanceof Error && err.name === SURVIVING_DAEMON) throw err
+    })
     const answersWithin = async (ms: number): Promise<boolean> => {
       const by = Date.now() + ms
       while (Date.now() < by) {
@@ -293,6 +297,17 @@ export class StaleInstallError extends Error {
     this.name = "StaleInstallError"
     this.candidates = candidates
   }
+}
+
+const SURVIVING_DAEMON = "SurvivingDaemonError"
+
+function survivingDaemonError(pid: number | null): Error {
+  return Object.assign(
+    new Error(`rove: the old daemon (pid ${pid}) is still running after SIGKILL; not starting another`),
+    {
+      name: SURVIVING_DAEMON,
+    },
+  )
 }
 
 const UNRESPONSIVE_DAEMON = "UnresponsiveDaemonError"
