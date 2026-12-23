@@ -13,7 +13,7 @@ import { updateStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import type { ApiEnvelope, ApiParams } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { type DaemonServer, startDaemonServer } from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
 import type { McpMode } from "@sma1lboy/rove-daemon/mcp/types.ts"
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { setInbound } from "../../src/cli/api/inbound.ts"
 import { daemonRuntime } from "../../src/core/daemon-runtime.ts"
 import { type DaemonHarness, bootDaemonHarness, fakeOrchestrator } from "./harness.ts"
@@ -304,6 +304,45 @@ describe("where a caller may read files", () => {
       expect(everywhere).toContain(INSIDE)
       expect(leaks(everywhere)).toBe(false)
     }
+  })
+})
+
+describe("paths the check and the read could take differently", () => {
+  const reads: [string, ApiParams][] = [
+    ["worktree-file", {}],
+    ["worktree-file-part", {}],
+    ["worktree-diff-file", { scope: "working" }],
+  ]
+  const askers: [string, (verb: string, params: ApiParams) => Promise<string>][] = [
+    ["a readonly MCP client", (verb, params) => mcp("readonly", verb, params)],
+    [
+      "a machine denied terminals",
+      async (verb, params) => JSON.stringify(await invoke({ verb, params, forwarded: true })),
+    ],
+  ]
+
+  it.each(askers)("a folder named ~ in the worktree is not the home folder for %s", async (_, ask) => {
+    mkdirSync(join(worktree, "~", "worktree"), { recursive: true })
+    symlinkSync(secret, join(worktree, "~", "worktree", "leak.md"))
+    vi.stubEnv("ROVE_HOME_DIR", base)
+    try {
+      setInbound("terminals", false)
+      for (const [verb, more] of reads) {
+        const text = await ask(verb, { "task-id": HERE, path: "~/worktree/leak.md", ...more })
+        expect(text, verb).toMatch(/MCP_FORBIDDEN|INBOUND_DENIED/)
+        expect(holds(text, OUTSIDE), verb).toBe(false)
+      }
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it.each(askers)("going up from a linked folder stays in the worktree for %s", async (_, ask) => {
+    setInbound("terminals", false)
+    const path = `${worktree}/linkdir/../outside/secret.md`
+    const texts = await Promise.all(reads.map(([verb, more]) => ask(verb, { "task-id": HERE, path, ...more })))
+    expect(texts.map((text) => holds(text, OUTSIDE))).toEqual([false, false, false])
+    for (const text of texts) expect(text).toContain("an absolute path cannot contain ..")
   })
 })
 

@@ -4,6 +4,7 @@ import { t } from "../i18n"
 import { type PatchNote, patchPath, readStub, stubLine, stubPatch } from "../lib/pure/diff-patch"
 import { parseNumstatRows, unquoteGitPath } from "../lib/pure/git-parsers"
 import { type WorktreeContentDeps, readWorktreeFile, runWorktreeGit, worktreeFileSize } from "./content"
+import { filePath } from "./folder.ts"
 
 export function filetypeOf(relPath: string, firstLine?: string): string | undefined {
   const leaf = relPath.slice(relPath.lastIndexOf("/") + 1)
@@ -334,8 +335,10 @@ export async function loadPreviewData(
   return loadFileContent(worktree, relPath)
 }
 
-export const loadFileAt = (worktree: string, path: string): Promise<PreviewData> =>
-  loadFileContent(dirname(path), basename(path), { execForPath: () => execHostForWorktreePath(worktree) })
+export function loadFileAt(worktree: string, path: string): Promise<PreviewData> {
+  const full = filePath(worktree, path)
+  return loadFileContent(dirname(full), basename(full), { execForPath: () => execHostForWorktreePath(worktree) })
+}
 
 export async function loadFileContent(
   worktree: string,

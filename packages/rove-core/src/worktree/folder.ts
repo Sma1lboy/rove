@@ -1,5 +1,5 @@
 import { readdir, stat } from "node:fs/promises"
-import { isAbsolute, join, normalize } from "node:path"
+import { isAbsolute, join, normalize, resolve } from "node:path"
 import { homeDir } from "../env.ts"
 import type { ExecHost } from "../exec/exec-host.ts"
 import { execHostForWorktreePath } from "../exec/resolve.ts"
@@ -7,13 +7,22 @@ import { ApiError } from "../lib/pure/api-error.ts"
 
 const MAX_ENTRIES = 5_000
 
+export function filePath(worktreePath: string, typed: string): string {
+  if (isAbsolute(typed) && typed.split(/[\\/]/).includes(".."))
+    throw new ApiError(`${typed}: an absolute path cannot contain ..`, "BAD_ARGS")
+  return resolve(worktreePath, typed)
+}
+
+async function homeOn(exec: ExecHost): Promise<string> {
+  if (!exec.isRemote) return homeDir()
+  const { exitCode, stdout } = await exec.run(["printenv", "HOME"])
+  const home = stdout.trim()
+  if (exitCode !== 0 || !home) throw new ApiError("cannot find the home folder on that computer", "NOT_FOUND")
+  return home
+}
+
 export async function folderPath(exec: ExecHost, worktreePath: string, typed: string): Promise<string> {
-  const home = !/^~(?=\/|$)/.test(typed)
-    ? ""
-    : exec.isRemote
-      ? (await exec.run(["printenv", "HOME"])).stdout.trim()
-      : homeDir()
-  const path = home ? home + typed.slice(1) : typed
+  const path = /^~(?=\/|$)/.test(typed) ? (await homeOn(exec)) + typed.slice(1) : typed
   const full = normalize(isAbsolute(path) ? path : join(worktreePath, path))
   return full.length > 1 ? full.replace(/[\\/]+$/, "") || "/" : full
 }

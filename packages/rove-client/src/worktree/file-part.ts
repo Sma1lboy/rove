@@ -1,7 +1,8 @@
 import { open, stat } from "node:fs/promises"
-import { extname, resolve } from "node:path"
+import { extname } from "node:path"
 import { PREVIEW_MIME, type PreviewFile } from "@sma1lboy/rove-client/worktree/file-read.ts"
 import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
+import { filePath } from "@sma1lboy/rove-core/worktree/folder.ts"
 
 export const FILE_PART_MAX_BYTES = 2 * 1024 * 1024
 
@@ -43,7 +44,7 @@ export async function readFilePart(
   length = FILE_PART_MAX_BYTES,
 ): Promise<FilePart> {
   if (path === "" || path.includes("\0")) throw new ApiError("path is empty or not a path", "BAD_ARGS")
-  const real = resolve(worktreePath, path)
+  const real = filePath(worktreePath, path)
   const found = await stat(real).catch((err: NodeJS.ErrnoException) => {
     if (err.code === "EACCES" || err.code === "EPERM") throw new ApiError(`${path} cannot be read`, "NOT_READABLE")
     throw new ApiError(`${path} does not exist`, "NOT_FOUND")

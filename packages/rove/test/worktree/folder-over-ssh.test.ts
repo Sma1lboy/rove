@@ -18,7 +18,13 @@ vi.mock("@sma1lboy/rove-core/exec/resolve.ts", async (original) => {
     override readonly isRemote = true as never
     override async run(argv: readonly string[], opts: ExecOpts = {}) {
       if (argv[0] === "realpath") {
-        const real = { [WT]: "/data/wt", [`${WT}/in.md`]: "/data/wt/in.md", [`${WT}/out`]: "/etc" }[argv[1] ?? ""]
+        if (argv[1] === `${WT}/cut`) return { stdout: "", stderr: "", exitCode: 255 }
+        const real = {
+          [WT]: "/data/wt",
+          [`${WT}/in.md`]: "/data/wt/in.md",
+          [`${WT}/~`]: "/data/wt/~",
+          [`${WT}/out`]: "/etc",
+        }[argv[1] ?? ""]
         return { stdout: `${real ?? argv[1]}\n`, stderr: "", exitCode: 0 }
       }
       const said = { printenv: "/home/dev\n", ls: "far.md\nsub/\n" }[argv[0] ?? ""] ?? ""
@@ -50,11 +56,17 @@ test("a session over ssh lists, searches and opens files outside its project on 
 })
 
 test("a limited caller's paths are checked against the links of the computer the session is on", async () => {
-  const refuse = (file: string) =>
+  const refuse = (file: string, kind: true | "folder" = true) =>
     refuseFilesOutside(
-      { args: { files: () => [file] }, caller: { insideWorktree: "mcp:readonly" } } as unknown as VerbContext,
+      {
+        args: { files: (from: unknown) => (from === kind ? [file] : []) },
+        caller: { insideWorktree: "mcp:readonly" },
+      } as unknown as VerbContext,
       WT,
     )
   await refuse("in.md")
-  for (const file of ["out", "~", "../other", "/etc/hosts"]) await expect(refuse(file), file).rejects.toThrow("outside")
+  await refuse("~")
+  for (const file of ["out", "../other", "/etc/hosts"]) await expect(refuse(file), file).rejects.toThrow("outside")
+  await expect(refuse("~", "folder")).rejects.toThrow("outside")
+  await expect(refuse("cut"), "the connection dropped").rejects.toThrow("outside")
 })

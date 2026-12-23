@@ -53,8 +53,8 @@ async function readWorktree<T>(
   })
   const params: ApiParams = { "task-id": there.taskId, ...Object.fromEntries(given) }
   const limit = ctx.caller.insideWorktree
-  const limited =
-    limit !== undefined && ctx.args.files(true).length > 0 ? { ...params, [INSIDE_WORKTREE]: limit } : params
+  const named = [...ctx.args.files(true), ...ctx.args.files("folder")]
+  const limited = limit !== undefined && named.length > 0 ? { ...params, [INSIDE_WORKTREE]: limit } : params
   const envelope = await forwardVerb(requireMachine(there.machine), verb, limited)
   if (!envelope.ok) {
     const { message, code, ...data } = envelope.error
@@ -75,7 +75,7 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
       {
         name: "dir",
         type: "string",
-        file: true,
+        file: "folder",
         placeholder: "PATH",
         description: "List this folder only: absolute, `~/…`, or relative to the worktree.",
       },
@@ -163,7 +163,7 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
       {
         name: "dir",
         type: "string",
-        file: true,
+        file: "folder",
         placeholder: "PATH",
         description:
           "Search this folder instead of the worktree: absolute, `~/…`, or relative to the worktree. Paths in the result are relative to it, and `dir` is its full path.",
