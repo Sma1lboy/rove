@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { absPath, isAbsPath } from "../src/ops/args.ts"
 import { type TaskOpsDeps, reorderDaemonTab, taskOps } from "../src/ops/tasks/taskops.ts"
 import { taskOpDeps } from "../src/ops/tasks/tasks-shared.ts"
+import { BridgeError } from "../src/transport/protocol.ts"
 import { ENGINES, T, fakeApi, isolateTaskOpDeps } from "./task-ops-harness.ts"
 
 isolateTaskOpDeps()
@@ -382,6 +383,19 @@ describe("fs.subdirs and repo.probe", () => {
       { "repo-match": { repo: "C:\\w\\app" } },
     )
     expect(repo.result).toEqual({ ok: true, repo: "C:\\w\\app", branches: [], current: null })
+  })
+
+  test("probe on another machine says when that machine does not let this one look at the folder", async () => {
+    const { result } = await run(
+      "repo.probe",
+      { path: "/home/me/notes", machine: "deck" },
+      {
+        "repo-match": () => {
+          throw new BridgeError("INBOUND_DENIED", "not a project")
+        },
+      },
+    )
+    expect(result).toEqual({ ok: true, repo: "/home/me/notes", denied: true, branches: [], current: null })
   })
 })
 

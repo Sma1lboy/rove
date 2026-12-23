@@ -14,6 +14,7 @@ export interface ProbeResult {
   readonly repo: string
   readonly reason?: string
   readonly git?: false
+  readonly denied?: true
   readonly branches?: readonly string[]
   readonly current?: string | null
   readonly worktrees?: readonly AdoptableRow[]
