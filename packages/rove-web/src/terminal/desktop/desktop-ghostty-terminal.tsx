@@ -1,7 +1,7 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { useEffect, useRef, useState } from "react"
 import { t, useLocale } from "../../i18n/index.ts"
-import { terminalMayFocus } from "../../keys/esc-interrupt.ts"
+import { giveTerminalFocus } from "../../keys/esc-interrupt.ts"
 import { terminalText } from "../../keys/keymap-text.ts"
 import { useEveryRow } from "../../lib/every-row.ts"
 import { tabAtMenu } from "../../split/tab-at-menu.ts"
@@ -98,17 +98,16 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
   useEffect(() => {
     const fresh = !arrived.current
     arrived.current = true
-    if (shouldFocus) {
-      if (fresh && !terminalMayFocus()) return
-      if (imeRef.current && document.activeElement !== imeRef.current) {
-        imeRef.current.focus({ preventScroll: true })
-      }
-    } else if (props.shown === false) {
+    if (shouldFocus)
+      return giveTerminalFocus(expected, fresh, () => {
+        if (document.activeElement !== imeRef.current) imeRef.current?.focus({ preventScroll: true })
+      })
+    if (props.shown === false) {
       if (imeRef.current && document.activeElement === imeRef.current) imeRef.current.blur()
       const id = surfaceIdRef.current
       if (id) desktopTerminal()?.setFocus(id, false)
     }
-  }, [shouldFocus, props.shown])
+  }, [shouldFocus, props.shown, expected])
 
   const ownSession = !leafId || leafId === "leaf-1"
   const { revive, answeredExit, usageLimit, dismissLimit, reopen } = useGhosttyRevive({

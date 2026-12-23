@@ -1,4 +1,5 @@
 import { useEffect } from "react"
+import { covered, focusIsLoose, onceUncovered } from "../lib/focus-trap.ts"
 import { shownTerminalInput } from "../shell/pane-focus.ts"
 import { termFor } from "../terminal/term-control.ts"
 import { TERMINAL } from "../terminal/xterm/term-focus.ts"
@@ -91,6 +92,15 @@ export function terminalMayFocus(
 ): boolean {
   if (typedIn(el) || el?.closest(".side-panel :focus-visible")) return el?.getClientRects().length === 0
   return !selecting()
+}
+
+let holder: string | null = null
+
+export function giveTerminalFocus(stream: string, fresh: boolean, focus: () => void): (() => void) | undefined {
+  const again = holder === stream
+  holder = stream
+  if (covered()) return onceUncovered(() => (again ? focusIsLoose() : terminalMayFocus()) && focus())
+  if (!fresh || terminalMayFocus()) focus()
 }
 
 export function leaveField(): void {

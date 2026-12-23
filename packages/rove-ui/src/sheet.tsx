@@ -85,6 +85,7 @@ export function Sheet(props: {
         tabIndex={-1}
         open
         aria-modal="true"
+        data-yields-focus={leaving || props.keepFocus ? "" : undefined}
         aria-label={props.label}
         className={`${PANEL} ${pull.pulling ? pull.className : leaving ? "animate-sheet-out" : "motion-safe:animate-sheet-in"}`}
         style={pull.style}
