@@ -1,3 +1,4 @@
+import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
 import { resolveRoveSpawn } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
 import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
@@ -32,17 +33,48 @@ export async function runPtyHostSubcommand(argv: readonly string[]): Promise<voi
   process.once("SIGTERM", () => void shutdown("SIGTERM"))
 }
 
-async function runHandoff(): Promise<void> {
-  process.env.ROVE_RPC_TIMEOUT_MS ??= "60000"
-  const client = new RoveDaemonClient(defaultPtyHostSocketPath())
+const SETTLE_MS = 1500
+
+interface ListedSessions {
+  readonly sessions: readonly { readonly key: string; readonly pid: number | null; readonly alive: boolean }[]
+}
+
+export async function handOffSessions(
+  socketPath: string,
+): Promise<{ readonly pid: number; readonly kept: number; readonly lost: readonly string[] }> {
+  const client = new RoveDaemonClient(socketPath)
+  let before: ListedSessions
+  let pid: number
   try {
     await client.connect()
-    const result = await client.request<{ pid: number; sessions: number }>("pty.handoff")
-    console.log(`pty host handed ${result.sessions} live session(s) to pid ${result.pid}`)
-  } catch (err) {
-    console.error(`rove pty-host handoff: ${err instanceof Error ? err.message : String(err)}`)
-    process.exitCode = 1
+    before = await client.request<ListedSessions>("pty.list")
+    pid = (await client.request<{ pid: number }>("pty.handoff")).pid
   } finally {
     client.close()
   }
+  await new Promise((resolve) => setTimeout(resolve, SETTLE_MS))
+  const successor = new RoveDaemonClient(socketPath)
+  try {
+    await successor.connect()
+    const { sessions } = await successor.request<ListedSessions>("pty.list")
+    const alive = new Map(sessions.filter((s) => s.alive).map((s) => [s.key, s.pid]))
+    const moved = before.sessions.filter((s) => s.alive && !s.key.startsWith("::"))
+    const lost = moved.filter((s) => alive.get(s.key) !== s.pid).map((s) => s.key)
+    return { pid, kept: moved.length - lost.length, lost }
+  } finally {
+    successor.close()
+  }
+}
+
+async function runHandoff(): Promise<void> {
+  process.env.ROVE_RPC_TIMEOUT_MS ??= "60000"
+  try {
+    const { pid, kept, lost } = await handOffSessions(defaultPtyHostSocketPath())
+    console.log(t("update.handoff.moved", { count: kept, pid }))
+    if (lost.length === 0) return
+    console.error(t("update.handoff.lost", { count: lost.length, list: lost.join(", ") }))
+  } catch (err) {
+    console.error(`rove pty-host handoff: ${err instanceof Error ? err.message : String(err)}`)
+  }
+  process.exitCode = 1
 }

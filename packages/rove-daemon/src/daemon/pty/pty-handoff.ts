@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
-import { closeSync, fstatSync, readFileSync, statSync, writeSync } from "node:fs"
+import { closeSync, fstatSync, openSync, readFileSync, statSync, writeSync } from "node:fs"
 import type { Readable, Writable } from "node:stream"
 import { StringDecoder } from "node:string_decoder"
 import { isatty } from "node:tty"
@@ -68,6 +68,17 @@ function slavePathOfMaster(fds: readonly number[]): string | null {
     } catch {}
   }
   return null
+}
+
+function assertDistinctTerminals(count: number): void {
+  const seen = new Set<string>()
+  for (let fd = FIRST_MASTER_FD; fd < FIRST_MASTER_FD + count; fd++) {
+    if (!isatty(fd)) throw new Error(`inherited fd ${fd} is not a terminal`)
+    const id = process.platform === "linux" ? slavePathOfMaster([fd]) : String(fstatSync(fd).rdev)
+    if (id === null) continue
+    if (seen.has(id)) throw new Error("the running host cannot pass every session on; no session was moved")
+    seen.add(id)
+  }
 }
 
 function slavePathOf(pid: number): string | null {
@@ -313,6 +324,8 @@ export async function handOffToSuccessor(opts: HandOffOptions): Promise<{ pid: n
   const [file, ...args] = opts.command
   if (!file) throw handoffError(HANDOFF_FAILED, "no successor command")
   const fds = opts.candidates.map((c) => c.fd)
+  if (fds.some((fd, i) => fd < FIRST_MASTER_FD + i))
+    throw handoffError(HANDOFF_UNSUPPORTED, "a session's terminal cannot be passed on in this order")
   const child = spawn(file, args, {
     stdio: ["ignore", "inherit", "inherit", "pipe", ...fds],
     detached: true,
@@ -371,14 +384,13 @@ export function takeIncomingHandoff(env: NodeJS.ProcessEnv = process.env): Incom
       try {
         closeSync(CONTROL_FD)
       } catch {}
+      openSync("/dev/null", "r")
     })
   }
   return {
     async receive() {
       if (!Number.isInteger(count) || count < 0) throw new Error(`bad ${HANDOFF_FDS_ENV}=${raw}`)
-      for (let i = 0; i < count; i++) {
-        if (!isatty(FIRST_MASTER_FD + i)) throw new Error(`inherited fd ${FIRST_MASTER_FD + i} is not a terminal`)
-      }
+      assertDistinctTerminals(count)
       send({ t: "prepared", pid: process.pid })
       const msg = await nextMessage(messages, SNAPSHOT_TIMEOUT_MS, "snapshot")
       if (msg.t !== "snapshot") throw new Error(`expected snapshot, got ${msg.t}`)

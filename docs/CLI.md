@@ -27,7 +27,7 @@ rove update dry-run    # print update command without running (alias: --dry-run)
 
 Channels: `latest` (stable releases), `nightly` (daily full-suite builds), and `next` (every `main` merge). The chosen channel saves to `update.channel` in `state.json`. On Windows, `rove update` requires Git for Windows' bash.
 
-**Updating files does not restart running processes.** Run `rove daemon restart` to reload the daemon (live sessions survive). Replacing the PTY host requires `rove reset`, which ends all live sessions. Run `rove doctor` to see which process is stale.
+**Updating files does not restart running processes.** Run `rove daemon restart` to reload the daemon (live sessions survive). Run `rove pty-host handoff` to move live sessions to a new PTY host; if it refuses, nothing changes, and only `rove reset` replaces the host, which ends all live sessions. Run `rove doctor` to see which process is stale.
 
 ## Launching
 

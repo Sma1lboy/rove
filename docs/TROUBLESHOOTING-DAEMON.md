@@ -22,7 +22,7 @@ Check raw logs under `~/.rove/`:
 
 If the daemon process is alive but stops answering, Rove does not replace it on its own: the TUI shows **DAEMON NOT ANSWERING** and keeps retrying, and `rove` commands fail with the daemon's pid. Run `rove daemon restart`.
 
-After upgrading, fix a stale daemon with `rove daemon restart` (or `ctrl+a` `r` on the **DAEMON OUT OF DATE** banner to restart and relaunch the TUI). Replace a stale or wedged PTY host with `rove reset` (**ends all live sessions**, keeps worktrees). `rove doctor --fix` walks safe fixes with per-fix confirmation and only prints destructive commands.
+After upgrading, fix a stale daemon with `rove daemon restart` (or `ctrl+a` `r` on the **DAEMON OUT OF DATE** banner to restart and relaunch the TUI). Replace a stale PTY host with `rove pty-host handoff`, which keeps live sessions running. If it refuses, or the host is wedged, use `rove reset` (**ends all live sessions**, keeps worktrees). `rove doctor --fix` walks safe fixes with per-fix confirmation and only prints destructive commands.
 
 ## Rove is spawning more processes than it should
 
