@@ -74,8 +74,6 @@ export const CHAT_TOOL_FAILED = "flex-none text-destructive"
 export const CHAT_TOOL_FULL =
   "m-0 mt-1 mb-1 max-h-60 overflow-auto rounded-sm border-hairline border-border bg-secondary px-2.5 py-1.5 font-mono text-meta leading-[1.45] whitespace-pre-wrap text-muted-foreground wrap-anywhere"
 
-export const CHAT_TOOL_FULL_PHONE = "hidden narrow:block"
-
 export const CHAT_FAILED = "mt-4 items-start py-1 font-sans text-foreground [&>[data-row-lead]]:mt-1.5"
 export const CHAT_INTERRUPTED = "m-0 mt-4 font-sans text-meta text-subtle-foreground"
 export const CHAT_EDIT_ADD = "text-diff-added"
@@ -214,6 +212,7 @@ export const LIVE_STATUS_TEXT =
 export const LIVE_STATUS_UNSEEN = "group-data-tool-seen/status:hidden"
 export const LIVE_STATUS_SEEN = "hidden group-data-tool-seen/status:block"
 export const LIVE_STATUS_COUNTS = "flex flex-none gap-2.5"
+export const LIVE_STATUS_PLAN_QUIET = "narrow:hidden"
 export const LIVE_STATUS_QUIET = "flex-none text-warning tabular-nums"
 
 export const LIVE_MENU = `mt-3 flex flex-col gap-1 rounded-md border-hairline border-border bg-secondary p-1.5 ${BOT_WIDTH} group-data-bot/chat:min-w-[min(100%,22rem)] group-data-bot/chat:rounded-3xl group-data-bot/chat:border-none group-data-bot/chat:bg-card group-data-bot/chat:p-3`

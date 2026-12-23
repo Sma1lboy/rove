@@ -19,9 +19,9 @@ type DataAttrs = {
 
 const DOT_DELAYS = [0, 160, 320] as const
 
-export const WHOLE_NAME = 22
+const WHOLE_NAME = 22
 const NAME_END = 16
-const columns = (text: string): number => text.length + text.replace(/[\x20-\x7e]/g, "").length
+export const columns = (text: string): number => text.length + text.replace(/[\x20-\x7e]/g, "").length
 
 export function RowText({
   text,

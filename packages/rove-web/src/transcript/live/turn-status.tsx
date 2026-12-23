@@ -1,3 +1,4 @@
+import { cn } from "@sma1lboy/rove-ui/cn.ts"
 import { useEffect, useRef, useState } from "react"
 import { t } from "../../i18n/index.ts"
 import { useSelector } from "../../store.ts"
@@ -49,7 +50,7 @@ export function TurnStatus({
           </span>
         )}
         {steps && (
-          <span className={s.CHAT_ROW_WHEN} data-tp-part="turn-plan">
+          <span className={cn(s.CHAT_ROW_WHEN, still >= QUIET_MS && s.LIVE_STATUS_PLAN_QUIET)} data-tp-part="turn-plan">
             {steps}
           </span>
         )}
