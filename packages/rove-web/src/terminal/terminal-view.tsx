@@ -8,6 +8,7 @@ import { useEveryRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { exitIsReset } from "../sessions/reset-guard.ts"
 import { useNarrow } from "../shell/layout.ts"
+import { tabAtMenu } from "../split/tab-at-menu.ts"
 import { useStore } from "../store.ts"
 import { toast } from "../ui.ts"
 import { TERM_BODY, TERM_HOST, TERM_PANE, TERM_QUOTE, TERM_SCROLLED } from "../ui/shell/shell.ts"
@@ -68,7 +69,8 @@ export function TerminalView(props: TerminalViewProps) {
 function WebTerminal(props: TerminalViewProps) {
   const { client, taskId, tabId, leafId } = props
   const termEngine = useTermEngine()
-  const atMenu = useEveryRow(props.model).find((t) => t.id === taskId)?.tabStatus?.[tabId]?.kind === "needs-input"
+  const row = useEveryRow(props.model).find((t) => t.id === taskId)
+  const atMenu = tabAtMenu(row, tabId, leafId)
   useLocale()
   const host = useRef<HTMLDivElement>(null)
   const [notice, setNotice] = useState<Notice>({ kind: "none" })

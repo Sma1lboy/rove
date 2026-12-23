@@ -149,7 +149,7 @@ export interface HeadlessHost {
   }): void
   turnStart(): void
   turnEnd(error?: string): void
-  ask(card: HeadlessAsk): Promise<string>
+  ask(card: HeadlessAsk, signal?: AbortSignal): Promise<string>
   keep(card: HeadlessAsk): void
   session(id: string): void
 }

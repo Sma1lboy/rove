@@ -164,7 +164,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
   turn.interrupt = (hard) => {
     turn.stops++
     live.set({ stopped: true })
-    if (live.get().ask) turn.answer?.("deny")
+    while (live.get().ask && turn.answer) turn.answer("deny")
     if (bridge.busy()) {
       turn.interrupted = true
       return void session.interrupt().catch(() => {})

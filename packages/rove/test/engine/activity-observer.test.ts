@@ -138,6 +138,21 @@ describe("activity observer", () => {
     await waitFor(() => w.row("tab-1")?.state !== "permission_needed")
   })
 
+  it("reads the screen of an engine in a split pane, and claims nothing else for that pane", async () => {
+    let asks = false
+    const w = world({ asks: () => asks })
+    const session = { key: `${KEY}::leaf-2`, alive: true, pid: 42, title: "kimi", totalBytes: 100 }
+    w.state.sessions = [session]
+    w.state.engines.set(42, "kimi")
+    await wait(100)
+    expect(w.registry.debugSnapshot().tabs).toEqual({})
+    asks = true
+    w.state.sessions = [{ ...session, totalBytes: 200 }]
+    await waitFor(() => w.registry.stateOf(TASK, "tab-1::leaf-2") === "permission_needed")
+    w.state.engines.set(42, null)
+    await waitFor(() => w.registry.stateOf(TASK, "tab-1::leaf-2") === "idle")
+  })
+
   it("notices an engine whose process ended on the next pass, not on the next full walk", async () => {
     const w = world({ walkEveryTicks: 100_000, silenceMs: 1_000_000 })
     const pid = 2 ** 30

@@ -59,6 +59,7 @@ import { QueuedLine } from "../queued/queued-line"
 import { noteAnswerInput, useTabRowStatus } from "../sidebar/row-status-sync"
 import { TerminalSplit } from "./TerminalSplit"
 import { activeLeafCells } from "./active-leaf-size"
+import type { PaneFocus } from "./hooks/use-active-leaf"
 import { useTabClose } from "./hooks/use-tab-close"
 import { useTabDialogs } from "./hooks/use-tab-dialogs"
 import { useTabHandoffs } from "./hooks/use-tab-handoffs"
@@ -318,6 +319,7 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
   const openNewShellRef = useLatest(newShell)
   const continueInEngineRef = useLatest(requestContinue)
 
+  const [paneFocus, setPaneFocus] = useState<PaneFocus | null>(null)
   useTabRequests({
     stateRef,
     propsRef,
@@ -327,6 +329,7 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
     openNewConversationRef,
     openNewShellRef,
     continueInEngineRef,
+    focusPane: setPaneFocus,
   })
 
   useBindings(() => ({
@@ -425,6 +428,7 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
           }
           onUserInput={active.kind === "engine" ? (data) => noteAnswerInput(data, props.taskId, active.id) : undefined}
           splitTree={active.splitTree ?? null}
+          focusPane={paneFocus?.tabId === active.id ? paneFocus : null}
           engineExit={engineExit}
           usageLimit={usageLimit}
           onSplitChange={(next) => update(setTabSplit(state, active.id, next))}

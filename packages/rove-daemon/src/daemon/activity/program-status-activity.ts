@@ -7,6 +7,7 @@ import type { OpenTurns } from "./open-turns"
 import type { ProgramStatusEvent } from "./program-status-event"
 
 const DEFAULT_AUTH_GRACE_MS = 3_000
+const STATUS_KEY = /^(.+?)::(tab-\d+)(?:::(leaf-\d+))?$/
 
 export interface ProgramStatusActivityOptions {
   readonly authGraceMs?: number
@@ -75,6 +76,7 @@ export function programStatusActivity(
     ownClaim: boolean,
     taken: boolean,
   ): Promise<void> => {
+    if (tabId.includes("::")) return await takePane(event, taskId, tabId, taken)
     if (event.status === null) {
       if (ownClaim) {
         activity.reportProgramStatus(taskId, tabId, "turn-interrupted", undefined, undefined, event.at)
@@ -108,10 +110,23 @@ export function programStatusActivity(
     else if (!closed && !taken) await inbox?.record(taskId, report.kind, report.detail, tabId, event.at)
   }
 
+  const takePane = async (event: ProgramStatusEvent, taskId: string, tabId: string, taken: boolean): Promise<void> => {
+    const { status, at } = event
+    if (status?.state !== "blocked") {
+      activity.clearTab(taskId, tabId)
+      await inbox?.deleteEpisode(taskId, tabId)
+      return
+    }
+    const { kind, detail } = statusActivity(status)
+    activity.report(taskId, kind, detail, tabId, undefined, undefined, at, at)
+    if (!taken) await inbox?.record(taskId, kind, detail, tabId, at)
+  }
+
   return async (event) => {
-    const [keyTask, tabId, extra] = event.key.split("::")
-    if (!keyTask || !tabId || extra !== undefined || !/^tab-\d+$/.test(tabId)) return
-    const taskId = ownerOf(keyTask, tabId)
+    const [, keyTask, keyTab, leaf] = STATUS_KEY.exec(event.key) ?? []
+    if (!keyTask || !keyTab) return
+    const tabId = leaf ? `${keyTab}::${leaf}` : keyTab
+    const taskId = ownerOf(keyTask, keyTab)
     if (!taskExists(taskId)) return
     const pending = pendingAuth.get(event.key)
     if (isStale(pending?.event ?? seen.get(event.key)?.event, event)) return

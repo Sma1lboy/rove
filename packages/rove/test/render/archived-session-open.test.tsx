@@ -5,8 +5,11 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
+import { patchStateFile } from "@sma1lboy/rove-core/state/store.ts"
+import { terminalTabsKey } from "@sma1lboy/rove-core/state/tabs-persistence.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { CommandPalette } from "../../src/tui-react/component/command-palette"
+import { openTaskOnTab } from "../../src/tui-react/workspace/host-pages"
 import { ShowWorkspace } from "../../src/tui-react/workspace/show-workspace"
 import { act, renderComponent, settle, waitForFrameText } from "./harness"
 
@@ -73,10 +76,11 @@ it("picking an archived session in the palette opens it without restoring it", a
   view.destroy()
 })
 
-it("an archived session shows its conversation, and only enter there restores it", async () => {
+const noop = () => {}
+
+function saveConversation(sessionId: string, asked: string, answered: string): void {
   const dir = join(root, "claude", "projects", worktree.replaceAll("/", "-"))
   mkdirSync(dir, { recursive: true })
-  const sessionId = "0f0e0d0c-0000-4000-8000-000000000001"
   const line = (type: "user" | "assistant", text: string) =>
     JSON.stringify({
       type,
@@ -86,13 +90,11 @@ it("an archived session shows its conversation, and only enter there restores it
       timestamp: "2026-12-05T00:00:00Z",
       message: { role: type, content: [{ type: "text", text }] },
     })
-  writeFileSync(
-    join(dir, `${sessionId}.jsonl`),
-    `${line("user", "why does it stall")}\n${line("assistant", "the lock is never released")}\n`,
-  )
-  const restored: string[] = []
-  const noop = () => {}
-  const view = await renderComponent(
+  writeFileSync(join(dir, `${sessionId}.jsonl`), `${line("user", asked)}\n${line("assistant", answered)}\n`)
+}
+
+const showArchived = (onArchiveTask: (id: string) => void = noop) =>
+  renderComponent(
     <ShowWorkspace
       task={task}
       worktree={null}
@@ -105,10 +107,15 @@ it("an archived session shows its conversation, and only enter there restores it
       onDiffTabReady={noop}
       onSpawnChild={noop}
       onQuickFork={noop}
-      onArchiveTask={(id) => restored.push(id)}
+      onArchiveTask={onArchiveTask}
     />,
     { width: 100, providers: { dialog: true } },
   )
+
+it("an archived session shows its conversation, and only enter there restores it", async () => {
+  saveConversation("0f0e0d0c-0000-4000-8000-000000000001", "why does it stall", "the lock is never released")
+  const restored: string[] = []
+  const view = await showArchived((id) => restored.push(id))
   const frame = await waitForFrameText(view.frame, "the lock is never released")
   expect(frame).toContain("why does it stall")
   expect(restored).toEqual([])
@@ -117,5 +124,25 @@ it("an archived session shows its conversation, and only enter there restores it
     await settle()
   })
   expect(restored).toEqual(["old-work"])
+  view.destroy()
+})
+
+it("opening an archived session's second tab from search shows that tab's conversation", async () => {
+  const first = "0f0e0d0c-0000-4000-8000-000000000001"
+  const second = "0f0e0d0c-0000-4000-8000-000000000002"
+  saveConversation(first, "why does it stall", "the lock is never released")
+  saveConversation(second, "rename the flag", "the flag is renamed")
+  const tab = (id: string, sessionId: string) => ({ id, kind: "engine", title: null, vendor: "claude", sessionId })
+  patchStateFile({
+    [terminalTabsKey(task.id)]: {
+      tabs: [tab("tab-1", first), tab("tab-2", second)],
+      activeId: "tab-1",
+      nextOrdinal: 3,
+    },
+  })
+  openTaskOnTab(noop, noop)(task.id, "tab-2")
+  const view = await showArchived()
+  const frame = await waitForFrameText(view.frame, "the flag is renamed")
+  expect(frame).not.toContain("the lock is never released")
   view.destroy()
 })

@@ -52,7 +52,7 @@ export function createClaudeCanUseTool(host: HeadlessHost): CanUseTool {
       const questions = input.questions as Question[]
       const answers: Record<string, string> = {}
       const keys = await askSteps(
-        host,
+        { ask: (card) => host.ask(card, o.signal), keep: host.keep },
         id,
         questions.map((q) => ({
           label: q.header,
@@ -82,16 +82,19 @@ export function createClaudeCanUseTool(host: HeadlessHost): CanUseTool {
     }
     const always = o.suggestions && o.suggestions.length > 0
     const plan = typeof input.plan === "string" ? input.plan.split("\n") : null
-    const key = await host.ask({
-      id,
-      title: o.title ?? `Allow ${o.displayName ?? name}?`,
-      body: plan ?? [toolLabel(name, input), ...(o.description ? [o.description] : [])],
-      options: [
-        { key: "allow", label: "Allow" },
-        ...(always ? [{ key: "always", label: "Always allow" }] : []),
-        { key: "deny", label: "Deny" },
-      ],
-    })
+    const key = await host.ask(
+      {
+        id,
+        title: o.title ?? `Allow ${o.displayName ?? name}?`,
+        body: plan ?? [toolLabel(name, input), ...(o.description ? [o.description] : [])],
+        options: [
+          { key: "allow", label: "Allow" },
+          ...(always ? [{ key: "always", label: "Always allow" }] : []),
+          { key: "deny", label: "Deny" },
+        ],
+      },
+      o.signal,
+    )
     if (key === "allow") return { behavior: "allow", updatedInput: input }
     if (key === "always") return { behavior: "allow", updatedInput: input, updatedPermissions: o.suggestions }
     return { behavior: "deny", message: key === ASK_REPLIED ? APPROVAL_DEFERRED : "The user denied this." }

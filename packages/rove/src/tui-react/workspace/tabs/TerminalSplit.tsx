@@ -44,6 +44,7 @@ import { useBindings } from "../../lib/keymap"
 import { Terminal } from "../../panes/terminal/Terminal"
 import type { EngineExit, UsageLimit } from "../../panes/terminal/engine-exit-banner"
 import { useDialog } from "../../ui/dialog"
+import { type PaneFocus, useActiveLeaf } from "./hooks/use-active-leaf"
 import { useTitleSubscriptions } from "./title-subscriptions"
 
 type LeafCommand = readonly string[] | null
@@ -65,6 +66,7 @@ export function TerminalSplit(props: {
   firstMessage?: FirstPrompt
   engineBin?: string
   splitTree: PersistedSplit | null
+  focusPane?: PaneFocus | null
   onSplitChange: (next: PersistedSplit | null) => void
   onExit?: (info?: { deadOnAttach?: boolean }) => void
   resetToken?: number
@@ -82,10 +84,7 @@ export function TerminalSplit(props: {
   const kv = useKV()
   const state = props.splitTree ?? UNSPLIT
 
-  const [activeLeaf, setActiveLeaf] = useState<string>(state.activeLeafId)
-  useEffect(() => {
-    setActiveLeaf((props.splitTree ?? UNSPLIT).activeLeafId)
-  }, [props.splitTree])
+  const [activeLeaf, setActiveLeaf] = useActiveLeaf(state, props.focusPane ?? null)
 
   const fullState = (): PersistedSplit => ({ ...state, activeLeafId: activeLeaf })
 

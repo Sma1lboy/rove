@@ -255,8 +255,9 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     const failure = knownFailure(sessionProtocol(vendor), note)
     return failure?.cause === "signIn" ? (failure.fix ?? null) : null
   },
-  async screenAsks(vendor, key, homeDir) {
-    const manifest = protocolEntry(vendor).screenManifest
+  async screenAsks(vendor, key, homeDir, announced) {
+    const { screenManifest, promptScreen } = protocolEntry(vendor)
+    const manifest = screenManifest ?? (announced ? promptScreen : undefined)
     if (!manifest) return null
     const client = new RoveDaemonClient(defaultPtyHostSocketPath(homeDir))
     try {

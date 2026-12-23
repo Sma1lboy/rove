@@ -110,6 +110,8 @@ export const UI_HANDLERS: readonly DaemonRequestHandler[] = [
       if (kind === "tab.closed" && taskId) {
         const closedTabId = eventDetail?.tabId
         if (typeof closedTabId === "string" && closedTabId) {
+          for (const { taskId: owner, tabId } of ctx.activity.replaySnapshot?.() ?? [])
+            if (owner === taskId && tabId?.startsWith(`${closedTabId}::`)) ctx.activity.clearTab(taskId, tabId)
           ctx.activity.clearTab(taskId, closedTabId)
           ctx.graphics?.clearTab(taskId, closedTabId)
         }

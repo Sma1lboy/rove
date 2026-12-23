@@ -53,7 +53,7 @@ export function ArchivedPane(props: {
   const [said, setSaid] = useState<readonly Said[]>([])
   useEffect(() => {
     let current = true
-    const tabId = takeTabActivation(taskId) ?? readTabsSnapshot(taskId)?.activeId
+    const tabId = takeTabActivation(taskId)?.tabId ?? readTabsSnapshot(taskId)?.activeId
     readSaid(orchestrator, taskId, tabId).then(
       (messages) => current && setSaid(messages),
       (err: unknown) => logClientError("archived-pane", err),

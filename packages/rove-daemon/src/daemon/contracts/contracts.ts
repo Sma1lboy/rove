@@ -29,6 +29,7 @@ export {
   attentionInboxItemKey,
   isAttentionInboxState,
   isRoutineInboxState,
+  itemTab,
 } from "./attention-contracts.ts"
 
 export type {

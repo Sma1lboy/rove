@@ -1,4 +1,4 @@
-import type { AttentionInboxItem, TaskActivityState } from "../contracts/contracts.ts"
+import { type AttentionInboxItem, type TaskActivityState, itemTab } from "../contracts/contracts.ts"
 import type { SerializedTask } from "../contracts/protocol.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
 import { aliasKey } from "../pty/pty-alias.ts"
@@ -11,6 +11,7 @@ import {
   sameTaskStatus,
   tabStatus,
   taskStatus,
+  withPaneAsk,
 } from "../tasks/row-status.ts"
 import type { RestoredSession } from "./attention-inbox.ts"
 import { type Viewer, type ViewerInfo, parseViewerInfo } from "./viewers.ts"
@@ -59,7 +60,7 @@ function restoredOf(list: readonly StatusSession[]): RestoredSession[] {
   })
 }
 
-const episodeKey = (item: AttentionInboxItem) => tabKey(item.taskId ?? "", item.tabId ?? "")
+const episodeKey = (item: AttentionInboxItem) => tabKey(item.taskId ?? "", itemTab(item) ?? "")
 
 function sameSessions(
   a: ReadonlyMap<string, { alive: boolean; restored: boolean }>,
@@ -235,8 +236,8 @@ export class RowStatusStore {
       if (item.taskId === null || !this.isViewed(item.taskId, item.tabId)) continue
       const reply = item.state === "turn_complete" && this.isBotChat(item.taskId)
       if (!reply && !item.unread) continue
-      void ((reply && this.deps.dropEpisode) || this.deps.readEpisode)(item.taskId, item.tabId, item.at).catch((err) =>
-        logDaemonError("row-status-read", err),
+      void ((reply && this.deps.dropEpisode) || this.deps.readEpisode)(item.taskId, itemTab(item), item.at).catch(
+        (err) => logDaemonError("row-status-read", err),
       )
     }
   }
@@ -282,6 +283,16 @@ export class RowStatusStore {
     this.publishTimer.unref?.()
   }
 
+  private paneAsks(): Map<string, { pane: string; at: number }> {
+    const asks = new Map<string, { pane: string; at: number }>()
+    for (const [key, { state, at }] of this.tabActivity) {
+      const [taskId, tabId, pane] = key.split("::")
+      if (!taskId || !tabId || !pane || state !== "permission_needed" || (this.handledAt(key) ?? -1) >= at) continue
+      asks.set(tabKey(taskId, tabId), { pane, at })
+    }
+    return asks
+  }
+
   private recompute(): void {
     const pending = new Map<string, { state: string; at: number }>()
     for (const item of this.inbox) {
@@ -293,6 +304,7 @@ export class RowStatusStore {
     for (const key of this.sessions.keys()) addTaskTabKey(tabsByTask, key)
     for (const key of pending.keys()) addTaskTabKey(tabsByTask, key)
 
+    const asks = this.paneAsks()
     const viewedTasks = new Set<string>()
     const viewedTabs = new Set<string>()
     for (const v of this.viewing.values()) {
@@ -325,7 +337,7 @@ export class RowStatusStore {
         const key = tabKey(task.id, tabId)
         const activity = this.tabActivity.get(key)
         const session = this.sessions.get(key) ?? (alias?.tabId === tabId ? aliasSession : undefined)
-        const status = tabStatus({
+        const own = tabStatus({
           ...(activity ? { activity } : {}),
           ...(pending.has(key) ? { pending: pending.get(key) } : {}),
           viewed: viewedTabs.has(key),
@@ -334,6 +346,8 @@ export class RowStatusStore {
           ...(this.engines.has(key) ? { engine: this.engines.get(key) } : {}),
           ...(autoResumes ? { autoResumes: true } : {}),
         })
+        const ask = asks.get(key)
+        const status = ask ? withPaneAsk(own, ask) : own
         tabs[tabId] = queued ? { ...status, queue: queued.get(key) ?? "" } : status
       }
       const tablessActivity = this.deps.tablessOf?.(task.id)

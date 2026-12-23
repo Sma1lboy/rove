@@ -114,6 +114,7 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
       statusPrefixes: ["✳", "⠂", "⠐", "◐", "◑"],
       workingPrefixes: ["⠂", "⠐", "◐", "◑"],
     },
+    promptScreen: { rules: [{ state: "blocked", bottomLines: 3, all: ["esc to cancel"] }] },
     programStatus: { app: "claude-code", turnOverWhileWorking: /^\d+ [\w ,]+ still running$/ },
     sessionIdentity: {
       pinFlag: "--session-id",

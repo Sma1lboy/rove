@@ -10,6 +10,8 @@ import { projectNamer } from "../rail/project-namer.ts"
 import { workToReview } from "../review/pr-strip.ts"
 import { enterWorkspace, isNarrow } from "../shell/layout.ts"
 import { scheduleWorkspaceFocus } from "../shell/pane-focus.ts"
+import { selectPane } from "../split/split-actions.tsx"
+import { tabAtMenu } from "../split/tab-at-menu.ts"
 import { useStore } from "../store.ts"
 import { type MenuItem, closeDialogWithoutRestore, page, toast } from "../ui.ts"
 import { openRoutineEpisode, updateEpisode } from "./inbox-open.ts"
@@ -168,11 +170,12 @@ function buildPeek(
     !!row &&
     !!task &&
     !task.machine?.stale &&
+    !row.pane &&
     !isRoutineState(row.state) &&
     (!row.gateId || !!gate) &&
     (!!tabId || !!gate)
   if (!peekable) return null
-  const atMenu = row?.state === "permission_needed" || (!!tabId && task?.tabStatus?.[tabId]?.kind === "needs-input")
+  const atMenu = row?.state === "permission_needed" || tabAtMenu(task, tabId)
   const mode: PeekMode = gate ? "gate" : row?.state === "dead" ? "readonly" : atMenu ? "menu" : "reply"
   const gates = gate?.group
     ? (gatesList ?? []).filter((g) => g.group === gate.group && g.status === "open")
@@ -226,7 +229,7 @@ export function useInbox(model: AppModel, botId?: string, opts?: { readonly onNa
       opts?.onNavigate?.()
       closeDialogWithoutRestore()
       page.set(null)
-      model.select(card.taskId, card.tabId)
+      selectPane(model, card.taskId, card.tabId, card.attention?.pane)
       if (opensChanges(card, payload?.tasks ?? [], { narrow: isNarrow(), menu }))
         openDiff({ taskId: card.taskId, path: ".", scope: "working" }, true)
       enterWorkspace()

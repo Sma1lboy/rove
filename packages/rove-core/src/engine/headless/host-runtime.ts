@@ -6,6 +6,7 @@ import { withoutSentFrom } from "../../connectors/bot-entry.ts"
 import type { createDaemonReporter } from "../hooks/daemon-reporter.ts"
 import type { EngineActivityDetail, EngineActivityKind } from "../hooks/hook-events.ts"
 import { knownFailure } from "../session/start-failure.ts"
+import { askQueue } from "./ask-queue.ts"
 import { followUps } from "./follow-ups.ts"
 import {
   ASK_REPLIED,
@@ -251,6 +252,26 @@ function buildHostCallbacks(
     if ((!phase || phase === was.phase) && now - was.movedAt < MOVED_MS) return
     live.set({ progress: { ...was, movedAt: now, phase: phase ?? was.phase } })
   }
+  const asks = askQueue(
+    (card) => {
+      io.fresh()
+      io.say(`\x1b[33m? ${card.title}\x1b[0m\n`)
+      for (const line of card.body) io.note(`  ${line}`)
+      card.options.forEach((option, i) => io.say(`  ${i + 1}) ${option.label}\n`))
+      live.set({ ask: card })
+      turn.answer = asks.answer
+      report("awaiting-input", { waiting: "permission", note: card.title })
+    },
+    () => {
+      turn.answer = null
+      moved()
+      live.set({ ask: null })
+      report("turn-start")
+      if (live.get().working || turn.checkin) return
+      report("turn-complete")
+      actions.pending.drain()
+    },
+  )
   return {
     cwd,
     say: io.say,
@@ -310,40 +331,27 @@ function buildHostCallbacks(
     update: live.set,
     turnStart: actions.turnStart,
     turnEnd: (error) => {
-      if (engine === "codex") turn.answer?.(ASK_REPLIED)
+      if (engine === "codex") asks.answerAll(ASK_REPLIED)
+      else if (error || turn.interrupted) asks.answerAll("deny")
+      const asking = asks.open() ? live.get().ask : null
       io.prose.end()
       io.fresh()
       if (turn.interrupted) io.note("Interrupted.")
       else if (error) io.say(`\x1b[31m${error}\x1b[0m\n`)
       const said = turn.interrupted ? undefined : error
-      live.set({ ...idleTurn, error: said ?? null, failure: said ? knownFailure(engine, said) : null })
+      live.set({ ...idleTurn, ask: asking, error: said ?? null, failure: said ? knownFailure(engine, said) : null })
       io.title(false)
-      if (!turn.checkin) report(turn.interrupted ? "turn-interrupted" : error ? "turn-failed" : "turn-complete")
+      if (!asking && !turn.checkin)
+        report(turn.interrupted ? "turn-interrupted" : error ? "turn-failed" : "turn-complete")
       if (!turn.interrupted && !error) turn.accept()
       turn.checkin = false
       turn.handoff = null
       live.set({ checkin: false })
       turn.compactingIdle = false
       turn.interrupted = false
-      actions.pending.drain()
+      if (!asking) actions.pending.drain()
     },
-    ask: (card: HeadlessAsk) => {
-      io.fresh()
-      io.say(`\x1b[33m? ${card.title}\x1b[0m\n`)
-      for (const line of card.body) io.note(`  ${line}`)
-      card.options.forEach((option, i) => io.say(`  ${i + 1}) ${option.label}\n`))
-      live.set({ ask: card })
-      report("awaiting-input", { waiting: "permission", note: card.title })
-      return new Promise<string>((resolve) => {
-        turn.answer = (key) => {
-          turn.answer = null
-          moved()
-          live.set({ ask: null })
-          report("turn-start")
-          resolve(key)
-        }
-      })
-    },
+    ask: asks.ask,
     keep: actions.keep,
     session: (id) => {
       if (id === turn.sessionId) return

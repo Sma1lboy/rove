@@ -29,6 +29,7 @@ export interface EngineActivityDetail {
   readonly failure?: "rate_limit" | "billing" | "transient" | "other"
   readonly waiting?: "permission" | "input"
   readonly screen?: true
+  readonly pane?: string
   readonly tool?: { readonly name?: string; readonly id?: string }
   readonly compact?: { readonly trigger?: "manual" | "auto" }
   readonly subagent?: { readonly type?: string; readonly id?: string }
@@ -82,6 +83,10 @@ export function isAttentionInboxState(value: unknown): value is AttentionInboxSt
   return typeof value === "string" && (ATTENTION_INBOX_STATES as readonly string[]).includes(value)
 }
 
+export function itemTab(item: { tabId: string | null; detail?: EngineActivityDetail }): string | null {
+  return item.tabId && item.detail?.pane ? `${item.tabId}::${item.detail.pane}` : item.tabId
+}
+
 export function attentionInboxItemKey(item: {
   taskId: string | null
   tabId: string | null
@@ -92,7 +97,7 @@ export function attentionInboxItemKey(item: {
     return `\u0000${item.state}\u0000${item.detail.routine.automationId}`
   if (item.state === "report_missing" && item.detail?.delivery) return `\u0000delivery\u0000${item.detail.delivery.id}`
   if (item.state === "decision_needed" && item.detail?.gate) return gateInboxKey(item.detail.gate.id)
-  return `${item.taskId}\0${item.tabId ?? ""}`
+  return `${item.taskId}\0${itemTab(item) ?? ""}`
 }
 
 export interface AttentionInboxItem {

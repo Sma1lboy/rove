@@ -10,7 +10,7 @@ export function farStatus(
   const clients = new Map<string, RoveDaemonClient>()
   return {
     machineOf,
-    tabKind: (taskId, tabId) => hub.liveSignal().get().status.get(taskId)?.tabs[tabId]?.kind,
+    tabStatus: (taskId, tabId) => hub.liveSignal().get().status.get(taskId)?.tabs[tabId],
     async request(alias, name, payload) {
       const socketPath = await machineDaemonSocket(requireMachine(alias))
       if (!socketPath) return

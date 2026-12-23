@@ -26,6 +26,7 @@ function harnessFor(taskId: string) {
     openNewConversationRef: { current: () => chats.push(1) },
     openNewShellRef: { current: () => shells.push(1) },
     continueInEngineRef: { current: () => continues.push(1) },
+    focusPane: () => {},
   }
   const Probe = () => {
     useTabRequests(io)

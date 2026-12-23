@@ -294,7 +294,7 @@ export function collectPaneInputs(args: {
   for (const row of args.attention) {
     if (!row.taskId) continue
     if (!liveKindFromAttention(row.state, row.unread)) continue
-    const key = `${row.taskId}::${row.tabId ?? ""}`
+    const key = `${row.taskId}::${row.tabId ?? ""}${row.pane ? `::${row.pane}` : ""}`
     attentionByTab.set(key, betterAttentionRow(attentionByTab.get(key), row))
   }
   const out: PaneInput[] = []
@@ -315,14 +315,16 @@ export function collectPaneInputs(args: {
           (tab.kind === "engine" ? attentionByTab.get(`${task.id}::`) : undefined)
         for (const leaf of leaves) {
           const focused = selectedTab && leaf.id === activeLeaf
+          const shown = liveStatus?.pane ? leaf.id === liveStatus.pane : leaf.own
+          const asked = attentionByTab.get(paneKey(task.id, tab.id, leaf.id)) ?? (leaf.own ? att : undefined)
           out.push({
             taskId: task.id,
             tabId: tab.id,
             leafId: leaf.id,
             focused,
             paneCount: leaves.length,
-            ...(leaf.own && liveStatus ? { status: liveStatus } : {}),
-            ...(leaf.own && att ? { attentionState: att.state, attentionAt: att.at, attentionUnread: att.unread } : {}),
+            ...(shown && liveStatus ? { status: liveStatus } : {}),
+            ...(asked ? { attentionState: asked.state, attentionAt: asked.at, attentionUnread: asked.unread } : {}),
             taskLabel,
             paneLabel: names.get(leaf.id) ?? args.tabLabelOf(tab),
           })

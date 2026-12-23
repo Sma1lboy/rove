@@ -139,7 +139,8 @@ function reportAnswered(taskId: string, tabId: string): void {
 
 export function noteAnswerInput(data: string, taskId: string, tabId: string): void {
   if (data !== "\r" && !data.endsWith("\r")) return
-  if (tabRowStatus(rowStatusCell.get(), taskId, tabId)?.kind !== "needs-input") return
+  const status = tabRowStatus(rowStatusCell.get(), taskId, tabId)
+  if (status?.kind !== "needs-input" || status.pane) return
   reportAnswered(taskId, tabId)
 }
 

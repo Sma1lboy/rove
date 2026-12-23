@@ -4,6 +4,7 @@ import { readRoveEnv } from "../../compat-env.ts"
 import { SHUTDOWN_GRACE_MS } from "../../mods/hook-run.ts"
 import { type ModRuntime, maybeStartModRuntime } from "../../mods/runtime.ts"
 import { listObservedPtyHost } from "../activity/activity-observer-io.ts"
+import { dropGonePaneAsks } from "../activity/asks/gone-panes.ts"
 import type { HookSpool } from "../activity/hook-spool.ts"
 import { claimRestorer } from "../activity/restore-claim.ts"
 import type { DaemonStopReason, DaemonStoppingPayload } from "../activity/stop-reason.ts"
@@ -69,6 +70,14 @@ export function createRowStatusStore(deps: {
       const askedAt = Date.now()
       const host = await listObservedPtyHost(homeDir)
       await stores.openTurns.reconcile(host, askedAt).catch((err) => logDaemonError("open-turns", err))
+      if (host) {
+        const panes = {
+          activity: stores.activity,
+          inbox: stores.inbox,
+          ownerOf: stores.aliases.ownerOf.bind(stores.aliases),
+        }
+        await dropGonePaneAsks(host.sessions, askedAt, panes).catch((err) => logDaemonError("gone-panes", err))
+      }
       return host?.sessions ?? null
     },
     onSessions: (sessions) =>

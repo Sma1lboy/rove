@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react"
 import { t, useLocale } from "../../i18n/index.ts"
 import { terminalText } from "../../keys/keymap-text.ts"
 import { useEveryRow } from "../../lib/every-row.ts"
+import { tabAtMenu } from "../../split/tab-at-menu.ts"
 import { useStore } from "../../store.ts"
 import { TERM_BODY, TERM_HOST, TERM_PANE, TERM_QUOTE, TERM_SCROLLED } from "../../ui/shell/shell.ts"
 import { CtrlDictation, focusedComposer } from "../../voice/ctrl-dictation.tsx"
@@ -29,7 +30,8 @@ const keepFocusFromMovingToBody = (e: React.MouseEvent) => e.preventDefault()
 
 export function DesktopGhosttyTerminal(props: TerminalViewProps) {
   const { client, taskId, tabId, leafId } = props
-  const atMenu = useEveryRow(props.model).find((task) => task.id === taskId)?.tabStatus?.[tabId]?.kind === "needs-input"
+  const row = useEveryRow(props.model).find((task) => task.id === taskId)
+  const atMenu = tabAtMenu(row, tabId, leafId)
   useLocale()
   const inComposer = useStore(focusedComposer) !== null
   useVoiceHosted(client)

@@ -152,11 +152,13 @@ export class AttentionInboxStore {
       } else {
         const state = stateFor(kind, detail)
         if (!state || (prior?.at === at && prior.state === state)) return
-        const kept = kind === "awaiting-input" ? keepingCut(prior, detail) : detail
+        const cut = kind === "awaiting-input" ? keepingCut(prior, detail) : detail
+        const [ownTab, pane] = tabId?.split("::") ?? []
+        const kept = pane ? { ...cut, pane } : cut
         next.delete(key)
         next.set(key, {
           taskId,
-          tabId,
+          tabId: ownTab ?? null,
           state,
           ...(kept ? { detail: kept } : {}),
           unread: true,
@@ -304,10 +306,14 @@ export class AttentionInboxStore {
     })
   }
 
-  async dropInterruptedExcept(taskId: string, openTabs: ReadonlySet<string>): Promise<void> {
+  async dropClosedTabs(taskId: string, openTabs: ReadonlySet<string>): Promise<void> {
     await this.enqueue(async () => {
       const kept = [...this.items].filter(
-        ([, item]) => item.taskId !== taskId || !item.detail?.interrupted || !item.tabId || openTabs.has(item.tabId),
+        ([, item]) =>
+          item.taskId !== taskId ||
+          !(item.detail?.interrupted || item.state === "permission_needed") ||
+          !item.tabId ||
+          openTabs.has(item.tabId),
       )
       if (kept.length < this.items.size) await this.commit(new Map(kept))
     })

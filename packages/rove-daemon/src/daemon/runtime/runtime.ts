@@ -101,7 +101,7 @@ export interface DaemonRuntimeAdapter {
     session: { readonly id?: string; readonly transcriptPath?: string },
   ): Promise<import("../contracts/contracts.ts").EngineActivityDetail | null> | undefined
   signInCommand?(vendor: VendorId | undefined, note: string): string | null
-  screenAsks?(vendor: VendorId, key: string, homeDir?: string): Promise<boolean | null>
+  screenAsks?(vendor: VendorId, key: string, homeDir?: string, announced?: boolean): Promise<boolean | null>
   sessionProtocol(vendor: VendorId | undefined): VendorId
   resolveProtocolUpgrade?(
     task: Pick<DaemonTask, "vendor" | "command">,

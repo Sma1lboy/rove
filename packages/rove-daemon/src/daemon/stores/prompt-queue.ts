@@ -5,6 +5,7 @@ import type { TaskActivityState } from "../contracts/attention-contracts.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
 import type { DaemonEventBus } from "../runtime/event-bus.ts"
 import { loadQueue, saveQueue } from "./prompt-queue-file.ts"
+import type { TabsChangedPayload } from "./tabs-store.ts"
 
 export const UNSURE = "unsure"
 export type QueueWait = "turn" | "answer" | "limit" | "line" | "engine" | "sending" | "rest" | typeof UNSURE
@@ -78,9 +79,15 @@ export class PromptQueue {
   ) {
     if (path) this.recover(path)
     this.off = bus.onPublish((event) => {
+      if (event.channel === "tabs.changed") this.forgetClosed(event.payload as TabsChangedPayload)
       if (event.channel !== "engine-state") return
       const p = event.payload as { taskId?: unknown; tabId?: unknown; state?: unknown }
-      if (typeof p.taskId === "string" && typeof p.tabId === "string" && typeof p.state === "string")
+      if (
+        typeof p.taskId === "string" &&
+        typeof p.tabId === "string" &&
+        !p.tabId.includes("::") &&
+        typeof p.state === "string"
+      )
         this.observe(p.taskId, p.tabId, p.state as TaskActivityState)
     })
   }
@@ -155,6 +162,12 @@ export class PromptQueue {
     const reading = this.last.get(keyOf(taskId, tabId))
     if (!reading || !DONE.has(reading.state)) return 0
     return Math.max(0, SETTLE_MS - (this.now() - reading.at))
+  }
+
+  private forgetClosed({ taskId, state }: TabsChangedPayload): void {
+    if (!state) return
+    const open = new Set(state.tabs.map((tab) => tab.id))
+    for (const tabId of this.tabsOf(taskId)) if (!open.has(tabId)) this.last.delete(keyOf(taskId, tabId))
   }
 
   tabsOf(taskId: string): string[] {

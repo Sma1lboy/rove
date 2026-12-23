@@ -77,7 +77,7 @@ function openInboxItemAction(args: InboxHostArgs, item: AttentionInboxItem, know
   if (!requestInboxItemOpen(item, available, orch, args.notifyError)) return
   if (args.dialog.stack.length > 0) args.dialog.clear({ refocus: false })
   args.selectTask(taskId)
-  if (item.tabId) requestTabActivation(taskId, item.tabId)
+  if (item.tabId) requestTabActivation(taskId, item.tabId, item.detail?.pane)
   args.focusWorkspace()
 }
 
