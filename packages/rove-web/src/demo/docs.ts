@@ -1,0 +1,70 @@
+import type { DocList } from "../docs/doc-source.ts"
+
+const DIR = "/Users/demo/.rove/docs/payments-api"
+const RETRIES = `# Payment retries
+
+A failed charge is tried again three times, then handed to a person.
+
+| Attempt | Wait | Tells the customer |
+| --- | --- | --- |
+| 1 | 5 minutes | no |
+| 2 | 1 hour | no |
+| 3 | 1 day | by email |
+
+## Open questions
+
+- [x] Do refunds share the retry queue? No, they get their own.
+- [ ] Who owns a charge after the third failure?
+
+\`\`\`ts
+export const WAITS = [5 * MINUTE, HOUR, DAY]
+\`\`\`
+`
+
+const files = new Map([
+  ["payment-retries.md", { text: RETRIES, minutes: 12 }],
+  [
+    "release-checklist.md",
+    { text: "# Release checklist\n\n1. Run the webhook replay.\n2. Watch refunds for an hour.\n", minutes: 2900 },
+  ],
+])
+const trash = new Map<string, string>()
+
+const rev = (text: string): string => `${text.length}:${[...text].reduce((n, c) => (n * 31 + c.charCodeAt(0)) | 0, 7)}`
+
+export function demoDocs(op: string, args: Record<string, unknown>, now: number) {
+  const name = String(args.name ?? "")
+  const file = files.get(name)
+  if (op === "doc.list") {
+    const docs = [...files].map(([key, { text, minutes }]) => ({
+      name: key,
+      path: `${DIR}/${key}`,
+      size: text.length,
+      modifiedAt: new Date(now - minutes * 60_000).toISOString(),
+    }))
+    return { dir: DIR, docs } satisfies DocList
+  }
+  if (op === "doc.read") {
+    if (!file) return { doc: null }
+    if (args.known === rev(file.text)) return { doc: { unchanged: true } }
+    return { doc: { text: file.text, rev: rev(file.text), path: `${DIR}/${name}` } }
+  }
+  if (op === "doc.write" || op === "doc.create") {
+    const text = String(args.text ?? "")
+    files.set(name, { text, minutes: 0 })
+    return op === "doc.create" ? { name, path: `${DIR}/${name}` } : { rev: rev(text) }
+  }
+  if (op === "doc.rename" && file) {
+    files.delete(String(args.name))
+    files.set(String(args.to), file)
+    return { name: args.to }
+  }
+  if (op === "doc.remove" && file) {
+    trash.set(name, file.text)
+    files.delete(name)
+    return { trash: name }
+  }
+  const kept = String(args.trash ?? "")
+  files.set(kept, { text: trash.get(kept) ?? "", minutes: 0 })
+  return { name: kept }
+}

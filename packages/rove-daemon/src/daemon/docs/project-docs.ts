@@ -205,3 +205,9 @@ export class ProjectDocs {
     return { name }
   }
 }
+
+export function sharedDocsDir(repo: string | undefined): string | null {
+  if (!repo) return null
+  const dir = new ProjectDocs().folder(docProject({ repo }))
+  return lstatSync(dir, { throwIfNoEntry: false })?.isDirectory() ? dir : null
+}

@@ -1,9 +1,13 @@
+import { mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { repoEnv } from "@sma1lboy/rove-core/engine/core/multi-repo-launch.ts"
 import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
 import { shellIdentityInput } from "@sma1lboy/rove-core/tabs/terminal-tab-spawn.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
+import { ProjectDocs, docProject } from "@sma1lboy/rove-daemon/daemon/docs/project-docs.ts"
 import type { TaskRepoView } from "@sma1lboy/rove-daemon/task-tree.ts"
-import { describe, expect, test } from "vitest"
+import { describe, expect, test, vi } from "vitest"
 
 const repos: TaskRepoView[] = [
   { name: "web", repo: "/src/web", branch: "feat/x", worktreePath: "/wt/web-1", primary: true },
@@ -104,5 +108,23 @@ describe("repos that are not all materialised", () => {
     expect(launch("claude", lone).command[2]).not.toMatch(/--add-dir|ROVE_TASK_REPOS|spans repos/)
     expect(repoEnv([repos[0] as TaskRepoView])).toEqual([])
     expect(shellIdentityInput("task-1", "tab-2", repoEnv(lone))).not.toMatch(/ROVE_REPO|ROVE_TASK_REPOS/)
+  })
+})
+
+describe("project documents at engine launch", () => {
+  test("a project that has documents opens their folder to the engine, one without changes nothing", () => {
+    const home = mkdtempSync(join(tmpdir(), "rove-launch-docs-"))
+    vi.stubEnv("ROVE_HOME_DIR", home)
+    try {
+      expect(launch("claude", undefined).command[2]).not.toContain("--add-dir")
+      const docs = new ProjectDocs(home)
+      docs.create(docProject({ repo: "/src/web" }), "plan.md")
+      const { dir } = docs.list(docProject({ repo: "/src/web" }))
+      expect(launch("claude", undefined).command[2]).toContain(`--add-dir=${dir}`)
+      expect(launch("codex", undefined).command[2]).toContain(`--add-dir=${dir}`)
+    } finally {
+      vi.unstubAllEnvs()
+      rmSync(home, { recursive: true, force: true })
+    }
   })
 })
