@@ -1,8 +1,8 @@
 import type { TaskRow } from "rove-bridge/protocol"
 import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
+import { projectNamer } from "../rail/project-namer.ts"
 import { rowRepo, stateOf } from "../rail/rail-states.ts"
-import { projectNamer } from "../rail/rail.ts"
 
 export type WidgetState = "needs" | "error" | "running"
 

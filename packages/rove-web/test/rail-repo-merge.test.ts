@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test"
 import type { TaskRow } from "rove-bridge/protocol"
+import { projectNamer } from "../src/rail/project-namer.ts"
 import { rowRepo } from "../src/rail/rail-states.ts"
-import { projectName, projectNamer, railRows } from "../src/rail/rail.ts"
+import { projectName, railRows } from "../src/rail/rail.ts"
 import { sessionRepos } from "../src/sessions/sessions-data.ts"
 
 const task = (id: string, repo: string, extra: Partial<TaskRow> = {}): TaskRow =>
