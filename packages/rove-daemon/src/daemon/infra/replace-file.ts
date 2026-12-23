@@ -120,7 +120,10 @@ function keepBeside(from: string, path: string): string {
   return kept
 }
 
-export type Replaced = { readonly done: true } | { readonly done: false; readonly kept?: string }
+export interface Replaced {
+  readonly done: boolean
+  readonly kept?: string
+}
 
 function handBack(taken: string, path: string): Replaced {
   try {
