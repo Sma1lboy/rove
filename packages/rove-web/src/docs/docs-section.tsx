@@ -14,7 +14,7 @@ import { openMenu } from "../ui.ts"
 import { DOC_LIST } from "../ui/controls/editor.ts"
 import { HINT } from "../ui/controls/text.ts"
 import { ROW_TITLE, rowClass } from "../ui/rail/row.ts"
-import { CK_AGE, CK_HEAD, CK_TOGGLE } from "../ui/review/checks.ts"
+import { CK_AGE } from "../ui/review/checks.ts"
 import { docMenu, newDoc, openDoc } from "./doc-actions.tsx"
 import { DeletedDocs } from "./doc-history.tsx"
 import type { DocList } from "./doc-source.ts"
@@ -38,15 +38,15 @@ export function DocsSection({ model, task, narrow }: { model: AppModel; task: Ta
       data-docs=""
       onKeyDown={(e) => e.stopPropagation()}
     >
-      <div className={`${CK_HEAD} px-2`}>
+      <div className="flex items-center gap-1 px-2 font-sans">
         <Button
           variant="row"
-          className={`${CK_TOGGLE} self-center`}
+          className="flex min-w-0 flex-1 items-center gap-2 text-left text-foreground"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
           <Chevron right={!open} />
-          <span className="text-muted-foreground">{t("docs.title")}</span>
+          <span className="truncate text-muted-foreground">{t("docs.title")}</span>
         </Button>
         <Button
           variant="icon"

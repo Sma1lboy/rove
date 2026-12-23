@@ -54,6 +54,8 @@ The button next to **+** imports a file. Pick one of the repository's Markdown f
 
 **Save a copy to…** in a document's menu writes it to a file, by default the one it was imported from, in this session's worktree. You see what would change there first. If that file changes after you looked, nothing is written and you see the new difference. Agents have no command for this. **Download** saves the file through your browser.
 
+Text you typed just before is saved first, also before **Share…** and **Download**. If it cannot be saved, nothing opens and Rove says why.
+
 ## Share a document
 
 **Share…** publishes the document as a web page on [your own page server](SHARING.md#setting-up-the-page-server), and shows you the page first. Anyone with the link can read it.

@@ -2,7 +2,7 @@ import type { ListedHistory, TaskRow } from "rove-bridge/protocol"
 import { deliverToSession } from "../browser/browser-deliver.ts"
 import { closeUrlTab, renameUrlTab } from "../browser/browser-tabs.ts"
 import { docAddress } from "../browser/browser-url.ts"
-import { moveDraft } from "../editor/text-doc.ts"
+import { moveDraft, savedFirst } from "../editor/text-doc.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { editBrowserColumn, openBrowser } from "../panels/panel-state.ts"
@@ -91,21 +91,34 @@ export async function addToMessage(
   return added
 }
 
+export async function whySaveFirst(key: string): Promise<string | null> {
+  const left = await savedFirst(key)
+  if (left === null) return null
+  if (left === "draft") return t("docs.openFirst")
+  if (left.conflict) return t("docs.settleFirst")
+  if (left.error) return t("editor.notSaved", { error: left.error })
+  return t(left.held ? "editor.held" : "docs.openFirst")
+}
+
 export function docMenu(
   model: AppModel,
   task: TaskRow,
   doc: Pick<DocRow, "name" | "path">,
   changed: () => void,
 ): MenuItem[] {
+  const saved = (run: () => void) => () =>
+    void whySaveFirst(docKey(task, doc.name)).then((why) => (why ? toast(why, "error") : run()))
   return [
     { label: t("docs.mention"), run: () => void addToMessage(model, task, `${doc.path} `, true) },
     { label: t("docs.copyPath"), run: () => void copy(doc.path, doc.name) },
-    { label: t("docs.share"), section: "out", run: () => shareDoc(model, task, doc.name) },
-    { label: t("docs.export"), section: "out", run: () => exportDoc(model, task, doc.name) },
+    { label: t("docs.share"), section: "out", run: saved(() => shareDoc(model, task, doc.name)) },
+    { label: t("docs.export"), section: "out", run: saved(() => exportDoc(model, task, doc.name)) },
     {
       label: t("docs.download"),
       section: "out",
-      run: () => void downloadDoc(model, task, doc.name).catch((err: unknown) => toast(docErrorText(err), "error")),
+      run: saved(
+        () => void downloadDoc(model, task, doc.name).catch((err: unknown) => toast(docErrorText(err), "error")),
+      ),
     },
     { label: t("docs.rename"), section: "edit", run: () => renameDoc(model, task, doc.name, changed) },
     { label: t("docs.delete"), section: "edit", run: () => removeDoc(model, task, doc.name, changed) },

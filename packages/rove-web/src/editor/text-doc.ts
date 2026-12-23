@@ -32,6 +32,7 @@ export interface TextSnapshot {
 const SAVE_AFTER_MS = 800
 const RETRY_MS = 5000
 const POLL_MS = 2000
+const SETTLE_TRIES = 5
 
 const slotOf = (key: string): string => {
   const computer = currentComputer()
@@ -41,6 +42,17 @@ const slotOf = (key: string): string => {
 export const moveDraft = (from: string, to: string): void => DRAFTS.move(slotOf(from), slotOf(to))
 
 const revOf = (disk: DiskText | null | undefined): string | null => disk?.rev ?? null
+
+const OPEN = new Set<TextDoc>()
+
+export async function savedFirst(key: string): Promise<TextState | "draft" | null> {
+  const slot = slotOf(key)
+  const open = [...OPEN].filter((doc) => doc.slot === slot)
+  const states = await Promise.all(open.map((doc) => doc.settle()))
+  const left = states.find(unsaved)
+  if (left) return left
+  return !states.some(({ phase }) => phase === "ready") && DRAFTS.has(slot) ? "draft" : null
+}
 
 export const unsaved = (s: TextState): boolean =>
   s.phase === "ready" && (s.conflict !== undefined || s.disk === null || (!s.disk.readOnly && s.text !== s.disk.text))
@@ -60,7 +72,8 @@ export class TextDoc {
   private closed = false
   private sent: string | null = null
   private undoing: TextSnapshot | null = null
-  private readonly slot: string
+  private writing: Promise<void> = Promise.resolve()
+  readonly slot: string
 
   constructor(
     readonly source: TextSource,
@@ -75,12 +88,13 @@ export class TextDoc {
 
   open(): () => void {
     this.closed = false
+    OPEN.add(this)
     void this.refresh()
     this.schedule()
     return () => {
       this.closed = true
       this.cancel()
-      void this.save()
+      void this.settle().then(() => this.closed && OPEN.delete(this))
     }
   }
 
@@ -195,9 +209,23 @@ export class TextDoc {
     if (!s.conflict && !s.held && unsaved(s)) await this.write(revOf(s.disk))
   }
 
-  private async write(base: string | null): Promise<void> {
-    const { saving, text } = this.state.get()
-    if (saving) return
+  async settle(): Promise<TextState> {
+    await this.writing
+    for (let i = 0; i < SETTLE_TRIES; i++) {
+      const s = this.state.get()
+      if (!unsaved(s) || s.conflict || s.held || (i > 0 && s.error)) break
+      await this.save()
+    }
+    return this.state.get()
+  }
+
+  private write(base: string | null): Promise<void> {
+    if (!this.state.get().saving) this.writing = this.send(base)
+    return this.writing
+  }
+
+  private async send(base: string | null): Promise<void> {
+    const { text } = this.state.get()
     this.cancel()
     this.epoch++
     this.put({ saving: true })

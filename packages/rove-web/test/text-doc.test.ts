@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { DiskText } from "rove-bridge/protocol"
-import { TextDoc, type TextSource, unsaved } from "../src/editor/text-doc.ts"
+import { TextDoc, type TextSource, savedFirst, unsaved } from "../src/editor/text-doc.ts"
 import { type DraftStorage, textDrafts } from "../src/editor/text-drafts.ts"
 
 const rev = (text: string) => `rev:${text}`
@@ -21,8 +21,16 @@ function storage(room = Number.POSITIVE_INFINITY): DraftStorage {
   }
 }
 
-function setup(initial: string | null) {
-  const file = { text: initial, writes: [] as string[], fail: false, lose: false, binary: false, during: () => {} }
+function setup(initial: string | null, key = "k") {
+  const file = {
+    text: initial,
+    writes: [] as string[],
+    fail: false,
+    lose: false,
+    binary: false,
+    slow: 0,
+    during: () => {},
+  }
   const disk = (): DiskText | null =>
     file.text === null
       ? null
@@ -32,10 +40,11 @@ function setup(initial: string | null) {
           ...(file.binary ? { readOnly: "binary" as const } : {}),
         }
   const source: TextSource = {
-    key: "k",
+    key,
     name: "k.md",
     read: async (known) => (file.text !== null && rev(file.text) === known ? "unchanged" : disk()),
     write: async (text, base) => {
+      if (file.slow) await Bun.sleep(file.slow)
       if (file.fail) throw new Error("offline")
       if ((disk()?.rev ?? null) !== base) return { conflict: disk() }
       file.text = text
@@ -245,4 +254,67 @@ test("a save whose reply was lost is not taken for someone else's change", async
   expect(now().conflict).toBeUndefined()
   await doc.save()
   expect(file.text).toBe("three")
+})
+
+test("saving first waits for a save under way and then writes what was typed since", async () => {
+  const { file, open } = setup("one", "first-0")
+  const { doc } = await open()
+  doc.edit("two")
+  void doc.save()
+  doc.edit("three")
+  expect(await savedFirst("first-0")).toBeNull()
+  expect(file.writes).toEqual(["two", "three"])
+})
+
+test("saving first covers a document that was just closed", async () => {
+  const { file, open } = setup("one", "first-1")
+  const { doc, close } = await open()
+  doc.edit("two")
+  void doc.save()
+  doc.edit("three")
+  close()
+  expect(await savedFirst("first-1")).toBeNull()
+  expect(file.text).toBe("three")
+})
+
+test("saving first says what is still unsaved and overwrites nothing", async () => {
+  const { file, open } = setup("one", "first-2")
+  const { doc, close } = await open()
+  doc.edit("mine")
+  file.fail = true
+  expect(await savedFirst("first-2")).toMatchObject({ error: "offline" })
+  file.fail = false
+  file.text = "theirs"
+  expect(await savedFirst("first-2")).toMatchObject({ conflict: { disk: { text: "theirs" } } })
+  doc.keepMine()
+  expect(await savedFirst("first-2")).toMatchObject({ held: true })
+  expect(file.text).toBe("theirs")
+  await doc.refresh()
+  close()
+})
+
+test("saving first writes the text back when it was undone while a save was under way", async () => {
+  const { file, open } = setup("one", "undone")
+  file.slow = 5
+  const { doc, close } = await open()
+  doc.edit("two")
+  void doc.save()
+  doc.edit("one")
+  expect(await savedFirst("undone")).toBeNull()
+  expect(file.writes).toEqual(["two", "one"])
+  close()
+})
+
+test("saving first keeps up with somebody who is still typing", async () => {
+  const { file, open } = setup("one", "typing")
+  const { doc, close } = await open()
+  const more = ["three", "four"]
+  file.during = () => {
+    const next = more.shift()
+    if (next) doc.edit(next)
+  }
+  doc.edit("two")
+  expect(await savedFirst("typing")).toBeNull()
+  expect(file.text).toBe("four")
+  close()
 })
