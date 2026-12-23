@@ -13,6 +13,7 @@ import { absPath, bool, flag, optText, sendReason, tabId, taskId, taskWorktree, 
 import { SwrCache } from "../session/swr-cache.ts"
 import type { Args, BridgeApi, OpSpec, OpTable } from "../types.ts"
 import { type ListFiles, createListing } from "./listing.ts"
+import { outsideOnOlderRove } from "./older-rove.ts"
 import { createSearchOps } from "./search.ts"
 
 const MAX_FILES = 50_000
@@ -264,10 +265,9 @@ export function createFilesOps(deps: FilesDeps = defaultDeps): OpTable {
       wraps:
         "rove api worktree-file — one markdown/HTML/SVG/image/PDF/CSS/JS/font file on the task's computer (5 MB cap), base64",
       async run(args, { api }) {
-        return api.verb("worktree-file", [
-          flag("task-id", taskId(args)),
-          flag("path", text(args, "path", ANY_PATH_MAX)),
-        ])
+        return api
+          .verb("worktree-file", [flag("task-id", taskId(args)), flag("path", text(args, "path", ANY_PATH_MAX))])
+          .catch(outsideOnOlderRove)
       },
     }),
     "file.part": spec({

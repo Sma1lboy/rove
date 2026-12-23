@@ -38,8 +38,13 @@ export interface ImageRead {
   readonly args: Record<string, unknown>
 }
 
+export const attachmentRead = (path: string, taskId?: string): ImageRead => ({
+  op: "attachment.get",
+  args: { ...(taskId ? { taskId } : {}), path },
+})
+
 export const imageKey = (path: string, read?: ImageRead): string =>
-  read?.op === "file.read" ? `${read.args.taskId}\0${read.args.path}` : path
+  read?.args.taskId ? `${read.args.taskId}\0${read.args.path}` : path
 
 interface Entry {
   readonly path: string
@@ -433,7 +438,7 @@ export class ImageLoader {
   private startFetch(entry: Entry, visible: boolean): void {
     entry.inFlight = true
     entry.inFlightVisible = visible
-    const read = entry.read ?? { op: "attachment.get", args: { path: entry.path } }
+    const read = entry.read ?? attachmentRead(entry.path)
     this.client.request<{ base64?: string }>(read.op, read.args).then(
       (file) => {
         if (typeof file?.base64 !== "string" || file.base64.length === 0) {

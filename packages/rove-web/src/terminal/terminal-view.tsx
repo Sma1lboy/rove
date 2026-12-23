@@ -6,6 +6,7 @@ import { t, useLocale } from "../i18n/index.ts"
 import { terminalMayFocus } from "../keys/esc-interrupt.ts"
 import { terminalText } from "../keys/keymap-text.ts"
 import { useEveryRow } from "../lib/every-row.ts"
+import { useMachineRetry } from "../machines/machine-away.ts"
 import type { AppModel } from "../model.ts"
 import { exitIsReset } from "../sessions/reset-guard.ts"
 import { useNarrow } from "../shell/layout.ts"
@@ -80,6 +81,10 @@ function WebTerminal(props: TerminalViewProps) {
   const [revive, setRevive] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null })
   const latest = useRef(props)
   latest.current = props
+  useMachineRetry(
+    notice.kind === "failed" && notice.away === true && handle !== null && notice,
+    () => void handle?.reattach(),
+  )
   const inComposer = useStore(focusedComposer) !== null
   useVoiceHosted(client)
   const quiet = props.composer === true && talksFirst(client)

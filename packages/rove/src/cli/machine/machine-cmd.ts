@@ -33,7 +33,7 @@ import {
   tunnelServicePath,
   uninstallReverseTunnel,
 } from "../../machines/reverse-tunnel.ts"
-import { INBOUND_CLASSES, deniedClasses, setInbound } from "../api/inbound.ts"
+import { COMMAND_CLASSES, INBOUND_CLASSES, deniedClasses, setInbound } from "../api/inbound.ts"
 import { defaultFixRuntime } from "../doctor/doctor-fix.ts"
 import { machineMcp } from "./machine-mcp.ts"
 import { machinePrimary } from "./machine-primary.ts"
@@ -447,6 +447,11 @@ function inbound(argv: readonly string[]): void {
     process.stdout.write(
       `${CLI_NAME} machine: other machines ${action === "allow" ? "may now" : "may no longer"} run "${cls}" verbs here. Denied: ${denied.length ? denied.join(", ") : "nothing"}\n`,
     )
+    const open = COMMAND_CLASSES.filter((c) => !denied.includes(c))
+    if (action === "deny" && cls === "terminals" && open.length > 0)
+      process.stdout.write(
+        `Other machines can still have an agent or a routine run commands here. To stop that, also deny: ${open.join(", ")}\n`,
+      )
     return
   }
   if (action !== undefined) usageError("inbound takes allow|deny <class>, or nothing to show the policy")

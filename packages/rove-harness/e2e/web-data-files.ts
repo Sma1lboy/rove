@@ -87,7 +87,9 @@ writeFileSync(
 )
 
 const server = Bun.spawn(
-  ["bun", "--conditions=browser", "src/cli/rove.ts", "--web", "--port", flags.port as string, "--no-qr"],
+  process.env.ROVE_WALK_BRIDGE
+    ? ["bash", process.env.ROVE_WALK_BRIDGE, flags.port as string]
+    : ["bun", "--conditions=browser", "src/cli/rove.ts", "--web", "--port", flags.port as string, "--no-qr"],
   { cwd: ROVE, env, stdout: "pipe", stderr: Bun.file(join(out, "bridge.log")) },
 )
 let url = ""

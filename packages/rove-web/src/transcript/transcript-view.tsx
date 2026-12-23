@@ -224,6 +224,7 @@ export function TranscriptView({
         {day && dayBreak(settled[i - 1], entry) && <p className={s.CHAT_DAY}>{dayLabel(entry.at, locale)}</p>}
         <EntryView
           model={model}
+          taskId={task.id}
           entry={entry}
           failed={failed}
           declined={declined}
@@ -243,6 +244,7 @@ export function TranscriptView({
   }, [
     settled,
     model,
+    task.id,
     failed,
     declined,
     outputs,

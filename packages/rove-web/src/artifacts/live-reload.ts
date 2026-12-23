@@ -2,6 +2,7 @@ import { type RefObject, useCallback, useEffect, useState } from "react"
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { useRow } from "../lib/every-row.ts"
 import { everyVisible } from "../lib/every-visible.ts"
+import { isMachineAway, useMachineRetry } from "../machines/machine-away.ts"
 import type { AppModel } from "../model.ts"
 import { codeHost } from "../review/code-home.ts"
 import { createStore, useSelector, useStore } from "../store.ts"
@@ -129,6 +130,8 @@ export function useReadAgain(client: Pick<BridgeClient, "onOpen">): {
 } {
   const [again, setAgain] = useState(0)
   const [lost, setLost] = useState(false)
+  const [away, setAway] = useState<object | null>(null)
+  useMachineRetry(away, () => setAgain((n) => n + 1))
   useEffect(() => {
     if (!lost) return
     return client.onOpen(() => {
@@ -136,9 +139,9 @@ export function useReadAgain(client: Pick<BridgeClient, "onOpen">): {
       setAgain((n) => n + 1)
     })
   }, [client, lost])
-  const failed = useCallback(
-    (err: unknown) => setLost(err instanceof BridgeRequestError && err.code === "NOT_CONNECTED"),
-    [],
-  )
+  const failed = useCallback((err: unknown) => {
+    setLost(err instanceof BridgeRequestError && err.code === "NOT_CONNECTED")
+    setAway(isMachineAway(err) ? { err } : null)
+  }, [])
   return { again, failed }
 }

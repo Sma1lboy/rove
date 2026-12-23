@@ -71,6 +71,7 @@ async function desktop(context: BrowserContext, A: string): Promise<void> {
   await shoot(page, "history-restored-desktop")
   await press(page, "Undo")
   check("Undo brings back the text from before", await until(async () => (await onDisk("plan.md")) === THIRD))
+  await until(async () => (await versions(page).count()) === 5)
 
   await mode(page, "Edit")
   const editor = page.locator("[data-text-editor] .cm-content").filter({ visible: true })
