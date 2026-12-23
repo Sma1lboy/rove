@@ -1,7 +1,7 @@
 export const EDITOR_HOST = "min-h-0 min-w-0 flex-1 overflow-hidden text-body"
 
 export const SAVE_NOTE =
-  "min-w-0 flex-1 truncate px-1 font-sans text-meta text-subtle-foreground data-[tone=error]:text-destructive"
+  "min-w-0 flex-auto truncate px-1 font-sans text-meta text-subtle-foreground data-[tone=error]:whitespace-normal data-[tone=error]:text-destructive data-[tone=error]:[overflow-wrap:anywhere]"
 
 export const COMPARE_TEXT =
   "@container/preview max-h-[60vh] min-h-0 overflow-y-auto rounded-sm border-hairline border-border py-1 font-mono text-meta leading-[1.5]"
@@ -25,7 +25,7 @@ export const DOC_FILES = "flex max-h-44 flex-none flex-col overflow-y-auto round
 export const DOC_PAGE_FRAME = "h-[44vh] w-full flex-none rounded-sm border-hairline border-border bg-white"
 
 export const SOURCE_BAR =
-  "flex flex-none items-center gap-x-3 px-2.5 py-1 w-narrow:order-last w-narrow:border-t-hairline w-narrow:border-border w-narrow:bg-background"
+  "flex flex-none items-center gap-x-3 px-2.5 py-1 w-narrow:order-last w-narrow:gap-x-1 w-narrow:border-t-hairline w-narrow:border-border w-narrow:bg-background"
 
 export const DOC_TOOLS =
   "hidden flex-none items-center border-t-hairline border-border bg-background px-2.5 py-1 w-narrow:flex touch:flex"

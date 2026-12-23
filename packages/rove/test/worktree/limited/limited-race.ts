@@ -22,7 +22,8 @@ import { worktreeDiffFile } from "@sma1lboy/rove-client/worktree/review-read.ts"
 import { filesInside } from "@sma1lboy/rove-core/worktree/limited/confirm.ts"
 import { readInside } from "@sma1lboy/rove-core/worktree/limited/read-inside.ts"
 import { searchTextOnce } from "@sma1lboy/rove-core/worktree/text-search.ts"
-import { readTextInside, writeTextFile } from "@sma1lboy/rove-daemon/text-file.ts"
+import { inSteps } from "@sma1lboy/rove-daemon/steps.ts"
+import { EDIT_MAX_BYTES, readingInside, writingFile } from "@sma1lboy/rove-daemon/text-file.ts"
 import { here, overShell } from "./over-shell.ts"
 
 const SWAP = `const fs=require("fs");const [r,o,ready,most]=process.argv.slice(2);const d=r+"/docs",k=r+"/docs-real",l=r+"/lnk";
@@ -61,8 +62,8 @@ const whole = { wholeUpTo: 1000 }
 let n = 0
 const text = async (exec: typeof here) => (await readInside(exec, root, file, "s.md", whole)).bytes.toString("utf8")
 const kinds: Record<string, () => unknown> = {
-  write: () => writeTextFile(root, `docs/n${n++ % 50}.md`, `x${n}`, null, { strict: true }),
-  text: () => readTextInside(root, file),
+  write: () => inSteps(writingFile(root, `docs/n${n++ % 50}.md`, `x${n}`, null, { strict: true })),
+  text: () => inSteps(readingInside(root, file, EDIT_MAX_BYTES)),
   read: () => text(here),
   "read-shell": () => text(overShell),
   search: async () => limitedHits(root, undefined, await searchTextOnce(root, { query: "needle" })),

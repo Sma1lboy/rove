@@ -13,7 +13,7 @@ import { ToolbarSearch } from "../../ui/controls/toolbar-search.tsx"
 import { ARTIFACT_NOTE } from "../../ui/shell/panel.ts"
 import type { DataProps } from "./data-view.tsx"
 import { useDataWork, useWorked } from "./data-work.ts"
-import { ENCODINGS, type Encoding } from "./decode.ts"
+import { ENCODINGS, ENCODING_NAMES, type Encoding } from "./decode.ts"
 import { tableColumns } from "./table-columns.ts"
 import { TableFilters } from "./table-filters.tsx"
 import { type Cell, TableGrid } from "./table-grid.tsx"
@@ -235,14 +235,3 @@ export function TableView({ file, viewKey, path, notice }: DataProps) {
 }
 
 const DELIMITER_KEYS = { ",": "comma", "\t": "tab", ";": "semicolon", "|": "pipe" } as const
-
-const ENCODING_NAMES: Readonly<Record<Encoding, string>> = {
-  "utf-8": "UTF-8",
-  gb18030: "GBK / GB18030",
-  big5: "Big5",
-  shift_jis: "Shift JIS",
-  "euc-kr": "EUC-KR",
-  "windows-1252": "Windows-1252",
-  "utf-16le": "UTF-16 LE",
-  "utf-16be": "UTF-16 BE",
-}

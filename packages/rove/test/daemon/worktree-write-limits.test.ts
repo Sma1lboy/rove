@@ -48,6 +48,11 @@ describe("where a caller may write files", () => {
       for (const path of outward()) expect(await ask(path, { base }), path).toContain(code)
       for (const path of [fresh, "linkdir/new.md", "../outside/new.md"]) expect(await ask(path), path).toContain(code)
       expect(await ask(hook())).toContain("off limits")
+      expect(await ask(fresh, { more: true })).toContain(code)
+      const staged = /[0-9a-f]{8}-[0-9a-f-]{27}/.exec(await ask("docs/a.md", { more: true }))?.[0]
+      expect(staged).toBeDefined()
+      expect(await ask(fresh, { staged: staged as string, offset: text.length })).toContain(code)
+      expect(await ask(hook(), { staged: staged as string, offset: text.length })).toContain("off limits")
       const mine = `docs/new-${i}.md`
       await ask(mine)
       expect(readFileSync(join(worktree, mine), "utf8")).toBe(text)

@@ -2,6 +2,15 @@ import { expect, test } from "bun:test"
 import { textDrafts, windowDrafts } from "../src/editor/text-drafts.ts"
 import { draft, storage, windows } from "./fixtures/draft-storage.ts"
 
+test("with room for one text only, what was typed is kept rather than what was sent", () => {
+  const small = storage(300)
+  const page = windowDrafts(storage(), small).drafts
+  page.set("k", { text: "a".repeat(150), sent: "b".repeat(150), base: "1", held: false })
+  page.flush()
+  expect(page.unstored.get().size).toBe(0)
+  expect(windowDrafts(storage(), small).drafts.take("k")).toMatchObject({ text: "a".repeat(150), base: "1" })
+})
+
 test("a draft the browser has no room for is known", () => {
   const drafts = textDrafts(storage(10), "one")
   drafts.set("k", { text: "far too long", base: null, held: false })

@@ -1,6 +1,6 @@
 import { readFilePart } from "@sma1lboy/rove-client/worktree/file-part.ts"
 import { readPreviewFile } from "@sma1lboy/rove-client/worktree/file-read.ts"
-import { readFileText, writeFileText } from "@sma1lboy/rove-client/worktree/file-text.ts"
+import { readFileText, stagedText, writeFilePart, writeFileText } from "@sma1lboy/rove-client/worktree/file-text.ts"
 import {
   limitedDiff,
   limitedFiles,
@@ -24,6 +24,8 @@ import {
   INSIDE_WORKTREE,
   type SerializedTask,
 } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { TEXT_ENCODINGS, type TextEncoding } from "@sma1lboy/rove-daemon/text-encoding.ts"
+import type { TextWrite } from "@sma1lboy/rove-daemon/text-file.ts"
 import { daemonOf } from "../handlers/handler-helpers.ts"
 import { type ResolvedFiles, refuseFilesOutside, within } from "../runtime/file-limit.ts"
 import { F } from "./flags.ts"
@@ -77,6 +79,12 @@ const TEXT_PATH = {
   placeholder: "PATH",
   description: "The file: relative to the worktree, or absolute.",
   file: true,
+} as const
+
+const ENCODING = {
+  name: "encoding",
+  type: "enum",
+  values: TEXT_ENCODINGS,
 } as const
 
 export const REVIEW_VERBS: readonly VerbSpec[] = [
@@ -226,16 +234,38 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
     brief: "Read a text file with the version a save needs.",
     group: "read",
     summary:
-      "Read one text file for editing. Returns { path, file }: `file` is null when there is no such file, `unchanged` when it still has the `--known` version, else { text, rev, readOnly? }. `readOnly` is `binary`, `too-large` (over 4 MB) or `encoding` (not UTF-8), and then `text` is empty. Pass `rev` to `worktree-write --base`. Runs where the worktree lives.",
+      "Read one text file for editing. Returns { path, file }: `file` is null when there is no such file, `unchanged` when it still has the `--known` version, else { text, rev, readOnly? }. `readOnly` is `binary`, `too-large` (over 4 MB, or 50 MB with `--from`) or `encoding` (not UTF-8, or not exactly text in `--encoding`), and then `text` is empty. With `--from 0` a long text comes in parts: while a reply has `more`, ask again from the characters you have, and start over when `rev` differs. Pass `rev` to `worktree-write --base`. Runs where the worktree lives.",
     flags: [
       F.taskId(),
       TEXT_PATH,
-      { name: "known", type: "string", placeholder: "REV", description: "The `rev` you already have." },
+      {
+        name: "known",
+        type: "string",
+        placeholder: "REV",
+        description: "The `rev` you already have, or, after the first part, the `rev` whose next part you want.",
+      },
+      {
+        name: "from",
+        type: "uint",
+        placeholder: "CHARS",
+        description:
+          "Read in parts, from this character on. UTF-16 with a byte order mark is then recognized too, and `encoding` in the reply names it.",
+      },
+      {
+        ...ENCODING,
+        description:
+          "Read the file in this encoding, with `--from` only when it is not UTF-8. It opens only if saving would give the same bytes.",
+      },
     ],
     handler: (ctx) =>
-      readWorktree(ctx, "worktree-text", ["path", "known"], (wt, resolved) => {
+      readWorktree(ctx, "worktree-text", ["path", "known", "from", "encoding"], (wt, resolved) => {
         const path = ctx.args.require("path")
-        return readFileText(wt.path, path, ctx.args.str("known"), resolved.get(path))
+        const how = {
+          known: ctx.args.str("known"),
+          from: ctx.args.nonNegativeInt("from"),
+          encoding: ctx.args.enumOf<TextEncoding>("encoding"),
+        }
+        return readFileText(wt.path, path, how, resolved.get(path))
       }),
   },
   {
@@ -243,7 +273,7 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
     brief: "Save a text file unless it changed on disk.",
     group: "edit",
     summary:
-      "Save one text file, up to 4 MB of UTF-8. Writes only when the file still has the `--base` version from `worktree-text`, or, without `--base`, when there is no such file. Returns { rev }, or { conflict } with what is on disk now (null when it was deleted) and nothing written; `kept` beside it names a copy of one more change that came in at that moment. A file that is not text is refused (`FILE_NOT_TEXT`). Text is stored as given, line endings included; permissions stay, and `locked` in the reply says the file was read-only and still is. A link's target is what changes. Runs where the worktree lives.",
+      "Save one text file, up to 50 MB. Writes only when the file still has the `--base` version from `worktree-text`, or, without `--base`, when there is no such file. Returns { rev }, or { conflict } with what is on disk now (null when it was deleted) and nothing written; `kept` beside it names a copy of one more change that came in at that moment. A file that is not text is refused (`FILE_NOT_TEXT`). Text is stored as given, line endings included, as UTF-8 or in `--encoding`; a character that encoding lacks is refused (`NOT_IN_ENCODING`) before anything is written. A long text can come in parts from one connected client: `--more` keeps a part in memory for five minutes and returns { staged }, and the call without `--more` saves them all at once. Permissions stay, and `locked` in the reply says the file was read-only and still is. A link's target is what changes. Runs where the worktree lives.",
     flags: [
       F.taskId(),
       TEXT_PATH,
@@ -253,16 +283,32 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
         required: true,
         emptyOk: true,
         placeholder: "TEXT",
-        description: "The whole new content.",
+        description: "The whole new content, or its next part.",
       },
+      { name: "more", type: "bool", description: "More parts follow: write nothing yet." },
+      { name: "staged", type: "string", placeholder: "ID", description: "The parts sent before this one." },
+      { name: "offset", type: "uint", placeholder: "CHARS", description: "How many characters were sent before." },
+      { ...ENCODING, description: "Save in this encoding instead of UTF-8: the one the file was read in." },
       { name: "base", type: "string", placeholder: "REV", description: "The `rev` this edit started from." },
       { name: "force", type: "bool", description: "Not needed any more: read-only files are saved without it." },
     ],
     handler: (ctx) =>
-      readWorktree(ctx, "worktree-write", ["path", "text", "base"], (wt) =>
-        writeFileText(wt.path, ctx.args.require("path"), ctx.args.raw("text") ?? "", ctx.args.str("base") ?? null, {
-          insideOnly: ctx.caller.insideWorktree !== undefined,
-        }),
+      readWorktree<TextWrite | { staged: string }>(
+        ctx,
+        "worktree-write",
+        ["path", "text", "base", "more", "staged", "offset", "encoding"],
+        async (wt) => {
+          const path = ctx.args.require("path")
+          const part = ctx.args.raw("text") ?? ""
+          const staged = ctx.args.str("staged")
+          const offset = ctx.args.nonNegativeInt("offset") ?? 0
+          if (ctx.args.bool("more")) return writeFilePart(wt.path, path, part, { staged, offset })
+          const text = staged === undefined ? part : await stagedText(wt.path, path, staged, offset, part)
+          return writeFileText(wt.path, path, text, ctx.args.str("base") ?? null, {
+            insideOnly: limited(ctx),
+            encoding: ctx.args.enumOf<TextEncoding>("encoding"),
+          })
+        },
       ),
   },
   {

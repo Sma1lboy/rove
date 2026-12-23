@@ -5,6 +5,7 @@ import { type Browser, type BrowserContext, chromium, webkit } from "@playwright
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
 import { type Edge, WIDE, holds, openEditor, until, utf8 } from "./files/edge-page.ts"
 import { LEAVING, MEANWHILE, SHAPES, type Scene, TOGETHER } from "./files/edges.ts"
+import { LARGE } from "./files/large.ts"
 import { type Home, api, rove, seedHome, stopHome, worktree } from "./tour/seed.ts"
 import { type Bridge, startBridge, stopBridge } from "./tour/shoot.ts"
 
@@ -92,7 +93,7 @@ try {
       for (let scene = queue.shift(); scene; scene = queue.shift()) await play(scene, edge)
     }),
   )
-  for (const scene of wanted(RESTARTS)) await play(scene, edge)
+  for (const scene of wanted([...LARGE, ...RESTARTS])) await play(scene, edge)
 } catch (err) {
   check("the walk ran to its end", false, err instanceof Error ? err.message : String(err))
 } finally {

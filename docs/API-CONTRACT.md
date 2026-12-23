@@ -93,8 +93,10 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `NOT_FOUND` | `worktree-files` / `worktree-search`: `--dir` is not a folder. `worktree-write`: the folder of `--path` does not exist |
 | `NOT_ALLOWED` | Rove may not read `--dir` (`worktree-files`, `worktree-search`), or read or write `--path` (`worktree-text`, `worktree-write`) |
 | `EDIT_UNSUPPORTED` | `worktree-text` / `worktree-write` on a session of an `ssh://` project |
-| `TOO_LARGE` | `worktree-write`: the text is over 4 MB |
-| `FILE_NOT_TEXT` | `worktree-write`: the file on disk is binary, not UTF-8 or over 4 MB, so text does not replace it |
+| `TOO_LARGE` | `worktree-write`: the text is over 50 MB |
+| `FILE_NOT_TEXT` | `worktree-write`: the file on disk is binary, over 50 MB, or not text in `--encoding` (UTF-8 without it), so text does not replace it |
+| `NOT_IN_ENCODING` | `worktree-write`: `--encoding` has no such character; the message lists them and nothing was written |
+| `STAGED_GONE` | `worktree-write --staged`: the parts are gone, or one is missing or came twice; send the whole text again |
 | `BAD_PATTERN` | `worktree-search`: `--query` is not a valid regex |
 | `SEARCH_FAILED` | `worktree-search`: `git grep` failed; the message is its own |
 | `TASK_BUSY` | `fork-from --through`: the turn that message started is still running; fork once it ends |
