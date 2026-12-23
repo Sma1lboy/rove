@@ -119,6 +119,81 @@ export function showToast(
   )
 }
 
+const EDGE = 16
+const PHONE_TOP = 52
+const ROOM = 4
+const CONTROLS = "button, a[href], input, select, textarea, [contenteditable=true]"
+const FIELDS = "input, textarea, [contenteditable=true]"
+
+export function clearOf(
+  home: number,
+  height: number,
+  room: number,
+  taken: readonly (readonly [number, number])[],
+): number {
+  let at = home
+  for (;;) {
+    const hit = taken.find(([from, to]) => from < at + height + ROOM && to + ROOM > at)
+    if (!hit) return at + height <= room ? at : home
+    at = hit[1] + ROOM
+  }
+}
+
+function formInUse(field: HTMLElement | null): Element | null {
+  const dialog = [...document.querySelectorAll("dialog:not(.is-leaving *)")].at(-1)
+  if (dialog) return dialog
+  let el = field?.isConnected ? field.parentElement : null
+  while (el && !el.querySelector("button")) el = el.parentElement
+  return el
+}
+
+function useClearOfForm(box: { readonly current: HTMLDivElement | null }, narrow: boolean): number {
+  const home = narrow ? PHONE_TOP : EDGE
+  const [moved, setMoved] = useState(0)
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    let field: HTMLElement | null = null
+    let timer: ReturnType<typeof setInterval> | undefined
+    const place = () => {
+      const pills = [...el.querySelectorAll<HTMLElement>("[data-visible=true] [data-pill-toast]")]
+      if (pills.length === 0) {
+        clearInterval(timer)
+        timer = undefined
+        setMoved(0)
+        return
+      }
+      const width = Math.max(...pills.map((pill) => pill.offsetWidth))
+      const height = Math.max(...pills.map((pill) => pill.offsetHeight)) + (pills.length - 1) * 10
+      const left = narrow ? (innerWidth - width) / 2 : innerWidth - EDGE - width
+      const room = visualViewport?.height ?? innerHeight
+      const taken = [...(formInUse(field)?.querySelectorAll(CONTROLS) ?? [])]
+        .map((control) => control.getBoundingClientRect())
+        .filter((r) => r.width > 0 && r.left < left + width && r.right > left && r.bottom > 0 && r.top < innerHeight)
+        .map((r) => (narrow ? ([r.top, r.bottom] as const) : ([innerHeight - r.bottom, innerHeight - r.top] as const)))
+      setMoved(Math.round(clearOf(home, height, room, taken)) - home)
+    }
+    const remember = ({ target }: { target: EventTarget | null }) => {
+      if (target instanceof HTMLElement && target.matches(FIELDS) && target.offsetWidth > ROOM) field = target
+    }
+    const start = () => {
+      if (timer || !el.querySelector("[data-pill-toast]")) return
+      timer = setInterval(place, 100)
+    }
+    const seen = new MutationObserver(start)
+    seen.observe(el, { subtree: true, childList: true })
+    document.addEventListener("focusin", remember)
+    remember({ target: document.activeElement })
+    start()
+    return () => {
+      seen.disconnect()
+      document.removeEventListener("focusin", remember)
+      clearInterval(timer)
+    }
+  }, [box, narrow, home])
+  return home + moved
+}
+
 const hosts: symbol[] = []
 const hostChanged = new Set<() => void>()
 
@@ -144,6 +219,7 @@ export function Toaster(props: { narrow?: boolean; theme?: "light" | "dark" | "s
   const narrow = props.narrow ?? measured
   const first = useFirstHost()
   const box = useRef<HTMLDivElement>(null)
+  const at = useClearOfForm(box, narrow)
   useEffect(() => {
     const el = box.current
     if (!el) return
@@ -163,8 +239,9 @@ export function Toaster(props: { narrow?: boolean; theme?: "light" | "dark" | "s
           position={narrow ? "top-center" : "bottom-right"}
           visibleToasts={3}
           gap={10}
-          offset={narrow ? undefined : { bottom: 16, right: 16 }}
-          mobileOffset={{ top: 52, left: 12, right: 12 }}
+          className="transition-[top,bottom] duration-160 motion-reduce:transition-none"
+          offset={narrow ? { top: at } : { bottom: at, right: EDGE }}
+          mobileOffset={{ top: narrow ? at : PHONE_TOP, left: 12, right: 12 }}
           swipeDirections={narrow ? ["top"] : ["bottom", "right"]}
           style={TOASTER_STYLE}
           toastOptions={{

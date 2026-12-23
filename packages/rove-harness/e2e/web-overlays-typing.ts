@@ -104,3 +104,40 @@ export async function unsaved(page: Page, origin: string) {
   await expect(dialog).toHaveCount(0)
   step("phone: typed text is asked about before a tap outside, Escape or the close button drops it, and Keep editing keeps the text and cursor")
 }
+
+export async function restoreStaysClear(page: Page, origin: string) {
+  page.setDefaultTimeout(4_000)
+  await page.goto(`${origin}/demo.html?bots`)
+  await page.getByText("Alfred", { exact: true }).filter({ visible: true }).first().click()
+  await page.getByRole("button", { name: "Bot", exact: true }).click()
+  const file = page.locator('[data-tp-part="bot-file"]').filter({ hasText: "MEMORY.md" })
+  for (const action of ["Edit MEMORY.md", "Have the bot change MEMORY.md"]) {
+    await file.getByRole("button", { name: action, exact: true }).click()
+    await file.getByRole("textbox").fill("Send the weekly report")
+    await file.getByRole("button", { name: "Cancel", exact: true }).click()
+  }
+  await page.getByRole("button", { name: "Restore", exact: true }).last().click()
+  await expect(file.getByRole("textbox")).toHaveValue("Send the weekly report")
+  step("desktop: a Restore notice leaves the next form's Cancel free to press, and still works")
+}
+
+export async function restoreStaysClearOnPhone(page: Page, origin: string) {
+  page.setDefaultTimeout(4_000)
+  await page.goto(`${origin}/demo.html?bots&archive`)
+  await page.locator('[data-tab="more"]').tap()
+  await page.locator('[data-more-row="routines"]').tap()
+  const dialog = page.locator(".overlay:not(.is-leaving) > dialog")
+  const open = async () => {
+    await page.getByRole("button", { name: "New routine" }).last().tap()
+    await settled(dialog)
+  }
+  await open()
+  await dialog.locator("textarea").fill("Read the failed runs")
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).tap()
+  await open()
+  await dialog.getByRole("button", { name: "Close", exact: true }).tap()
+  await open()
+  await page.getByRole("button", { name: "Restore", exact: true }).tap()
+  await expect(dialog.locator("textarea")).toHaveValue("Read the failed runs")
+  step("phone: a Restore notice leaves the sheet's Close free to press, and still works over it")
+}

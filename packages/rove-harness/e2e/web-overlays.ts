@@ -1,5 +1,5 @@
 import { type Locator, type Page, chromium, expect } from "@playwright/test"
-import { typedLineShows, unsaved } from "./web-overlays-typing.ts"
+import { restoreStaysClear, restoreStaysClearOnPhone, typedLineShows, unsaved } from "./web-overlays-typing.ts"
 import { openWebSite } from "./web-site.ts"
 import { archivedPick, kanbanCard, sessionTitle } from "./web-session-open.ts"
 
@@ -447,6 +447,8 @@ try {
     [sheetPull, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [(page: Page) => unsaved(page, origin), { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [(page: Page) => typedLineShows(page, origin), { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
+    [(page: Page) => restoreStaysClear(page, origin), { viewport: { width: 1440, height: 900 } }],
+    [(page: Page) => restoreStaysClearOnPhone(page, origin), { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [confirmLast, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [botSetup, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [issueSheet, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
