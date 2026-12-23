@@ -1,4 +1,4 @@
-import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Button, CAP_CENTRED } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon, type IconSize } from "@sma1lboy/rove-ui/icon.tsx"
 import { Swap } from "@sma1lboy/rove-ui/motion.tsx"
 import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react"
@@ -6,8 +6,6 @@ import { t } from "../../i18n/index.ts"
 import { toast } from "../../ui.ts"
 
 export const COPIED_MS = 1500
-
-const CAP = "[text-box:trim-both_cap_alphabetic]"
 
 export async function writeClipboard(text: string): Promise<boolean> {
   try {
@@ -55,9 +53,9 @@ export function CopiedLabel({ done, children }: { done: boolean; children: React
   const tick = <Icon name="check" />
   return (
     <span className="grid items-center *:col-start-1 *:row-start-1">
-      <span className={`${CAP} ${done ? "opacity-0" : ""}`}>{children}</span>
+      <span className={`${CAP_CENTRED} ${done ? "opacity-0" : ""}`}>{children}</span>
       <span
-        className={`${CAP} inline-flex items-center justify-center gap-1 ${done ? "" : "invisible"}`}
+        className={`${CAP_CENTRED} inline-flex items-center justify-center gap-1 ${done ? "" : "invisible"}`}
         aria-hidden="true"
       >
         {moved.current ? (

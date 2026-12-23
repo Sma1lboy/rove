@@ -70,8 +70,8 @@ function BotRow({ model, task, asks }: { model: AppModel; task: TaskRow; asks: n
     <>
       <BotAvatar task={task} action={action} className={`${BOT_AVATAR} size-12`} />
       <span className={`${BOT_ROW_TEXT} gap-1`}>
-        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <strong className="truncate text-title">{task.label}</strong>
+        <span className="isolate flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <strong className="relative z-1 truncate text-title">{task.label}</strong>
           {!task.archived && state && (
             <BotAsks
               label={state}
