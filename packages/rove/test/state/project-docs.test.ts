@@ -43,6 +43,20 @@ describe("writeTextFile", () => {
     expect(statSync(join(root, "run.sh")).mode & 0o777).toBe(0o755)
   })
 
+  test("replaces a read-only file only when told to, and leaves it read-only", () => {
+    const path = join(root, "locked.md")
+    writeFileSync(path, "x")
+    chmodSync(path, 0o444)
+    const base = revOf("locked.md")
+    expect(codeOf(() => writeTextFile(root, "locked.md", "y", base))).toBe("FILE_READ_ONLY")
+    expect(codeOf(() => writeTextAt(path, "y", base))).toBe("FILE_READ_ONLY")
+    expect(readFileSync(path, "utf8")).toBe("x")
+    expect(writeTextFile(root, "locked.md", "y", "stale", { force: true })).toMatchObject({ conflict: { text: "x" } })
+    writeTextFile(root, "locked.md", "y", base, { force: true })
+    expect(readFileSync(path, "utf8")).toBe("y")
+    expect(statSync(path).mode & 0o777).toBe(0o444)
+  })
+
   test("never leaves its folder or touches .git", () => {
     const out = mkdtempSync(join(tmpdir(), "rove-docs-out-"))
     writeFileSync(join(out, "x.md"), "outside")
@@ -72,7 +86,7 @@ describe("writeTextFile", () => {
     expect(readTextFile(root, "bin", 10)?.readOnly).toBe("binary")
     expect(readTextFile(root, "latin", 10)?.readOnly).toBe("encoding")
     expect(readTextFile(root, "big", 10)?.readOnly).toBe("too-large")
-    expect(codeOf(() => writeTextFile(root, "n", "x".repeat(11), null, 10))).toBe("TOO_LARGE")
+    expect(codeOf(() => writeTextFile(root, "n", "x".repeat(11), null, { maxBytes: 10 }))).toBe("TOO_LARGE")
   })
 })
 

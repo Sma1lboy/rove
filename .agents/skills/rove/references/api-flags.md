@@ -295,7 +295,7 @@ clear the shared active task.
 
 <!-- generated:begin create,edit,lifecycle -->
 ```text
-worktree-write    --task-id(REQ) --path(REQ) --text(REQ) --base
+worktree-write    --task-id(REQ) --path(REQ) --text(REQ) --base --force
 publish           --task-id(REQ) --remote
 pr-attach         --url(REQ) --task-id
 add               --repo(REQ) --clone --fork --workspace{layerfs} --workspace-on

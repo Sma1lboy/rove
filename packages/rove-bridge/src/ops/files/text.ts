@@ -32,6 +32,11 @@ export const textOps: OpTable = {
     kind: "write",
     destructive: false,
     wraps: "rove api worktree-write: saves when the file on disk still has the base version",
-    run: (args, { api }) => api.verb("worktree-write", [...asked(args, "base"), flag("text", textBody(args))]),
+    run: (args, { api }) =>
+      api.verb("worktree-write", [
+        ...asked(args, "base"),
+        flag("text", textBody(args)),
+        ...(args.force === true ? [flag("force", "true")] : []),
+      ]),
   },
 }

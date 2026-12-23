@@ -28,8 +28,8 @@ export function fileSource(model: AppModel, taskId: string, path: string): FileS
       full = got.path
       return got.file
     },
-    async write(text, base) {
-      const params = { taskId, path, text, ...(base === null ? {} : { base }) }
+    async write(text, base, force) {
+      const params = { taskId, path, text, ...(base === null ? {} : { base }), ...(force ? { force } : {}) }
       const done = await model.client.request<TextWrite>("files.save", params)
       if ("rev" in done) savedFiles.set(new Map(savedFiles.get()).set(fileViewKey(taskId, path), done.rev))
       return done
