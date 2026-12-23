@@ -60,6 +60,7 @@ function Chat({ messages }: { messages: readonly RawMessage[] }) {
 const SEEN = /<span class="[^"]*hidden group-data-tool-seen[^>]*>[^<]*<\/span>/g
 const words = (html: string) =>
   html
+    .replace(/<span class="inline-block[^>]*>([^<]*)<\/span>/g, "$1")
     .replace(/<[^>]+>/g, " ")
     .replace(/&#x27;/g, "'")
     .replace(/\s+/g, " ")

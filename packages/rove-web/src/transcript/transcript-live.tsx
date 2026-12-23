@@ -220,12 +220,12 @@ export function useLiveChat(o: {
   // biome-ignore lint/correctness/useExhaustiveDependencies: session names and the language are the cues
   const lineOf = useCallback(
     (tool: ToolLine | undefined, running: boolean) =>
-      tool && stepBrief(tool, (id) => model.tasks.get()?.tasks.find((row) => row.id === id)?.label, running).line,
+      tool && stepBrief(tool, (id) => model.tasks.get()?.tasks.find((row) => row.id === id)?.label, running),
     [model, labelsKey, locale],
   )
   const onScreen = tail?.blocks.at(-1)
   const drawn = onScreen?.kind === "tool" && onScreen.state === "running" ? onScreen : undefined
-  const runningLine = useMemo(
+  const runningStep = useMemo(
     () =>
       lineOf(open, true) ??
       (headless?.tool
@@ -233,7 +233,8 @@ export function useLiveChat(o: {
         : drawn && lineOf(labelTool(`${drawn.name} ${drawn.arg}`), true)),
     [lineOf, open, headless?.tool, drawn],
   )
-  const lastLine = useMemo(() => lineOf(last, false), [lineOf, last])
+  const runningLine = runningStep?.line
+  const lastStep = useMemo(() => lineOf(last, false), [lineOf, last])
   const plan = useMemo(() => turn && listedPlan(transcript, turn), [transcript, turn])
   const writing = headless ? headless.text !== "" : onScreen?.kind === "text" && onScreen.partial === true
   const step = compacting ? t("transcript.compacting") : (runningLine ?? (writing ? t("bots.writing") : null))
@@ -244,7 +245,8 @@ export function useLiveChat(o: {
       since={compacting ? undefined : turn?.since}
       compacting={compacting}
       running={runningLine}
-      last={lastLine}
+      last={lastStep?.line}
+      file={(runningStep ?? lastStep)?.file}
       writing={writing}
       plan={plan ? planText(plan) : undefined}
       sign={screen ? screenSign(screen, turn?.tools.length ?? 0) : undefined}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { t } from "../../i18n/index.ts"
 import { useSelector } from "../../store.ts"
-import { ChatRow } from "../../ui/chat/transcript-row.tsx"
+import { ChatRow, RowText } from "../../ui/chat/transcript-row.tsx"
 import * as s from "../../ui/chat/transcript.ts"
 import { turnProgress } from "../headless-live.ts"
 import { runFor } from "../transcript-parts.tsx"
@@ -36,30 +36,28 @@ export function TurnStatus({
   const text = turnText(facts, progress?.phase)
   return (
     <ChatRow lead="running" data-tp-part="live-status">
-      <span className={`${s.LIVE_STATUS_TEXT} ${s.LIVE_STATUS_WRAP} ${facts.running ? s.LIVE_STATUS_UNSEEN : ""}`}>
-        {text}
-      </span>
-      {facts.running && (
-        <span className={`${s.LIVE_STATUS_TEXT} ${s.LIVE_STATUS_WRAP} ${s.LIVE_STATUS_SEEN}`}>{t("turn.above")}</span>
-      )}
-      <span className={s.LIVE_STATUS_META}>
+      <RowText
+        text={text}
+        file={facts.file}
+        className={`${s.LIVE_STATUS_TEXT} ${facts.running ? s.LIVE_STATUS_UNSEEN : ""}`}
+      />
+      {facts.running && <span className={`${s.LIVE_STATUS_TEXT} ${s.LIVE_STATUS_SEEN}`}>{t("turn.above")}</span>}
+      <span className={s.LIVE_STATUS_COUNTS}>
         {still >= QUIET_MS && (
           <span className={s.LIVE_STATUS_QUIET} data-tp-part="turn-quiet">
             {t("turn.quiet", { time: runFor(still) })}
           </span>
         )}
-        <span className={s.LIVE_STATUS_COUNTS}>
-          {steps && (
-            <span className={s.CHAT_ROW_WHEN} data-tp-part="turn-plan">
-              {steps}
-            </span>
-          )}
-          {ran && (
-            <span className={s.CHAT_ROW_WHEN} title={t("turn.ran", { time: ran })} data-tp-part="turn-time">
-              {ran}
-            </span>
-          )}
-        </span>
+        {steps && (
+          <span className={s.CHAT_ROW_WHEN} data-tp-part="turn-plan">
+            {steps}
+          </span>
+        )}
+        {ran && (
+          <span className={s.CHAT_ROW_WHEN} title={t("turn.ran", { time: ran })} data-tp-part="turn-time">
+            {ran}
+          </span>
+        )}
       </span>
     </ChatRow>
   )

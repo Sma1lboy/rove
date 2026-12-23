@@ -126,3 +126,18 @@ test("hovering a tool call pops nothing up: no row, fold, group or status text c
   )
   expect(html).not.toContain("title=")
 })
+
+test("a row that opens to its output also has its whole path inside, for a phone that cut it", () => {
+  const path = "packages/checkout/src/refunds/callback.ts"
+  const row = (summary: string) =>
+    renderToStaticMarkup(
+      <ToolRow
+        tool={{ callId: "p", name: "Read", summary, input: { path: summary } }}
+        failed={false}
+        output="ok"
+        show={{ output: true }}
+      />,
+    )
+  expect(row(path)).toMatch(new RegExp(`data-tp-part="tool-full"[^>]*>${path}<`))
+  expect(row("a.ts")).not.toContain("tool-full")
+})
