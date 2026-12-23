@@ -85,7 +85,7 @@ export class TextDoc {
     this.schedule()
     return () => {
       this.closed = true
-      clearTimeout(this.timer)
+      this.cancel()
       void this.save()
     }
   }
@@ -123,20 +123,21 @@ export class TextDoc {
 
   private arrive(disk: DiskText | null): void {
     const s = this.state.get()
-    if (s.phase !== "ready") return this.first(disk)
-    if (revOf(disk) === revOf(s.disk)) {
-      if (!s.conflict) return
-      this.put({ conflict: undefined })
-      return this.schedule()
-    }
-    if (!unsaved(s)) return this.adopt(disk)
-    if (disk && !disk.readOnly && disk.text === s.text) return this.saved(disk.text, disk.rev)
-    this.put({ conflict: { disk } })
+    if (s.phase !== "ready") this.first(disk)
+    else if (revOf(disk) === revOf(s.disk)) {
+      if (s.conflict) this.put({ conflict: undefined })
+      this.resume()
+    } else if (!unsaved(s)) this.adopt(disk)
+    else if (disk && !disk.readOnly && disk.text === s.text) this.saved(disk.text, disk.rev)
+    else this.put({ conflict: { disk } })
   }
 
   private first(disk: DiskText | null): void {
     const draft = this.drafts.get(this.source.key)
-    if (!draft || (disk && !disk.readOnly && disk.text === draft.text)) return this.adopt(disk)
+    if (!draft || (disk && !disk.readOnly && disk.text === draft.text)) {
+      this.adopt(disk)
+      return
+    }
     const same = draft.base === revOf(disk)
     this.put({
       phase: "ready",
@@ -164,11 +165,23 @@ export class TextDoc {
     this.schedule()
   }
 
-  private schedule(ms = SAVE_AFTER_MS): void {
+  private cancel(): void {
     clearTimeout(this.timer)
+    this.timer = undefined
+  }
+
+  private schedule(ms = SAVE_AFTER_MS): void {
+    this.cancel()
     const s = this.state.get()
     if (this.closed || s.conflict || s.held || !unsaved(s)) return
-    this.timer = setTimeout(() => void this.save(), ms)
+    this.timer = setTimeout(() => {
+      this.timer = undefined
+      void this.save()
+    }, ms)
+  }
+
+  private resume(): void {
+    if (this.timer === undefined) this.schedule()
   }
 
   private saved(text: string, rev: string): void {
@@ -184,7 +197,7 @@ export class TextDoc {
   private async write(base: string | null): Promise<void> {
     const { saving, text } = this.state.get()
     if (saving) return
-    clearTimeout(this.timer)
+    this.cancel()
     this.epoch++
     this.put({ saving: true })
     let failed = false
