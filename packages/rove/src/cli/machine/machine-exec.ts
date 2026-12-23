@@ -1,6 +1,11 @@
 import { type ChildProcess, spawn } from "node:child_process"
 import { randomUUID } from "node:crypto"
-import { announcedCommand, announcedPid, stopTreeCommand } from "@sma1lboy/rove-core/exec/remote-stop.ts"
+import {
+  type RemoteProcess,
+  announcedCommand,
+  announcedProcess,
+  stopTreeCommand,
+} from "@sma1lboy/rove-core/exec/remote-stop.ts"
 import { quoteShellArg } from "@sma1lboy/rove-core/lib/pure/shell-command.ts"
 import { runOnMachine } from "@sma1lboy/rove-core/machines/discover.ts"
 import { machinePtySocket } from "@sma1lboy/rove-core/machines/forward.ts"
@@ -155,18 +160,19 @@ function overSsh(entry: MachineEntry, args: ExecArgs): Promise<number> {
   const mark = randomUUID()
   const asked = isWindowsMachine(entry) ? remote : announcedCommand(remote, mark)
   const child = spawn(bin, [...rest, asked], { stdio: ["inherit", "inherit", "pipe"] })
-  let pid: number | undefined
-  const read = announcedPid(
+  let there: RemoteProcess | undefined
+  const read = announcedProcess(
     mark,
     (found) => {
-      pid = found
+      there = found
     },
     (chunk) => void process.stderr.write(chunk),
   )
   child.stderr.on("data", read)
   child.stderr.on("end", () => read())
   const stopThere = async (): Promise<void> => {
-    const stopped = pid && (await runOnMachine(entry.alias, entry, stopTreeCommand(pid), { timeoutMs: STOP_THERE_MS }))
+    const stopped =
+      there && (await runOnMachine(entry.alias, entry, stopTreeCommand(there), { timeoutMs: STOP_THERE_MS }))
     if (!stopped || stopped.exitCode !== 0) note(`${entry.alias}: the command may still be running there`)
   }
   return sshEnds(entry, child, stopThere, args.timeoutMs)

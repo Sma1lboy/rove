@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { createRequire } from "node:module"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { announcedPid } from "@sma1lboy/rove-core/exec/remote-stop.ts"
+import { type RemoteProcess, announcedProcess } from "@sma1lboy/rove-core/exec/remote-stop.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const resolve = createRequire(import.meta.url).resolve
@@ -13,10 +13,13 @@ const REGISTRY = resolve("@sma1lboy/rove-core/machines/registry.ts")
 const FAKE_SSH = `#!/bin/sh
 for last; do :; done
 [ -e "$BASE/down" ] && exit 255
+[ -e "$BASE/other" ] && last=$(printf %s "$last" | sed "s/\\"\\$PPID\\"/$(cat "$BASE/other")/")
 exec 3<&0
 sh -c "$last" <&3 3<&- &
 wait $!
-exit $?
+c=$?
+case "$last" in *"sleep 300"*) while [ -e "$BASE/held" ]; do sleep 0.1; done ;; esac
+exit $c
 `
 
 const STUBBORN = `trap "" TERM; echo $$ >> "$BASE/pids"; sh -c 'echo $$ >> "$BASE/pids"; while :; do sleep 1; done'; :`
@@ -110,6 +113,39 @@ describe("rove machine exec over ssh", () => {
     expect(err).toContain("may still be running there")
   }, 30_000)
 
+  it("ends nothing when the process id has passed to another process, and says so", async () => {
+    const other = spawn("sleep", ["300"])
+    const pid = other.pid as number
+    try {
+      const second = Math.floor(Date.now() / 1000)
+      await vi.waitFor(() => expect(Math.floor(Date.now() / 1000)).toBeGreaterThan(second + 1), { timeout: 5_000 })
+      writeFileSync(join(base, "other"), String(pid))
+      const { child, done } = exec("box", `exec >/dev/null 2>&1; echo $$ >> "$BASE/pids"; exec sleep 300`)
+      await started(1)
+      child.kill("SIGTERM")
+      const { code, err } = await done
+      expect(code).toBe(143)
+      expect(err).toContain("may still be running there")
+      expect(other.exitCode ?? other.signalCode).toBe(null)
+      expect(there.filter(alive)).toEqual(there)
+    } finally {
+      other.kill("SIGKILL")
+    }
+  }, 30_000)
+
+  it("says that the command may go on when only what it left in the background is there", async () => {
+    writeFileSync(join(base, "held"), "")
+    const left = `sh -c 'echo $PPID $$ | tr " " "\\n" > "$BASE/pids"; exec sleep 300 >/dev/null 2>&1' &`
+    const { child, done } = exec("box", left)
+    const [shell = 0, behind = 0] = await started(2)
+    await vi.waitFor(() => expect(alive(shell)).toBe(false), { timeout: 5_000 })
+    child.kill("SIGTERM")
+    const { code, err } = await done
+    expect(code).toBe(143)
+    expect(err).toContain("may still be running there")
+    expect(alive(behind)).toBe(true)
+  }, 30_000)
+
   it("changes nothing about a command that ends by itself", async () => {
     const { child, done } = exec("--cwd", base, "box", `cat; printf 'to stderr' >&2; pwd >&2; exit 7`)
     child.stdin?.end("a\nb")
@@ -120,17 +156,20 @@ describe("rove machine exec over ssh", () => {
 })
 
 it("the line that names the process is taken out wherever the chunks are cut", () => {
-  const sent = Buffer.from("warning \x1e?\n\x1em1 4321\nké")
+  const sent = Buffer.from("warning \x1e?\n\x1em1 4321 Wed Dec 23 1:02:03 2026 \r\nké")
   for (let cut = 0; cut <= sent.length; cut++) {
     const passed: Buffer[] = []
-    const pids: number[] = []
-    const read = announcedPid(
+    const found: RemoteProcess[] = []
+    const read = announcedProcess(
       "m1",
-      (pid) => pids.push(pid),
+      (process) => found.push(process),
       (chunk) => passed.push(chunk),
     )
     for (const chunk of [sent.subarray(0, cut), sent.subarray(cut)]) read(chunk)
     read()
-    expect([pids, Buffer.concat(passed).toString()]).toEqual([[4321], "warning \x1e?\nké"])
+    expect([found, Buffer.concat(passed).toString()]).toEqual([
+      [{ pid: 4321, born: "Wed Dec 23 1:02:03 2026 " }],
+      "warning \x1e?\nké",
+    ])
   }
 })
