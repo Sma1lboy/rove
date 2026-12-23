@@ -174,6 +174,8 @@ function apiKey(verb: string, a: Args): string | null {
       return many ? `${verb}Many` : verb
     case "search":
       return a.get("query") ? verb : "searchBare"
+    case "deliveries":
+      return a.get("task-id") ? verb : "deliveriesAll"
     case "issue-create":
       return a.get("title") ? verb : "issueCreateBare"
     case "routine-create":

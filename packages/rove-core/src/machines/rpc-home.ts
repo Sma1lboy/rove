@@ -138,6 +138,7 @@ export const RPC_HOME: Readonly<Record<DaemonRequestName, RpcHome>> = {
   "delivery.settle": "here",
   "delivery.report": "here",
   "delivery.list": "here",
+  "delivery.recent": "here",
   "dispatch.list": "here",
   "dispatch.record": "here",
   "queue.add": "session",

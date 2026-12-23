@@ -256,6 +256,49 @@ describe("an engine death", () => {
   })
 })
 
+describe("delivery.recent", () => {
+  const DAY = 24 * 60 * 60_000
+  type Page = { deliveries: { id: string; taskId: string }[]; total: number; truncated: boolean }
+
+  async function threeSessions() {
+    const h = await harness()
+    const arm = (taskId: string) => h.deliveries.arm({ taskId, tabId: TAB, source: "send", promptHead: "go" })
+    const reportedLate = await arm("a")
+    const untouched = await arm("b")
+    h.advance(3 * DAY)
+    const fresh = await arm("c")
+    h.advance(60_000)
+    await h.rpc("delivery.report", { deliveryId: reportedLate.id, outcome: "done", summary: "shipped" })
+    const recent = async (payload: Record<string, unknown>) => (await h.rpc("delivery.recent", payload)) as Page
+    return { recent, reportedLate, untouched, fresh }
+  }
+  const ids = (page: Page) => page.deliveries.map((d) => d.id)
+
+  it("returns every session's deliveries, last touched first, each with its session", async () => {
+    const { recent, reportedLate, untouched, fresh } = await threeSessions()
+    const page = await recent({})
+    expect(ids(page)).toEqual([reportedLate.id, fresh.id, untouched.id])
+    expect(page.deliveries.map((d) => d.taskId)).toEqual(["a", "c", "b"])
+    expect(page).toMatchObject({ total: 3, truncated: false })
+  })
+
+  it("counts a prompt sent before the window but reported inside it", async () => {
+    const { recent, reportedLate, fresh } = await threeSessions()
+    expect(ids(await recent({ sinceDays: 1 }))).toEqual([reportedLate.id, fresh.id])
+    expect(ids(await recent({ sinceDays: 1, taskId: "a" }))).toEqual([reportedLate.id])
+    expect(await recent({ sinceDays: 1, taskId: "b" })).toEqual({ deliveries: [], total: 0, truncated: false })
+  })
+
+  it("says how many it left out", async () => {
+    const { recent, reportedLate } = await threeSessions()
+    const page = await recent({ limit: 1 })
+    expect(ids(page)).toEqual([reportedLate.id])
+    expect(page).toMatchObject({ total: 3, truncated: true })
+    await expect(recent({ limit: 0 })).rejects.toThrow("limit must be a positive integer")
+    await expect(recent({ sinceDays: 0 })).rejects.toThrow("sinceDays must be a positive integer")
+  })
+})
+
 describe("deliveries.json", () => {
   it("keeps the newest 50 per task and never reissues an id after a restart", async () => {
     const h = await harness()

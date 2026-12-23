@@ -34,6 +34,7 @@ const DAEMON: Readonly<Record<string, string>> = {
   "gate.list": "read",
   "queue.list": "read",
   "delivery.list": "read",
+  "delivery.recent": "read",
   "dispatch.list": "read",
   "agentTurn.list": "read",
   "taskOutcome.list": "read",

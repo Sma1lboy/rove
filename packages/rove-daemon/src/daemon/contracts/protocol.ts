@@ -196,6 +196,7 @@ export type DaemonRequestName =
   | "delivery.settle"
   | "delivery.report"
   | "delivery.list"
+  | "delivery.recent"
   | "dispatch.list"
   | "dispatch.record"
   | "queue.add"

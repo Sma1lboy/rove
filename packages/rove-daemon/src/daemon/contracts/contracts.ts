@@ -45,6 +45,7 @@ export {
   DELIVERY_STALL_MS,
   DELIVERY_SUMMARY_MAX_CHARS,
   MAX_DELIVERIES_PER_TASK,
+  RECENT_DELIVERIES_DEFAULT_LIMIT,
   deliveryFooter,
 } from "./delivery-contracts.ts"
 export type { RunnabilityVerdict, SkipReason, SkipVerdict } from "./runnability-contracts.ts"

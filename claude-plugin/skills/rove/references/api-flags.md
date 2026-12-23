@@ -96,7 +96,7 @@ worktree-diff-file  --task-id(REQ) --path(REQ) --scope{branch|working|task|turn}
                     --turn --base --ignore-whitespace
 worktree-refs       --task-id(REQ)
 doc-list            --task-id
-deliveries          --task-id(REQ) --limit
+deliveries          --task-id --since-days --limit
 should-run          --task-id(REQ) --tab
 outcomes            --repo --task-id --verdict{PASS|WARN|BLOCK|SKIPPED} --writer
                     --verifier --limit(50)
@@ -127,8 +127,11 @@ prompt its `status` (`awaiting`, `reported`, `missing`, `skipped`), the report
 A `skipped` row is a tick `send --if-runnable` refused: `skipped` is
 the verdict (`reason`, `detail`, `until`, `gateIds`) and `repeats` counts the
 identical refusals (same tab, same reason) that one row stands for. A loop that
-wakes a task reads `deliveries --limit 5` for what the last ticks did, instead
-of a growing notes file.
+wakes a task reads `deliveries --task-id <id> --limit 5` for what the last ticks
+did, instead of a growing notes file. Without `--task-id` one call covers every
+session (archived too; each row has its `taskId`): use it instead of asking
+session by session. `--since-days N` keeps the recent rows, for one task or all;
+both add `total` and `truncated`. 50 rows are kept per session.
 
 `pty-list` is what `NO_ENGINE_TAB`'s hint points at: when `.tabs[]` and reality
 disagree, it is the ground truth for what is actually alive — key, alive, pid,

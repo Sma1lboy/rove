@@ -49,6 +49,8 @@ test("the forms a bot really runs each read as their own action", () => {
     "Seeing what bot2 said",
   )
   expect(said("ROVE_HOME=/tmp/h rove api list")).toBe("Looking over the sessions")
+  expect(said("rove api deliveries --task-id T1")).toBe("Checking which reports bot2 still owes")
+  expect(said("rove api deliveries --since-days 1")).toBe("Checking the reports of every session")
 })
 
 test("real launchers, quoted paths and live labels are read; message text and odd addresses stay out of the row", () => {

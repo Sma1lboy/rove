@@ -129,6 +129,10 @@ function compareNewestFirst(a: Delivery, b: Delivery): number {
   return Date.parse(b.at) - Date.parse(a.at) || idNumber(b.id) - idNumber(a.id)
 }
 
+function lastTouched(d: Delivery): number {
+  return Math.max(...[d.at, d.turnEndedAt, d.report?.at].map((at) => (at ? Date.parse(at) : 0)))
+}
+
 function prune(deliveries: readonly Delivery[]): Delivery[] {
   const seen = new Map<string, number>()
   const keep = new Set<string>()
@@ -173,6 +177,24 @@ export class DeliveriesStore {
       .filter((d) => d.taskId === taskId)
       .sort(compareNewestFirst)
       .slice(0, limit)
+  }
+
+  recent(q: { readonly taskId?: string; readonly sinceDays?: number; readonly limit: number }): {
+    deliveries: Delivery[]
+    total: number
+    truncated: boolean
+  } {
+    const since = q.sinceDays === undefined ? undefined : this.now() - q.sinceDays * 24 * 60 * 60_000
+    const found = this.deliveries
+      .filter((d) => q.taskId === undefined || d.taskId === q.taskId)
+      .map((d) => ({ d, touched: lastTouched(d) }))
+      .filter((row) => since === undefined || row.touched >= since)
+      .sort((a, b) => b.touched - a.touched || idNumber(b.d.id) - idNumber(a.d.id))
+    return {
+      deliveries: found.slice(0, q.limit).map((row) => row.d),
+      total: found.length,
+      truncated: found.length > q.limit,
+    }
   }
 
   awaitingOn(taskId: string, tabId: string | null, exact = false): Delivery[] {
