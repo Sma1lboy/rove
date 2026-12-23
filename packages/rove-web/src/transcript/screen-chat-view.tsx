@@ -4,9 +4,11 @@ import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { Tabs } from "@sma1lboy/rove-ui/tabs.tsx"
 import { Fragment, type ReactNode } from "react"
 import { t } from "../i18n/index.ts"
-import { ChatFoldRow, ChatRow } from "../ui/chat/transcript-row.tsx"
+import { ChatFoldRow, ChatRow, RowText } from "../ui/chat/transcript-row.tsx"
 import * as s from "../ui/chat/transcript.ts"
+import { labelTool } from "./live/step-brief.ts"
 import { type LiveInline, splitWords, useTyped } from "./screen-chat.ts"
+import { namesFile } from "./transcript-data.ts"
 
 function words(piece: LiveInline, offset: number): ReactNode {
   if (!piece.fresh) return piece.text
@@ -103,7 +105,11 @@ function Tool({ block }: { block: Extract<ScreenBlock, { kind: "tool" }> }) {
   const line = (
     <>
       {block.name && <span className={s.CHAT_TOOL_NAME}>{block.name}</span>}
-      <span className={block.state === "running" ? s.CHAT_TOOL_TEXT_RUNNING : s.CHAT_TOOL_TEXT}>{block.arg}</span>
+      <RowText
+        text={block.arg}
+        file={namesFile(labelTool(`${block.name} ${block.arg}`).input)}
+        className={block.state === "running" ? s.CHAT_TOOL_TEXT_RUNNING : s.CHAT_TOOL_TEXT}
+      />
     </>
   )
   if (block.result.length === 0 && block.diff.length === 0)
@@ -141,14 +147,19 @@ function Tool({ block }: { block: Extract<ScreenBlock, { kind: "tool" }> }) {
 function Block({ block, detail }: { block: ScreenBlock; detail?: ReactNode }) {
   if (block.kind === "note" && detail)
     return (
-      <ChatFoldRow fit className={s.CHAT_ROW_STEP} data-tp-part="live-note" summary={<span>{block.text}</span>}>
+      <ChatFoldRow
+        fit
+        className={s.CHAT_ROW_STEP}
+        data-tp-part="live-note"
+        summary={<span className={s.CHAT_ROW_CUT}>{block.text}</span>}
+      >
         {detail}
       </ChatFoldRow>
     )
   if (block.kind === "note")
     return (
       <ChatRow lead="ok" className={s.CHAT_ROW_STEP} data-tp-part="live-note">
-        <span>{block.text}</span>
+        <span className={s.CHAT_ROW_CUT}>{block.text}</span>
       </ChatRow>
     )
   if (block.kind === "tool") return <Tool block={block} />

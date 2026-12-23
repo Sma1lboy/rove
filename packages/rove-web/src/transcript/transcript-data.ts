@@ -249,9 +249,12 @@ export function toolBrief(input: unknown): { summary: string; full?: string } {
   if (asked) return { summary: clip(asked), full: asked }
   const { text, kind } = toolArgument(input)
   const whole = text.trim()
-  const summary = kind === "command" ? briefCommand(whole) : kind === "path" ? clip(briefPath(whole)) : clip(whole)
+  const summary =
+    kind === "command" ? briefCommand(whole) : kind === "path" ? briefPath(whole.replace(/\s+/g, " ")) : clip(whole)
   return summary === whole ? { summary } : { summary, full: whole.slice(0, FULL_CHARS) }
 }
+
+export const namesFile = (input: unknown): boolean => toolArgument(input).kind === "path"
 
 export function toolSummary(input: unknown): string {
   return toolBrief(input).summary

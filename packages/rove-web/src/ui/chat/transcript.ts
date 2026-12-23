@@ -65,12 +65,16 @@ export const CHAT_ROW_STEP = "mt-0.5 first:mt-0"
 export const CHAT_ROW_AFTER_SAID = "mt-1.5"
 export const CHAT_ROW_WHEN = "flex-none text-subtle-foreground tabular-nums"
 export const CHAT_TOOL_NAME = "min-w-0 truncate text-muted-foreground"
-export const CHAT_TOOL_TEXT =
-  "min-w-0 flex-1 truncate [[open]>summary>&]:whitespace-normal [[open]>summary>&]:wrap-anywhere [p>&]:whitespace-normal [p>&]:wrap-anywhere"
+export const CHAT_TOOL_TEXT = "min-w-0 flex-1 truncate"
+export const CHAT_ROW_CUT = "min-w-0 truncate"
+export const CHAT_FILE_START = "inline-block truncate align-bottom whitespace-pre"
+export const CHAT_FILE_FOLDER = `${CHAT_FILE_START} [direction:rtl]`
 export const CHAT_TOOL_TEXT_RUNNING = `${CHAT_TOOL_TEXT} bg-[linear-gradient(90deg,var(--muted)_0%,var(--muted)_35%,var(--ink)_50%,var(--muted)_65%,var(--muted)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-muted-foreground`
 export const CHAT_TOOL_FAILED = "flex-none text-destructive"
 export const CHAT_TOOL_FULL =
   "m-0 mt-1 mb-1 max-h-60 overflow-auto rounded-sm border-hairline border-border bg-secondary px-2.5 py-1.5 font-mono text-meta leading-[1.45] whitespace-pre-wrap text-muted-foreground wrap-anywhere"
+
+export const CHAT_TOOL_FULL_PHONE = "hidden narrow:block"
 
 export const CHAT_FAILED = "mt-4 items-start py-1 font-sans text-foreground [&>[data-row-lead]]:mt-1.5"
 export const CHAT_INTERRUPTED = "m-0 mt-4 font-sans text-meta text-subtle-foreground"
@@ -207,11 +211,9 @@ export const liveDiffLine = (kind: "add" | "del" | "ctx"): string =>
   `block px-2 ${kind === "add" ? "bg-diff-added-bg text-diff-added" : kind === "del" ? "bg-diff-removed-bg text-diff-removed" : "text-muted-foreground"}`
 export const LIVE_STATUS_TEXT =
   "min-w-0 flex-1 truncate bg-[linear-gradient(90deg,var(--muted)_0%,var(--muted)_35%,var(--ink)_50%,var(--muted)_65%,var(--muted)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-muted-foreground"
-export const LIVE_STATUS_WRAP = "whitespace-normal wrap-anywhere narrow:max-h-[2lh]"
 export const LIVE_STATUS_UNSEEN = "group-data-tool-seen/status:hidden"
 export const LIVE_STATUS_SEEN = "hidden group-data-tool-seen/status:block"
 export const LIVE_STATUS_COUNTS = "flex flex-none gap-2.5"
-export const LIVE_STATUS_META = `${LIVE_STATUS_COUNTS} narrow:flex-col narrow:items-end narrow:gap-0`
 export const LIVE_STATUS_QUIET = "flex-none text-warning tabular-nums"
 
 export const LIVE_MENU = `mt-3 flex flex-col gap-1 rounded-md border-hairline border-border bg-secondary p-1.5 ${BOT_WIDTH} group-data-bot/chat:min-w-[min(100%,22rem)] group-data-bot/chat:rounded-3xl group-data-bot/chat:border-none group-data-bot/chat:bg-card group-data-bot/chat:p-3`

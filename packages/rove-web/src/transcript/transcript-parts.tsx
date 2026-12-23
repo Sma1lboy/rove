@@ -10,7 +10,7 @@ import type { AppModel } from "../model.ts"
 import { ownFileBrief, roveApiBrief } from "../mods/rove-api-brief.ts"
 import { useSelector } from "../store.ts"
 import { BOT_AVATAR_ROW, BOT_LINE, BOT_LINE_TEXT, BOT_MADE } from "../ui/chat/bot.ts"
-import { ChatFoldRow, ChatRow } from "../ui/chat/transcript-row.tsx"
+import { ChatFoldRow, ChatRow, RowText, WHOLE_NAME } from "../ui/chat/transcript-row.tsx"
 import * as s from "../ui/chat/transcript.ts"
 import { compactTokens } from "../usage/usage-data.ts"
 import { renderLocalFile } from "./chat-images.tsx"
@@ -20,7 +20,7 @@ import { ImagesContext, MarkdownView, MentionsContext } from "./markdown-view.ts
 import { renderMention } from "./mentions.tsx"
 import { useEngineTab } from "./screen-chat.ts"
 import { askLeft, askedAnswers } from "./tool-results.ts"
-import { type Entry, type Notice, type ToolLine, askedQuestions } from "./transcript-data.ts"
+import { type Entry, type Notice, type ToolLine, askedQuestions, namesFile } from "./transcript-data.ts"
 
 export interface TranscriptShow {
   readonly thinking?: boolean
@@ -348,13 +348,13 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
       <span key="name" className={s.CHAT_TOOL_NAME} data-tp-part="tool-name">
         {tool.name}
       </span>
-      <span
+      <RowText
         key="text"
+        text={tool.summary}
+        file={tool === props.tool ? namesFile(tool.input) : "file" in tool && tool.file === true}
         className={props.running && !waiting ? s.CHAT_TOOL_TEXT_RUNNING : s.CHAT_TOOL_TEXT}
         data-tp-part="tool-arg"
-      >
-        {tool.summary}
-      </span>
+      />
       {props.running && props.began && !waiting ? <Elapsed key="elapsed" since={props.began} /> : null}
       {show.duration && props.ran !== undefined && (
         <span key="ran" className={s.CHAT_ROW_WHEN} data-tp-part="tool-time">
@@ -402,6 +402,11 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
         {tool.full && (
           <pre className={s.CHAT_TOOL_FULL} data-tp-part="tool-full">
             {tool.full}
+          </pre>
+        )}
+        {!tool.full && tool.summary.length > WHOLE_NAME && (
+          <pre className={cn(s.CHAT_TOOL_FULL, s.CHAT_TOOL_FULL_PHONE)} data-tp-part="tool-full">
+            {tool.summary}
           </pre>
         )}
         {edit && <EditBlock {...edit} />}

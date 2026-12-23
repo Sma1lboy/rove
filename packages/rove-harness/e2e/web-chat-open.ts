@@ -3,6 +3,7 @@ import { FRESH_WARM_MS } from "../../rove-web/src/lib/transcript-cache.ts"
 import { botClear } from "./web-bot-clear.ts"
 import { botQuiet } from "./web-bot-quiet.ts"
 import { chatHold } from "./web-chat-hold.ts"
+import { chatLines } from "./web-chat-lines.ts"
 import { chatQuote } from "./web-chat-quote.ts"
 import { earlierChat } from "./web-earlier-chat.ts"
 import { groupFind } from "./web-group-find.ts"
@@ -395,6 +396,7 @@ try {
   }
   await longChat()
   failures.push(...(await groupPhone(browser, origin)))
+  failures.push(...(await chatLines(browser, origin)))
   for (const width of [1440, 390])
     await readingPlace(width).catch((err) =>
       failures.push(`reading earlier in a single bot at ${width}: stopped at ${String(err).split("\n")[0]}`),

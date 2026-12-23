@@ -28,6 +28,7 @@ export interface StepBrief {
   readonly name: string
   readonly summary: string
   readonly line: string
+  readonly file?: boolean
 }
 
 type TitleOf = (taskId: string) => string | undefined
@@ -211,7 +212,12 @@ function briefOf(acts: readonly Act[]): StepBrief | null {
   if (kind === "rove") return { name: "Rove", summary: first, line: first }
   const summary = whats.length > 1 ? t("step.more", { first, n: whats.length - 1 }) : first
   const name = t(`step.${kind}`)
-  return { name, summary, line: summary ? `${name} ${summary}` : name }
+  return {
+    name,
+    summary,
+    line: summary ? `${name} ${summary}` : name,
+    ...(/^(?:edit|read|look)$/.test(kind) && summary ? { file: true } : {}),
+  }
 }
 
 const EDITS = /edit|write|replace|create|patch/
