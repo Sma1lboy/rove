@@ -1,8 +1,9 @@
 import { ChatChip, PickerMenu, QueueRows, pickerOptionId } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { type KeyboardEvent, type RefObject, useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
-import type { TaskRow } from "rove-bridge/protocol"
+import type { TabStatus, TaskRow } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
+import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { caretPoint } from "../lib/caret.ts"
 import { everyVisible } from "../lib/every-visible.ts"
@@ -51,42 +52,50 @@ const waitText = (item: QueueItem): string =>
           ? t("chatbar.queuedUnsure")
           : t("chatbar.queued")
 
-export function useQueue(model: AppModel, taskId: string, tabId: string, cue: unknown, on: boolean, watch = false) {
+export function useQueue(model: AppModel, taskId: string, tabId: string, status: TabStatus | undefined, asks: boolean) {
   const key = liveKey(taskId, tabId)
   const local = useSelector(outbox, (all) => all[key])
   const held = (local ?? []).filter((item) => item.hold && !item.failed)
   const waiting = held.some((item) => !item.queueId)
   const acknowledged = held.map((item) => item.queueId).join(",")
   const revision = useRef(0)
+  const [missed, setMissed] = useState<unknown>(null)
+  const unread = missed instanceof BridgeRequestError
   const [{ items, accepted }, setQueue] = useState<{ items: readonly QueueItem[]; accepted: readonly Unsent[] }>({
     items: [],
     accepted: [],
   })
   useEffect(() => queueRead(key, accepted), [key, accepted])
   const refresh = useCallback(async () => {
-    if (!on) return
     const seen = outbox.get()[key] ?? []
     if (seen.some((item) => item.hold && !item.failed && !item.queueId)) return
     const request = ++revision.current
     await model.client.request<{ items?: readonly QueueItem[] }>("queue.list", { taskId }).then(
       (reply) => {
-        if (request === revision.current)
-          setQueue({
-            items: (reply.items ?? []).filter((item) => item.tabId === tabId),
-            accepted: seen.filter((item) => item.queueId),
-          })
+        if (request !== revision.current) return
+        setMissed(null)
+        setQueue({
+          items: (reply.items ?? []).filter((item) => item.tabId === tabId),
+          accepted: seen.filter((item) => item.queueId),
+        })
       },
-      () => {},
+      (err) => {
+        if (request === revision.current) setMissed(err)
+      },
     )
-  }, [model, taskId, tabId, on, key])
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `cue` is the tab's status, the sign that a held prompt may have gone in
+  }, [model, taskId, tabId, key])
+  const { kind, queue: stamp } = status ?? {}
+  const shown = useRef(false)
+  shown.current = items.length > 0 || missed !== null
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new status is the sign that a held prompt may have gone in
   useEffect(() => {
-    void refresh()
-  }, [refresh, cue])
+    if (stamp !== "" || shown.current) void refresh()
+  }, [refresh, kind, stamp])
   useEffect(() => {
     if (acknowledged && !waiting) void refresh()
   }, [acknowledged, waiting, refresh])
-  const holding = items.length > 0 || watch || held.length > 0
+  const watch = asks || (kind !== undefined && kind !== "idle" && kind !== "unseen")
+  const holding = missed !== null || (stamp === undefined && (items.length > 0 || held.length > 0 || watch))
   useEffect(() => (holding ? everyVisible(QUEUE_POLL_MS, () => void refresh()) : undefined), [holding, refresh])
   const cancel = async (id: string): Promise<boolean> => {
     const reply = await model.client
@@ -103,7 +112,7 @@ export function useQueue(model: AppModel, taskId: string, tabId: string, cue: un
   const optimistic = held
     .filter((item) => !items.some((row) => row.id === item.queueId))
     .map((item) => ({ id: item.queueId ?? `pending-${item.id}`, tabId, text: item.text, pending: !item.queueId }))
-  return { items: [...items, ...optimistic], cancel }
+  return { items: [...items, ...optimistic], unread, cancel, refresh }
 }
 
 const RELAYED = /^\s*\[rove /i
@@ -120,6 +129,7 @@ export async function reclaimQueued(model: AppModel, taskId: string, tabId: stri
 
 export function QueueList(props: {
   items: readonly QueueItem[]
+  unread: boolean
   onEdit: (item: QueueItem) => void
   onRemove: (item: QueueItem) => void
 }) {
@@ -127,19 +137,30 @@ export function QueueList(props: {
   const sent = new Map(props.items.map((item) => [item.id, parseNotice(item.text)]))
   const from = (item: QueueItem) => sent.get(item.id) ?? null
   return (
-    <QueueRows
-      {...props}
-      items={props.items.map((item) => ({ ...item, text: from(item)?.summary ?? item.text }))}
-      tag={(item) => {
-        const notice = from(item)
-        const state = waitText(item)
-        return notice ? (item.waits === "unsure" ? `${label(notice)} · ${state}` : label(notice)) : state
-      }}
-      fixed={(item) => item.pending || (item.waits !== "unsure" && from(item) !== null)}
-      onEdit={(item) => props.onEdit(props.items.find((one) => one.id === item.id) ?? item)}
-      editLabel={t("chatbar.queueEdit")}
-      removeLabel={t("chatbar.queueRemove")}
-    />
+    <>
+      {props.unread && (
+        <output className="block basis-full px-3 py-1 font-sans text-meta text-warning">
+          {t("chatbar.queueUnread")}
+        </output>
+      )}
+      <QueueRows
+        items={props.items.map((item) => ({ ...item, text: from(item)?.summary ?? item.text }))}
+        tag={(item) => {
+          const notice = from(item)
+          if (item.waits !== "unsure") return notice ? label(notice) : waitText(item)
+          return (
+            <span className="text-warning">
+              {[notice && label(notice), waitText(item)].filter(Boolean).join(" · ")}
+            </span>
+          )
+        }}
+        fixed={(item) => item.pending || (item.waits !== "unsure" && from(item) !== null)}
+        onEdit={(item) => props.onEdit(props.items.find((one) => one.id === item.id) ?? item)}
+        onRemove={props.onRemove}
+        editLabel={t("chatbar.queueEdit")}
+        removeLabel={t("chatbar.queueRemove")}
+      />
+    </>
   )
 }
 

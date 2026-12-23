@@ -20,10 +20,12 @@ import type { DictationFace } from "../../voice/dictation-button.tsx"
 import { GUTTER } from "../review/link-badge.ts"
 import { cardKey } from "./composer.ts"
 
-const BAR = "relative z-5 hidden h-[calc(60px+2*var(--hairline))] items-end px-0.5 py-1.5 touch:flex"
+const BAR_SIDE = "px-0.5"
+const BAR = `relative z-5 hidden h-[calc(60px+2*var(--hairline))] items-end ${BAR_SIDE} py-1.5 touch:flex`
 const BAR_JOINED =
   "narrow:has-[+.term-keys]:h-[calc(54px+2*var(--hairline))] narrow:has-[+.term-keys]:pb-0 narrow:has-[+.term-keys]:[&>div]:rounded-b-none"
-const BAR_ALWAYS = "relative z-5 flex min-h-[calc(60px+2*var(--hairline))] items-end px-0.5 py-1.5"
+const BAR_ALWAYS = `relative z-5 flex min-h-[calc(60px+2*var(--hairline))] items-end ${BAR_SIDE} py-1.5`
+const QUEUE_ABOVE = "flex-none empty:hidden narrow:px-[calc(var(--spacing)*0.5+var(--hairline))]"
 const CHIPS = "basis-full px-1.5 pt-1.5 pb-1"
 const row = (faint: boolean): string =>
   `relative flex min-w-0 flex-1 flex-wrap items-end gap-0.5 rounded-lg p-0.5 ${glassSurface(faint ? "faint" : "neutral")} focus-within:border-border-strong transition-colors duration-120 has-[[data-recording]]:border-primary has-[[data-recording=on]]:bg-primary-soft has-[[data-recording=on]]:text-primary has-[[data-recording]]:*:text-inherit`
@@ -289,7 +291,7 @@ export function TermComposerBar(props: {
   queue?: ReactNode
 }) {
   const grow = useReturnField(useGrow(props.value, props.fieldRef))
-  return (
+  const form = (
     <form
       className={props.inPackage || props.always ? BAR_ALWAYS : props.voice ? BAR : `${BAR} ${BAR_JOINED}`}
       data-composer={props.composerKey}
@@ -310,7 +312,7 @@ export function TermComposerBar(props: {
         )}
         {props.dropHint && <DropHint label={props.dropHint} />}
         {props.menu}
-        {props.queue}
+        {props.bar && props.queue}
         {!props.bar && props.attach}
         {props.voice}
         {props.voice && !props.bar && <span className="size-11 shrink-0" aria-hidden="true" />}
@@ -345,5 +347,11 @@ export function TermComposerBar(props: {
         )}
       </div>
     </form>
+  )
+  return (
+    <>
+      {!props.bar && props.queue && <div className={QUEUE_ABOVE}>{props.queue}</div>}
+      {form}
+    </>
   )
 }

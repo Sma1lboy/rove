@@ -1,12 +1,15 @@
 import { prefixAction } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
 import { forwardVerb, requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
 import type { TaskTabRow } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { bindByIds } from "../../context/keybindings"
 import { useTheme } from "../../context/theme"
 import { useT } from "../../i18n"
 import { useBindings } from "../../lib/keymap"
 import { Terminal } from "../../panes/terminal/Terminal"
+import { useFarTabStatus } from "../hub-singleton"
+import type { HeldQueue } from "../queued/held-queue"
+import { QueuedLine } from "../queued/queued-line"
 
 const POLL_MS = 2000
 
@@ -15,6 +18,12 @@ async function verbOn<T>(machine: string, verb: string, params: Record<string, s
   if (!envelope.ok) throw new Error(envelope.error.message)
   return envelope.result as T
 }
+
+const queueOn = (machine: string): HeldQueue => ({
+  list: (taskId) => verbOn(machine, "queue-list", { "task-id": taskId }),
+  edit: (id, prompt) => verbOn(machine, "queue-edit", { id, prompt }),
+  cancel: (id) => verbOn(machine, "queue-cancel", { id }),
+})
 
 function sessionKey(taskId: string, tab: TaskTabRow & { viewOf?: string }): string {
   return tab.viewOf ? `${tab.viewOf}::tab-1` : `${taskId}::${tab.id}`
@@ -61,6 +70,7 @@ export function RemoteTerminalTabs(props: {
     }
   }, [props.machine, props.taskId, tick])
 
+  const queue = useMemo(() => queueOn(props.machine), [props.machine])
   const refresh = () => setTick((n) => n + 1)
   const list = tabs ?? []
   const index = Math.max(
@@ -68,6 +78,7 @@ export function RemoteTerminalTabs(props: {
     list.findIndex((tab) => tab.id === activeId),
   )
   const active = list[index] ?? null
+  const status = useFarTabStatus(props.taskId, active?.id ?? "")
   const step = (dir: 1 | -1) => {
     if (list.length === 0) return
     setActiveId(list[(index + dir + list.length) % list.length]?.id ?? null)
@@ -105,6 +116,9 @@ export function RemoteTerminalTabs(props: {
         <text fg={theme.textMuted} paddingLeft={1}>
           {error}
         </text>
+      ) : null}
+      {active ? (
+        <QueuedLine key={active.id} taskId={props.taskId} tabId={active.id} queue={queue} status={status} />
       ) : null}
       {tabs === null ? (
         <text fg={theme.textMuted} paddingLeft={1}>

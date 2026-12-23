@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { setTimeout as sleep } from "node:timers/promises"
 import type { LookedTab } from "../activity/activity-observer.ts"
 import type { TaskActivityState } from "../contracts/attention-contracts.ts"
@@ -62,6 +63,7 @@ export class PromptQueue {
   private readonly pasting = new Set<string>()
   private readonly endedMeanwhile = new Set<string>()
   private seq = 1
+  private changed: () => void = () => {}
   private readonly off: () => void
 
   constructor(
@@ -174,6 +176,21 @@ export class PromptQueue {
     return this.list(taskId).map((item) => ({ ...item, waits: this.waitOf(item) }))
   }
 
+  stamps(): ReadonlyMap<string, string> {
+    const byTab = new Map<string, string[]>()
+    for (const { taskId, tabId, id, text, waits } of this.rows()) {
+      const key = keyOf(taskId, tabId)
+      byTab.set(key, [...(byTab.get(key) ?? []), JSON.stringify([id, text, waits])])
+    }
+    return new Map(
+      [...byTab].map(([key, rows]) => [key, createHash("sha1").update(rows.join()).digest("hex").slice(0, 12)]),
+    )
+  }
+
+  onChange(listener: () => void): void {
+    this.changed = listener
+  }
+
   look(tabs: readonly LookedTab[]): void {
     const seen = new Map(tabs.map((tab) => [keyOf(tab.taskId, tab.tabId), tab]))
     this.gone.clear()
@@ -186,6 +203,7 @@ export class PromptQueue {
       const rests = state === undefined ? tab.status === "idle" || tab.status === "done" : DONE.has(state)
       if (rests && !this.turnOpen(taskId, tabId) && this.owed.delete(key)) this.start(taskId, tabId, true)
     }
+    if (this.items.length > 0) this.changed()
   }
 
   async close(): Promise<void> {
@@ -208,6 +226,7 @@ export class PromptQueue {
   }
 
   private write(items: readonly QueuedPrompt[]): void {
+    this.changed()
     if (this.path) saveQueue(this.path, { seq: this.seq, items, pasting: [...this.pasting], asking: this.asking() })
   }
 

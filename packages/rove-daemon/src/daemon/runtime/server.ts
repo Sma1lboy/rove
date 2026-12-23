@@ -281,6 +281,7 @@ async function startOwnedServer(
     (taskId, tabId) => stores.openTurns.list().some((turn) => turn.taskId === taskId && turn.tabId === tabId),
   )
   resources.defer("prompt queue", () => promptQueue.close())
+  rowStatus.followQueue(promptQueue)
   const workerStops = new WorkerStops(bus, () => handlerContext(0))
   resources.defer("worker stops", () => workerStops.close())
 

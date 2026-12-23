@@ -9,7 +9,7 @@ import { remoteKeyForRepo } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { taskCwd, taskRepos } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import { DEFAULT_TASK_VENDOR, type Task } from "@sma1lboy/rove-core/types/task.ts"
-import { type ReactNode, useState } from "react"
+import { type ReactNode, useMemo, useState } from "react"
 import type { QuickTaskResult } from "../component/quick-task-composer"
 import { useOptionalKV } from "../context/kv"
 import { useTheme } from "../context/theme"
@@ -19,6 +19,7 @@ import type { ChildSpawnRequest, QuickForkSource } from "./handoff/quick-fork"
 import { EmptyWorkspacePane } from "./panes/empty-workspace-pane"
 import { ExternalMessagePane } from "./panes/external-message-pane"
 import { WelcomePane } from "./panes/welcome-pane"
+import { daemonQueue } from "./queued/held-queue"
 import { useViewingReport } from "./sidebar/row-status-sync"
 import { TerminalTabs } from "./tabs/TerminalTabs"
 import { RemoteTerminalTabs } from "./tabs/remote-terminal-tabs"
@@ -56,6 +57,7 @@ export function ShowWorkspace(props: {
   const viewingTaskId = localTask && props.task ? String(props.task.id) : null
   useViewingReport(viewingTaskId, viewingTaskId ? (knownTaskTabs(kv, viewingTaskId)?.activeId ?? null) : null)
   const [, recheckFolder] = useState(0)
+  const queue = useMemo(() => daemonQueue(props.orchestrator.rpc), [props.orchestrator])
   if (!props.worktree) {
     if (!tasks.some((task) => !task.deletion)) return <WelcomePane onQuickTask={props.onQuickFork} />
     return (
@@ -162,6 +164,7 @@ export function ShowWorkspace(props: {
       modelEffort={props.task?.modelEffort}
       profile={props.task?.profile}
       focused={props.focused}
+      queue={props.task ? queue : undefined}
       onRequestFocus={props.onRequestFocus}
       onEditorTabReady={props.onEditorTabReady}
       onEngineSendReady={props.onEngineSendReady}

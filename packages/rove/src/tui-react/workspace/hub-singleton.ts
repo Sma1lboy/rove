@@ -1,6 +1,7 @@
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { MachineFeed } from "@sma1lboy/rove-client/machines/feed.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
+import type { TabStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 import { useSyncExternalStore } from "react"
 import type { MachineLayerEntry } from "../../tui/panes/sidebar/machine-layer.ts"
 
@@ -22,6 +23,12 @@ export function useMachineRows(): readonly MachineLayerEntry[] {
   const subscribe = state?.subscribe ?? noopSubscribe
   const get = state?.get ?? emptyRows
   return useSyncExternalStore(subscribe, get, get)
+}
+
+export function useFarTabStatus(taskId: string, tabId: string): TabStatus | undefined {
+  const live = hub?.liveSignal()
+  const get = () => live?.get().status.get(taskId)?.tabs[tabId]
+  return useSyncExternalStore(live?.subscribe ?? noopSubscribe, get, get)
 }
 
 function noopSubscribe(): () => void {

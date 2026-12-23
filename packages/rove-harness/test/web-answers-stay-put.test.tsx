@@ -245,8 +245,8 @@ test("each queued message says what it waits for, and one that may have arrived 
   await show(false)
   await vi.waitFor(() => expect(rows()).toHaveLength(4))
   expect(rows().map((row) => row.querySelector("span")?.textContent)).toEqual([
-    "May have arrived",
-    expect.stringMatching(/· May have arrived$/),
+    "Check if it arrived",
+    expect.stringMatching(/· Check if it arrived$/),
     "Needs your answer",
     "Queued",
   ])
@@ -256,4 +256,42 @@ test("each queued message says what it waits for, and one that may have arrived 
   await show(true)
   await vi.waitFor(() => expect(getDraft(draftKey("T1", "tab-1"))).toBe("two\nthree"))
   expect(queue.map((item) => item.id)).toEqual(["q-1"])
+})
+
+test("the terminal view shows what waits, puts an edited message in its box, and does not call an unread queue empty", async () => {
+  let down = false
+  let queue = [{ id: "q-1", tabId: "tab-1", text: "also the footer", waits: "turn" }]
+  const { model, request } = start((op) => {
+    if (op === "queue.list") {
+      if (down) throw new BridgeRequestError("MACHINE_OFFLINE", "studio is offline")
+      return { items: queue }
+    }
+    if (op !== "queue.cancel") return new Promise(() => {})
+    queue = []
+    return { cancelled: true }
+  })
+  const status = (stamp: string) =>
+    act(async () =>
+      model.tasks.set({
+        tasks: [{ id: "T1", label: "Fix login", tabStatus: { "tab-1": { kind: "running", since: 0, queue: stamp } } }],
+        gates: [],
+        attention: [],
+      } as never),
+    )
+  const reads = () => request.mock.calls.filter(([op]) => op === "queue.list").length
+  await status("")
+  await act(async () => root?.render(<TermComposer model={model} taskId="T1" tabId="tab-1" />))
+  expect(reads()).toBe(0)
+  await status("a")
+  await vi.waitFor(() => expect(container.querySelector('[data-tp-part="composer-queue"]')?.textContent).toContain("also the footer"))
+  expect(container.querySelector("form")?.textContent).not.toContain("also the footer")
+  expect(container.querySelector("form")?.className).toMatch(/\bhidden\b/)
+
+  await act(async () => (container.querySelector('[aria-label="Edit"]') as HTMLElement).click())
+  await vi.waitFor(() => expect(getDraft(draftKey("T1", "tab-1"))).toBe("also the footer"))
+  expect(container.querySelector("form")?.className).not.toMatch(/\bhidden\b/)
+
+  down = true
+  await status("b")
+  await vi.waitFor(() => expect(container.textContent).toContain("Can't read queued messages"))
 })

@@ -233,6 +233,7 @@ describe("Undo re-selects and reopens the archived session", () => {
         activeCell.set(id)
       },
       reportUiEvent: () => {},
+      rpc: { request: async () => ({ items: [] }) },
       ensureWorktree: async () => worktree,
       archiveTask: async (id: string, archived: boolean, force?: boolean, promote?: boolean) => {
         archiveCalls.push([id, archived, force, promote])
