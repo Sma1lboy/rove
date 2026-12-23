@@ -1,9 +1,8 @@
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { mkdirSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { parseArgs } from "node:util"
 import { type Page, chromium, webkit } from "@playwright/test"
-import { buildFixtureEnv, fixturePaths, seedGitRepo } from "../../rove/scripts/fixture-core.ts"
+import { TASK, openFileHome, openSession, showFiles, toFiles } from "./data-files/file-home.ts"
 import { writeNotebooks } from "./data-files/notebook-samples.ts"
 import { walkNotebooks } from "./data-files/notebook-walk.ts"
 import { HUGE_ROWS, LARGE_ROWS, writeSamples } from "./data-files/samples.ts"
@@ -18,24 +17,9 @@ const { values: flags } = parseArgs({
     shots: { type: "boolean", default: false },
   },
 })
-const ROVE = resolve(import.meta.dirname, "../../rove")
-const TASK = "01MA000000000000000DATA000"
 const out = flags.out as string
 mkdirSync(out, { recursive: true })
 
-const root = realpathSync(mkdtempSync(join(tmpdir(), "rvd-")))
-const paths = fixturePaths(root, "x")
-const env = buildFixtureEnv({ root, home: paths.home, ports: {}, homePolicy: "redirect" })
-const repo = join(root, "repos", "storefront")
-for (const dir of [join(paths.home, ".rove"), join(paths.configDir, "rove"), join(root, "bin"), repo])
-  mkdirSync(dir, { recursive: true })
-await seedGitRepo(
-  repo,
-  [{ path: "README.md", body: "# Storefront\n" }],
-  [{ message: "chore: start", paths: ["README.md"] }],
-  env,
-)
-writeSamples(repo)
 let hits = 0
 const outsider = Bun.serve({
   port: 0,
@@ -49,54 +33,15 @@ const outsideUrl = `http://127.0.0.1:${outsider.port}`
 await fetch(outsideUrl)
 if (hits !== 1) throw new Error("the outside server does not count")
 hits = 0
-writeNotebooks(repo, outsideUrl)
-const engine = join(root, "bin", "claude")
-writeFileSync(engine, "#!/bin/sh\nprintf 'ready\\n'\ncat\n")
-chmodSync(engine, 0o755)
-const at = new Date().toISOString()
-const task = {
-  id: TASK,
-  title: "Check the order export",
-  repo,
-  branch: "main",
-  worktreePath: repo,
-  status: "backlog",
-  pinned: false,
-  kind: "task",
-  vendor: "claude",
-  command: engine,
-  createdAt: at,
-  updatedAt: at,
-}
-const { version } = JSON.parse(readFileSync(join(ROVE, "package.json"), "utf8")) as { version: string }
-writeFileSync(join(paths.home, ".rove", "tasks.json"), JSON.stringify({ version: 3, tasks: [task], removed: [] }))
-writeFileSync(
-  join(paths.configDir, "rove", "state.json"),
-  JSON.stringify({
-    "app.lastRunVersion": version,
-    welcomed: true,
-    "hints.termEngine.seen": true,
-    skillHintSeen: "1",
-    savedRepos: [repo],
-    [`terminalTabs.${TASK}`]: {
-      tabs: [{ kind: "engine", id: "tab-1", title: null, ordinal: 1, spawned: true }],
-      activeId: "tab-1",
-      nextOrdinal: 2,
-    },
-  }),
-)
-
-const server = Bun.spawn(
-  ["bun", "--conditions=browser", "src/cli/rove.ts", "--web", "--port", flags.port as string, "--no-qr"],
-  { cwd: ROVE, env, stdout: "pipe", stderr: Bun.file(join(out, "bridge.log")) },
-)
-let url = ""
-let said = ""
-for await (const chunk of server.stdout) {
-  said += new TextDecoder().decode(chunk)
-  url = /^open: (\S+)/m.exec(said)?.[1] ?? ""
-  if (url) break
-}
+const home = await openFileHome({
+  port: flags.port as string,
+  log: join(out, "bridge.log"),
+  seed: (repo) => {
+    writeSamples(repo)
+    writeNotebooks(repo, outsideUrl)
+  },
+})
+const { url } = home
 
 const failures: string[] = []
 const check = (name: string, ok: boolean, saw?: unknown) => {
@@ -113,14 +58,7 @@ async function walk(view: "desktop" | "phone"): Promise<void> {
       ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }
       : { viewport: { width: 1440, height: 900 } },
   )
-  await context.addInitScript((id) => {
-    if (self !== top) return
-    if (sessionStorage.getItem("walked")) return
-    sessionStorage.setItem("walked", "1")
-    localStorage.setItem("rove.web.panels", JSON.stringify({ [id]: { columns: [{ kind: "files" }], weights: {} } }))
-    localStorage.setItem("rove.web.panelOpen", "1")
-    localStorage.setItem("rove.web.panelWidth", "860")
-  }, TASK)
+  await context.addInitScript(showFiles, TASK)
   const page = await context.newPage()
   const outside: string[] = []
   const errors: string[] = []
@@ -131,39 +69,15 @@ async function walk(view: "desktop" | "phone"): Promise<void> {
     if (req.failure()?.errorText === "csp") outside.splice(outside.indexOf(req.url()), 1)
   })
   page.on("pageerror", (err) => errors.push(err.message))
-  await page.goto(url)
-  const row = page.locator(`[data-rail-body] [data-row="${TASK}"]`)
-  await row.waitFor({ timeout: 30_000 })
-  await row.evaluate((el) => (el.closest("button") ?? el.querySelector("button") ?? (el as HTMLElement)).click())
-  await page.waitForTimeout(1200)
-  const tip = page.getByText("Session rows now start").locator("xpath=ancestor::*[.//button][1]").getByRole("button")
-  if (
-    await tip
-      .last()
-      .isVisible()
-      .catch(() => false)
-  )
-    await tip.last().click()
+  await openSession(page, url)
 
   const shot = async (name: string) => {
     await page.waitForTimeout(500)
     await page.screenshot({ path: join(out, `${view}-${name}.png`) })
   }
   const file = (name: string) => page.getByText(name, { exact: true }).filter({ visible: true }).first()
-  const toFiles = async () => {
-    if (!phone) return
-    const views = page.getByRole("button", { name: /^Views: / }).filter({ visible: true })
-    if (await views.count()) await views.first().click()
-    else {
-      await page.getByRole("button", { name: "More", exact: true }).filter({ visible: true }).last().click()
-      await page.waitForTimeout(400)
-      await page.getByText("Views", { exact: true }).filter({ visible: true }).last().click()
-      await page.waitForTimeout(400)
-    }
-    await page.getByText("Files", { exact: true }).filter({ visible: true }).last().click()
-  }
   const open = async (name: string, ready: string) => {
-    await toFiles()
+    if (phone) await toFiles(page)
     await file("data").waitFor()
     await page.waitForTimeout(700)
     if (!(await file(name).isVisible())) await file("data").click()
@@ -237,7 +151,10 @@ async function walk(view: "desktop" | "phone"): Promise<void> {
   await open("gbk.csv", CELL)
   check(`${view}: GBK text reads right`, (await cells(3)).join() === "北京,21890000,首都", await cells(3))
   await open("cities.tsv", CELL)
-  check(`${view}: a UTF-8 mark is not part of the name`, (await seen('[role="columnheader"]').first().innerText()) === "城市")
+  check(
+    `${view}: a UTF-8 mark is not part of the name`,
+    (await seen('[role="columnheader"]').first().innerText()) === "城市",
+  )
   await shot("tsv")
   await open("semicolon.csv", CELL)
   check(`${view}: semicolons with decimal commas`, (await cells(3)).join("|") === "Cork|1,25|0,3", await cells(3))
@@ -288,7 +205,10 @@ async function walk(view: "desktop" | "phone"): Promise<void> {
     el.scrollTop = el.scrollHeight
   })
   await page.waitForTimeout(400)
-  check(`${view}: the end of a huge file`, (await cells(400)).some((cell) => cell === String(100_000 + HUGE_ROWS)))
+  check(
+    `${view}: the end of a huge file`,
+    (await cells(400)).some((cell) => cell === String(100_000 + HUGE_ROWS)),
+  )
   await shot("huge")
 
   await open("wide.csv", CELL)
@@ -308,7 +228,11 @@ async function walk(view: "desktop" | "phone"): Promise<void> {
   await open("tsconfig.json", '[role="treeitem"]')
   check(`${view}: comments in JSON are no fault`, !/Line \d+, column/.test(await text()))
   await open("broken.json", '[role="treeitem"]')
-  check(`${view}: broken JSON names the place`, /Line 4, column 10: a value was expected/.test(await text()), await text())
+  check(
+    `${view}: broken JSON names the place`,
+    /Line 4, column 10: a value was expected/.test(await text()),
+    await text(),
+  )
   await shot("broken-json")
   await open("events.jsonl", '[role="treeitem"]')
   check(`${view}: JSON Lines, one of them broken`, /1 line is not valid JSON/.test(await text()), await text())
@@ -317,7 +241,7 @@ async function walk(view: "desktop" | "phone"): Promise<void> {
   const items = await seen('[role="treeitem"]').allInnerTexts()
   console.log(JSON.stringify({ view, jsonMs, drawn: items.length }))
   check(`${view}: a large JSON file opens`, (await text()).includes("[110,000]"), items.slice(0, 4))
-  await search().fill('重试成功')
+  await search().fill("重试成功")
   await page.getByText(/^1 \/ 10,000\+$/).waitFor({ timeout: 20_000 })
   await shot("large-json")
 
@@ -360,14 +284,7 @@ try {
 } finally {
   await browser.close()
   await outsider.stop(true)
-  server.kill()
-  await server.exited
-  for (const file of [paths.daemonPidPath, paths.ptyPidPath])
-    try {
-      process.kill(Number.parseInt(readFileSync(file, "utf8"), 10), "SIGTERM")
-    } catch {}
-  await Bun.sleep(1000)
-  rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 })
+  await home.close()
 }
 console.log(failures.length ? `${failures.length} failed` : "all passed")
 process.exit(failures.length ? 1 : 0)

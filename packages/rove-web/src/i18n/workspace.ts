@@ -110,6 +110,7 @@ export const en = {
     offline:
       "your computer is not answering on this relay. Is `rove --web --preset relay` still running? After `--rotate-relay`, open the new link. Reload to retry.",
     failed: "Can't reach your computer through the relay ({error}). Reload to retry.",
+    spent: "Today's relay data for this computer is used up; it works again at {time}, or now on the same network.",
     switchComputer: "Switch computer or pair again",
     details: "Details",
     copy: "Copy details",
@@ -300,6 +301,7 @@ export const zh: typeof en = {
     offline:
       "你的电脑没有在这个 relay 上应答。`rove --web --preset relay` 还在运行吗？用过 `--rotate-relay` 的话，请打开新的链接。刷新重试。",
     failed: "无法通过 relay 连到你的电脑（{error}）。刷新重试。",
+    spent: "这台电脑今天的 relay 流量已用完，{time} 恢复；在同一网络下现在就能直接连。",
     switchComputer: "换一台电脑或重新配对",
     details: "详情",
     copy: "复制详情",

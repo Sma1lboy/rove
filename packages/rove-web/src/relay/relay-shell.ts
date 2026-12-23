@@ -12,6 +12,7 @@ import { claimPairCode } from "./pair-claim.ts"
 import { relayTransport } from "./relay-adapters.ts"
 import { CSS_ASSET, JS_ASSET, inlineAssets } from "./relay-assets.ts"
 import { type ClientCache, cachingTransport, keepOnlyBuild, pairingCache } from "./relay-cache.ts"
+import { noteRelayClosed, noteRelayOpen, relayResetsAt, relaySpent } from "./relay-spent.ts"
 import { createRelayStatus } from "./relay-status.ts"
 import type { RelayTransport } from "./relay-transport.ts"
 
@@ -222,7 +223,8 @@ function showPairForm(say: (text: string, tone: "info" | "loading" | "error") =>
   list.hidden = list.childElementCount === 0
 }
 
-function failure(err: unknown): string {
+function failure(err: unknown, code: string): string {
+  if (relaySpent(code)) return t("relay.spent", { time: relayResetsAt() })
   const message = err instanceof Error ? err.message : String(err)
   if (/\b(4404|1011)\b|timed out|auth/i.test(message)) return t("relay.offline")
   return t("relay.failed", { error: message })
@@ -317,6 +319,8 @@ async function boot(): Promise<void> {
     quiet: true,
     onDiag: (e) => {
       if (e.type === "disconnect" || e.type === "failed") diag = e
+      if (e.type === "disconnect") noteRelayClosed(found.code, e.code)
+      if (e.type === "ready") noteRelayOpen()
     },
   })
   try {
@@ -328,7 +332,7 @@ async function boot(): Promise<void> {
     stopThemeColor()
     splash.done()
   } catch (err) {
-    splash.error(failure(err), t("workspace.retry"))
+    splash.error(failure(err, found.code), t("workspace.retry"))
     showFailureActions(failureDetails(found, err, diag))
   }
 }

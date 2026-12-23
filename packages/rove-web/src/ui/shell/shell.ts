@@ -183,7 +183,7 @@ export const INTERRUPTED_NOTICE = `narrow:min-h-13 narrow:rounded-lg narrow:bord
 
 export const STATUS_BAR = `col-span-full touch:[&_.link]:after:inset-[-2px_-6px_-4px] flex min-w-0 items-center gap-2 [border-top:var(--hairline)_solid_var(--line)] bg-card px-3 py-1 font-sans text-meta ${FONT_RESET} whitespace-nowrap text-muted-foreground`
 export const connDot = (retrying: boolean): string =>
-  `size-1.5 rounded-full ${retrying ? "bg-warning" : "bg-subtle-foreground"}`
+  `size-1.5 flex-none rounded-full ${retrying ? "bg-warning" : "bg-subtle-foreground"}`
 
 export const USAGE_LINES =
   "grid min-w-0 grid-cols-[auto_minmax(2rem,1fr)_auto] gap-x-2.5 gap-y-1 pt-2 pb-1 font-sans whitespace-nowrap text-meta text-subtle-foreground normal-nums"

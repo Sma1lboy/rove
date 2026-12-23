@@ -1,9 +1,11 @@
 import { afterEach, expect, test } from "bun:test"
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { readFilePart } from "@sma1lboy/rove-client/worktree/file-part.ts"
+import { filesOps } from "../src/ops/files/files.ts"
 import { LocalPortProxy } from "../src/transport/local-proxy.ts"
+import { MediaBudget } from "../src/transport/media-budget.ts"
 import { rangeOf } from "../src/transport/media.ts"
 import { AUTH, connect, start, stopServers } from "./server-harness.ts"
 
@@ -14,7 +16,7 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-async function setup(size = 3 * MB + 5) {
+async function setup(size = 3 * MB + 5, mediaBudget?: MediaBudget) {
   const dir = mkdtempSync(join(tmpdir(), "rove-media-"))
   dirs.push(dir)
   const bytes = Buffer.alloc(size, 0).map((_, i) => i % 251)
@@ -24,6 +26,8 @@ async function setup(size = 3 * MB + 5) {
   const localProxy = new LocalPortProxy()
   const { url } = start({
     localProxy,
+    mediaBudget,
+    areaOps: filesOps,
     api: {
       verb: async <T>(_name: string, argv: readonly string[]) => {
         const flag = (name: string) => argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? ""
@@ -111,4 +115,28 @@ test("a range header is read as written, and one that makes no sense is ignored"
   expect(rangeOf("bytes=0-")).toEqual({ from: 0, to: Number.MAX_SAFE_INTEGER })
   expect(rangeOf("bytes=-5")).toEqual({ last: 5 })
   for (const none of [null, "bytes=-", "bytes=9-3", "bytes=0-1,4-5", "items=0-1"]) expect(rangeOf(none)).toBeNull()
+})
+
+test("recordings sent through the relay stop at their share of the day, whoever plays them", async () => {
+  const kept = join(mkdtempSync(join(tmpdir(), "rove-budget-")), "relay-media.json")
+  dirs.push(join(kept, ".."))
+  let now = Date.parse("2026-12-23T22:00:00Z")
+  const budget = () => new MediaBudget(kept, () => now, 3 * MB)
+  const { call, get, opened } = await setup(3 * MB, budget())
+  expect(opened).toMatchObject({ relaySpent: false })
+  expect((opened as { relayShare?: number }).relayShare).toBeCloseTo((3 * 1.8) / 2048, 5)
+  expect((await get(ranged("bytes=0-"))).status).toBe(206)
+  expect((await call("file.part", { taskId: "t1", path: "clip.mp4", length: MB })).ok).toBe(true)
+  expect((await get(ranged("bytes=0-"))).status).toBe(429)
+  expect((await call("file.part", { taskId: "t1", path: "clip.mp4" })).error?.code).toBe("RELAY_MEDIA_SPENT")
+  expect((await call("file.part", { taskId: "t1", path: "page.html" })).ok).toBe(true)
+  expect((await call("media.open", { taskId: "t1", path: "clip.mp4" })).result).toMatchObject({ relaySpent: true })
+  expect(budget().of(0).relaySpent).toBe(true)
+  const unsaved = new MediaBudget(join(kept, "nowhere"), () => now, 1)
+  const part = { mime: "video/mp4", base64: "AAAA" }
+  expect(await unsaved.spend(async () => part)).toBe(part)
+  expect(unsaved.of(0).relaySpent).toBe(true)
+  now += 3 * 60 * 60 * 1000
+  expect(budget().of(0).relaySpent).toBe(false)
+  expect(JSON.parse(readFileSync(kept, "utf8"))).toMatchObject({ day: "2026-12-23" })
 })

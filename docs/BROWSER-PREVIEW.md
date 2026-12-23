@@ -18,7 +18,7 @@ A previewed page cannot read Rove's cookies, storage or page, call Rove, open wi
 
 `.mp4`, `.m4v`, `.mov`, `.webm`, `.mp3`, `.m4a`, `.aac`, `.wav`, `.ogg`, `.oga`, `.opus` and `.flac` files play in the panel, at any size. A link to one in a chat reply shows a player above the link. Playing and seeking read only the parts they need.
 
-On a phone nothing is downloaded until you press play. Through a relay, press **Load and play** to download the whole file first, up to 200 MB. Links to recordings on other sites stay links. Whether a file plays depends on the browser: one it cannot play offers **Download** instead.
+On a phone nothing is downloaded until you press play. Through a relay a file plays while it loads. Recordings may use half of the relay's [daily limit](WEB-SECURITY.md#through-an-encrypted-relay), about 550 MB of files a day across all your browsers, and then stop until 00:00 UTC, so chat and terminals keep working. A large file says how much of the day it uses before it plays. Where that does not work, in the iPhone app or with a relay that is not updated yet, press **Load and play** to download the whole file first, up to 200 MB. Links to recordings on other sites stay links. Whether a file plays depends on the browser: one it cannot play offers **Download** instead.
 
 ## Tables and JSON
 

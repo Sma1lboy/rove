@@ -80,6 +80,8 @@ The owner's machine only. The owner's live web is the test build: rove-web.sma1l
 
 `bun --filter rove-harness e2e:media` builds the demo and plays a recording, a sound and a broken file, on the desktop, on a phone and through a relay; add `webkit` to run WebKit too. The bridge's own range code serves the files, in 16 KB parts.
 
+`bun run build` in `packages/rove-web`, then `bun --filter rove-harness e2e:media-relay` starts this checkout's relay with `wrangler dev --local` and a real `rove --web` on a throwaway home, and plays a 30-minute sound and a video through it. `--old <checkout>`, built the same way, also pairs the old relay with the new bridge and the new relay with the old one, where **Load and play** must still work. `--engine webkit` runs WebKit.
+
 ## Same place after a reload
 
 `bun run build` in `packages/rove-web`, then `bun --filter rove-harness e2e:browser-place` checks that the side panel comes back where it was after a reload: proxied local pages, files and the Files list. It uses a throwaway home, a real `rove --web` and its real local proxy, at 1600 and 390 px and once without a service worker. `ROVE_BROWSER_PLACE_ONLY=desktop|phone|desktop-nosw` runs one of the three; `ROVE_BROWSER_PLACE_SHOTS=<dir>` saves screenshots. Not a `pre-pr` gate, for the same reasons as `e2e:away`.
