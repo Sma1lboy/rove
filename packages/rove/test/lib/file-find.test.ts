@@ -1,4 +1,5 @@
-import { fileMatchRanges, parseFileQuery, rankFiles } from "@sma1lboy/rove-core/lib/pure/files/file-find.ts"
+import { fileMatchRanges, rankFiles } from "@sma1lboy/rove-core/lib/pure/files/file-find.ts"
+import { parseFileQuery } from "@sma1lboy/rove-core/lib/pure/files/file-query.ts"
 import { describe, expect, test } from "vitest"
 
 const paths = (query: string, files: readonly string[], opts = {}) => rankFiles(files, query, opts).map((r) => r.path)

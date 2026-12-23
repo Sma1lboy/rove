@@ -48,7 +48,6 @@ const FRESH: TextSearch = {
 }
 
 const searches = createStore<Readonly<Record<string, TextSearch>>>({})
-export const searchAsked = createStore<string | null>(null)
 const live = new Map<string, { readonly token: string; readonly timer: ReturnType<typeof setTimeout> }>()
 
 export const textSearch = (taskId: string): TextSearch => searches.get()[taskId] ?? FRESH

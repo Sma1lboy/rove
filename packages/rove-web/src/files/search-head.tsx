@@ -8,7 +8,8 @@ import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
 import { HINT } from "../ui/controls/text.ts"
 import { openFolderPick, openQuickOpen } from "./quick-open.tsx"
-import { askSearch, countHits, resumeSearch, searchAsked, stopSearch, useTextSearch } from "./text-search.ts"
+import { searchAsked } from "./search-asked.ts"
+import { askSearch, countHits, resumeSearch, stopSearch, useTextSearch } from "./text-search.ts"
 
 const OPTIONS = ["matchCase", "wholeWord", "regex"] as const
 
