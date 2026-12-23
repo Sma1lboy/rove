@@ -9,3 +9,12 @@ export const COMPARE_TEXT =
 export const DOC_TEXT = "min-h-0 flex-1 overflow-y-auto px-3 pt-1 pb-10 font-sans text-body select-text"
 
 export const DOC_LIST = "flex max-h-44 flex-col overflow-y-auto"
+
+export const DOC_VERSIONS = "m-0 flex min-h-0 flex-1 list-none flex-col gap-0.5 overflow-y-auto px-1 pt-1 pb-10"
+
+export const DOC_CHANGE = "flex flex-col"
+
+export const DOC_CHANGES =
+  "@container/preview mx-2 my-1 max-h-[50vh] min-h-0 overflow-y-auto rounded-sm border-hairline border-border py-1 font-mono text-meta leading-[1.5]"
+
+export const DOC_VERSION_ACTIONS = "flex flex-wrap gap-1.5 px-2 pt-1 pb-2"

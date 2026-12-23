@@ -31,6 +31,7 @@ const ALL: readonly Scene[] = [
   },
   { name: "doc-view", steps: ["Fix flaky refund webhook test", "Files", "payment-retries.md"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "payment-retries.md"] },
   { name: "doc-edit", steps: ["Fix flaky refund webhook test", "Files", "payment-retries.md", "Edit"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "payment-retries.md", "Edit"] },
+  { name: "doc-history", steps: ["Fix flaky refund webhook test", "Files", "payment-retries.md", "History", "Not sure who"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "payment-retries.md", "History", "Not sure who"] },
   { name: "session-overlap", steps: ["Fix flaky refund webhook test", "Diff"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Diff"] },
   { name: "panel-diff", steps: ["Alfred", "Diff"], phone: null },
   { name: "bot-file-draft", steps: ["Alfred", "Bot", "Edit MEMORY.md"] },

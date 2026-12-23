@@ -6,6 +6,13 @@ export type { ArchiveBlock, ArchivePreflightRow } from "@sma1lboy/rove-daemon/da
 export type { PublishedRepo } from "@sma1lboy/rove-daemon/daemon/contracts/land-contracts.ts"
 export type { DispatchRow, DispatchSnapshot } from "@sma1lboy/rove-daemon/daemon/stores/dispatch-ledger.ts"
 export type { DiskText, TextWrite } from "@sma1lboy/rove-daemon/text-file.ts"
+export type {
+  DocChanges,
+  DocVersion,
+  DocVersions,
+  ListedHistory,
+  RestoredText,
+} from "@sma1lboy/rove-daemon/daemon/contracts/doc-contracts.ts"
 export type { WidgetRow, WidgetsPayload } from "../widgets/row.ts"
 
 export const BRIDGE_PROTOCOL_VERSION = 1

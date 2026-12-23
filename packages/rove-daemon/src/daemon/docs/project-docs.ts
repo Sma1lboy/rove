@@ -1,5 +1,15 @@
 import { createHash } from "node:crypto"
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync } from "node:fs"
+import {
+  constants,
+  copyFileSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  statSync,
+} from "node:fs"
 import { homedir } from "node:os"
 import { basename, dirname, join } from "node:path"
 import { ROVE_STATE_DIR_BASENAME, readRoveHomeDirEnv } from "../../compat-env.ts"
@@ -65,8 +75,30 @@ export function docProject(task: { repo: string; kind?: string; noProject?: bool
   return { repo: task.repo, ...(repoId ? { repoId } : {}) }
 }
 
+function isFolder(folder: string): boolean {
+  try {
+    if (lstatSync(folder).isDirectory()) return true
+  } catch (err) {
+    if (isMissing(err)) return false
+    throw err
+  }
+  throw new TextFileError("DOC_UNSAFE", `${folder} is not a plain folder`)
+}
+
+function trashPath(folder: string, name: string): string {
+  const trash = join(folder, TRASH, `${new Date().toISOString().replace(/[:.]/g, "-")} ${name}`)
+  if (!isFolder(dirname(trash))) mkdirSync(dirname(trash), { mode: 0o700 })
+  return trash
+}
+
+export function copyToTrash(folder: string, name: string): string {
+  const trash = trashPath(folder, name)
+  copyFileSync(join(folder, name), trash, constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE)
+  return trash
+}
+
 export class ProjectDocs {
-  private readonly root: string
+  readonly root: string
 
   constructor(homeDir = readRoveHomeDirEnv() ?? homedir()) {
     this.root = join(homeDir, ROVE_STATE_DIR_BASENAME, "docs")
@@ -101,19 +133,9 @@ export class ProjectDocs {
     return before?.path ?? own
   }
 
-  private isFolder(folder: string): boolean {
-    try {
-      if (lstatSync(folder).isDirectory()) return true
-    } catch (err) {
-      if (isMissing(err)) return false
-      throw err
-    }
-    throw new TextFileError("DOC_UNSAFE", `${folder} is not a plain folder`)
-  }
-
   private claim(project: DocProject): string {
     const folder = this.folder(project)
-    if (!this.isFolder(folder)) mkdirSync(folder, { recursive: true, mode: 0o700 })
+    if (!isFolder(folder)) mkdirSync(folder, { recursive: true, mode: 0o700 })
     const meta = this.meta(folder) ?? { ids: [], repos: [] }
     const ids = [...new Set([...meta.ids, ...(project.repoId ? [project.repoId] : [])])]
     const repos = [...new Set([...meta.repos, project.repo])]
@@ -124,7 +146,7 @@ export class ProjectDocs {
 
   list(project: DocProject): { dir: string; docs: ProjectDoc[] } {
     const dir = this.folder(project)
-    if (!this.isFolder(dir)) return { dir, docs: [] }
+    if (!isFolder(dir)) return { dir, docs: [] }
     this.claim(project)
     const docs = readdirSync(dir, { withFileTypes: true }).flatMap((entry): ProjectDoc[] => {
       if (!entry.isFile()) return []
@@ -142,7 +164,7 @@ export class ProjectDocs {
 
   private require(folder: string, name: string): string {
     const path = join(folder, name)
-    if (!this.isFolder(folder) || !lstatSync(path, { throwIfNoEntry: false })?.isFile())
+    if (!isFolder(folder) || !lstatSync(path, { throwIfNoEntry: false })?.isFile())
       throw new TextFileError("DOC_NOT_FOUND", `no document named ${name}`)
     return path
   }
@@ -154,7 +176,7 @@ export class ProjectDocs {
   ): (DiskText & { readonly path: string }) | { readonly unchanged: true } | null {
     const name = docName(rawName)
     const folder = this.folder(project)
-    const disk = this.isFolder(folder) ? readTextFile(folder, name) : null
+    const disk = isFolder(folder) ? readTextFile(folder, name) : null
     if (!disk) return null
     return disk.rev === known ? { unchanged: true } : { ...disk, path: join(folder, name) }
   }
@@ -190,8 +212,7 @@ export class ProjectDocs {
     const name = docName(rawName)
     const folder = this.folder(project)
     const path = this.require(folder, name)
-    const trash = join(folder, TRASH, `${new Date().toISOString().replace(/[:.]/g, "-")} ${name}`)
-    if (!this.isFolder(dirname(trash))) mkdirSync(dirname(trash), { mode: 0o700 })
+    const trash = trashPath(folder, name)
     renameSync(path, trash)
     return { trash }
   }

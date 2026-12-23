@@ -182,6 +182,7 @@
       "dependencies": {
         "@sma1lboy/rove-mod-sdk": "workspace:*",
         "age-encryption": "0.3.1",
+        "diff": "^9",
         "node-pty": "^1.1.0",
         "smol-toml": "^1.9.1",
       },

@@ -29,6 +29,7 @@ export function docErrorText(err: unknown): string {
   if (code === "DOC_EXISTS") return t("docs.exists")
   if (code === "DOC_BAD_NAME") return t("docs.badName")
   if (code === "DOC_NOT_FOUND") return t("docs.gone")
+  if (code === "DOC_VERSION_GONE") return t("docs.versionGone")
   return requestErrorText(err)
 }
 

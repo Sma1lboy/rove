@@ -16,6 +16,7 @@ import { HINT } from "../ui/controls/text.ts"
 import { ROW_TITLE, rowClass } from "../ui/rail/row.ts"
 import { CK_AGE, CK_HEAD, CK_TOGGLE } from "../ui/review/checks.ts"
 import { docMenu, newDoc, openDoc } from "./doc-actions.tsx"
+import { DeletedDocs } from "./doc-history.tsx"
 import type { DocList } from "./doc-source.ts"
 
 const LIST_MS = 5000
@@ -73,6 +74,16 @@ export function DocsSection({ model, task, narrow }: { model: AppModel; task: Ta
             </Button>
           ))}
         </div>
+        {open && (
+          <DeletedDocs
+            model={model}
+            task={task}
+            onRestored={(name) => {
+              list.reload()
+              openDoc(task, name)
+            }}
+          />
+        )}
       </Fold>
     </section>
   )
