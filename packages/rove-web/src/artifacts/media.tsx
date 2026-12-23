@@ -37,6 +37,7 @@ const failure = (err: unknown): Load => ({
 })
 
 const RESUME_MS = 3_000
+const RENEW_EVERY_MS = 5_000
 interface Left {
   readonly time: number
   readonly playing: boolean
@@ -110,6 +111,7 @@ export function LocalMedia({
   const turn = useRef(0)
   const stopped = useRef<AbortController | null>(null)
   const cuts = useRef(0)
+  const renewed = useRef(Number.NEGATIVE_INFINITY)
   const lost = load.kind === "failed" && load.lost === true
 
   const ask = useCallback(() => {
@@ -162,8 +164,10 @@ export function LocalMedia({
     if (blob) return show(cannot)
     try {
       const { url: now } = await client.request<MediaReply>("media.open", { taskId, path })
-      if (now !== url) show({ kind: "ready", url: now })
-      else if (cut && cuts.current++ === 0) show({ kind: "ready", url, again: true })
+      if (now !== url && Date.now() - renewed.current > RENEW_EVERY_MS) {
+        renewed.current = Date.now()
+        show({ kind: "ready", url: now })
+      } else if (now === url && cut && cuts.current++ === 0) show({ kind: "ready", url, again: true })
       else show(cannot)
     } catch (err) {
       show(failure(err))

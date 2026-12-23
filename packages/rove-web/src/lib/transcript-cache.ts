@@ -172,11 +172,11 @@ function runWarm(model: AppModel, taskId: string, botHint?: boolean): void {
     }
     return reply
   })
-  void req.catch(() => {})
-  void req.finally(() => {
+  const done = () => {
     warmActive = Math.max(0, warmActive - 1)
     if (inFlight.get(key) === req) inFlight.delete(key)
-  })
+  }
+  void req.then(done, done)
   inFlight.set(key, req)
 }
 

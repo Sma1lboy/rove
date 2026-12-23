@@ -15,6 +15,12 @@ Press `ctrl+a` `g` (**PROPOSED**; `cmd+p` in Rove Desktop on macOS) or the butto
 
 A file outside the session opens the same way, if your account on that computer can read it.
 
+## While a file is open
+
+An open file follows the one on disk: when an agent changes it, the preview shows the new version within a few seconds. A large file that keeps changing is read again less often, once a minute at most for several MB. If the file is deleted or renamed, Rove says it is gone, and shows it again when it returns. A file on another computer is checked every 10 seconds. A recording played over the relay stays as it was loaded; press **Reload** for the new one.
+
+Opening a file at a line shows its source. Open it again without a line and you are back in the preview.
+
 ## Search text
 
 Type in the box, or press `ctrl+a` `shift+f` (**PROPOSED**; `cmd+shift+f` in Rove Desktop on macOS). Results are grouped by file and appear while the search runs. Click one to open the file at that line, or use `↑`, `↓` and `enter`. `esc` clears the search.

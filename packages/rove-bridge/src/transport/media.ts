@@ -53,7 +53,7 @@ export class MediaLinks {
   ) {}
 
   async open(credential: string, taskId: string, path: string, read: ReadPart): Promise<MediaFile> {
-    const { mime, size } = await read(0, 1)
+    const { mime, size, version } = await read(0, 1)
     if (!/^(?:video|audio)\//.test(mime)) throw new BridgeError("NOT_PREVIEWABLE", `${path} is not a video or a sound`)
     const key = JSON.stringify([credential, taskId, path])
     const expiresAt = this.now() + TTL_MS
@@ -63,7 +63,8 @@ export class MediaLinks {
     this.grants.set(id, { key, credential, read, expiresAt })
     const oldest = this.grants.keys().next().value
     if (this.grants.size > MAX_GRANTS && oldest !== undefined) this.grants.delete(oldest)
-    return { url: `/media/${id}/${encodeURIComponent(path.slice(path.lastIndexOf("/") + 1))}`, mime, size }
+    const name = encodeURIComponent(path.slice(path.lastIndexOf("/") + 1))
+    return { url: `/media/${id}/${name}?v=${encodeURIComponent(version)}`, mime, size }
   }
 
   revokeCredential(credential: string): void {

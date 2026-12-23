@@ -20,6 +20,16 @@ export let home: Home
 export let browser: Browser
 export let dir = ""
 let bridge: Bridge | null = null
+export const address = () => (bridge as Bridge).url
+export async function offline(meanwhile: () => Promise<void>): Promise<void> {
+  const { url } = bridge as Bridge
+  await stopBridge(bridge as Bridge)
+  try {
+    await meanwhile()
+  } finally {
+    bridge = await startBridge(home, Number(new URL(url).port))
+  }
+}
 
 export const onDisk = (name: string) => readFile(join(dir, name), "utf8").catch(() => null)
 export const until = async (ask: () => Promise<boolean>, ms = 12_000): Promise<boolean> => {
@@ -35,7 +45,29 @@ export const shoot = async (page: Page, name: string) => {
 export async function visit(context: BrowserContext, taskId: string, phone = false): Promise<Page> {
   const page = await context.newPage()
   page.setDefaultTimeout(15_000)
-  page.on("pageerror", (err) => check(`no page error (${err.message.split("\n")[0]})`, false))
+  const waiting = new Map<unknown, string>()
+  let cut: string[] = []
+  page.on("websocket", (socket) => {
+    const read = (data: string | Buffer) => {
+      try {
+        return JSON.parse(String(data)) as { id?: unknown; op?: string }
+      } catch {
+        return {}
+      }
+    }
+    socket.on("framesent", ({ payload }) => {
+      const { id, op } = read(payload)
+      if (op) waiting.set(id, op)
+    })
+    socket.on("framereceived", ({ payload }) => waiting.delete(read(payload).id))
+    socket.on("close", () => {
+      cut = [...waiting.values()]
+      waiting.clear()
+    })
+  })
+  page.on("pageerror", (err) =>
+    setTimeout(() => check(`no page error (${err.message.split("\n")[0]})`, false, { stack: err.stack, cut }), 300),
+  )
   await page.addInitScript(
     ([id]) => {
       if (window !== window.top || localStorage.getItem("rove.web.panels")) return

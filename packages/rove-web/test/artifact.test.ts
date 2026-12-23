@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { createHash } from "node:crypto"
 import { HTML_POLICY, artifactKind, blobType, htmlDocument, textOf } from "../src/artifacts/artifact.ts"
-import { rereadEvery } from "../src/artifacts/live-reload.ts"
+import { rereadEvery, seeFile } from "../src/artifacts/live-reload.ts"
 import { notLoadedNames, pageSaid, resolveRef, svgIsLive, svgPage } from "../src/artifacts/page-bundle.ts"
 
 describe("artifact kinds", () => {
@@ -106,5 +106,18 @@ describe("the page's frame", () => {
     expect(rereadEvery(10, 1)).toBe(2_000)
     expect(rereadEvery(5 * 1024 * 1024, 1)).toBeGreaterThan(60_000)
     expect(rereadEvery(10, 60)).toBe(12_000)
+  })
+
+  test("a file is read again when it changes, goes or comes back, and a large one not at every write", () => {
+    const first = seeFile(undefined, "v1", 10, 0)
+    expect(first.changes).toBe(0)
+    expect(seeFile(first, "v1", 10, 9_000)).toBe(first)
+    const second = seeFile(first, "v2", 10_000_000, 9_000)
+    expect(second.changes).toBe(1)
+    expect(seeFile(second, "v3", 10_000_000, 11_000)).toBe(second)
+    expect(seeFile(second, "v3", 10_000_000, 69_000).changes).toBe(2)
+    const gone = seeFile(second, "gone", 0, 11_000)
+    expect(gone.changes).toBe(2)
+    expect(seeFile(gone, "v2", 10_000_000, 12_000).changes).toBe(3)
   })
 })

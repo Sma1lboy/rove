@@ -165,9 +165,10 @@ export function openFileTab(col: BrowserColumn, url: string, read?: number, jump
   const reuse = shown && (browserUrl(shown) === "" || filePath(browserUrl(shown)) !== null)
   const next = same ? activateTab(col, same.id) : reuse ? navigate(col, shown.id, url) : openUrl(col, url)
   const tab = next.tabs.find((t) => t.id === next.active)
-  if (!tab || ((read === undefined || tab.read === read) && !jump)) return next
+  if (!tab || ((read === undefined || tab.read === read) && !jump && !tab.jump)) return next
+  const { jump: _, ...rest } = tab
   return replaceTab(next, {
-    ...tab,
+    ...rest,
     ...(read === undefined ? {} : { read }),
     ...(jump ? { jump: { ...jump, url } } : {}),
   })

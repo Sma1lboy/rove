@@ -185,7 +185,10 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean, 
   }, [c, view.taskId, cacheId, nonce, connState])
 
   const refreshNotes = () =>
-    void requestRemembered<{ notes: Note[] }>(c, "review.list", { taskId: view.taskId }).then((r) => setNotes(r.notes))
+    void requestRemembered<{ notes: Note[] }>(c, "review.list", { taskId: view.taskId }).then(
+      (r) => setNotes(r.notes),
+      () => {},
+    )
   // biome-ignore lint/correctness/useExhaustiveDependencies: reload with the view.
   useEffect(refreshNotes, [c, view.taskId, nonce])
 
