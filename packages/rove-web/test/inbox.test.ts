@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { type Card, cursorAt, withOpenReply } from "../src/inbox/inbox-data.ts"
+import { type Card, cursorAt, opensChanges, withOpenReply } from "../src/inbox/inbox-data.ts"
 import { leftToBot } from "../src/inbox/inbox-helpers.ts"
 import {
   PEEK_LINES,
@@ -35,6 +35,16 @@ describe("Inbox peek", () => {
   test("a decision gate reads as needing a decision, not as an error", () => {
     expect(inboxBadge("decision_needed").stateKey).toBe("inbox.state.decision")
   })
+})
+
+test("only a finished session with unmerged work and no question open leads to its changes", () => {
+  const done = { taskId: "t", tabId: "tab-1", attention: { state: "turn_complete" } } as Card
+  const row = (over: object) => [{ id: "t", kind: "task", changes: { added: 3, deleted: 0 }, ...over }] as never
+  expect(opensChanges(done, row({}))).toBe(true)
+  expect(opensChanges(done, row({ changes: { added: 0, deleted: 0, ahead: 0 } }))).toBe(false)
+  expect(opensChanges(done, row({ tabStatus: { "tab-2": { kind: "needs-input" } } }))).toBe(false)
+  expect(opensChanges({ ...done, attention: { state: "permission_needed" } } as Card, row({}))).toBe(false)
+  expect(opensChanges({ ...done, attention: undefined }, row({}))).toBe(false)
 })
 
 test("decisions precede exceptions and review, Later stays out of F7", () => {

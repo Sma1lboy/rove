@@ -3,6 +3,7 @@ import type { DiffFileRow as ChangedFile } from "rove-bridge/protocol"
 import { BridgeRequestError } from "../bridge.ts"
 import { useDiffBase } from "../diff/diff-base.ts"
 import {
+  changedSinceViewed,
   fileHashes,
   loadIgnoreWs,
   loadMarks,
@@ -18,7 +19,7 @@ import { useRow } from "../lib/every-row.ts"
 import { lastReply, remember, requestRemembered } from "../lib/remembered.ts"
 import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
-import { type Note, type NoteState, locate, noteState } from "../review/review-notes.ts"
+import { type Note, locate } from "../review/review-notes.ts"
 import { foldedByDefault, shapeLine } from "../review/review-shape.ts"
 import { useStore } from "../store.ts"
 import { type Preview, toast } from "../ui.ts"
@@ -191,6 +192,11 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean, 
   const stats = useMemo(() => fileStats(rows), [rows])
   const hashes = useMemo(() => fileHashes(rows), [rows])
   const viewed = useMemo(() => viewedFiles(marks, view.taskId, hashes), [marks, view.taskId, hashes])
+  const seenIn = view.scope === "turn" ? null : `${view.scope}|${ws ? "ws" : ""}|${custom ?? ""}`
+  const changedAgain = useMemo(
+    () => changedSinceViewed(marks, view.taskId, hashes, seenIn),
+    [marks, view.taskId, hashes, seenIn],
+  )
   const folded = useMemo(() => {
     const out = new Set<string>()
     for (const path of hashes.keys()) {
@@ -217,12 +223,6 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean, 
     for (const { note, at } of placed) if (at) byRow.set(at.last, [...(byRow.get(at.last) ?? []), note])
     return byRow
   }, [placed])
-  const whole = view.path === "." && loaded !== null && !(loaded.kind === "text" && loaded.error)
-  const states = useMemo(() => {
-    const byNote = new Map<string, NoteState>()
-    for (const { note } of placed) byNote.set(note.id, noteState(note, rows, whole))
-    return byNote
-  }, [placed, rows, whole])
 
   const toggleFold = (path: string) => setFold([path], !folded.has(path))
   const files = useMemo(
@@ -240,7 +240,7 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean, 
     [stats],
   )
   const toggleViewed = (path: string) => {
-    const next = withMark(marks, view.taskId, path, viewed.has(path) ? undefined : hashes.get(path))
+    const next = withMark(marks, view.taskId, path, viewed.has(path) ? undefined : hashes.get(path), seenIn)
     setMarks(next)
     saveMarks(next)
     setFoldChoice((cur) => {
@@ -276,15 +276,16 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean, 
     rowIds,
     stats,
     viewed,
+    changedAgain,
     folded,
     setFold,
     toggleFold,
     shown,
-    unsent,
+    notes,
+    working: turnKind === "busy" || turnKind === "running",
     placed,
     covered,
     endingAt,
-    states,
     files,
     shape,
     allFolded,

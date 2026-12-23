@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { fileHashes, nextAfter, viewedFiles, withMark } from "../src/diff/diff-viewed.ts"
+import { changedSinceViewed, fileHashes, nextAfter, viewedFiles, withMark } from "../src/diff/diff-viewed.ts"
 import { parseUnifiedDiff } from "../src/diff/diff.ts"
 
 const patch = (a: string, b: string) =>
@@ -27,6 +27,17 @@ describe("viewed marks", () => {
 
     const edited = fileHashes(parseUnifiedDiff(patch("one", "three")))
     expect([...viewedFiles(marks, "T1", edited)]).toEqual(["b.ts"])
+  })
+
+  test("a file edited after it was viewed says so, in the comparison it was viewed in only", () => {
+    const first = fileHashes(parseUnifiedDiff(patch("one", "two")))
+    const edited = fileHashes(parseUnifiedDiff(patch("one", "three")))
+    const marks = withMark({}, "T1", "a.ts", first.get("a.ts"), "working||")
+    expect([...viewedFiles(marks, "T1", first)]).toEqual(["a.ts"])
+    expect(changedSinceViewed(marks, "T1", first, "working||").size).toBe(0)
+    expect([...changedSinceViewed(marks, "T1", edited, "working||")]).toEqual(["a.ts"])
+    expect(changedSinceViewed(marks, "T1", edited, "task||").size).toBe(0)
+    expect(changedSinceViewed(withMark({}, "T1", "a.ts", "old"), "T1", edited, "working||").size).toBe(0)
   })
 
   test("marks are per task and can be cleared", () => {

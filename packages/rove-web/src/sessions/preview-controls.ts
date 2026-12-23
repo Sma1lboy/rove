@@ -1,4 +1,13 @@
-import { type KeyboardEvent, type MouseEvent, type RefObject, useEffect, useMemo, useRef, useState } from "react"
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import { deliverToSession } from "../browser/browser-deliver.ts"
 import { useDrawLimit, useRowHandlers } from "../diff/diff-line.tsx"
 import { pairRows } from "../diff/diff-paint.ts"
@@ -9,11 +18,28 @@ import { chatReference, noteRange, noteTarget } from "../diff/diff.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { openDiff } from "../panels/panel-state.ts"
-import { type Note, locate } from "../review/review-notes.ts"
+import type { NoteDraft } from "../review/note-drafts.ts"
+import { type Note, type NotePlace, locate, sameRow } from "../review/review-notes.ts"
 import { useNoteComposer } from "../transcript/note-composer.tsx"
 import { type Preview, toast } from "../ui.ts"
 import type { PreviewData } from "./preview-data.ts"
 import { bridgeError } from "./preview-load.ts"
+
+const HEAD_SLACK_PX = 24
+
+function nextFile(host: HTMLElement | null, heads: readonly number[], cursor: number): number | null {
+  const box = host?.querySelector("[data-diff-scroll]")?.getBoundingClientRect()
+  if (!host || !box) return nextAfter(heads, cursor)
+  let reading = -1
+  let picked = -1
+  for (const el of host.querySelectorAll<HTMLElement>("[data-file-top]")) {
+    const head = Number(el.dataset.fileTop)
+    const { top } = el.getBoundingClientRect()
+    if (top <= box.top + HEAD_SLACK_PX) reading = head
+    if (head === cursor && top >= box.top && top < box.bottom) picked = head
+  }
+  return nextAfter(heads, Math.max(reading, picked))
+}
 
 export function usePreviewControls(args: {
   model: AppModel
@@ -30,30 +56,58 @@ export function usePreviewControls(args: {
   const [anchor, setAnchor] = useState<number | null>(null)
   const [picked, setPicked] = useState(false)
   const [sending, setSending] = useState(false)
+  const [reveal, setReveal] = useState<{ readonly toTop?: true }>({})
 
   useEffect(() => {
     if (shown.includes(cursor)) return
     let i = cursor
     while (i > 0 && rows[i]?.kind !== "file") i--
-    setCursor(i)
+    setCursor((cur) => (cur === cursor ? i : cur))
     setAnchor(null)
   }, [shown, cursor, rows])
 
+  const seen = useRef({ rows, stay: false })
+  useLayoutEffect(() => {
+    const was = seen.current.rows
+    if (was === rows) return
+    seen.current.rows = rows
+    const next = sameRow(was, cursor, rows)
+    if (next === cursor) return
+    seen.current.stay = next !== null
+    if (next !== null) setCursor(next)
+    setAnchor(null)
+    if (was[cursor]?.kind !== "file") setPicked((on) => on && next !== null)
+  }, [rows, cursor])
+
   const scrolled = useRef(false)
+  const revealed = useRef(reveal)
   useEffect(() => {
     if (!scrolled.current) {
       scrolled.current = true
       return
     }
-    host.current?.querySelector(`[data-row="${cursor}"]`)?.scrollIntoView({ block: "nearest" })
-  }, [cursor, host])
+    if (seen.current.stay) {
+      seen.current.stay = false
+      return
+    }
+    const toTop = reveal.toTop && revealed.current !== reveal
+    revealed.current = reveal
+    const at =
+      host.current?.querySelector(`[data-file-top="${cursor}"]`) ??
+      host.current?.querySelector(`[data-row="${cursor}"]`)
+    at?.scrollIntoView({ block: toTop ? "start" : "nearest" })
+  }, [cursor, host, reveal])
 
   const target = noteTarget(rows, cursor, anchor)
   const composer = useNoteComposer({
     client: c,
     taskId: view.taskId,
+    path: view.path,
     rows,
+    notes: data.notes,
     target,
+    off: view.borrowed === true,
+    host,
     onSaved: (added) => {
       if (added) {
         setAnchor(null)
@@ -61,10 +115,9 @@ export function usePreviewControls(args: {
       }
       refreshNotes()
     },
-    focusView: () => host.current?.focus(),
   })
 
-  const showNote = (note: Note) => {
+  const showNote = (note: NotePlace) => {
     const at = locate(note, rows)
     const header = rows.findIndex((row) => row.kind === "file" && row.path === note.filePath)
     if (at) {
@@ -79,14 +132,22 @@ export function usePreviewControls(args: {
 
   const editNote = (note: Note) => {
     showNote(note)
-    if (view.path === "." || view.path === note.filePath) composer.edit(note)
+    composer.edit(note)
   }
 
-  const dropNote = (note: Note) =>
-    void c
-      .request("review.remove", { taskId: view.taskId, id: note.id })
-      .then(refreshNotes)
-      .catch((e) => toast(bridgeError(e).message, "error"))
+  const showDraft = (draft: NoteDraft) => {
+    showNote(draft)
+    window.requestAnimationFrame(() => composer.open(draft))
+  }
+
+  const dropNotes = async (notes: readonly Note[]) => {
+    try {
+      for (const note of notes) await c.request("review.remove", { taskId: view.taskId, id: note.id })
+    } catch (e) {
+      toast(bridgeError(e).message, "error")
+    }
+    refreshNotes()
+  }
 
   const askInChat = () => {
     const range = noteRange(rows, cursor, anchor)
@@ -126,7 +187,10 @@ export function usePreviewControls(args: {
     setAnchor(null)
     setPicked(false)
   }
-  const jumpFile = () => goto(nextAfter([...stats.keys()], cursor))
+  const jumpFile = () => {
+    goto(nextFile(host.current, [...stats.keys()], cursor))
+    setReveal({ toTop: true })
+  }
   const jumpComment = () =>
     goto(
       nextAfter(
@@ -156,7 +220,7 @@ export function usePreviewControls(args: {
     else if (k === "c" && !e.ctrlKey) composer.add()
     else if (k === "x") {
       const hit = placed.find(({ at }) => at && cursor >= at.first && cursor <= at.last)
-      if (hit) dropNote(hit.note)
+      if (hit) void dropNotes([hit.note])
     } else if (k === "s") send()
     else if (k === "z") {
       const path = rows[cursor]?.path
@@ -193,9 +257,15 @@ export function usePreviewControls(args: {
       setCursor(i)
       setAnchor(null)
       setPicked(false)
+      setReveal({})
       if (path) toggleFold(path)
     },
-    viewedClick: toggleViewed,
+    viewedClick: (path: string) => {
+      const header = rows.findIndex((row) => row.kind === "file" && row.path === path)
+      if (header >= 0) goto(header)
+      setReveal({})
+      toggleViewed(path)
+    },
     editNote,
   })
   const lo = anchor === null ? cursor : Math.min(anchor, cursor)
@@ -211,7 +281,8 @@ export function usePreviewControls(args: {
     composer,
     showNote,
     editNote,
-    dropNote,
+    showDraft,
+    dropNotes,
     askInChat,
     send,
     jumpFile,

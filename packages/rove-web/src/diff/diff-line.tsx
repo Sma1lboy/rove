@@ -1,5 +1,5 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
-import { Fragment, type MouseEvent, type ReactNode, memo, useEffect, useMemo, useRef, useState } from "react"
+import { type MouseEvent, type ReactNode, memo, useEffect, useMemo, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
 import type { Note } from "../review/review-notes.ts"
 import {
@@ -75,7 +75,6 @@ export const DiffLine = memo(function DiffLine(props: {
   partner: string | undefined
   query: string | undefined
   composer?: ReactNode
-  editId?: string
   onClick: (index: number, e: MouseEvent) => void
   onEditNote: (note: Note) => void
 }) {
@@ -93,7 +92,7 @@ export const DiffLine = memo(function DiffLine(props: {
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: the view's keys (j/k) move the cursor */}
       <div
         data-row={index}
-        className={diffRowClass(row.kind, { cursor: props.cursor, noted })}
+        className={`${diffRowClass(row.kind, { cursor: props.cursor, noted })} scroll-mt-9`}
         onClick={(e) => props.onClick(index, e)}
       >
         <span className={OLD_GUTTER}>{row.oldNo ?? ""}</span>
@@ -130,14 +129,10 @@ export const DiffLine = memo(function DiffLine(props: {
         </span>
         {props.actions}
       </div>
-      {props.notes?.map((note) =>
-        note.id === props.editId ? (
-          <Fragment key={note.id}>{props.composer}</Fragment>
-        ) : (
-          <DiffNoteLine key={note.id} note={note} onEdit={() => props.onEditNote(note)} />
-        ),
-      )}
-      {props.editId === undefined && props.composer}
+      {props.notes?.map((note) => (
+        <DiffNoteLine key={note.id} note={note} onEdit={() => props.onEditNote(note)} />
+      ))}
+      {props.composer}
     </div>
   )
 })

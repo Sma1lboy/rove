@@ -11,6 +11,7 @@ export const DiffFileRow = memo(function DiffFileRow(props: {
   path: string | null
   closed: boolean
   viewed: boolean
+  changedAgain: boolean
   cursor: boolean
   added: number
   removed: number
@@ -18,13 +19,13 @@ export const DiffFileRow = memo(function DiffFileRow(props: {
   onToggleViewed: (path: string) => void
 }) {
   return (
-    <div className={`flex items-center ${props.viewed ? "opacity-60" : ""}`}>
+    <div className="sticky -top-1.5 z-2 flex items-center bg-background">
       <Button
         variant="row"
         data-row={props.index}
         aria-expanded={!props.closed}
         aria-label={t(props.closed ? "review.unfold" : "review.fold", { path: props.name })}
-        className={`${diffRowClass("file", { cursor: props.cursor, noted: false })} min-w-0 flex-1 text-left`}
+        className={`${diffRowClass("file", { cursor: props.cursor, noted: false })} min-w-0 flex-1 text-left ${props.viewed ? "opacity-60" : ""}`}
         onClick={() => props.onToggleFold(props.index, props.path)}
       >
         <span className="grid place-items-center text-subtle">
@@ -34,6 +35,11 @@ export const DiffFileRow = memo(function DiffFileRow(props: {
           <span className="min-w-0 truncate">{props.name}</span>
           {props.added ? <Chip tone="added">+{props.added}</Chip> : null}
           {props.removed ? <Chip tone="removed">−{props.removed}</Chip> : null}
+          {props.changedAgain ? (
+            <span className="motion-safe:animate-fade-in" title={t("review.changedAgainHint")}>
+              <Chip tone="warning">{t("review.changedAgain")}</Chip>
+            </span>
+          ) : null}
         </span>
       </Button>
       {props.path !== null && (

@@ -141,7 +141,7 @@ async function codeOf(ctx: OpContext, id: string) {
   return { worktree, away, branch, prNumber: prStatus?.number, baseRef: prStatus?.baseRef }
 }
 
-const PR_PROMPT_KINDS = ["commit", "createPR", "conflicts", "landConflicts", "comments"] as const
+const PR_PROMPT_KINDS = ["commit", "createPR", "conflicts", "landConflicts", "comments", "behind"] as const
 
 function conflictsPrompt(pr: string, base: string): string {
   return `${pr} has merge conflicts with ${base}. Fetch, merge ${base} into this branch, resolve every conflict keeping the intent of both sides, run the project's checks, then commit the merge and push.`
@@ -157,6 +157,10 @@ async function landConflictsPrompt(ctx: OpContext, id: string): Promise<string> 
   const repo = repos.length > 1 ? repos.find((row) => row.conflicts)?.name : undefined
   const where = repo ? `this session's worktree of the ${repo} repository` : "this worktree"
   return `${repo ? `The branch in ${where}` : "This branch"} has merge conflicts with the local branch ${landedOn}, which is checked out at ${baseDir}. Leave that checkout alone. In ${where}, commit anything uncommitted, run \`git merge ${landedOn}\`, resolve every conflict keeping the intent of both sides, run the project's checks, then commit the merge. Do not push.`
+}
+
+function behindPrompt(pr: string, base: string): string {
+  return `${pr} is behind ${base} and has to be brought up to date before it can merge. Fetch, merge ${base} into this branch, resolve any conflict keeping the intent of both sides, run the project's checks, then push.`
 }
 
 function commentsPrompt(pr: string): string {
@@ -249,6 +253,7 @@ async function runTaskPrompt(deps: TaskOpsDeps, a: Args, ctx: OpContext) {
   }
   if (kind === "commit") return { outcome: "ok", prompt: COMMIT_PROMPT }
   if (kind === "conflicts") return { outcome: "ok", prompt: conflictsPrompt(pr, baseRef || "its base branch") }
+  if (kind === "behind") return { outcome: "ok", prompt: behindPrompt(pr, baseRef || "its base branch") }
   if (kind === "landConflicts") return { outcome: "ok", prompt: await landConflictsPrompt(ctx, id) }
   return { outcome: "ok", prompt: commentsPrompt(pr) }
 }
@@ -398,7 +403,7 @@ export function taskOps(deps: TaskOpsDeps = realDeps): OpTable {
       kind: "read",
       destructive: false,
       wraps:
-        "buildPRPrompt | rpc task.landPreflight (landConflicts) | fixed text (commit, conflicts, comments); returns the prompt, sends nothing",
+        "buildPRPrompt | rpc task.landPreflight (landConflicts) | fixed text (commit, conflicts, comments, behind); returns the prompt, sends nothing",
       run: (a, ctx) => runTaskPrompt(deps, a, ctx),
     },
     "task.openEditor": {

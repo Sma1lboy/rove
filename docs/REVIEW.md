@@ -20,9 +20,9 @@ rove api worktree-diff --task-id "$ROVE_TASK_ID"
 |---|---|
 | Scope menu | All, uncommitted, or committed changes; or compare against another branch, tag, or commit |
 | `[ ws ]` | Hide whitespace-only changes |
-| `[ viewed ]` | Mark a file as read. The mark clears if the file changes again |
+| `[ viewed ]` | Mark a file as read. The mark clears if the file changes again, and the web client then shows **Changed again** on it |
 | `Fold all` / `Unfold all` | Collapse or expand every file |
-| `[ next file ]` / `[ next comment ]` | Jump ahead |
+| `[ next file ]` / `[ next comment ]` | Jump ahead. In the web client the next file is the one after the file you are reading, whose name stays at the top |
 | Search field | Find text in every file, folded ones too. `/` puts the cursor in it; `enter` and `shift+enter` step through matches and open the file each one is in (web) |
 
 In the web client, code is colored by its language, and when a line was edited rather than added or removed, the words that changed are marked. A line longer than 2,000 characters is cut short; click the note at its end to show the rest.
@@ -40,6 +40,14 @@ Click a line, or Shift-click to select a range.
 - `c` adds a note. Notes queue up on the diff.
 - `s` sends every queued note to the agent in one message.
 - **Ask in chat** puts the file and line range into the prompt, unsent.
+
+In the web client:
+
+- A half-written note stays when you reload, switch sessions or fold the file, and follows its line when the session edits above it. **Unfinished** ones are listed under the diff. **Cancel** offers **Restore**. They last as long as the browser tab, or until you delete the session.
+- Sent notes stay in the list under the diff. **Lines changed** means the lines you commented on are different in the worktree now; **Not changed yet** means they are still there. When Rove cannot tell, it says only **Delivered**.
+- A session keeps 200 notes. A new one then replaces the oldest sent note.
+
+Opening a finished session from the web Inbox goes straight to its changes when it has work that is not merged and is not waiting for an answer.
 
 The rest of the keys are in [Keybindings](KEYBINDINGS-PANES.md#diff-review).
 

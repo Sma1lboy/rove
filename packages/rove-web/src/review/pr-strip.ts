@@ -2,7 +2,16 @@ import { nothingSinceMerge } from "@sma1lboy/rove-core/lib/pure/pr/pr-settled.ts
 import type { TaskRow, TaskRowPr } from "rove-bridge/protocol"
 import { codeAway, ownsCode } from "./code-home.ts"
 
-export type PrAction = "commit" | "createPR" | "conflicts" | "fixCI" | "comments" | "land" | "merge" | "archive"
+export type PrAction =
+  | "commit"
+  | "createPR"
+  | "conflicts"
+  | "fixCI"
+  | "comments"
+  | "behind"
+  | "land"
+  | "merge"
+  | "archive"
 
 const ownsWorktree = (task: TaskRow): boolean => ownsCode(task) && !task.noWorktree && !codeAway(task) && !task.archived
 
@@ -50,6 +59,39 @@ function prStateActions(task: TaskRow, prRead: boolean): readonly PrAction[] {
   if ((pr.mergeable ?? "").toUpperCase() === "CONFLICTING" || task.prChip === "conflict") out.push("conflicts")
   if (pr.checkState === "failing") out.push("fixCI")
   if ((pr.reviewDecision ?? "").toUpperCase() === "CHANGES_REQUESTED") out.push("comments")
-  if (out.length === 0 && canMerge(task, pr)) out.push("merge")
-  return out
+  if (out.length > 0 || task.archived) return out
+  if ((pr.mergeState ?? "").toUpperCase() === "BEHIND") return ["behind"]
+  return canMerge(task, pr) ? ["merge"] : []
+}
+
+export type PrWait =
+  | "stale"
+  | "draft"
+  | "behind"
+  | "pending"
+  | "review"
+  | "noChecks"
+  | "unstable"
+  | "blocked"
+  | "unknown"
+
+export function prWait(task: TaskRow): PrWait | null {
+  const pr = task.pr
+  if (!pr || task.archived || codeAway(task) || (pr.lifecycle !== "open" && pr.lifecycle !== "ready_to_merge"))
+    return null
+  const actions = prStateActions(task, true)
+  if (actions.length > 0) return actions[0] === "behind" ? "behind" : null
+  if (task.prChipStale) return "stale"
+  const state = (pr.mergeState ?? "").toUpperCase()
+  if (state === "DRAFT") return "draft"
+  if (pr.checkState === "pending") return "pending"
+  if ((pr.reviewDecision ?? "").toUpperCase() === "REVIEW_REQUIRED") return "review"
+  if (state === "BLOCKED") return "blocked"
+  if (pr.checkState === "none") return "noChecks"
+  if (state === "UNSTABLE") return "unstable"
+  return "unknown"
+}
+
+export function workToReview(task: TaskRow, rows: readonly TaskRow[]): boolean {
+  return ownsWorktree(task) && (dirty(task) || ahead(task)) && !prSettled(task, rows)
 }
