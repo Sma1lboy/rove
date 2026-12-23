@@ -23,7 +23,7 @@ To keep the terminal and the chat side by side, turn on **Settings → Appearanc
 | `/` first | Pick one of the engine's commands |
 | `@` | Mention a file or another session |
 
-To reply to part of a message, select the words and click **Quote** beside them. They go into the box as a quote, after anything you typed. `Esc` hides the button.
+To reply to part of a message, select the words (hold them on a phone) and click **Quote** beside them. They go into the box as a quote, after anything you typed. `Esc` hides the button.
 
 Held messages wait above the box, in Chat and in the terminal view, where you can edit or remove them. Messages other sessions queued for this one are listed there too. **Check if it arrived** marks a message Rove was cut off while sending: look in the session, then remove it. If you press Stop before the engine began answering, your message goes back into the box.
 

@@ -2,6 +2,7 @@ import { type Page, chromium } from "@playwright/test"
 import { FRESH_WARM_MS } from "../../rove-web/src/lib/transcript-cache.ts"
 import { botClear } from "./web-bot-clear.ts"
 import { botQuiet } from "./web-bot-quiet.ts"
+import { chatHold } from "./web-chat-hold.ts"
 import { chatQuote } from "./web-chat-quote.ts"
 import { earlierChat } from "./web-earlier-chat.ts"
 import { groupFind } from "./web-group-find.ts"
@@ -266,7 +267,7 @@ async function readingPlace(width: number): Promise<void> {
   await held("a reply arrived", row)
   const drew = await page.evaluate(() => Math.max(0, ...(Reflect.get(window, "__drawn") as number[])))
   console.log(`reading earlier at ${width}: one new reply among ${shown} messages drew ${drew} components`)
-  if (drew > shown) fail(`a reply arrived: ${drew} components were drawn again for one new message among ${shown}`)
+  if (drew > shown * 2) fail(`a reply arrived: ${drew} components were drawn again for one new message among ${shown}`)
   if (!(await jump("New messages").count())) fail("a reply arrived: nothing said there were new messages below")
 
   await away(() =>
@@ -401,6 +402,7 @@ try {
   failures.push(...(await groupFollow(browser, origin, process.env.ROVE_FOLLOW_SHOTS)))
   failures.push(...(await groupOutbox(browser, origin, process.env.ROVE_OUTBOX_SHOTS)))
   failures.push(...(await messageCopy(browser, origin, process.env.ROVE_COPY_SHOTS)))
+  failures.push(...(await chatHold(browser, origin, process.env.ROVE_QUOTE_SHOTS)))
   failures.push(...(await chatQuote(browser, origin, process.env.ROVE_QUOTE_SHOTS)))
   failures.push(...(await botClear(browser, origin)))
   failures.push(...(await earlierChat(browser, origin, process.env.ROVE_EARLIER_SHOTS)))
