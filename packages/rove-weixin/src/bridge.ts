@@ -1,12 +1,14 @@
 import { randomUUID } from "node:crypto"
 import { setTimeout as delay } from "node:timers/promises"
 import { BOT_TAB, noBotNotice } from "@sma1lboy/rove-core/connectors/bot-entry.ts"
+import { type ConnectorHealthTracker, NO_HEALTH_TRACKER } from "@sma1lboy/rove-core/connectors/health.ts"
 import type { MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
 import { REPLY_HINT, type RoveOps, formatAgentBlocked, handleInbound as routeInbound } from "./commands.ts"
 import {
   type FetchFn,
   ILINK_BASE_URL,
   IlinkClient,
+  IlinkHttpError,
   type IlinkMessage,
   LONG_POLL_TIMEOUT_MS,
   type UpdatesResponse,
@@ -36,6 +38,7 @@ export interface WeixinBridgeDeps {
   readonly log: (event: string, message: string) => void
   readonly fetch?: FetchFn
   readonly onUnbound?: () => void
+  readonly health?: ConnectorHealthTracker
   readonly notifyTickMs?: number
   readonly pollTimeoutMs?: number
   readonly typingTimings?: TypingTimings
@@ -50,6 +53,7 @@ export interface WeixinBridge {
 
 interface BridgeState {
   readonly deps: WeixinBridgeDeps
+  readonly health: ConnectorHealthTracker
   readonly now: () => number
   readonly pollTimeoutMs: number
   readonly pollAbort: AbortController
@@ -93,6 +97,7 @@ function refreshAccount(s: BridgeState): boolean {
     s.account = null
     s.client = null
     s.state = null
+    s.health.clear()
     if (wasBound) {
       s.deps.log("weixin", "unbound — stopped polling")
       s.deps.onUnbound?.()
@@ -102,6 +107,8 @@ function refreshAccount(s: BridgeState): boolean {
   if (!s.client || !s.account || next.token !== s.account.token || next.accountId !== s.account.accountId) {
     s.client = new IlinkClient(next.baseUrl || ILINK_BASE_URL, next.token, s.deps.fetch)
     s.state = s.deps.store.readState(next.accountId)
+    s.health.clear()
+    s.health.starting()
     s.deps.log("weixin", `bound to ${redact(next.accountId)} — polling`)
   }
   s.account = next
@@ -252,6 +259,7 @@ async function pollLoop(s: BridgeState): Promise<void> {
     } catch (err) {
       if (s.stopped) return
       failures++
+      s.health.failed(err instanceof IlinkHttpError ? "refused" : "network")
       s.deps.log("weixin", `getupdates failed (${failures}): ${err instanceof Error ? err.message : String(err)}`)
       await pause(s, failures >= MAX_CONSECUTIVE_FAILURES ? BACKOFF_MS : RETRY_MS)
       if (failures >= MAX_CONSECUTIVE_FAILURES) failures = 0
@@ -260,18 +268,21 @@ async function pollLoop(s: BridgeState): Promise<void> {
     if (s.stopped) return
     const outcome = classifyIlink(resp)
     if (outcome === "session-expired") {
+      s.health.failed("signedOut", 0)
       s.deps.log("weixin", "binding expired — run `rove weixin login` again; pausing 10m")
       await pause(s, EXPIRED_PAUSE_MS)
       continue
     }
     if (outcome !== "ok") {
       failures++
+      s.health.failed("refused")
       s.deps.log("weixin", `getupdates refused: ${describeIlink(resp)}`)
       await pause(s, failures >= MAX_CONSECUTIVE_FAILURES ? BACKOFF_MS : RETRY_MS)
       if (failures >= MAX_CONSECUTIVE_FAILURES) failures = 0
       continue
     }
     failures = 0
+    s.health.receiving()
     for (const message of resp.msgs ?? []) {
       if (s.stopped) return
       try {
@@ -309,6 +320,7 @@ async function notifyTick(s: BridgeState): Promise<void> {
 export function startWeixinBridge(deps: WeixinBridgeDeps): WeixinBridge {
   const s: BridgeState = {
     deps,
+    health: deps.health ?? NO_HEALTH_TRACKER,
     now: deps.now ?? Date.now,
     pollTimeoutMs: deps.pollTimeoutMs ?? LONG_POLL_TIMEOUT_MS,
     pollAbort: new AbortController(),

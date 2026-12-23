@@ -91,6 +91,7 @@ export interface BridgeRuntime {
   readonly tabs: TabFeed
   readonly transcripts: NonNullable<BridgeDeps["transcripts"]>
   readonly rowStatus: RowStatusFeed
+  readonly connectorHealth: ReturnType<RemoteOrchestrator["rawChannelSignal"]>
   readonly dispatches: DispatchFeed
   readonly statePath: string
   readonly readState: () => Record<string, unknown>
@@ -305,6 +306,7 @@ export async function connectBridgeRuntime(bridgeDir: string): Promise<BridgeRun
     tabs,
     transcripts,
     rowStatus,
+    connectorHealth: orchestrator.rawChannelSignal("connectors"),
     dispatches,
     statePath,
     readState,
@@ -341,6 +343,8 @@ function createAuthAndProxy(input: BuildBridgeDepsInput, sockets: CredentialSock
       })
     : null
   watchThemePick(runtime.statePath, runtime.readState, () => sockets.broadcast(pushEvent("prefs", {})))
+  const health = runtime.connectorHealth
+  health.subscribe(() => health.get() && sockets.broadcast(pushEvent("connectors", {})))
   const signIn = web
     ? createSignIn({
         bridgeDir,

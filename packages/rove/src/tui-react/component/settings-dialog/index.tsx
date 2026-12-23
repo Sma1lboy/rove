@@ -16,6 +16,7 @@ import {
   rowIndex,
   sectionRows,
 } from "@sma1lboy/rove-client/settings/model.ts"
+import type { ConnectorHealthMap } from "@sma1lboy/rove-core/connectors/health.ts"
 import { engineListed } from "@sma1lboy/rove-core/engine/routing/engine-health.ts"
 import {
   enginesNeedingHookInstall,
@@ -63,6 +64,7 @@ export type SettingsDialogProps = {
 }
 
 const EMPTY_USAGE_SIGNAL = createStateCell<UsageSnapshotMap | null>(null)
+const NO_CONNECTORS = createStateCell<unknown>(null)
 
 export function SettingsDialog(props: SettingsDialogProps) {
   const dialog = useDialog()
@@ -89,6 +91,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
   const appearance = useAppearanceSettings(props.kv, dialog, prefs)
   const engines = useEngineSettings(props.kv, dialog, (max) => setBodyRow((r) => Math.max(0, Math.min(r, max))))
   const usage = useAccessor(remote ? remote.usageSnapshotSignal() : EMPTY_USAGE_SIGNAL)
+  const connectors = useAccessor(remote ? remote.rawChannelSignal("connectors") : NO_CONNECTORS)
 
   const engineStatuses = useAccountProbes(section, engines.engineList())
   const engineList = engines
@@ -290,6 +293,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
               marketplace={marketplace}
               keyEditor={keyEditor}
               feedback={feedback}
+              connectors={(connectors as { health?: ConnectorHealthMap } | null)?.health ?? null}
               hasDaemon={hasDaemon}
               confirmReset={() => void confirmResetState(dialog, props.kv, renderer)}
               confirmRestartDaemon={() => void confirmRestartDaemon(dialog, props.orchestrator, renderer)}

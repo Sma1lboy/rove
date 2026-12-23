@@ -3,6 +3,9 @@ import { basename, resolve } from "node:path"
 import { setTimeout as delay } from "node:timers/promises"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
 import { getBot } from "@sma1lboy/rove-core/bots/store.ts"
+import { connectorHealthIn, connectorHealthText } from "@sma1lboy/rove-core/connectors/health.ts"
+import { readConnectorHealth } from "@sma1lboy/rove-core/connectors/read-health.ts"
+import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
 import { sentLine } from "@sma1lboy/rove-core/lib/pure/connector-sent.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
@@ -27,7 +30,7 @@ const WEIXIN_USAGE = [
   "  login [--bot <id>]  Show a QR code; scan it in WeChat to bind (re-run to re-bind).",
   "                      --bot connects it to that bot; without it, pick a bot afterwards",
   "  logout              Remove the binding and its credentials",
-  "  status              Binding, allowed senders, reply windows, undelivered messages",
+  "  status              Whether messages arrive, binding, allowed senders, reply windows, undelivered messages",
   "  allow <user-id>     Let another WeChat user command Rove (ids: see status)",
   "  deny <user-id>      Revoke a user added with allow",
   "  send [text]         Message the owner (routines, scripts, agents). Text from the",
@@ -145,9 +148,14 @@ async function status(store: WeixinStore): Promise<void> {
   }
   const state = store.readState(account.accountId)
   const now = Date.now()
+  const { state: arriving, fix } = connectorHealthText(
+    "weixin",
+    connectorHealthIn("weixin", await readConnectorHealth()),
+    t,
+  )
   const lines = [
+    `WeChat: ${arriving}${fix ? `. ${fix}` : ""}`,
     `Bound to bot ${account.accountId} since ${account.savedAt || "unknown"}`,
-    `Daemon: ${(await daemonRunning()) ? "running" : `not running — \`${CLI_NAME} daemon start\``}`,
     `Answered by: ${(account.bot && getBot(account.bot)?.name) || `no bot — \`${CLI_NAME} weixin bot <id>\``}`,
     `Owner: ${account.ownerUserId || "(unknown — re-run login)"}`,
     `Allowed: ${account.allow.length > 0 ? account.allow.join(", ") : "owner only"}`,

@@ -18,6 +18,7 @@ import { Pending } from "../ui/controls/stale.tsx"
 import { PickGroup, PickRow, Showcase } from "../ui/pages/showcase.tsx"
 import { Page } from "../ui/shell/page-frame.tsx"
 import { PG_SUB } from "../ui/shell/page.ts"
+import { chatHealth } from "./chat-health.ts"
 import { connectorExample } from "./connector-examples.tsx"
 import { CONNECTOR_ROWS, type ConnectorRow, connectorOf, firstConnector, groupConnectors } from "./connector-groups.ts"
 import type { Probe } from "./connectors-github.ts"
@@ -93,7 +94,9 @@ function useRows(model: AppModel) {
   for (const id of ["lark", "weixin"] as const) {
     const chat = chats?.find((one) => one.id === id)
     on[id] = chat ? chat.connected : null
-    if (chat?.connected)
+    const health = chatHealth(chat)
+    if (health?.down) label[id] = { text: t("rail.connectorCue"), warn: true }
+    else if (chat?.connected)
       label[id] = chat.botTaskId ? { text: chat.botName ?? c("rowConnected") } : { text: c("rowNoBot"), warn: true }
   }
   const rows = CONNECTOR_ROWS.filter(

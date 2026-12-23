@@ -2,7 +2,7 @@ import { examplesEn, examplesZh } from "./connector-examples.ts"
 import { webhooksEn, webhooksZh } from "./connector-webhooks.ts"
 
 export const connectorsEn = {
-  group: { connected: "Connected", start: "Start here", next: "Try next", more: "More connections" },
+  group: { connected: "Set up", start: "Start here", next: "Try next", more: "More connections" },
   rowNote: {
     github: "Open pull requests from a session.",
     phone: "Continue a session on your phone.",
@@ -68,7 +68,8 @@ export const connectorsEn = {
   phoneForget: "Forget",
   phoneForgetBody: "This phone is signed out and its code stops working. To use it again, pair it again.",
   phoneForgetFailed: "Couldn't forget the phone: {error}",
-  chatSince: "Connected since {date}",
+  chatSince: "Set up on {date}",
+  chatStatus: "Status",
   chatBot: "Account",
   chatAnswers: "Answered by",
   chatNoBot: "No bot",
@@ -247,7 +248,7 @@ export const connectorsEn = {
 }
 
 export const connectorsZh: typeof connectorsEn = {
-  group: { connected: "已连接", start: "从这里开始", next: "接下来试试", more: "更多连接" },
+  group: { connected: "已设置", start: "从这里开始", next: "接下来试试", more: "更多连接" },
   rowNote: {
     github: "在会话里直接开 PR。",
     phone: "在手机上接着用同一个会话。",
@@ -312,7 +313,8 @@ export const connectorsZh: typeof connectorsEn = {
   phoneForget: "移除",
   phoneForgetBody: "这台手机会被登出，它的配对码也随之失效。要再用，重新配对即可。",
   phoneForgetFailed: "移除手机失败：{error}",
-  chatSince: "{date} 起已连接",
+  chatSince: "{date} 设置",
+  chatStatus: "状态",
   chatBot: "账号",
   chatAnswers: "由谁回复",
   chatNoBot: "没有 bot",

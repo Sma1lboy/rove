@@ -1,3 +1,4 @@
+import { en as connectors } from "@sma1lboy/rove-core/i18n/messages/connectors.ts"
 import { en as doctor } from "@sma1lboy/rove-core/i18n/messages/doctor.ts"
 import { en as files } from "@sma1lboy/rove-core/i18n/messages/files.ts"
 import { en as help } from "@sma1lboy/rove-core/i18n/messages/help.ts"
@@ -87,6 +88,7 @@ export const en = Object.assign(
 export type WebCatalog = typeof en
 
 export const tuiEn = {
+  connectors,
   doctor,
   files,
   help,

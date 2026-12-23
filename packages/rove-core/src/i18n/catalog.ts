@@ -2,6 +2,7 @@ import type { LocaleId } from "./locales"
 export { DEFAULT_LOCALE, LOCALES, type LocaleId, isLocaleId } from "./locales"
 import { en as automations, zh as automationsZh } from "./messages/automations"
 import { en as common, zh as commonZh } from "./messages/common"
+import { en as connectors, zh as connectorsZh } from "./messages/connectors"
 import { en as doctor, zh as doctorZh } from "./messages/doctor"
 import { en as files, zh as filesZh } from "./messages/files"
 import { en as gates, zh as gatesZh } from "./messages/gates"
@@ -43,6 +44,7 @@ export const en = {
   automations,
   workItems,
   gates,
+  connectors,
   doctor,
   mods,
   search,
@@ -70,6 +72,7 @@ const zh: Messages = {
   automations: automationsZh,
   workItems: workItemsZh,
   gates: gatesZh,
+  connectors: connectorsZh,
   doctor: doctorZh,
   mods: modsZh,
   search: searchZh,

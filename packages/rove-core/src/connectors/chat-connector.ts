@@ -1,7 +1,10 @@
+import type { ConnectorHealth } from "./health.ts"
+
 export interface ChatConnectorContext {
   readonly socketPath: string
   log(event: string, message: string): void
   keepAliveChanged(): void
+  health?(health: ConnectorHealth | null): void
 }
 
 export interface ChatConnector {
@@ -12,6 +15,7 @@ export interface ChatConnector {
 
 export interface ChatConnectorStatus {
   readonly connected: boolean
+  readonly health?: ConnectorHealth
   readonly since?: string
   readonly account?: string
   readonly owner?: string

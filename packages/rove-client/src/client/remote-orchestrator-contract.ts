@@ -52,7 +52,7 @@ export interface RemoteOrchestratorOptions {
   readonly graphicsOut?: (data: Buffer) => void
 }
 
-export type RawChannel = "state" | "machines"
+export type RawChannel = "state" | "machines" | "connectors"
 
 export interface OrchestratorSignals {
   readonly writeGraphics: (data: Buffer) => void

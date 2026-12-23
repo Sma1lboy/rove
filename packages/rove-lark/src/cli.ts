@@ -1,5 +1,8 @@
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
 import { getBot } from "@sma1lboy/rove-core/bots/store.ts"
+import { connectorHealthIn, connectorHealthText } from "@sma1lboy/rove-core/connectors/health.ts"
+import { readConnectorHealth } from "@sma1lboy/rove-core/connectors/read-health.ts"
+import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { connectLark } from "./connect.ts"
 import { DEFAULT_TONE, LarkStore } from "./store.ts"
@@ -18,7 +21,7 @@ const LARK_USAGE = [
   "                      the browser), check its bot, and let you (lark-cli's signed-in user)",
   "                      talk to it. --bot connects it to that Rove bot; without it, pick one after",
   "  disconnect          Stop listening; the lark-cli app stays",
-  "  status              The Lark bot, the Rove bot that answers, allowed senders and tone",
+  "  status              Whether messages arrive, the Lark bot, the Rove bot that answers, allowed senders and tone",
   "  bot [<id>|off]      Show which Rove bot answers, connect another (ids: `rove api bots`),",
   "                      or `off` to leave Lark with no bot",
   "  allow <open_id>     Let another person talk to the bot (ids: the daemon log's refusals)",
@@ -74,16 +77,18 @@ async function connect(store: LarkStore, argv: readonly string[]): Promise<void>
   )
 }
 
-function status(store: LarkStore): void {
+async function status(store: LarkStore): Promise<void> {
   const config = store.readConfig()
   if (!config) {
     process.stdout.write(`Lark: not connected. Run ${CLI_NAME} lark connect.\n`)
     return
   }
   const bot = config.bot ? getBot(config.bot) : null
+  const { state, fix } = connectorHealthText("lark", connectorHealthIn("lark", await readConnectorHealth()), t)
   process.stdout.write(
     [
-      `Lark: connected since ${config.savedAt.slice(0, 10)} as bot "${config.botName || config.botOpenId}"`,
+      `Lark: ${state}${fix ? `. ${fix}` : ""}`,
+      `Bot: "${config.botName || config.botOpenId}", set up ${config.savedAt.slice(0, 10)}`,
       `Allowed: ${[config.ownerName ? `you (${config.ownerName})` : config.ownerOpenId, ...config.allow].filter(Boolean).join(", ") || "nobody"}`,
       `Tone: ${config.tone}`,
       `Answered by: ${bot ? `${bot.name} (${bot.id})` : `no bot. Run ${CLI_NAME} lark bot <id>`}`,
@@ -111,7 +116,7 @@ export async function runLarkCli(argv: readonly string[]): Promise<void> {
   if (verb === "connect") return await connect(store, rest)
   if (verb === "status") {
     if (rest.length > 0) usageError(`status takes no arguments (got "${rest[0]}")`)
-    return status(store)
+    return await status(store)
   }
   if (verb === "disconnect") {
     if (rest.length > 0) usageError(`disconnect takes no arguments (got "${rest[0]}")`)
@@ -121,7 +126,7 @@ export async function runLarkCli(argv: readonly string[]): Promise<void> {
   if (verb === "bot") {
     if (rest.length > 1) usageError("bot takes one id, or off")
     const config = store.readConfig() ?? fail(`not connected. Run ${CLI_NAME} lark connect first.`)
-    if (!rest[0]) return status(store)
+    if (!rest[0]) return await status(store)
     const bot =
       rest[0] === "off" ? null : (getBot(rest[0]) ?? fail(`no bot "${rest[0]}". List them with ${CLI_NAME} api bots`))
     store.writeConfig({ ...config, bot: bot?.id ?? null })

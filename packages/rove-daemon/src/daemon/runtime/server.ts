@@ -157,6 +157,7 @@ function createServerApi(
   clients: Set<ClientState>,
   lifetime: DaemonLifetime,
   resources: DaemonResources,
+  bus: DaemonEventBus,
 ): DaemonServer {
   return {
     socketPath,
@@ -165,6 +166,7 @@ function createServerApi(
     clients,
     closed: resources.closed,
     reevaluateIdle: () => lifetime.reevaluateIdle(),
+    publish: (channel, payload) => bus.publish(channel, payload),
     close() {
       lifetime.markStopping()
       return resources.close()
@@ -211,7 +213,7 @@ async function startOwnedServer(
     stopSoon(r),
   )
   const { residentMarker, resident, lifetime, ptyHold, bus, stores, rowStatus, hookSpool } = state
-  const serverApi = createServerApi(socketPath, pidPath, startedAt, clients, lifetime, resources)
+  const serverApi = createServerApi(socketPath, pidPath, startedAt, clients, lifetime, resources, bus)
   const stopSoon = createStopSoon(
     lifetime,
     (reason) => {

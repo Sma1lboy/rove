@@ -90,7 +90,7 @@ function connect(): void {
 }
 ```
 
-`DAEMON_CHANNELS`: `task.snapshot`, `issue.snapshot`, `tabs.changed`, `active-task`, `update`, `engine-state`, `row.status`, `attention.inbox`, `dispatch.snapshot`, `gates`, `task.tokens`, `ui-prefs`, `keybindings`, `state`, `machines`, `task.jobs`, `worktree.changes`, `transcript.activity`, `session.deliver`, `tab.open`, `tab.close`, `tab.add`, `tab.rename`, `engine.lifecycle`, `engine.event`, `notice.event`, `panel.show`, `usage.snapshot`, `usage.context`, `ui.prompt`, `graphics.write`, `mod.ui`.
+`DAEMON_CHANNELS`: `task.snapshot`, `issue.snapshot`, `tabs.changed`, `active-task`, `update`, `engine-state`, `row.status`, `attention.inbox`, `dispatch.snapshot`, `gates`, `task.tokens`, `ui-prefs`, `keybindings`, `state`, `machines`, `connectors`, `task.jobs`, `worktree.changes`, `transcript.activity`, `session.deliver`, `tab.open`, `tab.close`, `tab.add`, `tab.rename`, `engine.lifecycle`, `engine.event`, `notice.event`, `panel.show`, `usage.snapshot`, `usage.context`, `ui.prompt`, `graphics.write`, `mod.ui`.
 
 ## Pane kit
 

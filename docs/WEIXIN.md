@@ -25,7 +25,7 @@ rove weixin login
 
 A running daemon picks up the new binding within seconds without restarting. The account that scans becomes the **owner** and is the only sender Rove answers by default.
 
-The web client shows connection status under **Connectors → WeChat**; binding and unbinding happen in the terminal. A new binding is connected to no bot until you pick one (or pass `--bot`).
+**Connectors → WeChat** in the web client, **Settings → Chat apps** in the TUI and `rove weixin status` say whether messages arrive, and if not, why and what to do. An expired sign-in shows at once; a lost network shows after 50 seconds, because one healthy poll can take 35. Binding and unbinding happen in the terminal. A new binding is connected to no bot until you pick one (or pass `--bot`).
 
 ## The bot that answers
 

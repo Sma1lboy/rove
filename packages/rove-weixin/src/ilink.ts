@@ -107,9 +107,11 @@ async function requestJson<T>(
   const combined = signal ? AbortSignal.any([timeout, signal]) : timeout
   const res = await fetchFn(url, { ...init, signal: combined })
   const raw = await res.text()
-  if (!res.ok) throw new Error(`iLink HTTP ${res.status}`)
+  if (!res.ok) throw new IlinkHttpError(`iLink HTTP ${res.status}`)
   return JSON.parse(raw) as T
 }
+
+export class IlinkHttpError extends Error {}
 
 function isTimeout(err: unknown): boolean {
   return err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")

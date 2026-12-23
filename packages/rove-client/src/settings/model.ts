@@ -10,7 +10,7 @@ import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 
 export type NavLevel = "sidebar" | "body"
 
-export type SectionId = "general" | "engines" | "mods" | "marketplace" | "keys" | "feedback" | "dev"
+export type SectionId = "general" | "engines" | "connectors" | "mods" | "marketplace" | "keys" | "feedback" | "dev"
 
 export type SectionGroup = "preferences" | "agents" | "more"
 
@@ -18,6 +18,7 @@ export const SECTIONS: ReadonlyArray<{ id: SectionId; label: string; group: Sect
   { id: "general", label: "General", group: "preferences" },
   { id: "keys", label: "Keybindings", group: "preferences" },
   { id: "engines", label: "Engines", group: "agents" },
+  { id: "connectors", label: "Chat apps", group: "agents" },
   { id: "mods", label: "Mods", group: "agents" },
   { id: "marketplace", label: "Marketplace", group: "agents" },
   { id: "feedback", label: "Feedback", group: "more" },
@@ -191,6 +192,8 @@ export function sectionRows(section: SectionId, input: SettingsRowsInput): Setti
       return generalRows()
     case "engines":
       return engineRows(input.engineList)
+    case "connectors":
+      return []
     case "keys":
       return keybindingRows()
     case "mods":

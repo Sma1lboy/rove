@@ -27,6 +27,7 @@ export const en = {
   sections: {
     general: "General",
     engines: "Engines",
+    connectors: "Chat apps",
     mods: "Mods",
     marketplace: "Marketplace",
     keys: "Keybindings",
@@ -253,6 +254,7 @@ export const zh: typeof en = {
   sections: {
     general: "通用",
     engines: "引擎",
+    connectors: "聊天软件",
     mods: "模组",
     marketplace: "模组市场",
     keys: "快捷键",

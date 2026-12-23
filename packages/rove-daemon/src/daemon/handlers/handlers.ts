@@ -245,6 +245,7 @@ const DAEMON_STATUS_HANDLER: DaemonRequestHandler = {
       ptySocketPath: ctx.daemon.ptySocketPath?.() ?? defaultPtyHostSocketPath(ctx.daemon.homeDir),
       hostname: hostname(),
       load: readMachineLoad(),
+      connectors: ctx.bus.latest("connectors")?.health ?? {},
       invoking: invokingVerbs(),
       ...(ctx.gateway
         ? {

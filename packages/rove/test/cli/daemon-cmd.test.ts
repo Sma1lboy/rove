@@ -207,7 +207,7 @@ describe("rove daemon start", () => {
     mocks.startDaemonServer.mockImplementation(async (create: () => Promise<unknown>) => {
       expect(mocks.createRoveCore).not.toHaveBeenCalled()
       expect(await create()).toBe(core.orchestrator)
-      return { socketPath: "/tmp/x.sock", close: vi.fn(), closed: new Promise(() => {}) }
+      return { socketPath: "/tmp/x.sock", publish: vi.fn(), close: vi.fn(), closed: new Promise(() => {}) }
     })
 
     await runDaemonSubcommand(["start"])

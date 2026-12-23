@@ -79,6 +79,8 @@ describe("SettingsDialog", () => {
     expect(text).toMatch(/Claude\s+● .*available/)
     expect(text).toContain("Engine integrations")
     text = await press("j")
+    expect(text).toContain("Whether messages from each chat app reach Rove")
+    text = await press("j")
     expect(text).toContain("Kanban and Issues are first-party mods")
     await press("j")
     text = await waitForFrameText(frame, "you/rove-demo")
