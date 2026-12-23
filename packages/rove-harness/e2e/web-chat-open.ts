@@ -9,6 +9,7 @@ import { groupFind } from "./web-group-find.ts"
 import { groupFollow } from "./web-group-follow.ts"
 import { groupOutbox } from "./web-group-outbox.ts"
 import { groupPhone } from "./web-group-phone.ts"
+import { groupPull } from "./web-group-pull.ts"
 import { messageCopy } from "./web-message-copy.ts"
 import { openWebSite } from "./web-site.ts"
 
@@ -401,6 +402,7 @@ try {
   failures.push(...(await groupFind(browser, origin, process.env.ROVE_FIND_SHOTS)))
   failures.push(...(await groupFollow(browser, origin, process.env.ROVE_FOLLOW_SHOTS)))
   failures.push(...(await groupOutbox(browser, origin, process.env.ROVE_OUTBOX_SHOTS)))
+  failures.push(...(await groupPull(browser, origin)))
   failures.push(...(await messageCopy(browser, origin, process.env.ROVE_COPY_SHOTS)))
   failures.push(...(await chatHold(browser, origin, process.env.ROVE_QUOTE_SHOTS)))
   failures.push(...(await chatQuote(browser, origin, process.env.ROVE_QUOTE_SHOTS)))

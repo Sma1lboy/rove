@@ -12,6 +12,7 @@ const sweep = async (page: Page, from: Locator, to: Locator, end = 0.6) => {
   await page.mouse.move(b.x + b.width * end, b.y + b.height - 8, { steps: 6 })
   await page.mouse.up()
 }
+const centre = (el: Locator) => el.evaluate((node) => node.scrollIntoView({ block: "center" }))
 const selected = (page: Page) => page.evaluate(() => getSelection()?.toString() ?? "")
 const asQuote = (text: string) =>
   text
@@ -85,7 +86,7 @@ export async function chatQuote(browser: Browser, origin: string, shots?: string
 
     await page.keyboard.type("Why?")
     const code = group.locator('[data-msg="2.1"] pre')
-    await code.scrollIntoViewIfNeeded()
+    await centre(code)
     await sweep(page, code, code)
     await button(page, true)
     const two = await selected(page)
@@ -95,7 +96,9 @@ export async function chatQuote(browser: Browser, origin: string, shots?: string
     if (!two.includes("\n") || now.text !== `Before that:\n\n${asQuote(one)}\n\nWhy?\n\n${asQuote(two)}\n\n`)
       fail(`a second quote, from code, made ${JSON.stringify(now.text)}`)
 
-    await sweep(page, group.locator('[data-msg="2.1"] .msg-tail p').first(), said, 0.9)
+    const above = group.locator('[data-msg="2.1"] .msg-tail p').first()
+    await centre(above)
+    await sweep(page, above, said, 0.9)
     await button(page, true)
     const both = await selected(page)
     if (both.indexOf("clock fix") === -1 || both.indexOf("On it") < both.indexOf("clock fix"))
