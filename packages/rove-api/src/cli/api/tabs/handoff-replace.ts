@@ -2,7 +2,7 @@ import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { resolveCommandProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { withDeliveryLock } from "@sma1lboy/rove-core/engine/session/delivery-lock.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
-import { applyTabOps, readDaemonTabs, taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
+import { applyTabOps, fieldsBack, readDaemonTabs, taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { hostedKeyFor } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
 import { promptTargetOf } from "../handlers/handler-helpers.ts"
@@ -59,13 +59,7 @@ async function undoReplace(
   tabId: string,
   before: Readonly<Record<string, unknown>>,
 ): Promise<void> {
-  const set: Record<string, unknown> = {}
-  const unset: string[] = []
-  for (const field of REWRITTEN) {
-    if (before[field] === undefined) unset.push(field)
-    else set[field] = before[field]
-  }
-  await applyTabOps(daemon, taskId, [{ op: "patch", id: tabId, set, unset }])
+  await applyTabOps(daemon, taskId, [{ op: "patch", id: tabId, ...fieldsBack(before, REWRITTEN) }])
   const host = await ensureHostFor(taskId, "no PTY host to stop the replacement in")
   try {
     await host.rpc.request("pty.kill", { key: `${taskId}::${tabId}`, wait: true })

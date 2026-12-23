@@ -5,6 +5,25 @@ export interface CheckpointRecord {
   readonly tree: string
   readonly at: string
   readonly tabId?: string
+  readonly who?: string
+  readonly kind?: CheckpointKind
+  readonly by?: readonly string[]
+  readonly notes?: string
+  readonly of?: number
+  readonly wrote?: string
+}
+
+export const follows = (before: CheckpointRecord | undefined, next: CheckpointRecord): boolean =>
+  before !== undefined && next.n === before.n + 1
+
+export type CheckpointKind = "start" | "undo" | "rewind"
+
+export interface TakeCheckpointOpts {
+  readonly tabId?: string
+  readonly who?: string
+  readonly kind?: CheckpointKind
+  readonly by?: readonly string[]
+  readonly now?: Date
 }
 
 export type TakeCheckpointResult =
@@ -15,17 +34,52 @@ export type TakeCheckpointResult =
     }
   | { readonly created: false; readonly checkpoint: CheckpointRecord }
 
+export type RewindOwner = "mine" | "mixed" | "hand" | "other" | "upstream" | "ignored" | "missing"
+
+export interface RewindFile {
+  readonly path: string
+  readonly change: "added" | "modified" | "deleted"
+  readonly owner: RewindOwner
+  readonly reverts: boolean
+  readonly staged?: boolean
+  readonly added?: number
+  readonly removed?: number
+}
+
+export interface RewindPlan {
+  readonly target: CheckpointRecord
+  readonly token: string
+  readonly files: readonly RewindFile[]
+  readonly commits: number
+  readonly pushed: number
+  readonly old?: boolean
+  readonly aside?: readonly string[]
+}
+
+export interface RewindRequest {
+  readonly to: number
+  readonly undo?: boolean
+  readonly who?: string
+  readonly running?: readonly string[]
+  readonly shared?: boolean
+  readonly includeHand?: boolean
+  readonly expect?: string
+}
+
 export interface RewindResult {
   readonly target: CheckpointRecord
   readonly undo: CheckpointRecord
   readonly uncaptured: readonly string[]
+  readonly files?: readonly RewindFile[]
+  readonly aside?: readonly string[]
 }
 
 export interface CheckpointOrchestrator {
   canCheckpoint(id: string): boolean
   checkpointScope(id: string): { ownerId: string; sharerIds: string[] }
-  takeCheckpoint(id: string, opts?: { tabId?: string }): Promise<TakeCheckpointResult>
+  takeCheckpoint(id: string, opts?: TakeCheckpointOpts): Promise<TakeCheckpointResult>
   listCheckpoints(id: string): Promise<CheckpointRecord[]>
-  rewindToCheckpoint(id: string, n: number): Promise<RewindResult>
+  planRewind(id: string, req: RewindRequest): Promise<RewindPlan>
+  rewindToCheckpoint(id: string, req: RewindRequest): Promise<RewindResult>
   exportBranch(id: string): Promise<{ branch: string; commit: string }>
 }

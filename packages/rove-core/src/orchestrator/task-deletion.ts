@@ -2,6 +2,7 @@ import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { deletionTargets, gitRepoOf, taskRepos, taskWorktreePaths } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import type { Task, TaskId } from "@sma1lboy/rove-core/types/task.ts"
+import { folderOf, savesCheckpoints } from "./checkpoints.ts"
 import { canonPath } from "./core-helpers.ts"
 import { type DirtyFinding, DirtyWorktreeError, WorktreeRemoveFailedError } from "./errors.ts"
 import type { TaskIndexStore } from "./index/store.ts"
@@ -35,6 +36,7 @@ export class TaskDeletionCoordinator {
     private readonly worktrees: GitWorktreeManager,
     private readonly workspaces: WorkspaceRegistry,
     private readonly forgetTask: (id: TaskId) => void,
+    private readonly alone: <T>(tasks: readonly Task[], job: () => Promise<T>) => Promise<T>,
     private readonly onSalvage?: (taskId: TaskId, record: SalvageRecord, repo: string) => void,
     private readonly onResidue?: (taskId: TaskId, residue: WorktreeResidue) => void,
     private readonly onBranchKept?: (taskId: TaskId, kept: { branch: string; reason: string }) => void,
@@ -95,18 +97,20 @@ export class TaskDeletionCoordinator {
         )
     }
 
-    for (const target of doomed) {
-      await holdProjectPlace(this.store, target)
-      await this.store.update(target.id, {
-        deletion: {
-          phase: "queued",
-          force,
-          deleteBranch: opts?.deleteBranch === true || target.deleteBranchPending === true,
-          requestedAt: new Date().toISOString(),
-        },
-      })
-    }
-    await this.transferOwnership(leaving)
+    await this.alone(doomed, async () => {
+      for (const target of doomed) {
+        await holdProjectPlace(this.store, target)
+        await this.store.update(target.id, {
+          deletion: {
+            phase: "queued",
+            force,
+            deleteBranch: opts?.deleteBranch === true || target.deleteBranchPending === true,
+            requestedAt: new Date().toISOString(),
+          },
+        })
+      }
+      await this.transferOwnership(leaving)
+    })
     if (!opts?.cascade) await this.promoteChildren(task)
     return true
   }
@@ -165,7 +169,7 @@ export class TaskDeletionCoordinator {
         })
         throw failure
       }
-      if (task.kind === "task") await this.dropCheckpoints(task)
+      if (task.kind === "task" || task.keepsCheckpoints) await this.dropCheckpoints(task)
       await this.store.remove(task.id)
       this.forgetTask(task.id)
     })
@@ -186,6 +190,7 @@ export class TaskDeletionCoordinator {
   }
 
   private async dropCheckpoints(task: Task): Promise<void> {
+    if (this.othersIn(task).some((t) => !isLeaving(t))) return
     try {
       await this.worktrees.deleteTaskCheckpoints(gitRepoOf(task), String(task.id))
     } catch {}
@@ -229,7 +234,10 @@ export class TaskDeletionCoordinator {
         .list()
         .filter((t) => t.sharesWorkspaceOf === ownerId && !leaving.has(String(t.id)) && !isLeaving(t))
       const [heir, ...rest] = remaining
-      if (!heir) continue
+      if (!heir) {
+        await this.leaveCheckpoints(ownerId, leaving)
+        continue
+      }
       const owner = this.store.get(ownerId)
       const extraRepos = owner?.extraRepos
       await this.store.update(heir.id, {
@@ -243,9 +251,26 @@ export class TaskDeletionCoordinator {
     }
   }
 
+  private othersIn(task: Task): Task[] {
+    const folder = folderOf(task)
+    return this.store.list().filter((t) => {
+      const at = t.id === task.id ? null : folderOf(t)
+      return folder !== null && at?.on === folder.on && at.path === folder.path
+    })
+  }
+
+  private async leaveCheckpoints(ownerId: string, leaving: ReadonlySet<string>): Promise<void> {
+    const owner = this.store.get(ownerId)
+    if (!owner || owner.sharesWorkspaceOf || !savesCheckpoints(owner)) return
+    const next = this.othersIn(owner).find((t) => !leaving.has(String(t.id)) && !isLeaving(t) && !t.sharesWorkspaceOf)
+    if (!next) return
+    await this.store.update(next.id, { keepsCheckpoints: true })
+    await this.moveCheckpoints(ownerId, String(next.id))
+  }
+
   private async moveCheckpoints(fromId: string, toId: string): Promise<void> {
     const owner = this.store.get(fromId)
-    if (owner?.kind !== "task") return
+    if (!owner || (owner.kind !== "task" && !owner.keepsCheckpoints)) return
     try {
       await this.worktrees.moveTaskCheckpoints(gitRepoOf(owner), fromId, toId)
     } catch {}

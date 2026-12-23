@@ -131,7 +131,7 @@ async function handleTermAttach(
   const size = cols !== undefined && rows !== undefined ? { cols, rows } : undefined
   const acks = optBool(a, "acks")
   const tabState = !remote && leafId === undefined ? deps.rowStatus?.current?.()?.[target]?.tabs?.[shownTab] : undefined
-  const knownLive = tabState?.alive === true && tabState.restored !== true
+  const knownLive = tabState?.alive === true && tabState.restored !== true && !ops.reopening?.(target, shownTab)
   const attach = (skipList: boolean) =>
     forwarder.attach(target, shownTab, cwd, size, leafId, acks, skipList ? { knownLive: true } : undefined)
   const autoRevive = leafId === undefined

@@ -148,6 +148,17 @@ export const QUEUE_HANDLERS: readonly DaemonRequestHandler[] = [
     },
   },
   {
+    name: "queue.setAside",
+    handle(payload, ctx) {
+      const back = payload.bringBack
+      if (Array.isArray(back)) {
+        queueOf(ctx).bringBack(back.map(String))
+        return { items: [] }
+      }
+      return { items: queueOf(ctx).setAside(requireString(payload, "taskId"), requireString(payload, "tabId")) }
+    },
+  },
+  {
     name: "send.check",
     handle(payload, ctx) {
       const taskId = requireString(payload, "taskId")

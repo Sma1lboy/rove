@@ -92,6 +92,7 @@ export const EntryView = memo(function EntryView(props: {
   const side = entry.via?.connector === "inbox" ? "assistant" : entry.via && !entry.via.owner ? "other" : entry.role
   if (entry.compaction) return <CompactionRow entry={entry} flash={props.flash} when={timeOf(entry.at)} />
   if (entry.notice) return <NoticeRow entry={entry} flash={props.flash} when={timeOf(entry.at)} />
+  const rewinds = acts.rewind !== undefined && entry.ref !== undefined
   const lost = failedLine(entry)
   if (lost) return lost
   if (entry.interrupted || (entry.role === "user" && INTERRUPTED.test(entry.text)))
@@ -162,8 +163,11 @@ export const EntryView = memo(function EntryView(props: {
           ))}
         </div>
       )}
-      {(said.text !== "" || sent.length > 0) && (entry.role !== "user" || acts.remember) && (
-        <footer className={entry.role === "user" ? s.CHAT_FOOT_MINE_TOUCH : s.CHAT_FOOT} data-tp-part="entry-head">
+      {(said.text !== "" || sent.length > 0) && (entry.role !== "user" || acts.remember || rewinds) && (
+        <footer
+          className={entry.role !== "user" ? s.CHAT_FOOT : rewinds ? s.CHAT_FOOT_MINE : s.CHAT_FOOT_MINE_TOUCH}
+          data-tp-part="entry-head"
+        >
           <CopyButton
             label={t("transcript.copy")}
             title={`${t("transcript.copy")} · ${timeOf(entry.at)}`}
@@ -191,6 +195,17 @@ export const EntryView = memo(function EntryView(props: {
               onClick={() => acts.remember?.(entry)}
             >
               <Icon name="bookmark" />
+            </Button>
+          )}
+          {rewinds && (
+            <Button
+              variant="icon"
+              aria-label={t("rewind.act")}
+              title={t("rewind.act")}
+              data-tp-part="entry-rewind"
+              onClick={() => acts.rewind?.(entry)}
+            >
+              <Icon name="history" />
             </Button>
           )}
         </footer>

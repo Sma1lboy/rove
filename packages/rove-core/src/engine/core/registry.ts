@@ -13,6 +13,7 @@ import { type VendorId, isBuiltinVendor } from "@sma1lboy/rove-core/types/vendor
 import type { EngineUsageLog } from "../../usage-stats/types.ts"
 import { ACP_PROTOCOL } from "../adapters/acp-local/adapter.ts"
 import { HEADLESS_MODES, type HeadlessEngine } from "../headless/live.ts"
+import type { ConversationCutter } from "../history/conversation-cut.ts"
 import { EMPTY_HISTORY } from "../history/history-readers.ts"
 import type { HistoryRange, HistoryWindow } from "../history/history-window.ts"
 import { type EngineHookAdapter, NoopHookAdapter } from "../hooks/hook-adapter-base.ts"
@@ -67,6 +68,7 @@ export interface EngineHistoryReader {
   transcriptPath(sessionId: string, worktree: string): Promise<string | null>
   transcriptFile?(sessionId: string, worktree: string, home: string): string
   latestTranscriptMtimeForWorktree(worktree: string): Promise<number>
+  cutter?(): Promise<ConversationCutter>
 }
 
 export interface EngineModel {

@@ -11,6 +11,7 @@ export type EntryActs = {
   copy: (entry: Entry) => void
   quote?: (entry: Entry) => void
   remember?: (entry: Entry) => void
+  rewind?: (entry: Entry) => void
   menu?: (e: MouseEvent, entry: Entry) => void
 }
 
@@ -19,8 +20,9 @@ export function useEntryActs(o: {
   remembers: boolean
   failed: ReadonlySet<string>
   declined: ReadonlySet<string>
+  rewind?: (entry: Entry) => void
 }): EntryActs {
-  const { draft, remembers, failed, declined } = o
+  const { draft, remembers, failed, declined, rewind } = o
   return useMemo(() => {
     const text = (entry: Entry) => entryCopyText(entry, failed, declined)
     const said = (entry: Entry) => text(entry).trim()
@@ -39,11 +41,12 @@ export function useEntryActs(o: {
         { label: t("transcript.copy"), run: () => copy(entry) },
         { label: t("chatbar.quote"), run: () => quote(entry) },
         { label: t("transcript.remember"), run: () => remember(entry) },
+        ...(rewind && entry.ref ? [{ label: t("rewind.act"), run: () => rewind(entry) }] : []),
       ]
       menu.set({ x: e.clientX, y: e.clientY, target: e.currentTarget as HTMLElement, items })
     }
-    return remembers ? { text, copy, quote, remember, menu: openMenu } : { text, copy, quote }
-  }, [draft, remembers, failed, declined])
+    return remembers ? { text, copy, quote, remember, rewind, menu: openMenu } : { text, copy, quote, rewind }
+  }, [draft, remembers, failed, declined, rewind])
 }
 
 type ToolState = {

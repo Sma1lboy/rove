@@ -51,6 +51,53 @@ describe("PromptQueue", () => {
     expect(queue.list()).toEqual([])
   })
 
+  it("a prompt set aside is never sent, survives a restart, and goes in again once brought back", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "rove-queue-aside-"))
+    const path = join(dir, "queue.json")
+    const pasted: string[] = []
+    let state: TaskActivityState = "running"
+    const open = () => {
+      const bus = new DaemonEventBus()
+      const deliver = async (item: QueuedPrompt) => {
+        pasted.push(item.text)
+        return null
+      }
+      const queue = new PromptQueue(
+        bus,
+        () => state,
+        deliver,
+        Date.now,
+        async () => {},
+        undefined,
+        path,
+      )
+      const to = (next: TaskActivityState) => {
+        state = next
+        bus.publish("engine-state", { taskId: "t", tabId: "tab-1", state, at: 0 })
+      }
+      return { queue, to }
+    }
+    const first = open()
+    first.queue.add({ taskId: "t", tabId: "tab-1", text: "mine" })
+    first.queue.add({ taskId: "t", tabId: "tab-1", text: "a notice", notice: true })
+    const [mine] = first.queue.setAside("t", "tab-1")
+
+    state = "running"
+    const second = open()
+    expect(second.queue.rows().map((row) => [row.text, row.waits])).toEqual([
+      ["mine", "aside"],
+      ["a notice", "turn"],
+    ])
+    second.to("running")
+    second.to("turn_complete")
+    await vi.waitFor(() => expect(pasted).toEqual(["a notice"]))
+    second.queue.bringBack([mine?.id ?? ""])
+    second.to("running")
+    second.to("turn_complete")
+    await vi.waitFor(() => expect(pasted).toEqual(["a notice", "mine"]))
+    rmSync(dir, { recursive: true, force: true })
+  })
+
   it("holds a prompt for a running tab until its turn ends, then pastes it once", async () => {
     const { queue, pasted, to } = harness("running")
     expect(queue.add({ taskId: "t", tabId: "tab-1", text: "next" })).toMatchObject({ queued: true, position: 1 })

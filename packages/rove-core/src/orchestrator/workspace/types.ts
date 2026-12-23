@@ -1,6 +1,9 @@
 import type {
   CheckpointRecord,
+  RewindPlan,
+  RewindRequest,
   RewindResult,
+  TakeCheckpointOpts,
   TakeCheckpointResult,
 } from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
 import type { WorkspaceBackendId, WorkspaceCapabilities } from "@sma1lboy/rove-daemon/workspace.ts"
@@ -33,9 +36,10 @@ export interface DisposeTarget {
 }
 
 export interface WorkspaceCheckpointer {
-  take(path: string, opts?: { tabId?: string }): Promise<TakeCheckpointResult>
+  take(path: string, opts?: TakeCheckpointOpts): Promise<TakeCheckpointResult>
   list(path: string): Promise<CheckpointRecord[]>
-  rewind(path: string, n: number): Promise<RewindResult>
+  rewind(path: string, req: RewindRequest): Promise<RewindResult>
+  plan?(path: string, req: RewindRequest): Promise<RewindPlan>
 }
 
 export interface WorkspaceBackend {

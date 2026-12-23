@@ -82,19 +82,19 @@ describe("workspace-owned checkpoints", { timeout: DURABLE_WRITE_TIMEOUT_MS }, (
   })
 
   it("follows the owner's backend capability, not its kind: cow-clone checkpoints, borrowed does not", async () => {
-    const make = (workspace: NonNullable<Task["workspace"]>) =>
+    const make = (workspace: NonNullable<Task["workspace"]>, worktreePath: string) =>
       store.create({
         repo,
         title: workspace.backend,
         branch: "feature",
-        worktreePath: wt,
+        worktreePath,
         status: "backlog",
         kind: "task",
         vendor: "claude",
         workspace,
       })
-    const clone = await make({ backend: "cow-clone" })
-    const borrowed = await make({ backend: "borrowed" })
+    const clone = await make({ backend: "cow-clone" }, wt)
+    const borrowed = await make({ backend: "borrowed" }, repo)
     expect(orch.canCheckpoint(clone.id)).toBe(true)
     expect(orch.canCheckpoint(borrowed.id)).toBe(false)
     await expect(orch.takeCheckpoint(borrowed.id)).rejects.toThrow(/^NOT_CHECKPOINTABLE:/)
@@ -142,5 +142,53 @@ describe("workspace-owned checkpoints", { timeout: DURABLE_WRITE_TIMEOUT_MS }, (
     expect(orch.checkpointScope(child.id).ownerId).toBe(String(child.id))
     await orch.rewindToCheckpoint(child.id, 1)
     expect(fs.readFileSync(path.join(wt, "a.txt"), "utf8")).toBe("a1\n")
+  })
+
+  it("when the owner is deleted, a folder session on the same worktree keeps the history and can still undo", async () => {
+    const owner = await row("owner")
+    const folder = (title: string) =>
+      store.create({ repo: wt, title, branch: "", worktreePath: wt, status: "backlog", kind: "dir", vendor: "claude" })
+    const second = await folder("folder session")
+    fs.writeFileSync(path.join(wt, "a.txt"), "a1\n")
+    await orch.takeCheckpoint(second.id)
+    fs.writeFileSync(path.join(wt, "a.txt"), "a2\n")
+    const { undo } = await orch.rewindToCheckpoint(second.id, 1)
+
+    await orch.deleteTask(owner.id)
+    expect(refsOf(String(owner.id))).toEqual([])
+    expect(orch.canCheckpoint(second.id)).toBe(true)
+    await orch.rewindToCheckpoint(second.id, { to: undo.n, undo: true })
+    expect(fs.readFileSync(path.join(wt, "a.txt"), "utf8")).toBe("a2\n")
+
+    const third = await folder("another")
+    await orch.deleteTask(second.id)
+    expect((await orch.listCheckpoints(third.id)).some((c) => c.n === undo.n)).toBe(true)
+    await orch.deleteTask(third.id)
+    expect(refsOf(String(third.id))).toEqual([])
+    expect(fs.existsSync(path.join(wt, "a.txt"))).toBe(true)
+  })
+
+  it("a folder session that saves and goes back while its owner is being deleted loses no undo point", async () => {
+    const owner = await row("owner")
+    const second = await store.create({
+      repo: wt,
+      title: "folder session",
+      branch: "",
+      worktreePath: wt,
+      status: "backlog",
+      kind: "dir",
+      vendor: "claude",
+    })
+    fs.writeFileSync(path.join(wt, "a.txt"), "a1\n")
+    await orch.takeCheckpoint(second.id)
+    fs.writeFileSync(path.join(wt, "a.txt"), "a2\n")
+    const going = orch.rewindToCheckpoint(second.id, 1)
+    const deleting = orch.deleteTask(owner.id)
+    const saving = orch.takeCheckpoint(second.id).catch(() => undefined)
+    const { undo } = await going
+    await Promise.all([deleting, saving])
+    await orch.takeCheckpoint(second.id)
+    await orch.rewindToCheckpoint(second.id, { to: undo.n, undo: true })
+    expect(fs.readFileSync(path.join(wt, "a.txt"), "utf8")).toBe("a2\n")
   })
 })

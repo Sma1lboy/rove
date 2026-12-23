@@ -368,12 +368,14 @@ ensure-worktree     --task-id(REQ)
 remove-worktree     --task-id(REQ) --force
 checkpoint-list     --task-id(REQ)
 checkpoint          --task-id(REQ)
-rewind              --task-id(REQ) --to(REQ) --force
 export-branch       --task-id(REQ)
 worktree-usage      --task-id --idle-days --merged
 worktree-reclaim    --idle-days --merged --dry-run
 discover-adoptable  --repo(REQ)
 adopt               --repo(REQ) --worktree(REQ) --branch --command --title
+rewind-preview      --task-id(REQ) --tab(REQ) --message --undo --include-hand
+rewind              --task-id(REQ) --tab --message --undo --to --only --include-hand
+                    --expect --force
 ```
 <!-- generated:end -->
 

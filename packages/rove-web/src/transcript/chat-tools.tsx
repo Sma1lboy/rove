@@ -15,6 +15,7 @@ import { composing } from "../terminal/composer/ime.ts"
 import { draftKey, getDraft, setDraft } from "../terminal/composer/term-drafts.ts"
 import { streamKey } from "../terminal/term-contract.ts"
 import { toast } from "../ui.ts"
+import { quoteOf } from "./attachments.tsx"
 import { ChatEngineChip } from "./chat-engine-chip.tsx"
 import {
   type PickerCommand,
@@ -27,6 +28,7 @@ import {
 import { ContextRingChip } from "./context/context-popover.tsx"
 import { type ModeWant, headlessLive, liveKey, modeName, modeVerdict, wantMode } from "./headless-live.ts"
 import { type Unsent, outbox, queueRead } from "./outbox.tsx"
+import { clearAside, isPlaced } from "./rewind/set-aside.ts"
 import { hasLiveScreen, screenFacts } from "./screen-chat.ts"
 import { parseNotice } from "./transcript-data.ts"
 import { useNoticeLabel } from "./transcript-parts.tsx"
@@ -51,7 +53,9 @@ const waitText = (item: QueueItem): string =>
         ? t("chatbar.queuedEngine")
         : item.waits === "unsure"
           ? t("chatbar.queuedUnsure")
-          : t("chatbar.queued")
+          : item.waits === "aside"
+            ? t("chatbar.queuedAside")
+            : t("chatbar.queued")
 
 export function useQueue(model: AppModel, taskId: string, tabId: string, status: TabStatus | undefined, asks: boolean) {
   const key = liveKey(taskId, tabId)
@@ -75,8 +79,10 @@ export function useQueue(model: AppModel, taskId: string, tabId: string, status:
       (reply) => {
         if (request !== revision.current) return
         setMissed(null)
+        const own = (reply.items ?? []).filter((item) => item.tabId === tabId)
+        for (const item of own) if (isPlaced(taskId, item)) clearAside(model, taskId, item.id)
         setQueue({
-          items: (reply.items ?? []).filter((item) => item.tabId === tabId),
+          items: own,
           accepted: seen.filter((item) => item.queueId),
         })
       },
@@ -113,7 +119,7 @@ export function useQueue(model: AppModel, taskId: string, tabId: string, status:
   const optimistic = held
     .filter((item) => !items.some((row) => row.id === item.queueId))
     .map((item) => ({ id: item.queueId ?? `pending-${item.id}`, tabId, text: item.text, pending: !item.queueId }))
-  return { items: [...items, ...optimistic], unread, cancel, refresh }
+  return { items: [...items.filter((item) => !isPlaced(taskId, item)), ...optimistic], unread, cancel, refresh }
 }
 
 const RELAYED = /^\s*\[rove /i
@@ -121,7 +127,9 @@ const RELAYED = /^\s*\[rove /i
 export async function reclaimQueued(model: AppModel, taskId: string, tabId: string): Promise<void> {
   const { items = [] } = await model.client.request<{ items?: readonly QueueItem[] }>("queue.list", { taskId })
   const box = draftKey(taskId, tabId)
-  const own = items.filter((item) => item.tabId === tabId && item.waits !== "unsure" && !RELAYED.test(item.text))
+  const own = items.filter(
+    (item) => item.tabId === tabId && item.waits !== "unsure" && item.waits !== "aside" && !RELAYED.test(item.text),
+  )
   for (const { id, text } of own.reverse()) {
     const reply = await model.client.request<{ cancelled?: boolean }>("queue.cancel", { id, taskId }).catch(() => null)
     if (reply?.cancelled) setDraft(box, [text, getDraft(box)].filter(Boolean).join("\n"))
@@ -145,7 +153,7 @@ export function QueueList(props: {
         </output>
       )}
       <QueueRows
-        items={props.items.map((item) => ({ ...item, text: from(item)?.summary ?? item.text }))}
+        items={props.items.map((item) => ({ ...item, text: from(item)?.summary ?? quoteOf(item) }))}
         tag={(item) => {
           const notice = from(item)
           if (item.waits !== "unsure") return notice ? label(notice) : waitText(item)

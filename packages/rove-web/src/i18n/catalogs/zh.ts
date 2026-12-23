@@ -20,6 +20,7 @@ import { zh as artifact } from "../artifact.ts"
 import { zh as bots } from "../bots.ts"
 import { zh as browserImport } from "../browser-import.ts"
 import { zh as chat } from "../chat.ts"
+import { zh as rewind } from "../chat/rewind.ts"
 import { zh as compare } from "../compare.ts"
 import { zh as context } from "../context.ts"
 import { zh as dialogs } from "../dialogs.ts"
@@ -57,6 +58,7 @@ export const zh: WebCatalog = Object.assign(
   docs,
   rich,
   land,
+  rewind,
   unsaved,
   prompts,
   runLog,

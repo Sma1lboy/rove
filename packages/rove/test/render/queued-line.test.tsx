@@ -114,6 +114,17 @@ test("one that may have arrived can only be cleared, and Rove's own notice is on
   expect(shown).not.toContain("Edit")
 })
 
+test("what a rewind took out of the queue is counted apart and can be cleared", async () => {
+  const { queue, calls } = fake([item(1, "aside")])
+  const line = await mount(queue, status("idle", "a"))
+  expect(await waitForFrameText(line.frame, "1 not sent")).not.toContain("queued")
+  await click(line, "[Show]")
+  await waitForFrameText(line.frame, "message 1")
+  await click(line, "Clear")
+  await until(() => calls.length === 1)
+  expect(calls).toEqual(["cancel q-1"])
+})
+
 test("a queue that cannot be read says so, and comes back by itself", async () => {
   const { queue, state } = fake([item(1, "turn")])
   state.down = true

@@ -9,10 +9,10 @@ import {
   deleteTaskCheckpoints,
   listCheckpoints,
   pruneCheckpoints,
-  removeStaleTempIndexes,
   takeCheckpoint,
 } from "@sma1lboy/rove-core/orchestrator/worktree/checkpoint.ts"
 import { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
+import { removeStaleTempIndexes } from "@sma1lboy/rove-core/orchestrator/worktree/rewind/temp-index.ts"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 
 let tmpRoot: string
@@ -82,7 +82,7 @@ test("a checkpoint holds modified, added, deleted and untracked files, never ign
   expect(filesIn(1)).toEqual([".gitignore", "a.txt", "src/untracked.txt", "staged-new.txt"].sort())
   expect(git(repo, "rev-parse", `refs/rove/checkpoints/${TASK}/1^`).trim()).toBe(headBefore.trim())
   expect(git(repo, "log", "-1", "--format=%s", `refs/rove/checkpoints/${TASK}/1`).trim()).toMatch(
-    /^rove checkpoint 1 tab-2 \d{4}-\d\d-\d\dT[\d:.]+Z$/,
+    /^rove checkpoint 1 tab-2 notes=[0-9a-f]+ \d{4}-\d\d-\d\dT[\d:.]+Z$/,
   )
   expect(git(wt, "rev-parse", "HEAD")).toBe(headBefore)
   expect(git(wt, "status", "--porcelain")).toBe(statusBefore)
@@ -132,7 +132,7 @@ test("rewind makes the tree equal the target — deleting later files, restoring
   expect(git(wt, "rev-parse", "--abbrev-ref", "HEAD")).toBe(branchBefore)
   expect(git(wt, "diff", "--cached", "--name-only")).toBe("")
   expect((await mgr().takeCheckpoint(wt, TASK)).checkpoint.tree).toBe(res.target.tree)
-  expect(res.undo.n).toBe(2)
+  expect(res.undo).toMatchObject({ n: 3, kind: "undo" })
 })
 
 test("rewind checkpoints uncheckpointed work first, so a rewind of the rewind restores it", async () => {
@@ -149,7 +149,7 @@ test("rewind checkpoints uncheckpointed work first, so a rewind of the rewind re
   const back = await mgr().rewindToCheckpoint(wt, TASK, rewound.undo.n)
   expect(read("a.txt")).toBe("a-unsaved\n")
   expect(read("scratch.txt")).toBe("unsaved\n")
-  expect(back.undo.n).toBe(3)
+  expect(back.undo.n).toBe(4)
   expect(back.undo.tree).toBe(rewound.target.tree)
   expect(read("b.txt")).toBe("b0\n")
 })

@@ -1,5 +1,3 @@
-import { createMorph } from "morphicons/dom"
-import { useLayoutEffect, useRef } from "react"
 import {
   IconAdjustmentsHorizontal,
   IconAlertTriangle,
@@ -74,6 +72,7 @@ import {
   IconHammer,
   IconHandStop,
   IconHeartFilled,
+  IconHistory,
   IconInbox,
   IconInfoCircle,
   IconItalic,
@@ -138,6 +137,8 @@ import {
   IconWorld,
   IconX,
 } from "@tabler/icons-react"
+import { createMorph } from "morphicons/dom"
+import { useLayoutEffect, useRef } from "react"
 
 const ICONS = {
   add: IconPlus,
@@ -238,6 +239,7 @@ const ICONS = {
   microphone: IconMicrophone,
   minus: IconMinus,
   "mood-smile": IconMoodSmile,
+  history: IconHistory,
   more: IconDots,
   palette: IconPalette,
   paperclip: IconPaperclip,

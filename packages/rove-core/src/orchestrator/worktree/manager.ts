@@ -3,7 +3,10 @@ import { type ExecHost, LocalExecHost } from "@sma1lboy/rove-core/exec/exec-host
 import { READ_ONLY_GIT_ENV } from "@sma1lboy/rove-core/lib/node/process/git-env.ts"
 import type {
   CheckpointRecord,
+  RewindPlan,
+  RewindRequest,
   RewindResult,
+  TakeCheckpointOpts,
   TakeCheckpointResult,
 } from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
 import { DEFAULT_CLONE_DIRS } from "../../state/repos/worktree-clone.ts"
@@ -15,7 +18,6 @@ import {
   deleteTaskCheckpoints,
   listCheckpoints,
   moveTaskCheckpoints,
-  rewindTo,
   takeCheckpoint,
 } from "./checkpoint.ts"
 import { type CloneIgnoredDeps, cloneIgnoredDirs, defaultCloneDeps, regenerableDirNames } from "./clone-ignored.ts"
@@ -42,6 +44,7 @@ import { type RemoveOpts, removeWorktree } from "./manager-remove.ts"
 import { canonicalize, remoteWorktreePathFor, requireAbsolute, worktreePathFor } from "./paths.ts"
 import { WorktreePool } from "./pool.ts"
 import { resolveWorktreeStart } from "./resolve-start.ts"
+import { planRewind, rewind } from "./rewind/rewind.ts"
 import {
   type IgnoredWorkProbe,
   MAX_IGNORED_ENTRY_KB,
@@ -305,11 +308,7 @@ export class GitWorktreeManager implements WorktreeManager {
     return { runGit: (exec, args, opts) => this.runGit(exec, args, opts) }
   }
 
-  takeCheckpoint(
-    worktreePath: string,
-    taskId: string,
-    opts?: { readonly tabId?: string },
-  ): Promise<TakeCheckpointResult> {
+  takeCheckpoint(worktreePath: string, taskId: string, opts?: TakeCheckpointOpts): Promise<TakeCheckpointResult> {
     return takeCheckpoint(this.checkpointDeps(), this.execAt(worktreePath), worktreePath, taskId, opts)
   }
 
@@ -317,8 +316,13 @@ export class GitWorktreeManager implements WorktreeManager {
     return listCheckpoints(this.checkpointDeps(), this.execAt(worktreePath), worktreePath, taskId)
   }
 
-  rewindToCheckpoint(worktreePath: string, taskId: string, n: number): Promise<RewindResult> {
-    return rewindTo(this.checkpointDeps(), this.execAt(worktreePath), worktreePath, taskId, n)
+  planRewind(worktreePath: string, taskId: string, req: RewindRequest): Promise<RewindPlan> {
+    return planRewind(this.checkpointDeps(), this.execAt(worktreePath), worktreePath, taskId, req)
+  }
+
+  rewindToCheckpoint(worktreePath: string, taskId: string, req: number | RewindRequest): Promise<RewindResult> {
+    const request = typeof req === "number" ? { to: req } : req
+    return rewind(this.checkpointDeps(), this.execAt(worktreePath), worktreePath, taskId, request)
   }
 
   async deleteTaskCheckpoints(repo: string, taskId: string): Promise<number> {

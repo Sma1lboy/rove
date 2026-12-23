@@ -3,6 +3,7 @@ import { deriveTitleFromSessionId } from "@/monitor/auto-title"
 import { protocolSpec } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { engineSessionIdFromTitle } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/history/task-transcript.ts"
+import { leftSessions } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import {
   type EngineTab,
   type TabsState,
@@ -16,7 +17,11 @@ import { useEffect, useState } from "react"
 const NAMING_POLL_MS = 5000
 
 function claimedIds(io: TabLifecycleIO): Set<string> {
-  return new Set(io.stateRef.current.tabs.flatMap((t) => (t.kind === "engine" && t.sessionId ? [t.sessionId] : [])))
+  return new Set(
+    io.stateRef.current.tabs.flatMap((t) =>
+      t.kind === "engine" ? [...(t.sessionId ? [t.sessionId] : []), ...leftSessions(t)] : [],
+    ),
+  )
 }
 
 export interface TabLifecycleIO {

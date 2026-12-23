@@ -41,7 +41,7 @@ export interface EngineHookAdapter {
     payload: Record<string, unknown>,
   ): EngineActivityDetail | undefined
   sessionFromPayload(payload: Record<string, unknown>): EngineSessionRef | undefined
-  isUnattendedSession?(env: NodeJS.ProcessEnv): boolean
+  isUnattendedSession?(env: NodeJS.ProcessEnv, payload?: Record<string, unknown>): boolean
   turnContext?(text: string): string
   installActivityHooks(
     settingsFilePath: string,

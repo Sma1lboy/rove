@@ -14,6 +14,7 @@ import { getSavedRepos } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import type { WireSplitNode } from "@sma1lboy/rove-core/tabs/split-wire.ts"
 import type { TaskTabRow } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
+import { isReopening } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import { conversationTitle } from "@sma1lboy/rove-core/tabs/terminal-tab-split.ts"
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import type { EngineStartFailure } from "@sma1lboy/rove-core/types/start-failure.ts"
@@ -94,6 +95,7 @@ export interface RoveOps {
   reviveTab(taskId: string, tabId: string, restartExited?: boolean): Promise<{ revived: boolean; resumed: boolean }>
   worktreeOf(taskId: string): Promise<string>
   viewedSession(taskId: string, tabId: string): { taskId: string; tabId: string; cwd: string } | null
+  reopening?(taskId: string, tabId: string): boolean
   machineOf?(taskId: string): string | undefined
   diffFiles(taskId: string, fresh?: boolean): Promise<{ base: string | null; files: readonly DiffFileRow[] }>
   diffFile(
@@ -142,6 +144,7 @@ export function tabRows(
     ...(t.exit ? { exit: { code: t.exit.code, signal: t.exit.signal, ...exitFailure(t, taskVendor) } } : {}),
     ...(t.split ? { split: { activeLeafId: t.split.activeLeafId, root: splitView(t.split.root, nameOf) } } : {}),
     ...(t.viewOf ? { viewOf: t.viewOf } : {}),
+    ...(t.rewinds ? { rewinds: t.rewinds } : {}),
     ...(statuses?.[t.id] ? { status: statuses[t.id] } : {}),
   }))
 }
@@ -261,11 +264,15 @@ async function readTabsBatch(
   return out
 }
 
-function readViewedSession(taskId: string, tabId: string, readState?: () => Record<string, unknown>) {
+function savedTab(taskId: string, tabId: string, readState?: () => Record<string, unknown>) {
   const snapshot = (readState ? readState() : loadStateFile())[terminalTabsKey(taskId)] as
     | { tabs?: TerminalTab[] }
     | undefined
-  const tab = snapshot?.tabs?.find((t) => t.id === tabId)
+  return snapshot?.tabs?.find((t) => t.id === tabId)
+}
+
+function readViewedSession(taskId: string, tabId: string, readState?: () => Record<string, unknown>) {
+  const tab = savedTab(taskId, tabId, readState)
   return tab?.kind === "engine" && tab.ptyTask
     ? { taskId: tab.ptyTask.id, tabId: tab.ptyTask.tabId ?? "tab-1", cwd: tab.ptyTask.worktree }
     : null
@@ -427,6 +434,10 @@ export function createRoveOps(
 
     worktreeOf,
     viewedSession: (taskId, tabId) => readViewedSession(taskId, tabId, signals?.readState),
+    reopening: (taskId, tabId) => {
+      const tab = savedTab(taskId, tabId, signals?.readState)
+      return tab !== undefined && isReopening(tab)
+    },
     machineOf: (taskId) => api.machineOf?.(taskId),
     ...diff,
 

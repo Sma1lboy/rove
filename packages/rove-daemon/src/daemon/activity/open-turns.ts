@@ -47,12 +47,21 @@ export function judgeTurn(turn: OpenTurn, session: TurnSession | undefined, host
   return turn.hostPid === hostPid ? "close" : "restart"
 }
 
+export interface TurnEdge {
+  readonly kind: "start" | "end"
+  readonly taskId: string
+  readonly tabId: string
+  readonly at: number
+  readonly running: readonly OpenTurn[]
+}
+
 export interface OpenTurnsDeps {
   readonly path: string
   readonly hostPid: () => Promise<number | null>
   readonly hostGone: () => Promise<boolean>
   readonly resumable: (taskId: string, tabId: string) => boolean
   readonly onInterrupted: (taskId: string, tabId: string, cut: TurnInterruption, at: number) => Promise<void>
+  readonly onTurn?: (edge: TurnEdge) => void
   readonly drain?: () => Promise<void>
   readonly ownerOf?: (taskId: string, tabId: string) => string
   readonly now?: () => number
@@ -62,7 +71,7 @@ export interface OpenTurnsDeps {
 const SEEN_EVERY_MS = 60_000
 const ABSENT_MS = 5_000
 
-const keyOf = (taskId: string, tabId: string) => `${taskId}::${tabId}`
+export const tabKey = (taskId: string, tabId: string) => `${taskId}::${tabId}`
 
 function readTurn(value: unknown): OpenTurn | null {
   const t = value as Partial<OpenTurn> | null
@@ -92,7 +101,7 @@ export class OpenTurns {
     try {
       const { turns } = JSON.parse(await readFile(this.deps.path, "utf8")) as { turns?: unknown }
       for (const turn of (Array.isArray(turns) ? turns : []).map(readTurn))
-        if (turn) this.turns.set(keyOf(turn.taskId, turn.tabId), turn)
+        if (turn) this.turns.set(tabKey(turn.taskId, turn.tabId), turn)
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== "ENOENT") logDaemonError("open-turns-load", err)
     }
@@ -103,28 +112,36 @@ export class OpenTurns {
   }
 
   async report(taskId: string, tabId: string, kind: EngineActivityKind, at = this.now()): Promise<void> {
-    const key = keyOf(taskId, tabId)
+    const key = tabKey(taskId, tabId)
     if (at < Math.max(this.turns.get(key)?.startedAt ?? 0, this.endedAt.get(key) ?? 0)) return
     if (kind === "turn-start") {
       const turn = { taskId, tabId, startedAt: at }
+      if (!this.turns.has(key)) this.deps.onTurn?.({ kind: "start", taskId, tabId, at, running: this.list() })
       this.turns.set(key, turn)
       const hostPid = await this.deps.hostPid()
       if (hostPid && this.turns.get(key) === turn) this.turns.set(key, { ...turn, hostPid })
       await this.save()
     } else if (kind === "turn-complete" || kind === "turn-failed" || kind === "turn-interrupted") {
       this.endedAt.set(key, at)
-      await this.close(taskId, tabId)
+      await this.close(taskId, tabId, at)
     }
   }
 
-  async close(taskId: string, tabId: string): Promise<void> {
-    this.absentSince.delete(keyOf(taskId, tabId))
-    if (this.turns.delete(keyOf(taskId, tabId))) await this.save()
+  isOpen(taskId: string, tabId: string): boolean {
+    return this.turns.has(tabKey(taskId, tabId))
+  }
+
+  async close(taskId: string, tabId: string, at = this.now()): Promise<void> {
+    this.absentSince.delete(tabKey(taskId, tabId))
+    const running = this.list()
+    if (!this.turns.delete(tabKey(taskId, tabId))) return
+    this.deps.onTurn?.({ kind: "end", taskId, tabId, at, running })
+    await this.save()
   }
 
   async closeTask(taskId: string): Promise<void> {
     const mine = this.list().filter((turn) => turn.taskId === taskId)
-    for (const turn of mine) this.turns.delete(keyOf(turn.taskId, turn.tabId))
+    for (const turn of mine) this.turns.delete(tabKey(turn.taskId, turn.tabId))
     if (mine.length > 0) await this.save()
   }
 
@@ -135,7 +152,7 @@ export class OpenTurns {
     at: number,
   ): Promise<void> {
     await this.deps.drain?.()
-    const turn = this.turns.get(keyOf(taskId, tabId))
+    const turn = this.turns.get(tabKey(taskId, tabId))
     if (!turn || turn.startedAt > at) return
     await this.settle(turn, exitedByUser(exit) ? "close" : "engine_exit", at, at)
   }
@@ -151,7 +168,7 @@ export class OpenTurns {
       const byKey = new Map(
         sessions.map((s) => {
           const [taskId = "", tabId = ""] = s.key.split("::")
-          return [keyOf(this.deps.ownerOf?.(taskId, tabId) ?? taskId, s.key.slice(taskId.length + 2)), s]
+          return [tabKey(this.deps.ownerOf?.(taskId, tabId) ?? taskId, s.key.slice(taskId.length + 2)), s]
         }),
       )
       const stampAll = this.list().some((turn) => askedAt - (turn.seenAt ?? turn.startedAt) >= SEEN_EVERY_MS)
@@ -197,7 +214,7 @@ export class OpenTurns {
       logDaemonInfo("open-turns", `${taskId}/${tabId} was cut off mid-turn (${verdict})`)
       await this.deps.onInterrupted(taskId, tabId, { reason: verdict, startedAt, stoppedAt }, at)
     }
-    if (this.turns.get(keyOf(taskId, tabId)) !== turn) return
+    if (this.turns.get(tabKey(taskId, tabId)) !== turn) return
     await this.close(taskId, tabId)
   }
 

@@ -24,6 +24,7 @@ export const ACTIVITY_STATES_DOC =
   "`.activity.state` is one of: `idle` (at rest), `running` (a turn is in progress), `turn_complete` (a turn finished — also at rest; treat it like idle when deciding whether the engine is free), `permission_needed` (blocked on an approval prompt), `rate_limited` (clears on its own), `error` (the last turn failed; `.activity.detail.note` carries the engine's text, and `.activity.source: \"screen\"` means it was read off the engine's own screen because the engine reported nothing), `dead` (the engine process exited; the tab's exit record says how)."
 
 const AT_REST = new Set(["idle", "turn_complete"])
+export const ENGINE_BUSY = new Set(["running", "permission_needed"])
 
 export async function readActivityRegistry(daemon: DaemonRpc): Promise<ActivityRegistry | null> {
   try {

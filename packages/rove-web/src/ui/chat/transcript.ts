@@ -57,6 +57,8 @@ export const chatSaidClass = (role: string, fresh: boolean): string =>
 export const CHAT_FOOT =
   "absolute left-0 -bottom-5.5 z-1 flex opacity-0 group-hover/entry:opacity-100 focus-within:opacity-100 touch:static touch:mt-0.5 touch:-ml-3 touch:opacity-100"
 export const CHAT_FOOT_MINE_TOUCH = "hidden touch:mt-0.5 touch:-mr-3 touch:flex"
+export const CHAT_FOOT_MINE =
+  "absolute right-0 -bottom-5.5 z-1 flex opacity-0 group-hover/entry:opacity-100 focus-within:opacity-100 touch:static touch:mt-0.5 touch:-mr-3 touch:opacity-100"
 export const CHAT_FOOT_ACTION_TOUCH = "hidden touch:grid"
 
 export const CHAT_ROW_DOTS = "inline-flex items-center gap-0.5 text-primary"

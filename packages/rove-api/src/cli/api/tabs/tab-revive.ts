@@ -19,7 +19,9 @@ import {
   markCliTabSession,
   readDaemonTabs,
   seedCanonicalTab,
+  whenReopened,
 } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
+import { leftSessions } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import { shellIdentityInput } from "@sma1lboy/rove-core/tabs/terminal-tab-spawn.ts"
 import type { CommandTab, EngineTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { readPersistedTerminalDefaultColors } from "@sma1lboy/rove-core/theme/terminal-colors.ts"
@@ -86,12 +88,16 @@ async function withDiscoveredSession(
     if (task.connector === "bot") return row
     if (reader.matchSession) {
       const sessionId = await taskSessionId(reader, worktree, task, row.id)
-      return sessionId ? { ...row, sessionId, spawned: true } : row
+      return sessionId && !leftSessions(row).includes(sessionId) ? { ...row, sessionId, spawned: true } : row
     }
     const tasks = await taskRows(client, ["id", "worktreePath"])
     if (tasks.some((task) => task.id !== target.id && task.worktreePath === worktree)) return row
     const tabs = (await readDaemonTabs(client, target.id))?.tabs ?? []
-    const claimed = new Set(tabs.flatMap((tab) => (tab.kind === "engine" && tab.sessionId ? [tab.sessionId] : [])))
+    const claimed = new Set(
+      tabs.flatMap((tab) =>
+        tab.kind === "engine" ? [...(tab.sessionId ? [tab.sessionId] : []), ...leftSessions(tab)] : [],
+      ),
+    )
     const ids = await protocolEntry(vendor).history.listSessionIdsForWorktree(worktree)
     const sessionId = pickUnclaimedSessionId(ids, claimed)
     return sessionId ? { ...row, sessionId, spawned: true } : row
@@ -162,8 +168,9 @@ export async function reviveTab(
   target: PromptTarget,
   tabId: string,
   worktree: string,
-  opts: { readonly replaceExited?: boolean; readonly awaitEngine?: boolean } = {},
+  opts: { readonly replaceExited?: boolean; readonly awaitEngine?: boolean; readonly reopening?: true } = {},
 ): Promise<RevivedTab> {
+  const waited = !opts.reopening && (await whenReopened(client, target.id, tabId))
   const host = await ensureHostFor(
     target.id,
     "no PTY host to run the tab in — nothing was started; check `rove daemon status`, then retry",
@@ -172,7 +179,7 @@ export async function reviveTab(
   try {
     const { sessions = [] } = await host.rpc.request<{ sessions?: PtySessionInfo[] }>("pty.list", {})
     const listed = sessions.find((s) => s.key === key)
-    if (listed?.alive && !opts.replaceExited) return NO_OP
+    if (listed?.alive && (waited || !opts.replaceExited)) return NO_OP
     const tabs = (await readDaemonTabs(client, target.id))?.tabs ?? []
     let row = tabs.find((t) => t.id === tabId)
     if (!row && tabId === "tab-1" && (listed || tabs.length === 0)) row = await seedCanonicalTab(client, target.id)

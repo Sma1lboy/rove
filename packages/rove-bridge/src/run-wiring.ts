@@ -1,4 +1,3 @@
-import { readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { executeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { REMOTE_CALLER } from "@sma1lboy/rove-api/cli/api/verbs/types.ts"
@@ -41,6 +40,7 @@ import { NoticeFeed } from "./feeds/notices.ts"
 import { PanelFeed } from "./feeds/panels.ts"
 import { PromptFeed } from "./feeds/prompts.ts"
 import { type FarStatus, RowStatusFeed } from "./feeds/row-status.ts"
+import { createStateReader } from "./feeds/state-reader.ts"
 import { TabFeed } from "./feeds/tab-feed.ts"
 import { createBridgeTranscriptFeed } from "./feeds/transcript-feed.ts"
 import { usageStore } from "./feeds/usage-store.ts"
@@ -95,30 +95,6 @@ export interface BridgeRuntime {
   readonly dispatches: DispatchFeed
   readonly statePath: string
   readonly readState: () => Record<string, unknown>
-}
-
-function createStateReader(statePath: string): () => Record<string, unknown> {
-  let stateCache: { mtimeMs: number; size: number; ctimeMs: number; value: Record<string, unknown> } | null = null
-  return (): Record<string, unknown> => {
-    try {
-      const info = statSync(statePath, { throwIfNoEntry: false })
-      if (!info) return {}
-      if (
-        stateCache &&
-        stateCache.mtimeMs === info.mtimeMs &&
-        stateCache.size === info.size &&
-        stateCache.ctimeMs === info.ctimeMs
-      ) {
-        return stateCache.value
-      }
-      const raw: unknown = JSON.parse(readFileSync(statePath, "utf8"))
-      const value = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {}
-      stateCache = { mtimeMs: info.mtimeMs, size: info.size, ctimeMs: info.ctimeMs, value }
-      return value
-    } catch {
-      return {}
-    }
-  }
 }
 
 async function connectStatusClient(daemonSocket: string, far: FarStatus) {
@@ -280,7 +256,8 @@ export async function connectBridgeRuntime(bridgeDir: string): Promise<BridgeRun
   )
   const tabs = new TabFeed(readState)
   tabs.followRemote(hub.liveSignal())
-  statusClient.onChannel("tabs.changed", () => {
+  statusClient.onChannel("tabs.changed", (ev) => {
+    transcripts.poke(ev.taskId)
     tabs.check()
     feed.poke()
   })
