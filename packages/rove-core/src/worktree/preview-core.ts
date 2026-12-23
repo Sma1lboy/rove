@@ -3,8 +3,17 @@ import { execHostForWorktreePath } from "../exec/resolve.ts"
 import { t } from "../i18n"
 import { type PatchNote, patchPath, readStub, stubLine, stubPatch } from "../lib/pure/diff-patch"
 import { parseNumstatRows, unquoteGitPath } from "../lib/pure/git-parsers"
-import { type WorktreeContentDeps, readWorktreeFile, runWorktreeGit, worktreeFileSize } from "./content"
+import {
+  type WorktreeContentDeps,
+  type WorktreeGitResult,
+  readWorktreeFile,
+  runWorktreeGit,
+  worktreeFilePath,
+  worktreeFileSize,
+  worktreeFileSizes,
+} from "./content"
 import { filePath } from "./folder.ts"
+import { COUNTED_FILE_MAX } from "./git-status.ts"
 
 export function filetypeOf(relPath: string, firstLine?: string): string | undefined {
   const leaf = relPath.slice(relPath.lastIndexOf("/") + 1)
@@ -177,7 +186,15 @@ async function pairRename(
     const neu = fields[i + 2]
     i += 2
     if (orig == null || neu !== relPath) continue
-    const paired = await runWorktreeGit(worktree, ["--literal-pathspecs", "diff", spec, "--", relPath, orig])
+    const paired = await runWorktreeGit(worktree, [
+      ...SHOWN_BIG_FILE,
+      "--literal-pathspecs",
+      "diff",
+      spec,
+      "--",
+      relPath,
+      orig,
+    ])
     if (paired.status !== 0 || paired.stdout.trim().length === 0) return null
     return { text: paired.stdout, origPath: orig }
   }
@@ -187,6 +204,8 @@ async function pairRename(
 const UNTRACKED_DIFF_LIMIT = 200
 const UNTRACKED_SPAWNS = 8
 const COMBINED_BIG_FILE = ["-c", "core.bigFileThreshold=512k"]
+const SHOWN_FILE_MAX_MB = 64
+const SHOWN_BIG_FILE = ["-c", `core.bigFileThreshold=${SHOWN_FILE_MAX_MB}m`]
 const UNTRACKED_TEXT_BUDGET = 1024 * 1024
 
 function headerOnly(patch: string): string {
@@ -199,11 +218,11 @@ function headerOnly(patch: string): string {
 
 const BINARY_LINE = /^Binary files .*$/m
 
-type DiffArgs = (...extra: string[]) => string[]
+export type DiffArgs = (...extra: string[]) => string[]
 
 async function nameLargeText(worktree: string, diffArgs: DiffArgs, text: string): Promise<string> {
   if (!BINARY_LINE.test(text)) return text
-  const res = await runWorktreeGit(worktree, diffArgs("--numstat", "-z"))
+  const res = await runWorktreeGit(worktree, [...SHOWN_BIG_FILE, ...diffArgs("--numstat", "-z")])
   const counts = new Map(parseNumstatRows(res.stdout).map((row) => [row.path, row]))
   let path: string | null = null
   let inHunk = false
@@ -219,6 +238,13 @@ async function nameLargeText(worktree: string, diffArgs: DiffArgs, text: string)
       return added == null || deleted == null ? line : stubLine({ kind: "large", added, deleted })
     })
     .join("\n")
+}
+
+export async function runDiff(worktree: string, relPath: string, diffArgs: DiffArgs): Promise<WorktreeGitResult> {
+  const combined = isCombinedPathspec(relPath)
+  const res = await runWorktreeGit(worktree, [...(combined ? COMBINED_BIG_FILE : SHOWN_BIG_FILE), ...diffArgs()])
+  if (!combined || res.status !== 0) return res
+  return { ...res, stdout: await nameLargeText(worktree, diffArgs, res.stdout) }
 }
 
 const repoStub = (path: string): string | null =>
@@ -238,15 +264,16 @@ async function untrackedAdditions(worktree: string, relPath: string): Promise<st
   const all = listed.stdout.split("\0").filter(Boolean)
   const files = all.slice(0, UNTRACKED_DIFF_LIMIT)
   const rest = all.slice(UNTRACKED_DIFF_LIMIT)
+  const sizes = await worktreeFileSizes(worktree, files)
   const patches: string[] = new Array(files.length).fill("")
   let next = 0
   const worker = async () => {
     while (next < files.length) {
       const i = next++
       const file = files[i] as string
-      const repo = repoStub(file)
-      if (repo) {
-        patches[i] = repo
+      const stub = repoStub(file) ?? ((sizes[i] ?? 0) > COUNTED_FILE_MAX ? stubPatch(file, { kind: "unlisted" }) : null)
+      if (stub) {
+        patches[i] = stub
         continue
       }
       const diffArgs: DiffArgs = (...extra) => ["diff", ...extra, "--no-index", "--", "/dev/null", file]
@@ -303,7 +330,7 @@ export async function loadPreviewData(
     "--",
     relPath,
   ]
-  const run = () => runWorktreeGit(worktree, [...(combined ? COMBINED_BIG_FILE : []), ...diffArgs()])
+  const run = () => runDiff(worktree, relPath, diffArgs)
   let res = await run()
   if (res.status !== 0 && !range && (await isUnborn(worktree))) {
     spec = (await runWorktreeGit(worktree, ["hash-object", "-t", "tree", "/dev/null"])).stdout.trim()
@@ -314,7 +341,6 @@ export async function loadPreviewData(
     return { kind: "error", message: stderr || `git diff ${spec} exited with code ${res.status ?? -1}` }
   }
   let diff = res.status === 0 ? res.stdout : ""
-  if (combined) diff = await nameLargeText(worktree, diffArgs, diff)
   if ((!range || range.working) && combined) diff += await untrackedAdditions(worktree, relPath)
   let origPath: string | undefined
   if (diff.trim().length > 0) {
@@ -348,12 +374,19 @@ export async function loadFileContent(
   if (isImagePath(relPath)) {
     return { kind: "binary", image: true, sizeBytes: await worktreeFileSize(worktree, relPath, deps) }
   }
+  const sizeBytes = await worktreeFileSize(worktree, relPath, deps)
+  if ((sizeBytes ?? 0) > SHOWN_FILE_MAX_MB * 1024 * 1024) {
+    const exec = (deps.execForPath ?? execHostForWorktreePath)(worktree)
+    const head = await exec.run(["head", "-c", "8192", worktreeFilePath(worktree, relPath) ?? ""])
+    if (looksBinaryText(head.stdout)) return { kind: "binary", image: false, sizeBytes }
+    return { kind: "error", message: t("ops.preview.tooLarge", { path: relPath, max: SHOWN_FILE_MAX_MB }) }
+  }
   const text = await readWorktreeFile(worktree, relPath, deps)
   if (text === null && (relPath.endsWith("/") || (await isSeparateRepo(worktree, relPath, deps))))
     return { kind: "patch-note", note: { kind: "repo" }, sizeBytes: null }
   if (text === null) return { kind: "error", message: t("ops.preview.readFailed", { path: relPath }) }
   if (looksBinaryText(text)) {
-    return { kind: "binary", image: false, sizeBytes: await worktreeFileSize(worktree, relPath, deps) }
+    return { kind: "binary", image: false, sizeBytes }
   }
   return { kind: "code", text }
 }

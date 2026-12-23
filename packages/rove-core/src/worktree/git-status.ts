@@ -2,7 +2,7 @@ import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { execHostForWorktreePath } from "../exec/resolve.ts"
 import { parseNumstatRows, parsePorcelainRows, unquoteGitPath } from "../lib/pure/git-parsers"
-import { readLocalWorktreeHead, readWorktreeFile, runWorktreeGit } from "./content.ts"
+import { readLocalWorktreeHead, readWorktreeFile, runWorktreeGit, worktreeFileSizes } from "./content.ts"
 
 export type GitScope = "working" | "branch"
 
@@ -109,17 +109,7 @@ export async function statusFiles(worktreePath: string, signal?: AbortSignal): P
     if (e.children) untracked.push(...e.children)
     else if (e.added == null && !e.path.endsWith("/")) untracked.push(e)
   }
-  if (untracked.length > 0) {
-    await Promise.all(
-      untracked.map(async (e) => {
-        const added = await countAddedLines(worktreePath, e.path, signal)
-        if (added != null) {
-          e.added = added
-          e.deleted = 0
-        }
-      }),
-    )
-  }
+  await countUntracked(worktreePath, untracked, signal)
   for (const e of merged) {
     if (!e.children) continue
     let sum = 0
@@ -254,6 +244,44 @@ export function parseNameStatus(raw: string): { status: FileStatus; path: string
     if (status) out.push({ status, path })
   }
   return out
+}
+
+export const COUNTED_FILE_MAX = 8 * 1024 * 1024
+const COUNTED_AT_ONCE_MAX = 32 * 1024 * 1024
+const COUNTED_FILES_AT_ONCE = 32
+
+async function countUntracked(
+  worktreePath: string,
+  entries: readonly StatusEntry[],
+  signal?: AbortSignal,
+): Promise<void> {
+  if (entries.length === 0) return
+  const sizes = await worktreeFileSizes(
+    worktreePath,
+    entries.map((e) => e.path),
+  )
+  let batch: StatusEntry[] = []
+  let bytes = 0
+  const flush = async () => {
+    await Promise.all(
+      batch.map(async (e) => {
+        const added = await countAddedLines(worktreePath, e.path, signal)
+        if (added == null) return
+        e.added = added
+        e.deleted = 0
+      }),
+    )
+    batch = []
+    bytes = 0
+  }
+  for (const [i, entry] of entries.entries()) {
+    const size = sizes[i]
+    if (size == null || size > COUNTED_FILE_MAX) continue
+    if (batch.length === COUNTED_FILES_AT_ONCE || bytes + size > COUNTED_AT_ONCE_MAX) await flush()
+    batch.push(entry)
+    bytes += size
+  }
+  await flush()
 }
 
 async function countAddedLines(worktreePath: string, relPath: string, signal?: AbortSignal): Promise<number | null> {

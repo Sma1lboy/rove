@@ -11,6 +11,7 @@ import {
   type SearchOptions,
   mergeSearchFiles,
 } from "../lib/pure/files/text-search-result.ts"
+import { unsearchedFiles } from "./content.ts"
 
 const PER_FILE = 100
 const THREADS = 2
@@ -18,6 +19,8 @@ const TIMEOUT_MS = 30_000
 const BATCH_MS = 80
 const LINE_MAX = 300
 const LINE_LEAD = 60
+const LINE_HELD_MAX = 1024 * 1024
+const LINE_KEPT = 64 * 1024
 const ON = "\u001b[38;2;1;2;3m"
 const OFF = "\u001b[m"
 const PLAIN_SLOTS = ["filename", "lineNumber", "column", "separator", "selected", "context", "function"]
@@ -28,7 +31,7 @@ const COLOURS = [
 
 type Syntax = "-F" | "-P" | "-E"
 
-function grepArgs(opts: SearchOptions, syntax: Syntax, inRepo: boolean): string[] {
+function grepArgs(opts: SearchOptions, syntax: Syntax, inRepo: boolean, skip: readonly string[]): string[] {
   return [
     "git",
     "-c",
@@ -52,6 +55,7 @@ function grepArgs(opts: SearchOptions, syntax: Syntax, inRepo: boolean): string[
     "--",
     ".",
     ...(inRepo ? [] : [":(exclude,glob)**/node_modules/**"]),
+    ...skip,
   ]
 }
 
@@ -74,6 +78,15 @@ function paintedLine(raw: string): Pick<SearchHit, "text" | "ranges"> {
       .filter(([start]) => start < to)
       .map(([start, end]) => [start - from + (from > 0 ? 1 : 0), Math.min(end, to) - from + (from > 0 ? 1 : 0)]),
   }
+}
+
+function shortenOpenLine(buffer: string): string {
+  if (buffer.length < LINE_HELD_MAX) return buffer
+  const columnEnd = buffer.indexOf("\0", buffer.indexOf("\0", buffer.indexOf("\0") + 1) + 1)
+  const text = buffer.slice(columnEnd + 1)
+  const match = text.indexOf(ON)
+  const kept = match < 0 ? text.slice(-LINE_KEPT) : text.slice(Math.max(0, match - LINE_LEAD - 1), match + LINE_KEPT)
+  return buffer.slice(0, columnEnd + 1) + kept
 }
 
 class Collector {
@@ -108,8 +121,10 @@ class Collector {
       )
       at = end + 1
     }
-    this.buffer = this.buffer.slice(at)
-    if (this.kept >= this.limit) this.onFull()
+    if (this.kept >= this.limit) {
+      this.buffer = ""
+      this.onFull()
+    } else this.buffer = shortenOpenLine(this.buffer.slice(at))
     if (Date.now() - this.sentAt >= BATCH_MS) this.flush()
   }
 
@@ -155,11 +170,12 @@ export async function searchText(
   const utf8 = !exec.isRemote && process.platform === "darwin" ? "en_US.UTF-8" : "C.UTF-8"
   const env = { ...READ_ONLY_GIT_ENV, LC_ALL: utf8 }
   const deadline = AbortSignal.timeout(TIMEOUT_MS)
+  const skip = await unsearchedFiles(exec, cwd, signal)
   const attempt = async (syntax: Syntax, inRepo: boolean): Promise<SearchEnd> => {
     const full = new AbortController()
     const found = new Collector(opts.limit ?? SEARCH_LIMIT, onBatch, () => full.abort())
     const stops = [full.signal, deadline, ...(signal ? [signal] : [])]
-    const argv = grepArgs(opts, syntax, inRepo)
+    const argv = grepArgs(opts, syntax, inRepo, skip)
     const over = AbortSignal.any(stops)
     if (over.aborted) return { matches: 0, files: 0, ...(signal?.aborted ? { stopped: true } : { timedOut: true }) }
     recordSpawn("worktree.search", argv, cwd)

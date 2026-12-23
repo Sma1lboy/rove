@@ -1,5 +1,6 @@
+import { execHostForWorktreePath } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { unquoteGitPath } from "@sma1lboy/rove-core/lib/pure/git-parsers.ts"
-import { runWorktreeGit } from "@sma1lboy/rove-core/worktree/content.ts"
+import { runWorktreeGit, unsearchedFiles } from "@sma1lboy/rove-core/worktree/content.ts"
 import type { Row } from "./rows"
 
 export const TEXT_SEARCH_TIMEOUT_MS = 5_000
@@ -23,9 +24,10 @@ export function matchFileNames(files: readonly string[], query: string): string[
 export async function grepFileText(worktreePath: string, query: string, signal?: AbortSignal): Promise<string[]> {
   const needle = query.trim()
   if (needle.length === 0) return []
+  const skip = await unsearchedFiles(execHostForWorktreePath(worktreePath), worktreePath, signal)
   const result = await runWorktreeGit(
     worktreePath,
-    ["-c", "core.quotePath=false", "grep", "-l", "-I", "-i", "-F", "--untracked", "-e", needle],
+    ["-c", "core.quotePath=false", "grep", "-l", "-I", "-i", "-F", "--untracked", "-e", needle, "--", ".", ...skip],
     { signal, timeoutMs: TEXT_SEARCH_TIMEOUT_MS },
   )
   if (result.status === 1) return []

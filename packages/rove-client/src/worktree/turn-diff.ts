@@ -7,7 +7,7 @@ import {
   snapshotTree,
 } from "@sma1lboy/rove-core/orchestrator/worktree/checkpoint.ts"
 import { runWorktreeGit } from "@sma1lboy/rove-core/worktree/content.ts"
-import type { PreviewData } from "@sma1lboy/rove-core/worktree/preview-core.ts"
+import { type DiffArgs, type PreviewData, runDiff } from "@sma1lboy/rove-core/worktree/preview-core.ts"
 import { isWorktreeRelative } from "./review-read.ts"
 
 export interface TurnRef {
@@ -62,15 +62,17 @@ export async function worktreeTurnDiff(
       live = true
     }
   }
-  const res = await runWorktreeGit(worktreePath, [
+  const diffArgs: DiffArgs = (...extra) => [
     "--literal-pathspecs",
     "diff",
+    ...extra,
     ...(opts.ignoreWhitespace ? ["-w"] : []),
     from,
     to,
     "--",
     relPath,
-  ])
+  ]
+  const res = await runDiff(worktreePath, relPath, diffArgs)
   const turn = { n: at.n, live }
   if (res.status !== 0) return { kind: "error", message: res.stderr.trim() || `git diff exited ${res.status}`, turn }
   return res.stdout.trim() ? { kind: "diff", text: res.stdout, turn } : { kind: "empty", turn }

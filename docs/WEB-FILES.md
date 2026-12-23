@@ -19,6 +19,8 @@ A file outside the session opens the same way, if your account on that computer 
 
 An open file follows the one on disk: when an agent changes it, the preview shows the new version within a few seconds. A large file that keeps changing is read again less often, once a minute at most for several MB. If the file is deleted or renamed, Rove says it is gone, and shows it again when it returns. A file on another computer is checked every 10 seconds. A recording played over the relay stays as it was loaded; press **Reload** for the new one.
 
+A new file over 8 MB is listed without a line count, and text over 64 MB is not shown as source.
+
 Opening a file at a line shows its source. Open it again without a line and you are back in the preview.
 
 ## Search text
@@ -27,7 +29,7 @@ Type in the box, or press `ctrl+a` `shift+f` (**PROPOSED**; `cmd+shift+f` in Rov
 
 - **Match case**, **Whole word** and **Regex** (Perl style, or POSIX extended when your Git was built without it) sit under the box.
 - **This session** picks another folder to search, inside or outside the session.
-- Files that Git ignores are left out.
+- Files that Git ignores, and files over 128 MB, are left out.
 - **Stop** keeps what was found so far. Typing on, clearing the box or leaving the view ends the search on the computer too.
 
 A search lists at most 2,000 matching lines, 100 per file, and ends after 30 seconds. Two searches run at once; a third waits.
