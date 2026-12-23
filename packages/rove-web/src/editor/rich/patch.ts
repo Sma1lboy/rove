@@ -10,6 +10,8 @@ interface Gap {
   readonly next: readonly PmNode[]
 }
 
+const NEAR = 40
+
 type Change = Gap | { readonly at: number; readonly markup: PmNode }
 
 export const sizeOf = (nodes: readonly PmNode[]): number => nodes.reduce((sum, node) => sum + node.nodeSize, 0)
@@ -32,6 +34,24 @@ function alike(a: PmNode, b: PmNode): boolean {
   return (head + tail) * 2 > short
 }
 
+function longestRising(pairs: readonly (readonly [number, number])[]): (readonly [number, number])[] {
+  const ends: number[] = []
+  const back: number[] = []
+  pairs.forEach(([, k], i) => {
+    let [low, high] = [0, ends.length]
+    while (low < high) {
+      const mid = (low + high) >> 1
+      if ((pairs[ends[mid] as number] as readonly [number, number])[1] < k) low = mid + 1
+      else high = mid
+    }
+    back.push(low > 0 ? (ends[low - 1] as number) : -1)
+    ends[low] = i
+  })
+  const out: (readonly [number, number])[] = []
+  for (let i = ends.at(-1) ?? -1; i >= 0; i = back[i] as number) out.unshift(pairs[i] as readonly [number, number])
+  return out
+}
+
 function gaps(before: readonly PmNode[], after: readonly PmNode[], base: number): Gap[] {
   const most = Math.min(before.length, after.length)
   let head = 0
@@ -51,12 +71,16 @@ function gaps(before: readonly PmNode[], after: readonly PmNode[], base: number)
     if (old.length || next > taken) out.push({ at: start, old, next: after.slice(taken, next) })
     start += sizeOf(old)
   }
+  const stayed: [number, number][] = []
   for (let i = head; i < newEnd; i++) {
     const node = after[i] as PmNode
-    const at = places.get(node.textContent)?.find((k) => k >= from && same(before[k], node))
-    if (at === undefined) continue
+    const found = places.get(node.textContent)
+    const at = found?.slice(0, NEAR).findIndex((k) => same(before[k], node)) ?? -1
+    if (at >= 0) stayed.push([i, (found as number[]).splice(at, 1)[0] as number])
+  }
+  for (const [i, at] of longestRising(stayed)) {
     close(at, i)
-    start += node.nodeSize
+    start += (after[i] as PmNode).nodeSize
     from = at + 1
     taken = i + 1
   }
@@ -75,8 +99,8 @@ function paired(gap: Gap): Change[] {
     at += sizeOf(gone)
   }
   old.forEach((was, i) => {
-    const k = next.findIndex((now, j) => j >= taken && (only || alike(was, now)))
-    const now = next[k]
+    const k = taken + next.slice(taken, taken + NEAR).findIndex((now) => only || alike(was, now))
+    const now = k < taken ? undefined : next[k]
     if (!now) return
     rest(i, k)
     if (!was.sameMarkup(now)) out.push({ at, markup: now })
@@ -100,6 +124,24 @@ function withoutBlanks(gap: Gap): Gap[] {
   return old.length || gap.next.length ? [{ at, old, next: gap.next }] : []
 }
 
+function wholeWords(was: Fragment, now: Fragment, start: number, a: number, b: number): [number, number, number] {
+  const at = (from: Fragment, i: number) => from.textBetween(Math.max(0, i), Math.min(from.size, i + 1), " ", " ")
+  const word = (from: Fragment, i: number) => /^\w$/.test(at(from, i))
+  if (start >= a || start >= b) {
+    const [longer, end] = a > b ? [was, a] : [now, b]
+    let back = 0
+    while (word(longer, start - back - 1) && at(longer, start - back - 1) === at(longer, end - back - 1)) back++
+    return word(longer, start - back - 1) ? [start, a, b] : [start - back, a - back, b - back]
+  }
+  let [first, last, end] = [start, a, b]
+  while (word(was, first - 1) && (word(was, first) || word(now, first))) first--
+  while (word(was, last) && (word(was, last - 1) || word(now, end - 1))) {
+    last++
+    end++
+  }
+  return [first, last, end]
+}
+
 function apply(tr: Transaction, change: Change): void {
   const { at } = change
   if ("markup" in change) {
@@ -108,15 +150,13 @@ function apply(tr: Transaction, change: Change): void {
   }
   const was = Fragment.from([...change.old])
   const now = Fragment.from([...change.next])
-  const start = was.findDiffStart(now)
-  const end = was.findDiffEnd(now)
-  if (start === null || !end) return
-  const overlap = Math.max(0, start - Math.min(end.a, end.b))
-  const slice = tr.doc
-    .resolve(at)
-    .parent.type.create(null, now)
-    .slice(start, end.b + overlap)
-  const fine = tr.maybeStep(new ReplaceStep(at + start, at + end.a + overlap, slice))
+  const differs = was.findDiffStart(now)
+  const until = was.findDiffEnd(now)
+  if (differs === null || !until) return
+  const overlap = Math.max(0, differs - Math.min(until.a, until.b))
+  const [start, a, b] = wholeWords(was, now, differs, until.a + overlap, until.b + overlap)
+  const slice = tr.doc.resolve(at).parent.type.create(null, now).slice(start, b)
+  const fine = tr.maybeStep(new ReplaceStep(at + start, at + a, slice))
   if (fine.failed) tr.replaceWith(at, at + was.size, now)
 }
 

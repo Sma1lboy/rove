@@ -61,6 +61,14 @@ async function filled(page: Page, at: string, check: Check): Promise<void> {
   )
 }
 
+let last: Page | undefined
+
+async function evidence(name: string): Promise<string> {
+  if (shots) await last?.screenshot({ path: join(shots, `failed-${name}.png`) })
+  const focus = await last?.evaluate(() => document.activeElement?.outerHTML.slice(0, 200))
+  return `focus was on ${focus}`
+}
+
 type Check = (ok: boolean, what: string) => void
 
 async function walk(kind: string, phone: boolean): Promise<void> {
@@ -71,6 +79,7 @@ async function walk(kind: string, phone: boolean): Promise<void> {
   })
   context.setDefaultTimeout(10_000)
   const page = await context.newPage()
+  last = page
   page.on("pageerror", (err) => check(false, `page error: ${err.message}`))
   await page.goto(`${site.origin}/gallery.html`)
   await page.locator(TEXT).waitFor({ timeout: 60_000 })
@@ -197,9 +206,11 @@ const until = async (done: () => Promise<boolean>): Promise<boolean> => {
 const browser = await chromium.launch()
 for (const kind of Object.keys(kinds).filter((kind) => !process.argv[2] || kind === process.argv[2]))
   for (const phone of [false, true])
-    await walk(kind, phone).catch((err) =>
-      failures.push(`${kind} ${phone ? "phone" : "desktop"}: ${String(err).split("\n").slice(0, 3).join(" ")}`),
-    )
+    await walk(kind, phone).catch(async (err) => {
+      const name = `${kind} ${phone ? "phone" : "desktop"}`
+      const seen = await evidence(name.replace(" ", "-")).catch(String)
+      failures.push(`${name}: ${String(err).split("\n").slice(0, 3).join(" ")} ${seen}`)
+    })
 await browser.close()
 site.close()
 if (failures.length) {

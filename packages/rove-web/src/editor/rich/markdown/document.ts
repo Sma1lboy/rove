@@ -145,7 +145,7 @@ export class MarkdownDocument {
   }
 
   private print(node: PmNode, near: Piece | undefined, avoid: string | undefined, definitions: string): string {
-    const key = JSON.stringify([near?.raw ?? null, avoid, definitions])
+    const key = JSON.stringify([avoid, definitions])
     const before = this.printed.get(node)
     if (before?.key === key) return before.raw
     const raw = isIsland(node)
@@ -270,7 +270,7 @@ export class MarkdownDocument {
       const count = (text: string) => parseAst(text + definitions).children.length
       const joined = count(a.raw + a.gap + b.raw)
       const apart = count(a.raw) + count(b.raw) - (definitions ? count("") : 0)
-      if (joined !== apart) pieces[i] = { ...a, gap: "\n\n" }
+      if (joined !== apart || !a.gap.includes("\n")) pieces[i] = { ...a, gap: "\n\n" }
     }
   }
 
