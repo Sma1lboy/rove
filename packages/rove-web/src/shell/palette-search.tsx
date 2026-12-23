@@ -6,7 +6,15 @@ import type { TaskRow } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import { compactAge } from "../inbox/inbox.ts"
-import { type Hit, type HitState, type Reply, hitSearch, searchSaid } from "../lib/search-hits.ts"
+import {
+  DEBOUNCE_MS,
+  type Elsewhere,
+  type Hit,
+  type HitState,
+  type Reply,
+  hitSearch,
+  searchSaid,
+} from "../lib/search-hits.ts"
 import type { AppModel } from "../model.ts"
 import * as s from "../ui/shell/search.ts"
 import { StatusGlyph } from "../ui/status/status-orb.tsx"
@@ -17,6 +25,8 @@ export function useConversationHits(model: AppModel, query: string, repo: string
     const search = hitSearch(
       (q) => searchSaid((args) => model.client.request<Reply>("sessions.search", { ...args }), q, repo),
       setState,
+      DEBOUNCE_MS,
+      (q) => searchSaid((args) => model.client.request<Elsewhere>("sessions.searchElsewhere", { ...args }), q, repo),
     )
     search.run(query)
     return search.stop
@@ -43,6 +53,24 @@ export function SectionHead({ children }: { children: string }) {
 
 export function Note({ children, error }: { children: string; error?: boolean }) {
   return <div className={s.SEARCH_NOTE}>{error ? <ErrorLine>{children}</ErrorLine> : children}</div>
+}
+
+export function SaidNotes({ said, none, unread }: { said: HitState; none: boolean; unread: number }) {
+  if (said.kind === "idle") return null
+  if (said.kind === "failed") return <Note error>{said.message}</Note>
+  if (said.kind === "searching") return <Note>{t("search.searching")}</Note>
+  const { reply, waiting, query } = said
+  const missed = (reply.notSearched ?? []).map(({ machine, reason }) =>
+    t(reason === "too-old" ? "search.tooOld" : "search.noAnswer", { machine }),
+  )
+  return (
+    <>
+      {waiting ? <Note>{t("search.searching")}</Note> : none && <Note>{t("search.none", { query })}</Note>}
+      {reply.truncated && <Note>{t("search.truncated")}</Note>}
+      {unread > 0 && <Note>{t("search.skipped", { count: unread })}</Note>}
+      {missed.length > 0 && <Note>{t("search.notSearched", { machines: missed.join(", ") })}</Note>}
+    </>
+  )
 }
 
 export function TaskEntry(props: {
@@ -75,8 +103,8 @@ export function TaskEntry(props: {
   )
 }
 
-export const hitPlace = (task: TaskRow | undefined, workspace?: string): string =>
-  [workspace, task?.archived && t("sessions.archived")].filter(Boolean).join(" · ")
+export const hitPlace = (hit: Hit, task: TaskRow | undefined, workspace?: string): string =>
+  [task?.machine?.label ?? hit.machine, workspace, task?.archived && t("sessions.archived")].filter(Boolean).join(" · ")
 
 export function HitEntry(props: {
   id?: string

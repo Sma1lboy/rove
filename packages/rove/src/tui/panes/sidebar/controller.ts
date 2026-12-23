@@ -47,9 +47,7 @@ export function createSidebarController(opts: SidebarControllerOpts): SidebarCon
     const ids = opts.getFlatIds()
     if (ids.length === 0) return
     const cur = opts.getCursor()
-    const start = cur < 0 ? 0 : cur
-    const next = Math.min(ids.length - 1, Math.max(0, start + delta))
-    opts.setCursor(next)
+    opts.setCursor(cur < 0 ? 0 : Math.min(ids.length - 1, Math.max(0, cur + delta)))
   }
   const jumpTo = (index: number) => {
     const ids = opts.getFlatIds()

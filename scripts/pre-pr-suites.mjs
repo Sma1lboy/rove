@@ -129,7 +129,7 @@ export function addWebWalks({ touched, job, bun, harness, site, add }) {
     walks.push(walk("web alignment", "e2e/web-align.ts"))
   if (
     touched.some((f) =>
-      /rove-web\/src\/(bot-group|transcript|remembered|kept|demo\/|ui\/copy-button|markdown-view)|e2e\/web-(chat-open|chat-quote|message-copy|bot-clear|earlier-chat|group-)/.test(
+      /rove-web\/src\/(bot-group|transcript|remembered|kept|demo\/|ui\/copy-button|markdown-view|lib\/long-press)|e2e\/web-(chat-open|chat-hold|chat-quote|message-copy|bot-clear|earlier-chat|group-)/.test(
         f,
       ),
     )

@@ -16,6 +16,7 @@ import { useTheme } from "../context/theme"
 import { useT } from "../i18n"
 import { useAccessor } from "../lib/use-accessor"
 import type { ChildSpawnRequest, QuickForkSource } from "./handoff/quick-fork"
+import { ArchivedPane } from "./panes/archived-pane"
 import { EmptyWorkspacePane } from "./panes/empty-workspace-pane"
 import { ExternalMessagePane } from "./panes/external-message-pane"
 import { WelcomePane } from "./panes/welcome-pane"
@@ -58,22 +59,23 @@ export function ShowWorkspace(props: {
   useViewingReport(viewingTaskId, viewingTaskId ? (knownTaskTabs(kv, viewingTaskId)?.activeId ?? null) : null)
   const [, recheckFolder] = useState(0)
   const queue = useMemo(() => daemonQueue(props.orchestrator.rpc), [props.orchestrator])
+  if (props.task?.archived === true) {
+    const taskId = String(props.task.id)
+    return (
+      <ArchivedPane
+        key={taskId}
+        taskId={taskId}
+        orchestrator={props.orchestrator}
+        focused={props.focused}
+        onUnarchive={() => props.onArchiveTask?.(taskId)}
+      />
+    )
+  }
   if (!props.worktree) {
     if (!tasks.some((task) => !task.deletion)) return <WelcomePane onQuickTask={props.onQuickFork} />
     return (
       <box flexGrow={1} alignItems="center" justifyContent="center">
         <text fg={theme.textMuted}>{t("workspace.empty.selectTask")}</text>
-      </box>
-    )
-  }
-  if (props.task?.archived === true) {
-    const taskId = props.task.id
-    return (
-      <box flexGrow={1} alignItems="center" justifyContent="center" flexDirection="column" gap={1}>
-        <text fg={theme.textMuted}>{t("workspace.empty.archived")}</text>
-        <text fg={theme.primary} onMouseUp={() => void props.orchestrator.archiveTask(taskId, false)}>
-          {t("workspace.empty.unarchive")}
-        </text>
       </box>
     )
   }

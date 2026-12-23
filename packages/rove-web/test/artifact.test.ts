@@ -69,9 +69,13 @@ describe("the page's frame", () => {
       ready: false,
       shown: false,
       refused: false,
-      scroll: null,
+      place: null,
       blocked: null,
     })
+    const place = { "": [9, 0], "html > :nth-child(2)": [40, 0] }
+    expect(pageSaid({ rove: "page", scroll: 9, place }, "http://h")?.place as unknown).toEqual(place)
+    expect(pageSaid({ rove: "page", scroll: 9 }, "http://h")?.place).toEqual({ "": [9, 0] })
+    expect(pageSaid({ rove: "page", place: { [`a${"b".repeat(400)}`]: [1, 0] } }, "http://h")?.place).toBeNull()
     expect(pageSaid({ rove: "page", blocked: "http://h/data.json" }, "http://h")?.blocked).toBe("data.json")
     expect(pageSaid({ rove: "page", blocked: "javascript:x" }, "http://h")?.blocked).toBeNull()
     expect(pageSaid({ rove: "page", blocked: `https://${"x".repeat(900)}` }, "http://h")?.blocked?.length).toBe(200)

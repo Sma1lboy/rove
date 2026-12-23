@@ -17,7 +17,7 @@ Hover a workspace name and click **Group and sort**. The choice applies to that 
 
 Rows drag only in **Manual** sort. The new order shows in every client.
 
-A collapsed group still lists its sessions that are not idle, and a pinned session while one of its children is open or not idle. Turn that off with **Collapsed groups show active sessions** in the same settings.
+A collapsed group still lists the open session and the sessions that are not idle. A listed child session keeps its parent above it, so you can see whose it is. Turn that off with **Collapsed groups show active sessions** in the same settings.
 
 ## Work on several sessions at once
 
@@ -36,7 +36,7 @@ Click a workspace name to open its **Sessions** page. **Active** has a **Select*
 
 The search box on that page, the sidebar filter and the command palette all find a session by title, branch or pull request: type `420`, `#420` or paste the pull request's link. The page and the palette also search what was said. Picking an archived session in the palette opens it to read; **Unarchive** there brings it back. Sending a message in an archived session unarchives it, reopens its agent and delivers the message.
 
-With text in its search box, the Sessions page lists active and archived sessions together and marks the archived ones. Below them it lists what was said, and says if it stopped early or could not search some sessions. The words can come in any order, with exact phrases first. What was said before `/clear` or in a closed tab is found too: opening it shows that earlier conversation in Chat at the matching message, and **Back to the current one**, sending a message, or opening the session or one of its tabs again returns to the live one. Clear the box to get the two tabs back.
+With text in its search box, the Sessions page lists active and archived sessions together and marks the archived ones. Below them it lists what was said, and says if it stopped early or could not search some sessions. The words can come in any order, with exact phrases first. What was said before `/clear` or in a closed tab is found too: opening it shows that earlier conversation in Chat at the matching message, and **Back to the current one**, sending a message, or opening the session or one of its tabs again returns to the live one. Other computers are searched at the same time: this one's results show at once, theirs join when they answer, and one line names a computer that did not answer within 3 seconds or whose Rove is too old. Clear the box to get the two tabs back.
 
 ## Change the marks
 

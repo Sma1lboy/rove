@@ -268,7 +268,15 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
     },
     openInbox: inbox.show,
     reportProblem: scratch.reportProblem,
-    paletteSearch: { orchestrator: orch, tasks, openTask: openTaskOnTab(pages.closePage, activateTask) },
+    paletteSearch: {
+      orchestrator: orch,
+      tasks,
+      openTask: openTaskOnTab(pages.closePage, (id) => {
+        if (!tasks.find((task) => task.id === id)?.archived) return activateTask(id)
+        selectTask(id)
+        focus.setFocused("workspace")
+      }),
+    },
     createPR: () => void editor.onCreatePR(),
     createPRFor: (id) => {
       requestCreatePR(id)

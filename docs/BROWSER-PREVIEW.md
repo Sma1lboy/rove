@@ -4,7 +4,7 @@ Open a file from **Files** to render it in the panel. `[ preview ]` / `[ source 
 
 ![Files side panel rendering a Markdown file with the preview and source toggle beside the session](assets/clients/browser-preview.png)
 
-A file opened with `rove api panel-show --view files --path <file>` is read again each time it changes on disk, so a report an agent keeps rewriting stays current. An HTML or SVG file you opened yourself is read again while its session is working. The page keeps its scroll position; anything you clicked or typed in it starts over.
+A file opened with `rove api panel-show --view files --path <file>` is read again each time it changes on disk, so a report an agent keeps rewriting stays current. An HTML or SVG file you opened yourself is read again while its session is working. The page keeps its scroll position, also when you reload Rove, as do rendered Markdown, source text and the list in **Files** with its open folders; anything you clicked or typed in it starts over.
 
 Previewed: Markdown, HTML, SVG, images, PDF. Files over 5 MB are not previewed.
 

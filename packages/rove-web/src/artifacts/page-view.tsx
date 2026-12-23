@@ -6,7 +6,7 @@ import type { AppModel } from "../model.ts"
 import { fill } from "../mods/pages-kit.ts"
 import { useMode } from "../sessions/task-colors.ts"
 import { ARTIFACT_FRAME, ARTIFACT_NOTE } from "../ui/shell/panel.ts"
-import { readArtifactScroll, writeArtifactScroll } from "./artifact-scroll.ts"
+import { readArtifactPlace, readArtifactScroll, writeArtifactPlace } from "./artifact-scroll.ts"
 import { HTML_POLICY, htmlDocument } from "./artifact.ts"
 import { type FileReply, NAMES_SHOWN, type PageBundle, bundlePage, notLoadedNames, pageSaid } from "./page-bundle.ts"
 
@@ -74,7 +74,7 @@ export function PageView(props: {
     if (said.ready) setReady(true)
     if (said.shown) setShown(true)
     if (said.refused) setRefused(true)
-    if (said.scroll !== null) writeArtifactScroll(scrollKey, said.scroll)
+    if (said.place) writeArtifactPlace(scrollKey, said.place)
     const uri = said.blocked
     if (uri) setBlocked((prev) => (prev.includes(uri) || prev.length >= MAX_BLOCKED ? prev : [...prev, uri]))
   })
@@ -83,7 +83,13 @@ export function PageView(props: {
     if (!ready || !bundle || scriptsOff) return
     setBlocked([])
     const html = htmlDocument(bundle.html, mode)
-    tellFrame(frame, { rove: "page", html, scheme: mode, scroll: readArtifactScroll(scrollKey) })
+    tellFrame(frame, {
+      rove: "page",
+      html,
+      scheme: mode,
+      scroll: readArtifactScroll(scrollKey),
+      place: readArtifactPlace(scrollKey),
+    })
   }, [ready, bundle, scriptsOff, mode, scrollKey])
 
   const names = notLoadedNames(bundle?.notLoaded ?? [], blocked)

@@ -5,7 +5,7 @@ import { matchesHelpAction } from "@sma1lboy/rove-client/keys/help-groups.ts"
 import { currentPrefixConfiguration } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
 import { relativeAge } from "@sma1lboy/rove-core/lib/pure/display/relative-time.ts"
 import { markWords } from "@sma1lboy/rove-core/lib/pure/display/search-words.ts"
-import { useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 import type { PaletteAction } from "../../keys/palette-actions"
 import { useTheme } from "../context/theme"
 import { tKeys, useT } from "../i18n"
@@ -31,6 +31,8 @@ type Entry =
       readonly taskId: string
       readonly tabId?: string
       readonly earlier: boolean
+      readonly machine?: string
+      readonly hit: object
       readonly role: "user" | "assistant"
       readonly at: string
       readonly snippet: string
@@ -95,6 +97,8 @@ export function CommandPalette({
           taskId: hit.taskId,
           ...(hit.tabId ? { tabId: hit.tabId } : {}),
           earlier: hit.sessionId !== undefined,
+          ...(hit.machine ? { machine: hit.machine } : {}),
+          hit,
           role: hit.role,
           at: hit.at,
           snippet: hit.snippet,
@@ -104,13 +108,22 @@ export function CommandPalette({
   const extra = tasks.length > 0 || said.kind !== "idle"
   const visibleCount = Math.max(1, Math.min(10, dimensions.height - 10 - (extra ? 6 : 0)))
   const index = Math.min(selected, Math.max(0, rows.length - 1))
+  const under = useRef<Entry | undefined>(undefined)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only new results move rows under the cursor
+  useLayoutEffect(() => {
+    const was = under.current
+    const now = was?.kind === "said" ? rows.findIndex((row) => row.kind === "said" && row.hit === was.hit) : -1
+    if (now >= 0) setSelected(now)
+  }, [said])
+  useLayoutEffect(() => {
+    under.current = rows[index]
+  })
+  const missed = said.kind === "done" ? (said.result.notSearched ?? []) : []
   const run = (row: Entry) => {
     flushSync(() => dialog.clear({ refocus: false }))
     if (row.kind === "command") {
       if (!row.action.run()) dialog.replace(() => <text fg={theme.warning}>{t("help.unavailable")}</text>)
     } else {
-      const task = row.kind === "task" ? search?.tasks.find((candidate) => candidate.id === row.taskId) : undefined
-      if (task?.archived) void search?.orchestrator.archiveTask(task.id, false)
       search?.openTask(row.taskId, row.kind === "said" ? row.tabId : undefined)
     }
   }
@@ -176,7 +189,7 @@ export function CommandPalette({
                     )}
                     {row.kind === "said" && (
                       <text fg={theme.textMuted} flexShrink={0}>
-                        {`${row.earlier ? `${t("search.earlier")} · ` : ""}${t(row.role === "user" ? "search.you" : "search.agent")} · ${relativeAge(Date.parse(row.at), now)}`}
+                        {`${row.machine ? `${row.machine} · ` : ""}${row.earlier ? `${t("search.earlier")} · ` : ""}${t(row.role === "user" ? "search.you" : "search.agent")} · ${relativeAge(Date.parse(row.at), now)}`}
                       </text>
                     )}
                   </box>
@@ -201,12 +214,26 @@ export function CommandPalette({
             <text fg={theme.textMuted}>{t("search.inConversations")}</text>
             {said.kind === "searching" && <text fg={theme.textMuted}>{t("search.searching")}</text>}
             {said.kind === "failed" && <text fg={theme.error}>{t("search.failed", { reason: said.reason })}</text>}
-            {said.kind === "done" && <text fg={theme.textMuted}>{t("search.none", { query: said.result.query })}</text>}
+            {said.kind === "done" && !said.waiting && (
+              <text fg={theme.textMuted}>{t("search.none", { query: said.result.query })}</text>
+            )}
           </box>
         )}
+        {said.kind === "done" && said.waiting && <text fg={theme.textMuted}>{t("search.searching")}</text>}
         {said.kind === "done" && said.result.truncated && <text fg={theme.textMuted}>{t("search.truncated")}</text>}
         {said.kind === "done" && said.result.skipped.length > 0 && (
           <text fg={theme.textMuted}>{t("search.skipped", { count: said.result.skipped.length })}</text>
+        )}
+        {missed.length > 0 && (
+          <text fg={theme.textMuted}>
+            {t("search.notSearched", {
+              machines: missed
+                .map(({ machine, reason }) =>
+                  t(reason === "too-old" ? "search.tooOld" : "search.noAnswer", { machine }),
+                )
+                .join(", "),
+            })}
+          </text>
         )}
       </box>
       <text fg={theme.textMuted}>{t("help.run")}</text>

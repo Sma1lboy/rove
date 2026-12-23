@@ -46,10 +46,10 @@ describe("movement", () => {
     expect(cursor()).toBe(0)
   })
 
-  test("cursor -1 (no selection) is treated as 0 for movement", () => {
+  test("with no row highlighted (-1), the first move highlights the first row", () => {
     const { ctrl, cursor } = makeCtrl(["a", "b"], -1)
     ctrl.moveDown()
-    expect(cursor()).toBe(1)
+    expect(cursor()).toBe(0)
   })
 
   test("empty list: movement never touches the cursor", () => {

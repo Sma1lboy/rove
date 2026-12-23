@@ -6,6 +6,7 @@ import { botTab, isBot } from "../bots/bots.ts"
 import {
   type BrowserColumn,
   browserUrl,
+  followFrame,
   mountedTabs,
   navigate,
   stepTab,
@@ -172,6 +173,7 @@ function BrowserTabs({
           restored={restored && first.current.includes(tabKey(tab))}
           onClose={() => closeBrowserTab(task.id, tab.id)}
           onNavigate={(url) => editBrowserColumn(task.id, (col) => navigate(col, tab.id, url))}
+          onFollow={(from, url, how) => editBrowserColumn(task.id, (col) => followFrame(col, tab.id, from, url, how))}
           onStep={(at) => editBrowserColumn(task.id, (col) => stepTab(col, tab.id, at))}
         />
       </div>

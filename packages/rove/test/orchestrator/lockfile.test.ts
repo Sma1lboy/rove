@@ -1,8 +1,27 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { LockfileError, acquire, isProcessAlive, release } from "@sma1lboy/rove-core/orchestrator/index/lockfile.ts"
+import {
+  LockfileError,
+  acquire,
+  acquireSync,
+  isProcessAlive,
+  release,
+} from "@sma1lboy/rove-core/orchestrator/index/lockfile.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+const beforeUnlink = vi.hoisted(() => ({ run: undefined as ((path: string) => void) | undefined }))
+
+vi.mock("node:fs", async (original) => {
+  const fs = await original<typeof import("node:fs")>()
+  return {
+    ...fs,
+    unlinkSync: (path: string) => {
+      beforeUnlink.run?.(path)
+      fs.unlinkSync(path)
+    },
+  }
+})
 
 describe("isProcessAlive", () => {
   it("returns true for the current process", () => {
@@ -83,6 +102,24 @@ describe("acquire / release", () => {
     expect((await readFile(lock, "utf8")).trim()).toBe(thief)
     await release(lock, thief)
     await expect(readFile(lock, "utf8")).rejects.toMatchObject({ code: "ENOENT" })
+  })
+
+  it("lets one of two processes take over the same stale lock at the same moment", async () => {
+    await writeFile(lock, "999999")
+    let rival: string | undefined
+    beforeUnlink.run = (path) => {
+      if (path !== lock) return
+      beforeUnlink.run = undefined
+      try {
+        rival = acquireSync(lock, 50)
+      } catch (err) {
+        expect(err).toBeInstanceOf(LockfileError)
+      }
+    }
+    const token = acquireSync(lock)
+    expect(beforeUnlink.run).toBeUndefined()
+    expect(rival).toBeUndefined()
+    expect(await readFile(lock, "utf8")).toBe(token)
   })
 
   it("steals a lockfile whose content isn't a pid at all", async () => {

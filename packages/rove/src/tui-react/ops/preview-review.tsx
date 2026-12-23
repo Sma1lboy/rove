@@ -164,7 +164,7 @@ export function useDiffReview(args: {
       placeholder: t("ops.preview.review.notePlaceholder"),
     })
     if (!body) return
-    review.add({ filePath: args.relPath, line: range.line, startLine: range.startLine, body })
+    review.add({ filePath: args.relPath, ...range, body })
     setAnchor(null)
   }
 

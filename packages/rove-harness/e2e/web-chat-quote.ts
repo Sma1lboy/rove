@@ -214,7 +214,7 @@ export async function chatQuote(browser: Browser, origin: string, shots?: string
     await page.waitForTimeout(200)
     const [words, box] = await Promise.all([said.boundingBox(), page.locator(QUOTE).boundingBox()])
     if (!words || !box || box.height < 44 || box.x < 0 || box.x + box.width > 390) fail(`the button is at ${JSON.stringify(box)}`)
-    else if (box.y < words.y + words.height + 20) fail("the button covers the selection's end handle")
+    else if (box.y < words.y + words.height + 80) fail("the button sits under iOS's own Copy bar")
     if (shots) await page.screenshot({ path: `${shots}/quote-phone.png` })
     await page.locator(QUOTE).tap()
     await button(page, false)
