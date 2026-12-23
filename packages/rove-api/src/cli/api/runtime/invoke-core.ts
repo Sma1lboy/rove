@@ -19,7 +19,7 @@ import {
   requireVerbInstalled,
   splitDaemonCode,
 } from "../verbs/types.ts"
-import { refuseSentFilesOutside } from "./file-limit.ts"
+import { refuseCommands, refuseSentFilesOutside } from "./file-limit.ts"
 import { lazyApiRuntime } from "./runtime-lazy.ts"
 
 export type VerbInput = { readonly argv: readonly string[] } | { readonly params: ApiParams }
@@ -133,6 +133,7 @@ export async function callVerb(verb: VerbSpec, flags: Flags, deps: VerbDeps): Pr
       runtime: deps.runtime ?? lazyApiRuntime,
       ...(deps.once ? { once: deps.once } : {}),
     }
+    refuseCommands(ctx, verb)
     await refuseSentFilesOutside(ctx)
     return await verb.handler(ctx)
   } catch (err) {

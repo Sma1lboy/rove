@@ -167,7 +167,8 @@ export async function resolveBase(
   prBaseRef?: string,
   signal?: AbortSignal,
 ): Promise<string | null> {
-  if (prBaseRef && prBaseRef.trim().length > 0) return prBaseRef.trim()
+  const named = prBaseRef?.trim()
+  if (named && !named.startsWith("-")) return named
   const hit = baseCache.get(worktreePath)
   if (hit && Date.now() - hit.at < BASE_TTL_MS) {
     if (hit.head === undefined) return hit.base

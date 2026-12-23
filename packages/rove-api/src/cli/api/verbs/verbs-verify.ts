@@ -134,6 +134,7 @@ export const VERIFY_VERBS: readonly VerbSpec[] = [
       {
         name: "check",
         type: "string",
+        runs: true,
         placeholder: "CMD",
         description:
           "Optional shell command to run inside an ephemeral checkout of the combined speculative merge tree (auto-isolates individual branches if the batch fails).",
