@@ -42,6 +42,7 @@ export class HostedTaskPty extends XtermTaskPty {
   private pendingResize: { cols: number; rows: number } | null = null
   private unsubs: (() => void)[] = []
   deadOnAttach = false
+  lostMachine: string | undefined
   private sessionPid: number | null | undefined = undefined
   private pendingExitPid: number | null = null
 
@@ -135,7 +136,7 @@ export class HostedTaskPty extends XtermTaskPty {
       }
     } catch (err) {
       logClientError("pty-hosted", err)
-      this.remoteGone()
+      this.linkLost()
     }
   }
 
@@ -158,12 +159,12 @@ export class HostedTaskPty extends XtermTaskPty {
   private hostClosed(): void {
     const pid = this.sessionPid
     if (!this.opened || typeof pid !== "number" || this.hostOffset === null) {
-      this.remoteGone()
+      this.linkLost()
       return
     }
     void this.reattach(pid).catch((err) => {
       logClientError("pty-hosted", err)
-      this.remoteGone()
+      this.linkLost()
     })
   }
 
@@ -195,7 +196,7 @@ export class HostedTaskPty extends XtermTaskPty {
       return
     }
     if (!found) {
-      this.remoteGone()
+      this.linkLost()
       return
     }
     const { client, res } = found
@@ -298,7 +299,7 @@ export class HostedTaskPty extends XtermTaskPty {
     const client = this.client
     void client?.request("pty.write", { key: this.taskId, data }).catch((err: unknown) => {
       if (client !== this.client) return
-      if (!(err instanceof Error && err.name === PTY_WRITE_FAILED)) this.remoteGone()
+      if (!(err instanceof Error && err.name === PTY_WRITE_FAILED)) this.linkLost()
     })
   }
 
@@ -351,6 +352,11 @@ export class HostedTaskPty extends XtermTaskPty {
       return
     }
     if (pid !== null && pid === this.sessionPid) this.remoteGone()
+  }
+
+  private linkLost(): void {
+    if (!this.killed) this.lostMachine = this.machine
+    this.remoteGone()
   }
 
   remoteGone(): void {

@@ -25,13 +25,14 @@ import {
 import { buildHandoffPrompt } from "@sma1lboy/rove-core/engine/session/session-handoff.ts"
 import { promptAttachmentsDir } from "@sma1lboy/rove-core/env.ts"
 import { buildPRPrompt, unreadPRPrompt } from "@sma1lboy/rove-core/github/pr-prompt.ts"
+import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
 import { requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { initialTabs } from "@sma1lboy/rove-core/tabs/terminal-tabs-lifecycle.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { type SerializedTask, mayHaveLanded } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { SEND_UNKNOWN, type SentNote, claimSend, noteSend } from "@sma1lboy/rove-daemon/daemon/infra/sent-once.ts"
 import type { TaskStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 import { BridgeError, optBool, optInt, optStr, str } from "../../transport/protocol.ts"
@@ -230,12 +231,15 @@ async function sendDirect(a: Args, prompt: string, bot: boolean, { api, streams 
   if (prompt.includes("\x1b")) throw new BridgeError("BAD_ARGS", "unexpected terminal escape in prompt")
   const engine = text(a, "terminalEngine", 128)
   began()
+  let sent: boolean
   try {
-    await terminal.submit(stream, prompt, engine)
-    return { delivered: true }
+    sent = await terminal.submit(stream, prompt, engine)
   } catch (err) {
+    if (mayHaveLanded(err)) throw err
     return { delivered: false, reason: err instanceof Error ? err.message : String(err) }
   }
+  if (!sent) throw new BridgeError("NO_ENGINE_TAB", "the session ended before this message went in")
+  return { delivered: true }
 }
 
 function writtenFor(a: Args, api: BridgeApi): string[] {
@@ -317,6 +321,7 @@ export async function runTabSend(a: Args, ctx: OpContext) {
     note({ step, result })
     return result
   } catch (err) {
+    if (err instanceof ApiError && mayHaveLanded(err)) throw new BridgeError(err.code, err.message, { spent: true })
     if (step !== "verb") note(null)
     throw err
   }

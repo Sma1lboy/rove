@@ -156,9 +156,9 @@ export class TerminalForwarder {
     await this.pty.request("pty.write", { key: stream, data })
   }
 
-  async submit(stream: string, prompt: string, vendor: string): Promise<void> {
+  async submit(stream: string, prompt: string, vendor: string): Promise<boolean> {
     this.requireAttached(stream)
-    await writeHostedPrompt(this.pty, stream, prompt, { ready: true, vendor })
+    return (await writeHostedPrompt(this.pty, stream, prompt, { ready: true, vendor })) !== null
   }
 
   async resize(stream: string, cols: number, rows: number): Promise<void> {

@@ -10,6 +10,7 @@ export const AUTH = { Authorization: `Bearer ${TOKEN}` }
 export class FakePty implements PtyHostClient {
   readonly calls: Array<[string, unknown]> = []
   hostDown = false
+  enterFails = false
   sessions: Array<{ key: string; alive: boolean; restored?: boolean }> = [
     { key: "T1::tab-1", alive: true },
     { key: "T1::tab-2", alive: false, restored: true },
@@ -19,7 +20,10 @@ export class FakePty implements PtyHostClient {
   async request<T>(name: string, payload?: unknown): Promise<T> {
     this.calls.push([name, payload])
     if (this.hostDown) throw Object.assign(new Error("connect ENOENT /tmp/pty.sock"), { code: "ENOENT" })
+    if (this.enterFails && name === "pty.write" && (payload as { data: string }).data.endsWith("\r"))
+      throw Object.assign(new Error("pty write failed"), { name: "PtyWriteFailed" })
     const reply: Record<string, unknown> = {
+      "pty.write": { written: true },
       "pty.list": { sessions: this.sessions },
       "pty.open": { replay: Buffer.from("hello").toString("base64"), alive: true, cols: 80, rows: 24 },
       "pty.peek": { data: Buffer.from("frozen").toString("base64") },

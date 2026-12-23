@@ -24,6 +24,7 @@ import { PickerList } from "./new-task-dialog/picker-list"
 export function BranchPickerDialogView(props: {
   currentBranch: string
   repo: string
+  host?: string
   onSubmit: (value: string) => void
   onCancel: () => void
 }) {
@@ -35,7 +36,7 @@ export function BranchPickerDialogView(props: {
   const [value, setValue] = useState(props.currentBranch)
   const [cursor, setCursor] = useState(0)
 
-  const branches = useMemo(() => listLocalBranches(props.repo), [props.repo])
+  const branches = useMemo(() => (props.host ? [] : listLocalBranches(props.repo)), [props.repo, props.host])
   const filtered = useMemo(() => filterBranches(branches, value), [branches, value])
   const window: PickerWindow = windowAround(filtered, cursor, pickerVisibleRows(useTerminalSize().height))
 
@@ -92,7 +93,9 @@ export function BranchPickerDialogView(props: {
       {filtered.length === 0 ? (
         <box gap={0} paddingBottom={1}>
           <text fg={theme.textMuted} wrapMode="none">
-            {branches.length === 0 ? t("tasks.reBranch.hintNoBranches") : t("tasks.reBranch.hintNoMatch")}
+            {props.host
+              ? t("tasks.reBranch.hintThere", { host: props.host })
+              : t(branches.length === 0 ? "tasks.reBranch.hintNoBranches" : "tasks.reBranch.hintNoMatch")}
           </text>
         </box>
       ) : (
@@ -111,11 +114,15 @@ export function BranchPickerDialogView(props: {
   )
 }
 
-function show(dialog: DialogContext, opts: { currentBranch: string; repo: string }): Promise<string | undefined> {
+function show(
+  dialog: DialogContext,
+  opts: { currentBranch: string; repo: string; host?: string },
+): Promise<string | undefined> {
   return showDialog<string>(dialog, (resolve) => (
     <BranchPickerDialogView
       currentBranch={opts.currentBranch}
       repo={opts.repo}
+      host={opts.host}
       onSubmit={(v) => resolve(v)}
       onCancel={() => resolve(undefined)}
     />

@@ -40,6 +40,18 @@ describe("treeMenuItems", () => {
     expect(items.map((item) => item.action)).toContain("syncBase")
   })
 
+  test("a session on another computer leaves out what can only be done from Rove on that computer", () => {
+    const row = worktreeRow({ hasPrompt: true, prStatus: { checkState: "failing" } as never })
+    const there = actions(row, { codeAway: "session" })
+    expect(actions(row).filter((action) => !there.includes(action))).toEqual([
+      "newChat",
+      "continueEngine",
+      "runAgain",
+      "openEditor",
+      "fixChecks",
+    ])
+  })
+
   test("a bot's row offers rename, pin, copy, hide and deleting the bot, and none of the session verbs", () => {
     const row = worktreeRow({ kind: "dir", branch: "", connector: "bot" })
     expect(actions(row)).toEqual(["rename", "pin", "copyId", "archive", "delete"])

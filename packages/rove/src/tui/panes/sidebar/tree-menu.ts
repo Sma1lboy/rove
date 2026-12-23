@@ -103,7 +103,8 @@ export interface TreeMenuContext {
   readonly scratchSection?: boolean
 }
 
-function newTabVerbs(): TreeMenuItem[] {
+function newTabVerbs(ctx: TreeMenuContext): TreeMenuItem[] {
+  if (ctx.codeAway === "session") return [{ action: "newShell", labelKey: "tasks.menu.newShell" }]
   return [
     { action: "newChat", labelKey: "tasks.menu.newChat" },
     { action: "newShell", labelKey: "tasks.menu.newShell" },
@@ -155,7 +156,9 @@ function taskVerbs(task: Task, ctx: TreeMenuContext): TreeMenuItem[] {
     bindingId: "sidebar.pin",
   })
   verbs.push({ action: "reorder", labelKey: "tasks.menu.reorder", bindingId: "sidebar.localMerge" })
-  if (task.hasPrompt || task.prompt !== undefined) verbs.push({ action: "runAgain", labelKey: "tasks.menu.runAgain" })
+  const away = ctx.codeAway === "session"
+  if (!away && (task.hasPrompt || task.prompt !== undefined))
+    verbs.push({ action: "runAgain", labelKey: "tasks.menu.runAgain" })
   verbs.push({
     action: "muteNotifications",
     labelKey: ctx.notificationsMuted === true ? "tasks.menu.unmuteNotifications" : "tasks.menu.muteNotifications",
@@ -164,12 +167,12 @@ function taskVerbs(task: Task, ctx: TreeMenuContext): TreeMenuItem[] {
   verbs.push({ action: "copyId", labelKey: "tasks.menu.copyId" })
   if (task.branch !== "") verbs.push({ action: "copyBranch", labelKey: "tasks.menu.copyBranch" })
   if (task.worktreePath !== "") verbs.push({ action: "copyPath", labelKey: "tasks.menu.copyPath" })
-  verbs.push({ action: "openEditor", labelKey: "tasks.menu.openEditor", bindingId: "tasks.openWorktree" })
+  if (!away) verbs.push({ action: "openEditor", labelKey: "tasks.menu.openEditor", bindingId: "tasks.openWorktree" })
   if (task.branch !== "")
     verbs.push({ action: "renameBranch", labelKey: "tasks.menu.renameBranch", bindingId: "tasks.renameBranch" })
   verbs.push({ action: "changeEngine", labelKey: "tasks.menu.changeEngine", bindingId: "tasks.cycleEngine" })
   if (rollupPr(task)?.checkState === "failing") {
-    verbs.push({ action: "fixChecks", labelKey: "tasks.menu.fixChecks", bindingId: "files.fixChecks" })
+    if (!away) verbs.push({ action: "fixChecks", labelKey: "tasks.menu.fixChecks", bindingId: "files.fixChecks" })
     verbs.push({ action: "rerunChecks", labelKey: "tasks.menu.rerunChecks" })
   }
   const lands = ctx.codeAway === "files" || (workspaceCapabilities(task).ownsBranch && task.branch !== "")
@@ -226,7 +229,7 @@ export function treeMenuItems(row: TreeRow, ctx: TreeMenuContext = {}): TreeMenu
         labelKey: row.fold.collapsed ? "tasks.menu.expandChildren" : "tasks.menu.collapseChildren",
       })
     }
-    return [...items, ...newTabVerbs(), ...stackVerbs(row.task), ...taskVerbs(row.task, ctx)]
+    return [...items, ...newTabVerbs(ctx), ...stackVerbs(row.task), ...taskVerbs(row.task, ctx)]
   }
   return []
 }

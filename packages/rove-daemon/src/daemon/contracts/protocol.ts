@@ -286,6 +286,16 @@ export const FOREIGN_HOME_STOP_REFUSED = "ForeignHomeStopRefused"
 
 export const PTY_WRITE_FAILED = "PtyWriteFailed"
 
+export interface PtyWriteResult {
+  readonly written?: boolean
+}
+
+export const TYPED_NOT_SENT = "TYPED_NOT_SENT"
+
+export function mayHaveLanded(err: unknown): boolean {
+  return err instanceof Error && "code" in err && (err.code === "UNCONFIRMED" || err.code === TYPED_NOT_SENT)
+}
+
 export const HANDOFF_UNSUPPORTED = "HANDOFF_UNSUPPORTED"
 
 export const HANDOFF_IN_PROGRESS = "HANDOFF_IN_PROGRESS"

@@ -2,6 +2,7 @@ import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { roveApiInvocation } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import type { TaskStatus } from "@sma1lboy/rove-core/types/task.ts"
 import { deliveryFooter } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import { mayHaveLanded } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { modPrompt } from "../runtime/mod-prompt.ts"
 import { type DeliveredPrompt, type PromptTarget, type VerbContext, promptMayHaveLanded } from "../verbs/types.ts"
 
@@ -46,7 +47,7 @@ export async function deliverArmed(
     await settle(promptMayHaveLanded(delivered))
     return { ...delivered, deliveryId }
   } catch (err) {
-    await settle(false)
+    await settle(mayHaveLanded(err))
     throw err
   }
 }

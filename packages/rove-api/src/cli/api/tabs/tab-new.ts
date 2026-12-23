@@ -1,7 +1,7 @@
 import { engineLaunchArgv, withPinnedSessionId } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { launchReposOf, repoEnv, trustExtraRepos } from "@sma1lboy/rove-core/engine/core/multi-repo-launch.ts"
 import { trustEngineWorktree } from "@sma1lboy/rove-core/engine/core/trust-worktree.ts"
-import type { HostedSessionRpc } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
+import { type HostedSessionRpc, writeHosted } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
 import { fetchHeadlessGatewayEnv } from "@sma1lboy/rove-core/state/integrations/provider-gateway.ts"
 import { persistedMaxLiveEngines } from "@sma1lboy/rove-core/state/prefs/engine-limit.ts"
@@ -71,7 +71,15 @@ async function openShell(
     }
     const repos = multiRepo ? await launchReposOf(client, taskId) : undefined
     await rpc.request("pty.write", { key, data: shellTabInput(taskId, tab.id, cwd, repos && repoEnv(repos)) })
-    if (type !== undefined) await rpc.request("pty.write", { key, data: `${type}\r` })
+    if (type !== undefined && (await writeHosted(rpc, key, `${type}\r`)) === false)
+      throw sessionFailed(
+        taskId,
+        `the shell in ${tab.id} ended before the --type text could go in`,
+        "open another tab",
+        {
+          tabId: tab.id,
+        },
+      )
   } finally {
     await rpc.request("pty.detach", { key }).catch(() => {})
   }

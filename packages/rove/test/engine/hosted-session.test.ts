@@ -169,7 +169,7 @@ describe("deliverToHostedKey", () => {
           written += (payload as { data?: string })?.data ?? ""
           writes.push(name)
         }
-        return {} as T
+        return { written: true } as T
       },
     }
     return { rpc, calls, writes }

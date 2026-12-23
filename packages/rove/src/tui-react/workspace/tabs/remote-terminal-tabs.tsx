@@ -6,10 +6,12 @@ import { bindByIds } from "../../context/keybindings"
 import { useTheme } from "../../context/theme"
 import { useT } from "../../i18n"
 import { useBindings } from "../../lib/keymap"
+import { useLatest } from "../../lib/use-latest"
 import { Terminal } from "../../panes/terminal/Terminal"
 import { useFarTabStatus } from "../hub-singleton"
 import type { HeldQueue } from "../queued/held-queue"
 import { QueuedLine } from "../queued/queued-line"
+import { tabActivationListeners, takeNewTab } from "./terminal-tabs-shared"
 
 const POLL_MS = 2000
 
@@ -90,6 +92,18 @@ export function RemoteTerminalTabs(props: {
         refresh()
       })
       .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
+
+  const runRef = useLatest(run)
+  useEffect(() => {
+    const consume = () => {
+      if (takeNewTab(props.taskId) === "shell") runRef.current("tab-new", { kind: "shell" })
+    }
+    consume()
+    tabActivationListeners.add(consume)
+    return () => {
+      tabActivationListeners.delete(consume)
+    }
+  }, [props.taskId])
 
   useBindings(() => ({
     enabled: props.focused,

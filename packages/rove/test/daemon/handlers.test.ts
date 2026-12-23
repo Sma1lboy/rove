@@ -194,6 +194,15 @@ describe("daemon handler registry", () => {
       expect(rec.published).toHaveLength(0)
     })
 
+    it("does not hand the text to an open window when it is already typed into the session", async () => {
+      const { ctx, rec } = fakeCtx({ getTask: (id: string) => (id === "t1" ? TASK : undefined) })
+      const typed = Promise.reject(Object.assign(new Error("Enter failed"), { code: "TYPED_NOT_SENT" }))
+      await expect(
+        dispatch("session.deliver", { taskId: "t1", text: "hi", tabId: "tab-2" }, withOutcome(ctx, typed)),
+      ).rejects.toThrow("Enter failed")
+      expect(rec.published).toHaveLength(0)
+    })
+
     it("falls back to the broadcast when no hosted session answers", async () => {
       const { ctx, rec } = fakeCtx({ getTask: (id: string) => (id === "t1" ? TASK : undefined) })
       const result = await dispatch(

@@ -1,12 +1,13 @@
 import { useRenderer } from "@opentui/react"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
-import { errorWithHint, userFacingErrorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import { errorWithHint, failedText, userFacingErrorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import type { ToastOptions } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 import { projectLabel } from "@sma1lboy/rove-core/lib/pure/repo-label.ts"
 import {
   type CodePlace,
   codeThere,
+  enginesThere,
   publishPreflight,
   publishThere,
   syncThere,
@@ -257,6 +258,12 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
     }),
     pickProject: (projects, ungrouped) => ProjectPickerDialog.show(dialog, { projects, ungrouped }),
     pickEngine: (opts) => EnginePickerDialog.show(dialog, opts),
+    engineIds: (id) => {
+      const there = remoteTaskOf(id)
+      if (!there) return undefined
+      deps.notifyInfo(t("tasks.machine.readingEngines", { host: there.machine }))
+      return enginesThere(there.machine)
+    },
     startWithPrompt: deps.startWithPrompt,
     openScratch: deps.openScratch,
     copyText: (text) => copyTextToSystemClipboard(text, (payload) => renderer?.copyToClipboardOSC52(payload)),
@@ -316,7 +323,13 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
     },
     rerunChecks: (id) =>
       rerunChecksAction(
-        { orchestrator, notifyInfo: deps.notifyInfo, notifyNeedsInput: deps.notifyNeedsInput, notifyError, t },
+        {
+          orchestrator,
+          notifyInfo: deps.notifyInfo,
+          notifyNeedsInput: deps.notifyNeedsInput,
+          notifyError: failuresOf(deps, id, "tasks.menu.rerunChecks"),
+          t,
+        },
         id,
       ),
     abortOperation: (id) => runAbortOperation(deps, id),
@@ -331,24 +344,43 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
     renameBranch: async (id) => {
       const task = tasks().find((candidate) => candidate.id === id)
       if (!task || !workspaceCapabilities(task).ownsBranch) return
-      const next = await BranchPickerDialog.show(dialog, { currentBranch: task.branch, repo: task.repo })
+      const next = await BranchPickerDialog.show(dialog, {
+        currentBranch: task.branch,
+        repo: task.repo,
+        host: remoteTaskOf(id) && task.origin?.hostLabel,
+      })
       if (!next) return
       await orchestrator.setBranch(id, next).catch((err) => {
-        notifyError(t("tasks.toast.renameBranchFailed", { branch: task.branch, error: userFacingErrorMessage(err) }))
+        const fail = failuresOf(deps, id, "tasks.menu.renameBranch")
+        fail(
+          failedText(err, errorWithHint(err), (error) =>
+            t("tasks.toast.renameBranchFailed", { branch: task.branch, error }),
+          ),
+        )
       })
     },
-    cycleVendor: (id) => cycleVendorFlow(taskActions, id),
-    pickVendor: (id) => pickVendorFlow(taskActions, id),
+    cycleVendor: (id) =>
+      cycleVendorFlow({ ...taskActions, notifyError: failuresOf(deps, id, "tasks.menu.changeEngine") }, id),
+    pickVendor: (id) =>
+      pickVendorFlow({ ...taskActions, notifyError: failuresOf(deps, id, "tasks.menu.changeEngine") }, id),
     togglePin: async (id) => {
       const task = tasks().find((candidate) => candidate.id === id)
       if (!task) return
       await orchestrator.setPinned(id, !task.pinned).catch((err) => {
-        notifyError(t("tasks.toast.pinFailed", { error: userFacingErrorMessage(err) }))
+        failuresOf(
+          deps,
+          id,
+          "tasks.menu.pin",
+        )(failedText(err, errorWithHint(err), (error) => t("tasks.toast.pinFailed", { error })))
       })
     },
     moveTask: async (id, delta) => {
       await orchestrator.moveTask(id, delta).catch((err) => {
-        notifyError(t("tasks.toast.moveFailed", { error: userFacingErrorMessage(err) }))
+        failuresOf(
+          deps,
+          id,
+          "tasks.menu.reorder",
+        )(failedText(err, errorWithHint(err), (error) => t("tasks.toast.moveFailed", { error })))
       })
     },
     moveProject: async (repo, target, side) => {

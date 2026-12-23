@@ -5,7 +5,7 @@ import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { type SkipVerdict, deliveryFooter } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { type SerializedTask, TYPED_NOT_SENT, mayHaveLanded } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { hostedKeyFor } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
 import type { IssueStatus } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 import { assertNotEmptySuccess } from "../../review/empty-success-guard.ts"
@@ -314,9 +314,11 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
   try {
     delivered = await deliverSendPrompt(ctx, daemon, taskId, task, tab, opts.respawn, text)
   } catch (err) {
-    const mayLand = err instanceof ApiError && err.code === "UNCONFIRMED"
+    const mayLand = mayHaveLanded(err)
     if (mayLand) rollback.undo = undefined
     await settle(mayLand)
+    if (owed && err instanceof ApiError && err.code === TYPED_NOT_SENT)
+      await markGateAnswersDelivered(daemon, owed.gateIds)
     throw err
   }
   if (!delivered.delivered) {

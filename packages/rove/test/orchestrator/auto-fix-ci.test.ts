@@ -60,7 +60,15 @@ describe("coerceAutoFix", () => {
   })
 })
 
-function world(over: { task?: Record<string, unknown>; engine?: string; delivered?: boolean; checks?: unknown } = {}) {
+function world(
+  over: {
+    task?: Record<string, unknown>
+    engine?: string
+    delivered?: boolean
+    typed?: boolean
+    checks?: unknown
+  } = {},
+) {
   const task = {
     id: "t1",
     branch: "feat/x",
@@ -86,6 +94,7 @@ function world(over: { task?: Record<string, unknown>; engine?: string; delivere
       deliverPromptToLiveEngineDetailed: async (_t: unknown, prompt: string) => {
         if (over.delivered === false) return { outcome: "no-session" }
         sent.push(prompt)
+        if (over.typed) throw Object.assign(new Error("Enter failed"), { code: "TYPED_NOT_SENT" })
         return { outcome: "delivered", tabId: "tab-1" }
       },
     },
@@ -103,6 +112,13 @@ describe("runAutoFixPass", () => {
     await runAutoFixPass(w.deps)
     expect(w.sent).toEqual(["[auto-fix CI 1/3] fix lint"])
     expect(w.task.autoFixCi).toEqual({ attempts: 1, lastSha: "sha-b" })
+  })
+
+  it("does not type the prompt a second time when only Enter failed", async () => {
+    const w = world({ typed: true })
+    await runAutoFixPass(w.deps)
+    await runAutoFixPass(w.deps)
+    expect(w.sent).toHaveLength(1)
   })
 
   it("holds while the engine is mid-turn and sends once it rests", async () => {

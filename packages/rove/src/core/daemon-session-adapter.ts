@@ -39,7 +39,7 @@ import {
 import { DEFAULT_TASK_VENDOR, type VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc.ts"
 import type { AutomationEnvPolicy } from "@sma1lboy/rove-daemon/daemon/automations/automation-env.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { type SerializedTask, mayHaveLanded } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/infra/platform-shell.js"
 import { type PtyScope, type TeardownScope, hostedKeyFor } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
 import type { TaskRepoView } from "@sma1lboy/rove-daemon/task-tree.ts"
@@ -300,7 +300,8 @@ export async function deliverPromptToLiveEngineDetailedAdapter(
     }
     const delivered = await deliverToHostedKey(host.rpc, key, prompt, { vendor: presence.vendor })
     return delivered === null ? { outcome: "no-session" } : { outcome: "delivered", tabId: tabIdFromHostedKey(key) }
-  } catch {
+  } catch (err) {
+    if (mayHaveLanded(err)) throw err
     return { outcome: "no-session" }
   } finally {
     host.close()

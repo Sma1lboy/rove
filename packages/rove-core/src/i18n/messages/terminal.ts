@@ -1,6 +1,8 @@
 export const en = {
   noTask: "(no session — press n to create)",
   exited: "process exited — F5 restarts it",
+  exitedThere: "process exited on {host}",
+  lostMachine: "lost the connection to {host}; what was running there may still be running — F5 reconnects",
   engineExit: {
     title: "Engine exited",
     titleCode: "Engine exited (code {code})",
@@ -115,6 +117,8 @@ export const zh: typeof en = {
   },
   noTask: "（无会话 —— 按 n 创建）",
   exited: "进程已退出 —— 按 F5 重启",
+  exitedThere: "{host} 上的进程已退出",
+  lostMachine: "与 {host} 的连接断了，那边的进程可能还在运行 —— 按 F5 重新连接",
   engineExit: {
     title: "引擎已退出",
     titleCode: "引擎已退出（退出码 {code}）",

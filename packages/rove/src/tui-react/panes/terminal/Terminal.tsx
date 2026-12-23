@@ -215,6 +215,7 @@ function TerminalSession(props: TerminalProps) {
   const requestReset = useTerminalReset({
     pty,
     acquireError,
+    machine: props.machine,
     cwd: props.cwd,
     taskId: props.taskId,
     bodyGeometry,
@@ -343,7 +344,11 @@ function TerminalSession(props: TerminalProps) {
               if (event.button === 0) requestReset()
             }}
           >
-            {t("terminal.exited")}
+            {pty?.lostMachine
+              ? t("terminal.lostMachine", { host: pty.lostMachine })
+              : props.machine
+                ? t("terminal.exitedThere", { host: props.machine })
+                : t("terminal.exited")}
           </text>
         </box>
       ) : null}

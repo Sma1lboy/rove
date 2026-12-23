@@ -1,6 +1,7 @@
 import { basename } from "node:path"
 import { BUILTIN_VENDORS } from "@sma1lboy/rove-core/types/vendor.ts"
 import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import type { PtyWriteResult } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { defaultPtyHostSocketPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import { type TeardownScope, isUnderKey } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
 import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
@@ -9,6 +10,10 @@ import { isGroupTab } from "./group-tab.ts"
 
 export interface HostedSessionRpc {
   request<T = unknown>(name: string, payload?: unknown): Promise<T>
+}
+
+export async function writeHosted(rpc: HostedSessionRpc, key: string, data: string): Promise<boolean | undefined> {
+  return (await rpc.request<PtyWriteResult | undefined>("pty.write", { key, data }))?.written
 }
 
 export interface HostedSessionClient {

@@ -106,6 +106,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `DISPATCHER_UNREACHABLE` | Dispatcher tab and task have no live engine |
 | `QUESTION_CHANGED` | `send --ask` named a question that is not the open one; nothing was sent |
 | `UNCONFIRMED` | The message may or may not have arrived: the session never confirmed it, or Rove restarted meanwhile |
+| `TYPED_NOT_SENT` | The message is in the session's input box but Enter failed. Press Enter there; sending again types it twice |
 | `NOT_DELIVERED` | Task created but prompt never reached engine |
 | `EMPTY_SUCCESS_REPORT` | Success report with 0 commits (pass `--allow-empty`) |
 | `SESSION_FAILED` | Engine session failed to start or write; `failure` says why when the engine exited: `{ cause, engine, output?, fix? }`, `cause` one of `notInstalled`, `signIn`, `outdated`, `usageLimit`, `badCommand`, `stopped`, `unknown` |

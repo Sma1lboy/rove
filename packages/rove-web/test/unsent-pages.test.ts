@@ -44,7 +44,7 @@ afterAll(() => {
   }
 })
 
-const { deliver, forgetUnsent, landed, outbox, sendPlain, since, tip } = await import(
+const { deliver, forgetUnsent, landed, outbox, sendError, sendPlain, since, tip } = await import(
   "../src/transcript/outbox-store.ts"
 )
 const { sendFromBox, holdUploads } = await import("../src/unsent/box.ts")
@@ -223,6 +223,10 @@ test("a refused send stays in its box, and is offered after a kill only", async 
   await reopen(reads())
   expect(outbox.get()[box] ?? []).toEqual([])
   setDraft(box, "")
+})
+
+test("a message typed but not sent says to press Enter, not to send it again", () => {
+  expect(sendError(new BridgeRequestError("TYPED_NOT_SENT", "raw"))).toContain("don't send it again")
 })
 
 test("a refused message is offered when its box now holds something else", async () => {
