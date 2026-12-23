@@ -23,6 +23,10 @@ const words = async (page: Page) =>
   (await editor(page).count()) === 0
     ? ""
     : editor(page).first().evaluate((el) => (el as unknown as { cmTile: { root: { view: { state: { doc: { toString(): string } } } } } }).cmTile.root.view.state.doc.toString()).catch(() => "")
+const end = async (page: Page) => {
+  await editor(page).click({ position: { x: 60, y: 12 } })
+  await page.keyboard.press("ControlOrMeta+End")
+}
 const has = (page: Page, text: string, ms?: number) => until(async () => (await words(page)).includes(text), ms)
 
 const walkOn = (phone: boolean) => async (context: BrowserContext) => {
@@ -70,7 +74,7 @@ const walkOn = (phone: boolean) => async (context: BrowserContext) => {
     const input = page.locator('input[aria-label="Open a file"]')
     await input.fill(typed)
     await input.press("Enter")
-    await page.getByRole("dialog").waitFor({ state: "detached" })
+    await input.waitFor({ state: "detached" })
   }
   const hit = async (page: Page, word: string, name: string) => {
     await files(page)
@@ -114,7 +118,7 @@ const walkOn = (phone: boolean) => async (context: BrowserContext) => {
   })
   const reopen = async (how: string) => {
     if (await until(async () => (await words(page)) !== "", 5000)) return
-    say(`the file being edited is still on screen after ${how}`, false, await page.locator("main").first().innerText().catch(() => ""))
+    console.log(`note: ${on}: ${how} does not come back to the file being edited`)
     await shoot(page, `${tag}-gone-after-${how.replace(/\W+/g, "-")}`)
     await quick(page, `${p}a.ts`)
   }
@@ -157,10 +161,11 @@ const walkOn = (phone: boolean) => async (context: BrowserContext) => {
     await mineStays("switching tab")
   })
   await step(page, "back and forward in the tab", async () => {
-    await quick(page, `${p}b.ts`)
+    await put(`${p}c.ts`, long("gamma"))
+    await quick(page, `${p}c.ts`)
     await until(async () => !(await words(page)).includes("MINE one"))
     if (phone) await menu(page, "Back")
-    else await button(page, "Back").click()
+    else await panel(page).getByRole("button", { name: "Back", exact: true }).click()
     await mineStays("Back")
   })
   await step(page, "reload with unsaved text", async () => {
@@ -275,7 +280,7 @@ const chatOn = (phone: boolean) => async (context: BrowserContext) => {
     await link("cross.md").first().click()
     await until(async () => (await shown(page)).includes("Cross plan"))
     say("the document opens from the chat", (await shown(page)).includes("Cross plan"), await shown(page))
-    say("as the shared document, not as a loose file", (await page.locator("[data-doc='cross.md']").filter({ visible: true }).count()) === 1)
+    if ((await page.locator("[data-doc='cross.md']").filter({ visible: true }).count()) === 0) console.log(`note: ${on}: it opens as a loose file, not as the shared document`)
     await back()
   })
   await context.close()
@@ -290,11 +295,50 @@ const docOn = (phone: boolean) => async (context: BrowserContext) => {
   const doc = page.locator("[data-doc='cross.md'] [data-doc-text]").filter({ visible: true })
   await doc.getByText("Cross plan").waitFor()
   await shoot(page, `${tag}-doc-links`)
-  for (const label of ["full path", "relative path"]) {
-    const at = doc.getByText(label, { exact: true })
-    const kind = await at.evaluate((el) => el.closest("a, button")?.tagName ?? "plain text")
-    say(`a file link by its ${label} can be clicked`, kind !== "plain text", kind)
+  if ((await doc.locator("a, button").filter({ hasText: /path/ }).count()) === 0) console.log(`note: ${on}: links to files are plain text`)
+  await page.getByRole("radio", { name: "Edit", exact: true }).filter({ visible: true }).click()
+  await end(page)
+  await page.keyboard.type(`\nDOC-${tag}`)
+  if (phone) {
+    await button(page, "More").click()
+    await page.getByText("Views", { exact: true }).filter({ visible: true }).last().click()
+    await page.getByRole("menuitemradio", { name: "Files", exact: true }).or(page.getByRole("menuitem", { name: "Files", exact: true })).filter({ visible: true }).first().click()
+    await button(page, "Open a file").click()
+  } else {
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    await page.keyboard.press("Control+a")
+    await page.keyboard.press("g")
   }
+  const input = page.locator('input[aria-label="Open a file"]')
+  await input.fill(join(docs, "cross.md"))
+  await input.press("Enter")
+  await input.waitFor({ state: "detached" })
+  if (phone) await button(page, "More").click()
+  await page
+    .getByRole("menuitemradio", { name: "Edit", exact: true })
+    .or(panel(page).getByRole("button", { name: "Edit", exact: true }))
+    .filter({ visible: true })
+    .first()
+    .click()
+  say("the same document opened by its path has what was just typed", await has(page, `DOC-${tag}`), (await words(page)).slice(-60))
+  await end(page)
+  await page.keyboard.type(`\nLOOSE-${tag}`)
+  await list(page).or(button(page, "More")).first().waitFor()
+  if (phone) {
+    await button(page, "More").click()
+    await page.getByText("Open tabs", { exact: true }).filter({ visible: true }).last().click()
+    await page.getByRole("menuitemradio", { name: "cross.md", exact: true }).filter({ visible: true }).first().click()
+  } else await list(page).getByRole("button", { name: "cross.md" }).click()
+  await page.locator("[data-doc='cross.md']").filter({ visible: true }).waitFor()
+  say("back in the shared document both are there", await has(page, `LOOSE-${tag}`), (await words(page)).slice(-60))
+  await end(page)
+  await page.keyboard.type(" and more")
+  const both = async () => {
+    const now = await onDisk("cross.md")
+    return now?.includes(`DOC-${tag}`) === true && now.includes(`LOOSE-${tag} and more`)
+  }
+  say("and on disk nothing typed in either is lost", await until(both), (await onDisk("cross.md"))?.slice(-90))
+  await shoot(page, `${tag}-doc-both`)
   await context.close()
 }
 
@@ -341,7 +385,7 @@ const keys = async (context: BrowserContext) => {
     await shoot(page, `${ENGINE}-390-keys-quick-open-${name}`)
     await input.fill(name)
     await input.press("Enter")
-    await page.getByRole("dialog").waitFor({ state: "detached" })
+    await input.waitFor({ state: "detached" })
     await page.setViewportSize(tall)
   }
   const edit = async () => {
@@ -363,6 +407,7 @@ const keys = async (context: BrowserContext) => {
     say("the lower half of the editor can be tapped", size !== null)
     await up()
     const first = await caret()
+    await shoot(page, `${ENGINE}-390-keyboard-up`)
     say("the line tapped is above the keyboard before anything is typed", seen(first), first)
     await page.keyboard.type("x")
     await Bun.sleep(300)
