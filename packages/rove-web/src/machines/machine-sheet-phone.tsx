@@ -117,7 +117,9 @@ export function MachineSheet(props: {
             )}
             {online && (
               <More label={t("machines.repos")}>
-                <RepoList model={props.model} alias={row.alias} />
+                <div className="pr-2">
+                  <RepoList model={props.model} alias={row.alias} />
+                </div>
               </More>
             )}
             {does.update && <SheetRow onClick={pick(does.update)}>{t("machines.update", { machine: name })}</SheetRow>}
