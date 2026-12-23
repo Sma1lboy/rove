@@ -1,7 +1,7 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { FILE_READ_MAX_BYTES, readPreviewFile } from "@sma1lboy/rove-client/worktree/file-read.ts"
+import { FILE_PART_MAX_BYTES, FILE_READ_MAX_BYTES, readFilePart, readPreviewFile } from "@sma1lboy/rove-client/worktree/file-read.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 let base: string
@@ -77,5 +77,44 @@ describe("readPreviewFile", () => {
     expect(await refused("big.pdf")).toBe("TOO_LARGE")
     writeFileSync(join(tree, "edge.pdf"), Buffer.alloc(FILE_READ_MAX_BYTES))
     expect((await readPreviewFile(tree, "edge.pdf")).size).toBe(FILE_READ_MAX_BYTES)
+  })
+})
+
+describe("readFilePart", () => {
+  const text = async (offset?: number, length?: number) => {
+    const part = await readFilePart(tree, "clip.mp4", offset, length)
+    return [Buffer.from(part.base64, "base64").toString(), part.size]
+  }
+
+  it("reads the asked range, stops at the end and returns nothing past it", async () => {
+    writeFileSync(join(tree, "clip.mp4"), "0123456789")
+    expect(await text(2, 3)).toEqual(["234", 10])
+    expect(await text(8, 100)).toEqual(["89", 10])
+    expect(await text(50, 5)).toEqual(["", 10])
+    expect(await text()).toEqual(["0123456789", 10])
+  })
+
+  it("never returns more than one part, however much is asked", async () => {
+    writeFileSync(join(tree, "big.csv"), Buffer.alloc(FILE_PART_MAX_BYTES + 9))
+    const part = await readFilePart(tree, "big.csv", 0, 1e9)
+    expect(Buffer.from(part.base64, "base64").length).toBe(FILE_PART_MAX_BYTES)
+    expect(part.size).toBe(FILE_PART_MAX_BYTES + 9)
+  })
+
+  it("says when the file changed between two parts", async () => {
+    writeFileSync(join(tree, "log.jsonl"), "{}\n")
+    const before = await readFilePart(tree, "log.jsonl")
+    appendFileSync(join(tree, "log.jsonl"), "{}\n")
+    expect((await readFilePart(tree, "log.jsonl")).version).not.toBe(before.version)
+  })
+
+  it("keeps the same confinement and type list", async () => {
+    writeFileSync(join(outside, "clip.mp4"), "secret")
+    symlinkSync(join(outside, "clip.mp4"), join(tree, "out.mp4"))
+    const code = (rel: string) => readFilePart(tree, rel).catch((err: { code?: string }) => err.code)
+    expect(await code("out.mp4")).toBe("BAD_ARGS")
+    expect(await code("../outside/clip.mp4")).toBe("BAD_ARGS")
+    expect(await code("notes.txt")).toBe("NOT_PREVIEWABLE")
+    expect(await code("gone.mp4")).toBe("NOT_FOUND")
   })
 })

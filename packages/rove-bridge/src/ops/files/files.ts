@@ -1,3 +1,4 @@
+import { FILE_PART_MAX_BYTES } from "@sma1lboy/rove-client/worktree/file-read.ts"
 import { isRemoteWorkspace } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { loadStateFile, updateStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import {
@@ -270,6 +271,21 @@ export function createFilesOps(deps: FilesDeps = defaultDeps): OpTable {
         "rove api worktree-file — one markdown/HTML/SVG/image/PDF/CSS/JS/font file of the task's worktree (real path confined to it, 5 MB cap), base64",
       async run(args, { api }) {
         return api.verb("worktree-file", [flag("task-id", taskId(args)), flag("path", relPath(args, "path"))])
+      },
+    }),
+    "file.part": spec({
+      kind: "read",
+      destructive: false,
+      wraps: "rove api worktree-file-part — one byte range (2 MB at most) of a previewable, media or data file, base64",
+      async run(args, { api }) {
+        const offset = optInt(args, "offset", 0, Number.MAX_SAFE_INTEGER) ?? 0
+        const length = optInt(args, "length", 1, FILE_PART_MAX_BYTES) ?? FILE_PART_MAX_BYTES
+        return api.verb("worktree-file-part", [
+          flag("task-id", taskId(args)),
+          flag("path", relPath(args, "path")),
+          flag("offset", String(offset)),
+          flag("length", String(length)),
+        ])
       },
     }),
     "review.list": spec({
