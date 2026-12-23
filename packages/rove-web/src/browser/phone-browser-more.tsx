@@ -7,6 +7,7 @@ import { editorShown, fileViewKey, notesAsked, showSource, sourceShown } from ".
 import { canEdit } from "../files/file-source.ts"
 import { startEditing } from "../files/start-editing.ts"
 import { t } from "../i18n/index.ts"
+import { requireChunk } from "../lib/chunk-load.ts"
 import { rowsAround } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { type NarrowView, narrowView, reopened } from "../panels/panel-layout.ts"
@@ -45,7 +46,7 @@ export function useLeaveGoneFile(model: AppModel, taskId: string | undefined, ta
     if (!back || !taskId || !url) return
     let live = true
     const ask = async () => {
-      const { goneFile } = await import("./gone-file.ts")
+      const { goneFile } = await requireChunk(import("./gone-file.ts"))
       const gone = await goneFile(model, taskId, url)
       if (!live) return
       reopened.set(false)

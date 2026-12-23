@@ -15,6 +15,7 @@ export function versionAction(served: string | null, reported: string, reloadedF
 export interface VersionWatchDeps {
   readonly storage: Pick<Storage, "getItem" | "setItem"> | null
   readonly reload: () => void
+  readonly reachable?: () => Promise<boolean>
   readonly build?: BuildWatch
 }
 
@@ -62,12 +63,21 @@ export function safeToReload(hidden: boolean, doc: Document = document): boolean
   return hidden || !el || !(el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))
 }
 
+const PAGE_ANSWER_MS = 5_000
+
+export const pageAnswers = (url: string, timeoutMs = PAGE_ANSWER_MS): Promise<boolean> =>
+  fetch(url, { cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(timeoutMs) }).then(
+    (res) => res.status < 500,
+    () => false,
+  )
+
 export function browserDeps(offer?: (reload: () => void) => void): VersionWatchDeps {
   let storage: Storage | null = null
   try {
     storage = window.sessionStorage
   } catch {}
   const reload = () => window.location.reload()
+  const reachable = () => pageAnswers(window.location.href)
   const build: BuildWatch | undefined =
     ownBuild && offer
       ? {
@@ -78,7 +88,7 @@ export function browserDeps(offer?: (reload: () => void) => void): VersionWatchD
           visibility: document,
         }
       : undefined
-  return { storage, reload, ...(build ? { build } : {}) }
+  return { storage, reload, reachable, ...(build ? { build } : {}) }
 }
 
 const BUILD_CHECK_GAP_MS = 10_000
@@ -169,13 +179,28 @@ export function reloadOnStaleChunk(
   target: Pick<EventTarget, "addEventListener"> = window,
   deps: VersionWatchDeps = browserDeps(),
   now: () => number = Date.now,
+  askAgainMs = 1000,
 ): void {
   let last = 0
   let reloadingAt: number | null = null
+  let waiting = false
+  const reload = () => {
+    waiting = false
+    last = reloadingAt = now()
+    try {
+      deps.storage?.setItem(CHUNK_RELOAD_AT, String(last))
+    } catch {}
+    deps.reload()
+  }
+  const reloadOnceReachable = async (reachable: () => Promise<boolean>) => {
+    waiting = true
+    while (!(await reachable())) await new Promise((next) => setTimeout(next, askAgainMs))
+    reload()
+  }
   target.addEventListener("vite:preloadError", (event) => {
     if (loadingOutsideBuild()) return
     const at = now()
-    if (reloadingAt !== null && at - reloadingAt < CHUNK_RELOAD_GAP_MS) {
+    if (waiting || (reloadingAt !== null && at - reloadingAt < CHUNK_RELOAD_GAP_MS)) {
       event.preventDefault()
       return
     }
@@ -183,12 +208,8 @@ export function reloadOnStaleChunk(
       last = Number(deps.storage?.getItem(CHUNK_RELOAD_AT) ?? last)
     } catch {}
     if (at - last < CHUNK_RELOAD_GAP_MS) return
-    last = at
-    reloadingAt = at
-    try {
-      deps.storage?.setItem(CHUNK_RELOAD_AT, String(last))
-    } catch {}
     event.preventDefault()
-    deps.reload()
+    if (deps.reachable) void reloadOnceReachable(deps.reachable)
+    else reload()
   })
 }

@@ -121,7 +121,8 @@ export function ArtifactView({
         </Suspense>
       ) : isMedia(kind) ? (
         <LocalMedia
-          key={`${taskId}\0${path}\0${props.reloadAt}`}
+          key={`${taskId}\0${path}`}
+          reloadAt={`${props.reloadAt}`}
           client={props.model.client}
           source={{ taskId: props.taskId, path: props.path }}
           kind={kind}

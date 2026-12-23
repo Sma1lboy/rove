@@ -13,6 +13,7 @@ import { PrefixHud } from "./keys/prefix-guide.tsx"
 import { usePrefixLayer } from "./keys/prefix.tsx"
 import { loadUserKeys } from "./keys/user-keys.ts"
 import { useWorkspaceKeys } from "./keys/workspace-keys.tsx"
+import { requireChunk } from "./lib/chunk-load.ts"
 import { everyVisible } from "./lib/every-visible.ts"
 import { type AppModel, selectedRow } from "./model.ts"
 import { usePageNav } from "./mods/pages-host.tsx"
@@ -112,7 +113,7 @@ function Shell({ model }: { model: AppModel }) {
   useEffect(() => {
     if (!hello) return
     const check = () =>
-      void import("./desktop/update-prompt.tsx").then(({ maybeAskToUpdate }) =>
+      void requireChunk(import("./desktop/update-prompt.tsx")).then(({ maybeAskToUpdate }) =>
         checkForUpdate(model.client).then(maybeAskToUpdate),
       )
     const cancelIdle = scheduleIdle(() => {
@@ -130,9 +131,11 @@ function Shell({ model }: { model: AppModel }) {
     preloadTerminal()
     preloadViews()
     return scheduleIdle(() => {
-      void Promise.all([import("./sessions/legacy-adopt-prompt.tsx"), import("./relay/connect-nudge.tsx")]).then(
-        ([{ maybeAskLegacyAdopt }, { maybeNudgeConnectors }]) =>
-          maybeAskLegacyAdopt(model).then(() => maybeNudgeConnectors(model)),
+      void Promise.all([
+        requireChunk(import("./sessions/legacy-adopt-prompt.tsx")),
+        requireChunk(import("./relay/connect-nudge.tsx")),
+      ]).then(([{ maybeAskLegacyAdopt }, { maybeNudgeConnectors }]) =>
+        maybeAskLegacyAdopt(model).then(() => maybeNudgeConnectors(model)),
       )
     }, 2000)
   }, [hello, model])

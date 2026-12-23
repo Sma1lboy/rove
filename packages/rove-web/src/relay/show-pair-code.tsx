@@ -4,6 +4,7 @@ import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { useState } from "react"
 import { t } from "../i18n/index.ts"
+import { requireChunk } from "../lib/chunk-load.ts"
 import type { AppModel } from "../model.ts"
 import { FIELD, FIELD_LABEL } from "../ui/controls/form.ts"
 import { PAIR_SHORT_CODE } from "../ui/pages/pairing.ts"
@@ -22,7 +23,7 @@ export function ShowPairCode({ model }: { model: AppModel }) {
   const [state, setState] = useState<"idle" | "making" | PairingWithQr | { error: string }>("idle")
   const show = () => {
     setState("making")
-    Promise.all([model.client.request<Pairing>("phone.pair"), import("uqr")]).then(
+    Promise.all([model.client.request<Pairing>("phone.pair"), requireChunk(import("uqr"))]).then(
       ([pairing, { renderSVG }]) =>
         setState({
           ...pairing,

@@ -30,7 +30,14 @@ type Load =
   | { readonly kind: "asking" }
   | { readonly kind: "tap"; readonly size: number }
   | { readonly kind: "loading"; readonly size: number; readonly part: number }
-  | { readonly kind: "ready"; readonly url: string; readonly again?: boolean }
+  | {
+      readonly kind: "ready"
+      readonly url: string
+      readonly read?: number
+      readonly again?: boolean
+      readonly lost?: boolean
+      readonly away?: boolean
+    }
   | {
       readonly kind: "failed"
       readonly text: string
@@ -39,7 +46,7 @@ type Load =
       readonly away?: boolean
     }
 
-const failure = (err: unknown): Load => ({
+const failure = (err: unknown): Extract<Load, { kind: "failed" }> => ({
   kind: "failed",
   text: readFailure(err),
   lost: err instanceof BridgeRequestError && err.code === "NOT_CONNECTED",
@@ -113,7 +120,8 @@ export function LocalMedia({
   source: { taskId, path },
   kind,
   fallback,
-}: { client: MediaClient; source: FileSource; kind: MediaKind; fallback?: ReactNode }) {
+  reloadAt,
+}: { client: MediaClient; source: FileSource; kind: MediaKind; fallback?: ReactNode; reloadAt?: string }) {
   useLocale()
   const chat = fallback !== undefined
   const name = path.slice(path.lastIndexOf("/") + 1)
@@ -122,7 +130,10 @@ export function LocalMedia({
   const stopped = useRef<AbortController | null>(null)
   const cuts = useRef(0)
   const renewed = useRef(Number.NEGATIVE_INFINITY)
-  const lost = load.kind === "failed" && load.lost === true
+  const seen = useRef(reloadAt)
+  const held = load.kind === "failed" || load.kind === "ready" ? load : null
+  const playable = load.kind === "ready"
+  const lost = held?.lost === true
 
   const ask = useCallback(
     (quiet?: boolean) => {
@@ -132,11 +143,14 @@ export function LocalMedia({
       client.request<MediaReply>("media.open", { taskId, path }).then(
         ({ url, size, version }) => {
           if (mine === turn.current && !chat) fileShown(taskId, path, version)
-          show(relayed ? { kind: "tap", size } : { kind: "ready", url })
+          show(relayed ? { kind: "tap", size } : { kind: "ready", url, read: mine })
         },
         (err) => {
-          if (mine === turn.current && !chat && isGone(err)) fileShown(taskId, path, null)
-          show(failure(err))
+          if (mine !== turn.current) return
+          if (!chat && isGone(err)) fileShown(taskId, path, null)
+          const failed = failure(err)
+          const { lost, away } = failed
+          setLoad((now) => (now.kind === "ready" && (lost || away) ? { ...now, lost, away } : failed))
         },
       )
     },
@@ -149,8 +163,16 @@ export function LocalMedia({
       stopped.current?.abort()
     }
   }, [ask])
-  useEffect(() => (lost ? client.onOpen(() => ask()) : undefined), [client, lost, ask])
-  useMachineRetry(load.kind === "failed" && load.away === true && load, () => ask(true))
+  useEffect(() => {
+    if (seen.current === reloadAt) return
+    seen.current = reloadAt
+    stopped.current?.abort()
+    cuts.current = 0
+    renewed.current = Number.NEGATIVE_INFINITY
+    ask(true)
+  }, [reloadAt, ask])
+  useEffect(() => (lost ? client.onOpen(() => ask(playable)) : undefined), [client, lost, playable, ask])
+  useMachineRetry(held?.away === true && held, () => ask(true))
   const url = load.kind === "ready" || load.kind === "failed" ? load.url : undefined
   const blob = url?.startsWith("blob:") ? url : null
   useEffect(() => () => void (blob && URL.revokeObjectURL(blob)), [blob])
@@ -227,7 +249,7 @@ export function LocalMedia({
       case "ready":
         return (
           <Player
-            key={`${load.url} ${load.again}`}
+            key={`${load.url} ${load.again} ${load.read}`}
             place={`${taskId}\0${path}`}
             kind={kind}
             src={load.url}
