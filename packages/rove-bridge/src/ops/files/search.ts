@@ -13,6 +13,7 @@ import { flag, optText, taskId, text } from "../args.ts"
 import { SwrCache } from "../session/swr-cache.ts"
 import type { Args, BridgeApi, OpContext, OpTable } from "../types.ts"
 import { type ListFiles, localWorktree } from "./listing.ts"
+import { outsideOnOlderRove } from "./older-rove.ts"
 
 const FIND_LIMIT = 50
 const FIND_QUERY_MAX = 500
@@ -135,7 +136,7 @@ export function createSearchOps(list: ListFiles, now: () => number, search: Sear
     const dir = text(args, "dir", PATH_MAX)
     const root = await localWorktree(id, api)
     if (root) return { ...(await listFolder(root, dir)), root }
-    return api.verb("worktree-files", [flag("task-id", id), flag("dir", dir)])
+    return api.verb("worktree-files", [flag("task-id", id), flag("dir", dir)]).catch(outsideOnOlderRove)
   }
 
   async function searchHere(args: Args, ctx: OpContext) {

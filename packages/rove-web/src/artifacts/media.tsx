@@ -5,6 +5,7 @@ import { type ReactNode, type SyntheticEvent, useCallback, useEffect, useLayoutE
 import { BridgeRequestError } from "../bridge.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { isTouch } from "../keys/key-hints.ts"
+import { isMachineAway, useMachineRetry } from "../machines/machine-away.ts"
 import { relayed } from "../relay/relay-transport.ts"
 import * as s from "../ui/media.ts"
 import type { MediaKind } from "./artifact.ts"
@@ -30,12 +31,19 @@ type Load =
   | { readonly kind: "tap"; readonly size: number }
   | { readonly kind: "loading"; readonly size: number; readonly part: number }
   | { readonly kind: "ready"; readonly url: string; readonly again?: boolean }
-  | { readonly kind: "failed"; readonly text: string; readonly url?: string; readonly lost?: boolean }
+  | {
+      readonly kind: "failed"
+      readonly text: string
+      readonly url?: string
+      readonly lost?: boolean
+      readonly away?: boolean
+    }
 
 const failure = (err: unknown): Load => ({
   kind: "failed",
   text: readFailure(err),
   lost: err instanceof BridgeRequestError && err.code === "NOT_CONNECTED",
+  away: isMachineAway(err),
 })
 
 const RESUME_MS = 3_000
@@ -116,21 +124,24 @@ export function LocalMedia({
   const renewed = useRef(Number.NEGATIVE_INFINITY)
   const lost = load.kind === "failed" && load.lost === true
 
-  const ask = useCallback(() => {
-    const mine = ++turn.current
-    const show = (next: Load) => mine === turn.current && setLoad(next)
-    setLoad({ kind: "asking" })
-    client.request<MediaReply>("media.open", { taskId, path }).then(
-      ({ url, size, version }) => {
-        if (mine === turn.current && !chat) fileShown(taskId, path, version)
-        show(relayed ? { kind: "tap", size } : { kind: "ready", url })
-      },
-      (err) => {
-        if (mine === turn.current && !chat && isGone(err)) fileShown(taskId, path, null)
-        show(failure(err))
-      },
-    )
-  }, [client, taskId, path, chat])
+  const ask = useCallback(
+    (quiet?: boolean) => {
+      const mine = ++turn.current
+      const show = (next: Load) => mine === turn.current && setLoad(next)
+      if (quiet !== true) setLoad({ kind: "asking" })
+      client.request<MediaReply>("media.open", { taskId, path }).then(
+        ({ url, size, version }) => {
+          if (mine === turn.current && !chat) fileShown(taskId, path, version)
+          show(relayed ? { kind: "tap", size } : { kind: "ready", url })
+        },
+        (err) => {
+          if (mine === turn.current && !chat && isGone(err)) fileShown(taskId, path, null)
+          show(failure(err))
+        },
+      )
+    },
+    [client, taskId, path, chat],
+  )
   useEffect(() => {
     ask()
     return () => {
@@ -138,7 +149,8 @@ export function LocalMedia({
       stopped.current?.abort()
     }
   }, [ask])
-  useEffect(() => (lost ? client.onOpen(ask) : undefined), [client, lost, ask])
+  useEffect(() => (lost ? client.onOpen(() => ask()) : undefined), [client, lost, ask])
+  useMachineRetry(load.kind === "failed" && load.away === true && load, () => ask(true))
   const url = load.kind === "ready" || load.kind === "failed" ? load.url : undefined
   const blob = url?.startsWith("blob:") ? url : null
   useEffect(() => () => void (blob && URL.revokeObjectURL(blob)), [blob])
@@ -231,7 +243,7 @@ export function LocalMedia({
           <span className={box}>
             <ErrorLine as="span">{load.text}</ErrorLine>
             <span className="flex gap-3">
-              <Button variant="link" onClick={ask}>
+              <Button variant="link" onClick={() => ask()}>
                 {t("transcript.retry")}
               </Button>
               {load.url && (

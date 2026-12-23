@@ -5,7 +5,7 @@ import { LocalMedia } from "../artifacts/media.tsx"
 import { fileHome } from "../browser/file-home.ts"
 import type { AppModel } from "../model.ts"
 import { mentionOf } from "./mentions.tsx"
-import type { ImageRead } from "./transcript-image-store.ts"
+import { type ImageRead, attachmentRead } from "./transcript-image-store.ts"
 import { ImageRef } from "./transcript-image.tsx"
 
 const IMAGE_FILE = /\.(?:png|jpe?g|gif|webp|svg)$/i
@@ -13,7 +13,7 @@ const ATTACHMENT = /\/\.rove\/attachments\/[^/]+$/
 
 export function localImageRead(path: string, tasks: readonly TaskRow[], taskId?: string): ImageRead | null {
   if (!IMAGE_FILE.test(path)) return null
-  if (ATTACHMENT.test(path)) return { op: "attachment.get", args: { path } }
+  if (ATTACHMENT.test(path)) return attachmentRead(path, taskId)
   const home = fileHome(path, tasks, taskId)
   return home && { op: "file.read", args: { taskId: home.task.id, path: home.rel } }
 }

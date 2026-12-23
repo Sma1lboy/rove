@@ -1,6 +1,7 @@
 export const en = {
   docs: {
     title: "Project docs",
+    titleOn: "{machine}: project docs",
     empty: "Every session of this project shares what you put here.",
     new: "New document",
     create: "Create",
@@ -134,6 +135,7 @@ export const en = {
 export const zh: typeof en = {
   docs: {
     title: "项目文档",
+    titleOn: "{machine}：项目文档",
     empty: "放在这里的文档，这个项目的所有会话都能看到。",
     new: "新建文档",
     create: "创建",

@@ -15,6 +15,7 @@ import { flies } from "./outbox.tsx"
 import { isAsk } from "./tool-results.ts"
 import { type Entry, type ToolLine, splitImageRefs } from "./transcript-data.ts"
 import { type EntryActs, entryUnchanged } from "./transcript-entry.ts"
+import { attachmentRead } from "./transcript-image-store.ts"
 import { ImageRef } from "./transcript-image.tsx"
 import { CompactionRow, NoticeRow, Thinking, ToolRow, ToolsFold, type TranscriptShow } from "./transcript-parts.tsx"
 import { FileThumbs, SentReplies, ViaLabel } from "./transcript-via.tsx"
@@ -25,6 +26,7 @@ const INTERRUPTED = /^\[Request interrupted by user[^\]]*\]$/
 
 export const EntryView = memo(function EntryView(props: {
   model: AppModel
+  taskId: string
   entry: Entry
   failed: ReadonlySet<string>
   declined: ReadonlySet<string>
@@ -124,7 +126,7 @@ export const EntryView = memo(function EntryView(props: {
           {images.length > 0 && (
             <div className={s.CHAT_IMAGES}>
               {images.map((path) => (
-                <ImageRef key={path} model={props.model} path={path} />
+                <ImageRef key={path} model={props.model} path={path} read={attachmentRead(path, props.taskId)} />
               ))}
             </div>
           )}
@@ -156,7 +158,7 @@ export const EntryView = memo(function EntryView(props: {
       {shots.length > 0 && (
         <div className={s.CHAT_IMAGES} data-tp-part="tool-images">
           {shots.map((path) => (
-            <ImageRef key={path} model={props.model} path={path} />
+            <ImageRef key={path} model={props.model} path={path} read={attachmentRead(path, props.taskId)} />
           ))}
         </div>
       )}

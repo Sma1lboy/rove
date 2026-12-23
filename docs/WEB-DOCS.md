@@ -1,6 +1,6 @@
 # Project docs
 
-Project docs are Markdown files that every session of a project shares, whatever worktree or engine it runs in. Open **Files** in a session and look for **Project docs**.
+Project docs are Markdown files that every session of a project shares, whatever worktree or engine it runs in. Open **Files** in a session and look for **Project docs**. For a session on another computer the title names that computer: each one keeps its own documents.
 
 ## Write one
 

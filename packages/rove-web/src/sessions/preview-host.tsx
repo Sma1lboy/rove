@@ -9,6 +9,7 @@ import { FileEditor } from "../files/file-editor.tsx"
 import { canEdit, savedFiles } from "../files/file-source.ts"
 import { editPlace, startEditing } from "../files/start-editing.ts"
 import { t, useLocale } from "../i18n/index.ts"
+import { useRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { relayed } from "../relay/relay-transport.ts"
 import { useNarrow } from "../shell/layout.ts"
@@ -31,7 +32,7 @@ export function PreviewHost(props: {
   const key = fileViewKey(view.taskId, view.path)
   const media = isMedia(kind)
   const source = useStore(sourceShown).has(key) && !media
-  const task = useStore(model.tasks)?.tasks.find((row) => row.id === view.taskId)
+  const task = useRow(model, view.taskId)
   const editable = view.file === true && canEdit(view.path, task)
   const editing = useStore(editorShown).has(key) && editable
   const place = useStore(editPlace)

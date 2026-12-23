@@ -39,6 +39,7 @@ function Chat({ messages }: { messages: readonly RawMessage[] }) {
     <>
       {entries.map((entry) => (
         <EntryView
+          taskId="T1"
           key={entry.index}
           {...transcript}
           model={model}

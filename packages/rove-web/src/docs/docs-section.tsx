@@ -31,10 +31,11 @@ export function DocsSection({ model, task, narrow }: { model: AppModel; task: Ta
   if (params === null || NOT_HERE.has(list.code) || (!list.value && !list.failed)) return null
   const docs = list.value?.docs ?? []
   const now = Date.now()
+  const title = task.machine ? t("docs.titleOn", { machine: task.machine.label }) : t("docs.title")
   return (
     <section
       className="flex flex-none flex-col gap-0.5 pb-2"
-      aria-label={t("docs.title")}
+      aria-label={title}
       data-docs=""
       onKeyDown={(e) => e.stopPropagation()}
     >
@@ -46,7 +47,9 @@ export function DocsSection({ model, task, narrow }: { model: AppModel; task: Ta
           onClick={() => setOpen(!open)}
         >
           <Chevron right={!open} />
-          <span className="truncate text-muted-foreground">{t("docs.title")}</span>
+          <span className="truncate text-muted-foreground" title={title}>
+            {title}
+          </span>
         </Button>
         <Button
           variant="icon"

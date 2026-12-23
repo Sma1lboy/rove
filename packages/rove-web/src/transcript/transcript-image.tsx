@@ -12,6 +12,7 @@ import {
 } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { requireChunk } from "../lib/chunk-load.ts"
+import { isMachineAway, useMachineRetry } from "../machines/machine-away.ts"
 import type { AppModel } from "../model.ts"
 import { dialog } from "../ui.ts"
 import * as s from "../ui/chat/transcript.ts"
@@ -67,6 +68,8 @@ export function ImageRef({
   const readRef = useRef(read)
   readRef.current = read
   useEffect(() => loader.mount(key, () => hostRef.current, readRef.current), [loader, key])
+
+  useMachineRetry(state.kind === "failed" && isMachineAway(state) && state, () => loader.retry(key))
 
   const name = path.split("/").pop() ?? path
   if (state.kind === "failed") {

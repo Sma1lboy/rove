@@ -5,6 +5,7 @@ import { join } from "node:path"
 import type { DiffComment } from "@sma1lboy/rove-core/worktree/diff-comments.ts"
 import { type NoteStore, createFilesOps } from "../src/ops/files/files.ts"
 import type { BridgeApi, OpTable } from "../src/ops/types.ts"
+import { BridgeError } from "../src/transport/protocol.ts"
 
 type Call = { kind: "verb" | "rpc"; name: string; payload: unknown }
 
@@ -80,6 +81,31 @@ describe("file.read", () => {
       ["--task-id=t1", "--path=/tmp/a.mp4", "--offset=7", "--length=3"],
     ])
     await expect(run("file.part", { taskId: "t1", path: "a.mp4", offset: -1 }, api)).rejects.toThrow("offset")
+  })
+})
+
+test("a computer whose Rove cannot open or list outside the worktree is said to be too old", async () => {
+  const { run } = setup()
+  const says = (code: string, message: string) => () => {
+    throw new BridgeError(code, message, { machine: "deck" })
+  }
+  const { api } = fakeApi({
+    "worktree-file": says("BAD_ARGS", "path must be relative to the worktree"),
+    "worktree-files": says("BAD_FLAG", 'unknown flag --dir for "worktree-files"'),
+  })
+  const far = { ...api, machineOf: () => "deck" }
+  for (const [op, args] of [
+    ["file.read", { path: "/tmp/a.md" }],
+    ["files.browse", { dir: "/tmp" }],
+  ] as const) {
+    await expect(run(op, { taskId: "t1", ...args }, far)).rejects.toMatchObject({
+      code: "MACHINE_VERSION_SKEW",
+      detail: { machine: "deck" },
+    })
+  }
+  const denied = fakeApi({ "worktree-file": says("INBOUND_DENIED", "no") }).api
+  await expect(run("file.read", { taskId: "t1", path: "/tmp/a.md" }, denied)).rejects.toMatchObject({
+    code: "INBOUND_DENIED",
   })
 })
 
