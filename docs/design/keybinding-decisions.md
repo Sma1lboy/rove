@@ -1225,6 +1225,14 @@ Use the same Return behavior as the message composer. Enter sends a ready draft 
 - **While typing, `↑`/`↓` move through the matches, `enter` keeps the filter and returns to the list keys, and `esc` clears it.** With a kept filter, `esc` clears it first and a second `esc` closes the page; `q` still closes at once.
 - Waiting on owner sign-off.
 
+## Open a file and search text on the web (2026-12-23, PROPOSED)
+
+- **`ctrl+a` `g` opens a file by name** ("go to"), and **`ctrl+a` `shift+f` searches text in files**. `f` alone stays Fork. `s` was left free for the queue proposal of 2026-12-22.
+- **Rove Desktop on macOS adds `cmd+p` and `cmd+shift+f`**, the keys most editors use. A browser keeps `cmd+p` for printing, so there it stays with the browser.
+- Both work with a session selected and only in the web client and Rove Desktop, so the TUI's Settings does not list them. The TUI's Files pane already searches names and text with `/`.
+- **`/` with the web Files pane focused moves to its search box**, as it does in the TUI. `esc` clears the search, and a second `esc` returns to the file list.
+- Waiting on owner sign-off.
+
 ## Text editor keys in project docs (2026-12-23, PROPOSED)
 
 - **`ctrl+s` (`cmd+s` on macOS) saves the open document at once**, instead of opening the browser's Save dialog. Text also saves by itself after a pause.

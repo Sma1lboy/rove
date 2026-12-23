@@ -147,11 +147,9 @@ describe("listFiles", () => {
     runGit.mockResolvedValue(ok("b.ts\na.ts\na.ts\n"))
     return listFiles("/repo").then((files) => {
       expect(files).toEqual(["a.ts", "b.ts"])
-      expect(runGit).toHaveBeenCalledWith(
-        "/repo",
-        ["ls-files", "--cached", "--others", "--exclude-standard", "--full-name"],
-        { signal: undefined },
-      )
+      expect(runGit).toHaveBeenCalledWith("/repo", ["ls-files", "--cached", "--others", "--exclude-standard"], {
+        signal: undefined,
+      })
     })
   })
 

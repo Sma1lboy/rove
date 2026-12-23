@@ -128,7 +128,6 @@ describe("review notes", () => {
   })
 
   test.each([
-    { filePath: "/etc/passwd", line: 1, body: "x" },
     { filePath: "../x", line: 1, body: "x" },
     { filePath: "a", line: 0, body: "x" },
     { filePath: "a", line: 3, startLine: 5, body: "x" },

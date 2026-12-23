@@ -2,6 +2,7 @@ import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import type { MenuState, MenuItem as UiMenuItem } from "@sma1lboy/rove-ui/menu-items.ts"
 import type { MouseEvent, ReactNode } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
+import type { FileJump } from "./browser/file-jump.ts"
 import { type SkyScene, nextSky } from "./celestial/visits.ts"
 import type { DiffScope } from "./panels/panel-model.ts"
 import { SECTION_GROUPS, type SettingsSection } from "./settings/settings-sections.ts"
@@ -109,6 +110,7 @@ export interface Preview {
   readonly scope: DiffScope
   readonly file?: true
   readonly borrowed?: true
+  readonly jump?: FileJump
 }
 
 export const PAGE_IDS = [

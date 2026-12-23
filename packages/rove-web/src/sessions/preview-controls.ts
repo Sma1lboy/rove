@@ -9,6 +9,7 @@ import {
   useState,
 } from "react"
 import { deliverToSession } from "../browser/browser-deliver.ts"
+import { jumpWaits, takeJump } from "../browser/file-jump.ts"
 import { useRowHandlers } from "../diff/diff-line.tsx"
 import { pairRows } from "../diff/diff-paint.ts"
 import { useDiffSearch } from "../diff/diff-search.tsx"
@@ -56,7 +57,7 @@ export function usePreviewControls(args: {
   const [anchor, setAnchor] = useState<number | null>(null)
   const [picked, setPicked] = useState(false)
   const [sending, setSending] = useState(false)
-  const [reveal, setReveal] = useState<{ readonly toTop?: true }>({})
+  const [reveal, setReveal] = useState<{ readonly to?: "start" | "center" }>({})
 
   useEffect(() => {
     if (shown.includes(cursor)) return
@@ -79,23 +80,36 @@ export function usePreviewControls(args: {
     if (was[cursor]?.kind !== "file") setPicked((on) => on && next !== null)
   }, [rows, cursor])
 
+  const { jump } = view
+  const ready = !data.stale && rows.length > 0
+  useLayoutEffect(() => {
+    if (!ready || !jumpWaits(jump)) return
+    takeJump(jump)
+    const exact = rows.findIndex((row) => row.newNo === jump.line)
+    setCursor(exact >= 0 ? exact : rows.length - 1)
+    setAnchor(null)
+    setPicked(false)
+    setReveal({ to: "center" })
+  }, [jump, ready, rows])
+
   const scrolled = useRef(false)
   const revealed = useRef(reveal)
   useEffect(() => {
-    if (!scrolled.current) {
+    if (!scrolled.current && reveal.to !== "center") {
       scrolled.current = true
       return
     }
-    if (seen.current.stay) {
-      seen.current.stay = false
-      return
-    }
-    const toTop = reveal.toTop && revealed.current !== reveal
+    scrolled.current = true
+    const to = revealed.current === reveal ? undefined : reveal.to
+    const stay = seen.current.stay && to !== "center"
+    seen.current.stay = false
+    if (stay) return
     revealed.current = reveal
     const at =
       host.current?.querySelector(`[data-file-top="${cursor}"]`) ??
       host.current?.querySelector(`[data-row="${cursor}"]`)
-    at?.scrollIntoView({ block: toTop ? "start" : "nearest" })
+    if (to === "center") at?.dispatchEvent(new Event("wheel"))
+    at?.scrollIntoView({ block: to ?? "nearest" })
   }, [cursor, host, reveal])
 
   const target = noteTarget(rows, cursor, anchor)
@@ -189,7 +203,7 @@ export function usePreviewControls(args: {
   }
   const jumpFile = () => {
     goto(nextFile(host.current, [...stats.keys()], cursor))
-    setReveal({ toTop: true })
+    setReveal({ to: "start" })
   }
   const jumpComment = () =>
     goto(

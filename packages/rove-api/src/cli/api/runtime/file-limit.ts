@@ -1,6 +1,9 @@
 import { realpath } from "node:fs/promises"
 import { dirname, isAbsolute, resolve } from "node:path"
+import { type ExecHost, LocalExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
+import { execHostForWorktreePath } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
+import { folderPath } from "@sma1lboy/rove-core/worktree/folder.ts"
 import {
   type ApiParams,
   INSIDE_WORKTREE,
@@ -20,20 +23,29 @@ export function takeFileLimit(params: ApiParams): { readonly params: ApiParams; 
   return limit === undefined ? { params } : { params: rest, limit: String(limit) }
 }
 
-async function realOrParent(path: string): Promise<string> {
+async function realOn(exec: ExecHost, path: string): Promise<string> {
+  if (!exec.isRemote) return realpath(path)
+  const { exitCode, stdout } = await exec.run(["realpath", path])
+  if (exitCode !== 0) throw new Error(`cannot resolve ${path}`)
+  return stdout.trim()
+}
+
+async function realOrParent(exec: ExecHost, path: string): Promise<string> {
   try {
-    return await realpath(path)
+    return await realOn(exec, path)
   } catch {
     const parent = dirname(path)
-    return parent === path ? path : realOrParent(parent)
+    return parent === path ? path : realOrParent(exec, parent)
   }
 }
 
 export async function refuseFilesOutside(ctx: VerbContext, worktree: string): Promise<void> {
   const limit = ctx.caller.insideWorktree
-  if (limit === undefined) return
-  for (const file of ctx.args.files(true)) {
-    if (!(await holds(worktree, resolve(worktree, file))))
+  const files = ctx.args.files(true)
+  if (limit === undefined || files.length === 0) return
+  const exec = execHostForWorktreePath(worktree)
+  for (const file of files) {
+    if (!(await holds(exec, worktree, await folderPath(exec, worktree, file))))
       throw refused(`${file} is outside the task's worktree`, limit)
   }
 }
@@ -47,17 +59,19 @@ export async function refuseSentFilesOutside(ctx: VerbContext): Promise<void> {
   const worktree = taskId
     ? (await daemonOf(ctx).request<{ task: SerializedTask }>("task.get", { taskId })).task.worktreePath
     : undefined
+  const here = new LocalExecHost()
   for (const file of files) {
     if (!worktree) throw refused(`${file} cannot be read: this call names no task whose worktree holds it`, limit)
     const path = expandTilde(file)
-    if (!(await holds(worktree, path)) || !(await holds(worktree, resolve(path))))
+    if (!(await holds(here, worktree, path)) || !(await holds(here, worktree, resolve(path))))
       throw refused(`${file} is outside the task's worktree`, limit)
   }
 }
 
-async function holds(worktree: string, path: string): Promise<boolean> {
+async function holds(exec: ExecHost, worktree: string, path: string): Promise<boolean> {
   if (path.includes("\0") || !isAbsolute(path)) return false
-  return pathWithin(await realOrParent(worktree), await realOrParent(path)) !== null
+  const root = exec.isRemote ? await realOn(exec, worktree).catch(() => null) : await realOrParent(exec, worktree)
+  return root !== null && pathWithin(root, await realOrParent(exec, path)) !== null
 }
 
 function refused(why: string, limit: string): ApiError {

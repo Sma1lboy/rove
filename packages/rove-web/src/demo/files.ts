@@ -1,3 +1,6 @@
+import { rankFiles } from "@sma1lboy/rove-core/lib/pure/files/file-find.ts"
+import type { SearchFile, SearchHit } from "@sma1lboy/rove-core/lib/pure/files/text-search-result.ts"
+
 const CITIES = ["Lisbon", "Osaka", "Lima", "Oslo", "Accra"]
 const STATES = ["paid", "open", "refunded"]
 
@@ -51,21 +54,95 @@ const notebook = JSON.stringify({
   ],
 })
 
-const FILES: Readonly<Record<string, string>> = {
+const HOME = "/Users/sam"
+
+const TEXTS: Readonly<Record<string, string>> = {
+  "src/charges/retry.ts": `import { db } from "../db"
+
+const DELAYS_MS = [1_000, 5_000, 30_000]
+
+export async function retryCharge(id: string, attempt = 0): Promise<boolean> {
+  const charge = await db.charges.find(id)
+  if (!charge || charge.settled) return false
+  if (await charge.submit()) return true
+  const wait = DELAYS_MS[attempt]
+  if (wait === undefined) return false
+  await Bun.sleep(wait)
+  return retryCharge(id, attempt + 1)
+}
+`,
+  "src/invoices/list.ts": `import { db } from "../db"
+
+export async function listInvoices(customerId: string) {
+  const rows = await db.invoices.where({ customerId })
+  return rows.map((row) => ({ id: row.id, total: row.total, charge: row.chargeId }))
+}
+`,
+  "src/refunds/store.ts": `import { db } from "../db"
+import { retryCharge } from "../charges/retry"
+
+export const refunds = {
+  async apply(event: { chargeId: string; amount: number }) {
+    await db.refunds.insert(event)
+    if (event.amount === 0) await retryCharge(event.chargeId)
+  },
+}
+`,
+  "test/charges/retry.test.ts": `import { expect, test } from "bun:test"
+import { retryCharge } from "../../src/charges/retry"
+
+test("a settled charge is not retried", async () => {
+  expect(await retryCharge("ch_settled")).toBe(false)
+})
+`,
   "orders.csv": orders,
   "settings.json": settings,
   "orders.ipynb": notebook,
 }
 
+const FOLDERS: Readonly<Record<string, readonly string[]>> = {
+  [HOME]: ["Documents/", "Downloads/", "notes.md", "work/"],
+  [`${HOME}/work`]: ["payments-api/", "payments-web/", "todo.md"],
+}
+
+interface Args {
+  readonly [key: string]: unknown
+}
+
 export function demoFile(op: string, args: Record<string, unknown>) {
-  if (op === "files.list") return { files: Object.keys(FILES) }
-  const text = typeof args.path === "string" ? FILES[args.path] : undefined
+  if (op === "files.list") return { files: Object.keys(TEXTS) }
+  const text = typeof args.path === "string" ? TEXTS[args.path] : undefined
   if (text === undefined) return null
-  if (op === "diff.file") return { kind: "code", text }
+  if (op === "diff.file") return args.content === true ? { kind: "code", text } : null
   if (op !== "file.part") return null
   const bytes = new TextEncoder().encode(text)
   const offset = Number(args.offset) || 0
   const part = bytes.subarray(offset, offset + (Number(args.length) || bytes.length))
   const base64 = btoa(String.fromCharCode(...part))
   return { mime: "text/plain", size: bytes.length, offset, version: "1", base64 }
+}
+
+export function demoFind(args: Args, files: readonly string[]) {
+  const recent = Array.isArray(args.recent) ? (args.recent as string[]) : []
+  const hits = rankFiles(files, String(args.query ?? ""), { recent, changed: ["src/refunds/store.ts"] })
+  return { hits, total: files.length }
+}
+
+export function demoBrowse(args: Args) {
+  const dir = String(args.dir).replace(/^~/, HOME).replace(/\/$/, "")
+  return { dir: dir || "/", files: FOLDERS[dir] ?? [], root: "/work/payments-api" }
+}
+
+export function demoSearch(args: Args) {
+  const typed = String(args.query ?? "")
+  const source = args.regex ? typed : typed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  const pattern = new RegExp(args.wholeWord ? `\\b(?:${source})\\b` : source, args.matchCase ? "g" : "gi")
+  const files = Object.entries(TEXTS).flatMap(([path, text]): SearchFile[] => {
+    const hits = text.split("\n").flatMap((line, i): SearchHit[] => {
+      const ranges = [...line.matchAll(pattern)].map((m) => [m.index, m.index + m[0].length] as const)
+      return ranges.length > 0 ? [{ line: i + 1, text: line, ranges }] : []
+    })
+    return hits.length > 0 ? [{ path, hits }] : []
+  })
+  return { files, end: { matches: files.reduce((sum, file) => sum + file.hits.length, 0), files: files.length } }
 }

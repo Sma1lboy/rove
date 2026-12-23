@@ -139,6 +139,7 @@ export const PREFIX_GUIDE_ROW =
   "flex w-full gap-2.5 px-0 py-px text-left text-foreground enabled:hover:bg-accent disabled:cursor-default touch:py-2.5"
 
 export const PALETTE_LIST = "mx-0 my-2 overflow-x-hidden overflow-y-auto scrollbar-none"
+export const FILE_LIST = `${PALETTE_LIST} max-h-[52vh] min-h-40`
 export const paletteRow = (selected: boolean): string =>
   `flex w-full min-w-0 justify-between gap-4 rounded-sm px-1.5 py-1 text-left font-sans text-body ${FONT_RESET} text-foreground touch:py-2.5 ${selected ? "is-selected bg-accent" : ""}`
 export const PALETTE_NAME = "min-w-0 truncate"

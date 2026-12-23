@@ -8,7 +8,7 @@ import {
   statusFiles,
   statusFilesBranch,
 } from "@sma1lboy/rove-core/worktree/git-status.ts"
-import { type PreviewData, loadPreviewData } from "@sma1lboy/rove-core/worktree/preview-core.ts"
+import { type PreviewData, loadFileAt, loadPreviewData } from "@sma1lboy/rove-core/worktree/preview-core.ts"
 
 export type DiffScope = "branch" | "working"
 export type PreviewScope = DiffScope | "task"
@@ -124,6 +124,7 @@ export async function worktreeDiffFile(
   prBaseRef?: string,
   opts: { ignoreWhitespace?: boolean; base?: string } = {},
 ): Promise<PreviewData> {
+  if (isAbsolute(path) && scope === "working") return loadFileAt(worktreePath, path)
   if (!isWorktreeRelative(path)) throw new ApiError("path must be relative to the worktree", "BAD_ARGS")
   const { base: asked, ...preview } = opts
   if (asked !== undefined && scope !== "task") throw new ApiError("--base only applies to --scope task", "BAD_ARGS")

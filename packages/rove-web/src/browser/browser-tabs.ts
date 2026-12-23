@@ -1,11 +1,13 @@
 import { moveTo } from "../lib/slide-order.ts"
 import { docOf, filePath, isLoopbackHost } from "./browser-url.ts"
+import type { FileJump } from "./file-jump.ts"
 
 export interface BrowserTab {
   readonly id: string
   readonly urls: readonly string[]
   readonly at: number
   readonly read?: number
+  readonly jump?: FileJump & { readonly url: string }
 }
 
 export interface BrowserColumn {
@@ -157,13 +159,18 @@ export function openUrl(
   return addTab(col, [url])
 }
 
-export function openFileTab(col: BrowserColumn, url: string, read?: number): BrowserColumn {
+export function openFileTab(col: BrowserColumn, url: string, read?: number, jump?: FileJump): BrowserColumn {
   const same = col.tabs.find((tab) => browserUrl(tab) === url)
   const shown = col.tabs.find((tab) => tab.id === col.active)
   const reuse = shown && (browserUrl(shown) === "" || filePath(browserUrl(shown)) !== null)
   const next = same ? activateTab(col, same.id) : reuse ? navigate(col, shown.id, url) : openUrl(col, url)
   const tab = next.tabs.find((t) => t.id === next.active)
-  return read === undefined || !tab || tab.read === read ? next : replaceTab(next, { ...tab, read })
+  if (!tab || ((read === undefined || tab.read === read) && !jump)) return next
+  return replaceTab(next, {
+    ...tab,
+    ...(read === undefined ? {} : { read }),
+    ...(jump ? { jump: { ...jump, url } } : {}),
+  })
 }
 
 export function rereadFileTab(col: BrowserColumn, url: string, read: number): BrowserColumn {

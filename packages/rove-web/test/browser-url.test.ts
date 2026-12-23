@@ -43,11 +43,13 @@ describe("normalizePath", () => {
     expect(normalizePath("./src/a.ts", undefined)).toBe("file:src/a.ts")
   })
 
-  test("a path the bridge would not read is refused; a web address is not a path", () => {
-    expect(normalizePath("/etc/passwd", root)).toBe("outside")
-    expect(normalizePath("/work/application/a.ts", root)).toBe("outside")
-    expect(normalizePath("/work/app/../secret", root)).toBe("outside")
-    expect(normalizePath("/work/app/a.ts", undefined)).toBe("outside")
+  test("a file anywhere else keeps its whole path; a web address is not a path", () => {
+    expect(normalizePath("/etc/hosts", root)).toBe("file:/etc/hosts")
+    expect(normalizePath("/work/application/a.ts", root)).toBe("file:/work/application/a.ts")
+    expect(normalizePath("/work/app/../other/./b.ts", root)).toBe("file:/work/other/b.ts")
+    expect(normalizePath("../app/a.ts", root)).toBe("file:a.ts")
+    expect(normalizePath("/work/app/a.ts", undefined)).toBe("file:/work/app/a.ts")
+    expect(normalizePath("//cdn.example.com/x", root)).toBeNull()
     expect(normalizePath("localhost:3000", root)).toBeNull()
     expect(normalizePath("example.com/docs", root)).toBeNull()
   })

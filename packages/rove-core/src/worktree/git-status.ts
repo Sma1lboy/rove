@@ -39,7 +39,7 @@ async function runGit(args: readonly string[], cwd: string, signal?: AbortSignal
 export async function listFiles(worktreePath: string, signal?: AbortSignal): Promise<string[]> {
   let out: string
   try {
-    out = await runGit(["ls-files", "--cached", "--others", "--exclude-standard", "--full-name"], worktreePath, signal)
+    out = await runGit(["ls-files", "--cached", "--others", "--exclude-standard"], worktreePath, signal)
   } catch (err) {
     const notRepo = err instanceof Error && err.message.includes("not a git repository")
     if (!notRepo || execHostForWorktreePath(worktreePath).isRemote) throw err

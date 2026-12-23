@@ -1,4 +1,5 @@
 import { en as browserEn, zh as browserZh } from "./panel/browser.ts"
+import { en as findEn, zh as findZh } from "./panel/find.ts"
 
 export const en = {
   files: {
@@ -223,6 +224,7 @@ export const en = {
     resizeSplit: "Drag to resize, double-click to reset the widths",
   },
   browser: browserEn,
+  find: findEn,
 }
 
 export const zh: typeof en = {
@@ -448,4 +450,5 @@ export const zh: typeof en = {
     resizeSplit: "拖动调整宽度，双击恢复默认宽度",
   },
   browser: browserZh,
+  find: findZh,
 }

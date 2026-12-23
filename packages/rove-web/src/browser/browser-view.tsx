@@ -79,7 +79,7 @@ export function BrowserView({
   const address = path === null ? url : fileShown(path, root)
   const reader = useFileReader(model, taskId, path)
   const [draft, setDraft] = useState(address)
-  const [problem, setProblem] = useState<"invalid" | "outside" | null>(null)
+  const [problem, setProblem] = useState<"invalid" | null>(null)
   const [reloads, setReloads] = useState(0)
   const [, setApprovalTick] = useState(0)
   const [spins, setSpins] = useState(0)
@@ -179,9 +179,16 @@ export function BrowserView({
     : iframeLoading || pending || loopbackStatus === "checking" || (verdict === "proxy" && proxy.status === "loading")
 
   const load = (input: string) => {
-    const file = normalizePath(input, root)
-    const next = file === "outside" ? null : (file ?? normalizeUrl(input))
-    setProblem(file === "outside" ? "outside" : next === null && input.trim() !== "" ? "invalid" : null)
+    const fromHome = /^~(\/.*)/.exec(input.trim())?.[1]
+    if (fromHome) {
+      void model.client.request<{ dir: string }>("files.browse", { taskId, dir: "~" }).then(
+        (home) => load(`${home.dir}${fromHome}`),
+        () => setProblem("invalid"),
+      )
+      return
+    }
+    const next = normalizePath(input, root) ?? normalizeUrl(input)
+    setProblem(next === null && input.trim() !== "" ? "invalid" : null)
     if (next === null) return
     const nextPort = filePath(next) === null ? loopbackPort(next) : null
     if (nextPort !== null) {
@@ -362,14 +369,18 @@ export function BrowserView({
           onDismiss={() => setDismissedHandoffAt(native.state?.handoffAt ?? 0)}
         />
       )}
-      {path !== null && reader === null ? (
-        <p className={SIDE_EMPTY}>{t("browser.fileGone")}</p>
-      ) : path !== null ? (
+      {path !== null ? (
         reader && (
           <PreviewHost
             key={tab.id}
             model={model}
-            view={{ ...reader, scope: "working", file: true, ...(reader.taskId === taskId ? {} : { borrowed: true }) }}
+            view={{
+              ...reader,
+              scope: "working",
+              file: true,
+              ...(reader.taskId === taskId ? {} : { borrowed: true }),
+              ...(tab.jump?.url === url ? { jump: tab.jump } : {}),
+            }}
             notesTo={{ taskId, path }}
             reloadAt={`${reloads}:${tab.read ?? ""}`}
             active={shown && !hidden}

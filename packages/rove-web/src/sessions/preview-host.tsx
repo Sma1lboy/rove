@@ -1,7 +1,9 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { useEffect } from "react"
 import { ArtifactView } from "../artifacts/artifact-view.tsx"
 import { artifactKind } from "../artifacts/artifact.ts"
 import { fileViewKey, showSource, sourceShown } from "../artifacts/file-view-state.ts"
+import { jumpWaits } from "../browser/file-jump.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { useNarrow } from "../shell/layout.ts"
@@ -23,6 +25,11 @@ export function PreviewHost(props: {
   const kind = view.path === "." ? null : artifactKind(view.path)
   const key = fileViewKey(view.taskId, view.path)
   const source = useStore(sourceShown).has(key)
+  const readable = kind !== null && kind !== "image" && kind !== "pdf"
+  const { jump } = view
+  useEffect(() => {
+    if (readable && jumpWaits(jump)) showSource(key, true)
+  }, [readable, jump, key])
   const tucked = useNarrow() && view.file === true
   if (!kind) return <PreviewView {...props} />
   return (
