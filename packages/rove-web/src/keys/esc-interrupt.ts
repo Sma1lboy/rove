@@ -89,7 +89,7 @@ export function terminalMayFocus(
   el: Element | null = document.activeElement,
   selecting: () => boolean = selectingText,
 ): boolean {
-  if (typedIn(el)) return el?.getClientRects().length === 0
+  if (typedIn(el) || el?.closest(".side-panel :focus-visible")) return el?.getClientRects().length === 0
   return !selecting()
 }
 
