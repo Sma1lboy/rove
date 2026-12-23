@@ -196,10 +196,11 @@ function headerOnly(patch: string): string {
 
 const BINARY_LINE = /^Binary files .*$/m
 
-async function nameLargeText(worktree: string, args: readonly string[], text: string): Promise<string> {
+type DiffArgs = (...extra: string[]) => string[]
+
+async function nameLargeText(worktree: string, diffArgs: DiffArgs, text: string): Promise<string> {
   if (!BINARY_LINE.test(text)) return text
-  const at = args.indexOf("diff") + 1
-  const res = await runWorktreeGit(worktree, [...args.slice(0, at), "--numstat", "-z", ...args.slice(at)])
+  const res = await runWorktreeGit(worktree, diffArgs("--numstat", "-z"))
   const counts = new Map(parseNumstatRows(res.stdout).map((row) => [row.path, row]))
   let path: string | null = null
   let inHunk = false
@@ -245,9 +246,9 @@ async function untrackedAdditions(worktree: string, relPath: string): Promise<st
         patches[i] = repo
         continue
       }
-      const args = ["diff", "--no-index", "--", "/dev/null", file]
-      const added = await runWorktreeGit(worktree, [...COMBINED_BIG_FILE, ...args])
-      if (added.status === 0 || added.status === 1) patches[i] = await nameLargeText(worktree, args, added.stdout)
+      const diffArgs: DiffArgs = (...extra) => ["diff", ...extra, "--no-index", "--", "/dev/null", file]
+      const added = await runWorktreeGit(worktree, [...COMBINED_BIG_FILE, ...diffArgs()])
+      if (added.status === 0 || added.status === 1) patches[i] = await nameLargeText(worktree, diffArgs, added.stdout)
     }
   }
   await Promise.all(Array.from({ length: Math.min(UNTRACKED_SPAWNS, files.length) }, worker))
@@ -289,15 +290,16 @@ export async function loadPreviewData(
     spec = sha
   }
   const combined = isCombinedPathspec(relPath)
-  const argsFor = (against: string) => [
+  const diffArgs: DiffArgs = (...extra) => [
     "--literal-pathspecs",
     "diff",
+    ...extra,
     ...(opts.ignoreWhitespace ? ["-w"] : []),
-    against,
+    spec,
     "--",
     relPath,
   ]
-  const run = () => runWorktreeGit(worktree, [...(combined ? COMBINED_BIG_FILE : []), ...argsFor(spec)])
+  const run = () => runWorktreeGit(worktree, [...(combined ? COMBINED_BIG_FILE : []), ...diffArgs()])
   let res = await run()
   if (res.status !== 0 && !range && (await isUnborn(worktree))) {
     spec = (await runWorktreeGit(worktree, ["hash-object", "-t", "tree", "/dev/null"])).stdout.trim()
@@ -308,7 +310,7 @@ export async function loadPreviewData(
     return { kind: "error", message: stderr || `git diff ${spec} exited with code ${res.status ?? -1}` }
   }
   let diff = res.status === 0 ? res.stdout : ""
-  if (combined) diff = await nameLargeText(worktree, argsFor(spec), diff)
+  if (combined) diff = await nameLargeText(worktree, diffArgs, diff)
   if ((!range || range.working) && combined) diff += await untrackedAdditions(worktree, relPath)
   let origPath: string | undefined
   if (diff.trim().length > 0) {
