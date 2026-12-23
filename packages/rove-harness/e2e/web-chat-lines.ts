@@ -2,6 +2,8 @@ import type { Browser } from "@playwright/test"
 
 const STEP_MS = 10_000
 const DEEP = "/Users/demo/work/payments-api/packages/checkout/src/refunds/adapters/refund-callback-handler.test.tsx"
+const BARE = "packages/checkout/src/refunds/callback.ts"
+const CHINESE = "检查退款回调的重试次数和超时设置是否正确"
 const LONG_NAME =
   "/Users/demo/work/payments-api/docs/2026-quarterly-review-of-the-refund-callback-retries-and-timeouts-final-draft.md"
 const COMMAND =
@@ -25,7 +27,7 @@ export async function chatLines(browser: Browser, origin: string, shots?: string
       const chat = page.locator('[data-tp-part="transcript"]').filter({ visible: true })
       await chat.getByText("Turn 2 done").waitFor()
       const push = () => page.evaluate(
-        ({ deep, long, command }) => {
+        ({ deep, long, command, bare, chinese }) => {
           const demo = Reflect.get(window, "__roveDemo")
           const now = Date.now()
           const call = (callId: string, name: string, input: object) => ({ type: "tool_call", callId, name, input })
@@ -35,12 +37,16 @@ export async function chatLines(browser: Browser, origin: string, shots?: string
             call(`${turn}3`, "Bash", { command }),
             call(`${turn}4`, "Edit", { file_path: long, old_string: "a", new_string: "b" }),
           ]
+          const short = [
+            call("bare", "Read", { file_path: bare }),
+            call("chinese", "Bash", { command: chinese }),
+          ]
           const results = (all: ReturnType<typeof calls>) =>
             all.map(({ callId }) => ({ type: "tool_result", callId, output: "ok" }))
           const messages = [
             { role: "user", blocks: [{ type: "text", text: "Fix the refund callback." }] },
-            { role: "assistant", blocks: calls("done") },
-            { role: "user", blocks: results(calls("done")) },
+            { role: "assistant", blocks: [...calls("done"), ...short] },
+            { role: "user", blocks: results([...calls("done"), ...short]) },
             { role: "assistant", blocks: [{ type: "text", text: "Fixed." }] },
             { role: "user", blocks: [{ type: "text", text: "Once more." }] },
             { role: "assistant", blocks: calls("now") },
@@ -69,7 +75,7 @@ export async function chatLines(browser: Browser, origin: string, shots?: string
             },
           })
         },
-        { deep: DEEP, long: LONG_NAME, command: COMMAND },
+        { deep: DEEP, long: LONG_NAME, command: COMMAND, bare: BARE, chinese: CHINESE },
       )
       const status = chat.locator('[data-tp-part="live-status"]')
       for (let i = 0; i < 40 && !(await status.count()); i++) {
@@ -103,8 +109,8 @@ export async function chatLines(browser: Browser, origin: string, shots?: string
             })
         })
       const check = async (when: string) => {
-        const seen = (await look()).filter((row) => /refund|bun test|step above/.test(row.text))
-        if (seen.length < 9) fail(`${when}: only ${seen.length} long rows: ${JSON.stringify(seen)}`)
+        const seen = (await look()).filter((row) => /refund|bun test|step above|退款/.test(row.text))
+        if (seen.length < 11) fail(`${when}: only ${seen.length} long rows: ${JSON.stringify(seen)}`)
         for (const row of seen) {
           if (row.height > 32) fail(`${when}: "${row.text}" is ${row.height}px tall, more than one line`)
           if (row.title) fail(`${when}: "${row.text}" pops its text up on hover`)
@@ -113,13 +119,21 @@ export async function chatLines(browser: Browser, origin: string, shots?: string
         }
       }
       await page.waitForTimeout(400)
-      if (shots) await page.screenshot({ path: `${shots}/${phone ? "phone" : "desktop"}.png` })
       await check("closed")
-      for (const row of await rows.all()) await row.click()
+      for (const short of [BARE, CHINESE]) {
+        const row = rows.filter({ hasText: short })
+        if ((await row.count()) !== (phone ? 1 : 0)) fail(phone ? `"${short}" is cut and does not open` : `"${short}" opens with nothing more to show`)
+        if (await row.count()) await row.click()
+      }
+      await page.waitForTimeout(400)
+      if (shots) await page.screenshot({ path: `${shots}/${phone ? "phone" : "desktop"}.png` })
+      const plan = await status.locator('[data-tp-part="turn-plan"]').isVisible()
+      if (plan === phone) fail(plan ? "the plan count takes room from the status while it is quiet" : "the plan count is gone")
+      for (const row of await rows.filter({ hasNotText: /callback\.ts$|退款/ }).all()) await row.click()
       await page.waitForTimeout(400)
       await check("opened")
       const full = await chat.locator('[data-tp-part="tool-full"]').allTextContents()
-      for (const whole of [DEEP, LONG_NAME, COMMAND]) if (!full.includes(whole)) fail(`opened: "${whole}" is not there in full`)
+      for (const whole of [DEEP, LONG_NAME, COMMAND, ...(phone ? [BARE, CHINESE] : [])]) if (!full.includes(whole)) fail(`opened: "${whole}" is not there in full`)
     } catch (err) {
       fail(String(err).split("\n").slice(0, 4).join(" "))
     }

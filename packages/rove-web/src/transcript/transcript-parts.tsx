@@ -8,9 +8,10 @@ import { t } from "../i18n/index.ts"
 import { rowsAround } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { ownFileBrief, roveApiBrief } from "../mods/rove-api-brief.ts"
+import { useNarrow } from "../shell/layout.ts"
 import { useSelector } from "../store.ts"
 import { BOT_AVATAR_ROW, BOT_LINE, BOT_LINE_TEXT, BOT_MADE } from "../ui/chat/bot.ts"
-import { ChatFoldRow, ChatRow, RowText, WHOLE_NAME } from "../ui/chat/transcript-row.tsx"
+import { ChatFoldRow, ChatRow, RowText, columns } from "../ui/chat/transcript-row.tsx"
 import * as s from "../ui/chat/transcript.ts"
 import { compactTokens } from "../usage/usage-data.ts"
 import { renderLocalFile } from "./chat-images.tsx"
@@ -31,6 +32,7 @@ export interface TranscriptShow {
 }
 
 const OUTPUT_LINES = 8
+const PHONE_ROW_COLUMNS = 34
 const EDIT_LINES = 14
 
 export function duration(ms: number): string {
@@ -333,6 +335,8 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
           : props.plain
             ? { ...props.tool, full: props.tool.full ?? props.tool.summary, ...stepBrief(props.tool, titleOf, false) }
             : props.tool
+  const cut = useNarrow() && columns(tool.name + tool.summary) > PHONE_ROW_COLUMNS
+  const full = tool.full ?? (cut ? tool.summary : undefined)
   const { show } = props
   const edit = show.edits ? editSides(tool.input) : null
   const liveId = sharedByRunningCalls?.toolId
@@ -380,7 +384,7 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
   }
   const spacing = cn(s.CHAT_ROW_STEP, props.className)
   const made = rove?.bot && !props.running && !props.failed ? <MadeBot bot={rove.bot} /> : null
-  if (!tool.full && !edit && !tail)
+  if (!full && !edit && !tail)
     return (
       <>
         <ChatRow lead={broke ? "failed" : props.running && !waiting ? "running" : "ok"} className={spacing} {...marks}>
@@ -399,14 +403,9 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
         summaryPart="tool-line"
         {...marks}
       >
-        {tool.full && (
+        {full && (
           <pre className={s.CHAT_TOOL_FULL} data-tp-part="tool-full">
-            {tool.full}
-          </pre>
-        )}
-        {!tool.full && tool.summary.length > WHOLE_NAME && (
-          <pre className={cn(s.CHAT_TOOL_FULL, s.CHAT_TOOL_FULL_PHONE)} data-tp-part="tool-full">
-            {tool.summary}
+            {full}
           </pre>
         )}
         {edit && <EditBlock {...edit} />}
