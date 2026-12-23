@@ -11,7 +11,7 @@ const CLAUDE_LIGHT_THEME = { "--paper": "#FAF9F5", "--surface": "#F0EEE6", "--in
 
 async function measure(browser: Browser, phone: boolean, scheme: "light" | "dark") {
   const context = await browser.newContext({
-    viewport: phone ? { width: 390, height: 1800 } : { width: 1280, height: 1800 },
+    viewport: phone ? { width: 390, height: 1800 } : { width: 1000, height: 1800 },
     hasTouch: phone,
     isMobile: phone,
     colorScheme: scheme,

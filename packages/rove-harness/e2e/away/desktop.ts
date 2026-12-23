@@ -1,6 +1,6 @@
 import { chmod, readdir, rename, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import { comeBack, leave, must, restartBridge, restartDaemon, roveAsync, row, taskApi, chatCount, chatShows } from "./harness.ts"
+import { SLEPT_MS, comeBack, leave, must, restartBridge, restartDaemon, roveAsync, row, taskApi, chatCount, chatShows } from "./harness.ts"
 import { A, type Scenario, WEB_DIST, caughtUp, go, missed, openChat, sendOnce } from "./steps.ts"
 
 export const DESKTOP: readonly Scenario[] = [
@@ -83,8 +83,7 @@ export const DESKTOP: readonly Scenario[] = [
         w.hop.zombify()
       })
       await missed(run, "sleep")
-      await Bun.sleep(2000)
-      await run.step("the laptop wakes", () => comeBack(page, true))
+      await run.step("the laptop wakes", () => comeBack(page, true, SLEPT_MS))
       await caughtUp(run, "sleep", 25_000)
       await sendOnce(run, A, "sent after sleep")
     },

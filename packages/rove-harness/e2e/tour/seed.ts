@@ -136,7 +136,7 @@ printf '\\n## Rate limits\\n\\n20 requests per minute per IP.\\n' >> README.md`,
     root,
     await worktree(h, login.taskId),
     `printf 'export function redirectTo(p: string) {\\n  return p.startsWith("/") ? p : "/"\\n}\\n' > src/redirect.ts
-sed -i '' 's/Demo project./Demo project, now with safe redirects./' README.md
+sed 's/Demo project./Demo project, now with safe redirects./' README.md > README.next && mv README.next README.md
 mkdir -p docs/shots
 printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAKAAAABaCAIAAACwpMoFAAAAoklEQVR42u3RAQ0AAAjDsLtEClpxgw9oMgVrpkuHiwWABViABViABViAAQuwAAuwAAuwAAMWYAEWYAEWYAEWYMACLMACLMACLMCABViABViABViAAQuwAAuwAAuwAAswYAEWYAEWYAEWYMACLMACLMACLMCAXQAswAIswAIswAIMWIAFWIAFWIAFGLAAC7AAC7AAC7AAAxZgARZgARZgAf7VAvK99yXPjyelAAAAAElFTkSuQmCC' | base64 -d > docs/01.png
 printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAKAAAABaCAIAAACwpMoFAAAAoklEQVR42u3RAQ0AAAjDsLvEFAZxgw9oMgVrqkeHiwWABViABViABViAAQuwAAuwAAuwAAMWYAEWYAEWYAEWYMACLMACLMACLMCABViABViABViAAQuwAAuwAAuwAAswYAEWYAEWYAEWYMACLMACLMACLMCAXQAswAIswAIswAIMWIAFWIAFWIAFGLAAC7AAC7AAC7AAAxZgARZgARZgAf7VAkgblLC1+FhxAAAAAElFTkSuQmCC' | base64 -d > docs/shots/02.png
