@@ -12,8 +12,8 @@ export function matchKey(evt: KeyEvent): string[] {
 
   const mods: string[] = []
   if (evt.ctrl) mods.push("ctrl")
-  if (evt.meta || evt.super) mods.push("cmd")
-  if (evt.option) mods.push("alt")
+  if (evt.super) mods.push("cmd")
+  if (evt.meta || evt.option) mods.push("alt")
   const bareShiftChar = evt.shift && name !== undefined && name.length === 1 && mods.length === 0
   if (evt.shift && name && name.length > 1) mods.push("shift")
 

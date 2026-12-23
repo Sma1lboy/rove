@@ -71,4 +71,15 @@ describe("Orchestrator active task recency", () => {
     expect(orch2.activeTaskSignal()()).toBeNull()
     orch2.dispose()
   })
+
+  it("does not restore a lastActive that was archived since", async () => {
+    const task = await orch.createTask({ repo: "/repo", title: "t", branch: "t", vendor: "claude" })
+    await orch.setActiveTask(task.id)
+    const store2 = new TaskIndexStore({ homeDir: home })
+    await store2.load()
+    await store2.update(task.id, { archived: true })
+    const orch2 = new Orchestrator({ store: store2, worktrees: new GitWorktreeManager() })
+    expect(orch2.activeTaskSignal()()).toBeNull()
+    orch2.dispose()
+  })
 })

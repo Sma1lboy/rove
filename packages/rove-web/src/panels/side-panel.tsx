@@ -296,11 +296,12 @@ export function SidePanel({
   if (task && (narrow || open) && !list.some((row) => row.id === task.id)) {
     list.unshift(task)
   }
+  const inStableFrameOrder = list.sort((a, b) => (a.id < b.id ? -1 : 1))
   if (!narrow && !open && list.length === 0) return null
   if (list.length > 0) {
     return (
       <>
-        {list.map((row) => (
+        {inStableFrameOrder.map((row) => (
           <TaskPanel
             key={row.id}
             model={model}

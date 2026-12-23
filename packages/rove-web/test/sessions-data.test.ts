@@ -59,5 +59,5 @@ test("a search lists active and archived sessions together, newest first, and on
     truncated: false,
   })
   expect(said.hits.map((h) => h.taskId)).toEqual(["b-refund"])
-  expect(said.unread).toBe(2)
+  expect(said.unread).toBe(1)
 })

@@ -158,7 +158,8 @@ export function useDiffReview(args: {
     if (!review || !range) return
     const location =
       range.startLine != null ? `${args.relPath}:${range.startLine}-${range.line}` : `${args.relPath}:${range.line}`
-    const key = `review-note/${args.worktree}/${location}`
+    const side = range.code.startsWith("-") ? "-" : "+"
+    const key = `review-note/${args.worktree}/${side}${location}`
     loadDrafts()
     const body = await RenameTaskDialog.show(dialog, getDraft(key), {
       onType: (text) => setDraft(key, text),
@@ -169,7 +170,7 @@ export function useDiffReview(args: {
     })
     if (!body) return
     setDraft(key, "")
-    review.add({ filePath: args.relPath, line: range.line, startLine: range.startLine, body })
+    review.add({ filePath: args.relPath, ...range, body })
     setAnchor(null)
   }
 

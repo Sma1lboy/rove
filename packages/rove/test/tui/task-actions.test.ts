@@ -3,14 +3,20 @@ import {
   killHostedSessions,
   openHostedSessionHost,
 } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
+import { listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
 import { DIRTY_WORKTREE_CODE } from "@sma1lboy/rove-core/orchestrator/errors.ts"
-import { beforeEach, describe, expect, test, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 
 vi.mock("@sma1lboy/rove-core/engine/session/hosted-session.ts", () => ({
   openHostedSessionHost: vi.fn(),
   listHostedSessions: vi.fn(async () => []),
   hostedTaskKeys: vi.fn((_sessions: unknown, taskId: string) => [`${taskId}::tab-1`]),
   killHostedSessions: vi.fn(async () => {}),
+}))
+
+vi.mock("@sma1lboy/rove-core/machines/registry.ts", async (original) => ({
+  ...(await original<typeof import("@sma1lboy/rove-core/machines/registry.ts")>()),
+  listMachines: vi.fn(() => []),
 }))
 
 import type { RoveOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
@@ -174,6 +180,37 @@ describe("deleteTaskFlow — dirty-worktree branch", () => {
 
     expect(orch.setActiveTask).toHaveBeenCalledWith(null)
     expect(killHostedSessions).toHaveBeenCalledWith(expect.anything(), ["t1::tab-1"])
+  })
+})
+
+describe("deleteTaskFlow — a session on another computer", () => {
+  const on = (id: string, machine: string) =>
+    makeTask({ id, kind: "dir", workspace: { backend: "remote", machine } } as Partial<Task> & { id: string })
+  const bodyFor = async (tasks: readonly Task[]) => {
+    const { ctx, confirm } = makeCtx({ tasks, orch: makeOrch(), confirms: [false] })
+    await deleteTaskFlow(ctx, "t1")
+    return confirm.mock.calls[0]?.[0].body as string
+  }
+
+  afterEach(() => vi.mocked(listMachines).mockReturnValue([]))
+
+  test("says what happens to the sandbox and the folder in it", async () => {
+    const sandbox = (owner?: string) =>
+      vi
+        .mocked(listMachines)
+        .mockReturnValue([
+          { alias: "box", sandbox: { provider: "e2b", id: "i", ...(owner ? { owner } : {}) } },
+        ] as never)
+
+    sandbox()
+    expect(await bodyFor([on("t1", "box")])).toContain("last session in the sandbox box")
+    expect(await bodyFor([on("t1", "box"), on("t2", "box")])).toContain("The sandbox stays open")
+    sandbox("t1")
+    expect(await bodyFor([on("t1", "box"), on("t2", "box")])).toContain("box belongs to this session")
+    sandbox("t2")
+    expect(await bodyFor([on("t1", "box")])).toContain("The sandbox stays open")
+    vi.mocked(listMachines).mockReturnValue([])
+    expect(await bodyFor([on("t1", "desk")])).toContain("removes its worktree folder on desk")
   })
 })
 

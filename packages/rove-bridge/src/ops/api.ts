@@ -4,6 +4,7 @@ import {
   argvToParams,
   isDaemonUnreachable,
 } from "@sma1lboy/rove-api/cli/api/runtime/invoke.ts"
+import { REMOTE_CALLER } from "@sma1lboy/rove-api/cli/api/verbs/types.ts"
 import { withCursorImages } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
 import { RPC_HOME } from "@sma1lboy/rove-core/machines/rpc-home.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
@@ -47,6 +48,8 @@ async function acrossDaemonRestart<T>(run: () => Promise<T>, waitMs: number): Pr
     }
   }
 }
+
+const ASKS_MACHINES_ITSELF: ReadonlySet<string> = new Set(["search"])
 
 interface RemoteVerbs {
   machineOf(taskId: string): string | undefined
@@ -164,7 +167,9 @@ export function createBridgeApi(
         throw new BridgeError(code, message, data)
       }
       try {
-        return (await withCursorImages(() => invokeVerb(name, argv, { client }))) as T
+        return (await withCursorImages(() =>
+          invokeVerb(name, argv, { client, ...(ASKS_MACHINES_ITSELF.has(name) ? { caller: REMOTE_CALLER } : {}) }),
+        )) as T
       } catch (err) {
         throw asBridgeError(err, "RPC_ERROR")
       }

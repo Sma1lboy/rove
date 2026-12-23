@@ -10,6 +10,8 @@ Click **Browser** in a session's top bar and enter a URL, or pick a running dev 
 
 Drag a tab to reorder it (press and hold first on a touch screen), or right-click it and pick **Move left** / **Move right**. The order is kept per session.
 
+Reload Rove, or leave the session and come back, and a tab is where you left it: the same page, scrolled to the same place, including a page that scrolls inside a box of its own. This covers files and dev servers Rove proxies ([Dev servers](BROWSER-DEV-SERVERS.md)). A page the browser does not let Rove read, such as any other website, or a dev server when Rove itself is open on that same computer, starts at its top. Rove keeps only the address and the scroll offset, in this browser. A web page's are dropped when you close its tab; for files it keeps the 50 most recent.
+
 From a shell:
 
 ```bash

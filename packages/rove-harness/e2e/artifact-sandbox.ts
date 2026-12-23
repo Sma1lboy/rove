@@ -282,7 +282,7 @@ const p=trustedTypes.createPolicy("lit-html",{createHTML:(x)=>x});const d=docume
   const forged = await open(js(`for(const m of [{rove:"page",ready:true},{rove:"page",shown:true,html:"x"},{rove:"widget",send:{label:"a",text:"b"}},{rove:"page",blocked:{a:1},scroll:"9"},null,7])parent.postMessage(m,"*");parent.postMessage({rove:"page",scroll:5,blocked:"https://x/"+"a".repeat(9000),extra:"e"},"*")`))
   const passed = (await forged.said()) as Record<string, unknown>[]
   expect(
-    passed.every((m) => m.rove === "page" && Object.keys(m).every((k) => ["rove", "shown", "scroll", "blocked"].includes(k))) &&
+    passed.every((m) => m.rove === "page" && Object.keys(m).every((k) => ["rove", "shown", "scroll", "place", "blocked"].includes(k))) &&
       passed.filter((m) => m.shown).length === 1 &&
       passed.some((m) => m.scroll === 5) &&
       passed.every((m) => m.blocked === undefined || String(m.blocked).length <= 500),

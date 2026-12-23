@@ -6,6 +6,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
+import { writeLastActiveTaskId } from "@sma1lboy/rove-core/state/sidebar/last-active.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { useState } from "react"
@@ -77,4 +78,40 @@ test("archiving the open task leaves nothing selected; opening an archived one k
 
   await act(async () => selectTask("alpha"))
   expect(selectedId).toBe("alpha")
+})
+
+test("with no session left open, startup picks the newest one that is not archived", async () => {
+  const home = mkdtempSync(join(tmpdir(), "rove-archive-boot-"))
+  process.env.ROVE_HOME_DIR = home
+  const tasks = [
+    task("older"),
+    task("live", { updatedAt: "2026-08-02T00:00:00.000Z" }),
+    task("put-away", { archived: true, updatedAt: "2026-08-03T00:00:00.000Z" }),
+  ]
+  const boot = async (activeId: string | null = null): Promise<string | null> => {
+    const active = createStateCell<string | null>(activeId)
+    let selectedId: string | null = null
+    function Probe() {
+      const orch = { activeTaskSignal: () => active, setActiveTask: async () => {}, reportUiEvent: () => {} }
+      selectedId = useWorkspaceSelection({
+        orch: orch as unknown as RemoteOrchestrator,
+        tasks,
+        narrow: false,
+        focusWorkspace: () => {},
+        kv: KV,
+      }).selectedId
+      return null
+    }
+    const view = await renderComponent(<Probe />, { width: 40, height: 6 })
+    await act(async () => {})
+    await view.frame()
+    view.destroy()
+    return selectedId
+  }
+  expect(await boot()).toBe("live")
+  writeLastActiveTaskId("put-away")
+  expect(await boot()).toBe("live")
+  writeLastActiveTaskId("older")
+  expect(await boot()).toBe("older")
+  expect(await boot("put-away")).toBe("put-away")
 })

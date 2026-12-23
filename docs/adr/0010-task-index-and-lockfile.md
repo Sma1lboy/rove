@@ -15,7 +15,7 @@ The implementation lives in `packages/rove-daemon/src/daemon/infra/lockfile.ts` 
 
 1. `acquire` and `acquireSync` write `pid:token` to a private sidecar file and `link` it into place. A plain write leaves an empty-file window that another caller reads as stale and steals; `parseInt` still extracts the PID so older builds and bare-PID lockfiles stay compatible.
 2. Each lock holds a random token so two stores in the same process are distinct holders. `release` and `releaseSync` unlink only while the file bytes still match the caller's token, or a release after a forced takeover would unlock a rival's critical section.
-3. Stale-lock takeover inside async `acquire` deletes the judged lock with `releaseSync`, never async `release`. An `await` between reading and unlinking let a rival finish a takeover in between (measured: 2–5 double owners per 20 rounds at N=50 concurrent acquires).
+3. Stale-lock takeover inside async `acquire` deletes the judged lock with the synchronous `removeStaleLock`, never async `release`. An `await` between reading and unlinking let a rival finish a takeover in between (measured: 2–5 double owners per 20 rounds at N=50 concurrent acquires).
 4. `acquireSync` waits with `Atomics.wait` in `sleepSync` instead of a busy spin, and throws `LockfileError` after `timeoutMs` (default 5 s). Blocking callers (such as worktree pre-trust on a render path) treat that as "skip the write" rather than stalling launch.
 5. `acquireWithRetry` in `store-codec.ts` owns the async wait loop (`LOCK_RETRY_DELAY_MS = 25`, `LOCK_MAX_WAIT_MS = 5_000`), while `acquire` rejects at once on a live holder. Holds last milliseconds, so past 5 s the error propagates instead of blocking a UI thread.
 
@@ -43,4 +43,4 @@ The implementation lives in `packages/rove-daemon/src/daemon/infra/lockfile.ts` 
 
 ## Consequences
 
-Cross-process stale-lock takeover in `lockfile.ts` is two syscalls (`readFileSync` then `unlinkSync` in `releaseSync`), not an atomic compare-and-unlink. POSIX has no unlink-if-unchanged, and a second steal lockfile deadlocks if its own holder is killed; leave it as-is unless a cross-process double takeover is observed.
+POSIX has no unlink-if-unchanged, so `removeStaleLock` does its read and unlink while holding a claim lock named after the stale token (`<lock>.stale-<hash>`). A process paused between the two used to delete the lock a rival had just taken, and both held it. Tokens are never reused, so once the claim is free the read shows whether the stale lock is still there. A claim whose holder was killed is itself a stale lock and is taken over the same way. `socket-guard.ts` uses the same function. `forceTakeover` of a live holder is still two steps against that holder's own release. `tryAcquireSpawnLock` still checks age and unlinks in two steps; the daemon home lease keeps a second daemon from serving.

@@ -4,8 +4,9 @@ import { isForeignDaemonHome } from "../contracts/protocol-compat.ts"
 import { FOREIGN_HOME_STOP_REFUSED, PTY_STOP_REFUSED } from "../contracts/protocol.ts"
 import { heldHomeOwnerPid } from "../infra/home-lease.ts"
 import { resolveDaemonHomeDir } from "../infra/paths.ts"
+import { isProcessAlive } from "../infra/process-alive.ts"
 import { processOfRecord, runsSomethingElse } from "../infra/process-record.ts"
-import { cleanupStaleSocket, isProcessAlive, readPidFile } from "./socket-guard.ts"
+import { cleanupStaleSocket, readPidFile } from "./socket-guard.ts"
 
 export type DaemonStopMethod = "absent" | "graceful" | "sigterm" | "sigkill" | "refused" | "survived"
 

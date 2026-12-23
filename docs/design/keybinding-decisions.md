@@ -710,6 +710,11 @@ alternative — rewording the copy down to `ctrl+e` only — was rejected: Enter
 is what the sidebar already uses to open the row, and the pane is the same
 gesture one pane over.
 
+**2026-12-22 — the same key unarchives an archived session (PROPOSED).** The
+pane shown for an archived session holds its conversation and no input, so
+`workspace.reopenSession` there restores the session. Picking an archived
+session in the command palette now only opens it. Waiting on owner sign-off.
+
 `ctrl+e` (`chat.tab.chooseEngine`) is re-registered on the same pane. That is
 not a second chord for one action; it is the existing chord staying
 answerable in the one state where its usual owner is unmounted.

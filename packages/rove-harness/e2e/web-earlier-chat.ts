@@ -85,6 +85,11 @@ export async function earlierChat(browser: Browser, origin: string, shots?: stri
       if (!(await row.first().innerText()).includes("Earlier conversation"))
         fail("the match does not say where it is from")
       if ((await row.first().locator("mark").count()) !== 3) fail("the three words are not each marked")
+      const far = page.getByRole("button").filter({ hasText: "Localize the price table" }).filter({ visible: true })
+      if (!(await far.count()) || !(await far.first().innerText()).includes("build-box"))
+        fail("another computer's match is not listed under its name")
+      const left = page.getByText("Not searched: office (did not answer), spare (its Rove is too old).")
+      if ((await left.count()) !== 1) fail("the computers that were not searched are not named in one line")
       await shot("results")
       await row.first().click()
       await back.waitFor()
@@ -114,9 +119,10 @@ export async function earlierChat(browser: Browser, origin: string, shots?: stri
 
 const seed = (page: Page) =>
   page.evaluate(
-    ([found, read]) => {
+    ([found, far, read]) => {
       const demo = Reflect.get(window, "__roveDemo")
       demo.put("sessions.search", found)
+      demo.put("sessions.searchElsewhere", far)
       demo.put("output.read", read)
     },
     [
@@ -133,6 +139,24 @@ const seed = (page: Page) =>
         ],
         skipped: [],
         truncated: false,
+      },
+      {
+        matches: [
+          {
+            taskId: "FAR",
+            title: "Localize the price table",
+            machine: "build-box",
+            role: "user",
+            at: ago(200),
+            snippet: "Give each currency its own table, same row height.",
+          },
+        ],
+        skipped: [],
+        truncated: false,
+        notSearched: [
+          { machine: "office", reason: "no-answer" },
+          { machine: "spare", reason: "too-old" },
+        ],
       },
       {
         $by: ["taskId", "session"],

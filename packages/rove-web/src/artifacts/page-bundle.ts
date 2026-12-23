@@ -1,3 +1,4 @@
+import { type Place, isPlace } from "../lib/kept/scroll-hold.ts"
 import { textOf } from "./artifact.ts"
 
 export interface FileReply {
@@ -181,7 +182,7 @@ export interface PageSaid {
   readonly ready: boolean
   readonly shown: boolean
   readonly refused: boolean
-  readonly scroll: number | null
+  readonly place: Place | null
   readonly blocked: string | null
 }
 
@@ -189,13 +190,13 @@ export function pageSaid(data: unknown, origin: string): PageSaid | null {
   if (typeof data !== "object" || data === null) return null
   const msg = data as Record<string, unknown>
   if (msg.rove !== "page") return null
-  const scroll = typeof msg.scroll === "number" && Number.isFinite(msg.scroll) ? Math.max(0, msg.scroll) : null
+  const place = msg.place ?? { "": [msg.scroll, 0] }
   const blocked = typeof msg.blocked === "string" && /^(https?|wss?):/.test(msg.blocked) ? msg.blocked : null
   return {
     ready: msg.ready === true,
     shown: msg.shown === true,
     refused: msg.refused === true,
-    scroll,
+    place: isPlace(place) ? place : null,
     blocked: blocked && (blocked.startsWith(`${origin}/`) ? blocked.slice(origin.length + 1) : blocked).slice(0, 200),
   }
 }

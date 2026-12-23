@@ -35,7 +35,7 @@ export function saidIn(rows: readonly TaskRow[], reply: Reply): { hits: Hit[]; u
   const skipped = new Set(reply.skipped.map((skip) => skip.taskId))
   return {
     hits: reply.matches.filter((hit) => listed.has(hit.taskId)),
-    unread: rows.filter((task) => task.machine || skipped.has(task.id)).length,
+    unread: rows.filter((task) => skipped.has(task.id)).length,
   }
 }
 

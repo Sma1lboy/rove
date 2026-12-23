@@ -111,7 +111,7 @@ export const en = {
   },
   moveChip: " move",
   recentJump: "Recent: {title}",
-  archivedHit: "{title} · archived, enter unarchives",
+  archivedHit: "{title} · archived",
   machine: {
     connecting: "connecting…",
     offline: "offline",
@@ -281,7 +281,7 @@ export const zh: typeof en = {
   },
   moveChip: " 移动",
   recentJump: "最近：{title}",
-  archivedHit: "{title} · 已归档，回车恢复",
+  archivedHit: "{title} · 已归档",
   machine: {
     connecting: "连接中…",
     offline: "离线",

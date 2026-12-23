@@ -73,7 +73,7 @@ When dictation is set up (Settings → Voice), a focused session pane in the bro
 | `ctrl+q` | Focus sidebar; press again there to quit immediately |
 | `ctrl+t` | Open New session page |
 | `ctrl+w` | Close active split, or active tab if unsplit |
-| `enter` | Reopen session when all tabs are closed |
+| `enter` | Reopen session when all tabs are closed; unarchive the archived session on screen (proposed) |
 | `ctrl+[` / `ctrl+]` | Previous / next tab (`ctrl+[` needs kitty protocol) |
 | `ctrl+1` … `ctrl+9` | Jump to tab N (needs kitty protocol) |
 | `ctrl+\` | Split right (needs kitty protocol) |

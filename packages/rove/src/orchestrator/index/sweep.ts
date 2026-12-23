@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, readdirSync, statSync, unlinkSync } from "node:fs"
 import { join } from "node:path"
-import { isProcessAlive, releaseSync } from "@sma1lboy/rove-core/orchestrator/index/lockfile.ts"
+import { isProcessAlive, removeStaleLock } from "@sma1lboy/rove-core/orchestrator/index/lockfile.ts"
 
 const TMP_MAX_AGE_MS = 5 * 60_000
 
@@ -44,6 +44,10 @@ function clearStaleLock(lockPath: string): boolean {
   }
   const pid = Number.parseInt(holder, 10)
   if (Number.isFinite(pid) && pid > 0 && isProcessAlive(pid)) return false
-  releaseSync(lockPath, holder)
+  try {
+    removeStaleLock(lockPath, holder)
+  } catch {
+    return false
+  }
   return !existsSync(lockPath)
 }

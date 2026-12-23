@@ -1,11 +1,11 @@
-import { spawnSync } from "node:child_process"
 import { randomBytes } from "node:crypto"
-import { readFileSync } from "node:fs"
 import { link, lstat, open, readFile, rename, stat, unlink, writeFile } from "node:fs/promises"
 import { type Server, connect } from "node:net"
 import { basename, dirname, join, resolve as resolvePath } from "node:path"
+import { LockfileError, removeStaleLock } from "../infra/lockfile.ts"
 import { OWNER_ONLY_FILE_MODE, tightenFilePermissions } from "../infra/owner-only.ts"
 import { isWindowsPipePath } from "../infra/paths.ts"
+import { isProcessAlive } from "../infra/process-alive.ts"
 
 export const DEFAULT_SOCKET_WATCH_MS = 5000
 
@@ -152,7 +152,11 @@ async function withSocketTakeoverLock<T>(socketPath: string, fn: () => Promise<T
         Number.isInteger(holderPid) && holderPid > 1 && holderPid !== process.pid && !isProcessAlive(holderPid)
       const staleHolder = Date.now() - mtimeMs > TAKEOVER_LOCK_STALE_MS
       if (deadHolder || staleHolder) {
-        await releaseTakeoverLock(lockPath, holder).catch(() => {})
+        try {
+          removeStaleLock(lockPath, holder, 0)
+        } catch (err) {
+          if (!(err instanceof LockfileError)) await releaseTakeoverLock(lockPath, holder).catch(() => {})
+        }
         continue
       }
       if (Date.now() >= deadline) {
@@ -288,29 +292,6 @@ export async function listenOnUnixSocket(
     await unlink(tempPath).catch(() => {})
     throw err
   }
-}
-
-function isZombie(pid: number): boolean {
-  try {
-    if (process.platform === "linux") {
-      const procStat = readFileSync(`/proc/${pid}/stat`, "utf8")
-      return procStat.slice(procStat.lastIndexOf(")") + 2).startsWith("Z")
-    }
-    if (process.platform === "win32") return false
-    return spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" }).stdout.startsWith("Z")
-  } catch {
-    return false
-  }
-}
-
-export function isProcessAlive(pid: number): boolean {
-  if (!Number.isInteger(pid) || pid <= 0) return false
-  try {
-    process.kill(pid, 0)
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code !== "ESRCH"
-  }
-  return !isZombie(pid)
 }
 
 export async function readPidFile(pidPath: string): Promise<number | null> {

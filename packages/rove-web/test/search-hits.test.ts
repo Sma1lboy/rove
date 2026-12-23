@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "bun:test"
-import { type HitState, type Reply, type SaidQuery, hitSearch, searchSaid } from "../src/lib/search-hits.ts"
+import {
+  type Elsewhere,
+  type HitState,
+  type Reply,
+  type SaidQuery,
+  hitSearch,
+  searchSaid,
+} from "../src/lib/search-hits.ts"
 
 const reply = (title: string): Reply => ({
   matches: [{ taskId: title, title, role: "user", at: "2026-11-05T00:00:00Z", snippet: title }],
@@ -36,6 +43,46 @@ describe("rail conversation search", () => {
     const done = seen.filter((s) => s.kind === "done")
     expect(done).toHaveLength(1)
     expect(done[0]?.kind === "done" && done[0].query).toBe("new")
+  })
+
+  test("this computer's matches show at once, and another machine's join them by the same order when they come", async () => {
+    const seen: HitState[] = []
+    const far = Promise.withResolvers<Elsewhere>()
+    const said = (title: string, at: string, snippet: string) => ({
+      taskId: title,
+      title,
+      role: "user" as const,
+      at,
+      snippet,
+    })
+    const search = hitSearch(
+      async () => ({ ...reply("x"), matches: [said("here", "2026-11-05T00:00:00Z", "token for the relay")] }),
+      (state) => seen.push(state),
+      300,
+      () => far.promise,
+    )
+    search.run("relay token")
+    vi.advanceTimersByTime(300)
+    await Promise.resolve()
+    await Promise.resolve()
+    const first = seen.at(-1)
+    expect(first).toMatchObject({ kind: "done", waiting: true, reply: { matches: [{ title: "here" }] } })
+    far.resolve({
+      matches: [said("deck", "2026-10-01T00:00:00Z", "the relay token expired")],
+      skipped: [],
+      truncated: false,
+      notSearched: [{ machine: "mini", reason: "no-answer" }],
+    })
+    await far.promise
+    await new Promise<void>((resolve) => process.nextTick(resolve))
+    const last = seen.at(-1)
+    expect(last).not.toHaveProperty("waiting")
+    expect(last).toMatchObject({
+      reply: {
+        matches: [{ title: "deck" }, { title: "here" }],
+        notSearched: [{ machine: "mini", reason: "no-answer" }],
+      },
+    })
   })
 
   test("typing on inside the debounce asks once, and under two characters asks nothing", () => {
