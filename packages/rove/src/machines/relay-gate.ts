@@ -118,7 +118,7 @@ const DAEMON: Readonly<Record<string, string>> = {
   "task.exportBranch": "land",
   "issue.mutate": "issues",
   "workitem.start": "workitems",
-  "worktree.discoverAdoptable": "worktree",
+  "worktree.discoverAdoptable": "terminals",
   "worktree.legacyAdopted": "worktree",
   "worktree.adopt": "worktree",
   "worktree.remove": "worktree",

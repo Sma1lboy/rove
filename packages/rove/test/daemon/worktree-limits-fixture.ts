@@ -6,6 +6,7 @@ import { handleMcpPayload } from "@sma1lboy/rove-api/cli/mcp/server.ts"
 import { addMachine } from "@sma1lboy/rove-core/machines/registry.ts"
 import { REMOTE_WORKSPACE_FILE, remoteWorkspaceDir } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { localDaemonSocketPath } from "@sma1lboy/rove-core/machines/ssh-args.ts"
+import { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
 import type { ApiEnvelope, ApiParams } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { type DaemonServer, startDaemonServer } from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
 import type { McpMode } from "@sma1lboy/rove-daemon/mcp/types.ts"
@@ -33,7 +34,11 @@ const task = (id: string, worktreePath: string) => ({
 })
 
 const tasksOf = (...rows: ReturnType<typeof task>[]) =>
-  fakeOrchestrator({ listTasks: () => rows, getTask: (id: string) => rows.find((row) => row.id === id) })
+  fakeOrchestrator({
+    listTasks: () => rows,
+    getTask: (id: string) => rows.find((row) => row.id === id),
+    discoverAdoptableWorktrees: (repo: string) => new GitWorktreeManager().listAll(repo),
+  })
 
 export let base: string
 export let worktree: string

@@ -90,7 +90,7 @@ export const WORKTREE_VERBS: readonly VerbSpec[] = [
     name: "discover-adoptable",
     group: "worktree",
     summary: "List existing git worktrees in a repo not yet tracked as Rove tasks. Returns { worktrees }.",
-    flags: [F.repo()],
+    flags: [{ ...F.repo(), runs: true }],
     handler: (ctx) => simpleRpc(ctx, "worktree.discoverAdoptable", { repo: ctx.args.requireRepo("repo") }),
   },
   {
