@@ -49,7 +49,7 @@ Status: **wired**, **PR** (open), **missing** (the shell can do it), **needs bac
 | Sessions and mods for a home screen widget | `ios-widget.ts`, `widget-feed.ts` | wired since #3661 |
 | Notifications | `web-push.ts`, Web Push with a service worker | **needs backend**: WebView has no Web Push and the bridge has no FCM channel |
 | Paste an image | `navigator.clipboard.read` | wired since #3661, on the relay and on a LAN address |
-| Browser panel through the relay | `local-proxy-client.ts`, a service worker | works without help from the shell: a page on the computer's `localhost` loaded and ran its script |
+| Browser panel through the relay | `local-proxy-client.ts`, a service worker | off for now: the panel says where to open the page instead |
 | Mac host channel | `mac-host.ts` → `messageHandlers.roveMac` | not planned: Rove Desktop only |
 
 ## Pages

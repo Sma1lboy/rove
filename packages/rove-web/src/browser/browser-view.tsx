@@ -151,7 +151,8 @@ export function BrowserView({
     reloads,
     onMove: onFollow,
   })
-  const externalHref = verdict === "proxy" ? (proxy.status === "ready" ? proxy.src : null) : url || null
+  const externalHref =
+    verdict === "proxy" ? (proxy.status === "ready" ? proxy.src : null) : verdict === "remote" ? null : url || null
   const native = useNativeBrowser({
     taskId,
     tabId: tab.id,
@@ -244,7 +245,7 @@ export function BrowserView({
       : iframeFailed
         ? t("browser.unreachable", { host: hostWithPort || host })
         : note?.key === "remote" && bridgeSupportsProxy && !canUseLocalProxy()
-          ? t("browser.proxyNeedsSw", { host: note.host })
+          ? t("browser.relayOff", { host: note.host, machine: machineLabel })
           : note
             ? t(`browser.${note.key}`, { host: note.host })
             : verdict === null && path === null
