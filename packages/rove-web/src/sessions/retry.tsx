@@ -16,7 +16,7 @@ export async function openRetry(model: AppModel, task: TaskRow): Promise<void> {
   try {
     const { task: brief } = await model.client.request<{ task: Omit<RetryBrief, "prompt"> & { prompt?: string } }>(
       "task.get",
-      { taskId: task.id },
+      { taskId: task.id, rerun: true },
     )
     if (newSession.get() !== loading) return
     if (!brief.prompt) throw new Error(t("menu.retryNoPrompt"))

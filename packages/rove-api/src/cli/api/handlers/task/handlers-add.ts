@@ -1,6 +1,7 @@
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { homeDir } from "@sma1lboy/rove-core/env.ts"
 import { isDiskFull } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import { type CodePlace, codeThere } from "@sma1lboy/rove-core/machines/code-there.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { DEFAULT_VENDOR } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
@@ -45,6 +46,7 @@ export async function add(ctx: VerbContext): Promise<unknown> {
   }
   const refs = args.list("repo")
   const fork = await resolveFork(ctx)
+  if (fork?.code) return addOnMachine(ctx, fork.code.machine, { fork: fork.code.taskId })
   const inherited = flags.takesParentRepo ? await resolveAddParent(ctx, daemon, flags, undefined) : null
   const requestedRepo = inherited ? inherited.repo : fork ? fork.repo : await resolveRepoFlag(ctx, refs[0] ?? "")
   const repo = inherited ? inherited.repo : await runtime.resolveRepoRoot(requestedRepo)
@@ -117,7 +119,7 @@ export async function add(ctx: VerbContext): Promise<unknown> {
 
 const FORK_EXCLUSIVE = ["repo", "base-branch", "base-for", "count", "agents"] as const
 
-async function resolveFork(ctx: VerbContext): Promise<{ taskId: string; repo: string } | undefined> {
+async function resolveFork(ctx: VerbContext): Promise<{ taskId: string; repo: string; code?: CodePlace } | undefined> {
   const taskId = ctx.args.str("fork")
   if (!taskId) return undefined
   const clash = FORK_EXCLUSIVE.find((flag) => ctx.args.str(flag) !== undefined)
@@ -129,7 +131,8 @@ async function resolveFork(ctx: VerbContext): Promise<{ taskId: string; repo: st
     )
   }
   const { task } = await daemonOf(ctx).request<{ task: SerializedTask }>("task.get", { taskId })
-  return { taskId, repo: task.repo }
+  const code = codeThere(task)
+  return { taskId, repo: task.repo, ...(code ? { code } : {}) }
 }
 
 async function typedEngineFields(ctx: VerbContext, repo: string): Promise<EngineFields> {

@@ -1,6 +1,13 @@
 import { describe, expect, test } from "bun:test"
 import { spawnArgs } from "../src/new-session/new-session.ts"
-import { composerKey, retryCommandFrom, retrySeed, seededBases, seededRepos } from "../src/sessions/retry-seed.ts"
+import {
+  composerKey,
+  rerunPlace,
+  retryCommandFrom,
+  retrySeed,
+  seededBases,
+  seededRepos,
+} from "../src/sessions/retry-seed.ts"
 
 const ROW = {
   id: "T1",
@@ -82,4 +89,17 @@ describe("the retried task's launch command", () => {
     expect(spawnArgs({ ...base, commandFrom: "T1" })).toMatchObject({ engine: "claude", commandFrom: "T1" })
     expect(spawnArgs({ ...base, commandFrom: "T1", engines: ["claude", "codex"] })).not.toHaveProperty("commandFrom")
   })
+})
+
+test("a rerun stays on the computer that has the files, with the agent where it was", () => {
+  const far = { machine: { id: "deck", label: "deck" } }
+  const codeOn = { machine: "deck" }
+  expect(rerunPlace({}, undefined)).toEqual({})
+  expect(rerunPlace(far, undefined)).toEqual({ machine: "deck", engineThere: true, sentBefore: true })
+  expect(rerunPlace({}, codeOn)).toEqual({ machine: "deck" })
+  expect(rerunPlace({}, { ...codeOn, inPlace: true })).toEqual({ machine: "deck", noWorktree: true })
+  expect(retrySeed({ ...ROW, ...far }, BRIEF)).toMatchObject({ machine: "deck", engineThere: true })
+  const linked = retrySeed({ ...ROW, kind: "dir" }, { ...BRIEF, codeOn })
+  expect(linked).toMatchObject({ machine: "deck", worktree: true })
+  expect(linked.engineThere).toBeUndefined()
 })

@@ -11,6 +11,7 @@ import { type MachineRow, e2bReady, machineLabel, useMachines } from "../machine
 import type { AppModel } from "../model.ts"
 import { openConnectors } from "../shell/layout.ts"
 import { tc } from "../shell/tui-copy.ts"
+import type { NewSessionStart } from "../ui.ts"
 import { CHIP_WORD, NOTE } from "../ui/chat/composer.ts"
 import { ROW_TITLE_RUNNING } from "../ui/rail/row.ts"
 import { BusyDots } from "../ui/status/status-dots.tsx"
@@ -126,7 +127,7 @@ export function useCarriedPick(
 
 export function useRemoteTarget<E extends { readonly id: string; readonly name: string }>(
   model: AppModel,
-  seed: { readonly machine?: string | undefined; readonly repo?: string | undefined },
+  seed: Pick<NewSessionStart, "machine" | "repo" | "engineThere">,
   choice: { readonly engines: readonly E[]; readonly engine: string; readonly setEngine: (id: string) => void },
 ) {
   const machines = useMachines(model)
@@ -135,7 +136,7 @@ export function useRemoteTarget<E extends { readonly id: string; readonly name: 
   const [sandbox, setSandbox] = useState(false)
   const e2b = e2bReady(model)
   const remoteList = useRemoteRepos(model, machine)
-  const [engineThere, setEngineThere] = useState(false)
+  const [engineThere, setEngineThere] = useState(seed.engineThere === true)
   const shown = useEnginesOn(model, engineThere ? machine : "", choice)
   usePrefetchRemoteRepos(model, machines)
   const [pick, setPick] = useState<RemotePick | null>(null)

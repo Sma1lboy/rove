@@ -17,7 +17,6 @@ export const en = {
   },
   elsewhere: {
     editor: "The files are on {host}. Edit them in Files.",
-    fork: "Only sessions on this computer can be forked. Start a new session on {host} instead.",
   },
   mergePr: {
     button: "Merge PR",
@@ -53,7 +52,6 @@ export const zh: typeof en = {
   },
   elsewhere: {
     editor: "文件在 {host} 上，在「文件」里改。",
-    fork: "只有这台电脑上的会话能分叉，请改为在 {host} 上新建会话。",
   },
   mergePr: {
     button: "合并 PR",

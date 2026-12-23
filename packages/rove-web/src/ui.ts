@@ -197,6 +197,7 @@ export interface NewSessionStart {
   readonly repo?: string
   readonly baseBranch?: string
   readonly machine?: string
+  readonly engineThere?: true
   readonly prompt?: string
   readonly ungrouped?: true
   readonly engine?: string
