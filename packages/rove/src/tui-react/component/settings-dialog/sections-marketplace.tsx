@@ -46,7 +46,7 @@ function MarketRow(props: {
       </box>
       {row.desc ? (
         <box flexDirection="row" paddingLeft={5} paddingRight={1}>
-          <text fg={theme.textMuted} wrapMode="none">
+          <text fg={theme.textMuted} wrapMode="word">
             {row.desc}
           </text>
         </box>

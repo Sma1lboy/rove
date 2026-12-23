@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/react */
-
+import type { BoxRenderable } from "@opentui/core"
 import { guideCategory } from "@sma1lboy/rove-client/keys/help-groups.ts"
 import { RoveKeymap, findBinding } from "@sma1lboy/rove-client/keys/keybindings.ts"
 import { currentPrefixConfiguration } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
@@ -13,7 +13,7 @@ import { DIRECT_GUIDE_PREFIX_ACTION_ID } from "@sma1lboy/rove-client/keys/shortc
 import { charWidth, displayWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
 import { isNarrowWidth } from "@sma1lboy/rove-core/lib/pure/display/narrow-mode.ts"
 import { truncateEndCells } from "@sma1lboy/rove-core/lib/pure/display/truncate.ts"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useTheme } from "../context/theme"
 import { tKeys, useT } from "../i18n"
 import { invokeArmedPrefixActionFromCurrentStack } from "../lib/keymap"
@@ -67,6 +67,10 @@ export function PrefixHud(props: { left: number; width: number }) {
   const showPrefixGuide = guide?.kind === "prefix" && activeSurface !== null
   const showCommandGuide = guide?.kind === "direct" || showPrefixGuide
   const [, setFlushTick] = useState(0)
+  const [clipped, setClipped] = useState(false)
+  const viewport = useRef<BoxRenderable | null>(null)
+  const content = useRef<BoxRenderable | null>(null)
+  const measure = () => setClipped((content.current?.height ?? 0) > (viewport.current?.height ?? 0))
 
   const clock = prefixHudClock()
   const now = clock.now()
@@ -142,25 +146,14 @@ export function PrefixHud(props: { left: number; width: number }) {
       if (bound > chunkStart) columnChunks.push(groups.slice(chunkStart, bound))
       chunkStart = bound
     }
-    const contentHeight =
-      3 +
-      columnChunks.reduce(
-        (tallest, chunk) =>
-          Math.max(tallest, chunk.reduce((sum, group) => sum + groupHeight(group), 0) + (chunk.length - 1)),
-        0,
-      )
-    const maxGuideHeight = Math.max(3, dims.height - BOTTOM_MARGIN)
-    const clipped = contentHeight > maxGuideHeight
-    const guideHeight = Math.min(contentHeight + (clipped ? 1 : 0), maxGuideHeight)
-    const top = Math.max(0, dims.height - BOTTOM_MARGIN - guideHeight)
     return (
       <box
         position="absolute"
         zIndex={2400}
         left={2}
-        top={top}
+        bottom={BOTTOM_MARGIN}
         width={guideWidth}
-        height={guideHeight}
+        maxHeight="95%"
         overflow="hidden"
         {...FRAME}
         borderColor={theme.borderActive}
@@ -169,56 +162,67 @@ export function PrefixHud(props: { left: number; width: number }) {
         paddingRight={1}
         flexDirection="column"
       >
-        <box flexDirection="row" justifyContent="space-between">
+        <box flexDirection="row" justifyContent="space-between" flexShrink={0}>
           <text fg={theme.primary}>
             {guide?.kind === "direct" ? t("help.directLayer") : t("help.commandLayer", { prefix: prefixKey })}
           </text>
           <text fg={theme.textMuted}>{guide?.kind === "direct" ? t("help.releaseCtrl") : t("help.escCancel")}</text>
         </box>
-        <box
-          flexDirection="row"
-          gap={narrow ? 0 : 1}
-          alignItems="flex-start"
-          flexGrow={1}
-          flexShrink={1}
-          overflow="hidden"
-        >
-          {columnChunks.map((chunk) => (
-            <box key={chunk.map((group) => group.category).join("-")} flexDirection="column" flexGrow={1} flexBasis={0}>
-              {chunk.map((group, groupIndex) => (
-                <box key={group.category} flexDirection="column" marginTop={groupIndex === 0 ? 0 : 1}>
-                  <text fg={theme.accent}>{tKeys("category", group.category)}</text>
-                  {group.actions.map((action) => {
-                    const strokes = action.strokes.join("/")
-                    return (
-                      <box
-                        key={action.action}
-                        flexDirection="row"
-                        gap={1}
-                        onMouseUp={(event: { stopPropagation(): void }) => {
-                          event.stopPropagation()
-                          if (guide?.kind !== "prefix") return
-                          const stroke = action.strokes[0]
-                          if (stroke) invokeArmedPrefixActionFromCurrentStack(action.action, stroke)
-                        }}
-                      >
-                        <box width={groupKeyWidth(group)}>
-                          <text fg={theme.primary} wrapMode="char">
-                            {strokes}
+        <box ref={viewport} flexShrink={1} minHeight={0} overflow="hidden" onSizeChange={measure}>
+          <box
+            ref={content}
+            flexDirection="row"
+            gap={narrow ? 0 : 1}
+            alignItems="flex-start"
+            flexShrink={0}
+            onSizeChange={measure}
+          >
+            {columnChunks.map((chunk) => (
+              <box
+                key={chunk.map((group) => group.category).join("-")}
+                flexDirection="column"
+                flexGrow={1}
+                flexBasis={0}
+              >
+                {chunk.map((group, groupIndex) => (
+                  <box key={group.category} flexDirection="column" marginTop={groupIndex === 0 ? 0 : 1}>
+                    <text fg={theme.accent}>{tKeys("category", group.category)}</text>
+                    {group.actions.map((action) => {
+                      const strokes = action.strokes.join("/")
+                      return (
+                        <box
+                          key={action.action}
+                          flexDirection="row"
+                          gap={1}
+                          onMouseUp={(event: { stopPropagation(): void }) => {
+                            event.stopPropagation()
+                            if (guide?.kind !== "prefix") return
+                            const stroke = action.strokes[0]
+                            if (stroke) invokeArmedPrefixActionFromCurrentStack(action.action, stroke)
+                          }}
+                        >
+                          <box width={groupKeyWidth(group)}>
+                            <text fg={theme.primary} wrapMode="char">
+                              {strokes}
+                            </text>
+                          </box>
+                          <text fg={theme.text} wrapMode="word" flexGrow={1} flexShrink={1}>
+                            {actionLabel(action.action, t)}
                           </text>
                         </box>
-                        <text fg={theme.text} wrapMode="word" flexGrow={1} flexShrink={1}>
-                          {actionLabel(action.action, t)}
-                        </text>
-                      </box>
-                    )
-                  })}
-                </box>
-              ))}
-            </box>
-          ))}
+                      )
+                    })}
+                  </box>
+                ))}
+              </box>
+            ))}
+          </box>
         </box>
-        {clipped ? <text fg={theme.textMuted}>{t("help.overflow")}</text> : null}
+        {clipped ? (
+          <text fg={theme.textMuted} flexShrink={0}>
+            {t("help.overflow")}
+          </text>
+        ) : null}
       </box>
     )
   }

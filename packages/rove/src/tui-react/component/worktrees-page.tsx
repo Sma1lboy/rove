@@ -286,12 +286,19 @@ export function WorktreesPage(props: { orchestrator: RemoteOrchestrator | null; 
                         <text fg={chrome.markerColor} wrapMode="none">
                           {chrome.marker}
                         </text>
-                        <box flexDirection="row" justifyContent="space-between" flexGrow={1} paddingLeft={1}>
-                          <text fg={theme.textMuted} wrapMode="none">
+                        <box
+                          flexDirection="row"
+                          justifyContent="space-between"
+                          flexGrow={1}
+                          flexShrink={1}
+                          gap={2}
+                          paddingLeft={1}
+                        >
+                          <text fg={theme.textMuted} wrapMode="none" truncate flexShrink={1}>
                             {tildify(row.path)}
                           </text>
                           {row.createdAtMs > 0 ? (
-                            <text fg={theme.textMuted} wrapMode="none">
+                            <text fg={theme.textMuted} wrapMode="none" flexShrink={0}>
                               {t("worktrees.row.created", { age: relativeAge(row.createdAtMs) })}
                             </text>
                           ) : null}

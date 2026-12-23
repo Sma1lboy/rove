@@ -149,3 +149,16 @@ test("one line per engine; a renamed engine keeps its registry name as a subtitl
   expect(text).toMatch(/Command\s+codex/)
   expect(text).toContain("Engine integrations")
 })
+
+test.each([80, 60])("every engine keeps its name in a window %i columns wide", async (width) => {
+  process.env.ROVE_HOME_DIR = mkdtempSync(join(tmpdir(), "rove-engine-narrow-"))
+  const { frame, mockInput } = await renderComponent(<Driver />, {
+    width,
+    height: 60,
+    providers: { kv: true, dialog: true },
+  })
+  act(() => mockInput.pressKey("j"))
+  act(() => mockInput.pressKey("j"))
+  const text = await frame()
+  for (const name of ["Claude", "Codex", "Copilot"]) expect(text).toMatch(new RegExp(`${name} .*●`))
+})

@@ -85,18 +85,20 @@ function DiffReviewFooter(props: {
   return (
     <box
       flexDirection="row"
+      flexWrap="wrap"
+      columnGap={2}
       justifyContent="space-between"
       paddingLeft={1}
       paddingRight={1}
       flexShrink={0}
       backgroundColor={theme.background}
     >
-      <text fg={props.unsent > 0 ? theme.warning : theme.textMuted} wrapMode="none">
+      <text fg={props.unsent > 0 ? theme.warning : theme.textMuted} wrapMode="word">
         {here === props.comments.length
           ? t("ops.preview.review.count", { total: props.comments.length, unsent: props.unsent })
           : t("ops.preview.review.countElsewhere", { here, total: props.comments.length, unsent: props.unsent })}
       </text>
-      <text fg={theme.textMuted} wrapMode="none">
+      <text fg={theme.textMuted} wrapMode="word">
         {props.focused ? t("ops.preview.review.keysHint", reviewKeyCaps()) : t("ops.preview.review.focusHint")}
       </text>
     </box>

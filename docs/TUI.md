@@ -27,7 +27,9 @@ Press `x` in the sidebar to open the **Worktrees** page: lists all non-main work
 Below **70 columns** (configurable via `layout.narrowBelow`; `0` disables), the TUI switches to single-pane mode:
 
 - Sidebar and workspace alternate (`‹ Tasks` or `ctrl+q` returns to the sidebar; `↩ Recent` jumps back to your last session).
-- The Files pane is hidden, and the tab strip compresses to the active tab plus a `2/3` counter.
+- The Files pane is hidden (asking for it says the window is too narrow), and the tab strip compresses to the active tab plus a `2/3` counter.
+
+In a short window at any width, long forms and confirmations scroll: the focused field stays on screen, the buttons and key hints stay at the bottom, and a line says how many rows are above or below. Routines drop their frames to fit more rows.
 
 ## In this section
 

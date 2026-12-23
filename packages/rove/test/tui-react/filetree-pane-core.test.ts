@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest"
 import {
   collapseOrParentAction,
-  computePathBudget,
   computeStatWidths,
   expandOrDescendAction,
+  fitStatColumns,
   followScrollTop,
   gitErrorIsRetryable,
   statCell,
@@ -74,10 +74,11 @@ describe("stat columns", () => {
     expect(computeStatWidths(treeRows)).toEqual({ added: 0, deleted: 0 })
     expect(computeStatWidths([statusRowsFixture[2] as Row])).toEqual({ added: 0, deleted: 0 })
   })
-  test("path budget subtracts chrome + stat columns with a floor of 8", () => {
-    expect(computePathBudget(38, { added: 3, deleted: 4 })).toBe(38 - 6 - 9)
-    expect(computePathBudget(38, { added: 0, deleted: 0 })).toBe(32)
-    expect(computePathBudget(10, { added: 3, deleted: 4 })).toBe(8)
+  test("a pane too narrow for the counts gives their room to the file name", () => {
+    const counts = { added: 3, deleted: 4 }
+    expect(fitStatColumns(38, counts)).toEqual({ stats: counts, path: 38 - 6 - 9 })
+    expect(fitStatColumns(38, { added: 0, deleted: 0 }).path).toBe(32)
+    expect(fitStatColumns(24, counts)).toEqual({ stats: { added: 0, deleted: 0 }, path: 18 })
   })
   test("statCell right-aligns counts and blanks missing ones", () => {
     expect(statCell(12, 3, "+")).toBe("+12")

@@ -43,7 +43,7 @@ export const FileTreeRowView = memo(function FileTreeRowView(props: FileTreeRowP
       >
         {bar}
         <box flexGrow={1} paddingRight={1}>
-          <text fg={theme.textMuted} attributes={TextAttributes.BOLD} wrapMode="none">
+          <text fg={theme.textMuted} attributes={TextAttributes.BOLD} wrapMode="none" truncate>
             {`${indent}${row.expanded ? "▾" : "▸"} ${row.name}/`}
           </text>
         </box>
@@ -63,10 +63,10 @@ export const FileTreeRowView = memo(function FileTreeRowView(props: FileTreeRowP
       >
         {bar}
         <box flexDirection="row" flexGrow={1} paddingRight={1}>
-          <text fg={theme.info} wrapMode="none">
+          <text fg={theme.info} wrapMode="none" flexShrink={0}>
             {`${indent}${row.textMatch ? "≡ " : "  "}`}
           </text>
-          <text fg={theme.text} wrapMode="none">
+          <text fg={theme.text} wrapMode="none" truncate flexShrink={1}>
             {label}
           </text>
         </box>

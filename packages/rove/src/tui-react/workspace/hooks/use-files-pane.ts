@@ -27,11 +27,21 @@ export function useFilesPaneActions(actions: FilesPaneActions): FilesPaneActions
   )
 }
 
-export function useFilesPane(deps: { kv: KVContext; focus: FocusContextValue }): FilesPane {
-  const { kv, focus } = deps
+export function useFilesPane(deps: {
+  kv: KVContext
+  focus: FocusContextValue
+  narrow: boolean
+  onTooNarrow: () => void
+}): FilesPane {
+  const { kv, focus, narrow } = deps
+  const tooNarrow = useLatest(deps.onTooNarrow)
   const [open, setOpen] = useState(() => kv.get(FILES_OPEN_KEY, false) === true)
 
   function toggle(): void {
+    if (narrow) {
+      deps.onTooNarrow()
+      return
+    }
     const next = !open
     setOpen(next)
     kv.set(FILES_OPEN_KEY, next)
@@ -39,8 +49,10 @@ export function useFilesPane(deps: { kv: KVContext; focus: FocusContextValue }):
   }
 
   useEffect(() => {
-    if (focus.focused === "files") setOpen(true)
-  }, [focus.focused])
+    if (focus.focused !== "files") return
+    if (narrow) tooNarrow.current()
+    else setOpen(true)
+  }, [focus.focused, narrow])
 
   return { open, toggle }
 }

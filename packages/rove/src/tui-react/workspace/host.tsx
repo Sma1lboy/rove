@@ -180,7 +180,12 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
     seedPrompt: quickFork.seedPrompt,
   })
 
-  const filesPane = useFilesPane({ kv, focus })
+  const filesPane = useFilesPane({
+    kv,
+    focus,
+    narrow: isNarrowWidth(dims.width),
+    onTooNarrow: () => notifyInfo(t("workspace.filesTooNarrow")),
+  })
   const filesActions = useFilesPaneActions({
     onOpenFile: (relPath) => void editor.onOpenFile(relPath),
     onOpenDiff: editor.onOpenDiff,

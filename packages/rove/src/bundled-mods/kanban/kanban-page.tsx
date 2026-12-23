@@ -307,7 +307,7 @@ export function KanbanPage(props: {
 
   function projectSelector(active: KanbanBoardEntry): ReactNode {
     return (
-      <box flexDirection="row" justifyContent="space-between" paddingTop={1}>
+      <box flexDirection="row" justifyContent="space-between" paddingTop={1} flexShrink={0}>
         <box flexDirection="row" onMouseUp={() => cycleProject(1)}>
           <text fg={theme.primary} attributes={TextAttributes.BOLD} wrapMode="none" flexShrink={0}>
             {sidebarProjectLabel(active.repoRoot, repoRoots)}
@@ -349,7 +349,7 @@ export function KanbanPage(props: {
       paddingLeft={1}
       paddingRight={1}
     >
-      <box flexDirection="row" justifyContent="space-between" gap={2}>
+      <box flexDirection="row" justifyContent="space-between" gap={2} flexShrink={0}>
         <text attributes={TextAttributes.BOLD} fg={theme.text} wrapMode="none" flexShrink={0}>
           {t("kanban.title")}
         </text>

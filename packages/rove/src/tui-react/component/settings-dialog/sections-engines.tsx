@@ -137,7 +137,7 @@ export function EngineSettingsSection(
                 props.editEngine(vendor)
               }}
             >
-              <box flexDirection="row" flexShrink={1} overflow="hidden">
+              <box flexDirection="row" flexShrink={0} maxWidth="100%" overflow="hidden">
                 <text fg={on(enabled ? theme.text : theme.textMuted)} attributes={TextAttributes.BOLD} wrapMode="none">
                   {name}
                 </text>
@@ -147,11 +147,11 @@ export function EngineSettingsSection(
                   </text>
                 ) : null}
               </box>
-              <box flexDirection="row" gap={1} flexShrink={0}>
-                <text fg={on(toneColor(h.tone))} wrapMode="none">
+              <box flexDirection="row" gap={1} flexShrink={1} minWidth={1} overflow="hidden">
+                <text fg={on(toneColor(h.tone))} wrapMode="none" flexShrink={0}>
                   ●
                 </text>
-                <text fg={on(enabled ? theme.text : theme.textMuted)} wrapMode="none">
+                <text fg={on(enabled ? theme.text : theme.textMuted)} wrapMode="none" truncate flexShrink={1}>
                   {pad(t(h.key), statusWidth)}
                 </text>
               </box>

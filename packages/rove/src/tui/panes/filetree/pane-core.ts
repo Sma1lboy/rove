@@ -57,9 +57,12 @@ export function computeStatWidths(rows: readonly Row[]): StatWidths {
   return { added, deleted }
 }
 
-export function computePathBudget(paneWidth: number, w: StatWidths): number {
-  const stats = (w.added > 0 ? w.added + 1 : 0) + (w.deleted > 0 ? w.deleted + 1 : 0)
-  return Math.max(8, paneWidth - 6 - stats)
+const MIN_PATH_CELLS = 16
+
+export function fitStatColumns(paneWidth: number, w: StatWidths): { stats: StatWidths; path: number } {
+  const room = Math.max(1, paneWidth - 6)
+  const path = room - (w.added > 0 ? w.added + 1 : 0) - (w.deleted > 0 ? w.deleted + 1 : 0)
+  return path < MIN_PATH_CELLS ? { stats: { added: 0, deleted: 0 }, path: room } : { stats: w, path }
 }
 
 export function statCell(value: number | null | undefined, width: number, sign: "+" | "-"): string {
