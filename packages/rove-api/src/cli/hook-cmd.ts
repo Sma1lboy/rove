@@ -1,7 +1,9 @@
 import { join, resolve } from "node:path"
+import { stateDirIsDefault } from "@sma1lboy/rove-core/engine/core/vendor-home.ts"
 import { activityHookAdapters } from "@sma1lboy/rove-core/engine/hooks/hook-adapter.ts"
 import { isEngineActivityKind } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
 import { hookEnv, hookReport } from "@sma1lboy/rove-core/engine/hooks/hook-report.ts"
+import { installedHookState } from "@sma1lboy/rove-core/engine/routing/integration-status.ts"
 import { flagValue } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { getPersistedString, setPersistedString } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
@@ -151,10 +153,11 @@ function persistedSyncPath(stored: string | undefined): string | undefined {
   return stored
 }
 
-export async function ensureGlobalRoveHooks(opts: { quiet?: boolean } = {}): Promise<string[]> {
+export async function ensureGlobalRoveHooks(opts: { quiet?: boolean; atLaunch?: boolean } = {}): Promise<string[]> {
   const notices: string[] = []
   try {
     const toolEvents = modsWantToolEvents()
+    const addOnly = opts.atLaunch === true && !stateDirIsDefault()
     for (const a of activityHookAdapters()) {
       const external = await a.externallyManagedHooks?.()
       if (external) {
@@ -165,11 +168,11 @@ export async function ensureGlobalRoveHooks(opts: { quiet?: boolean } = {}): Pro
         continue
       }
       const enginePath = a.globalSettingsPath()
-      if (!enginePath) continue
+      if (!enginePath || (addOnly && installedHookState(a) !== "not-installed")) continue
       await a.installActivityHooks(enginePath, { toolEvents, quiet: opts.quiet })
       await a.removeWorktreeWatchHook(enginePath)
     }
-    await cleanupWorktreeSyncHook()
+    if (!addOnly) await cleanupWorktreeSyncHook()
   } catch {}
   return notices
 }

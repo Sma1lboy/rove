@@ -33,7 +33,7 @@ function startBackgroundChecks(): void {
   void import("../tui-react/workspace/skill-status.ts").then((m) => m.startSkillStatus())
   void import("../tui-react/lib/lazy-page.tsx").then((m) => m.preloadLazyPages())
   void import("@sma1lboy/rove-api/cli/hook-cmd.ts")
-    .then((m) => m.ensureGlobalRoveHooks({ quiet: true }))
+    .then((m) => m.ensureGlobalRoveHooks({ quiet: true, atLaunch: true }))
     .then((notices) => {
       if (notices.length > 0) process.once("exit", () => process.stderr.write(`\n${notices.join("\n")}\n`))
     })

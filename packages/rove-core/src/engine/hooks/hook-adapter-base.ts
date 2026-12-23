@@ -35,6 +35,7 @@ export interface EngineHookAdapter {
   readonly setupCommand?: string
   supportsHooks(): boolean
   globalSettingsPath(): string
+  hookSourcePath?(): string
   activityDetailFromPayload(
     kind: EngineActivityKind,
     payload: Record<string, unknown>,

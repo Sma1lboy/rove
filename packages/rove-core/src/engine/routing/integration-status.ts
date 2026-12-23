@@ -29,6 +29,14 @@ export function readHookInstallState(text: string, current: number = ROVE_HOOK_V
   return found ? "installed" : "not-installed"
 }
 
+export function installedHookState(adapter: EngineHookAdapter): HookInstallState {
+  try {
+    return readHookInstallState(readFileSync(adapter.hookSourcePath?.() ?? adapter.globalSettingsPath(), "utf8"))
+  } catch {
+    return "not-installed"
+  }
+}
+
 export interface EngineIntegration {
   readonly vendor: VendorId
   readonly hooksSupported: boolean
@@ -50,19 +58,13 @@ function integrationFor(
   const entry = engineEntry(vendor)
   const hooksSupported = adapter !== undefined
   const hookFile = adapter?.globalSettingsPath() ?? ""
-  let hookState: HookInstallState = "not-installed"
-  if (hookFile) {
-    try {
-      hookState = readHookInstallState(readFileSync(hookFile, "utf8"))
-    } catch {}
-  }
   const configIssue = hookFile ? issues.get(hookFile) : undefined
   const skillDir = engineSkillDir(vendor) ?? ""
   return {
     vendor,
     hooksSupported,
     ...(adapter?.setupCommand ? { setupCommand: adapter.setupCommand } : {}),
-    hookState,
+    hookState: adapter ? installedHookState(adapter) : "not-installed",
     hookFile,
     markers: entry.createTurnDetector().supportsCompletionMarkers(),
     screen: entry.screenManifest !== undefined,

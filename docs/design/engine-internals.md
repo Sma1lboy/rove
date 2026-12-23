@@ -151,6 +151,11 @@ enabled mod declares a `tool.*` event hook** (`modsWantToolEvents` in
 such a mod takes effect on the next Rove start). The other activity hooks
 are always installed.
 
+A Rove started on a state directory of its own (`ROVE_HOME_DIR`: a sandbox, a
+test) shares the user's engine configs but not their mods or version, so its
+launch only adds hooks to engines that have none and leaves existing ones as
+they are. Installing from Settings always writes.
+
 ### Retired worktree hooks
 
 Rove installs no worktree hook today. Two were removed, and each launch

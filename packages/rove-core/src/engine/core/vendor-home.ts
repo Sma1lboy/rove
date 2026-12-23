@@ -1,6 +1,8 @@
 import { existsSync } from "node:fs"
 import { homedir } from "node:os"
 import path from "node:path"
+import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
 
 export type ConfigHomeVendor = "claude" | "codex" | "copilot" | "kimi"
 
@@ -21,6 +23,10 @@ const AGENT_DIR_VENDORS: Readonly<Record<AgentDirVendor, { readonly envVar: stri
 export function userHome(): string {
   const live = process.platform === "win32" ? process.env.USERPROFILE : process.env.HOME
   return live?.trim() || homedir()
+}
+
+export function stateDirIsDefault(): boolean {
+  return samePath(resolveDaemonHomeDir(), userHome())
 }
 
 export interface VendorHomeDeps {
