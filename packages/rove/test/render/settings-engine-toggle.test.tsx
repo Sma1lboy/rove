@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import * as engineStatus from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
+import { currentLang, setLocaleLang } from "@sma1lboy/rove-core/i18n/index.ts"
 import { loadStateFile, patchStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { SettingsDialog } from "../../src/tui-react/component/settings-dialog"
 import { type KVContext, useKV } from "../../src/tui-react/context/kv"
@@ -150,15 +151,41 @@ test("one line per engine; a renamed engine keeps its registry name as a subtitl
   expect(text).toContain("Engine integrations")
 })
 
-test.each([80, 60])("every engine keeps its name in a window %i columns wide", async (width) => {
+test.each([
+  [80, "en"],
+  [60, "en"],
+  [60, "zh"],
+] as const)("every engine keeps its name, whole status and default mark %i columns wide in %s", async (width, lang) => {
   process.env.ROVE_HOME_DIR = mkdtempSync(join(tmpdir(), "rove-engine-narrow-"))
-  const { frame, mockInput } = await renderComponent(<Driver />, {
-    width,
-    height: 60,
-    providers: { kv: true, dialog: true },
-  })
-  act(() => mockInput.pressKey("j"))
-  act(() => mockInput.pressKey("j"))
-  const text = await frame()
-  for (const name of ["Claude", "Codex", "Copilot"]) expect(text).toMatch(new RegExp(`${name} .*●`))
+  const before = currentLang()
+  setLocaleLang(lang)
+  try {
+    const { frame, mockInput } = await renderComponent(<Driver />, {
+      width,
+      height: 60,
+      providers: { kv: true, dialog: true },
+    })
+    act(() => mockInput.pressKey("j"))
+    act(() => mockInput.pressKey("j"))
+    const text = await frame()
+    const lines = text.split("\n").map((line) =>
+      line
+        .replace("█", " ")
+        .replace(/[\u4e00-\u9fff]/g, "$& ")
+        .slice(17)
+        .trim(),
+    )
+    const rows = lines.slice(
+      lines.findIndex((line) => line.startsWith("Claude")),
+      lines.findIndex((line) => line.startsWith("+ ")),
+    )
+    for (const name of ["Claude", "Codex", "Copilot"]) {
+      expect(rows.some((row) => new RegExp(`^${name}( +●.*)?$`).test(row))).toBe(true)
+    }
+    expect(rows).not.toContain("")
+    expect(rows.join("\n")).not.toContain("...")
+    expect(rows.join("\n")).toMatch(lang === "zh" ? /默 认$/m : /default$/m)
+  } finally {
+    setLocaleLang(before)
+  }
 })

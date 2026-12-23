@@ -34,7 +34,7 @@ export function useFilesPane(deps: {
   onTooNarrow: () => void
 }): FilesPane {
   const { kv, focus, narrow } = deps
-  const tooNarrow = useLatest(deps.onTooNarrow)
+  const latest = useLatest(deps)
   const [open, setOpen] = useState(() => kv.get(FILES_OPEN_KEY, false) === true)
 
   function toggle(): void {
@@ -50,9 +50,9 @@ export function useFilesPane(deps: {
 
   useEffect(() => {
     if (focus.focused !== "files") return
-    if (narrow) tooNarrow.current()
+    if (latest.current.narrow) latest.current.onTooNarrow()
     else setOpen(true)
-  }, [focus.focused, narrow])
+  }, [focus.focused])
 
   return { open, toggle }
 }
