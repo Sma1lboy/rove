@@ -289,8 +289,8 @@ describe("where a caller may read files", () => {
           JSON.stringify(await invoke({ verb, params: { "task-id": HERE, ...params }, forwarded: true })),
       ],
     ]
-    setInbound("terminals", false)
     for (const [code, ask] of callers) {
+      setInbound("terminals", code !== "INBOUND_DENIED")
       for (const [verb, params] of FOLDER_READS) {
         for (const dir of outwardFolders()) {
           const text = await ask(verb, { ...params, dir })
