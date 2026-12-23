@@ -46,7 +46,6 @@ const EXTRA_READONLY_VERBS: ReadonlySet<string> = new Set([
   "workitem-list",
   "checkpoint-list",
   "worktree-usage",
-  "discover-adoptable",
 ])
 
 export const MCP_DIRECT_VERB_NAMES: readonly string[] = [
@@ -174,6 +173,10 @@ export function mcpParamPolicyDenialReason(
   params: Readonly<Record<string, unknown>>,
   mode: McpMode,
 ): string | null {
+  const command = mode === "readonly" ? findVerb(verbName)?.flags.find((f) => f.runs && f.name in params) : undefined
+  if (command) {
+    return `${verbName} --${command.name} runs a command, which readonly MCP mode does not allow (leave out ${command.name}, or enable standard or full mode)`
+  }
   if (mode === "full" || !isPrivilegedMcpWebCall(verbName, params)) return null
   const action = typeof params.action === "string" ? params.action : "web"
   return `web action "${action}" requires full MCP mode (authenticated page eval/fetch is blocked in ${mode} mode)`

@@ -69,6 +69,20 @@ export async function refuseSentFilesOutside(ctx: VerbContext): Promise<void> {
   }
 }
 
+export function refuseCommands(ctx: VerbContext, verb: VerbSpec): void {
+  const limit = ctx.caller.insideWorktree
+  const command = limit === undefined ? undefined : verb.flags.find((f) => f.runs && ctx.args.present(f.name))
+  if (limit === undefined || !command) return
+  const who = limit.slice(limit.indexOf(":") + 1)
+  throw new ApiError(
+    `${verb.name} --${command.name} runs a command, and ${who} denies terminals to other machines`,
+    "INBOUND_DENIED",
+    {
+      hint: `on ${who}: rove machine inbound allow terminals`,
+    },
+  )
+}
+
 const holds = async (...at: Parameters<typeof inside>): Promise<boolean> => (await inside(...at)) !== null
 
 async function inside(

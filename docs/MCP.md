@@ -57,7 +57,7 @@ Tools are generated from the live `rove api` schema (inspect with `rove mcp tool
 | --- | --- | --- |
 | `full` (default) | All MCP-eligible verbs, including destructive and `web` `eval`/`fetch` | Excluded verbs only |
 | `standard` | Read plus session creation, messaging, edits, `panel-show`, and safe `web` actions (`tab`, `nav`, `snap`, `screenshot`, `handoff`, non-`eval` `batch`) | Destructive verbs, `web` `eval`/`fetch`/`batch` with `eval`, and excluded verbs |
-| `readonly` | Discovery and read verbs only | All writes and excluded verbs |
+| `readonly` | Discovery and read verbs only | All writes and excluded verbs, `integrate` with `--check`, which runs a command, and `discover-adoptable`, which runs git in any folder it is given |
 
 - **Destructive verbs** (blocked with `MCP_FORBIDDEN` in `standard`/`readonly`, audited in `full` to `stderr` or `daemon.log`): `delete`, `land`, `publish`, `remove-worktree`, `worktree-reclaim`, `rewind`, `tab-close`, `batch`, `session-move`, `issue-delete`, `routine-delete`, `note-delete`, `github-logout`, `machine-update`.
 - **Privileged browser actions** (blocked with `MCP_FORBIDDEN` in `standard`/`readonly`, audited in `full`): `web` with `--action eval`, `--action fetch`, or `--action batch` containing `eval` / `--steps-file` (since they access authenticated session cookies and arbitrary JS).
