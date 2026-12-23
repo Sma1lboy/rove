@@ -423,7 +423,7 @@
       "type": "registry:ui",
       "title": "Segmented",
       "description": "A short row of choices where one is picked; the highlight slides to the new pick. It is one Tab stop and the arrow keys move the pick. Keyboard and ARIA from @ui-sdk/react.",
-      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/motion"],
       "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [
         {
@@ -458,7 +458,7 @@
       "type": "registry:ui",
       "title": "Switch",
       "description": "An on/off switch.",
-      "registryDependencies": ["@rove/theme"],
+      "registryDependencies": ["@rove/theme", "@rove/motion"],
       "files": [
         {
           "path": "src/switch.tsx",

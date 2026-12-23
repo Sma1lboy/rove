@@ -1,7 +1,20 @@
-import { type ReactNode, type Ref, useLayoutEffect, useRef } from "react"
+import { type PointerEvent, type ReactNode, type Ref, useLayoutEffect, useRef } from "react"
 import { cn } from "./cn"
 
 export const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches
+
+const letGo = (e: PointerEvent<HTMLElement>) => {
+  delete e.currentTarget.dataset.press
+}
+
+export const PRESS = {
+  onPointerDown: (e: PointerEvent<HTMLElement>) => {
+    if (e.button === 0) e.currentTarget.dataset.press = ""
+  },
+  onPointerUp: letGo,
+  onPointerCancel: letGo,
+  onPointerLeave: letGo,
+}
 
 const ROW_STEP_MS = 30
 const ROW_STEPS = 4
