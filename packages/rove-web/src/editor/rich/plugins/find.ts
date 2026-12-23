@@ -88,11 +88,11 @@ export function findStep(editor: Editor, step: 1 | -1): void {
   show(editor)
 }
 
-export function endFind(editor: Editor): void {
+export function endFind(editor: Editor, select = true): void {
   const { hits, at } = foundIn(editor)
   const hit = hits[at]
   const tr = editor.state.tr.setMeta(key, NONE)
-  if (hit) tr.setSelection(TextSelection.create(tr.doc, hit.from, hit.to))
+  if (hit && select) tr.setSelection(TextSelection.create(tr.doc, hit.from, hit.to))
   editor.view.dispatch(tr)
   editor.view.focus()
 }

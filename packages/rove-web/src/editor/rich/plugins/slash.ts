@@ -20,6 +20,7 @@ function typed(state: EditorState): Slash | null {
 }
 
 export interface SlashKeys {
+  shown(): boolean
   move(step: 1 | -1): void
   pick(): boolean
 }
@@ -44,6 +45,10 @@ export function slashPlugin(keys: () => SlashKeys | null): Plugin<Slash | null> 
         const menu = key.getState(view.state) ? keys() : null
         if (!menu || view.composing || event.isComposing || event.keyCode === 229) return false
         if (event.metaKey || event.ctrlKey || event.altKey) return false
+        if (!menu.shown()) {
+          if (event.key === "Escape") view.dispatch(view.state.tr.setMeta(key, "close"))
+          return false
+        }
         if (event.key === "ArrowDown" || event.key === "ArrowUp") {
           menu.move(event.key === "ArrowDown" ? 1 : -1)
           return true
