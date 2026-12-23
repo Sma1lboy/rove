@@ -81,3 +81,15 @@ test("when the open session's row folds away the highlight goes with it, and com
   await act(async () => resetRowStatusForTests(asks))
   expect(await press("d")).toEqual(["delete a"])
 })
+
+test("the open session's row is in view when the sidebar appears in a short window, and after the window shrinks", async () => {
+  const tasks = Array.from({ length: 14 }, (_, i) => task(`session-${i}`))
+  const { view } = await sidebar(tasks, "session-13")
+  await act(async () => void (await settle()))
+  expect(await view.frame()).toContain("session-13")
+  view.resize(40, 60)
+  expect(await view.frame()).toContain("session-0")
+  view.resize(40, 24)
+  await act(async () => void (await settle()))
+  expect(await view.frame()).toContain("session-13")
+})
