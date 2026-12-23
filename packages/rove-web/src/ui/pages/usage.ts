@@ -53,6 +53,7 @@ const USG_WINDOWS_4 = "grid-cols-[auto_minmax(4ch,1fr)_5ch_auto] narrow:grid-col
 export const usgWindows = (dated: boolean, inset: boolean): string =>
   `${USG_WINDOWS_BASE} ${dated ? USG_WINDOWS_4 : USG_WINDOWS_3} ${inset ? "pl-[calc(0.625rem+1ch)]" : ""}`
 export const USG_WINDOW = "col-span-full grid grid-cols-subgrid items-center"
+export const USG_WINDOW_HINT = "col-span-full whitespace-normal"
 export const USG_WINDOW_RESET = "text-right text-subtle-foreground narrow:col-span-full narrow:text-left"
 export const USG_PACE = "col-span-full text-right text-warning narrow:text-left"
 export const USG_LIVE = "text-success"

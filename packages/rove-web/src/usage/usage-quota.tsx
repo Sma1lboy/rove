@@ -32,6 +32,7 @@ import {
   USG_ROW_OPEN,
   USG_SPENT,
   USG_WINDOW,
+  USG_WINDOW_HINT,
   USG_WINDOW_RESET,
   usgWindows,
 } from "../ui/pages/usage.ts"
@@ -82,7 +83,7 @@ function Windows({ row, now, inset }: { row: Row; now: number; inset: boolean })
   return (
     <div className={usgWindows(dated, inset)}>
       {row.account.error && (
-        <div className={USG_WINDOW} title={row.account.error}>
+        <div className={USG_WINDOW_HINT} title={row.account.error}>
           {t("usage.readFailedHint")}
         </div>
       )}
