@@ -1,6 +1,7 @@
 import { legendCap } from "@sma1lboy/rove-client/keys/help-groups.ts"
 import type { SplitView, TabRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
+import { leaveField } from "../keys/esc-interrupt.ts"
 import { terminalText } from "../keys/keymap-text.ts"
 import { prefixHint } from "../keys/user-keys.ts"
 import { type AppModel, preferredTab } from "../model.ts"
@@ -31,6 +32,7 @@ export function focusLeaf(taskId: string, tab: TabRow, split: SplitView, leaf: s
 }
 
 export function selectPane(model: AppModel, taskId: string, tabId: string | null, pane?: string): void {
+  leaveField()
   model.select(taskId, tabId)
   if (!tabId || !pane) return
   const show = () => {
@@ -87,7 +89,10 @@ export function splitLeaf(
   const size = termFor(streamKey(taskId, tab.id, from))?.size()
   void editSplit(model, { taskId, tabId: tab.id, action: "open", direction, leafId: from, ...size }, (reply) => {
     if (!reply.changed) toast(t("layout.splitTooSmall"), "error")
-    else if (reply.split) setActiveLeaf(taskId, tab.id, reply.split, reply.leaf)
+    else if (reply.split) {
+      leaveField()
+      setActiveLeaf(taskId, tab.id, reply.split, reply.leaf)
+    }
   })
 }
 

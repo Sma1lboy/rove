@@ -51,7 +51,7 @@ export interface MountOpts {
   readonly onExit: (code: number | null) => void
   readonly copyText: (text: string) => Promise<boolean>
   readonly pasteImage: () => Promise<void>
-  readonly focusOnMount: boolean
+  readonly focusOnMount: () => boolean
   readonly snapshot?: string
   readonly onPainted?: () => void
 }
@@ -408,7 +408,7 @@ export function mountTerminal(o: MountOpts): TermHandle {
   fit.fit()
   const cover = createCover(term, el, serialize)
   if (o.snapshot) cover.raise(o.snapshot)
-  if (o.focusOnMount) term.focus()
+  if (o.focusOnMount()) term.focus()
 
   const expected = streamKey(taskId, tabId, o.leafId)
   const ownership = claimStreamOwnership(client, expected)

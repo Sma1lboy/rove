@@ -351,7 +351,7 @@ function terminals(size = { clientWidth: 600, clientHeight: 400 }) {
       onExit() {},
       copyText: async () => true,
       pasteImage: async () => {},
-      focusOnMount: false,
+      focusOnMount: () => false,
     }).dispose
   const resolve = async (index: number) => {
     const call = calls.filter((call) => call.op === "term.attach")[index]

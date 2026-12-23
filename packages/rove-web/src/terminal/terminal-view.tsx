@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { macHost } from "../desktop/mac-host.ts"
 import { t, useLocale } from "../i18n/index.ts"
+import { terminalMayFocus } from "../keys/esc-interrupt.ts"
 import { terminalText } from "../keys/keymap-text.ts"
 import { useEveryRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
@@ -114,7 +115,11 @@ function WebTerminal(props: TerminalViewProps) {
           engineProtocol: props.engineProtocol,
           cancelled: () => cancelled,
           shown: () => latest.current.shown !== false,
-          focusOnMount: latest.current.focused !== false && latest.current.shown !== false && !quietNow.current,
+          focusOnMount: () =>
+            latest.current.focused !== false &&
+            latest.current.shown !== false &&
+            !quietNow.current &&
+            terminalMayFocus(),
         },
         {
           setNotice,
@@ -218,9 +223,13 @@ function WebTerminal(props: TerminalViewProps) {
   }, [handle, client, taskId, tabId, leafId])
 
   const shouldFocus = props.focused === true && props.shown !== false && !quiet
+  const arrived = useRef<TermHandle | null>(null)
   useEffect(() => {
     if (!handle) return
+    const fresh = arrived.current !== handle
+    arrived.current = handle
     if (shouldFocus) {
+      if (fresh && !terminalMayFocus()) return
       if (document.activeElement !== handle.term.textarea) handle.term.focus()
     } else if (props.shown === false && document.activeElement === handle.term.textarea) {
       handle.term.blur()

@@ -72,6 +72,18 @@ export function composerTakesFocus(owner: FocusOwner, scene: { overlay: boolean;
   return !scene.overlay && !scene.touch && owner !== "field" && owner !== "terminal"
 }
 
+const typedIn = (el: Element | null): boolean =>
+  el?.tagName === "IFRAME" || focusOwner(el as HTMLElement | null) === "field"
+
+export function terminalMayFocus(el: Element | null = document.activeElement): boolean {
+  return !typedIn(el) || el?.getClientRects().length === 0
+}
+
+export function leaveField(): void {
+  const el = typeof document === "undefined" ? null : document.activeElement
+  if (typedIn(el)) (el as HTMLElement).blur()
+}
+
 type CaretField = Pick<HTMLTextAreaElement, "value" | "selectionStart" | "selectionEnd" | "focus" | "setSelectionRange">
 
 export function focusAfterText(field: CaretField): void {
