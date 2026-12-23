@@ -1,9 +1,10 @@
-import { type Browser, type CDPSession, type Page, chromium } from "@playwright/test"
+import { type Browser, type CDPSession, type Page, chromium, devices, webkit } from "@playwright/test"
 import { openWebSite } from "./web-site.ts"
 
 const site = await openWebSite(process.env.ROVE_RICH_EDITOR_URL)
 const shots = process.env.ROVE_RICH_EDITOR_SHOTS
 const failures: string[] = []
+const safari = process.argv.includes("webkit")
 const TEXT = "[data-rich-editor] .ProseMirror"
 
 type Held = { richDoc: { text(): string; change(edit: (text: string) => string): void } }
@@ -14,10 +15,13 @@ async function walk(browser: Browser, phone: boolean) {
     viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 900 },
     hasTouch: phone,
     isMobile: phone,
-    permissions: ["clipboard-read", "clipboard-write"],
+    ...(safari ? {} : { permissions: ["clipboard-read", "clipboard-write"] }),
+    ...(safari && phone ? { userAgent: devices["iPhone 15"].userAgent } : {}),
   })
   const page = await context.newPage()
-  const cdp = await context.newCDPSession(page)
+  if (safari && phone)
+    await page.addInitScript(() => Object.defineProperty(navigator, "platform", { get: () => "iPhone" }))
+  const cdp = safari ? null : await context.newCDPSession(page)
   page.setDefaultTimeout(10_000)
   const errors: string[] = []
   page.on("pageerror", (err) => errors.push(String(err)))
@@ -61,6 +65,7 @@ async function walk(browser: Browser, phone: boolean) {
     check(await caretAfter(words), `no text ${words}`)
     await page.waitForTimeout(60)
   }
+  const mod = safari && phone ? "Meta" : "ControlOrMeta"
   const button = (name: string) => page.locator("[data-rich-editor]").getByRole("button", { name, exact: true })
   const press = async (name: string) => {
     const one = button(name)
@@ -90,7 +95,7 @@ async function walk(browser: Browser, phone: boolean) {
   const typed = await saved(page)
   check(typed === first.replace("Ship the **", "Ship the new **"), "typing in one paragraph changed something else")
 
-  await page.keyboard.press("ControlOrMeta+z")
+  await page.keyboard.press(`${mod}+z`)
   check(await settleTo(page, first), "undo did not bring the original bytes back")
 
   await at("on a phone")
@@ -147,7 +152,16 @@ async function walk(browser: Browser, phone: boolean) {
     "Escape and then Tab did not leave the editor",
   )
 
-  await ime(cdp, page, check, at)
+  if (cdp) await ime(cdp, page, check, at)
+  else {
+    await at("/usr/bin")
+    await page.keyboard.press("Enter")
+    await page.keyboard.type("/quote")
+    await page.locator("[data-slash-menu]").waitFor()
+    await page.keyboard.press("Enter")
+    await page.keyboard.type("quoted")
+    check(await settled(page, "> quoted"), "a quote from the slash menu")
+  }
 
   const before = await page.evaluate((root) => {
     const dom = document.querySelector(root as string) as HTMLElement
@@ -181,7 +195,27 @@ async function walk(browser: Browser, phone: boolean) {
   await expectText("green gate!", "typing after an outside change")
   await expectText("Added by an agent.", "the outside change was lost")
 
-  await paste(page, at, expectText, check)
+  await paste(page, mod, at, expectText, check)
+
+  const whole = await saved(page)
+  await at("Release plan")
+  await page.keyboard.press("End")
+  await page.keyboard.press("Enter")
+  await page.keyboard.type("two lines")
+  await expectText("two lines", "a line to select")
+  await page.keyboard.press("Home")
+  await page.keyboard.press("Shift+ArrowDown")
+  await page.keyboard.press("Enter")
+  await page.keyboard.type("after ")
+  await expectText("\n\nafter ", "Enter over a whole selected block")
+  check(!(await saved(page)).includes("two lines"), "Enter over a whole selected block kept its text")
+  let undone = false
+  for (let i = 0; i < 6 && !undone; i++) {
+    await page.keyboard.press(`${mod}+z`)
+    undone = await settleTo(page, whole, 1200)
+  }
+  check(undone, "undo after Enter over a selected block")
+  if (phone) await aboveKeyboard(page, at, check)
 
   await press("Find in document")
   await page.getByRole("searchbox", { name: "Find in document" }).fill("on a")
@@ -197,7 +231,7 @@ async function walk(browser: Browser, phone: boolean) {
   await shot("outline")
   await (phone ? page.keyboard.press("Escape") : press("Outline"))
   await page.getByRole("navigation", { name: "Outline" }).waitFor({ state: "detached" })
-  await outline(page, at, press, check)
+  await outline(page, mod, at, press, check)
   await escapes(page, phone, at, press, check)
 
   await page.locator(`${TEXT} pre`).first().scrollIntoViewIfNeeded()
@@ -217,9 +251,9 @@ async function walk(browser: Browser, phone: boolean) {
   await context.close()
 }
 
-const settleTo = (page: Page, want: string) =>
+const settleTo = (page: Page, want: string, timeout = 4000) =>
   page
-    .waitForFunction((want) => (window as unknown as Held).richDoc.text() === want, want, { timeout: 4000 })
+    .waitForFunction((want) => (window as unknown as Held).richDoc.text() === want, want, { timeout })
     .then(
       () => true,
       () => false,
@@ -228,7 +262,7 @@ const settleTo = (page: Page, want: string) =>
 type Check = (ok: boolean, text: string) => void
 type At = (words: string) => Promise<void>
 
-async function outline(page: Page, at: At, press: At, check: Check) {
+async function outline(page: Page, mod: string, at: At, press: At, check: Check) {
   const panel = page.getByRole("navigation", { name: "Outline" })
   const heading = panel.getByRole("button").last()
   const find = page.locator("[data-rich-find]")
@@ -246,7 +280,7 @@ async function outline(page: Page, at: At, press: At, check: Check) {
     const landed = await page.waitForFunction(() => (window as unknown as { landed?: string }).landed)
     check((await landed.jsonValue()) === "text", `${how} left the focus on ${await landed.jsonValue()}`)
     await panel.waitFor({ state: "detached" })
-    await page.keyboard.press("ControlOrMeta+f")
+    await page.keyboard.press(`${mod}+f`)
     const opened = await find.waitFor({ timeout: 2000 }).then(
       () => true,
       () => false,
@@ -379,7 +413,37 @@ const settled = (page: Page, part: string) =>
       () => false,
     )
 
-async function paste(page: Page, at: At, expectText: (part: string, what: string) => Promise<void>, check: Check) {
+async function aboveKeyboard(page: Page, at: At, check: Check) {
+  const SEEN = 420
+  await page.evaluate((height) => {
+    const view = Object.assign(new EventTarget(), { width: 390, height, offsetTop: 0, offsetLeft: 0, scale: 1 })
+    Object.defineProperty(window, "visualViewport", { configurable: true, value: view })
+    document.documentElement.style.setProperty("--vvh", `${height}px`)
+  }, SEEN)
+  await at("Added by an agent.")
+  await page.keyboard.press("Enter")
+  await page.evaluate((middle) => {
+    const at = getSelection()?.anchorNode as Element
+    const { top } = (at.nodeType === 1 ? at : (at.parentElement as Element)).getBoundingClientRect()
+    window.scrollBy(0, top - middle)
+  }, SEEN / 2)
+  await page.keyboard.type("/")
+  const menu = page.locator("[data-slash-menu]")
+  await menu.waitFor()
+  await page.waitForTimeout(400)
+  const { top, bottom } = await menu.evaluate((el) => el.getBoundingClientRect())
+  check(top >= 0 && bottom <= SEEN, `the slash menu goes from ${top} to ${bottom} with ${SEEN}px above the keyboard`)
+  const clip = { x: 0, y: 0, width: 390, height: SEEN }
+  if (shots) await page.screenshot({ path: `${shots}/phone-slash-keyboard.png`, clip })
+  await page.keyboard.press("Backspace")
+  await page.keyboard.press("Backspace")
+  await page.evaluate(() => {
+    Reflect.deleteProperty(window, "visualViewport")
+    document.documentElement.style.removeProperty("--vvh")
+  })
+}
+
+async function paste(page: Page, mod: string, at: At, expectText: (part: string, what: string) => Promise<void>, check: Check) {
   const put = (data: Record<string, string>) =>
     page.evaluate(
       ([root, data]) => {
@@ -405,7 +469,7 @@ async function paste(page: Page, at: At, expectText: (part: string, what: string
   await page.keyboard.press("Enter")
   await put({ "text/plain": "## Pasted\n\n- x\n- [ ] y" })
   await expectText("## Pasted\n\n- x\n- [ ] y\n\nAnd one more line.", "pasted Markdown")
-  await page.keyboard.press("ControlOrMeta+a")
+  await page.keyboard.press(`${mod}+a`)
   const copied = await page.evaluate((root) => {
     const transfer = new DataTransfer()
     const event = new ClipboardEvent("copy", { clipboardData: transfer, bubbles: true, cancelable: true })
@@ -415,7 +479,7 @@ async function paste(page: Page, at: At, expectText: (part: string, what: string
   check(copied.includes("| Step | Owner | Days |") && copied.includes("- [x] Round trip"), `copied text was ${copied}`)
 }
 
-const browser = await chromium.launch()
+const browser = await (safari ? webkit : chromium).launch()
 try {
   for (const phone of [false, true])
     await walk(browser, phone).catch((err) => failures.push(`${phone ? "phone" : "desktop"}: ${String(err)}`))

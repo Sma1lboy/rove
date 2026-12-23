@@ -2,6 +2,7 @@ import type { Editor } from "@tiptap/core"
 import type { Node as PmNode } from "@tiptap/pm/model"
 import { TextSelection } from "@tiptap/pm/state"
 import { BridgeRequestError } from "../../src/bridge.ts"
+import { deleteAcross } from "../../src/editor/rich/blocks.ts"
 import { MarkdownDocument, childrenOf } from "../../src/editor/rich/markdown/document.ts"
 import { sizeOf } from "../../src/editor/rich/patch.ts"
 import { TextDoc, type TextSource } from "../../src/editor/text-doc.ts"
@@ -245,14 +246,12 @@ export async function runWords(seed: number, rounds: number): Promise<{ did: Rec
     for (const letter of text) user("type", () => insert(letter))
     trail.push(`  typed ${JSON.stringify(text)}`)
   }
-  const command = (name: string, run: (editor: Editor) => unknown) => () =>
-    user(name, () => {
-      try {
-        run(it.real)
-      } catch (err) {
-        if (!/^(split|split item)$/.test(name)) throw err
-      }
-    })
+  const command =
+    (name: string, ...runs: ((editor: Editor) => unknown)[]) =>
+    () =>
+      user(name, () => {
+        for (const run of runs) run(it.real)
+      })
   const move = () => {
     const { state, view } = it.real
     const { doc: all } = state
@@ -300,7 +299,7 @@ export async function runWords(seed: number, rounds: number): Promise<{ did: Rec
     [10, go],
     [10, compose],
     [10, command("delete", deletion)],
-    [8, command("split", (e) => e.commands.splitBlock())],
+    [8, command("split", deleteAcross, (e) => e.commands.splitBlock())],
     [4, command("split item", (e) => e.commands.splitListItem("listItem"))],
     [4, command("sink", (e) => e.commands.sinkListItem("listItem"))],
     [4, command("lift", (e) => e.commands.liftListItem("listItem"))],

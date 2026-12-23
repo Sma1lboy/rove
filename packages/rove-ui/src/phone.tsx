@@ -76,7 +76,7 @@ export function PhoneTitle({ children, trailing }: { children: ReactNode; traili
 }
 
 const GROUP_RULES =
-  "[&>*+*:not(:has([data-rule]))]:relative [&>*+*:not(:has([data-rule]))]:before:pointer-events-none [&>*+*:not(:has([data-rule]))]:before:absolute [&>*+*:not(:has([data-rule]))]:before:top-0 [&>*+*:not(:has([data-rule]))]:before:right-0 [&>*+*:not(:has([data-rule]))]:before:left-[var(--rule-x,--spacing(4))] [&>*+*:not(:has([data-rule]))]:before:border-t-hairline [&>*+*:not(:has([data-rule]))]:before:border-t-border [&>*+*_[data-rule]]:border-t-hairline [&_[data-rule]]:border-t-border"
+  "[&>*+*]:relative [&>*+*]:before:pointer-events-none [&>*+*]:before:absolute [&>*+*]:before:top-0 [&>*+*]:before:right-0 [&>*+*]:before:left-[var(--rule-x,--spacing(4))] [&>*+*]:before:border-t-hairline [&>*+*]:before:border-t-border [&>*:has([data-rule])]:before:hidden [&>*+*_[data-rule]]:border-t-hairline [&_[data-rule]]:border-t-border"
 
 export function PhoneGroup({ label, inset, children }: { label?: string; inset?: boolean; children: ReactNode }) {
   return (
