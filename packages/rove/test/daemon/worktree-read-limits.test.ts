@@ -123,6 +123,12 @@ const holds = (text: string, content: string) =>
 
 const outward = (): string[] => [secret, "../outside/secret.md", "link.md", "linkdir/secret.md"]
 const READS = ["worktree-file", "worktree-file-part"]
+const FOLDER_READS: [string, ApiParams][] = [
+  ["worktree-files", {}],
+  ["worktree-search", { query: "fake text" }],
+]
+const outwardFolders = (): string[] => [dirname(secret), "../outside", "linkdir", "~", "~/"]
+const leaks = (text: string) => holds(text, OUTSIDE) || text.includes("secret.md")
 
 describe("where a caller may read files", () => {
   it("lets the owner open any file on this computer, by path or through a link", async () => {
@@ -254,6 +260,49 @@ describe("where a caller may read files", () => {
       expect(text, id).toContain("MACHINE_VERSION_SKEW")
       expect(text, id).toContain("rove update")
       expect(holds(await mcp("full", "worktree-file-part", { "task-id": id, path: secret }), OUTSIDE), id).toBe(true)
+    }
+  })
+
+  it("lets the owner list, search and open what is outside", async () => {
+    setInbound("terminals", false)
+    for (const dir of outwardFolders().slice(0, 3)) {
+      for (const [verb, params] of FOLDER_READS) {
+        const reply = await invoke({ verb, params: { "task-id": HERE, ...params, dir } })
+        expect(leaks(JSON.stringify(reply)), `${verb} ${dir}`).toBe(true)
+      }
+    }
+    const shown = await invoke({
+      verb: "worktree-diff-file",
+      params: { "task-id": HERE, path: secret, scope: "working" },
+    })
+    expect(holds(JSON.stringify(shown), OUTSIDE)).toBe(true)
+  })
+
+  it("keeps folder lists, searches and whole files of a limited caller inside, on this computer and another", async () => {
+    await bootMachine()
+    const callers: [string, (verb: string, params: ApiParams) => Promise<string>][] = [
+      ["MCP_FORBIDDEN", (verb, params) => mcp("readonly", verb, { "task-id": HERE, ...params })],
+      ["MCP_FORBIDDEN", (verb, params) => mcp("standard", verb, { "task-id": LINKED, ...params })],
+      [
+        "INBOUND_DENIED",
+        async (verb, params) =>
+          JSON.stringify(await invoke({ verb, params: { "task-id": HERE, ...params }, forwarded: true })),
+      ],
+    ]
+    setInbound("terminals", false)
+    for (const [code, ask] of callers) {
+      for (const [verb, params] of FOLDER_READS) {
+        for (const dir of outwardFolders()) {
+          const text = await ask(verb, { ...params, dir })
+          expect(text, `${verb} ${dir}`).toContain(code)
+          expect(holds(text, OUTSIDE), `${verb} ${dir}`).toBe(false)
+        }
+        expect(await ask(verb, { ...params, dir: "docs" }), verb).toContain("note.md")
+      }
+      expect(await ask("worktree-diff-file", { path: secret, scope: "working" })).toContain(code)
+      const everywhere = await ask("worktree-search", { query: "fake text" })
+      expect(everywhere).toContain(INSIDE)
+      expect(leaks(everywhere)).toBe(false)
     }
   })
 })
