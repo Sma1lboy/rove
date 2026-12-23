@@ -45,6 +45,7 @@ export interface HeadlessLive {
   readonly stopped?: boolean
   readonly sessionId?: string
   readonly followUps?: boolean
+  readonly followUpsKept?: boolean
   readonly defersCards?: boolean
   readonly took?: readonly HeadlessTaken[]
   readonly compacting?: boolean

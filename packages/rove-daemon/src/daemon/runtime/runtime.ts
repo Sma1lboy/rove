@@ -180,11 +180,12 @@ export interface DaemonRuntimeAdapter {
       readonly command?: string
       readonly worktreePath: string
       readonly scope?: PtyScope
+      readonly once?: string
     },
     prompt: string,
   ): Promise<
     | { readonly outcome: "delivered"; readonly tabId: string }
-    | { readonly outcome: "no-session" }
+    | { readonly outcome: "no-session" | "busy" | "awaiting-permission" }
     | { readonly outcome: "no-engine"; readonly tabId: string }
   >
   buildCIPrompt(

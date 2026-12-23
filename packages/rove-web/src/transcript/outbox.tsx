@@ -8,7 +8,7 @@ import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
 import { toast } from "../ui.ts"
 import * as s from "../ui/chat/transcript.ts"
-import { LeftActions, editLeft } from "../unsent/left-notice.tsx"
+import { LeftActions, editLeft, removeLeft } from "../unsent/left-notice.tsx"
 import { liveKey } from "./headless-live.ts"
 import { MarkdownView } from "./markdown-view.tsx"
 import {
@@ -122,7 +122,7 @@ export function Outbox({
       !lost.has(item.id) &&
       ((!item.hold && (!item.waits || item.sending)) || item.failed !== undefined),
   )
-  const back = (item: Unsent) => editLeft(taskId, tabId, item)
+  const back = (item: Unsent) => editLeft(model, taskId, tabId, item)
   return items.map((item) => (
     <article key={item.id} className={s.chatTurnClass({ flash: false, role: "user" })} data-tp-part="unsent">
       <div
@@ -154,7 +154,7 @@ export function Outbox({
               }).catch(() => {})
             }
             onEdit={() => back(item)}
-            onRemove={() => edit(key, (old) => old.filter((one) => one.id !== item.id))}
+            onRemove={() => removeLeft(model, taskId, tabId, item)}
           />
         </div>
       )}

@@ -3,8 +3,10 @@ import { renderToStaticMarkup } from "react-dom/server"
 import type { AppModel } from "../src/model.ts"
 import { createStore } from "../src/store.ts"
 import { TermComposer } from "../src/terminal/composer/term-composer.tsx"
+import { draftKey, getDraft, setDraft } from "../src/terminal/composer/term-drafts.ts"
 import { liveKey } from "../src/transcript/headless-live.ts"
 import { Outbox, type SendReply, deliver, outbox, queueRead, sendNow } from "../src/transcript/outbox.tsx"
+import { editLeft, removeLeft } from "../src/unsent/left-notice.tsx"
 
 const taskId = "busy"
 const tabId = "tab-1"
@@ -105,4 +107,32 @@ test("a quick Send now uses the bot's receipt even if the original send is still
     ["tab.send", { taskId, tabId, prompt: "redirect", once: expect.any(String), aside: true, followUp: true }],
     ["tab.interrupt", { taskId, tabId, followUp: "once-1" }],
   ])
+})
+
+test("a message waiting in a bot that stopped is sent again under the key the bot knows it by", async () => {
+  const keys: unknown[] = []
+  const ui = fixture(async (_op, args) => {
+    keys.push((args as { once?: string }).once)
+    return { delivered: true, followUp: keys[0] }
+  }, "bot")
+  await deliver(ui.model, taskId, tabId, "redirect", true)
+  const [item] = outbox.get()[key] ?? []
+  outbox.set({ [key]: [{ ...item!, failed: { unconfirmed: true } }] })
+  await deliver(ui.model, taskId, tabId, "redirect", true, { again: item!.id })
+  expect(keys).toEqual([item!.followUp, item!.followUp])
+})
+
+test("removing or editing a message waiting in a bot takes it back from the bot too", () => {
+  const calls: unknown[] = []
+  const ui = fixture(async (op, args) => void calls.push([op, args]), "bot")
+  const item = { id: 1, text: "redirect", waits: true, followUp: "f", failed: { unconfirmed: true as const } }
+  for (const act of [removeLeft, editLeft]) {
+    outbox.set({ [key]: [item] })
+    act(ui.model, taskId, tabId, item)
+    expect(outbox.get()[key]).toEqual([])
+  }
+  const cancel = ["queue.cancel", { id: "f", taskId, tabId, followUp: true }]
+  expect(calls).toEqual([cancel, cancel])
+  expect(getDraft(draftKey(taskId, tabId))).toBe("redirect")
+  setDraft(draftKey(taskId, tabId), "")
 })

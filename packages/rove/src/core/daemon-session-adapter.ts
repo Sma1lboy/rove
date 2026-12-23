@@ -6,6 +6,8 @@ import {
 } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { launchReposOf, trustExtraRepos } from "@sma1lboy/rove-core/engine/core/multi-repo-launch.ts"
 import { trustEngineWorktree } from "@sma1lboy/rove-core/engine/core/trust-worktree.ts"
+import { handOver } from "@sma1lboy/rove-core/engine/headless/hand-over.ts"
+import { headlessLivePath, readHeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import {
   awaitEngineProcess,
   deliverToHostedKey,
@@ -313,11 +315,24 @@ export async function deliverPromptToLiveEngineTabDetailedAdapter(
     readonly command?: string
     readonly worktreePath: string
     readonly scope?: PtyScope
+    readonly once?: string
   },
   prompt: string,
 ): Promise<
-  { outcome: "delivered"; tabId: string } | { outcome: "no-session" } | { outcome: "no-engine"; tabId: string }
+  | { outcome: "delivered"; tabId: string }
+  | { outcome: "no-session" | "busy" | "awaiting-permission" }
+  | { outcome: "no-engine"; tabId: string }
 > {
+  if (target.once !== undefined) {
+    const live = readHeadlessLive(headlessLivePath(target.id, target.tabId))
+    if (live?.ask) return { outcome: "awaiting-permission" }
+    if (live?.working) return { outcome: "busy" }
+    if (live?.took) {
+      const outcome = await handOver(target.id, target.tabId, { id: target.once, text: prompt, ask: "" })
+      if (outcome === "unknown") throw new Error("the session did not say whether it took this message")
+      return outcome === "taken" ? { outcome: "delivered", tabId: target.tabId } : { outcome: "awaiting-permission" }
+    }
+  }
   const host = await openHostedSessionHost()
   if (!host) return { outcome: "no-session" }
   try {

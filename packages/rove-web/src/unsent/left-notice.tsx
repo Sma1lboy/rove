@@ -19,11 +19,18 @@ export const typeBack = (box: string, text: string): void => {
   setDraft(box, typed.trim() ? `${text}\n${typed}` : text)
 }
 
-export function editLeft(taskId: string, tabId: string, item: Unsent): void {
+export function removeLeft(model: AppModel, taskId: string, tabId: string, item: Unsent): void {
+  const { id, followUp } = item
+  if (followUp)
+    void model.client.request("queue.cancel", { id: followUp, taskId, tabId, followUp: true }).catch(() => {})
+  edit(liveKey(taskId, tabId), (old) => old.filter((one) => one.id !== id))
+}
+
+export function editLeft(model: AppModel, taskId: string, tabId: string, item: Unsent): void {
   const box = draftKey(taskId, tabId)
   if (item.ask !== undefined && !getDraft(box).trim()) wroteUnder(box, item.ask)
   typeBack(box, item.text)
-  edit(liveKey(taskId, tabId), (old) => old.filter((one) => one.id !== item.id))
+  removeLeft(model, taskId, tabId, item)
 }
 
 function useMayRepeat(once: string | undefined, at = 0): boolean {
@@ -91,7 +98,7 @@ export function LeftUnsent({
   )
   // biome-ignore lint/correctness/useExhaustiveDependencies: `cue` is the tab's status, the sign that it may have read the message
   useEffect(() => void settleChat(model, key), [model, key, cue])
-  const remove = (item: Unsent) => edit(key, (old) => old.filter((one) => one.id !== item.id))
+  const remove = (item: Unsent) => removeLeft(model, taskId, tabId, item)
   return items.map((item) => (
     <LeftRow
       key={item.id}
@@ -104,7 +111,7 @@ export function LeftUnsent({
           () => {},
         )
       }
-      onEdit={() => editLeft(taskId, tabId, item)}
+      onEdit={() => editLeft(model, taskId, tabId, item)}
       onRemove={() => remove(item)}
     />
   ))

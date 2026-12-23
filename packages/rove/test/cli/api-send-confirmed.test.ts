@@ -1,6 +1,8 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { executeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
+import { followUpsPath } from "@sma1lboy/rove-core/engine/headless/follow-ups.ts"
+import { handOver } from "@sma1lboy/rove-core/engine/headless/hand-over.ts"
 import { createControlDispatch } from "@sma1lboy/rove-core/engine/headless/host-control.ts"
 import {
   type HostTurnState,
@@ -35,7 +37,16 @@ function bot() {
   const raiseGate = async ({ question }: { question: string }) => kept.push(question)
   const reporter = { report: async () => {}, raiseGate } as never
   const io = createHostIO("Claude")
-  const bridge = createHeadlessHostBridge({ engine: "claude", cwd: "/", io, live, reporter, turn, report: () => {} })
+  const bridge = createHeadlessHostBridge({
+    engine: "claude",
+    cwd: "/",
+    followUpsPath: followUpsPath("t1", "tab-1"),
+    io,
+    live,
+    reporter,
+    turn,
+    report: () => {},
+  })
   const control = createControlDispatch({ ...bridge, live, turn } as never)
   live.set({ took: [] })
   live.writeNow()
@@ -52,6 +63,11 @@ function bot() {
     kept,
     arrived,
     show: live.writeNow,
+    drain: bridge.pending.drain,
+    work: (working: boolean) => {
+      live.set({ working })
+      live.writeNow()
+    },
     ask: (id: string) => bridge.host.ask({ id, title: `${id}?`, body: [], options: [], question: true }),
     take: async () => {
       const lines = await arrived()
@@ -132,4 +148,22 @@ it("an answer for a question of a session that is gone is refused, not typed int
   const { reply, pasted } = send({ ask: "A" })
   expect(await reply).toMatchObject({ ok: false, error: { code: "QUESTION_CHANGED" } })
   expect(pasted).toEqual([])
+})
+
+it("a bot says it has a waiting message only once it is saved, and still sends it after a restart", async () => {
+  const before = bot()
+  before.work(true)
+  const sent = handOver("t1", "tab-1", { op: "follow-up", id: "f1", text: "and the footer" })
+  await before.arrived()
+  await before.take()
+  expect(await sent).toBe("taken")
+  expect(before.read).toEqual([])
+
+  const after = bot()
+  after.drain()
+  after.drain()
+  expect(after.read).toEqual(["and the footer"])
+  const third = bot()
+  third.drain()
+  expect(third.read).toEqual([])
 })

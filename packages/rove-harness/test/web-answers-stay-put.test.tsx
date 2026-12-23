@@ -224,3 +224,36 @@ test("a question is set aside for a waiting message only once that message was t
   await act(async () => outbox.set({ [key]: [{ ...item, once: undefined, followUp: "f" }] }))
   expect(yields()).toMatchObject([["live.control", { op: "yield", id: "B" }]])
 })
+
+test("each queued message says what it waits for, and one that may have arrived is not put back in the box", async () => {
+  const notice = "[ROVE WORKER] T9 finished: the footer is done"
+  let queue: { id: string; tabId: string; text: string; waits: string }[] = [
+    { id: "q-1", tabId: "tab-1", text: "one", waits: "unsure" },
+    { id: "q-2", tabId: "tab-1", text: notice, waits: "unsure" },
+    { id: "q-3", tabId: "tab-1", text: "two", waits: "answer" },
+    { id: "q-4", tabId: "tab-1", text: "three", waits: "line" },
+  ]
+  const { model } = start((op, args) => {
+    if (op === "queue.list") return { items: queue }
+    if (op !== "queue.cancel") return new Promise(() => {})
+    queue = queue.filter((item) => item.id !== args.id)
+    return { cancelled: true }
+  })
+  const show = (stranded: boolean) =>
+    act(async () => root?.render(<TermComposer model={model} taskId="T1" tabId="tab-1" chat stranded={stranded} />))
+  const rows = () => [...container.querySelectorAll('[data-tp-part="composer-queue"] li')]
+  await show(false)
+  await vi.waitFor(() => expect(rows()).toHaveLength(4))
+  expect(rows().map((row) => row.querySelector("span")?.textContent)).toEqual([
+    "May have arrived",
+    expect.stringMatching(/· May have arrived$/),
+    "Needs your answer",
+    "Queued",
+  ])
+  await act(async () => (rows()[1]?.querySelector('[aria-label="Remove"]') as HTMLElement).click())
+  await vi.waitFor(() => expect(rows()).toHaveLength(3))
+
+  await show(true)
+  await vi.waitFor(() => expect(getDraft(draftKey("T1", "tab-1"))).toBe("two\nthree"))
+  expect(queue.map((item) => item.id)).toEqual(["q-1"])
+})

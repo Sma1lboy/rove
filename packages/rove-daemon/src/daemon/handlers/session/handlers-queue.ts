@@ -1,7 +1,9 @@
+import { ROVE_API_VERSION } from "@sma1lboy/rove-mod-sdk/contract"
 import { deliveryFooter } from "../../contracts/delivery-contracts.ts"
 import { logDaemonError } from "../../infra/crash-log.ts"
+import { noteSend } from "../../infra/sent-once.ts"
 import { ptyScopeFor } from "../../pty/pty-alias.ts"
-import type { PromptQueue, QueuedPrompt } from "../../stores/prompt-queue.ts"
+import { type PromptQueue, type QueuedPrompt, UNSURE } from "../../stores/prompt-queue.ts"
 import { optionalBoolean, optionalString, requireString } from "../handler-validators.ts"
 import type { DaemonHandlerContext, DaemonRequestHandler } from "../handlers.ts"
 
@@ -35,6 +37,7 @@ export async function pasteQueued(ctx: DaemonHandlerContext, item: QueuedPrompt)
   const blocked = heldBack(ctx, item)
   if (blocked) return blocked
   let deliveryId: string | null = null
+  let writing = false
   try {
     if (item.expectReport || (task.requireReport === true && !item.notice)) {
       const delivery = await ctx.deliveries.arm({
@@ -48,6 +51,7 @@ export async function pasteQueued(ctx: DaemonHandlerContext, item: QueuedPrompt)
     const text = deliveryId
       ? `${item.text}\n\n${deliveryFooter(deliveryId, ctx.runtime.roveApiInvocation())}`
       : item.text
+    writing = true
     const result = await ctx.runtime.deliverPromptToLiveEngineTabDetailed(
       {
         id: task.id,
@@ -56,6 +60,7 @@ export async function pasteQueued(ctx: DaemonHandlerContext, item: QueuedPrompt)
         worktreePath: task.worktreePath,
         scope: ptyScopeFor(ctx.orch.listTasks(), task.id),
         tabId: item.tabId,
+        once: `queue-${item.id}-${item.at}`,
       },
       text,
     )
@@ -67,6 +72,7 @@ export async function pasteQueued(ctx: DaemonHandlerContext, item: QueuedPrompt)
     return null
   } catch (err) {
     logDaemonError("queue-handover", err)
+    if (writing) return UNSURE
     if (deliveryId) await ctx.deliveries.cancel(deliveryId).catch(() => {})
     return err instanceof Error ? err.message : String(err)
   }
@@ -79,12 +85,20 @@ export const QUEUE_HANDLERS: readonly DaemonRequestHandler[] = [
       const taskId = requireString(payload, "taskId")
       const task = ctx.orch.getTask(taskId)
       if (!task || task.deletion) throw new Error(`task not found: ${taskId}`)
-      return queueOf(ctx).add({
+      const tabId = requireString(payload, "tabId")
+      const added = queueOf(ctx).add({
         taskId,
-        tabId: requireString(payload, "tabId"),
+        tabId,
         text: requireString(payload, "text"),
         expectReport: optionalBoolean(payload, "expectReport") === true,
       })
+      const once = optionalString(payload, "once")
+      if (once && added.queued) {
+        const { item, position } = added
+        const result = { ok: true, taskId, tabId, queued: true, queueId: item.id, position }
+        noteSend("daemon", once, { result: { apiVersion: ROVE_API_VERSION, ok: true, result } })
+      }
+      return added
     },
   },
   {
@@ -92,7 +106,7 @@ export const QUEUE_HANDLERS: readonly DaemonRequestHandler[] = [
     handle(payload, ctx) {
       const queue = queueOf(ctx)
       for (const item of queue.list()) if (!ctx.orch.getTask(item.taskId)) queue.cancel(item.id)
-      return { items: queue.list(optionalString(payload, "taskId")) }
+      return { items: queue.rows(optionalString(payload, "taskId")) }
     },
   },
   {

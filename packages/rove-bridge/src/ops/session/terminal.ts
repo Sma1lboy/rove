@@ -5,6 +5,7 @@ import { sendFileToMachine } from "@sma1lboy/rove-client/machines/send-file.ts"
 import { terminalTabsKey } from "@sma1lboy/rove-client/tabs/terminal-tabs-persist.ts"
 import { refreshBotFiles } from "@sma1lboy/rove-core/bots/session.ts"
 import { listBots } from "@sma1lboy/rove-core/bots/store.ts"
+import { followUpsPath, keepsFollowUp, takeFollowUp } from "@sma1lboy/rove-core/engine/headless/follow-ups.ts"
 import { handOver } from "@sma1lboy/rove-core/engine/headless/hand-over.ts"
 import {
   defersOpenCard,
@@ -207,7 +208,10 @@ async function sendDirect(a: Args, prompt: string, bot: boolean, { api, streams 
   if (waits) {
     const token = text(a, "once", 200)
     began()
-    sendHeadlessControl(headlessControlPath(id, tab), { op: "follow-up", id: token, text: prompt })
+    if (!live.followUpsKept)
+      sendHeadlessControl(headlessControlPath(id, tab), { op: "follow-up", id: token, text: prompt })
+    else if ((await handOver(id, tab, { op: "follow-up", id: token, text: prompt })) !== "taken")
+      throw new BridgeError("UNCONFIRMED", "the session did not say whether it took this message", { spent: true })
     return { delivered: true, followUp: token }
   }
   if (defersOpenCard(live) && !live?.took) {
@@ -285,10 +289,17 @@ export async function runTabSend(a: Args, ctx: OpContext) {
   const prompt = text(a, "prompt", PROMPT_MAX)
   const once = typeof a.once === "string" && a.once !== "" ? a.once : undefined
   const before = once === undefined ? null : claimSend("bridge", once)
-  if (before?.result) return before.result
-  if (before?.step === "direct") throw new BridgeError("UNCONFIRMED", SEND_UNKNOWN, { spent: true })
+  const tab = once !== undefined && a.tabId != null && !ctx.api.machineOf?.(id) ? tabId(a) : null
+  const asleep = tab !== null && !readHeadlessLive(headlessLivePath(id, tab))
+  const kept = tab !== null && once !== undefined && keepsFollowUp(followUpsPath(id, tab), once)
+  if (kept && !asleep) return { delivered: true, followUp: once }
+  const waited = asleep && (before?.result as { followUp?: string } | undefined)?.followUp !== undefined
+  if (before?.result && !waited) return before.result
+  const taken = kept && takeFollowUp(followUpsPath(id, tab), once)
+  if (!taken && (waited || before?.step === "direct"))
+    throw new BridgeError("UNCONFIRMED", SEND_UNKNOWN, { spent: true })
   const note = (what: SentNote | null) => once !== undefined && noteSend("bridge", once, what)
-  let step = before?.step
+  let step = taken ? "verb" : before?.step
   try {
     const bot = listBots().find((row) => row.taskId === id)
     if (bot) refreshBotFiles(bot)
@@ -434,8 +445,14 @@ export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
     "queue.cancel": {
       kind: "write",
       destructive: false,
-      wraps: "rove api queue-cancel --id (take back a held prompt before it is pasted)",
+      wraps:
+        "rove api queue-cancel --id (take back a held prompt before it is pasted). With `followUp`, `id` is a bot follow-up's once key and it is taken out of its stopped host's file",
       async run(a, { api }) {
+        if (a.followUp === true) {
+          const [task, tab] = [taskId(a), tabId(a)]
+          const live = readHeadlessLive(headlessLivePath(task, tab))
+          return { cancelled: !live && takeFollowUp(followUpsPath(task, tab), text(a, "id", 200)) }
+        }
         const id = str(a, "id")
         if (!/^q-\d+$/.test(id)) throw new BridgeError("BAD_ARGS", "id must look like q-N")
         return await api.verb("queue-cancel", [flag("id", id)], await heldHome(a, api))

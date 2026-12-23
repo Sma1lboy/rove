@@ -1,0 +1,65 @@
+import { chromium } from "@playwright/test"
+import { openWebSite } from "./web-site.ts"
+
+const shots = process.env.ROVE_QUEUE_ROWS_SHOTS
+const site = await openWebSite(process.env.ROVE_QUEUE_ROWS_URL)
+const browser = await chromium.launch()
+const failures: string[] = []
+
+const WAITS = { unsure: "May have arrived", answer: "Needs your answer", limit: "Usage limit", engine: "Session stopped", line: "Queued" }
+
+async function run(name: string, width: number, height: number, touch: boolean) {
+  const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch })
+  const page = await context.newPage()
+  page.setDefaultTimeout(10_000)
+  try {
+    await page.goto(`${site.origin}/demo.html?bots`)
+    await page.addStyleTag({ content: "[data-demo-load]{display:none!important}" })
+    await page.waitForFunction(() => Reflect.get(globalThis, "__roveDemo"))
+    await page.evaluate((states) => {
+      const demo = Reflect.get(globalThis, "__roveDemo")
+      const items = states.map((waits, i) => ({
+        id: `q-${i + 1}`,
+        taskId: "B-ALFRED",
+        tabId: "tab-1",
+        text: "then run the tests again and tell me which ones changed since yesterday",
+        at: 0,
+        waits,
+      }))
+      demo.put("queue.list", { items })
+    }, Object.keys(WAITS))
+    await page.getByRole("button", { name: "Alfred" }).filter({ visible: true }).first().click()
+    const rows = page.locator('[data-tp-part="composer-queue"]').filter({ visible: true }).locator("li")
+    await rows.nth(4).waitFor()
+    await page.waitForFunction(() =>
+      document
+        .getAnimations()
+        .every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Number.POSITIVE_INFINITY),
+    )
+    for (const [i, label] of Object.values(WAITS).entries()) {
+      const row = rows.nth(i)
+      const said = await row.locator("span").first().textContent()
+      if (!said?.includes(label)) failures.push(`${name}: row ${i + 1} reads "${said}", want "${label}"`)
+      const box = await row.boundingBox()
+      if (!box || box.x < 0 || box.x + box.width > width) failures.push(`${name}: row ${i + 1} runs past the screen`)
+      const words = await row.locator("span").nth(1).boundingBox()
+      if (!words || words.width < 48) failures.push(`${name}: row ${i + 1} leaves ${words?.width ?? 0}px for its words`)
+      const buttons = await row.getByRole("button").count()
+      if (buttons !== 2) failures.push(`${name}: row ${i + 1} has ${buttons} buttons, want edit and remove`)
+    }
+    if (shots) await page.screenshot({ path: `${shots}/queue-${name}.png` })
+  } catch (err) {
+    failures.push(`${name}: ${err instanceof Error ? err.message.split("\n")[0] : String(err)}`)
+  }
+  await context.close()
+}
+
+await run("desktop", 1440, 900, false)
+await run("phone", 390, 844, true)
+await browser.close()
+site.close()
+if (failures.length > 0) {
+  console.error(failures.join("\n"))
+  process.exit(1)
+}
+console.log("queue rows: each says what it waits for at 1440 and 390")

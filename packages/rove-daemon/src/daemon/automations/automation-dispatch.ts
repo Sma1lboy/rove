@@ -314,8 +314,7 @@ async function liveDeliveryOutcome(
   switch (result.outcome) {
     case "delivered":
       return { status: "dispatched", taskId, tabId: result.tabId }
-    case "no-engine":
-    case "no-session":
+    default:
       return {
         status: "dispatch_failed",
         taskId,
