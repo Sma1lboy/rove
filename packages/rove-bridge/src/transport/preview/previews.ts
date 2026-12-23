@@ -1,12 +1,11 @@
 import { randomBytes } from "node:crypto"
+import { HERE_PATH, OPEN_PATH } from "@sma1lboy/rove-core/lib/pure/preview-pass.ts"
 import type { Server, ServerWebSocket } from "bun"
 import type { LocalCookieJar } from "../local-proxy-cookies.ts"
 import type { LocalProxySockets, ProxyWsConn } from "../local-proxy-ws.ts"
 import { BridgeError } from "../protocol.ts"
 import {
   COOKIE_PATH,
-  HERE_PATH,
-  OPEN_PATH,
   type PreviewSite,
   TO_PATH,
   comesFromItself,
