@@ -336,6 +336,21 @@ describe("attachment.put", () => {
     )
   })
 
+  test("a message sent again to a session on another machine names its attachments there", async () => {
+    taskOpDeps.attachmentsDir = () => "/home/.rove/attachments"
+    taskOpDeps.sendToMachine = async (alias, path) => `${alias}:${path}`
+    taskOpDeps.isHere = (path) => !path.endsWith("attach-there.png")
+    const { api, calls } = fakeApi({ send: { delivered: true } })
+    const args = {
+      taskId: TASK,
+      tabId: "tab-1",
+      prompt: "images[0]: /home/.rove/attachments/attach-1.png\nimages[1]: /home/.rove/attachments/attach-there.png",
+    }
+    await terminalOps(deps())["tab.send"]?.run(args, { api: { ...api, machineOf: () => "pc" } })
+    expect(JSON.stringify(calls)).toContain("images[0]: pc:/home/.rove/attachments/attach-1.png")
+    expect(JSON.stringify(calls)).toContain("images[1]: /home/.rove/attachments/attach-there.png")
+  })
+
   test("any other file is stored under its own extension, and a name cannot steer the path", async () => {
     const csv = { data: Buffer.from("a,b\n").toString("base64") }
     expect((await run("attachment.put", { ...csv, mime: "text/csv", name: "Q3 report.CSV" })).result).toMatchObject({

@@ -127,7 +127,7 @@ export function useSessionSubmit(input: SessionSubmitInput) {
     if (at) toast(t("newSession.laterSet", { time: formatStartsAt(at) }))
     if (early.left() || (seed.retryOf && !finishAction(seed))) return
     if (!seed.retryOf) keepDraft("")
-    if (!remote) clearAttachments()
+    clearAttachments()
     newSession.set(null)
     if (compared) openCompare(compared)
     else if (created) model.selectWhenListed(created)
@@ -136,7 +136,8 @@ export function useSessionSubmit(input: SessionSubmitInput) {
 
   const startRemote = async () => {
     if (!remotePick) return setError(t("newSession.needRepo"))
-    if (!prompt.trim()) return setError(t("newSession.needPrompt"))
+    const first = withRefs(expandPrompt(prompt).trim(), await readyAttachments())
+    if (!first) return setError(t("newSession.needPrompt"))
     askForPush(model.client)
     const lacks = missingEngines?.has(engineId) && engineName
     if (lacks) return setError(t("newSession.engineMissingOn", { engine: lacks, machine: machineName }))
@@ -146,7 +147,7 @@ export function useSessionSubmit(input: SessionSubmitInput) {
         pick: remotePick,
         machine,
         engine: engineId,
-        prompt: expandPrompt(prompt).trim(),
+        prompt: first,
         baseRef: remotePlain ? "" : remoteBase,
         ...(remoteInPlace && remoteCheckoutPath !== null ? { checkout: remoteCheckoutPath } : {}),
         engineThere,

@@ -167,7 +167,7 @@ export function useAttachments(model: AppModel, onError: (message: string) => vo
   const box = keepKey?.startsWith(ATTACH) ? keepKey.slice(ATTACH.length) : ""
   const [attachments, setAttachments] = useState<readonly Attachment[]>(() => loadKept(keepKey))
   const list = useRef(attachments)
-  const uploads = useRef(new Set<Promise<void>>())
+  const uploads = useRef(new Set<Promise<unknown>>())
   const update = (change: (now: readonly Attachment[]) => readonly Attachment[]): void => {
     list.current = change(list.current)
     setAttachments(list.current)
@@ -194,7 +194,7 @@ export function useAttachments(model: AppModel, onError: (message: string) => vo
       if (!draftHeld(box)) off()
     }
   }, [box])
-  const upload = async (file: File): Promise<void> => {
+  const upload = async (file: File): Promise<unknown> => {
     const id = `${Date.now()}-${nextId++}`
     update((now) => [...now, { id, name: file.name, size: file.size, mime: file.type }])
     void thumbOf(file).then((thumb) => thumb && update((now) => now.map((a) => (a.id === id ? { ...a, thumb } : a))))
@@ -204,6 +204,7 @@ export function useAttachments(model: AppModel, onError: (message: string) => vo
     } catch (err) {
       update((now) => now.filter((a) => a.id !== id))
       onError(err instanceof Error ? err.message : String(err))
+      return err
     }
   }
   const attach = (files: Iterable<File>): void => {
@@ -214,7 +215,8 @@ export function useAttachments(model: AppModel, onError: (message: string) => vo
     }
   }
   const ready = async (): Promise<readonly Attachment[]> => {
-    await Promise.all(uploads.current)
+    const failed = (await Promise.all(uploads.current)).find((err) => err !== undefined)
+    if (failed !== undefined) throw failed
     return list.current
   }
   const remove = (id: string) => update((now) => now.filter((a) => a.id !== id))

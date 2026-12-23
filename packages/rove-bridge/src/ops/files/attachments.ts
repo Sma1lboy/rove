@@ -80,6 +80,18 @@ function attachmentTarget(a: Args, deps: AttachmentDeps) {
   return { claimed, type, path }
 }
 
+export async function copyThere(
+  deps: Pick<AttachmentDeps, "sendToMachine">,
+  alias: string,
+  path: string,
+): Promise<string> {
+  try {
+    return await deps.sendToMachine(alias, path)
+  } catch (err) {
+    throw new BridgeError("MACHINE_UNREACHABLE", `could not copy the file to ${alias}: ${errorMessage(err)}`)
+  }
+}
+
 async function pathForAgent(
   a: Args,
   api: { machineOf?(taskId: string): string | undefined },
@@ -88,12 +100,7 @@ async function pathForAgent(
 ): Promise<string> {
   const task = optStr(a, "task")
   const alias = task !== undefined ? api.machineOf?.(task) : optStr(a, "machine")
-  if (alias === undefined) return path
-  try {
-    return await deps.sendToMachine(alias, path)
-  } catch (err) {
-    throw new BridgeError("MACHINE_UNREACHABLE", `could not copy the file to ${alias}: ${errorMessage(err)}`)
-  }
+  return alias === undefined ? path : copyThere(deps, alias, path)
 }
 
 function attachmentBytes(a: Args): Buffer {

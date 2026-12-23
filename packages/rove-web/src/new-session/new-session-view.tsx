@@ -116,7 +116,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
   // biome-ignore lint/correctness/useExhaustiveDependencies: machine is the trigger, not read
   useEffect(() => setError(null), [machine])
   const fileDrop = useFileDrop((files) => void attach(files))
-  const targets = remote || sh.on ? null : fileDrop
+  const targets = sh.on ? null : fileDrop
   const engineId = shown.engine
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the starting project is read once
@@ -260,7 +260,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
         </AdvancedOptions>
         <div className={C.CARD} {...targets?.drop}>
           {targets?.over && <DropHint label={t("layout.composerDrop")} />}
-          {!remote && <AttachmentThumbs attachments={attachments} onRemove={remove} returnFocus={area} />}
+          <AttachmentThumbs attachments={attachments} onRemove={remove} returnFocus={area} />
           <div className={C.PROMPT_BOX}>
             {badges.layer}
             <textarea
@@ -312,7 +312,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
             {!(listening && !talks) && (
               <SendButton
                 label={t("newSession.start")}
-                disabled={blocked || busy || !(prompt.trim() || sh.on || (!remote && attachments.length))}
+                disabled={blocked || busy || !(prompt.trim() || sh.on || attachments.length)}
                 card={!talks}
               />
             )}
