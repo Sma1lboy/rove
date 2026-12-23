@@ -195,8 +195,9 @@ async function walk(browser: Browser, phone: boolean) {
   await press("Outline")
   await page.getByRole("navigation", { name: "Outline" }).waitFor()
   await shot("outline")
-  await page.keyboard.press("Escape")
-  await page.waitForTimeout(400)
+  await (phone ? page.keyboard.press("Escape") : press("Outline"))
+  await page.getByRole("navigation", { name: "Outline" }).waitFor({ state: "detached" })
+  await outline(page, at, press, check)
 
   await page.locator(`${TEXT} pre`).first().scrollIntoViewIfNeeded()
   check((await page.locator(`${TEXT} pre [class*=syntax]`).count()) > 3, "code is not coloured")
@@ -225,6 +226,48 @@ const settleTo = (page: Page, want: string) =>
 
 type Check = (ok: boolean, text: string) => void
 type At = (words: string) => Promise<void>
+
+async function outline(page: Page, at: At, press: At, check: Check) {
+  const panel = page.getByRole("navigation", { name: "Outline" })
+  const heading = panel.getByRole("button").last()
+  const find = page.locator("[data-rich-find]")
+  const landsInText = async (how: string, pick: () => Promise<void>) => {
+    await page.evaluate(() => {
+      const held = window as unknown as { landed?: string }
+      held.landed = undefined
+      const read = () => {
+        const { activeElement: el } = document
+        held.landed = el?.matches(".ProseMirror") ? "text" : `${el?.tagName} ${el?.getAttribute("aria-label")}`
+      }
+      addEventListener("click", () => requestAnimationFrame(() => requestAnimationFrame(read)), { once: true })
+    })
+    await pick()
+    const landed = await page.waitForFunction(() => (window as unknown as { landed?: string }).landed)
+    check((await landed.jsonValue()) === "text", `${how} left the focus on ${await landed.jsonValue()}`)
+    await panel.waitFor({ state: "detached" })
+    await page.keyboard.press("ControlOrMeta+f")
+    const opened = await find.waitFor({ timeout: 2000 }).then(
+      () => true,
+      () => false,
+    )
+    check(opened, `the find shortcut did nothing after ${how}`)
+    if (opened) await page.keyboard.press("Escape")
+  }
+  await at("Release plan")
+  await press("Outline")
+  await landsInText("picking a heading", () => heading.click())
+  const opener = page.locator("[data-rich-editor]").getByRole("button", { name: "Outline", exact: true })
+  await opener.focus()
+  await page.keyboard.press("Enter")
+  await panel.waitFor()
+  await page.keyboard.press("Escape")
+  await panel.waitFor({ state: "detached" })
+  await page.waitForTimeout(50)
+  check(await opener.evaluate((el) => el === document.activeElement), "Escape did not go back to the Outline button")
+  await page.keyboard.press("Enter")
+  await heading.focus()
+  await landsInText("picking a heading by keyboard", () => page.keyboard.press("Enter"))
+}
 
 async function ime(cdp: CDPSession, page: Page, check: Check, at: At) {
   await at("/usr/bin")

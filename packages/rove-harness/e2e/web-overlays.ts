@@ -106,7 +106,7 @@ async function desktop(page: Page) {
   step("dialog: IME Escape and a menu over it leave it open; Escape closes it and focus goes back")
   await page.getByRole("button", { name: "with an action" }).click()
   await text.click()
-  await page.getByRole("button", { name: "Undo" }).click()
+  await page.locator("[data-pill-toast]").getByRole("button", { name: "Undo" }).click()
   await expect(dialog).toBeVisible()
   await page.mouse.click(10, 10)
   await expect(dialog).toHaveCount(0)

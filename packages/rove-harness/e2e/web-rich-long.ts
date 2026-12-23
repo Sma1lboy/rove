@@ -162,8 +162,7 @@ async function walk(kind: string, phone: boolean): Promise<void> {
 
   await page.getByRole("button", { name: "Outline" }).click()
   await page.getByRole("button", { name: "The end" }).click()
-  await page.waitForTimeout(200)
-  check(await page.locator(TEXT).getByText("last words").isVisible(), "the outline did not reach the last heading")
+  await page.locator(TEXT).getByText("last words").waitFor()
   await page.keyboard.press("ControlOrMeta+f")
   await page.locator("[data-rich-find] input").fill("row 4321 ")
   await page.waitForTimeout(200)
