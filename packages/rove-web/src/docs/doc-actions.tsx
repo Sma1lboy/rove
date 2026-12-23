@@ -96,6 +96,7 @@ export async function whySaveFirst(key: string): Promise<string | null> {
   if (left === null) return null
   if (left === "draft") return t("docs.openFirst")
   if (left.conflict) return t("docs.settleFirst")
+  if (left.locked) return t("editor.locked")
   if (left.error) return t("editor.notSaved", { error: left.error })
   return t(left.held ? "editor.held" : "docs.openFirst")
 }

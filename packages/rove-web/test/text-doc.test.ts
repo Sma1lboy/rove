@@ -391,3 +391,13 @@ test("Save anyway saves after a read-only file changed and the person kept their
   await doc.saveAnyway()
   expect(file.text).toBe("mine")
 })
+
+test("saving first says a read-only file was not saved", async () => {
+  const { file, open } = setup("one", "first-locked")
+  const { doc, close } = await open()
+  file.locked = true
+  doc.edit("mine")
+  expect(await savedFirst("first-locked")).toMatchObject({ locked: true, error: undefined })
+  expect(file.text).toBe("one")
+  close()
+})

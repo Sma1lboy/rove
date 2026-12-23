@@ -222,7 +222,7 @@ export class TextDoc {
     await this.writing
     for (let i = 0; i < SETTLE_TRIES; i++) {
       const s = this.state.get()
-      if (!unsaved(s) || s.conflict || s.held || (i > 0 && s.error)) break
+      if (!unsaved(s) || s.conflict || s.held || s.locked || (i > 0 && s.error)) break
       await this.save()
     }
     return this.state.get()
