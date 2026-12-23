@@ -40,7 +40,7 @@ process.stdin.once("data", () => { site.close(); process.exit(0) })`
 it.skipIf(process.platform === "win32")(
   "walks running at once keep their own build, and one started after a source change sees the change",
   async () => {
-    symlinkSync(resolve(import.meta.dirname, "../../rove-web/node_modules"), join(web, "node_modules"))
+    symlinkSync(resolve(import.meta.dirname, "../node_modules"), join(web, "node_modules"))
     writeFileSync(join(web, "vite.walks.config.ts"), "export default {}")
     writeFileSync(join(web, "index.html"), "<p>before</p>")
     const first = await openWalk()
