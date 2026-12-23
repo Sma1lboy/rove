@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
-import { type Walk, check, docMode, docsList, shoot, until, walkDocs } from "./doc-walk.ts"
+import { PHONE, WIDE, check, dir, home, list, mode, shoot, until, visit, walk } from "./docs/stand.ts"
 import { worktree } from "./tour/seed.ts"
 
 const PLAN = "# Release plan\n\nShip the login fix first.\n\n- [ ] Tell support\n\n![Chart](./chart.png)\n\n<script>document.title = 'ran'</script>\n"
@@ -27,13 +27,13 @@ const read = (path: string) => readFile(path, "utf8").catch(() => null)
 const dialogOf = (page: Page) => page.getByRole("dialog")
 const button = (page: Page, name: string) => dialogOf(page).getByRole("button", { name, exact: true })
 const choose = async (page: Page, item: string) => {
-  await docsList(page).getByRole("button", { name: "plan.md" }).click({ button: "right" })
+  await list(page).getByRole("button", { name: "plan.md" }).click({ button: "right" })
   await page.getByRole("menuitem", { name: item }).click()
 }
 
-async function importing({ dir, open }: Walk, context: BrowserContext): Promise<void> {
-  const page = await open(context)
-  await docsList(page).getByRole("button", { name: "Import a file" }).click()
+async function importing(context: BrowserContext, A: string): Promise<void> {
+  const page = await visit(context, A)
+  await list(page).getByRole("button", { name: "Import a file" }).click()
   const files = dialogOf(page).locator("[data-doc-files]")
   await files.getByRole("button", { name: "docs/plan.md" }).waitFor()
   check("the repository's Markdown files are offered", (await files.innerText()).includes("README.md"))
@@ -44,11 +44,11 @@ async function importing({ dir, open }: Walk, context: BrowserContext): Promise<
   await button(page, "Import").click()
   await page.locator("[data-doc='plan.md']").waitFor()
   check("Import copies the text and opens it", (await read(join(dir, "plan.md"))) === PLAN)
-  await docMode(page, "History")
+  await mode(page, "History")
   await page.locator("[data-doc-history]").getByText("imported it from").waitFor()
   check("the history says where it came from", true)
 
-  await docsList(page).getByRole("button", { name: "Import a file" }).click()
+  await list(page).getByRole("button", { name: "Import a file" }).click()
   await dialogOf(page).getByLabel("File", { exact: true }).fill("docs/plan.md")
   await button(page, "Import").click()
   await dialogOf(page).getByText("already exists").waitFor()
@@ -57,8 +57,8 @@ async function importing({ dir, open }: Walk, context: BrowserContext): Promise<
   check("a taken name asks for another", await until(async () => (await read(join(dir, "copy.md"))) === PLAN))
 }
 
-async function exporting({ dir, open }: Walk, context: BrowserContext): Promise<void> {
-  const page = await open(context)
+async function exporting(context: BrowserContext, A: string): Promise<void> {
+  const page = await visit(context, A)
   await writeFile(join(dir, "plan.md"), NEXT)
   await choose(page, "Save a copy to…")
   const preview = dialogOf(page).locator("[data-export-preview]")
@@ -101,8 +101,8 @@ async function exporting({ dir, open }: Walk, context: BrowserContext): Promise<
   await writeFile(join(dir, "plan.md"), NEXT)
 }
 
-async function sharing({ home, dir, open }: Walk, context: BrowserContext): Promise<void> {
-  const page = await open(context)
+async function sharing(context: BrowserContext, A: string): Promise<void> {
+  const page = await visit(context, A)
   await choose(page, "Share…")
   await dialogOf(page).locator("[data-share-setup]").waitFor()
   const setup = await dialogOf(page).innerText()
@@ -148,13 +148,13 @@ async function sharing({ home, dir, open }: Walk, context: BrowserContext): Prom
   check("the next version keeps the link", (await link.inputValue()) === url && pages.size === 1)
 }
 
-async function phone({ open }: Walk, context: BrowserContext): Promise<void> {
-  const page = await open(context, true)
+async function phone(context: BrowserContext, A: string): Promise<void> {
+  const page = await visit(context, A, true)
   for (const [item, name] of [
     ["Share…", "share-phone"],
     ["Save a copy to…", "export-phone"],
   ] as const) {
-    await docsList(page).getByRole("button", { name: "plan.md" }).dispatchEvent("contextmenu", { bubbles: true })
+    await list(page).getByRole("button", { name: "plan.md" }).dispatchEvent("contextmenu", { bubbles: true })
     await page.getByRole("menuitem", { name: item }).click()
     await dialogOf(page).locator("iframe, [data-export-preview]").first().waitFor()
     await page.waitForTimeout(800)
@@ -164,23 +164,24 @@ async function phone({ open }: Walk, context: BrowserContext): Promise<void> {
     await dialogOf(page).getByRole("button", { name: "Close" }).click()
     await dialogOf(page).waitFor({ state: "detached" })
   }
-  await docsList(page).getByRole("button", { name: "Import a file" }).click()
+  await list(page).getByRole("button", { name: "Import a file" }).click()
   await dialogOf(page).locator("[data-doc-files] button").first().waitFor()
   await page.waitForTimeout(500)
   await shoot(page, "import-phone")
 }
 
-await walkDocs(
-  async ({ home, reader }) => {
-    work = await worktree(home, reader)
-    await mkdir(join(work, "docs"), { recursive: true })
-    await writeFile(join(work, "docs/plan.md"), PLAN)
-  },
+await walk(
   [
-    ["import", "wide", importing],
-    ["export", "wide", exporting],
-    ["share", "wide", sharing],
-    ["phone", "small", phone],
+    ["import", WIDE, importing],
+    ["export", WIDE, exporting],
+    ["share", WIDE, sharing],
+    ["phone", PHONE, phone],
   ],
+  {
+    prepare: async (_root, A) => {
+      work = await worktree(home, A)
+      await mkdir(join(work, "docs"), { recursive: true })
+      await writeFile(join(work, "docs/plan.md"), PLAN)
+    },
+  },
 )
-server.stop(true)

@@ -3,14 +3,11 @@ import { dirname, join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
 import type { DocAuthor } from "@sma1lboy/rove-daemon/daemon/contracts/doc-contracts.ts"
 import { DocHistory } from "@sma1lboy/rove-daemon/daemon/docs/doc-history.ts"
-import { WRITER, type Walk, check, docMode, docsList, shoot, until, walkDocs } from "./doc-walk.ts"
+import { PHONE, WIDE, WRITER, check, dir, list, mode, onDisk, open, shoot, until, visit, walk } from "./docs/stand.ts"
 
 const FIRST = "# Release plan\n\n## Order\n\nShip the login fix first.\n\n## Owners\n\nNobody yet.\n"
 const SECOND = FIRST.replace("Ship the login fix first.", "Ship the rate limiter first, then the login fix.")
 const THIRD = SECOND.replace("Nobody yet.", "- Limiter: Ana\n- Login: Bo")
-
-let dir = ""
-const onDisk = (name: string) => readFile(join(dir, name), "utf8").catch(() => null)
 
 async function seedHistory(root: string, session: DocAuthor): Promise<void> {
   const draft = join(root, "docs-draft")
@@ -36,13 +33,13 @@ const unfold = (page: Page, i: number) => version(page, i).locator("button[aria-
 const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).filter({ visible: true }).click()
 
 async function openHistory(page: Page): Promise<void> {
-  await docsList(page).getByRole("button", { name: "plan.md" }).click()
-  await docMode(page, "History")
+  await open(page, "plan.md")
+  await mode(page, "History")
   await versions(page).first().waitFor()
 }
 
-async function desktop(walk: Walk, context: BrowserContext): Promise<void> {
-  const page = await walk.open(context)
+async function desktop(context: BrowserContext, A: string): Promise<void> {
+  const page = await visit(context, A)
   await openHistory(page)
   const said = await versions(page).allInnerTexts()
   check("each version says who made it", said.length === 2 && said[0]?.includes(WRITER) && said[1]?.includes("You"), said)
@@ -75,12 +72,12 @@ async function desktop(walk: Walk, context: BrowserContext): Promise<void> {
   await press(page, "Undo")
   check("Undo brings back the text from before", await until(async () => (await onDisk("plan.md")) === THIRD))
 
-  await docMode(page, "Edit")
+  await mode(page, "Edit")
   const editor = page.locator("[data-text-editor] .cm-content").filter({ visible: true })
   await editor.click()
   await page.keyboard.press("ControlOrMeta+End")
   await page.keyboard.type("Typed just now.")
-  await docMode(page, "History")
+  await mode(page, "History")
   await until(async () => (await versions(page).count()) === 6)
   await unfold(page, 5)
   await version(page, 5).getByRole("button", { name: "Restore this version" }).click()
@@ -97,26 +94,26 @@ async function desktop(walk: Walk, context: BrowserContext): Promise<void> {
   check("Open session goes to the session that made the change", await until(picked))
 }
 
-async function deleted(walk: Walk, context: BrowserContext): Promise<void> {
-  const page = await walk.open(context)
-  await docsList(page).getByRole("button", { name: "plan.md" }).click({ button: "right" })
+async function deleted(context: BrowserContext, A: string): Promise<void> {
+  const page = await visit(context, A)
+  await list(page).getByRole("button", { name: "plan.md" }).click({ button: "right" })
   await page.getByRole("menuitem", { name: "Delete" }).click()
   check("Delete takes it out of the folder", await until(async () => (await onDisk("plan.md")) === null))
-  await docsList(page).getByRole("button", { name: "Deleted documents (1)" }).click()
-  const back = docsList(page).getByRole("button", { name: "Restore", exact: true })
+  await list(page).getByRole("button", { name: "Deleted documents (1)" }).click()
+  const back = list(page).getByRole("button", { name: "Restore", exact: true })
   await back.waitFor()
   await page.waitForTimeout(400)
   await shoot(page, "history-deleted-desktop")
   await back.click()
   check("a deleted document comes back from the list", await until(async () => (await onDisk("plan.md")) !== null))
-  await docMode(page, "History")
+  await mode(page, "History")
   check("with its whole history", await until(async () => (await versions(page).count()) >= 8), await versions(page).count())
 
   await writeFile(join(dir, "plan.md"), new Uint8Array([1, 0, 2]))
   await until(async () => (await version(page, 0).innerText()).includes("Not sure who"))
-  await docMode(page, "View")
+  await mode(page, "View")
   await page.getByText("not UTF-8 text").waitFor()
-  await docMode(page, "History")
+  await mode(page, "History")
   await unfold(page, 1)
   await version(page, 1).getByRole("button", { name: "Restore this version" }).click()
   check("a document that stopped being text can be restored", await until(async () => (await onDisk("plan.md"))?.startsWith("# Release plan") === true))
@@ -128,8 +125,8 @@ async function deleted(walk: Walk, context: BrowserContext): Promise<void> {
   check("and the file it replaced is in the trash", bytes.some((b) => b.equals(Buffer.from([1, 0, 2]))), bin)
 }
 
-async function phone(walk: Walk, context: BrowserContext): Promise<void> {
-  const page = await walk.open(context, true)
+async function phone(context: BrowserContext, A: string): Promise<void> {
+  const page = await visit(context, A, true)
   await openHistory(page)
   await unfold(page, 0)
   await page.waitForTimeout(800)
@@ -138,14 +135,11 @@ async function phone(walk: Walk, context: BrowserContext): Promise<void> {
   await shoot(page, "history-phone")
 }
 
-await walkDocs(
-  async ({ root, dir: folder, writer }) => {
-    dir = folder
-    await seedHistory(root, { kind: "session", taskId: writer, title: WRITER })
-  },
+await walk(
   [
-    ["phone", "small", phone],
-    ["desktop", "wide", desktop],
-    ["deleted", "wide", deleted],
+    ["phone", PHONE, phone],
+    ["desktop", WIDE, desktop],
+    ["deleted", WIDE, deleted],
   ],
+  { prepare: (root, _A, B) => seedHistory(root, { kind: "session", taskId: B, title: WRITER }) },
 )
