@@ -153,3 +153,14 @@ describe("a reply still being written", () => {
     expect(card("```rove-ch")).not.toContain("<pre")
   })
 })
+
+test("a diagram that is still being written stays source, and never says it is broken", () => {
+  const reply = "See:\n\n```mermaid\nflowchart LR\n  a --> b\n```\n\nDone."
+  for (let end = reply.indexOf("flowchart") + 1; end <= reply.indexOf("```\n\nDone"); end++) {
+    const out = html(reply.slice(0, end), { rise: true })
+    expect(out).toContain('data-md-diagram="source"')
+    expect(out).toContain("flowchart LR".slice(0, end - reply.indexOf("flowchart")).trimEnd())
+  }
+  expect(html(reply)).toContain("data-pending")
+  expect(html(reply.replace("mermaid", "ts"))).not.toContain("data-md-diagram")
+})

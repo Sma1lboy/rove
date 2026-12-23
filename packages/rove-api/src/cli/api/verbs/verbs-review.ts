@@ -76,7 +76,7 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
     brief: "Read one previewable file of a task's worktree.",
     group: "read",
     summary:
-      "Read one previewable file on the computer a task's worktree is on, for a client to render: markdown, HTML, SVG, PNG/JPEG/GIF/WebP or PDF, plus the CSS, JS and font files (WOFF, WOFF2, TTF, OTF) an HTML page uses, at most 5 MB. Returns { path, mime, size, base64 }. A path is relative to the worktree or absolute; any other type is NOT_PREVIEWABLE, a larger file TOO_LARGE (read it with `worktree-file-part`). Runs where the worktree lives, so it reads a task on another registered machine too.",
+      "Read one previewable file on the computer a task's worktree is on, for a client to render: markdown, Mermaid (`.mmd`, `.mermaid`), HTML, SVG, PNG/JPEG/GIF/WebP or PDF, plus the CSS, JS and font files (WOFF, WOFF2, TTF, OTF) an HTML page uses, at most 5 MB. Returns { path, mime, size, base64 }. A path is relative to the worktree or absolute; any other type is NOT_PREVIEWABLE, a larger file TOO_LARGE (read it with `worktree-file-part`). Runs where the worktree lives, so it reads a task on another registered machine too.",
     flags: [
       F.taskId(),
       {

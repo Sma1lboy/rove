@@ -24,6 +24,7 @@ import {
 import { t } from "../../i18n/index.ts"
 import * as s from "../../ui/chat/transcript.ts"
 import { CopyButton } from "../../ui/controls/copy-button.tsx"
+import { MermaidBlock, isMermaid } from "../mermaid/mermaid-block.tsx"
 import { ExternalImage } from "./external-image.tsx"
 import {
   Cards,
@@ -152,12 +153,20 @@ function CodeBlock({ node }: { node?: Element }) {
   const card = renderCard ? cardKind(lang) : null
   if (card && renderCard) return renderCard(card, value, open)
   if (renderCard && open && value === "" && cardLangPending(lang)) return null
+  const plain = (
+    <pre className={cn(s.MD_PRE, "mb-0 min-w-0 flex-1")}>
+      <code className="font-mono">{markText(value, needle)}</code>
+    </pre>
+  )
+  const copy = <CopyButton className={s.MD_PRE_COPY} data-md-copy="" label={t("transcript.copyCode")} text={value} />
+  if (isMermaid(lang)) {
+    const found = needle.trim() !== "" && value.toLowerCase().includes(needle.trim().toLowerCase())
+    return <MermaidBlock source={value} writing={open} found={found} plain={plain} copy={copy} />
+  }
   return (
     <div className={s.MD_PRE_BOX} data-md-code="">
-      <pre className={cn(s.MD_PRE, "mb-0 min-w-0 flex-1")}>
-        <code className="font-mono">{markText(value, needle)}</code>
-      </pre>
-      <CopyButton className={s.MD_PRE_COPY} data-md-copy="" label={t("transcript.copyCode")} text={value} />
+      {plain}
+      {copy}
     </div>
   )
 }

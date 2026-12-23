@@ -30,7 +30,7 @@ async function haveChromium(): Promise<void> {
   await run(["bun", "x", "playwright", "install", "chromium"], resolve(import.meta.dirname, ".."))
 }
 
-export async function openWebSite(url?: string, web = WEB): Promise<{ origin: string; close: () => void }> {
+export async function openWebSite(url?: string, web = WEB): Promise<{ origin: string; dir?: string; close: () => void }> {
   if (url) return { origin: url, close: () => {} }
   const shared = process.env.ROVE_WEB_SITE_DIR
   const dir = shared ?? join(useOwnTemp(), "site")
@@ -47,6 +47,7 @@ export async function openWebSite(url?: string, web = WEB): Promise<{ origin: st
   })
   return {
     origin: server.url.origin,
+    dir,
     close: () => void server.stop(true),
   }
 }

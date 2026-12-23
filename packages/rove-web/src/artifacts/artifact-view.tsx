@@ -9,6 +9,7 @@ import { useKeptScroll } from "../lib/kept/scroll-hold.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { MarkdownView } from "../transcript/markdown-view.tsx"
+import { MermaidFile } from "../transcript/mermaid/mermaid-block.tsx"
 import { Pending } from "../ui/controls/stale.tsx"
 import { ARTIFACT_NOTE } from "../ui/shell/panel.ts"
 import { ArtifactNotesBar } from "./artifact-notes-bar.tsx"
@@ -137,30 +138,33 @@ function ArtifactBody({
   const readyBase64 = load.kind === "ready" ? load.file.base64 : null
   const readyStale = load.kind === "ready" && load.stale
   const decodedText = useMemo(
-    () => (readyBase64 !== null && (kind === "md" || kind === "html" || kind === "svg") ? textOf(readyBase64) : null),
+    () => (readyBase64 !== null && kind !== "image" && kind !== "pdf" ? textOf(readyBase64) : null),
     [readyBase64, kind],
   )
   const page = useMemo(() => {
-    if (decodedText === null || kind === "md") return null
+    if (decodedText === null || kind === "md" || kind === "mermaid") return null
     if (kind === "html") return decodedText
     return svgIsLive(decodedText) ? svgPage(decodedText) : null
   }, [decodedText, kind])
   const drawn = kind === "image" || kind === "pdf" || (kind === "svg" && page === null)
-  const url = useBlobUrl(drawn ? readyBase64 : null, kind === "md" || kind === "html" ? "" : blobType(kind, path))
+  const url = useBlobUrl(
+    drawn ? readyBase64 : null,
+    kind === "svg" || kind === "image" || kind === "pdf" ? blobType(kind, path) : "",
+  )
 
-  const scrollable = load.kind === "ready" && (kind === "md" || url !== null)
+  const scrollable = load.kind === "ready" && (kind === "md" || kind === "mermaid" || url !== null)
   const onScroll = useKeptScroll(scroller, scrollKey, scrollable, readArtifactScroll, writeArtifactScroll)
 
   if (load.kind === "loading") return <Pending rows={6} className="px-3 py-2" />
   if (load.kind === "failed") return <ErrorLine className="mx-2.5 my-3">{load.text}</ErrorLine>
-  if (kind === "md") {
+  if (kind === "md" || kind === "mermaid") {
     return (
       <div
         ref={scroller}
         className={`min-h-0 flex-1 overflow-auto px-3 py-2 ${staleClass(readyStale)}`}
         onScroll={onScroll}
       >
-        <MarkdownView source={decodedText ?? ""} />
+        {kind === "md" ? <MarkdownView source={decodedText ?? ""} /> : <MermaidFile source={decodedText ?? ""} />}
       </div>
     )
   }

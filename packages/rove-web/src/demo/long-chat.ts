@@ -1,4 +1,5 @@
 import type { RawMessage, ReadReply, TranscriptUpdateEvent } from "../transcript/transcript-data.ts"
+import { demoReplyDiagrams } from "./demo-diagrams.ts"
 import { demoReplyImages, demoUserImages } from "./demo-images.ts"
 
 const query = new URLSearchParams(globalThis.location?.search ?? "")
@@ -51,7 +52,7 @@ for (let turn = 1; turn <= LONG_CHAT.turns; turn++) {
   add("assistant", [
     {
       type: "text",
-      text: `Turn ${turn} done: module ${turn} has ${LONG_CHAT.tools} steps and nothing looks off.${demoReplyImages(turn, LONG_CHAT.turns)}`,
+      text: `Turn ${turn} done: module ${turn} has ${LONG_CHAT.tools} steps and nothing looks off.${demoReplyImages(turn, LONG_CHAT.turns)}${demoReplyDiagrams(turn, LONG_CHAT.turns)}`,
     },
   ])
 }

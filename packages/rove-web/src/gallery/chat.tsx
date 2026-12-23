@@ -15,6 +15,7 @@ import { RoveMark, RoveWordmark } from "../ui/brand/rove-mark.tsx"
 import { CHAT } from "../ui/chat/transcript.ts"
 import { CopyButton } from "../ui/controls/copy-button.tsx"
 import { BrowserPickerRow } from "../ui/pages/browser-picker-row.tsx"
+import { DiagramTile } from "./diagram-tile.tsx"
 import { Tile } from "./tile.tsx"
 
 const QUESTIONS = [
@@ -93,6 +94,7 @@ function Transcript() {
           <MarkdownView source={MARKDOWN} needle={needle} />
         </div>
       </Tile>
+      <DiagramTile />
       <Tile name="CardView and the six cards" from="cards/card-view.tsx" wide>
         <div className="flex w-full flex-col gap-2.5">
           <Segmented
