@@ -170,6 +170,8 @@ function resolve(value: Json, now: number): Json {
   return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, resolve(v, now)]))
 }
 
+const placed = new Set<string>()
+
 export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   if (
     op.startsWith("bots.group") ||
@@ -185,7 +187,7 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   if (op.startsWith("widgets.")) return demoWidgets(op, args) as unknown as Json
   const image = demoImageReply(op, args)
   if (image) return image
-  const file = demoFile(op, args)
+  const file = placed.has(op) ? null : demoFile(op, args)
   if (file) return file as unknown as Json
   if (op === "usage.stats") return demoUsageStats(now) as unknown as Json
   if (op === "usage.receipt") return demoReceipt(now) as unknown as Json
@@ -337,6 +339,7 @@ class DemoSocket {
       load: demoLoad,
       put: (op: string, value: Json) => {
         ops[op] = value
+        placed.add(op)
       },
       push: (event: string, data: Json) => this.onmessage?.({ data: JSON.stringify({ event, data }) }),
       say: (role: string, text: string) => this.said(role, text),
