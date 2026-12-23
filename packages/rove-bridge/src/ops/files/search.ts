@@ -120,7 +120,7 @@ export function createSearchOps(list: ListFiles, now: () => number, search: Sear
     const rank = (from: readonly string[]) => rankFiles(from, query, { recent, changed, limit: FIND_LIMIT })
     const hits = rank(files)
     let check = checks.get(id)
-    if ((args.refresh === true || hits.length === 0) && (!check || now() - check.at >= RECHECK_MS)) {
+    if (args.refresh === true || (hits.length === 0 && (!check || now() - check.at >= RECHECK_MS))) {
       check = { at: now(), list: list(id, api, true) }
       check.list.catch(() => {})
       checks.set(id, check)
