@@ -1,17 +1,21 @@
-import { spawn } from "node:child_process"
+import { type ChildProcess, spawn } from "node:child_process"
 import { randomUUID } from "node:crypto"
+import { announcedCommand, announcedPid, stopTreeCommand } from "@sma1lboy/rove-core/exec/remote-stop.ts"
 import { quoteShellArg } from "@sma1lboy/rove-core/lib/pure/shell-command.ts"
+import { runOnMachine } from "@sma1lboy/rove-core/machines/discover.ts"
 import { machinePtySocket } from "@sma1lboy/rove-core/machines/forward.ts"
 import { type MachineEntry, getMachine, isRelayMachine } from "@sma1lboy/rove-core/machines/registry.ts"
 import { type ExecControl, RelayLink } from "@sma1lboy/rove-core/machines/relay/link.ts"
 import { readLink } from "@sma1lboy/rove-core/machines/relay/store.ts"
 import { machineSshArgs } from "@sma1lboy/rove-core/machines/ssh-args.ts"
+import { isWindowsMachine } from "@sma1lboy/rove-core/machines/windows-remote.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 
 const CLI = `${ROVE_PRODUCT_NAME} machine exec`
 const OWN_FAILURE = 255
 const TIMED_OUT = 124
+const STOP_THERE_MS = 15_000
 
 export const EXEC_USAGE = [
   "  exec [-t] [--cwd <dir>] [--timeout <seconds>] <alias> <command>",
@@ -147,21 +151,50 @@ function onSignals(stop: (code: number) => void): void {
 function overSsh(entry: MachineEntry, args: ExecArgs): Promise<number> {
   const [bin = "ssh", ...rest] = machineSshArgs(entry.alias, entry)
   const remote = args.cwd ? `cd ${quoteShellArg(args.cwd)} && ${args.cmd}` : args.cmd
-  const child = spawn(bin, [...(args.tty ? ["-t"] : []), ...rest, remote], { stdio: "inherit" })
+  if (args.tty) return sshEnds(entry, spawn(bin, ["-t", ...rest, remote], { stdio: "inherit" }))
+  const mark = randomUUID()
+  const asked = isWindowsMachine(entry) ? remote : announcedCommand(remote, mark)
+  const child = spawn(bin, [...rest, asked], { stdio: ["inherit", "inherit", "pipe"] })
+  let pid: number | undefined
+  const read = announcedPid(
+    mark,
+    (found) => {
+      pid = found
+    },
+    (chunk) => void process.stderr.write(chunk),
+  )
+  child.stderr.on("data", read)
+  child.stderr.on("end", () => read())
+  const stopThere = async (): Promise<void> => {
+    const stopped = pid && (await runOnMachine(entry.alias, entry, stopTreeCommand(pid), { timeoutMs: STOP_THERE_MS }))
+    if (!stopped || stopped.exitCode !== 0) note(`${entry.alias}: the command may still be running there`)
+  }
+  return sshEnds(entry, child, stopThere, args.timeoutMs)
+}
+
+function sshEnds(
+  entry: MachineEntry,
+  child: ChildProcess,
+  stopThere?: () => Promise<void>,
+  timeoutMs?: number,
+): Promise<number> {
   return new Promise((resolve) => {
     let forced: number | undefined
+    let stopping: Promise<void> | undefined
     const stop = (code: number): void => {
+      if (stopping) return
       forced = code
-      child.kill("SIGTERM")
+      stopping = (stopThere?.() ?? Promise.resolve()).then(() => void child.kill("SIGTERM"))
     }
-    const timer = args.timeoutMs ? setTimeout(() => stop(TIMED_OUT), args.timeoutMs) : undefined
+    const timer = timeoutMs ? setTimeout(() => stop(TIMED_OUT), timeoutMs) : undefined
     onSignals(stop)
     child.on("error", (err) => {
       note(`${entry.alias}: ${err.message}`)
       resolve(OWN_FAILURE)
     })
-    child.on("close", (code) => {
+    child.on("close", async (code) => {
       clearTimeout(timer)
+      await stopping
       resolve(forced ?? code ?? OWN_FAILURE)
     })
   })
