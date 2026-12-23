@@ -27,6 +27,9 @@ export const DOC_PAGE_FRAME = "h-[44vh] w-full flex-none rounded-sm border-hairl
 export const SOURCE_BAR =
   "flex flex-none items-center gap-x-3 px-2.5 py-1 w-narrow:order-last w-narrow:border-t-hairline w-narrow:border-border w-narrow:bg-background"
 
+export const DOC_TOOLS =
+  "hidden flex-none items-center border-t-hairline border-border bg-background px-2.5 py-1 w-narrow:flex touch:flex"
+
 export const SOURCE_FIND = "flex flex-col gap-0.5 px-2 py-1 font-sans"
 export const FIND_ROW = "flex min-w-0 items-center gap-0.5"
 export const FIND_WORDS = "min-w-0 flex-1 touch:[&_input]:min-h-11"
