@@ -96,7 +96,7 @@ export function createSearchOps(list: ListFiles, now: () => number, search: Sear
     staleMs: CHANGED_STALE_MS,
     now,
   })
-  const checked = new Map<string, number>()
+  const checks = new Map<string, { readonly at: number; readonly list: ReturnType<ListFiles> }>()
   const running = new Map<string, AbortController>()
   const inTurn = turnstile(AT_ONCE)
 
@@ -119,17 +119,15 @@ export function createSearchOps(list: ListFiles, now: () => number, search: Sear
     const { files } = await list(id, api)
     const rank = (from: readonly string[]) => rankFiles(from, query, { recent, changed, limit: FIND_LIMIT })
     const hits = rank(files)
-    const due = now() - (checked.get(id) ?? Number.NEGATIVE_INFINITY) >= RECHECK_MS
-    if (due && (args.refresh === true || hits.length === 0)) {
-      checked.set(id, now())
-      const again = list(id, api, true)
-      if (hits.length === 0) {
-        const fresh = (await again).files
-        return { hits: rank(fresh), total: fresh.length }
-      }
-      again.catch(() => {})
+    let check = checks.get(id)
+    if ((args.refresh === true || hits.length === 0) && (!check || now() - check.at >= RECHECK_MS)) {
+      check = { at: now(), list: list(id, api, true) }
+      check.list.catch(() => {})
+      checks.set(id, check)
     }
-    return { hits, total: files.length }
+    if (hits.length > 0 || !check) return { hits, total: files.length }
+    const fresh = (await check.list).files
+    return { hits: rank(fresh), total: fresh.length }
   }
 
   async function browse(args: Args, api: BridgeApi) {

@@ -78,6 +78,29 @@ describe("files.find", () => {
     expect(listed()).toBe(3)
   })
 
+  test("typing before the list is read again waits for it instead of saying there is no such file", async () => {
+    const reads: ((files: string[]) => void)[] = []
+    const list = createListing({ listFiles: () => new Promise((done) => reads.push(done)), now: () => 0 })
+    const ops = createSearchOps(list, () => 0)
+    const find = (args: object) =>
+      ops["files.find"]?.run({ taskId: "t1", ...args }, { api: apiOf(here).api }) as Promise<unknown>
+    const until = async (count: number) => {
+      while (reads.length < count) await Bun.sleep(1)
+    }
+    const seen = find({ query: "old" })
+    await until(1)
+    reads[0]?.(["old.ts"])
+    await seen
+    const opened = find({ query: "", refresh: true })
+    await until(2)
+    const typed = find({ query: "brand" })
+    await Bun.sleep(5)
+    reads[1]?.(["old.ts", "brand-new.ts"])
+    expect(await typed).toMatchObject({ hits: [{ path: "brand-new.ts" }] })
+    await opened
+    expect(reads).toHaveLength(2)
+  })
+
   test("a session on another machine is listed there once and ranked here", async () => {
     const { run } = setup(() => {
       throw new Error("read here")
