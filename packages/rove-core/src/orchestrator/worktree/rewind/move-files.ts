@@ -13,7 +13,7 @@ import {
 import { dirname, join } from "node:path"
 import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
 import { placeNew, swap } from "@sma1lboy/rove-daemon/daemon/infra/replace-file.ts"
-import { chunks } from "./git-read.ts"
+import { chunks, must } from "./git-read.ts"
 
 export interface Move {
   readonly path: string
@@ -114,7 +114,7 @@ function moveOne(root: string, work: string, { path: rel, aside, from }: Move): 
 
 export const PLAIN = `plain() { d=; r=$1; while :; do case $r in */*) d=$d\${r%%/*}; r=\${r#*/}
 [ -L "$d" ] && return 1; [ -e "$d" ] || return 0; [ -d "$d" ] || return 1; d=$d/ ;; *) return 0 ;; esac; done; }`
-const REMOTE = `root=$1 work=$2 all=$3; shift 3; cd "$root" || exit 9
+const REMOTE = `root=$1 work=$2 all=$3; shift 3; cd "$root" || exit 9; echo $$ > "$work/mover" || exit 9
 ${PLAIN}
 free() { [ ! -e "$1" ] && [ ! -L "$1" ]; }
 perm() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
@@ -123,14 +123,15 @@ put() { if [ -L "$1" ]; then free "$2" && ln -s -- "$(readlink "$1")" "$2"; retu
 free "$2" && (umask 077; set -C; cat < "$1" > "$2") 2>/dev/null && chmod "$(perm "$1")" "$2"; }
 above() { case $1 in */*) mkdir -p -- "\${1%/*}" ;; esac; }
 clear() { [ -d "$1" ] && [ ! -L "$1" ] && [ -z "$(find "$1" ! -type d | head -n 1)" ] && find "$1" -depth -type d -exec rmdir {} \\;; }
-place() { above "$2" 2>/dev/null; clear "$2"; put "$1" "$2" && rm -f -- "$1"; }
+place() { above "$2" 2>/dev/null; clear "$2"; put "$1" "$2" || return 1
+if plain "$2"; then rm -f -- "$1"; else if [ "$1" -ef "$2" ]; then rm -f -- "$2"; fi; return 1; fi; }
 one() { p=$1 a=$2 f=$3; plain "$p" || return 1
 if [ "$a" ]; then free "./$p" && return 1; [ -d "./$p" ] && [ ! -L "./$p" ] && return 1
 above "$work/$a" && mv -- "./$p" "$work/$a" || return 1; fi
 if [ "$f" ]; then place "$work/$f" "./$p" && return 0
 [ "$a" ] && place "$work/$a" "./$p"; return 1; fi
 while :; do case $p in */*) p=\${p%/*}; rmdir -- "./$p" 2>/dev/null || break ;; *) break ;; esac; done; return 0; }
-while [ $# -gt 0 ]; do if one "$1" "$2" "$3"; then printf y; else printf n; [ "$all" ] || exit 0; fi; shift 3; done`
+while [ $# -gt 0 ]; do [ "$all" ] || [ ! -e "$work/stop" ] || exit 9; if one "$1" "$2" "$3"; then printf y; else printf n; [ "$all" ] || exit 0; fi; shift 3; done`
 
 async function moveThere(
   exec: ExecHost,
@@ -144,6 +145,7 @@ async function moveThere(
   for (const batch of chunks(moves)) {
     const args = batch.flatMap(({ path, aside = "", from = "" }) => [path, aside, from])
     const out = await exec.run(["sh", "-c", REMOTE, "sh", root, work, all ? "1" : "", ...args], { cwd: root })
+    must(out, "moving files")
     batch.forEach((move, i) => {
       if (out.stdout[i] === "y") done.push(move)
       else if (out.stdout[i] === "n" || i === out.stdout.length) blocked.push(move.path)

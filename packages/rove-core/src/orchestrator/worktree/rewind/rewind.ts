@@ -14,12 +14,15 @@ import {
   listCheckpoints,
   recordCheckpoint,
 } from "../checkpoint.ts"
-import { type RewindGit, hashFiles, must, oneCase, read } from "./git-read.ts"
+import { foldersBack } from "./folder-perms.ts"
+import { GITLINK, type RewindGit, hashFiles, must, oneCase, read } from "./git-read.ts"
 import { type Notes, foldersOf, readNotes, statesAt, takeNotes } from "./notes.ts"
+import { putBack, settleFolders } from "./put-back.ts"
 import { baseOf, drawPlan, findTarget, treeChanges } from "./rewind-plan.ts"
 import { type StagedThen, everyPath, restage } from "./staging.ts"
-import { feedIndex, linesFrom, withTempIndex } from "./temp-index.ts"
+import { type TempIndexGit, feedIndex, linesFrom, withTempIndex } from "./temp-index.ts"
 import {
+  type Manifest,
   type Step,
   behind,
   changedAside,
@@ -27,13 +30,12 @@ import {
   closeUp,
   fillFolder,
   forward,
+  isDone,
   markDone,
-  markOpen,
   moveAll,
-  movesBack,
   openFolder,
   relock,
-  settleFolders,
+  wantPerms,
   writeManifest,
 } from "./work-folder.ts"
 
@@ -45,16 +47,34 @@ export async function planRewind(
   req: RewindRequest,
 ): Promise<RewindPlan> {
   const g: RewindGit = { deps, exec, cwd }
-  const aside = await settleFolders(g, await assertSafeWorkTree(deps, exec, cwd))
+  const aside = await settleFolders(g, await assertSafeWorkTree(deps, exec, cwd), req.to)
   const all = await listCheckpoints(deps, exec, cwd, taskId)
   const { target } = findTarget(all, taskId, req)
   const head = await headCommit(deps, exec, cwd)
-  const [now, notes] = await Promise.all([
-    withTempIndex(g, (gitIdx, indexPath) => fillIndex(deps, exec, cwd, head, gitIdx, indexPath)),
-    readNotes(g, target.notes),
-  ])
-  const plan = await drawPlan(g, all, taskId, req, { ...now, head }, notes)
-  return { ...plan, ...(aside.length > 0 ? { aside } : {}) }
+  return withTempIndex(g, async (gitIdx, indexPath) => {
+    const [now, notes] = await Promise.all([
+      fillIndex(deps, exec, cwd, head, gitIdx, indexPath),
+      readNotes(g, target.notes),
+    ])
+    const plan = await drawPlan(g, all, taskId, req, { ...now, head }, notes)
+    const dirty = await dirtyRepos(gitIdx)
+    const repos = [...new Set([...(plan.repos ?? []), ...dirty])].sort()
+    return { ...plan, ...(repos.length > 0 ? { repos } : {}), ...(aside.length > 0 ? { aside } : {}) }
+  })
+}
+
+async function dirtyRepos(gitIdx: TempIndexGit): Promise<string[]> {
+  const out = await gitIdx(["diff-files", "--raw", "-z", "--ignore-submodules=none"])
+  must(out, "looking at nested repositories")
+  const parts = out.stdout.split("\0")
+  return parts.flatMap((row, i) => (row.startsWith(`:${GITLINK} `) ? [parts[i + 1] ?? ""] : []))
+}
+
+function alreadyBack(all: readonly CheckpointRecord[], now: string, req: RewindRequest): CheckpointRecord | undefined {
+  const at = all.findLastIndex((c) => c.kind === "rewind")
+  const last = all[at]
+  if (last?.to !== req.to || last.who !== req.who || all.slice(at).some((c) => c.tree !== last.tree)) return undefined
+  return last.tree === now ? all.find((c) => c.n === last.of && c.kind === "undo") : undefined
 }
 
 async function mixTree(g: RewindGit, now: string, target: string, paths: readonly string[]): Promise<string> {
@@ -99,6 +119,8 @@ async function notesAfter(g: RewindGit, index: string, tree: string, skipped: re
 }
 
 const UNCHANGED = "nothing was changed: "
+const plainly = (err: unknown): string =>
+  err instanceof Error ? err.message.replace(/^CHECKPOINT_\w+: /, "").replace(UNCHANGED, "") : String(err)
 const refused = (paths: readonly string[]) =>
   new CheckpointError("CHECKPOINT_REFUSED", `${UNCHANGED}someone changed ${paths.join(", ")} just now`)
 
@@ -127,15 +149,38 @@ export async function rewind(
 ): Promise<RewindResult> {
   const g: RewindGit = { deps, exec, cwd }
   const gitDir = await assertSafeWorkTree(deps, exec, cwd)
-  const before = await settleFolders(g, gitDir)
+  const before = await settleFolders(g, gitDir, req.to)
   const all = await listCheckpoints(deps, exec, cwd, taskId)
   const { target } = findTarget(all, taskId, req)
+  const answered = req.ask ? all.find((c) => c.kind === "rewind" && c.ask === req.ask) : undefined
+  const first = answered && all.find((c) => c.n === answered.of && c.kind === "undo")
+  if (first)
+    return {
+      target,
+      undo: first,
+      uncaptured: [],
+      files: [],
+      already: true,
+      ...(before.length > 0 ? { aside: before } : {}),
+    }
   const head = await headCommit(deps, exec, cwd)
 
   return await withTempIndex(g, async (gitIdx, indexPath) => {
     const now = await fillIndex(deps, exec, cwd, head, gitIdx, indexPath, `${indexPath}-was`)
     const targetNotes = await readNotes(g, target.notes)
     const plan = await drawPlan(g, all, taskId, req, { ...now, head }, targetNotes)
+    const made = plan.files.some((file) => file.reverts) ? undefined : alreadyBack(all, now.tree, req)
+    if (made) {
+      const aside = before.length > 0 ? { aside: before } : {}
+      return {
+        target,
+        undo: made,
+        uncaptured: [...(plan.repos ?? []), ...now.skipped],
+        files: [],
+        already: true,
+        ...aside,
+      }
+    }
     if (req.expect !== undefined && req.expect !== plan.token)
       throw new CheckpointError("PLAN_CHANGED", "files were edited since the preview; look at the new list first")
     const paths = plan.files.filter((file) => file.reverts).map((file) => file.path)
@@ -150,25 +195,23 @@ export async function rewind(
     const steps: Step[] = paths.map((path) => ({ path, from: from.get(path)?.sha ?? "", to: "" }))
     await assertUntouched(g, steps)
 
-    const dirsNow = foldersOf(nowNotes, from.keys())
+    const since = findTarget(all, taskId, req).after ?? target
+    const trail = [since, ...all.filter((c) => c.n > since.n)]
+    const chmods =
+      nowNotes && targetNotes ? await foldersBack(g, { trail, now: nowNotes, target: targetNotes, req }, paths) : []
+    const permNow = (dir: string) => nowNotes?.dirs.get(dir) ?? nowNotes?.usual[2] ?? "755"
+    const manifest: Omit<Manifest, "files"> = {
+      dirs: foldersOf(nowNotes, from.keys()),
+      chmods: chmods.map(([dir]) => [dir, permNow(dir)]),
+      made: { task: taskId, after: all.at(-1)?.n ?? 0, tree: mixed },
+    }
     const dir = await openFolder(g, gitDir)
     const mark = { head, ...(req.who ? { who: req.who } : {}) }
     let undo: CheckpointRecord | undefined
-    const written = new Set<string>()
-    const putBack = async (): Promise<{ left: string[]; kept: string[] }> => {
-      await markOpen(g, dir)
-      const { moved, back } = await movesBack(g, dir, steps)
-      const { done } = await moveAll(g, dir, back, dirsNow, true)
-      await relock(g, dir)
-      const left = moved.filter((path) => !done.has(path))
-      const staged: string[] = []
-      if (written.size > 0 && undo) {
-        const then = await stagedAt(g, undo, nowNotes)
-        const still = new Set(left)
-        const mine = [...written].filter((path) => !still.has(path))
-        staged.push(...(await restage(g, indexPath, head, then, mine, written, true)).taken)
-      }
-      return { left: [...left, ...staged], kept: await closeUp(g, dir, steps, left) }
+    const went = async (made: CheckpointRecord): Promise<RewindResult> => {
+      const aside = [...before, ...(await closeUp(g, dir, steps).catch(() => []))]
+      const uncaptured = [...repos, ...now.skipped]
+      return { target, undo: made, uncaptured, files: plan.files, ...(aside.length > 0 ? { aside } : {}) }
     }
     try {
       const shas = await fillFolder(
@@ -181,9 +224,11 @@ export async function rewind(
         }),
       )
       shas.forEach((sha, i) => {
-        steps[i] = { ...(steps[i] as Step), to: sha }
+        const step = steps[i] as Step
+        const perm = sha && sha === step.from ? to.get(step.path)?.perm : undefined
+        steps[i] = { ...step, to: sha, ...(perm ? { perm } : {}) }
       })
-      await writeManifest(g, dir, { files: steps, dirs: dirsNow })
+      await writeManifest(g, dir, { files: steps, ...manifest })
       undo = await recordCheckpoint(deps, exec, cwd, taskId, {
         ...mark,
         kind: "undo",
@@ -197,9 +242,9 @@ export async function rewind(
       if (wrote.blocked.length > 0) throw refused(wrote.blocked)
       const edited = await changedAside(g, dir, steps)
       if (edited.length > 0) throw refused(edited)
-      const { index } = await restage(g, indexPath, head, stagedThen, paths, written)
+      const { index } = await restage(g, dir, `${indexPath}-was`, head, stagedThen, paths)
+      if (chmods.length > 0) await wantPerms(g, dir, chmods)
       await relock(g, dir)
-      await markDone(g, dir)
       await recordCheckpoint(deps, exec, cwd, taskId, {
         ...mark,
         kind: "rewind",
@@ -207,29 +252,29 @@ export async function rewind(
         notes: await notesAfter(g, index, mixed, now.skipped),
         last: undo.n,
         of: undo.n,
+        to: target.n,
+        ...(req.ask ? { ask: req.ask } : {}),
         by: req.who ? [req.who] : [],
       })
-      const aside = [...before, ...(await closeUp(g, dir, steps))]
-      const uncaptured = [...repos, ...now.skipped]
-      return { target, undo, uncaptured, files: plan.files, ...(aside.length > 0 ? { aside } : {}) }
+      await markDone(g, dir)
+      return await went(undo)
     } catch (err) {
-      const why =
-        err instanceof Error ? err.message.replace(/^CHECKPOINT_\w+: /, "").replace(UNCHANGED, "") : String(err)
+      if (undo && (await isDone(g, dir).catch(() => false))) return went(undo)
+      const why = plainly(err)
       const point = undo ? `; checkpoint ${undo.n} holds them as they were` : ""
-      const back = await putBack().catch((failed: unknown) => failed)
-      if (back instanceof Error || !(back && typeof back === "object" && "left" in back))
+      const back = await putBack(g, dir, { files: steps, ...manifest }).catch(plainly)
+      if (typeof back === "string")
         throw new CheckpointError(
           "CHECKPOINT_FAILED",
-          `${why}; some files could not be put back (${String(back)})${point}`,
+          `${why}; some files could not be put back yet (${back}). Ask again once that folder can be reached: Rove then says it went back, or puts everything back and starts over${point}`,
         )
-      const { left, kept } = back as { left: string[]; kept: string[] }
+      const { left, kept } = back
       const aside = kept.length > 0 ? `; a copy is kept in ${kept.join(", ")}` : ""
       if (left.length > 0)
         throw new CheckpointError(
           "CHECKPOINT_FAILED",
           `${why}; some files could not be put back because someone changed them meanwhile: ${left.join(", ")}${point}${aside}`,
         )
-      if (undo) await deps.runGit(exec, ["update-ref", "-d", undo.ref], { cwd, allowFail: true })
       if (err instanceof CheckpointError && err.code === "CHECKPOINT_REFUSED")
         throw new CheckpointError("CHECKPOINT_REFUSED", `${UNCHANGED}${why}${aside}`)
       throw new CheckpointError("CHECKPOINT_FAILED", `${why}; every file was put back${aside}`)

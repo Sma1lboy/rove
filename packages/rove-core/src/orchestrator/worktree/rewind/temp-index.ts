@@ -5,7 +5,7 @@ import { type RewindGit, chunks, entriesAt, must, putText } from "./git-read.ts"
 
 const TEMP_INDEX_PREFIX = "rove-ckpt-index-"
 const STALE_TEMP_INDEX_MINUTES = 60
-export const BESIDE = ["-was", "-copy", "-next", "-lines"] as const
+const BESIDE = ["-was", "-lines"] as const
 
 export type TempIndexGit = (args: readonly string[], extraEnv?: Record<string, string>) => Promise<GitRunResult>
 
@@ -54,13 +54,9 @@ export async function treeOf(g: RewindGit, lines: readonly IndexLine[]): Promise
   })
 }
 
-export async function feedIndex(
-  g: RewindGit,
-  indexPath: string,
-  lines: readonly IndexLine[],
-  list = `${indexPath}-lines`,
-): Promise<void> {
+export async function feedIndex(g: RewindGit, indexPath: string, lines: readonly IndexLine[]): Promise<void> {
   if (lines.length === 0) return
+  const list = `${indexPath}-lines`
   for (const [i, batch] of chunks(lines, g.exec.isRemote ? undefined : lines.length).entries())
     await putText(
       g,

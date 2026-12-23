@@ -54,7 +54,7 @@ function FilePlan(props: {
   onHand: () => void
 }) {
   const { mine, mixed, hand, missing, kept } = sortFiles(props.files.list)
-  const { old, aside = [] } = props.files
+  const { old, repos = [], cut, aside = [] } = props.files
   return (
     <div className="flex flex-col gap-3" data-tp-part="rewind-files">
       {mine.length > 0 && (
@@ -102,6 +102,16 @@ function FilePlan(props: {
         <ChatFoldRow summary={t("rewind.kept", { count: kept.length })} data-tp-part="rewind-kept">
           <Files files={kept} />
         </ChatFoldRow>
+      )}
+      {repos.length > 0 && (
+        <p className="text-muted-foreground wrap-anywhere" data-tp-part="rewind-repos">
+          {t("rewind.repos", { names: repos.join(", ") })}
+        </p>
+      )}
+      {cut !== undefined && (
+        <p className="text-warning" data-tp-part="rewind-cut">
+          {t("rewind.cut", { n: cut })}
+        </p>
       )}
       {aside.length > 0 && (
         <section data-tp-part="rewind-aside">

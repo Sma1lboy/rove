@@ -1,25 +1,26 @@
 import path from "node:path"
 import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
-import type {
-  CheckpointKind,
-  CheckpointRecord,
-  TakeCheckpointOpts,
-  TakeCheckpointResult,
+import {
+  type CheckpointKind,
+  type CheckpointRecord,
+  END_SLACK_MS,
+  type TakeCheckpointOpts,
+  type TakeCheckpointResult,
 } from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
 import { addAll } from "./add-all.ts"
 import { CheckpointError } from "./checkpoint-error.ts"
 import type { GitRunOpts, GitRunResult } from "./git.ts"
 import { canonicalize } from "./paths.ts"
-import { GITLINK, must, treeEntries } from "./rewind/git-read.ts"
+import { GITLINK, type RewindGit, must, readOr, treeEntries } from "./rewind/git-read.ts"
 import { type Snapshot, takeNotes } from "./rewind/notes.ts"
+import { settleFolders } from "./rewind/put-back.ts"
 import { type TempIndexGit, removeStaleTempIndexes, withTempIndex } from "./rewind/temp-index.ts"
-import { settleFolders } from "./rewind/work-folder.ts"
 
 export interface CheckpointDeps {
   runGit(exec: ExecHost, args: readonly string[], opts: GitRunOpts): Promise<GitRunResult>
 }
 
-export const CHECKPOINT_RETENTION = 200
+export const CHECKPOINT_RETENTION = 400
 
 const REF_ROOT = "refs/rove/checkpoints"
 const BUSY_MARKERS: Readonly<Record<string, string>> = {
@@ -42,7 +43,7 @@ const FALLBACK_IDENTITY = {
   GIT_COMMITTER_EMAIL: "rove@localhost",
 }
 
-function parseSubject(subject: string): Omit<CheckpointRecord, "n" | "ref" | "commit" | "tree"> {
+function parseSubject(subject: string): Omit<CheckpointRecord, "n" | "ref" | "commit" | "tree" | "head"> {
   const parts = subject.trim().split(/\s+/).slice(3)
   const at = parts.pop() ?? ""
   const tabId = parts.find((part) => !part.includes("="))
@@ -53,8 +54,8 @@ function parseSubject(subject: string): Omit<CheckpointRecord, "n" | "ref" | "co
   const who = marks.get("who")
   const by = marks.get("by")
   const notes = marks.get("notes")
-  const of = marks.get("of")
-  const wrote = marks.get("wrote")
+  const [of, to] = [marks.get("of"), marks.get("to")]
+  const [wrote, ask] = [marks.get("wrote"), marks.get("ask")]
   return {
     at,
     ...(tabId ? { tabId } : {}),
@@ -63,7 +64,9 @@ function parseSubject(subject: string): Omit<CheckpointRecord, "n" | "ref" | "co
     ...(by !== undefined ? { by: by.split(",").filter(Boolean) } : {}),
     ...(notes ? { notes } : {}),
     ...(of ? { of: Number(of) } : {}),
+    ...(to ? { to: Number(to) } : {}),
     ...(wrote ? { wrote } : {}),
+    ...(ask ? { ask } : {}),
   }
 }
 
@@ -76,7 +79,7 @@ export async function listCheckpoints(
   const prefix = `${REF_ROOT}/${taskId}/`
   const out = await deps.runGit(
     exec,
-    ["for-each-ref", "--format=%(refname)%09%(objectname)%09%(tree)%09%(subject)", prefix],
+    ["for-each-ref", "--format=%(refname)%09%(objectname)%09%(tree)%09%(parent)%09%(subject)", prefix],
     {
       cwd,
       allowFail: true,
@@ -86,10 +89,12 @@ export async function listCheckpoints(
   if (out.exitCode !== 0) return []
   const records: CheckpointRecord[] = []
   for (const line of out.stdout.split("\n")) {
-    const [ref, commit, tree, subject = ""] = line.split("\t")
+    const [ref, commit, tree, parents = "", subject = ""] = line.split("\t")
     const n = Number(ref?.slice(prefix.length))
     if (!ref || !commit || !tree || !Number.isInteger(n)) continue
-    records.push({ n, ref, commit, tree, ...parseSubject(subject) })
+    const marks = parseSubject(subject)
+    const head = parents.split(" ").find((parent) => parent && parent !== marks.notes)
+    records.push({ n, ref, commit, tree, ...(head ? { head } : {}), ...marks })
   }
   return records.sort((a, b) => a.n - b.n)
 }
@@ -178,6 +183,23 @@ export async function headCommit(deps: CheckpointDeps, exec: ExecHost, cwd: stri
   return out.exitCode === 0 ? out.stdout.trim() : ""
 }
 
+const notesOf = async (g: RewindGit, { notes }: CheckpointRecord): Promise<string> =>
+  notes ? (await readOr(g, ["rev-parse", "--verify", "-q", `${notes}^{tree}`])).trim() : ""
+
+const sameEnd = ({ kind, who, at }: CheckpointRecord, opts: TakeCheckpointOpts): boolean =>
+  (!kind || kind === "end") &&
+  who === opts.who &&
+  Math.abs((opts.now ?? new Date()).getTime() - Date.parse(at)) <= END_SLACK_MS
+
+const unlessMoving = (err: unknown): string[] => {
+  if (err instanceof CheckpointError && err.code === "CHECKPOINT_REFUSED") throw err
+  return []
+}
+
+export async function settleRewinds(deps: CheckpointDeps, exec: ExecHost, cwd: string): Promise<string[]> {
+  return settleFolders({ deps, exec, cwd }, await assertSafeWorkTree(deps, exec, cwd))
+}
+
 export async function takeCheckpoint(
   deps: CheckpointDeps,
   exec: ExecHost,
@@ -187,15 +209,19 @@ export async function takeCheckpoint(
 ): Promise<TakeCheckpointResult> {
   const g = { deps, exec, cwd: worktreePath }
   const gitDir = await assertSafeWorkTree(deps, exec, worktreePath)
-  await Promise.all([removeStaleTempIndexes(exec, gitDir), settleFolders(g, gitDir).catch(() => [])])
+  await Promise.all([removeStaleTempIndexes(exec, gitDir), settleFolders(g, gitDir).catch(unlessMoving)])
   const head = await headCommit(deps, exec, worktreePath)
   return withTempIndex(g, async (gitIdx, indexPath) => {
     const now = await fillIndex(deps, exec, worktreePath, head, gitIdx, indexPath)
     const latest = (await listCheckpoints(deps, exec, worktreePath, taskId)).at(-1)
-    if (!opts.kind && latest && latest.tree === now.tree) return { created: false, checkpoint: latest }
     const { notes, repos } = await takeNotes(g, gitIdx, now)
+    const sameFiles = latest?.tree === now.tree
+    const known = !opts.kind || (opts.kind === "end" && latest !== undefined && sameEnd(latest, opts))
+    if (known && latest && sameFiles && (latest.head ?? "") === head && (await notesOf(g, latest)) === notes)
+      return { created: false, checkpoint: latest }
     const checkpoint = await recordCheckpoint(deps, exec, worktreePath, taskId, {
       ...opts,
+      kind: opts.kind && opts.kind !== "end" ? opts.kind : sameFiles ? "end" : undefined,
       tree: now.tree,
       notes,
       head,
@@ -216,7 +242,9 @@ export async function recordCheckpoint(
     readonly last: number | undefined
     readonly notes: string
     readonly of?: number
+    readonly to?: number
     readonly wrote?: string
+    readonly ask?: string
   },
 ): Promise<CheckpointRecord> {
   const { tree, head } = opts
@@ -243,7 +271,9 @@ export async function recordCheckpoint(
     opts.by && `by=${opts.by.join(",")}`,
     `notes=${notes}`,
     opts.of && `of=${opts.of}`,
+    opts.to && `to=${opts.to}`,
     opts.wrote && `wrote=${opts.wrote}`,
+    opts.ask && `ask=${opts.ask}`,
     at,
   ].filter(Boolean)
   for (let n = (opts.last ?? 0) + 1, attempt = 0; attempt < 5; n++, attempt++) {
@@ -252,7 +282,7 @@ export async function recordCheckpoint(
     const ref = checkpointRef(taskId, n)
     if ((await deps.runGit(exec, ["update-ref", ref, commit, ""], { cwd, allowFail: true })).exitCode === 0) {
       await pruneCheckpoints(deps, exec, cwd, taskId).catch(() => undefined)
-      return { n, ref, commit, tree, ...parseSubject(subject) }
+      return { n, ref, commit, tree, ...(head ? { head } : {}), ...parseSubject(subject) }
     }
   }
   throw new CheckpointError("CHECKPOINT_FAILED", `could not allocate a checkpoint number for ${taskId}`)

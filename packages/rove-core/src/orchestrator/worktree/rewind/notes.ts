@@ -148,6 +148,11 @@ async function shapesOf(
   return { raw, crlf: rest(simple), lfs: rest(lfs) }
 }
 
+export const permsOnDisk = async (g: RewindGit, tree: string): Promise<ReadonlyMap<string, string>> =>
+  new Map(
+    [...parseDisk(await shell(g, "reading permissions", ON_DISK, [tree]))].map(([name, { perm }]) => [name, perm]),
+  )
+
 export async function takeNotes(
   g: RewindGit,
   gitIdx: TempIndexGit,

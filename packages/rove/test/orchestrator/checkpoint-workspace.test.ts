@@ -100,6 +100,39 @@ describe("workspace-owned checkpoints", { timeout: DURABLE_WRITE_TIMEOUT_MS }, (
     await expect(orch.takeCheckpoint(borrowed.id)).rejects.toThrow(/^NOT_CHECKPOINTABLE:/)
   })
 
+  it("a computer that does not answer is named as the reason, not a missing workspace", async () => {
+    const task = await store.create({
+      repo: "ssh://bob@far:2222/home/bob/repo",
+      title: "far",
+      branch: "feature",
+      worktreePath: "/home/bob/wt",
+      status: "backlog",
+      kind: "task",
+      vendor: "claude",
+    })
+    const away = new Orchestrator({
+      store,
+      worktrees: Object.assign(new GitWorktreeManager(), { pathExists: async () => false }),
+    })
+    await expect(away.listCheckpoints(task.id)).rejects.toThrow(
+      /^CHECKPOINT_REFUSED: nothing was changed: ssh:\/\/bob@far.* did not answer/,
+    )
+    away.dispose()
+  })
+
+  it("a rewind that was killed is put back when Rove starts again", async () => {
+    const task = await row("cut off")
+    await orch.takeCheckpoint(task.id)
+    const dir = path.join(git(wt, "rev-parse", "--absolute-git-dir").trim(), "rove-rewind-999999999-0-x-y")
+    fs.mkdirSync(path.join(dir, "out"), { recursive: true })
+    fs.renameSync(path.join(wt, "a.txt"), path.join(dir, "out/a.txt"))
+    const from = git(wt, "rev-parse", "HEAD:a.txt").trim()
+    fs.writeFileSync(path.join(dir, "moves"), JSON.stringify({ files: [{ path: "a.txt", from, to: "" }], dirs: [] }))
+    await orch.settleRewinds()
+    expect(fs.readFileSync(path.join(wt, "a.txt"), "utf8")).toBe("a0\n")
+    expect(fs.existsSync(dir)).toBe(false)
+  })
+
   it("a sharer whose owner is not a managed task is not checkpointable", async () => {
     const owner = await store.create({
       repo,

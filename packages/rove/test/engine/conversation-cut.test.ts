@@ -55,8 +55,53 @@ test("Claude: the copy stops before the message, under its own id, and the origi
   expect(copy).not.toContain(`"sessionId":"${SID}"`)
   expect(readFileSync(file, "utf8")).toBe(raw)
 
+  const kept = async (after: string) => String((await cutter.find(SID, "u2b", after))?.keep)
+  expect(said(parseClaude(await kept("u2"), SID)).slice(-2)).toEqual(["second", "done two"])
+  expect(said(parseClaude(await kept("u1"), SID))).toHaveLength(2)
+
   expect((await cutter.find(SID, "u1"))?.keep).toBeNull()
   expect(await cutter.find(SID, "gone")).toBeNull()
+})
+
+test("Claude: an id of another length is refused, so no copy is ever written over its neighbours", async () => {
+  const raw = jsonl([{ ...claude("u1", null, "user", "first", 1), sessionId: "short" }])
+  writeFileSync(join(dir, "short.jsonl"), raw)
+  const cutter = claudeCutter(async (id) => join(dir, `${id}.jsonl`))
+  await expect(cutter.save("short", Buffer.from(raw))).rejects.toThrow(/not one Rove can copy/)
+  expect(readdirSync(dir)).toEqual(["short.jsonl"])
+})
+
+test("a copy for another folder names that folder everywhere except inside what the engine signed", async () => {
+  const file = join(dir, `${SID}.jsonl`)
+  const thought = { type: "thinking", thinking: "look in /wt/old/a.ts", signature: "s1g" }
+  const call = { type: "tool_use", input: { signature: "f(x)", file: "/wt/old/a.ts" } }
+  const sealed = { type: "reasoning", summary: ["/wt/old/a.ts"], encrypted_content: "/wt/old" }
+  writeFileSync(
+    file,
+    jsonl([
+      {
+        ...claude("a1", null, "assistant", "", 1),
+        cwd: "/wt/old",
+        message: { role: "assistant", content: [thought, call] },
+      },
+      { type: "compacted", payload: { history: [{ type: "message", text: "in /wt/old/sub, not /wt/older" }, sealed] } },
+      { type: "backups", files: { "/wt/old/a.ts": 1 } },
+    ]),
+  )
+  const cutter = claudeCutter(async (id) => join(dir, `${id}.jsonl`))
+  const folder = { cwd: "/wt/new", from: ["/wt/old"], to: "/wt/new" }
+  mkdirSync(join(dir, "p"))
+  const inner = claudeCutter(async () => join(dir, "p", `${SID}.jsonl`))
+  writeFileSync(join(dir, "p", `${SID}.jsonl`), "")
+  const id = await inner.save(SID, (await cutter.whole(SID)) as Buffer, folder)
+  const copy = readFileSync(join(dir, "-wt-new", `${id}.jsonl`), "utf8")
+    .trim()
+    .split("\n")
+  expect(copy.map((line) => JSON.parse(line))).toMatchObject([
+    { cwd: "/wt/new", message: { content: [thought, { input: { signature: "f(x)", file: "/wt/new/a.ts" } }] } },
+    { payload: { history: [{ text: "in /wt/new/sub, not /wt/older" }, sealed] } },
+    { files: { "/wt/new/a.ts": 1 } },
+  ])
 })
 
 test("Codex: the copy holds whole turns only, and a message sent into a running turn has no place to cut", async () => {

@@ -1,4 +1,5 @@
 import { ingestAgentTurnsBestEffort } from "../../activity/agent-turns-ingest.ts"
+import { tabKey } from "../../activity/open-turns.ts"
 import type { EngineActivityKind } from "../../contracts/contracts.ts"
 import { logDaemonError } from "../../infra/crash-log.ts"
 import { chooseEngine, routineQueue } from "../../quota/engine-fallback.ts"
@@ -287,7 +288,10 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
       )
       if (!snapshotsItself && ctx.orch.canCheckpoint(taskId)) {
         ctx.checkpoints.schedule(ctx.orch.checkpointScope(taskId).ownerId, () =>
-          ctx.orch.takeCheckpoint(taskId, tabId ? { tabId } : undefined),
+          ctx.orch.takeCheckpoint(
+            taskId,
+            tabId ? { tabId, who: tabKey(taskId, tabId), kind: "end", now: new Date(at) } : undefined,
+          ),
         )
       }
     }

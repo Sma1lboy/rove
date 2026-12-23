@@ -58,6 +58,7 @@ export function sharedChildRow(parent: Task, workspace: string, fields: ChildRow
     status: "backlog",
     kind: parent.kind === "task" ? "task" : "dir",
     ...(isUngrouped(parent) ? { noProject: true } : {}),
+    ...(parent.workspace?.backend === "remote" ? { workspace: parent.workspace } : {}),
     title: fields.title,
     vendor: fields.vendor,
     ...(command ? { command } : {}),

@@ -38,15 +38,15 @@ export async function treeChanges(g: RewindGit, from: string, to: string): Promi
   return changes
 }
 
-type Toucher = "mine" | "mixed" | "hand" | "other"
+export type Toucher = "mine" | "mixed" | "hand" | "other"
 
-function toucherOf(by: readonly string[] | undefined, req: RewindRequest): Toucher {
+export function toucherOf(by: readonly string[] | undefined, req: RewindRequest): Toucher {
   if (!by) return req.shared ? "other" : "mixed"
   if (by.length === 0) return "hand"
   return by.every((who) => who === req.who) ? "mine" : "other"
 }
 
-function combine(a: Toucher | undefined, b: Toucher): Toucher {
+export function combine(a: Toucher | undefined, b: Toucher): Toucher {
   if (!a || a === b) return b
   return a === "other" || b === "other" ? "other" : "mixed"
 }
@@ -115,13 +115,15 @@ function under(listed: readonly string[], same: (name: string) => string) {
   }
 }
 
-async function sameName(g: RewindGit): Promise<(name: string) => string> {
+export async function sameName(g: RewindGit): Promise<(name: string) => string> {
   const blind = (await readOr(g, ["config", "--type=bool", "core.ignorecase"])).trim() === "true"
   return blind ? oneCase : (name) => name
 }
 
-const reposIn = async (g: RewindGit, tree: string): Promise<string[]> =>
-  (await treeEntries(g, tree)).filter((entry) => entry.mode === GITLINK).map((entry) => entry.path)
+const reposIn = async (g: RewindGit, tree: string): Promise<string[]> => [...(await linksIn(g, tree)).keys()]
+
+const linksIn = async (g: RewindGit, tree: string): Promise<Map<string, string>> =>
+  new Map((await treeEntries(g, tree)).filter(({ mode }) => mode === GITLINK).map(({ path, sha }) => [path, sha]))
 
 async function hiddenNow(g: RewindGit, now: Snapshot, gone: readonly string[]): Promise<Set<string>> {
   if (gone.length === 0) return new Set()
@@ -222,7 +224,7 @@ export async function drawPlan(
   const paths = (pick: (change: TreeChange) => boolean) => changes.filter(pick).map((change) => change.path)
   const since = after ?? target
   const created = paths((change) => change.from === null)
-  const [seen, pulled, inTheWay, before, missing, staged, counts, history] = await Promise.all([
+  const [seen, pulled, inTheWay, before, missing, staged, counts, history, linksThen, linksNow] = await Promise.all([
     whole ? new Map<string, Toucher>() : touchers(g, [since, ...all.filter((c) => c.n > since.n)], now.tree, req),
     whole ? new Map<string, string | null>() : pulledIn(g, since, now.head),
     hiddenNow(
@@ -240,9 +242,16 @@ export async function drawPlan(
     onlyStaged(g, now, notes),
     lineCounts(g, target.tree, now.tree),
     commitsSince(g, target),
+    linksIn(g, target.tree),
+    linksIn(g, now.tree),
   ])
+  const relinked = [...new Set([...linksThen.keys(), ...linksNow.keys()])].filter(
+    (link) => linksThen.get(link) !== linksNow.get(link),
+  )
+  const listed = relinked.some((link) => linksThen.has(link) !== linksNow.has(link))
   const ownerOf = (change: TreeChange): RewindOwner => {
     if (inTheWay.has(change.path) || before.has(change.path)) return "ignored"
+    if (listed && change.path === ".gitmodules") return "ignored"
     if (missing.has(change.path)) return "missing"
     if (whole) return "mine"
     if (pulled.has(change.path) && pulled.get(change.path) === change.to) return "upstream"
@@ -263,5 +272,14 @@ export async function drawPlan(
       ...(added !== undefined && removed !== undefined ? { added, removed } : {}),
     }
   })
-  return { target, token: token.digest("hex").slice(0, 16), files, ...history, ...(notes ? {} : { old: true }) }
+  const cut = all.findLast((c) => c.kind === "undo" || c.kind === "rewind")
+  return {
+    target,
+    token: token.digest("hex").slice(0, 16),
+    files,
+    ...history,
+    ...(notes ? {} : { old: true }),
+    ...(relinked.length > 0 ? { repos: relinked } : {}),
+    ...(cut?.kind === "undo" ? { cut: cut.n } : {}),
+  }
 }

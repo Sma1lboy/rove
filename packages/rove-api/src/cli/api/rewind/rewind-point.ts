@@ -1,11 +1,12 @@
 import { readThread, threadKey, updateThread } from "@sma1lboy/rove-core/bots/chat-chain.ts"
 import { listBots } from "@sma1lboy/rove-core/bots/store.ts"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import type { ConversationCutter } from "@sma1lboy/rove-core/engine/history/conversation-cut.ts"
+import type { ConversationCutter, NewFolder } from "@sma1lboy/rove-core/engine/history/conversation-cut.ts"
 import { isGroupTab } from "@sma1lboy/rove-core/engine/session/group-tab.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { readDaemonTabs } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { EngineTab } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
+import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import type { RewindPlan } from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { hostedKeyFor } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
@@ -28,7 +29,23 @@ export type Part<T> = ({ readonly available: true } & T) | { readonly available:
 export interface RewindPoint {
   readonly at: number
   readonly prompt: string
-  readonly conversation: Part<{ readonly cut: () => Promise<string | null> }>
+  readonly conversation: Part<{ readonly cut: (folder?: NewFolder) => Promise<string | null> }>
+}
+
+const NEAR_MS = 120_000
+
+export async function sentAround({ history }: RewindTab, ...times: readonly (number | undefined)[]): Promise<number[]> {
+  if (!history) return []
+  const { reader, sessionId } = history
+  const typed = (m: Message) =>
+    m.role === "user" && (reader.cutter ? m.ref !== undefined : m.blocks.some((b) => b.type === "text"))
+  const all = (await reader.readHistory(sessionId)).filter(typed).map((m) => Date.parse(m.timestamp))
+  return all.filter((at) => times.some((time) => time !== undefined && Math.abs(at - time) <= NEAR_MS))
+}
+
+export type EndPoint = Omit<RewindPoint, "at"> & {
+  readonly at?: number
+  readonly turn?: { readonly from: number; readonly to: number }
 }
 
 export async function rewindTab(daemon: DaemonRpc, taskId: string, tabId: string): Promise<RewindTab> {
@@ -67,7 +84,7 @@ function gone(ref: string): ApiError {
   })
 }
 
-export async function rewindPoint(tab: RewindTab, ref: string): Promise<RewindPoint> {
+export async function rewindPoint(tab: RewindTab, ref: string, after?: string): Promise<RewindPoint> {
   if (ref.startsWith("@")) {
     const at = Number(ref.slice(1))
     if (!Number.isFinite(at)) throw gone(ref)
@@ -76,7 +93,7 @@ export async function rewindPoint(tab: RewindTab, ref: string): Promise<RewindPo
   if (!tab.history) throw gone(ref)
   const { reader, sessionId } = tab.history
   const cutter: ConversationCutter | undefined = await reader.cutter?.()
-  const found = await cutter?.find(sessionId, ref)
+  const found = await cutter?.find(sessionId, ref, after)
   if (!cutter || !found) throw gone(ref)
   const { at, prompt, keep } = found
   const bot = botOf(tab.task)
@@ -84,8 +101,28 @@ export async function rewindPoint(tab: RewindTab, ref: string): Promise<RewindPo
   const joined = chain && chain.length > 1 ? chain.at(-1)?.at : undefined
   if (joined !== undefined && (!keep || at < joined))
     return { at, prompt, conversation: { available: false, reason: "EARLIER_ENGINE" } }
-  const cut = async () => (keep ? await cutter.save(sessionId, keep) : null)
+  const cut = async (folder?: NewFolder) => (keep ? await cutter.save(sessionId, keep, folder) : null)
   return { at, prompt, conversation: { available: true, cut } }
+}
+
+export async function pointAfter(tab: RewindTab, ref: string): Promise<EndPoint> {
+  if (!tab.history) throw gone(ref)
+  const { reader, sessionId } = tab.history
+  const cutter: ConversationCutter | undefined = await reader.cutter?.()
+  const messages = await reader.readHistory(sessionId)
+  const i = messages.findIndex((message) => message.ref === ref)
+  if (!cutter || i < 0) throw gone(ref)
+  const from = Date.parse(messages[i]?.timestamp ?? "")
+  const turn = { from, to: from }
+  for (const { ref: next, role, timestamp } of messages.slice(i + 1)) {
+    if (next && (await cutter.find(sessionId, next)))
+      return { ...(await rewindPoint(tab, next, ref)), turn, prompt: "" }
+    if (role !== "system") turn.to = Math.max(turn.to, Date.parse(timestamp))
+  }
+  const whole = await cutter.whole(sessionId)
+  if (!whole) throw gone(ref)
+  const cut = (folder?: NewFolder) => cutter.save(sessionId, whole, folder)
+  return { turn, prompt: "", conversation: { available: true, cut } }
 }
 
 export const codeOf = (err: unknown): string =>
@@ -94,7 +131,7 @@ export const codeOf = (err: unknown): string =>
 export async function filePlan(
   daemon: DaemonRpc,
   tab: RewindTab,
-  where: { readonly before: number } | { readonly to: number; readonly undo: true },
+  where: { readonly before: number; readonly sent: readonly number[] } | { readonly to: number; readonly undo: true },
   includeHand: boolean,
 ): Promise<Part<{ readonly plan: RewindPlan }>> {
   try {

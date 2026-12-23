@@ -144,6 +144,7 @@ export const VERB_LOADERS: Readonly<Record<string, VerbLoader>> = {
     "adopt",
   ]),
   ...groupLoaders(() => import("../rewind/verbs-rewind.ts").then((m) => m.REWIND_VERBS), ["rewind", "rewind-preview"]),
+  "fork-from": () => import("../rewind/fork-from.ts").then((m) => m.FORK_FROM_VERB),
   "worktree-usage": () => import("../handlers/worktree/handlers-worktree-usage.ts").then((m) => m.WORKTREE_USAGE_VERB),
   "worktree-reclaim": () =>
     import("../handlers/worktree/handlers-worktree-reclaim.ts").then((m) => m.WORKTREE_RECLAIM_VERB),

@@ -205,7 +205,7 @@ describe.each(hosts)("what is not the session's stays on %s", (_where, exec) => 
     const { rewind } = await import("@sma1lboy/rove-core/orchestrator/worktree/rewind/rewind.ts")
     const going = rewind(f.deps(), breaking, f.wt, TASK, { to: n, who: ME, running: [] })
     if (!exec.isRemote) return void (await going)
-    await expect(going).rejects.toThrow(/nothing was changed/)
+    await expect(going).rejects.toThrow(/every file was put back/)
     expect(["a.txt", "dir/new.txt", "dir/old.txt"].map(f.read)).toEqual(["agent\n", "agent\n", "<gone>"])
   })
 

@@ -13,6 +13,7 @@ import { useSelector, useStore } from "../store.ts"
 import { draftKey } from "../terminal/composer/term-drafts.ts"
 import { toast } from "../ui.ts"
 import * as s from "../ui/chat/transcript.ts"
+import { useForks } from "./rewind/use-forks.ts"
 import { BEFORE_ALL, useRewinds } from "./rewind/use-rewinds.tsx"
 import { CODEX_SHOW, useEngineTab } from "./screen-chat.ts"
 import { EMPTY, dayBreak, visibleEntries } from "./transcript-data.ts"
@@ -220,14 +221,16 @@ export function TranscriptView({
   }, [flash])
 
   const day = isBot(task)
+  const ownTab = session ? undefined : (tab ?? engineTab)
   const { rewind, rows: rewound } = useRewinds({
     model,
     taskId: task.id,
-    tabId: session ? undefined : (tab ?? engineTab),
+    tabId: ownTab,
     entries: settled,
     refresh,
   })
-  const acts = useEntryActs({ draft, remembers: day, failed, declined, rewind })
+  const { fork, points } = useForks({ model, taskId: task.id, tabId: rewind && ownTab, entries: settled, live })
+  const acts = useEntryActs({ draft, remembers: day, failed, declined, rewind, fork })
   const historyOutlivesScreenRepaints = useMemo(() => {
     const lastUser = settled.map((entry) => entry.role).lastIndexOf("user")
     return settled.map((entry, i) => (
@@ -249,6 +252,7 @@ export function TranscriptView({
           flash={flash === entry.index}
           locale={locale}
           acts={acts}
+          forkAt={points.get(entry.index)}
         />
         {rewound.get(entry.index)}
       </CardOpen.Provider>
@@ -269,6 +273,7 @@ export function TranscriptView({
     flash,
     locale,
     acts,
+    points,
     rewound,
     day,
   ])

@@ -1,6 +1,6 @@
 # Checkpoints
 
-When an engine turn starts and when it ends, Rove saves a checkpoint ref if files in the managed worktree changed (`refs/rove/checkpoints/<task>/<n>`, keeping the newest 200 and every undo point). Checkpoints capture tracked edits and untracked files (not gitignored files, submodules, or directory sessions) without moving your branch or `HEAD`.
+When an engine turn starts and when it ends, Rove saves a checkpoint ref for the managed worktree (`refs/rove/checkpoints/<task>/<n>`, keeping the newest 400 and every undo point). Checkpoints capture tracked edits and untracked files (not gitignored files, submodules, or directory sessions) without moving your branch or `HEAD`.
 
 ![Each file-changing engine turn saves a checkpoint ref without moving HEAD, and rewind snapshots current files as undo before restoring an earlier checkpoint](assets/sessions/worktree-checkpoints.svg)
 
@@ -33,13 +33,36 @@ rove api rewind --task-id ID --tab tab-1 --undo REWIND_ID
 
 Files come back byte for byte, with their line endings, encoding and permissions, whatever Git attributes or filters say. Git LFS files come from the copies already on that computer; one whose content is not there is kept and listed as `missing`, and nothing is downloaded. Only a file's content, mode and place are restored: a change to nothing but line endings or permissions does not count as a change, as in `git status`.
 
-Nothing is overwritten in place. Rove moves the current file into a private folder, puts the other version where nothing stands, and checks everything it moved before it deletes a copy. If someone changes one of these files at that moment, everything goes back and the rewind is refused. A copy a program was still writing is kept, and its path is reported as `aside`. If Rove is killed half way, the next snapshot or rewind of that folder tidies up, and Undo still works. A file that cannot return to its place yet stays in the private folder, is reported, and is tried again next time. The private folder is in the Git directory, or `.rove-rewind-*` in the worktree when that is on another disk.
+Nothing is overwritten in place. Rove moves the current file into a private folder, puts the other version where nothing stands, and checks everything it moved before it deletes a copy. If someone changes one of these files at that moment, everything goes back and the rewind is refused. A copy a program was still writing is kept, and its path is reported as `aside`. If Rove is killed or the connection to an SSH project drops half way, either every file has gone back or every file is put back, staged versions included: when Rove starts again, or at the next snapshot, preview or rewind of that folder. The same `rewind` asked again says which: `already: true` when the files had gone back, otherwise it starts over. What someone wrote after the break is never overwritten; the preview then names the checkpoint that holds the earlier version (`cut`). A file that cannot return to its place yet stays in the private folder, is reported, and is tried again next time. The private folder is in the Git directory, or `.rove-rewind-*` in the worktree when that is on another disk.
+
+Permissions of a folder this session changed go back when a file in it goes back.
+
+Submodules and nested repositories stay exactly as they are, with their staged entry; the preview names the ones that changed (`repos`). `.gitmodules` stays too when a submodule was added or removed since. In a fork, submodules start empty, as in any new worktree.
+
+A session whose files are on another computer while its engine runs here has no snapshots, so only its conversation goes back.
 
 Files that were already there when the message was sent stay, even when Git only sees them now: ignored files, and files of nested repositories. Snapshots taken by an older Rove do not record those, so every file created since stays.
 
+## Fork from a message
+
+Press **Fork from here** on a message you sent, or on the last reply of a finished turn, to try another direction without touching the session you are in.
+
+- On **your message**, the new session holds everything before it, and the message waits in its message box.
+- On **a reply**, the new session holds everything up to and including that reply, and the files from when that turn ended. What you edited by hand after it is not in there.
+- **Files:** the new session gets its own worktree and branch, starting at the commit and with the uncommitted files from that moment, byte for byte, with their permissions and what was staged. A Git LFS file whose content is not on that computer arrives as its pointer. Files git ignores, such as `node_modules`, and repositories nested in the worktree are not copied. If no snapshot is left from then, it gets the files as they are now, and says so.
+- **Shared folder:** a session in your main checkout, a plain folder or several repositories has no snapshots, so the new session works in the same folder. A bot's fork is an ordinary session in the bot's folder. A session in the main checkout of an SSH project cannot be forked.
+- **Conversation:** Claude and Codex. With another engine the new session starts with an empty conversation.
+
+The original session keeps running and is not changed.
+
+```bash
+rove api fork-from --task-id ID --tab tab-1 --message REF            # stop before the message
+rove api fork-from --task-id ID --tab tab-1 --message REF --through  # keep it and its answer
+```
+
 ## Limits and direct access
 
-Rove refuses to checkpoint or rewind (`CHECKPOINT_REFUSED`) when the directory isn't the root of its git work tree, when a rebase, `git am`, merge, cherry-pick, revert or bisect is in progress, or when the index has unresolved conflicts. A nested repository without a commit is left out of the checkpoint and named in `uncaptured`. An automatic turn checkpoint is skipped and logged to `daemon.log`.
+Rove refuses to checkpoint or rewind (`CHECKPOINT_REFUSED`) when the directory isn't the root of its git work tree, when a rebase, `git am`, merge, cherry-pick, revert or bisect is in progress, or when the index has unresolved conflicts. A nested repository without a commit is left out of the checkpoint and named in `uncaptured`. It also refuses while the other computer is still moving files of a rewind that lost its connection; try again in a moment. An automatic turn checkpoint is skipped and logged to `daemon.log`.
 
 In the web Diff panel, the **This turn** scope shows one turn from these checkpoints: the work since the newest checkpoint while the engine is still editing, otherwise the last turn on its own. A `git pull` or rebase from an earlier turn stays out of it. **Pick a turn…** in the same menu shows any earlier turn. Before the first checkpoint it says there is none yet.
 

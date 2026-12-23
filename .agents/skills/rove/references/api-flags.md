@@ -331,6 +331,7 @@ delete            --task-id --task-ids <a,b,c> --group --cascade --force --delet
 archive           --task-id --task-ids <a,b,c> --group --force --dry-run
                   --promote-children
 unarchive         --task-id --task-ids <a,b,c> --group --only <ID,ID> --adopt <ID,ID>
+fork-from         --task-id(REQ) --tab(REQ) --message(REQ) --through
 github-login      --cancel
 github-logout     (none)
 github-sync       --to(REQ)

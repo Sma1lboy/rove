@@ -23,6 +23,7 @@ export interface CreateTaskInput {
   readonly profile?: string
   readonly workspace?: TaskWorkspace
   readonly forkFrom?: TaskId
+  readonly forkAt?: number
   readonly groupId?: string
   readonly dispatcher?: TaskDispatcher
   readonly worktreeOnly?: boolean

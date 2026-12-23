@@ -103,6 +103,13 @@ test("an unchanged tree is skipped, and any change takes the next number", async
   put("a.txt", "a0\n")
   const third = await mgr().takeCheckpoint(wt, TASK)
   expect(third.created && third.checkpoint.n).toBe(3)
+  expect(third.checkpoint.kind).toBeUndefined()
+
+  put("new.txt", "new\n")
+  await mgr().takeCheckpoint(wt, TASK)
+  git(wt, "add", "-A")
+  const staged = await mgr().takeCheckpoint(wt, TASK)
+  expect(staged).toMatchObject({ created: true, checkpoint: { n: 5, kind: "end" } })
 })
 
 test("rewind makes the tree equal the target — deleting later files, restoring deleted ones — without moving HEAD", async () => {

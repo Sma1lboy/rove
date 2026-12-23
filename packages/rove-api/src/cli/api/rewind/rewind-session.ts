@@ -4,6 +4,7 @@ import { listHostedSessionsOrNull } from "@sma1lboy/rove-core/engine/session/hos
 import { signal, treeOf } from "@sma1lboy/rove-core/engine/session/process-tree.ts"
 import { applyTabOps, fieldsBack, readDaemonTabs } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { EngineTab, Rewind } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
+import { connectOrStartDaemon } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
 import { tabKey } from "@sma1lboy/rove-daemon/daemon/activity/open-turns.ts"
 import type {
   CheckpointRecord,
@@ -20,6 +21,7 @@ const KEPT_REWINDS = 10
 const LABEL_CHARS = 120
 const MARK_EVERY_MS = 20_000
 const FILES_UNTOUCHED = /^(CHECKPOINT_|PLAN_CHANGED|NO_CHECKPOINT|TASK_BUSY)/
+const DAEMON_GONE = /daemon connection (closed|is not open)|ECONNREFUSED|ECONNRESET|EPIPE|connect ENOENT/
 const MOVED = ["sessionId", "spawned", "forkFrom", "initialPrompt", "rewinds"] as const
 
 export interface FileMove {
@@ -42,6 +44,49 @@ export interface Moved {
 }
 
 const why = (err: unknown): string => (err instanceof Error ? err.message : String(err))
+
+const READS = new Set([
+  "debug.inspect",
+  "gateway.sessionEnv",
+  "tabs.get",
+  "task.checkpointList",
+  "task.get",
+  "task.list",
+])
+
+function sameWhenRepeated(name: string, payload: unknown): boolean {
+  const { ops, ask, source } = (payload ?? {}) as { ops?: { op: string }[]; ask?: string; source?: string }
+  if (name === "tabs.apply") return ops?.every(({ op }) => op === "patch" || op === "seed") === true
+  if (name === "task.rewind") return ask !== undefined
+  if (name === "engine.reportEvent") return source === "stop"
+  return READS.has(name)
+}
+
+function askingAgain(daemon: DaemonRpc): DaemonRpc {
+  return {
+    subscribe: (opts) => daemon.subscribe(opts),
+    onChannel: (channel, handler) => daemon.onChannel(channel, handler),
+    async request<T>(...asked: Parameters<DaemonRpc["request"]>): Promise<T> {
+      const ask = () => daemon.request<T>(...asked)
+      const lost = (err: unknown) => {
+        if (!DAEMON_GONE.test(why(err)) || !sameWhenRepeated(asked[0], asked[1])) throw err
+      }
+      try {
+        return await ask()
+      } catch (err) {
+        lost(err)
+      }
+      try {
+        return await ask()
+      } catch (err) {
+        lost(err)
+      }
+      const started = await connectOrStartDaemon()
+      started.close()
+      return ask()
+    },
+  }
+}
 
 export async function tabState(daemon: DaemonRpc, { task, tabId }: RewindTab): Promise<string | undefined> {
   return (await readActivityRegistry(daemon))?.tabs[task.id]?.[tabId]?.state
@@ -81,14 +126,17 @@ async function closeEngine(daemon: DaemonRpc, tab: RewindTab): Promise<void> {
   } finally {
     host.close()
   }
-  const ended = busy ? { kind: "turn-interrupted" } : { source: "stop" }
-  await daemon.request("engine.reportEvent", { ...ended, taskId: tab.task.id, tabId: tab.tabId }).catch(() => {})
+  const report = (what: object) =>
+    daemon.request("engine.reportEvent", { ...what, taskId: tab.task.id, tabId: tab.tabId })
+  const stopped = () => report({ source: "stop" }).then(() => {})
+  await (busy ? report({ kind: "turn-interrupted" }).catch(stopped) : stopped()).catch(() => {})
 }
 
 const patchTab = (daemon: DaemonRpc, tab: RewindTab, set: Record<string, unknown>, unset: readonly string[]) =>
   applyTabOps(daemon, tab.task.id, [{ op: "patch", id: tab.tabId, set, unset }])
 
-export async function moveSession(ctx: VerbContext, daemon: DaemonRpc, tab: RewindTab, move: Move): Promise<Moved> {
+export async function moveSession(ctx: VerbContext, client: DaemonRpc, tab: RewindTab, move: Move): Promise<Moved> {
+  const daemon = askingAgain(client)
   const reopens = move.session !== undefined || isBusy(await tabState(daemon, tab))
   if (!reopens) return relocate(ctx, daemon, tab, move, false)
   const mark = async () => void (await patchTab(daemon, tab, { reopening: Date.now() }, []))
@@ -136,7 +184,7 @@ async function relocate(
 ): Promise<Moved> {
   const { task, tabId, worktree } = tab
   const files = (payload: object) =>
-    daemon.request<RewindResult>("task.rewind", { taskId: task.id, tabId, force: true, ...payload })
+    daemon.request<RewindResult>("task.rewind", { taskId: task.id, tabId, force: true, ask: randomUUID(), ...payload })
   const patch = (set: Record<string, unknown>, unset: readonly string[]) => patchTab(daemon, tab, set, unset)
   const revive = () =>
     ctx.runtime.reviveTab(daemon, promptTargetOf(task, { worktreePath: worktree }), tabId, worktree, {
