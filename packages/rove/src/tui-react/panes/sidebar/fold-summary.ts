@@ -1,3 +1,4 @@
+import { dotLook } from "@sma1lboy/rove-core/lib/pure/display/status-dots.ts"
 import {
   type RowStatus,
   type RowStatusKind,
@@ -41,4 +42,17 @@ export function useMostUrgentStatus(taskIds: readonly string[], enabled: boolean
       ...(autoResumes === "1" ? { autoResumes: true } : {}),
     }
   }, [key])
+}
+
+export function useNeedsYou(enabled: boolean): ReadonlySet<string> {
+  const read = (): string =>
+    enabled
+      ? Object.entries(rowStatusCell.get())
+          .filter(([, status]) => ["waiting", "error"].includes(dotLook(status.task)))
+          .map(([id]) => id)
+          .sort()
+          .join("|")
+      : ""
+  const key = useSyncExternalStore(enabled ? rowStatusCell.subscribe : NO_SUBSCRIBE, read, read)
+  return useMemo(() => new Set(key.split("|")), [key])
 }

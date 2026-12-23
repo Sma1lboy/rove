@@ -17,7 +17,7 @@ Hover a workspace name and click **Group and sort**. The choice applies to that 
 
 Rows drag only in **Manual** sort. The new order shows in every client.
 
-A collapsed group still lists its sessions that are not idle, and a pinned session while one of its children is open or not idle. Turn that off with **Collapsed groups show active sessions** in the same settings.
+A collapsed group still lists the open session and the sessions that are not idle. A listed child session keeps its parent above it, so you can see whose it is. Turn that off with **Collapsed groups show active sessions** in the same settings.
 
 ## Work on several sessions at once
 

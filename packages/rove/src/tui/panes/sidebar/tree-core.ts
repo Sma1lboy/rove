@@ -84,6 +84,7 @@ export interface TreeInput extends SidebarGroupInput {
 
 export interface TreeRowsInput {
   readonly collapsedProjects?: ReadonlySet<string>
+  readonly needsYou?: ReadonlySet<string>
   readonly groups: readonly SidebarGroup[]
   readonly collapsedTasks?: ReadonlySet<string>
   readonly openedTasks?: ReadonlySet<string>
@@ -160,8 +161,14 @@ export function buildRowsFromGroups(input: TreeRowsInput): TreeRow[] {
       depth: 0,
       ...(group.connector ? { connector: group.connector } : {}),
     })
-    if (input.collapsedProjects?.has(group.key)) continue
-    for (const task of top) pushTask(rows, task, 0, ctx)
+    const under: TreeRow[] = []
+    for (const task of top) pushTask(under, task, 0, ctx)
+    const waits = (id: string) => input.needsYou?.has(id) === true
+    rows.push(
+      ...(input.collapsedProjects?.has(group.key)
+        ? under.filter((row) => row.kind === "worktree" && [row.id, ...(row.fold?.descendantIds ?? [])].some(waits))
+        : under),
+    )
   }
   return rows
 }

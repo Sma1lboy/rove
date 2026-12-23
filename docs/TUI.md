@@ -12,6 +12,8 @@ Click any pane or row to focus it. Press `F4` to cycle focus, `ctrl+a` `h`/`l` t
 - **Workspace menu:** right-click a workspace header for **New session**, **Field notes** (`↑`/`↓` browse, `d` retire), **Move to top / up / down**, and **Remove workspace**. Right-click **Scratch** for **New session (no folder)** or **New shell**.
 - **Tab menu:** right-click a workspace tab for **Rename tab**, **Close tab**, **Copy tab address**, **Copy session ID**, and **Close other tabs**.
 - **Sidebar width & fold:** drag the sidebar's right edge to resize (double-click to reset). Folded workspaces show their initial letter plus one numbered cell per tab (`ctrl+1`…`9`).
+- **Collapsed workspaces:** click a workspace header to collapse it. Sessions waiting for your answer and sessions that hit an error stay listed, under their parent session.
+- **Archived sessions:** `ctrl+a` `/` finds them by title. Opening one shows its conversation; press `enter` there to unarchive it.
 - **Files pane:** hidden by default. Toggle with `ctrl+a` `z` or the top-right **Files** button.
 
 With no sessions yet, the workspace shows a welcome panel checking installed engines and sign-ins (same check as `rove doctor`).
