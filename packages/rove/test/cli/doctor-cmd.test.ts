@@ -130,7 +130,7 @@ describe("runDoctorSubcommand", () => {
     expect(output()).toContain("build: unknown — this host predates the version check")
   })
 
-  it("flags a pty host serving an older build than the CLI, and points at reset", async () => {
+  it("flags a pty host serving an older build than the CLI, and points at the handoff", async () => {
     mocks.request.mockImplementation(async (name: string) => {
       if (name === "daemon.status") return { daemonPid: 42, roveVersion: CURRENT_VERSION }
       if (name === "pty.list") return { sessions: [], version: "0.0.1-ancient" }
@@ -140,7 +140,7 @@ describe("runDoctorSubcommand", () => {
     await runDoctorSubcommand([])
 
     expect(output()).toContain(`⚠ stale build: pty host is v0.0.1-ancient, you launched v${CURRENT_VERSION}`)
-    expect(output()).toContain("reset")
+    expect(output()).toContain("pty-host handoff")
   })
 
   it("prints the whole terminal section, multiplexer and kitty probe included", async () => {

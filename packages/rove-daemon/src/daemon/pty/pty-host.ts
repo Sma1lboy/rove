@@ -384,7 +384,7 @@ export class PtyHost {
       if (typeof candidate === "string") throw handoffError(HANDOFF_UNSUPPORTED, candidate)
       candidates.push(candidate)
     }
-    return candidates
+    return candidates.sort((a, b) => a.fd - b.fd)
   }
 
   endWarmSpare(): Promise<void> {

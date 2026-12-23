@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process"
+import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import { updaterShell, updaterShellFailureHint } from "@sma1lboy/rove-core/lib/node/process/updater-shell.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { DEFAULT_RELEASE_CHANNEL, RELEASE_CHANNELS, type ReleaseChannel } from "@sma1lboy/rove-core/release-channels.ts"
@@ -213,15 +214,18 @@ async function warnBreakingCrossings(target: string | undefined, channel: Releas
   )
 }
 
-const FOLLOW_UP_NOTE = [
-  "",
-  `${CLI_NAME}: installed. Two background processes are still running the old build:`,
-  `  daemon    → \`${CLI_NAME} daemon restart\` (safe; never touches live sessions)`,
-  `  pty host  → only \`${CLI_NAME} reset\` replaces it, and that ends every live`,
-  "              terminal and engine session — do it when you can afford to.",
-  `Run \`${CLI_NAME} doctor\` to see which of the two is actually stale.`,
-  "",
-].join("\n")
+function followUpNote(): string {
+  const vars = { cli: CLI_NAME }
+  return [
+    "",
+    t("update.followUp.title", vars),
+    `  daemon    → ${t("update.followUp.daemon", vars)}`,
+    `  pty host  → ${t("update.followUp.host", vars)}`,
+    `              ${t("update.followUp.hostRefused", vars)}`,
+    t("update.followUp.doctor", vars),
+    "",
+  ].join("\n")
+}
 
 export async function runUpdateSubcommand(args: readonly string[], deps?: Partial<RunDeps>): Promise<void> {
   const io: RunDeps = {
@@ -265,7 +269,7 @@ export async function runUpdateSubcommand(args: readonly string[], deps?: Partia
   }
   if (result.status === 0) {
     if (parsed.channel !== undefined && parsed.version === undefined) io.channel.remember(parsed.channel)
-    io.stdout.write(FOLLOW_UP_NOTE)
+    io.stdout.write(followUpNote())
   }
   io.exit(result.status ?? 1)
 }

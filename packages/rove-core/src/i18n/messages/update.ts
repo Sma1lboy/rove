@@ -27,6 +27,18 @@ export const en = {
     android: "Android app",
     other: "Other",
   },
+  followUp: {
+    title: "{cli}: installed. Two background processes are still running the old build:",
+    daemon: "`{cli} daemon restart` (safe; never touches live sessions)",
+    host: "`{cli} pty-host handoff` (moves every running session to the new build; if they cannot all be moved, it says so)",
+    hostRefused:
+      "If it refuses, nothing has changed and sessions keep running. Only `{cli} reset` replaces the host then, and that ends every live terminal and engine session.",
+    doctor: "Run `{cli} doctor` to see which of the two is actually stale.",
+  },
+  handoff: {
+    moved: "pty host handed {count} live session(s) to pid {pid}",
+    lost: "{count} session(s) did not survive the handoff: {list}",
+  },
   updateComplete: "Rove update complete. Relaunch Rove to use the new version.",
   updateFailed: "Rove update failed with exit code {code}. Check the output above, then run `rove update` to retry.",
   pressAnyKey: "Press any key to close this update window.",
@@ -116,6 +128,18 @@ export const zh: typeof en = {
     daemon: "后台服务",
     android: "Android 应用",
     other: "其他",
+  },
+  followUp: {
+    title: "{cli}：已安装。还有两个后台进程在运行旧版本：",
+    daemon: "`{cli} daemon restart`（安全，不影响正在运行的会话）",
+    host: "`{cli} pty-host handoff`（把正在运行的会话全部移到新版本；不能全部移过去时会说明）",
+    hostRefused:
+      "如果它拒绝执行，则什么都没有改变，会话照常运行。这时只有 `{cli} reset` 能替换 PTY host，但会结束所有正在运行的终端和引擎会话。",
+    doctor: "运行 `{cli} doctor` 可以查看哪一个仍是旧版本。",
+  },
+  handoff: {
+    moved: "PTY host 已把 {count} 个运行中的会话交给 pid {pid}",
+    lost: "{count} 个会话在交接后没有保住：{list}",
   },
   updateComplete: "Rove 更新完成。请重新启动 Rove 以使用新版本。",
   updateFailed: "Rove 更新失败，退出码为 {code}。请检查上方输出，再运行 `rove update` 重试。",

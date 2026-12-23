@@ -148,7 +148,7 @@ describe("runUpdateSubcommand", () => {
     }).catch(() => undefined)
 
     expect(out.join("")).toContain("daemon restart")
-    expect(out.join("")).toContain("pty host")
+    expect(out.join("")).toContain("pty-host handoff")
   })
 
   it("exits with the update script status", async () => {

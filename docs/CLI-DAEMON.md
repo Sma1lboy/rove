@@ -58,7 +58,7 @@ See [Troubleshooting](./TROUBLESHOOTING.md).
 rove pty-host handoff
 ```
 
-Replaces the running PTY host with a fresh one from the installed Rove (for example after an upgrade) **without ending any session**. Prints the new host's pid and the number of sessions moved. macOS and Linux only; on other platforms it exits `1` with `HANDOFF_UNSUPPORTED`. If the new host fails before taking over, the old one keeps running and the command exits `1` with `HANDOFF_FAILED`. Details: [Sessions](./SESSIONS.md#live-handoff).
+Replaces the running PTY host with a fresh one from the installed Rove (for example after an upgrade) **without ending any session**. Afterwards it checks each session on the new host and prints the new host's pid and the number still running; if any were lost, it names them and exits `1`. macOS and Linux only; on other platforms it exits `1` with `HANDOFF_UNSUPPORTED`. If the new host fails before taking over, the old one keeps running and the command exits `1` with `HANDOFF_FAILED`. A host from 0.9.345 or earlier that was itself started by a handoff may be unable to pass every session on; the command then moves none of them, and only `rove reset` replaces that host. Details: [Sessions](./SESSIONS.md#live-handoff).
 
 ## reset
 

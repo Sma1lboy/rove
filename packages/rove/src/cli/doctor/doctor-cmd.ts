@@ -33,6 +33,7 @@ import {
   daemonRestartFix,
   defaultFixRuntime,
   engineTabsManualFix,
+  handoffManualFix,
   humanOnlyFix,
   killOrphansManualFix,
   noEngineFix,
@@ -200,8 +201,9 @@ async function appendPtyHostDoctor(out: string[], fixes: DoctorFix[], ptySocket:
       out.push(`         → \`${CLI_NAME} reset\` replaces it (ends every live terminal and engine session)`)
     } else if (hostVersion !== CURRENT_VERSION) {
       out.push(`         ⚠ stale build: pty host is v${hostVersion}, you launched v${CURRENT_VERSION}`)
-      out.push(`         → \`${CLI_NAME} reset\` replaces it (ends every live terminal and engine session)`)
-      fixes.push(resetManualFix(CLI_NAME, "resetPtyStale"))
+      out.push(`         → ${t("update.followUp.host", { cli: CLI_NAME })}`)
+      out.push(`         ${t("update.followUp.hostRefused", { cli: CLI_NAME })}`)
+      fixes.push(handoffManualFix(CLI_NAME))
     } else out.push(`         build: v${hostVersion}`)
     const stats = inventory.stats
     if (stats && typeof stats.ringBytes === "number" && typeof stats.ringCapacityBytes === "number") {
