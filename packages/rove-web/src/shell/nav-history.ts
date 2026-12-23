@@ -1,5 +1,6 @@
 import { openGroup } from "../bots/bot-groups.ts"
 import { t } from "../i18n/index.ts"
+import { leaveField } from "../keys/esc-interrupt.ts"
 import { workspaceText } from "../keys/keymap-text.ts"
 import { everyRow, rowOf } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
@@ -158,6 +159,7 @@ export function go(model: AppModel, dir: -1 | 1): void {
     settingsAt.set(null)
     page.set(null)
     newSession.set(null)
+    leaveField()
     model.select(place.taskId, place.tabId)
   } else if (place.kind === "page") {
     settingsAt.set(null)

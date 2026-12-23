@@ -75,13 +75,28 @@ export function composerTakesFocus(owner: FocusOwner, scene: { overlay: boolean;
 const typedIn = (el: Element | null): boolean =>
   el?.tagName === "IFRAME" || focusOwner(el as HTMLElement | null) === "field"
 
-export function terminalMayFocus(el: Element | null = document.activeElement): boolean {
-  return !typedIn(el) || el?.getClientRects().length === 0
+const READ_TEXT = ":is([data-quote-to], .side-panel):active"
+
+export function selectingText(doc: Document = document): boolean {
+  if (doc.querySelector(READ_TEXT)) return true
+  const sel = doc.getSelection()
+  if (!sel || sel.isCollapsed || sel.rangeCount === 0) return false
+  if (sel.anchorNode?.parentElement?.closest("[inert], .is-leaving")) return false
+  return sel.getRangeAt(0).getClientRects().length > 0
+}
+
+export function terminalMayFocus(
+  el: Element | null = document.activeElement,
+  selecting: () => boolean = selectingText,
+): boolean {
+  if (typedIn(el)) return el?.getClientRects().length === 0
+  return !selecting()
 }
 
 export function leaveField(): void {
   const el = typeof document === "undefined" ? null : document.activeElement
   if (typedIn(el)) (el as HTMLElement).blur()
+  if (el) document.getSelection()?.removeAllRanges()
 }
 
 type CaretField = Pick<HTMLTextAreaElement, "value" | "selectionStart" | "selectionEnd" | "focus" | "setSelectionRange">

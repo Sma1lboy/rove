@@ -12,6 +12,7 @@ import {
   focusOwner,
   overlayOpen,
   registerChatInterrupt,
+  selectingText,
   typingGoesToComposer,
 } from "../../keys/esc-interrupt.ts"
 import { isTouch } from "../../keys/key-hints.ts"
@@ -123,7 +124,7 @@ export function TermComposer({
     const take = () => {
       if (composerTakesFocus(owner(), { overlay: overlayOpen(), touch: isTouch() })) focus()
     }
-    take()
+    if (!selectingText()) take()
     const offSelection = model.selection?.subscribe(() => {
       if (model.selection.get().taskId === taskId) take()
     })
