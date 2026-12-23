@@ -1,3 +1,4 @@
+import type { DiskText } from "rove-bridge/protocol"
 import { type Store, createStore } from "../store.ts"
 
 const PREFIX = "rove.web.textDraft "
@@ -6,12 +7,14 @@ const DONE = "rove.web.textDone "
 const DONE_KEPT_MS = 7 * 24 * 60 * 60 * 1000
 const WRITE_AFTER_MS = 1000
 const RETRY_MS = 5000
+const MOST_CHARS = 5 * 1024 * 1024
 
 export interface Draft {
   readonly text: string
   readonly base: string | null
   readonly held: boolean
   readonly sent?: string
+  readonly encoding?: DiskText["encoding"]
 }
 
 interface Slot {
@@ -137,10 +140,15 @@ export function textDrafts(
     clearTimeout(timer)
     for (const [key, draft] of mine) {
       try {
-        if (!storage) throw new Error("this browser keeps nothing")
+        if (!storage || draft.text.length > MOST_CHARS) throw new Error("this browser has no room for it")
         if (waiting.has(key) || readOwn(key)?.text !== draft.text) {
           const stored: Stored = { ...draft, at: Date.now(), over: overOf(key) }
-          write(key, JSON.stringify(stored))
+          try {
+            write(key, JSON.stringify(stored))
+          } catch (err) {
+            if (draft.sent === undefined) throw err
+            write(key, JSON.stringify({ ...stored, sent: undefined }))
+          }
         }
         failed(key, false)
       } catch {
@@ -167,7 +175,7 @@ export function textDrafts(
       const [slot, left] = newestElsewhere(key) ?? []
       if (!slot || !left) return undefined
       found.set(key, [...left.over.map(({ slot, at }) => ({ slot, at })), { slot, at: left.at }])
-      return { text: left.text, base: left.base, held: true, sent: left.sent }
+      return { text: left.text, base: left.base, held: true, sent: left.sent, encoding: left.encoding }
     },
     has: (key) => mine.has(key) || readOwn(key) !== undefined || newestElsewhere(key) !== undefined,
     set(key, draft) {
@@ -216,8 +224,8 @@ function readSlot(storage: DraftStorage | null, slot: string): Stored | undefine
   try {
     const draft = JSON.parse(storage?.getItem(slot) ?? "null") as Partial<Stored> | null
     if (typeof draft?.text !== "string") return undefined
-    const { text, base = null, held, sent, over = [] } = draft
-    return { text, base, held: held === true, sent, at: draft.at ?? text.length, over }
+    const { text, base = null, held, sent, encoding, over = [] } = draft
+    return { text, base, held: held === true, sent, encoding, at: draft.at ?? text.length, over }
   } catch {
     return undefined
   }

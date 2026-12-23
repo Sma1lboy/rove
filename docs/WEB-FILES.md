@@ -52,6 +52,9 @@ Open a text file and press **Edit** (on a phone, **More** > **Edit**). Code is c
 - A save replaces the file, so another hard link to it keeps the old text, and extended attributes (Finder tags on macOS) are lost. A program that holds the file open and goes on writing, such as a log, writes to the old copy.
 - A file outside the session can be edited too, if your account on that computer may write it.
 - Over the relay, only common languages are coloured, to keep the page small to download. Other files are edited as plain text.
-- Files over 4 MB, files that are not UTF-8 text, and files of an `ssh://` project cannot be edited here.
+- A file that is not UTF-8 asks for its encoding first (GBK, Big5, Shift JIS, EUC-KR, Windows-1252 or UTF-16) and is saved in it. It opens only when a save would leave the text you did not touch byte for byte the same. If you type a character the encoding lacks, nothing is written and the line at the top names it.
+- A text over 4 MB is saved three seconds after you stop typing. One over 5 million characters does not fit in the browser's own storage, so the line at the top says **Not stored yet** until it is saved.
+- A file over 1 million characters that keeps changing, such as a log, is read again every few seconds to once a minute: the larger the file or the slower the connection, the longer the wait.
+- Files over 50 MB and files of an `ssh://` project cannot be edited here. On another computer with an older Rove the limit is 4 MB, in UTF-8.
 
 People you [share a session with](SHARING.md) cannot list, search, open or change files.

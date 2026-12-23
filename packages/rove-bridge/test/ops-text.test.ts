@@ -33,6 +33,25 @@ test("a read-only file is saved, also by an older Rove that wants --force first"
   expect(asked).toHaveLength(2)
 })
 
+test("an older Rove still opens a file, and is not sent one it would save cut short or in UTF-8", async () => {
+  const asked: (readonly string[])[] = []
+  const api = {
+    verb: async (name: string, argv: readonly string[]) => {
+      asked.push(argv)
+      const unknown = argv.find((arg) => /^--(from|encoding|more|staged|offset)\b/.test(arg))?.split("=")[0]
+      if (unknown) throw new BridgeError("BAD_FLAG", `unknown flag ${unknown} for "${name}"`, { machine: "deck" })
+      return { path: "/w/a.ts", file: null }
+    },
+  } as unknown as BridgeApi
+  const ask = (op: string, args: object) => textOps[op]?.run({ taskId: "t1", path: "a.ts", ...args }, { api })
+  expect(await ask("files.text", { from: 0 })).toEqual({ path: "/w/a.ts", file: null })
+  expect(asked.at(-1)).toEqual(["--task-id=t1", "--path=a.ts"])
+  const tooOld = { code: "MACHINE_VERSION_SKEW" }
+  await expect(ask("files.text", { from: 0, encoding: "big5" })).rejects.toMatchObject(tooOld)
+  await expect(ask("files.save", { text: "x", more: true })).rejects.toMatchObject(tooOld)
+  await expect(ask("files.save", { text: "x", encoding: "big5" })).rejects.toMatchObject(tooOld)
+})
+
 test("a file is shown as it is on disk now, not as it was a moment ago", async () => {
   const worktreePath = mkdtempSync(join(tmpdir(), "rove-shown-"))
   const ops = createDiffOps({} as BridgeApi, async (id) => ({ id, worktreePath }) as SerializedTask)

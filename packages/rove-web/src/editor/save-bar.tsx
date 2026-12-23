@@ -12,11 +12,11 @@ export function SaveNote({ doc }: { doc: TextDoc }) {
   useLocale()
   const s = useStore(doc.state)
   const unstored = useStore(doc.unstored).has(doc.slot) && unsaved(s)
-  if (s.phase !== "ready" || (s.conflict && !s.error && !unstored)) return null
+  if (s.phase !== "ready" || (s.disk?.readOnly && !s.conflict) || (s.conflict && !s.error && !unstored)) return null
   const text = unstored
     ? t("editor.unstored")
     : s.error
-      ? t(s.conflict ? "editor.notSaved" : "editor.failed", { error: s.error })
+      ? t(s.conflict || s.refused ? "editor.notSaved" : "editor.failed", { error: s.error })
       : s.held
         ? t("editor.held")
         : unsaved(s)
