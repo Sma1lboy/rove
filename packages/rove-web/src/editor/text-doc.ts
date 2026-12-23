@@ -5,7 +5,7 @@ import { everyVisible } from "../lib/every-visible.ts"
 import { requestErrorText } from "../lib/request-error.ts"
 import { currentComputer } from "../machines/computers.ts"
 import { createStore, useStore } from "../store.ts"
-import { toast } from "../ui.ts"
+import { dismissToastsAbout, toast } from "../ui.ts"
 import { DRAFTS, type Drafts } from "./text-drafts.ts"
 
 export interface TextSource {
@@ -368,16 +368,21 @@ export function useTextDoc(source: TextSource, shown: boolean): { doc: TextDoc; 
       new TextDoc(
         source,
         DRAFTS,
-        () => toast(t("editor.left", { name: source.name }), "error"),
+        () => toast(t("editor.left", { name: source.name }), "error", undefined, undefined, source.key),
         () => toast(t("editor.locked", { name: source.name })),
       ),
     [source],
   )
+  const state = useStore(doc.state)
+  const back = shown && state.phase === "ready"
   useEffect(() => doc.open(), [doc])
   useEffect(() => {
     if (!shown) return
     void doc.refresh()
     return everyVisible(POLL_MS, () => void doc.refresh())
   }, [doc, shown])
-  return { doc, state: useStore(doc.state) }
+  useEffect(() => {
+    if (back) dismissToastsAbout(source.key)
+  }, [source, back])
+  return { doc, state }
 }

@@ -17,3 +17,42 @@ export const end = async (page: Page) => {
   await page.keyboard.press("ControlOrMeta+End")
 }
 export const has = (page: Page, text: string, ms?: number) => until(async () => (await words(page)).includes(text), ms)
+
+export const hand = (phone: boolean) => {
+  const files = async (page: Page) => {
+    if (await field(page).count()) return
+    if (!phone) return
+    await menu(page, "Files")
+    await field(page).waitFor()
+  }
+  const menu = async (page: Page, name: string) => {
+    await button(page, "More").click()
+    const at = page.getByRole("menuitemradio", { name, exact: true }).or(page.getByRole("menuitem", { name, exact: true })).filter({ visible: true }).first()
+    if (!(await until(() => at.isVisible(), 1500))) await page.getByText("Views", { exact: true }).filter({ visible: true }).last().click()
+    await at.click()
+  }
+  const mode = async (page: Page, name: string) => {
+    if (phone) return menu(page, name)
+    await panel(page).getByRole("button", { name, exact: true }).filter({ visible: true }).first().click()
+  }
+  const typeEnd = async (page: Page, text: string) => {
+    await editor(page).click({ position: { x: 60, y: 12 } })
+    await page.keyboard.press("ControlOrMeta+End")
+    await page.keyboard.type(text)
+  }
+  const quick = async (page: Page, typed: string) => {
+    if (phone) {
+      await files(page)
+      await button(page, "Open a file").click()
+    } else {
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+      await page.keyboard.press("Control+a")
+      await page.keyboard.press("g")
+    }
+    const input = page.locator('input[aria-label="Open a file"]')
+    await input.fill(typed)
+    await input.press("Enter")
+    await input.waitFor({ state: "detached" })
+  }
+  return { files, menu, mode, quick, typeEnd }
+}

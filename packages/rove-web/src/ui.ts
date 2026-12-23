@@ -64,6 +64,7 @@ export interface Toast {
   readonly text: string
   readonly tone: ToastTone
   readonly action?: ToastAction
+  readonly about?: string
   readonly leaving?: boolean
 }
 
@@ -374,7 +375,7 @@ function removeToastRecord(id: number): void {
   toasts.set(toasts.get().filter((t) => t.id !== id))
 }
 
-export function toast(text: string, tone: ToastTone = "info", action?: ToastAction, ms?: number): void {
+export function toast(text: string, tone: ToastTone = "info", action?: ToastAction, ms?: number, about?: string): void {
   const duplicate = toasts
     .get()
     .some(
@@ -382,13 +383,14 @@ export function toast(text: string, tone: ToastTone = "info", action?: ToastActi
         !item.leaving &&
         item.text === text &&
         item.tone === tone &&
+        item.about === about &&
         item.action?.taskId === action?.taskId &&
         item.action?.tabId === action?.tabId &&
         item.action?.of === action?.of,
     )
   if (duplicate) return
   const id = nextToast++
-  const item: Toast = { id, text, tone, ...(action ? { action } : {}) }
+  const item: Toast = { id, text, tone, ...(action ? { action } : {}), ...(about ? { about } : {}) }
   toasts.set([...toasts.get(), item])
   toastDriver?.push(item, ms ?? (action ? ACTION_TOAST_MS : TOAST_MS), removeToastRecord)
 }
@@ -403,6 +405,10 @@ export function dismissToast(id: number): void {
   if (!toasts.get().some((t) => t.id === id)) return
   removeToastRecord(id)
   toastDriver?.dismiss(id)
+}
+
+export function dismissToastsAbout(about: string): void {
+  for (const item of toasts.get()) if (item.about === about) dismissToast(item.id)
 }
 
 export function dismissTaskToasts(taskId: string, tabId?: string | null, noticesOnly = false): void {

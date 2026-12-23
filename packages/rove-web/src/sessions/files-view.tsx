@@ -3,6 +3,7 @@ import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react"
 import type { DiffFileRow, TaskRow } from "rove-bridge/protocol"
+import { rereadEvery } from "../artifacts/live-reload.ts"
 import { deliverToSession } from "../browser/browser-deliver.ts"
 import { type FileState, STATE_LETTER, STATE_TONE, treeStates } from "../diff/file-status.ts"
 import { DocsSection } from "../docs/docs-section.tsx"
@@ -11,9 +12,10 @@ import { SearchHead } from "../files/search-head.tsx"
 import { SearchResults, useSearchResults } from "../files/search-results.tsx"
 import { askSearch, useTextSearch } from "../files/text-search.ts"
 import { t, useLocale } from "../i18n/index.ts"
+import { everyVisible } from "../lib/every-visible.ts"
 import { keptMap } from "../lib/kept/kept-map.ts"
 import { useKeptScroll } from "../lib/kept/scroll-hold.ts"
-import { lastReply, recall, replyAge, requestRemembered } from "../lib/remembered.ts"
+import { lastReply, recall, remember, replyAge, requestRemembered } from "../lib/remembered.ts"
 import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
 import { openDiff, openFile } from "../panels/panel-state.ts"
@@ -32,6 +34,7 @@ import { buildFileTree, flattenFileTree } from "./file-tree.ts"
 import { PortsStrip } from "./ports-strip.tsx"
 
 const FILES_FRESH_MS = 10_000
+const LOOK_MS = 2_000
 const MAX_FILES_MEMORY = 50
 const lastSeenChange = new Map<string, string>()
 
@@ -57,6 +60,21 @@ export function readFilesMemory(taskId: string): FilesViewMemory {
 export function writeFilesMemory(taskId: string, patch: Partial<FilesViewMemory>): void {
   const next = { ...readFilesMemory(taskId), ...patch }
   filesMemory.set(taskId, { ...next, expanded: [...next.expanded].slice(-MAX_KEPT_FOLDERS) })
+}
+
+interface FileList {
+  readonly files: readonly string[]
+  readonly truncated?: boolean
+  readonly root?: string
+  readonly replyKey?: string
+}
+
+const listEvery = ({ files, root, replyKey }: FileList): number =>
+  root && replyKey ? LOOK_MS : Math.max(FILES_FRESH_MS, rereadEvery(files.join().length, 1))
+
+async function rereadStates(model: AppModel, taskId: string): Promise<ReadonlyMap<string, FileState>> {
+  const reply = await model.client.request<{ files: DiffFileRow[] }>("diff.files", { taskId, refresh: true })
+  return treeStates(remember(model, "diff.files", { taskId }, reply).files)
 }
 
 export const clearFilesMemory = filesMemory.clear
@@ -132,28 +150,37 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
   // biome-ignore lint/correctness/useExhaustiveDependencies: changeKey and nonce are refetch triggers.
   useEffect(() => {
     let live = true
-    const unchanged = nonce === 0 && lastSeenChange.get(task.id) === changeKey
+    let stop = () => {}
+    let shown = lastReply<FileList>(model, "files.list", { taskId: task.id })?.files
     const failed = (err: unknown) => {
       if (!live) return
       setStale(false)
       setError(requestErrorText(err))
     }
-    requestRemembered<{ files: string[]; truncated?: boolean; root?: string }>(
-      model,
-      "files.list",
-      { taskId: task.id },
-      unchanged ? { freshMs: FILES_FRESH_MS } : undefined,
-    ).then((r) => {
-      if (!live) return
-      rememberChange(task.id, changeKey)
-      setFiles(r.files)
-      setTruncated(r.truncated === true)
-      setRoot(r.root ?? null)
-      setError(null)
-      setStale(false)
-    }, failed)
+    const read = () =>
+      requestRemembered<FileList>(model, "files.list", { taskId: task.id }).then((r) => {
+        if (!live) return
+        rememberChange(task.id, changeKey)
+        if (shown && shown !== r.files && shown.join() !== r.files.join())
+          void rereadStates(model, task.id).then(
+            (next) => live && setStates(next),
+            () => {},
+          )
+        shown = r.files
+        setFiles(r.files)
+        setTruncated(r.truncated === true)
+        setRoot(r.root ?? null)
+        setError(null)
+        setStale(false)
+        stop()
+        stop = everyVisible(listEvery(r), () => {
+          if (pane.current?.offsetParent) void read().catch(() => {})
+        })
+      })
+    read().catch(failed)
     return () => {
       live = false
+      stop()
     }
   }, [model, task.id, changeKey, nonce, conn.state])
 

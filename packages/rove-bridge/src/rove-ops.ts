@@ -95,7 +95,7 @@ export interface RoveOps {
   worktreeOf(taskId: string): Promise<string>
   viewedSession(taskId: string, tabId: string): { taskId: string; tabId: string; cwd: string } | null
   machineOf?(taskId: string): string | undefined
-  diffFiles(taskId: string): Promise<{ base: string | null; files: readonly DiffFileRow[] }>
+  diffFiles(taskId: string, fresh?: boolean): Promise<{ base: string | null; files: readonly DiffFileRow[] }>
   diffFile(
     taskId: string,
     path: string,

@@ -116,6 +116,7 @@ describe("files.list", () => {
     expect(await run("files.list", { taskId: "t1" }, api)).toEqual({
       files: ["a", "b"],
       truncated: false,
+      replyKey: expect.any(String),
       root: "/wt/t1",
     })
     expect(calls[0]).toEqual({ kind: "verb", name: "get-task", payload: ["--task-id=t1"] })
@@ -129,7 +130,7 @@ describe("files.list", () => {
       "get-task": () => ({ task: { worktreePath: link } }),
       "worktree-files": () => ({ files: ["there.ts"] }),
     })
-    expect(await run("files.list", { taskId: "t1" }, api)).toEqual({ files: ["there.ts"], truncated: false })
+    expect(await run("files.list", { taskId: "t1" }, api)).toMatchObject({ files: ["there.ts"], truncated: false })
   })
 
   test("a task without a worktree is refused and a flag-like id never reaches the verb", async () => {

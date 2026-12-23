@@ -262,7 +262,7 @@ async function handleTaskAndDiffOp(deps: BridgeDeps, ws: ServerWebSocket<Conn>, 
       await ops.closeTab(str(a, "taskId"), str(a, "tabId"))
       return {}
     case "diff.files":
-      return ops.diffFiles(str(a, "taskId"))
+      return ops.diffFiles(str(a, "taskId"), optBool(a, "refresh"))
     case "diff.file": {
       const scope = oneOf(a, "scope", ["branch", "working", "task", "turn"])
       const flags = [optBool(a, "ignoreWhitespace"), optStr(a, "base"), optBool(a, "content")] as const
