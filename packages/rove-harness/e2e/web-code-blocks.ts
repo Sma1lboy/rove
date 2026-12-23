@@ -1,22 +1,8 @@
-import { resolve } from "node:path"
 import { type Browser, chromium } from "@playwright/test"
+import { openWebSite } from "./web-site.ts"
 
-const WEB = resolve(import.meta.dirname, "../../rove-web")
-
-const server = process.env.ROVE_CODE_BLOCKS_URL
-  ? null
-  : Bun.spawn(["bunx", "vite", "dev"], { cwd: WEB, stdout: "pipe", stderr: "ignore" })
-let origin = process.env.ROVE_CODE_BLOCKS_URL ?? ""
-if (server) {
-  const decoder = new TextDecoder()
-  let seen = ""
-  for await (const chunk of server.stdout) {
-    seen += decoder.decode(chunk).replace(/\x1b\[[0-9;]*m/g, "")
-    origin = /Local:\s+(http:\/\/\S+?)\/?\s/.exec(seen)?.[1] ?? ""
-    if (origin) break
-  }
-  if (!origin) throw new Error(`vite did not start:\n${seen}`)
-}
+const site = await openWebSite(process.env.ROVE_CODE_BLOCKS_URL)
+const origin = site.origin
 
 const failures: string[] = []
 const shots = process.env.ROVE_CODE_BLOCKS_SHOTS
@@ -87,7 +73,7 @@ try {
   if (!desktop.every((box) => box.copyBeside)) failures.push("desktop: the copy button left the side of the box")
 } finally {
   await browser.close()
-  server?.kill()
+  site.close()
 }
 
 if (failures.length) {

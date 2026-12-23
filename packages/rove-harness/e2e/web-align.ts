@@ -4,6 +4,7 @@ import { type Page, chromium } from "@playwright/test"
 import { expectExternalOnBotSide } from "./web-align-chat.ts"
 import { type AlignFinding, measureAlignment, measureIconInk, measureOverflow, measureRowInk } from "./web-align-page.ts"
 import { SCENES } from "./web-align-scenes.ts"
+import { openWebSite } from "./web-site.ts"
 
 const WEB = resolve(import.meta.dirname, "../../rove-web")
 const AUDIT = process.argv.includes("--audit")
@@ -117,19 +118,8 @@ async function annotate(page: Page, findings: readonly AlignFinding[]): Promise<
   }, findings)
 }
 
-const server = process.env.ROVE_ALIGN_URL ? null : Bun.spawn(["bunx", "vite", "dev"], { cwd: WEB, stdout: "pipe", stderr: "ignore" })
-let origin = ""
-if (server) {
-  const decoder = new TextDecoder()
-  let seen = ""
-  for await (const chunk of server.stdout) {
-    seen += decoder.decode(chunk).replace(/\x1b\[[0-9;]*m/g, "")
-    origin = /Local:\s+(http:\/\/\S+?)\/?\s/.exec(seen)?.[1] ?? ""
-    if (origin) break
-  }
-  if (!origin) throw new Error(`vite did not start:\n${seen}`)
-}
-const URL = process.env.ROVE_ALIGN_URL ?? `${origin}/demo.html?bots`
+const site = await openWebSite(process.env.ROVE_ALIGN_URL && new URL(process.env.ROVE_ALIGN_URL).origin)
+const PAGE = process.env.ROVE_ALIGN_URL ?? `${site.origin}/demo.html?bots`
 
 const KNOWN_ON_MAIN_ONLY_SHRINKS: readonly { has: string; why: string }[] = []
 
@@ -155,7 +145,7 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
     const page = await context.newPage()
     page.setDefaultTimeout(30_000)
     const fixture = scene.name === "session-recap" ? "&recap" : scene.name === "bot-unread" ? "&unread" : ""
-    await page.goto(URL + fixture)
+    await page.goto(PAGE + fixture)
     await page.getByText("payments-api").first().waitFor()
     try {
       if (scene.name === "session-recap" && size <= 390) {
@@ -380,7 +370,7 @@ async function runRowInk(scheme: (typeof schemes)[number]): Promise<void> {
   const context = await browser.newContext({ viewport: SIZES[1440], colorScheme: scheme, deviceScaleFactor: 4, reducedMotion: "reduce" })
   try {
     const page = await context.newPage()
-    await page.goto(URL)
+    await page.goto(PAGE)
     const row = page.locator("button", { hasText: "Bump stripe SDK to 19" }).first()
     await row.waitFor()
     await settle(page)
@@ -401,7 +391,7 @@ try {
   await Promise.all(Array.from({ length: Number(process.env.ROVE_ALIGN_JOBS ?? 4) }, worker))
 } finally {
   await browser.close()
-  server?.kill()
+  site.close()
 }
 
 await writeFile(join(OUT, "report.json"), JSON.stringify({ report, unreached }, null, 1))
