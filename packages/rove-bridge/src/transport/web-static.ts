@@ -17,10 +17,16 @@ const BASE_HEADERS: Readonly<Record<string, string>> = {
   "Referrer-Policy": "no-referrer",
 }
 
-const csp = (relay?: string, ancestors: readonly string[] = []): string => {
+const previewFrames = (req: Request): string => {
+  const { protocol, hostname } = new URL(req.url)
+  const plain = protocol === "http:" && req.headers.get("x-forwarded-proto") !== "https"
+  return plain && /^[a-z0-9.-]+$/.test(hostname) ? ` http://${hostname}:*` : ""
+}
+
+const csp = (req: Request, relay?: string, ancestors: readonly string[] = []): string => {
   const connect = relay ? `'self' ${relay} ${relay.replace(/^http/, "ws")}` : "'self'"
   const embedders = ancestors.length ? `'self' ${ancestors.join(" ")}` : "'none'"
-  return `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src ${connect}; worker-src 'self' blob:; frame-src https: http://localhost:* http://127.0.0.1:* 'self' blob:; frame-ancestors ${embedders}; base-uri 'none'; form-action 'none'`
+  return `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src ${connect}; worker-src 'self' blob:; frame-src https: http://localhost:* http://127.0.0.1:*${previewFrames(req)} 'self' blob:; frame-ancestors ${embedders}; base-uri 'none'; form-action 'none'`
 }
 
 const FRAME_CSP: Readonly<Record<string, string>> = {
@@ -310,7 +316,7 @@ export async function serveWebFile(
       return buildResponse(
         req,
         touchAsset(target, cached),
-        { ...BASE_HEADERS, "Content-Security-Policy": csp(relay, ancestors) },
+        { ...BASE_HEADERS, "Content-Security-Policy": csp(req, relay, ancestors) },
         "public, max-age=31536000, immutable",
         true,
         startMs,
@@ -335,7 +341,7 @@ export async function serveWebFile(
       ? BASE_HEADERS
       : {
           ...BASE_HEADERS,
-          "Content-Security-Policy": (isFile && FRAME_CSP[pathname]) || csp(relay, ancestors),
+          "Content-Security-Policy": (isFile && FRAME_CSP[pathname]) || csp(req, relay, ancestors),
         }
 
   const cached = assets.get(path)
