@@ -8,7 +8,17 @@ import { loadQueue, saveQueue } from "./prompt-queue-file.ts"
 import type { TabsChangedPayload } from "./tabs-store.ts"
 
 export const UNSURE = "unsure"
-export type QueueWait = "turn" | "answer" | "limit" | "line" | "engine" | "sending" | "rest" | typeof UNSURE
+export const ASIDE = "aside"
+export type QueueWait =
+  | "turn"
+  | "answer"
+  | "limit"
+  | "line"
+  | "engine"
+  | "sending"
+  | "rest"
+  | typeof UNSURE
+  | typeof ASIDE
 
 export interface QueuedPrompt {
   readonly id: string
@@ -20,6 +30,7 @@ export interface QueuedPrompt {
   readonly at: number
   readonly lastError?: string
   readonly unsure?: true
+  readonly aside?: true
 }
 
 export type QueueRow = QueuedPrompt & { readonly waits: QueueWait }
@@ -136,6 +147,24 @@ export class PromptQueue {
     if (!this.items.some((i) => i.id === id)) return { cancelled: false, reason: "not-found" }
     this.keep(this.items.filter((i) => i.id !== id))
     return { cancelled: true }
+  }
+
+  setAside(taskId: string, tabId: string): readonly QueuedPrompt[] {
+    const own = this.forTab(taskId, tabId).filter(
+      (item) => !item.notice && !this.pasting.has(item.id) && !item.text.startsWith("[ROVE"),
+    )
+    if (own.length > 0) this.keep(this.items.map((item) => (own.includes(item) ? { ...item, aside: true } : item)))
+    return own
+  }
+
+  bringBack(ids: readonly string[]): void {
+    const next = this.items.map((item) => {
+      if (!item.aside || !ids.includes(item.id)) return item
+      this.owed.add(keyOf(item.taskId, item.tabId))
+      const { aside: _aside, ...rest } = item
+      return rest
+    })
+    this.keep(next)
   }
 
   withdrawNotice(taskId: string, tabId: string, line: string): boolean {
@@ -272,6 +301,7 @@ export class PromptQueue {
 
   private waitOf(item: QueuedPrompt): QueueWait {
     if (item.unsure) return UNSURE
+    if (item.aside) return ASIDE
     if (this.pasting.has(item.id)) return "sending"
     if (this.forTab(item.taskId, item.tabId)[0]?.id !== item.id) return "line"
     const key = keyOf(item.taskId, item.tabId)
@@ -287,7 +317,7 @@ export class PromptQueue {
   }
 
   private forTab(taskId: string, tabId: string): QueuedPrompt[] {
-    return this.items.filter((i) => i.taskId === taskId && i.tabId === tabId && !i.unsure)
+    return this.items.filter((i) => i.taskId === taskId && i.tabId === tabId && !i.unsure && !i.aside)
   }
 
   private observe(taskId: string, tabId: string, state: TaskActivityState): void {

@@ -24,6 +24,9 @@ export function codexHooksPath(): string {
   return join(vendorConfigHome("codex"), "hooks.json")
 }
 
+const isOwnUpkeep = (payload?: Record<string, unknown>): boolean =>
+  payload?.transcript_path === null && payload.cwd === join(vendorConfigHome("codex"), "memories")
+
 export class CodexHookAdapter extends JsonHookAdapter {
   readonly vendor = "codex" as const
   readonly setupCommand = "/hooks"
@@ -34,8 +37,8 @@ export class CodexHookAdapter extends JsonHookAdapter {
     return codexHooksPath()
   }
 
-  isUnattendedSession(env: NodeJS.ProcessEnv): boolean {
-    return Boolean(env.CODEX_THREAD_ID) || env.CLAUDECODE === "1"
+  isUnattendedSession(env: NodeJS.ProcessEnv, payload?: Record<string, unknown>): boolean {
+    return Boolean(env.CODEX_THREAD_ID) || env.CLAUDECODE === "1" || isOwnUpkeep(payload)
   }
 
   override activityDetailFromPayload(

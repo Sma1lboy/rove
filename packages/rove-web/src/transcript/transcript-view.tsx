@@ -9,10 +9,11 @@ import { isBot, quietTurns } from "../bots/bots.ts"
 import { CardHostFor, CardOpen } from "../cards/card-host.tsx"
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { useStore } from "../store.ts"
+import { useSelector, useStore } from "../store.ts"
 import { draftKey } from "../terminal/composer/term-drafts.ts"
 import { toast } from "../ui.ts"
 import * as s from "../ui/chat/transcript.ts"
+import { BEFORE_ALL, useRewinds } from "./rewind/use-rewinds.tsx"
 import { CODEX_SHOW, useEngineTab } from "./screen-chat.ts"
 import { EMPTY, dayBreak, visibleEntries } from "./transcript-data.ts"
 import { EntryView } from "./transcript-entry-view.tsx"
@@ -76,14 +77,17 @@ export function TranscriptView({
   if (loader.state.kind === "loading") loadedHere.current = true
   const arrived = loadedHere.current && loader.state.kind !== "loading"
   const { streaming } = loader
-  const state = loader.state.kind === "terminal" && isBot(task) ? NEW_CHAT : loader.state
+  const engineTab = useEngineTab(model, task.id)
+  const wentBack = useSelector(model.tabs, (tabs) =>
+    tabs[task.id]?.some((row) => row.id === (tab ?? engineTab) && row.rewinds?.length),
+  )
+  const state = loader.state.kind === "terminal" && (isBot(task) || wentBack) ? NEW_CHAT : loader.state
   const startedOver = "startedOver" in loader.state && loader.state.startedOver === true
   const [flash, setFlash] = useState<number | null>(null)
   const thread = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
   const lastTop = useRef(0)
   const [away, setAway] = useState(false)
-  const engineTab = useEngineTab(model, task.id)
   const draft = engineTab ? draftKey(task.id, engineTab) : null
   const anchor = useRef<{ height: number; top: number; first?: number } | null>(null)
   const target = useStore(transcriptTarget)
@@ -216,7 +220,14 @@ export function TranscriptView({
   }, [flash])
 
   const day = isBot(task)
-  const acts = useEntryActs({ draft, remembers: day, failed, declined })
+  const { rewind, rows: rewound } = useRewinds({
+    model,
+    taskId: task.id,
+    tabId: session ? undefined : (tab ?? engineTab),
+    entries: settled,
+    refresh,
+  })
+  const acts = useEntryActs({ draft, remembers: day, failed, declined, rewind })
   const historyOutlivesScreenRepaints = useMemo(() => {
     const lastUser = settled.map((entry) => entry.role).lastIndexOf("user")
     return settled.map((entry, i) => (
@@ -239,6 +250,7 @@ export function TranscriptView({
           locale={locale}
           acts={acts}
         />
+        {rewound.get(entry.index)}
       </CardOpen.Provider>
     ))
   }, [
@@ -257,6 +269,7 @@ export function TranscriptView({
     flash,
     locale,
     acts,
+    rewound,
     day,
   ])
 
@@ -343,6 +356,7 @@ export function TranscriptView({
                 ) : (
                   blank && <p className={s.CHAT_NOTE}>{t(live ? "transcript.started" : "transcript.empty")}</p>
                 )}
+                {rewound.get(BEFORE_ALL)}
                 {historyOutlivesScreenRepaints}
                 {liveThread}
               </div>

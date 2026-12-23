@@ -11,6 +11,7 @@ import {
   fullHistory,
 } from "@sma1lboy/rove-core/engine/history/history-window.ts"
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
+import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/stores/engine-tabs.ts"
@@ -37,10 +38,16 @@ export interface ChainRead {
 const PAGE_READ_BUDGET = 4 * 1024 * 1024
 
 export async function readWindow(reader: EngineHistoryReader, sessionId: string, range: HistoryRange) {
-  return reader.readHistoryWindow
+  const window = await (reader.readHistoryWindow
     ? reader.readHistoryWindow(sessionId, { ...range, readBudget: PAGE_READ_BUDGET })
-    : fullHistory(await reader.readHistory(sessionId), range)
+    : fullHistory(await reader.readHistory(sessionId), range))
+  return reader.cutter ? window : { ...window, messages: window.messages.map(refByTime) }
 }
+
+const refByTime = (message: Message): Message =>
+  message.role === "user" && message.blocks.some((b) => b.type === "text")
+    ? { ...message, ref: `@${Date.parse(message.timestamp)}` }
+    : message
 
 export function clipToSegment(window: HistoryWindow, from: HistoryPos | undefined): HistoryWindow {
   if (!from) return window

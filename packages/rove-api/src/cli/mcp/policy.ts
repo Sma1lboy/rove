@@ -45,6 +45,7 @@ const EXTRA_READONLY_VERBS: ReadonlySet<string> = new Set([
   "routine-runs",
   "workitem-list",
   "checkpoint-list",
+  "rewind-preview",
   "worktree-usage",
 ])
 

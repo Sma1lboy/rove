@@ -42,6 +42,8 @@ const TYPED_TEXT: Readonly<Record<string, string>> = {
   "schema --verb": COMPARED,
   "read-output --session": COMPARED,
   "read-output --cursor": COMPARED,
+  "rewind-preview --message": COMPARED,
+  "rewind-preview --undo": COMPARED,
   "search --query": PATTERN,
   "worktree-search --query": PATTERN,
   "group-search --query": COMPARED,

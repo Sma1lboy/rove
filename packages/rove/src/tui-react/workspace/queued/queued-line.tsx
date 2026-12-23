@@ -27,8 +27,9 @@ export function QueuedLine(props: {
       </text>
     )
   if (items.length === 0) return null
-  const waiting = items.filter((item) => item.waits !== "unsure")
-  const check = items.length - waiting.length
+  const waiting = items.filter((item) => item.waits !== "unsure" && item.waits !== "aside")
+  const aside = items.filter((item) => item.waits === "aside").length
+  const check = items.length - waiting.length - aside
   const next = waiting[0]?.waits
   const refused = (title: string) => notif.notify({ kind: "error", taskId: props.taskId, tabId: props.tabId, title })
   const open = async () => {
@@ -57,6 +58,11 @@ export function QueuedLine(props: {
       {check > 0 ? (
         <text fg={theme.warning} wrapMode="none" truncate>
           {t("terminal.queue.check", { count: check })}
+        </text>
+      ) : null}
+      {aside > 0 ? (
+        <text fg={theme.warning} wrapMode="none" truncate>
+          {t("terminal.queue.aside", { count: aside })}
         </text>
       ) : null}
       {waiting.length > 0 ? (

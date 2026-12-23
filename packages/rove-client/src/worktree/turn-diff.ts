@@ -27,7 +27,7 @@ const deps: CheckpointDeps = {
 
 export async function worktreeTurns(worktreePath: string, ownerId: string): Promise<TurnRef[]> {
   const list = await listCheckpoints(deps, execHostForWorktreePath(worktreePath), worktreePath, ownerId)
-  return list.map((c) => ({ n: c.n, at: c.at }))
+  return list.filter((c) => !c.kind).map((c) => ({ n: c.n, at: c.at }))
 }
 
 async function parentOf(worktreePath: string, commit: string): Promise<string> {
@@ -45,8 +45,9 @@ export async function worktreeTurnDiff(
   if (!isWorktreeRelative(relPath)) throw new ApiError("path must be relative to the worktree", "BAD_ARGS")
   const exec = execHostForWorktreePath(worktreePath)
   const all = await listCheckpoints(deps, exec, worktreePath, ownerId)
-  const i = opts.turn === undefined ? all.length - 1 : all.findIndex((c) => c.n === opts.turn)
-  const at = all[i]
+  const i = opts.turn === undefined ? all.findLastIndex((c) => !c.kind) : all.findIndex((c) => c.n === opts.turn)
+  const newest = all.at(-1)
+  let at = all[i] ?? (opts.turn === undefined ? newest : undefined)
   if (!at) {
     if (opts.turn === undefined) throw new ApiError("this session has no turn checkpoints yet", "NO_CHECKPOINT")
     throw new ApiError(`no checkpoint ${opts.turn} in this session`, "CHECKPOINT_NOT_FOUND")
@@ -56,8 +57,9 @@ export async function worktreeTurnDiff(
   let live = false
   if (opts.turn === undefined) {
     const { tree } = await snapshotTree(deps, exec, worktreePath, "HEAD")
-    if (tree !== at.tree) {
-      from = at.commit
+    if (newest && tree !== newest.tree) {
+      at = newest
+      from = newest.commit
       to = tree
       live = true
     }

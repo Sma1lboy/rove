@@ -324,4 +324,5 @@ export const claudeHistoryReader: EngineHistoryReader = {
   transcriptFile: (sessionId, worktree, home) =>
     path.posix.join(home, ".claude", "projects", encodeCwd(worktree), `${sessionId}.jsonl`),
   latestTranscriptMtimeForWorktree: (worktree) => latestTranscriptMtimeForWorktree(worktree),
+  cutter: async () => (await import("./cut.ts")).claudeCutter((id) => findSessionPath(id, defaultDeps)),
 }

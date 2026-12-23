@@ -183,16 +183,16 @@ describe("a draft survives leaving", () => {
   })
   test("pictures attached in a chat are back when you return to it, and only there", () => {
     const shot = { id: "1", name: "shot.png", size: 640, mime: "image/png", path: "/tmp/shot.png", kind: "image" }
-    kept.set(`rove.web.attach.${draftKey("T1", "tab-1")}`, JSON.stringify([shot]))
+    kept.set(`rove.web.attach.${draftKey("T-PICTURE", "tab-1")}`, JSON.stringify([shot]))
     const model = {
-      tasks: createStore({ tasks: [{ id: "T1" }], gates: [] }),
+      tasks: createStore({ tasks: [{ id: "T-PICTURE" }], gates: [] }),
       remote: createStore([{ id: "T2", machine: { id: "mac", label: "mac" } }]),
       tabs: createStore({}),
       client: { on: () => () => {}, request: async () => ({}) },
     } as unknown as AppModel
     const chat = (taskId: string) =>
       renderToStaticMarkup(<TermComposer model={model} taskId={taskId} tabId="tab-1" inPackage={{}} chat />)
-    expect(chat("T1")).toContain("shot.png")
+    expect(chat("T-PICTURE")).toContain("shot.png")
     expect(chat("T2")).toContain("textarea")
     expect(chat("T2")).not.toContain("shot.png")
   })

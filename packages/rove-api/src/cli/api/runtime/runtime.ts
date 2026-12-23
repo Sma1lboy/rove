@@ -23,6 +23,7 @@ import {
   markCliTabSession,
   publishCliTabSnapshot,
   readDaemonTabs,
+  whenReopened,
 } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { deliverToExactTab } from "../tabs/exact-tab-delivery.ts"
 import { deliverHostedPrompt, killTaskSessions, listSessions, openPtyHost, taskKeys } from "../tabs/pty-delivery.ts"
@@ -157,6 +158,7 @@ async function deliverHosted(
   worktree: string,
   prompt: string,
 ): Promise<DeliveredPrompt> {
+  await whenReopened(client, target.id, target.tab)
   const host = await ensureHostFor(
     target.id,
     "no PTY host to run the engine in — nothing was started; check `rove daemon status`, then retry the same send",

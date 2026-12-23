@@ -58,6 +58,24 @@ it("a tab with a running PTY is left alone", async () => {
   expect(opened()).toBeUndefined()
 })
 
+it("a tab whose engine is being reopened is waited for, never opened a second time", async () => {
+  const daemon = tabsDaemon({
+    seed: { t: state(engineRow({ sessionId: "old", spawned: true, reopening: Date.now() })) },
+  })
+  const revive = defaultApiRuntime.reviveTab(daemon.client, target(), "tab-1", home, { replaceExited: true })
+  await vi.waitFor(() => expect(daemon.requests.length).toBeGreaterThan(1))
+  expect(host.calls).toEqual([])
+
+  host.sessions = [{ key: "t::tab-1", pid: 123, alive: true, command: ["claude"], title: "" }]
+  await daemon.client.request("tabs.apply", {
+    taskId: "t",
+    ops: [{ op: "patch", id: "tab-1", set: { sessionId: "new" }, unset: ["reopening"] }],
+  })
+  expect(await revive).toEqual({ revived: false, alive: true, resumed: false })
+  expect(host.calls.map((call) => call.name)).not.toContain("pty.kill")
+  expect(opened()).toBeUndefined()
+})
+
 it("an engine tab whose key the host lost resumes its persisted conversation, never a prompt", async () => {
   const daemon = tabsDaemon({ seed: { t: state(engineRow({ sessionId: "abc-123", spawned: true })) } })
 

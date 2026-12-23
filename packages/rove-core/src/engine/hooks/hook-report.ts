@@ -32,7 +32,7 @@ export function hookReport({ args, cwd: hookCwd, env, stdin }: HookRecord): Reco
   const flagTaskId = flagValue(rest, "--task-id")
   const engine = flagValue(rest, "--engine")
   const adapters = activityHookAdapters().filter((a) => !engine || a.vendor === engine)
-  if (!flagTaskId && adapters.some((a) => a.isUnattendedSession?.(env) === true)) return
+  if (!flagTaskId && adapters.some((a) => a.isUnattendedSession?.(env, payload) === true)) return
   const first = <T>(read: (adapter: (typeof adapters)[number]) => T | undefined): T | undefined => {
     for (const adapter of adapters) {
       const value = read(adapter)

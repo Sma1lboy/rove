@@ -105,6 +105,8 @@ describe("guest links", () => {
       "files.searchStop",
       "files.text",
       "files.save",
+      "chat.rewindPreview",
+      "chat.rewind",
     ]) {
       expect((await guest.request(op, { taskId: "t1" })).error?.code).toBe("FORBIDDEN")
     }

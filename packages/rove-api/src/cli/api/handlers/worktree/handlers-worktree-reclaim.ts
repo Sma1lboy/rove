@@ -2,15 +2,13 @@ import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { drainWorktreePool } from "@sma1lboy/rove-core/orchestrator/worktree/pool.ts"
 import { tasksAtWorktreePath } from "@sma1lboy/rove-daemon/daemon/worktree/cwd-task.ts"
 import { promptlessTasks } from "../../review/list-filter.ts"
-import { readActivityRegistry } from "../../tabs/activity-view.ts"
+import { ENGINE_BUSY, readActivityRegistry } from "../../tabs/activity-view.ts"
 import { ApiError, type VerbContext, type VerbSpec, splitDaemonCode } from "../../verbs/types.ts"
 import { daemonOf } from "../handler-helpers.ts"
 import { type WorktreeRemoval, removableWorktree } from "../task/handlers-lifecycle.ts"
 import { candidateFilter, mapLimited, ownedCheckouts, poolUsage, sum } from "./handlers-worktree-usage.ts"
 
 const CONCURRENCY = 4
-
-const ENGINE_BUSY = new Set(["running", "permission_needed"])
 
 interface Candidate {
   readonly taskId: string

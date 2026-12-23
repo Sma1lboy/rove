@@ -164,7 +164,7 @@ describe("chat composer focus and toast placement", () => {
   })
 
   test("removing an attachment thumbnail returns focus to the composer input", async () => {
-    const model = makeModel("T1")
+    const model = makeModel("T-PICTURE")
     const shot = {
       id: "att-1",
       name: "shot.png",
@@ -173,11 +173,11 @@ describe("chat composer focus and toast placement", () => {
       path: "/tmp/shot.png",
       kind: "image",
     }
-    sessionStorage.setItem(`rove.web.attach.${draftKey("T1", "tab-1")}`, JSON.stringify([shot]))
+    sessionStorage.setItem(`rove.web.attach.${draftKey("T-PICTURE", "tab-1")}`, JSON.stringify([shot]))
 
     root = createRoot(container)
     await act(async () =>
-      root?.render(<TermComposer model={model} taskId="T1" tabId="tab-1" inPackage={{}} chat lead />),
+      root?.render(<TermComposer model={model} taskId="T-PICTURE" tabId="tab-1" inPackage={{}} chat lead />),
     )
 
     const removeBtn = container.querySelector<HTMLButtonElement>('[data-field="attachments"] button')

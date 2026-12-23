@@ -1,3 +1,4 @@
+import type { RewindRow } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import type { EngineStartFailure } from "@sma1lboy/rove-core/types/start-failure.ts"
 import type { RowStatus, TabStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 
@@ -296,8 +297,11 @@ export interface TabRow {
   }
   readonly split?: SplitView
   readonly viewOf?: string
+  readonly rewinds?: readonly RewindRow[]
   readonly status?: TabStatus
 }
+
+export type { RewindRow }
 
 export type SplitNodeView =
   | {

@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process"
 import { statSync } from "node:fs"
 import { windowsPowershellPath } from "../../client/win-detached-launch.ts"
+import { isProcessAlive } from "./process-alive.ts"
 
 const RUNS_ROVE = /\bpty-host\b|\bdaemon["']?\s+["']?start\b/
 const START_TIME_SLACK_MS = 2_000
@@ -49,4 +50,10 @@ export function processOfRecord(pid: number, recordPath: string): "ours" | "othe
   } catch {
     return "unknown"
   }
+}
+
+export function startedBy(pid: number, atMs: number): boolean {
+  if (!pid || !isProcessAlive(pid)) return false
+  const found = readProcess(pid)
+  return !found || (found.startedAtMs <= atMs + START_TIME_SLACK_MS && RUNS_ROVE.test(found.command))
 }

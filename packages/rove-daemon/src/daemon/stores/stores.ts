@@ -10,6 +10,8 @@ import type { HookSpool } from "../activity/hook-spool.ts"
 import { OpenTurns } from "../activity/open-turns.ts"
 import { initAutomationsStore } from "../automations/automation-wiring.ts"
 import type { AutomationsStore } from "../automations/automations-store.ts"
+import { CheckpointQueue } from "../checkpoints/checkpoint-queue.ts"
+import { snapshotTurn } from "../checkpoints/turn-snapshots.ts"
 import type { DaemonOrchestrator } from "../contracts/contracts.ts"
 import { logDaemonError, logDaemonInfo } from "../infra/crash-log.ts"
 import {
@@ -29,7 +31,6 @@ import { AliasKeeper } from "../tasks/alias-keeper.ts"
 import { RowTokenStore } from "../tasks/row-tokens.ts"
 import { TaskDeletionRunner } from "../tasks/task-deletion-runner.ts"
 import { AttentionInboxStore, defaultAttentionInboxPath } from "./attention-inbox.ts"
-import { CheckpointQueue } from "./checkpoint-queue.ts"
 import { DeliveriesStore } from "./deliveries-store.ts"
 import { DispatchLedger } from "./dispatch-ledger.ts"
 import { migrateEngineTabs } from "./engine-tab-migration.ts"
@@ -202,7 +203,9 @@ export async function initDaemonStores(
 ): Promise<DaemonStores> {
   const core = await initAttentionAndStateStores(orch, runtime, bus, homeDir)
   const { tabs, aliases } = await initTabsAndAliases(orch, runtime, bus, homeDir)
+  const checkpoints = new CheckpointQueue()
   const openTurns = new OpenTurns({
+    onTurn: (edge) => snapshotTurn(orch, checkpoints, edge),
     path: defaultOpenTurnsPath(homeDir),
     hostPid: () => readPidFile(defaultPtyHostPidPath(homeDir)),
     hostGone: async () => (await listPtyHostSessions(homeDir))?.length === 0,
@@ -249,7 +252,7 @@ export async function initDaemonStores(
     openTurns,
     heldReports: new HeldReports(),
     deletions,
-    checkpoints: new CheckpointQueue(),
+    checkpoints,
     issues: new IssuesStore(defaultIssuesStorePath(homeDir)),
     notes: new NotesStore(defaultNotesStorePath(homeDir)),
     automations,

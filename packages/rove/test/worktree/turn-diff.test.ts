@@ -20,7 +20,8 @@ const deps = {
     return { stdout: r.stdout, stderr: r.stderr, exitCode: r.exitCode }
   },
 }
-const checkpoint = (dir: string) => takeCheckpoint(deps, execHostForWorktreePath(dir), dir, "T1")
+const checkpoint = (dir: string, opts: Parameters<typeof takeCheckpoint>[4] = {}) =>
+  takeCheckpoint(deps, execHostForWorktreePath(dir), dir, "T1", opts)
 
 function repo(): string {
   const dir = mkdtempSync(join(tmpdir(), "rove-turn-"))
@@ -64,5 +65,27 @@ describe("turn diff", () => {
     await expect(worktreeTurnDiff(dir, "T1", ".", { turn: 9 })).rejects.toMatchObject({
       code: "CHECKPOINT_NOT_FOUND",
     })
+  })
+
+  test("a turn starts where its prompt found the files, and going back is not a turn", async () => {
+    const dir = repo()
+    writeFileSync(join(dir, "a.ts"), "a = 2\n")
+    await checkpoint(dir)
+    writeFileSync(join(dir, "a.ts"), "a = 2\nby hand\n")
+    await checkpoint(dir, { kind: "start" })
+    writeFileSync(join(dir, "a.ts"), "a = 2\nby hand\nby the agent\n")
+    await checkpoint(dir)
+    const last = async () => {
+      const diff = await worktreeTurnDiff(dir, "T1", ".")
+      return { turn: diff.turn, lines: diff.kind === "diff" && changed(diff.text) }
+    }
+    const turn = { turn: { n: 3, live: false }, lines: ["+by the agent"] }
+    expect(await last()).toEqual(turn)
+
+    await checkpoint(dir, { kind: "undo" })
+    writeFileSync(join(dir, "a.ts"), "a = 2\nby hand\n")
+    await checkpoint(dir, { kind: "rewind" })
+    expect(await last()).toEqual(turn)
+    expect((await worktreeTurns(dir, "T1")).map((t) => t.n)).toEqual([1, 3])
   })
 })

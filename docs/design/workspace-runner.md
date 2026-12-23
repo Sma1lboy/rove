@@ -225,11 +225,11 @@ all three verbs (replies carry `workspaceTaskId`), and an owner's deletion hands
 the history to the heir. The gate is the owner backend's `checkpoint`
 capability (`workspaceCapabilities`: `git-worktree` and `cow-clone` yes,
 `borrowed` no, since a main/dir tree is the user's own) with a worktree on disk
-(`Orchestrator.canCheckpoint`). `rewind` is files-only: it checkpoints the
-current state first (so a rewind is undoable), then lets `git read-tree --reset
--u` over a throwaway index rewrite the tree, and resets the real index to HEAD;
+(`Orchestrator.canCheckpoint`). `rewind --to` is files-only: it checkpoints the
+current state and the staged files first (so a rewind is undoable), then lets
+`git read-tree -m -u` over a throwaway index rewrite the tree;
 it refuses with `TASK_BUSY` while any engine sharing the workspace runs unless
-`--force`. The newest 100 per workspace are kept, and deleting a task removes
+`--force`. The newest 200 per workspace are kept, and deleting a task removes
 its refs.
 
 ## Runner routing: what exists vs what's missing

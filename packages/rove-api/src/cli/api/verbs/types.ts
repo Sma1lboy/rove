@@ -212,7 +212,7 @@ export interface ApiRuntime {
     target: PromptTarget,
     tabId: string,
     worktree: string,
-    opts?: { readonly replaceExited?: boolean; readonly awaitEngine?: boolean },
+    opts?: { readonly replaceExited?: boolean; readonly awaitEngine?: boolean; readonly reopening?: true },
   ): Promise<RevivedTab>
   resolveRepoRoot(absPath: string): Promise<string>
   isUsableRepo(absPath: string): Promise<boolean>

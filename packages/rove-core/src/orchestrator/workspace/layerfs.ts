@@ -218,7 +218,8 @@ export class LayerfsBackend implements WorkspaceBackend {
   readonly checkpoints: WorkspaceCheckpointer = {
     take: (dir, opts) => this.take(dir, opts?.tabId),
     list: async (dir) => (await this.load(dir)).checkpoints,
-    rewind: async (dir, n) => {
+    rewind: async (dir, { to: n, who }) => {
+      if (who !== undefined) throw new Error("REWIND_UNSUPPORTED: this workspace can only go back as a whole")
       const s = await this.load(dir)
       const target = s.checkpoints.find((c) => c.n === n)
       if (!target) throw new Error(`CHECKPOINT_NOT_FOUND: checkpoint ${n} does not exist`)

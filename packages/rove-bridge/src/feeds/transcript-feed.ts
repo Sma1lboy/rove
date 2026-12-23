@@ -4,6 +4,7 @@ import { protocolEntry, supportsStructuredHistory } from "@sma1lboy/rove-core/en
 import { taskSessionId } from "@sma1lboy/rove-core/engine/history/task-transcript.ts"
 import { isGroupTab } from "@sma1lboy/rove-core/engine/session/group-tab.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
+import { leftSessions } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/automations/file-watch-trigger.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
@@ -350,7 +351,8 @@ export function createBridgeTranscriptFeed(deps: {
       const pinnedId = tab?.kind === "engine" ? tab.sessionId : undefined
       if (pinnedId) return reader.transcriptPath(pinnedId, worktree)
       const id = await taskSessionId(reader, worktree, taskOrigin(deps.api, task), tabId ?? tab?.id)
-      return id ? reader.transcriptPath(id, worktree) : null
+      const left = tab?.kind === "engine" ? leftSessions(tab) : []
+      return id && !left.includes(id) ? reader.transcriptPath(id, worktree) : null
     },
   })
 }

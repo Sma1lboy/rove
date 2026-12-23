@@ -104,6 +104,7 @@ export type DaemonRequestName =
   | "task.resumeQuota"
   | "task.checkpointList"
   | "task.checkpoint"
+  | "task.rewindPlan"
   | "task.rewind"
   | "task.exportBranch"
   | "task.move"
@@ -209,6 +210,7 @@ export type DaemonRequestName =
   | "queue.list"
   | "queue.edit"
   | "queue.cancel"
+  | "queue.setAside"
   | "send.check"
   | "task.runnability"
   | "send.admit"
@@ -288,6 +290,7 @@ export const BLOCKING_RPCS: ReadonlySet<DaemonRequestName> = new Set<DaemonReque
   "worktree.list",
   "worktree.remove",
   "task.checkpoint",
+  "task.rewindPlan",
   "task.rewind",
   "task.exportBranch",
 ])

@@ -247,7 +247,7 @@ function normalizeCodexResponseItem(
     if (role !== "user" && role !== "assistant" && role !== "system") return undefined
     const blocks = normalizeCodexContent(payload.content)
     if (role === "user" && isSyntheticCodexUserRow(blocks)) return undefined
-    if (role !== "assistant") return { role, blocks, timestamp, sessionId }
+    if (role !== "assistant") return { role, blocks, timestamp, sessionId, ...turnRef(payload, role, blocks) }
     const shown = withoutCitationBlocks(blocks)
     return shown.length > 0 || blocks.length === 0 ? { role, blocks: shown, timestamp, sessionId } : undefined
   }
@@ -289,6 +289,13 @@ function normalizeCodexResponseItem(
   }
 
   return undefined
+}
+
+function turnRef(payload: Record<string, unknown>, role: string, blocks: readonly ContentBlock[]): { ref?: string } {
+  const about = payload.internal_chat_message_metadata_passthrough
+  const turn = isObject(about) ? about.turn_id : undefined
+  if (role !== "user" || typeof turn !== "string" || typeof payload.id !== "string") return {}
+  return blocks.some((b) => b.type === "text") ? { ref: `${turn}/${payload.id}` } : {}
 }
 
 function withoutCitationBlocks(blocks: ContentBlock[]): ContentBlock[] {

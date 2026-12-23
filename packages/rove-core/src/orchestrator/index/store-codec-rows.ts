@@ -91,6 +91,7 @@ export function coerceTask(value: unknown): Task | null {
     ...(dispatcher ? { dispatcher } : {}),
     ...lineage,
     ...(v.deleteBranchPending === true ? { deleteBranchPending: true } : {}),
+    ...(v.keepsCheckpoints === true ? { keepsCheckpoints: true } : {}),
     ...(typeof v.prompt === "string" && v.prompt.length > 0 ? { prompt: v.prompt } : {}),
     ...(typeof v.baseRef === "string" && v.baseRef.trim().length > 0 ? { baseRef: v.baseRef } : {}),
     ...(typeof v.worktreeName === "string" && v.worktreeName.trim().length > 0 ? { worktreeName: v.worktreeName } : {}),

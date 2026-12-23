@@ -17,7 +17,7 @@ Verbs for sending prompts, queuing turns, managing tabs and splits, driving the 
   - `succeeded:` prompts from a managed task with 0 commits require `--allow-empty`.
   - Respects `engine.maxLiveSessions` when starting a new session (`ENGINE_LIMIT`).
   - Result fields: `engineReady`, `delivered`, `bytes`, `promptEcho` (`"confirmed"|"unconfirmed"`), `reason?`, `frozenTabs?`.
-- `queue-list [--task-id ID]`: lists prompts held by `send --queue` (`{ items }`). `waits` says where each stands: `turn`, `answer`, `limit`, `line`, `engine`, `rest` (Rove has not yet seen the session at rest), `sending`, or `unsure` (cut off while going in, so it may have arrived; Rove never sends it again by itself, and `queue-cancel` clears it).
+- `queue-list [--task-id ID]`: lists prompts held by `send --queue` (`{ items }`). `waits` says where each stands: `turn`, `answer`, `limit`, `line`, `engine`, `rest` (Rove has not yet seen the session at rest), `sending`, or `unsure` (cut off while going in, so it may have arrived; Rove never sends it again by itself, and `queue-cancel` clears it), or `aside` (a `rewind` took it out of the line; it is never sent, and `queue-cancel` clears it once its text is back with you).
 - `queue-edit --id q-N (--prompt TEXT | --prompt-file PATH)`: edits a queued prompt in place (`{ edited, item|reason }`).
 - `queue-cancel --id q-N`: removes a queued prompt: `{ cancelled: true }`, or `{ cancelled: false, reason }` when it is already going in (`pasting`) or gone (`not-found`).
 - `interrupt (--task-id ID [--tab TAB] | --task-ids a,b,c | --group GROUPID | --all)`: sends the engine's interrupt sequence to running tabs without closing the session.

@@ -14,9 +14,11 @@ Verbs for publishing, landing, syncing, archiving, and deleting sessions, plus m
 
 - `ensure-worktree --task-id ID`: materializes worktree without starting an engine (`{ worktreePath }`).
 - `remove-worktree --task-id ID [--force]`: deletes worktree directory while keeping session row and branch (`--force` saves a salvage ref first).
-- `checkpoint-list --task-id ID`: lists up to 100 file-only worktree checkpoints (`refs/rove/checkpoints/<workspaceTaskId>/<n>`).
+- `checkpoint-list --task-id ID`: lists up to 200 file-only worktree checkpoints (`refs/rove/checkpoints/<workspaceTaskId>/<n>`).
 - `checkpoint --task-id ID`: takes a file-only checkpoint now (`{ created, checkpoint, uncaptured? }`).
-- `rewind --task-id ID --to N [--force]`: restores worktree files to checkpoint `N` (checkpoints current state first as `undo.n`; refuses busy sessions unless `--force`).
+- `rewind-preview --task-id ID --tab TAB (--message REF | --undo ID) [--include-hand]`: what `rewind` would take back, changing nothing.
+- `rewind --task-id ID --tab TAB (--message REF | --undo ID) [--only files|conversation] [--include-hand] [--expect TOKEN]`: takes the session's own file changes and its conversation back to before a message (`.ref` in `read-output`), or takes a rewind back. See [Checkpoints](WORKTREES-CHECKPOINTS.md#go-back-to-a-message).
+- `rewind --task-id ID --to N [--force]`: restores every worktree file to checkpoint `N` (checkpoints current state first as `undo.n`; refuses busy sessions unless `--force`).
 - `export-branch --task-id ID`: fetches a LayerFS session's git branch from its mount into the host repo (`{ branch, commit }`).
 - `worktree-usage [--task-id ID] [--idle-days N] [--merged]`: reports disk usage (`bytes`, `ignoredBytes`) for owned worktrees, largest first; pre-warmed spares are reported apart under `pool`.
 - `worktree-reclaim (--merged | --idle-days N) [--dry-run]`: removes clean idle/merged worktrees (never forces; skips busy/dirty/multi-repo/shared checkouts) and deletes all pre-warmed spares.

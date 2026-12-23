@@ -54,6 +54,7 @@ export interface RawMessage {
   readonly via?: MessageVia
   readonly index?: number
   readonly scheduled?: true
+  readonly ref?: string
 }
 
 export type RawBlock = {
@@ -93,6 +94,7 @@ export interface Entry {
   readonly interrupted?: true
   readonly compaction?: { readonly tokensBefore?: number }
   readonly scheduled?: true
+  readonly ref?: string
 }
 
 export interface Notice {
@@ -338,6 +340,7 @@ function parsePage(
       }
     }
     const via = role === "user" ? message.via : undefined
+    const ref = role === "user" && message.ref && (!via || via.owner) ? { ref: message.ref } : {}
     if (via) {
       entries.push({
         index,
@@ -348,6 +351,7 @@ function parsePage(
         via,
         ...(via.images?.length ? { images: via.images } : {}),
         ...(via.files?.length ? { files: via.files } : {}),
+        ...ref,
       })
       return
     }
@@ -359,7 +363,7 @@ function parsePage(
     opens = false
     const entry: Entry = notice
       ? { index, role: "system", at: message.timestamp ?? "", text: notice.summary, tools, notice, ...scheduled }
-      : { index, role, at: message.timestamp ?? "", text: said, tools, ...scheduled }
+      : { index, role, at: message.timestamp ?? "", text: said, tools, ...scheduled, ...ref }
     entries.push(images.length > 0 ? { ...entry, images } : entry)
   })
   return { entries, failed, declined, outputs, toolImages, ended, thoughts }

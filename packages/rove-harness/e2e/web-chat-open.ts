@@ -12,6 +12,7 @@ import { groupOutbox } from "./web-group-outbox.ts"
 import { groupPhone } from "./web-group-phone.ts"
 import { groupPull } from "./web-group-pull.ts"
 import { messageCopy } from "./web-message-copy.ts"
+import { rewindChat } from "./web-rewind.ts"
 import { openWebSite } from "./web-site.ts"
 
 const STEP_MS = 10_000
@@ -408,6 +409,7 @@ try {
   failures.push(...(await messageCopy(browser, origin, process.env.ROVE_COPY_SHOTS)))
   failures.push(...(await chatHold(browser, origin, process.env.ROVE_QUOTE_SHOTS)))
   failures.push(...(await chatQuote(browser, origin, process.env.ROVE_QUOTE_SHOTS)))
+  failures.push(...(await rewindChat(browser, origin, process.env.ROVE_REWIND_SHOTS)))
   failures.push(...(await botClear(browser, origin)))
   failures.push(...(await earlierChat(browser, origin, process.env.ROVE_EARLIER_SHOTS)))
   for (const width of [1440, 390]) failures.push(...(await botQuiet(browser, origin, width)))

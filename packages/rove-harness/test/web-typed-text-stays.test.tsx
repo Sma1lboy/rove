@@ -12,8 +12,10 @@ import { ForkComposer } from "rove-web/src/new-session/continue-chat-dialog.tsx"
 import { RoutineComposer } from "rove-web/src/routines/routine-composer.tsx"
 import { FeedbackSection } from "rove-web/src/settings/settings-feedback.tsx"
 import { useStore } from "rove-web/src/store.ts"
-import { restoreDrafts } from "rove-web/src/terminal/composer/term-drafts.ts"
+import { TermComposer } from "rove-web/src/terminal/composer/term-composer.tsx"
+import { draftKey, getDraft, restoreDrafts, setDraft } from "rove-web/src/terminal/composer/term-drafts.ts"
 import { closeDialog, dialog, newSession, openNewSessionFrom, toasts } from "rove-web/src/ui.ts"
+import { holdPage } from "rove-web/src/unsent/pages.ts"
 import { afterEach, expect, test, vi } from "vitest"
 
 vi.hoisted(() => {
@@ -282,3 +284,77 @@ test("editing one file note leaves a half-written new one alone", async () => {
   expect(document.querySelector("li")?.textContent).toContain("first, fixed")
   expect(field().value).toBe("half a thought")
 })
+
+for (const works of [true, false])
+  test(`a file still uploading in the chat's box holds a send from the terminal's box, and ${works ? "goes with it" : "a failure stops it"}`, async () => {
+    const model = start()
+    const sent: { prompt: string }[] = []
+    let settle = () => {}
+    const upload = () =>
+      new Promise((done, fail) => {
+        settle = () => (works ? done({ path: "/h/a/shot.txt", kind: "file" }) : fail(new Error("disk full")))
+      })
+    const answer = vi.mocked(model.client.request).getMockImplementation() as (op: string) => Promise<unknown>
+    vi.mocked(model.client.request).mockImplementation((async (op: string, args: { prompt: string }) => {
+      if (op === "attachment.put") return upload()
+      if (op !== "tab.send") return answer(op)
+      sent.push(args)
+      return { delivered: true }
+    }) as never)
+    const tab = works ? "tab-1" : "tab-2"
+    await show(
+      <>
+        <TermComposer model={model} taskId="T1" tabId={tab} chat />
+        <TermComposer model={model} taskId="T1" tabId={tab} />
+      </>,
+    )
+    const [chat, terminal] = [...document.querySelectorAll<HTMLFormElement>("form[data-composer]")]
+    const dataTransfer = { types: ["Files"], files: [new File(["x"], "shot.txt")] }
+    await act(async () => {
+      const row = chat?.querySelector('[data-tp-part="composer-row"]')
+      row?.dispatchEvent(Object.assign(new Event("drop", { bubbles: true, cancelable: true }), { dataTransfer }))
+    })
+    await vi.waitFor(() => expect(model.client.request).toHaveBeenCalledWith("attachment.put", expect.anything()))
+    await act(async () => setDraft(draftKey("T1", tab), "match this"))
+    await act(async () => terminal?.requestSubmit())
+    expect(sent).toEqual([])
+    await act(async () => settle())
+    if (works) await vi.waitFor(() => expect(sent).toHaveLength(1))
+    else await vi.waitFor(() => expect(toasts.get().map((one) => one.text)).toContain("disk full"))
+    expect(sent.map((args) => args.prompt)).toEqual(works ? ["match this\n\nfiles[0]: /h/a/shot.txt"] : [])
+    await vi.waitFor(() => expect(getDraft(draftKey("T1", tab))).toBe(works ? "" : "match this"))
+  })
+
+for (const [how, tab] of [["removed", "tab-3"], ["sent", "tab-4"]] as const)
+  test(`a file ${how} from one message box is not put back by a later send from another`, async () => {
+    holdPage()
+    const model = start()
+    const sent: string[] = []
+    const answer = vi.mocked(model.client.request).getMockImplementation() as (op: string) => Promise<unknown>
+    vi.mocked(model.client.request).mockImplementation((async (op: string, args: { prompt: string }) => {
+      if (op !== "tab.send") return answer(op)
+      sent.push(args.prompt)
+      return { delivered: true }
+    }) as never)
+    const kept = `rove.web.attach.${draftKey("T1", tab)}`
+    const file = { id: "a", name: "shot.txt", mime: "text/plain", kind: "file", path: "/h/a/shot.txt" }
+    sessionStorage.setItem(kept, JSON.stringify([file]))
+    await show(
+      <>
+        <TermComposer model={model} taskId="T1" tabId={tab} />
+        <TermComposer model={model} taskId="T1" tabId="tab-9" />
+      </>,
+    )
+    const say = async (at: number, id: string, text: string) => {
+      await act(async () => setDraft(draftKey("T1", id), text))
+      await act(async () => document.querySelectorAll<HTMLFormElement>("form[data-composer]")[at]?.requestSubmit())
+      await vi.waitFor(() => expect(getDraft(draftKey("T1", id))).toBe(""))
+    }
+    expect(document.querySelectorAll("form[data-composer] li")).toHaveLength(1)
+    if (how === "removed") await click("Remove shot.txt")
+    else await say(0, tab, "match this")
+    expect(sessionStorage.getItem(kept)).toBe("[]")
+    await say(1, "tab-9", "something else")
+    expect(sent).toEqual([...(how === "sent" ? ["match this\n\nfiles[0]: /h/a/shot.txt"] : []), "something else"])
+    expect(sessionStorage.getItem(kept)).toBe("[]")
+  })
