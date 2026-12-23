@@ -162,6 +162,27 @@ const playFrom = (page: Page, tag: string, at: number) =>
       }, at),
   )
 
+async function renewed(page: Page, tag: string, playing: boolean) {
+  const old = page.locator(tag).first()
+  await old.evaluate(async (el: HTMLMediaElement, on) => {
+    const demo = Reflect.get(window, "__roveDemo") as { put(op: string, reply: unknown): void }
+    demo.put("media.open", { url: "/media/clip.webm?again", size: 1 })
+    el.volume = 0.5
+    if (on) void el.play().catch(() => undefined)
+    el.dispatchEvent(new Event("error"))
+  }, playing)
+  const next = page.locator('video[src$="?again"]').first()
+  await next.waitFor()
+  return within(
+    "going on after a new link",
+    next.evaluate(async (el: HTMLMediaElement, on) => {
+      if (!on) await el.play()
+      for (let i = 0; i < 50 && (el.paused || el.currentTime < 1); i++) await new Promise((go) => setTimeout(go, 100))
+      return { at: el.currentTime, playing: !el.paused, muted: el.muted, volume: el.volume }
+    }, playing),
+  )
+}
+
 async function shoot(page: Page, name: string) {
   await page.waitForTimeout(400)
   await page.waitForFunction(() =>
@@ -221,6 +242,11 @@ async function phone(browser: Browser, engine: string) {
   expect(!wide, `${engine}, phone: players fit the column`)
   await playFrom(page, '[data-media="ready"] video', 4)
   expect(media.length > 0, `${engine}, phone: it plays when asked`)
+  const kept = await renewed(page, '[data-media="ready"] video', false)
+  expect(
+    kept.at > 4 && kept.playing && kept.muted,
+    `${engine}, phone: after a new link it goes on from the same second, still muted (${JSON.stringify(kept)})`,
+  )
   if (SHOTS && engine === "chromium") {
     await page.locator('[data-media="ready"] video').first().scrollIntoViewIfNeeded()
     await shoot(page, "media-phone-light")
@@ -303,6 +329,11 @@ async function file(browser: Browser, engine: string) {
     return { on: on(), at, paused, muted, autoplay, readyState }
   })
   expect(again.on, `${engine}: Reload goes on from the same second (${JSON.stringify(again)})`)
+  const kept = await renewed(page, "video", true)
+  expect(
+    kept.at > 5 && kept.playing && kept.muted && kept.volume === 0.5,
+    `${engine}: a new link while it plays goes on from the same second, still muted (${JSON.stringify(kept)})`,
+  )
   await page.context().close()
 }
 
@@ -310,7 +341,10 @@ const engines = process.argv.includes("webkit") ? [chromium, webkit] : [chromium
 for (const engine of engines) {
   const browser = await engine.launch()
   try {
-    for (const walk of [desktop, phone, relay, file]) await walk(browser, engine.name())
+    for (const walk of [desktop, phone, relay, file])
+      await walk(browser, engine.name()).catch((err) =>
+        expect(false, `${engine.name()}, ${walk.name}: ${String(err).split("\n")[0]}`),
+      )
   } finally {
     await browser.close()
   }
