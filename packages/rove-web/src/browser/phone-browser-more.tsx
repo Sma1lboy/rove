@@ -2,7 +2,9 @@ import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { GlassButton } from "@sma1lboy/rove-ui/phone.tsx"
 import type { TaskRow } from "rove-bridge/protocol"
 import { artifactKind, isMedia } from "../artifacts/artifact.ts"
-import { fileViewKey, notesAsked, showSource, sourceShown } from "../artifacts/file-view-state.ts"
+import { editorShown, fileViewKey, notesAsked, showSource, sourceShown } from "../artifacts/file-view-state.ts"
+import { canEdit } from "../files/file-source.ts"
+import { startEditing } from "../files/start-editing.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { type NarrowView, narrowView } from "../panels/panel-layout.ts"
@@ -48,12 +50,26 @@ export function phoneBrowserItems(
     items.push({ label: t("browser.reload"), run: () => edit((col) => rereadFileTab(col, url, Date.now())) })
     if (tab.at > 0) items.push({ label: t("browser.back"), run: () => edit((col) => stepTab(col, tab.id, tab.at - 1)) })
     const reader = fileReader(taskId, path, tasks)
-    if (reader && artifactKind(path) && !isMedia(artifactKind(path))) {
-      const key = fileViewKey(reader.taskId, reader.path)
+    const key = fileViewKey(reader.taskId, reader.path)
+    const editable = canEdit(
+      reader.path,
+      tasks.find((task) => task.id === reader.taskId),
+    )
+    const editing = editable && editorShown.get().has(key)
+    const editItem: MenuItem[] = editable
+      ? [{ label: t("docs.edit"), section: "look", checked: editing, run: () => startEditing(key) }]
+      : []
+    if (artifactKind(path) && !isMedia(artifactKind(path))) {
       const source = sourceShown.get().has(key)
       items.push(
-        { label: t("artifact.preview"), section: "look", checked: !source, run: () => showSource(key, false) },
-        { label: t("artifact.source"), section: "look", checked: source, run: () => showSource(key, true) },
+        {
+          label: t("artifact.preview"),
+          section: "look",
+          checked: !source && !editing,
+          run: () => showSource(key, false),
+        },
+        { label: t("artifact.source"), section: "look", checked: source && !editing, run: () => showSource(key, true) },
+        ...editItem,
         {
           label: t("artifactNotes.title"),
           section: "look",
@@ -62,6 +78,11 @@ export function phoneBrowserItems(
             notesAsked.set(key)
           },
         },
+      )
+    } else if (editable) {
+      items.push(
+        { label: t("docs.read"), section: "look", checked: !editing, run: () => showSource(key, false) },
+        ...editItem,
       )
     }
   }

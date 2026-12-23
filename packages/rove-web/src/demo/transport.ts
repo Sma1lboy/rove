@@ -7,7 +7,7 @@ import bots from "./bots-fixture.json"
 import { demoImageReply } from "./demo-images.ts"
 import { demoMediaReply } from "./demo-media.ts"
 import { demoDocs } from "./docs.ts"
-import { demoBrowse, demoFile, demoFind, demoSearch } from "./files.ts"
+import { demoBrowse, demoFile, demoFind, demoSearch, demoTextFile } from "./files.ts"
 import { demoKanban } from "./group-archive.ts"
 import { demoGroups } from "./groups.ts"
 import { LONG_CHAT, longChatAdd, longChatRead, longChatSay, quietEnd, quietStart } from "./long-chat.ts"
@@ -213,6 +213,7 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     ops["prefs.get"].prefs[args.key] = args.value ?? null
     return { prefs: ops["prefs.get"].prefs }
   }
+  if (op === "files.text" || op === "files.save") return demoTextFile(op, args) as unknown as Json
   if (op === "files.browse") return demoBrowse(args) as unknown as Json
   if (op === "files.search") return demoSearch(args).end as unknown as Json
   if (op === "files.find") {

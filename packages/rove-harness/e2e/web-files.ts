@@ -3,6 +3,7 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { type Browser, type Page, chromium } from "@playwright/test"
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
+import { editWalk } from "./files/edit-walk.ts"
 import { type Home, api, seedHome, stopHome, worktree } from "./tour/seed.ts"
 import { type Bridge, startBridge, stopBridge } from "./tour/shoot.ts"
 
@@ -37,7 +38,7 @@ async function seedFiles(dir: string, outside: string): Promise<void> {
   await writeFile(join(outside, "notes.txt"), "one\ntwo\na needle elsewhere\n")
 }
 
-async function walk(phone: boolean, url: string, task: string, outside: string): Promise<void> {
+async function walk(phone: boolean, url: string, task: string, dir: string, outside: string): Promise<void> {
   const name = phone ? "phone" : "desktop"
   const context = await (browser as Browser).newContext(
     phone
@@ -102,6 +103,7 @@ async function walk(phone: boolean, url: string, task: string, outside: string):
       await files()
       await button("Open a file").click()
     } else {
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
       await page.keyboard.press("Control+a")
       await page.keyboard.press("g")
     }
@@ -191,8 +193,19 @@ async function walk(phone: boolean, url: string, task: string, outside: string):
     await shot("recent")
     await page.keyboard.press("Escape")
   })
+  await editWalk({
+    page,
+    phone,
+    dir,
+    outside,
+    open: async (typed) => (await quickOpen(typed)).press("Enter"),
+    step,
+    check: (what, ok, detail) => check(`${name}: ${what}`, ok, detail),
+    shot,
+  })
   if (!phone)
     await step("search shortcut", async () => {
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
       await page.keyboard.press("Control+a")
       await page.keyboard.press("Shift+F")
       await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Search text in files")
@@ -212,10 +225,11 @@ try {
   const { tasks } = api(home, ["list"]) as { tasks: { id: string; title: string }[] }
   const task = tasks.find((one) => one.title === "Dark mode for settings page")?.id as string
   const outside = join(root, "elsewhere")
-  await seedFiles(await worktree(home, task), outside)
+  const dir = await worktree(home, task)
+  await seedFiles(dir, outside)
   bridge = await startBridge(home)
   browser = await chromium.launch()
-  for (const phone of [false, true]) await walk(phone, bridge.url, task, outside)
+  for (const phone of [false, true]) await walk(phone, bridge.url, task, dir, outside)
 } catch (err) {
   check("the walk ran to its end", false, err instanceof Error ? err.message : String(err))
 } finally {

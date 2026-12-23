@@ -1,5 +1,6 @@
 import { readFilePart } from "@sma1lboy/rove-client/worktree/file-part.ts"
 import { readPreviewFile } from "@sma1lboy/rove-client/worktree/file-read.ts"
+import { readFileText, writeFileText } from "@sma1lboy/rove-client/worktree/file-text.ts"
 import {
   worktreeDiff,
   worktreeDiffFile,
@@ -45,7 +46,7 @@ async function readWorktree<T>(
   const there = linkedWorktree(wt.path)
   if (!there) return here(wt, await refuseFilesOutside(ctx, wt.path))
   const given = pass.flatMap((name) => {
-    const value = ctx.args.str(name)
+    const value = ctx.args.raw(name)
     return value === undefined ? [] : [[name, value] as const]
   })
   const params: ApiParams = { "task-id": there.taskId, ...Object.fromEntries(given) }
@@ -59,6 +60,15 @@ async function readWorktree<T>(
   }
   return envelope.result as T
 }
+
+const TEXT_PATH = {
+  name: "path",
+  type: "string",
+  required: true,
+  placeholder: "PATH",
+  description: "The file: relative to the worktree, or absolute.",
+  file: true,
+} as const
 
 export const REVIEW_VERBS: readonly VerbSpec[] = [
   {
@@ -184,6 +194,53 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
         const { files: fileCount, ...totals } = end
         return { files: found, fileCount, ...totals, ...(dir ? { dir } : {}) }
       }),
+  },
+  {
+    name: "worktree-text",
+    brief: "Read a text file with the version a save needs.",
+    group: "read",
+    summary:
+      "Read one text file for editing. Returns { path, file }: `file` is null when there is no such file, `unchanged` when it still has the `--known` version, else { text, rev, readOnly? }. `readOnly` is `binary`, `too-large` (over 4 MB) or `encoding` (not UTF-8), and then `text` is empty. Pass `rev` to `worktree-write --base`. Runs where the worktree lives.",
+    flags: [
+      F.taskId(),
+      TEXT_PATH,
+      { name: "known", type: "string", placeholder: "REV", description: "The `rev` you already have." },
+    ],
+    handler: (ctx) =>
+      readWorktree(ctx, "worktree-text", ["path", "known"], (wt, resolved) => {
+        const path = ctx.args.require("path")
+        return readFileText(wt.path, path, ctx.args.str("known"), resolved.get(path))
+      }),
+  },
+  {
+    name: "worktree-write",
+    brief: "Save a text file unless it changed on disk.",
+    group: "edit",
+    summary:
+      "Save one text file, up to 4 MB of UTF-8. Writes only when the file still has the `--base` version from `worktree-text`, or, without `--base`, when there is no such file. Returns { rev }, or { conflict } with what is on disk now (null when it was deleted) and nothing written. Text is stored as given, line endings included; permissions stay, and a link's target is what changes. Runs where the worktree lives.",
+    flags: [
+      F.taskId(),
+      TEXT_PATH,
+      {
+        name: "text",
+        type: "string",
+        required: true,
+        emptyOk: true,
+        placeholder: "TEXT",
+        description: "The whole new content.",
+      },
+      { name: "base", type: "string", placeholder: "REV", description: "The `rev` this edit started from." },
+    ],
+    handler: (ctx) =>
+      readWorktree(ctx, "worktree-write", ["path", "text", "base"], (wt) =>
+        writeFileText(
+          wt.path,
+          ctx.args.require("path"),
+          ctx.args.raw("text") ?? "",
+          ctx.args.str("base") ?? null,
+          ctx.caller.insideWorktree !== undefined,
+        ),
+      ),
   },
   {
     name: "worktree-diff",

@@ -1,4 +1,4 @@
-# Find and open files
+# Find, open and edit files
 
 Open **Files** in the side panel of a session. The box at the top searches the text of its files, and the button beside it opens a file by name. On a phone, both are in the **Files** view.
 
@@ -28,4 +28,15 @@ A search lists at most 2,000 matching lines, 100 per file, and ends after 30 sec
 
 For a session on another computer, the search runs there and its results arrive together at the end. **Stop** drops them, but the search over there runs on until it finishes or its 30 seconds are up.
 
-People you [share a session with](SHARING.md) cannot list, search or open files.
+## Edit a file
+
+Open a text file and press **Edit** (on a phone, **More** > **Edit**). Code is coloured by file type, and the editor opens where you were reading. What you type is saved after a short pause, or at once with `ctrl+s` (`cmd+s` on macOS); **View** goes back. `ctrl+f` (`cmd+f`) finds and replaces, and `ctrl+z` (`cmd+z`) undoes.
+
+- Line endings, text encoding marks, a missing last newline and the file's permissions stay as they were.
+- Select lines and press **Quote** to put them in the message box with the file's path and line numbers.
+- When an agent changes the file while you have unsaved text, nothing is overwritten: a bar offers **Compare**, **Reload from disk**, **Overwrite** and **Keep my edits**, as for [project docs](WEB-DOCS.md#let-an-agent-edit-it).
+- A file outside the session can be edited too, if your account on that computer may write it.
+- Over the relay, only common languages are coloured, to keep the page small to download. Other files are edited as plain text.
+- Files over 4 MB, files that are not UTF-8 text, and files of an `ssh://` project cannot be edited here.
+
+People you [share a session with](SHARING.md) cannot list, search, open or change files.

@@ -1,10 +1,11 @@
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands"
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language"
 import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search"
-import { EditorState, Text, Transaction } from "@codemirror/state"
+import { Compartment, EditorState, type Extension, Text, Transaction } from "@codemirror/state"
 import { EditorView, keymap, lineNumbers as numbers } from "@codemirror/view"
 import { tags } from "@lezer/highlight"
 import { useEffect, useMemo, useRef } from "react"
+import { type FileJump, jumpWaits, takeJump } from "../browser/file-jump.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { useStore } from "../store.ts"
 import { passageHosts } from "../transcript/quote-selection.tsx"
@@ -21,7 +22,8 @@ const INK = HighlightStyle.define([
   { tag: [tags.link, tags.url], color: "var(--primary)" },
   { tag: [tags.processingInstruction, tags.comment, tags.meta], color: "var(--syntax-comment)" },
   { tag: [tags.monospace, tags.string], color: "var(--syntax-string)" },
-  { tag: tags.keyword, color: "var(--syntax-keyword)" },
+  { tag: [tags.attributeName, tags.propertyName], color: "var(--syntax-function)" },
+  { tag: [tags.keyword, tags.tagName], color: "var(--syntax-keyword)" },
   { tag: [tags.number, tags.bool], color: "var(--syntax-number)" },
   { tag: tags.function(tags.variableName), color: "var(--syntax-function)" },
   { tag: [tags.typeName, tags.className], color: "var(--syntax-type)" },
@@ -122,14 +124,14 @@ export function SourceEditor(props: {
   label: string
   lineNumbers?: boolean
   readOnly?: boolean
-  line?: number
+  jump?: FileJump
   quoteKey?: string
   onQuote?: (passage: Passage) => void
   onNote?: (passage: Passage) => void
   marks?: readonly Passage[]
   goTo?: Passage | null
 }) {
-  const { doc, label, lineNumbers = false, readOnly = false, line, quoteKey, marks, goTo } = props
+  const { doc, label, lineNumbers = false, readOnly = false, jump, quoteKey, marks, goTo } = props
   const locale = useLocale()
   const { outside } = useStore(doc.state)
   const host = useRef<HTMLDivElement>(null)
@@ -145,6 +147,9 @@ export function SourceEditor(props: {
   useEffect(() => {
     const parent = host.current
     if (!parent) return
+    const language = new Compartment()
+    const spoken = languageFor(doc.source.name)
+    const later = spoken instanceof Promise ? spoken : null
     const view = new EditorView({
       parent,
       state: EditorState.create({
@@ -160,7 +165,7 @@ export function SourceEditor(props: {
           lineNumbers ? numbers() : [],
           EditorView.lineWrapping,
           EditorView.contentAttributes.of({ "aria-label": label }),
-          languageFor(doc.source.name),
+          language.of(later ? [] : (spoken as Extension)),
           syntaxHighlighting(INK),
           LOOK,
           passageMarks,
@@ -185,6 +190,10 @@ export function SourceEditor(props: {
       }),
     })
     editor.current = view
+    later?.then(
+      (loaded) => editor.current === view && view.dispatch({ effects: language.reconfigure(loaded) }),
+      () => {},
+    )
     return () => {
       editor.current = null
       view.destroy()
@@ -211,8 +220,10 @@ export function SourceEditor(props: {
   }, [marks, doc, ending, label, lineNumbers, readOnly, locale])
 
   useEffect(() => {
-    if (editor.current && line !== undefined) showLine(editor.current, line)
-  }, [line])
+    if (!editor.current || !jumpWaits(jump)) return
+    takeJump(jump)
+    showLine(editor.current, jump.line)
+  }, [jump])
   useEffect(() => {
     if (editor.current && goTo) showLine(editor.current, goTo.from)
   }, [goTo])

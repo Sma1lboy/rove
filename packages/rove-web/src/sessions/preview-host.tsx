@@ -2,8 +2,11 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { useEffect } from "react"
 import { ArtifactView } from "../artifacts/artifact-view.tsx"
 import { artifactKind, isMedia } from "../artifacts/artifact.ts"
-import { fileViewKey, showSource, sourceShown } from "../artifacts/file-view-state.ts"
+import { editorShown, fileViewKey, showSource, sourceShown } from "../artifacts/file-view-state.ts"
 import { jumpWaits } from "../browser/file-jump.ts"
+import { FileEditor } from "../files/file-editor.tsx"
+import { canEdit, savedFiles } from "../files/file-source.ts"
+import { editPlace, startEditing } from "../files/start-editing.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { useNarrow } from "../shell/layout.ts"
@@ -21,42 +24,66 @@ export function PreviewHost(props: {
   notesTo?: { readonly taskId: string; readonly path: string }
 }) {
   useLocale()
-  const { model, view, reloadAt } = props
+  const { model, view } = props
   const kind = view.path === "." ? null : artifactKind(view.path)
   const key = fileViewKey(view.taskId, view.path)
   const media = isMedia(kind)
+  const reloadAt = `${props.reloadAt ?? ""}|${useStore(savedFiles).get(key) ?? ""}`
   const source = useStore(sourceShown).has(key) && !media
+  const task = useStore(model.tasks)?.tasks.find((row) => row.id === view.taskId)
+  const editable = view.file === true && canEdit(view.path, task)
+  const editing = useStore(editorShown).has(key) && editable
+  const place = useStore(editPlace)
   const readable = kind !== null && kind !== "image" && kind !== "pdf" && !media
   const { jump } = view
   useEffect(() => {
-    if (readable && jumpWaits(jump)) showSource(key, true)
-  }, [readable, jump, key])
+    if (readable && !editing && jumpWaits(jump)) showSource(key, true)
+  }, [readable, editing, jump, key])
   const tucked = useNarrow() && view.file === true
-  if (!kind) return <PreviewView {...props} />
+  const pill = (label: string, on: boolean, pick: () => void) => (
+    <Button variant="pill" hit="tight" aria-current={on} onClick={pick}>
+      {label}
+    </Button>
+  )
+  const modes = !tucked && !media && (kind || editable) && (
+    <>
+      {kind && pill(t("artifact.preview"), !source && !editing, () => showSource(key, false))}
+      {pill(t(kind ? "artifact.source" : "docs.read"), !editing && (source || !kind), () =>
+        showSource(key, kind !== null),
+      )}
+      {editable && pill(t("docs.edit"), editing, () => startEditing(key))}
+    </>
+  )
+  if (!kind && !editable) return <PreviewView {...props} />
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {!tucked && !media && (
-        <div className="flex gap-x-3 px-2.5 py-1">
-          <Button variant="pill" hit="tight" aria-current={!source} onClick={() => showSource(key, false)}>
-            {t("artifact.preview")}
-          </Button>
-          <Button variant="pill" hit="tight" aria-current={source} onClick={() => showSource(key, true)}>
-            {t("artifact.source")}
-          </Button>
+    <div data-file-view={key} className="flex min-h-0 min-w-0 flex-1 flex-col">
+      {modes && !editing && <div className="flex gap-x-3 px-2.5 py-1">{modes}</div>}
+      {kind && (
+        <div className={source || editing ? "hidden" : "flex min-h-0 min-w-0 flex-1 flex-col"}>
+          <ArtifactView
+            model={model}
+            taskId={view.taskId}
+            path={view.path}
+            kind={kind}
+            reloadAt={reloadAt}
+            notesTucked={tucked}
+            notesTo={props.notesTo}
+          />
         </div>
       )}
-      <div className={source ? "hidden" : "flex min-h-0 min-w-0 flex-1 flex-col"}>
-        <ArtifactView
+      {editing ? (
+        <FileEditor
           model={model}
           taskId={view.taskId}
           path={view.path}
-          kind={kind}
-          reloadAt={reloadAt}
-          notesTucked={tucked}
-          notesTo={props.notesTo}
+          shown={props.active}
+          quoteTo={props.notesTo?.taskId ?? view.taskId}
+          jump={jumpWaits(jump) || place?.key !== key ? jump : place.jump}
+          modes={modes}
         />
-      </div>
-      {source && <PreviewView {...props} />}
+      ) : (
+        (source || !kind) && <PreviewView {...props} reloadAt={reloadAt} />
+      )}
     </div>
   )
 }

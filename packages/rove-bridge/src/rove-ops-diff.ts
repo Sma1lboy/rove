@@ -43,7 +43,6 @@ async function readLocalDiffFile(
   scope: PreviewScope | "turn",
   opts: { ignoreWhitespace: boolean },
   ref?: string,
-  content?: boolean,
   turn?: number,
 ): Promise<unknown> {
   if (scope === "turn") {
@@ -54,7 +53,6 @@ async function readLocalDiffFile(
       throw err instanceof ApiError ? new BridgeError(err.code, err.message) : err
     })
   }
-  if (scope === "working" && content) return loadFileContent(worktreePath, path)
   if (scope === "working") return loadPreviewData(worktreePath, path, undefined, opts)
   let base: string | null
   if (ref !== undefined) {
@@ -146,9 +144,10 @@ export function createDiffOps(
       if (isRemoteWorkspace(task.worktreePath)) return viaVerb()
       if (elsewhere) return loadFileAt(task.worktreePath, path)
       const wt = task.worktreePath
-      const key = `${wt}\0${path}\0${scope}\0${ignoreWhitespace === true ? 1 : 0}\0${ref ?? ""}\0${content === true ? 1 : 0}\0${turn ?? ""}\0${changesStamp(readChanges?.(), wt)}`
+      if (scope === "working" && content) return loadFileContent(wt, path)
+      const key = `${wt}\0${path}\0${scope}\0${ignoreWhitespace === true ? 1 : 0}\0${ref ?? ""}\0${turn ?? ""}\0${changesStamp(readChanges?.(), wt)}`
       return fileCache.get(key, () =>
-        readLocalDiffFile(task, wt, path, scope, { ignoreWhitespace: ignoreWhitespace === true }, ref, content, turn),
+        readLocalDiffFile(task, wt, path, scope, { ignoreWhitespace: ignoreWhitespace === true }, ref, turn),
       )
     },
   }

@@ -3,6 +3,7 @@ import { cpSync, existsSync, readFileSync, readdirSync, renameSync, rmSync, writ
 import { relayHeadersFile } from "rove-bridge/web-static"
 import { build } from "vite"
 import { relayClientUrl } from "./relay-client-urls.ts"
+import { relayLanguages } from "./relay-languages.ts"
 
 const staged = process.argv[2]
 const out = staged ?? "dist"
@@ -12,6 +13,7 @@ if (existsSync(`${out}/build.json`))
 await build({
   base: "/relay-client/",
   logLevel: "warn",
+  plugins: [relayLanguages],
   experimental: { renderBuiltUrl: relayClientUrl },
   build: { outDir: `${out}/relay-client`, emptyOutDir: true, rolldownOptions: { output: { codeSplitting: false } } },
 })

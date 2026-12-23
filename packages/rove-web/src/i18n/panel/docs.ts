@@ -85,6 +85,9 @@ export const en = {
     fileNotText: "That file is not UTF-8 text.",
   },
   editor: {
+    fileGone: "This file was deleted or moved.",
+    fileTooLarge: "This file is over 4 MB, too large to edit here.",
+    fileNotText: "This file is not UTF-8 text, so it cannot be edited here.",
     saved: "Saved",
     saving: "Saving…",
     held: "Not saved. Your next edit replaces the version on disk.",
@@ -207,6 +210,9 @@ export const zh: typeof en = {
     fileNotText: "这个文件不是 UTF-8 文本。",
   },
   editor: {
+    fileGone: "这个文件已被删除或移走。",
+    fileTooLarge: "这个文件超过 4 MB，太大了，无法在这里编辑。",
+    fileNotText: "这个文件不是 UTF-8 文本，无法在这里编辑。",
     saved: "已保存",
     saving: "正在保存…",
     held: "还没保存。下次编辑会替换磁盘上的版本。",
