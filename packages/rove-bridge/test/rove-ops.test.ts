@@ -356,14 +356,11 @@ describe("task row extras", () => {
 })
 
 describe("diff file path", () => {
-  test.each([
-    ["/etc/passwd", "branch"],
-    ["../outside", "working"],
-    ["a/../../b", "working"],
-  ] as const)(
-    "%p has no %s diff in the worktree, so it is refused before git or the filesystem is touched",
-    async (path, scope) => {
+  test.each(["/etc/passwd", "../outside", "a/../../b"])(
+    "%p could escape the worktree, so it is refused before git or the filesystem is touched",
+    async (path) => {
       const client = { request: () => Promise.reject(new Error("daemon touched")) } as unknown as RoveDaemonClient
+      const scope = path.startsWith("/") ? "branch" : "working"
       await expect(createRoveOps(client).diffFile("T1", path, scope)).rejects.toMatchObject({ code: "BAD_ARGS" })
     },
   )
