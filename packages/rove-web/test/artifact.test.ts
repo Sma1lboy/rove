@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { createHash } from "node:crypto"
 import { HTML_POLICY, artifactKind, blobType, htmlDocument, textOf } from "../src/artifacts/artifact.ts"
-import { rereadEvery, seeFile } from "../src/artifacts/live-reload.ts"
+import { fileChanges, fileLooked, fileShown, rereadEvery, seeFile } from "../src/artifacts/live-reload.ts"
 import { notLoadedNames, pageSaid, resolveRef, svgIsLive, svgPage } from "../src/artifacts/page-bundle.ts"
 
 describe("artifact kinds", () => {
@@ -106,6 +106,32 @@ describe("the page's frame", () => {
     expect(rereadEvery(10, 1)).toBe(2_000)
     expect(rereadEvery(5 * 1024 * 1024, 1)).toBeGreaterThan(60_000)
     expect(rereadEvery(10, 60)).toBe(12_000)
+  })
+
+  test("a file that changed between its text and the first look is read again, and settles", () => {
+    fileShown("t", "a.md", "v1")
+    fileLooked("t", "a.md", "v2", 10)
+    expect(fileChanges("t", "a.md")).toBe(1)
+    fileShown("t", "a.md", "v2")
+    fileLooked("t", "a.md", "v2", 10)
+    expect(fileChanges("t", "a.md")).toBe(1)
+    fileLooked("t", "late.md", "v2", 10)
+    fileShown("t", "late.md", "v1")
+    fileLooked("t", "late.md", "v2", 10)
+    expect(fileChanges("t", "late.md")).toBe(1)
+    fileShown("t", "both.md", "v1")
+    fileShown("t", "both.md", "v2")
+    fileLooked("t", "both.md", "v2", 10)
+    expect(fileChanges("t", "both.md")).toBe(1)
+    fileShown("t", "older-rove.md", undefined)
+    fileLooked("t", "older-rove.md", "v2", 10)
+    expect(fileChanges("t", "older-rove.md")).toBe(1)
+    fileShown("t", "older-rove.md", undefined)
+    fileLooked("t", "older-rove.md", "v2", 10)
+    expect(fileChanges("t", "older-rove.md")).toBe(1)
+    fileShown("t", "gone.md", null)
+    fileLooked("t", "gone.md", "v1", 10)
+    expect(fileChanges("t", "gone.md")).toBe(1)
   })
 
   test("a file is read again when it changes, goes or comes back, and a large one not at every write", () => {

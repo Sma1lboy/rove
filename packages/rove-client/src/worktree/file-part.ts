@@ -3,7 +3,7 @@ import { extname } from "node:path"
 import { PREVIEW_MIME, type PreviewFile } from "@sma1lboy/rove-client/worktree/file-read.ts"
 import { execHostForWorktreePath } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
-import { readPartOver } from "@sma1lboy/rove-core/worktree/file-on.ts"
+import { localVersion, readPartOver } from "@sma1lboy/rove-core/worktree/file-on.ts"
 import { filePath } from "@sma1lboy/rove-core/worktree/folder.ts"
 
 export const FILE_PART_MAX_BYTES = 2 * 1024 * 1024
@@ -36,7 +36,6 @@ const PART_MIME: Readonly<Record<string, string>> = {
 
 export interface FilePart extends PreviewFile {
   readonly offset: number
-  readonly version: string
 }
 
 export async function readFilePart(
@@ -65,7 +64,8 @@ export async function readFilePart(
     throw new ApiError(`${path} cannot be read`, "NOT_READABLE")
   })
   try {
-    const { size, mtimeMs } = await file.stat()
+    const stat = await file.stat()
+    const { size } = stat
     const want = Math.max(0, Math.min(length, FILE_PART_MAX_BYTES, size - offset))
     const buffer = Buffer.allocUnsafe(want)
     let got = 0
@@ -79,7 +79,7 @@ export async function readFilePart(
       mime,
       size,
       offset,
-      version: `${Math.round(mtimeMs)}-${size}`,
+      version: localVersion(stat),
       base64: buffer.subarray(0, got).toString("base64"),
     }
   } finally {

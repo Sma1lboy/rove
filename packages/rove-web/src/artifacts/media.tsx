@@ -9,6 +9,7 @@ import { relayed } from "../relay/relay-transport.ts"
 import * as s from "../ui/media.ts"
 import type { MediaKind } from "./artifact.ts"
 import { type FileSource, readFileParts } from "./file-parts.ts"
+import { fileShown, isGone } from "./live-reload.ts"
 import { readFailure, sizeText } from "./read-failure.ts"
 
 const MAX_DOWNLOAD = 200 * 1024 * 1024
@@ -21,6 +22,7 @@ interface MediaClient {
 interface MediaReply {
   readonly url: string
   readonly size: number
+  readonly version?: string
 }
 
 type Load =
@@ -119,10 +121,16 @@ export function LocalMedia({
     const show = (next: Load) => mine === turn.current && setLoad(next)
     setLoad({ kind: "asking" })
     client.request<MediaReply>("media.open", { taskId, path }).then(
-      ({ url, size }) => show(relayed ? { kind: "tap", size } : { kind: "ready", url }),
-      (err) => show(failure(err)),
+      ({ url, size, version }) => {
+        if (mine === turn.current && !chat) fileShown(taskId, path, version)
+        show(relayed ? { kind: "tap", size } : { kind: "ready", url })
+      },
+      (err) => {
+        if (mine === turn.current && !chat && isGone(err)) fileShown(taskId, path, null)
+        show(failure(err))
+      },
     )
-  }, [client, taskId, path])
+  }, [client, taskId, path, chat])
   useEffect(() => {
     ask()
     return () => {

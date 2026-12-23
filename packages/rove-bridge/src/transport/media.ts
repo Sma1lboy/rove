@@ -25,6 +25,7 @@ export interface MediaFile {
   readonly url: string
   readonly mime: string
   readonly size: number
+  readonly version: string
 }
 
 const HEADERS = {
@@ -64,7 +65,7 @@ export class MediaLinks {
     const oldest = this.grants.keys().next().value
     if (this.grants.size > MAX_GRANTS && oldest !== undefined) this.grants.delete(oldest)
     const name = encodeURIComponent(path.slice(path.lastIndexOf("/") + 1))
-    return { url: `/media/${id}/${name}?v=${encodeURIComponent(version)}`, mime, size }
+    return { url: `/media/${id}/${name}?v=${encodeURIComponent(version)}`, mime, size, version }
   }
 
   revokeCredential(credential: string): void {

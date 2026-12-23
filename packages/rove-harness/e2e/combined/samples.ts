@@ -44,7 +44,8 @@ function tone(seconds: number): Buffer {
   return Buffer.concat([head, data])
 }
 
-const PDF = `%PDF-1.4
+const pdf = (n: number) => `%PDF-1.4
+% Edition ${n}
 1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj
 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj
@@ -159,7 +160,17 @@ export const SAMPLES: readonly Sample[] = [
   },
   { name: "photo.png", ready: "img", body: (n) => png(100 + n), shows: measures("img", "naturalWidth", (n) => 100 + n) },
   { name: "tone.wav", ready: "audio", body: (n) => tone(4 + n), shows: measures("audio", "duration", (n) => 4 + n) },
-  { name: "paper.pdf", ready: "a[href^='blob:']", body: () => PDF, shows: async () => true },
+  {
+    name: "paper.pdf",
+    ready: "a[href^='blob:']",
+    body: pdf,
+    shows: (page, n) =>
+      panel(page)
+        .locator("a[href^='blob:']")
+        .first()
+        .evaluate(async (el: HTMLAnchorElement, want) => (await Reflect.get(window, "blobOf")(el.href).text()).includes(want), `Edition ${n}\n`)
+        .catch(() => false),
+  },
 ]
 
 export const lineOf = (sample: Sample): number =>

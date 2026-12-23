@@ -3,6 +3,7 @@ import { textOf } from "./artifact.ts"
 
 export interface FileReply {
   readonly size: number
+  readonly version?: string
   readonly base64: string
   readonly outside?: true
 }

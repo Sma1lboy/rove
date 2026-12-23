@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { DiffFileRow as ChangedFile } from "rove-bridge/protocol"
+import { fileShown } from "../artifacts/live-reload.ts"
 import { BridgeRequestError } from "../bridge.ts"
 import { useDiffBase } from "../diff/diff-base.ts"
 import {
@@ -123,6 +124,7 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean, 
   // biome-ignore lint/correctness/useExhaustiveDependencies: nonce is the reload trigger.
   useEffect(() => {
     let live = true
+    let shownVersion: string | null | undefined
     const req =
       cacheId === view.taskId
         ? requestRemembered<unknown>(
@@ -133,11 +135,15 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean, 
           )
         : c.request<unknown>("diff.file", params).then((data) => remember(c, "diff.file", cached, data))
     req
-      .then((data) => (file ? readableSource(c, view, data) : data))
+      .then((data) => {
+        shownVersion = (data as { version?: string | null } | null)?.version
+        return file ? readableSource(c, view, data) : data
+      })
       .then(
         (data) => {
           if (!live) return
           setConfirmed(asked)
+          if (file) fileShown(view.taskId, view.path, shownVersion)
           setLoaded(load(data, view.path, foreign))
           setTurnShown(data && typeof data === "object" && "turn" in data ? (data.turn as typeof turnShown) : null)
         },

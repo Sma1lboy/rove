@@ -6,6 +6,7 @@ import { type Browser, type Page, chromium, webkit } from "@playwright/test"
 import { MediaLinks } from "../../rove-bridge/src/transport/media.ts"
 import { serveWebFile } from "../../rove-bridge/src/transport/web-static.ts"
 import { readFilePart } from "../../rove-client/src/worktree/file-part.ts"
+import { keepBlobs } from "./combined/blobs.ts"
 import { checklist } from "./frame-strangers.ts"
 import { openWebSite } from "./web-site.ts"
 
@@ -103,6 +104,7 @@ async function open(
     })
   const page = await context.newPage()
   page.setDefaultTimeout(15_000)
+  await keepBlobs(page)
   served = []
   const media = served
   const blocked: string[] = []
@@ -337,11 +339,51 @@ async function file(browser: Browser, engine: string) {
   await page.context().close()
 }
 
+async function relayFile(browser: Browser, engine: string) {
+  const { page } = await open(browser, engine, { path: "demo.html?bots", direct: false })
+  const part = (version: string, base64: string) =>
+    page.evaluate(
+      ([version, base64]) => {
+        const demo = Reflect.get(window, "__roveDemo") as { put(op: string, reply: unknown): void }
+        const size = atob(base64 as string).length
+        demo.put("files.list", { files: ["docs/clip.webm"], truncated: false })
+        demo.put("media.open", { url: "/media/clip.webm", size, version })
+        demo.put("file.part", { mime: "video/webm", size, offset: 0, version, base64 })
+      },
+      [version, base64],
+    )
+  const whole = Buffer.from(await Bun.file(join(files, "clip.webm")).bytes()).toString("base64")
+  await page.getByText("Retry failed charges").first().click()
+  await part("1", whole)
+  await page.getByRole("button", { name: "Files", exact: true }).first().click()
+  const row = page.getByText("clip.webm").first()
+  if (!(await row.isVisible().catch(() => false))) await page.getByText("docs", { exact: true }).first().click()
+  await row.click()
+  await page.getByRole("button", { name: /Load and play/ }).click()
+  await page.locator('video[src^="blob:"]').waitFor()
+  await playFrom(page, "video", 4)
+  await page.locator("video").evaluate((el: HTMLMediaElement) => {
+    el.dataset.before = ""
+  })
+  const next = Buffer.concat([Buffer.from(whole, "base64"), Buffer.from([0xec, 0x81, 0])])
+  await part("2", next.toString("base64"))
+  await page.waitForTimeout(6_000)
+  const same = await page.locator("video[data-before]").count()
+  expect(same === 1, `${engine}, relay: a recording you loaded stays when the file changes`)
+  const reload = page.getByRole("button", { name: "Reload", exact: true }).first()
+  await reload.click()
+  await page.getByRole("button", { name: /Load and play/ }).click()
+  await page.locator('video[src^="blob:"]').waitFor()
+  const loaded = await page.locator("video").evaluate((el: HTMLMediaElement) => Reflect.get(window, "blobOf")(el.src).size as number)
+  expect(loaded === next.length, `${engine}, relay: Reload offers the new one`)
+  await page.context().close()
+}
+
 const engines = process.argv.includes("webkit") ? [chromium, webkit] : [chromium]
 for (const engine of engines) {
   const browser = await engine.launch()
   try {
-    for (const walk of [desktop, phone, relay, file])
+    for (const walk of [desktop, phone, relay, file, relayFile])
       await walk(browser, engine.name()).catch((err) =>
         expect(false, `${engine.name()}, ${walk.name}: ${String(err).split("\n")[0]}`),
       )
