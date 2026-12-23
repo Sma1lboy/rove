@@ -2,32 +2,17 @@ import { mkdir, readFile, unlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
 import { type Chat, seedChat } from "./cross/chat.ts"
+import { ENGINE, button, conflict, end, field, has, long, panel, shown, words } from "./cross/page.ts"
 import { PHONE, WIDE, address, check, editor, home, list, pick, shoot, until, visit, walk } from "./docs/stand.ts"
 import { api } from "./tour/seed.ts"
 
-const ENGINE = process.env.ROVE_WALK_BROWSER ?? "chromium"
 let chat: Chat
 let other = ""
 let docs = ""
 const onDisk = (name: string) => readFile(join(docs, name), "utf8").catch(() => null)
 let turn = 0
-const long = (word: string) => Array.from({ length: 400 }, (_, i) => (i === 199 ? `export const ${word} = 200` : `export const v${i + 1} = ${i + 1}`)).join("\n")
 const disk = (name: string) => readFile(join(chat.dir, name), "utf8").catch(() => null)
 const put = (name: string, text: string) => writeFile(join(chat.dir, name), text)
-const conflict = (page: Page) => page.locator("[data-text-conflict]").filter({ visible: true })
-const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" }).filter({ visible: true }).first()
-const panel = (page: Page) => page.locator("section[data-kind='browser']").filter({ visible: true })
-const field = (page: Page) => page.locator('input[aria-label="Search text in files"]').filter({ visible: true })
-const shown = async (page: Page) => ((await panel(page).first().innerText().catch(() => "")) || "").replace(/\s+/g, " ").slice(0, 240)
-const words = async (page: Page) =>
-  (await editor(page).count()) === 0
-    ? ""
-    : editor(page).first().evaluate((el) => (el as unknown as { cmTile: { root: { view: { state: { doc: { toString(): string } } } } } }).cmTile.root.view.state.doc.toString()).catch(() => "")
-const end = async (page: Page) => {
-  await editor(page).click({ position: { x: 60, y: 12 } })
-  await page.keyboard.press("ControlOrMeta+End")
-}
-const has = (page: Page, text: string, ms?: number) => until(async () => (await words(page)).includes(text), ms)
 
 const walkOn = (phone: boolean) => async (context: BrowserContext) => {
   const on = `${ENGINE} ${phone ? 390 : 1440}`
