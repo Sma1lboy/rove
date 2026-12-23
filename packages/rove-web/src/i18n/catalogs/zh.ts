@@ -31,6 +31,7 @@ import { zh as pairing } from "../pairing.ts"
 import { zh as panel } from "../panel.ts"
 import { zh as docNotes } from "../panel/doc-notes.ts"
 import { zh as docs } from "../panel/docs.ts"
+import { zh as rich } from "../panel/rich.ts"
 import { zh as prompts } from "../prompts.ts"
 import { zh as rail } from "../rail.ts"
 import { zh as review } from "../review.ts"
@@ -54,6 +55,7 @@ export const zh: WebCatalog = Object.assign(
   compare,
   docNotes,
   docs,
+  rich,
   land,
   unsaved,
   prompts,

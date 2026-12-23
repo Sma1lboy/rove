@@ -23,6 +23,7 @@ import { en as pairing } from "../pairing.ts"
 import { en as panel } from "../panel.ts"
 import { en as docNotes } from "../panel/doc-notes.ts"
 import { en as docs } from "../panel/docs.ts"
+import { en as rich } from "../panel/rich.ts"
 import { en as prompts } from "../prompts.ts"
 import { en as rail } from "../rail.ts"
 import { en as review } from "../review.ts"
@@ -46,6 +47,7 @@ export const en = Object.assign(
   compare,
   docNotes,
   docs,
+  rich,
   land,
   unsaved,
   prompts,
@@ -73,6 +75,7 @@ export const en = Object.assign(
   typeof compare &
   typeof docNotes &
   typeof docs &
+  typeof rich &
   typeof land &
   typeof unsaved &
   typeof prompts &

@@ -1238,3 +1238,10 @@ Use the same Return behavior as the message composer. Enter sends a ready draft 
 - **`ctrl+s` (`cmd+s` on macOS) saves the open document at once**, instead of opening the browser's Save dialog. Text also saves by itself after a pause.
 - **`ctrl+f` (`cmd+f`) opens find and replace inside the editor, `esc` closes it**, and `tab` / `shift+tab` indent. These are the editor library's own keys and work only while the editor has focus.
 - Waiting on owner sign-off.
+
+## Formatted editing in project docs (2026-12-23, PROPOSED)
+
+- **`/` at the start of a line or after a space opens an insert menu** in the document, with `↑` / `↓`, `enter` or `tab`, and `esc`. It stays closed while an input method is composing.
+- **The usual text keys work in the document**: `ctrl+b`, `ctrl+i`, `ctrl+e`, `ctrl+shift+s`, `ctrl+alt+0`…`6`, `ctrl+shift+7` / `8` / `b`, `ctrl+alt+c`, undo and redo, with `cmd` on macOS. They are the editor library's defaults and work only while the document has focus. `ctrl+f` finds, `ctrl+s` saves.
+- **`enter` in a table goes to the cell below and adds a row at the end**, and `ctrl+enter` leaves a code block.
+- Waiting on owner sign-off.
