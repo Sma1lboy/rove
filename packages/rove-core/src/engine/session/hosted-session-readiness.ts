@@ -92,7 +92,7 @@ export async function hostedStartFailure(
     if (launchedAt !== undefined && !readPtyExitRecords()[`${key}#engine`])
       recordEngineExit({ key, vendor, pid: null, at: new Date().toISOString(), tail: raw, atStart: true })
     const failure =
-      (launchedAt === undefined && engineExitFailure(vendor, { code, signal: null, tail })) ||
+      engineExitFailure(vendor, { code, signal: null, tail, ...(launchedAt === undefined ? {} : { atStart: true }) }) ??
       engineStartFailure(vendor, code, tail)
     return { failure, reason: startFailureText(failure) }
   } catch {

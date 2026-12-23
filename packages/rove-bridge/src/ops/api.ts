@@ -30,6 +30,11 @@ function asBridgeError(err: unknown, fallback: string): BridgeError {
 
 const DAEMON_WAIT_MS = 10_000
 
+const hungUp = (err: unknown): boolean => err instanceof Error && err.message === "daemon connection closed"
+
+const unconfirmed = (why: string): BridgeError =>
+  new BridgeError("UNCONFIRMED", `${why}, so this message may or may not have arrived`)
+
 async function acrossDaemonRestart<T>(run: () => Promise<T>, waitMs: number): Promise<T> {
   const deadline = Date.now() + waitMs
   for (;;) {
@@ -45,7 +50,7 @@ async function acrossDaemonRestart<T>(run: () => Promise<T>, waitMs: number): Pr
 
 interface RemoteVerbs {
   machineOf(taskId: string): string | undefined
-  forward(alias: string, verb: string, params: ApiParams): Promise<ApiEnvelope>
+  forward(alias: string, verb: string, params: ApiParams, once?: string): Promise<ApiEnvelope>
   request?(alias: string, name: DaemonRequestName, payload: Record<string, unknown>): Promise<unknown>
   localTasks?: () => readonly SerializedTask[]
   anyMachine?: () => boolean
@@ -124,22 +129,35 @@ export function createBridgeApi(
       if (alias !== undefined && remote) {
         let envelope: ApiEnvelope
         try {
-          envelope = await remote.forward(alias, name, argvToParams(name, argv))
+          envelope = await remote.forward(alias, name, argvToParams(name, argv), once)
         } catch (err) {
           throw asBridgeError(err, "RPC_ERROR")
         }
         if (envelope.ok) return envelope.result as T
         const { code, message, ...data } = envelope.error
+        if (once !== undefined && code === "MACHINE_NO_ANSWER") throw unconfirmed(`the link to "${alias}" dropped`)
         const tooOld = code === "UNKNOWN_VERB"
         throw new BridgeError(tooOld ? "MACHINE_VERSION_SKEW" : code, message, { ...data, machine: alias })
       }
       if (once !== undefined) {
         const params = argvToParams(name, argv)
-        const envelope = await acrossDaemonRestart(
-          () => client.request<ApiEnvelope>("api.invoke", { verb: name, params, once, cursorImages: true }),
-          daemonWaitMs,
-        ).catch((err) => {
-          throw asBridgeError(err, "RPC_ERROR")
+        let cut = false
+        const invoke = () =>
+          client
+            .request<ApiEnvelope>("api.invoke", {
+              verb: name,
+              params,
+              once,
+              cursorImages: true,
+              ...(cut ? { again: true } : {}),
+            })
+            .catch((err) => {
+              if (!hungUp(err)) throw err
+              cut = true
+              throw new BridgeError("DAEMON_UNREACHABLE", DAEMON_UNREACHABLE_MESSAGE)
+            })
+        const envelope = await acrossDaemonRestart(invoke, daemonWaitMs).catch((err) => {
+          throw cut && isDaemonUnreachable(err) ? unconfirmed("Rove's daemon stopped") : asBridgeError(err, "RPC_ERROR")
         })
         if (envelope.ok) return envelope.result as T
         const { code, message, ...data } = envelope.error

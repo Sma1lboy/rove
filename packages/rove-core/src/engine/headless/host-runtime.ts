@@ -2,6 +2,7 @@ import { mkdirSync, renameSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
 import { saysQuiet, withoutQuietLine } from "../../bots/quiet.ts"
 import { cardTextStream } from "../../cards/cards.ts"
+import { withoutSentFrom } from "../../connectors/bot-entry.ts"
 import type { createDaemonReporter } from "../hooks/daemon-reporter.ts"
 import type { EngineActivityDetail, EngineActivityKind } from "../hooks/hook-events.ts"
 import { knownFailure } from "../session/start-failure.ts"
@@ -217,7 +218,7 @@ export function createHeadlessHostBridge(ctx: HeadlessHostContext): {
   }
   const reply = (text: string, own = false) => {
     io.fresh()
-    io.say(`> ${text}\n`)
+    io.say(`> ${withoutSentFrom(text)}\n`)
     defer(own)
     turn.submit(text.trim())
   }

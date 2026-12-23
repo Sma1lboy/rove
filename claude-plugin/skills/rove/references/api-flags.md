@@ -150,7 +150,7 @@ needs numbers, not when you want to know what a task is doing.
 <!-- generated:begin drive -->
 ```text
 send                 --task-id --repo --prompt|--prompt-file --tab --replace
-                     --reviewed-handoff --command --respawn --plain --allow-empty
+                     --reviewed-handoff --command --respawn --plain --ask --allow-empty
                      --expect-report --if-runnable --queue --interrupt
 dispatch             --task-id(REQ) --prompt|--prompt-file(REQ) --tab
 interrupt            --task-id --task-ids <a,b,c> --group --all --tab
@@ -558,6 +558,7 @@ Errors go to stderr as `{"error":{"message","code",...}}`. Most carry `hint`
 | `NO_ENGINE_TAB` | live tabs exist, none is an engine | `--tab tab-N` from `pty-list`, or `add --no-worktree` |
 | `TAB_NOT_FOUND` | `--tab` names a closed/unknown tab | `get-task` for the live `.tabs[]` |
 | `DISPATCHER_UNREACHABLE` | bare `send` reply, dispatcher gone | nothing alive to reply to — never silently spawns |
+| `UNCONFIRMED` | the session never said whether it took the message | look with `read-output` before sending it again |
 | `EMPTY_SUCCESS_REPORT` | `succeeded:` or `report --outcome done` from a branch with 0 commits | commit first, or say so with `--allow-empty` |
 | `SOURCE_CHANGED` | `read-output` cursor's target moved | re-read without the cursor |
 | `EMPTY_BRANCH` | `land` on zero commits ahead | the worker committed nothing |

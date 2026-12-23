@@ -4,9 +4,12 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { headlessControlPath, headlessLivePath } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { type TerminalOpDeps, terminalOps } from "../src/ops/session/terminal.ts"
+import { BridgeError } from "../src/transport/protocol.ts"
+import { ownHome } from "./own-home.ts"
 import { isolateTaskOpDeps } from "./task-ops-harness.ts"
 
 isolateTaskOpDeps()
+ownHome()
 
 const TASK = "01M4756MVZKGC84R07M659BEJW"
 
@@ -83,6 +86,35 @@ test("a message written under another question, or before one came up, is refuse
     if (before === undefined) Reflect.deleteProperty(process.env, "ROVE_HOME_DIR")
     else process.env.ROVE_HOME_DIR = before
   }
+})
+
+test("a bot that confirms each message gets it through the send verb, which names the question", async () => {
+  const live = headlessLivePath(TASK, "tab-1")
+  mkdirSync(dirname(live), { recursive: true })
+  const ask = { id: "q:1", title: "Which?", body: [], options: [], question: true }
+  writeFileSync(live, JSON.stringify({ pid: process.pid, engine: "claude", defersCards: true, took: [], ask }))
+  const named = async (args: Record<string, unknown>) =>
+    (await send({ prompt: "blue", ...args })).calls[0]?.argv.filter((arg) => arg.startsWith("--ask"))
+  expect(await named({ ask: "q:1" })).toEqual(["--ask=q:1"])
+  expect(await named({ ask: "" })).toEqual(["--ask=none"])
+  expect(await named({})).toEqual(["--ask=any"])
+  expect(await named({ aside: true })).toEqual([])
+})
+
+test("a daemon too old to know the question flag does not stop a message to a bot that confirms", async () => {
+  const live = headlessLivePath(TASK, "tab-1")
+  mkdirSync(dirname(live), { recursive: true })
+  const host = { pid: process.pid, engine: "claude", defersCards: true, ask: null }
+  writeFileSync(live, JSON.stringify({ ...host, took: [{ id: "k1" }] }))
+  const verb = async () => {
+    throw new BridgeError("BAD_FLAG", 'unknown flag --ask for "send"')
+  }
+  const args = { taskId: TASK, tabId: "tab-1", prompt: "blue", ask: "", once: "k1" }
+  const api = { verb, rpc: async () => ({}) } as never
+  const op = terminalOps({} as TerminalOpDeps)["tab.send"]
+  expect(await op?.run(args, { api })).toEqual({ delivered: true })
+  writeFileSync(live, JSON.stringify({ ...host, took: [{ id: "k2", refused: true }] }))
+  await expect(op?.run({ ...args, once: "k2" }, { api })).rejects.toMatchObject({ code: "QUESTION_CHANGED" })
 })
 
 test("a busy bot holds the follow-up outside the running turn and Send now targets that same message", async () => {

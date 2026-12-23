@@ -1,11 +1,10 @@
-import { openQuestion } from "@sma1lboy/rove-core/engine/headless/question.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { GATE_STACK, SendOrStop, chatMic, chatTool } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { GROW_MS } from "@sma1lboy/rove-ui/grow.ts"
-import { Arrive } from "@sma1lboy/rove-ui/motion.tsx"
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { flushSync } from "react-dom"
 import { isBot } from "../../bots/bots.ts"
+import { BridgeRequestError } from "../../bridge.ts"
 import { t } from "../../i18n/index.ts"
 import { ComposerAsks, GateAsks } from "../../inbox/gate-asks.tsx"
 import {
@@ -32,7 +31,7 @@ import {
   useChatPicker,
   useQueue,
 } from "../../transcript/chat-tools.tsx"
-import { headlessLive, liveKey } from "../../transcript/headless-live.ts"
+import { headlessLive, liveKey, questionNow, useHeadlessLive } from "../../transcript/headless-live.ts"
 import { OutboxWaiting, type SendReply, deliver, sendError } from "../../transcript/outbox.tsx"
 import { usePromptField } from "../../transcript/prompt-field.ts"
 import { toast } from "../../ui.ts"
@@ -46,7 +45,6 @@ import {
   composerHoldInBar,
   composerMic,
 } from "../../ui/chat/term-composer.tsx"
-import { INTERRUPTED_NOTICE } from "../../ui/shell/shell.ts"
 import { holdUploads, sendFromBox } from "../../unsent/box.ts"
 import { LeftUnsent } from "../../unsent/left-notice.tsx"
 import { dropFailed } from "../../unsent/log.ts"
@@ -58,7 +56,8 @@ import { startFailureOf } from "../failure/engine-failure.tsx"
 import { type TermHandle, streamKey } from "../term-contract.ts"
 import { composing } from "./ime.ts"
 import { InterruptedNotice } from "./interrupted-notice.tsx"
-import { useQuestionHold } from "./question-hold.ts"
+import { tellQuestionMoved, useQuestionHold, wholeSelected, wroteUnder } from "./question-hold.ts"
+import { QuestionMovedNotice } from "./question-moved-notice.tsx"
 import { draftKey, getDraft, insertDraft, leftAfterSend, setDraft, subscribeDrafts } from "./term-drafts.ts"
 
 const MOD_KEY = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl"
@@ -93,6 +92,8 @@ export function TermComposer({
   const [busy, setBusy] = useState(false)
   const [stopping, setStopping] = useState(false)
   const turn = task?.tabStatus?.[tabId]?.kind
+  const bot = isBot(task)
+  useHeadlessLive(model, taskId, tabId, !chat && bot)
   const live = useStore(headlessLive)[liveKey(taskId, tabId)]
   const queue = useQueue(model, taskId, tabId, turn, chat, live?.ask != null)
   const { attachments, attach, remove, ready, uploading, clear } = useAttachments(
@@ -172,8 +173,14 @@ export function TermComposer({
     onFilePaste: fileDrop.onPaste,
     layer: COMPOSER_LAYER,
   })
+  const spokenUnder = useRef<string | undefined>(undefined)
+  const startsTalking = () => {
+    spokenUnder.current = questionNow(taskId, tabId)
+  }
   const insertDictated = (spoken: string, focus = true): void => {
     const el = field.current
+    const under = spokenUnder.current
+    if (under !== undefined && (empty || wholeSelected(el))) wroteUnder(key, under)
     const res = insertDraft(key, spoken, el?.selectionStart ?? undefined, el?.selectionEnd ?? undefined)
     heard.current = afterTake(heard.current, res.before, res.next, res.at, res.end, res.span)
     if (el && res.next === res.before) {
@@ -184,8 +191,8 @@ export function TermComposer({
     pendingCaret.current = { at: res.caret, focus }
     setTyping(true)
   }
-  const question = chat && live ? openQuestion(live.ask) : undefined
-  const questionHold = useQuestionHold(key, empty, question)
+  const question = chat || bot ? questionNow(taskId, tabId) : undefined
+  const questionHold = useQuestionHold(key, text, empty, question, field)
   const send = async (draft = text, hold = false): Promise<boolean> => {
     if (submitting.current || (draft.trim() === "" && attachments.length === 0)) return false
     if (questionHold.holds()) return false
@@ -219,7 +226,13 @@ export function TermComposer({
       const terminalEngine = direct ? (tab.engineProtocol ?? task?.engine?.protocol ?? task?.engine?.id) : undefined
       const going = chat
         ? deliver(model, taskId, tabId, prompt, running && !live?.ask, { hold, ask: question })
-        : sendFromBox<SendReply>(model.client, key, "tab.send", { taskId, tabId, prompt, terminalEngine })
+        : sendFromBox<SendReply>(model.client, key, "tab.send", {
+            taskId,
+            tabId,
+            prompt,
+            terminalEngine,
+            ...(!bot ? {} : question === undefined ? { aside: true } : { ask: question }),
+          })
       uploaded()
       if (chat) {
         released = true
@@ -240,7 +253,8 @@ export function TermComposer({
       heard.current = null
       return true
     } catch (err) {
-      if (startFailureOf(err)) void model.refreshTabsNow(taskId)
+      if (!released && err instanceof BridgeRequestError && err.code === "QUESTION_CHANGED") tellQuestionMoved(key)
+      else if (startFailureOf(err)) void model.refreshTabsNow(taskId)
       else if (!released) toast(sendError(err), "error")
       return chat && released
     } finally {
@@ -286,6 +300,7 @@ export function TermComposer({
     client: model.client,
     context: () => ({ draft: getDraft(key), taskId, tabId }),
     onText: (spoken: string) => insertDictated(spoken, true),
+    onRecording: (on: boolean) => on && startsTalking(),
     disabled: busy,
   }
   const ownsCtrl = activeComposer === key || (lead && activeComposer === null)
@@ -294,6 +309,7 @@ export function TermComposer({
       client={model.client}
       scope={{ taskId, tabId }}
       draft={() => getDraft(key)}
+      onStart={startsTalking}
       onText={(spoken, focus) => insertDictated(spoken, focus)}
       active={!busy && ownsCtrl}
     />
@@ -461,15 +477,9 @@ export function TermComposer({
     <>
       {ctrl}
       <InterruptedNotice model={model} taskId={taskId} tabId={tabId} chat={chat} />
-      {questionHold.moved && (
-        <Arrive fresh plain leave={() => true}>
-          <div className={`m-1 ${INTERRUPTED_NOTICE}`} role="alert" data-question-moved="">
-            {t(question ? "chatbar.questionChanged" : "chatbar.questionClosed")}
-          </div>
-        </Arrive>
-      )}
+      <QuestionMovedNotice moved={questionHold.moved} open={!!question} />
       <LeftUnsent model={model} taskId={taskId} tabId={tabId} cue={turn} chat={chat} />
-      {chat && isBot(task) ? (
+      {chat && bot ? (
         <ComposerAsks key={taskId} model={model} gates={gates} className={GATE_STACK} />
       ) : (
         gates.length > 0 && (

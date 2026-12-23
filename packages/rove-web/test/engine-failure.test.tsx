@@ -65,7 +65,7 @@ test("an engine that was stopped offers its conversation back everywhere, not th
   ]
   for (const card of exits)
     expect(note(renderToStaticMarkup(card))).toMatch(
-      /conversation is still here\.\|Resume conversation\|Continue in another engine…\|$/,
+      /stopped from outside; it did not fail on its own\.\|Resume conversation\|Continue in another engine…\|$/,
     )
 })
 

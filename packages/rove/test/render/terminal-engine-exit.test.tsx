@@ -75,7 +75,7 @@ test.each([
   "an engine stopped by a signal (%p, %p) offers the conversation back and does not blame settings",
   async (code, signal) => {
     const strip = await mount({ ...exitProps(code), signal })
-    const output = await waitForFrameText(strip.frame, "the conversation is still here")
+    const output = await waitForFrameText(strip.frame, "Engine was stopped from outside")
     expect(output).not.toContain("Settings → Engines")
     await clickLabel(strip, "[Resume conversation]")
     expect(calls).toEqual(["retry"])

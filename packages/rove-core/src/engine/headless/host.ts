@@ -191,6 +191,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     io,
   })
   stopControl = controlPath ? watchControl(controlPath, control) : () => {}
+  if (controlPath) live.set({ took: [] })
   wireHostStdin({ io, live, turn, modes, locked, setMode, defer: bridge.defer, shutdown })
 
   io.say(`${name} (headless). Type a message and press Enter.\n`)

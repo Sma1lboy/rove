@@ -271,6 +271,7 @@ export async function forwardVerb(
   verb: string,
   params: ApiParams,
   socketPath?: string,
+  once?: string,
 ): Promise<ApiEnvelope> {
   if (
     verb === "land" &&
@@ -311,6 +312,7 @@ export async function forwardVerb(
       params: repo.params,
       forwarded: true,
       from: hostname(),
+      ...(once ? { once } : {}),
     })
     await recordHere(verb, params, envelope)
     return envelope

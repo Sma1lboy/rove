@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 import { BridgeError } from "../../transport/protocol.ts"
-import { flag, sendReason, tabId, taskId } from "../args.ts"
+import { flag, tabId, taskId } from "../args.ts"
+import { runTabSend } from "../session/terminal.ts"
 import type { Args, BridgeApi, OpContext, OpTable } from "../types.ts"
 import { voiceDir, voicePort } from "./voice-sidecar.ts"
 
@@ -161,7 +162,8 @@ function chunkArgs(a: Args): { session: string; seq: number; pcm: string } {
 
 const language = (a: Args) => (a.language === "zh" || a.language === "en" ? a.language : undefined)
 
-const taken = new Set<string>()
+type Outcome = readonly [event: "voice.sent" | "voice.sendFailed", data: Record<string, unknown>]
+const taken = new Map<string, Promise<Outcome>>()
 const TAKEN_MAX = 500
 const PREFIX_MAX = 100_000
 
@@ -187,7 +189,8 @@ function watchProgress(session: string, onStage: (stage: string, text: string) =
   }
 }
 
-async function sendTake(a: Args, { api, notify }: OpContext, prefix: string): Promise<void> {
+async function sendTake(a: Args, ctx: OpContext, prefix: string): Promise<Outcome> {
+  const { api, notify } = ctx
   let said = ""
   const stage = (name: string, text?: string) => notify?.("voice.stage", { ...target(a), stage: name, text })
   try {
@@ -204,24 +207,27 @@ async function sendTake(a: Args, { api, notify }: OpContext, prefix: string): Pr
     ).finally(stop)
     said = transcript(body).text.trim()
     if (!said) {
-      notify?.("voice.sendFailed", { ...target(a), text: "", prefix, reason: "nothing was heard" })
-      return
+      return ["voice.sendFailed", { ...target(a), text: "", prefix, reason: "nothing was heard" }]
     }
     stage("typing", said)
-    const argv = [flag("task-id", taskId(a)), "--plain", flag("prompt", prefix ? `${prefix} ${said}` : said)]
-    if (a.tabId !== undefined && a.tabId !== null) argv.push(flag("tab", tabId(a)))
-    const res = await api.verb<{ delivered?: boolean; queued?: boolean; reason?: unknown; targetDetail?: unknown }>(
-      "send",
-      argv,
-    )
-    if (res.delivered !== true && res.queued !== true) {
-      throw new Error(sendReason(res.targetDetail ?? res.reason) ?? "not confirmed")
-    }
-    notify?.("voice.sent", target(a))
+    const written = typeof a.ask === "string" ? { ask: a.ask } : { aside: true }
+    const res = (await runTabSend(
+      {
+        taskId: a.taskId,
+        tabId: a.tabId,
+        prompt: prefix ? `${prefix} ${said}` : said,
+        once: `voice-${String(a.session)}`,
+        ...written,
+      },
+      { ...ctx, streams: undefined },
+    )) as { delivered?: boolean; queued?: boolean; reason?: string }
+    if (res.delivered !== true && res.queued !== true) throw new Error(res.reason ?? "not confirmed")
+    return ["voice.sent", target(a)]
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err)
     console.error(`[rove-bridge] voice.send task=${String(a.taskId)} failed: ${reason}`)
-    notify?.("voice.sendFailed", { ...target(a), text: said, prefix, reason })
+    const known = err instanceof BridgeError ? { code: err.code, ...(err.detail?.spent ? { spent: true } : {}) } : {}
+    return ["voice.sendFailed", { ...target(a), text: said, prefix, reason, ...known }]
   }
 }
 
@@ -265,7 +271,7 @@ export const voiceOps: OpTable = {
     kind: "write",
     destructive: false,
     wraps:
-      "voice.transcribe (`wav`) or the last chunk of voice.stream (`seq` + `pcm`), then rove api send --plain, as tab.send; answers before either, then the requester gets the event `voice.sent`, or `voice.sendFailed` on a failure; `voice.stage` events (recognizing, polishing with the recognized text, typing with the final text) mark the way",
+      "voice.transcribe (`wav`) or the last chunk of voice.stream (`seq` + `pcm`), then rove api send --plain, as tab.send; with `ask` or `aside` as there (neither: aside); answers before either, then the requester gets the event `voice.sent`, or `voice.sendFailed` on a failure; `voice.stage` events (recognizing, polishing with the recognized text, typing with the final text) mark the way. A take sent again under its `session` is not sent twice: the requester gets the first one's event",
     async run(a: Args, ctx) {
       taskId(a)
       if (a.tabId !== undefined && a.tabId !== null) tabId(a)
@@ -278,9 +284,9 @@ export const voiceOps: OpTable = {
       else chunkArgs(a)
       if (!taken.has(session)) {
         if (taken.size >= TAKEN_MAX) taken.clear()
-        taken.add(session)
-        void sendTake(a, ctx, prefix.trim())
+        taken.set(session, sendTake(a, ctx, prefix.trim()))
       }
+      void taken.get(session)?.then((outcome) => ctx.notify?.(...outcome))
       return { accepted: true }
     },
   },

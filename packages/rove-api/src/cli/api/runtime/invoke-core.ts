@@ -27,6 +27,7 @@ export interface VerbDeps {
   readonly client: DaemonRpc | null
   readonly runtime?: ApiRuntime
   readonly caller?: ApiCaller
+  readonly once?: string
 }
 
 export const DAEMON_UNREACHABLE_MESSAGE =
@@ -129,6 +130,7 @@ export async function callVerb(verb: VerbSpec, flags: Flags, deps: VerbDeps): Pr
       caller,
       client: deps.client,
       runtime: deps.runtime ?? lazyApiRuntime,
+      ...(deps.once ? { once: deps.once } : {}),
     })
   } catch (err) {
     throw toApiError(err)

@@ -1,4 +1,6 @@
+import { randomUUID } from "node:crypto"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import { handOver } from "@sma1lboy/rove-core/engine/headless/hand-over.ts"
 import {
   defersOpenCard,
   headlessControlPath,
@@ -6,6 +8,7 @@ import {
   readHeadlessLive,
   sendHeadlessControl,
 } from "@sma1lboy/rove-core/engine/headless/live.ts"
+import { openQuestion } from "@sma1lboy/rove-core/engine/headless/question.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/stores/engine-tabs.ts"
@@ -46,15 +49,47 @@ export function assertQueueFlags(ctx: VerbContext): void {
 const targetTab = (task: SerializedTask, tab: string | undefined): string | undefined =>
   tab ?? canonicalEngineTab(readTabsSnapshot(task.id)?.tabs ?? [])?.id
 
-export function openCardTab(ctx: VerbContext, task: SerializedTask, tab: string | undefined): string | null {
+export function hostTakes(ctx: VerbContext, task: SerializedTask, tab: string | undefined): "card" | "message" | null {
   const tabId = targetTab(task, tab)
   if (!tabId || assertsOwnTurn(ctx)) return null
-  return defersOpenCard(readHeadlessLive(headlessLivePath(task.id, tabId))) ? tabId : null
+  const live = readHeadlessLive(headlessLivePath(task.id, tabId))
+  if (defersOpenCard(live)) return "card"
+  return live?.took ? "message" : null
 }
 
-export function replyPastCard(taskId: string, tabId: string, text: string): DeliveredPrompt {
-  sendHeadlessControl(headlessControlPath(taskId, tabId), { op: "reply", text })
-  const session = `${taskId}::${tabId}`
+function writtenFor(ctx: VerbContext): { readonly own?: true; readonly ask?: string } {
+  const ask = ctx.args.str("ask")
+  if (ask === undefined) return {}
+  return ask === "any" ? { own: true } : { own: true, ask: ask === "none" ? "" : ask }
+}
+
+const changed = (taskId: string, tabId: string | undefined) =>
+  new ApiError("not sent: the question on screen changed before this message arrived", "QUESTION_CHANGED", {
+    taskId,
+    tabId,
+  })
+
+export async function giveToHost(
+  ctx: VerbContext,
+  task: SerializedTask,
+  tab: string | undefined,
+  text: string,
+): Promise<DeliveredPrompt | null> {
+  const tabId = targetTab(task, tab)
+  const live = tabId ? readHeadlessLive(headlessLivePath(task.id, tabId)) : null
+  const written = writtenFor(ctx)
+  if (!live?.took && written.ask !== undefined && written.ask !== openQuestion(live?.ask)) throw changed(task.id, tabId)
+  if (!tabId || !live || (!live.took && (!defersOpenCard(live) || assertsOwnTurn(ctx)))) return null
+  if (live.took) {
+    const outcome = await handOver(task.id, tabId, { id: ctx.once ?? randomUUID(), text, ...written })
+    if (outcome === "refused") throw changed(task.id, tabId)
+    if (outcome === "unknown")
+      throw new ApiError("the session did not say whether it took this message", "UNCONFIRMED", {
+        taskId: task.id,
+        tabId,
+      })
+  } else sendHeadlessControl(headlessControlPath(task.id, tabId), { op: "reply", text, ...written })
+  const session = `${task.id}::${tabId}`
   return { session, pane: session, started: false, engineReady: true, delivered: true }
 }
 
@@ -67,8 +102,11 @@ export async function queueIfBusy(
 ): Promise<object | null> {
   const tabId = targetTab(task, tab)
   if (!tabId) return null
-  const askingOwner = !assertsOwnTurn(ctx) && readHeadlessLive(headlessLivePath(task.id, tabId))?.ask != null
+  const live = readHeadlessLive(headlessLivePath(task.id, tabId))
+  const askingOwner = !assertsOwnTurn(ctx) && live?.ask != null && !live.took
   if (!holds(ctx) && !askingOwner) return null
+  const { ask } = writtenFor(ctx)
+  if (ask !== undefined && ask !== openQuestion(live?.ask)) throw changed(task.id, tabId)
   const interrupt = ctx.args.bool("interrupt") === true
   if (interrupt) interruptSequenceFor(task)
   const reply = await daemon.request<QueueAddReply>("queue.add", {

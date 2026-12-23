@@ -1,4 +1,5 @@
 import type { HeadlessLive, HeadlessMode } from "@sma1lboy/rove-core/engine/headless/live.ts"
+import { openQuestion } from "@sma1lboy/rove-core/engine/headless/question.ts"
 import type { TurnProgress } from "@sma1lboy/rove-core/engine/headless/turn-progress.ts"
 import type { ScreenMode } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import { useEffect } from "react"
@@ -23,6 +24,8 @@ interface LiveUpdate {
   readonly at?: number
 }
 
+const watchers = new Map<string, number>()
+
 export function useHeadlessLive(
   model: AppModel,
   taskId: string,
@@ -42,6 +45,7 @@ export function useHeadlessLive(
       headlessLive.set({ ...headlessLive.get(), [key]: live && (rest as HeadlessLive) })
     }
     let gone = false
+    watchers.set(key, (watchers.get(key) ?? 0) + 1)
     const offEvent = model.client.on("live.update", (data) => {
       const update = data as LiveUpdate
       if (update.taskId === taskId && update.tabId === tabId) put(update)
@@ -56,10 +60,18 @@ export function useHeadlessLive(
       gone = true
       offEvent()
       offOpen()
+      const left = (watchers.get(key) ?? 1) - 1
+      if (left > 0) return void watchers.set(key, left)
+      watchers.delete(key)
       void model.client.request("live.unsubscribe", { taskId, tabId }).catch(() => {})
     }
   }, [model, taskId, tabId, key, on])
   return useStore(headlessLive)[key] ?? null
+}
+
+export function questionNow(taskId: string, tabId: string): string | undefined {
+  const live = headlessLive.get()[liveKey(taskId, tabId)]
+  return live ? openQuestion(live.ask) : undefined
 }
 
 const MODE_NAMES: Readonly<Record<HeadlessMode, ScreenMode>> = {

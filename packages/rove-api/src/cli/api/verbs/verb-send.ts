@@ -61,6 +61,14 @@ export const SEND_VERB: VerbSpec = {
         "Deliver the prompt verbatim — skip the [ROVE PEER] provenance prefix. Without it the sending session is lost, and the text can appear in Web chat as the owner's own message.",
     },
     {
+      name: "ask",
+      type: "string",
+      required: false,
+      placeholder: "ID",
+      description:
+        "Send as the owner's own words, written for this question of a bot's chat: its id, `none` when no question was open, or `any` for whichever is open now. When another question is open as the message arrives, nothing is sent and the call fails with QUESTION_CHANGED. Without the flag the message is never refused and never taken as an answer: an open question stays in the Inbox.",
+    },
+    {
       name: "allow-empty",
       type: "bool",
       required: false,

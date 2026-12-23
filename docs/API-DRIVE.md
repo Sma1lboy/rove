@@ -2,11 +2,12 @@
 
 Verbs for sending prompts, queuing turns, managing tabs and splits, driving the desktop browser, and reporting outcomes.
 
-- `send [--task-id ID] [--repo PATH] (--prompt TEXT | --prompt-file PATH) [--tab TAB] [--respawn] [--replace [--command CMD] [--reviewed-handoff]] [--plain] [--allow-empty] [--expect-report] [--if-runnable] [--queue | --interrupt]`: pastes and submits a prompt unconditionally into a live engine tab.
+- `send [--task-id ID] [--repo PATH] (--prompt TEXT | --prompt-file PATH) [--tab TAB] [--respawn] [--replace [--command CMD] [--reviewed-handoff]] [--plain] [--ask ID] [--allow-empty] [--expect-report] [--if-runnable] [--queue | --interrupt]`: pastes and submits a prompt unconditionally into a live engine tab.
   - **Target:** defaults to recorded `dispatcher` inside a Rove session (else active task outside one). `--repo PATH` starts a fresh session in that checkout (`newSession: true`). Archived tasks refuse with `TASK_ARCHIVED`; tabs at permission menus refuse with `AWAITING_PERMISSION`.
   - `--prompt-file PATH|-`: reads prompt without shell expansion.
   - `--plain`: skips the `[ROVE PEER]` provenance header. The text arrives verbatim, but the sending session is lost: it can appear in Web chat as the owner's own right-side bubble, and the receiving agent may read it as the user speaking. Keep the header for a message one session sends another.
   - `--respawn`: revives a freeze-restored `--tab tab-N` before pasting.
+  - `--ask ID|none|any`: sends as the owner's own words, written for that question of a bot's chat (`none`: no question was open, `any`: whichever is open now). If another question is open when the message arrives, nothing is sent and the call fails with `QUESTION_CHANGED`. Without the flag a message is never refused and never answers a question; the open one stays in the Inbox.
   - `--replace [--command CMD]`: replaces a dead/exited `--tab tab-N` in place with a transcript handoff brief. With `--reviewed-handoff`, a nonempty prompt supplies the complete brief. Rove skips transcript generation and pending gate answers. Use `--plain` to omit peer provenance.
   - `--expect-report`: appends a `[ROVE]` report footer and returns `deliveryId`.
   - `--if-runnable`: atomically checks `should-run`; exits `3` with `{ skipped }` if blocked.

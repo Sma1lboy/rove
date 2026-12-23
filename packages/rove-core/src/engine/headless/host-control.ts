@@ -67,6 +67,20 @@ export function createModeSetter(opts: {
   }
 }
 
+const TOOK_KEPT = 50
+
+function takeMessage(
+  live: LiveStateStore,
+  reply: (text: string, own?: boolean) => void,
+  { id, text, own, ask }: Extract<HeadlessControl, { op: "message" }>,
+): void {
+  const { took = [], ask: card } = live.get()
+  if (took.some((one) => one.id === id)) return
+  const refused = ask !== undefined && ask !== openQuestion(card)
+  live.set({ took: [...took.slice(1 - TOOK_KEPT), { id, ...(refused ? { refused } : {}) }] })
+  if (!refused) reply(text, own === true)
+}
+
 export function createControlDispatch(opts: {
   readonly live: LiveStateStore
   readonly turn: HostTurnState
@@ -92,6 +106,8 @@ export function createControlDispatch(opts: {
     else if (got.op === "answer" && state.ask?.id === got.id) turn.answer?.(got.key)
     else if (got.op === "reply" && typeof got.text === "string" && got.text.trim())
       reply(got.text, got.own === true && (got.ask === undefined || got.ask === openQuestion(state.ask)))
+    else if (got.op === "message" && typeof got.id === "string" && typeof got.text === "string" && got.text.trim())
+      takeMessage(live, reply, got)
     else if (got.op === "mode" && HEADLESS_MODES.includes(got.mode)) setMode(got.mode)
     else if (got.op === "model" && typeof got.model === "string" && got.model)
       session.setModel(got.model).then(

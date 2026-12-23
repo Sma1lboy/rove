@@ -31,6 +31,11 @@ export interface HeadlessModeError {
   readonly at: number
 }
 
+export interface HeadlessTaken {
+  readonly id: string
+  readonly refused?: true
+}
+
 export interface HeadlessLive {
   readonly pid: number
   readonly engine: string
@@ -41,6 +46,7 @@ export interface HeadlessLive {
   readonly sessionId?: string
   readonly followUps?: boolean
   readonly defersCards?: boolean
+  readonly took?: readonly HeadlessTaken[]
   readonly compacting?: boolean
   readonly mode: HeadlessMode | null
   readonly modes: readonly HeadlessMode[]
@@ -66,6 +72,13 @@ export type HeadlessControl =
   | { readonly op: "send-now"; readonly id: string }
   | { readonly op: "answer"; readonly id: string; readonly key: string }
   | { readonly op: "reply"; readonly text: string; readonly own?: true; readonly ask?: string }
+  | {
+      readonly op: "message"
+      readonly id: string
+      readonly text: string
+      readonly own?: true
+      readonly ask?: string
+    }
   | { readonly op: "mode"; readonly mode: HeadlessMode }
   | { readonly op: "model"; readonly model: string }
   | { readonly op: "compactWindow"; readonly window: number | null }

@@ -239,7 +239,7 @@ export async function connectBridgeRuntime(bridgeDir: string): Promise<BridgeRun
   const localTasks = () => orchestrator.serializedTasks()
   const api = createBridgeApi(verbClient, {
     machineOf,
-    forward: (alias, verb, params) => forwardVerb(requireMachine(alias), verb, params),
+    forward: (alias, verb, params, once) => forwardVerb(requireMachine(alias), verb, params, undefined, once),
     request: (alias, name, payload) => machineRequest(requireMachine(alias), name, payload),
     localTasks,
     anyMachine: () => machines.get().length > 0,
