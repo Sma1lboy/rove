@@ -300,19 +300,12 @@ function keepAddHere(
 }
 
 async function machineHolding(taskId: string, client: DaemonRpc, out: OutputOpts): Promise<MachineEntry | null> {
-  const { routeTarget } = await import("@sma1lboy/rove-core/machines/forward.ts")
+  const [{ routeTarget }, { holdsTask }] = await Promise.all([
+    import("@sma1lboy/rove-core/machines/forward.ts"),
+    import("@sma1lboy/rove-core/machines/ask-machine.ts"),
+  ])
   try {
-    return await routeTarget({
-      taskId,
-      isLocalTask: async (id) => {
-        try {
-          await client.request("task.get", { taskId: id })
-          return true
-        } catch {
-          return false
-        }
-      },
-    })
+    return await routeTarget({ taskId, isLocalTask: holdsTask(client) })
   } catch (err) {
     const apiErr = toApiError(err)
     fail(apiErr.message, apiErr.code, out, 1, apiErr.data)

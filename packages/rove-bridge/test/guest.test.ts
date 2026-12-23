@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { GuestLinks } from "../src/auth/guest.ts"
 import { docOps } from "../src/ops/files/docs.ts"
+import { BridgeError } from "../src/transport/protocol.ts"
 import { fakeApi } from "./task-ops-harness.ts"
 
 const dirs: string[] = []
@@ -20,6 +21,7 @@ function setup(titles: Record<string, string | undefined> = { t1: "Fix login" })
     "gate.raise": { gate: { id: "g-1" } },
     "read-output": { source: "terminal", terminal: { tail: ["hello"] } },
   })
+  const state: { away: BridgeError | null } = { away: null }
   const make = () =>
     new GuestLinks({
       path: join(dir, "guests.json"),
@@ -28,13 +30,16 @@ function setup(titles: Record<string, string | undefined> = { t1: "Fix login" })
       api,
       transcripts: { subscribe: () => () => {}, poke: () => {} },
       roveVersion: "0.0.0",
-      titleOf: async (id) => titles[id] ?? null,
+      titleOf: async (id) => {
+        if (state.away) throw state.away
+        return titles[id] ?? null
+      },
       tunnel: (code, port) => {
         ports.set(code, port)
         return { stop: () => ports.delete(code) }
       },
     })
-  return { make, calls, ports, titles }
+  return { make, calls, ports, titles, state }
 }
 
 function connect(port: number, token: string) {
@@ -66,6 +71,24 @@ function connect(port: number, token: string) {
 const parts = (link: string) => new URLSearchParams(new URL(link).hash.slice(1))
 
 describe("guest links", () => {
+  test("while the session's computer is away the link stays, and the guest is not told its name", async () => {
+    const { make, ports, titles, state } = setup()
+    const guests = make()
+    const share = await guests.share("t1")
+    const guest = connect(ports.get(parts(share.link).get("code") ?? "") ?? 0, parts(share.link).get("token") ?? "")
+    expect(await guest.opened).toBe(true)
+    state.away = new BridgeError("MACHINE_UNREACHABLE", 'machine "my-laptop" did not answer', { machine: "my-laptop" })
+    const reply = await guest.request("hello")
+    expect(reply.error?.code).toBe("MACHINE_UNREACHABLE")
+    expect(JSON.stringify(reply)).not.toContain("my-laptop")
+    expect(guests.list()).toHaveLength(1)
+    state.away = null
+    expect((await guest.request("hello")).ok).toBe(true)
+    titles.t1 = undefined
+    await guest.request("hello")
+    expect(guests.list()).toHaveLength(0)
+  })
+
   test("a guest reads the shared session only, and a question waits for the owner", async () => {
     const { make, calls, ports } = setup()
     const guests = make()

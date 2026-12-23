@@ -9,7 +9,7 @@ import { dialog, toast } from "../../ui.ts"
 import { CHAT_COMPACTION_TEXT, CHAT_COMPACTION_WHEN, chatCompactionClass } from "../../ui/chat/transcript.ts"
 import { quoteOf } from "../attachments.tsx"
 import type { Entry } from "../transcript-data.ts"
-import { type RewindReply, rewindError, withAside } from "./rewind-data.ts"
+import { type RewindReply, asideMs, flippedText, rewindError } from "./rewind-data.ts"
 import { RewindDialog } from "./rewind-dialog.tsx"
 import { backInComposer } from "./set-aside.ts"
 
@@ -25,10 +25,7 @@ function RewoundRow(props: { model: AppModel; taskId: string; tabId: string; row
     try {
       const reply = await model.client.request<RewindReply>("chat.rewind", { taskId, tabId, undo: row.id })
       backInComposer(model, taskId, tabId, reply.queued)
-      const edited = reply.files.filter((file) => file.reverts && (file.owner === "hand" || file.owner === "mixed"))
-      const done = t(row.undone ? "rewind.redone" : "rewind.undone")
-      const text = edited.length > 0 ? `${done} ${t("rewind.flippedEdits", { count: edited.length })}` : done
-      toast(withAside(text, reply))
+      toast(flippedText(row.undone === true, reply), "info", undefined, asideMs(reply))
       props.onDone()
     } catch (err) {
       toast(rewindError(err), "error")

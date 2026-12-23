@@ -2,6 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto"
 import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { RelayAgent } from "@hsinsekai-nanami/agent"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
 import { GATE_REVIEW_MAX } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import type { ServerWebSocket } from "bun"
@@ -264,7 +265,8 @@ export class GuestLinks {
     } catch (err) {
       const e = err instanceof BridgeError ? err : new BridgeError("INTERNAL", String(err))
       const code = e.code === "UNKNOWN_OP" ? "FORBIDDEN" : e.code
-      ws.send(responseError(id ?? requestIdOf(err), code, e.message))
+      const said = code.startsWith("MACHINE_") ? "this session cannot be reached right now" : e.message
+      ws.send(responseError(id ?? requestIdOf(err), code, said))
       if (code === "TASK_NOT_FOUND") this.stop(saved.taskId)
     }
   }
@@ -345,7 +347,10 @@ export function guestDeps(o: {
     titleOf: (taskId) =>
       o.api.rpc<{ task: { title: string; deletion?: unknown; archived?: boolean } }>("task.get", { taskId }).then(
         ({ task }) => (task.deletion || task.archived ? null : task.title),
-        () => null,
+        (err) => {
+          if (/task not found/i.test(errorMessage(err))) return null
+          throw err
+        },
       ),
   })
   return { guests }

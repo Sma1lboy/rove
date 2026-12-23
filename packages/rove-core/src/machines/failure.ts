@@ -1,5 +1,6 @@
 import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import { deletedHere } from "@sma1lboy/rove-core/machines/reachability.ts"
 import { type MachineEntry, isRelayMachine } from "@sma1lboy/rove-core/machines/registry.ts"
 import { RpcTimeoutError } from "@sma1lboy/rove-daemon/client/index.ts"
 import { type ApiEnvelope, ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
@@ -13,6 +14,15 @@ export function offline(entry: MachineEntry): ApiEnvelope {
       : `check \`ssh ${alias} true\` works without a prompt, then retry`,
     nextCommandArgs: ["machine", "list"],
   })
+}
+
+export async function unseen(silent: readonly MachineEntry[], taskId: string): Promise<ApiError | null> {
+  const [first] = silent
+  if (!first || (await deletedHere(taskId))) return null
+  const { message, code, data } = thrown(offline(first))
+  const names = silent.map((entry) => entry.alias).join(" or ")
+  const hint = `${data?.hint}. No computer that answered has session ${taskId}; if ${names} does, it is still there`
+  return new ApiError(message, code, { ...data, hint })
 }
 
 const DROPPED = new Set(["daemon connection closed", "daemon connection is not open"])

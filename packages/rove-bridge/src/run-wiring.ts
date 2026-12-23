@@ -3,6 +3,7 @@ import { executeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { REMOTE_CALLER } from "@sma1lboy/rove-api/cli/api/verbs/types.ts"
 import { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { MachineFeed } from "@sma1lboy/rove-client/machines/feed.ts"
+import { holdsTask } from "@sma1lboy/rove-core/machines/ask-machine.ts"
 import {
   forwardVerb,
   invokeRouted,
@@ -10,6 +11,7 @@ import {
   machineRequest,
   requireMachine,
 } from "@sma1lboy/rove-core/machines/forward.ts"
+import { dedupeMachines, listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
 import { localPtySocketPath } from "@sma1lboy/rove-core/machines/ssh-args.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
 import { ensureDaemonReachable } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
@@ -220,6 +222,12 @@ export async function connectBridgeRuntime(bridgeDir: string): Promise<BridgeRun
     request: (alias, name, payload) => machineRequest(requireMachine(alias), name, payload),
     localTasks,
     anyMachine: () => machines.get().length > 0,
+    unheard: () => {
+      const heard = new Set<string | undefined>()
+      for (const task of hub.tasksSignal().get()) heard.add(task.origin?.machineId)
+      for (const { alias, state } of machines.get()) if (state === "online") heard.add(alias)
+      return dedupeMachines(listMachines()).filter(({ alias }) => !heard.has(alias))
+    },
     codeOf: (taskId) => codeHome(localTasks().find((task) => task.id === taskId)),
   })
   const transcripts = createBridgeTranscriptFeed({ api, machineOf })
@@ -446,12 +454,7 @@ export function buildBridgeDeps(input: BuildBridgeDepsInput) {
         params,
         machine,
         isLocalTask: (id) =>
-          runtime.api.localTask?.(id) !== undefined
-            ? Promise.resolve(true)
-            : runtime.verbClient.request("task.get", { taskId: id }).then(
-                () => true,
-                () => false,
-              ),
+          runtime.api.localTask?.(id) !== undefined ? Promise.resolve(true) : holdsTask(runtime.verbClient)(id),
         runHere: (p) => executeVerb(verb, { params: p }, { client: runtime.verbClient, caller: REMOTE_CALLER }),
       }),
     ...(args.cloudflare ? { access: createAccessVerifier(args.cloudflare) } : {}),

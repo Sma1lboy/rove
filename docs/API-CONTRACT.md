@@ -25,7 +25,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `DAEMON_UNREACHABLE` | Daemon socket refused connection (safe to retry) |
 | `CLI_ONLY_VERB` | Streaming verb called over socket or bridge |
 | `UNKNOWN_MACHINE` | `--machine` names no registered machine |
-| `MACHINE_UNREACHABLE` | Remote machine unreachable over SSH or the relay |
+| `MACHINE_UNREACHABLE` | Remote machine unreachable over SSH or the relay. Also returned for a `--task-id` that no computer that answered holds, while another did not answer: the session may be there, so connect it and retry |
 | `MACHINE_NO_ANSWER` | The link dropped, or that Rove stopped responding, after the request was sent, so it may or may not have happened; check before retrying |
 | `MACHINE_UNSUPPORTED` | The web client asked for something that only works on a session on this computer, not on another machine or an `ssh://` project |
 | `MACHINE_RELAY_NO_SSH` | Needs SSH, and the machine is paired through the relay |
@@ -55,7 +55,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `NOT_RATE_LIMITED` | `resume-quota` on non-rate-limited task |
 | `NOT_INTERRUPTED` | `interrupted-resume` or `interrupted-dismiss` on a task with no interrupted turn |
 | `MISSING_TEXT` | `row-token` without `--text` or `--clear` |
-| `TASK_NOT_FOUND` | Named task id not found |
+| `TASK_NOT_FOUND` | Named task id not found on this computer or any registered machine, all of which answered |
 | `TAB_NOT_FOUND` | Named `--tab` missing or dead |
 | `TAB_COLLISION` | Newly allocated tab id already running |
 | `FILE_NOT_FOUND` | `tab-new --kind editor --file` missing |

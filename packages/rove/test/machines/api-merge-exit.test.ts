@@ -94,12 +94,15 @@ describe("a machine whose ssh never answers", { timeout: 25_000 }, () => {
     expect(run.ms).toBeLessThan(15_000)
   })
 
-  it.concurrent("a --task-id found nowhere stops looking for it there after 8s", async () => {
-    const run = await runAgainstHungMachine(
-      `return routeTarget({ taskId: "elsewhere", isLocalTask: async () => false })`,
-    )
-    expect(run.stderr).toBe("")
-    expect(run.out).toBeNull()
-    expect(run.ms).toBeLessThan(15_000)
-  })
+  it.concurrent(
+    "a --task-id found nowhere stops looking after 8s and names the computer that did not answer",
+    async () => {
+      const run = await runAgainstHungMachine(
+        `return routeTarget({ taskId: "elsewhere", isLocalTask: async () => false }).catch((err) => [err.code, err.data.machine])`,
+      )
+      expect(run.stderr).toBe("")
+      expect(run.out).toEqual(["MACHINE_UNREACHABLE", "hung"])
+      expect(run.ms).toBeLessThan(15_000)
+    },
+  )
 })

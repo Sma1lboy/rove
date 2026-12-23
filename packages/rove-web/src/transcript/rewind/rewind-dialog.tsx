@@ -18,6 +18,7 @@ import {
   type RewindPart,
   type RewindPreview,
   type RewindReply,
+  asideMs,
   choicesOf,
   codeOf,
   rewindError,
@@ -178,7 +179,7 @@ export function RewindDialog(props: {
       })
       backInComposer(model, taskId, tabId, reply.queued, part === "files" ? undefined : entry)
       if (dialog.get() === here) closeDialog()
-      toast(withAside(t("rewind.done"), reply))
+      toast(withAside(t("rewind.done"), reply), "info", undefined, asideMs(reply))
       props.onDone()
       requestAnimationFrame(() => composerFor(draftKey(taskId, tabId))?.querySelector("textarea")?.focus())
     } catch (err) {
