@@ -94,6 +94,8 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `NOT_ALLOWED` | Rove may not read `--dir` (`worktree-files`, `worktree-search`), or read or write `--path` (`worktree-text`, `worktree-write`) |
 | `EDIT_UNSUPPORTED` | `worktree-text` / `worktree-write` on a session of an `ssh://` project |
 | `TOO_LARGE` | `worktree-write`: the text is over 4 MB |
+| `FILE_READ_ONLY` | `worktree-write`: this account may not write the file. `--force` saves it anyway |
+| `FILE_NOT_TEXT` | `worktree-write`: the file on disk is binary, not UTF-8 or over 4 MB, so text does not replace it |
 | `BAD_PATTERN` | `worktree-search`: `--query` is not a valid regex |
 | `SEARCH_FAILED` | `worktree-search`: `git grep` failed; the message is its own |
 | `BASE_CHECKOUT` | Target is the repo's primary checkout |

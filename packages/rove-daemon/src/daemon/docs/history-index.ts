@@ -194,7 +194,8 @@ export class HistoryFiles {
     this.ready(true)
     const name = `${rev}.md`
     const wrote = writeTextFile(this.dir, name, text, null)
-    if ("conflict" in wrote) writeTextFile(this.dir, name, text, wrote.conflict?.rev ?? null)
+    if ("conflict" in wrote)
+      writeTextFile(this.dir, name, text, wrote.conflict?.rev ?? null, { force: true, overNotText: true })
   }
 
   read(rev: string): string | null {

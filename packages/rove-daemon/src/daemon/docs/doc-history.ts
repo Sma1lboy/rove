@@ -458,7 +458,7 @@ export class DocHistory {
     const trash = lost ? copyToTrash(this.folder, doc.name) : null
     let done = false
     try {
-      const wrote = writeTextFile(this.folder, doc.name, text, doc.gone ? null : base)
+      const wrote = writeTextFile(this.folder, doc.name, text, doc.gone ? null : base, { overNotText: true })
       done = !("conflict" in wrote)
       if (!done) return { ...wrote, name: doc.name, replaced }
       this.observe({ names: [doc.name.normalize("NFC")], action: "restored", from: id, into: id })

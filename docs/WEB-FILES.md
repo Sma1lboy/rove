@@ -35,6 +35,9 @@ Open a text file and press **Edit** (on a phone, **More** > **Edit**). Code is c
 - Line endings, text encoding marks, a missing last newline and the file's permissions stay as they were.
 - Select lines and press **Quote** to put them in the message box with the file's path and line numbers.
 - When an agent changes the file while you have unsaved text, nothing is overwritten: a bar offers **Compare**, **Reload from disk**, **Overwrite** and **Keep my edits**, as for [project docs](WEB-DOCS.md#let-an-agent-edit-it).
+- If another program saves twice in the same instant as you, the second text stays in the file and the first goes to a copy next to it, such as `notes.rove-1a2b3c4d.md`. The bar names it.
+- A read-only file is not saved until you press **Save anyway**, and it stays read-only.
+- A save replaces the file, so another hard link to it keeps the old text, and extended attributes (Finder tags on macOS) are lost. A program that holds the file open and goes on writing, such as a log, writes to the old copy.
 - A file outside the session can be edited too, if your account on that computer may write it.
 - Over the relay, only common languages are coloured, to keep the page small to download. Other files are edited as plain text.
 - Files over 4 MB, files that are not UTF-8 text, and files of an `ssh://` project cannot be edited here.

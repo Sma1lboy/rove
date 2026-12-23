@@ -1,6 +1,7 @@
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { HistoryFiles } from "@sma1lboy/rove-daemon/daemon/docs/history-index.ts"
 import { ProjectDocs, docProject } from "@sma1lboy/rove-daemon/daemon/docs/project-docs.ts"
 import { readTextAt, readTextFile, writeTextAt, writeTextFile } from "@sma1lboy/rove-daemon/text-file.ts"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
@@ -20,6 +21,15 @@ const codeOf = (run: () => unknown): string => {
   return "no error"
 }
 const revOf = (rel: string) => readTextFile(root, rel)?.rev ?? null
+
+test("a damaged stored version of a document is written again", () => {
+  const files = new HistoryFiles(root)
+  const rev = "a".repeat(64)
+  files.keep(rev, "one")
+  writeFileSync(join(files.dir, `${rev}.md`), Buffer.from([1, 0, 2]), { mode: 0o600 })
+  files.keep(rev, "one")
+  expect(readFileSync(join(files.dir, `${rev}.md`), "utf8")).toBe("one")
+})
 
 describe("writeTextFile", () => {
   test("saves over the version it was based on and hands back a newer one untouched", () => {
@@ -41,6 +51,20 @@ describe("writeTextFile", () => {
     chmodSync(join(root, "run.sh"), 0o755)
     writeTextFile(root, "run.sh", "y", revOf("run.sh"))
     expect(statSync(join(root, "run.sh")).mode & 0o777).toBe(0o755)
+  })
+
+  test("replaces a read-only file only when told to, and leaves it read-only", () => {
+    const path = join(root, "locked.md")
+    writeFileSync(path, "x")
+    chmodSync(path, 0o444)
+    const base = revOf("locked.md")
+    expect(codeOf(() => writeTextFile(root, "locked.md", "y", base))).toBe("FILE_READ_ONLY")
+    expect(codeOf(() => writeTextAt(path, "y", base))).toBe("FILE_READ_ONLY")
+    expect(readFileSync(path, "utf8")).toBe("x")
+    expect(writeTextFile(root, "locked.md", "y", "stale", { force: true })).toMatchObject({ conflict: { text: "x" } })
+    writeTextFile(root, "locked.md", "y", base, { force: true })
+    expect(readFileSync(path, "utf8")).toBe("y")
+    expect(statSync(path).mode & 0o777).toBe(0o444)
   })
 
   test("never leaves its folder or touches .git", () => {
@@ -72,7 +96,7 @@ describe("writeTextFile", () => {
     expect(readTextFile(root, "bin", 10)?.readOnly).toBe("binary")
     expect(readTextFile(root, "latin", 10)?.readOnly).toBe("encoding")
     expect(readTextFile(root, "big", 10)?.readOnly).toBe("too-large")
-    expect(codeOf(() => writeTextFile(root, "n", "x".repeat(11), null, 10))).toBe("TOO_LARGE")
+    expect(codeOf(() => writeTextFile(root, "n", "x".repeat(11), null, { maxBytes: 10 }))).toBe("TOO_LARGE")
   })
 })
 

@@ -181,8 +181,8 @@ export class ProjectDocs {
     return disk.rev === known ? { unchanged: true } : { ...disk, path: join(folder, name) }
   }
 
-  write(project: DocProject, rawName: unknown, text: string, base: string | null): TextWrite {
-    return writeTextFile(this.claim(project), docName(rawName), text, base)
+  write(project: DocProject, rawName: unknown, text: string, base: string | null, force = false): TextWrite {
+    return writeTextFile(this.claim(project), docName(rawName), text, base, { force })
   }
 
   create(project: DocProject, rawName: unknown, text = ""): { name: string; path: string } {

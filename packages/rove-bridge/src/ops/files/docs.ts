@@ -71,7 +71,12 @@ export const docOps: OpTable = {
   }),
   "doc.write": op("doc.write", "write", "save when the file on disk still has the base hash", (args) => {
     const base = optText(args, "base", 64)
-    return { ...named(args), text: textBody(args), ...(base ? { base } : {}) }
+    return {
+      ...named(args),
+      text: textBody(args),
+      ...(base ? { base } : {}),
+      ...(args.force === true ? { force: true } : {}),
+    }
   }),
   "doc.create": op("doc.create", "write", "add a document, never over an existing one", (args) => ({
     ...named(args),

@@ -157,7 +157,7 @@ export const DOC_HANDLERS: readonly DaemonRequestHandler[] = [
       return recorded(
         docs,
         project,
-        () => docs.write(project, name, textOf(payload), base),
+        () => docs.write(project, name, textOf(payload), base, payload.force === true),
         (wrote) => ({ names: "conflict" in wrote ? [] : [name] }),
       )
     },
@@ -282,7 +282,7 @@ export const DOC_HANDLERS: readonly DaemonRequestHandler[] = [
       const base = optionalString(payload, "base") ?? null
       const wrote = exportDoc(history.folder, name, { path, rev: requireString(payload, "rev"), base })
       if (!("conflict" in wrote)) history.keep(name, { target: targetAt(worktree, path) })
-      return "conflict" in wrote ? { conflict: true } : wrote
+      return "conflict" in wrote ? { conflict: true, ...(wrote.kept ? { kept: wrote.kept } : {}) } : wrote
     },
   },
   {

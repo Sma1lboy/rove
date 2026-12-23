@@ -4,6 +4,7 @@ import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useMemo, useState } from "react"
 import type { DiskText, DocExportPreview, TaskRow, TextWrite } from "rove-bridge/protocol"
+import { withKept } from "../editor/text-doc.ts"
 import { t } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
@@ -110,15 +111,15 @@ function ExportDialog({ model, task, name }: { model: AppModel; task: TaskRow; n
     if (!shown) return
     const { path, rev, base } = shown
     const args = { taskId: task.id, name, path, rev, ...(base ? { base } : {}) }
-    const wrote = await explained(model.client.request<TextWrite | { conflict: true }>("doc.export", args)).catch(
-      (err) => {
-        read.reload()
-        throw err
-      },
-    )
+    const wrote = await explained(
+      model.client.request<TextWrite | { conflict: true; kept?: string }>("doc.export", args),
+    ).catch((err) => {
+      read.reload()
+      throw err
+    })
     if ("conflict" in wrote) {
       read.reload()
-      throw new Error(t("docs.exportChanged"))
+      throw new Error(withKept(t("docs.exportChanged"), wrote.kept))
     }
     toast(t("docs.exported", { path }))
   }

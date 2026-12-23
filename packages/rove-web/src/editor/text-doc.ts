@@ -1,5 +1,7 @@
 import { useEffect, useMemo } from "react"
 import type { DiskText, TextWrite } from "rove-bridge/protocol"
+import { BridgeRequestError } from "../bridge.ts"
+import { t } from "../i18n/index.ts"
 import { everyVisible } from "../lib/every-visible.ts"
 import { requestErrorText } from "../lib/request-error.ts"
 import { currentComputer } from "../machines/computers.ts"
@@ -10,16 +12,17 @@ export interface TextSource {
   readonly key: string
   readonly name: string
   read(known?: string): Promise<DiskText | "unchanged" | null>
-  write(text: string, base: string | null): Promise<TextWrite>
+  write(text: string, base: string | null, force?: boolean): Promise<TextWrite>
 }
 
 export interface TextState {
   readonly phase: "loading" | "ready" | "gone" | "failed"
   readonly text: string
   readonly disk: DiskText | null
-  readonly conflict?: { readonly disk: DiskText | null }
+  readonly conflict?: { readonly disk: DiskText | null; readonly kept?: string }
   readonly held: boolean
   readonly saving: boolean
+  readonly locked: boolean
   readonly error?: string
   readonly outside: number
 }
@@ -57,6 +60,9 @@ export async function savedFirst(key: string): Promise<TextState | "draft" | nul
 export const unsaved = (s: TextState): boolean =>
   s.phase === "ready" && (s.conflict !== undefined || s.disk === null || (!s.disk.readOnly && s.text !== s.disk.text))
 
+export const withKept = (said: string, kept?: string): string =>
+  kept ? `${said} ${t("editor.keptCopy", { path: kept })}` : said
+
 export class TextDoc {
   readonly state = createStore<TextState>({
     phase: "loading",
@@ -64,12 +70,14 @@ export class TextDoc {
     disk: null,
     held: false,
     saving: false,
+    locked: false,
     outside: 0,
   })
   private timer: ReturnType<typeof setTimeout> | undefined
   private reading = false
   private epoch = 0
   private closed = false
+  private force = false
   private sent: string | null = null
   private undoing: TextSnapshot | null = null
   private writing: Promise<void> = Promise.resolve()
@@ -124,6 +132,7 @@ export class TextDoc {
       disk,
       conflict: undefined,
       held: false,
+      locked: false,
       error: undefined,
       outside: outside + 1,
     })
@@ -139,11 +148,11 @@ export class TextDoc {
     else this.meet(disk)
   }
 
-  private meet(disk: DiskText | null, sent = this.sent): void {
-    if (disk && !disk.readOnly && (disk.text === this.state.get().text || disk.text === sent)) {
+  private meet(disk: DiskText | null, sent = this.sent, kept = this.state.get().conflict?.kept): void {
+    if (!kept && disk && !disk.readOnly && (disk.text === this.state.get().text || disk.text === sent)) {
       this.saved(disk.text, disk.rev)
       this.resume()
-    } else this.put({ conflict: { disk } })
+    } else this.put({ conflict: kept ? { disk, kept } : { disk } })
   }
 
   private first(disk: DiskText | null): void {
@@ -187,7 +196,7 @@ export class TextDoc {
   private schedule(ms = SAVE_AFTER_MS): void {
     this.cancel()
     const s = this.state.get()
-    if (this.closed || s.conflict || s.held || !unsaved(s)) return
+    if (this.closed || s.conflict || s.held || s.locked || !unsaved(s)) return
     this.timer = setTimeout(() => {
       this.timer = undefined
       void this.save()
@@ -200,20 +209,20 @@ export class TextDoc {
 
   private saved(text: string, rev: string): void {
     this.sent = null
-    this.put({ disk: { text, rev }, conflict: undefined, held: false, error: undefined })
+    this.put({ disk: { text, rev }, conflict: undefined, held: false, locked: false, error: undefined })
     this.keepDraft()
   }
 
   async save(): Promise<void> {
     const s = this.state.get()
-    if (!s.conflict && !s.held && unsaved(s)) await this.write(revOf(s.disk))
+    if (!s.conflict && !s.held && !s.locked && unsaved(s)) await this.write(revOf(s.disk))
   }
 
   async settle(): Promise<TextState> {
     await this.writing
     for (let i = 0; i < SETTLE_TRIES; i++) {
       const s = this.state.get()
-      if (!unsaved(s) || s.conflict || s.held || (i > 0 && s.error)) break
+      if (!unsaved(s) || s.conflict || s.held || s.locked || (i > 0 && s.error)) break
       await this.save()
     }
     return this.state.get()
@@ -233,18 +242,31 @@ export class TextDoc {
     this.sent = text
     let failed = false
     try {
-      const done = await this.source.write(text, base)
+      const done = await this.source.write(text, base, this.force)
       if ("rev" in done) this.saved(text, done.rev)
-      else this.meet(done.conflict, before)
+      else this.meet(done.conflict, before, done.kept)
     } catch (err) {
       failed = true
-      this.put({ error: requestErrorText(err) })
+      const locked = err instanceof BridgeRequestError && err.code === "FILE_READ_ONLY"
+      const seen = this.state.get().conflict?.disk
+      this.put({
+        locked,
+        error: locked ? undefined : requestErrorText(err),
+        ...(locked && seen ? { disk: seen, conflict: undefined } : {}),
+      })
+      if (locked) this.keepDraft()
     }
     this.epoch++
     this.put({ saving: false })
     if (this.undoing) return this.undoReload(this.undoing)
     if (!failed && this.closed) return this.save()
     this.schedule(failed ? RETRY_MS : undefined)
+  }
+
+  async saveAnyway(): Promise<void> {
+    this.force = true
+    this.put({ locked: false, held: false })
+    await this.save()
   }
 
   async overwrite(): Promise<void> {

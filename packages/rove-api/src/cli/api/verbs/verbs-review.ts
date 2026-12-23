@@ -217,7 +217,7 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
     brief: "Save a text file unless it changed on disk.",
     group: "edit",
     summary:
-      "Save one text file, up to 4 MB of UTF-8. Writes only when the file still has the `--base` version from `worktree-text`, or, without `--base`, when there is no such file. Returns { rev }, or { conflict } with what is on disk now (null when it was deleted) and nothing written. Text is stored as given, line endings included; permissions stay, and a link's target is what changes. Runs where the worktree lives.",
+      "Save one text file, up to 4 MB of UTF-8. Writes only when the file still has the `--base` version from `worktree-text`, or, without `--base`, when there is no such file. Returns { rev }, or { conflict } with what is on disk now (null when it was deleted) and nothing written; `kept` beside it names a copy of one more change that came in at that moment. A file that is not text is refused (`FILE_NOT_TEXT`). Text is stored as given, line endings included; permissions stay, a file this account may not write is refused (`FILE_READ_ONLY`) without `--force`, and a link's target is what changes. Runs where the worktree lives.",
     flags: [
       F.taskId(),
       TEXT_PATH,
@@ -230,16 +230,14 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
         description: "The whole new content.",
       },
       { name: "base", type: "string", placeholder: "REV", description: "The `rev` this edit started from." },
+      { name: "force", type: "bool", description: "Save a read-only file too. It stays read-only." },
     ],
     handler: (ctx) =>
-      readWorktree(ctx, "worktree-write", ["path", "text", "base"], (wt) =>
-        writeFileText(
-          wt.path,
-          ctx.args.require("path"),
-          ctx.args.raw("text") ?? "",
-          ctx.args.str("base") ?? null,
-          ctx.caller.insideWorktree !== undefined,
-        ),
+      readWorktree(ctx, "worktree-write", ["path", "text", "base", "force"], (wt) =>
+        writeFileText(wt.path, ctx.args.require("path"), ctx.args.raw("text") ?? "", ctx.args.str("base") ?? null, {
+          insideOnly: ctx.caller.insideWorktree !== undefined,
+          force: ctx.args.bool("force") === true,
+        }),
       ),
   },
   {

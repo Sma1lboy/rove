@@ -1,6 +1,7 @@
-import { createHash, randomUUID } from "node:crypto"
+import { createHash } from "node:crypto"
 import {
   constants,
+  accessSync,
   chmodSync,
   closeSync,
   fstatSync,
@@ -8,11 +9,10 @@ import {
   openSync,
   readSync,
   realpathSync,
-  renameSync,
-  rmSync,
   writeFileSync,
 } from "node:fs"
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path"
+import { type Replaced, closeRoom, namesGit, openRoom, placeNew, replaceFile } from "./daemon/infra/replace-file.ts"
 
 export const TEXT_FILE_MAX_BYTES = 4 * 1024 * 1024
 
@@ -22,7 +22,7 @@ export interface DiskText {
   readonly readOnly?: "binary" | "too-large" | "encoding"
 }
 
-export type TextWrite = { readonly rev: string } | { readonly conflict: DiskText | null }
+export type TextWrite = { readonly rev: string } | { readonly conflict: DiskText | null; readonly kept?: string }
 
 export class TextFileError extends Error {
   constructor(code: string, message: string) {
@@ -36,7 +36,6 @@ const isMissing = (err: unknown): boolean => {
   return code === "ENOENT" || code === "ENOTDIR"
 }
 const revOf = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex")
-const namesGit = (path: string): boolean => path.split(/[\\/]/).some((part) => /^\.git[. ]*$/i.test(part))
 
 function follow(asked: string, shown: string): string {
   try {
@@ -117,23 +116,63 @@ function read(find: () => string, shown: string, maxBytes: number): DiskText | n
   }
 }
 
-function write(find: () => string, shown: string, text: string, baseRev: string | null, maxBytes: number): TextWrite {
+const WHY_NOT_TEXT = { binary: "not text", encoding: "not UTF-8 text", "too-large": "too large to edit" } as const
+
+function revAt(path: string, maxBytes: number): string | null {
+  try {
+    return readAt(path, path, maxBytes)?.disk.rev ?? null
+  } catch {
+    return null
+  }
+}
+
+function writable(path: string): boolean {
+  try {
+    accessSync(path, constants.W_OK)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export interface WriteOptions {
+  readonly force?: boolean
+  readonly overNotText?: boolean
+  readonly maxBytes?: number
+}
+
+function write(
+  find: () => string,
+  shown: string,
+  text: string,
+  baseRev: string | null,
+  { force = false, overNotText = false, maxBytes = TEXT_FILE_MAX_BYTES }: WriteOptions = {},
+): TextWrite {
   const bytes = Buffer.from(text, "utf8")
   if (bytes.length > maxBytes) throw new TextFileError("TOO_LARGE", `${shown} would be over ${maxBytes} bytes`)
   if (bytes.includes(0)) throw new TextFileError("BAD_ARGS", "text cannot hold a NUL byte")
   const rev = revOf(bytes)
   const path = find()
-  const tmp = join(dirname(path), `.rove-${randomUUID()}.tmp`)
+  const of = (at: string) => revAt(at, maxBytes)
+  const room = openRoom(dirname(path), of)
   try {
-    writeFileSync(tmp, bytes, { flag: "wx" })
+    const next = join(room, "next")
+    writeFileSync(next, bytes, { flag: "wx", mode: 0o600 })
     const now = readAt(path, shown, maxBytes)
     if (now?.disk.rev === rev) return { rev }
-    if ((now?.disk.rev ?? null) !== baseRev) return { conflict: now?.disk ?? null }
-    if (now) chmodSync(tmp, now.mode)
-    renameSync(tmp, path)
-    return { rev }
+    if (!now ? baseRev !== null : now.disk.rev !== baseRev) return { conflict: now?.disk ?? null }
+    const why = now?.disk.readOnly
+    if (why && !overNotText) throw new TextFileError("FILE_NOT_TEXT", `${shown} is ${WHY_NOT_TEXT[why]}`)
+    if (now && !force && !writable(path)) throw new TextFileError("FILE_READ_ONLY", `${shown} is read-only`)
+    chmodSync(next, now ? now.mode : 0o666 & ~process.umask())
+    const placed: Replaced = now
+      ? replaceFile(room, next, path, { base: now.disk.rev, mine: rev, of })
+      : { done: placeNew(next, path) }
+    if (placed.done) return { rev }
+    const disk = readAt(path, shown, maxBytes)?.disk ?? null
+    return placed.kept ? { conflict: disk, kept: placed.kept } : { conflict: disk }
   } finally {
-    rmSync(tmp, { force: true })
+    closeRoom(room)
   }
 }
 
@@ -145,15 +184,11 @@ export const writeTextFile = (
   rel: string,
   text: string,
   baseRev: string | null,
-  maxBytes = TEXT_FILE_MAX_BYTES,
-): TextWrite => write(() => locate(root, rel), rel, text, baseRev, maxBytes)
+  options?: WriteOptions,
+): TextWrite => write(() => locate(root, rel), rel, text, baseRev, options)
 
 export const readTextAt = (path: string, maxBytes = TEXT_FILE_MAX_BYTES): DiskText | null =>
   read(() => anywhere(path), path, maxBytes)
 
-export const writeTextAt = (
-  path: string,
-  text: string,
-  baseRev: string | null,
-  maxBytes = TEXT_FILE_MAX_BYTES,
-): TextWrite => write(() => anywhere(path), path, text, baseRev, maxBytes)
+export const writeTextAt = (path: string, text: string, baseRev: string | null, options?: WriteOptions): TextWrite =>
+  write(() => anywhere(path), path, text, baseRev, options)

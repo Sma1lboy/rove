@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import type { DiskText } from "rove-bridge/protocol"
+import { BridgeRequestError } from "../src/bridge.ts"
 import { TextDoc, type TextSource, savedFirst, unsaved } from "../src/editor/text-doc.ts"
 import { type DraftStorage, textDrafts } from "../src/editor/text-drafts.ts"
 
@@ -26,6 +27,8 @@ function setup(initial: string | null, key = "k") {
     text: initial,
     writes: [] as string[],
     fail: false,
+    keptAt: "",
+    locked: false,
     lose: false,
     binary: false,
     slow: 0,
@@ -43,10 +46,11 @@ function setup(initial: string | null, key = "k") {
     key,
     name: "k.md",
     read: async (known) => (file.text !== null && rev(file.text) === known ? "unchanged" : disk()),
-    write: async (text, base) => {
+    write: async (text, base, force) => {
       if (file.slow) await Bun.sleep(file.slow)
       if (file.fail) throw new Error("offline")
-      if ((disk()?.rev ?? null) !== base) return { conflict: disk() }
+      if ((disk()?.rev ?? null) !== base) return { conflict: disk(), ...(file.keptAt ? { kept: file.keptAt } : {}) }
+      if (file.locked && !force) throw new BridgeRequestError("FILE_READ_ONLY", "read-only")
       file.text = text
       file.writes.push(text)
       file.during()
@@ -316,5 +320,84 @@ test("saving first keeps up with somebody who is still typing", async () => {
   doc.edit("two")
   expect(await savedFirst("typing")).toBeNull()
   expect(file.text).toBe("four")
+  close()
+})
+
+test("a read-only file is written only after the person says so, then without asking again", async () => {
+  const { file, open } = setup("one")
+  const { doc, now } = await open()
+  file.locked = true
+  doc.edit("mine")
+  await doc.save()
+  expect(now()).toMatchObject({ text: "mine", locked: true, error: undefined })
+  doc.edit("mine 2")
+  await doc.save()
+  expect(file.writes).toEqual([])
+  await doc.saveAnyway()
+  expect(now().locked).toBe(false)
+  doc.edit("mine 3")
+  await doc.save()
+  expect(file.writes).toEqual(["mine 2", "mine 3"])
+})
+
+test("saving a read-only file anyway still never replaces a version this page has not seen", async () => {
+  const { file, open } = setup("one")
+  const { doc, now } = await open()
+  file.locked = true
+  doc.edit("mine")
+  await doc.save()
+  file.text = "theirs"
+  await doc.saveAnyway()
+  expect(file.text).toBe("theirs")
+  expect(now()).toMatchObject({ text: "mine", conflict: { disk: { text: "theirs" } } })
+})
+
+test("overwriting a changed file that is also read-only asks about that next", async () => {
+  const { file, open } = setup("one")
+  const { doc, now } = await open()
+  doc.edit("mine")
+  file.text = "theirs"
+  await doc.save()
+  file.locked = true
+  await doc.overwrite()
+  expect(now()).toMatchObject({ text: "mine", locked: true, conflict: undefined })
+  expect(file.text).toBe("theirs")
+  await doc.saveAnyway()
+  expect(file.text).toBe("mine")
+})
+
+test("a second change saved beside the file stays named until the conflict is settled", async () => {
+  const { file, open } = setup("one")
+  const { doc, now } = await open()
+  file.keptAt = "/w/k.rove-1a2b3c4d.md"
+  doc.edit("mine")
+  file.text = "theirs"
+  await doc.save()
+  expect(now().conflict).toMatchObject({ disk: { text: "theirs" }, kept: file.keptAt })
+  file.text = "theirs 2"
+  await doc.refresh()
+  expect(now().conflict).toMatchObject({ disk: { text: "theirs 2" }, kept: file.keptAt })
+})
+
+test("Save anyway saves after a read-only file changed and the person kept their own text", async () => {
+  const { file, open } = setup("one")
+  const { doc } = await open()
+  file.locked = true
+  doc.edit("mine")
+  await doc.save()
+  file.text = "theirs"
+  await doc.refresh()
+  doc.keepMine()
+  await doc.saveAnyway()
+  expect(file.text).toBe("mine")
+})
+
+test("saving first says a read-only file was not saved", async () => {
+  const { file, open } = setup("one", "first-locked")
+  const { doc, close } = await open()
+  file.locked = true
+  doc.edit("mine")
+  expect(await savedFirst("first-locked")).toMatchObject({ locked: true, error: undefined })
+  expect(file.text).toBe("one")
   close()
 })

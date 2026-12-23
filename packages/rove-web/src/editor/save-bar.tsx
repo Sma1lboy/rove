@@ -6,12 +6,12 @@ import { dialog, toast } from "../ui.ts"
 import { SAVE_NOTE } from "../ui/controls/editor.ts"
 import { PANEL_BANNER } from "../ui/shell/panel.ts"
 import { CompareDialog } from "./lazy-editor.ts"
-import { type TextDoc, unsaved } from "./text-doc.ts"
+import { type TextDoc, unsaved, withKept } from "./text-doc.ts"
 
 export function SaveNote({ doc }: { doc: TextDoc }) {
   useLocale()
   const s = useStore(doc.state)
-  if (s.phase !== "ready" || (s.conflict && !s.error)) return null
+  if (s.phase !== "ready" || ((s.conflict || s.locked) && !s.error)) return null
   const text = s.error
     ? t(s.conflict ? "editor.notSaved" : "editor.failed", { error: s.error })
     : s.held
@@ -28,7 +28,19 @@ export function SaveNote({ doc }: { doc: TextDoc }) {
 
 export function ConflictBar({ doc }: { doc: TextDoc }) {
   useLocale()
-  const { conflict, text, saving } = useStore(doc.state)
+  const state = useStore(doc.state)
+  const { conflict, text, saving, locked } = state
+  if (!conflict && locked && unsaved(state))
+    return (
+      <Arrive fresh plain leave={() => true}>
+        <div className={PANEL_BANNER} role="alert" data-text-locked="">
+          <span>{t("editor.locked")}</span>
+          <Button size="sm" disabled={saving} onClick={() => void doc.saveAnyway()}>
+            {t("editor.saveAnyway")}
+          </Button>
+        </div>
+      </Arrive>
+    )
   if (!conflict) return null
   const { disk } = conflict
   const reload = () => {
@@ -38,7 +50,7 @@ export function ConflictBar({ doc }: { doc: TextDoc }) {
   return (
     <Arrive fresh plain leave={() => true}>
       <div className={PANEL_BANNER} role="alert" data-text-conflict="">
-        <span>{t(disk ? "editor.conflict" : "editor.conflictGone")}</span>
+        <span>{withKept(t(disk ? "editor.conflict" : "editor.conflictGone"), conflict.kept)}</span>
         <div className="flex flex-wrap gap-1.5">
           {disk && !disk.readOnly && (
             <Button
@@ -51,9 +63,11 @@ export function ConflictBar({ doc }: { doc: TextDoc }) {
           <Button size="sm" onClick={reload}>
             {t(disk ? "editor.reload" : "editor.discard")}
           </Button>
-          <Button size="sm" disabled={saving} onClick={() => void doc.overwrite()}>
-            {t(disk ? "editor.overwrite" : "editor.recreate")}
-          </Button>
+          {!disk?.readOnly && (
+            <Button size="sm" disabled={saving} onClick={() => void doc.overwrite()}>
+              {t(disk ? "editor.overwrite" : "editor.recreate")}
+            </Button>
+          )}
           {disk && !disk.readOnly && (
             <Button size="sm" title={t("editor.keepHint")} onClick={() => doc.keepMine()}>
               {t("editor.keep")}
