@@ -28,6 +28,7 @@
     "e2e:bot-asks": "bun e2e/web-bot-asks.ts",
     "e2e:data-files": "bun e2e/web-data-files.ts",
     "e2e:doc-history": "bun e2e/web-doc-history.ts",
+    "e2e:doc-share": "bun e2e/web-doc-share.ts",
     "e2e:away": "bun e2e/web-away.ts",
     "bench:chat": "bun e2e/web-chat-bench.ts",
     "visual": "ROVE_VISUAL=1 playwright test e2e/sandbox.spec.ts",

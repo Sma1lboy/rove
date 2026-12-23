@@ -76,6 +76,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `PAGES_UNAUTHORIZED` | Page server refused `pages.token` |
 | `PAGES_SERVER` | Page server answered with an error status |
 | `PAGE_EMPTY` / `PAGE_TOO_LARGE` | `page-publish --file` is empty or over 4 MB |
+| `PAGE_IS_DOC` | `page-publish --file` names a project document the owner shares; edit the document, the owner publishes it |
 | `NO_ENGINE_TAB` | Task has live tabs, none is an engine |
 | `NOT_A_REPO` | `--repo` invalid or non-repo with git-only flag |
 | `NOT_A_GIT_REPO` | Target path or extra repo is not a git repo |

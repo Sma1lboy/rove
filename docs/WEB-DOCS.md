@@ -33,6 +33,21 @@ If you have unsaved text at that moment, a bar asks what to do:
 - Your edits, or one session's, less than a minute apart count as one version. Changes by somebody Rove cannot name are all kept.
 - A document keeps its history when it is renamed. Deleted ones are under **Deleted documents** at the end of the list, and come back with their history.
 
+## Bring a file in, or save a copy out
+
+The button next to **+** imports a file. Pick one of the repository's Markdown files or type any path on the computer the session runs on. Rove copies it, and the original stays as it is. **History** keeps where it came from.
+
+**Save a copy to…** in a document's menu writes it to a file, by default the one it was imported from, in this session's worktree. You see what would change there first. If that file changes after you looked, nothing is written and you see the new difference. Agents have no command for this. **Download** saves the file through your browser.
+
+## Share a document
+
+**Share…** publishes the document as a web page on [your own page server](SHARING.md#setting-up-the-page-server), and shows you the page first. Anyone with the link can read it.
+
+- Publishing again, from any session or after a rename, updates the page behind the same link. If the document changed after you looked, nothing is published until you have seen the new text.
+- HTML in the document is shown as text and never runs. Pictures that exist only on your computer are left out, and Rove says how many.
+- Notes that readers leave on the page [go to your Inbox](SHARING.md#pages).
+- Rove cannot take a page down. Delete it on your page server.
+
 ## Where they are kept
 
 In `~/.rove/docs/<project>/`, outside your repository, on the machine the session runs on. Deleted documents stay in `.trash` in that folder. Two clones of one repository share the folder, because Rove recognises them by their remote. A repository that changes its remote keeps its documents, so another repository placed at the same path later finds them too.

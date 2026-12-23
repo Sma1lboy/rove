@@ -122,8 +122,17 @@ describe("guest links", () => {
     await guest.request("hello")
     const before = calls.length
     const names = Object.keys(docOps)
-    expect(names).toHaveLength(11)
-    const args = { taskId: "t1", name: "plan.md", to: "b.md", text: "x", trash: "x plan.md", version: 1 }
+    expect(names).toHaveLength(16)
+    const args = {
+      taskId: "t1",
+      name: "plan.md",
+      to: "b.md",
+      text: "x",
+      trash: "x plan.md",
+      version: 1,
+      path: "/etc/hosts",
+      rev: "r1",
+    }
     for (const op of names) expect((await guest.request(op, args)).error?.code, op).toBe("FORBIDDEN")
     const verb = { verb: "doc-list", args: ["--task-id", "t1"] }
     expect((await guest.request("api.invoke", verb)).error?.code).toBe("FORBIDDEN")

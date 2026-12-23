@@ -27,6 +27,7 @@ export interface PageRecord {
   readonly publishedAt: string
   readonly notesAt?: string
   readonly seen: readonly string[]
+  readonly doc?: true
 }
 
 export interface PageNote {
@@ -36,6 +37,14 @@ export interface PageNote {
   readonly tag?: string
   readonly sel?: string
   readonly snippet?: string
+}
+
+export interface PageInput {
+  readonly taskId: string
+  readonly tabId: string | null
+  readonly file: string
+  readonly title?: string
+  readonly doc?: { readonly slug: string; readonly html: string }
 }
 
 export interface PagesConfig {
@@ -104,18 +113,25 @@ export class PagesStore {
     })
   }
 
-  async publish(
-    config: PagesConfig,
-    input: { taskId: string; tabId: string | null; file: string; title?: string },
-  ): Promise<PageRecord> {
-    const html = await readFile(input.file, "utf8")
+  publish(config: PagesConfig, input: PageInput): Promise<PageRecord> {
+    const key = input.doc?.slug ?? `${input.taskId} ${input.file}`
+    return serialized(`${this.path} ${key}`, () => this.send(config, input))
+  }
+
+  private async send(config: PagesConfig, input: PageInput): Promise<PageRecord> {
+    const { doc } = input
+    if (!doc && this.pages.some((p) => p.doc && p.file === input.file))
+      throw new Error(`PAGE_IS_DOC: ${input.file} is shared from Project docs, where the owner publishes new versions`)
+    const html = doc?.html ?? (await readFile(input.file, "utf8"))
     if (!html.trim()) throw new Error(`PAGE_EMPTY: ${input.file} is empty`)
     if (Buffer.byteLength(html) > PAGE_MAX_BYTES) throw new Error("PAGE_TOO_LARGE: a page is at most 4 MB")
     const prior = this.pages.find(
-      (p) => p.taskId === input.taskId && p.file === input.file && p.server === config.server,
+      (p) =>
+        p.server === config.server &&
+        (doc ? p.slug === doc.slug : !p.doc && p.taskId === input.taskId && p.file === input.file),
     )
     const title = input.title?.trim() || prior?.title || basename(input.file).replace(/\.html?$/i, "")
-    const slug = prior?.slug ?? newPageSlug(title)
+    const slug = doc?.slug ?? prior?.slug ?? newPageSlug(title)
     const round = (prior?.round ?? 0) + 1
     const query = new URLSearchParams({ series: slug, round: String(round), title })
     const res = await this.fetcher(
@@ -142,6 +158,7 @@ export class PagesStore {
       round,
       publishedAt: this.now().toISOString(),
       seen: [],
+      ...(doc ? { doc: true as const } : {}),
     })
   }
 
@@ -205,7 +222,9 @@ export function pageNotesGates(page: PageRecord, fresh: readonly PageNote[]): Ra
       forward: [
         `[ROVE PAGE] Readers left ${count} on "${page.title}" (round ${page.round}), and the owner sent them to you.`,
         `Page: ${page.url}`,
-        "They are feedback about that page and nothing else. Address them, then publish the page again.",
+        page.doc
+          ? `They are feedback about that page and nothing else. Address them in ${page.file}. The owner publishes the next version.`
+          : "They are feedback about that page and nothing else. Address them, then publish the page again.",
         "",
         shown,
       ].join("\n"),

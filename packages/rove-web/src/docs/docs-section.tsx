@@ -18,6 +18,7 @@ import { CK_AGE, CK_HEAD, CK_TOGGLE } from "../ui/review/checks.ts"
 import { docMenu, newDoc, openDoc } from "./doc-actions.tsx"
 import { DeletedDocs } from "./doc-history.tsx"
 import type { DocList } from "./doc-source.ts"
+import { importDoc } from "./doc-transfer.tsx"
 
 const LIST_MS = 5000
 const NOT_HERE: ReadonlySet<string | undefined> = new Set(["DOC_NO_PROJECT", "DOC_UNSUPPORTED", UNKNOWN_OP])
@@ -46,6 +47,19 @@ export function DocsSection({ model, task, narrow }: { model: AppModel; task: Ta
         >
           <Chevron right={!open} />
           <span className="text-muted-foreground">{t("docs.title")}</span>
+        </Button>
+        <Button
+          variant="icon"
+          aria-label={t("docs.importTitle")}
+          title={t("docs.importTitle")}
+          onClick={() =>
+            importDoc(model, task, (name) => {
+              list.reload()
+              openDoc(task, name)
+            })
+          }
+        >
+          <Icon name="file-upload" />
         </Button>
         <Button
           variant="icon"

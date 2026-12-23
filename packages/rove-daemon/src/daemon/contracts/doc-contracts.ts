@@ -64,3 +64,30 @@ export type RestoredText = TextWrite & {
   readonly replaced: number | null
   readonly trash?: string
 }
+
+export interface DocTarget {
+  readonly path: string
+  readonly inWorktree?: string
+}
+
+export interface DocExportPreview {
+  readonly path: string
+  readonly rev: string
+  readonly base: string | null
+  readonly patch: string | null
+}
+
+export interface DocSharedPage {
+  readonly url: string
+  readonly round: number
+  readonly publishedAt: string
+}
+
+export interface DocSharePreview {
+  readonly rev: string
+  readonly title: string
+  readonly html: string
+  readonly missing: readonly string[]
+  readonly server: string | null
+  readonly page: DocSharedPage | null
+}
