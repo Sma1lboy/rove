@@ -13,6 +13,31 @@ const PICTURE = Buffer.from(
 const shots = () => join(home.home, ".rove/attachments")
 const tasks = () => (api(home, ["list"]) as { tasks: { id: string }[] }).tasks.map((task) => task.id)
 const thumb = (page: Page) => page.getByRole("button", { name: /shot\.png/ }).filter({ visible: true })
+const place = (page: Page) => page.locator('[data-field="agent-place"]').filter({ visible: true })
+const blank = (page: Page) =>
+  page.locator("form button").filter({ visible: true }).evaluateAll((buttons) => {
+    const seen = (el: Element) => el.getBoundingClientRect().width > 4 && el.getBoundingClientRect().height > 4
+    const words = (el: Element) => [...el.childNodes].some((node) => node.nodeType === 3 && node.textContent?.trim())
+    return buttons
+      .filter((button) => ![button, ...button.querySelectorAll("*")].some((el) => seen(el) && (el.tagName === "svg" || el.tagName === "IMG" || words(el))))
+      .map((button) => button.getAttribute("data-field") ?? button.textContent)
+  })
+
+async function places(page: Page, name: string): Promise<void> {
+  for (const [at, words] of [["here", "Agent here, files there"], ["there", "Everything there"]] as const) {
+    await choose(page, "agent-place", words)
+    await page.waitForTimeout(400)
+    await shoot(page, `agent-${at}-${name}`)
+    const box = await place(page).boundingBox()
+    const word = await place(page).getByText(words, { exact: true }).evaluate((el) => ({ has: el.getBoundingClientRect().width, needs: el.scrollWidth }))
+    check(`${name}: the button says "${words}" in full`, word.has > 40 && word.has + 1 >= word.needs, word)
+    check(`${name}: and is found by that name`, (await page.getByRole("button", { name: words }).filter({ visible: true }).count()) === 1)
+    if (name === "phone") check(`${name}: and is large enough to tap`, box !== null && box.height >= 44 && box.width >= 44, box)
+    const empty = await blank(page)
+    check(`${name}: no button in the form is blank`, empty.length === 0, empty)
+  }
+}
+
 const choose = async (page: Page, field: string, name: string | RegExp) => {
   await page.locator(`[data-field="${field}"]`).filter({ visible: true }).click()
   await page.getByRole("option", { name }).filter({ visible: true }).click()
@@ -38,7 +63,7 @@ async function started(context: BrowserContext, A: string, phone: boolean): Prom
   } else await page.locator('input[type="file"]').first().setInputFiles({ name: "shot.png", mimeType: "image/png", buffer: PICTURE })
   await thumb(page).first().waitFor()
   await choose(page, "machine", /deck/)
-  await choose(page, "agent-place", "Everything there")
+  await places(page, name)
   check(`${name}: a picture added before picking the other computer is still there`, await until(async () => (await thumb(page).count()) > 0, 3_000))
   await choose(page, "repo", /acme-api/)
   await page.waitForTimeout(600)
