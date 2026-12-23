@@ -165,6 +165,6 @@ export function createActivityObserverIo(
     listSessions: async () => (await listObservedPtyHost(homeDir))?.sessions ?? null,
     foregroundEngines: (pids) => runtime.foregroundEngines(pids),
     titleTurnHint: (vendor, title) => runtime.titleTurnHint(vendor, title),
-    screenAsks: async (vendor, key) => (await runtime.screenAsks?.(vendor, key, homeDir)) ?? null,
+    screenAsks: async (vendor, key, announced) => (await runtime.screenAsks?.(vendor, key, homeDir, announced)) ?? null,
   }
 }

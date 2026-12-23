@@ -83,6 +83,18 @@ describe("the bridge's copy of row.status", () => {
     feed.noteInput("T1::tab-1::leaf-1", "1\r")
     expect(daemon.reports("activity.answered")).toEqual([{ taskId: "T1", tabId: "tab-1" }])
   })
+
+  test("Enter answers a split pane's prompt only from that pane", async () => {
+    const daemon = new FakeDaemon()
+    const tab = { kind: "needs-input", pane: "leaf-2", since: 1, alive: true, restored: false, tracked: true } as const
+    daemon.list = { tasks: { T1: { ...status("needs-input"), tabs: { "tab-1": tab } } }, rev: 1 }
+    const feed = new RowStatusFeed(daemon)
+    await feed.resync()
+    feed.noteInput("T1::tab-1", "\r")
+    expect(daemon.reports("activity.answered")).toEqual([])
+    feed.noteInput("T1::tab-1::leaf-2", "\r")
+    expect(daemon.reports("activity.answered")).toEqual([{ taskId: "T1", tabId: "tab-1::leaf-2" }])
+  })
 })
 
 describe("ui.viewing over the bridge", () => {

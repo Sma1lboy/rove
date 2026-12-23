@@ -19,7 +19,7 @@ export function claimRestorer(
     seen.add(key)
     for (const item of inbox.snapshot()) {
       const kind = KIND[item.state]
-      if (!kind || item.movedOn || item.taskId !== taskId) continue
+      if (!kind || item.movedOn || item.taskId !== taskId || item.detail?.pane) continue
       if (item.tabId === null)
         activity.report(taskId, kind, item.detail, undefined, undefined, undefined, undefined, item.at)
       if (item.tabId !== tabId) continue

@@ -202,6 +202,22 @@ export class DaemonActivityRegistry {
       this.tabActivity.get(taskId)?.get(tabId)?.hook === hook && this.tabLineage.get(taskId)?.get(tabId) === lineage
   }
 
+  hookAsks(taskId: string, tabId: string): boolean {
+    return (
+      this.tabActivity.get(taskId)?.get(tabId)?.hook?.state === "permission_needed" &&
+      !this.openPrompts.has(promptKey(taskId, tabId))
+    )
+  }
+
+  private hookAskOnScreen(taskId: string, tabId: string, entry: TabEntry, blocked: boolean, at: number): boolean {
+    if (blocked) {
+      entry.screen ??= { at }
+      return false
+    }
+    if (!entry.screen) return false
+    return this.report(taskId, "turn-start", undefined, tabId, undefined, undefined, undefined, at)
+  }
+
   private rollup(taskId: string): RollupCandidate | undefined {
     return taskRollup(taskId, this.activity, this.tabActivity)
   }
@@ -269,6 +285,7 @@ export class DaemonActivityRegistry {
     const tabs = this.tabActivity.get(taskId) ?? new Map<string, TabEntry>()
     const entry = tabs.get(tabId)
     const hook = entry?.hook
+    if (entry && this.hookAsks(taskId, tabId)) return this.hookAskOnScreen(taskId, tabId, entry, blocked, at)
     if ((hook && STICKY_STATES.has(hook.state)) || blocked === Boolean(entry?.screen)) return false
     const screen = blocked ? { at, since } : undefined
     const observed = entry?.observed ?? (hook ? undefined : { state: "idle" as const, at })

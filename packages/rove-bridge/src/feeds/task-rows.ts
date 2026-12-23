@@ -139,6 +139,7 @@ export function attentionRows(items: readonly AttentionInboxItem[], tasks: reado
       tabId: i.tabId,
       state: i.state,
       episodeKey: attentionInboxItemKey(i),
+      ...(i.detail?.pane ? { pane: i.detail.pane } : {}),
       ...(i.later ? { later: true } : {}),
       unread: i.unread,
       at: i.at,

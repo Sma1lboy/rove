@@ -28,7 +28,7 @@ async function checkMenu(
     return { waiting: fallback?.state === "permission_needed" ? (tab ? [tab] : []) : null, settleMs: 0 }
   }
   const waiting = Object.entries(tabs ?? {})
-    .filter(([id, s]) => s.kind === "needs-input" && (tab === undefined || id === tab))
+    .filter(([id, s]) => s.kind === "needs-input" && !s.pane && (tab === undefined || id === tab))
     .map(([id]) => id)
   return { waiting: waiting.length > 0 ? waiting : null, settleMs: 0 }
 }

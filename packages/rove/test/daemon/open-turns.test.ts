@@ -173,8 +173,17 @@ describe("interrupted turns", () => {
     await boot()
     for (const tab of ["tab-1", "tab-2"])
       await inbox.recordInterrupted("task-1", tab, { reason: "restart", startedAt: 1, stoppedAt: 2 }, 3)
-    await inbox.dropInterruptedExcept("task-1", new Set(["tab-1"]))
+    await inbox.dropClosedTabs("task-1", new Set(["tab-1"]))
     expect(inbox.snapshot().map((item) => item.tabId)).toEqual(["tab-1"])
+  })
+
+  it("forgets a prompt whose tab was closed, and keeps a finished reply", async () => {
+    await boot()
+    await inbox.record("task-1", "awaiting-input", undefined, "tab-1")
+    await inbox.record("task-1", "awaiting-input", undefined, "tab-1::leaf-2")
+    await inbox.record("task-1", "turn-complete", undefined, "tab-2")
+    await inbox.dropClosedTabs("task-1", new Set(["tab-3"]))
+    expect(inbox.snapshot().map((item) => item.tabId)).toEqual(["tab-2"])
   })
 
   it("does not judge while the host cannot be read, and never records an archived session", async () => {

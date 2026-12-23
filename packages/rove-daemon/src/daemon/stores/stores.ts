@@ -4,6 +4,7 @@ import { McpServerController } from "../../mcp/controller.ts"
 import { readActivityLiveness } from "../activity/activity-liveness.ts"
 import { type ActivityLivenessProbe, DaemonActivityRegistry } from "../activity/activity-registry.ts"
 import { AgentTurnsStore, defaultAgentTurnsPath } from "../activity/agent-turns-store.ts"
+import { HeldReports } from "../activity/asks/held-reports.ts"
 import { EngineEventLog } from "../activity/engine-events-log.ts"
 import type { HookSpool } from "../activity/hook-spool.ts"
 import { OpenTurns } from "../activity/open-turns.ts"
@@ -49,6 +50,7 @@ export interface DaemonStores {
   readonly inbox: AttentionInboxStore
   readonly agentTurns: AgentTurnsStore
   readonly openTurns: OpenTurns
+  readonly heldReports: HeldReports
   readonly outcomes: TaskOutcomesStore
   readonly deletions: TaskDeletionRunner
   readonly checkpoints: CheckpointQueue
@@ -218,7 +220,7 @@ export async function initDaemonStores(
     if (event.channel !== "tabs.changed") return
     const { taskId, state } = event.payload as TabsChangedPayload
     core.inbox
-      .dropInterruptedExcept(taskId, new Set(state?.tabs.map((tab) => tab.id)))
+      .dropClosedTabs(taskId, new Set(state?.tabs.map((tab) => tab.id)))
       .catch((err) => logDaemonError("interrupted-tab-closed", err))
   })
   const recordOutcome = async (taskId: string) => {
@@ -245,6 +247,7 @@ export async function initDaemonStores(
   return {
     ...core,
     openTurns,
+    heldReports: new HeldReports(),
     deletions,
     checkpoints: new CheckpointQueue(),
     issues: new IssuesStore(defaultIssuesStorePath(homeDir)),
@@ -263,6 +266,7 @@ export async function initDaemonStores(
 }
 
 export async function closeDaemonStores(stores: DaemonStores): Promise<void> {
+  stores.heldReports.close()
   stores.activity.close()
   stores.rowTokens.close()
   stores.tabs.flush()

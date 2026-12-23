@@ -1,4 +1,5 @@
 import { ingestAgentTurnsBestEffort } from "../../activity/agent-turns-ingest.ts"
+import type { EngineActivityKind } from "../../contracts/contracts.ts"
 import { logDaemonError } from "../../infra/crash-log.ts"
 import { chooseEngine, routineQueue } from "../../quota/engine-fallback.ts"
 import { normalizeLimit } from "../../quota/quota-message.ts"
@@ -9,6 +10,8 @@ import { matchTaskByCwd, resolvePtyOwner } from "../../worktree/cwd-task.ts"
 import { optionalActivityDetail, optionalNumber, optionalString, requireString } from "../handler-validators.ts"
 import type { DaemonHandlerContext, DaemonRequestHandler } from "../handlers.ts"
 import { deliveryDepsOf } from "./handlers-deliveries.ts"
+
+const ENDS_A_WAIT: ReadonlySet<EngineActivityKind> = new Set(["turn-start", "turn-complete"])
 
 function hasRoutineBackup(ctx: DaemonHandlerContext, taskId: string) {
   const link = ctx.orch.getTask(taskId)?.routine
@@ -39,14 +42,79 @@ async function handleScreenReport(
   const taskId = resolvePtyOwner(ctx.orch.listTasks(), requireString(payload, "taskId"), tabId)
   if (typeof payload.blocked !== "boolean") throw new Error("blocked must be a boolean")
   if (payload.blocked && ctx.inbox.screenHandledBeforeBoot(taskId, tabId)) return {}
-  const held = payload.blocked ? ctx.inbox.held(taskId, tabId) : undefined
-  const asked = held?.detail?.screen ? held.at : undefined
-  const changed = ctx.activity.reportScreen(taskId, tabId, payload.blocked, asked, optionalNumber(payload, "since"))
+  const filed = payload.blocked ? ctx.inbox.held(taskId, tabId) : undefined
+  const asked = filed?.detail?.screen ? filed.at : undefined
+  const late = payload.blocked ? undefined : ctx.heldReports?.take(`${taskId}::${tabId}`)
+  const since = optionalNumber(payload, "since")
+  const changed = ctx.activity.reportScreen(taskId, tabId, payload.blocked, asked ?? late?.at, since)
   if (changed || !payload.blocked) await ctx.inbox.noteScreen(taskId, tabId, payload.blocked)
   if (changed && asked === undefined) {
     await ctx.inbox.record(taskId, payload.blocked ? "awaiting-input" : "turn-start", { screen: true }, tabId)
   }
+  if (changed) await late?.run()
   return {}
+}
+
+interface TurnReport {
+  readonly taskId: string
+  readonly tabId: string | undefined
+  readonly explicit: boolean
+  readonly ptyKey: string
+  readonly kind: EngineActivityKind
+  readonly detail: ReturnType<typeof optionalActivityDetail>
+  readonly session: { readonly id: string; readonly transcriptPath?: string } | undefined
+  readonly vendor: string | undefined
+  readonly at: number
+}
+
+async function screenStillAsks(ctx: DaemonHandlerContext, report: TurnReport): Promise<boolean | null> {
+  const { taskId, tabId, vendor, ptyKey } = report
+  if (!ctx.heldReports || !tabId || !vendor || !ctx.activity.hookAsks(taskId, tabId)) return null
+  const asks = (await ctx.runtime.screenAsks?.(vendor, ptyKey, ctx.daemon.homeDir, true)) ?? null
+  return ctx.activity.hookAsks(taskId, tabId) ? asks : null
+}
+
+function lookAgain(ctx: DaemonHandlerContext, report: TurnReport): void {
+  const { taskId, tabId } = report
+  if (!tabId || !ctx.heldReports || !ctx.activity.hookAsks(taskId, tabId)) return
+  ctx.heldReports.lookLater(`${taskId}::${tabId}`, async () => {
+    try {
+      const blocked = await screenStillAsks(ctx, report)
+      if (blocked !== null) await handleScreenReport({ taskId, tabId, blocked }, ctx)
+    } catch (err) {
+      logDaemonError("ask-screen", err)
+    }
+  })
+}
+
+async function takeTurnReport(ctx: DaemonHandlerContext, report: TurnReport): Promise<boolean> {
+  const { taskId, tabId, kind, at } = report
+  const asks = ENDS_A_WAIT.has(kind) ? await screenStillAsks(ctx, report) : null
+  if (tabId && asks === false) ctx.activity.reportScreen(taskId, tabId, false, at)
+  if (tabId && asks) {
+    ctx.activity.reportScreen(taskId, tabId, true)
+    ctx.heldReports?.hold(`${taskId}::${tabId}`, { at, run: () => applyTurnReport(ctx, report) })
+    lookAgain(ctx, report)
+    return false
+  }
+  return await applyTurnReport(ctx, report)
+}
+
+async function applyTurnReport(ctx: DaemonHandlerContext, report: TurnReport): Promise<boolean> {
+  const { taskId, tabId, explicit, kind, detail, session, vendor, at } = report
+  ctx.heldReports?.take(`${taskId}::${tabId}`)
+  const held = ctx.activity.report(taskId, kind, detail, tabId, session, vendor, undefined, at) === false
+  if (explicit && tabId && !held) await ctx.openTurns?.report(taskId, tabId, kind, at)
+  if (kind === "session-start" && tabId) ctx.rowStatus?.setAnswered(taskId, tabId)
+  if (kind === "awaiting-input") lookAgain(ctx, report)
+  if (!explicit || held) return false
+  const closed = await trackDeliveryTurn(deliveryDepsOf(ctx), taskId, tabId ?? null, kind, detail)
+  if (!closed) {
+    await ctx.inbox
+      .record(taskId, kind, detail, tabId ?? null, at)
+      .catch((err) => logDaemonError("attention-inbox-record", err))
+  }
+  return closed
 }
 
 async function syncReportedTabSession(
@@ -156,18 +224,19 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
       ctx.activity.stateOf(taskId, tabId ?? null) === "rate_limited"
     let routineTurn = false
     if (ctx.runtime.affectsActivityState(kind)) {
-      const held = ctx.activity.report(taskId, kind, detail, tabId, session, vendor, undefined, at) === false
-      if (explicitId && tabId && !held) await ctx.openTurns?.report(taskId, tabId, kind, at)
-      if (kind === "session-start" && tabId) ctx.rowStatus?.setAnswered(taskId, tabId)
-      if (explicitId && !held) {
-        const closed = await trackDeliveryTurn(deliveryDepsOf(ctx), taskId, tabId ?? null, kind, detail)
-        routineTurn = closed
-        if (!closed) {
-          await ctx.inbox
-            .record(taskId, kind, detail, tabId ?? null, at)
-            .catch((err) => logDaemonError("attention-inbox-record", err))
-        }
+      const report: TurnReport = {
+        taskId,
+        tabId,
+        explicit: explicitId !== undefined,
+        ptyKey: `${rawId ?? taskId}::${tabId}`,
+        kind,
+        detail,
+        session,
+        vendor,
+        at,
       }
+      const take = () => takeTurnReport(ctx, report)
+      routineTurn = await (tabId && ctx.heldReports ? ctx.heldReports.inOrder(`${taskId}::${tabId}`, take) : take())
     }
     ctx.engineEvents?.append(taskId, {
       kind,

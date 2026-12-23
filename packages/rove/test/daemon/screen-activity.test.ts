@@ -60,7 +60,7 @@ describe("attached screen approval", () => {
     }
   })
 
-  it("keeps observations current behind a screen claim and leaves sticky hook claims untouched", () => {
+  it("keeps observations current behind a screen claim and only ends a hook wait it has seen", () => {
     const registry = new DaemonActivityRegistry(new DaemonEventBus())
     try {
       registry.observeTab("task", "tab", "rest")
@@ -79,9 +79,12 @@ describe("attached screen approval", () => {
         return { kind, accepted, unchanged: JSON.stringify(registry.debugSnapshot()) === JSON.stringify(before) }
       })
       expect(hookOwned).toEqual([
-        { kind: "awaiting-input", accepted: [false, false], unchanged: true },
+        { kind: "awaiting-input", accepted: [false, true], unchanged: false },
         { kind: "turn-complete", accepted: [false, false], unchanged: true },
       ])
+      registry.report("task", "awaiting-input", undefined, "tab")
+      expect(registry.reportScreen("task", "tab", false)).toBe(false)
+      expect(registry.stateOf("task", "tab")).toBe("permission_needed")
     } finally {
       registry.close()
     }

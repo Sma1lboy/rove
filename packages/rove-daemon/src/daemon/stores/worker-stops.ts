@@ -102,10 +102,13 @@ export class WorkerStops {
     const api = ctx.runtime.roveApiInvocation()
     const reason = note ? `: ${note}` : ""
     const vendor = ctx.tabs?.get(taskId).state?.tabs.find((tab) => tab.id === tabId)?.vendor
+    const [tab, pane] = tabId.split("::")
     const signIn = ctx.runtime.signInCommand?.(typeof vendor === "string" ? vendor : worker.vendor, note)
     const what =
       state === "permission_needed"
-        ? `is waiting for an answer in ${tabId}${reason}. It takes no messages until the user answers in that terminal. See the question: \`${api} read-output --task-id ${taskId} --tab ${tabId} --source terminal\``
+        ? pane
+          ? `is waiting for an answer in a split pane of ${tab}${reason}. Ask the user to answer it there`
+          : `is waiting for an answer in ${tabId}${reason}. It takes no messages until the user answers in that terminal. See the question: \`${api} read-output --task-id ${taskId} --tab ${tabId} --source terminal\``
         : signIn
           ? `is signed out in ${tabId}${reason}. Ask the user to run \`${signIn}\`, then send it a message to continue`
           : `stopped on an error in ${tabId}${reason}. Send it a message to continue, or ask the user`

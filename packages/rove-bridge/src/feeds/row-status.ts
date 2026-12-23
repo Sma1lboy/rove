@@ -1,5 +1,5 @@
 import type { RowStatusPayload } from "@sma1lboy/rove-daemon/daemon/stores/row-status-store.ts"
-import type { TaskStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
+import type { TabStatus, TaskStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 import type { ViewingFields } from "../transport/protocol.ts"
 
 export interface StatusClient {
@@ -9,7 +9,7 @@ export interface StatusClient {
 
 export interface FarStatus {
   machineOf(taskId: string): string | undefined
-  tabKind(taskId: string, tabId: string): string | undefined
+  tabStatus(taskId: string, tabId: string): Pick<TabStatus, "kind" | "pane"> | undefined
   request(alias: string, name: "ui.viewing" | "activity.answered", payload: unknown): Promise<unknown>
   onOnline(listener: (alias: string) => void): () => void
 }
@@ -76,11 +76,12 @@ export class RowStatusFeed {
 
   noteInput(stream: string, data: string): void {
     if (!(data === "\r" || data.endsWith("\r"))) return
-    const [taskId, tabId] = stream.split("::")
+    const [taskId, tabId, leaf] = stream.split("::")
     if (!taskId || !tabId) return
     const alias = this.far?.machineOf(taskId)
-    const kind = alias ? this.far?.tabKind(taskId, tabId) : this.statuses?.[taskId]?.tabs[tabId]?.kind
-    if (kind === "needs-input") this.send(alias, "activity.answered", { taskId, tabId })
+    const status = alias ? this.far?.tabStatus(taskId, tabId) : this.statuses?.[taskId]?.tabs[tabId]
+    if (status?.kind !== "needs-input" || (status.pane && status.pane !== leaf)) return
+    this.send(alias, "activity.answered", { taskId, tabId: status.pane ? `${tabId}::${status.pane}` : tabId })
   }
 
   private send(alias: string | undefined, name: "ui.viewing" | "activity.answered", payload: unknown): void {

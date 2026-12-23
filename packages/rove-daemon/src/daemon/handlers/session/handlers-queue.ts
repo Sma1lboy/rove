@@ -17,7 +17,8 @@ export function awaitingMenu(
   taskId: string,
   tabId: string,
 ): boolean {
-  if (ctx.rowStatus?.list().tasks[taskId]?.tabs[tabId]?.kind === "needs-input") return true
+  const status = ctx.rowStatus?.list().tasks[taskId]?.tabs[tabId]
+  if (status?.kind === "needs-input" && !status.pane) return true
   return ctx.promptQueue?.restUnconfirmed(taskId, tabId, ctx.rowStatus?.answeredAt(taskId, tabId)) === true
 }
 

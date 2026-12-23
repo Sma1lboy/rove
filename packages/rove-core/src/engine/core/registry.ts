@@ -125,6 +125,7 @@ export interface EngineRegistryEntry {
   }) => Promise<EngineActivityDetail | null>
   readonly backgroundCommands?: (messages: readonly Message[]) => readonly BackgroundCommand[]
   readonly screenManifest?: EngineScreenManifest
+  readonly promptScreen?: EngineScreenManifest
   readonly errorLine?: RegExp
   readonly foreignModel?: (model: string) => boolean
   readonly gatewayEnv?: (gateway: { readonly baseUrl: string; readonly token: string }) => Readonly<
