@@ -1,7 +1,7 @@
 import { lstatSync, mkdirSync, renameSync, rmSync } from "node:fs"
 import { join } from "node:path"
 import { TextFileError, readTextFile, writeTextFile } from "../../text-file.ts"
-import type { DocVersion } from "../contracts/doc-contracts.ts"
+import type { DocTarget, DocVersion } from "../contracts/doc-contracts.ts"
 import { logDaemonInfo } from "../infra/crash-log.ts"
 import { writeTextAtomicSync } from "../infra/json-file.ts"
 
@@ -22,6 +22,8 @@ export interface DocRecord {
   name: string
   gone?: boolean
   seen?: DocStat
+  target?: DocTarget
+  page?: string
   versions: StoredVersion[]
 }
 

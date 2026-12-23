@@ -10,18 +10,12 @@ import { copy } from "../rail/row-actions.tsx"
 import { isNarrow } from "../shell/layout.ts"
 import { type MenuItem, dialog, toast } from "../ui.ts"
 import { TextDialog } from "../ui/controls/dialogs.tsx"
-import { type DocRow, docErrorText, docKey } from "./doc-source.ts"
+import { shareDoc } from "./doc-share.tsx"
+import { type DocRow, docErrorText, docKey, explained } from "./doc-source.ts"
+import { downloadDoc, exportDoc } from "./doc-transfer.tsx"
 import { docEditing } from "./doc-views.ts"
 
 const withExtension = (name: string): string => (/\.md$/i.test(name) ? name : `${name}.md`)
-
-async function explained<T>(asked: Promise<T>): Promise<T> {
-  try {
-    return await asked
-  } catch (err) {
-    throw new Error(docErrorText(err))
-  }
-}
 
 export const openDoc = (task: TaskRow, name: string): void => openBrowser(task.id, docAddress(name))
 
@@ -89,6 +83,13 @@ export function docMenu(
   return [
     { label: t("docs.mention"), run: () => void addToMessage(model, task, `${doc.path} `, true) },
     { label: t("docs.copyPath"), run: () => void copy(doc.path, doc.name) },
+    { label: t("docs.share"), section: "out", run: () => shareDoc(model, task, doc.name) },
+    { label: t("docs.export"), section: "out", run: () => exportDoc(model, task, doc.name) },
+    {
+      label: t("docs.download"),
+      section: "out",
+      run: () => void downloadDoc(model, task, doc.name).catch((err: unknown) => toast(docErrorText(err), "error")),
+    },
     { label: t("docs.rename"), section: "edit", run: () => renameDoc(model, task, doc.name, changed) },
     { label: t("docs.delete"), section: "edit", run: () => removeDoc(model, task, doc.name, changed) },
   ]

@@ -3,10 +3,8 @@ import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Fold } from "@sma1lboy/rove-ui/motion.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
-import { useMemo, useState } from "react"
+import { useState } from "react"
 import type { DocChanges, DocVersion, DocVersions, ListedHistory, RestoredText, TaskRow } from "rove-bridge/protocol"
-import { parseUnifiedDiff } from "../diff/diff.ts"
-import { PlainDiffLine } from "../diff/plain-diff-line.tsx"
 import type { TextDoc } from "../editor/text-doc.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { compactAge } from "../inbox/inbox.ts"
@@ -15,15 +13,15 @@ import type { AppModel } from "../model.ts"
 import { copy } from "../rail/row-actions.tsx"
 import { useStore } from "../store.ts"
 import { toast } from "../ui.ts"
-import { DOC_CHANGE, DOC_CHANGES, DOC_VERSIONS, DOC_VERSION_ACTIONS } from "../ui/controls/editor.ts"
+import { DOC_CHANGE, DOC_VERSIONS, DOC_VERSION_ACTIONS } from "../ui/controls/editor.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import { HINT, PLACEHOLDER_LINE } from "../ui/controls/text.ts"
 import { ROW_TITLE, rowClass } from "../ui/rail/row.ts"
 import { CK_AGE } from "../ui/review/checks.ts"
 import { docErrorText } from "./doc-source.ts"
+import { PatchLines } from "./patch-lines.tsx"
 
 const POLL_MS = 5000
-const MAX_ROWS = 400
 
 export function authorName(by: DocVersion["by"]): string {
   if (by.kind === "person") return t("docs.byYou")
@@ -74,29 +72,14 @@ function Changes({
   const read = useRemembered<DocChanges>(model, "doc.changes", asked, {
     freshMs: Number.POSITIVE_INFINITY,
   })
-  const patch = read.value?.patch
-  const rows = useMemo(
-    () => (patch ? parseUnifiedDiff(patch, name).filter((row) => row.kind !== "meta" && row.kind !== "file") : []),
-    [patch, name],
-  )
   if (read.code === "DOC_VERSION_GONE") return <p className={PLACEHOLDER_LINE}>{t("docs.versionGone")}</p>
   if (!read.value)
     return (
       <SectionPending failed={read.failed} error={read.error} rows={3} className="px-3" onRetry={() => read.reload()} />
     )
+  const { patch } = read.value
   if (patch === null) return <p className={PLACEHOLDER_LINE}>{t("editor.tooDifferent")}</p>
-  if (rows.length === 0) return <p className={PLACEHOLDER_LINE}>{t("docs.sameText")}</p>
-  return (
-    <div className={DOC_CHANGES} data-align-skip="diff text: only changed lines carry a sign">
-      {rows.slice(0, MAX_ROWS).map((row, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: one version's changes never change
-        <PlainDiffLine key={i} row={row} />
-      ))}
-      {rows.length > MAX_ROWS && (
-        <p className={PLACEHOLDER_LINE}>{t("docs.moreLines", { count: rows.length - MAX_ROWS })}</p>
-      )}
-    </div>
-  )
+  return <PatchLines patch={patch} name={name} />
 }
 
 function Version(props: {

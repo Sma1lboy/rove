@@ -30,7 +30,18 @@ export function docErrorText(err: unknown): string {
   if (code === "DOC_BAD_NAME") return t("docs.badName")
   if (code === "DOC_NOT_FOUND") return t("docs.gone")
   if (code === "DOC_VERSION_GONE") return t("docs.versionGone")
-  return requestErrorText(err)
+  if (code === "DOC_CHANGED") return t("docs.changedSince")
+  if (code === "DOC_FILE_MISSING") return t("docs.fileMissing")
+  if (code === "DOC_FILE_NOT_TEXT") return t("docs.fileNotText")
+  return requestErrorText(err).replace(/^[A-Z][A-Z_]+: /, "")
+}
+
+export async function explained<T>(asked: Promise<T>): Promise<T> {
+  try {
+    return await asked
+  } catch (err) {
+    throw new Error(docErrorText(err))
+  }
 }
 
 export function docSource(model: AppModel, task: TaskRow, name: string): DocSource {

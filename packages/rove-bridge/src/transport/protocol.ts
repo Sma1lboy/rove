@@ -8,6 +8,9 @@ export type { DispatchRow, DispatchSnapshot } from "@sma1lboy/rove-daemon/daemon
 export type { DiskText, TextWrite } from "@sma1lboy/rove-daemon/text-file.ts"
 export type {
   DocChanges,
+  DocExportPreview,
+  DocSharedPage,
+  DocSharePreview,
   DocVersion,
   DocVersions,
   ListedHistory,

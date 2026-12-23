@@ -1,5 +1,5 @@
 import { createTwoFilesPatch } from "diff"
-import type { DocChanges, DocVersion, DocVersions } from "rove-bridge/protocol"
+import type { DocChanges, DocExportPreview, DocSharePreview, DocVersion, DocVersions } from "rove-bridge/protocol"
 import type { DocList } from "../docs/doc-source.ts"
 
 const DIR = "/Users/demo/.rove/docs/payments-api"
@@ -84,6 +84,24 @@ export function demoDocs(op: string, args: Record<string, unknown>, now: number)
     const text = VERSIONS.find((version) => version.id === args.version)?.text ?? ""
     files.set(name, { text, minutes: 0 })
     return { rev: rev(text), name, replaced: 3 }
+  }
+  if (op === "doc.exportPreview") {
+    const patch = createTwoFilesPatch(name, name, DRAFT, file?.text ?? "")
+    return { path: `/work/payments-api/docs/${name}`, rev: "new", base: "old", patch } satisfies DocExportPreview
+  }
+  if (op === "doc.export") return { rev: "new" }
+  if (op === "doc.sharePreview") {
+    const html = `<body style="font:16px/1.6 system-ui;padding:24px"><h1>Payment retries</h1><p>A failed charge is tried again three times, then handed to a person.</p>`
+    const server = "https://pages.example.com"
+    return { rev: "r", title: "Payment retries", html, missing: [], server, page: null } satisfies DocSharePreview
+  }
+  if (op === "doc.share") {
+    const url = "https://pages.example.com/s/payment-retries-4f1c"
+    return { page: { url, round: 1, publishedAt: new Date(now).toISOString() } }
+  }
+  if (op === "doc.import") {
+    files.set(name, { text: `# ${name}\n`, minutes: 0 })
+    return { name, path: `${DIR}/${name}` }
   }
   if (op === "doc.write" || op === "doc.create") {
     const text = String(args.text ?? "")

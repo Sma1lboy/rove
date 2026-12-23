@@ -4,6 +4,7 @@ import { optText, taskId, text } from "../args.ts"
 import type { Args, BridgeApi, OpSpec, OpTable } from "../types.ts"
 
 const NAME_MAX = 200
+const PATH_MAX = 4096
 
 function body(args: Args): string {
   if (typeof args.text !== "string") throw new BridgeError("BAD_ARGS", "text must be a string")
@@ -84,4 +85,26 @@ export const docOps: OpTable = {
     const base = optText(args, "base", 64)
     return { ...named(args), ...version(args), ...(base ? { base } : {}) }
   }),
+  "doc.import": op("doc.import", "write", "copy a file of that computer into the project's documents", (args) => ({
+    path: text(args, "path", PATH_MAX),
+    ...(args.name === undefined ? {} : named(args)),
+  })),
+  "doc.exportPreview": op(
+    "doc.exportPreview",
+    "read",
+    "where a copy would go and what it would change there",
+    (args) => {
+      const path = optText(args, "path", PATH_MAX)
+      return { ...named(args), ...(path ? { path } : {}) }
+    },
+  ),
+  "doc.export": op("doc.export", "write", "write a copy when both files are still as they were shown", (args) => {
+    const base = optText(args, "base", 64)
+    return { ...named(args), path: text(args, "path", PATH_MAX), rev: text(args, "rev", 64), ...(base ? { base } : {}) }
+  }),
+  "doc.sharePreview": op("doc.sharePreview", "read", "the page sharing would publish, and the link it has", named),
+  "doc.share": op("doc.share", "write", "publish the page as it was shown", (args) => ({
+    ...named(args),
+    rev: text(args, "rev", 64),
+  })),
 }

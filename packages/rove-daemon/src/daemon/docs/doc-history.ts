@@ -170,7 +170,13 @@ export class DocHistory {
         doc.versions.splice(-2, 1)
       doc.name = name
       doc.seen = stat
-      if (doc.gone) doc.gone = undefined
+      if (doc.gone) {
+        doc.gone = undefined
+        if (version.action !== "restored") {
+          doc.target = undefined
+          doc.page = undefined
+        }
+      }
       done.push(version)
     }
 
@@ -354,6 +360,16 @@ export class DocHistory {
         : (this.docs.find((doc) => has(doc, id)) ?? named.find((doc) => !doc.gone) ?? named[0])
     if (!found) throw new TextFileError("DOC_NOT_FOUND", `no history of a document named ${name}`)
     return found
+  }
+
+  kept(name: string): Pick<DocRecord, "target" | "page"> {
+    const { target, page } = this.record(name)
+    return { target, page }
+  }
+
+  keep(name: string, facts: Pick<DocRecord, "target" | "page">): void {
+    Object.assign(this.record(name), facts)
+    this.save()
   }
 
   versions(name: string, id?: number): DocVersions {
