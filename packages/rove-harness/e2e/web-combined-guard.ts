@@ -4,7 +4,7 @@ import type { BrowserContext, Page } from "@playwright/test"
 import { AREA_OPS } from "../../rove-bridge/src/ops/index.ts"
 import { OPS } from "../../rove-bridge/src/transport/protocol.ts"
 import { SAMPLES, putAll } from "./combined/samples.ts"
-import { PHONE, WIDE, address, check, dir, home, shoot, until, visit, walk } from "./docs/stand.ts"
+import { PHONE, WIDE, address, browser, check, dir, home, shoot, until, visit, walk } from "./docs/stand.ts"
 import { worktree } from "./tour/seed.ts"
 
 const GUEST_MAY = ["hello", "output.read", "transcript.subscribe", "transcript.unsubscribe", "guest.ask"]
@@ -186,7 +186,7 @@ setTimeout(() => { try { location.href = "${away}/${path}-self?" + encodeURIComp
 const WANTS = `<img src="../../private.txt"><img src="../secret.md"><link rel="stylesheet" href="../../private.txt"><script src="../secret.md"></script><iframe src="../secret.md"></iframe><object data="../../private.txt"></object>`
 const attack = (path: string): string => `<h1>Report</h1><p id="said">not run</p>${WANTS}<script>${PROBE(path).replaceAll("BRIDGE", new URL(address()).origin)}</script>`
 
-const isolation = (phone: boolean) => async (context: BrowserContext, A: string) => {
+const isolation = (phone: boolean) => async (_: BrowserContext, A: string) => {
   const on = phone ? "phone" : "desktop"
   const book = (html: string) =>
     JSON.stringify({ cells: [
@@ -203,7 +203,7 @@ const isolation = (phone: boolean) => async (context: BrowserContext, A: string)
   for (const [what, path, body] of cases) {
     await writeFile(path, body)
     outsideHits.length = 0
-    const page = await visit(context, A, phone)
+    const page = await visit(await browser.newContext(phone ? PHONE : WIDE), A, phone)
     const pops: string[] = []
     page.on("popup", (pop) => pops.push(pop.url()))
     const start = page.url()
@@ -233,7 +233,7 @@ const isolation = (phone: boolean) => async (context: BrowserContext, A: string)
     const everything = (await Promise.all(page.frames().map((frame) => frame.evaluate(() => document.documentElement.outerHTML).catch(() => "")))).slice(1).join("")
     check(`${on}: ${what} pulls in no private text beside it`, !everything.includes(SECRET) && !everything.includes(btoa(SECRET).slice(0, 20)))
     await shoot(page, `isolation-${on}-${cases.findIndex(([one]) => one === what)}`)
-    await page.close()
+    await page.context().close()
   }
 }
 
