@@ -39,6 +39,7 @@ const { TranscriptView } = await import("../src/transcript/transcript-view.tsx")
 
 function makeModel(task: TaskRow): AppModel {
   return {
+    remote: createStore([]),
     tasks: createStore({ tasks: [task], gates: [] }),
     tabs: createStore({ [task.id]: [{ id: "tab-1", kind: "engine", engineAlive: true }] }),
     selection: createStore({ taskId: task.id, tabId: "tab-1" }),

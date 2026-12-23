@@ -6,6 +6,7 @@ import { editorShown, fileViewKey, notesAsked, showSource, sourceShown } from ".
 import { canEdit } from "../files/file-source.ts"
 import { startEditing } from "../files/start-editing.ts"
 import { t } from "../i18n/index.ts"
+import { rowsAround } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { type NarrowView, narrowView } from "../panels/panel-layout.ts"
 import { columnOf } from "../panels/panel-model.ts"
@@ -123,7 +124,7 @@ export function PhoneBrowserMore(props: { model: AppModel; taskId: string; tabId
           fromKeyboard: true,
           items: [
             ...(pageMenu.items?.() ?? []),
-            ...phoneBrowserItems(props.taskId, props.tabId, props.bot, shown, props.model.tasks.get()?.tasks),
+            ...phoneBrowserItems(props.taskId, props.tabId, props.bot, shown, rowsAround(props.model, props.taskId)),
           ],
         })
       }

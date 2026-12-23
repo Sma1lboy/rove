@@ -38,6 +38,9 @@ export interface ImageRead {
   readonly args: Record<string, unknown>
 }
 
+export const imageKey = (path: string, read?: ImageRead): string =>
+  read?.op === "file.read" ? `${read.args.taskId}\0${read.args.path}` : path
+
 interface Entry {
   readonly path: string
   read?: ImageRead

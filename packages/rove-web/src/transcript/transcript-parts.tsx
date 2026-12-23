@@ -1,10 +1,11 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { cn } from "@sma1lboy/rove-ui/cn.ts"
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useState } from "react"
-import type { TaskRow } from "rove-bridge/protocol"
+import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { BotAvatar } from "../bot-avatar.tsx"
 import { botById, isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
+import { rowsAround } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { ownFileBrief, roveApiBrief } from "../mods/rove-api-brief.ts"
 import { useSelector } from "../store.ts"
@@ -95,10 +96,13 @@ function Elapsed({ since }: { since: number }) {
   )
 }
 
-export function taskMetaKey(rows: ReturnType<AppModel["tasks"]["get"]>): string {
+export function taskMetaKey(rows: Pick<TasksPayload, "tasks" | "gates"> | null): string {
   if (!rows) return ""
   const tasks = rows.tasks
-    .map((r) => `${r.id}:${r.label}:${r.connector ?? ""}:${r.pr?.lifecycle ?? ""}:${r.pr?.number ?? ""}`)
+    .map(
+      (r) =>
+        `${r.id}:${r.label}:${r.workspace ?? ""}:${r.connector ?? ""}:${r.pr?.lifecycle ?? ""}:${r.pr?.number ?? ""}`,
+    )
     .sort()
     .join("|")
   const gates = (rows.gates ?? []).map((g) => `${g.id}:${g.status}`).join("|")
@@ -108,9 +112,14 @@ export function taskMetaKey(rows: ReturnType<AppModel["tasks"]["get"]>): string 
 export function TaskTitlesFrom(props: { model: AppModel; taskId?: string; children: ReactNode }) {
   const { model, children, taskId } = props
   const tasksKey = useSelector(model.tasks, taskMetaKey)
+  const farKey = useSelector(model.remote, (tasks) => taskMetaKey({ tasks, gates: [] }))
+  const own = taskId ?? null
+  const kept = useSelector(model.tasks, (all) => all?.archived?.some((row) => row.id === own) === true)
   const tab = useEngineTab(model, taskId ?? "")
   const outputKey = taskId && tab ? liveKey(taskId, tab) : null
   const rows = useMemo(() => (tasksKey === "" ? null : model.tasks.get()), [model, tasksKey])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the keys say when the rows read from the model changed
+  const every = useMemo(() => rows && { ...rows, tasks: rowsAround(model, own) }, [model, rows, own, farKey, kept])
   const bots = useMemo<MadeBots>(
     () => ({
       find: ({ name, id }) => {
@@ -121,12 +130,15 @@ export function TaskTitlesFrom(props: { model: AppModel; taskId?: string; childr
     }),
     [rows, model],
   )
-  const mention = useCallback((href: string) => renderMention(href, { rows, model, taskId }), [rows, model, taskId])
-  const image = useCallback(
-    (href: string, fallback: ReactNode) => renderLocalFile(href, { rows, model, taskId }, fallback),
-    [rows, model, taskId],
+  const mention = useCallback(
+    (href: string) => renderMention(href, { rows: every, model, taskId }),
+    [every, model, taskId],
   )
-  const titleOf = useCallback((id: string) => rows?.tasks.find((row) => row.id === id)?.label, [rows])
+  const image = useCallback(
+    (href: string, fallback: ReactNode) => renderLocalFile(href, { rows: every, model, taskId }, fallback),
+    [every, model, taskId],
+  )
+  const titleOf = useCallback((id: string) => every?.tasks.find((row) => row.id === id)?.label, [every])
   return (
     <TaskTitles.Provider value={titleOf}>
       <Bots.Provider value={bots}>

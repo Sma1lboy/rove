@@ -18,6 +18,12 @@ export function useEveryRow(model: Rows): readonly TaskRow[] {
 export const rowOf = (model: Rows, taskId: string | null): TaskRow | undefined =>
   selectedRow(model.tasks.get(), taskId) ?? model.remote.get().find((row) => row.id === taskId)
 
+export function rowsAround(model: Rows, taskId: string | null): readonly TaskRow[] {
+  const rows = everyRow(model)
+  const own = rowOf(model, taskId)
+  return !own || rows.includes(own) ? rows : [...rows, own]
+}
+
 export function useRow(model: Rows, taskId: string | null): TaskRow | undefined {
   useStore(model.tasks)
   useStore(model.remote)

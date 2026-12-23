@@ -15,7 +15,7 @@ import { requireChunk } from "../lib/chunk-load.ts"
 import type { AppModel } from "../model.ts"
 import { dialog } from "../ui.ts"
 import * as s from "../ui/chat/transcript.ts"
-import { type ImageRead, findScrollContainer, imageLoaderFor } from "./transcript-image-store.ts"
+import { type ImageRead, findScrollContainer, imageKey, imageLoaderFor } from "./transcript-image-store.ts"
 
 const ImageGallery = lazy(() => requireChunk(import("./image-gallery.tsx")).then((m) => ({ default: m.ImageGallery })))
 
@@ -57,15 +57,16 @@ export function ImageRef({
 }) {
   useLocale()
   const loader = imageLoaderFor(model.client)
+  const key = imageKey(path, read)
   const hostRef = useRef<HTMLElement | null>(null)
-  const [cachedPath] = useState(() => (loader.snapshot(path).kind === "ready" ? path : null))
-  const subscribe = useCallback((onChange: () => void) => loader.subscribe(path, onChange), [loader, path])
-  const getSnapshot = useCallback(() => loader.snapshot(path), [loader, path])
+  const [cachedKey] = useState(() => (loader.snapshot(key).kind === "ready" ? key : null))
+  const subscribe = useCallback((onChange: () => void) => loader.subscribe(key, onChange), [loader, key])
+  const getSnapshot = useCallback(() => loader.snapshot(key), [loader, key])
   const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 
   const readRef = useRef(read)
   readRef.current = read
-  useEffect(() => loader.mount(path, () => hostRef.current, readRef.current), [loader, path])
+  useEffect(() => loader.mount(key, () => hostRef.current, readRef.current), [loader, key])
 
   const name = path.split("/").pop() ?? path
   if (state.kind === "failed") {
@@ -84,7 +85,7 @@ export function ImageRef({
           <Icon name="photo-off" />
           <span>{t("transcript.imageFailed")}</span>
         </span>
-        <Button variant="link" onClick={() => loader.retry(path)}>
+        <Button variant="link" onClick={() => loader.retry(key)}>
           {t("transcript.retry")}
         </Button>
       </span>
@@ -110,7 +111,7 @@ export function ImageRef({
       />
     )
   }
-  const animated = cachedPath !== path
+  const animated = cachedKey !== key
   return (
     <Button
       ref={(el) => {
@@ -141,7 +142,7 @@ export function ImageRef({
                   ? s.CHAT_IMAGE_READY
                   : s.CHAT_IMAGE
         }
-        onError={() => loader.markDecodeFailed(path, state.url)}
+        onError={() => loader.markDecodeFailed(key, state.url)}
       />
     </Button>
   )
