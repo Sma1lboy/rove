@@ -164,7 +164,6 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
     bridgeDir,
     devicesPath,
     sharedToken,
-    token,
     runtime,
     relayRef,
   })

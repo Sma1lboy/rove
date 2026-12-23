@@ -26,22 +26,6 @@ export function itemGlyph(state: AttentionInboxItem["state"], glyphs: GlyphSet =
 
 export const GATE_ANSWERED_STATE_KEY = "workspace.inbox.state.gateAnswered"
 
-export function itemStateKey(
-  state: AttentionInboxItem["state"],
-  detail?: Pick<NonNullable<AttentionInboxItem["detail"]>, "interrupted">,
-): string {
-  if (detail?.interrupted) return "workspace.inbox.state.interrupted"
-  if (state === "permission_needed") return "workspace.inbox.state.needsInput"
-  if (state === "turn_complete") return "workspace.inbox.state.done"
-  if (state === "rate_limited") return "workspace.inbox.state.rateLimited"
-  if (state === "dead") return "workspace.inbox.state.dead"
-  if (state === "restored") return "workspace.inbox.state.restored"
-  if (state === "routine_failed") return "workspace.inbox.state.routineFailed"
-  if (state === "report_missing") return "workspace.inbox.state.reportMissing"
-  if (state === "decision_needed") return "workspace.inbox.state.decisionNeeded"
-  return "workspace.inbox.state.error"
-}
-
 export function reportMissingNote(item: Pick<AttentionInboxItem, "state" | "detail">): string | null {
   if (item.state !== "report_missing") return null
   return item.detail?.note?.trim() || null

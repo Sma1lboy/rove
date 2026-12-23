@@ -1,4 +1,5 @@
 import { useEffect } from "react"
+import { pendingCount } from "../inbox/inbox.ts"
 import { type AppModel, selectedRow } from "../model.ts"
 import { useStore } from "../store.ts"
 
@@ -7,8 +8,8 @@ export function DocumentTitle({ model }: { model: AppModel }) {
   const payload = useStore(model.tasks)
   const remote = useStore(model.remote)
   const task = selectedRow(payload, selection.taskId) ?? remote.find((row) => row.id === selection.taskId)
-  const unread = payload?.attention.filter((row) => row.unread).length ?? 0
-  const title = `${unread > 0 ? `(${unread}) ` : ""}${task ? `${task.label} - ` : ""}rove`
+  const pending = pendingCount(payload, useStore(model.tabs))
+  const title = `${pending > 0 ? `(${pending}) ` : ""}${task ? `${task.label} - ` : ""}rove`
   useEffect(() => {
     document.title = title
   }, [title])

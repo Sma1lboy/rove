@@ -7,7 +7,7 @@ import type {
   TaskEngineState,
   WorktreeChangesMap,
 } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { type Handoff, handoffOf } from "@sma1lboy/rove-client/lib/inbox.ts"
+import { type Handoff, handoffOf, itemStateKey } from "@sma1lboy/rove-client/lib/inbox.ts"
 import { sidebarProjectLabel } from "@sma1lboy/rove-client/sidebar/groups.ts"
 import { approxCharCells } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
 import type { GlyphSet } from "@sma1lboy/rove-core/lib/pure/display/glyphs.ts"
@@ -39,14 +39,7 @@ import {
   partitionAttentionInboxAvailability,
   windowInboxRows,
 } from "./attention-inbox-core"
-import {
-  GATE_ANSWERED_STATE_KEY,
-  itemColor,
-  itemGlyph,
-  itemStateKey,
-  quotaResumeNote,
-  reportMissingNote,
-} from "./inbox-item-view"
+import { GATE_ANSWERED_STATE_KEY, itemColor, itemGlyph, quotaResumeNote, reportMissingNote } from "./inbox-item-view"
 import { readInboxVisits } from "./inbox-visits"
 
 function isDismissible(row: InboxRow | undefined): boolean {

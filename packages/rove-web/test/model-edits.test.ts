@@ -253,6 +253,15 @@ test("isOpen treats pendingSelect and markOpening tasks as open when tasks notif
   push("tasks", { rev: 2, tasks: [{ id: "old" }, { id: "new-1" }], attention: [] })
   off()
   expect(openDuringTasksPush).toBe(true)
+  model.setTaskShown(false)
+  expect(model.isOpen("new-1")).toBe(false)
+  model.setTaskShown(true)
+  Object.defineProperty(globalThis, "document", { configurable: true, value: { visibilityState: "hidden" } })
+  try {
+    expect(model.isOpen("new-1")).toBe(false)
+  } finally {
+    Reflect.deleteProperty(globalThis, "document")
+  }
   expect(model.selection.get().taskId).toBe("new-1")
 })
 

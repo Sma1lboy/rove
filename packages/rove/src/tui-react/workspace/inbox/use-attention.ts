@@ -1,6 +1,6 @@
 import type { AttentionInboxItem, TaskEngineState } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { sidebarProjectLabel } from "@sma1lboy/rove-client/sidebar/groups.ts"
-import { AlertWatch, silentAlert } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
+import { AlertWatch, type TaskAlert, silentAlert } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 import { tabTitleStable } from "@sma1lboy/rove-core/tabs/terminal-tab-split.ts"
 import { DEFAULT_TASK_VENDOR, type Task } from "@sma1lboy/rove-core/types/task.ts"
 import { useEffect, useRef } from "react"
@@ -73,7 +73,11 @@ export function useAttention(args: {
     const enabled = kv.get(CROSS_TASK_KEY, true) !== false
     const repos = [...new Set(tasks.map((t) => t.repo))]
     const taskById = new Map<string, Task>(tasks.map((task) => [task.id, task]))
-    watch.current?.next(next, asks, (alert) => {
+    const since = (key: string) => {
+      const target = targets.get(key)
+      return target && (engineTabState?.get(target.taskId)?.get(target.tabId) ?? engineState.get(target.taskId))?.at
+    }
+    const alertOwner = (alert: TaskAlert) => {
       const target = targets.get(alert.taskId)
       if (!enabled || !target || target.taskId === selectedId) return
       const task = taskById.get(target.taskId)
@@ -90,7 +94,8 @@ export function useAttention(args: {
         silent: silentAlert(alert, task?.dispatcher !== undefined),
         turnEnd: true,
       })
-    })
+    }
+    watch.current?.next(next, asks, alertOwner, undefined, since)
   }, [engineState, engineTabState, inboxItems, selectedId, tasks, kv, notif])
 
   function jumpToNextAttention(): void {

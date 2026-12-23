@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test"
 import type { TaskStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 import { RowStatusFeed, type StatusClient } from "../src/feeds/row-status.ts"
+import type { PushHub } from "../src/transport/push.ts"
 import { AUTH, connect, start, stopServers } from "./server-harness.ts"
 
 afterEach(stopServers)
@@ -109,6 +110,17 @@ describe("ui.viewing over the bridge", () => {
     expect(setViewing).toHaveBeenCalledTimes(5)
     expect(setViewing.mock.calls.at(-1)).toEqual([second?.viewer, null, null])
     expect(daemon.reports("ui.viewing")).toHaveLength(4)
+  })
+
+  test("a page counts as watched while it has the focus, whatever it shows", async () => {
+    const seen: boolean[] = []
+    const push = { setVisible: (_viewer: string, on: boolean) => void seen.push(on) } as unknown as PushHub
+    const h = start({ rowStatus: new RowStatusFeed(new FakeDaemon()), push })
+    const c = await connect(h.url, AUTH)
+    await c.call("ui.viewing", { taskId: null, attended: true })
+    await c.call("ui.viewing", { taskId: "T1", attended: false })
+    await c.call("ui.viewing", { taskId: "T1" })
+    expect(seen).toEqual([true, false, true])
   })
 
   test("refuses a task id that is not a string", async () => {

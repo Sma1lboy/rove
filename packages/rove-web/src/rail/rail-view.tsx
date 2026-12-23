@@ -7,7 +7,7 @@ import { loadBotFace } from "../bots/face/face-cache.ts"
 import { UpdateChip } from "../desktop/update-view.tsx"
 import { t, tuiCopy, useLocale } from "../i18n/index.ts"
 import { leftToBot } from "../inbox/inbox-helpers.ts"
-import { availableAttention } from "../inbox/inbox.ts"
+import { pendingCount } from "../inbox/inbox.ts"
 import { useMachines } from "../machines/machines-view.tsx"
 import type { AppModel } from "../model.ts"
 import { PageNav, PhoneBotsLink } from "../mods/pages-host.tsx"
@@ -82,7 +82,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
     () => (statusFilter.filter ? allTasks.filter((task) => inStatusBucket(task, statusFilter.filter ?? "")) : allTasks),
     [allTasks, statusFilter.filter],
   )
-  const unread = useMemo(() => availableAttention(payload, tabs).filter((row) => !row.later).length, [payload, tabs])
+  const unread = useMemo(() => pendingCount(payload, tabs), [payload, tabs])
   const selectedId = selection.taskId
   const launching = useStore(launchFocus)
   const launches = useLaunches(model)

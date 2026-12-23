@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { ROVE_STATE_DIR_BASENAME, readRoveHomeDirEnv } from "../../compat-env.ts"
@@ -9,19 +8,11 @@ import {
   type EngineActivityKind,
   type TurnInterruption,
   attentionInboxItemKey,
-  isAttentionInboxState,
-  isRoutineInboxState,
 } from "../contracts/contracts.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
-import { serialized, writeJsonAtomic } from "../infra/json-file.ts"
+import { serialized } from "../infra/json-file.ts"
 import type { DaemonEventBus } from "../runtime/event-bus.ts"
-
-interface AttentionInboxFile {
-  readonly version: 1
-  readonly items: AttentionInboxItem[]
-  readonly restoresSeen?: string[]
-  readonly statusMark?: number
-}
+import { type StatusMarks, readStore, writeStore } from "./inbox/attention-inbox-file.ts"
 
 export interface RestoredSession {
   readonly taskId: string
@@ -31,7 +22,13 @@ export interface RestoredSession {
 
 export const MAX_EPISODES = 500
 
+const MOVED_ON: ReadonlySet<EngineActivityKind> = new Set(["session-start", "session-end", "turn-interrupted"])
+
 export const RESUME_CLAIM_MS = 3 * 60_000
+
+const markKey = (taskId: string, tabId: string) => `${taskId}::${tabId}`
+
+const screenKey = (taskId: string, tabId: string) => `${markKey(taskId, tabId)}::screen`
 
 export type InboxAction = "read" | "later" | "restore" | "handle" | "resume" | "resumeFailed"
 
@@ -51,70 +48,13 @@ function stateFor(kind: EngineActivityKind, detail?: EngineActivityDetail): Atte
   return detail?.failure === "rate_limit" ? "rate_limited" : "error"
 }
 
-function normalizeItem(value: unknown): AttentionInboxItem | null {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return null
-  const item = value as Partial<AttentionInboxItem>
-  const taskless = item.taskId === null || item.taskId === undefined
-  if (taskless ? !isRoutineInboxState(item.state) : typeof item.taskId !== "string" || item.taskId.length === 0) {
-    return null
-  }
-  if (item.tabId !== null && typeof item.tabId !== "string") return null
-  if (!isAttentionInboxState(item.state)) return null
-  if (typeof item.at !== "number" || !Number.isFinite(item.at)) return null
-  return {
-    taskId: taskless ? null : (item.taskId as string),
-    tabId: item.tabId,
-    state: item.state,
-    ...(item.detail ? { detail: item.detail } : {}),
-    ...(item.later === true ? { later: true } : {}),
-    unread: item.unread !== false,
-    at: item.at,
-  }
-}
-
-async function readStore(
-  path: string,
-): Promise<{ items: AttentionInboxItem[]; restoresSeen: string[]; statusMark: number }> {
-  const empty = { items: [], restoresSeen: [], statusMark: 0 }
-  try {
-    const parsed = JSON.parse(await readFile(path, "utf8")) as Partial<AttentionInboxFile>
-    if (!Array.isArray(parsed.items)) return empty
-    return {
-      items: parsed.items.map(normalizeItem).filter((item): item is AttentionInboxItem => item !== null),
-      restoresSeen: Array.isArray(parsed.restoresSeen)
-        ? parsed.restoresSeen.filter((g): g is string => typeof g === "string")
-        : [],
-      statusMark: typeof parsed.statusMark === "number" && Number.isFinite(parsed.statusMark) ? parsed.statusMark : 0,
-    }
-  } catch (err) {
-    const code = (err as NodeJS.ErrnoException).code
-    if (code === "ENOENT" || code === "ENOTDIR") return empty
-    if (code !== undefined) throw err
-    logDaemonError("attention-inbox-load", err)
-    return empty
-  }
-}
-
-async function writeStore(
-  path: string,
-  items: readonly AttentionInboxItem[],
-  restoresSeen: ReadonlySet<string>,
-  statusMark: number,
-): Promise<void> {
-  const body: AttentionInboxFile = {
-    version: 1,
-    items: [...items],
-    ...(restoresSeen.size > 0 ? { restoresSeen: [...restoresSeen] } : {}),
-    ...(statusMark > 0 ? { statusMark } : {}),
-  }
-  await writeJsonAtomic(path, body)
-}
-
 export class AttentionInboxStore {
   private readonly items = new Map<string, AttentionInboxItem>()
   private restoresSeen = new Set<string>()
   private statusMark = 0
-  private statusMarkAtBoot = 0
+  private statusMarks: StatusMarks = new Map()
+  private statusMarksAtBoot: StatusMarks = new Map()
+  private screensAtBoot = new Set<string>()
   private projection: () => AttentionInboxItem[] = () => []
   private hidden: (taskId: string) => boolean = () => false
   private loaded = false
@@ -135,13 +75,45 @@ export class AttentionInboxStore {
 
   async init(): Promise<void> {
     await this.enqueue(async () => {
-      const { items, restoresSeen, statusMark } = await readStore(this.path)
+      const { items, restoresSeen, statusMark, statusMarks } = await readStore(this.path)
       this.items.clear()
       for (const item of items) this.items.set(attentionInboxItemKey(item), item)
       this.restoresSeen = new Set(restoresSeen)
-      this.statusMark = this.statusMarkAtBoot = statusMark
+      this.statusMark = statusMark
+      this.statusMarks = this.statusMarksAtBoot = statusMarks
+      this.screensAtBoot = new Set([...statusMarks.keys()].filter((key) => key.endsWith("::screen")))
       this.loaded = true
       this.publish()
+    })
+  }
+
+  takenBeforeBoot(taskId: string, tabId: string, at: number): boolean {
+    return at <= (this.statusMarksAtBoot.get(markKey(taskId, tabId)) ?? this.statusMark)
+  }
+
+  settledBeforeBoot(taskId: string, tabId: string, at: number): boolean {
+    return this.takenBeforeBoot(taskId, tabId, at) && !this.held(taskId, tabId)
+  }
+
+  held(taskId: string, tabId: string): AttentionInboxItem | undefined {
+    const item = this.items.get(attentionInboxItemKey({ taskId, tabId }))
+    return item?.movedOn ? undefined : item
+  }
+
+  screenHandledBeforeBoot(taskId: string, tabId: string): boolean {
+    return this.screensAtBoot.has(screenKey(taskId, tabId)) && !this.held(taskId, tabId)
+  }
+
+  async noteScreen(taskId: string, tabId: string, asking: boolean): Promise<void> {
+    const key = screenKey(taskId, tabId)
+    this.screensAtBoot.delete(key)
+    await this.enqueue(async () => {
+      if (!this.loaded || this.statusMarks.has(key) === asking) return
+      const marks = new Map(this.statusMarks)
+      if (asking) marks.set(key, this.now())
+      else marks.delete(key)
+      this.statusMarks = marks
+      this.staged.write = true
     })
   }
 
@@ -172,8 +144,11 @@ export class AttentionInboxStore {
       const next = new Map(this.items)
       const prior = next.get(key)
       if (prior && prior.at > at) return
-      if (kind === "turn-start") {
+      if (kind === "turn-start" || (kind === "turn-interrupted" && prior?.state === "permission_needed")) {
         if (!next.delete(key)) return
+      } else if (MOVED_ON.has(kind)) {
+        if (!prior || prior.movedOn) return
+        next.set(key, { ...prior, movedOn: true })
       } else {
         const state = stateFor(kind, detail)
         if (!state || (prior?.at === at && prior.state === state)) return
@@ -192,14 +167,17 @@ export class AttentionInboxStore {
     })
   }
 
-  async claimStatus(at: number): Promise<boolean> {
-    return this.enqueue(async () => {
-      if (this.loaded && at > this.statusMark) {
-        this.statusMark = at
-        this.staged.write = true
-      }
-      return at > this.statusMarkAtBoot
+  async claimStatus(taskId: string, tabId: string, at: number): Promise<void> {
+    await this.enqueue(async () => {
+      if (this.loaded && this.mark(taskId, tabId, at)) this.staged.write = true
     })
+  }
+
+  private mark(taskId: string, tabId: string, at: number): boolean {
+    const key = markKey(taskId, tabId)
+    if (at <= (this.statusMarks.get(key) ?? 0)) return false
+    this.statusMarks = new Map(this.statusMarks).set(key, at)
+    return true
   }
 
   async recordEngineDeath(taskId: string, tabId: string, detail: EngineActivityDetail, at: number): Promise<void> {
@@ -209,6 +187,7 @@ export class AttentionInboxStore {
       const kept = keepingCut(next.get(key), detail)
       next.delete(key)
       next.set(key, { taskId, tabId, state: "dead", detail: kept, unread: true, at })
+      this.mark(taskId, tabId, at)
       await this.commit(next)
     })
   }
@@ -343,7 +322,10 @@ export class AttentionInboxStore {
         next.delete(key)
         changed = true
       }
-      if (changed) await this.commit(next)
+      const marks = new Map([...this.statusMarks].filter(([key]) => !key.startsWith(`${taskId}::`)))
+      if (!changed && marks.size === this.statusMarks.size) return
+      this.statusMarks = marks
+      await this.commit(next)
     })
   }
 
@@ -411,7 +393,7 @@ export class AttentionInboxStore {
 
   private async runWaiting(): Promise<void> {
     const batch = this.waiting.splice(0)
-    const before = { items: [...this.items], restoresSeen: this.restoresSeen, statusMark: this.statusMark }
+    const before = { items: [...this.items], restoresSeen: this.restoresSeen, statusMarks: this.statusMarks }
     const settle: (() => void)[] = []
     this.staged = { write: false, publish: false }
     for (const { run, resolve, reject } of batch) {
@@ -424,12 +406,12 @@ export class AttentionInboxStore {
     }
     if (this.staged.write) {
       try {
-        await writeStore(this.path, [...this.items.values()], this.restoresSeen, this.statusMark)
+        await writeStore(this.path, [...this.items.values()], this.restoresSeen, this.statusMark, this.statusMarks)
       } catch (err) {
         this.items.clear()
         for (const [key, item] of before.items) this.items.set(key, item)
         this.restoresSeen = before.restoresSeen
-        this.statusMark = before.statusMark
+        this.statusMarks = before.statusMarks
         for (const { reject } of batch) reject(err)
         this.publish()
         return

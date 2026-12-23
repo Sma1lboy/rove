@@ -63,6 +63,10 @@ export function availableAttention(
   })
 }
 
+export function pendingCount(...args: Parameters<typeof availableAttention>): number {
+  return availableAttention(...args).filter((row) => !row.later).length
+}
+
 export function sortAttention(rows: readonly AttentionRow[], taskOrder: readonly string[]): AttentionRow[] {
   return orderInbox(rows, taskOrder, (row) => row.episodeKey ?? keyOf(row))
 }

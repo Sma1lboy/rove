@@ -155,7 +155,7 @@ function gateMachineHub(
 
 type CollectorInbox = Pick<
   import("../stores/attention-inbox").AttentionInboxStore,
-  "record" | "deleteEpisode" | "claimStatus"
+  "record" | "deleteEpisode" | "claimStatus" | "takenBeforeBoot" | "settledBeforeBoot" | "held"
 >
 
 function startActivityCollectors(
@@ -194,7 +194,17 @@ function startActivityCollectors(
     ? startActivityObserver(
         activity,
         {
-          ...createActivityObserverIo(options.homeDir, runtime, activity, ownerOf, options.turns),
+          ...createActivityObserverIo(
+            options.homeDir,
+            runtime,
+            {
+              recordEngineDeath: (taskId, tabId, exit, at) => {
+                if (!inbox?.settledBeforeBoot(taskId, tabId, at)) activity.recordEngineDeath(taskId, tabId, exit, at)
+              },
+            },
+            ownerOf,
+            options.turns,
+          ),
           onEngineEvidence: (taskId, tabId, evidence) => {
             options.onLiveEngine?.(taskId, tabId, evidence.walkVendor)
             const titled = engineTitle?.(taskId, tabId, evidence.title)

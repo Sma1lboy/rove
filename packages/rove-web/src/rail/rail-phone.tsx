@@ -16,6 +16,7 @@ import { BotAvatar } from "../bot-avatar.tsx"
 import { botLine, botMood, freshBots, isBot } from "../bots/bots.ts"
 import type { Hello } from "../bridge.ts"
 import { t, useLocale } from "../i18n/index.ts"
+import { pendingCount } from "../inbox/inbox.ts"
 import { lastReply, remember, useRemembered } from "../lib/remembered.ts"
 import { openComputers } from "../machines/computers-dialog.tsx"
 import { nameCurrentComputer } from "../machines/computers.ts"
@@ -272,6 +273,7 @@ export function PhoneTabs({ model }: { model: AppModel }) {
   const view = useStore(narrowView)
   const group = useStore(botGroupFocus)
   const payload = useStore(model.tasks)
+  const allTabs = useStore(model.tabs)
   const selection = useStore(model.selection)
   const routines = useRoutinesNeedingYou(model)
   const skillGap = useStore(skillMissing).length > 0
@@ -303,7 +305,7 @@ export function PhoneTabs({ model }: { model: AppModel }) {
     more: () => openPage("more"),
   }
   const counts: Partial<Record<Tab, number>> = {
-    inbox: payload?.attention.filter((row) => row.unread).length ?? 0,
+    inbox: pendingCount(payload, allTabs),
     more: routines,
   }
   const tabs: PhoneTab[] = ORDER.map((id) => ({

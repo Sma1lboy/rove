@@ -34,6 +34,14 @@ export function admit(
   return new Response("unauthorized\n", { status: 401 })
 }
 
+export function stillAdmitted(
+  credential: Credential,
+  now: { readonly token: string; readonly localOpen: boolean; readonly devices: readonly string[] },
+): boolean {
+  if (credential === LOCAL_CREDENTIAL) return now.localOpen
+  return credential === sharedCredential(now.token) || now.devices.includes(credential)
+}
+
 export function logDisconnect(
   conn: { readonly who: string; readonly openedAt: number; readonly lastOp: string },
   code: number,

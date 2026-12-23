@@ -1,6 +1,7 @@
+import { itemStateKey } from "@sma1lboy/rove-client/lib/inbox.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { describe, expect, it } from "vitest"
-import { itemGlyph, itemStateKey, quotaResumeNote } from "../../src/tui-react/workspace/inbox/inbox-item-view"
+import { itemGlyph, quotaResumeNote } from "../../src/tui-react/workspace/inbox/inbox-item-view"
 
 const t = (key: string, params?: Record<string, string>) => (params ? `${key}:${Object.values(params).join(",")}` : key)
 const armed = (resumeAt: string) => ({ quotaResume: { resumeAt } }) as Pick<Task, "quotaResume">

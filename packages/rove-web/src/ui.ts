@@ -71,6 +71,7 @@ export interface ToastAction {
   readonly run: () => void
   readonly taskId?: string
   readonly tabId?: string
+  readonly notice?: true
 }
 
 export const menu = createStore<MenuState | null>(null)
@@ -373,9 +374,10 @@ export function dismissToast(id: number): void {
   toastDriver?.dismiss(id)
 }
 
-export function dismissTaskToasts(taskId: string, tabId?: string | null): void {
+export function dismissTaskToasts(taskId: string, tabId?: string | null, noticesOnly = false): void {
   for (const item of toasts.get()) {
     const action = item.action
+    if (noticesOnly && !action?.notice) continue
     if (action?.taskId === taskId && (tabId === undefined || !action.tabId || action.tabId === tabId))
       dismissToast(item.id)
   }

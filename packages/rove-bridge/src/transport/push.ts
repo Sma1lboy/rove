@@ -43,6 +43,7 @@ interface PushHubDeps {
   readonly notices?: { subscribe(listener: (notice: Notice) => void): () => void }
   readonly crossTask: () => boolean
   readonly finishedAlerts: () => boolean
+  readonly stateWord: (state: string) => string
   readonly holdMs?: number
   readonly credentialValid: (credential: Credential) => boolean
   readonly send?: (target: PushTarget, message: PushMessage, vapid: VapidKeys) => Promise<number>
@@ -128,7 +129,13 @@ export class PushHub {
     for (const task of payload.tasks) if (!task.deleting) next.set(task.id, task.activity?.state ?? "")
     this.latest = payload
     const sent: Promise<void>[] = []
-    this.watch.next(next, payload.attention, (alert) => sent.push(this.onAlert(alert)), farSessions(payload.tasks))
+    this.watch.next(
+      next,
+      payload.attention,
+      (alert) => sent.push(this.onAlert(alert)),
+      farSessions(payload.tasks),
+      (id) => payload.tasks.find((task) => task.id === id)?.activity?.since,
+    )
     await Promise.all(sent)
   }
 
@@ -139,7 +146,10 @@ export class PushHub {
     if (!task || task.muted || silentAlert(alert, task.dispatcherTaskId !== undefined)) return
     if (!shouldAlert({ kind, turnEnd: true }, this.deps.finishedAlerts())) return
     const question = ask?.gateId && this.latest?.gates.find((gate) => gate.id === ask.gateId)?.question
-    await this.deliver([{ taskId, kind, title: task.title, ...(question ? { body: question.slice(0, 200) } : {}) }])
+    const state = ask?.state ?? (kind === "done" ? "turn_complete" : (task.activity?.state ?? ""))
+    await this.deliver([
+      { taskId, kind, title: task.title, body: question?.slice(0, 200) ?? this.deps.stateWord(state) },
+    ])
   }
 
   private async deliver(messages: readonly PushMessage[]): Promise<void> {

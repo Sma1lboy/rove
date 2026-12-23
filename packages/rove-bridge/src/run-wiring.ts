@@ -19,6 +19,7 @@ import { ensurePtyHostReachable } from "@sma1lboy/rove-daemon/client/pty-process
 import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/automations/file-watch-trigger.ts"
 import { defaultDaemonSocketPath, defaultPtyHostSocketPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import { defaultUiPrefsStatePath } from "@sma1lboy/rove-daemon/daemon/infra/product-paths.ts"
+import { stillAdmitted } from "./auth/admit.ts"
 import { addDevice, deviceOf, listDevices, relayLink } from "./auth/auth.ts"
 import { createAccessVerifier } from "./auth/cf-access.ts"
 import { CredentialSockets } from "./auth/credential-sockets.ts"
@@ -46,13 +47,13 @@ import { usageStore } from "./feeds/usage-store.ts"
 import { withInboxBotRows } from "./inbox-agent.ts"
 import { createBridgeApi } from "./ops/api.ts"
 import { machineStore } from "./ops/machines/machines.ts"
-import { PREF_DEFS } from "./ops/settings/prefs-defs.ts"
+import { alertPrefs } from "./ops/settings/alert-prefs.ts"
 import type { BridgeApi } from "./ops/types.ts"
 import { type RoveOps, createRoveOps } from "./rove-ops.ts"
 import { watchThemePick } from "./theme/theme-watch.ts"
 import { LocalPortProxy } from "./transport/local-proxy.ts"
 import { BridgeError, pushEvent } from "./transport/protocol.ts"
-import { PushHub, sharedCredential } from "./transport/push.ts"
+import { PushHub } from "./transport/push.ts"
 import {
   PHONE_PAIR_WINDOW_MS,
   claimRelay,
@@ -317,22 +318,25 @@ export interface BuildBridgeDepsInput {
   readonly bridgeDir: string
   readonly devicesPath: string
   readonly sharedToken: string
-  readonly token: string
   readonly runtime: BridgeRuntime
   readonly relayRef: RelayRef
 }
 
 function createAuthAndProxy(input: BuildBridgeDepsInput, sockets: CredentialSockets) {
-  const { args, web, bridgeDir, devicesPath, sharedToken, token, runtime } = input
+  const { args, web, bridgeDir, devicesPath, sharedToken, runtime } = input
+  const credentialValid = (credential: string) =>
+    stillAdmitted(credential, {
+      token: sharedToken,
+      localOpen: signIn?.mode() === "open",
+      devices: listDevices(devicesPath).map((d) => d.name),
+    })
   const push = web
     ? new PushHub({
         path: join(bridgeDir, "push.json"),
         feed: runtime.feed,
         notices: runtime.notices,
-        crossTask: () => PREF_DEFS.crossTask.read(runtime.readState()) === true,
-        finishedAlerts: () => PREF_DEFS.finishedAlerts.read(runtime.readState()) === true,
-        credentialValid: (credential) =>
-          credential === sharedCredential(token) || listDevices(devicesPath).some((d) => d.name === credential),
+        ...alertPrefs(runtime.readState),
+        credentialValid,
         log: (line) => console.error(line),
       })
     : null
@@ -351,10 +355,7 @@ function createAuthAndProxy(input: BuildBridgeDepsInput, sockets: CredentialSock
     : null
   const localProxy = new LocalPortProxy({
     cookieJarPath: join(bridgeDir, "local-proxy-cookies.json"),
-    credentialValid: (credential) =>
-      credential === sharedCredential(sharedToken) ||
-      (credential === LOCAL_CREDENTIAL && signIn?.mode() === "open") ||
-      listDevices(devicesPath).some((d) => d.name === credential),
+    credentialValid,
     log: (line) => console.error(line),
   })
   return { push, signIn, localProxy }

@@ -344,7 +344,7 @@ export async function handleRequest(
     case "ui.viewing": {
       const taskId = a.taskId === null ? null : str(a, "taskId")
       const tabId = taskId === null ? null : (optStr(a, "tabId") ?? null)
-      deps.push?.setVisible(conn.viewer, taskId !== null)
+      deps.push?.setVisible(conn.viewer, typeof a.attended === "boolean" ? a.attended : taskId !== null)
       deps.rowStatus?.setViewing(
         conn.viewer,
         taskId,

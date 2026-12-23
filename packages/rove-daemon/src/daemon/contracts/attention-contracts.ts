@@ -28,6 +28,7 @@ export interface EngineActivityDetail {
   readonly interrupted?: TurnInterruption
   readonly failure?: "rate_limit" | "billing" | "transient" | "other"
   readonly waiting?: "permission" | "input"
+  readonly screen?: true
   readonly tool?: { readonly name?: string; readonly id?: string }
   readonly compact?: { readonly trigger?: "manual" | "auto" }
   readonly subagent?: { readonly type?: string; readonly id?: string }
@@ -100,6 +101,7 @@ export interface AttentionInboxItem {
   readonly state: AttentionInboxState
   readonly detail?: EngineActivityDetail
   readonly later?: boolean
+  readonly movedOn?: boolean
   readonly unread: boolean
   readonly at: number
 }

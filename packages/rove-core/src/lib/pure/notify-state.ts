@@ -173,6 +173,7 @@ export class AlertWatch {
   private seen: ReadonlySet<string> = new Set()
   private met: ReadonlySet<string> = new Set()
   private readonly asking = new Set<string>()
+  private readonly heard = new Map<string, number>()
   private readonly held = new Map<string, ReturnType<typeof setTimeout>>()
 
   constructor(private readonly holdMs = DONE_HOLD_MS) {}
@@ -182,6 +183,7 @@ export class AlertWatch {
     episodes: readonly AskingEpisode[],
     emit: (alert: TaskAlert) => void,
     far: ReadonlyMap<string, FarSession> = new Map(),
+    since: (key: string) => number | undefined = () => undefined,
   ): void {
     const before = this.states
     const states = new Map([...read].map(([id, state]) => [id, far.get(id)?.away ? (before?.get(id) ?? "") : state]))
@@ -208,8 +210,15 @@ export class AlertWatch {
     }
     for (const { key: taskId, kind } of attentionEdges(before, states, null, attentionKindFor)) {
       if (firstLook(taskId)) continue
+      const quiet = [undefined, "", "idle"].includes(before?.get(taskId))
+      if (quiet && (since(taskId) ?? Number.POSITIVE_INFINITY) <= (this.heard.get(taskId) ?? -1)) continue
       if (kind === "done") this.hold(taskId, emit)
       else if (kind !== "needs_input" || !asked.has(taskId)) emit({ taskId, kind })
+    }
+    for (const [key, state] of states) {
+      if (before && !attentionKindFor(state)) continue
+      const filed = episodes.filter((item) => item.taskId === key).map((item) => item.at)
+      this.heard.set(key, Math.max(this.heard.get(key) ?? -1, since(key) ?? -1, ...filed))
     }
     this.states = states
     this.met = new Set([...far.values()].filter((s) => !s.away || this.met.has(s.machine)).map((s) => s.machine))
