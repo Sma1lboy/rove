@@ -17,7 +17,7 @@ interface EngineRow {
   readonly icon?: EngineIconData
 }
 
-function TightLabel(props: { mark: ReactNode; word: string }) {
+export function TightLabel(props: { mark: ReactNode; word: string }) {
   return (
     <>
       <span className={TIGHT_MARK}>{props.mark}</span>

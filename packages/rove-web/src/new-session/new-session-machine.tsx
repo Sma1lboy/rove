@@ -17,6 +17,7 @@ import { CHIP_WORD, NOTE } from "../ui/chat/composer.ts"
 import { ROW_TITLE_RUNNING } from "../ui/rail/row.ts"
 import { BusyDots } from "../ui/status/status-dots.tsx"
 import { showLaunch } from "./launches.tsx"
+import { TightLabel } from "./new-session-engines.tsx"
 import { ChipPopover, ChoiceMenu, SearchList } from "./new-session-menus.tsx"
 import type { ProbeResult } from "./new-session-probes.ts"
 import {
@@ -333,7 +334,12 @@ export function AgentPlaceChip(props: { machine: string; there: boolean; onPick:
       field="agent-place"
       yields
       title={t("machines.agentPlace")}
-      label={<span className={CHIP_WORD}>{props.there ? there : here}</span>}
+      label={
+        <TightLabel
+          mark={<Icon name={props.there ? "cloud-computing" : "device-laptop"} narrow="lg" />}
+          word={props.there ? there : here}
+        />
+      }
     >
       {(close) => (
         <ChoiceMenu
