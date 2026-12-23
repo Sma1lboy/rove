@@ -190,7 +190,7 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   if (image) return image
   const file = placed.has(op) ? null : demoFile(op, args)
   if (file) return file as unknown as Json
-  const media = demoMediaReply(op, args)
+  const media = placed.has(op) ? null : demoMediaReply(op, args)
   if (media) return media
   if (op === "usage.stats") return demoUsageStats(now) as unknown as Json
   if (op === "usage.receipt") return demoReceipt(now) as unknown as Json

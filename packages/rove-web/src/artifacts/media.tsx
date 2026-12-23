@@ -57,29 +57,33 @@ function Player(props: {
   onError: (event: SyntheticEvent<HTMLMediaElement>) => void
 }) {
   const { place, kind, src, name, chat, preload, play, onError } = props
-  const [from] = useState(() => left.get(place))
+  const from = useRef<Left>(undefined)
   const box = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => {
     const media = box.current?.querySelector<HTMLMediaElement>("video, audio")
     if (!media) return
-    if (from) {
-      media.muted = from.muted
-      media.volume = from.volume
+    const was = left.get(place)
+    from.current = was
+    if (was) {
+      media.muted = was.muted
+      media.volume = was.volume
+      media.autoplay ||= was.playing && Date.now() - was.at < RESUME_MS
     }
     return () => {
       const { currentTime: time, paused, ended, muted, volume } = media
       if (time > 0) left.set(place, { time, playing: !paused && !ended, at: Date.now(), muted, volume })
     }
-  }, [place, from])
+  }, [place])
   const shared = {
     src,
     preload,
     controls: true,
-    autoPlay: play || (from?.playing === true && Date.now() - from.at < RESUME_MS),
+    autoPlay: play,
     "aria-label": name,
     onError,
-    onLoadedMetadata: (event: SyntheticEvent<HTMLMediaElement>) => {
-      if (from && from.time < event.currentTarget.duration) event.currentTarget.currentTime = from.time
+    onLoadedMetadata: ({ currentTarget: media }: SyntheticEvent<HTMLMediaElement>) => {
+      const time = from.current?.time ?? 0
+      if (time > 0 && time < media.duration) media.currentTime = time
     },
   }
   return (
