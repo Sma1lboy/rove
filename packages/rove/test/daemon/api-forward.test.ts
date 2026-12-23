@@ -1,6 +1,7 @@
+import { spawn } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { dirname, join } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import { sendFileToMachine } from "@sma1lboy/rove-client/machines/send-file.ts"
 import { addMachine, listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
 import { localDaemonSocketPath } from "@sma1lboy/rove-core/machines/ssh-args.ts"
@@ -10,6 +11,8 @@ import { startDaemonServer } from "@sma1lboy/rove-daemon/daemon/runtime/server.t
 import { afterEach, describe, expect, it } from "vitest"
 import { daemonRuntime } from "../../src/core/daemon-runtime.ts"
 import { type DaemonHarness, bootDaemonHarness, fakeOrchestrator } from "./harness.ts"
+
+const CLI = resolve(__dirname, "../../src/cli/rove.ts")
 
 const REMOTE_TASK: Task = {
   id: "01REMOTETASK0000000000000",
@@ -37,7 +40,7 @@ describe("api.invoke across machines", () => {
     await hub.close()
   })
 
-  async function bootHubAndMachine(): Promise<void> {
+  async function bootHubAndMachine(runtime = daemonRuntime): Promise<void> {
     hub = await bootDaemonHarness()
     addMachine("narwhal", { host: "narwhal", auth: { kind: "key" } })
     const socketPath = localDaemonSocketPath("narwhal", hub.dir)
@@ -51,7 +54,7 @@ describe("api.invoke across machines", () => {
           getTask: (id: string) => (id === REMOTE_TASK.id ? REMOTE_TASK : undefined),
         }),
       {
-        runtime: daemonRuntime,
+        runtime,
         socketPath,
         pidPath: join(home, "daemon.pid"),
         homeDir: home,
@@ -102,6 +105,75 @@ describe("api.invoke across machines", () => {
       .request("api.invoke", { verb: "get-task", params: { "task-id": REMOTE_TASK.id }, forwarded: true })
     expect(res).toMatchObject({ ok: false, error: { code: "TASK_NOT_FOUND" } })
   })
+
+  it("reads a file named in a command on the computer that runs it, and sends the text", async () => {
+    const got: { verb: string; params: unknown }[] = []
+    await bootHubAndMachine({
+      ...daemonRuntime,
+      invokeApi: async (verb, params) => {
+        got.push({ verb, params })
+        return { apiVersion: 1, ok: true, result: {} }
+      },
+    })
+    writeFileSync(join(hub.dir, "note.md"), "two words\n")
+    writeFileSync(join(hub.dir, "steps.json"), '[{"action":"snap"}]')
+    writeFileSync(
+      join(hub.dir, "report.json"),
+      JSON.stringify({ delivery: "d-1", outcome: "done", summary: "it works", evidence: ["a", "b"] }),
+    )
+    const run = (args: string[], stdin = "") =>
+      new Promise<string>((done, reject) => {
+        const child = spawn("bun", ["--conditions=browser", CLI, "api", ...args, "--machine", "narwhal"], {
+          cwd: hub.dir,
+          env: { ...process.env, ROVE_DAEMON_SOCKET_PATH: hub.socketPath },
+        })
+        let out = ""
+        child.stdout.on("data", (chunk) => {
+          out += chunk
+        })
+        child.stderr.on("data", (chunk) => {
+          out += chunk
+        })
+        child.on("error", reject)
+        child.on("close", () => done(out))
+        child.stdin.end(stdin)
+      })
+    const ops = [
+      { verb: "dispatch", params: { "task-id": "t", "prompt-file": "note.md" } },
+      { verb: "routine-respond", argv: ["--run", "r", "--prompt-file=note.md"] },
+      { verb: "queue-edit", argv: ["--id", "q-1", "--prompt-file", "note.md"] },
+    ]
+    const cases: [string[], unknown, string?][] = [
+      [["routine-respond", "--run", "r", "--prompt-file", "note.md"], { run: "r", text: "two words\n" }],
+      [["queue-edit", "--id", "q-1", "--prompt-file", "-"], { id: "q-1", prompt: "from stdin" }, "from stdin"],
+      [["memory-add", "--text-file", "note.md"], { text: "two words\n" }],
+      [["web", "batch", "--steps-file", "steps.json"], { action: "batch", steps: '[{"action":"snap"}]' }],
+      [
+        ["report", "--json", "report.json"],
+        { delivery: "d-1", outcome: "done", summary: "it works", evidence: ["a", "b"] },
+      ],
+      [
+        ["batch", "--file", "-"],
+        {
+          ops: JSON.stringify([
+            { verb: "dispatch", params: { "task-id": "t", prompt: "two words\n" } },
+            { verb: "routine-respond", argv: ["--run", "r", "--text=two words\n"] },
+            { verb: "queue-edit", argv: ["--id", "q-1", "--prompt=two words\n"] },
+          ]),
+        },
+        JSON.stringify(ops),
+      ],
+    ]
+    for (const [args, params, stdin] of cases) {
+      const out = await run(args, stdin)
+      expect.soft(got.pop(), `${args.join(" ")}: ${out}`).toEqual({ verb: args[0], params })
+    }
+    expect(await run(["routine-respond", "--run", "r", "--prompt-file", "missing.md"])).toContain("cannot read")
+    expect(await run(["routine-respond", "--run", "r", "--text", "a", "--prompt-file", "note.md"])).toContain(
+      "not both",
+    )
+    expect(got).toEqual([])
+  }, 60_000)
 
   it("reports a registered machine that does not answer", async () => {
     hub = await bootDaemonHarness()
