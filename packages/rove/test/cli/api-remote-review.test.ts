@@ -66,3 +66,11 @@ it("empties a file on the other machine, and never takes a forgotten --text for 
     code: "MISSING_FLAG",
   })
 })
+it("never says a file is gone, or saved, when the other machine does not answer", async () => {
+  forward.mockRejectedValueOnce(new Error("no answer"))
+  await expect(run("worktree-text", "--task-id=a", "--path=a.ts")).rejects.toThrow("no answer")
+  forward.mockRejectedValueOnce(new Error("no answer"))
+  await expect(run("worktree-write", "--task-id=a", "--path=a.ts", "--text=x", "--base=r1")).rejects.toThrow(
+    "no answer",
+  )
+})

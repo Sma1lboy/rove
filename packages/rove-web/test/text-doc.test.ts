@@ -2,25 +2,10 @@ import { expect, test } from "bun:test"
 import type { DiskText } from "rove-bridge/protocol"
 import { BridgeRequestError } from "../src/bridge.ts"
 import { TextDoc, type TextSource, savedFirst, unsaved } from "../src/editor/text-doc.ts"
-import { type DraftStorage, textDrafts } from "../src/editor/text-drafts.ts"
+import { textDrafts } from "../src/editor/text-drafts.ts"
+import { storage } from "./fixtures/draft-storage.ts"
 
 const rev = (text: string) => `rev:${text}`
-
-function storage(room = Number.POSITIVE_INFINITY): DraftStorage {
-  const items = new Map<string, string>()
-  return {
-    getItem: (key) => items.get(key) ?? null,
-    setItem: (key, value) => {
-      if (value.length > room) throw new Error("QuotaExceededError")
-      items.set(key, value)
-    },
-    removeItem: (key) => void items.delete(key),
-    key: (i) => [...items.keys()][i] ?? null,
-    get length() {
-      return items.size
-    },
-  }
-}
 
 function setup(initial: string | null, key = "k") {
   const file = {
@@ -61,10 +46,11 @@ function setup(initial: string | null, key = "k") {
   const disks = storage()
   const windows = { one: textDrafts(disks, "one"), two: textDrafts(disks, "two") }
   const open = async (window: keyof typeof windows = "one") => {
-    const doc = new TextDoc(source, windows[window])
+    const left: string[] = []
+    const doc = new TextDoc(source, windows[window], () => left.push(doc.state.get().text))
     const close = doc.open()
     await Bun.sleep(1)
-    return { doc, close, now: () => doc.state.get() }
+    return { doc, close, left, now: () => doc.state.get() }
   }
   return { file, open, disks, windows }
 }
@@ -220,15 +206,6 @@ test("text left by a closed window comes back in another, and is not saved until
   expect(b.now()).toMatchObject({ text: "left behind", held: true })
   await b.doc.save()
   expect(file.writes).toEqual([])
-})
-
-test("a draft the browser has no room for is known", () => {
-  const drafts = textDrafts(storage(10), "one")
-  drafts.set("k", { text: "far too long", base: null, held: false })
-  drafts.flush()
-  expect(drafts.unstored()).toBe(true)
-  drafts.delete("k")
-  expect(drafts.unstored()).toBe(false)
 })
 
 test("undo after a reload works when something was typed since, also during its save", async () => {
@@ -400,4 +377,89 @@ test("saving first says a read-only file was not saved", async () => {
   expect(await savedFirst("first-locked")).toMatchObject({ locked: true, error: undefined })
   expect(file.text).toBe("one")
   close()
+})
+
+test("closing with text that is not saved is told once, whatever held it back", async () => {
+  for (const [why, hold] of [
+    [
+      "offline",
+      (f: { fail: boolean }) => {
+        f.fail = true
+      },
+    ],
+    [
+      "changed on disk",
+      (f: { text: string | null }) => {
+        f.text = "theirs"
+      },
+    ],
+    [
+      "read-only",
+      (f: { locked: boolean }) => {
+        f.locked = true
+      },
+    ],
+  ] as const) {
+    const { file, open } = setup("one", `closed ${why}`)
+    const { doc, close, left } = await open()
+    doc.edit("mine")
+    hold(file)
+    close()
+    await Bun.sleep(5)
+    expect(left, why).toEqual(["mine"])
+  }
+  const { open } = setup("one", "closed saved")
+  const { doc, close, left } = await open()
+  doc.edit("mine")
+  close()
+  await Bun.sleep(5)
+  expect(left).toEqual([])
+})
+
+test("closing says nothing while the same file is still open beside it", async () => {
+  const { file, open } = setup("one", "beside")
+  const a = await open()
+  const b = await open()
+  file.fail = true
+  a.doc.edit("mine")
+  b.doc.edit("mine")
+  a.close()
+  await Bun.sleep(5)
+  expect(a.left).toEqual([])
+  b.close()
+  await Bun.sleep(5)
+  expect(b.left).toEqual(["mine"])
+})
+
+test("closing says so when the file is open beside it without the text, and the text comes back", async () => {
+  const { file, open } = setup("one", "beside clean")
+  const a = await open()
+  const b = await open()
+  a.doc.edit("mine")
+  file.text = "theirs"
+  await a.doc.save()
+  await b.doc.refresh()
+  a.close()
+  await Bun.sleep(5)
+  expect(a.left).toEqual(["mine"])
+  b.close()
+  await Bun.sleep(5)
+  expect((await open()).now().text).toBe("mine")
+})
+
+test("text another window took over and saved does not come back from a closed editor", async () => {
+  const { file, open, windows } = setup("one", "taken over")
+  const a = await open("one")
+  a.doc.edit("mine")
+  file.text = "theirs"
+  await a.doc.save()
+  a.close()
+  await Bun.sleep(5)
+  const b = await open("two")
+  expect(b.now().text).toBe("mine")
+  await b.doc.overwrite()
+  expect(file.text).toBe("mine")
+  windows.one.flush()
+  file.text = "later"
+  expect((await open("two")).now().text).toBe("later")
 })

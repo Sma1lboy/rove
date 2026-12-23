@@ -6,6 +6,7 @@ import { everyVisible } from "../lib/every-visible.ts"
 import { requestErrorText } from "../lib/request-error.ts"
 import { currentComputer } from "../machines/computers.ts"
 import { createStore, useStore } from "../store.ts"
+import { toast } from "../ui.ts"
 import { DRAFTS, type Drafts } from "./text-drafts.ts"
 
 export interface TextSource {
@@ -42,11 +43,14 @@ const slotOf = (key: string): string => {
   return computer ? `${computer.server} ${computer.code} ${key}` : key
 }
 
-export const moveDraft = (from: string, to: string): void => DRAFTS.move(slotOf(from), slotOf(to))
-
 const revOf = (disk: DiskText | null | undefined): string | null => disk?.rev ?? null
 
 const OPEN = new Set<TextDoc>()
+
+export function moveDraft(from: string, to: string): void {
+  DRAFTS.move(slotOf(from), slotOf(to))
+  for (const doc of OPEN) if (doc.slot === slotOf(from)) doc.handOver()
+}
 
 export async function savedFirst(key: string): Promise<TextState | "draft" | null> {
   const slot = slotOf(key)
@@ -77,6 +81,7 @@ export class TextDoc {
   private reading = false
   private epoch = 0
   private closed = false
+  private told = false
   private force = false
   private sent: string | null = null
   private undoing: TextSnapshot | null = null
@@ -86,6 +91,7 @@ export class TextDoc {
   constructor(
     readonly source: TextSource,
     private readonly drafts: Drafts = DRAFTS,
+    private readonly onLeft?: () => void,
   ) {
     this.slot = slotOf(source.key)
   }
@@ -96,14 +102,37 @@ export class TextDoc {
 
   open(): () => void {
     this.closed = false
+    this.told = false
     OPEN.add(this)
     void this.refresh()
     this.schedule()
     return () => {
       this.closed = true
       this.cancel()
-      void this.settle().then(() => this.closed && OPEN.delete(this))
+      void this.settle().then(() => this.leave())
     }
+  }
+
+  handOver(): void {
+    this.told = true
+  }
+
+  private holds(text: string): boolean {
+    const s = this.state.get()
+    return s.phase === "loading" || (unsaved(s) && s.text === text)
+  }
+
+  private leave(): void {
+    if (!this.closed) return
+    OPEN.delete(this)
+    const s = this.state.get()
+    if (this.told || !unsaved(s)) return
+    const held = [...OPEN].some((doc) => doc.slot === this.slot && doc.holds(s.text))
+    if (held) return
+    this.told = true
+    this.keepDraft()
+    this.drafts.leave(this.slot)
+    this.onLeft?.()
   }
 
   async refresh(): Promise<void> {
@@ -305,7 +334,10 @@ export class TextDoc {
 }
 
 export function useTextDoc(source: TextSource, shown: boolean): { doc: TextDoc; state: TextState } {
-  const doc = useMemo(() => new TextDoc(source), [source])
+  const doc = useMemo(
+    () => new TextDoc(source, DRAFTS, () => toast(t("editor.left", { name: source.name }), "error")),
+    [source],
+  )
   useEffect(() => doc.open(), [doc])
   useEffect(() => {
     if (!shown) return

@@ -25,6 +25,7 @@ function memoryDrafts(): Drafts {
     set: (key, draft) => void held.set(key, draft),
     delete: (key) => void held.delete(key),
     move: () => {},
+    leave: () => {},
     flush: () => {},
     unstored: () => false,
   }
