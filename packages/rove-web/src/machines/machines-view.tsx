@@ -7,6 +7,7 @@ import { everyVisible } from "../lib/every-visible.ts"
 import { lastReply, requestRemembered, useLastReply } from "../lib/remembered.ts"
 import { hideTip, showTip } from "../lib/tooltip.ts"
 import type { AppModel } from "../model.ts"
+import { capital } from "../mods/pages-kit.ts"
 import type { NavRow } from "../rail/rail.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { useStore } from "../store.ts"
@@ -38,6 +39,11 @@ export function machineLabel(row: MachineRow, words: (typeof tasksEn)["machine"]
   const word = words[row.state]
   if (row.state === "mismatch") return row.version ? `${name} · ⚠ v${row.version} (${word})` : `${name} · ⚠ ${word}`
   return `${name} · ${word}`
+}
+
+export function machineStatus(row: MachineRow, words: (typeof tasksEn)["machine"]): string {
+  if (row.state === "online") return row.version ? `v${row.version}` : ""
+  return capital(words[row.state])
 }
 
 export function remoteLabel(

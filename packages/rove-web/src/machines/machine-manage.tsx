@@ -2,17 +2,12 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Arrive } from "@sma1lboy/rove-ui/motion.tsx"
-import { useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
-import { requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
-import { toast } from "../ui.ts"
 import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
-import { removalLines } from "./machines-overview.ts"
+import { useRemoval, useRename } from "./machine-work.ts"
 import type { MachineRow } from "./machines-view.tsx"
-
-const errText = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 
 interface ManageProps {
   readonly model: AppModel
@@ -21,27 +16,14 @@ interface ManageProps {
 }
 
 export function RenameMachine({ model, row, onClose }: ManageProps) {
-  const [name, setName] = useState(row.hostLabel || row.alias)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState("")
-  const save = async () => {
-    setBusy(true)
-    try {
-      await model.client.request("machines.rename", { machine: row.alias, name: name.trim() })
-      await requestRemembered(model, "machines.list").catch(() => {})
-      onClose()
-    } catch (err) {
-      setBusy(false)
-      setError(t("machines.renameFailed", { message: errText(err) }))
-    }
-  }
+  const { name, setName, busy, error, save } = useRename(model, row, onClose)
   return (
     <Arrive fresh plain leave={() => true}>
       <form
         className="flex flex-col gap-1.5 pt-1.5"
         onSubmit={(e) => {
           e.preventDefault()
-          if (!busy) void save()
+          void save()
         }}
       >
         <div className="flex items-center gap-2">
@@ -74,28 +56,12 @@ export function RenameMachine({ model, row, onClose }: ManageProps) {
 }
 
 export function RemoveMachine({ model, row, tasks, onClose }: ManageProps & { tasks: readonly TaskRow[] }) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState("")
-  const machine = row.hostLabel || row.alias
-  const remove = async () => {
-    setBusy(true)
-    try {
-      const out = await model.client.request<{ toldHost?: boolean }>("machines.remove", { machine: row.alias })
-      toast(t(out.toldHost === false ? "machines.removedUntold" : "machines.removed", { machine }))
-      await requestRemembered(model, "machines.list").catch(() => {})
-      onClose()
-    } catch (err) {
-      setBusy(false)
-      setError(t("machines.removeFailed", { message: errText(err) }))
-    }
-  }
+  const { busy, error, remove, title, body } = useRemoval(model, row, tasks, onClose)
   return (
     <>
       <ConfirmInline
-        title={t("machines.removeTitle", { machine })}
-        body={removalLines(tasks, row.alias)
-          .map(([key, count]) => t(key, { machine, count }))
-          .join(" ")}
+        title={title}
+        body={body}
         action={t("machines.removeYes")}
         busy={busy}
         onCancel={onClose}
