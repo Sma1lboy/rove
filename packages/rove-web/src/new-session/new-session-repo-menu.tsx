@@ -196,8 +196,8 @@ export function RepoChip(props: {
             {(remote
               ? remotePick?.clone
                 ? cloneLabel(remotePick.ref)
-                : repoChipLabel(remotePick ? [remotePick.ref] : [])
-              : repoChipLabel(repos, toClones)) || t("newSession.chooseFolder")}
+                : repoChipLabel(remotePick ? [remotePick.ref] : [], [], props.saved)
+              : repoChipLabel(repos, toClones, props.saved)) || t("newSession.chooseFolder")}
           </span>
         </>
       }

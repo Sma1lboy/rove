@@ -1,9 +1,9 @@
 import { useRenderer } from "@opentui/react"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { repoBasename } from "@sma1lboy/rove-client/sidebar/groups.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { errorWithHint, userFacingErrorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import type { ToastOptions } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
+import { projectLabel } from "@sma1lboy/rove-core/lib/pure/repo-label.ts"
 import {
   type CodePlace,
   codeThere,
@@ -269,7 +269,14 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
     if (original === undefined || signal.aborted) return undefined
     const baseRef = runAgainBase(task)
     const vendor = task.vendor ?? DEFAULT_TASK_VENDOR
-    const target = [repoBasename(task.repo), baseRef, engineDisplayName(vendor)].join(" · ")
+    const target = [
+      projectLabel(
+        task.repo,
+        tasks().map((other) => other.repo),
+      ),
+      baseRef,
+      engineDisplayName(vendor),
+    ].join(" · ")
     const prompt = await RunAgainDialog.show(dialog, { taskTitle: task.title, prompt: original, target, signal })
     return signal.aborted || prompt === undefined ? undefined : { ...task, baseRef, vendor, prompt }
   }
