@@ -1,3 +1,4 @@
+import { nextCronRuns } from "@sma1lboy/rove-core/automations/cron-core.ts"
 import fixture from "../../../rove-ios/Sources/RoveMobile/Demo/demo-fixture.json"
 import { sessionStarting } from "../new-session/opening-session.ts"
 import type { RelayTransport } from "../relay/relay-transport.ts"
@@ -244,6 +245,12 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   if (op === "routine.runs" && args.id === "r-b3" && ops["bots.routines"]) entry = { runs: bots.weeklyRuns }
   if (op === "routine.runs" && isObj(entry) && Array.isArray(entry.runs))
     entry = { runs: entry.runs.filter((run) => isObj(run) && run.automationId === args.id) }
+  if (op === "routine.preview")
+    entry = {
+      runs: nextCronRuns(String(args.schedule), now, 3).map((at) => new Date(at).toISOString()),
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      computer: "MacBook Pro",
+    }
   if (isObj(entry) && entry.$by !== undefined) {
     const fields = Array.isArray(entry.$by) ? entry.$by : [entry.$by]
     entry = entry[fields.map((f) => String(args[String(f)] ?? "")).join(":")] ?? entry["*"] ?? {}

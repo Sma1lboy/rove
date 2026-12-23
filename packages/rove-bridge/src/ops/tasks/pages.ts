@@ -1,5 +1,6 @@
 import type { RecentTaskEvent } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { detailFragment } from "@sma1lboy/rove-client/lib/issue-events-core.ts"
+import { nextCronRuns } from "@sma1lboy/rove-core/automations/cron-core.ts"
 import { roveApiInvocation } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import {
   issueChatTaskTitle,
@@ -10,6 +11,7 @@ import { ALL_VENDORS } from "@sma1lboy/rove-core/types/vendor.ts"
 import { AUTOMATION_EVENT_KINDS } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import type { Issue } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
+import { computerName } from "../../computer-name.ts"
 import { BridgeError, optBool, optInt, optStr } from "../../transport/protocol.ts"
 import { absPath, bool, flag, oneOf, optOneOf, optText, tabId, taskId, text } from "../args.ts"
 import { SwrCache } from "../session/swr-cache.ts"
@@ -236,6 +238,16 @@ export const pagesOps: OpTable = {
     destructive: false,
     wraps: "rove api routine-list",
     run: (_args, { api }) => api.verb("routine-list", []),
+  },
+  "routine.preview": {
+    kind: "read",
+    destructive: false,
+    wraps: "the daemon's cron parser: the next runs of a schedule on this computer's clock, with its zone and name",
+    run: async (args) => ({
+      runs: nextCronRuns(cron(args, "schedule"), Date.now(), 3).map((at) => new Date(at).toISOString()),
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      computer: computerName(),
+    }),
   },
   "routine.create": {
     kind: "write",

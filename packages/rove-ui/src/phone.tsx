@@ -148,12 +148,25 @@ export function PhoneActions({ actions }: { actions: readonly PhoneAction[] }) {
   )
 }
 
-export function PhoneFact({ label, children }: { label: string; children: ReactNode }) {
+const FACT = "flex min-h-13 items-center gap-4 px-4 py-2 font-sans text-body"
+
+export function PhoneFact(props: { label: string; children: ReactNode; onClick?: () => void }) {
+  const fact = (
+    <>
+      <span className="flex-none text-muted-foreground">{props.label}</span>
+      <span className="ml-auto line-clamp-2 min-w-0 text-right wrap-anywhere text-foreground">{props.children}</span>
+    </>
+  )
+  if (!props.onClick) return <div className={FACT}>{fact}</div>
   return (
-    <div className="flex min-h-13 items-center gap-4 px-4 py-2 font-sans text-body">
-      <span className="flex-none text-muted-foreground">{label}</span>
-      <span className="ml-auto line-clamp-2 min-w-0 text-right wrap-anywhere text-foreground">{children}</span>
-    </div>
+    <button
+      type="button"
+      className={`${FACT} w-full cursor-pointer border-none bg-transparent text-left hover:bg-accent active:bg-accent`}
+      onClick={props.onClick}
+    >
+      {fact}
+      <Chevron right className="-ml-2 flex-none text-subtle-foreground" />
+    </button>
   )
 }
 

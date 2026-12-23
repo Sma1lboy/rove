@@ -205,6 +205,15 @@ describe("routine ops", () => {
     )
   })
 
+  test("routine.preview answers with the next runs on this computer's clock and calls nothing", async () => {
+    const { calls, result } = await run("routine.preview", { schedule: "0 9 * * *" })
+    const { runs, timeZone, computer } = result as { runs: string[]; timeZone: string; computer: string }
+    expect(calls).toEqual([])
+    expect(runs.map((at) => new Date(at).getHours())).toEqual([9, 9, 9])
+    expect(timeZone).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone)
+    expect(computer).not.toBe("")
+  })
+
   test("a schedule must be five cron fields with no shell syntax", async () => {
     const base = { repo: REPO, name: "n", prompt: "p" }
     await expect(run("routine.create", { ...base, schedule: "0 9 * *" })).rejects.toThrow(

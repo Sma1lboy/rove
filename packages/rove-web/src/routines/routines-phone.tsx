@@ -4,6 +4,7 @@ import { t } from "../i18n/index.ts"
 import { EngineIcon, type EngineIconData } from "../ui/brand/engine-icon.tsx"
 import { ScriptMark } from "../ui/phone/phone-rows.tsx"
 import { LookDots } from "../ui/status/status-dots.tsx"
+import { runErrorText } from "./routine-run-text.ts"
 import { routineLook } from "./routines-data.ts"
 
 export function RoutinesPhoneList(props: {
@@ -12,6 +13,8 @@ export function RoutinesPhoneList(props: {
   icons: ReadonlyMap<string, EngineIconData>
   line2: (routine: Automation) => string
   engine: (routine: Automation) => string | undefined
+  failure: (routine: Automation) => { readonly at: string; readonly reason: string } | undefined
+  when: (iso: string | undefined) => string
   onPick: (routine: Automation) => void
 }) {
   return (
@@ -21,6 +24,7 @@ export function RoutinesPhoneList(props: {
           <PhoneGroup key={section.key} label={t(section.key)}>
             {section.rows.map((routine) => {
               const last = props.lastRunStatus[routine.id]
+              const failure = props.failure(routine)
               return (
                 <PhoneStatusRow
                   key={routine.id}
@@ -34,7 +38,20 @@ export function RoutinesPhoneList(props: {
                   }
                   title={routine.name}
                   dim={!routine.enabled}
-                  line2={<span className="min-w-0 truncate">{props.line2(routine)}</span>}
+                  line2={
+                    <span className="min-w-0 truncate">
+                      {failure ? (
+                        <>
+                          <span className="text-warning">
+                            {t("pages.routineFailedAt", { when: props.when(failure.at) })}
+                          </span>
+                          {` · ${runErrorText(failure.reason).summary}`}
+                        </>
+                      ) : (
+                        props.line2(routine)
+                      )}
+                    </span>
+                  }
                   status={<LookDots look={routineLook(last, routine.enabled)} />}
                   onClick={() => props.onPick(routine)}
                 />
