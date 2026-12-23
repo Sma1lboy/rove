@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { dirname, join } from "node:path"
+import { dirname, join, resolve } from "node:path"
+import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
 import { requestDesktopBrowser } from "../../runtime/web-ipc.ts"
 import { F } from "../../verbs/flags.ts"
 import { ApiError, type VerbContext, type VerbSpec, helpStep } from "../../verbs/types.ts"
@@ -96,7 +97,7 @@ function readBatchSteps(ctx: VerbContext): unknown[] {
       throw new ApiError("--steps-file - requires CLI stdin", "BAD_FLAG", helpStep("web"))
     }
     try {
-      raw = file === "-" ? readFileSync(0, "utf8") : readFileSync(file, "utf8")
+      raw = file === "-" ? readFileSync(0, "utf8") : readFileSync(resolve(expandTilde(file)), "utf8")
     } catch (err) {
       throw new ApiError(
         `could not read --steps-file ${file}: ${err instanceof Error ? err.message : String(err)}`,
@@ -355,6 +356,7 @@ export const WEB_VERB: VerbSpec = {
     {
       name: "steps-file",
       type: "string",
+      file: "sent",
       placeholder: "PATH",
       description: "With `batch`: read the JSON steps array from PATH (`-` = stdin).",
     },

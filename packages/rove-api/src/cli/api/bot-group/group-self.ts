@@ -73,6 +73,7 @@ export const TEXT_FLAGS = [
   {
     name: "text-file",
     type: "string",
+    file: "sent",
     placeholder: "PATH",
     description: "Read the text from this file (`-` = stdin). Use it for text with quotes, backticks or $.",
   },

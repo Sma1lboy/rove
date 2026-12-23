@@ -1,4 +1,5 @@
 import { resolve } from "node:path"
+import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
 import { daemonOf, simpleRpc } from "../handlers/handler-helpers.ts"
 import { ownSession } from "../runtime/dispatcher.ts"
 import { F } from "./flags.ts"
@@ -16,7 +17,7 @@ async function pagePublish(ctx: VerbContext): Promise<unknown> {
   const title = args.str("title")
   return simpleRpc(ctx, "page.publish", {
     taskId,
-    file: resolve(args.require("file")),
+    file: resolve(expandTilde(args.require("file"))),
     ...(tabId ? { tabId } : {}),
     ...(title ? { title } : {}),
   })
@@ -35,7 +36,14 @@ export const PAGE_VERBS: VerbSpec[] = [
     summary:
       "Publish a self-contained HTML file (inline CSS, scripts and images, at most 4 MB) to the page server in `pages.server` and return { page } with `url`: the link to send. Publishing the same file from the same task again is a new round behind the same link. Readers leave notes on the page; new ones go to the owner's Inbox, and you get the ones the owner sends on. Without --task-id it publishes for your own task. Fails with PAGES_NOT_CONFIGURED when no server is set.",
     flags: [
-      { name: "file", type: "string", required: true, placeholder: "PATH", description: "The HTML file to publish." },
+      {
+        name: "file",
+        type: "string",
+        required: true,
+        file: "sent",
+        placeholder: "PATH",
+        description: "The HTML file to publish.",
+      },
       {
         name: "title",
         type: "string",

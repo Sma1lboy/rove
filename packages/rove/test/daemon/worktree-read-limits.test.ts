@@ -1,11 +1,15 @@
 import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs"
+import { type Server, createServer } from "node:http"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
+import { forwardParams } from "@sma1lboy/rove-api/cli/api/runtime/forward-cli.ts"
+import { findVerb } from "@sma1lboy/rove-api/cli/api/verbs/verbs.ts"
 import { handleMcpPayload } from "@sma1lboy/rove-api/cli/mcp/server.ts"
 import { addMachine } from "@sma1lboy/rove-core/machines/registry.ts"
 import { REMOTE_WORKSPACE_FILE, remoteWorkspaceDir } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { localDaemonSocketPath } from "@sma1lboy/rove-core/machines/ssh-args.ts"
+import { updateStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import type { ApiEnvelope, ApiParams } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { type DaemonServer, startDaemonServer } from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
 import type { McpMode } from "@sma1lboy/rove-daemon/mcp/types.ts"
@@ -251,5 +255,141 @@ describe("where a caller may read files", () => {
       expect(text, id).toContain("rove update")
       expect(holds(await mcp("full", "worktree-file-part", { "task-id": id, path: secret }), OUTSIDE), id).toBe(true)
     }
+  })
+})
+
+describe("where a caller may send files from", () => {
+  let pages: Server | undefined
+  let published: string[]
+
+  beforeEach(async () => {
+    published = []
+    const server = createServer((req, res) => {
+      let body = ""
+      req.on("data", (chunk) => {
+        body += chunk
+      })
+      req.on("end", () => {
+        published.push(body)
+        res.end("{}")
+      })
+    })
+    pages = server
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done))
+    const { port } = server.address() as { port: number }
+    updateStateFile((state) => {
+      ;(state as Record<string, unknown>)["pages.server"] = `http://127.0.0.1:${port}`
+      return true
+    })
+  })
+
+  afterEach(async () => {
+    await new Promise((done) => pages?.close(done))
+  })
+
+  const around = (): string[] => [
+    secret,
+    join(worktree, "link.md"),
+    join(worktree, "linkdir", "secret.md"),
+    `${worktree}/../outside/secret.md`,
+    `${worktree}/linkdir/../outside/secret.md`,
+    "docs/note.md",
+  ]
+  const note = () => join(worktree, "docs", "note.md")
+  const far = (verb: string, params: ApiParams) =>
+    invoke({ verb, params, forwarded: true }).then((reply) => JSON.stringify(reply))
+
+  it("publishes any page for the owner, a full MCP client and a machine that is not limited", async () => {
+    const params = { "task-id": HERE, file: secret }
+    await invoke({ verb: "page-publish", params })
+    await mcp("full", "page-publish", params)
+    await far("page-publish", params)
+    expect(published).toEqual([OUTSIDE, OUTSIDE, OUTSIDE])
+  })
+
+  it("publishes only from the worktree for a standard MCP client and a machine denied terminals", async () => {
+    setInbound("terminals", false)
+    for (const file of around()) {
+      const params = { "task-id": HERE, file }
+      expect(await mcp("standard", "page-publish", params), file).toContain("MCP_FORBIDDEN")
+      const text = await far("page-publish", params)
+      expect(text, file).toContain("INBOUND_DENIED")
+      expect(text).toContain("rove machine inbound allow terminals")
+    }
+    expect(published).toEqual([])
+    await mcp("standard", "page-publish", { "task-id": HERE, file: note() })
+    await far("page-publish", { "task-id": HERE, file: note() })
+    expect(published).toEqual([INSIDE, INSIDE])
+    await invoke({ verb: "page-publish", params: { "task-id": HERE, file: secret } })
+    expect(published.at(-1)).toBe(OUTSIDE)
+  })
+
+  it("holds prompt files to the worktree of the session they go to", async () => {
+    setInbound("terminals", false)
+    for (const verb of ["dispatch", "send"]) {
+      for (const path of around()) {
+        const params = { "task-id": HERE, "prompt-file": path }
+        expect(await mcp("standard", verb, params), `${verb} ${path}`).toContain("MCP_FORBIDDEN")
+        expect(await far(verb, params), `${verb} ${path}`).toContain("INBOUND_DENIED")
+      }
+    }
+    const inside = { "task-id": HERE, "prompt-file": note() }
+    expect(await mcp("standard", "dispatch", inside)).not.toContain("MCP_FORBIDDEN")
+    expect(await far("dispatch", inside)).not.toContain("INBOUND_DENIED")
+    expect(
+      JSON.stringify(await invoke({ verb: "dispatch", params: { "task-id": HERE, "prompt-file": secret } })),
+    ).not.toMatch(/INBOUND_DENIED|MCP_FORBIDDEN/)
+  })
+
+  it("refuses a file when the call names no session to hold it to, and says how to allow it", async () => {
+    setInbound("terminals", false)
+    const calls: [string, ApiParams][] = [
+      ["send", { "prompt-file": note() }],
+      ["add", { repo: worktree, "prompt-file": note() }],
+      ["queue-edit", { id: "q-1", "prompt-file": note() }],
+      ["routine-create", { repo: worktree, name: "r", schedule: "0 9 * * *", "prompt-file": note() }],
+      ["routine-update", { id: "r-1", "prompt-file": note() }],
+      ["routine-respond", { run: "run-1", "prompt-file": note() }],
+      ["bot-create", { name: "b", "soul-file": note() }],
+      ["bot-create", { from: note() }],
+      ["memory-add", { "text-file": note() }],
+      ["page-publish", { file: note() }],
+    ]
+    for (const [verb, params] of calls) {
+      const limited = await mcp("standard", verb, params)
+      expect(limited, verb).toContain("MCP_FORBIDDEN")
+      expect(limited, verb).toContain("--mode full")
+      expect(await far(verb, params), verb).toContain("INBOUND_DENIED")
+    }
+    expect(await far("report", { json: note() })).toContain("INBOUND_DENIED")
+    expect(await far("web", { action: "batch", "steps-file": note() })).toContain("INBOUND_DENIED")
+  })
+
+  it("does not take text the sender already read, or a package address, for a file here", async () => {
+    setInbound("terminals", false)
+    const verb = findVerb("dispatch")
+    if (!verb) throw new Error("no dispatch verb")
+    const params = forwardParams(
+      verb,
+      new Map([
+        ["task-id", HERE],
+        ["prompt-file", secret],
+      ]),
+    )
+    expect(params).toEqual({ "task-id": HERE, prompt: OUTSIDE })
+    expect(await far("dispatch", params)).not.toContain("INBOUND_DENIED")
+    const from = "https://127.0.0.1:1/bot.json"
+    expect(await far("bot-create", { from })).toContain("BAD_BOT_PACKAGE")
+    expect(await mcp("standard", "bot-create", { from })).toContain("BAD_BOT_PACKAGE")
+    expect(await far("bot-create", { from: `https://../../../../../../../..${note()}` })).not.toContain(INSIDE)
+  })
+
+  it("takes the limit along to a session on another machine", async () => {
+    await bootMachine()
+    const params = { "task-id": THERE, file: secret }
+    expect(await mcp("standard", "page-publish", params)).toContain("MCP_FORBIDDEN")
+    expect(published).toEqual([])
+    await mcp("standard", "page-publish", { "task-id": THERE, file: note() })
+    expect(published).toEqual([INSIDE])
   })
 })
