@@ -3,8 +3,10 @@ import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import {
   type MouseEvent,
   type ReactNode,
+  createContext,
   lazy,
   useCallback,
+  useContext,
   useEffect,
   useRef,
   useState,
@@ -39,6 +41,8 @@ export const openGalleryFrom = (e: MouseEvent<HTMLElement>) => {
   if (img) openGallery(img)
 }
 
+export const InsideLink = createContext(false)
+
 export function ImageRef({
   model,
   path,
@@ -47,6 +51,7 @@ export function ImageRef({
   tiny,
   inline,
   fallback,
+  reloadAt,
 }: {
   model: AppModel
   path: string
@@ -55,6 +60,7 @@ export function ImageRef({
   tiny?: boolean
   inline?: boolean
   fallback?: ReactNode
+  reloadAt?: string
 }) {
   useLocale()
   const loader = imageLoaderFor(model.client)
@@ -68,6 +74,10 @@ export function ImageRef({
   const readRef = useRef(read)
   readRef.current = read
   useEffect(() => loader.mount(key, () => hostRef.current, readRef.current), [loader, key])
+  const linked = useContext(InsideLink)
+  useEffect(() => {
+    if (reloadAt !== undefined) loader.refresh(key)
+  }, [loader, key, reloadAt])
 
   useMachineRetry(state.kind === "failed" && isMachineAway(state) && state, () => loader.retry(key))
 
@@ -115,38 +125,48 @@ export function ImageRef({
     )
   }
   const animated = cachedKey !== key
+  const picture = (
+    <img
+      src={state.url}
+      alt={name}
+      data-gallery={tiny ? undefined : ""}
+      className={
+        tiny
+          ? s.CHAT_IMAGE_TINY
+          : large
+            ? animated
+              ? s.CHAT_IMAGE_LARGE_READY
+              : s.CHAT_IMAGE_LARGE
+            : inline
+              ? animated
+                ? s.CHAT_IMAGE_INLINE_READY
+                : s.CHAT_IMAGE_INLINE
+              : animated
+                ? s.CHAT_IMAGE_READY
+                : s.CHAT_IMAGE
+      }
+      onError={() => loader.markDecodeFailed(key, state.url)}
+    />
+  )
+  const host = (el: HTMLElement | null) => {
+    hostRef.current = el
+  }
+  if (linked)
+    return (
+      <span ref={host} className={inline ? s.CHAT_IMAGE_INLINE_OPEN : s.CHAT_IMAGE_OPEN} data-image-state="ready">
+        {picture}
+      </span>
+    )
   return (
     <Button
-      ref={(el) => {
-        hostRef.current = el
-      }}
+      ref={host}
       variant="row"
       className={inline ? s.CHAT_IMAGE_INLINE_OPEN : s.CHAT_IMAGE_OPEN}
       title={name}
       data-image-state="ready"
       onClick={openGalleryFrom}
     >
-      <img
-        src={state.url}
-        alt={name}
-        data-gallery={tiny ? undefined : ""}
-        className={
-          tiny
-            ? s.CHAT_IMAGE_TINY
-            : inline
-              ? animated
-                ? s.CHAT_IMAGE_INLINE_READY
-                : s.CHAT_IMAGE_INLINE
-              : large
-                ? animated
-                  ? s.CHAT_IMAGE_LARGE_READY
-                  : s.CHAT_IMAGE_LARGE
-                : animated
-                  ? s.CHAT_IMAGE_READY
-                  : s.CHAT_IMAGE
-        }
-        onError={() => loader.markDecodeFailed(key, state.url)}
-      />
+      {picture}
     </Button>
   )
 }

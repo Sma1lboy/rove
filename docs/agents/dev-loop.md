@@ -82,6 +82,8 @@ The owner's machine only. The owner's live web is the test build: rove-web.sma1l
 
 `bun run build` in `packages/rove-web`, then `bun --filter rove-harness e2e:previews` opens tables, JSON, notebooks, diagrams and recordings the way a person reaches them: from a session's reply, a bot's reply, a group message, **Files**, a project document, and a session over ssh. It runs in Chromium and WebKit at 1440 and 390 px on a throwaway home with a real `rove --web`; the ssh computer is a stand-in that runs the commands in another folder. It also opens a 1.6 GB sound and checks that the bridge stays small. Playwright's WebKit on Linux cannot seek in that file: it asks for it without a range, and Bun sends a streamed answer without its length. The walk only plays it from the start there. `--engine webkit` and `--only session|bot|files|docs|group|ssh|heavy` run a part, `--out <dir>` picks where pictures go. A phone here is an emulated one, not iOS Safari. Not a `pre-pr` gate.
 
+`bun run build` in `packages/rove-web`, then `bun --filter rove-harness e2e:markdown-media` opens a Markdown file with a picture, a recording and a sound beside it, at 1440 and 390 px.
+
 ## Same place after a reload
 
 `bun run build` in `packages/rove-web`, then `bun --filter rove-harness e2e:browser-place` checks that the side panel comes back where it was after a reload: proxied local pages, files and the Files list. It uses a throwaway home, a real `rove --web` and its real local proxy, at 1600 and 390 px and once without a service worker. `ROVE_BROWSER_PLACE_ONLY=desktop|phone|desktop-nosw` runs one of the three; `ROVE_BROWSER_PLACE_SHOTS=<dir>` saves screenshots. Not a `pre-pr` gate, for the same reasons as `e2e:away`.

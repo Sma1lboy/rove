@@ -1,8 +1,11 @@
+import { parseFileQuery } from "@sma1lboy/rove-core/lib/pure/files/file-query.ts"
 import { type ReactNode, Suspense, lazy } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { mediaKind } from "../artifacts/artifact.ts"
-import { fileHome } from "../browser/file-home.ts"
+import { fileHome, fileReader } from "../browser/file-home.ts"
+import { pathFromFile } from "../docs/doc-links.tsx"
 import { requireChunk } from "../lib/chunk-load.ts"
+import { rowsAround } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { MEDIA_BOX_AUDIO, MEDIA_BOX_CHAT, MEDIA_CHAT } from "../ui/media.ts"
 import { mentionOf } from "./mentions.tsx"
@@ -73,3 +76,26 @@ export function renderLocalFile(
   const read = localImageRead(path, tasks, scope.taskId)
   return read && <ImageRef model={scope.model} path={path} read={read} inline fallback={fallback} />
 }
+
+export const fileMedia =
+  (model: AppModel, taskId: string, file: string, reloadAt: string) =>
+  (href: string, fallback: ReactNode): ReactNode | null => {
+    const hit = mentionOf(href)
+    const path = hit?.kind === "path" ? pathFromFile(file, parseFileQuery(hit.id).text) : null
+    if (!path) return null
+    const source = fileReader(taskId, path, rowsAround(model, taskId))
+    const media = mediaKind(path)
+    if (media)
+      return (
+        <ChatMedia
+          key={`${source.taskId}\0${source.path}`}
+          client={model.client}
+          source={source}
+          kind={media}
+          fallback={fallback}
+        />
+      )
+    if (!IMAGE_FILE.test(path)) return null
+    const read: ImageRead = { op: "file.read", args: source }
+    return <ImageRef model={model} path={path} read={read} large inline fallback={fallback} reloadAt={reloadAt} />
+  }
