@@ -148,9 +148,11 @@ async function runReviewSend(deps: FilesDeps, sending: Set<string>, args: Args, 
   if (unsent.length === 0) return { sent: 0, delivered: true }
   sending.add(id)
   try {
-    const worktree = await taskWorktree<TaskWorktreeShape>(api, id)
-      .then((r) => r.worktree)
-      .catch(() => undefined)
+    const worktree = api.machineOf?.(id)
+      ? undefined
+      : await taskWorktree<TaskWorktreeShape>(api, id)
+          .then((r) => r.worktree)
+          .catch(() => undefined)
     const prompt = formatDiffComments(unsent, worktree)
     const res = await api.verb<{
       delivered?: boolean

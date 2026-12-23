@@ -38,20 +38,20 @@ describe("parseShortstat", () => {
 })
 
 describe("readBranchSignals", () => {
-  it("reports ahead count + committed diffstat vs the local main base", () => {
+  it("reports ahead count + committed diffstat vs the local main base", async () => {
     const repo = makeRepo()
-    const signals = readBranchSignals(repo)
+    const signals = await readBranchSignals(repo)
     expect(signals.baseRef).toBe("main")
     expect(signals.ahead).toBe(1)
     expect(signals.diff).toEqual({ files: 2, insertions: 2, deletions: 0 })
   })
 
-  it("yields nulls (never throws) outside a git repo or with no base", () => {
+  it("yields nulls (never throws) outside a git repo or with no base", async () => {
     const dir = mkdtempSync(join(tmpdir(), "rove-branch-signals-plain-"))
     cleanups.push(dir)
-    expect(readBranchSignals(dir)).toEqual({ baseRef: null, ahead: null, behind: null, diff: null })
-    expect(readBranchSignals("")).toEqual({ baseRef: null, ahead: null, behind: null, diff: null })
-    expect(resolveBaseRef(dir)).toBeNull()
+    expect(await readBranchSignals(dir)).toEqual({ baseRef: null, ahead: null, behind: null, diff: null })
+    expect(await readBranchSignals("")).toEqual({ baseRef: null, ahead: null, behind: null, diff: null })
+    expect(await resolveBaseRef(dir)).toBeNull()
   })
 })
 
@@ -78,16 +78,16 @@ describe("a ladder hit that shares no history with the branch", () => {
     return { repo, worktree }
   }
 
-  it("skips it and measures against the base checkout's real branch", () => {
+  it("skips it and measures against the base checkout's real branch", async () => {
     const { worktree } = makeOrphanMainRepo()
-    const signals = readBranchSignals(worktree)
+    const signals = await readBranchSignals(worktree)
     expect(signals.baseRef).toBe("develop")
     expect(signals.ahead).toBe(1)
     expect(signals.behind).toBe(0)
     expect(signals.diff).toEqual({ files: 1, insertions: 1, deletions: 0 })
   })
 
-  it("finds a default branch the ladder never names (`trunk`, no remote)", () => {
+  it("finds a default branch the ladder never names (`trunk`, no remote)", async () => {
     const repo = mkdtempSync(join(tmpdir(), "rove-branch-signals-trunk-"))
     cleanups.push(repo)
     git(repo, "init", "-q", "-b", "trunk")
@@ -100,7 +100,7 @@ describe("a ladder hit that shares no history with the branch", () => {
     writeFileSync(join(worktree, "t.txt"), "t\n")
     git(worktree, "add", "-A")
     git(worktree, "commit", "-q", "-m", "task work")
-    const signals = readBranchSignals(worktree)
+    const signals = await readBranchSignals(worktree)
     expect(signals.baseRef).toBe("trunk")
     expect(signals.ahead).toBe(1)
   })
@@ -125,28 +125,28 @@ describe("readBranchSignals with a recorded baseRef", () => {
     return repo
   }
 
-  it("measures against the recorded fork point instead of the guess", () => {
+  it("measures against the recorded fork point instead of the guess", async () => {
     const repo = makeForkedRepo()
-    const signals = readBranchSignals(repo, "release/2.x")
+    const signals = await readBranchSignals(repo, "release/2.x")
     expect(signals.baseRef).toBe("release/2.x")
     expect(signals.ahead).toBe(1)
     expect(signals.diff).toEqual({ files: 1, insertions: 1, deletions: 0 })
-    const guessed = readBranchSignals(repo)
+    const guessed = await readBranchSignals(repo)
     expect(guessed.baseRef).toBe("main")
     expect(guessed.ahead).toBe(2)
   })
 
-  it("counts both sides when the base moved on", () => {
+  it("counts both sides when the base moved on", async () => {
     const repo = makeForkedRepo()
     git(repo, "checkout", "-q", "main")
     for (const n of [1, 2, 3]) git(repo, "commit", "-q", "--allow-empty", "-m", `base ${n}`)
     git(repo, "checkout", "-q", "rove/task")
-    expect(readBranchSignals(repo)).toMatchObject({ baseRef: "main", ahead: 2, behind: 3 })
+    expect(await readBranchSignals(repo)).toMatchObject({ baseRef: "main", ahead: 2, behind: 3 })
   })
 
-  it("falls back to the guess when the recorded ref no longer resolves", () => {
+  it("falls back to the guess when the recorded ref no longer resolves", async () => {
     const repo = makeForkedRepo()
-    const signals = readBranchSignals(repo, "deleted-branch")
+    const signals = await readBranchSignals(repo, "deleted-branch")
     expect(signals.baseRef).toBe("main")
     expect(signals.ahead).toBe(2)
   })

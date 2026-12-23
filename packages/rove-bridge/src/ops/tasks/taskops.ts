@@ -1,6 +1,7 @@
 import { existsSync, realpathSync, statSync } from "node:fs"
 import { homedir } from "node:os"
 import { dirname, extname, join, sep } from "node:path"
+import { execHostForWorktreePath } from "@sma1lboy/rove-core/exec/resolve.ts"
 import {
   type CIFailingCheck,
   type CIFailingChecksRead,
@@ -199,6 +200,8 @@ async function confinedPath(deps: TaskOpsDeps, a: Args, api: BridgeApi): Promise
   const got = await api.verb<{ task: { worktreePath?: string | null } }>("get-task", [flag("task-id", taskId(a))])
   const worktree = got.task.worktreePath
   if (!worktree) throw new BridgeError("NO_WORKTREE", "this task has no worktree yet")
+  if (execHostForWorktreePath(worktree).isRemote)
+    throw new BridgeError("MACHINE_UNSUPPORTED", "that file is on another machine")
   const root = deps.canonical(worktree)
   const abs = deps.canonical(join(worktree, rel))
   if (!root || !abs) throw new BridgeError("NOT_FOUND", `${rel} does not exist`)

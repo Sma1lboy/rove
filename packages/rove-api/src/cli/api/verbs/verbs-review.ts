@@ -17,7 +17,7 @@ import {
   type SerializedTask,
 } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { daemonOf } from "../handlers/handler-helpers.ts"
-import { refuseFilesOutside } from "../runtime/file-limit.ts"
+import { type ResolvedFiles, refuseFilesOutside } from "../runtime/file-limit.ts"
 import { F } from "./flags.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "./types.ts"
 
@@ -39,14 +39,11 @@ async function readWorktree<T>(
   ctx: VerbContext,
   verb: string,
   pass: readonly string[],
-  here: (wt: Worktree) => T | Promise<T>,
+  here: (wt: Worktree, resolved: ResolvedFiles) => T | Promise<T>,
 ): Promise<T> {
   const wt = await taskWorktree(ctx)
   const there = linkedWorktree(wt.path)
-  if (!there) {
-    await refuseFilesOutside(ctx, wt.path)
-    return here(wt)
-  }
+  if (!there) return here(wt, await refuseFilesOutside(ctx, wt.path))
   const given = pass.flatMap((name) => {
     const value = ctx.args.str(name)
     return value === undefined ? [] : [[name, value] as const]
@@ -104,7 +101,10 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
       },
     ],
     handler: (ctx) =>
-      readWorktree(ctx, "worktree-file", ["path"], (wt) => readPreviewFile(wt.path, ctx.args.require("path"))),
+      readWorktree(ctx, "worktree-file", ["path"], (wt, resolved) => {
+        const path = ctx.args.require("path")
+        return readPreviewFile(wt.path, path, resolved.get(path))
+      }),
   },
   {
     name: "worktree-file-part",
@@ -133,9 +133,10 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
     handler: (ctx) => {
       const offset = ctx.args.nonNegativeInt("offset")
       const length = ctx.args.int("length")
-      return readWorktree(ctx, "worktree-file-part", ["path", "offset", "length"], (wt) =>
-        readFilePart(wt.path, ctx.args.require("path"), offset, length),
-      )
+      return readWorktree(ctx, "worktree-file-part", ["path", "offset", "length"], (wt, resolved) => {
+        const path = ctx.args.require("path")
+        return readFilePart(wt.path, path, offset, length, resolved.get(path))
+      })
     },
   },
   {

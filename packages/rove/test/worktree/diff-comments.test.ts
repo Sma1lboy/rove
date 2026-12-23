@@ -388,6 +388,12 @@ describe("stale paths in the sent prompt", () => {
     expect(formatDiffComments([note], root)).not.toContain("no longer in the branch")
   })
 
+  test("finds a note on a file outside the worktree by its own path", () => {
+    const filePath = join(root, "elsewhere.md")
+    writeFileSync(filePath, "x\n")
+    expect(formatDiffComments([{ ...note, filePath }], join(root, "wt"))).not.toContain("no longer in the branch")
+  })
+
   test("with no worktree to check against, marks nothing", () => {
     expect(formatDiffComments([note])).not.toContain("no longer in the branch")
   })

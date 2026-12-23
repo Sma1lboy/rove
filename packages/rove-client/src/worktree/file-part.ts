@@ -1,7 +1,9 @@
 import { open, stat } from "node:fs/promises"
 import { extname } from "node:path"
 import { PREVIEW_MIME, type PreviewFile } from "@sma1lboy/rove-client/worktree/file-read.ts"
+import { execHostForWorktreePath } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
+import { readPartOver } from "@sma1lboy/rove-core/worktree/file-on.ts"
 import { filePath } from "@sma1lboy/rove-core/worktree/folder.ts"
 
 export const FILE_PART_MAX_BYTES = 2 * 1024 * 1024
@@ -42,9 +44,18 @@ export async function readFilePart(
   path: string,
   offset = 0,
   length = FILE_PART_MAX_BYTES,
+  resolved?: string | null,
 ): Promise<FilePart> {
   if (path === "" || path.includes("\0")) throw new ApiError("path is empty or not a path", "BAD_ARGS")
-  const real = filePath(worktreePath, path)
+  if (resolved === null) throw new ApiError(`${path} does not exist`, "NOT_FOUND")
+  const real = resolved ?? filePath(worktreePath, path)
+  const mime = PART_MIME[extname(path).slice(1).toLowerCase()] ?? "application/octet-stream"
+  const exec = execHostForWorktreePath(worktreePath)
+  if (exec.isRemote) {
+    const range = { offset, length: Math.max(0, Math.min(length, FILE_PART_MAX_BYTES)) }
+    const { size, version, bytes } = await readPartOver(exec, real, path, range)
+    return { path, mime, size, offset, version, base64: bytes.toString("base64") }
+  }
   const found = await stat(real).catch((err: NodeJS.ErrnoException) => {
     if (err.code === "EACCES" || err.code === "EPERM") throw new ApiError(`${path} cannot be read`, "NOT_READABLE")
     throw new ApiError(`${path} does not exist`, "NOT_FOUND")
@@ -65,7 +76,7 @@ export async function readFilePart(
     }
     return {
       path,
-      mime: PART_MIME[extname(real).slice(1).toLowerCase()] ?? "application/octet-stream",
+      mime,
       size,
       offset,
       version: `${Math.round(mtimeMs)}-${size}`,

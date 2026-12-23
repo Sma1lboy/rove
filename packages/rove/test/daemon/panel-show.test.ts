@@ -229,6 +229,24 @@ describe("panel.show", () => {
     await dispatch("panel.show", { taskId: "t1", view: "diff" }, ctx)
   })
 
+  it("a file of an ssh session is not reloaded for a change at the same path on this computer", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "rove-panel-"))
+    onTestFinished(() => rmSync(dir, { recursive: true, force: true }))
+    const repos: Record<string, string> = { far: "ssh://dev@far.test/srv", near: "/repo" }
+    const { ctx, rec } = fakeCtx({
+      getTask: (id: string) => (repos[id] ? { ...TASK, id, repo: repos[id], worktreePath: dir } : undefined),
+    })
+    writeFileSync(join(dir, "report.html"), "<p>one</p>")
+    for (const taskId of ["far", "near"])
+      await dispatch("panel.show", { taskId, view: "files", path: "report.html" }, ctx)
+    const reloads = () =>
+      rec.published.map((e) => e.payload as { taskId: string; reload?: true }).filter((shown) => shown.reload)
+    writeFileSync(join(dir, "report.html"), "<p>two</p>")
+    await vi.waitFor(() => expect(reloads().length).toBeGreaterThan(0), { timeout: 3000 })
+    expect(new Set(reloads().map((shown) => shown.taskId))).toEqual(new Set(["near"]))
+    await dispatch("panel.show", { taskId: "near", view: "diff" }, ctx)
+  })
+
   it("an unknown task is an error", async () => {
     const { ctx } = harness()
     await expect(dispatch("panel.show", { taskId: "nope", view: "diff" }, ctx)).rejects.toThrow(/task not found/)
