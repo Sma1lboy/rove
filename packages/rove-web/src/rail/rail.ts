@@ -49,7 +49,6 @@ export type NavRow =
       readonly level?: number
       readonly fold?: RowFold
       readonly attempt?: string
-      readonly orphan?: true
     })
   | (Remote & {
       readonly id: string
@@ -447,20 +446,7 @@ function peekRows(body: readonly NavRow[], keep: (row: TaskNavRow) => boolean): 
     for (let j = i + 1; j < body.length && bodyDepth(body[j] as NavRow) > row.depth; j++)
       if (kept.has(body[j] as NavRow)) return void kept.add(row)
   })
-  const stack: number[] = []
-  const out: NavRow[] = []
-  for (const row of body) {
-    if (!kept.has(row) || row.kind === "project" || row.kind === "state") continue
-    while (stack.length > 0 && (stack.at(-1) ?? 0) >= row.depth) stack.pop()
-    const depth = stack.length + 1
-    stack.push(row.depth)
-    if (depth === row.depth) out.push(row)
-    else if (row.kind === "task") {
-      const { level: _level, ...rest } = row
-      out.push({ ...rest, depth, orphan: true })
-    } else out.push({ ...row, depth })
-  }
-  return out
+  return body.filter((row) => kept.has(row))
 }
 
 export function foldProjects(

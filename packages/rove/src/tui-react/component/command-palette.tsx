@@ -124,8 +124,6 @@ export function CommandPalette({
     if (row.kind === "command") {
       if (!row.action.run()) dialog.replace(() => <text fg={theme.warning}>{t("help.unavailable")}</text>)
     } else {
-      const task = row.kind === "task" ? search?.tasks.find((candidate) => candidate.id === row.taskId) : undefined
-      if (task?.archived) void search?.orchestrator.archiveTask(task.id, false)
       search?.openTask(row.taskId, row.kind === "said" ? row.tabId : undefined)
     }
   }

@@ -6,8 +6,16 @@ export function attachmentLabel(path: string, index: number): string {
   return IMAGE_EXTENSION_REGEX.test(path) ? `images[${index}]` : `files[${index}]`
 }
 
+const ATTACHMENT_LINE = /^(?:images|pdf|files)\[\d+\]: ((?:\/|[A-Za-z]:[\\/]).*)$/gm
+
 export function withoutAttachmentLines(body: string): string {
-  return body.replace(/^(?:images|pdf|files)\[\d+\]: (?:\/|[A-Za-z]:[\\/]).*$/gm, "")
+  return body.replace(ATTACHMENT_LINE, "")
+}
+
+export function attachmentNames(body: string): string[] {
+  return [...body.matchAll(ATTACHMENT_LINE)].map(([, path = ""]) =>
+    path.replace(/^.*[\\/]/, "").replace(/^attach-\d{8}-[0-9a-f]{8}-/, ""),
+  )
 }
 
 export function nextPlaceholderIndex(body: string): number {
