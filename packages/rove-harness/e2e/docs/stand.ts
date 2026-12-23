@@ -150,7 +150,7 @@ export async function walk(steps: readonly Step[], { prepare, after }: Around = 
   try {
     const roveDir = join(REPO, "packages/rove")
     const version = JSON.parse(await readFile(join(roveDir, "package.json"), "utf8")).version as string
-    home = await seedHome("full", root, roveDir, version)
+    home = await seedHome("full", root, roveDir, version, undefined, `node ${join(REPO, "packages/rove-harness/e2e/away/claude.mjs")}`)
     const tasks = (api(home, ["list"]) as { tasks: { id: string; title: string }[] }).tasks
     const idOf = (title: string) => tasks.find((t) => t.title === title)?.id as string
     const [A, B] = [idOf(READER), idOf(WRITER)]

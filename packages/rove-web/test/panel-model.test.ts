@@ -40,7 +40,7 @@ describe("opening columns", () => {
   })
 
   test("a file opened at a line forgets the line when it is opened again without one", () => {
-    const at = showFile(newPanel(), "src/a.ts", undefined, 12)
+    const at = showFile(newPanel(), "src/a.ts", undefined, { line: 12 })
     expect(browser(at).tabs[0]?.jump?.line).toBe(12)
     expect(browser(showFile(at, "src/a.ts")).tabs[0]?.jump).toBeUndefined()
   })

@@ -10,7 +10,9 @@ Press `ctrl+a` `g` (**PROPOSED**; `cmd+p` in Rove Desktop on macOS) or the butto
 |---|---|
 | nothing | Files you opened last, then files the session changed |
 | `retry` or `chrg retry` | Files whose name or path matches; letters may be skipped, and a match in the name comes first. Files that Git ignores, such as `.env`, come after the others |
-| `src/db.ts:42` | Opens the file at line 42 |
+| `src/db.ts:42` or `src/db.ts:42:7` | Opens the file at line 42, with the word at column 7 marked |
+| a path copied from somewhere else | `src/db.ts(42,7)`, a path in quotes or backticks, `a/src/db.ts` from a diff and `file://…` work as pasted |
+| `rerty` | With one letter wrong, missing, extra or swapped, a word of four letters or more still finds the file when nothing matches as typed |
 | `~/`, `/` or `../` | Lists that folder; `enter` or `tab` goes into a folder |
 
 Ignored files inside `node_modules`, tool caches such as `.next` or `.cache`, and other worktrees are left out, and at most 50,000 ignored files are looked at.
@@ -23,20 +25,23 @@ An open file follows the one on disk: when an agent changes it, the preview show
 
 A new file over 8 MB is listed without a line count, and text over 64 MB is not shown as source.
 
+Select code and press **Quote** to put it in the message box with the file's path and line numbers.
+
 Opening a file at a line shows its source. Open it again without a line and you are back in the preview.
 
 ## Search text
 
-Type in the box, or press `ctrl+a` `shift+f` (**PROPOSED**; `cmd+shift+f` in Rove Desktop on macOS). Results are grouped by file and appear while the search runs. Click one to open the file at that line, or use `↑`, `↓` and `enter`. `esc` clears the search.
+Type in the box, or press `ctrl+a` `shift+f` (**PROPOSED**; `cmd+shift+f` in Rove Desktop on macOS). Results are grouped by file and appear while the search runs. Click one to open the file with the matched words marked, or use `↑`, `↓` and `enter`. `esc` clears the search.
 
 - **Match case**, **Whole word** and **Regex** (Perl style, or POSIX extended when your Git was built without it) sit under the box.
 - **This session** picks another folder to search, inside or outside the session.
 - Files that Git ignores are left out. So are files over 128 MB; the line under the box says how many. The file search in the terminal leaves them out without saying so.
 - **Stop** keeps what was found so far. Typing on, clearing the box or leaving the view ends the search on the computer too.
+- While the list is open it follows the files: it searches again a few seconds after they change (30 seconds on another computer), less often when a search is slow. A search you stopped stays as it is.
 
 A search lists at most 2,000 matching lines, 100 per file, and ends after 30 seconds. Two searches run at once; a third waits.
 
-For a session on another computer, the search runs there and its results arrive together at the end. **Stop** ends the search over there and drops them; a computer with an older Rove searches on until it finishes or its 30 seconds are up.
+For a session on another computer, the search runs there and results appear as they are found. If the connection drops, what was found stays, marked as not finished, with **Search again**. A computer with an older Rove sends its results together at the end and searches on after **Stop** until it finishes or its 30 seconds are up.
 
 ## Edit a file
 

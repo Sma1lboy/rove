@@ -41,6 +41,8 @@ export function PreviewHost(props: {
   const reloadAt = `${props.reloadAt ?? ""}|${useStore(savedFiles).get(key) ?? ""}|${changes}`
   const readable = kind !== null && kind !== "image" && kind !== "pdf" && !media
   const { jump } = view
+  const left = place?.key === key ? place.jump : undefined
+  const resumed = left && (left.line === jump?.line ? { ...left, ...jump, at: left.at } : left)
   const opened = view.file === true && !jump
   useEffect(() => {
     if (opened) leaveLine(key)
@@ -87,7 +89,8 @@ export function PreviewHost(props: {
           path={view.path}
           shown={props.active}
           quoteTo={props.notesTo?.taskId ?? view.taskId}
-          jump={jumpWaits(jump) || place?.key !== key ? jump : place.jump}
+          jump={jumpWaits(jump) ? jump : resumed}
+          mark={jump}
           modes={modes}
         />
       ) : (

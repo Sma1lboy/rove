@@ -68,10 +68,10 @@ printf 'export const VERSION = "1.0.0"\\n' > src/version.ts && git add -A && git
   )
 }
 
-export async function seedHome(name: HomeName, root: string, roveDir: string, version: string, theme?: string): Promise<Home> {
+export async function seedHome(name: HomeName, root: string, roveDir: string, version: string, theme?: string, login = SHELL): Promise<Home> {
   const h: Home = { name, root, home: join(root, "home"), env: homeEnv(root), roveDir }
   try {
-    await seed(h, version, theme)
+    await seed(h, version, login, theme)
   } catch (err) {
     stopHome(h)
     throw err
@@ -89,7 +89,7 @@ export async function worktree(h: Home, taskId: string): Promise<string> {
   }
 }
 
-async function seed(h: Home, version: string, theme?: string): Promise<void> {
+async function seed(h: Home, version: string, loginCommand: string, theme?: string): Promise<void> {
   const { name, root, env } = h
   await mkdir(join(h.home, ".runtime"), { recursive: true })
   await chmod(join(h.home, ".runtime"), 0o700)
@@ -117,7 +117,7 @@ async function seed(h: Home, version: string, theme?: string): Promise<void> {
   await seedRepo(root, web$, env)
   const add = (repo: string, title: string, name: string, more: string[] = ["--no-parent"], command = SHELL) =>
     api(h, ["add", "--repo", repo, ...more, "--title", title, "--worktree-name", name, "--command", command, "--start"]) as { taskId: string }
-  const login = add(api$, "Fix login redirect loop", "heron")
+  const login = add(api$, "Fix login redirect loop", "heron", undefined, loginCommand)
   const limit = add(api$, "Add rate limiting to /auth", "otter")
   const dark = add(web$, "Dark mode for settings page", "lynx")
   const react = add(web$, "Upgrade React to 19", "ibis", undefined, "helper")

@@ -123,7 +123,7 @@ export function createSearchOps(
       ({ files }) => files,
       (): readonly string[] => [],
     )
-    const { hits, total } = await listed
+    const { hits, total, files } = await listed
     const room = FIND_LIMIT - hits.length
     if (room <= 0) return { hits, total }
     const query = optText(args, "query", FIND_QUERY_MAX) ?? ""
@@ -132,6 +132,11 @@ export function createSearchOps(
     if (!ignored) return { hits, total, more: true }
     const shown = new Set(hits.map((hit) => hit.path))
     const extra = rankFiles(ignored, query, { recent: recentPaths(args), limit: FIND_LIMIT })
+    if (hits.length === 0 && extra.length === 0 && query)
+      return {
+        hits: rankFiles([...files, ...ignored], query, { recent: recentPaths(args), limit: FIND_LIMIT, loose: true }),
+        total: total + ignored.length,
+      }
     return {
       hits: [...hits, ...extra.filter((hit) => !shown.has(hit.path)).slice(0, room)],
       total: total + ignored.length,
@@ -155,9 +160,9 @@ export function createSearchOps(
       check.list.catch(() => {})
       checks.set(id, check)
     }
-    if (hits.length > 0 || !check) return { hits, total: files.length }
+    if (hits.length > 0 || !check) return { hits, total: files.length, files }
     const fresh = (await check.list).files
-    return { hits: rank(fresh), total: fresh.length }
+    return { hits: rank(fresh), total: fresh.length, files: fresh }
   }
 
   async function browse(args: Args, api: BridgeApi) {
@@ -200,6 +205,7 @@ export function createSearchOps(
         undefined,
         undefined,
         signal,
+        (batch) => send(batch as readonly SearchFile[]),
       )
       send(files)
       const { matches, fileCount, ...cut } = end

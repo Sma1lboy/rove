@@ -19,6 +19,7 @@ export type {
   ListedHistory,
   RestoredText,
 } from "@sma1lboy/rove-daemon/daemon/contracts/doc-contracts.ts"
+export type Pasted = { readonly pasted: true } | { readonly pasted: false; readonly reason: "no-agent" | "not-ready" }
 export type { WidgetRow, WidgetsPayload } from "../widgets/row.ts"
 
 export const BRIDGE_PROTOCOL_VERSION = 1

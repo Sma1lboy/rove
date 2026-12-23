@@ -1,3 +1,4 @@
+import { callerOf } from "@sma1lboy/rove-daemon/daemon/runtime/client-connection.ts"
 import { ClientWriter } from "@sma1lboy/rove-daemon/daemon/runtime/client-writer.ts"
 import { describe, expect, it } from "vitest"
 
@@ -179,5 +180,29 @@ describe("ClientWriter backpressure", () => {
     expect(() => writer.write("a\n", null)).not.toThrow()
     expect(writer.isPaused).toBe(false)
     expect(writer.pendingCount).toBe(0)
+  })
+})
+
+describe("hits sent while a verb runs", () => {
+  it("wait for a slow reader, and are let go when it hangs up", async () => {
+    const sock = new FakeSocket()
+    const gone = new AbortController()
+    const { progress } = callerOf({ writer: new ClientWriter(sock), gone }, {})
+    const sent: string[] = []
+    const send = (batch: string) => progress(batch).then(() => sent.push(batch))
+    await send("one")
+    sock.accept = false
+    const two = send("two")
+    await Promise.resolve()
+    expect(sent).toEqual(["one"])
+    sock.accept = true
+    sock.emitDrain()
+    await two
+    sock.accept = false
+    const three = send("three")
+    gone.abort()
+    await three
+    expect(sent).toEqual(["one", "two", "three"])
+    expect(sock.writes).toHaveLength(3)
   })
 })

@@ -16,7 +16,7 @@ const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd 
 
 async function run(query: string, opts: Partial<SearchOptions> = {}, root = repo) {
   const batches: (readonly SearchFile[])[] = []
-  const end = await searchText(root, { query, ...opts }, (batch) => batches.push(batch))
+  const end = await searchText(root, { query, ...opts }, (batch) => void batches.push(batch))
   const files = new Map<string, SearchFile["hits"][number][]>()
   for (const file of batches.flat()) files.set(file.path, [...(files.get(file.path) ?? []), ...file.hits])
   return { end, batches, files, paths: [...files.keys()] }

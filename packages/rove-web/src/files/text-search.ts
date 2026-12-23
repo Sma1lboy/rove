@@ -1,3 +1,4 @@
+import { displayWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
 import {
   type SearchEnd,
   type SearchFile,
@@ -11,6 +12,8 @@ import { createStore, useStore } from "../store.ts"
 
 const TYPING_MS = 200
 const FRESH_MS = 10_000
+const REST = 20
+const REST_AFTER_CHANGE = 5
 
 export interface Asked {
   readonly query: string
@@ -27,6 +30,7 @@ export interface TextSearch extends Asked {
   readonly end: SearchEnd | null
   readonly error: string | null
   readonly at: number
+  readonly took: number
   readonly closed: ReadonlySet<string>
   readonly cursor: number
 }
@@ -43,6 +47,7 @@ const FRESH: TextSearch = {
   end: null,
   error: null,
   at: 0,
+  took: 0,
   closed: new Set(),
   cursor: 0,
 }
@@ -70,36 +75,51 @@ function failure(err: unknown): string {
   return requestErrorText(err)
 }
 
-function start(client: BridgeClient, taskId: string, wait: number, again = false): void {
+function start(client: BridgeClient, taskId: string, wait: number, again = false, quiet = false): void {
   halt(client, taskId)
   const { query, matchCase, wholeWord, regex, dir } = textSearch(taskId)
   const token = crypto.randomUUID()
   const mine = () => live.get(taskId)?.token === token
   let fresh = true
+  let held: readonly SearchFile[] = []
+  let asked = 0
   const show = (batch: readonly SearchFile[]) => {
+    if (quiet) {
+      held = mergeSearchFiles(held, batch)
+      return
+    }
     const files = fresh ? batch : mergeSearchFiles(textSearch(taskId).files, batch)
     editSearch(taskId, { files, stale: false, ...(fresh && !again ? { closed: new Set(), cursor: 0 } : {}) })
     fresh = false
   }
   const ask = () => {
+    asked = Date.now()
     const args = { taskId, search: token, query, matchCase, wholeWord, regex, ...(dir ? { dir } : {}) }
     client
       .request<SearchEnd>("files.search", args, (line) => mine() && show(JSON.parse(line) as SearchFile[]))
       .then(
         (end) => {
           if (!mine()) return
-          if (fresh) show([])
           live.delete(taskId)
-          editSearch(taskId, { state: "done", end, at: Date.now() })
+          if (quiet) swapResults(taskId, held)
+          else if (fresh) show([])
+          const at = Date.now()
+          editSearch(taskId, { state: "done", end, error: null, at, took: at - asked })
         },
         (err) => {
           if (!mine()) return
           live.delete(taskId)
-          editSearch(taskId, { state: "failed", files: [], stale: false, error: failure(err) })
+          if (quiet) return editSearch(taskId, { at: Date.now() })
+          const error = failure(err)
+          if (fresh) return editSearch(taskId, { state: "failed", files: [], stale: false, error })
+          const { files } = textSearch(taskId)
+          const end = { matches: countHits(files), files: files.length }
+          editSearch(taskId, { state: "done", end, error, at: Date.now(), took: Date.now() - asked })
         },
       )
   }
-  editSearch(taskId, { state: "running", stale: textSearch(taskId).files.length > 0, end: null, error: null })
+  if (!quiet)
+    editSearch(taskId, { state: "running", stale: textSearch(taskId).files.length > 0, end: null, error: null })
   live.set(taskId, { token, timer: setTimeout(ask, wait) })
 }
 
@@ -131,13 +151,37 @@ export function retrySearch(client: BridgeClient, taskId: string): void {
   start(client, taskId, 0)
 }
 
+function apart(row: ResultRow, on: ResultRow): number {
+  if (row.file.path !== on.file.path || row.kind !== on.kind) return Number.POSITIVE_INFINITY
+  if (row.kind === "file" || on.kind === "file") return 0
+  const lines = Math.abs(row.hit.line - on.hit.line)
+  if (row.hit.text === on.hit.text) return lines
+  return lines === 0 ? Number.MAX_VALUE : Number.POSITIVE_INFINITY
+}
+
+function swapResults(taskId: string, files: readonly SearchFile[]): void {
+  const was = textSearch(taskId)
+  if (JSON.stringify(was.files) === JSON.stringify(files)) return
+  const on = resultRows(was.files, was.closed)[was.cursor]
+  const gaps = on ? resultRows(files, was.closed).map((row) => apart(row, on)) : []
+  const least = gaps.reduce((a, b) => Math.min(a, b), Number.POSITIVE_INFINITY)
+  const at = Number.isFinite(least) ? gaps.indexOf(least) : -1
+  editSearch(taskId, { files, cursor: at < 0 ? was.cursor : at })
+}
+
+export function refreshSearch(client: BridgeClient, taskId: string, changed: boolean): void {
+  const { state, end, at, took } = textSearch(taskId)
+  if (state !== "done" || end?.stopped || live.has(taskId)) return
+  if (Date.now() - at >= took * (changed ? REST_AFTER_CHANGE : REST)) start(client, taskId, 0, true, true)
+}
+
 export function resumeSearch(client: BridgeClient, taskId: string): () => void {
   const { state, at } = textSearch(taskId)
   if (state === "cut" || (state === "done" && Date.now() - at > FRESH_MS)) start(client, taskId, 0, true)
   return () => {
-    if (textSearch(taskId).state !== "running") return
+    const running = textSearch(taskId).state === "running"
     halt(client, taskId)
-    editSearch(taskId, { state: "cut" })
+    if (running) editSearch(taskId, { state: "cut" })
   }
 }
 
@@ -160,13 +204,16 @@ export function resultRows(files: readonly SearchFile[], closed: ReadonlySet<str
 
 const LEAD_CHARS = 24
 
-export function hitText({ text, ranges }: SearchHit): Pick<SearchHit, "text" | "ranges"> {
+export function hitText({ text, ranges }: SearchHit, room = LEAD_CHARS * 2): Pick<SearchHit, "text" | "ranges"> {
   const indent = text.length - text.trimStart().length
-  const first = ranges[0]?.[0] ?? 0
-  const from = first - indent > LEAD_CHARS * 2 ? first - LEAD_CHARS : Math.min(indent, first)
-  const lead = from > indent ? "…" : ""
+  const [first = 0, last = first] = ranges[0] ?? []
+  const spare = room - displayWidth(text.slice(first, last))
+  const before = Math.max(0, Math.min(LEAD_CHARS, Math.floor(spare / 3)))
+  const lead = displayWidth(text.slice(indent, first))
+  const from = lead > Math.min(LEAD_CHARS * 2, spare) ? first - before : Math.min(indent, first)
+  const dots = from > indent ? "…" : ""
   return {
-    text: lead + text.slice(from),
-    ranges: ranges.map(([a, b]) => [a - from + lead.length, b - from + lead.length] as const),
+    text: dots + text.slice(from),
+    ranges: ranges.map(([a, b]) => [a - from + dots.length, b - from + dots.length] as const),
   }
 }

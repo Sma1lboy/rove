@@ -8,9 +8,16 @@ export interface FileHome {
   readonly rel: string
 }
 
+const rootOf = (task: TaskRow): string => (task.workspace ?? task.repo).replace(/\/$/, "")
+
+export function fullPath(task: TaskRow | null | undefined, path: string): string {
+  const root = task ? rootOf(task) : ""
+  return path.startsWith("/") || !root.startsWith("/") ? path : `${root}/${path}`
+}
+
 export function fileHome(path: string, tasks: readonly TaskRow[], here?: string): FileHome | null {
   const under = (task: TaskRow) => {
-    const root = (task.workspace ?? task.repo).replace(/\/$/, "")
+    const root = rootOf(task)
     return path.startsWith(`${root}/`) ? path.slice(root.length + 1) : null
   }
   const current = tasks.find((task) => task.id === here)

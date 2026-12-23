@@ -301,11 +301,11 @@ export function openDiff(view: Preview, auto?: true): void {
   if (isNarrow()) narrowTo(view.taskId, "diff")
 }
 
-export function openFile(taskId: string, path: string, line?: number): void {
+export function openFile(taskId: string, path: string, place?: Parameters<typeof showFile>[3]): void {
   rememberFile(taskId, path)
   clearPanelDismissed(taskId, "files")
   clearPanelDismissed(taskId, "browser")
-  editPanel(taskId, (panel) => showFile(withRestoredBrowser(taskId, panel), path, undefined, line))
+  editPanel(taskId, (panel) => showFile(withRestoredBrowser(taskId, panel), path, undefined, place))
   panelOpen.set(true)
   if (isNarrow()) narrowTo(taskId, "browser")
 }

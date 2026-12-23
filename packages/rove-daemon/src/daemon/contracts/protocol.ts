@@ -301,6 +301,7 @@ export type DaemonEventName =
   | ChannelName
   | "daemon.stopping"
   | "task.delta"
+  | "api.progress"
   | `pty.${"data" | "exit" | "size" | "programStatus"}`
 
 export interface DaemonError {

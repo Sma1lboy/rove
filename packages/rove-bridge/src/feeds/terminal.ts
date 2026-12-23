@@ -11,7 +11,8 @@ import type {
 } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
 import { tracePerf } from "../ops/session/swr-cache.ts"
-import { BridgeError, pushEvent } from "../transport/protocol.ts"
+import { BridgeError, type Pasted, pushEvent } from "../transport/protocol.ts"
+import type { PaneReader } from "./agent-pane.ts"
 import { TermFlow } from "./terminal-flow.ts"
 
 export interface PtyHostClient {
@@ -161,17 +162,19 @@ export class TerminalForwarder {
   async paste(
     stream: string,
     text: string,
-    agentIn: (pid: number, command: readonly string[]) => Promise<boolean>,
-  ): Promise<boolean> {
+    readerOf: (pid: number, command: readonly string[]) => Promise<PaneReader>,
+  ): Promise<Pasted> {
     const data = encodePaste(text.replaceAll("\x1b", "").replace(/\r?\n/g, "\r"), true)
     return withDeliveryLock(stream, async () => {
       const { sessions } = await this.pty.request<{ sessions: readonly PtySessionInfo[] }>("pty.list")
       const session = sessions.find((row) => row.key === stream)
-      if (!session?.alive || !session.pid || !(await agentIn(session.pid, session.command))) return false
+      const reader = session?.alive && session.pid ? await readerOf(session.pid, session.command) : "none"
+      if (reader !== "agent") return { pasted: false, reason: reader === "none" ? "no-agent" : "not-ready" }
       const peek = await this.pty.request<PtyPeekResult>("pty.peek", { key: stream, preamble: true })
-      if (!peek.alive || !bracketedPasteActive(Buffer.from(peek.data, "base64").toString("latin1"))) return false
+      if (!peek.alive || !bracketedPasteActive(Buffer.from(peek.data, "base64").toString("latin1")))
+        return { pasted: false, reason: "not-ready" }
       const reply = await this.pty.request<{ written?: boolean }>("pty.write", { key: stream, data })
-      return reply.written !== false
+      return reply.written === false ? { pasted: false, reason: "no-agent" } : { pasted: true }
     })
   }
 

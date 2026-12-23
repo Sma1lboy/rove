@@ -23,6 +23,7 @@ import { isDesktopUserAgent, sendFrame, viewingFields } from "./peer.ts"
 import {
   BRIDGE_PROTOCOL_VERSION,
   BridgeError,
+  type Pasted,
   type Request,
   optBool,
   optInt,
@@ -90,7 +91,7 @@ async function handleTermPaste(
   { ops }: BridgeDeps,
   terminalFor: (taskId: string) => Promise<TerminalForwarder>,
   a: Request["args"],
-): Promise<{ pasted: boolean }> {
+): Promise<Pasted> {
   const taskId = str(a, "taskId")
   const tabId = str(a, "tabId")
   const text = str(a, "text")
@@ -101,10 +102,9 @@ async function handleTermPaste(
   const tab = shown?.tabId ?? tabId
   const stream = leafId ? `${target}::${tab}::${leafId}` : `${target}::${tab}`
   const forwarder = await terminalFor(target)
-  const pasted = await forwarder.paste(stream, text, (pid, command) =>
-    ops.agentIn({ taskId: target, tabId: tab, leafId, pid, command }),
+  return forwarder.paste(stream, text, (pid, command) =>
+    ops.paneReader({ taskId: target, tabId: tab, leafId, pid, command }),
   )
-  return { pasted }
 }
 
 async function handleTermAttach(

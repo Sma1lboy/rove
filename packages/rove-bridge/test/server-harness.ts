@@ -56,7 +56,7 @@ export function fakeOps(): RoveOps {
     deleteTask: reject,
     landTask: reject,
     tabs: async () => [],
-    agentIn: async () => false,
+    paneReader: async () => "none",
     newTab: reject,
     closeTab: reject,
     reviveTab: reject,

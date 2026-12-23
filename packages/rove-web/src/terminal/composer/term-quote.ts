@@ -1,3 +1,4 @@
+import type { Pasted } from "rove-bridge/protocol"
 import { type BridgeClient, BridgeRequestError } from "../../bridge.ts"
 import { t } from "../../i18n/index.ts"
 import type { TermHandle } from "../term-contract.ts"
@@ -29,7 +30,9 @@ export async function pasteToAgent(client: BridgeClient, pane: Pane, text: strin
   let why = t(atMenu ? "quote.atMenu" : "quote.notReady")
   if (!atMenu)
     try {
-      if ((await client.request<{ pasted: boolean }>("term.paste", { ...pane, text })).pasted) return true
+      const reply = await client.request<Pasted>("term.paste", { ...pane, text })
+      if (reply.pasted) return true
+      if (reply.reason === "no-agent") why = t("quote.noAgent")
     } catch (err) {
       const old = err instanceof BridgeRequestError && err.code === "UNKNOWN_OP"
       why = old ? t("layout.composerOldBridge") : err instanceof Error ? err.message : String(err)

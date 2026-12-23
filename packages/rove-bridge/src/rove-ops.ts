@@ -26,7 +26,7 @@ import type { PublishedRepo } from "@sma1lboy/rove-daemon/daemon/contracts/land-
 import type { LandResult } from "@sma1lboy/rove-daemon/daemon/contracts/land-contracts.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { TaskStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
-import { agentReads, farAgentInPane } from "./feeds/agent-pane.ts"
+import { type PaneReader, farPaneReader, paneReader } from "./feeds/agent-pane.ts"
 import { readLocalTabsBatch } from "./feeds/batch-tabs.ts"
 import { farAsks } from "./feeds/far/asks.ts"
 import { linkedCheckouts, withCodeThere } from "./feeds/far/code.ts"
@@ -88,7 +88,7 @@ export interface RoveOps {
     }
   }>
   tabs(taskId: string): Promise<readonly TabRow[]>
-  agentIn(pane: AgentPane): Promise<boolean>
+  paneReader(pane: AgentPane): Promise<PaneReader>
   tabsBatch?(taskIds: readonly string[]): Promise<Readonly<Record<string, readonly TabRow[]>>>
   newTab(taskId: string, tab: NewTabRequest): Promise<{ tabId: string; taskId?: string }>
   closeTab(taskId: string, tabId: string): Promise<void>
@@ -392,12 +392,12 @@ export function createRoveOps(
       return tabRows(res.tabs ?? [], status?.tabs, res.task?.vendor)
     },
 
-    async agentIn({ taskId, tabId, leafId, pid, command }) {
-      if (api.machineOf?.(taskId) === undefined) return agentReads(pid, command)
+    async paneReader({ taskId, tabId, leafId, pid, command }) {
+      if (api.machineOf?.(taskId) === undefined) return paneReader(pid, command)
       const far = await api.verb<{ task?: { command?: string }; tabs?: readonly TaskTabRow[] }>("get-task", [
         flag("task-id", taskId),
       ])
-      return farAgentInPane(far.tabs ?? [], far.task?.command, tabId, leafId)
+      return farPaneReader(far.tabs ?? [], far.task?.command, tabId, leafId)
     },
 
     tabsBatch: (taskIds) => readTabsBatch(client, api, signals, taskIds),

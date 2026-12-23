@@ -30,7 +30,7 @@ import type {
 import { type MachineLoad, readMachineLoad } from "@sma1lboy/rove-daemon/machine-load.ts"
 import { taskRepos } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { recordSend } from "../client/dispatch-provenance.ts"
-import { farClient, invokeThere, requestWhileAlive } from "./ask-machine.ts"
+import { type AskOptions, farClient, invokeThere, requestWhileAlive } from "./ask-machine.ts"
 import { withinDeadline } from "./deadline.ts"
 import { discoverMachine, learnedFrom } from "./discover.ts"
 import { failure, machineFailure, offline, thrown } from "./failure.ts"
@@ -272,7 +272,7 @@ export async function forwardVerb(
   verb: string,
   params: ApiParams,
   socketPath?: string,
-  opts: { readonly once?: string; readonly signal?: AbortSignal } = {},
+  opts: AskOptions = {},
 ): Promise<ApiEnvelope> {
   if (
     verb === "land" &&
@@ -308,7 +308,7 @@ export async function forwardVerb(
       } as ApiParams)
       return published.ok ? await nameUnpushed(client, entry.alias, params["task-id"], published) : published
     }
-    const envelope = await invokeThere(client, entry.alias, verb, repo.params, opts.once)
+    const envelope = await invokeThere(client, entry.alias, verb, repo.params, opts)
     await recordHere(verb, params, envelope)
     if (verb === "publish" && envelope.ok) return await nameUnpushed(client, entry.alias, params["task-id"], envelope)
     return envelope

@@ -7,6 +7,10 @@ import type { TaskTabRow } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 const SHELLS = new Set("sh bash zsh fish dash ash ksh mksh tcsh csh nu elvish xonsh pwsh powershell cmd".split(" "))
 const HOSTS = new Set("ssh mosh su sudo doas tmux screen docker podman kubectl".split(" "))
 
+export type PaneReader = "agent" | "starting" | "none"
+
+const LAUNCHES = /^\S*sh(?:\.exe)?\s+(?:\S+\s+)*?-\w*c\s/
+
 export interface TtyRow extends ProcRow {
   readonly pgid: number
   readonly tpgid: number
@@ -24,9 +28,9 @@ function programNames(line: string): readonly string[] {
   return (SHELLS.has(program) ? [script] : [program, script]).filter(Boolean)
 }
 
-export function agentReadsTty(rows: readonly TtyRow[], pid: number, command: readonly string[]): boolean {
+export function readsTty(rows: readonly TtyRow[], pid: number, command: readonly string[]): PaneReader {
   const front = rows.find((row) => row.pid === pid)?.tpgid ?? 0
-  if (front <= 0) return false
+  if (front <= 0) return "none"
   const programs = rows.filter((row) => row.pgid === front && programNames(row.args).length > 0)
   if (
     foregroundEngineIn(
@@ -34,9 +38,12 @@ export function agentReadsTty(rows: readonly TtyRow[], pid: number, command: rea
       0,
     )
   )
-    return true
+    return "agent"
   const launched = new Set(command.join(" ").split(/[^\w.+-]+/))
-  return programs.some((row) => programNames(row.args).some((name) => launched.has(name)))
+  if (programs.some((row) => programNames(row.args).some((name) => launched.has(name)))) return "agent"
+  const opener = rows.find((row) => row.pid === pid)?.args ?? ""
+  const behind = rows.some((row) => row.ppid === pid && row.pgid !== front)
+  return front === pid && programs.length === 0 && !behind && LAUNCHES.test(opener) ? "starting" : "none"
 }
 
 export function parseTtyRows(text: string): TtyRow[] {
@@ -48,12 +55,12 @@ export function parseTtyRows(text: string): TtyRow[] {
   })
 }
 
-export async function agentReads(pid: number, command: readonly string[]): Promise<boolean> {
-  if (process.platform === "win32") return (await foregroundEngine(pid)) !== null
+export async function paneReader(pid: number, command: readonly string[]): Promise<PaneReader> {
+  if (process.platform === "win32") return (await foregroundEngine(pid)) ? "agent" : "none"
   const argv = ["ps", "-A", "-ww", "-o", "pid=,ppid=,pgid=,tpgid=,args="]
-  recordSpawn("bridge.agentReads", argv)
+  recordSpawn("bridge.paneReader", argv)
   const proc = Bun.spawn(argv, { stdout: "pipe", stderr: "ignore", timeout: 5000 })
-  return agentReadsTty(parseTtyRows(await new Response(proc.stdout).text()), pid, command)
+  return readsTty(parseTtyRows(await new Response(proc.stdout).text()), pid, command)
 }
 
 function leafOf(node: WireSplitNode, id: string): Extract<WireSplitNode, { kind: "leaf" }> | undefined {
@@ -65,15 +72,17 @@ function leafOf(node: WireSplitNode, id: string): Extract<WireSplitNode, { kind:
   return undefined
 }
 
-export function farAgentInPane(
+export function farPaneReader(
   rows: readonly TaskTabRow[],
   command: string | undefined,
   tabId: string,
   leafId?: string,
-): boolean {
+): PaneReader {
   const tab = rows.find((row) => row.id === tabId)
-  if (!tab) return false
-  if (leafId !== undefined) return !!(tab.split && leafOf(tab.split.root, leafId)?.liveVendor)
+  if (!tab) return "none"
+  if (leafId !== undefined) return tab.split && leafOf(tab.split.root, leafId)?.liveVendor ? "agent" : "none"
   const shell = !!command && programNames(command).length === 0
-  return tab.kind === "engine" && tab.engineAlive === true && (tab.liveVendor !== null || !shell)
+  if (tab.kind !== "engine" || tab.engineAlive === false) return "none"
+  if (tab.engineAlive === null) return "starting"
+  return tab.liveVendor !== null || !shell ? "agent" : "none"
 }
