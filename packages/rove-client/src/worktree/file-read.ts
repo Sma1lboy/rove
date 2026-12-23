@@ -1,6 +1,8 @@
-import { open, realpath } from "node:fs/promises"
+import { open } from "node:fs/promises"
 import { extname, sep } from "node:path"
+import { execHostForWorktreePath } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
+import { readPartOver, realOn } from "@sma1lboy/rove-core/worktree/file-on.ts"
 import { filePath } from "@sma1lboy/rove-core/worktree/folder.ts"
 
 export const FILE_READ_MAX_BYTES = 5 * 1024 * 1024
@@ -36,12 +38,26 @@ export interface PreviewFile {
   readonly outside?: true
 }
 
-export async function readPreviewFile(worktreePath: string, rel: string): Promise<PreviewFile> {
+function tooLarge(rel: string, size: number): ApiError {
+  return new ApiError(`${rel} is ${size} bytes; a preview reads at most ${FILE_READ_MAX_BYTES}`, "TOO_LARGE", { size })
+}
+
+export async function readPreviewFile(
+  worktreePath: string,
+  rel: string,
+  resolved?: string | null,
+): Promise<PreviewFile> {
   if (rel === "" || rel.includes("\0")) throw new ApiError("path is empty or not a path", "BAD_ARGS")
-  const real = await realpath(filePath(worktreePath, rel)).catch(() => {
-    throw new ApiError(`${rel} does not exist`, "NOT_FOUND")
-  })
-  const root = await realpath(worktreePath).catch(() => worktreePath)
+  const exec = execHostForWorktreePath(worktreePath)
+  const path = filePath(worktreePath, rel)
+  const real =
+    resolved !== undefined
+      ? resolved
+      : await realOn(exec, path).catch(() => {
+          throw new ApiError(`${rel} cannot be read`, "NOT_READABLE")
+        })
+  if (real === null) throw new ApiError(`${rel} does not exist`, "NOT_FOUND")
+  const root = (await realOn(exec, worktreePath).catch(() => null)) ?? worktreePath
   const outside = real.startsWith(root.endsWith(sep) ? root : root + sep) ? {} : ({ outside: true } as const)
   const mime = PREVIEW_MIME[extname(real).slice(1).toLowerCase()]
   if (!mime) {
@@ -53,15 +69,16 @@ export async function readPreviewFile(worktreePath: string, rel: string): Promis
       },
     )
   }
+  if (exec.isRemote) {
+    const { size, bytes } = await readPartOver(exec, real, rel, { wholeUpTo: FILE_READ_MAX_BYTES })
+    if (size > FILE_READ_MAX_BYTES) throw tooLarge(rel, size)
+    return { path: rel, mime, size, base64: bytes.toString("base64"), ...outside }
+  }
   const file = await open(real, "r")
   try {
     const { size, isFile } = await file.stat().then((s) => ({ size: s.size, isFile: s.isFile() }))
     if (!isFile) throw new ApiError(`${rel} is not a regular file`, "NOT_PREVIEWABLE")
-    if (size > FILE_READ_MAX_BYTES) {
-      throw new ApiError(`${rel} is ${size} bytes; a preview reads at most ${FILE_READ_MAX_BYTES}`, "TOO_LARGE", {
-        size,
-      })
-    }
+    if (size > FILE_READ_MAX_BYTES) throw tooLarge(rel, size)
     const buffer = Buffer.allocUnsafe(size + 1)
     const { bytesRead } = await file.read(buffer, 0, size + 1, 0)
     if (bytesRead > size) throw new ApiError(`${rel} changed while it was read`, "TOO_LARGE")

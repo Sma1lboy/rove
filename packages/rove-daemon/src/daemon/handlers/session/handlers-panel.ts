@@ -113,7 +113,7 @@ export const PANEL_HANDLERS: readonly DaemonRequestHandler[] = [
       }
       watchers.get(taskId)?.close()
       watchers.delete(taskId)
-      if (view === "files" && path && task.worktreePath)
+      if (view === "files" && path && task.worktreePath && !task.repo.startsWith("ssh://"))
         watchFile(taskId, join(task.worktreePath, path), (at) =>
           ctx.bus.publish("panel.show", { ...event, reload: true, at }),
         )

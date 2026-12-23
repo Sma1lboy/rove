@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto"
 import { existsSync } from "node:fs"
-import { join } from "node:path"
+import { resolve } from "node:path"
+import { execHostForWorktreePath } from "../exec/resolve.ts"
+import { isRemoteWorkspace } from "../machines/remote-workspace.ts"
 
 export type DiffComment = {
   readonly id: string
@@ -37,8 +39,12 @@ export function formatDiffComments(
   comments: readonly Pick<DiffComment, "filePath" | "startLine" | "line" | "body" | "code">[],
   worktreePath?: string,
 ): string {
+  const root =
+    worktreePath && !isRemoteWorkspace(worktreePath) && !execHostForWorktreePath(worktreePath).isRemote
+      ? worktreePath
+      : undefined
   return comments
-    .map((c) => formatDiffComment(c, worktreePath ? !existsSync(join(worktreePath, c.filePath)) : false))
+    .map((c) => formatDiffComment(c, root !== undefined && !existsSync(resolve(root, c.filePath))))
     .join("\n\n")
 }
 

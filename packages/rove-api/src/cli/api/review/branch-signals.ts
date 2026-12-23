@@ -1,5 +1,4 @@
-import { spawnSync } from "node:child_process"
-import { readOnlyGitProcessEnv } from "@sma1lboy/rove-core/lib/node/process/git-env.ts"
+import { runWorktreeGit } from "@sma1lboy/rove-core/worktree/content.ts"
 import { DEFAULT_BASE_REF_CANDIDATES } from "@sma1lboy/rove-daemon/daemon/worktree/worktree-probe.ts"
 import { parseAheadBehind } from "@sma1lboy/rove-daemon/daemon/worktree/worktree-status-runner.ts"
 
@@ -12,26 +11,17 @@ export interface BranchSignals {
 
 const NONE: BranchSignals = { baseRef: null, ahead: null, behind: null, diff: null }
 
-function git(cwd: string, args: readonly string[]): string | null {
-  try {
-    const out = spawnSync("git", [...args], {
-      cwd,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-      env: readOnlyGitProcessEnv(),
-    })
-    return out.status === 0 ? out.stdout.trim() : null
-  } catch {
-    return null
-  }
+async function git(cwd: string, args: readonly string[]): Promise<string | null> {
+  const { status, stdout } = await runWorktreeGit(cwd, args)
+  return status === 0 ? stdout.trim() : null
 }
 
-function sharesHistory(worktreePath: string, ref: string): boolean {
-  return git(worktreePath, ["merge-base", ref, "HEAD"]) !== null
+async function sharesHistory(worktreePath: string, ref: string): Promise<boolean> {
+  return (await git(worktreePath, ["merge-base", ref, "HEAD"])) !== null
 }
 
-function baseCheckoutBranch(worktreePath: string): string | null {
-  const out = git(worktreePath, ["worktree", "list", "--porcelain"])
+async function baseCheckoutBranch(worktreePath: string): Promise<string | null> {
+  const out = await git(worktreePath, ["worktree", "list", "--porcelain"])
   if (!out) return null
   const first = out.split("\n\n", 1)[0] ?? ""
   const line = first.split("\n").find((l) => l.startsWith("branch "))
@@ -43,17 +33,17 @@ function baseCheckoutBranch(worktreePath: string): string | null {
   return branch || null
 }
 
-export function resolveBaseRef(worktreePath: string): string | null {
-  const head = git(worktreePath, ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"])
+export async function resolveBaseRef(worktreePath: string): Promise<string | null> {
+  const head = await git(worktreePath, ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"])
   for (const guess of [...(head ? [head] : []), ...DEFAULT_BASE_REF_CANDIDATES]) {
-    if (sharesHistory(worktreePath, guess)) return guess
+    if (await sharesHistory(worktreePath, guess)) return guess
   }
-  const base = baseCheckoutBranch(worktreePath)
-  return base && sharesHistory(worktreePath, base) ? base : null
+  const base = await baseCheckoutBranch(worktreePath)
+  return base && (await sharesHistory(worktreePath, base)) ? base : null
 }
 
-function resolveMeasureBase(worktreePath: string, recordedBaseRef?: string): string | null {
-  if (recordedBaseRef && git(worktreePath, ["rev-parse", "--verify", "--quiet", recordedBaseRef]) !== null) {
+async function resolveMeasureBase(worktreePath: string, recordedBaseRef?: string): Promise<string | null> {
+  if (recordedBaseRef && (await git(worktreePath, ["rev-parse", "--verify", "--quiet", recordedBaseRef])) !== null) {
     return recordedBaseRef
   }
   return resolveBaseRef(worktreePath)
@@ -71,13 +61,13 @@ export function parseShortstat(text: string): { files: number; insertions: numbe
   }
 }
 
-export function readBranchSignals(worktreePath: string, recordedBaseRef?: string): BranchSignals {
+export async function readBranchSignals(worktreePath: string, recordedBaseRef?: string): Promise<BranchSignals> {
   if (!worktreePath) return NONE
-  const baseRef = resolveMeasureBase(worktreePath, recordedBaseRef)
+  const baseRef = await resolveMeasureBase(worktreePath, recordedBaseRef)
   if (!baseRef) return NONE
-  const counts = git(worktreePath, ["rev-list", "--left-right", "--count", `${baseRef}...HEAD`])
+  const counts = await git(worktreePath, ["rev-list", "--left-right", "--count", `${baseRef}...HEAD`])
   const { ahead, behind } = parseAheadBehind(counts) ?? NONE
-  const statOut = git(worktreePath, ["diff", "--shortstat", `${baseRef}...HEAD`])
+  const statOut = await git(worktreePath, ["diff", "--shortstat", `${baseRef}...HEAD`])
   const diff = statOut === null ? null : parseShortstat(statOut)
   return { baseRef, ahead, behind, diff }
 }

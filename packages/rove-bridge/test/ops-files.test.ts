@@ -187,6 +187,14 @@ describe("review notes", () => {
     expect(notes.data.get("t1")?.map((c) => c.id)).toEqual(["n2"])
   })
 
+  test("a note for a session on another machine is not called gone because this disk lacks the file", async () => {
+    const { run } = setup()
+    const { api, calls } = fakeApi({ ...task, send: () => ({ delivered: true }) })
+    await run("review.add", { taskId: "t1", filePath: "a.ts", line: 2, body: "why" }, api)
+    await run("review.send", { taskId: "t1" }, { ...api, machineOf: () => "deck" })
+    expect(JSON.stringify(calls.find((c) => c.name === "send")?.payload)).not.toContain("no longer in the branch")
+  })
+
   test("send pastes every unsent note as one plain prompt, then marks only those sent", async () => {
     const { run, notes } = setup()
     const { api, calls } = fakeApi({ ...task, send: () => ({ delivered: true }) })

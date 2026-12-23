@@ -1,8 +1,8 @@
-import { realpath } from "node:fs/promises"
 import { dirname, isAbsolute, resolve } from "node:path"
 import { type ExecHost, LocalExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
 import { execHostForWorktreePath } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
+import { realOn } from "@sma1lboy/rove-core/worktree/file-on.ts"
 import { filePath, folderPath } from "@sma1lboy/rove-core/worktree/folder.ts"
 import {
   type ApiParams,
@@ -23,19 +23,6 @@ export function takeFileLimit(params: ApiParams): { readonly params: ApiParams; 
   return limit === undefined ? { params } : { params: rest, limit: String(limit) }
 }
 
-async function realOn(exec: ExecHost, path: string): Promise<string | null> {
-  if (exec.isRemote) {
-    const { exitCode, stdout } = await exec.run(["realpath", path])
-    if (exitCode === 1) return null
-    if (exitCode !== 0) throw new Error(`cannot resolve ${path}`)
-    return stdout.trim()
-  }
-  return realpath(path).catch((err: NodeJS.ErrnoException) => {
-    if (err.code === "ENOENT" || err.code === "ENOTDIR") return null
-    throw err
-  })
-}
-
 async function realOrParent(exec: ExecHost, path: string): Promise<string> {
   const real = await realOn(exec, path)
   if (real !== null) return real
@@ -43,15 +30,21 @@ async function realOrParent(exec: ExecHost, path: string): Promise<string> {
   return parent === path ? path : realOrParent(exec, parent)
 }
 
-export async function refuseFilesOutside(ctx: VerbContext, worktree: string): Promise<void> {
+export type ResolvedFiles = ReadonlyMap<string, string | null>
+
+export async function refuseFilesOutside(ctx: VerbContext, worktree: string): Promise<ResolvedFiles> {
   const limit = ctx.caller.insideWorktree
-  if (limit === undefined) return
+  const resolved = new Map<string, string | null>()
+  if (limit === undefined) return resolved
   const exec = execHostForWorktreePath(worktree)
   const named = ctx.args.files(true).map((file) => ({ file, path: filePath(worktree, file) }))
   for (const file of ctx.args.files("folder")) named.push({ file, path: await folderPath(exec, worktree, file) })
   for (const { file, path } of named) {
-    if (!(await holds(exec, worktree, path))) throw refused(`${file} is outside the task's worktree`, limit)
+    const found = await inside(exec, worktree, path)
+    if (!found) throw refused(`${file} is outside the task's worktree`, limit)
+    resolved.set(file, found.real)
   }
+  return resolved
 }
 
 export async function refuseSentFilesOutside(ctx: VerbContext): Promise<void> {
@@ -72,13 +65,21 @@ export async function refuseSentFilesOutside(ctx: VerbContext): Promise<void> {
   }
 }
 
-async function holds(exec: ExecHost, worktree: string, path: string): Promise<boolean> {
-  if (path.includes("\0") || !isAbsolute(path)) return false
+const holds = async (...at: Parameters<typeof inside>): Promise<boolean> => (await inside(...at)) !== null
+
+async function inside(
+  exec: ExecHost,
+  worktree: string,
+  path: string,
+): Promise<{ readonly real: string | null } | null> {
+  if (path.includes("\0") || !isAbsolute(path)) return null
   try {
     const root = exec.isRemote ? await realOn(exec, worktree) : await realOrParent(exec, worktree)
-    return root !== null && pathWithin(root, await realOrParent(exec, path)) !== null
+    if (root === null) return null
+    const real = await realOn(exec, path)
+    return pathWithin(root, real ?? (await realOrParent(exec, dirname(path)))) === null ? null : { real }
   } catch {
-    return false
+    return null
   }
 }
 
