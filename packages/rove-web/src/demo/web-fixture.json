@@ -4282,7 +4282,6 @@
       ]
     }
   },
-  "sessions.search": { "matches": [], "skipped": [], "truncated": false },
   "sessions.searchElsewhere": { "matches": [], "skipped": [], "truncated": false, "notSearched": [] },
   "tasks.subscribe": {
     "tasks": [
