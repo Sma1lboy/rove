@@ -4,7 +4,15 @@ import { TaskBox } from "@sma1lboy/rove-ui/task-box.tsx"
 import { createCjkPlugin } from "@streamdown/cjk"
 import type { Element, ElementContent, Root as HastRoot } from "hast"
 import type { Link, Nodes, Root } from "mdast"
-import { Children, type ReactNode, createContext, useContext } from "react"
+import {
+  Children,
+  type ReactElement,
+  type ReactNode,
+  cloneElement,
+  createContext,
+  isValidElement,
+  useContext,
+} from "react"
 import {
   Block,
   type BlockProps,
@@ -194,6 +202,25 @@ const COMPONENTS: Components = {
   section: "section",
 }
 
+const LINED = ["p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "pre", "blockquote", "td", "th", "hr"] as const
+
+type Drawn = (props: { node?: Element }) => ReactNode
+
+function withLines(draw: Drawn): Drawn {
+  return function Lined(props) {
+    const drawn = draw(props)
+    const at = props.node?.position
+    if (!at || !isValidElement(drawn) || typeof drawn.type !== "string") return drawn
+    const marked = drawn as ReactElement<Record<string, unknown>>
+    return cloneElement(marked, { "data-lines": `${at.start.line}-${at.end.line}` })
+  }
+}
+
+const LINED_COMPONENTS: Components = {
+  ...COMPONENTS,
+  ...Object.fromEntries(LINED.map((tag) => [tag, withLines(COMPONENTS[tag] as Drawn)])),
+}
+
 function InlineCode({ text }: { text: string }) {
   return <code className={s.MD_CODE}>{markText(text, useContext(Needle))}</code>
 }
@@ -218,12 +245,13 @@ const SHARED: StreamdownProps = {
 
 const REMEND: StreamdownProps["remend"] = { katex: false, inlineKatex: false }
 
-export function MarkdownRender({ source }: { source: string }) {
+export function MarkdownRender({ source, lines = false }: { source: string; lines?: boolean }) {
   const streaming = useContext(Rise)
   return (
     <Source.Provider value={source}>
       <Streamdown
         {...SHARED}
+        components={lines ? LINED_COMPONENTS : COMPONENTS}
         mode={streaming ? "streaming" : "static"}
         remend={REMEND}
         BlockComponent={BlockWithSource}

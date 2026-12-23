@@ -22,7 +22,7 @@ export const en = {
     gone: "This document was deleted or renamed.",
     exists: "A document with that name already exists.",
     badName: "Use a name without folders or special characters, such as plan.md.",
-    tooLarge: "This document is over 1 MB, too large to show here.",
+    tooLarge: "This document is over 4 MB, too large to show here.",
     notText: "This file is not UTF-8 text, so it cannot be shown here.",
   },
   editor: {
@@ -81,7 +81,7 @@ export const zh: typeof en = {
     gone: "这份文档已被删除或改名。",
     exists: "已经有同名文档了。",
     badName: "名字里不能有文件夹或特殊字符，例如 plan.md。",
-    tooLarge: "这份文档超过 1 MB，太大了，无法在这里显示。",
+    tooLarge: "这份文档超过 4 MB，太大了，无法在这里显示。",
     notText: "这个文件不是 UTF-8 文本，无法在这里显示。",
   },
   editor: {

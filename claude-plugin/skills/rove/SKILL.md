@@ -3,7 +3,7 @@ name: rove
 description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use inside a Rove session ($ROVE_TASK_ID set) whenever opening, previewing, inspecting, or verifying a localhost dev server, web page, dashboard, or UI change — prefer Rove's side-panel Browser (`rove api web` in Desktop or `rove api panel-show --view browser` in Web) so the user can watch live and hand off logins or markup. Also use when asked to build or change a Rove mod (模组): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also use when asked to change how Rove looks (外观, 主题, a theme, "make Rove cyberpunk"): write the theme and switch Rove to it in the same turn. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 207 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
+<!-- rove-skill-version: 208 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
 
 # Rove shell control
 
@@ -117,6 +117,13 @@ Do not guess other flags. `rove api schema` lists every verb in one line each,
 `rove api schema --verb <verb>` gives one verb in full, and `rove api engine-list` says what you
 can launch. Errors are JSON on stderr with `code`, often `hint` and `nextCommandArgs` (run
 `rove <args…>` as given to recover).
+
+## Project documents
+
+`rove api doc-list` lists the Markdown documents every session of this project shares, with
+absolute paths outside your worktree. Read and edit them in place with your own file tools. A
+message that quotes `<path>.md:12-15` is about those lines of that file. Reread a document before
+you change it: the user or another session may have edited it since.
 
 ## Messages between sessions
 

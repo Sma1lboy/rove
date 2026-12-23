@@ -1,13 +1,13 @@
+import { TEXT_FILE_MAX_BYTES } from "@sma1lboy/rove-daemon/text-file.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import { optText, taskId, text } from "../args.ts"
 import type { Args, BridgeApi, OpSpec, OpTable } from "../types.ts"
 
 const NAME_MAX = 200
-const TEXT_MAX = 1024 * 1024
 
 function body(args: Args): string {
   if (typeof args.text !== "string") throw new BridgeError("BAD_ARGS", "text must be a string")
-  if (args.text.length > TEXT_MAX) throw new BridgeError("DOC_TOO_LARGE", "a document is at most 1 MB")
+  if (args.text.length > TEXT_FILE_MAX_BYTES) throw new BridgeError("TOO_LARGE", "a document is at most 4 MB")
   return args.text
 }
 

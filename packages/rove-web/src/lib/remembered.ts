@@ -48,6 +48,7 @@ const KEPT_OPS: ReadonlySet<string> = new Set([
   "plugins.list",
   "machines.list",
   "background.list",
+  "doc.list",
 ])
 const KEPT_PREFIX = "rove.web.reply.v1."
 const KEPT_PER_OP = 8

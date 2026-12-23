@@ -6,6 +6,12 @@ export const fileAddress = (path: string): string => `${FILE}${path}`
 
 export const filePath = (url: string): string | null => (url.startsWith(FILE) ? url.slice(FILE.length) : null)
 
+const DOC = "doc:"
+
+export const docAddress = (name: string): string => `${DOC}${name}`
+
+export const docOf = (url: string): string | null => (url.startsWith(DOC) ? url.slice(DOC.length) : null)
+
 export function fileShown(path: string, root: string | undefined): string {
   return root && !path.startsWith("/") ? `${root.replace(/\/$/, "")}/${path}` : path
 }

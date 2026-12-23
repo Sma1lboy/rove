@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { GuestLinks } from "../src/auth/guest.ts"
+import { docOps } from "../src/ops/files/docs.ts"
 import { fakeApi } from "./task-ops-harness.ts"
 
 const dirs: string[] = []
@@ -103,6 +104,22 @@ describe("guest links", () => {
     while (ports.size > 0) await Bun.sleep(20)
     expect(guest.events).toContain("guest.ended")
     expect(guests.list()).toEqual([])
+  })
+
+  test("a guest can neither read nor change a project document", async () => {
+    const { make, calls, ports } = setup()
+    const link = parts((await make().share("t1")).link)
+    const guest = connect(ports.get(link.get("code") ?? "") ?? 0, link.get("token") ?? "")
+    await guest.opened
+    await guest.request("hello")
+    const before = calls.length
+    const names = Object.keys(docOps)
+    expect(names).toHaveLength(7)
+    const args = { taskId: "t1", name: "plan.md", to: "b.md", text: "x", trash: "x plan.md" }
+    for (const op of names) expect((await guest.request(op, args)).error?.code, op).toBe("FORBIDDEN")
+    const verb = { verb: "doc-list", args: ["--task-id", "t1"] }
+    expect((await guest.request("api.invoke", verb)).error?.code).toBe("FORBIDDEN")
+    expect(calls).toHaveLength(before)
   })
 
   test("a link survives a bridge restart, a new link replaces the old one, a gone session ends it", async () => {

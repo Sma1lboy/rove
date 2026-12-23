@@ -2,7 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, syml
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { ProjectDocs, docProject } from "@sma1lboy/rove-daemon/daemon/stores/project-docs.ts"
-import { readTextFile, writeTextFile } from "@sma1lboy/rove-daemon/text-file.ts"
+import { readTextFile, readTextFileAt, writeTextFile, writeTextFileAt } from "@sma1lboy/rove-daemon/text-file.ts"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 
 let root: string
@@ -52,8 +52,14 @@ describe("writeTextFile", () => {
     symlinkSync(join(out, "new.md"), join(root, "dangling.md"))
     const bad = ["../x.md", "a/../../x.md", join(out, "x.md"), "link.md", "dir/x.md", "dir/new.md", "dangling.md"]
     for (const rel of [...bad, "", ".git/config", "sub/.GIT/config", "C:\\x.md", "a\0.md"]) {
-      expect(codeOf(() => writeTextFile(root, rel, "x", null)), rel).toBe("BAD_ARGS")
-      expect(codeOf(() => readTextFile(root, rel)), rel).toBe("BAD_ARGS")
+      expect(
+        codeOf(() => writeTextFile(root, rel, "x", null)),
+        rel,
+      ).toBe("BAD_ARGS")
+      expect(
+        codeOf(() => readTextFile(root, rel)),
+        rel,
+      ).toBe("BAD_ARGS")
     }
     expect(readFileSync(join(out, "x.md"), "utf8")).toBe("outside")
     rmSync(out, { recursive: true })
@@ -67,6 +73,21 @@ describe("writeTextFile", () => {
     expect(readTextFile(root, "latin", 10)?.readOnly).toBe("encoding")
     expect(readTextFile(root, "big", 10)?.readOnly).toBe("too-large")
     expect(codeOf(() => writeTextFile(root, "n", "x".repeat(11), null, 10))).toBe("TOO_LARGE")
+  })
+})
+
+describe("writeTextFileAt", () => {
+  test("edits any file by absolute path, .git and linked files included, and still checks the version", () => {
+    mkdirSync(join(root, ".git"))
+    const config = join(root, ".git/config")
+    writeFileSync(config, "a")
+    symlinkSync(config, join(root, "link"))
+    const rev = readTextFileAt(join(root, "link"))?.rev ?? null
+    expect(writeTextFileAt(join(root, "link"), "b", rev)).toEqual({ rev: expect.any(String) })
+    expect(readFileSync(config, "utf8")).toBe("b")
+    expect(writeTextFileAt(config, "c", rev)).toMatchObject({ conflict: { text: "b" } })
+    expect(codeOf(() => readTextFileAt("relative.md"))).toBe("BAD_ARGS")
+    expect(readTextFileAt(join(root, "none/x"))).toBeNull()
   })
 })
 
@@ -86,7 +107,10 @@ describe("ProjectDocs", () => {
   test("only a plain .md name is a document", () => {
     const docs = new ProjectDocs(root)
     for (const name of ["../a.md", "/etc/a.md", "x/a.md", "x\\a.md", ".hidden.md", "a.txt", "a", "a.md ", "nul.md", ""])
-      expect(codeOf(() => docs.write(a, name, "x", null)), name).toBe("DOC_BAD_NAME")
+      expect(
+        codeOf(() => docs.write(a, name, "x", null)),
+        name,
+      ).toBe("DOC_BAD_NAME")
     docs.create(a, "计划.md")
     const { dir } = docs.list(a)
     writeFileSync(join(dir, "notes.txt"), "x")

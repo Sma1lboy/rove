@@ -93,6 +93,7 @@ worktree-diff       --task-id(REQ)
 worktree-diff-file  --task-id(REQ) --path(REQ) --scope{branch|working|task|turn}(REQ)
                     --turn --base --ignore-whitespace
 worktree-refs       --task-id(REQ)
+doc-list            --task-id
 deliveries          --task-id(REQ) --limit
 should-run          --task-id(REQ) --tab
 outcomes            --repo --task-id --verdict{PASS|WARN|BLOCK|SKIPPED} --writer
