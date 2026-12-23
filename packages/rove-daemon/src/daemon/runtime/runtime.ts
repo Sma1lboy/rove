@@ -54,6 +54,7 @@ export interface DaemonRuntimeAdapter {
       readonly once?: string
     },
   ): Promise<ApiEnvelope>
+  refuseFileOutside?(worktree: string, path: string): Promise<void>
   botInfo?(
     id: string,
   ): { readonly name: string; readonly createdAt: string; readonly taskId?: string; readonly paused?: boolean } | null

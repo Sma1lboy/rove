@@ -24,6 +24,8 @@ export function machineFailure(entry: MachineEntry, err: unknown): ApiEnvelope |
     return tooOld(alias)
   if (err instanceof Error && err.name === "RelayDenied")
     return failure("MACHINE_INBOUND_DENIED", `machine "${alias}": ${message}`, { machine: alias })
+  if (err instanceof Error && err.name === "INBOUND_DENIED")
+    return failure("INBOUND_DENIED", message, { machine: alias })
   if (err instanceof RpcTimeoutError || DROPPED.has(message))
     return failure(
       "MACHINE_NO_ANSWER",

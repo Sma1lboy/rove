@@ -1,4 +1,4 @@
-import { dirname, isAbsolute, resolve } from "node:path"
+import { dirname, isAbsolute } from "node:path"
 import { type ExecHost, LocalExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
 import { execHostForWorktreePath } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
@@ -47,6 +47,11 @@ export async function refuseFilesOutside(ctx: VerbContext, worktree: string): Pr
   return resolved
 }
 
+export async function refusePathOutside(worktree: string, path: string, limit: string): Promise<void> {
+  if (!(await holds(new LocalExecHost(), worktree, path)))
+    throw refused(`${path} is outside the task's worktree`, limit)
+}
+
 export async function refuseSentFilesOutside(ctx: VerbContext): Promise<void> {
   const limit = ctx.caller.insideWorktree
   if (limit === undefined) return
@@ -59,8 +64,7 @@ export async function refuseSentFilesOutside(ctx: VerbContext): Promise<void> {
   const here = new LocalExecHost()
   for (const file of files) {
     if (!worktree) throw refused(`${file} cannot be read: this call names no task whose worktree holds it`, limit)
-    const path = expandTilde(file)
-    if (!(await holds(here, worktree, path)) || !(await holds(here, worktree, resolve(path))))
+    if (!(await holds(here, worktree, expandTilde(file))))
       throw refused(`${file} is outside the task's worktree`, limit)
   }
 }
@@ -72,9 +76,9 @@ async function inside(
   worktree: string,
   path: string,
 ): Promise<{ readonly real: string | null } | null> {
-  if (path.includes("\0") || !isAbsolute(path)) return null
+  if (path.includes("\0") || !isAbsolute(path) || path.split(/[\\/]/).includes("..")) return null
   try {
-    const root = exec.isRemote ? await realOn(exec, worktree) : await realOrParent(exec, worktree)
+    const root = isAbsolute(worktree) ? await realOn(exec, worktree) : null
     if (root === null) return null
     const real = await realOn(exec, path)
     return pathWithin(root, real ?? (await realOrParent(exec, dirname(path)))) === null ? null : { real }

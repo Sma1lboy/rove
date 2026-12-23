@@ -1,16 +1,16 @@
 import { closeSync, openSync, readSync } from "node:fs"
 import { basename } from "node:path"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import { farClient } from "@sma1lboy/rove-core/machines/ask-machine.ts"
 import { machineDaemonSocket } from "@sma1lboy/rove-core/machines/forward.ts"
 import type { MachineEntry } from "@sma1lboy/rove-core/machines/registry.ts"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 
 const PART_BYTES = 1024 * 1024
 
 export async function sendFileToMachine(entry: MachineEntry, localPath: string): Promise<string> {
   const socket = await machineDaemonSocket(entry)
   if (!socket) throw new Error(`machine ${entry.alias} cannot be reached`)
-  const client = new RoveDaemonClient(socket)
+  const client = farClient(socket)
   const fd = openSync(localPath, "r")
   try {
     const part = Buffer.alloc(PART_BYTES)

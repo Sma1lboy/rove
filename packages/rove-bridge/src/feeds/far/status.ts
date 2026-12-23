@@ -1,6 +1,7 @@
 import type { MachineFeed } from "@sma1lboy/rove-client/machines/feed.ts"
+import { farClient } from "@sma1lboy/rove-core/machines/ask-machine.ts"
 import { machineDaemonSocket, requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import type { FarStatus } from "../row-status.ts"
 
 export function farStatus(
@@ -17,7 +18,7 @@ export function farStatus(
       let client = clients.get(alias)
       if (client?.socketPath !== socketPath) {
         client?.close()
-        client = new RoveDaemonClient(socketPath)
+        client = farClient(socketPath)
         clients.set(alias, client)
       }
       await client.request(name, payload)

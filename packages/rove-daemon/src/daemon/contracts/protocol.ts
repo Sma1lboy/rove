@@ -50,7 +50,13 @@ export {
 } from "./protocol-compat.ts"
 
 export type DaemonFrame =
-  | { readonly type: "request"; readonly id: string; readonly name: DaemonRequestName; readonly payload?: unknown }
+  | {
+      readonly type: "request"
+      readonly id: string
+      readonly name: DaemonRequestName
+      readonly payload?: unknown
+      readonly from?: string
+    }
   | {
       readonly type: "response"
       readonly id: string

@@ -62,6 +62,7 @@ import { defaultPtyHostSocketPath } from "@sma1lboy/rove-daemon/daemon/infra/pat
 import type { DaemonRuntimeAdapter } from "@sma1lboy/rove-daemon/daemon/runtime/runtime.ts"
 import { gitBinary } from "@sma1lboy/rove-daemon/daemon/worktree/git-binary.ts"
 import { parseAheadBehind, runGitStatus } from "@sma1lboy/rove-daemon/daemon/worktree/worktree-changes-collector.ts"
+import { TextFileError } from "@sma1lboy/rove-daemon/text-file.ts"
 import { descendantSnapshot } from "../engine/proc-descendants.ts"
 import { latestTranscriptMtime } from "../monitor/activity.ts"
 import { deriveTitleFromSession, deriveTitleFromSessionId } from "../monitor/auto-title.ts"
@@ -213,6 +214,14 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     } finally {
       client.close()
     }
+  },
+  async refuseFileOutside(worktree, path) {
+    const { deniedClasses } = await import("../cli/api/inbound.ts")
+    if (!deniedClasses().includes("terminals")) return
+    const { refusePathOutside } = await import("@sma1lboy/rove-api/cli/api/runtime/file-limit.ts")
+    await refusePathOutside(worktree, path, `inbound:${hostname()}`).catch((err) => {
+      throw new TextFileError("INBOUND_DENIED", `${err.message} (${err.data?.hint})`)
+    })
   },
   async openSandbox(onProgress) {
     const { createSandboxMachine } = await import("@sma1lboy/rove-core/machines/sandbox.ts")

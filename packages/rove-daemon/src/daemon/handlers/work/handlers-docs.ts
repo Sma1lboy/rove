@@ -15,6 +15,7 @@ import { docPage } from "../../docs/doc-page.ts"
 import {
   docText,
   exportDoc,
+  exportPath,
   exportPreview,
   importName,
   pathFrom,
@@ -28,6 +29,7 @@ import { resolvePtyOwner } from "../../worktree/cwd-task.ts"
 import { optionalNumber, optionalString, requireNumber, requireString } from "../handler-validators.ts"
 import type { DaemonHandlerContext, DaemonRequestHandler } from "../handlers.ts"
 import { pageServer, pageServerOrNull, pagesOf } from "../service/handlers-pages.ts"
+import { limitToWorktree } from "../worktree/file-limit.ts"
 
 function open(payload: Record<string, unknown>, ctx: DaemonHandlerContext) {
   const taskId = requireString(payload, "taskId")
@@ -37,8 +39,9 @@ function open(payload: Record<string, unknown>, ctx: DaemonHandlerContext) {
     docs: new ProjectDocs(ctx.daemon.homeDir),
     project: docProject(task),
     worktree: task.worktreePath || task.repo,
-    keepOut: (path: string) => {
+    allow: async (path: string) => {
       if (targetAt(task.worktreePath, path).inWorktree) refuseSshSession(task, "Using a file of the checkout")
+      await limitToWorktree(ctx, task.worktreePath || task.repo, path)
     },
   }
 }
@@ -240,10 +243,10 @@ export const DOC_HANDLERS: readonly DaemonRequestHandler[] = [
   {
     name: "doc.import",
     async handle(payload, ctx) {
-      const { docs, project, worktree, keepOut } = open(payload, ctx)
-      const from = requireString(payload, "path")
-      keepOut(pathFrom(worktree, from))
-      const { text, source } = await readImport(worktree, from)
+      const { docs, project, worktree, allow } = open(payload, ctx)
+      const path = pathFrom(worktree, requireString(payload, "path"))
+      await allow(path)
+      const { text, source } = await readImport(path)
       const asked = optionalString(payload, "name") ?? importName(source.path)
       const made = recorded(
         docs,
@@ -257,24 +260,25 @@ export const DOC_HANDLERS: readonly DaemonRequestHandler[] = [
   },
   {
     name: "doc.exportPreview",
-    handle(payload, ctx) {
-      const { worktree, keepOut } = open(payload, ctx)
+    async handle(payload, ctx) {
+      const { worktree, allow } = open(payload, ctx)
       const history = historyOf(payload, ctx)
       const name = docName(payload.name)
       const asked = optionalString(payload, "path")
-      const preview = exportPreview(history.folder, name, worktree, { asked, target: history.kept(name).target })
-      keepOut(preview.path)
+      const path = exportPath(name, worktree, { asked, target: history.kept(name).target })
+      await allow(path)
+      const preview = exportPreview(history.folder, name, path)
       return { ...preview, patch: (preview.patch?.length ?? 0) > REPLY_CHARS ? null : preview.patch }
     },
   },
   {
     name: "doc.export",
-    handle(payload, ctx) {
-      const { worktree, keepOut } = open(payload, ctx)
+    async handle(payload, ctx) {
+      const { worktree, allow } = open(payload, ctx)
       const history = historyOf(payload, ctx)
       const name = docName(payload.name)
       const path = requireString(payload, "path")
-      keepOut(path)
+      await allow(path)
       const base = optionalString(payload, "base") ?? null
       const wrote = exportDoc(history.folder, name, { path, rev: requireString(payload, "rev"), base })
       if (!("conflict" in wrote)) history.keep(name, { target: targetAt(worktree, path) })
