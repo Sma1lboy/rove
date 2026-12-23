@@ -4,6 +4,8 @@ const CHAT_INDENT = "pl-5.5"
 
 export const CHAT = "group/chat relative flex min-h-0 min-w-0 flex-1 flex-col font-sans text-body"
 export const CHAT_BAR = "flex flex-none flex-wrap items-center gap-x-3 gap-y-1 px-3 pb-1.5 font-sans text-meta"
+export const CHAT_EARLIER =
+  "flex flex-none flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 font-sans text-body text-muted-foreground motion-safe:animate-fade-in"
 export const CHAT_THREAD = "min-h-0 flex-1 select-text overflow-x-hidden overflow-y-auto px-3 pb-3"
 export const CHAT_THREAD_WIDE =
   "min-h-0 flex-1 select-text overflow-x-hidden overflow-y-auto px-[max(--spacing(3),calc((100%-var(--container-3xl))/2))] pt-[var(--chat-top,--spacing(11))] pb-36"

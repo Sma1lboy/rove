@@ -1,3 +1,4 @@
+import { markWords } from "@sma1lboy/rove-core/lib/pure/display/search-words.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { useEffect, useState } from "react"
@@ -23,23 +24,14 @@ export function useConversationHits(model: AppModel, query: string, repo: string
   return state
 }
 
-function marked(text: string, needle: string) {
-  const parts: (string | { readonly hit: string; readonly at: number })[] = []
-  const lower = text.toLowerCase()
-  const n = needle.toLowerCase()
-  let from = 0
-  for (let at = lower.indexOf(n); n && at >= 0; at = lower.indexOf(n, at + n.length)) {
-    if (at > from) parts.push(text.slice(from, at))
-    parts.push({ hit: text.slice(at, at + n.length), at })
-    from = at + n.length
-  }
-  parts.push(text.slice(from))
-  return parts.map((p) =>
-    typeof p === "string" ? (
-      p
+function marked(text: string, query: string) {
+  return markWords(text, query).map((part, i) =>
+    i % 2 === 0 ? (
+      part
     ) : (
-      <mark key={p.at} className={s.SEARCH_MARK}>
-        {p.hit}
+      // biome-ignore lint/suspicious/noArrayIndexKey: parts are positional
+      <mark key={i} className={s.SEARCH_MARK}>
+        {part}
       </mark>
     ),
   )
@@ -96,6 +88,7 @@ export function HitEntry(props: {
   onOpen: () => void
 }) {
   const { hit } = props
+  const place = [props.place, hit.sessionId && t("transcript.earlier")].filter(Boolean).join(" · ")
   return (
     <Button
       variant="row"
@@ -110,7 +103,7 @@ export function HitEntry(props: {
           {t(hit.role === "user" ? "search.you" : "search.agent")} · {compactAge(Date.now() - Date.parse(hit.at))}
         </span>
       </span>
-      {props.place && <span className={`${s.SEARCH_ROW_META} truncate`}>{props.place}</span>}
+      {place && <span className={`${s.SEARCH_ROW_META} truncate`}>{place}</span>}
       <span className={s.SEARCH_SNIPPET}>{marked(hit.snippet, props.query)}</span>
     </Button>
   )

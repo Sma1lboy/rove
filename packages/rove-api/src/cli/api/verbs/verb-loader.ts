@@ -43,7 +43,7 @@ export const VERB_LOADERS: Readonly<Record<string, VerbLoader>> = {
   digest: () => import("../handlers/task/handlers-digest.ts").then((m) => m.DIGEST_VERB),
   "agent-turns": () => import("../handlers/session/handlers-agent-turns.ts").then((m) => m.AGENT_TURNS_VERB),
   inspect: () => import("../handlers/task/handlers-inspect.ts").then((m) => m.INSPECT_VERB),
-  "read-output": () => import("../tabs/read-output.ts").then((m) => m.READ_OUTPUT_VERB),
+  "read-output": () => import("../tabs/read-output-verb.ts").then((m) => m.READ_OUTPUT_VERB),
   "queue-list": () => import("../handlers/session/handlers-queue.ts").then((m) => m.QUEUE_LIST_VERB),
   search: () => import("../handlers/task/handlers-search.ts").then((m) => m.SEARCH_VERB),
   watch: () => import("../handlers/task/handlers-watch.ts").then((m) => m.WATCH_VERB),

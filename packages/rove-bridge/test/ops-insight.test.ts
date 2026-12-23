@@ -23,6 +23,9 @@ describe("insight ops", () => {
   test("read-output refuses a flag-like task, a foreign cursor, a bad source and an over-large page", async () => {
     await expect(run(insightOps, "output.read", { taskId: "--task-id=x" })).rejects.toThrow("not a task id")
     await expect(run(insightOps, "output.read", { taskId: "T1", cursor: "a b;c" })).rejects.toThrow("cursor")
+    const earlier = await run(insightOps, "output.read", { taskId: "T1", session: "0b1c-4d" })
+    expect(earlier.calls[0]?.payload).toEqual(["--task-id=T1", "--session=0b1c-4d"])
+    await expect(run(insightOps, "output.read", { taskId: "T1", session: "../x" })).rejects.toThrow("conversation id")
     await expect(run(insightOps, "output.read", { taskId: "T1", source: "shell" })).rejects.toThrow(
       "auto|history|terminal",
     )

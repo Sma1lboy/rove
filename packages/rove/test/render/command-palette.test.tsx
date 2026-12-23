@@ -162,7 +162,7 @@ it("prints both doctor fix kinds without offering an execution control", async (
 it("lists tasks by title and conversation hits, and Enter on a hit opens its task on that tab", async () => {
   const opened: Array<[string, string | undefined]> = []
   const search = {
-    orchestrator: { listTasks: () => [] } as never,
+    orchestrator: { listTasks: () => [], rpc: { request: async () => ({ turns: [] }) } } as never,
     tasks: [{ id: "T2", title: "Restart the bridge", kind: "task" }] as never,
     openTask: (taskId: string, tabId?: string) => opened.push([taskId, tabId]),
     debounceMs: 0,

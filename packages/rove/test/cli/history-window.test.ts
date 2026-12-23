@@ -192,7 +192,7 @@ it("pages back through stretches with no matching line, reading each byte once",
     const page = await readJsonlWindow(file, fold, {
       limit: 3,
       readBudget: 256 * 1024,
-      match: "ancient",
+      match: ["ancient"],
       ...(before ? { before } : {}),
     })
     read += page.bytesRead ?? 0

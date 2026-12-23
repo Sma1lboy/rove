@@ -81,7 +81,7 @@ describe("guest links", () => {
     const hello = await guest.request("hello")
     expect(hello.result).toMatchObject({ guest: { taskId: "t1", title: "Fix login" } })
 
-    await guest.request("output.read", { taskId: "other", tab: "tab-9", limit: 5 })
+    await guest.request("output.read", { taskId: "other", tab: "tab-9", session: "earlier", limit: 5 })
     expect(calls.at(-1)).toMatchObject({ verb: "read-output", argv: ["--task-id=t1", "--limit=5"] })
 
     for (const op of ["term.attach", "tasks.subscribe", "task.delete", "api.invoke", "files.read"]) {

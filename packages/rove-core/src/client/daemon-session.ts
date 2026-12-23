@@ -1,3 +1,4 @@
+import type { ConversationLink } from "@sma1lboy/rove-core/engine/history/search/task-conversations.ts"
 import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/history/task-transcript.ts"
 import { connectIfRunning, connectOrStartDaemon } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
@@ -31,6 +32,19 @@ export function transcriptOrigin<T extends TranscriptOrigin & { readonly id: str
   task: T,
 ): T & TranscriptOrigin {
   return task.hasPrompt ? { ...task, loadPrompt: () => taskPrompt(daemon, task.id) } : task
+}
+
+const EVERY_TURN = 10_000
+
+export async function conversationLinks(
+  daemon: Pick<DaemonRpc, "request">,
+  taskId?: string,
+): Promise<readonly ConversationLink[]> {
+  const asked = { conversations: true, limit: EVERY_TURN, ...(taskId ? { taskId } : {}) }
+  return daemon.request<{ turns?: readonly ConversationLink[] }>("agentTurn.list", asked).then(
+    (reply) => reply.turns ?? [],
+    () => [],
+  )
 }
 
 export interface DaemonSession {

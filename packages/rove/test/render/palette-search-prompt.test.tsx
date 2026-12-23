@@ -38,7 +38,8 @@ it("finds a conversation known only by its first message when the task row has n
         { ...task, id: "claude", vendor: "claude" },
       ],
       rpc: {
-        request: async (_name: string, { taskId }: { taskId: string }) => {
+        request: async (name: string, { taskId }: { taskId: string }) => {
+          if (name === "agentTurn.list") return { turns: [] }
           asked.push(taskId)
           return { task: { prompt: "rename the bridge" } }
         },

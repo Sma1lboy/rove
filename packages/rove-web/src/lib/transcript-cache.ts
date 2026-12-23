@@ -39,7 +39,8 @@ const warmTimers = new Map<string, ReturnType<typeof setTimeout>>()
 let warmActive = 0
 
 export const over = (from: { readonly startedOver?: boolean }) => (from.startedOver ? { startedOver: true } : {})
-const sameTarget = (a: TranscriptTarget, b: TranscriptTarget) => a.taskId === b.taskId && a.tab === b.tab
+const sameTarget = (a: TranscriptTarget, b: TranscriptTarget) =>
+  a.taskId === b.taskId && a.tab === b.tab && a.session === b.session
 const shardId = (target: TranscriptTarget) => (target.tab ? streamKey(target.taskId, target.tab) : target.taskId)
 
 export function readyFrom(reply: ReadReply): TranscriptState | null {
@@ -96,6 +97,7 @@ export function updatePagesOlder(key: string, history: ReadReply["history"], old
 }
 
 export function keepReply(target: TranscriptTarget, reply: ReadReply | null, key?: string): void {
+  if (target.session) return
   const entry = reply ? { ...target, reply, ...(key && paged.has(key) ? { paged: true } : {}) } : null
   writeSharded<KeptReply>(LAST_KEY, shardId(target), KEPT_REPLIES, entry)
 }

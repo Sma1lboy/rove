@@ -38,6 +38,7 @@ import { chatSidebar, useChatMode } from "../transcript/chat-mode.ts"
 import { sendPlain } from "../transcript/outbox-store.ts"
 import { useWaking } from "../transcript/outbox-store.ts"
 import { useChatReadable } from "../transcript/screen-chat.ts"
+import { earlierChat } from "../transcript/transcript-focus.ts"
 import {
   type NewSessionStart,
   actionDrafts,
@@ -172,6 +173,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
       newSession.set(null)
       launchFocus.set(null)
       const next = model.selection.get()
+      if (next.taskId !== last.taskId) earlierChat.set(null)
       if (next.taskId !== last.taskId && themePackageStore.get().activePack?.manifest.slots?.["package.view"])
         packageView.set(null)
       if (next.taskId !== last.taskId || next.tabId !== last.tabId) openNarrowView(next.taskId, next.tabId)

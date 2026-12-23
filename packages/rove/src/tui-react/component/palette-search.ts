@@ -1,6 +1,6 @@
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { isNamedDir } from "@sma1lboy/rove-client/sidebar/tree-labels.ts"
-import { transcriptOrigin } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import { conversationLinks, transcriptOrigin } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { type SearchResult, searchTasks } from "@sma1lboy/rove-core/engine/history/session-search.ts"
 import { fuzzyMatch } from "@sma1lboy/rove-core/lib/pure/display/fuzzy.ts"
 import { prMatches } from "@sma1lboy/rove-core/lib/pure/pr/pr-query.ts"
@@ -51,7 +51,8 @@ export function useSaid(search: PaletteSearch | undefined, query: string): SaidS
     const timer = setTimeout(() => {
       setState({ kind: "searching" })
       const tasks = orchestrator.listTasks().map((task) => transcriptOrigin(orchestrator.rpc, task))
-      searchTasks(tasks, q, LIMIT).then(
+      const search = async () => searchTasks(tasks, q, LIMIT, { links: await conversationLinks(orchestrator.rpc) })
+      search().then(
         (result) => mine === seq.current && setState({ kind: "done", result }),
         (err: unknown) =>
           mine === seq.current &&
@@ -66,18 +67,4 @@ export function useSaid(search: PaletteSearch | undefined, query: string): SaidS
 export function useMatchingTasks(search: PaletteSearch | undefined, query: string): readonly Task[] {
   const tasks = search?.tasks
   return useMemo(() => (tasks ? matchingTasks(tasks, query) : []), [tasks, query])
-}
-
-export function splitMarked(text: string, needle: string): readonly string[] {
-  const n = needle.trim().toLowerCase()
-  if (!n) return [text]
-  const lower = text.toLowerCase()
-  const parts: string[] = []
-  let from = 0
-  for (let at = lower.indexOf(n); at >= 0; at = lower.indexOf(n, from)) {
-    parts.push(text.slice(from, at), text.slice(at, at + n.length))
-    from = at + n.length
-  }
-  parts.push(text.slice(from))
-  return parts
 }

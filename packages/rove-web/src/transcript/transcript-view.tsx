@@ -17,7 +17,7 @@ import { CODEX_SHOW, useEngineTab } from "./screen-chat.ts"
 import { EMPTY, dayBreak, visibleEntries } from "./transcript-data.ts"
 import { EntryView } from "./transcript-entry-view.tsx"
 import { useEntryActs } from "./transcript-entry.ts"
-import { hitStep, transcriptTarget } from "./transcript-focus.ts"
+import { earlierChat, hitStep, transcriptTarget } from "./transcript-focus.ts"
 import {
   dayLabel,
   scrollToEnd,
@@ -40,6 +40,16 @@ const NO_IMAGES: ReadonlyMap<string, readonly string[]> = new Map()
 const NO_FAILED: ReadonlySet<string> = new Set()
 
 const PLAIN: TranscriptShow = {}
+const STILL: ReturnType<typeof useLiveChat> = {
+  live: false,
+  compacting: false,
+  from: null,
+  thread: null,
+  status: null,
+  onTool: false,
+  screen: null,
+  tails: new Map(),
+}
 const NEW_CHAT: TranscriptState = { kind: "ready", transcript: EMPTY, cursor: null, older: null }
 
 export function TranscriptView({
@@ -58,7 +68,9 @@ export function TranscriptView({
   tab?: string
 }) {
   const locale = useLocale()
-  const loader = useTranscript(model, task.id, active, isBot(task), tab)
+  const past = useStore(earlierChat)
+  const session = !tab && past?.taskId === task.id ? past.sessionId : undefined
+  const loader = useTranscript(model, task.id, active, isBot(task), tab, session)
   useChatPending(task.id, loader.state.kind === "loading")
   const loadedHere = useRef(loader.state.kind === "loading")
   if (loader.state.kind === "loading") loadedHere.current = true
@@ -97,6 +109,15 @@ export function TranscriptView({
   }, [show.thinking, ready, entries])
 
   const kind = task.rowStatus?.kind
+  const now = useLiveChat({
+    model,
+    task,
+    active: active && !session,
+    entries,
+    transcript: ready?.transcript ?? null,
+    refresh: loader.refresh,
+    tab,
+  })
   const {
     live,
     compacting,
@@ -106,15 +127,7 @@ export function TranscriptView({
     onTool,
     screen,
     tails,
-  } = useLiveChat({
-    model,
-    task,
-    active,
-    entries,
-    transcript: ready?.transcript ?? null,
-    refresh: loader.refresh,
-    tab,
-  })
+  } = session ? STILL : now
   const settled = useMemo(
     () => (from === null ? entries : entries.filter((entry) => entry.index < from)),
     [entries, from],
@@ -153,7 +166,7 @@ export function TranscriptView({
   }, [entries, screen])
 
   const place = useReadingPlace(
-    ready ? `${task.id}/${tab ?? engineTab ?? ""}` : null,
+    ready ? `${task.id}/${session ?? tab ?? engineTab ?? ""}` : null,
     thread,
     pinned,
     entries.at(-1)?.index ?? -1,
@@ -276,6 +289,19 @@ export function TranscriptView({
   const latest = (away || place.unread) && (
     <JumpToLatest label={t(place.unread ? "chatbar.newBelow" : "chatbar.latest")} onClick={toLatest} />
   )
+  const back = session && (
+    <div className={s.CHAT_EARLIER} data-tp-part="earlier-chat">
+      <span className="min-w-0 flex-1">{t("transcript.earlierShown")}</span>
+      <Button
+        onClick={() => {
+          pinned.current = true
+          earlierChat.set(null)
+        }}
+      >
+        {t("transcript.earlierBack")}
+      </Button>
+    </div>
+  )
   const blank = entries.length === 0 && !screen
   const hello = blank && !live && startedOver
   return (
@@ -332,10 +358,11 @@ export function TranscriptView({
                   {liveStatus}
                 </div>
               )}
-              {footer}
+              {back || footer}
             </div>
           ) : (
             <>
+              {back}
               {latest && <div className={s.CHAT_JUMP}>{latest}</div>}
               {liveStatus && <div className={s.CHAT_BAR_STATUS}>{liveStatus}</div>}
             </>

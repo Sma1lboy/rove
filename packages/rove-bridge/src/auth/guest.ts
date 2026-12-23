@@ -290,7 +290,7 @@ export class GuestLinks {
           guest: { taskId, title, expiresAt: saved.expiresAt },
         }
       case "output.read": {
-        const { tab: _tab, ...rest } = a
+        const { tab: _tab, session: _session, ...rest } = a
         const spec = AREA_OPS["output.read"]
         if (!spec) throw new BridgeError("UNKNOWN_OP", "output.read")
         return spec.run({ ...rest, taskId }, { api: this.deps.api })

@@ -4,6 +4,7 @@ import { formatChord } from "@sma1lboy/rove-client/keys/chord-glyphs.ts"
 import { matchesHelpAction } from "@sma1lboy/rove-client/keys/help-groups.ts"
 import { currentPrefixConfiguration } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
 import { relativeAge } from "@sma1lboy/rove-core/lib/pure/display/relative-time.ts"
+import { markWords } from "@sma1lboy/rove-core/lib/pure/display/search-words.ts"
 import { useState } from "react"
 import type { PaletteAction } from "../../keys/palette-actions"
 import { useTheme } from "../context/theme"
@@ -12,7 +13,7 @@ import { currentPaletteActions, useBindings } from "../lib/keymap"
 import { useTerminalSize } from "../lib/use-terminal-size"
 import { type DialogContext, useDialog, useDialogPaddingX } from "../ui/dialog"
 import { INPUT_SCROLL } from "../ui/input-scroll"
-import { type PaletteSearch, splitMarked, useMatchingTasks, useSaid } from "./palette-search"
+import { type PaletteSearch, useMatchingTasks, useSaid } from "./palette-search"
 
 type Entry =
   | {
@@ -29,6 +30,7 @@ type Entry =
       readonly name: string
       readonly taskId: string
       readonly tabId?: string
+      readonly earlier: boolean
       readonly role: "user" | "assistant"
       readonly at: string
       readonly snippet: string
@@ -92,6 +94,7 @@ export function CommandPalette({
           name: hit.title,
           taskId: hit.taskId,
           ...(hit.tabId ? { tabId: hit.tabId } : {}),
+          earlier: hit.sessionId !== undefined,
           role: hit.role,
           at: hit.at,
           snippet: hit.snippet,
@@ -173,14 +176,14 @@ export function CommandPalette({
                     )}
                     {row.kind === "said" && (
                       <text fg={theme.textMuted} flexShrink={0}>
-                        {`${t(row.role === "user" ? "search.you" : "search.agent")} · ${relativeAge(Date.parse(row.at), now)}`}
+                        {`${row.earlier ? `${t("search.earlier")} · ` : ""}${t(row.role === "user" ? "search.you" : "search.agent")} · ${relativeAge(Date.parse(row.at), now)}`}
                       </text>
                     )}
                   </box>
                   {row.kind === "said" && (
                     <text fg={theme.textMuted}>
                       {"  "}
-                      {splitMarked(row.snippet, query).map((part, i) => (
+                      {markWords(row.snippet, query).map((part, i) => (
                         // biome-ignore lint/suspicious/noArrayIndexKey: parts are positional
                         <span key={i} fg={i % 2 === 1 ? theme.accent : theme.textMuted}>
                           {part}

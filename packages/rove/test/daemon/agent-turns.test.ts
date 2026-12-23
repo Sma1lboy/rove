@@ -90,6 +90,22 @@ describe("AgentTurnsStore", () => {
     expect(store.list().some((t) => t.taskId === "task-3")).toBe(false)
   })
 
+  it("names each conversation of a task once, without the turns themselves", async () => {
+    const { store } = await createStore()
+    await store.record([
+      record({ sessionId: "s1", tabId: "tab-1" }),
+      record({ id: "msg_b", sessionId: "s1", tabId: "tab-1" }),
+      record({ id: "msg_c", sessionId: "s2" }),
+      record({ id: "msg_d", taskId: "task-2", sessionId: "s3" }),
+      record({ id: "msg_e" }),
+    ])
+    expect(store.conversations("task-1")).toEqual([
+      { taskId: "task-1", tabId: "tab-1", vendor: "claude", sessionId: "s1" },
+      { taskId: "task-1", vendor: "claude", sessionId: "s2" },
+    ])
+    expect(store.conversations()).toHaveLength(3)
+  })
+
   it("drops a deleted task's turns", async () => {
     const { store } = await createStore()
     await store.record([record(), record({ taskId: "task-2" })])

@@ -152,7 +152,7 @@ async function alreadyDelivered(segment: ChainSegment, sessionId: string, id: st
   const { history } = protocolEntry(segment.protocol as VendorId)
   if (!history.readHistoryWindow) return false
   const window = await history
-    .readHistoryWindow(sessionId, { limit: 4, readBudget: MARK_READ, match: id })
+    .readHistoryWindow(sessionId, { limit: 4, readBudget: MARK_READ, match: [id] })
     .catch(() => null)
   return !!window?.messages.some((m) => m.role === "user")
 }
