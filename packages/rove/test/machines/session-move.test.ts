@@ -109,6 +109,7 @@ describe("session-move preconditions", () => {
     ["TASK_STATE_UNKNOWN", task({}, null), "narwhal"],
     ["MULTI_REPO_UNSUPPORTED", task({ extraRepos: [{}] }), "narwhal"],
     ["TASK_NOT_MOVABLE", task({ kind: "dir" }), "narwhal"],
+    ["TASK_NOT_MOVABLE", task({ repo: "ssh://dev@far.test/srv/app" }), "narwhal"],
     ["SAME_MACHINE", task(), "local"],
   ])("refuses with %s", (code, view, to) => {
     expect(() => checkMovable(view, "local", to)).toThrow(expect.objectContaining({ code }))

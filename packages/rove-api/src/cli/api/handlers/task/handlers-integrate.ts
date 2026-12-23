@@ -13,6 +13,7 @@ import {
   runSpeculativeTreeCheck,
 } from "@sma1lboy/rove-core/verify/speculative.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { refuseSshSession, sshComputerOf } from "@sma1lboy/rove-daemon/ssh-session.ts"
 import { promptlessTasks } from "../../review/list-filter.ts"
 import { remoteIntegrate } from "../../review/remote-review.ts"
 import { ApiError, type VerbContext } from "../../verbs/types.ts"
@@ -86,6 +87,10 @@ function filterEligibleTasks(
   for (const t of ordered) {
     if (!t.worktreePath) {
       skippedTasks.push({ taskId: t.id, reason: "no_worktree" })
+      continue
+    }
+    if (sshComputerOf(t.repo)) {
+      skippedTasks.push({ taskId: t.id, reason: "ssh_session" })
       continue
     }
     if (linkedWorktree(t.worktreePath)) {
@@ -190,7 +195,7 @@ export async function handleIntegrate(ctx: VerbContext): Promise<unknown> {
   const daemon = daemonOf(ctx)
   const { args } = ctx
   const idsFlag = args.str("task-ids")
-  const repoFlag = args.path("repo")
+  const repoFlag = args.present("repo") ? args.requireRepo("repo") : undefined
   const groupFlag = args.str("group")
   const checkCmd = args.str("check")
   const timeoutSec = args.int("timeout") ?? 180
@@ -201,6 +206,8 @@ export async function handleIntegrate(ctx: VerbContext): Promise<unknown> {
   }
 
   const selectedTasks = await loadIntegrationTasks(ctx, daemon, idsFlag, repoFlag, groupFlag)
+  const local = selectedTasks.filter((task) => !sshComputerOf(task.repo))
+  if (idsFlag || local.length === 0) for (const task of selectedTasks) refuseSshSession(task, "integrate")
   if (idsFlag) {
     const forwarded = await remoteIntegrate(ctx, selectedTasks)
     if (forwarded) return forwarded

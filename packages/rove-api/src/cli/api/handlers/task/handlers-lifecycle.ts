@@ -9,6 +9,7 @@ import type { LandResult } from "@sma1lboy/rove-daemon/daemon/contracts/contract
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { TeardownScope } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
 import { pathWithin, samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
+import { refuseSshSession } from "@sma1lboy/rove-daemon/ssh-session.ts"
 import { gitRepoOf } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { workspaceCapabilities } from "@sma1lboy/rove-daemon/workspace.ts"
 import { reportBranchDeletion } from "../../review/delete-branch-report.ts"
@@ -23,6 +24,7 @@ const DELETE_WAIT_TIMEOUT_MS = 60_000
 const DELETE_POLL_INTERVAL_MS = 250
 
 interface DeleteSubject {
+  readonly title?: string
   readonly repo: string
   readonly gitRepo?: string
   readonly branch?: string
@@ -99,6 +101,7 @@ async function queueDeletion(ctx: VerbContext, taskId: string, self: Dispatcher 
     deleteBranch || deleteRemote
       ? (await daemon.request<{ task: DeleteSubject }>("task.get", { taskId })).task
       : undefined
+  if (deleteRemote && subject) refuseSshSession(subject, "delete --delete-remote")
   let res: QueuedDelete["res"]
   try {
     res = (await daemon.request("task.delete", {

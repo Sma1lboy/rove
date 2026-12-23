@@ -17,6 +17,7 @@ import { VERIFY_ENGINES, type VerifierRunResult, pickVerifierEngine } from "@sma
 import type { VerifyEngineId, VerifyEvidencePacket, VerifyUsage } from "@sma1lboy/rove-core/verify/types.ts"
 import type { Delivery } from "@sma1lboy/rove-daemon/daemon/contracts/delivery-contracts.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { refuseSshSession } from "@sma1lboy/rove-daemon/ssh-session.ts"
 import { type TaskRepoView, taskRepos } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { remoteVerify } from "../../review/remote-review.ts"
 import { visibleReview } from "../../review/review-sessions.ts"
@@ -105,6 +106,7 @@ export async function handleVerify(ctx: VerbContext): Promise<unknown> {
   const daemon = daemonOf(ctx)
   const taskId = ctx.args.require("task-id")
   const { task } = await daemon.request<{ task: SerializedTask }>("task.get", { taskId })
+  refuseSshSession(task, "verify")
   const forwarded = await remoteVerify(ctx, task)
   if (forwarded) {
     const packet = forwarded as unknown as VerifyEvidencePacket

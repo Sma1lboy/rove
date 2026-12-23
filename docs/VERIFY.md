@@ -66,6 +66,10 @@ IDs and includes a local-to-remote map in `remoteTaskIds`. Repository and group
 scans remain local. For a shell check, explicitly select the machine with
 `--machine` and use its task IDs.
 
+A session of an `ssh://` project has no Rove on the other side, so `verify`,
+`integrate` and `land --verify` refuse it and name the computer its code is on.
+A `--repo` or `--group` scan skips it with the reason `ssh_session`.
+
 ## See also
 
 - [Agent API](API.md)

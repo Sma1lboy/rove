@@ -20,6 +20,7 @@ import { formatDiffComments } from "@sma1lboy/rove-core/worktree/diff-comments.t
 import { openWorktree } from "@sma1lboy/rove-core/worktree/worktree-opener.ts"
 import type { ApiEnvelope, ApiParams } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { fakeSsh } from "./fake-ssh.ts"
 import { type DaemonHarness, bootDaemonHarness, fakeOrchestrator } from "./harness.ts"
 
 const TASK = "01SSHTASK000000000000000000"
@@ -36,26 +37,6 @@ let hub: DaemonHarness
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd, stdio: "ignore" })
-
-function fakeSsh(from: string, to: string): string {
-  const bin = join(base, "bin")
-  mkdirSync(bin)
-  const script = [
-    "#!/bin/sh",
-    "for last; do :; done",
-    'case "$last" in check|-fN) exit 0;; esac',
-    `[ -e '${base}/cut' ] && exit 255`,
-    `printf '%s\\n' "$last" >> '${sent}'`,
-    `out=$(mktemp '${base}/reply.XXXXXX')`,
-    `sh -c "$(printf '%s' "$last" | sed 's|${from}|${to}|g')" > "$out"`,
-    "code=$?",
-    `wc -c < "$out" >> '${answered}'`,
-    `sed 's|${to}|${from}|g' "$out"`,
-    "exit $code",
-  ]
-  writeFileSync(join(bin, "ssh"), `${script.join("\n")}\n`, { mode: 0o755 })
-  return bin
-}
 
 beforeEach(async () => {
   base = realpathSync(mkdtempSync(join(tmpdir(), "rove-ssh-files-")))
@@ -77,7 +58,7 @@ beforeEach(async () => {
     git(root, "commit", "-m", "start")
   }
   symlinkSync(join(dirname(worktree), "outside", "secret.md"), join(worktree, "link.md"))
-  vi.stubEnv("PATH", `${fakeSsh(join(base, "shared"), join(base, "elsewhere"))}:${process.env.PATH}`)
+  vi.stubEnv("PATH", `${fakeSsh(base, join(base, "shared"), join(base, "elsewhere"))}:${process.env.PATH}`)
   const home = join(base, "hub")
   mkdirSync(home)
   let repo = ""
