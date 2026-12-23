@@ -43,6 +43,8 @@ In the web and desktop apps, **Make one with an agent** (Appearance) and **Chang
 
 **Set all four variables together with `ROVE_HOME_DIR`.** Changing only `ROVE_HOME_DIR` leaves a second Rove talking to your main daemon or PTY host.
 
+A daemon with its own `ROVE_HOME_DIR` does not update the Rove skill in your engines' folders; run `rove skill install` there if you want it.
+
 | Variable | Moves |
 |---|---|
 | `ROVE_DAEMON_SOCKET_PATH` | Daemon socket |
