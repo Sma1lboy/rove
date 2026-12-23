@@ -1,8 +1,9 @@
 import type { RelayTunnelClient, TunnelWebSocket } from "@hsinsekai-nanami/client"
 import type { RelayProxySocket, RelayStreamInit, RelayTransport } from "./relay-transport.ts"
 
-export type Tunnel = Pick<RelayTunnelClient, "state" | "connect" | "fetch" | "openSocket">
+export type Tunnel = Pick<RelayTunnelClient, "state" | "connect" | "fetch" | "openSocket" | "close" | "lastFrameAt">
 
+const SILENT_MS = 5000
 const TOKEN_PROTOCOL = "rove.bearer."
 const NO_BODY = new Set([101, 204, 205, 304])
 export const MAX_RELAY_PROXY_BODY_BYTES = 512 * 1024
@@ -51,7 +52,10 @@ function createRelaySocketClass(tunnel: Tunnel): RelayTransport["WebSocket"] {
     }
 
     close(): void {
+      const silent =
+        this.readyState !== 3 && tunnel.state === "ready" && Date.now() - tunnel.lastFrameAt >= SILENT_MS
       this.sock?.close()
+      if (silent) tunnel.close()
       this.closed()
     }
 
