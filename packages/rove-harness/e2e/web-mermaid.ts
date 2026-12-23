@@ -15,13 +15,16 @@ const server = Bun.serve({
 const origin = server.url.origin
 const isMermaid = (url: string) => /\/mermaid\.min-[\w-]+\.js$/.test(url)
 
-async function open(browser: Browser, phone: boolean, scheme: "light" | "dark", path: string) {
+const noRelay = () => Object.defineProperty(window, "__roveRelay", { get: () => undefined, set: () => {} })
+
+async function open(browser: Browser, phone: boolean, scheme: "light" | "dark", path: string, direct = false) {
   const context = await browser.newContext({
     viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 900 },
     deviceScaleFactor: 2,
     hasTouch: phone,
     colorScheme: scheme,
   })
+  if (direct) await context.addInitScript(noRelay)
   const page = await context.newPage()
   page.setDefaultTimeout(15_000)
   const asked: string[] = []
@@ -40,12 +43,14 @@ const picture = (page: Page) =>
     .locator("[data-md-diagram] img")
     .evaluate((img: HTMLImageElement) => img.decode().then(() => ({ src: img.src, width: img.naturalWidth, asked: img.width })))
 
-async function gallery(browser: Browser, name: string) {
-  const { page, asked, blocked, strangers } = await open(browser, false, "light", "gallery.html")
+async function gallery(browser: Browser, engine: string, direct: boolean) {
+  const name = `${engine}, ${direct ? "from the bridge" : "through a relay"}`
+  const { page, asked, blocked, strangers } = await open(browser, false, "light", "gallery.html", direct)
   await tile(page).locator('[data-md-diagram="drawn"]').waitFor()
   const flow = await picture(page)
   expect(flow.width > 100, `${name}: a flowchart is drawn at its own size (${flow.width}px)`)
-  expect(page.workers().some((w) => w.url().includes("mermaid-worker")), `${name}: it is drawn off the page's thread`)
+  const worker = page.workers().some((w) => w.url().includes("mermaid-worker"))
+  expect(worker === direct, `${name}: ${direct ? "it is drawn off the page's thread" : "no worker, which the relay page forbids"}`)
   expect(asked.filter(isMermaid).length === 1, `${name}: the drawing code is loaded once`)
 
   await tile(page).evaluate((el) => {
@@ -100,13 +105,13 @@ async function gallery(browser: Browser, name: string) {
 async function chat(browser: Browser, phone: boolean, scheme: "light" | "dark") {
   const size = phone ? "phone" : "desktop"
   const plain = await open(browser, phone, scheme, "demo.html?bots&long=3")
-  await plain.page.getByText("Momo").first().click()
+  await plain.page.getByText("Yuzu").first().click()
   await plain.page.getByText("Turn 3 done").waitFor()
-  expect(!plain.asked.some((url) => /mermaid/.test(url)), `${size}: a chat with no diagram loads none of it`)
+  expect(!plain.asked.some(isMermaid), `${size}: a chat with no diagram never fetches the drawing code`)
   await plain.page.context().close()
 
   const { page } = await open(browser, phone, scheme, "demo.html?bots&long=3&diagram")
-  await page.getByText("Momo").first().click()
+  await page.getByText("Yuzu").first().click()
   await page.locator('[data-md-diagram="drawn"]').nth(1).waitFor()
   await page.locator('[data-md-diagram="failed"]').waitFor()
   const wide = await page.locator("[data-md-diagram] img").evaluateAll((all) =>
@@ -118,18 +123,40 @@ async function chat(browser: Browser, phone: boolean, scheme: "light" | "dark") 
   await page.context().close()
 }
 
+async function file(browser: Browser) {
+  const { page } = await open(browser, false, "light", "demo.html?bots")
+  await page.getByText("Retry failed charges").first().click()
+  await page.evaluate(() => {
+    const demo = Reflect.get(window, "__roveDemo") as { put(op: string, reply: unknown): void }
+    const source = "stateDiagram-v2\n  [*] --> Idle\n  Idle --> Busy: send\n  Busy --> Idle: done"
+    demo.put("files.list", { files: ["docs/states.mmd"], truncated: false })
+    demo.put("file.read", { path: "docs/states.mmd", mime: "text/vnd.mermaid", size: source.length, base64: btoa(source) })
+  })
+  await page.getByRole("button", { name: "Files", exact: true }).first().click()
+  const row = page.getByText("states.mmd").first()
+  if (!(await row.isVisible().catch(() => false))) await page.getByText("docs", { exact: true }).first().click()
+  await row.click()
+  const img = page.locator('img[alt="Diagram"]')
+  await img.waitFor()
+  expect((await img.evaluate((el: HTMLImageElement) => el.decode().then(() => el.naturalWidth))) > 50, "a .mmd file opens as a diagram")
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/mermaid-file.png` })
+  await page.context().close()
+}
+
 const chrome = await chromium.launch()
 try {
-  await gallery(chrome, "chromium")
+  await Promise.all([gallery(chrome, "chromium", true), gallery(chrome, "chromium", false)])
   await chat(chrome, true, "light")
   await chat(chrome, false, "dark")
+  await file(chrome)
 } finally {
   await chrome.close()
 }
 if (process.argv.includes("webkit")) {
   const safari = await webkit.launch()
   try {
-    await gallery(safari, "webkit")
+    await gallery(safari, "webkit", true)
+    await gallery(safari, "webkit", false)
   } finally {
     await safari.close()
   }
