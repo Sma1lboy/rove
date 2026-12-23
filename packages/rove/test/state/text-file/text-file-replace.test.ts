@@ -94,6 +94,52 @@ describe("a save never drops text it has not seen", () => {
     }
   })
 
+  test("a leftover folder that Rove did not make is left alone, and nothing of it is moved", () => {
+    const outside = join(dir, "outside")
+    const folder = join(dir, "work", "repo")
+    fs.mkdirSync(folder, { recursive: true })
+    fs.mkdirSync(outside)
+    fs.writeFileSync(join(outside, "secret"), "secret")
+    const old = new Date(Date.now() - 2 * 3600_000)
+    const room = (n: number) => join(folder, `.rove-000000${n + 10}-0000-4000-8000-000000000000.tmp`)
+    const note = (name: unknown) => JSON.stringify({ name, base: "b", mine: "m" })
+    const planted = ["..", ".", "", "/", "/x", "../x", "a/b", "a\0b", "a\\b", ".git", ".GIT", 7, null, undefined].map(
+      note,
+    )
+    planted.push("not json", "null", "[]", '"x"')
+    for (const [n, text] of planted.entries()) {
+      fs.mkdirSync(room(n))
+      fs.writeFileSync(join(room(n), "old"), `planted ${n}`)
+      fs.writeFileSync(join(room(n), "save.json"), text)
+    }
+    const linked = planted.length
+    for (const n of [linked, linked + 1]) {
+      fs.mkdirSync(room(n))
+      fs.writeFileSync(join(room(n), "save.json"), note("x.md"))
+    }
+    fs.symlinkSync(join(outside, "secret"), join(room(linked), "old"))
+    fs.mkdirSync(join(room(linked + 1), "old"))
+    fs.mkdirSync(join(outside, "room"))
+    fs.writeFileSync(join(outside, "room", "old"), "far")
+    fs.writeFileSync(join(outside, "room", "save.json"), note("y.md"))
+    fs.symlinkSync(join(outside, "room"), room(linked + 2))
+    fs.mkdirSync(room(linked + 3))
+    fs.writeFileSync(join(room(linked + 3), "theirs.txt"), "theirs")
+    for (let n = 0; n <= linked + 3; n++) fs.lutimesSync(room(n), old, old)
+    fs.utimesSync(join(outside, "room"), old, old)
+    const all = () =>
+      fs
+        .readdirSync(dir, { recursive: true, withFileTypes: true })
+        .map((entry) => {
+          const path = join(entry.parentPath, entry.name)
+          return entry.isFile() ? `${path}: ${fs.readFileSync(path, "utf8")}` : path
+        })
+        .sort()
+    const before = all()
+    writeTextAt(join(folder, "n.md"), "mine", null)
+    expect(all()).toEqual([...before, `${join(folder, "n.md")}: mine`].sort())
+  })
+
   test.skipIf(!["darwin", "linux"].includes(process.platform))("two files trade places in one step", () => {
     fs.writeFileSync(file, "first")
     expect(JSON.parse(cut("bun", "changed"))).toMatchObject({

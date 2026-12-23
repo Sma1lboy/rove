@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from "node:fs"
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path"
-import { type Replaced, closeRoom, openRoom, placeNew, replaceFile } from "./daemon/infra/replace-file.ts"
+import { type Replaced, closeRoom, namesGit, openRoom, placeNew, replaceFile } from "./daemon/infra/replace-file.ts"
 
 export const TEXT_FILE_MAX_BYTES = 4 * 1024 * 1024
 
@@ -36,7 +36,6 @@ const isMissing = (err: unknown): boolean => {
   return code === "ENOENT" || code === "ENOTDIR"
 }
 const revOf = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex")
-const namesGit = (path: string): boolean => path.split(/[\\/]/).some((part) => /^\.git[. ]*$/i.test(part))
 
 function follow(asked: string, shown: string): string {
   try {

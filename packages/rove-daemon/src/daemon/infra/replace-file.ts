@@ -19,6 +19,7 @@ const LEFTOVER = /^\.rove-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.tmp$/
 const LEFTOVER_AFTER_MS = 3600_000
 const TAKEN = "old"
 const NOTE = "save.json"
+const OWN = new Set([".gitignore", "next", NOTE, TAKEN])
 const NAME_MAX_BYTES = 200
 
 type Swap = (a: string, b: string) => boolean
@@ -48,6 +49,8 @@ export function swap(a: string, b: string): boolean {
   return loaded?.(a, b) === true
 }
 
+export const namesGit = (path: string): boolean => path.split(/[\\/]/).some((part) => /^\.git[. ]*$/i.test(part))
+
 const codeOf = (err: unknown) => (err as NodeJS.ErrnoException).code
 
 export interface Versions {
@@ -56,13 +59,26 @@ export interface Versions {
   readonly of: (path: string) => string | null
 }
 
+function noteOf(room: string): { readonly name: string; readonly base: string; readonly mine: string } | null {
+  const path = join(room, NOTE)
+  if (!lstatSync(path).isFile() || !lstatSync(join(room, TAKEN)).isFile()) return null
+  const { name, base, mine } = JSON.parse(readFileSync(path, "utf8")) ?? {}
+  if (typeof name !== "string" || typeof base !== "string" || typeof mine !== "string") return null
+  return name === "" || name === "." || name === ".." || /[\\/\0]/.test(name) || namesGit(name)
+    ? null
+    : { name, base, mine }
+}
+
 function finishLeftover(room: string, folder: string, of: Versions["of"]): void {
-  const taken = join(room, TAKEN)
-  if (existsSync(taken)) {
-    const { name, base, mine } = JSON.parse(readFileSync(join(room, NOTE), "utf8")) as Record<string, string>
-    const path = join(folder, basename(name as string))
+  const names = readdirSync(room)
+  if (names.some((name) => !OWN.has(name))) return
+  if (names.includes(TAKEN)) {
+    const note = noteOf(room)
+    if (!note) return
+    const taken = join(room, TAKEN)
+    const path = join(folder, note.name)
     const rev = of(taken)
-    if (rev === mine || (rev === base && existsSync(path))) rmSync(taken)
+    if (rev === note.mine || (rev === note.base && existsSync(path))) rmSync(taken)
     else handBack(taken, path)
   }
   closeRoom(room)
@@ -77,7 +93,10 @@ function clearLeftovers(folder: string, of: Versions["of"]): void {
     if (!LEFTOVER.test(name)) continue
     const path = join(folder, name)
     try {
-      if (Date.now() - lstatSync(path).mtimeMs > LEFTOVER_AFTER_MS) finishLeftover(path, folder, of)
+      const stat = lstatSync(path)
+      if (Date.now() - stat.mtimeMs <= LEFTOVER_AFTER_MS) continue
+      if (stat.isFile()) rmSync(path)
+      else if (stat.isDirectory()) finishLeftover(path, folder, of)
     } catch {}
   }
 }

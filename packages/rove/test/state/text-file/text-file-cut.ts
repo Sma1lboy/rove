@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { readFileSync, readdirSync, writeFileSync } from "node:fs"
+import { readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { openRoom, replaceFile, swap } from "@sma1lboy/rove-daemon/daemon/infra/replace-file.ts"
 
@@ -9,10 +9,11 @@ const revOf = (text: string) => createHash("sha256").update(text).digest("hex")
 const of = (path: string) => revOf(readFileSync(path, "utf8"))
 const room = openRoom(dirname(file), of)
 const next = join(room, "next")
-const probe = join(room, "probe")
+const probe = join(dirname(file), "probe")
 writeFileSync(next, "mine")
 writeFileSync(probe, "probe")
 const swaps = swap(next, probe) && swap(next, probe)
+rmSync(probe)
 let looked = false
 const reply = replaceFile(room, next, file, {
   base: revOf("old"),
