@@ -2,7 +2,7 @@ import { parseFileQuery } from "@sma1lboy/rove-core/lib/pure/files/file-query.ts
 import { type ReactNode, useMemo } from "react"
 import { docAddress } from "../browser/browser-url.ts"
 import { fileHome } from "../browser/file-home.ts"
-import type { OpenPath } from "../editor/rich/link-actions.tsx"
+import type { OpenPath } from "../editor/rich/links.ts"
 import { rowsAround } from "../lib/every-row.ts"
 import { requestRemembered, useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"

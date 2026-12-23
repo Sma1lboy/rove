@@ -15,6 +15,7 @@ export interface MenuState {
   readonly items: readonly MenuItem[]
   readonly target?: Element
   readonly fromKeyboard?: boolean
+  readonly keepFocus?: boolean
   readonly minWidth?: number
   readonly right?: number
   readonly start?: number

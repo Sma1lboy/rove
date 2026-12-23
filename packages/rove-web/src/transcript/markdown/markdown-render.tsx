@@ -23,6 +23,7 @@ import {
   defaultRemarkPlugins,
 } from "streamdown/core"
 import { mediaKind } from "../../artifacts/artifact.ts"
+import { linkedPath } from "../../editor/rich/links.ts"
 import { t } from "../../i18n/index.ts"
 import * as s from "../../ui/chat/transcript.ts"
 import { CopyButton } from "../../ui/controls/copy-button.tsx"
@@ -56,17 +57,11 @@ export function linkTarget(url: string): string {
 }
 
 const PATH = "rove://path/"
-const NOT_A_PATH = /^(?:[#?~\\]|\/[\\/]|(?![\w-]+(?:\.[\w-]+)+:\d+(?::\d+)?$)[a-z][a-z0-9+.-]*:)/i
 
 export function pathTarget(url: string): string {
   if (url.startsWith(PATH)) return ""
-  if (!url || NOT_A_PATH.test(url)) return linkTarget(url)
-  const line = /#L\d+(?:-L?\d+)?$/.exec(url)?.[0] ?? ""
-  try {
-    return `${PATH}${encodeURIComponent(decodeURIComponent(url.replace(/[?#].*$/, "")) + line)}`
-  } catch {
-    return ""
-  }
+  const path = linkedPath(url)
+  return path === null ? linkTarget(url) : path && PATH + encodeURIComponent(path)
 }
 
 const CJK = /[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef]/

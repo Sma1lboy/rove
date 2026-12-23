@@ -4,15 +4,19 @@ Project docs are Markdown files that every session of a project shares, whatever
 
 ## Write one
 
-Press **+** and give it a name. It opens for editing and saves as you type. **View** shows it rendered, **Edit** shows the Markdown. Right-click a document, or press **…** while it is open, to rename it, delete it, copy its path or add it to your message. Deleting shows **Undo**.
+Press **+** and give it a name. It opens for editing and saves as you type. **View** shows it rendered, and **Edit** lets you change it the way it looks. Right-click a document, or press **…** while it is open, to rename it, delete it, copy its path or add it to your message. Deleting shows **Undo**.
 
-While editing, `ctrl+f` (`cmd+f` on macOS) finds and replaces, and `ctrl+s` (`cmd+s`) saves at once.
+While editing, type `/` on an empty line to insert a heading, list, table or code block, or use the buttons above the text. The outline button lists the headings. On a phone the buttons sit below the text, and **More** (`…`) holds the rest, including the outline and find. `ctrl+f` (`cmd+f` on macOS) finds text, and `ctrl+s` (`cmd+s`) saves at once.
 
-Links in a document open beside it in **View**: `[plan](plan.md)` opens another project document, and a full path such as `/home/me/app/src/a.ts#L12` opens that file. A relative path counts from the documents' own folder, so one that names no document there, for example `src/a.ts`, stays plain text. A path to a project document in a chat opens the shared document too, at the line the link names.
+The **Edit Markdown** button switches to the Markdown source, where `ctrl+f` also replaces. The browser remembers which one you used.
+
+Saving changes only the blocks you edited. Everything else in the file stays byte for byte as it was. HTML blocks, front matter, comments, footnotes and link definitions appear as their source in a dashed box, and you can edit them there. A file that mixes two kinds of line endings opens as Markdown, with a line saying why.
+
+Links in a document open beside it. In **View**, click one; in **Edit**, use Ctrl+click (Cmd+click on a Mac) or **Link → Open link**. `[plan](plan.md)` opens another project document, and a full path such as `/home/me/app/src/a.ts#L12` opens that file. A relative path counts from the documents' own folder, so one that names no document there, for example `src/a.ts`, stays plain text. A path to a project document in a chat opens the shared document too, at the line the link names.
 
 ## Discuss a passage
 
-Select text in either view and press **Quote**. The file path, the line numbers and the text go into the session's message box, so you can ask the agent about exactly those lines.
+Select text, in **View** or while editing, and press **Quote**. The file path, the line numbers and the text go into the session's message box, so you can ask the agent about exactly those lines.
 
 ## Write notes and send them together
 
@@ -73,7 +77,7 @@ In `~/.rove/docs/<project>/`, outside your repository, on the machine the sessio
 
 ## Limits
 
-- A document can be up to 4 MB. One longer than 500,000 characters opens for editing only, because showing it rendered would freeze the page.
+- A document can be up to 4 MB. One longer than 500,000 characters opens as Markdown only, because showing it formatted would freeze the page.
 - History keeps the last 200 versions of a document, and 256 MB or 5,000 versions per project. A document past its limit loses the version that was replaced soonest; a project past its limit loses its oldest versions. The latest text of a document always stays.
 - Sessions with no folder have no project docs.
 - People you share a session with cannot open them.

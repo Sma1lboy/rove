@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
-import { PHONE, WIDE, browser, check, dir, editor, home, list, mode, open, shoot, until, visit, walk } from "./docs/stand.ts"
+import { PHONE, WIDE, browser, check, dir, editor, home, list, mode, open, rich, shoot, until, visit, walk } from "./docs/stand.ts"
 import { worktree } from "./tour/seed.ts"
 
 const PLAN = "# Release plan\n\nShip the login fix first.\n\n- [ ] Tell support\n\n![Chart](./chart.png)\n\n<script>document.title = 'ran'</script>\n"
@@ -196,23 +196,25 @@ async function sharing(context: BrowserContext, A: string): Promise<void> {
   check("the next version keeps the link", (await link.inputValue()) === url && pages.size === 1)
 }
 
-async function typed(context: BrowserContext, A: string): Promise<void> {
+async function typed(context: BrowserContext, A: string, markdown: boolean): Promise<void> {
+  const where = markdown ? "" : "formatted: "
   await writeFile(join(dir, "plan.md"), PLAN)
-  const page = await visit(context, A)
+  const page = await visit(context, A, false, markdown)
   await open(page, "plan.md")
   await mode(page, "Edit")
   const type = async (words: string) => {
-    await editor(page).click()
-    await page.keyboard.press("ControlOrMeta+End")
-    await page.keyboard.type(`\n${words}\n`)
+    if (markdown) await editor(page).click()
+    else await rich(page).getByText("Ship the login fix first.").click()
+    await page.keyboard.press(markdown ? "ControlOrMeta+End" : "End")
+    await page.keyboard.type(markdown ? `\n${words}\n` : ` ${words}`)
   }
   await type("Typed before saving a copy.")
   await choose(page, "Save a copy to…")
   const preview = dialogOf(page).locator("[data-export-preview]")
   await preview.waitFor()
-  check("words typed a moment ago are in the copy", await until(async () => (await preview.innerText()).includes("Typed before saving a copy."), 4000), await preview.innerText())
+  check(`${where}words typed a moment ago are in the copy`, await until(async () => (await preview.innerText()).includes("Typed before saving a copy."), 4000), await preview.innerText())
   await page.waitForTimeout(300)
-  await shoot(page, "typed-export-desktop")
+  await shoot(page, `typed-export-${markdown ? "desktop" : "formatted"}`)
   await page.keyboard.press("Escape")
   await dialogOf(page).waitFor({ state: "detached" })
 
@@ -220,7 +222,7 @@ async function typed(context: BrowserContext, A: string): Promise<void> {
   await choose(page, "Share…")
   const shared = dialogOf(page).frameLocator("iframe").locator("body")
   await shared.waitFor()
-  check("and on the page to share", await until(async () => (await shared.innerText()).includes("Typed before sharing."), 4000), await shared.innerText())
+  check(`${where}and on the page to share`, await until(async () => (await shared.innerText()).includes("Typed before sharing."), 4000), await shared.innerText())
   await page.keyboard.press("Escape")
   await dialogOf(page).waitFor({ state: "detached" })
 
@@ -228,15 +230,16 @@ async function typed(context: BrowserContext, A: string): Promise<void> {
   const saved = page.waitForEvent("download")
   await choose(page, "Download")
   const file = await read(await (await saved).path())
-  check("and in the download", file?.includes("Typed before downloading.") === true, file)
+  check(`${where}and in the download`, file?.includes("Typed before downloading.") === true, file)
 
   await type("Not saved yet.")
+  await Bun.sleep(300)
   await writeFile(join(dir, "plan.md"), NEXT)
   await choose(page, "Share…")
   const said = await until(() => page.getByText("First choose what to do about the change on disk.").isVisible(), 4000)
-  check("text that cannot be saved opens nothing and says why", said && (await dialogOf(page).count()) === 0)
+  check(`${where}text that cannot be saved opens nothing and says why`, said && (await dialogOf(page).count()) === 0)
   await page.waitForTimeout(500)
-  await shoot(page, "typed-unsaved-desktop")
+  await shoot(page, `typed-unsaved-${markdown ? "desktop" : "formatted"}`)
   check("and the text on disk stays", (await read(join(dir, "plan.md"))) === NEXT)
 }
 
@@ -281,7 +284,8 @@ await walk(
     ["import", WIDE, importing],
     ["export", WIDE, exporting],
     ["share", WIDE, sharing],
-    ["typed", WIDE, typed],
+    ["typed", WIDE, (context, A) => typed(context, A, true)],
+    ["typed-formatted", WIDE, (context, A) => typed(context, A, false)],
     ["together-desktop", WIDE, together(false)],
     ["together-phone", WIDE, together(true)],
     ["phone", PHONE, phone],

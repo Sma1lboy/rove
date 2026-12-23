@@ -36,14 +36,16 @@ export const RICH_TASK = "relative list-none"
 export const RICH_BOX =
   "absolute top-[0.2em] -left-5.5 grid size-4 cursor-pointer place-items-center rounded-sm border-hairline border-border-strong bg-card p-0 text-transparent aria-checked:border-primary aria-checked:bg-primary aria-checked:text-primary-foreground focus-visible:outline-1 focus-visible:outline-ring disabled:cursor-default touch:after:absolute touch:after:-inset-3 touch:after:content-['']"
 
+export const RICH_NOTED = "bg-primary-soft"
 export const RICH_FOUND = "bg-primary-soft"
 export const RICH_FOUND_HERE = "bg-primary-soft outline-1 outline-ring"
 
 export const RICH_BAR =
-  "scrollbar-none flex flex-none flex-wrap items-center gap-x-3 gap-y-0.5 px-2 w-narrow:flex-nowrap w-narrow:overflow-x-auto py-0.5 w-narrow:order-last w-narrow:border-t-hairline w-narrow:border-border w-narrow:bg-background w-narrow:py-1 [&_svg]:flex-none"
-export const RICH_BAR_END =
-  "ml-auto flex flex-none items-center gap-0.5 w-narrow:sticky w-narrow:-right-2 w-narrow:-mr-2 w-narrow:bg-background w-narrow:px-2"
-export const RICH_BAR_GROUP = "flex flex-none items-center gap-0.5"
+  "flex flex-none flex-wrap items-center gap-x-3 gap-y-0.5 px-2 w-narrow:flex-nowrap w-narrow:justify-between w-narrow:gap-x-0 py-0.5 w-narrow:order-last w-narrow:border-t-hairline w-narrow:border-border w-narrow:bg-background w-narrow:py-1 [&_svg]:flex-none"
+export const RICH_BAR_END = "ml-auto flex flex-none items-center gap-0.5 w-narrow:contents"
+export const RICH_BAR_STYLE = "flex min-w-0 items-center w-narrow:flex-none"
+export const RICH_BAR_GROUP = "flex flex-none items-center gap-0.5 w-narrow:contents"
+export const RICH_TOOL_PHONE = "h-11! w-11! min-w-9 flex-initial!"
 export const RICH_FIND = "flex flex-none items-center gap-0.5 px-2 pb-1"
 export const RICH_COUNT = "min-w-12 flex-none text-center font-sans text-meta text-subtle-foreground tabular-nums"
 

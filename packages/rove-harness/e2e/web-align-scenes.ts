@@ -35,6 +35,7 @@ const ALL: readonly Scene[] = [
   { name: "quick-open", steps: ["Add pagination to invoices", "Files", "Open a file", "type:Open a file:retry"], phone: ["Add pagination to invoices", "Views: Terminal", "Files", "Open a file", "type:Open a file:retry"] },
   { name: "doc-view", steps: ["Fix flaky refund webhook test", "Files", "payment-retries.md"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "payment-retries.md"] },
   { name: "doc-edit", steps: ["Fix flaky refund webhook test", "Files", "payment-retries.md", "Edit"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "payment-retries.md", "Edit"] },
+  { name: "doc-markdown", steps: ["Fix flaky refund webhook test", "Files", "payment-retries.md", "Edit", "Edit Markdown"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "payment-retries.md", "Edit", "Edit Markdown"] },
   { name: "doc-history", steps: ["Fix flaky refund webhook test", "Files", "payment-retries.md", "History", "Not sure who"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "payment-retries.md", "History", "Not sure who"] },
   { name: "doc-import", steps: ["Fix flaky refund webhook test", "Files", "Import a file"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "Import a file"] },
   { name: "doc-export", steps: ["Fix flaky refund webhook test", "Files", "menu:payment-retries.md", "Save a copy to…"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "menu:payment-retries.md", "Save a copy to…"] },

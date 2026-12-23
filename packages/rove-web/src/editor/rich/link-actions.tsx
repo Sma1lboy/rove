@@ -1,11 +1,11 @@
 import type { Editor } from "@tiptap/core"
 import { t } from "../../i18n/index.ts"
+import { openActiveBrowser } from "../../panels/panel-state.ts"
+import { isLocalBrowserHref } from "../../transcript/markdown/markdown-body.tsx"
 import { type MenuItem, dialog, menu } from "../../ui.ts"
 import { TextDialog } from "../../ui/controls/dialogs.tsx"
-import { safeHref } from "./links.ts"
+import { type OpenPath, linkedPath, safeHref } from "./links.ts"
 import { scrollToPos } from "./plugins/offscreen.ts"
-
-export type OpenPath = (path: string) => (() => void) | null
 
 const SITE = /^(?:www\.|[\w-]+(?:\.[\w-]+)*\.(?:com|org|net|io|dev|ai|app|run|me|co|cn|edu|gov)(?:[/:?#]|$))/i
 const MAIL = /^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/
@@ -40,12 +40,16 @@ const decoded = (text: string): string => {
   }
 }
 
-export function linkOpener(editor: Editor, href: string, openPath?: OpenPath): (() => void) | null {
+export function linkOpener(editor: Editor, href: string, openPath: OpenPath | null): (() => void) | null {
+  const path = linkedPath(href.trim())
+  if (path !== null) return (path && openPath?.(path)) || null
   const safe = safeHref(href)
   if (!safe) return null
   if (safe.startsWith("#")) return () => toHeading(editor, decoded(safe.slice(1)))
-  if (/^[a-z][a-z0-9+.-]*:/i.test(safe)) return () => void window.open(safe, "_blank", "noopener,noreferrer")
-  return openPath?.(decoded(safe.replace(/[?#].*$/, ""))) ?? null
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(safe)) return null
+  return () => {
+    if (!isLocalBrowserHref(safe) || !openActiveBrowser(safe)) window.open(safe, "_blank", "noopener,noreferrer")
+  }
 }
 
 export function editLink(editor: Editor): void {
@@ -67,7 +71,7 @@ export function editLink(editor: Editor): void {
   )
 }
 
-export function linkMenu(editor: Editor, target: HTMLElement, openPath?: OpenPath): void {
+export function linkMenu(editor: Editor, target: HTMLElement, openPath: OpenPath | null): void {
   const { href = "" } = editor.getAttributes("link") as { href?: string }
   const open = linkOpener(editor, href, openPath)
   const box = target.getBoundingClientRect()

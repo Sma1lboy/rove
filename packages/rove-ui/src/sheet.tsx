@@ -32,6 +32,7 @@ export function Sheet(props: {
   title?: string
   header?: (close: () => void) => ReactNode
   restoreFocus?: { readonly current: boolean }
+  keepFocus?: boolean
   onClose: () => void
   children: (close: () => void) => ReactNode
 }) {
@@ -43,10 +44,11 @@ export function Sheet(props: {
   onClose.current = props.onClose
   const restoreFocus = useRef(props.restoreFocus)
   restoreFocus.current = props.restoreFocus
+  const keepFocus = useRef(props.keepFocus)
   const close = () => (reducedMotion() ? onClose.current() : setLeaving(true))
   useEffect(() => {
     const before = document.activeElement
-    if (!panel.current?.contains(before)) panel.current?.focus()
+    if (!keepFocus.current && !panel.current?.contains(before)) panel.current?.focus()
     return () => {
       const now = document.activeElement
       if (now && now !== document.body && !panel.current?.contains(now)) return
@@ -70,6 +72,7 @@ export function Sheet(props: {
     <div
       ref={scrim}
       className={`${SCRIM} ${leaving ? "pointer-events-none animate-fade-out" : "motion-safe:animate-fade-in"}`}
+      onMouseDown={(e) => props.keepFocus && e.preventDefault()}
       onKeyDown={(e) => {
         if (e.key !== "Escape" || e.nativeEvent.isComposing || e.keyCode === 229) return
         e.stopPropagation()

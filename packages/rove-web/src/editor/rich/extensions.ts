@@ -7,6 +7,7 @@ import { clipboardPlugin } from "./plugins/clipboard.ts"
 import { colourPlugin } from "./plugins/colour.ts"
 import { findPlugin } from "./plugins/find.ts"
 import { beforeUpdate, offscreenPlugin } from "./plugins/offscreen.ts"
+import { passagesPlugin } from "./plugins/passages.ts"
 import { type SlashKeys, slashPlugin } from "./plugins/slash.ts"
 import { cellBelow, tidyTables } from "./plugins/tables.ts"
 import { schemaExtensions } from "./schema.ts"
@@ -70,6 +71,7 @@ const behaviour = (hooks: Hooks) =>
         clipboardPlugin(this.editor.schema),
         colourPlugin(),
         findPlugin(),
+        passagesPlugin(),
         tidyTables(),
         offscreenPlugin(),
       ]
