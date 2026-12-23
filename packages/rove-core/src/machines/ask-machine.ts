@@ -1,4 +1,5 @@
 import { hostname } from "node:os"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { RoveDaemonClient, RpcTimeoutError } from "@sma1lboy/rove-daemon/client/index.ts"
 import {
   type ApiEnvelope,
@@ -7,6 +8,14 @@ import {
   INSIDE_WORKTREE,
 } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { tooOld } from "./failure.ts"
+
+export const holdsTask =
+  (client: { request(name: "task.get", payload: { taskId: string }): Promise<unknown> }) =>
+  (taskId: string): Promise<boolean> =>
+    client.request("task.get", { taskId }).then(
+      () => true,
+      (err) => !/task not found/i.test(errorMessage(err)),
+    )
 
 const STILL_THERE_MS = 15_000
 

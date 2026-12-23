@@ -179,17 +179,16 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     const client = new RoveDaemonClient(socketPath)
     try {
       await client.connect()
-      const { invokeRouted } = await import("@sma1lboy/rove-core/machines/forward.ts")
+      const [{ invokeRouted }, { holdsTask }] = await Promise.all([
+        import("@sma1lboy/rove-core/machines/forward.ts"),
+        import("@sma1lboy/rove-core/machines/ask-machine.ts"),
+      ])
       return await invokeRouted({
         verb,
         params,
         machine: route?.machine,
         forwarded: route?.forwarded,
-        isLocalTask: (id) =>
-          client.request("task.get", { taskId: id }).then(
-            () => true,
-            () => false,
-          ),
+        isLocalTask: holdsTask(client),
         runHere: async (p) => {
           const run = () =>
             executeVerb(

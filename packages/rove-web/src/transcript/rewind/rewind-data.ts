@@ -74,8 +74,43 @@ export function sortFiles(list: readonly RewindFile[]) {
   }
 }
 
-export const withAside = (text: string, { aside = [] }: RewindReply): string =>
-  aside.length > 0 ? `${text} ${t("rewind.aside", { count: aside.length })} ${aside.join(", ")}` : text
+const NAMED = 3
+
+const LONG = 40
+const COPIES = /^.*?\/\.?rove-rewind-[^/]+(?=\/)/
+
+const nameOf = (path: string): string => path.slice(path.lastIndexOf("/") + 1)
+
+const folderOf = (path: string): string => COPIES.exec(path)?.[0] ?? path.slice(0, path.lastIndexOf("/"))
+
+function withinFolder(path: string): string {
+  const inside = path.slice(folderOf(path).length + 1)
+  const parts = inside.split("/")
+  return inside.length > LONG && parts.length > 2 ? `${parts[0]}/…/${parts.at(-1)}` : inside
+}
+
+function named(paths: readonly string[], show = nameOf): string {
+  const names = paths.slice(0, NAMED).map(show).join(", ")
+  return paths.length > NAMED ? t("rewind.andMore", { names, count: paths.length - NAMED }) : names
+}
+
+export const asideMs = ({ aside = [] }: RewindReply): number | undefined => (aside.length > 0 ? 30_000 : undefined)
+
+export function withAside(text: string, { aside = [] }: RewindReply): string {
+  if (aside.length === 0) return text
+  const folders = [...new Set(aside.map(folderOf))].join(", ")
+  const said = t("rewind.aside", { count: aside.length })
+  return `${text} ${t("rewind.asideIn", { said, folders, names: named(aside, withinFolder) })}`
+}
+
+export function flippedText(redone: boolean, reply: RewindReply): string {
+  const edited = reply.files.filter((file) => file.reverts && (file.owner === "hand" || file.owner === "mixed"))
+  const left = reply.files.filter((file) => !file.reverts).map((file) => file.path)
+  const said = [t(redone ? "rewind.redone" : "rewind.undone")]
+  if (edited.length > 0) said.push(t("rewind.flippedEdits", { count: edited.length }))
+  if (left.length > 0) said.push(t("rewind.flippedLeft", { names: named(left) }))
+  return withAside(said.join(" "), reply)
+}
 
 export function choicesOf(preview: RewindPreview): readonly RewindPart[] {
   const files = preview.files.available && preview.files.list.some((file) => file.reverts || file.owner === "hand")

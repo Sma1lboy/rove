@@ -33,11 +33,13 @@ import { recordSend } from "../client/dispatch-provenance.ts"
 import { type AskOptions, farClient, invokeThere, requestWhileAlive } from "./ask-machine.ts"
 import { withinDeadline } from "./deadline.ts"
 import { discoverMachine, learnedFrom } from "./discover.ts"
-import { failure, machineFailure, offline, thrown } from "./failure.ts"
+import { failure, machineFailure, offline, thrown, unseen } from "./failure.ts"
 import { clearUnreachable, knownUnreachable, markUnreachable } from "./reachability.ts"
 import { ensureForwards } from "./tunnel.ts"
 
 export const LOCAL_MACHINE = "local"
+export const AUTO_MACHINE = "auto"
+const LOCAL_HEAD_START = 0.25
 
 export const HUB_VERBS: ReadonlySet<string> = new Set(["session-move"])
 
@@ -122,19 +124,30 @@ async function answers(socketPath: string): Promise<boolean> {
   }
 }
 
+type Tasks = { readonly tasks?: SerializedTask[] }
+
 export async function machineTasks(
   entry: MachineEntry,
   signal?: AbortSignal,
   fields?: readonly string[],
 ): Promise<SerializedTask[] | null> {
   if (knownUnreachable(entry)) return null
+  const res = await askOnce<Tasks>(entry, signal, "task.list", fields && { fields })
+  return res && (res.tasks ?? [])
+}
+
+async function askOnce<T>(
+  entry: MachineEntry,
+  signal: AbortSignal | undefined,
+  name: DaemonRequestName,
+  payload?: unknown,
+): Promise<T | null> {
   const socketPath = await machineDaemonSocket(entry, signal)
   if (!socketPath || signal?.aborted) return null
   const client = farClient(socketPath)
   signal?.addEventListener("abort", () => client.close(), { once: true })
   try {
-    const res = await client.request<{ tasks?: SerializedTask[] }>("task.list", fields && { fields })
-    return res.tasks ?? []
+    return await client.request<T>(name, payload)
   } catch {
     return null
   } finally {
@@ -155,24 +168,10 @@ export function requireMachine(alias: string): MachineEntry {
   })
 }
 
-export const AUTO_MACHINE = "auto"
-
-const LOCAL_HEAD_START = 0.25
-
 export async function machineLoad(entry: MachineEntry, signal?: AbortSignal): Promise<number | null> {
   if (knownUnreachable(entry)) return null
-  const socketPath = await machineDaemonSocket(entry, signal)
-  if (!socketPath || signal?.aborted) return null
-  const client = farClient(socketPath)
-  signal?.addEventListener("abort", () => client.close(), { once: true })
-  try {
-    const res = await client.request<{ load?: MachineLoad }>("daemon.status")
-    return res.load?.load ?? null
-  } catch {
-    return null
-  } finally {
-    client.close()
-  }
+  const res = await askOnce<{ load?: MachineLoad }>(entry, signal, "daemon.status")
+  return res?.load?.load ?? null
 }
 
 export async function pickMachine(
@@ -261,10 +260,19 @@ export async function routeTarget(args: {
   if (args.machine === LOCAL_MACHINE || !args.taskId) return null
   const machines = dedupeMachines(listMachines())
   if (machines.length === 0 || (await args.isLocalTask(args.taskId))) return null
-  const answers = await Promise.all(
-    machines.map((entry) => withinDeadline((signal) => machineTasks(entry, signal, ["id"]))),
-  )
-  return machines.find((_, i) => answers[i]?.some((task) => task.id === args.taskId)) ?? null
+  const asleep = machines.filter((entry) => knownUnreachable(entry))
+  const silent: MachineEntry[] = []
+  for (const group of [machines.filter((entry) => !asleep.includes(entry)), asleep]) {
+    const ask = (entry: MachineEntry) =>
+      withinDeadline((signal) => askOnce<Tasks>(entry, signal, "task.list", { fields: ["id"] }))
+    const answers = await Promise.all(group.map(ask))
+    const holder = group.find((_, i) => answers[i]?.tasks?.some((task) => task.id === args.taskId))
+    if (holder) return holder
+    silent.push(...group.filter((_, i) => !answers[i]))
+  }
+  const away = await unseen(silent, args.taskId)
+  if (away) throw away
+  return null
 }
 
 export async function forwardVerb(
@@ -457,11 +465,6 @@ export function addStaysHere(verb: string, params: ApiParams): boolean {
   return !Array.isArray(params.repo) || params.repo.length <= 1
 }
 
-function withoutEngineThere(params: ApiParams): ApiParams {
-  const { "engine-there": _, ...rest } = params
-  return rest
-}
-
 export async function invokeRouted(args: {
   readonly verb: string
   readonly params: ApiParams
@@ -486,13 +489,12 @@ export async function invokeRouted(args: {
   }
   if (!target) return args.runHere(args.params)
   if (addStaysHere(args.verb, args.params)) return args.runHere({ ...args.params, "workspace-on": target.alias })
-  return forwardVerb(target, args.verb, withoutEngineThere(args.params))
+  const { "engine-there": _, ...params } = args.params
+  return forwardVerb(target, args.verb, params)
 }
 
 export async function machinePtySocket(alias: string): Promise<string> {
   const entry = requireMachine(alias)
-  if (!(await machineDaemonSocket(entry))) {
-    throw new ApiError(`machine "${alias}" did not answer`, "MACHINE_UNREACHABLE", { machine: alias })
-  }
+  if (!(await machineDaemonSocket(entry))) throw thrown(offline(entry))
   return localPtySocketPath(alias, undefined, requireMachine(alias))
 }
