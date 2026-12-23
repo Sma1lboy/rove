@@ -67,6 +67,11 @@ async function exporting({ dir, open }: Walk, context: BrowserContext): Promise<
   check("the copy goes back to where it came from", target === join(work, "docs/plan.md"), target)
   await page.waitForTimeout(300)
   await shoot(page, "export-desktop")
+  await dialogOf(page).locator("input").fill("")
+  await page.waitForTimeout(800)
+  check("an empty path writes nowhere", await button(page, "Overwrite").isDisabled())
+  await dialogOf(page).locator("input").fill(target)
+  await until(() => button(page, "Overwrite").isEnabled())
   await writeFile(join(work, "docs/plan.md"), "someone else's text\n")
   await button(page, "Overwrite").click()
   await dialogOf(page).getByText("changed just now").waitFor()
@@ -86,13 +91,23 @@ async function exporting({ dir, open }: Walk, context: BrowserContext): Promise<
   await choose(page, "Download")
   const path = await (await saved).path()
   check("Download gives the same file", (await read(path)) === NEXT)
+
+  let downloads = 0
+  page.on("download", () => downloads++)
+  await writeFile(join(dir, "plan.md"), new Uint8Array([1, 0, 2]))
+  await choose(page, "Download")
+  const refused = await until(() => page.getByText("not UTF-8 text").isVisible(), 3000)
+  check("a file that is not text says so instead of saving an empty one", refused && downloads === 0, downloads)
+  await writeFile(join(dir, "plan.md"), NEXT)
 }
 
 async function sharing({ home, dir, open }: Walk, context: BrowserContext): Promise<void> {
   const page = await open(context)
   await choose(page, "Share…")
   await dialogOf(page).locator("[data-share-setup]").waitFor()
-  check("without a page server it says how to set one up", (await dialogOf(page).innerText()).includes("pages.server"))
+  const setup = await dialogOf(page).innerText()
+  check("without a page server it says how to set one up", setup.includes("pages.server"))
+  check("and on which computer", setup.includes("the computer this session runs on"), setup)
   await page.waitForTimeout(400)
   await shoot(page, "share-setup-desktop")
   const state = join(home.home, ".config/rove/state.json")
