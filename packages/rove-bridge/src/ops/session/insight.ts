@@ -7,6 +7,7 @@ import { absPath, flag, optOneOf, optText, readTabId, taskId } from "../args.ts"
 import type { Args, BridgeApi, OpTable } from "../types.ts"
 import { tracePerf } from "./swr-cache.ts"
 
+const SESSION = /^[A-Za-z0-9._-]{1,128}$/
 const CURSOR = /^[A-Za-z0-9._~=-]{1,1024}$/
 
 function given(args: Args, name: string): boolean {
@@ -21,11 +22,18 @@ function optCursor(args: Args): string | undefined {
   return raw
 }
 
+function optSession(args: Args): string | undefined {
+  const raw = optText(args, "session", 128)
+  if (raw !== undefined && !SESSION.test(raw)) throw new BridgeError("BAD_ARGS", "session is not a conversation id")
+  return raw
+}
+
 export async function readBridgeOutput<T = unknown>(
   api: BridgeApi,
   opts: {
     readonly taskId: string
     readonly tab?: string
+    readonly session?: string
     readonly source?: "auto" | "history" | "terminal"
     readonly cursor?: string
     readonly limit?: number
@@ -45,6 +53,7 @@ export async function readBridgeOutput<T = unknown>(
             ...(task ? { task } : {}),
             ...(allTasks ? { allTasks } : {}),
             ...(opts.tab ? { tab: opts.tab } : {}),
+            ...(opts.session ? { session: opts.session } : {}),
             ...(opts.source ? { source: opts.source } : {}),
             ...(opts.cursor ? { cursor: opts.cursor } : {}),
             ...(opts.limit !== undefined ? { limit: opts.limit } : {}),
@@ -62,6 +71,7 @@ export async function readBridgeOutput<T = unknown>(
   }
   const argv = [flag("task-id", opts.taskId)]
   if (opts.tab) argv.push(flag("tab", opts.tab))
+  if (opts.session) argv.push(flag("session", opts.session))
   if (opts.source) argv.push(flag("source", opts.source))
   if (opts.cursor) argv.push(flag("cursor", opts.cursor))
   if (opts.limit !== undefined) argv.push(flag("limit", opts.limit))
@@ -81,7 +91,7 @@ export const insightOps: OpTable = {
       const source = optOneOf(args, "source", ["auto", "history", "terminal"] as const)
       const cursor = optCursor(args)
       const limit = optInt(args, "limit", 1, 50)
-      return readBridgeOutput(api, { taskId: id, tab, source, cursor, limit })
+      return readBridgeOutput(api, { taskId: id, tab, session: optSession(args), source, cursor, limit })
     },
   },
   "repo.digest": {

@@ -9,6 +9,8 @@ const at = (when: string, snippet: string) => ({ at: when, role: "assistant", sn
 test("a search match is shown, looked for further back, looked for in a fresh read, and only then called missing", () => {
   const here = { entries, older: true, fresh: false }
   expect(hitStep(at("2026-11-04T00:00:00Z", "Refunds"), here)).toEqual({ show: 4 })
+  const apart = [{ ...entries[0], text: "Refunds go out nightly, after the ledger closes." }] as Entry[]
+  expect(hitStep(at("", "…Refunds go … ledger closes…"), { ...here, entries: apart })).toEqual({ show: 4 })
   const earlier = at("2026-10-01T00:00:00Z", "Ledger")
   expect(hitStep(earlier, here)).toBe("older")
   expect(hitStep(earlier, { ...here, older: false })).toBe("refresh")

@@ -279,12 +279,16 @@ export function useTranscript(
   active = true,
   bot = false,
   fixedTab?: string,
+  session?: string,
 ): TranscriptLoader {
   const picked = useSelector(model.selection, (s) => (bot && s.taskId === taskId ? s.tabId : null))
   const tabs = useSelector(model.tabs, (rows) => (bot ? rows[taskId] : undefined))
   const tab = fixedTab ?? (bot ? (tabs?.length ? engineTabId(tabs, picked) : (picked ?? undefined)) : undefined)
-  const target = useMemo(() => (tab ? { taskId, tab } : { taskId }), [taskId, tab])
-  const key = tab ? streamKey(taskId, tab) : taskId
+  const target = useMemo(
+    () => (session ? { taskId, session } : tab ? { taskId, tab } : { taskId }),
+    [taskId, tab, session],
+  )
+  const key = session ? `${taskId}@${session}` : tab ? streamKey(taskId, tab) : taskId
   const [prior, setPrior] = useState(key)
   const source = useRef<TranscriptPaintSource>("network")
   const [state, setState] = useState<TranscriptState>(() => {
@@ -348,7 +352,7 @@ export function useTranscript(
     if (active && taskId && loadedKind) finishSessionTranscript(taskId, source.current)
   }, [active, taskId, loadedKind])
   useEffect(() => {
-    if (!active || !loadedKind) {
+    if (!active || !loadedKind || session) {
       setStreaming(false)
       return
     }
@@ -365,7 +369,7 @@ export function useTranscript(
       },
       setStreaming,
     )
-  }, [active, loadedKind, model, target, key])
+  }, [active, loadedKind, model, target, key, session])
 
   const reload = useCallback(() => {
     setState({ kind: "loading" })

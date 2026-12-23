@@ -129,7 +129,7 @@ export function addWebWalks({ touched, job, bun, harness, site, add }) {
     walks.push(walk("web alignment", "e2e/web-align.ts"))
   if (
     touched.some((f) =>
-      /rove-web\/src\/(bot-group|transcript|remembered|kept|demo\/|ui\/copy-button|markdown-view)|e2e\/web-(chat-open|chat-quote|message-copy|bot-clear|group-)/.test(
+      /rove-web\/src\/(bot-group|transcript|remembered|kept|demo\/|ui\/copy-button|markdown-view)|e2e\/web-(chat-open|chat-quote|message-copy|bot-clear|earlier-chat|group-)/.test(
         f,
       ),
     )
@@ -199,7 +199,8 @@ export function addWebWalks({ touched, job, bun, harness, site, add }) {
     jobs.push(job("artifact sandbox", [chromium, bun(["e2e/artifact-sandbox.ts"], harness)]))
   if (walks.length)
     jobs.push(async () => {
-      if (await job("web build for the walks", [bun(["e2e/web-site.ts", site], harness)])()) for (const run of walks) add(run)
+      if (await job("web build for the walks", [bun(["e2e/web-site.ts", site], harness)])())
+        for (const run of walks) add(run)
     })
   for (const run of jobs) add(run)
 }

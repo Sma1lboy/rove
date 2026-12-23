@@ -1,6 +1,7 @@
 import type { BridgeClient } from "../bridge.ts"
 import { holdDraft } from "../terminal/composer/term-drafts.ts"
 import { keyAfter, leaveUnsent, unconfirmed } from "../transcript/outbox-store.ts"
+import { leaveEarlierChat } from "../transcript/transcript-focus.ts"
 import { dropFailed, dropSend, onceKey, recordSend } from "./log.ts"
 
 type Args = Readonly<Record<string, unknown>>
@@ -8,6 +9,7 @@ type Args = Readonly<Record<string, unknown>>
 export async function sendFromBox<T>(client: BridgeClient, box: string, op: string, args: Args): Promise<T> {
   const send = { once: onceKey(), at: Date.now(), op, args, box }
   dropFailed(box)
+  if (op === "tab.send") leaveEarlierChat(String(args.taskId))
   const release = recordSend(send) ? holdDraft(box) : () => {}
   const failed = () => recordSend({ ...send, once: onceKey(), failed: true })
   let left = false

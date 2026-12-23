@@ -3,6 +3,7 @@ import { FRESH_WARM_MS } from "../../rove-web/src/lib/transcript-cache.ts"
 import { botClear } from "./web-bot-clear.ts"
 import { botQuiet } from "./web-bot-quiet.ts"
 import { chatQuote } from "./web-chat-quote.ts"
+import { earlierChat } from "./web-earlier-chat.ts"
 import { groupFind } from "./web-group-find.ts"
 import { groupFollow } from "./web-group-follow.ts"
 import { groupOutbox } from "./web-group-outbox.ts"
@@ -402,6 +403,7 @@ try {
   failures.push(...(await messageCopy(browser, origin, process.env.ROVE_COPY_SHOTS)))
   failures.push(...(await chatQuote(browser, origin, process.env.ROVE_QUOTE_SHOTS)))
   failures.push(...(await botClear(browser, origin)))
+  failures.push(...(await earlierChat(browser, origin, process.env.ROVE_EARLIER_SHOTS)))
   for (const width of [1440, 390]) failures.push(...(await botQuiet(browser, origin, width)))
 } finally {
   await browser.close()
@@ -411,4 +413,6 @@ if (failures.length) {
   console.error(failures.join("\n"))
   process.exit(1)
 }
-console.log("chat open: a single bot and a group each show all their messages at once on first open, on return and after a reload, and send what is typed before the first reply; a group whose members changed unseen sends nothing and says so; a long single chat keeps its newest message still while earlier ones load, keeps what it loaded on return and after a reload, and shows every turn in order when scrolled to the start; on a phone a hand-off from a board item, a thread message and a group message opens on top, says it sends the text that was picked, can be tapped through, and comes back to where it started; a single bot opened again at 1440 and 390 is where it was being read with its draft, says when replies arrived below, leaves a new scroll alone, and follows again from the newest message; on a desktop and a phone a group's old message opens on screen from a board item and from a search hit, going back returns to the newest message, a repeated word lists every message newest first, an absent phrase is reported as absent, and the draft is kept throughout; a bot's quiet turns nobody asked for are read through on the way up without moving the message being read, and one collapsing as it ends leaves the chat where it was")
+console.log(
+  "chat open: a single bot and a group each show all their messages at once on first open, on return and after a reload, and send what is typed before the first reply; a group whose members changed unseen sends nothing and says so; a long single chat keeps its newest message still while earlier ones load, keeps what it loaded on return and after a reload, and shows every turn in order when scrolled to the start; on a phone a hand-off from a board item, a thread message and a group message opens on top, says it sends the text that was picked, can be tapped through, and comes back to where it started; a single bot opened again at 1440 and 390 is where it was being read with its draft, says when replies arrived below, leaves a new scroll alone, and follows again from the newest message; on a desktop and a phone a group's old message opens on screen from a board item and from a search hit, going back returns to the newest message, a repeated word lists every message newest first, an absent phrase is reported as absent, and the draft is kept throughout; a bot's quiet turns nobody asked for are read through on the way up without moving the message being read, and one collapsing as it ends leaves the chat where it was; an earlier conversation opened from search gives way to the current one on Back, on another tab, from the Inbox and when a message is sent",
+)

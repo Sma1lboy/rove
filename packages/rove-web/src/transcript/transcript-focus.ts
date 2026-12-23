@@ -12,9 +12,16 @@ export interface TranscriptTarget {
 
 export const transcriptTarget = createStore<TranscriptTarget | null>(null)
 
+export const earlierChat = createStore<{ readonly taskId: string; readonly sessionId: string } | null>(null)
+
+export function leaveEarlierChat(taskId?: string): void {
+  if (!taskId || earlierChat.get()?.taskId === taskId) earlierChat.set(null)
+}
+
 let nonce = 0
 
-export function openTranscriptAt(taskId: string, hit: HitRef): void {
+export function openTranscriptAt(taskId: string, hit: HitRef & { readonly sessionId?: string }): void {
+  earlierChat.set(hit.sessionId ? { taskId, sessionId: hit.sessionId } : null)
   transcriptTarget.set({ taskId, hit, nonce: ++nonce })
   showChat(taskId)
 }
@@ -40,9 +47,10 @@ const plain = (text: string): string =>
 export function locateHit(entries: readonly Entry[], hit: HitRef): number | null {
   const exact = entries.find((entry) => entry.at === hit.at && entry.role === hit.role)
   if (exact) return exact.index
-  const words = plain(hit.snippet)
-  if (!words) return null
-  return entries.find((entry) => entry.role === hit.role && plain(entry.text).includes(words))?.index ?? null
+  const said = hit.snippet.split("…").map(plain).filter(Boolean)
+  if (said.length === 0) return null
+  const holds = (text: string) => said.every((piece) => text.includes(piece))
+  return entries.find((entry) => entry.role === hit.role && holds(plain(entry.text)))?.index ?? null
 }
 
 export type HitStep = { readonly show: number } | "older" | "refresh" | "missing"

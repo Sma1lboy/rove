@@ -13,7 +13,7 @@ export interface HistoryRange {
   readonly before?: HistoryPos
   readonly from?: HistoryPos
   readonly readBudget?: number
-  readonly match?: string
+  readonly match?: readonly string[]
 }
 
 export interface HistoryWindow {
@@ -50,7 +50,7 @@ const windowCache = new Map<string, HistoryWindow>()
 function windowCacheKey(path: string, ino: number, mtimeMs: number, size: number, range: HistoryRange): string {
   const before = range.before ? `${range.before.id}:${range.before.line}` : ""
   const from = range.from ? `${range.from.id}:${range.from.line}` : ""
-  return `${path}\0${ino}\0${mtimeMs}\0${size}\0${range.limit}\0${before}\0${from}\0${range.readBudget ?? ""}\0${range.match ?? ""}`
+  return `${path}\0${ino}\0${mtimeMs}\0${size}\0${range.limit}\0${before}\0${from}\0${range.readBudget ?? ""}\0${range.match?.join(" ") ?? ""}`
 }
 
 function getCachedWindow(key: string): HistoryWindow | undefined {
@@ -101,7 +101,10 @@ function decodeLine(line: Line): string {
 }
 
 function isLineWanted(range: HistoryRange, line: Line): boolean {
-  return !range.match || (line.text.length <= MAX_LINE_BYTES && decodeLine(line).toLowerCase().includes(range.match))
+  if (!range.match) return true
+  if (line.text.length > MAX_LINE_BYTES) return false
+  const text = decodeLine(line).toLowerCase()
+  return range.match.every((word) => text.includes(word))
 }
 
 function isBudgetSpent(range: HistoryRange, bytes: number, region: { readonly messages: readonly Message[] }): boolean {

@@ -79,8 +79,8 @@ context             --repo --limit(20) --text
 digest              --repo --since-days(7)
 agent-turns         --task-id --repo --since-days(7) --limit(200)
 inspect             --task-id
-read-output         --task-id --tab --source{auto|history|terminal}(auto) --cursor --final
-                    --limit
+read-output         --task-id --tab --session --source{auto|history|terminal}(auto)
+                    --cursor --final --limit
 queue-list          --task-id
 search              --query(REQ) --repo --limit(20)
 watch               --task-ids <a,b,c> --group --until(REQ) <STATE[,STATE]> --timeout

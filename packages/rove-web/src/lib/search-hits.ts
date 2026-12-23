@@ -2,6 +2,7 @@ export interface Hit {
   readonly taskId: string
   readonly title: string
   readonly tabId?: string
+  readonly sessionId?: string
   readonly role: "user" | "assistant"
   readonly at: string
   readonly snippet: string

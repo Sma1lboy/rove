@@ -99,6 +99,20 @@ export class AgentTurnsStore {
     return out.slice(0, limit)
   }
 
+  conversations(taskId?: string): Pick<AgentTurnRecord, "taskId" | "tabId" | "vendor" | "sessionId">[] {
+    const out = new Map<string, Pick<AgentTurnRecord, "taskId" | "tabId" | "vendor" | "sessionId">>()
+    for (const { taskId: owner, tabId, vendor, sessionId } of this.turns.values()) {
+      if (!sessionId || (taskId && owner !== taskId)) continue
+      out.set(`${owner}\0${sessionId}`, {
+        taskId: owner,
+        sessionId,
+        ...(tabId ? { tabId } : {}),
+        ...(vendor ? { vendor } : {}),
+      })
+    }
+    return [...out.values()]
+  }
+
   async deleteTask(taskId: string): Promise<void> {
     await this.enqueue(async () => {
       let changed = false

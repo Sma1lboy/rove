@@ -4,7 +4,7 @@ import path from "node:path"
 import {
   type SearchableTask,
   matchMessages,
-  prefilterToken,
+  prefilterTokens,
   searchTasks,
 } from "@sma1lboy/rove-core/engine/history/session-search.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
@@ -71,7 +71,7 @@ describe("search matching", () => {
       msg("system", [{ type: "text", text: "rotate-token" }]),
       msg("assistant", [{ type: "text", text: "Done: rotate-token now revokes devices." }], "2026-11-01T00:01:00Z"),
     ]
-    expect(matchMessages(messages, "rotate-token", 10)).toEqual([
+    expect(matchMessages(messages, "rotate-token", 10)).toMatchObject([
       { role: "user", at: "2026-11-01T00:00:00Z", snippet: "Please fix the Rotate-Token banner" },
       { role: "assistant", at: "2026-11-01T00:01:00Z", snippet: "Done: rotate-token now revokes devices." },
     ])
@@ -101,9 +101,9 @@ describe("search matching", () => {
   })
 
   it("prefilters on the longest piece a JSONL file stores verbatim", () => {
-    expect(prefilterToken('the "quoted" thing')).toBe("quoted")
-    expect(prefilterToken("C:\\Users\\rove")).toBe("Users")
-    expect(prefilterToken("推送通知")).toBe("推送通知")
+    expect(prefilterTokens('the "quoted" thing')[0]).toBe("quoted")
+    expect(prefilterTokens("C:\\Users\\rove")[0]).toBe("users")
+    expect(prefilterTokens("推送通知")[0]).toBe("推送通知")
   })
 })
 
@@ -120,8 +120,8 @@ describe("searchTasks", () => {
   it("reports a partial page when the limit stops the scan inside its last batch", async () => {
     fake.tabs.set("t1", ["a", "b", "c"])
     fake.sessions.set("a", said("deploy the relay"))
-    fake.sessions.set("b", said("deploy the relay"))
-    fake.sessions.set("c", said("deploy the relay"))
+    fake.sessions.set("b", said("deploy the relay again"))
+    fake.sessions.set("c", said("deploy the relay twice"))
     const result = await searchTasks([task("t1")], "relay", 2)
     expect(result.matches).toHaveLength(2)
     expect(result.truncated).toBe(true)
@@ -173,7 +173,7 @@ describe("searchTasks over a transcript file", () => {
     fake.tabs.set("big", ["s-cap"])
     fake.files.set("s-cap", file)
     fake.bytes = 0
-    const capped = await searchTasks([task], "ancient", 10, 1500, 256 * 1024)
+    const capped = await searchTasks([task], "ancient", 10, { scanBytes: 256 * 1024 })
     expect(capped.matches).toEqual([])
     expect(capped.truncated).toBe(true)
     expect(fake.bytes).toBeLessThan(1024 * 1024)

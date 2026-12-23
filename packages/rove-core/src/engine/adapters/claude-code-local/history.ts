@@ -312,8 +312,14 @@ export const claudeHistoryReader: EngineHistoryReader = {
   readSessionModel: (sessionId, worktree) => readSessionModel(sessionId, worktree),
   probeContext: (sessionId) => probeSessionContext(sessionId),
   async transcriptPath(sessionId, worktree) {
-    const files = await listSessionFilesForWorktree(worktree)
-    return files.find((f) => f.sessionId === sessionId)?.path ?? null
+    if (!worktree) return null
+    const under = async (cwd: string) => {
+      const file = path.join(vendorConfigHome("claude"), "projects", encodeCwd(cwd), `${sessionId}.jsonl`)
+      return (await stat(file).catch(() => null))?.isFile() ? file : null
+    }
+    const file = (await under(worktree)) ?? (await under(await realpath(worktree).catch(() => worktree)))
+    if (file) sessionPaths.set(sessionId, file)
+    return file
   },
   transcriptFile: (sessionId, worktree, home) =>
     path.posix.join(home, ".claude", "projects", encodeCwd(worktree), `${sessionId}.jsonl`),
