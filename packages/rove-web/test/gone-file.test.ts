@@ -16,6 +16,7 @@ Object.defineProperty(globalThis, "localStorage", {
 })
 const { goneFile } = await import("../src/browser/gone-file.ts")
 const { DRAFTS } = await import("../src/editor/text-drafts.ts")
+const { lastReply } = await import("../src/lib/remembered.ts")
 const { fileSource } = await import("../src/files/file-source.ts")
 
 const task = { id: "T1", title: "One", repo: "/r/one" } as unknown as TaskRow
@@ -38,8 +39,9 @@ beforeEach(() => {
 })
 
 test("a deleted file is gone, one that is there or cannot be asked about is not", async () => {
-  replies = { "file.part": missing }
+  replies = { "file.part": missing, "files.list": { files: ["b.ts"] } }
   expect(await goneFile(model, "T1", "file:a.ts")).toBe(true)
+  expect(lastReply<{ files: string[] }>(model, "files.list", { taskId: "T1" })?.files).toEqual(["b.ts"])
   replies = { "file.part": { version: "1", size: 1 } }
   expect(await goneFile(model, "T1", "file:a.ts")).toBe(false)
   replies = { "file.part": new BridgeRequestError("NOT_CONNECTED", "offline") }

@@ -4,6 +4,7 @@ import { docSource } from "../docs/doc-source.ts"
 import { DRAFTS } from "../editor/text-drafts.ts"
 import { fileSource } from "../files/file-source.ts"
 import { rowOf, rowsAround } from "../lib/every-row.ts"
+import { requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { docOf, filePath } from "./browser-url.ts"
 import { fileReader } from "./file-home.ts"
@@ -24,7 +25,8 @@ export async function goneFile(model: AppModel, taskId: string, url: string): Pr
     await model.client.request("file.part", { ...at, offset: 0, length: 1 })
     return false
   } catch (err) {
-    if (isGone(err)) return true
-    throw err
+    if (!isGone(err)) throw err
+    await requestRemembered(model, "files.list", { taskId }).catch(() => {})
+    return true
   }
 }
