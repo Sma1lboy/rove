@@ -1,7 +1,8 @@
 import { relativeAge } from "@sma1lboy/rove-core/lib/pure/display/relative-time.ts"
+import { readForm } from "@sma1lboy/rove-core/lib/pure/form-draft.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ACTIONS, DIALOG_BODY, INPUT, TEXTAREA } from "@sma1lboy/rove-ui/dialog-recipes.ts"
-import { askingToDiscard, errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { useGrow } from "@sma1lboy/rove-ui/grow.ts"
 import { Legend } from "@sma1lboy/rove-ui/legend.tsx"
@@ -11,7 +12,9 @@ import { t } from "../i18n/index.ts"
 import { deviceHint, isTouch } from "../keys/key-hints.ts"
 import type { AppModel } from "../model.ts"
 import { capital, fill, useCopy } from "../mods/pages-kit.ts"
+import { useFormDraft } from "../terminal/composer/form-draft.ts"
 import { composing } from "../terminal/composer/ime.ts"
+import { getDraft } from "../terminal/composer/term-drafts.ts"
 import { closeDialog, toast } from "../ui.ts"
 import { ChipRow } from "../ui/controls/chip-row.tsx"
 import { DialogShell, useSubmit } from "../ui/controls/dialogs.tsx"
@@ -109,6 +112,7 @@ function EventsFeed({ model, taskId }: { model: AppModel; taskId: string }) {
 
 export function IssueDrawer(props: {
   model: AppModel
+  repo: string
   issue: Issue
   mode: "detail" | "create"
   engines: readonly EngineOption[]
@@ -120,8 +124,10 @@ export function IssueDrawer(props: {
   const create = mode === "create"
   const linkedTaskId = !create && issue.taskId ? issue.taskId : null
   const startable = create || (!linkedTaskId && issue.status !== "done")
-  const [title, setTitle] = useState(issue.title)
-  const [body, setBody] = useState(issue.body)
+  const key = `form/story/${props.repo}#${create ? "new" : issue.id}`
+  const from = { title: issue.title, body: issue.body }
+  const form = useFormDraft(key, from)
+  const { title, body } = form.now
   const [status, setStatus] = useState<IssueStatus>(issue.status)
   const [engine, setEngine] = useState(props.defaultEngine)
   const [placement, setPlacement] = useState<Placement>(PLACEMENTS[0] as Placement)
@@ -140,7 +146,11 @@ export function IssueDrawer(props: {
   const choice = (): StartChoice => ({ engine, placement, jump })
   const leave = (outcome: Outcome | null) => {
     if (busy) return
-    if (outcome) void submit(() => props.onOutcome(outcome))
+    if (outcome)
+      void submit(async () => {
+        await props.onOutcome(outcome)
+        form.clear()
+      })
     else closeDialog()
   }
   const needTitle = () => {
@@ -163,7 +173,6 @@ export function IssueDrawer(props: {
   latest.current = { commit, saveOnly }
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (askingToDiscard()) return
       const act =
         e.key === "Enter" && (e.ctrlKey || e.metaKey)
           ? latest.current.commit
@@ -188,7 +197,7 @@ export function IssueDrawer(props: {
     setUploading(true)
     try {
       const paths = await Promise.all(files.map((file) => putAttachment(props.model.client, file)))
-      setBody((current) => withImagePlaceholders(current, paths))
+      form.patch({ body: withImagePlaceholders(readForm(getDraft(key), from).body, paths) })
     } catch (err) {
       toast(errorText(err), "error")
     } finally {
@@ -229,7 +238,7 @@ export function IssueDrawer(props: {
 
   return (
     <div className="contents" onPaste={onPaste} onDrop={onDrop} onDragOver={(e) => e.preventDefault()}>
-      <DialogShell title={create ? t("pages.newCard") : `#${issue.id}`} wide keeps={!create && !error} onClose={close}>
+      <DialogShell title={create ? t("pages.newCard") : `#${issue.id}`} wide keeps onClose={close}>
         <div className={DIALOG_BODY}>
           {!create && (
             <p className={KB_DRAWER_HEAD}>
@@ -247,7 +256,7 @@ export function IssueDrawer(props: {
               className={INPUT}
               spellCheck={false}
               value={title}
-              onChange={(e) => setTitle(e.target.value.replace(/[\r\n]+/g, " "))}
+              onChange={(e) => form.patch({ title: e.target.value.replace(/[\r\n]+/g, " ") })}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.ctrlKey && !e.metaKey && !composing(e)) {
                   e.preventDefault()
@@ -271,7 +280,7 @@ export function IssueDrawer(props: {
               spellCheck={false}
               placeholder={kanban.detail.noDescription}
               value={body}
-              onChange={(e) => setBody(e.target.value)}
+              onChange={(e) => form.patch({ body: e.target.value })}
             />
           </label>
 

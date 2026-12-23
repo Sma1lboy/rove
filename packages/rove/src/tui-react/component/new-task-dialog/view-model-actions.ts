@@ -15,6 +15,7 @@ import type { Binding } from "../../lib/keymap"
 
 export interface SubmitExistingNewTaskArgs {
   readonly prompt: string
+  readonly sent: () => void
   readonly vendor: VendorId
   readonly attachments: readonly string[]
   readonly modelVisible: boolean
@@ -46,7 +47,7 @@ export function submitExistingNewTask(args: SubmitExistingNewTaskArgs): void {
       mode: "scratch",
       ...(plain ? { dir: r } : {}),
       vendor: args.vendor,
-      ...(firstMessage ? { prompt: firstMessage } : {}),
+      ...(firstMessage ? { prompt: firstMessage, sent: args.sent } : {}),
       ...(model ? { model } : {}),
       ...(args.effort ? { modelEffort: args.effort } : {}),
     })
@@ -70,7 +71,7 @@ export function submitExistingNewTask(args: SubmitExistingNewTaskArgs): void {
     vendor: args.vendor,
     ...(args.effort ? { modelEffort: args.effort } : {}),
     ...(model ? { model } : {}),
-    ...(firstMessage ? { prompt: firstMessage } : {}),
+    ...(firstMessage ? { prompt: firstMessage, sent: args.sent } : {}),
     ...(args.extraPicked.length > 0 ? { extraRepos: args.extraPicked } : {}),
   })
 }

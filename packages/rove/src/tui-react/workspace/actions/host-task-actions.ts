@@ -36,7 +36,7 @@ import type { DialogContext } from "../../ui/dialog"
 import { DialogChoice } from "../../ui/dialog-choice"
 import { DialogConfirm } from "../../ui/dialog-confirm"
 import { buildBaseCreateTaskContext } from "../../ui/task-dialog-adapters"
-import { runAgainBase } from "../handoff/quick-fork"
+import { runAgainBase, runAgainDraftKey } from "../handoff/quick-fork"
 import { remoteTaskOf } from "../hub-singleton.ts"
 import { abortOperationAction } from "./abort-operation-action"
 import { archiveTaskAction } from "./archive-task-action"
@@ -279,7 +279,13 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
       baseRef,
       engineDisplayName(vendor),
     ].join(" · ")
-    const prompt = await RunAgainDialog.show(dialog, { taskTitle: task.title, prompt: original, target, signal })
+    const prompt = await RunAgainDialog.show(dialog, {
+      taskTitle: task.title,
+      prompt: original,
+      target,
+      draftKey: runAgainDraftKey(task.id),
+      signal,
+    })
     return signal.aborted || prompt === undefined ? undefined : { ...task, baseRef, vendor, prompt }
   }
 

@@ -19,6 +19,7 @@ const DONE_ISSUE: Issue = { ...OPEN_ISSUE, id: 5, status: "done" }
 function drawer(issue: Issue, onSubmit: (outcome: IssueDetailOutcome) => void): ReactNode {
   return (
     <IssueDetailDialogView
+      draftKey={crypto.randomUUID()}
       issue={issue}
       engines={["claude"]}
       defaultVendor="claude"

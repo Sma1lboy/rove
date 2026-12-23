@@ -19,6 +19,7 @@ import { t } from "../i18n/index.ts"
 import type { Remembered } from "../lib/remembered.ts"
 import { clock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
+import { dropDraft, useFormDraft } from "../terminal/composer/form-draft.ts"
 import { toast } from "../ui.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import { SentLinks } from "./bot-group-handoff.tsx"
@@ -146,11 +147,11 @@ export function BoardPane(props: {
   sentNames?: ReadonlyMap<string, string>
 }) {
   const { model, id, read } = props
-  const [adding, setAdding] = useState(false)
   const [more, setMore] = useState<boolean | null>(null)
-  const [kind, setKind] = useState<BoardKind>("point")
-  const [text, setText] = useState("")
-  const [url, setUrl] = useState("")
+  const formKey = `form/board/${id}`
+  const { now, patch, clear, touched } = useFormDraft(formKey, { kind: "point" as BoardKind, text: "", url: "" })
+  const { kind, text, url } = now
+  const [adding, setAdding] = useState(touched)
   const box = useRef<HTMLElement>(null)
   const first = props.marked[0]
   const loaded = !!read.value
@@ -176,8 +177,7 @@ export function BoardPane(props: {
       })
       .then((res) => {
         if (res.same) toast(t("bots.boardSame"))
-        setText("")
-        setUrl("")
+        clear()
         setAdding(false)
       })
       .catch((err: unknown) => toast(boardFailed(err), "error"))
@@ -225,7 +225,7 @@ export function BoardPane(props: {
             label={t("bots.sideBoard")}
             value={kind}
             picks={KINDS.map((k) => ({ value: k, label: t(KIND_LABEL[k]) }))}
-            onPick={setKind}
+            onPick={(next) => patch({ kind: next })}
           />
           <input
             className={INPUT}
@@ -235,7 +235,7 @@ export function BoardPane(props: {
             autoFocus
             placeholder={t("bots.boardText")}
             aria-label={t("bots.boardText")}
-            onChange={(e) => setText(e.currentTarget.value)}
+            onChange={(e) => patch({ text: e.currentTarget.value })}
           />
           {kind === "link" && (
             <input
@@ -245,14 +245,20 @@ export function BoardPane(props: {
               maxLength={500}
               placeholder={t("bots.boardUrl")}
               aria-label={t("bots.boardLink")}
-              onChange={(e) => setUrl(e.currentTarget.value)}
+              onChange={(e) => patch({ url: e.currentTarget.value })}
             />
           )}
           <div className="flex gap-2">
             <Button type="submit" size="sm" tone="primary" disabled={!text.trim()}>
               {t("bots.boardAdd")}
             </Button>
-            <Button size="sm" onClick={() => setAdding(false)}>
+            <Button
+              size="sm"
+              onClick={() => {
+                setAdding(false)
+                dropDraft(formKey, () => setAdding(true))
+              }}
+            >
               {t("bots.boardCancel")}
             </Button>
           </div>

@@ -9,6 +9,7 @@ import { t, useLocale } from "../i18n/index.ts"
 import { dayClock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
+import { useFormDraft } from "../terminal/composer/form-draft.ts"
 import { TranscriptView } from "../transcript/transcript-view.tsx"
 
 import { GUEST_ASK_CARD, GUEST_ASK_FIELD, GUEST_DOT, GUEST_HEAD, GUEST_THREAD, GUEST_TITLE } from "../ui/pages/guest.ts"
@@ -37,9 +38,10 @@ function Notice({ title, body }: { title: string; body?: string }) {
   )
 }
 
-function AskBox({ model }: { model: AppModel }) {
+function AskBox({ model, taskId }: { model: AppModel; taskId: string }) {
   const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? "")
-  const [text, setText] = useState("")
+  const { now, patch, clear } = useFormDraft(`form/guest-ask/${taskId}`, { text: "" })
+  const { text } = now
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null)
   const send = () => {
@@ -51,7 +53,7 @@ function AskBox({ model }: { model: AppModel }) {
       .request("guest.ask", { text: body, name: name.trim() })
       .then(
         () => {
-          setText("")
+          clear()
           setNote({ text: t("guest.sent") })
         },
         (err) =>
@@ -86,7 +88,7 @@ function AskBox({ model }: { model: AppModel }) {
           placeholder={t("guest.askPlaceholder")}
           aria-label={t("guest.askPlaceholder")}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => patch({ text: e.target.value })}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
               e.preventDefault()
@@ -165,7 +167,7 @@ export function GuestApp({ model }: { model: AppModel }) {
       <div className={GUEST_THREAD}>
         <TranscriptView model={model} task={task} active footer={<span />} />
       </div>
-      <AskBox model={model} />
+      <AskBox model={model} taskId={task.id} />
     </div>
   )
 }

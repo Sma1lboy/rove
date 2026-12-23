@@ -29,6 +29,7 @@ import { clampCursor, windowAround } from "../../tui/component/new-task-dialog/s
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"
 import { type Binding, useBindings } from "../lib/keymap"
+import { useFormDraft } from "../lib/use-form-draft"
 import { type DialogContext, showDialog, useDialog, useDialogPaddingX } from "../ui/dialog"
 import { DialogActions, DialogField, DialogFooter, DialogHeader, DialogSection } from "../ui/dialog-parts"
 import { INPUT_SCROLL } from "../ui/input-scroll"
@@ -215,6 +216,8 @@ function ComposerTriggerFields(props: {
   )
 }
 
+export const NEW_ROUTINE_DRAFT = "routine/new"
+
 function AutomationComposerView(props: {
   repos: readonly string[]
   tasks: readonly TargetTask[]
@@ -228,10 +231,11 @@ function AutomationComposerView(props: {
   const padX = useDialogPaddingX()
 
   const initialRepo = props.defaultRepo ?? props.repos[0] ?? null
-  const [draft, setDraft] = useState<ComposerDraft>(() => ({ ...EMPTY_DRAFT, repo: initialRepo }))
+  const form = useFormDraft<ComposerDraft>(NEW_ROUTINE_DRAFT, { ...EMPTY_DRAFT, repo: initialRepo })
+  const draft = form.now
   const [field, setField] = useState<ComposerField>("name")
   const [repoCursor, setRepoCursor] = useState(() => {
-    const at = props.repos.findIndex((repo) => samePath(repo, initialRepo ?? undefined))
+    const at = props.repos.findIndex((repo) => samePath(repo, draft.repo ?? undefined))
     return at >= 0 ? at + 1 : 0
   })
   const [error, setError] = useState<string | null>(null)
@@ -248,7 +252,7 @@ function AutomationComposerView(props: {
   }
 
   const patch = (next: Partial<ComposerDraft>): void => {
-    setDraft((prev) => ({ ...prev, ...next }))
+    form.patch(next)
     setError(null)
   }
 

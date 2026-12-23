@@ -2,7 +2,7 @@
 
 import { afterAll, afterEach, beforeAll } from "bun:test"
 import { EventEmitter } from "node:events"
-import { mkdtempSync } from "node:fs"
+import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { type CapturedFrame, RGBA } from "@opentui/core"
@@ -11,6 +11,7 @@ import { type Root, createRoot } from "@opentui/react"
 import { setPrefixHudClock } from "@sma1lboy/rove-client/keys/prefix-hud.ts"
 import { SIDEBAR_ROWS_KEY } from "@sma1lboy/rove-core/state/sidebar/sidebar-rows.ts"
 import { type ReactNode, act, useEffect } from "react"
+import { draftsPath, flushDrafts, loadDrafts } from "../../src/state/drafts"
 import { FocusProvider } from "../../src/tui-react/context/focus"
 import { KVProvider, useKV } from "../../src/tui-react/context/kv"
 import { NotificationsProvider } from "../../src/tui-react/context/notifications"
@@ -72,6 +73,9 @@ afterEach(() => {
       unmount(renderer)
     } catch {}
   }
+  flushDrafts()
+  rmSync(draftsPath(), { force: true })
+  loadDrafts()
 })
 
 export function installAdvanceablePrefixHudClock(): { advance(ms: number): void } {

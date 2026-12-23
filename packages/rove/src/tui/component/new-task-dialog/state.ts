@@ -15,6 +15,7 @@ export type NewTaskInput =
       modelEffort?: string
       model?: string
       prompt?: string
+      sent?: () => void
       extraRepos?: readonly string[]
       cloned?: { parentDir: string }
     }
@@ -34,6 +35,7 @@ export type NewTaskInput =
       dir?: string
       vendor: VendorId
       prompt?: string
+      sent?: () => void
       model?: string
       modelEffort?: string
     }

@@ -7,6 +7,7 @@ import type { PickerWindow } from "../../tui/component/new-task-dialog/state"
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"
 import { useBindings } from "../lib/keymap"
+import { useFormDraft } from "../lib/use-form-draft"
 import { type DialogContext, showDialog, useDialog, useDialogPaddingX } from "../ui/dialog"
 import { DialogField, DialogFooter, DialogHeader, DialogSection } from "../ui/dialog-parts"
 import { INPUT_SCROLL } from "../ui/input-scroll"
@@ -18,6 +19,8 @@ export interface GateAnswerInput {
   readonly option?: string
   readonly text?: string
 }
+
+export const gateDraftKey = (gateId: string): string => `gate/${gateId}`
 
 type Field = "options" | "note"
 
@@ -40,7 +43,8 @@ export function GateDecisionDialogView(props: {
       options.findIndex((o) => o.key === recommended),
     ),
   )
-  const [note, setNote] = useState("")
+  const form = useFormDraft(gateDraftKey(props.gate.id), { note: "" })
+  const { note } = form.now
   const [field, setField] = useState<Field>(hasOptions ? "options" : "note")
   const [error, setError] = useState<string | null>(null)
 
@@ -121,7 +125,7 @@ export function GateDecisionDialogView(props: {
             placeholder={t("gates.decision.notePlaceholder")}
             focused={field === "note"}
             onInput={(v: string) => {
-              setNote(stripNewlines(v))
+              form.patch({ note: stripNewlines(v) })
               setError(null)
             }}
             onSubmit={() => commit()}

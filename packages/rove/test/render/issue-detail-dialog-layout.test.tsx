@@ -7,6 +7,7 @@ import { renderComponent } from "./harness"
 test("engine choices keep a breathing row between their labels and lower borders", async () => {
   const { frame } = await renderComponent(
     <IssueDetailDialogView
+      draftKey={crypto.randomUUID()}
       issue={{ id: 1, title: "", status: "open", created: "2026-08-15", body: "" }}
       mode="create"
       engines={["claude", "codex", "copilot"]}

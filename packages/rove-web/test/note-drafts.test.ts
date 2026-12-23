@@ -12,12 +12,16 @@ afterAll(() =>
   Object.defineProperty(globalThis, "sessionStorage", { value: before, configurable: true, writable: true }),
 )
 
-const { draftText, forgetNoteDrafts, noteDrafts, openNoteDraft, restoreNoteDrafts, typeNoteDraft } = await import(
-  "../src/review/note-drafts.ts"
-)
+const { draftText, forgetNoteDrafts, leaveNoteDraft, noteDrafts, openNoteDraft, restoreNoteDrafts, typeNoteDraft } =
+  await import("../src/review/note-drafts.ts")
+const { getDraft, restoreDrafts, setDraft } = await import("../src/terminal/composer/term-drafts.ts")
+const NOTES = "form/review-notes"
 
 const draft = (key: string, over: object = {}) => ({ key, taskId: "T1", filePath: "a.ts", line: 4, from: "", ...over })
-const reload = () => restoreNoteDrafts()
+const reload = () => {
+  restoreDrafts()
+  restoreNoteDrafts()
+}
 const now = () => noteDrafts.get().map((d) => [d.key, draftText(d)])
 
 beforeEach(() => {
@@ -53,18 +57,31 @@ test("deleting a session clears its drafts, and storage stays bounded", () => {
     openNoteDraft(draft(`d${i}`, { taskId: i === 119 ? "T2" : "T1" }))
     typeNoteDraft(`d${i}`, "text")
   }
-  expect(JSON.parse(kept.get("rove.web.noteDrafts") ?? "[]")).toHaveLength(100)
+  expect(JSON.parse(getDraft(NOTES))).toHaveLength(100)
   forgetNoteDrafts("T1")
   expect(now()).toEqual([["d119", "text"]])
   forgetNoteDrafts("T2")
-  expect(kept.size).toBe(0)
+  expect(getDraft(NOTES)).toBe("")
 })
 
 test("a store another version wrote is skipped, not trusted", () => {
-  kept.set("rove.web.noteDrafts", JSON.stringify([{ key: "x" }, 4, null]))
+  setDraft(NOTES, JSON.stringify([{ key: "x" }, 4, null]))
   reload()
   expect(now()).toEqual([])
-  kept.set("rove.web.noteDrafts", "{broken")
+  setDraft(NOTES, "{broken")
   reload()
   expect(now()).toEqual([])
+})
+
+test("Escape puts a note away with its text, and drops one with none", () => {
+  openNoteDraft(draft("typed"))
+  typeNoteDraft("typed", "half a thought")
+  leaveNoteDraft("typed")
+  openNoteDraft(draft("blank"))
+  leaveNoteDraft("blank")
+  reload()
+  expect(noteDrafts.get()).toMatchObject([{ key: "typed", closed: true }])
+  openNoteDraft(noteDrafts.get()[0] ?? draft("missing"))
+  expect(noteDrafts.get()[0]?.closed).toBeUndefined()
+  expect(now()).toEqual([["typed", "half a thought"]])
 })

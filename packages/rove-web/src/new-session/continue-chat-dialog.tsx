@@ -15,9 +15,10 @@ import { useEngineChoice } from "../sessions/task-dialogs.tsx"
 import { openCompare } from "../shell/layout.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { useStore } from "../store.ts"
+import { useFormDraft } from "../terminal/composer/form-draft.ts"
 import { EngineFailure } from "../terminal/failure/engine-failure.tsx"
 import { useAttachments, withRefs } from "../transcript/attachments.tsx"
-import { type NewSessionStart, finishAction, newSession, toast } from "../ui.ts"
+import { type NewSessionStart, actionDraftKey, finishAction, newSession, toast } from "../ui.ts"
 import * as C from "../ui/chat/composer.ts"
 import { ChipRow } from "../ui/controls/chip-row.tsx"
 import { FIELD_LABEL } from "../ui/controls/form.ts"
@@ -39,9 +40,9 @@ export function ForkComposer({ model, taskId, seed }: SourceProps) {
   useLocale()
   const task = useStore(model.tasks)?.tasks.find((row) => row.id === taskId)
   const choice = useEngineChoice(model)
-  const [prompt, setPrompt] = useState("")
-  const [attempts, setAttempts] = useState("1")
-  const [baseRef, setBaseRef] = useState(task?.branch ?? "main")
+  const form = useFormDraft(actionDraftKey(seed), { prompt: "", attempts: "1", baseRef: task?.branch ?? "main" })
+  const { prompt, attempts, baseRef } = form.now
+  const setPrompt = (text: string) => form.patch({ prompt: text })
   const { busy, error, failure, setError, run } = useSessionAttempt(model.client)
   const picks = useEnginePicks(choice, false)
   const uploads = useAttachments(model, setError, undefined, taskId)
@@ -144,7 +145,7 @@ export function ForkComposer({ model, taskId, seed }: SourceProps) {
               data-field="fork-base"
               spellCheck={false}
               value={baseRef}
-              onChange={(e) => setBaseRef(e.target.value)}
+              onChange={(e) => form.patch({ baseRef: e.target.value })}
             />
           </label>
           <div className="flex flex-wrap items-center gap-2">
@@ -153,7 +154,7 @@ export function ForkComposer({ model, taskId, seed }: SourceProps) {
               label={sentenceCase(tc("quickTask", "attemptsLabel"))}
               field="attempts"
               value={attempts}
-              onChange={setAttempts}
+              onChange={(n) => form.patch({ attempts: n })}
               choices={ATTEMPTS.map((n) => ({ id: n, label: n }))}
             />
           </div>

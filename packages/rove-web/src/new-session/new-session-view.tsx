@@ -84,7 +84,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
   const [bases, setBases] = useState<Readonly<Record<string, string>>>(() => seededBases(startOf(lastSaved), seed))
   const [branchName, setBranchName] = useState("")
   const [repoQuery, setRepoQuery] = useState("")
-  const [prompt, setPrompt] = usePromptDraft(seed.prompt, !seed.retryOf)
+  const [prompt, setPrompt] = usePromptDraft(seed)
   const [pickedModel, setPickedModel] = useState("")
   const { run, request, busy, blocked, error, failure, setError, retry } = useSessionAttempt(
     model.client,

@@ -21,6 +21,7 @@ import type { BridgeClient } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { deviceHint, isTouch } from "../keys/key-hints.ts"
 import { capital, projectLabel, repoKey, useCopy } from "../mods/pages-kit.ts"
+import { cancelForm, useFormDraft } from "../terminal/composer/form-draft.ts"
 import { composing } from "../terminal/composer/ime.ts"
 import { closeDialog } from "../ui.ts"
 import { ChipRow } from "../ui/controls/chip-row.tsx"
@@ -69,7 +70,8 @@ export function RoutineComposer(props: {
 }) {
   const { editing } = props
   const { auto, common } = useCopy()
-  const [draft, setDraft] = useState<ComposerDraft>(() => ({
+  const key = `form/routine/${editing?.id ?? `new/${props.defaultTarget?.taskId ?? ""}`}`
+  const form = useFormDraft<ComposerDraft>(key, {
     ...EMPTY_DRAFT,
     ...(props.defaultTarget ? { target: props.defaultTarget } : {}),
     ...(editing && {
@@ -82,7 +84,8 @@ export function RoutineComposer(props: {
       props.repos.find((repo) => props.defaultRepo && repoKey(repo) === repoKey(props.defaultRepo)) ??
       props.repos[0] ??
       null,
-  }))
+  })
+  const draft = form.now
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const refs = useRef<Record<string, HTMLElement | null>>({})
@@ -94,7 +97,7 @@ export function RoutineComposer(props: {
   const grow = useGrow(draft.prompt)
 
   const patch = (next: Partial<ComposerDraft>) => {
-    setDraft((prev) => ({ ...prev, ...next }))
+    form.patch(next)
     setError(null)
   }
   const triggerMode = draftTriggerMode(draft)
@@ -115,6 +118,7 @@ export function RoutineComposer(props: {
           eventFilter: (draft.eventFilter ?? "").trim(),
           ...(draft.target ? { target: draft.target } : {}),
         })
+        form.clear()
         closeDialog()
       } catch (err) {
         setError(errorText(err))
@@ -139,7 +143,7 @@ export function RoutineComposer(props: {
   }
   const title = editing ? t("pages.editRoutine") : auto.newTitle
   return (
-    <DialogShell title={title} wide>
+    <DialogShell title={title} wide keeps>
       <div className={DIALOG_BODY}>
         <label className={FIELD}>
           <span className={`${FIELD_LABEL}`}>{auto.fieldName}</span>
@@ -277,7 +281,7 @@ export function RoutineComposer(props: {
           </p>
         )}
         <div className={ACTIONS}>
-          <Button variant="link" onClick={closeDialog}>
+          <Button variant="link" onClick={() => cancelForm(key)}>
             {common.cancel}
           </Button>
           <Button ref={at("confirm")} tone="primary" disabled={busy} onClick={() => void commit()}>

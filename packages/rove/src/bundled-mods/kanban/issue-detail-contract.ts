@@ -5,6 +5,7 @@ import type { Issue, IssueStatus } from "@sma1lboy/rove-daemon/daemon/stores/iss
 
 export interface IssueDetailOptions {
   readonly issue: Issue
+  readonly draftKey: string
   readonly mode?: "detail" | "create"
   readonly engines: readonly VendorId[]
   readonly defaultVendor: VendorId

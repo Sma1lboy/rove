@@ -106,4 +106,4 @@ Every page closes with `q`, `esc`, or `ctrl+c`:
 | Settings → Engines | `j`/`k` move; `space` toggle; `enter` command; `r` rename; `d` default; `x` reset/remove |
 | Settings → Keybindings | `j`/`k` move; `enter` record; `backspace` reset; `x` unbind |
 
-In the Kanban story drawer: `tab`/`shift+tab` walks fields, `ctrl+enter` starts or opens the session, `ctrl+s` saves a new story, `esc` cancels new or saves existing, and `ctrl+c` discards edits.
+In the Kanban story drawer: `tab`/`shift+tab` walks fields, `ctrl+enter` starts or opens the session, `ctrl+s` saves a new story, `esc` keeps a new story as a draft or saves an existing one, and `ctrl+c` leaves without saving; the text is there when you open the story again.

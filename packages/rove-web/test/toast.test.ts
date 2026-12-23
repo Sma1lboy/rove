@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { clearOf } from "@sma1lboy/rove-ui/toaster.tsx"
 import { dismissTaskToasts, toast, toasts } from "../src/ui.ts"
 
 test("a task that re-enters an error while its card is up shows one card, not a stack", () => {
@@ -52,4 +53,15 @@ test("same-label bot notices remain actionable per conversation, and hiding the 
   dismissTaskToasts("a")
   expect(toasts.get().map((t) => t.action?.taskId)).toEqual(["b"])
   toasts.set([])
+})
+
+test("a toast moves past the controls it would cover, and stays put when there is no room", () => {
+  expect(clearOf(16, 32, 800, [[60, 90]])).toBe(16)
+  expect(
+    clearOf(16, 32, 800, [
+      [20, 48],
+      [70, 100],
+    ]),
+  ).toBe(104)
+  expect(clearOf(16, 32, 120, [[0, 110]])).toBe(16)
 })

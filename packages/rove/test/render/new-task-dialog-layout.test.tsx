@@ -184,7 +184,7 @@ async function compactForm(width: number, height: number) {
   const frame = await h.frame()
   const lines = frame.split("\n")
   const create = lines.findIndex((line) => line.includes("[ Create ]"))
-  const legendEnd = lines.findLastIndex((line, index) => index < create && /\bcancel\b/.test(line))
+  const legendEnd = lines.findLastIndex((line, index) => index < create && /\bcancel\b|\bdraft\b/.test(line))
   return { h, frame, scroll: scrollBox(h)!, create, legendEnd }
 }
 

@@ -13,6 +13,7 @@ import type { TabsState } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { DEFAULT_TASK_VENDOR, type Task, type VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { DEFAULT_BASE_REF, getCurrentBranch } from "@sma1lboy/rove-core/worktree/git-snapshot.ts"
 import { useEffect, useState } from "react"
+import { sentDraft } from "../../../state/drafts"
 import type { QuickTaskComposerOptions, QuickTaskResult } from "../../component/quick-task-composer"
 import { useLatest } from "../../lib/use-latest"
 import { useSessionAction } from "../actions/use-session-action"
@@ -26,6 +27,7 @@ export function quickForkComposerOptions(
   branchFrom: string = repo,
 ): QuickTaskComposerOptions {
   return {
+    draftKey: `quick-task/${repo}`,
     repoLabel: repoBasename(repo),
     engines,
     defaultVendor,
@@ -120,6 +122,8 @@ export async function runQuickFork(
     return undefined
   }
 }
+
+export const runAgainDraftKey = (taskId: string): string => `run-again/${taskId}`
 
 export function runAgainBase(task: Task) {
   return task.baseRef ?? getCurrentBranch(task.worktreePath || task.repo) ?? DEFAULT_BASE_REF
@@ -226,6 +230,7 @@ export function useQuickFork(
     )
     if (result.attempts > 1) {
       const outcome = await runQuickForkRound(orch, repo, { ...result, prompt, attempts: result.attempts })
+      if (outcome.created.length > 0) result.sent?.()
       if (outcome.failures.length > 0) {
         hooks.notifyError(
           `${hooks.t("quickTask.roundPartial", {
@@ -256,11 +261,14 @@ export function useQuickFork(
         },
       },
     )
-    if (taskId) await orch.setPrompt(taskId, prompt).catch(() => undefined)
+    if (!taskId) return
+    result.sent?.()
+    await orch.setPrompt(taskId, prompt).catch(() => undefined)
   }
 
   async function onRunAgain(task: Task): Promise<void> {
-    await runAgainTask(orch, task, {
+    const sent = sentDraft(runAgainDraftKey(task.id))
+    const started = await runAgainTask(orch, task, {
       ...hooks,
       signal: begin(),
       selectTask(taskId) {
@@ -268,6 +276,7 @@ export function useQuickFork(
         hooks.selectTask(taskId)
       },
     })
+    if (started) sent()
   }
 
   function initialPromptFor(taskId: string | undefined): string | undefined {

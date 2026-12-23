@@ -12,10 +12,18 @@ import type { AppModel } from "../model.ts"
 import { CancelAction, SessionAction, actionTitle, useCancelAction } from "../sessions/session-action.tsx"
 import { openTab, useEngineChoice } from "../sessions/task-dialogs.tsx"
 import { useStore } from "../store.ts"
+import { useFormDraft } from "../terminal/composer/form-draft.ts"
 import { AttachPicker, AttachmentThumbs, useAttachments, withRefs } from "../transcript/attachments.tsx"
 import { HandoffEngineChip } from "../transcript/chat-engine-chip.tsx"
 import { usePromptField } from "../transcript/prompt-field.ts"
-import { type HandoffSource, type NewSessionStart, finishAction, newSession, temporarySession } from "../ui.ts"
+import {
+  type HandoffSource,
+  type NewSessionStart,
+  actionDraftKey,
+  finishAction,
+  newSession,
+  temporarySession,
+} from "../ui.ts"
 import * as C from "../ui/chat/composer.ts"
 import { ClipGlyph } from "../ui/chat/term-composer.tsx"
 import { useKeyboardScroll } from "../ui/controls/grow.ts"
@@ -64,7 +72,10 @@ export function HandoffComposer({
   const { engines, engine: target, setEngine } = useEngineChoice(model, undefined, sourceProtocol)
   const [selected, setSelected] = useState({ engine: "", model: "" })
   const modelId = selected.engine === target ? selected.model : ""
-  const [prompt, setPrompt] = useState("")
+  const [brief, setBrief] = useState("")
+  const form = useFormDraft(actionDraftKey(seed), { prompt: brief })
+  const { prompt } = form.now
+  const setPrompt = (text: string) => form.patch({ prompt: text })
   const [busy, setBusy] = useState(false)
   const submitting = useRef(false)
   const [error, setError] = useState<string | null>(null)
@@ -88,7 +99,7 @@ export function HandoffComposer({
       (res) => {
         if (!active) return
         if (res.kind === "handoff" && res.prompt) {
-          setPrompt(res.prompt)
+          setBrief(res.prompt)
           setStatus("ready")
         } else setStatus(res.kind === "no-transcript" ? "missing" : "failed")
       },

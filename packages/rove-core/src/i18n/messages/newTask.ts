@@ -1,7 +1,7 @@
 export const en = {
   retryHint: "Correct the field above, then choose Create again.",
   title: "New session",
-  legend: "{enter} · tab fields · ctrl+[ ] mode · ctrl+e engine · ctrl+v attach · esc cancel",
+  legend: "{enter} · tab fields · ctrl+[ ] mode · ctrl+e engine · ctrl+v attach · esc keep draft",
   enterCreate: "enter create",
   hero: "Pick a workspace and an engine, then describe the task. It starts with your first message.",
   chipWorktree: "Worktree",
@@ -122,7 +122,7 @@ export const en = {
 export const zh: typeof en = {
   retryHint: "请修正上方字段，然后再次选择创建。",
   title: "新建会话",
-  legend: "{enter} · tab 切字段 · ctrl+[ ] 切模式 · ctrl+e 引擎 · ctrl+v 附件 · esc 取消",
+  legend: "{enter} · tab 切字段 · ctrl+[ ] 切模式 · ctrl+e 引擎 · ctrl+v 附件 · esc 暂存",
   enterCreate: "enter 创建",
   hero: "选好工作区和引擎，再描述任务。会话从你的第一条消息开始。",
   chipWorktree: "worktree",

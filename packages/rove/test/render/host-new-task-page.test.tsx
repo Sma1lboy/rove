@@ -140,6 +140,7 @@ test("the global New task opens on No folder and starts a no-folder session with
   expect(await openCall).toEqual({
     dir: homedir(),
     noProject: true,
+    title: "hello there",
     vendor: expect.any(String),
     model: "m-1",
     modelEffort: expect.any(String),

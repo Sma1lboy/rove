@@ -15,13 +15,14 @@ import type {
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
-import { answerGate } from "../inbox/inbox-peek.ts"
+import { answerGate, gateDraftKey } from "../inbox/inbox-peek.ts"
 import { everyVisible } from "../lib/every-visible.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import { type AppModel, selectedRow } from "../model.ts"
 import { stateOf } from "../rail/rail-states.ts"
 import type { Mode } from "../settings/prefs-theme.ts"
 import { useStore } from "../store.ts"
+import { setDraft } from "../terminal/composer/term-drafts.ts"
 import { EMPTY, type ReadReply, addPage } from "../transcript/transcript-data.ts"
 import { useTranscript } from "../transcript/transcript-load.ts"
 import { engineColorForPack } from "./apply.ts"
@@ -349,7 +350,11 @@ export function useSlotExtras(
               options: gate.options,
               recommended: gate.recommended,
               at: ms(gate.createdAt),
-              onAnswer: (answer: { option: string } | { text: string }) => void answerGate(model, gate.id, answer),
+              onAnswer: (answer: { option: string } | { text: string }) =>
+                answerGate(model, gate.id, answer).then((sent) => {
+                  if (sent) setDraft(gateDraftKey(gate.id), "")
+                  return sent
+                }),
             })),
         }
       : {}),

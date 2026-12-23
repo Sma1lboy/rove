@@ -4,7 +4,9 @@ import { createRoot } from "react-dom/client"
 import { afterEach, describe, expect, test, vi } from "vitest"
 import { BridgeClient, BridgeRequestError } from "rove-web/src/bridge.ts"
 import { AppModel } from "rove-web/src/model.ts"
+import { promptDraft } from "rove-web/src/new-session/new-session-draft.ts"
 import { NewSessionView } from "rove-web/src/new-session/new-session-page.tsx"
+import { restoreDrafts } from "rove-web/src/terminal/composer/term-drafts.ts"
 import { newSession, toasts } from "rove-web/src/ui.ts"
 
 vi.hoisted(() => {
@@ -41,6 +43,7 @@ afterEach(async () => {
   root = undefined
   localStorage.clear()
   sessionStorage.clear()
+  restoreDrafts()
   vi.restoreAllMocks()
 })
 
@@ -286,7 +289,7 @@ describe("New session recovery", () => {
     expect(calls.filter((c) => c.op === "tab.new")).toHaveLength(1)
     expect(newSession.get()).toBeNull()
     expect(toasts.get().map((item) => item.text)).toContainEqual(expect.stringContaining("Engine unavailable"))
-    expect(sessionStorage.getItem("rove.web.newSession.prompt")).toBe("Review checkout")
+    expect(promptDraft()).toBe("Review checkout")
   })
 
   test("failed worktree delivery sends the edited prompt to the existing session", async () => {

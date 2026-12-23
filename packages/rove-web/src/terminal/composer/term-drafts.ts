@@ -1,6 +1,12 @@
 import { createStore } from "../../store.ts"
 
 const KEPT = "rove.web.drafts"
+export const NEW_SESSION_DRAFT = "form/new-session"
+export const REVIEW_NOTES_DRAFT = "form/review-notes"
+const MOVED = [
+  ["rove.web.newSession.prompt", NEW_SESSION_DRAFT],
+  ["rove.web.noteDrafts", REVIEW_NOTES_DRAFT],
+] as const
 const drafts = new Map<string, string>()
 const listeners = new Set<() => void>()
 
@@ -10,9 +16,13 @@ export function restoreDrafts(): void {
     const raw: unknown = JSON.parse(sessionStorage.getItem(KEPT) ?? "{}")
     if (!raw || typeof raw !== "object") return
     for (const [key, text] of Object.entries(raw)) if (typeof text === "string" && text !== "") drafts.set(key, text)
+    for (const [old, key] of MOVED) {
+      const text = sessionStorage.getItem(old)
+      if (text && !drafts.has(key)) setDraft(key, text)
+      sessionStorage.removeItem(old)
+    }
   } catch {}
 }
-restoreDrafts()
 
 export const draftKey = (taskId: string, tabId: string): string => `${taskId}/${tabId}`
 
@@ -67,6 +77,7 @@ export function subscribeDrafts(listener: () => void): () => void {
   listeners.add(listener)
   return () => listeners.delete(listener)
 }
+restoreDrafts()
 
 const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3000-\u303f\uff00-\uffef]/u
 const OPEN_PUNCT = /[([{«“‘]$/

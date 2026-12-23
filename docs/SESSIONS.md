@@ -68,7 +68,7 @@ While running, the PTY host freezes session screens to disk (up to 64 MB restore
 - **Process survival across reboot:** screens and transcripts restore, and commands relaunch on attach, but in-flight process memory is lost.
 - **Direct remote TUI attach:** sockets are local only; run the TUI over SSH or use [Machines](MACHINES.md) / [Web client](WEB.md).
 - **Missed-event replay:** reattaching resyncs from current state rather than replaying missed events.
-- **Unsent drafts:** typed drafts live only in the local client.
+- **Unsent drafts:** text you typed in a form stays when you press `esc`, click outside, switch sessions or a send fails, and goes once it is sent or you empty it. Each client keeps its own: a browser tab until you close it, the TUI in `~/.config/rove/drafts.json` on the machine it runs on.
 
 ## In this section
 
