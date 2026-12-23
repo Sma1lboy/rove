@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import { leaveField } from "../keys/esc-interrupt.ts"
 import { lastReply, remember, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
@@ -16,6 +16,7 @@ export interface EngineRow extends ComposerEngine {
 export interface EngineChoice {
   readonly engines: readonly EngineRow[]
   readonly engine: string
+  readonly wanted?: string
   readonly setEngine: (id: string) => void
 }
 
@@ -61,20 +62,13 @@ export function useEngineChoice(
   avoidProtocol?: string,
   refresh?: unknown,
 ): EngineChoice {
-  const [seed] = useState(() => {
+  const [listed, setListed] = useState(() => {
     const last = lastReply<EnginesReply>(model, "engines.list") ?? savedEngines()
-    const offered = last ? offeredEngines(last.engines) : []
-    return { offered, engine: last ? pickEngine(offered, wanted ?? last.preferred, avoidProtocol) : "" }
+    return { engines: last ? offeredEngines(last.engines) : [], preferred: last?.preferred }
   })
-  const [engines, setEngines] = useState<readonly EngineRow[]>(seed.offered)
-  const [engine, setEngineState] = useState(seed.engine)
+  const [picked, setPicked] = useState<string>()
   const version = useEnginesVersion()
-  const userPicked = useRef(false)
-  const setEngine = (id: string): void => {
-    userPicked.current = true
-    setEngineState(id)
-  }
-  // biome-ignore lint/correctness/useExhaustiveDependencies: preselected per open; version and refresh signal a refetch
+  // biome-ignore lint/correctness/useExhaustiveDependencies: version and refresh signal a refetch
   useEffect(() => {
     let live = true
     const fetchEngines = () => {
@@ -82,13 +76,7 @@ export function useEngineChoice(
         .then((res) => {
           if (!live) return
           saveEngines(res)
-          const offered = offeredEngines(res.engines)
-          setEngines(offered)
-          setEngineState((cur) =>
-            userPicked.current && offered.some((e) => e.id === cur)
-              ? cur
-              : pickEngine(offered, wanted ?? res.preferred, avoidProtocol),
-          )
+          setListed({ engines: offeredEngines(res.engines), preferred: res.preferred })
         })
         .catch(() => {})
     }
@@ -102,8 +90,13 @@ export function useEngineChoice(
       offOpen()
       document.removeEventListener("visibilitychange", onVisible)
     }
-  }, [model, version, refresh, avoidProtocol])
-  return { engines, engine, setEngine }
+  }, [model, version, refresh])
+  const { engines, preferred } = listed
+  const engine =
+    picked !== undefined && engines.some((e) => e.id === picked)
+      ? picked
+      : pickEngine(engines, wanted ?? preferred, avoidProtocol)
+  return { engines, engine, wanted: picked ?? wanted, setEngine: setPicked }
 }
 
 function pickEngine(offered: readonly EngineRow[], preferred?: string, avoidProtocol?: string): string {

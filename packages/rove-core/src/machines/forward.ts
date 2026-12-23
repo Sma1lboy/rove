@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks"
 import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
 import { parseBoolLiteral } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
@@ -375,6 +376,12 @@ async function recordHere(verb: string, params: ApiParams, envelope: ApiEnvelope
   }
 }
 
+const repoThere = new AsyncLocalStorage<boolean>()
+
+export function withRepoThere<T>(run: () => T): T {
+  return repoThere.run(true, run)
+}
+
 async function translateRepo(
   client: RoveDaemonClient,
   alias: string,
@@ -383,7 +390,7 @@ async function translateRepo(
   const repo = params.repo
   if (typeof repo !== "string") return { params }
   const ref = parseRepoRef(repo)
-  const local = ref.kind === "path" && isLocalCheckout(ref.path)
+  const local = ref.kind === "path" && !repoThere.getStore() && isLocalCheckout(ref.path)
   if (ref.kind === "path" && !local) return { params }
   const identity: RepoIdentity | null = ref.kind === "id" ? { origin: ref.id } : repoIdentity(repo)
   if (!identity?.origin && !identity?.root) return { params }
@@ -400,11 +407,16 @@ async function translateRepo(
     const base = params["base-branch"]
     const unpushed = local && typeof base === "string" ? unpushedCommits(repo, base) : null
     if (typeof base === "string" && unpushed) {
+      const named = parseRepoRef(identity.origin ?? "")
+      const id = named.kind === "id" && named.id === identity.origin ? identity.origin : undefined
+      const theirs = isLocalCheckout(found) ? id : found
       return {
         failure: failure(
           "UNPUSHED_BASE",
-          `${base} has ${unpushed} commit${unpushed === 1 ? "" : "s"} no remote has; ${alias} cannot base a task on it`,
-          { hint: `push it first (\`git -C ${repo} push -u origin ${base}\`), then dispatch again` },
+          `${base} in ${repo} on this computer has ${unpushed} commit${unpushed === 1 ? "" : "s"} no remote has, so ${alias} cannot base a task on it`,
+          {
+            hint: `push it first (\`git -C ${repo} push -u origin ${base}\`), then dispatch again${theirs ? `. If you mean the ${base} ${alias} already has, pass --repo ${theirs}` : ""}`,
+          },
         ),
       }
     }

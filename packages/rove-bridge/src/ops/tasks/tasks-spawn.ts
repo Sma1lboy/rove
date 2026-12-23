@@ -1,5 +1,5 @@
 import { argvToParams } from "@sma1lboy/rove-api/cli/api/runtime/invoke.ts"
-import { AUTO_MACHINE } from "@sma1lboy/rove-core/machines/forward.ts"
+import { AUTO_MACHINE, withRepoThere } from "@sma1lboy/rove-core/machines/forward.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { MULTI_REPO_CAP } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { BridgeError, optBool, optInt } from "../../transport/protocol.ts"
@@ -220,11 +220,13 @@ export async function spawnTask(raw: Args, ctx: OpContext): Promise<unknown> {
     if (p.engine && !p.there) taskOpDeps.rememberEngine(p.engine)
     return { taskIds: [], pendingStartId: pending.id }
   }
-  const res = await ctx.api.verb<{
-    taskId?: string
-    groupId?: string
-    tasks?: ReadonlyArray<{ taskId?: string }>
-  }>("add", argv, p.there)
+  const add = () =>
+    ctx.api.verb<{ taskId?: string; groupId?: string; tasks?: ReadonlyArray<{ taskId?: string }> }>(
+      "add",
+      argv,
+      p.there,
+    )
+  const res = await (p.machine && !p.auto ? withRepoThere(add) : add())
   if (p.engine && !p.there) taskOpDeps.rememberEngine(p.engine)
   if (Array.isArray(res.tasks)) {
     const taskIds = res.tasks.flatMap((t) => (typeof t.taskId === "string" ? [t.taskId] : []))

@@ -167,11 +167,13 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
     let last = model.selection.get()
     openNarrowView(last.taskId, last.tabId)
     return model.selection.subscribe(() => {
-      settingsAt.set(null)
-      page.set(null)
-      newSession.set(null)
-      launchFocus.set(null)
       const next = model.selection.get()
+      if (next.taskId !== last.taskId || !model.fillingTab) {
+        settingsAt.set(null)
+        page.set(null)
+        newSession.set(null)
+        launchFocus.set(null)
+      }
       if (next.taskId !== last.taskId && themePackageStore.get().activePack?.manifest.slots?.["package.view"])
         packageView.set(null)
       if (next.taskId !== last.taskId || next.tabId !== last.tabId) openNarrowView(next.taskId, next.tabId)
