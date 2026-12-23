@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, statSync } from "node:fs"
 import { isAbsolute, join, resolve } from "node:path"
+import { execHostForWorktreePath } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { spawnCapture } from "@sma1lboy/rove-core/lib/node/process/background-poll.ts"
 import { readOnlyGitProcessEnv } from "@sma1lboy/rove-core/lib/node/process/git-env.ts"
 import { recordSpawn } from "@sma1lboy/rove-core/lib/node/process/spawn-profile.ts"
@@ -22,7 +23,7 @@ function gitDirOf(worktree: string): string | null {
 }
 
 export function pausedGitOperation(worktree: string): PausedGitOperation | null {
-  if (worktree === "") return null
+  if (worktree === "" || execHostForWorktreePath(worktree).isRemote) return null
   const gitDir = gitDirOf(worktree)
   if (!gitDir) return null
   const has = (name: string) => existsSync(join(gitDir, name))

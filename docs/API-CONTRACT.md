@@ -43,14 +43,14 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `MISSING_TARGET` | No `--task-id`, calling session, or active task |
 | `NO_REPLY_ADDRESS` | Bare `send` with no recorded `dispatcher` |
 | `BAD_REF` | `verify` got an empty or unknown `--base`, or found no base ref to diff against |
-| `REMOTE_WORKTREE_UNSUPPORTED` | Review needs a direct managed workspace link to a single repository |
+| `REMOTE_WORKTREE_UNSUPPORTED` | Review needs a direct managed workspace link to a single repository. Also `verify`, `publish`, `integrate`, `sync` and `delete --delete-remote` on a session of an `ssh://` project: the message names the computer to do it on, and nothing was done here |
 | `MIXED_MACHINES` | Explicit integration targets must live on one machine |
 | `REMOTE_CHECK_REQUIRES_MACHINE` | Use explicit machine selection and remote task IDs to run a remote integration check |
 | `VERIFIER_UNAVAILABLE` | `verify` found no verifier engine to run |
 | `VERIFIER_FAILED` | The `verify` engine run failed |
 | `VERIFY_BLOCKED` | The reviewer blocked the merge. Check the findings and repair status in `verification` |
 | `VERIFY_STALE` | The branch or destination changed during review. Run `land --verify` again |
-| `VERIFY_UNSUPPORTED` | `land --verify` requires a single local worktree without a repo selector; for a worktree on another machine, `nextCommandArgs` reviews it there |
+| `VERIFY_UNSUPPORTED` | `land --verify` requires a single local worktree without a repo selector; for a worktree on another machine, `nextCommandArgs` reviews it there. For a session of an `ssh://` project the message names the computer |
 | `VERIFY_WORKTREE_MISMATCH` | Check out the task branch at its current tip and commit all changes before review |
 | `NOT_RATE_LIMITED` | `resume-quota` on non-rate-limited task |
 | `NOT_INTERRUPTED` | `interrupted-resume` or `interrupted-dismiss` on a task with no interrupted turn |
@@ -83,7 +83,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `REPO_DUPLICATE` | Same repo root listed twice in `add` |
 | `TOO_MANY_REPOS` | More than 8 repos passed to `add` |
 | `REMOTE_EXTRA_UNSUPPORTED` | Multi-repo `add` includes a remote project |
-| `REMOTE_WORKTREE_UNSUPPORTED` | `verify` on a task whose worktree is on another machine |
+| `REMOTE_WORKTREE_UNSUPPORTED` | `verify` on a task whose worktree is on another machine, or of an `ssh://` project |
 | `BAD_REF` | `verify --base` is empty or not a commit, or no base ref could be found |
 | `VERIFIER_UNAVAILABLE` | `verify` could not start the verifier engine |
 | `VERIFIER_FAILED` | The verifier engine ran but returned no usable verdict |
@@ -136,7 +136,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `PARENT_CYCLE` | `--parent` names a descendant task |
 | `PARENT_ARCHIVED` | `--parent` is archived (or its top-level ancestor is); unarchive it first |
 | `PARENT_IN_GROUP` | `update --group` parent is inside that group |
-| `TASK_NOT_MOVABLE` | Cannot reparent or move a routine session |
+| `TASK_NOT_MOVABLE` | Cannot reparent or move a routine session, or `session-move` on a task that does not own a local managed worktree, such as one of an `ssh://` project |
 | `PARTIAL_FANOUT` | Parallel round had at least one failure (exit 3) |
 | `SKIPPED` | `should-run` or `send --if-runnable` skipped (exit 3) |
 | `UNSUPPORTED` | `interrupt` on engine without interrupt sequence |

@@ -4,6 +4,7 @@ import { linkedWorktree } from "@sma1lboy/rove-core/machines/remote-workspace.ts
 import type { LandPreflight } from "@sma1lboy/rove-core/orchestrator/land-preflight.ts"
 import type { VerifyEvidencePacket } from "@sma1lboy/rove-core/verify/types.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { refuseSshSession } from "@sma1lboy/rove-daemon/ssh-session.ts"
 import { daemonOf } from "../handlers/handler-helpers.ts"
 import { handleVerify } from "../handlers/task/handlers-verify.ts"
 import { commitRecovery } from "../handlers/task/lifecycle-recovery.ts"
@@ -16,6 +17,7 @@ const run = promisify(execFile)
 async function snapshot(ctx: VerbContext, taskId: string) {
   const daemon = daemonOf(ctx)
   const { task } = await daemon.request<{ task: SerializedTask }>("task.get", { taskId })
+  refuseSshSession(task, "land --verify", "VERIFY_UNSUPPORTED")
   const cwd = task.worktreePath
   if (!cwd || linkedWorktree(cwd) || task.extraRepos?.length || ctx.args.str("repo")) {
     throw new ApiError("land --verify requires one local worktree", "VERIFY_UNSUPPORTED")

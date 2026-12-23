@@ -1,3 +1,4 @@
+import { sshRefusal } from "@sma1lboy/rove-daemon/ssh-session.ts"
 import { protocolEntry } from "../engine/core/registry.ts"
 import { ApiError } from "../lib/pure/api-error.ts"
 import type { VendorId } from "../types/vendor.ts"
@@ -38,6 +39,7 @@ interface MoveTab {
 export interface MoveTask {
   readonly id: string
   readonly title: string
+  readonly repo?: string
   readonly kind: string
   readonly branch: string
   readonly worktreePath: string
@@ -70,6 +72,8 @@ export function checkMovable(view: TaskView, from: string, to: string): void {
   if ((task.extraRepos?.length ?? 0) > 0) {
     throw fail("MULTI_REPO_UNSUPPORTED", "session-move takes a task in one repo; this one spans several")
   }
+  const ssh = sshRefusal(task, "session-move")
+  if (ssh) throw fail("TASK_NOT_MOVABLE", ssh)
   if (task.kind !== "task" || task.sharesWorkspaceOf || task.workspace || !task.worktreePath) {
     throw fail("TASK_NOT_MOVABLE", `task ${task.id} does not own a local managed worktree`, {
       hint: "only a managed single-repo task (its own worktree and branch) can move",

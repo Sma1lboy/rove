@@ -2,6 +2,7 @@ import { runAsync } from "@sma1lboy/rove-core/lib/node/process/run-async.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import type { Published, PublishedRepo } from "@sma1lboy/rove-daemon/daemon/contracts/land-contracts.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { refuseSshSession } from "@sma1lboy/rove-daemon/ssh-session.ts"
 import { type TaskRepoView, taskRepos } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { daemonOf } from "../handlers/handler-helpers.ts"
 import { F } from "./flags.ts"
@@ -60,6 +61,7 @@ export const PUBLISH_VERB: VerbSpec = {
   handler: async (ctx): Promise<Published> => {
     const taskId = ctx.args.require("task-id")
     const { task } = await daemonOf(ctx).request<{ task: SerializedTask }>("task.get", { taskId })
+    refuseSshSession(task, "publish")
     if (!task.worktreePath || !task.branch) {
       throw new ApiError(`task ${taskId} has no worktree or branch to publish`, "NO_WORKTREE", {
         nextCommandArgs: ["api", "ensure-worktree", "--task-id", taskId],

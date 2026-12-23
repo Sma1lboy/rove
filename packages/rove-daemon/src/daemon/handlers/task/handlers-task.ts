@@ -1,4 +1,5 @@
 import { isBuiltinModInstalled } from "../../../mods/builtin-mods.ts"
+import { refuseSshSession } from "../../../ssh-session.ts"
 import { deletionTargets, pickRepos } from "../../../task-tree.ts"
 import { coerceDispatcherGroup } from "../../../task-tree.ts"
 import type { DaemonTask, TaskDispatcher } from "../../contracts/contracts.ts"
@@ -327,6 +328,7 @@ export const TASK_HANDLERS: readonly DaemonRequestHandler[] = [
       const taskId = requireString(payload, "taskId")
       const task = ctx.orch.getTask(taskId)
       if (!task) throw new Error(`task not found: ${taskId}`)
+      refuseSshSession(task, "sync")
       const only = optionalString(payload, "repo")
       pickRepos(task, only)
       if (task.extraRepos?.length) return { result: await syncRepos(ctx.runtime, task, only) }
