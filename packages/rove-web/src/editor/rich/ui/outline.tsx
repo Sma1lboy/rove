@@ -3,6 +3,7 @@ import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { CLIP, EMPTY_NOTE, MENU, rowClass } from "@sma1lboy/rove-ui/popover-recipes.ts"
 import { Popover } from "@sma1lboy/rove-ui/popover.tsx"
 import type { Editor } from "@tiptap/core"
+import { useRef } from "react"
 import { t } from "../../../i18n/index.ts"
 import { scrollToPos } from "../plugins/offscreen.ts"
 
@@ -22,12 +23,14 @@ function headings(editor: Editor): Heading[] {
   return out
 }
 
-function go(editor: Editor, { pos }: Heading): void {
+function go(editor: Editor, { pos }: Heading, focus: boolean): void {
   if (editor.isEditable) editor.commands.setTextSelection(pos + 1)
+  if (focus) editor.view.focus()
   scrollToPos(editor.view, pos + 1, "start")
 }
 
 export function Outline({ editor, className }: { editor: Editor; className: string }) {
+  const typing = useRef(false)
   return (
     <Popover
       label={<Icon name="list-tree" />}
@@ -35,6 +38,9 @@ export function Outline({ editor, className }: { editor: Editor; className: stri
       align="end"
       className={className || buttonClass()}
       button={{ "aria-label": t("rich.outline") }}
+      onOpen={() => {
+        typing.current = editor.view.hasFocus()
+      }}
     >
       {(close) => {
         const rows = headings(editor)
@@ -51,9 +57,10 @@ export function Outline({ editor, className }: { editor: Editor; className: stri
                 className={`${rowClass({ cursor: i === here })} flex-none hover:bg-accent`}
                 aria-current={i === here}
                 style={{ paddingLeft: 8 + (row.level - top) * 14 }}
-                onClick={() => {
+                onClick={(e) => {
+                  const focus = typing.current || e.detail === 0
                   close()
-                  requestAnimationFrame(() => go(editor, row))
+                  requestAnimationFrame(() => go(editor, row, focus))
                 }}
               >
                 <span className={CLIP}>{row.text}</span>
