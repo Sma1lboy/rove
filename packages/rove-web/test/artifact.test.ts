@@ -9,6 +9,11 @@ describe("artifact kinds", () => {
     expect(
       ["a/b.md", "R.MARKDOWN", "x.html", "x.htm", "p.svg", "p.PNG", "p.jpeg", "p.webp", "d.pdf"].map(artifactKind),
     ).toEqual(["md", "md", "html", "html", "svg", "image", "image", "image", "pdf"])
+    expect(["a.csv", "A.TSV", "a.json", "a.jsonc", "a.jsonl", "a.ndjson", "a.geojson"].map(artifactKind)).toEqual([
+      "table",
+      "table",
+      ...Array(5).fill("json"),
+    ])
     expect(["a.ts", "README", "dir.v2/file", "x.md.bak", "."].map(artifactKind)).toEqual([null, null, null, null, null])
   })
 

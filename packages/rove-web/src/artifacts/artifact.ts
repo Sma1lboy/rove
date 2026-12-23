@@ -1,4 +1,5 @@
-export type ArtifactKind = "md" | "html" | "svg" | "image" | "pdf"
+export type DrawnKind = "md" | "html" | "svg" | "image" | "pdf"
+export type ArtifactKind = DrawnKind | "table" | "json"
 
 const BY_EXTENSION: Readonly<Record<string, ArtifactKind>> = {
   md: "md",
@@ -12,6 +13,13 @@ const BY_EXTENSION: Readonly<Record<string, ArtifactKind>> = {
   gif: "image",
   webp: "image",
   pdf: "pdf",
+  csv: "table",
+  tsv: "table",
+  json: "json",
+  jsonc: "json",
+  jsonl: "json",
+  ndjson: "json",
+  geojson: "json",
 }
 
 export function artifactKind(path: string): ArtifactKind | null {
