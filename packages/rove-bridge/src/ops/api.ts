@@ -53,7 +53,12 @@ const ASKS_MACHINES_ITSELF: ReadonlySet<string> = new Set(["search"])
 
 interface RemoteVerbs {
   machineOf(taskId: string): string | undefined
-  forward(alias: string, verb: string, params: ApiParams, once?: string): Promise<ApiEnvelope>
+  forward(
+    alias: string,
+    verb: string,
+    params: ApiParams,
+    opts: { once?: string; signal?: AbortSignal },
+  ): Promise<ApiEnvelope>
   request?(alias: string, name: DaemonRequestName, payload: Record<string, unknown>): Promise<unknown>
   localTasks?: () => readonly SerializedTask[]
   anyMachine?: () => boolean
@@ -118,7 +123,13 @@ export function createBridgeApi(
     anyMachine: () => remote !== undefined && remote.anyMachine?.() !== false,
     ...(localTask ? { localTask } : {}),
     ...(localTasks ? { localTasks } : {}),
-    async verb<T>(name: string, argv: readonly string[], machine?: string, once?: string): Promise<T> {
+    async verb<T>(
+      name: string,
+      argv: readonly string[],
+      machine?: string,
+      once?: string,
+      signal?: AbortSignal,
+    ): Promise<T> {
       if (machine !== undefined && machine !== "local" && !remote) {
         throw new BridgeError("UNKNOWN_MACHINE", `this bridge serves no machine named "${machine}"`)
       }
@@ -132,7 +143,7 @@ export function createBridgeApi(
       if (alias !== undefined && remote) {
         let envelope: ApiEnvelope
         try {
-          envelope = await remote.forward(alias, name, argvToParams(name, argv), once)
+          envelope = await remote.forward(alias, name, argvToParams(name, argv), { once, signal })
         } catch (err) {
           throw asBridgeError(err, "RPC_ERROR")
         }
@@ -167,7 +178,11 @@ export function createBridgeApi(
       }
       try {
         return (await withCursorImages(() =>
-          invokeVerb(name, argv, { client, ...(ASKS_MACHINES_ITSELF.has(name) ? { caller: REMOTE_CALLER } : {}) }),
+          invokeVerb(name, argv, {
+            client,
+            signal,
+            ...(ASKS_MACHINES_ITSELF.has(name) ? { caller: REMOTE_CALLER } : {}),
+          }),
         )) as T
       } catch (err) {
         throw asBridgeError(err, "RPC_ERROR")

@@ -11,7 +11,7 @@ import { API_VERBS, VERBS, VERB_GROUPS, findVerb } from "./api/verbs/verbs.ts"
 export async function invokeVerb(
   verbName: string,
   argv: readonly string[],
-  deps: { client: DaemonRpc | null; runtime?: ApiRuntime },
+  deps: { client: DaemonRpc | null; runtime?: ApiRuntime; signal?: AbortSignal },
 ): Promise<unknown> {
   return runVerb(verbName, { argv }, deps)
 }

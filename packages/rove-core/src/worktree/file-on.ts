@@ -1,6 +1,7 @@
-import { realpath } from "node:fs/promises"
-import { posix } from "node:path"
+import { realpath, stat } from "node:fs/promises"
+import { basename, dirname, join, posix } from "node:path"
 import { OutsideError } from "@sma1lboy/rove-daemon/daemon/infra/held-folder.ts"
+import { isMissing, realFile } from "@sma1lboy/rove-daemon/daemon/infra/real-file.ts"
 import type { ExecHost } from "../exec/exec-host.ts"
 import { ApiError } from "../lib/pure/api-error.ts"
 
@@ -51,10 +52,15 @@ export async function realOn(exec: ExecHost, path: string): Promise<string | nul
     if (exitCode !== 0) throw new Error(`cannot resolve ${path}`)
     return stdout.replace(/\r?\n$/, "")
   }
-  return realpath(path).catch((err: NodeJS.ErrnoException) => {
-    if (err.code === "ENOENT" || err.code === "ENOTDIR") return null
+  try {
+    const real = realFile(path)
+    if (real.found !== "file") return null
+    if ((await stat(real.path)).isDirectory()) return await realpath(real.path)
+    return join(await realpath(dirname(real.path)), basename(real.path))
+  } catch (err) {
+    if (isMissing(err)) return null
     throw err
-  })
+  }
 }
 
 export const localVersion = (stat: { readonly mtimeMs: number; readonly size: number }): string =>

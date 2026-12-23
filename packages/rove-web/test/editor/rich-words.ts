@@ -44,7 +44,7 @@ export async function runWords(seed: number, rounds: number): Promise<{ did: Rec
   const word = () => token("a")
   const fresh = blocksOf(word)
 
-  const disk = { text: "", rev: 1, locked: false, unreadable: false, gone: false }
+  const disk = { text: "", rev: 1, refuses: false, unreadable: false, gone: false }
   const blocks = () => disk.text.replace(/\n+$/, "").split("\n\n")
   const now = () => {
     if (disk.gone) return null
@@ -82,11 +82,11 @@ export async function runWords(seed: number, rounds: number): Promise<{ did: Rec
       await wait(below(40))
       return got
     },
-    async write(next, base, force) {
+    async write(next, base) {
       await wait(below(60))
       if (flaky && chance(0.03)) throw new Error("the request did not arrive")
       if (disk.unreadable || base !== (disk.gone ? null : String(disk.rev))) return { conflict: now() }
-      if (disk.locked && !force) throw new BridgeRequestError("FILE_READ_ONLY", "read-only")
+      if (disk.refuses) throw new BridgeRequestError("NOT_ALLOWED", "not allowed")
       if (flaky && chance(0.05)) {
         await agent()
         note("at the same moment")
@@ -397,12 +397,7 @@ export async function runWords(seed: number, rounds: number): Promise<{ did: Rec
 
   const answer = async () => {
     if (open) it.sync.send(true)
-    const { conflict, locked } = doc.state.get()
-    if (!conflict && locked) {
-      note("save anyway")
-      void doc.saveAnyway()
-      return clock.pass(500)
-    }
+    const { conflict } = doc.state.get()
     if (!conflict || conflict.disk?.readOnly) return
     const how = pick(["overwrite", "reload", "keep", "undo reload"])
     note(`conflict: ${how}`)
@@ -442,14 +437,13 @@ export async function runWords(seed: number, rounds: number): Promise<{ did: Rec
   const quiet = async () => {
     flaky = false
     disk.unreadable = false
-    disk.locked = false
+    disk.refuses = false
     if (disk.gone) disk.rev++
     disk.gone = false
     for (let i = 0; i < 12; i++) {
       void doc.refresh()
       await clock.pass(6000)
-      const { conflict, locked } = doc.state.get()
-      if (conflict || locked) await answer()
+      if (doc.state.get().conflict) await answer()
       else if (doc.state.get().held) {
         user("type", () => insert(token("u")))
       } else if (doc.state.get().disk?.rev === String(disk.rev) && doc.state.get().text === disk.text) break

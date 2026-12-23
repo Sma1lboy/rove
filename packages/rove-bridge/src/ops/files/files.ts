@@ -7,7 +7,7 @@ import {
   formatDiffComments,
   unsentComments,
 } from "@sma1lboy/rove-core/worktree/diff-comments.ts"
-import { listFiles } from "@sma1lboy/rove-core/worktree/git-status.ts"
+import { listFiles, listIgnoredFiles } from "@sma1lboy/rove-core/worktree/git-status.ts"
 import { BridgeError, optInt } from "../../transport/protocol.ts"
 import { absPath, bool, flag, optText, sendReason, tabId, taskId, taskWorktree, text } from "../args.ts"
 import { SwrCache } from "../session/swr-cache.ts"
@@ -47,6 +47,7 @@ const stateNoteStore: NoteStore = {
 
 interface FilesDeps {
   readonly listFiles: (worktree: string) => Promise<string[]>
+  readonly listIgnored?: (worktree: string) => Promise<string[]>
   readonly notes: NoteStore
   readonly now: () => number
   readonly newId: () => string
@@ -54,6 +55,7 @@ interface FilesDeps {
 
 const defaultDeps: FilesDeps = {
   listFiles: (worktree) => listFiles(worktree),
+  listIgnored: (worktree) => listIgnoredFiles(worktree),
   notes: stateNoteStore,
   now: Date.now,
   newId: () => crypto.randomUUID(),
@@ -245,6 +247,11 @@ export function createFilesOps(deps: FilesDeps = defaultDeps): OpTable {
   const spec = (s: OpSpec): OpSpec => s
   const sending = new Set<string>()
   const list = createListing(deps)
+  const ignored = createListing({
+    listFiles: deps.listIgnored ?? (async () => []),
+    now: deps.now,
+    flags: ["--ignored"],
+  })
   const worktreesCache = new SwrCache<string, { readonly projects: readonly WorktreeProjectRow[] }>({
     maxEntries: 4,
     freshMs: WORKTREES_FRESH_MS,
@@ -252,7 +259,7 @@ export function createFilesOps(deps: FilesDeps = defaultDeps): OpTable {
     now: deps.now,
   })
   return {
-    ...createSearchOps(list, deps.now),
+    ...createSearchOps(list, ignored, deps.now),
     "files.list": spec({
       kind: "read",
       destructive: false,

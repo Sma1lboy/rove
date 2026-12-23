@@ -248,47 +248,16 @@ test("saving first keeps up with somebody who is still typing", async () => {
   close()
 })
 
-test("a read-only file is written only after the person says so, then without asking again", async () => {
+test("a read-only file is saved without asking, and that it was read-only is said once", async () => {
   const { file, open } = setup("one")
-  const { doc, now } = await open()
+  const { doc, locked } = await open()
   file.locked = true
-  doc.edit("mine")
-  await doc.save()
-  expect(now()).toMatchObject({ text: "mine", locked: true, error: undefined })
-  doc.edit("mine 2")
-  await doc.save()
-  expect(file.writes).toEqual([])
-  await doc.saveAnyway()
-  expect(now().locked).toBe(false)
-  doc.edit("mine 3")
-  await doc.save()
-  expect(file.writes).toEqual(["mine 2", "mine 3"])
-})
-
-test("saving a read-only file anyway still never replaces a version this page has not seen", async () => {
-  const { file, open } = setup("one")
-  const { doc, now } = await open()
-  file.locked = true
-  doc.edit("mine")
-  await doc.save()
-  file.text = "theirs"
-  await doc.saveAnyway()
-  expect(file.text).toBe("theirs")
-  expect(now()).toMatchObject({ text: "mine", conflict: { disk: { text: "theirs" } } })
-})
-
-test("overwriting a changed file that is also read-only asks about that next", async () => {
-  const { file, open } = setup("one")
-  const { doc, now } = await open()
-  doc.edit("mine")
-  file.text = "theirs"
-  await doc.save()
-  file.locked = true
-  await doc.overwrite()
-  expect(now()).toMatchObject({ text: "mine", locked: true, conflict: undefined })
-  expect(file.text).toBe("theirs")
-  await doc.saveAnyway()
-  expect(file.text).toBe("mine")
+  for (const text of ["mine", "mine 2"]) {
+    doc.edit(text)
+    await doc.save()
+  }
+  expect(file.writes).toEqual(["mine", "mine 2"])
+  expect(locked).toEqual(["mine"])
 })
 
 test("a second change saved beside the file stays named until the conflict is settled", async () => {
@@ -302,27 +271,4 @@ test("a second change saved beside the file stays named until the conflict is se
   file.text = "theirs 2"
   await doc.refresh()
   expect(now().conflict).toMatchObject({ disk: { text: "theirs 2" }, kept: file.keptAt })
-})
-
-test("Save anyway saves after a read-only file changed and the person kept their own text", async () => {
-  const { file, open } = setup("one")
-  const { doc } = await open()
-  file.locked = true
-  doc.edit("mine")
-  await doc.save()
-  file.text = "theirs"
-  await doc.refresh()
-  doc.keepMine()
-  await doc.saveAnyway()
-  expect(file.text).toBe("mine")
-})
-
-test("saving first says a read-only file was not saved", async () => {
-  const { file, open } = setup("one", "first-locked")
-  const { doc, close } = await open()
-  file.locked = true
-  doc.edit("mine")
-  expect(await savedFirst("first-locked")).toMatchObject({ locked: true, error: undefined })
-  expect(file.text).toBe("one")
-  close()
 })

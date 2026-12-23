@@ -157,7 +157,7 @@ export const DOC_HANDLERS: readonly DaemonRequestHandler[] = [
       return recorded(
         docs,
         project,
-        () => docs.write(project, name, textOf(payload), base, payload.force === true),
+        () => docs.write(project, name, textOf(payload), base),
         (wrote) => ({ names: "conflict" in wrote ? [] : [name] }),
       )
     },

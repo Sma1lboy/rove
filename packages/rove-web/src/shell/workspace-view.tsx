@@ -12,7 +12,7 @@ import { PagesHost } from "../mods/pages-host.tsx"
 import { LaunchView } from "../new-session/launches.tsx"
 import { awaitsTerminal } from "../new-session/opening-session.ts"
 import { PreparingWorktree, useOpening, useSlowSetup } from "../new-session/preparing-worktree.tsx"
-import { type NarrowView, chatAtMenu, narrowView, openNarrowView } from "../panels/panel-layout.ts"
+import { type NarrowView, chatAtMenu, followNarrowView, narrowView, openNarrowView } from "../panels/panel-layout.ts"
 import type { PanelKind } from "../panels/panel-model.ts"
 import { showPanel } from "../panels/panel-state.ts"
 import { SidePanel } from "../panels/side-panel.tsx"
@@ -177,7 +177,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
       }
       if (next.taskId !== last.taskId && themePackageStore.get().activePack?.manifest.slots?.["package.view"])
         packageView.set(null)
-      if (next.taskId !== last.taskId || next.tabId !== last.tabId) openNarrowView(next.taskId, next.tabId)
+      followNarrowView(last, next)
       last = next
     })
   }, [model])

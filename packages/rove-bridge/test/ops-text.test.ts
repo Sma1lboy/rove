@@ -8,6 +8,7 @@ import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/prot
 import { textOps } from "../src/ops/files/text.ts"
 import type { BridgeApi } from "../src/ops/types.ts"
 import { createDiffOps } from "../src/rove-ops-diff.ts"
+import { BridgeError } from "../src/transport/protocol.ts"
 import { run } from "./ops-harness.ts"
 
 test("a save carries the whole text, also an empty one, and the version it was based on", async () => {
@@ -16,6 +17,20 @@ test("a save carries the whole text, also an empty one, and the version it was b
     { kind: "verb", name: "worktree-write", payload: ["--task-id=t1", "--path=a.ts", "--base=r1", "--text="] },
   ])
   await expect(run(textOps, "files.save", { taskId: "t1", path: "a.ts" })).rejects.toMatchObject({ code: "BAD_ARGS" })
+})
+
+test("a read-only file is saved, also by an older Rove that wants --force first", async () => {
+  const asked: (readonly string[])[] = []
+  const api = {
+    verb: async (_name: string, argv: readonly string[]) => {
+      asked.push(argv)
+      if (!argv.includes("--force")) throw new BridgeError("FILE_READ_ONLY", "a.ts is read-only")
+      return { rev: "r2" }
+    },
+  } as unknown as BridgeApi
+  const args = { taskId: "t1", path: "a.ts", text: "x", base: "r1" }
+  expect(await textOps["files.save"]?.run(args, { api })).toEqual({ rev: "r2", locked: true })
+  expect(asked).toHaveLength(2)
 })
 
 test("a file is shown as it is on disk now, not as it was a moment ago", async () => {

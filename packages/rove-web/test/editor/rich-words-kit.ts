@@ -166,20 +166,20 @@ export function pageOf(
   const reach = (source: TextSource): TextSource => ({
     ...source,
     read: (known) => answer(source.read(known)),
-    write: (text, base, force) => answer(source.write(text, base, force)),
+    write: (text, base) => answer(source.write(text, base)),
   })
   return { drafts, reach, die }
 }
 
 export async function trouble(
-  disk: { rev: number; locked: boolean; unreadable: boolean; gone: boolean },
+  disk: { rev: number; refuses: boolean; unreadable: boolean; gone: boolean },
   { below, chance }: ReturnType<typeof randomFrom>,
   clock: ReturnType<typeof fakeClock>,
   note: (name: string) => void,
 ): Promise<void> {
   if (chance(0.03)) {
-    disk.locked = !disk.locked
-    note(disk.locked ? "locked" : "unlocked")
+    disk.refuses = !disk.refuses
+    note(disk.refuses ? "writes refused" : "writes allowed")
   }
   if (chance(0.02)) {
     disk.unreadable = true

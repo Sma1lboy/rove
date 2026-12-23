@@ -116,6 +116,7 @@ export function createDaemonSocketServer(deps: {
           socket.destroy()
         },
       }),
+      gone: new AbortController(),
       subscribed: false,
       holdsLifetime: false,
       channels: null,
@@ -145,6 +146,7 @@ export function createDaemonSocketServer(deps: {
     socket.on("error", () => {})
     socket.on("close", () => {
       clients.delete(client)
+      client.gone.abort()
       rowStatus.dropClient(client.id)
       if (client.subscribed) {
         logDaemonInfo(
@@ -301,7 +303,7 @@ export async function handleDaemonClientRequest(
         for (const vendor of deps.runtime.vendorsWithQuotaProbe()) void deps.stores.quotaUsage.refreshIfDue(vendor)
       }
     } else {
-      const ctx = deps.handlerContext(client.id)
+      const ctx = { ...deps.handlerContext(client.id), gone: client.gone.signal }
       const from = req.from === undefined ? {} : { from: String(req.from) }
       payload = await dispatchDaemonRequest(deps.handlers, req.name, req.payload, { ...ctx, ...from })
     }

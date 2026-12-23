@@ -6,6 +6,7 @@ import type { SearchEnd } from "@sma1lboy/rove-core/lib/pure/files/text-search-r
 import { createListing } from "../src/ops/files/listing.ts"
 import { type SearchLocal, createSearchOps } from "../src/ops/files/search.ts"
 import type { BridgeApi, OpContext } from "../src/ops/types.ts"
+import { BridgeError } from "../src/transport/protocol.ts"
 import { AUTH, connect, start, stopServers } from "./server-harness.ts"
 
 afterEach(stopServers)
@@ -34,7 +35,7 @@ const here: Verbs = {
   "worktree-diff": () => ({ files: [{ path: "lib/index.ts" }] }),
 }
 
-function setup(files: () => string[], search?: SearchLocal) {
+function setup(files: () => string[], search?: SearchLocal, ignored: () => Promise<string[]> = async () => []) {
   let now = 0
   let listed = 0
   const list = createListing({
@@ -44,7 +45,8 @@ function setup(files: () => string[], search?: SearchLocal) {
     },
     now: () => now,
   })
-  const ops = createSearchOps(list, () => now, search)
+  const listIgnored = createListing({ listFiles: ignored, now: () => now, flags: ["--ignored"] })
+  const ops = createSearchOps(list, listIgnored, () => now, search)
   const run = (op: string, args: Record<string, unknown>, ctx: OpContext) =>
     ops[op]?.run({ taskId: "t1", ...args }, ctx) as Promise<unknown>
   const pass = (ms: number) => {
@@ -81,7 +83,11 @@ describe("files.find", () => {
   test("typing before the list is read again waits for it instead of saying there is no such file", async () => {
     const reads: ((files: string[]) => void)[] = []
     const list = createListing({ listFiles: () => new Promise((done) => reads.push(done)), now: () => 0 })
-    const ops = createSearchOps(list, () => 0)
+    const ops = createSearchOps(
+      list,
+      async () => ({ files: [] }),
+      () => 0,
+    )
     const find = (args: object) =>
       ops["files.find"]?.run({ taskId: "t1", ...args }, { api: apiOf(here).api }) as Promise<unknown>
     const until = async (count: number) => {
@@ -108,7 +114,48 @@ describe("files.find", () => {
     const { api, calls } = apiOf({ ...here, "worktree-files": () => ({ files: ["far.ts"] }) }, ["t1"])
     expect(await run("files.find", { query: "far" }, { api })).toMatchObject({ hits: [{ path: "far.ts" }] })
     await run("files.find", { query: "fa" }, { api })
-    expect(calls.filter((c) => c.name === "worktree-files")).toHaveLength(1)
+    expect(calls.filter((c) => c.name === "worktree-files").map((c) => c.argv)).toEqual([
+      ["--task-id=t1", "--ignored"],
+      ["--task-id=t1"],
+    ])
+  })
+
+  test("files Git ignores come after the others, and never hold the others up", async () => {
+    let answer: (files: string[]) => void = () => {}
+    const slow = new Promise<string[]>((resolve) => {
+      answer = resolve
+    })
+    const { run } = setup(
+      () => ["docs/env.md", "a.ts"],
+      undefined,
+      () => slow,
+    )
+    const { api } = apiOf({ ...here, "worktree-diff": () => ({ files: [] }) })
+    const find = (args: Record<string, unknown>) => run("files.find", args, { api })
+    expect(await find({ query: "env", refresh: true })).toEqual({
+      hits: [{ path: "docs/env.md" }],
+      total: 2,
+      more: true,
+    })
+    const whole = find({ query: "env", ignored: true })
+    const only = find({ query: "secret" })
+    answer([".env", "dist/secret.js"])
+    expect(await whole).toEqual({ hits: [{ path: "docs/env.md" }, { path: ".env" }], total: 4 })
+    expect(await only).toMatchObject({ hits: [{ path: "dist/secret.js" }] })
+    expect(await find({ query: "", recent: [".env"] })).toMatchObject({ hits: [{ path: ".env", recent: true }] })
+  })
+
+  test("an older Rove on another machine that cannot list ignored files still finds the others", async () => {
+    const { run } = setup(() => [])
+    const verbs: Verbs = {
+      ...here,
+      "worktree-files": (argv) => {
+        if (argv.includes("--ignored")) throw new BridgeError("BAD_FLAG", "unknown flag --ignored")
+        return { files: ["far.ts"] }
+      },
+    }
+    const { api } = apiOf(verbs, ["t1"])
+    expect(await run("files.find", { query: "far" }, { api })).toEqual({ hits: [{ path: "far.ts" }], total: 1 })
   })
 })
 
@@ -174,6 +221,24 @@ describe("files.search", () => {
     })
     expect(lines).toEqual([JSON.stringify(files)])
     expect(calls).toEqual([{ name: "worktree-search", argv: ["--task-id=t1", "--query=--x", "--regex"] }])
+  })
+
+  test("stopping a search on another machine hangs up on it", async () => {
+    const { run } = setup(() => [])
+    let asked: AbortSignal | undefined
+    const api: BridgeApi = {
+      ...apiOf({}, ["t1"]).api,
+      verb: (_name, _argv, _machine, _once, signal) =>
+        new Promise((_, reject) => {
+          asked = signal
+          signal?.addEventListener("abort", () => reject(new BridgeError("MACHINE_NO_ANSWER", "hung up")))
+        }),
+    }
+    const reply = run("files.search", { search: "s1", query: "x" }, { api })
+    await settled()
+    await run("files.searchStop", { search: "s1" }, { api })
+    expect(await reply).toEqual({ matches: 0, files: 0, stopped: true })
+    expect(asked?.aborted).toBe(true)
   })
 
   test("another folder of the same computer is searched and listed, and its full path comes back", async () => {

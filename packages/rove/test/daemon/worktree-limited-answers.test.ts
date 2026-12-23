@@ -70,6 +70,13 @@ describe("what a caller held to the worktree is told about it", () => {
     expect(await ask("worktree-diff-file", { path: "crlf.txt", scope: "working" })).toBe(wanted)
   }, 60_000)
 
+  it.skipIf(process.platform !== "darwin")("reaches a worktree registered in other letter case", async () => {
+    const real = join(base, "WorkTree")
+    renameSync(worktree, `${worktree}-moved`)
+    renameSync(`${worktree}-moved`, real)
+    expect(await ask("worktree-text", { path: "docs/note.md" })).toContain("inside the worktree")
+  })
+
   it("saves by the real path of a worktree that is reached through a link", async () => {
     const real = `${worktree}-real`
     renameSync(worktree, real)
@@ -126,6 +133,12 @@ describe("git folders inside the worktree", () => {
     expect(await ask("worktree-search", { query: "token@", dir: "vendor/meta" })).not.toContain("https://")
     expect(await ask("dispatch", { "prompt-file": join(worktree, "vendor", "meta", "config") })).toContain("off limits")
     expect(await full("worktree-text", { path: "vendor/meta/config" })).toContain("token@")
+    put(".gitignore", "vendor/\n*.log\n")
+    put("run.log", "x")
+    expect(await full("worktree-files", { ignored: true })).toContain("vendor/meta/config")
+    const listed = await ask("worktree-files", { ignored: true })
+    expect(listed).toContain("run.log")
+    expect(listed).not.toContain("vendor/meta")
   })
 
   it("are closed when HEAD is a link that leads nowhere, and to the check documents use", async () => {

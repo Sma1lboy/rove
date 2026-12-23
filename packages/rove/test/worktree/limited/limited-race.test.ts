@@ -30,7 +30,7 @@ vi.mock("@sma1lboy/rove-core/exec/resolve.ts", async (original) => ({
 
 const run = promisify(execFile)
 const KINDS = ["write", "text", "read", "read-shell", "search", "files", "files-shell", "folder"]
-KINDS.push("diff", "untracked", "list")
+KINDS.push("diff", "untracked", "list", "ignored")
 
 describe.skipIf(process.platform === "win32")("a folder that keeps turning into a link", () => {
   it.each(KINDS)("never takes a limited caller outside: %s", { timeout: 60_000, retry: 0 }, async (kind) => {

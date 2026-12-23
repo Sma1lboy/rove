@@ -7,6 +7,7 @@ import { type TerminalTab, findEditorTab } from "@sma1lboy/rove-core/tabs/termin
 import { readPersistedTerminalDefaultColors } from "@sma1lboy/rove-core/theme/terminal-colors.ts"
 import type { PtyOpenResult } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { defaultDaemonSocketPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import { realFile } from "@sma1lboy/rove-daemon/daemon/infra/real-file.ts"
 import { type PaneLaunch, listPaneLaunches } from "@sma1lboy/rove-daemon/mods/pane-command.ts"
 import { pathWithin } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { ApiError } from "../verbs/types.ts"
@@ -53,7 +54,9 @@ export function fileInside(worktree: string, rel: string): string {
   let root: string
   try {
     root = realpathSync(worktree)
-    abs = realpathSync(join(worktree, rel))
+    const real = realFile(join(worktree, rel))
+    if (real.found !== "file") throw new Error(real.found)
+    abs = real.path
   } catch {
     throw new ApiError(`${rel} does not exist in the worktree`, "FILE_NOT_FOUND")
   }

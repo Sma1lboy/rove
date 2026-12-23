@@ -87,7 +87,7 @@ watch               --task-ids <a,b,c> --group --until(REQ) <STATE[,STATE]> --ti
 ports               --task-id --all
 viewers             --task-id
 review-comments     --task-id(REQ)
-worktree-files      --task-id(REQ) --dir
+worktree-files      --task-id(REQ) --dir --ignored
 worktree-file       --task-id(REQ) --path(REQ)
 worktree-file-part  --task-id(REQ) --path(REQ) --offset --length
 worktree-search     --task-id(REQ) --query(REQ) --match-case --whole-word --regex --dir

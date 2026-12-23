@@ -46,13 +46,12 @@ export const writeFileText = (
   path: string,
   text: string,
   base: string | null,
-  { insideOnly = false, force = false } = {},
+  { insideOnly = false } = {},
 ): TextWrite =>
   at(worktree, path, (full) =>
     insideOnly
       ? writeTextFile(worktree, pathWithin(worktree, full) ?? relative(realpathSync(worktree), full), text, base, {
-          force,
           strict: true,
         })
-      : writeTextAt(full, text, base, { force }),
+      : writeTextAt(full, text, base),
   )

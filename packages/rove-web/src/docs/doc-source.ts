@@ -32,7 +32,6 @@ export function docErrorText(err: unknown): string {
   if (code === "DOC_VERSION_GONE") return t("docs.versionGone")
   if (code === "DOC_CHANGED") return t("docs.changedSince")
   if (code === "DOC_FILE_MISSING") return t("docs.fileMissing")
-  if (code === "FILE_READ_ONLY") return t("editor.locked")
   if (code === "DOC_FILE_NOT_TEXT") return t("docs.fileNotText")
   return requestErrorText(err).replace(/^[A-Z][A-Z_]+: /, "")
 }
@@ -60,13 +59,12 @@ export function docSource(model: AppModel, task: TaskRow, name: string): DocSour
       path = doc.path
       return doc
     },
-    write: (text, base, force) =>
+    write: (text, base) =>
       model.client.request<TextWrite>("doc.write", {
         taskId,
         name,
         text,
         ...(base === null ? {} : { base }),
-        ...(force ? { force } : {}),
       }),
   }
 }

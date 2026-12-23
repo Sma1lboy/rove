@@ -272,7 +272,7 @@ export async function forwardVerb(
   verb: string,
   params: ApiParams,
   socketPath?: string,
-  once?: string,
+  opts: { readonly once?: string; readonly signal?: AbortSignal } = {},
 ): Promise<ApiEnvelope> {
   if (
     verb === "land" &&
@@ -288,7 +288,10 @@ export async function forwardVerb(
   }
   const target = socketPath ?? (await machineDaemonSocket(entry))
   if (!target) return offline(entry)
+  if (opts.signal?.aborted) return failure("STOPPED", "stopped before it was asked", { machine: entry.alias })
   const client = farClient(target)
+  const hangUp = () => client.close()
+  opts.signal?.addEventListener("abort", hangUp, { once: true })
   try {
     if (
       await client.connect().then(
@@ -305,7 +308,7 @@ export async function forwardVerb(
       } as ApiParams)
       return published.ok ? await nameUnpushed(client, entry.alias, params["task-id"], published) : published
     }
-    const envelope = await invokeThere(client, entry.alias, verb, repo.params, once)
+    const envelope = await invokeThere(client, entry.alias, verb, repo.params, opts.once)
     await recordHere(verb, params, envelope)
     if (verb === "publish" && envelope.ok) return await nameUnpushed(client, entry.alias, params["task-id"], envelope)
     return envelope
@@ -315,6 +318,7 @@ export async function forwardVerb(
       failure("RPC_ERROR", `machine "${entry.alias}": ${errorMessage(err)}`, { machine: entry.alias })
     )
   } finally {
+    opts.signal?.removeEventListener("abort", hangUp)
     client.close()
   }
 }

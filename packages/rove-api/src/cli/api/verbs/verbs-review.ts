@@ -50,6 +50,7 @@ async function readWorktree<T>(
   verb: string,
   pass: readonly string[],
   here: (wt: Worktree, resolved: ResolvedFiles) => T | Promise<T>,
+  signal?: AbortSignal,
 ): Promise<T> {
   const wt = await taskWorktree(ctx)
   const there = linkedWorktree(wt.path)
@@ -61,7 +62,7 @@ async function readWorktree<T>(
   })
   const params: ApiParams = { "task-id": there.taskId, ...Object.fromEntries(given) }
   const passed = limit === undefined ? params : { ...params, [INSIDE_WORKTREE]: limit }
-  const envelope = await forwardVerb(requireMachine(there.machine), verb, passed)
+  const envelope = await forwardVerb(requireMachine(there.machine), verb, passed, undefined, { signal })
   if (!envelope.ok) {
     const { message, code, ...data } = envelope.error
     throw new ApiError(message, code, data)
@@ -85,7 +86,7 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
     brief: "List a task's worktree files, tracked and untracked.",
     group: "read",
     summary:
-      "List a task's worktree files: tracked plus untracked-not-ignored, worktree-relative. Returns { files }. With `--dir` it lists that one folder instead, not what is under it, and returns { dir, files }: names, a folder's ending in `/`. Runs where the worktree lives, so it reads a task on another registered machine too.",
+      "List a task's worktree files: tracked plus untracked-not-ignored, worktree-relative. Returns { files }. `--ignored` lists the Git-ignored files instead, without `node_modules` and tool caches such as `.next`, at most 50,000. With `--dir` it lists that one folder instead, not what is under it, and returns { dir, files }: names, a folder's ending in `/`. Runs where the worktree lives, so it reads a task on another registered machine too.",
     flags: [
       F.taskId(),
       {
@@ -95,11 +96,15 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
         placeholder: "PATH",
         description: "List this folder only: absolute, `~/…`, or relative to the worktree.",
       },
+      { name: "ignored", type: "bool", description: "List the files Git ignores instead." },
     ],
     handler: (ctx) =>
-      readWorktree(ctx, "worktree-files", ["dir"], async (wt, resolved) => {
+      readWorktree(ctx, "worktree-files", ["dir", "ignored"], async (wt, resolved) => {
         const dir = ctx.args.str("dir")
-        if (dir === undefined) return { files: await (limited(ctx) ? limitedFiles : worktreeFiles)(wt.path) }
+        if (dir === undefined) {
+          const ignored = ctx.args.bool("ignored") === true
+          return { files: await (limited(ctx) ? limitedFiles : worktreeFiles)(wt.path, ignored) }
+        }
         const real = resolved.get(dir)
         return real === undefined ? listFolder(wt.path, dir) : limitedFolder(wt.path, dir, real ?? dir)
       }),
@@ -200,18 +205,20 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
         async (wt, resolved) => {
           const typed = ctx.args.str("dir")
           const dir = typed === undefined ? undefined : await existingFolder(wt.path, typed)
-          const hits = await searchTextOnce(wt.path, {
+          const opts = {
             ...(dir ? { dir } : {}),
             query: ctx.args.require("query"),
             matchCase: ctx.args.bool("match-case") === true,
             wholeWord: ctx.args.bool("whole-word") === true,
             regex: ctx.args.bool("regex") === true,
-          })
+          }
+          const hits = await searchTextOnce(wt.path, opts, ctx.signal)
           const real = typed === undefined ? undefined : (resolved.get(typed) ?? undefined)
           const { found, end } = limited(ctx) ? await limitedHits(wt.path, real, hits) : hits
           const { files: fileCount, ...totals } = end
           return { files: found, fileCount, ...totals, ...(dir ? { dir } : {}) }
         },
+        ctx.signal,
       ),
   },
   {
@@ -236,7 +243,7 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
     brief: "Save a text file unless it changed on disk.",
     group: "edit",
     summary:
-      "Save one text file, up to 4 MB of UTF-8. Writes only when the file still has the `--base` version from `worktree-text`, or, without `--base`, when there is no such file. Returns { rev }, or { conflict } with what is on disk now (null when it was deleted) and nothing written; `kept` beside it names a copy of one more change that came in at that moment. A file that is not text is refused (`FILE_NOT_TEXT`). Text is stored as given, line endings included; permissions stay, a file this account may not write is refused (`FILE_READ_ONLY`) without `--force`, and a link's target is what changes. Runs where the worktree lives.",
+      "Save one text file, up to 4 MB of UTF-8. Writes only when the file still has the `--base` version from `worktree-text`, or, without `--base`, when there is no such file. Returns { rev }, or { conflict } with what is on disk now (null when it was deleted) and nothing written; `kept` beside it names a copy of one more change that came in at that moment. A file that is not text is refused (`FILE_NOT_TEXT`). Text is stored as given, line endings included; permissions stay, and `locked` in the reply says the file was read-only and still is. A link's target is what changes. Runs where the worktree lives.",
     flags: [
       F.taskId(),
       TEXT_PATH,
@@ -249,13 +256,12 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
         description: "The whole new content.",
       },
       { name: "base", type: "string", placeholder: "REV", description: "The `rev` this edit started from." },
-      { name: "force", type: "bool", description: "Save a read-only file too. It stays read-only." },
+      { name: "force", type: "bool", description: "Not needed any more: read-only files are saved without it." },
     ],
     handler: (ctx) =>
-      readWorktree(ctx, "worktree-write", ["path", "text", "base", "force"], (wt) =>
+      readWorktree(ctx, "worktree-write", ["path", "text", "base"], (wt) =>
         writeFileText(wt.path, ctx.args.require("path"), ctx.args.raw("text") ?? "", ctx.args.str("base") ?? null, {
           insideOnly: ctx.caller.insideWorktree !== undefined,
-          force: ctx.args.bool("force") === true,
         }),
       ),
   },

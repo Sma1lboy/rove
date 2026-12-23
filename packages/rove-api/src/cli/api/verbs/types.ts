@@ -89,6 +89,7 @@ export interface VerbContext {
   readonly client: DaemonRpc | null
   readonly runtime: ApiRuntime
   readonly once?: string
+  readonly signal?: AbortSignal
 }
 
 type VerbHandler = (ctx: VerbContext) => Promise<unknown>

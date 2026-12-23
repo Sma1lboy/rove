@@ -23,12 +23,6 @@ test("closing with text that is not saved is told once, whatever held it back", 
         f.text = "theirs"
       },
     ],
-    [
-      "read-only",
-      (f: { locked: boolean }) => {
-        f.locked = true
-      },
-    ],
   ] as const) {
     const { file, open } = setup("one", `closed ${why}`)
     const { doc, close, left } = await open()

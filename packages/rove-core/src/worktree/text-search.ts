@@ -206,10 +206,12 @@ export async function searchText(
 export async function searchTextOnce(
   worktreePath: string,
   opts: SearchOptions,
+  signal?: AbortSignal,
 ): Promise<{ readonly found: readonly SearchFile[]; readonly end: SearchEnd }> {
   let found: readonly SearchFile[] = []
-  const end = await searchText(worktreePath, opts, (batch) => {
+  const keep = (batch: readonly SearchFile[]) => {
     found = mergeSearchFiles(found, batch)
-  })
+  }
+  const end = await searchText(worktreePath, opts, keep, signal)
   return { found, end }
 }

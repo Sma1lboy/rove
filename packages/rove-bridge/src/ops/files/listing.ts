@@ -22,6 +22,7 @@ export async function localWorktree(id: string, api: BridgeApi): Promise<string 
 export function createListing(deps: {
   readonly listFiles: (worktree: string) => Promise<string[]>
   readonly now: () => number
+  readonly flags?: readonly string[]
 }): ListFiles {
   const cache = new SwrCache<string, readonly string[]>({
     maxEntries: 32,
@@ -33,7 +34,8 @@ export function createListing(deps: {
     const root = await localWorktree(id, api)
     const load = root
       ? () => deps.listFiles(root)
-      : async () => (await api.verb<{ files: string[] }>("worktree-files", [flag("task-id", id)])).files
+      : async () =>
+          (await api.verb<{ files: string[] }>("worktree-files", [flag("task-id", id), ...(deps.flags ?? [])])).files
     const files = await cache.get(root ?? `far:${id}`, load, { fresh })
     return { files, ...(root ? { root } : {}) }
   }

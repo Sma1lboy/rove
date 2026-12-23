@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { type Browser, type Page, chromium } from "@playwright/test"
+import { type Browser, type Page, chromium, webkit } from "@playwright/test"
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
 import { editWalk } from "./files/edit-walk.ts"
 import { type Home, api, seedHome, stopHome, worktree } from "./tour/seed.ts"
@@ -38,7 +38,7 @@ async function seedFiles(dir: string, outside: string): Promise<void> {
   await writeFile(join(outside, "notes.txt"), "one\ntwo\na needle elsewhere\n")
 }
 
-async function walk(phone: boolean, url: string, task: string, dir: string, outside: string): Promise<void> {
+async function walk(phone: boolean, url: string, task: string, dir: string, outside: string, bot: string): Promise<void> {
   const name = phone ? "phone" : "desktop"
   const context = await (browser as Browser).newContext(
     phone
@@ -54,7 +54,9 @@ async function walk(phone: boolean, url: string, task: string, dir: string, outs
   const page: Page = await context.newPage()
   page.setDefaultTimeout(15_000)
   const errors: string[] = []
-  page.on("pageerror", (err) => errors.push(err.message))
+  page.on("pageerror", (err) => {
+    if (!err.message.endsWith("/build.json due to access control checks.")) errors.push(err.message)
+  })
   const shot = async (what: string) => {
     if (!SHOTS) return
     await mkdir(SHOTS, { recursive: true })
@@ -173,6 +175,14 @@ async function walk(phone: boolean, url: string, task: string, dir: string, outs
     const at = await lineShows(700, "value700")
     check(`${name}: quick open goes to the line typed`, at !== null && at > 25 && at < 75, at)
   })
+  await step("quick open, a file Git ignores", async () => {
+    const input = await quickOpen("ignored")
+    await page.getByRole("dialog").getByText("ignored.log").first().waitFor()
+    await shot("quick-open-ignored")
+    await input.press("Enter")
+    await lineShows(1, "needle")
+    check(`${name}: quick open finds a file Git ignores`, true)
+  })
   await step("quick open without waiting", async () => {
     await (await quickOpen("long:900")).press("Enter")
     const at = await lineShows(900, "value900")
@@ -203,6 +213,27 @@ async function walk(phone: boolean, url: string, task: string, dir: string, outs
     check: (what, ok, detail) => check(`${name}: ${what}`, ok, detail),
     shot,
   })
+  if (phone)
+    await step("a bot's files", async () => {
+      const chat = page.locator("[data-bot-head]")
+      const back = () => page.getByRole("button", { name: "Pepper", exact: true }).filter({ visible: true }).first().click()
+      await page.goto(`${url.split("#")[0]}`)
+      await page.locator(`[data-row='${bot}']`).filter({ visible: true }).first().click()
+      await chat.waitFor()
+      await shot("bot")
+      await button("Files").click()
+      await field.waitFor()
+      await shot("bot-files")
+      await button("Open a file").click()
+      await page.locator('input[aria-label="Open a file"]').fill("SOUL.md")
+      await page.locator('input[aria-label="Open a file"]').press("Enter")
+      await field.waitFor({ state: "hidden" })
+      await back()
+      await field.waitFor()
+      await back()
+      await chat.waitFor()
+      check(`${name}: a bot's files open from its chat, and back leads there again`, !(await field.isVisible()))
+    })
   if (!phone)
     await step("search shortcut", async () => {
       await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
@@ -227,9 +258,10 @@ try {
   const outside = join(root, "elsewhere")
   const dir = await worktree(home, task)
   await seedFiles(dir, outside)
+  const bot = (api(home, ["bot-create", "--name", "Pepper", "--hello", "Hi"]) as { taskId: string }).taskId
   bridge = await startBridge(home)
-  browser = await chromium.launch()
-  for (const phone of [false, true]) await walk(phone, bridge.url, task, dir, outside)
+  browser = await (process.env.ROVE_WALK_BROWSER === "webkit" ? webkit : chromium).launch()
+  for (const phone of [false, true]) await walk(phone, bridge.url, task, dir, outside, bot)
 } catch (err) {
   check("the walk ran to its end", false, err instanceof Error ? err.message : String(err))
 } finally {
