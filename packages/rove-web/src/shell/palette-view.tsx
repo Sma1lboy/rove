@@ -3,7 +3,7 @@ import { fuzzyMatch } from "@sma1lboy/rove-core/lib/pure/display/fuzzy.ts"
 import { prMatches } from "@sma1lboy/rove-core/lib/pure/pr/pr-query.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
-import { useEffect, useId, useMemo, useRef, useState } from "react"
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t, useLocale } from "../i18n/index.ts"
 import { actionDesc, helpText } from "../keys/keymap-text.ts"
@@ -22,7 +22,7 @@ import { DialogShell } from "../ui/controls/dialogs.tsx"
 import { PALETTE_INPUT, PALETTE_LIST, PALETTE_NAME, paletteRow } from "../ui/shell/shell.ts"
 import { type Surface, type WebCommand, allCommands, appliesOn, currentSurface } from "./commands.ts"
 import { enterWorkspace, openPage, openSessions } from "./layout.ts"
-import { HitEntry, Note, SectionHead, TaskEntry, hitPlace, useConversationHits } from "./palette-search.tsx"
+import { HitEntry, SaidNotes, SectionHead, TaskEntry, hitPlace, useConversationHits } from "./palette-search.tsx"
 import { scheduleWorkspaceFocus } from "./pane-focus.ts"
 import { reportProblem } from "./report-problem.ts"
 
@@ -217,6 +217,16 @@ function PaletteDialog({
     ...hits.map((hit): Entry => ({ kind: "hit", hit })),
   ]
   const index = Math.min(selected, Math.max(0, entries.length - 1))
+  const under = useRef<Entry | undefined>(undefined)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only new results move rows under the cursor
+  useLayoutEffect(() => {
+    const was = under.current
+    const now = was?.kind === "hit" ? entries.findIndex((entry) => entry.kind === "hit" && entry.hit === was.hit) : -1
+    if (now >= 0) setSelected(now)
+  }, [said])
+  useLayoutEffect(() => {
+    under.current = entries[index]
+  })
 
   useEffect(() => {
     if (index !== hovered.current) list.current?.querySelector(".is-selected")?.scrollIntoView({ block: "nearest" })
@@ -396,9 +406,6 @@ function PaletteDialog({
             </>
           )}
           {said.kind !== "idle" && <SectionHead>{t("search.inConversations")}</SectionHead>}
-          {said.kind === "searching" && <Note>{t("search.searching")}</Note>}
-          {said.kind === "failed" && <Note error>{said.message}</Note>}
-          {said.kind === "done" && hits.length === 0 && <Note>{t("search.none", { query: said.query })}</Note>}
           {hits.map((hit) => {
             const i = next()
             const task = allTasks.find((row) => row.id === hit.taskId)
@@ -407,7 +414,7 @@ function PaletteDialog({
                 key={`${hit.taskId}:${hit.tabId ?? ""}:${hit.at}:${i}`}
                 id={rowId(i)}
                 hit={hit}
-                place={hitPlace(task, task && nameOf(task))}
+                place={hitPlace(hit, task, task && nameOf(task))}
                 query={said.kind === "done" ? said.query : ""}
                 selected={i === index}
                 onHover={() => hover(i)}
@@ -415,10 +422,11 @@ function PaletteDialog({
               />
             )
           })}
-          {said.kind === "done" && said.reply.truncated && <Note>{t("search.truncated")}</Note>}
-          {said.kind === "done" && said.reply.skipped.length > 0 && (
-            <Note>{t("search.skipped", { count: said.reply.skipped.length })}</Note>
-          )}
+          <SaidNotes
+            said={said}
+            none={hits.length === 0}
+            unread={said.kind === "done" ? said.reply.skipped.length : 0}
+          />
         </div>
         <p className="keys-only text-muted-foreground">{helpText("run")}</p>
       </div>

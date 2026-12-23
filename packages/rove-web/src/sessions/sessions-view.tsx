@@ -17,7 +17,7 @@ import { isNoProject } from "../rail/rail.ts"
 import { taskMenu } from "../rail/row-actions.tsx"
 import { prSettled } from "../review/pr-strip.ts"
 import { useNarrow } from "../shell/layout.ts"
-import { HitEntry, Note, SectionHead, hitPlace, useConversationHits } from "../shell/palette-search.tsx"
+import { HitEntry, SaidNotes, SectionHead, hitPlace, useConversationHits } from "../shell/palette-search.tsx"
 import { tc } from "../shell/tui-copy.ts"
 import { useStore } from "../store.ts"
 import { SessionRecap } from "../transcript/session-recap-view.tsx"
@@ -387,30 +387,32 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
           })}
         </div>
       )}
-      {said.kind !== "idle" && (said.kind !== "done" || hits.length > 0 || cut || unread > 0) && (
-        <section className={`flex flex-col gap-1 ${rows.length > 0 ? "wide:mt-5" : ""}`}>
-          <SectionHead>{t("search.inConversations")}</SectionHead>
-          {said.kind === "searching" && <Note>{t("search.searching")}</Note>}
-          {said.kind === "failed" && <Note error>{said.message}</Note>}
-          {said.kind === "done" && hits.length === 0 && <Note>{t("search.none", { query: said.query })}</Note>}
-          {hits.map((hit) => {
-            const task = byId.get(hit.taskId)
-            return (
-              <HitEntry
-                key={`${hit.taskId}:${hit.tabId ?? ""}:${hit.at}`}
-                hit={hit}
-                place={hitPlace(task, task && workspaceOf(task))}
-                query={said.kind === "done" ? said.query : ""}
-                selected={false}
-                onHover={() => {}}
-                onOpen={() => openHit(hit)}
-              />
-            )
-          })}
-          {cut && <Note>{t("search.truncated")}</Note>}
-          {unread > 0 && <Note>{t("search.skipped", { count: unread })}</Note>}
-        </section>
-      )}
+      {said.kind !== "idle" &&
+        (said.kind !== "done" ||
+          said.waiting ||
+          hits.length > 0 ||
+          cut ||
+          unread > 0 ||
+          said.reply.notSearched?.length) && (
+          <section className={`flex flex-col gap-1 ${rows.length > 0 ? "wide:mt-5" : ""}`}>
+            <SectionHead>{t("search.inConversations")}</SectionHead>
+            {hits.map((hit) => {
+              const task = byId.get(hit.taskId)
+              return (
+                <HitEntry
+                  key={`${hit.taskId}:${hit.tabId ?? ""}:${hit.at}`}
+                  hit={hit}
+                  place={hitPlace(hit, task, task && workspaceOf(task))}
+                  query={said.kind === "done" ? said.query : ""}
+                  selected={false}
+                  onHover={() => {}}
+                  onOpen={() => openHit(hit)}
+                />
+              )
+            })}
+            <SaidNotes said={said} none={hits.length === 0} unread={unread} />
+          </section>
+        )}
       {phone && !picked && <div className={PHONE_FLOAT_SEARCH}>{search}</div>}
     </Page>
   )
