@@ -1,3 +1,8 @@
+import { type SessionTask, usageBySession } from "@sma1lboy/rove-core/usage-stats/by-session.ts"
+import type { UsageFileRow, UsageRow } from "@sma1lboy/rove-core/usage-stats/ledger.ts"
+import { tau } from "@sma1lboy/rove-core/usage-stats/prices.ts"
+import { receiptOf } from "@sma1lboy/rove-core/usage-stats/receipt.ts"
+
 const PRICES = {
   claude: ["claude-opus-5-5", [4, 20, 0.2, 5], 1],
   codex: ["gpt-6.3-astra", [8, 40, 0.4, 10], 0.35],
@@ -12,7 +17,7 @@ const dayAgo = (n: number, now: number) => {
 }
 
 export function demoUsageStats(now: number) {
-  const rows = []
+  const rows: UsageRow[] = []
   for (let n = 41; n >= 0; n--) {
     if (n > 3 && n % 7 >= 5) continue
     const wave = 0.35 + 0.65 * Math.abs(Math.sin(n * 0.7))
@@ -66,61 +71,85 @@ export function demoUsageStats(now: number) {
   }
 }
 
-const use = (tokens: number, cost: number, unpricedTokens = 0) => ({
-  tokens,
-  output: Math.round(tokens * 0.004),
-  weighted: Math.round(tokens * 0.24),
-  cost,
-  unpricedTokens,
-})
-type DemoUse = ReturnType<typeof use>
-const sum = (all: readonly DemoUse[]) =>
-  all.reduce((a, b) => ({
-    tokens: a.tokens + b.tokens,
-    output: a.output + b.output,
-    weighted: a.weighted + b.weighted,
-    cost: a.cost + b.cost,
-    unpricedTokens: a.unpricedTokens + b.unpricedTokens,
-  }))
+const RECEIPT_DAYS = 14
+const TURNS_A_DAY = 5
+const READERS = ["claude", "codex"]
 
-function demoEngine(engine: string, untied: DemoUse | null, families: readonly (readonly [string, DemoUse][])[]) {
-  const sessions = families.flatMap((family) => {
-    const [root, ...children] = family
-    if (!root) return []
-    return [
-      {
-        taskId: root[0],
-        own: root[1],
-        total: sum(family.map(([, own]) => own)),
-        children: children.map(([taskId, own]) => ({ taskId, own })),
-      },
-    ]
-  })
-  return { engine, untied, sessions, total: sum([...sessions.map((s) => s.total), ...(untied ? [untied] : [])]) }
+const recorded = (now: number) =>
+  demoUsageStats(now).tokens.rows.filter(
+    (row) => READERS.includes(row.engine) && row.day >= dayAgo(RECEIPT_DAYS - 1, now),
+  )
+
+export function demoReceipt(now: number) {
+  const turns = recorded(now).flatMap((row) =>
+    Array.from({ length: TURNS_A_DAY }, (_, i) => {
+      const startedAt = new Date(`${row.day}T00:00:00`).getTime() + i * 600_000
+      return {
+        vendor: row.engine,
+        model: row.model,
+        startedAt,
+        endedAt: startedAt + 540_000,
+        usage: { input_tokens: row.input / TURNS_A_DAY, output_tokens: row.output / TURNS_A_DAY },
+        usd: row.unpricedTokens > 0 ? null : row.cost / TURNS_A_DAY,
+      }
+    }),
+  )
+  return { ...receiptOf(turns, now, RECEIPT_DAYS), readers: READERS }
 }
 
-export function demoUsageSessions(now: number) {
-  const day = (scale: number) => {
-    const u = (millions: number, cost: number, unpriced = 0) =>
-      use(millions * scale * 1e6, cost * scale, unpriced * scale * 1e6)
-    return [
-      demoEngine("claude", u(9, 5.1), [
-        [
-          ["T-WORK", u(38, 21.4)],
-          ["T-SETUP", u(17, 9.6)],
-          ["T-OPENING", u(6, 0, 6)],
-        ],
-        [["T-REV", u(24, 13.2)]],
-        [["T-OLD", u(4, 2.3)]],
-      ]),
-      demoEngine("codex", null, [[["T-LAND", u(21, 12.8)]], [["T-IDLE", u(8, 4.4)]]]),
-    ]
-  }
+export function demoOutcomes(now: number) {
+  const rows = recorded(now)
+  const merged = 21
+  const each = (of: (row: UsageRow) => number) => rows.reduce((sum, row) => sum + of(row), 0) / merged
   return {
-    sessions: { today: day(1), week: day(5.5) },
+    outcomes: {
+      merged,
+      closed: 4,
+      abandoned: 2,
+      costPerMerged: { tau: each(tau), usd: each((row) => row.cost) },
+      unpriced: 0,
+    },
+  }
+}
+
+const SPLITS: Readonly<Record<string, readonly (readonly [taskId: string, share: number])[]>> = {
+  claude: [
+    ["T-REV", 0.52],
+    ["T-IDLE", 0.31],
+    ["T-OLD", 0.08],
+  ],
+  codex: [
+    ["T-WORK", 0.34],
+    ["T-WORK-1", 0.17],
+    ["T-WORK-2", 0.09],
+    ["T-LAND", 0.22],
+    ["T-WAIT", 0.11],
+  ],
+}
+const COUNTS = ["input", "output", "cacheRead", "cacheWrite", "unpricedTokens"] as const
+
+function splitRow(row: UsageRow): UsageFileRow[] {
+  const left = { ...row }
+  const parts = (SPLITS[row.engine] ?? []).map(([path, share]) => {
+    const part = { ...row, path, cost: row.cost * share }
+    left.cost -= part.cost
+    for (const key of COUNTS) {
+      part[key] = Math.round(row[key] * share)
+      left[key] -= part[key]
+    }
+    return part
+  })
+  return [...parts, { ...left, path: "" }]
+}
+
+export function demoUsageSessions(now: number, tasks: readonly SessionTask[]) {
+  const known = new Set(tasks.map((task) => task.id))
+  const rows = demoUsageStats(now).tokens.rows.flatMap(splitRow)
+  const since = (day: string) => usageBySession(rows, day, tasks, ({ path }) => (known.has(path) ? path : null))
+  return {
+    sessions: { today: since(dayAgo(0, now)), week: since(dayAgo(6, now)) },
     readers: ["claude", "codex", "opencode", "pi", "omp"],
-    scannedAt: now - 60_000,
     scanning: null,
-    error: null,
+    failed: false,
   }
 }

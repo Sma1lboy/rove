@@ -1,4 +1,5 @@
 import type { HeadlessLive, HeadlessModel } from "@sma1lboy/rove-core/engine/headless/live.ts"
+import { UNKNOWN, normalizeModel } from "@sma1lboy/rove-core/usage-stats/receipt.ts"
 import { useCallback, useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
@@ -6,7 +7,6 @@ import type { AppModel } from "../model.ts"
 import type { PickerEngine } from "../new-session/engine-dialog.tsx"
 import { createStore, useStore } from "../store.ts"
 import { headlessLive, liveKey } from "../transcript/headless-live.ts"
-import { UNKNOWN, normalizeModel } from "../usage/usage-data.ts"
 
 export interface SessionModelReply {
   readonly engine: string | null

@@ -85,10 +85,11 @@ export function sessionResolver(
   folderOf: (engine: string, cwd: string) => string | undefined,
   privateRoot: string,
 ): Resolver {
+  const known = new Set(tasks.map((task) => task.id))
   const byConversation = new Map<string, string>()
   for (const { sessionId, taskId } of links) {
     const id = sessionId?.toLowerCase()
-    if (id && !byConversation.has(id)) byConversation.set(id, taskId)
+    if (id && known.has(taskId) && !byConversation.has(id)) byConversation.set(id, taskId)
   }
   const folders = new Map<string, Map<string, SessionTask | null>>()
   const foldersOf = (engine: string) => {

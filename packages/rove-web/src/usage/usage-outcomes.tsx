@@ -19,7 +19,7 @@ interface DigestReply {
 }
 
 export function UsageOutcomes({ model, days, cue }: { model: AppModel; days: number; cue: number }) {
-  const read = useRemembered<DigestReply>(model, "repo.digest", { sinceDays: days }, { cue, freshMs: 15_000 })
+  const read = useRemembered<DigestReply>(model, "usage.outcomes", { sinceDays: days }, { cue, freshMs: 15_000 })
   const ended = read.value?.outcomes
   return (
     <section>

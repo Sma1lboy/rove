@@ -12,6 +12,7 @@ import type { EngineUsageLog } from "@sma1lboy/rove-core/usage-stats/types.ts"
 import { expect, test } from "vitest"
 
 const NOW = new Date(2026, 11, 15, 12).getTime()
+const TODAY = "2026-12-15"
 const at = (day: number) => new Date(2026, 11, day, 10).toISOString()
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`
 
@@ -65,7 +66,7 @@ test("every logged token lands on one session, its parent, or the unmatched line
     await mkdir(path.dirname(full), { recursive: true })
     await writeFile(full, body)
   }
-  await put(`claude/-w-app/${uuid(1)}.jsonl`, claude(15, 5) + claude(12, 7))
+  await put(`claude/-w-app/${uuid(1)}.jsonl`, claude(15, 5) + claude(12, 7) + claude(16, 900))
   await put(`claude/-w-app/${uuid(1)}/subagents/agent-a1.jsonl`, claude(15, 3))
   await put(`claude/-w-trees-child/${uuid(2)}.jsonl`, claude(15, 11))
   await put(`claude/-w-trees-reused/${uuid(3)}.jsonl`, claude(12, 13) + claude(15, 2))
@@ -90,7 +91,7 @@ test("every logged token lands on one session, its parent, or the unmatched line
     ],
   ])
   const ledger = new UsageLedger({ cachePath: path.join(dir, "cache.json"), logs, now: () => NOW })
-  await ledger.scan()
+  const stats = await ledger.scan()
 
   const tasks = [
     task("lead"),
@@ -103,6 +104,7 @@ test("every logged token lands on one session, its parent, or the unmatched line
   const links = [
     { taskId: "lead", sessionId: uuid(1) },
     { taskId: "grandchild", sessionId: uuid(6) },
+    { taskId: "deleted", sessionId: uuid(4) },
   ]
   const resolve = sessionResolver(
     tasks,
@@ -111,7 +113,7 @@ test("every logged token lands on one session, its parent, or the unmatched line
     "/home/.rove",
   )
   const read = (since: string) =>
-    usageBySession(ledger.fileRows(since), since, tasks, resolve).map(({ engine, total, untied, sessions }) => ({
+    usageBySession(ledger.fileRows(since, TODAY), since, tasks, resolve).map(({ engine, total, untied, sessions }) => ({
       engine,
       total: total.tokens,
       untied: untied?.tokens ?? 0,
@@ -134,4 +136,12 @@ test("every logged token lands on one session, its parent, or the unmatched line
   const week = read("2026-12-09")[0]
   expect(week?.sessions[0]).toEqual(["lead", 405, 546, ["child"]])
   expect(week?.untied).toBe(147 + 143)
+  for (const since of [TODAY, "2026-12-09"])
+    for (const { engine, total } of usageBySession(ledger.fileRows(since, TODAY), since, tasks, resolve)) {
+      const rows = stats.rows.filter((row) => row.engine === engine && row.day >= since)
+      const sum = (of: (row: (typeof rows)[number]) => number) => rows.reduce((n, row) => n + of(row), 0)
+      expect(total.tokens).toBe(sum((row) => row.input + row.output + row.cacheRead + row.cacheWrite))
+      expect(total.cost).toBeCloseTo(sum((row) => row.cost))
+      expect(total.unpricedTokens).toBe(sum((row) => row.unpricedTokens))
+    }
 })

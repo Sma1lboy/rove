@@ -1,3 +1,4 @@
+import { EMPTY, RECEIPT_TURNS, type Receipt, type Sum } from "@sma1lboy/rove-core/usage-stats/receipt.ts"
 import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { type CSSProperties, type ReactNode, useCallback, useMemo, useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
@@ -26,6 +27,7 @@ import {
   USG_LEAD_CHART,
   USG_LEGEND,
   USG_MARK,
+  USG_NOTE,
   USG_PAGE,
   USG_SEG,
   USG_STRIPE,
@@ -37,7 +39,7 @@ import {
 } from "../ui/pages/usage.ts"
 import { Page, PageTabs } from "../ui/shell/page-frame.tsx"
 
-import { EMPTY, type Sum, type TurnRecord, byEngineModel, compactTokens, lastDays, sumUsd } from "./usage-data.ts"
+import { compactTokens, sumUsd } from "./usage-data.ts"
 import { UsageOutcomes } from "./usage-outcomes.tsx"
 import { Quota } from "./usage-quota.tsx"
 import { UsageSessions } from "./usage-sessions.tsx"
@@ -45,12 +47,10 @@ import { UsageStats } from "./usage-stats.tsx"
 import type { UsageRow } from "./usage-view.tsx"
 
 const DAYS = 14
-const LIMIT = 500
 const POLL_MS = 30_000
 const FRESH_MS = 15_000
 
-interface TurnsReply {
-  readonly turns: readonly TurnRecord[]
+interface ReceiptReply extends Receipt {
   readonly readers?: readonly string[]
 }
 
@@ -120,7 +120,7 @@ function ReceiptChart({
   toneOf,
   nameOf,
 }: {
-  days: ReturnType<typeof lastDays>["days"]
+  days: Receipt["days"]
   shown: readonly string[]
   peak: number
   toneOf: (engine: string) => string
@@ -181,17 +181,16 @@ function ReceiptBody({
   outcomesBlock,
   quotaBlock,
 }: {
-  turns: ReturnType<typeof useRemembered<TurnsReply>>
+  turns: ReturnType<typeof useRemembered<ReceiptReply>>
   payload: ReturnType<AppModel["tasks"]["get"]>
   nameOf: (id: string) => string
   sessionsBlock: ReactNode
   outcomesBlock: ReactNode
   quotaBlock: ReactNode
 }) {
-  const records = turns.value?.turns
+  const window = turns.value
   const summary = useMemo(() => {
-    if (!records) return null
-    const window = lastDays(records, Date.now(), DAYS, LIMIT)
+    if (!window) return null
     const totals = new Map<string, number>()
     for (const day of window.days) {
       for (const [engine, tokens] of Object.entries(day.byEngine)) {
@@ -216,10 +215,9 @@ function ReceiptBody({
       }),
       EMPTY,
     )
-    const models = byEngineModel(records)
-    return { window, shown, peak, days, total, models }
-  }, [records])
-  const readersList = turns.value?.readers
+    return { shown, peak, days, total }
+  }, [window])
+  const readersList = window?.readers
   const uncounted = useMemo(() => {
     const readers = new Set(readersList ?? [])
     return [
@@ -230,11 +228,15 @@ function ReceiptBody({
       ),
     ]
   }, [payload?.tasks, readersList])
-  if (!turns.value || !summary) {
+  if (!window || !summary) {
     if (turns.failed)
       return (
         <div className="flex flex-col">
           <SectionPending failed error={turns.error} onRetry={turns.reload} />
+          <UsageRule />
+          {sessionsBlock}
+          <UsageRule />
+          {outcomesBlock}
           {quotaBlock && (
             <>
               <UsageRule />
@@ -245,7 +247,7 @@ function ReceiptBody({
       )
     return <Pending rows={12} row="h-6" />
   }
-  const { window, shown, peak, days, total, models } = summary
+  const { shown, peak, days, total } = summary
   const toneOf = (engine: string) =>
     USG_ENGINE_TONES[Math.max(0, shown.indexOf(engine)) % USG_ENGINE_TONES.length] ?? USG_ENGINE_TONES[0]
   return (
@@ -261,10 +263,10 @@ function ReceiptBody({
             <span className={USG_DIM}>{`  ${window.days[0]?.day.slice(5)} → ${window.days.at(-1)?.day.slice(5)}`}</span>
           </div>
         </div>
-        {(records?.length ?? 0) > 0 && <Barcode sum={total} />}
+        {total.turns > 0 && <Barcode sum={total} />}
       </div>
       <UsageRule />
-      {(records?.length ?? 0) === 0 ? (
+      {total.turns === 0 ? (
         <>
           <p className={`m-0 ${USG_DIM}`}>{t("usage.empty")}</p>
           <UsageRule />
@@ -286,13 +288,14 @@ function ReceiptBody({
             </section>
             <ReceiptChart days={days} shown={shown} peak={peak} toneOf={toneOf} nameOf={nameOf} />
           </div>
+          <div className={USG_NOTE}>{fill(t("usage.turnScope"), { days: DAYS, count: RECEIPT_TURNS })}</div>
           <UsageRule />
           {sessionsBlock}
           <UsageRule />
           <section>
-            <ListHead title={t("usage.byModel")} />
+            <ListHead title={fill(t("usage.byModel"), { days: DAYS })} />
             <div className={USG_COLS}>
-              {models.map((row) => (
+              {window.models.map((row) => (
                 <Item
                   key={`${row.engine}\0${row.model}`}
                   name={row.model}
@@ -311,7 +314,6 @@ function ReceiptBody({
       )}
       <UsageRule />
       <div className={USG_FOOT}>
-        <span>{fill(t("usage.range"), { days: DAYS })}</span>
         {window.cutoff && (
           <span>{fill(t("usage.cutoff"), { count: window.cutoff.count, day: window.cutoff.day.slice(5) })}</span>
         )}
@@ -329,10 +331,10 @@ export function UsageView({ model }: { model: AppModel }) {
   const root = usePageFocus()
   const [view, setView] = useState<"receipt" | "stats">("receipt")
   const [tick] = useReload(POLL_MS)
-  const turns = useRemembered<TurnsReply>(
+  const turns = useRemembered<ReceiptReply>(
     model,
-    "turns.list",
-    { sinceDays: DAYS, limit: LIMIT },
+    "usage.receipt",
+    { sinceDays: DAYS },
     { cue: tick, freshMs: FRESH_MS },
   )
   const engines = useRemembered<{ engines: readonly EngineRow[] }>(

@@ -351,7 +351,7 @@ async function runBrowserSuite(
       async () => {
         await page.locator('[data-tp-region="workspace"]').first().waitFor({ timeout: 5000 })
       },
-      "view:open:turns.list",
+      "view:open:usage.receipt",
       mergedSummary,
     )
 

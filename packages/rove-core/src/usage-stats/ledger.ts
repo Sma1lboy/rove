@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto"
-import { constants, type Stats } from "node:fs"
-import { mkdir, open, readFile, readdir, realpath, rename, stat, writeFile } from "node:fs/promises"
-import { dirname, join } from "node:path"
+import type { Stats } from "node:fs"
+import { mkdir, readFile, realpath, rename, stat, writeFile } from "node:fs/promises"
+import { dirname } from "node:path"
 import { MAX_JSONL_LINE_CHARS } from "../engine/history/file-bounds.ts"
 import { localDay } from "../lib/pure/local-day.ts"
+import { readSlice, walk, yielder } from "./log-files.ts"
 import { entryCost } from "./prices.ts"
 import type { EngineUsageLog, JsonlUsageLog, ParseState, UsageEntry } from "./types.ts"
 
@@ -12,9 +13,6 @@ const CACHE_VERSION = 2
 const CHUNK = 1024 * 1024
 const TAIL = 4096
 const HEAD = 4096
-const MAX_DEPTH = 6
-const SLICE_MS = 12
-const STAT_CONCURRENCY = 8
 
 type Cells = [number, number, number, number, number, number, number]
 
@@ -146,58 +144,6 @@ export interface LedgerOptions {
   readonly now?: () => number
   readonly days?: number
   readonly onProgress?: (done: number, total: number) => void
-}
-
-async function walk(
-  root: string,
-  since: number,
-  depth: number,
-  out: { path: string; st: Stats }[],
-  tick: () => Promise<void>,
-) {
-  let entries: import("node:fs").Dirent[]
-  try {
-    entries = await readdir(root, { withFileTypes: true })
-  } catch {
-    return
-  }
-  await tick()
-  const dirs: string[] = []
-  const files: string[] = []
-  for (const entry of entries) {
-    const path = join(root, entry.name)
-    if (entry.isDirectory()) {
-      if (depth < MAX_DEPTH) dirs.push(path)
-    } else if (entry.isFile() && entry.name.endsWith(".jsonl")) files.push(path)
-  }
-  for (let i = 0; i < files.length; i += STAT_CONCURRENCY) {
-    const slice = files.slice(i, i + STAT_CONCURRENCY)
-    const stats = await Promise.all(slice.map((p) => stat(p).catch(() => null)))
-    for (let j = 0; j < slice.length; j++) {
-      const st = stats[j]
-      if (st && st.mtimeMs >= since) out.push({ path: slice[j] as string, st })
-    }
-  }
-  for (const dir of dirs) await walk(dir, since, depth + 1, out, tick)
-}
-
-function yielder(): () => Promise<void> {
-  let slice = Date.now()
-  return async () => {
-    if (Date.now() - slice < SLICE_MS) return
-    await new Promise<void>((r) => setImmediate(r))
-    slice = Date.now()
-  }
-}
-
-async function readSlice(path: string, from: number, length: number): Promise<Buffer> {
-  const handle = await open(path, constants.O_RDONLY | constants.O_NONBLOCK)
-  try {
-    const buf = Buffer.alloc(length)
-    return buf.subarray(0, (await handle.read(buf, 0, length, from)).bytesRead)
-  } finally {
-    await handle.close()
-  }
 }
 
 export class UsageLedger {
@@ -359,16 +305,17 @@ export class UsageLedger {
     yield* this.queried
   }
 
-  fileRows(since: string): UsageFileRow[] {
-    const rows: UsageFileRow[] = []
-    if (!this.data) return rows
-    for (const { engine, path, key, c } of this.cellRows(this.data)) {
+  private *rowsBetween(data: LedgerFile, since: string, through: string): Generator<UsageFileRow> {
+    for (const { engine, path, key, c } of this.cellRows(data)) {
       const [day = "", model = ""] = key.split("\t")
-      if (day < since) continue
+      if (day < since || day > through) continue
       const [input, output, cacheRead, cacheWrite, entries, cost, unpricedTokens] = c
-      rows.push({ day, engine, model, path, input, output, cacheRead, cacheWrite, entries, cost, unpricedTokens })
+      yield { day, engine, model, path, input, output, cacheRead, cacheWrite, entries, cost, unpricedTokens }
     }
-    return rows
+  }
+
+  fileRows(since: string, through: string): UsageFileRow[] {
+    return this.data ? [...this.rowsBetween(this.data, since, through)] : []
   }
 
   private buildSnapshot(
@@ -379,22 +326,18 @@ export class UsageLedger {
     scannedAt: number,
   ): UsageLedgerSnapshot {
     const rows = new Map<string, UsageRow>()
-    for (const { engine, key, c } of this.cellRows(data)) {
-      const [day = "", model = ""] = key.split("\t")
-      if (day < sinceDay || day > throughDay) continue
-      const id = `${engine}\t${key}`
+    for (const { path: _, ...row } of this.rowsBetween(data, sinceDay, throughDay)) {
+      const id = `${row.engine}\t${row.day}\t${row.model}`
       const p = rows.get(id)
       rows.set(id, {
-        day,
-        engine,
-        model,
-        input: (p?.input ?? 0) + c[0],
-        output: (p?.output ?? 0) + c[1],
-        cacheRead: (p?.cacheRead ?? 0) + c[2],
-        cacheWrite: (p?.cacheWrite ?? 0) + c[3],
-        entries: (p?.entries ?? 0) + c[4],
-        cost: (p?.cost ?? 0) + c[5],
-        unpricedTokens: (p?.unpricedTokens ?? 0) + c[6],
+        ...row,
+        input: (p?.input ?? 0) + row.input,
+        output: (p?.output ?? 0) + row.output,
+        cacheRead: (p?.cacheRead ?? 0) + row.cacheRead,
+        cacheWrite: (p?.cacheWrite ?? 0) + row.cacheWrite,
+        entries: (p?.entries ?? 0) + row.entries,
+        cost: (p?.cost ?? 0) + row.cost,
+        unpricedTokens: (p?.unpricedTokens ?? 0) + row.unpricedTokens,
       })
     }
     return {

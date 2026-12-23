@@ -30,12 +30,12 @@ interface Scan {
   running: Promise<void> | null
   last: UsageLedgerSnapshot | null
   rove: RoveStats | null
-  sessions: SessionsReply | null
+  sessions: SessionSums | null
   progress: { done: number; total: number }
   error: string | null
 }
 
-interface SessionsReply {
+interface SessionSums {
   readonly today: readonly EngineUse[]
   readonly week: readonly EngineUse[]
 }
@@ -81,7 +81,9 @@ async function readRove(api: BridgeApi): Promise<RoveInputs> {
   return { tasks, turns, links: [...turns, ...open] }
 }
 
-async function bySession(ledger: UsageLedger, { tasks, links }: RoveInputs): Promise<SessionsReply> {
+async function bySession(ledger: UsageLedger, through: string, { tasks, links }: RoveInputs): Promise<SessionSums> {
+  const week = localDay(windowStart(new Date(`${through}T12:00:00`).getTime(), WEEK_DAYS))
+  const rows = ledger.fileRows(week, through)
   const logs = engineUsageLogs()
   const home = await realpath(roveStateDir()).catch(() => roveStateDir())
   const placed = await Promise.all(
@@ -100,11 +102,8 @@ async function bySession(ledger: UsageLedger, { tasks, links }: RoveInputs): Pro
     },
     home,
   )
-  const now = Date.now()
-  const week = localDay(windowStart(now, WEEK_DAYS))
-  const rows = ledger.fileRows(week)
   return {
-    today: usageBySession(rows, localDay(now), tasks, resolve),
+    today: usageBySession(rows, through, tasks, resolve),
     week: usageBySession(rows, week, tasks, resolve),
   }
 }
@@ -113,7 +112,7 @@ function start(api: BridgeApi): Promise<void> {
   const ledger = ensureLedger()
   scan.running ??= Promise.all([ledger.scan(), readRove(api)])
     .then(async ([snapshot, inputs]) => {
-      scan.sessions = await bySession(ledger, inputs)
+      scan.sessions = await bySession(ledger, snapshot.through, inputs)
       scan.last = snapshot
       scan.rove = roveStats(inputs.tasks, inputs.turns)
       scan.error = null
@@ -128,15 +127,17 @@ function start(api: BridgeApi): Promise<void> {
 }
 
 async function warm(): Promise<void> {
-  if (scan.last) return
+  if (scan.last || scan.running) return
   const cached = await ensureLedger()
     .peekCached()
     .catch(() => null)
-  scan.last ??= cached
+  if (!scan.running) scan.last ??= cached
 }
 
+const isToday = () => scan.last?.through === localDay(Date.now())
+
 async function refresh(api: BridgeApi, ready: () => boolean): Promise<void> {
-  const stale = !scan.last || scan.last.scannedAt === 0 || Date.now() - scan.last.scannedAt > FRESH_MS
+  const stale = !scan.last || !isToday() || Date.now() - scan.last.scannedAt > FRESH_MS
   const running = scan.running ?? (stale ? start(api) : null)
   if (running && !ready()) await Promise.race([running, new Promise((resolve) => setTimeout(resolve, WAIT_MS))])
 }
@@ -168,16 +169,13 @@ export const usageStatsOps: OpTable = {
     wraps:
       "engine usage logs on this machine (the usage.stats ledger and scan) summed per Rove session through task.list, agentTurn.list and tabs.list",
     async run(_args, { api }) {
-      await warm()
-      if (!scan.sessions && scan.last && !scan.running)
-        scan.sessions = await bySession(ensureLedger(), await readRove(api))
-      await refresh(api, () => scan.sessions !== null)
+      const ready = () => scan.sessions !== null && isToday()
+      await refresh(api, ready)
       return {
-        sessions: scan.sessions,
+        sessions: ready() ? scan.sessions : null,
         readers: [...engineUsageLogs().keys()],
-        scannedAt: scan.last?.scannedAt || null,
         scanning: scan.running ? scan.progress : null,
-        error: scan.error,
+        failed: scan.error !== null,
       }
     },
   },

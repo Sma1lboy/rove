@@ -1,7 +1,6 @@
 import type { ChildUse, EngineUse, SessionUse, Use } from "@sma1lboy/rove-core/usage-stats/by-session.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
-import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Fold, Swap } from "@sma1lboy/rove-ui/motion.tsx"
 import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
@@ -11,7 +10,7 @@ import type { AppModel } from "../model.ts"
 import { fill } from "../mods/pages-kit.ts"
 import { useStore } from "../store.ts"
 import { page } from "../ui.ts"
-import { SectionPending } from "../ui/controls/stale.tsx"
+import { Pending, SectionPending } from "../ui/controls/stale.tsx"
 import { UsageLine } from "../ui/pages/usage-parts.tsx"
 import {
   USG_CHILDREN,
@@ -36,12 +35,13 @@ const SHOWN = 5
 
 type Period = "today" | "week"
 
+const scanning = (reply: SessionsReply) => !reply.failed && (reply.sessions === null || reply.scanning !== null)
+
 export interface SessionsReply {
   readonly sessions: Readonly<Record<Period, readonly EngineUse[]>> | null
   readonly readers: readonly string[]
-  readonly scannedAt: number | null
   readonly scanning: { readonly done: number; readonly total: number } | null
-  readonly error: string | null
+  readonly failed: boolean
 }
 
 function UseLine({
@@ -167,13 +167,14 @@ function Engine({
 
 export function UsageSessions({ model, nameOf }: { model: AppModel; nameOf: (id: string) => string }) {
   const [period, setPeriod] = useState<Period>("today")
-  const read = useScan<SessionsReply>(model, "usage.sessions", (reply) => reply.sessions !== null)
+  const read = useScan<SessionsReply>(model, "usage.sessions", scanning)
   const payload = useStore(model.tasks)
   const labels = useMemo(
     () => new Map([...(payload?.archived ?? []), ...(payload?.tasks ?? [])].map((task) => [task.id, task.label])),
     [payload?.tasks, payload?.archived],
   )
   const now = read.value
+  const failed = read.failed || now?.failed === true
   const readers = now?.readers
   const { unread, machines } = useMemo(() => {
     const known = new Set(readers ?? [])
@@ -231,14 +232,15 @@ export function UsageSessions({ model, nameOf }: { model: AppModel; nameOf: (id:
           { value: "week", label: t("usage.bySession.week") },
         ]}
       />
-      {read.failed && <SectionPending failed error={read.error} onRetry={read.reload} />}
-      {!now?.sessions && !read.failed && (
+      {failed && (
+        <SectionPending failed error={read.failed ? read.error : t("usage.bySession.failed")} onRetry={read.reload} />
+      )}
+      {!now?.sessions && !failed && (
         <>
           {now?.scanning && <div className={USG_NOTE}>{fill(t("usage.stats.scanning"), now.scanning)}</div>}
-          {!now?.error && <SectionPending rows={8} row="h-6" failed={false} error="" onRetry={read.reload} />}
+          <Pending rows={8} row="h-6" />
         </>
       )}
-      {now?.error && <ErrorLine className="mt-2">{fill(t("usage.stats.failed"), { error: now.error })}</ErrorLine>}
       {engines && (
         <Stale stale={read.stale}>
           <Swap on={period} className={USG_ENGINES}>

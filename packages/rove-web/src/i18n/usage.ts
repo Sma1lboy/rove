@@ -5,9 +5,10 @@ export const en = {
     total: "Total tokens",
     thanks: "Thank you, burn again soon",
     open: "Open usage",
-    range: "last {days} days · tokens are input + output, cost also counts cache",
+    turnScope:
+      "Turns recorded in the last {days} days, {count} at most. Tokens are input + output, and cost also counts cache.",
     perDay: "Per day",
-    byModel: "By engine and model",
+    byModel: "By engine and model, last {days} days",
     tokensHead: "tokens",
     usdHead: "est. cost",
     bySession: {
@@ -23,11 +24,12 @@ export const en = {
       more: "Show {count} more",
       fewer: "Show fewer",
       untied: "Unmatched",
-      untiedHint: "Unmatched is use from deleted sessions and from work outside Rove.",
+      untiedHint: "Unmatched covers deleted sessions, work outside Rove and logs that don't name a session.",
       empty: "No token use in engine logs in this period.",
       scope:
-        "Share of each engine's use, with cache reads counted at 0.2 and output at 4. An estimate: engines don't publish how use counts toward a quota.",
-      unread: "{engines}: use can't be read.",
+        "From engine logs. Tokens include cache and match Stats for the same days. Share is an estimate that counts cache reads at 0.2 and output at 4, because engines don't publish how use counts toward a quota.",
+      failed: "use per session could not be read",
+      unread: "Use in {engines} can't be read.",
       machines: "Sessions on {machines} are not included.",
     },
     outcomes: {
@@ -116,9 +118,9 @@ export const zh: typeof en = {
     total: "合计 token",
     thanks: "谢谢惠顾，欢迎再烧",
     open: "打开用量",
-    range: "最近 {days} 天 · token 为输入加输出，费用另含缓存",
+    turnScope: "最近 {days} 天记录的轮次，最多 {count} 轮。token 为输入加输出，费用另含缓存。",
     perDay: "按天",
-    byModel: "按引擎和模型",
+    byModel: "按引擎和模型，最近 {days} 天",
     tokensHead: "token",
     usdHead: "估算费用",
     bySession: {
@@ -134,10 +136,12 @@ export const zh: typeof en = {
       more: "再显示 {count} 个",
       fewer: "收起",
       untied: "对不上会话",
-      untiedHint: "对不上会话的，是已删除的会话和 Rove 之外的用量。",
+      untiedHint: "“对不上会话”包括已删除的会话、Rove 之外的用量，以及没写明会话的日志。",
       empty: "这段时间的引擎日志里没有 token 用量。",
-      scope: "占比是占该引擎用量的份额，缓存读按 0.2、输出按 4 折算。这是估算：引擎没有公布额度怎么计。",
-      unread: "{engines}：读不到用量。",
+      scope:
+        "来自引擎日志。token 含缓存，与“统计”里同样几天的合计一致。占比是估算，缓存读按 0.2、输出按 4 折算，因为引擎没有公布额度怎么计。",
+      failed: "读不到各会话的用量",
+      unread: "读不到 {engines} 的用量。",
       machines: "不含 {machines} 上的会话。",
     },
     outcomes: {

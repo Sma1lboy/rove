@@ -60,6 +60,8 @@ interface StatsReply {
 
 const DAY_MS = 86_400_000
 
+const scanning = (reply: StatsReply) => reply.error === null && (reply.tokens === null || reply.scanning !== null)
+
 const short = (day: string) => day.slice(5)
 export const percent = (n: number) =>
   n > 0 && n < 0.01 ? "<1%" : n < 1 && n >= 0.995 ? `${Math.floor(n * 1000) / 10}%` : `${Math.round(n * 100)}%`
@@ -239,7 +241,7 @@ function Tokens({ reply, nameOf, retry }: { reply: StatsReply; nameOf: (id: stri
 
 export function UsageStats({ model, nameOf }: { model: AppModel; nameOf: (id: string) => string }) {
   const [refused, setRefused] = useState(false)
-  const read = useScan<StatsReply>(model, "usage.stats", (reply) => reply.tokens !== null, refused)
+  const read = useScan<StatsReply>(model, "usage.stats", scanning, refused)
   const now = read.value
   useEffect(() => {
     if (read.code === "LOCAL_ONLY" && !refused) setRefused(true)
