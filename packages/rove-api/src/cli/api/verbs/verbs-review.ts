@@ -18,7 +18,7 @@ import { worktreeTurnDiff, worktreeTurns } from "@sma1lboy/rove-client/worktree/
 import { forwardVerb, requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
 import { linkedWorktree } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { existingFolder, listFolder } from "@sma1lboy/rove-core/worktree/folder.ts"
-import { searchTextOnce } from "@sma1lboy/rove-core/worktree/text-search.ts"
+import { type OnBatch, searchText, searchTextOnce } from "@sma1lboy/rove-core/worktree/text-search.ts"
 import {
   type ApiParams,
   INSIDE_WORKTREE,
@@ -52,7 +52,7 @@ async function readWorktree<T>(
   verb: string,
   pass: readonly string[],
   here: (wt: Worktree, resolved: ResolvedFiles) => T | Promise<T>,
-  signal?: AbortSignal,
+  watch: Pick<VerbContext, "signal" | "progress"> = {},
 ): Promise<T> {
   const wt = await taskWorktree(ctx)
   const there = linkedWorktree(wt.path)
@@ -64,7 +64,7 @@ async function readWorktree<T>(
   })
   const params: ApiParams = { "task-id": there.taskId, ...Object.fromEntries(given) }
   const passed = limit === undefined ? params : { ...params, [INSIDE_WORKTREE]: limit }
-  const envelope = await forwardVerb(requireMachine(there.machine), verb, passed, undefined, { signal })
+  const envelope = await forwardVerb(requireMachine(there.machine), verb, passed, undefined, watch)
   if (!envelope.ok) {
     const { message, code, ...data } = envelope.error
     throw new ApiError(message, code, data)
@@ -220,13 +220,16 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
             wholeWord: ctx.args.bool("whole-word") === true,
             regex: ctx.args.bool("regex") === true,
           }
-          const hits = await searchTextOnce(wt.path, opts, ctx.signal)
+          const send: OnBatch | undefined = limited(ctx) ? undefined : ctx.progress
+          const hits = send
+            ? { found: [], end: await searchText(wt.path, opts, send, ctx.signal) }
+            : await searchTextOnce(wt.path, opts, ctx.signal)
           const real = typed === undefined ? undefined : (resolved.get(typed) ?? undefined)
           const { found, end } = limited(ctx) ? await limitedHits(wt.path, real, hits) : hits
           const { files: fileCount, ...totals } = end
           return { files: found, fileCount, ...totals, ...(dir ? { dir } : {}) }
         },
-        ctx.signal,
+        limited(ctx) ? { signal: ctx.signal } : ctx,
       ),
   },
   {

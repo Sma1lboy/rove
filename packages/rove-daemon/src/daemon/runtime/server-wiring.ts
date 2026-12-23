@@ -39,7 +39,8 @@ import { taskRetirer } from "../tasks/retire-task.ts"
 import { serializeTask } from "../tasks/serialize-task.ts"
 import { TaskDeltaTracker } from "../tasks/task-delta.ts"
 import { sandboxWatchFromEnv, startSandboxWatch } from "../worktree/sandbox-watch.ts"
-import { type ClientState, broadcast, broadcastTaskDelta, handleClientLine, writeFrame } from "./client-connection.ts"
+import type { ClientState } from "./client-connection.ts"
+import { broadcast, broadcastTaskDelta, callerOf, handleClientLine, writeFrame } from "./client-connection.ts"
 import { ClientWriter } from "./client-writer.ts"
 import { startDaemonCollectors } from "./collectors.ts"
 import type { DaemonEventBus } from "./event-bus.ts"
@@ -303,9 +304,8 @@ export async function handleDaemonClientRequest(
         for (const vendor of deps.runtime.vendorsWithQuotaProbe()) void deps.stores.quotaUsage.refreshIfDue(vendor)
       }
     } else {
-      const ctx = { ...deps.handlerContext(client.id), gone: client.gone.signal }
-      const from = req.from === undefined ? {} : { from: String(req.from) }
-      payload = await dispatchDaemonRequest(deps.handlers, req.name, req.payload, { ...ctx, ...from })
+      const ctx = { ...deps.handlerContext(client.id), ...callerOf(client, req) }
+      payload = await dispatchDaemonRequest(deps.handlers, req.name, req.payload, ctx)
     }
     writeFrame(client, { type: "response", id: req.id, name: req.name, payload })
   } catch (err) {

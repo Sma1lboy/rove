@@ -17,6 +17,18 @@ describe("parseFileQuery", () => {
     [":12", { text: "", line: 12 }],
     ["  app  ", { text: "app" }],
     ["app:0", { text: "app" }],
+    ["src/app.ts(12,3)", { text: "src/app.ts", line: 12, column: 3 }],
+    ["src/app.ts(12)", { text: "src/app.ts", line: 12 }],
+    ["src/app.ts(12,3):", { text: "src/app.ts", line: 12, column: 3 }],
+    ["src/app.ts:12:3:", { text: "src/app.ts", line: 12, column: 3 }],
+    ["report(2)", { text: "report(2)" }],
+    ["`src/app.ts:12`", { text: "src/app.ts", line: 12 }],
+    ["'src/my app.ts'", { text: "src/my app.ts" }],
+    ['"src/app.ts":12', { text: "src/app.ts", line: 12 }],
+    ['File "src/app.py", line 12, in main', { text: "src/app.py", line: 12 }],
+    ["file:///w/my%20app.ts:12:3", { text: "/w/my app.ts", line: 12, column: 3 }],
+    ["file:///w/100%.ts", { text: "/w/100%.ts" }],
+    ["it's.ts", { text: "it's.ts" }],
   ])("%s", (raw, want) => expect(parseFileQuery(raw)).toEqual(want))
 })
 
@@ -56,6 +68,25 @@ describe("rankFiles", () => {
     ])
   })
 
+  test("a path copied from a diff finds its file, and a real folder named a still works", () => {
+    const files = ["src/a/long.tsx", "long.ts", "a/other.ts"]
+    expect(paths("a/long.ts", files)[0]).toBe("long.ts")
+    expect(paths("b/a/other.ts", files)).toEqual(["a/other.ts"])
+    expect(paths("a/other.ts", files)).toEqual(["a/other.ts"])
+    expect(fileMatchRanges("long.ts", "a/long.ts")).toEqual([[0, 7]])
+  })
+
+  test.each(["lnog", "lomg", "lonng", "lnog.ts"])("the typo %s finds the file only when asked to", (typed) => {
+    const files = ["src/long.ts", "src/short.ts"]
+    expect(paths(typed, files)).toEqual([])
+    expect(paths(typed, files, { loose: true })).toEqual(["src/long.ts"])
+    expect(fileMatchRanges("src/long.ts", typed)[0]?.[0]).toBe(4)
+  })
+
+  test("a word full of regex signs is still only text", () => {
+    expect(paths("[a](b)*", ["a.ts", "[a](c)*.ts"], { loose: true })).toEqual(["[a](c)*.ts"])
+  })
+
   test("the limit keeps the best, not the first", () => {
     const files = [...Array.from({ length: 500 }, (_, i) => `x/m-a-i-n-${i}.ts`), "z/main.ts"]
     expect(paths("main", files, { limit: 1 })).toEqual(["z/main.ts"])
@@ -65,6 +96,7 @@ describe("rankFiles", () => {
     const files = Array.from({ length: 48_000 }, (_, i) => `packages/area-${i % 97}/src/module-${i}/component-${i}.tsx`)
     const start = performance.now()
     rankFiles(files, "area component 4711")
+    rankFiles(files, "componnet", { loose: true })
     expect(performance.now() - start).toBeLessThan(1_000)
   })
 })

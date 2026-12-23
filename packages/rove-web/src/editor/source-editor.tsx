@@ -15,7 +15,7 @@ import { EditorView, keymap, lineNumbers as numbers } from "@codemirror/view"
 import { tags } from "@lezer/highlight"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { createPortal, flushSync } from "react-dom"
-import { type FileJump, jumpWaits, takeJump } from "../browser/file-jump.ts"
+import { type FileJump, type FilePlace, jumpRanges, jumpWaits, takeJump } from "../browser/file-jump.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { isNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
@@ -23,6 +23,7 @@ import { passageHosts } from "../transcript/quote-selection.tsx"
 import { EDITOR_HOST } from "../ui/controls/editor.ts"
 import type { SourceTools } from "./editor-tools.tsx"
 import { type FindPanel, findPanel } from "./find-panel.ts"
+import { hitMarks, markHit } from "./hit-marks.ts"
 import { endingFor, keepUndo, startState } from "./kept-undo.ts"
 import { languageFor } from "./language.ts"
 import { rawText } from "./line-endings.ts"
@@ -57,6 +58,7 @@ const LOOK = EditorView.theme({
   ".cm-searchMatch": { backgroundColor: "var(--accent-soft)" },
   ".cm-searchMatch-selected": { outline: "1px solid var(--focus)" },
   ".cm-passage": { backgroundColor: "var(--primary-soft)" },
+  ".cm-hit": { backgroundColor: "color-mix(in oklab, var(--primary) 25%, transparent)", borderRadius: "2px" },
   ".cm-selectionMatch": { backgroundColor: "var(--hover)" },
   ".cm-panels": { backgroundColor: "var(--surface)", color: "var(--ink)" },
   ".cm-panels.cm-panels-top": { borderBottom: "1px solid var(--line)" },
@@ -114,8 +116,9 @@ function keepCaretShown(view: EditorView, host: HTMLElement): () => void {
   return () => watch.disconnect()
 }
 
-function showLine(view: EditorView, line: number): void {
-  const at = view.state.doc.line(Math.max(1, Math.min(line, view.state.doc.lines))).from
+function showPlace(view: EditorView, place: FilePlace): void {
+  const line = view.state.doc.line(Math.max(1, Math.min(place.line, view.state.doc.lines)))
+  const at = line.from + (jumpRanges(place, line.text)[0]?.from ?? 0)
   view.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: "center" }) })
   view.focus()
 }
@@ -126,6 +129,7 @@ export function SourceEditor(props: {
   lineNumbers?: boolean
   readOnly?: boolean
   jump?: FileJump
+  mark?: FileJump
   quoteKey?: string
   onQuote?: (passage: Passage) => void
   onNote?: (passage: Passage) => void
@@ -133,7 +137,7 @@ export function SourceEditor(props: {
   goTo?: Passage | null
   onTools?: (tools: SourceTools | null) => void
 }) {
-  const { doc, label, lineNumbers = false, readOnly = false, jump, quoteKey, marks, goTo } = props
+  const { doc, label, lineNumbers = false, readOnly = false, jump, mark, quoteKey, marks, goTo } = props
   const locale = useLocale()
   const { outside } = useStore(doc.state)
   const host = useRef<HTMLDivElement>(null)
@@ -182,6 +186,7 @@ export function SourceEditor(props: {
         syntaxHighlighting(INK),
         LOOK,
         passageMarks,
+        hitMarks,
         keymap.of([
           {
             key: "Mod-s",
@@ -234,13 +239,18 @@ export function SourceEditor(props: {
     if (marks) editor.current?.dispatch({ effects: markPassages.of(marks) })
   }, [marks, doc, ending, label, lineNumbers, readOnly, locale])
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a rebuilt editor has to be marked again
+  useEffect(() => {
+    editor.current?.dispatch({ effects: markHit.of(mark) })
+  }, [mark, doc, ending, label, lineNumbers, readOnly, locale])
+
   useEffect(() => {
     if (!editor.current || !jumpWaits(jump)) return
     takeJump(jump)
-    showLine(editor.current, jump.line)
+    showPlace(editor.current, jump)
   }, [jump])
   useEffect(() => {
-    if (editor.current && goTo) showLine(editor.current, goTo.from)
+    if (editor.current && goTo) showPlace(editor.current, { line: goTo.from })
   }, [goTo])
 
   useEffect(() => {

@@ -203,6 +203,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
                 },
                 once: route?.once,
                 signal: route?.signal,
+                progress: route?.progress,
               },
             )
           if (!route?.cursorImages) return run()

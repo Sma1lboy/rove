@@ -38,7 +38,7 @@ function start(extra: Partial<BridgeDeps> = {}): { http: string; ws: string; lin
     deleteTask: unused,
     landTask: unused,
     tabs: async () => [],
-    agentIn: async () => false,
+    paneReader: async () => "none",
     newTab: unused,
     closeTab: unused,
     reviveTab: unused,

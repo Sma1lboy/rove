@@ -5,13 +5,27 @@ import { Fold } from "@sma1lboy/rove-ui/motion.tsx"
 import { ToolbarSearch } from "@sma1lboy/rove-ui/toolbar-search.tsx"
 import { useEffect, useRef } from "react"
 import { t } from "../i18n/index.ts"
+import { useRow } from "../lib/every-row.ts"
+import { everyVisible } from "../lib/every-visible.ts"
 import type { AppModel } from "../model.ts"
+import { codeHost } from "../review/code-home.ts"
 import { useStore } from "../store.ts"
 import { HINT } from "../ui/controls/text.ts"
+import { savedFiles } from "./file-source.ts"
 import { openFolderPick, openQuickOpen } from "./quick-open.tsx"
 import { searchAsked } from "./search-asked.ts"
-import { askSearch, countHits, resumeSearch, stopSearch, useTextSearch } from "./text-search.ts"
+import {
+  askSearch,
+  countHits,
+  refreshSearch,
+  resumeSearch,
+  retrySearch,
+  stopSearch,
+  useTextSearch,
+} from "./text-search.ts"
 
+const EVERY_MS = 3_000
+const FAR_EVERY_MS = 30_000
 const OPTIONS = ["matchCase", "wholeWord", "regex"] as const
 
 function SearchStatus({ model, taskId }: { model: AppModel; taskId: string }) {
@@ -27,6 +41,15 @@ function SearchStatus({ model, taskId }: { model: AppModel; taskId: string }) {
       </>
     )
   if (state !== "done" || !end) return null
+  if (search.error)
+    return (
+      <>
+        {t("find.unfinished", { count: end.matches.toLocaleString() })}
+        <Button variant="link" onClick={() => retrySearch(model.client, taskId)}>
+          {t("find.again")}
+        </Button>
+      </>
+    )
   const { tooLarge = 0 } = end
   const large = tooLarge > 0 && (
     <span data-search-too-large="">
@@ -58,7 +81,21 @@ export function SearchHead({ model, taskId, onLeave }: { model: AppModel; taskId
   const { client } = model
   const active = search.query !== ""
 
+  const row = useRow(model, taskId)
+  const far = row !== undefined && (codeHost(row) !== undefined || row.repo.startsWith("ssh://"))
+  const changes = JSON.stringify(row?.changes ?? null)
+  const saved = useStore(savedFiles)
+
   useEffect(() => resumeSearch(client, taskId), [client, taskId])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a change or a save in the session is what asks again
+  useEffect(() => refreshSearch(client, taskId, true), [client, taskId, changes, saved])
+  useEffect(
+    () =>
+      everyVisible(far ? FAR_EVERY_MS : EVERY_MS, () => {
+        if (input.current?.offsetParent) refreshSearch(client, taskId, false)
+      }),
+    [client, taskId, far],
+  )
   useEffect(() => {
     if (asked !== taskId) return
     searchAsked.set(null)

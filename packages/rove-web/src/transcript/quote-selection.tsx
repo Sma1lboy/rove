@@ -119,6 +119,12 @@ function visiblePart({ sel, host, key, backward }: Picked) {
   }
 }
 
+function barIn(host: HTMLElement, within: { y: number; height: number }): Element | null {
+  const bar = host.querySelector("[data-selection-actions]")
+  const box = bar?.getBoundingClientRect()
+  return box?.height && box.top >= within.y && box.bottom <= within.y + within.height ? bar : null
+}
+
 function followSelection(button: HTMLElement): () => void {
   const quoteButton = button.querySelector<HTMLElement>("[data-quote-selection]")
   const noteButton = button.querySelector<HTMLElement>("[data-note-selection]")
@@ -168,17 +174,20 @@ function followSelection(button: HTMLElement): () => void {
     if (noteButton) noteButton.hidden = !now.note
     const at: VirtualElement = { getBoundingClientRect: () => part.rect, contextElement: now.host }
     const room = { boundary, padding: PAD }
-    void computePosition(at, button, {
+    const bar = touch ? null : barIn(now.host, boundary)
+    void computePosition(bar ?? at, button, {
       strategy: "fixed",
-      placement: now.backward && !touch ? "top-start" : "bottom-end",
-      middleware: [
-        offset(({ placement }) => {
-          if (!touch) return GAP
-          return placement.startsWith("top") ? IOS.copyBar : IOS.dragHandle + IOS.copyBar
-        }),
-        flip(room),
-        shift({ ...room, crossAxis: true }),
-      ],
+      placement: bar ? "left" : now.backward && !touch ? "top-start" : "bottom-end",
+      middleware: bar
+        ? [offset(GAP), shift(room)]
+        : [
+            offset(({ placement }) => {
+              if (!touch) return GAP
+              return placement.startsWith("top") ? IOS.copyBar : IOS.dragHandle + IOS.copyBar
+            }),
+            flip(room),
+            shift({ ...room, crossAxis: true }),
+          ],
     }).then(({ x, y, placement }) => {
       if (mine !== run) return
       button.style.left = `${Math.round(x)}px`

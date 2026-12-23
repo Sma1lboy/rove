@@ -11,7 +11,7 @@ export function DiffRowActions(props: {
   onAsk: () => void
 }) {
   return (
-    <div className="absolute top-full right-3 z-1 flex gap-1.5">
+    <div data-selection-actions="" className="absolute top-full right-3 z-1 flex gap-1.5">
       <Button
         variant="floating"
         onMouseDown={(e) => e.preventDefault()}

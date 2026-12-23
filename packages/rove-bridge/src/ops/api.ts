@@ -57,7 +57,7 @@ interface RemoteVerbs {
     alias: string,
     verb: string,
     params: ApiParams,
-    opts: { once?: string; signal?: AbortSignal },
+    opts: { once?: string; signal?: AbortSignal; progress?: (batch: unknown) => void },
   ): Promise<ApiEnvelope>
   request?(alias: string, name: DaemonRequestName, payload: Record<string, unknown>): Promise<unknown>
   localTasks?: () => readonly SerializedTask[]
@@ -129,6 +129,7 @@ export function createBridgeApi(
       machine?: string,
       once?: string,
       signal?: AbortSignal,
+      progress?: (batch: unknown) => void,
     ): Promise<T> {
       if (machine !== undefined && machine !== "local" && !remote) {
         throw new BridgeError("UNKNOWN_MACHINE", `this bridge serves no machine named "${machine}"`)
@@ -143,7 +144,7 @@ export function createBridgeApi(
       if (alias !== undefined && remote) {
         let envelope: ApiEnvelope
         try {
-          envelope = await remote.forward(alias, name, argvToParams(name, argv), { once, signal })
+          envelope = await remote.forward(alias, name, argvToParams(name, argv), { once, signal, progress })
         } catch (err) {
           throw asBridgeError(err, "RPC_ERROR")
         }
@@ -181,6 +182,7 @@ export function createBridgeApi(
           invokeVerb(name, argv, {
             client,
             signal,
+            progress,
             ...(ASKS_MACHINES_ITSELF.has(name) ? { caller: REMOTE_CALLER } : {}),
           }),
         )) as T

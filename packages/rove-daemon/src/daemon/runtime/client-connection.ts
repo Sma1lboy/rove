@@ -49,6 +49,24 @@ export function writeFrame(client: Pick<ClientState, "writer">, frame: DaemonFra
   client.writer.write(frameToLine(frame), replacementKey(frame), frame.type === "response")
 }
 
+function pushTo(client: Pick<ClientState, "writer" | "gone">): (batch: unknown) => Promise<void> {
+  return async (batch) => {
+    const { signal } = client.gone
+    if (signal.aborted) return
+    writeFrame(client, { type: "event", name: "api.progress", payload: batch })
+    const left = Promise.withResolvers<void>()
+    const leave = () => left.resolve()
+    signal.addEventListener("abort", leave, { once: true })
+    await Promise.race([client.writer.caughtUp(), left.promise])
+    signal.removeEventListener("abort", leave)
+  }
+}
+
+export function callerOf(client: Pick<ClientState, "writer" | "gone">, req: { readonly from?: unknown }) {
+  const from = req.from === undefined ? {} : { from: String(req.from) }
+  return { gone: client.gone.signal, progress: pushTo(client), ...from }
+}
+
 function deltaLines(delta: TaskDelta, state: () => TaskListState): { delta(): string; snapshot(): string } {
   let line: string | null = null
   let snapshot: string | null = null

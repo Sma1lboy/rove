@@ -1,6 +1,7 @@
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
-import { Fragment, useMemo, useRef } from "react"
+import { Fragment, useEffect, useMemo, useRef } from "react"
+import { fullPath } from "../browser/file-home.ts"
 import { DiffScopeMenu } from "../diff/diff-base-picker.tsx"
 import { DiffFileRow, DiffStubRow } from "../diff/diff-file-row.tsx"
 import { DiffLine } from "../diff/diff-line.tsx"
@@ -10,14 +11,18 @@ import { DiffSearchField } from "../diff/diff-search.tsx"
 import { DiffToolbar } from "../diff/diff-toolbar.tsx"
 import type { DiffRow } from "../diff/diff.ts"
 import { useDrawWindow, windowGroups } from "../diff/draw-window.ts"
+import { addToMessage } from "../docs/doc-actions.tsx"
+import { passageQuote, renderedPassage } from "../editor/passage.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { isTouch } from "../keys/key-hints.ts"
+import { useRow } from "../lib/every-row.ts"
 import { keptMap } from "../lib/kept/kept-map.ts"
 import { useKeptScroll } from "../lib/kept/scroll-hold.ts"
 import type { AppModel } from "../model.ts"
 import { openDiff } from "../panels/panel-state.ts"
 import type { Note } from "../review/review-notes.ts"
 import { ReviewTray } from "../review/review-tray.tsx"
+import { passageHosts } from "../transcript/quote-selection.tsx"
 import type { Preview } from "../ui.ts"
 import { Pending } from "../ui/controls/stale.tsx"
 import { HINT, PLACEHOLDER_LINE } from "../ui/controls/text.ts"
@@ -45,6 +50,7 @@ export function PreviewView({
   active,
   reloadAt,
   onClose,
+  notesTo,
 }: {
   model: AppModel
   view: Preview
@@ -52,6 +58,7 @@ export function PreviewView({
   restored: boolean
   reloadAt?: number | string
   onClose: () => void
+  notesTo?: { readonly taskId: string }
 }) {
   useLocale()
   const touch = isTouch()
@@ -72,6 +79,22 @@ export function PreviewView({
     if (draw.from !== readFrom(key)) writePreviewScroll(fromKey(key), draw.from)
     draw.scrolled(top)
   })
+
+  const quotes = view.file === true && !data.isDiff
+  const quoteTo = notesTo?.taskId ?? view.taskId
+  const quotePath = fullPath(useRow(model, view.taskId), view.path)
+  useEffect(() => {
+    const box = scroller.current
+    if (!box || !quotes) return
+    passageHosts.set(box, {
+      pick: (range, text) => {
+        const passage = renderedPassage(range, text)
+        const quote = passage && passageQuote(quotePath, passage)
+        return quote ? () => void addToMessage(model, { id: quoteTo }, quote, false) : null
+      },
+    })
+    return () => void passageHosts.delete(box)
+  }, [model, quotes, quoteTo, quotePath])
 
   const { composer } = controls
   const listedOnly = useMemo(
@@ -136,6 +159,8 @@ export function PreviewView({
         syntax={controls.syntax.get(i)}
         partner={controls.pairs.has(i) ? data.rows[controls.pairs.get(i) as number]?.text : undefined}
         query={controls.search.hitSet.has(i) ? controls.search.query : undefined}
+        jump={quotes && view.jump?.line === row.newNo ? view.jump : undefined}
+        lines={quotes}
         composer={boxes}
         onClick={controls.stable.rowClick}
         onEditNote={controls.stable.editNote}
@@ -194,6 +219,7 @@ export function PreviewView({
       <div
         ref={scroller}
         data-diff-scroll
+        data-quote-to={quotes ? scrollKey : undefined}
         className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto py-1.5 font-mono text-meta/normal"
         onMouseUp={controls.selectDragged}
         onScroll={onScroll}

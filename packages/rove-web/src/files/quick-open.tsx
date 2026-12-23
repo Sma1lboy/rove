@@ -4,6 +4,7 @@ import { DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react"
+import type { FilePlace } from "../browser/file-jump.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { useHeldEnter } from "../keys/held-enter.ts"
 import type { AppModel } from "../model.ts"
@@ -31,14 +32,21 @@ type Row =
   | { readonly kind: "use"; readonly dir: string }
   | { readonly kind: "file"; readonly file: FoundFile }
 
-function FileName({ file, text, line }: { file: FoundFile; text: string; line?: number }) {
+function FileName({ file, text, place }: { file: FoundFile; text: string; place?: FilePlace }) {
   const cut = file.path.lastIndexOf("/") + 1
   const ranges = fileMatchRanges(file.path, text)
   return (
     <>
       <span className="max-w-full flex-none truncate">
         <Marked text={file.path.slice(cut)} ranges={shiftRanges(ranges, cut)} />
-        {file.folder ? "/" : line ? <span className="text-subtle-foreground">:{line}</span> : null}
+        {file.folder ? (
+          "/"
+        ) : place ? (
+          <span className="text-subtle-foreground">
+            :{place.line}
+            {place.column ? `:${place.column}` : ""}
+          </span>
+        ) : null}
       </span>
       {cut > 0 && (
         <span className="min-w-0 truncate text-meta text-muted-foreground">
@@ -87,7 +95,7 @@ function FileDialog(props: { model: AppModel; taskId: string; onPick?: (dir: str
       model.select(taskId, model.selection.get().tabId)
       enterWorkspace()
       followLinkTo(model, taskId)
-      openFile(taskId, row.file.open, found.line)
+      openFile(taskId, row.file.open, found.place)
     } else onPick?.(row.kind === "use" ? row.dir : null)
   }
   const enter = useHeldEnter(query, found.waiting, (_, held) => {
@@ -145,7 +153,7 @@ function FileDialog(props: { model: AppModel; taskId: string; onPick?: (dir: str
                 ) : row.kind === "use" ? (
                   <span className="truncate">{t("find.useFolder", { dir: row.dir })}</span>
                 ) : (
-                  <FileName file={row.file} text={found.text} line={i === index ? found.line : undefined} />
+                  <FileName file={row.file} text={found.text} place={i === index ? found.place : undefined} />
                 )}
               </span>
               {row.kind === "file" && row.file.folder ? (

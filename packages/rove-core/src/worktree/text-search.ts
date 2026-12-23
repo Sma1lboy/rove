@@ -89,6 +89,8 @@ function shortenOpenLine(buffer: string): string {
   return buffer.slice(0, columnEnd + 1) + kept
 }
 
+export type OnBatch = (files: readonly SearchFile[]) => void | Promise<void>
+
 class Collector {
   private buffer = ""
   private pending: { path: string; hits: SearchHit[]; more: number }[] = []
@@ -101,11 +103,11 @@ class Collector {
 
   constructor(
     private readonly limit: number,
-    private readonly onBatch: (files: readonly SearchFile[]) => void,
+    private readonly onBatch: OnBatch,
     private readonly onFull: () => void,
   ) {}
 
-  push(chunk: string): void {
+  push(chunk: string): void | Promise<void> {
     this.buffer += chunk
     let at = 0
     while (this.kept < this.limit) {
@@ -125,7 +127,7 @@ class Collector {
       this.buffer = ""
       this.onFull()
     } else this.buffer = shortenOpenLine(this.buffer.slice(at))
-    if (Date.now() - this.sentAt >= BATCH_MS) this.flush()
+    if (Date.now() - this.sentAt >= BATCH_MS) return this.flush()
   }
 
   private add(path: string, line: number, raw: string): void {
@@ -148,19 +150,19 @@ class Collector {
     file.hits.push({ line, ...paintedLine(raw) })
   }
 
-  flush(): void {
+  flush(): void | Promise<void> {
     if (this.pending.length === 0) return
     this.sentAt = Date.now()
     const files = this.pending.map(({ path, hits, more }) => ({ path, hits, ...(more > 0 ? { more } : {}) }))
     this.pending = []
-    this.onBatch(files)
+    return this.onBatch(files)
   }
 }
 
 export async function searchText(
   worktreePath: string,
   opts: SearchOptions,
-  onBatch: (files: readonly SearchFile[]) => void,
+  onBatch: OnBatch,
   signal?: AbortSignal,
 ): Promise<SearchEnd> {
   if (opts.query.length === 0 || opts.query.length > SEARCH_QUERY_MAX || /[\n\r\0]/.test(opts.query))
@@ -184,11 +186,11 @@ export async function searchText(
       cwd,
       env,
       signal: over,
-      onStdout: (chunk) => over.aborted || found.push(chunk),
+      onStdout: (chunk) => (over.aborted ? undefined : found.push(chunk)),
     })
     const done = { matches: found.matches, files: found.files }
     if (signal?.aborted) return { ...done, stopped: true }
-    found.flush()
+    await found.flush()
     if (full.signal.aborted) return { ...done, truncated: true }
     if (deadline.aborted) return { ...done, timedOut: true }
     if (result.exitCode === 0 || result.exitCode === 1) return done

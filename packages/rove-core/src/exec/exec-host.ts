@@ -28,7 +28,7 @@ export interface ExecOpts {
   readonly env?: Readonly<Record<string, string>>
   readonly signal?: AbortSignal
   readonly onStderr?: (chunk: string) => void
-  readonly onStdout?: (chunk: string) => void
+  readonly onStdout?: (chunk: string) => void | Promise<void>
 }
 
 export interface ExecHost {
@@ -106,8 +106,17 @@ function spawnCollect(
     }
     child.stdout?.setEncoding("utf8")
     child.stdout?.on("data", (d: string) => {
-      if (opts.onStdout) opts.onStdout(d)
-      else stdout += d
+      if (!opts.onStdout) {
+        stdout += d
+        return
+      }
+      const taken = opts.onStdout(d)
+      if (!(taken instanceof Promise)) return
+      const resume = () => child.stdout?.resume()
+      child.stdout?.pause()
+      opts.signal?.addEventListener("abort", resume, { once: true })
+      void taken.then(resume, resume).finally(() => opts.signal?.removeEventListener("abort", resume))
+      if (opts.signal?.aborted) resume()
     })
     child.stderr?.setEncoding("utf8")
     child.stderr?.on("data", (d: string) => {

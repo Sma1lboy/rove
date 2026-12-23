@@ -137,6 +137,7 @@ export interface DaemonHandlerContext {
   }
   readonly clientId: number
   readonly gone?: AbortSignal
+  readonly progress?: (batch: unknown) => Promise<void>
   readonly from?: string
   readonly hookSpool?: Pick<import("../activity/hook-spool.ts").HookSpool, "drain">
   readonly phases?: RequestPhase[]

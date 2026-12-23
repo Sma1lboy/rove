@@ -65,6 +65,8 @@ export const API_HANDLERS: readonly DaemonRequestHandler[] = [
       if (bad) return refusal("BAD_FLAG", `param ${bad[0]} must be a string, number, boolean or string list`)
       const invokeApi = ctx.runtime.invokeApi?.bind(ctx.runtime)
       if (!invokeApi) return refusal("RPC_ERROR", "this daemon cannot run verbs")
+      const once = optionalString(payload, "once")
+      const streams = payload.progress === true && once === undefined
       const run = async (): Promise<ApiEnvelope> => {
         invoking++
         try {
@@ -73,14 +75,15 @@ export const API_HANDLERS: readonly DaemonRequestHandler[] = [
             forwarded: optionalBoolean(payload, "forwarded"),
             from: optionalString(payload, "from"),
             cursorImages: optionalBoolean(payload, "cursorImages"),
-            once: optionalString(payload, "once"),
+            once,
             ...(ctx.gone ? { signal: ctx.gone } : {}),
+            ...(ctx.progress && streams ? { progress: ctx.progress } : {}),
           })
         } finally {
           invoking--
         }
       }
-      return runOnce(optionalString(payload, "once"), run, Date.now(), verb === "send", payload.again === true)
+      return runOnce(once, run, Date.now(), verb === "send", payload.again === true)
     },
   },
 ]

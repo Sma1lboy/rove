@@ -6,6 +6,7 @@ import type { ReactNode } from "react"
 import type { GateRow, TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { botById } from "../bots/bots.ts"
 import { fileHome } from "../browser/file-home.ts"
+import { placeOf } from "../browser/file-jump.ts"
 import { openLinkedFile } from "../docs/doc-links.tsx"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
@@ -97,7 +98,7 @@ const MENTIONS: Readonly<Record<string, MentionKind>> = {
   },
   file: {
     render: (id, { rows, model, taskId }) => {
-      const { text, line } = parseFileQuery(id)
+      const { text, line, column } = parseFileQuery(id)
       const path = text.startsWith("/") ? text : `/${text}`
       const home = fileHome(path, rows?.tasks ?? [], taskId)
       const label = path.split("/").pop() || path
@@ -119,7 +120,7 @@ const MENTIONS: Readonly<Record<string, MentionKind>> = {
           title={path}
           onClick={() => {
             followLinkTo(model, at)
-            openLinkedFile(model, at, path, line)
+            openLinkedFile(model, at, path, placeOf(line, column))
           }}
           lead={<Mark is="file" />}
           label={label}

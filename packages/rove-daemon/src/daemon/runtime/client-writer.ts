@@ -73,6 +73,11 @@ export class ClientWriter {
     this.enqueue(line, replaceKey, replaceKey !== null ? "snapshot" : reply ? "reply" : "event")
   }
 
+  caughtUp(): Promise<void> {
+    if (!this.paused) return Promise.resolve()
+    return new Promise((resolve) => this.socket.once("drain", () => resolve(this.caughtUp())))
+  }
+
   writeDelta(line: string, snapshotKey: string, snapshot: () => string): void {
     if (!this.paused) {
       this.send(line)

@@ -9,7 +9,14 @@ export interface CodeHome {
 }
 
 export interface BridgeApi {
-  verb<T>(name: string, argv: readonly string[], machine?: string, once?: string, signal?: AbortSignal): Promise<T>
+  verb<T>(
+    name: string,
+    argv: readonly string[],
+    machine?: string,
+    once?: string,
+    signal?: AbortSignal,
+    progress?: (batch: unknown) => void,
+  ): Promise<T>
   rpc<T>(name: DaemonRequestName, payload?: unknown, machine?: string): Promise<T>
   machineOf?(taskId: string): string | undefined
   anyMachine?(): boolean

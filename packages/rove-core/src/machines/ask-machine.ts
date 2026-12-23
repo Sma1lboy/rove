@@ -31,19 +31,27 @@ export async function requestWhileAlive<T>(
   }
 }
 
+export interface AskOptions {
+  readonly once?: string
+  readonly signal?: AbortSignal
+  readonly progress?: (batch: unknown) => void | Promise<void>
+}
+
 export async function invokeThere(
-  client: Pick<RoveDaemonClient, "request">,
+  client: Pick<RoveDaemonClient, "request" | "on">,
   alias: string,
   verb: string,
   params: ApiParams,
-  once?: string,
+  { once, signal, progress }: AskOptions = {},
 ): Promise<ApiEnvelope> {
+  if (progress) client.on("api.progress", ({ payload }) => void (signal?.aborted || progress(payload)))
   const envelope = await requestWhileAlive<ApiEnvelope>(client, "api.invoke", {
     verb,
     params,
     forwarded: true,
     from: hostname(),
     ...(once ? { once } : {}),
+    ...(progress ? { progress: true } : {}),
   })
   if (envelope.ok) return envelope
   const { code, message } = envelope.error

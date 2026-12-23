@@ -90,6 +90,7 @@ export interface VerbContext {
   readonly runtime: ApiRuntime
   readonly once?: string
   readonly signal?: AbortSignal
+  readonly progress?: (batch: unknown) => void | Promise<void>
 }
 
 type VerbHandler = (ctx: VerbContext) => Promise<unknown>

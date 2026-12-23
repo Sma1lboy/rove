@@ -8,6 +8,7 @@ export interface RankOptions {
   readonly recent?: readonly string[]
   readonly changed?: Iterable<string>
   readonly limit?: number
+  readonly loose?: boolean
 }
 
 const BREAK = /[\s\-_./]/
@@ -27,6 +28,35 @@ function subsequence(word: string, text: string, from: number): number[] | null 
     next = hit + ch.length
   }
   return at
+}
+
+const DIFF_SIDE = /^[abciow]\//
+const TYPO_MIN = 4
+const TYPO_MAX = 40
+
+const diffPath = (query: string): string | null => {
+  const typed = query.trim().toLowerCase()
+  return DIFF_SIDE.test(typed) ? typed.slice(2) : null
+}
+
+function typoPattern(word: string): RegExp | null {
+  const letters = [...word]
+  if (letters.length < TYPO_MIN || letters.length > TYPO_MAX) return null
+  const safe = letters.map((ch) => ch.replace(/[\\^$.*+?()[\]{}|/-]/, "\\$&"))
+  const near = safe.flatMap((ch, i) => {
+    const before = safe.slice(0, i).join("")
+    const after = safe.slice(i + 1).join("")
+    const swapped = i + 1 < safe.length ? [`${before}${safe[i + 1]}${ch}${safe.slice(i + 2).join("")}`] : []
+    return [...swapped, `${before}[^/]${after}`, `${before}${after}`]
+  })
+  return new RegExp(near.join("|"), "g")
+}
+
+function typoAt(pattern: RegExp | null | undefined, path: string, from: number): [number, number] | null {
+  if (!pattern) return null
+  pattern.lastIndex = from
+  const found = pattern.exec(path)
+  return found && [found.index, found.index + found[0].length]
 }
 
 function scoreWord(word: string, path: string, base: number): number {
@@ -55,6 +85,8 @@ export function rankFiles(files: readonly string[], query: string, opts: RankOpt
     ...(changed.has(path) ? { changed: true } : {}),
   })
   const typed = words(query)
+  const typos = opts.loose ? typed.map(typoPattern) : []
+  const patched = diffPath(query)
   const elsewhere = [...recent.keys()].filter((path) => path.startsWith("/"))
   if (typed.length === 0) {
     const here = new Set([...files, ...elsewhere])
@@ -68,8 +100,9 @@ export function rankFiles(files: readonly string[], query: string, opts: RankOpt
     const lower = path.toLowerCase()
     const base = lower.lastIndexOf("/") + 1
     let sum = 0
-    for (const word of typed) {
-      const score = scoreWord(word, lower, base)
+    for (const [i, word] of typed.entries()) {
+      const near = () => (typoAt(typos[i], lower, base) ? 10 : typoAt(typos[i], lower, 0) ? 3 : 0)
+      const score = lower === patched ? 100 : scoreWord(word, lower, base) || near()
       if (score === 0) {
         sum = 0
         break
@@ -88,9 +121,16 @@ export function rankFiles(files: readonly string[], query: string, opts: RankOpt
     .map(({ path }) => hit(path))
 }
 
+function typoCells(word: string, path: string, base: number): number[] {
+  const pattern = typoPattern(word)
+  const [from, to] = typoAt(pattern, path, base) ?? typoAt(pattern, path, 0) ?? [0, 0]
+  return Array.from({ length: to - from }, (_, i) => from + i)
+}
+
 export function fileMatchRanges(path: string, query: string): [number, number][] {
   const lower = path.toLowerCase()
   const base = lower.lastIndexOf("/") + 1
+  if (lower === diffPath(query)) return [[0, path.length]]
   const marked = new Set<number>()
   for (const word of words(query)) {
     const inName = lower.indexOf(word, base)
@@ -98,7 +138,7 @@ export function fileMatchRanges(path: string, query: string): [number, number][]
     const cells =
       at >= 0
         ? Array.from({ length: word.length }, (_, i) => at + i)
-        : (subsequence(word, lower, base) ?? subsequence(word, lower, 0) ?? [])
+        : (subsequence(word, lower, base) ?? subsequence(word, lower, 0) ?? typoCells(word, lower, base))
     for (const cell of cells) marked.add(cell)
   }
   const ranges: [number, number][] = []

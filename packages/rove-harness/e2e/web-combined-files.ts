@@ -4,7 +4,7 @@ import type { BrowserContext, Page } from "@playwright/test"
 import { attempt, besideDiff, files, hit, look, panel, quick, ready, said, search } from "./combined/open.ts"
 import { BIG_LINE, SAMPLES, type Sample, WORD, lineOf, put, putAll } from "./combined/samples.ts"
 import { PHONE, WIDE, check, home, offline, pick, shoot, until, visit, walk } from "./docs/stand.ts"
-import { worktree } from "./tour/seed.ts"
+import { api, worktree } from "./tour/seed.ts"
 
 let work = ""
 let outside = ""
@@ -25,6 +25,39 @@ const lineShows = (page: Page, line: number, words: string, timeout = 15_000) =>
     )
     .then(() => true)
     .catch(() => false)
+
+async function quoteInView(page: Page, task: string): Promise<void> {
+  await quick(page, false, `mix/big.ts:${BIG_LINE}`)
+  check("desktop: a file opens on the line to quote", await lineShows(page, BIG_LINE, WORD, 25_000), await said(page))
+  const line = panel(page).locator(`[data-row="${BIG_LINE - 1}"]`)
+  const looks = () => line.evaluate((el) => `${el.getBoundingClientRect().top} ${el.innerHTML}`)
+  let was = ""
+  await until(async () => {
+    const before = was
+    was = await looks()
+    await page.waitForTimeout(300)
+    return before === was
+  })
+  const from = await line.boundingBox()
+  const to = await panel(page).locator(`[data-row="${BIG_LINE}"]`).boundingBox()
+  if (!from || !to) throw new Error("the lines are not drawn")
+  await page.mouse.move(from.x + 80, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(to.x + 200, to.y + to.height / 2, { steps: 8 })
+  await page.mouse.up()
+  const quote = page.locator("[data-quote-selection][data-open='true']")
+  await quote.waitFor()
+  await page.waitForTimeout(300)
+  await shoot(page, "desktop-quote")
+  const box = await quote.boundingBox()
+  const comment = await panel(page).getByRole("button", { name: "Comment", exact: true }).boundingBox()
+  const inLine = !!box && !!comment && Math.abs(box.y - comment.y) <= 1 && Math.abs(box.height - comment.height) <= 1
+  check("desktop: Quote stands in one line with Comment", inLine && box.x + box.width < comment.x, { box, comment })
+  await quote.click()
+  const typed = () => JSON.stringify(api(home, ["read-output", "--task-id", task, "--source", "terminal"])).replace(/","|\\n|\s/g, "")
+  const wanted = `${work}/mix/big.ts:${BIG_LINE}-${BIG_LINE + 1}`
+  check("desktop: the quote names the file in full and its lines", await until(async () => typed().includes(wanted)), typed().slice(-500))
+}
 
 const opening = (phone: boolean) => async (context: BrowserContext, A: string) => {
   const on = phone ? "phone" : "desktop"
@@ -69,9 +102,10 @@ const opening = (phone: boolean) => async (context: BrowserContext, A: string) =
   await attempt(page, `${on}: a one-line file`, async () => {
     await files(page, phone)
     await hit(page, "mix/one-line.json").first().click()
-    check(`${on}: a result deep in one long line opens the file`, await lineShows(page, 1, "items"), await said(page))
+    check(`${on}: a result deep in one long line opens on its words`, await lineShows(page, 1, WORD), await said(page))
     await shoot(page, `${on}-one-line`)
   })
+  if (!phone) await attempt(page, "desktop: a quote from the view", () => quoteInView(page, A))
 
   for (const [root, where] of [
     ["", "in the session"],

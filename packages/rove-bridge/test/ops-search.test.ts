@@ -80,6 +80,17 @@ describe("files.find", () => {
     expect(listed()).toBe(3)
   })
 
+  test("a mistyped name is forgiven only when nothing matches as typed, ignored files included", async () => {
+    const { run } = setup(
+      () => ["src/long.ts"],
+      undefined,
+      async () => ["lnog.log"],
+    )
+    const { api } = apiOf(here)
+    expect(await run("files.find", { query: "lnog" }, { api })).toMatchObject({ hits: [{ path: "lnog.log" }] })
+    expect(await run("files.find", { query: "lnog.ts" }, { api })).toMatchObject({ hits: [{ path: "src/long.ts" }] })
+  })
+
   test("typing before the list is read again waits for it instead of saying there is no such file", async () => {
     const reads: ((files: string[]) => void)[] = []
     const list = createListing({ listFiles: () => new Promise((done) => reads.push(done)), now: () => 0 })
