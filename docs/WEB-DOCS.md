@@ -27,7 +27,7 @@ If you have unsaved text at that moment, a bar asks what to do:
 
 ## See who changed what, and go back
 
-**History**, next to **View** and **Edit**, lists every version with who made it and when. Open one to see the lines it changed. **Restore this version** writes that text back as a new version, and **Undo** returns to what you had. Text you typed just before is saved as a version first.
+**History**, next to **View** and **Edit**, lists every version with who made it and when. Open one to see the lines it changed. **Restore this version** writes that text back as a new version, and **Undo** returns to what you had. Text you typed just before is saved as a version first. If the file being replaced is over 4 MB or not UTF-8 text, History has no copy of it. Rove then puts the file itself in `.trash`, offers its path, and there is no **Undo**.
 
 - A session is named only when its own record shows it writing that change to that document. Otherwise the version says **Not sure who**, for example after an edit in another program or by a shell script.
 - Your edits, or one session's, less than a minute apart count as one version. Changes by somebody Rove cannot name are all kept.

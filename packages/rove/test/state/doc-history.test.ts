@@ -17,6 +17,7 @@ import type { DocAuthor } from "@sma1lboy/rove-daemon/daemon/contracts/doc-contr
 import { type AuthorDeps, authorsOf } from "@sma1lboy/rove-daemon/daemon/docs/doc-authors.ts"
 import { AUTHOR_TRIES, type DocChange, DocHistory, onDocChange } from "@sma1lboy/rove-daemon/daemon/docs/doc-history.ts"
 import { ProjectDocs } from "@sma1lboy/rove-daemon/daemon/docs/project-docs.ts"
+import { readTextFile } from "@sma1lboy/rove-daemon/text-file.ts"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 
 let folder: string
@@ -106,6 +107,41 @@ describe("DocHistory", () => {
     expect(restored).toMatchObject({ action: "restored", from: one?.id, by: { kind: "person" } })
     history.restore("a.md", three?.id as number, restored?.rev ?? null)
     expect(readFileSync(file("a.md"), "utf8")).toBe("three")
+  })
+
+  test.each([
+    ["binary", Buffer.from([1, 0, 2, 255])],
+    ["not UTF-8", Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x0a])],
+    ["over 4 MB", Buffer.alloc(4 * 1024 * 1024 + 1, "x")],
+  ])("a file history could not keep (%s) is in the trash after a restore, byte for byte", (_what, bytes) => {
+    put("a.md", "one")
+    byPerson("a.md")
+    clock += 600_000
+    writeFileSync(file("a.md"), bytes)
+    const id = history.versions("a.md").versions[0]?.id as number
+    const base = readTextFile(folder, "a.md")?.rev as string
+    expect(history.restore("a.md", id, "stale")).toHaveProperty("conflict")
+    expect(readFileSync(file("a.md")).equals(bytes)).toBe(true)
+    expect(existsSync(file(".trash")) ? readdirSync(file(".trash")) : []).toEqual([])
+
+    const wrote = history.restore("a.md", id, base)
+    expect(readFileSync(file("a.md"), "utf8")).toBe("one")
+    expect(wrote.replaced).toBeNull()
+    const kept = readdirSync(file(".trash"))
+    expect(kept).toEqual([expect.stringMatching(/ a\.md$/)])
+    expect(wrote.trash).toBe(join(folder, ".trash", kept[0] as string))
+    expect(readFileSync(wrote.trash as string).equals(bytes)).toBe(true)
+  })
+
+  test("a restore over text that history kept puts nothing in the trash", () => {
+    put("a.md", "one")
+    byPerson("a.md")
+    const [one] = history.versions("a.md").versions
+    edit("a.md", "two")
+    byPerson("a.md")
+    const [two] = history.versions("a.md").versions
+    expect(history.restore("a.md", one?.id as number, two?.rev ?? null)).toMatchObject({ replaced: two?.id })
+    expect(existsSync(file(".trash"))).toBe(false)
   })
 
   test("history survives a rename and a removal, by Rove or by anyone's own tools", () => {

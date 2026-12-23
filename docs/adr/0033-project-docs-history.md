@@ -16,5 +16,6 @@ Sessions edit project docs with their own tools, straight on disk. Rove is not i
 5. `doc.changes` compares any two versions and returns the changed paragraphs with their heading and lines, next to a patch. `onDocChange` tells code in the daemon about each new version.
 6. A file changed less than a second before the look is read again at the next one: two writes in one clock tick can leave the same time and size.
 7. Edits a minute apart merge only when their author is known, because merging drops the earlier text. Over the limit of a document, the version that was replaced soonest goes first, so a burst of saves cannot push out a text that stood for days. Over the limit of a project, the oldest versions go.
-8. Trouble with history never blocks a document operation. It is logged, and the document is saved.
-9. A damaged index is set aside as `index.broken-*.json` and a new one starts. The documents themselves are never touched by history except by a restore.
+8. A restore never destroys what history has no copy of: the file is copied to the documents' trash first, and the restore answers with its path.
+9. Trouble with history never blocks a document operation. It is logged, and the document is saved.
+10. A damaged index is set aside as `index.broken-*.json` and a new one starts. The documents themselves are never touched by history except by a restore.

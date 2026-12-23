@@ -1,4 +1,4 @@
-import { lstatSync, readdirSync } from "node:fs"
+import { lstatSync, readdirSync, rmSync } from "node:fs"
 import { join } from "node:path"
 import { type DiskText, TextFileError, readTextFile, writeTextFile } from "../../text-file.ts"
 import type {
@@ -24,7 +24,7 @@ import {
   lastId,
   pruneIndex,
 } from "./history-index.ts"
-import { docName } from "./project-docs.ts"
+import { copyToTrash, docName } from "./project-docs.ts"
 
 const MERGE_GAP_MS = 60_000
 const MERGE_SPAN_MS = 5 * 60_000
@@ -406,9 +406,18 @@ export class DocHistory {
     if (doc.gone && this.docs.some((other) => !other.gone && other.name === doc.name))
       throw new TextFileError("DOC_EXISTS", `a document named ${doc.name} already exists`)
     const replaced = doc.gone ? null : lastId(doc)
-    const wrote = writeTextFile(this.folder, doc.name, text, doc.gone ? null : base)
-    if (!("conflict" in wrote))
+    const now = doc.gone ? null : readTextFile(this.folder, doc.name)
+    const lost = now !== null && now.rev === base && this.files.read(now.rev) === null
+    const trash = lost ? copyToTrash(this.folder, doc.name) : null
+    let done = false
+    try {
+      const wrote = writeTextFile(this.folder, doc.name, text, doc.gone ? null : base)
+      done = !("conflict" in wrote)
+      if (!done) return { ...wrote, name: doc.name, replaced }
       this.observe({ names: [doc.name.normalize("NFC")], action: "restored", from: id, into: id })
-    return { ...wrote, name: doc.name, replaced }
+      return { ...wrote, name: doc.name, ...(trash ? { replaced: null, trash } : { replaced }) }
+    } finally {
+      if (trash && !done) rmSync(trash, { force: true })
+    }
   }
 }

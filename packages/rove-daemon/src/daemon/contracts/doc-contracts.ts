@@ -59,4 +59,8 @@ export interface ListedHistory {
   readonly text: number | null
 }
 
-export type RestoredText = TextWrite & { readonly name: string; readonly replaced: number | null }
+export type RestoredText = TextWrite & {
+  readonly name: string
+  readonly replaced: number | null
+  readonly trash?: string
+}

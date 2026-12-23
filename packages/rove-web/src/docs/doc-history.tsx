@@ -12,6 +12,7 @@ import { t, useLocale } from "../i18n/index.ts"
 import { compactAge } from "../inbox/inbox.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
+import { copy } from "../rail/row-actions.tsx"
 import { useStore } from "../store.ts"
 import { toast } from "../ui.ts"
 import { DOC_CHANGE, DOC_CHANGES, DOC_VERSIONS, DOC_VERSION_ACTIONS } from "../ui/controls/editor.ts"
@@ -41,7 +42,7 @@ async function putBack(
   taskId: string,
   doc: TextDoc,
   version: number,
-): Promise<{ readonly undo: number | null } | null> {
+): Promise<{ readonly undo: number | null; readonly trash?: string } | null> {
   await doc.save()
   const { conflict, disk } = doc.state.get()
   if (conflict) {
@@ -59,7 +60,7 @@ async function putBack(
     toast(t("docs.changedMeanwhile"), "error")
     return null
   }
-  return { undo: wrote.replaced }
+  return { undo: wrote.replaced, trash: wrote.trash }
 }
 
 function Changes({
@@ -185,8 +186,12 @@ export function DocHistory({
     try {
       const done = await putBack(model, task.id, doc, version)
       list.reload()
-      const { undo } = done ?? {}
       if (!done) return
+      const { undo, trash } = done
+      if (trash) {
+        toast(t("docs.restoredTrash"), "info", { label: t("docs.copyPath"), run: () => void copy(trash, name) })
+        return
+      }
       toast(
         t(undoing ? "docs.undone" : "docs.restored"),
         "info",

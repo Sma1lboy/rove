@@ -1,5 +1,5 @@
 import type { DocAuthor } from "@sma1lboy/rove-daemon/daemon/contracts/doc-contracts.ts"
-import { mkdir, mkdtemp, readFile, rename, utimes, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readFile, readdir, rename, utimes, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { type Browser, type BrowserContext, type Page, chromium } from "@playwright/test"
@@ -172,6 +172,12 @@ async function deleted(context: BrowserContext, taskId: string): Promise<void> {
   await unfold(page, 1)
   await version(page, 1).getByRole("button", { name: "Restore this version" }).click()
   check("a document that stopped being text can be restored", await until(async () => (await onDisk("plan.md"))?.startsWith("# Release plan") === true))
+  await page.getByText("is in the documents' trash").waitFor()
+  await page.waitForTimeout(400)
+  await shoot(page, "history-trash-desktop")
+  const bin = await readdir(join(dir, ".trash"))
+  const bytes = await Promise.all(bin.map((name) => readFile(join(dir, ".trash", name))))
+  check("and the file it replaced is in the trash", bytes.some((b) => b.equals(Buffer.from([1, 0, 2]))), bin)
 }
 
 async function phone(context: BrowserContext, taskId: string): Promise<void> {
