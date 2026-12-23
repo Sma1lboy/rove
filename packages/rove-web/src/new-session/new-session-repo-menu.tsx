@@ -1,9 +1,11 @@
 import { repoMatchRank, repoMatches } from "@sma1lboy/rove-core/lib/pure/repo-match.ts"
 import { useEffect, useState } from "react"
 import { t } from "../i18n/index.ts"
+import { useHeldEnter } from "../keys/held-enter.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { NO_PROJECT_KEY } from "../rail/rail.ts"
+import { composing } from "../terminal/composer/ime.ts"
 import * as C from "../ui/chat/composer.ts"
 import { FolderBrowser } from "./new-session-folder-browser.tsx"
 import { FolderIcon } from "./new-session-icons.tsx"
@@ -125,6 +127,11 @@ export function RepoMenu(props: {
         ? { key: typedPath, text: typedPath, checked: picked.includes(typedPath) }
         : null
 
+  const waiting =
+    github === null && typed !== "" && !remote?.blocked && !extra && ungrouped.length + projects.length === 0
+  const enter = useHeldEnter<boolean>(query, waiting, (add) => {
+    if (more[0]) props.onClone(more[0].text, add)
+  })
   const openFolder = remote ? null : { key: OPEN_FOLDER, text: t("newSession.openFolder") }
   if (browsing)
     return (
@@ -138,31 +145,41 @@ export function RepoMenu(props: {
     )
 
   return (
-    <SearchList
-      placeholder={t(remote ? "newSession.repoSearchRemote" : "newSession.repoSearch")}
-      empty={remote?.empty ?? t(github ? "newSession.repoEmpty" : "newSession.githubLoading")}
-      rows={remote?.blocked ? [] : [...ungrouped, ...projects]}
-      pinned={openFolder}
-      query={query}
-      onQuery={props.onQuery}
-      extra={remote?.blocked ? null : extra}
-      more={remote?.blocked ? [] : more}
-      moreLabel={t("newSession.githubGroup")}
-      onPick={(key, add) => {
-        if (key === OPEN_FOLDER) {
-          const native = window.roveDesktop?.folders
-          if (!native) return setBrowsing(true)
-          const start = (primary && splitRepoRow(primary).dir) || home || undefined
-          return void native.pick(start).then((path) => path && props.onToggle(path, add))
-        }
-        if (key === NO_PROJECT_KEY) {
-          props.ungrouped?.pick()
-          return props.close()
-        }
-        if (!key.startsWith(CLONE_PREFIX)) return props.onToggle(key, add)
-        props.onClone(key.slice(CLONE_PREFIX.length), add)
+    <div
+      className="contents"
+      onKeyDownCapture={(e) => {
+        if (e.key !== "Enter" || !waiting || composing(e)) return
+        e.preventDefault()
+        e.stopPropagation()
+        enter(e.shiftKey || e.metaKey || e.ctrlKey)
       }}
-    />
+    >
+      <SearchList
+        placeholder={t(remote ? "newSession.repoSearchRemote" : "newSession.repoSearch")}
+        empty={remote?.empty ?? t(github ? "newSession.repoEmpty" : "newSession.githubLoading")}
+        rows={remote?.blocked ? [] : [...ungrouped, ...projects]}
+        pinned={openFolder}
+        query={query}
+        onQuery={props.onQuery}
+        extra={remote?.blocked ? null : extra}
+        more={remote?.blocked ? [] : more}
+        moreLabel={t("newSession.githubGroup")}
+        onPick={(key, add) => {
+          if (key === OPEN_FOLDER) {
+            const native = window.roveDesktop?.folders
+            if (!native) return setBrowsing(true)
+            const start = (primary && splitRepoRow(primary).dir) || home || undefined
+            return void native.pick(start).then((path) => path && props.onToggle(path, add))
+          }
+          if (key === NO_PROJECT_KEY) {
+            props.ungrouped?.pick()
+            return props.close()
+          }
+          if (!key.startsWith(CLONE_PREFIX)) return props.onToggle(key, add)
+          props.onClone(key.slice(CLONE_PREFIX.length), add)
+        }}
+      />
+    </div>
   )
 }
 

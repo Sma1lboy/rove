@@ -86,6 +86,16 @@ describe("searching text in a session's files", () => {
     expect((await asked(3)).args).toMatchObject({ query: "charge", wholeWord: true })
   })
 
+  test("Stop before anything was found leaves no results of the earlier text", async () => {
+    askSearch(client, "T", { query: "charge" })
+    const first = await asked(1)
+    first.send([file("a.ts", 1)])
+    first.end({ matches: 1, files: 1 })
+    askSearch(client, "T", { query: "refund" })
+    stopSearch(client, "T")
+    expect(textSearch("T")).toMatchObject({ state: "done", files: [], end: { matches: 0, files: 0, stopped: true } })
+  })
+
   test("clearing the field ends the search and its results", async () => {
     askSearch(client, "T", { query: "charge" })
     const call = await asked(1)

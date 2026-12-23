@@ -72,7 +72,11 @@ export function useFoundFiles(client: BridgeClient, taskId: string, raw: string,
       client
         .request<{ hits: FileHit[] }>("files.find", { taskId, query: text, recent: recentFiles(taskId), refresh })
         .then(
-          (reply) => live && setHits({ text, rows: reply.hits.map((hit) => ({ ...hit, open: hit.path })) }),
+          (reply) => {
+            if (!live) return
+            setHits({ text, rows: reply.hits.map((hit) => ({ ...hit, open: hit.path })) })
+            setFailed(null)
+          },
           (err) => live && setFailed({ text, error: requestErrorText(err) }),
         )
     }
@@ -92,7 +96,9 @@ export function useFoundFiles(client: BridgeClient, taskId: string, raw: string,
       (reply) => {
         const next = { ...reply, typed }
         listed.current.set(typed, next)
-        if (live) setListing(next)
+        if (!live) return
+        setListing(next)
+        setFailed(null)
       },
       (err) => live && setFailed({ text: typed, error: requestErrorText(err) }),
     )

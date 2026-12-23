@@ -5,6 +5,7 @@ import type { TabStatus, TaskRow } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
 import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
+import { useHeldEnter } from "../keys/held-enter.ts"
 import { caretPoint } from "../lib/caret.ts"
 import { everyVisible } from "../lib/every-visible.ts"
 import type { AppModel } from "../model.ts"
@@ -313,33 +314,44 @@ interface PickerData {
   readonly files: readonly string[]
 }
 const NO_DATA: PickerData = { commands: [], files: [] }
+type PickerLists = { readonly of: string } & { readonly [list in keyof PickerData]?: PickerData[list] }
 
 function usePickerData(
   model: AppModel,
   taskId: string | undefined,
   protocol: string | undefined,
   kind: PickerTrigger["kind"] | null,
-): PickerData {
-  const [data, setData] = useState<PickerData>(NO_DATA)
+): PickerData & { readonly loading: boolean } {
+  const of = `${taskId}\0${protocol}`
+  const [lists, setLists] = useState<PickerLists>({ of })
   useEffect(() => {
     if (kind === null || !taskId) return
     let live = true
+    const put = (next: Partial<PickerData>, failed = false) => {
+      if (!live) return
+      setLists((prev) => {
+        const had = prev.of === of ? prev : { of }
+        return failed ? { ...next, ...had } : { ...had, ...next }
+      })
+    }
     if (kind === "slash") {
       model.client.request<{ commands: PickerCommand[] }>("commands.list", { taskId, protocol }).then(
-        (reply) => live && setData((prev) => ({ ...prev, commands: reply.commands })),
-        () => {},
+        ({ commands }) => put({ commands }),
+        () => put({ commands: [] }, true),
       )
     } else {
       model.client.request<{ files: string[] }>("files.list", { taskId }).then(
-        (reply) => live && setData((prev) => ({ ...prev, files: reply.files })),
-        () => {},
+        ({ files }) => put({ files }),
+        () => put({ files: [] }, true),
       )
     }
     return () => {
       live = false
     }
-  }, [model, taskId, protocol, kind])
-  return data
+  }, [model, taskId, protocol, kind, of])
+  const mine = lists.of === of ? lists : null
+  const loading = kind !== null && !!taskId && !(mine && (kind === "slash" ? "commands" : "files") in mine)
+  return { commands: mine?.commands ?? NO_DATA.commands, files: mine?.files ?? NO_DATA.files, loading }
 }
 
 function toPickerRows(items: readonly PickerItem[], hasMembers: boolean) {
@@ -388,7 +400,7 @@ export function useChatPicker(o: {
       .filter((row) => row.id !== taskId && !row.deleting)
       .map((row) => ({ id: row.id, label: row.label }))
     return pickerItems(trigger, { ...data, sessions })
-  }, [open, trigger?.kind, trigger?.from, trigger?.query, data, tasks, taskId, o.members])
+  }, [open, trigger?.kind, trigger?.from, trigger?.query, data.commands, data.files, tasks, taskId, o.members])
 
   const of = `${token}:${trigger?.query ?? ""}`
   const at = cursor.of === of ? Math.min(cursor.at, Math.max(0, items.length - 1)) : 0
@@ -417,12 +429,22 @@ export function useChatPicker(o: {
       o.field.current?.setSelectionRange(next.caret, next.caret)
     })
   }
+  const enter = useHeldEnter(`${token}\0${caret}\0${text}`, data.loading && at === 0, (_, held) => {
+    const item = items[held ? 0 : at]
+    if (item) accept(item)
+  })
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
     if (!open || composing(e)) return false
     if (e.key === "Escape") {
       e.preventDefault()
       e.stopPropagation()
       setDismissed(token)
+      return true
+    }
+    const picks = (e.key === "Enter" && !e.shiftKey) || e.key === "Tab"
+    if (picks && data.loading && at === 0) {
+      e.preventDefault()
+      enter()
       return true
     }
     if (items.length === 0) return false
@@ -432,14 +454,10 @@ export function useChatPicker(o: {
       setCursor({ of, at: (at + step + items.length) % items.length })
       return true
     }
-    if ((e.key === "Enter" && !e.shiftKey) || e.key === "Tab") {
-      const item = items[at]
-      if (!item) return false
-      e.preventDefault()
-      accept(item)
-      return true
-    }
-    return false
+    if (!picks) return false
+    e.preventDefault()
+    enter()
+    return true
   }
   const menu = open && (
     <PickerMenu

@@ -18,6 +18,8 @@ interface Refs {
   readonly turns?: readonly { readonly n: number; readonly at: string }[]
 }
 
+const NO_REFS: Refs = { branches: [], remotes: [], tags: [], commits: [] }
+
 type Choice = { readonly ref: string | null; readonly suggestion: Suggestion }
 
 function choices(refs: Refs | null, base: string, typed: string): Choice[] {
@@ -91,7 +93,7 @@ export function DiffScopeMenu(props: {
     let live = true
     requestRemembered<Refs>(client, "diff.refs", { taskId: props.taskId }).then(
       (r) => live && setRefs(r),
-      () => {},
+      () => live && setRefs((had) => had ?? NO_REFS),
     )
     return () => {
       live = false
@@ -177,13 +179,12 @@ export function DiffScopeMenu(props: {
             onChange={setTyped}
             items={(turnScope ? turns : items).map((c) => c.suggestion)}
             open
+            waiting={refs === null}
             placeholder={t(turnScope ? "review.turnPlaceholder" : "review.basePlaceholder")}
             onPick={(i) => (turnScope ? pickTurn(turns[i]?.n ?? null) : pick(items[i]?.ref ?? null))}
-            onEnter={() =>
-              turnScope
-                ? pickTurn(turns.find((c) => c.n !== null)?.n ?? null)
-                : pick(typed.trim() === "" ? null : typed.trim())
-            }
+            onEnter={() => {
+              if (!turnScope) pick(typed.trim() || null)
+            }}
           />
         </div>
       )}

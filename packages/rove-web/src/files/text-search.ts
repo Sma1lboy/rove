@@ -117,9 +117,11 @@ export function askSearch(client: BridgeClient, taskId: string, change: Partial<
 export function stopSearch(client: BridgeClient, taskId: string): void {
   if (textSearch(taskId).state !== "running") return
   halt(client, taskId)
-  const { files } = textSearch(taskId)
+  const { files: shown, stale } = textSearch(taskId)
+  const files = stale ? [] : shown
   editSearch(taskId, {
     state: "done",
+    files,
     stale: false,
     end: { matches: countHits(files), files: files.length, stopped: true },
     at: Date.now(),

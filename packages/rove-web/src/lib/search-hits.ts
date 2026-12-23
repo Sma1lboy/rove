@@ -48,7 +48,7 @@ export type HitState =
   | { readonly kind: "idle" }
   | { readonly kind: "searching" }
   | { readonly kind: "done"; readonly query: string; readonly reply: Reply; readonly waiting?: true }
-  | { readonly kind: "failed"; readonly message: string }
+  | { readonly kind: "failed"; readonly query: string; readonly message: string }
 
 export const DEBOUNCE_MS = 300
 
@@ -93,7 +93,8 @@ export function hitSearch(
             report({ kind: "done", query: q, reply: found ? withOtherMachines(q, reply, found, MAX_HITS) : reply })
           },
           (err: unknown) =>
-            mine === turn && report({ kind: "failed", message: err instanceof Error ? err.message : String(err) }),
+            mine === turn &&
+            report({ kind: "failed", query: q, message: err instanceof Error ? err.message : String(err) }),
         )
       }, debounceMs)
       cancelTimer = () => clearTimeout(timer)

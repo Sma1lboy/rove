@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { basename, join, resolve } from "node:path"
-import { type Browser, type BrowserContextOptions, type Page, chromium } from "@playwright/test"
+import { type Browser, type BrowserContextOptions, type Page, chromium, webkit } from "@playwright/test"
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
 import { type Home, api, seedHome, stopHome, worktree } from "./tour/seed.ts"
 import { type Bridge, startBridge, stopBridge } from "./tour/shoot.ts"
@@ -123,7 +123,7 @@ try {
   const other = idOf("Fix login redirect loop")
   const dir = await worktree(home, task)
   bridge = await startBridge(home)
-  browser = await chromium.launch()
+  browser = await (process.env.ROVE_WALK_BROWSER === "webkit" ? webkit : chromium).launch()
   if (SHOTS) await mkdir(SHOTS, { recursive: true })
   const file = async (name: string) => {
     await writeFile(join(dir, name), "one")
@@ -154,6 +154,17 @@ try {
     await scene.page.locator(".rail").first().focus()
     await scene.page.keyboard.press("Control+k")
     await field(scene, "dialog", "zquiz", ".palette input")
+  })
+  await play("open a file", WIDE, await file("wanted.txt"), async ({ page, start }) => {
+    await page.locator(".rail").first().focus()
+    await page.keyboard.press("Control+a")
+    await page.keyboard.press("g")
+    await page.locator(".palette input").waitFor()
+    await page.keyboard.type("READ")
+    await start()
+    await page.keyboard.type("ME.md")
+    await page.keyboard.press("Enter")
+    check("open a file: Enter after the terminal started opens the typed file", await until(async () => (await page.locator('[data-file-view$="README.md"]').filter({ visible: true }).count()) > 0, 5_000))
   })
   await play("message box on a phone", PHONE, "", (scene) => field(scene, "message box on a phone", "zsay", "form[data-composer] textarea"))
   const site = Bun.serve({
