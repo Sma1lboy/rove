@@ -1,3 +1,4 @@
+import { SEARCH_FILE_MAX_MB } from "@sma1lboy/rove-core/lib/pure/files/text-search-result.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { Fold } from "@sma1lboy/rove-ui/motion.tsx"
@@ -25,13 +26,26 @@ function SearchStatus({ model, taskId }: { model: AppModel; taskId: string }) {
       </>
     )
   if (state !== "done" || !end) return null
-  if (end.matches === 0 && !end.stopped && !end.timedOut) return t("find.noMatches")
+  const { tooLarge = 0 } = end
+  const large = tooLarge > 0 && (
+    <span data-search-too-large="">
+      {t(tooLarge === 1 ? "find.tooLargeOne" : "find.tooLarge", { count: tooLarge, max: SEARCH_FILE_MAX_MB })}
+    </span>
+  )
+  if (end.matches === 0 && !end.stopped && !end.timedOut)
+    return (
+      <>
+        {t("find.noMatches")}
+        {large}
+      </>
+    )
   const cut = end.stopped ? "stopped" : end.timedOut ? "timedOut" : end.truncated ? "truncated" : null
   return (
     <>
       {t(end.matches === 1 ? "find.match" : "find.matches", { count: end.matches.toLocaleString() })}{" "}
       {t(end.files === 1 ? "find.inFile" : "find.inFiles", { files: end.files.toLocaleString() })}
       {cut && <span className="text-warning">{t(`find.${cut}`)}</span>}
+      {large}
     </>
   )
 }

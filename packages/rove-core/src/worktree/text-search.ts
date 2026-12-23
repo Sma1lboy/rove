@@ -11,7 +11,7 @@ import {
   type SearchOptions,
   mergeSearchFiles,
 } from "../lib/pure/files/text-search-result.ts"
-import { unsearchedFiles } from "./content.ts"
+import { largeFiles, leaveOut } from "./large-files.ts"
 
 const PER_FILE = 100
 const THREADS = 2
@@ -169,8 +169,9 @@ export async function searchText(
   const cwd = opts.dir ?? worktreePath
   const utf8 = !exec.isRemote && process.platform === "darwin" ? "en_US.UTF-8" : "C.UTF-8"
   const env = { ...READ_ONLY_GIT_ENV, LC_ALL: utf8 }
+  const large = await largeFiles(exec, worktreePath, cwd, signal)
+  const skip = leaveOut(large)
   const deadline = AbortSignal.timeout(TIMEOUT_MS)
-  const skip = await unsearchedFiles(exec, cwd, signal)
   const attempt = async (syntax: Syntax, inRepo: boolean): Promise<SearchEnd> => {
     const full = new AbortController()
     const found = new Collector(opts.limit ?? SEARCH_LIMIT, onBatch, () => full.abort())
@@ -198,7 +199,8 @@ export async function searchText(
       throw new ApiError(said.replace(/^fatal: (?:-e option|command line), '[\s\S]*': /, ""), "BAD_PATTERN")
     throw new ApiError(said || "git grep failed", "SEARCH_FAILED")
   }
-  return attempt(opts.regex ? "-P" : "-F", true)
+  const end = await attempt(opts.regex ? "-P" : "-F", true)
+  return large.length > 0 ? { ...end, tooLarge: large.length } : end
 }
 
 export async function searchTextOnce(

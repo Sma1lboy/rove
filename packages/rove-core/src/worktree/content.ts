@@ -135,19 +135,6 @@ export async function worktreeFileSizes(
   )
 }
 
-const SEARCH_FILE_MAX_KB = 128 * 1024
-const LARGE_FILE_WALK_MS = 3_000
-
-export async function unsearchedFiles(exec: ExecHost, cwd: string, signal?: AbortSignal): Promise<string[]> {
-  const skip = ["(", "-name", ".git", "-o", "-name", "node_modules", ")", "-prune"]
-  const large = ["-type", "f", "-size", `+${SEARCH_FILE_MAX_KB}k`, "-print"]
-  const over = AbortSignal.any([AbortSignal.timeout(LARGE_FILE_WALK_MS), ...(signal ? [signal] : [])])
-  const found = await exec.run(["find", ".", ...skip, "-o", ...large], { cwd, signal: over }).catch(() => null)
-  return (found?.stdout.split("\n") ?? [])
-    .filter((path) => path.startsWith("./"))
-    .map((path) => `:(exclude,literal)${path.slice(2)}`)
-}
-
 export async function readWorktreeFile(
   worktreePath: string,
   relPath: string,

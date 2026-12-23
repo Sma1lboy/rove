@@ -29,7 +29,7 @@ Type in the box, or press `ctrl+a` `shift+f` (**PROPOSED**; `cmd+shift+f` in Rov
 
 - **Match case**, **Whole word** and **Regex** (Perl style, or POSIX extended when your Git was built without it) sit under the box.
 - **This session** picks another folder to search, inside or outside the session.
-- Files that Git ignores, and files over 128 MB, are left out.
+- Files that Git ignores are left out. So are files over 128 MB; the line under the box says how many. The file search in the terminal leaves them out without saying so.
 - **Stop** keeps what was found so far. Typing on, clearing the box or leaving the view ends the search on the computer too.
 
 A search lists at most 2,000 matching lines, 100 per file, and ends after 30 seconds. Two searches run at once; a third waits.

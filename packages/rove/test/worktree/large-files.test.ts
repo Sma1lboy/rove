@@ -105,16 +105,44 @@ test("all changes and a turn's changes name large new text without holding it", 
 
 test("both searches leave a very large file out, and find a match deep in a long line", async () => {
   put("server [1].log", "needle\n".repeat(2000), 200 * MB)
+  put("-old  1.log", "needle\n".repeat(2000), 200 * MB)
   put("one-line.json", `${"x".repeat(3 * MB)}needle${"y".repeat(3 * MB)}\nneedle after\n`)
   const { found, end } = await searchTextOnce(repo, { query: "needle" })
   expect(found.map((file) => file.path)).toEqual(["one-line.json"])
-  expect(end).toEqual({ matches: 2, files: 1 })
+  expect(end).toEqual({ matches: 2, files: 1, tooLarge: 2 })
   const [deep, after] = found[0]?.hits ?? []
   const [from, to] = deep?.ranges[0] ?? []
   expect(deep?.text.slice(from, to)).toBe("needle")
   expect(deep?.text).toMatch(/^…x+needley+…$/)
   expect(after).toEqual({ line: 2, text: "needle after", ranges: [[0, 6]] })
   expect(await grepFileText(repo, "needle")).toEqual(["one-line.json"])
+})
+
+test("typing on waits for no new look at the files, and a large file made meanwhile is soon left out too", async () => {
+  put("notes.md", "needle\n")
+  const looks = () => vi.mocked(LocalExecHost.prototype.run).mock.calls.filter(([argv]) => argv[0] === "sh").length
+  const now = vi.spyOn(Date, "now")
+  const at = Date.now()
+  await searchTextOnce(repo, { query: "need" })
+  await searchTextOnce(repo, { query: "needl" })
+  expect(looks()).toBe(1)
+  put("late.log", "needle\n".repeat(2000), 200 * MB)
+  now.mockReturnValue(at + 6_000)
+  await searchTextOnce(repo, { query: "nothing" })
+  await vi.waitFor(async () => {
+    const { found, end } = await searchTextOnce(repo, { query: "needle" })
+    expect([found.map((file) => file.path), end.tooLarge]).toEqual([["notes.md"], 1])
+  })
+  expect(looks()).toBe(2)
+})
+
+test("a folder without Git leaves a very large file out too", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "rove-large-plain-"))
+  writeFileSync(join(dir, "a.md"), "needle\n")
+  writeFileSync(join(dir, "big.log"), "needle\n")
+  truncateSync(join(dir, "big.log"), 200 * MB)
+  const { found, end } = await searchTextOnce(dir, { query: "needle" })
+  expect([found.map((file) => file.path), end.tooLarge]).toEqual([["a.md"], 1])
 })
 
 test("sizes on another computer come in one call, whatever the names are", async () => {
