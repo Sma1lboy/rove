@@ -1,4 +1,5 @@
 import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
+import type { BridgeClient } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
@@ -19,7 +20,12 @@ interface DigestReply {
 }
 
 export function UsageOutcomes({ model, days, cue }: { model: AppModel; days: number; cue: number }) {
-  const read = useRemembered<DigestReply>(model, "usage.outcomes", { sinceDays: days }, { cue, freshMs: 15_000 })
+  const params = { sinceDays: days }
+  const older = async (client: BridgeClient): Promise<DigestReply> => {
+    const { outcomes } = await client.request<DigestReply>("repo.digest", params)
+    return { outcomes }
+  }
+  const read = useRemembered<DigestReply>(model, "usage.outcomes", params, { cue, freshMs: 15_000, older })
   const ended = read.value?.outcomes
   return (
     <section>

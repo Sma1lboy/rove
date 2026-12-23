@@ -29,6 +29,7 @@ export const en = {
       scope:
         "From engine logs. Tokens include cache and match Stats for the same days. Share is an estimate that counts cache reads at 0.2 and output at 4, because engines don't publish how use counts toward a quota.",
       failed: "use per session could not be read",
+      oldRove: "Update Rove on your computer to see use by session.",
       unread: "Use in {engines} can't be read.",
       machines: "Sessions on {machines} are not included.",
     },
@@ -141,6 +142,7 @@ export const zh: typeof en = {
       scope:
         "来自引擎日志。token 含缓存，与“统计”里同样几天的合计一致。占比是估算，缓存读按 0.2、输出按 4 折算，因为引擎没有公布额度怎么计。",
       failed: "读不到各会话的用量",
+      oldRove: "更新电脑上的 Rove 后，这里会按会话显示用量。",
       unread: "读不到 {engines} 的用量。",
       machines: "不含 {machines} 上的会话。",
     },

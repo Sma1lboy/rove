@@ -6,6 +6,7 @@ import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { type ReactNode, useMemo, useState } from "react"
 import { t } from "../i18n/index.ts"
+import { UNKNOWN_OP } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { fill } from "../mods/pages-kit.ts"
 import { useStore } from "../store.ts"
@@ -14,6 +15,7 @@ import { Pending, SectionPending } from "../ui/controls/stale.tsx"
 import { UsageLine } from "../ui/pages/usage-parts.tsx"
 import {
   USG_CHILDREN,
+  USG_DIM,
   USG_ENGINES,
   USG_FAINT,
   USG_FOLD,
@@ -167,7 +169,7 @@ function Engine({
 
 export function UsageSessions({ model, nameOf }: { model: AppModel; nameOf: (id: string) => string }) {
   const [period, setPeriod] = useState<Period>("today")
-  const read = useScan<SessionsReply>(model, "usage.sessions", scanning)
+  const read = useScan<SessionsReply>(model, "usage.sessions", scanning, { stopIfUnknown: true })
   const payload = useStore(model.tasks)
   const labels = useMemo(
     () => new Map([...(payload?.archived ?? []), ...(payload?.tasks ?? [])].map((task) => [task.id, task.label])),
@@ -212,6 +214,7 @@ export function UsageSessions({ model, nameOf }: { model: AppModel; nameOf: (id:
       />
     )
   }
+  if (read.code === UNKNOWN_OP) return <p className={`m-0 ${USG_DIM}`}>{t("usage.bySession.oldRove")}</p>
   return (
     <section>
       <h2 className={USG_HEAD_SPLIT}>

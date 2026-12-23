@@ -241,7 +241,7 @@ function Tokens({ reply, nameOf, retry }: { reply: StatsReply; nameOf: (id: stri
 
 export function UsageStats({ model, nameOf }: { model: AppModel; nameOf: (id: string) => string }) {
   const [refused, setRefused] = useState(false)
-  const read = useScan<StatsReply>(model, "usage.stats", scanning, refused)
+  const read = useScan<StatsReply>(model, "usage.stats", scanning, { off: refused })
   const now = read.value
   useEffect(() => {
     if (read.code === "LOCAL_ONLY" && !refused) setRefused(true)

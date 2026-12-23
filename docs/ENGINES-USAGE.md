@@ -31,7 +31,7 @@ Rove reads these figures from the engine logs on this computer, so three things 
 - Engines whose logs Rove can't read are named under the list.
 - Sessions running on another machine are not included.
 
-By session also works on your phone. Rove sends the totals with each session's id, and the app matches the ids to the session names it already has. The totals carry no titles, paths or conversation text.
+By session also works on your phone. It needs an up-to-date Rove on your computer, and until then the page shows a line asking you to update. Rove sends the totals with each session's id, and the app matches the ids to the session names it already has. The totals carry no titles, paths or conversation text.
 
 ## Cost per merged session
 

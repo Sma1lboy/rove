@@ -1,6 +1,14 @@
-import { EMPTY, RECEIPT_TURNS, type Receipt, type Sum } from "@sma1lboy/rove-core/usage-stats/receipt.ts"
+import {
+  EMPTY,
+  RECEIPT_TURNS,
+  type Receipt,
+  type Sum,
+  type TurnRecord,
+  receiptOf,
+} from "@sma1lboy/rove-core/usage-stats/receipt.ts"
 import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { type CSSProperties, type ReactNode, useCallback, useMemo, useState } from "react"
+import type { BridgeClient } from "../bridge.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
@@ -52,6 +60,14 @@ const FRESH_MS = 15_000
 
 interface ReceiptReply extends Receipt {
   readonly readers?: readonly string[]
+}
+
+async function olderReceipt(client: BridgeClient): Promise<ReceiptReply> {
+  const { turns, readers } = await client.request<{
+    readonly turns: readonly TurnRecord[]
+    readonly readers?: readonly string[]
+  }>("turns.list", { sinceDays: DAYS, limit: RECEIPT_TURNS })
+  return { ...receiptOf(turns, Date.now(), DAYS), readers }
 }
 
 interface EngineRow {
@@ -335,7 +351,7 @@ export function UsageView({ model }: { model: AppModel }) {
     model,
     "usage.receipt",
     { sinceDays: DAYS },
-    { cue: tick, freshMs: FRESH_MS },
+    { cue: tick, freshMs: FRESH_MS, older: olderReceipt },
   )
   const engines = useRemembered<{ engines: readonly EngineRow[] }>(
     model,
