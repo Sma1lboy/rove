@@ -9,13 +9,17 @@ const PORT_URL = `${ORIGIN}/__port/${"g".repeat(32)}/src/main.js`
 function worker(kept?: "direct" | "relay") {
   const listeners = new Map<string, (event: unknown) => void>()
   const fetched: unknown[] = []
+  const saved: Response[] = []
   const self = {
     location: { origin: ORIGIN },
     clients: { matchAll: async () => [], get: async () => undefined },
     addEventListener: (type: string, fn: (event: unknown) => void) => listeners.set(type, fn),
   }
   const caches = {
-    open: async () => ({ match: async () => (kept ? Response.json({ mode: kept }) : undefined), put: async () => {} }),
+    open: async () => ({
+      match: async () => (kept ? Response.json({ mode: kept }) : undefined),
+      put: async (_: string, state: Response) => void saved.push(state),
+    }),
   }
   const fetch = async (request: unknown) => {
     fetched.push(request)
@@ -24,7 +28,13 @@ function worker(kept?: "direct" | "relay") {
   new Function("self", "caches", "fetch", SOURCE)(self, caches, fetch)
   return {
     fetched,
+    saved,
     tell: (mode: string) => listeners.get("message")?.({ data: { type: "rove.proxyHost", mode }, ports: [] }),
+    register: () =>
+      listeners.get("message")?.({
+        data: { type: "rove.proxyRegisterGrant", grant: "g".repeat(32), port: 5173 },
+        ports: [],
+      }),
     ask() {
       const request = new Request(PORT_URL)
       let answer: Promise<Response> | undefined
@@ -64,4 +74,12 @@ test("over the relay, the service worker still answers for a preview", async () 
     expect((await sw.ask().answer)?.status).toBe(503)
     expect(sw.fetched).toEqual([])
   }
+})
+
+test("a service worker that just started keeps the relay when the first thing it hears is a new preview", async () => {
+  const sw = worker("relay")
+  sw.register()
+  for (let i = 0; i < 100 && sw.saved.length === 0; i++) await Promise.resolve()
+  expect(await sw.saved[0]?.json()).toMatchObject({ mode: "relay", grants: { ["g".repeat(32)]: 5173 } })
+  expect((await sw.ask().answer)?.status).toBe(503)
 })

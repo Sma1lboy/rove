@@ -219,7 +219,7 @@ async function walk(name: string, open: Browser, url: string, task: string, port
   await openTask()
   const again = await framed("#who:text('owner')")
   check(`${name}: storage and login survive a reload of Rove`, (await again.evaluate(() => localStorage.getItem("kept"))) === "yes")
-  await again.evaluate(() => Promise.all([fetch("/api/login", { method: "POST" })]))
+  await again.evaluate(() => fetch("/api/logout", { method: "POST" }))
   await again.evaluate(() => {
     for (const c of ["theme", "note"]) document.cookie = `${c}=; Max-Age=0; path=/`
   })

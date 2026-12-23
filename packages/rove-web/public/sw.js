@@ -45,6 +45,7 @@ function parsePortPath(pathname) {
 const CLIENT_PRUNE_GRACE_MS = 30_000
 
 async function persistState() {
+  await hydrate()
   try {
     const liveClients = await self.clients.matchAll({ type: "window", includeUncontrolled: true })
     const liveIds = new Set(liveClients.map((c) => c.id))
