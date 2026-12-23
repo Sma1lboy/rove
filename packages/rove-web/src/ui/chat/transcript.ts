@@ -55,6 +55,9 @@ export const chatSaidClass = (role: string, fresh: boolean): string =>
   role === "other" ? CHAT_BUBBLE_OTHER : role !== "user" ? CHAT_SAID : fresh ? CHAT_BUBBLE_IN : CHAT_BUBBLE
 export const CHAT_FOOT =
   "absolute left-0 -bottom-5.5 z-1 flex opacity-0 group-hover/entry:opacity-100 focus-within:opacity-100 touch:static touch:mt-0.5 touch:-ml-3 touch:opacity-100"
+/** Touch has no right-click, so what only that menu offers sits in the row under the message. */
+export const CHAT_FOOT_MINE = "hidden touch:mt-0.5 touch:-mr-3 touch:flex"
+export const CHAT_FOOT_TOUCH = "hidden touch:grid"
 
 export const CHAT_ROW_DOTS = "inline-flex items-center gap-0.5 text-primary"
 export const CHAT_ROW_DOT_PULSE = "block size-[3px] rounded-full bg-current motion-safe:animate-dot"

@@ -11,8 +11,10 @@ import { replyQuote } from "./chat-picker.ts"
 
 const PAD = 8
 const GAP = 6
+/** iOS draws its own Copy bar above the selection or below it (iOS 26 mostly below), so the button clears it on both sides. */
 const IOS = { settle: 250, dragHandle: 28, selectionMenu: 60 }
 const TAP_MS = 400
+const COVERS = '[role="menu"], dialog[open], .overlay, [aria-haspopup][aria-expanded="true"]'
 
 type Picked = {
   readonly sel: Selection
@@ -51,6 +53,11 @@ function picked(): Picked | null {
     at: before.toString().length,
   }
 }
+
+const covered = (host: HTMLElement) =>
+  [...document.querySelectorAll(COVERS)].some(
+    (el) => !el.contains(host) && !el.closest("[inert], .is-leaving") && el.getClientRects().length > 0,
+  )
 
 function reselectAfterNodesReplaced({ sel, host, raw, at, backward }: Picked): boolean {
   const all = host.textContent ?? ""
@@ -91,7 +98,6 @@ function visiblePart({ sel, host, key, backward }: Picked) {
   const from = Math.max(top, Math.min(...rects.map((r) => r.top)))
   const to = Math.min(bottom, Math.max(...rects.map((r) => r.bottom)))
   return {
-    from,
     rect: new DOMRect(tip.x, from, tip.width, to - from),
     boundary: { x: box.x, y: top, width: box.width, height: bottom - top },
   }
@@ -139,7 +145,7 @@ function followSelection(button: HTMLButtonElement): () => void {
     const part = now.sel.rangeCount > 0 && visiblePart(now)
     if (!part) return reveal(false)
     const touch = isTouch()
-    const { boundary, from } = part
+    const { boundary } = part
     const at: VirtualElement = { getBoundingClientRect: () => part.rect, contextElement: now.host }
     const room = { boundary, padding: PAD }
     void computePosition(at, button, {
@@ -148,8 +154,7 @@ function followSelection(button: HTMLButtonElement): () => void {
       middleware: [
         offset(({ placement }) => {
           if (!touch) return GAP
-          if (placement.startsWith("top")) return IOS.selectionMenu
-          return from < IOS.selectionMenu ? IOS.dragHandle + IOS.selectionMenu : IOS.dragHandle
+          return placement.startsWith("top") ? IOS.selectionMenu : IOS.dragHandle + IOS.selectionMenu
         }),
         flip(room),
         shift({ ...room, crossAxis: true }),
@@ -162,10 +167,15 @@ function followSelection(button: HTMLButtonElement): () => void {
       reveal(true)
     })
   }
+  const drop = ({ sel, host }: Picked) => {
+    hide()
+    if (host.contains(sel.anchorNode)) sel.removeAllRanges()
+  }
   const settle = () => {
     if (dragging || pressed || dismissed) return
     const next = picked()
     if (!next) return hide()
+    if (covered(next.host)) return drop(next)
     const same = now?.host === next.host
     now = next
     if (same) return place()
@@ -184,8 +194,11 @@ function followSelection(button: HTMLButtonElement): () => void {
       place()
     })
     swaps.observe(next.host, { childList: true, subtree: true })
+    const covers = new MutationObserver(() => now && covered(now.host) && drop(now))
+    covers.observe(document.body, { childList: true, subtree: true })
     stop = () => {
       unfollow()
+      covers.disconnect()
       swaps.disconnect()
     }
   }

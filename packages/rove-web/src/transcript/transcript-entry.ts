@@ -10,6 +10,7 @@ export type EntryActs = {
   text: (entry: Entry) => string
   copy: (entry: Entry) => void
   quote?: (entry: Entry) => void
+  remember?: (entry: Entry) => void
   menu?: (e: MouseEvent, entry: Entry) => void
 }
 
@@ -30,17 +31,18 @@ export function useEntryActs(o: {
     if (!draft) return { text, copy }
     const draftIn = (text: string | null) => text && appendAndFocus(draft, text)
     const quote = (entry: Entry) => draftIn(replyQuote(said(entry)))
+    const remember = (entry: Entry) => draftIn(t("transcript.rememberDraft", { text: said(entry) }))
     const openMenu = (e: MouseEvent, entry: Entry) => {
       if (!said(entry) || window.getSelection()?.toString()) return
       e.preventDefault()
       const items = [
         { label: t("transcript.copy"), run: () => copy(entry) },
         { label: t("chatbar.quote"), run: () => quote(entry) },
-        { label: t("transcript.remember"), run: () => draftIn(t("transcript.rememberDraft", { text: said(entry) })) },
+        { label: t("transcript.remember"), run: () => remember(entry) },
       ]
       menu.set({ x: e.clientX, y: e.clientY, target: e.currentTarget as HTMLElement, items })
     }
-    return { text, copy, quote, menu: remembers ? openMenu : undefined }
+    return remembers ? { text, copy, quote, remember, menu: openMenu } : { text, copy, quote }
   }, [draft, remembers, failed, declined])
 }
 
