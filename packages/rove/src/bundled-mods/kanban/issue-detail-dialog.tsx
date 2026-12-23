@@ -52,8 +52,10 @@ export function IssueDetailDialogView(
   const [vendor, setVendor] = useState<VendorId>(props.defaultVendor)
   const [placement, setPlacement] = useState<IssueChatPlacement>(ISSUE_CHAT_PLACEMENTS[0] ?? "worktree")
   const [jump, setJump] = useState(false)
-  const [draftTitle, setDraftTitle] = useState(issue.title)
-  const [draftBody, setDraftBody] = useState(issue.body)
+  const form = host().drafts.useFormDraft(props.draftKey, { title: issue.title, body: issue.body })
+  const { title: draftTitle, body: draftBody } = form.now
+  const setDraftTitle = (title: string) => form.patch({ title })
+  const setDraftBody = (body: string) => form.patch({ body })
   const [draftStatus, setDraftStatus] = useState<IssueStatus>(issue.status)
   const [field, setField] = useState<Field>(
     create ? "title" : startable ? "workspace" : linkedTaskId ? "open" : "title",
@@ -273,7 +275,7 @@ export function IssueDetailDialogView(
             ref={(el: TextareaRenderable | null) => {
               bodyEl.current = el
             }}
-            initialValue={issue.body}
+            initialValue={form.opened.body}
             placeholder={t("kanban.detail.noDescription")}
             focused={field === "description"}
             height={DESCRIPTION_ROWS}

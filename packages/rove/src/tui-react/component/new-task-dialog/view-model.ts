@@ -18,6 +18,7 @@ import {
   stripNewlines,
 } from "../../../tui/component/new-task-dialog/state"
 import { useBindings } from "../../lib/keymap"
+import { useFormDraft } from "../../lib/use-form-draft"
 import { usePromptPaste } from "../../lib/use-prompt-paste"
 import { useTerminalSize } from "../../lib/use-terminal-size"
 import { engineAcceptsModel, useModelField } from "../model-field"
@@ -76,7 +77,9 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
   const [intent, setIntent] = useState<ExistingIntent>("task")
 
   const [submitError, setSubmitError] = useState<string | null>(null)
-  const [prompt, setPrompt] = useState("")
+  const form = useFormDraft("new-task", { prompt: "" })
+  const { prompt } = form.now
+  const setPrompt = (text: string) => form.patch({ prompt: text })
   const [attachments, setAttachments] = useState<readonly string[]>([])
   const addAttachments = (paths: readonly string[]) =>
     setAttachments((prev) => [...prev, ...paths.filter((p) => !prev.includes(p))])
@@ -152,6 +155,7 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
   const commitExisting = (): void =>
     submitExistingNewTask({
       prompt,
+      sent: form.sent(),
       vendor,
       attachments,
       modelVisible,

@@ -2,11 +2,13 @@
 
 import type { TextareaRenderable } from "@opentui/core"
 import { useRef, useState } from "react"
+import { sentDraft } from "../../../state/drafts"
 import { clampCursor, windowAround } from "../../../tui/component/new-task-dialog/state"
 import { PickerList } from "../../component/new-task-dialog/picker-list"
 import { SessionComposer } from "../../component/session-composer"
 import { useT } from "../../i18n"
 import { useBindings } from "../../lib/keymap"
+import { useFormDraft } from "../../lib/use-form-draft"
 import { type DialogContext, showDialog, useDialogPaddingX } from "../../ui/dialog"
 import { DialogChoice } from "../../ui/dialog-choice"
 import { DialogFooter, DialogHeader } from "../../ui/dialog-parts"
@@ -51,14 +53,16 @@ function QueuedPicker(props: {
   )
 }
 
-function QueuedEditor(props: { text: string; onSubmit: (text: string | undefined) => void }) {
+function QueuedEditor(props: { draftKey: string; text: string; onSubmit: (text: string | undefined) => void }) {
   const t = useT()
   const editor = useRef<TextareaRenderable | null>(null)
+  const form = useFormDraft(props.draftKey, { text: props.text })
   return (
     <SessionComposer
       title={t("terminal.queue.editTitle")}
       editor={editor}
-      initialPrompt={props.text}
+      initialPrompt={form.opened.text}
+      onEdit={(text) => form.patch({ text })}
       editing
       edit={() => {}}
       action={t("terminal.queue.save")}
@@ -98,6 +102,13 @@ export async function changeQueued(
   })
   if (act === "back") return queue.cancel(item.id)
   if (act !== "edit") return
-  const text = await showDialog<string>(dialog, (resolve) => <QueuedEditor text={item.text} onSubmit={resolve} />)
-  if (text !== undefined && text !== item.text) return queue.edit(item.id, text)
+  const key = `queued/${item.id}`
+  const text = await showDialog<string>(dialog, (resolve) => (
+    <QueuedEditor draftKey={key} text={item.text} onSubmit={resolve} />
+  ))
+  if (text === undefined || text === item.text) return
+  const sent = sentDraft(key)
+  const reply = await queue.edit(item.id, text)
+  if (!reply?.reason) sent()
+  return reply
 }

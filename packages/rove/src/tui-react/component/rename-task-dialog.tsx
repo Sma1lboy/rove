@@ -14,6 +14,7 @@ export function RenameTaskDialogView(props: {
   submitLabel?: string
   placeholder?: string
   allowEmpty?: boolean
+  onType?: (value: string) => void
   onSubmit: (value: string) => void
   onCancel: () => void
 }) {
@@ -39,7 +40,10 @@ export function RenameTaskDialogView(props: {
             value={value}
             placeholder={props.placeholder ?? props.currentTitle}
             focused={true}
-            onInput={(v: string) => setValue(stripNewlines(v))}
+            onInput={(v: string) => {
+              setValue(stripNewlines(v))
+              props.onType?.(stripNewlines(v))
+            }}
             onSubmit={() => commit()}
           />
         </DialogField>
@@ -60,6 +64,7 @@ function show(
     submitLabel?: string
     placeholder?: string
     allowEmpty?: boolean
+    onType?: (value: string) => void
   } = {},
 ): Promise<string | undefined> {
   return showDialog<string>(dialog, (resolve) => (
@@ -70,6 +75,7 @@ function show(
       submitLabel={opts.submitLabel}
       placeholder={opts.placeholder}
       allowEmpty={opts.allowEmpty}
+      onType={opts.onType}
       onSubmit={(v) => resolve(v)}
       onCancel={() => resolve(undefined)}
     />

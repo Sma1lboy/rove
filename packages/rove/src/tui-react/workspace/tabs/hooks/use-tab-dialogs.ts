@@ -202,6 +202,7 @@ export function useTabDialogs(deps: TabDialogDeps): {
       const branch = getCurrentBranch(deps.worktree)
       const result = await QuickTaskComposer.show(dialog, {
         ...quickForkComposerOptions(repo, [tabVendor], tabVendor, deps.worktree),
+        draftKey: `fork/${deps.taskId}`,
         fork: { source: sourceLabel(), signal },
       })
       if (result === undefined || signal.aborted) return

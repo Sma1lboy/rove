@@ -14,6 +14,7 @@ export interface FirstPromptStart {
   readonly modelEffort?: string
   readonly model?: string
   readonly extraRepos?: readonly string[]
+  readonly sent?: () => void
 }
 
 export interface CreateTaskContext extends TaskActionContext {
@@ -34,7 +35,7 @@ export interface CreateTaskContext extends TaskActionContext {
   readonly openScratch?: (
     vendor: VendorId,
     prompt?: string,
-    pick?: { model?: string; modelEffort?: string; dir?: string },
+    pick?: { model?: string; modelEffort?: string; dir?: string; sent?: () => void },
   ) => void
 }
 
@@ -159,6 +160,7 @@ export async function createTaskFlow(ctx: CreateTaskContext, seed?: CreateTaskSe
       ...(model ? { model } : {}),
       ...(modelEffort ? { modelEffort } : {}),
       ...(dir ? { dir } : {}),
+      ...(result.sent ? { sent: result.sent } : {}),
     })
     return
   }
@@ -194,6 +196,7 @@ export async function createTaskFlow(ctx: CreateTaskContext, seed?: CreateTaskSe
       ...(result.modelEffort ? { modelEffort: result.modelEffort } : {}),
       ...(result.model ? { model: result.model } : {}),
       ...(extraRepos.length > 0 ? { extraRepos } : {}),
+      ...(result.sent ? { sent: result.sent } : {}),
     })
     return
   }

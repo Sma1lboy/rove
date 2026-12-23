@@ -12,6 +12,7 @@ import {
   closeNoteDraft,
   draftText,
   draftTouched,
+  leaveNoteDraft,
   noteDrafts,
   openNoteDraft,
   typeNoteDraft,
@@ -57,12 +58,16 @@ export function useNoteComposer(o: {
     [all, o.off, o.taskId],
   )
   const placed = useMemo(() => drafts.map((draft) => ({ draft, row: draftRow(draft, o.rows) })), [drafts, o.rows])
-  const editing = useMemo(() => new Set(drafts.flatMap((draft) => draft.noteId ?? [])), [drafts])
+  const shown = useMemo(
+    () => placed.filter(({ draft, row }) => !draft.closed || row === null).map(({ draft }) => draft),
+    [placed],
+  )
+  const editing = useMemo(() => new Set(shown.flatMap((draft) => draft.noteId ?? [])), [shown])
 
-  const close = (key: string) => {
+  const close = (key: string, drop = closeNoteDraft) => {
     const active = document.activeElement
     const here = !active || active === document.body || o.host.current?.contains(active)
-    closeNoteDraft(key)
+    drop(key)
     if (here) o.host.current?.focus()
   }
   const open = (draft: NoteDraft) => {
@@ -105,16 +110,18 @@ export function useNoteComposer(o: {
       adrift={locate(draft, o.rows) === null}
       onSubmit={(body) => save(draft, body)}
       onCancel={() => discard(draft)}
+      onLeave={() => (locate(draft, o.rows) === null ? discard(draft) : close(draft.key, leaveNoteDraft))}
     />
   )
   const boxes = (row: number | null): ReactNode => {
     const here = placed.filter(
-      ({ draft, row: at }) => at === row && (row !== null || o.path === "." || o.path === draft.filePath),
+      ({ draft, row: at }) =>
+        at === row && shown.includes(draft) && (row !== null || o.path === "." || o.path === draft.filePath),
     )
     return here.length > 0 ? here.map(box) : undefined
   }
   return {
-    drafts,
+    drafts: shown,
     editing,
     boxes,
     open,
@@ -157,6 +164,7 @@ function NoteComposer(props: {
   adrift: boolean
   onSubmit: (body: string) => Promise<void>
   onCancel: () => void
+  onLeave: () => void
 }) {
   const { draft } = props
   const { key } = draft
@@ -238,7 +246,7 @@ function NoteComposer(props: {
               void submit()
             } else if (e.key === "Escape") {
               e.preventDefault()
-              props.onCancel()
+              props.onLeave()
             }
           }}
         />

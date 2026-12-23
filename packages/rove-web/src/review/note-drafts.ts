@@ -1,4 +1,5 @@
 import { createStore } from "../store.ts"
+import { REVIEW_NOTES_DRAFT, getDraft, setDraft } from "../terminal/composer/term-drafts.ts"
 import type { NotePlace } from "./review-notes.ts"
 
 export interface NoteDraft extends NotePlace {
@@ -6,9 +7,9 @@ export interface NoteDraft extends NotePlace {
   readonly taskId: string
   readonly noteId?: string
   readonly from: string
+  readonly closed?: true
 }
 
-const KEPT = "rove.web.noteDrafts"
 const MAX_KEPT = 100
 
 const texts = new Map<string, string>()
@@ -22,11 +23,9 @@ export const draftTouched = (draft: NoteDraft): boolean => {
 }
 
 function save(): void {
-  try {
-    const kept = noteDrafts.get().filter(draftTouched).slice(-MAX_KEPT)
-    if (kept.length === 0) sessionStorage.removeItem(KEPT)
-    else sessionStorage.setItem(KEPT, JSON.stringify(kept.map((draft) => ({ ...draft, text: draftText(draft) }))))
-  } catch {}
+  const kept = noteDrafts.get().filter(draftTouched).slice(-MAX_KEPT)
+  const text = JSON.stringify(kept.map((draft) => ({ ...draft, text: draftText(draft) })))
+  setDraft(REVIEW_NOTES_DRAFT, kept.length === 0 ? "" : text)
 }
 
 const readable = (raw: unknown): raw is NoteDraft & { readonly text: string } => {
@@ -39,7 +38,7 @@ export function restoreNoteDrafts(): void {
   texts.clear()
   let kept: unknown = null
   try {
-    kept = JSON.parse(sessionStorage.getItem(KEPT) ?? "[]")
+    kept = JSON.parse(getDraft(REVIEW_NOTES_DRAFT) || "[]")
   } catch {}
   noteDrafts.set(
     (Array.isArray(kept) ? kept : []).filter(readable).map(({ text, ...draft }) => {
@@ -57,8 +56,9 @@ export function typeNoteDraft(key: string, text: string): void {
 
 export function openNoteDraft(draft: NoteDraft, text?: string): void {
   if (text !== undefined) texts.set(draft.key, text)
+  const { closed: _, ...open } = draft
   const others = noteDrafts.get().filter((d) => d.key !== draft.key && (d.taskId !== draft.taskId || draftTouched(d)))
-  noteDrafts.set([...others, draft].slice(-MAX_KEPT))
+  noteDrafts.set([...others, open].slice(-MAX_KEPT))
   save()
 }
 
@@ -68,6 +68,16 @@ function dropWhere(gone: (draft: NoteDraft) => boolean): void {
   if (left.length === now.length) return
   for (const draft of now) if (gone(draft)) texts.delete(draft.key)
   noteDrafts.set(left)
+  save()
+}
+
+export function leaveNoteDraft(key: string): void {
+  const draft = noteDrafts.get().find((d) => d.key === key)
+  if (!draft || !draftTouched(draft)) {
+    closeNoteDraft(key)
+    return
+  }
+  noteDrafts.set(noteDrafts.get().map((d) => (d === draft ? { ...draft, closed: true } : d)))
   save()
 }
 

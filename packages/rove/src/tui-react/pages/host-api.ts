@@ -18,6 +18,7 @@ import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos/remote-repos.ts
 import { getSavedRepos } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { ISSUE_STATUSES } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 import { pathIdentity, samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
+import { sentDraft } from "../../state/drafts"
 import { clampCursor, stripNewlines } from "../../tui/component/new-task-dialog/state"
 import { taskGroupIn, taskGroupLabel, taskGroupTone } from "../../tui/panes/sidebar/task-group-view"
 import { FailureHint } from "../component/failure-hint"
@@ -27,6 +28,7 @@ import { useT } from "../i18n"
 import { pageCloseBindings, useBindings } from "../lib/keymap"
 import { lazyPage } from "../lib/lazy-page"
 import { useCursorFollow } from "../lib/use-cursor-follow"
+import { useFormDraft } from "../lib/use-form-draft"
 import { useGlobalMouseDown } from "../lib/use-global-mouse-down"
 import { usePromptPaste } from "../lib/use-prompt-paste"
 import { useTerminalSize } from "../lib/use-terminal-size"
@@ -75,6 +77,7 @@ export const pageHost = {
   projects: { getSavedRepos, isRemoteRepoKey, sidebarProjectLabel },
   tasks: { taskGroupIn, taskGroupLabel, taskGroupTone },
   engines: { availableEngineIds, engineDisplayName, quickForkDefaultVendor },
+  drafts: { useFormDraft, sentDraft },
   attachments: { asAttachmentPaths, captureClipboardAttachment, usePromptPaste },
   issues: {
     ISSUE_STATUSES,

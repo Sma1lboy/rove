@@ -4,7 +4,8 @@ import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/pure/error-messa
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { isRoutineInboxState } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { useCallback, useEffect, useMemo, useRef } from "react"
-import { GateDecisionDialog } from "../../component/gate-decision-dialog"
+import { sentDraft } from "../../../state/drafts"
+import { GateDecisionDialog, gateDraftKey } from "../../component/gate-decision-dialog"
 import type { KVContext } from "../../context/kv"
 import { useAccessor } from "../../lib/use-accessor"
 import { useLatest } from "../../lib/use-latest"
@@ -58,8 +59,10 @@ function openInboxItemAction(args: InboxHostArgs, item: AttentionInboxItem, know
     const taskTitle = orch.getTask(item.taskId)?.title ?? item.taskId
     void GateDecisionDialog.show(args.dialog, { gate, taskTitle }).then((answer) => {
       if (!answer) return
+      const sent = sentDraft(gateDraftKey(gate.id))
       orch
         .answerGate(gate.id, answer)
+        .then(sent)
         .catch((err) => args.notifyError(t("gates.toast.answerFailed", { error: userFacingErrorMessage(err) })))
     })
     return

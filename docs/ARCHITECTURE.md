@@ -333,6 +333,9 @@ this capability refuse capped launches rather than opening without admission.
 - UI/settings state: `<ROVE_HOME>/.config/rove/state.json`, fixed under the
   home directory (no `XDG_CONFIG_HOME` or platform config directory); the
   pre-rename config directory's `state.json` is copied without overwrite
+- Unsent TUI text: `drafts.json` beside `state.json`, mode 0600
+  (`packages/rove/src/state/drafts.ts`). It is not in `state.json` because the
+  daemon publishes that file to every client
 - Daemon socket/pid/log: derived from `ROVE_HOME_DIR`, falling back to the user's home
 - PTY Host socket/pid/log plus bounded `pty-sessions/` recovery snapshots and
   `pty-exits.json` abnormal-exit tails: derived independently from the same home

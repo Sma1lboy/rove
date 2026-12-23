@@ -145,20 +145,24 @@ export function KanbanPage(props: {
     const board = activeBoard
     if (!board) return
     setSelectedId(issue.id)
+    const draftKey = `story/${board.repoRoot}#${issue.id}`
     void IssueDetailDialog.show(dialog, {
       issue,
+      draftKey,
       engines,
       defaultVendor: quickForkDefaultVendor(engines),
       engineLabel: engineDisplayName,
       orchestrator: props.orchestrator,
     }).then(async (outcome) => {
       if (!outcome) return
+      const sent = host().drafts.sentDraft(draftKey)
       const patch: { title?: string; body?: string } = {}
       if (outcome.title !== issue.title) patch.title = outcome.title
       if (outcome.body !== issue.body) patch.body = outcome.body
       if (patch.title !== undefined || patch.body !== undefined) {
         await props.orchestrator
           ?.mutateIssue(board.repoRoot, { type: "update", id: issue.id, ...patch })
+          .then(sent)
           .catch((err: unknown) => {
             console.error("[rove kanban] issue update failed:", err)
             notifyError(t("kanban.updateFailed", { id: String(issue.id), error: errorMessage(err) }))
@@ -209,8 +213,10 @@ export function KanbanPage(props: {
       created: new Date().toISOString().slice(0, 10),
       body: "",
     }
+    const draftKey = `story/${board.repoRoot}#new`
     void IssueDetailDialog.show(dialog, {
       issue: blank,
+      draftKey,
       mode: "create",
       engines,
       defaultVendor: quickForkDefaultVendor(engines),
@@ -219,12 +225,14 @@ export function KanbanPage(props: {
       if (!outcome || outcome.kind !== "create") return
       const orch = props.orchestrator
       if (!orch) return
+      const sent = host().drafts.sentDraft(draftKey)
       try {
         const state = await orch.mutateIssue(board.repoRoot, {
           type: "create",
           title: outcome.title,
           body: outcome.body,
         })
+        sent()
         reload()
         if (!outcome.start) return
         const created =

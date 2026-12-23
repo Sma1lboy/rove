@@ -4,7 +4,18 @@ import { FORM_HEIGHT } from "@sma1lboy/rove-ui/recipes.ts"
 import { useEffect } from "react"
 import { t } from "../i18n/index.ts"
 import { tc } from "../shell/tui-copy.ts"
-import { type NewSessionStart, dialog, discardAction, menu, newSession, temporarySession } from "../ui.ts"
+import { dropDraft } from "../terminal/composer/form-draft.ts"
+import {
+  type NewSessionStart,
+  actionDraftKey,
+  dialog,
+  discardAction,
+  leaveAction,
+  menu,
+  newSession,
+  openNewSessionFrom,
+  temporarySession,
+} from "../ui.ts"
 
 export function actionTitle(seed: NewSessionStart) {
   if (seed.forkOf) return t("taskops.forkTitle")
@@ -12,6 +23,13 @@ export function actionTitle(seed: NewSessionStart) {
   if (seed.retryOf || seed.loadingRetry) return t("taskops.retryTitle")
   if (seed.handoff) return tc("terminal", "engineExit.continueIn")
   return t("newSession.title")
+}
+
+function cancelAction() {
+  const seed = newSession.get()
+  if (!seed) return
+  dropDraft(actionDraftKey(seed), () => openNewSessionFrom(seed))
+  discardAction()
 }
 
 export function useCancelAction(seed: NewSessionStart) {
@@ -23,7 +41,7 @@ export function useCancelAction(seed: NewSessionStart) {
       if (dialog.get() || menu.get() || document.querySelector('[role="menu"],[role="listbox"],dialog[open]')) return
       if (newSession.get() !== seed) return
       e.preventDefault()
-      discardAction()
+      leaveAction()
     }
     window.addEventListener("keydown", cancel)
     return () => window.removeEventListener("keydown", cancel)
@@ -32,7 +50,7 @@ export function useCancelAction(seed: NewSessionStart) {
 
 export function CancelAction() {
   return (
-    <Button className={`ml-auto ${FORM_HEIGHT}`} onClick={discardAction}>
+    <Button className={`ml-auto ${FORM_HEIGHT}`} onClick={cancelAction}>
       {t("dialog.cancel")}
     </Button>
   )
@@ -73,7 +91,7 @@ export function SessionAction({
           </span>
         </div>
         {seed.retryOf && (
-          <Button variant="link" className="ml-auto" onClick={discardAction}>
+          <Button variant="link" className="ml-auto" onClick={cancelAction}>
             {t("dialog.cancel")}
           </Button>
         )}

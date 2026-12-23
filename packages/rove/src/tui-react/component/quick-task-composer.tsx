@@ -13,6 +13,7 @@ import { isBlankText, stripNewlines } from "../../tui/component/new-task-dialog/
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"
 import { useBindings } from "../lib/keymap"
+import { useFormDraft } from "../lib/use-form-draft"
 import { usePromptPaste } from "../lib/use-prompt-paste"
 import { type DialogContext, showDialog } from "../ui/dialog"
 import { ChipButton, ChipRow, DialogField, DialogSection } from "../ui/dialog-parts"
@@ -24,6 +25,7 @@ import { SessionEngines } from "./session-engines"
 export interface QuickTaskComposerOptions {
   readonly fork?: { source: string; signal: AbortSignal }
   readonly intent?: string
+  readonly draftKey: string
   readonly repoLabel: string
   readonly engines: readonly VendorId[]
   readonly defaultVendor: VendorId
@@ -40,6 +42,7 @@ export interface QuickTaskResult {
   readonly modelEffort?: string
   readonly model?: string
   readonly extraRepos?: readonly string[]
+  readonly sent?: () => void
 }
 
 const ATTEMPT_CHOICES: readonly string[] = ["1", "2", "3", "4", "5"]
@@ -60,7 +63,8 @@ function QuickTaskComposerView(
   const editor = useRef<TextareaRenderable | null>(null)
   const [attempts, setAttempts] = useState(1)
   const [vendor, setVendor] = useState<VendorId>(props.defaultVendor)
-  const [baseRef, setBaseRef] = useState(props.defaultBaseRef)
+  const form = useFormDraft(props.draftKey, { prompt: "", baseRef: props.defaultBaseRef })
+  const { baseRef } = form.now
   const [attachments, setAttachments] = useState<readonly string[]>([])
 
   usePromptPaste(true, (text, event) => {
@@ -109,6 +113,7 @@ function QuickTaskComposerView(
       baseRef: baseRef.trim() || props.defaultBaseRef,
       attachments,
       attempts,
+      sent: form.sent(),
     })
   }
 
@@ -139,6 +144,8 @@ function QuickTaskComposerView(
           : props.intent
       }
       editor={editor}
+      initialPrompt={form.opened.prompt}
+      onEdit={(prompt) => form.patch({ prompt })}
       editing={field === "prompt"}
       edit={() => setField("prompt")}
       action={props.fork ? t("quickTask.fork") : t("newTask.button.create")}
@@ -203,7 +210,7 @@ function QuickTaskComposerView(
               value={baseRef}
               placeholder={props.defaultBaseRef}
               focused={true}
-              onInput={(v: string) => setBaseRef(stripNewlines(v))}
+              onInput={(v: string) => form.patch({ baseRef: stripNewlines(v) })}
               onSubmit={() => commit()}
               onMouseUp={() => setField("branch")}
             />

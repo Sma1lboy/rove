@@ -19,7 +19,7 @@ describe("a legend on a touch screen", () => {
   })
 
   test("a legend made only of keys says nothing", () => {
-    expect(touchHint("ctrl+s save · enter/ctrl+enter save & start · tab fields · esc cancel")).toBe("")
+    expect(touchHint("ctrl+s save · enter/ctrl+enter save & start · tab fields · esc keep draft")).toBe("")
     expect(touchHint("↑↓/tab 移动 · enter 按下 · esc 返回")).toBe("")
     expect(touchHint("· q to close")).toBe("")
   })

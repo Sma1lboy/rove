@@ -14,6 +14,7 @@ import type { AppModel } from "../model.ts"
 import { launchPanel } from "../panels/panel-state.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
+import { cancelForm, patchDraft, useFormDraft } from "../terminal/composer/form-draft.ts"
 import { closeDialog, dialog, page, toast } from "../ui.ts"
 import {
   BOT_AVATAR_ROW,
@@ -81,19 +82,29 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
     return roleStart(first.role, taken, first.look)
   })
   const [start, setStart] = useState<Start | null>(typeof first === "object" ? "own" : (first ?? null))
-  const [name, setName] = useState(seed?.name ?? "")
-  const [purpose, setPurpose] = useState(seed?.purpose ?? "")
   const [looks, setLooks] = useState(false)
   const { engine, label: engineLabel, picker } = useNewBotEngine(model)
   const narrow = useNarrow()
   const worn = bots.map((task) => faces[task.id]?.look)
-  const [look, setLook] = useState<BotLook>(() => seed?.look ?? freeLook(worn))
-  const [drafted, setDrafted] = useState({ name, look })
-  const [checkins, setCheckins] = useState(true)
-  const [asks, setAsks] = useState(false)
+  const [slot, setSlot] = useState(() => (typeof first === "object" ? first.role.id : (first ?? "")))
+  const [drafted, setDrafted] = useState(() => ({
+    name: seed?.name ?? "",
+    purpose: seed?.purpose ?? "",
+    look: seed?.look ?? freeLook(worn),
+    checkins: true,
+    asks: false,
+  }))
+  const draftKey = `form/new-bot/${slot}`
+  const form = useFormDraft(draftKey, drafted)
+  const { name, purpose, look, checkins, asks } = form.now
+  const setName = (name: string) => form.patch({ name })
+  const setPurpose = (purpose: string) => form.patch({ purpose })
+  const setLook = (look: BotLook) => form.patch({ look })
+  const setCheckins = (checkins: boolean) => form.patch({ checkins })
+  const setAsks = (asks: boolean) => form.patch({ asks })
   const { roles, unread } = useRoles(model)
   const [mine, setMine] = useState<BotRole | null>(typeof first === "object" ? first.role : null)
-  const [given, setGiven] = useState(seed?.purpose.trim() ?? "")
+  const given = drafted.purpose.trim()
   const [allRoles, setAllRoles] = useState(false)
   const roleLook = roleLooks(roles.length, worn)
   const pickRole = (role: BotRole) => {
@@ -102,14 +113,9 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
       bots.map((task) => task.label),
       roleLook[roles.indexOf(role)] ?? freeLook(worn),
     )
-    setName(draft.name)
-    setPurpose(draft.purpose)
-    setGiven(draft.purpose.trim())
-    setLook(draft.look)
-    setDrafted({ name: draft.name, look: draft.look })
+    setDrafted({ ...drafted, name: draft.name, purpose: draft.purpose, look: draft.look })
+    setSlot(role.id)
     setLooks(false)
-    setCheckins(true)
-    setAsks(false)
     setMine(role)
     setStart("own")
   }
@@ -121,15 +127,9 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
       next,
       bots.map((task) => task.label),
     )
-    setName(draft.name)
-    setPurpose(draft.purpose)
-    setGiven(draft.purpose.trim())
-    const drawn = draft.look ?? freeLook(worn)
-    setLook(drawn)
-    setDrafted({ name: draft.name, look: drawn })
+    setDrafted({ ...drafted, name: draft.name, purpose: draft.purpose, look: draft.look ?? freeLook(worn) })
+    setSlot(next)
     setLooks(false)
-    setCheckins(true)
-    setAsks(false)
     setMine(null)
     setStart(next)
   }
@@ -150,6 +150,7 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
       const { taskId } = reply
       if (!(start === "rove" && hiddenRove) && "checkins" in reply && reply.checkins !== (args.checkins !== false))
         toast(t("bots.checkinsUnsure"))
+      form.clear()
       void loadBotFace(model, taskId)
       if (back) {
         made.current = taskId
@@ -296,7 +297,9 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
         void keepRole(model, mine ? { id: mine.id, name: mine.name, purpose } : { name, purpose }).then(
           (role) => {
             setMine(role)
-            setGiven(role.purpose)
+            const next = { ...drafted, purpose: role.purpose }
+            patchDraft(draftKey, next, { purpose: role.purpose })
+            setDrafted(next)
           },
           (err) => toast(err instanceof Error ? err.message : String(err)),
         )
@@ -324,7 +327,6 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
       <NewBotScreen
         title={title}
         step="form"
-        dirty={name !== drafted.name || purpose.trim() !== given || look !== drafted.look || !checkins || asks}
         back={{ kind: "back", label: t("bots.setupBack"), onClick: () => setStart(null) }}
         onClose={closeDialog}
         onSubmit={send}
@@ -362,7 +364,7 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
       </NewBotScreen>
     )
   return (
-    <DialogShell title={title}>
+    <DialogShell title={title} keeps>
       <form
         className={`${DIALOG_BODY} ${BOT_DIALOG} ${BOT_STEP}`}
         onSubmit={(e) => {
@@ -427,7 +429,11 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
         )}
         <BotDefaults {...defaults} />
         <ErrorLine className="flex-none">{errorText}</ErrorLine>
-        <DialogActions busy={busy || !ready} submitLabel={t(rove ? "bots.use" : "bots.create")} />
+        <DialogActions
+          busy={busy || !ready}
+          submitLabel={t(rove ? "bots.use" : "bots.create")}
+          onCancel={() => cancelForm(draftKey)}
+        />
       </form>
     </DialogShell>
   )

@@ -17,7 +17,7 @@ import { SessionEngines } from "./session-engines"
 interface Options {
   source: string
   draft?: HandoffDraft
-  onDraft?: (value: HandoffDraft) => void
+  onDraft?: (value: HandoffDraft, edited?: boolean) => void
   leave?: () => void
   defaultVendor: VendorId
   availableVendors: readonly VendorId[]
@@ -122,7 +122,7 @@ export function ContinueEngineDialogView(
       message={message()}
       editor={editor}
       initialPrompt={handoff ? result.prompt : undefined}
-      onEdit={(prompt) => onDraft?.({ vendor: pick, prompt })}
+      onEdit={(prompt) => onDraft?.({ vendor: pick, prompt }, true)}
       leave={handoff ? props.leave : undefined}
       editing={editing}
       edit={() => setEditing(true)}
@@ -146,8 +146,9 @@ async function show(
   },
 ) {
   let current = opts.draft
-  let left = false
-  const onDraft = (value: HandoffDraft) => {
+  let typed = current !== undefined
+  const onDraft = (value: HandoffDraft, edited = false) => {
+    if (edited && value.prompt !== current?.prompt) typed = true
     current = value
   }
   const result = await showDialog<Choice>(
@@ -159,7 +160,10 @@ async function show(
             {...opts}
             availableVendors={ids}
             onDraft={onDraft}
-            leave={() => dialog.clear()}
+            leave={() => {
+              typed = true
+              dialog.clear()
+            }}
             onSubmit={resolve}
             onCancel={() => resolve(undefined)}
           />
@@ -169,11 +173,11 @@ async function show(
     {
       signal: opts.signal,
       onLeave: () => {
-        left = true
+        typed = true
       },
     },
   )
-  opts.save(left ? current : undefined)
+  opts.save(!result && typed && current?.prompt.trim() ? current : undefined)
   return result
 }
 export const ContinueEngineDialog = { show }

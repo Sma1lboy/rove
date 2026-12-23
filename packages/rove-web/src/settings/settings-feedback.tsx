@@ -9,6 +9,7 @@ import { useState } from "react"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { reportProblem } from "../shell/report-problem.ts"
+import { useFormDraft } from "../terminal/composer/form-draft.ts"
 import { toast } from "../ui.ts"
 import { FEEDBACK_BAR, FEEDBACK_FOOTNOTE } from "../ui/pages/settings.ts"
 
@@ -31,8 +32,8 @@ export function issueTitle(text: string): string {
 }
 
 export function FeedbackSection({ model }: { model: AppModel }) {
-  const [kind, setKind] = useState<Kind>("bug")
-  const [text, setText] = useState("")
+  const { now, patch, clear } = useFormDraft("form/feedback", { kind: "bug" as Kind, text: "" })
+  const { kind, text } = now
   const grow = useGrow(text)
   const [busy, setBusy] = useState(false)
   const [reply, setReply] = useState<Reply | null>(null)
@@ -47,7 +48,7 @@ export function FeedbackSection({ model }: { model: AppModel }) {
         setBusy(true)
         setReportFailed(false)
         reportProblem(model, empty ? undefined : { text: text.trim(), kind })
-          .catch(() => setReportFailed(true))
+          .then(clear, () => setReportFailed(true))
           .finally(() => setBusy(false))
       }}
     >
@@ -58,7 +59,7 @@ export function FeedbackSection({ model }: { model: AppModel }) {
         aria-label={t("settings.feedback.prompt")}
         placeholder={t("settings.feedback.prompt")}
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => patch({ text: e.target.value })}
       />
       {(reply || reportFailed) && (
         <p className={`m-0 ${SETTINGS_NOTE} break-words`}>
@@ -79,7 +80,7 @@ export function FeedbackSection({ model }: { model: AppModel }) {
           label={t("settings.feedback.kindLabel")}
           value={kind}
           picks={(Object.keys(KIND_LABEL) as Kind[]).map((k) => ({ value: k, label: t(KIND_LABEL[k]) }))}
-          onPick={setKind}
+          onPick={(next) => patch({ kind: next })}
         />
         <div className={ACTIONS}>
           <Button
@@ -93,7 +94,7 @@ export function FeedbackSection({ model }: { model: AppModel }) {
                 .request<Reply>("feedback.send", { title: issueTitle(text), body: text.trim(), kind })
                 .then((r) => {
                   setReply(r)
-                  if (r.filed) setText("")
+                  if (r.filed) clear()
                 })
                 .catch((err) => toast(errorText(err), "error"))
                 .finally(() => setBusy(false))

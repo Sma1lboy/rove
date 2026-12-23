@@ -6,6 +6,7 @@ import { type SkyScene, nextSky } from "./celestial/visits.ts"
 import type { DiffScope } from "./panels/panel-model.ts"
 import { SECTION_GROUPS, type SettingsSection } from "./settings/settings-sections.ts"
 import { createStore } from "./store.ts"
+import { getDraft, setDraft } from "./terminal/composer/term-drafts.ts"
 
 export type { MenuKeyHit, MenuState } from "@sma1lboy/rove-ui/menu-items.ts"
 export { menuKeyHit } from "@sma1lboy/rove-ui/menu-items.ts"
@@ -66,6 +67,7 @@ export interface Toast {
 }
 
 export interface ToastAction {
+  readonly of?: string
   readonly outlivesTask?: true
   readonly label: string
   readonly run: () => void
@@ -209,23 +211,48 @@ export function temporarySession(start: NewSessionStart | null) {
   return !!(start && (start.loadingRetry || sourceId(start)))
 }
 
-export const actionDrafts = createStore<readonly NewSessionStart[]>([])
+const ACTIONS_KEY = "rove.web.actions"
+
+function loadActions(): readonly NewSessionStart[] {
+  try {
+    const raw: unknown = JSON.parse(sessionStorage.getItem(ACTIONS_KEY) ?? "[]")
+    return Array.isArray(raw) ? raw.filter((seed) => seed && typeof seed === "object" && sourceId(seed)) : []
+  } catch {
+    return []
+  }
+}
+
+export const actionDrafts = createStore<readonly NewSessionStart[]>(loadActions())
+actionDrafts.subscribe(() => {
+  try {
+    sessionStorage.setItem(ACTIONS_KEY, JSON.stringify(actionDrafts.get()))
+  } catch {}
+})
 
 export function actionKey(seed: NewSessionStart) {
   return JSON.stringify([seed.handoff?.taskId, seed.handoff?.tabId, seed.forkOf, seed.runAgain, seed.retryOf?.id])
 }
+
+export const actionDraftKey = (seed: NewSessionStart): string => `form/action/${actionKey(seed)}`
 
 export function finishAction(seed: NewSessionStart) {
   const active = newSession.get() === seed
   if (active) newSession.set(null)
   const all = actionDrafts.get()
   if (all.includes(seed)) actionDrafts.set(all.filter((s) => s !== seed))
+  setDraft(actionDraftKey(seed), "")
   return active
 }
 
 export function discardAction() {
   const seed = newSession.get()
   if (seed) finishAction(seed)
+}
+
+export function leaveAction() {
+  const seed = newSession.get()
+  if (seed && getDraft(actionDraftKey(seed)) !== "") newSession.set(null)
+  else discardAction()
 }
 
 export function dismissSessionAction() {
@@ -353,7 +380,8 @@ export function toast(text: string, tone: ToastTone = "info", action?: ToastActi
         item.text === text &&
         item.tone === tone &&
         item.action?.taskId === action?.taskId &&
-        item.action?.tabId === action?.tabId,
+        item.action?.tabId === action?.tabId &&
+        item.action?.of === action?.of,
     )
   if (duplicate) return
   const id = nextToast++

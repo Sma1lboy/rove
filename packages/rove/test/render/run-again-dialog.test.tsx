@@ -10,6 +10,7 @@ function mount(prompt: string = BRIEF): Promise<RenderHandle> & { picked: boolea
   const picked: boolean[] = []
   const p = renderComponent(
     <RunAgainDialogView
+      draftKey={crypto.randomUUID()}
       taskTitle="seed the brief"
       target="demo · main · Claude"
       prompt={prompt}
@@ -37,6 +38,7 @@ describe("RunAgainDialogView", () => {
     const sent: string[] = []
     const { frame, mockInput } = await renderComponent(
       <RunAgainDialogView
+        draftKey={crypto.randomUUID()}
         taskTitle="original"
         prompt={BRIEF}
         target="demo · main · Claude"

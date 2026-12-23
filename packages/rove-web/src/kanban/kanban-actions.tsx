@@ -105,6 +105,7 @@ export function useKanbanActions(args: {
     dialog.set(
       <IssueDrawer
         model={model}
+        repo={board.repoRoot}
         issue={issue}
         mode="detail"
         engines={engines}
@@ -127,6 +128,7 @@ export function useKanbanActions(args: {
     dialog.set(
       <IssueDrawer
         model={model}
+        repo={repo}
         issue={blank}
         mode="create"
         engines={engines}

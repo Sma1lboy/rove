@@ -13,6 +13,7 @@ import {
   unsentComments,
 } from "@sma1lboy/rove-core/worktree/diff-comments.ts"
 import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react"
+import { getDraft, loadDrafts, setDraft } from "../../state/drafts"
 import { mixInk } from "../../tui/lib/breathe"
 import { followScrollTop } from "../../tui/panes/filetree/pane-core"
 import { RenameTaskDialog } from "../component/rename-task-dialog"
@@ -157,13 +158,17 @@ export function useDiffReview(args: {
     if (!review || !range) return
     const location =
       range.startLine != null ? `${args.relPath}:${range.startLine}-${range.line}` : `${args.relPath}:${range.line}`
-    const body = await RenameTaskDialog.show(dialog, "", {
+    const key = `review-note/${args.worktree}/${location}`
+    loadDrafts()
+    const body = await RenameTaskDialog.show(dialog, getDraft(key), {
+      onType: (text) => setDraft(key, text),
       dialogTitle: t("ops.preview.review.noteDialogTitle", { location }),
       fieldLabel: t("ops.preview.review.noteFieldLabel"),
       submitLabel: t("ops.preview.review.noteSubmitLabel"),
       placeholder: t("ops.preview.review.notePlaceholder"),
     })
     if (!body) return
+    setDraft(key, "")
     review.add({ filePath: args.relPath, line: range.line, startLine: range.startLine, body })
     setAnchor(null)
   }

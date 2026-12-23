@@ -56,7 +56,7 @@ export const en = {
     doneNote: "Done stories have nothing left to start — set the status back to reopen one · esc save & close",
     startedBackground: "Started in background: {title}",
     newStory: "NEW STORY",
-    createLegend: "ctrl+s save · enter/ctrl+enter save & start · tab fields · esc cancel",
+    createLegend: "ctrl+s save · enter/ctrl+enter save & start · tab fields · esc keep draft",
   },
   confirmDelete: {
     title: "Delete story #{id}?",
@@ -127,7 +127,7 @@ export const zh: typeof en = {
     doneNote: "已完成的 story 无需启动——改回状态即可重新打开 · esc 保存关闭",
     startedBackground: "已在后台启动：{title}",
     newStory: "新建 STORY",
-    createLegend: "ctrl+s 仅保存 · enter/ctrl+enter 保存并启动 · tab 切字段 · esc 取消",
+    createLegend: "ctrl+s 仅保存 · enter/ctrl+enter 保存并启动 · tab 切字段 · esc 暂存",
   },
   confirmDelete: {
     title: "删除 story #{id}？",
