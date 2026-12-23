@@ -1,0 +1,210 @@
+import { join } from "node:path"
+import { type Page, chromium } from "@playwright/test"
+import { openWebSite } from "./web-site.ts"
+
+interface Held {
+  richDoc: { change(edit: (text: string) => string): void; text(): string }
+}
+
+const site = await openWebSite()
+const shots = process.env.ROVE_RICH_EDITOR_SHOTS
+const failures: string[] = []
+const TEXT = "[data-rich-editor] .ProseMirror"
+const ROWS = 7000
+const SLOWEST_MIDDLE_MS = 80
+const words = (i: number) =>
+  `row ${i} with **bold**, \`code\` and 一些中文 in one line${i % 9 ? "" : ", long enough to wrap on a phone".repeat(3)}.`
+const rows = (make: (i: number) => string) => Array.from({ length: ROWS }, (_, i) => make(i)).join("")
+const heading = (i: number) => (i % 500 === 250 ? `## Part ${i}\n\n` : "")
+const kinds: Record<string, string> = {
+  bullets: `# Long\n\n${rows((i) => `- ${words(i)}\n`)}\n## The end\n\nlast words\n`,
+  numbers: `# Long\n\n${rows((i) => `${i + 1}. ${words(i)}\n`)}\n## The end\n\nlast words\n`,
+  paragraphs: `# Long\n\n${rows((i) => `${heading(i)}${words(i)}\n\n`)}## The end\n\nlast words\n`,
+}
+
+const text = (page: Page) => page.evaluate(() => (window as unknown as Held).richDoc.text())
+const change = (page: Page, from: string, to: string) =>
+  page.evaluate(
+    ([from, to]) =>
+      (window as unknown as Held).richDoc.change((all) => all.replace(from as string, () => to as string)),
+    [from, to],
+  )
+const frames = (page: Page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))))
+
+const seen = (page: Page) =>
+  page.evaluate((root) => {
+    const dom = document.querySelector(root) as HTMLElement
+    const box = (dom.parentElement as HTMLElement).getBoundingClientRect()
+    const found: { row: number; top: number; bottom: number; mark: string }[] = []
+    for (const el of dom.querySelectorAll(":scope > p, :scope > ul > li, :scope > ol > li")) {
+      const at = el.getBoundingClientRect()
+      const row = /^row (\d+) /.exec(el.textContent ?? "")
+      if (row && at.height > 0 && at.bottom > box.top && at.top < box.bottom)
+        found.push({ row: Number(row[1]), top: at.top, bottom: at.bottom, mark: "" })
+    }
+    return {
+      rows: found,
+      top: box.top,
+      bottom: box.bottom,
+      drawn: [...dom.querySelectorAll("p")].filter((p) => p.getClientRects().length > 0).length,
+    }
+  }, TEXT)
+
+async function filled(page: Page, at: string, check: Check): Promise<void> {
+  const { rows, top, bottom } = await seen(page)
+  const gap = rows.some(
+    (one, i) => i > 0 && (one.row !== (rows[i - 1]?.row ?? 0) + 1 || one.top - (rows[i - 1]?.bottom ?? 0) > 60),
+  )
+  check(
+    rows.length > 3 && !gap && (rows[0]?.top ?? top) - top < 80 && bottom - (rows[rows.length - 1]?.bottom ?? 0) < 80,
+    `${at}: blank space where rows belong, rows ${rows[0]?.row} to ${rows[rows.length - 1]?.row}`,
+  )
+}
+
+type Check = (ok: boolean, what: string) => void
+
+async function walk(kind: string, phone: boolean): Promise<void> {
+  const check: Check = (ok, what) => void (ok || failures.push(`${kind} ${phone ? "phone" : "desktop"}: ${what}`))
+  const context = await browser.newContext({
+    viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 900 },
+    hasTouch: phone,
+  })
+  context.setDefaultTimeout(10_000)
+  const page = await context.newPage()
+  page.on("pageerror", (err) => check(false, `page error: ${err.message}`))
+  await page.goto(`${site.origin}/gallery.html`)
+  await page.locator(TEXT).waitFor({ timeout: 60_000 })
+  const opening = Date.now()
+  await page.evaluate((text) => (window as unknown as Held).richDoc.change(() => text), kinds[kind] as string)
+  await page.waitForFunction((root) => document.querySelector(root)?.textContent?.includes("last words"), TEXT, {
+    timeout: 60_000,
+  })
+  await frames(page)
+  const opened = Date.now() - opening
+  check((await seen(page)).drawn < 500, `${(await seen(page)).drawn} blocks are laid out at once`)
+
+  await page.getByRole("button", { name: "Markdown", exact: true }).click()
+  await page.getByRole("button", { name: "Formatted" }).click()
+  await page.locator(TEXT).getByText("row 5 with").waitFor()
+  await frames(page)
+  check((await seen(page)).drawn < 500, `${(await seen(page)).drawn} blocks are laid out when a long file opens`)
+
+  await page.locator(TEXT).getByText("row 5 with").click()
+  await page.keyboard.press("End")
+  const keys: number[] = []
+  for (let i = 0; i < 20; i++) {
+    const from = performance.now()
+    await page.keyboard.press("x")
+    await frames(page)
+    keys.push(performance.now() - from)
+    if (i % 5 === 4) await page.waitForTimeout(250)
+  }
+  keys.sort((a, b) => a - b)
+  console.log(
+    `  ${kind} ${phone ? "phone" : "desktop"}: opened in ${opened} ms, a key takes ${Math.round(keys[10] as number)} ms (slowest ${Math.round(keys[19] as number)})`,
+  )
+  check((keys[10] as number) < SLOWEST_MIDDLE_MS, `a key takes ${Math.round(keys[10] as number)} ms`)
+
+  const scroll = (by: number) =>
+    page.evaluate(
+      ([root, by]) =>
+        void ((document.querySelector(root as string) as HTMLElement).parentElement as HTMLElement).scrollBy(
+          0,
+          by as number,
+        ),
+      [TEXT, by] as const,
+    )
+  for (const by of [...Array(12).fill(700), ...Array(8).fill(-900), 30_000, 500, -2_000, 60_000, -45_000]) {
+    const before = await seen(page)
+    await scroll(by)
+    await frames(page)
+    const after = await seen(page)
+    const same = before.rows.find((one) => after.rows.some((two) => two.row === one.row))
+    const moved = same && (after.rows.find((two) => two.row === same.row)?.top ?? 0) - same.top
+    if (moved !== undefined) check(Math.abs(moved + by) < 3, `scrolling ${by}px moved the text ${moved}px`)
+    await filled(page, `after scrolling ${by}`, check)
+  }
+
+  const held = await seen(page)
+  const middle = held.rows[2]
+  await change(page, "# Long\n\n", `# Long\n\n${"An agent wrote this.\n\n".repeat(30)}`)
+  await change(page, "row 9 with", "row 9 changed with")
+  await page.waitForFunction((root) => document.querySelector(root)?.textContent?.includes("row 9 changed with"), TEXT)
+  await frames(page)
+  const now = (await seen(page)).rows.find((one) => one.row === middle?.row)
+  check(
+    !!now && Math.abs(now.top - (middle?.top ?? 0)) < 3,
+    `a change above moved the text by ${now ? now.top - (middle?.top ?? 0) : "a whole screen"}px`,
+  )
+  await filled(page, "after a change above", check)
+  if (shots) await page.screenshot({ path: join(shots, `long-${kind}-${phone ? "phone" : "desktop"}.png`) })
+
+  if (kind === "numbers") {
+    const numbers = await page.evaluate((root) => {
+      const css = [...document.adoptedStyleSheets].flatMap((sheet) => [...sheet.cssRules]).map((rule) => rule.cssText)
+      return css
+        .filter((rule) => rule.includes("counter-set") && rule.includes(":nth-child("))
+        .map((rule) => [Number(/:nth-child\((\d+)\) \{/.exec(rule)?.[1]), Number(/list-item (\d+)/.exec(rule)?.[1])])
+    }, TEXT)
+    check(
+      numbers.length > 0 && numbers.every(([item, shown]) => item === shown),
+      `numbers are off: ${JSON.stringify(numbers)}`,
+    )
+  }
+
+  await page.keyboard.type("y")
+  check(
+    await until(async () => (await text(page)).includes(`${"x".repeat(20)}y`)),
+    "typing after scrolling away went somewhere else",
+  )
+  await frames(page)
+  await filled(page, "back at the cursor", check)
+
+  await page.getByRole("button", { name: "Outline" }).click()
+  await page.getByRole("button", { name: "The end" }).click()
+  await page.waitForTimeout(200)
+  check(await page.locator(TEXT).getByText("last words").isVisible(), "the outline did not reach the last heading")
+  await page.keyboard.press("ControlOrMeta+f")
+  await page.locator("[data-rich-find] input").fill("row 4321 ")
+  await page.waitForTimeout(200)
+  check(
+    (await seen(page)).rows.some((one) => one.row === 4321),
+    "search did not show its match",
+  )
+  await filled(page, "at a match", check)
+  await page.keyboard.press("Escape")
+  await page.keyboard.press("ArrowRight")
+  await page.keyboard.type("found ")
+  check(await until(async () => (await text(page)).includes("row 4321 found with")), "typing at a match")
+  for (let i = 0; i < 60; i++) await page.keyboard.press("ArrowDown")
+  await page.keyboard.type("down ")
+  check(await until(async () => (await text(page)).includes("down ")), "typing after moving down 60 lines")
+  await filled(page, "after moving down", check)
+  await page.keyboard.press("Enter")
+  await page.keyboard.type("z")
+  await frames(page)
+  await filled(page, "after a new block", check)
+  await context.close()
+}
+
+const until = async (done: () => Promise<boolean>): Promise<boolean> => {
+  for (let i = 0; i < 40; i++) {
+    if (await done()) return true
+    await new Promise((r) => setTimeout(r, 100))
+  }
+  return false
+}
+
+const browser = await chromium.launch()
+for (const kind of Object.keys(kinds).filter((kind) => !process.argv[2] || kind === process.argv[2]))
+  for (const phone of [false, true])
+    await walk(kind, phone).catch((err) =>
+      failures.push(`${kind} ${phone ? "phone" : "desktop"}: ${String(err).split("\n").slice(0, 3).join(" ")}`),
+    )
+await browser.close()
+site.close()
+if (failures.length) {
+  console.error(failures.join("\n"))
+  process.exit(1)
+}
+console.log("long documents: every step passed")

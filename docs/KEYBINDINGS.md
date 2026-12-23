@@ -101,6 +101,19 @@ Enter opens the focused menu. ↑ and ↓ move through choices. Enter selects a 
 
 While you edit a [project document](WEB-DOCS.md), `ctrl+s` (`cmd+s` on macOS) saves at once, `ctrl+f` (`cmd+f`) opens find and replace, `esc` closes it, and `tab` and `shift+tab` indent. To leave the editor with the keyboard, press `esc` and then `tab`.
 
+In formatted editing (PROPOSED), `/` at the start of a line or after a space opens the insert menu: `↑` and `↓` move, `enter` or `tab` inserts, `esc` closes it. These work on the text you are in (use `cmd` for `ctrl` on macOS):
+
+| Key | What it does |
+|---|---|
+| `ctrl+b` / `ctrl+i` / `ctrl+shift+s` / `ctrl+e` | Bold / italic / strikethrough / inline code |
+| `ctrl+alt+1` … `ctrl+alt+6`, `ctrl+alt+0` | Heading 1 to 6, plain text |
+| `ctrl+shift+8` / `ctrl+shift+7` / `ctrl+shift+b` / `ctrl+alt+c` | Bulleted list / numbered list / quote / code block |
+| `ctrl+z` / `ctrl+shift+z` | Undo / redo |
+| `tab` / `shift+tab` | Indent or outdent a list item, or move between table cells |
+| `enter` in a table | The cell below, adding a row at the end |
+| `ctrl+enter` | Leave a code block |
+| `ctrl`+click on a link | Open it |
+
 ## Web tab lists, pickers and controls (PROPOSED)
 
 In rove-web, a row of tabs (Connectors, Sessions, Bots, Mods…) is one `tab` stop: `←` and `→` move to the previous or next tab and show it, wrapping at the ends, and `home` and `end` jump to the first and last. In a picker (engine, model, folder, branch), typing a letter jumps to the next choice that starts with it, `↑` and `↓` wrap from the last choice to the first, `home`, `end`, `pgup` and `pgdn` move further, and `space` picks like `enter`. Where you can pick several, each key press picks or clears one choice: `shift` with an arrow and `ctrl+a` (`cmd+a` on macOS) do nothing, so one press never runs more than one action. In a picker with a search field, the arrows move through the rows while typing stays in the field. The digit keys, `enter`, `esc` and `←` back out of a sub-list keep working as before.

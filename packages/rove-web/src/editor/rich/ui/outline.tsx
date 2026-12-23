@@ -1,0 +1,67 @@
+import { Button, buttonClass } from "@sma1lboy/rove-ui/button.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { CLIP, EMPTY_NOTE, MENU, rowClass } from "@sma1lboy/rove-ui/popover-recipes.ts"
+import { Popover } from "@sma1lboy/rove-ui/popover.tsx"
+import type { Editor } from "@tiptap/core"
+import { t } from "../../../i18n/index.ts"
+import { scrollToPos } from "../plugins/offscreen.ts"
+
+interface Heading {
+  readonly pos: number
+  readonly level: number
+  readonly text: string
+}
+
+function headings(editor: Editor): Heading[] {
+  const out: Heading[] = []
+  editor.state.doc.descendants((node, pos) => {
+    if (node.type.name === "heading" && node.textContent.trim())
+      out.push({ pos, level: node.attrs.level, text: node.textContent })
+    return !node.isTextblock
+  })
+  return out
+}
+
+function go(editor: Editor, { pos }: Heading): void {
+  if (editor.isEditable) editor.commands.setTextSelection(pos + 1)
+  scrollToPos(editor.view, pos + 1, "start")
+}
+
+export function Outline({ editor, className }: { editor: Editor; className: string }) {
+  return (
+    <Popover
+      label={<Icon name="list-tree" />}
+      title={t("rich.outline")}
+      align="end"
+      className={className || buttonClass()}
+      button={{ "aria-label": t("rich.outline") }}
+    >
+      {(close) => {
+        const rows = headings(editor)
+        const top = Math.min(...rows.map((row) => row.level))
+        const { from } = editor.state.selection
+        const here = rows.filter((row) => row.pos < from).length - 1
+        return (
+          <nav className={MENU} aria-label={t("rich.outline")}>
+            {rows.length === 0 && <p className={`${EMPTY_NOTE} text-muted-foreground`}>{t("rich.noHeadings")}</p>}
+            {rows.map((row, i) => (
+              <Button
+                variant="row"
+                key={row.pos}
+                className={`${rowClass({ cursor: i === here })} flex-none hover:bg-accent`}
+                aria-current={i === here}
+                style={{ paddingLeft: 8 + (row.level - top) * 14 }}
+                onClick={() => {
+                  close()
+                  requestAnimationFrame(() => go(editor, row))
+                }}
+              >
+                <span className={CLIP}>{row.text}</span>
+              </Button>
+            ))}
+          </nav>
+        )
+      }}
+    </Popover>
+  )
+}

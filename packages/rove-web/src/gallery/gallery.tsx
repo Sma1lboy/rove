@@ -28,6 +28,7 @@ import { TONE, type Tone } from "../ui/status/tone.ts"
 import { CLAUDE_ICON, CODEX_ICON } from "../wall/icons.ts"
 import { BotTiles } from "./bots.tsx"
 import { ChatTiles } from "./chat.tsx"
+import { Documents } from "./documents.tsx"
 import { IndexList } from "./index-list.tsx"
 import { Lists } from "./lists.tsx"
 import { LiveTiles } from "./live.tsx"
@@ -315,6 +316,7 @@ function States() {
 export const SECTIONS: readonly (readonly [string, ReactNode])[] = [
   ["Controls", <Controls key="controls" />],
   ["Lists and rows", <Lists key="lists" />],
+  ["Documents", <Documents key="documents" />],
   ["Dialogs, menus and sheets", <OverlayTiles key="overlays" />],
   ["Composer", <ComposerTiles key="composer" />],
   ["Phone pieces", <PhoneTiles key="phone" />],
