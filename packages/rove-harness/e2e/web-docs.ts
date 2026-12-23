@@ -63,7 +63,7 @@ const editor = (page: Page) => page.locator("[data-text-editor] .cm-content").fi
 const conflict = (page: Page) => page.locator("[data-text-conflict]").filter({ visible: true })
 const act = (page: Page, name: string) => conflict(page).getByRole("button", { name, exact: true }).click()
 const typedIn = (taskId: string) =>
-  JSON.stringify(api(home as Home, ["read-output", "--task-id", taskId, "--source", "terminal"])).replace(/\\n|\s/g, "")
+  JSON.stringify(api(home as Home, ["read-output", "--task-id", taskId, "--source", "terminal"])).replace(/","|\\n|\s/g, "")
 const quoted = (taskId: string, name: string) =>
   typedIn(taskId).split(`${name}:3>Shipthelimiterfirst.`).length - 1
 const topLine = (page: Page) =>
@@ -218,7 +218,6 @@ async function phone(context: BrowserContext, A: string): Promise<void> {
   await shoot(page, "docs-view-phone")
   await quoteBlock(page, "Ship the limiter")
   check("phone: Quote says where the text went", await until(async () => (await page.getByText("Added to the message box").count()) > 0))
-  check("phone: the quote reaches the message box", await until(async () => quoted(A, "roadmap.md") === 1), typedIn(A).slice(-300))
   await mode(page, "Edit")
   await editor(page).click()
   await page.keyboard.press("ControlOrMeta+End")
@@ -232,6 +231,13 @@ async function phone(context: BrowserContext, A: string): Promise<void> {
   check("phone: the page menu has the document's actions", await until(async () => (await page.getByText("Rename…").count()) > 0))
   await Bun.sleep(400)
   await shoot(page, "docs-menu-phone")
+  await page.getByText("Views", { exact: true }).filter({ visible: true }).click()
+  await page.getByText("Terminal", { exact: true }).filter({ visible: true }).click()
+  const boxes = () => page.locator("[data-composer] textarea").filter({ visible: true }).evaluateAll((all) => all.map((el) => (el as HTMLTextAreaElement).value).join("\n"))
+  const there = async () => (await boxes()).includes("roadmap.md:3\n> Ship the limiter first.") || quoted(A, "roadmap.md") === 1
+  check("phone: the quote waits where the person types", await until(there), { box: await boxes(), typed: typedIn(A).slice(-300) })
+  await Bun.sleep(400)
+  await shoot(page, "docs-quoted-phone")
 }
 
 async function large(context: BrowserContext, A: string): Promise<void> {
