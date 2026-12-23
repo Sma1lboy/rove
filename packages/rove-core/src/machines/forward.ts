@@ -18,7 +18,7 @@ import { findCheckouts, parseRepoRef } from "@sma1lboy/rove-core/machines/repo-r
 import { localDaemonSocketPath, localPtySocketPath, useStdioTransport } from "@sma1lboy/rove-core/machines/ssh-args.ts"
 import { getSavedRepos } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import type { Published, PublishedRepo } from "@sma1lboy/rove-daemon/daemon/contracts/land-contracts.ts"
 import type {
   ApiEnvelope,
@@ -29,7 +29,7 @@ import type {
 import { type MachineLoad, readMachineLoad } from "@sma1lboy/rove-daemon/machine-load.ts"
 import { taskRepos } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { recordSend } from "../client/dispatch-provenance.ts"
-import { invokeThere, requestWhileAlive } from "./ask-machine.ts"
+import { farClient, invokeThere, requestWhileAlive } from "./ask-machine.ts"
 import { withinDeadline } from "./deadline.ts"
 import { discoverMachine, learnedFrom } from "./discover.ts"
 import { failure, machineFailure, offline, thrown } from "./failure.ts"
@@ -95,7 +95,7 @@ export async function machineRequest<T>(
 ): Promise<T> {
   const socketPath = await machineDaemonSocket(entry)
   if (!socketPath) throw thrown(offline(entry))
-  const client = new RoveDaemonClient(socketPath)
+  const client = farClient(socketPath)
   try {
     await client.connect().catch(() => {
       throw thrown(offline(entry))
@@ -110,7 +110,7 @@ export async function machineRequest<T>(
 }
 
 async function answers(socketPath: string): Promise<boolean> {
-  const client = new RoveDaemonClient(socketPath)
+  const client = farClient(socketPath)
   try {
     await client.request("hello", { tasks: false })
     return true
@@ -129,7 +129,7 @@ export async function machineTasks(
   if (knownUnreachable(entry)) return null
   const socketPath = await machineDaemonSocket(entry, signal)
   if (!socketPath || signal?.aborted) return null
-  const client = new RoveDaemonClient(socketPath)
+  const client = farClient(socketPath)
   signal?.addEventListener("abort", () => client.close(), { once: true })
   try {
     const res = await client.request<{ tasks?: SerializedTask[] }>("task.list", fields && { fields })
@@ -162,7 +162,7 @@ export async function machineLoad(entry: MachineEntry, signal?: AbortSignal): Pr
   if (knownUnreachable(entry)) return null
   const socketPath = await machineDaemonSocket(entry, signal)
   if (!socketPath || signal?.aborted) return null
-  const client = new RoveDaemonClient(socketPath)
+  const client = farClient(socketPath)
   signal?.addEventListener("abort", () => client.close(), { once: true })
   try {
     const res = await client.request<{ load?: MachineLoad }>("daemon.status")
@@ -233,7 +233,7 @@ export function repoHosts(params: ApiParams): ((entry: MachineEntry | null) => P
     if (ahead) return false
     const socket = await machineDaemonSocket(entry)
     if (!socket) return false
-    const client = new RoveDaemonClient(socket)
+    const client = farClient(socket)
     try {
       const res = await invokeThere(client, entry.alias, "repo-match", {
         ...(want.origin ? { origin: want.origin } : {}),
@@ -287,7 +287,7 @@ export async function forwardVerb(
   }
   const target = socketPath ?? (await machineDaemonSocket(entry))
   if (!target) return offline(entry)
-  const client = new RoveDaemonClient(target)
+  const client = farClient(target)
   try {
     if (
       await client.connect().then(

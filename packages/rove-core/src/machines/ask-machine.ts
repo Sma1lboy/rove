@@ -1,5 +1,5 @@
 import { hostname } from "node:os"
-import { type RoveDaemonClient, RpcTimeoutError } from "@sma1lboy/rove-daemon/client/index.ts"
+import { RoveDaemonClient, RpcTimeoutError } from "@sma1lboy/rove-daemon/client/index.ts"
 import {
   type ApiEnvelope,
   type ApiParams,
@@ -9,6 +9,9 @@ import {
 import { tooOld } from "./failure.ts"
 
 const STILL_THERE_MS = 15_000
+
+export const farClient = (socketPath: string): RoveDaemonClient =>
+  new RoveDaemonClient(socketPath, hostname() || "a hub")
 
 export async function requestWhileAlive<T>(
   client: Pick<RoveDaemonClient, "request">,

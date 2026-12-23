@@ -68,7 +68,10 @@ export class RoveDaemonClient implements DaemonRpcClient {
   private disposed = false
   private taskListInflight: Promise<unknown> | null = null
 
-  constructor(readonly socketPath: string) {}
+  constructor(
+    readonly socketPath: string,
+    private readonly from?: string,
+  ) {}
 
   connect(): Promise<void> {
     if (this.socket) return Promise.resolve()
@@ -203,7 +206,7 @@ export class RoveDaemonClient implements DaemonRpcClient {
       }
       this.pending.set(id, entry)
     })
-    socket.write(frameToLine({ type: "request", id, name, payload }))
+    socket.write(frameToLine({ type: "request", id, name, payload, ...(this.from ? { from: this.from } : {}) }))
     return promise
   }
 

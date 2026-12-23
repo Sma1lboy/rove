@@ -9,6 +9,7 @@ import { tellDispatcherQuotaWall } from "../../stores/dispatcher-notify.ts"
 import { matchTaskByCwd, resolvePtyOwner } from "../../worktree/cwd-task.ts"
 import { optionalActivityDetail, optionalNumber, optionalString, requireString } from "../handler-validators.ts"
 import type { DaemonHandlerContext, DaemonRequestHandler } from "../handlers.ts"
+import { limitToWorktree } from "../worktree/file-limit.ts"
 import { deliveryDepsOf } from "./handlers-deliveries.ts"
 
 const ENDS_A_WAIT: ReadonlySet<EngineActivityKind> = new Set(["turn-start", "turn-complete"])
@@ -213,6 +214,7 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
     const detail = kind === "turn-failed" ? normalizeLimit(rawDetail) : rawDetail
     const sessionId = optionalString(payload, "sessionId")
     const transcriptPath = optionalString(payload, "transcriptPath")
+    if (transcriptPath) await limitToWorktree(ctx, ctx.orch.getTask(taskId)?.worktreePath ?? "", transcriptPath)
     const vendor = optionalString(payload, "engine")
     if (explicitId && tabId && sessionId && vendor) {
       await syncReportedTabSession(ctx, taskId, tabId, sessionId, vendor)

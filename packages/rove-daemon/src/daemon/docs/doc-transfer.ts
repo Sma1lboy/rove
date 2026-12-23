@@ -35,8 +35,7 @@ function plainText(disk: DiskText | null, path: string): DiskText {
   return disk
 }
 
-export async function readImport(worktree: string, asked: string): Promise<{ text: string; source: DocSource }> {
-  const path = pathFrom(worktree, asked)
+export async function readImport(path: string): Promise<{ text: string; source: DocSource }> {
   const { text } = plainText(readTextAt(path), path)
   const dir = dirname(path)
   const [branch, commit] = await Promise.all([
@@ -54,14 +53,16 @@ export function docText(folder: string, name: string, rev?: string): DiskText {
   return plainText(disk, name)
 }
 
-export function exportPreview(
-  folder: string,
+export function exportPath(
   name: string,
   worktree: string,
   { asked, target }: { asked?: string; target?: DocTarget },
-): DocExportPreview {
-  const usual = target?.inWorktree ? join(worktree, target.inWorktree) : (target?.path ?? join(worktree, name))
-  const path = asked ? pathFrom(worktree, asked) : usual
+): string {
+  if (asked) return pathFrom(worktree, asked)
+  return target?.inWorktree ? join(worktree, target.inWorktree) : (target?.path ?? join(worktree, name))
+}
+
+export function exportPreview(folder: string, name: string, path: string): DocExportPreview {
   const doc = docText(folder, name)
   const there = readTextAt(path)
   if (there) plainText(there, path)

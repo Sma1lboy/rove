@@ -179,7 +179,7 @@ function servePeer(
       const payload = frame.payload && typeof frame.payload === "object" ? frame.payload : {}
       frame = { ...frame, payload: { ...payload, forwarded: true, from } }
     }
-    const request = `${JSON.stringify(frame)}\n`
+    const request = `${JSON.stringify({ ...frame, from })}\n`
     void stream.ready.then(() => stream.sock.destroyed || stream.sock.write(request))
   }
   const exec = (sid: number, raw: unknown): void => {

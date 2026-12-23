@@ -1,5 +1,6 @@
 import type { ReadableState } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
+import { farClient } from "@sma1lboy/rove-core/machines/ask-machine.ts"
 import { type DiscoverFailure, discoverMachine, isTooOld, learnedFrom } from "@sma1lboy/rove-core/machines/discover.ts"
 import { markUnreachable } from "@sma1lboy/rove-core/machines/reachability.ts"
 import {
@@ -17,7 +18,6 @@ import { OFFLINE_RETRY_MAX_MS, type TunnelHandle, startTunnel } from "@sma1lboy/
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { logClient, logClientError } from "@sma1lboy/rove-daemon/client/client-log.ts"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import type { AttentionInboxItem } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import type { ChannelName } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { RowStatusPayload } from "@sma1lboy/rove-daemon/daemon/stores/row-status-store.ts"
@@ -247,7 +247,7 @@ export class MachineHub {
       this.republishTasks()
       return
     }
-    const client = new RoveDaemonClient(tunnel.daemonSocketPath)
+    const client = farClient(tunnel.daemonSocketPath)
     const orchestrator = new RemoteOrchestrator(client, {
       role: "gui",
       channels: PEER_CHANNELS,
