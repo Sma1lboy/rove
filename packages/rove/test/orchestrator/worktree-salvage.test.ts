@@ -63,6 +63,19 @@ test("a force-removed worktree's uncommitted work is recoverable from the salvag
   expect(git(repo, "for-each-ref", "refs/rove/salvage", "--format=%(refname)")).toContain(record?.ref)
 })
 
+test("a new repository without a commit inside the worktree does not cost the rest of the salvage", async () => {
+  const wt = dirtyWorktree("nested")
+  fs.mkdirSync(path.join(wt, "fresh"))
+  fs.writeFileSync(path.join(wt, "fresh", "x.txt"), "x\n")
+  git(path.join(wt, "fresh"), "init", "-q")
+  const salvaged: SalvageRecord[] = []
+
+  await new GitWorktreeManager().remove(wt, { force: true, onSalvage: (record) => record && salvaged.push(record) })
+
+  expect(salvaged[0]?.uncaptured).toEqual(["fresh"])
+  expect(git(repo, "show", `${salvaged[0]?.ref}:never-added.txt`)).toBe("brand new file\n")
+})
+
 test("a bulk ignored tree stays out of the snapshot", async () => {
   const wt = dirtyWorktree("ignored")
   fs.mkdirSync(path.join(wt, "node_modules"))

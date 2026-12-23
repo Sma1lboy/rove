@@ -12,7 +12,7 @@ rove api rewind --task-id ID --to 3     # restore worktree files to checkpoint 3
 
 `rewind` snapshots the current state first (`undo.n`) so you can undo the rewind, leaves your branch and conversation alone, and refuses with `TASK_BUSY` while any engine in that directory is running (`--force` overrides). Child sessions share their owner's checkpoint history (`workspaceTaskId`).
 
-Rove refuses to checkpoint or rewind (`CHECKPOINT_REFUSED`) when the directory isn't the root of its git work tree, when a rebase, `git am`, merge, cherry-pick, revert or bisect is in progress, or when the index has unresolved conflicts. An automatic turn checkpoint is skipped and logged to `daemon.log`.
+Rove refuses to checkpoint or rewind (`CHECKPOINT_REFUSED`) when the directory isn't the root of its git work tree, when a rebase, `git am`, merge, cherry-pick, revert or bisect is in progress, or when the index has unresolved conflicts. A nested repository without a commit is left out of the checkpoint and named in `uncaptured`. An automatic turn checkpoint is skipped and logged to `daemon.log`.
 
 In the web Diff panel, the **This turn** scope shows one turn from these checkpoints: the work since the newest checkpoint while the engine is still editing, otherwise the last turn on its own. A `git pull` or rebase from an earlier turn stays out of it. **Pick a turn…** in the same menu shows any earlier turn. Before the first checkpoint it says there is none yet.
 

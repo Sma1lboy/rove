@@ -229,6 +229,23 @@ test("a nested repository is reported as uncaptured and survives a rewind", asyn
   expect(read("a.txt")).toBe("a0\n")
 })
 
+test("a new repository without a commit is skipped and named, and everything else is still captured", async () => {
+  await mgr().takeCheckpoint(wt, TASK)
+  for (const dir of ["fresh", 'odd "é" (x)/deep']) {
+    put(`${dir}/x.txt`, "x\n")
+    git(path.join(wt, dir), "init", "-q")
+  }
+  put("later.txt", "later\n")
+
+  const taken = await mgr().takeCheckpoint(wt, TASK)
+
+  expect(taken.created && [...taken.uncaptured].sort()).toEqual(["fresh", 'odd "é" (x)/deep'])
+  expect(git(wt, "ls-tree", "--name-only", taken.checkpoint.commit)).toContain("later.txt")
+  await mgr().rewindToCheckpoint(wt, TASK, 1)
+  expect(has("later.txt")).toBe(false)
+  expect(read("fresh/x.txt")).toBe("x\n")
+})
+
 test("a directory below the work tree root is refused, a symlink to the root is not", async () => {
   put("sub/x.txt", "x\n")
   await expect(mgr().takeCheckpoint(path.join(wt, "sub"), TASK)).rejects.toThrow(/^CHECKPOINT_REFUSED:.*not the root/)
