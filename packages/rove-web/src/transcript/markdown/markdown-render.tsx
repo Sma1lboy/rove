@@ -40,13 +40,12 @@ import {
 } from "./markdown-body.tsx"
 
 const Source = createContext("")
-const LINE_SUFFIX = /(?::\d+){1,2}$|#L\d+(?:-L?\d+)?$/
 
 export function linkTarget(url: string): string {
   if (/^(?:https?:|mailto:|rove:\/\/[a-z]+\/)/i.test(url)) return url
   if (!/^\/(?!\/)/.test(url)) return ""
   try {
-    return `rove://file/${encodeURIComponent(decodeURI(url).replace(LINE_SUFFIX, ""))}`
+    return `rove://file/${encodeURIComponent(decodeURI(url))}`
   } catch {
     return ""
   }

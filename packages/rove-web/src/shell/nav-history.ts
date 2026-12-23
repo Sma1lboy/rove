@@ -200,6 +200,7 @@ export function followLinkTo(model: AppModel, to: string): void {
 }
 
 function sameTaskLink(taskId: string, tabId: string | null): void {
+  if (narrowView.get() === "browser") return
   const link = { to: taskId, origin: { taskId, tabId, view: narrowView.get() } }
   linkBack.set(link)
   const off = narrowView.subscribe(() => {

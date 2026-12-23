@@ -82,6 +82,12 @@ The owner's machine only. The owner's live web is the test build: rove-web.sma1l
 
 `bun run build` in `packages/rove-web`, then `bun --filter rove-harness e2e:browser-place` checks that the side panel comes back where it was after a reload: proxied local pages, files and the Files list. It uses a throwaway home, a real `rove --web` and its real local proxy, at 1600 and 390 px and once without a service worker. `ROVE_BROWSER_PLACE_ONLY=desktop|phone|desktop-nosw` runs one of the three; `ROVE_BROWSER_PLACE_SHOTS=<dir>` saves screenshots. Not a `pre-pr` gate, for the same reasons as `e2e:away`.
 
+## Finding files and searching text
+
+`bun run build` in `packages/rove-web`, then `bun --filter rove-harness e2e:files` searches a session's files, opens results at their line, opens files by name, line and absolute path, and searches a folder outside the session, at 1440 and 390 px. It uses a throwaway home and a real `rove --web`. `ROVE_FILES_SHOTS=<dir>` saves screenshots. Not a `pre-pr` gate, for the same reasons as `e2e:away`.
+
+Measured on a checkout of 48,839 files (Apple silicon, load average about 15): the first listing takes 1.2 s; after that, ranking for one keystroke takes 14 to 27 ms at the median and 69 ms at most. A text search with 2 threads shows its first results after 0.38 s and ends after 6.7 s; one that finds nothing takes 1.9 to 7.8 s; a stopped search ends about 2 ms after the signal.
+
 ## Screenshot tour
 
 `bun run tour` from the repo root shoots every page, dialog, menu and Settings section of rove-web, desktop (1440×900) and phone (390, touch), into `.scratch/tour/<time>/` with an `index.html` grid: about 130 shots in two and a half minutes. It builds rove-web itself.

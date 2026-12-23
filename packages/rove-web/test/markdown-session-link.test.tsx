@@ -70,7 +70,7 @@ test("each kind resolves from what the page already holds; an unknown kind or id
   expect(html).toContain("</button> x y</p>")
 })
 
-test("a link to a file on this computer opens it when a session holds it, otherwise shows its name and copies the path", () => {
+test("a link to a file on this computer shows its name and opens that file, whether or not a session holds it", () => {
   const html = render(
     "[本地完整报告](/Users/me/Documents/Codex/report.md) [a.ts](/r/rove-wt/src/a.ts:12) [n](</r/rove-wt/my notes.md>) [gone](/r/rove-wt/no/such.md)",
   )
@@ -78,7 +78,7 @@ test("a link to a file on this computer opens it when a session holds it, otherw
   expect(html).not.toContain("<a")
   expect(html.match(/data-mention="file"/g)?.length).toBe(4)
   expect(html).toContain(">report.md</span>")
-  expect(html).toContain("Click to copy the path")
+  expect(html).toContain(`title="/Users/me/Documents/Codex/report.md"`)
   expect(html).toContain(`title="/r/rove-wt/src/a.ts"`)
   expect(html).toContain(`title="/r/rove-wt/my notes.md"`)
   expect(html).toContain(`title="/r/rove-wt/no/such.md"`)

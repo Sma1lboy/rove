@@ -12,7 +12,7 @@ import { type TurnRef, worktreeTurnDiff, worktreeTurns } from "@sma1lboy/rove-cl
 import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
 import { isRemoteWorkspace } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { resolveBase } from "@sma1lboy/rove-core/worktree/git-status.ts"
-import { loadFileContent, loadPreviewData } from "@sma1lboy/rove-core/worktree/preview-core.ts"
+import { loadFileAt, loadFileContent, loadPreviewData } from "@sma1lboy/rove-core/worktree/preview-core.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { flag } from "./ops/args.ts"
 import { SwrCache } from "./ops/session/swr-cache.ts"
@@ -125,7 +125,8 @@ export function createDiffOps(
     },
 
     async diffFile(taskId, path, scope, ignoreWhitespace, ref, content, turn) {
-      if (isAbsolute(path) || normalize(path).split(/[\\/]/).includes("..")) {
+      const elsewhere = isAbsolute(path) && scope === "working"
+      if ((isAbsolute(path) && !elsewhere) || normalize(path).split(/[\\/]/).includes("..")) {
         throw new BridgeError("BAD_ARGS", "path must be relative to the worktree")
       }
       if (ref !== undefined && scope !== "task")
@@ -143,6 +144,7 @@ export function createDiffOps(
       const task = await getTask(taskId)
       if (!task.worktreePath) throw new BridgeError("NO_WORKTREE", `task ${taskId} has no worktree yet`)
       if (isRemoteWorkspace(task.worktreePath)) return viaVerb()
+      if (elsewhere) return loadFileAt(task.worktreePath, path)
       const wt = task.worktreePath
       const key = `${wt}\0${path}\0${scope}\0${ignoreWhitespace === true ? 1 : 0}\0${ref ?? ""}\0${content === true ? 1 : 0}\0${turn ?? ""}\0${changesStamp(readChanges?.(), wt)}`
       return fileCache.get(key, () =>

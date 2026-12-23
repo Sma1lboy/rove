@@ -80,6 +80,7 @@ export interface Conn {
   readonly who: string
   readonly credential: Credential
   readonly openedAt: number
+  readonly closed: AbortController
   lastOp: string
   enginesProbed: boolean
   nativeBrowser: boolean

@@ -259,7 +259,7 @@ export class VerbArgs {
     return v && v.length > 0 ? v : undefined
   }
 
-  files(from: true | "sent"): string[] {
+  files(from: true | "folder" | "sent"): string[] {
     return this.verb.flags.flatMap((f) => {
       if (f.file !== from && !(from === "sent" && f.file === "sent-or-url")) return []
       const value = this.str(f.name)

@@ -131,6 +131,10 @@ export function openCommandPalette(model: AppModel): void {
   void pages.load().then(() => pages.mod?.openPalette(model))
 }
 
+export function openQuickOpen(model: AppModel, taskId: string): void {
+  void panels.load().then(() => panels.mod?.openQuickOpen(model, taskId))
+}
+
 export function openSettings(model: AppModel, section?: SettingsSection, focus?: string): void {
   dismissSessionAction()
   preloadSettings()
@@ -150,5 +154,6 @@ registerOpenActions({
   openInbox,
   openClaimDialog,
   openCommandPalette,
+  openQuickOpen,
   TranscriptView,
 })

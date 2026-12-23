@@ -360,7 +360,8 @@ describe("diff file path", () => {
     "%p could escape the worktree, so it is refused before git or the filesystem is touched",
     async (path) => {
       const client = { request: () => Promise.reject(new Error("daemon touched")) } as unknown as RoveDaemonClient
-      await expect(createRoveOps(client).diffFile("T1", path, "working")).rejects.toMatchObject({ code: "BAD_ARGS" })
+      const scope = path.startsWith("/") ? "branch" : "working"
+      await expect(createRoveOps(client).diffFile("T1", path, scope)).rejects.toMatchObject({ code: "BAD_ARGS" })
     },
   )
 })

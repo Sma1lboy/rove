@@ -1,6 +1,7 @@
 import { open, realpath } from "node:fs/promises"
-import { extname, resolve, sep } from "node:path"
+import { extname, sep } from "node:path"
 import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
+import { filePath } from "@sma1lboy/rove-core/worktree/folder.ts"
 
 export const FILE_READ_MAX_BYTES = 5 * 1024 * 1024
 
@@ -37,7 +38,7 @@ export interface PreviewFile {
 
 export async function readPreviewFile(worktreePath: string, rel: string): Promise<PreviewFile> {
   if (rel === "" || rel.includes("\0")) throw new ApiError("path is empty or not a path", "BAD_ARGS")
-  const real = await realpath(resolve(worktreePath, rel)).catch(() => {
+  const real = await realpath(filePath(worktreePath, rel)).catch(() => {
     throw new ApiError(`${rel} does not exist`, "NOT_FOUND")
   })
   const root = await realpath(worktreePath).catch(() => worktreePath)

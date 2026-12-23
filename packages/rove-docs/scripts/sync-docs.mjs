@@ -160,6 +160,7 @@ const MODULES = [
               ["WEB-SIDEBAR.md", "rove/web/sidebar"],
               ["WEB-NEW-SESSION.md", "rove/web/new-session"],
               ["WEB-CHAT.md", "rove/web/chat"],
+              ["WEB-FILES.md", "rove/web/files"],
               ["WEB-DOCS.md", "rove/web/docs"],
               ["WEB-DICTATION.md", "rove/web/dictation"],
               ["WEB-PHONE-LAYOUT.md", "rove/web/phone-layout"],

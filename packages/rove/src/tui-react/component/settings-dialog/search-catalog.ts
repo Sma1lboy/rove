@@ -1,5 +1,5 @@
 import { PREFIX_KEY_ID } from "@sma1lboy/rove-client/keys/chord-recorder.ts"
-import { editableBindings } from "@sma1lboy/rove-client/keys/editable-bindings.ts"
+import { terminalBindings } from "@sma1lboy/rove-client/keys/editable-bindings.ts"
 import { APPEARANCE_SETTINGS, type AppearanceSetting } from "@sma1lboy/rove-client/settings/appearance.ts"
 import {
   type ModRowsEntry,
@@ -306,7 +306,7 @@ export function buildTuiSettingsCatalog(
       hint: t("settings.keybindings.hint"),
       keywords: ["prefix", "ctrl+a", "leader", "chord", "keybinding", "shortcut", "快捷键"],
     }),
-    ...editableBindings().map((b) => {
+    ...terminalBindings().map((b) => {
       const prefixKeys = b.prefixKeys ?? []
       return item("keys", keybindingRowId(b.id), tKeys("desc", b.id), {
         groupLabel: tKeys("category", b.category),

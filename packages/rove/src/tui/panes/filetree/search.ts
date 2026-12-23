@@ -25,7 +25,7 @@ export async function grepFileText(worktreePath: string, query: string, signal?:
   if (needle.length === 0) return []
   const result = await runWorktreeGit(
     worktreePath,
-    ["-c", "core.quotePath=false", "grep", "-l", "-I", "-i", "-F", "--untracked", "--full-name", "-e", needle],
+    ["-c", "core.quotePath=false", "grep", "-l", "-I", "-i", "-F", "--untracked", "-e", needle],
     { signal, timeoutMs: TEXT_SEARCH_TIMEOUT_MS },
   )
   if (result.status === 1) return []

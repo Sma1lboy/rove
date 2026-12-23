@@ -27,6 +27,7 @@ export interface ExecOpts {
   readonly env?: Readonly<Record<string, string>>
   readonly signal?: AbortSignal
   readonly onStderr?: (chunk: string) => void
+  readonly onStdout?: (chunk: string) => void
 }
 
 export interface ExecHost {
@@ -73,7 +74,7 @@ export function sshConnectArgs(spec: RemoteSpec, opts: { tty?: boolean; batch?: 
 
 function spawnCollect(
   argv: readonly string[],
-  opts: { cwd?: string; env?: NodeJS.ProcessEnv; signal?: AbortSignal; onStderr?: (chunk: string) => void } = {},
+  opts: Pick<ExecOpts, "cwd" | "signal" | "onStderr" | "onStdout"> & { env?: NodeJS.ProcessEnv } = {},
 ): Promise<ExecResult> {
   return new Promise((resolve) => {
     const [cmd, ...rest] = argv
@@ -99,7 +100,8 @@ function spawnCollect(
     }
     child.stdout?.setEncoding("utf8")
     child.stdout?.on("data", (d: string) => {
-      stdout += d
+      if (opts.onStdout) opts.onStdout(d)
+      else stdout += d
     })
     child.stderr?.setEncoding("utf8")
     child.stderr?.on("data", (d: string) => {
@@ -120,6 +122,7 @@ export class LocalExecHost implements ExecHost {
       env: opts.env ? { ...process.env, ...opts.env } : process.env,
       signal: opts.signal,
       onStderr: opts.onStderr,
+      onStdout: opts.onStdout,
     })
   }
 
@@ -154,7 +157,7 @@ export type Spawner = (argv: readonly string[], env?: Record<string, string>) =>
 export type AsyncSpawner = (
   argv: readonly string[],
   env?: Record<string, string>,
-  opts?: { signal?: AbortSignal; onStderr?: (chunk: string) => void },
+  opts?: Pick<ExecOpts, "signal" | "onStderr" | "onStdout">,
 ) => Promise<ExecResult>
 
 const defaultSpawner: Spawner = (argv, env) => {
@@ -172,6 +175,7 @@ const defaultAsyncSpawner: AsyncSpawner = (argv, env, opts) =>
     env: env ? { ...process.env, ...env } : process.env,
     signal: opts?.signal,
     onStderr: opts?.onStderr,
+    onStdout: opts?.onStdout,
   })
 
 export class RemoteExecHost implements ExecHost {
@@ -214,6 +218,7 @@ export class RemoteExecHost implements ExecHost {
     const result = await this.spawnAsync([...sshConnectArgs(this.spec, { batch: true }), remote], undefined, {
       signal: opts.signal,
       onStderr: opts.onStderr,
+      onStdout: opts.onStdout,
     })
     if (result.exitCode === 255) this.masterUp = false
     return result

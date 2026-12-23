@@ -72,6 +72,7 @@ function createConnectionData(
     who: `device=${who.name} from=${from}`,
     credential: who.credential,
     openedAt: Date.now(),
+    closed: new AbortController(),
     lastOp: "",
     enginesProbed: false,
     nativeBrowser: resolvedPeer.nativeBrowser === true,
@@ -190,6 +191,7 @@ function openClientSocket(deps: BridgeDeps, client: ServerWebSocket<Conn>): void
 
 function closeClientSocket(deps: BridgeDeps, client: ServerWebSocket<Conn>, code: number): void {
   if (!client.data.peer.local) logDisconnect(client.data, code, deps.log)
+  client.data.closed.abort()
   deps.sockets?.remove(client)
   deps.phones?.seen(client.data.credential)
   deps.rowStatus?.setViewing(client.data.viewer, null, null)

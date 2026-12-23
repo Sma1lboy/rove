@@ -33,7 +33,7 @@ Classes match `rove api schema --group` (`read`, `create`, `drive`, `edit`, `lif
 
 For an SSH hub the policy covers forwarded `rove api` verbs (it has a shell there anyway). For a computer paired through the relay it covers every request, sidebar and terminals included, and a refused one returns `MACHINE_INBOUND_DENIED`.
 
-Denying `terminals` closes terminals to computers paired through the relay. It also keeps every other machine, SSH or relay, from reading files outside a task's worktree with `worktree-file`, `worktree-file-part` or `worktree-diff-file` (`INBOUND_DENIED`), or from sending one by path (`--prompt-file`, `page-publish --file` and the like): the file must be in the worktree of the call's `--task-id`. A prompt file named in `rove api send --machine` is read on the computer you run it on and is not limited. Your own reads on this machine are not limited.
+Denying `terminals` closes terminals to computers paired through the relay. It also keeps every other machine, SSH or relay, from reading files outside a task's worktree with `worktree-file`, `worktree-file-part` or `worktree-diff-file`, or listing and searching folders outside it with `--dir` (`INBOUND_DENIED`), or from sending one by path (`--prompt-file`, `page-publish --file` and the like): the file must be in the worktree of the call's `--task-id`. A prompt file named in `rove api send --machine` is read on the computer you run it on and is not limited. Your own reads on this machine are not limited.
 
 ### GitHub credentials
 

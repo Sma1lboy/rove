@@ -7,6 +7,7 @@ import {
   queueAdoptedTab,
 } from "../browser/desktop-browser.ts"
 import { approveProxyPort } from "../browser/local-proxy-client.ts"
+import { rememberFile } from "../files/recent-files.ts"
 import { isNarrow } from "../shell/layout.ts"
 import { createStore, useStore } from "../store.ts"
 import { chatSidebar, sideColumns } from "../transcript/chat-mode.ts"
@@ -300,10 +301,11 @@ export function openDiff(view: Preview, auto?: true): void {
   if (isNarrow()) narrowView.set("diff")
 }
 
-export function openFile(taskId: string, path: string): void {
+export function openFile(taskId: string, path: string, line?: number): void {
+  rememberFile(taskId, path)
   clearPanelDismissed(taskId, "files")
   clearPanelDismissed(taskId, "browser")
-  editPanel(taskId, (panel) => showFile(withRestoredBrowser(taskId, panel), path))
+  editPanel(taskId, (panel) => showFile(withRestoredBrowser(taskId, panel), path, undefined, line))
   panelOpen.set(true)
   if (isNarrow()) narrowView.set("browser")
 }

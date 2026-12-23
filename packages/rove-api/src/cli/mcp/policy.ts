@@ -59,6 +59,7 @@ export const MCP_DIRECT_VERB_NAMES: readonly string[] = [
   "worktree-diff",
   "worktree-diff-file",
   "worktree-files",
+  "worktree-search",
   "repo-list",
   "engine-list",
   "gates",

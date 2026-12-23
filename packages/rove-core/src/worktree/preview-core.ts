@@ -1,7 +1,10 @@
+import { basename, dirname } from "node:path"
+import { execHostForWorktreePath } from "../exec/resolve.ts"
 import { t } from "../i18n"
 import { type PatchNote, patchPath, readStub, stubLine, stubPatch } from "../lib/pure/diff-patch"
 import { parseNumstatRows, unquoteGitPath } from "../lib/pure/git-parsers"
-import { readWorktreeFile, runWorktreeGit, worktreeFileSize } from "./content"
+import { type WorktreeContentDeps, readWorktreeFile, runWorktreeGit, worktreeFileSize } from "./content"
+import { filePath } from "./folder.ts"
 
 export function filetypeOf(relPath: string, firstLine?: string): string | undefined {
   const leaf = relPath.slice(relPath.lastIndexOf("/") + 1)
@@ -265,8 +268,9 @@ async function isUnborn(worktree: string): Promise<boolean> {
   return (await runWorktreeGit(worktree, ["rev-parse", "--verify", "--quiet", "HEAD"])).status === 1
 }
 
-async function isSeparateRepo(worktree: string, relPath: string): Promise<boolean> {
-  const listed = await runWorktreeGit(worktree, ["--literal-pathspecs", "ls-files", "--stage", "-z", "--", relPath])
+async function isSeparateRepo(worktree: string, relPath: string, deps: WorktreeContentDeps): Promise<boolean> {
+  const args = ["--literal-pathspecs", "ls-files", "--stage", "-z", "--", relPath]
+  const listed = await runWorktreeGit(worktree, args, deps)
   return listed.stdout.startsWith("160000 ")
 }
 
@@ -331,16 +335,25 @@ export async function loadPreviewData(
   return loadFileContent(worktree, relPath)
 }
 
-export async function loadFileContent(worktree: string, relPath: string): Promise<PreviewData> {
+export function loadFileAt(worktree: string, path: string): Promise<PreviewData> {
+  const full = filePath(worktree, path)
+  return loadFileContent(dirname(full), basename(full), { execForPath: () => execHostForWorktreePath(worktree) })
+}
+
+export async function loadFileContent(
+  worktree: string,
+  relPath: string,
+  deps: WorktreeContentDeps = {},
+): Promise<PreviewData> {
   if (isImagePath(relPath)) {
-    return { kind: "binary", image: true, sizeBytes: await worktreeFileSize(worktree, relPath) }
+    return { kind: "binary", image: true, sizeBytes: await worktreeFileSize(worktree, relPath, deps) }
   }
-  const text = await readWorktreeFile(worktree, relPath)
-  if (text === null && (relPath.endsWith("/") || (await isSeparateRepo(worktree, relPath))))
+  const text = await readWorktreeFile(worktree, relPath, deps)
+  if (text === null && (relPath.endsWith("/") || (await isSeparateRepo(worktree, relPath, deps))))
     return { kind: "patch-note", note: { kind: "repo" }, sizeBytes: null }
   if (text === null) return { kind: "error", message: t("ops.preview.readFailed", { path: relPath }) }
   if (looksBinaryText(text)) {
-    return { kind: "binary", image: false, sizeBytes: await worktreeFileSize(worktree, relPath) }
+    return { kind: "binary", image: false, sizeBytes: await worktreeFileSize(worktree, relPath, deps) }
   }
   return { kind: "code", text }
 }

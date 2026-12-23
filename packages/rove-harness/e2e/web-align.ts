@@ -48,6 +48,12 @@ async function click(page: Page, label: string): Promise<void> {
     await panel.filter({ hasNot: page.locator('[aria-busy="true"]') }).waitFor({ timeout: STEP_MS })
     return
   }
+  if (label.startsWith("type:")) {
+    const [, field = "", text = ""] = label.split(":")
+    await page.locator(`input[aria-label="${field}"]`).filter({ visible: true }).fill(text, { timeout: STEP_MS })
+    await page.waitForTimeout(600)
+    return
+  }
   if (label.startsWith("open:")) {
     const selection = JSON.stringify({ taskId: label.slice(5), tabId: "tab-1" })
     await page.evaluate((to) => localStorage.setItem("rove.web.selection", to), selection)

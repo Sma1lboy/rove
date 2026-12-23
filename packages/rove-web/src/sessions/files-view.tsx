@@ -6,6 +6,9 @@ import type { DiffFileRow, TaskRow } from "rove-bridge/protocol"
 import { deliverToSession } from "../browser/browser-deliver.ts"
 import { type FileState, STATE_LETTER, STATE_TONE, treeStates } from "../diff/file-status.ts"
 import { DocsSection } from "../docs/docs-section.tsx"
+import { SearchHead } from "../files/search-head.tsx"
+import { SearchResults, useSearchResults } from "../files/search-results.tsx"
+import { askSearch, searchAsked, useTextSearch } from "../files/text-search.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { keptMap } from "../lib/kept/kept-map.ts"
 import { useKeptScroll } from "../lib/kept/scroll-hold.ts"
@@ -17,6 +20,7 @@ import { copy } from "../rail/row-actions.tsx"
 import { ChecksSection } from "../review/checks-section.tsx"
 import { PrStrip } from "../review/pr-strip.tsx"
 import { BackgroundSection } from "../settings/background-section.tsx"
+import { followLinkTo } from "../shell/nav-history.ts"
 import { useStore } from "../store.ts"
 import { type MenuItem, openMenu, toast } from "../ui.ts"
 import { Pending } from "../ui/controls/stale.tsx"
@@ -109,6 +113,9 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
     setFiles(lastReply<{ files: string[] }>(model, "files.list", { taskId: task.id })?.files ?? null)
     setStates(treeStates(lastReply<{ files: DiffFileRow[] }>(model, "diff.files", { taskId: task.id })?.files ?? []))
   }
+
+  const searching = useTextSearch(task.id).query !== ""
+  const results = useSearchResults(model, task.id, root)
 
   const setExpanded = (update: (cur: ReadonlySet<string>) => ReadonlySet<string>) =>
     setExpandedState((cur) => {
@@ -206,7 +213,10 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
       else next.delete(path)
       return next
     })
-  const open = (path: string) => openFile(task.id, path)
+  const open = (path: string) => {
+    followLinkTo(model, task.id)
+    openFile(task.id, path)
+  }
   const openChanges = (path: string) => openDiff({ taskId: task.id, path, scope: "working" }, true)
   const mention = (path: string) => {
     void deliverToSession(model, task.id, { text: `@${path} `, inline: true }).then(
@@ -241,6 +251,18 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
           { label: t("files.menu.copyName"), run: () => void copy(r.label, rel) },
         ],
       },
+      ...(r.dir
+        ? [
+            {
+              label: t("find.inFolder"),
+              section: "open",
+              run: () => {
+                askSearch(model.client, task.id, { dir: root ? `${root}/${rel}` : rel })
+                searchAsked.set(task.id)
+              },
+            },
+          ]
+        : []),
       { label: t("files.menu.diff"), key: "d", section: "open", run: () => openChanges(r.path) },
       ...(r.dir
         ? []
@@ -251,6 +273,13 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
   }
 
   const onKey = (e: KeyboardEvent) => {
+    if (searching && e.key === "Escape") {
+      e.preventDefault()
+      askSearch(model.client, task.id, { query: "" })
+      searchAsked.set(task.id)
+      return
+    }
+    if (searching || e.target instanceof HTMLInputElement) return results.onKeyDown(e)
     const key = e.key
     if (key === "j" || key === "ArrowDown") {
       keyNav.current = true
@@ -260,6 +289,7 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
       setCursor(Math.max(0, at - 1))
     } else if ((key === "l" || key === "ArrowRight") && row?.dir) toggle(row.path, true)
     else if ((key === "h" || key === "ArrowLeft") && row?.dir) toggle(row.path, false)
+    else if (key === "/") searchAsked.set(task.id)
     else if (key === "r") setNonce((n) => n + 1)
     else if (key === "D" && e.shiftKey) openChanges(".")
     else if (key === "d" && row) openChanges(row.path)
@@ -280,56 +310,60 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
       ref={pane}
       onKeyDown={onKey}
     >
-      {!narrow && <PrStrip model={model} task={task} />}
-      <ChecksSection model={model} task={task} />
-      <PortsStrip model={model} task={task} />
-      <BackgroundSection model={model} task={task} />
-      <DocsSection model={model} task={task} narrow={narrow} />
-      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto" onScroll={onScroll}>
-        <ErrorLine>{error}</ErrorLine>
-        {!error && loaded && rows.length === 0 && <p className={PLACEHOLDER_LINE}>{t("files.emptyAll")}</p>}
-        {!loaded && !error && <Pending rows={8} row={narrow ? "h-9" : "h-6"} className="px-2" />}
-        {loaded && (
-          <div key={task.id} className={staleClass(stale)} aria-busy={stale || undefined}>
-            {rows.map((r, i) => (
-              <button
-                type="button"
-                key={r.path}
-                data-row={i}
-                className={rowClass({ selected: i === at, size: narrow ? "file-narrow" : "file" })}
-                style={{ paddingLeft: 8 + r.depth * 14 }}
-                title={r.path}
-                onContextMenu={(e) => {
-                  setCursor(i)
-                  openMenu(e, menuFor(r))
-                }}
-                onClick={() => {
-                  setCursor(i)
-                  pane.current?.focus()
-                  if (r.dir) toggle(r.path)
-                  else open(r.path)
-                }}
-              >
-                <span className={CHEVRON_CELL}>{r.dir ? <Chevron right={!r.open} /> : null}</span>
-                <span className={`${ROW_TITLE} ${r.state ? TONE[STATE_TONE[r.state]] : ""}`}>{r.label}</span>
-                {r.state && (
-                  <span className={`${GLYPH} ${TONE[STATE_TONE[r.state]]}`} title={t(`files.state.${r.state}`)}>
-                    {r.dir ? "•" : STATE_LETTER[r.state]}
-                  </span>
-                )}
-              </button>
-            ))}
+      <SearchHead model={model} taskId={task.id} onLeave={() => pane.current?.focus()} />
+      {searching && <SearchResults model={model} taskId={task.id} narrow={narrow} results={results} />}
+      <div className={searching ? "hidden" : "contents"}>
+        {!narrow && <PrStrip model={model} task={task} />}
+        <ChecksSection model={model} task={task} />
+        <PortsStrip model={model} task={task} />
+        <BackgroundSection model={model} task={task} />
+        <DocsSection model={model} task={task} narrow={narrow} />
+        <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto" onScroll={onScroll}>
+          <ErrorLine>{error}</ErrorLine>
+          {!error && loaded && rows.length === 0 && <p className={PLACEHOLDER_LINE}>{t("files.emptyAll")}</p>}
+          {!loaded && !error && <Pending rows={8} row={narrow ? "h-9" : "h-6"} className="px-2" />}
+          {loaded && (
+            <div key={task.id} className={staleClass(stale)} aria-busy={stale || undefined}>
+              {rows.map((r, i) => (
+                <button
+                  type="button"
+                  key={r.path}
+                  data-row={i}
+                  className={rowClass({ selected: i === at, size: narrow ? "file-narrow" : "file" })}
+                  style={{ paddingLeft: 8 + r.depth * 14 }}
+                  title={r.path}
+                  onContextMenu={(e) => {
+                    setCursor(i)
+                    openMenu(e, menuFor(r))
+                  }}
+                  onClick={() => {
+                    setCursor(i)
+                    pane.current?.focus()
+                    if (r.dir) toggle(r.path)
+                    else open(r.path)
+                  }}
+                >
+                  <span className={CHEVRON_CELL}>{r.dir ? <Chevron right={!r.open} /> : null}</span>
+                  <span className={`${ROW_TITLE} ${r.state ? TONE[STATE_TONE[r.state]] : ""}`}>{r.label}</span>
+                  {r.state && (
+                    <span className={`${GLYPH} ${TONE[STATE_TONE[r.state]]}`} title={t(`files.state.${r.state}`)}>
+                      {r.dir ? "•" : STATE_LETTER[r.state]}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+          {!error && truncated && (
+            <p className={PLACEHOLDER_LINE}>{t("files.truncated", { count: (files?.length ?? 0).toLocaleString() })}</p>
+          )}
+        </div>
+        {narrow && (
+          <div className="-mx-1.5 -mb-2 flex-none">
+            <PrStrip model={model} task={task} narrow />
           </div>
         )}
-        {!error && truncated && (
-          <p className={PLACEHOLDER_LINE}>{t("files.truncated", { count: (files?.length ?? 0).toLocaleString() })}</p>
-        )}
       </div>
-      {narrow && (
-        <div className="-mx-1.5 -mb-2 flex-none">
-          <PrStrip model={model} task={task} narrow />
-        </div>
-      )}
     </div>
   )
 }

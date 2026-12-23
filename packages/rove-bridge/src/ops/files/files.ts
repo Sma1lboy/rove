@@ -1,5 +1,5 @@
+import { isAbsolute } from "node:path"
 import { FILE_PART_MAX_BYTES } from "@sma1lboy/rove-client/worktree/file-part.ts"
-import { isRemoteWorkspace } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { loadStateFile, updateStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import {
   type DiffComment,
@@ -12,6 +12,8 @@ import { BridgeError, optInt } from "../../transport/protocol.ts"
 import { absPath, bool, flag, optText, sendReason, tabId, taskId, taskWorktree, text } from "../args.ts"
 import { SwrCache } from "../session/swr-cache.ts"
 import type { Args, BridgeApi, OpSpec, OpTable } from "../types.ts"
+import { type ListFiles, createListing } from "./listing.ts"
+import { createSearchOps } from "./search.ts"
 
 const MAX_FILES = 50_000
 const MAX_NOTES = 200
@@ -20,8 +22,6 @@ const PATH_MAX = 1_024
 const ANY_PATH_MAX = 4_096
 const MAX_LINE = 10_000_000
 const CODE_MAX = 8_000
-const FILES_FRESH_MS = 10_000
-const FILES_STALE_MS = 60_000
 const WORKTREES_FRESH_MS = 30_000
 const WORKTREES_STALE_MS = 5 * 60_000
 
@@ -90,17 +90,10 @@ interface TaskListRes {
   readonly tasks: readonly { readonly id: string; readonly kind?: string; readonly worktreePath?: string | null }[]
 }
 
-async function runFilesList(deps: FilesDeps, filesCache: SwrCache<string, string[]>, args: Args, api: BridgeApi) {
-  const id = taskId(args)
-  const viaVerb = async () => (await api.verb<{ files: string[] }>("worktree-files", [flag("task-id", id)])).files
-  const local = api.machineOf?.(id) ? undefined : (await taskWorktree<TaskWorktreeShape>(api, id)).worktree
-  const all =
-    !local || isRemoteWorkspace(local)
-      ? await viaVerb()
-      : await filesCache.get(local, () => deps.listFiles(local), { fresh: args.refresh === true })
-  const truncated = all.length > MAX_FILES
-  const root = local && !isRemoteWorkspace(local) ? { root: local } : {}
-  return { files: truncated ? all.slice(0, MAX_FILES) : all, truncated, ...root }
+async function runFilesList(list: ListFiles, args: Args, api: BridgeApi) {
+  const { files, root } = await list(taskId(args), api, args.refresh === true)
+  const truncated = files.length > MAX_FILES
+  return { files: truncated ? files.slice(0, MAX_FILES) : files, truncated, ...(root ? { root } : {}) }
 }
 
 function runReviewAdd(deps: FilesDeps, args: Args) {
@@ -111,7 +104,9 @@ function runReviewAdd(deps: FilesDeps, args: Args) {
   const code = optText(args, "code", CODE_MAX)
   const note: DiffComment = {
     id: deps.newId(),
-    filePath: relPath(args, "filePath"),
+    filePath: isAbsolute(text(args, "filePath", PATH_MAX))
+      ? text(args, "filePath", PATH_MAX)
+      : relPath(args, "filePath"),
     ...(startLine !== undefined && startLine !== line ? { startLine } : {}),
     line,
     body: text(args, "body", NOTE_MAX),
@@ -246,12 +241,7 @@ async function runWorktreesRemove(
 export function createFilesOps(deps: FilesDeps = defaultDeps): OpTable {
   const spec = (s: OpSpec): OpSpec => s
   const sending = new Set<string>()
-  const filesCache = new SwrCache<string, string[]>({
-    maxEntries: 32,
-    freshMs: FILES_FRESH_MS,
-    staleMs: FILES_STALE_MS,
-    now: deps.now,
-  })
+  const list = createListing(deps)
   const worktreesCache = new SwrCache<string, { readonly projects: readonly WorktreeProjectRow[] }>({
     maxEntries: 4,
     freshMs: WORKTREES_FRESH_MS,
@@ -259,11 +249,12 @@ export function createFilesOps(deps: FilesDeps = defaultDeps): OpTable {
     now: deps.now,
   })
   return {
+    ...createSearchOps(list, deps.now),
     "files.list": spec({
       kind: "read",
       destructive: false,
       wraps: "listFiles(worktree) — tracked + untracked-not-ignored files",
-      run: (args, { api }) => runFilesList(deps, filesCache, args, api),
+      run: (args, { api }) => runFilesList(list, args, api),
     }),
     "file.read": spec({
       kind: "read",

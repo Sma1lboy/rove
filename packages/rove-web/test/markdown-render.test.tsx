@@ -127,9 +127,9 @@ describe("what an agent writes renders as Markdown", () => {
 test("a local path links as a file; a line number is dropped; angle brackets allow spaces", () => {
   const file = (path: string) => `rove://file/${encodeURIComponent(path)}`
   expect(linkTarget("/Users/me/Codex/report.md")).toBe(file("/Users/me/Codex/report.md"))
-  expect(linkTarget("/r/src/a.ts:12")).toBe(file("/r/src/a.ts"))
-  expect(linkTarget("/r/src/a.ts:12:4")).toBe(file("/r/src/a.ts"))
-  expect(linkTarget("/r/src/a.ts#L12-L20")).toBe(file("/r/src/a.ts"))
+  expect(linkTarget("/r/src/a.ts:12")).toBe(file("/r/src/a.ts:12"))
+  expect(linkTarget("/r/src/a.ts:12:4")).toBe(file("/r/src/a.ts:12:4"))
+  expect(linkTarget("/r/src/a.ts#L12-L20")).toBe(file("/r/src/a.ts#L12-L20"))
   expect(body("[n](</Users/me/my file.md>)")).toBe("<p>n</p>")
   expect(html("[n](</Users/me/my file.md>)")).not.toContain("/Users")
 })

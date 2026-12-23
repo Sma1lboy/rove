@@ -90,6 +90,10 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `INVALID_BRANCH` | `--branch` failed `git check-ref-format` |
 | `REPO_UNRESOLVABLE` | Repository path gone or unreadable |
 | `NO_WORKTREE` | Task has no materialized worktree |
+| `NOT_FOUND` | `worktree-files` / `worktree-search`: `--dir` is not a folder |
+| `NOT_ALLOWED` | `worktree-files` / `worktree-search`: Rove may not read `--dir` |
+| `BAD_PATTERN` | `worktree-search`: `--query` is not a valid regex |
+| `SEARCH_FAILED` | `worktree-search`: `git grep` failed; the message is its own |
 | `BASE_CHECKOUT` | Target is the repo's primary checkout |
 | `CALLER_WORKTREE` | `delete` / `remove-worktree` run inside target |
 | `HISTORY_REQUIRED` | `--source history` on engine without history reader |

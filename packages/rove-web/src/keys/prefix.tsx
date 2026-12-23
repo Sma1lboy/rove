@@ -2,10 +2,11 @@ import { CTRL_HOLD_THRESHOLD_MS } from "@sma1lboy/rove-client/keys/ctrl-hold.ts"
 import { useEffect } from "react"
 import { isBot } from "../bots/bots.ts"
 import { MAC_DESKTOP } from "../browser/desktop-browser.ts"
+import { searchAsked } from "../files/text-search.ts"
 import { t } from "../i18n/index.ts"
 import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
-import { launchPanel } from "../panels/panel-state.ts"
+import { launchPanel, showPanel } from "../panels/panel-state.ts"
 import { toggleMoveMode } from "../rail/move-mode.ts"
 import { aimedTask } from "../rail/rail-aim.ts"
 import { codeHost, ownsCode } from "../review/code-home.ts"
@@ -19,8 +20,8 @@ import {
   specificity,
 } from "../shell/commands.ts"
 import { daemonHealth, refreshRove } from "../shell/daemon-health.tsx"
-import { openPage } from "../shell/layout.ts"
-import { openCommandPalette, openInbox, openSettings } from "../shell/open-actions.ts"
+import { enterWorkspace, openPage } from "../shell/layout.ts"
+import { openCommandPalette, openInbox, openQuickOpen, openSettings } from "../shell/open-actions.ts"
 import { focusPane } from "../shell/pane-focus.ts"
 import { isSplit } from "../split/split-model.ts"
 import { dialog, openNewSessionFrom, startNewTask, toast } from "../ui.ts"
@@ -100,6 +101,26 @@ export const ACTIONS: readonly PrefixAction[] = [
     run: (model) => {
       const task = selectedTask(model)
       if (task) launchPanel(task.id, "files")
+    },
+  },
+  {
+    id: "files.quickOpen",
+    live: (m) => !!selectedTask(m),
+    run: (model) => {
+      const task = selectedTask(model)
+      if (task) openQuickOpen(model, task.id)
+    },
+  },
+  {
+    id: "files.searchText",
+    live: (m) => !!selectedTask(m),
+    run: (model) => {
+      const task = selectedTask(model)
+      if (!task) return
+      model.select(task.id, model.selection.get().tabId)
+      enterWorkspace()
+      showPanel(task.id, "files")
+      searchAsked.set(task.id)
     },
   },
   {

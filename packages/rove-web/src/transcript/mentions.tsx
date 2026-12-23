@@ -1,3 +1,4 @@
+import { parseFileQuery } from "@sma1lboy/rove-core/lib/pure/files/file-find.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
@@ -96,10 +97,12 @@ const MENTIONS: Readonly<Record<string, MentionKind>> = {
   },
   file: {
     render: (id, { rows, model, taskId }) => {
-      const path = id.startsWith("/") ? id : `/${id}`
+      const { text, line } = parseFileQuery(id)
+      const path = text.startsWith("/") ? text : `/${text}`
       const home = fileHome(path, rows?.tasks ?? [], taskId)
       const label = path.split("/").pop() || path
-      if (!home) {
+      const at = taskId ?? home?.task.id
+      if (!at) {
         return (
           <Badge
             kind="file"
@@ -115,9 +118,8 @@ const MENTIONS: Readonly<Record<string, MentionKind>> = {
           kind="file"
           title={path}
           onClick={() => {
-            const at = taskId ?? home.task.id
             followLinkTo(model, at)
-            openFile(at, at === home.task.id ? home.rel : path)
+            openFile(at, home?.task.id === at ? home.rel : path, line)
           }}
           lead={<Mark is="file" />}
           label={label}

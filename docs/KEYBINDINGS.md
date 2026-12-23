@@ -43,6 +43,8 @@ Tap `ctrl+a`, then press the second key within 5 seconds. Press `esc` to cancel.
 | `ctrl+a` `w` | Close active split or tab (works in browsers too) |
 | `ctrl+a` `1` / `2` / `3` | Kanban / Routines / Issues (when mod installed) |
 | `ctrl+a` `z` | Toggle Files pane |
+| `ctrl+a` `g` | Web and desktop: open a file by name or path (proposed) |
+| `ctrl+a` `shift+f` | Web and desktop: search text in files (proposed) |
 | `ctrl+a` `,` | Open Settings |
 | `ctrl+a` `p` / `P` | Create PR for active or highlighted session |
 | `ctrl+a` `k` | Pull failing PR check logs into engine (proposed) |

@@ -19,6 +19,7 @@ export interface OpenActions {
   readonly openInbox: (model: AppModel, botId?: string) => void
   readonly openClaimDialog: (model: AppModel, link: string, taskId?: string) => void
   readonly openCommandPalette: (model: AppModel) => void
+  readonly openQuickOpen: (model: AppModel, taskId: string) => void
   readonly TranscriptView: TranscriptViewComponent
 }
 
@@ -50,6 +51,10 @@ export function openClaimDialog(model: AppModel, link: string, taskId?: string):
 
 export function openCommandPalette(model: AppModel): void {
   actions?.openCommandPalette(model)
+}
+
+export function openQuickOpen(model: AppModel, taskId: string): void {
+  actions?.openQuickOpen(model, taskId)
 }
 
 export function getTranscriptView(): TranscriptViewComponent | null {

@@ -6,7 +6,7 @@ import type { RelayTransport } from "../relay/relay-transport.ts"
 import bots from "./bots-fixture.json"
 import { demoImageReply } from "./demo-images.ts"
 import { demoDocs } from "./docs.ts"
-import { demoFile } from "./files.ts"
+import { demoBrowse, demoFile, demoFind, demoSearch } from "./files.ts"
 import { demoKanban } from "./group-archive.ts"
 import { demoGroups } from "./groups.ts"
 import { LONG_CHAT, longChatAdd, longChatRead, longChatSay, quietEnd, quietStart } from "./long-chat.ts"
@@ -210,6 +210,15 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     ops["prefs.get"].prefs[args.key] = args.value ?? null
     return { prefs: ops["prefs.get"].prefs }
   }
+  if (op === "files.browse") return demoBrowse(args) as unknown as Json
+  if (op === "files.search") return demoSearch(args).end as unknown as Json
+  if (op === "files.find") {
+    const listed = answer("files.list", { taskId: args.taskId ?? null }, now)
+    return demoFind(
+      args,
+      isObj(listed) && Array.isArray(listed.files) ? (listed.files as string[]) : [],
+    ) as unknown as Json
+  }
   const files = ops["bots.files"]
   if (op === "bots.fileSave" && isObj(files) && typeof args.taskId === "string") {
     const bot = files[args.taskId]
@@ -390,6 +399,13 @@ class DemoSocket {
           this.onmessage?.({ data: JSON.stringify({ id, ok: false, error: refused }) })
           return
         }
+        if (op === "files.search")
+          this.onmessage?.({
+            data: JSON.stringify({
+              event: "op.progress",
+              data: { id, line: JSON.stringify(demoSearch(args ?? {}).files) },
+            }),
+          })
         this.onmessage?.({ data: JSON.stringify({ id, ok: true, result }) })
         if (op === "tab.send" && /^\/clear\b/i.test(String(args?.prompt ?? "").trim())) this.cleared(args)
         if (longDemo && op === "tab.send" && args?.taskId === LONG_CHAT.taskId)

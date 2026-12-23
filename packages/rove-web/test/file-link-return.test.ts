@@ -29,7 +29,7 @@ Object.defineProperty(globalThis, "window", {
 
 const { createStore } = await import("../src/store.ts")
 const { renderMention } = await import("../src/transcript/mentions.tsx")
-const { backLabel, narrowBack, trackNav } = await import("../src/shell/nav-history.ts")
+const { backLabel, followLinkTo, narrowBack, trackNav } = await import("../src/shell/nav-history.ts")
 const { narrowView } = await import("../src/panels/panel-layout.ts")
 const { narrowPane } = await import("../src/shell/layout.ts")
 const { flushPanelsStorage, openFile } = await import("../src/panels/panel-state.ts")
@@ -78,7 +78,7 @@ test("a file only another session can read opens beside the chat, read through t
     path: ".scratch/report.md",
   })
   expect(fileReader("B1", "SOUL.md", rows.tasks)).toEqual({ taskId: "B1", path: "SOUL.md" })
-  expect(fileReader("B1", "/nowhere/x.md", rows.tasks)).toBeNull()
+  expect(fileReader("B1", "/nowhere/x.md", rows.tasks)).toEqual({ taskId: "B1", path: "/nowhere/x.md" })
   expect(backLabel()).toBe("Rove")
   narrowBack()
   expect(narrowView.get()).toBe("terminal")
@@ -95,6 +95,18 @@ test("back from a bot's own file opened in its chat returns to the chat, named f
   expect(narrowPane.get()).toBe("workspace")
   narrowBack()
   expect(narrowPane.get()).toBe("sidebar")
+})
+
+test("back from a file opened in the Files view returns to Files, also after opening another from there", () => {
+  const model = phone()
+  narrowView.set("files")
+  for (const path of ["a.md", "b.md"]) {
+    followLinkTo(model as never, "B1")
+    openFile("B1", path)
+  }
+  expect(narrowView.get()).toBe("browser")
+  narrowBack()
+  expect(narrowView.get()).toBe("files")
 })
 
 test("a bot's file opened some other way still goes back to the list", () => {

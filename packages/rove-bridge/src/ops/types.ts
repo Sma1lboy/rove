@@ -21,6 +21,7 @@ export interface BridgeApi {
 export interface OpContext {
   readonly api: BridgeApi
   readonly streams?: ReadonlyMap<string, TerminalForwarder>
+  readonly signal?: AbortSignal
   readonly progress?: (line: string) => void
   readonly notify?: (event: string, data: unknown) => void
 }

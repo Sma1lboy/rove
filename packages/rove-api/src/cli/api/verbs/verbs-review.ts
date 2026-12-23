@@ -9,6 +9,8 @@ import {
 import { worktreeTurnDiff, worktreeTurns } from "@sma1lboy/rove-client/worktree/turn-diff.ts"
 import { forwardVerb, requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
 import { linkedWorktree } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
+import { existingFolder, listFolder } from "@sma1lboy/rove-core/worktree/folder.ts"
+import { searchTextOnce } from "@sma1lboy/rove-core/worktree/text-search.ts"
 import {
   type ApiParams,
   INSIDE_WORKTREE,
@@ -51,8 +53,8 @@ async function readWorktree<T>(
   })
   const params: ApiParams = { "task-id": there.taskId, ...Object.fromEntries(given) }
   const limit = ctx.caller.insideWorktree
-  const limited =
-    limit !== undefined && ctx.args.files(true).length > 0 ? { ...params, [INSIDE_WORKTREE]: limit } : params
+  const named = [...ctx.args.files(true), ...ctx.args.files("folder")]
+  const limited = limit !== undefined && named.length > 0 ? { ...params, [INSIDE_WORKTREE]: limit } : params
   const envelope = await forwardVerb(requireMachine(there.machine), verb, limited)
   if (!envelope.ok) {
     const { message, code, ...data } = envelope.error
@@ -67,9 +69,22 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
     brief: "List a task's worktree files, tracked and untracked.",
     group: "read",
     summary:
-      "List a task's worktree files: tracked plus untracked-not-ignored, worktree-relative. Returns { files }. Runs where the worktree lives, so it reads a task on another registered machine too.",
-    flags: [F.taskId()],
-    handler: (ctx) => readWorktree(ctx, "worktree-files", [], async (wt) => ({ files: await worktreeFiles(wt.path) })),
+      "List a task's worktree files: tracked plus untracked-not-ignored, worktree-relative. Returns { files }. With `--dir` it lists that one folder instead, not what is under it, and returns { dir, files }: names, a folder's ending in `/`. Runs where the worktree lives, so it reads a task on another registered machine too.",
+    flags: [
+      F.taskId(),
+      {
+        name: "dir",
+        type: "string",
+        file: "folder",
+        placeholder: "PATH",
+        description: "List this folder only: absolute, `~/…`, or relative to the worktree.",
+      },
+    ],
+    handler: (ctx) =>
+      readWorktree(ctx, "worktree-files", ["dir"], async (wt) => {
+        const dir = ctx.args.str("dir")
+        return dir === undefined ? { files: await worktreeFiles(wt.path) } : listFolder(wt.path, dir)
+      }),
   },
   {
     name: "worktree-file",
@@ -124,6 +139,52 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
     },
   },
   {
+    name: "worktree-search",
+    brief: "Search the text of a task's worktree files.",
+    group: "read",
+    summary:
+      "Search the text of a task's worktree files, tracked and untracked, leaving out gitignored and binary files. Returns { files[{ path, hits[{ line, text, ranges }], more? }], matches, fileCount, truncated?, timedOut?, dir? }: a file keeps its first 100 matching lines and counts the rest in `more`; the whole search stops at 2,000 lines or 30 seconds. A long line is cut around its match; `ranges` are the matched [start, end) columns of `text`. Runs where the worktree lives, so it searches a task on another registered machine too.",
+    flags: [
+      F.taskId(),
+      {
+        name: "query",
+        type: "string",
+        required: true,
+        placeholder: "TEXT",
+        description: "One line of text to find, or a regular expression with `--regex`.",
+      },
+      { name: "match-case", type: "bool", description: "Match upper and lower case as typed. Off by default." },
+      { name: "whole-word", type: "bool", description: "Match only whole words." },
+      {
+        name: "regex",
+        type: "bool",
+        description: "Read the query as a Perl-compatible regular expression; a broken one is `BAD_PATTERN`.",
+      },
+      {
+        name: "dir",
+        type: "string",
+        file: "folder",
+        placeholder: "PATH",
+        description:
+          "Search this folder instead of the worktree: absolute, `~/…`, or relative to the worktree. Paths in the result are relative to it, and `dir` is its full path.",
+      },
+    ],
+    handler: (ctx) =>
+      readWorktree(ctx, "worktree-search", ["query", "match-case", "whole-word", "regex", "dir"], async (wt) => {
+        const typed = ctx.args.str("dir")
+        const dir = typed === undefined ? undefined : await existingFolder(wt.path, typed)
+        const { found, end } = await searchTextOnce(wt.path, {
+          ...(dir ? { dir } : {}),
+          query: ctx.args.require("query"),
+          matchCase: ctx.args.bool("match-case") === true,
+          wholeWord: ctx.args.bool("whole-word") === true,
+          regex: ctx.args.bool("regex") === true,
+        })
+        const { files: fileCount, ...totals } = end
+        return { files: found, fileCount, ...totals, ...(dir ? { dir } : {}) }
+      }),
+  },
+  {
     name: "worktree-diff",
     brief: "List a task's changed files with line counts.",
     group: "read",
@@ -146,7 +207,8 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
         required: true,
         file: true,
         placeholder: "PATH",
-        description: "Worktree-relative file path; absolute or `..` paths are refused.",
+        description:
+          "Worktree-relative file path. With `--scope working` an absolute path reads that file wherever it is; `..` is refused.",
       },
       {
         name: "scope",

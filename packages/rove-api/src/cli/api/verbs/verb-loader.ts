@@ -54,6 +54,7 @@ export const VERB_LOADERS: Readonly<Record<string, VerbLoader>> = {
     "worktree-files",
     "worktree-file",
     "worktree-file-part",
+    "worktree-search",
     "worktree-diff",
     "worktree-diff-file",
     "worktree-refs",
