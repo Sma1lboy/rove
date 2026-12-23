@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto"
 import { hostname } from "node:os"
 import { posix } from "node:path"
-import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
 import { startedBy } from "@sma1lboy/rove-daemon/daemon/infra/process-record.ts"
 import { CheckpointError } from "../checkpoint-error.ts"
 import { LINK, type RewindGit, chunks, hashFiles, must, oneCase, putText, shell } from "./git-read.ts"
@@ -13,14 +12,19 @@ export interface Step {
   readonly path: string
   readonly from: string
   readonly to: string
+  readonly perm?: string
 }
+
+type Perms = readonly (readonly [string, string])[]
 
 export interface Manifest {
   readonly files: readonly Step[]
-  readonly dirs: readonly (readonly [string, string])[]
+  readonly dirs: Perms
+  readonly chmods?: Perms
+  readonly made?: { readonly task: string; readonly after: number; readonly tree: string }
 }
 
-const NAME = "rove-rewind-"
+export const NAME = "rove-rewind-"
 const PIECE = 30_000
 const ELSEWHERE_MS = 3600_000
 const HOST = createHash("sha256").update(hostname()).digest("hex").slice(0, 8)
@@ -35,14 +39,17 @@ mkdir "$d/in" "$d/out" "$d/back" && printf %s "$d"`
 export async function openFolder(g: RewindGit, gitDir: string): Promise<string> {
   const name = `${NAME}${process.pid}-${Date.now().toString(36)}-${HOST}-${Math.random().toString(36).slice(2, 8)}`
   open.add(name)
-  return shell(g, "making a folder for the files", OPEN, [gitDir, name])
+  return shell(g, "making a folder for the files", OPEN, [gitDir, name]).catch((err: unknown) => {
+    open.delete(name)
+    throw err
+  })
 }
 
 export const closeFolder = (dir: string): boolean => open.delete(nameOf(dir))
 
-const nameOf = (dir: string) => dir.slice(dir.lastIndexOf(NAME))
+export const nameOf = (dir: string) => dir.slice(dir.lastIndexOf(NAME))
 
-function inUse(name: string): boolean {
+export function inUse(name: string): boolean {
   if (open.has(name)) return true
   const [pid, at = "", host] = name.slice(NAME.length).split("-")
   const madeAt = Number.parseInt(at, 36) || 0
@@ -61,22 +68,30 @@ export async function writeManifest(g: RewindGit, dir: string, manifest: Manifes
   for (const [i, piece] of pieces.entries()) await putText(g, `${dir}/moves`, [piece], i > 0)
 }
 
-async function readManifest(exec: ExecHost, dir: string): Promise<Manifest | undefined> {
-  const text = await exec.readFile(`${dir}/moves`)
+const LEFT =
+  'cd "$1" || exit 1; if [ -e done ]; then printf done; fi; printf "\\n"; if [ -f moves ]; then cat moves; fi'
+
+export async function readLeft(
+  g: RewindGit,
+  dir: string,
+): Promise<{ readonly done: boolean; readonly manifest?: Manifest }> {
+  const [mark, ...rest] = (await shell(g, "reading a list", LEFT, [dir])).split("\n")
   try {
-    return text ? (JSON.parse(text.replaceAll("\0", "")) as Manifest) : undefined
+    return { done: mark === "done", manifest: JSON.parse(rest.join("\n").replaceAll("\0", "")) as Manifest }
   } catch {
-    return undefined
+    return { done: mark === "done" }
   }
 }
+
+export const isDone = async (g: RewindGit, dir: string): Promise<boolean> => (await readLeft(g, dir)).done
 
 export const markDone = (g: RewindGit, dir: string): Promise<void> => putText(g, `${dir}/done`, ["done"])
 
 export const markOpen = async (g: RewindGit, dir: string): Promise<void> =>
   must(await g.exec.run(["rm", "-f", `${dir}/done`], { cwd: g.cwd }), "putting files back")
 
-const outName = (path: string) => `out/${path}`
-const backName = (path: string) => `back/${path}`
+export const outName = (path: string) => `out/${path}`
+export const backName = (path: string) => `back/${path}`
 
 export const forward = (steps: readonly Step[]): Move[] =>
   steps.map(({ path, from, to }, i) => ({
@@ -85,45 +100,10 @@ export const forward = (steps: readonly Step[]): Move[] =>
     ...(to ? { from: `in/${i}` } : {}),
   }))
 
-export async function movesBack(
-  g: RewindGit,
-  dir: string,
-  steps: readonly Step[],
-): Promise<{ readonly moved: readonly string[]; readonly back: readonly Move[] }> {
-  const [away, here] = await Promise.all([
-    hashFiles(
-      g,
-      steps.map(({ path, from }, i) => `${dir}/${from ? outName(path) : `in/${i}`}`),
-    ),
-    hashFiles(
-      g,
-      steps.map((step) => step.path),
-    ),
-  ])
-  const moved = steps
-    .map((step, i) => ({ ...step, here: here[i] ?? "?", was: (away[i] !== "-") === (step.from !== "") }))
-    .filter((step) => step.was)
-  const ours = moved.filter((step) => step.to && step.here === step.to)
-  const placed = new Set(ours.map((step) => step.path))
-  const renamed = new Map(ours.map((step) => [oneCase(step.path), step.to]))
-  const back = moved
-    .filter(
-      ({ path, to, here }) =>
-        here === "-" ||
-        (to ? here === to : here === "d" || behind(placed, path) || renamed.get(oneCase(path)) === here),
-    )
-    .map(({ path, from, to, here }) => ({
-      path,
-      ...(to && here !== "-" ? { aside: backName(path) } : {}),
-      ...(from ? { from: outName(path) } : {}),
-    }))
-  return { moved: moved.map((step) => step.path), back }
-}
-
 export const behind = (held: ReadonlySet<string>, path: string): boolean =>
   path.split("/").some((_, i, parts) => i > 0 && held.has(parts.slice(0, i).join("/")))
 
-const PERM = 'perm() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }'
+export const PERM = 'perm() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }'
 const UNLOCK = `${PLAIN}
 ${PERM}
 w=$1; shift; for d; do if plain "$d/x" && [ -d "$d" ] && { [ ! -w "$d" ] || [ ! -x "$d" ]; }; then
@@ -142,11 +122,14 @@ export async function relock(g: RewindGit, dir: string): Promise<void> {
   for (const batch of chunks(deepestFirst)) await shell(g, "setting folder permissions", RELOCK, batch.flat())
 }
 
+export const wantPerms = (g: RewindGit, dir: string, perms: Perms): Promise<void> =>
+  putText(g, `${dir}/perms`, perms.flat(), true)
+
 export async function moveAll(
   g: RewindGit,
   dir: string,
   moves: readonly Move[],
-  dirs: Manifest["dirs"],
+  dirs: Perms,
   all: boolean,
 ): Promise<{ done: Set<string>; blocked: readonly string[] }> {
   const above = new Set(
@@ -186,7 +169,7 @@ export async function changedAside(g: RewindGit, dir: string, steps: readonly St
 const INSIDE = `cd "$1" || exit 1
 for d in out back; do if [ -d "$d" ]; then find "$d" ! -type d -print0 || exit 1; fi; done`
 
-async function clearFolder(
+export async function clearFolder(
   g: RewindGit,
   dir: string,
   steps: readonly Step[],
@@ -223,45 +206,6 @@ export async function closeUp(
   const away = notBack.filter((_, i) => here[i] === "-")
   if (away.length === 0) await markDone(g, dir)
   return clearFolder(g, dir, steps, away)
-}
-
-async function stillAway(g: RewindGit, dir: string, steps: readonly Step[]): Promise<Move[]> {
-  const taken = steps.flatMap(({ path, from, to }, i) => (from ? [{ path, from, to, next: `${dir}/in/${i}` }] : []))
-  const [out, unused] = await Promise.all([
-    hashFiles(
-      g,
-      taken.map(({ path }) => `${dir}/${outName(path)}`),
-    ),
-    hashFiles(
-      g,
-      taken.map(({ next }) => next),
-    ),
-  ])
-  return taken
-    .filter(({ from, to }, i) => out[i] !== "-" && (from === to || out[i] !== to || unused[i] !== "-"))
-    .map(({ path }) => ({ path, from: outName(path) }))
-}
-
-export async function settleFolders(g: RewindGit, gitDir: string): Promise<string[]> {
-  const [inGit, inTree] = await Promise.all([g.exec.readdir(gitDir), g.exec.readdir(g.cwd)])
-  const left = [
-    ...inGit.filter((name) => name.startsWith(NAME)).map((name) => `${gitDir}/${name}`),
-    ...inTree.filter((name) => name.startsWith(`.${NAME}`)).map((name) => `${g.cwd}/${name}`),
-  ].filter((dir) => !inUse(nameOf(dir)))
-  const kept: string[] = []
-  for (const dir of left) {
-    const { files = [], dirs = [] } = (await readManifest(g.exec, dir)) ?? {}
-    if (files.length === 0 || (await g.exec.exists(`${dir}/done`))) {
-      kept.push(...(await clearFolder(g, dir, files, [])))
-      continue
-    }
-    const away = await stillAway(g, dir, files)
-    const { done } = await moveAll(g, dir, away, dirs, true)
-    await relock(g, dir)
-    const notBack = away.map((move) => move.path).filter((path) => !done.has(path))
-    kept.push(...(await closeUp(g, dir, files, notBack)))
-  }
-  return kept
 }
 
 const LFS = `store=$(git config lfs.storage); common=$(git rev-parse --git-common-dir)

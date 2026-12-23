@@ -95,6 +95,7 @@ export interface Entry {
   readonly compaction?: { readonly tokensBefore?: number }
   readonly scheduled?: true
   readonly ref?: string
+  readonly turn?: string
 }
 
 export interface Notice {
@@ -340,7 +341,9 @@ function parsePage(
       }
     }
     const via = role === "user" ? message.via : undefined
-    const ref = role === "user" && message.ref && (!via || via.owner) ? { ref: message.ref } : {}
+    const sent = role === "user" ? message.ref : undefined
+    const turn = sent ? { turn: sent } : {}
+    const ref = sent && (!via || via.owner) ? { ref: sent } : turn
     if (via) {
       entries.push({
         index,
@@ -362,7 +365,16 @@ function parsePage(
     const scheduled = opens ? { scheduled: true as const } : {}
     opens = false
     const entry: Entry = notice
-      ? { index, role: "system", at: message.timestamp ?? "", text: notice.summary, tools, notice, ...scheduled }
+      ? {
+          index,
+          role: "system",
+          at: message.timestamp ?? "",
+          text: notice.summary,
+          tools,
+          notice,
+          ...scheduled,
+          ...turn,
+        }
       : { index, role, at: message.timestamp ?? "", text: said, tools, ...scheduled, ...ref }
     entries.push(images.length > 0 ? { ...entry, images } : entry)
   })

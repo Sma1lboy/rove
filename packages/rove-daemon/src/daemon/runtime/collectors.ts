@@ -454,6 +454,7 @@ export function startDaemonCollectors(
 ): () => Promise<void> {
   const ownerOf: PtyOwnerResolver =
     options.ownerOf ?? ((taskId, tabId) => resolvePtyOwner(orch.listTasks(), taskId, tabId))
+  void orch.settleRewinds?.()
   const stopUpdatePoller = startUpdatePoller(runtime, bus, options)
   const stoppers = [
     ...startActivityCollectors(orch, runtime, hasSubscribersFor, options, ownerOf, automations, activity, inbox),

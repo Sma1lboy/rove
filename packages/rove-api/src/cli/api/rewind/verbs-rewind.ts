@@ -7,7 +7,7 @@ import type { RewindResult } from "@sma1lboy/rove-daemon/daemon/contracts/checkp
 import { daemonOf } from "../handlers/handler-helpers.ts"
 import { F } from "../verbs/flags.ts"
 import { ApiError, type VerbContext, type VerbSpec, helpStep } from "../verbs/types.ts"
-import { type Part, type RewindTab, filePlan, rewindPoint, rewindTab } from "./rewind-point.ts"
+import { type Part, type RewindTab, filePlan, rewindPoint, rewindTab, sentAround } from "./rewind-point.ts"
 import { type Move, finishPending, isBusy, moveSession, newRewind, tabState } from "./rewind-session.ts"
 
 const LOCK_WAIT_MS = 60_000
@@ -51,6 +51,8 @@ async function preview(ctx: VerbContext): Promise<unknown> {
           pushed: part.plan.pushed,
           list: part.plan.files,
           ...(part.plan.old ? { old: true } : {}),
+          ...(part.plan.repos ? { repos: part.plan.repos } : {}),
+          ...(part.plan.cut ? { cut: part.plan.cut } : {}),
           ...(part.plan.aside ? { aside: part.plan.aside } : {}),
         }
       : part
@@ -72,7 +74,7 @@ async function preview(ctx: VerbContext): Promise<unknown> {
     running,
     ...leftRunning,
     conversation: withoutPlan(point.conversation),
-    files: files(await filePlan(daemon, tab, { before: point.at }, includeHand)),
+    files: files(await filePlan(daemon, tab, { before: point.at, sent: await sentAround(tab, point.at) }, includeHand)),
   }
 }
 
@@ -120,7 +122,10 @@ async function goBack(ctx: VerbContext, daemon: DaemonRpc, tab: RewindTab, ref: 
   const includeHand = ctx.args.bool("include-hand") === true
   const expect = ctx.args.str("expect")
   const point = await rewindPoint(tab, ref)
-  const part = only === "conversation" ? null : await filePlan(daemon, tab, { before: point.at }, includeHand)
+  const part =
+    only === "conversation"
+      ? null
+      : await filePlan(daemon, tab, { before: point.at, sent: await sentAround(tab, point.at) }, includeHand)
   if (only === "files" && part && !part.available)
     throw new ApiError("the files cannot be taken back to that message", part.reason, { taskId: tab.task.id })
   if (only === "conversation" && !point.conversation.available)
@@ -203,7 +208,7 @@ export const REWIND_VERBS: readonly VerbSpec[] = [
     brief: "Show what going back to before a message would take back.",
     group: "worktree",
     summary:
-      "Show what `rewind --message` (or `--undo`) would do, changing nothing. Returns { text, at, running, commands?, conversation: { available, reason? }, files: { available, reason?, token, commits, pushed, list, old?, aside? } }. Each `list` entry is { path, change, owner, reverts, staged?, added?, removed? }: `owner` is mine (this session), mixed (this session and a person), hand (only a person), other (another session, or unclear in a shared folder), upstream (came in with a pull), ignored (gitignored now or then, or in a nested repository) or missing (a Git LFS file whose content is not on that computer); only mine and mixed go back unless --include-hand. `commands: true` means background commands the session started are running and stop with it. `commits` were made since and stay, `pushed` of them are on a remote. `staged` means a staged version differing from the file on disk goes too, and undoing brings it back. `old` means an older Rove took the snapshot: files created since are kept, and line endings or permissions may change. `aside` lists files kept from an earlier rewind because a program was still writing them.",
+      "Show what `rewind --message` (or `--undo`) would do, changing nothing. Returns { text, at, running, commands?, conversation: { available, reason? }, files: { available, reason?, token, commits, pushed, list, old?, repos?, cut?, aside? } }. Each `list` entry is { path, change, owner, reverts, staged?, added?, removed? }: `owner` is mine (this session), mixed (this session and a person), hand (only a person), other (another session, or unclear in a shared folder), upstream (came in with a pull), ignored (gitignored now or then, or in a nested repository) or missing (a Git LFS file whose content is not on that computer); only mine and mixed go back unless --include-hand. `commands: true` means background commands the session started are running and stop with it. `commits` were made since and stay, `pushed` of them are on a remote. `staged` means a staged version differing from the file on disk goes too, and undoing brings it back. `old` means an older Rove took the snapshot: files created since are kept, and line endings or permissions may change. `repos` names submodules and nested repositories that changed: their content, commit and staged entry stay as they are, and `.gitmodules` stays when one was added or removed. `cut` is the checkpoint an earlier rewind saved before it broke off; files someone changed since were left alone, and it holds them as they were. `aside` lists files kept from an earlier rewind because a program was still writing them.",
     flags: [F.taskId(), { ...TAB_FLAG, required: true }, MESSAGE_FLAG, UNDO_FLAG, HAND_FLAG],
     handler: preview,
   },
@@ -212,7 +217,7 @@ export const REWIND_VERBS: readonly VerbSpec[] = [
     brief: "Take a session back to before one of its messages, or its files to a checkpoint.",
     group: "worktree",
     summary:
-      "With --tab and --message: take the files this session changed, and its conversation, back to before that message. A running turn is stopped first; if it does not stop, nothing changes. The conversation continues in a shortened copy, so the original stays. Branch, HEAD and commits never move. Files of other sessions, gitignored files and files only a person edited are kept (see `rewind-preview`). `--undo <id>` takes a rewind back, files and conversation both. Conversations: Claude and Codex; other engines take back files only. Returns { sessionId?, text?, files, queued, aside? }: `text` is the message; `queued` lists prompts that were waiting, as { id, text }: they are not sent, and stay in `queue-list` as `aside` until `queue-cancel` takes each out. With --to: restore every file to checkpoint N of the workspace owner, conversation untouched; the staged files come back with an undo point; refused with TASK_BUSY while an engine in the workspace is mid-turn, unless --force. Returns { target, undo, uncaptured, aside? }; `rewind --to <undo.n>` goes back.",
+      "With --tab and --message: take the files this session changed, and its conversation, back to before that message. A running turn is stopped first; if it does not stop, nothing changes. The conversation continues in a shortened copy, so the original stays. Branch, HEAD and commits never move. Files of other sessions, gitignored files and files only a person edited are kept (see `rewind-preview`). `--undo <id>` takes a rewind back, files and conversation both. Conversations: Claude and Codex; other engines take back files only. Returns { sessionId?, text?, files, queued, aside? }: `text` is the message; `queued` lists prompts that were waiting, as { id, text }: they are not sent, and stay in `queue-list` as `aside` until `queue-cancel` takes each out. With --to: restore every file to checkpoint N of the workspace owner, conversation untouched; the staged files come back with an undo point; refused with TASK_BUSY while an engine in the workspace is mid-turn, unless --force. Returns { target, undo, uncaptured, already?, aside? }; `rewind --to <undo.n>` goes back. If the connection drops, ask again: it answers `already: true` when the files had gone back, and otherwise puts everything back first and starts over.",
     flags: [
       F.taskId(),
       TAB_FLAG,

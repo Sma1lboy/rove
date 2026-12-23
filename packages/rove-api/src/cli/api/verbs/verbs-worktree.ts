@@ -45,7 +45,7 @@ export const WORKTREE_VERBS: readonly VerbSpec[] = [
     brief: "Snapshot a task's worktree now.",
     group: "worktree",
     summary:
-      "Snapshot a task's worktree now (tracked edits and untracked files, minus gitignored ones) as the next checkpoint, under the workspace owner's id for a shared child. Never touches the branch, HEAD or index. Skipped when the tree equals the latest checkpoint. The newest 200 per workspace are kept, plus the undo point of every rewind. Returns { taskId, workspaceTaskId, created, checkpoint, uncaptured? } — `uncaptured` names nested repos/submodules whose contents are not captured.",
+      "Snapshot a task's worktree now (tracked edits and untracked files, minus gitignored ones) as the next checkpoint, under the workspace owner's id for a shared child. Never touches the branch, HEAD or index. Skipped when nothing changed since the latest checkpoint: files, permissions, staging and commit. The newest 400 per workspace are kept, plus the undo point of every rewind. Returns { taskId, workspaceTaskId, created, checkpoint, uncaptured? } — `uncaptured` names nested repos/submodules whose contents are not captured.",
     flags: [F.taskId()],
     handler: checkpoint,
   },

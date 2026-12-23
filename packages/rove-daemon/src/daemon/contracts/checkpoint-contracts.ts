@@ -3,6 +3,7 @@ export interface CheckpointRecord {
   readonly ref: string
   readonly commit: string
   readonly tree: string
+  readonly head?: string
   readonly at: string
   readonly tabId?: string
   readonly who?: string
@@ -10,13 +11,17 @@ export interface CheckpointRecord {
   readonly by?: readonly string[]
   readonly notes?: string
   readonly of?: number
+  readonly to?: number
   readonly wrote?: string
+  readonly ask?: string
 }
 
 export const follows = (before: CheckpointRecord | undefined, next: CheckpointRecord): boolean =>
   before !== undefined && next.n === before.n + 1
 
-export type CheckpointKind = "start" | "undo" | "rewind"
+export const END_SLACK_MS = 5_000
+
+export type CheckpointKind = "start" | "end" | "undo" | "rewind"
 
 export interface TakeCheckpointOpts {
   readonly tabId?: string
@@ -53,6 +58,8 @@ export interface RewindPlan {
   readonly commits: number
   readonly pushed: number
   readonly old?: boolean
+  readonly repos?: readonly string[]
+  readonly cut?: number
   readonly aside?: readonly string[]
 }
 
@@ -64,6 +71,7 @@ export interface RewindRequest {
   readonly shared?: boolean
   readonly includeHand?: boolean
   readonly expect?: string
+  readonly ask?: string
 }
 
 export interface RewindResult {
@@ -71,6 +79,7 @@ export interface RewindResult {
   readonly undo: CheckpointRecord
   readonly uncaptured: readonly string[]
   readonly files?: readonly RewindFile[]
+  readonly already?: boolean
   readonly aside?: readonly string[]
 }
 
@@ -81,5 +90,6 @@ export interface CheckpointOrchestrator {
   listCheckpoints(id: string): Promise<CheckpointRecord[]>
   planRewind(id: string, req: RewindRequest): Promise<RewindPlan>
   rewindToCheckpoint(id: string, req: RewindRequest): Promise<RewindResult>
+  settleRewinds?(): Promise<void>
   exportBranch(id: string): Promise<{ branch: string; commit: string }>
 }

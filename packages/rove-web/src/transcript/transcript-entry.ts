@@ -12,7 +12,8 @@ export type EntryActs = {
   quote?: (entry: Entry) => void
   remember?: (entry: Entry) => void
   rewind?: (entry: Entry) => void
-  menu?: (e: MouseEvent, entry: Entry) => void
+  fork?: (entry: Entry, message: string) => Promise<void>
+  menu?: (e: MouseEvent, entry: Entry, forkAt?: string) => void
 }
 
 export function useEntryActs(o: {
@@ -21,8 +22,9 @@ export function useEntryActs(o: {
   failed: ReadonlySet<string>
   declined: ReadonlySet<string>
   rewind?: (entry: Entry) => void
+  fork?: (entry: Entry, message: string) => Promise<void>
 }): EntryActs {
-  const { draft, remembers, failed, declined, rewind } = o
+  const { draft, remembers, failed, declined, rewind, fork } = o
   return useMemo(() => {
     const text = (entry: Entry) => entryCopyText(entry, failed, declined)
     const said = (entry: Entry) => text(entry).trim()
@@ -34,7 +36,7 @@ export function useEntryActs(o: {
     const draftIn = (text: string | null) => text && appendAndFocus(draft, text)
     const quote = (entry: Entry) => draftIn(replyQuote(said(entry)))
     const remember = (entry: Entry) => draftIn(t("transcript.rememberDraft", { text: said(entry) }))
-    const openMenu = (e: MouseEvent, entry: Entry) => {
+    const openMenu = (e: MouseEvent, entry: Entry, forkAt?: string) => {
       if (!said(entry) || window.getSelection()?.toString()) return
       e.preventDefault()
       const items = [
@@ -42,11 +44,13 @@ export function useEntryActs(o: {
         { label: t("chatbar.quote"), run: () => quote(entry) },
         { label: t("transcript.remember"), run: () => remember(entry) },
         ...(rewind && entry.ref ? [{ label: t("rewind.act"), run: () => rewind(entry) }] : []),
+        ...(fork && forkAt ? [{ label: t("rewind.fork"), run: () => void fork(entry, forkAt) }] : []),
       ]
       menu.set({ x: e.clientX, y: e.clientY, target: e.currentTarget as HTMLElement, items })
     }
-    return remembers ? { text, copy, quote, remember, rewind, menu: openMenu } : { text, copy, quote, rewind }
-  }, [draft, remembers, failed, declined, rewind])
+    const acts = { text, copy, quote, rewind, fork }
+    return remembers ? { ...acts, remember, menu: openMenu } : acts
+  }, [draft, remembers, failed, declined, rewind, fork])
 }
 
 type ToolState = {

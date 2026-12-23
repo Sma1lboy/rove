@@ -71,9 +71,12 @@ let checkpointList: () => object
 let opened: EngineTab["sessionId"][]
 let whileClosed: object[]
 let whenWritten: { rewinds: EngineTab["rewinds"]; queue: object[] }[]
+let asks: unknown[]
 const saved = new Map<number, string>()
 
 const row = () => daemon.tabs("t1")?.tabs[0] as EngineTab
+const rowIs = (set: object) =>
+  daemon.client.request("tabs.apply", { taskId: "t1", ops: [{ op: "patch", id: "tab-1", set, unset: [] }] })
 const state = () => ({ files, row: row(), engine: opened.at(-1) ?? SID, alive: host.alive })
 const plan = (extra: object = {}) => ({
   target: { n: 4 },
@@ -134,6 +137,7 @@ beforeEach(() => {
   connector = undefined
   queue = []
   events = []
+  asks = []
   fail = {}
   undoPoints = []
   checkpointList = () => ({ checkpoints: undoPoints })
@@ -158,6 +162,7 @@ beforeEach(() => {
       "engine.reportEvent": (event) => {
         events.push(event)
         activity = "idle"
+        if (fail.lost && events.length === 1) throw new Error("daemon connection closed")
         return {}
       },
       "queue.setAside": ({ tabId, bringBack }) => {
@@ -170,9 +175,12 @@ beforeEach(() => {
       },
       "task.rewindPlan": () => planned(),
       "task.checkpointList": () => checkpointList(),
-      "task.rewind": ({ to, undo, includeHand }) => {
+      "task.rewind": ({ to, undo, includeHand, ask }) => {
         withHand = includeHand === true
         if (fail.rewind && !undo) throw new Error(fail.rewind)
+        if (fail.lost) asks.push(ask)
+        if (fail.lost && undoPoints.length > 0)
+          return { target: { n: to }, undo: undoPoints[0], files: [], already: true }
         const n = 10 + saved.size
         whenWritten.push({ rewinds: row().rewinds, queue })
         saved.set(n, files)
@@ -280,11 +288,15 @@ it("says what it could not put back", async () => {
   expect(state()).toMatchObject({ files: "after second", row: { sessionId: SID } })
 })
 
-it("puts the files back too when the daemon went away while writing them", async () => {
-  const before = state()
+it("asks again when the daemon went away while going back, and goes on to the conversation", async () => {
   fail = { lost: true }
-  expect((await failure(run("rewind", "--message", "u2"))).message).toContain("everything was put back as it was")
-  expect(state()).toEqual(before)
+  activity = "running"
+  await run("rewind", "--message", "u2")
+  expect(events.map(({ kind, source }) => kind ?? source)).toEqual(["turn-interrupted", "stop"])
+  expect([asks.length, new Set(asks).size, typeof asks[0]]).toEqual([2, 1, "string"])
+  expect(state()).toMatchObject({ files: "before second", alive: true })
+  expect(row().sessionId).not.toBe(SID)
+  expect(row().rewinds?.at(-1)?.back).toEqual({ sessionId: SID, files: 11 })
 })
 
 it("never says everything is back when some files are not", async () => {
@@ -430,8 +442,7 @@ it("killed right after the files went back, the chat still has the way to undo i
   expect(then?.rewinds).toMatchObject([{ text: "second", pending: true, back: { sessionId: SID } }])
 
   const id = then?.rewinds?.[0]?.id as string
-  const crashed = { op: "patch", id: "tab-1", set: { sessionId: SID, rewinds: then?.rewinds }, unset: [] }
-  await daemon.client.request("tabs.apply", { taskId: "t1", ops: [crashed] })
+  await rowIs({ sessionId: SID, rewinds: then?.rewinds })
   undoPoints = [{ n: 11, kind: "undo", who: "t1::tab-1", at: new Date().toISOString() }]
   await run("rewind", "--undo", id)
   expect(state()).toMatchObject({ files: "after second", engine: SID })
@@ -443,10 +454,7 @@ it("killed right after the files went back, the chat still has the way to undo i
 it("killed before any file went back, its undo only clears the note", async () => {
   await run("rewind", "--message", "u2", "--only", "files")
   const rewinds = whenWritten[0]?.rewinds
-  await daemon.client.request("tabs.apply", {
-    taskId: "t1",
-    ops: [{ op: "patch", id: "tab-1", set: { rewinds }, unset: [] }],
-  })
+  await rowIs({ rewinds })
   files = "after second"
   await run("rewind", "--undo", rewinds?.[0]?.id as string)
   expect(state()).toMatchObject({ files: "after second", row: { rewinds: [] } })
@@ -467,8 +475,7 @@ it.each([
 ] as const)("an interrupted rewind keeps its way back when %s", async (_when, list, after) => {
   await run("rewind", "--message", "u2", "--only", "files")
   const rewinds = whenWritten[0]?.rewinds
-  const ops = [{ op: "patch", id: "tab-1", set: { rewinds }, unset: [] }]
-  await daemon.client.request("tabs.apply", { taskId: "t1", ops })
+  await rowIs({ rewinds })
   undoPoints = [{ n: 11, kind: "undo", who: "t1::tab-1", at: new Date().toISOString() }]
   checkpointList = list
   await run("rewind", "--undo", rewinds?.[0]?.id as string).catch(() => {})
@@ -485,9 +492,7 @@ it.each(["undo", "redo"])("killed halfway through %s, the same button is still t
   const done = files
   expect(whenWritten.at(-1)?.rewinds).toEqual(was.row.rewinds)
 
-  const { sessionId, rewinds } = was.row
-  const ops = [{ op: "patch", id: "tab-1", set: { sessionId, rewinds }, unset: [] }]
-  await daemon.client.request("tabs.apply", { taskId: "t1", ops })
+  await rowIs({ sessionId: was.row.sessionId, rewinds: was.row.rewinds })
   files = was.files
   await run("rewind", "--undo", id)
   expect(files).toBe(done)

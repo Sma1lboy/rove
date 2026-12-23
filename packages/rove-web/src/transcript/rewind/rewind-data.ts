@@ -29,6 +29,8 @@ export interface RewindPreview {
         readonly pushed: number
         readonly list: readonly RewindFile[]
         readonly old?: true
+        readonly repos?: readonly string[]
+        readonly cut?: number
         readonly aside?: readonly string[]
       }
     | { readonly available: false; readonly reason: string }

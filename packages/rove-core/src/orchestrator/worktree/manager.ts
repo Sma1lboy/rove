@@ -18,6 +18,7 @@ import {
   deleteTaskCheckpoints,
   listCheckpoints,
   moveTaskCheckpoints,
+  settleRewinds,
   takeCheckpoint,
 } from "./checkpoint.ts"
 import { type CloneIgnoredDeps, cloneIgnoredDirs, defaultCloneDeps, regenerableDirNames } from "./clone-ignored.ts"
@@ -44,6 +45,8 @@ import { type RemoveOpts, removeWorktree } from "./manager-remove.ts"
 import { canonicalize, remoteWorktreePathFor, requireAbsolute, worktreePathFor } from "./paths.ts"
 import { WorktreePool } from "./pool.ts"
 import { resolveWorktreeStart } from "./resolve-start.ts"
+import { layOut } from "./rewind/lay-out.ts"
+import { cutOffIn } from "./rewind/put-back.ts"
 import { planRewind, rewind } from "./rewind/rewind.ts"
 import {
   type IgnoredWorkProbe,
@@ -314,6 +317,15 @@ export class GitWorktreeManager implements WorktreeManager {
 
   listCheckpoints(worktreePath: string, taskId: string): Promise<CheckpointRecord[]> {
     return listCheckpoints(this.checkpointDeps(), this.execAt(worktreePath), worktreePath, taskId)
+  }
+
+  layOut(worktreePath: string, checkpoint: CheckpointRecord): Promise<void> {
+    return layOut(this.checkpointDeps(), this.execAt(worktreePath), worktreePath, checkpoint)
+  }
+
+  async settleRewinds(worktreePath: string): Promise<void> {
+    if (await cutOffIn(worktreePath))
+      await settleRewinds(this.checkpointDeps(), this.execAt(worktreePath), worktreePath)
   }
 
   planRewind(worktreePath: string, taskId: string, req: RewindRequest): Promise<RewindPlan> {

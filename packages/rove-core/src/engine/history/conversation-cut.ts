@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto"
-import { readFile, stat, writeFile } from "node:fs/promises"
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises"
+import { dirname } from "node:path"
 import { isObject } from "../../lib/pure/is-object.ts"
 import type { Message } from "../../types/engine.ts"
 
@@ -11,9 +12,16 @@ export interface CutPoint {
   readonly keep: Buffer | null
 }
 
+export interface NewFolder {
+  readonly cwd: string
+  readonly from: readonly string[]
+  readonly to: string
+}
+
 export interface ConversationCutter {
-  find(sessionId: string, ref: string): Promise<CutPoint | null>
-  save(sessionId: string, keep: Buffer): Promise<string>
+  find(sessionId: string, ref: string, after?: string): Promise<CutPoint | null>
+  whole(sessionId: string): Promise<Buffer | null>
+  save(sessionId: string, keep: Buffer, folder?: NewFolder): Promise<string>
 }
 
 export interface JsonlRecord {
@@ -52,7 +60,48 @@ export function pointAt(messages: readonly Message[], ref: string, keep: Buffer 
 
 export const readWhole = (file: string): Promise<Buffer> => readFile(file)
 
+export async function wholeRecords(file: string | undefined): Promise<Buffer | null> {
+  if (!file) return null
+  const raw = await readWhole(file)
+  return raw.subarray(0, raw.lastIndexOf(NEWLINE) + 1)
+}
+
+const SEALED = ["signature", "encrypted_content"]
+const SEALS = /"(?:signature|encrypted_content)":"/
+const inJson = (text: string): string => JSON.stringify(text).slice(1, -1)
+const literal = (text: string): string => text.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")
+
+function renamer({ from, to }: NewFolder, written: (text: string) => string): (text: string) => string {
+  const old = [...new Set(from)].sort((a, b) => b.length - a.length).map((dir) => literal(written(dir)))
+  const path = new RegExp(`(?:${old.join("|")})(?![\\w-]|\\.\\w)`, "g")
+  return (text) => text.replace(path, () => written(to))
+}
+
+function aroundSeals(value: unknown, rename: (text: string) => string): unknown {
+  if (typeof value === "string") return rename(value)
+  if (Array.isArray(value)) return value.map((item) => aroundSeals(item, rename))
+  if (!isObject(value)) return value
+  if (typeof value.type === "string" && SEALED.some((key) => typeof value[key] === "string")) return value
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [rename(key), aroundSeals(item, rename)]))
+}
+
+export function inFolder(raw: Buffer, folder: NewFolder | undefined): Buffer {
+  if (!folder) return raw
+  const [inLine, inValue] = [renamer(folder, inJson), renamer(folder, (text) => text)]
+  const lines = raw.toString("utf8").split("\n")
+  const moved = lines.map((line) => {
+    if (!SEALS.test(line)) return inLine(line)
+    try {
+      return JSON.stringify(aroundSeals(JSON.parse(line), inValue))
+    } catch {
+      return line
+    }
+  })
+  return Buffer.from(moved.join("\n"))
+}
+
 export async function saveBeside(file: string, dest: string, data: Buffer): Promise<void> {
+  await mkdir(dirname(dest), { recursive: true })
   await writeFile(dest, data, { flag: "wx", mode: (await stat(file)).mode & 0o777 })
 }
 

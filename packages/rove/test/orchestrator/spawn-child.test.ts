@@ -221,6 +221,22 @@ describe("shared children", () => {
     expect(task.parentTaskId).toBe(parent.id)
   })
 
+  test("a child of a session whose files are on another computer says so too", async () => {
+    const workspace = { backend: "remote" as const, machine: "far", path: "/home/bob/wt" }
+    const parent = await store.create({
+      repo,
+      title: "far",
+      branch: "",
+      worktreePath: repo,
+      status: "backlog",
+      kind: "dir",
+      vendor: "claude",
+      workspace: workspace as never,
+    })
+    const { task } = await orch.spawnChildTask({ parentTaskId: parent.id, worktree: false })
+    expect(task.workspace).toEqual(parent.workspace)
+  })
+
   test("a child of an Ungrouped session stays in Ungrouped, under its parent", async () => {
     const plain = path.join(tmpRoot, "no-folder")
     fs.mkdirSync(plain)

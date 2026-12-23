@@ -160,6 +160,9 @@ export class Orchestrator {
         ensureWorktree: (id) => this.ensureWorktree(id),
         cloneInto: (child, parentPath) => this.worktreeCoordinator.ensure(child, undefined, parentPath),
         workspaces: this.workspaces,
+        listCheckpoints: (id) => this.listCheckpoints(id),
+        ownerOf: (id) => this.checkpoints.checkpointScope(id).ownerId,
+        layOut: (dir, checkpoint) => this.worktrees.layOut(dir, checkpoint),
       },
       input,
     )
@@ -229,6 +232,7 @@ export class Orchestrator {
   planRewind = (id: TaskId | string, req: RewindRequest) => this.checkpoints.planRewind(id, req)
   rewindToCheckpoint = (id: TaskId | string, req: number | RewindRequest) =>
     this.checkpoints.rewindToCheckpoint(id, req)
+  settleRewinds = () => this.checkpoints.settleRewinds()
   exportBranch = (id: TaskId | string) => this.checkpoints.exportBranch(id)
 
   async clearWorktreePath(id: TaskId | string): Promise<void> {

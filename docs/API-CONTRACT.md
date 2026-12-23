@@ -97,13 +97,14 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `FILE_NOT_TEXT` | `worktree-write`: the file on disk is binary, not UTF-8 or over 4 MB, so text does not replace it |
 | `BAD_PATTERN` | `worktree-search`: `--query` is not a valid regex |
 | `SEARCH_FAILED` | `worktree-search`: `git grep` failed; the message is its own |
-| `MESSAGE_NOT_FOUND` | `rewind --message`: no such message in the tab's current conversation, or it was sent into a running turn |
+| `TASK_BUSY` | `fork-from --through`: the turn that message started is still running; fork once it ends |
+| `MESSAGE_NOT_FOUND` | `rewind --message`, `fork-from --message`: no such message in the tab's current conversation, or it was sent into a running turn |
 | `REWIND_NOT_FOUND` | `rewind --undo`: not the tab's latest rewind, or its latest one still in effect |
 | `NOTHING_CHANGED` | `rewind --message`: no file to take back and no conversation to shorten |
 | `PLAN_CHANGED` | `rewind --expect`: a person edited files since the preview; nothing was changed, preview again |
 | `ENGINE_STILL_RUNNING` | `rewind`: the session did not stop, so nothing was taken back |
 | `REWIND_FAILED` | `rewind`: a step failed; the message says whether everything was put back. `queued` lists waiting prompts still set aside (`aside` in `queue-list`) |
-| `ENGINE_UNSUPPORTED` / `EARLIER_ENGINE` | `rewind --only conversation`: the engine's conversations cannot be shortened, or the message was sent to a bot's earlier engine |
+| `ENGINE_UNSUPPORTED` / `EARLIER_ENGINE` | `rewind --only conversation`: the engine's conversations cannot be shortened, or the message was sent to a bot's earlier engine. `fork-from`: the same, in a session that also has no snapshots of its files |
 | `BASE_CHECKOUT` | Target is the repo's primary checkout |
 | `CALLER_WORKTREE` | `delete` / `remove-worktree` run inside target |
 | `HISTORY_REQUIRED` | `--source history` on engine without history reader |

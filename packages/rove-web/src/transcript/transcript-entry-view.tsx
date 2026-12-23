@@ -24,6 +24,26 @@ const timeOf = (at: string): string => (Number.isNaN(Date.parse(at)) ? "" : cloc
 
 const INTERRUPTED = /^\[Request interrupted by user[^\]]*\]$/
 
+function ForkButton({ fork }: { fork: () => Promise<void> | undefined }) {
+  const [busy, setBusy] = useState(false)
+  return (
+    <Button
+      variant="icon"
+      aria-label={t("rewind.fork")}
+      title={t("rewind.fork")}
+      data-tp-part="entry-fork"
+      disabled={busy}
+      aria-busy={busy || undefined}
+      onClick={() => {
+        setBusy(true)
+        void fork()?.finally(() => setBusy(false))
+      }}
+    >
+      <Icon name="git-fork" />
+    </Button>
+  )
+}
+
 export const EntryView = memo(function EntryView(props: {
   model: AppModel
   taskId: string
@@ -40,8 +60,9 @@ export const EntryView = memo(function EntryView(props: {
   flash: boolean
   locale: string
   acts: EntryActs
+  forkAt?: string
 }) {
-  const { entry, acts } = props
+  const { entry, acts, forkAt } = props
   const said = useMemo(() => splitImageRefs(entry.text), [entry.text])
   const fresh = useRef(flies(entry)).current
   const typing = useRef(
@@ -108,7 +129,7 @@ export const EntryView = memo(function EntryView(props: {
       data-tp-part="entry"
       data-role={entry.role}
       data-lead={!hasSaid && (steps.length > 0 || sent.length === 0) ? "tool" : undefined}
-      onContextMenu={acts.menu && ((e) => acts.menu?.(e, entry))}
+      onContextMenu={acts.menu && ((e) => acts.menu?.(e, entry, forkAt))}
     >
       {props.thinking && <Thinking text={props.thinking} />}
       {entry.role === "system" && (
@@ -208,6 +229,7 @@ export const EntryView = memo(function EntryView(props: {
               <Icon name="history" />
             </Button>
           )}
+          {forkAt && acts.fork && <ForkButton fork={() => acts.fork?.(entry, forkAt)} />}
         </footer>
       )}
     </article>

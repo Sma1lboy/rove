@@ -130,8 +130,41 @@ it("keeps one start and one end for a turn, however often the engine says it is 
   put("first.txt", "half\n")
   await report("turn-start", "t1", 11)
   await report("turn-complete", "t1", 12)
-  const kinds = (await mgr.listCheckpoints(wt, "t1")).slice(1).map((c) => c.kind ?? "end")
+  const kinds = (await mgr.listCheckpoints(wt, "t1")).slice(2).map((c) => c.kind ?? "end")
   expect(kinds).toEqual(["start", "end"])
+})
+
+it("marks where a turn that changed nothing ended, and keeps it out of the list of turns", async () => {
+  await report("turn-start", "t1", 10)
+  await report("turn-complete", "t1", 12)
+  put("person.txt", "by hand\n")
+  const mine = (await mgr.listCheckpoints(wt, "t1")).filter((c) => c.who === "t1::tab-1")
+  expect(mine.map((c) => [c.kind, c.at])).toEqual([
+    ["start", new Date(T0 + 10 * 60_000).toISOString()],
+    ["end", new Date(T0 + 12 * 60_000).toISOString()],
+  ])
+})
+
+it("work after a turn's first stop is still that session's", async () => {
+  await report("turn-start", "t1", 10)
+  put("first.txt", "one\n")
+  await report("turn-complete", "t1", 12)
+  put("first.txt", "two\n")
+  await report("turn-complete", "t1", 13)
+  const mine = async () => (await mgr.listCheckpoints(wt, "t1")).filter((c) => c.who === "t1::tab-1")
+  expect(await mine()).toHaveLength(3)
+  await report("turn-complete", "t1", 20)
+  expect((await mine()).slice(3)).toMatchObject([{ kind: "end", at: new Date(T0 + 20 * 60_000).toISOString() }])
+})
+
+it("going back to a message resent seconds after Esc does not undo the stopped turn too", async () => {
+  await report("turn-start", "t1", 10)
+  put("first.txt", "from the stopped turn\n")
+  const [first, second] = [T0 + 10 * 60_000, T0 + 10 * 60_000 + 12_000]
+  const back = (before: number) =>
+    dispatch("task.rewindPlan", { taskId: "t1", tabId: "tab-1", before, sent: [first, second] }, ctx)
+  await expect(back(second)).rejects.toThrow("NO_CHECKPOINT")
+  expect(await back(first)).toMatchObject({ files: [{ path: "first.txt" }] })
 })
 
 it("refuses only while this session itself is mid-turn, and says when no snapshot is left", async () => {

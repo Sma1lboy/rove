@@ -20,12 +20,15 @@ async function rewindRequest(
   const before = optionalNumber(payload, "before")
   let to = optionalNumber(payload, "to")
   if (tabId && to === undefined && before !== undefined) {
-    to = checkpointBefore(await ctx.orch.listCheckpoints(taskId), tabKey(taskId, tabId), before)?.n
+    const sent = Array.isArray(payload.sent) ? payload.sent.filter((at) => typeof at === "number") : []
+    to = checkpointBefore(await ctx.orch.listCheckpoints(taskId), tabKey(taskId, tabId), before, sent)?.n
     if (to === undefined) throw new Error("NO_CHECKPOINT: no snapshot of the files is left from before that message")
   }
   if (to === undefined || !Number.isInteger(to) || to < 1) throw new Error("to must be a checkpoint number (>= 1)")
   if (!tabId) return { to, ...(running ? { running } : {}) }
   const expect = optionalString(payload, "expect")
+  const ask = optionalString(payload, "ask")
+  if (ask && !/^[\w-]{1,64}$/.test(ask)) throw new Error("ask must be a short id")
   const engines = ctx.tabs?.get(taskId).state?.tabs.filter((tab) => tab.kind === "engine") ?? []
   return {
     to,
@@ -35,6 +38,7 @@ async function rewindRequest(
     ...(undo ? { undo } : {}),
     ...(running ? { running } : {}),
     ...(expect ? { expect } : {}),
+    ...(ask ? { ask } : {}),
   }
 }
 

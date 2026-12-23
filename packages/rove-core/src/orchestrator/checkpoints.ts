@@ -6,6 +6,7 @@ import type {
   RewindRequest,
   TakeCheckpointOpts,
 } from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
+import { logDaemonError } from "@sma1lboy/rove-daemon/daemon/infra/crash-log.ts"
 import { pathWithin } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { gitRepoOf } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { workspaceBackendId, workspaceCapabilities } from "@sma1lboy/rove-daemon/workspace.ts"
@@ -35,7 +36,7 @@ export class WorkspaceCheckpoints implements CheckpointOrchestrator {
     private readonly store: Pick<TaskIndexStore, "get" | "list">,
     private readonly worktrees: Pick<
       GitWorktreeManager,
-      "pathExists" | "takeCheckpoint" | "listCheckpoints" | "planRewind" | "rewindToCheckpoint"
+      "pathExists" | "takeCheckpoint" | "listCheckpoints" | "planRewind" | "rewindToCheckpoint" | "settleRewinds"
     >,
     private readonly workspaces: Pick<WorkspaceRegistry, "get">,
     private readonly requireTask: (id: TaskId | string) => Task,
@@ -90,7 +91,10 @@ export class WorkspaceCheckpoints implements CheckpointOrchestrator {
     const owner = this.workspaceOwner(id)
     const own = this.canCheckpoint(id) ? this.workspaces.get(workspaceBackendId(owner)).checkpoints : undefined
     const dir = owner.worktreePath
+    const on = this.canCheckpoint(id) ? folderOf(owner)?.on : undefined
     if (!this.canCheckpoint(id) || !(await this.worktrees.pathExists(own ? dir : `${dir}/.git`))) {
+      if (on)
+        throw new Error(`CHECKPOINT_REFUSED: nothing was changed: ${on} did not answer, or ${dir} is gone from it`)
       throw new Error(
         `NOT_CHECKPOINTABLE: ${owner.kind === "task" ? "the task has no workspace on disk" : `a ${owner.kind} task works in your own checkout`}`,
       )
@@ -103,6 +107,14 @@ export class WorkspaceCheckpoints implements CheckpointOrchestrator {
       rewind: (d, req) => this.worktrees.rewindToCheckpoint(d, ownerId, req),
     }
     return { dir, via }
+  }
+
+  async settleRewinds(): Promise<void> {
+    for (const task of this.store.list()) {
+      if (task.sharesWorkspaceOf || task.deletion || !savesCheckpoints(task) || folderOf(task)?.on !== "") continue
+      const settled = this.alone([task], () => this.worktrees.settleRewinds(task.worktreePath))
+      await settled.catch((err: unknown) => logDaemonError(`unfinished rewind in ${task.worktreePath}`, err))
+    }
   }
 
   async takeCheckpoint(id: TaskId | string, opts?: TakeCheckpointOpts) {

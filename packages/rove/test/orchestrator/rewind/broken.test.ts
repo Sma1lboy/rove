@@ -263,6 +263,21 @@ describe.each(hosts)("a rewind that breaks half way on %s", (_where, exec) => {
     expect([f.read(file), f.mode(file), folders()]).toEqual([text, mode.toString(8), []])
   })
 
+  test("killed between placing a file and dropping its copy: the file leaves again, one a person made stays", async () => {
+    f.put("gone.txt", "old\n")
+    f.put("theirs.txt", "old\n")
+    const { n } = await f.start()
+    fs.rmSync(f.at("gone.txt"))
+    fs.rmSync(f.at("theirs.txt"))
+    f.put("a.txt", "agent\n")
+    await f.end()
+    const dir = await killed(n)
+    fs.linkSync(f.at("gone.txt"), path.join(dir, "in/1"))
+    fs.writeFileSync(path.join(dir, "in/2"), "old\n")
+    await f.plan(n)
+    expect([f.read("a.txt"), f.read("gone.txt"), f.read("theirs.txt")]).toEqual(["agent\n", "<gone>", "old\n"])
+  })
+
   test("a failed write of the staging area leaves no lock behind", async () => {
     const { n } = await f.start()
     f.put("a.txt", "agent\n")

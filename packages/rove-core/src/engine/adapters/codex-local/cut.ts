@@ -3,12 +3,14 @@ import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
 import {
   type ConversationCutter,
   type JsonlRecord,
+  inFolder,
   pointAt,
   readWhole,
   recordAt,
   recordsWith,
   saveBeside,
   timeOrderedId,
+  wholeRecords,
 } from "../../history/conversation-cut.ts"
 import { parseJsonl } from "./history-parse.ts"
 
@@ -36,7 +38,8 @@ export function codexCutter(fileOf: (sessionId: string) => Promise<string | unde
       const forked = isObject(meta) && isObject(meta.history_base)
       return pointAt(messages, ref, i > 0 || forked ? raw.subarray(0, turn.start) : null)
     },
-    async save(sessionId, keep) {
+    whole: async (sessionId) => wholeRecords(await fileOf(sessionId)),
+    async save(sessionId, keep, folder) {
       const file = await fileOf(sessionId)
       const head = recordAt(keep, 0)
       if (!file || head?.value.type !== "session_meta" || !isObject(head.value.payload))
@@ -50,7 +53,7 @@ export function codexCutter(fileOf: (sessionId: string) => Promise<string | unde
       }
       const stamp = now.toISOString().slice(0, 19).replaceAll(":", "-")
       const copy = Buffer.concat([Buffer.from(`${JSON.stringify(meta)}\n`), keep.subarray(head.end)])
-      await saveBeside(file, path.join(path.dirname(file), `rollout-${stamp}-${id}.jsonl`), copy)
+      await saveBeside(file, path.join(path.dirname(file), `rollout-${stamp}-${id}.jsonl`), inFolder(copy, folder))
       return id
     },
   }

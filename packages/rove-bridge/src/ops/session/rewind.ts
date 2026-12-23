@@ -1,11 +1,13 @@
 import { BridgeError } from "../../transport/protocol.ts"
-import { flag, optOneOf, optText, tabId, taskId } from "../args.ts"
+import { flag, optOneOf, optText, tabId, taskId, text } from "../args.ts"
 import type { Args, OpTable } from "../types.ts"
 
 const REF = /^[A-Za-z0-9@._/:-]{1,256}$/
 
+const inTab = (args: Args): string[] => [flag("task-id", taskId(args)), flag("tab", tabId(args))]
+
 function where(args: Args): string[] {
-  const argv = [flag("task-id", taskId(args)), flag("tab", tabId(args))]
+  const argv = inTab(args)
   const [message, undo] = [optText(args, "message", 256), optText(args, "undo", 64)]
   if ((message === undefined) === (undo === undefined)) throw new BridgeError("BAD_ARGS", "pass message or undo")
   if (!REF.test(message ?? undo ?? "")) throw new BridgeError("BAD_ARGS", "that is not a message or rewind id")
@@ -15,6 +17,20 @@ function where(args: Args): string[] {
 }
 
 export const rewindOps: OpTable = {
+  "chat.fork": {
+    kind: "write",
+    destructive: false,
+    wraps: "rove api fork-from (a new session from a message, with the files as they were then)",
+    run(args, { api }) {
+      const message = text(args, "message", 256)
+      if (!REF.test(message)) throw new BridgeError("BAD_ARGS", "that is not a message id")
+      return api.verb("fork-from", [
+        ...inTab(args),
+        flag("message", message),
+        ...(args.through === true ? ["--through"] : []),
+      ])
+    },
+  },
   "chat.rewindPreview": {
     kind: "read",
     destructive: false,
