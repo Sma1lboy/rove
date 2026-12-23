@@ -8,6 +8,18 @@ function manifest(id: string): EngineScreenManifest {
   return found
 }
 
+describe("cursor screen manifest", () => {
+  it("reads the folder trust question as blocked", () => {
+    const screen = [
+      "Cursor Agent can execute code and access files in this directory.",
+      "Do you trust the contents of this directory?",
+      "[a] Trust this workspace",
+      "[q] Quit",
+    ].join("\n")
+    expect(classifyScreen(manifest("cursor"), screen)).toBe("blocked")
+  })
+})
+
 describe("cline screen manifest", () => {
   const cline = manifest("cline")
 

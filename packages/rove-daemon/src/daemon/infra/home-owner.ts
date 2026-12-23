@@ -1,8 +1,8 @@
 import { rename, unlink, writeFile } from "node:fs/promises"
 import { type DaemonSocketState, probeDaemonSocket } from "../../client/daemon-process.ts"
-import { isProcessAlive } from "../runtime/socket-guard.ts"
 import { acquireLeaseDatabase, daemonHomeOwnerPath, readHomeOwnerClaim } from "./home-lease.ts"
 import { OWNER_ONLY_FILE_MODE, ensureOwnerOnlyStateDir } from "./owner-only.ts"
+import { isProcessAlive } from "./process-alive.ts"
 import { processOfRecord } from "./process-record.ts"
 
 const heldLeases = new Set<object>()

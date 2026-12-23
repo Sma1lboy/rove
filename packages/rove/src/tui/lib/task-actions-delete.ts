@@ -10,7 +10,9 @@ import {
 } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import { removalBody } from "@sma1lboy/rove-core/lib/pure/removal-body.ts"
 import { projectLabel } from "@sma1lboy/rove-core/lib/pure/repo-label.ts"
+import { listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
 import { dirtyRefusalReason } from "@sma1lboy/rove-core/orchestrator/errors.ts"
 import { childrenOf } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
@@ -83,6 +85,17 @@ export async function forgetProjectFlow(ctx: TaskActionContext, repo: string): P
   await ctx.reload?.()
 }
 
+function deleteBody(tasks: readonly Task[], task: Task, deleteBranch: boolean): string {
+  const machine = task.workspace?.machine
+  const body = removalBody(
+    { id: task.id, kind: task.kind, machine },
+    machine ? listMachines().flatMap((m) => (m.sandbox ? [{ alias: m.alias, owner: m.sandbox.owner }] : [])) : [],
+    tasks.filter((row) => row.id !== task.id).map((row) => row.workspace?.machine),
+  )
+  if (body === "deleteBodyTask" && deleteBranch) return t("tasks.confirm.deleteBodyTaskBranch")
+  return t(`tasks.confirm.${body}`, machine ? { machine } : undefined)
+}
+
 export async function deleteTaskFlow(ctx: TaskActionContext, taskId: string): Promise<void> {
   if (!ctx.orch) return
   const task = ctx.tasks().find((t) => t.id === taskId)
@@ -125,13 +138,7 @@ export async function deleteTaskFlow(ctx: TaskActionContext, taskId: string): Pr
       title: t(task.kind === "dir" ? "tasks.confirm.deleteTitleDir" : "tasks.confirm.deleteTitle", {
         title: task.title,
       }),
-      body: t(
-        task.kind === "dir"
-          ? "tasks.confirm.deleteBodyDir"
-          : deleteBranch
-            ? "tasks.confirm.deleteBodyTaskBranch"
-            : "tasks.confirm.deleteBodyTask",
-      ),
+      body: deleteBody(ctx.tasks(), task, deleteBranch),
       cancelLabel: t("tasks.confirm.cancel"),
       confirmLabel: t("tasks.confirm.deleteConfirm"),
       danger: true,

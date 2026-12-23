@@ -109,3 +109,37 @@ test("kitty navigation follows the child PTY application cursor and keypad modes
   await settle()
   expect(harness.last().writeLog.join("")).toBe("\x1bOA\x1bOH\x1bOM\x1b[A\x1b[H\r")
 })
+
+const OPTION_K = { legacy: "\x1bk", kitty: "\x1b[107;3u" }
+const COMMAND_K = "\x1b[107;9u"
+
+function ChordProbe(props: { readonly fired: string[] }) {
+  useBindings(() => ({
+    bindings: ["alt+k", "cmd+k"].map((key) => ({ key, cmd: () => void props.fired.push(key) })),
+  }))
+  return <text>probe</text>
+}
+
+test("Option reaches an alt+ binding and Command a cmd+ binding, with and without kitty", async () => {
+  const fired: string[] = []
+  const { mockInput } = await renderComponent(<ChordProbe fired={fired} />, { width: 20, height: 3 })
+  for (const bytes of [OPTION_K.legacy, OPTION_K.kitty, COMMAND_K]) {
+    act(() => mockInput.pressKey(bytes))
+    await settle(60)
+  }
+  expect(fired).toEqual(["alt+k", "alt+k", "cmd+k"])
+})
+
+test("Option+C and Ctrl+F reach the program in the terminal", async () => {
+  const harness = createScriptedPtyRegistry()
+  const { mockInput } = await renderComponent(
+    <Terminal cwd="/wt" taskId="option-c" focused registry={harness.registry} />,
+    { width: 60, height: 12, providers: { dialog: true } },
+  )
+  await acquiredPty(harness)
+  for (const bytes of ["\x1bc", "\x1b[99;3u", "\x06"]) {
+    act(() => mockInput.pressKey(bytes))
+    await settle(60)
+  }
+  expect(harness.last().writeLog).toEqual(["\x1bc", "\x1bc", "\x06"])
+})

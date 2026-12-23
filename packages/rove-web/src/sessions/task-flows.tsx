@@ -1,6 +1,7 @@
 import { firstLine } from "@sma1lboy/rove-client/lib/first-line.ts"
 import { isDiskFull } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { type LandPr, landConfirmText, landPrText, landRefusalText } from "@sma1lboy/rove-core/lib/pure/land-refusal.ts"
+import { removalBody } from "@sma1lboy/rove-core/lib/pure/removal-body.ts"
 import { type Landed, landedText, publishedReposText } from "@sma1lboy/rove-core/lib/pure/repo-results.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ACTIONS, DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
@@ -306,15 +307,13 @@ function childrenOf(model: AppModel, id: string): readonly TaskRow[] {
 
 function deleteBody(model: AppModel, task: Pick<TaskRow, "id" | "kind" | "workspaceOn">): string {
   const machine = task.workspaceOn
-  if (!machine) return tc("tasks", task.kind === "dir" ? "confirm.deleteBodyDir" : "confirm.deleteBodyTask")
-  const box = sandboxRows(model).find((row) => row.alias === machine)
-  if (!box) return tc("tasks", "confirm.deleteBodyRemote", { machine })
-  if (box.sandboxOwner)
-    return tc("tasks", box.sandboxOwner === task.id ? "confirm.deleteBodySandboxOwner" : "confirm.deleteBodySandbox", {
-      machine,
-    })
-  const others = (model.tasks.get()?.tasks ?? []).some((row) => row.workspaceOn === machine && row.id !== task.id)
-  return tc("tasks", others ? "confirm.deleteBodySandbox" : "confirm.deleteBodySandboxLast", { machine })
+  const others = (model.tasks.get()?.tasks ?? []).filter((row) => row.id !== task.id)
+  const body = removalBody(
+    { id: task.id, kind: task.kind, machine },
+    sandboxRows(model).map((row) => ({ alias: row.alias, owner: row.sandboxOwner })),
+    others.map((row) => row.workspaceOn),
+  )
+  return tc("tasks", `confirm.${body}`, machine ? { machine } : undefined)
 }
 
 export function deleteTaskDialog(
