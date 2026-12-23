@@ -21,6 +21,7 @@ const KEPT_OPS: ReadonlySet<string> = new Set([
   "builtinMods.list",
   "usage.get",
   "usage.stats",
+  "usage.sessions",
   "turns.list",
   "repo.digest",
   "engines.list",

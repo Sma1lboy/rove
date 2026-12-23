@@ -16,6 +16,7 @@ export interface JsonlUsageLog {
   readonly kind: "jsonl"
   roots(): readonly string[]
   readonly needles: readonly string[]
+  folderOf?(cwd: string): string
   parse(line: string, state: ParseState): UsageEntry | null
 }
 

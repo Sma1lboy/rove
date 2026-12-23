@@ -12,10 +12,24 @@ In the browser, click the quota bar at the bottom of the sidebar, then **Open us
 
 | View | Covers | Shows |
 |---|---|---|
-| **Receipt** | Rove sessions, last 14 days | Tokens per day, model and session, and quota |
+| **Receipt** | Rove sessions, last 14 days | Tokens per day and model, use per session, and quota |
 | **Stats** | Every engine log on this computer, last 42 days | Tokens, cost, active days, use per engine |
 
-Stats reads the logs of Claude Code, Codex, OpenCode, Pi and OMP, including work you did outside Rove. It opens only in a browser on the same computer, not through a tunnel or the relay.
+Stats reads the logs of Claude Code, Codex, OpenCode, Pi and OMP, including work you did outside Rove. Stats opens only in a browser on the same computer, not through a tunnel or the relay.
+
+## Which sessions used the most
+
+**By session** on the Receipt ranks sessions by their share of each engine's use, for today or the last 7 days. Sessions that another session started are grouped under it. Click a session to open it.
+
+The share is weighted: a cache read counts 0.2 and output counts 4. Engines don't publish how use counts toward a quota, so treat it as an estimate.
+
+Rove reads these figures from the engine logs on this computer, so three things can be missing:
+
+- **Unmatched** is use from deleted sessions and from work outside Rove. OpenCode, Pi and OMP logs can end up here too.
+- Engines whose logs Rove can't read are named under the list.
+- Sessions running on another machine are not included.
+
+It also works on your phone.
 
 ## Cost per merged session
 

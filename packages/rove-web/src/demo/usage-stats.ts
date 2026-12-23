@@ -65,3 +65,62 @@ export function demoUsageStats(now: number) {
     },
   }
 }
+
+const use = (tokens: number, cost: number, unpricedTokens = 0) => ({
+  tokens,
+  output: Math.round(tokens * 0.004),
+  weighted: Math.round(tokens * 0.24),
+  cost,
+  unpricedTokens,
+})
+type DemoUse = ReturnType<typeof use>
+const sum = (all: readonly DemoUse[]) =>
+  all.reduce((a, b) => ({
+    tokens: a.tokens + b.tokens,
+    output: a.output + b.output,
+    weighted: a.weighted + b.weighted,
+    cost: a.cost + b.cost,
+    unpricedTokens: a.unpricedTokens + b.unpricedTokens,
+  }))
+
+function demoEngine(engine: string, untied: DemoUse | null, families: readonly (readonly [string, DemoUse][])[]) {
+  const sessions = families.flatMap((family) => {
+    const [root, ...children] = family
+    if (!root) return []
+    return [
+      {
+        taskId: root[0],
+        own: root[1],
+        total: sum(family.map(([, own]) => own)),
+        children: children.map(([taskId, own]) => ({ taskId, own })),
+      },
+    ]
+  })
+  return { engine, untied, sessions, total: sum([...sessions.map((s) => s.total), ...(untied ? [untied] : [])]) }
+}
+
+export function demoUsageSessions(now: number) {
+  const day = (scale: number) => {
+    const u = (millions: number, cost: number, unpriced = 0) =>
+      use(millions * scale * 1e6, cost * scale, unpriced * scale * 1e6)
+    return [
+      demoEngine("claude", u(9, 5.1), [
+        [
+          ["T-WORK", u(38, 21.4)],
+          ["T-SETUP", u(17, 9.6)],
+          ["T-OPENING", u(6, 0, 6)],
+        ],
+        [["T-REV", u(24, 13.2)]],
+        [["T-OLD", u(4, 2.3)]],
+      ]),
+      demoEngine("codex", null, [[["T-LAND", u(21, 12.8)]], [["T-IDLE", u(8, 4.4)]]]),
+    ]
+  }
+  return {
+    sessions: { today: day(1), week: day(5.5) },
+    readers: ["claude", "codex", "opencode", "pi", "omp"],
+    scannedAt: now - 60_000,
+    scanning: null,
+    error: null,
+  }
+}

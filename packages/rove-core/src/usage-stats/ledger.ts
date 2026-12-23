@@ -51,6 +51,10 @@ export interface UsageRow {
   readonly unpricedTokens: number
 }
 
+export interface UsageFileRow extends UsageRow {
+  readonly path: string
+}
+
 export interface UsageLedgerSnapshot {
   readonly since: string
   readonly through: string
@@ -118,6 +122,13 @@ function freshFile(st: Stats): FileCache {
     keys: [],
     dupesOf: [],
   }
+}
+
+interface CellRow {
+  readonly engine: string
+  readonly path: string
+  readonly key: string
+  readonly c: Cells
 }
 
 interface Owners {
@@ -195,6 +206,7 @@ export class UsageLedger {
   private activeScan: Promise<UsageLedgerSnapshot> | null = null
   private lastSnapshot: UsageLedgerSnapshot | null = null
   private readonly owners: Owners = { owner: new Map() }
+  private queried: readonly CellRow[] = []
 
   constructor(private readonly opts: LedgerOptions) {}
 
@@ -314,7 +326,7 @@ export class UsageLedger {
       done = work.length - queue.length
     }
     if (dirty) await this.save(data)
-    const extraEngineRows: { engine: string; key: string; c: Cells }[] = []
+    const queried: CellRow[] = []
     for (const [engine, log] of this.opts.logs) {
       if (log.kind !== "query") continue
       const seen = new Set<string>()
@@ -328,10 +340,35 @@ export class UsageLedger {
           addTo(buckets, entry)
         }
       } catch {}
-      for (const [key, c] of Object.entries(buckets)) extraEngineRows.push({ engine, key, c })
+      for (const [key, c] of Object.entries(buckets)) queried.push({ engine, path: "", key, c })
       await tick()
     }
-    return this.buildSnapshot(data, sinceDay, throughDay, work.length, this.now(), extraEngineRows)
+    this.queried = queried
+    return this.buildSnapshot(data, sinceDay, throughDay, work.length, this.now())
+  }
+
+  private *cellRows(data: LedgerFile): Generator<CellRow> {
+    for (const [engine, files] of Object.entries(data.files))
+      for (const [path, file] of Object.entries(files)) {
+        for (const [key, c] of Object.entries(file.buckets)) yield { engine, path, key, c }
+        if (!file.pending) continue
+        const one: Record<string, Cells> = {}
+        addTo(one, file.pending)
+        for (const [key, c] of Object.entries(one)) yield { engine, path, key, c }
+      }
+    yield* this.queried
+  }
+
+  fileRows(since: string): UsageFileRow[] {
+    const rows: UsageFileRow[] = []
+    if (!this.data) return rows
+    for (const { engine, path, key, c } of this.cellRows(this.data)) {
+      const [day = "", model = ""] = key.split("\t")
+      if (day < since) continue
+      const [input, output, cacheRead, cacheWrite, entries, cost, unpricedTokens] = c
+      rows.push({ day, engine, model, path, input, output, cacheRead, cacheWrite, entries, cost, unpricedTokens })
+    }
+    return rows
   }
 
   private buildSnapshot(
@@ -340,12 +377,11 @@ export class UsageLedger {
     throughDay: string,
     filesCount: number,
     scannedAt: number,
-    extra: readonly { engine: string; key: string; c: Cells }[] = [],
   ): UsageLedgerSnapshot {
     const rows = new Map<string, UsageRow>()
-    const add = (engine: string, key: string, c: Cells) => {
+    for (const { engine, key, c } of this.cellRows(data)) {
       const [day = "", model = ""] = key.split("\t")
-      if (day < sinceDay || day > throughDay) return
+      if (day < sinceDay || day > throughDay) continue
       const id = `${engine}\t${key}`
       const p = rows.get(id)
       rows.set(id, {
@@ -361,16 +397,6 @@ export class UsageLedger {
         unpricedTokens: (p?.unpricedTokens ?? 0) + c[6],
       })
     }
-    for (const [engine, files] of Object.entries(data.files))
-      for (const file of Object.values(files)) {
-        for (const [key, c] of Object.entries(file.buckets)) add(engine, key, c)
-        if (file.pending) {
-          const one: Record<string, Cells> = {}
-          addTo(one, file.pending)
-          for (const [key, c] of Object.entries(one)) add(engine, key, c)
-        }
-      }
-    for (const item of extra) add(item.engine, item.key, item.c)
     return {
       since: sinceDay,
       through: throughDay,

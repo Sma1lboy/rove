@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { byEngineModel, dayKey, lastDays, maskName, normalizeModel, runway, topTasks } from "../src/usage/usage-data.ts"
+import { byEngineModel, dayKey, lastDays, maskName, normalizeModel, runway } from "../src/usage/usage-data.ts"
 
 const HOUR = 3_600_000
 const NOW = new Date(2026, 10, 6, 15, 0, 0).getTime()
@@ -33,7 +33,7 @@ describe("the usage window", () => {
     expect(window.days.at(-1)?.partial).toBe(false)
   })
 
-  test("engine/model rows and top tasks rank by tokens; an engine that reports no tokens counts turns only", () => {
+  test("engine/model rows rank by tokens; an engine that reports no tokens counts turns only", () => {
     const turns = [
       turn("a", 1, 5),
       turn("b", 2, 90),
@@ -43,10 +43,6 @@ describe("the usage window", () => {
     expect(byEngineModel(turns).map((row) => [row.model, row.tokens, row.turns])).toEqual([
       ["opus", 95, 3],
       ["sonnet", 10, 1],
-    ])
-    expect(topTasks(turns, 2).map((row) => [row.taskId, row.tokens])).toEqual([
-      ["b", 100],
-      ["a", 5],
     ])
   })
 

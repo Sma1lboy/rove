@@ -114,16 +114,6 @@ export function byEngineModel(turns: readonly TurnRecord[]): ModelRow[] {
   return [...rows.values()].sort((a, b) => b.tokens - a.tokens || b.turns - a.turns)
 }
 
-export interface TaskRowSum extends Sum {
-  readonly taskId: string
-}
-
-export function topTasks(turns: readonly TurnRecord[], limit: number): TaskRowSum[] {
-  const rows = new Map<string, TaskRowSum>()
-  for (const turn of turns) rows.set(turn.taskId, { taskId: turn.taskId, ...add(rows.get(turn.taskId) ?? EMPTY, turn) })
-  return [...rows.values()].sort((a, b) => b.tokens - a.tokens || b.turns - a.turns).slice(0, limit)
-}
-
 export interface QuotaWindow {
   readonly kind: string
   readonly label: string

@@ -7,7 +7,7 @@ import { demoImageReply } from "./demo-images.ts"
 import { demoKanban } from "./group-archive.ts"
 import { demoGroups } from "./groups.ts"
 import { LONG_CHAT, longChatAdd, longChatRead, longChatSay, quietEnd, quietStart } from "./long-chat.ts"
-import { demoUsageStats } from "./usage-stats.ts"
+import { demoUsageSessions, demoUsageStats } from "./usage-stats.ts"
 import extras from "./web-fixture.json"
 import { demoWidgets } from "./widgets.ts"
 
@@ -182,6 +182,7 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   const image = demoImageReply(op, args)
   if (image) return image
   if (op === "usage.stats") return demoUsageStats(now) as unknown as Json
+  if (op === "usage.sessions") return demoUsageSessions(now) as unknown as Json
   if (op === "tab.send" && /^\/clear\b/i.test(String(args.prompt ?? "").trim())) return { delivered: true }
   if (op === "tasks.tabs" && Array.isArray(args.taskIds)) {
     const tabsByTask: Obj = {}
