@@ -38,8 +38,9 @@ For a session on another computer, the search runs there and its results arrive 
 
 Open a text file and press **Edit** (on a phone, **More** > **Edit**). Code is coloured by file type, and the editor opens where you were reading. What you type is saved after a short pause, or at once with `ctrl+s` (`cmd+s` on macOS); **View** goes back. `ctrl+f` (`cmd+f`) finds and replaces, and `ctrl+z` (`cmd+z`) undoes.
 
-- Line endings, text encoding marks, a missing last newline and the file's permissions stay as they were.
+- Line endings (also mixed ones), text encoding marks, a missing last newline and the file's permissions stay as they were.
 - Select lines and press **Quote** to put them in the message box with the file's path and line numbers.
+- If you close the file before its text could be saved (no connection, or the file changed on disk), a notice says so. Open the file for editing again in the same browser to get the text back.
 - When an agent changes the file while you have unsaved text, nothing is overwritten: a bar offers **Compare**, **Reload from disk**, **Overwrite** and **Keep my edits**, as for [project docs](WEB-DOCS.md#let-an-agent-edit-it).
 - If another program saves twice in the same instant as you, the second text stays in the file and the first goes to a copy next to it, such as `notes.rove-1a2b3c4d.md`. The bar names it.
 - A read-only file is not saved until you press **Save anyway**, and it stays read-only.

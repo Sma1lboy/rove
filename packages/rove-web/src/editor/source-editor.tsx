@@ -11,6 +11,7 @@ import { useStore } from "../store.ts"
 import { passageHosts } from "../transcript/quote-selection.tsx"
 import { EDITOR_HOST } from "../ui/controls/editor.ts"
 import { languageFor } from "./language.ts"
+import { keepEndings, rawText, setCrlf, splitEndings } from "./line-endings.ts"
 import { markPassages, passageMarks } from "./passage-marks.ts"
 import type { Passage } from "./passage.ts"
 import type { TextDoc } from "./text-doc.ts"
@@ -93,6 +94,8 @@ const phrases = () =>
     "replaced $ matches": t("editor.replacedMany"),
   })
 
+const opened = (text: string, ending: string) => (ending === "\n" ? splitEndings(text) : { text, crlf: [] })
+
 const lineBreak = (text: string): string => (/\r\n/.test(text) && !/(?:^|[^\r])\n/.test(text) ? "\r\n" : "\n")
 
 export function changedSpan(before: string, after: string): { from: number; to: number; insert: string } {
@@ -150,16 +153,18 @@ export function SourceEditor(props: {
     const language = new Compartment()
     const spoken = languageFor(doc.source.name)
     const later = spoken instanceof Promise ? spoken : null
+    const { text, crlf } = opened(doc.state.get().text, ending)
     const view = new EditorView({
       parent,
       state: EditorState.create({
-        doc: doc.state.get().text,
+        doc: text,
         extensions: [
           EditorState.lineSeparator.of(ending),
           EditorState.readOnly.of(readOnly),
           EditorView.clipboardInputFilter.of((text) => text.replace(/\r\n?|\n/g, ending)),
           phrases(),
           history(),
+          keepEndings(crlf),
           search({ top: true }),
           highlightSelectionMatches(),
           lineNumbers ? numbers() : [],
@@ -184,7 +189,7 @@ export function SourceEditor(props: {
             indentWithTab,
           ]),
           EditorView.updateListener.of((update) => {
-            if (update.docChanged) doc.edit(update.state.sliceDoc())
+            if (update.docChanged) doc.edit(rawText(update.state))
           }),
         ],
       }),
@@ -204,12 +209,14 @@ export function SourceEditor(props: {
   useEffect(() => {
     const view = editor.current
     const next = doc.state.get().text
-    if (!view || view.state.sliceDoc() === next) return
+    if (!view || rawText(view.state) === next) return
+    const { text, crlf } = opened(next, ending)
     const before = view.state.doc.toString()
-    const after = view.state.toText(next).toString()
+    const after = view.state.toText(text).toString()
     const { from, to, insert } = changedSpan(before, after)
     view.dispatch({
       changes: { from, to, insert: Text.of(insert.split("\n")) },
+      effects: setCrlf.of(crlf),
       annotations: Transaction.addToHistory.of(false),
     })
   }, [doc, outside])
