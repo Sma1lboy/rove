@@ -21,9 +21,11 @@ vi.mock("@sma1lboy/rove-core/machines/remote-workspace.ts", async (importOrigina
 
 import { syncBaseOp } from "@sma1lboy/rove-client/client/remote-orchestrator-writes.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
+import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import { useWorkspaceTaskActions } from "../../src/tui-react/workspace/actions/host-task-actions"
+import { setMachineHub } from "../../src/tui-react/workspace/hub-singleton"
 
 const EXTRA = [{ name: "api", repo: "/r/api", branch: "feat", worktreePath: "/wt/api" }]
 const PR = { url: "https://github.com/o/web/pull/7" }
@@ -119,6 +121,34 @@ test("a computer whose older Rove pushed only the first repository is not report
   ])
 })
 
+test("a push whose other repositories could not be checked says so instead of reading as done", async () => {
+  there({ pushed: true, pr: PR })
+  const answer = mocks.forward.getMockImplementation() as (entry: object, verb: string) => Promise<object>
+  mocks.forward.mockImplementation(async (entry: object, verb: string) =>
+    verb === "publish"
+      ? { ok: true, result: { branch: "feat", pushed: true, pr: PR, othersUnread: true } }
+      : answer(entry, verb),
+  )
+  const { actions, toasts } = open({ workspace: { backend: "remote" } })
+  await actions.landTask("a")
+  expect(toasts).toEqual([])
+  expect(dialogs()).toEqual([
+    `Pushed "feat", one repository. dev did not say whether this session has others, so any others may not be pushed. Check there.\n${PR.url}`,
+  ])
+})
+
+test("a push whose answer never came is not called a failed push", async () => {
+  there({ pushed: true, pr: PR })
+  const answer = mocks.forward.getMockImplementation() as (entry: object, verb: string) => Promise<object>
+  const error = { code: "MACHINE_NO_ANSWER", message: "may or may not have happened" }
+  mocks.forward.mockImplementation(async (entry: object, verb: string) =>
+    verb === "publish" ? { ok: false, error } : answer(entry, verb),
+  )
+  const { actions } = open({ workspace: { backend: "remote" } })
+  await actions.landTask("a")
+  expect(dialogs()).toEqual([error.message])
+})
+
 test("landing two repositories names both, and one that fails says which and what already landed", async () => {
   const landPreflight = async () => ({ branch: "feat", landedOn: "main", baseDir: "/r/web" })
   const row = { status: "landed" }
@@ -145,4 +175,21 @@ test("syncing two repositories where the second conflicts names it", async () =>
   expect(await actions.syncBase("a")).toBe(false)
   expect(toasts).toEqual([])
   expect(dialogs()).toEqual(["Merge conflict — resolve then commit: api: a.ts"])
+})
+
+test("why another computer did not archive a session is shown whole, not cut to a toast", async () => {
+  const origin = { machineId: "box", hostLabel: "box" }
+  setMachineHub({ tasksSignal: () => ({ get: () => [{ id: "a", origin }] }) } as never)
+  const why = "box did not answer, so nothing was done there"
+  const unknown = "the link dropped, so it may or may not have happened"
+  const archiveTask = vi
+    .fn()
+    .mockRejectedValueOnce(new ApiError(why, "MACHINE_UNREACHABLE"))
+    .mockRejectedValueOnce(new ApiError(unknown, "MACHINE_NO_ANSWER"))
+  const { actions, toasts } = open({ origin }, { archivePreflight: async () => [], archiveTask })
+  await actions.archiveTask("a")
+  await actions.archiveTask("a")
+  setMachineHub(null)
+  expect(toasts).toEqual([])
+  expect(dialogs()).toEqual([`Couldn't archive: ${why}`, unknown])
 })

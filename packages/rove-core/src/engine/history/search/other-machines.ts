@@ -24,7 +24,6 @@ async function askMachine(entry: MachineEntry, params: ApiParams, signal: AbortS
   return socket && !signal.aborted ? forwardVerb(entry, "search", params, socket) : null
 }
 
-const TOO_OLD = new Set(["BAD_VERB", "UNKNOWN_VERB", "MACHINE_VERSION_SKEW"])
 const NOT_THERE = new Set(["NO_REMOTE_CHECKOUT", "FORK_MATCH", "REPO_UNRESOLVABLE"])
 
 export async function searchOtherMachines(
@@ -47,7 +46,7 @@ export async function searchOtherMachines(
       skipped.push(...found.skipped)
       truncated ||= found.truncated
     } else if (!answer || !NOT_THERE.has(answer.error.code)) {
-      notSearched.push({ machine, reason: answer && TOO_OLD.has(answer.error.code) ? "too-old" : "no-answer" })
+      notSearched.push({ machine, reason: answer?.error.code === "MACHINE_VERSION_SKEW" ? "too-old" : "no-answer" })
     }
   }
   return { matches, skipped, notSearched, truncated }

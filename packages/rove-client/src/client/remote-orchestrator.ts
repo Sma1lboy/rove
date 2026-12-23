@@ -14,6 +14,7 @@ import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc.ts"
 import {
   type CellPixelSize,
   type ChannelName,
+  type DaemonRequestName,
   type NoticeEventPayload,
   type SerializedTask,
   type SubscribeRole,
@@ -71,7 +72,10 @@ export { liveRowTokens } from "./remote-orchestrator-payloads.ts"
 
 export type RoveOrchestrator = Orchestrator | RemoteOrchestrator
 
+export type FarRequest = (name: DaemonRequestName, payload: unknown) => Promise<unknown> | undefined
+
 export class RemoteOrchestrator {
+  private taskClient: RoveDaemonClient
   private readonly tasksAcc = createStateCell<Task[]>([], "orchestrator.tasks")
   private readonly taskWire = new TaskWire(this.tasksAcc.set, () =>
     this.client.request<{ tasks?: SerializedTask[]; seq?: number }>("task.list", {
@@ -126,6 +130,7 @@ export class RemoteOrchestrator {
     private readonly client: RoveDaemonClient,
     options: RemoteOrchestratorOptions = {},
   ) {
+    this.taskClient = client
     this.ensureReachable = options.ensureReachable ?? ensureDaemonReachable
     this.role = options.role ?? "pane"
     this.cellPixelSize = options.cellPixelSize ?? null
@@ -200,7 +205,13 @@ export class RemoteOrchestrator {
   }
 
   private bind<A extends unknown[], R>(fn: (client: RoveDaemonClient, ...args: A) => R): (...args: A) => R {
-    return (...args) => fn(this.client, ...args)
+    return (...args) => fn(this.taskClient, ...args)
+  }
+
+  sendFarTasksWith(far: FarRequest): void {
+    const request = (name: DaemonRequestName, payload?: unknown) =>
+      far(name, payload) ?? this.client.request(name, payload)
+    this.taskClient = Object.create(this.client, { request: { value: request } }) as RoveDaemonClient
   }
 
   writeGraphics(data: Buffer): void {

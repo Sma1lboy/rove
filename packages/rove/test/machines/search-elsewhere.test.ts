@@ -19,7 +19,7 @@ describe("searching the other machines", () => {
     let hung: AbortSignal | undefined
     const answers: Record<string, ApiEnvelope> = {
       deck: found,
-      old: failed("BAD_VERB"),
+      old: failed("MACHINE_VERSION_SKEW"),
       off: failed("MACHINE_UNREACHABLE"),
       bare: failed("NO_REMOTE_CHECKOUT"),
     }

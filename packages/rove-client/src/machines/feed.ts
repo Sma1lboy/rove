@@ -2,6 +2,7 @@ import type { ReadableState } from "@sma1lboy/rove-core/lib/node/external-store.
 import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import type { RemoteOrchestrator } from "../client/remote-orchestrator.ts"
+import { farRequest } from "./far-request.ts"
 import { type MachineStatus, NO_LIVE, type RemoteLive, stampOrigin } from "./hub.ts"
 
 interface Remote {
@@ -61,6 +62,9 @@ export class MachineFeed {
     }
     this.stops = [raw.subscribe(take)]
     take()
+    local.sendFarTasksWith(
+      farRequest((taskId) => this.remoteTasksAcc.get()?.find((task) => String(task.id) === taskId)?.origin?.machineId),
+    )
   }
 
   machinesSignal(): ReadableState<readonly MachineStatus[]> {

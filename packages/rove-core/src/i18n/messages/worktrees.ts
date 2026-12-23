@@ -64,6 +64,8 @@ export const en = {
     publishOpenBody: '"{branch}" is on {host}. Push it from there to PR #{number}, which is already open?',
     published: 'Pushed "{branch}" to PR #{number}',
     publishedNoPr: 'Pushed "{branch}", but no pull request was opened: {reason}',
+    publishedOthersUnread:
+      'Pushed "{branch}", one repository. {host} did not say whether this session has others, so any others may not be pushed. Check there.',
     publishFailed: "Push & open PR failed: {error}",
     publishReposBody:
       "This session has {count} repositories on {host}. Push every one that has commits from there, and open a pull request in each?",
@@ -169,6 +171,8 @@ export const zh: typeof en = {
     publishOpenBody: '"{branch}" 在 {host} 上，PR #{number} 已经开着。要从那边把它推送到这个 PR 吗？',
     published: '已把 "{branch}" 推送到 PR #{number}',
     publishedNoPr: '已推送 "{branch}"，但没有开成 PR：{reason}',
+    publishedOthersUnread:
+      '推送了一个仓库（"{branch}"）。{host} 没有回答这个会话还有没有别的仓库，其余的不确定有没有推送，去那边看一下。',
     publishFailed: "推送并开 PR 失败：{error}",
     publishReposBody: "这个会话在 {host} 上有 {count} 个仓库。要从那台机器把每个有提交的仓库都推送，并各开一个 PR 吗？",
     publishedRepos: "推送了 {count} 个仓库里的 {pushed} 个",

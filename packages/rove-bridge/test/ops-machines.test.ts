@@ -66,10 +66,10 @@ test("machines.repos is a reason, never a throw, for a machine that cannot answe
   const refuse = (code: string) => () => {
     throw new BridgeError(code, `refused ${code}`)
   }
-  expect((await reposOf(store, { machine: "up" }, { "repo-list": refuse("UNKNOWN_VERB") }))?.result).toEqual({
+  expect((await reposOf(store, { machine: "up" }, { "repo-list": refuse("MACHINE_VERSION_SKEW") }))?.result).toEqual({
     repos: [],
     reason: "outdated",
-    message: "refused UNKNOWN_VERB",
+    message: "refused MACHINE_VERSION_SKEW",
   })
   expect(
     (await reposOf(store, { machine: "up" }, { "repo-list": refuse("MACHINE_UNREACHABLE") }))?.result,

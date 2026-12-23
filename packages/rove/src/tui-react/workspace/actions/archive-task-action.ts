@@ -1,5 +1,6 @@
 import type { ArchiveResult } from "@sma1lboy/rove-client/client/remote-orchestrator-writes.ts"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
+import { errorWithHint, failedText } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import type { ToastOptions } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import type { ArchivePreflightRow } from "@sma1lboy/rove-daemon/daemon/contracts/archive-contracts.ts"
@@ -60,9 +61,9 @@ export async function archiveTaskAction(
   const blocked = checked.some((row) => row.blocked)
   if (lost.length > 0 && !blocked && deps.confirmLost && !(await deps.confirmLost(title, lost))) return false
   const fail = (err: unknown, archiving: boolean): false => {
-    const msg = err instanceof Error ? err.message : String(err)
-    const error = REFUSAL_RE.exec(msg)?.[1] ?? msg
-    deps.notifyError(archiving ? t("tasks.archive.failed", { error }) : t("tasks.archive.restoreFailed", { error }))
+    const msg = errorWithHint(err)
+    const key = archiving ? "tasks.archive.failed" : "tasks.archive.restoreFailed"
+    deps.notifyError(failedText(err, REFUSAL_RE.exec(msg)?.[1] ?? msg, (error) => t(key, { error })))
     return false
   }
   const restore = async (back: ArchiveResult): Promise<void> => {

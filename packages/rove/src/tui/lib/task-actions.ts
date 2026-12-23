@@ -3,7 +3,7 @@ import { BOT_CONNECTOR } from "@sma1lboy/rove-core/bots/store.ts"
 import { availableEngineIds } from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import { errorMessage, errorWithHint, failedText } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import type { ToastOptions } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 import { getSavedRepos, isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
@@ -78,7 +78,7 @@ export async function renameTaskFlow(ctx: TaskActionContext, taskId: string): Pr
     await ctx.orch.setTitle(taskId, next)
   } catch (err) {
     ctx.logger.error(`${ctx.logPrefix} task.rename failed:`, err)
-    ctx.notifyError?.(t("tasks.toast.renameFailed", { error: errorMessage(err) }))
+    ctx.notifyError?.(failedText(err, errorWithHint(err), (error) => t("tasks.toast.renameFailed", { error })))
     return
   }
   await ctx.reload?.()

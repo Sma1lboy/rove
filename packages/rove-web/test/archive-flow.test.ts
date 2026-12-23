@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import type { ReactElement } from "react"
 import type { ArchivePreflightRow, TaskRow } from "rove-bridge/protocol"
+import { BridgeRequestError } from "../src/bridge.ts"
 import { t } from "../src/i18n/index.ts"
 import type { AppModel } from "../src/model.ts"
 import { archiveFlow, archiveMany } from "../src/sessions/archive/archive-flow.tsx"
@@ -181,4 +182,12 @@ test("merged sessions with unreadable or dirty checkouts do not look clean", () 
   expect(risk({ added: 0, deleted: 1 })).toBe(t("menu.archiveDirty"))
   expect(risk({ unreadable: true })).toBe(t("menu.archiveUnknown"))
   expect(risk()).toBe(t("menu.archiveUnknown"))
+})
+
+test("an archive the other computer never answered is not called a failure", async () => {
+  const { model, tasks } = fixture([{ id: "a" }])
+  const lost = new BridgeRequestError("MACHINE_NO_ANSWER", "may or may not have happened", {})
+  Object.assign(model, { act: async () => Promise.reject(lost) })
+  await archiveFlow(model, tasks[0] as TaskRow)
+  expect(toasts.get()[0]?.text).toBe(lost.message)
 })

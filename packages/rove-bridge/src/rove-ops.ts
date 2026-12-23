@@ -270,6 +270,7 @@ async function runLandTask(api: BridgeApi, taskId: string, strategy: "merge" | "
     pr?: { url: string } | null
     prError?: string
     repos?: readonly PublishedRepo[] | LandResult["repos"]
+    othersUnread?: true
     worktree?: LandResult["worktree"]
   }>("land", [flag("task-id", code?.taskId ?? taskId), flag("strategy", strategy)], code?.machine)
   if (res.landedOn !== undefined)
@@ -287,6 +288,7 @@ async function runLandTask(api: BridgeApi, taskId: string, strategy: "merge" | "
       prUrl: res.pr?.url ?? null,
       prError: res.prError ?? null,
       ...(res.repos && res.repos.length > 1 ? { repos: res.repos as readonly PublishedRepo[] } : {}),
+      ...(res.othersUnread ? { othersUnread: true } : {}),
     },
   }
 }

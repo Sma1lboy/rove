@@ -1,4 +1,4 @@
-import { errorWithHint } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import { errorWithHint, failedText } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { landPrText, landRefusalText } from "@sma1lboy/rove-core/lib/pure/land-refusal.ts"
 import { publishedReposText } from "@sma1lboy/rove-core/lib/pure/repo-results.ts"
 import type { LandPreflightResult, Published } from "@sma1lboy/rove-daemon/daemon/contracts/land-contracts.ts"
@@ -46,14 +46,20 @@ export async function publishTaskAction(deps: PublishTaskDeps): Promise<boolean>
       const { summary, lines, failed } = publishedReposText(t, done.repos)
       if (failed) deps.notifyNeedsInput([summary, ...lines].join("\n"))
       else deps.notifyInfo(summary)
-    } else if (done.pr)
+    } else if (done.othersUnread)
+      deps.notifyNeedsInput(
+        [t("worktrees.land.publishedOthersUnread", { branch: done.branch, host }), done.pr?.url ?? done.prError ?? ""]
+          .filter(Boolean)
+          .join("\n"),
+      )
+    else if (done.pr)
       deps.notifyInfo(
         t("worktrees.land.published", { branch: done.branch, number: done.pr.url.split("/").at(-1) ?? "?" }),
       )
     else deps.notifyNeedsInput(t("worktrees.land.publishedNoPr", { branch: done.branch, reason: done.prError ?? "?" }))
     return true
   } catch (err) {
-    deps.notifyError(t("worktrees.land.publishFailed", { error: errorWithHint(err) }))
+    deps.notifyError(failedText(err, errorWithHint(err), (error) => t("worktrees.land.publishFailed", { error })))
     console.error("[rove publish] failed:", err)
     return false
   }

@@ -52,7 +52,7 @@ Open a remote session in the TUI or web client just like a local one: terminals 
 
 - **Questions, approvals and finished turns** from the remote session reach the web inbox and its alerts. Connecting, or reconnecting after a drop, does not repeat what was already waiting.
 - **Pull requests:** the web client's Commit, Create PR, Push & open PR, Merge PR and checks work on a remote session. Rove on the remote machine opens and merges the PR with its own `gh` login; the list of checks is read with this computer's. The same goes for a session whose agent runs here and whose worktree is there: its branch, changes and pull request show on its row, and Land, Sync, Merge PR and renaming the branch happen on that machine. Fork and Open in editor stay in the menu with the reason they do not work.
-- **A dropped link:** a request is sent once. If the link drops before the answer, Rove says it may or may not have happened (`MACHINE_NO_ANSWER`) and does not try again.
+- **A dropped link:** a request is sent once. If the link drops before the answer, or that computer stops responding for about 35 seconds, Rove says it may or may not have happened (`MACHINE_NO_ANSWER`) and does not try again.
 - **An older Rove there** answers `MACHINE_VERSION_SKEW`. Its sessions still open; without inbox support there, nothing from it reaches your inbox.
 
 ## Repos are named by id, not path
