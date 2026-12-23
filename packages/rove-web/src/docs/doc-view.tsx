@@ -6,7 +6,8 @@ import type { TaskRow } from "rove-bridge/protocol"
 import { resolveTaskTabId } from "../browser/browser-deliver.ts"
 import { type FileJump, jumpWaits, takeJump } from "../browser/file-jump.ts"
 import { pageMenu } from "../browser/phone-browser-more.tsx"
-import { SourceEditor } from "../editor/lazy-editor.ts"
+import { RichEditor, SourceEditor } from "../editor/lazy-editor.ts"
+import { mixedLineEndings } from "../editor/mixed-endings.ts"
 import { type Passage, passageQuote, renderedPassage } from "../editor/passage.ts"
 import { ConflictBar, SaveNote } from "../editor/save-bar.tsx"
 import { useTextDoc } from "../editor/text-doc.ts"
@@ -26,7 +27,7 @@ import { addToMessage, docMenu, findRenamed, followRename } from "./doc-actions.
 import { DocHistory } from "./doc-history.tsx"
 import { DocLinks } from "./doc-links.tsx"
 import { docSource } from "./doc-source.ts"
-import { docEditing, docScroll } from "./doc-views.ts"
+import { docEditing, docMarkdown, docScroll } from "./doc-views.ts"
 import { FollowersButton, followDoc, useDocSessions } from "./notes/doc-followers.tsx"
 import { rangeOf, useMarks } from "./notes/doc-marks.ts"
 import { DocNotesBar } from "./notes/doc-notes-bar.tsx"
@@ -103,6 +104,7 @@ export function DocView({
   const [editing, setEditing] = useState(() => docEditing.get(source.key) === true)
   const [history, setHistory] = useState(false)
   const { sessions, reload } = useDocSessions(model, task.id, name, shown)
+  const [markdown, setMarkdown] = useState(() => docMarkdown.get("on") === true)
   const quote = useCallback(
     (passage: Passage) => {
       const text = passageQuote(source.path(), passage)
@@ -153,7 +155,12 @@ export function DocView({
     }
   }, [gone, model, name])
   const readOnly = state.disk?.readOnly
-  const long = state.text.length > RENDERED_MAX_CHARS
+  // biome-ignore lint/correctness/useExhaustiveDependencies: typing must not swap the editor under the cursor
+  const { long, mixed } = useMemo(
+    () => ({ long: state.text.length > RENDERED_MAX_CHARS, mixed: mixedLineEndings(state.text) }),
+    [doc, state.phase, state.outside, editing, history, markdown],
+  )
+  const formattable = editing && !long && !mixed && !history && !readOnly
 
   if (state.phase === "loading" || state.phase === "failed")
     return (
@@ -211,6 +218,21 @@ export function DocView({
         <div className="flex min-w-0 flex-1">
           <SaveNote doc={doc} />
         </div>
+        {formattable && (
+          <Button
+            variant={markdown ? "iconOn" : "icon"}
+            aria-label={t("rich.asMarkdown")}
+            title={t("rich.asMarkdown")}
+            aria-pressed={markdown}
+            onClick={() => {
+              docMarkdown.set("on", !markdown)
+              setMarkdown(!markdown)
+              show(null)
+            }}
+          >
+            <Icon name="markdown" />
+          </Button>
+        )}
         <FollowersButton model={model} taskId={task.id} name={name} sessions={sessions} />
         {!narrow && (
           <Button
@@ -228,6 +250,18 @@ export function DocView({
         <DocHistory model={model} task={task} doc={doc} shown={shown} />
       ) : readOnly ? (
         <p className={SIDE_EMPTY}>{t(readOnly === "too-large" ? "docs.tooLarge" : "docs.notText")}</p>
+      ) : editing && !long && !markdown ? (
+        <DocLinks model={model} taskId={task.id} shown={shown}>
+          <RichEditor
+            doc={doc}
+            label={name}
+            quoteKey={source.key}
+            onQuote={quote}
+            onNote={annotate}
+            marks={marks}
+            goTo={goTo}
+          />
+        </DocLinks>
       ) : editing || long ? (
         <SourceEditor
           doc={doc}

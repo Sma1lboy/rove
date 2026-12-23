@@ -8,13 +8,13 @@ import { t } from "../../../i18n/index.ts"
 import { scrollToPos } from "../plugins/offscreen.ts"
 import { useTextEscape } from "./text-escape.ts"
 
-interface Heading {
+export interface Heading {
   readonly pos: number
   readonly level: number
   readonly text: string
 }
 
-function headings(editor: Editor): Heading[] {
+export function headings(editor: Editor): Heading[] {
   const out: Heading[] = []
   editor.state.doc.descendants((node, pos) => {
     if (node.type.name === "heading" && node.textContent.trim())
@@ -24,7 +24,7 @@ function headings(editor: Editor): Heading[] {
   return out
 }
 
-function go(editor: Editor, { pos }: Heading, focus: boolean): void {
+export function goToHeading(editor: Editor, { pos }: Heading, focus: boolean): void {
   if (editor.isEditable) editor.commands.setTextSelection(pos + 1)
   if (focus) editor.view.focus()
   scrollToPos(editor.view, pos + 1, "start")
@@ -67,7 +67,7 @@ export function Outline({ editor, className }: { editor: Editor; className: stri
                 onClick={(e) => {
                   const focus = typing.current || e.detail === 0
                   close()
-                  requestAnimationFrame(() => go(editor, row, focus))
+                  requestAnimationFrame(() => goToHeading(editor, row, focus))
                 }}
               >
                 <span className={CLIP}>{row.text}</span>

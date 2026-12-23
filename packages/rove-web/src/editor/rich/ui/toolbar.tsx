@@ -4,12 +4,21 @@ import { iconButton } from "@sma1lboy/rove-ui/recipes.ts"
 import type { Editor } from "@tiptap/core"
 import { type MouseEvent, useEffect, useState } from "react"
 import { t } from "../../../i18n/index.ts"
+import { isTouch } from "../../../keys/key-hints.ts"
+import { useNarrow } from "../../../shell/layout.ts"
 import { type MenuItem, menu } from "../../../ui.ts"
-import { RICH_BAR, RICH_BAR_END, RICH_BAR_GROUP } from "../../../ui/controls/rich-text.ts"
+import {
+  RICH_BAR,
+  RICH_BAR_END,
+  RICH_BAR_GROUP,
+  RICH_BAR_STYLE,
+  RICH_TOOL_PHONE,
+} from "../../../ui/controls/rich-text.ts"
 import { BLOCKS, type Block, canHold, isBlock, setBlock } from "../blocks.ts"
-import { type OpenPath, editLink, linkMenu } from "../link-actions.tsx"
+import { editLink, linkMenu } from "../link-actions.tsx"
+import type { OpenPath } from "../links.ts"
 import { alignColumn } from "../plugins/tables.ts"
-import { Outline } from "./outline.tsx"
+import { Outline, goToHeading, headings } from "./outline.tsx"
 
 const MARKS = [
   ["bold", "bold", "rich.bold"],
@@ -59,7 +68,9 @@ function useHeld(editor: Editor): Held {
 function below(e: MouseEvent<HTMLElement>, items: MenuItem[]): void {
   const target = e.currentTarget
   const box = target.getBoundingClientRect()
-  menu.set({ x: box.left, y: box.bottom + 4, target, items, fromKeyboard: e.detail === 0 })
+  const writing = document.activeElement
+  const keepFocus = isTouch() && writing instanceof HTMLElement && writing.isContentEditable
+  menu.set({ x: box.left, y: box.bottom + 4, target, items, fromKeyboard: e.detail === 0, keepFocus })
 }
 
 function tableItems(editor: Editor): MenuItem[] {
@@ -86,21 +97,23 @@ function Tool(props: {
   off?: boolean
   onClick: (e: MouseEvent<HTMLButtonElement>) => void
 }) {
+  const narrow = useNarrow()
   return (
     <Button
       variant={props.on ? "iconOn" : "icon"}
+      className={narrow ? RICH_TOOL_PHONE : ""}
       aria-label={props.label}
       title={props.label}
       aria-pressed={props.on}
       disabled={props.off}
       onClick={props.onClick}
     >
-      <Icon name={props.icon} />
+      <Icon name={props.icon} size={narrow ? "lg" : "sm"} />
     </Button>
   )
 }
 
-export function Toolbar(props: { editor: Editor; onFind: () => void; openPath?: OpenPath }) {
+export function Toolbar(props: { editor: Editor; onFind: () => void; openPath: OpenPath | null }) {
   const { editor } = props
   const { on, off } = useHeld(editor)
   const blockItem = (block: Block): MenuItem => ({
@@ -109,6 +122,61 @@ export function Toolbar(props: { editor: Editor; onFind: () => void; openPath?: 
   })
   const style = STYLES.find((block) => block !== "text" && on.includes(block)) ?? "text"
   const canEdit = editor.isEditable
+  const narrow = useNarrow()
+  const link = (target: HTMLElement) =>
+    on.includes("mark:link") ? linkMenu(editor, target, props.openPath) : editLink(editor)
+  const folded = (target: HTMLElement): MenuItem[] => {
+    const rows = headings(editor)
+    const typing = editor.view.hasFocus()
+    const top = Math.min(...rows.map((row) => row.level))
+    return [
+      ...(off.includes("marks")
+        ? []
+        : [
+            ...MARKS.filter(([mark]) => mark !== "bold").map(([mark, , label]) => ({
+              label: t(label),
+              section: "marks",
+              checked: on.includes(`mark:${mark}`),
+              run: () => void editor.chain().focus().toggleMark(mark).run(),
+            })),
+            { label: t("rich.link"), section: "marks", checked: on.includes("mark:link"), run: () => link(target) },
+          ]),
+      ...LISTS.filter(([block]) => block !== "bullets" && !off.includes(block)).map(([block]) => ({
+        ...blockItem(block),
+        section: "lists",
+        checked: on.includes(block),
+      })),
+      {
+        label: t("rich.outline"),
+        section: "find",
+        ...(rows.length
+          ? {
+              children: rows.map((row) => ({
+                label: `${"\u2003".repeat(row.level - top)}${row.text}`,
+                run: () => void requestAnimationFrame(() => goToHeading(editor, row, typing)),
+              })),
+            }
+          : { unavailable: t("rich.noHeadings") }),
+      },
+      { label: t("rich.find"), section: "find", run: props.onFind },
+    ]
+  }
+  const undoRedo = (
+    <>
+      <Tool
+        icon="undo"
+        label={t("rich.undo")}
+        off={off.includes("undo")}
+        onClick={() => void editor.chain().focus().undo().run()}
+      />
+      <Tool
+        icon="forward"
+        label={t("rich.redo")}
+        off={off.includes("redo")}
+        onClick={() => void editor.chain().focus().redo().run()}
+      />
+    </>
+  )
   return (
     <div
       className={RICH_BAR}
@@ -119,11 +187,12 @@ export function Toolbar(props: { editor: Editor; onFind: () => void; openPath?: 
     >
       {canEdit && (
         <>
-          <span className={RICH_BAR_GROUP}>
+          <span className={RICH_BAR_STYLE}>
             <Button
               variant="pill"
-              className="h-7 px-1 touch:min-h-10"
+              className={`px-1 ${narrow ? "h-11" : "h-7 min-w-0 flex-initial! touch:min-h-10"}`}
               aria-haspopup="menu"
+              aria-label={t(`rich.blocks.${style}`)}
               title={t("rich.turnInto")}
               onClick={(e) =>
                 below(
@@ -135,12 +204,12 @@ export function Toolbar(props: { editor: Editor; onFind: () => void; openPath?: 
                 )
               }
             >
-              {t(`rich.blocks.${style}`)}
+              <span className="truncate">{t(narrow ? `rich.short.${style}` : `rich.blocks.${style}`)}</span>
               <Icon name="chevron-down" size="xs" />
             </Button>
           </span>
           <span className={RICH_BAR_GROUP}>
-            {MARKS.map(([mark, icon, label]) => (
+            {MARKS.filter(([mark]) => !narrow || mark === "bold").map(([mark, icon, label]) => (
               <Tool
                 key={mark}
                 icon={icon}
@@ -150,18 +219,18 @@ export function Toolbar(props: { editor: Editor; onFind: () => void; openPath?: 
                 onClick={() => void editor.chain().focus().toggleMark(mark).run()}
               />
             ))}
-            <Tool
-              icon="link"
-              label={t("rich.link")}
-              on={on.includes("mark:link")}
-              off={off.includes("marks")}
-              onClick={(e) =>
-                on.includes("mark:link") ? linkMenu(editor, e.currentTarget, props.openPath) : editLink(editor)
-              }
-            />
+            {!narrow && (
+              <Tool
+                icon="link"
+                label={t("rich.link")}
+                on={on.includes("mark:link")}
+                off={off.includes("marks")}
+                onClick={(e) => link(e.currentTarget)}
+              />
+            )}
           </span>
           <span className={RICH_BAR_GROUP}>
-            {LISTS.map(([block, icon]) => (
+            {LISTS.filter(([block]) => !narrow || block === "bullets").map(([block, icon]) => (
               <Tool
                 key={block}
                 icon={icon}
@@ -181,25 +250,21 @@ export function Toolbar(props: { editor: Editor; onFind: () => void; openPath?: 
               />
             )}
           </span>
-          <span className={RICH_BAR_GROUP}>
-            <Tool
-              icon="undo"
-              label={t("rich.undo")}
-              off={off.includes("undo")}
-              onClick={() => void editor.chain().focus().undo().run()}
-            />
-            <Tool
-              icon="forward"
-              label={t("rich.redo")}
-              off={off.includes("redo")}
-              onClick={() => void editor.chain().focus().redo().run()}
-            />
-          </span>
+          {!narrow && <span className={RICH_BAR_GROUP}>{undoRedo}</span>}
         </>
       )}
       <span className={RICH_BAR_END}>
-        <Outline editor={editor} className={iconButton({ small: true })} />
-        <Tool icon="search" label={t("rich.find")} onClick={props.onFind} />
+        {narrow && canEdit ? (
+          <>
+            {undoRedo}
+            <Tool icon="more" label={t("menu.more")} onClick={(e) => below(e, folded(e.currentTarget))} />
+          </>
+        ) : (
+          <>
+            <Outline editor={editor} className={iconButton({ small: true })} />
+            <Tool icon="search" label={t("rich.find")} onClick={props.onFind} />
+          </>
+        )}
       </span>
     </div>
   )

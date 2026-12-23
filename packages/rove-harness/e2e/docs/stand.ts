@@ -43,7 +43,7 @@ export const shoot = async (page: Page, name: string) => {
   await page.screenshot({ path: join(SHOTS, `${name}.png`) })
 }
 
-export async function visit(context: BrowserContext, taskId: string, phone = false): Promise<Page> {
+export async function visit(context: BrowserContext, taskId: string, phone = false, markdown = true): Promise<Page> {
   const page = await context.newPage()
   page.setDefaultTimeout(15_000)
   const waiting = new Map<unknown, string>()
@@ -71,19 +71,31 @@ export async function visit(context: BrowserContext, taskId: string, phone = fal
     setTimeout(() => check(`no page error (${err.message.split("\n")[0]})`, false, { stack: err.stack, cut }), 300)
   })
   await page.addInitScript(
-    ([id]) => {
+    ([id, markdown]) => {
       if (window !== window.top || localStorage.getItem("rove.web.panels")) return
+      if (markdown) localStorage.setItem("rove.web.docMarkdown", JSON.stringify({ on: true }))
       localStorage.setItem("rove.web.panels", JSON.stringify({ [id as string]: { columns: [{ kind: "files" }], weights: {} } }))
       localStorage.setItem("rove.web.panelOpen", "1")
       localStorage.setItem("rove.web.phoneView", JSON.stringify({ [`${id}::tab-1`]: "files" }))
     },
-    [taskId],
+    [taskId, markdown] as const,
   )
   await keepBlobs(page)
   await page.goto((bridge as Bridge).url)
   await pick(page, taskId, phone)
-  if (phone) await page.getByLabel("Search text in files").filter({ visible: true }).first().waitFor()
+  if (phone) await toFiles(page)
   return page
+}
+export async function toFiles(page: Page): Promise<void> {
+  const files = page.getByLabel("Search text in files").filter({ visible: true }).first()
+  const shown = (name: string) => page.getByRole("menuitemradio", { name, exact: true }).filter({ visible: true }).first()
+  const more = page.getByRole("button", { name: "More", exact: true }).filter({ visible: true }).first()
+  await files.or(more).first().waitFor()
+  if (await until(() => files.isVisible(), 1500)) return
+  await more.click()
+  if (!(await until(() => shown("Files").isVisible(), 1500))) await page.getByText("Views", { exact: true }).filter({ visible: true }).last().click()
+  await shown("Files").click()
+  await files.waitFor()
 }
 export async function pick(page: Page, taskId: string, phone = false): Promise<void> {
   const row = phone ? `[data-row='${taskId}']` : `[data-rail-body] [data-row='${taskId}']`
@@ -95,6 +107,7 @@ export const open = (page: Page, name: string) => list(page).getByRole("button",
 export const mode = (page: Page, name: "View" | "Edit" | "History") => page.getByRole("radio", { name, exact: true }).filter({ visible: true }).click()
 export const text = (page: Page) => page.locator("[data-doc-text]").filter({ visible: true })
 export const editor = (page: Page) => page.locator("[data-text-editor] .cm-content").filter({ visible: true })
+export const rich = (page: Page) => page.locator("[data-rich-editor] .ProseMirror").filter({ visible: true })
 export const select = (page: Page, words: string) =>
   text(page)
     .locator("p", { hasText: words })

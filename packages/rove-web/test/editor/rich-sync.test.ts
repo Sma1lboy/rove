@@ -255,5 +255,6 @@ test("only links that open a page or an address in the document are allowed", ()
     "\\\\evil.com",
   ])
     expect(safeHref(bad)).toBeNull()
-  for (const good of ["https://a.b", "mailto:a@b.c", "./x.md", "/docs/x.md", "#part"]) expect(safeHref(good)).toBe(good)
+  for (const good of ["https://a.b", "notes.md:12", "mailto:a@b.c", "./x.md", "/docs/x.md", "#part"])
+    expect(safeHref(good)).toBe(good)
 })

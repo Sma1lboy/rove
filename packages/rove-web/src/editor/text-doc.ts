@@ -88,6 +88,7 @@ export class TextDoc {
   private writing: Promise<void> = Promise.resolve()
   private left: Promise<unknown> | null = null
   readonly slot: string
+  readonly editors = new Set<() => void>()
 
   constructor(
     readonly source: TextSource,
@@ -197,7 +198,12 @@ export class TextDoc {
     })
   }
 
+  private handIn(): void {
+    for (const editor of this.editors) editor()
+  }
+
   private arrive(disk: DiskText | null): void {
+    if (!disk || disk.readOnly) this.handIn()
     const s = this.state.get()
     if (s.phase !== "ready") this.first(disk)
     else if (revOf(disk) === revOf(s.disk)) {
@@ -284,6 +290,7 @@ export class TextDoc {
   }
 
   async settle(): Promise<TextState> {
+    this.handIn()
     await this.writing
     for (let i = 0; i < SETTLE_TRIES; i++) {
       const s = this.state.get()

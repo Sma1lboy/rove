@@ -29,6 +29,7 @@ export function MenuSheet({
     <Sheet
       key={opened.count}
       label={sub?.label ?? (state.target?.getAttribute("aria-label") || state.target?.textContent?.trim() || moreLabel)}
+      keepFocus={state.keepFocus}
       onClose={onClose}
     >
       {(close) => {
@@ -47,7 +48,7 @@ export function MenuSheet({
               </SheetRow>
             )}
             {items.map((item, i) => (
-              <Fragment key={item.label}>
+              <Fragment key={`${i} ${item.label}`}>
                 {(i === 0 ? !!sub : item.section !== items[i - 1]?.section) && <hr className={SHEET_SEP} />}
                 <SheetRow
                   tone={item.unavailable ? "muted" : item.danger ? "danger" : "ink"}

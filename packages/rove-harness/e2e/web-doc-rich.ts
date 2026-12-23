@@ -1,0 +1,304 @@
+import { chmod, stat, unlink, writeFile } from "node:fs/promises"
+import { join } from "node:path"
+import type { BrowserContext, Page } from "@playwright/test"
+import { PHONE, WIDE, browser, check, dir, editor, mode, onDisk, open, pick, rich, shoot, toFiles, until, visit, walk } from "./docs/stand.ts"
+
+const TEXT = "---\nowner: web\n---\n\nPlan\n====\n\nFirst words.\n\n*   one\n*   two\n\nSecond words.\n\n<!-- kept -->\n"
+const bar = (page: Page) => page.locator("[data-text-conflict]").filter({ visible: true })
+const readOnly = (page: Page) => page.locator("[data-pill-toast]", { hasText: "read-only" }).filter({ visible: true })
+const toggle = (page: Page) => page.getByRole("button", { name: "Edit Markdown" }).filter({ visible: true })
+
+async function start(context: BrowserContext, task: string, name: string, phone = false): Promise<Page> {
+  const page = await visit(context, task, phone, false)
+  await open(page, name)
+  await mode(page, "Edit")
+  await rich(page).getByText("First words.").waitFor()
+  return page
+}
+async function caret(page: Page, words: string): Promise<void> {
+  await rich(page).getByText(words).click()
+  await page.keyboard.press("End")
+}
+
+async function together(context: BrowserContext, A: string, B: string): Promise<void> {
+  await writeFile(join(dir, "both.md"), TEXT)
+  const one = await start(context, A, "both.md")
+  const two = await start(await (browser as NonNullable<typeof browser>).newContext(WIDE), B, "both.md")
+  await caret(two, "Second words.")
+  await caret(one, "First words.")
+  await one.keyboard.type(" From A.")
+  await rich(two).getByText("First words. From A.").waitFor()
+  check("two formatted editors: what one types shows in the other", true)
+  await two.keyboard.type(" From B.")
+  const both = TEXT.replace("First words.", "First words. From A.").replace("Second words.", "Second words. From B.")
+  check("the other keeps its cursor, and both edits are saved", await until(async () => (await onDisk("both.md")) === both), await onDisk("both.md"))
+  await rich(one).getByText("Second words. From B.").waitFor()
+
+  await Promise.all([one.keyboard.type(" One more from A."), two.keyboard.type(" One more from B.")])
+  await Bun.sleep(4000)
+  const now = (await onDisk("both.md")) ?? ""
+  const merged = now.includes("One more from A.") && now.includes("One more from B.")
+  const asked = (await bar(one).count()) + (await bar(two).count())
+  check("typing at the same moment either keeps both or asks", merged || asked === 1, { now, asked })
+  const shown = [await rich(one).innerText(), await rich(two).innerText()]
+  check("and nobody loses words from their own screen", shown[0]?.includes("One more from A.") === true && shown[1]?.includes("One more from B.") === true, shown)
+  await shoot(two, "rich-together-desktop")
+  for (const page of [one, two]) if (await bar(page).count()) await bar(page).getByRole("button", { name: "Overwrite", exact: true }).click()
+  const level = async () => (await bar(one).count()) + (await bar(two).count()) === 0 && (await rich(one).innerText()) === (await rich(two).innerText())
+  check("after the choice both show the same text", await until(level))
+
+  await toggle(two).click()
+  await editor(two).getByText("First words.").click()
+  await two.keyboard.press("End")
+  await two.keyboard.type(" **Loud** from Markdown.")
+  await rich(one).locator("strong", { hasText: "Loud" }).waitFor()
+  check("one person in Markdown and one formatted see the same text", true)
+}
+
+async function choice(context: BrowserContext, A: string): Promise<void> {
+  await writeFile(join(dir, "choice.md"), TEXT)
+  await writeFile(join(dir, "other.md"), TEXT)
+  const page = await start(context, A, "choice.md")
+  check("Edit starts formatted", (await rich(page).count()) === 1)
+  await caret(page, "First words.")
+  await page.keyboard.type(" Typed, then switched.")
+  await toggle(page).click()
+  await editor(page).waitFor()
+  check("one press goes to the Markdown source, with the words just typed", (await editor(page).innerText()).includes("Typed, then switched."), await editor(page).innerText())
+  await shoot(page, "rich-source-desktop")
+  await page.reload()
+  await editor(page).waitFor()
+  check("the choice is remembered after a reload", true)
+  await open(page, "other.md")
+  await mode(page, "Edit")
+  await editor(page).waitFor()
+  check("and for other documents", (await rich(page).count()) === 0)
+  await toggle(page).click()
+  await rich(page).waitFor()
+  check("one press goes back", true)
+}
+
+async function history(context: BrowserContext, A: string): Promise<void> {
+  await writeFile(join(dir, "versions.md"), TEXT)
+  const page = await start(context, A, "versions.md")
+  await caret(page, "First words.")
+  await page.keyboard.type(" Typed just now.")
+  await mode(page, "History")
+  const versions = page.locator("[data-doc-history] [data-version]").filter({ visible: true })
+  await until(async () => (await versions.count()) === 2)
+  check("History has the words typed just before it was opened", (await onDisk("versions.md"))?.includes("Typed just now.") === true && (await versions.count()) === 2, await versions.allInnerTexts())
+  await versions.nth(1).locator("button[aria-expanded]").click()
+  const restore = versions.nth(1).getByRole("button", { name: "Restore this version" })
+  let was = -1
+  await until(async () => {
+    await page.waitForTimeout(200)
+    const at = (await restore.boundingBox())?.y ?? -1
+    const still = at === was && at > 0
+    was = at
+    return still
+  })
+  await restore.click()
+  check("an older version comes back byte for byte", await until(async () => (await onDisk("versions.md")) === TEXT), await onDisk("versions.md"))
+  await mode(page, "Edit")
+  await rich(page).getByText("First words.", { exact: true }).waitFor()
+  check("the formatted editor shows the restored text", !(await rich(page).innerText()).includes("Typed just now."))
+}
+
+async function keyboard(context: BrowserContext, A: string): Promise<void> {
+  await writeFile(join(dir, "keyboard.md"), `# Plan\n\n${Array.from({ length: 60 }, (_, i) => `Line ${i + 1} of the plan.`).join("\n\n")}\n`)
+  const page = await visit(context, A, true, false)
+  await open(page, "keyboard.md")
+  await mode(page, "Edit")
+  await rich(page).getByText("Line 19 of the plan.").tap()
+  const caret = () => page.evaluate(() => {
+    const box = (el: Element | null | undefined) => el?.getBoundingClientRect() ?? new DOMRect()
+    const bar = [...document.querySelectorAll("[data-rich-editor] [role=toolbar]")].find((el) => el.getClientRects().length)
+    return { line: box(getSelection()?.anchorNode?.parentElement).bottom, top: box(bar).top, bottom: box(bar).bottom, up: document.documentElement.hasAttribute("data-keyboard") }
+  })
+  const before = await caret()
+  await page.evaluate(() => {
+    const seen = visualViewport as VisualViewport
+    Object.defineProperty(seen, "height", { configurable: true, get: () => 480 })
+    seen.dispatchEvent(new Event("resize"))
+  })
+  await Bun.sleep(400)
+  const after = await caret()
+  check("keyboard: the line being edited started below where the keyboard comes", before.line > 480, before)
+  check("keyboard: the toolbar sits on its top edge", after.up && after.bottom <= 480 && after.bottom > 460, after)
+  check("keyboard: the line being edited stays above the toolbar", after.line > 0 && after.line <= after.top, after)
+  await shoot(page, "rich-keyboard-phone")
+  await page.locator("[data-rich-editor] [role=toolbar]").getByRole("button", { name: "More", exact: true }).tap()
+  const sheet = page.getByRole("dialog", { name: "More" })
+  await sheet.waitFor()
+  await Bun.sleep(500)
+  const box = await sheet.boundingBox()
+  check("keyboard: More opens above it", box !== null && box.y >= 0 && box.y + box.height <= 481, box)
+  await shoot(page, "rich-keyboard-more-phone")
+}
+
+async function removed(context: BrowserContext, A: string): Promise<void> {
+  await writeFile(join(dir, "removed.md"), TEXT)
+  const page = await start(context, A, "removed.md")
+  await caret(page, "First words.")
+  await page.keyboard.type(" On")
+  await until(async () => (await onDisk("removed.md"))?.includes("First words. On") === true)
+  const letters = "abcdefghijklmnopqrstuvwxyz".repeat(3)
+  const typing = page.keyboard.type(letters, { delay: 70 })
+  await Bun.sleep(100)
+  await unlink(join(dir, "removed.md"))
+  await typing
+  await bar(page).waitFor()
+  check("a document deleted while I type keeps every letter on screen", (await rich(page).innerText()).includes(`On${letters}`), await rich(page).innerText())
+  await bar(page).getByRole("button", { name: "Save it again", exact: true }).click()
+  check("and writes them back when I ask", await until(async () => (await onDisk("removed.md")) === TEXT.replace("First words.", `First words. On${letters}`)), await onDisk("removed.md"))
+}
+
+const links = (phone: boolean) => async (context: BrowserContext, A: string): Promise<void> => {
+  const at = phone ? 390 : 1440
+  await writeFile(join(dir, "target.md"), `# Target\n\nYou are there.\n${"\nMore.\n".repeat(60)}\nThe last word.\n`)
+  await writeFile(join(dir, "links.md"), "# Links\n\nFirst words.\n\nSee [the target](target.md).\n\nSee [its end](target.md:126).\n\nSee [nothing](src/math.ts).\n\nSee [the app](http://localhost:4321/).\n")
+  const from = () => start(context, A, "links.md", phone)
+  const menu = async (page: Page, words: string) => {
+    await rich(page).getByText(words, { exact: true }).click()
+    const tools = page.locator("[data-rich-editor] [role=toolbar]").filter({ visible: true })
+    if (phone) await tools.getByRole("button", { name: "More", exact: true }).tap()
+    await (phone ? page.getByRole("menuitemradio", { name: "Link", exact: true }).or(page.getByRole("menuitem", { name: "Link", exact: true })) : tools.getByRole("button", { name: "Link", exact: true })).click()
+    await page.getByRole("menuitem", { name: "Remove link", exact: true }).waitFor()
+    return page.getByRole("menuitem", { name: "Open link", exact: true })
+  }
+  const target = (page: Page) => page.locator("[data-doc='target.md']").filter({ visible: true })
+  const page = await from()
+  await (await menu(page, "the target")).click()
+  await target(page).getByText("You are there.").waitFor()
+  check(`${at}: a link to another document opens it from the formatted editor`, true)
+  await page.close()
+  const second = await from()
+  if (phone) await (await menu(second, "its end")).click()
+  else await rich(second).getByText("its end", { exact: true }).click({ modifiers: ["ControlOrMeta"] })
+  await target(second).waitFor()
+  const scrolled = () => target(second).evaluate((el) => Math.max(...[...el.querySelectorAll("*")].map((one) => one.scrollTop)))
+  check(`${at}: and at the line in the link`, await until(async () => (await scrolled()) > 300, 5000), await scrolled())
+  await second.close()
+  const third = await from()
+  check(`${at}: a link that leads nowhere offers no way to open it`, (await (await menu(third, "nothing")).count()) === 0)
+  await third.close()
+  const fourth = await from()
+  let outside = 0
+  context.on("page", () => outside++)
+  await (await menu(fourth, "the app")).click()
+  const inside = fourth.locator("section[data-kind='browser'] input").filter({ visible: true })
+  check(`${at}: a page on this machine opens in Rove's own browser`, (await until(async () => (await inside.evaluateAll((all) => all.map((el) => (el as HTMLInputElement).value))).some((one) => one.includes("4321")), 5000)) && outside === 0, outside)
+}
+
+async function states(context: BrowserContext, A: string, phone = false): Promise<void> {
+  const where = phone ? "phone" : "desktop"
+  const names = { locked: `locked-${where}.md`, kept: `kept-${where}.md` }
+  const copy = `/docs/kept-${where}.rove-1a2b3c4d.md`
+  await context.routeWebSocket(/\/ws/, (ws) => {
+    const server = ws.connectToServer()
+    const writes = new Set<unknown>()
+    ws.onMessage((raw) => {
+      const sent = typeof raw === "string" ? JSON.parse(raw) : null
+      if (sent?.op === "doc.write") writes.add(sent.id)
+      server.send(raw)
+    })
+    server.onMessage((raw) => {
+      const got = typeof raw === "string" ? JSON.parse(raw) : null
+      if (got && writes.delete(got.id) && got.result?.conflict) ws.send(JSON.stringify({ ...got, result: { ...got.result, kept: copy } }))
+      else ws.send(raw)
+    })
+  })
+  for (const name of Object.values(names)) await writeFile(join(dir, name), TEXT)
+  const page = await start(context, A, names.locked, phone)
+  const typed = (words: string, text = TEXT) => text.replace("First words.", `First words.${words}`)
+
+  await chmod(join(dir, names.locked), 0o444)
+  await caret(page, "First words.")
+  await page.keyboard.type(" Mine.")
+  await readOnly(page).first().waitFor()
+  await shoot(page, `rich-locked-${where}`)
+  await page.keyboard.type(" More.")
+  check(`${where}: a read-only document of yours is saved with every typed word`, await until(async () => (await onDisk(names.locked)) === typed(" Mine. More.")), await onDisk(names.locked))
+  check(`${where}: it stays read-only`, ((await stat(join(dir, names.locked))).mode & 0o222) === 0)
+  await Bun.sleep(1000)
+  check(`${where}: and says so once`, (await readOnly(page).count()) <= 1, await readOnly(page).allInnerTexts())
+  await chmod(join(dir, names.locked), 0o644)
+
+  await page.goto(page.url())
+  if (phone) {
+    await pick(page, A, true)
+    await toFiles(page)
+  }
+  await open(page, names.kept)
+  await mode(page, "Edit")
+  await caret(page, "First words.")
+  await page.keyboard.type(" Mine.")
+  await writeFile(join(dir, names.kept), typed(" Theirs."))
+  await bar(page).waitFor()
+  check(`${where}: a conflict names the copy kept beside the document`, await until(async () => (await bar(page).innerText()).includes(copy)), await bar(page).innerText())
+  await caret(page, "First words. Mine.")
+  await page.keyboard.type(" Still typing.")
+  await Bun.sleep(3000)
+  check(`${where}: typing on during the conflict never writes over theirs`, (await onDisk(names.kept)) === typed(" Theirs."), await onDisk(names.kept))
+  check(`${where}: my words stay on screen during the conflict`, (await rich(page).innerText()).includes("First words. Mine. Still typing."), await rich(page).innerText())
+  await shoot(page, `rich-kept-${where}`)
+  await bar(page).getByRole("button", { name: "Reload from disk", exact: true }).click()
+  await rich(page).getByText("First words. Theirs.").waitFor()
+  await page.getByRole("button").getByText("Undo", { exact: true }).click()
+  await rich(page).getByText("First words. Mine. Still typing.").waitFor()
+  check(`${where}: Reload shows theirs and Undo brings mine back`, true)
+  await bar(page).getByRole("button", { name: "Overwrite", exact: true }).click()
+  check(`${where}: Overwrite saves mine`, await until(async () => (await onDisk(names.kept)) === typed(" Mine. Still typing.")), await onDisk(names.kept))
+}
+
+async function phone(context: BrowserContext, A: string): Promise<void> {
+  await writeFile(join(dir, "phone.md"), TEXT)
+  const page = await start(context, A, "phone.md", true)
+  await caret(page, "Second words.")
+  await page.keyboard.type(" From the phone.")
+  const typed = TEXT.replace("Second words.", "Second words. From the phone.")
+  check("phone: only the typed words change in the file", await until(async () => (await onDisk("phone.md")) === typed), await onDisk("phone.md"))
+  const tools = page.locator("[data-rich-editor] [role=toolbar]").filter({ visible: true })
+  await rich(page).getByText("Plan", { exact: true }).tap()
+  const style = tools.getByRole("button", { name: "Heading 1", exact: true })
+  await style.waitFor()
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    await Bun.sleep(400)
+    await shoot(page, `rich-tools-${width}`)
+    const cut = await tools.evaluate((bar) => {
+      const boxes = [...bar.querySelectorAll("button")].map((el) => ({ left: el.getBoundingClientRect().left, right: Math.max(el.getBoundingClientRect().right, ...[...el.children].map((one) => one.getBoundingClientRect().right)) }))
+      return boxes.filter(({ left, right }, i) => left < 0 || right > (boxes[i + 1]?.left ?? innerWidth) + 1).length
+    })
+    check(`phone: every tool is on screen, none over another, at ${width} px`, cut === 0, cut)
+    const name = await style.locator("span").first().evaluate((el) => ({ text: el.textContent, cut: el.scrollWidth > el.clientWidth }))
+    check(`phone: the heading level is readable at ${width} px`, name.text === "H1" && !name.cut, name)
+    const sizes = await tools.getByRole("button").evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map(({ width, height }) => [Math.round(width), Math.round(height)]))
+    check(`phone: tools are 44 px tall${width === 390 ? " and wide" : ""} at ${width} px`, sizes.every(([w = 0, h = 0], i) => h >= 44 && (i === 0 || w >= (width === 390 ? 44 : 36))), sizes)
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await tools.getByRole("button", { name: "Undo", exact: true }).tap()
+  check("phone: Undo is one tap away", await until(async () => (await onDisk("phone.md")) === TEXT), await onDisk("phone.md"))
+  await tools.getByRole("button", { name: "Redo", exact: true }).tap()
+  check("phone: and so is Redo", await until(async () => (await onDisk("phone.md")) === typed), await onDisk("phone.md"))
+  await toggle(page).tap()
+  await editor(page).waitFor()
+  await Bun.sleep(400)
+  await shoot(page, "rich-source-phone")
+  await toggle(page).tap()
+  await rich(page).getByText("From the phone.").waitFor()
+  check("phone: one press to Markdown and one back", true)
+}
+
+await walk([
+  ["together", WIDE, together],
+  ["choice", WIDE, choice],
+  ["history", WIDE, history],
+  ["phone", PHONE, phone],
+  ["keyboard", PHONE, keyboard],
+  ["removed", WIDE, removed],
+  ["links", WIDE, links(false)],
+  ["links-phone", PHONE, links(true)],
+  ["states", WIDE, (context, A) => states(context, A)],
+  ["states-phone", PHONE, (context, A) => states(context, A, true)],
+])

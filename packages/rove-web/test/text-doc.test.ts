@@ -272,3 +272,38 @@ test("a second change saved beside the file stays named until the conflict is se
   await doc.refresh()
   expect(now().conflict).toMatchObject({ disk: { text: "theirs 2" }, kept: file.keptAt })
 })
+
+test("saving first asks an open editor for what it has not handed over yet", async () => {
+  const { file, open } = setup("one", "editor")
+  const { doc, close } = await open()
+  doc.editors.add(() => doc.edit("still in the editor"))
+  expect(await savedFirst("editor")).toBeNull()
+  expect(file.text).toBe("still in the editor")
+  close()
+})
+
+for (const [what, change] of [
+  ["deleted", { text: null }],
+  ["made unreadable as text", { text: "x", binary: true }],
+] as const)
+  test(`words an editor still holds are kept when the file is ${what}`, async () => {
+    const { file, open, windows } = setup("one")
+    const { doc, now, close } = await open()
+    doc.editors.add(() => doc.edit("still typing"))
+    Object.assign(file, change)
+    await doc.refresh()
+    expect(now()).toMatchObject({ phase: "ready", text: "still typing" })
+    expect(now().conflict).toBeDefined()
+    expect(windows.one.take(doc.slot)?.text).toBe("still typing")
+    close()
+  })
+
+test("an editor is left to merge a change to a file it can still show", async () => {
+  const { file, open } = setup("one")
+  const { doc, now } = await open()
+  let asked = 0
+  doc.editors.add(() => void asked++)
+  file.text = "two"
+  await doc.refresh()
+  expect([asked, now().text]).toEqual([0, "two"])
+})
