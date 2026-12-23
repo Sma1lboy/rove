@@ -4,6 +4,7 @@ import { execHostForWorktreePath } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
 import { realOn } from "@sma1lboy/rove-core/worktree/file-on.ts"
 import { filePath, folderPath } from "@sma1lboy/rove-core/worktree/folder.ts"
+import { inGitFolder } from "@sma1lboy/rove-core/worktree/limited/git-folders.ts"
 import { readInside } from "@sma1lboy/rove-core/worktree/limited/read-inside.ts"
 import {
   type ApiParams,
@@ -35,21 +36,29 @@ async function realOrParent(exec: ExecHost, path: string): Promise<string> {
 
 const SENT_MAX_BYTES = 64 * 1024 * 1024
 
-export type ResolvedFiles = ReadonlyMap<string, string | null>
-
-export async function refuseFilesOutside(ctx: VerbContext, worktree: string): Promise<ResolvedFiles> {
+export async function refuseGitFolders(ctx: VerbContext, worktree: string): Promise<void> {
   const limit = ctx.caller.insideWorktree
-  const resolved = new Map<string, string | null>()
-  if (limit === undefined) return resolved
+  if (limit === undefined) return
   const exec = execHostForWorktreePath(worktree)
   const named = ctx.args.files(true).map((file) => ({ file, path: filePath(worktree, file) }))
   for (const file of ctx.args.files("folder")) named.push({ file, path: await folderPath(exec, worktree, file) })
   for (const { file, path } of named) {
-    const found = await inside(exec, worktree, path)
-    if (!found) throw refused(`${file} is outside the task's worktree`, limit)
-    resolved.set(file, found.real)
+    const git = await realOrParent(exec, path)
+      .then((real) => inGitFolder(exec, real))
+      .catch(() => {
+        throw new ApiError(`${file} cannot be read`, "NOT_READABLE")
+      })
+    if (git) throw refused(`${file} is in a git folder, which is off limits`, limit, "cannot use git folders")
   }
-  return resolved
+}
+
+export async function refuseFilesOutside(ctx: VerbContext, worktree: string): Promise<void> {
+  const limit = ctx.caller.insideWorktree
+  if (limit === undefined) return
+  const exec = execHostForWorktreePath(worktree)
+  for (const file of ctx.args.files(true))
+    if (!(await inside(exec, worktree, filePath(worktree, file))))
+      throw refused(`${file} is outside the task's worktree`, limit)
 }
 
 export async function refusePathOutside(worktree: string, path: string, limit: string): Promise<void> {
@@ -78,8 +87,7 @@ export async function refuseSentFilesOutside(ctx: VerbContext): Promise<void> {
     const found = await inside(here, worktree, expandTilde(file))
     if (!found) throw refused(`${file} is outside the task's worktree`, limit)
     if (found.real === null) throw new ApiError(`${file} does not exist`, "BAD_FLAG")
-    const range = { wholeUpTo: SENT_MAX_BYTES }
-    const { size, bytes } = await within(limit, () => readInside(here, worktree, found.real as string, file, range))
+    const { size, bytes } = await within(limit, () => readInside(worktree, found.real as string, file, SENT_MAX_BYTES))
     if (size > SENT_MAX_BYTES) throw new ApiError(`${file} is over ${SENT_MAX_BYTES} bytes`, "BAD_FLAG")
     ctx.args.sent.set(resolve(expandTilde(file)), bytes.toString("utf8"))
   }
@@ -127,20 +135,18 @@ async function inside(
 export function refused(
   why: string,
   limit: string,
-  only = "use files inside one",
+  only = "can only use files inside one",
   allow = "read any file, switch the server to full mode: rove mcp enable --mode full",
 ): ApiError {
   const colon = limit.indexOf(":")
   const by = limit.slice(0, colon)
   const who = limit.slice(colon + 1)
   if (by === "mcp") {
-    return new ApiError(`${why}, and a ${who} MCP client can only ${only}`, "MCP_FORBIDDEN", {
+    return new ApiError(`${why}, and a ${who} MCP client ${only}`, "MCP_FORBIDDEN", {
       hint: `to let MCP clients ${allow}`,
     })
   }
-  return new ApiError(
-    `${why}, and ${who} denies terminals to other machines, so they can only ${only}`,
-    "INBOUND_DENIED",
-    { hint: `on ${who}: rove machine inbound allow terminals` },
-  )
+  return new ApiError(`${why}, and ${who} denies terminals to other machines, so they ${only}`, "INBOUND_DENIED", {
+    hint: `on ${who}: rove machine inbound allow terminals`,
+  })
 }
