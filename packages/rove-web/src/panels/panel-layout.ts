@@ -1,6 +1,6 @@
 import type { TaskRow } from "rove-bridge/protocol"
 import { CELL_PX, MIN_WORKSPACE_WIDTH } from "../shell/layout.ts"
-import { tabAtMenu } from "../split/split-attention.ts"
+import { tabAtMenu } from "../split/tab-at-menu.ts"
 import { createStore } from "../store.ts"
 import { dragLayout } from "../ui.ts"
 import { PANEL_KINDS, type PanelKind } from "./panel-model.ts"

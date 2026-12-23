@@ -10,9 +10,9 @@ import {
   paneKey,
   reconcileSplitAttention,
   sortPaneAlerts,
-  tabAtMenu,
   visiblePaneRing,
 } from "../src/split/split-attention.ts"
+import { tabAtMenu } from "../src/split/tab-at-menu.ts"
 
 function status(patch: Partial<TabStatus>): TabStatus {
   return { kind: "idle", since: 0, alive: true, restored: false, tracked: true, ...patch }

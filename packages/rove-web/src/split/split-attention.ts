@@ -282,11 +282,6 @@ function betterAttentionRow(cur: AttentionRow | undefined, next: AttentionRow): 
   return next.at < cur.at ? next : cur
 }
 
-export function tabAtMenu(task: TaskRow | null | undefined, tabId: string | null, leafId?: string): boolean {
-  const status = tabId ? task?.tabStatus?.[tabId] : undefined
-  return status?.kind === "needs-input" && (status.pane === undefined || status.pane === leafId)
-}
-
 export function collectPaneInputs(args: {
   readonly tasks: readonly TaskRow[]
   readonly attention: readonly AttentionRow[]
