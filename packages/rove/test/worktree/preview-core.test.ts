@@ -154,7 +154,7 @@ describe("loadPreviewData", () => {
     const data = expectKind(await loadPreviewData(repo, "."), "diff")
     const files = unifiedDiffFiles(data.text)
     expect(files.map((f) => f.path)).toEqual(["huge.json", "part1.txt", "part2.txt", "part3.txt"])
-    expect(files.map((f) => f.note?.kind ?? "text")).toEqual(["binary", "text", "text", "binary"])
+    expect(files.map((f) => f.note?.kind ?? "text")).toEqual(["large", "text", "text", "large"])
     expect(data.text.length).toBeLessThan(1024 * 1024)
   })
 })
@@ -416,4 +416,63 @@ test("a preview outside any git repo still shows the file, not a git error", asy
   writeFileSync(join(dir, "note.txt"), "FIRST CONTENT\n")
   const data = expectKind(await loadPreviewData(dir, "note.txt"), "code")
   expect(data.text).toContain("FIRST CONTENT")
+})
+
+describe("large and odd worktrees", () => {
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd })
+
+  test("every new file is in the combined diff, past the number whose text is read", async () => {
+    const repo = makeRepo()
+    for (let i = 0; i < 230; i++) writeFileSync(join(repo, `new-${i}.ts`), "x\n")
+    const files = unifiedDiffFiles(expectKind(await loadPreviewData(repo, "."), "diff").text)
+    expect(files).toHaveLength(230)
+    expect(files.filter((f) => f.note?.kind === "unlisted")).toHaveLength(30)
+  })
+
+  test("a large text file is called large, with its line counts, and a binary one stays binary", async () => {
+    const repo = makeRepo()
+    const text = (word: string) => `${word.repeat(30)}\n`.repeat(10_000)
+    writeFileSync(join(repo, "wide file.ts"), text("aa"))
+    writeFileSync(join(repo, "blob.dat"), "\u0000a")
+    git(repo, "add", ".")
+    git(repo, "commit", "-qm", "wide")
+    writeFileSync(join(repo, "wide file.ts"), text("bbb"))
+    writeFileSync(join(repo, "blob.dat"), "\u0000b")
+    const files = unifiedDiffFiles(expectKind(await loadPreviewData(repo, "."), "diff").text)
+    expect(files.map((f) => [f.path, f.note])).toEqual([
+      ["blob.dat", { kind: "binary" }],
+      ["wide file.ts", { kind: "large", added: 10_000, deleted: 10_000 }],
+    ])
+  })
+
+  test("a repo with no commits shows its files as added", async () => {
+    const repo = mkdtempSync(join(tmpdir(), "rove-unborn-"))
+    git(repo, "init", "-q")
+    writeFileSync(join(repo, "staged.ts"), "one\n")
+    git(repo, "add", "staged.ts")
+    writeFileSync(join(repo, "loose.ts"), "two\n")
+    const files = unifiedDiffFiles(expectKind(await loadPreviewData(repo, "."), "diff").text)
+    expect(files.map((f) => f.path)).toEqual(["staged.ts", "loose.ts"])
+  })
+
+  test("a nested repository is named as one, in the combined diff and opened by itself", async () => {
+    const repo = makeRepo()
+    const nested = join(repo, "nested")
+    git(repo, "init", "-q", "nested")
+    writeFileSync(join(nested, "a.ts"), "x\n")
+    git(nested, "add", ".")
+    git(nested, "commit", "-qm", "n")
+    for (const path of [".", "nested/"]) {
+      const files = unifiedDiffFiles(expectKind(await loadPreviewData(repo, path), "diff").text)
+      expect(files.map((f) => [f.path, f.note?.kind])).toEqual([["nested", "repo"]])
+    }
+    git(repo, "-c", "advice.addEmbeddedRepo=false", "add", "nested")
+    expect(await loadFileContent(repo, "nested")).toMatchObject({ kind: "patch-note", note: { kind: "repo" } })
+  })
+
+  test("a removed line that starts with two dashes is a row, not a file name", () => {
+    const patch = "diff --git a/q.sql b/q.sql\n--- a/q.sql\n+++ b/q.sql\n@@ -1,2 +1 @@\n--- old note\n select 1\n"
+    expect(unifiedDiffFiles(patch)).toMatchObject([{ path: "q.sql", lines: 2 }])
+  })
 })

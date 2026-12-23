@@ -1,5 +1,5 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
-import { type MouseEvent, type ReactNode, memo, useEffect, useMemo, useRef, useState } from "react"
+import { type MouseEvent, type ReactNode, memo, useMemo, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
 import type { Note } from "../review/review-notes.ts"
 import {
@@ -39,29 +39,6 @@ export function useRowHandlers(handlers: RowHandlers): RowHandlers {
 }
 
 const MAX_DRAWN = 2000
-const DRAW_STEP = 400
-
-export function useDrawLimit(total: number, reach: number) {
-  const [limit, setLimit] = useState(DRAW_STEP)
-  const end = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const at = end.current
-    if (!at || limit >= total) return
-    const seen = new IntersectionObserver(
-      (hits) => hits.some((h) => h.isIntersecting) && setLimit((n) => n + DRAW_STEP),
-      {
-        root: at.parentElement,
-        rootMargin: "1200px 0px",
-      },
-    )
-    seen.observe(at)
-    return () => seen.disconnect()
-  }, [limit, total])
-  return { count: drawCount(limit, total, reach), end }
-}
-
-export const drawCount = (limit: number, total: number, reach: number): number =>
-  Math.min(total, Math.max(limit, reach + DRAW_STEP / 4))
 
 export const DiffLine = memo(function DiffLine(props: {
   index: number

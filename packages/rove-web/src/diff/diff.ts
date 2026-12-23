@@ -1,3 +1,6 @@
+import { type StubNote, patchPath, readStub } from "@sma1lboy/rove-core/lib/pure/diff-patch.ts"
+import { patchNoteText } from "./patch-note.ts"
+
 export type DiffRowKind = "file" | "hunk" | "add" | "del" | "ctx" | "meta"
 
 export interface DiffRow {
@@ -7,6 +10,7 @@ export interface DiffRow {
   readonly newNo: number | null
   readonly path: string | null
   readonly foreignOld?: true
+  readonly stub?: StubNote
 }
 
 const HUNK = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/
@@ -17,11 +21,12 @@ export function parseUnifiedDiff(text: string, fallbackPath: string | null = nul
   let newNo = 0
   let path = fallbackPath
   let inHunk = false
+  let head = -1
   for (const line of text.replace(/\n$/, "").split("\n")) {
     if (line.startsWith("diff --git ")) {
-      const m = / b\/(.+)$/.exec(line)
-      path = m ? m[1] : path
+      path = patchPath(line, path)
       inHunk = false
+      head = rows.length
       rows.push({ kind: "file", text: path ?? line, oldNo: null, newNo: null, path })
       continue
     }
@@ -34,6 +39,17 @@ export function parseUnifiedDiff(text: string, fallbackPath: string | null = nul
       continue
     }
     if (!inHunk) {
+      const named = patchPath(line, path)
+      if (named !== path && head >= 0) {
+        path = named
+        for (let i = head; i < rows.length; i++) rows[i] = { ...(rows[i] as DiffRow), path }
+        rows[head] = { ...(rows[head] as DiffRow), text: path ?? line }
+      }
+      const stub = readStub(line)
+      if (stub) {
+        rows.push({ kind: "meta", text: patchNoteText(stub), oldNo: null, newNo: null, path, stub })
+        continue
+      }
       rows.push({ kind: "meta", text: line, oldNo: null, newNo: null, path })
       continue
     }
@@ -130,7 +146,10 @@ export function fileStats(rows: readonly DiffRow[]): Map<number, { added: number
     }
     const stat = stats.get(at)
     if (!stat) return
-    if (row.kind === "add") stat.added++
+    if (row.stub?.kind === "large") {
+      stat.added += row.stub.added
+      stat.removed += row.stub.deleted
+    } else if (row.kind === "add") stat.added++
     else if (row.kind === "del") stat.removed++
   })
   return stats

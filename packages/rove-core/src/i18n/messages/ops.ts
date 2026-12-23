@@ -20,6 +20,11 @@ export const en = {
     emptyFile: "empty file",
     emptyAdded: "empty file added",
     emptyDeleted: "empty file deleted",
+    large: "too large to show here · +{added} −{deleted} · open this file to see it",
+    unlisted: "new file · open it to see its text",
+    listedOnly: "{count} files without their text, open one to read it",
+    listedOnlyOne: "1 file without its text, open it to read it",
+    repo: "separate Git repository · open it in a terminal to see its files",
     retryHint: "r to retry",
     notesPerFile: "notes are per-file — open a single file's diff to add them",
     review: {
@@ -58,6 +63,11 @@ export const zh: typeof en = {
     emptyFile: "空文件",
     emptyAdded: "新增空文件",
     emptyDeleted: "删除空文件",
+    large: "内容太大，这里不显示 · +{added} −{deleted} · 打开这个文件查看",
+    unlisted: "新文件 · 打开后可以看内容",
+    listedOnly: "有 {count} 个文件只列出名字，打开文件可以看内容",
+    listedOnlyOne: "有 1 个文件只列出名字，打开文件可以看内容",
+    repo: "另一个 Git 仓库 · 在终端里打开可以看里面的文件",
     retryHint: "按 r 重试",
     notesPerFile: "备注按单文件锚定——要加备注请打开单个文件的 diff",
     review: {

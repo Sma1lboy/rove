@@ -63,7 +63,7 @@ export function CompareDiff(props: {
   }, [model, taskId, scope, props.refresh, offline])
 
   const rows = useMemo(
-    () => (loaded?.kind === "rows" ? loaded.rows.filter((row) => row.kind !== "meta") : []),
+    () => (loaded?.kind === "rows" ? loaded.rows.filter((row) => row.kind !== "meta" || row.stub !== undefined) : []),
     [loaded],
   )
   const stats = useMemo(() => fileStats(rows), [rows])

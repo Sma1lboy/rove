@@ -57,3 +57,19 @@ export const DiffFileRow = memo(function DiffFileRow(props: {
     </div>
   )
 })
+
+export function DiffStubRow(props: { index: number; text: string; cursor: boolean; onOpen: (() => void) | undefined }) {
+  return (
+    <div data-row={props.index} className={diffRowClass("meta", { cursor: props.cursor, noted: false })}>
+      <span className="col-span-3" />
+      <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 font-sans whitespace-normal">
+        {props.text}
+        {props.onOpen && (
+          <Button variant="link" hit="tight" onClick={props.onOpen}>
+            {t("preview.openFile")}
+          </Button>
+        )}
+      </span>
+    </div>
+  )
+}

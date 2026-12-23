@@ -9,7 +9,7 @@ import {
   useState,
 } from "react"
 import { deliverToSession } from "../browser/browser-deliver.ts"
-import { useDrawLimit, useRowHandlers } from "../diff/diff-line.tsx"
+import { useRowHandlers } from "../diff/diff-line.tsx"
 import { pairRows } from "../diff/diff-paint.ts"
 import { useDiffSearch } from "../diff/diff-search.tsx"
 import { useSyntax } from "../diff/diff-syntax.ts"
@@ -202,7 +202,6 @@ export function usePreviewControls(args: {
   const search = useDiffSearch(rows, cursor, goto)
   const syntax = useSyntax(rows)
   const pairs = useMemo(() => pairRows(rows), [rows])
-  const draw = useDrawLimit(shown.length, shown.indexOf(cursor))
   const step = (by: 1 | -1) =>
     setCursor((cur) => {
       const at = Math.max(0, shown.indexOf(cur))
@@ -290,7 +289,6 @@ export function usePreviewControls(args: {
     search,
     syntax,
     pairs,
-    draw,
     onKey,
     selectDragged,
     stable,
