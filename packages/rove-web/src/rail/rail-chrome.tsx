@@ -4,7 +4,7 @@ import { GlassButton, PhoneBar } from "@sma1lboy/rove-ui/phone.tsx"
 import { iconButton } from "@sma1lboy/rove-ui/recipes.ts"
 import { ResizeGrip } from "@sma1lboy/rove-ui/resize-grip.tsx"
 import { PickSheet } from "@sma1lboy/rove-ui/sheet.tsx"
-import { type ReactNode, memo, useRef, useState } from "react"
+import { type MouseEvent, type ReactNode, memo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { openGroup, useGroups } from "../bots/bot-groups.ts"
 import type { BridgeClient } from "../bridge.ts"
@@ -19,7 +19,7 @@ import { ICONS } from "../panels/panel-tabs.tsx"
 import { type NavPlace, backLabel, go, isLive, linkBack, narrowBack, navState, step } from "../shell/nav-history.ts"
 import { useStore } from "../store.ts"
 import { dragLayout } from "../ui.ts"
-import { PHONE_HEAD_ROW, PhonePageHead } from "../ui/phone/phone.tsx"
+import { PHONE_HEAD_ROW, PhoneBarTitle, PhonePageHead } from "../ui/phone/phone.tsx"
 import { RefreshRoveButton } from "../ui/rail/refresh-rove-button.tsx"
 import { GLYPH, ROW_TITLE, rowClass } from "../ui/rail/row.ts"
 import { ICON_BUTTON_DOT, RAIL_BAR } from "../ui/shell/panel.ts"
@@ -152,6 +152,7 @@ export function NarrowBackBar({
   tabId = null,
   isBot = false,
   title,
+  onTitle,
   action,
   center,
   onBack = narrowBack,
@@ -163,6 +164,7 @@ export function NarrowBackBar({
   tabId?: string | null
   isBot?: boolean
   title?: string
+  onTitle?: (e: MouseEvent) => void
   action?: ReactNode
   center?: ReactNode
   onBack?: () => void
@@ -185,7 +187,12 @@ export function NarrowBackBar({
       </>
     )
   const bar = (
-    <PhoneBar back={{ label: backLabel(), onClick: onBack }} title={center ? undefined : title} center={center}>
+    <PhoneBar
+      back={{ label: backLabel(), onClick: onBack }}
+      title={center || onTitle ? undefined : title}
+      center={center}
+    >
+      {onTitle && title && <PhoneBarTitle title={title} onMenu={onTitle} />}
       {action}
       {taskId && !action && (
         <GlassButton

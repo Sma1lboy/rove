@@ -1,10 +1,20 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { CountBadge } from "@sma1lboy/rove-ui/count-badge.tsx"
 import { GLASS_HOVER_IN, PRESS, SQUARE_BAR, glass } from "@sma1lboy/rove-ui/glass.ts"
 import { haptic } from "@sma1lboy/rove-ui/haptic.ts"
 import { Icon, type IconName } from "@sma1lboy/rove-ui/icon.tsx"
 import { PHONE_LIST, type PhoneAction, PhoneBar, PhoneTitle } from "@sma1lboy/rove-ui/phone.tsx"
 import { EASE_COLORS } from "@sma1lboy/rove-ui/recipes.ts"
-import { type KeyboardEvent, type ReactNode, type Ref, type UIEvent, useLayoutEffect, useRef, useState } from "react"
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  type Ref,
+  type UIEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react"
 import { createStore, useStore } from "../../store.ts"
 import { PlusGlyph } from "../controls/nav-button.tsx"
 import { termKey } from "../shell/shell.ts"
@@ -129,6 +139,22 @@ export function PhoneBarHost({ show }: { show: boolean }) {
         </span>
       </button>
     </div>
+  )
+}
+
+export function PhoneBarTitle({ title, onMenu }: { title: string; onMenu: (e: MouseEvent) => void }) {
+  return (
+    <Button
+      variant="row"
+      className="flex h-11 min-w-0 flex-1 cursor-pointer items-center gap-1 text-left font-sans text-body text-foreground"
+      aria-haspopup="menu"
+      data-session-title
+      onClick={onMenu}
+      onContextMenu={onMenu}
+    >
+      <span className="min-w-0 truncate">{title}</span>
+      <Icon name="chevron-down" size="sm" className="flex-none text-muted-foreground" />
+    </Button>
   )
 }
 

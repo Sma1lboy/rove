@@ -80,6 +80,16 @@ describe("a collapsed group still lists sessions that aren't idle", () => {
     expect(allTreeGuides(rows).every((g) => g === undefined)).toBe(true)
   })
 
+  test("a pinned idle parent shows with its child instead of leaving it loose, and hides when nothing under it shows", () => {
+    const parent = task("p", "idle", { pinned: true })
+    const child = (kind: RowStatus["kind"]) => task("c", kind, { parentTaskId: "p" })
+    const rows = fold([parent, child("running")])
+    expect(ids(rows)).toEqual([APP, "p", "c"])
+    expect(depths(rows)).toEqual([0, 1, 2])
+    expect(ids(fold([parent, child("idle")], { openId: "c" }))).toEqual([APP, "p", "c"])
+    expect(ids(fold([parent, child("idle")]))).toEqual([APP])
+  })
+
   test("a shown child keeps its line under a shown ancestor, skipping the hidden generation", () => {
     const rows = fold([
       task("g", "running"),

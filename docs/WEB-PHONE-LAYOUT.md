@@ -27,7 +27,7 @@ The search button above the bar, on the session list, looks through every sessio
 
 ## Inside a session
 
-Type in Rove's message box. The button at the top right switches between the terminal, Chat, files and the diff. The terminal adds a row of keys such as esc, tab and the arrows. In Chat, those keys appear only while the engine waits on a menu of its own.
+Tap the title at the top for the session's menu: pin, archive and the rest, the same as a long-press in the list. Type in Rove's message box. The button at the top right switches between the terminal, Chat, files and the diff. The terminal adds a row of keys such as esc, tab and the arrows. In Chat, those keys appear only while the engine waits on a menu of its own.
 
 Claude Code, Codex and Antigravity also draw their own input box. To hide it, turn on **Settings → General → Hide the engine's input box**. It is off by default and set per browser.
 

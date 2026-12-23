@@ -134,7 +134,7 @@ export function IssueDrawer(props: {
   }
   const grow = useGrow(body, at("description"))
   const first: Field = create ? "title" : startable ? "workspace" : linkedTaskId ? "open" : "title"
-  useEffect(() => refs.current[first]?.focus(), [first])
+  useEffect(() => refs.current[first]?.focus({ preventScroll: isTouch() }), [first])
 
   const draft = (): Draft => ({ title: title.trim() || issue.title, body, status })
   const choice = (): StartChoice => ({ engine, placement, jump })

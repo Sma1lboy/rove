@@ -27,7 +27,7 @@ import {
   syncBaseFlow,
 } from "../sessions/task-flows.tsx"
 import { FieldNotesDialog } from "../sessions/taskops-dialogs.tsx"
-import { openCompare, openSessions } from "../shell/layout.ts"
+import { backToTasks, openCompare, openSessions } from "../shell/layout.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { splitMenu } from "../split/split-actions.tsx"
 import { forgetUnsent } from "../transcript/outbox-store.ts"
@@ -352,7 +352,10 @@ function editMenuItems(model: AppModel, task: TaskRow, local: boolean): MenuItem
       section: "edit",
       rare: true,
       ...bound("sidebar.localMerge"),
-      run: () => toggleMoveMode(),
+      run: () => {
+        backToTasks()
+        toggleMoveMode()
+      },
     })
   }
   if (local && !task.routine && !task.parentTaskId && !task.extraRepoCount) {

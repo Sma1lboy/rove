@@ -24,7 +24,7 @@ import {
 } from "./shell/boot/boot-cache.ts"
 import { narrowPane } from "./shell/layout.ts"
 import { type Store, createStore } from "./store.ts"
-import { SELECTION_KEY, newSession, temporarySession, toast } from "./ui.ts"
+import { SELECTION_KEY, newSession, page, temporarySession, toast } from "./ui.ts"
 
 export type Selection = StoredSelection
 export type Visit = StoredVisit
@@ -383,7 +383,7 @@ export class AppModel {
     localStorage.setItem(SELECTION_KEY, JSON.stringify(none))
     this.reportViewing()
     if (!temporarySession(composing)) newSession.set(composing ?? { ungrouped: true, sky: nextSky() })
-    narrowPane.set(pane)
+    narrowPane.set(composing || page.get() ? pane : "sidebar")
   }
 
   private scheduleTabRefresh(taskIds?: readonly string[]): void {

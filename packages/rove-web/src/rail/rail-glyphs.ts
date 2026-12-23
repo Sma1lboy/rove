@@ -36,13 +36,14 @@ export const showsWhenFolded = (status: RowStatus | undefined): boolean => dotLo
 
 export const keepsUnderFold =
   (byId: ReadonlyMap<string, TaskRow>, openId: string | null | undefined) =>
-  (row: TaskNavRow): boolean =>
-    row.task.id === openId ||
-    showsWhenFolded(
-      row.fold?.collapsed
-        ? mostUrgentStatus([row.task, ...row.fold.descendantIds.flatMap((id) => byId.get(id) ?? [])])
-        : row.task.rowStatus,
+  (row: TaskNavRow): boolean => {
+    const under = row.fold && (row.fold.collapsed || row.task.pinned) ? row.fold.descendantIds : []
+    return (
+      row.task.id === openId ||
+      (row.task.pinned === true && under.some((id) => id === openId)) ||
+      showsWhenFolded(mostUrgentStatus([row.task, ...under.flatMap((id) => byId.get(id) ?? [])]))
     )
+  }
 
 export function agentless(task: TaskRow, tabs: readonly TabRow[] | undefined): boolean {
   if (Object.values(task.tabStatus ?? {}).some((tab) => tab.engine)) return false

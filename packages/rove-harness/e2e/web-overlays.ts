@@ -1,6 +1,7 @@
 import { type Locator, type Page, chromium, expect } from "@playwright/test"
 import { typedLineShows, unsaved } from "./web-overlays-typing.ts"
 import { openWebSite } from "./web-site.ts"
+import { archivedPick, kanbanCard, sessionTitle } from "./web-session-open.ts"
 
 const site = await openWebSite(process.env.ROVE_OVERLAYS_URL)
 const origin = site.origin
@@ -449,6 +450,9 @@ try {
     [confirmLast, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [botSetup, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [issueSheet, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
+    [(page: Page) => sessionTitle(page, origin).then(step), { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
+    [(page: Page) => kanbanCard(page, origin).then(step), { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
+    [(page: Page) => archivedPick(page, origin).then(step), { viewport: { width: 1280, height: 800 } }],
     [gateLook, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [newBotFoot, { viewport: { width: 390, height: 600 }, hasTouch: true, isMobile: true }],
   ] as const) {

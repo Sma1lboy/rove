@@ -17,6 +17,7 @@ import type { PanelKind } from "../panels/panel-model.ts"
 import { showPanel } from "../panels/panel-state.ts"
 import { SidePanel } from "../panels/side-panel.tsx"
 import { NarrowBackBar, VIEWS, showNarrowView } from "../rail/rail-chrome.tsx"
+import { sessionRowMenu } from "../rail/rail-row-handlers.ts"
 import { AttemptsStrip } from "../review/attempts-strip.tsx"
 import { composerKey } from "../sessions/retry-seed.ts"
 import { useMode, useTaskColor } from "../sessions/task-colors.ts"
@@ -44,6 +45,7 @@ import {
   botGroupFocus,
   launchFocus,
   newSession,
+  openMenu,
   openNewSessionFor,
   page,
   settingsAt,
@@ -305,7 +307,16 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
                 client={model.client}
                 taskId={task?.id}
                 tabId={selection.tabId}
-                title={browserTab ? tabName(browserTab.tab) : task?.title}
+                title={browserTab ? tabName(browserTab.tab) : task?.label}
+                onTitle={
+                  task && !bot && !browserTab
+                    ? (e) =>
+                        openMenu(
+                          e,
+                          sessionRowMenu(model, task, undefined, () => {}, true),
+                        )
+                    : undefined
+                }
                 action={
                   task && browserTab ? (
                     <PhoneBrowserMore model={model} taskId={task.id} tabId={selection.tabId} bot={bot} />
