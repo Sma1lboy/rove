@@ -1,4 +1,4 @@
-import { appendFile, mkdtemp, truncate, writeFile } from "node:fs/promises"
+import { appendFile, mkdtemp, truncate, utimes, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import {
@@ -98,5 +98,7 @@ it("rereads a file rewritten in place at the same size", async () => {
   })
   expect((await follow(file))?.state).toEqual([1])
   await writeFile(file, `${JSON.stringify({ n: 7 })}\n`)
+  const later = new Date(Date.now() + 1000)
+  await utimes(file, later, later)
   expect((await follow(file))?.state).toEqual([7])
 })
