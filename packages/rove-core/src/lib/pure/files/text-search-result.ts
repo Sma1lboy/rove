@@ -25,9 +25,11 @@ export interface SearchEnd {
   readonly truncated?: true
   readonly timedOut?: true
   readonly stopped?: true
+  readonly tooLarge?: number
 }
 
 export const SEARCH_LIMIT = 2_000
+export const SEARCH_FILE_MAX_MB = 128
 export const SEARCH_QUERY_MAX = 1_000
 
 export function mergeSearchFiles(shown: readonly SearchFile[], batch: readonly SearchFile[]): readonly SearchFile[] {

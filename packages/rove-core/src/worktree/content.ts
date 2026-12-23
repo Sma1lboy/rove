@@ -1,5 +1,6 @@
+import { stat } from "node:fs/promises"
 import { readHeadSha, resolveGitDirs } from "@sma1lboy/rove-daemon/daemon/worktree/worktree-probe.ts"
-import type { ExecResult } from "../exec/exec-host.ts"
+import type { ExecHost, ExecResult } from "../exec/exec-host.ts"
 import { execHostForWorktreePath } from "../exec/resolve.ts"
 import { READ_ONLY_GIT_ENV } from "../lib/node/process/git-env.ts"
 import { recordSpawn } from "../lib/node/process/spawn-profile.ts"
@@ -91,17 +92,47 @@ export async function worktreeFileSize(
   relPath: string,
   deps: WorktreeContentDeps = {},
 ): Promise<number | null> {
-  const path = worktreeFilePath(worktreePath, relPath)
-  if (!path) return null
-  const exec = (deps.execForPath ?? execHostForWorktreePath)(worktreePath)
-  try {
-    const res = await exec.run(["wc", "-c", path])
-    if (res.exitCode !== 0) return null
-    const n = Number.parseInt(res.stdout.trim().split(/\s+/)[0] ?? "", 10)
-    return Number.isFinite(n) ? n : null
-  } catch {
-    return null
+  return (await worktreeFileSizes(worktreePath, [relPath], deps))[0] ?? null
+}
+
+const SIZES_PER_RUN = 200
+
+async function farFileSizes(exec: ExecHost, paths: readonly string[]): Promise<Map<string, number>> {
+  const sizes = new Map<string, number>()
+  for (let at = 0; at < paths.length; at += SIZES_PER_RUN) {
+    const result = await exec.run(["wc", "-c", ...paths.slice(at, at + SIZES_PER_RUN)]).catch(() => null)
+    for (const line of result?.stdout.split("\n") ?? []) {
+      const row = /^\s*(\d+) (.+)$/.exec(line)
+      if (row) sizes.set(row[2] as string, Number(row[1]))
+    }
   }
+  return sizes
+}
+
+export async function worktreeFileSizes(
+  worktreePath: string,
+  relPaths: readonly string[],
+  deps: WorktreeContentDeps = {},
+): Promise<(number | null)[]> {
+  const exec = (deps.execForPath ?? execHostForWorktreePath)(worktreePath)
+  const paths = relPaths.map((path) => worktreeFilePath(worktreePath, path))
+  if (exec.isRemote) {
+    const sizes = await farFileSizes(
+      exec,
+      paths.filter((path) => path !== null),
+    )
+    return paths.map((path) => (path === null ? null : (sizes.get(path) ?? null)))
+  }
+  return Promise.all(
+    paths.map((path) =>
+      path === null
+        ? null
+        : stat(path).then(
+            (found) => (found.isFile() ? found.size : null),
+            () => null,
+          ),
+    ),
+  )
 }
 
 export async function readWorktreeFile(

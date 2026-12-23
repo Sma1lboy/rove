@@ -154,7 +154,7 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
     brief: "Search the text of a task's worktree files.",
     group: "read",
     summary:
-      "Search the text of a task's worktree files, tracked and untracked, leaving out gitignored and binary files. Returns { files[{ path, hits[{ line, text, ranges }], more? }], matches, fileCount, truncated?, timedOut?, dir? }: a file keeps its first 100 matching lines and counts the rest in `more`; the whole search stops at 2,000 lines or 30 seconds. A long line is cut around its match; `ranges` are the matched [start, end) columns of `text`. Runs where the worktree lives, so it searches a task on another registered machine too.",
+      "Search the text of a task's worktree files, tracked and untracked, leaving out gitignored and binary files. Returns { files[{ path, hits[{ line, text, ranges }], more? }], matches, fileCount, truncated?, timedOut?, tooLarge?, dir? }: a file keeps its first 100 matching lines and counts the rest in `more`; the whole search stops at 2,000 lines or 30 seconds. `tooLarge` counts the files over 128 MB, which are not searched. A long line is cut around its match; `ranges` are the matched [start, end) columns of `text`. Runs where the worktree lives, so it searches a task on another registered machine too.",
     flags: [
       F.taskId(),
       {

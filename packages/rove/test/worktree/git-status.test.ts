@@ -9,6 +9,7 @@ vi.mock("@sma1lboy/rove-core/worktree/content.ts", async (importOriginal) => {
     ...actual,
     runWorktreeGit: vi.fn(),
     readWorktreeFile: vi.fn(),
+    worktreeFileSizes: vi.fn(async (_cwd: string, paths: readonly string[]) => paths.map(() => 1)),
     readLocalWorktreeHead: vi.fn(() => null),
   }
 })

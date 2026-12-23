@@ -1,4 +1,4 @@
-import { mkdir, rename, rm, writeFile } from "node:fs/promises"
+import { mkdir, rename, rm, truncate, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
 import { attempt, besideDiff, files, hit, look, panel, quick, ready, said, search } from "./combined/open.ts"
@@ -249,10 +249,23 @@ const pictured = (phone: boolean) => async (context: BrowserContext, A: string) 
   await shoot(page, `picture-${on}`)
 }
 
+const leftOut = (phone: boolean) => async (context: BrowserContext, A: string) => {
+  const on = phone ? "phone" : "desktop"
+  const page = await visit(context, A, phone)
+  await search(page)
+  await page.getByText(/^\d+ matching lines/).filter({ visible: true }).waitFor({ timeout: 40_000 })
+  const line = page.locator("[data-search-too-large]").filter({ visible: true })
+  const words = (await line.count()) ? await line.innerText() : ""
+  check(`${on}: a search says which files it left out`, words === "1 file over 128 MB was not searched", words)
+  await shoot(page, `left-out-${on}`)
+}
+
 await walk(
   [
     ["open-desktop", WIDE, opening(false)],
     ["open-phone", PHONE, opening(true)],
+    ["left-out-desktop", WIDE, leftOut(false)],
+    ["left-out-phone", PHONE, leftOut(true)],
     ["beside", WIDE, beside],
     ["twice", WIDE, twice],
     ["change-desktop", WIDE, changing(false)],
@@ -266,6 +279,8 @@ await walk(
       outside = join(root, "elsewhere")
       await mkdir(outside)
       await putAll(work)
+      await writeFile(join(work, "mix/session.log"), "\0")
+      await truncate(join(work, "mix/session.log"), 200 * 1024 * 1024)
       await putAll(outside)
       for (const name of ["big.ts", "big.csv", "big.md", "one-line.json"]) await rm(join(outside, "mix", name))
     },
