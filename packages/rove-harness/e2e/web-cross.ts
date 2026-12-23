@@ -195,6 +195,7 @@ const walkOn = (phone: boolean) => async (context: BrowserContext) => {
       await unlink(join(chat.dir, `${p}gone.ts`))
       await goTo(chat.task)
       say("a file deleted meanwhile gives the file list", await until(async () => (await field(page).count()) === 1, 5000), await shown(page))
+      say("and the list drops the deleted file", await until(async () => (await page.getByText(`${p}gone.ts`, { exact: true }).filter({ visible: true }).count()) === 0, 10_000))
       await shoot(page, `${tag}-back-after-deleted`)
       await quick(page, `${p}b.ts`)
       await menu(page, "Chat")
