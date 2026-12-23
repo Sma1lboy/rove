@@ -1,3 +1,4 @@
+import { type RepoTask, taskRepos } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { spawnCapture } from "../lib/node/process/background-poll"
 import { readOnlyGitProcessEnv } from "../lib/node/process/git-env"
 import { recordSpawn } from "../lib/node/process/spawn-profile"
@@ -126,4 +127,12 @@ export function unreadPRPrompt(branch: string): string {
 export async function buildPRPrompt(worktree: string, state?: PRPromptState): Promise<string> {
   const resolved = state ?? (await gatherPRPromptState(worktree))
   return renderPRPrompt(loadTemplate(worktree), resolved)
+}
+
+export function severalReposNote(task: Partial<RepoTask> | undefined): string {
+  if (!task?.extraRepos?.length) return ""
+  const repos = taskRepos({ id: "", repo: "", branch: "", ...task }).filter((repo) => repo.worktreePath)
+  if (repos.length < 2) return ""
+  const list = repos.map((repo) => `${repo.name} at ${repo.worktreePath} (branch ${repo.branch})`).join("; ")
+  return ` This session has several repositories: ${list}. Do this separately in each one that has changes, against its own base branch, and say how each one went.`
 }

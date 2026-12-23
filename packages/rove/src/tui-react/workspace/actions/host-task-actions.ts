@@ -132,6 +132,8 @@ async function runLandTask(deps: WorkspaceTaskActionDeps, id: string): Promise<v
     })
     return
   }
+  const several = (task.extraRepos?.length ?? 0) > 0
+  const explain = explainIn(deps, "worktrees.land.button")
   await landTaskAction(
     {
       orchestrator,
@@ -144,8 +146,8 @@ async function runLandTask(deps: WorkspaceTaskActionDeps, id: string): Promise<v
           t("worktrees.land.button"),
         ).then((ok: unknown) => ok === true),
       notifyInfo: deps.notifyInfo,
-      notifyNeedsInput: deps.notifyNeedsInput,
-      notifyError,
+      notifyNeedsInput: several ? explain : deps.notifyNeedsInput,
+      notifyError: several ? explain : notifyError,
       t,
       callerCwd: process.cwd(),
     },
@@ -278,6 +280,7 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
     syncBase: (id) => {
       const task = tasks().find((candidate) => String(candidate.id) === id)
       const away = task !== undefined && (remoteTaskOf(id) !== undefined || task.workspace?.backend === "remote")
+      const several = (task?.extraRepos?.length ?? 0) > 0
       const explain = explainIn(deps, "tasks.menu.syncBase")
       return syncBaseAction(
         {
@@ -288,8 +291,8 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
             },
           },
           notifyInfo: deps.notifyInfo,
-          notifyNeedsInput: away ? explain : deps.notifyNeedsInput,
-          notifyError: away ? explain : notifyError,
+          notifyNeedsInput: away || several ? explain : deps.notifyNeedsInput,
+          notifyError: away || several ? explain : notifyError,
           t,
         },
         id,

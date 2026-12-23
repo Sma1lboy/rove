@@ -97,6 +97,16 @@ describe("task.prompt", () => {
     expect(sent(calls)).toBe(false)
   })
 
+  test("commit and Create PR name every repository of a session that has several", async () => {
+    const extraRepos = [{ name: "api", repo: "/r/api", branch: "feat-2", worktreePath: "/wt-api" }]
+    const info = { task: { ...task({}).task, repo: "/r/web", extraRepos } }
+    for (const kind of ["commit", "createPR"]) {
+      const { result } = await run("task.prompt", { taskId: T, kind }, { "get-task": info })
+      const { prompt } = result as { prompt: string }
+      expect(prompt).toContain("web at /wt (branch feat); api at /wt-api (branch feat-2)")
+    }
+  })
+
   test("a PR without a known base still names a base to merge", async () => {
     const { result } = await run("task.prompt", { taskId: T, kind: "conflicts" }, { "get-task": task({}) })
     expect((result as { prompt: string }).prompt).toContain("This task's PR has merge conflicts with its base branch")

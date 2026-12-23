@@ -69,6 +69,7 @@ export interface RoveOps {
     landedOn: string
     commit: string
     worktree?: LandResult["worktree"]
+    repos?: LandResult["repos"]
     published?: {
       branch: string
       prUrl: string | null
@@ -268,7 +269,7 @@ async function runLandTask(api: BridgeApi, taskId: string, strategy: "merge" | "
     branch?: string
     pr?: { url: string } | null
     prError?: string
-    repos?: readonly PublishedRepo[]
+    repos?: readonly PublishedRepo[] | LandResult["repos"]
     worktree?: LandResult["worktree"]
   }>("land", [flag("task-id", code?.taskId ?? taskId), flag("strategy", strategy)], code?.machine)
   if (res.landedOn !== undefined)
@@ -276,6 +277,7 @@ async function runLandTask(api: BridgeApi, taskId: string, strategy: "merge" | "
       landedOn: res.landedOn,
       commit: res.commit ?? "",
       ...(res.worktree ? { worktree: res.worktree } : {}),
+      ...(res.repos ? { repos: res.repos as LandResult["repos"] } : {}),
     }
   return {
     landedOn: res.pr?.url ?? `${res.branch ?? "branch"} (pushed)`,
@@ -284,7 +286,7 @@ async function runLandTask(api: BridgeApi, taskId: string, strategy: "merge" | "
       branch: res.branch ?? "",
       prUrl: res.pr?.url ?? null,
       prError: res.prError ?? null,
-      ...(res.repos && res.repos.length > 1 ? { repos: res.repos } : {}),
+      ...(res.repos && res.repos.length > 1 ? { repos: res.repos as readonly PublishedRepo[] } : {}),
     },
   }
 }

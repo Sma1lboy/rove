@@ -1,6 +1,7 @@
 import { firstLine } from "@sma1lboy/rove-client/lib/first-line.ts"
 import { isDiskFull } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { type LandPr, landConfirmText, landPrText, landRefusalText } from "@sma1lboy/rove-core/lib/pure/land-refusal.ts"
+import { type Landed, landedText, publishedReposText } from "@sma1lboy/rove-core/lib/pure/repo-results.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ACTIONS, DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
@@ -23,10 +24,8 @@ import { archiveFlow } from "./archive/archive-flow.tsx"
 import { sandboxRows } from "./archive/archive-plan.ts"
 import { type LandNext, type LandPreflight, keptText, landNext, landRemoves, landText } from "./land/land-next.ts"
 
-interface LandReply {
+interface LandReply extends Landed {
   readonly worktree?: { readonly removed: boolean; readonly reason?: string }
-  readonly landedOn: string
-  readonly commit: string
   readonly published?: {
     readonly prUrl: string | null
     readonly prError: string | null
@@ -180,7 +179,7 @@ function offerNext(model: AppModel, task: LandTarget, next: LandNext, again: () 
 }
 
 function landedToast(model: AppModel, task: LandTarget, branch: string, probe: LandPreflight, res: LandReply): void {
-  const done = tc("worktrees", "land.done", { branch, landedOn: res.landedOn, commit: res.commit.slice(0, 8) })
+  const done = landedText(landText, res, branch)
   if (res.worktree && !res.worktree.removed) {
     const commit = { label: t("files.stripCommit"), run: () => void askAgent(model, task.id, "commit") }
     const text = `${done}\n${keptText(probe, res.worktree.reason)}`
@@ -201,15 +200,8 @@ function publishedToast(branch: string, published: LandReply["published"]): void
 }
 
 function publishedReposToast(repos: readonly PublishedRepo[]): void {
-  const lines = repos.map(({ name, pushed, pr, prError, error, unchanged }) => {
-    if (unchanged) return t("machines.publishedRepoSame", { name })
-    if (!pushed) return t("machines.publishedRepoFailed", { name, reason: firstLine(error ?? "?") })
-    if (pr) return t("machines.publishedRepoPr", { name, url: pr.url })
-    return t("machines.publishedRepoNoPr", { name, reason: firstLine(prError ?? "?") })
-  })
-  const pushed = repos.filter((repo) => repo.pushed).length
-  const text = [t("machines.publishedRepos", { pushed, count: repos.length }), ...lines].join("\n")
-  toast(text, repos.some((repo) => !repo.unchanged && !repo.pr) ? "error" : "info")
+  const { summary, lines, failed } = publishedReposText(landText, repos)
+  toast([summary, ...lines].join("\n"), failed ? "error" : "info")
 }
 
 function publishFlow(
@@ -226,7 +218,9 @@ function publishFlow(
   const count = 1 + (row?.extraRepoCount ?? 0)
   const open = count === 1 && prs.length === 1 && prs[0]?.state === "open" ? prs[0] : undefined
   const ask =
-    count > 1 ? t("machines.publishReposBody", { count, host }) : t("taskops.publishBody", { branch, repo, host })
+    count > 1
+      ? tc("worktrees", "land.publishReposBody", { count, host })
+      : t("taskops.publishBody", { branch, repo, host })
   const body = open
     ? t("taskops.publishOpenBody", { branch, repo, host, number: open.number ?? "?" })
     : [ask, ...prs.map((pr) => landPrText(landText, pr))].join("\n\n")

@@ -14,11 +14,13 @@ import type {
   AutomationRun,
   AutomationRunStatus,
 } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import type { SyncRepoResult } from "@sma1lboy/rove-daemon/daemon/contracts/land-contracts.ts"
 import type { LandPreflightResult } from "@sma1lboy/rove-daemon/daemon/contracts/land-contracts.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { TeardownScope } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
 import type { RepoIssues } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 import type { WorkItem } from "@sma1lboy/rove-daemon/daemon/stores/work-items.ts"
+import { syncFailure } from "@sma1lboy/rove-daemon/daemon/worktree/sync-failure.ts"
 import { type RecentTaskEvent, deserializeTask } from "./remote-orchestrator-payloads.ts"
 
 type ReqName = Parameters<RoveDaemonClient["request"]>[0]
@@ -300,10 +302,10 @@ export async function syncBaseOp(
   taskId: string,
 ): Promise<{ baseRef: string; alreadyCurrent: boolean }> {
   const res = await client.request<{
-    result: { baseRef: string; alreadyCurrent: boolean; repos?: readonly { ok: boolean; error?: string }[] }
+    result: { baseRef: string; alreadyCurrent: boolean; repos?: readonly SyncRepoResult[] }
   }>("task.syncBase", { taskId })
-  const failed = res.result.repos?.find((r) => !r.ok)
-  if (failed) throw new Error(failed.error ?? "sync failed")
+  const failed = syncFailure(res.result.repos)
+  if (failed) throw new Error(failed.message)
   return res.result
 }
 

@@ -73,13 +73,6 @@ export const en = {
     agentThere: "Everything there",
     agentHereNote: "Uses this machine's engines and sign-in. Only the files and commands are on {machine}.",
     agentThereNote: "The engine runs on {machine}, so it must be installed and signed in there.",
-    publishReposBody:
-      "This session has {count} repositories on {host}. Push every one that has commits from there, and open a pull request in each?",
-    publishedRepos: "Pushed {pushed} of {count} repositories",
-    publishedRepoPr: "{name}: PR {url}",
-    publishedRepoNoPr: "{name}: pushed, but no PR: {reason}",
-    publishedRepoSame: "{name}: no commits, nothing to push",
-    publishedRepoFailed: "{name}: not pushed: {reason}",
     error: {
       unreachable: "{machine} is not answering, so nothing was done. Make sure it is awake and online, then try again.",
       noAnswer:
@@ -200,12 +193,6 @@ export const zh: typeof en = {
     agentThere: "全部在那边",
     agentHereNote: "用本机的引擎和登录，只有文件和命令在 {machine} 上。",
     agentThereNote: "引擎在 {machine} 上运行，那边要装好并登录。",
-    publishReposBody: "这个会话在 {host} 上有 {count} 个仓库。要从那台机器把每个有提交的仓库都推送，并各开一个 PR 吗？",
-    publishedRepos: "推送了 {count} 个仓库里的 {pushed} 个",
-    publishedRepoPr: "{name}：PR {url}",
-    publishedRepoNoPr: "{name}：已推送，但没开成 PR：{reason}",
-    publishedRepoSame: "{name}：没有提交，不用推",
-    publishedRepoFailed: "{name}：没有推送：{reason}",
     error: {
       unreachable: "{machine} 没有响应，什么都没做。确认它醒着并且联网，再试一次。",
       noAnswer: "和 {machine} 的连接在它答复之前断了，不确定有没有做成。先看看那个会话，再决定要不要重试。",

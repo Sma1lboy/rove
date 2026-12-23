@@ -304,8 +304,10 @@ export const TASK_HANDLERS: readonly DaemonRequestHandler[] = [
         repo: optionalString(payload, "repo"),
       })
       if (result.stopped) {
-        const { code, message } = result.stopped
-        throw Object.assign(new Error(message.startsWith(`${code}: `) ? message : `${code}: ${message}`), {
+        const { code, message, repo } = result.stopped
+        const landed = (result.repos ?? []).flatMap((row) => (row.status === "landed" ? [row.name] : []))
+        const where = `(stopped at ${repo}; already landed: ${landed.join(", ") || "none"})`
+        throw Object.assign(new Error(`${message.startsWith(`${code}: `) ? "" : `${code}: `}${message} ${where}`), {
           name: "LandStoppedError",
           data: { stopped: result.stopped, repos: result.repos },
         })

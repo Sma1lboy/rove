@@ -34,9 +34,9 @@ async function ask<T>(place: CodePlace, verb: string, params: ApiParams = {}): P
   throw thrown(answer.error.code === "UNKNOWN_VERB" ? tooOld(place.machine) : answer)
 }
 
-type TwinTask = Pick<SerializedTask, "branch" | "worktreePath" | "workspace" | "extraRepos">
+type TwinTask = Pick<SerializedTask, "branch" | "worktreePath" | "workspace">
 
-async function ownBranch(place: CodePlace): Promise<TwinTask> {
+async function ownBranch(place: CodePlace): Promise<void> {
   const { task } = await ask<{ task: TwinTask }>(place, "get-task")
   if (task.workspace?.backend === "remote")
     throw new ApiError(
@@ -44,7 +44,7 @@ async function ownBranch(place: CodePlace): Promise<TwinTask> {
       "NO_WORKTREE",
       { machine: place.machine, hint: `finish it from Rove on ${place.machine}` },
     )
-  if (task.branch) return task
+  if (task.branch) return
   throw new ApiError(
     `this session works in an existing folder on "${place.machine}", so it has no branch of its own`,
     "NO_WORKTREE",
@@ -55,23 +55,13 @@ async function ownBranch(place: CodePlace): Promise<TwinTask> {
   )
 }
 
-async function oneRepo(place: CodePlace): Promise<void> {
-  const { extraRepos } = await ownBranch(place)
-  if (!extraRepos?.length) return
-  throw new ApiError(
-    `this session covers ${extraRepos.length + 1} repositories on "${place.machine}", and Rove opens a pull request for only one from here`,
-    "MACHINE_UNSUPPORTED",
-    { machine: place.machine, hint: `push each repository from ${place.machine}, or land it from Rove there` },
-  )
-}
-
 export async function publishPreflight(place: CodePlace): Promise<LandPreflightResult> {
-  await oneRepo(place)
+  await ownBranch(place)
   return ask(place, "land", { "dry-run": true })
 }
 
 export async function publishThere(place: CodePlace): Promise<Published> {
-  await oneRepo(place)
+  await ownBranch(place)
   return ask(place, "publish")
 }
 

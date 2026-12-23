@@ -42,7 +42,7 @@ describe("a stopped multi-repo land", () => {
 
     expect(failure).toBeInstanceOf(Error)
     expect(shapeDaemonError(failure)).toEqual({
-      message: "LAND_CONFLICT: merging 'b' hit conflicts — conflicted files: x",
+      message: "LAND_CONFLICT: merging 'b' hit conflicts — conflicted files: x (stopped at api; already landed: web)",
       name: "LandStoppedError",
       data: { stopped, repos },
     })

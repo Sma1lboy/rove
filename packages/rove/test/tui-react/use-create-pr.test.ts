@@ -28,6 +28,12 @@ describe("createPRAction", () => {
     expect(errors).toEqual([])
   })
 
+  test("names the session's other repositories after the prompt", async () => {
+    const { base, sent } = deps({ reposNote: () => " Also api." })
+    await createPRAction(base)()
+    expect(sent).toEqual(["PR PROMPT Also api."])
+  })
+
   test("toasts instead of sending when already on the target branch", async () => {
     const { base, sent, errors } = deps({
       gather: async () => ({ branch: "main", targetBranch: "main" }) as never,
