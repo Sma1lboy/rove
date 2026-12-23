@@ -98,8 +98,8 @@ export function fakePage() {
   })
 }
 
-export async function connected(): Promise<BridgeClient> {
-  const client = new BridgeClient("ws://x/ws", "t")
+export async function connected(Client = BridgeClient): Promise<BridgeClient> {
+  const client = new Client("ws://x/ws", "t")
   client.start()
   FakeSocket.all[0].open()
   FakeSocket.all[0].answerHello()
