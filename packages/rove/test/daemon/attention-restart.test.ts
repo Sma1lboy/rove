@@ -183,6 +183,30 @@ describe("after a daemon restart", () => {
     expect((await after.kinds())[0]).toBe("idle")
   })
 
+  it("a restored question from an engine that only has hooks still ends with its turn", async () => {
+    const path = await inboxPath()
+    const before = await boot(path)
+    await before.report("tab-1", "awaiting-input")
+    const after = await boot(path)
+    after.engineSeen(T, "tab-1")
+    await after.report("tab-1", "turn-complete")
+    expect(after.activity.stateOf(T, "tab-1")).toBe("turn_complete")
+  })
+
+  it("a usage limit read from the engine's log stays a usage limit when its bare error is replayed", async () => {
+    const path = await inboxPath()
+    const before = await boot(path)
+    clock += 10
+    const at = clock
+    const limit = { failure: "rate_limit", note: "You've hit your usage limit" } as const
+    await before.inbox.record(T, "turn-failed", limit, "tab-1", at)
+    await before.inbox.claimStatus(T, "tab-1", at)
+    const after = await boot(path)
+    after.engineSeen(T, "tab-1")
+    await after.status({ ...status("tab-1", "working", at), status: { id: "", state: "error", at } })
+    expect(after.activity.entryOf(T, "tab-1")).toMatchObject({ state: "rate_limited", detail: limit })
+  })
+
   it("the program can still take its question back when the restore came before its replay", async () => {
     const path = await inboxPath()
     const before = await boot(path)

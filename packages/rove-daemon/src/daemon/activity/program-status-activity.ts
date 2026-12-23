@@ -98,7 +98,9 @@ export function programStatusActivity(
       if (!taken && (await options.reportFailure(taskId, tabId, event.at))) return
       if (seen.get(event.key) !== next) return
     }
-    const report = statusActivity(event.status, options?.turnOver?.(event.status.app, event.status.msg))
+    const read = statusActivity(event.status, options?.turnOver?.(event.status.app, event.status.msg))
+    const filed = taken && state === "error" ? inbox?.held(taskId, tabId) : undefined
+    const report = filed?.at === event.at ? { ...read, detail: filed.detail } : read
     next.owns = activity.reportProgramStatus(taskId, tabId, report.kind, report.detail, undefined, event.at)
     await options?.turns?.report(taskId, tabId, report.kind, event.at)
     const closed = deliveries ? await trackDeliveryTurn(deliveries, taskId, tabId, report.kind, report.detail) : false

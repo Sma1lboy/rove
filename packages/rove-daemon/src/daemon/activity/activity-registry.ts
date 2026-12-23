@@ -106,8 +106,7 @@ export class DaemonActivityRegistry {
       if (programAt === undefined) {
         if (this.openPrompts.has(prompt) && HELD_BY_OPEN_PROMPT.has(kind)) return false
         this.openPrompts.delete(prompt)
-      } else if (kind === "awaiting-input") this.openPrompts.add(prompt)
-      else this.openPrompts.delete(prompt)
+      }
       const tabs = this.tabActivity.get(taskId) ?? new Map<string, TabEntry>()
       const prevTab = tabs.get(tabId)
       const lineage = this.tabLineage.get(taskId) ?? new Map<string, { state: TaskActivityState; hookAt?: number }>()
@@ -190,6 +189,8 @@ export class DaemonActivityRegistry {
     vendor?: string,
     programAt = this.now(),
   ): () => boolean {
+    if (kind === "awaiting-input") this.openPrompts.add(promptKey(taskId, tabId))
+    else this.openPrompts.delete(promptKey(taskId, tabId))
     this.report(taskId, kind, detail, tabId, undefined, vendor, programAt)
     const hook = this.tabActivity.get(taskId)?.get(tabId)?.hook
     if (hook?.lapse) {

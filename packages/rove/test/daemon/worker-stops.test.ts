@@ -1,7 +1,15 @@
+import { mkdtemp } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { AlertWatch, type TaskAlert } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity/activity-registry.ts"
+import { programStatusActivity } from "@sma1lboy/rove-daemon/daemon/activity/program-status-activity.ts"
 import type { TaskActivityState } from "@sma1lboy/rove-daemon/daemon/contracts/attention-contracts.ts"
+import { ENGINE_REPORT_HANDLER } from "@sma1lboy/rove-daemon/daemon/handlers/session/handlers-engine-report.ts"
 import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
 import type { DaemonHandlerContext } from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
+import { AttentionInboxStore } from "@sma1lboy/rove-daemon/daemon/stores/attention-inbox.ts"
+import { DeliveriesStore } from "@sma1lboy/rove-daemon/daemon/stores/deliveries-store.ts"
 import { PromptQueue } from "@sma1lboy/rove-daemon/daemon/stores/prompt-queue.ts"
 import { HOLD_MS, WorkerStops } from "@sma1lboy/rove-daemon/daemon/stores/worker-stops.ts"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
@@ -61,7 +69,7 @@ function harness(seatState?: TaskActivityState) {
   if (seatState === "running") activity.report("m1", "turn-start", undefined, "tab-2")
   const asks = (note: string, id = "w1") => activity.report(id, "awaiting-input", { note }, "tab-1")
   const settle = () => vi.advanceTimersByTimeAsync(HOLD_MS)
-  return { activity, promptQueue, pasted, asks, settle, answer }
+  return { activity, promptQueue, pasted, asks, settle, answer, bus, ctx }
 }
 
 it("tells the dispatcher once which session waits, for what, and how to see it", async () => {
@@ -140,4 +148,57 @@ it("names the sign-in command when the engine is signed out", async () => {
   expect(h.pasted).toHaveLength(1)
   expect(h.pasted[0]).toContain("is signed out in tab-1")
   expect(h.pasted[0]).toContain("claude auth login")
+})
+
+it("calls the user once and the dispatcher once when a subagent finishes while another one waits", async () => {
+  const h = harness()
+  const dir = await mkdtemp(join(tmpdir(), "rove-one-call-"))
+  const inbox = new AttentionInboxStore(join(dir, "inbox.json"), h.bus)
+  await inbox.init()
+  const deliveries = new DeliveriesStore(join(dir, "deliveries.json"))
+  await deliveries.init()
+  const ctx = Object.assign(h.ctx, { inbox, deliveries })
+  const calls: TaskAlert[] = []
+  const watch = new AlertWatch(0)
+  const look = () => {
+    const state = h.activity.stateOf("w1", null) ?? "idle"
+    const at = h.activity.entryOf("w1", null)?.at
+    watch.next(
+      new Map([["w1", state]]),
+      inbox.snapshot(),
+      (alert) => calls.push(alert),
+      undefined,
+      () => at,
+    )
+  }
+  look()
+  closers.push(
+    () => watch.close(),
+    h.bus.onPublish(({ channel }) => {
+      if (channel === "engine-state" || channel === "attention.inbox") look()
+    }),
+  )
+  const hook = (kind: string) => ENGINE_REPORT_HANDLER.handle({ taskId: "w1", tabId: "tab-1", kind }, ctx)
+  await hook("turn-start")
+  const status = programStatusActivity(h.activity, () => true, inbox)
+  const at = Date.now()
+  await status({
+    key: "w1::tab-1",
+    generation: "one",
+    revision: 1,
+    at,
+    status: { id: "", state: "blocked", kind: "permission", msg: "Bash?", at },
+  })
+  const filed = inbox.snapshot()
+  await hook("turn-complete")
+  await hook("turn-start")
+  await hook("awaiting-input")
+  await hook("turn-complete")
+  await h.settle()
+
+  expect(h.activity.stateOf("w1", "tab-1")).toBe("permission_needed")
+  expect(calls.map((call) => call.kind)).toEqual(["needs_input"])
+  expect(filed.map((item) => item.state)).toEqual(["permission_needed"])
+  expect(inbox.snapshot()).toEqual(filed)
+  expect(h.pasted).toHaveLength(1)
 })

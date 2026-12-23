@@ -157,12 +157,12 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
     let routineTurn = false
     if (ctx.runtime.affectsActivityState(kind)) {
       const held = ctx.activity.report(taskId, kind, detail, tabId, session, vendor, undefined, at) === false
-      if (explicitId && tabId) await ctx.openTurns?.report(taskId, tabId, kind, at)
+      if (explicitId && tabId && !held) await ctx.openTurns?.report(taskId, tabId, kind, at)
       if (kind === "session-start" && tabId) ctx.rowStatus?.setAnswered(taskId, tabId)
-      if (explicitId) {
+      if (explicitId && !held) {
         const closed = await trackDeliveryTurn(deliveryDepsOf(ctx), taskId, tabId ?? null, kind, detail)
         routineTurn = closed
-        if (!closed && !held) {
+        if (!closed) {
           await ctx.inbox
             .record(taskId, kind, detail, tabId ?? null, at)
             .catch((err) => logDaemonError("attention-inbox-record", err))
