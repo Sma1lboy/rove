@@ -34,6 +34,11 @@ let releaseListener: ((evt: KeyEvent) => void) | null = null
 let ctrlHoldDetector: CtrlHoldDetector | null = null
 const supersededRenderers = new WeakSet<object>()
 
+function drawBeforeNextKey(keys: KeyHandler): void {
+  const handle = keys.processParsedKey.bind(keys)
+  keys.processParsedKey = (key) => flushSync(() => handle(key))
+}
+
 function ensureInstalled(renderer: ReturnType<typeof useRenderer>): void {
   if (!renderer) {
     throw new Error("useBindings: no renderer in scope; call inside a component rendered by @opentui/react.")
@@ -48,6 +53,7 @@ function ensureInstalled(renderer: ReturnType<typeof useRenderer>): void {
   resetPrefixState()
   installedRenderer = renderer
   installed = renderer.keyInput
+  drawBeforeNextKey(renderer.keyInput)
   ctrlHoldDetector = createCtrlHoldDetector({
     onReveal: () => {
       resetPrefixState()
