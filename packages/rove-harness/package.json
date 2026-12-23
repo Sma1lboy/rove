@@ -35,6 +35,7 @@
     "e2e:mermaid": "bun e2e/web-mermaid.ts",
     "e2e:bot-asks": "bun e2e/web-bot-asks.ts",
     "e2e:data-files": "bun e2e/web-data-files.ts",
+    "e2e:previews": "bun e2e/web-previews.ts",
     "e2e:doc-history": "bun e2e/web-doc-history.ts",
     "e2e:doc-share": "bun e2e/web-doc-share.ts",
     "e2e:doc-notes": "bun e2e/web-doc-notes.ts",
