@@ -126,3 +126,12 @@ export function releaseSync(lockPath: string, token: string): void {
     if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err
   }
 }
+
+export function withLockSync<T>(lockPath: string, run: () => T): T {
+  const token = acquireSync(lockPath)
+  try {
+    return run()
+  } finally {
+    releaseSync(lockPath, token)
+  }
+}

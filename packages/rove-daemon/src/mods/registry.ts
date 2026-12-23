@@ -1,5 +1,5 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
-import { dirname } from "node:path"
+import { readFileSync } from "node:fs"
+import { writeTextAtomicSync } from "../daemon/infra/json-file.ts"
 import { OWNER_ONLY_FILE_MODE } from "../daemon/infra/owner-only.ts"
 import { modRegistryPath } from "./mod-paths.ts"
 
@@ -51,11 +51,7 @@ function isEntry(v: unknown): v is ModRegistryEntry {
 }
 
 export function saveModRegistry(registry: ModRegistry, homeDir?: string): void {
-  const path = modRegistryPath(homeDir)
-  mkdirSync(dirname(path), { recursive: true })
-  const tmp = `${path}.tmp-${process.pid}`
-  writeFileSync(tmp, `${JSON.stringify(registry, null, 2)}\n`, { mode: OWNER_ONLY_FILE_MODE })
-  renameSync(tmp, path)
+  writeTextAtomicSync(modRegistryPath(homeDir), `${JSON.stringify(registry, null, 2)}\n`, OWNER_ONLY_FILE_MODE)
 }
 
 export function upsertModEntry(registry: ModRegistry, entry: ModRegistryEntry): ModRegistry {

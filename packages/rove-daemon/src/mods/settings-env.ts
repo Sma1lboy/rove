@@ -1,5 +1,7 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
+import { writeTextAtomicSync } from "../daemon/infra/json-file.ts"
+import { withLockSync } from "../daemon/infra/lockfile.ts"
 import { OWNER_ONLY_DIR_MODE, OWNER_ONLY_FILE_MODE } from "../daemon/infra/owner-only.ts"
 import { type ModManifest, qualifiedActionId, readModManifest } from "./manifest.ts"
 import { modConfigDir } from "./mod-paths.ts"
@@ -29,12 +31,8 @@ function oneLine(value: string): string {
   return value.replace(/[\r\n]/g, "")
 }
 
-export function writeModSettings(modId: string, values: Record<string, string>, homeDir?: string): void {
-  const path = envPath(modId, homeDir)
-  let lines: string[] = []
-  try {
-    lines = readFileSync(path, "utf8").split("\n")
-  } catch {}
+function mergeEnvText(text: string, values: Record<string, string>): string {
+  const lines = text ? text.split("\n") : []
   const remaining = { ...values }
   const next: string[] = []
   for (const line of lines) {
@@ -53,8 +51,21 @@ export function writeModSettings(modId: string, values: Record<string, string>, 
     if (value !== "") next.push(`${key}=${value}`)
   }
   while (next.length > 0 && next[next.length - 1] === "") next.pop()
+  return next.length > 0 ? `${next.join("\n")}\n` : ""
+}
+
+export function writeModSettings(modId: string, values: Record<string, string>, homeDir?: string): void {
+  const path = envPath(modId, homeDir)
   mkdirSync(modConfigDir(modId, homeDir), { recursive: true, mode: OWNER_ONLY_DIR_MODE })
-  writeFileSync(path, next.length > 0 ? `${next.join("\n")}\n` : "", { mode: OWNER_ONLY_FILE_MODE })
+  withLockSync(`${path}.lock`, () => {
+    let text = ""
+    try {
+      text = readFileSync(path, "utf8")
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err
+    }
+    writeTextAtomicSync(path, mergeEnvText(text, values), OWNER_ONLY_FILE_MODE)
+  })
   tightenModPermissions(modId, homeDir)
 }
 

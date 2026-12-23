@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto"
+import { mkdirSync, renameSync, writeFileSync } from "node:fs"
 import { mkdir, rename, writeFile } from "node:fs/promises"
 import { dirname } from "node:path"
 
@@ -12,6 +13,13 @@ export async function writeTextAtomic(path: string, text: string, mode?: number)
   const tmp = `${path}.tmp-${process.pid}-${randomUUID()}`
   await writeFile(tmp, text, { encoding: "utf8", mode })
   await rename(tmp, path)
+}
+
+export function writeTextAtomicSync(path: string, text: string, mode?: number): void {
+  mkdirSync(dirname(path), { recursive: true })
+  const tmp = `${path}.tmp-${process.pid}-${randomUUID()}`
+  writeFileSync(tmp, text, { encoding: "utf8", mode })
+  renameSync(tmp, path)
 }
 
 export async function writeJsonAtomic(
