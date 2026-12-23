@@ -1,7 +1,6 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { GATE_STACK, SendOrStop, chatMic, chatTool } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { GROW_MS } from "@sma1lboy/rove-ui/grow.ts"
-import { Arrive } from "@sma1lboy/rove-ui/motion.tsx"
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { flushSync } from "react-dom"
 import { isBot } from "../../bots/bots.ts"
@@ -46,7 +45,6 @@ import {
   composerHoldInBar,
   composerMic,
 } from "../../ui/chat/term-composer.tsx"
-import { INTERRUPTED_NOTICE } from "../../ui/shell/shell.ts"
 import { holdUploads, sendFromBox } from "../../unsent/box.ts"
 import { LeftUnsent } from "../../unsent/left-notice.tsx"
 import { dropFailed } from "../../unsent/log.ts"
@@ -59,6 +57,7 @@ import { type TermHandle, streamKey } from "../term-contract.ts"
 import { composing } from "./ime.ts"
 import { InterruptedNotice } from "./interrupted-notice.tsx"
 import { tellQuestionMoved, useQuestionHold, wholeSelected, wroteUnder } from "./question-hold.ts"
+import { QuestionMovedNotice } from "./question-moved-notice.tsx"
 import { draftKey, getDraft, insertDraft, leftAfterSend, setDraft, subscribeDrafts } from "./term-drafts.ts"
 
 const MOD_KEY = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl"
@@ -478,13 +477,7 @@ export function TermComposer({
     <>
       {ctrl}
       <InterruptedNotice model={model} taskId={taskId} tabId={tabId} chat={chat} />
-      {questionHold.moved && (
-        <Arrive fresh plain leave={() => true}>
-          <div className={`m-1 ${INTERRUPTED_NOTICE}`} role="alert" data-question-moved="">
-            {t(question ? "chatbar.questionChanged" : "chatbar.questionClosed")}
-          </div>
-        </Arrive>
-      )}
+      <QuestionMovedNotice moved={questionHold.moved} open={!!question} />
       <LeftUnsent model={model} taskId={taskId} tabId={tabId} cue={turn} chat={chat} />
       {chat && bot ? (
         <ComposerAsks key={taskId} model={model} gates={gates} className={GATE_STACK} />
