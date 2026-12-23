@@ -1224,3 +1224,9 @@ Use the same Return behavior as the message composer. Enter sends a ready draft 
 - **`/` on the Routines page opens a filter field**, as `/` already filters the sidebar, Files, Settings and `F1` help. It matches each typed word against a routine's name, workspace, trigger and engine.
 - **While typing, `↑`/`↓` move through the matches, `enter` keeps the filter and returns to the list keys, and `esc` clears it.** With a kept filter, `esc` clears it first and a second `esc` closes the page; `q` still closes at once.
 - Waiting on owner sign-off.
+
+## Text editor keys in project docs (2026-12-23, PROPOSED)
+
+- **`ctrl+s` (`cmd+s` on macOS) saves the open document at once**, instead of opening the browser's Save dialog. Text also saves by itself after a pause.
+- **`ctrl+f` (`cmd+f`) opens find and replace inside the editor, `esc` closes it**, and `tab` / `shift+tab` indent. These are the editor library's own keys and work only while the editor has focus.
+- Waiting on owner sign-off.

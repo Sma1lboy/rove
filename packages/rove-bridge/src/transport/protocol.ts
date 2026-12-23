@@ -5,6 +5,7 @@ export type { RowStatus, TabStatus }
 export type { ArchiveBlock, ArchivePreflightRow } from "@sma1lboy/rove-daemon/daemon/contracts/archive-contracts.ts"
 export type { PublishedRepo } from "@sma1lboy/rove-daemon/daemon/contracts/land-contracts.ts"
 export type { DispatchRow, DispatchSnapshot } from "@sma1lboy/rove-daemon/daemon/stores/dispatch-ledger.ts"
+export type { DiskText, TextWrite } from "@sma1lboy/rove-daemon/text-file.ts"
 export type { WidgetRow, WidgetsPayload } from "../widgets/row.ts"
 
 export const BRIDGE_PROTOCOL_VERSION = 1

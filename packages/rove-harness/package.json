@@ -20,6 +20,7 @@
     "e2e:rail-drag": "bun e2e/web-rail-drag.ts",
     "e2e:panel-width": "bun e2e/web-panel-width.ts",
     "e2e:browser-place": "bun e2e/web-browser-place.ts",
+    "e2e:docs": "bun e2e/web-docs.ts",
     "e2e:chat-open": "bun e2e/web-chat-open.ts",
     "e2e:bot-return": "bun e2e/web-bot-return.ts",
     "e2e:phone-tabs": "bun e2e/web-phone-tabs.ts",

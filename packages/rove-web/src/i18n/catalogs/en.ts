@@ -21,6 +21,7 @@ import { en as machines } from "../machines.ts"
 import { en as mods } from "../mods.ts"
 import { en as pairing } from "../pairing.ts"
 import { en as panel } from "../panel.ts"
+import { en as docs } from "../panel/docs.ts"
 import { en as prompts } from "../prompts.ts"
 import { en as rail } from "../rail.ts"
 import { en as review } from "../review.ts"
@@ -42,6 +43,7 @@ export const en = Object.assign(
   panel,
   settings,
   compare,
+  docs,
   land,
   unsaved,
   prompts,
@@ -67,6 +69,7 @@ export const en = Object.assign(
   typeof panel &
   typeof settings &
   typeof compare &
+  typeof docs &
   typeof land &
   typeof unsaved &
   typeof prompts &

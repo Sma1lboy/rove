@@ -1,11 +1,14 @@
 import { botTab, isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import { PART_BYTES, putAttachment } from "../kanban/kanban-attach.ts"
+import { isTouch } from "../keys/key-hints.ts"
 import type { AppModel } from "../model.ts"
+import { narrowView } from "../panels/panel-layout.ts"
+import { isNarrow } from "../shell/layout.ts"
 import { appendQuote, draftKey, insertDraft } from "../terminal/composer/term-drafts.ts"
 import { streamKey } from "../terminal/term-contract.ts"
 import { termFor } from "../terminal/term-control.ts"
-import { liveHandle } from "../terminal/term-pool.ts"
+import { hasParked, liveHandle } from "../terminal/term-pool.ts"
 import { isChatMode } from "../transcript/chat-mode.ts"
 import { sendPlain } from "../transcript/outbox-store.ts"
 import { activeStream, toast } from "../ui.ts"
@@ -84,6 +87,25 @@ export function sessionShown(taskId: string, tabId: string): boolean {
   return isChatMode(taskId) || mountedComposerTab(taskId) !== null || termFor(streamKey(taskId, tabId)) !== undefined
 }
 
+const terminalBehindPage = (): boolean =>
+  typeof window !== "undefined" &&
+  typeof window.matchMedia === "function" &&
+  isNarrow() &&
+  narrowView.get() !== "terminal"
+
+async function typeBehindPage({ client }: AppModel, taskId: string, tabId: string, data: string): Promise<void> {
+  const stream = streamKey(taskId, tabId)
+  const kept = termFor(stream) !== undefined || hasParked(client, taskId, tabId)
+  try {
+    await client.request("term.attach", { taskId, tabId })
+    await client.request("term.input", { stream, data })
+  } catch (err) {
+    toast(err instanceof Error ? err.message : String(err), "error")
+  } finally {
+    if (!kept) await client.request("term.detach", { stream }).catch(() => {})
+  }
+}
+
 export function sessionTarget(
   model: AppModel,
   taskId: string,
@@ -91,11 +113,21 @@ export function sessionTarget(
 ): SessionTarget | null {
   const mountedTab = mountedComposerTab(taskId)
   const tabId = resolveTaskTabId(model, taskId, opts?.tabId)
-  if (mountedTab || (isChatMode(taskId) && tabId)) {
+  const engine = model.tabs?.get()?.[taskId]?.some((tab) => tab.id === tabId && tab.kind === "engine")
+  if (mountedTab || ((isChatMode(taskId) || (isTouch() && engine)) && tabId)) {
     return composerTarget(taskId, mountedTab ?? (tabId as string))
   }
   const stream = tabId ? streamKey(taskId, tabId) : null
   if (stream && tabId) {
+    if (terminalBehindPage()) {
+      const type = (data: string) => void typeBehindPage(model, taskId, tabId, data)
+      return {
+        kind: "terminal",
+        stream,
+        tabId,
+        term: { paste: (text) => type(`\x1b[200~${text}\x1b[201~`), submit: () => type("\r"), focus: () => {} },
+      }
+    }
     const control = termFor(stream)
     if (control) {
       return {

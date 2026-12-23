@@ -1,5 +1,6 @@
 export { RestingPane } from "../rail/resting-pane.tsx"
 export { BrowserView } from "../browser/browser-view.tsx"
+export { DocView } from "../docs/doc-view.tsx"
 export { ContextView } from "../transcript/context/context-view.tsx"
 export { FilesView } from "../sessions/files-view.tsx"
 export { ExternalMessage } from "../inbox/inbox-messages.tsx"

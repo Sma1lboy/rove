@@ -101,11 +101,13 @@ export function MarkdownBody({
   source,
   needle = "",
   rise = false,
+  lines = false,
   renderCard,
 }: {
   source: string
   needle?: string
   rise?: boolean
+  lines?: boolean
   renderCard?: CardRenderer
 }) {
   const Ready = useSyncExternalStore(
@@ -118,7 +120,7 @@ export function MarkdownBody({
       <Needle.Provider value={needle}>
         <Cards.Provider value={renderCard}>
           <div className={s.MD}>
-            {Ready ? <Ready source={source} /> : <p className={s.MD_P}>{markText(source, needle)}</p>}
+            {Ready ? <Ready source={source} lines={lines} /> : <p className={s.MD_P}>{markText(source, needle)}</p>}
           </div>
         </Cards.Provider>
       </Needle.Provider>

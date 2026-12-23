@@ -26,6 +26,7 @@ Open the first link on this computer. No token is needed. The second link pairs 
 | **New session** | Pick a folder and an engine, then type ([Start a session](WEB-NEW-SESSION.md)) |
 | **Chat** button | Read the session as a conversation ([Chat view](WEB-CHAT.md)) |
 | **Files**, **Diff** | Browse files and review changes ([Diff review](REVIEW.md)) |
+| **Files** → **Project docs** | Write documents every session of a project shares ([Project docs](WEB-DOCS.md)) |
 | **Browser** | Open your dev server beside the agent ([Side-panel browser](BROWSER.md)) |
 | **Context** | See what fills the engine's context window |
 | **Inbox** | Sessions that need you ([Inbox](TUI-INBOX.md)) |
@@ -49,6 +50,7 @@ The web client uses the TUI's keys and your own `~/.rove/settings/keybindings.ya
 - [Sidebar](WEB-SIDEBAR.md)
 - [Start a session](WEB-NEW-SESSION.md)
 - [Chat view](WEB-CHAT.md)
+- [Project docs](WEB-DOCS.md)
 - [Dictation](WEB-DICTATION.md)
 - [Use it on a phone](WEB-PHONE-LAYOUT.md)
 - [Home screen and notifications](WEB-PHONE.md)

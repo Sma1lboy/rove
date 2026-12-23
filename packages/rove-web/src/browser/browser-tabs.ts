@@ -1,5 +1,5 @@
 import { moveTo } from "../lib/slide-order.ts"
-import { filePath, isLoopbackHost } from "./browser-url.ts"
+import { docOf, filePath, isLoopbackHost } from "./browser-url.ts"
 
 export interface BrowserTab {
   readonly id: string
@@ -25,7 +25,7 @@ export function browserUrl(tab: BrowserTab): string {
 }
 
 export function browserHost(url: string): string {
-  const path = filePath(url)
+  const path = filePath(url) ?? docOf(url)
   if (path !== null) return path.slice(path.lastIndexOf("/") + 1)
   try {
     return new URL(url).host.replace(/^www\./, "")
@@ -54,7 +54,7 @@ function shortPathOf(pathname: string): string {
 
 export function browserTabLabel(url: string, title?: string, duplicateHost = false): string {
   if (!url) return ""
-  const path = filePath(url)
+  const path = filePath(url) ?? docOf(url)
   if (path !== null) return path.slice(path.lastIndexOf("/") + 1)
   const cleanTitle = title?.trim()
   if (cleanTitle) return cleanTitle
@@ -182,6 +182,17 @@ function dropTab(col: BrowserColumn, id: string): BrowserColumn | null {
 
 export function closeTab(col: BrowserColumn, id: string): BrowserColumn | null {
   return col.tabs.some((tab) => tab.id === id) ? dropTab(col, id) : col
+}
+
+export function closeUrlTab(col: BrowserColumn, url: string): BrowserColumn | null {
+  const tab = col.tabs.find((row) => browserUrl(row) === url)
+  return tab ? dropTab(col, tab.id) : col
+}
+
+export function renameUrlTab(col: BrowserColumn, from: string, to: string): BrowserColumn {
+  if (!col.tabs.some((tab) => tab.urls.includes(from))) return col
+  const rename = (tab: BrowserTab) => ({ ...tab, urls: tab.urls.map((url) => (url === from ? to : url)) })
+  return { ...col, tabs: col.tabs.map(rename) }
 }
 
 export function closeOtherTabs(col: BrowserColumn, id: string): BrowserColumn {

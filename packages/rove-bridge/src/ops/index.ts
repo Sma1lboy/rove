@@ -6,6 +6,7 @@ import { roleOps } from "./bots/bot-roles.ts"
 import { sessionOps } from "./bots/bot-session-ops.ts"
 import { chatOps } from "./bots/chat.ts"
 import { connectorOps } from "./connectors.ts"
+import { docOps } from "./files/docs.ts"
 import { filesOps } from "./files/files.ts"
 import { linkOps } from "./files/links.ts"
 import { githubAuthOps } from "./git/github-auth.ts"
@@ -59,6 +60,7 @@ export const AREA_OPS: OpTable = mergeOpTables(
   TASK_OPS,
   TERMINAL_OPS,
   filesOps,
+  docOps,
   GATE_OPS,
   pagesOps,
   settingsOps,

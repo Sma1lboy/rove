@@ -6,6 +6,7 @@ import { quoteShellArg, quoteShellArgv } from "@sma1lboy/rove-core/lib/pure/shel
 import { isRemoteWorkspace, remoteBinDir } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { AutomationEnvPolicy } from "@sma1lboy/rove-daemon/daemon/automations/automation-env.ts"
+import { sharedDocsDir } from "@sma1lboy/rove-daemon/daemon/docs/project-docs.ts"
 import { toPosixPath } from "@sma1lboy/rove-daemon/daemon/infra/platform-shell.js"
 import { ENGINE_STOP_CODES } from "@sma1lboy/rove-daemon/daemon/pty/pty-exit-store.ts"
 import { SHELL_SESSION_MARK } from "@sma1lboy/rove-daemon/daemon/pty/pty-shell-session.ts"
@@ -237,10 +238,12 @@ export function buildEngineSessionLaunch(input: EngineSessionLaunchInput): Engin
     notes,
   )
   const repos = exposedRepos(input.task.repos)
-  if (repos) {
-    const extraDirs = repos.filter((r) => !r.primary).map((r) => r.worktreePath)
-    argv = protocolSpec(input.task.vendor).addDirArgv?.(argv, extraDirs) ?? argv
-  }
+  const docsDir = remote ? null : sharedDocsDir(input.task.repo)
+  const extraDirs = [
+    ...(repos ?? []).filter((r) => !r.primary).map((r) => r.worktreePath),
+    ...(docsDir ? [docsDir] : []),
+  ]
+  if (extraDirs.length) argv = protocol.addDirArgv?.(argv, extraDirs) ?? argv
   if (remote) argv = protocol.remoteWorkspace?.argv(argv, input.worktreePath) ?? argv
   const delivery = input.firstMessageDelivery ?? protocol.firstMessageDelivery ?? "argv"
   const firstText =

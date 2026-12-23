@@ -29,6 +29,7 @@ import { zh as machines } from "../machines.ts"
 import { zh as mods } from "../mods.ts"
 import { zh as pairing } from "../pairing.ts"
 import { zh as panel } from "../panel.ts"
+import { zh as docs } from "../panel/docs.ts"
 import { zh as prompts } from "../prompts.ts"
 import { zh as rail } from "../rail.ts"
 import { zh as review } from "../review.ts"
@@ -50,6 +51,7 @@ export const zh: WebCatalog = Object.assign(
   panel,
   settings,
   compare,
+  docs,
   land,
   unsaved,
   prompts,

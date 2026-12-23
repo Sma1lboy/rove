@@ -1,6 +1,6 @@
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { iconButton } from "@sma1lboy/rove-ui/recipes.ts"
-import { type PointerEvent, type RefObject, Suspense, useRef } from "react"
+import { type ComponentProps, type PointerEvent, type RefObject, Suspense, useRef } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { botTab, isBot } from "../bots/bots.ts"
 import {
@@ -12,12 +12,21 @@ import {
   stepTab,
   tabsInStableFrameOrder,
 } from "../browser/browser-tabs.ts"
+import { docOf } from "../browser/browser-url.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { todoCount } from "../kanban/task-todos.ts"
 import type { AppModel } from "../model.ts"
 import { PrStrip } from "../review/pr-strip.tsx"
 import { useMode } from "../sessions/task-colors.ts"
-import { BotPanel, BrowserView, ContextView, FilesView, PreviewHost, TranscriptView } from "../shell/lazy-views.tsx"
+import {
+  BotPanel,
+  BrowserView,
+  ContextView,
+  DocView,
+  FilesView,
+  PreviewHost,
+  TranscriptView,
+} from "../shell/lazy-views.tsx"
 import { useStore } from "../store.ts"
 import { TermComposer } from "../terminal/composer/term-composer.tsx"
 import { engineColorForPack } from "../theme-package/apply.ts"
@@ -147,6 +156,12 @@ export function ColumnHead({ taskId, column, narrow }: { taskId: string; column:
   )
 }
 
+function TabView({ task, ...props }: ComponentProps<typeof BrowserView> & { task: TaskRow }) {
+  const name = docOf(browserUrl(props.tab))
+  if (name === null) return <BrowserView {...props} />
+  return <DocView key={name} model={props.model} task={task} name={name} shown={props.shown} />
+}
+
 const tabKey = (tab: BrowserColumn["tabs"][number]): string => `${tab.id}:${browserUrl(tab)}`
 
 function BrowserTabs({
@@ -163,8 +178,9 @@ function BrowserTabs({
     .filter((tab) => mounted.current.includes(tab.id))
     .map((tab) => (
       <div key={tab.id} className={SIDE_VIEW} hidden={hidden || tab.id !== column.active}>
-        <BrowserView
+        <TabView
           model={model}
+          task={task}
           taskId={task.id}
           tab={tab}
           root={task.workspace}

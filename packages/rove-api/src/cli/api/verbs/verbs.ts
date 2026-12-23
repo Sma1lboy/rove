@@ -7,6 +7,7 @@ import { DELIVERIES_VERB, REPORT_VERB } from "../handlers/session/handlers-deliv
 import { ENGINE_LIST_VERB } from "../handlers/session/handlers-engines.ts"
 import { ATTENTION_DISMISS_VERB, SHOULD_RUN_VERB } from "../handlers/session/handlers-runnability.ts"
 import { TODO_VERB } from "../handlers/task/handlers-todo.ts"
+import { DOC_LIST_VERB } from "./docs/verbs-docs.ts"
 import { formatFullSchema, formatGroupSchema, formatSchemaIndex, verbSchema } from "./schema-format.ts"
 import { ApiError, VERB_ALIASES, VERB_GROUP_IDS, type VerbContext, type VerbGroup, type VerbSpec } from "./types.ts"
 import { ROUTINE_VERBS } from "./verbs-automations.ts"
@@ -172,6 +173,7 @@ export const VERBS: readonly VerbSpec[] = [
   ENGINE_LIST_VERB,
   ...READ_VERBS,
   ...REVIEW_VERBS,
+  DOC_LIST_VERB,
   REPO_MATCH_VERB,
   REPO_LIST_VERB,
   PUBLISH_VERB,

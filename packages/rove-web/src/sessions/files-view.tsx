@@ -5,6 +5,7 @@ import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react"
 import type { DiffFileRow, TaskRow } from "rove-bridge/protocol"
 import { deliverToSession } from "../browser/browser-deliver.ts"
 import { type FileState, STATE_LETTER, STATE_TONE, treeStates } from "../diff/file-status.ts"
+import { DocsSection } from "../docs/docs-section.tsx"
 import { t, useLocale } from "../i18n/index.ts"
 import { keptMap } from "../lib/kept/kept-map.ts"
 import { useKeptScroll } from "../lib/kept/scroll-hold.ts"
@@ -283,6 +284,7 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
       <ChecksSection model={model} task={task} />
       <PortsStrip model={model} task={task} />
       <BackgroundSection model={model} task={task} />
+      <DocsSection model={model} task={task} narrow={narrow} />
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto" onScroll={onScroll}>
         <ErrorLine>{error}</ErrorLine>
         {!error && loaded && rows.length === 0 && <p className={PLACEHOLDER_LINE}>{t("files.emptyAll")}</p>}
