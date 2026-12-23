@@ -81,7 +81,10 @@ describe("startPtyExitWatch", () => {
     const stop = startPtyExitWatch({
       path,
       mods: () => ({ handleUiReport: (r) => reports.push(r) }),
-      activity: { recordEngineDeath: (taskId, tabId) => void deaths.push(`${taskId}::${tabId}`) },
+      activity: {
+        recordEngineDeath: (taskId, tabId) => void deaths.push(`${taskId}::${tabId}`),
+        report: () => true,
+      },
     })
     try {
       writeFileSync(path, "", "utf8")
@@ -187,20 +190,34 @@ describe("startPtyExitWatch → activity registry", () => {
 })
 
 describe("startPtyExitWatch: a quit is not a death", () => {
-  it("leaves a code-0 quit idle and out of the Inbox, but still badges a killed engine", () => {
+  it("leaves a code-0 quit and a Ctrl-C idle and out of the Inbox, but still badges a killed engine", () => {
     const path = join(tmp(), "pty-exits.json")
     const activity = new DaemonActivityRegistry(new DaemonEventBus())
     const inboxed: string[] = []
+    const quits: string[] = []
     const stop = startPtyExitWatch({
       path,
       mods: () => ({ handleUiReport: () => {} }),
       activity,
-      inbox: { recordEngineDeath: async (taskId) => void inboxed.push(taskId) },
+      inbox: {
+        recordEngineDeath: async (taskId) => void inboxed.push(taskId),
+        record: async (taskId, kind) => void quits.push(`${taskId} ${kind}`),
+      },
     })
     try {
       activity.report("quit", "turn-complete", undefined, "tab-1")
+      activity.report("ctrl-c", "awaiting-input", { waiting: "permission" }, "tab-1")
       recordEngineExit(
         { key: "quit::tab-1", pid: 7, at: "2099-01-01T00:00:00.000Z", tail: "Resume this session with:\n$ \n" },
+        path,
+      )
+      recordEngineExit(
+        {
+          key: "ctrl-c::tab-1",
+          pid: 9,
+          at: "2099-01-01T00:00:00.000Z",
+          tail: "^C\n  Engine exited (code 130). It was stopped from outside; it did not fail on its own.\n$ \n",
+        },
         path,
       )
       recordEngineExit(
@@ -215,8 +232,10 @@ describe("startPtyExitWatch: a quit is not a death", () => {
       settle()
       const tabs = activity.debugSnapshot().tabs
       expect(tabs.quit?.["tab-1"]?.state).not.toBe("dead")
+      expect(tabs["ctrl-c"]?.["tab-1"]?.state ?? "idle").toBe("idle")
       expect(tabs.killed?.["tab-1"]?.state).toBe("dead")
       expect(inboxed).toEqual(["killed"])
+      expect(quits).toEqual(["quit turn-interrupted", "ctrl-c turn-interrupted"])
     } finally {
       stop()
       activity.close()

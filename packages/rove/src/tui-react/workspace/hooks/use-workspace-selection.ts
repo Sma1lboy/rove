@@ -60,6 +60,7 @@ function reconcileTaskLifecycle(
       registry.releaseWhere((key) => key === id || key.startsWith(`${id}::`))
       forgetTaskTabs(kv, id)
       const task = tasks.find((candidate) => candidate.id === id)
+      if (task?.worktreeRemoved) continue
       notifyWorktreeGone?.({
         taskId: id,
         title: task?.title ?? id,
