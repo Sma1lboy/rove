@@ -310,7 +310,7 @@ export function openFile(taskId: string, path: string, line?: number): void {
   if (isNarrow()) narrowView.set("browser")
 }
 
-export function openBrowser(taskId: string, url: string, opts?: { readonly newTab?: boolean }): void {
+export function openBrowser(taskId: string, url: string, opts?: Parameters<typeof showBrowser>[2]): void {
   clearBrowserDismissed(taskId)
   editPanel(taskId, (panel) => showBrowser(withRestoredBrowser(taskId, panel), url, opts))
   panelOpen.set(true)

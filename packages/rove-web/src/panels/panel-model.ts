@@ -1,5 +1,12 @@
 import type { RowChanges } from "rove-bridge/protocol"
-import { type BrowserColumn, blankBrowser, openFileTab, openUrl, rereadFileTab } from "../browser/browser-tabs.ts"
+import {
+  type BrowserColumn,
+  blankBrowser,
+  jumpInTab,
+  openFileTab,
+  openUrl,
+  rereadFileTab,
+} from "../browser/browser-tabs.ts"
 import { fileAddress } from "../browser/browser-url.ts"
 import { jumpTo } from "../browser/file-jump.ts"
 
@@ -114,10 +121,15 @@ export function autoScope(changes: RowChanges | undefined, was: DiffScope): Diff
   return changes.added + changes.deleted === 0 && (changes.ahead ?? 0) > 0 ? "task" : was
 }
 
-export function showBrowser(panel: TaskPanel, url: string, opts?: { readonly newTab?: boolean }): TaskPanel {
+export function showBrowser(
+  panel: TaskPanel,
+  url: string,
+  opts?: { readonly newTab?: boolean; readonly line?: number },
+): TaskPanel {
   const open = columnOf(panel, "browser")
-  if (open?.kind === "browser") return replaceColumn(panel, openUrl(open, url, opts))
-  return addColumn(panel, openUrl(blankBrowser(), url, opts))
+  const shown = openUrl(open?.kind === "browser" ? open : blankBrowser(), url, opts)
+  const next = opts?.line ? jumpInTab(shown, url, jumpTo(opts.line)) : shown
+  return open?.kind === "browser" ? replaceColumn(panel, next) : addColumn(panel, next)
 }
 
 export function restoreBrowser(panel: TaskPanel, browser: BrowserColumn): TaskPanel {

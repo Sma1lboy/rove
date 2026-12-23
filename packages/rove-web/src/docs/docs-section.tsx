@@ -15,8 +15,9 @@ import { DOC_LIST } from "../ui/controls/editor.ts"
 import { HINT } from "../ui/controls/text.ts"
 import { ROW_TITLE, rowClass } from "../ui/rail/row.ts"
 import { CK_AGE } from "../ui/review/checks.ts"
-import { docMenu, newDoc, openDoc } from "./doc-actions.tsx"
+import { docMenu, newDoc } from "./doc-actions.tsx"
 import { DeletedDocs } from "./doc-history.tsx"
+import { openDoc } from "./doc-links.tsx"
 import type { DocList } from "./doc-source.ts"
 import { importDoc } from "./doc-transfer.tsx"
 
@@ -58,7 +59,7 @@ export function DocsSection({ model, task, narrow }: { model: AppModel; task: Ta
           onClick={() =>
             importDoc(model, task, (name) => {
               list.reload()
-              openDoc(task, name)
+              openDoc(task.id, name)
             })
           }
         >
@@ -83,7 +84,7 @@ export function DocsSection({ model, task, narrow }: { model: AppModel; task: Ta
               variant="row"
               title={doc.path}
               className={rowClass({ size: narrow ? "file-narrow" : "file" })}
-              onClick={() => openDoc(task, doc.name)}
+              onClick={() => openDoc(task.id, doc.name)}
               onContextMenu={(e) => openMenu(e, docMenu(model, task, doc, list.reload))}
             >
               <span className={ROW_TITLE}>{doc.name}</span>
@@ -97,7 +98,7 @@ export function DocsSection({ model, task, narrow }: { model: AppModel; task: Ta
             task={task}
             onRestored={(name) => {
               list.reload()
-              openDoc(task, name)
+              openDoc(task.id, name)
             }}
           />
         )}
