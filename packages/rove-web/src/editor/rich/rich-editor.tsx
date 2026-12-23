@@ -100,9 +100,12 @@ function Rich({ doc, label, readOnly = false, openPath, quoteKey, onQuote }: Ric
       },
     })
     const sync = new RichSync(editor, doc, () => scroller.current)
-    const flush = () => sync.send()
+    const flush = () => {
+      sync.send(true)
+      doc.keepNow()
+    }
     const hide = () => document.hidden && flush()
-    editor.on("blur", flush)
+    editor.on("blur", () => sync.send())
     window.addEventListener("pagehide", flush)
     document.addEventListener("visibilitychange", hide)
     setHeld({ editor, sync })

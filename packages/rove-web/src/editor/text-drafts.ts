@@ -11,6 +11,7 @@ export interface Draft {
   readonly text: string
   readonly base: string | null
   readonly held: boolean
+  readonly sent?: string
 }
 
 interface Slot {
@@ -158,15 +159,15 @@ export function textDrafts(
       }
       const own = readOwn(key)
       if (own) {
-        const { text, base, held, over } = own
-        mine.set(key, { text, base, held })
+        const { at: _, over, ...draft } = own
+        mine.set(key, draft)
         found.set(key, over)
-        return { text, base, held }
+        return draft
       }
       const [slot, left] = newestElsewhere(key) ?? []
       if (!slot || !left) return undefined
       found.set(key, [...left.over.map(({ slot, at }) => ({ slot, at })), { slot, at: left.at }])
-      return { text: left.text, base: left.base, held: true }
+      return { text: left.text, base: left.base, held: true, sent: left.sent }
     },
     has: (key) => mine.has(key) || readOwn(key) !== undefined || newestElsewhere(key) !== undefined,
     set(key, draft) {
@@ -215,8 +216,8 @@ function readSlot(storage: DraftStorage | null, slot: string): Stored | undefine
   try {
     const draft = JSON.parse(storage?.getItem(slot) ?? "null") as Partial<Stored> | null
     if (typeof draft?.text !== "string") return undefined
-    const { text, base = null, held, over = [] } = draft
-    return { text, base, held: held === true, at: draft.at ?? text.length, over }
+    const { text, base = null, held, sent, over = [] } = draft
+    return { text, base, held: held === true, sent, at: draft.at ?? text.length, over }
   } catch {
     return undefined
   }

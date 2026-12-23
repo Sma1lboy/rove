@@ -1,81 +1,38 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { Editor } from "@tiptap/core"
+import { Fragment, Slice } from "@tiptap/pm/model"
 import { TextSelection } from "@tiptap/pm/state"
 import { safeHref } from "../../src/editor/rich/links.ts"
 import { markdownSlice } from "../../src/editor/rich/plugins/clipboard.ts"
-import { schemaExtensions } from "../../src/editor/rich/schema.ts"
-import { RichSync } from "../../src/editor/rich/sync.ts"
 import { TextDoc, type TextSource } from "../../src/editor/text-doc.ts"
-import type { Draft, Drafts } from "../../src/editor/text-drafts.ts"
-import { createStore } from "../../src/store.ts"
+import { textDrafts } from "../../src/editor/text-drafts.ts"
+import { storage } from "../fixtures/draft-storage.ts"
+import { fakeNavigator, mount } from "./rich-stand.ts"
 
-const navigatorBefore = Object.getOwnPropertyDescriptor(globalThis, "navigator")
+let restore = () => {}
 beforeAll(() => {
-  const value = { platform: "MacIntel", userAgent: "test", language: "en" }
-  Object.defineProperty(globalThis, "navigator", { configurable: true, value })
+  restore = fakeNavigator()
 })
-afterAll(() => {
-  if (navigatorBefore) Object.defineProperty(globalThis, "navigator", navigatorBefore)
-})
-
-function memoryDrafts(): Drafts {
-  const held = new Map<string, Draft>()
-  return {
-    has: (key) => held.has(key),
-    take: (key) => held.get(key),
-    set: (key, draft) => void held.set(key, draft),
-    delete: (key) => void held.delete(key),
-    move: () => {},
-    leave: () => {},
-    flush: () => {},
-    unstored: createStore(new Set()),
-  }
-}
+afterAll(() => restore())
 
 async function open(text: string) {
-  const disk = { text, rev: 1 }
-  const now = () => ({ text: disk.text, rev: String(disk.rev) })
+  const disk: { text: string; rev: number; gone?: boolean; readOnly?: "too-large" } = { text, rev: 1 }
+  const now = () => ({ text: disk.text, rev: String(disk.rev), ...(disk.readOnly && { readOnly: disk.readOnly }) })
   const source: TextSource = {
     key: "test:doc.md",
     name: "doc.md",
-    read: async (known) => (known === String(disk.rev) ? "unchanged" : now()),
+    read: async (known) => (disk.gone ? null : known === String(disk.rev) ? "unchanged" : now()),
     write: async (next, base) => {
-      if (base !== String(disk.rev)) return { conflict: now() }
+      if (base !== (disk.gone ? null : String(disk.rev))) return { conflict: disk.gone ? null : now() }
       disk.text = next
       disk.rev++
       return { rev: String(disk.rev) }
     },
   }
-  const doc = new TextDoc(source, memoryDrafts())
+  const doc = new TextDoc(source, textDrafts(storage(), "one"))
   doc.open()
   await doc.refresh()
   await Bun.sleep(0)
-  const real = new Editor({
-    element: null,
-    injectCSS: false,
-    content: { type: "doc", content: [{ type: "paragraph" }] },
-    extensions: schemaExtensions(),
-  })
-  real.view.updateState(real.state.reconfigure({ plugins: real.extensionManager.plugins }))
-  const typing = { composing: false }
-  const view = {
-    updateState: (state: typeof real.state) => real.view.updateState(state),
-    dispatch: (tr: typeof real.state.tr) => real.view.dispatch(tr),
-    dom: { children: [], addEventListener: () => {} },
-    get composing() {
-      return typing.composing
-    },
-  }
-  const editor = {
-    schema: real.schema,
-    view,
-    isDestroyed: false,
-    on: real.on.bind(real),
-    get state() {
-      return real.state
-    },
-  }
-  const sync = new RichSync(editor as unknown as Editor, doc, () => null)
+  const { real, typing, sync } = mount(doc)
   return {
     doc,
     sync,
@@ -143,6 +100,99 @@ describe("typing that was not saved yet survives what an agent does to its block
     expect(await it.saved()).toBe("AGENT\n\ntwoX\n")
   })
 
+  test("one hand-in is enough when an outside change is waiting", async () => {
+    const it = await open("one\n\ntwo\n")
+    it.type("two", "X")
+    await it.outside("AGENT\n\ntwo\n")
+    it.sync.send(true)
+    expect(it.doc.state.get().text).toBe("AGENT\n\ntwoX\n")
+  })
+
+  test("it goes along when the agent moves its block", async () => {
+    const it = await open("one\n\ntwo\n\nthree\n")
+    it.type("two", " TYPED")
+    await it.outside("two\n\none\n\nthree\n")
+    expect(await it.saved()).toBe("two TYPED\n\none\n\nthree\n")
+  })
+
+  for (const how of ["closes", "stays open"])
+    test(`it is held when the file is deleted and the editor ${how}`, async () => {
+      const it = await open("one\n\ntwo\n")
+      it.type("one", " TYPED")
+      it.disk.gone = true
+      await it.doc.refresh()
+      if (how === "closes") it.sync.stop()
+      else it.sync.arrive()
+      expect(it.doc.state.get()).toMatchObject({ text: "one TYPED\n\ntwo\n", conflict: { disk: null } })
+      await it.doc.overwrite()
+      expect(it.disk.text).toBe("one TYPED\n\ntwo\n")
+    })
+
+  test("it is held when the file cannot be read any more", async () => {
+    const it = await open("one\n")
+    it.type("one", " TYPED")
+    it.disk.readOnly = "too-large"
+    await it.outside("")
+    it.sync.stop()
+    expect(it.doc.state.get()).toMatchObject({ text: "one TYPED\n", conflict: { disk: { readOnly: "too-large" } } })
+  })
+
+  test("every undo still works after the agent changed the file", async () => {
+    const it = await open("one\n\ntwo\n\nthree\n")
+    it.type("three", " THREE")
+    it.type("two", " TYPED")
+    await it.outside("AGENT\n\none\n\ntwo\n\nthree\n")
+    it.sync.arrive()
+    it.real.commands.undo()
+    expect(await it.saved()).toBe("AGENT\n\none\n\ntwo\n\nthree THREE\n")
+    it.real.commands.undo()
+    expect(await it.saved()).toBe("AGENT\n\none\n\ntwo\n\nthree\n")
+    it.real.commands.redo()
+    expect(await it.saved()).toBe("AGENT\n\none\n\ntwo\n\nthree THREE\n")
+  })
+
+  test("deleting a word the agent deleted too does not take the end of the one before it", async () => {
+    const it = await open("onward forward end\n")
+    it.real.view.dispatch(it.real.state.tr.delete(7, 15))
+    await it.outside("inward end\n")
+    expect(await it.saved()).toBe("inward end\n")
+  })
+
+  test("deleting up to a word the agent put one in front of leaves the new word whole", async () => {
+    const it = await open("see. unit test\n")
+    it.real.view.dispatch(it.real.state.tr.delete(1, 7))
+    await it.outside("see. under unit test\n")
+    it.sync.arrive()
+    expect(await it.saved()).toBe("see. under unit test\n")
+  })
+
+  test("typing stays where it was typed when its line also starts with a space nobody saved", async () => {
+    const it = await open("one two three\n")
+    it.real.view.dispatch(it.real.state.tr.insertText(" ", 1))
+    await it.saved()
+    it.type("one", " mine")
+    await it.outside("one two theirs three\n")
+    it.sync.arrive()
+    expect(await it.saved()).toBe("one mine two theirs three\n")
+  })
+
+  for (const typed of [" mine", " "])
+    test(`a paste from the end of a moved block goes beside it, after typing ${JSON.stringify(typed)}`, async () => {
+      const it = await open("one\n\ntwo words\n\nthree\n")
+      it.type("two words", typed)
+      const { doc, tr } = it.real.state
+      const end = doc.child(0).nodeSize + doc.child(1).nodeSize - 1
+      const paragraph = (text: string) => it.real.schema.node("paragraph", null, text ? it.real.schema.text(text) : [])
+      it.real.view.dispatch(
+        tr.replace(end, end + 2, new Slice(Fragment.from([paragraph(""), paragraph("more ")]), 1, 1)),
+      )
+      await it.outside("two words\n\none\n\nthree\n")
+      it.sync.arrive()
+      const text = await it.saved()
+      expect(text).toContain(`two words${typed}`.trim())
+      expect(text).toContain("more")
+    })
+
   test("a file that can no longer be shown formatted asks instead of overwriting", async () => {
     const it = await open("one\n\ntwo\n")
     it.type("two", "X")
@@ -155,6 +205,11 @@ describe("typing that was not saved yet survives what an agent does to its block
 })
 
 describe("nothing is written that nobody typed", () => {
+  test("a list after a code block without an end does not join its last line", async () => {
+    const it = await open("1. ```ts\n   code\n\n- item\n  - inner\n")
+    it.type("code", "!")
+    expect(await it.saved()).toMatch(/\n- item\n {2}- inner\n$/)
+  })
   for (const text of ["\n", "  \n\n", "\r\n", "a\n\n&#32;\n\nb\n"])
     test(`opening and closing ${JSON.stringify(text)}`, async () => {
       const it = await open(text)

@@ -36,6 +36,7 @@ export interface TextSnapshot {
 const SAVE_AFTER_MS = 800
 const RETRY_MS = 5000
 const POLL_MS = 2000
+const LEAVING_MS = 2000
 const SETTLE_TRIES = 5
 
 const slotOf = (key: string): string => {
@@ -49,7 +50,7 @@ const OPEN = new Set<TextDoc>()
 
 export function moveDraft(from: string, to: string): void {
   DRAFTS.move(slotOf(from), slotOf(to))
-  for (const doc of OPEN) if (doc.slot === slotOf(from)) doc.handOver()
+  for (const doc of OPEN) if (doc.slot === slotOf(from)) doc.handOver(slotOf(to))
 }
 
 export async function savedFirst(key: string): Promise<TextState | "draft" | null> {
@@ -82,10 +83,13 @@ export class TextDoc {
   private epoch = 0
   private closed = false
   private told = false
+  private owed: string | null = null
+  private movedTo: string | null = null
   private force = false
   private sent: string | null = null
   private undoing: TextSnapshot | null = null
   private writing: Promise<void> = Promise.resolve()
+  private left: Promise<unknown> | null = null
   readonly slot: string
 
   constructor(
@@ -107,7 +111,13 @@ export class TextDoc {
   open(): () => void {
     this.closed = false
     this.told = false
+    this.movedTo = null
+    const leaving = [...OPEN].filter((one) => one !== this && one.closed && one.slot === this.slot)
     OPEN.add(this)
+    if (leaving.length) {
+      const late = new Promise((done) => setTimeout(done, LEAVING_MS))
+      this.left = Promise.race([late, Promise.all(leaving.map((one) => one.settle()))])
+    }
     void this.refresh()
     this.schedule()
     return () => {
@@ -117,24 +127,40 @@ export class TextDoc {
     }
   }
 
-  handOver(): void {
+  handOver(to: string): void {
     this.told = true
+    this.movedTo = to
+  }
+
+  keepNow(): void {
+    this.drafts.flush()
+  }
+
+  private crossing(s: TextState): string | undefined {
+    return s.phase === "ready" && this.sent !== null && this.sent !== s.text ? this.sent : undefined
+  }
+
+  private pending(s = this.state.get()): boolean {
+    return unsaved(s) || this.crossing(s) !== undefined
   }
 
   private holds(text: string): boolean {
     const s = this.state.get()
-    return s.phase === "loading" || (unsaved(s) && s.text === text)
+    return s.phase === "loading" || (this.pending(s) && s.text === text)
   }
 
   private leave(): void {
     if (!this.closed) return
     OPEN.delete(this)
-    const s = this.state.get()
-    if (this.told || !unsaved(s)) return
-    const held = [...OPEN].some((doc) => doc.slot === this.slot && doc.holds(s.text))
-    if (held) return
+    const text = this.pending() ? this.state.get().text : this.owed
+    if (this.told || text === null) return
+    const next = [...OPEN].find((doc) => doc.slot === this.slot && doc.holds(text))
+    if (next) {
+      next.owed = text
+      return
+    }
     this.told = true
-    this.keepDraft()
+    if (this.pending()) this.keepDraft()
     this.drafts.leave(this.slot)
     this.onLeft?.()
   }
@@ -143,6 +169,8 @@ export class TextDoc {
     const s = this.state.get()
     if (this.reading || s.saving) return
     this.reading = true
+    if (this.left) await this.left
+    this.left = null
     const epoch = this.epoch
     const known = s.phase === "ready" ? revOf(s.conflict ? s.conflict.disk : s.disk) : null
     try {
@@ -158,6 +186,7 @@ export class TextDoc {
 
   private adopt(disk: DiskText | null): void {
     const { outside } = this.state.get()
+    this.sent = null
     this.drafts.delete(this.slot)
     this.put({
       phase: disk ? "ready" : "gone",
@@ -177,7 +206,7 @@ export class TextDoc {
     else if (revOf(disk) === revOf(s.disk)) {
       if (s.conflict) this.put({ conflict: undefined })
       this.resume()
-    } else if (!unsaved(s)) this.adopt(disk)
+    } else if (!this.pending(s) && disk?.text !== this.sent) this.adopt(disk)
     else this.meet(disk)
   }
 
@@ -189,12 +218,16 @@ export class TextDoc {
   }
 
   private first(disk: DiskText | null): void {
+    this.owed = null
     const draft = this.drafts.take(this.slot)
-    if (!draft || (disk && !disk.readOnly && disk.text === draft.text)) {
+    const shown = disk?.readOnly ? undefined : disk?.text
+    if (!draft || (shown === draft.text && draft.sent === undefined)) {
       this.adopt(disk)
       return
     }
-    const same = draft.base === revOf(disk)
+    const landed = draft.sent !== undefined && shown === draft.sent
+    this.sent = landed ? null : (draft.sent ?? null)
+    const same = landed || draft.base === revOf(disk)
     this.put({
       phase: "ready",
       text: draft.text,
@@ -209,8 +242,10 @@ export class TextDoc {
 
   private keepDraft(): void {
     const s = this.state.get()
-    if (unsaved(s)) this.drafts.set(this.slot, { text: s.text, base: revOf(s.disk), held: s.held })
-    else this.drafts.delete(this.slot)
+    const slot = this.movedTo ?? this.slot
+    if (this.pending(s))
+      this.drafts.set(slot, { text: s.text, base: revOf(s.disk), held: s.held, sent: this.crossing(s) })
+    else if (this.movedTo === null) this.drafts.delete(slot)
   }
 
   edit(text: string): void {
@@ -229,7 +264,7 @@ export class TextDoc {
   private schedule(ms = SAVE_AFTER_MS): void {
     this.cancel()
     const s = this.state.get()
-    if (this.closed || s.conflict || s.held || s.locked || !unsaved(s)) return
+    if (this.closed || s.conflict || s.held || s.locked || !this.pending(s)) return
     this.timer = setTimeout(() => {
       this.timer = undefined
       void this.save()
@@ -248,14 +283,14 @@ export class TextDoc {
 
   async save(): Promise<void> {
     const s = this.state.get()
-    if (!s.conflict && !s.held && !s.locked && unsaved(s)) await this.write(revOf(s.disk))
+    if (this.movedTo === null && !s.conflict && !s.held && !s.locked && this.pending(s)) await this.write(revOf(s.disk))
   }
 
   async settle(): Promise<TextState> {
     await this.writing
     for (let i = 0; i < SETTLE_TRIES; i++) {
       const s = this.state.get()
-      if (!unsaved(s) || s.conflict || s.held || s.locked || (i > 0 && s.error)) break
+      if (!this.pending(s) || s.conflict || s.held || s.locked || (i > 0 && s.error)) break
       await this.save()
     }
     return this.state.get()
@@ -277,7 +312,10 @@ export class TextDoc {
     try {
       const done = await this.source.write(text, base, this.force)
       if ("rev" in done) this.saved(text, done.rev)
-      else this.meet(done.conflict, before, done.kept)
+      else {
+        this.sent = before
+        this.meet(done.conflict, before, done.kept)
+      }
     } catch (err) {
       failed = true
       const locked = err instanceof BridgeRequestError && err.code === "FILE_READ_ONLY"
@@ -287,7 +325,10 @@ export class TextDoc {
         error: locked ? undefined : requestErrorText(err),
         ...(locked && seen ? { disk: seen, conflict: undefined } : {}),
       })
-      if (locked) this.keepDraft()
+      if (locked) {
+        this.sent = before
+        this.keepDraft()
+      }
     }
     this.epoch++
     this.put({ saving: false })

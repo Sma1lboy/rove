@@ -1,11 +1,12 @@
 import type { Editor } from "@tiptap/core"
-import type { Node as PmNode } from "@tiptap/pm/model"
-import { EditorState, Selection, type Transaction } from "@tiptap/pm/state"
-import { Mapping, ReplaceStep, type Step } from "@tiptap/pm/transform"
+import { Fragment, type Node as PmNode, type Slice } from "@tiptap/pm/model"
+import { EditorState, Plugin, Selection, type Transaction } from "@tiptap/pm/state"
+import { Mapping, ReplaceAroundStep, ReplaceStep, type Step } from "@tiptap/pm/transform"
 import type { TextDoc } from "../text-doc.ts"
+import { plainText } from "./blocks.ts"
 import { MarkdownDocument } from "./markdown/document.ts"
-import { isBlank } from "./markdown/to-ast.ts"
 import { replaceText, sizeOf } from "./patch.ts"
+import { beforeUpdate } from "./plugins/offscreen.ts"
 
 interface Local {
   readonly step: Step
@@ -13,6 +14,103 @@ interface Local {
 }
 
 type Mirrored = Mapping & { setMirror(n: number, m: number): void }
+
+const startOf = (step: Step): number => {
+  const { from, pos } = step as { from?: number; pos?: number }
+  return from ?? pos ?? 0
+}
+
+function blockAt(doc: PmNode, pos: number): number | null {
+  const $at = doc.resolve(pos)
+  return $at.parent.isTextblock ? $at.before() : null
+}
+
+function regionOf(base: PmNode, at: number, typed: Mapping): [number, number] {
+  return [typed.map(at, 1), typed.map(at + (base.nodeAt(at) as PmNode).nodeSize, -1)]
+}
+
+function removed(step: Step, doc: PmNode): string {
+  const text = (from: number, to: number) => doc.textBetween(from, to, "", (leaf) => plainText(leaf) || " ")
+  if (step instanceof ReplaceStep) return text(step.from, step.to)
+  return step instanceof ReplaceAroundStep ? text(step.from, step.gapFrom) + text(step.gapTo, step.to) : ""
+}
+
+function within(part: string, whole: string): boolean {
+  let at = 0
+  for (const letter of whole) if (letter === part[at]) at++
+  return at >= part.length
+}
+
+const said = (block: PmNode): string => plainText(block).replace(/\s+/g, " ").trim()
+
+function twinOf(now: PmNode, base: PmNode, block: PmNode): number | null {
+  const text = said(block)
+  if (!text) return null
+  const places = (doc: PmNode) => {
+    const out: number[] = []
+    doc.descendants((node, pos) => {
+      if (node.isTextblock && said(node) === text) out.push(pos)
+      return !node.isTextblock
+    })
+    return out
+  }
+  const found = places(now)
+  return found.length >= places(base).length ? (found[0] ?? null) : null
+}
+
+function whole(content: Fragment): boolean {
+  try {
+    content.descendants((node) => node.check())
+    return true
+  } catch {
+    return false
+  }
+}
+
+function standing({ content }: Slice, doc: PmNode): Fragment {
+  const { paragraph, bulletList } = doc.type.schema.nodes
+  const { firstChild } = content
+  if (firstChild?.isInline) return Fragment.from(paragraph?.create(null, content))
+  if (firstChild?.type.name === "listItem") return Fragment.from(bulletList?.create(null, content))
+  if (!firstChild || (doc.type.validContent(content) && whole(content))) return content
+  const inside: PmNode[] = []
+  content.descendants((node) => {
+    if (node.isTextblock) inside.push(node)
+    return !node.isTextblock
+  })
+  return Fragment.from(inside)
+}
+
+function writtenBy(step: Step, later: Mapping, doc: PmNode): [number, number] | null {
+  const around = step instanceof ReplaceAroundStep
+  if (!(around || step instanceof ReplaceStep) || step.slice.size === 0) return null
+  const from = later.map(step.from, -1)
+  const to = later.map(step.from + step.slice.size + (around ? step.gapTo - step.gapFrom : 0), 1)
+  if (!doc.textBetween(from, to).trim()) return null
+  const [$from, $to] = [doc.resolve(from), doc.resolve(to)]
+  return [$from.parent.isTextblock ? $from.before() : $from.pos, $to.parent.isTextblock ? $to.after() : $to.pos]
+}
+
+interface Homeless {
+  readonly block: PmNode | null
+  readonly slice: Slice
+  readonly gap: number
+}
+
+function rehome(tr: Transaction, base: PmNode, { block, slice }: Homeless, gap: number): void {
+  const words = (one: Fragment) => one.textBetween(0, one.size, " ").replace(/\s+/g, " ").trim()
+  const text = words(slice.content)
+  if (!text) return
+  const moved = block && twinOf(tr.doc, base, block)
+  if (moved !== null) {
+    const end = moved + (tr.doc.nodeAt(moved) as PmNode).nodeSize
+    const before = tr.steps.length
+    tr.replace(moved, end, slice)
+    if (words(tr.doc.slice(moved, tr.mapping.slice(before).map(end)).content).includes(text)) return
+  }
+  const $gap = tr.doc.resolve(Math.min(gap, tr.doc.content.size))
+  tr.insert($gap.depth > 0 ? $gap.after(1) : $gap.pos, standing(slice, tr.doc))
+}
 
 const REMOTE = "rich-remote"
 const SEND_AFTER_MS = 150
@@ -39,7 +137,9 @@ export class RichSync {
     const first = content.findIndex((node) => node.type.name !== "sourceBlock")
     const at = first < 0 ? 0 : sizeOf(content.slice(0, first))
     const selection = Selection.near(start.resolve(at))
-    const state = EditorState.create({ doc: start, selection, plugins: editor.state.plugins })
+    const plugins = [...editor.state.plugins, new Plugin({ historyPreserveItems: true })]
+    const state = EditorState.create({ doc: start, selection, plugins })
+    beforeUpdate(editor.view, state)
     editor.view.updateState(state)
     editor.on("transaction", ({ transaction, appendedTransactions }) => {
       for (const one of [transaction, ...appendedTransactions]) this.record(one)
@@ -67,7 +167,8 @@ export class RichSync {
   send(force = false): void {
     clearTimeout(this.timer)
     if (this.editor.isDestroyed || this.local.length === 0 || (this.editor.view.composing && !force)) return
-    if (this.doc.state.get().text !== this.sent) return void this.arrive(force)
+    if (this.doc.state.get().phase === "gone") this.hold()
+    else if (this.doc.state.get().text !== this.sent && !this.arrive(force)) return
     const text = this.markdown.save(this.editor.state.doc)
     this.local = []
     if (text === this.sent) return
@@ -75,62 +176,92 @@ export class RichSync {
     this.doc.edit(text)
   }
 
+  private hold(): void {
+    const text = this.markdown.save(this.editor.state.doc)
+    const disk = { text: this.sent, rev: "" }
+    this.local = []
+    this.sent = text
+    this.doc.undoReload({ text, disk })
+  }
+
   arrive(force = false): boolean {
-    const { text } = this.doc.state.get()
+    const { text, phase } = this.doc.state.get()
     this.waiting = this.editor.view.composing && !force
     if (this.waiting || text === this.sent) return true
+    if (phase === "gone" && this.local.length) {
+      this.hold()
+      return true
+    }
     const { state, view } = this.editor
     const { tr } = state
     const { local } = this
     for (let i = local.length - 1; i >= 0; i--) tr.step((local[i] as Local).inverted)
-    this.markdown.open(this.sent)
-    this.markdown.graft(tr.doc)
+    const base = tr.doc
+    const before = this.markdown.open(this.sent)
+    this.markdown.graft(base)
+    if ("nodes" in before) replaceText(tr, before.nodes)
     const opened = this.markdown.open(text)
     if ("refused" in opened) return false
     replaceText(tr, opened.nodes)
     this.markdown.graft(tr.doc)
+    const patch = new Mapping(tr.mapping.maps.slice(local.length))
+    const typed = new Mapping(local.map(({ step }) => step.getMap()))
     this.local = []
-    const homeless = new Set<PmNode>()
+    const carried: [number, number][] = []
+    const homeless: Homeless[] = []
+    const patched = tr.steps.length
     local.forEach(({ step }, i) => {
-      if (this.replay(tr, step, local.length - i)) return
-      const later = new Mapping(local.slice(i + 1).map((one) => one.step.getMap()))
-      const $typed = state.doc.resolve(later.map((step as ReplaceStep).from))
-      const block = $typed.parent.isTextblock ? $typed.parent : $typed.nodeAfter
-      if (block && !isBlank(block) && !homeless.has(block))
-        this.rescue(tr, step as ReplaceStep, local.length - i, block)
-      if (block) homeless.add(block)
+      const back = new Mapping(typed.maps.slice(0, i)).invert()
+      const at = blockAt(base, back.map(startOf(step)))
+      const now = new Mapping(typed.maps.slice(i + 1)).map(startOf(step))
+      const wrote = writtenBy(step, new Mapping(typed.maps.slice(i + 1)), state.doc)
+      const inside = carried.find(([from, to]) => now > from && now < to)
+      if (inside && (!wrote || wrote[1] <= inside[1])) return
+      const gone = at !== null && patch.mapResult(at, 1).deletedAfter
+      if (!gone && !inside && this.replay(tr, step, local.length - i, removed(step, tr.docs[local.length - i] ?? base)))
+        return
+      const own = at === null ? null : regionOf(base, at, typed)
+      const start = Math.min(own?.[0] ?? Number.POSITIVE_INFINITY, wrote?.[0] ?? Number.POSITIVE_INFINITY)
+      const end = Math.max(own?.[1] ?? 0, wrote?.[1] ?? 0)
+      const from = Math.max(start, ...carried.filter((one) => one[0] <= start && one[1] > start).map((one) => one[1]))
+      const to = Math.min(end, ...carried.filter((one) => one[0] >= from && one[0] < end).map((one) => one[0]))
+      if (from >= to) return
+      carried.push([from, to])
+      const lost = at === null ? null : base.nodeAt(at)
+      const block = homeless.some((one) => one.block === lost) ? null : lost
+      homeless.push({ block, slice: state.doc.slice(from, to), gap: patch.map(back.map(startOf(step))) })
     })
     tr.setMeta(REMOTE, true).setMeta("preventAutolink", true)
     tr.setMeta("addToHistory", false).setMeta("rebased", local.length)
     this.sent = text
-    this.still(() => view.dispatch(tr))
+    this.still(() => {
+      view.dispatch(tr)
+      const late = this.editor.state.tr.setMeta("preventAutolink", true)
+      const since = tr.mapping.slice(patched)
+      for (const one of homeless) rehome(late, base, one, late.mapping.map(since.map(one.gap)))
+      if (late.docChanged) view.dispatch(late)
+    })
     if (this.local.length) this.schedule()
     return true
   }
 
-  private replay(tr: Transaction, step: Step, from: number): boolean {
+  private replay(tr: Transaction, step: Step, from: number, gone: string): boolean {
     const later = tr.mapping.slice(from)
     const mapped = step.map(later)
     const before = tr.doc
-    if (mapped && !tr.maybeStep(mapped).failed) {
+    if (mapped && within(removed(mapped, before), gone) && !tr.maybeStep(mapped).failed) {
       ;(tr.mapping as Mirrored).setMirror(from - 1, tr.steps.length - 1)
       this.local.push({ step: mapped, inverted: mapped.invert(before) })
       return true
     }
+    if (step instanceof ReplaceAroundStep) return !step.slice.content.textBetween(0, step.slice.content.size).trim()
     if (!(step instanceof ReplaceStep) || step.slice.size === 0) return true
     const at = later.map(step.from)
     const saved = new ReplaceStep(at, at, step.slice)
     if (tr.maybeStep(saved).failed) return false
+    ;(tr.mapping as Mirrored).setMirror(from - 1, tr.steps.length - 1)
     this.local.push({ step: saved, inverted: saved.invert(before) })
     return true
-  }
-
-  private rescue(tr: Transaction, step: ReplaceStep, from: number, block: PmNode): void {
-    const before = tr.doc
-    const $at = before.resolve(tr.mapping.slice(from).map(step.from))
-    tr.insert($at.depth > 0 ? $at.after(1) : $at.pos, block)
-    const added = tr.steps[tr.steps.length - 1]
-    if (added && tr.doc !== before) this.local.push({ step: added, inverted: added.invert(before) })
   }
 
   private still(change: () => void): void {
@@ -148,7 +279,7 @@ export class RichSync {
   stop(): void {
     clearTimeout(this.timer)
     if (this.editor.isDestroyed || this.local.length === 0) return
-    if (this.arrive(true)) this.send(true)
-    else this.doc.undoReload({ text: this.markdown.save(this.editor.state.doc), disk: { text: this.sent, rev: "" } })
+    if (!this.doc.state.get().disk?.readOnly && this.arrive(true)) this.send(true)
+    else this.hold()
   }
 }
