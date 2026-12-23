@@ -12,6 +12,7 @@ import type {
   TabRenamePayload,
   UiPromptPayload,
 } from "./channels-events.ts"
+import type { ConnectorHealthMap } from "./connector-health.ts"
 import type {
   AttentionInboxItem,
   EngineActivityDetail,
@@ -80,6 +81,7 @@ export interface ChannelPayloads {
   keybindings: { rev: number }
   state: SharedStatePayload
   machines: MachinesPayload
+  connectors: { health: ConnectorHealthMap }
   "task.tokens": { tokens: RowTokenMap }
   "task.jobs": {
     taskId: string

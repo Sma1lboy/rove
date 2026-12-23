@@ -1,3 +1,4 @@
+import type { ConnectorHealth } from "@sma1lboy/rove-core/connectors/health.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { CardHead } from "@sma1lboy/rove-ui/card-head.tsx"
 import { INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
@@ -8,9 +9,10 @@ import { SETTINGS_NOTE } from "@sma1lboy/rove-ui/settings-recipes.ts"
 import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { type ReactNode, useEffect, useState } from "react"
 import { connectorBotName, connectorBots } from "../bots/bot-directory.ts"
+import { chatHealth } from "../connectors/chat-health.ts"
 import { handConnector } from "../connectors/connector-handoff.tsx"
 import { t } from "../i18n/index.ts"
-import { lastReply, requestRemembered } from "../lib/remembered.ts"
+import { requestRemembered, useLastReply } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
@@ -37,6 +39,7 @@ export interface ChatStatus {
   readonly id: string
   readonly connectable?: boolean
   readonly connected: boolean
+  readonly health?: ConnectorHealth
   readonly since?: string
   readonly account?: string
   readonly owner?: string
@@ -112,6 +115,8 @@ function ChatCard({
   const narrow = useNarrow()
   const { client } = model
   const meta = CHAT[row.id] as { copy: string; command: string }
+  const health = chatHealth(row)
+  const healthTone = health?.down ? TONE.warning : row.health?.state === "receiving" ? TONE.success : TONE.muted
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [next, setNext] = useState<string | null>(null)
@@ -180,6 +185,16 @@ function ChatCard({
           )}
           {row.connected && (
             <>
+              {health && (
+                <PhoneFact label={c("chatStatus")}>
+                  <span className={healthTone}>{health.state}</span>
+                </PhoneFact>
+              )}
+              {health?.fix && (
+                <div className="px-3 py-2.5">
+                  <p className={`m-0 font-sans text-meta wrap-anywhere ${TONE.warning}`}>{health.fix}</p>
+                </div>
+              )}
               {row.account && (
                 <PhoneFact label={c("chatBot")}>
                   <span title={row.since ? c("chatSince", { date: row.since.slice(0, 10) }) : undefined}>
@@ -302,6 +317,12 @@ function ChatCard({
       )}
       {row.connected && (
         <dl className={`${FACTS} pl-10 w-narrow:pl-0`}>
+          {health && (
+            <Fact term={c("chatStatus")}>
+              <span className={healthTone}>{health.state}</span>
+              {health.fix && <span className={TONE.warning}>{health.fix}</span>}
+            </Fact>
+          )}
           {row.account && (
             <Fact term={c("chatBot")}>
               <span title={row.since ? c("chatSince", { date: row.since.slice(0, 10) }) : undefined}>
@@ -383,15 +404,12 @@ function ChatCard({
 
 export function ChatConnector({ model, id, example }: { model: AppModel; id: string; example?: ReactNode }) {
   const { client } = model
-  const [rows, setRows] = useState(() => lastReply<{ connectors: ChatStatus[] }>(client, "connectors.chat")?.connectors)
+  const rows = useLastReply<{ connectors: ChatStatus[] }>(client, "connectors.chat")?.connectors
   const [stale, setStale] = useState(rows !== undefined)
   const [failed, setFailed] = useState<string | null>(null)
   const reload = () =>
     requestRemembered<{ connectors: ChatStatus[] }>(client, "connectors.chat").then(
-      (reply) => {
-        setRows(reply.connectors)
-        setStale(false)
-      },
+      () => setStale(false),
       (err: unknown) => {
         setStale(false)
         setFailed(err instanceof Error ? err.message : String(err))

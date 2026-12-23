@@ -1,5 +1,6 @@
 import { zh as automations } from "@sma1lboy/rove-core/i18n/messages/automations.ts"
 import { zh as common } from "@sma1lboy/rove-core/i18n/messages/common.ts"
+import { zh as connectors } from "@sma1lboy/rove-core/i18n/messages/connectors.ts"
 import { zh as doctor } from "@sma1lboy/rove-core/i18n/messages/doctor.ts"
 import { zh as files } from "@sma1lboy/rove-core/i18n/messages/files.ts"
 import { zh as help } from "@sma1lboy/rove-core/i18n/messages/help.ts"
@@ -72,6 +73,7 @@ export const zh: WebCatalog = Object.assign(
 export const tuiZh: TuiCatalog = {
   automations,
   common,
+  connectors,
   doctor,
   files,
   help,

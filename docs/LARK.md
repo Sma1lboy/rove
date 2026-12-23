@@ -35,7 +35,25 @@ Not connected to a Rove bot yet: pick one in a bot's panel in Rove, or rove lark
    learns your own open_id. You are added to the allowed senders.
 
 A daemon that is already running starts listening within a few seconds.
-**Connectors → Lark** shows it as connected.
+**Connectors → Lark** shows it as set up.
+
+## When messages stop arriving
+
+**Connectors → Lark** in the web app, **Settings → Chat apps** in the TUI and
+`rove lark status` all say the same thing: receiving, connecting, or not
+receiving. When nothing arrives they add the reason and what to do:
+
+| Reason | What to do |
+| --- | --- |
+| lark-cli can't read its key from the macOS keychain | Run `lark-cli config keychain-downgrade` once in Terminal |
+| The sign-in no longer works | Run `lark-cli config init` |
+| lark-cli isn't installed, or isn't on the daemon's `PATH` | `npm i -g @larksuite/cli` |
+| Lark can't be reached | Check this computer's network |
+| Lark refuses the connection, or it keeps closing | Rove keeps trying; the daemon log has the details |
+
+A drop shorter than 15 seconds is not shown. Rove retries by itself, at most
+5 minutes apart, and the status changes back when messages arrive again.
+`rove lark connect` retries at once.
 
 ## Who gets through
 

@@ -111,7 +111,11 @@ export class RemoteOrchestrator {
   private readonly uiPromptAcc = createStateCell<UiPromptPayload | null>(null)
   private readonly engineLifecycleAcc = createStateCell<EngineLifecycleMap>(new Map())
   private readonly uiPrefsAcc = createStateCell<UiPrefsPayload | null>(null)
-  private readonly rawAcc = { state: createStateCell<unknown>(null), machines: createStateCell<unknown>(null) }
+  private readonly rawAcc = {
+    state: createStateCell<unknown>(null),
+    machines: createStateCell<unknown>(null),
+    connectors: createStateCell<unknown>(null),
+  }
   private readonly keybindingsRevAcc = createStateCell<number | null>(null)
   private readonly connectionStateAcc = createStateCell<DaemonConnectionState>("online", "orchestrator.connection")
   private readonly staleInstallAcc = createStateCell<string | null>(null)
@@ -200,6 +204,7 @@ export class RemoteOrchestrator {
       this.engineTabStateAcc.set(new Map())
       this.engineLifecycleAcc.set(new Map())
       this.rawAcc.machines.set(null)
+      this.rawAcc.connectors.set(null)
       void this.reconnectLoop(this.role === "gui")
     })
   }
@@ -276,7 +281,7 @@ export class RemoteOrchestrator {
   readonly engineLifecycleSignal = (): ReadableState<EngineLifecycleMap> => this.engineLifecycleAcc
   readonly uiPrefsSignal = (): ReadableState<UiPrefsPayload | null> => this.uiPrefsAcc
   readonly uiPrefsStore = (): ExternalStore<UiPrefsPayload | null> => this.uiPrefsAcc
-  readonly rawChannelSignal = (name: "state" | "machines"): ReadableState<unknown> => this.rawAcc[name]
+  readonly rawChannelSignal = (name: keyof typeof this.rawAcc): ReadableState<unknown> => this.rawAcc[name]
   readonly keybindingsRevSignal = (): ReadableState<number | null> => this.keybindingsRevAcc
   readonly keybindingsRevStore = (): ExternalStore<number | null> => this.keybindingsRevAcc
 

@@ -2,8 +2,10 @@
 
 import type { UsageSnapshotMap } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { SectionId } from "@sma1lboy/rove-client/settings/model.ts"
+import type { ConnectorHealthMap } from "@sma1lboy/rove-core/connectors/health.ts"
 import type { LocaleId } from "@sma1lboy/rove-core/i18n/catalog.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
+import { ConnectorSettingsSection } from "./connectors/section"
 import type { SectionCursorProps } from "./rows"
 import { EngineSettingsSection } from "./sections-engines"
 import { GeneralSettingsSection } from "./sections-general"
@@ -47,6 +49,7 @@ export type SettingsSectionBodyProps = SectionCursorProps & {
   marketplace: MarketplaceSection
   keyEditor: KeybindingEditor
   feedback: ReturnType<typeof useFeedbackForm>
+  connectors: ConnectorHealthMap | null
   hasDaemon: boolean
   confirmReset: () => void
   confirmRestartDaemon: () => void
@@ -105,6 +108,8 @@ export function SettingsSectionBody(props: SettingsSectionBodyProps) {
           onTogglePermissionBypass={props.onTogglePermissionBypass}
         />
       )
+    case "connectors":
+      return <ConnectorSettingsSection health={props.connectors} />
     case "mods":
       return (
         <ModSettingsSection

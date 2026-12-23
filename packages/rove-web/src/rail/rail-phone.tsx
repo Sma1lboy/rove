@@ -15,6 +15,7 @@ import { type ReactNode, memo, useEffect } from "react"
 import { BotAvatar } from "../bot-avatar.tsx"
 import { botLine, botMood, freshBots, isBot } from "../bots/bots.ts"
 import type { Hello } from "../bridge.ts"
+import { useChatsDown } from "../connectors/chat-health.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { pendingCount } from "../inbox/inbox.ts"
 import { lastReply, remember, useRemembered } from "../lib/remembered.ts"
@@ -277,6 +278,7 @@ export function PhoneTabs({ model }: { model: AppModel }) {
   const selection = useStore(model.selection)
   const routines = useRoutinesNeedingYou(model)
   const skillGap = useStore(skillMissing).length > 0
+  const chatsDown = useChatsDown(model.client)
   const task = payload?.tasks.find((row) => row.id === selection.taskId)
   const list = pane === "sidebar"
   const composing = !list && pageOn === null && draft !== null && !temporarySession(draft)
@@ -315,7 +317,7 @@ export function PhoneTabs({ model }: { model: AppModel }) {
     icon: ICONS[id],
     active: current === id,
     count: counts[id],
-    dot: id === "more" && skillGap,
+    dot: id === "more" && (skillGap || chatsDown !== null),
     lead: id === "new",
     onClick: go[id],
   }))
@@ -332,6 +334,7 @@ export function MorePage({ model }: { model: AppModel }) {
   useLocale()
   const routines = useRoutinesNeedingYou(model)
   const skillGap = useStore(skillMissing).length > 0
+  const chatsDown = useChatsDown(model.client)
   const pages = morePages(usePageNav(model), useStore(model.mods), (key) => {
     modPane.set(key)
     openPage("mods")
@@ -360,7 +363,11 @@ export function MorePage({ model }: { model: AppModel }) {
                   link.onOpen()
                 }
               : link.onOpen,
-            link.id === "routines" && routines > 0 ? <CountPill count={routines} /> : undefined,
+            link.id === "routines" && routines > 0 ? (
+              <CountPill count={routines} />
+            ) : link.id === "connectors" && chatsDown ? (
+              <span className="flex-none font-sans text-meta text-primary">{t("rail.connectorCue")}</span>
+            ) : undefined,
           ),
         )}
       </PhoneGroup>

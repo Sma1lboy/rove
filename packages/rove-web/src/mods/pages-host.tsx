@@ -1,6 +1,7 @@
 import { modRailRows } from "@sma1lboy/rove-core/lib/pure/mods-core.ts"
 import type { IconName } from "@sma1lboy/rove-ui/icon.tsx"
 import { Suspense, memo } from "react"
+import { useChatsDown } from "../connectors/chat-health.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { openConnectors, openPage } from "../shell/layout.ts"
@@ -22,7 +23,7 @@ import { useStore } from "../store.ts"
 import { type PageId, modFocus, page, startNewTask } from "../ui.ts"
 import { RailNavRow } from "../ui/rail/rail-nav.tsx"
 import { Page, PageEmpty } from "../ui/shell/page-frame.tsx"
-import { RAIL_NAV, RAIL_NAV_BADGE } from "../ui/shell/page.ts"
+import { RAIL_NAV, RAIL_NAV_BADGE, RAIL_NAV_CUE } from "../ui/shell/page.ts"
 import { modsKnown } from "./installed-mods.ts"
 import { useCopy } from "./pages-kit.ts"
 
@@ -111,6 +112,7 @@ export function PhoneBotsLink() {
 
 export const PageNav = memo(function PageNav({ model }: { model: AppModel }) {
   const items = usePageNav(model)
+  const chatsDown = useChatsDown(model.client)
   return (
     <div className={RAIL_NAV}>
       <RailNavRow plus icon="edit-box" onSelect={() => startNewTask()}>
@@ -120,6 +122,11 @@ export const PageNav = memo(function PageNav({ model }: { model: AppModel }) {
         <RailNavRow key={item.id} icon={item.icon} active={item.active} onSelect={item.onOpen}>
           {item.label}
           {item.id === "bots" && <span className={RAIL_NAV_BADGE}>{t("bots.beta")}</span>}
+          {item.id === "connectors" && chatsDown && (
+            <span className={RAIL_NAV_CUE} title={chatsDown}>
+              {t("rail.connectorCue")}
+            </span>
+          )}
         </RailNavRow>
       ))}
     </div>

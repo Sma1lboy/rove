@@ -160,6 +160,7 @@ async function runDaemonStart(socketPath: string, pidPath: string, resident: boo
   void server.closed.then(() => process.exit(0))
   process.once("SIGINT", () => void server.close())
   process.once("SIGTERM", () => void server.close())
+  server.publish("connectors", { health: {} })
   console.log(`${CLI_NAME} daemon: listening on ${server.socketPath}`)
   relayHost = await startRelayHost(server.socketPath, () => server.reevaluateIdle())
   try {
@@ -174,11 +175,10 @@ async function runDaemonStart(socketPath: string, pidPath: string, resident: boo
   await refreshBots(bots)
     .catch((err) => logDaemonError("bot-refresh", err))
     .finally(() => bots.close())
-  connectors = await startChatConnectors({
-    socketPath: server.socketPath,
-    log: logDaemonInfo,
-    keepAliveChanged: () => server.reevaluateIdle(),
-  })
+  connectors = await startChatConnectors(
+    { socketPath: server.socketPath, log: logDaemonInfo, keepAliveChanged: () => server.reevaluateIdle() },
+    (health) => server.publish("connectors", { health }),
+  )
 }
 
 async function startRelayHost(

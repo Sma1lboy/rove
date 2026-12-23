@@ -69,6 +69,7 @@ export function fakeCtx(orch: Record<string, unknown> = {}): {
       ...orch,
     } as unknown as Orchestrator,
     bus: {
+      latest: () => undefined,
       publish: (channel: string, payload: unknown) => rec.published.push({ channel, payload }),
       snapshot: () => rec.published.map(({ channel, payload }) => ({ channel, payload })),
     } as unknown as DaemonEventBus,

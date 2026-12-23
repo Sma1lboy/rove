@@ -14,6 +14,7 @@ export const en = {
     inbox: "Inbox {count}",
     empty: "No sessions yet",
     skillCue: "Skill missing",
+    connectorCue: "Not receiving",
     newTask: "New session",
     tabs: {
       label: "Pages",
@@ -155,6 +156,7 @@ export const zh: typeof en = {
     inbox: "收件箱 {count}",
     empty: "还没有会话",
     skillCue: "缺少技能",
+    connectorCue: "没在收消息",
     newTask: "新建会话",
     tabs: {
       label: "页面",

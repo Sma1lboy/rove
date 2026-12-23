@@ -315,6 +315,10 @@ export function buildTuiSettingsCatalog(
       })
     }),
     ...engineCatalogEntries(input, item, t),
+    item("connectors", "", t("connectors.title"), {
+      hint: t("connectors.hint"),
+      keywords: ["connector", "chat", "lark", "feishu", "wechat", "weixin", "飞书", "微信", "连接"],
+    }),
     ...modEntries,
     ...marketplaceEntries,
     item("feedback", "feedback-title", t("settings.feedback.title"), {

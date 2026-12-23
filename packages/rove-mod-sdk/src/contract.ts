@@ -123,6 +123,7 @@ export const DAEMON_CHANNELS = [
   "keybindings",
   "state",
   "machines",
+  "connectors",
   "task.jobs",
   "task.tokens",
   "worktree.changes",

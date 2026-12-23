@@ -1,6 +1,7 @@
 import type { PhoneBarSlotData, SlotShellData } from "@sma1lboy/rove-core/theme/package/index.ts"
 import { type CSSProperties, useEffect, useState } from "react"
 import { isBot } from "./bots/bots.ts"
+import { watchChatConnectors } from "./connectors/chat-health.ts"
 import { useDesktopMenu } from "./desktop/desktop-menu.ts"
 import { followIosShell } from "./desktop/ios-widget.ts"
 import { checkForUpdate, maybeShowWhatsNew } from "./desktop/update-view.tsx"
@@ -158,6 +159,7 @@ function Shell({ model }: { model: AppModel }) {
       stop()
     }
   }, [model.client])
+  useEffect(() => watchChatConnectors(model.client), [model.client])
   useModChords(model)
   useWorkspaceKeys(model)
   useDesktopMenu(model)

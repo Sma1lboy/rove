@@ -6,7 +6,7 @@ import { join } from "node:path"
 import { SettingsDialog } from "../../src/tui-react/component/settings-dialog"
 import { useKV } from "../../src/tui-react/context/kv"
 import { useTheme } from "../../src/tui-react/context/theme"
-import { act, renderComponent } from "./harness"
+import { act, openSettingsSection, renderComponent } from "./harness"
 
 const savedHome = process.env.ROVE_HOME_DIR
 afterAll(() => {
@@ -26,8 +26,7 @@ it("shows failed feedback submission and its recovery hint in warning colors", a
     act(fire)
     await r.frame()
   }
-  await press(() => r.mockInput.pressKey("k"))
-  await press(() => r.mockInput.pressKey("k"))
+  await openSettingsSection(r, "feedback")
   await press(() => r.mockInput.pressKey("l"))
   await press(() => r.mockInput.pressTab())
   await press(() => r.mockInput.pressTab())

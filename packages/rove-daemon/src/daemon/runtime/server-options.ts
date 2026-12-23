@@ -1,5 +1,6 @@
 import type { UpdateInfo } from "../contracts/contracts.ts"
 import type { DaemonClientConnection } from "./client-connection.ts"
+import type { DaemonEventBus } from "./event-bus.ts"
 import type { DaemonRuntimeAdapter } from "./runtime.ts"
 
 export interface DaemonServerOptions {
@@ -31,5 +32,6 @@ export interface DaemonServer {
   readonly clients: ReadonlySet<DaemonClientConnection>
   readonly closed: Promise<void>
   reevaluateIdle(): void
+  publish: DaemonEventBus["publish"]
   close(): Promise<void>
 }

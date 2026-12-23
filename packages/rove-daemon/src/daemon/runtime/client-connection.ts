@@ -33,6 +33,7 @@ function replacementKey(frame: DaemonFrame): string | null {
     case "ui-prefs":
     case "state":
     case "machines":
+    case "connectors":
     case "worktree.changes":
     case "transcript.activity":
     case "usage.snapshot":

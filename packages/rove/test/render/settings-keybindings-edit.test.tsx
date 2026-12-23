@@ -8,7 +8,7 @@ import { findBinding } from "@sma1lboy/rove-client/keys/keybindings.ts"
 import { SettingsDialog } from "../../src/tui-react/component/settings-dialog"
 import { useKV } from "../../src/tui-react/context/kv"
 import { reloadUserKeybindings } from "../../src/tui/context/keybindings-user"
-import { act, renderComponent } from "./harness"
+import { act, openSettingsSection, renderComponent } from "./harness"
 
 const NOOP = (): void => {}
 
@@ -45,7 +45,7 @@ test("recording a chord on a binding saves it, and backspace restores the defaul
     return await frame()
   }
 
-  await press("j")
+  await openSettingsSection({ frame, mockInput }, "keys")
   await press("l")
   await repeat(5, () => press("j"))
   act(() => mockInput.pressEnter())
