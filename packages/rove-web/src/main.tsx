@@ -1,3 +1,4 @@
+import { requireChunk } from "./lib/chunk-load.ts"
 import { GUEST_TOKEN_PREFIX, rememberOpenAuth, rememberedOpenAuth, storedToken } from "./relay/auth.ts"
 import "@fontsource/jetbrains-mono/400.css"
 import "@fontsource/jetbrains-mono/500.css"
@@ -52,7 +53,7 @@ function start(token: string): void {
   const client = new BridgeClient(bridgeUrl(), token)
   const model = new AppModel(client)
   client.on("prompt", (data) => {
-    void import("./transcript/prompt-dialog.tsx").then(({ isPromptPush, openPrompt }) => {
+    void requireChunk(import("./transcript/prompt-dialog.tsx")).then(({ isPromptPush, openPrompt }) => {
       if (isPromptPush(data)) openPrompt(client, data)
     })
   })
@@ -73,7 +74,7 @@ function startGuest(token: string): void {
   const client = new BridgeClient(bridgeUrl(), token)
   const model = new AppModel(client, { cacheBoot: false })
   client.start()
-  void Promise.all([localeReady, import("./relay/guest-view.tsx")]).then(([, { GuestApp }]) =>
+  void Promise.all([localeReady, requireChunk(import("./relay/guest-view.tsx"))]).then(([, { GuestApp }]) =>
     show(<GuestApp model={model} />),
   )
 }
@@ -92,7 +93,7 @@ else {
       return
     }
     rememberOpenAuth(false)
-    void Promise.all([passwordCheck, localeReady, import("./shell/boot/lazy-auth.tsx")]).then(
+    void Promise.all([passwordCheck, localeReady, requireChunk(import("./shell/boot/lazy-auth.tsx"))]).then(
       ([password, , { ConnectScreen, LoginScreen }]) => show(password ? <LoginScreen /> : <ConnectScreen />),
     )
   })

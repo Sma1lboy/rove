@@ -102,6 +102,23 @@ test("a chunk the server no longer has reloads the page once, not in a loop", ()
   expect(later.defaultPrevented).toBe(true)
 })
 
+test("a chunk asked for while the bridge is away reloads the page once the bridge is back, not before", async () => {
+  const target = new EventTarget()
+  const answers = [false, false, true]
+  let asked = 0
+  const reloaded = new Promise<number>((done) => {
+    const reachable = async () => answers[asked++] ?? true
+    reloadOnStaleChunk(target, { storage: memoryStorage(), reachable, reload: () => done(asked) }, () => 100_000, 1)
+  })
+  const missing = () => {
+    const event = new Event("vite:preloadError", { cancelable: true })
+    target.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  expect([missing(), missing()]).toEqual([true, true])
+  expect(await reloaded).toBe(3)
+})
+
 test("a theme bundle that fails to import is not taken for a stale chunk", async () => {
   const target = new EventTarget()
   let reloads = 0

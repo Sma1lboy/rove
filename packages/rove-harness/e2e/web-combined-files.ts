@@ -260,8 +260,35 @@ const leftOut = (phone: boolean) => async (context: BrowserContext, A: string) =
   await shoot(page, `left-out-${on}`)
 }
 
+const unloaded = (phone: boolean) => async (context: BrowserContext, A: string) => {
+  const on = phone ? "phone" : "desktop"
+  let cut = () => {}
+  let back = false
+  const down = new Promise<void>((done) => {
+    cut = done
+  })
+  await context.route(/\/legacy-adopt-prompt-[\w-]+\.js$/, async (route) => {
+    if (back) return route.continue()
+    await down
+    await route.abort()
+  })
+  const page = await visit(context, A, phone)
+  const there = () => page.getByLabel("Search text in files").filter({ visible: true }).count().then((n) => n > 0, () => false)
+  await page.waitForTimeout(3000)
+  await offline(async () => {
+    cut()
+    await page.waitForTimeout(3000)
+    check(`${on}: the page stays when some of its code cannot be loaded offline`, await there(), page.url())
+    await shoot(page, `code-missing-${on}`)
+    back = true
+  })
+  check(`${on}: and works after reconnecting`, await until(there, 25_000), page.url())
+}
+
 await walk(
   [
+    ["unloaded-desktop", WIDE, unloaded(false)],
+    ["unloaded-phone", PHONE, unloaded(true)],
     ["open-desktop", WIDE, opening(false)],
     ["open-phone", PHONE, opening(true)],
     ["left-out-desktop", WIDE, leftOut(false)],
