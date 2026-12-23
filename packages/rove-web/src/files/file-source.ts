@@ -18,6 +18,7 @@ export interface FileSource extends TextSource {
 type Part = DiskText & { readonly more?: true }
 
 export const TEXT_PART_CHARS = 1024 * 1024
+const OLDER_ROVE_CHARS = 4 * TEXT_PART_CHARS
 const MAX_PICKED = 200
 const MAX_RESTARTS = 3
 
@@ -77,7 +78,13 @@ export function fileSource(model: AppModel, taskId: string, path: string): FileS
     let offset = 0
     for (; text.length - offset > TEXT_PART_CHARS; offset += TEXT_PART_CHARS) {
       const args = { ...how, ...sent, text: text.slice(offset, offset + TEXT_PART_CHARS), more: true }
-      const { staged } = await model.client.request<{ staged: string }>("files.save", args)
+      const got = await model.client.request<{ staged: string }>("files.save", args).catch((err) => {
+        const older = err instanceof BridgeRequestError && err.code === "MACHINE_VERSION_SKEW"
+        if (!older || offset > 0 || encoding || text.length > OLDER_ROVE_CHARS) throw err
+        return null
+      })
+      if (!got) return model.client.request<TextWrite>("files.save", { ...how, text })
+      const { staged } = got
       sent = { staged, offset: offset + TEXT_PART_CHARS }
     }
     return model.client.request<TextWrite>("files.save", { ...how, ...sent, text: text.slice(offset) })

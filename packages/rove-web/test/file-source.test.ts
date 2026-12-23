@@ -89,3 +89,30 @@ test("a file is saved in the encoding it was read in, and says what that cannot 
   expect(asked.map(({ encoding }) => encoding)).toEqual(["gb18030", "gb18030"])
   await expect(source.write("한", "2")).rejects.toThrow("GBK / GB18030 has no 한")
 })
+
+const olderRove = (args: Args) => {
+  if (args.more || args.staged || args.offset || args.encoding)
+    throw new BridgeRequestError("MACHINE_VERSION_SKEW", "deck runs an older Rove")
+  return { rev: "2" }
+}
+
+test("an older Rove gets a long UTF-8 text whole, up to the 4 MB it takes", async () => {
+  const { source, asked } = open((_op, args) => olderRove(args))
+  const text = "0123456789".repeat((2 * TEXT_PART_CHARS) / 10)
+  expect(await source.write(text, "1")).toEqual({ rev: "2" })
+  expect(asked.at(-1)).toEqual({ op: "files.save", taskId: "T1", path: "a.txt", base: "1", text })
+  expect(asked).toHaveLength(2)
+  await expect(source.write("x".repeat(4 * TEXT_PART_CHARS + 1), "2")).rejects.toThrow("older Rove")
+})
+
+test("an older Rove is never sent a text of another encoding as UTF-8", async () => {
+  const { source, asked } = open(
+    (op, args) =>
+      op === "files.text" ? { path: "/w/d.txt", file: { text: "城", rev: "1", encoding: "gb18030" } } : olderRove(args),
+    "d.txt",
+  )
+  await source.read()
+  await expect(source.write("城".repeat(TEXT_PART_CHARS + 1), "1")).rejects.toThrow("older Rove")
+  await expect(source.write("城", "1")).rejects.toThrow("older Rove")
+  expect(asked.filter(({ op, encoding }) => op === "files.save" && !encoding)).toEqual([])
+})
