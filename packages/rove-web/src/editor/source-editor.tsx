@@ -116,6 +116,22 @@ function selectedPassage(view: EditorView): Passage | null {
   return { from: first.number, to: end, text: view.state.sliceDoc(from, to) }
 }
 
+function keepCaretShown(view: EditorView, host: HTMLElement): () => void {
+  let height = host.clientHeight
+  const watch = new ResizeObserver(() => {
+    const before = height
+    height = host.clientHeight
+    if (height >= before || height === 0 || !view.hasFocus) return
+    const { head } = view.state.selection.main
+    const caret = view.coordsAtPos(head)
+    const { top } = host.getBoundingClientRect()
+    if (caret && caret.bottom > top && caret.top < top + before)
+      view.dispatch({ effects: EditorView.scrollIntoView(head) })
+  })
+  watch.observe(host)
+  return () => watch.disconnect()
+}
+
 function showLine(view: EditorView, line: number): void {
   const at = view.state.doc.line(Math.max(1, Math.min(line, view.state.doc.lines))).from
   view.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: "center" }) })
@@ -195,11 +211,13 @@ export function SourceEditor(props: {
       }),
     })
     editor.current = view
+    const release = keepCaretShown(view, parent)
     later?.then(
       (loaded) => editor.current === view && view.dispatch({ effects: language.reconfigure(loaded) }),
       () => {},
     )
     return () => {
+      release()
       editor.current = null
       view.destroy()
     }

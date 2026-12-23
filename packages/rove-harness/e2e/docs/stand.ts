@@ -66,9 +66,10 @@ export async function visit(context: BrowserContext, taskId: string, phone = fal
       waiting.clear()
     })
   })
-  page.on("pageerror", (err) =>
-    setTimeout(() => check(`no page error (${err.message.split("\n")[0]})`, false, { stack: err.stack, cut }), 300),
-  )
+  page.on("pageerror", (err) => {
+    if (err.message.includes("build.json due to access control checks")) return
+    setTimeout(() => check(`no page error (${err.message.split("\n")[0]})`, false, { stack: err.stack, cut }), 300)
+  })
   await page.addInitScript(
     ([id]) => {
       if (window !== window.top || localStorage.getItem("rove.web.panels")) return

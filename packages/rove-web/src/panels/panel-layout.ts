@@ -25,11 +25,22 @@ function phoneViews(): Record<string, NarrowView> {
   }
 }
 
+export const reopened = createStore(false)
+let onScreen: { readonly taskId: string | null; readonly tabId: string | null } | null = null
+
 export function openNarrowView(taskId: string | null, tabId: string | null): void {
-  narrowView.set((taskId && tabId && phoneViews()[`${taskId}::${tabId}`]) || "terminal")
+  onScreen = { taskId, tabId }
+  const view = (taskId && tabId && phoneViews()[`${taskId}::${tabId}`]) || "terminal"
+  reopened.set(view === "browser")
+  narrowView.set(view)
+}
+
+export function narrowTo(taskId: string, view: NarrowView): void {
+  pickNarrowView(taskId, onScreen?.taskId === taskId ? onScreen.tabId : null, view)
 }
 
 export function pickNarrowView(taskId: string, tabId: string | null, view: NarrowView): void {
+  reopened.set(false)
   narrowView.set(view)
   if (!tabId) return
   const key = `${taskId}::${tabId}`
