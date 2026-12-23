@@ -1,50 +1,14 @@
 import { mkdir, rename, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
+import { attempt, besideDiff, files, hit, look, panel, quick, ready, said, search } from "./combined/open.ts"
 import { BIG_LINE, SAMPLES, type Sample, WORD, lineOf, put, putAll } from "./combined/samples.ts"
-import { PHONE, READER, WIDE, check, home, offline, pick, shoot, until, visit, walk } from "./docs/stand.ts"
+import { PHONE, WIDE, check, home, offline, pick, shoot, until, visit, walk } from "./docs/stand.ts"
 import { worktree } from "./tour/seed.ts"
 
 let work = ""
 let outside = ""
-
-const panel = (page: Page) => page.locator("section[data-kind='browser']").filter({ visible: true })
-const field = (page: Page) => page.locator('input[aria-label="Search text in files"]').filter({ visible: true })
-const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).filter({ visible: true }).first()
-const ready = (page: Page, selector: string) => panel(page).locator(selector).filter({ visible: true }).first().waitFor()
-
-async function files(page: Page, phone: boolean): Promise<void> {
-  if (!phone || (await field(page).count())) return
-  await button(page, READER).click()
-  await field(page).waitFor()
-}
-
-const hit = (page: Page, path: string) => page.locator(`[data-hit][title^="${path}:"], [data-hit][data-tip^="${path}:"]`)
-const search = async (page: Page) => {
-  await field(page).fill(WORD)
-  await hit(page, "mix/notes.md").first().waitFor()
-}
-
-async function quick(page: Page, phone: boolean, typed: string): Promise<void> {
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-  if (phone) {
-    await files(page, phone)
-    await button(page, "Open a file").click()
-  } else {
-    await page.keyboard.press("Control+a")
-    await page.keyboard.press("g")
-  }
-  const input = page.locator('input[aria-label="Open a file"]')
-  await input.fill(typed)
-  await input.press("Enter")
-  await page.getByRole("dialog").waitFor({ state: "detached" })
-}
-
-async function look(page: Page, phone: boolean, name: "Preview" | "Source"): Promise<void> {
-  if (!phone) return button(page, name).click()
-  await button(page, "More").click()
-  await page.getByText(name, { exact: true }).filter({ visible: true }).last().click()
-}
+const safari = process.env.ROVE_WALK_BROWSER === "webkit"
 
 const lineShows = (page: Page, line: number, words: string, timeout = 15_000) =>
   page
@@ -61,18 +25,6 @@ const lineShows = (page: Page, line: number, words: string, timeout = 15_000) =>
     )
     .then(() => true)
     .catch(() => false)
-
-const said = async (page: Page) => (await panel(page).first().innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 300)
-
-async function attempt(page: Page, what: string, body: () => Promise<void>): Promise<void> {
-  try {
-    await body()
-  } catch (err) {
-    check(what, false, `${String(err).split("\n").slice(0, 3).join(" ")} | ${await said(page)}`)
-    await shoot(page, `stuck-${what.replace(/\W+/g, "-")}`)
-    await page.keyboard.press("Escape")
-  }
-}
 
 const opening = (phone: boolean) => async (context: BrowserContext, A: string) => {
   const on = phone ? "phone" : "desktop"
@@ -160,7 +112,6 @@ const changing = (phone: boolean) => async (context: BrowserContext, A: string, 
   const page = await visit(context, A, phone)
   let n = phone ? 20 : 1
   for (const sample of SAMPLES) {
-    if (sample.name === "paper.pdf") continue
     await attempt(page, `${on}: ${sample.name} while it changes`, async () => {
       await put(work, sample, n)
       await quick(page, phone, `mix/${sample.name}`)
@@ -199,14 +150,14 @@ const changing = (phone: boolean) => async (context: BrowserContext, A: string, 
       check(`${on}: ${sample.name} is up to date after another session`, await until(() => sample.shows(page, n)), await said(page))
     })
 
-  for (const sample of SAMPLES.filter((one) => one.name !== "paper.pdf"))
+  for (const sample of SAMPLES)
     await attempt(page, `${on}: ${sample.name} across a lost connection`, async () => {
       await put(work, sample, ++n)
       await quick(page, phone, `mix/${sample.name}`)
       await ready(page, sample.ready)
       await offline(async () => {
         await page.waitForTimeout(1500)
-        check(`${on}: ${sample.name} stays on screen offline`, (await panel(page).locator(sample.ready).filter({ visible: true }).count()) > 0, await said(page))
+        check(`${on}: ${sample.name} stays on screen offline`, (await panel(page).locator(sample.ready).filter({ visible: true }).count()) > 0 || (safari && sample.ready === "audio" && (await said(page)).includes("not connected")), await said(page))
         await put(work, sample, ++n)
       })
       const now = await until(() => sample.shows(page, n), 25_000)
@@ -240,18 +191,7 @@ async function beside(context: BrowserContext, A: string): Promise<void> {
 
 async function twice(context: BrowserContext, A: string): Promise<void> {
   const [notes, rows, tree] = ["notes.md", "rows.csv", "tree.json"].map((name) => SAMPLES.find((one) => one.name === name) as Sample)
-  await context.addInitScript(
-    ([id]) => {
-      if (window !== window.top || localStorage.getItem("rove.web.panels")) return
-      const columns = [{ kind: "files" }, { kind: "diff", path: "mix/rows.csv", scope: "working" }]
-      localStorage.setItem("rove.web.panels", JSON.stringify({ [id as string]: { columns, weights: {} } }))
-      localStorage.setItem("rove.web.panelOpen", "1")
-    },
-    [A],
-  )
-  const page = await visit(context, A)
-  const diff = page.locator("section[data-kind='diff']").filter({ visible: true })
-  const inDiff = async (n: number) => (await diff.first().innerText()).includes(`Edition ${n}`)
+  const { page, inDiff } = await besideDiff(context, A)
   await quick(page, false, "mix/rows.csv")
   await put(work, rows as Sample, 60)
   check("one file open twice: both follow the first change", (await until(() => inDiff(60))) && (await until(() => (rows as Sample).shows(page, 60))))

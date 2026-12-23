@@ -26,6 +26,9 @@ export async function realOn(exec: ExecHost, path: string): Promise<string | nul
   })
 }
 
+export const localVersion = (stat: { readonly mtimeMs: number; readonly size: number }): string =>
+  `${Math.round(stat.mtimeMs)}-${stat.size}`
+
 export interface FarPart {
   readonly size: number
   readonly version: string

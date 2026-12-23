@@ -38,6 +38,7 @@
     "e2e:doc-notes": "bun e2e/web-doc-notes.ts",
     "e2e:combined-files": "bun e2e/web-combined-files.ts",
     "e2e:combined-docs": "bun e2e/web-combined-docs.ts",
+    "e2e:combined-races": "bun e2e/web-combined-races.ts",
     "e2e:combined-guard": "bun e2e/web-combined-guard.ts",
     "e2e:away": "bun e2e/web-away.ts",
     "bench:chat": "bun e2e/web-chat-bench.ts",

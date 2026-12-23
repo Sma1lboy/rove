@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
-import { PHONE, WIDE, check, dir, editor, home, list, mode, open, shoot, until, visit, walk } from "./docs/stand.ts"
+import { PHONE, WIDE, browser, check, dir, editor, home, list, mode, open, shoot, until, visit, walk } from "./docs/stand.ts"
 import { worktree } from "./tour/seed.ts"
 
 const PLAN = "# Release plan\n\nShip the login fix first.\n\n- [ ] Tell support\n\n![Chart](./chart.png)\n\n<script>document.title = 'ran'</script>\n"
@@ -101,6 +101,56 @@ async function exporting(context: BrowserContext, A: string): Promise<void> {
   await writeFile(join(dir, "plan.md"), NEXT)
 }
 
+async function servePages(): Promise<void> {
+  const state = join(home.home, ".config/rove/state.json")
+  const kept = JSON.parse((await read(state)) ?? "{}") as object
+  await writeFile(state, JSON.stringify({ ...kept, "pages.server": server.url.origin }))
+}
+
+const together = (phone: boolean) => async (context: BrowserContext, A: string, B: string) => {
+  const on = phone ? "phone" : "desktop"
+  const name = `both-${on}.md`
+  const held = async (words: string) => (await read(join(dir, name)))?.includes(words) === true
+  await servePages()
+  await writeFile(join(dir, name), `# Both ${on}\n\nFirst text.\n`)
+  const other = await visit(await browser.newContext(phone ? PHONE : WIDE), B, phone)
+  await open(other, name)
+  await mode(other, "Edit")
+  const type = async (words: string) => {
+    await editor(other).click()
+    await other.keyboard.press("ControlOrMeta+End")
+    await other.keyboard.type(words)
+  }
+  const page = await visit(context, A)
+  const share = async () => {
+    await list(page).getByRole("button", { name }).click({ button: "right" })
+    await page.getByRole("menuitem", { name: "Share…" }).click()
+  }
+  const frame = dialogOf(page).frameLocator("iframe")
+  const send = dialogOf(page).getByRole("button", { name: /^(Publish|Update page)$/ })
+  const online = (words: string) => [...pages.values()].join().includes(words)
+  await share()
+  await frame.getByText("First text.").waitFor()
+  await type(`Unseen on ${on}.`)
+  await until(() => held(`Unseen on ${on}.`))
+  await send.click()
+  await dialogOf(page).getByText("changed since you opened this").waitFor()
+  check(`${on}: words another session just typed are not published unseen`, !online(`Unseen on ${on}`))
+  await frame.getByText(`Unseen on ${on}.`).waitFor()
+  await Promise.all([type(` Typed meanwhile on ${on}.`), send.click()])
+  const all = `Unseen on ${on}. Typed meanwhile on ${on}.`
+  check(`${on}: typing during a publish loses nothing`, (await until(() => held(all))) && (await editor(other).innerText()).includes(all), await read(join(dir, name)))
+  await until(async () => (await button(page, "Done").count()) > 0 || (await send.isEnabled()))
+  check(`${on}: nor is it published before it was shown`, !online(`meanwhile on ${on}`))
+  await page.keyboard.press("Escape")
+  await dialogOf(page).waitFor({ state: "hidden" })
+  await share()
+  await frame.getByText(all).waitFor()
+  await send.click()
+  check(`${on}: opened again, the page carries all of it`, await until(() => online(all)))
+  await shoot(page, `share-together-${on}`)
+}
+
 async function sharing(context: BrowserContext, A: string): Promise<void> {
   const page = await visit(context, A)
   await choose(page, "Share…")
@@ -110,9 +160,7 @@ async function sharing(context: BrowserContext, A: string): Promise<void> {
   check("and on which computer", setup.includes("the computer this session runs on"), setup)
   await page.waitForTimeout(400)
   await shoot(page, "share-setup-desktop")
-  const state = join(home.home, ".config/rove/state.json")
-  const kept = JSON.parse((await read(state)) ?? "{}") as object
-  await writeFile(state, JSON.stringify({ ...kept, "pages.server": server.url.origin }))
+  await servePages()
   await button(page, "Check again").click()
   const frame = dialogOf(page).frameLocator("iframe")
   await frame.getByText("Ship the rate limiter first.").waitFor()
@@ -234,6 +282,8 @@ await walk(
     ["export", WIDE, exporting],
     ["share", WIDE, sharing],
     ["typed", WIDE, typed],
+    ["together-desktop", WIDE, together(false)],
+    ["together-phone", WIDE, together(true)],
     ["phone", PHONE, phone],
   ],
   {

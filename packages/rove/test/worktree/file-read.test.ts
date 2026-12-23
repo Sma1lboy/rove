@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { readFilePart } from "@sma1lboy/rove-client/worktree/file-part.ts"
 import { FILE_READ_MAX_BYTES, readPreviewFile } from "@sma1lboy/rove-client/worktree/file-read.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
@@ -33,6 +34,7 @@ describe("readPreviewFile", () => {
       path: "docs/report.md",
       mime: "text/markdown",
       size: 4,
+      version: (await readFilePart(tree, "docs/report.md", 0, 1)).version,
       base64: Buffer.from("# hi").toString("base64"),
     })
   })

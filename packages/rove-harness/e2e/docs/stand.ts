@@ -1,7 +1,8 @@
 import { mkdir, mkdtemp, readFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { type Browser, type BrowserContext, type BrowserContextOptions, type Page, chromium } from "@playwright/test"
+import { type Browser, type BrowserContext, type BrowserContextOptions, type Page, chromium, webkit } from "@playwright/test"
+import { keepBlobs } from "../combined/blobs.ts"
 import { PREFIX, claim, release, sweepStale } from "../away/cleanup.ts"
 import { type Home, api, seedHome, stopHome } from "../tour/seed.ts"
 import { type Bridge, startBridge, stopBridge } from "../tour/shoot.ts"
@@ -77,8 +78,10 @@ export async function visit(context: BrowserContext, taskId: string, phone = fal
     },
     [taskId],
   )
+  await keepBlobs(page)
   await page.goto((bridge as Bridge).url)
   await pick(page, taskId, phone)
+  if (phone) await page.getByLabel("Search text in files").filter({ visible: true }).first().waitFor()
   return page
 }
 export async function pick(page: Page, taskId: string, phone = false): Promise<void> {
@@ -134,7 +137,7 @@ export async function walk(steps: readonly Step[], { prepare, after }: Around = 
     await prepare?.(root, A, B)
     await mkdir(dir, { recursive: true })
     bridge = await startBridge(home)
-    browser = await chromium.launch()
+    browser = await (process.env.ROVE_WALK_BROWSER === "webkit" ? webkit : chromium).launch()
     const only = process.argv[2]
     for (const [name, look, run] of steps) {
       if (only && name !== only) continue

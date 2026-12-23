@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test"
+import { execFileSync } from "node:child_process"
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { readFilePart } from "@sma1lboy/rove-client/worktree/file-part.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { textOps } from "../src/ops/files/text.ts"
 import type { BridgeApi } from "../src/ops/types.ts"
@@ -22,6 +24,22 @@ test("a file is shown as it is on disk now, not as it was a moment ago", async (
   const shown = () => ops.diffFile("t1", "a.txt", "working", false, undefined, true)
   for (const text of ["before", "after"]) {
     writeFileSync(join(worktreePath, "a.txt"), text)
-    expect(await shown()).toMatchObject({ kind: "code", text })
+    const { version } = await readFilePart(worktreePath, "a.txt", 0, 1)
+    expect(await shown()).toMatchObject({ kind: "code", text, version })
+  }
+})
+
+test("a diff follows the file, also when as many lines changed as before", async () => {
+  const worktreePath = mkdtempSync(join(tmpdir(), "rove-shown-"))
+  const ops = createDiffOps({} as BridgeApi, async (id) => ({ id, worktreePath }) as SerializedTask)
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: worktreePath })
+  writeFileSync(join(worktreePath, "a.md"), "start\n")
+  git("init", "-q")
+  git("add", ".")
+  git("commit", "-qm", "start")
+  for (const text of ["first", "second"]) {
+    writeFileSync(join(worktreePath, "a.md"), `${text}\n`)
+    expect(JSON.stringify(await ops.diffFile("t1", "a.md", "working"))).toContain(text)
   }
 })

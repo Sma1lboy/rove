@@ -15,7 +15,7 @@ import { ARTIFACT_NOTE } from "../ui/shell/panel.ts"
 import { ArtifactNotesBar } from "./artifact-notes-bar.tsx"
 import { readArtifactScroll, writeArtifactScroll } from "./artifact-scroll.ts"
 import { type ArtifactKind, type DrawnKind, blobType, bytesOf, isDataKind, isMedia, textOf } from "./artifact.ts"
-import { rereadEvery, useLiveReload, useReadAgain } from "./live-reload.ts"
+import { UNSETTLED, fileShown, isGone, rereadEvery, useLiveReload, useReadAgain } from "./live-reload.ts"
 import { LocalMedia } from "./media.tsx"
 import { type FileReply, type PageBundle, svgIsLive, svgPage } from "./page-bundle.ts"
 import { PageView } from "./page-view.tsx"
@@ -63,6 +63,7 @@ function useFile(model: AppModel, taskId: string, path: string, asked: string): 
     ).then(
       (file) => {
         if (!live) return
+        fileShown(taskId, path, file.version)
         setLoad((prev) =>
           prev.kind === "ready" && prev.key === key && prev.file.base64 === file.base64 && !prev.stale
             ? prev
@@ -72,6 +73,8 @@ function useFile(model: AppModel, taskId: string, path: string, asked: string): 
       (err) => {
         if (!live) return
         failed(err)
+        if (isGone(err)) fileShown(taskId, path, null)
+        else if (!isFileError(err)) fileShown(taskId, path, UNSETTLED)
         setLoad((prev) =>
           prev.kind === "ready" && prev.key === key && !prev.stale && !isFileError(err)
             ? prev
