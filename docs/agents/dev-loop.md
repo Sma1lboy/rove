@@ -76,6 +76,8 @@ The owner's machine only. The owner's live web is the test build: rove-web.sma1l
 
 `bun run build` in `packages/rove-web`, then `bun --filter rove-harness e2e:data-files` opens generated CSV, TSV, JSON and JSON Lines files from **Files** at 1440 and 390 px, on a throwaway home with a real `rove --web`. The samples (`e2e/data-files/samples.ts`) are normal, broken, GBK, very wide and very large. It checks sorting, filters, search, folding and the source view, prints how long the large files take, and fails when a page asks the network for anything. `--shots` takes only the two review pictures, `--out <dir>` picks where pictures go. Not a `pre-pr` gate.
 
+`bun --filter rove-harness e2e:mermaid` builds the gallery and the demo and draws diagrams in both ways, in a worker and on the page as through a relay: while a reply is written, after a theme change, broken, too large and hostile ones, in a chat and from a `.mmd` file. Add `webkit` to run WebKit too.
+
 ## Same place after a reload
 
 `bun run build` in `packages/rove-web`, then `bun --filter rove-harness e2e:browser-place` checks that the side panel comes back where it was after a reload: proxied local pages, files and the Files list. It uses a throwaway home, a real `rove --web` and its real local proxy, at 1600 and 390 px and once without a service worker. `ROVE_BROWSER_PLACE_ONLY=desktop|phone|desktop-nosw` runs one of the three; `ROVE_BROWSER_PLACE_SHOTS=<dir>` saves screenshots. Not a `pre-pr` gate, for the same reasons as `e2e:away`.
