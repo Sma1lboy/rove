@@ -11,16 +11,20 @@ export interface SshHost {
 const GIT_HOSTS = /(?:^|\.)(?:github\.com|gitlab\.com|bitbucket\.org|codeberg\.org|dev\.azure\.com)$/i
 const MAX_INCLUDE_DEPTH = 4
 
+function globPattern(name: string): RegExp {
+  const escaped = name.replace(/[.+^$()|{}[\]\\]/g, "\\$&")
+  return new RegExp(`^${escaped.replaceAll("*", ".*").replaceAll("?", ".")}$`)
+}
+
 function included(pattern: string, dir: string): string[] {
   const path = pattern.startsWith("~/") ? join(homedir(), pattern.slice(2)) : pattern
   const full = isAbsolute(path) ? path : join(dir, path)
   const name = basename(full)
-  if (!name.includes("*")) return [full]
-  const [head = "", ...rest] = name.split("*")
-  const tail = rest.at(-1) ?? ""
+  if (!/[*?]/.test(name)) return [full]
+  const glob = globPattern(name)
   try {
     return readdirSync(dirname(full))
-      .filter((file) => file.startsWith(head) && file.endsWith(tail) && !file.startsWith("."))
+      .filter((file) => glob.test(file) && (name.startsWith(".") || !file.startsWith(".")))
       .sort()
       .map((file) => join(dirname(full), file))
   } catch {
@@ -46,6 +50,10 @@ function lines(path: string, dir: string, depth = 0): string[] {
   })
 }
 
+function hostName(value: string, host: string): string {
+  return value.replace(/%([%h])/g, (_, token: string) => (token === "h" ? host : "%"))
+}
+
 export function sshConfigHosts(path = join(homedir(), ".ssh", "config")): SshHost[] {
   const found = new Map<string, string | undefined>()
   let block: string[] = []
@@ -59,7 +67,7 @@ export function sshConfigHosts(path = join(homedir(), ".ssh", "config")): SshHos
         .filter((name) => !/[*?!]/.test(name) && parseSshTarget(name)?.host === name)
       for (const name of block) if (!found.has(name)) found.set(name, undefined)
     } else if (/^hostname$/i.test(key)) {
-      for (const name of block) if (!found.get(name)) found.set(name, value.replaceAll('"', ""))
+      for (const name of block) if (!found.get(name)) found.set(name, hostName(value.replaceAll('"', ""), name))
     }
   }
   return [...found]
