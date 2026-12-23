@@ -1,7 +1,12 @@
 import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { FILE_PART_MAX_BYTES, FILE_READ_MAX_BYTES, readFilePart, readPreviewFile } from "@sma1lboy/rove-client/worktree/file-read.ts"
+import {
+  FILE_PART_MAX_BYTES,
+  FILE_READ_MAX_BYTES,
+  readFilePart,
+  readPreviewFile,
+} from "@sma1lboy/rove-client/worktree/file-read.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 let base: string

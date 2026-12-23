@@ -1,4 +1,4 @@
-import { FILE_PART_MAX_BYTES, readFilePart, readPreviewFile } from "@sma1lboy/rove-client/worktree/file-read.ts"
+import { readFilePart, readPreviewFile } from "@sma1lboy/rove-client/worktree/file-read.ts"
 import {
   worktreeDiff,
   worktreeDiffFile,

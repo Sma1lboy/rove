@@ -1,4 +1,5 @@
-import { bytesOf } from "../artifacts/artifact.ts"
+import { BridgeRequestError } from "../bridge.ts"
+import { bytesOf } from "./artifact.ts"
 
 export const PART_BYTES = 1024 * 1024
 const MAX_RESTARTS = 2
@@ -24,6 +25,9 @@ export interface FileParts {
 interface PartClient {
   request<T>(op: string, args?: Record<string, unknown>): Promise<T>
 }
+
+export const partsUnsupported = (err: unknown): boolean =>
+  err instanceof BridgeRequestError && (err.code === "UNKNOWN_OP" || err.code === "UNKNOWN_VERB")
 
 export async function readFileParts(
   client: PartClient,

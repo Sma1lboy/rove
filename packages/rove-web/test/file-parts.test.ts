@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { PART_BYTES, readFileParts } from "../src/lib/file-parts.ts"
+import { PART_BYTES, readFileParts } from "../src/artifacts/file-parts.ts"
 
 const file = (bytes: Uint8Array, versionAt: (call: number) => string = () => "v1") => {
   const asked: number[] = []
