@@ -1,3 +1,4 @@
+import { CAP_CENTRED } from "@sma1lboy/rove-ui/button.tsx"
 import { railFrame } from "../shell/shell.ts"
 
 export const CHILD_INDENT = "-mr-0.5 narrow:mr-0 ml-0 flex flex-none self-stretch"
@@ -18,7 +19,7 @@ export const FOLD_TOGGLE =
 export const FOLD_OPEN = "opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100 touch:opacity-100"
 
 export const PR_CHIP = "inline-flex items-center gap-1"
-export const PR_CHIP_COUNT = "min-w-[1ch] font-sans tabular-nums"
+export const PR_CHIP_COUNT = `min-w-[1ch] translate-y-px font-sans tabular-nums ${CAP_CENTRED}`
 export const PR_CHIP_HIT = "group -mx-2.5 -my-2 grid min-h-11 min-w-11 flex-none cursor-pointer place-items-center px-1"
 export const PR_CHIP_FACE =
   "inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-1.5 py-0.5 font-mono text-body leading-[1.3] group-hover:bg-accent group-active:bg-accent motion-safe:transition-transform motion-safe:duration-120 motion-safe:ease-out group-active:scale-97"

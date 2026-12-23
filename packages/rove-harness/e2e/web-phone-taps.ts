@@ -65,6 +65,15 @@ export async function chatTaps(browser: Browser, origin: string, shots?: string)
     if (shots) await page.screenshot({ path: `${shots}/${what}-${width}.png` })
     await context.close()
   }
+  await visit("bot name", 280, "bots", async (page) => {
+    await page.locator('[data-phone-tabs] [data-tab="bots"]').click()
+    const name = page.locator("main strong").getByText("Alfred", { exact: true }).filter({ visible: true })
+    const state = page.locator("main").getByRole("button", { name: "Waiting for you", exact: true }).filter({ visible: true })
+    const [a, b] = [await name.boundingBox(), await state.boundingBox()]
+    if (!a || !b || b.y < a.y + a.height / 2) throw new Error("the state is not on a line under the name, so tapping the name proves nothing")
+    await name.tap()
+    await page.locator("form textarea").filter({ visible: true }).waitFor()
+  })
   for (const width of [390, 360, 320]) {
     await visit("bot", width, "bots", async (page) => {
       await page.locator('[data-phone-tabs] [data-tab="bots"]').click()

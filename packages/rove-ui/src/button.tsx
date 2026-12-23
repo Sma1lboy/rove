@@ -48,7 +48,7 @@ const HIT = {
 
 export const ROOMY_HIT = HIT.roomy
 
-const CAP_CENTRED = "[text-box:trim-both_cap_alphabetic]"
+export const CAP_CENTRED = "[text-box:trim-both_cap_alphabetic]"
 
 function capCentred(children: ReactNode): ReactNode[] {
   const out: ReactNode[] = []
