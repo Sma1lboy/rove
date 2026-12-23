@@ -45,11 +45,14 @@ class FakeWorker {
   onmessage: ((event: { data: unknown }) => void) | null = null
   onerror: ((event: { message: string }) => void) | null = null
   ended = false
-  constructor(private readonly answers: boolean) {
+  constructor(
+    private readonly answers: boolean,
+    private readonly loads = true,
+  ) {
     FakeWorker.made.push(this)
   }
   postMessage(ask: { file?: string; id?: number }) {
-    if (ask.file) queueMicrotask(() => this.onmessage?.({ data: { ready: true } }))
+    if (ask.file) this.loads && queueMicrotask(() => this.onmessage?.({ data: { ready: true } }))
     else if (this.answers) queueMicrotask(() => this.onmessage?.({ data: { id: ask.id, drawing: { src: "ok" } } }))
   }
   terminate() {
@@ -61,10 +64,32 @@ test("a drawing that never ends is stopped, and the next one gets a new worker",
   FakeWorker.made = []
   const start = () => new FakeWorker(FakeWorker.made.length > 0) as unknown as Worker
   const draw = await workerDraw("/m.js", start, () => "too slow", 5)
-  expect(await draw(order("loops"))).toEqual({ error: "too slow" })
+  expect(await draw(order("loops"))).toEqual({ error: "too slow", passing: true })
   expect(FakeWorker.made[0]?.ended).toBe(true)
   expect(await draw(order("fine"))).toMatchObject({ drawing: { src: "ok" } })
   expect(FakeWorker.made).toHaveLength(2)
+})
+
+test("drawing code that never arrives is given up on, and its worker is ended", async () => {
+  FakeWorker.made = []
+  const start = () => new FakeWorker(true, false) as unknown as Worker
+  await expect(workerDraw("/m.js", start, () => "too slow", 5, 5)).rejects.toThrow("too slow")
+  expect(FakeWorker.made[0]?.ended).toBe(true)
+})
+
+test("a slow diagram is drawn again when asked, a mistake is not, and big pictures push old ones out", async () => {
+  const asked: string[] = []
+  const big = "x".repeat(9_000_000)
+  const store = drawingStore(async () => async ({ source }): Promise<Drawn> => {
+    asked.push(source)
+    if (source === "slow") return { error: "too slow", passing: true }
+    if (source === "wrong") return { error: "line 2" }
+    return { drawing: { src: big, width: 1, height: 1 } }
+  })
+  for (const source of ["slow", "slow", "wrong", "wrong"]) await store.draw(source, colors)
+  expect(asked).toEqual(["slow", "slow", "wrong"])
+  for (const source of ["a", "b", "c"]) await store.draw(source, colors)
+  expect(["a", "b", "c"].map((source) => store.kept(source, colors) !== null)).toEqual([false, true, true])
 })
 
 test("the same source is drawn once, one at a time, and a failed download is tried again", async () => {
@@ -82,7 +107,7 @@ test("the same source is drawn once, one at a time, and a failed download is tri
       return { drawing: { src: source, width: 1, height: 1 } }
     }
   })
-  expect(await store.draw("a", colors)).toEqual({ error: "offline" })
+  expect(await store.draw("a", colors)).toEqual({ error: "offline", passing: true })
   expect(store.kept("a", colors)).toBeNull()
   await Promise.all([store.draw("a", colors), store.draw("a", colors), store.draw("b", colors)])
   expect(drawn).toEqual(["a", "b"])

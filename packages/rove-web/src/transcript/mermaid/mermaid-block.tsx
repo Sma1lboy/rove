@@ -1,7 +1,7 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
-import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react"
 import { t, useLocale } from "../../i18n/index.ts"
 import * as s from "../../ui/chat/transcript.ts"
 import { Pending } from "../../ui/controls/stale.tsx"
@@ -14,29 +14,41 @@ export const isMermaid = (lang: string): boolean => /^(?:mermaid|mmd)$/i.test(la
 
 const store = mermaidStore(() => t("transcript.diagramSlow"))
 
-function useDrawn(source: string, writing: boolean): Drawn | null {
+export const titleOf = (source: string): string | null =>
+  /^[ \t]*(?:accTitle[ \t]*:|title[ \t]*:?|pie(?:[ \t]+showData)?[ \t]+title)[ \t]*(["'\p{L}\p{N}].*)$/mu
+    .exec(source)?.[1]
+    ?.trim()
+    .replace(/^(["'])(.*)\1$/, "$2") ?? null
+
+function useDrawn(source: string, writing: boolean, keepOld = false) {
   const colors = useSyncExternalStore(watchColors, colorsNow, () => null)
-  const [last, setLast] = useState<Drawn | null>(null)
+  const [last, setLast] = useState<{ of: string; drawn: Drawn } | null>(null)
   const kept = colors && !writing ? store.kept(source, colors) : null
   useEffect(() => {
     if (writing || !colors) return
     let live = true
-    void store.draw(source, colors).then((drawn) => live && setLast(drawn))
+    void store.draw(source, colors).then((drawn) => live && setLast({ of: source, drawn }))
     return () => {
       live = false
     }
   }, [source, colors, writing])
-  return writing ? null : (kept ?? last)
+  const retry = () => {
+    if (!colors) return
+    setLast(null)
+    void store.draw(source, colors).then((drawn) => setLast((now) => now ?? { of: source, drawn }))
+  }
+  const drawn = kept ?? (last && (keepOld || last.of === source) ? last.drawn : null)
+  return { drawn: writing ? null : drawn, retry }
 }
 
-function DiagramImage({ drawing, className }: { drawing: Drawing; className: string }) {
+function DiagramImage({ drawing, source, className }: { drawing: Drawing; source: string; className: string }) {
   return (
     <Button variant="row" className={s.MD_DIAGRAM_OPEN} title={t("transcript.diagramOpen")} onClick={openGalleryFrom}>
       <img
         src={drawing.src}
         width={drawing.width}
         height={drawing.height}
-        alt={t("transcript.diagram")}
+        alt={titleOf(source) ?? t("transcript.diagram")}
         data-gallery=""
         className={className}
       />
@@ -44,9 +56,18 @@ function DiagramImage({ drawing, className }: { drawing: Drawing; className: str
   )
 }
 
-const DiagramError = ({ error }: { error: string }) => (
-  <p className={s.MD_DIAGRAM_NOTE}>{t("transcript.diagramFailed", { error })}</p>
-)
+function Failed({ failure, onRetry }: { failure: Extract<Drawn, { error: string }>; onRetry: () => void }) {
+  return (
+    <>
+      {t("transcript.diagramFailed", { error: failure.error })}
+      {failure.passing && (
+        <Button variant="link" className="ml-1.5" onClick={onRetry}>
+          {t("transcript.retry")}
+        </Button>
+      )}
+    </>
+  )
+}
 
 export function MermaidBlock({
   source,
@@ -56,10 +77,8 @@ export function MermaidBlock({
   copy,
 }: { source: string; writing: boolean; found: boolean; plain: ReactNode; copy: ReactNode }) {
   useLocale()
-  const drawn = useDrawn(source, writing)
-  const sawSource = useRef(writing)
+  const { drawn, retry } = useDrawn(source, writing)
   const [asSource, setAsSource] = useState(false)
-  if (!writing && !drawn && !sawSource.current) return <Pending rows={4} className="mb-2 last:mb-0" />
   const drawing = drawn && "drawing" in drawn ? drawn.drawing : null
   const showing = drawing && !asSource && !found
   const label = t(showing ? "transcript.diagramSource" : "transcript.diagramShow")
@@ -72,7 +91,7 @@ export function MermaidBlock({
       >
         {showing ? (
           <div className="min-w-0 flex-1">
-            <DiagramImage drawing={drawing} className={s.MD_DIAGRAM} />
+            <DiagramImage drawing={drawing} source={source} className={s.MD_DIAGRAM} />
           </div>
         ) : (
           plain
@@ -92,19 +111,25 @@ export function MermaidBlock({
           {copy}
         </div>
       </div>
-      {drawn && "error" in drawn && <DiagramError error={drawn.error} />}
+      {drawn && "error" in drawn && (
+        <p className={s.MD_DIAGRAM_NOTE}>
+          <Failed failure={drawn} onRetry={retry} />
+        </p>
+      )}
     </>
   )
 }
 
 export function MermaidFile({ source }: { source: string }) {
   useLocale()
-  const drawn = useDrawn(source, false)
+  const { drawn, retry } = useDrawn(source, false, true)
   if (!drawn) return <Pending rows={6} />
-  if ("drawing" in drawn) return <DiagramImage drawing={drawn.drawing} className={s.MD_DIAGRAM_FILE} />
+  if ("drawing" in drawn) return <DiagramImage drawing={drawn.drawing} source={source} className={s.MD_DIAGRAM_FILE} />
   return (
     <>
-      <ErrorLine className="mb-2">{t("transcript.diagramFailed", { error: drawn.error })}</ErrorLine>
+      <ErrorLine className="mb-2">
+        <Failed failure={drawn} onRetry={retry} />
+      </ErrorLine>
       <pre className={s.MD_PRE}>{source}</pre>
     </>
   )

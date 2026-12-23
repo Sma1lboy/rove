@@ -138,7 +138,7 @@ function MdImage({ src, alt }: { src: string; alt: string }) {
 const textOf = (nodes: readonly ElementContent[]): string =>
   nodes.map((n) => (n.type === "text" ? n.value : n.type === "element" ? textOf(n.children) : "")).join("")
 
-const CLOSED_FENCE = /\n[ \t]*(?:`{3,}|~{3,})[ \t]*$/
+const CLOSED_FENCE = /\n[ \t>]*(?:`{3,}|~{3,})[ \t]*$/
 
 function CodeBlock({ node }: { node?: Element }) {
   const source = useContext(Source)

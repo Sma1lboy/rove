@@ -6,6 +6,7 @@ import { Tile } from "./tile.tsx"
 
 const SAMPLES: Readonly<Record<string, string>> = {
   flow: "flowchart LR\n  a[开始] --> b{Ready?}\n  b -->|yes| c[(Store)]\n  b -->|no| a",
+  quoted: "flowchart LR\n  a --> b",
   pie: 'pie title Lines changed\n  "web" : 61\n  "bridge" : 24\n  "docs" : 15',
   mindmap: "mindmap\n  root((Rove))\n    Web\n      Chat\n      Files\n    TUI\n    iOS",
   hostile:
@@ -18,7 +19,8 @@ const STREAM_MS = 30
 export function DiagramTile() {
   const [pick, setPick] = useState("flow")
   const [shown, setShown] = useState<number | null>(null)
-  const reply = `Here is how it goes.\n\n\`\`\`mermaid\n${SAMPLES[pick]}\n\`\`\`\n\nThat is all of it.`
+  const text = `Here is how it goes.\n\n\`\`\`mermaid\n${SAMPLES[pick]}\n\`\`\``
+  const reply = pick === "quoted" ? text.replace(/^/gm, "> ") : text
   useEffect(() => {
     if (shown === null) return
     const timer = setTimeout(() => setShown(shown >= reply.length ? null : shown + 3), STREAM_MS)

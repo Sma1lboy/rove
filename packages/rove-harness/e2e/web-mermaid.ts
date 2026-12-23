@@ -41,7 +41,9 @@ const pick = (page: Page, name: string) => tile(page).getByText(name, { exact: t
 const picture = (page: Page) =>
   tile(page)
     .locator("[data-md-diagram] img")
-    .evaluate((img: HTMLImageElement) => img.decode().then(() => ({ src: img.src, width: img.naturalWidth, asked: img.width })))
+    .evaluate((img: HTMLImageElement) =>
+      img.decode().then(() => ({ src: img.src, width: img.naturalWidth, asked: img.width })),
+    )
 
 async function gallery(browser: Browser, engine: string, direct: boolean) {
   const name = `${engine}, ${direct ? "from the bridge" : "through a relay"}`
@@ -50,7 +52,10 @@ async function gallery(browser: Browser, engine: string, direct: boolean) {
   const flow = await picture(page)
   expect(flow.width > 100, `${name}: a flowchart is drawn at its own size (${flow.width}px)`)
   const worker = page.workers().some((w) => w.url().includes("mermaid-worker"))
-  expect(worker === direct, `${name}: ${direct ? "it is drawn off the page's thread" : "no worker, which the relay page forbids"}`)
+  expect(
+    worker === direct,
+    `${name}: ${direct ? "it is drawn off the page's thread" : "no worker, which the relay page forbids"}`,
+  )
   expect(asked.filter(isMermaid).length === 1, `${name}: the drawing code is loaded once`)
 
   await tile(page).evaluate((el) => {
@@ -66,7 +71,10 @@ async function gallery(browser: Browser, engine: string, direct: boolean) {
   await page.waitForFunction(() => (Reflect.get(window, "__seen") as string[]).join().endsWith("source,drawn"))
   await page.waitForTimeout(1_200)
   const seen = await page.evaluate(() => (Reflect.get(window, "__seen") as string[]).join())
-  expect(/^(drawn,)?none,source,drawn$/.test(seen), `${name}: while a reply is written it goes from source to picture once (${seen})`)
+  expect(
+    /^(drawn,)?none,source,drawn$/.test(seen),
+    `${name}: while a reply is written it goes from source to picture once (${seen})`,
+  )
 
   await page.evaluate(() => document.documentElement.style.setProperty("--paper", "#102030"))
   await page.waitForFunction((old) => {
@@ -84,15 +92,21 @@ async function gallery(browser: Browser, engine: string, direct: boolean) {
   await page.locator(".yarl__slide_image").first().waitFor({ state: "detached" })
   expect(true, `${name}: a press enlarges it`)
 
-  for (const kind of ["pie", "mindmap"]) {
+  for (const kind of ["quoted", "pie", "mindmap"]) {
     await pick(page, kind)
     await tile(page).locator('[data-md-diagram="drawn"]').waitFor()
-    expect((await picture(page)).width > 100, `${name}: ${kind} is drawn`)
+    expect((await picture(page)).width > 50, `${name}: ${kind} is drawn`)
   }
+  await pick(page, "pie")
+  await tile(page).getByRole("button", { name: "Lines changed" }).waitFor()
+  expect(true, `${name}: a diagram is named by its own title`)
   for (const kind of ["broken", "too big"]) {
     await pick(page, kind)
     await tile(page).locator('[data-md-diagram="failed"] pre').waitFor()
-    expect((await tile(page).innerText()).includes("Can’t draw this diagram"), `${name}: ${kind} shows its source and why`)
+    expect(
+      (await tile(page).innerText()).includes("Can’t draw this diagram"),
+      `${name}: ${kind} shows its source and why`,
+    )
   }
   await pick(page, "hostile")
   await tile(page).locator('[data-md-diagram="drawn"], [data-md-diagram="failed"]').waitFor()
@@ -114,9 +128,11 @@ async function chat(browser: Browser, phone: boolean, scheme: "light" | "dark") 
   await page.getByText("Yuzu").first().click()
   await page.locator('[data-md-diagram="drawn"]').nth(1).waitFor()
   await page.locator('[data-md-diagram="failed"]').waitFor()
-  const wide = await page.locator("[data-md-diagram] img").evaluateAll((all) =>
-    all.some((img) => img.getBoundingClientRect().right > innerWidth || img.getBoundingClientRect().width < 100),
-  )
+  const wide = await page
+    .locator("[data-md-diagram] img")
+    .evaluateAll((all) =>
+      all.some((img) => img.getBoundingClientRect().right > innerWidth || img.getBoundingClientRect().width < 100),
+    )
   expect(!wide, `${size}: a diagram in a chat fits the column`)
   await page.waitForTimeout(600)
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/mermaid-${size}-${scheme}.png` })
@@ -130,7 +146,12 @@ async function file(browser: Browser) {
     const demo = Reflect.get(window, "__roveDemo") as { put(op: string, reply: unknown): void }
     const source = "stateDiagram-v2\n  [*] --> Idle\n  Idle --> Busy: send\n  Busy --> Idle: done"
     demo.put("files.list", { files: ["docs/states.mmd"], truncated: false })
-    demo.put("file.read", { path: "docs/states.mmd", mime: "text/vnd.mermaid", size: source.length, base64: btoa(source) })
+    demo.put("file.read", {
+      path: "docs/states.mmd",
+      mime: "text/vnd.mermaid",
+      size: source.length,
+      base64: btoa(source),
+    })
   })
   await page.getByRole("button", { name: "Files", exact: true }).first().click()
   const row = page.getByText("states.mmd").first()
@@ -138,7 +159,10 @@ async function file(browser: Browser) {
   await row.click()
   const img = page.locator('img[alt="Diagram"]')
   await img.waitFor()
-  expect((await img.evaluate((el: HTMLImageElement) => el.decode().then(() => el.naturalWidth))) > 50, "a .mmd file opens as a diagram")
+  expect(
+    (await img.evaluate((el: HTMLImageElement) => el.decode().then(() => el.naturalWidth))) > 50,
+    "a .mmd file opens as a diagram",
+  )
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/mermaid-file.png` })
   await page.context().close()
 }

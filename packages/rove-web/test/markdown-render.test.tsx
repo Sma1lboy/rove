@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
 import { ImagesContext, MarkdownView } from "../src/transcript/markdown-view.tsx"
 import { linkTarget } from "../src/transcript/markdown/markdown-render.tsx"
+import { titleOf } from "../src/transcript/mermaid/mermaid-block.tsx"
 
 const html = (source: string, props: { needle?: string; rise?: boolean; cards?: boolean } = {}) =>
   renderToStaticMarkup(<MarkdownView source={source} {...props} />)
@@ -161,6 +162,13 @@ test("a diagram that is still being written stays source, and never says it is b
     expect(out).toContain('data-md-diagram="source"')
     expect(out).toContain("flowchart LR".slice(0, end - reply.indexOf("flowchart")).trimEnd())
   }
-  expect(html(reply)).toContain("data-pending")
+  expect(html(reply)).toContain('data-md-diagram="source"')
   expect(html(reply.replace("mermaid", "ts"))).not.toContain("data-md-diagram")
+})
+
+test("a diagram's name comes from its own title", () => {
+  expect(titleOf('pie title Lines changed\n "web" : 61')).toBe("Lines changed")
+  expect(titleOf('---\ntitle: "How it goes"\n---\nflowchart LR\n a-->b')).toBe("How it goes")
+  expect(titleOf("flowchart LR\n accTitle: 登录\n a-->b")).toBe("登录")
+  expect(titleOf("flowchart LR\n title --> b")).toBeNull()
 })

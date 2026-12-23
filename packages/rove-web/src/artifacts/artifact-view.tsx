@@ -164,7 +164,11 @@ function ArtifactBody({
         className={`min-h-0 flex-1 overflow-auto px-3 py-2 ${staleClass(readyStale)}`}
         onScroll={onScroll}
       >
-        {kind === "md" ? <MarkdownView source={decodedText ?? ""} /> : <MermaidFile source={decodedText ?? ""} />}
+        {kind === "md" ? (
+          <MarkdownView source={decodedText ?? ""} />
+        ) : (
+          <MermaidFile key={load.key} source={decodedText ?? ""} />
+        )}
       </div>
     )
   }
