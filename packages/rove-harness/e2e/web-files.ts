@@ -178,6 +178,11 @@ async function walk(phone: boolean, url: string, task: string, outside: string):
     await lineShows(1, "one")
     check(`${name}: quick open opens a file by its whole path`, true)
   })
+  await step("quick open without waiting", async () => {
+    await (await quickOpen("long:900")).press("Enter")
+    const at = await lineShows(900, "value900")
+    check(`${name}: enter opens the file typed, not the one listed before it`, at !== null, at)
+  })
   await step("recent files", async () => {
     await quickOpen("")
     await page.getByRole("dialog").getByText("Recent").first().waitFor()
