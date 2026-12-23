@@ -218,7 +218,9 @@ describe("ensureDaemonReachable under a held spawn lock", () => {
     const socketPath = join(SOCK_DIR, `rove-dpr-wait-mute-${process.pid}.sock`)
     const pidPath = join(dir, "daemon.pid")
     const restoreEnv = overrideRoveEnv({ DAEMON_SOCKET_PATH: socketPath, DAEMON_PID_PATH: pidPath, HOME_DIR: dir })
-    const daemon = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" })
+    const daemon = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)", "daemon", "start"], {
+      stdio: "ignore",
+    })
     await listenAt(socketPath)
     writeFileSync(pidPath, String(daemon.pid))
     writeFileSync(join(dir, "daemon.pid.spawn-lock"), "")
@@ -266,7 +268,9 @@ describe("ensureDaemonReachable when the daemon is busy, not dead", () => {
       TAB_ID: undefined,
     })
 
-    const busyDaemon = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" })
+    const busyDaemon = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)", "daemon", "start"], {
+      stdio: "ignore",
+    })
     const busyPid = busyDaemon.pid
 
     const seen: string[] = []
@@ -307,7 +311,9 @@ describe("ensureDaemonReachable when a live daemon never answers", () => {
       TASK_ID: undefined,
       TAB_ID: undefined,
     })
-    const daemon = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" })
+    const daemon = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)", "daemon", "start"], {
+      stdio: "ignore",
+    })
     const daemonPid = daemon.pid as number
     const seen: string[] = []
     await listenAt(socketPath, busyThenHealthy(Number.POSITIVE_INFINITY, seen))
@@ -350,7 +356,9 @@ describe("ensureDaemonReachable on a stale install", () => {
       TAB_ID: undefined,
     })
 
-    const daemon = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" })
+    const daemon = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)", "daemon", "start"], {
+      stdio: "ignore",
+    })
     const daemonPid = daemon.pid as number
     const seen: string[] = []
     await listenAt(socketPath, busyThenHealthy(Number.POSITIVE_INFINITY, seen))

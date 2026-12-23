@@ -37,7 +37,8 @@ export interface HookRunOptions {
 }
 
 export function hookTimeoutMs(spec: ModCommandSpec, kind: HookKind): number {
-  return spec.timeoutMs ?? (kind === "shutdown" ? SHUTDOWN_GRACE_MS : HOOK_TIMEOUT_MS)
+  if (kind === "shutdown") return Math.min(spec.timeoutMs ?? SHUTDOWN_GRACE_MS, SHUTDOWN_GRACE_MS)
+  return spec.timeoutMs ?? HOOK_TIMEOUT_MS
 }
 
 export function appendModLogRecord(modId: string, homeDir: string | undefined, record: Record<string, unknown>): void {

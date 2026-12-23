@@ -20,7 +20,7 @@ command = ["npm", "install"]
 command = ["node", "restore.js"]
 timeout_ms = 30000                        # 100..600000
 
-[[shutdown]]                              # at daemon stop; default timeout 3s
+[[shutdown]]                              # at daemon stop; at most 3s, a larger timeout_ms is cut to 3s
 command = ["node", "flush.js"]
 
 [[actions]]                               # rove mod action invoke you.example.greet [args…]

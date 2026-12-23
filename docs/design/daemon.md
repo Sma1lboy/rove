@@ -217,6 +217,11 @@ subscriber, then broadcasts only the channels it asked for.
 > sockets for the same home cannot both enter the factory. Different homes have
 > independent leases.
 >
+> The lease is released last, so shutdown is bounded: `server-resources.ts` gives
+> every cleanup step its own limit inside a 4 s total, logs a step that overruns
+> and goes on without it. The socket and pidfile go early; a stop that no longer
+> finds a pidfile reads the pid from the held lease (`home-lease.ts`).
+>
 > The lock database contains no application data and is never unlinked or
 > replaced: the inode must stay stable for exclusion to work. SQLite releases
 > the operating-system lock on process death, so a killed owner needs no stale

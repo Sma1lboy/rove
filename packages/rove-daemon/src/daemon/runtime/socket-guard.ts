@@ -323,20 +323,24 @@ export async function readPidFile(pidPath: string): Promise<number | null> {
   }
 }
 
-async function unlinkPidIfUnowned(pidPath: string): Promise<void> {
+async function unlinkPidIfUnowned(pidPath: string, unrelatedPid: number | null = null): Promise<void> {
   const pid = await readPidFile(pidPath)
-  if (pid !== null && pid !== process.pid && isProcessAlive(pid)) return
+  if (pid !== null && pid !== unrelatedPid && pid !== process.pid && isProcessAlive(pid)) return
   await unlink(pidPath).catch(() => {})
 }
 
-export async function cleanupStaleSocket(socketPath: string, pidPath: string): Promise<void> {
+export async function cleanupStaleSocket(
+  socketPath: string,
+  pidPath: string,
+  unrelatedPid: number | null = null,
+): Promise<void> {
   if (isWindowsPipePath(socketPath)) {
-    await unlinkPidIfUnowned(pidPath)
+    await unlinkPidIfUnowned(pidPath, unrelatedPid)
     return
   }
   const run = async (): Promise<void> => {
     const survivor = await readPidFile(pidPath)
-    if (survivor !== null && survivor !== process.pid && isProcessAlive(survivor)) return
+    if (survivor !== null && survivor !== unrelatedPid && survivor !== process.pid && isProcessAlive(survivor)) return
     const probe = await probeUnixSocket(socketPath)
     if (probe.state === "alive" || probe.state === "busy") return
     if (probe.state === "stale") await unlink(socketPath).catch(() => {})
@@ -347,7 +351,7 @@ export async function cleanupStaleSocket(socketPath: string, pidPath: string): P
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code
     if (code === "ENOENT" || code === "ENOTDIR") {
-      await unlinkPidIfUnowned(pidPath)
+      await unlinkPidIfUnowned(pidPath, unrelatedPid)
       return
     }
     throw err

@@ -13,9 +13,11 @@ Every routine run records its dispatch status and watches its delivery id so sil
 | `skipped_precheck` | Precheck returned non-zero (healthy) |
 | `skipped_blocked` | Target is busy, rate-limited, or waiting on you |
 | `skipped_missed` | Run missed its grace window (`--grace`) |
-| `skipped_cancelled` | Routine was paused, edited, or deleted before delivery |
+| `skipped_cancelled` | Routine was paused, edited, or deleted before delivery, or the daemon stopped first (`cut off: …`) |
 | `skipped_unavailable` | Workspace or target session is missing (**needs you**) |
-| `dispatch_failed` | Engine failed to start or bound tab is dead (**needs you**) |
+| `dispatch_failed` | Engine failed to start, bound tab is dead, or the daemon stopped mid-start (**needs you**) |
+
+A scheduled run that the daemon cuts off during its precheck starts again when the daemon is back, if it is still inside `--grace`. A script that was already running is recorded `script_failed` and does not run again.
 
 Rove prefixes each delivered prompt with `[ROVE ROUTINE]` and a delivery id (`d-<n>`). When the agent has something to report or is blocked, it runs:
 

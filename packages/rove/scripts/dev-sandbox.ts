@@ -62,7 +62,7 @@ async function stopSandbox(target: string): Promise<boolean> {
   const paths = sandboxRuntimePaths(target)
   const daemon = await stopDaemonProcess(paths.daemonSocket, paths.daemonPidPath, { homeDir: target })
   const pty = await stopDaemonProcess(paths.ptySocket, paths.ptyPidPath, { force: true, homeDir: target })
-  return daemon.method !== "refused" && pty.method !== "refused"
+  return ![daemon.method, pty.method].some((method) => method === "refused" || method === "survived")
 }
 
 async function sweepSandboxes(): Promise<void> {

@@ -29,6 +29,7 @@ export interface DaemonServer {
   readonly pidPath: string
   readonly startedAt: Date
   readonly clients: ReadonlySet<DaemonClientConnection>
+  readonly closed: Promise<void>
   reevaluateIdle(): void
   close(): Promise<void>
 }

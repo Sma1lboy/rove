@@ -73,6 +73,7 @@ export interface RunnerDeps {
   readonly dispatches?: Pick<DispatchLedger, "record">
   readonly now?: () => number
   readonly stopped?: () => boolean
+  readonly stopping?: AbortSignal
 }
 
 export interface RunnerInbox {
@@ -124,15 +125,29 @@ export async function runAutomationOnce(
   automation: Automation,
   args: { scheduledFor: number; trigger: AutomationTrigger; event?: AutomationTriggerEvent },
 ): Promise<AutomationRunStatus> {
+  const now = deps.now ?? Date.now
+  if (args.trigger !== "manual" && automation.failureStreak && now() < Date.parse(automation.failureStreak.retryAt))
+    return "skipped_blocked"
+  const reserved = deps.store.reserveRun(automation.id, args)
+  try {
+    return await runReserved(deps, automation, args, reserved)
+  } finally {
+    deps.store.closeRun(reserved.id)
+  }
+}
+
+async function runReserved(
+  deps: RunnerDeps,
+  automation: Automation,
+  args: { scheduledFor: number; trigger: AutomationTrigger; event?: AutomationTriggerEvent },
+  reserved: ReturnType<AutomationsStore["reserveRun"]>,
+): Promise<AutomationRunStatus> {
   let env: Readonly<Record<string, string>> | undefined = args.event
     ? eventPrecheckEnv(args.event, args.trigger === "webhook" ? "webhook" : "event")
     : undefined
   let precheck: RoutinePrecheckFire | undefined
   const now = deps.now ?? Date.now
-  if (args.trigger !== "manual" && automation.failureStreak && now() < Date.parse(automation.failureStreak.retryAt))
-    return "skipped_blocked"
   const routeRef: { current: ReturnType<typeof chooseEngine> } = { current: undefined }
-  const reserved = deps.store.reserveRun(automation.id)
   const record = createRoutineRunRecorder({
     deps,
     automation,
@@ -144,14 +159,22 @@ export async function runAutomationOnce(
   })
 
   const cancelled = (): boolean =>
+    deps.stopping?.aborted === true ||
     deps.stopped?.() === true ||
     deps.store.get(automation.id) !== automation ||
     (args.trigger !== "manual" && !automation.enabled)
-  if (cancelled()) {
+  const cancel = async (): Promise<AutomationRunStatus> => {
+    if (!deps.stopping?.aborted) {
+      return await record("skipped_cancelled", {
+        error: "routine disabled, changed, deleted or runner stopped before delivery",
+      })
+    }
+    const again = args.trigger === "scheduled" && (await deps.store.rearm(automation.id, args.scheduledFor))
     return await record("skipped_cancelled", {
-      error: "routine disabled, changed, deleted or runner stopped before delivery",
+      error: `cut off: the daemon stopped before delivery${again ? "; this run starts again when the daemon is back" : ""}`,
     })
   }
+  if (cancelled()) return await cancel()
 
   if (await routineRepoMissing(automation.repo)) {
     return await record("skipped_unavailable", { error: `repo does not exist: ${automation.repo}` })
@@ -159,19 +182,24 @@ export async function runAutomationOnce(
 
   if (args.trigger !== "manual" && automation.precheck) {
     const prev = lastPrecheck(deps.store.runsFor(automation.id))
-    const checked = await precheckSkip(automation, automation.precheck, await ensureRoutineCwd(automation), env, prev)
+    const checked = await precheckSkip(
+      automation,
+      automation.precheck,
+      await ensureRoutineCwd(automation),
+      env,
+      prev,
+      deps.stopping,
+    )
+    if ("cutOff" in checked) return await cancel()
     precheck = { fireOn: automation.precheck.fireOn, now: checked.precheckResult, prev }
     if (checked.reason) return await record("skipped_precheck", { error: checked.reason })
     env = { ...env, ...previousPrecheckEnv(prev) }
   }
 
-  if (cancelled()) {
-    return await record("skipped_cancelled", {
-      error: "routine disabled, changed, deleted or runner stopped before delivery",
-    })
-  }
+  if (cancelled()) return await cancel()
 
-  if (automation.script) return await runAutomationScript(automation.script, automation, record, now, env)
+  if (automation.script)
+    return await runAutomationScript(automation.script, automation, record, now, env, deps.stopping)
 
   return await dispatchAndRecordRoutine({
     deps,
@@ -182,6 +210,7 @@ export async function runAutomationOnce(
     precheck,
     routeRef,
     cancelled,
+    cancel,
     record,
   })
 }
@@ -189,7 +218,7 @@ export async function runAutomationOnce(
 export async function sweepAutomations(deps: RunnerDeps, tickMs: number = DEFAULT_AUTOMATION_TICK_MS): Promise<void> {
   const now = deps.now ?? Date.now
   for (const automation of dueAutomations(deps.store.list(), now())) {
-    if (deps.stopped?.()) return
+    if (deps.stopped?.() || deps.stopping?.aborted) return
     const nowMs = now()
     const occurrence = resolveDueOccurrence(automation, nowMs, tickMs)
     if (!occurrence) {

@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process"
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { Readable, Writable } from "node:stream"
@@ -11,6 +11,9 @@ type EventedChild = {
   once(event: "exit", listener: () => void): void
   kill(signal: NodeJS.Signals): boolean
 }
+
+const standIn = (...args: string[]) =>
+  spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)", ...args], { stdio: "ignore" })
 
 describe("stopDaemonProcess", () => {
   let dir: string
@@ -68,7 +71,7 @@ describe("stopDaemonProcess", () => {
   })
 
   it("still stops a daemon whose pidfile holds a live pid", async () => {
-    const child = spawn("sleep", ["30"], { stdio: "ignore" }) as unknown as EventedChild
+    const child = standIn("daemon", "start") as unknown as EventedChild
     const livePid = child.pid as number
     writeFileSync(pidPath, `${livePid}\n`)
 
@@ -84,6 +87,31 @@ describe("stopDaemonProcess", () => {
       expect(kill).toHaveBeenCalled()
     } finally {
       kill.mockRestore()
+    }
+  })
+})
+
+describe("stopDaemonProcess and a pid file whose number now belongs to something else", () => {
+  it.each([
+    ["an unrelated program", ["unrelated"], 0],
+    ["another Rove process started after the file was written", ["pty-host"], 60_000],
+  ])("does not signal %s and clears the stale file", async (_, args, fileAgeMs) => {
+    const dir = mkdtempSync(join(tmpdir(), "rove-reused-pid-"))
+    const pidPath = join(dir, "pty.pid")
+    const other = standIn(...args)
+    try {
+      writeFileSync(pidPath, `${other.pid}\n`)
+      const written = new Date(Date.now() - fileAgeMs)
+      utimesSync(pidPath, written, written)
+
+      const result = await stopDaemonProcess(join(dir, "pty.sock"), pidPath, { homeDir: dir, force: true })
+
+      expect(result.method).toBe("absent")
+      expect(isProcessAlive(other.pid as number)).toBe(true)
+      expect(existsSync(pidPath)).toBe(false)
+    } finally {
+      other.kill("SIGKILL")
+      rmSync(dir, { recursive: true, force: true })
     }
   })
 })

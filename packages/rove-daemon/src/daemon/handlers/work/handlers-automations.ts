@@ -56,6 +56,7 @@ export function runnerDepsOf(ctx: DaemonHandlerContext): RunnerDeps {
     link: ctx.selfLink,
     ...(ctx.mods ? { mods: () => ctx.mods ?? null } : {}),
     inbox: ctx.inbox,
+    ...(ctx.daemon.stopSignal ? { stopping: ctx.daemon.stopSignal } : {}),
   }
 }
 

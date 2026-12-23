@@ -1,5 +1,3 @@
-import { existsSync } from "node:fs"
-import { setTimeout as delay } from "node:timers/promises"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
 import { refreshBots } from "@sma1lboy/rove-core/bots/session.ts"
 import type { ChatConnector } from "@sma1lboy/rove-core/connectors/chat-connector.ts"
@@ -13,7 +11,6 @@ import { migrateRoveDaemonStateLayout } from "@sma1lboy/rove-core/state/layout-m
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
 import { daemonSpawnReason, restartDaemon } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
 import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
-import { FOREIGN_HOME_STOP_REFUSED } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import {
   installDaemonCrashHandlers,
   logDaemonError,
@@ -24,10 +21,9 @@ import {
   defaultDaemonLogPath,
   defaultDaemonPidPath,
   defaultDaemonSocketPath,
-  resolveDaemonHomeDir,
 } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import { dropParentAgentSession } from "@sma1lboy/rove-daemon/daemon/pty/pty-env.js"
-import { foreignHomeMessage, foreignHomeOf } from "@sma1lboy/rove-daemon/daemon/runtime/lifecycle.ts"
+import { foreignHomeMessage, foreignHomeOf, stopDaemonProcess } from "@sma1lboy/rove-daemon/daemon/runtime/lifecycle.ts"
 import { readPidFile, startDaemonServer } from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
 import { startChatConnectors } from "../../connectors/registry.ts"
 import { daemonRuntime } from "../../core/daemon-runtime.ts"
@@ -46,7 +42,7 @@ function printDaemonUsage(out: Pick<typeof process.stderr, "write">): void {
       "  status     Print the running daemon's status JSON (default)",
       "  start      Run the daemon in the foreground (this process becomes it)",
       "             --resident: never idle-stop when the last TUI leaves (headless host)",
-      "  stop       Ask the running daemon to shut down",
+      "  stop       Stop the running daemon and wait until it has exited",
       "  restart    Stop the daemon (graceful → SIGTERM → SIGKILL) and respawn it",
       "  autostart  Start the daemon, resident, when you log in: autostart [on|off]",
       "",
@@ -98,34 +94,24 @@ async function runDaemonStatus(flags: readonly string[], socketPath: string, pid
   }
 }
 
-async function runDaemonStop(socketPath: string): Promise<void> {
+async function runDaemonStop(socketPath: string, pidPath: string): Promise<void> {
   const client = new RoveDaemonClient(socketPath)
-  let requested = false
-  try {
-    const foreign = await foreignHomeOf(client)
-    if (foreign !== null) {
-      console.error(`${CLI_NAME} daemon: ${foreignHomeMessage(foreign, socketPath)}`)
-      process.exitCode = 1
-      return
-    }
-    await client.request("daemon.stop", { homeDir: resolveDaemonHomeDir() })
-    requested = true
-  } catch (err) {
-    if (err instanceof Error && err.name === FOREIGN_HOME_STOP_REFUSED) {
-      console.error(`${CLI_NAME} daemon: ${err.message}`)
-      process.exitCode = 1
-      return
-    }
-    console.log(`${CLI_NAME} daemon: no daemon running at ${socketPath}`)
-  } finally {
-    client.close()
+  const foreign = await foreignHomeOf(client).finally(() => client.close())
+  if (foreign !== null) {
+    console.error(`${CLI_NAME} daemon: ${foreignHomeMessage(foreign, socketPath)}`)
+    process.exitCode = 1
+    return
   }
-  if (requested) {
-    const deadline = Date.now() + 3_000
-    while (existsSync(socketPath) && Date.now() < deadline) {
-      await delay(25)
-    }
-    console.log(`${CLI_NAME} daemon: stop requested`)
+  const { pid, method } = await stopDaemonProcess(socketPath, pidPath)
+  if (method === "refused" || method === "survived") {
+    const why = method === "refused" ? "refused to stop" : `is still running (pid ${pid}) after SIGKILL`
+    console.error(`${CLI_NAME} daemon: the daemon at ${socketPath} ${why}`)
+    process.exitCode = 1
+  } else if (method === "absent") {
+    console.log(`${CLI_NAME} daemon: no daemon running at ${socketPath}`)
+  } else {
+    const forced = method === "sigkill" ? ` (pid ${pid} did not stop in time and was killed)` : ""
+    console.log(`${CLI_NAME} daemon: stopped${forced}`)
   }
 }
 
@@ -171,6 +157,9 @@ async function runDaemonStart(socketPath: string, pidPath: string, resident: boo
       },
     },
   )
+  void server.closed.then(() => process.exit(0))
+  process.once("SIGINT", () => void server.close())
+  process.once("SIGTERM", () => void server.close())
   console.log(`${CLI_NAME} daemon: listening on ${server.socketPath}`)
   relayHost = await startRelayHost(server.socketPath, () => server.reevaluateIdle())
   try {
@@ -190,13 +179,6 @@ async function runDaemonStart(socketPath: string, pidPath: string, resident: boo
     log: logDaemonInfo,
     keepAliveChanged: () => server.reevaluateIdle(),
   })
-
-  const shutdown = async () => {
-    await server.close()
-    process.exit(0)
-  }
-  process.once("SIGINT", () => void shutdown())
-  process.once("SIGTERM", () => void shutdown())
 }
 
 async function startRelayHost(
@@ -265,7 +247,7 @@ export async function runDaemonSubcommand(argv: readonly string[]): Promise<void
   }
 
   if (command === "status") return runDaemonStatus(flags, socketPath, pidPath)
-  if (command === "stop") return runDaemonStop(socketPath)
+  if (command === "stop") return runDaemonStop(socketPath, pidPath)
   if (command === "restart") {
     await restartDaemon()
     console.log(`${CLI_NAME} daemon: restarted, listening on ${socketPath}`)

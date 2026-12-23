@@ -145,6 +145,11 @@ export async function runResetSubcommand(argv: readonly string[]): Promise<void>
 
   console.log("")
   const daemon = await stopDaemonProcess(daemonSocket, defaultDaemonPidPath())
+  if (daemon.method === "survived") {
+    console.error(`  daemon: still running (pid ${daemon.pid}) after SIGKILL. Stop it, then run rove reset again.`)
+    process.exitCode = 1
+    return
+  }
   console.log(
     daemon.method === "absent"
       ? "  daemon: was not running (cleared any stale socket/pidfile)"

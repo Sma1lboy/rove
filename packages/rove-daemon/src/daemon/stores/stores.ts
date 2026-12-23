@@ -267,6 +267,4 @@ export async function closeDaemonStores(stores: DaemonStores): Promise<void> {
   stores.rowTokens.close()
   stores.tabs.flush()
   await stores.dispatches.close()
-  await stores.gateway.close()
-  await stores.mcp.close()
 }

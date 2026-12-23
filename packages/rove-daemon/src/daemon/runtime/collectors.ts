@@ -93,6 +93,7 @@ export interface AutomationCollectorDeps {
   readonly dispatches?: import("../automations/automation-runner.ts").RunnerDeps["dispatches"]
   readonly pendingStarts?: import("../stores/pending-starts-store.ts").PendingStartsStore
   readonly socketPath?: string
+  readonly stopping?: AbortSignal
 }
 
 export function createProtocolUpgradeReporter(
@@ -358,6 +359,7 @@ function startAutomationAndPrCollectors(
         ...(automations.gates ? { gates: automations.gates } : {}),
         ...(automations.runnability ? { runnability: automations.runnability } : {}),
         ...(automations.dispatches ? { dispatches: automations.dispatches } : {}),
+        ...(automations.stopping ? { stopping: automations.stopping } : {}),
       }
     : null
   const deliverySweepBootedAt = (automations?.deliveryDeps.now ?? Date.now)()
