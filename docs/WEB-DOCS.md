@@ -25,6 +25,14 @@ If you have unsaved text at that moment, a bar asks what to do:
 | **Overwrite** | Saves your text over the version you were shown. If the file changed again since, the bar asks again |
 | **Keep my edits** | Closes the bar. Your next edit saves over the version on disk |
 
+## See who changed what, and go back
+
+**History**, next to **View** and **Edit**, lists every version with who made it and when. Open one to see the lines it changed. **Restore this version** writes that text back as a new version, and **Undo** returns to what you had. Text you typed just before is saved as a version first.
+
+- A session is named only when its own record shows it writing that change to that document. Otherwise the version says **Not sure who**, for example after an edit in another program or by a shell script.
+- Your edits, or one session's, less than a minute apart count as one version. Changes by somebody Rove cannot name are all kept.
+- A document keeps its history when it is renamed. Deleted ones are under **Deleted documents** at the end of the list, and come back with their history.
+
 ## Where they are kept
 
 In `~/.rove/docs/<project>/`, outside your repository, on the machine the session runs on. Deleted documents stay in `.trash` in that folder. Two clones of one repository share the folder, because Rove recognises them by their remote. A repository that changes its remote keeps its documents, so another repository placed at the same path later finds them too.
@@ -32,5 +40,6 @@ In `~/.rove/docs/<project>/`, outside your repository, on the machine the sessio
 ## Limits
 
 - A document can be up to 4 MB. One longer than 500,000 characters opens for editing only, because showing it rendered would freeze the page.
+- History keeps the last 200 versions of a document, and 256 MB or 5,000 versions per project. A document past its limit loses the version that was replaced soonest; a project past its limit loses its oldest versions. The latest text of a document always stays.
 - Sessions with no folder have no project docs.
 - People you share a session with cannot open them.

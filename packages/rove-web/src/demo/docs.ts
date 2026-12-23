@@ -1,3 +1,5 @@
+import { createTwoFilesPatch } from "diff"
+import type { DocChanges, DocVersion, DocVersions } from "rove-bridge/protocol"
 import type { DocList } from "../docs/doc-source.ts"
 
 const DIR = "/Users/demo/.rove/docs/payments-api"
@@ -20,6 +22,22 @@ A failed charge is tried again three times, then handed to a person.
 export const WAITS = [5 * MINUTE, HOUR, DAY]
 \`\`\`
 `
+
+const DRAFT = RETRIES.replace("by email", "no").replace(
+  "- [x] Do refunds share the retry queue? No, they get their own.\n",
+  "",
+)
+const VERSIONS: readonly (Pick<DocVersion, "id" | "action" | "by"> & { text: string; minutes: number })[] = [
+  {
+    id: 3,
+    action: "edited",
+    by: { kind: "session", taskId: "T-WORK", title: "Fix flaky refund webhook test" },
+    text: RETRIES,
+    minutes: 12,
+  },
+  { id: 2, action: "edited", by: { kind: "unknown" }, text: DRAFT.replace("1 hour", "2 hours"), minutes: 190 },
+  { id: 1, action: "created", by: { kind: "person" }, text: DRAFT, minutes: 1500 },
+]
 
 const files = new Map([
   ["payment-retries.md", { text: RETRIES, minutes: 12 }],
@@ -48,6 +66,24 @@ export function demoDocs(op: string, args: Record<string, unknown>, now: number)
     if (!file) return { doc: null }
     if (args.known === rev(file.text)) return { doc: { unchanged: true } }
     return { doc: { text: file.text, rev: rev(file.text), path: `${DIR}/${name}` } }
+  }
+  if (op === "doc.history") {
+    if (!name) return { docs: [] }
+    const versions = VERSIONS.map(({ text, minutes, ...version }): DocVersion => {
+      return { ...version, name, at: new Date(now - minutes * 60_000).toISOString(), rev: rev(text), size: text.length }
+    })
+    return { doc: { name, deleted: false, versions } satisfies DocVersions }
+  }
+  if (op === "doc.changes") {
+    const at = VERSIONS.findIndex((version) => version.id === args.to)
+    const before = VERSIONS[at + 1]
+    const patch = createTwoFilesPatch(name, name, before?.text ?? "", VERSIONS[at]?.text ?? "")
+    return { from: before?.id ?? null, to: Number(args.to), sections: [], patch } satisfies DocChanges
+  }
+  if (op === "doc.restoreVersion") {
+    const text = VERSIONS.find((version) => version.id === args.version)?.text ?? ""
+    files.set(name, { text, minutes: 0 })
+    return { rev: rev(text), name, replaced: 3 }
   }
   if (op === "doc.write" || op === "doc.create") {
     const text = String(args.text ?? "")

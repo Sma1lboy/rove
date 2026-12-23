@@ -34,6 +34,19 @@ const op = (
   run: (args, { api }) => daemon(api, name, { taskId: taskId(args), ...payload(args) }),
 })
 
+function versionOf(args: Args, name: string): number | undefined {
+  const id = args[name]
+  if (id === undefined || id === null) return undefined
+  if (!Number.isSafeInteger(id) || (id as number) < 1) throw new BridgeError("BAD_ARGS", `${name} is not a version`)
+  return id as number
+}
+
+function version(args: Args): { version: number } {
+  const id = versionOf(args, "version")
+  if (id === undefined) throw new BridgeError("BAD_ARGS", "version is required")
+  return { version: id }
+}
+
 const named = (args: Args) => ({ name: text(args, "name", NAME_MAX) })
 
 export const docOps: OpTable = {
@@ -58,4 +71,17 @@ export const docOps: OpTable = {
   "doc.restore": op("doc.restore", "write", "take a document back out of the trash", (args) => ({
     trash: text(args, "trash", 4096),
   })),
+  "doc.history": op("doc.history", "read", "one document's versions, or every document with a history", (args) => ({
+    ...(args.name === undefined ? {} : named(args)),
+  })),
+  "doc.changes": op("doc.changes", "read", "what changed between two versions, by paragraph and as a patch", (args) => {
+    const from = args.from === null ? null : versionOf(args, "from")
+    const to = versionOf(args, "to")
+    return { ...named(args), ...(from === undefined ? {} : { from }), ...(to === undefined ? {} : { to }) }
+  }),
+  "doc.version": op("doc.version", "read", "the text of one version", (args) => ({ ...named(args), ...version(args) })),
+  "doc.restoreVersion": op("doc.restoreVersion", "write", "write an old version back as a new one", (args) => {
+    const base = optText(args, "base", 64)
+    return { ...named(args), ...version(args), ...(base ? { base } : {}) }
+  }),
 }

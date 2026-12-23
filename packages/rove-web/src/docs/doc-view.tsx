@@ -21,6 +21,7 @@ import { SectionPending } from "../ui/controls/stale.tsx"
 import { PLACEHOLDER_LINE } from "../ui/controls/text.ts"
 import { BROWSER, BROWSER_BAR, SIDE_EMPTY } from "../ui/shell/panel.ts"
 import { addToMessage, docMenu } from "./doc-actions.tsx"
+import { DocHistory } from "./doc-history.tsx"
 import { docSource } from "./doc-source.ts"
 import { docEditing, docScroll } from "./doc-views.ts"
 
@@ -72,6 +73,7 @@ export function DocView({
   const source = useMemo(() => docSource(model, latest.current, name), [model, task.id, name])
   const { doc, state } = useTextDoc(source, shown)
   const [editing, setEditing] = useState(() => docEditing.get(source.key) === true)
+  const [history, setHistory] = useState(false)
   const quote = useCallback(
     (passage: Passage) => {
       const text = passageQuote(source.path(), passage)
@@ -108,24 +110,24 @@ export function DocView({
       </div>
     )
   if (state.phase === "gone") return <p className={SIDE_EMPTY}>{t("docs.gone")}</p>
-  if (readOnly) return <p className={SIDE_EMPTY}>{t(readOnly === "too-large" ? "docs.tooLarge" : "docs.notText")}</p>
   return (
     <div className={BROWSER} data-doc={name}>
       <div className={`${BROWSER_BAR} px-2`}>
-        {!long && (
-          <Segmented
-            label={t("docs.mode")}
-            value={editing ? "edit" : "read"}
-            picks={[
-              { value: "read", label: t("docs.read") },
-              { value: "edit", label: t("docs.edit") },
-            ]}
-            onPick={(mode) => {
-              docEditing.set(source.key, mode === "edit")
-              setEditing(mode === "edit")
-            }}
-          />
-        )}
+        <Segmented
+          label={t("docs.mode")}
+          value={history ? "history" : !readOnly && (editing || long) ? "edit" : "read"}
+          picks={[
+            ...(long ? [] : [{ value: "read" as const, label: t("docs.read") }]),
+            ...(readOnly ? [] : [{ value: "edit" as const, label: t("docs.edit") }]),
+            { value: "history", label: t("docs.history") },
+          ]}
+          onPick={(mode) => {
+            setHistory(mode === "history")
+            if (mode === "history" || long || readOnly) return
+            docEditing.set(source.key, mode === "edit")
+            setEditing(mode === "edit")
+          }}
+        />
         <div className="flex min-w-0 flex-1">
           <SaveNote doc={doc} />
         </div>
@@ -141,7 +143,11 @@ export function DocView({
         )}
       </div>
       <ConflictBar doc={doc} />
-      {editing || long ? (
+      {history ? (
+        <DocHistory model={model} task={task} doc={doc} shown={shown} />
+      ) : readOnly ? (
+        <p className={SIDE_EMPTY}>{t(readOnly === "too-large" ? "docs.tooLarge" : "docs.notText")}</p>
+      ) : editing || long ? (
         <SourceEditor doc={doc} label={name} quoteKey={source.key} onQuote={quote} />
       ) : (
         <Rendered text={state.text} docKey={source.key} onQuote={quote} />

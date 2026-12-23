@@ -12,6 +12,7 @@ import {
   programStatusTurnOver,
   vendorsWithQuotaProbe,
 } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import { toolCallsNaming } from "@sma1lboy/rove-core/engine/history/tool-calls.ts"
 import { affectsActivityState, isEngineActivityKind } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
 import { hookReport } from "@sma1lboy/rove-core/engine/hooks/hook-report.ts"
 import { createEngineTurnDetector } from "@sma1lboy/rove-core/engine/hooks/turn-detector.ts"
@@ -274,6 +275,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
   sessionProtocol,
   resolveProtocolUpgrade: resolveProtocolUpgradeAndLearnPreset,
   readEngineTurns: async (vendor, transcriptPath) => (await protocolEntry(vendor).readTurns?.(transcriptPath)) ?? [],
+  toolCallsNaming,
   turnsUsd,
   checkLatestVersion: () => {
     const state = loadStateFile()

@@ -66,7 +66,7 @@ export function docProject(task: { repo: string; kind?: string; noProject?: bool
 }
 
 export class ProjectDocs {
-  private readonly root: string
+  readonly root: string
 
   constructor(homeDir = readRoveHomeDirEnv() ?? homedir()) {
     this.root = join(homeDir, ROVE_STATE_DIR_BASENAME, "docs")

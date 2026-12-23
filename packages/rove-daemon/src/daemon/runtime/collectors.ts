@@ -21,6 +21,7 @@ import { DEFAULT_AUTOMATION_TICK_MS, startAutomationRunner } from "../automation
 import type { AutomationsStore } from "../automations/automations-store.ts"
 import type { ChannelName } from "../contracts/channels.ts"
 import type { DaemonOrchestrator, UpdateInfo } from "../contracts/contracts.ts"
+import { startDocWatch } from "../docs/doc-watch.ts"
 import { logDaemonError, logDaemonInfo } from "../infra/crash-log.ts"
 import { DEFAULT_AUTO_FIX_TICK_MS, needsPrPoll, startAutoFixRunner } from "../pr/auto-fix-ci.ts"
 import { makePrRefreshReader } from "../pr/pr-refresh-setting.ts"
@@ -73,6 +74,7 @@ export interface DaemonCollectorOptions {
   readonly automationTickMs?: number
   readonly githubPollMs?: number
   readonly lowDiskTickMs?: number
+  readonly docsTickMs?: number
   readonly ownerOf?: PtyOwnerResolver
   readonly turns?: import("../activity/open-turns.ts").OpenTurns
   readonly onLiveEngine?: (taskId: string, tabId: string, vendor: string | null) => void
@@ -321,6 +323,12 @@ function startWatcherAndTelemetryCollectors(
       options.transcriptActivityTickMs ?? DEFAULT_TRANSCRIPT_ACTIVITY_TICK_MS,
       () => hasSubscribersFor("transcript.activity"),
     ),
+    activity && tabsOf
+      ? startDocWatch(
+          { homeDir: options.homeDir, orch, runtime, tabsOf, liveSessions: () => activity.liveSessions() },
+          options.docsTickMs,
+        )
+      : () => {},
     activity
       ? startContextUsageCollector(
           activity,
