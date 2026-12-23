@@ -20,7 +20,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `MISSING_FLAG` | Required flag omitted |
 | `BAD_FLAG` | Unknown, invalid, or unparseable flag |
 | `BAD_TAB` | Invalid `--tab` (or `send --tab new`) |
-| `BAD_DAEMON` | Daemon unreachable or failed to start |
+| `BAD_DAEMON` | Daemon unreachable or failed to start. A daemon that accepts connections but does not answer gets about 20 seconds first; the verb itself has not been sent, so it is safe to run again |
 | `DAEMON_VERSION_SKEW` | Daemon build lacks this verb |
 | `DAEMON_UNREACHABLE` | Daemon socket refused connection (safe to retry) |
 | `CLI_ONLY_VERB` | Streaming verb called over socket or bridge |
