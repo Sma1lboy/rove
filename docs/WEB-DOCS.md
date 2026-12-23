@@ -14,7 +14,7 @@ Select text in either view and press **Quote**. The file path, the line numbers 
 
 ## Let an agent edit it
 
-Agents find the documents with `rove api doc-list` and edit them as ordinary files. When one changes a document you have open, you see the new text without reloading.
+Agents find the documents with `rove api doc-list` and edit them as ordinary files. An engine started after the project has its first document may write to the folder without asking; restart one that was already running. When one changes a document you have open, you see the new text without reloading.
 
 If you have unsaved text at that moment, a bar asks what to do:
 
@@ -27,7 +27,7 @@ If you have unsaved text at that moment, a bar asks what to do:
 
 ## Where they are kept
 
-In `~/.rove/docs/<project>/`, outside your repository, on the machine the session runs on. Deleted documents stay in `.trash` in that folder. Two clones of one repository share the folder, because Rove recognises them by their remote.
+In `~/.rove/docs/<project>/`, outside your repository, on the machine the session runs on. Deleted documents stay in `.trash` in that folder. Two clones of one repository share the folder, because Rove recognises them by their remote. A repository that changes its remote keeps its documents, so another repository placed at the same path later finds them too.
 
 ## Limits
 
