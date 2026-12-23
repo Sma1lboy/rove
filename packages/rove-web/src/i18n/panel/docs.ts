@@ -72,6 +72,8 @@ export const en = {
     sharePreview: "What others will see",
     shareLink: "Link",
     shareRound: "Version {round}, published {time}",
+    shareLapses:
+      "If nobody opens it for a while, your page server may drop the page; share it again to bring the same link back.",
     shareCopy: "Copy link",
     shareDone: "Done",
     sharePublish: "Publish",
@@ -210,6 +212,7 @@ export const zh: typeof en = {
     sharePreview: "别人会看到的内容",
     shareLink: "链接",
     shareRound: "第 {round} 版，发布于 {time}",
+    shareLapses: "一段时间没人打开，你的页面服务器可能会让链接失效，再分享一次就能恢复。",
     shareCopy: "复制链接",
     shareDone: "完成",
     sharePublish: "发布",

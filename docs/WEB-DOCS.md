@@ -69,7 +69,8 @@ Text you typed just before is saved first, also before **Share…** and **Downlo
 - Publishing again, from any session or after a rename, updates the page behind the same link. If the document changed after you looked, nothing is published until you have seen the new text.
 - HTML in the document is shown as text and never runs. Pictures that exist only on your computer are left out, and Rove says how many.
 - Notes that readers leave on the page [go to your Inbox](SHARING.md#pages).
-- Rove cannot take a page down. Delete it on your page server.
+- A page server with the default settings drops a page that nobody opens for a day. Every visit starts the day again. To bring a dropped page back under the same link, open **Share…** and press **Update page**.
+- Rove cannot take a page down.
 
 ## Where they are kept
 

@@ -151,6 +151,15 @@ const together = (phone: boolean) => async (context: BrowserContext, A: string, 
   await shoot(page, `share-together-${on}`)
 }
 
+async function lapseShown(page: Page): Promise<boolean> {
+  const line = dialogOf(page).getByText("share it again to bring the same link back")
+  if ((await line.count()) === 0) return false
+  return line.evaluate((el) => {
+    const box = el.getBoundingClientRect()
+    return [box.top + 2, box.bottom - 2].every((y) => document.elementFromPoint(box.left + 4, y) === el)
+  })
+}
+
 async function sharing(context: BrowserContext, A: string): Promise<void> {
   const page = await visit(context, A)
   await choose(page, "Share…")
@@ -181,7 +190,13 @@ async function sharing(context: BrowserContext, A: string): Promise<void> {
   await shoot(out, "share-page-desktop")
   await out.close()
   await shoot(page, "share-published-desktop")
-  await page.keyboard.press("Escape")
+  check("after publishing it shows, without scrolling, that the page can lapse", await lapseShown(page))
+  await page.setViewportSize(PHONE.viewport)
+  await page.waitForTimeout(300)
+  await shoot(page, "share-published-phone")
+  check("phone: the same line shows without scrolling", await lapseShown(page))
+  await page.setViewportSize(WIDE.viewport)
+  await button(page, "Done").click()
 
   await writeFile(join(dir, "plan.md"), PLAN)
   await choose(page, "Share…")
