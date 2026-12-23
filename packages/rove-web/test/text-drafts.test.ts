@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { textDrafts } from "../src/editor/text-drafts.ts"
+import { textDrafts, windowDrafts } from "../src/editor/text-drafts.ts"
 import { storage } from "./fixtures/draft-storage.ts"
 
 const draft = (text: string) => ({ text, base: null, held: false })
@@ -78,4 +78,184 @@ test("after a crash the text is known before the file is opened, and follows a r
   next.move("k", "renamed")
   expect(next.has("k")).toBe(false)
   expect(next.take("renamed")?.text).toBe("mine")
+})
+
+function windows() {
+  const shared = storage()
+  const load = (session: ReturnType<typeof storage>) => windowDrafts(session, shared).drafts
+  const duplicate = (tab: ReturnType<typeof storage>) => {
+    const copy = storage()
+    for (let i = 0; i < tab.length; i++) copy.setItem(tab.key(i) as string, tab.getItem(tab.key(i) as string) as string)
+    return copy
+  }
+  const write = (page: ReturnType<typeof load>, text: string) => {
+    page.set("k", draft(text))
+    page.flush()
+  }
+  return { shared, tab: storage(), load, duplicate, write }
+}
+
+test("text stays this window's own over several reloads, opened or not, and a save removes every copy", () => {
+  const { shared, tab, write } = windows()
+  let page = windowDrafts(tab, shared)
+  const reload = () => {
+    page.drafts.flush()
+    page.claim(true)
+    page = windowDrafts(tab, shared)
+  }
+  write(page.drafts, "one")
+  reload()
+  reload()
+  expect(page.drafts.take("k")).toEqual(draft("one"))
+  page.drafts.flush()
+  expect(shared.length).toBe(1)
+  write(page.drafts, "two")
+  reload()
+  expect(page.drafts.take("k")).toEqual(draft("two"))
+  page.drafts.delete("k")
+  expect(shared.length).toBe(0)
+})
+
+test("a save in the duplicate leaves the text of a tab that no longer runs, unless it is the same text", () => {
+  for (const [typed, left] of [
+    ["copy", "tab"],
+    [undefined, undefined],
+  ] as const) {
+    const { tab, load, duplicate, write } = windows()
+    write(load(tab), "tab")
+    const second = load(duplicate(tab))
+    second.take("k")
+    if (typed) write(second, typed)
+    second.delete("k")
+    expect(second.take("k")?.held).toBe(left && true)
+    expect(load(tab).take("k")?.text).toBe(left as string)
+  }
+})
+
+test("duplicates never write over the tab they came from, even when it never runs again", () => {
+  const { tab, load, duplicate, write } = windows()
+  write(load(tab), "tab")
+  const one = duplicate(tab)
+  write(load(one), "one")
+  const two = duplicate(tab)
+  const second = load(two)
+  expect(second.take("k")).toEqual(draft("tab"))
+  write(second, "two")
+  expect(load(tab).take("k")).toEqual(draft("tab"))
+  expect(load(one).take("k")).toEqual(draft("one"))
+  expect(load(two).take("k")).toEqual(draft("two"))
+})
+
+test("what the first tab types after it was duplicated is not the duplicate's own", () => {
+  const { tab, load, duplicate, write } = windows()
+  const first = load(tab)
+  write(first, "before")
+  const copy = duplicate(tab)
+  const second = load(copy)
+  expect(second.take("k")).toEqual(draft("before"))
+  const now = Date.now
+  Date.now = () => now() + 1000
+  write(first, "after")
+  Date.now = now
+  second.flush()
+  expect(load(copy).take("k")).toEqual(draft("before"))
+  expect(load(duplicate(copy)).take("k")?.text).toBe("before")
+})
+
+test("text saved in one of the two does not come back in the other, and unsaved text stays", () => {
+  const { shared, tab, load, duplicate, write } = windows()
+  const first = load(tab)
+  write(first, "both")
+  const copy = duplicate(tab)
+  const unopened = load(copy)
+  first.delete("k")
+  expect(unopened.take("k")).toBeUndefined()
+  write(unopened, "copy")
+  write(first, "tab")
+  first.delete("k")
+  expect(load(copy).take("k")).toEqual(draft("copy"))
+  expect(shared.length).toBe(1)
+})
+
+test("a page brought back by the back button keeps apart from the one after it", () => {
+  const { shared, tab, load, write } = windows()
+  const a = windowDrafts(tab, shared)
+  write(a.drafts, "a")
+  const b = windowDrafts(tab, shared)
+  write(b.drafts, "b")
+  a.claim()
+  write(a.drafts, "a2")
+  b.claim()
+  expect(load(tab).take("k")?.text).toBe("b")
+})
+
+test("text dropped in a duplicate is never its own again, even when the page ends without leaving", () => {
+  const { tab, load, duplicate, write } = windows()
+  write(load(tab), "tab")
+  const copy = duplicate(tab)
+  const second = load(copy)
+  second.take("k")
+  write(second, "copy")
+  second.delete("k")
+  expect(load(copy).take("k")).toEqual({ ...draft("tab"), held: true })
+})
+
+test("reloads with an edit in between keep one copy, also when there is no room for two", () => {
+  const { shared, tab, write } = windows()
+  const small = {
+    ...shared,
+    get length() {
+      return shared.length
+    },
+    setItem: (key: string, value: string) => {
+      if (shared.length > 0 && shared.getItem(key) === null) throw new Error("full")
+      shared.setItem(key, value)
+    },
+  }
+  for (const room of [shared, small])
+    for (const text of ["one", "two", "three"]) {
+      const page = windowDrafts(tab, room)
+      write(page.drafts, text)
+      expect(page.drafts.unstored()).toBe(false)
+      page.claim(true)
+      expect(shared.length).toBe(1)
+      expect(windowDrafts(storage(), room).drafts.take("k")?.text).toBe(text)
+    }
+})
+
+test("a window named by the version before this one still knows its text", () => {
+  const { shared, tab, load, write } = windows()
+  tab.setItem("rove.web.textWindow", "a1b2")
+  write(textDrafts(shared, "a1b2"), "mine")
+  expect(load(tab).take("k")).toEqual(draft("mine"))
+})
+
+test("a rename replaces the unsaved text an earlier page left at the new path", () => {
+  const { shared, tab } = windows()
+  const first = windowDrafts(tab, shared)
+  first.drafts.set("to", draft("old"))
+  first.drafts.flush()
+  first.claim(true)
+  const { drafts } = windowDrafts(tab, shared)
+  drafts.set("from", draft("moved"))
+  drafts.move("from", "to")
+  drafts.delete("to")
+  expect(shared.length).toBe(0)
+})
+
+test("a text typed over is not this window's own again after another window saved the newer one", () => {
+  const { shared, tab, load, write } = windows()
+  write(load(tab), "old")
+  const page = load(tab)
+  page.take("k")
+  const now = Date.now
+  Date.now = () => now() + 1000
+  write(page, "new")
+  Date.now = now
+  page.leave("k")
+  const other = load(storage())
+  expect(other.take("k")?.text).toBe("new")
+  other.delete("k")
+  expect(page.take("k")).toEqual({ ...draft("old"), held: true })
+  expect(shared.length).toBe(1)
 })

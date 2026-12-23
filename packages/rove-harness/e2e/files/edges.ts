@@ -146,6 +146,36 @@ export const TOGETHER: readonly Scene[] = [
     check("the first tab's unsaved text survives a save in its duplicate", await a.shows("from-a"), await a.text())
     check("and does not overwrite it", (await utf8(path))?.includes("from-b") === true, await utf8(path))
   }],
+  ["a tab duplicated in the background", async ({ browser, at, check }, file) => {
+    const path = await file("background.txt", "one")
+    const context = await browser.newContext(WIDE)
+    const a = await openEditor(context, at, path)
+    const seen = (state: string) =>
+      a.page.evaluate((state) => {
+        Object.defineProperty(document, "visibilityState", { value: state, configurable: true })
+        document.dispatchEvent(new Event("visibilitychange", { bubbles: true }))
+      }, state)
+    await seen("hidden")
+    await Bun.sleep(1_000)
+    const [popup] = await Promise.all([context.waitForEvent("page"), a.page.evaluate(() => void window.open(location.href))])
+    await popup.waitForLoadState()
+    await seen("visible")
+    const b = await openEditor(context, at, path, popup)
+    await b.reload()
+    await a.cut(true)
+    await b.cut(true)
+    await b.type(" from-b")
+    await Bun.sleep(1_500)
+    await a.type(" from-a")
+    await Bun.sleep(1_500)
+    await b.cut(false)
+    await b.reload()
+    check("a duplicate of a background tab keeps its own unsaved text", await b.shows("from-b"), await b.text())
+    check("and does not take the first tab's", !(await b.text()).includes("from-a"), await b.text())
+    await a.cut(false)
+    await a.reload()
+    check("the background tab keeps its own as well", await a.shows("from-a"), await a.text())
+  }],
   ["desktop and phone", async ({ browser, at, check }, file) => {
     const path = await file("devices.txt", "one")
     const desk = await openEditor(await browser.newContext(WIDE), at, path)
