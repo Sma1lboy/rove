@@ -80,6 +80,24 @@ test("after a crash the text is known before the file is opened, and follows a r
   expect(next.take("renamed")?.text).toBe("mine")
 })
 
+function limited(shared: ReturnType<typeof storage>) {
+  let room = Number.POSITIVE_INFINITY
+  const full = {
+    ...shared,
+    get length() {
+      return shared.length
+    },
+    setItem: (key: string, value: string) => {
+      if (shared.length >= room && shared.getItem(key) === null) throw new Error("full")
+      shared.setItem(key, value)
+    },
+  }
+  const fill = () => {
+    room = shared.length
+  }
+  return { full, fill }
+}
+
 function windows() {
   const shared = storage()
   const load = (session: ReturnType<typeof storage>) => windowDrafts(session, shared).drafts
@@ -116,20 +134,83 @@ test("text stays this window's own over several reloads, opened or not, and a sa
   expect(shared.length).toBe(0)
 })
 
-test("a save in the duplicate leaves the text of a tab that no longer runs, unless it is the same text", () => {
-  for (const [typed, left] of [
-    ["copy", "tab"],
-    [undefined, undefined],
-  ] as const) {
+test("a save in the duplicate leaves the text for the tab it came from, and offers it to nobody else", () => {
+  for (const typed of ["copy", undefined]) {
     const { tab, load, duplicate, write } = windows()
     write(load(tab), "tab")
-    const second = load(duplicate(tab))
+    const session = duplicate(tab)
+    const second = load(session)
     second.take("k")
     if (typed) write(second, typed)
     second.delete("k")
-    expect(second.take("k")?.held).toBe(left && true)
-    expect(load(tab).take("k")?.text).toBe(left as string)
+    expect(second.take("k")).toBeUndefined()
+    expect(load(session).take("k")).toBeUndefined()
+    expect(load(storage()).take("k")).toBeUndefined()
+    expect(load(tab).take("k")).toEqual({ ...draft("tab"), held: true })
   }
+})
+
+test("a page the system ended twice asks about nothing after a save, and its old copies go within days", () => {
+  const { shared, tab, load, write } = windows()
+  for (const text of ["one", "two", "three"]) {
+    const page = load(tab)
+    page.take("k")
+    write(page, text)
+  }
+  const last = load(tab)
+  expect(last.take("k")).toEqual(draft("three"))
+  last.delete("k")
+  expect(load(tab).take("k")).toBeUndefined()
+  expect(load(storage()).take("k")).toBeUndefined()
+  const now = Date.now
+  Date.now = () => now() + 8 * 24 * 60 * 60 * 1000
+  load(storage())
+  Date.now = now
+  expect(shared.length).toBe(0)
+})
+
+test("what a tab types after its older text was handled is offered, and no cleaning takes it", () => {
+  const { shared, tab, load, duplicate, write } = windows()
+  const first = load(tab)
+  write(first, "old")
+  const second = load(duplicate(tab))
+  second.take("k")
+  second.delete("k")
+  const now = Date.now
+  Date.now = () => now() + 1000
+  write(first, "newer")
+  const newer = { ...draft("newer"), held: true }
+  expect(load(storage()).take("k")).toEqual(newer)
+  Date.now = () => now() + 8 * 24 * 60 * 60 * 1000
+  expect(load(storage()).take("k")).toEqual(newer)
+  Date.now = now
+  const { full, fill } = limited(shared)
+  fill()
+  const other = windowDrafts(storage(), full).drafts
+  other.set("other", draft("no room"))
+  other.flush()
+  expect(other.unstored()).toBe(true)
+  expect(load(storage()).take("k")).toEqual(newer)
+})
+
+test("a full storage gives up handled texts only", () => {
+  const { shared, tab, load, duplicate, write } = windows()
+  const first = load(tab)
+  write(first, "handled")
+  const second = load(duplicate(tab))
+  second.take("k")
+  second.delete("k")
+  second.set("open", draft("not handled"))
+  second.flush()
+  const { full, fill } = limited(shared)
+  fill()
+  const other = windowDrafts(storage(), full).drafts
+  other.set("other", draft("new"))
+  other.flush()
+  expect(other.unstored()).toBe(false)
+  expect(load(tab).take("k")).toBeUndefined()
+  expect(load(storage()).take("open")?.text).toBe("not handled")
+  expect(load(storage()).take("other")?.text).toBe("new")
 })
 
 test("duplicates never write over the tab they came from, even when it never runs again", () => {
@@ -197,7 +278,7 @@ test("text dropped in a duplicate is never its own again, even when the page end
   second.take("k")
   write(second, "copy")
   second.delete("k")
-  expect(load(copy).take("k")).toEqual({ ...draft("tab"), held: true })
+  expect(load(copy).take("k")).toBeUndefined()
 })
 
 test("reloads with an edit in between keep one copy, also when there is no room for two", () => {
@@ -244,7 +325,7 @@ test("a rename replaces the unsaved text an earlier page left at the new path", 
 })
 
 test("a text typed over is not this window's own again after another window saved the newer one", () => {
-  const { shared, tab, load, write } = windows()
+  const { tab, load, write } = windows()
   write(load(tab), "old")
   const page = load(tab)
   page.take("k")
@@ -256,6 +337,56 @@ test("a text typed over is not this window's own again after another window save
   const other = load(storage())
   expect(other.take("k")?.text).toBe("new")
   other.delete("k")
-  expect(page.take("k")).toEqual({ ...draft("old"), held: true })
-  expect(shared.length).toBe(1)
+  expect(page.take("k")).toEqual({ ...draft("new"), held: true })
+})
+
+test("a text another window took over stays with its own window, held, until days later", () => {
+  const { shared, tab, load, write } = windows()
+  const page = load(tab)
+  write(page, "typed")
+  page.leave("k")
+  const other = load(storage())
+  other.take("k")
+  write(other, "over it")
+  other.delete("k")
+  expect(page.take("k")).toEqual({ ...draft("typed"), held: true })
+  const now = Date.now
+  Date.now = () => now() + 8 * 24 * 60 * 60 * 1000
+  expect(load(tab).take("k")?.text).toBe("typed")
+  load(storage())
+  Date.now = now
+  expect(shared.length).toBe(0)
+})
+
+test("a full storage swaps a page's own text before it gives up a handled one", () => {
+  const { shared, tab, load, duplicate, write } = windows()
+  write(load(tab), "tab")
+  const second = load(duplicate(tab))
+  second.take("k")
+  second.delete("k")
+  const { full, fill } = limited(shared)
+  const session = storage()
+  const first = windowDrafts(session, full)
+  first.drafts.set("big", draft("one"))
+  first.drafts.flush()
+  first.claim(true)
+  fill()
+  const next = windowDrafts(session, full).drafts
+  next.set("big", draft("two"))
+  next.flush()
+  expect(next.unstored()).toBe(false)
+  expect(load(tab).take("k")?.text).toBe("tab")
+  next.set("more", draft("three"))
+  next.flush()
+  expect(next.unstored()).toBe(false)
+  expect(next.take("big")?.text).toBe("two")
+})
+
+test("a renamed text is stored at once", () => {
+  const { tab, load, write } = windows()
+  const page = load(tab)
+  write(page, "typed")
+  page.move("k", "renamed")
+  expect(load(tab).take("renamed")).toEqual(draft("typed"))
+  expect(load(tab).take("k")).toBeUndefined()
 })

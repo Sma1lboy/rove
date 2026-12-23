@@ -176,6 +176,41 @@ export const TOGETHER: readonly Scene[] = [
     await a.reload()
     check("the background tab keeps its own as well", await a.shows("from-a"), await a.text())
   }],
+  ["the phone ends the page in the background", async ({ browser, at, check }, file) => {
+    const path = await file("ended.txt", "one")
+    const context = await browser.newContext(PHONE)
+    await context.addInitScript(() => {
+      for (const kind of ["beforeunload", "pagehide", "visibilitychange"])
+        window.addEventListener(kind, (e) => document.documentElement.dataset.ended && e.stopImmediatePropagation(), true)
+    })
+    const a = await openEditor(context, at, path)
+    await a.type(" first")
+    await writeFile(path, "theirs")
+    check("text not saved yet is asked about", await a.conflict())
+    for (const word of [" second", " third"]) {
+      await a.page.evaluate(() => {
+        Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true })
+        document.dispatchEvent(new Event("visibilitychange", { bubbles: true }))
+        document.documentElement.dataset.ended = "1"
+      })
+      await a.reload()
+      check(`the text is back after the page was ended, before${word}`, await a.shows("first"), await a.text())
+      await a.type(word)
+      await Bun.sleep(1_500)
+    }
+    await a.act("Overwrite")
+    check("the text is saved", await holds(path, "one first second third"), await utf8(path))
+    let asked = 0
+    for (let i = 0; i < 4; i++) {
+      await a.reload()
+      if (!(await a.conflict(3_000))) break
+      asked++
+      console.log(`  asked again about: ${await a.text()}`)
+      await a.act("Reload from disk")
+      await Bun.sleep(1_500)
+    }
+    check("opening the file again asks about nothing", asked === 0, asked)
+  }],
   ["desktop and phone", async ({ browser, at, check }, file) => {
     const path = await file("devices.txt", "one")
     const desk = await openEditor(await browser.newContext(WIDE), at, path)
