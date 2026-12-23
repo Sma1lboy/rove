@@ -322,12 +322,8 @@ export const MEANWHILE: readonly Scene[] = [
     await chmod(path, 0o444)
     const { page, type } = await openEditor(await browser.newContext(WIDE), at, path)
     await type(" mine")
-    const asks = page.locator("[data-text-locked]").filter({ visible: true })
-    check("a read-only file asks before it is written", await until(() => asks.isVisible(), 5_000))
-    check("and is not written until then", (await utf8(path)) === "one", await utf8(path))
-    if (!(await asks.isVisible())) return
-    await asks.getByRole("button").click()
-    check("saving anyway writes it", await holds(path, "one mine"), await utf8(path))
+    check("a read-only file is saved without asking", await holds(path, "one mine"), await utf8(path))
+    check("a notice says it was read-only", await until(() => page.locator("[data-pill-toast]", { hasText: "read-only" }).first().isVisible(), 5_000))
     check("and it stays read-only", ((await stat(path)).mode & 0o777) === 0o444, (await stat(path)).mode & 0o777)
   }],
 ]

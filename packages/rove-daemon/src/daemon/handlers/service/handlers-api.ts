@@ -74,6 +74,7 @@ export const API_HANDLERS: readonly DaemonRequestHandler[] = [
             from: optionalString(payload, "from"),
             cursorImages: optionalBoolean(payload, "cursorImages"),
             once: optionalString(payload, "once"),
+            ...(ctx.gone ? { signal: ctx.gone } : {}),
           })
         } finally {
           invoking--

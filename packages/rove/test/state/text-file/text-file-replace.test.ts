@@ -213,7 +213,7 @@ describe("what a save leaves alone", () => {
     for (const bytes of [Buffer.from([1, 0, 2]), Buffer.from([0x63, 0xe9]), Buffer.alloc(20, "a")]) {
       fs.writeFileSync(file, bytes)
       const rev = readTextAt(file, 10)?.rev ?? null
-      expect(codeOf(() => writeTextAt(file, "mine", rev, { force: true, maxBytes: 10 }))).toBe("FILE_NOT_TEXT")
+      expect(codeOf(() => writeTextAt(file, "mine", rev, { maxBytes: 10 }))).toBe("FILE_NOT_TEXT")
       expect(fs.readFileSync(file).equals(bytes)).toBe(true)
     }
   })

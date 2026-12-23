@@ -1,4 +1,4 @@
-import { TEXT_FILE_MAX_BYTES } from "@sma1lboy/rove-daemon/text-file.ts"
+import { TEXT_FILE_MAX_BYTES, type TextWrite } from "@sma1lboy/rove-daemon/text-file.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import { flag, optText, taskId, text } from "../args.ts"
 import type { Args, OpTable } from "../types.ts"
@@ -32,11 +32,14 @@ export const textOps: OpTable = {
     kind: "write",
     destructive: false,
     wraps: "rove api worktree-write: saves when the file on disk still has the base version",
-    run: (args, { api }) =>
-      api.verb("worktree-write", [
-        ...asked(args, "base"),
-        flag("text", textBody(args)),
-        ...(args.force === true ? [flag("force", "true")] : []),
-      ]),
+    async run(args, { api }) {
+      const argv = [...asked(args, "base"), flag("text", textBody(args))]
+      try {
+        return await api.verb("worktree-write", argv)
+      } catch (err) {
+        if (!(err instanceof BridgeError) || err.code !== "FILE_READ_ONLY") throw err
+        return { ...(await api.verb<TextWrite>("worktree-write", [...argv, "--force"])), locked: true }
+      }
+    },
   },
 }

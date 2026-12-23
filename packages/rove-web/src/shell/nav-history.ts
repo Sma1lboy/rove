@@ -1,4 +1,6 @@
+import type { TaskRow } from "rove-bridge/protocol"
 import { openGroup } from "../bots/bot-groups.ts"
+import { isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import { leaveField } from "../keys/esc-interrupt.ts"
 import { workspaceText } from "../keys/keymap-text.ts"
@@ -104,9 +106,18 @@ export function fromTab(): "inbox" | "more" | null {
   return here?.kind === "page" && TAB_PAGES.includes(here.id) ? null : prev.id
 }
 
+function botBehindFiles(): TaskRow | undefined {
+  const place = tracked && currentPlace(tracked)
+  if (!tracked || place?.kind !== "task" || botGroupFocus.get() || narrowView.get() !== "files") return undefined
+  const row = rowOf(tracked, place.taskId)
+  return isBot(row) ? row : undefined
+}
+
 export function narrowBack(): void {
   if (tracked && returnFromLink(tracked)) return
-  if (tracked && fromTab()) go(tracked, -1)
+  const bot = botBehindFiles()
+  if (tracked && bot) narrowTo(bot.id, "terminal")
+  else if (tracked && fromTab()) go(tracked, -1)
   else backToTasks()
 }
 
@@ -117,6 +128,8 @@ export function backLabel(): string {
     const title = tracked && rowOf(tracked, origin.taskId)?.title
     if (title) return title
   }
+  const bot = botBehindFiles()
+  if (bot) return bot.label
   const tab = fromTab()
   return tab ? t(`rail.tabs.${tab}`) : workspaceText("narrowBack")
 }

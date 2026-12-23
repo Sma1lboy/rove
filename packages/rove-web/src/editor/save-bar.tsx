@@ -12,7 +12,7 @@ export function SaveNote({ doc }: { doc: TextDoc }) {
   useLocale()
   const s = useStore(doc.state)
   const unstored = useStore(doc.unstored).has(doc.slot) && unsaved(s)
-  if (s.phase !== "ready" || ((s.conflict || s.locked) && !s.error && !unstored)) return null
+  if (s.phase !== "ready" || (s.conflict && !s.error && !unstored)) return null
   const text = unstored
     ? t("editor.unstored")
     : s.error
@@ -31,19 +31,7 @@ export function SaveNote({ doc }: { doc: TextDoc }) {
 
 export function ConflictBar({ doc }: { doc: TextDoc }) {
   useLocale()
-  const state = useStore(doc.state)
-  const { conflict, text, saving, locked } = state
-  if (!conflict && locked && unsaved(state))
-    return (
-      <Arrive fresh plain leave={() => true}>
-        <div className={PANEL_BANNER} role="alert" data-text-locked="">
-          <span>{t("editor.locked")}</span>
-          <Button size="sm" disabled={saving} onClick={() => void doc.saveAnyway()}>
-            {t("editor.saveAnyway")}
-          </Button>
-        </div>
-      </Arrive>
-    )
+  const { conflict, text, saving } = useStore(doc.state)
   if (!conflict) return null
   const { disk } = conflict
   const reload = () => {

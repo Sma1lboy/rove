@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { HistoryFiles } from "@sma1lboy/rove-daemon/daemon/docs/history-index.ts"
 import { ProjectDocs, docProject } from "@sma1lboy/rove-daemon/daemon/docs/project-docs.ts"
 import { readTextAt, readTextFile, writeTextAt, writeTextFile } from "@sma1lboy/rove-daemon/text-file.ts"
-import { afterEach, beforeEach, describe, expect, test } from "vitest"
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 
 let root: string
 beforeEach(() => {
@@ -53,18 +53,28 @@ describe("writeTextFile", () => {
     expect(statSync(join(root, "run.sh")).mode & 0o777).toBe(0o755)
   })
 
-  test("replaces a read-only file only when told to, and leaves it read-only", () => {
+  test("saves a read-only file, says so, and leaves it read-only", () => {
     const path = join(root, "locked.md")
     writeFileSync(path, "x")
     chmodSync(path, 0o444)
-    const base = revOf("locked.md")
-    expect(codeOf(() => writeTextFile(root, "locked.md", "y", base))).toBe("FILE_READ_ONLY")
-    expect(codeOf(() => writeTextAt(path, "y", base))).toBe("FILE_READ_ONLY")
-    expect(readFileSync(path, "utf8")).toBe("x")
-    expect(writeTextFile(root, "locked.md", "y", "stale", { force: true })).toMatchObject({ conflict: { text: "x" } })
-    writeTextFile(root, "locked.md", "y", base, { force: true })
-    expect(readFileSync(path, "utf8")).toBe("y")
+    expect(writeTextFile(root, "locked.md", "y", "stale")).toMatchObject({ conflict: { text: "x" } })
+    expect(writeTextFile(root, "locked.md", "y", revOf("locked.md"))).toMatchObject({ locked: true })
+    expect(writeTextAt(path, "z", revOf("locked.md"))).toMatchObject({ locked: true })
+    expect(readFileSync(path, "utf8")).toBe("z")
     expect(statSync(path).mode & 0o777).toBe(0o444)
+  })
+
+  test("a file of another account that only it may write is refused and left alone", () => {
+    writeFileSync(join(root, "theirs.md"), "x")
+    chmodSync(join(root, "theirs.md"), 0o444)
+    const uid = process.getuid?.() ?? 0
+    const other = vi.spyOn(process as { getuid: () => number }, "getuid").mockReturnValue(uid + 1)
+    try {
+      expect(codeOf(() => writeTextFile(root, "theirs.md", "y", revOf("theirs.md")))).toBe("NOT_ALLOWED")
+    } finally {
+      other.mockRestore()
+    }
+    expect(readFileSync(join(root, "theirs.md"), "utf8")).toBe("x")
   })
 
   test("never leaves its folder or touches .git", () => {

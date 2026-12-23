@@ -75,7 +75,6 @@ export const docOps: OpTable = {
       ...named(args),
       text: textBody(args),
       ...(base ? { base } : {}),
-      ...(args.force === true ? { force: true } : {}),
     }
   }),
   "doc.create": op("doc.create", "write", "add a document, never over an existing one", (args) => ({

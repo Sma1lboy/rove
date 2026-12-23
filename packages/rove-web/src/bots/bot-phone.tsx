@@ -8,6 +8,9 @@ import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "../bot-avatar.tsx"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
+import { narrowView } from "../panels/panel-layout.ts"
+import { ICONS } from "../panels/panel-tabs.tsx"
+import { showNarrowView } from "../rail/rail-chrome.tsx"
 import { useStore } from "../store.ts"
 import { dialog } from "../ui.ts"
 import {
@@ -62,9 +65,16 @@ export function PhoneBotHead({ model, task }: { model: AppModel; task: TaskRow }
 }
 
 export function PhoneBotButton({ model, task }: { model: AppModel; task: TaskRow }) {
+  const { tabId } = useStore(model.selection)
+  const view = useStore(narrowView)
   return (
     <>
       <NextBotReply model={model} />
+      {view !== "files" && (
+        <GlassButton kind="bot-files" label={t("panel.files")} onClick={() => showNarrowView(task.id, tabId, "files")}>
+          <Icon name={ICONS.files} size="lg" />
+        </GlassButton>
+      )}
       {canGroup(task) && (
         <GlassButton kind="bot-group" label={t("bots.addToGroup")} onClick={() => inviteBot(model, task)}>
           <Icon name="users-plus" size="lg" />

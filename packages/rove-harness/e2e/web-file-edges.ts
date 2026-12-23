@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { type Browser, type BrowserContext, chromium } from "@playwright/test"
+import { type Browser, type BrowserContext, chromium, webkit } from "@playwright/test"
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
 import { type Edge, WIDE, holds, openEditor, until, utf8 } from "./files/edge-page.ts"
 import { LEAVING, MEANWHILE, SHAPES, type Scene, TOGETHER } from "./files/edges.ts"
@@ -83,7 +83,7 @@ try {
   const task = idOf("Dark mode for settings page")
   const dir = await worktree(home, task)
   bridge = await startBridge(home)
-  browser = await chromium.launch()
+  browser = await (process.env.ROVE_WALK_BROWSER === "webkit" ? webkit : chromium).launch()
   const edge: Edge = { browser, at: { url: bridge.url, task, other: idOf("Fix login redirect loop") }, dir, check }
   const wanted = (scenes: readonly Scene[]) => scenes.filter(([name]) => !only || name.includes(only))
   const queue = wanted([...LEAVING, ...TOGETHER, ...MEANWHILE, ...SHAPES])

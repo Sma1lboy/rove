@@ -1,6 +1,6 @@
 # Find, open and edit files
 
-Open **Files** in the side panel of a session. The box at the top searches the text of its files, and the button beside it opens a file by name. On a phone, both are in the **Files** view.
+Open **Files** in the side panel of a session. The box at the top searches the text of its files, and the button beside it opens a file by name. On a phone, both are in the **Files** view; in a bot's chat, the folder button at the top opens it.
 
 ## Open a file by name
 
@@ -9,9 +9,11 @@ Press `ctrl+a` `g` (**PROPOSED**; `cmd+p` in Rove Desktop on macOS) or the butto
 | Type | What happens |
 |---|---|
 | nothing | Files you opened last, then files the session changed |
-| `retry` or `chrg retry` | Files whose name or path matches; letters may be skipped, and a match in the name comes first |
+| `retry` or `chrg retry` | Files whose name or path matches; letters may be skipped, and a match in the name comes first. Files that Git ignores, such as `.env`, come after the others |
 | `src/db.ts:42` | Opens the file at line 42 |
 | `~/`, `/` or `../` | Lists that folder; `enter` or `tab` goes into a folder |
+
+Ignored files inside `node_modules`, tool caches such as `.next` or `.cache`, and other worktrees are left out, and at most 50,000 ignored files are looked at.
 
 A file outside the session opens the same way, if your account on that computer can read it.
 
@@ -34,7 +36,7 @@ Type in the box, or press `ctrl+a` `shift+f` (**PROPOSED**; `cmd+shift+f` in Rov
 
 A search lists at most 2,000 matching lines, 100 per file, and ends after 30 seconds. Two searches run at once; a third waits.
 
-For a session on another computer, the search runs there and its results arrive together at the end. **Stop** drops them, but the search over there runs on until it finishes or its 30 seconds are up.
+For a session on another computer, the search runs there and its results arrive together at the end. **Stop** ends the search over there and drops them; a computer with an older Rove searches on until it finishes or its 30 seconds are up.
 
 ## Edit a file
 
@@ -45,7 +47,7 @@ Open a text file and press **Edit** (on a phone, **More** > **Edit**). Code is c
 - If you close the file before its text could be saved (no connection, or the file changed on disk), a notice says so. Open the file for editing again in the same browser to get the text back.
 - When an agent changes the file while you have unsaved text, nothing is overwritten: a bar offers **Compare**, **Reload from disk**, **Overwrite** and **Keep my edits**, as for [project docs](WEB-DOCS.md#let-an-agent-edit-it).
 - If another program saves twice in the same instant as you, the second text stays in the file and the first goes to a copy next to it, such as `notes.rove-1a2b3c4d.md`. The bar names it.
-- A read-only file is not saved until you press **Save anyway**, and it stays read-only.
+- A read-only file of yours is saved like any other and stays read-only; a notice says so once. If your account may not write a file, the reason is shown and your text stays.
 - A save replaces the file, so another hard link to it keeps the old text, and extended attributes (Finder tags on macOS) are lost. A program that holds the file open and goes on writing, such as a log, writes to the old copy.
 - A file outside the session can be edited too, if your account on that computer may write it.
 - Over the relay, only common languages are coloured, to keep the page small to download. Other files are edited as plain text.

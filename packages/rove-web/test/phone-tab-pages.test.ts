@@ -1,5 +1,6 @@
 import { afterAll, expect, test } from "bun:test"
 import type { AppModel } from "../src/model.ts"
+import { narrowView } from "../src/panels/panel-layout.ts"
 import { narrowPane } from "../src/shell/layout.ts"
 import { type NavPlace, backLabel, emptyNav, narrowBack, navState, trackNav } from "../src/shell/nav-history.ts"
 import { createStore } from "../src/store.ts"
@@ -7,7 +8,7 @@ import { page } from "../src/ui.ts"
 
 const model = {
   selection: createStore({ taskId: "t1", tabId: null }),
-  tasks: createStore({ tasks: [{ id: "t1" }] }),
+  tasks: createStore({ tasks: [{ id: "t1" }, { id: "b1", label: "Scout", connector: "bot" }] }),
   select: () => {},
 } as unknown as AppModel
 const stop = trackNav(model)
@@ -50,4 +51,17 @@ test("the back button is named for where it goes", () => {
   expect(backLabel()).toBe("More")
   at({ kind: "page", id: "bots" }, task)
   expect(backLabel()).toBe("Sessions")
+})
+
+test("back from a bot's Files view returns to its chat, and from the chat to the list", () => {
+  at({ kind: "task", taskId: "b1", tabId: null })
+  model.selection.set({ taskId: "b1", tabId: null })
+  narrowView.set("files")
+  page.set(null)
+  expect(backLabel()).toBe("Scout")
+  narrowBack()
+  expect(narrowView.get()).toBe("terminal")
+  expect(narrowPane.get()).toBe("workspace")
+  narrowBack()
+  expect(narrowPane.get()).toBe("sidebar")
 })

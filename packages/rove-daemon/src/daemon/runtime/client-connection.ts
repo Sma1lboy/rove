@@ -13,6 +13,7 @@ export interface DaemonClientConnection {
 export type ClientState = DaemonClientConnection & {
   socket: Socket
   writer: ClientWriter
+  gone: AbortController
   subscribed: boolean
   taskDelta?: boolean
   taskPrompts?: boolean

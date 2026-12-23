@@ -67,16 +67,23 @@ export function useFoundFiles(client: BridgeClient, taskId: string, raw: string,
   useEffect(() => {
     if (typed !== null) return
     let live = true
-    const find = () => {
+    const find = (ignored = false) => {
       const refresh = !asked.current
       asked.current = true
       client
-        .request<{ hits: FileHit[] }>("files.find", { taskId, query: text, recent: recentFiles(taskId), refresh })
+        .request<{ hits: FileHit[]; more?: true }>("files.find", {
+          taskId,
+          query: text,
+          recent: recentFiles(taskId),
+          refresh,
+          ...(ignored ? { ignored } : {}),
+        })
         .then(
           (reply) => {
             if (!live) return
             setHits({ text, rows: reply.hits.map((hit) => ({ ...hit, open: hit.path })) })
             setFailed(null)
+            if (reply.more && !ignored) find(true)
           },
           (err) => live && setFailed({ text, error: requestErrorText(err) }),
         )

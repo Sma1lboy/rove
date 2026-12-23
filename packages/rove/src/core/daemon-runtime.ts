@@ -202,6 +202,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
                   ...(insideWorktree ? { insideWorktree } : {}),
                 },
                 once: route?.once,
+                signal: route?.signal,
               },
             )
           if (!route?.cursorImages) return run()

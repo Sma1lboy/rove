@@ -25,8 +25,13 @@ function phoneViews(): Record<string, NarrowView> {
   }
 }
 
+interface Shown {
+  readonly taskId: string | null
+  readonly tabId: string | null
+}
+
 export const reopened = createStore(false)
-let onScreen: { readonly taskId: string | null; readonly tabId: string | null } | null = null
+let onScreen: Shown | null = null
 
 export function openNarrowView(taskId: string | null, tabId: string | null): void {
   onScreen = { taskId, tabId }
@@ -47,6 +52,16 @@ export function pickNarrowView(taskId: string, tabId: string | null, view: Narro
   const { [key]: _old, ...rest } = phoneViews()
   const kept = Object.entries({ ...rest, [key]: view }).slice(-PHONE_VIEW_KEPT)
   storage()?.setItem(PHONE_VIEW_KEY, JSON.stringify(Object.fromEntries(kept)))
+}
+
+export function followNarrowView(last: Shown, next: Shown): void {
+  if (next.taskId === last.taskId && next.tabId === last.tabId) return
+  const view = narrowView.get()
+  const tabArrived = next.taskId === last.taskId && !last.tabId
+  if (next.taskId && tabArrived && view !== "terminal") {
+    onScreen = next
+    narrowTo(next.taskId, view)
+  } else openNarrowView(next.taskId, next.tabId)
 }
 
 export const PANEL_MIN_PX = 280

@@ -55,19 +55,43 @@ export async function listFiles(worktreePath: string, signal?: AbortSignal): Pro
 
 const FOLDER_WALK_CAP = 50_000
 const FOLDER_WALK_SKIP = new Set([".git", "node_modules"])
+const IGNORED_SKIP = new Set([
+  ...FOLDER_WALK_SKIP,
+  ...[".jj", ".next", ".nuxt", ".cache", ".vscode", ".idea", ".yarn", ".pnpm-store", ".terraform", ".docker"],
+  ...[".husky", ".npm", ".npm-global", ".gvfs"],
+])
 
-async function listFolderFiles(root: string, signal?: AbortSignal): Promise<string[]> {
+export async function listIgnoredFiles(worktreePath: string, signal?: AbortSignal): Promise<string[]> {
+  if (execHostForWorktreePath(worktreePath).isRemote) return []
+  const args = ["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory"]
+  const out = await runGit(args, worktreePath, signal).catch((err) => {
+    if (err instanceof Error && err.message.includes("not a git repository")) return ""
+    throw err
+  })
+  const kept = out.split("\0").filter((path) => path && !path.split("/").some((name) => IGNORED_SKIP.has(name)))
+  const dirs = kept.filter((path) => path.endsWith("/")).map((path) => path.slice(0, -1))
+  const files = kept.filter((path) => !path.endsWith("/"))
+  const inside = await listFolderFiles(worktreePath, signal, dirs, IGNORED_SKIP)
+  return [...new Set([...files, ...inside])].slice(0, FOLDER_WALK_CAP)
+}
+
+async function listFolderFiles(
+  root: string,
+  signal?: AbortSignal,
+  dirs: string[] = [""],
+  skip: ReadonlySet<string> = FOLDER_WALK_SKIP,
+): Promise<string[]> {
   const files: string[] = []
-  const dirs = [""]
   let seen = 0
   for (let i = 0; i < dirs.length && seen < FOLDER_WALK_CAP && !signal?.aborted; i++) {
     const rel = dirs[i] as string
     const entries = await readdir(rel ? join(root, rel) : root, { withFileTypes: true }).catch(() => [])
+    if (skip === IGNORED_SKIP && entries.some((entry) => entry.name === ".git" && entry.isFile())) continue
     for (const entry of entries) {
       seen++
       const path = rel ? `${rel}/${entry.name}` : entry.name
       if (entry.isDirectory()) {
-        if (!FOLDER_WALK_SKIP.has(entry.name)) dirs.push(path)
+        if (!skip.has(entry.name)) dirs.push(path)
       } else files.push(path)
     }
   }

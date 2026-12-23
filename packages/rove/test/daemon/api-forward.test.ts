@@ -1,16 +1,17 @@
-import { spawn } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { execFileSync, spawn } from "node:child_process"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { sendFileToMachine } from "@sma1lboy/rove-client/machines/send-file.ts"
+import { forwardVerb, requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
 import { addMachine, listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
 import { localDaemonSocketPath } from "@sma1lboy/rove-core/machines/ssh-args.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import type { DaemonServer } from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
 import { startDaemonServer } from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { daemonRuntime } from "../../src/core/daemon-runtime.ts"
-import { type DaemonHarness, bootDaemonHarness, fakeOrchestrator } from "./harness.ts"
+import { type DaemonHarness, bootDaemonHarness, fakeOrchestrator, waitFor } from "./harness.ts"
 
 const CLI = resolve(__dirname, "../../src/cli/rove.ts")
 
@@ -40,7 +41,7 @@ describe("api.invoke across machines", () => {
     await hub.close()
   })
 
-  async function bootHubAndMachine(runtime = daemonRuntime): Promise<void> {
+  async function bootHubAndMachine(runtime = daemonRuntime, task = REMOTE_TASK): Promise<void> {
     hub = await bootDaemonHarness()
     addMachine("narwhal", { host: "narwhal", auth: { kind: "key" } })
     const socketPath = localDaemonSocketPath("narwhal", hub.dir)
@@ -50,8 +51,8 @@ describe("api.invoke across machines", () => {
     machine = await startDaemonServer(
       () =>
         fakeOrchestrator({
-          listTasks: () => [REMOTE_TASK],
-          getTask: (id: string) => (id === REMOTE_TASK.id ? REMOTE_TASK : undefined),
+          listTasks: () => [task],
+          getTask: (id: string) => (id === task.id ? task : undefined),
         }),
       {
         runtime,
@@ -88,6 +89,43 @@ describe("api.invoke across machines", () => {
     const res = await hub.client().request("api.invoke", { verb: "get-task", params: { "task-id": REMOTE_TASK.id } })
     expect(res).toMatchObject({ ok: true, result: { task: { id: REMOTE_TASK.id, title: "remote probe" } } })
   })
+
+  it("stopping a search ends the git process on the machine that runs it", async () => {
+    const worktreePath = mkdtempSync(join(tmpdir(), "rove-far-search-"))
+    execFileSync("git", ["init", "-q", worktreePath])
+    const real = execFileSync("which", ["git"], { encoding: "utf8" }).trim()
+    const pidFile = join(worktreePath, "pid")
+    const bin = join(worktreePath, "bin")
+    mkdirSync(bin)
+    writeFileSync(
+      join(bin, "git"),
+      `#!/bin/sh\ncase " $* " in *" grep "*) echo $$ > "${pidFile}"; exec sleep 60;; esac\nexec "${real}" "$@"\n`,
+      { mode: 0o755 },
+    )
+    await bootHubAndMachine(daemonRuntime, { ...REMOTE_TASK, worktreePath })
+    vi.stubEnv("PATH", `${bin}:${process.env.PATH}`)
+    try {
+      const stop = new AbortController()
+      const params = { "task-id": REMOTE_TASK.id, query: "needle" }
+      const reply = forwardVerb(requireMachine("narwhal"), "worktree-search", params, undefined, stop)
+      const pid = () => (existsSync(pidFile) ? Number(readFileSync(pidFile, "utf8")) : 0)
+      const alive = () => {
+        try {
+          return process.kill(pid(), 0)
+        } catch {
+          return false
+        }
+      }
+      expect(await waitFor(() => pid() > 0, 10_000)).toBe(true)
+      expect(alive()).toBe(true)
+      stop.abort()
+      expect(await reply).toMatchObject({ ok: false })
+      expect(await waitFor(() => !alive(), 5_000)).toBe(true)
+    } finally {
+      vi.unstubAllEnvs()
+      rmSync(worktreePath, { recursive: true, force: true })
+    }
+  }, 30_000)
 
   it("routes --machine explicitly, and refuses an alias nobody registered", async () => {
     await bootHubAndMachine()

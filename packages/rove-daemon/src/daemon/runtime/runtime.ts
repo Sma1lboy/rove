@@ -52,6 +52,7 @@ export interface DaemonRuntimeAdapter {
       readonly from?: string
       readonly cursorImages?: boolean
       readonly once?: string
+      readonly signal?: AbortSignal
     },
   ): Promise<ApiEnvelope>
   refuseFileOutside?(worktree: string, path: string): Promise<void>

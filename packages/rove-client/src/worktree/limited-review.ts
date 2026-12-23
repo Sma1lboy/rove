@@ -16,9 +16,9 @@ async function rootOf(worktree: string) {
   return { exec, root }
 }
 
-export async function limitedFiles(worktree: string): Promise<string[]> {
+export async function limitedFiles(worktree: string, ignored = false): Promise<string[]> {
   const { exec, root } = await rootOf(worktree)
-  return filesInside(exec, root, root, await worktreeFiles(worktree))
+  return filesInside(exec, root, root, await worktreeFiles(worktree, ignored))
 }
 
 export async function limitedFolder(worktree: string, typed: string, dir: string): ReturnType<typeof listFolder> {

@@ -29,6 +29,7 @@ export interface VerbDeps {
   readonly runtime?: ApiRuntime
   readonly caller?: ApiCaller
   readonly once?: string
+  readonly signal?: AbortSignal
 }
 
 export const DAEMON_UNREACHABLE_MESSAGE =
@@ -132,6 +133,7 @@ export async function callVerb(verb: VerbSpec, flags: Flags, deps: VerbDeps): Pr
       client: deps.client,
       runtime: deps.runtime ?? lazyApiRuntime,
       ...(deps.once ? { once: deps.once } : {}),
+      ...(deps.signal ? { signal: deps.signal } : {}),
     }
     refuseCommands(ctx, verb)
     await refuseSentFilesOutside(ctx)

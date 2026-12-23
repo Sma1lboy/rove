@@ -45,6 +45,14 @@ git("commit", "-m", "one")
 writeFileSync(join(root, "docs", "s.md"), "needle INSIDE\n")
 writeFileSync(join(root, "docs", "u.md"), "needle INSIDE\n")
 for (const name of ["s.md", "u.md", "OUTSIDE.md"]) writeFileSync(join(outside, name), "needle OUTSIDE\n")
+writeFileSync(join(root, ".gitignore"), "out/\n")
+for (const [home, name] of [
+  [join(root, "docs"), "in.log"],
+  [outside, "OUTSIDE.log"],
+] as const) {
+  mkdirSync(join(home, "out"))
+  writeFileSync(join(home, "out", name), "")
+}
 const before = readdirSync(outside).length
 
 const file = join(root, "docs", "s.md")
@@ -59,6 +67,7 @@ const kinds: Record<string, () => unknown> = {
   "read-shell": () => text(overShell),
   search: async () => limitedHits(root, undefined, await searchTextOnce(root, { query: "needle" })),
   files: () => limitedFiles(root),
+  ignored: () => limitedFiles(root, true),
   "files-shell": () => filesInside(overShell, root, root, ["docs/s.md", "docs/OUTSIDE.md"]),
   folder: () => limitedFolder(root, "docs", dir),
   diff: () =>
